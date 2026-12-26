@@ -16,7 +16,7 @@ Un passage de synchronisation (run) :
 Essai sans toucher au vrai dépôt : python tools/data_sync.py --essai (dépôt distant et deux copies dans un dossier
 temporaire, modifications croisées, conflits, vérifications).
 """
-import datetime, functools, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
+import datetime, functools, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import console_log  # la console du lanceur : le détail d'un échec (journal_failure)
@@ -39,6 +39,7 @@ INDEXES = [':(glob)**/_index.json']
 GESTURE_ONLY = ['sia/base/', 'registry/']
 BUILD_GAP = 600  # s : une écriture de sia/base plus récente dit qu'une construction est en cours (building)
 TIMEOUT = 120
+CLONE_TIMEOUT = 1800      # le clone (le plus long des appels git d'un geste) : « Arrêter la suite » attend au plus cela une commande git en cours (tools/suite_stop_jobs.py)
 
 try:
     import yaml  # PyYAML : updated_at des fichiers YAML (sinon : expression régulière)
@@ -228,10 +229,20 @@ def lit(env=None):
 _STATS = {'n': 0, 's': 0.0}      # les commandes git d'un passage de synchronisation : leur nombre et leur durée (res['timings'], SOG-0149)
 
 
+STOPPING = threading.Event()      # « Arrêter la suite » : posé, un passage de synchronisation ne lance plus AUCUNE commande git (la commande en cours finit) ; seul le fil d'un passage (run) est arrêté
+_PASS = threading.local()
+
+
+class Stopping(RuntimeError):
+    """La suite s'arrête : le passage de synchronisation s'interrompt entre deux commandes git ; l'état laissé est celui d'une panne (settle le reprend au passage suivant)."""
+
+
 def git(data, *args, env=None, check=False):
     """git -C data … ; rend (code, texte) : git réussi, sa sortie standard seule — ses avertissements (sortie d'erreur :
     « LF will be replaced by CRLF », …) vont au journal, jamais lus comme un chemin ou une valeur ; git en échec, sortie et
     erreurs (le message rendu à la page)."""
+    if STOPPING.is_set() and getattr(_PASS, 'on', False):
+        raise Stopping('la suite s’arrête')
     t0 = time.monotonic()
     try:
         r = subprocess.run(git_cmd('-C', data, *args), capture_output=True, text=True, encoding='utf-8', errors='replace',
@@ -889,7 +900,7 @@ def settle(data):
 def _abort(data):
     """Passage en échec : la fusion commencée est annulée (jamais de dépôt laissé à moitié fusionné) ; rend '' ou ce qui
     reste à dire."""
-    if not os.path.exists(os.path.join(data, '.git', 'MERGE_HEAD')):
+    if STOPPING.is_set() or not os.path.exists(os.path.join(data, '.git', 'MERGE_HEAD')):      # la suite s'arrête : aucune commande de plus, le passage suivant (settle) annule la fusion
         return ''
     code, out = git(data, 'merge', '--abort')
     return '' if code == 0 else f' Fusion impossible à annuler : {out[-200:]}'
@@ -925,6 +936,18 @@ def cause_of(text):
 
 def _settled_note(how):
     return ' Fusion laissée en attente par un passage précédent : annulée, puis refaite.' if how == 'annulée' else ''
+
+
+def gesture(a, regen, data):
+    """Geste « Synchroniser » d'une demande de passage (POST /__setup/sync) : le drapeau gesture de la page est une
+    intention, pas une autorisation (un appareil appairé peut l'envoyer) ; tant qu'une construction de la base est en
+    cours, sia/base reste sur le poste quel que soit le drapeau : un travail du module Données tourne sur ce lanceur
+    (`regen` : ses travaux, None s'il n'en a jamais lancé), ou un fichier de sia/base non commité a été écrit il y a moins
+    de 10 min (building : la page V2 écrit la base par son dossier autorisé, sans passer par le lanceur)."""
+    if not isinstance(a, dict) or a.get('gesture') is not True:
+        return False
+    job = ((regen.view() or {}).get('job') or {}) if regen is not None else {}
+    return job.get('state') != 'running' and not building(data)
 
 
 def building(data, gap=BUILD_GAP):
@@ -1332,6 +1355,7 @@ def run(data, author, name='', gesture=False, decision=None, build=False):
     # SOG-0149 : la durée de chaque étape et ce que les commandes git ont coûté, dites dans le compte rendu (data/local/sync.json) : une synchronisation « trop longue » se lit par étape
     begun, marks, last = time.monotonic(), {}, [time.monotonic()]
     _STATS['n'], _STATS['s'] = 0, 0.0
+    _PASS.on = True      # ce fil est un passage : « Arrêter la suite » l'arrête entre deux commandes git (STOPPING)
 
     def mark(step):
         now = time.monotonic()
@@ -1377,6 +1401,7 @@ def run(data, author, name='', gesture=False, decision=None, build=False):
         res['cause'] = 'timeout' if isinstance(e, subprocess.TimeoutExpired) else cause_of(res['message'])
         res['step'] = next((s for s in ('settle', 'commit', 'prepare', 'receive', 'untrack', 'push') if s not in marks), '')      # l'étape où ça s'est arrêté
     finally:
+        _PASS.on = False
         res['timings'] = {'steps': marks, 'totalMs': round((time.monotonic() - begun) * 1000), 'gitCalls': _STATS['n'], 'gitMs': round(_STATS['s'] * 1000), 'sentBytes': res.pop('timings_bytes', None)}
         try:
             remember(data, res)
@@ -1525,7 +1550,7 @@ def _fresh(data, url, env, auth, backup, res):
         return {**res, 'message': f'data/ ne peut pas être mis de côté (fichier ouvert ailleurs ?) : {clean_text(e, data)}. data/ est inchangé.'}
     try:
         r = subprocess.run(git_cmd(*auth, 'clone', '--', url, data), capture_output=True, text=True, encoding='utf-8', errors='replace',
-                           env=env, timeout=1800)
+                           env=env, timeout=CLONE_TIMEOUT)
         ok, log = r.returncode == 0 and os.path.isdir(os.path.join(data, '.git')), (r.stdout + r.stderr).strip()
     except (OSError, subprocess.SubprocessError) as e:
         ok, log = False, clean_text(str(e), data)
@@ -1574,7 +1599,7 @@ def adopt(data, url, author, env=None, name='', auth=()):
     dot = os.path.join(data, '.git')
     try:
         r = subprocess.run(git_cmd(*auth, 'clone', '--no-checkout', '--', url, tmp), capture_output=True, text=True, encoding='utf-8',
-                           errors='replace', env=env, timeout=1800)
+                           errors='replace', env=env, timeout=CLONE_TIMEOUT)
     except (OSError, subprocess.SubprocessError) as e:
         shutil.rmtree(tmp, ignore_errors=True)
         return {**res, 'message': f'Clone impossible : {clean_text(e, data)}'}

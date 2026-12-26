@@ -9,15 +9,38 @@ propres sont coupés, les tardifs sont DEMANDÉS, les interdits restent), jamais
   4. à l'échéance, ce qui tourne encore est libéré comme un arrêt non obéi (le mécanisme existant de Jobs : état « cancelled », coupe `guard`, motif `cancel-ignored`, journal du
      travail, état écrit : le démarrage suivant le dit) et les processus déclarés (Job.track) de tous les travaux sont arrêtés (sous Windows un enfant ne meurt pas avec son parent).
 La BORNE n'est pas inventée : un travail a READ_GRACE_S (30 s) pour obéir à un arrêt demandé (au-delà, le lanceur le libère lui-même, Jobs._sweep) et une écriture sous bouclier
-est attendue YIELD_SHIELD_WAIT_S (20 s) au plus (Jobs, la cession) : 30 + 20 = 50 s (le cas K3213 compare ces deux constantes à celles de regen_jobs). Limite connue, DITE : la
-synchronisation de data/ (git, jusqu'à 1800 s) n'a pas de durée bornée par ce code ; passé la borne elle n'est ni coupée ni attendue, son processus git n'est pas déclaré à Jobs.
+est attendue YIELD_SHIELD_WAIT_S (20 s) au plus (Jobs, la cession) : 30 + 20 = 50 s (le cas K3213 compare ces deux constantes à celles de regen_jobs).
+LA SYNCHRONISATION (décision de l'ergonome du 26 déc., relue par Sécurisation) : le lanceur ne laisse JAMAIS un enfant derrière lui. Pendant une synchronisation, plus aucune commande git ne part
+(data_sync.STOPPING : le passage s'interrompt entre deux commandes, l'état laissé est celui d'une panne que `settle` reprend au passage suivant), la commande en cours finit (son propre délai :
+data_sync.TIMEOUT, 120 s ; le clone, data_sync.CLONE_TIMEOUT, 1800 s), puis le lanceur sort : la borne de CETTE attente est SYNC_BOUND_S = 1800 s, pas 50 s ; elle n'est jamais coupée à 50 s
+(un verrou d'index périmé bloquerait toutes les synchronisations suivantes). Les autres verrous qui tournent ne sont attendus que BOUND_S.
 Bibliothèque standard seulement."""
+import threading
 import time
 
+import data_sync
 import jobs_view
 
 BOUND_S = 50      # READ_GRACE_S (30) + YIELD_SHIELD_WAIT_S (20) de tools/regen_jobs.py
+SYNC_BOUND_S = data_sync.CLONE_TIMEOUT      # la plus longue commande git d'un geste (1800 s) : l'attente d'une synchronisation en cours
 STEP_S = 0.25      # le pas de l'attente
+CALL_S = 2      # le temps donné à un appel qui prend le verrou des travaux : un fil qui le tient sans fin ne bloque ni la coupe finale ni la sortie (Sécurisation, R3)
+
+
+def bounded(fn, secs=None, default=None):
+    """Le résultat de fn(), ou `default` si elle ne rend pas la main en `secs` secondes (fil à part : un verrou tenu sans fin ne bloque pas l'arrêt) ; une exception rend `default`."""
+    box = []
+    secs = CALL_S if secs is None else secs
+
+    def run():
+        try:
+            box.append(fn())
+        except Exception:
+            pass
+    t = threading.Thread(target=run, daemon=True, name='suite-stop-call')
+    t.start()
+    t.join(secs)
+    return box[0] if box else default
 
 
 def listing(jobs):
@@ -41,50 +64,79 @@ def view(jobs):
 
 
 def waiting(jobs):
-    """Combien de choses l'arrêt attend : les travaux qui ne sont pas « tardifs » et les verrous qui tournent."""
+    """Combien de choses l'arrêt attend à la borne des travaux : les travaux qui ne sont pas « tardifs » et les verrous qui tournent."""
     snap = listing(jobs)
     return len([e for e in running(snap) if e['stop'] != 'late']) + len([lk for lk in snap['locks'] if lk['state'] == 'running'])
 
 
-def settle(jobs, deadline, sleep=time.sleep, clock=time.monotonic):
-    """Plus de départ, `cancel_all`, l'attente jusqu'à `deadline` (l'horloge `clock`), puis la coupe finale. Rend { cut: n travaux libérés à l'échéance }.
-    Aucune exception ne sort : un échec d'une étape ne prive jamais des suivantes."""
-    if jobs is not None:
-        try:
-            with jobs.lock:
-                jobs.held = 'stopping'
-        except Exception:
-            pass
-        try:
-            jobs_view.cancel_all(jobs)
-        except Exception:
-            pass
+def sync_running():
+    """Vrai si une synchronisation (le verrou « sync » : data/, une mise à jour de la suite) tourne : sa commande git en cours est attendue jusqu'à SYNC_BOUND_S, pas coupée."""
     try:
-        while clock() < deadline and waiting(jobs):
+        return any(lk['kind'] == 'sync' and lk['state'] == 'running' for lk in jobs_view._locks())
+    except Exception:
+        return False
+
+
+def hold(jobs):
+    """Le tout premier geste de l'arrêt : plus aucun départ (held = 'stopping', lu par les trois portes de Jobs) et plus aucune commande git dans un passage de synchronisation
+    (data_sync.STOPPING). Reposé à chaque pas de l'attente : « Mettre à jour » rend `held` à '' en finissant (Jobs.release) et ne doit pas rouvrir les départs (Sécurisation, R2)."""
+    data_sync.STOPPING.set()
+    if jobs is not None and getattr(jobs, 'held', 'stopping') != 'stopping':
+        ok = jobs.lock.acquire(timeout=CALL_S)
+        try:
+            jobs.held = 'stopping'
+        finally:
+            if ok:
+                jobs.lock.release()
+
+
+def settle(jobs, deadline, lock_deadline=None, sleep=time.sleep, clock=time.monotonic):
+    """Plus de départ, `cancel_all`, l'attente jusqu'à `deadline` des travaux et des verrous, la coupe finale des travaux, puis (s'il tourne encore) l'attente de la synchronisation jusqu'à
+    `lock_deadline` (l'horloge `clock`). Rend { cut: n travaux libérés à l'échéance }. Aucune exception ne sort, aucun appel ne bloque sans fin : un échec d'une étape ne prive jamais des suivantes."""
+    hold(jobs)
+    if jobs is not None:
+        bounded(lambda: jobs_view.cancel_all(jobs))
+    try:
+        while clock() < deadline and bounded(lambda: waiting(jobs), default=1):
+            hold(jobs)
             sleep(STEP_S)
     except Exception:
         pass
-    return {'cut': release(jobs)}
+    cut = release(jobs)
+    try:
+        while lock_deadline is not None and clock() < lock_deadline and sync_running():
+            hold(jobs)
+            sleep(STEP_S)
+    except Exception:
+        pass
+    return {'cut': cut}
 
 
 def release(jobs):
     """La coupe finale : ce qui tourne encore est libéré comme un arrêt non obéi (Jobs._mark_released : guard, cancel-ignored, état écrit) avec une ligne au journal du travail ;
-    les processus déclarés de TOUS les travaux sont arrêtés. Rend le nombre de travaux libérés. Aucune exception ne sort."""
+    les processus déclarés de TOUS les travaux sont arrêtés (même si le verrou des travaux est tenu sans fin : alors sans lui). Rend le nombre de travaux libérés. Aucune exception ne sort."""
     if jobs is None:
         return 0
     n, procs = 0, []
+    got = jobs.lock.acquire(timeout=CALL_S)
     try:
-        with jobs.lock:
-            for j in [jobs.cur, jobs.side, *jobs.reads.values()]:
-                if j is None:
-                    continue
-                if j.data['state'] == 'running' and not j.released:
-                    j.log('cancelled: the launcher stops')
-                    procs += jobs._mark_released(j, jobs.vitals(j)['silent'], 'cancel-ignored')
-                    n += 1
-                else:
-                    procs += list(j.procs)
+        for j in [jobs.cur, jobs.side, *list(jobs.reads.values())]:
+            if j is None:
+                continue
+            if got and j.data['state'] == 'running' and not j.released:
+                j.log('cancelled: the launcher stops')
+                procs += jobs._mark_released(j, jobs.vitals(j)['silent'], 'cancel-ignored')
+                n += 1
+            else:
+                procs += list(j.procs)
+        if got:
             jobs._save()
+    except Exception:
+        pass
+    finally:
+        if got:
+            jobs.lock.release()
+    try:
         jobs._kill(procs)
     except Exception:
         pass

@@ -9239,12 +9239,14 @@ def k3213(c):
     import tempfile
     import threading
     import time
+    import types
     from unittest import mock
     _sys.path.insert(0, str(c.root / 'tools'))
     ss = importlib.import_module('suite_stop')
     sj = importlib.import_module('suite_stop_jobs')
     jv = importlib.import_module('jobs_view')
     RJ = importlib.import_module('regen_jobs')
+    DS = importlib.import_module('data_sync')
     L = importlib.import_module('launch')
 
     class H:
@@ -9335,7 +9337,7 @@ def k3213(c):
         ss.bind(srv, root, lambda: None)
         said, exits, settled = [], [], []
 
-        def settle(jobs_, deadline):
+        def settle(jobs_, deadline, lock_deadline=None):
             settled.append((jobs_, deadline))
         bad = [b'', b'{}', b'{"confirm": false}', b'{"confirm": 1}', b'{"confirm": "true"}', b'{"confirm": true, "x": 1}', b'[true]', b'null', b'{"confirm": true, "confirm": true}', b'not json', b'\xff\xfe']
         for body in bad:
@@ -9363,7 +9365,7 @@ def k3213(c):
         ss.bind(srv, root, lambda: 'THE-JOBS')
         gate = threading.Event()
 
-        def slow(jobs_, deadline):
+        def slow(jobs_, deadline, lock_deadline=None):
             settled.append((jobs_, deadline))
             gate.wait(10)
         h = H()
@@ -9469,7 +9471,170 @@ def k3213(c):
             threading.Timer(0.4, lambda: state.update(running=False)).start()
             got = sj.settle(mkjobs(tmp), t0 + 10)
         c.ok(got == {'cut': 0} and time.monotonic() - t0 >= 0.35, [got, time.monotonic() - t0], 'a running lock is waited for until it ends', what='lock')
+        # ---- Sécurisation C1: a mark whose date is farther than the longest wait allowed is not a mark (planted or corrupt): ignored, removed, SAID, no wait
+        clock[0], slept[:], lines[:] = 5000.0, [], []
+        for far in (10 ** 11, int(5000 + ss.MAX_WAIT_S + 60)):
+            lines[:] = []
+            ss.mark(root, far)
+            c.eq((ss.wait_previous(root, lines.append, clock=lambda: clock[0], sleep=sleep1), len(slept), os.path.exists(mark_file), len(lines)), (0, 0, False, 1), f'a mark dated {far} is ignored, removed and said, nothing is waited', what=f'far {far}')
+        lines[:] = []
+        for odd in (-5, 0):
+            ss.mark(root, odd)
+            c.eq((ss.wait_previous(root, lines.append, clock=lambda: clock[0], sleep=sleep1), os.path.exists(mark_file), lines), (0, False, []), f'a mark dated {odd} is a stale mark: ignored and removed', what=f'odd {odd}')
+        ss.mark(root, 5000 + 30)
+        slept[:] = []
+
+        def sleep2(n):
+            slept.append(n)
+            clock[0] += n
+        c.eq((ss.wait_previous(root, lines.append, clock=lambda: clock[0], sleep=sleep2), os.path.exists(mark_file)), (30, False), 'a mark 30 s ahead is waited for, then removed', what='30 s')
+        lines[:] = []
+        ss.mark(root, 5000 + clock[0] - 5000 + 20, 'sync')
+        ss.wait_previous(root, lines.append, clock=lambda: clock[0], sleep=sleep2)
+        c.ok(len(lines) == 1 and 'synchronisation' in lines[0], lines, 'a mark that says « sync » says that it is a synchronisation that is awaited', what='sync said')
+        for junk in (b'{"until": 9999999999, "lock": "other"}', b'{"until": 6000, "lock": 1}', b'{"until": 6000, "lock": "sync", "x": 1}'):
+            open(mark_file, 'wb').write(junk)
+            c.eq((ss.wait_previous(root, lines.append, clock=lambda: clock[0], sleep=sleep2), os.path.exists(mark_file)), (0, False), f'a mark of an unknown shape is ignored and removed: {junk[:40]!r}', what='junk2 ' + repr(junk[:16]))
+        # ---- R1: a mark that cannot be written is SAID (never a refusal of the gesture)
+        bare = os.path.join(tmp, 'bare')
+        os.makedirs(bare)
+        ss.bind(srv, os.path.join(bare, 'missing'), lambda: None)
+        h = H()
+        said2, exits2 = [], []
+        with mock.patch.object(ss.state_roots, 'write_secret_json', side_effect=OSError('read-only')):
+            ss.stop(h, b'{"confirm": true}', said2.append, hard_exit=exits2.append, delay=0, grace=0.05, bound=0.05, settle=lambda *a: None)
+        c.ok(h.out == [(200, {'ok': True})] and len(said2) == 2 and 'non écrit' in said2[0], [h.out, said2], 'R1: no mark could be written: the gesture is not refused, the limit is said on the console', what='mark not written')
+        until(ss.DONE.is_set)
+        # ---- C2 (a): every server stops listening, the ::1 one and the ones of the local network and of the relay too, none prevents the others; (b) nothing starts any more from the very first moment
+        class Fake:
+            def __init__(self, hang=False):
+                self.n, self.hang = 0, hang
+
+            def shutdown(self):
+                self.n += 1
+                if self.hang:
+                    threading.Event().wait(5)
+        main_s, six, lan1, rel = Fake(), Fake(), Fake(hang=True), Fake()
+        order = []
+        holder = types.SimpleNamespace(held='', lock=threading.Lock())
+        orig_hold = sj.hold
+
+        def spy_hold(jobs_):
+            order.append('hold')
+            return orig_hold(jobs_)
+        ss.bind(main_s, root, lambda: holder, lambda: [lan1, rel])
+        ss.also(six)
+        h = H()
+        with mock.patch.object(sj, 'hold', spy_hold), mock.patch.object(sj, 'bounded', lambda fn, secs=None, default=None: (order.append('shutdown'), fn())[1] if getattr(fn, '__self__', None) in (main_s, six, rel) else (order.append('shutdown-hang'), None)[1]):
+            ss.stop(h, b'{"confirm": true}', said2.append, hard_exit=exits2.append, delay=0.01, grace=0.2, bound=0.05, settle=lambda *a: None)
+            until(ss.DONE.is_set)
+        c.eq((main_s.n, six.n, rel.n, lan1.n), (1, 1, 1, 0), 'C2(a): the interface, ::1 and the relay were shut down; the one that hangs was handed to a bounded call and did not prevent the others', what='all servers')
+        c.eq(order[0], 'hold', 'C2(b): nothing starts any more BEFORE the first server is touched', what='hold first')
+        data_sync_stop = DS.STOPPING.is_set()
+        c.ok(data_sync_stop and holder.held == 'stopping', [data_sync_stop, holder.held], 'the hold: no job starts (held) and no git command goes in a pass of synchronisation (STOPPING)', what='held')
+        DS.STOPPING.clear()
+        # ---- R2: held rewritten by « Mettre à jour » (Jobs.release) is put back at every step of the wait
+        with mock.patch.object(jv.lock_watch, 'states', lambda now=None: []):
+            jobs = mkjobs(tmp)
+            job = mkjob(jobs, 'signalement', 'ajouter', ends_after=0.7, on_cancel=False)
+            threading.Timer(0.3, lambda: setattr(jobs, 'held', '')).start()
+            sj.settle(jobs, time.monotonic() + 10)
+            c.eq(jobs.held, 'stopping', 'R2: an update that gives the starts back while the stop waits does not reopen them', what='held back')
+            DS.STOPPING.clear()
+            # ---- R3: a lock of the jobs held for ever blocks neither the final cut nor the exit
+            jobs = mkjobs(tmp)
+            job = mkjob(jobs, 'signalement', 'ajouter')
+            p = sleeper()
+            procs.append(p)
+            job.track(p)
+            stuck_lock = threading.Event()
+            taken = threading.Event()
+
+            def hog():
+                with jobs.lock:
+                    taken.set()
+                    stuck_lock.wait(30)
+            threading.Thread(target=hog, daemon=True).start()
+            taken.wait(5)
+            t0 = time.monotonic()
+            with mock.patch.object(sj, 'CALL_S', 0.2):
+                got = sj.settle(jobs, time.monotonic() + 0.3)
+            c.ok(time.monotonic() - t0 < 5 and until(lambda: p.poll() is not None), time.monotonic() - t0, 'R3: with the jobs lock held for ever, settle returns and the declared process is still killed', what='lock held')
+            stuck_lock.set()
+            DS.STOPPING.clear()
+        # ---- the synchronisation (the ergonomist 26 Dec): no git command goes after the stop; the one running finishes; the wait is its own, not 50 s
+        c.eq(sj.SYNC_BOUND_S, DS.CLONE_TIMEOUT, 'the bound of the wait of a synchronisation is the longest git command of a gesture (the clone), read from data_sync', what='sync bound')
+        c.ok(DS.TIMEOUT <= DS.CLONE_TIMEOUT, '', 'and a git command of a pass is bounded by its own timeout', what='git timeout')
+        with mock.patch.object(jv.lock_watch, 'states', lambda now=None: [('sync', {'running': 7})]):
+            c.eq(sj.sync_running(), True, 'a running « sync » lock is a synchronisation under way', what='sync running')
+        with mock.patch.object(jv.lock_watch, 'states', lambda now=None: [('aero-fetch', {'running': 7})]):
+            c.eq(sj.sync_running(), False, 'another running lock is not', what='other lock')
+        # the longer wait: the mark and the forced exit carry the bound of the synchronisation, the shorter forced exit is cancelled
+        sleeper_exits = []
+        gate2 = threading.Event()
+        seen = {}
+
+        def slow2(jobs_, deadline, lock_deadline=None):
+            seen['gap'] = None if lock_deadline is None else lock_deadline - deadline
+            seen['mark'] = open(ss.mark_path(root), encoding='utf-8').read() if os.path.exists(ss.mark_path(root)) else ''
+            gate2.wait(10)
+        ss.bind(Srv(), root, lambda: None)
+        h = H()
+        with mock.patch.object(jv.lock_watch, 'states', lambda now=None: [('sync', {'running': 7})]):
+            ss.stop(h, b'{"confirm": true}', said2.append, hard_exit=sleeper_exits.append, delay=0, grace=0.1, bound=0.1, settle=slow2)
+            until(lambda: 'mark' in seen)
+            threading.Event().wait(0.6)
+            c.eq(sleeper_exits, [], 'a synchronisation under way: the short forced exit is cancelled, nothing left the process at the short bound', what='long timer')
+        gate2.set()
+        until(ss.DONE.is_set)
+        c.ok(seen.get('gap') is not None and abs(seen['gap'] - (sj.SYNC_BOUND_S - 0.1)) < 5, seen, 'the settlement is given the lock deadline of the synchronisation', what='lock deadline')
+        c.ok('"lock": "sync"' in seen.get('mark', '').replace('":"', '": "') and str(int(time.time()))[:5] in seen.get('mark', ''), seen.get('mark'), 'the mark says « sync » and carries the long date', what='mark sync')
+        # real git: the stop interrupts a pass BETWEEN two commands; the state left is the one of a failure, the next pass finishes
+        import json as _json
+        DS.STOPPING.clear()      # the stops above set it
+
+        def g(cwd, *a):
+            r = subprocess.run(['git', '-C', str(cwd), *a], capture_output=True, text=True, encoding='utf-8', errors='replace')
+            return r.returncode, (r.stdout + r.stderr).strip()
+        remote, a_dir, b_dir = (os.path.join(tmp, x) for x in ('remote.git', 'A', 'B'))
+        g(tmp, 'init', '-q', '--bare', '-b', 'main', remote)
+        g(tmp, 'clone', '-q', remote, a_dir)
+        for d in (a_dir,):
+            g(d, 'config', 'user.name', 'essai')
+            g(d, 'config', 'user.email', 'essai@example.invalid')
+        rel = os.path.join('cr', 'ABC', 'x~1.json')
+        os.makedirs(os.path.dirname(os.path.join(a_dir, rel)))
+        open(os.path.join(a_dir, rel), 'w', encoding='utf-8').write(_json.dumps({'updated_at': '2026-10-29T10:00:00Z', 'v': 0}))
+        c.ok(DS.run(a_dir, 'AAA')['ok'], '', 'the first pass of A sends the file', what='git A')
+        real_git = DS.git
+        stops_at = {'push': False}
+
+        def stopping_git(data, *args, **kw):
+            if args and args[0] == 'push' and not stops_at['push']:
+                stops_at['push'] = True
+                DS.STOPPING.set()      # the stop is asked while the pass is between two commands: the push never starts
+            return real_git(data, *args, **kw)
+        open(os.path.join(a_dir, rel), 'w', encoding='utf-8').write(_json.dumps({'updated_at': '2026-10-29T11:00:00Z', 'v': 'A'}))
+        with mock.patch.object(DS, 'git', stopping_git):
+            r = DS.run(a_dir, 'AAA')
+        c.ok(not r['ok'] and not r['pushed'] and stops_at['push'], _json.dumps(r, ensure_ascii=False)[:300], 'a pass stopped between two git commands does not push and says it failed', what='interrupted')
+        c.eq(g(remote, 'log', '--oneline', 'main')[1].count('\n') + 1, 1, 'the remote has not received the commit of the interrupted pass', what='remote untouched')
+        c.eq(getattr(DS._PASS, 'on', None), False, 'the pass flag is released with the pass', what='flag released')
+        c.eq(DS.git(a_dir, 'rev-parse', '--is-inside-work-tree')[0], 0, 'outside a pass (any other thread), a git command still goes with the stop asked', what='outside pass')
+        DS.STOPPING.clear()
+        c.ok(DS.run(a_dir, 'AAA')['ok'], '', 'the next pass finishes the work: the state left was the one of a failure', what='next pass')
+        c.eq(g(remote, 'log', '--oneline', 'main')[1].count('\n') + 1, 2, 'and the remote has the commit now', what='remote has')
+        # a merge left pending by an interruption (the power cut of settle's own doc): no command goes to cancel it while stopping, the next pass cancels it
+        head = g(a_dir, 'rev-parse', 'HEAD')[1]
+        open(os.path.join(a_dir, '.git', 'MERGE_HEAD'), 'w').write(head + '\n')
+        DS.STOPPING.set()
+        r = DS.run(a_dir, 'AAA')
+        c.ok(not r['ok'] and os.path.exists(os.path.join(a_dir, '.git', 'MERGE_HEAD')), _json.dumps(r, ensure_ascii=False)[:200], 'stopping: the pass runs no command, not even the cancel of a pending merge (the next pass does it)', what='no abort')
+        DS.STOPPING.clear()
+        r = DS.run(a_dir, 'AAA')
+        c.ok(r['ok'] and not os.path.exists(os.path.join(a_dir, '.git', 'MERGE_HEAD')) and r.get('settled') == 'annulée', _json.dumps(r, ensure_ascii=False)[:200], 'the next pass cancels the pending merge (settle) and goes on', what='settle next')
     finally:
+        DS.STOPPING.clear()
         for p in procs:
             if p.poll() is None:
                 p.kill()
@@ -9481,7 +9646,7 @@ def k3213(c):
         c.eq(L.ROUTES.get((m, '/__setup/stop'))[1:], ('poste', False), f'{m} /__setup/stop is declared poste-only, not open to the relay', what=f'route {m}')
     c.ok(('POST', '/__setup/stop') in {(m, p) for m, p in L.ROUTES if p in L.ROUTE_OBJ} and L.ROUTE_BODY.get('/__setup/stop', 10 ** 9) <= 64, [L.ROUTE_BODY.get('/__setup/stop')], 'the POST body must be an object and is capped at 64 bytes before it is read', what='caps')
     src = c.root.joinpath('tools', 'launch.py').read_text(encoding='utf-8')
-    c.ok('suite_stop.bind(srv, ROOT, lambda: REGEN)' in src and 'suite_stop.wait_previous(ROOT, say)' in src and 'return suite_stop.finish()' in src, '', 'main() binds the interface server and the jobs, waits for a previous stop, and leaves only once a stop is settled', what='main')
+    c.ok('suite_stop.bind(srv, ROOT, lambda: REGEN, lambda: [*LAN[\'servers\'], RELAY.server])' in src and 'suite_stop.also(srv6)' in src and 'suite_stop.wait_previous(ROOT, say)' in src and 'return suite_stop.finish()' in src, '', 'main() binds the interface server, the jobs and the other servers (::1, local network, relay), waits for a previous stop, and leaves only once a stop is settled', what='main')
     ship = c.root.joinpath('tools', 'publish_dist.py').read_text(encoding='utf-8')
     c.ok('suite_stop.py' in ship and 'suite_stop_jobs.py' in ship, '', 'both modules ship in the package', what='ships')
     c.ok('tools/.stopping.json' in c.root.joinpath('.gitignore').read_text(encoding='utf-8'), '', 'the mark of a stop is never versioned', what='ignored')

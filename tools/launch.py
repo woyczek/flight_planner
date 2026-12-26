@@ -4313,15 +4313,8 @@ def regen_git():
 
 
 def sync_gesture(a):
-    """Geste « Synchroniser » d'une demande de passage (POST /__setup/sync) : le drapeau gesture de la page est une
-    intention, pas une autorisation (un appareil appairé peut l'envoyer) ; tant qu'une construction de la base est en
-    cours, sia/base reste sur le poste quel que soit le drapeau : un travail du module Données tourne sur ce lanceur, ou
-    un fichier de sia/base non commité a été écrit il y a moins de 10 min (data_sync.building : la page V2 écrit la base
-    par son dossier autorisé, sans passer par le lanceur)."""
-    if not isinstance(a, dict) or a.get('gesture') is not True:
-        return False
-    job = ((REGEN.view() or {}).get('job') or {}) if REGEN is not None else {}
-    return job.get('state') != 'running' and not data_sync.building(DATA)
+    """Geste « Synchroniser » d'une demande de passage (POST /__setup/sync) : voir data_sync.gesture (sorti du lanceur pour son plafond, I65)."""
+    return data_sync.gesture(a, REGEN, DATA)
 
 
 @data_sync.journaled('Mise à jour de la suite en échec', data_first=False)
@@ -4612,9 +4605,10 @@ def main():
         say("  Base des types d'aéronefs absente : la compléter dans Paramètres › Maintenance › Références et dépendances.")
     handler = lambda *x, **k: Setup(*x, directory=ROOT, **k)
     srv = Server(('127.0.0.1', port), handler)
-    suite_stop.bind(srv, ROOT, lambda: REGEN)      # le serveur que « Arrêter la suite » arrête, et les travaux qu'elle coupe
+    suite_stop.bind(srv, ROOT, lambda: REGEN, lambda: [*LAN['servers'], RELAY.server])      # ce que « Arrêter la suite » arrête (l'interface, le réseau local, le relais) et les travaux qu'elle coupe
     try:  # localhost rapide (IPv6 locale), seulement si la machine la propose et que le port y est libre
         srv6 = Server6(('::1', port), handler)
+        suite_stop.also(srv6)
         threading.Thread(target=srv6.serve_forever, daemon=True).start()
     except OSError:
         pass

@@ -9,9 +9,11 @@ Règles :
   · aucun autre corps ne passe (pas de confirm vrai : 400, rien ne s'arrête) ; le lanceur ne refuse jamais le geste (un travail en cours ne le bloque pas : il est DIT, puis coupé) ;
   · le POST ne lit JAMAIS l'état des travaux avant d'arrêter (le GET le lit, par un appelable : un verrou tenu ne doit pas empêcher « arrêtée ») ;
   · aucune commande lancée, aucun chemin dans la réponse ; la console dit l'heure de la demande, jamais d'adresse ;
-  · l'ordre de l'arrêt : (1) la sortie de force est armée EN PREMIER (un minuteur : un shutdown ou une attente qui ne rend pas la main ne l'empêche pas), (2) le serveur de l'interface
-    cesse d'écouter tout de suite, (3) les travaux sont coupés et attendus, bornés (tools/suite_stop_jobs.py), (4) main() sort (finish) ; la sortie de force vient après la borne.
-  · une relance PENDANT l'attente ne donne jamais deux écrivains : l'arrêt pose un repère daté (tools/.stopping.json, échéance de la borne) que le lanceur suivant attend ou dit (wait_previous).
+  · l'ordre de l'arrêt : (1) la sortie de force est armée EN PREMIER (un minuteur : un shutdown ou une attente qui ne rend pas la main ne l'empêche pas), (2) plus aucun départ (travaux, passages de
+    synchronisation), (3) TOUS les serveurs cessent d'écouter tout de suite (l'interface, ::1, le réseau local, le relais), (4) les travaux sont coupés et attendus, bornés (tools/suite_stop_jobs.py) ;
+    une synchronisation en cours est attendue jusqu'à sa propre borne (SYNC_BOUND_S : jamais un git orphelin) et la sortie de force vient alors après CELLE-là, (5) main() sort (finish).
+  · une relance PENDANT l'attente ne donne jamais deux écrivains : l'arrêt pose un repère daté (tools/.stopping.json, échéance de la borne, `lock` : 'sync' quand c'est une synchronisation) que le lanceur
+    suivant attend ou dit (wait_previous) ; un repère trop lointain pour être vrai (plus que la plus longue attente permise) est ignoré, retiré et dit.
 Bibliothèque standard seulement."""
 import os
 import threading
@@ -25,14 +27,21 @@ GRACE_S = 15      # secondes laissées, après la borne des travaux, avant la so
 DELAY_S = 0.5      # le temps que la réponse parte avant que le serveur cesse d'écouter
 BOUND_S = suite_stop_jobs.BOUND_S
 MARK = '.stopping.json'      # le repère de l'arrêt en cours, dans le dossier des petits fichiers du lanceur (state_roots.small_file)
-SERVER = {'main': None, 'root': '', 'jobs': lambda: None}      # le serveur de l'interface, la racine de la suite et le fournisseur des travaux : posés par bind() au démarrage
+SERVER = {'main': None, 'root': '', 'jobs': lambda: None, 'others': lambda: [], 'more': []}      # le serveur de l'interface, la racine, le fournisseur des travaux, celui des autres serveurs (réseau local, relais) : posés par bind() ; 'more' : ceux que also() ajoute (::1)
+MAX_WAIT_S = DELAY_S + suite_stop_jobs.SYNC_BOUND_S + GRACE_S + 5      # la plus longue attente d'un arrêt, sortie de force et marge comprises : un repère plus lointain n'est pas un vrai repère
 DONE = threading.Event()      # posé quand aucun arrêt n'est en cours ou quand il est fini : main() ne sort qu'une fois posé (finish)
 DONE.set()
 
 
-def bind(server, root, jobs):
-    """Le lanceur dit quel serveur arrêter (celui de l'interface, jamais le serveur IPv6 qui sert aussi « localhost »), sa racine et un appelable qui rend les travaux (None tant qu'aucun n'a démarré)."""
-    SERVER.update(main=server, root=root, jobs=jobs)
+def bind(server, root, jobs, others=lambda: []):
+    """Le lanceur dit quel serveur arrête main() (celui de l'interface), sa racine, un appelable qui rend les travaux (None tant qu'aucun n'a démarré) et un appelable qui rend les
+    autres serveurs à fermer (réseau local, relais : ils changent pendant la vie du lanceur)."""
+    SERVER.update(main=server, root=root, jobs=jobs, others=others, more=[])
+
+
+def also(server):
+    """Un serveur de plus à fermer avec les autres (le serveur ::1 : « localhost » y mène d'abord sous Windows et il sert les mêmes routes du poste)."""
+    SERVER['more'].append(server)
 
 
 def form(root):
@@ -86,7 +95,8 @@ def stop(h, body, say, hard_exit=None, delay=DELAY_S, grace=GRACE_S, bound=BOUND
         return h._json({'ok': False, 'code': 'unbound'}, 409)
     h.close_connection = True      # le corps de la réponse part avant l'arrêt ; la connexion ne sert pas deux fois
     DONE.clear()
-    mark(SERVER['root'], time.time() + delay + bound + grace)      # avant la réponse : une relance qui suit la réponse trouve déjà le repère
+    if not mark(SERVER['root'], time.time() + delay + bound + grace):      # avant la réponse : une relance qui suit la réponse trouve déjà le repère
+        say('  Repère d’arrêt non écrit : une relance trop tôt peut précéder la fin de l’arrêt.')      # jamais un refus du geste : la limite est dite
     h._json({'ok': True})
     say(f'  Arrêt demandé par la page ({time.strftime("%H:%M")}).')
     threading.Thread(target=_down, args=(server, SERVER['jobs'], delay, bound, grace, hard_exit or os._exit, settle or suite_stop_jobs.settle),
@@ -94,9 +104,20 @@ def stop(h, body, say, hard_exit=None, delay=DELAY_S, grace=GRACE_S, bound=BOUND
     return None
 
 
+def _stop_all(server, jobs):
+    """Tous les serveurs cessent d'écouter (chacun dans son fil, borné : un shutdown qui ne rend pas la main n'arrête pas les autres) ; une exception ne sort pas."""
+    try:
+        servers = [server, *SERVER['more'], *SERVER['others']()]
+    except Exception:
+        servers = [server, *SERVER['more']]
+    for srv in servers:
+        if srv is not None:
+            suite_stop_jobs.bounded(srv.shutdown, 2)
+
+
 def _down(server, jobs, delay, bound, grace, hard_exit, settle):
-    """L'arrêt : la sortie de force est armée EN PREMIER, puis le serveur cesse d'écouter, puis les travaux sont réglés ; main() (finish) sort ensuite.
-    Rien de ce qui précède ne peut empêcher la sortie de force, ni main() de sortir (finally)."""
+    """L'arrêt : la sortie de force est armée EN PREMIER, puis plus aucun départ, puis tous les serveurs cessent d'écouter, puis les travaux sont réglés (une synchronisation en cours est attendue
+    jusqu'à sa propre borne, et la sortie de force, le repère et l'attente de main() la suivent) ; main() (finish) sort ensuite. Rien de ce qui précède ne peut empêcher la sortie de force, ni main() de sortir."""
     def forced(code):
         unmark(SERVER['root'])
         hard_exit(code)
@@ -104,13 +125,21 @@ def _down(server, jobs, delay, bound, grace, hard_exit, settle):
     timer.daemon = True
     timer.start()
     try:
-        time.sleep(delay)
         try:
-            server.shutdown()
+            suite_stop_jobs.hold(jobs())      # avant tout délai : un départ ne passe pas pendant la demi-seconde où la réponse part
         except Exception:
             pass
+        time.sleep(delay)
+        _stop_all(server, jobs)
+        long = suite_stop_jobs.sync_running()
+        if long:      # une synchronisation : sa commande en cours finit, la sortie de force et le repère portent SA borne ; le nouveau minuteur est armé AVANT que l'ancien soit retiré
+            longer = threading.Timer(delay + suite_stop_jobs.SYNC_BOUND_S + grace, forced, (0,))
+            longer.daemon = True
+            longer.start()
+            timer.cancel()
+            mark(SERVER['root'], time.time() + suite_stop_jobs.SYNC_BOUND_S + grace, 'sync')
         try:
-            settle(jobs(), time.monotonic() + bound)
+            settle(jobs(), time.monotonic() + bound, time.monotonic() + suite_stop_jobs.SYNC_BOUND_S if long else None)
         except Exception:
             pass
     finally:
@@ -120,7 +149,7 @@ def _down(server, jobs, delay, bound, grace, hard_exit, settle):
 
 def finish():
     """main() la rend à la sortie du serveur : si un arrêt est en cours, attend qu'il soit réglé (la sortie de force le borne) ; rend le code de sortie 0."""
-    DONE.wait(DELAY_S + BOUND_S + GRACE_S + 5)
+    DONE.wait(MAX_WAIT_S)
     return 0
 
 
@@ -128,12 +157,13 @@ def mark_path(root):
     return state_roots.small_file(root, MARK)
 
 
-def mark(root, until):
-    """Le repère de l'arrêt en cours : { until : l'échéance, en secondes de l'horloge civile } ; un échec d'écriture n'empêche pas l'arrêt."""
+def mark(root, until, lock=''):
+    """Le repère de l'arrêt en cours : { until : l'échéance (secondes de l'horloge civile), lock : 'sync' si c'est une synchronisation qu'on attend } ; rend faux si l'écriture échoue (l'arrêt a lieu quand même)."""
     try:
-        state_roots.write_secret_json(mark_path(root), {'until': int(until)})
+        state_roots.write_secret_json(mark_path(root), {'until': int(until), **({'lock': lock} if lock else {})})
+        return True
     except Exception:
-        pass
+        return False
 
 
 def unmark(root):
@@ -145,19 +175,26 @@ def unmark(root):
 
 
 def wait_previous(root, say, clock=time.time, sleep=time.sleep):
-    """Au démarrage du lanceur : un arrêt en cours (repère daté) est attendu jusqu'à son échéance, DIT à la console ; un repère périmé, illisible ou d'une forme inconnue est ignoré
-    et retiré. Rend le nombre de secondes attendues (le cas dit : une relance ne donne jamais deux écrivains)."""
+    """Au démarrage du lanceur : un arrêt en cours (repère daté) est attendu jusqu'à son échéance, DIT à la console (« une synchronisation » quand le repère le dit) ; un repère d'une forme
+    inconnue, périmé, ou DONT L'ÉCHÉANCE EST PLUS LOINTAINE QUE LA PLUS LONGUE ATTENTE PERMISE (MAX_WAIT_S : planté ou corrompu, il bloquerait le démarrage pour des années) est ignoré, retiré
+    et, s'il est trop lointain, dit. Rend le nombre de secondes attendues (une relance ne donne jamais deux écrivains)."""
     path = mark_path(root)
     value, why = safe_json.read(path, 256)
-    until = value.get('until') if not why and isinstance(value, dict) and list(value) == ['until'] else None
+    keys = sorted(value) if not why and isinstance(value, dict) else []
+    until = value.get('until') if keys in (['until'], ['lock', 'until']) and value.get('lock', 'sync') == 'sync' else None
     if not isinstance(until, int) or isinstance(until, bool):
         if why != 'missing':
             unmark(root)
         return 0
+    if until - clock() > MAX_WAIT_S:
+        say('  Repère d’arrêt ignoré (échéance trop lointaine) : retiré.')
+        unmark(root)
+        return 0
     waited, said = 0, False
     while clock() < until and os.path.exists(path):
         if not said:
-            say('  La suite précédente finit de s\'arrêter (écritures en cours) : attente de {0} s au plus.'.format(max(1, int(until - clock()))))
+            what = 'une synchronisation' if value.get('lock') == 'sync' else 'des écritures'
+            say('  La suite précédente finit de s\'arrêter ({0} en cours) : attente de {1} s au plus.'.format(what, max(1, int(until - clock()))))
             said = True
         sleep(1)
         waited += 1
