@@ -9991,6 +9991,10 @@ def k3216(c):
     tmp = tempfile.mkdtemp(prefix='sog-form-')
     try:
         c.eq(sr.status_fields(tmp, {}), {'form': None, 'script': None}, 'no marker, no script: the ZIP form started by hand', what='zip')
+        open(os.path.join(tmp, sr.MARKER), 'w', encoding='utf-8', newline='').write('deb\n')
+        c.eq(sr.status_fields(tmp, {'SOG_START': 'lancer.sh'}, device=True), {'form': None, 'script': None}, 'a device of the local network or the relay reads nothing of the workstation', what='device')
+        c.eq(sr.status_fields(tmp, {'SOG_START': 'lancer.sh'}, device=False), {'form': 'deb', 'script': 'lancer.sh'}, 'the workstation itself reads both', what='station')
+        os.remove(os.path.join(tmp, sr.MARKER))
         for word in sr.FORMS:
             open(os.path.join(tmp, sr.MARKER), 'w', encoding='utf-8', newline='').write(word + '\n')
             c.eq(sr.status_fields(tmp, {'SOG_START': 'lancer.sh'}), {'form': word, 'script': 'lancer.sh'}, f'the marker word {word} is the form', what=f'form {word}')
@@ -10018,6 +10022,6 @@ def k3216(c):
                 c.ok(r.returncode == 0, r.stderr[:200], f'{script} still parses as a shell script', what=f'sh -n {script}')
         src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
         i = src.index("@route('GET', '/__setup/status'")
-        c.ok('**state_roots.status_fields(ROOT)' in src[i:i + 2500], '', 'the status route adds the two closed fields', what='route')
+        c.ok('**state_roots.status_fields(ROOT, device=self._lan() or self._relay())' in src[i:i + 2500], '', 'the status route adds the two closed fields', what='route')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
