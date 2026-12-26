@@ -16,6 +16,7 @@ par `suite_stop.wait_previous` le temps de l'attente et fermé avant que le vrai
 Bibliothèque standard seulement."""
 import http.server
 import socket
+import sys
 import threading
 
 LANGS = ('fr', 'en', 'de', 'es')
@@ -64,7 +65,7 @@ def page(lang, kind, n):
 class Wait(http.server.ThreadingHTTPServer):
     """Le serveur d'attente : `state` (l'identité du dossier d'état, en-tête X-SOG-State), `remaining()` (secondes, entier) et `kind()` (une des KINDS) sont donnés par l'appelant."""
     daemon_threads = True
-    allow_reuse_address = False      # jamais deux écoutes sur le même port (sous Windows, SO_REUSEADDR en permettrait)
+    allow_reuse_address = sys.platform != 'win32'      # sous Windows, SO_REUSEADDR permettrait DEUX écoutes sur le même port : refusé ; ailleurs il ne permet que de se lier malgré les connexions en TIME_WAIT de l'ancien lanceur (sans lui, la liaison échouerait ≈ 60 s, pile pendant l'attente) et le noyau refuse toujours deux écoutes
 
     def handle_error(self, request, client_address):
         """Une connexion coupée, un en-tête illisible : rien à dire, rien dans la console."""

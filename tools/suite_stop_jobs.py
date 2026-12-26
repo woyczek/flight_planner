@@ -70,9 +70,9 @@ def waiting(jobs):
 
 
 def sync_running():
-    """Vrai si une synchronisation (le verrou « sync » : data/, une mise à jour de la suite) tourne : sa commande git en cours est attendue (sync_bound), pas coupée."""
+    """Vrai si une synchronisation (le verrou « sync » : data/, une mise à jour de la suite) tourne, ou si une commande git déclarée vit hors verrou (clone du premier lancement, `git lfs pull`) : sa commande git en cours est attendue (sync_bound), pas coupée."""
     try:
-        return any(lk['kind'] == 'sync' and lk['state'] == 'running' for lk in jobs_view._locks())
+        return any(lk['kind'] == 'sync' and lk['state'] == 'running' for lk in jobs_view._locks()) or data_sync.left() > 0      # le verrou, OU une commande git déclarée (le clone du premier lancement, `git lfs pull` : hors verrou)
     except Exception:
         return False
 

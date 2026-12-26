@@ -260,8 +260,8 @@ def clone(user=None, secret=None, remember=False, url=None):
     if run([git, 'lfs', 'version'], capture_output=True) == 0:
         run([git, 'lfs', 'install'], capture_output=True)
     try:
-        r = subprocess.run(cmd + ['clone', '--', url, DATA], cwd=ROOT, env=env, capture_output=True, text=True,
-                           encoding='utf-8', errors='replace', timeout=1800)
+        r = data_sync._run(cmd + ['clone', '--', url, DATA], timeout=data_sync.CLONE_TIMEOUT, cwd=ROOT, env=env, capture_output=True, text=True,
+                           encoding='utf-8', errors='replace')      # déclaré : « Arrêter la suite » l'attend (data_sync.left)
     except (OSError, subprocess.SubprocessError) as e:
         return False, _fault(e, 'clone')['message']
     log = _out((r.stdout + r.stderr).strip(), 'clone')
@@ -4510,7 +4510,7 @@ def ensure_lfs(root, key, label, skip=()):
     if ptr and tool and os.path.exists(os.path.join(root, '.git')):
         say(f'  {label} : {len(ptr)} fichier(s) Git LFS pas encore récupéré(s) (images, textures, polices…) : git lfs pull…')
         run([git, 'lfs', 'install', '--local'], cwd=root, capture_output=True)
-        run(data_sync.git_cmd('-C', root, 'lfs', 'pull'), cwd=root, timeout=1800, env=git_env())
+        with data_sync.running(data_sync.CLONE_TIMEOUT): run(data_sync.git_cmd('-C', root, 'lfs', 'pull'), cwd=root, timeout=data_sync.CLONE_TIMEOUT, env=git_env())      # déclaré : « Arrêter la suite » l'attend
         ptr = lfs_pointers(root, skip)
         say(f'  {label} : fichiers Git LFS récupérés.' if not ptr else f'  ⚠ {label} : {len(ptr)} fichier(s) Git LFS toujours manquant(s) '
             f'(réseau ou accès au dépôt), ex. {ptr[0]}')

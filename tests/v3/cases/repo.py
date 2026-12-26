@@ -9584,6 +9584,10 @@ def k3213(c):
             c.eq(sj.sync_running(), True, 'a running « sync » lock is a synchronisation under way', what='sync running')
         with mock.patch.object(jv.lock_watch, 'states', lambda now=None: [('aero-fetch', {'running': 7})]):
             c.eq(sj.sync_running(), False, 'another running lock is not', what='other lock')
+            with DS.running(30):
+                c.eq(sj.sync_running(), True, 'R9: a declared git command is a synchronisation under way even without the lock (the clone of the first start, git lfs pull)', what='declared alone')
+        lsrc = open(os.path.join(str(c.root), 'tools', 'launch.py'), encoding='utf-8').read()
+        c.ok('data_sync._run(cmd + [\'clone\', \'--\', url, DATA], timeout=data_sync.CLONE_TIMEOUT' in lsrc and 'with data_sync.running(data_sync.CLONE_TIMEOUT): run(data_sync.git_cmd(' in lsrc, '', 'R9: the clone of the first start and git lfs pull declare their delay', what='R9 declared')
         # the longer wait: the mark and the forced exit carry the bound of the synchronisation, the shorter forced exit is cancelled
         sleeper_exits = []
         gate2 = threading.Event()
@@ -9904,11 +9908,12 @@ def k3215(c):
         finally:
             sw.stop(servers)
         c.ok(L.free(port), '', 'the port is free as soon as the servers are stopped', what='port freed')
+        c.eq(sw.Wait.allow_reuse_address, _sys.platform != 'win32', 'the address is reused except on Windows (there it would allow two listeners; elsewhere the old launcher\'s TIME_WAIT connections must not stop the bind during the wait)', what='reuse')
         # ---- the source (W1): standard library only, no file, no suite module
         tree = ast.parse(open(os.path.join(str(c.root), 'tools', 'suite_stop_wait.py'), encoding='utf-8').read())
         mods = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names} | {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
         names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
-        c.ok(mods == {'http.server', 'socket', 'threading'} and not (names & {'open', 'os', 'subprocess', 'urllib', 'json', 'data_sync', 'state_roots'}), [sorted(mods), sorted(names & {'open', 'os', 'subprocess'})], 'W1: standard library only, no file opened, no suite module, no process', what='imports')
+        c.ok(mods == {'http.server', 'socket', 'sys', 'threading'} and not (names & {'open', 'os', 'subprocess', 'urllib', 'json', 'data_sync', 'state_roots'}), [sorted(mods), sorted(names & {'open', 'os', 'subprocess'})], 'W1: standard library only, no file opened, no suite module, no process', what='imports')
         # ---- wait_previous: the page is up during the wait, a second launcher does not wait, the port is free at the end, the mark goes
         root = os.path.join(tmp, 'root')
         os.makedirs(root)
