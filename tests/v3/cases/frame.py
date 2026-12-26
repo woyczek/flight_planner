@@ -1744,7 +1744,7 @@ def a48(c):
     # « devices/name » not published: the screen says the launcher is older, nothing drawn from it
     c.open('devices', app='maintenance', docs=LEVEL3)
     c.until("!!document.querySelector('[data-screen-old=\"devices\"]')", what='an older launcher is said')
-    c.eq(norm(c.text('[data-screen-old="devices"]')), norm(tx('frame/app.js', 'screenOld', c.lang)), 'in the language of the run', what='message')
+    c.eq(norm(c.text('[data-screen-old="devices"]')), norm(tx('frame/lib/relaunch.js', 'screenOldBare', c.lang)), 'in the language of the run (this launcher gives no code: the sentence without a script name, SOG-0984)', what='message')
     c.eq(c.count('[data-devices]'), 0, 'the screen is not drawn', what='screen')
     # the whole table: the screen is drawn; the table is read once
     table['routes'].append({'method': 'POST', 'path': '/__setup/devices/name', 'public': 'poste', 'relay': False})
@@ -9465,10 +9465,10 @@ def a155(c):
       rule='SOG-0267 (the user: « la roadmap est cassée. « module roadmap impossible à charger ». c’est bien pour le user final, mais moi je ne sais pas comment t’aider à diag. »; the ergonomist: his launcher on port 8000 was STOPPED, the page stayed displayed from its cache and a screen not yet visited could no longer load): when a screen script or a module cannot be fetched and the page comes from a local address (or the launcher is known stopped) the card says « the launcher of this computer no longer answers: restart lancer.cmd », with the details (screen, requested address, answer, error, launcher state) behind « Copy the diagnostic »; it retries every 5 s and when the launcher comes back, and the screen then loads without a click; the card is the page’s, not a floating note')
 def a158(c):
     lang = c.lang
-    W = {'down': {'fr': 'Le lanceur de ce poste ne répond plus : relancez lancer.cmd. L’écran « roadmap » se chargera de lui-même à son retour.',
-                  'en': 'This computer’s launcher is no longer answering: start lancer.cmd again. The “roadmap” screen will load by itself when it is back.',
-                  'de': 'Der Starter dieses Rechners antwortet nicht mehr: Starten Sie lancer.cmd neu. Der Bildschirm „roadmap“ lädt sich von selbst, sobald er wieder da ist.',
-                  'es': 'El lanzador de este equipo ya no responde: vuelva a iniciar lancer.cmd. La pantalla «roadmap» se cargará sola cuando vuelva.'},
+    W = {'down': {'fr': 'Le lanceur de ce poste ne répond plus : relancez {quoi}. L’écran « roadmap » se chargera de lui-même à son retour.',
+                  'en': 'This computer’s launcher is no longer answering: start {quoi} again. The “roadmap” screen will load by itself when it is back.',
+                  'de': 'Der Starter dieses Rechners antwortet nicht mehr: Starten Sie {quoi} neu. Der Bildschirm „roadmap“ lädt sich von selbst, sobald er wieder da ist.',
+                  'es': 'El lanzador de este equipo ya no responde: vuelva a iniciar {quoi}. La pantalla «roadmap» se cargará sola cuando vuelva.'},
          'copy': {'fr': 'Copier le diagnostic', 'en': 'Copy the diagnostic', 'de': 'Diagnose kopieren', 'es': 'Copiar el diagnóstico'}}
     st = {'down': True}
     c.page.add_init_script("""(() => { window.__clip = []; const w = async t => { window.__clip.push(t) };
@@ -9480,7 +9480,8 @@ def a158(c):
     c.js("() => { location.hash = '#roadmap' }")
     c.until("!!document.querySelector('[data-loadfail]')", timeout=15000, what='the card that says why')
     c.eq(c.js("document.querySelector('[data-loadfail]').dataset.loadfail"), 'launcher', 'the cause: the launcher no longer answers (the page comes from a local address, the script has no answer)', what='cause')
-    c.eq(norm(c.text('[data-loadfail] > p')), norm(W['down'][lang]), 'the message says it and says what to do', what='message')
+    frag = _RL_WHAT[c.js("localStorage.getItem('sogFrame:relaunch')") or 'none'][lang]      # what to restart: the fragment of the code this device holds (SOG-0984, K3243-K3247)
+    c.eq(norm(c.text('[data-loadfail] > p')), norm(W['down'][lang].replace('{quoi}', frag)), 'the message says it and says what to do', what='message')
     c.eq(c.js("document.querySelector('[data-loadfail] pre').textContent.split('\\n').map(l => l.split(':')[0])"), ['screen', 'requested', 'answer', 'error', 'launcher', 'page', 'online', 'at'], 'the details: screen, requested address, answer, error, launcher state, page, network, time', what='details')
     c.ok('help/roadmap.js' in c.js("document.querySelector('[data-loadfail] pre').textContent") and 'no answer' in c.js("document.querySelector('[data-loadfail] pre').textContent"), None, 'the exact address asked and the answer received (none) are in the details')
     c.eq(norm(c.text('[data-loadfail] [data-copy]')), norm(W['copy'][lang]), '« Copy the diagnostic »', what='copy label')
@@ -25864,4 +25865,211 @@ def k3070(c):
     c.eq(r['s4b'], [[['c1'], '+2', [many, many, 'none']], [['c2'], '+1', [one, one, 'none']], [['c3'], None, None], [[], None]],
          'three action notes: « +2 », and its read name says « 2 autres notes » (the chip takes no touch: pointer-events none); the cross of the shown note makes the next one appear and the chip counts down (« +1 », « 1 autre note »), then leaves with the last', what='chip counts down')
     c.eq(r['s5'], [1, None], 'information notes alone: one shown, no chip on a standing phone', what='info alone')
+    c.check_errors()
+
+
+# SOG-0984 — what to restart when the launcher no longer answers: ONE fragment « quoi relancer », chosen by the code the launcher gives (GET /__setup/status, `relaunch`: cmd,
+# command, sh, menu) while it answers and kept on the device (sogFrame:relaunch); anything else, or nothing read: the neutral fragment.  Expected values written by language.
+_RL_WHAT = {
+    'cmd': {'fr': 'lancer.cmd', 'en': 'lancer.cmd', 'de': 'lancer.cmd', 'es': 'lancer.cmd'},
+    'command': {'fr': 'lancer.command', 'en': 'lancer.command', 'de': 'lancer.command', 'es': 'lancer.command'},
+    'sh': {'fr': 'lancer.sh', 'en': 'lancer.sh', 'de': 'lancer.sh', 'es': 'lancer.sh'},
+    'menu': {'fr': 'la suite depuis le menu de votre ordinateur', 'en': 'the suite from your computer’s menu', 'de': 'die Suite über das Menü Ihres Rechners',
+             'es': 'la suite desde el menú de su equipo'},
+    'none': {'fr': 'le lanceur', 'en': 'the launcher', 'de': 'den Starter', 'es': 'el lanzador'},
+}
+_RL_DOWN = {'fr': 'Le lanceur de ce poste ne répond plus : relancez {quoi}. L’écran « roadmap » se chargera de lui-même à son retour.',
+            'en': 'This computer’s launcher is no longer answering: start {quoi} again. The “roadmap” screen will load by itself when it is back.',
+            'de': 'Der Starter dieses Rechners antwortet nicht mehr: Starten Sie {quoi} neu. Der Bildschirm „roadmap“ lädt sich von selbst, sobald er wieder da ist.',
+            'es': 'El lanzador de este equipo ya no responde: vuelva a iniciar {quoi}. La pantalla «roadmap» se cargará sola cuando vuelva.'}
+_RL_OLD = {'fr': 'Le lanceur de ce poste est plus ancien que cet écran : relancez-le à jour ({quoi}).',
+           'en': 'This computer’s launcher is older than this screen: restart it up to date ({quoi}).',
+           'de': 'Der Starter dieses Rechners ist älter als dieser Bildschirm: Starten Sie ihn aktuell neu ({quoi}).',
+           'es': 'El lanzador de este equipo es más antiguo que esta pantalla: reinícielo actualizado ({quoi}).'}
+_RL_OLD_BARE = {'fr': 'Le lanceur de ce poste est plus ancien que cet écran : relancez-le à jour.',
+                'en': 'This computer’s launcher is older than this screen: restart it up to date.',
+                'de': 'Der Starter dieses Rechners ist älter als dieser Bildschirm: Starten Sie ihn aktuell neu.',
+                'es': 'El lanzador de este equipo es más antiguo que esta pantalla: reinícielo actualizado.'}
+_RL_OLD_MENU = {'fr': 'Le lanceur de ce poste est plus ancien que cet écran : installez la version à jour de la suite, puis relancez-la depuis le menu de votre ordinateur.',
+                'en': 'This computer’s launcher is older than this screen: install the up-to-date version of the suite, then start it again from your computer’s menu.',
+                'de': 'Der Starter dieses Rechners ist älter als dieser Bildschirm: Installieren Sie die aktuelle Version der Suite und starten Sie sie dann über das Menü Ihres Rechners neu.',
+                'es': 'El lanzador de este equipo es más antiguo que esta pantalla: instale la versión actualizada de la suite y vuelva a iniciarla desde el menú de su equipo.'}
+_RL_STATUS = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+
+
+def _relaunch(c, code, sent, persisted=False):
+    """The two sentences of the frame that name what to restart, for a launcher that gives `sent` as its `relaunch` code (the key absent when None): the screen written for a newer
+    launcher (screenOld) and the screen that cannot load (loadDown); `code`: what the page must hold on the device (None: nothing).  `persisted`: the launcher is gone at the next page load."""
+    lang = c.lang
+    frag = _RL_WHAT[code or 'none'][lang]
+    status = dict(_RL_STATUS)
+    if sent is not None:
+        status['relaunch'] = sent
+    table = {'routes': [{'method': 'GET', 'path': '/__setup/devices', 'public': 'poste', 'relay': False}]}      # « devices/name » not published: the screen is older than the launcher
+    gone = {'on': False}
+
+    def launcher(route):
+        if gone['on']:
+            return route.abort()
+        path = urllib.parse.urlparse(route.request.url).path
+        body = {}
+        if path.endswith('/__setup/status'):
+            body = status
+        elif path.endswith('/__setup/routes'):
+            body = table
+        elif path.endswith('/__setup/devices'):
+            body = {'devices': [], 'pending': [], 'lan': {'on': False}, 'relay': {'on': False, 'host': ''}}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.open('devices', app='maintenance', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-screen-old=\"devices\"]')", what='an older launcher is said')
+    c.eq(c.js("localStorage.getItem('sogFrame:relaunch')"), code, 'the code is kept on the device (a value of the closed list, or nothing)', what='kept code')
+    want = _RL_OLD_MENU[lang] if code == 'menu' else _RL_OLD_BARE[lang] if code is None else _RL_OLD[lang].replace('{quoi}', frag)
+    c.eq(norm(c.text('[data-screen-old="devices"]')), norm(want), 'the screen older than the launcher: one sentence by kind of launch', what='screenOld')
+    # a screen that cannot be loaded: the launcher does not answer, the sentence names the same thing
+    c.context.route(re.compile(r'/frame/help/roadmap\.js'), lambda r: r.abort())
+    c.open('fuel', docs=LEVEL3, wait=False)
+    c.until('!!window.SogFrame', timeout=20000, what='the frame')
+    c.wait(1500)
+    c.js("() => { location.hash = '#roadmap' }")
+    c.until("!!document.querySelector('[data-loadfail]')", timeout=15000, what='the card that says why')
+    c.eq(norm(c.text('[data-loadfail] > p')), norm(_RL_DOWN[lang].replace('{quoi}', frag)), 'the sentence names what to restart', what='loadDown')
+    if persisted:
+        # the launcher is gone at the next load: the page never read the code in this life, the device kept it
+        gone['on'] = True
+        c.open('fuel', docs=LEVEL3, wait=False, launcher='none')
+        c.until('!!window.SogFrame', timeout=20000, what='the frame, launcher gone')
+        c.wait(1500)
+        c.js("() => { location.hash = '#roadmap' }")
+        c.until("!!document.querySelector('[data-loadfail]')", timeout=15000, what='the card that says why, launcher gone')
+        c.eq(norm(c.text('[data-loadfail] > p')), norm(_RL_DOWN[lang].replace('{quoi}', frag)), 'the code kept on the device speaks when the launcher cannot', what='loadDown kept')
+    c.errors[:] = [e for e in c.errors if 'roadmap.js' not in e]      # the file we cut on purpose
+    c.check_errors()
+
+
+@case('K3243', 'What to restart when the launcher no longer answers, code « cmd » (SOG-0984): the screen older than the launcher and the screen that cannot load name lancer.cmd — the code is read from GET /__setup/status and kept on the device', 'K',
+      tags=('frame',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0984 (the ergonomist, 25 Dec 2026): ONE fragment « quoi relancer », chosen by a code of a closed list (cmd, command, sh, menu) that the launcher gives while it answers; not a name written in each sentence')
+def k3243(c):
+    _relaunch(c, 'cmd', 'cmd')
+
+
+@case('K3244', 'What to restart when the launcher no longer answers, code « command » (macOS, ZIP): lancer.command (SOG-0984)', 'K',
+      tags=('frame',), designs=('standard',), screens=False, night=False, langs4=False,
+      rule='SOG-0984 (the ergonomist, 25 Dec 2026): lancer.cmd, lancer.command and lancer.sh exist at the root: the sentence was already wrong for macOS and Linux')
+def k3244(c):
+    _relaunch(c, 'command', 'command')
+
+
+@case('K3245', 'What to restart when the launcher no longer answers, code « sh » (Linux, ZIP): lancer.sh (SOG-0984)', 'K',
+      tags=('frame',), designs=('standard',), screens=False, night=False, langs4=False,
+      rule='SOG-0984 (the ergonomist, 25 Dec 2026): same rule as « cmd »')
+def k3245(c):
+    _relaunch(c, 'sh', 'sh')
+
+
+@case('K3246', 'What to restart when the launcher no longer answers, code « menu » (a suite installed by a package; SOG-0984): « the suite from your computer’s menu »; the older-launcher sentence says install the up-to-date version — the code kept on the device speaks when the launcher is gone at the next load', 'K',
+      tags=('frame',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0984 (the ergonomist, 25 Dec 2026): an installed suite has no script and is not updated by restarting it; the code is kept on the device because it serves exactly when the launcher does not answer')
+def k3246(c):
+    _relaunch(c, 'menu', 'menu', persisted=True)
+
+
+@case('K3247', 'What to restart when nothing is read, or a value outside the closed list (SOG-0984): the neutral fragment « the launcher », no parenthesis in the older-launcher sentence, nothing kept on the device', 'K',
+      tags=('frame',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0984 (the ergonomist, 25 Dec 2026): any other value, or nothing read: the neutral fragment')
+def k3247(c):
+    _relaunch(c, None, 'bash')
+
+
+@case('K3248', 'No script name written in a sentence of the frame (SOG-0984): lancer.cmd, lancer.command and lancer.sh appear only in the table of the fragments of frame/lib/relaunch.js', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, static=True, tags=('frame',),
+      rule='SOG-0984 (the ergonomist, 25 Dec 2026): a sentence takes {quoi} from relaunch.what() (ctx.relaunchWhat()); frame/settings/launcher.js (the Settings, ten lines) reads the same fragment in a second step and is the one exception, listed')
+def k3248(c):
+    names = re.compile(r'lancer\.(cmd|command|sh)\b')
+    home = 'frame/lib/relaunch.js'
+    lib = (ROOT / home).read_text(encoding='utf-8')
+    table = re.search(r'\n    what: \{\n.*?\n    \},\n', lib, re.S)
+    c.ok(table is not None and all(k in table.group(0) for k in ('cmd:', 'command:', 'sh:', 'menu:', 'none:')), None, f'the table of the fragments is in {home}')
+    held = {'frame/settings/launcher.js'}                  # Settings: the second step, its sentences read the same fragment
+    found = []
+    for f in sorted((ROOT / 'frame').rglob('*.js')):
+        rel = f.relative_to(ROOT).as_posix()
+        if rel in held or '/test/' in rel:
+            continue
+        text = f.read_text(encoding='utf-8', errors='replace')
+        if rel == home:
+            text = text.replace(table.group(0), '\n')
+        for n, line in enumerate(text.split('\n'), 1):
+            if line.lstrip().startswith(('//', '/*', '*')):          # a comment line
+                continue
+            if names.search(line):
+                found.append(f'{rel}: {line.strip()[:110]}')
+    c.eq(found, [], 'no sentence of the frame names a script: it takes {quoi} from relaunchWhat()', what='written in a sentence')
+
+
+@case('K3249', 'A stop wanted in this tab (SOG-0984, Settings › Stop the suite): ctx.launcherStopping() armed BEFORE the order; the launcher that stops answering is « stopped » — no « not answering » note, no status line, no 8 s watch, the sync button says « Suite stopped », ctx.needLauncher says it without « Retry »; launcherState() stays « down »; the launcher back, the tab is ordinary', 'K',
+      tags=('frame',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0984 (the ergonomist, 25 Dec 2026): in the tab that has just stopped the suite, ONE voice: the sentence of Settings; the other tabs keep « not answering », which is true for them')
+def k3249(c):
+    lang = c.lang
+    L = LAUNCHER_TEXTS
+    word = {'fr': 'Suite arrêtée', 'en': 'Suite stopped', 'de': 'Suite beendet', 'es': 'Suite detenida'}
+    need = {'fr': 'La suite est arrêtée sur ce poste : relancez lancer.cmd.', 'en': 'The suite is stopped on this computer: start lancer.cmd again.',
+            'de': 'Die Suite ist auf diesem Rechner beendet: Starten Sie lancer.cmd neu.', 'es': 'La suite está detenida en este equipo: vuelva a iniciar lancer.cmd.'}
+    live = {'up': True, 'status': 0}
+
+    def launcher(route):
+        path = urllib.parse.urlparse(route.request.url).path
+        if path.endswith('/__setup/status'):
+            live['status'] += 1                      # every ask of the launcher's state, answered or not
+        if not live['up']:
+            return route.abort()
+        body = {**LAUNCHER_STATUS, 'relaunch': 'cmd'} if path.endswith('/__setup/status') else {'ok': True}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/modules/atmosphere/module\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=LAUNCHER_MODULE))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.open('atmosphere', wait=False)
+    c.until('!!window.__ctx', timeout=15000, what='the module and its ctx')
+    c.wait(1500)
+    c.js("() => { window.__stopped = []; window.addEventListener('frame-launcher', e => window.__stopped.push([e.detail.state, e.detail.stopped])) }")
+    # not armed: a launcher that goes away is « not answering », as ever
+    c.eq(c.js('() => window.__ctx.launcherStopped()'), False, 'not armed: not stopped', what='not armed')
+    # armed BEFORE the order, the launcher stops answering
+    c.js('() => window.__ctx.launcherStopping(true)')
+    live['up'] = False
+    c.js('async () => { await window.__ctx.launcher.call("calc") }')
+    c.until("window.__ctx.launcherState() === 'down'", what='down')
+    c.eq(c.js('() => window.__ctx.launcherState()'), 'down', 'the state of the modules stays « down »', what='state')
+    c.eq(c.js('() => window.__ctx.launcherStopped()'), True, 'armed and not answering: stopped', what='stopped')
+    c.eq(c.js('() => window.__stopped'), [['down', True]], 'the event says « down » with stopped: true, once', what='event')
+    label = norm(c.js("document.querySelector('#fSync .f-lbl').textContent"))
+    c.ok(norm(word[lang]) in label and norm(L['label'][lang]) not in label, label, 'the sync button says « Suite stopped », not « launcher not answering »')
+    c.eq(c.js(LAUNCHER_NOTES), [], 'no note « not answering » (nor the phone one)', what='no note')
+    c.eq(c.js('() => window.__ctx.needLauncher({ retry: () => {} })'), None, 'a gesture that needs the launcher: null', what='need stopped')
+    got = c.js(LAUNCHER_NOTES)
+    c.eq([[norm(got[0][0]), got[0][1]]] if got else [], [[norm(need[lang]), None]], 'one note: the suite is stopped, with what to restart, without « Retry »', what='note stopped')
+    c.js("() => { location.hash = '#settings' }")
+    c.until("!!document.querySelector('[data-card=\"status\"]')", timeout=10000, what='the status block')
+    c.eq(c.count('[data-card="status"] li[data-k="launcher-down"]'), 0, 'no status line « not answering »: Settings speaks alone', what='no line')
+    # no watch every 8 s: the status route is not asked again by itself
+    if lang == 'fr':
+        asked = live['status']
+        c.wait(9500)
+        c.eq(live['status'], asked, 'the 8 s watch is cut: nothing asks the launcher by itself (the minute check does)', what='no watch')
+    # the suite is started again by hand: a call that answers finds it, the tab is ordinary again
+    live['up'] = True
+    c.js('async () => { await window.__ctx.launcher.call("calc") }')
+    c.until("window.__ctx.launcherState() === 'up'", timeout=10000, what='found again')
+    c.eq(c.js('() => window.__ctx.launcherStopped()'), False, 'the launcher answers: no longer armed', what='disarmed')
+    c.eq(c.js('() => window.__stopped.at(-1)'), ['up', False], 'the event says « up » with stopped: false', what='event up')
+    c.ok(norm(word[lang]) not in norm(c.js("document.querySelector('#fSync .f-lbl').textContent")), '', 'the sync button no longer says it')
+    # the order was refused: disarmed, a launcher that goes away is « not answering » again
+    c.js('() => window.__ctx.launcherStopping(true)')
+    c.js('() => window.__ctx.launcherStopping(false)')
+    live['up'] = False
+    c.js('async () => { await window.__ctx.launcher.call("calc") }')
+    c.until("window.__ctx.launcherState() === 'down'", what='down, not wanted')
+    c.eq(c.js('() => window.__ctx.launcherStopped()'), False, 'disarmed: not stopped', what='not stopped')
+    c.eq(c.js('() => window.__stopped.at(-1)'), ['down', False], 'the event says « down » with stopped: false', what='event down')
     c.check_errors()

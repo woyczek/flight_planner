@@ -209,6 +209,7 @@
     if (!r.ok) throw new Error(`launcher: ${path} ${r.status}`);
     return r;
   }
+  launcher.relaunch = ''; // le dernier code « quoi relancer » lu par detect (SOG-0984)
   /** Page servie par un lanceur ? { data, dataGit } ; null sinon (site, appli, fichier). `lost()` est appelé quand la requête échoue par le RÉSEAU
    *  (SOG-0692 : le lanceur d'une page ouverte est parti) ; une réponse, même mauvaise, ne l'appelle pas. Aucune requête de plus. */
   launcher.detect = async lost => {
@@ -217,6 +218,9 @@
     if (location.protocol !== 'http:') return null;
     try {
       const j = await call('__setup/status');
+      // SOG-0984 : ce qu'on relance quand il ne répond plus (liste fermée : cmd, command, sh, menu ; une autre valeur, ou rien : '') — lu à CHAQUE réponse du lanceur, hors de l'objet
+      // rendu (celui que le cadre garde et compare, sog.launcher.seen) ; un lanceur qui ne répond pas laisse la dernière valeur
+      if (j?.server) launcher.relaunch = ['cmd', 'command', 'sh', 'menu'].includes(j.relaunch) ? j.relaunch : '';
       return j?.server ? {
         data: !!j.data,
         dataGit: !!j.dataGit,

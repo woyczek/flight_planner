@@ -1733,6 +1733,17 @@ A button that goes through the launcher must not test `ctx.launcher` and silentl
   departure is also said by one note « Launcher not answering » and the return by « The launcher is answering again. »;
   `ctx.needLauncher`'s own note (reason and « Retry ») takes the departure's place. **A launcher started again is taken as it is** (SOG-0215): its survey (version stamp, `data`, `dataGit`, `lan`) replaces the page's, so the
   « Old version · Reload » cartouche appears by itself when it serves a newer version; one restarted between two passes is seen at the next return to the foreground and every minute. Never Shift + F5.
+- **What to restart, and a stop wanted in this tab** (SOG-0984, 25 Dec 2026, cases K3243–K3249). The sentences of the frame that tell the user to start the suite again
+  (`loadDown`, `screenOld`, the note of `ctx.needLauncher` when the stop was wanted) never write a script name: they take `{quoi}` from `ctx.relaunchWhat()` (the same in every screen,
+  Settings included), one fragment in the language of the app, chosen by a code of a closed list that the launcher gives in `GET /__setup/status` as `relaunch` while it answers:
+  `cmd` → `lancer.cmd`, `command` → `lancer.command`, `sh` → `lancer.sh`, `menu` (a suite installed by a package: no script) → « the suite from your computer's menu »; any other value, or
+  nothing read: « the launcher ». The code is kept on the device (`localStorage` `sogFrame:relaunch`, a value of the closed list) because it serves exactly when the launcher does not
+  answer; a launcher that answers replaces it, even by nothing. `screenOld` has three sentences (a named script, nothing read, a suite installed: « install the up-to-date version of the
+  suite, then start it again from your computer's menu », since restarting does not update it). **A stop wanted in this tab**: Settings › Stop the suite calls
+  `ctx.launcherStopping(true)` **before** sending the order (and `ctx.launcherStopping(false)` if the order is refused); the launcher that then stops answering is « stopped » in this tab
+  only (`ctx.launcherStopped()`; `frame-launcher` carries `detail.stopped`): no « not answering » note on a phone, no status line, no 8 s watch (the minute check still finds the suite started
+  again by hand), the sync button says « Suite stopped », the screens that load and `ctx.needLauncher` say that the suite is stopped and what to restart, without « Retry ». `ctx.launcherState()`
+  stays `'down'` (four values, read by the modules). The arming falls when the launcher answers again, when disarmed, after 30 s if the launcher never stopped answering, and at a reload.
 - `ctx.needLauncher({ retry })`, **synchronous**: gives the module's `ctx.launcher` when it can be used (state `up`, `meta.launcher`
   declared); otherwise **null, after one notification, the same for every module**, in the four languages, that says why:
   « the launcher of the workstation does not answer: start it again, then retry » (`down`), « no launcher serves this page: open

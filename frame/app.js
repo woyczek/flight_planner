@@ -506,6 +506,8 @@
       offline: ['Hors ligne', 'Offline', 'Offline', 'Sin conexión'],
       // le lanceur du poste ne répond plus (le réseau n'y est pour rien) : dit comme cela, pas « hors ligne » (SOG-0208)
       launcherLost: ['Lanceur injoignable', 'Launcher not answering', 'Starter antwortet nicht', 'Lanzador sin respuesta'],
+      // la suite vient d'être arrêtée voulument depuis cet onglet (Réglages › Arrêter la suite) : pas « injoignable »
+      stopped: ['Suite arrêtée', 'Suite stopped', 'Suite beendet', 'Suite detenida'],
       conflicts: ['{n} conflit(s)', '{n} conflict(s)', '{n} Konflikt(e)', '{n} conflicto(s)'],
       error: ['Erreur de synchronisation', 'Sync error', 'Sync-Fehler', 'Error de sincronización'],
       // erreurs de la couche de données, dans la langue de l'appli (le détail d'un serveur reste tel qu'il l'a dit)
@@ -759,6 +761,11 @@
         'Dieses Modul hat die benötigten Starter-Routen nicht deklariert (meta.launcher).',
         'Este módulo no ha declarado las rutas del lanzador que necesita (meta.launcher).'
       ],
+      // la suite a été arrêtée voulument depuis cet onglet : une seule voix, sans « Réessayer » (le geste en attente s'oublie)
+      stopped: ['La suite est arrêtée sur ce poste : relancez {quoi}.', 'The suite is stopped on this computer: start {quoi} again.',
+        'Die Suite ist auf diesem Rechner beendet: Starten Sie {quoi} neu.',
+        'La suite está detenida en este equipo: vuelva a iniciar {quoi}.'
+      ],
       retry: ['Réessayer', 'Retry', 'Erneut versuchen', 'Reintentar'],
       back: ['Le lanceur répond de nouveau.', 'The launcher is answering again.', 'Der Starter antwortet wieder.',
         'El lanzador responde de nuevo.'
@@ -971,11 +978,6 @@
       'Modul „{m}“ konnte nicht geladen werden: {e}', 'No se pudo cargar el módulo «{m}»: {e}'
     ],
     // un écran qui ne se charge pas (SOG-0267) : la cause dite, quoi faire, le diagnostic à copier
-    loadDown: ['Le lanceur de ce poste ne répond plus : relancez lancer.cmd. L’écran « {m} » se chargera de lui-même à son retour.',
-      'This computer’s launcher is no longer answering: start lancer.cmd again. The “{m}” screen will load by itself when it is back.',
-      'Der Starter dieses Rechners antwortet nicht mehr: Starten Sie lancer.cmd neu. Der Bildschirm „{m}“ lädt sich von selbst, sobald er wieder da ist.',
-      'El lanzador de este equipo ya no responde: vuelva a iniciar lancer.cmd. La pantalla «{m}» se cargará sola cuando vuelva.'
-    ],
     loadOffline: [
       'L’écran « {m} » n’a pas pu être chargé : pas de réponse du réseau, et il n’est pas gardé sur cet appareil. Il se chargera de lui-même au retour du réseau.',
       'The “{m}” screen could not be loaded: no answer from the network, and it is not kept on this device. It will load by itself when the network is back.',
@@ -997,11 +999,6 @@
       'No se puede copiar aquí: el diagnóstico está seleccionado abajo, cópielo a mano.'
     ],
     // un écran de service qui déclare une route que le lanceur de ce poste ne publie pas (GET /__setup/routes, R-C4)
-    screenOld: ['Le lanceur de ce poste est plus ancien que cet écran : relancez-le à jour (lancer.cmd).',
-      'This computer’s launcher is older than this screen: restart it up to date (lancer.cmd).',
-      'Der Starter dieses Rechners ist älter als dieser Bildschirm: Starten Sie ihn aktuell neu (lancer.cmd).',
-      'El lanzador de este equipo es más antiguo que esta pantalla: reinícielo actualizado (lancer.cmd).'
-    ],
     screenLevel: ['Cet écran n’est pas proposé à ce niveau d’usage : voir Réglages.',
       'This screen is not offered at this usage level: see Settings.',
       'Dieser Bildschirm wird auf dieser Nutzungsstufe nicht angeboten: siehe Einstellungen.',
@@ -1583,23 +1580,56 @@
   const launcherState = () => !launcherHere ? 'none' : launcherHere.lan ? 'lan' : launcherDown ? 'down' : 'up';
   /** Le lanceur ne répond plus (pour le libellé du bouton de synchronisation : ce n'est pas « hors ligne »). */
   const launcherLost = () => launcherState() === 'down';
-  /** Pose l'état « le lanceur ne répond plus » (une seule fois par changement) : l'événement, le bloc d'état, le bouton. */
-  function setLauncherDown(v) {
-    if (!launcherHere || v === launcherDown) return;
-    launcherDown = v;
-    sayGone(v); // avant l'événement : un module qui répond par needLauncher remplace la note du départ par la sienne
-    if (v) launcherWatch ||= setInterval(() => void recheckLauncher(), LAUNCHER_PROBE_MS);
-    else {
+  // ce qu'on relance quand le lanceur ne répond plus (SOG-0984) : le code que le lanceur donne pendant qu'il répond, gardé sur l'appareil ; frame/lib/relaunch.js
+  const relaunch = window.FrameRelaunch.create({
+      t
+    }),
+    relaunchWhat = relaunch.what;
+  /** La détection du lanceur, qui en retient le code « quoi relancer » au moment où elle le lit. */
+  async function detectLauncher(lost) {
+    const found = await FD.launcher.detect(lost);
+    if (found) relaunch.note(FD.launcher.relaunch);
+    return found;
+  }
+  // ---- l'arrêt voulu (SOG-0984) : Réglages › Arrêter la suite arme `launcherStopping()` AVANT d'envoyer l'ordre ; le lanceur qui cesse alors de répondre est dit « arrêté » dans
+  // cet onglet, une seule voix (la phrase de Réglages) : ni la note « ne répond plus » du téléphone, ni l'élément d'état, ni la veille de 8 s ; le bouton de synchronisation dit
+  // « Suite arrêtée », les écrans qui se chargent et ctx.needLauncher disent que la suite est arrêtée (sans « Réessayer »). `launcherState()` reste 'down' pour les modules.
+  // L'armement tombe au retour du lanceur, au désarmement, ou après 30 s si le lanceur n'a pas cessé de répondre ; un rechargement de la page l'efface.
+  const watchLauncher = {
+    start: () => launcherWatch ||= setInterval(() => void recheckLauncher(), LAUNCHER_PROBE_MS),
+    stop: () => {
       clearInterval(launcherWatch);
       launcherWatch = 0;
     }
+  };
+  /** L'état du lanceur dit à la page : l'événement `frame-launcher` { state, stopped }, le bloc d'état, le bouton. */
+  function announceLauncher() {
     window.dispatchEvent(new CustomEvent('frame-launcher', {
       detail: {
-        state: launcherState()
+        state: launcherState(),
+        stopped: launcherStopped()
       }
     }));
     if (lastStatus) paintSync(lastStatus);
     else paintStatus();
+  }
+  const stopWanted = FrameLauncherStop.create({ // frame/lib/launcher_stop.js
+      isDown: () => launcherDown,
+      dismissNote,
+      watch: watchLauncher,
+      announce: announceLauncher
+    }),
+    launcherStopped = stopWanted.stopped, // vrai quand l'arrêt est voulu dans cet onglet ET que le lanceur ne répond plus
+    launcherStopping = stopWanted.stopping; // arme (ou, avec false, désarme) : avant l'ordre d'arrêt, à retirer s'il est refusé
+  /** Pose l'état « le lanceur ne répond plus » (une seule fois par changement) : l'événement, le bloc d'état, le bouton. */
+  function setLauncherDown(v) {
+    if (!launcherHere || v === launcherDown) return;
+    launcherDown = v;
+    if (!v) stopWanted.cleared(); // il répond de nouveau (suite relancée à la main) : l'onglet redevient ordinaire
+    sayGone(v); // avant l'événement : un module qui répond par needLauncher remplace la note du départ par la sienne
+    if (v && !stopWanted.armed()) watchLauncher.start();
+    else if (!v) watchLauncher.stop();
+    announceLauncher();
   }
   /** SOG-0692 : le départ du lanceur, dit en mots là où l'en-tête ne les porte pas (téléphone : le bouton de synchronisation n'y est pas, le ⚙ n'a qu'un
    *  point) : une note au départ, une par départ — jamais à chaque recherche des 8 s ; au retour, « Le lanceur répond de nouveau. » si le départ a été dit.
@@ -1608,6 +1638,7 @@
 
   function sayGone(gone) {
     if (gone) {
+      if (stopWanted.armed()) return; // l'arrêt est voulu dans cet onglet : la phrase de Réglages est la seule voix
       goneSaid = matchMedia('(max-width: 760px)').matches;
       if (goneSaid && !noteLive('launcher-need', 'warn')) notify(t(T.sync.launcherLost),
         'warn', { // la raison d'un module (« Réessayer »), déjà là, dit le départ : une seule note
@@ -1629,7 +1660,7 @@
   });
   async function probeLauncher() {
     // SOG-0692 : cette même requête dit aussi le départ — un échec par le réseau marque le lanceur parti ; une réponse, même mauvaise, non
-    const found = await FD.launcher.detect(() => setLauncherDown(true)).catch(() => null);
+    const found = await detectLauncher(() => setLauncherDown(true)).catch(() => null);
     if (!found) return false;
     const was = launcherHere;
     if (!was) {
@@ -1638,7 +1669,8 @@
       readVersion();
       window.dispatchEvent(new CustomEvent('frame-launcher', {
         detail: {
-          state: launcherState()
+          state: launcherState(),
+          stopped: false
         }
       }));
     } else if (launcherDown || found.app !== was.app || found.suite !== was.suite || found.version?.version !== was.version?.version ||
@@ -2789,14 +2821,15 @@
       text: t(T.sync.lasting),
       go: 'card:access'
     });
-    if (launcherState() === 'down') items.push({
-      k: 'launcher-down',
-      text: t(T.info.launcherDown),
-      sub: t(T.info.launcherDownSub),
-      attn: true,
-      go: 'retry-launcher'
-    });
-    else if (s?.transport === 'launcher') items.push({
+    if (launcherState() === 'down') {
+      if (!launcherStopped()) items.push({ // arrêt voulu dans cet onglet : la phrase de Réglages parle seule
+        k: 'launcher-down',
+        text: t(T.info.launcherDown),
+        sub: t(T.info.launcherDownSub),
+        attn: true,
+        go: 'retry-launcher'
+      });
+    } else if (s?.transport === 'launcher') items.push({
       k: 'launcher',
       text: t(T.info.launcher, {
         h: launcherHere?.host || location.hostname,
@@ -2918,7 +2951,7 @@
     updChanged();
     try {
       if (launcherHere) {
-        const found = await FD.launcher.detect().catch(() => null);
+        const found = await detectLauncher().catch(() => null);
         if (found) launcherHere = found;
       }
       await readVersion();
@@ -3369,6 +3402,9 @@
       n: s.conflicts
     })];
     // le lanceur du poste ne répond plus : dit comme cela, pas « hors ligne » ni « cet appareil seul » (SOG-0208)
+    if (launcherStopped()) return ['offline', s.pending ? `${t(T.sync.stopped)} · ${t(T.sync.pending, {
+      n: s.pending
+    })}` : t(T.sync.stopped)];
     if (launcherLost(s)) return ['offline', s.pending ? `${t(T.sync.launcherLost)} · ${t(T.sync.pending, {
       n: s.pending
     })}` : t(T.sync.launcherLost)];
@@ -3826,9 +3862,8 @@
       metaDown = metaFailed.has(id),
       bl = noAnswer ? null : await FramePageWait.blame(href, t).catch(() =>
         null), // SOG-0900 : le fichier qui échoue vraiment (le navigateur ne nomme que le module de tête)
-      msg = metaDown ? t(T.loadMetaDown).replace('{m}', id) : down ? t(T.loadDown, {
-        m: id
-      }) : noAnswer && navigator.onLine === false ? t(T.loadOffline, {
+      msg = metaDown ? t(T.loadMetaDown).replace('{m}', id) : down ? relaunch.loadDown(id, launcherStopped()) : noAnswer && navigator
+      .onLine === false ? t(T.loadOffline, {
         m: id
       }) : t(T.loadErr, {
         m: id,
@@ -5115,10 +5150,12 @@
     .create({ // les gestes en attente et « Réessayer » : frame/lib/launcher_note.js
       notify,
       dismissNote,
-      text: k => t(T.need[k]),
+      text: k => t(T.need[k], {
+        quoi: relaunchWhat()
+      }),
       recheck: recheckLauncher,
       state: launcherState
-    })).say(why, retry, together);
+    })).say(why === 'down' && launcherStopped() ? 'stopped' : why, retry, together);
 
   function ctxFor(entry, meta, query = Object.freeze({}), root = null, inPane = false, life = null, keptOverlay = undefined) {
     let lcOf = null,
@@ -5167,6 +5204,11 @@
       // needLauncher({ retry }) rend ctx.launcher, ou null en disant POURQUOI (la même notification pour tous, avec « Réessayer ») ;
       // un geste qui passe par le lanceur ne reste jamais muet
       launcherState,
+      // l'arrêt voulu dans cet onglet (SOG-0984) : launcherStopping(true) AVANT l'ordre d'arrêt, launcherStopping(false) si l'ordre est refusé ; launcherStopped() : armé et le lanceur
+      // ne répond plus ; relaunchWhat() : le fragment « quoi relancer » (lancer.cmd, la suite depuis le menu, le lanceur…) pour une phrase
+      launcherStopping,
+      launcherStopped,
+      relaunchWhat,
       // sayLauncher('down', { retry }) : un appel du module vient d'échouer alors que le cadre croit le lanceur présent ('up') : la même note que needLauncher, UNE fois ; les `retry`
       // de tous les appelants sont rappelés, chacun une fois, quand « Réessayer » retrouve le lanceur. Seul 'down' est accepté (faux, rien de dit, un avertissement en console)
       sayLauncher: (code, o) => code === 'down' ? (sayLauncher('down', o?.retry, true), true) : (console.warn(`sayLauncher: only 'down' is accepted (the module ${entry.id} said ${JSON.stringify(code)})`), false),
@@ -5335,6 +5377,9 @@
     fromLabel: id => t((APP.modules || []).find(x => x.id === (id || current?.id))?.label ||
       ''), // le nom du module d'où l'on vient (sa langue) ; id : celui qu'un écran a donné à ctx.reportProblem
     takeSeed: takeReportSeed, // SOG-0878 : le brouillon proposé par un écran (une fois), pour l'écran Signaler
+    launcherStopping, // SOG-0984 : l'arrêt voulu dans cet onglet (voir ctx.launcherStopping)
+    launcherStopped,
+    relaunchWhat,
     needLauncher: o => (sayLauncher(launcherState(), o?.retry),
       null), // SOG-0691 : la note du cadre quand le lanceur est parti, avec « Réessayer » (comme ctx.needLauncher d'un module)
     version: () => suiteVersion,
@@ -5468,7 +5513,7 @@
       } : null,
       // après un clone ou une reprise de data/ par le lanceur : relevé de nouveau, transport rebranché
       redetect: async () => {
-        launcherHere = await FD.launcher.detect();
+        launcherHere = await detectLauncher();
         await loadDevice();
         readVersion();
       },
@@ -5559,7 +5604,7 @@
       const have = await launcherRoutes();
       if (tok !== navSeq || location.hash !== at || !view.isConnected) return;
       if (have && s.launcher.routes.some(r => !published(r, have))) return void(view.innerHTML =
-        `<p class="f-card f-msg" data-kind="warn" data-screen-old="${esc(s.id)}">${esc(t(T.screenOld))}</p>`);
+        `<p class="f-card f-msg" data-kind="warn" data-screen-old="${esc(s.id)}">${esc(relaunch.screenOld())}</p>`);
     }
     const impl = window.SogScreens?.[s.id];
     if (typeof impl?.screen !== 'function') return notify(t(T.loadErr, {
@@ -6282,7 +6327,7 @@
     // au plus 600 ms. Un hôte statique répond non en une requête (quelques ms) ; en https il n'y en a aucune. Si le lanceur répond après la borne, l'écran ne se redessine pas sous les mains du pilote :
     // une notification propose de recharger.
     const seen = readLauncherSeen(),
-      detectP = FD.launcher.detect();
+      detectP = detectLauncher();
     let detectLate = false;
     launcherHere = seen ? seen : await Promise.race([detectP, new Promise(r => setTimeout(() => {
       detectLate = true;
@@ -6384,7 +6429,8 @@
       loadAirline()); // un autre choix de compagnie (Réglages) : nom, site, logo suivent
     setInterval(() => FD.status().then(paintSync), 30e3); // « il y a 4 min » vieillit
     // le lanceur est revu chaque minute et au retour au premier plan : relancé en moins d'une passe, il change de version sans que la page l'apprenne (SOG-0215) ; parti, c'est dit (SOG-0692)
-    setInterval(() => void(launcherHere && !launcherDown && recheckLauncher()), 60e3);
+    setInterval(() => void(launcherHere && (!launcherDown || stopWanted.armed()) && recheckLauncher()),
+      60e3); // arrêt voulu dans cet onglet : la veille de 8 s est coupée, celle-ci cherche le retour
     setTimeout(checkAsk, 4e3); // SOG-0347 : ce que le lanceur retient, dit dès le chargement puis chaque minute
     setInterval(checkAsk, 60e3);
     window.addEventListener('hashchange', route);
@@ -6413,7 +6459,7 @@
       // `absent` aussi : un poste neuf (lanceur ici, rien de publié) qui retrouve le réseau doit construire (K2326)
       aerodb?.state().then(b => ['offline', 'unpublished', 'absent'].includes(b.state) && aerodb.refresh()).catch(() => {});
       // démarrée sans réseau : le lanceur est recherché de nouveau, le transport suit
-      if (!launcherHere && (launcherHere = await FD.launcher.detect())) loadDevice();
+      if (!launcherHere && (launcherHere = await detectLauncher())) loadDevice();
     });
     window.addEventListener('offline', () => FD.status().then(paintSync));
     document.addEventListener('visibilitychange', () => {

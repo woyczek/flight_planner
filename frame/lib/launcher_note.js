@@ -2,10 +2,10 @@
 // stockage ; script classique (window.FrameLauncherNote), chargé avant app.js.
 //
 // API : create({ notify, dismissNote, text, recheck, state }) → { say(why, retry, together) }. `texts` : la table T.need du cadre (une ligne [fr, en, de, es] par raison none, down, lan,
-//   undeclared, plus retry et back, déjà résolue en la langue par `notify`) ; `recheck()` cherche le lanceur de nouveau (vrai s'il répond) ; `state()` dit l'état connu du cadre.
+//   undeclared, stopped (l'arrêt voulu dans cet onglet, SOG-0984 : sans « Réessayer »), plus retry et back, déjà résolue en la langue par `notify`) ; `recheck()` cherche le lanceur de nouveau (vrai s'il répond) ; `state()` dit l'état connu du cadre.
 //   say(why, retry, together) pose la note de la raison (la même pour tous les modules, UNE note : la clé « launcher-need ») ; « Réessayer » (none, down) cherche le lanceur : trouvé, il le dit
 //   puis rappelle les gestes en attente, chacun une fois ; sinon la raison revient. Les gestes : le `retry` de needLauncher (il remplace le précédent) et ceux de ctx.sayLauncher
-//   (`together` : tous gardés, plusieurs superpositions qui échouent ensemble). Une raison sans « Réessayer » (undeclared, lan) les oublie.
+//   (`together` : tous gardés, plusieurs superpositions qui échouent ensemble). Une raison sans « Réessayer » (undeclared, lan, stopped) les oublie.
 (function() {
   'use strict';
   window.FrameLauncherNote = {
