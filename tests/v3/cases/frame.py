@@ -26278,3 +26278,164 @@ def k3252(c):
     c.page.clock.run_for(40000)
     c.eq(c.js(LAUNCHER_NOTES), [], 'a stop given up by hand says nothing', what='by hand')
     c.check_errors()
+
+
+# SOG-0984 — « Arrêter la suite » (Settings › Administration): the words of the ergonomist (26 Dec 2026), written in clear for the four languages.
+_STOPGO_WORDS = {
+    'fr': {'title': 'Arrêter la suite', 'text': 'Arrête le lanceur de ce poste\u202f; les pages ouvertes ne répondent plus tant qu’il n’est pas relancé. Un travail en cours est annoncé avant l’arrêt.',
+           'ask': 'Arrêter la suite sur ce poste\u202f? Les pages ouvertes ne répondront plus.',
+           'cut': 'Un travail est en cours\u202f: il sera interrompu.',
+           'hold': 'Un travail qui ne s’interrompt pas est en cours\u202f: la suite s’arrêtera dès qu’il aura fini.',
+           'undone': 'Rien n’est défait.', 'stopping': 'La suite s’arrête…',
+           'none': 'La suite est arrêtée sur ce poste. Vous pouvez fermer cet onglet.',
+           'busy': 'La suite finit de s’arrêter sur ce poste. Vous pouvez fermer cet onglet.', 'back': 'La suite répond de nouveau.'},
+    'en': {'title': 'Stop the suite', 'text': 'Stops this computer’s launcher; open pages no longer respond until it is started again. A running job is announced before the stop.',
+           'ask': 'Stop the suite on this computer? Open pages will no longer respond.',
+           'cut': 'A job is running: it will be interrupted.',
+           'hold': 'A job that cannot be interrupted is running: the suite will stop as soon as it has finished.',
+           'undone': 'Nothing is undone.', 'stopping': 'The suite is stopping…',
+           'none': 'The suite is stopped on this computer. You can close this tab.',
+           'busy': 'The suite is finishing its shutdown on this computer. You can close this tab.', 'back': 'The suite is answering again.'},
+    'de': {'title': 'Suite beenden', 'text': 'Beendet den Starter dieses Rechners; geöffnete Seiten antworten nicht mehr, bis er neu gestartet wird. Eine laufende Aufgabe wird vor dem Beenden angezeigt.',
+           'ask': 'Die Suite auf diesem Rechner beenden? Geöffnete Seiten antworten dann nicht mehr.',
+           'cut': 'Eine Aufgabe läuft: Sie wird abgebrochen.',
+           'hold': 'Eine Aufgabe, die sich nicht abbrechen lässt, läuft: Die Suite wird beendet, sobald diese Aufgabe fertig ist.',
+           'undone': 'Nichts wird rückgängig gemacht.', 'stopping': 'Die Suite wird beendet…',
+           'none': 'Die Suite ist auf diesem Rechner beendet. Sie können diesen Tab schließen.',
+           'busy': 'Die Suite wird auf diesem Rechner noch beendet. Sie können diesen Tab schließen.', 'back': 'Die Suite antwortet wieder.'},
+    'es': {'title': 'Detener la suite', 'text': 'Detiene el lanzador de este equipo; las páginas abiertas dejan de responder hasta que se vuelva a iniciar. Un trabajo en curso se anuncia antes de detener la suite.',
+           'ask': '¿Detener la suite en este equipo? Las páginas abiertas dejarán de responder.',
+           'cut': 'Hay un trabajo en curso: se interrumpirá.',
+           'hold': 'Hay un trabajo en curso que no se puede interrumpir: la suite se detendrá en cuanto termine.',
+           'undone': 'No se deshace nada.', 'stopping': 'La suite se está deteniendo…',
+           'none': 'La suite está detenida en este equipo. Puede cerrar esta pestaña.',
+           'busy': 'La suite está terminando de detenerse en este equipo. Puede cerrar esta pestaña.', 'back': 'La suite vuelve a responder.'},
+}
+
+
+@case('K2763', 'Settings › Administration › « Arrêter la suite »: the page SAYS what runs before it asks (a job that is cut, one that is not, a lock), the order is { confirm: true } only, and the state after the order is told in words (SOG-0984)', 'K',
+      tags=('frame',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0984 (the ergonomist, 26 Dec 2026): GET /__setup/stop says what runs, POST { confirm: true } stops; the launcher never refuses the gesture (a job is said, then cut); « stopping… », then « stopped » (« finishing its shutdown » when something ran), then « answering again » if the suite comes back')
+def k2763(c):
+    w = _STOPGO_WORDS[c.lang]
+    state = {'ok': True, 'port': 8000, 'form': 'zip', 'jobs': [], 'locks': [], 'lan': False, 'relay': False}
+    mode = {'down': False, 'poste': False, 'refuse': 0}
+    posted = []
+    job_cut = {'set': 'route', 'verb': 'compute', 'age': 12, 'stop': 'clean', 'effect': 'nothing-undone', 'also': '', 'cause': ''}
+    job_hold = {'set': 'zone', 'verb': 'install', 'age': 40, 'stop': 'forbidden', 'effect': '', 'also': '', 'cause': 'no-stop'}
+
+    def launcher(route):
+        u = urllib.parse.urlparse(route.request.url)
+        if mode['down']:
+            return route.abort()
+        post = route.request.method == 'POST'
+        status, body = 200, {'ok': True}
+        if u.path.endswith('/__setup/status'):
+            body = LAUNCHER_STATUS
+        elif u.path.endswith('/__setup/stop') and not post:
+            status, body = (403, {'ok': False, 'code': 'poste'}) if mode['poste'] else (200, dict(state))
+        elif u.path.endswith('/__setup/stop'):
+            posted.append(json.loads(route.request.post_data or '{}'))
+            if mode['refuse']:
+                status, body = mode['refuse'], {'ok': False, 'code': 'unbound'}
+            else:
+                mode['down'] = True            # the launcher stops listening right after its answer
+        route.fulfill(status=status, content_type='application/json', body=json.dumps(body))
+
+    def paragraphs():
+        return [norm(p) for p in c.js("[...document.querySelectorAll('.f-modal p')].map(p => p.textContent)")]
+
+    def question(jobs, locks, want, what):
+        """The page reads the state again at each press, says what runs, then asks: the paragraphs are the sentences, then the question."""
+        state['jobs'], state['locks'] = jobs, locks
+        c.tap('[data-card="stop"] [data-act="stopGo"]')
+        c.until("!!document.querySelector('.f-modal [data-no]')", what=f'the question ({what})')
+        c.eq(paragraphs(), [norm(x) for x in want], what, what=what)
+        c.tap('.f-modal [data-no]')
+        c.until("!document.querySelector('.f-modal')", what='the question closed')
+        c.eq(posted, [], 'a « No » sends nothing', what=f'no order ({what})')
+
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.open('settings?card=admin', app='maintenance', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-act=\"adminPanel\"][data-panel=\"stop\"]')", what='the « Arrêter la suite » entry (with a launcher)')
+    # the line: its title, its sentence, not highlighted (not a gesture to put forward); the button of the volet says the same words as the title
+    row = '[data-admin="stop"]'
+    c.eq(norm(c.text(f'{row} > [data-act="adminPanel"]')), norm(w['title']), 'the title of the line', what='title')
+    c.eq(norm(c.text(f'{row} > span.f-muted')), norm(w['text']), 'the sentence of the line', what='sentence')
+    c.ok(not c.js(f"document.querySelector('{row} > [data-act=\"adminPanel\"]').classList.contains('primary')"), '', 'the line is not put forward (not « primary »)')
+    c.tap('[data-act="adminPanel"][data-panel="stop"]')
+    c.eq(norm(c.text('[data-card="stop"] [data-act="stopGo"]')), norm(w['title']), 'the button says the same words as the title', what='button')
+    c.until("!!document.querySelector('[data-card=\"stop\"] [data-act=\"stopGo\"]') && !document.querySelector('[data-card=\"stop\"] [data-act=\"stopGo\"]').disabled", what='the button is on once the route has answered')
+    # what runs is said BEFORE the question; nothing running: the question alone
+    question([], [], [w['ask']], 'nothing runs: the question alone')
+    question([job_cut], [], [f"{w['cut']} {w['undone']}", w['ask']], 'a job that is cut: its sentence and its consequence, read from the jobs screen')
+    question([job_hold], [], [w['hold'], w['ask']], 'a job that cannot be cut: its sentence, no consequence')
+    question([job_cut, job_hold], [], [f"{w['cut']} {w['undone']}", w['hold'], w['ask']], 'both: the one that is cut first, the other last')
+    question([], [{'kind': 'sync', 'cause': 'sync'}], [w['hold'], w['ask']], 'a lock that runs (the synchronisation): the sentence of a job that cannot be cut, no sentence of its own')
+    # the order is refused (409): nothing stopped, the button is back
+    mode['refuse'] = 409
+    state['jobs'], state['locks'] = [], []
+    c.tap('[data-card="stop"] [data-act="stopGo"]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='the question')
+    c.tap('.f-modal [data-ok]')
+    c.until("!document.querySelector('[data-card=\"stop\"] [data-act=\"stopGo\"]').disabled", what='the order refused: the button is back')
+    c.eq(posted, [{'confirm': True}], 'the order is exactly { confirm: true }', what='order')
+    c.eq(norm(c.text('[data-card="stop"] [data-msg]')), '', 'a refused order leaves no « stopping… »', what='no stopping')
+    # the order goes through, a lock was running: « stopping… », then « finishing its shutdown »
+    mode['refuse'] = 0
+    del posted[:]
+    state['locks'] = [{'kind': 'sync', 'cause': 'sync'}]
+    c.tap('[data-card="stop"] [data-act="stopGo"]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='the question')
+    c.tap('.f-modal [data-ok]')
+    c.until("!document.querySelector('.f-modal')", what='the question closed')
+    c.eq(posted, [{'confirm': True}], 'the order is exactly { confirm: true }', what='order sent')
+    c.until("document.querySelector('[data-card=\"stop\"] [data-act=\"stopGo\"]').disabled", what='the button is off while the suite stops')
+    c.until(f"document.querySelector('[data-card=\"stop\"] [data-msg]').textContent === {json.dumps(w['stopping'])}", what='« stopping… » at once')
+    # the frame says the launcher no longer answers in the tab that armed the stop (the frame's own case K3249 plays the real chain)
+    c.js("() => window.dispatchEvent(new CustomEvent('frame-launcher', { detail: { state: 'down', stopped: true } }))")
+    c.until(f"document.querySelector('[data-card=\"stop\"] [data-msg]').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ') === {json.dumps(norm(w['busy']))}", what='« finishing its shutdown »: something was running')
+    # the suite is started again by hand: the page says so and the button is back
+    mode['down'] = False
+    c.js("() => window.dispatchEvent(new CustomEvent('frame-launcher', { detail: { state: 'up', stopped: false } }))")
+    c.until(f"document.querySelector('[data-card=\"stop\"] [data-msg]').textContent === {json.dumps(w['back'])} && !document.querySelector('[data-card=\"stop\"] [data-act=\"stopGo\"]').disabled", what='« answering again », the button is back')
+    c.check_errors()
+
+
+@case('K2764', 'Settings › « Arrêter la suite » with nothing running: the order, then « stopped on this computer » (not « finishing its shutdown ») (SOG-0984)', 'K',
+      tags=('frame',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0984 (the ergonomist, 26 Dec 2026): « stopped » only when it is sure: nothing ran before the order')
+def k2764(c):
+    w = _STOPGO_WORDS[c.lang]
+    mode = {'down': False, 'poste': False}
+    posted = []
+
+    def launcher(route):
+        u = urllib.parse.urlparse(route.request.url)
+        if mode['down']:
+            return route.abort()
+        status, body = 200, {'ok': True}
+        if u.path.endswith('/__setup/status'):
+            body = LAUNCHER_STATUS
+        elif u.path.endswith('/__setup/stop') and route.request.method == 'GET':
+            status, body = (403, {'ok': False, 'code': 'poste'}) if mode['poste'] else (200, {'ok': True, 'port': 8000, 'form': 'zip', 'jobs': [], 'locks': [], 'lan': False, 'relay': False})
+        elif u.path.endswith('/__setup/stop'):
+            posted.append(json.loads(route.request.post_data or '{}'))
+            mode['down'] = True
+        route.fulfill(status=status, content_type='application/json', body=json.dumps(body))
+
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.open('settings?card=admin', app='maintenance', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-act=\"adminPanel\"][data-panel=\"stop\"]')", what='the entry')
+    c.tap('[data-act="adminPanel"][data-panel="stop"]')
+    c.until("!document.querySelector('[data-card=\"stop\"] [data-act=\"stopGo\"]').disabled", what='the button is on')
+    # two quick presses: ONE question and ONE order (the button is off from the first press)
+    c.js("() => { const b = document.querySelector('[data-card=\"stop\"] [data-act=\"stopGo\"]'); b.click(); b.click() }")
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='the question')
+    c.wait(600)
+    c.eq(c.count('.f-modal'), 1, 'two presses open ONE question', what='one question')
+    c.tap('.f-modal [data-ok]')
+    c.js("() => window.dispatchEvent(new CustomEvent('frame-launcher', { detail: { state: 'down', stopped: true } }))")
+    c.until(f"document.querySelector('[data-card=\"stop\"] [data-msg]').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ') === {json.dumps(norm(w['none']))}", what='« stopped on this computer »: nothing was running')
+    c.eq(posted, [{'confirm': True}], 'the order is exactly { confirm: true }', what='order')
+    c.check_errors()
