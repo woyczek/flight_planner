@@ -26474,3 +26474,32 @@ def k2765(c):
     c.ok(c.js("document.querySelector('[data-card=\"stop\"] [data-act=\"stopGo\"]').disabled"), '', 'the button stays off')
     c.eq(posted, [], 'nothing was sent', what='no order')
     c.check_errors()
+
+
+@case('K2766', 'Administration on a PAIRED device: every line whose route is the workstation\u2019s only (Dépôt distant, Clés d\u2019API, Mise à jour, Arrêter la suite, Dossiers, Hôtes) is drawn, off, with the frame\u2019s sentence once against it — no panel, no failed route at the opening; the other lines are untouched (SOG-0984)', 'K',
+      tags=('frame',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0984 (the ergonomist, 26 Dec 2026, (b)): a function that waits for a precondition the pilot can lift (go to the workstation) stays drawn, off, its cause against it; one mechanism (the field `poste` of admin_links.js), not an `if` per line')
+def k2766(c):
+    status = {**LAUNCHER_STATUS, 'lan': True}
+    asked = []
+
+    def launcher(route):
+        u = urllib.parse.urlparse(route.request.url)
+        if u.path.endswith('/__setup/status'):
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps(status))
+        asked.append(u.path)
+        route.fulfill(status=403, content_type='application/json', body=json.dumps({'ok': False, 'code': 'poste'}))
+
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.open('settings?card=admin', app='maintenance', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-admin=\"stop\"]')", what='the lines of the workstation are drawn on a paired device')
+    for line in ('remote', 'keys', 'update', 'stop', 'folders', 'hosts'):
+        row = f'[data-admin="{line}"]'
+        c.ok(c.js(f"document.querySelector('{row} > button').disabled"), line, f'{line}: the button is off')
+        c.eq(norm(c.text(f'{row} [data-poste-why]')), norm(_POSTE_ONLY[c.lang]), f'{line}: the sentence of the frame, once, against the line', what=f'{line} reason')
+        c.eq(c.count(f'{row} [data-adminpanel]'), 0, f'{line}: no panel to open', what=f'{line} panel')
+        c.eq(c.count(f'{row} [data-poste-why]'), 1, f'{line}: the sentence once', what=f'{line} once')
+    c.ok(not c.js("document.querySelector('[data-admin=\"data\"] > a, [data-admin=\"data\"] > button').disabled === true"), '', 'a line that is not the workstation\u2019s only stays as it was')
+    c.eq(c.count('[data-poste-why]'), 6, 'six lines carry the sentence, no other', what='count')
+    c.eq(asked, [], 'no route of the workstation is asked at the drawing', what='no failed route')
+    c.check_errors()

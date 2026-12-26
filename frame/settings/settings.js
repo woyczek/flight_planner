@@ -705,7 +705,9 @@
       folders: L ? P.launcher.foldersHtml(env) : '',
       hosts: L ? P.launcher.hostsHtml(env) : '',
       update: L ? P.launcher.updateHtml(env) : '',
-      stop: L ? P.launcher.stopHtml(env) : ''
+      stop: L ? P.launcher.stopHtml(env) : '',
+      postWhy: L?.lan ? await P.launcher.notHereWords().catch(() => null) :
+        null // un appareil appairé : la raison des lignes du poste seulement (admin_links.js, `poste`)
     }) : '';
     // assistant « Application IVAO (connexion des pilotes) » : groupe Administration, avec un lanceur, au niveau Complet ou atteint
     // par son adresse (#settings?card=ivaoapp)

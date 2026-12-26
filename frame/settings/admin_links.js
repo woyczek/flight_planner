@@ -8,7 +8,8 @@
   // d'une adresse), panel (le bouton déplie un volet de la carte, écrit par settings.js : edge, addPilot, remote, keys), primary
   // (bouton d'une page de réglage de l'administrateur), where (app : partout ; bench : un banc ou une démonstration, bouton
   // actif seulement sur un poste avec lanceur ; v2 : page V2 du poste, montrée seulement si un lanceur sert la page ;
-  // launcher : réglage du lanceur de ce poste, montré seulement si un lanceur sert la page), title,
+  // launcher : réglage du lanceur de ce poste, montré seulement si un lanceur sert la page), poste (true : la route du lanceur de cette ligne est du poste seulement ; sur un appareil appairé la ligne est dessinée,
+  // éteinte, avec sa raison écrite une fois contre elle (la phrase du cadre, busy.js stLan) : un seul mécanisme, lu au dessin par adminCard), title,
   // text, copyLink (sous le lien : l'adresse absolue de la page et « Copier le lien ») } — textes en quatre langues [fr, en, de, es].
   window.SogAdminLinks = Object.freeze([{
     id: 'assistant',
@@ -81,6 +82,7 @@
     id: 'remote',
     panel: 'remote',
     where: 'launcher',
+    poste: true,
     primary: true,
     title: ['Dépôt distant de data/', 'Remote repository of data/', 'Entferntes Repository von data/',
       'Repositorio remoto de data/'
@@ -95,6 +97,7 @@
     id: 'keys',
     panel: 'keys',
     where: 'launcher',
+    poste: true,
     primary: true,
     title: ['Clés d’API de la compagnie (IVAO, EAD Basic)', 'Airline API keys (IVAO, EAD Basic)',
       'API-Schlüssel der Fluggesellschaft (IVAO, EAD Basic)',
@@ -111,6 +114,7 @@
     id: 'update',
     panel: 'update',
     where: 'launcher',
+    poste: true,
     primary: true,
     title: ['Mise à jour de la suite', 'Update the suite', 'Suite aktualisieren', 'Actualizar la suite'],
     text: [
@@ -124,6 +128,7 @@
     id: 'stop',
     panel: 'stop',
     where: 'launcher',
+    poste: true,
     title: ['Arrêter la suite', 'Stop the suite', 'Suite beenden', 'Detener la suite'],
     text: [
       'Arrête le lanceur de ce poste\u202f; les pages ouvertes ne répondent plus tant qu’il n’est pas relancé. Un travail en cours est annoncé avant l’arrêt.',
@@ -136,6 +141,7 @@
     id: 'folders',
     panel: 'folders',
     where: 'launcher',
+    poste: true,
     primary: true,
     title: ['Dossiers du poste', 'Folders of this computer', 'Ordner dieses Rechners', 'Carpetas de este equipo'],
     text: [
@@ -149,6 +155,7 @@
     id: 'hosts',
     panel: 'hosts',
     where: 'launcher',
+    poste: true,
     title: ['Hôtes que la page peut contacter', 'Hosts the page may contact', 'Hosts, die die Seite kontaktieren darf',
       'Hosts que la página puede contactar'
     ],

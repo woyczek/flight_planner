@@ -252,9 +252,12 @@
           hash: x.href
         }).href : '',
         label = esc(t(x.title)),
+        off = !!(x.poste && L?.lan && panels
+          .postWhy
+        ), // la route est du poste seulement et cet appareil est appairé : la ligne reste dessinée, éteinte, sa raison contre elle (SOG-0984)
         out = !cross && x.href && !x.href.startsWith('#'),
         cls = `f-btn${x.primary ? ' primary' : ''}`;
-      const btn = x.panel ? `<button type="button" class="${cls}" data-act="adminPanel" data-panel="${esc(x.panel)}" aria-expanded="false">${label}</button>` : x.act ?
+      const btn = off ? `<button type="button" class="${cls}" disabled>${label}</button>` : x.panel ? `<button type="button" class="${cls}" data-act="adminPanel" data-panel="${esc(x.panel)}" aria-expanded="false">${label}</button>` : x.act ?
         `<button type="button" class="${cls}" data-act="${esc(x.act)}">${label}</button>` : x.where === 'bench' && !L ? `<button type="button" class="${cls}" disabled>${label}</button>` :
         `<a class="${cls}" href="${esc(cross ? crossUrl : out ? new URL(x.href, ROOT).href : x.href)}"${out && !x.same ? ' target="_blank" rel="noopener"' : ''}>${label}</a>`;
       // `copyLink` : sous le lien, l'adresse absolue de la page, construite depuis location (publiée sur GitHub Pages ou locale), à
@@ -262,7 +265,7 @@
       const abs = x.copyLink && x.href ? new URL(x.href, x.href.startsWith('#') ? location.href : ROOT).href : '',
         under = abs ? `<span class="f-muted f-admin-url">${esc(t(T.linkOpen))} <code data-adminurl>${esc(abs)}</code></span>
         <span class="f-row"><button type="button" data-act="adminCopy" data-text="${esc(abs)}">${esc(t(T.cfgCopy))}</button></span>` : '';
-      return `<li data-admin="${esc(x.id)}">${btn}<span class="f-muted">${esc(t(x.text))}${x.where === 'bench' ? ` — ${esc(t(T.launcherOnly))}` : ''}</span>${under}${x.panel ? panel(x) : ''}</li>`;
+      return `<li data-admin="${esc(x.id)}">${btn}<span class="f-muted">${esc(t(x.text))}${x.where === 'bench' ? ` — ${esc(t(T.launcherOnly))}` : ''}</span>${under}${off ? `<p class="f-msg" data-kind="warn" data-poste-why>${esc(t(panels.postWhy))}</p>` : x.panel ? panel(x) : ''}</li>`;
     };
     const shown = links.filter(x => (!['v2', 'launcher'].includes(x.where) || L) && (!x.panel || x.panel === 'edge' || x.panel ===
       'runway' || panels[x.panel]));

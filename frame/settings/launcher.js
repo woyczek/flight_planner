@@ -887,7 +887,9 @@
     return [cut.length ? [t(T.stopCut), effect].filter(Boolean).join(' ') : '', hold ? t(T.stopHold) : ''].filter(Boolean);
   }
   /** La raison du bouton éteint hors du poste (403 'poste') : la phrase du cadre (frame/lib/busy.js, WORDS.stLan : « n'est offerte que sur l'ordinateur où tourne le lanceur »), lue par son module, jamais recopiée. */
-  const notHere = async t => t((await import(new URL('frame/lib/busy.js', ROOT).href)).WORDS.stLan);
+  let notHereW = null;
+  const notHereWords = () => notHereW ||= import(new URL('frame/lib/busy.js', ROOT).href).then(m => m.WORDS.stLan);
+  const notHere = async t => t(await notHereWords());
   /** Le volet à l'ouverture : le bouton s'allume si la route répond du poste ; sinon il reste éteint, avec sa raison (hors du poste : 403 'poste' ; un lanceur qui n'a pas la route : « relancez-le à jour »). */
   async function paintStop(env, hold = false) {
     const {
@@ -1527,6 +1529,7 @@
     hostsHtml,
     updateHtml,
     stopHtml,
+    notHereWords,
     ivaoAppHtml,
     lanHtml,
     live,
