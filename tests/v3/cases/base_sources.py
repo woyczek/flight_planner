@@ -5258,10 +5258,12 @@ def k2448(c):
     leak = r'C:\Users\bob\data\secrets\ivao.json'
     KEY = 'TESTKEY-7f3a9c1e-not-a-real-key'      # a recognisable value: it must be in NO answer and not on the console (Sécurisation, 23 Dec 2026)
     answers = {}
-    saved = (L._write_json, L.outbound, dict(L._vatsim), urllib.request.HTTPSHandler.https_open)
+    saved = (L._write_secret, L.outbound, dict(L._vatsim), urllib.request.HTTPSHandler.https_open)
     err = io.StringIO()
+    reached = []
 
     def refuse(path, obj):
+        reached.append(path)      # the ONE function that writes the secrets folder (state_roots.write_secret, 26 Dec 2026): the case refuses there, so that it can never write a file of the workstation it runs on
         raise PermissionError(13, 'Permission denied', leak)
 
     def refused_connection(*a, **k):
@@ -5270,7 +5272,7 @@ def k2448(c):
     class Net:
         urlopen = staticmethod(refused_connection)
     try:
-        L._write_json = refuse
+        L._write_secret = refuse
         L.outbound = Net()
         urllib.request.HTTPSHandler.https_open = lambda self, req: refused_connection()      # VATSIM is read by the opener of the table (23 Dec 2026): the transport of https is the one that refuses, nothing leaves the machine
         L._vatsim.update(at=0, data=None)
@@ -5282,7 +5284,7 @@ def k2448(c):
             answers['fault'] = L._fault(OSError(13, 'denied', leak), 'x')
             answers['out'] = L._out('fine line\nTraceback (most recent call last):\n  File "C:\\Users\\bob\\x.py", line 3, in f\nOSError: [Errno 13] denied\nlast fine line', 'x')
     finally:
-        L._write_json, L.outbound, urllib.request.HTTPSHandler.https_open = saved[0], saved[1], saved[3]
+        L._write_secret, L.outbound, urllib.request.HTTPSHandler.https_open = saved[0], saved[1], saved[3]
         L._vatsim.clear()
         L._vatsim.update(saved[2])
     shown = json.dumps(answers, ensure_ascii=False)
@@ -5295,6 +5297,7 @@ def k2448(c):
          'a refused write is `denied`; a site that does not answer or a name that does not resolve is `network`: the code of the closed list beside every sentence of the launcher', what='code beside the sentence')
     c.ok('Permission denied' in err.getvalue() and 'bob' not in err.getvalue(), err.getvalue()[:300], 'the detail goes to the console of the launcher, still without the account of the workstation')
     c.ok(KEY not in shown and KEY not in err.getvalue(), 'key in an answer or on the console', 'the value sent to secrets_save is in no answer and not on the console')
+    c.eq(len(reached), 2, 'secrets_save and site_remove both went through the refused write, none through another way', what='the write funnel was reached')
 
 
 
