@@ -26507,3 +26507,36 @@ def k2766(c):
     c.eq(c.count('[data-poste-why]'), 6, 'six lines carry the sentence, no other', what='count')
     c.eq(asked, [], 'no route of the workstation is asked at the drawing', what='no failed route')
     c.check_errors()
+
+
+@case('K2767', 'Settings › « Arrêter la suite » when the order is accepted but the launcher still answers after 30 s: « stopping… » is cleared and the button is back — the floating note of the frame is the only voice of the failure (SOG-0984)', 'K',
+      tags=('frame',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0984 (the ergonomist, 26 Dec 2026): never in silence, never two voices; the frame says `lapsed` once in the event `frame-launcher` when the arming falls')
+def k2767(c):
+    w = _STOPGO_WORDS[c.lang]
+    posted = []
+
+    def launcher(route):
+        u = urllib.parse.urlparse(route.request.url)
+        body = LAUNCHER_STATUS if u.path.endswith('/__setup/status') else {'ok': True, 'port': 8000, 'form': 'zip', 'jobs': [], 'locks': [], 'lan': False, 'relay': False}
+        if u.path.endswith('/__setup/stop') and route.request.method == 'POST':
+            posted.append(json.loads(route.request.post_data or '{}'))
+            body = {'ok': True}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))      # the launcher keeps answering: the order did not stop it
+
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.open('settings?card=admin', app='maintenance', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-act=\"adminPanel\"][data-panel=\"stop\"]')", what='the entry')
+    c.tap('[data-act="adminPanel"][data-panel="stop"]')
+    c.until("!document.querySelector('[data-card=\"stop\"] [data-act=\"stopGo\"]').disabled", what='the button is on')
+    c.tap('[data-card="stop"] [data-act="stopGo"]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='the question')
+    c.tap('.f-modal [data-ok]')
+    c.until(f"document.querySelector('[data-card=\"stop\"] [data-msg]').textContent === {json.dumps(w['stopping'])}", what='« stopping… »')
+    c.eq(posted, [{'confirm': True}], 'the order is exactly { confirm: true }', what='order')
+    c.ok(c.js("document.querySelector('[data-card=\"stop\"] [data-act=\"stopGo\"]').disabled"), '', 'the button is off while it stops')
+    # the arming falls (the frame notes it itself and says it once): the volet does not stay on « stopping… »
+    c.js("() => window.dispatchEvent(new CustomEvent('frame-launcher', { detail: { state: 'up', stopped: false, lapsed: true } }))")
+    c.until("!document.querySelector('[data-card=\"stop\"] [data-act=\"stopGo\"]').disabled", what='the button is back')
+    c.eq(norm(c.text('[data-card="stop"] [data-msg]')), '', 'no « stopping… » left, and no second voice: the frame\u2019s note speaks alone', what='message cleared')
+    c.check_errors()
