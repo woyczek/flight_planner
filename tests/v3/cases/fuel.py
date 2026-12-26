@@ -1662,16 +1662,23 @@ def f44(c):
     c.eq([t for t, _ in full], ['LFRS — Lfrs Test', 'LFML — Lfml Test', 'LFMT — Lfmt Test'], 'each field shows its aerodrome\'s name (the base names the seeded ones "<code> TEST")', what='name lines')
     h = {hh for _, hh in full}
     c.ok(len(h) == 1 and next(iter(h)) > 10, f'{full}', 'the three lines share one height')
-    # fewer than four characters: empty, same height; four that match nothing: « inconnu »
+    # 89a54061ec (the user, 24 Dec 2026: « jamais rien pendant la frappe ») — expectation changed on purpose: fewer than four characters
+    # typed leave the line as it was (the name of LFRS, same height); leaving the field gives back the code of the flight, LFRS
     c.page.fill(f'{FUEL} input[data-k="dep"]', 'LF')
-    c.until("document.querySelector('[data-module=fuel] .fu-adname').textContent === ''", what='under four characters the line is empty')
-    c.eq(ad_lines(c)[0][1], full[0][1], 'the empty line keeps its height', what='height when empty')
+    c.wait(600)
+    c.eq(ad_lines(c)[0], full[0], 'while typing « LF » the line keeps the name of LFRS and its height (red before 89a54061ec: emptied at the keystroke)', what='typing')
+    c.page.locator(f'{FUEL} input[data-k="dep"]').blur()  # K3004 / 89a54061ec: the name line is written on LEAVING the field, never on a keystroke
+    c.until("document.querySelector('[data-module=fuel] input[data-k=dep]').value === 'LFRS'", what='« LF » left: the field gives back LFRS')
+    c.eq(ad_lines(c)[0], full[0], '« LF » left: the line names LFRS, same height', what='left short')
+    # four that match nothing: « inconnu »
     c.page.fill(f'{FUEL} input[data-k="dep"]', 'LFXX')
+    c.page.locator(f'{FUEL} input[data-k="dep"]').blur()
     c.until("document.querySelector('[data-module=fuel] .fu-adname').textContent.trim() !== ''", what='four unknown characters get a line')
     c.eq(norm(ad_lines(c)[0][0]), norm(tx(AD, 'unknown', c.lang)), 'an unknown code says « inconnu »', what='unknown line')
     c.eq(ad_lines(c)[0][1], full[0][1], 'the line keeps its height', what='height when unknown')
     # a name too long for the column: one line, ellipsis, same height, the whole name in the title
     c.page.fill(f'{FUEL} input[data-k="dep"]', 'LFZT')
+    c.page.locator(f'{FUEL} input[data-k="dep"]').blur()
     c.until("document.querySelector('[data-module=fuel] .fu-adname').textContent.includes('Toulzone')", what='the long name arrives')
     cut = c.js("(() => { const e = document.querySelector('[data-module=fuel] .fu-adname'); return { cut: e.scrollWidth > e.clientWidth, h: Math.round(e.getBoundingClientRect().height * 10) / 10, title: e.title, ell: getComputedStyle(e).textOverflow } })()")
     c.ok(cut['cut'] and cut['ell'] == 'ellipsis' and cut['h'] == full[0][1] and 'Very Long Name' in cut['title'], f'{cut}', 'a long name is cut with an ellipsis on one line, the full name in the title')
@@ -9301,9 +9308,9 @@ def f273(c):
     c.key('Escape')
     # typed in full by hand: named, then written into the route
     type_in(c, 'arr', 'LF999')
+    c.page.locator(f'{FUEL} input[data-k="arr"]').blur()  # K3004 / 89a54061ec: the name line is written on LEAVING the field, never on a keystroke (nor the route)
     c.until("document.querySelector('[data-module=fuel] .fu-adname[data-adline=arr]').textContent.includes('Helistation Test')",
             what='the name line names the helipad')
-    c.page.locator(f'{FUEL} input[data-k="arr"]').blur() # K3004: a field acts on leaving it, never on a keystroke
     cf_doc(c, lambda d: d['route'].get('arr') == 'LF999', 'the flight\'s arrival is the helipad')
 
 
@@ -17662,6 +17669,7 @@ def k2249(c):
             what='the bar says its line (the sheet of the type) without leaving the screen (red before: « no base » kept until the next entry)')
     c.eq([c.js(bar), c.js("() => location.hash.split('?')[0]")], [True, '#fuel'], 'the bar is drawn, on the same screen', what='bar after')
     c.page.fill(f'{FUEL} input[data-k="dep"]', 'LFMT')
+    c.page.locator(f'{FUEL} input[data-k="dep"]').blur()  # K3004 / 89a54061ec: the name line is written on LEAVING the field, never on a keystroke
     c.until(f"(document.querySelector('{FUEL} [data-adline=dep]')?.textContent || '').toLowerCase().includes('lfmt test')", timeout=8000, what='the departure typed finds its name in the base')
     c.check_errors()
 
@@ -19133,8 +19141,8 @@ def k3006(c):
     c.until("!!document.querySelector('[data-home] input[data-k=\"home\"]')", timeout=15000, what='card 3: the home airfield block')
     inp = c.page.locator('[data-home] input[data-k="home"]')
     inp.fill('LFBO')
+    inp.press('Tab')  # K3004 / 89a54061ec: the name line is written on LEAVING the field, never on a keystroke (bb39e075de: ONE gesture, on leaving)
     c.until("document.querySelector('[data-home] [data-adline]')?.dataset.state === 'found'", timeout=15000, what='the delivered list knows LFBO')
-    inp.press('Tab')
     c.until_doc('device/identity.json', lambda d: d and d.get('home') == 'LFBO', what='the airfield is kept', timeout=8000)
     c.wait(400)
     c.page.locator('[data-next]').click()
