@@ -167,7 +167,7 @@ jobs:
       # 'true' makes the job contact FEDORA_PACKAGES for the dependencies, and lets dnf be sent from there to the
       # second host of the closed list of rpm_trial.sh (LOG_HOSTS). No input of a manual run changes it
       FEDORA_PACKAGES: dl.fedoraproject.org
-      FEDORA_INSTALL: 'false'
+      FEDORA_INSTALL: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
