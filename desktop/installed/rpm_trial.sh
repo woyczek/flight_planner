@@ -11,11 +11,12 @@
 set -eu
 export LC_ALL=C
 HOST=dl.fedoraproject.org
-# the hosts the package manager may name in what THIS run makes it write, a closed list compared exactly: the server
-# of the dependencies, and a second host the owner's word of 26 December 2026 names. That second host was read in
-# the log of run 51853197692; run 51953465415 then showed those lines dated the day before, with the packages of
-# the base image: the log the image already carried. Whether dnf ever names it by itself is what the cut below tells
-LOG_HOSTS="https://dl.fedoraproject.org https://kojipkgs.fedoraproject.org"
+# the hosts the package manager may name in what THIS run makes it write, a closed list compared exactly: ONE host,
+# the server of the dependencies. kojipkgs.fedoraproject.org, which the owner's word of 26 December 2026 names, is
+# NOT in it: it was read in the log of run 51853197692, and run 51956308094, its log cut in two, showed every one of
+# those lines in the part the image already carried and none in what the run made dnf write. If dnf is one day sent
+# there, or anywhere else, the job stops and says it: the question goes back to the owner with that fact
+LOG_HOSTS="https://dl.fedoraproject.org"
 # the log files of the package manager: the image carries one already, written when it was built
 LOGS="/var/log/dnf5.log* /var/log/dnf.log*"
 # « file:// » with an EMPTY authority is a file of the container itself (the key the image carries is written so in

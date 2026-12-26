@@ -15,10 +15,10 @@
 #    runs), unless a newer Python is already on the machine; « apt » would refuse before putting a file, and is
 #    only simulated (it would read the archive of Ubuntu);
 #  - the .rpm meets a CONTAINER of Fedora on a machine of the run. The owner's words of 25 and 26 December 2026
-#    allow four sites, for this job, on a machine of GitHub only: registry.fedoraproject.org (the image),
-#    cdn.registry.fedoraproject.org (its layers), dl.fedoraproject.org and kojipkgs.fedoraproject.org (the
-#    dependencies of the .rpm: the trial writes the first; the second was read in the log of dnf, in lines the
-#    image already carried, as run 51953465415 showed: no run has seen dnf name it by itself); no list
+#    allow four sites, for this job, on a machine of GitHub only; the job uses THREE: registry.fedoraproject.org
+#    (the image), cdn.registry.fedoraproject.org (its layers), dl.fedoraproject.org (the dependencies of the
+#    .rpm). The fourth, kojipkgs.fedoraproject.org, is not accepted by the job: it was read in the log of dnf,
+#    in lines the image already carried (run 51956308094: none in what the run made dnf write); no list
 #    of mirrors, no other registry. Two values of the job say how far it goes, each changed by a commit the
 #    security review has read:
 #      FEDORA_DIGEST empty: the job only asks the registry the digest of the tag, in one request that follows
@@ -30,8 +30,8 @@
 #      FEDORA_INSTALL 'true': « dnf install ./<file>.rpm », the dependencies from Fedora's own server (two fixed
 #        addresses, signatures checked with the key the image carries, not a mirror picked in a list; the index
 #        of each is asked first, desktop/installed/repo_route.sh: the job stops if the server sends elsewhere; after
-#        the installation, what dnf wrote in its log SINCE the installation began may name the two hosts of the
-#        dependencies and no other, or the job stops; what the log of the image held before is told, not judged),
+#        the installation, what dnf wrote in its log SINCE the installation began may name that one server
+#        and no other host, or the job stops; what the log of the image held before is told, not judged),
 #        the suite started once by an ordinary account, the network of the container CUT first so the launcher
 #        reaches nothing (the trial fails on a fault on its console, or on anything written out of the folders of
 #        the state of that account), « dnf remove », and what is left.
@@ -167,8 +167,8 @@ jobs:
       FEDORA_DIGEST: 'sha256:90e2fa9815ff49423117086992e7bd0dc0412239d26c27879047460ebe73de2c'
       # the one host the registry may send to for the image (the owner's word names it): any other stops the job
       FEDORA_DELIVERY: cdn.registry.fedoraproject.org
-      # 'true' makes the job contact FEDORA_PACKAGES for the dependencies, and lets dnf be sent from there to the
-      # second host of the closed list of rpm_trial.sh (LOG_HOSTS). No input of a manual run changes it
+      # 'true' makes the job contact FEDORA_PACKAGES for the dependencies: the one host of the closed list of
+      # rpm_trial.sh (LOG_HOSTS); dnf sent anywhere else stops the job. No input of a manual run changes it
       FEDORA_PACKAGES: dl.fedoraproject.org
       FEDORA_INSTALL: 'true'
     steps:
