@@ -8,8 +8,12 @@ CAVEATS, read them before trusting a byte:
   * the pipe path, the packet ids and the layouts below are facts given to this prototype, checked only against our own fake server (fake_simconnect.py): encoder
     and decoder agree with each other, which proves nothing about the simulator.
 
-Design. `PipeTransport.snapshot()` connects at the first call (opening the pipe: no pipe is `sim-absent`), writes ALL the setup packets, THEN starts ONE daemon thread
-that only reads (a synchronous Windows pipe handle serialises reads and writes: nothing is ever written after the thread started). One core definition holds only
+Design. `PipeTransport.snapshot()` connects at the first call (opening the pipe: no pipe is `sim-absent`) and starts ONE daemon thread, `msfs-pipe-reader`, which writes ALL the
+setup packets first and THEN only reads (a synchronous Windows pipe handle serialises reads and writes: nothing is ever written after the first read, and no other thread ever writes).
+snapshot() never blocks on I/O: a simulator that does not read the pipe blocks the reader thread, not the caller; while the setup is not written or OPEN is not received snapshot() answers
+`no-flight`, and after `open_timeout` without OPEN it is `transport-refused`. Every state change made by a reader thread is ignored unless that thread belongs to the CURRENT session (a
+generation number compared under the lock), so a late thread of a dropped session cannot touch the next one. A new session is not started while the previous reader thread is still alive
+(it is blocked in an I/O call that closing the stream did not end): snapshot() answers `no-flight` until that thread is gone. One core definition holds only
 the SimVars of the 2020 documentation (indexed ones asked for engines 1..4); SIMULATION TIME, not documented, has its own definition and request: an EXCEPTION on one
 of ITS packets marks it dead (sim_time None; the same for SIMULATION RATE, `sim_rate`, an OPTIONAL entry of its own: neither is verified in the documentation) and touches nothing else, an exception on any core packet is `transport-refused`. Everything read is bounded.
 
@@ -135,6 +139,10 @@ class _Malformed(Exception):
     pass
 
 
+class _Stale(Exception):
+    """The reader thread belongs to a session that was dropped."""
+
+
 def _default_open():
     return open(PIPE_PATH, 'r+b', buffering=0)
 
@@ -156,13 +164,19 @@ class PipeTransport(Transport):
         self._refused = False
         self._stream = None
         self._thread = None
+        self._zombie = None              # the reader thread of a dropped session that did not end yet
+        self._gen = 0
         self._reset()
 
     def _reset(self):
+        """A new session: the generation changes under the lock, so every reader thread of an earlier session is ignored from now on."""
+        with self._lock:
+            self._gen += 1
+            self._reset_locked()
+
+    def _reset_locked(self):
         self._error = None               # a code set by the reader thread (sim-absent, read-failed, transport-refused)
-        self._closing = False
         self._opened = False
-        self._sends = {}                 # send id -> role: open | core | time | aux
         self._core_values = None
         self._core_at = None
         self._opt_value = {}             # optional key -> last value
@@ -195,6 +209,8 @@ class PipeTransport(Transport):
                 self._refused = True
             self._drop()
             raise TransportError(err)
+        if t0 is None:
+            raise TransportError('no-flight')
         now = self._clock()
         if not opened:
             if now - t0 > self._open_timeout:
@@ -210,39 +226,39 @@ class PipeTransport(Transport):
 
     def close(self):
         """Closes the stream and ends the reader thread; the transport may be used again (a new connection at the next snapshot)."""
-        self._drop()
+        self._drop(1.0)
         self._refused = False
 
     # -------------------------------------------------------------------------------------------------------------------- connection
     def _connect(self):
+        if self._zombie is not None:
+            if self._zombie.is_alive():
+                raise TransportError('no-flight')        # the previous reader is still blocked in an I/O call: no second session yet
+            self._zombie = None
         try:
             stream = self._open_stream()
         except OSError:
             raise TransportError('sim-absent')
         self._reset()
         self._stream = stream
-        try:
-            self._send_setup(stream)
-        except OSError:
-            self._drop()
-            raise TransportError('sim-absent')
-        except ValueError:
-            self._drop()
-            raise TransportError('read-failed')
         self._t0 = self._clock()
-        self._thread = threading.Thread(target=self._run, args=(stream,), name='msfs-pipe-reader', daemon=True)
-        self._thread.start()
+        thread = threading.Thread(target=self._run, args=(stream, self._gen), name='msfs-pipe-reader', daemon=True)
+        self._thread = thread
+        thread.start()
 
-    def _send_setup(self, stream):
-        """ALL the packets, in one go, before the reader thread exists."""
+    def _send_setup(self, stream, gen, sends):
+        """ALL the packets, in one go, written by the reader thread before its first read. `sends` (send id -> role) is private to the thread until the setup is over."""
         sid = [0]
 
         def send(role, build):
             sid[0] += 1
-            self._sends[sid[0]] = role
+            sends[sid[0]] = role
             data = build(sid[0])
             view = memoryview(data)
             while len(view):
+                with self._lock:
+                    if self._gen != gen:
+                        raise _Stale()
                 n = stream.write(view)
                 if n is None:
                     break
@@ -258,20 +274,20 @@ class PipeTransport(Transport):
         send('aux', lambda s: encode_subscribe(p, s, EVENT_PAUSE_ID, 'Pause'))
         send('aux', lambda s: encode_subscribe(p, s, EVENT_SIM_ID, 'Sim'))
 
-    def _drop(self):
-        """Closes the stream, ends the thread (it is a daemon: a join that does not return is left behind), forgets the session."""
-        with self._lock:
-            self._closing = True
+    def _drop(self, join=0.05):
+        """Closes the stream, forgets the session, waits at most `join` seconds for the thread (a daemon: one that does not end is remembered in `_zombie`, and its effects are ignored)."""
         stream, thread = self._stream, self._thread
         self._stream, self._thread = None, None
+        self._reset()                       # new generation first: nothing the old thread does from now on counts
         if stream is not None:
             try:
                 stream.close()
             except OSError:
                 pass
         if thread is not None and thread is not threading.current_thread():
-            thread.join(1.0)
-        self._reset()
+            thread.join(join)
+            if thread.is_alive():
+                self._zombie = thread
 
     # -------------------------------------------------------------------------------------------------------------------- reader thread
     def _read_exact(self, stream, n):
@@ -283,70 +299,79 @@ class PipeTransport(Transport):
             buf += chunk
         return buf
 
-    def _fail(self, code, close_stream=False):
+    def _fail(self, code, gen, stream, close_stream=False):
         with self._lock:
-            if self._closing:
+            if self._gen != gen:
                 return
             self._error = code
         if close_stream:
             try:
-                self._stream.close()
-            except (OSError, AttributeError):
+                stream.close()
+            except OSError:
                 pass
 
-    def _run(self, stream):
+    def _run(self, stream, gen):
+        sends = {}
         try:
+            self._send_setup(stream, gen, sends)
             while True:
                 head = self._read_exact(stream, RECV_HEADER_SIZE)
                 with self._lock:
-                    if self._closing:
+                    if self._gen != gen:
                         return
                 if head is None:
-                    self._fail('sim-absent')
+                    self._fail('sim-absent', gen, stream)
                     return
                 size, _proto, recv_id = struct.unpack('<III', head)
                 if size < RECV_HEADER_SIZE or size > MAX_FRAME:
                     raise _Malformed()
                 body = self._read_exact(stream, size - RECV_HEADER_SIZE) if size > RECV_HEADER_SIZE else b''
                 if body is None:
-                    self._fail('sim-absent')
+                    self._fail('sim-absent', gen, stream)
                     return
-                if not self._handle(recv_id, body):
+                if not self._handle(gen, stream, sends, recv_id, body):
                     return
+        except _Stale:
+            return
         except _Malformed:
-            self._fail('read-failed', close_stream=True)
-        except (OSError, ValueError):
-            self._fail('sim-absent')
+            self._fail('read-failed', gen, stream, close_stream=True)
+        except ValueError:
+            self._fail('read-failed', gen, stream, close_stream=True)
+        except OSError:
+            self._fail('sim-absent', gen, stream)
 
-    def _handle(self, recv_id, body):
-        """One frame; False stops the reader."""
+    def _handle(self, gen, stream, sends, recv_id, body):
+        """One frame, applied only if `gen` is still the current session; False stops the reader."""
         if recv_id == RECV_EXCEPTION:
             if len(body) < 12:
                 raise _Malformed()
             _exc, send_id, _index = struct.unpack('<III', body[:12])
-            role = self._sends.get(send_id)
+            role = sends.get(send_id)
             if isinstance(role, str) and role.startswith('opt:'):
                 with self._lock:
-                    self._opt_dead.add(role[4:])
-                    self._opt_value.pop(role[4:], None)
+                    if self._gen == gen:
+                        self._opt_dead.add(role[4:])
+                        self._opt_value.pop(role[4:], None)
             elif role != 'aux':
-                self._fail('transport-refused')
+                self._fail('transport-refused', gen, stream)
                 return False
         elif recv_id == RECV_OPEN:
             with self._lock:
-                self._opened = True
+                if self._gen == gen:
+                    self._opened = True
         elif recv_id == RECV_QUIT:
-            self._fail('sim-absent')
+            self._fail('sim-absent', gen, stream)
             return False
         elif recv_id == RECV_EVENT:
             if len(body) < 12:
                 raise _Malformed()
             _group, event_id, data = struct.unpack('<III', body[:12])
             with self._lock:
-                if event_id == EVENT_PAUSE_ID:
-                    self._paused = data != 0
-                elif event_id == EVENT_SIM_ID:
-                    self._sim_on = data != 0
+                if self._gen == gen:
+                    if event_id == EVENT_PAUSE_ID:
+                        self._paused = data != 0
+                    elif event_id == EVENT_SIM_ID:
+                        self._sim_on = data != 0
         elif recv_id == RECV_SIMOBJECT_DATA:
             if len(body) < 28:
                 raise _Malformed()
@@ -357,7 +382,8 @@ class PipeTransport(Transport):
                     raise _Malformed()
                 values = _decode_values(self._core, data)
                 with self._lock:
-                    self._core_values, self._core_at = values, self._clock()
+                    if self._gen == gen:
+                        self._core_values, self._core_at = values, self._clock()
             else:
                 for key, _name, _unit, _datatype, _define, request_id in self._optional:
                     if request == request_id:
@@ -365,7 +391,7 @@ class PipeTransport(Transport):
                             raise _Malformed()
                         value = struct.unpack('<d', data)[0]
                         with self._lock:
-                            if key not in self._opt_dead:
+                            if self._gen == gen and key not in self._opt_dead:
                                 self._opt_value[key] = value
                                 self._opt_seen.add(key)
         return True                         # an unknown id is skipped by its size

@@ -52,7 +52,7 @@ KG_PER_LB = 0.45359237          # exact
 FT_M = 0.3048                    # exact
 KT_PER_MPS = 1.943844492         # the script's constant (KT_PER_MPS)
 MOVING_KT = 1.943844492          # tools/sim_position.py: a track means something from 1 m/s (gs >= 1 m/s there), i.e. 1.943844492 kt
-ICAO = re.compile(r'^[A-Z][A-Z0-9]{1,3}$')
+ICAO = re.compile(r'[A-Z][A-Z0-9]{1,3}')     # used with fullmatch: a `$` anchor would let a trailing newline through
 PISTON = 0                       # MSFS ENGINE TYPE piston (Aircraft_Engine_Variables, read 24 Dec)
 NOT_PISTON = 2                   # any other MSFS type becomes an X-Plane code that is neither 0 nor 1 (the script keeps the mixture of 0 and 1 only)
 
@@ -146,7 +146,7 @@ def to_raw(snap, wall):
         'gear': None if gear is None else int(gear),
         'flaps': _scaled(snap, 'flaps_pct', 0.01),
         'tank': _scaled(snap, 'fuel_total_lb', KG_PER_LB),
-        'icao': atc if isinstance(atc, str) and ICAO.match(atc) else 'UNKNOWN',     # MSFS 2020 often gives a localisation key there
+        'icao': atc if isinstance(atc, str) and ICAO.fullmatch(atc) else 'UNKNOWN',     # MSFS 2020 often gives a localisation key there
         'tail': tail if isinstance(tail, str) else '',
         'file': title if isinstance(title, str) else None,
         'profile': 'MSFS',

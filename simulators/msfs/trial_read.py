@@ -3,9 +3,9 @@ r"""The real trial of the MSFS reading: a script the USER runs himself, never ru
     python simulators\msfs\trial_read.py --minutes 15 --out <a folder outside the repository>
 
 It opens the SimConnect pipe (protocol 5, then 4 if 5 is refused), feeds MsfsReader and the recorder once a second, prints a `progress` line every 30 s and ONE `summary`
-line at the end, made of key=value tokens that are CLOSED codes and counts only (connected, protocol, ticks, positions, windows, journal, phases, icao, sim_time and sim_rate
+line at the end, made of key=value tokens that are CLOSED codes and counts only (end on the summary only, connected, protocol, ticks, positions, windows, journal, phases, icao, sim_time and sim_rate
 (accepted|refused|unknown), sim_time_span, sim_rate_values, none_fields, status), never a path nor a free text. Read-only towards the simulator: nothing but the setup requests of pipe_transport is ever sent (no SetData, no event). Refuses an
---out inside the repository or inside a folder named `data` (exit 2). The script DOES write the trial journal (the recorder's CSV, `journal=written|none`) into --out and nowhere else. Exit 0 if it connected and read at least one position, else 1.
+--out inside the repository or inside a folder named `data` (exit 2). The script DOES write the trial journal (the recorder's CSV, `journal=written|none`) into --out and nowhere else. Exit 0 if it connected and read at least one position, else 1. Ctrl+C ends the run cleanly: the recorder is shut down (the open window is written), the transport is closed and the summary is printed with `end=ctrl-c` (`end=time` when the minutes ran out), the exit code being the same rule.
 
 The pipe transport is NOT proven against the real simulator (see the caveats at the head of pipe_transport.py): this run is that proof."""
 import argparse
@@ -121,31 +121,39 @@ def main(argv=None, make_transport=None, sleep=time.sleep, clock=time.monotonic,
         span = f'{times[-1] - times[0]:.1f}' if times else '-'
         values = ','.join(f'{r:.2f}' for r in rates[:5]) or '-'
         statuses = ','.join(f'{k}:{v}' for k, v in sorted(status_counts.items()))
-        return (f'{tag} connected={"yes" if connected else "no"} protocol={PROTOCOLS[proto_index]} ticks={done} positions={positions} windows={recorder.disk_rows} '
+        return (f'{tag} ' + (f'end={end[0]} ' if tag == 'summary' else '') + f'connected={"yes" if connected else "no"} protocol={PROTOCOLS[proto_index]} ticks={done} positions={positions} windows={recorder.disk_rows} '
                 f'phases={">".join(phases) or "-"} icao={"+".join(icaos)} sim_time={time_state} sim_rate={rate_state} sim_time_span={span} sim_rate_values={values} journal={"written" if recorder.disk_rows else "none"} none_fields={",".join(sorted(none_fields)) if none_fields else "-"} status={statuses or "-"}')
     done = 0
-    for done in range(1, ticks + 1):
-        rd.tick()
-        st = rd.status()
-        status_counts[st['state'] + ('/' + st['cause'] if st['cause'] else '')] += 1
-        if st['cause'] == 'transport-refused' and proto_index + 1 < len(PROTOCOLS):
-            try:
-                tap.inner.close()
-            except (AttributeError, OSError):
-                pass
-            proto_index += 1
-            tap = _Tap(make_transport(PROTOCOLS[proto_index]), tap.seen)
-            rd.transport = tap
-        pos = rd.position()
-        if pos is not None:
-            connected = True
-            positions += 1
-            missing = {k for k, v in pos.items() if v is None}
-            none_fields = missing if none_fields is None else none_fields & missing
-        if done % 30 == 0:
-            out(line('progress'))
-        sleep(1.0)
+    end = ['time']
+    try:
+        for done in range(1, ticks + 1):
+            rd.tick()
+            st = rd.status()
+            status_counts[st['state'] + ('/' + st['cause'] if st['cause'] else '')] += 1
+            if st['cause'] == 'transport-refused' and proto_index + 1 < len(PROTOCOLS):
+                try:
+                    tap.inner.close()
+                except (AttributeError, OSError):
+                    pass
+                proto_index += 1
+                tap = _Tap(make_transport(PROTOCOLS[proto_index]), tap.seen)
+                rd.transport = tap
+            pos = rd.position()
+            if pos is not None:
+                connected = True
+                positions += 1
+                missing = {k for k, v in pos.items() if v is None}
+                none_fields = missing if none_fields is None else none_fields & missing
+            if done % 30 == 0:
+                out(line('progress'))
+            sleep(1.0)
+    except KeyboardInterrupt:
+        end[0] = 'ctrl-c'
     recorder.shutdown()
+    try:
+        tap.inner.close()
+    except (AttributeError, OSError):
+        pass
     out(line('summary'))
     return 0 if connected and positions > 0 else 1
 

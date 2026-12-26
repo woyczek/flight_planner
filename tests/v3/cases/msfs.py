@@ -423,8 +423,8 @@ def msfs09(c):
         code = M.simvars.to_raw(_snap(engine_type=other), WALL0)['etype'][0]
         c.ok(code not in (0, 1), code, 'a code that is neither 0 nor 1', f'MSFS engine type {other} is not a piston: no mixture is kept', what=f'etype {other}')
     c.eq((raw['icao'], raw['tail'], raw['file']), ('C172', 'F-TEST', 'Cessna 172 Skyhawk'), 'type, registration, title', what='aircraft')
-    got = [M.simvars.to_raw(_snap(atc_model=m), WALL0)['icao'] for m in ('C172', 'TT:ATCCOM.AC_MODEL_C172.0.text', '', None, 'A320', 'b738', 'TOOLONG', 'C')]
-    c.eq(got, ['C172', 'UNKNOWN', 'UNKNOWN', 'UNKNOWN', 'A320', 'UNKNOWN', 'UNKNOWN', 'UNKNOWN'], 'a type designator is [A-Z][A-Z0-9]{1,3}, anything else is UNKNOWN', what='icao rule')
+    got = [M.simvars.to_raw(_snap(atc_model=m), WALL0)['icao'] for m in ('C172', 'TT:ATCCOM.AC_MODEL_C172.0.text', '', None, 'A320', 'b738', 'TOOLONG', 'C', 'B738\n')]
+    c.eq(got, ['C172', 'UNKNOWN', 'UNKNOWN', 'UNKNOWN', 'A320', 'UNKNOWN', 'UNKNOWN', 'UNKNOWN', 'UNKNOWN'], 'a type designator is [A-Z][A-Z0-9]{1,3}, anything else is UNKNOWN', what='icao rule')
 
 
 @case('K3029', 'MSFS journal (5): a synthetic flight end to end through the reader and the recorder — the phases come in order, one flight_id, the fuel total is the integral of the fake flow, the last window ends engines_off',
@@ -708,6 +708,32 @@ def msfs_b6(c):
         t = M.pipe_transport.PipeTransport(open_stream=opener)
         c.eq(_result(M, t), ('code', 'sim-absent'), 'an opener that fails: sim-absent', what=opener.__name__)
         c.eq(_result(M, t), ('code', 'sim-absent'), 'and it tries again at the next call', what=opener.__name__ + ' again')
+    # an OLD reader thread, held blocked in a read, ends only after the transport was closed and used again: it must not touch the next session
+    fake, t = _session(M)
+    _result(M, t)
+    c.ok(_poll(lambda: fake.setup_done and ('read',) in fake.order), fake.order[:2], 'the reader reads', 'session 1 is up', what='old: up')
+    fake.hold_reads = True
+    fake.tick(fake.values_from_snapshot(snap))          # a read now sticks in the fake
+    _poll(lambda: False, 0.1)
+    t.close()                                           # the stream is closed, the join gives up: the old thread is still blocked
+    c.eq((_result(M, t), fake.sessions), (('code', 'no-flight'), 1), 'no second session while the old reader is alive: no-flight, the opener is not called', what='old: no second session')
+    fake.release()                                      # the old thread now sees end of stream and ends
+    got = []
+    c.ok(_poll(lambda: got.append(_result(M, t)) or fake.sessions == 2), got[-1:], 'second session', 'the next session starts once the old reader is gone', what='old: reconnect')
+    c.ok(_poll(lambda: fake.setup_done), fake.setup_done, True, 'the new setup is written', what='old: setup')
+    c.eq(_result(M, t), ('code', 'no-flight'), 'the late end of the old thread did not make the new session sim-absent', what='old: not sim-absent')
+    fake.tick(fake.values_from_snapshot(snap))
+    c.ok(_poll(lambda: _result(M, t)[0] == 'ok'), _result(M, t), 'a snapshot', 'the new session reads its data', what='old: data')
+    t.close()
+    # the generation guard itself, without any waiting for a thread: a stale thread's failure and data are ignored
+    fake, t = _session(M)
+    _result(M, t)
+    old = t._gen
+    t._drop()
+    t._fail('sim-absent', old, None)
+    t._reset()
+    t._fail('sim-absent', old, None)
+    c.eq(t._error, None, 'an error reported for an older generation is ignored', what='stale fail')
 
 
 @case('K3036', 'SimConnect pipe (7): a malformed frame (size under 12, size over 1 MiB, truncated data) is read-failed and the stream is closed; an unknown frame id is skipped by its size',
@@ -760,6 +786,23 @@ def msfs_b8(c):
     c.eq((len(threads), threads[0].daemon if threads else None), (1, True), 'one daemon reader thread', what='thread')
     t.close()
     c.ok(_poll(lambda: not [th for th in threading.enumerate() if th.name == 'msfs-pipe-reader']), 'thread alive', 'thread gone', 'close() ends the reader thread', what='close')
+    # a simulator that never reads the pipe: the write blocks the reader thread, never the caller
+    import time as _time
+    fake = M.fake_simconnect.FakeSimConnect()
+    fake.hold_writes = True
+    clk = [0.0]
+    t = M.pipe_transport.PipeTransport(open_stream=fake.client_stream, protocol=5, clock=lambda: clk[0], open_timeout=5.0)
+    t0 = _time.monotonic()
+    first = _result(M, t)
+    second = _result(M, t)
+    c.ok(_time.monotonic() - t0 < 0.2 and first == second == ('code', 'no-flight'), (first, second), 'no-flight twice, under 0.2 s', 'snapshot() does not wait for a blocked write', what='blocked write')
+    clk[0] = 6.0
+    t0 = _time.monotonic()
+    c.eq(_result(M, t), ('code', 'transport-refused'), 'the setup never went through: the open timeout applies', what='blocked write timeout')
+    c.ok(_time.monotonic() - t0 < 0.2, _time.monotonic() - t0, 'under 0.2 s', 'and it does not wait either', what='timeout fast')
+    fake.release()
+    t.close()
+    c.ok(_poll(lambda: not [th for th in threading.enumerate() if th.name == 'msfs-pipe-reader' and th.ident not in before]), 'thread alive', 'thread gone', 'the released reader ends', what='released')
 
 
 @case('K3038', 'MSFS trial script: refuses an --out inside the repository or a data folder and bad minutes without touching a transport, imports only allowed modules, and prints a closed summary with no path',
@@ -852,6 +895,34 @@ def msfs_b9(c):
         rc = T.main(['--minutes', '1', '--out', str(Path(d) / 'second')], make_transport=lambda p: M.fake_sim.FakeTransport(['sim-absent'] * 100), sleep=sleep, clock=lambda: float(n['t']), wall=lambda: WALL0 + n['t'], out=lines.append)
         tok = dict(x.split('=', 1) for x in [x for x in lines if x.startswith('summary')][0].split()[1:])
         c.eq((rc, tok['connected'], tok['windows']), (1, 'no', '0'), 'never connected: exit 1, connected=no', what='no sim')
+        c.eq(tok['end'], 'time', 'a normal end', what='end time')
+        # Ctrl+C after 150 ticks of the synthetic flight: one summary, end=ctrl-c, the open window written, the transport closed, no path
+        class Closing(M.fake_sim.FakeTransport):
+            closed = 0
+
+            def close(self):
+                Closing.closed += 1
+        lines.clear()
+        n['t'] = 0
+
+        def sleep_int(s):
+            n['t'] += 1
+            if n['t'] >= 700:
+                raise KeyboardInterrupt
+        sub = str(Path(d) / 'ctrlc')
+        rc = T.main(['--minutes', '14', '--out', sub], make_transport=lambda p: Closing(M.fake_sim.synthetic_flight()), sleep=sleep_int, clock=lambda: float(n['t']), wall=lambda: WALL0 + n['t'], out=lines.append)
+        summary = [x for x in lines if x.startswith('summary')]
+        tok = dict(x.split('=', 1) for x in summary[0].split()[1:])
+        c.eq((rc, len(summary), tok['end'], tok['journal'], Closing.closed >= 1, tok['ticks']), (0, 1, 'ctrl-c', 'written', True, '700'), 'Ctrl+C: one summary with end=ctrl-c, the journal written, the transport closed, exit 0 (it had connected)', what='ctrl-c')
+        c.ok(not any(d in x or sub in x for x in lines), lines[-1], 'no path', 'no path after Ctrl+C either', what='no path ctrl-c')
+        lines.clear()
+        n['t'] = 0
+
+        def sleep_now(s):
+            raise KeyboardInterrupt
+        rc = T.main(['--minutes', '1', '--out', str(Path(d) / 'ctrlc0')], make_transport=lambda p: M.fake_sim.FakeTransport(['sim-absent'] * 100), sleep=sleep_now, clock=lambda: 0.0, wall=lambda: WALL0, out=lines.append)
+        tok = dict(x.split('=', 1) for x in [x for x in lines if x.startswith('summary')][0].split()[1:])
+        c.eq((rc, tok['end'], tok['journal']), (1, 'ctrl-c', 'none'), 'Ctrl+C at the first tick, never connected: end=ctrl-c, exit 1, no journal', what='ctrl-c early')
 
 
 @case('K3039', 'MSFS throttle decision: `used` is filled from the throttle lever, so a complete MSFS window has no quality flag and a window where the throttle was not read for a sample has the throttle and used flags',

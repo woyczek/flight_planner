@@ -4,7 +4,7 @@ It parses the client's packets (sizes, type nibble, protocol, consecutive send i
 receives, and on `tick(values)` builds SIMOBJECT_DATA FROM those definitions (so the encoder and the decoder of pipe_transport are proven against each other, not
 against a copy of themselves). On demand: an EVENT for a subscribed system event, an EXCEPTION for a SimVar name it is told to refuse (with the send id of the offending
 packet) or for a given send id, QUIT, end of stream, an unknown frame, and malformed frames. `order` records the client's calls in order ('write', type id) / ('read',),
-to prove that nothing is written after the client started reading. Standard library only."""
+to prove that nothing is written after the client started reading. `hold_writes` / `hold_reads` (released by `release()`) make the client's write / read block, to prove that the caller of snapshot() never waits on I/O. Standard library only."""
 import struct
 import threading
 
@@ -36,6 +36,8 @@ class FakeSimConnect:
         self.refuse = set(refuse)
         self.answer_open = answer_open
         self.sessions = 0
+        self.hold_writes = False       # True: the client's write() blocks until release() (a simulator that never reads the pipe)
+        self.hold_reads = False        # True: the client's read() blocks until release(), even at end of stream (a reader stuck in a system call)
         self._cond = threading.Condition()
         self._new_session()
 
@@ -67,7 +69,7 @@ class FakeSimConnect:
     def _client_read(self, n):
         with self._cond:
             self.order.append(('read',))
-            while not self._out and not self._eof:
+            while self.hold_reads or (not self._out and not self._eof):
                 self._cond.wait(0.05)
             if not self._out:
                 return b''
@@ -81,8 +83,16 @@ class FakeSimConnect:
             self._eof = True
             self._cond.notify_all()
 
+    def release(self):
+        """Ends every hold: blocked writes go through, blocked reads go on (and return what is there, or end of stream)."""
+        with self._cond:
+            self.hold_writes = self.hold_reads = False
+            self._cond.notify_all()
+
     def _client_write(self, data):
         with self._cond:
+            while self.hold_writes:
+                self._cond.wait(0.05)
             self._inbuf += data
             while len(self._inbuf) >= 4:
                 size = struct.unpack_from('<I', self._inbuf)[0]
