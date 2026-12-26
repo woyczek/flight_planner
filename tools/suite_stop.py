@@ -11,7 +11,7 @@ Règles :
   · aucune commande lancée, aucun chemin dans la réponse ; la console dit l'heure de la demande, jamais d'adresse ;
   · l'ordre de l'arrêt : (1) la sortie de force est armée EN PREMIER (un minuteur : un shutdown ou une attente qui ne rend pas la main ne l'empêche pas), (2) plus aucun départ (travaux, passages de
     synchronisation), (3) TOUS les serveurs cessent d'écouter tout de suite (l'interface, ::1, le réseau local, le relais), (4) les travaux sont coupés et attendus, bornés (tools/suite_stop_jobs.py) ;
-    une synchronisation en cours est attendue jusqu'à sa propre borne (SYNC_BOUND_S : jamais un git orphelin) et la sortie de force vient alors après CELLE-là, (5) main() sort (finish).
+    une synchronisation en cours est attendue jusqu'à sa propre borne (sync_bound : jamais un git orphelin) et la sortie de force vient alors après CELLE-là, (5) main() sort (finish).
   · une relance PENDANT l'attente ne donne jamais deux écrivains : l'arrêt pose un repère daté (tools/.stopping.json, échéance de la borne, `lock` : 'sync' quand c'est une synchronisation) que le lanceur
     suivant attend ou dit (wait_previous) ; un repère trop lointain pour être vrai (plus que la plus longue attente permise) est ignoré, retiré et dit.
 Bibliothèque standard seulement."""
@@ -133,15 +133,16 @@ def _down(server, jobs, delay, bound, grace, hard_exit, settle, say=lambda text:
         time.sleep(delay)
         _stop_all(server, jobs)
         long = suite_stop_jobs.sync_running()
+        wait = suite_stop_jobs.sync_bound() if long else 0      # ce qui reste à la commande git en cours, plus une commande de plus : 120 s ordinaire, 1800 s un clone seulement
         if long:      # une synchronisation : sa commande en cours finit, la sortie de force et le repère portent SA borne ; le nouveau minuteur est armé AVANT que l'ancien soit retiré
-            longer = threading.Timer(delay + suite_stop_jobs.SYNC_BOUND_S + grace, forced, (0,))
+            longer = threading.Timer(delay + wait + grace, forced, (0,))
             longer.daemon = True
             longer.start()
             timer.cancel()
-            if not mark(SERVER['root'], time.time() + suite_stop_jobs.SYNC_BOUND_S + grace, 'sync'):      # le premier repère (court) reste : dire la limite, jamais un refus
+            if not mark(SERVER['root'], time.time() + wait + grace, 'sync'):      # le premier repère (court) reste : dire la limite, jamais un refus
                 say('  Repère d’arrêt non réécrit : une relance trop tôt peut précéder la fin de la synchronisation.')
         try:
-            settle(jobs(), time.monotonic() + bound, time.monotonic() + suite_stop_jobs.SYNC_BOUND_S if long else None)
+            settle(jobs(), time.monotonic() + bound, time.monotonic() + wait if long else None)
         except Exception:
             pass
     finally:

@@ -16,7 +16,7 @@ Un passage de synchronisation (run) :
 Essai sans toucher au vrai dépôt : python tools/data_sync.py --essai (dépôt distant et deux copies dans un dossier
 temporaire, modifications croisées, conflits, vérifications).
 """
-import datetime, functools, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
+import contextlib, datetime, functools, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import console_log  # la console du lanceur : le détail d'un échec (journal_failure)
@@ -233,6 +233,24 @@ STOPPING = threading.Event()      # « Arrêter la suite » : posé, un passage 
 _PASS = threading.local()
 
 
+ACTIVE = {}      # fil → l'heure (civile) où sa commande git en cours est coupée au plus tard (son délai) : « Arrêter la suite » dit combien de temps elle attend
+
+
+@contextlib.contextmanager
+def running(secs):
+    """La commande git de ce fil tourne pour `secs` secondes au plus (son délai) ; retirée en sortant."""
+    ACTIVE[threading.get_ident()] = time.time() + secs
+    try:
+        yield
+    finally:
+        ACTIVE.pop(threading.get_ident(), None)
+
+
+def left():
+    """Secondes qui restent, au plus, à la commande git la plus lente en cours (0 s : aucune)."""
+    return max([e - time.time() for e in list(ACTIVE.values())] + [0])
+
+
 class Stopping(RuntimeError):
     """La suite s'arrête : le passage de synchronisation s'interrompt entre deux commandes git ; l'état laissé est celui d'une panne (settle le reprend au passage suivant)."""
 
@@ -245,8 +263,9 @@ def git(data, *args, env=None, check=False):
         raise Stopping('la suite s’arrête')
     t0 = time.monotonic()
     try:
-        r = subprocess.run(git_cmd('-C', data, *args), capture_output=True, text=True, encoding='utf-8', errors='replace',
-                           env=env or git_env(), timeout=TIMEOUT)
+        with running(TIMEOUT):
+            r = subprocess.run(git_cmd('-C', data, *args), capture_output=True, text=True, encoding='utf-8', errors='replace',
+                               env=env or git_env(), timeout=TIMEOUT)
     except (OSError, subprocess.SubprocessError) as e:
         if check:
             raise RuntimeError(clean_text(str(e), data))
@@ -1549,8 +1568,9 @@ def _fresh(data, url, env, auth, backup, res):
     except OSError as e:
         return {**res, 'message': f'data/ ne peut pas être mis de côté (fichier ouvert ailleurs ?) : {clean_text(e, data)}. data/ est inchangé.'}
     try:
-        r = subprocess.run(git_cmd(*auth, 'clone', '--', url, data), capture_output=True, text=True, encoding='utf-8', errors='replace',
-                           env=env, timeout=CLONE_TIMEOUT)
+        with running(CLONE_TIMEOUT):
+            r = subprocess.run(git_cmd(*auth, 'clone', '--', url, data), capture_output=True, text=True, encoding='utf-8', errors='replace',
+                               env=env, timeout=CLONE_TIMEOUT)
         ok, log = r.returncode == 0 and os.path.isdir(os.path.join(data, '.git')), (r.stdout + r.stderr).strip()
     except (OSError, subprocess.SubprocessError) as e:
         ok, log = False, clean_text(str(e), data)
@@ -1598,8 +1618,9 @@ def adopt(data, url, author, env=None, name='', auth=()):
         return _fresh(data, url, env, auth, backup, res)
     dot = os.path.join(data, '.git')
     try:
-        r = subprocess.run(git_cmd(*auth, 'clone', '--no-checkout', '--', url, tmp), capture_output=True, text=True, encoding='utf-8',
-                           errors='replace', env=env, timeout=CLONE_TIMEOUT)
+        with running(CLONE_TIMEOUT):
+            r = subprocess.run(git_cmd(*auth, 'clone', '--no-checkout', '--', url, tmp), capture_output=True, text=True, encoding='utf-8',
+                               errors='replace', env=env, timeout=CLONE_TIMEOUT)
     except (OSError, subprocess.SubprocessError) as e:
         shutil.rmtree(tmp, ignore_errors=True)
         return {**res, 'message': f'Clone impossible : {clean_text(e, data)}'}

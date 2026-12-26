@@ -9572,7 +9572,13 @@ def k3213(c):
             stuck_lock.set()
             DS.STOPPING.clear()
         # ---- the synchronisation (the ergonomist 26 Dec): no git command goes after the stop; the one running finishes; the wait is its own, not 50 s
-        c.eq(sj.SYNC_BOUND_S, DS.CLONE_TIMEOUT, 'the bound of the wait of a synchronisation is the longest git command of a gesture (the clone), read from data_sync', what='sync bound')
+        c.eq(sj.SYNC_BOUND_S, DS.CLONE_TIMEOUT + DS.TIMEOUT, 'the ceiling of the wait of a synchronisation is a clone under way plus one command more, read from data_sync', what='sync bound')
+        c.eq(round(sj.sync_bound()), DS.TIMEOUT, 'no git command under way: the bound is one command (120 s), never 1800 s', what='bound none')
+        with DS.running(40):
+            c.ok(abs(sj.sync_bound() - (40 + DS.TIMEOUT)) < 2, sj.sync_bound(), 'a git command under way for 40 s more: the bound is its rest plus one command', what='bound rest')
+        with DS.running(DS.CLONE_TIMEOUT):
+            c.ok(abs(sj.sync_bound() - (DS.CLONE_TIMEOUT + DS.TIMEOUT)) < 2, sj.sync_bound(), 'a clone under way: the bound is the clone plus one command', what='bound clone')
+        c.eq(DS.left(), 0, 'the commands that ended leave nothing behind', what='left none')
         c.ok(DS.TIMEOUT <= DS.CLONE_TIMEOUT, '', 'and a git command of a pass is bounded by its own timeout', what='git timeout')
         with mock.patch.object(jv.lock_watch, 'states', lambda now=None: [('sync', {'running': 7})]):
             c.eq(sj.sync_running(), True, 'a running « sync » lock is a synchronisation under way', what='sync running')
@@ -9596,7 +9602,7 @@ def k3213(c):
             c.eq(sleeper_exits, [], 'a synchronisation under way: the short forced exit is cancelled, nothing left the process at the short bound', what='long timer')
         gate2.set()
         until(ss.DONE.is_set)
-        c.ok(seen.get('gap') is not None and abs(seen['gap'] - (sj.SYNC_BOUND_S - 0.1)) < 5, seen, 'the settlement is given the lock deadline of the synchronisation', what='lock deadline')
+        c.ok(seen.get('gap') is not None and abs(seen['gap'] - (DS.TIMEOUT - 0.1)) < 5, seen, 'the settlement is given the lock deadline of the synchronisation', what='lock deadline')
         c.ok('"lock": "sync"' in seen.get('mark', '').replace('":"', '": "') and str(int(time.time()))[:5] in seen.get('mark', ''), seen.get('mark'), 'the mark says « sync » and carries the long date', what='mark sync')
         # real git: the stop interrupts a pass BETWEEN two commands; the state left is the one of a failure, the next pass finishes
         import json as _json
@@ -9642,6 +9648,46 @@ def k3213(c):
         DS.STOPPING.clear()
         r = DS.run(a_dir, 'AAA')
         c.ok(r['ok'] and not os.path.exists(os.path.join(a_dir, '.git', 'MERGE_HEAD')), _json.dumps(r, ensure_ascii=False)[:200], 'the next pass finds nothing pending and finishes', what='settle next')
+    finally:
+        DS.STOPPING.clear()
+        for p in procs:
+            if p.poll() is None:
+                p.kill()
+            p.wait()
+        ss.bind(None, '', lambda: None)
+        shutil.rmtree(tmp, ignore_errors=True)
+    c.eq(L.ROUTES[('GET', '/__setup/stop')][0], L.ROUTES[('POST', '/__setup/stop')][0], 'one handler for both verbs (suite_stop.route tells them apart)', what='one handler')
+    for m in ('GET', 'POST'):
+        c.eq(L.ROUTES.get((m, '/__setup/stop'))[1:], ('poste', False), f'{m} /__setup/stop is declared poste-only, not open to the relay', what=f'route {m}')
+    c.ok(('POST', '/__setup/stop') in {(m, p) for m, p in L.ROUTES if p in L.ROUTE_OBJ} and L.ROUTE_BODY.get('/__setup/stop', 10 ** 9) <= 64, [L.ROUTE_BODY.get('/__setup/stop')], 'the POST body must be an object and is capped at 64 bytes before it is read', what='caps')
+    src = c.root.joinpath('tools', 'launch.py').read_text(encoding='utf-8')
+    c.ok('suite_stop.bind(srv, ROOT, lambda: REGEN, lambda: [*LAN[\'servers\'], RELAY.server])' in src and 'suite_stop.also(srv6)' in src and 'suite_stop.wait_previous(ROOT, say)' in src and 'return suite_stop.finish()' in src, '', 'main() binds the interface server, the jobs and the other servers (::1, local network, relay), waits for a previous stop, and leaves only once a stop is settled', what='main')
+    ship = c.root.joinpath('tools', 'publish_dist.py').read_text(encoding='utf-8')
+    c.ok('suite_stop.py' in ship and 'suite_stop_jobs.py' in ship, '', 'both modules ship in the package', what='ships')
+    c.ok('tools/.stopping.json' in c.root.joinpath('.gitignore').read_text(encoding='utf-8'), '', 'the mark of a stop is never versioned', what='ignored')
+
+
+@case('K3214', 'A REAL synchronisation pass (tools/data_sync.py) stopped by « Stop the suite » (data_sync.STOPPING) after the k-th of its git commands, for EVERY k, in three passes (a push, a merge, a conflict that the pass refuses and cancels): the remote never goes back or sideways, the file of the workstation stays whole and unmarked, data/ is never left in a merge, no pass that went on after the stop says ok, and the next pass finishes (or refuses the conflict as the first one did)',
+      'K', tags=('noreg-only',), static=True,
+      rule='S\u00e9curisation 26 Dec (R4): an exception of git() swallowed by data_sync before a destructive step would show only in this sweep; the only command that still goes after the stop is exactly `merge --abort`. Slow (about 100 s: it is a sweep over real git repositories): play it alone, not in a gate list')
+def k3214(c):
+    import importlib
+    import json as _json
+    import os
+    import shutil
+    import subprocess
+    import sys as _sys
+    import tempfile
+    from unittest import mock
+    _sys.path.insert(0, str(c.root / 'tools'))
+    DS = importlib.import_module('data_sync')
+    tmp = tempfile.mkdtemp(prefix='sog-sweep-')
+    real_git = DS.git
+
+    def g(cwd, *a):
+        r = subprocess.run(['git', '-C', str(cwd), *a], capture_output=True, text=True, encoding='utf-8', errors='replace')
+        return r.returncode, (r.stdout + r.stderr).strip()
+    try:
         # ---- Sécurisation R4: stop a REAL pass after the k-th git command, for EVERY k of the pass (a push and a merge pass): the remote never goes back or sideways, nothing of the
         #      workstation is lost, no conflict mark is left, and the next pass finishes (an exception of git() swallowed by data_sync would show here as a destructive step after the stop)
         def build(kind, tag):
@@ -9720,18 +9766,4 @@ def k3213(c):
         sweep('refused')
     finally:
         DS.STOPPING.clear()
-        for p in procs:
-            if p.poll() is None:
-                p.kill()
-            p.wait()
-        ss.bind(None, '', lambda: None)
         shutil.rmtree(tmp, ignore_errors=True)
-    c.eq(L.ROUTES[('GET', '/__setup/stop')][0], L.ROUTES[('POST', '/__setup/stop')][0], 'one handler for both verbs (suite_stop.route tells them apart)', what='one handler')
-    for m in ('GET', 'POST'):
-        c.eq(L.ROUTES.get((m, '/__setup/stop'))[1:], ('poste', False), f'{m} /__setup/stop is declared poste-only, not open to the relay', what=f'route {m}')
-    c.ok(('POST', '/__setup/stop') in {(m, p) for m, p in L.ROUTES if p in L.ROUTE_OBJ} and L.ROUTE_BODY.get('/__setup/stop', 10 ** 9) <= 64, [L.ROUTE_BODY.get('/__setup/stop')], 'the POST body must be an object and is capped at 64 bytes before it is read', what='caps')
-    src = c.root.joinpath('tools', 'launch.py').read_text(encoding='utf-8')
-    c.ok('suite_stop.bind(srv, ROOT, lambda: REGEN, lambda: [*LAN[\'servers\'], RELAY.server])' in src and 'suite_stop.also(srv6)' in src and 'suite_stop.wait_previous(ROOT, say)' in src and 'return suite_stop.finish()' in src, '', 'main() binds the interface server, the jobs and the other servers (::1, local network, relay), waits for a previous stop, and leaves only once a stop is settled', what='main')
-    ship = c.root.joinpath('tools', 'publish_dist.py').read_text(encoding='utf-8')
-    c.ok('suite_stop.py' in ship and 'suite_stop_jobs.py' in ship, '', 'both modules ship in the package', what='ships')
-    c.ok('tools/.stopping.json' in c.root.joinpath('.gitignore').read_text(encoding='utf-8'), '', 'the mark of a stop is never versioned', what='ignored')

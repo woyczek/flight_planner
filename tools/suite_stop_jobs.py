@@ -12,7 +12,7 @@ La BORNE n'est pas inventée : un travail a READ_GRACE_S (30 s) pour obéir à u
 est attendue YIELD_SHIELD_WAIT_S (20 s) au plus (Jobs, la cession) : 30 + 20 = 50 s (le cas K3213 compare ces deux constantes à celles de regen_jobs).
 LA SYNCHRONISATION (décision de l'ergonome du 26 déc., relue par Sécurisation) : le lanceur ne laisse JAMAIS un enfant derrière lui. Pendant une synchronisation, plus aucune commande git ne part
 (data_sync.STOPPING : le passage s'interrompt entre deux commandes, l'état laissé est celui d'une panne que `settle` reprend au passage suivant), la commande en cours finit (son propre délai :
-data_sync.TIMEOUT, 120 s ; le clone, data_sync.CLONE_TIMEOUT, 1800 s), puis le lanceur sort : la borne de CETTE attente est SYNC_BOUND_S = 1800 s, pas 50 s ; elle n'est jamais coupée à 50 s
+data_sync.TIMEOUT, 120 s ; le clone, data_sync.CLONE_TIMEOUT, 1800 s), puis le lanceur sort : la borne de CETTE attente est celle de la commande en cours (sync_bound : ce qui lui reste de son délai, plus celui d'une commande de plus, `merge --abort`), pas 50 s, et jamais plus de SYNC_BOUND_S ; elle n'est jamais coupée à 50 s
 (un verrou d'index périmé bloquerait toutes les synchronisations suivantes). Les autres verrous qui tournent ne sont attendus que BOUND_S.
 Bibliothèque standard seulement."""
 import threading
@@ -22,7 +22,7 @@ import data_sync
 import jobs_view
 
 BOUND_S = 50      # READ_GRACE_S (30) + YIELD_SHIELD_WAIT_S (20) de tools/regen_jobs.py
-SYNC_BOUND_S = data_sync.CLONE_TIMEOUT      # la plus longue commande git d'un geste (1800 s) : l'attente d'une synchronisation en cours
+SYNC_BOUND_S = data_sync.CLONE_TIMEOUT + data_sync.TIMEOUT      # le plafond : un clone en cours (1800 s) puis une commande de plus (120 s)
 STEP_S = 0.25      # le pas de l'attente
 CALL_S = 2      # le temps donné à un appel qui prend le verrou des travaux : un fil qui le tient sans fin ne bloque ni la coupe finale ni la sortie (Sécurisation, R3)
 
@@ -70,11 +70,17 @@ def waiting(jobs):
 
 
 def sync_running():
-    """Vrai si une synchronisation (le verrou « sync » : data/, une mise à jour de la suite) tourne : sa commande git en cours est attendue jusqu'à SYNC_BOUND_S, pas coupée."""
+    """Vrai si une synchronisation (le verrou « sync » : data/, une mise à jour de la suite) tourne : sa commande git en cours est attendue (sync_bound), pas coupée."""
     try:
         return any(lk['kind'] == 'sync' and lk['state'] == 'running' for lk in jobs_view._locks())
     except Exception:
         return False
+
+
+def sync_bound():
+    """Combien de secondes l'arrêt attend une synchronisation : ce qui reste de son délai à la commande git en cours (120 s au plus pour une commande ordinaire, 1800 s pour un clone seulement),
+    plus celui d'une commande de plus (`merge --abort` : la seule qui part encore) ; jamais plus de SYNC_BOUND_S. C'est le chiffre du repère et de la page d'attente : jamais « 1800 s » pour tout."""
+    return min(SYNC_BOUND_S, data_sync.left() + data_sync.TIMEOUT)
 
 
 def hold(jobs):
