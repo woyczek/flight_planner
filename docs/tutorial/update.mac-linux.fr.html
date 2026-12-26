@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mettre à jour la suite sous Mac ou Linux</title>
+<style>
+:root{--bg:#f6f8fb;--paper:#fff;--ink:#1f2937;--sub:#4b5563;--line:#e5e7eb;--accent:#1d4ed8;--code:#f1f5f9;--th:#eef2f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f141b;--paper:#161d27;--ink:#e5e7eb;--sub:#9ca3af;
+--line:#2a3442;--accent:#7aa7ff;--code:#1e2733;--th:#1c2533}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 60px;background:var(--paper);min-height:100vh}
+h1{font-size:30px;line-height:1.25;margin:0 0 6px}
+h2{font-size:23px;margin:38px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:26px 0 8px}
+p,li{color:var(--ink)}
+.lead{color:var(--sub);margin-top:0}
+a{color:var(--accent)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.45}
+pre code{background:none;padding:0}
+blockquote{margin:16px 0;padding:2px 16px;border-left:4px solid var(--accent);background:var(--code);border-radius:0 8px 8px 0}
+figure{margin:16px 0 22px}
+figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;
+box-shadow:0 2px 10px rgba(0,0,0,.08)}
+figcaption{font-size:13px;color:var(--sub);margin-top:6px}
+.tbl{overflow-x:auto;margin:12px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--th)}
+nav.toc{font-size:14px;background:var(--code);border-radius:8px;padding:10px 16px;margin:18px 0}
+nav.toc ul{margin:4px 0;padding-left:18px}
+.langbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:14px;color:var(--sub);margin-bottom:6px}
+.langbar select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+@media (max-width:640px){main{padding:18px 16px 40px}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<main>
+<div class="langbar"><label for="lang">Langue</label><select id="lang" onchange="location.href=this.value"><option value="update.mac-linux.fr.html" selected>Français</option><option value="update.mac-linux.en.html">English</option><option value="update.mac-linux.de.html">Deutsch</option><option value="update.mac-linux.es.html">Español</option></select></div>
+<h1>Mettre à jour la suite sous Mac ou Linux</h1>
+<p class="lead"><em><a href="update.mac-linux.en.html">English version</a> · <a href="update.mac-linux.de.html">Deutsch</a> · <a href="update.mac-linux.es.html">Español</a> · <a href="update.fr.html">Windows</a></em></p>
+<blockquote><p><strong>Non confirmé.</strong> Cette page est écrite d’après le code et la façon dont l’archive est faite : aucun testeur ne l’a encore suivie sur un Mac ou sous Linux. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez.</p></blockquote>
+<p>Cette page est pour vous si vous avez installé la suite depuis un fichier <code>.zip</code> (la page <a href="installation.mac-linux.fr.html">Installer la suite sous Mac ou Linux</a>) et qu’un fichier plus récent est sorti. Il ne vous faut <strong>aucun compte</strong>. Vous tapez <strong>une seule ligne</strong> dans un terminal, à l’étape 4. Sous Linux, si vous avez installé la suite avec un paquet <code>.deb</code> ou <code>.rpm</code>, cette page n’est pas la vôtre : voyez « Mettre à jour » dans la page <a href="installation.linux.fr.html">Installer la suite sous Linux avec un paquet</a>.</p>
+<nav class="toc"><strong>Sommaire</strong><ul><li><a href="#avant-de-commencer-deux-règles">Avant de commencer : deux règles</a></li><li><a href="#étape-1-fermer-la-fenêtre-du-terminal">Étape 1. Fermer la fenêtre du Terminal</a></li><li><a href="#étape-2-télécharger-le-nouveau-fichier">Étape 2. Télécharger le nouveau fichier</a></li><li><a href="#étape-3-le-dézipper-dans-un-endroit-qui-ne-sert-qu-au-passage">Étape 3. Le dézipper, dans un endroit qui ne sert qu’au passage</a></li><li><a href="#étape-4-copier-ce-qu-il-contient-par-dessus-votre-dossier-de-la-suite">Étape 4. Copier ce qu’il contient par-dessus votre dossier de la suite</a></li><li><a href="#étape-5-démarrer-le-lanceur-depuis-votre-propre-dossier">Étape 5. Démarrer le lanceur, depuis votre propre dossier</a></li><li><a href="#étape-6-vérifier-la-version">Étape 6. Vérifier la version</a></li><li><a href="#ensuite">Ensuite</a></li></ul></nav>
+<h2 id="avant-de-commencer-deux-règles">Avant de commencer : deux règles</h2>
+<p><strong>Mettez à jour le dossier que vous utilisez déjà. Ne repartez jamais d’un nouveau dossier.</strong> La suite garde ce qui est à vous (vos clés, les appareils que vous avez appairés, votre identité, vos réglages) dans le dossier d’où vous l’avez lancée, et pas seulement dans son dossier <code>data/</code>. Un lanceur démarré depuis un autre dossier n’en retrouve rien : il démarre comme à une première installation, et il faudrait appairer vos appareils de nouveau.</p>
+<p><strong>Sur un Mac, ne copiez jamais le nouveau dossier par-dessus l’ancien avec le Finder.</strong> Le Finder ne réunit pas deux dossiers : « Remplacer » efface le dossier de destination entier, avec ce qui est à vous dedans. L’étape 4 fait la copie autrement.</p>
+<p><strong>Si vous avez Git</strong> et que la suite est un dossier Git, cette page ne vous est pas nécessaire : ouvrez <strong>Réglages</strong>, groupe <strong>Administration</strong>, carte <strong>Mise à jour de la suite</strong>, choisissez le canal, cliquez sur <strong>Vérifier</strong>, puis sur <strong>Mettre à jour</strong>.</p>
+<h2 id="étape-1-fermer-la-fenêtre-du-terminal">Étape 1. Fermer la fenêtre du Terminal</h2>
+<p>Si la fenêtre du Terminal où le lanceur écrit est ouverte, fermez-la. <strong>Fermer cette fenêtre arrête la suite</strong>, et c’est ce qu’il faut ici : on ne remplace pas des fichiers pendant que la suite s’en sert.</p>
+<p><strong>Vous devez voir</strong> la fenêtre disparaître. Votre navigateur peut garder la page de la suite ouverte : laissez-la.</p>
+<h2 id="étape-2-télécharger-le-nouveau-fichier">Étape 2. Télécharger le nouveau fichier</h2>
+<p>Ouvrez <a href="https://github.com/woyczek/flight_planner/releases" target="_blank" rel="noopener noreferrer">la page de téléchargement du projet</a> : la version la plus récente est en haut de la page. Prenez le fichier dont le nom commence par <code>xplane-web-suite-</code> et finit par <code>.zip</code>, comme à l’étape 1 de l’installation. <strong>Prenez ce fichier, pas les deux appelés « Source code ».</strong></p>
+<p><strong>Vous devez voir</strong> le fichier dans la liste des téléchargements de votre navigateur, le plus souvent dans le dossier <strong>Téléchargements</strong>.</p>
+<h2 id="étape-3-le-dézipper-dans-un-endroit-qui-ne-sert-qu-au-passage">Étape 3. Le dézipper, dans un endroit qui ne sert qu’au passage</h2>
+<ul><li><strong>Mac</strong> : double-cliquez sur le nouveau fichier zip dans <strong>Téléchargements</strong>.</li><li><strong>Linux</strong> : dans votre gestionnaire de fichiers, faites un clic droit sur le fichier zip et choisissez la ligne qui l’extrait (« Extraire ici » dans la plupart des gestionnaires).</li></ul>
+<p><strong>Vous devez voir</strong> un nouveau dossier, nommé d’après la nouvelle version, avec des fichiers et des dossiers dedans (ou un seul dossier du même nom : ouvrez-le, c’est dedans). Le bon dossier est celui où vous voyez le fichier <code>lancer.sh</code>. <strong>Ce nouveau dossier ne sert qu’au passage.</strong> Ne lancez pas la suite depuis lui.</p>
+<h2 id="étape-4-copier-ce-qu-il-contient-par-dessus-votre-dossier-de-la-suite">Étape 4. Copier ce qu’il contient par-dessus votre dossier de la suite</h2>
+<p>Vous avez deux dossiers : le <strong>nouveau</strong> (celui de l’étape 3) et <strong>le vôtre</strong> (celui d’où vous démarrez la suite, nommé d’après l’ancienne version). Dans les deux, vous devez voir le fichier <code>lancer.sh</code>.</p>
+<p><strong>Mac.</strong> Ouvrez l’application <strong>Terminal</strong> (dans <strong>Applications</strong>, dossier <strong>Utilitaires</strong>). Dans sa fenêtre :</p>
+<ol><li>tapez <code>ditto</code> puis une espace, sans appuyer sur Entrée ;</li><li>faites glisser le <strong>nouveau</strong> dossier depuis le Finder jusque dans la fenêtre du Terminal : son emplacement s’écrit tout seul ;</li><li>faites glisser <strong>votre</strong> dossier de la suite de la même façon ;</li><li>appuyez sur <strong>Entrée</strong>.</li></ol>
+<p>La ligne ressemble à ceci, avec vos deux emplacements à la place des mots :</p>
+<pre><code>ditto nouveau-dossier votre-dossier</code></pre>
+<p><code>ditto</code> pose les nouveaux fichiers un par un dans votre dossier et remplace ceux qui portent le même nom. Il n’efface rien d’autre : ce qui est à vous reste en place.</p>
+<p><strong>Linux.</strong> Ouvrez un terminal <strong>dans le nouveau dossier</strong> (« Ouvrir dans un terminal », comme à l’étape 3 de l’installation). Tapez <code>cp -a . </code> (un point entre deux espaces, et une espace à la fin), puis l’emplacement de <strong>votre</strong> dossier de la suite (dans beaucoup de terminaux, vous pouvez le faire glisser depuis le gestionnaire de fichiers), puis appuyez sur <strong>Entrée</strong>. La ligne ressemble à ceci :</p>
+<pre><code>cp -a . votre-dossier</code></pre>
+<p><strong>Respectez l’ordre : le nouveau d’abord, le vôtre ensuite.</strong> Dans l’autre sens, vous copieriez l’ancienne version dans le nouveau dossier : rien n’est perdu, recommencez dans le bon ordre.</p>
+<p><strong>Vous devez voir</strong> la ligne qui attend revenir, sans aucun message. Si la copie s’arrête avant la fin, recommencez l’étape 4 : copier deux fois les mêmes fichiers ne fait aucun mal.</p>
+<h2 id="étape-5-démarrer-le-lanceur-depuis-votre-propre-dossier">Étape 5. Démarrer le lanceur, depuis votre propre dossier</h2>
+<p>Dans <strong>votre dossier de la suite</strong> (pas dans le nouveau), démarrez le lanceur comme à l’étape 3 de l’installation : double-clic sur <code>lancer.command</code> sur un Mac, <code>sh lancer.sh</code> dans un terminal sous Linux.</p>
+<p>Sur un Mac, macOS peut de nouveau refuser le premier double-clic : le fichier <code>lancer.command</code> vient d’être remplacé par un fichier venu d’Internet. Répondez comme à l’étape 4 de l’installation.</p>
+<p><strong>Vous devez voir</strong> les lignes du lanceur défiler, comme la première fois, puis votre navigateur ouvrir la suite.</p>
+<h2 id="étape-6-vérifier-la-version">Étape 6. Vérifier la version</h2>
+<p>Dans la suite, ouvrez <strong>Réglages</strong>, puis le groupe <strong>À propos</strong>.</p>
+<p><strong>Vous devez voir</strong> une ligne qui dit <strong>Version</strong>, suivie du numéro de la nouvelle version et de sa date. C’est le numéro du nom du fichier de l’étape 2. Si vous voyez l’ancien numéro, les fichiers n’ont pas été remplacés : reprenez à l’étape 1, et à l’étape 4 vérifiez l’ordre des deux dossiers.</p>
+<p>Si une note dit <strong>« Nouvelle version de l’appli prête »</strong>, cliquez sur <strong>Recharger</strong>. Votre vol en cours et ce qui attend d’être écrit sont gardés.</p>
+<h2 id="ensuite">Ensuite</h2>
+<p>Vous pouvez supprimer le nouveau dossier et le fichier zip : vous n’en avez plus besoin. Vos données sont là où elles étaient.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install the suite on Linux with a package (.deb or .rpm)</title>
+<style>
+:root{--bg:#f6f8fb;--paper:#fff;--ink:#1f2937;--sub:#4b5563;--line:#e5e7eb;--accent:#1d4ed8;--code:#f1f5f9;--th:#eef2f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f141b;--paper:#161d27;--ink:#e5e7eb;--sub:#9ca3af;
+--line:#2a3442;--accent:#7aa7ff;--code:#1e2733;--th:#1c2533}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 60px;background:var(--paper);min-height:100vh}
+h1{font-size:30px;line-height:1.25;margin:0 0 6px}
+h2{font-size:23px;margin:38px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:26px 0 8px}
+p,li{color:var(--ink)}
+.lead{color:var(--sub);margin-top:0}
+a{color:var(--accent)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.45}
+pre code{background:none;padding:0}
+blockquote{margin:16px 0;padding:2px 16px;border-left:4px solid var(--accent);background:var(--code);border-radius:0 8px 8px 0}
+figure{margin:16px 0 22px}
+figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;
+box-shadow:0 2px 10px rgba(0,0,0,.08)}
+figcaption{font-size:13px;color:var(--sub);margin-top:6px}
+.tbl{overflow-x:auto;margin:12px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--th)}
+nav.toc{font-size:14px;background:var(--code);border-radius:8px;padding:10px 16px;margin:18px 0}
+nav.toc ul{margin:4px 0;padding-left:18px}
+.langbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:14px;color:var(--sub);margin-bottom:6px}
+.langbar select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+@media (max-width:640px){main{padding:18px 16px 40px}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<main>
+<div class="langbar"><label for="lang">Language</label><select id="lang" onchange="location.href=this.value"><option value="installation.linux.fr.html">Français</option><option value="installation.linux.en.html" selected>English</option><option value="installation.linux.de.html">Deutsch</option><option value="installation.linux.es.html">Español</option></select></div>
+<h1>Install the suite on Linux with a package (.deb or .rpm)</h1>
+<p class="lead"><em><a href="installation.linux.fr.html">Version française</a> · <a href="installation.linux.de.html">Deutsch</a> · <a href="installation.linux.es.html">Español</a> · <a href="installation.en.html">Windows</a> · <a href="installation.mac-linux.en.html">Mac, or Linux without a package</a></em></p>
+<blockquote><p><strong>Not yet offered for download.</strong> The <code>.deb</code> and <code>.rpm</code> packages of the suite exist, but they are not handed to anyone yet: the download page of the project does not offer them. This page is written for the day when it does. Until then, on Linux, follow the page <a href="installation.mac-linux.en.html">Install the suite on Mac or Linux</a>.</p></blockquote>
+<blockquote><p><strong>Not confirmed.</strong> The packages have been installed, started and removed by a test machine, on two systems only: Ubuntu 24.04 for the <code>.deb</code>, Fedora for the <code>.rpm</code>. No tester has followed this page yet, and nobody has clicked a line of the menu yet. If something differs from what is written here, tell us what you see.</p></blockquote>
+<p>A <strong>package</strong> is a file that your system knows how to install by itself, as it installs its own programs. You unzip nothing: you type <strong>one line</strong> in a terminal, then the suite appears in the menu of your applications.</p>
+<nav class="toc"><strong>Contents</strong><ul><li><a href="#what-the-package-installs-and-where">What the package installs, and where</a></li><li><a href="#what-you-need">What you need</a></li><li><a href="#step-1-take-the-file">Step 1. Take the file</a></li><li><a href="#step-2-open-a-terminal-in-the-folder-of-the-file">Step 2. Open a terminal in the folder of the file</a></li><li><a href="#step-3-type-the-installation-line">Step 3. Type the installation line</a></li><li><a href="#step-4-start-the-suite-from-the-menu">Step 4. Start the suite from the menu</a></li><li><a href="#the-rest">The rest</a></li><li><a href="#update">Update</a></li><li><a href="#remove-the-suite">Remove the suite</a></li></ul></nav>
+<h2 id="what-the-package-installs-and-where">What the package installs, and where</h2>
+<ul><li>The suite, in the folder <code>/opt/sog-suite</code>, for the whole computer. You have nothing to do there: it never writes in it.</li><li>Three lines in the menu of your applications: <strong>SOG Pilot</strong>, <strong>SOG Company</strong> and <strong>SOG Maintenance</strong>.</li><li><strong>What is yours</strong> (your data, your settings, your keys, the devices you paired) is not in that folder: the suite puts it in your personal folder, in <code>~/.local/share/sog-suite</code>. The map backgrounds kept in reserve, which it knows how to find again by itself, are in <code>~/.cache/sog-suite</code>.</li></ul>
+<p>The application is made for a computer where only one account at a time runs the suite: while it runs, any other account of the machine can reach its local address (127.0.0.1) and read or change what it serves. It is not a separation between accounts.</p>
+<p>**Were you already using the suite from a <code>.zip</code> file?** The suite installed by the package starts empty, as at a first installation: it takes nothing from your unzipped folder, and it does not touch it. Your folder stays usable as it is.</p>
+<h2 id="what-you-need">What you need</h2>
+<ul><li>A computer running <strong>Linux</strong>, and the package made for it: - the **<code>.deb</code>** file for Debian, Ubuntu, Linux Mint and the systems that install with <code>apt</code>; - the **<code>.rpm</code>** file for Fedora and the systems that install with <code>dnf</code>.</li></ul>
+<p>Only Ubuntu 24.04 and Fedora have been tried. On another system (openSUSE, for example), nothing is proven.</p>
+<ul><li>Your <strong>administrator password</strong>: installing a program for the whole computer asks for it.</li><li>An <strong>Internet connection</strong>: your system itself downloads, from its usual provider, what the suite needs and what would be missing (<strong>Python</strong>, the program the suite is written in, version 3.11 to 3.14, and <strong>Git</strong>).</li><li>A <strong>browser</strong>: the program you use to visit websites. Tested with Chrome and Edge.</li><li>No account, no password for the suite itself.</li></ul>
+<h2 id="step-1-take-the-file">Step 1. Take the file</h2>
+<p>The day the download page of the project offers the packages, take the one for your system from it: its name starts with <code>sog-suite</code> and ends with <code>.deb</code> or <code>.rpm</code>. Do not take it anywhere else.</p>
+<p><strong>You should see</strong> the file in your browser’s list of downloads, most often in the <strong>Downloads</strong> folder.</p>
+<h2 id="step-2-open-a-terminal-in-the-folder-of-the-file">Step 2. Open a terminal in the folder of the file</h2>
+<p>A <strong>terminal</strong> is a window where you type a line of text and the computer does what the line says.</p>
+<p>In your file manager, open the <strong>Downloads</strong> folder, then choose “Open in Terminal” from the right-click menu or from the menu of the window (if yours has none, open a terminal and type <code>cd </code> followed by the folder).</p>
+<p><strong>You should see</strong> a window with a line waiting for you to type.</p>
+<h2 id="step-3-type-the-installation-line">Step 3. Type the installation line</h2>
+<p>Type the line for your system, as it is, then press <strong>Enter</strong>.</p>
+<p>With the <code>.deb</code> file:</p>
+<pre><code>sudo apt install ./sog-suite_*.deb</code></pre>
+<p>With the <code>.rpm</code> file:</p>
+<pre><code>sudo dnf install ./sog-suite-*.rpm</code></pre>
+<p>The star stands for the end of the file name: you do not have to copy it. If there are several <code>sog-suite</code> files in the folder, keep only the most recent one there before typing the line.</p>
+<p>Then answer what your system asks:</p>
+<ul><li><strong>Your administrator password.</strong> Type it and press <strong>Enter</strong>. Nothing appears while you type it: that is normal.</li><li><strong>The list of what is going to be installed.</strong> Your system shows the suite and, if they were missing, Python and Git, then asks whether it should continue. Accept.</li><li><strong>The package is not signed.</strong> Your system may say so, in its own words. A signature would prove who made the file; here, nothing proves it for you. Continue only if you took the file from the download page of the project.</li></ul>
+<p>**Install with this line, not by double-clicking the file or with <code>dpkg -i</code>.** This line first checks that your system can provide Python 3.11 or newer, and puts no file down if it cannot.</p>
+<p><strong>You should see</strong> the lines go by, then the line that waits come back, with no error message.</p>
+<p><strong>If your system refuses and names Python</strong>: it offers no Python recent enough. Nothing has been installed. Tell us which system you have.</p>
+<h2 id="step-4-start-the-suite-from-the-menu">Step 4. Start the suite from the menu</h2>
+<p>Open the menu of your applications and look for “SOG”. Click <strong>SOG Pilot</strong>.</p>
+<p>A terminal window opens by itself: the <strong>launcher</strong>, the small program that starts the suite for you, writes there what it does (in French). <strong>Closing this window stops the suite.</strong> You may minimise it.</p>
+<p><strong>You should see</strong>, at the end of the lines, “Suite servie sur http://127.0.0.1:8000/” then “Laissez cette fenêtre ouverte pendant l’utilisation”. Your browser opens by itself on a page of your own computer.</p>
+<p>The two other lines of the menu open the same suite on another application: <strong>SOG Company</strong> (the missions, the register, the fleet) and <strong>SOG Maintenance</strong> (the data, the databases and the settings of the suite on this computer). If the suite is already running, they only open their page.</p>
+<h2 id="the-rest">The rest</h2>
+<p>Go on with <strong>step 7</strong> of the <a href="installation.en.html">Windows page</a>: from the first page of the suite to your first flight, it is the same. The second part of that page (seeing your airfield charts, which asks to install libraries) is not yet described for a suite installed by a package: ask us.</p>
+<h2 id="update">Update</h2>
+<p>When a newer package is offered: close the terminal window of the launcher, take the new file, then do steps 2 and 3 again, with the same line. Your system replaces the old version with the new one. What is yours is not touched: it is in your personal folder, not in the package.</p>
+<p>To check, start the suite, open <strong>Settings</strong>, then the group <strong>About</strong>. <strong>You should see</strong> a line that says <strong>Version</strong>, followed by the number of the new version and its date.</p>
+<p><em>Not tried yet: the test machine installs and removes a package, it does not replace one with a newer one.</em></p>
+<h2 id="remove-the-suite">Remove the suite</h2>
+<p>Close the terminal window of the launcher, open a terminal, type the line for your system, then press <strong>Enter</strong>.</p>
+<p>With <code>apt</code>:</p>
+<pre><code>sudo apt remove sog-suite</code></pre>
+<p>With <code>dnf</code>:</p>
+<pre><code>sudo dnf remove sog-suite</code></pre>
+<p><strong>You should see</strong> the three “SOG” lines disappear from the menu of your applications. Python and Git, if they were installed with the suite, stay: other programs may use them.</p>
+<p><strong>What is yours stays too</strong>, in the two folders <code>~/.local/share/sog-suite</code> and <code>~/.cache/sog-suite</code> of your personal folder: removing the package never erases them. If you install the suite again, it finds them. To erase everything, delete these two folders yourself.</p>
+</main>
+</body>
+</html>

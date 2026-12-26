@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installer la suite sous Linux avec un paquet (.deb ou .rpm)</title>
+<style>
+:root{--bg:#f6f8fb;--paper:#fff;--ink:#1f2937;--sub:#4b5563;--line:#e5e7eb;--accent:#1d4ed8;--code:#f1f5f9;--th:#eef2f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f141b;--paper:#161d27;--ink:#e5e7eb;--sub:#9ca3af;
+--line:#2a3442;--accent:#7aa7ff;--code:#1e2733;--th:#1c2533}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 60px;background:var(--paper);min-height:100vh}
+h1{font-size:30px;line-height:1.25;margin:0 0 6px}
+h2{font-size:23px;margin:38px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:26px 0 8px}
+p,li{color:var(--ink)}
+.lead{color:var(--sub);margin-top:0}
+a{color:var(--accent)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.45}
+pre code{background:none;padding:0}
+blockquote{margin:16px 0;padding:2px 16px;border-left:4px solid var(--accent);background:var(--code);border-radius:0 8px 8px 0}
+figure{margin:16px 0 22px}
+figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;
+box-shadow:0 2px 10px rgba(0,0,0,.08)}
+figcaption{font-size:13px;color:var(--sub);margin-top:6px}
+.tbl{overflow-x:auto;margin:12px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--th)}
+nav.toc{font-size:14px;background:var(--code);border-radius:8px;padding:10px 16px;margin:18px 0}
+nav.toc ul{margin:4px 0;padding-left:18px}
+.langbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:14px;color:var(--sub);margin-bottom:6px}
+.langbar select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+@media (max-width:640px){main{padding:18px 16px 40px}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<main>
+<div class="langbar"><label for="lang">Langue</label><select id="lang" onchange="location.href=this.value"><option value="installation.linux.fr.html" selected>Français</option><option value="installation.linux.en.html">English</option><option value="installation.linux.de.html">Deutsch</option><option value="installation.linux.es.html">Español</option></select></div>
+<h1>Installer la suite sous Linux avec un paquet (.deb ou .rpm)</h1>
+<p class="lead"><em><a href="installation.linux.en.html">English version</a> · <a href="installation.linux.de.html">Deutsch</a> · <a href="installation.linux.es.html">Español</a> · <a href="installation.fr.html">Windows</a> · <a href="installation.mac-linux.fr.html">Mac, ou Linux sans paquet</a></em></p>
+<blockquote><p><strong>Pas encore proposé au téléchargement.</strong> Les paquets <code>.deb</code> et <code>.rpm</code> de la suite existent, mais ils ne sont encore remis à personne : la page de téléchargement du projet ne les propose pas. Cette page est écrite pour le jour où elle les proposera. D’ici là, sous Linux, suivez la page <a href="installation.mac-linux.fr.html">Installer la suite sous Mac ou Linux</a>.</p></blockquote>
+<blockquote><p><strong>Non confirmé.</strong> Les paquets ont été installés, démarrés et retirés par une machine d’essai, sur deux systèmes seulement : Ubuntu 24.04 pour le <code>.deb</code>, Fedora pour le <code>.rpm</code>. Aucun testeur n’a encore suivi cette page, et personne n’a encore cliqué sur une ligne du menu. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez.</p></blockquote>
+<p>Un <strong>paquet</strong> est un fichier que votre système sait installer lui-même, comme il installe ses propres programmes. Vous ne dézippez rien : vous tapez <strong>une ligne</strong> dans un terminal, puis la suite apparaît dans le menu de vos applications.</p>
+<nav class="toc"><strong>Sommaire</strong><ul><li><a href="#ce-que-le-paquet-installe-et-où">Ce que le paquet installe, et où</a></li><li><a href="#ce-qu-il-vous-faut">Ce qu’il vous faut</a></li><li><a href="#étape-1-prendre-le-fichier">Étape 1. Prendre le fichier</a></li><li><a href="#étape-2-ouvrir-un-terminal-dans-le-dossier-du-fichier">Étape 2. Ouvrir un terminal dans le dossier du fichier</a></li><li><a href="#étape-3-taper-la-ligne-d-installation">Étape 3. Taper la ligne d’installation</a></li><li><a href="#étape-4-démarrer-la-suite-depuis-le-menu">Étape 4. Démarrer la suite depuis le menu</a></li><li><a href="#la-suite">La suite</a></li><li><a href="#mettre-à-jour">Mettre à jour</a></li><li><a href="#retirer-la-suite">Retirer la suite</a></li></ul></nav>
+<h2 id="ce-que-le-paquet-installe-et-où">Ce que le paquet installe, et où</h2>
+<ul><li>La suite, dans le dossier <code>/opt/sog-suite</code>, pour tout l’ordinateur. Vous n’avez rien à y faire : elle n’y écrit jamais.</li><li>Trois lignes dans le menu de vos applications : <strong>SOG Pilote</strong>, <strong>SOG Compagnie</strong> et <strong>SOG Maintenance</strong>.</li><li><strong>Ce qui est à vous</strong> (vos données, vos réglages, vos clés, les appareils que vous avez appairés) n’est pas dans ce dossier : la suite le range dans votre dossier personnel, dans <code>~/.local/share/sog-suite</code>. Les fonds de carte gardés en réserve, qu’elle sait retrouver seule, sont dans <code>~/.cache/sog-suite</code>.</li></ul>
+<p>L'application est faite pour un poste où un seul compte à la fois fait tourner la suite : tant qu'elle tourne, tout autre compte de la machine peut atteindre son adresse locale (127.0.0.1) et lire ou modifier ce qu'elle sert. Ce n'est pas une séparation entre comptes.</p>
+<p>**Vous utilisiez déjà la suite depuis un fichier <code>.zip</code> ?** La suite installée par le paquet démarre vide, comme à une première installation : elle ne reprend rien de votre dossier dézippé, et elle n’y touche pas. Votre dossier reste utilisable tel qu’il est.</p>
+<h2 id="ce-qu-il-vous-faut">Ce qu’il vous faut</h2>
+<ul><li>Un ordinateur sous <strong>Linux</strong>, et le paquet fait pour lui : - le fichier **<code>.deb</code>** pour Debian, Ubuntu, Linux Mint et les systèmes qui installent avec <code>apt</code> ; - le fichier **<code>.rpm</code>** pour Fedora et les systèmes qui installent avec <code>dnf</code>.</li></ul>
+<p>Seuls Ubuntu 24.04 et Fedora ont été essayés. Sur un autre système (openSUSE, par exemple), rien n’est prouvé.</p>
+<ul><li>Votre <strong>mot de passe d’administrateur</strong> : installer un programme pour tout l’ordinateur le demande.</li><li>Une <strong>connexion à Internet</strong> : votre système télécharge lui-même, chez son fournisseur habituel, ce que la suite demande et qui manquerait (<strong>Python</strong>, le programme dans lequel la suite est écrite, version 3.11 à 3.14, et <strong>Git</strong>).</li><li>Un <strong>navigateur</strong> : le programme qui sert à visiter des sites web. Testé avec Chrome et Edge.</li><li>Aucun compte, aucun mot de passe pour la suite elle-même.</li></ul>
+<h2 id="étape-1-prendre-le-fichier">Étape 1. Prendre le fichier</h2>
+<p>Le jour où la page de téléchargement du projet proposera les paquets, prenez-y celui de votre système : son nom commence par <code>sog-suite</code> et finit par <code>.deb</code> ou par <code>.rpm</code>. Ne le prenez nulle part ailleurs.</p>
+<p><strong>Vous devez voir</strong> le fichier dans la liste des téléchargements de votre navigateur, le plus souvent dans le dossier <strong>Téléchargements</strong>.</p>
+<h2 id="étape-2-ouvrir-un-terminal-dans-le-dossier-du-fichier">Étape 2. Ouvrir un terminal dans le dossier du fichier</h2>
+<p>Un <strong>terminal</strong> est une fenêtre où l’on tape une ligne de texte et où l’ordinateur fait ce que dit la ligne.</p>
+<p>Dans votre gestionnaire de fichiers, ouvrez le dossier <strong>Téléchargements</strong>, puis choisissez « Ouvrir dans un terminal » dans le menu du clic droit ou dans le menu de la fenêtre (si le vôtre n’en a pas, ouvrez un terminal et tapez <code>cd </code> suivi du dossier).</p>
+<p><strong>Vous devez voir</strong> une fenêtre avec une ligne qui attend que vous tapiez.</p>
+<h2 id="étape-3-taper-la-ligne-d-installation">Étape 3. Taper la ligne d’installation</h2>
+<p>Tapez la ligne de votre système, telle quelle, puis appuyez sur <strong>Entrée</strong>.</p>
+<p>Avec le fichier <code>.deb</code> :</p>
+<pre><code>sudo apt install ./sog-suite_*.deb</code></pre>
+<p>Avec le fichier <code>.rpm</code> :</p>
+<pre><code>sudo dnf install ./sog-suite-*.rpm</code></pre>
+<p>L’étoile remplace la fin du nom du fichier : vous n’avez pas à la recopier. S’il y a plusieurs fichiers <code>sog-suite</code> dans le dossier, gardez-y seulement le plus récent avant de taper la ligne.</p>
+<p>Puis répondez à ce que votre système demande :</p>
+<ul><li><strong>Votre mot de passe d’administrateur.</strong> Tapez-le et appuyez sur <strong>Entrée</strong>. Rien ne s’affiche pendant que vous le tapez : c’est normal.</li><li><strong>La liste de ce qui va être installé.</strong> Votre système montre la suite et, s’ils manquaient, Python et Git, puis demande s’il continue. Acceptez.</li><li><strong>Le paquet n’est pas signé.</strong> Votre système peut le dire, avec ses propres mots. Une signature prouverait qui a fait le fichier ; ici, rien ne le prouve à votre place. Ne continuez que si vous avez pris le fichier à la page de téléchargement du projet.</li></ul>
+<p>**Installez par cette ligne, pas par un double-clic sur le fichier ni par <code>dpkg -i</code>.** Cette ligne vérifie d’abord que votre système peut fournir Python 3.11 ou plus récent, et ne pose aucun fichier s’il ne le peut pas.</p>
+<p><strong>Vous devez voir</strong> les lignes défiler, puis la ligne qui attend revenir, sans message d’erreur.</p>
+<p><strong>Si votre système refuse et nomme Python</strong> : il ne propose aucun Python assez récent. Rien n’a été installé. Dites-nous quel système vous avez.</p>
+<h2 id="étape-4-démarrer-la-suite-depuis-le-menu">Étape 4. Démarrer la suite depuis le menu</h2>
+<p>Ouvrez le menu de vos applications et cherchez « SOG ». Cliquez sur <strong>SOG Pilote</strong>.</p>
+<p>Une fenêtre de terminal s’ouvre toute seule : le <strong>lanceur</strong>, le petit programme qui démarre la suite à votre place, y écrit ce qu’il fait (en français). <strong>Fermer cette fenêtre arrête la suite.</strong> Vous pouvez la réduire.</p>
+<p><strong>Vous devez voir</strong>, à la fin des lignes, « Suite servie sur http://127.0.0.1:8000/ » puis « Laissez cette fenêtre ouverte pendant l’utilisation ». Votre navigateur s’ouvre tout seul sur une page de votre propre ordinateur.</p>
+<p>Les deux autres lignes du menu ouvrent la même suite sur une autre application : <strong>SOG Compagnie</strong> (les missions, le registre, la flotte) et <strong>SOG Maintenance</strong> (les données, les bases et les réglages de la suite sur ce poste). Si la suite tourne déjà, elles ouvrent seulement leur page.</p>
+<h2 id="la-suite">La suite</h2>
+<p>Continuez avec l’<strong>étape 7</strong> de la <a href="installation.fr.html">page Windows</a> : de la première page de la suite à votre premier vol, c’est identique. La deuxième partie de cette page (voir vos cartes d’aérodromes, qui demande d’installer des bibliothèques) n’est pas encore décrite pour une suite installée par un paquet : demandez-nous.</p>
+<h2 id="mettre-à-jour">Mettre à jour</h2>
+<p>Quand un paquet plus récent sera proposé : fermez la fenêtre de terminal du lanceur, prenez le nouveau fichier, puis refaites les étapes 2 et 3, avec la même ligne. Votre système remplace l’ancienne version par la nouvelle. Ce qui est à vous n’est pas touché : il est dans votre dossier personnel, pas dans le paquet.</p>
+<p>Pour vérifier, démarrez la suite, ouvrez <strong>Réglages</strong>, puis le groupe <strong>À propos</strong>. <strong>Vous devez voir</strong> une ligne qui dit <strong>Version</strong>, suivie du numéro de la nouvelle version et de sa date.</p>
+<p><em>Pas encore essayé : la machine d’essai installe et retire un paquet, elle n’en remplace pas un par un plus récent.</em></p>
+<h2 id="retirer-la-suite">Retirer la suite</h2>
+<p>Fermez la fenêtre de terminal du lanceur, ouvrez un terminal, tapez la ligne de votre système, puis appuyez sur <strong>Entrée</strong>.</p>
+<p>Avec <code>apt</code> :</p>
+<pre><code>sudo apt remove sog-suite</code></pre>
+<p>Avec <code>dnf</code> :</p>
+<pre><code>sudo dnf remove sog-suite</code></pre>
+<p><strong>Vous devez voir</strong> les trois lignes « SOG » disparaître du menu de vos applications. Python et Git, s’ils ont été installés avec la suite, restent : d’autres programmes peuvent s’en servir.</p>
+<p><strong>Ce qui est à vous reste aussi</strong>, dans les deux dossiers <code>~/.local/share/sog-suite</code> et <code>~/.cache/sog-suite</code> de votre dossier personnel : retirer le paquet ne les efface jamais. Si vous réinstallez la suite, elle les retrouve. Pour tout effacer, supprimez vous-même ces deux dossiers.</p>
+</main>
+</body>
+</html>

@@ -1,5 +1,6 @@
 """Pages HTML du tutoriel d'installation, produites depuis les fichiers Markdown (installation.fr.md, installation.en.md et, pour
-Mac et Linux, installation.mac-linux.fr.md, installation.mac-linux.en.md ; la page de mise à jour : update.<langue>.md).
+Mac et Linux, installation.mac-linux.<langue>.md ; les paquets Linux : installation.linux.<langue>.md ; les pages de mise à jour :
+update.<langue>.md et update.mac-linux.<langue>.md).
 Sous-ensemble Markdown pris en charge : titres, paragraphes, listes à puces et numérotées, tableaux, images seules sur leur ligne, blocs
 de code, citations (« > », avec ce qu'elles contiennent), gras, italique, code, liens. Relancer après une modification du Markdown :
     python docs/tutorial/build_html.py"""
@@ -52,7 +53,7 @@ def inline(s):
 
 def _link(m):
     text, url = m.group(1), m.group(2)
-    if re.match(r'(installation(\.mac-linux)?|update|premiers_pas)\.(fr|en|de|es)\.md$', url):
+    if re.match(r'(installation(\.mac-linux|\.linux)?|update(\.mac-linux)?|premiers_pas)\.(fr|en|de|es)\.md$', url):
         url = url[:-3] + '.html'
     ext = url.startswith('http')
     return f'<a href="{html.escape(url, True)}"{" target=\"_blank\" rel=\"noopener noreferrer\"" if ext else ""}>{text}</a>'
@@ -185,7 +186,7 @@ def page(md_path, lang, stem='installation'):
 
 
 if __name__ == '__main__':
-    for stem in ('installation', 'installation.mac-linux', 'update'):
+    for stem in ('installation', 'installation.mac-linux', 'installation.linux', 'update', 'update.mac-linux'):
         for lang in ('fr', 'en', 'de', 'es'):
             LANG = lang
             src = os.path.join(HERE, f'{stem}.{lang}.md')

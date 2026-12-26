@@ -62,6 +62,6 @@ Si una nota dice **«Nueva versión de la aplicación lista»**, haga clic en **
 
 Puede borrar la carpeta nueva y el archivo zip: ya no los necesita. Sus datos están donde estaban.
 
-## En Mac o Linux (aún no escrito)
+## En Mac o Linux
 
-En Mac, **NO copie las carpetas encima con el Finder**: no fusiona carpetas, «Reemplazar» borra toda la carpeta de destino, con lo que es suyo dentro. La página para Mac aún no está escrita: pregúntenos. En Linux nadie lo ha reproducido todavía: pregúntenos igualmente.
+Siga la página [Actualizar la suite en Mac o Linux](update.mac-linux.es.md). En Mac, **NO copie las carpetas encima con el Finder**: no fusiona carpetas, «Reemplazar» borra toda la carpeta de destino, con lo que es suyo dentro.

@@ -62,6 +62,6 @@ Sagt eine Meldung **„Eine neue Version der App ist bereit“**, klicken Sie au
 
 Sie dürfen den neuen Ordner und die Zip-Datei löschen: Sie brauchen sie nicht mehr. Ihre Daten liegen, wo sie lagen.
 
-## Auf Mac oder Linux (noch nicht geschrieben)
+## Auf Mac oder Linux
 
-Kopieren Sie auf einem Mac die Ordner **NICHT** mit dem Finder darüber: Er führt Ordner nicht zusammen, „Ersetzen“ löscht den gesamten Zielordner samt dem, was Ihnen gehört. Die Seite für Mac ist noch nicht geschrieben: Fragen Sie uns. Unter Linux hat es noch niemand nachgespielt: Fragen Sie uns ebenso.
+Folgen Sie der Seite [Die Suite unter Mac oder Linux aktualisieren](update.mac-linux.de.md). Kopieren Sie auf einem Mac die Ordner **NICHT** mit dem Finder darüber: Er führt Ordner nicht zusammen, „Ersetzen“ löscht den gesamten Zielordner samt dem, was Ihnen gehört.

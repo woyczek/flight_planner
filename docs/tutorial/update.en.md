@@ -62,6 +62,6 @@ If a note says **"A new version of the app is ready"**, click **Reload**. Your f
 
 You may delete the new folder and the zip file: you do not need them any more. Your data is where it was.
 
-## On Mac or Linux (not written yet)
+## On Mac or Linux
 
-On a Mac, **do NOT copy the folders over with the Finder**: it does not merge folders, « Replace » erases the whole destination folder, with what is yours inside it. The page for Mac is not written yet: ask us. On Linux, nobody has replayed it yet: ask us as well.
+Follow the page [Update the suite on Mac or Linux](update.mac-linux.en.md). On a Mac, **do NOT copy the folders over with the Finder**: it does not merge folders, “Replace” erases the whole destination folder, with what is yours inside it.

@@ -1,6 +1,6 @@
 # Installer la suite sous Mac ou Linux
 
-*[English version](installation.mac-linux.en.md) · [Windows](installation.fr.md)*
+*[English version](installation.mac-linux.en.md) · [Windows](installation.fr.md) · [Linux, avec un paquet](installation.linux.fr.md) · [Mettre à jour](update.mac-linux.fr.md)*
 
 > **Non confirmé.** Le lanceur pour Mac et Linux est fourni, mais aucun testeur n’a encore joué cette page sur un Mac
 > ou sous Linux. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez : la page Windows est
@@ -19,6 +19,8 @@ Windows.
 - Une **connexion à Internet**.
 - Aucun compte, aucun mot de passe pour la suite. Sous Linux, installer Python peut demander votre mot de passe
   d’administrateur (voir l’étape 4).
+
+L'application est faite pour un poste où un seul compte à la fois fait tourner la suite : tant qu'elle tourne, tout autre compte de la machine peut atteindre son adresse locale (127.0.0.1) et lire ou modifier ce qu'elle sert. Ce n'est pas une séparation entre comptes.
 
 ## Étape 1. Télécharger le fichier
 
@@ -93,3 +95,5 @@ l’utilisation ». La suite tourne, et votre navigateur s’ouvre tout seul.
 Continuez avec l’**étape 7** de la [page Windows](installation.fr.md) : de la première page de la suite à votre
 première carte, c’est identique. Une seule différence, pour les cartes en PDF : au lieu de double-cliquer sur
 `installer_bibliotheques.cmd`, tapez `sh installer_bibliotheques.sh` dans le terminal.
+
+Quand une version plus récente sortira, suivez la page [Mettre à jour la suite sous Mac ou Linux](update.mac-linux.fr.md).

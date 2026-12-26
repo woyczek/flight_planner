@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Die Suite unter Mac oder Linux aktualisieren</title>
+<style>
+:root{--bg:#f6f8fb;--paper:#fff;--ink:#1f2937;--sub:#4b5563;--line:#e5e7eb;--accent:#1d4ed8;--code:#f1f5f9;--th:#eef2f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f141b;--paper:#161d27;--ink:#e5e7eb;--sub:#9ca3af;
+--line:#2a3442;--accent:#7aa7ff;--code:#1e2733;--th:#1c2533}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 60px;background:var(--paper);min-height:100vh}
+h1{font-size:30px;line-height:1.25;margin:0 0 6px}
+h2{font-size:23px;margin:38px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:26px 0 8px}
+p,li{color:var(--ink)}
+.lead{color:var(--sub);margin-top:0}
+a{color:var(--accent)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.45}
+pre code{background:none;padding:0}
+blockquote{margin:16px 0;padding:2px 16px;border-left:4px solid var(--accent);background:var(--code);border-radius:0 8px 8px 0}
+figure{margin:16px 0 22px}
+figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;
+box-shadow:0 2px 10px rgba(0,0,0,.08)}
+figcaption{font-size:13px;color:var(--sub);margin-top:6px}
+.tbl{overflow-x:auto;margin:12px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--th)}
+nav.toc{font-size:14px;background:var(--code);border-radius:8px;padding:10px 16px;margin:18px 0}
+nav.toc ul{margin:4px 0;padding-left:18px}
+.langbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:14px;color:var(--sub);margin-bottom:6px}
+.langbar select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+@media (max-width:640px){main{padding:18px 16px 40px}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<main>
+<div class="langbar"><label for="lang">Sprache</label><select id="lang" onchange="location.href=this.value"><option value="update.mac-linux.fr.html">Français</option><option value="update.mac-linux.en.html">English</option><option value="update.mac-linux.de.html" selected>Deutsch</option><option value="update.mac-linux.es.html">Español</option></select></div>
+<h1>Die Suite unter Mac oder Linux aktualisieren</h1>
+<p class="lead"><em><a href="update.mac-linux.fr.html">Version française</a> · <a href="update.mac-linux.en.html">English version</a> · <a href="update.mac-linux.es.html">Español</a> · <a href="update.de.html">Windows</a></em></p>
+<blockquote><p><strong>Nicht bestätigt.</strong> Diese Seite ist nach dem Code und nach der Art geschrieben, wie das Archiv gebaut wird: Noch kein Tester ist ihr auf einem Mac oder unter Linux gefolgt. Wenn etwas von dem abweicht, was hier steht, sagen Sie uns, was Sie sehen.</p></blockquote>
+<p>Diese Seite ist für Sie, wenn Sie die Suite aus einer <code>.zip</code>-Datei installiert haben (die Seite <a href="installation.mac-linux.de.html">Die Suite unter Mac oder Linux installieren</a>) und eine neuere Datei erschienen ist. Sie brauchen <strong>kein Konto</strong>. Sie tippen <strong>eine einzige Zeile</strong> in einem Terminal, in Schritt 4. Wenn Sie die Suite unter Linux mit einem Paket <code>.deb</code> oder <code>.rpm</code> installiert haben, ist diese Seite nicht Ihre: Sehen Sie „Aktualisieren“ auf der Seite <a href="installation.linux.de.html">Die Suite unter Linux mit einem Paket installieren</a>.</p>
+<nav class="toc"><strong>Inhalt</strong><ul><li><a href="#bevor-sie-anfangen-zwei-regeln">Bevor Sie anfangen: zwei Regeln</a></li><li><a href="#schritt-1-das-terminal-fenster-schlie-en">Schritt 1. Das Terminal-Fenster schließen</a></li><li><a href="#schritt-2-die-neue-datei-herunterladen">Schritt 2. Die neue Datei herunterladen</a></li><li><a href="#schritt-3-sie-entpacken-an-einem-ort-der-nur-zum-durchgang-dient">Schritt 3. Sie entpacken, an einem Ort, der nur zum Durchgang dient</a></li><li><a href="#schritt-4-alles-was-darin-ist-über-ihren-suite-ordner-kopieren">Schritt 4. Alles, was darin ist, über Ihren Suite-Ordner kopieren</a></li><li><a href="#schritt-5-den-starter-aus-ihrem-eigenen-ordner-starten">Schritt 5. Den Starter aus Ihrem eigenen Ordner starten</a></li><li><a href="#schritt-6-die-version-prüfen">Schritt 6. Die Version prüfen</a></li><li><a href="#danach">Danach</a></li></ul></nav>
+<h2 id="bevor-sie-anfangen-zwei-regeln">Bevor Sie anfangen: zwei Regeln</h2>
+<p><strong>Aktualisieren Sie den Ordner, den Sie schon benutzen. Beginnen Sie nie in einem neuen Ordner.</strong> Die Suite bewahrt auf, was Ihnen gehört (Ihre Schlüssel, die gekoppelten Geräte, Ihre Identität, Ihre Einstellungen), in dem Ordner, aus dem Sie sie gestartet haben, und nicht nur in ihrem Ordner <code>data/</code>. Ein Starter, der aus einem anderen Ordner läuft, findet davon nichts: Er beginnt wie bei einer ersten Installation, und Sie müssten Ihre Geräte neu koppeln.</p>
+<p><strong>Kopieren Sie auf einem Mac nie den neuen Ordner mit dem Finder über den alten.</strong> Der Finder führt zwei Ordner nicht zusammen: „Ersetzen“ löscht den gesamten Zielordner samt dem, was Ihnen gehört. Schritt 4 kopiert auf andere Weise.</p>
+<p><strong>Wenn Sie Git haben</strong> und die Suite ein Git-Ordner ist, brauchen Sie diese Seite nicht: Öffnen Sie <strong>Einstellungen</strong>, Gruppe <strong>Verwaltung</strong>, Karte <strong>Suite aktualisieren</strong>, wählen Sie den Kanal, klicken Sie auf <strong>Prüfen</strong>, dann auf <strong>Aktualisieren</strong>.</p>
+<h2 id="schritt-1-das-terminal-fenster-schlie-en">Schritt 1. Das Terminal-Fenster schließen</h2>
+<p>Ist das Terminal-Fenster, in das der Starter schreibt, offen, schließen Sie es. <strong>Das Schließen dieses Fensters beendet die Suite</strong>, und das wollen Sie hier: Dateien lassen sich nicht ersetzen, solange die Suite sie benutzt.</p>
+<p><strong>Sie sollten</strong> das Fenster verschwinden sehen. Ihr Browser darf die Seite der Suite offen lassen: Lassen Sie sie.</p>
+<h2 id="schritt-2-die-neue-datei-herunterladen">Schritt 2. Die neue Datei herunterladen</h2>
+<p>Öffnen Sie <a href="https://github.com/woyczek/flight_planner/releases" target="_blank" rel="noopener noreferrer">die Download-Seite des Projekts</a>: Die neueste Version steht oben auf der Seite. Nehmen Sie die Datei, deren Name mit <code>xplane-web-suite-</code> beginnt und auf <code>.zip</code> endet, wie in Schritt 1 der Installation. <strong>Nehmen Sie diese Datei, nicht die beiden, die „Source code“ heißen.</strong></p>
+<p><strong>Sie sollten</strong> die Datei in der Liste der Downloads Ihres Browsers sehen, meistens im Ordner <strong>Downloads</strong>.</p>
+<h2 id="schritt-3-sie-entpacken-an-einem-ort-der-nur-zum-durchgang-dient">Schritt 3. Sie entpacken, an einem Ort, der nur zum Durchgang dient</h2>
+<ul><li><strong>Mac</strong>: Doppelklicken Sie in <strong>Downloads</strong> auf die neue Zip-Datei.</li><li><strong>Linux</strong>: Klicken Sie in Ihrem Dateimanager mit der rechten Maustaste auf die Zip-Datei und wählen Sie die Zeile, die sie entpackt („Hier entpacken“ in den meisten Dateimanagern).</li></ul>
+<p><strong>Sie sollten</strong> einen neuen Ordner sehen, benannt nach der neuen Version, mit Dateien und Ordnern darin (oder einen einzigen Ordner gleichen Namens: Öffnen Sie ihn, es ist darin). Der richtige Ordner ist der, in dem Sie die Datei <code>lancer.sh</code> sehen. <strong>Dieser neue Ordner dient nur zum Durchgang.</strong> Starten Sie die Suite nicht aus ihm.</p>
+<h2 id="schritt-4-alles-was-darin-ist-über-ihren-suite-ordner-kopieren">Schritt 4. Alles, was darin ist, über Ihren Suite-Ordner kopieren</h2>
+<p>Sie haben zwei Ordner: den <strong>neuen</strong> (den aus Schritt 3) und <strong>Ihren</strong> (den, aus dem Sie die Suite starten, benannt nach der alten Version). In beiden sollten Sie die Datei <code>lancer.sh</code> sehen.</p>
+<p><strong>Mac.</strong> Öffnen Sie die Anwendung <strong>Terminal</strong> (in <strong>Programme</strong>, Ordner <strong>Dienstprogramme</strong>). In ihrem Fenster:</p>
+<ol><li>tippen Sie <code>ditto</code>, dann ein Leerzeichen, ohne die Eingabetaste zu drücken;</li><li>ziehen Sie den <strong>neuen</strong> Ordner aus dem Finder in das Terminal-Fenster: Sein Speicherort schreibt sich von selbst;</li><li>ziehen Sie <strong>Ihren</strong> Suite-Ordner auf die gleiche Weise;</li><li>drücken Sie die <strong>Eingabetaste</strong>.</li></ol>
+<p>Die Zeile sieht so aus, mit Ihren beiden Speicherorten anstelle der Wörter:</p>
+<pre><code>ditto neuer-ordner ihr-ordner</code></pre>
+<p><code>ditto</code> legt die neuen Dateien eine nach der anderen in Ihren Ordner und ersetzt die, die denselben Namen tragen. Es löscht sonst nichts: Was Ihnen gehört, bleibt an seinem Platz.</p>
+<p><strong>Linux.</strong> Öffnen Sie ein Terminal <strong>im neuen Ordner</strong> („Im Terminal öffnen“, wie in Schritt 3 der Installation). Tippen Sie <code>cp -a . </code> (ein Punkt zwischen zwei Leerzeichen, und ein Leerzeichen am Ende), dann den Speicherort <strong>Ihres</strong> Suite-Ordners (in vielen Terminals können Sie ihn aus dem Dateimanager hineinziehen), dann drücken Sie die <strong>Eingabetaste</strong>. Die Zeile sieht so aus:</p>
+<pre><code>cp -a . ihr-ordner</code></pre>
+<p><strong>Halten Sie die Reihenfolge ein: erst der neue, dann Ihrer.</strong> In der anderen Richtung würden Sie die alte Version in den neuen Ordner kopieren: Nichts geht verloren, beginnen Sie in der richtigen Reihenfolge von vorn.</p>
+<p><strong>Sie sollten</strong> die wartende Zeile zurückkehren sehen, ohne jede Meldung. Bricht das Kopieren vor dem Ende ab, wiederholen Sie Schritt 4: Dieselben Dateien zweimal zu kopieren schadet nicht.</p>
+<h2 id="schritt-5-den-starter-aus-ihrem-eigenen-ordner-starten">Schritt 5. Den Starter aus Ihrem eigenen Ordner starten</h2>
+<p>Starten Sie in <strong>Ihrem Suite-Ordner</strong> (nicht im neuen) den Starter wie in Schritt 3 der Installation: Doppelklick auf <code>lancer.command</code> auf einem Mac, <code>sh lancer.sh</code> in einem Terminal unter Linux.</p>
+<p>Auf einem Mac kann macOS den ersten Doppelklick erneut ablehnen: Die Datei <code>lancer.command</code> wurde gerade durch eine Datei ersetzt, die aus dem Internet kommt. Antworten Sie wie in Schritt 4 der Installation.</p>
+<p><strong>Sie sollten</strong> die Zeilen des Starters durchlaufen sehen, wie beim ersten Mal, dann Ihren Browser, der die Suite öffnet.</p>
+<h2 id="schritt-6-die-version-prüfen">Schritt 6. Die Version prüfen</h2>
+<p>Öffnen Sie in der Suite <strong>Einstellungen</strong>, dann die Gruppe <strong>Über</strong>.</p>
+<p><strong>Sie sollten</strong> eine Zeile sehen, die <strong>Version</strong> sagt, gefolgt von der Nummer der neuen Version und ihrem Datum. Es ist die Nummer im Namen der Datei aus Schritt 2. Sehen Sie die alte Nummer, wurden die Dateien nicht ersetzt: Beginnen Sie wieder bei Schritt 1 und prüfen Sie in Schritt 4 die Reihenfolge der beiden Ordner.</p>
+<p>Sagt eine Meldung <strong>„Eine neue Version der App ist bereit“</strong>, klicken Sie auf <strong>Neu laden</strong>. Ihr laufender Flug und das, was auf das Schreiben wartet, bleiben erhalten.</p>
+<h2 id="danach">Danach</h2>
+<p>Sie dürfen den neuen Ordner und die Zip-Datei löschen: Sie brauchen sie nicht mehr. Ihre Daten liegen, wo sie lagen.</p>
+</main>
+</body>
+</html>

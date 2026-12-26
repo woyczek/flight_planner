@@ -40,12 +40,13 @@ nav.toc ul{margin:4px 0;padding-left:18px}
 <main>
 <div class="langbar"><label for="lang">Langue</label><select id="lang" onchange="location.href=this.value"><option value="installation.mac-linux.fr.html" selected>Français</option><option value="installation.mac-linux.en.html">English</option><option value="installation.mac-linux.de.html">Deutsch</option><option value="installation.mac-linux.es.html">Español</option></select></div>
 <h1>Installer la suite sous Mac ou Linux</h1>
-<p class="lead"><em><a href="installation.mac-linux.en.html">English version</a> · <a href="installation.fr.html">Windows</a></em></p>
+<p class="lead"><em><a href="installation.mac-linux.en.html">English version</a> · <a href="installation.fr.html">Windows</a> · <a href="installation.linux.fr.html">Linux, avec un paquet</a> · <a href="update.mac-linux.fr.html">Mettre à jour</a></em></p>
 <blockquote><p><strong>Non confirmé.</strong> Le lanceur pour Mac et Linux est fourni, mais aucun testeur n’a encore joué cette page sur un Mac ou sous Linux. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez : la page Windows est celle qui est écrite pour être suivie mot à mot.</p></blockquote>
 <p>Sur un Mac, vous démarrez le lanceur par un double-clic, comme sous Windows. Sous Linux, vous le démarrez depuis un <strong>terminal</strong> et vous tapez une seule ligne, écrite plus bas. Dès que le navigateur s’ouvre, le reste est identique à Windows.</p>
 <nav class="toc"><strong>Sommaire</strong><ul><li><a href="#ce-qu-il-vous-faut">Ce qu’il vous faut</a></li><li><a href="#étape-1-télécharger-le-fichier">Étape 1. Télécharger le fichier</a></li><li><a href="#étape-2-dézipper-le-fichier">Étape 2. Dézipper le fichier</a></li><li><a href="#étape-3-démarrer-le-lanceur">Étape 3. Démarrer le lanceur</a></li><li><a href="#étape-4-répondre-à-ce-que-votre-système-demande-s-il-demande">Étape 4. Répondre à ce que votre système demande, s’il demande</a></li><li><a href="#étape-5-attendre-et-laisser-la-fenêtre-du-terminal-ouverte">Étape 5. Attendre, et laisser la fenêtre du Terminal ouverte</a></li><li><a href="#la-suite">La suite</a></li></ul></nav>
 <h2 id="ce-qu-il-vous-faut">Ce qu’il vous faut</h2>
 <ul><li>Un <strong>Mac</strong>, ou un ordinateur sous <strong>Linux</strong>.</li><li>Un <strong>navigateur</strong> : le programme qui sert à visiter des sites web. Testé avec Chrome et Edge. Sous Linux, la suite retrouve Chrome, Chromium et Edge à leurs emplacements habituels (le paquet de votre distribution, <code>/opt</code>, snap) ; une version Flatpak n’est pas retrouvée.</li><li>Une <strong>connexion à Internet</strong>.</li><li>Aucun compte, aucun mot de passe pour la suite. Sous Linux, installer Python peut demander votre mot de passe d’administrateur (voir l’étape 4).</li></ul>
+<p>L'application est faite pour un poste où un seul compte à la fois fait tourner la suite : tant qu'elle tourne, tout autre compte de la machine peut atteindre son adresse locale (127.0.0.1) et lire ou modifier ce qu'elle sert. Ce n'est pas une séparation entre comptes.</p>
 <h2 id="étape-1-télécharger-le-fichier">Étape 1. Télécharger le fichier</h2>
 <p>Comme l’étape 1 de la <a href="installation.fr.html">page Windows</a> : sur <a href="https://github.com/woyczek/flight_planner/releases" target="_blank" rel="noopener noreferrer">la page de téléchargement du projet</a>, où la version la plus récente est en haut, prenez le fichier <code>xplane-web-suite-….zip</code>, pas les deux qui s’appellent « Source code ».</p>
 <h2 id="étape-2-dézipper-le-fichier">Étape 2. Dézipper le fichier</h2>
@@ -67,6 +68,7 @@ nav.toc ul{margin:4px 0;padding-left:18px}
 <p><strong>Vous devez voir</strong>, à la fin, « Suite servie sur http://127.0.0.1:8000/ » et « Laissez cette fenêtre ouverte pendant l’utilisation ». La suite tourne, et votre navigateur s’ouvre tout seul.</p>
 <h2 id="la-suite">La suite</h2>
 <p>Continuez avec l’<strong>étape 7</strong> de la <a href="installation.fr.html">page Windows</a> : de la première page de la suite à votre première carte, c’est identique. Une seule différence, pour les cartes en PDF : au lieu de double-cliquer sur <code>installer_bibliotheques.cmd</code>, tapez <code>sh installer_bibliotheques.sh</code> dans le terminal.</p>
+<p>Quand une version plus récente sortira, suivez la page <a href="update.mac-linux.fr.html">Mettre à jour la suite sous Mac ou Linux</a>.</p>
 </main>
 </body>
 </html>

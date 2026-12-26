@@ -1,6 +1,6 @@
 # Die Suite unter Mac oder Linux installieren
 
-*[Version française](installation.mac-linux.fr.md) · [English version](installation.mac-linux.en.md) · [Windows](installation.de.md)*
+*[Version française](installation.mac-linux.fr.md) · [English version](installation.mac-linux.en.md) · [Windows](installation.de.md) · [Linux, mit einem Paket](installation.linux.de.md) · [Aktualisieren](update.mac-linux.de.md)*
 
 > **Nicht bestätigt.** Der Starter für Mac und Linux wird mitgeliefert, aber noch kein Tester hat diese Seite auf einem
 > Mac oder unter Linux durchgespielt. Wenn etwas von dem abweicht, was hier steht, sagen Sie uns, was Sie sehen: Die
@@ -19,6 +19,8 @@ Windows.
 - Eine **Internetverbindung**.
 - Kein Konto, kein Passwort für die Suite. Unter Linux kann die Installation von Python nach Ihrem
   Administratorpasswort fragen (siehe Schritt 4).
+
+Die Anwendung ist für einen Rechner gemacht, auf dem jeweils nur ein Konto die Suite laufen lässt: Solange sie läuft, kann jedes andere Konto der Maschine ihre lokale Adresse (127.0.0.1) erreichen und lesen oder ändern, was sie bereitstellt. Das ist keine Trennung zwischen Konten.
 
 ## Schritt 1. Die Datei herunterladen
 
@@ -93,3 +95,5 @@ sich von selbst.
 Machen Sie mit **Schritt 7** der [Windows-Seite](installation.de.md) weiter: Von der ersten Seite der Suite bis zu Ihrer
 ersten Karte ist alles gleich. Ein einziger Unterschied, bei den PDF-Karten: Statt auf `installer_bibliotheques.cmd` zu
 doppelklicken, tippen Sie `sh installer_bibliotheques.sh` im Terminal.
+
+Wenn eine neuere Version erscheint, folgen Sie der Seite [Die Suite unter Mac oder Linux aktualisieren](update.mac-linux.de.md).

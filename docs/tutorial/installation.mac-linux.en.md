@@ -1,6 +1,6 @@
 # Install the suite on Mac or Linux
 
-*[Version française](installation.mac-linux.fr.md) · [Windows](installation.en.md)*
+*[Version française](installation.mac-linux.fr.md) · [Windows](installation.en.md) · [Linux, with a package](installation.linux.en.md) · [Update](update.mac-linux.en.md)*
 
 > **Not confirmed.** The launcher for Mac and Linux is provided, but no tester has played this page on a Mac or on
 > Linux yet. If something differs from what is written here, tell us what you see: the Windows page is the one that
@@ -18,6 +18,8 @@ type one single line, written below. From the moment the browser opens, the rest
 - An **Internet connection**.
 - No account, no password for the suite. On Linux, installing Python may ask for your administrator password (see
   step 4).
+
+The application is made for a computer where only one account at a time runs the suite: while it runs, any other account of the machine can reach its local address (127.0.0.1) and read or change what it serves. It is not a separation between accounts.
 
 ## Step 1. Download the file
 
@@ -89,3 +91,5 @@ l’utilisation". The suite is running, and your browser opens by itself.
 Go on with **step 7** of the [Windows page](installation.en.md): from the first page of the suite to your first map,
 it is the same. One difference, for the PDF charts: instead of double-clicking `installer_bibliotheques.cmd`, type
 `sh installer_bibliotheques.sh` in the terminal.
+
+When a newer version comes out, follow the page [Update the suite on Mac or Linux](update.mac-linux.en.md).

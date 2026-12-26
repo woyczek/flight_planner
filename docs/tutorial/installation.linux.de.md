@@ -1,0 +1,151 @@
+# Die Suite unter Linux mit einem Paket (.deb oder .rpm) installieren
+
+*[Version française](installation.linux.fr.md) · [English version](installation.linux.en.md) · [Español](installation.linux.es.md) · [Windows](installation.de.md) · [Mac, oder Linux ohne Paket](installation.mac-linux.de.md)*
+
+> **Noch nicht zum Download angeboten.** Die Pakete `.deb` und `.rpm` der Suite gibt es, aber sie werden noch an
+> niemanden ausgegeben: Die Download-Seite des Projekts bietet sie nicht an. Diese Seite ist für den Tag geschrieben, an
+> dem sie sie anbietet. Bis dahin folgen Sie unter Linux der Seite [Die Suite unter Mac oder Linux installieren](installation.mac-linux.de.md).
+
+> **Nicht bestätigt.** Die Pakete wurden von einer Testmaschine installiert, gestartet und wieder entfernt, auf nur zwei
+> Systemen: Ubuntu 24.04 für das `.deb`, Fedora für das `.rpm`. Noch kein Tester hat dieser Seite gefolgt, und noch
+> niemand hat auf eine Zeile des Menüs geklickt. Wenn etwas von dem abweicht, was hier steht, sagen Sie uns, was Sie
+> sehen.
+
+Ein **Paket** ist eine Datei, die Ihr System selbst installieren kann, so wie es seine eigenen Programme installiert. Sie
+entpacken nichts: Sie tippen **eine Zeile** in einem Terminal, dann erscheint die Suite im Menü Ihrer Anwendungen.
+
+## Was das Paket installiert, und wo
+
+- Die Suite, im Ordner `/opt/sog-suite`, für den ganzen Computer. Sie müssen dort nichts tun: Sie schreibt nie dorthin.
+- Drei Zeilen im Menü Ihrer Anwendungen: **SOG Pilot**, **SOG Gesellschaft** und **SOG Wartung**.
+- **Was Ihnen gehört** (Ihre Daten, Ihre Einstellungen, Ihre Schlüssel, die Geräte, die Sie gekoppelt haben) liegt nicht in
+  diesem Ordner: Die Suite legt es in Ihrem persönlichen Ordner ab, in `~/.local/share/sog-suite`. Die in Reserve
+  gehaltenen Kartenhintergründe, die sie von selbst wiederfindet, liegen in `~/.cache/sog-suite`.
+
+Die Anwendung ist für einen Rechner gemacht, auf dem jeweils nur ein Konto die Suite laufen lässt: Solange sie läuft, kann jedes andere Konto der Maschine ihre lokale Adresse (127.0.0.1) erreichen und lesen oder ändern, was sie bereitstellt. Das ist keine Trennung zwischen Konten.
+
+**Haben Sie die Suite schon aus einer `.zip`-Datei benutzt?** Die vom Paket installierte Suite startet leer, wie bei einer
+ersten Installation: Sie übernimmt nichts aus Ihrem entpackten Ordner und rührt ihn nicht an. Ihr Ordner bleibt so
+benutzbar, wie er ist.
+
+## Was Sie brauchen
+
+- Einen Computer unter **Linux** und das Paket, das für ihn gemacht ist:
+  - die Datei **`.deb`** für Debian, Ubuntu, Linux Mint und die Systeme, die mit `apt` installieren;
+  - die Datei **`.rpm`** für Fedora und die Systeme, die mit `dnf` installieren.
+
+  Nur Ubuntu 24.04 und Fedora wurden ausprobiert. Auf einem anderen System (openSUSE, zum Beispiel) ist nichts belegt.
+- Ihr **Administratorpasswort**: Ein Programm für den ganzen Computer zu installieren verlangt es.
+- Eine **Internetverbindung**: Ihr System lädt bei seinem üblichen Anbieter selbst herunter, was die Suite verlangt und was
+  fehlen würde (**Python**, das Programm, in dem die Suite geschrieben ist, Version 3.11 bis 3.14, und **Git**).
+- Einen **Browser**: das Programm, mit dem man Websites besucht. Getestet mit Chrome und Edge.
+- Kein Konto, kein Passwort für die Suite selbst.
+
+## Schritt 1. Die Datei nehmen
+
+An dem Tag, an dem die Download-Seite des Projekts die Pakete anbietet, nehmen Sie dort das Paket Ihres Systems: Sein Name
+beginnt mit `sog-suite` und endet auf `.deb` oder auf `.rpm`. Nehmen Sie es nirgendwo anders.
+
+**Sie sollten** die Datei in der Liste der Downloads Ihres Browsers sehen, meistens im Ordner **Downloads**.
+
+## Schritt 2. Ein Terminal im Ordner der Datei öffnen
+
+Ein **Terminal** ist ein Fenster, in dem man eine Textzeile tippt und der Computer tut, was die Zeile sagt.
+
+Öffnen Sie in Ihrem Dateimanager den Ordner **Downloads**, dann wählen Sie „Im Terminal öffnen“ im Menü der rechten
+Maustaste oder im Menü des Fensters (hat Ihres keins, öffnen Sie ein Terminal und tippen `cd ` gefolgt vom Ordner).
+
+**Sie sollten** ein Fenster mit einer Zeile sehen, die darauf wartet, dass Sie tippen.
+
+## Schritt 3. Die Installationszeile tippen
+
+Tippen Sie die Zeile Ihres Systems, so wie sie ist, dann drücken Sie die **Eingabetaste**.
+
+Mit der Datei `.deb`:
+
+```
+sudo apt install ./sog-suite_*.deb
+```
+
+Mit der Datei `.rpm`:
+
+```
+sudo dnf install ./sog-suite-*.rpm
+```
+
+Der Stern ersetzt das Ende des Dateinamens: Sie müssen ihn nicht abtippen. Gibt es mehrere Dateien `sog-suite` im Ordner,
+behalten Sie dort nur die neueste, bevor Sie die Zeile tippen.
+
+Antworten Sie dann auf das, was Ihr System fragt:
+
+- **Ihr Administratorpasswort.** Tippen Sie es und drücken Sie die **Eingabetaste**. Beim Tippen erscheint nichts: Das ist
+  normal.
+- **Die Liste dessen, was installiert wird.** Ihr System zeigt die Suite und, falls sie fehlten, Python und Git, dann
+  fragt es, ob es weitermachen soll. Akzeptieren Sie.
+- **Das Paket ist nicht signiert.** Ihr System kann das mit seinen eigenen Worten sagen. Eine Signatur würde belegen, wer
+  die Datei gemacht hat; hier belegt es nichts an Ihrer Stelle. Machen Sie nur weiter, wenn Sie die Datei von der
+  Download-Seite des Projekts genommen haben.
+
+**Installieren Sie mit dieser Zeile, nicht per Doppelklick auf die Datei und nicht mit `dpkg -i`.** Diese Zeile prüft
+zuerst, ob Ihr System Python 3.11 oder neuer bereitstellen kann, und legt keine Datei ab, wenn es das nicht kann.
+
+**Sie sollten** die Zeilen durchlaufen sehen, dann die wartende Zeile zurückkehren, ohne Fehlermeldung.
+
+**Wenn Ihr System ablehnt und Python nennt**: Es bietet kein ausreichend neues Python an. Nichts wurde installiert. Sagen
+Sie uns, welches System Sie haben.
+
+## Schritt 4. Die Suite aus dem Menü starten
+
+Öffnen Sie das Menü Ihrer Anwendungen und suchen Sie „SOG“. Klicken Sie auf **SOG Pilot**.
+
+Ein Terminal-Fenster öffnet sich von selbst: Der **Starter**, das kleine Programm, das die Suite für Sie startet,
+schreibt dort, was er tut (auf Französisch). **Das Schließen dieses Fensters beendet die Suite.** Sie können es
+minimieren.
+
+**Sie sollten** am Ende der Zeilen „Suite servie sur http://127.0.0.1:8000/“ und dann „Laissez cette fenêtre ouverte
+pendant l’utilisation“ sehen. Ihr Browser öffnet sich von selbst auf einer Seite Ihres eigenen Computers.
+
+Die beiden anderen Zeilen des Menüs öffnen dieselbe Suite in einer anderen Anwendung: **SOG Gesellschaft** (die
+Missionen, das Register, die Flotte) und **SOG Wartung** (die Daten, die Datenbanken und die Einstellungen der Suite auf
+diesem Rechner). Läuft die Suite schon, öffnen sie nur ihre Seite.
+
+## Der Rest
+
+Machen Sie mit **Schritt 7** der [Windows-Seite](installation.de.md) weiter: Von der ersten Seite der Suite bis zu Ihrem
+ersten Flug ist alles gleich. Der zweite Teil dieser Seite (Ihre Flugplatzkarten sehen, was das Installieren von
+Bibliotheken verlangt) ist für eine mit einem Paket installierte Suite noch nicht beschrieben: Fragen Sie uns.
+
+## Aktualisieren
+
+Wenn ein neueres Paket angeboten wird: Schließen Sie das Terminal-Fenster des Starters, nehmen Sie die neue Datei, dann
+wiederholen Sie die Schritte 2 und 3, mit derselben Zeile. Ihr System ersetzt die alte Version durch die neue. Was Ihnen
+gehört, wird nicht berührt: Es liegt in Ihrem persönlichen Ordner, nicht im Paket.
+
+Zur Prüfung starten Sie die Suite, öffnen **Einstellungen**, dann die Gruppe **Über**. **Sie sollten** eine Zeile sehen,
+die **Version** sagt, gefolgt von der Nummer der neuen Version und ihrem Datum.
+
+*Noch nicht ausprobiert: Die Testmaschine installiert und entfernt ein Paket, sie ersetzt keins durch ein neueres.*
+
+## Die Suite entfernen
+
+Schließen Sie das Terminal-Fenster des Starters, öffnen Sie ein Terminal, tippen Sie die Zeile Ihres Systems, dann
+drücken Sie die **Eingabetaste**.
+
+Mit `apt`:
+
+```
+sudo apt remove sog-suite
+```
+
+Mit `dnf`:
+
+```
+sudo dnf remove sog-suite
+```
+
+**Sie sollten** die drei „SOG“-Zeilen aus dem Menü Ihrer Anwendungen verschwinden sehen. Python und Git bleiben, falls
+sie mit der Suite installiert wurden: Andere Programme können sie benutzen.
+
+**Was Ihnen gehört, bleibt ebenfalls**, in den beiden Ordnern `~/.local/share/sog-suite` und `~/.cache/sog-suite` Ihres
+persönlichen Ordners: Das Entfernen des Pakets löscht sie nie. Installieren Sie die Suite neu, findet sie sie wieder. Um
+alles zu löschen, löschen Sie diese beiden Ordner selbst.

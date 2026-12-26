@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Update the suite on Mac or Linux</title>
+<style>
+:root{--bg:#f6f8fb;--paper:#fff;--ink:#1f2937;--sub:#4b5563;--line:#e5e7eb;--accent:#1d4ed8;--code:#f1f5f9;--th:#eef2f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f141b;--paper:#161d27;--ink:#e5e7eb;--sub:#9ca3af;
+--line:#2a3442;--accent:#7aa7ff;--code:#1e2733;--th:#1c2533}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 60px;background:var(--paper);min-height:100vh}
+h1{font-size:30px;line-height:1.25;margin:0 0 6px}
+h2{font-size:23px;margin:38px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:26px 0 8px}
+p,li{color:var(--ink)}
+.lead{color:var(--sub);margin-top:0}
+a{color:var(--accent)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.45}
+pre code{background:none;padding:0}
+blockquote{margin:16px 0;padding:2px 16px;border-left:4px solid var(--accent);background:var(--code);border-radius:0 8px 8px 0}
+figure{margin:16px 0 22px}
+figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;
+box-shadow:0 2px 10px rgba(0,0,0,.08)}
+figcaption{font-size:13px;color:var(--sub);margin-top:6px}
+.tbl{overflow-x:auto;margin:12px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--th)}
+nav.toc{font-size:14px;background:var(--code);border-radius:8px;padding:10px 16px;margin:18px 0}
+nav.toc ul{margin:4px 0;padding-left:18px}
+.langbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:14px;color:var(--sub);margin-bottom:6px}
+.langbar select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+@media (max-width:640px){main{padding:18px 16px 40px}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<main>
+<div class="langbar"><label for="lang">Language</label><select id="lang" onchange="location.href=this.value"><option value="update.mac-linux.fr.html">Français</option><option value="update.mac-linux.en.html" selected>English</option><option value="update.mac-linux.de.html">Deutsch</option><option value="update.mac-linux.es.html">Español</option></select></div>
+<h1>Update the suite on Mac or Linux</h1>
+<p class="lead"><em><a href="update.mac-linux.fr.html">Version française</a> · <a href="update.mac-linux.de.html">Deutsch</a> · <a href="update.mac-linux.es.html">Español</a> · <a href="update.en.html">Windows</a></em></p>
+<blockquote><p><strong>Not confirmed.</strong> This page is written from the code and from the way the archive is made: no tester has followed it yet on a Mac or on Linux. If something differs from what is written here, tell us what you see.</p></blockquote>
+<p>This page is for you if you installed the suite from a <code>.zip</code> file (the page <a href="installation.mac-linux.en.html">Install the suite on Mac or Linux</a>) and a newer file has come out. You need <strong>no account</strong>. You type <strong>one single line</strong> in a terminal, at step 4. On Linux, if you installed the suite with a <code>.deb</code> or <code>.rpm</code> package, this page is not yours: see “Update” in the page <a href="installation.linux.en.html">Install the suite on Linux with a package</a>.</p>
+<nav class="toc"><strong>Contents</strong><ul><li><a href="#before-you-start-two-rules">Before you start: two rules</a></li><li><a href="#step-1-close-the-terminal-window">Step 1. Close the Terminal window</a></li><li><a href="#step-2-download-the-new-file">Step 2. Download the new file</a></li><li><a href="#step-3-unzip-it-in-a-place-that-is-only-for-passing-through">Step 3. Unzip it, in a place that is only for passing through</a></li><li><a href="#step-4-copy-what-is-inside-it-over-your-suite-folder">Step 4. Copy what is inside it over your suite folder</a></li><li><a href="#step-5-start-the-launcher-from-your-own-folder">Step 5. Start the launcher, from your own folder</a></li><li><a href="#step-6-check-the-version">Step 6. Check the version</a></li><li><a href="#afterwards">Afterwards</a></li></ul></nav>
+<h2 id="before-you-start-two-rules">Before you start: two rules</h2>
+<p><strong>Update the folder you already use. Never start from a new folder.</strong> The suite keeps what is yours (your keys, the devices you paired, your identity, your settings) in the folder you started it from, and not only in its <code>data/</code> folder. A launcher started from another folder finds none of it: it starts like a first installation, and you would pair your devices again.</p>
+<p><strong>On a Mac, never copy the new folder over the old one with the Finder.</strong> The Finder does not merge two folders: “Replace” erases the whole destination folder, with what is yours inside it. Step 4 does the copy another way.</p>
+<p><strong>If you have Git</strong> and the suite is a Git folder, you do not need this page: open <strong>Settings</strong>, group <strong>Administration</strong>, card <strong>Update the suite</strong>, choose the channel, click <strong>Check</strong>, then <strong>Update</strong>.</p>
+<h2 id="step-1-close-the-terminal-window">Step 1. Close the Terminal window</h2>
+<p>If the Terminal window where the launcher writes is open, close it. <strong>Closing this window stops the suite</strong>, and that is what you want here: files cannot be replaced while the suite uses them.</p>
+<p><strong>You should see</strong> the window disappear. Your browser may keep the suite’s page open: leave it.</p>
+<h2 id="step-2-download-the-new-file">Step 2. Download the new file</h2>
+<p>Open <a href="https://github.com/woyczek/flight_planner/releases" target="_blank" rel="noopener noreferrer">the download page of the project</a>: the most recent version is at the top of the page. Take the file whose name starts with <code>xplane-web-suite-</code> and ends with <code>.zip</code>, as in step 1 of the installation. <strong>Take this file, not the two called “Source code”.</strong></p>
+<p><strong>You should see</strong> the file in your browser’s list of downloads, most often in the <strong>Downloads</strong> folder.</p>
+<h2 id="step-3-unzip-it-in-a-place-that-is-only-for-passing-through">Step 3. Unzip it, in a place that is only for passing through</h2>
+<ul><li><strong>Mac</strong>: double-click the new zip file in <strong>Downloads</strong>.</li><li><strong>Linux</strong>: in your file manager, right-click the zip file and choose the line that extracts it (“Extract Here” in most file managers).</li></ul>
+<p><strong>You should see</strong> a new folder, named after the new version, with files and folders inside (or a single folder of the same name: open it, it is inside). The right folder is the one where you see the file <code>lancer.sh</code>. <strong>This new folder is only a place to pass through.</strong> Do not start the suite from it.</p>
+<h2 id="step-4-copy-what-is-inside-it-over-your-suite-folder">Step 4. Copy what is inside it over your suite folder</h2>
+<p>You have two folders: the <strong>new</strong> one (the one from step 3) and <strong>yours</strong> (the one you start the suite from, named after the old version). In both, you should see the file <code>lancer.sh</code>.</p>
+<p><strong>Mac.</strong> Open the <strong>Terminal</strong> application (in <strong>Applications</strong>, folder <strong>Utilities</strong>). In its window:</p>
+<ol><li>type <code>ditto</code> then a space, without pressing Enter;</li><li>drag the <strong>new</strong> folder from the Finder into the Terminal window: its location is written by itself;</li><li>drag <strong>your</strong> suite folder in the same way;</li><li>press <strong>Enter</strong>.</li></ol>
+<p>The line looks like this, with your two locations in place of the words:</p>
+<pre><code>ditto nouveau-dossier votre-dossier</code></pre>
+<p><code>ditto</code> puts the new files one by one in your folder and replaces those that have the same name. It erases nothing else: what is yours stays in place.</p>
+<p><strong>Linux.</strong> Open a terminal <strong>in the new folder</strong> (“Open in Terminal”, as at step 3 of the installation). Type <code>cp -a . </code> (a dot between two spaces, and a space at the end), then the location of <strong>your</strong> suite folder (in many terminals, you can drag it from the file manager), then press <strong>Enter</strong>. The line looks like this:</p>
+<pre><code>cp -a . votre-dossier</code></pre>
+<p><strong>Keep the order: the new one first, yours after.</strong> The other way round, you would copy the old version into the new folder: nothing is lost, start again in the right order.</p>
+<p><strong>You should see</strong> the line that waits come back, with no message at all. If the copy stops before the end, start step 4 again: copying the same files twice does no harm.</p>
+<h2 id="step-5-start-the-launcher-from-your-own-folder">Step 5. Start the launcher, from your own folder</h2>
+<p>In <strong>your suite folder</strong> (not in the new one), start the launcher as at step 3 of the installation: double-click <code>lancer.command</code> on a Mac, <code>sh lancer.sh</code> in a terminal on Linux.</p>
+<p>On a Mac, macOS may refuse the first double-click again: the file <code>lancer.command</code> has just been replaced by a file that came from the Internet. Answer as at step 4 of the installation.</p>
+<p><strong>You should see</strong> the lines of the launcher go by, as the first time, then your browser opening the suite.</p>
+<h2 id="step-6-check-the-version">Step 6. Check the version</h2>
+<p>In the suite, open <strong>Settings</strong>, then the group <strong>About</strong>.</p>
+<p><strong>You should see</strong> a line that says <strong>Version</strong>, followed by the number of the new version and its date. It is the number in the name of the file of step 2. If you see the old number, the files were not replaced: start again from step 1, and at step 4 check the order of the two folders.</p>
+<p>If a note says <strong>“A new version of the app is ready”</strong>, click <strong>Reload</strong>. Your flight in progress and what is waiting to be written are kept.</p>
+<h2 id="afterwards">Afterwards</h2>
+<p>You may delete the new folder and the zip file: you do not need them any more. Your data is where it was.</p>
+</main>
+</body>
+</html>

@@ -62,6 +62,6 @@ Si une note dit **« Nouvelle version de l’appli prête »**, cliquez sur **Re
 
 Vous pouvez supprimer le nouveau dossier et le fichier zip : vous n’en avez plus besoin. Vos données sont là où elles étaient.
 
-## Sur Mac ou Linux (pas encore écrit)
+## Sur Mac ou Linux
 
-Sur Mac, **ne copiez PAS les dossiers par-dessus avec le Finder** : il ne fusionne pas les dossiers, « Remplacer » efface le dossier de destination entier, avec ce qui est à vous dedans. La page pour Mac n’est pas encore écrite : demandez-nous. Sur Linux, personne ne l’a encore rejoué : demandez-nous de même.
+Suivez la page [Mettre à jour la suite sous Mac ou Linux](update.mac-linux.fr.md). Sur un Mac, **ne copiez PAS les dossiers par-dessus avec le Finder** : il ne réunit pas les dossiers, « Remplacer » efface le dossier de destination entier, avec ce qui est à vous dedans.

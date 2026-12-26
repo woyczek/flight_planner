@@ -1,0 +1,151 @@
+# Installer la suite sous Linux avec un paquet (.deb ou .rpm)
+
+*[English version](installation.linux.en.md) · [Deutsch](installation.linux.de.md) · [Español](installation.linux.es.md) · [Windows](installation.fr.md) · [Mac, ou Linux sans paquet](installation.mac-linux.fr.md)*
+
+> **Pas encore proposé au téléchargement.** Les paquets `.deb` et `.rpm` de la suite existent, mais ils ne sont encore
+> remis à personne : la page de téléchargement du projet ne les propose pas. Cette page est écrite pour le jour où elle
+> les proposera. D’ici là, sous Linux, suivez la page [Installer la suite sous Mac ou Linux](installation.mac-linux.fr.md).
+
+> **Non confirmé.** Les paquets ont été installés, démarrés et retirés par une machine d’essai, sur deux systèmes
+> seulement : Ubuntu 24.04 pour le `.deb`, Fedora pour le `.rpm`. Aucun testeur n’a encore suivi cette page, et personne
+> n’a encore cliqué sur une ligne du menu. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez.
+
+Un **paquet** est un fichier que votre système sait installer lui-même, comme il installe ses propres programmes. Vous
+ne dézippez rien : vous tapez **une ligne** dans un terminal, puis la suite apparaît dans le menu de vos applications.
+
+## Ce que le paquet installe, et où
+
+- La suite, dans le dossier `/opt/sog-suite`, pour tout l’ordinateur. Vous n’avez rien à y faire : elle n’y écrit jamais.
+- Trois lignes dans le menu de vos applications : **SOG Pilote**, **SOG Compagnie** et **SOG Maintenance**.
+- **Ce qui est à vous** (vos données, vos réglages, vos clés, les appareils que vous avez appairés) n’est pas dans ce
+  dossier : la suite le range dans votre dossier personnel, dans `~/.local/share/sog-suite`. Les fonds de carte gardés
+  en réserve, qu’elle sait retrouver seule, sont dans `~/.cache/sog-suite`.
+
+L'application est faite pour un poste où un seul compte à la fois fait tourner la suite : tant qu'elle tourne, tout autre compte de la machine peut atteindre son adresse locale (127.0.0.1) et lire ou modifier ce qu'elle sert. Ce n'est pas une séparation entre comptes.
+
+**Vous utilisiez déjà la suite depuis un fichier `.zip` ?** La suite installée par le paquet démarre vide, comme à une
+première installation : elle ne reprend rien de votre dossier dézippé, et elle n’y touche pas. Votre dossier reste
+utilisable tel qu’il est.
+
+## Ce qu’il vous faut
+
+- Un ordinateur sous **Linux**, et le paquet fait pour lui :
+  - le fichier **`.deb`** pour Debian, Ubuntu, Linux Mint et les systèmes qui installent avec `apt` ;
+  - le fichier **`.rpm`** pour Fedora et les systèmes qui installent avec `dnf`.
+
+  Seuls Ubuntu 24.04 et Fedora ont été essayés. Sur un autre système (openSUSE, par exemple), rien n’est prouvé.
+- Votre **mot de passe d’administrateur** : installer un programme pour tout l’ordinateur le demande.
+- Une **connexion à Internet** : votre système télécharge lui-même, chez son fournisseur habituel, ce que la suite
+  demande et qui manquerait (**Python**, le programme dans lequel la suite est écrite, version 3.11 à 3.14, et **Git**).
+- Un **navigateur** : le programme qui sert à visiter des sites web. Testé avec Chrome et Edge.
+- Aucun compte, aucun mot de passe pour la suite elle-même.
+
+## Étape 1. Prendre le fichier
+
+Le jour où la page de téléchargement du projet proposera les paquets, prenez-y celui de votre système : son nom commence
+par `sog-suite` et finit par `.deb` ou par `.rpm`. Ne le prenez nulle part ailleurs.
+
+**Vous devez voir** le fichier dans la liste des téléchargements de votre navigateur, le plus souvent dans le dossier
+**Téléchargements**.
+
+## Étape 2. Ouvrir un terminal dans le dossier du fichier
+
+Un **terminal** est une fenêtre où l’on tape une ligne de texte et où l’ordinateur fait ce que dit la ligne.
+
+Dans votre gestionnaire de fichiers, ouvrez le dossier **Téléchargements**, puis choisissez « Ouvrir dans un terminal »
+dans le menu du clic droit ou dans le menu de la fenêtre (si le vôtre n’en a pas, ouvrez un terminal et tapez `cd `
+suivi du dossier).
+
+**Vous devez voir** une fenêtre avec une ligne qui attend que vous tapiez.
+
+## Étape 3. Taper la ligne d’installation
+
+Tapez la ligne de votre système, telle quelle, puis appuyez sur **Entrée**.
+
+Avec le fichier `.deb` :
+
+```
+sudo apt install ./sog-suite_*.deb
+```
+
+Avec le fichier `.rpm` :
+
+```
+sudo dnf install ./sog-suite-*.rpm
+```
+
+L’étoile remplace la fin du nom du fichier : vous n’avez pas à la recopier. S’il y a plusieurs fichiers `sog-suite`
+dans le dossier, gardez-y seulement le plus récent avant de taper la ligne.
+
+Puis répondez à ce que votre système demande :
+
+- **Votre mot de passe d’administrateur.** Tapez-le et appuyez sur **Entrée**. Rien ne s’affiche pendant que vous le
+  tapez : c’est normal.
+- **La liste de ce qui va être installé.** Votre système montre la suite et, s’ils manquaient, Python et Git, puis
+  demande s’il continue. Acceptez.
+- **Le paquet n’est pas signé.** Votre système peut le dire, avec ses propres mots. Une signature prouverait qui a fait
+  le fichier ; ici, rien ne le prouve à votre place. Ne continuez que si vous avez pris le fichier à la page de
+  téléchargement du projet.
+
+**Installez par cette ligne, pas par un double-clic sur le fichier ni par `dpkg -i`.** Cette ligne vérifie d’abord que
+votre système peut fournir Python 3.11 ou plus récent, et ne pose aucun fichier s’il ne le peut pas.
+
+**Vous devez voir** les lignes défiler, puis la ligne qui attend revenir, sans message d’erreur.
+
+**Si votre système refuse et nomme Python** : il ne propose aucun Python assez récent. Rien n’a été installé. Dites-nous
+quel système vous avez.
+
+## Étape 4. Démarrer la suite depuis le menu
+
+Ouvrez le menu de vos applications et cherchez « SOG ». Cliquez sur **SOG Pilote**.
+
+Une fenêtre de terminal s’ouvre toute seule : le **lanceur**, le petit programme qui démarre la suite à votre place, y
+écrit ce qu’il fait (en français). **Fermer cette fenêtre arrête la suite.** Vous pouvez la réduire.
+
+**Vous devez voir**, à la fin des lignes, « Suite servie sur http://127.0.0.1:8000/ » puis « Laissez cette fenêtre
+ouverte pendant l’utilisation ». Votre navigateur s’ouvre tout seul sur une page de votre propre ordinateur.
+
+Les deux autres lignes du menu ouvrent la même suite sur une autre application : **SOG Compagnie** (les missions, le
+registre, la flotte) et **SOG Maintenance** (les données, les bases et les réglages de la suite sur ce poste). Si la
+suite tourne déjà, elles ouvrent seulement leur page.
+
+## La suite
+
+Continuez avec l’**étape 7** de la [page Windows](installation.fr.md) : de la première page de la suite à votre premier
+vol, c’est identique. La deuxième partie de cette page (voir vos cartes d’aérodromes, qui demande d’installer des
+bibliothèques) n’est pas encore décrite pour une suite installée par un paquet : demandez-nous.
+
+## Mettre à jour
+
+Quand un paquet plus récent sera proposé : fermez la fenêtre de terminal du lanceur, prenez le nouveau fichier, puis
+refaites les étapes 2 et 3, avec la même ligne. Votre système remplace l’ancienne version par la nouvelle. Ce qui est à
+vous n’est pas touché : il est dans votre dossier personnel, pas dans le paquet.
+
+Pour vérifier, démarrez la suite, ouvrez **Réglages**, puis le groupe **À propos**. **Vous devez voir** une ligne qui dit
+**Version**, suivie du numéro de la nouvelle version et de sa date.
+
+*Pas encore essayé : la machine d’essai installe et retire un paquet, elle n’en remplace pas un par un plus récent.*
+
+## Retirer la suite
+
+Fermez la fenêtre de terminal du lanceur, ouvrez un terminal, tapez la ligne de votre système, puis appuyez sur
+**Entrée**.
+
+Avec `apt` :
+
+```
+sudo apt remove sog-suite
+```
+
+Avec `dnf` :
+
+```
+sudo dnf remove sog-suite
+```
+
+**Vous devez voir** les trois lignes « SOG » disparaître du menu de vos applications. Python et Git, s’ils ont été
+installés avec la suite, restent : d’autres programmes peuvent s’en servir.
+
+**Ce qui est à vous reste aussi**, dans les deux dossiers `~/.local/share/sog-suite` et `~/.cache/sog-suite` de votre
+dossier personnel : retirer le paquet ne les efface jamais. Si vous réinstallez la suite, elle les retrouve. Pour tout
+effacer, supprimez vous-même ces deux dossiers.
