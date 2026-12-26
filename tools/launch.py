@@ -1089,7 +1089,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
     @route('GET', '/__setup/stop', public='poste')
     @route('POST', '/__setup/stop', public='poste', body=64, obj=True)
     def _stop(self, path, body=None):      # « Arrêter la suite » : le GET dit ce qui tourne, le POST { "confirm": true } exactement l'arrête (tools/suite_stop.py)
-        return suite_stop.route(self, body, say, lambda: suite_stop.info(Setup.port, ROOT, REGEN.running() if REGEN is not None else None, LAN['servers'], RELAY.on))
+        return suite_stop.route(self, body, say, lambda: suite_stop.info(Setup.port, ROOT, REGEN, LAN['servers'], RELAY.on))
 
     @route('POST', '/__setup/charts-verdict', public='poste', body=64 * 1024)
     def _post_charts_verdict(self, path, body):      # canal des gestes atomiques (un verdict, un calage à la main) : jamais derrière un travail, jamais git ni PDF (tools/atomic_gestures.py)
@@ -4580,6 +4580,7 @@ def main():
     say('')
     # la suite déjà lancée est cherchée AVANT toute mise à jour : un second clic (une autre entrée de menu, Pilote puis Missions) ouvre la page demandée sur la suite qui
     # tourne, sans refaire la synchronisation des données ni le contrôle LFS, et sans toucher au dépôt de données que le premier lanceur tient peut-être déjà
+    suite_stop.wait_previous(ROOT, say)      # un arrêt en cours (écritures à finir) est attendu : jamais deux écrivains
     port = a.port
     for p in range(a.port, a.port + 20):
         if ours(p):
@@ -4611,7 +4612,7 @@ def main():
         say("  Base des types d'aéronefs absente : la compléter dans Paramètres › Maintenance › Références et dépendances.")
     handler = lambda *x, **k: Setup(*x, directory=ROOT, **k)
     srv = Server(('127.0.0.1', port), handler)
-    suite_stop.bind(srv)      # le serveur que « Arrêter la suite » arrête
+    suite_stop.bind(srv, ROOT, lambda: REGEN)      # le serveur que « Arrêter la suite » arrête, et les travaux qu'elle coupe
     try:  # localhost rapide (IPv6 locale), seulement si la machine la propose et que le port y est libre
         srv6 = Server6(('::1', port), handler)
         threading.Thread(target=srv6.serve_forever, daemon=True).start()
@@ -4661,7 +4662,7 @@ def main():
         srv.serve_forever()
     except KeyboardInterrupt:
         say('Arrêt.')
-    return 0
+    return suite_stop.finish()      # un arrêt demandé par la page : main() sort une fois les travaux réglés
 
 
 if __name__ == '__main__':

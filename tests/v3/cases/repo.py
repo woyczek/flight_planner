@@ -9224,22 +9224,27 @@ def k3212(c):
     c.ok('or data_carry.page_path(self._data_file((\'\',)))' in src, '', 'end_headers asks it', what='asked')
 
 
-@case('K3213', '« Arrêter la suite » (tools/suite_stop.py, the ergonomist 25 Dec 2026): GET /__setup/stop says what runs (port, form, the job by kind and age only, the local network and the relay open or not); POST /__setup/stop stops the launcher\'s interface server '
-      'ONLY for the body { "confirm": true } exactly (no other field, no other form, no repeated key) and ONLY from the workstation (a paired device of the local network or of the relay gets 403 and nothing stops); the answer leaves before the server stops; '
-      'a process that outlives the grace period exits by force; the console line carries the time and no address; both routes are declared poste-only in the table, the server is bound in main(), the module ships in the package',
+@case('K3213', '« Arrêter la suite » (tools/suite_stop.py and tools/suite_stop_jobs.py, the ergonomist 25-26 Dec 2026): GET /__setup/stop says what runs (port, form, the jobs by kind, age, stop class and consequence CODES, the running locks, the local network and the relay open or not); '
+      'POST /__setup/stop stops ONLY for the body { "confirm": true } exactly and ONLY from the workstation, never reads the state of the jobs, and answers before it stops; the stop takes no new start (held), cancels through the ONE existing path (jobs_view.cancel_all), waits (bounded: 50 s = the 30 s '
+      'grace of a cancel + the 20 s of a shielded write) for the clean and the forbidden jobs and the running locks but not for the late ones, then releases what still runs as an ignored cancel (guard, cancel-ignored, the job journal says it) and kills every process a job declared; the forced exit is armed FIRST; '
+      'a launcher started while a stop is under way waits for it and says so (never two writers); both routes are declared poste-only in the table, the server is bound in main(), the modules ship in the package',
       'K', tags=('launcher',), static=True,
-      rule='the ergonomist 25 Dec 2026: one mechanism, workstation only, the screen says what runs, confirmation by a closed body. Red before: no tools/suite_stop.py, no /__setup/stop route')
+      rule='the ergonomist 25-26 Dec 2026 and Sécurisation 26 Dec (C1, C2, cancel_all): one mechanism, workstation only, « arrêtée » is true (nothing of the suite runs on the workstation afterwards), the screen says what runs. Red before: no tools/suite_stop.py, no /__setup/stop route')
 def k3213(c):
     import importlib
-    import json
     import os
     import shutil
+    import subprocess
     import sys as _sys
     import tempfile
     import threading
+    import time
     from unittest import mock
     _sys.path.insert(0, str(c.root / 'tools'))
     ss = importlib.import_module('suite_stop')
+    sj = importlib.import_module('suite_stop_jobs')
+    jv = importlib.import_module('jobs_view')
+    RJ = importlib.import_module('regen_jobs')
     L = importlib.import_module('launch')
 
     class H:
@@ -9264,69 +9269,119 @@ def k3213(c):
             self.n += 1
             self.done.set()
 
+    def until(cond, secs=5.0):
+        end = time.monotonic() + secs
+        while time.monotonic() < end:
+            if cond():
+                return True
+            time.sleep(0.02)
+        return bool(cond())
+
+    def mkjobs(tmp):
+        return RJ.Jobs({}, ctx={'data': tmp, 'secrets': tmp}, auto_resume=False)
+
+    def mkjob(jobs, set_, verb, ends_after=None, on_cancel=True):
+        """A running job on the place; `ends_after` seconds after its cancel is asked (on_cancel) or after its start it ends (a job that obeys, a write that ends by itself: a forbidden job is never cancelled), None: it never ends by itself."""
+        job = RJ.Job(set_, verb, {})
+        jobs.cur = job
+        if ends_after is not None:
+            def obey():
+                if on_cancel:
+                    job._cancel.wait(10)
+                time.sleep(ends_after)
+                job.data['state'] = 'done'
+            threading.Thread(target=obey, daemon=True).start()
+        return job
+
+    def sleeper():
+        return subprocess.Popen([_sys.executable, '-c', 'import time; time.sleep(60)'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
     tmp = tempfile.mkdtemp(prefix='k3213_')
+    procs = []
     try:
-        # what runs: the form comes from the marker, the job is reduced to kind and age
+        # ---- what runs: the form comes from the marker; the jobs are said by CODES, never by arguments, identifiers or paths
         root = os.path.join(tmp, 'suite')
-        os.makedirs(root)
+        os.makedirs(os.path.join(root, 'tools'))
         c.eq(ss.form(root), 'zip', 'no marker: the ZIP form', what='zip')
         open(os.path.join(root, 'installed.txt'), 'w').write('deb\n')
         c.eq(ss.form(root), 'deb', 'the marker word', what='deb')
         open(os.path.join(root, 'installed.txt'), 'w').write('somewhere else\n')
         c.eq(ss.form(root), 'zip', 'a marker that is not a known word is read as the ZIP form here (the launcher itself refuses it at its own gate)', what='bad mark')
-        job = {'id': 'j1', 'set': 'data', 'verb': 'base-build', 'args': {'zones': ['LF']}, 'started': 1, 'age': 42, 'step': 'x', 'path': 'C:\\secret'}
-        c.eq(ss.job(job), {'set': 'data', 'verb': 'base-build', 'age': 42}, 'the job is said by kind and age, never by arguments or path', what='job')
-        c.eq(ss.job(None), None, 'no job: nothing', what='no job')
-        c.eq(ss.info(8000, root, None, [], False), {'ok': True, 'port': 8000, 'form': 'zip', 'job': None, 'lan': False, 'relay': False}, 'the answer, nothing else', what='info')
-        c.eq(ss.info(8001, root, job, [object()], True)['lan'] is True and ss.info(8001, root, job, [object()], True)['relay'] is True, True, 'local network and relay open are said', what='open')
-        # who may ask
-        now = ss.info(8000, root, None, [], False)
+        os.remove(os.path.join(root, 'installed.txt'))
+        with mock.patch.object(jv.lock_watch, 'states', lambda now=None: []):
+            c.eq(ss.info(8000, root, None, [], False), {'ok': True, 'port': 8000, 'form': 'zip', 'jobs': [], 'locks': [], 'lan': False, 'relay': False}, 'no job ever started: the answer, nothing else', what='info')
+            jobs = mkjobs(tmp)
+            c.eq(ss.info(8000, root, jobs, [], False)['jobs'], [], 'no job running: none', what='no job')
+            for key, want in ((('base', 'fetch'), ('clean', 'taken-stays', '', '')), (('route', 'compute'), ('late', 'runs-to-end', '', '')), (('signalement', 'ajouter'), ('forbidden', '', '', 'report'))):
+                job = mkjob(jobs, *key)
+                job.data['args'] = {'zones': ['LF'], 'path': 'C:\\secret'}
+                row = ss.info(8001, root, jobs, [object()], True)
+                c.eq(([{k: v for k, v in r.items() if k != 'age'} for r in row['jobs']], row['lan'], row['relay']),
+                     ([{'set': key[0], 'verb': key[1], 'stop': want[0], 'effect': want[1], 'also': want[2], 'cause': want[3]}], True, True),
+                     f'{key}: kind, class, consequence and cause as CODES; no id, no argument, no path; the local network and the relay are said', what=f'job {key[1]}')
+            c.ok('secret' not in repr(row) and 'LF' not in repr(row), row, 'nothing of the arguments leaves', what='no args')
+        with mock.patch.object(jv.lock_watch, 'states', lambda now=None: [('sync', {'running': 12}), ('aero-fetch', {'waiting': [(3, None)]})]):
+            c.eq(ss.info(8000, root, None, [], False)['locks'], [{'kind': 'sync', 'cause': 'sync'}], 'a running lock is said by kind and cause; a waiting one is not', what='locks')
+        # ---- who may ask
+        now = {'ok': True, 'x': 1}
 
         def said_never(*x):
             raise AssertionError(x)
         for kind, h in (('workstation', H()), ('lan', H(lan=True)), ('relay', H(relay=True))):
             ss.route(h, None, said_never, lambda: now)
             c.eq(h.out, [(200, now)] if kind == 'workstation' else [(403, {'ok': False, 'code': 'poste'})], f'GET from {kind}', what=f'get {kind}')
-        # the stop: only a closed body, only from the workstation
+        # ---- the stop: only a closed body, only from the workstation, never reading the jobs
         srv = Srv()
-        ss.bind(srv)
-        said, exits = [], []
+        ss.bind(srv, root, lambda: None)
+        said, exits, settled = [], [], []
+
+        def settle(jobs_, deadline):
+            settled.append((jobs_, deadline))
         bad = [b'', b'{}', b'{"confirm": false}', b'{"confirm": 1}', b'{"confirm": "true"}', b'{"confirm": true, "x": 1}', b'[true]', b'null', b'{"confirm": true, "confirm": true}', b'not json', b'\xff\xfe']
         for body in bad:
             h = H()
-            ss.stop(h, body, said.append, hard_exit=exits.append, delay=0, grace=0)
+            ss.stop(h, body, said.append, hard_exit=exits.append, delay=0, grace=0, settle=settle)
             c.eq(h.out, [(400, {'ok': False, 'code': 'confirm'})], f'refused: {body[:30]!r}', what='bad ' + repr(body[:20]))
         for kind in ('lan', 'relay'):
             h = H(lan=kind == 'lan', relay=kind == 'relay')
-            ss.stop(h, b'{"confirm": true}', said.append, hard_exit=exits.append, delay=0, grace=0)
+            ss.stop(h, b'{"confirm": true}', said.append, hard_exit=exits.append, delay=0, grace=0, settle=settle)
             c.eq(h.out, [(403, {'ok': False, 'code': 'poste'})], f'a confirmed body from the {kind} stops nothing', what='stop ' + kind)
-        c.ok(srv.n == 0 and not exits and not said, [srv.n, exits, said], 'none of the refusals stopped, said or exited anything', what='nothing')
+        c.ok(srv.n == 0 and not exits and not said and not settled and not os.path.exists(ss.mark_path(root)), [srv.n, exits, said, settled], 'none of the refusals stopped, said, settled, exited or marked anything', what='nothing')
+        ss.bind(None, root, lambda: None)
         h = H()
-        h.command = 'POST'
-        ss.route(h, b'{}', said.append, now)
-        c.eq(h.out, [(400, {'ok': False, 'code': 'confirm'})], 'POST through the one handler is the stop route, not the status', what='route post')
+        ss.stop(h, b'{"confirm": true}', said.append, hard_exit=exits.append, delay=0, grace=0, settle=settle)
+        c.eq(h.out, [(409, {'ok': False, 'code': 'unbound'})], 'no bound server: said, not silently ignored', what='unbound')
+        # C1: a confirmed POST never reads the state of the jobs
         def boom():
             raise RuntimeError('the jobs lock is held, a key is missing')
         h = H()
-        h.command = 'GET'
         try:
             ss.route(h, None, said_never, boom)
         except RuntimeError:
             h.out = ['raised']
         c.eq(h.out, ['raised'], 'the GET reads the state of the jobs and may fail with it', what='get boom')
+        ss.bind(srv, root, lambda: 'THE-JOBS')
+        gate = threading.Event()
+
+        def slow(jobs_, deadline):
+            settled.append((jobs_, deadline))
+            gate.wait(10)
         h = H()
         h.command = 'POST'
-        before = srv.n
-        with mock.patch.object(ss.os, '_exit', lambda code: None):      # the real forced exit would end the test run
+        with mock.patch.object(ss.os, '_exit', lambda code: exits.append(code)), mock.patch.object(ss.suite_stop_jobs, 'settle', slow):
             ss.route(h, b'{"confirm": true}', said.append, boom)
-        c.eq(h.out, [(200, {'ok': True})], 'C1: a confirmed POST never reads the state of the jobs: it stops even when that read would raise', what='post boom')
-        c.ok(srv.done.wait(5), '', 'and the server was asked to stop', what='post boom shutdown')
-        for _ in range(100):
-            if srv.n > before:
-                break
-            threading.Event().wait(0.05)
-        c.eq(srv.n, before + 1, 'once', what='post boom once')
-        # C2: the forced exit is armed BEFORE the shutdown: a shutdown that never returns does not prevent it
+            c.eq(h.out, [(200, {'ok': True})], 'C1: a confirmed POST answers and stops even when the read of the jobs would raise', what='post boom')
+            c.ok(os.path.exists(ss.mark_path(root)), '', 'the mark of the stop under way is laid BEFORE the answer leaves: a launcher started right after finds it', what='mark')
+            c.ok(srv.done.wait(5) and until(lambda: bool(settled)), '', 'the server stopped listening and the jobs were handed to the settlement', what='shutdown')
+            c.ok(not ss.DONE.is_set(), '', 'while the settlement runs, main() is kept from leaving (finish waits)', what='kept')
+            gate.set()
+        c.eq(settled[0][0], 'THE-JOBS', 'the settlement gets what the launcher gave (REGEN, read at stop time)', what='given')
+        until(lambda: ss.DONE.is_set() and not os.path.exists(ss.mark_path(root)))
+        c.ok(ss.DONE.is_set() and not os.path.exists(ss.mark_path(root)), '', 'once settled: the mark is removed and main() may leave (finish)', what='settled')
+        c.eq(ss.finish(), 0, 'finish: the exit code 0', what='finish')
+        c.eq(len(said), 1, 'one console line', what='say count')
+        c.ok('Arrêt demandé' in said[0] and '/' not in said[0] and '\\' not in said[0], said, 'the console line: the time, no address, no path', what='say')
+        # C2: the forced exit is armed BEFORE everything else: a shutdown that never returns does not prevent it, and it removes the mark
         class Stuck:
             def __init__(self):
                 self.entered = threading.Event()
@@ -9336,34 +9391,97 @@ def k3213(c):
                 self.entered.set()
                 self.release.wait(10)
         stuck, forced = Stuck(), []
-        ev = threading.Event()
-        ss._down.__globals__['threading'].Thread(target=ss._down, args=(stuck, 0.01, 0.05, lambda code: (forced.append(code), ev.set())), daemon=True).start()
+        ss.bind(stuck, root, lambda: None)
+        h = H()
+        h.command = 'POST'
+        ss.stop(h, b'{"confirm": true}', said.append, hard_exit=forced.append, delay=0.01, grace=0.05, bound=0.05, settle=settle)
         c.ok(stuck.entered.wait(5), '', 'the shutdown was entered and does not return', what='stuck entered')
-        c.ok(ev.wait(5) and forced == [0], forced, 'C2: the forced exit came anyway, after the grace period', what='forced')
+        c.ok(until(lambda: forced == [0]), forced, 'C2: the forced exit came anyway, after the bound and the grace', what='forced')
+        c.ok(not os.path.exists(ss.mark_path(root)), '', 'the forced exit removes the mark of the stop', what='forced mark')
         stuck.release.set()
-        ss.bind(None)
-        h = H()
-        ss.stop(h, b'{"confirm": true}', said.append, hard_exit=exits.append, delay=0, grace=0)
-        c.eq(h.out, [(409, {'ok': False, 'code': 'unbound'})], 'no bound server: said, not silently ignored', what='unbound')
-        ss.bind(srv)
-        h = H()
-        ss.stop(h, b'{"confirm": true}', said.append, hard_exit=exits.append, delay=0, grace=0.05)
-        c.eq(h.out, [(200, {'ok': True})], 'confirmed from the workstation: the answer is given', what='ok')
-        c.ok(h.close_connection is True, '', 'the connection is closed after the answer', what='close')
-        c.ok(srv.done.wait(5), '', 'the server was asked to stop', what='shutdown')
-        for _ in range(100):
-            if exits:
-                break
-            threading.Event().wait(0.05)
-        c.eq((srv.n, exits), (2, [0]), 'one shutdown per confirmed stop (this is the second), then the forced exit (code 0) after the grace period', what='once')
-        c.ok(len(said) == 2 and all('Arrêt demandé' in x and '/' not in x and '\\' not in x for x in said), said, 'one console line per confirmed stop: the time, no address, no path', what='say')
+        until(ss.DONE.is_set)
+        # ---- a launcher started while a stop is under way waits for it and says so; never two writers (the ergonomist, point 5)
+        mark_file = ss.mark_path(root)
+        clock = [1000.0]
+        slept, lines = [], []
+
+        def sleep1(n):
+            slept.append(n)
+            clock[0] += n
+            if len(slept) == 3:
+                os.remove(mark_file)
+        ss.mark(root, 1000 + 60)
+        c.eq(ss.wait_previous(root, lines.append, clock=lambda: clock[0], sleep=sleep1), 3, 'a stop under way: the next launcher waits until the mark is gone', what='waits')
+        c.ok(len(lines) == 1 and 'finit de s' in lines[0] and '/' not in lines[0], lines, 'and says so once, with no address', what='says')
+        ss.mark(root, 1000 + 5)
+        clock[0], slept[:], lines[:] = 1010.0, [], []
+        c.eq((ss.wait_previous(root, lines.append, clock=lambda: clock[0], sleep=sleep1), lines, os.path.exists(mark_file)), (0, [], False), 'a stale mark (its date is past, the launcher that laid it died): ignored and removed, nothing said', what='stale')
+        for junk in (b'not json', b'{"until": "9999999999"}', b'{"until": true}', b'{"until": 9999999999, "x": 1}', b'[1]'):
+            open(mark_file, 'wb').write(junk)
+            c.eq((ss.wait_previous(root, lines.append, clock=lambda: clock[0], sleep=sleep1), lines, os.path.exists(mark_file)), (0, [], False), f'a mark of an unknown shape is ignored and removed: {junk[:24]!r}', what='junk ' + repr(junk[:12]))
+        c.eq(ss.wait_previous(root, lines.append, clock=lambda: clock[0], sleep=sleep1), 0, 'no mark: no wait', what='no mark')
+        # ---- the jobs: ONE path to cut (cancel_all), a bounded wait, a final release, every declared process killed
+        c.eq(sj.BOUND_S, RJ.READ_GRACE_S + RJ.YIELD_SHIELD_WAIT_S, 'the bound is the grace of a cancel + the wait of a shielded write, read from regen_jobs', what='bound')
+        c.eq(ss.BOUND_S, sj.BOUND_S, 'one bound', what='one bound')
+        with mock.patch.object(jv.lock_watch, 'states', lambda now=None: []):
+            # a clean job that obeys: cut through cancel_all, waited, nothing released; the process it declared does not outlive the stop
+            jobs = mkjobs(tmp)
+            job = mkjob(jobs, 'base', 'fetch', ends_after=0.1)
+            p = sleeper()
+            procs.append(p)
+            job.track(p)
+            got = sj.settle(jobs, time.monotonic() + 10)
+            c.eq((got, jobs.held, job.data['state'], job.data['cut_by']), ({'cut': 0}, 'stopping', 'done', 'pilot'), 'a clean job: cancelled by the one path, it ends by itself, nothing is released; no start any more (held)', what='clean')
+            c.ok(until(lambda: p.poll() is not None), '', 'the process the job declared does not live after the stop (a child does not die with its parent on Windows)', what='proc killed')
+            # a forbidden job (a write under shield) finishes its write: waited, never cut in the middle
+            jobs = mkjobs(tmp)
+            job = mkjob(jobs, 'signalement', 'ajouter', ends_after=0.6, on_cancel=False)
+            t0 = time.monotonic()
+            got = sj.settle(jobs, t0 + 10)
+            c.ok(got == {'cut': 0} and job.data['state'] == 'done' and time.monotonic() - t0 >= 0.55, [got, job.data['state'], time.monotonic() - t0], 'a forbidden job is waited until its write is finished, not cut', what='forbidden waited')
+            # a forbidden job that never ends: at the bound it is released as an ignored cancel, the journal says it, its process is killed
+            jobs = mkjobs(tmp)
+            job = mkjob(jobs, 'signalement', 'ajouter')
+            p = sleeper()
+            procs.append(p)
+            job.track(p)
+            got = sj.settle(jobs, time.monotonic() + 0.4)
+            c.eq((got, job.data['state'], job.data['cut_by'], job.data['cut_why'], job.released), ({'cut': 1}, 'cancelled', 'guard', 'cancel-ignored', True), 'at the bound: released as an ignored cancel (the existing guard mechanism)', what='bound release')
+            c.ok(any('launcher stops' in x for x in job.data['log']), job.data['log'], 'the cut is written in the journal of the job', what='journal')
+            c.ok(until(lambda: p.poll() is not None), '', 'and its process is killed', what='proc killed 2')
+            # a late job (the route engine) is not waited for
+            jobs = mkjobs(tmp)
+            job = mkjob(jobs, 'route', 'compute')
+            t0 = time.monotonic()
+            got = sj.settle(jobs, t0 + 10)
+            c.ok(got == {'cut': 1} and time.monotonic() - t0 < 2, [got, time.monotonic() - t0], 'a late job is not waited for: released at once, its result is thrown away anyway', what='late')
+            # an exception of cancel_all prevents nothing
+            jobs = mkjobs(tmp)
+            job = mkjob(jobs, 'signalement', 'ajouter')
+            with mock.patch.object(jv, 'cancel_all', side_effect=RuntimeError('x')):
+                got = sj.settle(jobs, time.monotonic() + 0.3)
+            c.eq((got, jobs.held), ({'cut': 1}, 'stopping'), 'an exception of cancel_all prevents neither the hold nor the release at the bound', what='cancel_all raises')
+            c.eq(sj.settle(None, time.monotonic() + 0.1), {'cut': 0}, 'no job ever started: nothing to settle, no failure', what='no jobs')
+        # a running lock (the synchronisation) is waited for, not released (it is not a job of Jobs), and the wait ends when it ends
+        t0 = time.monotonic()
+        state = {'running': True}
+        with mock.patch.object(jv.lock_watch, 'states', lambda now=None: [('sync', {'running': 5})] if state['running'] else []):
+            threading.Timer(0.4, lambda: state.update(running=False)).start()
+            got = sj.settle(mkjobs(tmp), t0 + 10)
+        c.ok(got == {'cut': 0} and time.monotonic() - t0 >= 0.35, [got, time.monotonic() - t0], 'a running lock is waited for until it ends', what='lock')
     finally:
-        ss.bind(None)
+        for p in procs:
+            if p.poll() is None:
+                p.kill()
+            p.wait()
+        ss.bind(None, '', lambda: None)
         shutil.rmtree(tmp, ignore_errors=True)
     c.eq(L.ROUTES[('GET', '/__setup/stop')][0], L.ROUTES[('POST', '/__setup/stop')][0], 'one handler for both verbs (suite_stop.route tells them apart)', what='one handler')
     for m in ('GET', 'POST'):
         c.eq(L.ROUTES.get((m, '/__setup/stop'))[1:], ('poste', False), f'{m} /__setup/stop is declared poste-only, not open to the relay', what=f'route {m}')
     c.ok(('POST', '/__setup/stop') in {(m, p) for m, p in L.ROUTES if p in L.ROUTE_OBJ} and L.ROUTE_BODY.get('/__setup/stop', 10 ** 9) <= 64, [L.ROUTE_BODY.get('/__setup/stop')], 'the POST body must be an object and is capped at 64 bytes before it is read', what='caps')
-    main = json.dumps(c.root.joinpath('tools', 'launch.py').read_text(encoding='utf-8'))
-    c.ok('suite_stop.bind(srv)' in main, '', 'main() binds the interface server', what='bound')
-    c.ok("suite_stop.py" in c.root.joinpath('tools', 'publish_dist.py').read_text(encoding='utf-8'), '', 'the module ships in the package', what='ships')
+    src = c.root.joinpath('tools', 'launch.py').read_text(encoding='utf-8')
+    c.ok('suite_stop.bind(srv, ROOT, lambda: REGEN)' in src and 'suite_stop.wait_previous(ROOT, say)' in src and 'return suite_stop.finish()' in src, '', 'main() binds the interface server and the jobs, waits for a previous stop, and leaves only once a stop is settled', what='main')
+    ship = c.root.joinpath('tools', 'publish_dist.py').read_text(encoding='utf-8')
+    c.ok('suite_stop.py' in ship and 'suite_stop_jobs.py' in ship, '', 'both modules ship in the package', what='ships')
+    c.ok('tools/.stopping.json' in c.root.joinpath('.gitignore').read_text(encoding='utf-8'), '', 'the mark of a stop is never versioned', what='ignored')
