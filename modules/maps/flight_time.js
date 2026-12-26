@@ -160,6 +160,17 @@ export function followAsked(ctx) {
 const NOPOS_KEY = 'maps-no-position',
   NOPOS_GRACE = 2500;
 
+/** Un élément vraiment à l'écran : montré, dans la fenêtre, et le premier sous son point d'appui (ni sous une feuille réduite, ni sous un panneau). */
+function onScreen(el) {
+  if (!el || el.hidden || !el.isConnected) return false;
+  const r = el.getBoundingClientRect();
+  if (r.width < 1 || r.height < 1) return false;
+  const x = r.left + Math.min(r.width / 2, 40),
+    y = r.top + Math.min(r.height / 2, 12);
+  if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false;
+  const hit = document.elementFromPoint(x, y);
+  return !!hit && el.contains(hit);
+}
 export function noPositionNote(known, f) {
   if (known) {
     clearTimeout(S.noPosTimer);
@@ -172,7 +183,10 @@ export function noPositionNote(known, f) {
   S.noPosTimer = setTimeout(() => {
     if (S !== me) return;
     S.noPosTimer = 0;
-    if (!S.hasPos && S.ctx.live?.status !== 'tracking') noteOnce('gps', tt(TX.progNoPos), 'warn', {
+    // P2c (l'ergonome, 22 déc. 2026) : la ligne du suivi « …pas de position réelle. Activer la position » à l'écran (feuille dépliée) le dit
+    // déjà, avec son geste : pas de notification qui la redit
+    if (!S.hasPos && S.ctx.live?.status !== 'tracking' && !onScreen(S.notesEl?.querySelector('[data-nopos]'))) noteOnce('gps', tt(TX
+      .progNoPos), 'warn', {
       key: NOPOS_KEY
     });
   }, NOPOS_GRACE);
@@ -318,7 +332,7 @@ function progressHtml(st) {
   const f = S.route.flight,
     div = f?.started?.diverted ? `<p>${esc(tt(TX.progDiverted, { a: f.route?.arr || '?' }))}</p>` : '';
   if (isArrived(f)) return `<p><b>${esc(tt(TX.progArrived))}</b></p>${div}`;
-  if (!st.actual) return `<p class="f-muted">${esc(tt(TX.progNoPos))}${S.ctx.live?.enable ? ` <button type="button" class="f-btn" data-live>${esc(tt(TX.progEnable))}</button>` : ''}</p>${div}`;
+  if (!st.actual) return `<p class="f-muted" data-nopos>${esc(tt(TX.progNoPos))}${S.ctx.live?.enable ? ` <button type="button" class="f-btn" data-live>${esc(tt(TX.progEnable))}</button>` : ''}</p>${div}`;
   const parts = [];
   if (st.aheadMin == null && st.aheadNm != null && Math.abs(st.aheadNm) >= .5) parts.push(tt(st.aheadNm > 0 ? TX.progAheadNm : TX
     .progLateNm, {

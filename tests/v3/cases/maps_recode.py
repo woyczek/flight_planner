@@ -24238,6 +24238,29 @@ def k2472(c):
     c.check_errors()
 
 
+@case('K2429', 'On the Map, a started flight with no position: the line of the follow « …pas de position réelle » ON SCREEN (the sheet shows it) says it with its gesture, so '
+      'the notification does not say it again; the sheet at rest (the line hidden): the notification says it, once', 'K', tags=('maps',), designs=('standard',), night=False,
+      screens=False, rule="The ergonomist, 22 Dec 2026 (P2c): « pas de notification GPS quand la ligne du suivi le dit déjà à l'écran »; D8 keeps the sheet at rest")
+def k2429(c):
+    c.open('maps', flight=True, started=True)
+    text = norm(row(c, 'progNoPos'))
+    c.until(f"(window.__notes || []).some(n => n.replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes({json.dumps(text)}))", timeout=10000,
+            what='at rest, the line hidden: the notification says it (as D8)')
+    from cases.maps import d29_pos
+    c.js(_STATE_JS)
+    d29_pos(c, 'expanded')
+    line = c.js("() => { const e = document.querySelector('[data-module=maps] .mp-notes [data-nopos]'); return e ? [window.__t.shown(e), "
+                "e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()] : null }")
+    c.eq(line and [line[0], line[1].startswith(text)], [True, True], 'the sheet expanded shows the line of the follow, with its words', what='the line')
+    # the same reading again (the sources still give no position), the line on screen: the notification is not raised again (red before: raised)
+    before = sum(1 for x in c.note_log() if norm(x) == text)
+    c.js("""async () => { const S = window.__mp.S; S.ctx.dismissNote?.('maps-no-position'); S.noted.gps = false; clearTimeout(S.noPosTimer); S.noPosTimer = 0;
+      (await import('/modules/maps/flight_time.js')).noPositionNote(false, S.route.flight); return true }""")
+    c.wait(3500)
+    c.eq(sum(1 for x in c.note_log() if norm(x) == text) - before, 0, 'the line on screen says it with its gesture: no notification that repeats it', what='expanded')
+    c.check_errors()
+
+
 @case('K2374', 'The Map below the Complet level: « Mettez la base à jour dans Données » is done IN PLACE (the full block of AeroDB, baseAbsent({ home })) under '
       'the line, never Data closed to the device; at Complet the link stays', 'K', tags=('maps',), designs=('standard',), night=False,
       rule="The ergonomist, 21 Dec 2026: DATA_HOME (the Map) in place, with the full block baseAbsent({ home }) (the same as Fuel's « no base »); the answer of "

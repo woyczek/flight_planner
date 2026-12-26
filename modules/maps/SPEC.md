@@ -1723,8 +1723,9 @@ The ETAs and the planned position are **derived**, never read from `progress`: `
   - **the progress line** (first of the notes): ahead or late in minutes and NM (both positions projected on the route;
     time at `actual.gsKt`, else the ground speed of the navigation plan at the planned point; without either, NM only — no 250 kt,
     the ergonomist, 14 Dec 2026, D433), cross-track distance and side, actual altitude against the planned one; without an
-    actual position "GPS or network not enabled" with a button that calls `ctx.live.enable()` (also said once by
-    notification);
+    actual position "GPS or network not enabled" (`[data-nopos]`) with a button that calls `ctx.live.enable()` (also said once by
+    notification — unless that line is ON SCREEN when the notification would rise (`onScreen`, the sheet expanded): it already says
+    it, with its gesture; the ergonomist, 22 Dec 2026, P2c, K2429);
   - **Follow** (overlay toggle, shown only while started): keeps the map centred on the actual position at each update (a
     move of the module) — never changing the zoom; when the actual position and the planned one (the ghost, `drawProgress`) fit together in the view at the current zoom, with a margin
     (`FOLLOW_PAD`), the centre is THEIR MIDDLE, else the actual position, which always has priority (SOG-0633, `followCenter`); any move of the user stops it.
