@@ -9337,7 +9337,7 @@ def k3213(c):
         ss.bind(srv, root, lambda: None)
         said, exits, settled = [], [], []
 
-        def settle(jobs_, deadline, lock_deadline=None):
+        def settle(jobs_, deadline, lock_deadline=None, ceiling=None):
             settled.append((jobs_, deadline))
         bad = [b'', b'{}', b'{"confirm": false}', b'{"confirm": 1}', b'{"confirm": "true"}', b'{"confirm": true, "x": 1}', b'[true]', b'null', b'{"confirm": true, "confirm": true}', b'not json', b'\xff\xfe']
         for body in bad:
@@ -9365,7 +9365,7 @@ def k3213(c):
         ss.bind(srv, root, lambda: 'THE-JOBS')
         gate = threading.Event()
 
-        def slow(jobs_, deadline, lock_deadline=None):
+        def slow(jobs_, deadline, lock_deadline=None, ceiling=None):
             settled.append((jobs_, deadline))
             gate.wait(10)
         h = H()
@@ -9589,7 +9589,7 @@ def k3213(c):
         gate2 = threading.Event()
         seen = {}
 
-        def slow2(jobs_, deadline, lock_deadline=None):
+        def slow2(jobs_, deadline, lock_deadline=None, ceiling=None):
             seen['gap'] = None if lock_deadline is None else lock_deadline - deadline
             seen['mark'] = open(ss.mark_path(root), encoding='utf-8').read() if os.path.exists(ss.mark_path(root)) else ''
             gate2.wait(10)
@@ -9604,6 +9604,53 @@ def k3213(c):
         until(ss.DONE.is_set)
         c.ok(seen.get('gap') is not None and abs(seen['gap'] - (DS.TIMEOUT - 0.1)) < 5, seen, 'the settlement is given the lock deadline of the synchronisation', what='lock deadline')
         c.ok('"lock": "sync"' in seen.get('mark', '').replace('":"', '": "') and str(int(time.time()))[:5] in seen.get('mark', ''), seen.get('mark'), 'the mark says « sync » and carries the long date', what='mark sync')
+        # ---- Sécurisation C1 (0b636b249b): EVERY git subprocess of data_sync goes through the one launching point that declares it, so the stop knows what it waits for
+        import ast
+        tree = ast.parse(open(os.path.join(str(c.root), 'tools', 'data_sync.py'), encoding='utf-8').read())
+        where = set()
+        for fn in [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]:
+            for call in [n for n in ast.walk(fn) if isinstance(n, ast.Call)]:
+                f = call.func
+                if isinstance(f, ast.Attribute) and f.attr in ('run', 'Popen', 'check_output', 'check_call') and isinstance(f.value, ast.Name) and f.value.id == 'subprocess':
+                    where.add(fn.name)
+        c.ok(where <= {'_run', '_essai'}, sorted(where), 'C1: the only functions of data_sync that launch a subprocess are the one launching point (_run) and the module\'s own self-test', what='one point')
+        seen_left = []
+
+        def fake_run(cmd, **kw):
+            seen_left.append(DS.left())
+            return types.SimpleNamespace(returncode=0, stdout='', stderr='')
+        with mock.patch.object(DS.subprocess, 'run', fake_run):
+            DS.git(tmp, 'status')
+            DS._run(['git', 'ls-files'], capture_output=True, timeout=7)
+        c.ok(len(seen_left) == 2 and DS.TIMEOUT - 2 < seen_left[0] <= DS.TIMEOUT and 5 < seen_left[1] <= 7 and DS.left() == 0, seen_left, 'C1: a git command is declared for its own delay while it runs, and nothing is left declared afterwards', what='declared')
+        # ---- Sécurisation C2: the forced exit of a stop that waits for a synchronisation is not frozen at the estimate: while a declared git command lives it is re-armed (the mark rewritten), up to the ceiling
+        hits, said3 = [], []
+        key = threading.get_ident() + 1
+        DS.ACTIVE[key] = time.time() + 0.6
+        ss.bind(Srv(), root, lambda: None)
+        with mock.patch.object(sj, 'sync_running', lambda: True):
+            ss._forced_sync(hits.append, said3.append, 0.05, time.monotonic() + 30)
+            c.ok(hits == [] and '"lock": "sync"' in open(ss.mark_path(root), encoding='utf-8').read().replace('":"', '": "'), [hits, said3], 'C2: a git command under way at the estimated date: no forced exit, the mark is rewritten for the new date', what='rearmed')
+            until(lambda: hits)
+        DS.ACTIVE.pop(key, None)
+        c.eq((hits, os.path.exists(ss.mark_path(root))), ([0], False), 'C2: once no declared command lives, the forced exit comes and the mark goes', what='then exit')
+        hits[:] = []
+        DS.ACTIVE[key] = time.time() + 30
+        with mock.patch.object(sj, 'sync_running', lambda: True):
+            ss._forced_sync(hits.append, said3.append, 0.05, time.monotonic() - 1)
+        DS.ACTIVE.pop(key, None)
+        c.ok(hits == [0] and said3 and 'Plafond' in said3[-1], [hits, said3], 'C2: at the ceiling with a command still alive the exit comes anyway and says so', what='ceiling')
+        with mock.patch.object(sj, 'sync_running', lambda: True), mock.patch.object(jv.lock_watch, 'states', lambda now=None: []):
+            DS.ACTIVE[key] = time.time() + 0.6
+            t0 = time.monotonic()
+            sj.settle(None, time.monotonic(), time.monotonic() + 0.05, ceiling=time.monotonic() + 10)
+            waited_cmd = time.monotonic() - t0
+            DS.ACTIVE[key] = time.time() + 30
+            t0 = time.monotonic()
+            sj.settle(None, time.monotonic(), time.monotonic() + 0.05, ceiling=time.monotonic() + 0.4)
+            waited_ceiling = time.monotonic() - t0
+            DS.ACTIVE.pop(key, None)
+        c.ok(0.4 < waited_cmd < 3 and 0.3 < waited_ceiling < 3, [waited_cmd, waited_ceiling], 'C2: settle waits past the estimate while a declared command lives, and stops at the ceiling', what='settle waits')
         # real git: the stop interrupts a pass BETWEEN two commands; the state left is the one of a failure, the next pass finishes
         import json as _json
         DS.STOPPING.clear()      # the stops above set it

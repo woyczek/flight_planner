@@ -83,6 +83,14 @@ def sync_bound():
     return min(SYNC_BOUND_S, data_sync.left() + data_sync.TIMEOUT)
 
 
+def alive():
+    """Secondes qui restent à la commande git déclarée la plus lente qui tourne (data_sync.left) ; 0 : aucune."""
+    try:
+        return data_sync.left()
+    except Exception:
+        return 0
+
+
 def hold(jobs):
     """Le tout premier geste de l'arrêt : plus aucun départ (held = 'stopping', lu par les trois portes de Jobs) et plus aucune commande git dans un passage de synchronisation
     (data_sync.STOPPING). Reposé à chaque pas de l'attente : « Mettre à jour » rend `held` à '' en finissant (Jobs.release) et ne doit pas rouvrir les départs (Sécurisation, R2)."""
@@ -96,7 +104,7 @@ def hold(jobs):
                 jobs.lock.release()
 
 
-def settle(jobs, deadline, lock_deadline=None, sleep=time.sleep, clock=time.monotonic):
+def settle(jobs, deadline, lock_deadline=None, sleep=time.sleep, clock=time.monotonic, ceiling=None):
     """Plus de départ, `cancel_all`, l'attente jusqu'à `deadline` des travaux et des verrous, la coupe finale des travaux, puis (s'il tourne encore) l'attente de la synchronisation jusqu'à
     `lock_deadline` (l'horloge `clock`). Rend { cut: n travaux libérés à l'échéance }. Aucune exception ne sort, aucun appel ne bloque sans fin : un échec d'une étape ne prive jamais des suivantes."""
     hold(jobs)
@@ -110,7 +118,7 @@ def settle(jobs, deadline, lock_deadline=None, sleep=time.sleep, clock=time.mono
         pass
     cut = release(jobs)
     try:
-        while lock_deadline is not None and clock() < lock_deadline and sync_running():
+        while lock_deadline is not None and sync_running() and (clock() < lock_deadline or (ceiling is not None and clock() < ceiling and alive() > 0)):      # le verrou « sync » : jusqu'à l'estimation, puis tant qu'une commande git déclarée vit, jusqu'au plafond
             hold(jobs)
             sleep(STEP_S)
     except Exception:

@@ -158,7 +158,7 @@ def check_remote(url):
     if not git_exe():
         return {'ok': False, 'message': 'Git n’est pas installé sur cet ordinateur.', 'branches': []}
     try:
-        r = subprocess.run(git_cmd('ls-remote', '--heads', '--', url), capture_output=True, text=True, encoding='utf-8',
+        r = _run(git_cmd('ls-remote', '--heads', '--', url), capture_output=True, text=True, encoding='utf-8',
                            errors='replace', env=git_env(), timeout=30)
     except subprocess.TimeoutExpired:
         return {'ok': False, 'message': 'Pas de réponse en 30 s (réseau, adresse, pare-feu).', 'branches': []}
@@ -246,6 +246,13 @@ def running(secs):
         ACTIVE.pop(threading.get_ident(), None)
 
 
+def _run(cmd, timeout=TIMEOUT, **kw):
+    """UN SEUL point de lancement de git dans ce module : la commande est déclarée (`running`) pour son délai, de sorte que « Arrêter la suite » sait ce qu'elle attend (left) ; tout subprocess git de ce
+    fichier passe ici (un cas le vérifie)."""
+    with running(timeout):
+        return subprocess.run(cmd, timeout=timeout, **kw)
+
+
 def left():
     """Secondes qui restent, au plus, à la commande git la plus lente en cours (0 s : aucune)."""
     return max([e - time.time() for e in list(ACTIVE.values())] + [0])
@@ -263,9 +270,8 @@ def git(data, *args, env=None, check=False):
         raise Stopping('la suite s’arrête')
     t0 = time.monotonic()
     try:
-        with running(TIMEOUT):
-            r = subprocess.run(git_cmd('-C', data, *args), capture_output=True, text=True, encoding='utf-8', errors='replace',
-                               env=env or git_env(), timeout=TIMEOUT)
+        r = _run(git_cmd('-C', data, *args), capture_output=True, text=True, encoding='utf-8', errors='replace',
+                           env=env or git_env(), timeout=TIMEOUT)
     except (OSError, subprocess.SubprocessError) as e:
         if check:
             raise RuntimeError(clean_text(str(e), data))
@@ -321,7 +327,7 @@ def unmerged(data):
     """Fichiers en conflit, lus dans l'index (git ls-files -u -z) : des chemins de l'index, jamais une ligne d'un message
     de git ; sans guillemets ni échappement (-z)."""
     try:
-        out = subprocess.run(git_cmd('-C', data, 'ls-files', '-u', '-z'), capture_output=True, env=git_env(), timeout=TIMEOUT)
+        out = _run(git_cmd('-C', data, 'ls-files', '-u', '-z'), capture_output=True, env=git_env(), timeout=TIMEOUT)
     except (OSError, subprocess.SubprocessError):
         return []
     if out.returncode:
@@ -342,7 +348,7 @@ def merge_pending(data):
 def blob(data, stage, path):
     """Contenu d'une version d'un fichier en conflit (1 base, 2 la nôtre, 3 la leur) ; None si absente."""
     try:
-        r = subprocess.run(git_cmd('-C', data, 'show', f':{stage}:{path}'), capture_output=True, env=git_env(), timeout=TIMEOUT)
+        r = _run(git_cmd('-C', data, 'show', f':{stage}:{path}'), capture_output=True, env=git_env(), timeout=TIMEOUT)
     except (OSError, subprocess.SubprocessError):
         return None
     return r.stdout if r.returncode == 0 else None
@@ -370,7 +376,7 @@ def pool_entries(data, spec=None):
     couples (code d'état sur deux caractères, chemin). Un renommage donne le nouveau chemin, puis l'ancien en « D »
     (l'ancien disparaît : c'est une suppression) ; une copie, l'ancien chemin tel quel."""
     try:  # sortie brute, -z : l'espace de tête du code d'état compte (pas de strip) ; chemins sans guillemets
-        out = subprocess.run(git_cmd('-C', data, 'status', '--porcelain', '-z', '-uall', '--', *(spec or [*POOL, *EXCLUDE])),
+        out = _run(git_cmd('-C', data, 'status', '--porcelain', '-z', '-uall', '--', *(spec or [*POOL, *EXCLUDE])),
                              capture_output=True, env=git_env(), timeout=TIMEOUT).stdout.decode('utf-8', errors='replace')
     except (OSError, subprocess.SubprocessError):
         return []
@@ -854,7 +860,7 @@ def _at(data, rev, path, env=None):
     data/ (adopt, rewritten_resume) le lisent ainsi (R-C5)."""
     if git(data, 'cat-file', '-e', f'{rev}:{path}')[0]:
         return None
-    r = subprocess.run(git_cmd('-C', data, 'cat-file', 'blob', f'{rev}:{path}'), capture_output=True, env=env or git_env(), timeout=TIMEOUT)
+    r = _run(git_cmd('-C', data, 'cat-file', 'blob', f'{rev}:{path}'), capture_output=True, env=env or git_env(), timeout=TIMEOUT)
     return r.stdout if r.returncode == 0 else None
 
 
@@ -1111,7 +1117,7 @@ def _discard_state(data, env=None):
         return {**plan, 'message': 'L’historique du dépôt a été réécrit : « Reprendre le nouvel historique » (Administration › Dépôt distant).'}, ''
     _, head = git(data, 'rev-parse', 'HEAD')
     _, sha = git(data, 'rev-parse', target)
-    raw = subprocess.run(git_cmd('-C', data, 'status', '--porcelain', '-z', '-uno'), capture_output=True, env=git_env(),
+    raw = _run(git_cmd('-C', data, 'status', '--porcelain', '-z', '-uno'), capture_output=True, env=git_env(),
                          timeout=TIMEOUT).stdout.decode('utf-8', errors='replace')
     lines = [(e[:2], e[3:]) for e in raw.split('\0') if len(e) > 3]
     lost = {p for _, p in lines}
@@ -1440,7 +1446,7 @@ def _unsent_bytes(data, remote, br):
         names = [l.split(' ', 1)[0] for l in out.splitlines() if l.strip()] if code == 0 else []
         if not names or len(names) > 20000:
             return 0 if code == 0 and not names else None
-        r = subprocess.run(git_cmd('-C', data, 'cat-file', '--batch-check=%(objectsize:disk)'), input=('\n').join(names) + '\n', capture_output=True, text=True, encoding='utf-8', errors='replace', env=git_env(), timeout=TIMEOUT)
+        r = _run(git_cmd('-C', data, 'cat-file', '--batch-check=%(objectsize:disk)'), input=('\n').join(names) + '\n', capture_output=True, text=True, encoding='utf-8', errors='replace', env=git_env(), timeout=TIMEOUT)
         return sum(int(x) for x in r.stdout.split() if x.isdigit()) if r.returncode == 0 else None
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
@@ -1506,7 +1512,7 @@ def data_state(data):
 def _files(data, *args):
     """Chemins (relatifs, « / ») rendus par git ls-files / diff -z … ; [] en cas d'échec."""
     try:
-        out = subprocess.run(git_cmd('-C', data, *args), capture_output=True, env=git_env(), timeout=TIMEOUT).stdout
+        out = _run(git_cmd('-C', data, *args), capture_output=True, env=git_env(), timeout=TIMEOUT).stdout
     except (OSError, subprocess.SubprocessError):
         return []
     return [x for x in out.decode('utf-8', errors='replace').split('\0') if x]
@@ -1568,9 +1574,8 @@ def _fresh(data, url, env, auth, backup, res):
     except OSError as e:
         return {**res, 'message': f'data/ ne peut pas être mis de côté (fichier ouvert ailleurs ?) : {clean_text(e, data)}. data/ est inchangé.'}
     try:
-        with running(CLONE_TIMEOUT):
-            r = subprocess.run(git_cmd(*auth, 'clone', '--', url, data), capture_output=True, text=True, encoding='utf-8', errors='replace',
-                               env=env, timeout=CLONE_TIMEOUT)
+        r = _run(git_cmd(*auth, 'clone', '--', url, data), capture_output=True, text=True, encoding='utf-8', errors='replace',
+                           env=env, timeout=CLONE_TIMEOUT)
         ok, log = r.returncode == 0 and os.path.isdir(os.path.join(data, '.git')), (r.stdout + r.stderr).strip()
     except (OSError, subprocess.SubprocessError) as e:
         ok, log = False, clean_text(str(e), data)
@@ -1618,9 +1623,8 @@ def adopt(data, url, author, env=None, name='', auth=()):
         return _fresh(data, url, env, auth, backup, res)
     dot = os.path.join(data, '.git')
     try:
-        with running(CLONE_TIMEOUT):
-            r = subprocess.run(git_cmd(*auth, 'clone', '--no-checkout', '--', url, tmp), capture_output=True, text=True, encoding='utf-8',
-                               errors='replace', env=env, timeout=CLONE_TIMEOUT)
+        r = _run(git_cmd(*auth, 'clone', '--no-checkout', '--', url, tmp), capture_output=True, text=True, encoding='utf-8',
+                           errors='replace', env=env, timeout=CLONE_TIMEOUT)
     except (OSError, subprocess.SubprocessError) as e:
         shutil.rmtree(tmp, ignore_errors=True)
         return {**res, 'message': f'Clone impossible : {clean_text(e, data)}'}

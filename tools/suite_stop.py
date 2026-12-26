@@ -134,20 +134,39 @@ def _down(server, jobs, delay, bound, grace, hard_exit, settle, say=lambda text:
         _stop_all(server, jobs)
         long = suite_stop_jobs.sync_running()
         wait = suite_stop_jobs.sync_bound() if long else 0      # ce qui reste à la commande git en cours, plus une commande de plus : 120 s ordinaire, 1800 s un clone seulement
+        ceiling = time.monotonic() + suite_stop_jobs.SYNC_BOUND_S + grace      # jamais plus, quoi qu'enchaîne le porteur du verrou
         if long:      # une synchronisation : sa commande en cours finit, la sortie de force et le repère portent SA borne ; le nouveau minuteur est armé AVANT que l'ancien soit retiré
-            longer = threading.Timer(delay + wait + grace, forced, (0,))
+            longer = threading.Timer(delay + wait + grace, _forced_sync, (hard_exit, say, grace, ceiling))
             longer.daemon = True
             longer.start()
             timer.cancel()
             if not mark(SERVER['root'], time.time() + wait + grace, 'sync'):      # le premier repère (court) reste : dire la limite, jamais un refus
                 say('  Repère d’arrêt non réécrit : une relance trop tôt peut précéder la fin de la synchronisation.')
         try:
-            settle(jobs(), time.monotonic() + bound, time.monotonic() + wait if long else None)
+            settle(jobs(), time.monotonic() + bound, time.monotonic() + wait if long else None, ceiling=ceiling)
         except Exception:
             pass
     finally:
         unmark(SERVER['root'])
         DONE.set()
+
+
+def _forced_sync(hard_exit, say, grace, ceiling):
+    """La sortie de force d'un arrêt qui attend une synchronisation, à l'échéance estimée (« left + une commande » est une estimation honnête, pas une promesse) : tant que le verrou tient ET qu'une
+    commande git déclarée vit (data_sync.left), un porteur qui enchaîne plusieurs commandes n'est pas coupé au milieu : on rearme jusqu'à sa fin, repère réécrit à la nouvelle date, jamais au-delà du
+    plafond (SYNC_BOUND_S) ; au plafond, avec une commande encore vivante, la sortie vient quand même et le dit."""
+    left, now = suite_stop_jobs.alive(), time.monotonic()
+    if left > 0 and now < ceiling and suite_stop_jobs.sync_running():
+        again = min(left + grace, ceiling - now)
+        timer = threading.Timer(again, _forced_sync, (hard_exit, say, grace, ceiling))
+        timer.daemon = True
+        timer.start()
+        mark(SERVER['root'], time.time() + again, 'sync')
+        return
+    if left > 0 and suite_stop_jobs.sync_running():
+        say('  Plafond de l’attente atteint avec une commande git encore en cours : sortie de force.')
+    unmark(SERVER['root'])
+    hard_exit(0)
 
 
 def finish():
