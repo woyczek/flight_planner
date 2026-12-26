@@ -267,7 +267,7 @@ input[type=range]::-moz-range-thumb {
   gap: 8px
 }
 
-.say > span:last-child {
+.say>span:last-child {
   white-space: nowrap
 }
 
@@ -489,15 +489,53 @@ input[type=range]::-moz-range-thumb {
 
 <script>
 // Type inventé ZZT4 : masses limites et capacité inventées, cohérentes entre elles.
-const T = {oew: 34300, mzfw: 42500, mtow: 49000, mlw: 46500, cap: 9000, paxKg: 100, taxi: 150};
+const T = {
+  oew: 34300,
+  mzfw: 42500,
+  mtow: 49000,
+  mlw: 46500,
+  cap: 9000,
+  paxKg: 100,
+  taxi: 150
+};
 
 // Les états de la maquette : le vol (devis de base), les passagers, l'emport (null = il suit le devis).
 const STATES = {
-  normal: {label: 'Tout va bien', base: 4300, time: '1:28', pax: 40, fuel: null},
-  court: {label: 'Emport sous le devis', base: 4300, time: '1:28', pax: 40, fuel: 3800},
-  passagers: {label: 'Trop de passagers', base: 4300, time: '1:28', pax: 90, fuel: null},
-  lourd: {label: 'Trop de carburant pour la masse', base: 4300, time: '1:28', pax: 70, fuel: 8200},
-  capacite: {label: 'Devis au-dessus de la capacité', base: 9350, time: '3:41', pax: 40, fuel: null}
+  normal: {
+    label: 'Tout va bien',
+    base: 4300,
+    time: '1:28',
+    pax: 40,
+    fuel: null
+  },
+  court: {
+    label: 'Emport sous le devis',
+    base: 4300,
+    time: '1:28',
+    pax: 40,
+    fuel: 3800
+  },
+  passagers: {
+    label: 'Trop de passagers',
+    base: 4300,
+    time: '1:28',
+    pax: 90,
+    fuel: null
+  },
+  lourd: {
+    label: 'Trop de carburant pour la masse',
+    base: 4300,
+    time: '1:28',
+    pax: 70,
+    fuel: 8200
+  },
+  capacite: {
+    label: 'Devis au-dessus de la capacité',
+    base: 9350,
+    time: '3:41',
+    pax: 40,
+    fuel: null
+  }
 };
 
 const $ = id => document.getElementById(id);
@@ -507,7 +545,10 @@ let S;
 // Devis inventé : la base du vol, un peu plus quand on est lourd (ce que fera le vrai calcul).
 const quote = (pax, fuel) => {
   const block = Math.round((S.base + 0.012 * pax * T.paxKg + 0.03 * Math.max(0, (fuel ?? S.base) - S.base)) / 10) * 10;
-  return {block, trip: Math.round(block * 0.74 / 10) * 10};
+  return {
+    block,
+    trip: Math.round(block * 0.74 / 10) * 10
+  };
 };
 
 function draw() {
@@ -525,9 +566,9 @@ function draw() {
   $('sl-pax').classList.toggle('bad', paxBad);
   $('pax').style.setProperty('--p', pax / 92 * 100 + '%');
   $('pax-n').value = pax;
-  $('pax-say').textContent = paxBad
-    ? `Masse sans carburant dépassée de ${fmt(zfw - T.mzfw)} kg : ${Math.floor((T.mzfw - T.oew) / T.paxKg)} passagers au plus.`
-    : `${fmt(pax * T.paxKg)} kg · ${T.paxKg} kg par passager, forfait`;
+  $('pax-say').textContent = paxBad ?
+    `Masse sans carburant dépassée de ${fmt(zfw - T.mzfw)} kg : ${Math.floor((T.mzfw - T.oew) / T.paxKg)} passagers au plus.` :
+    `${fmt(pax * T.paxKg)} kg · ${T.paxKg} kg par passager, forfait`;
 
   // --- curseur de l'emport : rouge quand il est sous le devis, ou quand il fait dépasser une masse ---
   const short = fuel < q.block;
@@ -539,12 +580,12 @@ function draw() {
   const tickAt = Math.min(q.block, T.cap) / T.cap;
   $('tick').style.left = `calc(12px + (100% - 24px) * ${tickAt})`;
   const back = auto ? '' : ' <a href="#" id="back">Revenir au devis</a>';
-  $('fuel-say').innerHTML = overCap ? `Réservoirs pleins : il manque ${fmt(q.block - T.cap)} kg.`
-    : short ? `Sous le devis : il manque ${fmt(q.block - fuel)} kg.${back}`
-    : tow > T.mtow && heavy ? `Masse au décollage dépassée de ${fmt(tow - T.mtow)} kg.${back}`
-    : ldw > T.mlw && heavy ? `Masse à l'atterrissage dépassée de ${fmt(ldw - T.mlw)} kg.${back}`
-    : auto ? `Suit le devis : ${fmt(q.block)} kg.`
-    : `${fmt(fuel - q.block)} kg de plus que le devis.${back}`;
+  $('fuel-say').innerHTML = overCap ? `Réservoirs pleins : il manque ${fmt(q.block - T.cap)} kg.` :
+    short ? `Sous le devis : il manque ${fmt(q.block - fuel)} kg.${back}` :
+    tow > T.mtow && heavy ? `Masse au décollage dépassée de ${fmt(tow - T.mtow)} kg.${back}` :
+    ldw > T.mlw && heavy ? `Masse à l'atterrissage dépassée de ${fmt(ldw - T.mlw)} kg.${back}` :
+    auto ? `Suit le devis : ${fmt(q.block)} kg.` :
+    `${fmt(fuel - q.block)} kg de plus que le devis.${back}`;
   $('back')?.addEventListener('click', e => {
     e.preventDefault();
     S.fuel = null;
@@ -563,7 +604,9 @@ function draw() {
 }
 
 function setState(k) {
-  S = {...STATES[k]};
+  S = {
+    ...STATES[k]
+  };
   $('pax').value = S.pax;
   [...$('states').children].forEach(a => a.toggleAttribute('aria-current', a.dataset.k === k));
   draw();
