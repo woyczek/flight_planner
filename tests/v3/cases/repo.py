@@ -5787,7 +5787,7 @@ def i63(c):
 # goes up. The extraction itself is a commit of its own (:recycle:, no change of behaviour); each owner chooses where to cut. The files already between 1 500 and
 # 3 000 lines of code are listed by name (BIG_OLD) and may not pass 3 000: any other file stays under 1 500.
 CODE_CEILING = {
-    'modules/fuel/module.js': 9671,
+    'modules/fuel/module.js': 9036,
     'frame/app.js': 5800,
     'modules/missions/editor_view.js': 4552,
     'tools/launch.py': 3437,
