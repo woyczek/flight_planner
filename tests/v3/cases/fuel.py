@@ -51,7 +51,7 @@ FUEL = '[data-module="fuel"]'
 
 # The files that hold the rows of the module's table TX: module.js, then the files its rows were moved to as they were (size ceiling I65;
 # module.js spreads them back into TX at the place they were). A case names module.js; the row is read where it now lives.
-FUEL_TX = (F, 'modules/fuel/route_texts.js', PT)
+FUEL_TX = (F, 'modules/fuel/route_texts.js', 'modules/fuel/weather_texts.js', PT)
 
 
 def tx(path, key, lang, **kw):
