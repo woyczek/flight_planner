@@ -2986,8 +2986,10 @@ function renderPlanBody() {
     if (e.target.dataset?.k === 'addpt') {
       e.preventDefault();
       pointAction('addpt');
-    } else if (e.target.dataset?.k === 'rtext' && !e.shiftKey) {
-      e.preventDefault(); // Entrée : la route est validée (sortie du champ, puis normalisée) ; Maj+Entrée : nouvelle ligne
+    } else if ((e.target.dataset?.k === 'rtext' && !e.shiftKey) || ['dep', 'arr', 'altn', 'fl', 'wxdate'].includes(e.target.dataset?.k)) {
+      // Entrée : le champ est validé comme en le quittant (la route normalisée ; Maj+Entrée, une nouvelle ligne) — les terrains, le niveau et la
+      // date n'agissent qu'en sortant (l'utilisateur, 24 déc. 2026 : « Jamais rien « pendant la frappe » !!! En sortant du champ. »)
+      e.preventDefault();
       e.target.blur();
     }
   };
@@ -3047,6 +3049,7 @@ function onPlanInput(e) {
       if (k !== 'altn') S.P.sync(); // SOG-0703 : un autre code — la carte des procédures se vide aussitôt de celles du terrain d'avant
       if (!code) return; // vidé pour chercher : rien n'est écrit tant que le champ a le focus (revertAd l'écrit vide en le quittant)
       if (!S.AD.isPicking()) {
+        if (e.type !== 'change') return; // l'utilisateur, 24 déc. 2026 : « Jamais rien « pendant la frappe » !!! En sortant du champ. »
         // un code de quatre caractères n'entre qu'une fois connu d'aerodb (et si le champ le porte encore) ; un texte de recherche
         // n'écrit rien
         if (S.AD.isCode(code)) S.AD.known(code).then(ok => {
@@ -3113,6 +3116,7 @@ function onPlanInput(e) {
       if (e.type === 'change') renderRinfo();
       break;
     case 'fl': {
+      if (e.type !== 'change') return; // le niveau pris en quittant le champ (ou Entrée), jamais à la frappe (24 déc. 2026)
       const j = EC.judgeMark(e.target, 'fl', e.type, tt, S
         .ctx); // invalide (« abc », vide, 0, FL999) : le champ est marqué, le vol et le devis gardent le dernier niveau valide
       if (!j.ok) return;
@@ -3159,9 +3163,8 @@ function onPlanInput(e) {
       saveSettings();
       break;
     case 'wxdate':
-      setPlanned(whenToIso(v));
-      whenChanged();
-      break;
+      if (e.type === 'change') dateLeft(e.target); // la date prise en quittant le champ (ou Entrée), jamais à la frappe (dateLeft)
+      return;
     case 'wxreal':
       f.weather = {
         ...f.weather,
@@ -4011,9 +4014,20 @@ function setPlanned(iso) {
   const wd = S.body?.querySelector('[data-k="wxdate"]');
   if (wd && wd.value !== local) wd.value = local;
 }
+/** Le champ de la date quitté (`change` ou focusout) : la date posée et écrite une fois, la météo relue aussitôt. Un champ datetime-local dit `change`
+ *  et focusout en passant d'un segment à l'autre (jour, mois…) : il n'est quitté que si, l'évènement passé, le focus est ailleurs (mesuré). */
+function dateLeft(el) {
+  if (el?.dataset?.k === 'wxdate') setTimeout(() => {
+    const iso = whenToIso(el.value);
+    if (!S?.flight || S.flightPending || document.activeElement === el || iso === (S.flight.planned_at ?? null)) return;
+    setPlanned(iso);
+    whenChanged(true);
+    saveFlight();
+  });
+}
 /** La date du vol a changé : la météo des terrains (TAF si la date tombe dans sa validité) et les vents en altitude sont
- *  relus pour cette heure après un court temps calme (plusieurs appuis ou frappes, une lecture). */
-function whenChanged() {
+ *  relus pour cette heure : aussitôt pour le champ quitté (`now`), après un court temps calme pour les boutons (plusieurs appuis, une lecture). */
+function whenChanged(now = false) {
   renderWx();
   clearTimeout(S.whenTimer);
   const s = S;
@@ -4023,7 +4037,7 @@ function whenChanged() {
     if (gone(s)) return;
     if (S.flight.weather?.real) applyRealWind();
     refresh();
-  }, 700);
+  }, now ? 0 : 700);
 }
 /** « Lire la météo des terrains » : bouton occupé (« Lecture… ») pendant les appels, rendu ensuite. */
 async function wxRead(btn) {
@@ -9793,6 +9807,7 @@ export async function mount(el, ctx) {
     S?.AD?.onFocusOut(e);
     S?.RC?.onFocusOut(e);
     revertAd(e.target, hits);
+    dateLeft(e.target); // la date du vol, prise en quittant son champ
   });
   for (const type of ['pointerdown', 'mousedown']) S.body.addEventListener(type, e => {
     S?.ACF?.onPointerDown(e);

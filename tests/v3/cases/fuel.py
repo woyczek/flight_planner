@@ -165,6 +165,7 @@ def f6(c):
     local = c.js("() => { const d = new Date(Date.now() + 36 * 3600e3); d.setSeconds(0, 0); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }")
     want = c.js("(l) => new Date(l).toISOString().slice(0, 19) + 'Z'", local)
     c.page.fill(f'{FUEL} [data-k="wxdate"]', local)
+    c.page.locator(f'{FUEL} [data-k="wxdate"]').blur() # K3004: a field acts on leaving it, never on a keystroke
     r = waited(lambda r: r.get('planned_at') == want, 'a typed date is written as ISO UTC')
     c.eq((r.get('weather') or {}).get('when'), None, 'no weather.when copy: planned_at is the only value', what='weather.when')
     r = waited(lambda r: len(((r.get('quote') or {}).get('legs')) or []) == 4, 'the quote writes its legs (minutes from brake release)')
@@ -772,6 +773,7 @@ def f18(c):
     c.eq(c.js("document.querySelector('[data-module=fuel] select[data-k=\"p-arr-star\"]').value"), '',
          'a STAR of another aerodrome than the route\'s arrival is not chosen', what='STAR select')
     c.page.fill(f'{FUEL} input[data-k="fl"]', '250')                 # an ordinary write
+    c.page.keyboard.press('Tab') # K3004: a field acts on leaving it, never on a keystroke
     d = cf_doc(c, lambda d: (d.get('level') or {}).get('ft') == 25000 and 'dep' in ((d.get('route') or {}).get('procedures') or {}),
                'the next write migrates route.procedures to v2')
     p = d['route']['procedures']
@@ -4223,6 +4225,7 @@ def f133(c):
     c.ok('LFMT' not in c.js(rows), c.js(rows), 'no alternate yet: LFMT not in the weather')
     to_step(c, 0)
     c.page.fill(f'{FUEL} input[data-k="altn"]', 'LFMT')
+    c.page.keyboard.press('Tab') # K3004: a field acts on leaving it, never on a keystroke
     c.until_doc('pilot/ABC/current_flight.json', lambda d: d and (d.get('route') or {}).get('altn') == 'LFMT', 'the alternate written with the flight', timeout=8000)
     c.until(f"(document.querySelector('{FUEL} [data-adline=altn]')?.textContent || '').toLowerCase().includes('lfmt test')", timeout=8000, what='its name under the field')
     to_step(c, 2)
@@ -7626,6 +7629,7 @@ def f240(c):
     st['alts'] = [_alt(1, 'Via UN10', 'LFRS NTS1A LUGEN UN10 NEPIX MEN1A LFML', 370, 270,
                        [_seg('LFRS', 'LUGEN'), _seg('LUGEN', 'NEPIX'), _seg('NEPIX', 'LFML')])]
     c.page.fill(f'{FUEL} input[data-k="fl"]', '270')
+    c.page.keyboard.press('Tab') # K3004: a field acts on leaving it, never on a keystroke
     cf_doc(c, lambda d: (d.get('level') or {}).get('ft') == 27000, 'the level written with the flight')
     to_step(c, 1)
     sent = _compute_now(c, st)
@@ -9299,6 +9303,7 @@ def f273(c):
     type_in(c, 'arr', 'LF999')
     c.until("document.querySelector('[data-module=fuel] .fu-adname[data-adline=arr]').textContent.includes('Helistation Test')",
             what='the name line names the helipad')
+    c.page.locator(f'{FUEL} input[data-k="arr"]').blur() # K3004: a field acts on leaving it, never on a keystroke
     cf_doc(c, lambda d: d['route'].get('arr') == 'LF999', 'the flight\'s arrival is the helipad')
 
 
@@ -19305,8 +19310,8 @@ def k2598(c):
     cf_doc(c, lambda d: (d.get('wind') or {}).get('speedKt') == 30, 'the wind 134° 30 kt written')
     # the aerodrome
     c.page.fill(f'{FUEL} input[data-k="dep"]', 'ZZZZ')
-    c.until("document.querySelector('[data-module=fuel] input[data-k=dep]')?.getAttribute('aria-invalid') === 'true'", timeout=10000, what='the unknown departure marks its field')
-    c.js("document.querySelector('[data-module=fuel] input[data-k=dep]').blur()")
+    c.js("document.querySelector('[data-module=fuel] input[data-k=dep]').blur()")   # judged on leaving the field, never on a keystroke (K3004)
+    c.until("document.querySelector('[data-module=fuel] input[data-k=dep]')?.getAttribute('aria-invalid') === 'true'", timeout=10000, what='the unknown departure, left, marks its field')
     c.wait(800)
     c.eq(k8_flight(c)['route']['dep'], 'LFXC', 'the unknown departure ZZZZ is not written: the flight keeps LFXC (red before: ZZZZ written)', what='dep')
     notes = ' | '.join(norm(n) for n in c.note_log())
@@ -19493,3 +19498,122 @@ def k2694(c):
     c.until("!!document.querySelector('.f-modal [data-ok]')", what='a flight with a route: the question first')
     c.tap('.f-modal [data-ok]')
     c.until_doc('pilot/ABC/current_flight.json', lambda d: d and not d['route'].get('dep') and not d.get('fpl'), '« Nouveau vol » empties the reason', timeout=10000)
+
+# K3004: a field of the Flight step acts on LEAVING it (change) or on Enter, never on a keystroke (the user, 24 Dec 2026: « Jamais rien « pendant la
+# frappe » !!! En sortant du champ. »). The spy: the writes of the flight in the device's store, the frame's weather store asked (its METAR), the
+# quote's line redrawn (a MutationObserver on the result bar)
+_K3004_SPY = """(() => { const W = window.__k3004 = { puts: 0, pilot: 0, metar: 0, res: 0 }, P = /current_flight\\.json$/;
+  const put = IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put = function (...a) { if (P.test(String(a[1] ?? a[0]?.path ?? ''))) W.puts++; return put.apply(this, a) };
+  // the writes of the pilot's gestures (SOG-0282: a recalculation is `put(…, { recalc: true })`, the quote computed after the change)
+  let real; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => real, set: v => {
+    real = v && Object.assign(Object.create(Object.getPrototypeOf(v)), v, { adapter: (...a) => { const ad = v.adapter(...a);
+      if (!ad || typeof ad.put !== 'function') return ad;
+      const put = ad.put;
+      ad.put = (path, value, opts) => { if (P.test(String(path)) && !(opts && opts.recalc === true)) W.pilot++; return put.call(ad, path, value, opts) };
+      return ad } }) } });
+  W.watch = () => { const r = document.querySelector('[data-module=fuel] [data-block=result] [data-res]');
+    if (r && !W.obs) { W.obs = new MutationObserver(() => { W.res++ }); W.obs.observe(r, { childList: true, subtree: true, characterData: true }) } return !!r };
+  W.zero = () => { W.puts = 0; W.pilot = 0; W.metar = 0; W.res = 0; return true } })()"""
+_K3004_STORE = """export * from '/frame/lib/weather_store.js?v=real';
+import { weatherStore as real } from '/frame/lib/weather_store.js?v=real';
+export function weatherStore(o) {
+  const w = real(o);
+  return { ...w, metar: async (...a) => { window.__k3004.metar++; return w.metar(...a) } };
+}
+"""
+_K3004_ADS = [{'icao': 'LFXC', 'name': 'XC TEST', 'lat': 46.40, 'lon': -0.70, 'elev': 300}, {'icao': 'LFXD', 'name': 'XD TEST', 'lat': 45.60, 'lon': 0.40, 'elev': 300}]
+
+
+@case('K3004', 'The Flight step acts on leaving a field, never on a keystroke: the arrival typed letter by letter, the level digit by digit and the date '
+      'segment by segment write nothing, compute nothing and read no weather until the field is left — then ONE write each (the date: one weather '
+      'read, no timer); a choice in the list of aerodromes is written at once; a code the base does not know, left, never enters the flight (the last valid one stays)', 'F',
+      tags=('fuel',), designs=('standard',), screens=True, langs4=False,
+      rule='The user, 24 Dec 2026: « Jamais rien « pendant la frappe » !!! En sortant du champ. »; the ergonomist: no request, no write, no calculation '
+           'on an input event, a rest delay is not compliance. Invented aerodromes LFXC, LFXD, XQZZ; F-GXXX')
+def k3004(c):
+    import re as _re
+    c.context.route(_re.compile(r'/frame/lib/weather_store\.js\?v=0$'),
+                    lambda r: r.fulfill(status=200, content_type='text/javascript', body=_K3004_STORE))
+    c.page.add_init_script(_K3004_SPY)
+    route_metar(c, {'LFXC': (240, 8), 'LFXD': (250, 10)})   # the METAR known: the procedures card never asks a read of its own (wantWind)
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft'] = {'type': 'FA50', 'registration': 'F-GXXX', 'sheetId': '', 'name': 'FA50'}
+            d[1]['route'] = {'text': 'LFXC', 'dep': 'LFXC', 'arr': '', 'altn': '', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}]}
+            d[1]['level'] = {'ft': 5500}
+            d[1]['planned_at'] = '2027-01-15T10:00:00Z'
+            d[1].pop('profile', None)
+            d[1].pop('quote', None)
+    c.open('fuel', docs=docs, aero_extra={'aerodromes': _K3004_ADS, 'cells': {'45': [[-1, 1]], '46': [[-1, 1]]}})
+    c.settle()
+    to_step(c, 0)
+    c.until("() => window.__k3004.watch()", timeout=8000, what='the result bar')
+    c.wait(3000)   # the opening's reads and writes done
+    doc = lambda: c.js("async () => (await FrameData.adapter({ id: 'fuel', writes: ['pilot/'] }).get('pilot/ABC/current_flight.json')) || {}")
+    spy = lambda: c.js("() => ({ puts: window.__k3004.puts, pilot: window.__k3004.pilot, metar: window.__k3004.metar, res: window.__k3004.res })")
+    def typed(k, keys, clear=True):
+        sel = f'{FUEL} input[data-k="{k}"]'
+        c.js(f"document.querySelector('{sel}').scrollIntoView({{block: 'center'}})")
+        c.page.click(sel, position={'x': 12, 'y': 10})   # a click on its first words (a date field: its first segment, never the calendar)
+        if clear:
+            c.page.keyboard.press('Control+A')
+            c.page.keyboard.press('Delete')
+        c.wait(300)
+        c.eq(c.js("() => document.activeElement?.dataset?.k || ''"), k, f'{k}: the field has the focus before typing', what=f'{k} focus')
+        c.js("() => window.__k3004.zero()")
+        for ch in keys:
+            c.page.keyboard.press(ch)
+            c.wait(250)
+        c.wait(1800)   # longer than any rest delay of the screen (700 ms, 1 200 ms)
+        return spy()
+    def left(blur=False):
+        c.js("() => window.__k3004.zero()")
+        if blur:   # a date field takes Tab for its own segments (day, month…): it is left by a blur, as a tap elsewhere does
+            c.js("() => document.activeElement.blur()")
+        else:
+            c.page.keyboard.press('Tab')
+        c.wait(2500)
+        return spy()
+    # (1) the arrival, letter by letter: nothing before leaving; one write after, with LFXD
+    got = typed('arr', ['L', 'F', 'X', 'D'])
+    c.eq([got['puts'], got['res']], [0, 0], 'LFXD typed in Arrivée: no write, the quote not redrawn while the field has the focus (red before: written)', what='arr typing')
+    got = left()
+    c.eq(got['pilot'], 1, 'Arrivée left: exactly one write of the gesture (the quote\'s recalculation after it aside)', what='arr left')
+    c.eq((doc().get('route') or {}).get('arr'), 'LFXD', 'the arrival written', what='arr written')
+    # (2) the level, digit by digit: nothing before leaving; one write after, with the arrival and the level
+    got = typed('fl', ['7', '0'])
+    c.eq([got['puts'], got['res']], [0, 0], 'FL070 typed: no write, the quote not recomputed (red before: written at each digit)', what='fl typing')
+    got = left()
+    c.eq(got['pilot'], 1, 'Niveau left: exactly one write of the gesture', what='fl left')
+    f = doc()
+    c.eq([(f.get('route') or {}).get('arr'), (f.get('level') or {}).get('ft')], ['LFXD', 7000], 'the arrival and the level set', what='fl written')
+    # (2b) Enter validates the level as leaving the field does
+    typed('fl', ['8', '0'])
+    c.js("() => window.__k3004.zero()")
+    c.page.keyboard.press('Enter')
+    c.wait(2500)
+    c.eq([spy()['pilot'], (doc().get('level') or {}).get('ft')], [1, 8000], 'FL080 and Enter: one write, the level set', what='fl enter')
+    # (3) the date, segment by segment: no weather read and no write before leaving; one read and one write after, no timer
+    c.wait(4000)   # the level's own consequences done (its recalculation, the weather of the new level)
+    was = doc().get('planned_at')
+    got = typed('wxdate', ['1', '2'], clear=False)
+    c.eq([got['puts'], got['metar']], [0, 0], 'the date typed: no weather read, no write (red before: read after 700 ms of rest, and written)', what='date typing')
+    got = left(blur=True)
+    c.eq([got['pilot'], got['metar']], [1, 1], 'the date left: one write, one weather read', what='date left')
+    c.ok(doc().get('planned_at') != was, was, 'the new date written', what='date written')
+    # (4) a choice in the list under Dégagement is a choice, not a keystroke: written at once, before leaving
+    typed('altn', ['L', 'F', 'X', 'C'])
+    c.js("() => window.__k3004.zero()")
+    c.page.keyboard.press('ArrowDown')
+    c.page.keyboard.press('Enter')
+    c.wait(1500)
+    altn = (doc().get('route') or {}).get('altn')
+    c.ok(spy()['pilot'] >= 1 and altn == 'LFXC', [spy(), altn], 'a choice in the list: written at once, the field still focused', what='pick')
+    # (5) a code the base does not know, left: it never enters the flight (revertAd, 5cd2effdd3, the ergonomist 23 Dec 2026), the field marked
+    typed('altn', ['X', 'Q', 'Z', 'Z'])
+    left()
+    mark = c.js(f"() => document.querySelector('{FUEL} input[data-k=\"altn\"]')?.getAttribute('aria-invalid')")
+    c.eq([(doc().get('route') or {}).get('altn'), mark], ['LFXC', 'true'], 'XQZZ left: not written, LFXC stays, the field marked', what='unknown left')
+    c.check_errors()

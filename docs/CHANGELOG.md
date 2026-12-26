@@ -528,6 +528,7 @@ frame are calibrated automatically. This is still an alpha: some gaps are known 
 - Add a pure shared native-HTML coding family for SID, STAR and RNP/ILS source segments, with explicit rowspan ownership, same-edition GEN datum/unit evidence, complete source hashes and bounded partial refusals. Retained Estonian-package replay yields 75 route/transition facts across five AD originals; no AeroDB registration or active installation. Park remaining VAC interpretation questions as technical debt.
 
 ### V3
+- Fuel, Flight step: the departure, arrival, alternate, level and date fields act only on leaving the field or on Enter, never while typing; the date no longer waits 700 ms of rest (K3004).
 - Installation tutorial, four languages: « Going further » names the eight sites the aircraft-types script may reach, checked against its --hosts table (K3009).
 - Fuel: a case proves that the base block follows a usual aerodrome changed in another tab, through the frame-identity event (K3008).
 - Installation tutorial, steps 9, 10 and 16 in four languages: the preparation starts with « Prepare a flight », and the Fuel block says « Aeronautical base being built… » (K3006).
