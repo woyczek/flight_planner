@@ -26265,18 +26265,22 @@ def k3252(c):
     c.until('!!window.__ctx', timeout=15000, what='the module and its ctx')
     c.wait(500)
     c.js('() => window.__ctx.launcherStopping(true)')
+    c.js("() => { window.__lapsed = []; addEventListener('frame-launcher', e => window.__lapsed.push(JSON.stringify(e.detail))) }")
     c.page.clock.run_for(29000)
     c.eq(c.js(LAUNCHER_NOTES), [], 'nothing before 30 s', what='before')
+    c.eq(c.js('() => window.__lapsed'), [], 'and no event before 30 s', what='no event before')
     c.page.clock.run_for(2000)
     want = json.dumps(norm(_STOP_FAILED[lang]))
     c.until(f"[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes({want}))", timeout=10000, what='the note: the suite did not stop')
     c.eq(c.js('() => window.__ctx.launcherStopped()'), False, 'disarmed', what='disarmed')
+    c.eq(c.js('() => window.__lapsed'), ['{"state":"up","stopped":false,"lapsed":true}'], 'the page is told once, by frame-launcher { state: up, stopped: false, lapsed: true } (the Settings clear « The suite is stopping… » on it)', what='event')
     # disarmed by hand, nothing is said
     c.js("() => document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
     c.js('() => window.__ctx.launcherStopping(true)')
     c.js('() => window.__ctx.launcherStopping(false)')
     c.page.clock.run_for(40000)
     c.eq(c.js(LAUNCHER_NOTES), [], 'a stop given up by hand says nothing', what='by hand')
+    c.eq(len(c.js('() => window.__lapsed')), 1, 'and no second event (the one of the lapse only)', what='no second event')
     c.check_errors()
 
 

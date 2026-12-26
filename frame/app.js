@@ -1608,16 +1608,17 @@
       launcherWatch = 0;
     }
   };
-  /** L'état du lanceur dit à la page : l'événement `frame-launcher` { state, stopped }, le bloc d'état, le bouton. */
-  function announceLauncher() {
+  /** L'état du lanceur dit à la page : l'événement `frame-launcher` { state, stopped[, lapsed] }, le bloc d'état, le bouton. `lapsed: true` : l'armement d'un arrêt voulu est tombé après 30 s, le lanceur répond
+   *  toujours (Réglages éteint alors « La suite s'arrête… » et rallume son bouton, sans minuteur à lui). */
+  function announceLauncher(extra) {
     window.dispatchEvent(new CustomEvent('frame-launcher', {
       detail: {
         state: launcherState(),
-        stopped: launcherStopped()
+        stopped: launcherStopped(),
+        ...extra
       }
     }));
-    if (lastStatus) paintSync(lastStatus);
-    else paintStatus();
+    lastStatus ? paintSync(lastStatus) : paintStatus();
   }
   const stopWanted = FrameLauncherStop.create({ // frame/lib/launcher_stop.js
       isDown: () => launcherDown,
@@ -1625,7 +1626,7 @@
       watch: watchLauncher,
       announce: announceLauncher,
       lapsed: () => notify(t(T.need.notStopped), 'warn', {
-        key: 'launcher-stop'
+        key: 'launcher-stop' // la voix de l'échec ; l'événement { lapsed: true } (launcher_stop.js) ne fait qu'avertir la page
       })
     }),
     launcherStopped = stopWanted.stopped, // vrai quand l'arrêt est voulu dans cet onglet ET que le lanceur ne répond plus

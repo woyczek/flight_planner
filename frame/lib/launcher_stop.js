@@ -2,7 +2,7 @@
  * « arrêté » dans cet onglet, une seule voix (la phrase de Réglages). Script classique : window.FrameLauncherStop, chargé avant app.js.
  *
  * create({ isDown, dismissNote, watch, announce, lapsed }) → { stopping(on), stopped(), armed(), cleared() } ; isDown() : le cadre croit-il le lanceur parti ; dismissNote(clé) ; watch : { start(), stop() }
- * la veille de 8 s du cadre ; announce() : redit l'état (l'événement `frame-launcher`, le bloc d'état, le bouton) ; lapsed() : l'armement tombe après 30 s parce que le lanceur répond toujours (jamais en silence : le cadre le dit).
+ * la veille de 8 s du cadre ; announce([extra]) : redit l'état (l'événement `frame-launcher`, le bloc d'état, le bouton ; `extra` rejoint le détail de l'événement) ; lapsed() : l'armement tombe après 30 s parce que le lanceur répond toujours (jamais en silence : le cadre le dit).
  *   stopping(on = true) arme (avec false : désarme) ; stopped() : armé ET lanceur parti ; armed() : armé ; cleared() : le lanceur répond de nouveau, l'armement tombe.
  * L'armement tombe aussi au désarmement et après 30 s si le lanceur n'a pas cessé de répondre ; un rechargement de la page l'efface. Armé, la veille de 8 s est coupée. */
 (() => {
@@ -27,6 +27,9 @@
         if (isDown() || !armed) return;
         armed = false; // le lanceur répond toujours : l'ordre n'a pas abouti, l'armement tombe, et c'est dit
         lapsed();
+        announce({
+          lapsed: true
+        }); // la page aussi : frame-launcher { state: 'up', stopped: false, lapsed: true } (Réglages éteint « La suite s'arrête… »)
       };
     return {
       armed: () => armed,
