@@ -28,6 +28,19 @@ TIMEOUT = 120
 SHA = re.compile(r'^[0-9a-f]{40}$')  # la cible montrée par « Vérifier », renvoyée par « Mettre à jour »
 
 
+BUSY = {'ok': False, 'done': False, 'reason': 'busy',
+        'message': 'un travail du module Données ou une synchronisation est en cours : réessayez quand il est fini'}
+
+
+def target(a):
+    """La cible renvoyée par « Mettre à jour » ({ target } : le sha que « Vérifier » a montré) : '' sans elle, None si elle
+    n'est pas un sha de 40 caractères hexadécimaux (→ 400)."""
+    t = a.get('target', '') if isinstance(a, dict) else ''
+    if t == '':
+        return ''
+    return t if isinstance(t, str) and SHA.match(t) else None
+
+
 def _git(root, *args):
     """(code, sortie) de git dans le dossier de la suite ; jamais d'invite."""
     return data_sync.git(root, *args)

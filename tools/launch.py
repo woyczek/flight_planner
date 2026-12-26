@@ -38,6 +38,7 @@ import data_carry  # reprendre les données d'une ancienne installation (copie d
 import data_root  # où est le dossier des données : UNE fonction (B7), --data est la seule surcharge
 import instance_mark  # le repère .defa_instance de l'installation lancée (sorti du lanceur pour son plafond)
 import device_forget  # « cet appareil s'oublie » : la route forget-me (sortie du lanceur pour son plafond)
+import suite_stop  # « Arrêter la suite » : ce qui tourne (GET) et l'arrêt confirmé (POST), du poste seulement, sans terminal
 import device_access  # appareils appairés, réseau local et relais : un code, une liste, une révocation (R-C2)
 import vfr_import  # compilation VFR des cartes VAC (tools/report-vfr) importée dans sia/vfr/ du dépôt des données
 import console_log
@@ -1085,6 +1086,11 @@ class Setup(http.server.SimpleHTTPRequestHandler):
     def _post_forget_me(self, path, body):      # « Tout réinitialiser sur cet appareil » : l'appareil de la requête s'oublie, reconnu par son seul cookie (tools/device_forget.py)
         return device_forget.forget_me(self, say)
 
+    @route('GET', '/__setup/stop', public='poste')
+    @route('POST', '/__setup/stop', public='poste', body=64, obj=True)
+    def _stop(self, path, body=None):      # « Arrêter la suite » : le GET dit ce qui tourne, le POST { "confirm": true } exactement l'arrête (tools/suite_stop.py)
+        return suite_stop.route(self, body, say, lambda: suite_stop.info(Setup.port, ROOT, REGEN.running() if REGEN is not None else None, LAN['servers'], RELAY.on))
+
     @route('POST', '/__setup/charts-verdict', public='poste', body=64 * 1024)
     def _post_charts_verdict(self, path, body):      # canal des gestes atomiques (un verdict, un calage à la main) : jamais derrière un travail, jamais git ni PDF (tools/atomic_gestures.py)
         import atomic_gestures
@@ -1182,7 +1188,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         ch = str(a.get('channel') or '') if isinstance(a, dict) else ''
         if ch not in suite_update.CHANNELS:
             return self._json({'ok': False, 'reason': 'unknown-channel', 'message': 'canal inconnu'}, 400)
-        want = update_target(a)
+        want = suite_update.target(a)
         if want is None:
             return self._json({'ok': False, 'reason': 'bad-target', 'message': 'cible illisible'}, 400)
         r = update_suite(ch, want)
@@ -4318,19 +4324,6 @@ def sync_gesture(a):
     return job.get('state') != 'running' and not data_sync.building(DATA)
 
 
-UPDATE_BUSY = {'ok': False, 'done': False, 'reason': 'busy',
-               'message': 'un travail du module Données ou une synchronisation est en cours : réessayez quand il est fini'}
-
-
-def update_target(a):
-    """La cible renvoyée par « Mettre à jour » ({ target } : le sha que « Vérifier » a montré) : '' sans elle, None si elle
-    n'est pas un sha de 40 caractères hexadécimaux (→ 400)."""
-    t = a.get('target', '') if isinstance(a, dict) else ''
-    if t == '':
-        return ''
-    return t if isinstance(t, str) and suite_update.SHA.match(t) else None
-
-
 @data_sync.journaled('Mise à jour de la suite en échec', data_first=False)
 def update_suite(channel, want=''):
     """« Mettre à jour » (POST /__setup/update) : refusé (reason 'busy') pendant un travail du module Données ou une
@@ -4347,10 +4340,10 @@ def update_suite(channel, want=''):
         return {**p, 'done': False}
     jobs = regen()
     if not jobs.hold('updating'):
-        return dict(UPDATE_BUSY)
+        return dict(suite_update.BUSY)
     try:
         if not SYNC_LOCK.acquire(blocking=False):
-            return dict(UPDATE_BUSY)
+            return dict(suite_update.BUSY)
         try:
             return suite_update.apply(ROOT, channel, fetch=False, want=want)
         finally:
@@ -4618,6 +4611,7 @@ def main():
         say("  Base des types d'aéronefs absente : la compléter dans Paramètres › Maintenance › Références et dépendances.")
     handler = lambda *x, **k: Setup(*x, directory=ROOT, **k)
     srv = Server(('127.0.0.1', port), handler)
+    suite_stop.bind(srv)      # le serveur que « Arrêter la suite » arrête
     try:  # localhost rapide (IPv6 locale), seulement si la machine la propose et que le port y est libre
         srv6 = Server6(('::1', port), handler)
         threading.Thread(target=srv6.serve_forever, daemon=True).start()

@@ -6208,7 +6208,7 @@ def _obj_posts_missing(src):
 
 
 OBJECT_POSTS = ('adopt', 'aero-fetch', 'aircraft-db', 'aircraft-publish', 'clone', 'defa-site', 'lan', 'relax', 'secrets', 'site-allow', 'site-remove', 'sync-remote', 'vfr-import')
-OBJECT_POSTS_HANDED_ON = ('carry',)      # declared `obj=True` too, but its handler hands the body to tools/data_carry.answer, which tests it: the scan of the guard does not find it (26 Dec 2026, SOG-0978)
+OBJECT_POSTS_HANDED_ON = ('carry', 'stop')      # declared `obj=True` too, but the scan of the guard does not find their handler: `carry` hands the body to tools/data_carry.answer, which tests it (SOG-0978); `stop` does not read it at all, the route only refuses a body that is not an object (26 Dec 2026)
 
 
 @case('K2580', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, item 12): a JSON body that is not an object (`[]`, `null`, `1`, `"x"`) on the 14 routes of the workstation that read an object is refused 400 `{ ok: false, code: \'invalid\', message }` by do_POST — no exception out of the handler, nothing executed, the tree of files unchanged',
@@ -6224,7 +6224,7 @@ def k2578(c):
             before = sorted(str(p.relative_to(td)) for p in Path(td).rglob('*'))
             got = {}
             for name in OBJECT_POSTS + OBJECT_POSTS_HANDED_ON:
-                for body in (b'[]', b'null', b'1', b'"x"', b'[' * 60000):      # the last: nested so deep that json.loads raises RecursionError
+                for body in (b'[]', b'null', b'1', b'"x"', b'[' * (40 if name == 'stop' else 60000)):      # the last: nested so deep that json.loads raises RecursionError
                     try:
                         st, out = _caps_request(L, 'POST', f'/__setup/{name}', body)
                     except Exception as e:      # an exception out of the handler: the defect of the audit

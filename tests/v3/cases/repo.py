@@ -2113,7 +2113,7 @@ def i25(c):
     L = importlib.import_module('launch')
     c.eq((L.ROUTES[('GET', '/__setup/update')][1:], L.ROUTES[('POST', '/__setup/update')][1:]), (('poste', False), ('poste', False)),
          'the update routes: this workstation only', what='routes')
-    c.eq([L.update_target(x) for x in ({}, {'target': 'a' * 40}, {'target': 'A' * 40}, {'target': 'a' * 39}, {'target': 1}, {'target': '../x'})],
+    c.eq([L.suite_update.target(x) for x in ({}, {'target': 'a' * 40}, {'target': 'A' * 40}, {'target': 'a' * 39}, {'target': 1}, {'target': '../x'})],
          ['', 'a' * 40, None, None, None, None], 'the target sent back: none, or a sha of 40 lowercase hex digits (else 400)', what='target check')
     src = (c.root / 'tools' / 'suite_update.py').read_text(encoding='utf-8')
     c.ok('DATA' not in src and 'data/' not in src.split('"""', 2)[2], '', 'the module never names the data repository')
@@ -9222,3 +9222,148 @@ def k3212(c):
         shutil.rmtree(tmp, ignore_errors=True)
     src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
     c.ok('or data_carry.page_path(self._data_file((\'\',)))' in src, '', 'end_headers asks it', what='asked')
+
+
+@case('K3213', '« Arrêter la suite » (tools/suite_stop.py, the ergonomist 25 Dec 2026): GET /__setup/stop says what runs (port, form, the job by kind and age only, the local network and the relay open or not); POST /__setup/stop stops the launcher\'s interface server '
+      'ONLY for the body { "confirm": true } exactly (no other field, no other form, no repeated key) and ONLY from the workstation (a paired device of the local network or of the relay gets 403 and nothing stops); the answer leaves before the server stops; '
+      'a process that outlives the grace period exits by force; the console line carries the time and no address; both routes are declared poste-only in the table, the server is bound in main(), the module ships in the package',
+      'K', tags=('launcher',), static=True,
+      rule='the ergonomist 25 Dec 2026: one mechanism, workstation only, the screen says what runs, confirmation by a closed body. Red before: no tools/suite_stop.py, no /__setup/stop route')
+def k3213(c):
+    import importlib
+    import json
+    import os
+    import shutil
+    import sys as _sys
+    import tempfile
+    import threading
+    from unittest import mock
+    _sys.path.insert(0, str(c.root / 'tools'))
+    ss = importlib.import_module('suite_stop')
+    L = importlib.import_module('launch')
+
+    class H:
+        def __init__(self, relay=False, lan=False):
+            self.relay, self.lan, self.out, self.close_connection, self.command = relay, lan, [], False, 'GET'
+
+        def _relay(self):
+            return self.relay
+
+        def _lan(self):
+            return self.lan
+
+        def _json(self, obj, code=200):
+            self.out.append((code, obj))
+
+    class Srv:
+        def __init__(self):
+            self.n = 0
+            self.done = threading.Event()
+
+        def shutdown(self):
+            self.n += 1
+            self.done.set()
+
+    tmp = tempfile.mkdtemp(prefix='k3213_')
+    try:
+        # what runs: the form comes from the marker, the job is reduced to kind and age
+        root = os.path.join(tmp, 'suite')
+        os.makedirs(root)
+        c.eq(ss.form(root), 'zip', 'no marker: the ZIP form', what='zip')
+        open(os.path.join(root, 'installed.txt'), 'w').write('deb\n')
+        c.eq(ss.form(root), 'deb', 'the marker word', what='deb')
+        open(os.path.join(root, 'installed.txt'), 'w').write('somewhere else\n')
+        c.eq(ss.form(root), 'zip', 'a marker that is not a known word is read as the ZIP form here (the launcher itself refuses it at its own gate)', what='bad mark')
+        job = {'id': 'j1', 'set': 'data', 'verb': 'base-build', 'args': {'zones': ['LF']}, 'started': 1, 'age': 42, 'step': 'x', 'path': 'C:\\secret'}
+        c.eq(ss.job(job), {'set': 'data', 'verb': 'base-build', 'age': 42}, 'the job is said by kind and age, never by arguments or path', what='job')
+        c.eq(ss.job(None), None, 'no job: nothing', what='no job')
+        c.eq(ss.info(8000, root, None, [], False), {'ok': True, 'port': 8000, 'form': 'zip', 'job': None, 'lan': False, 'relay': False}, 'the answer, nothing else', what='info')
+        c.eq(ss.info(8001, root, job, [object()], True)['lan'] is True and ss.info(8001, root, job, [object()], True)['relay'] is True, True, 'local network and relay open are said', what='open')
+        # who may ask
+        now = ss.info(8000, root, None, [], False)
+
+        def said_never(*x):
+            raise AssertionError(x)
+        for kind, h in (('workstation', H()), ('lan', H(lan=True)), ('relay', H(relay=True))):
+            ss.route(h, None, said_never, lambda: now)
+            c.eq(h.out, [(200, now)] if kind == 'workstation' else [(403, {'ok': False, 'code': 'poste'})], f'GET from {kind}', what=f'get {kind}')
+        # the stop: only a closed body, only from the workstation
+        srv = Srv()
+        ss.bind(srv)
+        said, exits = [], []
+        bad = [b'', b'{}', b'{"confirm": false}', b'{"confirm": 1}', b'{"confirm": "true"}', b'{"confirm": true, "x": 1}', b'[true]', b'null', b'{"confirm": true, "confirm": true}', b'not json', b'\xff\xfe']
+        for body in bad:
+            h = H()
+            ss.stop(h, body, said.append, hard_exit=exits.append, delay=0, grace=0)
+            c.eq(h.out, [(400, {'ok': False, 'code': 'confirm'})], f'refused: {body[:30]!r}', what='bad ' + repr(body[:20]))
+        for kind in ('lan', 'relay'):
+            h = H(lan=kind == 'lan', relay=kind == 'relay')
+            ss.stop(h, b'{"confirm": true}', said.append, hard_exit=exits.append, delay=0, grace=0)
+            c.eq(h.out, [(403, {'ok': False, 'code': 'poste'})], f'a confirmed body from the {kind} stops nothing', what='stop ' + kind)
+        c.ok(srv.n == 0 and not exits and not said, [srv.n, exits, said], 'none of the refusals stopped, said or exited anything', what='nothing')
+        h = H()
+        h.command = 'POST'
+        ss.route(h, b'{}', said.append, now)
+        c.eq(h.out, [(400, {'ok': False, 'code': 'confirm'})], 'POST through the one handler is the stop route, not the status', what='route post')
+        def boom():
+            raise RuntimeError('the jobs lock is held, a key is missing')
+        h = H()
+        h.command = 'GET'
+        try:
+            ss.route(h, None, said_never, boom)
+        except RuntimeError:
+            h.out = ['raised']
+        c.eq(h.out, ['raised'], 'the GET reads the state of the jobs and may fail with it', what='get boom')
+        h = H()
+        h.command = 'POST'
+        before = srv.n
+        with mock.patch.object(ss.os, '_exit', lambda code: None):      # the real forced exit would end the test run
+            ss.route(h, b'{"confirm": true}', said.append, boom)
+        c.eq(h.out, [(200, {'ok': True})], 'C1: a confirmed POST never reads the state of the jobs: it stops even when that read would raise', what='post boom')
+        c.ok(srv.done.wait(5), '', 'and the server was asked to stop', what='post boom shutdown')
+        for _ in range(100):
+            if srv.n > before:
+                break
+            threading.Event().wait(0.05)
+        c.eq(srv.n, before + 1, 'once', what='post boom once')
+        # C2: the forced exit is armed BEFORE the shutdown: a shutdown that never returns does not prevent it
+        class Stuck:
+            def __init__(self):
+                self.entered = threading.Event()
+                self.release = threading.Event()
+
+            def shutdown(self):
+                self.entered.set()
+                self.release.wait(10)
+        stuck, forced = Stuck(), []
+        ev = threading.Event()
+        ss._down.__globals__['threading'].Thread(target=ss._down, args=(stuck, 0.01, 0.05, lambda code: (forced.append(code), ev.set())), daemon=True).start()
+        c.ok(stuck.entered.wait(5), '', 'the shutdown was entered and does not return', what='stuck entered')
+        c.ok(ev.wait(5) and forced == [0], forced, 'C2: the forced exit came anyway, after the grace period', what='forced')
+        stuck.release.set()
+        ss.bind(None)
+        h = H()
+        ss.stop(h, b'{"confirm": true}', said.append, hard_exit=exits.append, delay=0, grace=0)
+        c.eq(h.out, [(409, {'ok': False, 'code': 'unbound'})], 'no bound server: said, not silently ignored', what='unbound')
+        ss.bind(srv)
+        h = H()
+        ss.stop(h, b'{"confirm": true}', said.append, hard_exit=exits.append, delay=0, grace=0.05)
+        c.eq(h.out, [(200, {'ok': True})], 'confirmed from the workstation: the answer is given', what='ok')
+        c.ok(h.close_connection is True, '', 'the connection is closed after the answer', what='close')
+        c.ok(srv.done.wait(5), '', 'the server was asked to stop', what='shutdown')
+        for _ in range(100):
+            if exits:
+                break
+            threading.Event().wait(0.05)
+        c.eq((srv.n, exits), (2, [0]), 'one shutdown per confirmed stop (this is the second), then the forced exit (code 0) after the grace period', what='once')
+        c.ok(len(said) == 2 and all('Arrêt demandé' in x and '/' not in x and '\\' not in x for x in said), said, 'one console line per confirmed stop: the time, no address, no path', what='say')
+    finally:
+        ss.bind(None)
+        shutil.rmtree(tmp, ignore_errors=True)
+    c.eq(L.ROUTES[('GET', '/__setup/stop')][0], L.ROUTES[('POST', '/__setup/stop')][0], 'one handler for both verbs (suite_stop.route tells them apart)', what='one handler')
+    for m in ('GET', 'POST'):
+        c.eq(L.ROUTES.get((m, '/__setup/stop'))[1:], ('poste', False), f'{m} /__setup/stop is declared poste-only, not open to the relay', what=f'route {m}')
+    c.ok(('POST', '/__setup/stop') in {(m, p) for m, p in L.ROUTES if p in L.ROUTE_OBJ} and L.ROUTE_BODY.get('/__setup/stop', 10 ** 9) <= 64, [L.ROUTE_BODY.get('/__setup/stop')], 'the POST body must be an object and is capped at 64 bytes before it is read', what='caps')
+    main = json.dumps(c.root.joinpath('tools', 'launch.py').read_text(encoding='utf-8'))
+    c.ok('suite_stop.bind(srv)' in main, '', 'main() binds the interface server', what='bound')
+    c.ok("suite_stop.py" in c.root.joinpath('tools', 'publish_dist.py').read_text(encoding='utf-8'), '', 'the module ships in the package', what='ships')
