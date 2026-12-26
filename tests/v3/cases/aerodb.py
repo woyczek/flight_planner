@@ -38885,7 +38885,7 @@ def _k3069(c):
             L.DATA, L.regen, L.TRIAL_DATA = old_data, old_regen, old_trial
     c.eq(trial, [[(200, {'ok': True, 'state': 'refused'})] * 2, 0], 'W1: a launcher started with --data answers `refused` and starts NOTHING (the flag is set by main(), the page sends no value)', what='trial launcher')
     src = (ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8')
-    c.ok(re.search(r"if a\.data:[^\n]*\n\s+DATA = os\.path\.abspath\(a\.data\)\n\s+TRIAL_DATA = True", src) and src.count('TRIAL_DATA = True') == 1, 'TRIAL_DATA', 'the flag is set in ONE place, by main(), from --data (never from a request)')
+    c.ok(re.search(r"if a\.data:[^\n]*\n\s+DATA = data_root\.resolve\(ROOT, a\.data\)\n\s+TRIAL_DATA = True", src) and src.count('TRIAL_DATA = True') == 1, 'TRIAL_DATA', 'the flag is set in ONE place, by main(), from --data (never from a request)')
     sent[:] = sent[:4]
     c.eq(sent, [(200, {'ok': True, 'state': 'started'}), (400, {'ok': False, 'state': 'refused'}), (200, {'ok': True, 'state': 'started'}), (403, {'error': 'refusé'})], 'an empty body: the closed word; a body that carries something: refused (400); `{}` (what the client of the frame sends for a POST) is no argument: it asks too; a device that is not allowed: 403', what='answers')
     c.eq([(a[0], a[1], a[2], k) for a, k in started], [('weather', 'world', {'action': 'build'}, {'auto': True})] * 2, 'one start for each empty request (the third has `{}`), none for the others: the closed verb with no value from the page, started by the launcher itself (auto)', what='start')
