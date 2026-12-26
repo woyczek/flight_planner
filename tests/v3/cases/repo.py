@@ -9477,6 +9477,15 @@ def k3213(c):
             lines[:] = []
             ss.mark(root, far)
             c.eq((ss.wait_previous(root, lines.append, clock=lambda: clock[0], sleep=sleep1), len(slept), os.path.exists(mark_file), len(lines)), (0, 0, False, 1), f'a mark dated {far} is ignored, removed and said, nothing is waited', what=f'far {far}')
+        # Sécurisation C3: a mark WITHOUT « sync » never promises more than the short wait; with « sync », up to the long one
+        short = ss.DELAY_S + ss.BOUND_S + ss.GRACE_S + 5
+        for lock, ahead, waits in (('', short + 30, False), ('', 100, False), ('sync', 100, True), ('sync', ss.MAX_WAIT_S + 80, False)):
+            lines[:] = []
+            slept[:] = []
+            clock[0] = 5000.0
+            ss.mark(root, 5000 + ahead, lock)
+            got = ss.wait_previous(root, lines.append, clock=lambda: clock[0], sleep=sleep1)
+            c.eq((got > 0, os.path.exists(mark_file), len(lines)), (waits, False, 1), f'C3: a mark {lock or "without lock"} dated {ahead} s ahead is ' + ('waited for' if waits else 'ignored, removed and said'), what=f'C3 {lock} {ahead}')
         lines[:] = []
         for odd in (-5, 0):
             ss.mark(root, odd)
@@ -9633,6 +9642,70 @@ def k3213(c):
         DS.STOPPING.clear()
         r = DS.run(a_dir, 'AAA')
         c.ok(r['ok'] and not os.path.exists(os.path.join(a_dir, '.git', 'MERGE_HEAD')) and r.get('settled') == 'annulée', _json.dumps(r, ensure_ascii=False)[:200], 'the next pass cancels the pending merge (settle) and goes on', what='settle next')
+        # ---- Sécurisation R4: stop a REAL pass after the k-th git command, for EVERY k of the pass (a push and a merge pass): the remote never goes back or sideways, nothing of the
+        #      workstation is lost, no conflict mark is left, and the next pass finishes (an exception of git() swallowed by data_sync would show here as a destructive step after the stop)
+        def build(kind, tag):
+            base = os.path.join(tmp, 'sw-' + tag)
+            rem, wa, wb = (os.path.join(base, x) for x in ('remote.git', 'A', 'B'))
+            os.makedirs(base)
+            g(base, 'init', '-q', '--bare', '-b', 'main', rem)
+            g(base, 'clone', '-q', rem, wa)
+            g(wa, 'config', 'user.name', 'essai')
+            g(wa, 'config', 'user.email', 'essai@example.invalid')
+            put = lambda d, name, obj: (os.makedirs(os.path.dirname(os.path.join(d, 'cr', 'ABC', name)), exist_ok=True), open(os.path.join(d, 'cr', 'ABC', name), 'w', encoding='utf-8').write(_json.dumps(obj)))
+            put(wa, 'x~1.json', {'updated_at': '2026-10-29T10:00:00Z', 'v': 0})
+            assert DS.run(wa, 'AAA')['ok']
+            g(base, 'clone', '-q', rem, wb)
+            g(wb, 'config', 'user.name', 'essai')
+            g(wb, 'config', 'user.email', 'essai@example.invalid')
+            if kind == 'merge':      # the remote moved on (A sends another file) while B has a local file of its own
+                put(wa, 'z~1.json', {'updated_at': '2026-10-29T11:00:00Z', 'v': 'A'})
+                assert DS.run(wa, 'AAA')['ok']
+            put(wb, 'y~1.json', {'updated_at': '2026-10-29T12:00:00Z', 'v': 'B'})
+            return rem, wb
+
+        def sweep(kind):
+            counted = []
+
+            def counting(data, *args, **kw):
+                counted.append(args[0] if args else '')
+                return real_git(data, *args, **kw)
+            rem, wb = build(kind, kind + '-n')
+            with mock.patch.object(DS, 'git', counting):
+                full = DS.run(wb, 'BBB')
+            c.ok(full['ok'], _json.dumps(full, ensure_ascii=False)[:200], f'sweep {kind}: the pass without a stop works', what=f'sweep {kind} full')
+            total, bad = len(counted), []
+            for k in range(1, total):
+                rem, wb = build(kind, f'{kind}-{k}')
+                old = g(rem, 'rev-parse', 'main')[1]
+                seen = []
+
+                def stopping_after(data, *args, **kw):
+                    seen.append(1)
+                    if len(seen) == k + 1:
+                        DS.STOPPING.set()
+                    return real_git(data, *args, **kw)
+                with mock.patch.object(DS, 'git', stopping_after):
+                    r = DS.run(wb, 'BBB')
+                DS.STOPPING.clear()
+                new = g(rem, 'rev-parse', 'main')[1]
+                texts = [open(os.path.join(wb, 'cr', 'ABC', n), encoding='utf-8').read() for n in ('y~1.json',) if os.path.exists(os.path.join(wb, 'cr', 'ABC', n))]
+                marks = any(('<<<<<<<' in t or '>>>>>>>' in t) for t in texts)
+                problems = []
+                if r['ok'] and len(seen) > k:
+                    problems.append('the pass went on after the stop and said ok')
+                if new != old and g(rem, 'merge-base', '--is-ancestor', old, new)[0] != 0:
+                    problems.append('the remote did not stay a descendant')
+                if not texts or '"v": "B"' not in texts[0] or marks:
+                    problems.append('the file of the workstation is lost or marked')
+                nxt = DS.run(wb, 'BBB')
+                if not nxt['ok'] or g(rem, 'show', 'main:cr/ABC/y~1.json')[0] != 0:
+                    problems.append('the next pass does not finish: ' + _json.dumps(nxt, ensure_ascii=False)[:120])
+                if problems:
+                    bad.append((k, counted[k - 1] if k <= len(counted) else '?', problems))
+            c.ok(total >= 4 and not bad, [total, bad[:4]], f'sweep {kind}: a pass stopped after every k-th of its {total} git commands leaves the remote intact, the work of the workstation whole, and the next pass finishes', what=f'sweep {kind}')
+        sweep('push')
+        sweep('merge')
     finally:
         DS.STOPPING.clear()
         for p in procs:

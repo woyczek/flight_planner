@@ -28,6 +28,7 @@ DELAY_S = 0.5      # le temps que la réponse parte avant que le serveur cesse d
 BOUND_S = suite_stop_jobs.BOUND_S
 MARK = '.stopping.json'      # le repère de l'arrêt en cours, dans le dossier des petits fichiers du lanceur (state_roots.small_file)
 SERVER = {'main': None, 'root': '', 'jobs': lambda: None, 'others': lambda: [], 'more': []}      # le serveur de l'interface, la racine, le fournisseur des travaux, celui des autres serveurs (réseau local, relais) : posés par bind() ; 'more' : ceux que also() ajoute (::1)
+SHORT_WAIT_S = DELAY_S + suite_stop_jobs.BOUND_S + GRACE_S + 5      # la plus longue attente d'un arrêt SANS synchronisation, marge comprise
 MAX_WAIT_S = DELAY_S + suite_stop_jobs.SYNC_BOUND_S + GRACE_S + 5      # la plus longue attente d'un arrêt, sortie de force et marge comprises : un repère plus lointain n'est pas un vrai repère
 DONE = threading.Event()      # posé quand aucun arrêt n'est en cours ou quand il est fini : main() ne sort qu'une fois posé (finish)
 DONE.set()
@@ -186,7 +187,7 @@ def wait_previous(root, say, clock=time.time, sleep=time.sleep):
         if why != 'missing':
             unmark(root)
         return 0
-    if until - clock() > MAX_WAIT_S:
+    if until - clock() > (MAX_WAIT_S if value.get('lock') == 'sync' else SHORT_WAIT_S):      # sans « sync », un repère ne promet jamais plus que la sortie de force des travaux (Sécurisation C3)
         say('  Repère d’arrêt ignoré (échéance trop lointaine) : retiré.')
         unmark(root)
         return 0
