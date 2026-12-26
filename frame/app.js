@@ -762,9 +762,15 @@
         'Este módulo no ha declarado las rutas del lanzador que necesita (meta.launcher).'
       ],
       // la suite a été arrêtée voulument depuis cet onglet : une seule voix, sans « Réessayer » (le geste en attente s'oublie)
-      stopped: ['La suite est arrêtée sur ce poste : relancez {quoi}.', 'The suite is stopped on this computer: start {quoi} again.',
-        'Die Suite ist auf diesem Rechner beendet: Starten Sie {quoi} neu.',
-        'La suite está detenida en este equipo: vuelva a iniciar {quoi}.'
+      stopped: ['La suite est arrêtée sur ce poste. Pour la retrouver, relancez {quoi}.',
+        'The suite is stopped on this computer. To get it back, start {quoi} again.',
+        'Die Suite ist auf diesem Rechner beendet. Um sie wieder zu nutzen, starten Sie {quoi} neu.',
+        'La suite está detenida en este equipo. Para recuperarla, vuelva a iniciar {quoi}.'
+      ],
+      // l'ordre d'arrêt a été donné mais le lanceur répond toujours (l'armement de 30 s tombe) : jamais en silence
+      notStopped: ['La suite ne s’est pas arrêtée. Réessayez.', 'The suite did not stop. Try again.',
+        'Die Suite wurde nicht beendet. Versuchen Sie es erneut.',
+        'La suite no se ha detenido. Inténtelo de nuevo.'
       ],
       retry: ['Réessayer', 'Retry', 'Erneut versuchen', 'Reintentar'],
       back: ['Le lanceur répond de nouveau.', 'The launcher is answering again.', 'Der Starter antwortet wieder.',
@@ -1617,7 +1623,10 @@
       isDown: () => launcherDown,
       dismissNote,
       watch: watchLauncher,
-      announce: announceLauncher
+      announce: announceLauncher,
+      lapsed: () => notify(t(T.need.notStopped), 'warn', {
+        key: 'launcher-stop'
+      })
     }),
     launcherStopped = stopWanted.stopped, // vrai quand l'arrêt est voulu dans cet onglet ET que le lanceur ne répond plus
     launcherStopping = stopWanted.stopping; // arme (ou, avec false, désarme) : avant l'ordre d'arrêt, à retirer s'il est refusé
