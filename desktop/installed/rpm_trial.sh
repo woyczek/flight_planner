@@ -11,6 +11,12 @@
 set -eu
 export LC_ALL=C
 HOST=dl.fedoraproject.org
+# the hosts the log of the package manager may name, a closed list compared exactly: the server of the dependencies,
+# and the host its log was seen to name beside it (run 51853197692; the owner's word of 26 December 2026 names it)
+LOG_HOSTS="https://dl.fedoraproject.org https://kojipkgs.fedoraproject.org"
+# « file:// » with an EMPTY authority is a file of the container itself (the key the image carries is written so in
+# the repository file of the trial): no host. « file://anything » is not this entry
+LOG_LOCAL="file://"
 KEEP=/root/trial
 OWNED="/opt/sog-suite /usr/bin/sog-suite /usr/share/doc/sog-suite /usr/share/icons/hicolor/scalable/apps/sog-suite.svg"
 
@@ -40,6 +46,43 @@ repos() {
   . /etc/os-release
   echo "https://$HOST/pub/fedora/linux/releases/$VERSION_ID/Everything/$(uname -m)/os/"
   echo "https://$HOST/pub/fedora/linux/updates/$VERSION_ID/Everything/$(uname -m)/"
+}
+
+# What the log of the package manager names: every address « scheme://authority » of any scheme, the authority taken
+# whole (up to « / », « ? », « # », a space, a double quote or an angle bracket: an apostrophe and a parenthesis may
+# be part of an authority, so they do not end it) and compared exactly, case included, with the closed list: a port,
+# a « user@ », an address in brackets, a capital letter or another scheme is NOT in the list, on purpose.
+# For each one: how many lines name a package file there, how many different package files, and a few of those
+# lines. This says what the package manager WROTE, at best what it asked: never a redirection its server answered
+# with, unless the log itself writes it; a line with a package file is not the proof of a download. And it speaks
+# AFTERWARDS: a third site the package manager was sent to would be contacted before the job stops.
+# The log is the package manager's, and is still not trusted: its control characters are removed BEFORE anything is
+# read in it, and its lines are printed after fixed words, cut, so none can start a command of the job's log.
+log_addresses() {
+  tr -cd '[:print:]\n' < "$1" > "$KEEP/manager.txt"
+  grep -oiE "[a-z][a-z0-9+.-]*://[^/?#[:space:]\"<>]*" "$KEEP/manager.txt" | sort | uniq -c > "$KEEP/hosts.txt" || true
+  if [ ! -s "$KEEP/hosts.txt" ]; then
+    # no address to read is NOT a check passed: the run says so, and proves nothing about what was asked
+    echo "::warning::NOT CHECKED: the log of the package manager names no address, so this run does not prove which addresses it asked"
+    return 0
+  fi
+  other=0
+  while read -r lines address; do
+    with=$(grep -F -e "$address/" "$KEEP/manager.txt" | grep -c '\.rpm' || true)
+    files=$(grep -F -e "$address/" "$KEEP/manager.txt" | grep -oE '[A-Za-z0-9._+~-]+\.rpm' | sort -u | wc -l)
+    printf '  address %s: %s mentions; %s lines with a package file (.rpm), %s different package files\n' \
+      "$(printf '%s' "$address" | cut -c1-200)" "$lines" "$with" "$files"
+    grep -F -e "$address" "$KEEP/manager.txt" | head -2 | cut -c1-300 | sed 's/^/    first lines: /'
+    grep -F -e "$address/" "$KEEP/manager.txt" | grep '\.rpm' | head -2 | cut -c1-300 | sed 's/^/    with a package: /'
+    case " $LOG_HOSTS $LOG_LOCAL " in
+      *" $address "*) ;;
+      *) other=$((other + 1)); echo "    NOT in the list" ;;
+    esac
+  done < "$KEEP/hosts.txt"
+  if [ "$other" != 0 ]; then
+    echo "::error::the log of the package manager names $other address(es) out of the closed list"
+    return 1
+  fi
 }
 
 trial_look() {
@@ -90,16 +133,9 @@ EOF
   ls -l /pkg/*.rpm
   dnf install -y /pkg/*.rpm
 
-  # what the package manager ASKED, at best: never a redirection its server answered with
   say "The addresses in the log of the package manager"
-  hosts=$(cat /var/log/dnf5.log* /var/log/dnf.log* 2> /dev/null | grep -oE 'https?://[A-Za-z0-9.-]+' | sort | uniq -c || true)
-  if [ -n "$hosts" ]; then
-    echo "$hosts"
-    if echo "$hosts" | grep -qv "https://$HOST\$"; then echo "an address other than https://$HOST"; exit 1; fi
-  else
-    # no address to read is NOT a check passed: the run says so, and proves nothing about what was asked
-    echo "::warning::NOT CHECKED: the log of the package manager names no address, so this run does not prove which addresses it asked"
-  fi
+  cat /var/log/dnf5.log* /var/log/dnf.log* > "$KEEP/manager.log" 2> /dev/null || true
+  log_addresses "$KEEP/manager.log"
 
   say "The installed package"
   rpm -q sog-suite
