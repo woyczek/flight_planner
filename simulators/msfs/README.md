@@ -95,3 +95,17 @@ flag rule, the reader or the column is decided (K3023 asserts what the port does
 - `used` (throttle_used_ratio) does not exist in MSFS: `to_raw` fills it from the throttle lever position (decision of the ergonomics session): the ONE departure
   from the faithful port, the recorder itself does not change. `vectors/msfs_snapshots.json` holds the vectors of both cases (complete window: no flag; one throttle reading missing: the flags).
 - Cases K3030 to K3039.
+
+## Limits and conditions (Security review of c4b2b35598, 26 Dec 2026)
+
+- **Closing a real pipe may wait.** `_drop()` closes the stream from the caller's thread while the reader thread may be blocked
+  in a read on the same handle. On Windows, closing a synchronous handle with a read in progress may itself wait; the fake stream
+  of the cases cannot show it. If it happens, `snapshot()` / `close()` block in the caller's thread and « snapshot() never
+  blocks » does not hold on the real pipe. To be confirmed by the user's real trial (an early Ctrl+C, then the summary line).
+- **One caller only.** `PipeTransport` is not made for two callers: `_stream`, `_thread` and `_refused` are read and written
+  outside the lock by `snapshot()` and `close()`.
+- **Condition for the launcher wiring** (the Security session reviews it): `snapshot()` and `close()` are never called by the
+  HTTP server's thread nor under a launcher lock; one caller only; the local pipe is opened only after the user's gesture.
+- **Next lot (not done, a new review):** the trial summary reads every `FuelPhaseMonitor_v0.4_MSFS_*.csv` of `--out`, other runs
+  included: read `phase` and `aircraft_icao` with `.get()` (a file without them ends the script without a summary) and print
+  `icao` only through `simvars.ICAO.fullmatch` (else `UNKNOWN`); the docstring of `PipeTransport` says « one caller only ».
