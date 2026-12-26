@@ -25410,9 +25410,9 @@ def k3240(c):
     line = '[data-module=fuel] [data-adline="dep"]'
     c.eq(FU.k8_flight(c)['route']['dep'], 'LFXC', 'the flight opens on LFXC', what='dep before')
     c.page.fill(dep, 'EBXA')
+    c.page.press(dep, 'Tab')                         # nothing is read while typing (d4d5d127e7 of Features): the field acts at its exit, the line is drawn then
     c.until(f"document.querySelector('{line}')?.dataset.why === 'unbuilt'", timeout=15000, what='the line says that the country is not built')
-    c.js(f"document.querySelector('{dep}').blur()")
-    c.until("true", what='settled') if False else c.wait(1000)
+    c.wait(1000)
     c.eq(FU.k8_flight(c)['route']['dep'], 'EBXA', 'the code is KEPT and written into the flight (red before: refused, the flight keeps LFXC)', what='dep')
     c.eq(FU.k8_invalid(c, 'dep'), None, 'the field is not marked invalid', what='aria-invalid')
     text = norm(c.js(f"document.querySelector('{line}').textContent"))
@@ -25421,8 +25421,8 @@ def k3240(c):
     notes = ' | '.join(norm(n) for n in c.note_log())
     c.ok(not any(w in notes.lower() for w in ('terrain inconnu', 'base aéronautique', 'ce pays', 'ebxa')), notes, 'no warning is raised for the kept code (the map background, offline, may speak: it is not this field)')
     c.page.fill(dep, 'ZZZZ')
+    c.page.press(dep, 'Tab')                         # at the exit of the field, as above
     c.until(f"document.querySelector('{dep}')?.getAttribute('aria-invalid') === 'true'", timeout=15000, what='ZZZZ, which no country carries, is refused')
-    c.js(f"document.querySelector('{dep}').blur()")
     c.wait(800)
     c.eq(FU.k8_flight(c)['route']['dep'], 'EBXA', 'ZZZZ is not written: the flight keeps EBXA', what='dep after ZZZZ')
     c.check_errors()
