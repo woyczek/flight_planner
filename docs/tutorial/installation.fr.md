@@ -19,6 +19,8 @@ dépend de votre ordinateur et de votre connexion à Internet, et personne ne l'
 - Une **connexion à Internet**.
 - Vous pouvez vous arrêter après n'importe quelle étape et revenir plus tard, sauf au milieu d'une attente.
 
+**Un seul compte à la fois.** L'application est faite pour un poste où un seul compte à la fois fait tourner la suite : tant qu'elle tourne, tout autre compte de la machine peut atteindre son adresse locale (127.0.0.1) et lire ou modifier ce qu'elle sert. Ce n'est pas une séparation entre comptes.
+
 ## Étape 1. Télécharger le fichier
 
 Ouvrez [la page de téléchargement du projet](https://github.com/woyczek/flight_planner/releases) : la version la plus récente est en haut de

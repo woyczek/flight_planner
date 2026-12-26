@@ -19,6 +19,8 @@ hängt von Ihrem Computer und Ihrer Internetverbindung ab, und bisher hat sie ni
 - Eine **Internetverbindung**.
 - Sie können nach jedem Schritt aufhören und später weitermachen, außer mitten in einer Wartezeit.
 
+**Jeweils nur ein Konto.** Die Anwendung ist für einen Rechner gemacht, auf dem jeweils nur ein Konto die Suite laufen lässt: Solange sie läuft, kann jedes andere Konto der Maschine ihre lokale Adresse (127.0.0.1) erreichen und lesen oder ändern, was sie bereitstellt. Das ist keine Trennung zwischen Konten.
+
 ## Schritt 1. Die Datei herunterladen
 
 Öffnen Sie [die Download-Seite des Projekts](https://github.com/woyczek/flight_planner/releases): Die neueste Version steht oben auf der

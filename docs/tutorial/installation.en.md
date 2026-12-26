@@ -19,6 +19,8 @@ computer and on your Internet connection, and nobody has measured it yet.
 - An **Internet connection**.
 - You may stop after any step and come back later, except in the middle of a wait.
 
+**One account at a time.** The application is made for a computer where only one account at a time runs the suite: while it runs, any other account of the machine can reach its local address (127.0.0.1) and read or change what it serves. It is not a separation between accounts.
+
 ## Step 1. Download the file
 
 Open [the download page of the project](https://github.com/woyczek/flight_planner/releases): the most recent version is at the top of the

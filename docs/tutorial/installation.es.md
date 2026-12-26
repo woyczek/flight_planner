@@ -19,6 +19,8 @@ ordenador y de su conexión a Internet, y nadie lo ha medido todavía.
 - Una **conexión a Internet**.
 - Puede parar después de cualquier paso y volver más tarde, salvo en medio de una espera.
 
+**Una sola cuenta a la vez.** La aplicación está hecha para un equipo en el que una sola cuenta a la vez hace funcionar la suite: mientras funciona, cualquier otra cuenta de la máquina puede alcanzar su dirección local (127.0.0.1) y leer o modificar lo que sirve. No es una separación entre cuentas.
+
 ## Paso 1. Descargar el archivo
 
 Abra [la página de descarga del proyecto](https://github.com/woyczek/flight_planner/releases): la versión más reciente está arriba de la
