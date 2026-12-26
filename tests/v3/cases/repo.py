@@ -5611,7 +5611,7 @@ def i61(c):
                 pass
     # (4) the wiring: the pool workers are given their parent, the server too
     src = (c.root / 'tests' / 'v3' / 'run.py').read_text(encoding='utf-8')
-    c.ok('initargs=(base, os.getpid())' in src and "['--parent', str(os.getpid())]" in src, '', 'run.py gives its pid to the pool workers and to the static server')
+    c.ok('initargs=(base, os.getpid(), hello)' in src and "['--parent', str(os.getpid())]" in src, '', 'run.py gives its pid to the pool workers and to the static server')
     lib = (c.root / 'tests' / 'v3' / 'lib.py').read_text(encoding='utf-8')
     c.ok('parent_watch.watch(parent, worker_close)' in lib, '', 'a worker watches its pass and closes its browser when it is gone')
 
