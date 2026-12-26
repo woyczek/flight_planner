@@ -1748,11 +1748,13 @@ def f45(c):
     wait_sug(c, 'LFQ', 'the list opens again')
     c.page.locator(f'{FUEL} input[data-k="altn"]').blur()
     c.until("document.querySelector('[data-module=fuel] [data-adsug]').hidden", what='the list closes when the field loses the focus')
-    # a full code typed by hand: no list in the way, the focus stays, the name shows
+    # a full code typed by hand: no list in the way, the focus stays; the name shows on LEAVING the field (89a54061ec, K3004: the user,
+    # 24 Dec 2026, « jamais rien pendant la frappe » — the green before came from another repaint, 3 reds in 11 passes on a72eb06925)
     type_in(c, 'arr', 'LFZO')
-    c.until("document.querySelector('[data-module=fuel] .fu-adname[data-adline=arr]').textContent.includes('Zorly')", what='a code typed in full shows its name')
     c.quiet(OPTS)
     c.ok(not sug(c)['shown'] and c.js("document.activeElement === document.querySelector('[data-module=fuel] input[data-k=arr]')"), 'in the way', 'a complete code leaves no list and keeps the focus')
+    c.page.locator(f'{FUEL} input[data-k="arr"]').blur()
+    c.until("document.querySelector('[data-module=fuel] .fu-adname[data-adline=arr]').textContent.includes('Zorly')", what='a code typed in full, left, shows its name')
 
 
 @case('F46', 'Completion at 390 px: no horizontal overflow, 44 px targets, the list over the page', 'F', tags=('fuel', 'layout'),
