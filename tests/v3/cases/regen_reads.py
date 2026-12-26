@@ -6641,6 +6641,7 @@ def k2414(c):
         'chart_cache', 'device_access', 'ead_probe', 'faa_nasr', 'framagit_release', 'launch', 'launch_bare', 'net_guard', 'net_hosts', 'net_relay', 'outbound',
         'pkg_fetch', 'proc_ead', 'proc_national', 'proc_roadmap', 'proc_sia', 'regen_jobs', 'route_matrix', 'save_textures', 'sim_position', 'source_atlas',
         'update_cities_geonames', 'vac_index', 'vatspy', 'vac_server', 'compile_core',
+        'suite_stop_wait',      # the waiting page of a stop that finishes (26 Dec 2026, W1-W6 of Sécurisation): http.server and socket on 127.0.0.1 / ::1 only, a fixed page, never a request out
         'test_mission_objects_http'}      # the last one: a demo test that only talks to its own server on 127.0.0.1
     names = {'urllib.request', 'http.client', 'socket', 'ssl', 'ftplib', 'smtplib', 'http.server', 'socketserver'}
     found = {}

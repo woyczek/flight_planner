@@ -9708,7 +9708,7 @@ def k3213(c):
         c.eq(L.ROUTES.get((m, '/__setup/stop'))[1:], ('poste', False), f'{m} /__setup/stop is declared poste-only, not open to the relay', what=f'route {m}')
     c.ok(('POST', '/__setup/stop') in {(m, p) for m, p in L.ROUTES if p in L.ROUTE_OBJ} and L.ROUTE_BODY.get('/__setup/stop', 10 ** 9) <= 64, [L.ROUTE_BODY.get('/__setup/stop')], 'the POST body must be an object and is capped at 64 bytes before it is read', what='caps')
     src = c.root.joinpath('tools', 'launch.py').read_text(encoding='utf-8')
-    c.ok('suite_stop.bind(srv, ROOT, lambda: REGEN, lambda: [*LAN[\'servers\'], RELAY.server])' in src and 'suite_stop.also(srv6)' in src and 'suite_stop.wait_previous(ROOT, say)' in src and 'return suite_stop.finish()' in src, '', 'main() binds the interface server, the jobs and the other servers (::1, local network, relay), waits for a previous stop, and leaves only once a stop is settled', what='main')
+    c.ok('suite_stop.bind(srv, ROOT, lambda: REGEN, lambda: [*LAN[\'servers\'], RELAY.server])' in src and 'suite_stop.also(srv6)' in src and 'suite_stop.wait_previous(ROOT, say, port=a.port, state=STATE_ID, probe=ours)' in src and 'return suite_stop.finish()' in src, '', 'main() binds the interface server, the jobs and the other servers (::1, local network, relay), waits for a previous stop, and leaves only once a stop is settled', what='main')
     ship = c.root.joinpath('tools', 'publish_dist.py').read_text(encoding='utf-8')
     c.ok('suite_stop.py' in ship and 'suite_stop_jobs.py' in ship, '', 'both modules ship in the package', what='ships')
     c.ok('tools/.stopping.json' in c.root.joinpath('.gitignore').read_text(encoding='utf-8'), '', 'the mark of a stop is never versioned', what='ignored')
@@ -9813,4 +9813,147 @@ def k3214(c):
         sweep('refused')
     finally:
         DS.STOPPING.clear()
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K3215', 'The waiting server (tools/suite_stop_wait.py): a launcher started while a stop finishes opens a fixed page that says what finishes and how many seconds at most, in the language of the browser among four (a closed table, the header is never written in the page); no suite route, no file read from the path, loopback only, Host checked, GET and HEAD only, no script; it answers the probe of launch.ours so a third click opens that page instead of a third launcher; it is closed before the real server takes the port and it never outlives the wait',
+      'K', tags=('launcher',), static=True,
+      rule='the ergonomist and S\u00e9curisation 26 Dec (W1-W6, L1-L5): a launcher without console has only a page to say « the suite is finishing its stop »; two writers never run at once. Red before: no tools/suite_stop_wait.py, wait_previous silent')
+def k3215(c):
+    import ast
+    import http.client
+    import importlib
+    import os
+    import shutil
+    import socket
+    import sys as _sys
+    import tempfile
+    import threading
+    import time
+    from unittest import mock
+    _sys.path.insert(0, str(c.root / 'tools'))
+    sw = importlib.import_module('suite_stop_wait')
+    ss = importlib.import_module('suite_stop')
+    L = importlib.import_module('launch')
+    tmp = tempfile.mkdtemp(prefix='sog-wait-')
+
+    def free_port():
+        with socket.socket() as s:
+            s.bind(('127.0.0.1', 0))
+            return s.getsockname()[1]
+
+    def ask(port, method='GET', path='/', host=None, headers=None, addr='127.0.0.1'):
+        cn = http.client.HTTPConnection(addr, port, timeout=5)
+        try:
+            cn.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
+            cn.putheader('Host', host if host is not None else f'127.0.0.1:{port}')
+            for k, v in (headers or {}).items():
+                cn.putheader(k, v)
+            cn.endheaders()
+            r = cn.getresponse()
+            return r.status, dict(r.getheaders()), r.read()
+        finally:
+            cn.close()
+    try:
+        # ---- the closed language table (L1) and the fixed page (L2, L3)
+        c.eq([sw.lang_of(h) for h in (None, '', 'en-US,fr;q=0.8', 'de', 'ES', 'xx,zz', 'fr;q=<script>alert(1)</script>', 'pt-BR,es;q=0.4', '\x00\xff', 'a' * 100000)], ['fr', 'fr', 'en', 'de', 'es', 'fr', 'fr', 'es', 'fr', 'fr'], 'the language is one of four from a closed table, fr otherwise', what='lang_of')
+        c.ok(sw.page('fr', 'sync', 7) == sw.page('zz', 'sync', 7) and sw.page('fr', 'writes', 7) == sw.page('fr', 'zz', 7), '', 'an unknown language or kind falls back to the closed values', what='fallback')
+        for lg in sw.LANGS:
+            for kind in sw.KINDS:
+                html = sw.page(lg, kind, 42).decode('utf-8')
+                c.ok('42' in html and f'lang="{lg}"' in html and '<script' not in html.lower() and 'http-equiv="refresh"' in html and sw.TOKEN in html, html[:200], f'{lg}/{kind}: the page carries the seconds, its language, a refresh and no script', what=f'page {lg} {kind}')
+        c.ok(len({sw.TEXT[k][lg] for k in ('title', 'sync', 'writes') for lg in sw.LANGS}) == 12 and all('{n}' in sw.TEXT[k][lg] for k in ('sync', 'writes') for lg in sw.LANGS), '', 'twelve distinct texts, each sentence with its {n}', what='texts')
+        # ---- the server (W1, W3, L1-L5)
+        port = free_port()
+        kind = ['sync']
+        servers = sw.start(port, L.STATE_ID, lambda: 33, lambda: kind[0])
+        try:
+            c.ok(len(servers) >= 1 and all(s.server_address[0] in ('127.0.0.1', '::1') for s in servers), [s.server_address for s in servers], 'W3: loopback only (127.0.0.1, ::1), never the local network', what='loopback')
+            st, hd, body = ask(port)
+            c.ok(st == 200 and b'33' in body and sw.TOKEN.encode() in body, [st, body[:100]], 'a GET answers the fixed page with the seconds', what='get')
+            c.ok(hd.get('Content-Type') == 'text/html; charset=utf-8' and hd.get('X-Content-Type-Options') == 'nosniff' and hd.get('Cache-Control') == 'no-store'
+                 and hd.get('Content-Security-Policy', '').startswith("default-src 'none'") and hd.get('Refresh') == str(sw.REFRESH_S) and hd.get('X-SOG-State') == L.STATE_ID, hd, 'L3: type, nosniff, no-store, CSP default-src none, Refresh, the state identity', what='headers')
+            c.ok('script' not in hd.get('Content-Security-Policy', ''), hd.get('Content-Security-Policy'), 'L3: the policy lets no script', what='csp')
+            for path in ('/../data/x', '/data/sia/base/x.json', '/__setup/status', '/config/repository_tree', '/%2e%2e/%2e%2e/etc/passwd', '/?x=<script>'):
+                c.eq(ask(port, path=path)[2], body, f'L5/W1: the path {path!r} gives the same fixed page', what=f'path {path}')
+            kind[0] = 'writes'
+            c.ok(ask(port)[2] != body and b'33' in ask(port)[2], '', 'the kind of what finishes changes the sentence', what='kind')
+            kind[0] = 'sync'
+            fr = ask(port)[2]
+            c.eq(ask(port, headers={'Accept-Language': 'fr;q=<script>alert(1)</script>'})[2], fr, 'L1: a booby-trapped Accept-Language gives the page of a known language', what='trap')
+            c.eq(ask(port, headers={'Accept-Language': 'x' * 5000})[2], fr, 'L1: a very long Accept-Language gives the page of a known language', what='long')
+            en = ask(port, headers={'Accept-Language': 'en-GB,en;q=0.9'})[2]
+            c.ok(en != fr and b'lang="en"' in en and b'en-GB' not in en and b'0.9' not in en, en[:200], 'L1: a language of the table is chosen and nothing of the header is written in the page', what='en')
+            st, hd, empty = ask(port, 'HEAD')
+            c.ok(st == 200 and empty == b'' and hd.get('Content-Length') == str(len(fr)), [st, empty], 'L5: HEAD answers the headers without a body', what='head')
+            for method in ('POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'):
+                st, hd, b = ask(port, method)
+                c.ok(st == 405 and hd.get('Allow') == 'GET, HEAD' and b == b'', [method, st], f'L5: {method} is refused (405, Allow GET, HEAD), no body read', what=f'405 {method}')
+            for host in ('evil.example', 'evil.example:%d' % port, '127.0.0.1', '127.0.0.1:1', '0.0.0.0:%d' % port, '', '192.168.1.5:%d' % port):
+                c.eq(ask(port, host=host)[0], 403, f'L4: Host {host!r} is refused', what=f'host {host}')
+            for host in (f'127.0.0.1:{port}', f'localhost:{port}', f'LOCALHOST:{port}', f'[::1]:{port}'):
+                c.eq(ask(port, host=host)[0], 200, f'L4: Host {host!r} is accepted', what=f'host ok {host}')
+            s = socket.create_connection(('127.0.0.1', port), timeout=5)
+            s.sendall(b'GET / HTTP/9.9\r\nHost: 127.0.0.1:%d\r\n\r\n' % port)
+            raw = s.recv(4096)
+            s.close()
+            c.ok(raw.startswith(b'HTTP/') and b'9.9' not in raw.split(b'\r\n\r\n', 1)[-1], raw[:120], 'a malformed request gets a code and no recopied line', what='bad request')
+            c.ok(L.ours(port), '', 'W2: launch.ours answers true: a third click opens this page instead of starting a third launcher', what='ours')
+            if len(servers) == 2:
+                c.eq(ask(port, host=f'[::1]:{port}', addr='::1')[0], 200, 'the ::1 server answers too', what='ipv6')
+        finally:
+            sw.stop(servers)
+        c.ok(L.free(port), '', 'the port is free as soon as the servers are stopped', what='port freed')
+        # ---- the source (W1): standard library only, no file, no suite module
+        tree = ast.parse(open(os.path.join(str(c.root), 'tools', 'suite_stop_wait.py'), encoding='utf-8').read())
+        mods = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names} | {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+        names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+        c.ok(mods == {'http.server', 'socket', 'threading'} and not (names & {'open', 'os', 'subprocess', 'urllib', 'json', 'data_sync', 'state_roots'}), [sorted(mods), sorted(names & {'open', 'os', 'subprocess'})], 'W1: standard library only, no file opened, no suite module, no process', what='imports')
+        # ---- wait_previous: the page is up during the wait, a second launcher does not wait, the port is free at the end, the mark goes
+        root = os.path.join(tmp, 'root')
+        os.makedirs(root)
+        ss.bind(None, root, lambda: None)
+        port = free_port()
+        lines, lines2, res = [], [], {}
+        ss.mark(root, int(time.time()) + 4, 'sync')
+        t = threading.Thread(target=lambda: res.update(first=ss.wait_previous(root, lines.append, port=port, state=L.STATE_ID, probe=lambda p: False)), daemon=True)
+        t.start()
+        deadline = time.time() + 5
+        page_seen = b''
+        while time.time() < deadline and not page_seen:
+            try:
+                page_seen = ask(port)[2]
+            except OSError:
+                time.sleep(0.05)
+        c.ok(b'lang=' in page_seen and sw.TOKEN.encode() in page_seen, page_seen[:100], 'during the wait the page of the waiting server is served on the port of the suite', what='page up')
+        t2 = time.monotonic()
+        second = ss.wait_previous(root, lines2.append, port=port, state=L.STATE_ID, probe=L.ours)
+        c.ok(second == 0 and time.monotonic() - t2 < 2 and lines2 == [] and os.path.exists(ss.mark_path(root)), [second, lines2], 'W2: a second launcher finds the waiting server answering: it does not wait, says nothing and leaves the mark', what='second')
+        t.join(15)
+        c.ok(not t.is_alive() and res.get('first', 0) >= 2 and not os.path.exists(ss.mark_path(root)) and L.free(port), res, 'W5: the wait ends at the date of the mark, the mark is removed and the port is free before the real server takes it', what='ends')
+        c.ok(len(lines) == 1 and 'synchronisation' in lines[0], lines, 'the console says what finishes, once', what='console')
+        # a port that is not free: the wait goes on at the console only, nothing is hijacked
+        busy = socket.socket()
+        busy.bind(('127.0.0.1', 0))
+        busy.listen(1)
+        bp = busy.getsockname()[1]
+        clock = [1000.0]
+        ss.mark(root, 1003, 'sync')
+        lines3 = []
+        got = ss.wait_previous(root, lines3.append, clock=lambda: clock[0], sleep=lambda n: clock.__setitem__(0, clock[0] + n), port=bp, state=L.STATE_ID, probe=lambda p: False)
+        busy.close()
+        c.ok(got == 3 and len(lines3) == 1, [got, lines3], 'a port that is not free: no page, the wait goes on at the console only', what='busy')
+        # a stale or capped mark opens no server at all
+        lines4 = []
+        ss.mark(root, 10 ** 11)
+        started = []
+        with mock.patch.object(sw, 'start', lambda *a: started.append(a) or []):
+            ss.wait_previous(root, lines4.append, port=free_port(), state=L.STATE_ID, probe=lambda p: False)
+        c.eq((started, os.path.exists(ss.mark_path(root))), ([], False), 'a mark that promises too much opens no waiting server', what='capped')
+        src = open(os.path.join(str(c.root), 'tools', 'launch.py'), encoding='utf-8').read()
+        c.ok('suite_stop.wait_previous(ROOT, say, port=a.port, state=STATE_ID, probe=ours)' in src, '', 'main() gives the waiting server the port, the state identity and the probe of ours()', what='main')
+        pd = open(os.path.join(str(c.root), 'tools', 'publish_dist.py'), encoding='utf-8').read()
+        c.ok('suite_stop_wait.py' in pd, '', 'the module ships in the package', what='ships')
+    finally:
+        ss.bind(None, '', lambda: None)
         shutil.rmtree(tmp, ignore_errors=True)

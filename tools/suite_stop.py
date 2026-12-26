@@ -22,6 +22,7 @@ import time
 import safe_json
 import state_roots
 import suite_stop_jobs
+import suite_stop_wait
 
 GRACE_S = 15      # secondes laissées, après la borne des travaux, avant la sortie de force
 DELAY_S = 0.5      # le temps que la réponse parte avant que le serveur cesse d'écouter
@@ -196,7 +197,7 @@ def unmark(root):
         pass
 
 
-def wait_previous(root, say, clock=time.time, sleep=time.sleep):
+def wait_previous(root, say, clock=time.time, sleep=time.sleep, port=0, state='', probe=None):
     """Au démarrage du lanceur : un arrêt en cours (repère daté) est attendu jusqu'à son échéance, DIT à la console (« une synchronisation » quand le repère le dit) ; un repère d'une forme
     inconnue, périmé, ou DONT L'ÉCHÉANCE EST PLUS LOINTAINE QUE LA PLUS LONGUE ATTENTE PERMISE (MAX_WAIT_S : planté ou corrompu, il bloquerait le démarrage pour des années) est ignoré, retiré
     et, s'il est trop lointain, dit. Rend le nombre de secondes attendues (une relance ne donne jamais deux écrivains)."""
@@ -212,13 +213,20 @@ def wait_previous(root, say, clock=time.time, sleep=time.sleep):
         say('  Repère d’arrêt ignoré (échéance trop lointaine) : retiré.')
         unmark(root)
         return 0
+    if port and probe is not None and probe(port):      # le petit serveur d'attente d'un autre lanceur répond déjà (W2) : main() ouvre sa page et sort, sans un troisième lanceur
+        return 0
+    kind = 'sync' if value.get('lock') == 'sync' else 'writes'
+    waiting = suite_stop_wait.start(port, state, lambda: max(1, int(until - clock())), lambda: kind) if port and probe is not None else []      # la page d'attente (W1-W6) : fermée avant que le vrai serveur prenne le port
     waited, said = 0, False
-    while clock() < until and os.path.exists(path):
-        if not said:
-            what = 'une synchronisation' if value.get('lock') == 'sync' else 'des écritures'
-            say('  La suite précédente finit de s\'arrêter ({0} en cours) : attente de {1} s au plus.'.format(what, max(1, int(until - clock()))))
-            said = True
-        sleep(1)
-        waited += 1
+    try:
+        while clock() < until and os.path.exists(path):
+            if not said:
+                what = 'une synchronisation' if kind == 'sync' else 'des écritures'
+                say('  La suite précédente finit de s\'arrêter ({0} en cours) : attente de {1} s au plus.'.format(what, max(1, int(until - clock()))))
+                said = True
+            sleep(1)
+            waited += 1
+    finally:
+        suite_stop_wait.stop(waiting)
     unmark(root)
     return waited

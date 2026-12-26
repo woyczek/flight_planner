@@ -4573,7 +4573,7 @@ def main():
     say('')
     # la suite déjà lancée est cherchée AVANT toute mise à jour : un second clic (une autre entrée de menu, Pilote puis Missions) ouvre la page demandée sur la suite qui
     # tourne, sans refaire la synchronisation des données ni le contrôle LFS, et sans toucher au dépôt de données que le premier lanceur tient peut-être déjà
-    suite_stop.wait_previous(ROOT, say)      # un arrêt en cours (écritures à finir) est attendu : jamais deux écrivains
+    suite_stop.wait_previous(ROOT, say, port=a.port, state=STATE_ID, probe=ours)      # un arrêt en cours (écritures à finir) est attendu : jamais deux écrivains
     port = a.port
     for p in range(a.port, a.port + 20):
         if ours(p):
