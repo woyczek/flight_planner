@@ -3,7 +3,7 @@
 *[Version française](update.mac-linux.fr.md) · [English version](update.mac-linux.en.md) · [Deutsch](update.mac-linux.de.md) · [Windows](update.es.md)*
 
 > **No confirmado.** Esta página está escrita a partir del código y de la manera en que se hace el archivo: ningún
-> probador la ha seguido todavía en un Mac o en Linux. Si algo difiere de lo escrito aquí, díganos qué ve. Para decírnoslo: en la suite, abra **Ajustes**, grupo **Acerca de**, «Informar de un problema»; si la suite no arranca, escríbanos desde la página de descarga del proyecto.
+> probador la ha seguido todavía en un Mac o en Linux. Si algo difiere de lo escrito aquí, díganos qué ve. Para decírnoslo: en la suite, abra **Ajustes**, grupo **Acerca de**, «Informar de un problema»; si la suite no arranca, vaya a la página del proyecto en GitHub (la de la página de descarga), abra la pestaña **Issues** y haga clic en **New issue**: para ello hace falta una cuenta de GitHub.
 
 Esta página es para usted si instaló la suite desde un archivo `.zip` (la página
 [Instalar la suite en Mac o Linux](installation.mac-linux.es.md)) y ha salido un archivo más reciente. No necesita

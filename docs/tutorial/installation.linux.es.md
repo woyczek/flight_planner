@@ -8,7 +8,7 @@
 
 > **No confirmado.** Los paquetes han sido instalados, iniciados y retirados por una máquina de pruebas, en solo dos
 > sistemas: Ubuntu 24.04 para el `.deb`, Fedora para el `.rpm`. Ningún probador ha seguido todavía esta página, y nadie
-> ha hecho clic todavía en una línea del menú. Si algo difiere de lo escrito aquí, díganos qué ve. Para decírnoslo: en la suite, abra **Ajustes**, grupo **Acerca de**, «Informar de un problema»; si la suite no arranca, escríbanos desde la página de descarga del proyecto.
+> ha hecho clic todavía en una línea del menú. Si algo difiere de lo escrito aquí, díganos qué ve. Para decírnoslo: en la suite, abra **Ajustes**, grupo **Acerca de**, «Informar de un problema»; si la suite no arranca, vaya a la página del proyecto en GitHub (la de la página de descarga), abra la pestaña **Issues** y haga clic en **New issue**: para ello hace falta una cuenta de GitHub.
 
 Un **paquete** es un archivo que su sistema sabe instalar por sí mismo, como instala sus propios programas. Usted no
 descomprime nada: escribe **una línea** en un terminal, y la suite aparece en el menú de sus aplicaciones.
@@ -80,13 +80,13 @@ Después responda a lo que su sistema pregunte:
 - **Su contraseña**, la de su sesión. Escríbala y pulse **Intro**. No aparece nada mientras la escribe: es normal.
 - **La lista de lo que se va a instalar.** Su sistema muestra la suite y, si faltaban, Python y Git, y luego pregunta
   si continúa. Acepte.
-- **El paquete no está firmado.** Su sistema puede decirlo, con sus propias palabras. Una firma probaría quién hizo el
-  archivo; aquí, nada lo prueba por usted. Continúe solo si tomó el archivo de la página de descarga del proyecto.
 
-**Instale con esta línea, no con un doble clic en el archivo ni con `dpkg -i`.** Esta línea comprueba primero que su
+**El paquete no está firmado**, y para un archivo tomado de una carpeta, su sistema no comprueba ninguna firma y probablemente no se quejará de ello. Una firma probaría quién hizo el archivo; aquí, nada lo prueba por usted. Continúe solo si tomó el archivo de la página de descarga del proyecto.
+
+**Instale con esta línea, no con un doble clic en el archivo ni con `dpkg -i`.** Según lo que hemos comprobado, esta línea comprueba primero que su
 sistema puede proporcionar Python 3.11 o más reciente, y no coloca ningún archivo si no puede.
 
-**Debe ver** las líneas desfilar, y luego volver la línea que espera, sin mensaje de error.
+**Debe ver** las líneas desfilar, y luego volver la línea que espera, sin mensaje de error. Una nota en inglés que dice que la descarga se hace sin aislamiento («unsandboxed») es normal para un archivo tomado de su carpeta; no es un error.
 
 **Si su sistema se niega y nombra Python**: no ofrece ningún Python suficientemente reciente. No se ha instalado nada.
 Díganos qué sistema tiene (cómo decírnoslo: al principio de esta página).

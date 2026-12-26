@@ -13,7 +13,7 @@
 
 **Pour installer la suite sur un ordinateur (Windows, macOS ou Linux) : `xplane-web-suite-@version@.zip`, et lui seul.** C’est la même archive pour les trois systèmes.
 
-Ensuite, suivez le tutoriel d’installation de votre système (tableau ci-dessus), pas à pas, sans commande à taper. La suite est déjà installée ? Suivez le tutoriel de mise à jour de votre système.
+Ensuite, suivez le tutoriel d’installation de votre système (tableau ci-dessus), pas à pas : aucune commande à taper sous Windows, une seule ligne au plus sous macOS ou Linux. La suite est déjà installée ? Suivez le tutoriel de mise à jour de votre système.
 
 | Fichier | Pour qui, pour quoi |
 | --- | --- |
@@ -37,7 +37,7 @@ Il n’y a pas encore d’installeur, ni d’application pour téléphone : sur 
 
 **To install the suite on a computer (Windows, macOS or Linux): `xplane-web-suite-@version@.zip`, and only that one.** It is the same archive for the three systems.
 
-Then follow the installation tutorial for your system (table above), step by step, with no command to type. Already installed? Follow the update tutorial for your system.
+Then follow the installation tutorial for your system (table above), step by step: no command to type on Windows, one line at most on macOS or Linux. Already installed? Follow the update tutorial for your system.
 
 | File | For whom, for what |
 | --- | --- |

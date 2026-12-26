@@ -9,7 +9,7 @@
 > **Nicht bestätigt.** Die Pakete wurden von einer Testmaschine installiert, gestartet und wieder entfernt, auf nur zwei
 > Systemen: Ubuntu 24.04 für das `.deb`, Fedora für das `.rpm`. Noch kein Tester hat dieser Seite gefolgt, und noch
 > niemand hat auf eine Zeile des Menüs geklickt. Wenn etwas von dem abweicht, was hier steht, sagen Sie uns, was Sie
-> sehen. So sagen Sie es uns: Öffnen Sie in der Suite **Einstellungen**, Gruppe **Über**, „Ein Problem melden“; startet die Suite nicht, schreiben Sie uns von der Download-Seite des Projekts aus.
+> sehen. So sagen Sie es uns: Öffnen Sie in der Suite **Einstellungen**, Gruppe **Über**, „Ein Problem melden“; startet die Suite nicht, gehen Sie auf die Seite des Projekts bei GitHub (die der Download-Seite), öffnen Sie den Reiter **Issues** und klicken Sie auf **New issue**: Dafür brauchen Sie ein GitHub-Konto.
 
 Ein **Paket** ist eine Datei, die Ihr System selbst installieren kann, so wie es seine eigenen Programme installiert. Sie
 entpacken nichts: Sie tippen **eine Zeile** in einem Terminal, dann erscheint die Suite im Menü Ihrer Anwendungen.
@@ -81,14 +81,12 @@ Antworten Sie dann auf das, was Ihr System fragt:
   normal.
 - **Die Liste dessen, was installiert wird.** Ihr System zeigt die Suite und, falls sie fehlten, Python und Git, dann
   fragt es, ob es weitermachen soll. Akzeptieren Sie.
-- **Das Paket ist nicht signiert.** Ihr System kann das mit seinen eigenen Worten sagen. Eine Signatur würde belegen, wer
-  die Datei gemacht hat; hier belegt es nichts an Ihrer Stelle. Machen Sie nur weiter, wenn Sie die Datei von der
-  Download-Seite des Projekts genommen haben.
 
-**Installieren Sie mit dieser Zeile, nicht per Doppelklick auf die Datei und nicht mit `dpkg -i`.** Diese Zeile prüft
-zuerst, ob Ihr System Python 3.11 oder neuer bereitstellen kann, und legt keine Datei ab, wenn es das nicht kann.
+**Das Paket ist nicht signiert**, und bei einer Datei aus einem Ordner prüft Ihr System keine Signatur und wird sich darüber wahrscheinlich nicht beschweren. Eine Signatur würde belegen, wer die Datei gemacht hat; hier belegt es nichts an Ihrer Stelle. Machen Sie nur weiter, wenn Sie die Datei von der Download-Seite des Projekts genommen haben.
 
-**Sie sollten** die Zeilen durchlaufen sehen, dann die wartende Zeile zurückkehren, ohne Fehlermeldung.
+**Installieren Sie mit dieser Zeile, nicht per Doppelklick auf die Datei und nicht mit `dpkg -i`.** Soweit wir es geprüft haben, prüft diese Zeile zuerst, ob Ihr System Python 3.11 oder neuer bereitstellen kann, und legt keine Datei ab, wenn es das nicht kann.
+
+**Sie sollten** die Zeilen durchlaufen sehen, dann die wartende Zeile zurückkehren, ohne Fehlermeldung. Ein Hinweis auf Englisch, dass der Download ohne Sandbox erfolgt („unsandboxed“), ist bei einer Datei aus Ihrem Ordner normal; das ist kein Fehler.
 
 **Wenn Ihr System ablehnt und Python nennt**: Es bietet kein ausreichend neues Python an. Nichts wurde installiert. Sagen Sie uns, welches System Sie haben (wie Sie es uns sagen: oben auf dieser Seite).
 

@@ -3,7 +3,7 @@
 *[Version française](update.mac-linux.fr.md) · [Deutsch](update.mac-linux.de.md) · [Español](update.mac-linux.es.md) · [Windows](update.en.md)*
 
 > **Not confirmed.** This page is written from the code and from the way the archive is made: no tester has followed it
-> yet on a Mac or on Linux. If something differs from what is written here, tell us what you see. To tell us: in the suite, open **Settings**, group **About**, “Report a problem”; if the suite does not start, write to us from the download page of the project.
+> yet on a Mac or on Linux. If something differs from what is written here, tell us what you see. To tell us: in the suite, open **Settings**, group **About**, “Report a problem”; if the suite does not start, go to the page of the project on GitHub (the one of the download page), open the **Issues** tab, then click **New issue**: this needs a GitHub account.
 
 This page is for you if you installed the suite from a `.zip` file (the page
 [Install the suite on Mac or Linux](installation.mac-linux.en.md)) and a newer file has come out. You need **no
@@ -64,7 +64,7 @@ the old version). In both, you should see the file `lancer.sh`.
 The line looks like this, with your two locations in place of the words:
 
 ```
-ditto nouveau-dossier votre-dossier
+ditto new-folder your-folder
 ```
 
 `ditto` puts the new files one by one in your folder and replaces those that have the same name. It erases nothing
@@ -75,7 +75,7 @@ else: what is yours stays in place.
 can drag it from the file manager), then press **Enter**. The line looks like this:
 
 ```
-cp -a . votre-dossier
+cp -a . your-folder
 ```
 
 **Keep the order: the new one first, yours after.** The other way round, you would copy the old version into the new

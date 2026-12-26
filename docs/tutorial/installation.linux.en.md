@@ -8,7 +8,7 @@
 
 > **Not confirmed.** The packages have been installed, started and removed by a test machine, on two systems only:
 > Ubuntu 24.04 for the `.deb`, Fedora for the `.rpm`. No tester has followed this page yet, and nobody has clicked a
-> line of the menu yet. If something differs from what is written here, tell us what you see. To tell us: in the suite, open **Settings**, group **About**, “Report a problem”; if the suite does not start, write to us from the download page of the project.
+> line of the menu yet. If something differs from what is written here, tell us what you see. To tell us: in the suite, open **Settings**, group **About**, “Report a problem”; if the suite does not start, go to the page of the project on GitHub (the one of the download page), open the **Issues** tab, then click **New issue**: this needs a GitHub account.
 
 A **package** is a file that your system knows how to install by itself, as it installs its own programs. You unzip
 nothing: you type **one line** in a terminal, then the suite appears in the menu of your applications.
@@ -78,13 +78,13 @@ Then answer what your system asks:
 - **Your password**, the one of your session. Type it and press **Enter**. Nothing appears while you type it: that is normal.
 - **The list of what is going to be installed.** Your system shows the suite and, if they were missing, Python and Git,
   then asks whether it should continue. Accept.
-- **The package is not signed.** Your system may say so, in its own words. A signature would prove who made the file;
-  here, nothing proves it for you. Continue only if you took the file from the download page of the project.
 
-**Install with this line, not by double-clicking the file or with `dpkg -i`.** This line first checks that your system
+**The package is not signed**, and for a file taken from a folder, your system checks no signature and will probably not complain about it. A signature would prove who made the file; here, nothing proves it for you. Continue only if you took the file from the download page of the project.
+
+**Install with this line, not by double-clicking the file or with `dpkg -i`.** As far as we have checked, this line first checks that your system
 can provide Python 3.11 or newer, and puts no file down if it cannot.
 
-**You should see** the lines go by, then the line that waits come back, with no error message.
+**You should see** the lines go by, then the line that waits come back, with no error message. A note in English saying that the download is performed without a sandbox (“unsandboxed”) is normal for a file taken from your folder; it is not an error.
 
 **If your system refuses and names Python**: it offers no Python recent enough. Nothing has been installed. Tell us which system you have (how to tell us: at the top of this page).
 
