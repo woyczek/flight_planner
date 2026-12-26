@@ -1,13 +1,13 @@
 # Proposals to the owners (MSFS reading)
 
 Written 24 Dec 2026 by the MSFS reading session, after the ergonomics session's go on the way. NONE of these files is edited by
-this session: each section is a proposal for its owner, handed over by the relay AFTER the alpha 7 tag. Line numbers are those
-of `origin/v3` = bf62fa35a0. Anything that touches the launcher (a DLL or a pipe opened, a file written, a thread) goes through
+this session: each section is a proposal for its owner, handed over by the relay (after the alpha 8). Line numbers are those
+of the train head 90f07a01c2 (26 Dec). Anything that touches the launcher (a DLL or a pipe opened, a file written, a thread) goes through
 the Security session's review before any push.
 
 ## 1. BUGS SOG — `tools/sim_position.py`, `tools/launch.py`, `tools/publish_dist.py`
 
-- **A third source, `msfs`**, after X-Plane and Little Navmap: `position()` (`sim_position.py:162-192`) takes
+- **A third source, `msfs`**, after X-Plane and Little Navmap: `position()` (`sim_position.py:164 ff.`) takes
   `msfs_reader.position()` when X-Plane gives nothing (order: `xplane`, `msfs`, `lnm` — the direct reading before the relayed one).
   No new connection in `position()`: the MSFS reader keeps its last fix, read by its own loop.
 - **The loop**: one daemon thread started by the launcher, one pass a second (`MsfsReader.tick()` over `pipe_transport.PipeTransport`), ONLY when the pilot has
@@ -37,16 +37,16 @@ the Security session's review before any push.
 
 ## 3. V3 frame — `frame/app.js`, `frame/SPEC.md`
 
-- `app.js:5856`: accept `p?.source === 'msfs'` with `xplane` and `lnm` (today a `msfs` position would be dropped without a word).
-- `app.js:5867`: the indicated airspeed kept for `msfs` too (`iasKt` is read from `AIRSPEED INDICATED`).
-- `app.js:6099-6105` `LIVE_NAMES`: `msfs: 'MSFS'` (a proper name, the same in the four languages).
+- `app.js:5877`: accept `p?.source === 'msfs'` with `xplane` and `lnm` (today a `msfs` position would be dropped without a word).
+- `app.js:5888`: the indicated airspeed kept for `msfs` too (`iasKt` is read from `AIRSPEED INDICATED`).
+- `app.js:6120` `LIVE_NAMES`: `msfs: 'MSFS'` (a proper name, the same in the four languages).
 - `frame/SPEC.md` § actual position (`:676-700`): the third source, the order, what MSFS gives (all fields, true heading included).
 
 ## 4. Features SOG — `modules/aircraft/sheets.js`, `sheets_texts.js`, `modules/report/module.js`
 
-- **Defect, both simulators, before the fuel lot** (ergonomics session's condition (i)): `sheets.js:768` keeps only the windows
+- **Defect, both simulators, before the fuel lot** (ergonomics session's condition (i)): `sheets.js:794` keeps only the windows
   whose `aircraft_icao` equals the sheet's code; a journal written with `UNKNOWN` (the script's value when the aircraft gives no
-  ICAO code, `FuelPhaseMonitor.lua:74`) is dropped WITHOUT a word, and `measNone` (`sheets_texts.js:132`) then says « no usable
+  ICAO code, `FuelPhaseMonitor.lua:74`) is dropped WITHOUT a word, and `measNone` (`sheets_texts.js:174`) then says « no usable
   level window of {icao} », a wrong cause. Proposal: count the windows left aside because their type is unknown or another one,
   and say it (words: the ergonomics session); whether the pilot may give them to the open sheet is the ergonomics session's call.
 - The texts that name X-Plane only: `measOutput` « Depuis le dossier Output », `measOutputSet` « Régler le dossier d'X-Plane »,
@@ -57,16 +57,16 @@ the Security session's review before any push.
 
 ## 5. V3 help — `frame/help/pilot.*.md`
 
-- Lot 0, today, without code: `pilot.fr.md:431` lists the sources of the position. Proposed addition (to be worded by the
+- Lot 0, today, without code: `pilot.fr.md:452` lists the sources of the position. Proposed addition (to be worded by the
   ergonomics session and the help): under MSFS, the position comes through Little Navmap, linked to the simulator, with its web
   server running; the badge then says « Little Navmap »; no true heading and no indicated airspeed through it. The menu names of
   Little Navmap are FROM MEMORY and must be checked on www.littlenavmap.org first.
 
 ## 6. Essais — the harness
 
-- `tests/v3/cases/msfs.py` (ids K3020–K3029, the relay's range) is not loaded until Essais registers it in the harness (`CASE_FILES`,
-  `tests/v3/lib.py:96`, or `tests/v3/domains.py`): Essais' file, not touched here. K3020 fails until
-  `simulators/xplane/flywithlua/FuelPhaseMonitor.lua` is in the repository (intended).
+- `tests/v3/cases/msfs.py` (ids K3020–K3039, the relay's two ranges) is not loaded until Essais registers it in the harness (`CASE_FILES`,
+  `tests/v3/lib.py:96`, or `tests/v3/domains.py`): Essais' file, not touched here. The 20 cases pass locally on the rebased branch (FuelPhaseMonitor.lua is now on v3); they are
+  played by Essais before the pose.
 
 ## 7. Security session — what to review before any push
 
