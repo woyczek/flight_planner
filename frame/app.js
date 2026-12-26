@@ -2758,7 +2758,7 @@
     });
     items.push(...[unsentRow, JP()?.row(esc) || jobsRow].filter(Boolean));
     // fin de cycle AIRAC de ce qui est publié (base, proc/)
-    items.push(...FrameCycle.items(publication, t, T.info, airacName, infoDate, cycleGo()));
+    items.push(...FrameCycle.items(publication, t, T.info, FrameCycle.airacName, infoDate, cycleGo()));
     // la base aéronautique : « en cours de chargement » et « non publiée » ; « accès non réglé » n'est PAS une ligne de ce bloc (15 déc. 2026, l'ergonome : absent n'est pas échoué) : un appareil jamais réglé ne
     // demande rien, et l'écran qui a besoin de la base (Carburant, Carte, Données) dit lui-même qu'elle manque, une fois
     if (baseState && baseState !== 'noaccess') items.push({
@@ -5001,61 +5001,11 @@
   }
 
   // ---------------------------------------------------------------- publication sans lanceur (ctx.publish, INTEGRATION § 15.2)
-  const publishReaders = {}; // adaptateur de chaque module qui publie : copies « reference » écartées après un commit
-  /** Fichiers générés publiés dans le dépôt des données par l'accès GitHub de l'appareil, un commit par groupe
-   *  [{ name, files: [{ path, text | blob }], removed: [path], message }] ; chemins sous meta.publish seulement, trigramme et
-   *  accès requis ; jamais d'exception ; ensuite, les chemins publiés sont revalidés (FD.revalidate). */
-  async function publishFor(id, meta, groups, {
-    onProgress,
-    signal,
-    from = 0
-  } = {}) {
-    const allowed = [].concat(meta.publish || []).filter(x => typeof x === 'string' && x),
-      list = [].concat(groups || []),
-      paths = g => [...[].concat(g?.files || []).map(f => f?.path), ...[].concat(g?.removed || [])],
-      ok = x => !!LC?.dataPathOf(x) && allowed.some(a => x === a || a.endsWith('/') && x.startsWith(a)),
-      refused = (why, message, extra = {}) => ({
-        ok: false,
-        refused: why,
-        message,
-        groups: [],
-        ...extra
-      });
-    if (!allowed.length) return refused('declaration', 'publish not declared (meta.publish)');
-    const bad = list.flatMap(paths).find(x => !ok(x));
-    if (bad !== undefined) return refused('path', 'path not declared', {
-      path: String(bad)
-    });
-    if (!identity.trigram) return refused('trigram', 'no trigram on this device');
-    const cfg = FD.github?.config?.();
-    let tr = null;
-    try {
-      tr = cfg ? FD.github(cfg) : null;
-    } catch {
-      tr = null;
-    }
-    if (!tr?.publish) return refused('access', 'no GitHub access on this device');
-    const r = await tr.publish(list.map(g => ({
-      ...g,
-      message: `${g.message || `Publication ${g.name || ''}`.trim()} (${identity.trigram})`
-    })), {
-      onProgress,
-      signal,
-      from
-    });
-    const ev = publishReaders[id] ||= FD.adapter({
-      id: `frame-publish-${id}`,
-      reads: allowed.map(prefix => ({
-        prefix,
-        policy: 'reference'
-      }))
-    });
-    // les chemins publiés revalidés aussitôt (FD.revalidate) : l'appareil lit les nouvelles versions ; hors ligne, ses copies sont écartées (relues à la prochaine lecture)
-    const done = list.slice(from | 0, (from | 0) + (r.groups?.length || 0)).flatMap(paths);
-    if (done.length && (await ev.revalidate(done)).offline)
-      for (const x of done) await ev.evict(x).catch(() => 0);
-    return r;
-  }
+  const publishFor = FramePublish.create({ // frame/lib/publish_files.js
+    FD,
+    dataPathOf: x => LC?.dataPathOf(x),
+    trigram: () => identity.trigram
+  });
 
   // ---------------------------------------------------------------- fin de cycle AIRAC (bloc d'état, INTEGRATION § 15.3)
   let publication = null; // aerodb.publication() : { base: { <zone>: { cycles } }, proc: { cycles } } ; null sans l'API
@@ -5066,15 +5016,6 @@
     if (JSON.stringify(p) === JSON.stringify(publication)) return;
     publication = p;
     paintStatus();
-  }
-  /** Nom AIRAC (« 2611 ») d'un cycle donné par sa date de début (« 2026-10-29 ») : rang du cycle dans son année. */
-  function airacName(d) {
-    const at = Date.parse(`${d}T00:00:00Z`),
-      y = new Date(at).getUTCFullYear(),
-      REF = Date.UTC(2024, 0, 25), // AIRAC 2401
-      CYCLE = 28 * 864e5,
-      first = REF + Math.ceil((Date.UTC(y, 0, 1) - REF) / CYCLE) * CYCLE;
-    return `${String(y).slice(2)}${String(Math.round((at - first) / CYCLE) + 1).padStart(2, '0')}`;
   }
   // ---------------------------------------------------------------- l'expiration des jetons (SOG-0277, GitLab seulement)
   // Jamais un jeton : seulement la DATE d'expiration (frame/lib/token_expiry.js), gardée dans le stockage de l'appareil — la sienne, relue

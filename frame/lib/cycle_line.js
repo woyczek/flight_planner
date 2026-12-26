@@ -1,4 +1,4 @@
-/* Lignes de fin de cycle du bloc « État » (SPEC du module Données § 6.3), sorties de frame/app.js (commit de déplacement, 21 déc. 2026 : le plafond de ce fichier est atteint).
+/* Lignes de fin de cycle du bloc « État » (SPEC du module Données § 6.3), sorties de frame/app.js (commits de déplacement, 21 et 25 déc. 2026 : le plafond de ce fichier est atteint ; airacName, le nom d'un cycle, est du 25).
  *
  * La base ou proc/ publiés pour un cycle plus ancien que celui en vigueur (à reconstruire), ou le cycle qui se termine dans 3 jours sans rien de publié pour le suivant ;
  * calculées au moment du dessin. Le code est celui de cycleItems() du cadre, sans changement de comportement : ce que le cadre sait (la publication, le texte, les noms de
@@ -38,7 +38,18 @@
     }));
   }
 
+  /** Nom AIRAC (« 2611 ») d'un cycle donné par sa date de début (« 2026-10-29 ») : rang du cycle dans son année. */
+  function airacName(d) {
+    const at = Date.parse(`${d}T00:00:00Z`),
+      y = new Date(at).getUTCFullYear(),
+      REF = Date.UTC(2024, 0, 25), // AIRAC 2401
+      CYCLE = 28 * 864e5,
+      first = REF + Math.ceil((Date.UTC(y, 0, 1) - REF) / CYCLE) * CYCLE;
+    return `${String(y).slice(2)}${String(Math.round((at - first) / CYCLE) + 1).padStart(2, '0')}`;
+  }
+
   window.FrameCycle = Object.freeze({
-    items
+    items,
+    airacName
   });
 })();

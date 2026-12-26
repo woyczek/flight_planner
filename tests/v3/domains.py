@@ -389,6 +389,7 @@ RULES = [
     ('frame/lib/fms.js', ['F', 'I'], "flight plan writers for the simulators (X-Plane .fms, MSFS .pln): fuel's export buttons"),
     ('frame/lib/test/fms.html', ['F', 'I'], 'flight plan writers bench (F60)'),
     ('frame/lib/test/launcher.html', ['A29', 'I'], 'launcher client bench'),
+    ('frame/lib/publish_files.js', FRAME_ALL, 'ctx.publish (publication of generated files by the device\'s GitHub access; moved out of frame/app.js, no change of behaviour)'),
     ('frame/lib/cycle_line.js', FRAME_ALL, 'the end-of-cycle lines of the status block (moved out of frame/app.js, no change of behaviour)'),
     ('frame/lib/entry_level.js', FRAME_ALL + ['K2301'], 'the level of a menu entry: the module that shows several views at several levels (Données: « » at 3, planches at 2) gives meta.levels.views'),
     ('docs/tutorial/build_html.py', ['K2341', 'K2342', 'A619', 'A624'], 'the builder of the tutorial pages writes no control character, and every link of a page has its target'),
