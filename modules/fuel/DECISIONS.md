@@ -3318,3 +3318,41 @@ a false state — the result bar stayed hidden over a base that existed. AeroDB 
 (`aerodb:basestate` on window, `detail.state` ok / stale / absent, 44836dd77a); `no_base.js` `watch` reads `baseAbsent({ home })` again
 on it and gives the answer to Fuel, which sets `S.noBase` from it and refreshes. The card is not redrawn: it keeps AeroDB's « à jour »
 sentence. Case K2249 (red before: the bar never came back on the same screen).
+
+## 23 December 2026 — Masses in the quote (inventory M1 to M5, L2 to L4, S1, S8; cases F450 to F455)
+
+- Masses enter the quote only when the type's empty mass AND a load are known; otherwise the quote is today's JSON. Load 0 is explicit.
+- Limits come from the catalogues already on the device (SimBrief, EUROCONTROL, Airframe DB — its `emptyKg` is an empty mass, not an
+  operating one; the source is named). The sheet's own fields wait for AeroDB's word on the schema.
+- Flow = flow of the sheet × (p + i·r²), r = mass ÷ reference mass, reference = (MZFW + MTOW) / 2: the induced part of the model's polar
+  grows with the weight squared; sheets are asked « at average weight ». A light aircraft therefore burns LESS than its sheet (a test jet
+  at 50 t for a 70.75 t reference: −11 % at the start of the cruise): the reference is the choice to validate with the user.
+- The fixed point (block ↔ mass) is iterated in `FuelMass` around `FuelModel.quote` through the hook `massFx`; three passes at most.
+- The alternate's fuel is on board at take-off, but not in the level curve. Climb, descent, holds and the alternate's own flight are not
+  corrected: known limits. The passenger is 100 kg, « forfait ».
+- The warning that said « landing mass above MTOW » compared the take-off mass: each warning now names what it compares.
+- The screen (two sliders on the step Flight, Passengers and fuel carried) follows the mock-up `maquette/chargement.html`, in its own lot.
+
+## 23 December 2026 — The load sliders of the Flight step (cases F456 to F459; mock-up `maquette/chargement.html`, validated by the user)
+
+- The user's rules: passengers and fuel carried are sliders on the first step; the fuel slider turns red under the quote; the slider that
+  makes a mass limit overflow turns red; the QUOTE turns red when it needs more than the capacity. Ours, told to him: a typed value, a
+  sentence with every red, the fuel follows the quote until moved (« Revenir au devis »), the fuel slider stops at the capacity.
+- The load is explicit as soon as the sliders show: 0 passengers computes the masses, so the quote of every type with an empty mass moves
+  (an invented jet over 600 NM: 4,917 → 4,551 kg, −7 %). On purpose; a type without an empty mass keeps its quote, byte for byte.
+- No seat count exists in the data: the passengers maximum is what the zero-fuel mass allows plus 20 %, so that the red can be reached
+  and said (« 82 au plus »).
+- The two values are kept in `settings.load` of `fuel.json`, written at the gesture's end: the flight record cannot take a key without a
+  frame file (`FUEL_FIELDS` of `frame/lib/current_flight.js`, asked of its owner). Until then they are the pilot's, cleared by « Nouveau vol ».
+- The older amber « hors d'autonomie » line stays beside the new red sentence (case F363 reads it).
+- Not measured: a drag recomputes the quote and the level series at each animation frame.
+
+## 23 December 2026 — The ergonomist's corrections on the load block
+
+- Two sentences for one fact are refused: the amber « hors d'autonomie » line is gone, the red capacity sentence says it (this replaces
+  the line of the entry above that kept it). So that nothing the old line said is lost, the capacity is the SMALLER of the type's
+  maximum fuel and the sheet's usable fuel. Case F363 reads the red sentence (to be read again by the module's other writer).
+- A typed value beyond a bound is kept and marked with its sentence: a silent clamp hides what the pilot typed. The quote takes at most
+  the capacity and says so.
+- The result bar is not announced during a drag (`aria-live` off), once at the release.
+- New cases: the invented aerodromes LFXC and LFXD only.

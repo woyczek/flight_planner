@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carburant : passagers et emport sur la première étape (maquette)</title>
+<style>
+/* Maquette autonome (rien n'est lu ni écrit, type et nombres inventés) : le bas de l'étape « Vol » de Carburant tel qu'il est
+   aujourd'hui (niveau, date, famille, série, « Suivant », barre du résultat), avec le bloc « Chargement » en plus : deux curseurs,
+   Passagers et Emport. Couleurs : celles du cadre (--sog-accent, --sog-err, --sog-warn). */
+:root {
+  --ink: #1b1f24;
+  --muted: #59636e;
+  --line: #d0d7de;
+  --card: #fff;
+  --bg: #f3f4f6;
+  --warn: #9a5b00;
+  --err: #b3261e;
+  --err-bg: #fdecea;
+  --accent: #1d6fd8;
+  --track: #d8dee4;
+}
+
+* {
+  box-sizing: border-box
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif
+}
+
+.note {
+  background: #fffbe6;
+  border-bottom: 1px solid #f0d78c;
+  padding: 8px 16px;
+  font-size: 14px;
+  color: #5c4a00
+}
+
+.states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px
+}
+
+.states a {
+  font-size: 13px;
+  border: 1px solid #e3c766;
+  border-radius: 14px;
+  padding: 3px 10px;
+  color: #5c4a00;
+  text-decoration: none;
+  background: #fff
+}
+
+.states a[aria-current] {
+  background: #5c4a00;
+  color: #fff;
+  border-color: #5c4a00
+}
+
+.phone {
+  max-width: 390px;
+  margin: 0 auto;
+  background: var(--bg);
+  min-height: 100vh
+}
+
+.head {
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+  padding: 14px 12px;
+  font-weight: 700;
+  font-size: 17px
+}
+
+.head span {
+  color: var(--accent);
+  margin-right: 8px
+}
+
+.step {
+  margin: 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 14px
+}
+
+.row {
+  display: flex;
+  gap: 12px
+}
+
+label {
+  display: block;
+  font-size: 15px;
+  margin-bottom: 4px
+}
+
+.in {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 9px 10px;
+  min-height: 44px;
+  background: #fff;
+  font: inherit;
+  color: var(--ink)
+}
+
+.in.ghost {
+  color: var(--muted)
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 10px 0
+}
+
+.plain {
+  font-size: 15px;
+  margin: 0
+}
+
+/* ---- le bloc ajouté ---- */
+.load h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600
+}
+
+.sl {
+  margin-bottom: 10px
+}
+
+.sl:last-child {
+  margin-bottom: 0
+}
+
+.sl-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px
+}
+
+.sl-top label {
+  margin: 0
+}
+
+/* la valeur se tape aussi : un curseur seul ne donne pas « 4 480 » au doigt */
+.sl-val {
+  width: 92px;
+  min-height: 34px;
+  padding: 3px 8px;
+  text-align: right;
+  font-weight: 700
+}
+
+.sl-val-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 14px
+}
+
+.sl-track {
+  position: relative;
+  padding: 0
+}
+
+input[type=range] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 30px;
+  margin: 0;
+  background: transparent;
+  --c: var(--accent)
+}
+
+input[type=range]::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--c) 0, var(--c) var(--p), var(--track) var(--p), var(--track) 100%)
+}
+
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  margin-top: -8px;
+  background: #fff;
+  border: 3px solid var(--c);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .25)
+}
+
+input[type=range]::-moz-range-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--c) 0, var(--c) var(--p), var(--track) var(--p), var(--track) 100%)
+}
+
+input[type=range]::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--c)
+}
+
+.sl.bad input[type=range] {
+  --c: var(--err)
+}
+
+.sl.bad .sl-val {
+  border-color: var(--err);
+  color: var(--err)
+}
+
+/* le repère du devis sur la piste de l'emport */
+.tick {
+  position: absolute;
+  top: 21px;
+  width: 2px;
+  height: 8px;
+  background: var(--ink)
+}
+
+.tick span {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--muted)
+}
+
+.ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: -14px
+}
+
+.say {
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--muted);
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px
+}
+
+.say > span:last-child {
+  white-space: nowrap
+}
+
+.sl.bad .say span:first-child {
+  color: var(--err);
+  font-weight: 600
+}
+
+.say a {
+  color: var(--accent);
+  font-weight: 400;
+  white-space: nowrap
+}
+
+/* Colonne large (ordinateur : Carburant fait environ 510 px à côté de la Carte) : un curseur par LIGNE — nom, piste, valeur — et sa
+   phrase dessous ; le bloc tient en quatre lignes. */
+.step {
+  container-type: inline-size
+}
+
+@container (min-width: 440px) {
+  .sl {
+    display: grid;
+    grid-template-columns: 150px 1fr 138px;
+    align-items: center;
+    column-gap: 12px;
+    margin-bottom: 6px
+  }
+
+  .sl-top {
+    display: contents
+  }
+
+  .sl-top label {
+    order: 1
+  }
+
+  .sl-track {
+    order: 2
+  }
+
+  .sl-val-wrap {
+    order: 3;
+    justify-content: flex-end
+  }
+
+  .say {
+    order: 4;
+    grid-column: 2 / -1
+  }
+}
+
+.next {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 12px
+}
+
+.next span {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  padding: 9px 14px
+}
+
+/* ---- la barre du résultat, telle qu'elle est, plus la ligne des masses ---- */
+.res {
+  margin: 12px;
+  background: #fff;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 10px 12px
+}
+
+.res.bad {
+  border: 2px solid var(--err);
+  background: var(--err-bg)
+}
+
+.res-src {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis
+}
+
+.res-src b {
+  color: var(--accent);
+  text-decoration: underline
+}
+
+.res-block {
+  font-weight: 700;
+  font-size: 17px
+}
+
+.res.bad .res-block {
+  color: var(--err)
+}
+
+.res-why {
+  color: var(--err);
+  font-weight: 600;
+  font-size: 14px;
+  margin: 2px 0 6px
+}
+
+.tiles {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px
+}
+
+.tile {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 8px;
+  background: #fff;
+  flex: 1
+}
+
+.tile small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px
+}
+
+.tile b {
+  font-size: 15px
+}
+
+.mass {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--muted)
+}
+
+.mass .over {
+  color: var(--err);
+  font-weight: 700
+}
+</style>
+</head>
+<body>
+<div class="note">Maquette — type et nombres <b>inventés</b>, rien n'est lu ni écrit. C'est le bas de l'étape « Vol » d'aujourd'hui, avec
+  le bloc « Chargement » en plus. Les curseurs bougent.
+  <div class="states" id="states"></div>
+</div>
+
+<div class="phone">
+  <div class="head"><span>✈</span>Carburant et niveau</div>
+
+  <div class="step">
+    <div class="row">
+      <div style="flex:0 0 118px">
+        <label>Niveau (FL)</label>
+        <div class="row" style="gap:4px"><div class="in" style="width:58px">270</div><div class="in ghost">Auto</div></div>
+      </div>
+      <div style="flex:1">
+        <label>Date du vol</label>
+        <div class="in">23/12/2026 10:49</div>
+      </div>
+    </div>
+    <hr>
+    <p class="plain">Croisière : fiche de l'aéronef</p>
+    <hr>
+
+    <!-- LE BLOC AJOUTÉ -->
+    <div class="load">
+      <h3>Chargement</h3>
+
+      <div class="sl" id="sl-pax">
+        <div class="sl-top">
+          <label for="pax">Passagers</label>
+          <div class="sl-val-wrap"><input class="in sl-val" id="pax-n" inputmode="numeric"></div>
+        </div>
+        <div class="sl-track">
+          <input type="range" id="pax" min="0" max="92" step="1">
+        </div>
+        <p class="say"><span id="pax-say"></span><span>82 au plus</span></p>
+      </div>
+
+      <div class="sl" id="sl-fuel">
+        <div class="sl-top">
+          <label for="fuel">Emport de carburant</label>
+          <div class="sl-val-wrap"><input class="in sl-val" id="fuel-n" inputmode="numeric"> kg</div>
+        </div>
+        <div class="sl-track">
+          <input type="range" id="fuel" min="0" max="9000" step="50">
+          <div class="tick" id="tick"></div>
+        </div>
+        <p class="say"><span id="fuel-say"></span><span id="fuel-max">max 9 000 kg</span></p>
+      </div>
+    </div>
+    <!-- FIN DU BLOC AJOUTÉ -->
+
+    <hr>
+    <div class="row">
+      <div style="flex:1"><label>Famille</label><div class="in ghost">— aucune —</div></div>
+      <div style="flex:1"><label>Série</label><div class="in ghost">— aucune —</div></div>
+    </div>
+  </div>
+
+  <div class="next"><span>Suivant · Route</span></div>
+
+  <div class="res" id="res">
+    <div class="res-src"><b>ZZT4 · F-ZZZZ · fiche</b> · kg · kg/h · Bloc</div>
+    <div class="res-block" id="res-block"></div>
+    <div class="res-why" id="res-why" hidden></div>
+    <div class="tiles">
+      <div class="tile"><small>Étape</small><b id="t-trip"></b></div>
+      <div class="tile"><small>Temps</small><b id="t-time"></b></div>
+      <div class="tile"><small>TOD avant l'arrivée</small><b>75 NM</b></div>
+    </div>
+    <div class="mass" id="mass"></div>
+  </div>
+</div>
+
+<script>
+// Type inventé ZZT4 : masses limites et capacité inventées, cohérentes entre elles.
+const T = {oew: 34300, mzfw: 42500, mtow: 49000, mlw: 46500, cap: 9000, paxKg: 100, taxi: 150};
+
+// Les états de la maquette : le vol (devis de base), les passagers, l'emport (null = il suit le devis).
+const STATES = {
+  normal: {label: 'Tout va bien', base: 4300, time: '1:28', pax: 40, fuel: null},
+  court: {label: 'Emport sous le devis', base: 4300, time: '1:28', pax: 40, fuel: 3800},
+  passagers: {label: 'Trop de passagers', base: 4300, time: '1:28', pax: 90, fuel: null},
+  lourd: {label: 'Trop de carburant pour la masse', base: 4300, time: '1:28', pax: 70, fuel: 8200},
+  capacite: {label: 'Devis au-dessus de la capacité', base: 9350, time: '3:41', pax: 40, fuel: null}
+};
+
+const $ = id => document.getElementById(id);
+const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+let S;
+
+// Devis inventé : la base du vol, un peu plus quand on est lourd (ce que fera le vrai calcul).
+const quote = (pax, fuel) => {
+  const block = Math.round((S.base + 0.012 * pax * T.paxKg + 0.03 * Math.max(0, (fuel ?? S.base) - S.base)) / 10) * 10;
+  return {block, trip: Math.round(block * 0.74 / 10) * 10};
+};
+
+function draw() {
+  const pax = +$('pax').value;
+  const auto = S.fuel == null;
+  const q = quote(pax, S.fuel);
+  const fuel = auto ? Math.min(q.block, T.cap) : S.fuel;
+  const zfw = T.oew + pax * T.paxKg;
+  const tow = zfw + fuel - T.taxi;
+  const ldw = tow - q.trip;
+  const overCap = q.block > T.cap;
+
+  // --- curseur des passagers : rouge quand IL fait déborder (masse sans carburant) ---
+  const paxBad = zfw > T.mzfw;
+  $('sl-pax').classList.toggle('bad', paxBad);
+  $('pax').style.setProperty('--p', pax / 92 * 100 + '%');
+  $('pax-n').value = pax;
+  $('pax-say').textContent = paxBad
+    ? `Masse sans carburant dépassée de ${fmt(zfw - T.mzfw)} kg : ${Math.floor((T.mzfw - T.oew) / T.paxKg)} passagers au plus.`
+    : `${fmt(pax * T.paxKg)} kg · ${T.paxKg} kg par passager, forfait`;
+
+  // --- curseur de l'emport : rouge quand il est sous le devis, ou quand il fait dépasser une masse ---
+  const short = fuel < q.block;
+  const heavy = !paxBad && (tow > T.mtow || ldw > T.mlw);
+  $('sl-fuel').classList.toggle('bad', short || heavy);
+  $('fuel').value = fuel;
+  $('fuel').style.setProperty('--p', fuel / T.cap * 100 + '%');
+  $('fuel-n').value = fmt(fuel);
+  const tickAt = Math.min(q.block, T.cap) / T.cap;
+  $('tick').style.left = `calc(12px + (100% - 24px) * ${tickAt})`;
+  const back = auto ? '' : ' <a href="#" id="back">Revenir au devis</a>';
+  $('fuel-say').innerHTML = overCap ? `Réservoirs pleins : il manque ${fmt(q.block - T.cap)} kg.`
+    : short ? `Sous le devis : il manque ${fmt(q.block - fuel)} kg.${back}`
+    : tow > T.mtow && heavy ? `Masse au décollage dépassée de ${fmt(tow - T.mtow)} kg.${back}`
+    : ldw > T.mlw && heavy ? `Masse à l'atterrissage dépassée de ${fmt(ldw - T.mlw)} kg.${back}`
+    : auto ? `Suit le devis : ${fmt(q.block)} kg.`
+    : `${fmt(fuel - q.block)} kg de plus que le devis.${back}`;
+  $('back')?.addEventListener('click', e => {
+    e.preventDefault();
+    S.fuel = null;
+    draw();
+  });
+
+  // --- la barre du résultat : rouge quand le devis dépasse la capacité ---
+  $('res').classList.toggle('bad', overCap);
+  $('res-block').textContent = `${fmt(q.block)} kg`;
+  $('res-why').hidden = !overCap;
+  $('res-why').textContent = `Le devis dépasse la capacité : ${fmt(q.block)} kg pour ${fmt(T.cap)} kg utilisables.`;
+  $('t-trip').textContent = `${fmt(q.trip)} kg`;
+  $('t-time').textContent = S.time;
+  const m = (v, max) => `<span class="${v > max ? 'over' : ''}">${(v / 1000).toFixed(1).replace('.', ',')} / ${(max / 1000).toFixed(1).replace('.', ',')} t</span>`;
+  $('mass').innerHTML = `Décollage ${m(tow, T.mtow)} · atterrissage ${m(ldw, T.mlw)} · sans carburant ${m(zfw, T.mzfw)}`;
+}
+
+function setState(k) {
+  S = {...STATES[k]};
+  $('pax').value = S.pax;
+  [...$('states').children].forEach(a => a.toggleAttribute('aria-current', a.dataset.k === k));
+  draw();
+}
+
+$('states').innerHTML = Object.entries(STATES).map(([k, s]) => `<a href="#${k}" data-k="${k}">${s.label}</a>`).join('');
+$('pax').addEventListener('input', draw);
+$('fuel').addEventListener('input', e => {
+  S.fuel = +e.target.value;
+  draw();
+});
+$('pax-n').addEventListener('change', e => {
+  $('pax').value = Math.max(0, Math.min(92, parseInt(e.target.value, 10) || 0));
+  draw();
+});
+$('fuel-n').addEventListener('change', e => {
+  S.fuel = Math.max(0, Math.min(T.cap, parseInt(e.target.value.replace(/\D/g, ''), 10) || 0));
+  draw();
+});
+addEventListener('hashchange', () => setState(STATES[location.hash.slice(1)] ? location.hash.slice(1) : 'normal'));
+// ?w=510 : la largeur de la colonne de Carburant sur ordinateur (la Carte à côté)
+const W = +new URLSearchParams(location.search).get('w');
+if (W) document.querySelector('.phone').style.maxWidth = W + 'px';
+setState(STATES[location.hash.slice(1)] ? location.hash.slice(1) : 'normal');
+</script>
+</body>
+</html>

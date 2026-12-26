@@ -98,8 +98,9 @@ import {
   };
   /** La croisière découpée par niveau et par tronçon (SOG-0281) : segs [{ nm0, nm1, tas, ff }] (les portions de croisière à leur niveau),
    *  legs [{ nm0, nm1, course, wind: { dirDeg, speedKt } | null }] (les tronçons du chemin, sur la même échelle de distance), fallback : le
-   *  vent du vol (un tronçon sans vent lu le prend ; sans lui, sans vent). → [{ nm0, nm1, leg, tas, gs, min, fuel }] dans l'ordre. */
-  function cruisePieces(segs, legs, fallback = null) {
+   *  vent du vol (un tronçon sans vent lu le prend ; sans lui, sans vent). → [{ nm0, nm1, leg, tas, gs, min, fuel }] dans l'ordre.
+   *  fx(portion { nm0, nm1, ft, tas }) → facteur de masse du débit de cette portion (facultatif : modules/fuel/mass.js). */
+  function cruisePieces(segs, legs, fallback = null, fx = null) {
     const ok = w => w && Number.isFinite(+w.dirDeg) && Number.isFinite(+w.speedKt),
       out = [];
     for (const g of segs || [])
@@ -117,7 +118,13 @@ import {
           tas: g.tas,
           gs,
           min: (b - a) / gs * 60,
-          fuel: (b - a) / gs * (g.ff || 0)
+          // masse (FuelMass) : le débit de la portion, corrigé de la masse à son milieu ; sans correction, le calcul d'avant
+          fuel: (b - a) / gs * (g.ff || 0) * (fx ? fx({
+            nm0: a,
+            nm1: b,
+            ft: g.ft,
+            tas: g.tas
+          }) : 1)
         });
       }
     return out.sort((x, y) => x.nm0 - y.nm0);
@@ -403,7 +410,9 @@ import {
    *  (direction et vitesse connues : vent connu ; vitesse seule : fourchette ±vitesse ; rien : fourchette
    *  ±sheet.typicalWindKt, 25 kt par défaut), taxiMin, reserveMin, contingencyPct, climbLaw (loi de montée réglée,
    *  perf.manualLaw…, facultative), takeoffMass (unité de la fiche, facultative), mtowKg, steps (paliers facultatifs :
-   *  [{ nm, ft }], le niveau pris à nm NM du départ et tenu jusqu'au palier suivant ; le vol part au niveau retenu).
+   *  [{ nm, ft }], le niveau pris à nm NM du départ et tenu jusqu'au palier suivant ; le vol part au niveau retenu), massFx
+   *  (facultatif, rien sans masse : modules/fuel/mass.js) { cruise(portion { nm0, nm1, ft, tas }) → facteur du débit de croisière de cette
+   *  portion, reserve → facteur du débit de la réserve finale } ; montée et descente ne sont pas corrigées.
    *  Carburants dans l'unité de la fiche. Sortie : { hasFuel, approx, windKnown, wc, low, high, levelFt, endFt, ceiling,
    *  climb, cruise, descent ({ min, nm, ff, fuel, map }), cruise.fuelLow / fuelHigh, steps ({ min, nm, fuel, levels }
    *  ou null), taxi, trip, tripLow, tripHigh (SOG-0553 : l'étape aux bornes de la fourchette de vent), contingency, reserve, block,
@@ -427,6 +436,7 @@ import {
       takeoffMass = 0,
       mtowKg = 0,
       steps = null,
+      massFx = null,
       // SOG-0281 : les tronçons du chemin [{ nm0, nm1, course, wind }] sur l'échelle de distanceNm ; sans eux, un seul cap (trackDeg)
       legs = null
     } = input || {};
@@ -552,17 +562,18 @@ import {
       stepFuel = trans.reduce((t, x) => t + x.fuel, 0),
       cruiseNm = segs.reduce((t, g) => t + g.nm, 0);
     /** Carburant de croisière avec une composante de vent w (vitesse sol de 80 kt au moins), tronçon par tronçon. */
-    const cruiseFuelFor = w => segs.reduce((t, g) => t + g.nm / Math.max(80, g.tas + w) * g.ff, 0);
+    const cruiseFuelFor = w => segs.reduce((t, g) => t + g.nm / Math.max(80, g.tas + w) * g.ff * (massFx?.cruise ? massFx.cruise(g) : 1),
+      0);
     // SOG-0281 : avec les tronçons du chemin et un vent connu (le vol, ou un tronçon), la croisière par niveau ET par tronçon, au triangle
     // des vitesses ; sans vent connu nulle part, la fourchette ± sur le cap unique reste
     const legList = Array.isArray(legs) ? legs.filter(l => l && finite(l.nm0) && finite(l.nm1) && +l.nm1 > +l.nm0) : [],
       legWind = legList.some(l => l.wind && finite(l.wind.dirDeg) && finite(l.wind.speedKt)),
       byLeg = legList.length > 0 && (windKnown || legWind),
-      pieces = byLeg ? cruisePieces(segs, legList, windKnown ? wind : null) : null;
+      pieces = byLeg ? cruisePieces(segs, legList, windKnown ? wind : null, massFx?.cruise || null) : null;
     const cNom = byLeg ? pieces.reduce((t, p) => t + p.fuel, 0) : cruiseFuelFor(windKnown ? wc : 0),
       cLo = byLeg ? cNom : cruiseFuelFor(low),
       cHi = byLeg ? cNom : cruiseFuelFor(high),
-      reserve = phaseFuel(+reserveMin || 0, sheet.reserveFuelFlowPerHour || cruiseFF * .65),
+      reserve = phaseFuel(+reserveMin || 0, sheet.reserveFuelFlowPerHour || cruiseFF * .65) * (massFx?.reserve > 0 ? massFx.reserve : 1),
       cont = (+contingencyPct || 0) / 100,
       // temps sur zone : au débit d'attente de la fiche s'il existe, sinon à la croisière du niveau du point (le modèle, sinon la source) ;
       // dans l'étape, donc avant la contingence (§ 1 bis : « la somme entre dans le bloc avant la contingence »)

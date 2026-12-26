@@ -40,7 +40,8 @@ export function quoteCalc(a, memo) {
       // de la prévision à ce niveau quand la météo réelle le donne, sans les paliers de la route (un point calculé
       // autrement que ses voisins fait un pic) ; le devis réel du plan est le repère à part (D.plan)
       wind: windAt(h) || qIn.wind,
-      steps: null
+      steps: null,
+      massExtra: 0 // le dégagement n'est pas dans la série des niveaux : il n'est pas non plus compté à bord
     }), {
       h: levelFt,
       quote: q

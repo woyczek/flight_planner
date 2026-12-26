@@ -118,6 +118,75 @@ All checked by the quote and levels benches (F80) unless said.
   sheet's `tod` gradient and buffer (V2's « pente + marge ») no longer drive any descent.
 - **No fuel flow known**: the quote says so (`hasFuel` false) instead of a misleading zero.
 
+### 3.1 Masses (`modules/fuel/mass.js`, `mass_view.js`; cases F450 to F455; the load block: `load.js`, `load_view.js`, `load_ctl.js`, cases F456 to F459)
+
+The aircraft mass enters the quote only when it can be computed; otherwise the quote is exactly `FuelModel.quote` (same JSON, no key added).
+
+- **Inputs** (`input.mass`, pure): `limits` (read from the catalogues already on the device, no new read: `apd.simbrief` { `oewKg`, `mtowKg`,
+  `mzfwKg`, `mlwKg`, `maxFuelKg` }, `apd.takeoff.mtowKg` (EUROCONTROL), `apd.airframedb` { `emptyKg`, `mtowKg` }; each limit carries its source,
+  SimBrief first; an unknown limit is null and its check is not made), `passengers` (count), `cargoKg`, optional `loadedFuel` (the fuel the pilot
+  carries, sheet unit). Load = `cargoKg` + `passengers` × `PAX_KG` (100 kg, a flat allowance « forfait »). The screen feeds it from the « Chargement »
+  block (§ 3.1 « Load block »): passengers chosen, else the mission's (`S.mload`), else 0 — the load is explicit as soon as the step shows the
+  sliders, so 0 passengers is a load of 0 and the masses ARE computed (and the flow corrected) for a type with an empty mass; a type without one
+  keeps today's quote exactly.
+- **Status**: no empty mass of the type: `noEmpty` (« Masse à vide du type inconnue : masses non calculées »); no load given: `noLoad`;
+  in both nothing is calculated and the quote is today's.
+- **Masses** (kg): zero-fuel = empty + load; ramp = zero-fuel + fuel on board; take-off = ramp − taxi; landing = take-off − trip. Fuel on board
+  = `loadedFuel` when given, else the block required (alternate included). Checks, each only when its limit is known: zero-fuel > MZFW,
+  take-off > MTOW, landing > MLW, fuel on board > maximum fuel. Flags for the screen: `short` (loaded fuel < block required), `overCapacity`
+  (loaded fuel or block required > maximum fuel, else the sheet's usable fuel), and the four `over` flags. Nothing blocks.
+- **Flow by mass**: the reference mass is (MZFW + MTOW) / 2 (where the sheet's flows are true), both known, else no correction and the cruise
+  line says « débit non corrigé de la masse : masses limites du type inconnues » (or « modèle de performances absent »). Drag(m) / drag(ref)
+  = p + i·(m / ref)², x = Ve / `veMd`, i = 1 / (1 + x⁴), p = x⁴ / (1 + x⁴), Ve = TAS × √σ at the portion's level (`perf.atm`); the flow is taken
+  proportional to drag. Each cruise portion (per level, and per leg when the wind is read per leg) takes the factor at the mass of its middle
+  (take-off − fuel burnt before it, from the previous pass). The final reserve takes the holding factor at the landing mass (x = 1: 0.5 + 0.5 r²), and so does the
+  alternate's approach allowance. The quote is iterated to a fixed point (`FuelMass.quote`, 3 passes at most, stop under 0.1 % of the block) around
+  `FuelModel.quote`, through its optional input `massFx` ({ `cruise(seg)`, `reserve` }); without it model.js follows today's path.
+  Level curve: each level takes the same iteration (the alternate is not counted there: `massExtra: 0`).
+- **Known limits**: climb and descent are NOT corrected (their time and fuel stay the sheet's); the alternate's own flight is not corrected;
+  holds on zone keep their flow; a mass that changes in flight (drop, scooping, refuelling) is not modelled; no balance (centre of gravity).
+- **Screen**: the detail's « Masses » block (four lines, « 61 200 kg / 62 500 kg max » when the limit is known, « limites : SimBrief », the
+  unknown limits said), the correction on the cruise line (« +6 % au départ, −4 % à l'arrivée »), amber warnings under the tiles, each naming
+  what it compares (the old « Landing mass above MTOW » compared the take-off mass).
+
+**Load block** (`load.js` pure `window.FuelLoad`; `load_view.js` texts in four languages, HTML, in-place update; `load_ctl.js` the gestures;
+23 Dec 2026, mock-up `maquette/chargement.html` validated by the user, cases F456 to F459):
+
+- **Two sliders on step 1**, between the line « Croisière : … » and the row Famille / Série: **Passagers** and **Emport de carburant**, each
+  with a value box (numeric keyboard) kept in step with the slider, a sentence under the track and the maximum at its right. The step's
+  block is its own container: from 440 px of width one row per slider (label 150 px, track, value box 138 px; the sentence under track and
+  box), below it the phone layout (label and box, track, sentence).
+- **Passengers**: 0 to floor((MZFW − empty mass − mission cargo) / `PAX_KG`) + 20 % (the right of the sentence says « 82 au plus », the number that
+  fits; never « sièges »: there is no seat count in the data); MZFW or empty mass unknown: 0 to 20 and « Masse maximale sans carburant inconnue » (the maximum zero-fuel mass, never the acronym on this screen);
+  no empty mass: the sentence says « Masse à vide du type inconnue : masses non calculées » (the count is still kept). The mission's passenger
+  count is the starting value until the pilot moves it; its cargo is a fixed line « Fret de la mission : 1 200 kg » when not zero.
+- **Fuel carried** (`loadedFuel`): by default it FOLLOWS the quote (« Suit le devis : 4 350 kg. », nothing passed to `FuelMass`); moving the slider
+  or typing makes it manual; « Revenir au devis » gives it back. A tick on the track marks the quote. The slider stops at the capacity
+  (the smaller of `limits.maxFuel` and the sheet's `usableFuel`, whichever are known); neither known: no slider, only the box, « capacité inconnue », no capacity check. Step 50 above 2 000 of
+  capacity (in the display unit, kg or lb), 10 up to 200, 1 under 200; the top of the track is the capacity itself.
+- **A typed value beyond the bound is KEPT, marked, never silently brought back** (ergonomist, 23 Dec 2026): the box accepts up to 999 passengers whatever the
+  track; a typed 500 stays 500, the thumb sits at the end of the track and the red sentence says the overflow (« Masse sans carburant dépassée de … : 15 au
+  plus. »). A typed fuel above the capacity stays as typed in the box, the slider and the fuel row are red with « Au-delà de la capacité : 9 000 kg au plus (le
+  devis retient la capacité). »; the quote takes at most the capacity (`massIn` of `module.js`) and says so. A slider can never go beyond its end.
+- **Colours, never alone** (each red carries its sentence): the passengers slider is red when the zero-fuel mass exceeds the MZFW (« Masse sans
+  carburant dépassée de … : 80 au plus. »); the fuel slider is red when it is below the quote (« Sous le devis : il manque … »; with the tanks full:
+  « Réservoirs pleins : il manque … ») or when it makes the take-off mass exceed the MTOW or the landing mass the MLW and the zero-fuel mass is within its
+  limit (« Masse au décollage dépassée de … »). When the quote needs more than the capacity the RESULT BAR turns red (border, figure) with « Le devis
+  dépasse la capacité : 9 400 kg pour 9 000 kg utilisables. » (`data-overcap`, `data-capline`). The old amber line « hors d'autonomie » (SOG-0737) is **gone**: two sentences for one fact are refused, the red capacity
+  sentence says it (case F363 reads it). Where the two could differ (a type whose maximum fuel is above the usable fuel of the sheet) the capacity is the
+  smaller of the two, the figure the sentence compares; `autonomy.js` stays as pure code but the screen no longer draws its line.
+- **Gestures**: while dragging (`input`) the value box, colour, sentence and the result bar are redrawn from a quote recomputed at most once per
+  animation frame, the block itself is never rebuilt (the thumb keeps the finger; an unchanged DOM value is not rewritten) and the flight's profile and
+  quote are not written; at the gesture's end (`change`, slider or box) the value is kept and written. The result bar's live region (`[data-res]`,
+  `aria-live`) is set `off` for the whole drag and back to `polite` at `change` (or at the validation of a typed value): a screen reader announces the quote once,
+  at the release, never a step at a time. The thumb's touch target is the height of the input itself (`--sog-touch`, 44 px; on a coarse pointer at least 44 px
+  even in the compact density), not the 8 px track that is drawn.
+- **Storage**: `passengers` and `fuelKg` (null: follows the quote) are kept in `settings.load` of `pilot/<trigram>/fuel.json` (the pilot's quote
+  settings, synchronised between his devices), written at the gesture's end. They belong to the FLIGHT, not to the sheet: « Nouveau vol » clears both; another
+  aircraft keeps the passengers and gives the fuel back to the quote. **Known limit**: the current flight record (`current_flight.json`) cannot take
+  the keys without adding them to `FUEL_FIELDS` of `frame/lib/current_flight.js` (frame file), so they are the pilot's, not the flight's, for the
+  other readers (the Map, the report) and another device with another flight shows these values until « Nouveau vol ».
+
 ## 4. The current flight shared with the Map
 
 A record `pilot/<trigram>/current_flight.json` (merge rule `record`: the newest `updated_at` wins) holds the flight the Pilot
