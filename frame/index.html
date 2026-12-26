@@ -13,13 +13,13 @@ try {
   if (/^(day|night)$/.test(d.tone)) h.dataset.tone = d.tone
   if (d.density === 'compact') h.dataset.density = 'compact' // SOG-0924 : sous 760 px les jetons n'y changent rien (tokens.css)
 } catch (e) {}
-// paysage sur un téléphone (même règle que landNow() de frame/app.js, qui la tient ensuite à jour) : la mise en page du rail et de la
+// paysage sur un téléphone (même règle que landNow() de frame/lib/form_factor.js, qui la tient ensuite à jour) : la mise en page du rail et de la
 // colonne est juste dès le premier affichage ; jamais avec une souris (une fenêtre d'ordinateur garde le rail à libellés)
 try {
   if (innerWidth > innerHeight && innerWidth < 1024 && innerHeight <= 500 && !matchMedia('(pointer: fine) and (hover: hover)').matches && !
     /^portrait/.test(screen
       .orientation?.type || '')) document.documentElement.classList.add('f-land')
-  // ordinateur (frame/app.js, paintDesk) : la mise en page de l'ordinateur (rail à libellés), et son design (Aqua), dès le premier
+  // ordinateur (frame/lib/form_factor.js, paintDesk) : la mise en page de l'ordinateur (rail à libellés), et son design (Aqua), dès le premier
   // affichage
   else if (innerWidth > 760) document.documentElement.classList.add('f-desk')
   // design réservé à l'ordinateur (Aqua) ailleurs : standard (frame/app.js, applyDesign)
@@ -104,6 +104,7 @@ addEventListener('error', e => {
 <script src="lib/cycle_line.js?v=0"></script>
 <script src="lib/publish_files.js?v=0"></script>
 <script src="lib/overlay.js?v=0"></script>
+<script src="lib/form_factor.js?v=0"></script>
 <script src="lib/net_feeds.js?v=0"></script>
 <script src="lib/atc_watch.js?v=0"></script>
 <script src="app.js?v=0"></script>
