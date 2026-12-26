@@ -167,10 +167,10 @@ ohne Konto: Tippen Sie einen Code oder Namen und wählen Sie aus der Liste.“ T
 **ICAO-Code** des Flugplatzes, von dem Sie am häufigsten starten (vier Buchstaben, zum Beispiel `LFRN`), oder seinen
 Namen (`Rennes`), und **klicken Sie dann auf die Zeile**, die in der Liste dazu erscheint.
 
-**Sie sollten** unter dem Feld den Namen des gewählten Flugplatzes sehen, dann einen Satz, der sagt, was geschehen wird,
-bevor es geschieht: „Die Daten von … werden von … heruntergeladen und dann im Hintergrund vorbereitet, ohne Konto.“ Er
-sagt, wo die Suite die Daten dieses Landes (seine Flugplätze, seine Lufträume, seine Funkfeuer) holen wird: auf
-öffentlichen Websites, ohne Konto. Die Vorbereitung beginnt, wenn Sie gleich danach auf „Einen Flug vorbereiten“ klicken: Sie müssen sonst nichts starten. Geben Sie für
+**Sie sollten** unter dem Feld den Namen des gewählten Flugplatzes sehen, dann einen Satz, der sagt, was
+geschieht: „Die Daten von … werden von … heruntergeladen und dann im Hintergrund vorbereitet, ohne Konto.“ Er
+sagt, wo die Suite die Daten dieses Landes (seine Flugplätze, seine Lufträume, seine Funkfeuer) holt: auf
+öffentlichen Websites, ohne Konto. Die Vorbereitung beginnt von selbst, sobald der Flugplatz gewählt ist: Sie müssen sonst nichts starten. Geben Sie für
 dieses Tutorial einen Flugplatz an: Er sagt, welches Land vorzubereiten ist.
 
 ![Die dritte Karte: der Flugplatz LFRN gewählt, mit dem Satz über die Daten seines Landes](img/install_09_card3.de.png)

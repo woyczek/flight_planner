@@ -166,10 +166,10 @@ compte : tapez un code ou un nom, choisissez dans la liste. » Dans le champ « 
 de l'aérodrome d'où vous partez le plus souvent (quatre lettres, par exemple `LFRN`), ou son nom (`Rennes`), puis
 **cliquez sur la ligne** qui l'accompagne dans la liste.
 
-**Vous devez voir** sous le champ le nom de l'aérodrome que vous avez choisi, puis une phrase qui dit ce qui va se passer
-avant que ça se passe : « Les données de … seront téléchargées depuis … puis préparées en fond, sans compte. » Elle dit
-où la suite ira chercher les données de ce pays (ses aérodromes, ses espaces aériens, ses balises) : sur des sites
-publics, sans compte. La préparation démarre quand vous cliquez sur « Préparer un vol », juste après : vous n'avez rien d'autre à lancer. Pour ce tutoriel,
+**Vous devez voir** sous le champ le nom de l'aérodrome que vous avez choisi, puis une phrase qui dit ce qui se
+passe : « Les données de … se téléchargent depuis …, puis se préparent en fond, sans compte. » Elle dit
+où la suite va chercher les données de ce pays (ses aérodromes, ses espaces aériens, ses balises) : sur des sites
+publics, sans compte. La préparation démarre toute seule, dès que le terrain est choisi : vous n'avez rien d'autre à lancer. Pour ce tutoriel,
 donnez un terrain : c'est lui qui dit quel pays préparer.
 
 ![La troisième carte : le terrain LFRN choisi, avec la phrase sur les données de son pays](img/install_09_card3.fr.png)

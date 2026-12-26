@@ -160,10 +160,10 @@ cuenta: escriba un código o un nombre y elija en la lista.» En el campo «Aer�
 del aeródromo del que sale con más frecuencia (cuatro letras, por ejemplo `LFRN`), o su nombre (`Rennes`), y después
 **haga clic en la línea** que lo acompaña en la lista.
 
-**Debe ver** bajo el campo el nombre del aeródromo que ha elegido y después una frase que dice lo que va a pasar antes de
-que pase: «Los datos de … se descargarán desde … y luego se prepararán en segundo plano, sin cuenta.» Dice dónde irá la
+**Debe ver** bajo el campo el nombre del aeródromo que ha elegido y después una frase que dice lo que está
+pasando: «Los datos de … se están descargando desde … y luego se preparan en segundo plano, sin cuenta.» Dice dónde va la
 suite a buscar los datos de ese país (sus aeródromos, sus espacios aéreos, sus radioayudas): en sitios públicos, sin
-cuenta. La preparación arranca cuando hace clic en «Preparar un vuelo», justo después: no tiene nada más que lanzar. Para este tutorial, dé un aeródromo: es el que dice
+cuenta. La preparación arranca sola, en cuanto se elige el aeródromo: no tiene nada más que lanzar. Para este tutorial, dé un aeródromo: es el que dice
 qué país preparar.
 
 ![La tercera tarjeta: el aeródromo LFRN elegido, con la frase sobre los datos de su país](img/install_09_card3.es.png)

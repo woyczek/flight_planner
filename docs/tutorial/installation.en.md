@@ -160,10 +160,10 @@ needed: type a code or a name, pick from the list.” In the field “Home airfi
 airfield you leave from most often (four letters, for example `LFRN`), or its name (`Rennes`), then **click the line**
 that goes with it in the list.
 
-**You should see** under the field the name of the airfield you chose, then a sentence that says what is going to happen
-before it happens: “The data of … will be downloaded from … then prepared in the background, with no account.” It says
-where the suite will fetch the data of that country (its airfields, its airspaces, its beacons): from public sites, with
-no account. The preparation starts when you click “Prepare a flight”, just after: you have nothing else to start. For this tutorial, give an airfield: it is what
+**You should see** under the field the name of the airfield you chose, then a sentence that says what is
+happening: “The data of … is downloading from …, then gets prepared in the background, with no account.” It says
+where the suite fetches the data of that country (its airfields, its airspaces, its beacons): from public sites, with
+no account. The preparation starts by itself, as soon as the airfield is chosen: you have nothing else to start. For this tutorial, give an airfield: it is what
 says which country to prepare.
 
 ![The third card: the airfield LFRN chosen, with the sentence about the data of its country](img/install_09_card3.en.png)
