@@ -11,9 +11,13 @@
 set -eu
 export LC_ALL=C
 HOST=dl.fedoraproject.org
-# the hosts the log of the package manager may name, a closed list compared exactly: the server of the dependencies,
-# and the host its log was seen to name beside it (run 51853197692; the owner's word of 26 December 2026 names it)
+# the hosts the package manager may name in what THIS run makes it write, a closed list compared exactly: the server
+# of the dependencies, and a second host the owner's word of 26 December 2026 names. That second host was read in
+# the log of run 51853197692; run 51953465415 then showed those lines dated the day before, with the packages of
+# the base image: the log the image already carried. Whether dnf ever names it by itself is what the cut below tells
 LOG_HOSTS="https://dl.fedoraproject.org https://kojipkgs.fedoraproject.org"
+# the log files of the package manager: the image carries one already, written when it was built
+LOGS="/var/log/dnf5.log* /var/log/dnf.log*"
 # « file:// » with an EMPTY authority is a file of the container itself (the key the image carries is written so in
 # the repository file of the trial): no host. « file://anything » is not this entry
 LOG_LOCAL="file://"
@@ -48,41 +52,111 @@ repos() {
   echo "https://$HOST/pub/fedora/linux/updates/$VERSION_ID/Everything/$(uname -m)/"
 }
 
-# What the log of the package manager names: every address « scheme://authority » of any scheme, the authority taken
-# whole (up to « / », « ? », « # », a space, a double quote or an angle bracket: an apostrophe and a parenthesis may
-# be part of an authority, so they do not end it) and compared exactly, case included, with the closed list: a port,
-# a « user@ », an address in brackets, a capital letter or another scheme is NOT in the list, on purpose.
-# For each one: how many lines name a package file there, how many different package files, and a few of those
-# lines. This says what the package manager WROTE, at best what it asked: never a redirection its server answered
-# with, unless the log itself writes it; a line with a package file is not the proof of a download. And it speaks
+# The cut between what the log already held and what THIS run makes the package manager write: the size of each log
+# file, taken by this script right before « dnf install ». Never a date or a line read in the log itself: no line of
+# a log can say where this run begins.
+log_mark() {
+  : > "$KEEP/log-mark.txt"
+  # shellcheck disable=SC2086
+  for file in $LOGS; do
+    if [ -f "$file" ]; then printf '%s %s\n' "$(wc -c < "$file")" "$file" >> "$KEEP/log-mark.txt"; fi
+  done
+}
+
+# The two parts. « before »: the first bytes of each file, up to its mark. « since »: every byte after the mark, and
+# the WHOLE of a file that has no mark or is now shorter than its mark (a new file, a log turned over): counted as
+# written by this run, which can only widen what the guard judges, never narrow it.
+log_split() {
+  : > "$KEEP/before.log"
+  : > "$KEEP/since.log"
+  # shellcheck disable=SC2086
+  for file in $LOGS; do
+    [ -f "$file" ] || continue
+    mark=""
+    while read -r size name; do
+      if [ "$name" = "$file" ]; then mark=$size; fi
+    done < "$KEEP/log-mark.txt"
+    now=$(wc -c < "$file")
+    if [ -n "$mark" ] && [ "$now" -ge "$mark" ]; then
+      head -c "$mark" "$file" >> "$KEEP/before.log"
+      # a last line the log held unfinished is read again with what follows it: the mark cannot cut an address in two
+      if [ "$mark" -gt 0 ] && [ -n "$(head -c "$mark" "$file" | tail -c 1)" ]; then
+        head -c "$mark" "$file" | tail -n 1 >> "$KEEP/since.log"
+      fi
+      tail -c "+$((mark + 1))" "$file" >> "$KEEP/since.log"
+      echo "  $file: $mark bytes before this run, $((now - mark)) written since"
+    else
+      cat "$file" >> "$KEEP/since.log"
+      echo "  $file: no size taken before this run, or shorter than it: read whole as written since ($now bytes)"
+    fi
+  done
+}
+
+# What a part of the log names (« before » or « since »): every address « scheme://authority » of any scheme, the
+# authority taken whole (up to « / », « ? », « # », a space, a double quote or an angle bracket: an apostrophe and a
+# parenthesis may be part of an authority, so they do not end it). For each one: how many lines name a package file
+# there, how many different package files, and a few of those lines.
+# « since » is JUDGED: each address is compared exactly, case included, with the closed list: a port, a « user@ », an
+# address in brackets, a capital letter or another scheme is NOT in the list, on purpose, and stops the job.
+# « before » is only TOLD: the history of the image, nothing this run asked.
+# This says what the package manager WROTE, at best what it asked: never a redirection its server answered with,
+# unless the log itself writes it; a line with a package file is not the proof of a download. And it speaks
 # AFTERWARDS: a third site the package manager was sent to would be contacted before the job stops.
 # The log is the package manager's, and is still not trusted: its control characters are removed BEFORE anything is
 # read in it, and its lines are printed after fixed words, cut, so none can start a command of the job's log.
 log_addresses() {
-  tr -cd '[:print:]\n' < "$1" > "$KEEP/manager.txt"
-  grep -oiE "[a-z][a-z0-9+.-]*://[^/?#[:space:]\"<>]*" "$KEEP/manager.txt" | sort | uniq -c > "$KEEP/hosts.txt" || true
-  if [ ! -s "$KEEP/hosts.txt" ]; then
-    # no address to read is NOT a check passed: the run says so, and proves nothing about what was asked
-    echo "::warning::NOT CHECKED: the log of the package manager names no address, so this run does not prove which addresses it asked"
+  part=$1
+  tr -cd '[:print:]\n' < "$KEEP/$part.log" > "$KEEP/$part.txt"
+  grep -oiE "[a-z][a-z0-9+.-]*://[^/?#[:space:]\"<>]*" "$KEEP/$part.txt" | sort | uniq -c > "$KEEP/$part-hosts.txt" || true
+  if [ ! -s "$KEEP/$part-hosts.txt" ]; then
+    if [ "$part" = since ]; then
+      # no address to read is NOT a check passed: the run says so, and proves nothing about what was asked
+      echo "::warning::NOT CHECKED: what the package manager wrote in this run names no address, so this run does not prove which addresses it asked"
+    else
+      echo "  no address"
+    fi
     return 0
   fi
   other=0
   while read -r lines address; do
-    with=$(grep -F -e "$address/" "$KEEP/manager.txt" | grep -c '\.rpm' || true)
-    files=$(grep -F -e "$address/" "$KEEP/manager.txt" | grep -oE '[A-Za-z0-9._+~-]+\.rpm' | sort -u | wc -l)
+    with=$(grep -F -e "$address/" "$KEEP/$part.txt" | grep -c '\.rpm' || true)
+    files=$(grep -F -e "$address/" "$KEEP/$part.txt" | grep -oE '[A-Za-z0-9._+~-]+\.rpm' | sort -u | wc -l)
     printf '  address %s: %s mentions; %s lines with a package file (.rpm), %s different package files\n' \
       "$(printf '%s' "$address" | cut -c1-200)" "$lines" "$with" "$files"
-    grep -F -e "$address" "$KEEP/manager.txt" | head -2 | cut -c1-300 | sed 's/^/    first lines: /'
-    grep -F -e "$address/" "$KEEP/manager.txt" | grep '\.rpm' | head -2 | cut -c1-300 | sed 's/^/    with a package: /'
+    grep -F -e "$address" "$KEEP/$part.txt" | head -2 | cut -c1-300 | sed 's/^/    first lines: /'
+    grep -F -e "$address/" "$KEEP/$part.txt" | grep '\.rpm' | head -2 | cut -c1-300 | sed 's/^/    with a package: /'
     case " $LOG_HOSTS $LOG_LOCAL " in
       *" $address "*) ;;
-      *) other=$((other + 1)); echo "    NOT in the list" ;;
+      *) other=$((other + 1)); if [ "$part" = since ]; then echo "    NOT in the list"; else echo "    not in the list (told, not judged)"; fi ;;
     esac
-  done < "$KEEP/hosts.txt"
-  if [ "$other" != 0 ]; then
-    echo "::error::the log of the package manager names $other address(es) out of the closed list"
+  done < "$KEEP/$part-hosts.txt"
+  if [ "$part" = since ] && [ "$other" != 0 ]; then
+    echo "::error::what the package manager wrote in this run names $other address(es) out of the closed list"
     return 1
   fi
+}
+
+# Each site of the closed list, for this run: named or not in what the package manager wrote since the cut, and how
+# many times the log named it before. Only fixed words, the names of the list and counts: the job copies these
+# lines in its summary. « no trace » is what a log can say: it is not the proof that the site was not contacted.
+log_sites() {
+  : > "$KEEP/sites.txt"
+  for host in $LOG_HOSTS; do
+    since=0
+    before=0
+    while read -r lines address; do
+      if [ "$address" = "$host" ]; then since=$lines; fi
+    done < "$KEEP/since-hosts.txt"
+    while read -r lines address; do
+      if [ "$address" = "$host" ]; then before=$lines; fi
+    done < "$KEEP/before-hosts.txt"
+    if [ "$since" != 0 ]; then
+      echo "- \`$host\`, contacted in this run: YES, the package manager names it $since times since « dnf install » began ($before times in the log before)" >> "$KEEP/sites.txt"
+    else
+      echo "- \`$host\`, contacted in this run: NO TRACE, the package manager does not name it since « dnf install » began ($before times in the log before, the history of the image)" >> "$KEEP/sites.txt"
+    fi
+  done
+  cat "$KEEP/sites.txt"
 }
 
 trial_look() {
@@ -131,11 +205,18 @@ EOF
 
   say "dnf install, the command of the tutorial"
   ls -l /pkg/*.rpm
+  # the size of each log file, taken here: what follows it is what this run made the package manager write
+  log_mark
   dnf install -y /pkg/*.rpm
 
-  say "The addresses in the log of the package manager"
-  cat /var/log/dnf5.log* /var/log/dnf.log* > "$KEEP/manager.log" 2> /dev/null || true
-  log_addresses "$KEEP/manager.log"
+  say "The log of the package manager, cut at the size each file had before « dnf install »"
+  log_split
+  say "The addresses in the log BEFORE this run (the history of the image): told, not judged"
+  log_addresses before
+  say "The addresses the package manager wrote SINCE « dnf install » began: the closed list"
+  log_addresses since
+  say "Each site of the closed list, in this run"
+  log_sites
 
   say "The installed package"
   rpm -q sog-suite
@@ -160,6 +241,20 @@ EOF
   done
 }
 
+# The paths of a list ($1) that are neither one of the two folders of the state ($2, $3), nor inside one of them,
+# nor a folder that leads to one of them
+strays() {
+  while IFS= read -r path; do
+    case "$path" in
+      "$2" | "$2"/* | "$3" | "$3"/*) ;;
+      *) case "$2/ $3/" in
+           "$path"/* | *" $path"/*) ;;
+           *) printf '%s\n' "$path" ;;
+         esac ;;
+    esac
+  done < "$1"
+}
+
 trial_start() {
   say "The pilot, and the network"
   id
@@ -167,6 +262,14 @@ trial_start() {
   test "$(ls /sys/class/net)" = lo
   echo "interfaces: $(ls /sys/class/net)"
   cd "$HOME"
+  say "The marker of the installed form"
+  # the file that tells the launcher it is installed (tools/state_roots.py): a file of the package, one word
+  if rpm -ql sog-suite | grep -qx /opt/sog-suite/installed.txt && [ "$(cat /opt/sog-suite/installed.txt)" = rpm ]; then
+    echo "installed.txt is a file of the package and says: rpm"
+  else
+    echo "::error::installed.txt is not a file of the installed package, or does not say « rpm »"
+    return 1
+  fi
   say "The help of the launcher"
   sog-suite --help > help.txt
   head -8 help.txt
@@ -176,8 +279,22 @@ trial_start() {
   pid=$!
   code=0
   python3 - << 'PY' || code=$?
-import sys, time, urllib.request
+import json, sys, time, urllib.request
 deadline = time.time() + 60
+
+
+def ask(port, path):
+    # a question of the launcher's own page: the header that page sends, an answer of bounded size
+    request = urllib.request.Request(f'http://127.0.0.1:{port}/{path}', headers={'X-SOG-Setup': '1'})
+    with urllib.request.urlopen(request, timeout=5) as r:
+        return json.loads(r.read(262144))
+
+
+def said(value):
+    # a value of an answer, quoted and cut: it cannot start a line of the job's log
+    return json.dumps(value)[:200]
+
+
 while time.time() < deadline:
     for port in range(8000, 8020):
         try:
@@ -194,6 +311,25 @@ while time.time() < deadline:
                     print(f'  /{path}: {r.status}, {len(r.read())} bytes')
             except Exception as e:
                 print(f'  /{path}: {str(e)[:120]}')
+        # what the launcher says of itself: the form it runs in (the word of installed.txt; null is the zip form)
+        try:
+            status = ask(port, '__setup/status')
+            print(f"  /__setup/status: form {said(status.get('form'))}, script {said(status.get('script'))}, version {said(status.get('version'))}")
+            if 'form' in status:
+                if status['form'] != 'rpm':
+                    print('::error::the launcher of the installed suite does not say the form "rpm"')
+                    sys.exit(1)
+            else:
+                # a base whose status does not carry the field: the other answer that says it, true or false
+                carry = ask(port, '__setup/carry')
+                print(f"  /__setup/status of this base carries no field 'form'; /__setup/carry: installed {said(carry.get('installed'))}")
+                if carry.get('installed') is not True:
+                    print('::error::the launcher of the installed suite does not say it is installed')
+                    sys.exit(1)
+        except Exception as e:
+            print(f'  /__setup/status: {str(e)[:120]}')
+            print('::error::the launcher of the installed suite did not say the form it runs in')
+            sys.exit(1)
         sys.exit(0)
     time.sleep(0.5)
 print('the launcher did not answer in 60 s')
@@ -208,12 +344,60 @@ PY
   wait "$pid" 2> /dev/null || true
   say "What the launcher wrote on its console"
   cat launcher.log
-  say "What the start left in the home folder of the pilot"
-  find "$HOME" -mindepth 1 ! -name help.txt ! -name launcher.log | sort | head -100
+  say "The folder the launcher says it runs from"
+  if grep -q 'Dossier :' launcher.log; then
+    grep -m 1 'Dossier :' launcher.log | tr -cd '[:print:]\n' | cut -c1-200 | sed 's/^/  the console says: /'
+  else
+    echo "  no line « Dossier : » on the console"
+  fi
+  # a fault of the suite is said here and fails the trial: it is never worked around in this script
+  say "No fault on the console of the launcher"
+  if grep -iE 'error|permission denied|traceback' launcher.log | tr -cd '[:print:]\n' | cut -c1-300 | sed 's/^/  a fault: /' | grep .; then
+    echo "::error::the console of the launcher of the installed suite carries a fault"
+    code=1
+  else
+    echo "no line with « error », « Permission denied » or « Traceback »"
+  fi
+  say "What the start wrote in the home folder of the pilot: names only, never a content"
+  # the folders of the installed form (tools/state_roots.py): what is kept, and what may be evicted
+  keep="${XDG_DATA_HOME:-$HOME/.local/share}/sog-suite"
+  cache="${XDG_CACHE_HOME:-$HOME/.cache}/sog-suite"
+  stray_list=$(mktemp)
+  find "$HOME" -mindepth 1 ! -name help.txt ! -name launcher.log ! -name wrote.txt | sort > "$HOME/wrote.txt"
+  echo "$(wc -l < "$HOME/wrote.txt") paths:"
+  head -200 "$HOME/wrote.txt" | tr -cd '[:print:]\n' | cut -c1-200 | sed 's/^/  /'
+  if [ -d "$keep" ]; then
+    echo "the folder of the state of the pilot is there: $keep"
+  else
+    echo "::error::the launcher of the installed suite made no folder of state in the home of the pilot"
+    code=1
+  fi
+  # every path written is one of the two folders, inside one of them, or a folder that leads to one of them
+  strays "$HOME/wrote.txt" "$keep" "$cache" > "$stray_list"
+  out=$(wc -l < "$stray_list")
+  tr -cd '[:print:]\n' < "$stray_list" | head -50 | cut -c1-200 | sed 's/^/  out of the folders of the state: /'
+  rm -f "$stray_list"
+  if [ "$out" != 0 ]; then
+    echo "::error::the start wrote $out path(s) of the home of the pilot out of the folders of the state"
+    code=1
+  else
+    echo "nothing written in the home of the pilot out of the folders of the state"
+  fi
   say "What the start left in the installed suite"
-  if rpm -V sog-suite; then echo "the files of the package are unchanged"; else echo "rpm -V reports the lines above"; fi
+  if rpm -V sog-suite; then
+    echo "the files of the package are unchanged"
+  else
+    echo "::error::rpm -V reports the lines above: a file of the package changed"
+    code=1
+  fi
   left=$(find /opt/sog-suite -newer "$HOME/help.txt" | head -50)
-  if [ -n "$left" ]; then echo "$left"; else echo "nothing written under /opt/sog-suite"; fi
+  if [ -n "$left" ]; then
+    printf '%s\n' "$left" | tr -cd '[:print:]\n' | cut -c1-200 | sed 's/^/  written: /'
+    echo "::error::the start wrote under /opt/sog-suite"
+    code=1
+  else
+    echo "nothing written under /opt/sog-suite"
+  fi
   return "$code"
 }
 
@@ -246,7 +430,7 @@ trial_remove() {
   own='^/(var/cache|var/lib/dnf|var/lib/rpm|var/log|usr/lib/sysimage|home/pilot|etc/yum\.repos\.d|tmp|run)(/|$)'
   echo "$(wc -l < "$KEEP/gained.txt") paths gained, $(grep -cE "$own" "$KEEP/gained.txt" || true) of them the package manager's records, caches and logs, or the pilot's home"
   grep -vE "$own" "$KEEP/gained.txt" > "$KEEP/others.txt" || true
-  echo "$(wc -l < "$KEEP/others.txt") others (the files of the packages that stay), by folder:"
+  echo "$(wc -l < "$KEEP/others.txt") others (what the removed packages left behind, and the files of those that stay), by folder:"
   cut -d/ -f1-4 "$KEEP/others.txt" | sort | uniq -c | sort -rn | head -40
   test -z "$left" && test "$still" -eq 0
 }
