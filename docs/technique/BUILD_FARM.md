@@ -414,7 +414,16 @@ of a manual run changes either:
    the launcher starts (data, Git LFS, weather) can leave the machine. The command of the menu entries shows the
    launcher's help, then starts the suite once (`sog-suite --no-browser`); the trial asks the launcher's own
    question (`config/repository_tree` on 127.0.0.1) until it answers, reads the first two pages, stops it, and
-   prints what the launcher wrote on its console, in the account's home folder and under `/opt/sog-suite`;
+   prints what the launcher wrote on its console, in the account's home folder (names only) and under
+   `/opt/sog-suite`. The step **fails** when: the installed package does not carry the version of the base
+   (`config/repository_tree`, block `release`, read by the job); `installed.txt` is not a file of the package
+   saying `rpm`; the launcher does not say the form `rpm` (`form` of `GET /__setup/status`, printed with `script`;
+   on a base whose status has no such field, `installed` of `GET /__setup/carry` must be true); a line of the
+   console carries « error », « Permission denied » or « Traceback » (the line « Dossier : » is printed); the launcher
+   made no folder of state for the account (`~/.local/share/sog-suite`, `tools/state_roots.py`); a path written in
+   the home folder is out of the two folders of the state (that one and `~/.cache/sog-suite`); a file of the
+   package changed or anything was written under `/opt/sog-suite`. A red point here is a fault of the suite, given
+   to its owner with the line of the log: the script never works around it;
 3. **as root, network still cut**: `dnf remove -y sog-suite`. None of the package's paths may be left; the
    packages that came with it and stay, and every other path the system gained, are listed.
 
@@ -424,7 +433,10 @@ GitHub only: one image of Fedora from `registry.fedoraproject.org`; then, asked 
 `dl.fedoraproject.org`, Fedora's own server, for the dependencies of the `.rpm`. On 26 December 2026 he added
 `kojipkgs.fedoraproject.org`, for the dependencies too: the first run that installed (51853197692) stopped on its
 own guard because the log of `dnf` named that host, 296 times, beside the 216 mentions of the server the trial
-writes. Whether `dnf` was sent there for each package or only wrote the name is not known from that run. Nothing on
+writes. The next run that installed (51953465415) printed those lines: dated the day before the run, naming the
+packages of the base image. They are the log **the image already carried**, written when it was built; the lines
+of the run itself named `dl.fedoraproject.org` alone, with as many package files as dependencies. So no run has
+seen `dnf` name that second host by itself, and the guard now reads the two parts apart (below). Nothing on
 a workstation, no other registry, no list of mirrors, no token.
 
 - **The digest of the tag** is one request to the registry itself, which follows no redirection (an answer that
@@ -445,14 +457,21 @@ a workstation, no other registry, no list of mirrors, no token.
   (`repodata/repomd.xml`) is asked by its headers, no redirection followed (`desktop/installed/repo_route.sh`, on
   the addresses the trial itself says): the server must answer itself, or the job stops and prints what it was
   sent to. That is **not** the proof of where each package then comes from: `dnf` asks for them by itself and
-  follows what it is answered. After the installation the trial reads every address « scheme://authority » the log
-  of `dnf` names, of any scheme, the authority taken whole, and fails if one is out of a closed list of two hosts,
+  follows what it is answered. The log of `dnf` is **cut in two**: the script takes the size of each log file
+  right before `dnf install` (a size it measures, never a date or a line read in the log), and what follows that
+  size is what this run made `dnf` write; a file with no size taken, or shorter than it, is read whole as written
+  by this run, and a last line left unfinished is read again with what follows it. The part **before** (the
+  history of the image) is told with its counts and never judged. In the part **since**, the trial reads every
+  address « scheme://authority », of any scheme, the authority taken whole, and fails if one is out of a closed
+  list of two hosts,
   compared exactly, case included: `https://dl.fedoraproject.org` and `https://kojipkgs.fedoraproject.org` (a
   port, a « user@ », an address in brackets, a capital letter or another scheme is out of the list, on purpose;
   `file://` with an empty authority, a file of the container itself such as the key of the image, is the one
   other entry). For each address it prints the number of mentions, the number of lines that name a package file
   there, the number of different package files, and a few of those lines (control characters removed before
-  anything is read, lines printed after fixed words and cut: the log is not trusted). If `dnf` were sent to a
+  anything is read, lines printed after fixed words and cut: the log is not trusted). Then one line per site of
+  the list, copied in the summary of the job: « contacted in this run: YES » with the count since the cut, or
+  « NO TRACE », which is what a log can say and not the proof that the site was not contacted. If `dnf` were sent to a
   third site during the installation, **that site would be contacted before the job stops**: the guard speaks
   afterwards. That guard runs **after** the downloads and proves, at
   best, what `dnf` **wrote**: never a redirection its server answered with unless the log writes it, and a line
