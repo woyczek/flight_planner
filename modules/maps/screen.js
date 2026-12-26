@@ -321,16 +321,17 @@ export function noteOnce(k, text, kind = 'warn', o = undefined) {
 /** Base absente, dite hors des notes de la feuille : là où elles ne sont PAS affichées (un téléphone, feuille à sa position normale ou réduite), une note flottante
  *  porte la réponse COURTE d'AeroDB telle quelle (baseAbsent() sans { home } : sa phrase et son geste) ; elle reste jusqu'au geste ou à la croix, n'est dite qu'une fois
  *  par montage (S.baseSaid : un retour sur la Carte la redit, D5b) et se retire seule quand les notes sont affichées, quand la base est prête ou devant
- *  la note à action d'un autre (N271). */
+ *  la note à action d'un autre (N271). Elle suit le bloc des notes (baseBox) : tant qu'il dit autre chose (« en construction… », lancée par le terrain
+ *  habituel du tutoriel ou ailleurs, puis sa fin), elle n'est pas dite, ou se retire (K3010). */
 const BASE_KEY = 'maps-nobase';
 export async function baseNote() {
   const me = S;
   if (!S?.ctx?.notify) return;
   const shown = innerWidth >= 1000 || S.sh?.pos === 'expanded';
-  if (!S.baseAb || shown) return S.ctx.dismissNote?.(BASE_KEY);
+  if (!S.baseAb || shown || blockMoved()) return S.ctx.dismissNote?.(BASE_KEY);
   if (S.baseSaid) return;
   const ab = await Promise.resolve(S.ctx.aerodb?.baseAbsent?.()).catch(() => null);
-  if (S !== me || !ab?.text || S.baseSaid) return;
+  if (S !== me || !ab?.text || S.baseSaid || blockMoved()) return;
   S.baseSaid = true;
   S.ctx.notify(tt(ab.text), 'warn', {
     key: BASE_KEY,
@@ -363,6 +364,23 @@ export function writeNotes() {
   setHtml(S.notesEl, html);
   baseBox();
 }
+/** Le bloc des notes dit-il autre chose que « pas encore construite » (le dessin d'AeroDB : data-state « building », « stuck », « done », « failed »…) ?
+ *  La note flottante, réponse courte, ne vaut que pour son état « absent », ou pour un bloc qu'AeroDB ne dessine pas. */
+const blockMoved = () => {
+  const st = S?.baseEl?.querySelector('[data-state]')?.dataset.state;
+  return !!st && st !== 'absent';
+};
+/** Le nœud du bloc, suivi pour la note flottante : chaque redessin d'AeroDB (une construction qui démarre, avance ou finit) la redemande à baseNote. */
+function follow(box) {
+  const me = S,
+    obs = new MutationObserver(() => S === me && baseNote());
+  obs.observe(box, {
+    childList: true,
+    subtree: true
+  });
+  me.stops?.push(() => obs.disconnect());
+  return box;
+}
 /** Le bloc de la base absente (S.baseAb, la réponse de baseAbsent({ home })) à sa place dans les notes : UN nœud gardé d'une écriture à
  *  l'autre, redessiné seulement quand la réponse change ; une base ancienne ou un pays connu à construire : le dessin d'AeroDB (paint,
  *  ses gestes et son avancement), sinon sa phrase et son geste. */
@@ -370,9 +388,9 @@ function baseBox() {
   const slot = S.notesEl?.querySelector('[data-nobase-slot]'),
     ab = S.baseAb;
   if (!slot || !ab) return;
-  const box = S.baseEl ||= Object.assign(document.createElement('div'), {
+  const box = S.baseEl ||= follow(Object.assign(document.createElement('div'), {
       className: 'f-card'
-    }),
+    })),
     sig = JSON.stringify(ab);
   box.dataset.nobase = '';
   slot.replaceWith(box);
