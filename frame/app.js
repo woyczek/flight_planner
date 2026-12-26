@@ -964,78 +964,16 @@
   };
 
   // ---------------------------------------------------------------- notifications et questions (jamais de dialogue natif)
-  /** Les notes au-dessus de la barre collante d'une vue (.f-bar, résultat ou enregistrement) quand elle est collée en bas de
-   *  la fenêtre : --f-bar-clear sur .f-notes (frame.css) = la distance du haut de la barre au bas de la fenêtre, plus 8 px.
-   *  Suivi seulement tant qu'une note est affichée (taille de la barre, fenêtre, défilement) ; écrit seulement si cela change. */
-  const notesClear = (() => {
-    const watched =
-      new Set(); // toutes les barres qui comptent sont suivies, pas seulement la plus haute : une autre qui grandit peut devenir la plus haute
-    let clear = '',
-      raf = 0,
-      on = false;
-    const ro = new ResizeObserver(() => later()),
-      later = () => raf ||= requestAnimationFrame(measure),
-      OPT = {
-        capture: true,
-        passive: true
-      };
-
-    function measure() {
-      raf = 0;
-      const box = $('fNotes'),
-        h = innerHeight;
-      window.FrameNotesMore?.paintFor(box, noteQueue, t); // SOG-0886 : « +n » ; N271 : aussi avec une note à action
-      let best = null,
-        top = h;
-      // la barre visible la plus haute parmi celles collées dans la moitié basse de la fenêtre (une vue cachée n'a pas de boîte) : .f-bar, ou le pied qu'un écran déclare lui-même par data-f-foot (le pied de l'atelier des missions : SOG-0517)
-      const all = box.childElementCount ? [...document.querySelectorAll('.f-bar, [data-f-foot]')] : [];
-      for (const b of all) {
-        const r = b.getClientRects().length ? b.getBoundingClientRect() : null;
-        if (r && r.height && r.top > h / 2 && r.top < top && r.bottom <= h + 1) {
-          best = b;
-          top = r.top;
-        }
-      }
-      // toutes sont observées (A45 : la barre d'un module est la plus haute, la barre d'un autre écran grandit et la dépasse : sans son observation les notes restaient sous elle)
-      for (const b of watched)
-        if (!all.includes(b)) {
-          ro.unobserve(b);
-          watched.delete(b);
-        }
-      for (const b of all)
-        if (!watched.has(b)) {
-          ro.observe(b);
-          watched.add(b);
-        }
-      const v = best ? `${Math.ceil(h - top + 8)}px` : '';
-      if (v !== clear) {
-        clear = v;
-        if (v) box.style.setProperty('--f-bar-clear', v);
-        else box.style.removeProperty('--f-bar-clear');
-      }
-      const want = box.childElementCount > 0;
-      if (want !== on) {
-        on = want;
-        const listen = on ? 'addEventListener' : 'removeEventListener';
-        window[listen]('resize', later, OPT);
-        document[listen]('scroll', later, OPT);
-        if (!on) {
-          for (const b of watched) ro.unobserve(b);
-          watched.clear();
-        }
-      }
-    }
-    // `now` : la mesure tout de suite, avant que la note ait une première image (SOG-0605 : une note ne naît jamais sur une barre) ; la mesure en attente devient inutile
-    later.now = () => {
-      if (raf) cancelAnimationFrame(raf);
-      measure();
-    };
-    return later;
-  })();
+  // les notes au-dessus de la barre collante d'une vue : la mesure est dans frame/lib/notes_clear.js
+  const noteQueue = []; // les notes qui attendent leur tour (SOG-0131, SOG-0886)
+  const notesClear = FrameNotesClear.make({
+    $,
+    noteQueue,
+    t
+  });
   // SOG-0605 : ce qui apparaît seul ne vole pas un toucher — pendant ses premières 400 ms (valeur de l'ergonome), une note laisse passer les touchers vers ce qu'il y a dessous
   const NOTE_ARM_MS = 400;
-  const NOTE_QUEUE_MAX = 8,
-    noteQueue = []; // les notes qui attendent leur tour (SOG-0131, SOG-0886)
+  const NOTE_QUEUE_MAX = 8;
   // Les quatre genres que le cadre connaît (faute de classe de l'atelier, qui passait 'error' : la note s'affichait sans bruit, dans le style par défaut, et partait en 6 s) : tout autre genre est
   // montré comme une information ET dit dans la console (une fois par genre), jamais au pilote.
   const NOTE_KINDS = ['err', 'warn', 'ok', 'info'],
