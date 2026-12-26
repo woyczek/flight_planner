@@ -326,7 +326,7 @@ jobs:
           dpkg -L sog-suite > "$RUNNER_TEMP/owned.txt"
           grep -qx /opt/sog-suite/installed.txt "$RUNNER_TEMP/owned.txt"
           test "$(cat /opt/sog-suite/installed.txt)" = deb
-          changed=$(sudo dpkg --verify sog-suite | tr -cd '[:print:]\n' | cut -c1-200)
+          changed=$(sudo dpkg --verify sog-suite | tr -cd '[:print:]\n' | cut -c1-200 || true)
           if [ -n "$changed" ]; then
             printf '%s\n' "$changed" | sed 's/^/  dpkg --verify: /'
             echo "::error::a file of the installed package is not the one the package holds"
@@ -357,7 +357,7 @@ jobs:
           # started with the network of the machine, and there is no second try
           sudo unshare --net -- sh -c "ip link set lo up && exec setpriv --reuid=$uid --regid=$gid --clear-groups --reset-env --no-new-privs --inh-caps=-all --bounding-set=-all sh /opt/sog-trial/rpm_trial.sh start deb"
           # as root, out of that network: no file of the package changed, nothing written under /opt/sog-suite
-          changed=$(sudo dpkg --verify sog-suite | tr -cd '[:print:]\n' | cut -c1-200)
+          changed=$(sudo dpkg --verify sog-suite | tr -cd '[:print:]\n' | cut -c1-200 || true)
           written=$(sudo find /opt/sog-suite -newer /opt/sog-trial/before | head -50 | tr -cd '[:print:]\n' | cut -c1-200)
           if [ -n "$changed$written" ]; then
             printf '%s\n' "$changed" "$written" | sed 's/^/  changed or written: /'
