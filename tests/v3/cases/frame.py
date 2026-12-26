@@ -26439,3 +26439,38 @@ def k2764(c):
     c.until(f"document.querySelector('[data-card=\"stop\"] [data-msg]').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ') === {json.dumps(norm(w['none']))}", what='« stopped on this computer »: nothing was running')
     c.eq(posted, [{'confirm': True}], 'the order is exactly { confirm: true }', what='order')
     c.check_errors()
+
+
+# the sentence of the frame for a function that is the workstation's only (frame/lib/busy.js, WORDS.stLan), written in clear; Settings reads it from there, never copies it
+_POSTE_ONLY = {'fr': 'Cette fonction n’est offerte que sur l’ordinateur où tourne le lanceur, pas sur un appareil appairé.',
+               'en': 'This function is offered only on the computer that runs the launcher, not on a paired device.',
+               'de': 'Diese Funktion gibt es nur auf dem Rechner, auf dem der Starter läuft, nicht auf einem gekoppelten Gerät.',
+               'es': 'Esta función solo se ofrece en el ordenador que ejecuta el lanzador, no en un dispositivo emparejado.'}
+
+
+@case('K2765', 'Settings › « Arrêter la suite » when the route answers 403 « poste » at the opening of the volet: the button stays off, with the sentence of the frame for a function of the workstation only — never silence, never the order (SOG-0984)', 'K',
+      tags=('frame',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0984 (the ergonomist, 26 Dec 2026): a function that cannot start here stays drawn, off, with its cause against it (the net under the rule of the whole card)')
+def k2765(c):
+    posted = []
+
+    def launcher(route):
+        u = urllib.parse.urlparse(route.request.url)
+        status, body = 200, {'ok': True}
+        if u.path.endswith('/__setup/status'):
+            body = LAUNCHER_STATUS
+        elif u.path.endswith('/__setup/stop') and route.request.method == 'GET':
+            status, body = 403, {'ok': False, 'code': 'poste'}
+        elif u.path.endswith('/__setup/stop'):
+            posted.append(route.request.post_data)
+        route.fulfill(status=status, content_type='application/json', body=json.dumps(body))
+
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    c.open('settings?card=admin', app='maintenance', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-act=\"adminPanel\"][data-panel=\"stop\"]')", what='the entry')
+    c.tap('[data-act="adminPanel"][data-panel="stop"]')
+    c.until("!!document.querySelector('[data-card=\"stop\"] [data-msg]').textContent.trim()", what='the reason is said')
+    c.eq(norm(c.text('[data-card="stop"] [data-msg]')), norm(_POSTE_ONLY[c.lang]), 'the sentence of the frame for a function of the workstation only', what='reason')
+    c.ok(c.js("document.querySelector('[data-card=\"stop\"] [data-act=\"stopGo\"]').disabled"), '', 'the button stays off')
+    c.eq(posted, [], 'nothing was sent', what='no order')
+    c.check_errors()
