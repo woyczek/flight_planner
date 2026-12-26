@@ -136,6 +136,8 @@ cambian la ruta o la hora, el viento en altura anterior se mantiene, marcado «p
 previsión; si no llega, el viento en superficie de los METAR toma el relevo y se indica («previsión en altura no
 disponible»).
 
+<a id="fuel-wx-hours"></a>**La meteorología a la hora de paso.** Con la meteorología real, el viento en altitud se lee, para cada punto de la ruta, a la hora en que el vuelo pasa por él: la tabla de vientos tiene una columna «Hora». Cada aeródromo se lee a su hora: la salida a la hora del vuelo, un aeródromo a lo largo de la ruta a la hora en que el vuelo pasa por su través, la llegada a su hora prevista, el alternativo después de ella; su línea dice «para las» seguido de la hora. El viento de pista de la llegada sigue la misma lectura. El crucero toma también la temperatura prevista de cada tramo: cuando difiere en 3 °C o más entre la salida y la llegada, la línea de crucero del detalle lo dice («ISA … °C a la salida, … °C a la llegada»). La cifra del cálculo cambia, pues, en un vuelo largo o tardío: el viento y la temperatura contados son los del momento en que usted estará allí, ya no los de la hora de salida. El ascenso, el descenso y el alternativo conservan la desviación ISA media.
+
 <a id="fuel-step-4"></a>**4 Resultado.** El dibujo muestra, para cada nivel, el combustible del trayecto (línea continua) y su duración (guiones).
 El punto verde marca el nivel más económico, el cuadrado naranja el más rápido; la zona gris, los niveles que no se
 pueden mantener en este trayecto. El punto y el cuadrado nunca bajan del suelo de «Auto» (FL030, la restricción más alta de los procedimientos elegidos, el relieve de la ruta), trazado con «Mínimo: FL…»; un nivel tocado por debajo se toma, y las mismas palabras lo dicen bajo el campo Nivel. Cada nivel se calcula como el cálculo, con el viento previsto a ese nivel cuando el tiempo real
@@ -249,4 +251,4 @@ altitudes y las distancias en pantalla; los niveles siguen siendo niveles de vue
   tarjeta lo dice y responde el METAR en su lugar. La tarjeta meteorológica indica de dónde vienen los mensajes. Sin red
   alguna, muestra la última meteorología guardada, con su hora.
 
-<!-- fr: 10250b9db2d8 -->
+<!-- fr: 92c3e101c082 -->

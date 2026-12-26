@@ -138,6 +138,8 @@ gehen an die Karte, die sie als Pfeile zeichnet. Ohne Netz bleibt die zuletzt ge
 oder Uhrzeit, bleibt der bisherige Höhenwind, markiert mit „Vorhersage wird geladen…“, bis zur neuen Vorhersage; kommt
 sie nicht, übernimmt der Bodenwind der METAR, und das wird gesagt („Höhenvorhersage nicht verfügbar“).
 
+<a id="fuel-wx-hours"></a>**Das Wetter zur Überflugzeit.** Mit dem echten Wetter wird der Höhenwind für jeden Punkt der Route zu der Zeit gelesen, zu der der Flug ihn überfliegt: Die Windtabelle hat eine Spalte „Zeit“. Jeder Flugplatz wird zu seiner Zeit gelesen: der Abflug zur Flugzeit, ein Flugplatz entlang der Route zu der Zeit, zu der der Flug ihn querab passiert, die Ankunft zu ihrer voraussichtlichen Zeit, der Ausweichflugplatz danach; seine Zeile sagt „für“ und die Zeit. Der Pistenwind der Ankunft folgt derselben Lesung. Der Reiseflug nimmt auch die vorhergesagte Temperatur jedes Abschnitts: Weicht sie zwischen Abflug und Ankunft um 3 °C oder mehr ab, sagt es die Reiseflugzeile der Einzelheiten („ISA … °C beim Abflug, … °C bei der Ankunft“). Die Zahl der Berechnung ändert sich also bei einem langen oder späten Flug: Gezählt werden Wind und Temperatur des Augenblicks, in dem Sie dort sind, nicht mehr die der Abflugzeit. Steigflug, Sinkflug und Ausweichflug behalten die mittlere ISA-Abweichung.
+
 <a id="fuel-step-4"></a>**4 Ergebnis.** Die Zeichnung zeigt für jede Flugfläche den Streckenkraftstoff (durchgezogene Linie) und die Dauer
 (gestrichelt). Der grüne Punkt markiert die sparsamste Flugfläche, das orange Quadrat die schnellste; der graue Bereich
 die Flugflächen, die auf dieser Strecke nicht zu halten sind. Punkt und Quadrat liegen nie unter der Untergrenze von „Auto“ (FL030, die höchste Vorgabe der gewählten Verfahren, das Gelände der Strecke), die mit „Minimum: FL…“ eingezeichnet ist; eine darunter angetippte Flugfläche wird übernommen, und dieselben Worte sagen es unter dem Feld Flugfläche. Jede Flugfläche wird wie die Kalkulation gerechnet, mit dem vorhergesagten Wind auf dieser
@@ -258,4 +260,4 @@ Datenblättern ändert sich nichts. Die angezeigten Einheiten und der Wetterradi
   Schlüssel sagt es die Karte, und das METAR antwortet stattdessen. Die Wetterkarte sagt, woher die Meldungen stammen.
   Ganz ohne Netz zeigt sie das zuletzt gespeicherte Wetter mit seiner Uhrzeit.
 
-<!-- fr: 10250b9db2d8 -->
+<!-- fr: 92c3e101c082 -->

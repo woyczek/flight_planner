@@ -131,6 +131,8 @@ last forecast read stays. When the route or the time changes, the previous wind 
 until the new forecast arrives; if it does not come, the METARs' surface wind takes over and this is stated (“forecast
 aloft unavailable”).
 
+<a id="fuel-wx-hours"></a>**The weather at the hour of passage.** With the real weather, the wind aloft is read, for each point of the route, at the hour the flight passes it: the winds table has a “Time” column. Each aerodrome is read at its own hour: the departure at the hour of the flight, an aerodrome along the route at the hour the flight passes abeam, the arrival at its estimated hour, the alternate after it; its line says “for” followed by the hour. The arrival’s runway wind follows the same reading. The cruise also takes the forecast temperature of each leg: when it differs by 3 °C or more between the departure and the arrival, the cruise line of the details says so (“ISA … °C at departure, … °C at arrival”). The figure of the quote therefore changes on a long or late flight: the wind and the temperature counted are those of the moment you will be there, no longer those of the departure hour. Climb, descent and the alternate keep the mean ISA deviation.
+
 <a id="fuel-step-4"></a>**4 Result.** The drawing shows, for each level, the trip fuel (solid line) and its duration (dashes). The green dot
 marks the most economical level, the orange square the fastest; the grey area, the levels that cannot be held on this
 trip. The dot and the square never go under the floor of “Auto” (FL030, the highest constraint of the chosen procedures, the terrain of the route), drawn with “Minimum: FL…”; a level touched under it is taken, and the same words say so under the Level field. Each level is worked out like the quote, with the forecast wind at that level when the real weather is on:
@@ -243,4 +245,4 @@ flight levels, and nothing changes in the sheets. The displayed units and the we
   instead. The weather card says where the messages come from. With no network at all, it shows the last weather kept,
   with its time.
 
-<!-- fr: 10250b9db2d8 -->
+<!-- fr: 92c3e101c082 -->
