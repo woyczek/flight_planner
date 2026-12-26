@@ -435,6 +435,9 @@ by what, and a log of facts. Nothing is written in the mission. Not yet imported
 - **Nothing is written**: the trial reads; « Enregistrer » after a trial writes nothing more than before (N91 checks the file byte
   for byte).
 - `module.js`: two entries of `meta.files`, granted by its owner — `'editor_trial.js'` and `'../../frame/lib/crossing.js'` (once).
+- **The files** (D4, 26 Dec): `editor_trial.js` computes; `editor_trial_view.js` is the panel — its fields (`data-k="edtr"`) and its five
+  gestures (`edtrial`, `edtrialoff`, `edtrreset`, `edtrput`, `edtrhand`), handed back by the chain of the workshop (`VUES`) with `GESTES`
+  as `h`; `edLocated` (the mission placed by the base) stays in `editor_view.js`, shared with the map.
 - **Not done**: « Placer l'avion ici » by a touch on the map and the drawing of the zone and of the object during the trial (they come
   with the map of P2, SOG-0446); a wind, a climb, a target that moves (P5).
 

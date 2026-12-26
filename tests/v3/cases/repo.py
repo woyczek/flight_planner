@@ -5789,7 +5789,7 @@ def i63(c):
 CODE_CEILING = {
     'modules/fuel/module.js': 8938,
     'frame/app.js': 4748,
-    'modules/missions/editor_view.js': 4552,
+    'modules/missions/editor_view.js': 4453,
     'tools/launch.py': 3437,
     'frame/aerodb/aerodb.js': 3426,
 }

@@ -160,6 +160,7 @@ import * as RG from './registry.js';
 import * as SV from './editor_skel_view.js'; // SOG-0664 : le squelette de « Créer une mission » (son groupe, sa note)
 import * as TR from './editor_trial.js';
 import * as IM from './editor_itin_move.js'; // les flèches de l'itinéraire (sorties de ce fichier le 23/12, cas I65)
+import * as TV from './editor_trial_view.js'; // D4 bloc 19 : le volet de l'essai des clés, sorti de ce fichier
 import * as TH from './editor_thumb.js'; // le dessin du croquis de l'aperçu (sorti de ce fichier le 05/12, cas I65)
 import {
   createAdField
@@ -1246,13 +1247,17 @@ const GESTES = {
   said: (s, r) => edSaid(s, r),
 
   // l'état du module en cours : une réponse tardive ne touche pas un autre montage
-  state: () => state()
+  state: () => state(),
+
+  // l'essai des clés (editor_trial_view.js) : la carte montrée de nouveau, et la mission située par la base comme la carte la dessine
+  mapShow: s => edMapShow(s),
+  located: (s, doc) => edLocated(s, doc)
 };
 
 /** Les vues sorties de l'atelier, dans l'ordre où elles prennent la main : chacune dit le champ (KEY, data-k) et les gestes (DOES,
  *  data-do) qu'elle joue, et reçoit GESTES. edInput et edClick leur rendent la main avant leurs propres cas ; un bloc qui sort de ce
  *  fichier y prend sa ligne. */
-const VUES = [FV, SV];
+const VUES = [FV, SV, TV];
 
 /** La vue sortie qui joue la saisie de champ `k`, ou undefined. */
 function vueDuChamp(k) {
@@ -1716,7 +1721,7 @@ function edItinHtml(s, doc, run = null) {
       const d = reader.find(x => x.id === l.drawer);
       if (!d) return;
       const drag = edHandleHtml(s, run, l, reader);
-      html.push(`<button type="button" class="f-item ms-atpart ms-itin-pick" data-do="edsel" data-sel="${esc(d.id)}" data-part="${d.rank}" data-kind="drawer"${drag ? ' data-reorder-row' : ''}${sel === d.id ? ' aria-current="true"' : ''}><span class="ms-atparthead">${drag}<span class="ms-plbadge ms-badge-key">${esc(s.tt(EDTX.itBadgeDrawer))}</span><span class="ms-stepmark" data-kind="${todo.has(String(d.rank)) ? 'warn' : 'ok'}" data-dmark="${d.rank}" aria-hidden="true">${todo.has(String(d.rank)) ? '!' : ''}</span><b data-dtitle="${d.rank}">${esc(s.tt(EDTX.atDrawer, { n: d.rank }))}${d.title ? ` · ${esc(d.title)}` : ''}</b></span><span class="ms-trstate" data-trstate="${d.rank}" data-open="${run?.ok && run.drawers.find(x => x.id === d.id)?.open ? '1' : ''}">${run?.ok ? esc(trState(s, run.drawers.find(x => x.id === d.id) || {})) : ''}</span><span class="f-muted" data-dkey="${d.rank}">${esc(edKeyLine(s, d, drows))}</span></button>`);
+      html.push(`<button type="button" class="f-item ms-atpart ms-itin-pick" data-do="edsel" data-sel="${esc(d.id)}" data-part="${d.rank}" data-kind="drawer"${drag ? ' data-reorder-row' : ''}${sel === d.id ? ' aria-current="true"' : ''}><span class="ms-atparthead">${drag}<span class="ms-plbadge ms-badge-key">${esc(s.tt(EDTX.itBadgeDrawer))}</span><span class="ms-stepmark" data-kind="${todo.has(String(d.rank)) ? 'warn' : 'ok'}" data-dmark="${d.rank}" aria-hidden="true">${todo.has(String(d.rank)) ? '!' : ''}</span><b data-dtitle="${d.rank}">${esc(s.tt(EDTX.atDrawer, { n: d.rank }))}${d.title ? ` · ${esc(d.title)}` : ''}</b></span><span class="ms-trstate" data-trstate="${d.rank}" data-open="${run?.ok && run.drawers.find(x => x.id === d.id)?.open ? '1' : ''}">${run?.ok ? esc(TV.stateOf(s, run.drawers.find(x => x.id === d.id) || {})) : ''}</span><span class="f-muted" data-dkey="${d.rank}">${esc(edKeyLine(s, d, drows))}</span></button>`);
       if (sel === d.id && !run) {
         strip = true;
         html.push(IM.edItinDrawerMoveHtml(s, d, reader, edPlusHtml(s, `drawer:${d.id}`, rows, lines, reader, said.title)), edDrawerHtml(s,
@@ -1753,7 +1758,7 @@ function edItinRepaint(s, focusSel = '') {
   const sec = s.el?.querySelector?.('[data-atitin]');
   if (!sec || !s.ed) return;
   const doc = edDoc(s.ed);
-  sec.outerHTML = edItinHtml(s, doc, edTrialRun(s, doc));
+  sec.outerHTML = edItinHtml(s, doc, TV.run(s, doc, GESTES));
   const f = focusSel ? s.el.querySelector(`[data-atitin] ${focusSel}`) : null;
   if (f && !f.disabled) f.focus({
     preventScroll: true
@@ -4090,33 +4095,6 @@ function edStepDo(s, what, n) {
   return draw(s);
 }
 
-/** Un nombre saisi dans un champ de l'essai, ou undefined (l'essai prend alors sa valeur par défaut : une altitude inconnue). */
-const trNum = v => /^\s*-?\d+(\.\d+)?\s*$/.test(String(v ?? '')) ? +v : undefined;
-
-/** L'essai des clés en cours (SOG-0444, lot P4), calculé par editor_trial.js sur le document de la séance LU par le lecteur ; null
- *  quand l'essai est fermé. Rien n'est écrit dans la mission. */
-function edTrialRun(s, doc) {
-  const t = s.ed.trial;
-  if (!t?.on) return null;
-  // SOG-0625 : l'essai part du terrain de départ — la mission située par la base comme la carte (edLocated) ; un code que la base lit ENCORE n'est pas « inconnu » :
-  // l'essai attend (why « wait », aucune phrase) et la réponse de la base (adPosOf) redessine ; inconnu, « Pas d'essai : … » (editor_trial.js)
-  const {
-    m,
-    reading
-  } = edLocated(s, doc), run = TR.trialRun(m, {
-    untilMin: t.min,
-    speedKt: trNum(t.speed),
-    altFt: trNum(t.alt),
-    declares: t.declares !== false,
-    hands: t.hands,
-    puts: t.puts // « Placer l'avion ici » : les poses de l'auteur (le moteur les borne)
-  });
-  return reading && !run.ok ? {
-    ...run,
-    why: 'wait'
-  } : run;
-}
-
 /** La mission lue avec son départ et son arrivée SITUÉS par la base (ED.endsAt, adPosOf) : celle que la carte dessine et que l'essai suit — une seule règle. `reading` : la base
  *  lit encore un de ces codes (adPosOf répond plus tard et redessine). */
 function edLocated(s, doc) {
@@ -4130,54 +4108,6 @@ function edLocated(s, doc) {
     m,
     reading
   };
-}
-
-/** « H + 6 min » : une minute de l'essai. */
-const trAt = (s, min) => s.tt(EDTX.trAt, {
-  m: Math.floor(min)
-});
-
-/** Le journal de l'essai, en phrases (les faits viennent de editor_trial.js : { min, ev, rank, how, why }). */
-function edTrialLines(s, run) {
-  if (!run.ok) return run.why === 'wait' ? [] : [s.tt(EDTX
-    .trNoRoute)]; // « wait » : la base lit encore le code du départ ou de l'arrivée (aucune phrase)
-  return run.log.map(l => {
-    const row = l.ev === 'start' ? EDTX.trStart : l.ev === 'open' ? EDTX[`trOpen_${l.how}`] || EDTX.trOpen_hand : l.ev === 'unknown' ? EDTX[
-      `trUnknown_${l.why}`] || EDTX.trUnknown_data : l.ev === 'order' ? EDTX[`trOrder_${l.why}`] || EDTX.trUnknown_data : EDTX[
-      `trEv_${l.ev}`] || EDTX.trUnknown_data;
-    return `${trAt(s, l.min)} — ${s.tt(row, { n: l.ev === 'start' ? run.drawers.length : l.rank, first: l.first })}`;
-  });
-}
-
-/** Ce que l'essai dit d'un tiroir sur sa carte du déroulé : « ouvert à H + 6 min », ou « fermé ». */
-const trState = (s, d) => d.open ? s.tt(EDTX.trOpenAt, {
-  m: Math.floor(d.min)
-}) : s.tt(EDTX.trClosed);
-
-/** Le volet de l'essai des clés : à la place de la fiche, à côté de la carte (jamais une fenêtre par-dessus) — le temps au curseur,
- *  l'altitude et la vitesse de l'avion de l'essai, « le pilote dit Objet en vue », le journal, « Ouvrir à la main », « Recommencer »,
- *  « Fermer l'essai ». Le curseur et les champs ne redessinent rien de pressable (SOG-0449 : edRefresh). */
-function edTrialHtml(s, run) {
-  const t = s.ed.trial,
-    first = run.ok ? run.drawers.find(d => !d.open) : null;
-  return `<section class="f-card ms-atsheet" data-atsheet data-trial><h3>${esc(s.tt(EDTX.trTitle))}</h3>
-    <label class="f-field"><span>${esc(s.tt(EDTX.trTime))} — <b data-trlabel>${esc(trAt(s, t.min))}</b></span><input type="range" class="ms-trrange" data-k="edtr" data-f="min" min="0" max="${t.max}" step="0.25" value="${t.min}"></label>
-    <div class="f-row"><label class="f-field"><span>${esc(s.tt(EDTX.trAlt))}</span><input data-k="edtr" data-f="alt" value="${esc(t.alt)}" inputmode="numeric" maxlength="6" autocomplete="off"></label><label class="f-field"><span>${esc(s.tt(EDTX.trSpeed))}</span><input data-k="edtr" data-f="speed" value="${esc(t.speed)}" inputmode="numeric" maxlength="4" autocomplete="off"></label></div>
-    <label class="ms-plcheck"><input type="checkbox" data-k="edtr" data-f="declares"${t.declares !== false ? ' checked' : ''}><span>${esc(s.tt(EDTX.trDeclares))}</span></label>
-    <ul class="ms-lines ms-trlog" data-trlog>${edTrialLines(s, run).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-    <div class="f-row"><button type="button" data-do="edtrhand" data-trhand${first ? '' : ' disabled'}>${esc(first ? s.tt(EDTX.trHandBtn, { n: first.rank }) : s.tt(EDTX.trHandNone))}</button><button type="button" data-do="edtrreset">${esc(s.tt(EDTX.trReset))}</button><button type="button" class="f-linkbtn" data-do="edtrialoff">${esc(s.tt(EDTX.trClose))}</button></div></section>`;
-}
-
-/** Une saisie du volet de l'essai : le temps, l'altitude, la vitesse, « Objet en vue » — tout se met à jour sur place. */
-function edTrialInput(s, ev) {
-  const t = s.ed.trial,
-    el = ev.target,
-    f = el.dataset.f;
-  if (!t?.on) return;
-  if (f === 'min') t.min = Math.min(t.max, Math.max(0, Number.isFinite(+el.value) ? +el.value : 0));
-  else if (f === 'alt' || f === 'speed') t[f] = String(el.value).slice(0, 6);
-  else if (f === 'declares' && el.type === 'checkbox') t.declares = el.checked === true;
-  return edRefresh(s);
 }
 
 /** L'onglet en vue (lot 5) : « itin » (d'office, aussi à la réouverture), « map » ou « mission » ; sur un module large la carte est toujours là, « map » y vaut « itin ». */
@@ -4197,11 +4127,11 @@ function edTabsHtml(s) {
 export function edHtml(s) {
   const e = s.ed,
     doc = edDoc(e),
-    run = edTrialRun(s, doc); // l'essai des clés en cours, ou null
+    run = TV.run(s, doc, GESTES); // l'essai des clés en cours, ou null
   return `<style>${AT_STYLE}</style><div class="ms-ed ms-at" data-pane="editor" data-mode="${e.mode}" data-step="${e.step}" data-veil="${e.veil ? '1' : ''}" data-tab="${edTab(e)}"><div class="ms-crumbrow"><p class="f-muted ms-crumb">${esc(s.tt(EDTX.atCrumb))}</p></div>
     <h2 data-edhead>${esc([e.cadre.id || s.tt(TX.edNewTitle), e.cadre.title].filter(Boolean).join(' · '))}</h2>
     ${e.pending ? `<span class="f-badge ms-edpend" data-kind="warn" data-edpending>${esc(s.tt(TX.edPending))}</span>` : ''}
-    <div class="ms-atgrid"><div class="ms-atmain">${edMapHtml(s, doc, run)}${edProfHtml(s)}</div><div class="ms-atside">${edTabsHtml(s)}${run ? edTrialHtml(s, run) : ''}${edItinHtml(s, doc, run)}${edSheetHtml(s, doc)}</div></div>
+    <div class="ms-atgrid"><div class="ms-atmain">${edMapHtml(s, doc, run)}${edProfHtml(s)}</div><div class="ms-atside">${edTabsHtml(s)}${run ? TV.html(s, run) : ''}${edItinHtml(s, doc, run)}${edSheetHtml(s, doc)}</div></div>
     ${ED.IDENT.stateHtml(s, doc)}<div class="ms-atfoot" data-f-foot><div class="f-card ms-attodo" data-edtodo${e.todoOpen ? '' : ' hidden'}>${e.lastTodo = edTodoHtml(s, doc)}</div>
     <div class="ms-atbar"><button type="button" class="${ED.IDENT.saveClass(s, doc)}" data-do="edsave"${e.busy ? ' disabled' : ''}>${esc(s.tt(TX.edSave))}</button><button type="button" class="ms-edcancel" data-do="edcancel">${esc(s.tt(EDTX.dwWinClose))}</button><button type="button" class="ms-attodobtn" data-do="edtodo" data-edtodobtn aria-expanded="${!!e.todoOpen}">${edTodoBtnHtml(s, doc)}</button></div></div></div>`;
 }
@@ -4242,7 +4172,6 @@ export function edInput(s, ev) {
     e.drawFor = '';
     return draw(s);
   }
-  if (k === 'edtr') return edTrialInput(s, ev); // le volet de l'essai des clés
   if (k === 'edrisk') { // un risque : le champ retouché en place, la ligne redessinée à « OK »
     const row = e.risks?.[+ev.target.dataset.i],
       f = ev.target.dataset.f;
@@ -4482,7 +4411,7 @@ function edRefresh(s, ev = null) {
   const map = q('[data-atsketch]'),
     todo = q('[data-edtodo]'),
     btn = q('[data-edtodobtn]'),
-    run = edTrialRun(s, doc),
+    run = TV.run(s, doc, GESTES),
     list = edTodoHtml(s, doc),
     label = edTodoBtnHtml(s, doc);
   edSrcPaint(s); // SOG-0506 : la fiche ouverte dit si son lieu est verrouillé par la base
@@ -4498,14 +4427,14 @@ function edRefresh(s, ev = null) {
   if (run) {
     // l'essai : l'heure, le journal (des textes), l'état de chaque carte, le bouton « Ouvrir à la main » (le même élément)
     const log = q('[data-trlog]'),
-      lines = edTrialLines(s, run).map(x => `<li>${esc(x)}</li>`).join(''),
+      lines = TV.lines(s, run).map(x => `<li>${esc(x)}</li>`).join(''),
       hand = q('[data-trhand]'),
       first = run.ok ? run.drawers.find(d => !d.open) : null;
-    put(q('[data-trlabel]'), trAt(s, e.trial.min));
+    put(q('[data-trlabel]'), TV.at(s, e.trial.min));
     if (log && e.lastLog !== lines) log.innerHTML = e.lastLog = lines;
     for (const d of run.ok ? run.drawers : []) {
       const st = q(`[data-trstate="${d.rank}"]`);
-      put(st, trState(s, d));
+      put(st, TV.stateOf(s, d));
       putData(st, 'open', d.open ? '1' : '');
     }
     if (hand) {
@@ -4768,52 +4697,6 @@ export function edClick(s, b) {
       edMapRemember(s.ed);
       s.ed.route = ED.routeShown(edDoc(s.ed)).ids;
       return draw(s);
-    case 'edtrial': { // « Essayer les clés » : le volet de l'essai prend la place de la fiche ; rien n'est écrit dans la mission
-      const e = s.ed,
-        m = edLocated(s, edDoc(e)).m, // le départ et l'arrivée situés par la base, comme la carte et l'essai (SOG-0625)
-        full = TR.trialRun(m, {
-          untilMin: TR.TRIAL.maxMin
-        }),
-        // le curseur va jusqu'au posé (ou à la dernière heure de repli), dix minutes de plus
-        last = Math.max(full.landedMin ?? 120, ...(m?.drawers || []).map(d => Number.isFinite(d.key?.fallbackMin) ? d.key.fallbackMin : 0));
-      e.trial = {
-        on: true,
-        min: 0,
-        max: Math.min(TR.TRIAL.maxMin, Math.ceil(last) + 10),
-        speed: m?.cruiseSpeedKt != null ? String(m.cruiseSpeedKt) : '',
-        alt: m?.cruiseLevelFt != null ? String(m.cruiseLevelFt) : '',
-        declares: true,
-        hands: {},
-        puts: [],
-        putting: false
-      };
-      return draw(s);
-    }
-    case 'edtrialoff':
-      s.ed.trial = null;
-      return draw(s);
-    case 'edtrreset':
-      if (s.ed.trial) Object.assign(s.ed.trial, {
-        min: 0,
-        hands: {},
-        puts: [], // « Recommencer » oublie aussi les poses de l'avion
-        putting: false
-      });
-      return draw(s);
-    case 'edtrput': // « Placer l'avion ici » : pris en main sur place (repris, il est lâché) ; le toucher suivant de la carte pose l'avion
-      if (!s.ed.trial?.on) return;
-      s.ed.trial.putting = !s.ed.trial.putting;
-      return edMapShow(s);
-    case 'edtrhand': { // « Ouvrir à la main » : le premier tiroir encore fermé, à la minute du curseur (le geste du pilote, dans l'essai)
-      const e = s.ed,
-        run = edTrialRun(s, edDoc(e)),
-        d = run?.ok ? run.drawers.find(x => !x.open) : null;
-      if (d && MS.DRAWER_IDS.includes(d.id)) e.trial.hands = {
-        ...e.trial.hands,
-        [d.id]: e.trial.min
-      };
-      return draw(s);
-    }
     case 'edsel': { // une ligne de tiroir de l'itinéraire : sa fiche s'ouvre sous elle (jamais dans l'atelier voilé) ; celle d'un lieu se ferme
       const id = String(b.dataset.sel || '');
       s.ed.sel = !s.ed.veil && id !== 'start' && edDrawers(s.ed).some(r => r.id === id) ? id : 'start';
