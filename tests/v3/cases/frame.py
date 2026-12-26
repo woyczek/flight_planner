@@ -24556,8 +24556,8 @@ def k3254(c):
     c.until("!!document.querySelector('[data-bootfail]')", timeout=20000, what='the card that says the frame did not start')
     c.eq(c.js('!!window.SogFrame'), False, 'the frame did not start (the case cuts what it needs)', what='no frame')
     c.eq(norm(c.text('[data-bootfail] > p:first-child')), norm(msg), 'the card says what happened, in the words of a screen that does not load', what='message')
-    c.ok(cut in c.text('[data-bootfail] .f-muted').replace('\\', '/'), c.text('[data-bootfail] .f-muted'), 'and names the file that is missing')
-    c.eq(norm(c.text('[data-bootfail] button')), norm(word), 'with « Reload the page »', what='button')
+    c.ok(cut in c.js("document.querySelector('[data-bootfail] pre').textContent").replace('\\\\', '/'), '', 'and names the file that is missing, in Details')
+    c.eq(norm(c.text('[data-bootfail] [data-reload]')), norm(word), 'with « Reload the page »', what='button')
     c.eq(c.attr('[data-bootfail]', 'role'), 'alert', 'said to a screen reader at once', what='role')
     c.eq(c.count('#fView > *'), 1, 'and the card is all that the view holds', what='alone')
     c.errors[:] = []      # the console says what the case cuts on purpose (a 503, a name not defined)
@@ -24567,10 +24567,41 @@ def k3254(c):
       designs=('standard',), screens=False, night=False, langs4=False, static=True, tags=('frame',),
       rule='SOG-0985: no new words; the table of index.html (a file that depends on nothing) copies the two rows of app.js, and this case keeps them equal')
 def k3255(c):
-    for here, there in (('msg', 'loadMetaDown'), ('reload', 'loadReload')):
+    for here, there in (('msg', 'loadMetaDown'), ('reload', 'loadReload'), ('details', 'loadDetails'), ('copy', 'loadCopy'), ('copied', 'loadCopied'), ('manual', 'loadCopyManual')):
         a = tx_row('frame/index.html', here, after='SOG-0985')
         b = tx_row('frame/app.js', there)
         c.eq([norm(x) for x in a], [norm(x) for x in b], f'index.html `{here}` = app.js `{there}`, in fr, en, de and es', what=here)
+
+
+@case('K3256', 'A frame that stops at its start opens the same card with the exception in « Details » only (SOG-0986): a script that throws at its load, then a start (boot) that is rejected; never in the visible sentence; written by textContent', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True, tags=('frame',),
+      rule='SOG-0986 (the ergonomist, 26 Dec 2026): an exception that stops the start opens the SAME card, with its words and « Reload the page »; the exception goes in « Details » / « Copy the diagnostic », not in the sentence')
+def k3256(c):
+    lang = c.lang
+    boom = 'SOG-0986 <b id="evil">boom</b>'
+    c.context.route(re.compile(r'/frame/store/frame_data\.js'),
+                    lambda r: r.fulfill(status=200, content_type='text/javascript', body=f"throw new Error({json.dumps(boom)})"))
+    c.open('fuel', wait=False)
+    c.until("!!document.querySelector('[data-bootfail]')", timeout=20000, what='the card of a frame that did not start')
+    sentence = norm(c.text('[data-bootfail] > p:first-child'))
+    c.ok('boom' not in sentence and 'SOG-0986' not in sentence, sentence, 'the exception is not in the visible sentence')
+    c.eq(c.count('[data-bootfail] details pre'), 1, 'Details holds the diagnostic', what='details')
+    c.ok(boom in c.js("document.querySelector('[data-bootfail] details pre').textContent"), '', 'and the exception is in it, as text')
+    c.eq(c.count('#evil'), 0, 'no element was made of the exception: textContent only', what='no markup')
+    c.eq(c.count('[data-bootfail] [data-reload]'), 1, '« Reload the page » is there', what='reload')
+    c.eq(c.count('[data-bootfail] button'), 2, 'and « Copy the diagnostic »', what='buttons')
+    c.errors[:] = []
+    # a start (boot) that is rejected: the same card, from the frame itself
+    c.context.unroute(re.compile(r'/frame/store/frame_data\.js'))
+    c.open('fuel')
+    c.js("() => window.sogBootFailed(new Error('boot rejected <i id=\"evil2\">x</i>'))")
+    c.until("!!document.querySelector('[data-bootfail]')", timeout=8000, what='the card, from a rejected start')
+    c.eq(c.count('#evil2'), 0, 'again no markup', what='no markup 2')
+    c.ok('boot rejected' in c.js("document.querySelector('[data-bootfail] pre').textContent"), '', 'the exception is in Details')
+    c.ok('boot rejected' not in norm(c.text('[data-bootfail] > p:first-child')), '', 'and not in the sentence')
+    src = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
+    c.ok(re.search(r'boot\(\)\.then\([^\n]*window\.sogBootFailed', src) is not None, 'boot().then(…, e => window.sogBootFailed?.(e))', 'frame/app.js hands a rejected start to the card')
+    c.errors[:] = []
 
 
 @case('K2742', 'The designs of the frame are ONE list written in five places that stay equal: DESIGNS of app.js, the two expressions of the inline script of index.html (the known designs, the ones reserved for the computer), DESIGNS of help/signaler.js, and the sheets of frame/design/ (one file each, imported by frame.css and kept by the SHELL of sw.js)', 'K',

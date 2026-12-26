@@ -67,7 +67,9 @@ try {
 <!-- un script classique qui ne charge pas (hors ligne sans copie, connexion perdue) : son adresse est notée, boot() de frame/app.js le rejoue une fois (frame/lib/classic_replay.js, SOG-0887) -->
 <script>
 addEventListener('error', e => {
-  if (e.target?.tagName === 'SCRIPT' && e.target.src)(window.sogLostScripts ||= []).push(e.target.src)
+  if (e.target?.tagName === 'SCRIPT' && e.target.src)(window.sogLostScripts ||= []).push(e.target.src);
+  // SOG-0986 : l'exception d'un script au chargement (un ErrorEvent de la fenêtre) : la première est gardée pour la carte d'un cadre qui n'a pas démarré (la fin d'index.html)
+  else if (!e.target?.tagName && e.message && !window.sogBootErrors?.length)(window.sogBootErrors ||= []).push(new Error(`${e.message} (${(e.filename || '').replace(location.origin, '')}:${e.lineno}:${e.colno})`))
 }, true)
 </script>
 <script src="lib/esc.js?v=0"></script>
@@ -104,21 +106,30 @@ addEventListener('error', e => {
 <script src="lib/net_feeds.js?v=0"></script>
 <script src="lib/atc_watch.js?v=0"></script>
 <script src="app.js?v=0"></script>
-<!-- SOG-0985 : un script classique qui ne charge pas, même au second essai, ne laisse pas un cadre vide et muet. app.js le pose en dernier : s'il n'a pas pu s'exécuter jusqu'au bout (window.SogFrame, posé à
-     sa fin, manque au chargement de la page) alors qu'index.html a noté un script perdu (window.sogLostScripts), la carte d'un écran qui ne se charge (frame/app.js, loadFailed, `loadMetaDown` et
-     `loadReload`, les mêmes mots) prend la place du cadre, avec « Recharger la page ». Ce bloc ne dépend d'aucun autre fichier : il s'écrit lui-même, dans la langue de l'appareil (sogFrame:lang,
-     sinon celle du navigateur). -->
+<!-- SOG-0985, SOG-0986 : un cadre qui n'a pas démarré le dit. Deux cas, une carte : un script classique qui ne charge pas (même au second essai) et une exception qui arrête le démarrage (celle d'un
+     script au chargement, notée plus haut dans window.sogBootErrors, ou celle de boot() de frame/app.js, qui appelle window.sogBootFailed). La carte est celle d'un écran qui ne se charge pas (frame/app.js,
+     loadFailed : `loadMetaDown`, `loadDetails`, `loadCopy`, `loadCopied`, `loadCopyManual`, `loadReload`, les mêmes mots, gardés égaux par K3255), avec « Recharger la page » ; l'exception et les fichiers perdus
+     vont dans « Détails » et dans « Copier le diagnostic », jamais dans la phrase visible ; tout est écrit par textContent. Ce bloc ne dépend d'aucun autre fichier : il ne peut pas être perdu avec ce
+     qu'il signale ; langue : sogFrame:lang, sinon celle du navigateur, sinon le français. -->
 <script>
-addEventListener('load', () => {
-  const lost = window.sogLostScripts || [];
-  if (window.SogFrame || !lost.length) return;
-  const T = {
+window.sogBootFailed = err => {
+  if (document.querySelector('[data-bootfail]')) return;
+  const lost = [...new Set(window.sogLostScripts || [])].map(u => u.replace(location.origin, '')),
+    T = {
       msg: ['L’écran « {m} » n’a pas pu être chargé : un de ses fichiers a manqué au démarrage (le navigateur garde l’échec).',
         'The “{m}” screen could not be loaded: one of its files was missing at startup (the browser keeps the failure).',
         'Der Bildschirm „{m}“ konnte nicht geladen werden: Eine seiner Dateien fehlte beim Start (der Browser merkt sich den Fehler).',
         'No se pudo cargar la pantalla «{m}»: faltó uno de sus archivos al arrancar (el navegador conserva el fallo).'
       ],
-      reload: ['Recharger la page', 'Reload the page', 'Seite neu laden', 'Recargar la página']
+      reload: ['Recharger la page', 'Reload the page', 'Seite neu laden', 'Recargar la página'],
+      details: ['Détails', 'Details', 'Details', 'Detalles'],
+      copy: ['Copier le diagnostic', 'Copy the diagnostic', 'Diagnose kopieren', 'Copiar el diagnóstico'],
+      copied: ['Diagnostic copié.', 'Diagnostic copied.', 'Diagnose kopiert.', 'Diagnóstico copiado.'],
+      manual: ['Copie impossible ici : le diagnostic est sélectionné ci-dessous, copiez-le à la main.',
+        'Could not copy here: the diagnostic is selected below, copy it by hand.',
+        'Kopieren ist hier nicht möglich: Die Diagnose ist unten markiert, kopieren Sie sie von Hand.',
+        'No se puede copiar aquí: el diagnóstico está seleccionado abajo, cópielo a mano.'
+      ]
     },
     L = ['fr', 'en', 'de', 'es'];
   let l = '';
@@ -127,28 +138,67 @@ addEventListener('load', () => {
   } catch (e) {}
   const i = Math.max(0, L.indexOf(L.includes(l) ? l : L.find(x => (navigator.language || '').toLowerCase().startsWith(x)))),
     mk = (tag, o = {}) => Object.assign(document.createElement(tag), o),
+    diag = [`screen: ${document.title.split(' — ')[0]}`, lost.length ? `files: ${lost.join(', ')}` : '', err ? `error: ${err.message || err}` : '',
+      `page: ${location.origin}${location.pathname}${location.hash}`, `online: ${navigator.onLine}`, `at: ${new Date().toISOString()}`
+    ].filter(Boolean).join('\n'),
     card = mk('div', {
       className: 'f-card'
     }),
-    row = mk('p', {
-      className: 'f-row'
+    status = mk('p', {
+      className: 'f-muted'
     }),
-    btn = mk('button', {
+    box = mk('textarea', {
+      readOnly: true,
+      hidden: true,
+      rows: 9,
+      value: diag
+    }),
+    copy = mk('button', {
       type: 'button',
-      textContent: T.reload[i],
-      onclick: () => location.reload()
-    });
+      textContent: T.copy[i]
+    }),
+    det = mk('details');
+  box.style.cssText = 'width:100%;box-sizing:border-box;margin-top:6px;font:inherit';
   card.setAttribute('role', 'alert');
   card.dataset.bootfail = '';
+  status.setAttribute('role', 'status');
+  copy.onclick = async () => {
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(diag);
+      ok = true
+    } catch (e) {
+      box.hidden = false;
+      box.select();
+      try {
+        ok = document.execCommand('copy')
+      } catch (x) {}
+    }
+    if (ok) box.hidden = true;
+    status.textContent = ok ? T.copied[i] : T.manual[i]
+  };
+  det.append(mk('summary', {
+    textContent: T.details[i]
+  }), mk('pre', {
+    textContent: diag
+  }));
   card.append(mk('p', {
     textContent: T.msg[i].replace('{m}', document.title.split(' — ')[0])
-  }), mk('p', {
-    className: 'f-muted',
-    textContent: [...new Set(lost)].map(u => u.replace(location.origin, '')).join(', ')
-  }));
-  row.append(btn);
-  card.append(row);
+  }), det, mk('p', {
+    className: 'f-row'
+  }), status, box);
+  card.children[2].append(mk('button', {
+    type: 'button',
+    textContent: T.reload[i],
+    onclick: () => location.reload()
+  }), ' ', copy);
+  card.children[2].firstChild.dataset.reload = '';
   (document.getElementById('fView') || document.body).replaceChildren(card);
+};
+addEventListener('load', () => {
+  if (!window.SogFrame && (window.sogLostScripts?.length || window.sogBootErrors?.length)) window.sogBootFailed(window.sogBootErrors?.[
+    0
+  ])
 })
 </script>
 </body></html>

@@ -6790,5 +6790,6 @@
       return liveApi();
     }
   };
-  boot().then(() => JP()?.start());
+  boot().then(() => JP()?.start(), e => window.sogBootFailed?.(
+    e)); // SOG-0986 : un démarrage qui s'arrête ouvre la carte d'index.html (Détails, Copier le diagnostic)
 })();
