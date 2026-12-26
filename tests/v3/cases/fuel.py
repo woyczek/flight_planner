@@ -41,13 +41,32 @@ import datetime
 import re
 from pathlib import Path
 
-from lib import AERO_CYCLE, ROOT, Fail, Skip, aero_docs, case, flight_docs, norm, seed_forecast, synthetic_airways, tx
+from lib import AERO_CYCLE, ROOT, Fail, Skip, aero_docs, case, flight_docs, norm, seed_forecast, synthetic_airways, tx as _lib_tx
 from fixtures.procedures import proc_docs      # the invented procedures the cases seed (V3 spec 10.29 i)
 
 F = 'modules/fuel/module.js'
 PROC_TX = 'modules/fuel/procedures_texts.js'
 PT = 'modules/fuel/procedures_texts.js'      # the texts of the procedures card (moved out of module.js, V3 spec 10.29 d)
 FUEL = '[data-module="fuel"]'
+
+# The files that hold the rows of the module's table TX: module.js, then the files its rows were moved to as they were (size ceiling I65;
+# module.js spreads them back into TX at the place they were). A case names module.js; the row is read where it now lives.
+FUEL_TX = (F, 'modules/fuel/route_texts.js', PT)
+
+
+def tx(path, key, lang, **kw):
+    """lib.tx; for the module's own table (path = module.js) the row is searched in module.js, then in the files its rows moved to (FUEL_TX),
+    in that order: a case keeps naming module.js whatever file holds the row. The first error is raised when no file has the row (the missing
+    key, or the missing `after` text)."""
+    if path != F:
+        return _lib_tx(path, key, lang, **kw)
+    first = None
+    for p in FUEL_TX:
+        try:
+            return _lib_tx(p, key, lang, **kw)
+        except (RuntimeError, ValueError) as e:
+            first = first or e
+    raise first
 
 
 def row(c, key):
