@@ -5,6 +5,7 @@
 | Windows | [Installer](@repo@/blob/v@version@/docs/tutorial/installation.fr.md) | [Install](@repo@/blob/v@version@/docs/tutorial/installation.en.md) | [Installieren](@repo@/blob/v@version@/docs/tutorial/installation.de.md) | [Instalar](@repo@/blob/v@version@/docs/tutorial/installation.es.md) |
 | macOS, Linux | [Installer](@repo@/blob/v@version@/docs/tutorial/installation.mac-linux.fr.md) | [Install](@repo@/blob/v@version@/docs/tutorial/installation.mac-linux.en.md) | [Installieren](@repo@/blob/v@version@/docs/tutorial/installation.mac-linux.de.md) | [Instalar](@repo@/blob/v@version@/docs/tutorial/installation.mac-linux.es.md) |
 | Windows | [Mettre à jour](@repo@/blob/v@version@/docs/tutorial/update.fr.md) | [Update](@repo@/blob/v@version@/docs/tutorial/update.en.md) | [Aktualisieren](@repo@/blob/v@version@/docs/tutorial/update.de.md) | [Actualizar](@repo@/blob/v@version@/docs/tutorial/update.es.md) |
+| macOS, Linux | [Mettre à jour](@repo@/blob/v@version@/docs/tutorial/update.mac-linux.fr.md) | [Update](@repo@/blob/v@version@/docs/tutorial/update.mac-linux.en.md) | [Aktualisieren](@repo@/blob/v@version@/docs/tutorial/update.mac-linux.de.md) | [Actualizar](@repo@/blob/v@version@/docs/tutorial/update.mac-linux.es.md) |
 
 ---
 
@@ -12,7 +13,7 @@
 
 **Pour installer la suite sur un ordinateur (Windows, macOS ou Linux) : `xplane-web-suite-@version@.zip`, et lui seul.** C’est la même archive pour les trois systèmes.
 
-Ensuite, suivez le tutoriel d’installation de votre système (tableau ci-dessus), pas à pas, sans commande à taper. La suite est déjà installée sous Windows ? Suivez le tutoriel de mise à jour.
+Ensuite, suivez le tutoriel d’installation de votre système (tableau ci-dessus), pas à pas, sans commande à taper. La suite est déjà installée ? Suivez le tutoriel de mise à jour de votre système.
 
 | Fichier | Pour qui, pour quoi |
 | --- | --- |
@@ -36,7 +37,7 @@ Il n’y a pas encore d’installeur, ni d’application pour téléphone : sur 
 
 **To install the suite on a computer (Windows, macOS or Linux): `xplane-web-suite-@version@.zip`, and only that one.** It is the same archive for the three systems.
 
-Then follow the installation tutorial for your system (table above), step by step, with no command to type. Already installed on Windows? Follow the update tutorial.
+Then follow the installation tutorial for your system (table above), step by step, with no command to type. Already installed? Follow the update tutorial for your system.
 
 | File | For whom, for what |
 | --- | --- |

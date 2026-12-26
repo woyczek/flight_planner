@@ -1,6 +1,6 @@
 # Instalar la suite en Mac o Linux
 
-*[Version française](installation.mac-linux.fr.md) · [English version](installation.mac-linux.en.md) · [Windows](installation.es.md) · [Linux, con un paquete](installation.linux.es.md) · [Actualizar](update.mac-linux.es.md)*
+*[Version française](installation.mac-linux.fr.md) · [English version](installation.mac-linux.en.md) · [Deutsch](installation.mac-linux.de.md) · [Windows](installation.es.md) · [Linux, con un paquete](installation.linux.es.md) · [Actualizar](update.mac-linux.es.md)*
 
 > **No confirmado.** El lanzador para Mac y Linux se entrega, pero ningún probador ha seguido todavía esta página en un
 > Mac o en Linux. Si algo difiere de lo escrito aquí, díganos qué ve: la página de Windows es la que está escrita para
@@ -19,7 +19,7 @@ escribe una sola línea, escrita más abajo. En cuanto se abre el navegador, el 
 - Ninguna cuenta, ninguna contraseña para la suite. En Linux, instalar Python puede pedir su contraseña de administrador
   (vea el paso 4).
 
-La aplicación está hecha para un equipo en el que una sola cuenta a la vez hace funcionar la suite: mientras funciona, cualquier otra cuenta de la máquina puede alcanzar su dirección local (127.0.0.1) y leer o modificar lo que sirve. No es una separación entre cuentas.
+**Una sola cuenta a la vez.** La aplicación está hecha para un equipo en el que una sola cuenta a la vez hace funcionar la suite: mientras funciona, cualquier otra cuenta de la máquina puede alcanzar su dirección local (127.0.0.1) y leer o modificar lo que sirve. No es una separación entre cuentas.
 
 ## Paso 1. Descargar el archivo
 

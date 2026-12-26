@@ -8,7 +8,7 @@
 
 > **Not confirmed.** The packages have been installed, started and removed by a test machine, on two systems only:
 > Ubuntu 24.04 for the `.deb`, Fedora for the `.rpm`. No tester has followed this page yet, and nobody has clicked a
-> line of the menu yet. If something differs from what is written here, tell us what you see.
+> line of the menu yet. If something differs from what is written here, tell us what you see. To tell us: in the suite, open **Settings**, group **About**, “Report a problem”; if the suite does not start, write to us from the download page of the project.
 
 A **package** is a file that your system knows how to install by itself, as it installs its own programs. You unzip
 nothing: you type **one line** in a terminal, then the suite appears in the menu of your applications.
@@ -18,10 +18,9 @@ nothing: you type **one line** in a terminal, then the suite appears in the menu
 - The suite, in the folder `/opt/sog-suite`, for the whole computer. You have nothing to do there: it never writes in it.
 - Three lines in the menu of your applications: **SOG Pilot**, **SOG Company** and **SOG Maintenance**.
 - **What is yours** (your data, your settings, your keys, the devices you paired) is not in that folder: the suite puts
-  it in your personal folder, in `~/.local/share/sog-suite`. The map backgrounds kept in reserve, which it knows how to
-  find again by itself, are in `~/.cache/sog-suite`.
+  it in your personal folder, in `~/.local/share/sog-suite`. The copies of the airfield charts you opened in the Map, which the suite knows how to fetch again by itself, are in `~/.cache/sog-suite`.
 
-The application is made for a computer where only one account at a time runs the suite: while it runs, any other account of the machine can reach its local address (127.0.0.1) and read or change what it serves. It is not a separation between accounts.
+**One account at a time.** The application is made for a computer where only one account at a time runs the suite: while it runs, any other account of the machine can reach its local address (127.0.0.1) and read or change what it serves. It is not a separation between accounts.
 
 **Were you already using the suite from a `.zip` file?** The suite installed by the package starts empty, as at a first
 installation: it takes nothing from your unzipped folder, and it does not touch it. Your folder stays usable as it is.
@@ -33,7 +32,7 @@ installation: it takes nothing from your unzipped folder, and it does not touch 
   - the **`.rpm`** file for Fedora and the systems that install with `dnf`.
 
   Only Ubuntu 24.04 and Fedora have been tried. On another system (openSUSE, for example), nothing is proven.
-- Your **administrator password**: installing a program for the whole computer asks for it.
+- **Your password**, the one of your session, on an account that has the right to administer the computer: installing a program for the whole computer asks for it.
 - An **Internet connection**: your system itself downloads, from its usual provider, what the suite needs and what
   would be missing (**Python**, the program the suite is written in, version 3.11 to 3.14, and **Git**).
 - A **browser**: the program you use to visit websites. Tested with Chrome and Edge.
@@ -76,7 +75,7 @@ the folder, keep only the most recent one there before typing the line.
 
 Then answer what your system asks:
 
-- **Your administrator password.** Type it and press **Enter**. Nothing appears while you type it: that is normal.
+- **Your password**, the one of your session. Type it and press **Enter**. Nothing appears while you type it: that is normal.
 - **The list of what is going to be installed.** Your system shows the suite and, if they were missing, Python and Git,
   then asks whether it should continue. Accept.
 - **The package is not signed.** Your system may say so, in its own words. A signature would prove who made the file;
@@ -87,8 +86,7 @@ can provide Python 3.11 or newer, and puts no file down if it cannot.
 
 **You should see** the lines go by, then the line that waits come back, with no error message.
 
-**If your system refuses and names Python**: it offers no Python recent enough. Nothing has been installed. Tell us
-which system you have.
+**If your system refuses and names Python**: it offers no Python recent enough. Nothing has been installed. Tell us which system you have (how to tell us: at the top of this page).
 
 ## Step 4. Start the suite from the menu
 
@@ -108,7 +106,7 @@ If the suite is already running, they only open their page.
 
 Go on with **step 7** of the [Windows page](installation.en.md): from the first page of the suite to your first
 flight, it is the same. The second part of that page (seeing your airfield charts, which asks to install libraries) is
-not yet described for a suite installed by a package: ask us.
+not yet described for a suite installed by a package: ask us (how to tell us: at the top of this page).
 
 ## Update
 

@@ -1,6 +1,6 @@
 # Installer la suite sous Mac ou Linux
 
-*[English version](installation.mac-linux.en.md) · [Windows](installation.fr.md) · [Linux, avec un paquet](installation.linux.fr.md) · [Mettre à jour](update.mac-linux.fr.md)*
+*[English version](installation.mac-linux.en.md) · [Deutsch](installation.mac-linux.de.md) · [Español](installation.mac-linux.es.md) · [Windows](installation.fr.md) · [Linux, avec un paquet](installation.linux.fr.md) · [Mettre à jour](update.mac-linux.fr.md)*
 
 > **Non confirmé.** Le lanceur pour Mac et Linux est fourni, mais aucun testeur n’a encore joué cette page sur un Mac
 > ou sous Linux. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez : la page Windows est
@@ -20,7 +20,7 @@ Windows.
 - Aucun compte, aucun mot de passe pour la suite. Sous Linux, installer Python peut demander votre mot de passe
   d’administrateur (voir l’étape 4).
 
-L'application est faite pour un poste où un seul compte à la fois fait tourner la suite : tant qu'elle tourne, tout autre compte de la machine peut atteindre son adresse locale (127.0.0.1) et lire ou modifier ce qu'elle sert. Ce n'est pas une séparation entre comptes.
+**Un seul compte à la fois.** L’application est faite pour un poste où un seul compte à la fois fait tourner la suite : tant qu’elle tourne, tout autre compte de la machine peut atteindre son adresse locale (127.0.0.1) et lire ou modifier ce qu’elle sert. Ce n’est pas une séparation entre comptes.
 
 ## Étape 1. Télécharger le fichier
 

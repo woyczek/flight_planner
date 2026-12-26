@@ -8,7 +8,7 @@
 
 > **Non confirmé.** Les paquets ont été installés, démarrés et retirés par une machine d’essai, sur deux systèmes
 > seulement : Ubuntu 24.04 pour le `.deb`, Fedora pour le `.rpm`. Aucun testeur n’a encore suivi cette page, et personne
-> n’a encore cliqué sur une ligne du menu. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez.
+> n’a encore cliqué sur une ligne du menu. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez. Pour nous le dire : dans la suite, ouvrez **Réglages**, groupe **À propos**, « Signaler un problème » ; si la suite ne démarre pas, écrivez-nous depuis la page de téléchargement du projet.
 
 Un **paquet** est un fichier que votre système sait installer lui-même, comme il installe ses propres programmes. Vous
 ne dézippez rien : vous tapez **une ligne** dans un terminal, puis la suite apparaît dans le menu de vos applications.
@@ -18,10 +18,9 @@ ne dézippez rien : vous tapez **une ligne** dans un terminal, puis la suite app
 - La suite, dans le dossier `/opt/sog-suite`, pour tout l’ordinateur. Vous n’avez rien à y faire : elle n’y écrit jamais.
 - Trois lignes dans le menu de vos applications : **SOG Pilote**, **SOG Compagnie** et **SOG Maintenance**.
 - **Ce qui est à vous** (vos données, vos réglages, vos clés, les appareils que vous avez appairés) n’est pas dans ce
-  dossier : la suite le range dans votre dossier personnel, dans `~/.local/share/sog-suite`. Les fonds de carte gardés
-  en réserve, qu’elle sait retrouver seule, sont dans `~/.cache/sog-suite`.
+  dossier : la suite le range dans votre dossier personnel, dans `~/.local/share/sog-suite`. Les copies des cartes d’aérodrome que vous avez ouvertes dans la Carte, que la suite sait reprendre seule, sont dans `~/.cache/sog-suite`.
 
-L'application est faite pour un poste où un seul compte à la fois fait tourner la suite : tant qu'elle tourne, tout autre compte de la machine peut atteindre son adresse locale (127.0.0.1) et lire ou modifier ce qu'elle sert. Ce n'est pas une séparation entre comptes.
+**Un seul compte à la fois.** L’application est faite pour un poste où un seul compte à la fois fait tourner la suite : tant qu’elle tourne, tout autre compte de la machine peut atteindre son adresse locale (127.0.0.1) et lire ou modifier ce qu’elle sert. Ce n’est pas une séparation entre comptes.
 
 **Vous utilisiez déjà la suite depuis un fichier `.zip` ?** La suite installée par le paquet démarre vide, comme à une
 première installation : elle ne reprend rien de votre dossier dézippé, et elle n’y touche pas. Votre dossier reste
@@ -34,7 +33,7 @@ utilisable tel qu’il est.
   - le fichier **`.rpm`** pour Fedora et les systèmes qui installent avec `dnf`.
 
   Seuls Ubuntu 24.04 et Fedora ont été essayés. Sur un autre système (openSUSE, par exemple), rien n’est prouvé.
-- Votre **mot de passe d’administrateur** : installer un programme pour tout l’ordinateur le demande.
+- **Votre mot de passe**, celui de votre session, sur un compte qui a le droit d’administrer l’ordinateur : installer un programme pour tout l’ordinateur le demande.
 - Une **connexion à Internet** : votre système télécharge lui-même, chez son fournisseur habituel, ce que la suite
   demande et qui manquerait (**Python**, le programme dans lequel la suite est écrite, version 3.11 à 3.14, et **Git**).
 - Un **navigateur** : le programme qui sert à visiter des sites web. Testé avec Chrome et Edge.
@@ -79,7 +78,7 @@ dans le dossier, gardez-y seulement le plus récent avant de taper la ligne.
 
 Puis répondez à ce que votre système demande :
 
-- **Votre mot de passe d’administrateur.** Tapez-le et appuyez sur **Entrée**. Rien ne s’affiche pendant que vous le
+- **Votre mot de passe**, celui de votre session. Tapez-le et appuyez sur **Entrée**. Rien ne s’affiche pendant que vous le
   tapez : c’est normal.
 - **La liste de ce qui va être installé.** Votre système montre la suite et, s’ils manquaient, Python et Git, puis
   demande s’il continue. Acceptez.
@@ -92,8 +91,7 @@ votre système peut fournir Python 3.11 ou plus récent, et ne pose aucun fichie
 
 **Vous devez voir** les lignes défiler, puis la ligne qui attend revenir, sans message d’erreur.
 
-**Si votre système refuse et nomme Python** : il ne propose aucun Python assez récent. Rien n’a été installé. Dites-nous
-quel système vous avez.
+**Si votre système refuse et nomme Python** : il ne propose aucun Python assez récent. Rien n’a été installé. Dites-nous quel système vous avez (comment nous le dire : en haut de cette page).
 
 ## Étape 4. Démarrer la suite depuis le menu
 
@@ -113,7 +111,7 @@ suite tourne déjà, elles ouvrent seulement leur page.
 
 Continuez avec l’**étape 7** de la [page Windows](installation.fr.md) : de la première page de la suite à votre premier
 vol, c’est identique. La deuxième partie de cette page (voir vos cartes d’aérodromes, qui demande d’installer des
-bibliothèques) n’est pas encore décrite pour une suite installée par un paquet : demandez-nous.
+bibliothèques) n’est pas encore décrite pour une suite installée par un paquet : demandez-nous (comment nous le dire : en haut de cette page).
 
 ## Mettre à jour
 

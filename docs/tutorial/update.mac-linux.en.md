@@ -3,7 +3,7 @@
 *[Version française](update.mac-linux.fr.md) · [Deutsch](update.mac-linux.de.md) · [Español](update.mac-linux.es.md) · [Windows](update.en.md)*
 
 > **Not confirmed.** This page is written from the code and from the way the archive is made: no tester has followed it
-> yet on a Mac or on Linux. If something differs from what is written here, tell us what you see.
+> yet on a Mac or on Linux. If something differs from what is written here, tell us what you see. To tell us: in the suite, open **Settings**, group **About**, “Report a problem”; if the suite does not start, write to us from the download page of the project.
 
 This page is for you if you installed the suite from a `.zip` file (the page
 [Install the suite on Mac or Linux](installation.mac-linux.en.md)) and a newer file has come out. You need **no
@@ -79,7 +79,7 @@ cp -a . votre-dossier
 ```
 
 **Keep the order: the new one first, yours after.** The other way round, you would copy the old version into the new
-folder: nothing is lost, start again in the right order.
+folder: your folder has lost nothing, but the new one is no longer good. Delete the new folder, do step 3 again, then step 4 in the right order.
 
 **You should see** the line that waits come back, with no message at all. If the copy stops before the end, start step 4
 again: copying the same files twice does no harm.

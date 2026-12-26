@@ -4,7 +4,7 @@
 
 > **Nicht bestätigt.** Diese Seite ist nach dem Code und nach der Art geschrieben, wie das Archiv gebaut wird: Noch kein
 > Tester ist ihr auf einem Mac oder unter Linux gefolgt. Wenn etwas von dem abweicht, was hier steht, sagen Sie uns, was
-> Sie sehen.
+> Sie sehen. So sagen Sie es uns: Öffnen Sie in der Suite **Einstellungen**, Gruppe **Über**, „Ein Problem melden“; startet die Suite nicht, schreiben Sie uns von der Download-Seite des Projekts aus.
 
 Diese Seite ist für Sie, wenn Sie die Suite aus einer `.zip`-Datei installiert haben (die Seite
 [Die Suite unter Mac oder Linux installieren](installation.mac-linux.de.md)) und eine neuere Datei erschienen ist. Sie
@@ -82,7 +82,7 @@ cp -a . ihr-ordner
 ```
 
 **Halten Sie die Reihenfolge ein: erst der neue, dann Ihrer.** In der anderen Richtung würden Sie die alte Version in den
-neuen Ordner kopieren: Nichts geht verloren, beginnen Sie in der richtigen Reihenfolge von vorn.
+neuen Ordner kopieren: Ihr Ordner hat nichts verloren, aber der neue ist nicht mehr brauchbar. Löschen Sie den neuen Ordner, wiederholen Sie Schritt 3 und dann Schritt 4 in der richtigen Reihenfolge.
 
 **Sie sollten** die wartende Zeile zurückkehren sehen, ohne jede Meldung. Bricht das Kopieren vor dem Ende ab, wiederholen
 Sie Schritt 4: Dieselben Dateien zweimal zu kopieren schadet nicht.

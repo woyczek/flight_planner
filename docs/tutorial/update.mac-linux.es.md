@@ -3,7 +3,7 @@
 *[Version française](update.mac-linux.fr.md) · [English version](update.mac-linux.en.md) · [Deutsch](update.mac-linux.de.md) · [Windows](update.es.md)*
 
 > **No confirmado.** Esta página está escrita a partir del código y de la manera en que se hace el archivo: ningún
-> probador la ha seguido todavía en un Mac o en Linux. Si algo difiere de lo escrito aquí, díganos qué ve.
+> probador la ha seguido todavía en un Mac o en Linux. Si algo difiere de lo escrito aquí, díganos qué ve. Para decírnoslo: en la suite, abra **Ajustes**, grupo **Acerca de**, «Informar de un problema»; si la suite no arranca, escríbanos desde la página de descarga del proyecto.
 
 Esta página es para usted si instaló la suite desde un archivo `.zip` (la página
 [Instalar la suite en Mac o Linux](installation.mac-linux.es.md)) y ha salido un archivo más reciente. No necesita
@@ -80,7 +80,7 @@ cp -a . su-carpeta
 ```
 
 **Respete el orden: primero la nueva, después la suya.** En el otro sentido, copiaría la versión antigua en la carpeta
-nueva: no se pierde nada, vuelva a empezar en el orden correcto.
+nueva: su carpeta no ha perdido nada, pero la nueva ya no sirve. Borre la carpeta nueva, repita el paso 3 y después el paso 4 en el orden correcto.
 
 **Debe ver** volver la línea que espera, sin ningún mensaje. Si la copia se detiene antes del final, empiece de nuevo el
 paso 4: copiar dos veces los mismos archivos no hace ningún daño.

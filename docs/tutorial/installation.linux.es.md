@@ -8,7 +8,7 @@
 
 > **No confirmado.** Los paquetes han sido instalados, iniciados y retirados por una máquina de pruebas, en solo dos
 > sistemas: Ubuntu 24.04 para el `.deb`, Fedora para el `.rpm`. Ningún probador ha seguido todavía esta página, y nadie
-> ha hecho clic todavía en una línea del menú. Si algo difiere de lo escrito aquí, díganos qué ve.
+> ha hecho clic todavía en una línea del menú. Si algo difiere de lo escrito aquí, díganos qué ve. Para decírnoslo: en la suite, abra **Ajustes**, grupo **Acerca de**, «Informar de un problema»; si la suite no arranca, escríbanos desde la página de descarga del proyecto.
 
 Un **paquete** es un archivo que su sistema sabe instalar por sí mismo, como instala sus propios programas. Usted no
 descomprime nada: escribe **una línea** en un terminal, y la suite aparece en el menú de sus aplicaciones.
@@ -19,10 +19,9 @@ descomprime nada: escribe **una línea** en un terminal, y la suite aparece en e
   escribe en ella.
 - Tres líneas en el menú de sus aplicaciones: **SOG Piloto**, **SOG Compañía** y **SOG Mantenimiento**.
 - **Lo que es suyo** (sus datos, sus ajustes, sus claves, los aparatos que emparejó) no está en esa carpeta: la suite
-  lo guarda en su carpeta personal, en `~/.local/share/sog-suite`. Los fondos de mapa guardados en reserva, que la
-  suite sabe encontrar sola, están en `~/.cache/sog-suite`.
+  lo guarda en su carpeta personal, en `~/.local/share/sog-suite`. Las copias de las cartas de aeródromo que ha abierto en el Mapa, que la suite sabe volver a buscar sola, están en `~/.cache/sog-suite`.
 
-La aplicación está hecha para un equipo en el que una sola cuenta a la vez hace funcionar la suite: mientras funciona, cualquier otra cuenta de la máquina puede alcanzar su dirección local (127.0.0.1) y leer o modificar lo que sirve. No es una separación entre cuentas.
+**Una sola cuenta a la vez.** La aplicación está hecha para un equipo en el que una sola cuenta a la vez hace funcionar la suite: mientras funciona, cualquier otra cuenta de la máquina puede alcanzar su dirección local (127.0.0.1) y leer o modificar lo que sirve. No es una separación entre cuentas.
 
 **¿Ya usaba la suite desde un archivo `.zip`?** La suite instalada por el paquete empieza vacía, como en una primera
 instalación: no recupera nada de su carpeta descomprimida, y no la toca. Su carpeta sigue siendo utilizable tal como
@@ -35,7 +34,7 @@ está.
   - el archivo **`.rpm`** para Fedora y los sistemas que instalan con `dnf`.
 
   Solo se han probado Ubuntu 24.04 y Fedora. En otro sistema (openSUSE, por ejemplo), no hay nada probado.
-- Su **contraseña de administrador**: instalar un programa para todo el ordenador la pide.
+- **Su contraseña**, la de su sesión, en una cuenta que tenga derecho a administrar el ordenador: instalar un programa para todo el ordenador la pide.
 - Una **conexión a Internet**: su sistema descarga por sí mismo, en su proveedor habitual, lo que la suite necesita y
   pudiera faltar (**Python**, el programa en el que está escrita la suite, versión 3.11 a 3.14, y **Git**).
 - Un **navegador**: el programa que sirve para visitar sitios web. Probado con Chrome y Edge.
@@ -78,7 +77,7 @@ en la carpeta, deje en ella solo el más reciente antes de escribir la línea.
 
 Después responda a lo que su sistema pregunte:
 
-- **Su contraseña de administrador.** Escríbala y pulse **Intro**. No aparece nada mientras la escribe: es normal.
+- **Su contraseña**, la de su sesión. Escríbala y pulse **Intro**. No aparece nada mientras la escribe: es normal.
 - **La lista de lo que se va a instalar.** Su sistema muestra la suite y, si faltaban, Python y Git, y luego pregunta
   si continúa. Acepte.
 - **El paquete no está firmado.** Su sistema puede decirlo, con sus propias palabras. Una firma probaría quién hizo el
@@ -90,7 +89,7 @@ sistema puede proporcionar Python 3.11 o más reciente, y no coloca ningún arch
 **Debe ver** las líneas desfilar, y luego volver la línea que espera, sin mensaje de error.
 
 **Si su sistema se niega y nombra Python**: no ofrece ningún Python suficientemente reciente. No se ha instalado nada.
-Díganos qué sistema tiene.
+Díganos qué sistema tiene (cómo decírnoslo: al principio de esta página).
 
 ## Paso 4. Iniciar la suite desde el menú
 
@@ -111,7 +110,7 @@ funcionando, solo abren su página.
 
 Continúe con el **paso 7** de la [página de Windows](installation.es.md): de la primera página de la suite a su primer
 vuelo, es igual. La segunda parte de esa página (ver sus cartas de aeródromos, que pide instalar bibliotecas) aún no
-está descrita para una suite instalada por un paquete: pregúntenos.
+está descrita para una suite instalada por un paquete: pregúntenos (cómo decírnoslo: al principio de esta página).
 
 ## Actualizar
 

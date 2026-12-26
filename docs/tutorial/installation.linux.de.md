@@ -9,7 +9,7 @@
 > **Nicht bestätigt.** Die Pakete wurden von einer Testmaschine installiert, gestartet und wieder entfernt, auf nur zwei
 > Systemen: Ubuntu 24.04 für das `.deb`, Fedora für das `.rpm`. Noch kein Tester hat dieser Seite gefolgt, und noch
 > niemand hat auf eine Zeile des Menüs geklickt. Wenn etwas von dem abweicht, was hier steht, sagen Sie uns, was Sie
-> sehen.
+> sehen. So sagen Sie es uns: Öffnen Sie in der Suite **Einstellungen**, Gruppe **Über**, „Ein Problem melden“; startet die Suite nicht, schreiben Sie uns von der Download-Seite des Projekts aus.
 
 Ein **Paket** ist eine Datei, die Ihr System selbst installieren kann, so wie es seine eigenen Programme installiert. Sie
 entpacken nichts: Sie tippen **eine Zeile** in einem Terminal, dann erscheint die Suite im Menü Ihrer Anwendungen.
@@ -19,10 +19,9 @@ entpacken nichts: Sie tippen **eine Zeile** in einem Terminal, dann erscheint di
 - Die Suite, im Ordner `/opt/sog-suite`, für den ganzen Computer. Sie müssen dort nichts tun: Sie schreibt nie dorthin.
 - Drei Zeilen im Menü Ihrer Anwendungen: **SOG Pilot**, **SOG Gesellschaft** und **SOG Wartung**.
 - **Was Ihnen gehört** (Ihre Daten, Ihre Einstellungen, Ihre Schlüssel, die Geräte, die Sie gekoppelt haben) liegt nicht in
-  diesem Ordner: Die Suite legt es in Ihrem persönlichen Ordner ab, in `~/.local/share/sog-suite`. Die in Reserve
-  gehaltenen Kartenhintergründe, die sie von selbst wiederfindet, liegen in `~/.cache/sog-suite`.
+  diesem Ordner: Die Suite legt es in Ihrem persönlichen Ordner ab, in `~/.local/share/sog-suite`. Die Kopien der Flugplatzkarten, die Sie in der Karte geöffnet haben und die die Suite von selbst wieder holen kann, liegen in `~/.cache/sog-suite`.
 
-Die Anwendung ist für einen Rechner gemacht, auf dem jeweils nur ein Konto die Suite laufen lässt: Solange sie läuft, kann jedes andere Konto der Maschine ihre lokale Adresse (127.0.0.1) erreichen und lesen oder ändern, was sie bereitstellt. Das ist keine Trennung zwischen Konten.
+**Jeweils nur ein Konto.** Die Anwendung ist für einen Rechner gemacht, auf dem jeweils nur ein Konto die Suite laufen lässt: Solange sie läuft, kann jedes andere Konto der Maschine ihre lokale Adresse (127.0.0.1) erreichen und lesen oder ändern, was sie bereitstellt. Das ist keine Trennung zwischen Konten.
 
 **Haben Sie die Suite schon aus einer `.zip`-Datei benutzt?** Die vom Paket installierte Suite startet leer, wie bei einer
 ersten Installation: Sie übernimmt nichts aus Ihrem entpackten Ordner und rührt ihn nicht an. Ihr Ordner bleibt so
@@ -35,7 +34,7 @@ benutzbar, wie er ist.
   - die Datei **`.rpm`** für Fedora und die Systeme, die mit `dnf` installieren.
 
   Nur Ubuntu 24.04 und Fedora wurden ausprobiert. Auf einem anderen System (openSUSE, zum Beispiel) ist nichts belegt.
-- Ihr **Administratorpasswort**: Ein Programm für den ganzen Computer zu installieren verlangt es.
+- **Ihr Passwort**, das Ihrer Sitzung, auf einem Konto, das den Computer verwalten darf: Ein Programm für den ganzen Computer zu installieren verlangt es.
 - Eine **Internetverbindung**: Ihr System lädt bei seinem üblichen Anbieter selbst herunter, was die Suite verlangt und was
   fehlen würde (**Python**, das Programm, in dem die Suite geschrieben ist, Version 3.11 bis 3.14, und **Git**).
 - Einen **Browser**: das Programm, mit dem man Websites besucht. Getestet mit Chrome und Edge.
@@ -78,7 +77,7 @@ behalten Sie dort nur die neueste, bevor Sie die Zeile tippen.
 
 Antworten Sie dann auf das, was Ihr System fragt:
 
-- **Ihr Administratorpasswort.** Tippen Sie es und drücken Sie die **Eingabetaste**. Beim Tippen erscheint nichts: Das ist
+- **Ihr Passwort**, das Ihrer Sitzung. Tippen Sie es und drücken Sie die **Eingabetaste**. Beim Tippen erscheint nichts: Das ist
   normal.
 - **Die Liste dessen, was installiert wird.** Ihr System zeigt die Suite und, falls sie fehlten, Python und Git, dann
   fragt es, ob es weitermachen soll. Akzeptieren Sie.
@@ -91,8 +90,7 @@ zuerst, ob Ihr System Python 3.11 oder neuer bereitstellen kann, und legt keine 
 
 **Sie sollten** die Zeilen durchlaufen sehen, dann die wartende Zeile zurückkehren, ohne Fehlermeldung.
 
-**Wenn Ihr System ablehnt und Python nennt**: Es bietet kein ausreichend neues Python an. Nichts wurde installiert. Sagen
-Sie uns, welches System Sie haben.
+**Wenn Ihr System ablehnt und Python nennt**: Es bietet kein ausreichend neues Python an. Nichts wurde installiert. Sagen Sie uns, welches System Sie haben (wie Sie es uns sagen: oben auf dieser Seite).
 
 ## Schritt 4. Die Suite aus dem Menü starten
 
@@ -113,7 +111,7 @@ diesem Rechner). Läuft die Suite schon, öffnen sie nur ihre Seite.
 
 Machen Sie mit **Schritt 7** der [Windows-Seite](installation.de.md) weiter: Von der ersten Seite der Suite bis zu Ihrem
 ersten Flug ist alles gleich. Der zweite Teil dieser Seite (Ihre Flugplatzkarten sehen, was das Installieren von
-Bibliotheken verlangt) ist für eine mit einem Paket installierte Suite noch nicht beschrieben: Fragen Sie uns.
+Bibliotheken verlangt) ist für eine mit einem Paket installierte Suite noch nicht beschrieben: Fragen Sie uns (wie Sie es uns sagen: oben auf dieser Seite).
 
 ## Aktualisieren
 

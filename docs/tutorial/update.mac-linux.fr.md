@@ -3,7 +3,7 @@
 *[English version](update.mac-linux.en.md) · [Deutsch](update.mac-linux.de.md) · [Español](update.mac-linux.es.md) · [Windows](update.fr.md)*
 
 > **Non confirmé.** Cette page est écrite d’après le code et la façon dont l’archive est faite : aucun testeur ne l’a
-> encore suivie sur un Mac ou sous Linux. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez.
+> encore suivie sur un Mac ou sous Linux. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez. Pour nous le dire : dans la suite, ouvrez **Réglages**, groupe **À propos**, « Signaler un problème » ; si la suite ne démarre pas, écrivez-nous depuis la page de téléchargement du projet.
 
 Cette page est pour vous si vous avez installé la suite depuis un fichier `.zip` (la page
 [Installer la suite sous Mac ou Linux](installation.mac-linux.fr.md)) et qu’un fichier plus récent est sorti. Il ne vous
@@ -84,7 +84,7 @@ cp -a . votre-dossier
 ```
 
 **Respectez l’ordre : le nouveau d’abord, le vôtre ensuite.** Dans l’autre sens, vous copieriez l’ancienne version dans
-le nouveau dossier : rien n’est perdu, recommencez dans le bon ordre.
+le nouveau dossier : votre dossier n’a rien perdu, mais le nouveau n’est plus bon. Supprimez le nouveau dossier, refaites l’étape 3, puis l’étape 4 dans le bon ordre.
 
 **Vous devez voir** la ligne qui attend revenir, sans aucun message. Si la copie s’arrête avant la fin, recommencez
 l’étape 4 : copier deux fois les mêmes fichiers ne fait aucun mal.

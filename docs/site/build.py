@@ -64,6 +64,7 @@ RELEASE_ROWS = {                          # le tableau de tête : un tutoriel pa
     'installation': ('Installer', 'Install', 'Installieren', 'Instalar'),
     'installation.mac-linux': ('Installer', 'Install', 'Installieren', 'Instalar'),
     'update': ('Mettre à jour', 'Update', 'Aktualisieren', 'Actualizar'),
+    'update.mac-linux': ('Mettre à jour', 'Update', 'Aktualisieren', 'Actualizar'),
 }
 DOWNLOAD_STEMS = ('installation', 'installation.mac-linux', 'update', 'update.mac-linux')   # les tutoriels qui envoient prendre le paquet (installation.linux n'y est pas : les paquets Linux ne sont pas encore proposés, la page ne cite aucune adresse)
 BACK = {'fr': 'Pilote, présentation', 'en': 'Pilot, overview', 'de': 'Pilote, Überblick', 'es': 'Pilote, presentación'}
