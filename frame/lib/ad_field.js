@@ -422,7 +422,10 @@ export function createAdField(host) {
     const k = e.target?.dataset?.k;
     if (!KEYS.includes(k)) return;
     if (e.type === 'input') {
-      if (!list.picking()) suggest(k, e.target.value); // un choix dans la liste est fermé par elle
+      // un choix dans la liste est son geste de sortie (la liste écrit la valeur puis lève un `input`, sans `change`) : le nom part alors, comme à la sortie du champ ;
+      // à la frappe, seule la liste des propositions suit
+      if (list.picking()) paint();
+      else suggest(k, e.target.value);
       return;
     }
     paint();
