@@ -2309,8 +2309,8 @@ function onPlanInput(e) {
         // n'écrit rien
         if (S.AD.isCode(code)) S.AD.known(code).then(ok => {
           const el = !gone(s) && S.body?.querySelector(`[data-k="${k}"]`);
-          if (!ok && el && el.value.trim().toUpperCase() === code) EC.marquer(el, 'ad',
-            tt); // un terrain inconnu n'entre pas dans le calcul : le champ est marqué
+          if (!ok && el && el.value.trim().toUpperCase() === code) EC.adUnknown(el, tt, S
+            .ctx); // un terrain inconnu n'entre pas dans le calcul : le champ est marqué, sa phrase dite une fois
           if (!ok && el && k !== 'altn') S.P.render(); // SOG-0703 : la base ne connaît pas le code — la carte le dit
           if (!ok || !el || el.value.trim().toUpperCase() !== code) return;
           setAd(k, code);
@@ -2700,8 +2700,7 @@ function revertAd(el, hits = 0) {
     hits
   ) { // l'ergonome 23/12 : un code qu'aerodb ne connaît pas n'entre pas dans le vol ; le champ reste marqué, avec la phrase, le dernier terrain valide reste
     el.value = v;
-    EC.marquer(el, 'ad', tt);
-    return S.ctx.notify(tt(EC.ENTRY_TX.ad), 'warn');
+    return EC.adUnknown(el, tt, S.ctx);
   }
   el.value = saved;
   S.AD.paint();

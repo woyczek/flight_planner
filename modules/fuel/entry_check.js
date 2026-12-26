@@ -76,6 +76,14 @@ export function marquer(el, why, tt) {
   el.setAttribute('aria-invalid', 'true');
   el.title = tt(ENTRY_TX[why]);
 }
+/** Un terrain qu'aerodb ne connaît pas, champ quitté : marqué, et sa phrase dite UNE fois (un champ déjà marqué ne la redit pas) — par
+ *  revertAd si le nom était déjà lu, sinon par la réponse d'aerodb, qui arrive après la sortie depuis que la ligne de nom ne part qu'à
+ *  elle (89a54061ec, K2598). */
+export function adUnknown(el, tt, ctx) {
+  if (!el || el.getAttribute('aria-invalid') === 'true') return;
+  marquer(el, 'ad', tt);
+  ctx.notify(tt(ENTRY_TX.ad), 'warn');
+}
 /** UNE saisie jugée et marquée : la phrase est dite (ctx.notify) à la sortie du champ (`type` 'change') ; rend le jugement. */
 export function judgeMark(el, k, type, tt, ctx, o) {
   const j = judgeEntry(k, el?.value, o);
