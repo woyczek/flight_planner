@@ -26,19 +26,20 @@ TOKEN = 'REPOSITORY_TREE'      # le jeton que `launch.ours` cherche dans la rép
 TIMEOUT_S = 5      # une connexion qui n'envoie rien est coupée
 MAX_HEADER = 200      # ce qu'on lit d'Accept-Language
 
-# Les mots de la page (constantes ; {n} : secondes, entier). Ceux de l'ergonome les remplacent tels quels (la table est fermée : quatre langues, deux sortes).
+# Les mots de la page (décision de l'ergonome du 26 déc. 2026 : constantes du code, {n} = secondes, entier ; l'espace fine insécable U+202F avant le deux-points du français). Titre : le nom de la suite, rien d'autre.
+TITLE = 'SOG'
+NNBSP = '\u202f'
 TEXT = {
-    'title': {'fr': 'La suite finit de s’arrêter', 'en': 'The suite is finishing its stop', 'de': 'Die Suite beendet sich noch', 'es': 'La suite termina de detenerse'},
     'sync': {
-        'fr': 'Une synchronisation des données finit : la suite redémarre dans {n} s au plus. Cette page se recharge seule.',
-        'en': 'A data synchronisation is finishing: the suite restarts within {n} s at most. This page reloads by itself.',
-        'de': 'Eine Datensynchronisation wird beendet: die Suite startet in höchstens {n} s neu. Diese Seite lädt sich selbst neu.',
-        'es': 'Una sincronización de datos está terminando: la suite se reinicia en {n} s como máximo. Esta página se recarga sola.'},
+        'fr': f'La suite finit de s’arrêter{NNBSP}: elle termine une synchronisation des données. Elle se rouvrira ici d’elle-même, dans {{n}} s au plus.',
+        'en': 'The suite is finishing its shutdown: it is completing a data synchronisation. It will reopen here by itself, within {n} s at most.',
+        'de': 'Die Suite wird noch beendet: Sie schließt eine Datensynchronisierung ab. Sie öffnet sich hier von selbst wieder, in höchstens {n} s.',
+        'es': 'La suite está terminando de detenerse: está completando una sincronización de datos. Se volverá a abrir aquí sola, en {n} s como máximo.'},
     'writes': {
-        'fr': 'Des écritures finissent : la suite redémarre dans {n} s au plus. Cette page se recharge seule.',
-        'en': 'Writes are finishing: the suite restarts within {n} s at most. This page reloads by itself.',
-        'de': 'Schreibvorgänge werden beendet: die Suite startet in höchstens {n} s neu. Diese Seite lädt sich selbst neu.',
-        'es': 'Hay escrituras terminando: la suite se reinicia en {n} s como máximo. Esta página se recarga sola.'},
+        'fr': f'La suite finit de s’arrêter{NNBSP}: elle termine d’écrire ses données. Elle se rouvrira ici d’elle-même, dans {{n}} s au plus.',
+        'en': 'The suite is finishing its shutdown: it is finishing writing its data. It will reopen here by itself, within {n} s at most.',
+        'de': 'Die Suite wird noch beendet: Sie schreibt ihre Daten zu Ende. Sie öffnet sich hier von selbst wieder, in höchstens {n} s.',
+        'es': 'La suite está terminando de detenerse: está terminando de escribir sus datos. Se volverá a abrir aquí sola, en {n} s como máximo.'},
 }
 
 
@@ -56,7 +57,7 @@ def page(lang, kind, n):
     lang = lang if lang in LANGS else 'fr'
     kind = kind if kind in KINDS else 'writes'
     n = max(1, int(n))
-    title, body = TEXT['title'][lang], TEXT[kind][lang].format(n=n)
+    title, body = TITLE, TEXT[kind][lang].format(n=n)
     return (f'<!doctype html><html lang="{lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<meta http-equiv="refresh" content="{REFRESH_S}"><meta name="sog-wait" content="{TOKEN}"><title>{title}</title>'
             f'<body style="font:17px system-ui,sans-serif;margin:0;padding:24px 16px;max-width:32em"><h1 style="font-size:1.3em">{title}</h1><p>{body}</p></body></html>').encode('utf-8')

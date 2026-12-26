@@ -9866,7 +9866,19 @@ def k3215(c):
             for kind in sw.KINDS:
                 html = sw.page(lg, kind, 42).decode('utf-8')
                 c.ok('42' in html and f'lang="{lg}"' in html and '<script' not in html.lower() and 'http-equiv="refresh"' in html and sw.TOKEN in html, html[:200], f'{lg}/{kind}: the page carries the seconds, its language, a refresh and no script', what=f'page {lg} {kind}')
-        c.ok(len({sw.TEXT[k][lg] for k in ('title', 'sync', 'writes') for lg in sw.LANGS}) == 12 and all('{n}' in sw.TEXT[k][lg] for k in ('sync', 'writes') for lg in sw.LANGS), '', 'twelve distinct texts, each sentence with its {n}', what='texts')
+        expected = {
+            ('sync', 'fr'): 'La suite finit de s\u2019arr\u00eater\u202f: elle termine une synchronisation des donn\u00e9es. Elle se rouvrira ici d\u2019elle-m\u00eame, dans 42 s au plus.',
+            ('sync', 'en'): 'The suite is finishing its shutdown: it is completing a data synchronisation. It will reopen here by itself, within 42 s at most.',
+            ('sync', 'de'): 'Die Suite wird noch beendet: Sie schlie\u00dft eine Datensynchronisierung ab. Sie \u00f6ffnet sich hier von selbst wieder, in h\u00f6chstens 42 s.',
+            ('sync', 'es'): 'La suite est\u00e1 terminando de detenerse: est\u00e1 completando una sincronizaci\u00f3n de datos. Se volver\u00e1 a abrir aqu\u00ed sola, en 42 s como m\u00e1ximo.',
+            ('writes', 'fr'): 'La suite finit de s\u2019arr\u00eater\u202f: elle termine d\u2019\u00e9crire ses donn\u00e9es. Elle se rouvrira ici d\u2019elle-m\u00eame, dans 42 s au plus.',
+            ('writes', 'en'): 'The suite is finishing its shutdown: it is finishing writing its data. It will reopen here by itself, within 42 s at most.',
+            ('writes', 'de'): 'Die Suite wird noch beendet: Sie schreibt ihre Daten zu Ende. Sie \u00f6ffnet sich hier von selbst wieder, in h\u00f6chstens 42 s.',
+            ('writes', 'es'): 'La suite est\u00e1 terminando de detenerse: est\u00e1 terminando de escribir sus datos. Se volver\u00e1 a abrir aqu\u00ed sola, en 42 s como m\u00e1ximo.'}
+        for (kind_, lg_), text_ in expected.items():
+            body_ = sw.page(lg_, kind_, 42).decode('utf-8')
+            c.ok(f'<p>{text_}</p>' in body_ and f'<title>SOG</title>' in body_ and f'<h1 style="font-size:1.3em">SOG</h1>' in body_, body_[-300:], f'{lg_}/{kind_}: the sentence of the ergonomist, written out, and the title « SOG »', what=f'words {lg_} {kind_}')
+        c.ok(sw.TEXT['sync']['fr'].count('\u202f') == 1 and sw.TEXT['writes']['fr'].count('\u202f') == 1 and all('\u202f' not in sw.TEXT[k][lg] for k in sw.KINDS for lg in ('en', 'de', 'es')), '', 'a narrow no-break space before the French colon, none elsewhere', what='nnbsp')
         # ---- the server (W1, W3, L1-L5)
         port = free_port()
         kind = ['sync']
