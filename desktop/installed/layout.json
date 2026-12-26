@@ -23,14 +23,14 @@
       }
     },
     {
-      "id": "missions",
+      "id": "company",
       "args": ["--page", "frame/?app=company"],
-      "name": {"en": "SOG Missions", "fr": "SOG Missions", "de": "SOG Missionen", "es": "SOG Misiones"},
+      "name": {"en": "SOG Company", "fr": "SOG Compagnie", "de": "SOG Gesellschaft", "es": "SOG Compañía"},
       "comment": {
-        "en": "The company's application: missions, flight orders, schedule",
-        "fr": "L’application de la compagnie : missions, ordres de vol, planning",
-        "de": "Die Anwendung der Gesellschaft: Missionen, Flugaufträge, Planung",
-        "es": "La aplicación de la compañía: misiones, órdenes de vuelo, planificación"
+        "en": "The company's application: missions, their registry, the fleet",
+        "fr": "L’application de la compagnie : missions, registre, flotte",
+        "de": "Die Anwendung der Gesellschaft: Missionen, Register, Flotte",
+        "es": "La aplicación de la compañía: misiones, registro, flota"
       }
     },
     {

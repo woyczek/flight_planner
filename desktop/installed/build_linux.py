@@ -43,6 +43,11 @@ ENTRY_ID = re.compile(r'[a-z]{2,20}')
 ARG = re.compile(r'[0-9A-Za-z._/?=&#\-]{1,80}')            # what a menu entry may pass to the launcher
 TEXT = re.compile(r'[^\x00-\x1f\x7f\\%]{1,160}')           # a name or a comment of a menu entry: one line, no escape
 LANGS = ('en', 'fr', 'de', 'es')
+PREFIX = 'SOG '                                            # the name of a menu entry: this word, then the name the frame gives
+APP_LANGS = ('fr', 'en', 'de', 'es')                       # the order of the names in the table APPS of frame/app.js
+APP_HEAD = re.compile(r'^  APPS\.[A-Za-z_]+ = \{$', re.M)
+APP_NAME = r"'([^'\\\n]{1,40})'"
+APP = re.compile(r"^  APPS\.([a-z]{2,20}) = \{\n    id: '([a-z]{2,20})',\n    name: \[" + ', '.join([APP_NAME] * 4) + r'\],$', re.M)
 LAYOUT_KEYS = ('package', 'summary', 'homepage', 'license', 'root', 'command', 'marker', 'icon', 'terminal', 'depends',
                'recommends', 'entries')
 MARKERS = {'deb': 'deb\n', 'rpm': 'rpm\n'}                 # the closed list of what the marker says
@@ -108,6 +113,34 @@ def desktop_entry(lay, entry):
     return '\n'.join(lines) + '\n'
 
 
+def app_names(text):
+    """The name the frame gives each of its applications, by language (table APPS of frame/app.js, as the archive holds
+    it). An application whose head, id and four names are not read as written today stops the build: nothing is guessed."""
+    text = text.replace('\r\n', '\n')
+    names = {}
+    for found in APP.finditer(text):
+        if found.group(1) != found.group(2) or found.group(1) in names:
+            fail(f'frame/app.js: the application {found.group(1)} has another id, or is there twice')
+        names[found.group(1)] = dict(zip(APP_LANGS, found.groups()[2:]))
+    if not names or len(names) != len(APP_HEAD.findall(text)):
+        fail('frame/app.js: the table APPS is not read (an application without its id and its four names where they are expected)')
+    return names
+
+
+def check_names(lay, names):
+    """One menu entry per application of the frame, under the name the screen gives it: the names of layout.json are
+    never a translation of their own."""
+    if sorted(entry['id'] for entry in lay['entries']) != sorted(names):
+        fail(f'layout.json: the entries are not the applications of the frame, one each ({", ".join(sorted(names))})')
+    for entry in lay['entries']:
+        for lang in LANGS:
+            if entry['name'][lang] != PREFIX + names[entry['id']][lang]:
+                fail(f'layout.json: the entry {entry["id"]} is named {entry["name"][lang]!r} in {lang}, the frame says '
+                     f'{names[entry["id"]][lang]!r}: expected {PREFIX + names[entry["id"]][lang]!r}')
+        if entry['args'] and entry['args'] != ['--page', f'frame/?app={entry["id"]}']:
+            fail(f'layout.json: the entry {entry["id"]} does not open its own application')
+
+
 def state(work):
     with open(os.path.join(work, 'stage.json'), encoding='utf-8') as f:
         return json.load(f)
@@ -165,9 +198,11 @@ def stage(archive, work):
     floor, ceiling = FLOOR.search(text), CEILING.search(text)
     if not floor or not ceiling or not 8 <= int(floor.group(1)) <= int(ceiling.group(1)) <= 40:
         fail('tools/python_floor.py of the archive: MIN_PYTHON or MAX_PYTHON not read')
-    for needed in ('lancer.sh', 'tools/launch.py', 'tools/find_python.sh', lay['icon'], 'LICENSE.md'):
+    for needed in ('lancer.sh', 'tools/launch.py', 'tools/find_python.sh', 'frame/app.js', lay['icon'], 'LICENSE.md'):
         if f'{root}/{needed}' not in listed:
             fail(f'the archive has no {needed}')
+    with open(here('frame/app.js'), encoding='utf-8') as f:
+        check_names(lay, app_names(f.read()))
     if lay['marker'] in (rel[len(root) + 1:] for rel in listed):
         fail(f'the archive already holds {lay["marker"]}: the marker of an installed suite is never in the archive')
     with open(os.path.join(HERE, 'sog-suite.sh'), 'rb') as f:
