@@ -308,7 +308,7 @@ altitudes y las distancias en pantalla; los niveles siguen siendo niveles de vue
   tarjeta lo dice y responde el METAR en su lugar. La tarjeta meteorológica indica de dónde vienen los mensajes. Sin red
   alguna, muestra la última meteorología guardada, con su hora.
 
-<!-- fr: dc7636bcd55a -->
+<!-- fr: 10250b9db2d8 -->
 
 <!-- chapter: maps -->
 # Mapa

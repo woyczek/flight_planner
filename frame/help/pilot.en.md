@@ -301,7 +301,7 @@ flight levels, and nothing changes in the sheets. The displayed units and the we
   instead. The weather card says where the messages come from. With no network at all, it shows the last weather kept,
   with its time.
 
-<!-- fr: dc7636bcd55a -->
+<!-- fr: 10250b9db2d8 -->
 
 <!-- chapter: maps -->
 # Map

@@ -319,7 +319,7 @@ Datenblättern ändert sich nichts. Die angezeigten Einheiten und der Wetterradi
   Schlüssel sagt es die Karte, und das METAR antwortet stattdessen. Die Wetterkarte sagt, woher die Meldungen stammen.
   Ganz ohne Netz zeigt sie das zuletzt gespeicherte Wetter mit seiner Uhrzeit.
 
-<!-- fr: dc7636bcd55a -->
+<!-- fr: 10250b9db2d8 -->
 
 <!-- chapter: maps -->
 # Karte
