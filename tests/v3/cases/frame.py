@@ -48,7 +48,7 @@ import socket
 import urllib.parse
 from pathlib import Path
 
-from lib import MAP_JS, ROOT, Fail, Skip, _HELPERS_JS, _SEED_JS, _seed, case, flight_docs, forget, init_script, norm, tx
+from lib import MAP_JS, ROOT, Fail, Skip, _HELPERS_JS, _SEED_JS, _seed, case, flight_docs, forget, init_script, norm, tx, tx_row
 
 MODULES = ('fuel', 'maps', 'atmosphere', 'report', 'flightlog')
 TABS = [  # APP.tabs of frame/app.js: id, label in fr en de es, module the tab opens first
@@ -24538,6 +24538,39 @@ def k2741(c):
     if key in text:
         c.ok(re.search(r"getItem\(\s*[\'\"]" + re.escape(key) + r"[\'\"]\s*\)\s*===\s*[\'\"]" + re.escape(val) + r"[\'\"]", text) is not None, 'index.html', 'the root compares the key to the value of the frame, never to « truthy »')
         c.ok(not re.search(r"(setItem|removeItem)\(\s*[\'\"]" + re.escape(key), text), 'index.html', 'the root only READS the mark')
+
+
+@case('K3254', 'A script of frame/index.html that answers 503 leaves no empty frame (SOG-0985): the page says it, with « Reload the page » — the words of the card of a screen that does not load', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True, tags=('frame',),
+      rule='SOG-0985 (the ergonomist, 26 Dec 2026): a script that does not load, even at the second try, leaves an empty and mute frame; only the console says it')
+def k3254(c):
+    lang = c.lang
+    cut = 'frame/store/frame_data.js'                   # read by app.js at its load: without it the frame does not start
+    word = {'fr': 'Recharger la page', 'en': 'Reload the page', 'de': 'Seite neu laden', 'es': 'Recargar la página'}[lang]
+    msg = {'fr': 'L’écran « Pilote » n’a pas pu être chargé : un de ses fichiers a manqué au démarrage (le navigateur garde l’échec).',
+           'en': 'The “Pilote” screen could not be loaded: one of its files was missing at startup (the browser keeps the failure).',
+           'de': 'Der Bildschirm „Pilote“ konnte nicht geladen werden: Eine seiner Dateien fehlte beim Start (der Browser merkt sich den Fehler).',
+           'es': 'No se pudo cargar la pantalla «Pilote»: faltó uno de sus archivos al arrancar (el navegador conserva el fallo).'}[lang]
+    c.context.route(re.compile(r'/frame/store/frame_data\.js'), lambda r: r.fulfill(status=503, content_type='text/plain', body='unavailable'))
+    c.open('fuel', wait=False)
+    c.until("!!document.querySelector('[data-bootfail]')", timeout=20000, what='the card that says the frame did not start')
+    c.eq(c.js('!!window.SogFrame'), False, 'the frame did not start (the case cuts what it needs)', what='no frame')
+    c.eq(norm(c.text('[data-bootfail] > p:first-child')), norm(msg), 'the card says what happened, in the words of a screen that does not load', what='message')
+    c.ok(cut in c.text('[data-bootfail] .f-muted').replace('\\', '/'), c.text('[data-bootfail] .f-muted'), 'and names the file that is missing')
+    c.eq(norm(c.text('[data-bootfail] button')), norm(word), 'with « Reload the page »', what='button')
+    c.eq(c.attr('[data-bootfail]', 'role'), 'alert', 'said to a screen reader at once', what='role')
+    c.eq(c.count('#fView > *'), 1, 'and the card is all that the view holds', what='alone')
+    c.errors[:] = []      # the console says what the case cuts on purpose (a 503, a name not defined)
+
+
+@case('K3255', 'The words of the card of a frame that did not start (SOG-0985, frame/index.html) are those of the card of a screen that does not load (frame/app.js: loadMetaDown, loadReload), in the four languages', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, static=True, tags=('frame',),
+      rule='SOG-0985: no new words; the table of index.html (a file that depends on nothing) copies the two rows of app.js, and this case keeps them equal')
+def k3255(c):
+    for here, there in (('msg', 'loadMetaDown'), ('reload', 'loadReload')):
+        a = tx_row('frame/index.html', here, after='SOG-0985')
+        b = tx_row('frame/app.js', there)
+        c.eq([norm(x) for x in a], [norm(x) for x in b], f'index.html `{here}` = app.js `{there}`, in fr, en, de and es', what=here)
 
 
 @case('K2742', 'The designs of the frame are ONE list written in five places that stay equal: DESIGNS of app.js, the two expressions of the inline script of index.html (the known designs, the ones reserved for the computer), DESIGNS of help/signaler.js, and the sheets of frame/design/ (one file each, imported by frame.css and kept by the SHELL of sw.js)', 'K',

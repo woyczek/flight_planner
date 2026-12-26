@@ -104,4 +104,51 @@ addEventListener('error', e => {
 <script src="lib/net_feeds.js?v=0"></script>
 <script src="lib/atc_watch.js?v=0"></script>
 <script src="app.js?v=0"></script>
+<!-- SOG-0985 : un script classique qui ne charge pas, même au second essai, ne laisse pas un cadre vide et muet. app.js le pose en dernier : s'il n'a pas pu s'exécuter jusqu'au bout (window.SogFrame, posé à
+     sa fin, manque au chargement de la page) alors qu'index.html a noté un script perdu (window.sogLostScripts), la carte d'un écran qui ne se charge (frame/app.js, loadFailed, `loadMetaDown` et
+     `loadReload`, les mêmes mots) prend la place du cadre, avec « Recharger la page ». Ce bloc ne dépend d'aucun autre fichier : il s'écrit lui-même, dans la langue de l'appareil (sogFrame:lang,
+     sinon celle du navigateur). -->
+<script>
+addEventListener('load', () => {
+  const lost = window.sogLostScripts || [];
+  if (window.SogFrame || !lost.length) return;
+  const T = {
+      msg: ['L’écran « {m} » n’a pas pu être chargé : un de ses fichiers a manqué au démarrage (le navigateur garde l’échec).',
+        'The “{m}” screen could not be loaded: one of its files was missing at startup (the browser keeps the failure).',
+        'Der Bildschirm „{m}“ konnte nicht geladen werden: Eine seiner Dateien fehlte beim Start (der Browser merkt sich den Fehler).',
+        'No se pudo cargar la pantalla «{m}»: faltó uno de sus archivos al arrancar (el navegador conserva el fallo).'
+      ],
+      reload: ['Recharger la page', 'Reload the page', 'Seite neu laden', 'Recargar la página']
+    },
+    L = ['fr', 'en', 'de', 'es'];
+  let l = '';
+  try {
+    l = localStorage.getItem('sogFrame:lang') || localStorage.getItem('repositoryLanguageMode') || ''
+  } catch (e) {}
+  const i = Math.max(0, L.indexOf(L.includes(l) ? l : L.find(x => (navigator.language || '').toLowerCase().startsWith(x)))),
+    mk = (tag, o = {}) => Object.assign(document.createElement(tag), o),
+    card = mk('div', {
+      className: 'f-card'
+    }),
+    row = mk('p', {
+      className: 'f-row'
+    }),
+    btn = mk('button', {
+      type: 'button',
+      textContent: T.reload[i],
+      onclick: () => location.reload()
+    });
+  card.setAttribute('role', 'alert');
+  card.dataset.bootfail = '';
+  card.append(mk('p', {
+    textContent: T.msg[i].replace('{m}', document.title.split(' — ')[0])
+  }), mk('p', {
+    className: 'f-muted',
+    textContent: [...new Set(lost)].map(u => u.replace(location.origin, '')).join(', ')
+  }));
+  row.append(btn);
+  card.append(row);
+  (document.getElementById('fView') || document.body).replaceChildren(card);
+})
+</script>
 </body></html>
