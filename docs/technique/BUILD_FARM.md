@@ -421,8 +421,11 @@ of a manual run changes either:
 **The sites, and the owner's words.** On 25 December 2026 the owner allowed, for this job and on a machine of
 GitHub only: one image of Fedora from `registry.fedoraproject.org`; then, asked with both names,
 `cdn.registry.fedoraproject.org`, the delivery host the layers of the image come from, and
-`dl.fedoraproject.org`, Fedora's own server, for the dependencies of the `.rpm`. Nothing on a workstation, no other
-registry, no list of mirrors, no token.
+`dl.fedoraproject.org`, Fedora's own server, for the dependencies of the `.rpm`. On 26 December 2026 he added
+`kojipkgs.fedoraproject.org`, for the dependencies too: the first run that installed (51853197692) stopped on its
+own guard because the log of `dnf` named that host, 296 times, beside the 216 mentions of the server the trial
+writes. Whether `dnf` was sent there for each package or only wrote the name is not known from that run. Nothing on
+a workstation, no other registry, no list of mirrors, no token.
 
 - **The digest of the tag** is one request to the registry itself, which follows no redirection (an answer that
   sends elsewhere is printed and fails the step): the registry is then the only site contacted. The digest is
@@ -442,9 +445,19 @@ registry, no list of mirrors, no token.
   (`repodata/repomd.xml`) is asked by its headers, no redirection followed (`desktop/installed/repo_route.sh`, on
   the addresses the trial itself says): the server must answer itself, or the job stops and prints what it was
   sent to. That is **not** the proof of where each package then comes from: `dnf` asks for them by itself and
-  follows what it is answered. After the installation the trial fails if the log of `dnf` names another address;
-  that guard proves, at best, what `dnf` **asked**, never a redirection its server answered with, and when the log
-  names no address at all, the run says « NOT CHECKED » in a warning and proves nothing on that point.
+  follows what it is answered. After the installation the trial reads every address « scheme://authority » the log
+  of `dnf` names, of any scheme, the authority taken whole, and fails if one is out of a closed list of two hosts,
+  compared exactly, case included: `https://dl.fedoraproject.org` and `https://kojipkgs.fedoraproject.org` (a
+  port, a « user@ », an address in brackets, a capital letter or another scheme is out of the list, on purpose;
+  `file://` with an empty authority, a file of the container itself such as the key of the image, is the one
+  other entry). For each address it prints the number of mentions, the number of lines that name a package file
+  there, the number of different package files, and a few of those lines (control characters removed before
+  anything is read, lines printed after fixed words and cut: the log is not trusted). If `dnf` were sent to a
+  third site during the installation, **that site would be contacted before the job stops**: the guard speaks
+  afterwards. That guard runs **after** the downloads and proves, at
+  best, what `dnf` **wrote**: never a redirection its server answered with unless the log writes it, and a line
+  with a package file is not the proof of a download. When the log names no address at all, the run says
+  « NOT CHECKED » in a warning and proves nothing on that point.
 
 The container gets no variable of the job, no token, no new privilege, and two read-only folders: the packages and
 `desktop/installed/`.
