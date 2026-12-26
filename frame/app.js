@@ -5465,6 +5465,9 @@
       launcherRequest, // routes du lanceur (kit.js, setup) : par le client du cadre (INTEGRATION § 15)
       jobs: launcherJobs, // ses travaux (regen/job)
       jobsRow: r => void(jobsRow = r) || paintStatus(), // SOG-0916 : « Travaux du lanceur »
+      launcherStopping, // SOG-0984 : l'arrêt voulu dans cet onglet, les mêmes trois clés que celles du contexte d'un écran (Réglages › Arrêter la suite arme avant l'ordre)
+      launcherStopped,
+      relaunchWhat,
       transport: () => configured,
       aerodb: () => aerodb,
       syncNow,

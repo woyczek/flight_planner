@@ -425,7 +425,7 @@ RULES = [
     ('modules/missions/**', ['N', 'I'] + TITLED, 'the Missions module: list, choose, draw, prepare the flight in Fuel'),
     ('modules/aircraft/**', ['M', 'I'] + TITLED, 'the aircraft module of Maintenance: fleet, sheets, registry (V3 § 10.34 A2)'),
     ('modules/hello/**', ['A34', 'I'], 'the example module (ctx.consume)'),
-    ('frame/app.js', FRAME_ALL + ['L', 'M', 'K2075', 'K2135', 'K2136', 'K2137', 'K2138', 'K2139', 'K2300', 'K2346', 'K2347', 'K2349', 'K2746', 'K2747', 'A178', 'A266', 'K1743', 'K3243', 'K3244', 'K3245', 'K3246', 'K3247', 'K3248', 'K3249', 'K3250', 'K3251', 'K3252'], 'the frame reaches every screen (and registers the Données and Appareils modules)'),
+    ('frame/app.js', FRAME_ALL + ['L', 'M', 'K2075', 'K2135', 'K2136', 'K2137', 'K2138', 'K2139', 'K2300', 'K2346', 'K2347', 'K2349', 'K2746', 'K2747', 'A178', 'A266', 'K1743', 'K3243', 'K3244', 'K3245', 'K3246', 'K3247', 'K3248', 'K3249', 'K3250', 'K3251', 'K3252', 'K3257'], 'the frame reaches every screen (and registers the Données and Appareils modules)'),
     ('frame/store/transport_gitlab.js', ['K2335'], 'the api of a GitLab instance: a plain host, never an « @ »'),
     ('frame/store/transport_github.js', ['K2335'], 'the settings cleaner keeps the same closed host form for a GitLab api'),
     ('frame/app.js', ['K3073'], 'frame-identity: said once when the identity of the device changed'),

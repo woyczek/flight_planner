@@ -26075,6 +26075,19 @@ def k3247(c):
     c.check_errors()
 
 
+@case('K3257', 'The object that the frame gives to the Settings (SogSettings.render) carries the three keys of the stop wanted in this tab, with the meaning of the ones of a screen: launcherStopping, launcherStopped, relaunchWhat (SOG-0984)', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, static=True, tags=('frame',),
+      rule='SOG-0984, Settings (26 Dec 2026): « Stop the suite » arms launcherStopping(true) BEFORE the order and reads launcherStopped() and relaunchWhat(); the object of SogSettings.render had none of the three (only the context of a screen did) and a window reader would be a second mechanism')
+def k3257(c):
+    src = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
+    at = src.index('SogSettings.render(view, {')
+    given = src[at:src.index('\n    });', at)]
+    for key in ('launcherStopping', 'launcherStopped', 'relaunchWhat'):
+        c.ok(re.search(rf'\n      {key}[,:]', given) is not None, key, f'SogSettings.render receives {key}')
+    ctx = src[:at]
+    c.ok(all(re.search(rf'\n      {k},\n', ctx) for k in ('launcherStopping', 'launcherStopped', 'relaunchWhat')), None, 'the same three, in the same names, as the context of a screen (one meaning)')
+
+
 @case('K3248', 'No script name written in a sentence of the frame (SOG-0984): lancer.cmd, lancer.command and lancer.sh appear only in the table of the fragments of frame/lib/relaunch.js', 'K',
       designs=('standard',), screens=False, night=False, langs4=False, static=True, tags=('frame',),
       rule='SOG-0984 (the ergonomist, 26 Dec 2026): a sentence takes {quoi} from relaunch.what() (ctx.relaunchWhat()); frame/settings/launcher.js (the Settings, ten lines) reads the same table in a second step and is an exception, listed, as is the transport that reads the names the launcher gives')
