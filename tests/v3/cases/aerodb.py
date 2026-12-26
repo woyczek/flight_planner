@@ -40258,7 +40258,7 @@ const flight = { dep: 'lfxc', arr: 'EGXX', altn: ['LFXD', 'LFXE'], route: { poin
          '`zonesOfAerodromes`: upper-cased, trimmed, duplicates ignored, what is no code dropped, the zones sorted; a code with no zone (or the NAT zone, or a key such as `__proto__`) is unknown; a failing `ready` stops nothing', what='zonesOfAerodromes')
     c.eq(out['zoBig'], {'zones': 60, 'asked': 100, 'sorted': True, 'unknown': 0}, '100 codes at most are read, 60 zones at most are given, sorted', what='caps')
     c.eq(out['zoNone'], [{'zones': [], 'unknown': ['LFXC']}, {'zones': [], 'unknown': []}, {'zones': [], 'unknown': ['LFXC']}], 'no api or a failing preview: every code is unknown; codes that are not a list: nothing; no exception', what='no api')
-    c.eq(out['codes'], {'layers': ['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad'], 'skipped': ['manual', 'not-personal'], 'why': ['home', 'dep', 'arr', 'altn', 'route'], 'state': ['built', 'stale', 'missing', 'building', 'unbuildable'], 'unbuildable': ['no-launcher', 'not-covered'], 'unknown': ['no-zone'], 'route': ['no-route', 'no-contours']},
+    c.eq(out['codes'], {'offer': ['few', 'crossing', 'zones', 'unknown', 'built', 'building', 'unbuildable', 'bad-flights'], 'layers': ['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad'], 'skipped': ['manual', 'not-personal'], 'why': ['home', 'dep', 'arr', 'altn', 'route'], 'state': ['built', 'stale', 'missing', 'building', 'unbuildable'], 'unbuildable': ['no-launcher', 'not-covered'], 'unknown': ['no-zone'], 'route': ['no-route', 'no-contours']},
          'the closed lists of codes (no text of the screen in aerodb)', what='codes')
 
 
@@ -40621,3 +40621,214 @@ console.log(JSON.stringify(R));
     c.eq(o['stale'], ['<p>périmée</p>', 0, None], 'under a stale base the line is not put back', what='stale')
     c.eq((o['none'], o['foreign']), (['<p>x</p>', 0], ['<p>y</p>', 0]), 'no line, or one that is not a direct child of the box: nothing is added', what='nothing to keep')
     c.eq(o['exported'], 'function', 'the writer is the one of `paint` (exported for the case)', what='exported')
+
+
+# ---- The scope of the flight gives the kind of download (the user's rules of 24 Dec 2026, the ergonomist's lot « ce dont le vol a besoin », beta 1): one case per rule, on invented aerodromes and invented outlines, no launcher, no network.
+_FLT_PRE = r"""
+const N = window.AeroDBFlightNeed;
+const sq = (w, s, e, n) => [[w, s], [e, s], [e, n], [w, n], [w, s]];
+// six invented countries in a column, north to south (a long flight: the first and the last hold the aerodromes, the four between are only crossed), then one more country alone
+const outlines = { xn: { rings: [sq(0, 50, 10, 60)] }, xs: { rings: [sq(0, 40, 10, 50)] }, xd: { rings: [sq(0, 30, 10, 40)] }, xg: { rings: [sq(0, 20, 10, 30)] }, xh: { rings: [sq(0, 10, 20, 20)] }, xf: { rings: [sq(0, 0, 10, 10)] }, xz: { rings: [sq(40, 0, 50, 10)] } };
+const country = { ENXA: 'xn', LFXC: 'xf', LFXD: 'xf', LFXE: 'xf', LFXM: 'xf', LFXP: 'xf', EZXA: 'xz' };
+const at = { ENXA: { lat: 55, lon: 5 }, LFXC: { lat: 5, lon: 3 }, LFXD: { lat: 5, lon: 7 }, LFXE: { lat: 8, lon: 5 }, LFXM: { lat: 2, lon: 5 }, LFXP: { lat: 6, lon: 5 }, EZXA: { lat: 5, lon: 45 } };
+const zonesOfAerodromes = async codes => ({ zones: [...new Set(codes.map(c => country[c]).filter(Boolean))].sort(), unknown: codes.filter(c => !country[c]) });
+const NOW = '2026-12-10', cyc = d => ({ cycles: { [d]: {} } });
+const held = zs => Object.fromEntries(zs.map(z => [z, cyc(NOW)]));
+const ctx = (o = {}) => ({ zonesOfAerodromes, place: c => at[c] || null, outlines, inForce: NOW, can: true, base: {}, scope: {}, ...o });
+const key = n => n.needs.map(x => x.role ? [x.role, x.zone, x.icao].join(':') : [x.zone || '', x.layer, x.icao || ''].filter(Boolean).join(':'));
+"""
+
+
+def _flt_node(c, body):
+    """`_node_json` with the shared prelude of the cases of the scope of a flight; the body prints ONE JSON line."""
+    return _node_json(c, _FLT_PRE + body)
+
+
+@case('K3105', "A LONG flight asks the spaces and the airways of EVERY country it crosses, and only what the station does not hold yet (the user, 24 Dec 2026: « Un Oslo Paris est un long courrier, on a besoin des airspaces upper de nombreux pays (y compris traversés) »; the ergonomist's lot « ce dont le vol a besoin », beta 1): on invented aerodromes and invented outlines (departure ENXA, arrival LFXC, four countries only crossed) `AeroDBFlightNeed.need` answers the spaces and the airways of the six countries in the order of the flight (the two of the aerodromes first, then those the route crosses), the procedures of the two aerodromes and fra-rad at a high band; the countries whose copy is ALREADY on the station (deposited, in force, layers current) ask nothing; with every copy deposited only fra-rad is left; ONE country is asked at a time (`ask`, then `later`); the level never changes the spaces nor the airways (a low band asks the same, without fra-rad). No launcher, no network.",
+      'K', static=True, tags=('aerodb',),
+      rule="the user, 24 Dec 2026: « Un Oslo Paris est un long courrier, on a besoin des airspaces upper de nombreux pays (y compris traversés) » and the ergonomist's decision of the same day: spaces and airways of EVERY country of the route; the level never changes them, it only decides fra-rad")
+def k3105(c):
+    out = _flt_node(c, r"""
+const flight = { dep: 'ENXA', arr: 'LFXC', rules: 'IFR', band: 'high', route: { points: [{ id: 'ENXA', lat: 55, lon: 5 }, { id: 'WPT1', lat: 35, lon: 5 }, { id: 'LFXC', lat: 5, lon: 3 }] } };
+(async () => {
+  const R = {};
+  const none = await N.need(flight, ctx());
+  R.zones = none.zones.map(z => [z.zone, z.why, z.state]);
+  R.none = key(none);
+  R.ask = [none.ask, none.later];
+  const some = await N.need(flight, ctx({ base: held(['xs', 'xg']) }));
+  R.some = key(some);
+  R.someAsk = [some.ask, some.later, some.open];
+  const all = await N.need(flight, ctx({ base: held(['xn', 'xs', 'xd', 'xg', 'xh', 'xf']) }));
+  R.all = [key(all), all.ask, all.open];
+  R.low = key(await N.need({ ...flight, band: 'low' }, ctx()));
+  R.noPlace = (await N.need({ ...flight, route: undefined }, ctx({ place: () => null }))).route;
+  console.log(JSON.stringify(R));
+})();
+""")
+    if out is None:
+        return
+    eve = ['xn:spaces', 'xn:airways', 'xn:procedures:ENXA', 'xf:spaces', 'xf:airways', 'xf:procedures:LFXC', 'xs:spaces', 'xs:airways', 'xd:spaces', 'xd:airways', 'xg:spaces', 'xg:airways', 'xh:spaces', 'xh:airways']
+    c.eq(out['zones'], [['xn', 'dep', 'missing'], ['xf', 'arr', 'missing'], ['xs', 'route', 'missing'], ['xd', 'route', 'missing'], ['xg', 'route', 'missing'], ['xh', 'route', 'missing']], 'the six countries of the flight in its order: the aerodromes first, then those that only the route crosses (the contours, no network)', what='countries')
+    c.eq(out['none'], eve + ['fra-rad'], 'nothing held: the spaces and the airways of EVERY country, the procedures of the two aerodromes only, and fra-rad at a high band', what='nothing held')
+    c.eq(out['ask'], ['xn', ['xf', 'xs', 'xd', 'xg', 'xh']], 'ONE country is asked at a time: the first, the others wait', what='one at a time')
+    c.eq(out['some'], ['xn:spaces', 'xn:airways', 'xn:procedures:ENXA', 'xf:spaces', 'xf:airways', 'xf:procedures:LFXC', 'xd:spaces', 'xd:airways', 'xh:spaces', 'xh:airways', 'fra-rad'], 'two copies deposited on the station (xs, xg: in force, layers current): nothing is asked for them, the others are', what='copies deposited')
+    c.eq(out['someAsk'], ['xn', ['xf', 'xd', 'xh'], 4], 'the countries still open: four, the first asked now', what='open')
+    c.eq(out['all'], [['fra-rad'], None, 0], 'every copy deposited: only fra-rad is left, no country to ask', what='all deposited')
+    c.eq(out['low'], eve, 'a low band asks the SAME spaces and airways, without fra-rad (the level decides fra-rad only)', what='low band')
+    c.eq(out['noPlace']['checked'] is False and out['noPlace']['reason'], 'no-route', 'a route nobody can place is not guessed: said, not drawn', what='no place')
+
+
+@case('K3106', "A DOMESTIC flight asks the one country, once (the user, 24 Dec 2026: « Un Rennes-Nice, vol intérieur » : voies basses ou hautes selon le niveau, fra et rad; the ergonomist's table of 24 Dec 2026, beta 1): LFXC to LFXD, both in the invented country xf: ONE country, the spaces, the airways and the procedures of the two aerodromes, nothing for any other country (the route stays inside); a high band adds fra-rad, a low band or no band does not (fra-rad waits for the level: the decision of 24 Dec 2026, not « always »); VFR asks the spaces and the VFR ground, no airways and no fra-rad; a country held and current asks nothing; a flight alone from the same aerodrome to itself (a local flight) asks the same country once.",
+      'K', static=True, tags=('aerodb',),
+      rule="the ergonomist, 24 Dec 2026: « le niveau ne change pas la prise des espaces ni des voies. Il ne décide que fra-rad » (the user's « bien sûr les fra/rad » read as: when the level is at the cut)")
+def k3106(c):
+    out = _flt_node(c, r"""
+const dom = { dep: 'LFXC', arr: 'LFXD', rules: 'IFR', band: 'low' };
+(async () => {
+  const R = {};
+  const low = await N.need(dom, ctx());
+  R.low = [low.zones.map(z => z.zone), key(low), low.ask, low.later];
+  R.high = key(await N.need({ ...dom, band: 'high' }, ctx()));
+  R.none = key(await N.need({ ...dom, band: null }, ctx()));
+  R.vfr = key(await N.need({ ...dom, rules: 'VFR', band: null }, ctx()));
+  R.held = key(await N.need({ ...dom, band: 'high' }, ctx({ base: held(['xf']) })));
+  R.local = key(await N.need({ dep: 'LFXC', arr: 'LFXC', rules: 'IFR', band: 'low' }, ctx()));
+  R.route = (await N.need({ ...dom, route: { points: [{ id: 'LFXC', lat: 5, lon: 3 }, { id: 'LFXD', lat: 5, lon: 7 }] } }, ctx())).zones.map(z => z.zone);
+  console.log(JSON.stringify(R));
+})();
+""")
+    if out is None:
+        return
+    c.eq(out['low'], [['xf'], ['xf:spaces', 'xf:airways', 'xf:procedures:LFXC', 'xf:procedures:LFXD'], 'xf', []], 'one country, its spaces, its airways and the procedures of the two aerodromes; a low band: no fra-rad; nothing else is asked', what='domestic low')
+    c.eq(out['high'], ['xf:spaces', 'xf:airways', 'xf:procedures:LFXC', 'xf:procedures:LFXD', 'fra-rad'], 'a high band: the same, plus fra-rad', what='domestic high')
+    c.eq(out['none'], ['xf:spaces', 'xf:airways', 'xf:procedures:LFXC', 'xf:procedures:LFXD'], 'no band: the same as low, fra-rad waits for the level', what='no band')
+    c.eq(out['vfr'], ['xf:spaces', 'xf:ground_vfr', 'xf:procedures:LFXC', 'xf:procedures:LFXD'], 'VFR: the spaces and the VFR ground, no airways, no fra-rad', what='vfr')
+    c.eq(out['held'], ['fra-rad'], 'the country held and current: only fra-rad is left at a high band', what='held')
+    c.eq(out['local'], ['xf:spaces', 'xf:airways', 'xf:procedures:LFXC'], 'a local flight (the same aerodrome twice): the same country once, one procedures line', what='local')
+    c.eq(out['route'], ['xf'], 'a route that stays inside the country adds no other country', what='route inside')
+
+
+@case('K3107', "A military aerodrome of the flight asks the VFR ground of ITS country, IFR or not (the user, 24 Dec 2026: « Un départ sur ou vers un ADC militaire, VFR, et zones militaires »; the ergonomist's table of 24 Dec 2026, beta 1): the type MIL is read on the aerodrome of the base by `context` (`typeOf`, through `suggest`, local, never a network, never a prefix, the exact code only) and only for the departure, the arrival and the alternates (never the usual aerodrome); an IFR flight to a military aerodrome asks `ground_vfr` of its country ONCE besides spaces (the military zones are spaces) and airways; a civil flight does not; a VFR flight does not ask it twice; a type nobody can read, or another one, asks nothing more (never guessed).",
+      'K', static=True, tags=('aerodb',),
+      rule="the user, 24 Dec 2026: « Un départ sur ou vers un ADC militaire, VFR, et à et zones militaires » read with the ergonomist's table: the military aerodrome adds the VFR ground of its country; the military zones are in the spaces, always asked")
+def k3107(c):
+    out = _flt_node(c, r"""
+const types = { LFXM: 'MIL', LFXC: 'AD', LFXD: 'AD' };
+const typeOf = async c => types[c] || null;
+const ifr = { dep: 'LFXC', arr: 'LFXM', rules: 'IFR', band: 'low' };
+const only = n => key(n).filter(k => k.includes('ground_vfr'));
+(async () => {
+  const R = {};
+  R.ifrTo = [only(await N.need(ifr, ctx({ typeOf }))), only(await N.need({ ...ifr, dep: 'LFXM', arr: 'LFXC' }, ctx({ typeOf }))), only(await N.need({ ...ifr, arr: 'LFXD', altn: ['LFXM'] }, ctx({ typeOf })))];
+  R.civil = only(await N.need({ ...ifr, arr: 'LFXD' }, ctx({ typeOf })));
+  R.vfr = only(await N.need({ ...ifr, rules: 'VFR', band: null }, ctx({ typeOf })));
+  R.unread = [only(await N.need(ifr, ctx())), only(await N.need(ifr, ctx({ typeOf: async () => { throw new Error('x'); } }))), only(await N.need(ifr, ctx({ typeOf: async () => 'ad' })))];
+  const cur = { state: 'current', gesture: 'none' }, scopeVfrOpen = { xf: { layers: { spaces: cur, airways: cur, procedures: cur, ground_vfr: { state: 'not-done', gesture: 'none' } } } };
+  R.home = [only(await N.need({ home: 'LFXM', dep: 'LFXC', arr: 'LFXD', rules: 'IFR', band: 'low' }, ctx({ typeOf, base: held(['xf']), scope: scopeVfrOpen }))), only(await N.need({ dep: 'LFXC', arr: 'LFXM', rules: 'IFR', band: 'low' }, ctx({ typeOf, base: held(['xf']), scope: scopeVfrOpen })))];
+  R.held = only(await N.need(ifr, ctx({ typeOf, base: held(['xf']) })));
+  R.example = (await N.need({ ...ifr, example: true }, ctx({ typeOf }))).needs;
+  R.zone = (await N.need(ifr, ctx({ typeOf }))).zones.map(z => [z.zone, z.mil === true]);
+  const seen = [];
+  const api = { reference: { ready: async () => {}, preview: () => null }, publication: async () => ({ base: {} }), zoneOutlines: async () => outlines, stationCoverage: async () => ({ ids: [] }),
+    suggest: async (text, n) => { seen.push([text, n]); return [{ code: 'LFXMA', type: 'MIL', origin: 'base' }, { code: 'LFXM', type: 'MIL', origin: 'list' }, { code: 'LFXM', type: 'MIL', origin: 'base' }]; } };
+  const cx = await N.context(api, null);
+  R.context = [await cx.typeOf('LFXM'), await cx.typeOf('LFXMA'), await cx.typeOf('lfxm'), await cx.typeOf('zz'), await cx.typeOf(7), seen.length];
+  const api2 = { ...api, suggest: async () => [{ code: 'LFXC', type: 'AD', origin: 'base' }, { code: 'LFXM', type: 'MIL', origin: 'list' }] };
+  const cy = await N.context(api2, null);
+  R.contextNone = [await cy.typeOf('LFXC'), await cy.typeOf('LFXM')];
+  console.log(JSON.stringify(R));
+})();
+""")
+    if out is None:
+        return
+    c.eq(out['ifrTo'], [['xf:ground_vfr'], ['xf:ground_vfr'], ['xf:ground_vfr']], 'IFR to, from or with a military alternate: `ground_vfr` of its country, once, beside spaces, airways and procedures', what='military')
+    c.eq(out['civil'], [], 'a civil flight asks no VFR ground', what='civil')
+    c.eq(out['vfr'], ['xf:ground_vfr'], 'VFR: asked once, not twice', what='vfr')
+    c.eq(out['unread'], [[], [], []], 'a type nobody can read (no reader, a reader that fails, another word): nothing more is asked, never guessed', what='unread')
+    c.eq(out['home'], [[], ['xf:ground_vfr']], 'the usual aerodrome is not an aerodrome OF the flight (the VFR ground of its country, held and open, is not asked for it); a military arrival of the same flight does ask it', what='home')
+    c.eq(out['held'], [], 'the country held and current: nothing to ask', what='held')
+    c.eq(out['example'], [], 'the example flight asks nothing', what='example')
+    c.eq(out['zone'], [['xf', True]], 'the zone says it carries a military aerodrome of the flight', what='zone fact')
+    c.eq(out['context'], ['MIL', None, 'MIL', None, None, 2], '`context` reads the type through `suggest` (local): the EXACT code of the base only (a longer code, a row of the shipped list, a text that is not a code answer nothing; the code is upper-cased)', what='context typeOf')
+    c.eq(out['contextNone'], ['AD', None], 'a civil aerodrome says its type; a row of the shipped list never gives MIL', what='context civil')
+    src = (c.root / 'frame' / 'aerodb' / 'flight_need.js').read_text(encoding='utf-8')
+    c.ok(not re.search(r"'MIL'[^\n]*\bzone\b|startsWith\(|slice\(0, ?2\)", re.sub(r'//[^\n]*', '', src)), '', 'no prefix is read to decide a military aerodrome', what='no prefix')
+
+
+@case('K3108', "A departure from a PELICAN site asks nothing to download (the user, 24 Dec 2026: the pelican sites are DELIVERED with the application; the ergonomist's table of 24 Dec 2026, beta 1): a VFR flight that leaves a pelican site (a code of the site, `flight.pelican`) asks the same layers as any VFR flight of its country (spaces, VFR ground, the procedures of the aerodromes it names) and NOTHING for the pelican sites: no line, no skipped line, no layer of that name in the closed list, whatever the flag says, with or without a launcher; the flag changes nothing in the table (`layersOf`).",
+      'K', static=True, tags=('aerodb',),
+      rule="the user, 24 Dec 2026: the pelican sites are a source of his own, read only, delivered, no download; the ergonomist's table: « Un départ d'un pélicandrome : pelicandromes » is answered by the delivery, never by a request")
+def k3108(c):
+    out = _flt_node(c, r"""
+const vfr = { dep: 'LFXP', arr: 'LFXD', rules: 'VFR', band: null };
+(async () => {
+  const R = {};
+  const a = await N.need({ ...vfr, pelican: true }, ctx());
+  const b = await N.need(vfr, ctx());
+  R.same = [key(a), key(a).join() === key(b).join(), a.skipped, a.needs.some(n => /pelican/i.test(JSON.stringify(n)))];
+  R.noLauncher = key(await N.need({ ...vfr, pelican: true }, ctx({ can: false })));
+  R.held = key(await N.need({ ...vfr, pelican: true }, ctx({ base: held(['xf']) })));
+  R.table = [N.layersOf({ rules: 'VFR', pelican: true }), N.layersOf({ rules: 'VFR' })];
+  R.list = N.CODES.layers;
+  console.log(JSON.stringify(R));
+})();
+""")
+    if out is None:
+        return
+    c.eq(out['same'], [['xf:spaces', 'xf:ground_vfr', 'xf:procedures:LFXP', 'xf:procedures:LFXD'], True, [], False], 'the pelican departure asks the layers of a VFR flight, nothing of its own, nothing skipped', what='pelican departure')
+    c.eq(out['noLauncher'], [], 'without a launcher nothing can be asked, pelican or not', what='no launcher')
+    c.eq(out['held'], [], 'the country held and current: nothing at all', what='held')
+    c.eq(out['table'][0], out['table'][1], 'the flag changes nothing in the table', what='table')
+    c.ok(not any('pelican' in x for x in out['list']), 'no pelican layer in the closed list', 'the closed list of the layers names no pelican layer', what='closed list')
+
+
+@case('K3109', "Whoever flies only LOCAL or DOMESTIC flights is OFFERED the whole AIP of the country, never taken without a yes (the user, 24 Dec 2026: « Quelqu'un qui ne fait que du local ou de l'intérieur, un bon candidat pour proposer un téléchargement de TOUT l'AIP du pays »; the ergonomist's lot, beta 1): `AeroDBFlightNeed.offer(flights, ctx)` (pure, no launcher, no network, nothing written) reads the flights the pilot flew (`{ dep, arr }`, 200 at most) and answers `{ ok: true, offer: true, zone, flights, icao, state }` only when at least THREE flights are known, every one of them has its two aerodromes in the SAME country, and that country is not on the station for the cycle (`missing` or `stale`) and can be asked; else `offer: false` with ONE closed word: few, crossing, zones, unknown, built, building, unbuildable; `icao` is a code of that country, the one `reference.take([icao])` takes (the whole country, the path of the usual aerodrome); a hostile list (not an array, rows that are not objects, codes that are not codes) is `ok: false`; wired as `AeroDB.reference.offer(flights)` which reads and never asks.",
+      'K', static=True, tags=('aerodb',),
+      rule="the user, 24 Dec 2026: « Quelqu'un qui ne fait que du local ou de l'intérieur, un bon candidat pour proposer un téléchargement de TOUT l'AIP du pays »; the ergonomist's reading: PROPOSED with a confirmation, in his words; the threshold (three flights) is a choice of AeroDB, to be relaxed")
+def k3109(c):
+    out = _flt_node(c, r"""
+const F = (dep, arr) => ({ dep, arr });
+const four = [F('LFXC', 'LFXC'), F('LFXC', 'LFXD'), F('LFXD', 'LFXC'), F('LFXE', 'LFXD')];
+const o = async (fl, x) => { const r = await N.offer(fl, ctx(x)); return [r.ok, r.offer, r.why || r.state || null, r.zone || null, r.icao || null, r.flights ?? null]; };
+(async () => {
+  const R = {};
+  R.local = await o(four);
+  R.stale = await o(four, { base: { xf: cyc('2026-10-29') } });
+  R.built = await o(four, { base: held(['xf']) });
+  R.few = await o(four.slice(0, 2));
+  R.crossing = await o([...four, F('LFXC', 'ENXA')]);
+  R.zones = await o([...four, F('ENXA', 'ENXA'), F('ENXA', 'ENXA'), F('ENXA', 'ENXA')]);
+  R.unknown = await o([...four, F('LFXC', 'ZZXA')]);
+  R.noLauncher = await o(four, { can: false });
+  R.building = await o(four, { job: { id: 'j1', state: 'running', set: 'base', verb: 'update', args: { zones: ['xf'] } } });
+  R.bad = [await o('x'), await o(null), await o([7, null, 'LFXC']), await o([{ dep: '<b>', arr: 'LFXC' }, { dep: 'LFXC' }, {}])];
+  R.cap = (await N.offer(Array.from({ length: 500 }, () => F('LFXC', 'LFXD')), ctx())).flights;
+  R.frozen = Object.isFrozen(await N.offer(four, ctx()));
+  R.codes = N.CODES.offer;
+  const api = { reference: { ready: async () => {}, preview: c => (country[c] ? { zone: country[c] } : null) }, publication: async () => ({ base: {} }), zoneOutlines: async () => outlines, stationCoverage: async () => ({ ids: [] }) };
+  const calls = [];
+  const launcher = { info: async () => ({ lan: false }), request: async v => { calls.push(v); return { body: { verbs: ['base/update'] } }; }, job: async () => { calls.push('job'); return null; } };
+  const w = await N.offerWhole(api, launcher, four);
+  R.whole = [w.ok, w.offer, w.zone, calls.filter(v => v !== 'regen/verbs' && v !== 'regen/job')];
+  console.log(JSON.stringify(R));
+})();
+""")
+    if out is None:
+        return
+    c.eq(out['local'], [True, True, 'missing', 'xf', 'LFXC', 4], 'four local and domestic flights of one country that the station does not hold: the offer, with a code of that country', what='offer')
+    c.eq(out['stale'], [True, True, 'stale', 'xf', 'LFXC', 4], 'a copy of an older cycle is offered too (`stale`)', what='stale')
+    c.eq(out['built'], [True, False, 'built', None, None, None], 'the country is on the station for the cycle: no offer', what='built')
+    c.eq(out['few'], [True, False, 'few', None, None, None], 'fewer than three flights: no offer', what='few')
+    c.eq(out['crossing'], [True, False, 'crossing', None, None, None], 'one flight that crosses a border: no offer (not a local or domestic pilot)', what='crossing')
+    c.eq(out['zones'], [True, False, 'zones', None, None, None], 'domestic flights in TWO countries: no offer (no guess on which one)', what='zones')
+    c.eq(out['unknown'], [True, False, 'unknown', None, None, None], 'an aerodrome nobody can place: no offer (never guessed domestic)', what='unknown')
+    c.eq(out['noLauncher'], [True, False, 'unbuildable', None, None, None], 'no launcher: nothing can be asked, no offer', what='no launcher')
+    c.eq(out['building'], [True, False, 'building', None, None, None], 'the country is being built: no offer', what='building')
+    c.eq(out['bad'], [[False, False, 'bad-flights', None, None, None], [False, False, 'bad-flights', None, None, None], [True, False, 'few', None, None, None], [True, False, 'few', None, None, None]], 'a hostile list: not an array is `bad-flights`, rows that are not usable flights count for nothing, never an exception', what='hostile')
+    c.eq(out['cap'], 200, 'at most 200 flights are read', what='cap')
+    c.ok(out['frozen'], 'frozen', 'the answer is frozen', what='frozen')
+    c.eq(out['codes'], ['few', 'crossing', 'zones', 'unknown', 'built', 'building', 'unbuildable', 'bad-flights'], 'the closed words of a refusal', what='closed words')
+    c.eq(out['whole'], [True, True, 'xf', []], '`offerWhole` reads what the station knows and starts NOTHING: the offer, and no verb but the two reads of `need`', what='reads only')
+    src = (c.root / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
+    c.ok('N.offerWhole(api, launcher, flights)' in src, 'wired', 'AeroDB.reference.offer hands the flights to flight_need.js (decides), reference.take executes', what='wired')

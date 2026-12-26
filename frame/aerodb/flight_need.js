@@ -286,12 +286,14 @@
   /** LA TABLE DE RÈGLES (pure, fermée, sans lanceur, sans devinette sur le pilote ; l'ergonome, 24 déc. 2026) : des faits du vol aux couches. Par PAYS du tracé : IFR (ou sans règle) = `spaces` et `airways` ; VFR = `spaces` et `ground_vfr` ; les deux parts (Y, Z : « mixed ») = les trois ;
    *  le niveau ne change ni l'une ni l'autre. Par TERRAIN du vol (départ, arrivée, dégagements) : `procedures`. Pour le vol : `fra-rad` seulement avec une part IFR dite (I, Y, Z) et la bande 'high', jamais sur une règle non dite (la coupure est celle de `levelBand`, calculée par l'appelant ;
    *  sans niveau, rien : fra-rad attend le niveau).
+   *  Un terrain militaire du vol (`zone.mil`, deuxième argument facultatif) ajoute `ground_vfr` à SON pays.
    *  → { country: [couches de chaque pays], airport: [couches de chaque terrain], flight: [couches du vol] }. */
-  function layersOf(f) {
+  function layersOf(f, zone) {
     const r = rulesOf(f?.rules),
       ifr = r === 'I' || r === 'Y' || r === 'Z',
       // I : la part IFR ; V : la part VFR ; Y, Z : l'UNION des deux ; non dite : espaces et voies, plus ground_vfr quand le niveau ou le plafond de la fiche est sous la coupure (bande 'low' de l'appelant)
-      vfr = r === 'V' || r === 'Y' || r === 'Z' || (r === null && f?.band === 'low'),
+      // un terrain MILITAIRE du vol (`zone.mil`, le fait de `build`) demande aussi le sol VFR de SON pays, IFR ou non (l'utilisateur, 24 déc. 2026 : « un départ sur ou vers un ADC militaire : VFR et zones militaires » ; les zones militaires sont dans `spaces`, toujours demandées)
+      vfr = r === 'V' || r === 'Y' || r === 'Z' || (r === null && f?.band === 'low') || zone?.mil === true,
       air = r !== 'V';
     return {
       country: ['spaces', ...(air ? ['airways'] : []), ...(vfr ? ['ground_vfr'] : [])],
@@ -339,6 +341,10 @@
         ident: code,
         why,
         reason: UNKNOWN[0]
+      });
+      // le type MIL d'un terrain DU vol (jamais le terrain habituel), lu sur la base par `ctx.typeOf` : un type qu'on ne sait pas lire n'ajoute rien, jamais deviné
+      if (why !== 'home' && zs.length && await call(() => ctx.typeOf?.(code)) === 'MIL') zs.forEach(z => {
+        entries.get(z).mil = true;
       });
     }
     // la route
@@ -400,7 +406,7 @@
       };
     for (const z of zones) {
       const home = z.home,
-        want = f.example ? [] : [...table.country, ...(z.idents.length ? table.airport : [])];
+        want = f.example ? [] : [...layersOf(f, z).country, ...(z.idents.length ? table.airport : [])];
       z.layers = want.map(layer => ({
         layer,
         ...stateOf(z.zone, layer, z.state)
@@ -523,6 +529,13 @@
     return {
       zonesOfAerodromes: typeof api?.zonesOfAerodromes === 'function' ? c => api.zonesOfAerodromes(c) : c => zonesOfAerodromes(api, c),
       place: c => api?.reference?.preview?.(c)?.airport,
+      // le type d'un aérodrome de la BASE du poste (`suggest`, l'index léger : local, sans réseau) : le code EXACT et sa ligne `base` seulement (une ligne de la liste livrée ne dit jamais MIL), sinon null
+      typeOf: async c => {
+        const code = icao(c),
+          rows = code ? await call(() => api?.suggest?.(code, 5)) : null,
+          row = Array.isArray(rows) ? rows.find(r => r?.code === code && r?.origin === 'base') : null;
+        return typeof row?.type === 'string' ? row.type : null;
+      },
       outlines,
       base: pub?.base || {},
       // le RAD est-il tenu ? `publication().route.rad` (la liste des fichiers du RAD) ; illisible : on ne le dit pas tenu, on ne le dit pas absent non plus
@@ -533,8 +546,71 @@
       covered: cov?.ids
     };
   }
+  // ---- l'OFFRE du pays entier (l'utilisateur, 24 déc. 2026 : « quelqu'un qui ne fait que du local ou de l'intérieur, un bon candidat pour proposer un téléchargement de TOUT l'AIP du pays ») : PROPOSÉE, jamais prise sans un oui
+  const OFFER_WHY = Object.freeze(['few', 'crossing', 'zones', 'unknown', 'built', 'building', 'unbuildable', 'bad-flights']),
+    MIN_LOCAL = 3, // le nombre de vols connus à partir duquel on parle d'un pilote « local ou intérieur » : un choix d'AeroDB, à relâcher
+    MAX_FLIGHTS = 200;
+  async function offerOf(flights, ctx) {
+    const refuse = why => ({
+      ok: why !== 'bad-flights',
+      offer: false,
+      why
+    });
+    if (!Array.isArray(flights)) return refuse('bad-flights');
+    const rows = flights.slice(0, MAX_FLIGHTS).map(r => r && typeof r === 'object' && !Array.isArray(r) ? [icao(r.dep), icao(r.arr)] :
+      null).filter(r => r?.[0] && r[1]);
+    if (rows.length < MIN_LOCAL) return refuse('few');
+    const zonesOf = typeof ctx.zonesOfAerodromes === 'function' ? ctx.zonesOfAerodromes : async codes => ({
+        zones: [],
+        unknown: codes
+      }),
+      memo = new Map(),
+      zoneOf = async code => {
+          if (!memo.has(code)) {
+            const r = await call(() => zonesOf([code])),
+              z = Array.isArray(r?.zones) ? r.zones.find(x => typeof x === 'string' && ZONE.test(x) && !NOT_A_COUNTRY.has(x)) : '';
+            memo.set(code, z || '');
+          }
+          return memo.get(code);
+        },
+        pairs = [];
+    for (const [d, a] of rows) pairs.push([await zoneOf(d), await zoneOf(a)]);
+    if (pairs.some(p => !p[0] || !p[1])) return refuse('unknown');
+    if (pairs.some(p => p[0] !== p[1])) return refuse('crossing');
+    const zone = pairs[0][0];
+    if (pairs.some(p => p[0] !== zone)) return refuse('zones');
+    // l'état du pays, jugé comme `need` le juge (la copie du poste, le cycle en vigueur, un travail en cours, la couverture, le lanceur)
+    const inForce = DATE.test(ctx.inForce) ? ctx.inForce : '',
+      held = heldOf(ctx.base && typeof ctx.base === 'object' ? ctx.base : {}, zone);
+    if (held && (!inForce || held >= inForce)) return refuse('built');
+    if (zonesOfJob(running(ctx.job)).has(zone)) return refuse('building');
+    if (ctx.can !== true || (Array.isArray(ctx.notCovered) && ctx.notCovered.includes(zone))) return refuse('unbuildable');
+    return {
+      ok: true,
+      offer: true,
+      zone,
+      icao: rows[0][0],
+      flights: rows.length,
+      state: held ? 'stale' : 'missing'
+    };
+  }
+  /** Faut-il PROPOSER le pays entier ? (pure, sans lanceur, sans réseau, n'écrit rien, ne lève jamais) `flights` : les vols du pilote, `[{ dep, arr }]`, 200 au plus ; → `{ ok: true, offer: true, zone, icao, flights, state: 'missing' | 'stale' }` quand AU MOINS TROIS vols sont connus,
+   *  que chacun a ses deux terrains dans le MÊME pays et que ce pays n'est pas sur le poste pour le cycle et peut être demandé ; sinon `{ ok: true, offer: false, why }` (mots fermés : few, crossing, zones, unknown, built, building, unbuildable) ; `{ ok: false, offer: false, why: 'bad-flights' }`
+   *  pour une liste qui n'en est pas une. `icao` est un code de ce pays : celui que `reference.take([icao])` prend (le pays entier, le chemin du terrain habituel). Le refus de l'utilisateur se souvient côté appelant. Gelé. */
+  async function offer(flights, ctx) {
+    try {
+      return freeze(await offerOf(flights, ctx && typeof ctx === 'object' ? ctx : {}));
+    } catch {
+      return freeze({
+        ok: false,
+        offer: false,
+        why: 'bad-flights'
+      });
+    }
+  }
   window.AeroDBFlightNeed = {
     CODES: Object.freeze({
+      offer: OFFER_WHY,
       layers: LAYERS,
       skipped: SKIPPED,
       why: WHY,
@@ -549,6 +625,10 @@
     layersOf,
     rulesOf,
     need,
+    offer,
+    MIN_LOCAL,
+    /** `offer` avec ce que lit `context` (lectures seules : la liste livrée, la publication, `regen/verbs`, `regen/job`) : jamais un travail lancé. */
+    offerWhole: async (api, launcher, flights) => offer(flights, await context(api, launcher)),
     context,
     /** `need` avec ce que lit `context` : la forme que câblera le premier écran. */
     of: async (api, launcher, flight) => {

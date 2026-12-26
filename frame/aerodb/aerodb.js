@@ -2862,6 +2862,12 @@
           needs: [],
           skipped: []
         })),
+        /** Faut-il PROPOSER le pays entier à qui ne vole qu'en local ou à l'intérieur ? (flight_need.js `offer`, K3109) : `await reference.offer([{ dep, arr }, …])` LIT seulement (jamais un travail lancé) → { ok, offer, zone?, icao?, flights?, state? | why } ; le oui du pilote est `reference.take([icao])`. */
+        offer: flights => loadOwn('flight_need.js', 'AeroDBFlightNeed').then(N => N.offerWhole(api, launcher, flights)).catch(() => ({
+          ok: false,
+          offer: false,
+          why: 'bad-flights'
+        })),
         /** L'EXÉCUTEUR de ce dont un vol a besoin (base_absent.js `take`, après la décision de `need`) : les codes du vol dans l'ordre, UN travail d'office à la fois → { started, waiting, skipped: [{ icao, why }] }, jamais d'exception. */
         take: icaos => homeOf('take', icaos).then(r => r || {
           started: [],
