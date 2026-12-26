@@ -530,6 +530,35 @@
       ]
     },
     upGo: ['Mettre à jour', 'Update', 'Aktualisieren', 'Actualizar'],
+    // « Arrêter la suite » (SOG-0984 ; les mots de l'ergonome, 26 déc. 2026) : la question, ce qui tourne (dit AVANT de demander), puis l'état après l'ordre
+    stopAsk: ['Arrêter la suite sur ce poste\u202f? Les pages ouvertes ne répondront plus.',
+      'Stop the suite on this computer? Open pages will no longer respond.',
+      'Die Suite auf diesem Rechner beenden? Geöffnete Seiten antworten dann nicht mehr.',
+      '¿Detener la suite en este equipo? Las páginas abiertas dejarán de responder.'
+    ],
+    stopCut: ['Un travail est en cours\u202f: il sera interrompu.', 'A job is running: it will be interrupted.',
+      'Eine Aufgabe läuft: Sie wird abgebrochen.', 'Hay un trabajo en curso: se interrumpirá.'
+    ],
+    stopHold: ['Un travail qui ne s’interrompt pas est en cours\u202f: la suite s’arrêtera dès qu’il aura fini.',
+      'A job that cannot be interrupted is running: the suite will stop as soon as it has finished.',
+      'Eine Aufgabe, die sich nicht abbrechen lässt, läuft: Die Suite wird beendet, sobald diese Aufgabe fertig ist.',
+      'Hay un trabajo en curso que no se puede interrumpir: la suite se detendrá en cuanto termine.'
+    ],
+    stopStopping: ['La suite s’arrête…', 'The suite is stopping…', 'Die Suite wird beendet…', 'La suite se está deteniendo…'],
+    stopDoneNone: ['La suite est arrêtée sur ce poste. Vous pouvez fermer cet onglet.',
+      'The suite is stopped on this computer. You can close this tab.',
+      'Die Suite ist auf diesem Rechner beendet. Sie können diesen Tab schließen.',
+      'La suite está detenida en este equipo. Puede cerrar esta pestaña.'
+    ],
+    stopDoneBusy: ['La suite finit de s’arrêter sur ce poste. Vous pouvez fermer cet onglet.',
+      'The suite is finishing its shutdown on this computer. You can close this tab.',
+      'Die Suite wird auf diesem Rechner noch beendet. Sie können diesen Tab schließen.',
+      'La suite está terminando de detenerse en este equipo. Puede cerrar esta pestaña.'
+    ],
+    stopGo: ['Arrêter la suite', 'Stop the suite', 'Suite beenden', 'Detener la suite'],
+    stopBack: ['La suite répond de nouveau.', 'The suite is answering again.', 'Die Suite antwortet wieder.',
+      'La suite vuelve a responder.'
+    ],
     upPlan: ['{t} : {n} changement(s) depuis la version installée.', '{t}: {n} change(s) since the installed version.',
       '{t}: {n} Änderung(en) seit der installierten Version.', '{t}: {n} cambio(s) desde la versión instalada.'
     ],
@@ -838,6 +867,97 @@
     box.dataset.sha = p?.sha || ''; // « Mettre à jour » écrit cette version-là, ou refuse (changed)
     return p;
   }
+  // ---- « Arrêter la suite » (SOG-0984 ; décisions de l'ergonome du 26 déc. 2026) : GET /__setup/stop dit ce qui tourne, POST /__setup/stop { confirm: true } arrête (du poste seulement : un appareil appairé ou le
+  // relais reçoit 403 'poste'). La page DIT ce qui tourne AVANT de demander ; l'arrêt voulu est armé dans le cadre AVANT l'ordre (c.launcherStopping) pour qu'il n'y ait, dans cet onglet, qu'une voix : la
+  // phrase de ce volet. Le lanceur ne refuse jamais le geste : un travail est dit, puis coupé.
+  /** Volet « Arrêter la suite » de la carte Administration : l'état dit par paintStop, le bouton éteint tant que la route n'a pas répondu. */
+  function stopHtml(env) {
+    return `<div data-card="stop"><p class="f-msg" data-msg></p><div class="f-row"><button type="button" class="primary" data-act="stopGo" disabled>${esc(env.t(T.stopGo))}</button></div></div>`;
+  }
+  /** Les phrases qui disent, avant la question, ce que l'arrêt fait à ce qui tourne (réponse du GET : jobs[{ stop 'clean'|'late'|'forbidden', effect, also }], locks[]) : celle d'un travail qui se coupe
+   *  (stop clean ou late), suivie de sa conséquence lue par le lecteur de l'écran des travaux (`effect`, `also` : jamais copiée) ; puis celle d'un travail qui ne se coupe pas (stop forbidden) ou d'un verrou qui tourne (la
+   *  synchronisation comprise : pas de phrase à part). Rien ne tourne : aucune phrase. */
+  function stopLines(t, r) {
+    const jobs = (Array.isArray(r?.jobs) ? r.jobs : []).filter(j => j && typeof j === 'object'),
+      cut = jobs.filter(j => j.stop === 'clean' || j.stop === 'late'),
+      hold = jobs.some(j => j.stop === 'forbidden') || (Array.isArray(r?.locks) && r.locks.length > 0),
+      words = window.FrameJobsView?.EFFECT || {},
+      effect = [...new Set(cut.flatMap(j => [j.effect, j.also]).filter(e => typeof e === 'string' && Object.hasOwn(words, e)))].map(e =>
+        t(words[e])).join(' ');
+    return [cut.length ? [t(T.stopCut), effect].filter(Boolean).join(' ') : '', hold ? t(T.stopHold) : ''].filter(Boolean);
+  }
+  /** La raison du bouton éteint hors du poste (403 'poste') : la phrase du cadre (frame/lib/busy.js, WORDS.stLan : « n'est offerte que sur l'ordinateur où tourne le lanceur »), lue par son module, jamais recopiée. */
+  const notHere = async t => t((await import(new URL('frame/lib/busy.js', ROOT).href)).WORDS.stLan);
+  /** Le volet à l'ouverture : le bouton s'allume si la route répond du poste ; sinon il reste éteint, avec sa raison (hors du poste : 403 'poste' ; un lanceur qui n'a pas la route : « relancez-le à jour »). */
+  async function paintStop(env, hold = false) {
+    const {
+      view,
+      t,
+      say
+    } = env;
+    const box = view.querySelector('[data-card="stop"]');
+    if (!box || box.dataset.stopping) return null; // l'ordre est parti : le volet ne dit plus que son état
+    const r = await setup('stop');
+    if (!box.isConnected || box.dataset.stopping) return r;
+    box.querySelector('[data-act="stopGo"]').disabled = hold || !r
+      ?.ok; // `hold` : un appui est en cours (stopRun), le bouton reste éteint jusqu'à son « oui » ou son « non »
+    say('stop', r?.ok ? '' : r?.code === 'poste' ? await notHere(t) : t(T.launcherOld), r?.ok ? 'ok' : 'warn');
+    return r;
+  }
+  /** « Arrêter la suite » : l'état est relu (jamais celui d'avant), dit, puis la question ; l'arrêt voulu est armé AVANT l'ordre, désarmé s'il est refusé. Après l'ordre, la page dit l'état que le cadre lui
+   *  apprend (`frame-launcher` { stopped }) : « s'arrête… » d'abord, « arrêtée » quand il ne répond plus (« finit de s'arrêter » s'il tournait quelque chose), « répond de nouveau » si la suite revient. */
+  async function stopRun(env, b) {
+    const {
+      c,
+      t,
+      say,
+      view
+    } = env;
+    const box = view.querySelector('[data-card="stop"]');
+    if (b.disabled || box.dataset.stopping)
+      return; // un appui est déjà en cours (la relecture, la question, l'ordre) : jamais deux questions, jamais deux ordres
+    b.disabled = true;
+    const r0 = await paintStop(env, true);
+    if (!r0?.ok) return; // paintStop a dit pourquoi : le bouton reste éteint
+    const lines = stopLines(t, r0),
+      busy = (Array.isArray(r0.jobs) && r0.jobs.length > 0) || (Array.isArray(r0.locks) && r0.locks.length > 0);
+    if (!await c.ask([...lines, t(T.stopAsk)])) return void(b.disabled = false);
+    box.dataset.stopping = '1';
+    let stopped = false;
+    const on = e => {
+      const d = e.detail || {};
+      if (!box.isConnected) return void window.removeEventListener('frame-launcher', on);
+      if (d.stopped) {
+        stopped = true;
+        say('stop', t(busy ? T.stopDoneBusy : T.stopDoneNone), 'ok');
+      } else if (stopped || d
+        .lapsed) { // la suite répond de nouveau, ou l'armement est tombé (le cadre le dit lui-même) : l'onglet est ordinaire
+        window.removeEventListener('frame-launcher', on);
+        delete box.dataset.stopping;
+        b.disabled = false;
+        say('stop', stopped ? t(T.stopBack) : '', 'ok');
+      }
+    };
+    window.addEventListener('frame-launcher', on);
+    try {
+      c.launcherStopping(true);
+    } catch (e) { // le cadre ne donne pas l'armement : rien n'est envoyé, le bouton revient
+      window.removeEventListener('frame-launcher', on);
+      delete box.dataset.stopping;
+      b.disabled = false;
+      throw e;
+    }
+    say('stop', t(T.stopStopping), 'warn');
+    const r = await setup('stop', {
+      confirm: true
+    });
+    if (r && r.ok !== true) { // refusé (403, 400, 409) : rien ne s'arrête, l'armement tombe
+      window.removeEventListener('frame-launcher', on);
+      c.launcherStopping(false);
+      delete box.dataset.stopping;
+      await paintStop(env);
+    }
+  }
   /** Volet « Clés d'API de la compagnie » de la carte Administration : la clé IVAO, puis les identifiants EAD Basic,
    *  gardés par le lanceur (secrets/) ; la page ne les relit jamais. */
   function keysHtml(env) {
@@ -1107,6 +1227,8 @@
     } = env;
     if (e.target.closest('[data-act="adminPanel"][data-panel="keys"]')) paintEadUse(
       env); // l'ouverture du volet des clés : les tables des modules ne sont lues qu'ici, jamais au chargement des Réglages
+    if (e.target.closest('[data-act="adminPanel"][data-panel="stop"]')) void paintStop(
+      env); // l'ouverture du volet d'arrêt : la route est lue ici, jamais au chargement des Réglages
     const fg = e.target.closest('[data-forget]');
     if (fg && c.lan?.()) {
       // un appareil appairé oublié : il devra saisir un nouveau code
@@ -1178,6 +1300,7 @@
       }
       return;
     }
+    if (act === 'stopGo') return void await stopRun(env, b);
     if (act === 'upCheck' || act === 'upGo') {
       const box = view.querySelector('[data-card="update"]'),
         ch = box.querySelector('[data-up-channel]').value;
@@ -1392,7 +1515,7 @@
     acts: ['lanToggle', 'lanForget', 'lanCode', 'lanAll', 'keySave', 'keyErase', 'keyTest', 'eadSave', 'eadErase', 'ivaoCopy',
       'ivaoAppSave', 'ivaoAppTest', 'ivaoAppErase', 'remoteCheck',
       'remoteSave', 'gitClone',
-      'gitAdopt', 'histResume', 'folderOpen', 'upCheck', 'upGo'
+      'gitAdopt', 'histResume', 'folderOpen', 'upCheck', 'upGo', 'stopGo'
     ],
     readRemote,
     remoteLast,
@@ -1403,6 +1526,7 @@
     foldersHtml,
     hostsHtml,
     updateHtml,
+    stopHtml,
     ivaoAppHtml,
     lanHtml,
     live,

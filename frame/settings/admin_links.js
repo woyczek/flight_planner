@@ -120,6 +120,18 @@
       'La versión instalada en este equipo y la del canal elegido (estable, preversiones, seguimiento del desarrollo); primero el plan, nunca un paso atrás; los datos no se tocan.'
     ]
   }, {
+    // arrêter la suite sans terminal (SOG-0984) : GET / POST /__setup/stop, du poste seulement ; ce qui tourne est dit avant l'arrêt
+    id: 'stop',
+    panel: 'stop',
+    where: 'launcher',
+    title: ['Arrêter la suite', 'Stop the suite', 'Suite beenden', 'Detener la suite'],
+    text: [
+      'Arrête le lanceur de ce poste\u202f; les pages ouvertes ne répondent plus tant qu’il n’est pas relancé. Un travail en cours est annoncé avant l’arrêt.',
+      'Stops this computer’s launcher; open pages no longer respond until it is started again. A running job is announced before the stop.',
+      'Beendet den Starter dieses Rechners; geöffnete Seiten antworten nicht mehr, bis er neu gestartet wird. Eine laufende Aufgabe wird vor dem Beenden angezeigt.',
+      'Detiene el lanzador de este equipo; las páginas abiertas dejan de responder hasta que se vuelva a iniciar. Un trabajo en curso se anuncia antes de detener la suite.'
+    ]
+  }, {
     // les dossiers que le lanceur connaît (A3) : chemins en lecture seule, « Ouvrir » par identifiant (POST /__setup/folders/open)
     id: 'folders',
     panel: 'folders',
