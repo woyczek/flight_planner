@@ -221,11 +221,13 @@
       // SOG-0984 : ce qu'on relance quand il ne répond plus — UN code de liste fermée tiré de `form` (windows, deb, rpm, macos : une suite installée) ou, pour un ZIP, de `script`
       // (lancer.cmd, lancer.command, lancer.sh) ; une autre valeur, ou rien : '' ; lu à CHAQUE réponse du lanceur, hors de l'objet rendu (celui que le cadre garde et compare,
       // sog.launcher.seen) ; un lanceur qui ne répond pas laisse la dernière valeur
-      if (j?.server) launcher.relaunch = ['windows', 'deb', 'rpm', 'macos'].includes(j.form) ? j.form : {
+      const scripts = {
         'lancer.cmd': 'cmd',
         'lancer.command': 'command',
         'lancer.sh': 'sh'
-      } [j.script] || '';
+      }; // un nom propre à la table seulement : « constructor » ou « __proto__ » ne rendent pas ce que l'objet hérite
+      if (j?.server) launcher.relaunch = ['windows', 'deb', 'rpm', 'macos'].includes(j.form) ? j.form : typeof j.script ===
+        'string' && Object.hasOwn(scripts, j.script) ? scripts[j.script] : '';
       return j?.server ? {
         data: !!j.data,
         dataGit: !!j.dataGit,

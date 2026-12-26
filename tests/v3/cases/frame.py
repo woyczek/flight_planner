@@ -25993,6 +25993,8 @@ def k3246(c):
       rule='SOG-0984 (the ergonomist, 26 Dec 2026): any other value, or nothing read: the neutral fragment, never lancer.cmd by default')
 def k3247(c):
     _relaunch(c, None, {'form': 'bash', 'script': '../lancer.cmd'})
+    _relaunch(c, None, {'form': 'constructor', 'script': '__proto__'})      # names the objects inherit: not in the closed lists
+    _relaunch(c, None, {'form': 'toString', 'script': 'constructor'})
     _relaunch(c, None, {})
     _relaunch(c, 'rpm', {'form': 'rpm', 'script': 'lancer.sh'})
     c.check_errors()
