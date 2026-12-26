@@ -1139,7 +1139,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             return self._json({'error': 'refusé'}, 403)
         return self._json({'server': True, 'data': has_data(served=True), 'dataGit': os.path.isdir(os.path.join(DATA, '.git')),
                            'host': '' if self._relay() else socket.gethostname(), 'lan': self._lan(), 'lnm': [] if self._lan() or self._relay() else lnm_db_kinds(),
-                           'version': suite_version(), 'app': app_stamp(), 'suite': frame_fingerprint()})
+                           'version': suite_version(), 'app': app_stamp(), 'suite': frame_fingerprint(), **state_roots.status_fields(ROOT)})
 
     @route('GET', '/__setup/frame-stamp')
     def _get_frame_stamp(self, path):

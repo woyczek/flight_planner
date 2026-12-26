@@ -9962,3 +9962,50 @@ def k3215(c):
     finally:
         ss.bind(None, '', lambda: None)
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K3216', '`GET /__setup/status` also says how the suite was installed and started (SOG-0984): `form` (null for the ZIP, else windows, deb, rpm or macos, read from the marker; a refused marker reads as null, the status never fails for it) and `script` (the name of the script that started the launcher: lancer.cmd, lancer.sh or lancer.command, from SOG_START, checked against the closed list, else null: never a path or a command line); the three scripts put their own name there and lancer.command, which hands over to lancer.sh, keeps its own',
+      'K', tags=('launcher',), static=True,
+      rule='V3 Frame request through the relay, 26 Dec 2026 (SOG-0984): the frame must not say « relaunch lancer.cmd » to someone whose suite came from a package; the route is public to the local network and the relay, so only closed words leave. Red before: no form, no script in the status')
+def k3216(c):
+    import importlib
+    import os
+    import shutil
+    import subprocess
+    import sys as _sys
+    import tempfile
+    _sys.path.insert(0, str(c.root / 'tools'))
+    sr = importlib.import_module('state_roots')
+    tmp = tempfile.mkdtemp(prefix='sog-form-')
+    try:
+        c.eq(sr.status_fields(tmp, {}), {'form': None, 'script': None}, 'no marker, no script: the ZIP form started by hand', what='zip')
+        for word in sr.FORMS:
+            open(os.path.join(tmp, sr.MARKER), 'w', encoding='utf-8', newline='').write(word + '\n')
+            c.eq(sr.status_fields(tmp, {'SOG_START': 'lancer.sh'}), {'form': word, 'script': 'lancer.sh'}, f'the marker word {word} is the form', what=f'form {word}')
+        for bad in ('', 'other', 'windows extra', 'x' * 500, '../windows'):
+            open(os.path.join(tmp, sr.MARKER), 'w', encoding='utf-8', newline='').write(bad)
+            c.eq(sr.status_fields(tmp, {})['form'], None, f'a marker the launcher refuses ({bad[:12]!r}) reads as null, the status does not fail', what=f'bad {bad[:8]}')
+        os.remove(os.path.join(tmp, sr.MARKER))
+        for name in sr.START_NAMES:
+            c.eq(sr.status_fields(tmp, {'SOG_START': name})['script'], name, f'{name} is a name of the closed list', what=name)
+        for bad in ('', 'lancer', 'LANCER.CMD', '/usr/bin/sog-suite', 'C:\\x\\lancer.cmd', 'lancer.cmd extra', 'lancer.sh\n', None, 5, ['lancer.sh']):
+            c.eq(sr.status_fields(tmp, {'SOG_START': bad})['script'], None, f'{bad!r} is not a name of the list: null', what=f'bad script {str(bad)[:10]}')
+        c.eq(sr.START_NAMES, ('lancer.cmd', 'lancer.sh', 'lancer.command'), 'the closed list of three names, the ones the repository ships', what='names')
+        for name in sr.START_NAMES:
+            c.ok((c.root / name).is_file(), name, f'{name} exists at the root of the suite', what=f'file {name}')
+        cmd = (c.root / 'lancer.cmd').read_bytes().decode('ascii')
+        sh = (c.root / 'lancer.sh').read_text(encoding='utf-8')
+        mac = (c.root / 'lancer.command').read_text(encoding='utf-8')
+        c.ok('set SOG_START=lancer.cmd' in cmd and cmd.index('set SOG_START=lancer.cmd') < cmd.index('tools\\launch.py %*'), '', 'lancer.cmd names itself before it starts the launcher', what='cmd')
+        c.ok('SOG_START="${SOG_START:-lancer.sh}"' in sh and 'export SOG_START' in sh and sh.index('export SOG_START') < sh.index('exec "$PY" tools/launch.py'), '', 'lancer.sh names itself unless its caller already did, then exports it before the launcher', what='sh')
+        c.ok('SOG_START=lancer.command' in mac and 'export SOG_START' in mac and mac.index('export SOG_START') < mac.index('exec sh ./lancer.sh'), '', 'lancer.command names itself before it hands over to lancer.sh, which keeps it', what='command')
+        sh_bin = shutil.which('sh')
+        if sh_bin:
+            for script in ('lancer.sh', 'lancer.command'):
+                r = subprocess.run([sh_bin, '-n', str(c.root / script)], capture_output=True, text=True)
+                c.ok(r.returncode == 0, r.stderr[:200], f'{script} still parses as a shell script', what=f'sh -n {script}')
+        src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
+        i = src.index("@route('GET', '/__setup/status'")
+        c.ok('**state_roots.status_fields(ROOT)' in src[i:i + 2500], '', 'the status route adds the two closed fields', what='route')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)

@@ -24,6 +24,8 @@ rem (tools\install_libs.py : la question, la liste, les deux origines). Aucun ar
 rem Elle n'empeche jamais le demarrage (elle ne le retient que le temps de la question, 120 s au plus, et de pip si vous acceptez) : son code de sortie n'est pas lu.
 %PY% -I tools\install_libs.py --propose
 
+rem Le nom de ce script, dit a la page (GET /__setup/status, SOG-0984) : une liste fermee de trois noms, jamais un chemin.
+set SOG_START=lancer.cmd
 %PY% tools\launch.py %*
 if errorlevel 1 pause
 exit /b

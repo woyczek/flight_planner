@@ -25,6 +25,19 @@ MARKER = 'installed.txt'
 FORMS = ('windows', 'deb', 'rpm', 'macos')
 NAME = 'sog-suite'
 MAX_MARK = 64
+START_NAMES = ('lancer.cmd', 'lancer.sh', 'lancer.command')      # the scripts that start the suite, a closed list: each one puts its own name in SOG_START before it starts the launcher
+
+
+def status_fields(root, env=None):
+    """What `GET /__setup/status` says of the way the suite was installed and started (SOG-0984), for a device on the local network or the relay too: { form, script }. `form`: None for the ZIP,
+    else the word of the marker (one of FORMS; a marker the launcher refuses reads as None: the status never fails for it). `script`: the name of the script that started the launcher, one of
+    START_NAMES, else None (a package menu entry, `python tools/launch.py`): taken from SOG_START and checked against the closed list, never a path or a command line."""
+    try:
+        word = form(root)
+    except StateRefused:
+        word = None
+    name = (os.environ if env is None else env).get('SOG_START')
+    return {'form': word, 'script': name if name in START_NAMES else None}
 
 
 class StateRefused(RuntimeError):

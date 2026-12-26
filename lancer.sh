@@ -80,4 +80,7 @@ find_python || { install_python; find_python || { echo "Python 3.11 à 3.14 touj
 # Lecture des PDF (bibliothèques Python facultatives) : UNE proposition, dans CETTE fenêtre, avec un terminal seulement ; la réponse « o » est la vôtre (tools/install_libs.py : la question, la liste, les deux origines).
 # Aucun argument n'est transmis (jamais "$@"). -I : ni le dossier courant ni PYTHON* ne sont lus. Elle n'empêche jamais le démarrage (elle ne le retient que le temps de la question, 120 s au plus, et de pip si vous acceptez) : son code de sortie n'est pas lu.
 "$PY" -I tools/install_libs.py --propose
+# Le nom du script qui a lance la suite, dit a la page (GET /__setup/status, SOG-0984) : lancer.command pose le sien avant d'arriver ici ; une liste fermee de trois noms, jamais un chemin.
+SOG_START="${SOG_START:-lancer.sh}"
+export SOG_START
 exec "$PY" tools/launch.py "$@"
