@@ -4,7 +4,9 @@
 #     sh /trial/rpm_trial.sh look      # as root, NO network: what the image carries and what the package still asks
 #     sh /trial/rpm_trial.sh repos     # as root, NO network: the two addresses « install » will take the dependencies from
 #     sh /trial/rpm_trial.sh install   # as root, network on: « dnf install ./<file>.rpm », as a pilot would type it
-#     sh /trial/rpm_trial.sh start     # as the user « pilot », NETWORK CUT by the job: the command of the menu entries
+#     sh /trial/rpm_trial.sh start rpm # as the user « pilot », NETWORK CUT by the job: the command of the menu entries
+#     sh <copy>/rpm_trial.sh start deb # the same start for the .deb, on a machine of Ubuntu: an ordinary account, in a
+#                                      # network of its own that holds the loopback interface and nothing else
 #     sh /trial/rpm_trial.sh remove    # as root, network still cut: « dnf remove », and what is left
 # The package is read in /pkg (read-only). Nothing here is part of a package.
 # The only site « install » contacts is Fedora's own server, at two fixed addresses: no mirror picked from a list.
@@ -242,6 +244,20 @@ EOF
   done
 }
 
+# The network THIS process sees, read and never tried (no connection is attempted to prove anything): the loopback
+# interface alone in /proc/net/dev, and no route in /proc/net/route. Those two files show the network of the process
+# that reads them; a file that cannot be read is not a proof, and nothing is started.
+alone() {
+  if [ ! -r /proc/net/dev ] || [ ! -r /proc/net/route ]; then
+    echo "the network of this process cannot be read"
+    return 1
+  fi
+  links=$(sed '1,2d' /proc/net/dev | cut -d: -f1 | tr -d ' ' | sort | tr '\n' ' ')
+  routes=$(sed '1d' /proc/net/route | grep -c . || true)
+  echo "interfaces: ${links:-none}; routes: $routes"
+  [ "$links" = "lo " ] && [ "$routes" = 0 ]
+}
+
 # The paths of a list ($1) that are neither one of the two folders of the state ($2, $3), nor inside one of them,
 # nor a folder that leads to one of them
 strays() {
@@ -256,19 +272,32 @@ strays() {
   done < "$1"
 }
 
+# $1: the word the installed form must say, « rpm » (the container of Fedora) or « deb » (a machine of Ubuntu)
 trial_start() {
+  form=$1
   say "The pilot, and the network"
   id
-  # the job has cut the network of the container: nothing the launcher starts can leave the machine
-  test "$(ls /sys/class/net)" = lo
-  echo "interfaces: $(ls /sys/class/net)"
+  # an ordinary account, in no group but its own: it inherits nothing of the machine
+  if [ "$(id -u)" = 0 ] || [ "$(id -Gn)" != "$(id -un)" ]; then
+    echo "::error::the account that starts the suite is root, or belongs to another group than its own"
+    return 1
+  fi
+  # the job has cut the network (the container disconnected, or a network of its own for this process): nothing the
+  # launcher starts can leave the machine. Proved here, before anything is started; otherwise nothing is started
+  if ! alone; then
+    echo "::error::this process sees a network, or cannot read it: the suite is NOT started"
+    return 1
+  fi
   cd "$HOME"
   say "The marker of the installed form"
-  # the file that tells the launcher it is installed (tools/state_roots.py): a file of the package, one word
-  if rpm -ql sog-suite | grep -qx /opt/sog-suite/installed.txt && [ "$(cat /opt/sog-suite/installed.txt)" = rpm ]; then
-    echo "installed.txt is a file of the package and says: rpm"
+  # the file that tells the launcher it is installed (tools/state_roots.py): a file of the package, one word. On
+  # Ubuntu the job reads the list of the package itself, as root, before this start
+  listed=1
+  if [ "$form" = rpm ]; then listed=$(rpm -ql sog-suite | grep -cx /opt/sog-suite/installed.txt || true); fi
+  if [ "$listed" = 1 ] && [ "$(cat /opt/sog-suite/installed.txt)" = "$form" ]; then
+    echo "installed.txt says: $form"
   else
-    echo "::error::installed.txt is not a file of the installed package, or does not say « rpm »"
+    echo "::error::installed.txt is not a file of the installed package, or does not say « $form »"
     return 1
   fi
   say "The help of the launcher"
@@ -279,8 +308,9 @@ trial_start() {
   sog-suite --no-browser > launcher.log 2>&1 &
   pid=$!
   code=0
-  python3 - << 'PY' || code=$?
+  python3 - "$form" << 'PY' || code=$?
 import json, sys, time, urllib.request
+want = sys.argv[1]
 deadline = time.time() + 60
 
 
@@ -312,21 +342,14 @@ while time.time() < deadline:
                     print(f'  /{path}: {r.status}, {len(r.read())} bytes')
             except Exception as e:
                 print(f'  /{path}: {str(e)[:120]}')
-        # what the launcher says of itself: the form it runs in (the word of installed.txt; null is the zip form)
+        # what the launcher says of itself: the form it runs in, the word of installed.txt. null is the zip form
+        # (the launcher believes it is not installed) and a missing field is a base that cannot say it: both fail
         try:
             status = ask(port, '__setup/status')
             print(f"  /__setup/status: form {said(status.get('form'))}, script {said(status.get('script'))}, version {said(status.get('version'))}")
-            if 'form' in status:
-                if status['form'] != 'rpm':
-                    print('::error::the launcher of the installed suite does not say the form "rpm"')
-                    sys.exit(1)
-            else:
-                # a base whose status does not carry the field: the other answer that says it, true or false
-                carry = ask(port, '__setup/carry')
-                print(f"  /__setup/status of this base carries no field 'form'; /__setup/carry: installed {said(carry.get('installed'))}")
-                if carry.get('installed') is not True:
-                    print('::error::the launcher of the installed suite does not say it is installed')
-                    sys.exit(1)
+            if status.get('form') != want:
+                print(f'::error::the launcher of the installed suite does not say the form "{want}"')
+                sys.exit(1)
         except Exception as e:
             print(f'  /__setup/status: {str(e)[:120]}')
             print('::error::the launcher of the installed suite did not say the form it runs in')
@@ -385,7 +408,9 @@ PY
     echo "nothing written in the home of the pilot out of the folders of the state"
   fi
   say "What the start left in the installed suite"
-  if rpm -V sog-suite; then
+  if [ "$form" != rpm ]; then
+    echo "the files of the package are read again by the job, as root, after this start"
+  elif rpm -V sog-suite; then
     echo "the files of the package are unchanged"
   else
     echo "::error::rpm -V reports the lines above: a file of the package changed"
@@ -440,7 +465,11 @@ case "${1:-}" in
   look) trial_look ;;
   repos) repos ;;
   install) trial_install ;;
-  start) trial_start ;;
+  start)
+    case "${2:-}" in
+      rpm | deb) trial_start "$2" ;;
+      *) echo "usage: rpm_trial.sh start rpm|deb"; exit 2 ;;
+    esac ;;
   remove) trial_remove ;;
-  *) echo "usage: rpm_trial.sh look | repos | install | start | remove"; exit 2 ;;
+  *) echo "usage: rpm_trial.sh look | repos | install | start rpm|deb | remove"; exit 2 ;;
 esac

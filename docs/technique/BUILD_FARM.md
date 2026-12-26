@@ -395,6 +395,20 @@ machine of the job (Ubuntu 24.04), the command is run as far as the launcher's h
 nothing of it is left; and on Ubuntu 22.04, whose Python is under the floor, `dpkg -i` must leave it unpacked and
 not configured, with a reason that names Python, unless that machine already has a newer Python.
 
+**The `.deb`, started without network** (job `deb`, Ubuntu 24.04). The rule: the launcher never reaches its sites
+from a machine of GitHub; that would be a trial on the real network, which the owner has not given. So the job
+installs the `.deb` again (`dpkg -i`; the version of the base, the marker `deb`, owners and modes, `dpkg --verify`,
+which compares digests), makes an ordinary account for the trial, in no group but its own, and copies the script of
+the trial out of its workspace, in a folder of root. The suite is then started **only** inside a new, empty
+network (`unshare --net`): root, inside it, brings the loopback interface up and becomes that account for good
+(`setpriv`: no group kept, the environment of the machine dropped, no privilege to get back). Before it starts
+anything, the script **reads** the network it sees (`/proc/net/dev`: the loopback alone; `/proc/net/route`: no
+route) and stops if it is anything else; no connection is tried to prove it. If the empty network cannot be made,
+the step fails: there is no second try with the network of the machine, no other container, no other site. The
+start is the one of the `.rpm` (`rpm_trial.sh start deb`), with the same proofs; the files of the package are read
+again by the job, as root, after it; then `dpkg -r`, and none of the package's paths may be left (the state of the
+account stays, as on a pilot's computer).
+
 **The `.rpm` and a container of Fedora.** No machine of the farm has `dnf`, so the job `rpm` takes an image of
 Fedora and runs `desktop/installed/rpm_trial.sh` in a container of it. **Two values in the workflow say how far the
 job goes**; each is changed by a commit of its own, read by the security review before it is pushed, and no input
@@ -417,8 +431,9 @@ of a manual run changes either:
    prints what the launcher wrote on its console, in the account's home folder (names only) and under
    `/opt/sog-suite`. The step **fails** when: the installed package does not carry the version of the base
    (`config/repository_tree`, block `release`, read by the job); `installed.txt` is not a file of the package
-   saying `rpm`; the launcher does not say the form `rpm` (`form` of `GET /__setup/status`, printed with `script`;
-   on a base whose status has no such field, `installed` of `GET /__setup/carry` must be true); a line of the
+   saying `rpm`; the account is root or in another group than its own; the network read in `/proc/net` is not
+   the loopback alone, in which case nothing is started; the launcher does not say the form `rpm` (`form` of
+   `GET /__setup/status`, printed with `script`: `null`, the zip form, and a missing field both fail); a line of the
    console carries « error », « Permission denied » or « Traceback » (the line « Dossier : » is printed); the launcher
    made no folder of state for the account (`~/.local/share/sog-suite`, `tools/state_roots.py`); a path written in
    the home folder is out of the two folders of the state (that one and `~/.cache/sog-suite`); a file of the
@@ -487,7 +502,8 @@ The container gets no variable of the job, no token, no new privilege, and two r
 Once it is, it is installed on **one** system, Fedora, by `dnf`: not on openSUSE (`zypper`), not on a Red Hat
 family system, whose images come from sites the farm does not contact; and a user of Fedora gets the dependencies
 from a mirror of the list, not from the server the trial names. A menu entry is never
-clicked: no job has a desktop, and no page is opened in a browser. The `.deb` is started as far as the help only.
+clicked: no job has a desktop, and no page is opened in a browser. The `.deb` is started on one system, Ubuntu
+24.04, and a start in an empty network says nothing of what the launcher does when it reaches its sites.
 
 **Windows and macOS** are not here. Windows will run the recipe of the Windows package (`tools/pkg_build.py`, its
 lock file) on a machine of the farm once that lock file exists; the farm writes no second recipe. macOS has no
