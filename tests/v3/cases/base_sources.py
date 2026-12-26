@@ -6208,9 +6208,10 @@ def _obj_posts_missing(src):
 
 
 OBJECT_POSTS = ('adopt', 'aero-fetch', 'aircraft-db', 'aircraft-publish', 'clone', 'defa-site', 'lan', 'relax', 'secrets', 'site-allow', 'site-remove', 'sync-remote', 'vfr-import')
+OBJECT_POSTS_HANDED_ON = ('carry',)      # declared `obj=True` too, but its handler hands the body to tools/data_carry.answer, which tests it: the scan of the guard does not find it (26 Dec 2026, SOG-0978)
 
 
-@case('K2580', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, item 12): a JSON body that is not an object (`[]`, `null`, `1`, `"x"`) on the 13 routes of the workstation that read an object is refused 400 `{ ok: false, code: \'invalid\', message }` by do_POST — no exception out of the handler, nothing executed, the tree of files unchanged',
+@case('K2580', 'Security audit of tools/launch.py (BUGS, 23 Dec 2026, item 12): a JSON body that is not an object (`[]`, `null`, `1`, `"x"`) on the 14 routes of the workstation that read an object is refused 400 `{ ok: false, code: \'invalid\', message }` by do_POST — no exception out of the handler, nothing executed, the tree of files unchanged',
       'K', static=True, tags=('launcher',),
       rule='Sécurisation audit of 23 Dec 2026, item 12, rechecked: `[]` gave an AttributeError on 13 paths of the workstation (adopt, aero-fetch, aircraft-db, aircraft-publish, clone, defa-site, lan, relax, secrets, site-allow, site-remove, sync-remote, vfr-import); the ergonomist put it before the tag: a body that is not an object is refused (400, code `invalid`), never turned into `{}` in silence')
 def k2578(c):
@@ -6222,7 +6223,7 @@ def k2578(c):
             L.DATA = td
             before = sorted(str(p.relative_to(td)) for p in Path(td).rglob('*'))
             got = {}
-            for name in OBJECT_POSTS:
+            for name in OBJECT_POSTS + OBJECT_POSTS_HANDED_ON:
                 for body in (b'[]', b'null', b'1', b'"x"', b'[' * 60000):      # the last: nested so deep that json.loads raises RecursionError
                     try:
                         st, out = _caps_request(L, 'POST', f'/__setup/{name}', body)
@@ -6230,7 +6231,7 @@ def k2578(c):
                         st, out = e.__class__.__name__, None
                     if (st, out) != (400, {'ok': False, 'code': 'invalid', 'message': L.FAULTS['invalid']}):
                         got[f'{name} {body.decode()[:6]}'] = (st, out)
-            c.eq(got, {}, 'every body that is not an object is refused 400 with the code `invalid` and the constant sentence, on the 13 routes', what='refused')
+            c.eq(got, {}, 'every body that is not an object is refused 400 with the code `invalid` and the constant sentence, on the 14 routes', what='refused')
             c.eq(sorted(str(p.relative_to(td)) for p in Path(td).rglob('*')), before, 'nothing was written: the tree of files is the same', what='tree')
         # the rest is as it was: an object and an empty body still reach the handler; a text that is not JSON no longer does (K2800: an illegible body is refused too, never read as `{}`)
         reached = []
@@ -6252,7 +6253,7 @@ def k2578(c):
         c.eq(missing, [], 'every POST handler that reads its JSON body as an object without testing it is declared `obj=True` in its @route', what='routes without obj')
         c.eq(sorted(p.rsplit('/', 1)[1] for ps in found.values() for p in ps), sorted(OBJECT_POSTS),
              'the handlers the guard finds are the 13 paths of the audit (the others test `isinstance(a, dict)` themselves)', what='handlers found')
-        c.eq(sorted(L.ROUTE_OBJ), sorted('/__setup/' + n for n in OBJECT_POSTS + ('sync', 'gitlab/admin')), 'the table of the launcher holds exactly those paths, /__setup/sync and /__setup/gitlab/admin (they test `isinstance(a, dict)` themselves; K2800 declares them `obj=True`: the trigram rule of the synchronisation, no body read as `{}`)', what='ROUTE_OBJ')
+        c.eq(sorted(L.ROUTE_OBJ), sorted('/__setup/' + n for n in OBJECT_POSTS + OBJECT_POSTS_HANDED_ON + ('sync', 'gitlab/admin')), 'the table of the launcher holds exactly those paths, /__setup/sync and /__setup/gitlab/admin (they test `isinstance(a, dict)` themselves; K2800 declares them `obj=True`: the trigram rule of the synchronisation, no body read as `{}`)', what='ROUTE_OBJ')
         c.eq(_obj_posts_missing(src.replace("'/__setup/relax', public='poste', obj=True", "'/__setup/relax', public='poste'"))[0], ['/__setup/relax'],
              'a copy of the source without `obj=True` on a path: the guard goes red and names the path', what='red copy')
     finally:
