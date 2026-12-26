@@ -343,7 +343,7 @@ PY
   fi
   wait "$pid" 2> /dev/null || true
   say "What the launcher wrote on its console"
-  cat launcher.log
+  tr -cd '[:print:]\n' < launcher.log | sed 's/^/  /'
   say "The folder the launcher says it runs from"
   if grep -q 'Dossier :' launcher.log; then
     grep -m 1 'Dossier :' launcher.log | tr -cd '[:print:]\n' | cut -c1-200 | sed 's/^/  the console says: /'
@@ -363,7 +363,7 @@ PY
   keep="${XDG_DATA_HOME:-$HOME/.local/share}/sog-suite"
   cache="${XDG_CACHE_HOME:-$HOME/.cache}/sog-suite"
   stray_list=$(mktemp)
-  find "$HOME" -mindepth 1 ! -name help.txt ! -name launcher.log ! -name wrote.txt | sort > "$HOME/wrote.txt"
+  find "$HOME" -mindepth 1 ! -path "$HOME/help.txt" ! -path "$HOME/launcher.log" ! -path "$HOME/wrote.txt" | sort > "$HOME/wrote.txt"
   echo "$(wc -l < "$HOME/wrote.txt") paths:"
   head -200 "$HOME/wrote.txt" | tr -cd '[:print:]\n' | cut -c1-200 | sed 's/^/  /'
   if [ -d "$keep" ]; then
