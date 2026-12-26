@@ -340,8 +340,11 @@ jobs:
           # by root alone. The account gets neither the repository nor the folders of the runner
           sudo install -d -o root -g root -m 0755 /opt/sog-trial
           sudo install -o root -g root -m 0644 desktop/installed/rpm_trial.sh /opt/sog-trial/rpm_trial.sh
-          # an ordinary account of this throw-away machine, in no group but its own
-          sudo useradd --create-home --user-group --shell /bin/sh pilot
+          # an ordinary account of this throw-away machine, in no group but its own. Its home is NOT made from the
+          # model of the machine (/etc/skel, which the image of GitHub fills with tools: the run 51974204828 counted
+          # them as written by the start): a folder of its own, made here and EMPTY, as in the container of Fedora.
+          # So everything found in it after the start was written by the start; no name is ever set aside
+          sudo useradd --no-create-home --home-dir /home/pilot --user-group --shell /bin/sh pilot
           id pilot
           if [ "$(id -Gn pilot)" != pilot ]; then
             echo "::error::the account of the trial belongs to another group than its own"
@@ -350,6 +353,13 @@ jobs:
           uid=$(id -u pilot)
           gid=$(id -g pilot)
           echo "$uid $gid" | grep -qE '^[1-9][0-9]{2,8} [1-9][0-9]{2,8}$'
+          sudo install -d -o "$uid" -g "$gid" -m 0700 /home/pilot
+          held=$(sudo find /home/pilot -mindepth 1 | wc -l)
+          echo "the home of the account, $(sudo stat -c '%U:%G %a' /home/pilot): $held path(s) in it before the start"
+          if [ "$held" != 0 ]; then
+            echo "::error::the home of the account of the trial is not empty before the start: the suite is NOT started"
+            exit 1
+          fi
           sudo touch /opt/sog-trial/before
           # root INSIDE a new, empty network brings its loopback up, then becomes the account for good: no group
           # kept, the environment of the machine dropped (HOME and PATH are those of the account), no privilege
