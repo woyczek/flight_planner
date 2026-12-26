@@ -371,10 +371,15 @@ removed with `dpkg --purge`. The tutorial must give the `apt` and `dnf` commands
 a script run as root before installation, and would not even be reached by `apt` or `dnf`, which refuse first: there
 is none. Both packages also depend on `git` and recommend `git-lfs` and `xdg-utils`.
 
-**Three menu entries, one installed suite.** « SOG Pilote », « SOG Missions » (the company's application) and « SOG
-Maintenance » start the same command with a different page; the launcher answers « already running » to the second
-one and opens its page in the same suite. The entries are a list in `layout.json` (decision of the ergonomics
-session in the owner's absence, which his answer may change): adding, renaming or removing one changes no code.
+**Three menu entries, one installed suite.** « SOG Pilote », « SOG Compagnie » and « SOG Maintenance » start the
+same command with a different page; the launcher answers « already running » to the second one and opens its page
+in the same suite. The rule (ergonomics session, 26 December 2026, which the owner may contest): one entry per
+application of the frame, named « SOG » then the NAME THE SCREEN GIVES THE APPLICATION, in each language (the
+table `APPS` of `frame/app.js`), never a translation written for the package: « Missions » is a module of
+« Compagnie », not its name. The entries are a list in `layout.json`; the builder reads the table in the archive
+it packs and refuses to build when an entry is missing, opens another application, or bears a name the screen
+does not give (a table it cannot read as written today stops it too: nothing is guessed). `Name=` is the English
+name, `Name[fr]`, `Name[de]` and `Name[es]` the three others.
 Two things are open:
 
 - the launcher builds its address as `<page>?t=…`, so a page that already has a query (`frame/?app=company`) loses
