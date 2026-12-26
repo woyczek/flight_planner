@@ -435,9 +435,12 @@ GitHub only: one image of Fedora from `registry.fedoraproject.org`; then, asked 
 own guard because the log of `dnf` named that host, 296 times, beside the 216 mentions of the server the trial
 writes. The next run that installed (51953465415) printed those lines: dated the day before the run, naming the
 packages of the base image. They are the log **the image already carried**, written when it was built; the lines
-of the run itself named `dl.fedoraproject.org` alone, with as many package files as dependencies. So no run has
-seen `dnf` name that second host by itself, and the guard now reads the two parts apart (below). Nothing on
-a workstation, no other registry, no list of mirrors, no token.
+of the run itself named `dl.fedoraproject.org` alone, with as many package files as dependencies. The guard then
+read the two parts apart (below), and run 51956308094 counted them: 296 mentions of that host before the
+installation began, none since. So `kojipkgs.fedoraproject.org` **is not in the closed list** of the guard, which
+holds `dl.fedoraproject.org` alone: the owner's word on it was a ceiling and has not been used. If `dnf` is one
+day sent there, or anywhere else, the job stops and says it, and the question goes back to the owner with that
+fact. Nothing on a workstation, no other registry, no list of mirrors, no token.
 
 - **The digest of the tag** is one request to the registry itself, which follows no redirection (an answer that
   sends elsewhere is printed and fails the step): the registry is then the only site contacted. The digest is
@@ -463,8 +466,7 @@ a workstation, no other registry, no list of mirrors, no token.
   by this run, and a last line left unfinished is read again with what follows it. The part **before** (the
   history of the image) is told with its counts and never judged. In the part **since**, the trial reads every
   address « scheme://authority », of any scheme, the authority taken whole, and fails if one is out of a closed
-  list of two hosts,
-  compared exactly, case included: `https://dl.fedoraproject.org` and `https://kojipkgs.fedoraproject.org` (a
+  list of one host, compared exactly, case included: `https://dl.fedoraproject.org` (a
   port, a « user@ », an address in brackets, a capital letter or another scheme is out of the list, on purpose;
   `file://` with an empty authority, a file of the container itself such as the key of the image, is the one
   other entry). For each address it prints the number of mentions, the number of lines that name a package file
