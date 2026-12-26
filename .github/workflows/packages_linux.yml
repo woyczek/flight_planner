@@ -10,7 +10,11 @@
 #    be downloaded here;
 #  - no repository secret is read; the only permission is reading the repository; every action is pinned by commit;
 #  - the only installations are made on the machines of the run, thrown away with them: the .deb on Ubuntu 24.04
-#    (installed, started as far as the launcher's help, removed) and on Ubuntu 22.04, whose Python is under the
+#    (installed, started as far as the launcher's help, removed; then, in the job « deb », installed again and
+#    the suite STARTED ONCE by an ordinary account made for it, in a network of its own that holds the loopback
+#    interface and nothing else: the launcher never reaches its sites from a machine of GitHub. If that empty
+#    network cannot be made or shows anything else, the step fails and nothing is started) and on Ubuntu 22.04,
+#    whose Python is under the
 #    floor: « dpkg -i » unpacks the files there and must leave the package NOT CONFIGURED (no script, nothing
 #    runs), unless a newer Python is already on the machine; « apt » would refuse before putting a file, and is
 #    only simulated (it would read the archive of Ubuntu);
@@ -267,7 +271,7 @@ jobs:
           fi
           # the trial fails on: installed.txt not in the package, a fault on the console of the launcher, a path
           # written in the home of the pilot out of the folders of the state, anything written under /opt/sog-suite
-          docker exec --user pilot --env HOME=/home/pilot trial sh /trial/rpm_trial.sh start
+          docker exec --user pilot --env HOME=/home/pilot trial sh /trial/rpm_trial.sh start rpm
           echo "The launcher of the installed suite (version $want) answered on 127.0.0.1, started by an ordinary account, the network cut; no fault on its console; what it wrote is in the folders of the state of that account, nothing under /opt/sog-suite." >> "$GITHUB_STEP_SUMMARY"
       - name: dnf remove, and what is left
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -277,6 +281,116 @@ jobs:
       - name: The container, thrown away
         if: ${{ always() }}
         run: docker rm --force trial || true
+  deb:
+    name: deb, started without network
+    needs: packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # the script of the trial, and the one file that says the version of the base
+          sparse-checkout: |
+            /desktop/installed/
+            /config/repository_tree
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sog-suite-linux-packages
+          path: out
+      - name: dpkg -i, as root on this machine
+        run: |
+          (cd out && sha256sum -c SHA256SUMS.txt)
+          test "$(ls out/*.deb | wc -l)" = 1
+          sudo dpkg -i out/*.deb
+          dpkg -s sog-suite | grep -E '^(Status|Version):'
+          # the version of the base, read where tools/publish_dist.py reads it (config/repository_tree, block
+          # « release ») and written as a package writes it: the installed package must carry that very version
+          want=$(grep -oE 'release[[:space:]]*:[[:space:]]*\{[^}]*' config/repository_tree | grep -oE 'version[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | cut -d'"' -f2 | tr '-' '~' || true)
+          if ! echo "$want" | grep -qE '^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(~(alpha|beta|rc)\.[0-9]{1,3})?$'; then
+            echo "::error::no version of the release read in config/repository_tree"
+            exit 1
+          fi
+          got=$(dpkg-query -W -f='${Version}' sog-suite | tr -cd '0-9A-Za-z.~' | cut -c1-40)
+          echo "version of the base: $want; version of the installed package: $got"
+          if [ "$got" != "$want" ]; then
+            echo "::error::the installed package does not carry the version of the base"
+            exit 1
+          fi
+          echo "version=$want" >> "$GITHUB_ENV"
+          # everything put on the machine belongs to root and is writable by root alone
+          test -z "$(find /opt/sog-suite /usr/bin/sog-suite /usr/share/applications/sog-suite-*.desktop /usr/share/doc/sog-suite \( ! -user root -o -perm /022 \) -print -quit)"
+          # the marker is a file of the package and says « deb »; every file has the digest the package holds
+          # (dpkg --verify compares digests, not owners or modes: the line above reads those)
+          dpkg -L sog-suite > "$RUNNER_TEMP/owned.txt"
+          grep -qx /opt/sog-suite/installed.txt "$RUNNER_TEMP/owned.txt"
+          test "$(cat /opt/sog-suite/installed.txt)" = deb
+          changed=$(sudo dpkg --verify sog-suite | tr -cd '[:print:]\n' | cut -c1-200)
+          if [ -n "$changed" ]; then
+            printf '%s\n' "$changed" | sed 's/^/  dpkg --verify: /'
+            echo "::error::a file of the installed package is not the one the package holds"
+            exit 1
+          fi
+          echo "$(wc -l < "$RUNNER_TEMP/owned.txt") paths of the package; installed.txt is one of them and says deb; dpkg --verify reports nothing"
+      - name: The suite started once by an ordinary account, in a network of its own that holds the loopback alone
+        run: |
+          # the script of the trial, OUT of the workspace of the job: a folder of root, read by the account, written
+          # by root alone. The account gets neither the repository nor the folders of the runner
+          sudo install -d -o root -g root -m 0755 /opt/sog-trial
+          sudo install -o root -g root -m 0644 desktop/installed/rpm_trial.sh /opt/sog-trial/rpm_trial.sh
+          # an ordinary account of this throw-away machine, in no group but its own
+          sudo useradd --create-home --user-group --shell /bin/sh pilot
+          id pilot
+          if [ "$(id -Gn pilot)" != pilot ]; then
+            echo "::error::the account of the trial belongs to another group than its own"
+            exit 1
+          fi
+          uid=$(id -u pilot)
+          gid=$(id -g pilot)
+          echo "$uid $gid" | grep -qE '^[1-9][0-9]{2,8} [1-9][0-9]{2,8}$'
+          sudo touch /opt/sog-trial/before
+          # root INSIDE a new, empty network brings its loopback up, then becomes the account for good: no group
+          # kept, the environment of the machine dropped (HOME and PATH are those of the account), no privilege
+          # to get back. The script reads the network it sees before it starts anything, and starts nothing if it
+          # is not the loopback alone. If the empty network cannot be made, this line fails: the suite is never
+          # started with the network of the machine, and there is no second try
+          sudo unshare --net -- sh -c "ip link set lo up && exec setpriv --reuid=$uid --regid=$gid --clear-groups --reset-env --no-new-privs --inh-caps=-all --bounding-set=-all sh /opt/sog-trial/rpm_trial.sh start deb"
+          # as root, out of that network: no file of the package changed, nothing written under /opt/sog-suite
+          changed=$(sudo dpkg --verify sog-suite | tr -cd '[:print:]\n' | cut -c1-200)
+          written=$(sudo find /opt/sog-suite -newer /opt/sog-trial/before | head -50 | tr -cd '[:print:]\n' | cut -c1-200)
+          if [ -n "$changed$written" ]; then
+            printf '%s\n' "$changed" "$written" | sed 's/^/  changed or written: /'
+            echo "::error::the start changed a file of the package or wrote under /opt/sog-suite"
+            exit 1
+          fi
+          echo "dpkg --verify reports nothing after the start; nothing written under /opt/sog-suite"
+          echo "### The .deb, started without network: the launcher of the installed suite (version $version) says the form deb and answered on 127.0.0.1, started by an ordinary account in a network that holds the loopback alone; no fault on its console; what it wrote is in the folders of the state of that account, nothing under /opt/sog-suite." >> "$GITHUB_STEP_SUMMARY"
+      - name: dpkg -r, and what is left
+        run: |
+          sudo dpkg -r sog-suite
+          if dpkg -s sog-suite 2> /dev/null | grep -q '^Status: install ok installed'; then
+            echo "::error::the package is still installed"
+            exit 1
+          fi
+          # every path of the package that was not a folder shared with the system, and its own folder
+          still=0
+          while IFS= read -r path; do
+            case "$path" in
+              /opt/sog-suite | /opt/sog-suite/*) ;;
+              *) if [ -d "$path" ] && [ ! -L "$path" ]; then continue; fi ;;
+            esac
+            if [ -e "$path" ] || [ -L "$path" ]; then
+              still=$((still + 1))
+              printf '  still there: %s\n' "$(printf '%s' "$path" | tr -cd '[:print:]' | cut -c1-200)"
+            fi
+          done < "$RUNNER_TEMP/owned.txt"
+          echo "$still of the paths of the package still there"
+          test "$still" = 0
+          test ! -e /opt/sog-suite && test ! -e /usr/bin/sog-suite && test ! -e /usr/share/doc/sog-suite && ! ls /usr/share/applications/sog-suite-*.desktop 2> /dev/null
+          # the state of the account is not the package's: it stays, as on a pilot's computer
+          echo "$(sudo find /home/pilot/.local/share/sog-suite /home/pilot/.cache/sog-suite 2> /dev/null | wc -l) paths of the state of the account stay in its home folder"
+          echo "The .deb was removed and none of its paths is left." >> "$GITHUB_STEP_SUMMARY"
   floor:
     name: not configured under the Python floor
     needs: packages
