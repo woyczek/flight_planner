@@ -33,6 +33,9 @@ import *
 as EC from './entry_check.js'; // l'ergonome 23/12 : UNE fonction juge les saisies de l'étape Vol (niveau, vent, terrain), une saisie invalide n'entre jamais dans le calcul
 import *
 as WH from './wx_hours.js'; // la météo à l'heure de passage : les heures des lieux de lecture et des terrains, l'écart ISA par tronçon
+import {
+  createSigmetCtl
+} from './sigmet_ctl.js'; // SPEC § 11 bis : les SIGMET du vol (lecture au geste, carte, source du brief)
 import * as PG from './progress.js';
 import * as NAV from './nav_plan.js'; // SOG-0928 : le plan de navigation écrit dans le vol (quote.nav), lu par la Carte
 import * as MAG from '../../frame/lib/mag_course.js'; // SOG-0928 : la déclinaison du cadre, une lecture par case de 1°
@@ -89,9 +92,6 @@ import {
   createBriefCtl,
   CSS as BRIEF_CSS
 } from './brief_ctl.js'; // le brief du vol (SPEC § 9.9) : rassemble ce que l'écran sait, ne calcule rien
-import {
-  setBriefSource
-} from './brief.js'; // le registre des sources du brief : les SIGMET du vol s'y branchent
 import {
   createLoadCtl
 } from './load_ctl.js'; // les gestes des curseurs Passagers et Emport, l'état gardé du vol
@@ -2041,7 +2041,8 @@ function renderPlanBody() {
       <div class="f-row"><button type="button" data-do="wx">${esc(tt(TX.wxRead))}</button></div>
     </div>
   <div class="f-card"><h2>${esc(tt(TX.wxTitle))}</h2><div data-wx></div></div>
-  <div class="f-card"><h2>${esc(tt(TX.aloftTitle))}</h2><div data-aloft></div></div>`)}
+  <div class="f-card"><h2>${esc(tt(TX.aloftTitle))}</h2><div data-aloft></div></div>
+  <div class="f-card" data-block="sigmet"${typeof S.ctx.weather?.sigmet === 'function' ? '' : ' hidden'}><h2>${esc(tt(SIG.TX.title))}</h2><div data-sigmet></div></div>`)}
   ${sec(3, `${fold({ cls: 'f-card', key: 'settings', open: !!S.ui.open?.settings, sumAttrs: { 'data-settingssum': true }, title: settingsTitle(), body: `
     <div class="f-grid fu-g3 fu-pairs">${fld('taxiMin', TX.taxiMin, S.settings.taxiMin, 'inputmode="numeric"')}${fld('reserveMin', TX.reserveMin, S.settings.reserveMin, 'inputmode="numeric"')}${fld('contPct', TX.contPct, S.settings.contingencyPct, 'inputmode="decimal"')}${fld('wxRadius', TX.wxRadius, S.settings.wxRadiusNm ?? 10, 'inputmode="numeric"')}
     </div>
@@ -2550,7 +2551,7 @@ function onPlanClick(e) {
   if (st) return goStep(+st.dataset.step);
   if (e.target.closest('[data-do="showmap"]')) return showMap();
   const br = e.target.closest('[data-do="brief"]');
-  if (br) return BRIEF.open(br);
+  if (br) return void(BRIEF.open(br), SIG.byBrief());
   const pf = e.target.closest('[data-do="procfetch"]');
   if (pf) { // « Lire » et « Relire » : un seul geste ; SOG-0325
     const k = String(pf.dataset.icao || '').toUpperCase(),
@@ -2824,6 +2825,21 @@ const BRIEF = createBriefCtl({
     taf: WX_TAF_OLD_S
   }
 });
+/** Les SIGMET du vol (sigmet_ctl.js) : lus au geste (« Lire la météo », ouverture du brief), jamais d'office ; la carte de l'étape Météo et la source du brief. */
+const SIG = createSigmetCtl({
+  S: () => S,
+  gone: s => gone(s),
+  tt,
+  esc,
+  fold: o => fold(o),
+  distTxt: v => distTxt(v),
+  ageHtml: t => ageHtml(t),
+  wxCause: e => wxCause(e),
+  wxWhen: () => wxWhen(),
+  flightClock: t0 => flightClock(t0),
+  fpNow: () => fpNow(),
+  briefSync: () => BRIEF.sync()
+});
 /** L'ergonome (7 déc.) : {why} ne reçoit qu'une cause de cette liste close, toute autre erreur (e.store compris) wxFailedPlain ; wxUnmark rend why. */
 const wxCause = e => e?.offline || e?.unreachable ? tt(TX.altnWhy.wxUnreachable) : true,
   wxUnmark = (s, why) => {
@@ -2835,7 +2851,7 @@ const wxCause = e => e?.offline || e?.unreachable ? tt(TX.altnWhy.wxUnreachable)
  *  relayé par le lanceur, sinon metar.vatsim.net et avwx.rest avec la clé de l'appareil ; gardés 30 min par terrain) ;
  *  hors ligne, sa réserve. Les TAF des terrains avec METAR, du départ, de l'arrivée et du dégagement (SOG-0690 : un vol sans date part
  *  maintenant, ses TAF sont lus aussi). Fiche des terrains (axe de piste) par aerodb. loud : les refus sont dits. */
-async function wxFetch(loud = false) {
+async function wxFetch(loud = false, sig = false) {
   // lecture programmée (scheduleWx) partie après le démontage ; SOG-0493 : ou un montage dont le vol n'est pas encore lu (completeMount)
   if (!S?.flight) return;
   const s = S;
@@ -2897,6 +2913,9 @@ async function wxFetch(loud = false) {
     }).catch(() => null)) || [])[0] || null;
   if (gone(s)) return;
   await aloftFetch(loud);
+  // SPEC § 11 bis : les SIGMET ne sont lus que par le bouton « Lire la météo » (sig) et par le brief ; toute autre lecture de la météo des terrains
+  // (automatique, date saisie, vent réel) ne montre que ce que le cadre a gardé
+  await SIG.fetch(sig);
   if (gone(s) || !S.body) return;
   renderWx();
   altnChkDraw(S.C); // SOG-0398 : la météo lue : le critère météo du dégagement
@@ -3051,6 +3070,7 @@ function aloftApply() {
 /** Carte « Vents et températures en altitude » : source (modèle, heure visée, run, lecture) et une ligne par point de
  *  la route — niveau, vent, température, écart ISA. */
 function renderAloft(c = aloftCalc()) {
+  SIG.render(); // la route, le niveau ou l'heure ont changé : les SIGMET sont reclassés (aucune nouvelle lecture)
   const box = S.body?.querySelector('[data-aloft]');
   if (!box) return;
   const A = S.aloft;
@@ -3187,7 +3207,7 @@ async function wxRead(btn) {
   btn.setAttribute('aria-busy', 'true');
   btn.textContent = tt(TX.wxReading);
   try {
-    await wxFetch(true);
+    await wxFetch(true, true);
   } finally {
     if (btn.isConnected) {
       btn.disabled = false;

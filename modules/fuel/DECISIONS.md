@@ -3401,5 +3401,27 @@ sentence. Case K2249 (red before: the bar never came back on the same screen).
 
 - A TAF PROB group says its figure (« probabilité 30 % »), not « probable ».
 - The Result step is where the pilot concludes: a line there leads to the brief (« Voir le brief du vol », link style).
-- The brief is posed before the SIGMET lot: no source named « sigmet » is registered, so SIGMET stays in « Non lus pour ce vol »
-  until that lot lands (26 Dec 2026).
+- The brief was posed before the SIGMET lot: until that lot, no source named « sigmet » was registered and SIGMET stayed in
+  « Non lus pour ce vol » (26 Dec 2026).
+
+## 26 December 2026 — SIGMET on the route (inventory W20; cases F463 to F469 and F486 to F494)
+
+- The pilot's question is « a SIGMET on MY route, at MY level, at the hour I pass? », not the world's list: a SIGMET concerns the flight
+  when a piece of the route crosses its area, the altitude there is within its levels and its validity holds the hour of passage.
+- Margin of 30 min each side: the flight is rarely on time. « Near » = under 4,000 ft off, or under 2 h off: what a change of level or
+  hour would meet. Each crossing is judged at its entry, middle and exit (the flight climbs or descends while crossing).
+- Legs are cut into pieces of 120 NM at most: the reader's crossing is a straight line in latitude / longitude.
+- The reader is the frame's `frame/lib/sigmet.js`; Fuel calls no host: the read is `ctx.weather.sigmet()` (on v3 since 04ac8f50c6,
+  contract in SPEC § 11 bis). Without that method the card does not exist: the brief already lists SIGMET as unread.
+- Never read by itself: only the button « Lire la météo des terrains » and the opening of the brief ask; every other weather read shows
+  the kept copy (`cacheOnly`). Nothing kept is « pas encore lus », never an empty card nor « aucun SIGMET »; a partial read names the
+  missing family (`missing`).
+- Hazards are a closed table of phrases per (hazard, qualifier) — French agrees its adjectives and says « forte », not « sévère »; a
+  severity figure without a stated scale is not shown. Read at most once per 30 min, the American feed only when the flight touches
+  the United States (`touchesUs`, the one test: aerodromes and FIRs crossed).
+- An undrawn SIGMET is kept only when its FIR is one the route crosses (`aerodb.firsAlong`); with an unknown or incomplete list nothing is
+  sorted.
+- The controller is its own file (`sigmet_ctl.js`, the pattern of `brief_ctl.js`): `module.js` stays under its ceiling (I65) and keeps
+  the wiring only. `sigmet_route.js` stays pure (the Map imports it for the sections).
+- Known gap: the card is reclassified through the aloft rendering; with a failed aloft read a level change waits for the next read.
+- New cases: LFXC and LFXD only, invented FIR identifiers.

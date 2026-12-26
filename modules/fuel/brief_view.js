@@ -172,6 +172,7 @@ export const CSS = `
 [data-module="fuel"] .fu-brhead h2{font-size:var(--sog-size-xl,20px);margin:0}
 [data-module="fuel"] .fu-brhead p{margin:2px 0 0;color:var(--sog-muted);font-size:var(--sog-size-s)}
 /* ce que le brief ne lit pas : le style des avertissements du cadre, en tête */
+[data-module="fuel"] .fu-brlater{margin:6px 12px 0;font-size:var(--sog-size-s);color:var(--sog-fg)}
 [data-module="fuel"] .fu-brunread{margin:8px 12px 0;border-left:3px solid var(--sog-warn);background:color-mix(in srgb,var(--sog-warn) 10%,var(--sog-surface));color:var(--sog-fg);padding:6px 10px;font-size:var(--sog-size-s)}
 [data-module="fuel"] .fu-brsec{margin:10px 12px 0;padding:10px 12px;background:var(--sog-surface);border:1px solid var(--sog-border)}
 [data-module="fuel"] .fu-brsec h3{margin:0 0 6px;font-size:var(--sog-size-xs);letter-spacing:.06em;text-transform:uppercase;color:var(--sog-muted);font-weight:600;display:flex;justify-content:space-between;gap:8px}
@@ -208,7 +209,7 @@ export const CSS = `
 [data-module="fuel"] .fu-brfoot{margin:10px 12px 0;color:var(--sog-muted);font-size:var(--sog-size-xs)}
 @media (min-width:600px){
   [data-module="fuel"] .fu-brpage{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:start}
-  [data-module="fuel"] .fu-brpage>.fu-brhead,[data-module="fuel"] .fu-brpage>.fu-brunread,[data-module="fuel"] .fu-brpage>.fu-brwide,[data-module="fuel"] .fu-brpage>.fu-brfoot{grid-column:1 / -1}
+  [data-module="fuel"] .fu-brpage>.fu-brhead,[data-module="fuel"] .fu-brpage>.fu-brunread,[data-module="fuel"] .fu-brpage>.fu-brlater,[data-module="fuel"] .fu-brpage>.fu-brwide,[data-module="fuel"] .fu-brpage>.fu-brfoot{grid-column:1 / -1}
   [data-module="fuel"] .fu-brpage>.fu-brsec{margin-left:12px;margin-right:0}
   [data-module="fuel"] .fu-brpage>.fu-brsec:nth-child(odd):not(.fu-brwide){margin-right:0}
 }
@@ -224,9 +225,9 @@ export const CSS = `
     text-shadow:none!important;box-shadow:none!important;filter:none!important;opacity:1!important}
   [data-module="fuel"] .fu-brbar,[data-module="fuel"] .fu-brief button,[data-module="fuel"] .fu-brsec summary{display:none!important}
   [data-module="fuel"] .fu-brpage{display:grid!important;grid-template-columns:1fr 1fr;gap:0 10pt;max-width:none}
-  [data-module="fuel"] .fu-brpage>.fu-brhead,[data-module="fuel"] .fu-brpage>.fu-brunread,[data-module="fuel"] .fu-brpage>.fu-brwide,[data-module="fuel"] .fu-brpage>.fu-brfoot{grid-column:1 / -1}
+  [data-module="fuel"] .fu-brpage>.fu-brhead,[data-module="fuel"] .fu-brpage>.fu-brunread,[data-module="fuel"] .fu-brpage>.fu-brlater,[data-module="fuel"] .fu-brpage>.fu-brwide,[data-module="fuel"] .fu-brpage>.fu-brfoot{grid-column:1 / -1}
   [data-module="fuel"] .fu-brsec{margin:6pt 0 0!important;break-inside:avoid;padding:4pt 6pt}
-  [data-module="fuel"] .fu-brhead,[data-module="fuel"] .fu-brunread,[data-module="fuel"] .fu-brfoot{margin-left:0!important;margin-right:0!important}
+  [data-module="fuel"] .fu-brhead,[data-module="fuel"] .fu-brunread,[data-module="fuel"] .fu-brlater,[data-module="fuel"] .fu-brfoot{margin-left:0!important;margin-right:0!important}
   [data-module="fuel"] .fu-brsec h3{break-after:avoid}
   [data-module="fuel"] .fu-brsec details>:not(summary){display:block!important} /* un pli resté fermé s'imprime ouvert quand même */
   [data-module="fuel"] .fu-brsec table{display:table!important}
@@ -253,6 +254,8 @@ export function html(m, h) {
   const hd = m.head;
   out.push(`<div class="fu-brhead" data-brpart="head"><h2>${esc(hd.title)}</h2><p>${esc(hd.line)}</p></div>`);
   out.push(`<div class="fu-brunread" data-brpart="unread">${esc(m.unread.text)}</div>`);
+  // ce qui se lira plus tard (SIGMET d'un vol trop loin) : encre ordinaire, ni manque ni avertissement
+  if (m.unread.later) out.push(`<p class="fu-brlater" data-brpart="later">${esc(m.unread.later)}</p>`);
   out.push(section(h, 'points', tt(TX.points), '', m.points.length ? `<ul class="fu-brpts">${m.points.map(p => `<li data-level="${p.level}"><span class="fu-brlv">${esc(tt(p.level === 'red' ? TX.lvRed : TX.lvAmber))}</span>${esc(p.text)}<span class="fu-brsrc">${esc(p.source)}</span></li>`).join('')}</ul>` : `<p class="fu-brnone" data-brnone>${esc(tt(TX.pointsNone))}</p>`, true));
   if (m.fuel) {
     const f = m.fuel;

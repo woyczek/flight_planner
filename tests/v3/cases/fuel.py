@@ -20225,6 +20225,159 @@ def f468(c):
     c.eq(got['empty'], got['none'], 'an EMPTY list is not « no FIR »: nothing is sorted, the four stay', what='empty list')
 
 
+def _sig_stub(c, mode='ok'):
+    """The weather layer's `sigmet` answered by the test (the frame's owner adds the real one): the module is served with `ctx.weather` overlaid, so the
+    frozen layer is never touched. mode 'ok': one SIGMET over the whole route, valid now; 'absent': no method; 'down': the source does not answer;
+    'boom': an error whose text must never reach the screen; 'partial': the same SIGMET with the American family missing (the frame's `missing`);
+    'nocopy': nothing read and nothing kept (items [], at 0, both families missing), without throwing."""
+    src = (ROOT / 'modules' / 'fuel' / 'module.js').read_text(encoding='utf-8')
+    head = 'export async function mount(el, ctx) {'
+    assert src.count(head) == 1
+    # the bound of the wait for the FIRs lives in the SIGMET controller (sigmet_ctl.js): the real 10 s, unless the case holds the FIRs longer than the
+    # opening of the flight takes (window.__firWait)
+    ctl = (ROOT / 'modules' / 'fuel' / 'sigmet_ctl.js').read_text(encoding='utf-8')
+    bound = 'const SIG_FIR_WAIT_MS = 10e3;'
+    assert ctl.count(bound) == 1
+    ctl = ctl.replace(bound, 'const SIG_FIR_WAIT_MS = window.__firWait || 10e3;')
+    c.context.route(re.compile(r'/modules/fuel/sigmet_ctl\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=ctl))
+    patched = src.replace(head, head + "\n  if (window.__sigMode) ctx = Object.create(ctx, { weather: { value: Object.create(ctx.weather, { sigmet: { value: "
+                         "window.__sigMode === 'absent' ? undefined : window.__sigmetStub } }) } });"
+                         "\n  window.__hasFirs = typeof ctx.aerodb?.firsAlong === 'function';"   # the base of the bench knows the FIRs (aerodb-nature3)
+                         # the FIRs of the route answered by the case (aerodb.firsAlong), the other methods of the base untouched and bound to it
+                         "\n  if (window.__firStub) ctx = Object.create(ctx, { aerodb: { value: new Proxy(ctx.aerodb, { get: (t, k) => k === 'firsAlong' ? window.__firStub : "
+                         "typeof t[k] === 'function' ? t[k].bind(t) : t[k] }) } });")
+    c.context.route(re.compile(r'/modules/fuel/module\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=patched))
+    c.page.add_init_script("""window.__sigMode = %s; window.__sigCalls = 0;
+      window.__sigmetStub = async o => {
+        window.__sigOpts = o; (window.__sigAll = window.__sigAll || []).push({ cacheOnly: !!o?.cacheOnly, air: !!o && 'families' in o && [].concat(o.families || []).includes('airsigmet'), fam: !!o && 'families' in o });
+        // cacheOnly: nothing is kept on the bench — not a read (items [], at 0), and not counted as a request
+        if (o?.cacheOnly) return { items: [], at: 0, source: 'aviationweather.gov', cacheOnly: true, missing: ['isigmet', 'airsigmet'] };
+        window.__sigCalls++;
+        if (window.__sigMode === 'down') throw Object.assign(new Error('SECRET boom'), { unreachable: true });
+        if (window.__sigMode === 'boom') throw new Error('SECRET boom');
+        if (window.__sigMode === 'nocopy') return { items: [], at: 0, source: 'aviationweather.gov', cacheOnly: true, missing: ['isigmet', 'airsigmet'] };
+        const S = await import('/frame/lib/sigmet.js'), now = Math.floor(Date.now() / 1000);
+        const ring = [{ lat: 40, lon: -6 }, { lat: 40, lon: 9 }, { lat: 51, lon: 9 }, { lat: 51, lon: -6 }];
+        return { items: S.readIsigmets([{ icaoId: 'ZZZF', firId: 'ZZZF', firName: 'ZZZF ESSAI', seriesId: '1', hazard: 'TURB', qualifier: 'SEV', validTimeFrom: now - 3600,
+          validTimeTo: now + 86400, base: null, top: null, coords: ring, rawSigmet: 'WSZZ31 ZZZF ESSAI' }]), at: Date.now(), source: 'aviationweather.gov', cacheOnly: false,
+          ...(window.__sigMode === 'partial' ? { missing: ['airsigmet'] } : {}) };
+      };""" % json.dumps(mode))
+
+
+@case('F464', 'The SIGMET card of the step Weather: a SIGMET over the whole route is shown « on » in the warning style with its sentence, the hazard in words, its entry '
+      'distance, the FIR and the validity; read once with the weather', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis: ctx.weather.sigmet (awaited from the frame, stubbed here) is read with the aerodromes\' weather; a SIGMET that concerns the flight is one line '
+      '« Turbulence forte · … · de a à b après le départ, vers hh:mmZ », then the muted line (FIR, « valable hh:mmZ–hh:mmZ »), the sentence in the warning style, the raw text '
+      'folded. Red before: no card [data-sigmet]')
+def f464(c):
+    _sig_stub(c, 'ok')
+    _wx_hours_open(c)
+    c.tap(f'{FUEL} [data-do="wx"]')  # the SIGMET are read by the button (or the brief) only
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='the SIGMET of the stub in the card')
+    got = c.js(f"""(() => {{ const i = document.querySelector('{FUEL} [data-sigmet] [data-sigitem]');
+      return [i.dataset.cls, i.querySelector('b').textContent, i.querySelectorAll('p')[0].textContent, i.querySelector('.f-warn')?.textContent, !!i.querySelector('details pre'), window.__sigCalls] }})()""")
+    c.eq(got[0], 'on', 'a SIGMET over the route, with no level and valid now: on', what='class')
+    head = norm(got[1])
+    c.ok(head.startswith('Turbulence forte · niveaux non donnés · de ') and 'gravité' not in head and 'sévère' not in head and ' après le départ, vers ' in head and re.search(r'\d\d:\d\dZ$', head), head,
+         'the phrase of the hazard and its qualifier (« Turbulence forte », agreed, no scale-less figure), levels said not given, the distances, the hour of entry', what='line')
+    c.ok('ZZZF ESSAI' in got[2] and 'valable' in got[2], got[2], 'the muted line: the FIR and the validity', what='muted')
+    c.eq(norm(got[3]), 'Sur votre route, à votre niveau et à votre heure.', 'the warning style with its sentence', what='sentence')
+    c.ok(got[4], 'the raw text is folded', what='raw')
+    c.ok(got[5] >= 1, str(got[5]), 'the SIGMET were read through ctx.weather.sigmet', what='read')
+    c.eq(c.js("'families' in window.__sigOpts"), False, 'LFXC → LFXD touches no American aerodrome: no `families` option (the frame\'s default, isigmet alone)', what='families option')
+    # the host rule: a read at most every 30 min, whatever the weather layer caches: the gesture « Lire la météo » again asks nothing more
+    n0 = got[5]
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.wait(2500)
+    c.eq(c.js('window.__sigCalls'), n0, 'a second weather read within 30 min does not read the SIGMET again', what='30 min')
+
+
+@case('F465', 'The SIGMET card does not exist when the weather layer has no SIGMET method — its container is hidden, no title, no sentence; the brief already says « Non lus pour ce vol : … SIGMET »', 'F',
+      tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 23 Dec 2026): ctx.weather.sigmet is awaited from the frame; feature-detected, absent: the card is not there at all (the old « SIGMET : non lus '
+      'sur cette version. » is refused: the brief says what is not read). Red before: the muted sentence and the title were shown')
+def f465(c):
+    _sig_stub(c, 'absent')
+    _wx_hours_open(c)
+    c.until(f"[...document.querySelectorAll('{FUEL} [data-wx] .fu-wx b')].length >= 2", timeout=25000, what='the weather of the aerodromes read (the step is drawn)')
+    got = c.js(f"""(() => {{ const k = document.querySelector('{FUEL} [data-block="sigmet"]'), b = document.querySelector('{FUEL} [data-sigmet]');
+      return [!!k && k.hidden, !!k && k.getBoundingClientRect().height, b.textContent.trim(), document.querySelector('{FUEL}').textContent.includes('non lus sur cette version')] }})()""")
+    c.eq(got, [True, 0, '', False], 'the card container is hidden (no height, no title) and says nothing: no « non lus sur cette version » anywhere', what='absent')
+
+
+@case('F466', 'A SIGMET read that fails says its cause of the closed list (source météo injoignable) or the plain sentence — never the text of the exception', 'F',
+      tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (as SPEC 10 « a read that fails », F409): the source does not answer: « SIGMET : lecture impossible (source météo injoignable). »; any other '
+      'error: « SIGMET : lecture impossible. »; the exception text goes to the console only. Red before: no card')
+def f466(c):
+    _sig_stub(c, 'down')
+    _wx_hours_open(c)
+    c.tap(f'{FUEL} [data-do="wx"]')  # the SIGMET are read by the button (or the brief) only
+    c.until(f"/lecture impossible/.test(document.querySelector('{FUEL} [data-sigmet]')?.textContent || '')", timeout=25000, what='the failed read said in the card')
+    txt = lambda: norm(c.js(f"document.querySelector('{FUEL} [data-sigmet]').textContent"))
+    c.eq(txt(), 'SIGMET : lecture impossible (source météo injoignable).', 'a source that does not answer: the cause of the closed list', what='cause')
+    c.js("window.__sigMode = 'boom'")
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.until(f"document.querySelector('{FUEL} [data-sigmet]').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ') === 'SIGMET : lecture impossible.'", timeout=25000,
+            what='another error: the plain sentence')
+    c.ok('SECRET' not in txt(), txt(), 'the text of the exception never reaches the screen', what='no exception text')
+
+
+@case('F469', 'In the page, a partial SIGMET read shows the SIGMET read AND the missing family, and the next gesture reads again; nothing read and nothing kept '
+      '(at 0) is « not read », never « no SIGMET » dated of now', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (the frame\'s contract, frame-sigmet): `missing` is kept with the read, so the card shows the international SIGMET read with the line '
+      '« SIGMET des États-Unis non lus. »; a partial read does not arm the 30 min guard (the next gesture reads again). `items: [], at: 0` with both families missing is '
+      'not a read: the card stays « unread », without [data-signone]. Red before: `missing` ignored and `at: 0` turned into now')
+def f469(c):
+    _sig_stub(c, 'partial')
+    _wx_hours_open(c)
+    c.tap(f'{FUEL} [data-do="wx"]')  # the SIGMET are read by the button (or the brief) only
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='the SIGMET read in the card')
+    got = c.js(f"""(() => {{ const b = document.querySelector('{FUEL} [data-sigmet]');
+      return [b.querySelectorAll('[data-sigitem]').length, [...b.querySelectorAll('[data-sigmissing].f-warn')].map(x => x.textContent.trim()), !!b.querySelector('[data-signone]')] }})()""")
+    c.eq(got, [1, ['SIGMET des États-Unis non lus.'], False], 'the SIGMET read is shown with the missing family in the warning style', what='partial')
+    n0 = c.js('window.__sigCalls')
+    c.js("window.__sigMode = 'nocopy'")
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.until(f"window.__sigCalls > {n0}", timeout=25000, what='a partial read does not arm the 30 min guard: the gesture reads again')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"unread\"]')", timeout=25000, what='nothing read, nothing kept: the card says « not read »')
+    got = c.js(f"""(() => {{ const b = document.querySelector('{FUEL} [data-sigmet]');
+      return [b.querySelectorAll('[data-sigitem]').length, !!b.querySelector('[data-signone]')] }})()""")
+    c.eq(got, [0, False], 'at 0 is never « aucun SIGMET »: no item, no sentence of absence', what='at 0')
+
+
+@case('F486', 'SIGMET are never read automatically: opening a flight LFXC → LFXD asks the kept copy only; the gesture « Lire la météo » makes the one request, and it '
+      'never asks for the American family', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): the SIGMET are read only when a flight exists, by the button « Lire la météo » or by the brief, never automatically nor when the date is typed — every '
+      'other weather read passes `cacheOnly: true`. `airsigmet` is asked for (`families: [\'isigmet\', \'airsigmet\']`; no `families` option otherwise) only when the flight touches the United States, by the one exported test '
+      '`touchesUs` of sigmet_route.js. Red before: the automatic read made the request')
+def f486(c):
+    _sig_stub(c, 'ok')
+    route_metar(c, {'LFXC': (270, 10), 'LFXD': (300, 12)})
+    c.open('fuel', docs=_xc_docs(), forecast=True, aero_extra=_XC_AERO)
+    wait_quote(c)
+    to_step(c, 2)
+    c.until(f"[...document.querySelectorAll('{FUEL} [data-wx] .fu-wx b')].length >= 2", timeout=25000, what='the weather of the aerodromes read automatically')
+    c.wait(1500)
+    got = c.js(f"[window.__sigCalls, (window.__sigAll || []).every(x => x.cacheOnly), !!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"unread\"]')]")
+    c.eq(got, [0, True, True], 'no gesture: no request (the kept copy only), and the card says « not read »', what='automatic')
+    # typing the flight's date corrects the flight: the aerodromes' weather is read again, never the SIGMET
+    local = c.js("(h) => { const d = new Date(Date.now() + h * 3600e3); d.setSeconds(0, 0); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }", 3)
+    to_step(c, 0)  # the date is in the step Flight
+    c.page.fill(f'{FUEL} [data-k="wxdate"]', local)
+    cf_doc(c, lambda d: bool(d.get('planned_at')), 'the date written')
+    to_step(c, 2)
+    c.wait(2500)
+    c.eq(c.js("[window.__sigCalls, (window.__sigAll || []).every(x => x.cacheOnly)]"), [0, True], 'the date typed: still no SIGMET request (the kept copy only)', what='date typed')
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='the gesture reads the SIGMET')
+    got = c.js("[window.__sigCalls, window.__sigAll.some(x => x.air || x.fam), window.__sigAll.filter(x => !x.cacheOnly).length]")
+    c.eq(got, [1, False, 1], 'the gesture: one request, and LFXC → LFXD never has \'airsigmet\' in the families asked for (no `families` option at all)', what='gesture')
+    us = c.js("""async () => { const R = await import('/modules/fuel/sigmet_route.js?v=0');
+      return [R.touchesUs(['LFXC', 'LFXD', '']), R.touchesUs(['LFXC', 'KZZZ']), R.touchesUs(['pazz']), R.touchesUs(['PHZZ']), R.touchesUs(['TJZZ']), R.touchesUs(['EKZZ', 'PTZZ']), R.touchesUs(null)] }""")
+    c.eq(us, [False, True, True, True, True, False, False], 'the one test « the flight touches the United States »: K, PA, PH, TJ at the head of an ident', what='touchesUs')
+
+
 @case('F487', 'An OVERFLIGHT of the United States counts for the American SIGMET family: touchesUs(ids, firs) is true on an American aerodrome OR an American FIR crossed; '
       'FIRs unknown: the aerodromes alone, nothing guessed', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
       rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): `touchesUs(ids, firs)` of sigmet_route.js is the one test. Heads K, PA, PH, TJ, PG, TI (a starting value, not '
@@ -20274,6 +20427,117 @@ def f488(c):
     c.ok(all('12' in x for x in got['brief']), str(got['brief']), 'the four languages carry the figure of the constant', what='languages')
 
 
+@case('F489', 'A flight three days away asks NOTHING about the SIGMET — neither the button nor the brief, not even the kept copy — and the card says « trop tôt »; the same '
+      'flight brought back to two hours is read and sorted as before', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): beyond the horizon no request at all (ctx.weather.sigmet is not called, cacheOnly included), the card shows '
+      'the neutral state instead of the green sentence, and the brief has its own line « SIGMET : à lire dans les 12 heures avant le départ. » outside « Non lus pour ce '
+      'vol ». Inside the horizon nothing changes. Red before: the button made the request and the card said « Aucun SIGMET sur la route à l\'heure de passage »')
+def f489(c):
+    _sig_stub(c, 'ok')
+    _wx_hours_open(c, ahead_h=72)
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"early\"]')", timeout=25000, what='the neutral state of a flight too far')
+    c.wait(2500)
+    got = c.js(f"""(() => {{ const b = document.querySelector('{FUEL} [data-sigmet]');
+      return [(window.__sigAll || []).length, window.__sigCalls, !!b.querySelector('[data-signone], .f-badge, [data-sigitem]'), b.textContent.trim()] }})()""")
+    c.eq(got[:3], [0, 0, False], 'three days away: the button asks nothing (no call at all, the kept copy included), no green sentence, no SIGMET', what='far')
+    c.ok('trop tôt pour ce vol' in got[3] and '12 heures' in got[3], got[3], 'the card says it, with the hours of the constant', what='far words')
+    to_step(c, 3)
+    c.tap(_BR_LINK)  # « Voir le brief du vol », the link of the step Result
+    c.until(f"!!document.querySelector('{FUEL} [data-brief] [data-brpart=\"later\"]')", timeout=15000, what='the brief\'s own line')
+    br = c.js(f"""(() => {{ const p = document.querySelector('{FUEL} [data-brief]');
+      return [p.querySelector('[data-brpart="later"]').textContent.trim(), p.querySelector('[data-brpart="unread"]').textContent.includes('SIGMET'), (window.__sigAll || []).length] }})()""")
+    c.eq(br, ['SIGMET\u202f: à lire dans les 12 heures avant le départ.', False, 0],
+         'the brief: its own line, SIGMET out of « Non lus pour ce vol », and opening it asked nothing', what='brief')
+    c.tap(f'{FUEL} [data-brief] [data-do="brclose"]')
+    local = c.js("(h) => { const d = new Date(Date.now() + h * 3600e3); d.setSeconds(0, 0); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }", 2)
+    to_step(c, 0)  # the date is in the step Flight
+    c.page.fill(f'{FUEL} [data-k="wxdate"]', local)
+    to_step(c, 2)
+    c.until(f"!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"early\"]')", timeout=15000, what='back inside the horizon: the neutral state leaves')
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='two hours away: the request and the sorting, as before')
+    c.eq(c.js("[window.__sigCalls, document.querySelector('%s [data-sigmet] [data-sigitem]').dataset.cls]" % FUEL), [1, 'on'], 'one request, the SIGMET of the route « on »', what='soon')
+    # the flight passed (two days ago): the card's sentence, and the brief says the SAME one in its own line — SIGMET out of « Non lus… avant de partir »
+    local = c.js("(h) => { const d = new Date(Date.now() + h * 3600e3); d.setSeconds(0, 0); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }", -48)
+    to_step(c, 0)
+    c.page.fill(f'{FUEL} [data-k="wxdate"]', local)
+    to_step(c, 2)
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"past\"]')", timeout=15000, what='the flight passed: the neutral state')
+    card = c.js(f"document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"past\"]').textContent.trim()")
+    c.eq(card, 'SIGMET\u202f: non lus, l’heure du vol est passée.', 'the card of a flight passed', what='past card')
+    to_step(c, 3)
+    c.tap(_BR_LINK)
+    c.until(f"!!document.querySelector('{FUEL} [data-brief] [data-brpart=\"later\"]')", timeout=15000, what='the brief\'s own line for a flight passed')
+    br = c.js(f"""(() => {{ const p = document.querySelector('{FUEL} [data-brief]');
+      return [p.querySelector('[data-brpart="later"]').textContent.trim(), p.querySelector('[data-brpart="unread"]').textContent.includes('SIGMET'), window.__sigCalls] }})()""")
+    c.eq(br, [card, False, 1], 'the brief: the SAME sentence as the card, SIGMET out of « Non lus pour ce vol », and no new request', what='past brief')
+
+
+def _fir_stub(c, fail=False, wait_ms=120000):
+    """aerodb.firsAlong answered by the case, AFTER `window.__firGo()` is called: the FIR KZZZ (invented, American by its head), or a failure. The wait is
+    asked once per route, from the opening of the flight: `wait_ms` moves the module's bound out of the way (None: the real 10 s, case F492)."""
+    c.page.add_init_script("window.__firWait = %s;" % json.dumps(wait_ms))
+    c.page.add_init_script("""window.__firAsked = 0;
+      window.__firStub = () => { window.__firAsked++; return new Promise((res, rej) => { window.__firGo = () => %s; }); };"""
+                           % ("rej(new Error('SECRET fir'))" if fail else "res({ ok: true, firs: [{ code: 'KZZZ', name: 'ZZZ ESSAI', origin: 'essai' }], uncovered: 0 })"))
+
+
+@case('F490', 'The FIRs of the route answered AFTER the gesture: the card stays « lecture en cours » without the green sentence, then ONE request carries the American '
+      'family — no second gesture; FIRs in failure: the verdict on the aerodromes alone, no American request', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): the gesture is finished only when the FIRs of the route are known or declared unknown. While '
+      'aerodb.firsAlong has not answered the card says « SIGMET : lecture en cours… » (no verdict); when they come, the decision for airsigmet is taken in the SAME gesture: one '
+      'request `families: [isigmet, airsigmet]`. firsAlong failing: the aerodromes alone decide (LFXC → LFXD: no `families` option) and the verdict is shown. Red before: the '
+      'request left without waiting, on the aerodromes alone')
+def f490(c):
+    _sig_stub(c, 'ok')
+    _fir_stub(c)
+    _wx_hours_open(c)
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"reading\"]')", timeout=25000, what='the card in « lecture en cours »')
+    c.wait(2500)
+    got = c.js(f"""(() => {{ const b = document.querySelector('{FUEL} [data-sigmet]');
+      return [window.__sigCalls, !!b.querySelector('[data-signone], .f-badge, [data-sigitem]'), b.textContent.trim(), window.__firAsked >= 1] }})()""")
+    c.eq(got, [0, False, 'SIGMET\u202f: lecture en cours…', True], 'the FIRs not answered yet: no request, no verdict, no green sentence', what='waiting')
+    c.js('window.__firGo()')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='the FIRs known: the read ends by itself, without a second gesture')
+    c.wait(1500)
+    got = c.js("[window.__sigCalls, window.__sigAll.filter(x => !x.cacheOnly && x.air).length, window.__sigAll.filter(x => !x.cacheOnly).length]")
+    c.eq(got, [1, 1, 1], 'one request in all (the kept copy apart), and it asks for the American family (the FIR KZZZ is crossed)', what='one request')
+
+
+@case('F491', 'The FIRs of the route in FAILURE: the SIGMET verdict is given on the aerodromes alone — LFXC → LFXD asks for no American family — and nothing of the '
+      'error reaches the screen', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): aerodb.firsAlong failing (or absent) declares the FIRs unknown: the decision is taken on the aerodromes '
+      'alone, nothing is guessed, and the verdict is shown. Red before: none (the lot of the wait)')
+def f491(c):
+    _sig_stub(c, 'ok')
+    _fir_stub(c, fail=True)
+    _wx_hours_open(c)
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"reading\"]')", timeout=25000, what='the card in « lecture en cours »')
+    c.js('window.__firGo()')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='the FIRs unknown: the verdict is shown')
+    got = c.js(f"[window.__sigCalls, window.__sigAll.some(x => x.air || x.fam), document.querySelector('{FUEL}').textContent.includes('SECRET')]")
+    c.eq(got, [1, False, False], 'one request, without the American family, and the error text never on screen', what='failure')
+
+
+@case('F492', 'aerodb.firsAlong never answers: at 10 s the SIGMET read goes on the aerodromes alone — one request without the American family, the verdict shown, '
+      'the button given back', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): the wait for the FIRs is bounded by `SIG_FIR_WAIT_MS` = 10 s (firsAlong reads the base of the device, not '
+      'the network); at its term it is treated exactly as a failure of firsAlong, with no new word. Red before: the card stayed « lecture en cours » and the button « Lecture… »')
+def f492(c):
+    _sig_stub(c, 'ok')
+    _fir_stub(c, wait_ms=None)   # never released: firsAlong does not answer; the real bound of 10 s, counted from the opening of the flight
+    _wx_hours_open(c)
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.ok(c.js('window.__firAsked') >= 1, str(c.js('window.__firAsked')), 'the FIRs were asked for, and never answered', what='asked')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=30000, what='at 10 s the verdict is shown')
+    c.until(f"!document.querySelector('{FUEL} [data-do=\"wx\"]').disabled", timeout=15000, what='the button « Lire la météo » given back')
+    got = c.js(f"[window.__sigCalls, window.__sigAll.some(x => x.air || x.fam), !!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"reading\"]')]")
+    c.eq(got, [1, False, False], 'one request, without the American family, and the card left « lecture en cours »', what='bound')
+
+
 @case('F493', 'A flight that touches the United States without their SIGMET read never shows the green sentence: « SIGMET des États-Unis : pas encore lus pour cette '
       'route. » replaces it, or is added to the SIGMET listed', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
       rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): `usUnread` (the route touches the United States, their family was not asked for: route changed, FIRs come '
@@ -20308,6 +20572,23 @@ def f493(c):
          'the one rule, `sigmetLines`, read by the card and by the brief: never the two American lines; the international family missing does not hide « pas encore lus »', what='one rule')
     c.eq(got['words'][1:], ['US SIGMETs: not read yet for this route.', 'SIGMET der USA: für diese Route noch nicht gelesen.', 'SIGMET de Estados Unidos: aún no leídos para esta ruta.'],
          'the three other languages', what='languages')
+
+
+@case('F494', 'Opening a flight asks the FIRs of its route to the base once, by itself — and never makes a request to VATSIM for their limits when no copy is kept', 'F',
+      tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): aerodb.firsAlong is read automatically, once per route and kept, from the pilot\'s data repository by '
+      'data.read (no other host); the VATSIM limits serve only when already kept on the device and never trigger a request to VATSIM. The REAL firsAlong of the bench is '
+      'used (no stub): the case needs the branch aerodb-nature3 on the line. Red before: none on the fuel side (a guard on AeroDB\'s promise)')
+def f494(c):
+    asked = []
+    c.page.on('request', lambda r: asked.append(r.url) if re.search(r'vatsim|vatspy', r.url, re.I) and 'metar.vatsim.net' not in r.url else None)
+    _sig_stub(c, 'ok')
+    _wx_hours_open(c)
+    c.ok(c.js('window.__hasFirs') is True, str(c.js('window.__hasFirs')), 'the base of the bench has firsAlong (aerodb-nature3)', what='firsAlong there')
+    c.until(f"!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"reading\"]')", timeout=25000, what='the FIRs answered or declared unknown: no « lecture en cours » left')
+    c.wait(2000)
+    c.eq(asked, [], 'no request to VATSIM at the opening of the flight (limits not kept: not fetched)', what='no VATSIM request')
+    c.eq(c.js('window.__sigCalls'), 0, 'and no SIGMET request without a gesture', what='no SIGMET request')
 
 
 # ---------------------------------------------------------------- the fuel lines that are only rules (modules/fuel/policy.js, 23 Dec 2026, F470-F479)

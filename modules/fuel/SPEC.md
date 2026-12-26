@@ -1078,6 +1078,83 @@ flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js
 - **Across the date line**: `samples` interpolates the places' longitudes on the unrolled route (`frame/lib/geo.js`: 177.7° E →
   165.4° W goes 177.7° → 194.6°) and returns them wrapped in [-180, 180[ (a longitude already inside is returned as written) (F80).
 
+## 11 bis. SIGMET on the route (`modules/fuel/sigmet_route.js` pure, `modules/fuel/sigmet_ctl.js` the controller; 23–26 Dec 2026, cases F463–F469, F486–F494)
+
+- **Question answered**: « is there a SIGMET on MY route, at MY level, at the hour I pass? » — not the world's list. A card « SIGMET » under
+  the aerodromes' weather card of the step Weather.
+- **Source, the frame's weather layer** (on v3 since 04ac8f50c6): the SIGMET read is `await ctx.weather.sigmet({ cacheOnly, families })` → `{ items, at (ms), source:
+  'aviationweather.gov', cacheOnly, missing? }`, `items` already read by `frame/lib/sigmet.js` (the frame's weather layer keeps them 30 min and
+  throws like `ctx.weather.metar` when the source does not answer). Where `ctx.weather.sigmet` is not a
+  function **the card does not exist at all** (its container is hidden: no title, no sentence — the brief already says « Non lus pour ce vol : …
+  SIGMET ») and nothing else happens. Fuel calls no host. The controller (`createSigmetCtl(api)` → `{ TX, fetch(gesture), byBrief(), render() }`) is wired by `module.js`, which keeps no SIGMET code of its own (I65).
+- **The read waits for the FIRs** (ergonomist, 24 Dec 2026; cases F490, F491): one path. A read (gesture or kept copy) first waits for `aerodb.firsAlong` on the
+  route's positions — known, or declared unknown (no base, a failure) — then decides the American family with `touchesUs(ids, firs)` and makes ONE request. During the
+  whole read, and as long as the FIRs of the route shown are not answered, the card says « SIGMET : lecture en cours… »: no verdict, no green sentence. The wait is bounded
+  by `SIG_FIR_WAIT_MS` = 10 s (kept by the ergonomist; AeroDB's fact: not measured — a local read with the launcher, the network otherwise; the slow case is already said without silence by the rule): at its term, exactly as a failure
+  of `firsAlong` — the aerodromes alone, the verdict shown, no new word (case F492). As long as the flight touches the United States and their SIGMET were not asked for
+  (route changed after the read, FIRs come after the bound), the sentence of absence is NEVER shown: « SIGMET des États-Unis : pas encore lus pour cette route. », ordinary
+  ink, no notification, replaces it — or is added to the SIGMET listed — and the brief carries the same line in its own list (case F493); the button reads them.
+  Two causes, two ways out, never both lines (the ONE rule is `sigmetLines(tt, st)` of `sigmet_route.js`, read by the card, the brief and the Map's section): asked for and not answered = the warning « SIGMET des États-Unis non lus. » alone (check elsewhere); not asked for = this line (the button).
+  `firsAlong` is read automatically (admitted by the ergonomist): from the pilot's data repository by `data.read`, no other host, once per route and kept; the VATSIM limits
+  serve only when already kept on the device, never by a request to VATSIM (AeroDB's promise, guarded by case F494, which needs `aerodb-nature3`).
+  VATSIM limits are admitted for this one decision (asking or not for one more official feed), never for sorting or display. A FIR seen is crossed even when the list may be incomplete (`uncovered > 0`): it counts
+  for this decision, not for the sorting of the SIGMET without a drawn area.
+- **Horizon** (ergonomist, 24 Dec 2026; cases F488, F489): the SIGMET are asked for only when the departure is within `SIGMET_HORIZON_H` = **12 hours** (`wx_hours.js`,
+  `sigmetWindow(depS, arrS, nowS)`; the starting value and its reason: a SIGMET is valid 4 h, 6 h for volcanic ash and tropical cyclones, and may be issued a few hours
+  before it starts — beyond 12 h almost nothing in force now will still hold). Beyond (`'early'`), or once the arrival has passed (`'past'`): **no request at all**, by
+  the button or by the brief, and the kept copy is not shown as a verdict either. The card shows a neutral state in ordinary ink (no green, no notification): « SIGMET :
+  trop tôt pour ce vol. Ils se lisent dans les {h} heures avant le départ. » / « SIGMET : non lus, l'heure du vol est passée. »; the brief, for a flight too far, has its
+  own line « SIGMET : à lire dans les {h} heures avant le départ. », outside « Non lus pour ce vol »; for a flight passed, the same own line carries the card's very sentence (one way to say it). `{h}` always comes from the constant. A flight without a date leaves
+  now. Inside the horizon nothing changes.
+- **Host rule** (ergonomist's decision for aviationweather.gov, 23 Dec 2026): the SIGMET are read only when a flight exists, **by the button « Lire la météo »**
+  **or when the brief opens, never automatically nor when the date is typed** (24 Dec 2026: correcting the flight is not asking for the SIGMET; every other read of the aerodromes' weather passes `cacheOnly: true` — the kept copy, no request; case F486),
+  the American family only on `{ families: ['isigmet', 'airsigmet'] }` (the frame's default is `['isigmet']`; no `families` option otherwise), decided by the ONE exported test `touchesUs(ids, firs)` of `sigmet_route.js` (the Map's section imports it): true when an aerodrome of the flight is American (heads K, PA, PH, TJ, PG, TI — a starting value, NOT checked against the feed's documentation) OR when an American FIR is crossed (an overflight counts; FIRs unknown: the aerodromes alone, nothing guessed; case F487), and at most once per 30 min: `sigFetch` keeps the last successful online read (`sigLast`, kept between two
+  mountings) and asks nothing while it is under 30 min old, whatever the frame caches (an offline read, a failure do not count; a flight that touches the United
+  States after a read made without the American feed reads again).
+  A failed read says its cause of the closed list (`wxCause`, the very words the aerodromes' card uses: « source météo injoignable ») or `SIGMET : lecture impossible.`,
+  never the text of the exception (console and `ctx.readFailure`), and the automatic read of the aerodromes' weather (METAR, TAF; for the SIGMET it only shows the kept copy, `cacheOnly`, no request) waits `WX_RETRY_MS`.
+- **The route**: the route points with the altitude of the profile at each (the same per-point altitude as the aloft read: climb,
+  levels, descent) and the hour of passage (`wx_hours.js` clock: the flight date or now, plus the quote's minutes or the no-wind
+  estimate). A leg longer than 120 NM (`PIECE_NM`) is cut into pieces of at most 120 NM before the reader's `crossings` (a straight
+  line in latitude / longitude); altitude and hour are interpolated in distance. No level on the flight: levels are not compared, and the card says so.
+- **Classes** (`classify`): `on` — a piece crosses the area, the altitude there is within the SIGMET's levels (a null bound does not
+  bound) and the hour of passage there is in its validity with a **marge de 30 min** each side (`SIGMET_MARGIN_MIN`); `near` — the
+  area is crossed and the hour fits but the altitude is outside by less than 4,000 ft (« au-dessus / au-dessous de votre niveau »), or
+  the levels fit and the hour is outside the margin by less than 2 h (« avant / après votre passage »); `undrawn` — no area drawn
+  (`areas` []). Everything else is ignored. A crossing is judged at its entry, middle and exit (the flight climbs or descends while
+  crossing): the best counts. An undrawn SIGMET is matched to the FIRs the route crosses when the base can
+  name them: `aerodb.firsAlong(points)` (`frame/aerodb/perimeter.js`; detected, asked once per route) → kept only if its `firId`
+  is one of the crossed FIRs' codes, folded in « n SIGMET sans zone tracée dans les FIR de la route ». Without that function, while it
+  answers, when part of the route is in no known FIR (`uncovered` > 0: the list may be incomplete) or when the answer rests on VATSIM
+  boundaries (their licence would have to be cited on the page: not done), no sorting by FIR: those valid during the flight (margin
+  included) and overlapping the flight's altitudes are folded in « n SIGMET sans zone tracée, valables pendant le vol » with their FIR name.
+- **A partial read** (the frame's contract, 23 Dec 2026): when one family answers and not the other, `ctx.weather.sigmet` returns the
+  items read with `missing: ['airsigmet']` or `['isigmet']` and does not throw; it throws only when no family gave anything; with
+  `cacheOnly` and nothing kept it returns `items: []`, `at: 0`. A partial read never passes for « no SIGMET »: the card says the missing
+  family in a warning line (« SIGMET des États-Unis non lus. », `missingLines`, the words the Map's sections use too), the sentence
+  « Aucun SIGMET sur la route… » is then the muted one, the brief gets the line as a point of attention, and the 30 min guard is not
+  armed (the next gesture reads again; no automatic read ever asks the network for the SIGMET — the automatic read of the aerodromes' weather, which shows the kept SIGMET copy by `cacheOnly`, waits a minute). `at: 0` is not a read: the card says « SIGMET : pas encore lus — « Lire la météo des terrains » les lit aussi. », never an empty card nor « aucun SIGMET ». F467, F469.
+- **For a vertical section** (the user, 23 Dec 2026: « le sigmet s'applique-t-il également sur une zone verticale ? il faut le voir dans
+  le profil vertical » « (y compris meteo) »; mock-up `maquette/sigmet_coupe.html`, validated): `bandsOf(sigmets, points, { atS })` →
+  one band per passage of the route in a drawn SIGMET, `{ s, fromNm, toNm, baseFt, topFt, cls }`. The FLIGHT section (no `atS`): `cls`
+  'on' or 'near' judged as above, a passage that is neither has no band. The WEATHER section (`atS` = the instant shown): every SIGMET
+  valid at that instant that the route crosses, `cls` 'valid', whatever the level and the hour of passage. A null bound goes to the edge
+  of the section; an undrawn SIGMET never has a band. The drawing belongs to the Map's sections (another writer): pure code only here.
+- **Shown**: one line per SIGMET sorted by entry distance — the hazard as a PHRASE of a closed table per couple (hazard class, qualifier), agreed with the noun and never an
+  invariable adjective glued on (« Turbulence forte », « Givrage fort », « Ondes orographiques fortes », « Orages noyés dans la masse », « Orages obscurcis »,
+  « Orages fréquents / isolés / occasionnels », « Ligne de grains »; MOD « modérée / modéré »; « … avec grêle » when the hazard says hail; never « sévère »); a couple
+  not in the table: the hazard word alone then the raw code in parentheses (« Turbulence (XYZ) »); the hazard words of the classes: orages, turbulence, givrage, ondes orographiques,
+  cendres volcaniques, cyclone tropical, tempête de poussière ou de sable, convection, autre phénomène. No « gravité n »: a figure without a stated scale is not shown. Then the levels
+  (the message's own text, else base–top in ft), « de 112 à 187 NM après le départ, vers 11:24Z » — then a muted line (FIR name,
+  validity, movement « se déplace vers 090° à 25 kt », « s'intensifie / faiblit / sans changement »), the raw text folded. `on` in the
+  warning style with the sentence « Sur votre route, à votre niveau et à votre heure. », `near` muted with its reason. None
+  concerning the flight: « Aucun SIGMET sur la route à l'heure de passage (n lus, à hh:mmZ). » with the « OK » badge when the read is
+  under 30 min old; older, a muted « … dans ceux lus à hh:mmZ ».
+- **Recomputed, not re-read**, when the route, the level or the hour changes (`renderAloft` → `sigRender`; the classification is kept
+  while the read and the points are the same). `sigmetOf()` returns `{ state, res: { items, undrawn, noLevel }, n, at }` for the flight brief.
+- Four languages for every word (`sigmet_route.js` `TX`). Cases: F463 (the classes, pure bench), F464 (the card with an `on` SIGMET
+  through a stubbed `ctx.weather.sigmet`; the 30 min guard), F465 (method absent: no card), F466 (the failed read), F467–F469 (partial read, sorting by FIR), F486–F494 (never read by itself, the American family, the horizon, the FIRs).
+
 ## 12. Progress of a started flight (`modules/fuel/progress.js`)
 
 - **Start, cancel**: « Start the flight » first redoes everything for now — the flight date goes back to now, the aerodromes' weather
