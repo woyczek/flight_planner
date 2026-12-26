@@ -9638,10 +9638,10 @@ def k3213(c):
         open(os.path.join(a_dir, '.git', 'MERGE_HEAD'), 'w').write(head + '\n')
         DS.STOPPING.set()
         r = DS.run(a_dir, 'AAA')
-        c.ok(not r['ok'] and os.path.exists(os.path.join(a_dir, '.git', 'MERGE_HEAD')), _json.dumps(r, ensure_ascii=False)[:200], 'stopping: the pass runs no command, not even the cancel of a pending merge (the next pass does it)', what='no abort')
+        c.ok(not r['ok'] and not os.path.exists(os.path.join(a_dir, '.git', 'MERGE_HEAD')), _json.dumps(r, ensure_ascii=False)[:200], 'stopping: the pass runs no command but one: the cancel of a pending merge (data/ is not left in a merge); the rest of the pass fails', what='abort only')
         DS.STOPPING.clear()
         r = DS.run(a_dir, 'AAA')
-        c.ok(r['ok'] and not os.path.exists(os.path.join(a_dir, '.git', 'MERGE_HEAD')) and r.get('settled') == 'annulée', _json.dumps(r, ensure_ascii=False)[:200], 'the next pass cancels the pending merge (settle) and goes on', what='settle next')
+        c.ok(r['ok'] and not os.path.exists(os.path.join(a_dir, '.git', 'MERGE_HEAD')), _json.dumps(r, ensure_ascii=False)[:200], 'the next pass finds nothing pending and finishes', what='settle next')
         # ---- Sécurisation R4: stop a REAL pass after the k-th git command, for EVERY k of the pass (a push and a merge pass): the remote never goes back or sideways, nothing of the
         #      workstation is lost, no conflict mark is left, and the next pass finishes (an exception of git() swallowed by data_sync would show here as a destructive step after the stop)
         def build(kind, tag):
@@ -9661,6 +9661,11 @@ def k3213(c):
             if kind == 'merge':      # the remote moved on (A sends another file) while B has a local file of its own
                 put(wa, 'z~1.json', {'updated_at': '2026-10-29T11:00:00Z', 'v': 'A'})
                 assert DS.run(wa, 'AAA')['ok']
+            if kind == 'refused':      # both sides changed the same file: a merge in conflict that the pass refuses and cancels (merge --abort)
+                put(wa, 'x~1.json', {'updated_at': '2026-10-29T11:00:00Z', 'v': 'A'})
+                assert DS.run(wa, 'AAA')['ok']
+                put(wb, 'x~1.json', {'updated_at': '2026-10-29T12:00:00Z', 'v': 'B'})
+                return rem, wb
             put(wb, 'y~1.json', {'updated_at': '2026-10-29T12:00:00Z', 'v': 'B'})
             return rem, wb
 
@@ -9673,7 +9678,8 @@ def k3213(c):
             rem, wb = build(kind, kind + '-n')
             with mock.patch.object(DS, 'git', counting):
                 full = DS.run(wb, 'BBB')
-            c.ok(full['ok'], _json.dumps(full, ensure_ascii=False)[:200], f'sweep {kind}: the pass without a stop works', what=f'sweep {kind} full')
+            c.ok(full['ok'] != (kind == 'refused'), _json.dumps(full, ensure_ascii=False)[:200], f'sweep {kind}: the pass without a stop ' + ('refuses the conflict' if kind == 'refused' else 'works'), what=f'sweep {kind} full')
+            fname = 'x~1.json' if kind == 'refused' else 'y~1.json'
             total, bad = len(counted), []
             for k in range(1, total):
                 rem, wb = build(kind, f'{kind}-{k}')
@@ -9689,7 +9695,7 @@ def k3213(c):
                     r = DS.run(wb, 'BBB')
                 DS.STOPPING.clear()
                 new = g(rem, 'rev-parse', 'main')[1]
-                texts = [open(os.path.join(wb, 'cr', 'ABC', n), encoding='utf-8').read() for n in ('y~1.json',) if os.path.exists(os.path.join(wb, 'cr', 'ABC', n))]
+                texts = [open(os.path.join(wb, 'cr', 'ABC', n), encoding='utf-8').read() for n in (fname,) if os.path.exists(os.path.join(wb, 'cr', 'ABC', n))]
                 marks = any(('<<<<<<<' in t or '>>>>>>>' in t) for t in texts)
                 problems = []
                 if r['ok'] and len(seen) > k:
@@ -9698,14 +9704,20 @@ def k3213(c):
                     problems.append('the remote did not stay a descendant')
                 if not texts or '"v": "B"' not in texts[0] or marks:
                     problems.append('the file of the workstation is lost or marked')
+                if os.path.exists(os.path.join(wb, '.git', 'MERGE_HEAD')):
+                    problems.append('data/ is left in a merge')
                 nxt = DS.run(wb, 'BBB')
-                if not nxt['ok'] or g(rem, 'show', 'main:cr/ABC/y~1.json')[0] != 0:
+                if kind == 'refused':
+                    if nxt['ok'] or 'refusé' not in nxt['message'] or os.path.exists(os.path.join(wb, '.git', 'MERGE_HEAD')):
+                        problems.append('the next pass does not refuse as the first one did: ' + _json.dumps(nxt, ensure_ascii=False)[:120])
+                elif not nxt['ok'] or g(rem, 'show', 'main:cr/ABC/y~1.json')[0] != 0:
                     problems.append('the next pass does not finish: ' + _json.dumps(nxt, ensure_ascii=False)[:120])
                 if problems:
                     bad.append((k, counted[k - 1] if k <= len(counted) else '?', problems))
             c.ok(total >= 4 and not bad, [total, bad[:4]], f'sweep {kind}: a pass stopped after every k-th of its {total} git commands leaves the remote intact, the work of the workstation whole, and the next pass finishes', what=f'sweep {kind}')
         sweep('push')
         sweep('merge')
+        sweep('refused')
     finally:
         DS.STOPPING.clear()
         for p in procs:

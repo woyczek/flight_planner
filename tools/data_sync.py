@@ -229,7 +229,7 @@ def lit(env=None):
 _STATS = {'n': 0, 's': 0.0}      # les commandes git d'un passage de synchronisation : leur nombre et leur durée (res['timings'], SOG-0149)
 
 
-STOPPING = threading.Event()      # « Arrêter la suite » : posé, un passage de synchronisation ne lance plus AUCUNE commande git (la commande en cours finit) ; seul le fil d'un passage (run) est arrêté
+STOPPING = threading.Event()      # « Arrêter la suite » : posé, un passage de synchronisation ne lance plus aucune commande git, sauf `merge --abort` (la commande en cours finit) ; seul le fil d'un passage (run) est arrêté
 _PASS = threading.local()
 
 
@@ -241,7 +241,7 @@ def git(data, *args, env=None, check=False):
     """git -C data … ; rend (code, texte) : git réussi, sa sortie standard seule — ses avertissements (sortie d'erreur :
     « LF will be replaced by CRLF », …) vont au journal, jamais lus comme un chemin ou une valeur ; git en échec, sortie et
     erreurs (le message rendu à la page)."""
-    if STOPPING.is_set() and getattr(_PASS, 'on', False):
+    if STOPPING.is_set() and getattr(_PASS, 'on', False) and args != ('merge', '--abort'):      # la seule commande qui part encore : l'annulation d'une fusion (data/ ne reste pas en fusion ni marqué de conflits), courte, dans un fil que l'arrêt attend
         raise Stopping('la suite s’arrête')
     t0 = time.monotonic()
     try:
@@ -900,7 +900,7 @@ def settle(data):
 def _abort(data):
     """Passage en échec : la fusion commencée est annulée (jamais de dépôt laissé à moitié fusionné) ; rend '' ou ce qui
     reste à dire."""
-    if STOPPING.is_set() or not os.path.exists(os.path.join(data, '.git', 'MERGE_HEAD')):      # la suite s'arrête : aucune commande de plus, le passage suivant (settle) annule la fusion
+    if not os.path.exists(os.path.join(data, '.git', 'MERGE_HEAD')):
         return ''
     code, out = git(data, 'merge', '--abort')
     return '' if code == 0 else f' Fusion impossible à annuler : {out[-200:]}'

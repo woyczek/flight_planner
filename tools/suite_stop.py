@@ -100,7 +100,7 @@ def stop(h, body, say, hard_exit=None, delay=DELAY_S, grace=GRACE_S, bound=BOUND
         say('  Repère d’arrêt non écrit : une relance trop tôt peut précéder la fin de l’arrêt.')      # jamais un refus du geste : la limite est dite
     h._json({'ok': True})
     say(f'  Arrêt demandé par la page ({time.strftime("%H:%M")}).')
-    threading.Thread(target=_down, args=(server, SERVER['jobs'], delay, bound, grace, hard_exit or os._exit, settle or suite_stop_jobs.settle),
+    threading.Thread(target=_down, args=(server, SERVER['jobs'], delay, bound, grace, hard_exit or os._exit, settle or suite_stop_jobs.settle, say),
                      daemon=True, name='suite-stop').start()
     return None
 
@@ -116,7 +116,7 @@ def _stop_all(server, jobs):
             suite_stop_jobs.bounded(srv.shutdown, 2)
 
 
-def _down(server, jobs, delay, bound, grace, hard_exit, settle):
+def _down(server, jobs, delay, bound, grace, hard_exit, settle, say=lambda text: None):
     """L'arrêt : la sortie de force est armée EN PREMIER, puis plus aucun départ, puis tous les serveurs cessent d'écouter, puis les travaux sont réglés (une synchronisation en cours est attendue
     jusqu'à sa propre borne, et la sortie de force, le repère et l'attente de main() la suivent) ; main() (finish) sort ensuite. Rien de ce qui précède ne peut empêcher la sortie de force, ni main() de sortir."""
     def forced(code):
@@ -138,7 +138,8 @@ def _down(server, jobs, delay, bound, grace, hard_exit, settle):
             longer.daemon = True
             longer.start()
             timer.cancel()
-            mark(SERVER['root'], time.time() + suite_stop_jobs.SYNC_BOUND_S + grace, 'sync')
+            if not mark(SERVER['root'], time.time() + suite_stop_jobs.SYNC_BOUND_S + grace, 'sync'):      # le premier repère (court) reste : dire la limite, jamais un refus
+                say('  Repère d’arrêt non réécrit : une relance trop tôt peut précéder la fin de la synchronisation.')
         try:
             settle(jobs(), time.monotonic() + bound, time.monotonic() + suite_stop_jobs.SYNC_BOUND_S if long else None)
         except Exception:
