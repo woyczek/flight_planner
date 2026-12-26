@@ -82,3 +82,14 @@ au calcul) ; le curseur d'emport s'arrête à la capacité ; un repère marque l
 Écran large (`?w=510`, la largeur de la colonne de Carburant à côté de la Carte) : dès 440 px de colonne, un curseur par ligne — nom, piste,
 valeur — et sa phrase dessous. Le maximum des passagers se dit « 82 au plus » (la charge que la masse sans carburant permet) : aucune
 fiche ne donne un nombre de sièges.
+
+---
+
+# Maquette : les SIGMET dans le profil vertical
+
+**Adresse ouvrable** : `/modules/fuel/maquette/sigmet_coupe.html`. Vol et SIGMET inventés. Validée par l'utilisateur (« Oui, validée »).
+L'utilisateur, 23 déc. 2026 : « le sigmet s'applique-t-il également sur une zone verticale ? il faut le voir dans le profil vertical »,
+puis « (y compris meteo) » : les deux coupes de la Carte, celle du vol et celle de la météo. Une bande par SIGMET de sa base à son sommet
+sur la distance où la route est dans sa zone (hachurée : traversé au niveau et à l'heure ; pointillée : proche), la trajectoire épaissie
+en rouge dedans, le curseur lit le SIGMET. La coupe est à la Carte (un autre écrivain) : Carburant publie les données (`bandsOf` de
+`sigmet_route.js`), le dessin est un lot de la Carte.

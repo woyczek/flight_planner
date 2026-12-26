@@ -20113,6 +20113,203 @@ def f462(c):
             timeout=15000, what='the source line under the wind fields says the winds are read at the hour of passage')
 
 
+# ---------------------------------------------------------------- the SIGMET of the flight (modules/fuel/sigmet_route.js, SPEC 11 bis, F463-F466)
+@case('F463', 'SIGMET of the flight (pure bench): crossed at level and hour = on, 3,000 ft above = near, ended 3 h before = ignored, no area = undrawn, a 400 NM leg is cut',
+      'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (23 Dec 2026): a SIGMET concerns the flight when a piece (at most 120 NM) of a leg crosses its area, the altitude of the profile there is '
+      'within its levels (a null bound does not bound) and the hour of passage is in its validity with a margin of 30 min; near: altitude out by less than 4,000 ft, or '
+      'hour out by less than 2 h; without area: undrawn, listed apart; the entry and exit distances are within 5 NM of the hand computation. Red before: '
+      'sigmet_route.js does not exist')
+def f463(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const R = await import('/modules/fuel/sigmet_route.js?v=0'), S = await import('/frame/lib/sigmet.js?v=0');
+      const T0 = 1800000000, H = 3600;
+      const ring = (la0, la1, lo0, lo1) => [{ lat: la0, lon: lo0 }, { lat: la0, lon: lo1 }, { lat: la1, lon: lo1 }, { lat: la1, lon: lo0 }];
+      const mk = (id, hazard, from, to, base, top, coords) => ({ icaoId: 'ZZZF', firId: 'ZZZF', firName: 'ZZZF ESSAI', seriesId: id, hazard, validTimeFrom: from,
+        validTimeTo: to, base, top, coords, rawSigmet: id });
+      const list = S.readIsigmets([mk('ON', 'TURB', T0, T0 + 6 * H, 30000, 40000, ring(44, 46, 6, 7)), mk('NEAR', 'ICE', T0, T0 + 6 * H, 38000, 45000, ring(44, 46, 8, 9)),
+        mk('OLD', 'TS', T0 - 8 * H, T0 - 3 * H, null, null, ring(44, 46, 10, 11)), mk('UNDR', 'TS', T0, T0 + 6 * H, null, null, null),
+        mk('WIDE', 'TS', T0, T0 + 6 * H, null, null, ring(44, 46, 5, 11.5))]);
+      // three legs along 45 N: 3 degrees (two pieces), 9.5 degrees (about 400 NM, four pieces), 1.5 degrees
+      const pts = [{ lat: 45, lon: 0, altFt: 0, when: T0 }, { lat: 45, lon: 3, altFt: 35000, when: T0 + 1500 }, { lat: 45, lon: 12.5, altFt: 35000, when: T0 + 5000 },
+        { lat: 45, lon: 14, altFt: 0, when: T0 + 6500 }];
+      const r = R.classify(list, pts), id = x => x.s.raw;
+      const nm = lon => 2 * 3440.065 * Math.asin(Math.cos(45 * Math.PI / 180) * Math.sin(lon * Math.PI / 360));
+      const w = r.items.find(x => id(x) === 'WIDE');
+      return { items: r.items.map(x => [id(x), x.cls, x.reason]), undrawn: r.undrawn.map(x => x.raw), wide: [w.fromNm, nm(5), w.toNm, nm(11.5)], margin: R.SIGMET_MARGIN_MIN,
+        late: R.classify(list.filter(x => x.raw === 'ON'), pts.map(p => ({ ...p, when: p.when + 7 * H }))).items.map(x => [x.cls, x.reason]),
+        us: [['LFXC', 'LFXD'], ['LFXC', 'KZZZ'], ['PAZZ'], ['LFXC', 'PHZZ'], ['TJZZ', null], ['LFXC', 'EGZZ', undefined]].map(ids => R.touchesUs(ids)),
+        due: [R.readDue(null, 5e6), R.readDue(0, 5e6), R.readDue(5e6 - 29 * 60000, 5e6), R.readDue(5e6 - 30 * 60000, 5e6)],
+        words: [['ts', 'EMBD', 'TS'], ['ts', 'OBSC', 'TS'], ['ts', 'FRQ', 'TSGR'], ['ts', 'ISOL', 'TS'], ['ts', 'OCNL', 'TS'], ['ts', 'SQL', 'TS'], ['turb', 'SEV', 'TURB'],
+          ['turb', 'MOD', 'TURB'], ['ice', 'SEV', 'ICE'], ['mtw', 'SEV', 'MTW'], ['turb', 'XYZ', 'TURB'], ['dust', '', 'DS'], ['ts', 'SEV', 'TS']].map(([cl, q, hz]) =>
+          [0, 1, 2, 3].map(i => R.phraseOf(row => row[i], { hazardClass: cl, hazard: hz, qualifier: q }))) };
+    }""")
+    c.eq(got['items'], [['WIDE', 'on', None], ['ON', 'on', None], ['NEAR', 'near', 'above']],
+         'crossed at level and hour: on; 3,000 ft above the flight: near (above your level); ended 3 h before the passage: not listed; sorted by entry distance', what='classes')
+    c.eq(got['undrawn'], ['UNDR'], 'a SIGMET without an area valid during the flight is undrawn, apart', what='undrawn')
+    c.ok(abs(got['wide'][0] - got['wide'][1]) < 5 and abs(got['wide'][2] - got['wide'][3]) < 5, str(got['wide']),
+         'across the 400 NM leg the cut into pieces finds the entry and the exit within 5 NM of the hand computation', what='cut')
+    c.eq(got['margin'], 30, 'the margin is 30 minutes', what='margin')
+    c.eq(got['late'], [['near', 'before']], 'a passage 7 h later (ended 1 h before, beyond the margin, under 2 h out): near, valid before your passage', what='hour near')
+    # the host rule (ergonomist, 23 Dec 2026): the American feed only when the flight touches the United States (K, PA, PH, TJ); a read at most every 30 min
+    c.eq(got['us'], [False, True, True, True, True, False], 'K, PA, PH or TJ at the departure, the arrival or the alternate: the American feed; LFXC, LFXD, EGZZ: not', what='us')
+    c.eq(got['due'], [True, True, False, True], 'no read yet: due; a read 29 min ago: not due; 30 min ago: due', what='30 min')
+    # the phrases of the closed table (agreed with the noun, never « sévère » or an invariable adjective), then a couple not in the table: the word and the raw code
+    W = got['words']
+    c.eq(W[0], ['Orages noyés dans la masse', 'Embedded thunderstorms', 'Eingelagerte Gewitter', 'Tormentas embebidas'], 'EMBD', what='EMBD')
+    c.eq([w[0] for w in W[1:6]], ['Orages obscurcis', 'Orages fréquents avec grêle', 'Orages isolés', 'Orages occasionnels', 'Ligne de grains'],
+         'OBSC, FRQ (the hazard TSGR says hail: « avec grêle »), ISOL, OCNL, SQL', what='ts')
+    c.eq([W[2][1], W[5][1]], ['Frequent thunderstorms with hail', 'Squall line'], 'English: frequent thunderstorms with hail, squall line', what='en')
+    c.eq([W[6][0], W[7][0], W[8][0], W[9][0]], ['Turbulence forte', 'Turbulence modérée', 'Givrage fort', 'Ondes orographiques fortes'], 'SEV and MOD agreed with the noun', what='agree')
+    c.eq([W[6][1], W[8][1], W[9][1]], ['Severe turbulence', 'Severe icing', 'Severe mountain waves'], 'English severe', what='severe')
+    c.eq([W[6][2], W[8][2]], ['Schwere Turbulenz', 'Schwere Vereisung'], 'German', what='de')
+    c.eq([W[6][3], W[8][3]], ['Turbulencia fuerte', 'Engelamiento fuerte'], 'Spanish', what='es')
+    c.eq([W[10][0], W[11][0], W[12][0]], ['Turbulence (XYZ)', 'Tempête de poussière ou de sable', 'Orages (SEV)'],
+         'a couple not in the table: the hazard word alone and the raw code in parentheses, never an invented adjective; the dust hazard in words', what='unknown')
+
+
+@case('F467', 'A PARTIAL SIGMET read never passes for « no SIGMET »: the missing family is said in an ordinary line and the sentence is not the green one', 'F',
+      tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (23 Dec 2026, the frame\'s contract): when one family answers and not the other, ctx.weather.sigmet returns the items read with '
+      '`missing: [\'airsigmet\']` or `[\'isigmet\']`, without throwing. The card says the missing family (« SIGMET des États-Unis non lus. ») in a warning line, and the '
+      'sentence « Aucun SIGMET sur la route… » is then the muted one, never the OK badge; a word outside the closed list is ignored. Red before: no `missingOf`')
+def f467(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const R = await import('/modules/fuel/sigmet_route.js?v=0');
+      const h = { tt: (row, v = {}) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m), esc: x => String(x), fold: () => '', distTxt: n => Math.round(n) + ' NM', ageHtml: () => '' };
+      const st = missing => ({ state: 'ok', res: { items: [], undrawn: [], noLevel: false }, n: 4, at: 1800000000000, nowMs: 1800000000000 + 60000, missing });
+      const card = m => { const d = document.createElement('div'); d.innerHTML = R.cardHtml(h, st(m));
+        return { miss: [...d.querySelectorAll('[data-sigmissing]')].map(x => x.textContent.trim()), warn: !!d.querySelector('[data-sigmissing].f-warn'),
+          fresh: d.querySelector('[data-signone]')?.dataset.fresh, badge: !!d.querySelector('[data-signone] .f-badge') }; };
+      return { whole: card([]), us: card(['airsigmet']), world: card(['isigmet']), odd: card(['zzz', 'airsigmet', 7]), of: R.missingOf(['zzz', 'isigmet', null]),
+        none: R.missingOf(undefined), lines: [0, 1, 2, 3].map(i => R.missingLines(row => row[i], ['airsigmet'])[0]) };
+    }""")
+    c.eq(got['whole'], {'miss': [], 'warn': False, 'fresh': 'ok', 'badge': True}, 'a whole read under 30 min old: no line, the green sentence', what='whole')
+    c.eq(got['us'], {'miss': ['SIGMET des États-Unis non lus.'], 'warn': True, 'fresh': 'old', 'badge': False},
+         'the American family missing: its line in the warning style, and « aucun SIGMET » is the muted sentence without the OK badge', what='us missing')
+    c.eq(got['world']['miss'], ['SIGMET internationaux non lus : seuls ceux des États-Unis le sont.'], 'the international family missing: its line', what='world missing')
+    c.eq(got['world']['badge'], False, 'never the OK badge on a partial read', what='world badge')
+    c.eq(got['odd']['miss'], ['SIGMET des États-Unis non lus.'], 'a word outside the closed list is ignored, never shown', what='closed list')
+    c.eq([got['of'], got['none']], [['isigmet'], []], 'missingOf keeps the closed list only; nothing given: nothing missing', what='missingOf')
+    c.eq(got['lines'], ['SIGMET des États-Unis non lus.', 'United States SIGMET not read.', 'SIGMET der USA nicht gelesen.', 'SIGMET de Estados Unidos no leídos.'],
+         'the line in the four languages (the Map says the same)', what='languages')
+
+
+@case('F468', 'SIGMET without a drawn area are sorted by the FIRs the route crosses when the caller gives them; an unknown or EMPTY list sorts nothing, so no '
+      'SIGMET disappears silently', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis: classify(..., { firs }) keeps of the SIGMET without a drawn area those whose FIR is one of the route\'s (aerodb.firsAlong), whatever the '
+      'case of their code, still under the hours and the levels of the flight; the fold then says « dans les FIR de la route » and « toute la FIR est à considérer ». Without '
+      'the list, or with an empty one (a route is always in a FIR: an empty answer is not « no FIR »), all those valid during the flight stay. Red before: an empty list hid them all')
+def f468(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const R = await import('/modules/fuel/sigmet_route.js?v=0');
+      const t = 1800000000, pts = [{ lat: 45, lon: 0, altFt: 0, when: t }, { lat: 45, lon: 2, altFt: 9000, when: t + 1800 }, { lat: 45, lon: 4, altFt: 0, when: t + 3600 }];
+      const u = (id, firId, o = {}) => ({ id, firId, fromS: t - 600, toS: t + 7200, baseFt: null, topFt: null, areas: [], ...o });
+      // a, c : la FIR de la route (c en minuscules) ; b : une autre FIR ; d : sans code ; e : hors des heures du vol ; f : au-dessus des niveaux du vol
+      const list = [u('a', 'ZZZF'), u('b', 'ZZZG'), u('c', 'zzzf'), u('d', null), u('e', 'ZZZF', { fromS: t + 90000, toS: t + 99000 }), u('f', 'ZZZF', { baseFt: 20000 })];
+      const h = { tt: (row, v = {}) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m), esc: x => String(x), distTxt: n => Math.round(n) + ' NM', ageHtml: () => '',
+        fold: o => o.attrs?.['data-sigundrawn'] ? '[' + o.title + '|' + o.body.match(/<p class="f-muted">(.*?)<\\/p>/)[1] + ']' : '' };
+      const of = opt => { const res = R.classify(list, pts, opt);
+        return { ids: res.undrawn.map(s => s.id).join(''), byFir: res.byFir,
+          fold: R.cardHtml(h, { state: 'ok', res, n: 6, at: t * 1000, nowMs: t * 1000 + 60000, missing: [] }).match(/\\[.*?\\]/)?.[0] ?? null }; };
+      return { none: of(undefined), one: of({ firs: ['ZZZF'] }), other: of({ firs: ['ZZZH'] }), empty: of({ firs: [] }) };
+    }""")
+    c.eq(got['none'], {'ids': 'abcd', 'byFir': False, 'fold': '[4 SIGMET sans zone tracée, valables pendant le vol|Zone non tracée : la FIR n’est pas comparée à la route.]'},
+         'no list: every SIGMET valid during the flight at its levels stays, and the fold says the FIR is not compared', what='no list')
+    c.eq(got['one'], {'ids': 'ac', 'byFir': True, 'fold': '[2 SIGMET sans zone tracée dans les FIR de la route|Zone non tracée : toute la FIR est à considérer.]'},
+         'the route\'s FIR given: its SIGMET only (whatever the case of the code), never the one outside the hours or above the levels', what='one FIR')
+    c.eq(got['other'], {'ids': '', 'byFir': True, 'fold': None}, 'another FIR: none kept, no fold', what='other FIR')
+    c.eq(got['empty'], got['none'], 'an EMPTY list is not « no FIR »: nothing is sorted, the four stay', what='empty list')
+
+
+@case('F487', 'An OVERFLIGHT of the United States counts for the American SIGMET family: touchesUs(ids, firs) is true on an American aerodrome OR an American FIR crossed; '
+      'FIRs unknown: the aerodromes alone, nothing guessed', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): `touchesUs(ids, firs)` of sigmet_route.js is the one test. Heads K, PA, PH, TJ, PG, TI (a starting value, not '
+      'checked against the feed\'s documentation). A route between two non-American aerodromes with a FIR K… crossed asks for airsigmet; LFXC → LFXD never; a route without '
+      'known FIR and without American aerodrome never. Red before: one argument, the aerodromes only')
+def f487(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { const R = await import('/modules/fuel/sigmet_route.js?v=0'), t = R.touchesUs;
+      return { over: t(['CZZZ', 'MMZZ', ''], ['CZZY', 'KZZZ', 'MMZX']), xc: [t(['LFXC', 'LFXD', '']), t(['LFXC', 'LFXD'], ['ZZZF', 'ZZZG'])],
+        unknown: [t(['CZZZ', 'MMZZ'], null), t(['CZZZ', 'MMZZ'], []), t(['CZZZ', 'MMZZ'], undefined), t(['CZZZ', 'MMZZ'], 'KZZZ')],
+        ad: [t(['LFXC', 'KZZZ']), t(['pazz']), t(['PHZZ']), t(['TJZZ']), t(['PGZZ']), t(['TIZZ'])], fir: [t([], ['pazz']), t(['LFXC'], ['PGZU'])],
+        not: [t(['EKZZ', 'PTZZ', 'TKZZ']), t(null), t([], ['EKZZ'])] } }""")
+    c.eq(got['over'], True, 'two non-American aerodromes and a FIR K… crossed: the American family is asked for', what='overflight')
+    c.eq(got['xc'], [False, False], 'LFXC → LFXD: never, FIRs known or not', what='LFXC LFXD')
+    c.eq(got['unknown'], [False, False, False, False], 'FIRs unknown (null, empty, absent, not a list) and no American aerodrome: never — nothing is guessed', what='unknown FIRs')
+    c.eq(got['ad'], [True] * 6, 'an American aerodrome: K, PA, PH, TJ, PG, TI at the head of the ident, whatever the case', what='aerodromes')
+    c.eq(got['fir'], [True, True], 'an American FIR alone is enough', what='FIR')
+    c.eq(got['not'], [False, False, False], 'K, PA… elsewhere than at the head: not American', what='not American')
+
+
+@case('F488', 'The SIGMET horizon: asked only when the departure is within SIGMET_HORIZON_H hours; beyond, or once the arrival has passed, a neutral state in '
+      'ordinary ink — never the green sentence', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): `sigmetWindow(depS, arrS, nowS)` of wx_hours.js says \'ok\', \'early\' (departure further than '
+      '`SIGMET_HORIZON_H` = 12 h: a SIGMET is valid 4 h, 6 h for ash and cyclones) or \'past\' (arrival passed). The switch: a departure at exactly the horizon is ok, one '
+      'second later early. The card then says « SIGMET : trop tôt pour ce vol. Ils se lisent dans les {h} heures avant le départ. » or « SIGMET : non lus, l’heure du vol est '
+      'passée. », without class (ordinary ink, no badge); the brief\'s own line « SIGMET : à lire dans les {h} heures avant le départ. ». Red before: no `sigmetWindow`')
+def f488(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const W = await import('/modules/fuel/wx_hours.js?v=0'), R = await import('/modules/fuel/sigmet_route.js?v=0');
+      const n = 1800000000, H = W.SIGMET_HORIZON_H * 3600, w = W.sigmetWindow;
+      const h = { tt: (row, v = {}) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m), esc: x => String(x), fold: () => '', distTxt: x => x, ageHtml: () => '' };
+      const card = state => { const d = document.createElement('div'); d.innerHTML = R.cardHtml(h, { state });
+        const p = d.querySelector('[data-sigstate]'); return [d.children.length, p?.dataset.sigstate, p?.className, p?.textContent, !!d.querySelector('.f-badge, [data-signone], .f-warn')]; };
+      return { h: W.SIGMET_HORIZON_H, far: w(n + 3 * 86400, n + 3 * 86400 + 3600, n), soon: w(n + 7200, n + 10800, n), at: w(n + H, n + H + 60, n), after: w(n + H + 1, n + H + 60, n),
+        flying: w(n - 600, n + 3000, n), past: w(n - 7200, n - 1, n), landing: w(n - 7200, n, n), early: card('early'), gone: card('past'),
+        brief: [0, 1, 2, 3].map(i => String(R.TX.briefEarly[i]).replace('{h}', W.SIGMET_HORIZON_H)) };
+    }""")
+    c.eq(got['h'], 12, 'the horizon: 12 hours (the starting value)', what='constant')
+    c.eq([got['far'], got['soon'], got['flying']], ['early', 'ok', 'ok'], 'a flight in three days: early; in two hours, or already flying: ok', what='window')
+    c.eq([got['at'], got['after']], ['ok', 'early'], 'the exact switch: a departure at the horizon is ok, one second later early', what='switch')
+    c.eq([got['past'], got['landing']], ['past', 'ok'], 'the arrival passed: past; arriving now: still ok', what='past')
+    c.eq(got['early'], [1, 'early', '', 'SIGMET\u202f: trop tôt pour ce vol. Ils se lisent dans les 12 heures avant le départ.', False],
+         'too early: one sentence in ordinary ink ({h} from the constant), no badge, no sentence of absence, no warning', what='card early')
+    c.eq(got['gone'], [1, 'past', '', 'SIGMET\u202f: non lus, l’heure du vol est passée.', False], 'flight passed: its sentence in ordinary ink', what='card past')
+    c.eq(got['brief'][0], 'SIGMET\u202f: à lire dans les 12 heures avant le départ.', 'the brief\'s own line', what='brief line')
+    c.ok(all('12' in x for x in got['brief']), str(got['brief']), 'the four languages carry the figure of the constant', what='languages')
+
+
+@case('F493', 'A flight that touches the United States without their SIGMET read never shows the green sentence: « SIGMET des États-Unis : pas encore lus pour cette '
+      'route. » replaces it, or is added to the SIGMET listed', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): `usUnread` (the route touches the United States, their family was not asked for: route changed, FIRs come '
+      'after the bound) — one line in ordinary ink, without notification; it REPLACES the sentence of absence when no SIGMET is listed and is ADDED when some are. Red '
+      'before: no `usUnread`, the green sentence')
+def f493(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const R = await import('/modules/fuel/sigmet_route.js?v=0'), S = await import('/frame/lib/sigmet.js'), t = 1800000000;
+      const h = { tt: (row, v = {}) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m), esc: x => String(x), fold: () => '', distTxt: n => Math.round(n) + ' NM', ageHtml: () => '' };
+      const ring = [{ lat: 40, lon: -6 }, { lat: 40, lon: 9 }, { lat: 51, lon: 9 }, { lat: 51, lon: -6 }];
+      const items = S.readIsigmets([{ icaoId: 'ZZZF', firId: 'ZZZF', firName: 'ZZZF ESSAI', seriesId: '1', hazard: 'TURB', qualifier: 'SEV', validTimeFrom: t - 3600,
+        validTimeTo: t + 86400, base: null, top: null, coords: ring, rawSigmet: 'WSZZ31 ZZZF ESSAI' }]);
+      const pts = [{ lat: 45, lon: 0, altFt: 0, when: t }, { lat: 45, lon: 2, altFt: 9000, when: t + 1800 }, { lat: 45, lon: 4, altFt: 0, when: t + 3600 }];
+      const card = (list, usUnread, missing = []) => { const d = document.createElement('div');
+        d.innerHTML = R.cardHtml(h, { state: 'ok', res: R.classify(list, pts), n: list.length, at: t * 1000, nowMs: t * 1000 + 60000, missing, usUnread });
+        const u = d.querySelector('[data-sigus]');
+        return { us: u ? [u.textContent, u.className] : null, none: !!d.querySelector('[data-signone]'), badge: !!d.querySelector('.f-badge'), items: d.querySelectorAll('[data-sigitem]').length,
+          miss: [...d.querySelectorAll('[data-sigmissing].f-warn')].map(x => x.textContent.trim()) }; };
+      const kinds = st => R.sigmetLines(h.tt, st).map(l => l.kind);
+      return { plain: card([], false), alone: card([], true), added: card(items, true), both: card(items, true, ['airsigmet']), words: R.TX.usUnread,
+        lines: [kinds({}), kinds({ usUnread: true }), kinds({ usUnread: true, missing: ['airsigmet'] }), kinds({ usUnread: true, missing: ['isigmet'] }), kinds({ missing: ['zzz'] })] };
+    }""")
+    c.eq(got['plain'], {'us': None, 'none': True, 'badge': True, 'items': 0, 'miss': []}, 'without the state: the green sentence, as before', what='plain')
+    c.eq(got['alone'], {'us': ['SIGMET des États-Unis\u202f: pas encore lus pour cette route.', ''], 'none': False, 'badge': False, 'items': 0, 'miss': []},
+         'no SIGMET listed: the line REPLACES the sentence of absence (no green, no muted sentence), in ordinary ink', what='replaces')
+    c.eq(got['added'], {'us': ['SIGMET des États-Unis\u202f: pas encore lus pour cette route.', ''], 'none': False, 'badge': False, 'items': 1, 'miss': []},
+         'a SIGMET listed: the line is ADDED', what='added')
+    c.eq(got['both'], {'us': None, 'none': False, 'badge': False, 'items': 1, 'miss': ['SIGMET des États-Unis non lus.']},
+         'two causes, two ways out, NEVER both lines: the family asked for and not answered shows the warning alone', what='never both')
+    c.eq(got['lines'], [[], ['usUnread'], ['missing'], ['missing', 'usUnread'], []],
+         'the one rule, `sigmetLines`, read by the card and by the brief: never the two American lines; the international family missing does not hide « pas encore lus »', what='one rule')
+    c.eq(got['words'][1:], ['US SIGMETs: not read yet for this route.', 'SIGMET der USA: für diese Route noch nicht gelesen.', 'SIGMET de Estados Unidos: aún no leídos para esta ruta.'],
+         'the three other languages', what='languages')
+
+
 # ---------------------------------------------------------------- the fuel lines that are only rules (modules/fuel/policy.js, 23 Dec 2026, F470-F479)
 # The pure rules are called in the page with an invented piston sheet (reserve flow 30 kg/h: 5 min of holding = 2.5 kg exactly) and an
 # invented jet sheet; every expectation is written here from the rule, never read from the texts file.

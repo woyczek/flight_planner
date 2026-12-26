@@ -17,7 +17,21 @@
 //     total), arrivée (son ETA), dégagement (l'ETA de l'arrivée + le temps du trajet de dégagement quand le devis le donne).
 //   utcDays(whens) → ['AAAA-MM-JJ'] les jours UTC que ces heures touchent (la couche météo lit un fichier par modèle, case et jour).
 //   hhmmZ(sec) → « 14:20Z ».
+//   SIGMET_HORIZON_H, sigmetWindow(depS, arrS, nowS) → 'ok' | 'early' | 'past' : le vol est-il dans l'horizon où un SIGMET en vigueur peut valoir.
 //   snapIsa(d), isaAtFrac(list, frac), legIsa(legs, distanceNm, list) → les tronçons du devis avec leur écart ISA de croisière.
+
+/** L'horizon des SIGMET, en heures avant le départ (ergonome, 24 déc. 2026). Valeur de départ, et sa raison : un SIGMET vaut 4 h, 6 h pour
+ *  les cendres volcaniques et les cyclones tropicaux, et peut être émis quelques heures avant son début ; au-delà de 12 h, presque rien de ce
+ *  qui est en vigueur maintenant ne vaudra encore au départ. */
+export const SIGMET_HORIZON_H = 12;
+
+/** Les SIGMET se demandent-ils pour ce vol : 'ok' (le départ est dans les SIGMET_HORIZON_H heures qui viennent, ou le vol est en cours),
+ *  'early' (le départ est plus loin : aucune requête, aucun verdict), 'past' (l'arrivée est déjà passée : aucune requête non plus).
+ *  Secondes UTC ; la bascule : un départ à exactement l'horizon est 'ok'. */
+export function sigmetWindow(depS, arrS, nowS, horizonH = SIGMET_HORIZON_H) {
+  if (Number.isFinite(arrS) && arrS < nowS) return 'past';
+  return Number.isFinite(depS) && depS > nowS + horizonH * 3600 ? 'early' : 'ok';
+}
 
 /** « 14:20Z » (UTC) d'un instant en secondes ; '' sans instant. */
 export const hhmmZ = sec => Number.isFinite(+sec) && sec !== null ? new Date(sec * 1000).toISOString().slice(11, 16) + 'Z' : '';
