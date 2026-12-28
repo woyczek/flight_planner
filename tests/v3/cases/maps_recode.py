@@ -25719,3 +25719,41 @@ def k3015(c):
     c.ok('Les données de France (métropole et outre-mer) ne sont pas encore sur ce poste.' in t['body'], str(t), 'for the rest: « Les données de France (métropole et outre-mer) ne sont pas encore sur ce poste. »', what='not yet here')
     c.shot(f'K3015_home_sheet_{c.width}.png')
     c.check_errors()
+
+
+# the floating notes of the base: their sentence and the label of their gesture ('' without)
+_K3007_NOTE = """() => [...document.querySelectorAll('#fNotes .f-note')].filter(n => /Base aéronautique|terrain habituel/.test(n.textContent))
+  .map(n => ({ text: n.querySelector('span').textContent.replace(/[\\s\\u202f\\u00a0]+/g, ' ').trim(), btn: n.querySelector('[data-act]')?.textContent.trim() || '' }))"""
+
+
+@case('K3007', 'A flight LFBO → LFBD, home aerodrome LFBO, a new workstation without a base: the floating note of the base says what the block of the notes says (baseAbsent({ home })) — '
+      'never « Indiquer mon terrain habituel » once the aerodrome is given; its gesture is the block\'s; a build running, the note says « Base aéronautique en construction… » without a gesture', 'D',
+      tags=('maps', 'aerodb'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule="The relay (27 Dec 2026, capture (c) of the empty-base lot): with a flight, modules/maps/screen.js baseNote asked the SHORT answer, baseAbsent() without { home }, and offered "
+           "« Indiquer mon terrain habituel » although LFBO is the home aerodrome — K3006 / K3008's rule for Fuel. The form of the floating note is unchanged, only its words and its gesture "
+           "are the true ones. K3006's fake launcher (an invented site); LFBO and LFBD of the delivered list (the ergonomist's exception)")
+def k3007(c):
+    from cases import fuel as F
+    if c.width < 1000:
+        c.page.set_viewport_size({'width': 390, 'height': 667})
+    st = F._k3006_launcher(c)
+    c.open('maps', docs=fdocs(_nf_flight(dep='LFBO', arr='LFBD')), flight=False, wait=False, identity={'home': 'LFBO'})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => window.__mp.S.route.points.length === 2 && !!document.querySelector('[data-module=maps] [data-nobase] [data-state]')", timeout=20000, what='the flight and the block of the base')
+    c.wait(1500)
+    got = c.js(_K3007_NOTE)
+    if c.width >= 1000:
+        c.eq(got, [], 'the notes are shown: no floating note', what='no note')
+        c.check_errors()
+        return
+    c.eq(got, [{'text': 'Base aéronautique pas encore construite sur ce poste.', 'btn': 'Mettre à jour ma base'}],
+         'the block\'s sentence and gesture, never « Indiquer mon terrain habituel » (red before: the short answer of AeroDB)', what='floating note')
+    # the pilot's tap on the gesture of the note: the build of the country starts, the note follows the block, without a gesture
+    c.page.locator('#fNotes .f-note [data-act]').click()
+    c.until("() => !!document.querySelector('[data-module=maps] [data-nobase] [data-state=\"building\"]')", timeout=10000, what='the build is running')
+    c.wait(1500)
+    upd = [p for p in st['posts'] if p.get('verb') == 'update' and p.get('set') == 'base' and not p.get('auto')]
+    c.eq(len(upd), 1, 'ONE build of the country, started by the gesture of the note', what='build')
+    c.eq(c.js(_K3007_NOTE), [{'text': 'Base aéronautique en construction…', 'btn': ''}], 'the note says the build, without a gesture', what='note while building')
+    c.check_errors()
