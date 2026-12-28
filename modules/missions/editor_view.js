@@ -160,6 +160,7 @@ import * as RG from './registry.js';
 import * as SV from './editor_skel_view.js'; // SOG-0664 : le squelette de « Créer une mission » (son groupe, sa note)
 import * as TR from './editor_trial.js';
 import * as IM from './editor_itin_move.js'; // les flèches de l'itinéraire (sorties de ce fichier le 23/12, cas I65)
+import * as TD from './editor_todo_view.js'; // D4 bloc 17 : « À compléter », sorti de ce fichier
 import * as TV from './editor_trial_view.js'; // D4 bloc 19 : le volet de l'essai des clés, sorti de ce fichier
 import * as TH from './editor_thumb.js'; // le dessin du croquis de l'aperçu (sorti de ce fichier le 05/12, cas I65)
 import {
@@ -171,8 +172,7 @@ import {
 import {
   EDTX,
   citedText,
-  removedText,
-  todoText
+  removedText
 } from './editor_texts.js';
 
 let REGISTRY, TX, allRows, coSelect, cut, draw, esc, famChoices, famHtml, famLetter, regLoad, subChoices, yamlFile, state;
@@ -1251,13 +1251,25 @@ const GESTES = {
 
   // l'essai des clés (editor_trial_view.js) : la carte montrée de nouveau, et la mission située par la base comme la carte la dessine
   mapShow: s => edMapShow(s),
-  located: (s, doc) => edLocated(s, doc)
+  located: (s, doc) => edLocated(s, doc),
+
+  // « À compléter » (editor_todo_view.js) : ce qui manque, calculé ici (les marques des étapes le lisent aussi), et où un point mène
+  todos: (e, doc) => edTodos(e, doc),
+  drawerTodo: (s, doc) => edDrawerTodo(s, doc),
+  names: () => edNames(),
+  places: e => edPlaces(e),
+  loadStep: e => edLoadStep(e),
+  sheetShow: s => edSheetShow(s),
+  anchorOff: () => {
+    ED_ANCHOR = null;
+  },
+  tx: () => TX
 };
 
 /** Les vues sorties de l'atelier, dans l'ordre où elles prennent la main : chacune dit le champ (KEY, data-k) et les gestes (DOES,
  *  data-do) qu'elle joue, et reçoit GESTES. edInput et edClick leur rendent la main avant leurs propres cas ; un bloc qui sort de ce
  *  fichier y prend sa ligne. */
-const VUES = [FV, SV, TV];
+const VUES = [FV, SV, TV, TD];
 
 /** La vue sortie qui joue la saisie de champ `k`, ou undefined. */
 function vueDuChamp(k) {
@@ -3523,97 +3535,6 @@ export function edAfter(s) {
   }
 }
 
-/** « À compléter » : les points à compléter, nommés (jamais bloquants) — la liste que le bouton du pied ouvre : ceux du départ, puis
- *  une ligne par tiroir (SOG-0445). */
-function edTodoHtml(s, doc) {
-  const names = edNames(),
-    todo = edTodos(s.ed, doc),
-    drawers = s.ed.veil ? [] : edDrawerTodo(s, doc), // SOG-0459 : rien d'un tiroir dans l'atelier voilé
-    go = text => `<button type="button" class="f-linkbtn ms-todogo" data-do="edtodogo">${esc(text)}</button>`, // lot 6 : le point mène à SA place
-    lines = [...todo.map(t => `<li data-todo="${t.key}">${go(`${todoWhere(s, names, t)} — ${lowerFirst(todoText(s.tt, t) || s.tt(TX[`todo_${t.key}`]))}`)}</li>`), ...drawers.map(t => `<li data-dtodo="${esc(t.name)}" data-dkey="${esc(t.key)}">${go(dashed(t.text))}</li>`)];
-  // lot 7a : 8 points ou moins, tous ; au-delà, les 7 premiers puis une rangée « Voir les n autres » (jamais « Voir 1 autre ») qui déplie le reste
-  const all = lines.length <= 8 || s.ed.todoAll,
-    more = all ? '' : `<li class="ms-todomore"><button type="button" class="ms-todofold" data-do="edtodomore" aria-expanded="false"><span aria-hidden="true">▸</span><span class="ms-todofoldtext">${esc(s.tt(EDTX.atTodoMore, { n: lines.length - 7 }))}</span></button></li>`;
-  return lines.length ? `<ul class="ms-lines">${(all ? lines : lines.slice(0, 7)).join('')}${more}</ul>` : `<p>${esc(s.tt(TX.edNothing))}</p>`;
-}
-
-/** Où mène un point de « À compléter » (lot 6) : { tab, step?, sel?, group?, line?, focus? } ; null si rien ne le dit. */
-function edTodoTarget(s, li) {
-  const e = s.ed,
-    doc = edDoc(e);
-  if (li.dataset.dtodo !== undefined) { // un tiroir : la ligne du tiroir, le groupe concerné, le champ quand il y en a un
-    const x = (MS.readMission(doc)?.drawers || []).find(d => String(d.rank) === li.dataset.dtodo),
-      key = li.dataset.dkey;
-    if (!x) return null;
-    return {
-      tab: 'itin',
-      sel: x.id,
-      group: ['noMessage', 'noBrief'].includes(key) ? 'texts' : 'key',
-      focus: {
-        noFallback: '[data-drawer] [data-f=fallback]',
-        noMessage: '[data-drawer] textarea[data-f=message]',
-        noBrief: '[data-drawer] textarea[data-f=brief]'
-      } [key] || ''
-    };
-  }
-  const t = edTodos(e, doc).find(x => x.key === li.dataset.todo);
-  if (!t) return null;
-  const end = k => ({
-    tab: 'itin',
-    line: `[data-atflow] [data-at="${k}"] [data-do=edplace]`,
-    focus: `[data-plform] input[data-k=ed${k}]`
-  });
-  if (t.key === 'dep' || t.key === 'origin') return end('dep'); // le Départ : sa ligne, son champ commun
-  if (t.key === 'arr' || t.key === 'destination') return end('arr');
-  if (t.key === 'unplaced') { // un lieu « à placer » : sa ligne, sa fiche
-    const i = edPlaces(e).findIndex(p => !['dep', 'arr'].includes(p.kind) && !p.poly && (p.lat === '' || p.lon === ''));
-    return i < 0 ? {
-      tab: 'itin'
-    } : {
-      tab: 'itin',
-      line: `[data-atflow] [data-do=edplace][data-i="${i}"]`,
-      focus: '[data-plform] input[data-f=lat]'
-    };
-  }
-  if (t.step === 'places') return {
-    tab: 'itin'
-  };
-  const own = {
-    title: 'input[data-k=edtitle]',
-    theatre: '[data-k=edth]',
-    aircraft: '[data-k=edac]'
-  } [t.key];
-  return {
-    tab: 'mission',
-    step: t.step,
-    focus: `[data-steps] [data-grp="${t.step}"] ${own || 'input, select, textarea, button:not([data-do=edstep])'}`
-  };
-}
-
-/** Le bouton « À compléter (n) » du pied : son compte (les points du départ et les tiroirs qui en ont), et sur un module large le
- *  premier point. */
-function edTodoBtnHtml(s, doc) {
-  const todo = edTodos(s.ed, doc),
-    drawers = s.ed.veil ? [] : edDrawerTodo(s, doc),
-    count = todo.length + drawers.length,
-    label = esc(s.tt(EDTX.atTodo, {
-      n: count
-    }));
-  return `${count ? `<span class="ms-attodowarn">${label}</span>` : label}`;
-}
-
-/** Le texte d'un point après « — » : sans majuscule (« L'objet » aussi), sauf devant un code (« XTST » reste tel quel). */
-const lowerFirst = x => /^\p{Lu}['’]?\p{Ll}/u.test(x) ? x[0].toLowerCase() + x.slice(1) : x;
-
-/** « Tiroir 4 : clé sans heure de repli » → « Tiroir 4 — clé sans heure de repli » : la même forme « place — point » que les autres points (le texte source ne change pas). */
-const dashed = x => String(x).replace(/\s*:\s+/, ' — ');
-
-/** Où se complète un point de « À compléter » : le Cadre, l'étape ; le départ et l'arrivée se complètent dans LEUR LIGNE de l'itinéraire (lot 5 : ils ne sont plus des champs du Cadre) — le point la nomme. */
-const todoWhere = (s, names, t) => t.step === 'places' && !['origin', 'destination'].includes(t.key) ? s.tt(String(t.key).startsWith(
-    'uncited_') ? EDTX.atOut : EDTX.atItin) : t.key === 'origin' ? s.tt(EDTX.itNewDep) : t.key === 'destination' ? s.tt(EDTX.itNewArr) : s
-  .tt(names[t
-    .step]);
-
 /** Les tiroirs de la séance en lignes (editor_drawers.js) : celles déjà retouchées, sinon celles du fichier. */
 const edDrawers = e => e.drawers || DR.drawerRowsOf(e.base);
 
@@ -4132,8 +4053,8 @@ export function edHtml(s) {
     <h2 data-edhead>${esc([e.cadre.id || s.tt(TX.edNewTitle), e.cadre.title].filter(Boolean).join(' · '))}</h2>
     ${e.pending ? `<span class="f-badge ms-edpend" data-kind="warn" data-edpending>${esc(s.tt(TX.edPending))}</span>` : ''}
     <div class="ms-atgrid"><div class="ms-atmain">${edMapHtml(s, doc, run)}${edProfHtml(s)}</div><div class="ms-atside">${edTabsHtml(s)}${run ? TV.html(s, run) : ''}${edItinHtml(s, doc, run)}${edSheetHtml(s, doc)}</div></div>
-    ${ED.IDENT.stateHtml(s, doc)}<div class="ms-atfoot" data-f-foot><div class="f-card ms-attodo" data-edtodo${e.todoOpen ? '' : ' hidden'}>${e.lastTodo = edTodoHtml(s, doc)}</div>
-    <div class="ms-atbar"><button type="button" class="${ED.IDENT.saveClass(s, doc)}" data-do="edsave"${e.busy ? ' disabled' : ''}>${esc(s.tt(TX.edSave))}</button><button type="button" class="ms-edcancel" data-do="edcancel">${esc(s.tt(EDTX.dwWinClose))}</button><button type="button" class="ms-attodobtn" data-do="edtodo" data-edtodobtn aria-expanded="${!!e.todoOpen}">${edTodoBtnHtml(s, doc)}</button></div></div></div>`;
+    ${ED.IDENT.stateHtml(s, doc)}<div class="ms-atfoot" data-f-foot><div class="f-card ms-attodo" data-edtodo${e.todoOpen ? '' : ' hidden'}>${e.lastTodo = TD.html(s, doc, GESTES)}</div>
+    <div class="ms-atbar"><button type="button" class="${ED.IDENT.saveClass(s, doc)}" data-do="edsave"${e.busy ? ' disabled' : ''}>${esc(s.tt(TX.edSave))}</button><button type="button" class="ms-edcancel" data-do="edcancel">${esc(s.tt(EDTX.dwWinClose))}</button><button type="button" class="ms-attodobtn" data-do="edtodo" data-edtodobtn aria-expanded="${!!e.todoOpen}">${TD.btnHtml(s, doc, GESTES)}</button></div></div></div>`;
 }
 
 /** Une saisie de l'éditeur : un texte met à jour l'aperçu, les pastilles et l'en-tête seuls (le champ garde son curseur) ; une liste
@@ -4412,8 +4333,8 @@ function edRefresh(s, ev = null) {
     todo = q('[data-edtodo]'),
     btn = q('[data-edtodobtn]'),
     run = TV.run(s, doc, GESTES),
-    list = edTodoHtml(s, doc),
-    label = edTodoBtnHtml(s, doc);
+    list = TD.html(s, doc, GESTES),
+    label = TD.btnHtml(s, doc, GESTES);
   edSrcPaint(s); // SOG-0506 : la fiche ouverte dit si son lieu est verrouillé par la base
   // la règle de l'utilisateur (24 déc.) : un champ n'agit jamais à la touche — le croquis, la carte et le profil se dessinent à la sortie
   // du champ (change) ou au choix dans une liste, jamais pendant la frappe
@@ -4803,70 +4724,6 @@ export function edClick(s, b) {
         r.route = r.route.filter((_, i) => i !== n);
       }
       return draw(s);
-    }
-    case 'edtodo':
-      s.ed.todoOpen = !s.ed.todoOpen;
-      if (!s.ed.todoOpen) s.ed.todoAll = false; // refermée, la liste reprend sa forme courte
-      return draw(s);
-    case 'edtodomore': { // lot 7a : « Voir les n autres » déplie le reste dans le même panneau, puis disparaît ; le focus va au premier point déplié
-      s.ed.todoAll = true;
-      draw(s);
-      const first = s.el.querySelector('[data-edtodo] .ms-lines > li:nth-child(8) .ms-todogo');
-      first?.focus({
-        preventScroll: true
-      });
-      return first?.scrollIntoView?.({
-        block: 'nearest'
-      });
-    }
-    case 'edtodogo': { // lot 6 : un point de « À compléter » mène à SA place — l'onglet, la ligne ou le groupe, le champ en main ; la liste se ferme
-      const e = s.ed,
-        li = b.closest('[data-todo], [data-dtodo]'),
-        to = li ? edTodoTarget(s, li) : null;
-      ED_ANCHOR = null;
-      e.todoOpen = false;
-      if (!to) return draw(s);
-      e.tab = to.tab;
-      if (to.step) {
-        e.step = to.step;
-        edLoadStep(e);
-      }
-      if (to.sel) { // la fiche d'un tiroir, son groupe ouvert
-        Object.assign(e, {
-          sel: to.sel,
-          placeEdit: -1,
-          mapSel: -1,
-          itAt: '',
-          drawerAsk: '',
-          kinds: '',
-          dopen: {
-            [to.group]: true
-          }
-        });
-      } else if (to.line) { // la ligne d'un lieu (le Départ, l'Arrivée, un lieu à placer), sa fiche ouverte
-        const lb = s.el.querySelector(to.line);
-        if (lb) Object.assign(e, {
-          placeEdit: +lb.dataset.i,
-          itAt: String(lb.dataset.at || '').slice(0, 60),
-          sel: 'start',
-          mapSel: +lb.dataset.i,
-          mapVertex: -1
-        });
-      }
-      draw(s);
-      const el = to.focus ? s.el.querySelector(to.focus) : null;
-      if (el) { // le champ en main, UN seul défilement (preventScroll puis scrollIntoView sous la rangée collante)
-        el.focus({
-          preventScroll: true
-        });
-        el.scrollIntoView({
-          block: 'center'
-        });
-      } else if (to.sel) edSheetShow(s);
-      else s.el.querySelector('[data-plform]')?.scrollIntoView?.({
-        block: 'center'
-      });
-      return;
     }
     case 'edtab': { // un onglet : sur place, rien n'est perdu (les sections restent dans la page, la carte reprend sa taille)
       const k = ['itin', 'map', 'mission'].includes(b.dataset.tab) ? b.dataset.tab : 'itin';

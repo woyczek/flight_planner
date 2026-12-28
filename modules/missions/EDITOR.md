@@ -438,6 +438,8 @@ by what, and a log of facts. Nothing is written in the mission. Not yet imported
 - **The files** (D4, 26 Dec): `editor_trial.js` computes; `editor_trial_view.js` is the panel — its fields (`data-k="edtr"`) and its five
   gestures (`edtrial`, `edtrialoff`, `edtrreset`, `edtrput`, `edtrhand`), handed back by the chain of the workshop (`VUES`) with `GESTES`
   as `h`; `edLocated` (the mission placed by the base) stays in `editor_view.js`, shared with the map.
+- **« À compléter »** (D4, 26 Dec): the list and its three gestures (`edtodo`, `edtodomore`, `edtodogo`) are in `editor_todo_view.js`;
+  what is missing (`edTodos`, `edDrawerTodo`) is still computed in `editor_view.js`, since the marks of the steps read it too.
 - **Not done**: « Placer l'avion ici » by a touch on the map and the drawing of the zone and of the object during the trial (they come
   with the map of P2, SOG-0446); a wind, a climb, a target that moves (P5).
 
