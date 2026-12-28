@@ -10208,38 +10208,31 @@ console.log(JSON.stringify({
     c.eq(o['escaped']['body'], '<div class="d-ways d-zact" data-ways="a&quot;b" data-ways-drawn="choose"><button type="button" data-way="choose">&lt;b&gt;</button></div>', 'the source and the label are escaped', what='escaped')
 
 
-@case('K3221', 'Données: the line of ways is DRAWN from ways.js in ways_line.js with no word of its own (« Télécharger », « Prendre le fichier téléchargé », « Choisir le fichier… », « Livré avec la suite. » are the words of the screen), the new words are in four languages, and the two words that frame/aerodb already carries (the publisher page, the missing file of Downloads) are the same in TX.ways',
+@case('K3221', 'Données: the line of ways is DRAWN from ways.js in ways_line.js with no word of its own (« Télécharger », « Prendre le fichier téléchargé », « Choisir le fichier… », « Livré avec la suite. » are the words of the screen), the new words are in four languages, and the two words that frame/aerodb already carries (the publisher page, the missing file of Downloads) are READ from aerodb.words() (frame/aerodb/words.js), never copied',
       'K', tags=('data',), static=True,
       rule='The ergonomist, 26 Dec 2026: every existing word is READ at its source or comes out in a common file that both read, never a copy; the new words of way 1 are « Le lanceur le télécharge seul. » / « À télécharger vous-même. » (four languages); the maquette modules/data/maquette/quatre_voies.html is the screen of the open source at 390. Red before: no renderer, no words')
 def k3221(c):
     rd = lambda *p: c.root.joinpath(*p).read_text(encoding='utf-8')
-    line, texts, meta, absent, heli = rd('modules', 'data', 'ways_line.js'), rd('modules', 'data', 'texts.js'), rd('modules', 'data', 'meta.js'), rd('frame', 'aerodb', 'base_absent.js'), rd('frame', 'aerodb', 'heli_block.js')
+    line, texts, meta, mod = rd('modules', 'data', 'ways_line.js'), rd('modules', 'data', 'texts.js'), rd('modules', 'data', 'meta.js'), rd('modules', 'data', 'module.js')
     c.ok("'ways_line.js'" in meta, '', 'ways_line.js is one of the files of the module (meta.files)', what='meta')
     c.eq(sorted(re.findall(r"from\s+'([^']+)'", line)), ['../../frame/lib/fold.js', './planches_texts.js', './state.js', './texts.js', './ways.js'], 'ways_line.js imports the fold of the suite, the words, the state and the table', what='imports')
     c.ok('fold({' in line and "cls: 'd-wf'" in line and "sumCls: 'd-srch'" in line, '', 'the fold is the one of the suite (frame/lib/fold.js, class d-wf), its summary is the header of the source (d-srch), never a hand-written <details>', what='fold')
     c.ok('<details' not in re.sub(r'/\*.*?\*/|//[^\n]*', '', line, flags=re.S), '', 'no hand-written <details>', what='no details')
     for word in ('Télécharger', 'Prendre le fichier', 'Choisir le fichier', 'Livré avec la suite', 'télécharge seul', 'À télécharger'):
         c.ok(word not in re.sub(r'/\*.*?\*/|//[^\n]*', '', line, flags=re.S), '', f'ways_line.js holds no copy of « {word} »', what=f'no {word}')
-    for key in ('TX.ways.autoOn', 'TX.ways.autoOff', 'TX.ways.page', 'TX.ways.noFile', 'TXP.deliveredWhy'):
+    for key in ('TX.ways.autoOn', 'TX.ways.autoOff', 'TXP.deliveredWhy', 'aerodbWords.handPage', 'aerodbWords.noFile'):
         c.ok(key in line, '', f'the word {key} is read, not written', what=key)
+    c.ok('TX.ways.page' not in line and 'TX.ways.noFile' not in line, '', 'the publisher page and the missing file are no longer read from TX.ways', what='no TX copy')
+    c.ok(re.search(r"setAerodbWords\(await ctx\.aerodb\?\.words\?\.\(\)", mod) is not None and re.search(r"import \{\s*setAerodbWords\s*\} from './ways_line\.js'", mod) is not None, '', 'the Données module resolves aerodb.words() at the mount, before it draws the line of the ways', what='mount')
+    c.ok((c.root / 'frame' / 'aerodb' / 'words.js').is_file(), '', 'frame/aerodb/words.js is the one place of the two words', what='words.js')
     m = re.search(r"\n  ways: \{(.*?)\n  \},\n", texts, re.S)
     c.ok(m is not None, '', 'TX.ways exists', what='TX.ways')
     body = m.group(1) if m else ''
     rows = {k: re.findall(r"'((?:[^'\\]|\\.)*)'", v) for k, v in re.findall(r"(\w+): \[(.*?)\]", body, re.S)}
-    c.eq(sorted(rows), ['autoOff', 'autoOn', 'noFile', 'page'], 'the four words of the ways', what='keys')
+    c.eq(sorted(rows), ['autoOff', 'autoOn'], 'the two words of way 1 only (the other two are AeroDB\'s)', what='keys')
     c.ok(all(len(v) == 4 for v in rows.values()), '', 'each word is in the four languages', what='four languages')
     c.eq(rows['autoOn'][0], 'Le lanceur le télécharge seul.', 'way 1, when it exists: the ergonomist\'s sentence', what='auto on')
     c.eq(rows['autoOff'][0], 'À télécharger vous-même.', 'way 1, when it does not: the ergonomist\'s sentence', what='auto off')
-    # the copies of frame/aerodb: the same four sentences (the screen and the blocks of the sheets must not drift)
-    for name, src in (('base_absent.js', absent), ('heli_block.js', heli)):
-        hp = re.search(r"handPage: \[(.*?)\]", src, re.S) or re.search(r"\bpage: \['Ouvrir la page(.*?)\]", src, re.S)
-        got = re.findall(r"'((?:[^'\\]|\\.)*)'", hp.group(0)) if hp else []
-        if name == 'heli_block.js' and got and not got[0].startswith('Ouvrir'):
-            got = ['Ouvrir la page' + got[0]] + got[1:]
-        c.eq(got, rows['page'], f'the word « page de l\'éditeur » of {name} is the one of TX.ways', what=f'page {name}')
-        nf = re.search(r"noFile: f => \[(.*?)\],?\n", src, re.S)
-        got_nf = [x.replace('${f}', '{f}') for x in re.findall(r"`((?:[^`\\]|\\.)*)`", nf.group(1))] if nf else []
-        c.eq(got_nf, rows['noFile'], f'the sentence of the missing file of {name} is the one of TX.ways', what=f'noFile {name}')
     c.ok(re.search(r"\n  download: \['Télécharger'", texts) is not None and re.search(r"\n  pickup: \['Prendre le fichier téléchargé'", texts) is not None and "choose: ['Choisir le fichier…'" in texts, '', 'the three buttons exist in the words of the screen', what='buttons')
     mq = c.root / 'modules' / 'data' / 'maquette' / 'quatre_voies.html'
     c.ok(mq.is_file() and 'details class="d-wf"' in mq.read_text(encoding='utf-8'), '', 'the maquette of the open source at 390 is there', what='maquette')

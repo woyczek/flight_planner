@@ -15,6 +15,9 @@ import {
   loadSourcesIndex
 } from './sources_index.js';
 import {
+  setAerodbWords
+} from './ways_line.js';
+import {
   TX
 } from './texts.js';
 import {
@@ -694,6 +697,9 @@ export async function mount(el, ctx) {
     need = viewLevel(view);
   if ((Number(ctx.level) || 1) < need) return lockedCard(el, ctx, need);
   if (view === 'planches') return mountCharts(el, ctx);
+  setAerodbWords(await ctx.aerodb?.words?.().catch(() =>
+    null
+  )); // les mots communs d'AeroDB (la page de l'éditeur, le fichier manquant de Téléchargements) : résolus avant de dessiner la ligne des voies
   await loadSourcesIndex
     (); // SOG-0743 : les sources à profil (dépôt en PDF, main, couverture) viennent de l'index généré, lu avant toute lecture du lanceur
   setState({

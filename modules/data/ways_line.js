@@ -29,17 +29,21 @@ import {
   waysParts
 } from './ways.js';
 
+// Les deux mots que frame/aerodb dit déjà (la page de l'éditeur, le fichier manquant de Téléchargements) y sont écrits UNE fois (words.js) : l'écran les lit de `aerodb.words()`, résolu au montage (module.js) et posé ici ; jamais de copie.
+let aerodbWords = null;
+/** Pose les mots d'AeroDB (`await aerodb.words()` : { handPage: [fr,en,de,es], noFile: f => [fr,en,de,es] }) ; null : ils ne sont pas là, la page de l'éditeur et la cause de la voie 3 ne se dessinent pas. */
+export const setAerodbWords = w => {
+  aerodbWords = w && Array.isArray(w.handPage) && typeof w.noFile === 'function' ? w : null;
+};
 /** Les mots de l'écran de la ligne des voies, dans la langue. */
 export const waysWords = () => ({
   autoOn: tt(TX.ways.autoOn),
   autoOff: tt(TX.ways.autoOff),
   delivered: tt(TXP.deliveredWhy),
-  page: tt(TX.ways.page)
+  page: aerodbWords ? tt(aerodbWords.handPage) : ''
 });
-/** La cause de la voie 3 éteinte (le fichier attendu manque dans Téléchargements) : la phrase de l'écran, à poser en `why` du geste. */
-export const noFileWhy = file => `<span class="f-muted" data-ways-why="no-file">${esc(tt(TX.ways.noFile, {
-  f: String(file ?? '').replace(/[\p{Cc}]/gu, ' ').slice(0, 80)
-}))}</span>`;
+/** La cause de la voie 3 éteinte (le fichier attendu manque dans Téléchargements) : la phrase de l'écran, à poser en `why` du geste ; '' sans les mots d'AeroDB. */
+export const noFileWhy = file => aerodbWords ? `<span class="f-muted" data-ways-why="no-file">${esc(tt(aerodbWords.noFile(String(file ?? '').replace(/[\p{Cc}]/gu, ' ').slice(0, 80))))}</span>` : '';
 /** Le titre du pli : le texte de la ligne du régime qui existe ; à défaut (aucune ligne de régime) la phrase de la voie 1 ; un livré garde « Livré avec la suite. » (+ la note). '' sans rien. */
 const titleOf = (regime, p, delivered) => delivered ? p.head : regime || p.head;
 /** L'en-tête de la source `sid` (voir plus haut). */
