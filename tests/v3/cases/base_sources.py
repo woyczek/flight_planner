@@ -10247,6 +10247,17 @@ def k3111(c):
             verdicts['lvnl_new.zip'] = {'source': 'lvnl', 'zone': 'xx', 'name': 'x.geojson', 'cycle': None}
             plan = BS.pickup(job(), BS.check_pickup({'zones': ['nl'], 'dry': True}), ctx)
             c.eq(([t['source'] for t in plan['taken']], [m['source'] for m in plan['missing']]), ([], ['lvnl']), 'a package that belongs to another zone: missing here, never taken', what='zone')
+            # a package under a name that the page cannot give back (an accent: check_pickup asks PICKUP_NAME, ASCII) is SAID with a closed code, never ignored, never offered in the plan, never sent to the page
+            verdicts['lvnl_new.zip'] = {'source': 'lvnl', 'zone': 'nl', 'name': 'x.geojson', 'cycle': None}
+            put('Paquet été.zip', b'PK\x03\x04acc!', 1_900_000_000)
+            put('Refus été.zip', b'PK\x03\x04ref!', 1_900_000_100)
+            verdicts['Paquet été.zip'] = {'source': 'albcontrol', 'zone': 'al', 'name': 'albcontrol_x.geojson', 'cycle': '2026-12-17'}
+            verdicts['Refus été.zip'] = BU.Refused('unrecognised', 'refus', BU.EXPECTED, code='bad-values', source='eans')
+            plan = BS.pickup(job(), BS.check_pickup({'zones': ['al', 'ee'], 'dry': True}), ctx)
+            c.eq((plan['taken'], sorted((f['source'], f['error'], 'zip' in f) for f in plan['failed'])), ([], [('albcontrol', 'rename-file', False), ('eans', 'bad-values', False)]), 'an accented name: the plan says `rename-file` (no name sent to the page), a refusal of the profile keeps its code and sends no name either, nothing is taken', what='accent')
+            c.ok(all(BS.PICKUP_NAME.match(t.get('zip') or 'x') for t in plan['taken']) and BS.check_pickup({'zones': ['al'], 'dry': False, 'zips': {'albcontrol': {'name': 'Paquet été.zip', 'size': 8}}}) is None, 'check', 'the page could not give that name back: check_pickup refuses it (that is why it is never offered)')
+            (dl / 'Paquet été.zip').unlink()
+            (dl / 'Refus été.zip').unlink()
             # twelve zips at most are judged, the newest ones
             for i in range(20):
                 put(f'many_{i:02d}.zip', b'PK\x03\x04' + bytes([i]), 1_800_000_000 + i)
@@ -10309,7 +10320,8 @@ def k3112(c):
         c.eq(BU._scoop_ono(['x', 'ZONE   DÉPARTEMENT  NOM  LATTITUDE  LONGITUDE'])['source'], 'scoop', 'the typo of the first edition is read through', what='typo')
         c.eq((BU._scoop_ono(['Ordre d’opérations national 2026', 'Some other table']), BU._scoop_ono([])), (None, None), 'a PDF without the header is not the order, whatever its name', what='no header')
         c.ok('scoop' in BU.EXPECTED and 'pelicandromes' in BU.EXPECTED, str(BU.EXPECTED), 'both are in the closed list of what this deposit takes')
-        # scoop/import reads Downloads: a copy staged in the folder of the files chosen, the PDF reader is given THAT copy
+        # scoop/import reads Downloads: the PLAN writes nothing (it shows name, size and hash, the counts come with the take); the take copies the file into the folder of the files chosen, where the PDF reader reads it
+        import hashlib
         seen = []
         real_read = SC.read_pdf
 
@@ -10317,30 +10329,62 @@ def k3112(c):
             seen.append(path)
             raise SC.Refused('pdf', message='stub')
         SC.read_pdf = read_pdf
+        upload = data / 'local' / 'upload'
         try:
             sfn, scheck = RJ.REGISTRY[('scoop', 'import')]
             sctx = {'data': str(data), 'downloads': lambda: [str(dl)]}
-            run = lambda: sfn(RJ.Job('scoop', 'import', {}), scheck({}), sctx)
+            run = lambda **a: sfn(RJ.Job('scoop', 'import', {}), scheck(a), sctx)
             r = run()
             c.eq((r['ok'], r['reason'], r['expected']), (False, 'no-file', 'ONO*.pdf'), 'nothing in either folder: no file', what='none')
-            (dl / 'ONO_FDF_2026.pdf').write_bytes(b'%PDF-1.4 order')
+            body = b'%PDF-1.4 order'
+            (dl / 'ONO_FDF_2026.pdf').write_bytes(body)
             os.utime(dl / 'ONO_FDF_2026.pdf', (1_900_000_000, 1_900_000_000))
-            (dl / 'ONO_notes.pdf').write_bytes(b'not a pdf at all')            # the right name, not a PDF: never staged
+            (dl / 'ONO_notes.pdf').write_bytes(b'not a pdf at all')            # the right name, not a PDF: passed over
             os.utime(dl / 'ONO_notes.pdf', (1_950_000_000, 1_950_000_000))
+            shown = {'name': 'ONO_FDF_2026.pdf', 'size': len(body), 'sha256': hashlib.sha256(body).hexdigest()}
             r = run()
-            staged = data / 'local' / 'upload' / 'ONO_FDF_2026.pdf'
-            c.eq((r['reason'], r['file']['name'], staged.read_bytes(), [Path(p) == staged for p in seen]), ('pdf', 'ONO_FDF_2026.pdf', b'%PDF-1.4 order', [True]), 'the newest PDF of Downloads is staged in data/local/upload/ and the reader is given the copy; the file that is not a PDF is not', what='staged')
-            c.ok(not (data / 'local' / 'upload' / 'ONO_notes.pdf').exists(), 'not staged', 'a file of the right name that is not a PDF is never copied')
-            c.ok(not any(n.startswith('.recv-') for n in os.listdir(data / 'local' / 'upload')), str(os.listdir(data / 'local' / 'upload')), 'no half copy is left behind')
+            c.eq((r['ok'], r['counted'], r['file'], r['sites'], seen), (True, False, shown, 0, []), 'the plan of a file of Downloads shows its name, size and hash; no count, the PDF reader is not asked', what='plan')
+            c.eq(sorted(os.listdir(upload)), ['pelicandromes_positions.yaml'], 'a plan writes NOTHING: the folder of the files chosen holds only what the first part put there (the YAML), no copy of the PDF', what='plan writes nothing')
+            r = run(dry=False, file=shown)
+            staged = upload / 'ONO_FDF_2026.pdf'
+            c.eq((r['reason'], staged.read_bytes(), [Path(p) == staged for p in seen]), ('pdf', body, [True]), 'the take copies the PDF into data/local/upload/ and gives the reader THAT copy; the file that is not a PDF is passed over', what='take')
+            c.ok(not (upload / 'ONO_notes.pdf').exists() and not any(n.startswith('.recv-') for n in os.listdir(upload)), str(os.listdir(upload)), 'a file of the right name that is not a PDF is never copied, no half copy is left')
             before = staged.stat().st_mtime_ns
             seen.clear()
-            run()
-            c.eq((staged.stat().st_mtime_ns, len(seen)), (before, 1), 'a second run does not copy it again (same size, same content)', what='idempotent')
+            run(dry=False, file=shown)
+            c.eq((staged.stat().st_mtime_ns, len(seen)), (before, 1), 'a second take does not copy it again (same size, same content)', what='idempotent')
+            # a file that is more than the ceiling is not copied, and nothing is left (the file grew since it was looked at)
+            real_max = SC.MAX_BYTES
+            (dl / 'ONO_big.pdf').write_bytes(b'%PDF-' + b'x' * 20)
+            os.utime(dl / 'ONO_big.pdf', (2_000_000_000, 2_000_000_000))
+            SC.MAX_BYTES = 10
+            try:
+                c.eq(SC._stage(str(dl / 'ONO_big.pdf'), str(upload)), '', 'a file over the ceiling is not copied', what='ceiling')
+                c.ok(not (upload / 'ONO_big.pdf').exists() and not any(n.startswith('.recv-') for n in os.listdir(upload)), str(os.listdir(upload)), 'and nothing is left behind')
+                real_usable = SC._usable
+                SC._usable = lambda p: True      # the file passed the first look, then grew: the copy itself is bounded
+                try:
+                    c.eq(SC._stage(str(dl / 'ONO_big.pdf'), str(upload)), '', 'a file that grows after the first look: the copy stops at the ceiling', what='grown')
+                finally:
+                    SC._usable = real_usable
+                (dl / 'ONO_big.pdf').write_bytes(b'%PDF-' + b'x' * (5 << 20))
+                SC.MAX_BYTES = 1 << 20
+                at_removal, real_remove, real_usable = [], os.remove, SC._usable
+                SC._usable = lambda p: True
+                os.remove = lambda p: (at_removal.append(os.path.getsize(p)), real_remove(p))[1]
+                try:
+                    SC._stage(str(dl / 'ONO_big.pdf'), str(upload))
+                finally:
+                    os.remove, SC._usable = real_remove, real_usable
+                c.ok(len(at_removal) == 1 and at_removal[0] <= (2 << 20), str(at_removal), 'the copy STOPS at the ceiling (it had written no more than one block over it when it was removed), it does not copy the whole file first')
+                c.ok(not (upload / 'ONO_big.pdf').exists() and not any(n.startswith('.recv-') for n in os.listdir(upload)), str(os.listdir(upload)), 'the half copy is removed')
+            finally:
+                SC.MAX_BYTES = real_max
+            (dl / 'ONO_big.pdf').unlink()
             (dl / 'ONO_notes.pdf').unlink()
-            os.utime(data / 'local' / 'upload' / 'ONO_FDF_2026.pdf', (2_100_000_000, 2_100_000_000))
+            os.utime(upload / 'ONO_FDF_2026.pdf', (2_100_000_000, 2_100_000_000))
             (dl / 'ONO_FDF_2026.pdf').write_bytes(b'%PDF-1.4 older')
-            seen.clear()
-            run()
-            c.eq((staged.read_bytes(), [Path(p) == staged for p in seen]), (b'%PDF-1.4 order', [True]), 'the more recent of the two folders is read (here the copy in the folder of the files chosen)', what='newest of two')
+            r = run()
+            c.eq((r['ok'], r['file']['name'], r.get('counted')), (False, 'ONO_FDF_2026.pdf', None), 'the more recent of the two folders is read (here the copy in the folder of the files chosen): the reader is asked, not a plan of Downloads', what='newest of two')
         finally:
             SC.read_pdf = real_read

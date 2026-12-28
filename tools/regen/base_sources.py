@@ -1094,7 +1094,7 @@ def _deposit_zips(dirs, limit):
                     except OSError:
                         continue
                     if 0 < st.st_size <= base_upload.MAX_BYTES:
-                        found.append((st.st_mtime, e.path))
+                        found.append((st.st_mtime, e.path))      # whatever its name: a package that the profile owns under a name the page cannot give back is said (`rename-file`), never ignored without a word
         except OSError:
             continue
     found.sort(key=lambda x: (-x[0], x[1]))
@@ -1134,7 +1134,7 @@ def _deposit_pickup(job, zones, dry, args, ctx, taken, missing, failed):
                 info = base_upload.recognise(path, base_upload.clean_hint(name), today=today, data=data)
             except base_upload.Refused as r:
                 if r.source in packages and r.source not in found and r.source not in refused:
-                    refused[r.source] = (name, r.code or r.reason)      # le profil de la source a reconnu ce paquet et son lecteur le refuse : dit, jamais pris
+                    refused[r.source] = (name if PICKUP_NAME.match(name) else '', r.code or r.reason)      # the name goes to the page only when it is one the page can give back      # le profil de la source a reconnu ce paquet et son lecteur le refuse : dit, jamais pris
                 continue
             except (OSError, ValueError, zipfile.BadZipFile, ImportError):
                 continue
@@ -1159,11 +1159,14 @@ def _deposit_pickup(job, zones, dry, args, ctx, taken, missing, failed):
             path = None      # le paquet est d'une autre zone que celle-ci
         if not path:
             if s in refused:
-                failed.append({'zone': z, 'source': s, 'error': refused[s][1], 'zip': refused[s][0]})
+                failed.append({'zone': z, 'source': s, 'error': refused[s][1], **({'zip': refused[s][0]} if refused[s][0] else {})})
             else:
                 missing.append({'zone': z, 'source': s, 'expected': '*.zip' if form == 'zip' else (pat.pattern if form == 'pdf' and pat else ''), 'form': 'package' if form == 'zip' else 'pdf'})
             continue
         name, size = os.path.basename(path), os.path.getsize(path)
+        if not PICKUP_NAME.match(name):      # the page gives the name back at the take (check_pickup: PICKUP_NAME, ASCII): a name it would refuse is said with a closed code, the pilot renames the file
+            failed.append({'zone': z, 'source': s, 'error': 'rename-file'})
+            continue
         if 'zips' in args and not dry:
             want = args['zips'].get(s)
             if not want:

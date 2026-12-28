@@ -207,15 +207,35 @@ def _candidates(folder, more=()):
     return sorted(found, key=lambda p: (-int(os.path.getmtime(p)), os.path.basename(p).lower(), p))
 
 
-def _stage(path, folder):
-    """A file of Downloads → the folder of the files the pilot CHOSE (the PDF reader of pdf_guard reads only there), under its own name, through a new file; the path of the copy, or '' when it is not a PDF of the right size or
-    cannot be copied. The copy is skipped when the file there is the same (size and content). Nothing of the file is read but its first bytes and its hash."""
-    name = os.path.basename(path)
+def _usable(path):
+    """A file of Downloads that can be taken: a PDF (its first bytes) of the right size. Reads five bytes."""
     try:
         size = os.path.getsize(path)
         with open(path, 'rb') as f:
-            if size < 1 or size > MAX_BYTES or f.read(5) != b'%PDF-':
-                return ''
+            return 0 < size <= MAX_BYTES and f.read(5) == b'%PDF-'
+    except OSError:
+        return False
+
+
+def _pick(folder, downloads):
+    """(the path, True when it is in Downloads): the most recent file of the folder of the files the pilot CHOSE and of Downloads that can be read; a file of Downloads that is not a PDF of the right size is passed over. ('', False) when none."""
+    for cand in _candidates(folder, downloads):
+        if os.path.dirname(os.path.abspath(cand)) == os.path.abspath(folder):
+            return cand, False
+        if _usable(cand):
+            return cand, True
+    return '', False
+
+
+def _stage(path, folder):
+    """A file of Downloads → the folder of the files the pilot CHOSE (the PDF reader of pdf_guard reads only there), under its own name, through a new file; the path of the copy, or '' when it is not a PDF of the right size or
+    cannot be copied. The copy is skipped when the file there is the same (size and content), and it never takes more than MAX_BYTES (a file that grows meanwhile is refused, the half copy removed). Only the take calls it:
+    a plan writes nothing."""
+    name = os.path.basename(path)
+    try:
+        size = os.path.getsize(path)
+        if not _usable(path):
+            return ''
         dest = os.path.join(folder, name)
         if os.path.islink(dest) or os.path.isdir(dest):
             return ''
@@ -223,10 +243,22 @@ def _stage(path, folder):
             return dest
         os.makedirs(folder, exist_ok=True)
         tmp = os.path.join(folder, f'.recv-{os.urandom(6).hex()}.part')
-        with open(path, 'rb') as src, open(tmp, 'xb') as out:
-            for block in iter(lambda: src.read(1 << 20), b''):
-                out.write(block)
-        os.replace(tmp, dest)
+        got = 0
+        try:
+            with open(path, 'rb') as src, open(tmp, 'xb') as out:
+                for block in iter(lambda: src.read(1 << 20), b''):
+                    got += len(block)
+                    if got > MAX_BYTES:      # the file grew since it was looked at: not copied
+                        break
+                    out.write(block)
+            if got > MAX_BYTES:
+                os.remove(tmp)
+                return ''
+            os.replace(tmp, dest)
+        except OSError:
+            if os.path.lexists(tmp):
+                os.remove(tmp)
+            raise
         return dest
     except OSError:
         return ''
@@ -255,16 +287,18 @@ def run(job, args, ctx):
         return {**empty, 'ok': False, 'reason': 'failed', 'message': 'a merge is pending in data/ (interrupted synchronisation): nothing written; "Synchronise" settles it'}
     folder = os.path.join(data, *FOLDER)
     downloads = list((ctx.get('downloads') or (lambda: []))())
-    path = ''
-    for cand in _candidates(folder, downloads):      # the most recent of the folder of the files the pilot CHOSE and of Downloads that can be read
-        if os.path.dirname(os.path.abspath(cand)) == os.path.abspath(folder):
-            path = cand
-        else:
-            path = _stage(cand, folder)      # a file of Downloads is read where the reader of PDF can read it: a copy in the folder of the files chosen (the plan stages it too: it is the pilot's file, in his own folder); one that is not a PDF is passed over
-        if path:
-            break
+    path, remote = _pick(folder, downloads)      # the most recent of the folder of the files the pilot CHOSE and of Downloads that can be read
     if not path:
         return {**empty, 'ok': False, 'reason': 'no-file', 'expected': 'ONO*.pdf'}
+    if remote:
+        if dry:      # a plan writes nothing: the file of Downloads is shown (name, size, hash), its counts come with the take (the PDF reader reads only the folder of the files chosen)
+            try:
+                return {**empty, 'ok': True, 'counted': False, 'file': {'name': os.path.basename(path), 'size': os.path.getsize(path), 'sha256': _digest(path)}}
+            except OSError:
+                return {**empty, 'ok': False, 'reason': 'failed'}
+        path = _stage(path, folder)      # the take reads it where the reader of PDF can: a copy in the folder of the files chosen (the pilot's own folder, never published)
+        if not path:
+            return {**empty, 'ok': False, 'reason': 'failed', 'message': 'the file of Downloads could not be copied'}
     name, size = os.path.basename(path), os.path.getsize(path)
     shown = {'name': name, 'size': size}
     job.step(name, 0, 1, 'fichier')
