@@ -67,6 +67,6 @@ export function waysHeader(sid, o = {}) {
     },
     sumCls: 'd-srch',
     head: inner('<i class="d-chev" aria-hidden="true"></i>'),
-    body
+    body: `<div class="d-wb">${body}</div>`
   });
 }
