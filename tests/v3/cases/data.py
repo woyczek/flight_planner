@@ -19601,7 +19601,7 @@ def k1735(c):
     if not node:
         c.ok(True, 'skipped', 'SKIPPED: Node is not here: base_absent.js was not run')
         return
-    script = 'globalThis.window = {}; globalThis.document = {};\n' + src('frame', 'aerodb', 'base_absent.js') + """
+    script = 'globalThis.window = {}; globalThis.document = {};\n' + src('frame', 'aerodb', 'words.js') + src('frame', 'aerodb', 'base_absent.js') + """
 window.AeroDB = { zoneBuilt: e => !!e?.cycles && typeof e.cycles === 'object' && !Array.isArray(e.cycles) && Object.keys(e.cycles).length > 0 }; // the real function is AeroDB.zoneBuilt (a zone is built when it has a cycle): the case gives the same rule
 const api = base => ({ publication: () => base ? Promise.resolve({ base }) : Promise.reject(new Error('unread')) });
 const here = { info: () => ({ lan: false }) }, f = window.AeroDBBaseAbsent;
@@ -19732,7 +19732,7 @@ def k1744(c):
     if not node:
         c.ok(True, 'skipped', 'SKIPPED: Node is not here: base_absent.js was not run')
         return
-    script = "globalThis.window = {}; globalThis.document = { currentScript: { src: 'https://site.example/v3/frame/aerodb/base_absent.js?v=0' } };\n" + src('frame', 'aerodb', 'base_absent.js') + """
+    script = "globalThis.window = {}; globalThis.document = { currentScript: { src: 'https://site.example/v3/frame/aerodb/base_absent.js?v=0' } };\n" + src('frame', 'aerodb', 'words.js') + src('frame', 'aerodb', 'base_absent.js') + """
 window.AeroDB = { zoneBuilt: e => !!e?.cycles && typeof e.cycles === 'object' && !Array.isArray(e.cycles) && Object.keys(e.cycles).length > 0 }; // the real function is AeroDB.zoneBuilt (a zone is built when it has a cycle): the case gives the same rule
 const api = (state, base, held) => ({ state: () => Promise.resolve({ state }), offline: { zones: () => Promise.resolve(held ? [{ id: 'fr', cachedKb: 1200 }, { id: 'be', cachedKb: 0 }] : [{ id: 'be', cachedKb: 0 }]) }, publication: () => base ? Promise.resolve({ base }) : Promise.reject(new Error('unread')) });
 const here = { info: () => ({ lan: false }) }, lan = { info: () => ({ lan: true }) }, f = window.AeroDBBaseAbsent;

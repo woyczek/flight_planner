@@ -32,14 +32,19 @@
   // dossier de ce script : registry.js et sheets.js y sont chargés au premier appel d'aircraft()
   const HERE = document.currentScript?.src || location.href;
   /** Script du dossier d'aerodb chargé une fois (global : nom qu'il définit) ; rien s'il l'est déjà. chart_pages.js lit les champs du lanceur avec chart_unread.js (K2122, K2123) : il ne se charge jamais sans lui, chargé avant. */
-  const loadOwn = (file, g) => window[g] ? Promise.resolve(window[g]) : Promise.resolve(file === 'chart_pages.js' && loadOwn(
-    'chart_unread.js', 'AeroDBChartUnread')).then(() => new Promise((ok, ko) => {
-    const sc = document.createElement('script');
-    sc.src = new URL(`${file}?v=0`, HERE).href;
-    sc.onload = () => ok(window[g]); // le module chargé (vacFound le lit : K2008)
-    sc.onerror = () => ko(new Error(`aerodb: ${file} not loaded`));
-    document.head.append(sc);
-  }));
+  const OWN_NEEDS = { // un module qui en lit un autre le trouve chargé : [fichier, global] du premier
+    'chart_pages.js': ['chart_unread.js', 'AeroDBChartUnread'],
+    'base_absent.js': ['words.js', 'AeroDBWords'],
+    'heli_block.js': ['words.js', 'AeroDBWords']
+  };
+  const loadOwn = (file, g) => window[g] ? Promise.resolve(window[g]) : Promise.resolve(OWN_NEEDS[file] && loadOwn(...OWN_NEEDS[file]))
+    .then(() => new Promise((ok, ko) => {
+      const sc = document.createElement('script');
+      sc.src = new URL(`${file}?v=0`, HERE).href;
+      sc.onload = () => ok(window[g]); // le module chargé (vacFound le lit : K2008)
+      sc.onerror = () => ko(new Error(`aerodb: ${file} not loaded`));
+      document.head.append(sc);
+    }));
   // contours des zones (zoneOutlines) : shared/carto/aero_zones_geo.js (Natural Earth 1:50 M, domaine public), chargé à la première demande, une fois pour toute la page (une promesse partagée par tous les services)
   let outlinesP = null;
   let packsP = null; // les paquets de pays (packs()), lus une fois ; null si le fichier ne s'est pas lu : le prochain appel réessaie
@@ -2924,6 +2929,8 @@
       heliportCode: h => api.heliports().then(x => x.codeOf(h)),
       /** Le bloc « code d'une hélistation » (heli_block.js ; la fiche le monte et n'écrit rien) : `await aerodb.heliportBlock(box, { heliport: { id, icao, name }, tt, esc, onCode })` → { state, dispose }. Sans code : la phrase, le lien de la
        *  page de l'éditeur, « Prendre le fichier téléchargé » (sur un poste avec son lanceur) ; avec un code (ou après la prise) : rien n'est dessiné, `onCode({ state, code })` est appelé. */
+      /** Les mots d'écran communs (words.js : `handPage`, `noFile(f)`, quatre langues) : `await aerodb.words()` → l'objet gelé ; le module Données le lit ici (jamais de copie). */
+      words: () => loadOwn('words.js', 'AeroDBWords'),
       heliportTake: () => loadOwn('heli_block.js', 'AeroDBHeliBlock').then(() => window.AeroDBHeliBlock.take(launcher)),
       heliportBlock: (box, opts) => loadOwn('heli_block.js', 'AeroDBHeliBlock').then(() => window.AeroDBHeliBlock(api, launcher, box,
         opts)),

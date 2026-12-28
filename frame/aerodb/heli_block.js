@@ -13,11 +13,11 @@
       'Kein Code für diesen Hubschrauberlandeplatz: seine Karte kann nicht gesucht werden. Die SIA-Liste der Hubschrauberlandeplätze kann den Code liefern.',
       'Sin código para este helipuerto: su carta no se puede buscar. La lista de helipuertos del SIA puede dar su código.'
     ],
-    page: ['Ouvrir la page de l’éditeur', 'Open the publisher’s page', 'Seite des Herausgebers öffnen', 'Abrir la página del editor'],
+    page: window.AeroDBWords.handPage, // les mots communs : words.js (une seule copie)
     pickup: ['Prendre le fichier téléchargé', 'Take the downloaded file', 'Heruntergeladene Datei übernehmen',
       'Tomar el archivo descargado'
     ],
-    noFile: f => [`Pas encore de fichier ${f} dans vos Téléchargements.`, `No file ${f} in your Downloads yet.`, `Noch keine Datei ${f} in Ihren Downloads.`, `Aún no hay un archivo ${f} en sus Descargas.`],
+    noFile: window.AeroDBWords.noFile,
     elsewhere: ['La liste se prend sur un poste avec le lanceur.', 'The list is taken on a computer with the launcher.',
       'Die Liste wird auf einem Rechner mit Starter übernommen.',
       'La lista se toma en un equipo con el lanzador.'

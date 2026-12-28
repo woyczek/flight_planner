@@ -36491,7 +36491,7 @@ def k2398(c):
     c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
     r = c.js("""async () => {
       const out = {};
-      await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/frame/aerodb/base_absent.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+      for (const f of ['words.js', 'base_absent.js']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/frame/aerodb/' + f; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
       const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'obstacles', 'airspaces'];
       const files = Object.fromEntries(kinds.map(k => [`sia/base/fr/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: 'meta', parserVersion: 25, data: {} }
         : k === 'aeroindex' ? { schema: 2, zone: 'fr', cycle: '2026-10-29', kind: k, data: { fields: ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'], rows: [] } }
@@ -37580,7 +37580,7 @@ def k2644(c):
     node = shutil.which('node')
     if not node:
         c.skip('node is not here')
-    src = (ROOT / 'frame' / 'aerodb' / 'base_absent.js').read_text(encoding='utf-8')
+    src = (ROOT / 'frame' / 'aerodb' / 'words.js').read_text(encoding='utf-8') + '\n' + (ROOT / 'frame' / 'aerodb' / 'base_absent.js').read_text(encoding='utf-8')      # the common words first (words.js)
     script = ("globalThis.window = {}; globalThis.document = { currentScript: { src: 'https://site.example/v3/frame/aerodb/base_absent.js?v=0' } };\n" + src +
               "\nconst api = { state: () => Promise.resolve({ state: 'noaccess' }), offline: { zones: () => Promise.resolve([]) }, publication: () => Promise.resolve(null) };"
               "\nwindow.AeroDBBaseAbsent(api, null).then(r => process.stdout.write(JSON.stringify(r)));")
@@ -40919,3 +40919,37 @@ const doc = (names, extra = {}) => ({ schema: 'basulm-hydro', version: 1, readAt
     c.ok(aero.count("loadOwn('delivered.js', 'AeroDBDelivered')") == 3, 'wired', 'aerodb.js loads delivered.js before the three readers', what='wired')
     shell = (c.root / 'frame' / 'sw.js').read_text(encoding='utf-8')
     c.eq([f for f in ('delivered.js', 'pelican.js', 'basulm.js', 'scoop.js') if f"'aerodb/{f}'" not in shell], [], 'the file and its three readers are kept at the installation (SHELL of sw.js): a device cut from the network before it opened the layer still reads it', what='offline')
+
+
+@case('K3113', 'The words that several blocks say the same way are written ONCE in frame/aerodb/words.js (« Ouvrir la page de l\u2019éditeur », « Pas encore de fichier {f} dans vos Téléchargements. », in four languages): base_absent.js and heli_block.js hold no copy and read them, aerodb.js loads words.js before either, the object is frozen and does nothing else',
+      'K', static=True, tags=('aerodb',),
+      rule="the ergonomist, 28 Dec 2026, from BUGS: « un petit script commun dans frame/aerodb/ … il supprime trois copies, dont deux qui existaient avant mon lot »")
+def k3113(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    d = c.root / 'frame' / 'aerodb'
+    code = lambda f: re.sub(r'//[^\n]*', '', (d / f).read_text(encoding='utf-8'))
+    for f in ('base_absent.js', 'heli_block.js'):
+        t = code(f)
+        c.ok('Open the publisher' not in t and 'in your Downloads yet' not in t and 'AeroDBWords' in t, f, f'{f} holds no copy of the two sentences and reads AeroDBWords', what=f)
+    aero = code('aerodb.js')
+    c.ok("'base_absent.js': ['words.js', 'AeroDBWords']" in aero and "'heli_block.js': ['words.js', 'AeroDBWords']" in aero and 'OWN_NEEDS[file]' in aero, 'needs', 'aerodb.js loads words.js before base_absent.js and heli_block.js', what='loader')
+    c.ok("words: () => loadOwn('words.js', 'AeroDBWords')" in aero, 'api', 'the API gives them to the other modules: `await aerodb.words()` (the module Données reads that, never a copy)', what='api')
+    w = code('words.js')
+    c.ok(not re.search(r'fetch|XMLHttp|setTimeout|setInterval|localStorage|document\.|import\(', w), 'clean', 'words.js has no network, timer, storage or DOM', what='pure')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here')
+        return
+    script = "globalThis.window = globalThis;\n" + (d / 'words.js').read_text(encoding='utf-8') + """
+const W = window.AeroDBWords, fr = W.noFile('X.pdf');
+console.log(JSON.stringify({ keys: Object.keys(W).sort(), frozen: Object.isFrozen(W) && Object.isFrozen(W.handPage), page: W.handPage, nf: fr, nfOther: W.noFile('a/b.zip')[1], four: [W.handPage, fr].every(a => a.length === 4 && a.every(t => typeof t === 'string' && t)) }));
+"""
+    r = subprocess.run([node, '-e', script], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0 and r.stdout.strip().startswith('{'), (r.stdout + r.stderr)[-600:], 'node runs', 'words.js runs under node')
+    o = json.loads(r.stdout)
+    c.eq(o['keys'], ['handPage', 'noFile'], 'two words, nothing else', what='keys')
+    c.eq(o['frozen'], True, 'the words are frozen', what='frozen')
+    c.eq(o['page'], ['Ouvrir la page de l\u2019éditeur', 'Open the publisher\u2019s page', 'Seite des Herausgebers öffnen', 'Abrir la página del editor'], 'the sentence of the publisher\u2019s page, four languages', what='page')
+    c.eq(o['nf'], ['Pas encore de fichier X.pdf dans vos Téléchargements.', 'No file X.pdf in your Downloads yet.', 'Noch keine Datei X.pdf in Ihren Downloads.', 'Aún no hay un archivo X.pdf en sus Descargas.'], 'the sentence of the file that is not there yet, the name put in, four languages', what='noFile')
+    c.eq((o['nfOther'], o['four']), ('No file a/b.zip in your Downloads yet.', True), 'every row has four texts', what='rows')

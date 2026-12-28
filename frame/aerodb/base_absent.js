@@ -110,9 +110,7 @@
     pickup: ['Prendre le fichier téléchargé', 'Take the downloaded file', 'Heruntergeladene Datei übernehmen',
       'Tomar el archivo descargado'
     ],
-    handPage: ['Ouvrir la page de l’éditeur', 'Open the publisher’s page', 'Seite des Herausgebers öffnen',
-      'Abrir la página del editor'
-    ],
+    handPage: window.AeroDBWords.handPage, // les mots communs : words.js (une seule copie)
     handOld: (l, c, f) => [`${lab(l, 0)} est resté au cycle ${c}${NB}: téléchargez son fichier ${f} sur la page de l'éditeur.`, `${lab(l, 1)} is still at cycle ${c}: download its file ${f} from the publisher's page.`,
       `${lab(l, 2)} ist beim Zyklus ${c} geblieben: Laden Sie seine Datei ${f} auf der Seite des Herausgebers herunter.`,
       `${lab(l, 3)} sigue en el ciclo ${c}: descargue su archivo ${f} en la página del editor.`
@@ -136,7 +134,7 @@
       ]
     },
     // « Prendre » sans fichier n'est pas un échec (l'ergonome, 22 déc. 2026) : la ligne, et les deux boutons restent
-    noFile: f => [`Pas encore de fichier ${f} dans vos Téléchargements.`, `No file ${f} in your Downloads yet.`, `Noch keine Datei ${f} in Ihren Downloads.`, `Aún no hay un archivo ${f} en sus Descargas.`],
+    noFile: window.AeroDBWords.noFile,
     file: f => [`Fichier attendu${NB}: ${f}`, `Expected file: ${f}`, `Erwartete Datei: ${f}`, `Archivo esperado: ${f}`],
     // ce qui reste une fois la base faite (les voies de France, le RAD) : dit à la fin de la mise à jour
     rest: ['Il reste à prendre à la main' + NB + ':', 'Still to take by hand:', 'Noch von Hand zu übernehmen:',
