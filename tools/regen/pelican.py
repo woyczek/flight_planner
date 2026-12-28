@@ -27,6 +27,7 @@ MAX_BYTES = 256 * 1024            # le fichier de l'utilisateur fait quelques Ko
 MAX_SITES = 500
 MAX_TEXT = 200
 DATA_REL = 'pelicandromes'
+FOLDER = ('local', 'upload')      # where « Choose the file… » puts the file it recognised (tools/base_upload.py)
 COUNTRY = re.compile(r'^[a-z]{2}$')
 NAME = re.compile(r'^[\w .()+-]{1,150}\Z', re.A)
 ICAO = re.compile(r'^[A-Z0-9]{2,4}$')
@@ -240,7 +241,7 @@ def run(job, args, ctx):
     data, dry, country = ctx['data'], args['dry'], args['country']
     if not dry and regen_jobs.merge_pending(ctx):
         return {'ok': False, 'reason': 'failed', 'dry': dry, 'message': 'a merge is pending in data/ (interrupted synchronisation): nothing written; "Synchronise" settles it', 'file': None, 'sites': 0, 'written': False}
-    path = _latest(list((ctx.get('downloads') or (lambda: []))()))
+    path = _latest([os.path.join(data, *FOLDER), *(ctx.get('downloads') or (lambda: []))()])      # the folder of the files the pilot CHOSE (« Choose the file… », base_upload) AND the Downloads folder: the most recent of the two
     if not path:
         return {'ok': False, 'reason': 'no-file', 'dry': dry, 'file': None, 'sites': 0, 'written': False, 'expected': PATTERN}
     job.step(os.path.basename(path), 0, 1, 'fichier')

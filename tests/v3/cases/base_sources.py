@@ -10154,3 +10154,193 @@ const file = Object.assign(new File([JSON.stringify(fc)], 'ch_apt.geojson'), { _
     c.eq(out.get('urls'), ['http://127.0.0.1/shared/carto/villes_geonames.csv'], 'the page asked ONE address, the cities file that the application carries (same origin as the page): no other `fetch`, none to a site', what='page fetch')
     c.eq(out.get('nature'), {'LSXA': 'ferme', 'LSXB': 'ulm', 'LSXC': '(absent)'}, 'the zone rebuilt carries the nature (closed, microlight; none for an ordinary one)', what='page nature')
     c.ok((out.get('version') or 0) >= 38 and out.get('files', 0) >= 13, str(out.get('version')), 'the zone is written by the reader 38 or later: the version is in its meta, with its thirteen files')
+
+
+@case('K3111', 'base/pickup takes, from Downloads, the files of the SEVEN sources whose file is a package or a PDF recognised by its CONTENT (eans, lvnl, sloveniacontrol, albcontrol, kazaeronavigatsia, sia_eaip_html: a zip; aimbe: the PDF of its profile): the newest zips (twelve at most) are judged by the same recogniser as « Choose the file… », the newest one that the profile of the source recognises is taken, a zip of another source is not touched, a refusal of the profile is said with its code, a take refuses what the plan did not show, and nothing is written on a plan',
+      'K', static=True, tags=('aerodb',),
+      rule="the ergonomist through the relay, 28 Dec 2026 (lot « les quatre voies d'une source »): « lire Téléchargements pour eans, lvnl, aimbe, sloveniacontrol, albcontrol, kazaeronavigatsia, sia_eaip_html. Un commit, relu par Sécurisation avant la pose »")
+def k3111(c):
+    RJ, BS, AF, DS = _mods()
+    import base_upload as BU
+    from aip import sources as SRC
+    profiles = SRC.load()
+    # the closed list is the list of the profiles that take such a deposit, and each source is a source of the zone of its profile (so that the verb asks for it)
+    for s, form in BS.DEPOSIT_PICKUP.items():
+        p = profiles[s]
+        c.ok(('deposit-package' if form == 'zip' else 'deposit-pdf') in p['intake'] and s in BS.sources_of(p['zone']), f'{s}: {p["intake"]}', f'{s} takes a deposit of its form and is a source of its zone', what=s)
+    c.eq(sorted(BS.DEPOSIT_PICKUP), ['aimbe', 'albcontrol', 'eans', 'kazaeronavigatsia', 'lvnl', 'sia_eaip_html', 'sloveniacontrol'], 'the seven sources of the order, nothing else', what='closed list')
+    pdf_name = BS._deposit_pdf_name('aimbe')
+    c.ok(bool(pdf_name) and bool(pdf_name.match('EB_ENR_3_2_en.pdf')) and bool(pdf_name.match('EB_ENR_3_2_en (1).pdf')) and not pdf_name.match('EB_ENR_3_2_en.pdf.exe') and not pdf_name.match('x/EB_ENR_3_2_en.pdf'), str(pdf_name), 'the name of the PDF comes from the profile (its members), with the « (1) » of a second download', what='pdf name')
+    real_recognise, real_receive, real_max = BU.recognise, BU.receive, BU.MAX_BYTES
+    judged, received = [], []
+    verdicts = {}
+
+    def recognise(path, hint='', today=None, data=None):
+        judged.append(os.path.basename(path))
+        v = verdicts.get(os.path.basename(path))
+        if isinstance(v, Exception):
+            raise v
+        if v is None:
+            raise BU.Refused('unrecognised', 'ni de ces sources', BU.EXPECTED)
+        return v
+
+    def receive(rfile, length, hint, data, busy=None, merge_pending=None, expect_source=None, target=None):
+        received.append((hint, length, expect_source, rfile.read(4)))
+        v = outcomes.get(expect_source, (200, {'ok': True, 'name': f'{expect_source}_x.geojson', 'cycle': '2026-12-17'}))
+        return v
+    outcomes = {}
+    BU.recognise, BU.receive = recognise, receive
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            dl, data = Path(td) / 'Downloads', Path(td) / 'data'
+            dl.mkdir()
+            data.mkdir()
+            put = lambda name, body, at: ((dl / name).write_bytes(body), os.utime(dl / name, (at, at)))
+            put('lvnl_new.zip', b'PK\x03\x04new!', 1_700_000_300)
+            put('lvnl_old.zip', b'PK\x03\x04old!', 1_700_000_100)
+            put('other.zip', b'PK\x03\x04sia!', 1_700_000_400)         # the zip of another source: judged, not ours
+            put('eans_bad.zip', b'PK\x03\x04bad!', 1_700_000_200)
+            put('not_a_zip.zip', b'PK\x03\x04zzz!', 1_700_000_050)
+            put('notes.txt', b'PK\x03\x04no', 1_700_000_999)             # not a zip by its name: never judged
+            put('EB_ENR_3_2_en.pdf', b'%PDF-old', 1_700_000_010)
+            put('EB_ENR_3_2_en (1).pdf', b'%PDF-new', 1_700_000_500)
+            put('EB_ENR_3_2_fr.pdf', b'%PDF-fr!', 1_700_000_600)       # another document: the name of the profile is the only one asked
+            verdicts.update({
+                'lvnl_new.zip': {'source': 'lvnl', 'zone': 'nl', 'name': 'lvnl_nl_enr_2026-12-17_2026-12-20.geojson', 'cycle': '2026-12-17'},
+                'lvnl_old.zip': {'source': 'lvnl', 'zone': 'nl', 'name': 'lvnl_nl_enr_old.geojson', 'cycle': '2026-11-19'},
+                'other.zip': {'source': 'sia', 'zone': 'fr', 'name': 'export_xml_bd_SIA_2026-12-17.zip', 'cycle': '2026-12-17'},
+                'eans_bad.zip': BU.Refused('unrecognised', 'refus', BU.EXPECTED, code='bad-values', source='eans'),
+                'not_a_zip.zip': BU.Refused('type', 'zip illisible'),
+            })
+            ctx = {'data': str(data), 'downloads': lambda: [str(dl)], 'today': datetime.date(2026, 12, 20)}
+            job = lambda: RJ.Job('base', 'pickup', {})
+            plan = BS.pickup(job(), BS.check_pickup({'zones': ['nl', 'ee', 'be', 'al'], 'dry': True}), ctx)
+            by = {t['source']: t for t in plan['taken']}
+            c.eq(sorted(by), ['aimbe', 'lvnl'], 'the plan takes the newest package that its profile recognises (lvnl) and the PDF of the profile (aimbe)', what='plan sources')
+            c.eq((by['lvnl']['zip'], by['lvnl']['files'], by['lvnl']['cycle'], by['lvnl']['recognised']), ('lvnl_new.zip', ['lvnl_nl_enr_2026-12-17_2026-12-20.geojson'], '2026-12-17', True), 'lvnl: the newest zip that the profile owns, its canonical name and its cycle', what='lvnl')
+            c.eq((by['aimbe']['zip'], by['aimbe']['recognised'], by['aimbe']['size']), ('EB_ENR_3_2_en (1).pdf', False, 8), 'aimbe: the newest file of the NAME of the profile; the plan does not read a PDF (the reader opens it only under data/local/upload/)', what='aimbe plan')
+            c.eq([(f['source'], f['error'], f['zip']) for f in plan['failed']], [('eans', 'bad-values', 'eans_bad.zip')], 'a package that the profile of eans recognised and its reader refused: said with its code, never taken', what='refused')
+            c.eq([(m['source'], m['form'], m['expected']) for m in plan['missing']], [('albcontrol', 'package', '*.zip')], 'albcontrol: no zip of its own: said missing, the form says what is wanted (a package)', what='missing')
+            c.eq(received, [], 'a plan receives nothing', what='dry')
+            c.ok(not (data / 'local').exists() and sorted(os.listdir(data)) == [], str(os.listdir(data)), 'a plan writes nothing')
+            c.ok(sorted(judged) == ['eans_bad.zip', 'lvnl_new.zip', 'lvnl_old.zip', 'not_a_zip.zip', 'other.zip'], str(judged), 'only the zips are judged, once each (never notes.txt nor a PDF)')
+            # the take: only what the plan showed; the same judge installs it
+            zips = {s: {'name': t['zip'], 'size': t['size']} for s, t in by.items()}
+            received.clear()
+            res = BS.pickup(job(), BS.check_pickup({'zones': ['nl', 'be'], 'dry': False, 'zips': zips}), ctx)
+            c.eq(sorted((r[0], r[2], r[3]) for r in received), [('EB_ENR_3_2_en (1).pdf', 'aimbe', b'%PDF'), ('lvnl_new.zip', 'lvnl', b'PK\x03\x04')], 'the take hands each file to the receiver of « Choose the file… » with the source it expects', what='received')
+            c.eq(sorted((t['source'], t['files'], t['recognised']) for t in res['taken']), [('aimbe', ['aimbe_x.geojson'], True), ('lvnl', ['lvnl_x.geojson'], True)], 'what the receiver wrote is what the take says', what='taken')
+            c.eq((res['ok'], res['failed']), (True, []), 'nothing failed', what='ok')
+            # shown / changed
+            received.clear()
+            res = BS.pickup(job(), BS.check_pickup({'zones': ['nl', 'be'], 'dry': False, 'zips': {'lvnl': {'name': 'lvnl_new.zip', 'size': 1}}}), ctx)
+            c.eq(sorted((f['source'], f['error']) for f in res['failed']), [('aimbe', 'not-shown'), ('lvnl', 'changed')], 'a source that the plan did not show is not taken; another file than the shown one is not taken', what='not shown / changed')
+            c.eq((received, res['taken']), ([], []), 'and nothing was received', what='nothing taken')
+            # a refusal of the receiver is said with its code
+            outcomes['lvnl'] = (409, {'ok': False, 'reason': 'busy', 'message': 'x'})
+            outcomes['aimbe'] = (422, {'ok': False, 'reason': 'unrecognised', 'code': 'wrong-source', 'message': 'x'})
+            res = BS.pickup(job(), BS.check_pickup({'zones': ['nl', 'be'], 'dry': False, 'zips': zips}), ctx)
+            c.eq(sorted((f['source'], f['error']) for f in res['failed']), [('aimbe', 'wrong-source'), ('lvnl', 'busy')], 'a refusal of the receiver: its code (or its reason), the file stays where it was', what='receiver refusal')
+            c.eq((res['ok'], res['taken'], (dl / 'lvnl_new.zip').exists()), (False, [], True), 'nothing taken, nothing removed from Downloads', what='refused take')
+            outcomes.clear()
+            # a package of ANOTHER zone than the one asked for is not taken for it
+            verdicts['lvnl_new.zip'] = {'source': 'lvnl', 'zone': 'xx', 'name': 'x.geojson', 'cycle': None}
+            plan = BS.pickup(job(), BS.check_pickup({'zones': ['nl'], 'dry': True}), ctx)
+            c.eq(([t['source'] for t in plan['taken']], [m['source'] for m in plan['missing']]), ([], ['lvnl']), 'a package that belongs to another zone: missing here, never taken', what='zone')
+            # twelve zips at most are judged, the newest ones
+            for i in range(20):
+                put(f'many_{i:02d}.zip', b'PK\x03\x04' + bytes([i]), 1_800_000_000 + i)
+            judged.clear()
+            BS.pickup(job(), BS.check_pickup({'zones': ['al'], 'dry': True}), ctx)
+            c.eq((len(judged), judged[0], 'many_07.zip' in judged, 'many_08.zip' in judged), (12, 'many_19.zip', False, True), 'twelve zips at most are examined, the newest first', what='bound')
+            # a zip over the receiver ceiling is not judged
+            BU.MAX_BYTES = 6
+            judged.clear()
+            BS.pickup(job(), BS.check_pickup({'zones': ['al'], 'dry': True}), ctx)
+            c.ok(len(judged) >= 1, str(judged), 'the zips within the ceiling are still judged')
+            c.ok(all((dl / n).stat().st_size <= 6 for n in judged), str(judged), 'every zip judged is within the ceiling')
+    finally:
+        BU.recognise, BU.receive, BU.MAX_BYTES = real_recognise, real_receive, real_max
+
+
+@case('K3112', 'The two files that « Choose the file… » did not place and the Downloads reading did not know are RECOGNISED BY THEIR CONTENT: the YAML of the pelican sites (its `schema` key says pelicandromes and the reader of the launcher accepts it; a text, 256 KB at most) is placed where `pelican/import` reads it, and the order of operations of the scooping zones (a PDF with the header of the annex) is placed where `scoop/import` reads it; `scoop/import` reads Downloads too (a copy staged in the folder of the files chosen, a PDF of the right size only) and `pelican/import` reads that folder too; the name alone never recognises anything',
+      'K', static=True, tags=('aerodb',),
+      rule="the ergonomist through the relay, 28 Dec 2026, from BUGS: « Pélicandromes, voie 4 : la reconnaissance doit rester par le CONTENU, le schéma pelicandromes version 1, jamais le nom seul, taille bornée » ; « Écopage, voies 3 et 4 : lire aussi Téléchargements ; faire reconnaître le PDF par base_upload.py. Le document officiel à en-tête n'entre jamais dans le dépôt »")
+def k3112(c):
+    RJ, BS, AF, DS = _mods()
+    import base_upload as BU
+    from regen import pelican as PE, scoop as SC
+    good = 'schema: pelicandromes\nschema_version: 1\ndatum: WGS84\nsites:\n  - nom: Essai\n    oaci: LFXC\n    categorie: principal\n    latitude: 43.7\n    longitude: 4.4\n    statut: valide\n    source: essai\n'
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td)
+        data, dl = root / 'data', root / 'Downloads'
+        data.mkdir()
+        dl.mkdir()
+        recognised = lambda text, hint='whatever.txt': (lambda p: (p.write_bytes(text if isinstance(text, bytes) else text.encode('utf-8')), BU.recognise(str(p), hint))[1])(root / 'cand.bin')
+        r = recognised(good)
+        c.eq((r['source'], r['name'], r['zone']), ('pelicandromes', 'pelicandromes_positions.yaml', ''), 'the YAML is recognised by its content, whatever its name (here: whatever.txt)', what='pelican')
+        c.eq(recognised('\ufeff' + good)['source'], 'pelicandromes', 'a byte order mark in front is read through', what='bom')
+        for what, text in (('another schema', good.replace('schema: pelicandromes', 'schema: other')), ('no schema', 'hello: world\n'), ('binary', b'\x00\x01schema: pelicandromes\n'), ('too big', good + '# ' + 'x' * (BU.PELICAN_MAX + 10))):
+            try:
+                recognised(text, 'pelicandromes_positions.yaml')
+                c.ok(False, what, f'{what}: refused, whatever the name says')
+            except BU.Refused as e:
+                c.eq(e.reason, 'type', f'{what}: not a file of ours (the name « pelicandromes_positions.yaml » changes nothing)', what=what)
+        for what, text in (('wrong datum', good.replace('WGS84', 'NAD27')), ('wrong version', good.replace('schema_version: 1', 'schema_version: 2'))):
+            try:
+                recognised(text)
+                c.ok(False, what, f'{what}: refused')
+            except BU.Refused as e:
+                c.eq((e.reason, e.code), ('unrecognised', 'bad-values'), f'{what}: it is a file of pelican sites that the reader refuses: said, with the code of a bad value', what=what)
+        # placed by the receiver where pelican/import reads it, and read there although Downloads is empty
+        status, body = BU.receive(io.BytesIO(good.encode('utf-8')), len(good), 'positions du moment.txt', str(data))
+        c.eq((status, body.get('ok'), body.get('source'), body.get('name')), (200, True, 'pelicandromes', 'pelicandromes_positions.yaml'), 'the receiver places the file under the name the reader looks for', what='receive')
+        c.ok((data / 'local' / 'upload' / 'pelicandromes_positions.yaml').read_text(encoding='utf-8') == good, 'placed', 'the file is in data/local/upload/, unchanged')
+        fn, check = RJ.REGISTRY[('pelican', 'import')]
+        res = fn(RJ.Job('pelican', 'import', {}), check({}), {'data': str(data), 'downloads': lambda: [str(dl)]})
+        c.eq((res['ok'], res['sites'], res['file']['name']), (True, 1, 'pelicandromes_positions.yaml'), 'pelican/import reads the file of the folder of the files chosen when Downloads has none', what='pelican import')
+        (dl / 'pelicandromes_positions_2.yaml').write_text(good.replace('Essai', 'Autre').replace('LFXC', 'LFXD'), encoding='utf-8')
+        os.utime(dl / 'pelicandromes_positions_2.yaml', (2_000_000_000, 2_000_000_000))
+        res = fn(RJ.Job('pelican', 'import', {}), check({}), {'data': str(data), 'downloads': lambda: [str(dl)]})
+        c.eq(res['file']['name'], 'pelicandromes_positions_2.yaml', 'a newer file of Downloads goes first: the most recent of the two folders', what='newest')
+        (dl / 'pelicandromes_positions_2.yaml').unlink()
+        # the order of operations: the annex header found in the texts, never the name, never a page number
+        c.eq(BU._scoop_ono(['Ordre d’opérations national 2026', 'Zone Département Nom Latitude Longitude\nZONE 1 - 33 Gironde X N 44°50′ W 000°34′'])['name'], 'ONO.pdf', 'the header of the annex (any page) recognises the order', what='scoop')
+        c.eq(BU._scoop_ono(['x', 'ZONE   DÉPARTEMENT  NOM  LATTITUDE  LONGITUDE'])['source'], 'scoop', 'the typo of the first edition is read through', what='typo')
+        c.eq((BU._scoop_ono(['Ordre d’opérations national 2026', 'Some other table']), BU._scoop_ono([])), (None, None), 'a PDF without the header is not the order, whatever its name', what='no header')
+        c.ok('scoop' in BU.EXPECTED and 'pelicandromes' in BU.EXPECTED, str(BU.EXPECTED), 'both are in the closed list of what this deposit takes')
+        # scoop/import reads Downloads: a copy staged in the folder of the files chosen, the PDF reader is given THAT copy
+        seen = []
+        real_read = SC.read_pdf
+
+        def read_pdf(d, path):
+            seen.append(path)
+            raise SC.Refused('pdf', message='stub')
+        SC.read_pdf = read_pdf
+        try:
+            sfn, scheck = RJ.REGISTRY[('scoop', 'import')]
+            sctx = {'data': str(data), 'downloads': lambda: [str(dl)]}
+            run = lambda: sfn(RJ.Job('scoop', 'import', {}), scheck({}), sctx)
+            r = run()
+            c.eq((r['ok'], r['reason'], r['expected']), (False, 'no-file', 'ONO*.pdf'), 'nothing in either folder: no file', what='none')
+            (dl / 'ONO_FDF_2026.pdf').write_bytes(b'%PDF-1.4 order')
+            os.utime(dl / 'ONO_FDF_2026.pdf', (1_900_000_000, 1_900_000_000))
+            (dl / 'ONO_notes.pdf').write_bytes(b'not a pdf at all')            # the right name, not a PDF: never staged
+            os.utime(dl / 'ONO_notes.pdf', (1_950_000_000, 1_950_000_000))
+            r = run()
+            staged = data / 'local' / 'upload' / 'ONO_FDF_2026.pdf'
+            c.eq((r['reason'], r['file']['name'], staged.read_bytes(), [Path(p) == staged for p in seen]), ('pdf', 'ONO_FDF_2026.pdf', b'%PDF-1.4 order', [True]), 'the newest PDF of Downloads is staged in data/local/upload/ and the reader is given the copy; the file that is not a PDF is not', what='staged')
+            c.ok(not (data / 'local' / 'upload' / 'ONO_notes.pdf').exists(), 'not staged', 'a file of the right name that is not a PDF is never copied')
+            c.ok(not any(n.startswith('.recv-') for n in os.listdir(data / 'local' / 'upload')), str(os.listdir(data / 'local' / 'upload')), 'no half copy is left behind')
+            before = staged.stat().st_mtime_ns
+            seen.clear()
+            run()
+            c.eq((staged.stat().st_mtime_ns, len(seen)), (before, 1), 'a second run does not copy it again (same size, same content)', what='idempotent')
+            (dl / 'ONO_notes.pdf').unlink()
+            os.utime(data / 'local' / 'upload' / 'ONO_FDF_2026.pdf', (2_100_000_000, 2_100_000_000))
+            (dl / 'ONO_FDF_2026.pdf').write_bytes(b'%PDF-1.4 older')
+            seen.clear()
+            run()
+            c.eq((staged.read_bytes(), [Path(p) == staged for p in seen]), (b'%PDF-1.4 order', [True]), 'the more recent of the two folders is read (here the copy in the folder of the files chosen)', what='newest of two')
+        finally:
+            SC.read_pdf = real_read

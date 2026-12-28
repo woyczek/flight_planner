@@ -942,6 +942,12 @@ PICKUP_MAX = 500 * 1024 * 1024  # un zip déposé plus gros : refusé avant d'ê
 OPENAIP_FILE = re.compile(r'^(?P<cc>[a-z]{2})_(?P<layer>asp|apt|nav|rpp|hot)(?: \(\d+\))?\.(?P<ext>geojson|json|xml)\Z', re.A | re.I)
 OPENAIP_MAX_FEATURES = 400_000
 PICKUP_NAME = re.compile(r'^[\w .()+-]{1,150}\Z', re.A)  # un nom d'entrée pris (le SAFE_NAME de base.py) : ni séparateur, ni « : »
+# Les sources dont l'envoi est un PAQUET d'eAIP (un zip) ou un PDF, RECONNU PAR SON CONTENU (tools/base_upload.recognise : le même juge que « Choisir le fichier… »), pas par son nom (28 déc. 2026, lot « les quatre voies d'une
+# source », demande de l'ergonome) : le paquet d'un éditeur n'a pas de nom que le lanceur connaisse. La liste est FERMÉE ; la forme dit ce que le fichier est (« zip » : le plus récent des zips de Téléchargements que le profil
+# de la source reconnaît ; « pdf » : le nom du document vient du profil, ses `members`).
+DEPOSIT_PICKUP = {'eans': 'zip', 'lvnl': 'zip', 'sloveniacontrol': 'zip', 'albcontrol': 'zip', 'kazaeronavigatsia': 'zip', 'sia_eaip_html': 'zip', 'aimbe': 'pdf'}
+DEPOSIT_SCAN = 12      # les zips de Téléchargements que la prise examine au plus (les plus récents) : un dossier plein de zips n'est pas lu en entier
+DEPOSIT_PDF_MAX = 64 * 1024 * 1024      # un PDF du document d'une source (l'ENR 3.2 fait quelques Mo) : au-delà, pas pris
 
 
 def _units(source):
@@ -970,11 +976,11 @@ def check_pickup(a):
     personal = a.get('personal')
     if personal is not None and (not isinstance(personal, list) or len(personal) > aero_cycles.MAX_PERSONAL or any(not isinstance(p, str) or not re.fullmatch(aero_cycles.SOURCE_ID, p) for p in personal)):
         return None
-    if zones is None or not isinstance(dry, bool) or not isinstance(zips, dict) or len(zips) > len(PICKUP) + 1:
+    if zones is None or not isinstance(dry, bool) or not isinstance(zips, dict) or len(zips) > len(PICKUP) + len(DEPOSIT_PICKUP) + 1:
         return None
     shown = {}
     for s, z in zips.items():
-        if (s not in PICKUP and s != 'openaip') or not isinstance(z, dict) or set(z) != {'name', 'size'} or not isinstance(z['name'], str) or not PICKUP_NAME.match(z['name']) \
+        if (s not in PICKUP and s not in DEPOSIT_PICKUP and s != 'openaip') or not isinstance(z, dict) or set(z) != {'name', 'size'} or not isinstance(z['name'], str) or not PICKUP_NAME.match(z['name']) \
                 or not isinstance(z['size'], int) or isinstance(z['size'], bool) or z['size'] < 0:
             return None
         shown[s] = {'name': z['name'], 'size': z['size']}
@@ -1071,6 +1077,115 @@ def _openaip_read(path, ext, cc):
     if countries and sum(1 for x in countries if x == cc) * 2 < len(countries):
         raise ValueError('wrong-country')  # le nom dit un pays, les objets en disent un autre
     return raw, len(feats)
+
+
+def _deposit_zips(dirs, limit):
+    """Les zips (sans lien ni dossier, taille bornée) de ces dossiers, les plus récents d'abord, `limit` au plus : leurs chemins."""
+    import base_upload
+    found = []
+    for d in dirs:
+        try:
+            with os.scandir(d) as it:
+                for e in it:
+                    if not e.name.lower().endswith('.zip') or e.is_symlink() or not e.is_file(follow_symlinks=False):
+                        continue
+                    try:
+                        st = e.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    if 0 < st.st_size <= base_upload.MAX_BYTES:
+                        found.append((st.st_mtime, e.path))
+        except OSError:
+            continue
+    found.sort(key=lambda x: (-x[0], x[1]))
+    return [p for _, p in found[:limit]]
+
+
+def _deposit_pdf_name(source):
+    """Le motif du nom du PDF d'une source (le document que son profil nomme dans `members`), ou None."""
+    from aip import sources as aip_sources
+    members = (aip_sources.load().get(source) or {}).get('members') or {}
+    names = [v for v in members.values() if isinstance(v, str) and v.lower().endswith('.pdf')]
+    return re.compile(re.escape(names[0][:-4]) + r'(?: \(\d+\))?\.pdf\Z', re.I | re.A) if len(names) == 1 else None
+
+
+def _deposit_pickup(job, zones, dry, args, ctx, taken, missing, failed):
+    """Les sources de DEPOSIT_PICKUP de ces zones, prises dans Téléchargements : le fichier est RECONNU PAR SON CONTENU (base_upload.recognise, le juge de « Choisir le fichier… »), puis posé par le MÊME chemin que lui
+    (base_upload.receive : copie bornée sous data/local/upload/, reconnue une seconde fois, écrite par le profil) ; un zip qui n'est celui d'aucune de ces sources (le SIA, NATS, un autre) n'est pas touché ici.
+    Un paquet : les DEPOSIT_SCAN zips les plus récents sont examinés (l'annuaire seul est lu), le plus récent que le profil de la source reconnaît est pris. Un PDF (aimbe) : le plus récent dont le nom est celui du profil ;
+    le plan (à blanc) ne le lit pas (le lecteur de PDF ne lit que sous data/local/upload/ : la copie n'a lieu qu'à la prise), la prise le fait reconnaître par le contenu.
+    taken : { zone, source, zip: nom, size, files: [nom posé], bytes, cycle, recognised: vrai (paquet) | faux (PDF, au plan) } ; missing : { zone, source, expected, form } ; failed : { zone, source, error: le code du refus, zip }.
+    Avec zips (la prise après le plan) : la source que le plan n'a pas montrée n'est pas prise (`not-shown`), un autre fichier que le montré non plus (`changed`)."""
+    wanted = [(z, s) for z in zones for s in sources_of(z) if s in DEPOSIT_PICKUP]
+    if not wanted:
+        return
+    import base_upload
+    data = ctx['data']
+    dirs = list((ctx.get('downloads') or (lambda: []))())
+    today = ctx.get('today')
+    packages = {s for _, s in wanted if DEPOSIT_PICKUP[s] == 'zip'}
+    found, refused = {}, {}
+    if packages:
+        for path in _deposit_zips(dirs, DEPOSIT_SCAN):
+            if job.cancelled() or not packages - set(found):
+                break
+            name = os.path.basename(path)
+            try:
+                info = base_upload.recognise(path, base_upload.clean_hint(name), today=today, data=data)
+            except base_upload.Refused as r:
+                if r.source in packages and r.source not in found and r.source not in refused:
+                    refused[r.source] = (name, r.code or r.reason)      # le profil de la source a reconnu ce paquet et son lecteur le refuse : dit, jamais pris
+                continue
+            except (OSError, ValueError, zipfile.BadZipFile, ImportError):
+                continue
+            if info.get('source') in packages and info['source'] not in found:
+                found[info['source']] = (path, info)
+    for z, s in wanted:
+        if job.cancelled():
+            return
+        form = DEPOSIT_PICKUP[s]
+        path, info = found.get(s, (None, None)) if form == 'zip' else (None, None)
+        if form == 'pdf':
+            pat = _deposit_pdf_name(s)
+            cands = []
+            for d in dirs:
+                try:
+                    with os.scandir(d) as it:
+                        cands += [e.path for e in it if pat and pat.match(e.name) and e.is_file(follow_symlinks=False) and not e.is_symlink() and 0 < e.stat(follow_symlinks=False).st_size <= DEPOSIT_PDF_MAX]
+                except OSError:
+                    continue
+            path = max(cands, key=os.path.getmtime) if cands else None
+        if form == 'zip' and info is not None and info.get('zone') != z:
+            path = None      # le paquet est d'une autre zone que celle-ci
+        if not path:
+            if s in refused:
+                failed.append({'zone': z, 'source': s, 'error': refused[s][1], 'zip': refused[s][0]})
+            else:
+                missing.append({'zone': z, 'source': s, 'expected': '*.zip' if form == 'zip' else (pat.pattern if form == 'pdf' and pat else ''), 'form': 'package' if form == 'zip' else 'pdf'})
+            continue
+        name, size = os.path.basename(path), os.path.getsize(path)
+        if 'zips' in args and not dry:
+            want = args['zips'].get(s)
+            if not want:
+                failed.append({'zone': z, 'source': s, 'error': 'not-shown'})
+                continue
+            if (want['name'], want['size']) != (name, size):
+                failed.append({'zone': z, 'source': s, 'error': 'changed', 'zip': name, 'size': size})
+                continue
+        row = {'zone': z, 'source': s, 'zip': name, 'size': size, 'files': [info['name']] if info else [], 'bytes': size, 'cycle': info.get('cycle') if info else None, 'recognised': info is not None}
+        if not dry:
+            try:
+                with open(path, 'rb') as f:
+                    status, body = base_upload.receive(f, size, name, data, merge_pending=lambda: regen_jobs.merge_pending(ctx), expect_source=s)
+            except OSError as e:
+                failed.append({'zone': z, 'source': s, 'error': type(e).__name__, 'zip': name})
+                continue
+            if status != 200 or not body.get('ok'):
+                failed.append({'zone': z, 'source': s, 'error': body.get('code') or body.get('reason') or 'failed', 'zip': name})
+                continue
+            row.update(files=[body.get('name') or name], cycle=body.get('cycle') or row['cycle'], recognised=True)
+        taken.append(row)
+        job.log(f'{z}: {s} ← {name}' + (' (à blanc)' if dry else ''))
 
 
 def _openaip_pickup(job, zones, dry, args, ctx, taken, failed, skipped):
@@ -1325,6 +1440,8 @@ def pickup(job, args, ctx):
     personal = args.get('personal')
     unread = [{'zone': z, 'source': 'nats', 'why': 'personal', 'cycle': v['cycle'], 'sets': sorted(x['set'] for x in v['sets'] if x['state'] in ('in-place', 'taken', 'waiting'))} for z, v in zones.items()
               if personal is not None and 'nats' not in personal and 'nats' in aero_cycles.PERSONAL_CYCLED and any(x['state'] in ('in-place', 'taken', 'waiting') for x in v['sets'])]
+    if not job.cancelled():
+        _deposit_pickup(job, args['zones'], dry, args, ctx, taken, missing, failed)
     shown = _openaip_pickup(job, args['zones'], dry, args, ctx, taken, failed, skipped)
     reason = 'cancelled' if job.cancelled() else 'failed' if failed and not taken else 'partial' if failed else None
     res = {'ok': reason is None, 'dry': dry, 'taken': taken, 'missing': missing, 'failed': failed, 'skipped': skipped, **({'inPlace': in_place} if in_place else {}), **({'unread': unread} if unread else {}), **({'zones': zones} if zones else {}), **({'shown': shown} if shown else {})}

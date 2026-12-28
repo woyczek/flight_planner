@@ -842,7 +842,7 @@
    ],
    "why": "the name of the verb (proc, lnm): no path"
   },
-  "tools/regen/scoop.py": {
+  "tools/regen/pelican.py": {
    "when": "build",
    "reads": [
     "local_upload"

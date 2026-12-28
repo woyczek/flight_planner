@@ -189,14 +189,47 @@ def check(a):
     return {'dry': dry, **({'file': {'name': f['name'], 'size': f['size'], 'sha256': f['sha256']}} if f is not None else {})}
 
 
-def _latest(folder):
-    """The most recent file of the folder that follows the pattern (no link, no folder), or ''; on the same second, the name."""
+def _latest(folder, more=()):
+    """The most recent file of the folder (and of `more`, the Downloads folders) that follows the pattern (no link, no folder), or ''; on the same second, the name."""
+    found = _candidates(folder, more)
+    return found[0] if found else ''
+
+
+def _candidates(folder, more=()):
+    """The files of the folder (and of `more`) that follow the pattern (no link, no folder), the most recent first; on the same second, the name."""
+    found = []
+    for d in (folder, *more):
+        try:
+            with os.scandir(d) as it:
+                found += [e.path for e in it if PATTERN.match(e.name) and e.is_file(follow_symlinks=False) and not e.is_symlink()]
+        except OSError:
+            continue
+    return sorted(found, key=lambda p: (-int(os.path.getmtime(p)), os.path.basename(p).lower(), p))
+
+
+def _stage(path, folder):
+    """A file of Downloads → the folder of the files the pilot CHOSE (the PDF reader of pdf_guard reads only there), under its own name, through a new file; the path of the copy, or '' when it is not a PDF of the right size or
+    cannot be copied. The copy is skipped when the file there is the same (size and content). Nothing of the file is read but its first bytes and its hash."""
+    name = os.path.basename(path)
     try:
-        with os.scandir(folder) as it:
-            found = [e.path for e in it if PATTERN.match(e.name) and e.is_file(follow_symlinks=False) and not e.is_symlink()]
+        size = os.path.getsize(path)
+        with open(path, 'rb') as f:
+            if size < 1 or size > MAX_BYTES or f.read(5) != b'%PDF-':
+                return ''
+        dest = os.path.join(folder, name)
+        if os.path.islink(dest) or os.path.isdir(dest):
+            return ''
+        if os.path.isfile(dest) and os.path.getsize(dest) == size and _digest(dest) == _digest(path):
+            return dest
+        os.makedirs(folder, exist_ok=True)
+        tmp = os.path.join(folder, f'.recv-{os.urandom(6).hex()}.part')
+        with open(path, 'rb') as src, open(tmp, 'xb') as out:
+            for block in iter(lambda: src.read(1 << 20), b''):
+                out.write(block)
+        os.replace(tmp, dest)
+        return dest
     except OSError:
         return ''
-    return max(found, key=lambda p: (int(os.path.getmtime(p)), os.path.basename(p).lower(), p)) if found else ''
 
 
 def _digest(path):
@@ -220,7 +253,16 @@ def run(job, args, ctx):
     empty = {'dry': dry, 'file': None, 'read': 0, 'sites': 0, 'unavailable': 0, 'other': 0, 'unreadable': 0, 'invalid': 0, 'unsplit': 0, 'duplicate': 0, 'conflict': 0, 'edition': None, 'written': False}
     if not dry and regen_jobs.merge_pending(ctx):
         return {**empty, 'ok': False, 'reason': 'failed', 'message': 'a merge is pending in data/ (interrupted synchronisation): nothing written; "Synchronise" settles it'}
-    path = _latest(os.path.join(data, *FOLDER))
+    folder = os.path.join(data, *FOLDER)
+    downloads = list((ctx.get('downloads') or (lambda: []))())
+    path = ''
+    for cand in _candidates(folder, downloads):      # the most recent of the folder of the files the pilot CHOSE and of Downloads that can be read
+        if os.path.dirname(os.path.abspath(cand)) == os.path.abspath(folder):
+            path = cand
+        else:
+            path = _stage(cand, folder)      # a file of Downloads is read where the reader of PDF can read it: a copy in the folder of the files chosen (the plan stages it too: it is the pilot's file, in his own folder); one that is not a PDF is passed over
+        if path:
+            break
     if not path:
         return {**empty, 'ok': False, 'reason': 'no-file', 'expected': 'ONO*.pdf'}
     name, size = os.path.basename(path), os.path.getsize(path)

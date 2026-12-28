@@ -37,7 +37,7 @@ FOLDER = ('local', 'upload')
 AVIANS_PDF = re.compile(r'BI-ENR (?:4\.4|3\.2 [A-Z]{1,2}\d{1,4}[A-Z]?)(?:-en-GB|-is-IS)?(?: \(\d+\))?\.pdf', re.I | re.A)      # le nom d'un PDF de l'eAIP d'Islande (SOG-0368)
 TARGET = re.compile(r'[a-z0-9_-]{2,24}')      # SOG-0861 : la forme de l'en-tête `X-SOG-Source`, testée avant tout usage
 FORMS = (('pdf', b'%PDF-', 'deposit-pdf'), ('package', b'PK', 'deposit-package'), ('pages', None, 'deposit-pages'))      # la liste FERMÉE des formes : le nom dit au lecteur, les octets qui la reconnaissent, la voie de l'`intake` qui la prend
-EXPECTED = ['sia', 'nats', 'lfv', 'openaip', 'faa', 'ukmil', 'eurocontrol_rad', 'navpt', 'avians', 'aimbe', 'naviair', 'enav', 'skyguide', 'austrocontrol', 'fintraffic', 'lvnl', 'eans']       # les sources que base/pickup prend (dites avec `unrecognised`)
+EXPECTED = ['sia', 'nats', 'lfv', 'openaip', 'faa', 'ukmil', 'eurocontrol_rad', 'navpt', 'avians', 'aimbe', 'naviair', 'enav', 'skyguide', 'austrocontrol', 'fintraffic', 'lvnl', 'eans', 'pelicandromes', 'scoop']       # les sources que base/pickup prend (dites avec `unrecognised`)
 REASONS = ('too-large', 'empty', 'type', 'unrecognised', 'busy', 'merge-pending', 'disk', 'refused')
 STATUS = {'too-large': 413, 'empty': 400, 'type': 415, 'unrecognised': 422, 'busy': 409, 'merge-pending': 409, 'disk': 507, 'refused': 403}
 NATS_MEMBER = re.compile(r'^EG_(AIP|OBS|UAS)_.*?(\d{8})\.xml\Z', re.I | re.A)
@@ -46,6 +46,9 @@ NASR_NAME = re.compile(r'^(\d{2})_([A-Z][a-z]{2})_(\d{4})_(FIX|AWY|NAV)_CSV(?: \
 SUB_NAME = re.compile(r'^28DaySubscription_Effective_(\d{4}-\d{2}-\d{2})(?: \(\d+\))?\.zip\Z', re.A)      # SOG-0273 : l'abonnement NASR complet (tools/faa_nasr.py SUB_NAME, le même motif)
 INNER_MEMBER = re.compile(r'^CSV_Data/\d{2}_[A-Z][a-z]{2}_\d{4}_CSV\.zip\Z', re.A)      # son zip de jeux CSV (tools/faa_nasr.py INNER_MEMBER)
 BASULM_HINT = re.compile(r'basulm\.(kml|gpx)', re.I)      # SOG-0846 : le nom que la page donne à l'export BASULM choisi (la ligne des plans d'eau) ; un indice seulement
+SCOOP_MAX = 30 * 1024 * 1024      # le plafond du lecteur de l'ONO (tools/regen/scoop.py MAX_BYTES) : au-delà, pas reconnu
+PELICAN_MAX = 256 * 1024      # le plafond du lecteur des pélicandromes (tools/regen/pelican.py MAX_BYTES) : un fichier de quelques Ko ; au-delà, pas lu
+PELICAN_SCHEMA = re.compile(r'^schema:\s*["\']?pelicandromes["\']?\s*(?:#.*)?$', re.M)      # la clé de schéma du fichier de l'auteur : l'indice qui évite de lire en entier un texte qui n'en est pas un ; le juge est le lecteur lui-même
 BASULM_MAX = 20 * 1024 * 1024      # le plafond du lecteur (tools/regen/basulm.py MAX_BYTES) : au-delà, rien n'est gardé
 NASR_MEMBER = {'FIX': 'FIX_BASE.csv', 'AWY': 'AWY_SEG_ALT.csv', 'NAV': 'NAV_BASE.csv'}
 FRA_MEMBER = re.compile(r'^(?:.*/)?(eurocontrol-airac-(\d{4})-fra-points-[A-Za-z0-9-]+\.xlsx)\Z', re.I | re.A)      # SOG-0273 : un zip de classeurs FRA (l'historique des cycles, 41 classeurs) : seuls ceux du cycle en vigueur et du suivant sont pris, sur place
@@ -279,6 +282,37 @@ def _aim_be(path, data, today, texts=None):
     return {'source': 'aimbe', 'zone': 'be', 'name': aim_be_enr.file_name(eff, dep), 'cycle': aim_be_enr.status(eff, dep, day)['cycle'], 'aimbe': {'geojson': g, 'points': n_points, 'segments': n_segments, 'info': info, 'effective': eff, 'deposited': dep, 'today': day}}
 
 
+def _pelicandromes(path):
+    """Le YAML des positions de chargement des pélicandromes de l'auteur, reconnu par son CONTENU (jamais par son nom) : un texte UTF-8 de PELICAN_MAX octets au plus, sa clé `schema` dit `pelicandromes`, et le lecteur
+    du lanceur (tools/regen/pelican.py, la grammaire YAML réduite) l'accepte (schéma, version 1, datum, nombres) ; None quand ce n'est pas un tel fichier, Refused quand c'en est un que son lecteur refuse. Posé sous le nom que
+    le lecteur lit (`pelicandromes_positions.yaml`, data/local/upload/) : le travail `pelican/import` le prend là comme dans Téléchargements."""
+    if os.path.getsize(path) > PELICAN_MAX:
+        return None
+    with open(path, 'rb') as f:
+        raw = f.read(PELICAN_MAX + 1)
+    try:
+        text = raw.decode('utf-8-sig')
+    except UnicodeDecodeError:
+        return None
+    if '\x00' in text or not PELICAN_SCHEMA.search(text):
+        return None
+    from regen import pelican
+    try:
+        pelican.compile_file(text, {'name': 'pelicandromes_positions.yaml', 'size': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()}, 'fr')
+    except pelican.Refused as r:
+        raise Refused('unrecognised', str(r)[:200], EXPECTED, code='bad-values') from None
+    return {'source': 'pelicandromes', 'zone': '', 'name': 'pelicandromes_positions.yaml', 'cycle': None}
+
+
+def _scoop_ono(texts):
+    """L'ordre d'opérations national feux de forêt (l'ONO FDF), reconnu par son CONTENU : l'annexe des zones d'écopage, trouvée à l'en-tête de son tableau (`Zone Département Nom Latitude Longitude`), jamais par un numéro de page ni
+    par le nom ; le lecteur (tools/regen/scoop.py) cherche la même chose. Posé sous le nom `ONO.pdf` (data/local/upload/ : le motif que `scoop/import` lit) ; le document officiel à en-tête reste au poste. None sinon."""
+    from regen import scoop
+    if any(scoop.HEADER.match(scoop.fold(ln)) for t in texts for ln in str(t).split('\n')):
+        return {'source': 'scoop', 'zone': '', 'name': 'ONO.pdf', 'cycle': None}
+    return None
+
+
 def form_not_taken(target, path):
     """SOG-0861 : la liste des formes que le profil `target` prend (`takes`, tirée de la liste fermée FORMS) quand le fichier `path` est un PDF ou un zip que son `intake` ne prend pas ; None sinon (pas d'en-tête, forme illisible, source inconnue, autre type de fichier, forme prise). Les 5 premiers octets du FICHIER reçu seulement : ni le flux ni le contenu ne sont lus ; l'en-tête ne choisit rien d'autre que ce refus."""
     if not isinstance(target, str) or not TARGET.fullmatch(target):
@@ -404,6 +438,10 @@ def recognise(path, hint='', today=None, data=None):
             rec = None
         if rec:
             return {'source': 'avians', 'zone': 'is', 'name': 'avians_is_enr_4.4.html' if rec[0] == 'points' else f'avians_is_enr_3.2_{rec[1]}.html', 'cycle': None}
+    if first not in (b'{', b'[', b'<') and head[:4] not in (b'PK\x03\x04', b'%PDF'):      # le YAML des pélicandromes (un texte) : reconnu par son contenu
+        rec = _pelicandromes(path)
+        if rec:
+            return rec
     # SOG-0253 (RETIRÉ le 20 déc. 2026 : plus d'extracteur, le XML `VfrCircuits` n'est plus reconnu ni gardé ; un tel fichier tombe plus bas, « non reconnu »)
     m = BASULM_HINT.fullmatch(hint or '')
     if m and (first == b'<' or head.startswith(b'\xef\xbb\xbf<')) and os.path.getsize(path) <= BASULM_MAX:      # SOG-0846 : l'export BASULM (KML ou GPX) CHOISI sur la ligne des plans d'eau : le nom est l'indice que la page donne (« basulm.kml »), la RACINE doit lui répondre ; gardé tel quel (data/local/upload/basulm.<ext>, un dossier que le verbe basulm/import lit comme Téléchargements) ; ni DOCTYPE ni entité
@@ -429,6 +467,10 @@ def recognise(path, hint='', today=None, data=None):
         rec = _bhansa_ad(path, data, today, texts)
         if rec:
             return rec
+        if os.path.getsize(path) <= SCOOP_MAX:
+            rec = _scoop_ono(texts)
+            if rec:
+                return rec
     if head[:4] == b'%PDF' or first == b'<':
         raise Refused('unrecognised', 'ce type de fichier (PDF, XML seul) n’est pas pris par cet envoi', EXPECTED)
     raise Refused('type', 'ni zip, ni JSON, ni PDF, ni XML')
