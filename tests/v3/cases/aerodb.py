@@ -40285,19 +40285,19 @@ def k2517(c):
       const airports = { schema: 2, source: { hosts: ['davidmegginson.github.io'], read: '2026-12-21', sha256: 'a'.repeat(64), licence: 'public domain, unofficial source', counts: { read: 3, kept: 3 } }, fields: ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind', 'size'], rows };
       const files = { ...S.zone('fr', S.inForce), ...S.zone('be', S.old), 'sia/base/index.json': S.index([['fr', S.inForce, 'LF'], ['be', S.old, 'EB']]) };
       const reader = { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} };
-      const routes = [], launcher = { info: () => ({ lan: false }), request: async route => (routes.push(route), route === 'regen/verbs' ? { body: { verbs: ['base/update', 'base/hosts', 'base/cycle'] } } : route === 'regen/job' ? { body: {} } : null),
-        job: async () => { routes.push('JOB'); return { state: 'done', result: { ok: true } }; }, call: undefined };
+      const routes = [], jobs = [], launcher = { info: () => ({ lan: false }), request: async route => (routes.push(route), route === 'regen/verbs' ? { body: { verbs: ['base/update', 'base/hosts', 'base/cycle'] } } : route === 'regen/job' ? { body: {} } : null),
+        job: async (route, body) => { jobs.push(body && body.verb); return { state: 'done', result: { ok: true } }; }, call: undefined }; // the VERBS asked of the launcher, kept apart from the routes
       const db = AeroDB.create({ reader, launcher, lnmperf: false, airports, now: () => Date.parse(S.inForce + 'T12:00:00Z'), readWait: 60 });
       const zo = await db.zonesOfAerodromes(['lfxc', 'EBXA', 'EGXX', 'LFZZ', 'LFXC']);
       const flight = { dep: 'LFXC', arr: 'EBXA', altn: 'EGXX', route: { points: [{ id: 'LFXC', lat: 49.0, lon: 2.6 }, { id: 'P1', lat: 49.5, lon: 5.0 }, { id: 'P2', lat: 49.9, lon: 7.0 }, { id: 'EBXA', lat: 50.6, lon: 5.6 }] } };
-      routes.length = 0;
+      routes.length = 0; jobs.length = 0;
       const N = window.AeroDBFlightNeed, a = await N.of(db, launcher, flight);
       const later = await N.of(db, launcher, { dep: 'LFXC', arr: 'LFZZ' });
       const busy = await N.of(db, { ...launcher, request: async route => route === 'regen/job' ? { body: { id: 'j9', set: 'base', verb: 'update', state: 'running', args: { zones: ['gb'] } } } : launcher.request(route) }, flight);
       const none = await N.of(db, null, flight);
       const pairs = [[{ lat: 49, lon: 2.6 }, { lat: 50.6, lon: 5.6 }], [{ lat: 60, lon: -30 }, { lat: 45, lon: -60 }], [{ lat: -33, lon: 170 }, { lat: -20, lon: -175 }], [{ lat: 10, lon: 20 }, { lat: 10, lon: 40 }]];
       const drift = pairs.map(([p, q]) => [N.rhumbNm(p, q) - geo.rhumbNm(p, q), ...[0, .3, .77, 1].map(f => { const x = N.rhumbAt(p, q, f), y = geo.rhumbAt(p, q, f); return Math.abs(x.lat - y.lat) + Math.abs(x.lon - y.lon); })]).flat();
-      return { zo, a: a.zones.map(z => [z.zone, z.why, z.state, z.nm ? 'nm' : ''].join(' ')), ask: a.ask, later: a.later, routes: [...new Set(routes)].sort(), route: a.route, un: later.unknown, laterAsk: later.ask, busy: [busy.busy, busy.ask, busy.zones.find(z => z.zone === 'gb').state], none: [none.ask, none.zones.map(z => z.state)],
+      return { zo, a: a.zones.map(z => [z.zone, z.why, z.state, z.nm ? 'nm' : ''].join(' ')), ask: a.ask, later: a.later, routes: [...new Set(routes)].sort(), jobs: [...new Set(jobs)].sort(), route: a.route, un: later.unknown, laterAsk: later.ask, busy: [busy.busy, busy.ask, busy.zones.find(z => z.zone === 'gb').state], none: [none.ask, none.zones.map(z => z.state)],
         drift: Math.max(...drift.map(Math.abs)), prefs: await db.zonesOfAerodromes(['EGXX', 'EBXA']) };
       })();
     }""")
@@ -40305,6 +40305,7 @@ def k2517(c):
     c.ok(r['a'][:3] == ['fr dep built nm', 'be arr stale nm', 'gb altn missing '] and {'lu route missing nm', 'de route missing nm'} <= set(r['a'][3:]), r['a'], 'dep, arr, altn first with their states (France built at the cycle in force, Belgium at an older one, Great Britain not built; the route runs through the first two), then the countries only the route crosses (Luxembourg, Germany)', what='route')
     c.eq((r['ask'], r['later'][-1], r['route']['checked']), ('gb', 'be', True), 'one country is asked, the first to build in the order of the flight (the alternate); the stale one waits last', what='ask')
     c.ok('regen/job' in r['routes'] and 'regen/verbs' in r['routes'] and set(r['routes']) <= {'regen/job', 'regen/verbs', 'aero/lite'}, r['routes'], '`of` only reads: `regen/verbs` and `regen/job` of its own, `aero/lite` being the read of the base by AeroDB itself; never a job started (no `JOB`), no other route', what='reads')
+    c.ok(r['jobs'] == ['scope'] or r['jobs'] == ['scope', 'status'], r['jobs'], '`of` launches no work: the only verbs asked of the launcher are READS that `launcher.job` carries (RJ.READ_ONLY, they run beside a job): `base/scope` of `of` itself (the state of each layer of each country of the flight, by design since 24 Dec) and, only when the page has not asked it in the last 15 s, the `base/status` of AeroDB.create that tells the countries built here (stationCoverage); never `update`, `hosts`, `build`', what='read-only verbs')
     c.eq((r['un'], r['laterAsk']), ([{'ident': 'LFZZ', 'why': 'arr', 'reason': 'no-zone'}], None), 'an unknown arrival proposes no country (nothing built is missing for the departure)', what='unknown')
     c.eq(r['busy'], [True, None, 'building'], 'a running job of the base: its country is `building`, no request', what='busy')
     c.eq(r['none'][0], None, 'a device with no launcher asks nothing', what='no launcher')
