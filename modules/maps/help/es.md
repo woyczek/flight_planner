@@ -204,7 +204,7 @@ la altitud mínima de seguridad de cada cuadro atravesado (en guiones marrones),
 
 ## Casos particulares
 
-**Sin vuelo.** Sin vuelo preparado, el mapa queda vacío y propone «Abrir Combustible» (salvo si Combustible ya está al lado). Los mapas de misión siguen accesibles desde la lista de las capas.
+**Sin vuelo.** Sin vuelo preparado, una tarjeta arriba del mapa propone «Abrir Combustible» (salvo si Combustible ya está al lado) y dice, debajo, el estado de la base aeronáutica de este equipo. El mapa se abre en su aeródromo habitual (Ajustes › Identidad), en el centro de la parte visible; tocarlo abre su ficha. Sin aeródromo habitual, la tarjeta propone «Indicar mi aeródromo habitual». Los mapas de misión siguen accesibles desde la lista de las capas.
 
 **Vuelo que cruza la línea de cambio de fecha.** Un vuelo que cruza el meridiano 180° (de Siberia a Alaska, por ejemplo) se dibuja de una sola pieza: el mapa continúa al otro lado de la línea, las marcas de distancia, el perfil y el corte meteorológico siguen la ruta, que sigue guardada con longitudes entre −180° y 180°.
 

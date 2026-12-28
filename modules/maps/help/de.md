@@ -213,7 +213,7 @@ stattdessen die Mindestsicherheitshöhe jedes durchquerten Felds (braun gestrich
 
 ## Sonderfälle
 
-**Kein Flug.** Ohne vorbereiteten Flug ist die Karte leer und bietet „Kraftstoff öffnen“ an (außer Kraftstoff wird schon daneben angezeigt). Die Missionskarten bleiben über die Liste der Ebenen erreichbar.
+**Kein Flug.** Ohne vorbereiteten Flug bietet ein Block oben auf der Karte „Kraftstoff öffnen“ an (außer Kraftstoff wird schon daneben angezeigt) und nennt darunter den Stand der Luftfahrtbasis dieses Rechners. Die Karte öffnet sich auf Ihrem Heimatflugplatz (Einstellungen › Identität), in der Mitte des sichtbaren Teils; eine Berührung öffnet sein Blatt. Ohne Heimatflugplatz bietet der Block „Meinen Heimatflugplatz angeben“ an. Die Missionskarten bleiben über die Liste der Ebenen erreichbar.
 
 **Flug über die Datumsgrenze.** Ein Flug über den 180. Längengrad (zum Beispiel von Sibirien nach Alaska) wird in einem Stück gezeichnet: die Karte setzt sich jenseits der Linie fort, Entfernungsmarken, Profil und Wetterschnitt folgen der Route, die mit Längen zwischen −180° und 180° gespeichert bleibt.
 
