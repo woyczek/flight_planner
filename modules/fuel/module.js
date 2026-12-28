@@ -680,7 +680,7 @@ const TX = {
   ],
   alt: ['Alt.', 'Alt.', 'Höhe', 'Alt.'],
   thr: ['Gaz', 'Thr.', 'Gas', 'Gases'],
-  ...WTX.TEXTS, // l'étape Météo : la date, les terrains, les vents en altitude, l'écart ISA (weather_texts.js)
+  ...WTX.TEXTS, // l'étape Météo : la date, les terrains, les vents en altitude, l'écart ISA et l'altitude-densité (weather_texts.js)
   diverted: [' — déroutement', ' — diverted', ' — Ausweichlandung', ' — desviado'],
   cancelStart: ['Annuler le départ', 'Cancel the start', 'Start abbrechen', 'Anular la salida'],
   cancelAsk: ['Annuler le départ de {t} ? Le vol ne sera plus proposé au compte rendu comme démarré.',
@@ -710,32 +710,6 @@ const TX = {
     'Worked out from the start time and the quote (wind included); the real position (this computer’s simulator, GPS or network) shows on the map.',
     'Aus Startzeit und Kalkulation berechnet (Wind inbegriffen); die echte Position (Simulator dieses Rechners, GPS oder Netz) erscheint auf der Karte.',
     'Calculado desde la hora de salida y el cálculo (viento incluido); la posición real (simulador de este equipo, GPS o red) se ve en el mapa.'
-  ],
-  da: ['Altitude-densité', 'Density altitude', 'Dichtehöhe', 'Altitud de densidad'],
-  daAxisX: ['écart ISA (°C)', 'ISA deviation (°C)', 'ISA-Abweichung (°C)', 'desviación ISA (°C)'],
-  daAxisY: ['altitude-densité (ft)', 'density altitude (ft)', 'Dichtehöhe (ft)', 'altitud de densidad (ft)'],
-  daLines: ['Une droite par altitude pression (en milliers de ft) ; trait vertical : l’écart du vol.',
-    'One line per pressure altitude (thousands of ft); vertical line: the flight’s deviation.',
-    'Eine Gerade je Druckhöhe (in Tausend ft); senkrechte Linie: die Abweichung des Flugs.',
-    'Una recta por altitud de presión (en miles de ft); línea vertical: la desviación del vuelo.'
-  ],
-  daDep: ['Au départ ({id}, {t} °C, QNH {q} hPa) : altitude pression {p} ft, altitude-densité {d} ft.',
-    'At departure ({id}, {t} °C, QNH {q} hPa): pressure altitude {p} ft, density altitude {d} ft.',
-    'Beim Abflug ({id}, {t} °C, QNH {q} hPa): Druckhöhe {p} ft, Dichtehöhe {d} ft.',
-    'En la salida ({id}, {t} °C, QNH {q} hPa): altitud de presión {p} ft, altitud de densidad {d} ft.'
-  ],
-  daCeil: ['Plafond de la fiche {c} ft : à ISA {d}, il est atteint vers {p} ft d’altitude pression.',
-    'Sheet ceiling {c} ft: at ISA {d} it is reached around {p} ft pressure altitude.',
-    'Gipfelhöhe des Datenblatts {c} ft: bei ISA {d} wird sie bei etwa {p} ft Druckhöhe erreicht.',
-    'Techo de la ficha {c} ft: a ISA {d} se alcanza hacia {p} ft de altitud de presión.'
-  ],
-  daCeilEst: ['Plafond estimé {c} ft : à ISA {d}, il est atteint vers {p} ft d’altitude pression.',
-    'Estimated ceiling {c} ft: at ISA {d} it is reached around {p} ft pressure altitude.',
-    'Geschätzte Gipfelhöhe {c} ft: bei ISA {d} wird sie bei etwa {p} ft Druckhöhe erreicht.',
-    'Techo estimado {c} ft: a ISA {d} se alcanza hacia {p} ft de altitud de presión.'
-  ],
-  daNoCeil: ['La fiche ne donne pas de plafond.', 'The sheet gives no ceiling.', 'Das Datenblatt nennt keine Gipfelhöhe.',
-    'La ficha no da techo.'
   ],
   openIn: ['Ouvrir dans', 'Open in', 'Öffnen in', 'Abrir en'],
   openInHint: ['Nouvel onglet ; rien n’est envoyé qui ne soit déjà dans le vol.',

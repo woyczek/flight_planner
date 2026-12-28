@@ -1,5 +1,5 @@
 // V3 fuel — textes [fr, en, de, es] de l'étape Météo (déplacés tels quels de la table TX de module.js, plafond I65) : la date du vol, la
-// météo des terrains (catégorie, vent, piste, plafond, visibilité, source), les vents en altitude et leur heure de passage, l'écart ISA.
+// météo des terrains (catégorie, vent, piste, plafond, visibilité, source), les vents en altitude et leur heure de passage, l'écart ISA et son altitude-densité.
 // Ce fichier ne porte que des rangées ; module.js les verse dans TX à la place où elles étaient (`...WTX.TEXTS`), la langue est choisie
 // par ctx.t (cadre). Aucun accès à l'écran.
 export const TEXTS = {
@@ -190,4 +190,31 @@ export const TEXTS = {
     aloft: ['vent {m} {l}', 'wind {m} {l}', 'Wind {m} {l}', 'viento {m} {l}']
   },
   wxReading: ['Lecture…', 'Reading…', 'Wird gelesen…', 'Leyendo…'],
+  // l'altitude-densité de l'écart ISA (déplacées telles quelles de TX, plafond I65)
+  da: ['Altitude-densité', 'Density altitude', 'Dichtehöhe', 'Altitud de densidad'],
+  daAxisX: ['écart ISA (°C)', 'ISA deviation (°C)', 'ISA-Abweichung (°C)', 'desviación ISA (°C)'],
+  daAxisY: ['altitude-densité (ft)', 'density altitude (ft)', 'Dichtehöhe (ft)', 'altitud de densidad (ft)'],
+  daLines: ['Une droite par altitude pression (en milliers de ft) ; trait vertical : l’écart du vol.',
+    'One line per pressure altitude (thousands of ft); vertical line: the flight’s deviation.',
+    'Eine Gerade je Druckhöhe (in Tausend ft); senkrechte Linie: die Abweichung des Flugs.',
+    'Una recta por altitud de presión (en miles de ft); línea vertical: la desviación del vuelo.'
+  ],
+  daDep: ['Au départ ({id}, {t} °C, QNH {q} hPa) : altitude pression {p} ft, altitude-densité {d} ft.',
+    'At departure ({id}, {t} °C, QNH {q} hPa): pressure altitude {p} ft, density altitude {d} ft.',
+    'Beim Abflug ({id}, {t} °C, QNH {q} hPa): Druckhöhe {p} ft, Dichtehöhe {d} ft.',
+    'En la salida ({id}, {t} °C, QNH {q} hPa): altitud de presión {p} ft, altitud de densidad {d} ft.'
+  ],
+  daCeil: ['Plafond de la fiche {c} ft : à ISA {d}, il est atteint vers {p} ft d’altitude pression.',
+    'Sheet ceiling {c} ft: at ISA {d} it is reached around {p} ft pressure altitude.',
+    'Gipfelhöhe des Datenblatts {c} ft: bei ISA {d} wird sie bei etwa {p} ft Druckhöhe erreicht.',
+    'Techo de la ficha {c} ft: a ISA {d} se alcanza hacia {p} ft de altitud de presión.'
+  ],
+  daCeilEst: ['Plafond estimé {c} ft : à ISA {d}, il est atteint vers {p} ft d’altitude pression.',
+    'Estimated ceiling {c} ft: at ISA {d} it is reached around {p} ft pressure altitude.',
+    'Geschätzte Gipfelhöhe {c} ft: bei ISA {d} wird sie bei etwa {p} ft Druckhöhe erreicht.',
+    'Techo estimado {c} ft: a ISA {d} se alcanza hacia {p} ft de altitud de presión.'
+  ],
+  daNoCeil: ['La fiche ne donne pas de plafond.', 'The sheet gives no ceiling.', 'Das Datenblatt nennt keine Gipfelhöhe.',
+    'La ficha no da techo.'
+  ],
 };
