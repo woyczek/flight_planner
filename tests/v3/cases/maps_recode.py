@@ -25555,6 +25555,14 @@ _K3012_JS = """() => { const S = window.__mp.S, e = document.querySelector('[dat
     inNotes: !!S.notesEl?.querySelector('[data-nobase]') } }"""
 
 
+# the rows of the card: its height; the box of the text of row 1, of its button and of the text of row 2 — [left from the card's left, right from the card's left, top, bottom]
+_K3012_ROWS = """() => { const e = document.querySelector('[data-module=maps] .mp-empty'), r = e.getBoundingClientRect(), p = e.querySelector('p'),
+  at = b => [Math.round(b.left - r.left), Math.round(b.right - r.left), Math.round(b.top - r.top), Math.round(b.bottom - r.top)],
+  txt = n => { const g = document.createRange(); g.selectNodeContents(n); return at(g.getBoundingClientRect()) },
+  st = e.querySelector('[data-nobase] p');
+  return { h: Math.round(r.height), w: Math.round(r.width), text: txt(p.firstChild), btn: at(p.querySelector('button').getBoundingClientRect()), state: st ? txt(st) : null } }"""
+
+
 def _k3012_open(c, identity=None, launcher=True, docs=()):
     """The Map of a NEW workstation, no flight: no base (only the delivered list of aerodromes), the screen of a phone at 390 × 667."""
     if c.width < 1000:
@@ -25594,6 +25602,13 @@ def k3012(c):
     c.ok(r['top'] is not None and 0 <= r['top'] <= 16 and r['bottom'] < r['H'] / 2, str(r), 'the card is at the TOP of the map, under the header (red before: in the middle)', what='at the top')
     c.eq([r['buttons'], r['cards'], r['inNotes']], [['Ouvrir Carburant'], 0, False], 'one button, no other card on the map, no block of the base in the notes', what=str(r))
     c.eq([n for n in r['floating'] if 'Base aéronautique' in n or 'terrain habituel' in n], [], 'no floating note for the base', what=str(r['floating']))
+    # an expectation CHANGED ON PURPOSE (the ergonomist, 28 Dec 2026, on view a: « 165 px, un quart de la carte »): a compact card — row 1 the sentence on the LEFT
+    # (aligned left, two lines if needed) and « Ouvrir Carburant » on the RIGHT of the SAME row; row 2 the state, aligned left; at most 100 px high at 390
+    g = c.js(_K3012_ROWS)
+    c.ok(g['h'] <= 100, str(g), 'the card is at most 100 px high (red before: 165 px at 390)', what='compact')
+    c.ok(g['text'][0] <= 16 and g['btn'][0] > g['text'][1] and g['btn'][3] > g['text'][2] and g['btn'][2] < g['text'][3], str(g),
+         'row 1: the sentence on the left, « Ouvrir Carburant » on its right, on the same row (red before: the button under the sentence, centred)', what='same row')
+    c.ok(g['state'] is not None and g['state'][0] <= 16 and g['state'][2] >= max(g['btn'][3], g['text'][3]) - 1, str(g), 'row 2: the state, aligned left, under row 1', what='row 2')
     x, y = _k3012_centred(c, r, 'LFBO')
     c.shot(f'K3012_no_flight_home_{c.width}.png')
     # the base arrives later (built by the workstation): the card keeps its line 1, nothing re-frames (the aerodrome stays where it is)
@@ -25625,6 +25640,7 @@ def k3013(c):
     c.check_errors()
 
 
+_re_absence = re.compile(r'\b(aucune?|non importées)\b', re.I)
 _K3014_SHEET = """() => ({ pin: window.__mp.S.vfrPin || null, title: (document.querySelector('[data-module=maps] .mp-dtitle')?.innerText || '').replace(/[\\s\\u202f\\u00a0]+/g, ' ').trim(),
   body: (document.querySelector('[data-module=maps] .mp-dbody')?.innerText || '').replace(/[\\s\\u202f\\u00a0]+/g, ' ').trim(),
   shown: (e => !!e && e.getBoundingClientRect().height > 40)(document.querySelector('[data-module=maps] .mp-dbody')) })"""
@@ -25667,6 +25683,8 @@ def k3014(c):
     t = _k3014_touch(c, 'LFBD')
     c.ok(t['pin'] == 'LFBD' and t['shown'] and 'Bordeaux' in t['title'], str(t), 'the sheet of LFBD opens, its name from the delivered list', what='sheet')
     c.ok('Les données de France (métropole et outre-mer) ne sont pas encore sur ce poste.' in t['body'], str(t), 'for the rest: « Les données de France (métropole et outre-mer) ne sont pas encore sur ce poste. » (red before: nothing says it)', what='not yet here')
+    # the ergonomist (28 Dec 2026, on view d): no section ASSERTS an absence that only the missing base explains — that sentence covers them
+    c.ok(not _re_absence.search(t['body']), str(t), 'no line of the sheet says « aucun », « aucune » or « non importées » for a country not yet on this workstation', what='no absence asserted')
     c.check_errors()
 
 
