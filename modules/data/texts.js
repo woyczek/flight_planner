@@ -3262,6 +3262,18 @@ export const TX = {
     'Dicker Rand und volle Tönung: Zone angekreuzt; tippen Sie auf eine Zone, um sie an- oder abzukreuzen (eine graue Zone wird durch Tippen hinzugefügt), und verschieben und zoomen Sie die Karte, um näher heranzugehen.',
     'Trazo grueso y tono lleno: zona marcada; toque una zona para marcarla o desmarcarla (una zona gris se añade con un toque), arrastre y pellizque el mapa para verlo más de cerca.'
   ],
+  // les quatre voies d'une source (ways.js, ways_line.js ; l'ergonome, 26 déc. 2026). autoOn / autoOff : les deux phrases de la voie 1, rien d'autre (ni déclencheur ni date). page et noFile : les mots de
+  // frame/aerodb/base_absent.js et heli_block.js (leurs copies, que le cas K3221 compare : ils ne dérivent pas) ; le bouton de la voie 2 est `download`, celui de la voie 3 `pickup`, celui de la voie 4 `up.choose`.
+  ways: {
+    autoOn: ['Le lanceur le télécharge seul.', 'The launcher downloads it by itself.', 'Der Starter lädt die Datei selbst herunter.',
+      'El lanzador lo descarga solo.'
+    ],
+    autoOff: ['À télécharger vous-même.', 'To be downloaded by you.', 'Selbst herunterzuladen.', 'Debe descargarlo usted.'],
+    page: ['Ouvrir la page de l’éditeur', 'Open the publisher’s page', 'Seite des Herausgebers öffnen', 'Abrir la página del editor'],
+    noFile: ['Pas encore de fichier {f} dans vos Téléchargements.', 'No file {f} in your Downloads yet.',
+      'Noch keine Datei {f} in Ihren Downloads.', 'Aún no hay un archivo {f} en sus Descargas.'
+    ]
+  },
   // prendre le fichier téléchargé à la main dans Téléchargements (base/pickup) : le bouton, la question, la fin
   pickup: ['Prendre le fichier téléchargé', 'Take the downloaded file', 'Heruntergeladene Datei übernehmen',
     'Tomar el archivo descargado'

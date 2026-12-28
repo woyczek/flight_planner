@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Données : les quatre voies d'une source, lues dans la source ouverte (maquette du lot « quatre voies », 26 déc. 2026)</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --ink: #1b1f24;
+  --muted: #59636e;
+  --line: #d0d7de;
+  --soft: #f6f8fa;
+  --ok: #1a7f37;
+  --warn: #7d4e00;
+  --accent: #0b5cad;
+  --accent-bg: #eaf2fb;
+  --touch: 44px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14181d;
+    --ink: #e6e9ed;
+    --muted: #9aa5b1;
+    --line: #343c45;
+    --soft: #1b2128;
+    --ok: #56d364;
+    --warn: #e3b341;
+    --accent: #58a6ff;
+    --accent-bg: #112033;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.4 system-ui, sans-serif;
+  max-width: 390px;
+}
+h1 {
+  font-size: 1.05rem;
+  margin: 0 0 4px;
+}
+h2 {
+  font-size: 1rem;
+  margin: 18px 0 6px;
+}
+p {
+  margin: 6px 0;
+}
+.f-muted {
+  color: var(--muted);
+  font-size: .9rem;
+}
+/* la source de la fiche : le bloc d-src existant (nom, régime) ; ici seulement ce qui change */
+.d-src {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--ok);
+  background: var(--soft);
+  padding: 8px 12px;
+  margin: 8px 0;
+}
+.d-src[data-tone=warn] {
+  border-left-color: var(--warn);
+}
+.d-src[data-tone=muted] {
+  border-left-color: var(--line);
+}
+.d-src h4 {
+  margin: 0 0 2px;
+  font-size: 1rem;
+}
+/* le pli le plus léger de modules/data : details.d-lc (later.js, inventaire) ; la phrase de la voie 1 est son titre */
+details.d-lc {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  padding: 0 12px;
+  min-width: 0;
+  margin-top: 8px;
+}
+details.d-lc>summary {
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 700;
+  list-style: none;
+}
+details.d-lc>summary::-webkit-details-marker {
+  display: none;
+}
+details.d-lc>summary>.d-lct {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+details.d-lc>summary>.d-chev {
+  margin-left: auto;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+details.d-lc[open]>summary>.d-chev {
+  transform: rotate(-135deg);
+}
+details.d-lc[open]>summary {
+  border-bottom: 1px dashed var(--line);
+  margin-bottom: 8px;
+}
+.d-ways {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.d-ways button,
+.d-ways a {
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.d-ways a {
+  color: var(--accent);
+}
+.d-ways button[disabled] {
+  opacity: .55;
+  cursor: default;
+}
+.d-ways .f-muted {
+  margin: -4px 0 0;
+}
+.note {
+  border: 1px dashed var(--line);
+  padding: 6px 10px;
+  color: var(--muted);
+  font-size: .85rem;
+  margin: 6px 0;
+}
+</style>
+</head>
+<body>
+<h1>Quatre voies : le modèle de la ligne, lu dans la source ouverte</h1>
+<p class="f-muted">390 px. La ligne fermée ne change pas (nom, état). Le pli est <code>details.d-lc</code> de <code>modules/data</code> (celui de « Cycle suivant », de l'inventaire…) ; son titre est la phrase de la voie 1 ; le corps porte les voies 2 à 4 dans l'ordre. Rien n'est dessiné pour une voie absente (sauf le lien « Ouvrir la page de l'éditeur » à la place de la voie 2).</p>
+
+<h2>A. Source avec les quatre voies, repliée puis ouverte (NAV Portugal)</h2>
+<section class="d-src" data-tone="ok">
+  <h4>NAV Portugal</h4><p class="f-muted">Prise par le lanceur, repli à la main</p>
+  <details class="d-lc"><summary><span class="d-lct">Le lanceur le télécharge seul.</span><i class="d-chev" aria-hidden="true"></i></summary>
+    <div class="d-ways"><button type="button">Télécharger</button><button type="button">Prendre le fichier téléchargé</button><button type="button">Choisir le fichier…</button></div>
+  </details>
+</section>
+<section class="d-src" data-tone="warn">
+  <h4>NAV Portugal (ouvert, aucun fichier dans Téléchargements)</h4>
+  <details class="d-lc" open><summary><span class="d-lct">Le lanceur le télécharge seul.</span><i class="d-chev" aria-hidden="true"></i></summary>
+    <div class="d-ways"><button type="button">Télécharger</button><button type="button" disabled>Prendre le fichier téléchargé</button><span class="f-muted">Pas encore de fichier EAIP ISO.zip dans vos Téléchargements.</span><button type="button">Choisir le fichier…</button></div>
+  </details>
+</section>
+
+<h2>B. Une source à télécharger soi-même (SIA : page, puis Téléchargements)</h2>
+<section class="d-src" data-tone="warn">
+  <h4>SIA France</h4><p class="f-muted">À la main</p>
+  <details class="d-lc" open><summary><span class="d-lct">À télécharger vous-même.</span><i class="d-chev" aria-hidden="true"></i></summary>
+    <div class="d-ways"><a href="#" onclick="return false">Ouvrir la page de l’éditeur</a><button type="button">Prendre le fichier téléchargé</button><button type="button">Choisir le fichier…</button></div>
+  </details>
+</section>
+
+<h2>C. Accès EAD (Lituanie : les phrases EAD existantes de la fiche à la place de la voie 2)</h2>
+<section class="d-src" data-tone="muted">
+  <h4>Oro navigacija (AIP Lituanie)</h4>
+  <details class="d-lc"><summary><span class="d-lct">À télécharger vous-même.</span><i class="d-chev" aria-hidden="true"></i></summary>
+    <div class="d-ways"><p class="f-muted">« {n} documents seront lus avec votre accès EAD. » <button type="button" style="margin-top:8px;width:100%">Lire avec l'EAD</button></p></div>
+  </details>
+</section>
+
+<h2>D. Livré avec la suite (plans d'eau BASULM) : pas de voie 1 ni 2 à dessiner</h2>
+<section class="d-src" data-tone="ok">
+  <h4>Plans d’eau hydravions</h4>
+  <details class="d-lc" open><summary><span class="d-lct">Livré avec la suite. © BASULM</span><i class="d-chev" aria-hidden="true"></i></summary>
+    <div class="d-ways"><button type="button">Prendre le fichier téléchargé</button><button type="button">Choisir le fichier…</button></div>
+  </details>
+</section>
+
+<h2>E. Zones d’écopage : livrées, le document officiel n'est qu'un lien</h2>
+<section class="d-src" data-tone="ok">
+  <h4>Zones d’écopage</h4>
+  <details class="d-lc" open><summary><span class="d-lct">Livré avec la suite.</span><i class="d-chev" aria-hidden="true"></i></summary>
+    <div class="d-ways"><a href="#" onclick="return false">Ouvrir la page de l’éditeur</a></div>
+  </details>
+</section>
+
+<h2>F. Météo GFS : voies 1 et 2, aucun fichier à la main (aucune voie 3 ni 4)</h2>
+<section class="d-src" data-tone="ok">
+  <h4>Synoptique monde (GFS)</h4>
+  <details class="d-lc"><summary><span class="d-lct">Le lanceur le télécharge seul.</span><i class="d-chev" aria-hidden="true"></i></summary>
+    <div class="d-ways"><button type="button">Télécharger</button></div>
+  </details>
+</section>
+
+<h2>G. Rien à dessiner</h2>
+<section class="d-src" data-tone="muted">
+  <h4>Routes NAT du jour · Dossier X-Plane</h4>
+  <p class="f-muted">Aucune voie sur les quatre : pas de bloc, pas de pli, la ligne reste comme aujourd'hui.</p>
+</section>
+
+<p class="note">Mots : tous existants ou donnés par l'ergonome (voie 1 : deux phrases ; voie 2 : « Télécharger » ; voie 3 : « Prendre le fichier téléchargé » et sa cause « Pas encore de fichier {f} dans vos Téléchargements. » ; voie 4 : « Choisir le fichier… » ; « Livré avec la suite. » ; « Ouvrir la page de l’éditeur »).</p>
+</body>
+</html>

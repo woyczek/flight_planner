@@ -10077,3 +10077,169 @@ def k3218(c):
     c.ok(r.returncode == 0 and 'usage' in out.lower(), out[:200] + r.stderr.decode('utf-8', 'replace')[:200], 'the help prints and exits 0', what='help runs')
     c.ok('DEFA' not in out.upper(), '', 'the help says no « DEFA »', what='no DEFA')
     c.ok('SOG' in out, '', 'it names the suite SOG', what='names SOG')
+
+
+@case('K3219', 'Données: the FOUR WAYS of a source (automatic download, download now, read the Downloads folder, choose the file) are written in ONE place, modules/data/ways.js: a closed list of causes, a table written for the sources that are not profiles, a derivation for the profiles of the index; every source of the catalogue and of the index gets its four ways, a gap of the code is pinned (closing one is a deliberate edit)',
+      'K', tags=('data',), static=True,
+      rule='The user, 24 Dec 2026: « Dans données, comme pour tout le reste : * téléchargement auto * Téléchargement manuel * Lire le dossier téléchargements * Choisir le fichier. Toutes les sources doivent être uniformes sur ce modèle. » (the ergonomist, 26 Dec: ONE model of line, a way that does not exist is justified in writing in the table). Red before: no such table; every row of the screen named its own gestures')
+def k3219(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    root = c.root
+    rd = lambda f: (root / 'modules' / 'data' / f).read_text(encoding='utf-8')
+    c.ok("'ways.js'" in rd('meta.js'), '', 'ways.js is one of the files of the module (meta.files: offline from the first visit)', what='meta')
+    c.eq(re.findall(r"from\s+'([^']+)'", rd('ways.js')), ['./sources_index.js'], 'ways.js imports the index of the sources alone', what='imports')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: the table was not run')
+        return
+    script = r"""
+const fs = require('fs');
+global.window = global; global.self = global;
+for (const f of ['airac.js', 'catalogue.js']) (0, eval)(fs.readFileSync('frame/aerodb/' + f, 'utf8'));
+const src = fs.readFileSync('modules/data/ways.js', 'utf8').replace(/import\s*\{[^}]*\}\s*from\s*'[^']+';/, 'const sourcesIndex = () => [];').replace(/^export /gm, '');
+const A = new Function(src + '\nreturn { WAYS, WHY, JUSTIFIED, OWN, waysOf, waysFor, drawnWays, gaps };')();
+const idx = JSON.parse(fs.readFileSync('frame/aerodb/sources/index.json', 'utf8')).sources;
+const cat = global.AeroCatalogue.SOURCES;
+const ok = v => v === 1 || A.WHY.includes(v);
+const all = {};
+for (const s of cat) if (s.status === 'used' && !all[s.id]) { const p = idx.find(x => x.id === s.id); all[s.id] = A.waysOf(s.id, { intake: p ? p.intake : [], fetch: s.fetch }); }
+for (const p of idx) if (!all[p.id]) all[p.id] = A.waysOf(p.id, { intake: p.intake });
+for (const id of Object.keys(A.OWN)) if (!all[id]) all[id] = A.waysOf(id);
+const gaps = [];
+for (const [id, w] of Object.entries(all)) for (const g of A.gaps(w)) gaps.push(id + ':' + g.way + ':' + g.why);
+const badOwn = Object.entries(A.OWN).filter(([id, o]) => A.WAYS.some(k => !ok(o[k])) || Object.keys(o).length !== 4).map(([id]) => id);
+console.log(JSON.stringify({
+  ways: A.WAYS, why: A.WHY, justified: A.JUSTIFIED,
+  count: Object.keys(all).length,
+  complete: Object.entries(all).filter(([id, w]) => A.WAYS.some(k => !ok(w[k])) || Object.keys(w).join() !== A.WAYS.join()).map(([id]) => id),
+  badOwn, gaps,
+  sia: all.sia, basulm: all.basulm, scoop: all.scoop, weather: all.weather, lgs: all.lgs, anslt: all.anslt, navpt: all.navpt, eans: all.eans,
+  drawn: [A.drawnWays(all.sia), A.drawnWays(all.weather), A.drawnWays(all.scoop), A.drawnWays(all.nat), A.drawnWays(null)],
+  profiles: idx.every(p => all[p.id] !== undefined),
+  catalogue: cat.filter(s => s.status === 'used').every(s => all[s.id] !== undefined),
+  unknown: [A.waysOf('zz_new', { intake: ['deposit-package'] }), A.waysOf('zz_new2', {}), A.waysOf('zz_new3', { intake: ['fetch', 'deposit-pdf'] })]
+}));
+"""
+    r = subprocess.run([node, '-e', script], cwd=str(root), capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, (r.stderr or r.stdout)[:300], 'the table runs under Node', what='node')
+    if r.returncode != 0:
+        return
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    c.eq(out['ways'], ['auto', 'manual', 'folder', 'choose'], 'the four ways, in the order of the user', what='ways')
+    c.eq(out['why'], ['page', 'access', 'open', 'no-file', 'licence', 'delivered', 'no-reader', 'not-built'], 'the closed list of causes', what='why')
+    c.eq(out['justified'], ['page', 'access', 'open', 'no-file', 'licence', 'delivered'], 'the causes that are not a gap of the code', what='justified')
+    c.eq(out['complete'], [], 'every source has its four ways, each « 1 » or a cause of the list', what='complete')
+    c.eq(out['badOwn'], [], 'every written entry (OWN) has exactly the four ways', what='own')
+    c.ok(out['profiles'] and out['catalogue'], '', 'every profile of the index and every used source of the catalogue is in the table', what='covered')
+    c.eq(out['sia'], {'auto': 'page', 'manual': 'page', 'folder': 1, 'choose': 1}, 'SIA: the order is on the publisher page; Downloads and the chooser exist', what='sia')
+    c.eq(out['basulm'], {'auto': 'delivered', 'manual': 'delivered', 'folder': 1, 'choose': 1}, 'BASULM: the list is delivered with the suite; Downloads and the chooser update it', what='basulm')
+    c.eq(out['scoop'], {'auto': 'delivered', 'manual': 'licence', 'folder': 'not-built', 'choose': 'not-built'}, 'scooping zones: the compiled list is delivered; the official document never enters (a link); the file ways are to build', what='scoop')
+    c.eq(out['weather'], {'auto': 1, 'manual': 1, 'folder': 'no-file', 'choose': 'no-file'}, 'the world synoptic: taken by the launcher, no file by hand', what='weather')
+    c.eq(out['lgs'], {'auto': 1, 'manual': 1, 'folder': 'open', 'choose': 'open'}, 'a source taken by the launcher alone: no file by hand is ever needed', what='open')
+    c.eq(out['anslt'], {'auto': 'access', 'manual': 1, 'folder': 'no-reader', 'choose': 'access'}, 'an EAD-only source: the user\'s own access, never automatic', what='ead')
+    c.eq(out['navpt'], {'auto': 1, 'manual': 1, 'folder': 1, 'choose': 1}, 'a source with the four ways', what='navpt')
+    c.eq(out['eans'], {'auto': 1, 'manual': 1, 'folder': 'not-built', 'choose': 1}, 'a package source: Downloads is to build', what='eans')
+    c.eq(out['drawn'], [['folder', 'choose'], ['auto', 'manual'], [], [], []], 'only the ways that exist are drawn, in order; a way justified or missing is never drawn', what='drawn')
+    c.eq(out['unknown'], [{'auto': 'page', 'manual': 'page', 'folder': 'not-built', 'choose': 1}, {'auto': 'page', 'manual': 'page', 'folder': 'no-reader', 'choose': 'no-reader'},
+                          {'auto': 1, 'manual': 1, 'folder': 'not-built', 'choose': 1}], 'a profile added later has its four ways derived from its intake, without touching ways.js', what='derived')
+    PINNED = ['sia_helistations:choose:no-reader', 'aimbe:folder:not-built', 'lvnl:folder:not-built', 'eans:folder:not-built', 'sloveniacontrol:folder:not-built', 'albcontrol:folder:not-built',
+              'kazaeronavigatsia:folder:not-built', 'sia_eaip_html:folder:not-built', 'anslt:folder:no-reader', 'hungarocontrol:folder:no-reader', 'vac:choose:not-built', 'scoop:folder:not-built',
+              'scoop:choose:not-built', 'pelicandromes:folder:not-built', 'pelicandromes:choose:not-built', 'registry_fr:folder:not-built']
+    c.eq(sorted(out['gaps']), sorted(PINNED), 'the gaps of the code are pinned: closing one is an edit of this list, with its case', what='gaps')
+
+@case('K3220', 'Données: the ONE template of the line of ways (waysParts): the sentence of way 1 for the closed line, then ways 2 to 4 in order inside the open source; the link of the publisher page in the place of way 2 for page and licence, the EAD phrases for access; an off button keeps its place and its cause is written ONCE; nothing is drawn for open, no-file, no-reader, not-built',
+      'K', tags=('data',), static=True,
+      rule='The ergonomist, 26 Dec 2026: the ways are the MODEL of the line, read in the open source in the order 1 to 4, not a wall of buttons under each source; a way that does not exist draws nothing, except page and licence (the existing link « Ouvrir la page de l\'éditeur » in the place of way 2) and access (the existing EAD phrases); delivered files say « Livré avec la suite. » then the file ways. Red before: no template')
+def k3220(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: the template was not run')
+        return
+    script = r"""
+const fs = require('fs');
+const src = fs.readFileSync('modules/data/ways.js', 'utf8').replace(/import\s*\{[^}]*\}\s*from\s*'[^']+';/, 'const sourcesIndex = () => [];').replace(/^export /gm, '');
+const A = new Function(src + '\nreturn { waysOf, waysParts };')();
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const words = { autoOn: 'ON', autoOff: 'OFF', delivered: 'DEL', page: 'PAGE' };
+const g = { manual: { label: 'Télécharger', attrs: 'data-verb="fetch"' }, folder: { label: 'Prendre', attrs: 'data-verb="pickup"' }, choose: { label: 'Choisir', attrs: 'data-act="zone-upload"' } };
+const off = { manual: { ...g.manual }, folder: { ...g.folder, off: true, why: '<span>CAUSE</span>' }, choose: { ...g.choose, off: true, why: '<span>CAUSE</span>' } };
+const P = (w, o) => A.waysParts('s', w, { esc, words, gestures: g, ...o });
+const all = { auto: 1, manual: 1, folder: 1, choose: 1 };
+console.log(JSON.stringify({
+  all: P(all),
+  page: P({ auto: 'page', manual: 'page', folder: 1, choose: 1 }, { pageUrl: 'https://example.org/p' }),
+  pageNoUrl: P({ auto: 'page', manual: 'page', folder: 1, choose: 1 }, { pageUrl: 'http://example.org/p' }),
+  licence: P({ auto: 'delivered', manual: 'licence', folder: 'not-built', choose: 'not-built' }, { pageUrl: 'https://example.org/o' }),
+  access: P({ auto: 'access', manual: 'access', folder: 1, choose: 'access' }, { access: '<p>EAD</p>' }),
+  delivered: P({ auto: 'delivered', manual: 'delivered', folder: 1, choose: 1 }, { note: '© BASULM' }),
+  weather: P({ auto: 1, manual: 1, folder: 'no-file', choose: 'no-file' }),
+  nothing: [P({ auto: 'no-file', manual: 'no-file', folder: 'no-file', choose: 'no-file' }), P(null), A.waysParts('s', all)],
+  causeOnce: A.waysParts('s', all, { esc, words, gestures: off }),
+  noGesture: A.waysParts('s', all, { esc, words, gestures: { choose: g.choose } }),
+  escaped: A.waysParts('a"b', { choose: 1 }, { esc, gestures: { choose: { label: '<b>' } } })
+}));
+"""
+    r = subprocess.run([node, '-e', script], cwd=str(c.root), capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, (r.stderr or r.stdout)[:300], 'the template runs under Node', what='node')
+    if r.returncode != 0:
+        return
+    o = json.loads(r.stdout.strip().splitlines()[-1])
+    a = o['all']
+    c.eq(a['head'], 'ON', 'way 1 is the sentence of the closed line', what='head')
+    c.eq(a['body'], '<div class="d-ways d-zact" data-ways="s" data-ways-drawn="manual folder choose"><button type="button" data-way="manual" data-verb="fetch">Télécharger</button> '
+                    '<button type="button" data-way="folder" data-verb="pickup">Prendre</button> <button type="button" data-way="choose" data-act="zone-upload">Choisir</button></div>', 'ways 2 to 4 in order, one paragraph', what='order')
+    c.eq(a['drawn'], ['auto', 'manual', 'folder', 'choose'], 'the ways drawn', what='drawn')
+    c.eq(o['page']['head'], 'OFF', 'a source to download by the user says so (page)', what='page head')
+    c.eq(o['page']['body'].split('</a>')[0].split('<div')[1].split('>', 1)[1], '<a data-way="manual" href="https://example.org/p" target="_blank" rel="noopener noreferrer">PAGE', 'the link of the publisher page takes the place of way 2 (https, new tab)', what='page link')
+    c.ok('<a ' not in o['pageNoUrl']['body'] and 'data-way="manual"' not in o['pageNoUrl']['body'], '', 'no https address: no link, nothing invented', what='no url')
+    c.ok(o['licence']['head'] == 'DEL' and '<a data-way="manual" href="https://example.org/o"' in o['licence']['body'] and 'folder' not in o['licence']['drawn'], '', 'scooping zones: delivered, the official document is a link, the file ways not built are not drawn', what='licence')
+    c.eq(o['access']['head'], 'OFF', 'an EAD source: to download by the user', what='access head')
+    c.ok(o['access']['body'].startswith('<div class="d-ways d-zact" data-ways="s" data-ways-drawn="manual folder"><p>EAD</p>'), '', 'the EAD phrases of the family take the place of way 2', what='access')
+    c.eq(o['delivered']['head'], 'DEL © BASULM', 'delivered files say so, then the note', what='delivered')
+    c.eq(o['delivered']['drawn'], ['auto', 'folder', 'choose'], 'delivered: no way 1 button, no way 2, then the file ways', what='delivered ways')
+    c.eq(o['weather']['body'].count('<button'), 1, 'the world synoptic: a single button (download), no file way', what='weather')
+    c.eq(o['nothing'], [{'head': '', 'body': '', 'drawn': []}] * 3, 'a source with nothing to draw has no block', what='nothing')
+    c.eq(o['causeOnce']['body'].count('CAUSE'), 1, 'two off buttons with the same cause: written ONCE', what='cause once')
+    c.eq(o['causeOnce']['body'].count(' disabled'), 2, 'both keep their place, disabled', what='disabled')
+    c.eq(o['noGesture']['drawn'], ['auto', 'choose'], 'a way whose family gives no gesture is not drawn', what='no gesture')
+    c.eq(o['escaped']['body'], '<div class="d-ways d-zact" data-ways="a&quot;b" data-ways-drawn="choose"><button type="button" data-way="choose">&lt;b&gt;</button></div>', 'the source and the label are escaped', what='escaped')
+
+
+@case('K3221', 'Données: the line of ways is DRAWN from ways.js in ways_line.js with no word of its own (« Télécharger », « Prendre le fichier téléchargé », « Choisir le fichier… », « Livré avec la suite. » are the words of the screen), the new words are in four languages, and the two words that frame/aerodb already carries (the publisher page, the missing file of Downloads) are the same in TX.ways',
+      'K', tags=('data',), static=True,
+      rule='The ergonomist, 26 Dec 2026: every existing word is READ at its source or comes out in a common file that both read, never a copy; the new words of way 1 are « Le lanceur le télécharge seul. » / « À télécharger vous-même. » (four languages); the maquette modules/data/maquette/quatre_voies.html is the screen of the open source at 390. Red before: no renderer, no words')
+def k3221(c):
+    rd = lambda *p: c.root.joinpath(*p).read_text(encoding='utf-8')
+    line, texts, meta, absent, heli = rd('modules', 'data', 'ways_line.js'), rd('modules', 'data', 'texts.js'), rd('modules', 'data', 'meta.js'), rd('frame', 'aerodb', 'base_absent.js'), rd('frame', 'aerodb', 'heli_block.js')
+    c.ok("'ways_line.js'" in meta, '', 'ways_line.js is one of the files of the module (meta.files)', what='meta')
+    c.eq(sorted(re.findall(r"from\s+'([^']+)'", line)), ['../../frame/lib/fold.js', './planches_texts.js', './state.js', './texts.js', './ways.js'], 'ways_line.js imports the fold of the suite, the words, the state and the table', what='imports')
+    c.ok('fold({' in line and "cls: 'd-lc'" in line, '', 'the fold is the one of the suite (frame/lib/fold.js, class d-lc), never a hand-written <details>', what='fold')
+    c.ok('<details' not in line, '', 'no hand-written <details>', what='no details')
+    for word in ('Télécharger', 'Prendre le fichier', 'Choisir le fichier', 'Livré avec la suite', 'télécharge seul', 'À télécharger'):
+        c.ok(word not in re.sub(r'//.*', '', line), '', f'ways_line.js holds no copy of « {word} »', what=f'no {word}')
+    for key in ('TX.ways.autoOn', 'TX.ways.autoOff', 'TX.ways.page', 'TX.ways.noFile', 'TXP.deliveredWhy'):
+        c.ok(key in line, '', f'the word {key} is read, not written', what=key)
+    m = re.search(r"\n  ways: \{(.*?)\n  \},\n", texts, re.S)
+    c.ok(m is not None, '', 'TX.ways exists', what='TX.ways')
+    body = m.group(1) if m else ''
+    rows = {k: re.findall(r"'((?:[^'\\]|\\.)*)'", v) for k, v in re.findall(r"(\w+): \[(.*?)\]", body, re.S)}
+    c.eq(sorted(rows), ['autoOff', 'autoOn', 'noFile', 'page'], 'the four words of the ways', what='keys')
+    c.ok(all(len(v) == 4 for v in rows.values()), '', 'each word is in the four languages', what='four languages')
+    c.eq(rows['autoOn'][0], 'Le lanceur le télécharge seul.', 'way 1, when it exists: the ergonomist\'s sentence', what='auto on')
+    c.eq(rows['autoOff'][0], 'À télécharger vous-même.', 'way 1, when it does not: the ergonomist\'s sentence', what='auto off')
+    # the copies of frame/aerodb: the same four sentences (the screen and the blocks of the sheets must not drift)
+    for name, src in (('base_absent.js', absent), ('heli_block.js', heli)):
+        hp = re.search(r"handPage: \[(.*?)\]", src, re.S) or re.search(r"\bpage: \['Ouvrir la page(.*?)\]", src, re.S)
+        got = re.findall(r"'((?:[^'\\]|\\.)*)'", hp.group(0)) if hp else []
+        if name == 'heli_block.js' and got and not got[0].startswith('Ouvrir'):
+            got = ['Ouvrir la page' + got[0]] + got[1:]
+        c.eq(got, rows['page'], f'the word « page de l\'éditeur » of {name} is the one of TX.ways', what=f'page {name}')
+        nf = re.search(r"noFile: f => \[(.*?)\],?\n", src, re.S)
+        got_nf = [x.replace('${f}', '{f}') for x in re.findall(r"`((?:[^`\\]|\\.)*)`", nf.group(1))] if nf else []
+        c.eq(got_nf, rows['noFile'], f'the sentence of the missing file of {name} is the one of TX.ways', what=f'noFile {name}')
+    c.ok(re.search(r"\n  download: \['Télécharger'", texts) is not None and re.search(r"\n  pickup: \['Prendre le fichier téléchargé'", texts) is not None and "choose: ['Choisir le fichier…'" in texts, '', 'the three buttons exist in the words of the screen', what='buttons')
+    mq = c.root / 'modules' / 'data' / 'maquette' / 'quatre_voies.html'
+    c.ok(mq.is_file() and 'details class="d-lc"' in mq.read_text(encoding='utf-8'), '', 'the maquette of the open source at 390 is there', what='maquette')
