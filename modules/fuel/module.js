@@ -2079,18 +2079,19 @@ function renderPlanBody() {
   // la base construite depuis le bloc : relue à la fin du travail (watch), « pas de base » lâché sans quitter l'écran (K2249)
   import('./no_base.js').then(m => S && S.stops.push(m.watch(S.ctx, a => S && !!a !== !!S.noBase && (S.noBase = !!a, refresh()),
     baseAgain)));
-  S.body.oninput = S.body.onchange = e => (e.isTrusted && S.batch?.end(), pilotGesture(e), onPlanInput(
-    e)); // SOG-0750 : un geste n'attend jamais
+  // SOG-0750 : un geste n'attend jamais ; une frappe dans un champ de ON_LEAVE ne va qu'à keystroke (ni geste, ni écriture, ni calcul)
+  S.body.oninput = S.body.onchange = e => (e.isTrusted && S.batch?.end(), keystroke(e) || (pilotGesture(e), onPlanInput(e)));
   S.body.onkeydown = e => {
     if (e.isTrusted) S.batch?.end();
     if (S.AD.onKey(e) || S.RC.onKey(e) || S.ACF.onKey(e)) return; // une liste ouverte : ↑ ↓ Entrée Échap sont à elle
     if (e.key !== 'Enter') return;
-    if (e.target.dataset?.k === 'addpt') {
+    const k = e.target.dataset?.k;
+    if (k === 'addpt') {
       e.preventDefault();
       pointAction('addpt');
-    } else if ((e.target.dataset?.k === 'rtext' && !e.shiftKey) || ['dep', 'arr', 'altn', 'fl', 'wxdate'].includes(e.target.dataset?.k)) {
-      // Entrée : le champ est validé comme en le quittant (la route normalisée ; Maj+Entrée, une nouvelle ligne) — les terrains, le niveau et la
-      // date n'agissent qu'en sortant (l'utilisateur, 24 déc. 2026 : « Jamais rien « pendant la frappe » !!! En sortant du champ. »)
+    } else if (k === 'rtext' ? !e.shiftKey : ON_LEAVE.has(k)) {
+      // Entrée : le champ est validé comme en le quittant (la route normalisée ; Maj+Entrée, une nouvelle ligne) — les champs de ON_LEAVE
+      // n'agissent qu'en sortant (l'utilisateur, 24 déc. 2026 : « Jamais rien « pendant la frappe » !!! En sortant du champ. »)
       e.preventDefault();
       e.target.blur();
     }
@@ -2116,6 +2117,48 @@ function renderPlanBody() {
   // les itinéraires proposés redessinés avec le corps (SOG-0134, refus du 10 nov. : « ça fait disparaître leur version texte à
   // gauche » — le corps redessiné, après un choix ou un vol relu, laissait leur boîte vide)
   if (S.ralts) routeAltsDraw();
+}
+/** L'utilisateur, 24 déc. 2026 : « Jamais rien « pendant la frappe » !!! En sortant du champ. » Ces champs n'agissent qu'en les quittant
+ *  (`change`, ou Entrée qui les quitte) : le vol ou les réglages écrits, la route lue, le devis refait, une fois. Lus par le cas K3000. */
+const ON_LEAVE = new Set(['dep', 'arr', 'altn', 'fl', 'wxdate', 'rtext', 'ptalt', 'dist', 'trk', 'wdir', 'wkt', 'isa', 'mias', 'mvs',
+  'wxRadius', 'taxiMin', 'reserveMin', 'contPct', 'extra', 'entry'
+]);
+/** Ce qu'une frappe y fait, la LISTE FERMÉE (K3000) : la liste locale des propositions sous le champ et la ligne du nom d'un terrain. */
+const KEYSTROKE = {
+  dep: adTyping,
+  arr: adTyping,
+  altn: adTyping,
+  rtext: rtextTyping
+};
+/** Un terrain tapé : le marquage d'avant retiré, la ligne du nom et la liste des terrains, la carte des procédures vidée de celles du terrain
+ *  d'avant (SOG-0703, l'affichage seul) ; rien n'est écrit. */
+function adTyping(e) {
+  EC.marquer(e.target, '');
+  S.AD.onInput(e);
+  if (e.target.dataset.k !== 'altn') S.P.sync();
+}
+/** Le texte de la route tapé : la complétion au curseur (§ 10.31) ; SOG-0517 : les passages tapés comptés EN MÉMOIRE (S.rdraft, rien d'écrit
+ *  ni de lu : un nom effacé puis retapé l'est), pris par le champ quitté (onPlanInput). */
+function rtextTyping(e) {
+  const r = S.flight.route || {},
+    d = S.rdraft ||= {
+      text: r.text || '',
+      typed: r.typed
+    };
+  d.typed = typedNames({
+    ...r,
+    typed: d.typed
+  }, d.text, e.target.value);
+  d.text = e.target.value;
+  S.RC.onInput(e);
+}
+/** Une frappe (`input`) dans un champ de ON_LEAVE : prise ici, KEYSTROKE seul, vrai. Un choix dans la liste des terrains n'en est pas une : il
+ *  s'écrit aussitôt (K3004, onPlanInput). */
+function keystroke(e) {
+  const k = e.target.dataset?.k;
+  if (e.type !== 'input' || !ON_LEAVE.has(k) || S.AD.isPicking()) return false;
+  if (!S.flightPending) KEYSTROKE[k]?.(e);
+  return true;
 }
 /** Le titre du pli « Réglages du devis » : l'unité de la bannière (fuelUnitOf, la même qu'elle écrit), « Réglages du devis · lb/h ». */
 const settingsTitle = () => `${tt(TX.settings)} · ${fuelUnitOf(S.C?.sheet?.unit)}/h`;
@@ -2170,15 +2213,19 @@ function onPlanInput(e) {
       setAd(k, code);
       break;
     }
-    case 'rtext':
-      if (e.type === 'input') r.typed = typedNames(r, r.text, v); // SOG-0517 : les passages que le pilote tape
+    case 'rtext': { // le champ quitté (ou Entrée) ; pendant la frappe, la complétion au curseur seule (KEYSTROKE, § 10.31)
+      const d = S.rdraft; // SOG-0517 : les passages que le pilote a tapés, comptés à la frappe (rtextTyping)
+      S.rdraft = null;
+      if (d || r.text !== v) r.typed = typedNames({
+        ...r,
+        typed: d?.typed ?? r.typed
+      }, d?.text ?? r.text, v), r.from = 'route';
       r.text = v;
-      if (e.type === 'input') r.from = 'route';
       markEnds(); // la route écrite l'est pour les terrains du moment
-      resolveRoute(e.type === 'change'); // pendant la frappe : points relus ; à la sortie : texte normalisé
-      if (e.type === 'change') textToProcs(); // à la sortie : les noms de SID et de STAR du texte posent ou retirent le choix (§ 10.31)
-      else S.RC.onInput(e); // pendant la frappe : la complétion au curseur (§ 10.31)
+      resolveRoute(true); // le texte normalisé
+      textToProcs(); // les noms de SID et de STAR du texte posent ou retirent le choix (§ 10.31)
       break;
+    }
     case 'addpt':
       return; // ajouté par « Ajouter » ou Entrée
     case 'fplid': // SOG-0402 : l'identifiant du message, le temps de la page seulement (rien de personnel n'est gardé)
@@ -2206,20 +2253,19 @@ function onPlanInput(e) {
       const p = r.points?.[+e.target.dataset.i];
       if (!p) return;
       num(v) > 0 ? p.alt_ft = Math.round(num(v)) * 100 : delete p.alt_ft;
-      return routeEdited(e.type === 'change');
+      return routeEdited();
     }
     case 'dist':
       r.distanceNm = distParse(v);
       r.manual = true;
-      if (e.type === 'change') renderRinfo();
+      renderRinfo();
       break;
     case 'trk':
       r.trackDeg = num(v);
       r.manual = true;
-      if (e.type === 'change') renderRinfo();
+      renderRinfo();
       break;
-    case 'fl': {
-      if (e.type !== 'change') return; // le niveau pris en quittant le champ (ou Entrée), jamais à la frappe (24 déc. 2026)
+    case 'fl': { // le niveau pris en quittant le champ (ou Entrée), jamais à la frappe (ON_LEAVE, 24 déc. 2026)
       const j = EC.judgeMark(e.target, 'fl', e.type, tt, S
         .ctx); // invalide (« abc », vide, 0, FL999) : le champ est marqué, le vol et le devis gardent le dernier niveau valide
       if (!j.ok) return;
@@ -2227,10 +2273,8 @@ function onPlanInput(e) {
       f.level = {
         ft: j.value * 100
       };
-      if (e.type === 'change') {
-        renderPts(); // niveaux continués des points
-        if (S.aloft) aloftApply(); // vent et température au nouveau niveau
-      }
+      renderPts(); // niveaux continués des points
+      if (S.aloft) aloftApply(); // vent et température au nouveau niveau
       break;
     }
     case 'wdir':
@@ -5788,10 +5832,12 @@ function routeTake(i) {
   ta.dispatchEvent(new Event('input', {
     bubbles: true
   }));
+  S.rdraft = null; // un texte pris, pas tapé (rtextTyping)
   // SOG-0517 : le texte d'un itinéraire pris reste celui du moteur, mot pour mot (voies, groupes de niveau) : pas de normalisation
   // SOG-0517 : un itinéraire pris n'impose aucun passage au calcul suivant (la route d'avant ne se reconduit pas)
   // SOG-0533 : et le niveau de son calcul (celui de l'itinéraire, sinon celui de la demande) : un niveau changé ensuite le dit
   if (S.flight.route) Object.assign(S.flight.route, {
+    text: a.route, // le texte pris (l'évènement `input` n'écrit plus rien, ON_LEAVE) : son `change` ne le compte pas comme tapé
     from: 'engine',
     typed: [],
     calcFl: [a.fl, S.ralts?.fl, S.ralts?.n?.level?.fl].find(flOk) ?? null,
@@ -9060,6 +9106,8 @@ export async function mount(el, ctx) {
     S?.RC?.onFocusOut(e);
     revertAd(e.target, hits);
     dateLeft(e.target); // la date du vol, prise en quittant son champ
+    // la route quittée sans changement : ses frappes oubliées (rtextTyping)
+    if (S && e.target?.dataset?.k === 'rtext') S.rdraft = null;
   });
   for (const type of ['pointerdown', 'mousedown']) S.body.addEventListener(type, e => {
     S?.ACF?.onPointerDown(e);

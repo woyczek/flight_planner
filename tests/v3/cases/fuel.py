@@ -7199,7 +7199,10 @@ def f235(c):
         c.tap(f'{FUEL} details[data-fold="pts"] > summary')
     c.settle()
     c.js("window.__hold = true")
-    c.page.fill(f'{FUEL} [data-k="rtext"]', 'LFRS LUGEN DCT NEPIX LFML')   # a reading starts 500 ms later, held on NEPIX
+    # K3001: the route is read on LEAVING its field, never on a keystroke — the text typed then left (the field shows « … DCT … » since the mount: a
+    # text written again without the DCT is a change, the same text would be none), its reading 500 ms later, held on NEPIX
+    c.page.fill(f'{FUEL} [data-k="rtext"]', 'LFRS LUGEN NEPIX LFML')
+    c.page.locator(f'{FUEL} [data-k="rtext"]').blur()
     c.until("window.__held === true", timeout=8000, what='the reading of the route in progress (held)')
     c.page.fill(f'{FUEL} [data-k="addpt"]', 'TSTA 45 1')
     c.tap(f'{FUEL} [data-do="addpt"]')              # the route changed in place while the reading waits
@@ -21322,14 +21325,17 @@ _K3000_KEYS = ('dep', 'arr', 'altn', 'fl', 'wxdate', 'rtext', 'ptalt', 'dist', '
 # THE CLOSED LIST of what a keystroke (an `input` event) may do in these fields: the code of module.js, whitespace and comments aside, must be exactly
 # this. Allowed: the opening's grouping ended (S.batch.end, as the keydown already does), the local list of proposals under the field (S.AD.onInput,
 # S.RC.onInput) with the name line of an aerodrome, the mark of before taken off (EC.marquer), the procedures card emptied of the aerodrome of before
-# (S.P.sync, display only). A new effect of a keystroke changes one of these texts: the case turns red and the list is changed here on purpose.
+# (S.P.sync, display only), the names typed in the route counted in memory (S.rdraft, SOG-0517: a name erased then typed again is typed). A new effect of a keystroke changes one of these texts: the case turns red and the list is changed here on purpose.
 _K3000_ALLOWED = {
     'listener': "S.body.oninput = S.body.onchange = e => (e.isTrusted && S.batch?.end(), keystroke(e) || (pilotGesture(e), onPlanInput(e)));",
     'keystroke': """function keystroke(e) { const k = e.target.dataset?.k;
         if (e.type !== 'input' || !ON_LEAVE.has(k) || S.AD.isPicking()) return false;
         if (!S.flightPending) KEYSTROKE[k]?.(e);
         return true; }""",
-    'KEYSTROKE': "const KEYSTROKE = { dep: adTyping, arr: adTyping, altn: adTyping, rtext: e => S.RC.onInput(e) };",
+    'KEYSTROKE': "const KEYSTROKE = { dep: adTyping, arr: adTyping, altn: adTyping, rtext: rtextTyping };",
+    # the route: the completion at the cursor, and SOG-0517's tally of the names typed kept IN MEMORY (S.rdraft: no write, no read; the field left takes it)
+    'rtextTyping': """function rtextTyping(e) { const r = S.flight.route || {}, d = S.rdraft ||= { text: r.text || '', typed: r.typed };
+        d.typed = typedNames({ ...r, typed: d.typed }, d.text, e.target.value); d.text = e.target.value; S.RC.onInput(e); }""",
     'adTyping': "function adTyping(e) { EC.marquer(e.target, ''); S.AD.onInput(e); if (e.target.dataset.k !== 'altn') S.P.sync(); }",
 }
 # every place of modules/fuel/*.js that listens to a keystroke or tests the `input` event, by file: a new one turns the case red
@@ -21483,7 +21489,7 @@ _k3000_flat = lambda s: re.sub(r'\s+', '', s or '')  # noqa: E731
       rule='The user, 24 Dec 2026: « Jamais rien « pendant la frappe » !!! En sortant du champ. »; allowed on a keystroke: capitals, masks, the LOCAL list of proposals under '
            'the field. METHOD: a whitelist read in the code, not a sample of behaviour — (1) the set ON_LEAVE of module.js holds every key above; (2) the plan\'s listener '
            'sends every `input` of these keys to keystroke(), and keystroke(), its table KEYSTROKE and adTyping are, whitespace and comments aside, EXACTLY the texts of '
-           '_K3000_ALLOWED; (3) every place of modules/fuel/*.js that listens to a keystroke or tests the `input` event is one of _K3000_INPUT_PLACES, by file (closed list); '
+           '_K3000_ALLOWED (rtextTyping too); (3) every place of modules/fuel/*.js that listens to a keystroke or tests the `input` event is one of _K3000_INPUT_PLACES, by file (closed list); '
            '(4) the Enter key leaves each field (blur). Any new keystroke effect changes one of these texts or adds a place: red')
 def k3000(c):
     src = (ROOT / F).read_text(encoding='utf-8')
@@ -21499,7 +21505,8 @@ def k3000(c):
         at = code.index('S.body.oninput = S.body.onchange')
         whole = code[at:code.index(';', code.index('onPlanInput(', at)) + 1]
     c.eq(_k3000_flat(whole), _k3000_flat(_K3000_ALLOWED['listener']), 'the plan\'s listener sends a keystroke to keystroke() alone — no gesture, no onPlanInput', what='listener')
-    for name, start in (('keystroke', 'function keystroke(e)'), ('adTyping', 'function adTyping(e)'), ('KEYSTROKE', 'const KEYSTROKE = ')):
+    for name, start in (('keystroke', 'function keystroke(e)'), ('adTyping', 'function adTyping(e)'), ('rtextTyping', 'function rtextTyping(e)'),
+                        ('KEYSTROKE', 'const KEYSTROKE = ')):
         got = _k3000_block(code, code.index(start)) + (';' if name == 'KEYSTROKE' else '') if start in code else ''
         c.eq(_k3000_flat(got), _k3000_flat(_K3000_ALLOWED[name]), f'{name}: exactly the allowed text (the closed list of what a keystroke does)', what=name)
     ks = re.search(r"const KEYSTROKE = \{([^}]*)\}", code)
@@ -21527,11 +21534,12 @@ def k3000(c):
 _K3001_SPY = """(() => { const W = window.__k3001 = { flight: 0, settings: 0, res: 0 };
   const put = IDBObjectStore.prototype.put;
   IDBObjectStore.prototype.put = function (...a) { const p = String(a[1] ?? a[0]?.path ?? '');
-    if (/current_flight\\.json$/.test(p)) W.flight++; if (/\\/fuel\\.json$/.test(p)) W.settings++; return put.apply(this, a) };
+    if (/current_flight\\.json$/.test(p)) W.flight++; if (/\\/fuel\\.json$|^cache\\/fuel\\/display\\.json$/.test(p)) W.settings++; return put.apply(this, a) };
   W.watch = () => { const r = document.querySelector('[data-module=fuel] [data-block=result] [data-res]');
     if (r && !W.obs) { W.obs = new MutationObserver(() => { W.res++ }); W.obs.observe(r, { childList: true, subtree: true, characterData: true }) } return !!r };
   W.zero = () => { W.flight = 0; W.settings = 0; W.res = 0; return true } })()"""
 _K3001_FJ = 'pilot/ABC/fuel.json'
+_K3001_DISPLAY = 'cache/fuel/display.json'   # the device's display settings (the weather radius among them)
 
 
 def _k3001_start(c, docs):
@@ -21544,7 +21552,7 @@ def _k3001_start(c, docs):
 
 
 def _k3001_state(c):
-    return [c.doc('pilot/ABC/current_flight.json'), c.doc(_K3001_FJ), k8_tiles(c)]
+    return [c.doc('pilot/ABC/current_flight.json'), c.doc(_K3001_FJ), k8_tiles(c), c.doc(_K3001_DISPLAY)]
 
 
 def _k3001_typed(c, sel, text, k):
@@ -21568,11 +21576,13 @@ def _k3001_typed(c, sel, text, k):
 
 
 def _k3001_left(c, k, how='Tab'):
-    """Leaves the focused field by Tab or Enter (Enter: the field is left, as Tab does); returns the state after."""
+    """Leaves the focused field by Tab or Enter (Enter: the field is left, as Tab does); returns the state after, and the spy's counts in `c.k3001`."""
+    c.js("() => window.__k3001.zero()")
     c.page.keyboard.press(how)
     c.wait(2500)
     if how == 'Enter':
         c.ok(c.js("(k) => document.activeElement?.dataset?.k !== k", k), k, f'{k}: Enter leaves the field', what=f'{k} Enter')
+    c.k3001 = c.js("() => ({ ...window.__k3001 })")
     return _k3001_state(c)
 
 
@@ -21589,12 +21599,12 @@ def k3001(c):
     # (1) the level of XQMID, digit by digit, then Enter
     sel = f'{FUEL} [data-pts] input[data-k="ptalt"][data-i="1"]'
     _k3001_typed(c, sel, '75', 'ptalt')
-    f, _, _ = _k3001_left(c, 'ptalt', 'Enter')
+    f, _, _, _ = _k3001_left(c, 'ptalt', 'Enter')
     c.eq([p.get('alt_ft') for p in f['route']['points']], [None, 7500, None], 'Enter: the level of XQMID written once, FL075', what='ptalt written')
     # (2) the route text, letter by letter (XQMID removed), then Tab
     sel = f'{FUEL} textarea[data-k="rtext"]'
     before = _k3001_typed(c, sel, 'LFXC LFXD', 'rtext')
-    f, _, tiles = _k3001_left(c, 'rtext')
+    f, _, tiles, _ = _k3001_left(c, 'rtext')
     c.eq([p['id'] for p in f['route']['points']], ['LFXC', 'LFXD'], 'Tab: the route read once, XQMID gone from the flight', what='rtext written')
     c.ok(tiles != before[2], [before[2], tiles], 'the quote follows the shorter route', what='rtext quote')
     c.check_errors()
@@ -21612,14 +21622,14 @@ def k3002(c):
     to_step(c, 1)
     for k, text, how, want in (('dist', '140', 'Tab', ('distanceNm', 140)), ('trk', '200', 'Enter', ('trackDeg', 200))):
         before = _k3001_typed(c, f'{FUEL} input[data-k="{k}"]', text, k)
-        f, _, tiles = _k3001_left(c, k, how)
+        f, _, tiles, _ = _k3001_left(c, k, how)
         c.eq(f['route'].get(want[0]), want[1], f'{how}: {k} written once', what=f'{k} written')
         if k == 'dist':
             c.ok(tiles != before[2], [before[2], tiles], 'the quote follows the longer distance', what='dist quote')
     to_step(c, 2)
     for k, text, how in (('wdir', '200', 'Tab'), ('wkt', '60', 'Enter'), ('isa', '15', 'Tab')):
         before = _k3001_typed(c, f'{FUEL} input[data-k="{k}"]', text, k)
-        f, _, tiles = _k3001_left(c, k, how)
+        f, _, tiles, _ = _k3001_left(c, k, how)
         if k == 'isa':
             c.eq(f.get('isaDev'), 15, f'{how}: the ISA deviation written once', what='isa written')
         else:
@@ -21642,15 +21652,15 @@ def k3003(c):
     for k, text, how, read in (('taxiMin', '25', 'Tab', lambda s: fj(s).get('taxiMin') == 25),
                                ('reserveMin', '50', 'Enter', lambda s: fj(s).get('reserveMin') == 50),
                                ('contPct', '9', 'Tab', lambda s: fj(s).get('contingencyPct') == 9),
-                               ('wxRadius', '30', 'Enter', lambda s: fj(s).get('wxRadiusNm') == 30),
+                               ('wxRadius', '30', 'Enter', lambda s: (s[3] or {}).get('wxRadiusNm') == 30),   # a setting of the device
                                ('entry', '9000', 'Tab', lambda s: (fj(s).get('entries') or {}).get('XT01', 0) > 0),
                                ('extra', '500', 'Enter', lambda s: (fj(s).get('extras') or {}).get('XT01', 0) > 0)):
         before = _k3001_typed(c, f'{FUEL} input[data-k="{k}"]', text, k)
         c.wait(400)
         after = _k3001_left(c, k, how)
-        c.ok(read(after), fj(after), f'{how}: {k} written once in the quote settings', what=f'{k} written')
-        if k != 'wxRadius':
-            c.ok(after[2] != before[2], [before[2], after[2]], f'the quote follows {k}', what=f'{k} quote')
+        c.ok(read(after), [fj(after), after[3]], f'{how}: {k} written once in the quote settings', what=f'{k} written')
+        if k != 'wxRadius':   # the quote computed again on leaving (its line redrawn; a range of the estimate may keep its figures)
+            c.ok(c.k3001['res'] > 0, c.k3001, f'{k} left: the quote computed again', what=f'{k} quote')
     # the manual IAS and VS (the goal « Manuel »): the quote only, never written
     c.page.select_option(f'{FUEL} select[data-k="goal"]', 'man')
     c.wait(2000)
