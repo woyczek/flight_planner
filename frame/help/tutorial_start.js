@@ -127,6 +127,8 @@
     const end = async (go, keep) => {
       if (ended) return;
       ended = true;
+      const at = location
+        .hash; // l'adresse au moment où la carte part : si le pilote en change pendant l'écriture de la marque, sa navigation reste (K3258)
       if (homeMount) homeMount.stop();
       document.removeEventListener('keydown', onKey);
       host.remove();
@@ -136,7 +138,7 @@
       else if (!review) await window.FrameFirstStart.finish(ctx.own).catch(() => {});
       // le garde ne tombe qu'après la marque « fait » : la page qui relit ses documents (le terrain habituel vient d'être écrit) ne rouvre pas un second tutoriel pendant l'écriture
       open = null;
-      if (go) location.hash = go;
+      if (go && location.hash === at) location.hash = go;
       finish();
     };
     const onKey = e => {

@@ -26076,6 +26076,32 @@ def k3247(c):
     c.check_errors()
 
 
+SLOW_TUTORIAL_MARK = """(() => { let v;
+  const slow = o => ({ ...o, put: async (p, d) => { if (p === 'device/tutorial.json') await new Promise(r => setTimeout(r, 1500)); return o.put(p, d) } });
+  Object.defineProperty(window, 'FrameData', { configurable: true, get: () => v, set: d => { v = { ...d, adapter: (...a) => slow(d.adapter(...a)) } } }) })()"""
+
+
+@case('K3258', 'First-start tutorial: the end of the tutorial does not take the pilot back to Fuel when the pilot has already gone elsewhere (the « done » mark is still being written when the Map is opened)', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="28 Dec 2026 (Features, K3015: « à la fin du tutoriel, l'adresse est remise sur #fuel après la marque fait ; si le pilote ouvre la Carte tout de suite, sa navigation est écrasée »): the last card closes at once, the mark « done » is written afterwards, and only then the address went to #fuel: a touch on the Map in between was overwritten. The end now goes to its address only if the address is still the one it had when the card closed.")
+def k3258(c):
+    c.context.add_init_script(SLOW_TUTORIAL_MARK)
+    c.open('fuel', trigram='', level=None, tutorial=False, wait=False)
+    c.until("!!document.querySelector('.f-tuto-card h2')", timeout=20000, what='the tutorial on a new device')
+    _tnav(c, '[data-next]')
+    c.until("!!document.querySelector('[data-tuto-tri]')", what='card 2')
+    c.page.locator('[data-tuto-tri]').fill('tst')
+    _tnav(c, '[data-next]')
+    c.until("!!document.querySelector('[data-home]')", timeout=15000, what='card 3')
+    _tnav(c, '[data-next]')   # « Préparer un vol »: the card goes at once, the mark is written 1.5 s later
+    c.until("document.querySelectorAll('.f-tuto').length === 0", what='the card has gone')
+    c.js("() => { location.hash = '#maps' }")   # a quick touch on the Map
+    c.wait(2800)
+    c.eq(c.js('location.hash').split('?')[0], '#maps', 'the pilot stays on the Map: the end of the tutorial does not write #fuel over it', what='hash')
+    c.eq(bool((c.doc('device/tutorial.json') or {}).get('done')), True, 'and the tutorial is marked done', what='done')
+    c.check_errors()
+
+
 @case('K3257', 'The object that the frame gives to the Settings (SogSettings.render) carries the three keys of the stop wanted in this tab, with the meaning of the ones of a screen: launcherStopping, launcherStopped, relaunchWhat (SOG-0984)', 'K',
       designs=('standard',), screens=False, night=False, langs4=False, static=True, tags=('frame',),
       rule='SOG-0984, Settings (26 Dec 2026): « Stop the suite » arms launcherStopping(true) BEFORE the order and reads launcherStopped() and relaunchWhat(); the object of SogSettings.render had none of the three (only the context of a screen did) and a window reader would be a second mechanism')
