@@ -40953,3 +40953,19 @@ console.log(JSON.stringify({ keys: Object.keys(W).sort(), frozen: Object.isFroze
     c.eq(o['page'], ['Ouvrir la page de l\u2019éditeur', 'Open the publisher\u2019s page', 'Seite des Herausgebers öffnen', 'Abrir la página del editor'], 'the sentence of the publisher\u2019s page, four languages', what='page')
     c.eq(o['nf'], ['Pas encore de fichier X.pdf dans vos Téléchargements.', 'No file X.pdf in your Downloads yet.', 'Noch keine Datei X.pdf in Ihren Downloads.', 'Aún no hay un archivo X.pdf en sus Descargas.'], 'the sentence of the file that is not there yet, the name put in, four languages', what='noFile')
     c.eq((o['nfOther'], o['four']), ('No file a/b.zip in your Downloads yet.', True), 'every row has four texts', what='rows')
+
+
+@case('K3114', 'Offline: a file of the SHELL list of frame/sw.js (kept at the installation) that needs another file of AeroDB to run finds it in SHELL too: every dependency that aerodb.js declares (the table `OWN_NEEDS` of `loadOwn`, and the pairs it loads together) of a file of SHELL is itself in SHELL, and every file SHELL names for aerodb exists; a device installed, then cut from the network, that never opened a block still draws it',
+      'K', static=True, tags=('aerodb',),
+      rule="the relay, 28 Dec 2026: « words.js, dont base_absent.js et heli_block.js ont besoin … un appareil installé puis coupé du réseau, sans avoir ouvert ces blocs, garde base_absent.js mais pas words.js : le bloc ne se dessine pas … pour chaque fichier de SHELL déclaré dans la table des dépendances de loadOwn, sa dépendance est dans SHELL aussi »")
+def k3114(c):
+    aero = re.sub(r'//[^\n]*', '', (c.root / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8'))
+    sw = (c.root / 'frame' / 'sw.js').read_text(encoding='utf-8')
+    shell = set(re.findall(r"'aerodb/([\w.]+)'", sw))
+    c.ok(len(shell) > 10, str(sorted(shell)), 'the aerodb files of SHELL are read from sw.js')
+    c.eq(sorted(f for f in shell if not (c.root / 'frame' / 'aerodb' / f).exists()), [], 'every aerodb file that SHELL names exists', what='exist')
+    table = re.search(r'OWN_NEEDS\s*=\s*\{(.*?)\n\s*\};', aero, re.S)
+    pairs = {(m.group(1), m.group(2)) for m in re.finditer(r"'([\w.]+\.js)':\s*\['([\w.]+\.js)',\s*'\w+'\]", table.group(1))} if table else set()      # (file, what it needs)
+    pairs |= {(m.group(2), m.group(1)) for m in re.finditer(r"Promise\.all\(\[\s*loadOwn\('([\w.]+\.js)',\s*'\w+'\),\s*loadOwn\('([\w.]+\.js)',\s*'\w+'\)\s*\]\)", aero)}      # the pairs loaded together: the first is read by the second
+    c.ok(('base_absent.js', 'words.js') in pairs and ('heli_block.js', 'words.js') in pairs, str(sorted(pairs)), 'the check is not empty: the words of base_absent.js and heli_block.js are among the dependencies it reads', what='not empty')
+    c.eq(sorted((f, d) for f, d in pairs if f in shell and d not in shell), [], 'a file kept at the installation whose dependency is not kept would not draw offline (a device never cut from the network before it opened the block)', what='closed')
