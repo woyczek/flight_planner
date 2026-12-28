@@ -7317,10 +7317,14 @@ def l89(c):
     want = norm(CWB('doLine').replace('{l}', CWB('doDl') + ', ' + CWB('doBuild')))
     c.eq([norm(c.text(btn)), c.js(f"document.querySelector('{btn}').disabled"), 'primary' in cls(btn), norm(c.text('[data-sheet=gb] [data-sheet-update-plan]'))], [norm(CWB('update')), False, True, want],
          '« Mettre à jour ce pays », live and primary, with the line that says what it does (download what is missing, rebuild the country)', what='update button gb')
-    # a source taken by hand with NO file seen: « Choisir le fichier… » ALONE (no pickup, no second equal button)
+    # a source taken by hand with NO file seen: the way 3 OFF (« Prendre le fichier téléchargé » grey, never a live pickup: no data-verb) with its cause written once under it, then « Choisir le fichier… » (the ways of the table, in order)
     hand = '[data-sheet=gb] [data-hand=nats]'
-    c.eq([c.attr(hand, 'data-hand-state'), c.count(f'{hand} button'), norm(c.text(f'{hand} [data-act=zone-upload]')), c.count(f'{hand} [data-verb=pickup]'), c.attr(f'{hand} [data-act=zone-upload]', 'data-source')],
-         ['none', 1, norm(UP('choose')), 0, 'nats'], 'nothing seen in Downloads: « Choisir le fichier… » alone, on the line of its source', what='choose alone')
+    nof = {'fr': 'Pas encore de fichier {f} dans vos Téléchargements.', 'en': 'No file {f} in your Downloads yet.', 'de': 'Noch keine Datei {f} in Ihren Downloads.', 'es': 'Aún no hay un archivo {f} en sus Descargas.'}[lang]
+    fname = c.js("(document.querySelector('[data-sheet=gb] [data-sheet-source=nats] [data-file-name] code') || { textContent: '' }).textContent")
+    c.eq([c.attr(hand, 'data-hand-state'), c.count(f'{hand} button'), norm(c.text(f'{hand} [data-act=zone-upload]')), c.count(f'{hand} [data-verb=pickup]'), c.attr(f'{hand} [data-act=zone-upload]', 'data-source'),
+          norm(c.text(f'{hand} [data-way=folder]')), c.js(f"document.querySelector('{hand} [data-way=folder]').disabled"), norm(c.text(f'{hand} [data-ways-why]')), c.count(f'{hand} [data-ways-why]')],
+         ['none', 2, norm(UP('choose')), 0, 'nats', PICK, True, norm(nof.replace('{f}', fname)), 1], 'nothing seen in Downloads: the pickup OFF with its cause once, then « Choisir le fichier… », on the line of its source', what='ways off')
+    c.ok(fname != '', fname, 'the expected file named in the cause is the one of the inventory')
     n0 = len(st['posts'])
     st['views'] = [_l97_dl('done', jid='f1'), _l97_build('done', jid='b1')]
     st['i'] = 0
@@ -16871,7 +16875,7 @@ def l242(c):
     names = {'openaip': 'openAIP', 'fintraffic': 'Fintraffic', 'lfv': 'LFV', 'enr51': 'SIA'}
     title = lambda sid: W(f'Ouvrir {names[sid]} dans un nouvel onglet', f'Open {names[sid]} in a new tab', f'{names[sid]} in einem neuen Tab öffnen', f'Abrir {names[sid]} en una pestaña nueva')
     got = c.js("""Object.fromEntries([...document.querySelectorAll('[data-sheet=fi] [data-sheet-source]')].map(b => [b.dataset.sheetSource, {
-      second: b.querySelector('.d-srch')?.children[1]?.matches('[data-regime-line]') && b.querySelector('.d-srch')?.children[2]?.matches('[data-source-page]'),
+      second: b.querySelector('details.d-wf') ? b.querySelector('[data-source-page]') === b.querySelector('details.d-wf > .d-wb')?.firstElementChild && !b.querySelector('.d-srch [data-source-page]') : b.querySelector('.d-srch')?.children[1]?.matches('[data-regime-line]') && b.querySelector('.d-srch')?.children[2]?.matches('[data-source-page]'),
       lines: b.querySelectorAll('[data-source-page]').length,
       text: (b.querySelector('[data-source-page]')?.textContent || '').trim(),
       links: [...b.querySelectorAll('[data-source-page] a')].map(a => [a.href, a.target, a.rel, a.title]),
@@ -16883,7 +16887,7 @@ def l242(c):
             'lfv': (f'{page} {fallback}', [['https://www.aro.lfv.se/content/eaip/default_offline.html'], ['https://www.aro.lfv.se/']])}
     for sid, (text, urls) in want.items():
         g = got[sid]
-        c.eq([g['second'], g['lines'], norm(g['text'])], [True, 1, norm(text)], f'{sid}: ONE line of the page, the second under the name and the regime, with the sentence of the catalogue', what=f'{sid} line')
+        c.eq([g['second'], g['lines'], norm(g['text'])], [True, 1, norm(text)], f'{sid}: ONE line of the page with the sentence of the catalogue: the first line of the body of the fold (the way 2) when the block has a fold, the third child of the header, under the name and the regime, when it has none', what=f'{sid} line')
         c.eq([[x[0]] for x in g['links']], urls, f'{sid}: the addresses are the catalogue’s (the page, then the home page of the site) and nothing else', what=f'{sid} addresses')
         c.eq([[x[1], 'noopener' in x[2] and 'noreferrer' in x[2], x[3], x[0].startswith('https://')] for x in g['links']], [['_blank', True, title(sid), True]] * len(urls), f'{sid}: https, a new tab, noopener noreferrer, the existing title', what=f'{sid} safety')
         c.ok(len(set(g['all'])) == len(g['all']) and not any('launcher.example' in u for u in g['all']), g['all'], f'{sid}: an address once per block, never one of the launcher')

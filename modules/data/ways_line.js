@@ -6,9 +6,9 @@
 // ses attributs `data-*` sont ceux qu'elle a déjà, pour que ses cas et ses écouteurs ne changent pas.
 //
 //   waysWords() → les mots de l'écran, dans la langue (ce que waysParts attend) ;
-//   waysHeader(sid, { h4, regime, regimeAttrs, rest, gestures, hand, pageUrl, access, note, open }) → l'EN-TÊTE de la source (`.d-srch`, ses enfants dans le même ordre : le nom, la ligne du régime, `rest`) :
+//   waysHeader(sid, { h4, regime, regimeAttrs, rest, page, gestures, hand, pageUrl, access, note, open }) → l'EN-TÊTE de la source (`.d-srch`, ses enfants dans le même ordre : le nom, la ligne du régime, `rest`) :
 //     quand il y a des voies 2 à 4 à dessiner, un `<details class="d-wf">` dont le `<summary class="d-srch">` est l'en-tête lui-même (la ligne du régime porte le chevron) et dont le corps est le bloc des voies ;
-//     sinon le même en-tête en `<div class="d-srch">`, sans chevron. `h4` : le nom déjà en HTML ; `hand` : le HTML des voies 3 et 4 que la famille de la source dessine déjà (leurs attributs `data-*` ne bougent pas), posé après la voie 2 ; `regime` : le TEXTE de la ligne du régime ('' : aucune) ; `regimeAttrs` : ses attributs (`data-regime-line`) ; `rest` : le HTML qui suit
+//     sinon le même en-tête en `<div class="d-srch">`, sans chevron. `h4` : le nom déjà en HTML ; `page` : la phrase existante de la page de l'éditeur (voie 2 : première ligne du corps ; sans pli, elle suit la ligne du régime) ; `hand` : le HTML des voies 3 et 4 que la famille de la source dessine déjà (leurs attributs `data-*` ne bougent pas), posé après la voie 2 ; `regime` : le TEXTE de la ligne du régime ('' : aucune) ; `regimeAttrs` : ses attributs (`data-regime-line`) ; `rest` : le HTML qui suit
 //     la ligne du régime (la mention personnelle, la ligne de la page). `open` : l'état du pli (celui de l'écran, retenu par wireFolds : clé `ways:<source>`).
 import {
   fold
@@ -60,9 +60,10 @@ export function waysHeader(sid, o = {}) {
       const cut = chev ? title.lastIndexOf(' ') + 1 : 0;
       return `<p class="f-muted d-regbadge"${o.regimeAttrs ? ` ${o.regimeAttrs}` : ''}>${chev ? `${title.slice(0, cut)}<span class="d-nw">${title.slice(cut)}${chev}</span>` : title}</p>`;
     },
-    inner = chev => `${o.h4 || ''}${title ? line(chev) : chev}${o.rest || ''}`;
-  const body = `${p.body}${o.hand || ''}`;
-  if (!body) return `<div class="d-srch">${inner('')}</div>`;
+    inner = (chev, page = '') => `${o.h4 || ''}${title ? line(chev) : chev}${o.rest || ''}${page}`;
+  // la phrase de la page de l'éditeur (o.page) EST la voie 2 d'une source à prendre soi-même : première ligne du corps du pli ; sans pli, elle reste sous la ligne du régime
+  const body = `${o.page || ''}${p.body}${o.hand || ''}`;
+  if (!p.body && !o.hand) return `<div class="d-srch">${inner('', o.page || '')}</div>`;
   return fold({
     cls: 'd-wf',
     key: `ways:${sid}`,

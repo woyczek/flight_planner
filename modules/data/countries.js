@@ -125,6 +125,10 @@ import {
   zoneUploadOff
 } from './upload.js';
 import {
+  waysFor
+} from './ways.js';
+import {
+  noFileWhy,
   waysHeader
 } from './ways_line.js'; // le pli des voies d'une source : le titre est la ligne du régime (le gabarit : ways.js)
 import {
@@ -999,7 +1003,10 @@ function handHtml(sid, zone, z, item, cy, msg) {
     rename = seen ? renameOf(sid, z, item, cy) : '';
   if (rename) return `<div class="d-hand" data-hand="${esc(sid)}" data-hand-state="rename"><p class="f-warn" data-hand-rename>${esc(tt(TX.now.rename, { n: rename }))}</p>
     <p class="d-zact d-zalt" data-hand-alt="${esc(sid)}">${choose(' class="d-link"', TX.up.chooseOther)}</p>${refusedLine(item)}${hint}${msg ? uploadHtml(zone) + zoneMsgHtml(zone) : ''}</div>`; // le lanceur refuse ce nom : le bouton est absent, le bandeau le dit (SOG-0370)
-  if (!seen) return `<div class="d-hand" data-hand="${esc(sid)}" data-hand-state="none"><p class="d-zact">${choose('', TX.up.choose)}</p>${refusedLine(item)}${hint}${msg ? uploadHtml(zone) + zoneMsgHtml(zone) : ''}</div>`;
+  // la voie 3 que la table dit possible (le lanceur lit Téléchargements pour cette source) mais qu'aucun fichier ne permet : le bouton éteint, sa cause écrite une fois dessous (c'est lui qui apprend que la suite lit ce dossier)
+  const folder = waysFor(sid, catSource(sid)).folder === 1 ? filesOf(sid, item).files[0] : null,
+    off3 = folder ? `<button type="button" data-way="folder" disabled>${esc(tt(TX.pickup))}</button>${noFileWhy(folder.file || folder.name)}` : '';
+  if (!seen) return `<div class="d-hand" data-hand="${esc(sid)}" data-hand-state="none"><p class="d-zact">${off3}${choose('', TX.up.choose)}</p>${refusedLine(item)}${hint}${msg ? uploadHtml(zone) + zoneMsgHtml(zone) : ''}</div>`;
   const g = gateOf('base', 1, [M.PICKUP.verb]).verbs[M.PICKUP.verb],
     off = busy || g.disabled,
     grey = greyOnce(busy ? 'busy' : g.reason, 'base',
@@ -1047,10 +1054,10 @@ function sourceHtml(id, zone, z, inCov, msg) {
     h4: `<h4>${esc(name)}</h4>`,
     regime,
     regimeAttrs: 'data-regime-line',
-    rest: `${personal}${pageLineHtml(id)}`,
+    page: pageLineHtml(id),
     hand: `${reg === 'ead' ? eadHtml(id, zone, item) : ''}${handUi ? handHtml(id, zone, z, item, cy, msg) : ''}`,
     open: !S.cw.waysShut.has(id)
-  })}
+  })}${personal}
     ${inCov && !M.isComputed(reg) && !isCollection(id) ? `${tickList(id, item, z)}${fetchFailHtml(id, zone)}` : ''}${inCov && M.isComputed(reg) ? computedHtml(name, item, z, loc) : ''}${M.isComputed(reg) || (fb && !handUi) ? '' : handWhyHtml(id)}${handUi ? inventoryHtml(id, item, cy, zone, seenNamesOf(id, z, item, cy), eadFirst) : ''}</section>`;
 }
 /** Jamais construit (ni lu par l'appli, ni construit d'après le lanceur) : le geste de la fiche dit « Construire », « Mettre à jour » ensuite (l'ergonome, 14 déc. 2026). */
@@ -2117,14 +2124,13 @@ export const CW_STYLE = `
 [data-module="data"] details.d-wf>summary.d-srch::before{display:none}
 [data-module="data"] details.d-wf>summary.d-srch h4{flex:none}
 [data-module="data"] details.d-wf .d-nw{white-space:nowrap}
-[data-module="data"] details.d-wf>summary .d-regbadge{border:0;background:none;padding:0}
 [data-module="data"] details.d-wf>summary.d-srch::-webkit-details-marker{display:none}
 [data-module="data"] details.d-wf>summary .d-chev{display:inline-block;flex:none;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 2px 1px 8px;vertical-align:middle}
 [data-module="data"] details.d-wf[open]>summary .d-chev{transform:rotate(45deg)}
 [data-module="data"] .d-ways{display:grid;gap:8px;margin:0 0 8px}
 [data-module="data"] details.d-wf[open]>.d-wb{padding:8px 12px;margin:0 0 8px;border:1px solid var(--sog-border);background:var(--sog-surface)}
 [data-module="data"] .d-ways button,[data-module="data"] .d-ways a{min-height:var(--sog-touch);display:flex;align-items:center;justify-content:center;text-align:center}
-[data-module="data"] .d-regbadge{flex:0 1 auto;min-width:0;max-width:100%;margin:0;padding:3px 6px;border:1px solid var(--sog-border);border-radius:var(--sog-radius-s);background:var(--d-soft);font-size:.78em;line-height:1.25;overflow-wrap:anywhere}
+[data-module="data"] .d-regbadge{flex:0 1 auto;min-width:0;max-width:100%;margin:0;padding:0;border:0;background:none;font-size:.78em;line-height:1.25;overflow-wrap:anywhere}
 [data-module="data"] .d-ticks,[data-module="data"] .d-inv{list-style:none;margin:4px 0;padding:0;display:grid;gap:4px}
 [data-module="data"] .d-ticks li,[data-module="data"] .d-inv li{overflow-wrap:anywhere}
 [data-module="data"] .d-tk{display:inline-block;width:1.2em;text-align:center;font-weight:700}

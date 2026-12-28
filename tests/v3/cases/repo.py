@@ -10258,4 +10258,8 @@ def k3222(c):
     c.ok('open: !S.cw.waysShut.has(id)' in fn and 'waysShut: new Set()' in cw, '', 'the fold is open unless the person closed it', what='open')
     c.ok(re.search(r"ways: \(id, open\) => \{\s*if \(S\.cw\) S\.cw\.waysShut\[open \? 'delete' : 'add'\]\(id\);", mod) is not None, '', 'the closing is kept from one drawing to the next (module.js FOLD_EFFECT ways)', what='kept')
     c.ok('<div class="d-srch"><h4>${esc(name)}</h4>${reg ?' not in cw, '', 'the old header of the source block is gone', what='old header')
+    c.ok('page: pageLineHtml(id)' in fn and 'rest:' not in fn and fn.index('waysHeader(') < fn.index('${personal}') < fn.index('tickList('), '', 'the sentence of the publisher page goes through waysHeader (first line of the body of the fold, the way 2), the personal licence line comes after the fold', what='page and licence')
+    hand = cw[cw.index('function handHtml('):cw.index('/** La source calculée sur ce poste')]
+    c.ok('waysFor(sid, catSource(sid)).folder === 1' in hand and 'data-way="folder" disabled' in hand and 'noFileWhy(' in hand and 'data-verb' not in hand[hand.index('off3 ='):hand.index('off3 =') + 260], '', 'the way 3 the table says possible, when no file is seen: the pickup OFF (never a live data-verb) with its cause written once by the template', what='way 3 off')
+    c.ok(re.search(r'\.d-regbadge\{[^}]*padding:0;border:0;background:none', cw) is not None, '', 'one look for the regime line, bare, in every block', what='bare regime')
 
