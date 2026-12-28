@@ -1,12 +1,15 @@
 // V3 data — la LIGNE des voies d'une source, dessinée (ways.js dit lesquelles et pourquoi ; ici les mots de l'écran et le pli). L'ergonome, 26 déc. 2026 : les quatre voies sont le MODÈLE de la ligne, pas son état de repos :
-// la ligne fermée ne change pas ; les voies se lisent dans la source OUVERTE, dans l'ordre, sous le pli le plus léger de `modules/data` (`details.d-lc` du pli de la suite, frame/lib/fold.js) dont le titre est la phrase de la voie 1.
+// la ligne fermée ne change pas ; les voies se lisent dans la source OUVERTE, dans l'ordre, sous le pli de la suite (frame/lib/fold.js) dont le TITRE est la ligne du régime qui existe déjà (« Prise par le lanceur, repli à la main », « À la main »),
+// mot pour mot, le chevron sur cette ligne : le bloc fermé garde sa hauteur. Les deux phrases de la voie 1 (TX.ways) ne servent qu'à une source qui n'a AUCUNE ligne de régime ; un livré garde « Livré avec la suite. » (et sa note) pour titre.
 // Aucun mot n'est écrit ici : « Télécharger » (TX.download), « Prendre le fichier téléchargé » (TX.pickup), « Choisir le fichier… » (TX.up.choose), « Livré avec la suite. » (planches_texts.js, deliveredWhy) sont ceux de l'écran ;
 // les deux phrases de la voie 1, « Ouvrir la page de l'éditeur » et la cause de la voie 3 sont dans TX.ways. La famille de la source (fiche d'un pays, route, plans d'eau…) donne ce que fait chaque geste (`gestures`) :
 // ses attributs `data-*` sont ceux qu'elle a déjà, pour que ses cas et ses écouteurs ne changent pas.
 //
 //   waysWords() → les mots de l'écran, dans la langue (ce que waysParts attend) ;
-//   waysBlock(sid, { gestures, pageUrl, access, note, open }) → le HTML de la ligne : le pli (phrase de la voie 1, voies 2 à 4), ou la seule phrase quand il n'y a pas de voie 2 à 4, ou '' sans rien à dessiner.
-//     `open` : le pli est ouvert (l'état est celui de l'écran, il le lit de wireFolds : clé `ways:<source>`).
+//   waysHeader(sid, { h4, regime, regimeAttrs, rest, gestures, hand, pageUrl, access, note, open }) → l'EN-TÊTE de la source (`.d-srch`, ses enfants dans le même ordre : le nom, la ligne du régime, `rest`) :
+//     quand il y a des voies 2 à 4 à dessiner, un `<details class="d-wf">` dont le `<summary class="d-srch">` est l'en-tête lui-même (la ligne du régime porte le chevron) et dont le corps est le bloc des voies ;
+//     sinon le même en-tête en `<div class="d-srch">`, sans chevron. `h4` : le nom déjà en HTML ; `hand` : le HTML des voies 3 et 4 que la famille de la source dessine déjà (leurs attributs `data-*` ne bougent pas), posé après la voie 2 ; `regime` : le TEXTE de la ligne du régime ('' : aucune) ; `regimeAttrs` : ses attributs (`data-regime-line`) ; `rest` : le HTML qui suit
+//     la ligne du régime (la mention personnelle, la ligne de la page). `open` : l'état du pli (celui de l'écran, retenu par wireFolds : clé `ways:<source>`).
 import {
   fold
 } from '../../frame/lib/fold.js';
@@ -37,26 +40,33 @@ export const waysWords = () => ({
 export const noFileWhy = file => `<span class="f-muted" data-ways-why="no-file">${esc(tt(TX.ways.noFile, {
   f: String(file ?? '').replace(/[\p{Cc}]/gu, ' ').slice(0, 80)
 }))}</span>`;
-/** La ligne des voies de la source `sid` : le pli, la phrase seule, ou ''. */
-export function waysBlock(sid, o = {}) {
-  const p = waysParts(sid, waysFor(sid, catSource(sid)), {
-    esc,
-    words: waysWords(),
-    gestures: o.gestures,
-    pageUrl: o.pageUrl,
-    access: o.access,
-    note: o.note
-  });
-  if (!p.body) return p.head ? `<p class="f-muted" data-ways-line="${esc(sid)}">${p.head}</p>` : '';
-  if (!p.head) return p.body;
+/** Le titre du pli : le texte de la ligne du régime qui existe ; à défaut (aucune ligne de régime) la phrase de la voie 1 ; un livré garde « Livré avec la suite. » (+ la note). '' sans rien. */
+const titleOf = (regime, p, delivered) => delivered ? p.head : regime || p.head;
+/** L'en-tête de la source `sid` (voir plus haut). */
+export function waysHeader(sid, o = {}) {
+  const ways = waysFor(sid, catSource(sid)),
+    p = waysParts(sid, ways, {
+      esc,
+      words: waysWords(),
+      gestures: o.gestures,
+      pageUrl: o.pageUrl,
+      access: o.access,
+      note: o.note
+    }),
+    title = titleOf(o.regime ? esc(o.regime) : '', p, ways.auto === 'delivered'),
+    line = chev => title ? `<p class="f-muted d-regbadge"${o.regimeAttrs ? ` ${o.regimeAttrs}` : ''}>${title}${chev}</p>` : '',
+    inner = chev => `${o.h4 || ''}${line(chev)}${o.rest || ''}`;
+  const body = `${p.body}${o.hand || ''}`;
+  if (!body) return `<div class="d-srch">${inner('')}</div>`;
   return fold({
-    cls: 'd-lc',
+    cls: 'd-wf',
     key: `ways:${sid}`,
     open: o.open === true,
     attrs: {
       'data-ways-fold': sid
     },
-    head: `<span class="d-lct">${p.head}</span><i class="d-chev" aria-hidden="true"></i>`,
-    body: p.body
+    sumCls: 'd-srch',
+    head: inner('<i class="d-chev" aria-hidden="true"></i>'),
+    body
   });
 }

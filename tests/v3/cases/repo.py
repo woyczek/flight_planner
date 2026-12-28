@@ -10216,10 +10216,10 @@ def k3221(c):
     line, texts, meta, absent, heli = rd('modules', 'data', 'ways_line.js'), rd('modules', 'data', 'texts.js'), rd('modules', 'data', 'meta.js'), rd('frame', 'aerodb', 'base_absent.js'), rd('frame', 'aerodb', 'heli_block.js')
     c.ok("'ways_line.js'" in meta, '', 'ways_line.js is one of the files of the module (meta.files)', what='meta')
     c.eq(sorted(re.findall(r"from\s+'([^']+)'", line)), ['../../frame/lib/fold.js', './planches_texts.js', './state.js', './texts.js', './ways.js'], 'ways_line.js imports the fold of the suite, the words, the state and the table', what='imports')
-    c.ok('fold({' in line and "cls: 'd-lc'" in line, '', 'the fold is the one of the suite (frame/lib/fold.js, class d-lc), never a hand-written <details>', what='fold')
-    c.ok('<details' not in line, '', 'no hand-written <details>', what='no details')
+    c.ok('fold({' in line and "cls: 'd-wf'" in line and "sumCls: 'd-srch'" in line, '', 'the fold is the one of the suite (frame/lib/fold.js, class d-wf), its summary is the header of the source (d-srch), never a hand-written <details>', what='fold')
+    c.ok('<details' not in re.sub(r'/\*.*?\*/|//[^\n]*', '', line, flags=re.S), '', 'no hand-written <details>', what='no details')
     for word in ('Télécharger', 'Prendre le fichier', 'Choisir le fichier', 'Livré avec la suite', 'télécharge seul', 'À télécharger'):
-        c.ok(word not in re.sub(r'//.*', '', line), '', f'ways_line.js holds no copy of « {word} »', what=f'no {word}')
+        c.ok(word not in re.sub(r'/\*.*?\*/|//[^\n]*', '', line, flags=re.S), '', f'ways_line.js holds no copy of « {word} »', what=f'no {word}')
     for key in ('TX.ways.autoOn', 'TX.ways.autoOff', 'TX.ways.page', 'TX.ways.noFile', 'TXP.deliveredWhy'):
         c.ok(key in line, '', f'the word {key} is read, not written', what=key)
     m = re.search(r"\n  ways: \{(.*?)\n  \},\n", texts, re.S)
@@ -10242,4 +10242,4 @@ def k3221(c):
         c.eq(got_nf, rows['noFile'], f'the sentence of the missing file of {name} is the one of TX.ways', what=f'noFile {name}')
     c.ok(re.search(r"\n  download: \['Télécharger'", texts) is not None and re.search(r"\n  pickup: \['Prendre le fichier téléchargé'", texts) is not None and "choose: ['Choisir le fichier…'" in texts, '', 'the three buttons exist in the words of the screen', what='buttons')
     mq = c.root / 'modules' / 'data' / 'maquette' / 'quatre_voies.html'
-    c.ok(mq.is_file() and 'details class="d-lc"' in mq.read_text(encoding='utf-8'), '', 'the maquette of the open source at 390 is there', what='maquette')
+    c.ok(mq.is_file() and 'details class="d-wf"' in mq.read_text(encoding='utf-8'), '', 'the maquette of the open source at 390 is there', what='maquette')
