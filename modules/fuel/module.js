@@ -1517,7 +1517,8 @@ function compute() {
         apd,
         db,
         dIsa
-      }) : null
+      }) : null,
+      mass // les limites du type et la charge (mass.js) : sans masse calculable, le devis est celui d'avant
     },
     // SOG-0435 : la signature des entrées de la suite (toutes des fonctions pures de ces données) : le devis, la série des niveaux et
     // le guide de montée — l'intégrale de la montée à chaque niveau, 85 % d'un refresh mesuré par V3 Frame — ne sont refaits que si
