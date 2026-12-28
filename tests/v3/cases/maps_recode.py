@@ -26084,3 +26084,101 @@ def k3019(c):
             c.eq(w, {'bands': 0, 'line': 1}, f'{state}: the weather profile has no band and the same line under it', what=f'{state} weather')
             c.shot(f'K3019_{state}_weather_{c.width}.png')
     c.check_errors()
+
+
+# ---- « Notes de la Carte » (lot 3 of beta 1, the ergonomist 24 Dec 2026): « un contenu qui ne s'atteint que par un glisser que rien n'annonce n'est pas atteignable »
+# what the sheet says of its notes: the Notes button (shown, name, pressed, its icon and dot), the notes (count, box), the position and the heights
+_K33_JS = """() => { const S = window.__mp.S, b = document.querySelector('[data-module=maps] .mp-chip[data-notes]'), n = S.notesEl, r = e => e.getBoundingClientRect(),
+    root = S.dataEl.parentElement, cs = getComputedStyle(n), kids = [...n.children];
+  return { btn: !!b && r(b).height > 0, label: b ? b.getAttribute('aria-label') : null, pressed: b ? b.getAttribute('aria-pressed') : null,
+    icon: !!b && /M4 5h16/.test(b.innerHTML), dot: !!b?.querySelector('.f-dot[data-kind="accent"]'), n: kids.length, pos: S.sh.pos,
+    sheet: Math.round(r(S.dataEl).height), notesH: Math.round(r(n).height), scrollH: n.scrollHeight, clientH: n.clientHeight, half: Math.round(root.clientHeight / 2),
+    visible: kids.length > 0 && kids.every(k => { const a = r(k), o = r(n); return a.height > 0 && a.top >= o.top - 1 && a.bottom <= o.bottom + 1 }),
+    cls: n.className, overflowY: cs.overflowY, bg: cs.backgroundImage, snap: cs.scrollSnapType, align: kids.map(k => getComputedStyle(k).scrollSnapAlign) } }"""
+
+
+def _k33_open(c, extra=0):
+    """The flight LFXC → LFXD on a workstation without a base (its notes: the block of the base, the vertical path, the relief); `extra` invented notes added."""
+    _k3012_launcher(c)
+    c.open('maps', docs=fdocs(_nf_pts_flight()), flight=False, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.prof?.plan && !!window.__mp.S.geo && !!document.querySelector('[data-module=maps] [data-nobase]')", timeout=20000, what='the profile and the block of the base')
+    c.wait(1200)
+    if extra:   # the invented notes stay after the notes of the screen, whatever writes them again later (status() at each change of the sheet)
+        c.js("""async (n) => { const S = window.__mp.S, m = await import('/modules/maps/screen.js'), add = Array.from({ length: n }, (_, i) => `<p>Note d’essai ${i + 1}, assez longue pour une ligne entière de la feuille.</p>`).join('');
+          let own = S.softHtml || ''; Object.defineProperty(S, 'softHtml', { configurable: true, get: () => own + add, set: v => { own = v || '' } }); m.writeNotes(); return true }""", extra)
+        c.until(f"() => window.__mp.S.notesEl.childElementCount >= {extra}", timeout=5000, what='the invented notes')
+        c.wait(300)
+
+
+@case('K3300', 'The Map sheet: a « Notes » button in the row of its chips, beside « i », ONLY when there are notes; its icon `note` and its accent dot; its name « Notes : n »', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule="The ergonomist (24 Dec 2026): the notes of the sheet (the block of the base, the state of the SIGMET…) show only on the expanded sheet, and a touch on the grip never "
+           "expands it; a button names them and reaches them: icon `note` (never ☰ nor `list`), the frame's dot (accent), present only with notes, named « Notes : n »")
+def k3300(c):
+    _k33_open(c)
+    r = c.js(_K33_JS)
+    c.ok(r['n'] > 0 and r['btn'] and r['icon'] and r['dot'], str(r), 'notes in the sheet: the Notes button is there, its icon `note` and its accent dot (red before: no button)', what='present')
+    c.eq(r['label'], f'Notes\u202f: {r["n"]}', 'its name says the notes and their number', what='name')
+    # the notes gone (written empty by the module itself): the button goes; they come back: the button comes back
+    c.js("""async () => { const S = window.__mp.S, m = await import('/modules/maps/screen.js'); S.progHtml = S.warnHtml = S.softHtml = ''; S.baseAb = null;
+      m.writeNotes(); return true }""")
+    c.wait(300)
+    e = c.js(_K33_JS)
+    c.ok(e['n'] == 0 and not e['btn'], str(e), 'no note: no Notes button', what='absent without notes')
+    c.js("async () => { const m = await import('/modules/maps/screen.js'); await m.status(); return true }")
+    c.wait(800)
+    c.ok(c.js(_K33_JS)['btn'], '', 'the notes are back: the button is back', what='back')
+    c.check_errors()
+
+
+@case('K3301', 'The Notes button: one tap expands the sheet and its notes are all in view, the button pressed; a second tap gives back the normal sheet; the expanded height is the normal '
+      'one plus the notes box (the map keeps its half)', 'D', tags=('maps', 'sheet'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule="The ergonomist (24 Dec 2026): « un contenu qui ne s'atteint que par un glisser que rien n'annonce n'est pas atteignable » — the button calls sheet.set('expanded'), "
+           "aria-pressed while expanded, a second tap goes back to the default position; expanded = default + the notes box (the cursor line taken inside the default step, which "
+           "stays 219 px at 390), never above half the view; with the block of the base the box has no ceiling of its own (the last note is reached without scrolling inside it)")
+def k3301(c):
+    _k33_open(c)
+    a = c.js(_K33_JS)
+    if c.width < 1000:
+        c.eq(a['sheet'], 219, 'the normal sheet stays 219 px at 390', tol=2, what='default')
+    c.tap('[data-module=maps] .mp-chip[data-notes]')
+    c.settle()
+    c.wait(400)
+    b = c.js(_K33_JS)
+    c.eq([b['pos'], b['pressed']], ['expanded', 'true'], 'one tap: the sheet is expanded, the button pressed (red before: no button)', what='expanded')
+    c.ok(b['visible'] and b['scrollH'] <= b['clientH'] + 1, str(b), 'every note is in view, nothing hidden inside the box', what='notes in view')
+    c.eq(b['sheet'], min(b['half'], a['sheet'] + b['notesH']), f'expanded = normal {a["sheet"]} + notes box {b["notesH"]}, at most half the view {b["half"]}', tol=2, what=f'expanded height {b}')
+    c.shot(f'K3301_notes_expanded_{c.width}.png')
+    c.tap('[data-module=maps] .mp-chip[data-notes]')
+    c.settle()
+    d = c.js(_K33_JS)
+    c.eq([d['pos'], d['pressed']], ['default', 'false'], 'a second tap: the normal sheet again, the button not pressed', what='back to default')
+    c.check_errors()
+
+
+@case('K3302', 'The notes box says it scrolls when its notes overflow it (the frame\'s .f-scroll-hint: a shadow at the bottom) and stops on a whole note (.f-snap-y), never in the middle of one', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule="The ergonomist (24 Dec 2026, Frame's primitives of K3058): the box of the notes carries `f-scroll-hint f-snap-y`, each note a direct child; a scroll stops on a whole note, "
+           "never in the middle of a button such as « Régler… ». Sixteen invented notes added, so that the box overflows even with the sheet at half the view")
+def k3302(c):
+    _k33_open(c, extra=16)
+    c.tap('[data-module=maps] .mp-chip[data-notes]')
+    c.settle()
+    c.wait(400)
+    r = c.js(_K33_JS)
+    c.ok(r['scrollH'] > r['clientH'] + 4, str(r), 'the box overflows (the bench: sixteen more notes)', what='overflow')
+    c.ok('f-scroll-hint' in r['cls'] and 'f-snap-y' in r['cls'] and r['overflowY'] == 'auto' and 'gradient' in r['bg'], str(r),
+         'the box carries the frame\'s scroll hint: it scrolls, its shadows are drawn (red before: no class)', what='hint')
+    c.ok(r['snap'].startswith('y') and set(r['align']) == {'start'}, str(r), 'each note is a snap point of the box (y, start)', what='snap')
+    c.shot(f'K3302_notes_overflow_{c.width}.png')
+    # a real wheel over the box: it stops on the top of a whole note
+    o = c.js("() => { const n = window.__mp.S.notesEl.getBoundingClientRect(); return [n.left + n.width / 2, n.top + n.height / 2] }")
+    c.page.mouse.move(o[0], o[1])
+    c.page.mouse.wheel(0, 37)
+    c.wait(900)
+    s = c.js("""() => { const n = window.__mp.S.notesEl, t = n.getBoundingClientRect().top + n.clientTop;
+      return { top: n.scrollTop, starts: [...n.children].map(k => Math.round(k.getBoundingClientRect().top - t)) } }""")
+    c.ok(s['top'] > 0 and any(abs(v) <= 1 for v in s['starts']), str(s), 'after a scroll, a note starts at the top of the box: whole, never cut in the middle', what='snapped')
+    c.check_errors()
