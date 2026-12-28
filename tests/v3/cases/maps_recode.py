@@ -25871,8 +25871,7 @@ def _sig_notes(c):
 
 # The pixels of the flight profile: in a box of the cut given in NM and ft, the share of the pixels that are reddish (a hatch of the SIGMET ink), of
 # strong red (the thickened trajectory), and, along a vertical line, the share of rows that have a pixel of the border's red (solid or dashed border).
-_SIG_PIX = """([boxes]) => { const S = window.__mp.S, g = S.geo, cv = S.pc, k = cv.width / cv.clientWidth, ctx = cv.getContext('2d'), P = window.MapsProfile;
-  const X = nm => P.xOf(g, nm * 1852), Y = ft => g.padT + (g.H - g.padT - g.padB) * (1 - (Math.min(Math.max(ft, g.bottom), g.top) - g.bottom) / (g.top - g.bottom));
+_SIG_MEASURE = """
   const px = (x0, y0, x1, y1) => { const X0 = Math.round(Math.min(x0, x1) * k), Y0 = Math.round(Math.min(y0, y1) * k), w = Math.max(1, Math.round(Math.abs(x1 - x0) * k)),
     h = Math.max(1, Math.round(Math.abs(y1 - y0) * k)); return { d: ctx.getImageData(X0, Y0, w, h).data, w, h } };
   const out = {};
@@ -25880,10 +25879,49 @@ _SIG_PIX = """([boxes]) => { const S = window.__mp.S, g = S.geo, cv = S.pc, k = 
     if (kind === 'area') { const { d: D } = px(X(a), Y(c2), X(b), Y(d)); let red = 0, strong = 0, n = 0;
       for (let i = 0; i < D.length; i += 4) { n++; if (D[i] - D[i + 1] > 30 && D[i] - D[i + 2] > 30) red++; if (D[i] > 140 && D[i + 1] < 90 && D[i + 2] < 90) strong++ }
       out[name] = { red: Math.round(100 * red / n), strong: Math.round(100 * strong / n) } }
-    else { const x = X(a), { d: D, w, h } = px(x - 4, Math.max(Y(c2), g.padT + 1), x + 4, Y(d)); let rows = 0;
+    else if (kind === 'line') { const x = X(a), { d: D, w, h } = px(x - 4, Math.max(Y(c2), Y0 + 1), x + 4, Y(d)); let rows = 0;
       for (let r = 0; r < h; r++) { let hit = false; for (let q = 0; q < w; q++) { const i = 4 * (r * w + q); if (D[i] - D[i + 1] > 60 && D[i] - D[i + 2] > 60) hit = true } if (hit) rows++ }
-      out[name] = Math.round(100 * rows / h) } }
+      out[name] = Math.round(100 * rows / h) }
+    else { const { d: D } = px(X(a), Y0 - 1, X(b), Y0 + 3); let red = 0;      // 'edge': the top edge of the plot, reddish pixels (a band drawn above the scale)
+      for (let i = 0; i < D.length; i += 4) if (D[i] - D[i + 1] > 30 && D[i] - D[i + 2] > 30) red++;
+      out[name] = red } }"""
+# The pixels of the flight profile (its canvas).
+_SIG_PIX = """([boxes]) => { const S = window.__mp.S, g = S.geo, cv = S.pc, k = cv.width / cv.clientWidth, ctx = cv.getContext('2d'), P = window.MapsProfile, Y0 = g.padT;
+  const X = nm => P.xOf(g, nm * 1852), Y = ft => g.padT + (g.H - g.padT - g.padB) * (1 - (Math.min(Math.max(ft, g.bottom), g.top) - g.bottom) / (g.top - g.bottom));
+""" + _SIG_MEASURE + """
   return { ...out, top: g.top, sigmet: cv.dataset.sigmet || '' } }"""
+# The same pixels in the weather profile: the SIGMET layer of its SVG alone (its group and its pattern), drawn on white at twice its size, so that the
+# cut's own layers (icing hatches, isotherms) are not counted.
+_SIG_WXPIX = """async ([boxes]) => { const S = window.__mp.S, g = S.wxGeo, svg = document.querySelector('.mp-dbody svg'), k = 2, Y0 = g.y0;
+  const grp = svg.querySelector('g[clip-path="url(#mp-wxsig-clip)"]'), defs = [...svg.querySelectorAll('defs')].filter(d => d.querySelector('#mp-wxsig-h'));
+  const vb = svg.viewBox?.baseVal, W = vb?.width || svg.clientWidth, H = vb?.height || svg.clientHeight;
+  const src = `<svg xmlns="http://www.w3.org/2000/svg" width="${W * k}" height="${H * k}" viewBox="0 0 ${W} ${H}">${defs.map(d => d.outerHTML).join('')}${grp ? grp.outerHTML : ''}</svg>`;
+  const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src); await img.decode();
+  const cv = document.createElement('canvas'); cv.width = W * k; cv.height = H * k; const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(img, 0, 0);
+  const X = nm => g.xOf(nm), Y = ft => g.yOf(Math.min(Math.max(ft, 0), g.top));
+""" + _SIG_MEASURE + """
+  return { ...out, top: g.top } }"""
+
+
+def _sig_tip(c, nm):
+    """The cursor at `nm` NM on the flight profile and the mouse over it: the text of the bubble (spaces of every kind made one), '' when it shows none."""
+    c.js("async (nm) => { (await import('/modules/maps/profile_view.js')).setCursor(nm * 1852); return true }", nm)
+    box = c.js("(nm) => { const S = window.__mp.S, r = S.profBox.getBoundingClientRect(); return [r.left + window.MapsProfile.xOf(S.geo, nm * 1852), r.top + S.geo.padT + 20] }", nm)
+    c.page.mouse.move(box[0] - 4, box[1])
+    c.page.mouse.move(box[0], box[1])
+    c.wait(300)
+    return c.js("() => { const t = window.__mp.S.ptipEl; return t.hidden ? '' : t.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ') }")
+
+
+# The bands of both profiles say the same thing (the ergonomist, 28 Dec 2026): crossed hatched with a red border and the trajectory in red, near dotted with a
+# light tint; nothing at the top edge where the far one (above the scale) would be. The thresholds of both probes.
+_SIG_CODING = {'onHatch': True, 'nearLight': True, 'onSolid': True, 'nearDashed': True, 'onRedTraj': True, 'topEdge': 0}
+
+
+def _sig_coding(m):
+    """The coding the probe `m` measured, in the terms of _SIG_CODING."""
+    return {'onHatch': m['onArea']['red'] >= 25, 'nearLight': m['nearArea']['red'] <= 5, 'onSolid': m['onBorder'] >= 90, 'nearDashed': 30 <= m['nearBorder'] <= 80,
+            'onRedTraj': m['onTraj']['strong'] >= 15, 'topEdge': m['topEdge']}
 
 
 @case('K3016', 'The SIGMET in the FLIGHT profile of the Map (mockup sigmet_coupe.html): the crossed one a hatched band 5,000-12,000 ft over 19.9-33.2 NM with the '
@@ -25922,6 +25960,14 @@ def k3016(c):
     c.ok(re.search(r'ZZZF ESSAI · valable (\d\d:\d\dZ–\d\d:\d\dZ|\d\d/\d\d \d\d:\d\dZ – \d\d/\d\d \d\d:\d\dZ) · de 20 NM à 33 NM après le départ, vers \d\d:\d\dZ', tip), tip,
          'then « ZZZF ESSAI · valable hh:mmZ–hh:mmZ · de 20 NM à 33 NM après le départ, vers hh:mmZ » (or the days in front of the hours)', what='bubble validity')
     c.ok('Sur votre route, à votre niveau et à votre heure.' in tip, tip, 'and the verdict of a crossed SIGMET (Fuel\'s onSayOf)', what='bubble verdict')
+    # every band has its bubble and its verdict (the ergonomist, 28 Dec 2026): the near one says the reason of Fuel's card, read from its source
+    near = _sig_tip(c, 46)
+    above = c.js("async () => (await import('/modules/fuel/sigmet_route.js')).TX.above[0]")
+    c.ok(near.startswith('SIGMET · Givrage modéré · 10 000 ft–18 000 ft') and above == 'Au-dessus de votre niveau.' and above in near, [near, above],
+         'the near band has a bubble: « SIGMET · Givrage modéré · 10 000 ft–18 000 ft », then the sentence of Fuel\'s card for a near SIGMET above the flight '
+         '(TX.above, « Au-dessus de votre niveau. »)', what='near bubble')
+    edge = c.js(_SIG_PIX, [[['topEdge', 'edge', 6.0, 15.1, 0, 0]]])
+    c.eq(edge['topEdge'], 0, 'nothing red at the top edge of the plot over the far SIGMET (above the scale: no band, no stroke)', what='top edge')
     if c.width < 1000:
         c.drag('.mp-grip', -300)
         c.wait(800)
@@ -25934,24 +25980,42 @@ def k3016(c):
     c.check_errors()
 
 
-@case('K3017', 'The SIGMET in the WEATHER profile of the Map: every zone valid at the instant of the cut is a band, whatever its levels (OFF, ON, NEAR), the one valid '
-      'later none; the cursor reads the SIGMET on the cut', 'D', tags=('maps', 'sheet', 'weather'), designs=('standard',), night=False, screens=True, langs4=False,
-      rule='The user (23 Dec 2026): « (y compris météo) »: the weather cut shows an instant (its departure time), not the flight: Fuel\'s bandsOf with atS gives every '
-      'zone the route crosses valid at that instant, class « valid », drawn hatched as in the mockup, the label of the hazard (phraseOf) when it fits, the reading under '
-      'the cursor « SIGMET · aléa · niveaux ». Red before: no band (data-sigmet absent on the cut)')
+@case('K3017', 'The SIGMET in the WEATHER profile of the Map: the bands of the flight (crossed, near) valid at the instant of the cut, drawn and read EXACTLY as in the '
+      'flight profile (hatched with a red border and the red trajectory; dotted with a light tint; the same bubble with its verdict); none above the scale, no stroke at '
+      'its edge', 'D', tags=('maps', 'sheet', 'weather'), designs=('standard',), night=False, screens=True, langs4=False,
+      rule='The user (23 Dec 2026): « (y compris météo) »; the ergonomist (28 Dec 2026): the weather profile codes its bands like the flight profile, with the same '
+      'drawing and the same bubble; its instant (the departure time) only filters by validity (bandsOf with atS); every band says its verdict (onSayOf, or the reason '
+      'of the card for a near one); the stray stroke at the top edge (a zone above the scale) goes. Red before: the bands « valid », all hatched, a reading text '
+      'instead of the bubble, a red stroke at the top edge')
 def k3017(c):
     _sig_open(c, now() + datetime.timedelta(hours=1), forecast=True)
+    flight = c.js("() => document.querySelector('.mp-pc').dataset.sigmet || ''")
+    tips = {nm: _sig_tip(c, nm) for nm in (26, 46)}
     c.tap('.mp-chip[data-view="weather"]')
     c.until("() => { const s = document.querySelector('.mp-dbody svg'); return !!s && s.getBoundingClientRect().height > 0 }", timeout=15000, what='the weather cut')
     c.until("() => (document.querySelector('.mp-dbody[data-sigmet]')?.dataset.sigmet || '') !== ''", timeout=6000, what='the SIGMET of the weather cut')
-    got = c.js("() => { const e = document.querySelector('.mp-dbody[data-sigmet]'); return [e.dataset.sigmet, e.querySelectorAll('rect[fill=\"url(#mp-wxsig-h)\"]').length] }")
-    c.ok(_sig_near(_sig_bands(got[0]), [('valid', 6.0, 15.1), ('valid', 19.9, 33.2), ('valid', 42.3, 51.3)]), got,
-         'three bands valid at the departure: OFF 6.0-15.1, ON 19.9-33.2, NEAR 42.3-51.3 NM, whatever their levels; LATE (from 4 h after) none', what='data-sigmet')
-    c.eq(got[1], 3, 'three hatched bands drawn on the cut', what='bands drawn')
+    got = c.js("""() => { const e = document.querySelector('.mp-dbody[data-sigmet]'), q = s => [...e.querySelectorAll(s)];
+      return { sigmet: e.dataset.sigmet, cls: q('[data-sigcls]').map(x => x.dataset.sigcls),
+        hatch: q('[data-sigcls]').map(x => x.querySelectorAll('rect[fill="url(#mp-wxsig-h)"]').length),
+        dash: q('[data-sigcls]').map(x => [...x.querySelectorAll('rect')].map(r => r.getAttribute('stroke-dasharray') || '').join('')) } }""")
+    m = c.js(_SIG_WXPIX, [[['onArea', 'area', 22, 31, 11000, 9200], ['nearArea', 'area', 44, 50, 10800, 10200], ['onBorder', 'line', 19.9, 0, 12000, 5000],
+                           ['nearBorder', 'line', 42.3, 0, 18000, 10000], ['onTraj', 'area', 24, 29, 8300, 7700], ['topEdge', 'edge', 6.0, 15.1, 0, 0]]])
+    reads = {}
+    for nm in (26, 46):
+        c.js("async (nm) => { (await import('/modules/maps/profile_view.js')).setCursor(nm * 1852); return true }", nm)
+        c.wait(400)
+        reads[nm] = c.js("""() => { const t = document.querySelector('.mp-dbody [data-sigtip]');
+          return t && !t.hidden ? [t.className, t.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ')] : null }""")
+    c.eq({'bands': _sig_bands(got['sigmet']), 'cls': got['cls'], 'hatch': got['hatch'], 'dash': got['dash'], 'pixels': _sig_coding(m),
+          'bubble 26': reads[26], 'bubble 46': reads[46]},
+         {'bands': _sig_bands(flight), 'cls': ['on', 'near'], 'hatch': [1, 0], 'dash': ['', '4 3'], 'pixels': _SIG_CODING,
+          'bubble 26': ['mp-tip mp-hover', tips[26]], 'bubble 46': ['mp-tip mp-hover', tips[46]]},
+         'the weather profile: the bands of the flight profile valid at its instant (ON 19.9-33.2 crossed, NEAR 42.3-51.3 near; OFF far above and LATE valid later none), '
+         'the same coding (hatched with a solid red border and the red trajectory; dotted, light tint), nothing at the top edge, and at 26 and 46 NM the same bubble as '
+         'the flight profile, with its verdict', what=f'weather coding {m}')
+    c.ok('Au-dessus de votre niveau.' in tips[46] and 'Sur votre route, à votre niveau et à votre heure.' in tips[26], tips, 'both bubbles say their verdict',
+         what='verdicts')
     c.js("async () => { (await import('/modules/maps/profile_view.js')).setCursor(26 * 1852); return true }")
-    c.wait(400)
-    read = c.js("() => (document.querySelector('.mp-dbody [data-sigread]')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ')")
-    c.eq(read, 'SIGMET · Turbulence forte · 5 000 ft–12 000 ft', 'the cursor at 26 NM reads the SIGMET it is in', what='reading')
     if c.width < 1000:
         c.drag('.mp-grip', -300)
         c.wait(800)
