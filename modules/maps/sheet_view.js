@@ -145,6 +145,8 @@ export function makeSheet(el) {
       S.sheetBusyAt = performance
         .now(); // la taille de la feuille (et de la carte) va changer en plusieurs temps : draw() ne relit pas les données pour chacun (SOG-0185, D146)
       dataHead(); // nue sur un dessin à la position par défaut seulement
+      S.notesBtn?.setAttribute('aria-pressed', String(p ===
+        'expanded')); // le bouton des notes : pressé tant que la feuille est agrandie
       S.onSheetPos?.(p); // le suivi du vol se replie quand le volet s'ouvre (SOG-0363)
     },
     onSettle: onSheetSettled
@@ -173,6 +175,34 @@ function sheetGestures() {
   };
   for (const el of [S.dheadEl, S.gripEl])
     for (const t of ['pointerup', 'click', 'keydown']) el?.addEventListener(t, mark, true);
+}
+/** La hauteur de la boîte des notes telle qu'elle se montre dans la feuille agrandie (son plafond compris), lue sur une copie hors du flux, ni vue ni lue à voix haute :
+ *  la boîte est cachée aux autres positions et n'est pas touchée (D250 : rien n'y change tant que son texte ne change pas) ; 0 sans note, ou quand la feuille montre une
+ *  fiche (les notes n'y sont pas). */
+function notesHeight() {
+  const n = S.notesEl;
+  if (!n?.childElementCount || S.dataEl.dataset.card === '1') return 0;
+  const k = n.cloneNode(true);
+  k.removeAttribute('aria-live');
+  k.setAttribute('aria-hidden', 'true');
+  k.style.cssText = 'display:block;position:absolute;visibility:hidden;left:0;right:0';
+  n.after(k);
+  const h = k.offsetHeight;
+  k.remove();
+  return h;
+}
+/** Le bouton « Notes » de l'en-tête (l'ergonome, 24 déc. 2026 : « un contenu qui ne s'atteint que par un glisser que rien n'annonce n'est pas atteignable ») : là seulement
+ *  quand la feuille a des notes, nommé de leur nombre (« Notes : n ») ; puis la hauteur agrandie, qui les suit. */
+export function notesChip() {
+  const b = S?.notesBtn;
+  if (!b) return;
+  const n = S.notesEl.childElementCount,
+    label = tt(TX.notesN, {
+      n
+    });
+  b.hidden = !n;
+  if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label), b.title = label;
+  sheetFit();
 }
 /** Jetons de hauteur de la feuille que sheetFit pose sur la racine. */
 const FIT_KEYS = ['--f-sheet-default', '--f-sheet-default-min', '--f-sheet-expanded', '--f-sheet-expanded-min'];
@@ -231,7 +261,8 @@ export function sheetFit() {
     min: cs.getPropertyValue('--f-sheet-default-min').trim()
   };
   // la carte garde au moins la MOITIÉ de la hauteur utile (SOG-0363) : le suivi du vol (sa ligne) fait partie de ce qui n'est pas la carte
-  const half = Math.max(0, Math.round(vh / 2) - followRoom());
+  const half = Math.max(0, Math.round(vh / 2) - followRoom()),
+    nh = notesHeight();
   let exp = half;
   if (S.dpanel && !isView(S.dpanel)) { // une vue (la météo, le plan) a les hauteurs d'un dessin
     const r = document.createRange(),
@@ -262,6 +293,11 @@ export function sheetFit() {
     def = exp < half - 2 ? exp : Math.round(half * .8);
     exp = half;
   }
+  // le dessin seul (le profil) avec des notes : agrandie = la normale + la boîte des notes (la ligne du curseur se prend DANS la normale, qui ne change pas),
+  // jamais plus que la moitié de la vue (l'ergonome, 24 déc. 2026 : 285 px au lieu de 365 à 390) ; sans note, la moitié, comme avant. La normale est celle de
+  // la position normale (S.defRest) : agrandie, l'en-tête n'est plus nu et la règle des 180 px du dessin la relèverait
+  if (S.sh.pos === 'default') S.defRest = [vh, def]; // gardée pour CETTE hauteur de vue (un téléphone qui tourne la relit)
+  if (nh && !S.dpanel) exp = Math.min(half, (S.defRest?.[0] === vh ? S.defRest[1] : def) + nh);
   put('--f-sheet-expanded', `${exp}px`);
   put('--f-sheet-expanded-min', '0px');
   put('--f-sheet-default', `${def}px`);
@@ -683,6 +719,11 @@ export function sheetEvents() {
     hideTips(); // une puce (profil, météo, légende « i ») change ce qui est montré : l'infobulle de la carte ne reste pas (SOG-0192)
     if (!e.target.closest('[data-view="profile"]'))
       clearSel(); // ni la pastille de l'espace choisi sur le profil : « R 205 · Fiche » par-dessus la légende
+    // les notes : un toucher agrandit la feuille (là où elles se lisent), un second rend la position normale ; un geste du pilote sur elle (sheetFit ne la replie pas)
+    if (e.target.closest('[data-notes]')) {
+      S.sheetGestureAt = performance.now();
+      return S.sh.set(S.sh.pos === 'expanded' ? 'default' : 'expanded');
+    }
     if (e.target.closest('[data-legend]')) {
       if (isOff(S.legendBtn)) return;
       if (drawingShown() === 'nav') return navLegend();

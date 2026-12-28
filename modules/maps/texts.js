@@ -629,6 +629,8 @@ export const TX = {
     'Perfil, meteo o plan de navegación'
   ],
   legend: ['Légende', 'Legend', 'Legende', 'Leyenda'],
+  // le bouton des notes de la feuille et leur nombre (le mot « Notes » des autres modules, missions et aircraft ; l'ergonome, 24 déc. 2026)
+  notesN: ['Notes : {n}', 'Notes: {n}', 'Hinweise: {n}', 'Notas: {n}'],
   lgPlan: ['Trajectoire prévue (niveau de croisière)', 'Planned flight path (cruise level)', 'Geplante Flugbahn (Reiseflughöhe)',
     'Trayectoria prevista (nivel de crucero)'
   ],

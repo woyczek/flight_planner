@@ -2644,8 +2644,15 @@ def d86(c):
     c.until("() => window.__mp.S.sh.pos === 'expanded'", timeout=3000, what='expanded')
     c.wait(700)
     ex = c.js(_SHEET_JS)
-    c.ok(abs(ex['sheet'] - ex['view'] / 2) <= 2, f'{ex}', 'expanded over the profile: half the view, the map the other half')
-    c.ok(ex['blank'] == 0 and ex['prof'] > st['prof'], f'{st} → {ex}', 'the profile fills the body, taller than at the default position, no blank under it')
+    notes = c.box('[data-module="maps"] .mp-notes')
+    if notes and notes['h'] > 0:
+        # an expectation CHANGED ON PURPOSE (the ergonomist, 24 Dec 2026, « Notes de la Carte »): with notes, the expanded sheet over the profile is the default one plus
+        # the box of the notes (the cursor line taken inside the default step), never above half the view; the profile fills what is left, no blank under it
+        c.ok(abs(ex['sheet'] - min(ex['view'] / 2, st['sheet'] + notes['h'])) <= 2, f'{st} → {ex}, notes {notes["h"]:.0f}', 'expanded over the profile: the default sheet plus its notes, at most half the view')
+        c.ok(ex['blank'] == 0, f'{st} → {ex}', 'the profile fills the body, no blank under it')
+    else:
+        c.ok(abs(ex['sheet'] - ex['view'] / 2) <= 2, f'{ex}', 'expanded over the profile: half the view, the map the other half')
+        c.ok(ex['blank'] == 0 and ex['prof'] > st['prof'], f'{st} → {ex}', 'the profile fills the body, taller than at the default position, no blank under it')
     c.js("() => { document.querySelector('[data-mp=layers]').click(); return true }")
     c.until("() => window.__mp.S.dpanel === 'layers'", timeout=4000, what='Layers open')
     c.wait(700)

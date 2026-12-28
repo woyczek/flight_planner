@@ -324,10 +324,16 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-gapnote{margin:10px 6px;font-size:13px;line-height:1.35;color:var(--sog-muted)}[data-module="maps"] .mp-gapnote[hidden]{display:none}
 [data-module="maps"] .mp-dprof{flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding:0 4px}
 /* l'ergonome, 14 déc. 2026 : feuille agrandie, une ligne visible sépare le pied (ses notes, le même sous chaque vue) du corps qui défile */
-[data-module="maps"] .mp-notes{flex:none;max-height:5.5em;overflow:auto;padding:4px 8px 6px;border-top:1px solid var(--sog-border);font-size:var(--sog-size-xs);font-variant-numeric:tabular-nums}
+[data-module="maps"] .mp-notes{flex:0 1 auto;min-height:0;max-height:5.5em;overflow:auto;padding:4px 8px 6px;border-top:1px solid var(--sog-border);font-size:var(--sog-size-xs);font-variant-numeric:tabular-nums}
 [data-module="maps"] .mp-notes p{margin:0 0 2px}
-/* feuille agrandie : la boîte des notes monte à 14 em seulement quand elle porte le bloc de la base absente (son geste entier, K2920) ; sinon 5,5 em, le corps garde sa place (K2420) */
-[data-module="maps"].f-sheet[data-sheet="expanded"] .mp-notes:has([data-nobase]){max-height:14em}
+/* la boîte des notes sans plafond quand elle porte le bloc de la base absente (son geste entier, K2920) : la feuille agrandie la prend entière (sheetFit), jusqu'à la moitié de
+   la vue, le dessin cédant la place ; au-delà seulement elle défile, et le dit (.f-scroll-hint) ; sinon 5,5 em */
+[data-module="maps"] .mp-notes:has([data-nobase]){max-height:none}
+/* feuille agrandie : le dessin cède sa place aux notes, jamais toute (la ligne du curseur et 60 px de profil restent) ; au-delà, la boîte des notes défile */
+[data-module="maps"].f-sheet[data-sheet="expanded"] .mp-dprof{min-height:94px}
+/* le bouton des notes : la pastille du cadre dans le coin, hors de la bulle */
+[data-module="maps"] .mp-chips .mp-chip[data-notes]{position:relative}
+[data-module="maps"] .mp-chips .mp-chip[data-notes] .f-dot{position:absolute;top:0;right:0;width:8px;height:8px}
 [data-module="maps"] .mp-notes:empty{display:none}
 /* SOG-0928 : le plan de navigation sous le profil (nav_view.js), dans la feuille agrandie seulement (comme la ligne de texte) : il prend la
    place qu'il lui faut, jusqu'à la moitié de la feuille, et défile dedans ; le profil garde le reste. D'abord ce qu'on tient (cap, Vi, temps :

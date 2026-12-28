@@ -53,7 +53,8 @@ import {
 } from './layers.js';
 import {
   dataHead,
-  redrawSheet
+  redrawSheet,
+  notesChip
 } from './sheet_view.js';
 import {
   drawProfile
@@ -391,12 +392,13 @@ export function writeNotes() {
   const html = [S.progHtml, S.warnHtml, S.softHtml, gapNote()].filter(Boolean).join('');
   setHtml(S.notesEl, html);
   baseBox();
+  notesChip(); // le bouton des notes et la hauteur de la feuille agrandie suivent ce qu'elles sont
 }
 /** Le nœud du bloc, suivi pour la note flottante : chaque redessin d'AeroDB (une construction qui démarre, avance ou finit) la redemande à baseNote ; sans vol, le
  *  cadrage du terrain habituel suit sa hauteur (homeFrame). */
 function follow(box) {
   const me = S,
-    obs = new MutationObserver(() => S === me && (baseNote(), homeFrame()));
+    obs = new MutationObserver(() => S === me && (baseNote(), homeFrame(), notesChip()));
   obs.observe(box, {
     childList: true,
     subtree: true

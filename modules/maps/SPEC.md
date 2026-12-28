@@ -1272,9 +1272,14 @@ profile and the cut. One `ResizeObserver` (the root, the map box, the sheet's bo
 ### 7.6 Inside the sheet
 
 - **At the default position the body holds the drawing alone**, at its exact height (§ 8.5, § 9).
-- **Expanded**: the drawing filling what the strip under the profile (two lines, § 8.4) and the notes leave, at half the view
-  (§ 7.1).
-- **The notes** (two lines of `--sog-size-xs` at most, scrolling beyond), in this order: the progress line of a started
+- **Expanded**: the drawing filling what the strip under the profile (two lines, § 8.4) and the notes leave. With notes, the
+  expanded sheet is the default one plus the notes box (the strip is taken inside the default step: 219 + 66 = 285 px at 390), never
+  above half the view, the drawing keeping 94 px at least; without notes, half the view (§ 7.1). The ergonomist, 24 Dec 2026, K3301.
+- **The Notes button** (`note` icon and the frame's accent dot, in the row of the chips after « i »), present only when there are
+  notes, named « Notes : n »: a tap expands the sheet (pressed while expanded), a second one gives back the default position — the
+  grip toggles default ↔ collapsed only, and a drag that nothing announces is not a way to reach content (K3300).
+- **The notes** (5.5 lines of `--sog-size-xs` at most, no ceiling with the block of the absent base; each note a direct child of the box,
+  `f-scroll-hint f-snap-y`: the box says it scrolls and stops on a whole note, K3302), in this order: the progress line of a started
   flight (§ 13.2); what is missing (the base's state § 4, a mission's notes, a cycle different from aerodb's); what is
   only information (plain background, terrain unavailable). A note that must be seen at once is also a notification. Expanded, a
   visible line (`--sog-border`) sets the notes apart from the body that scrolls, under every view (the ergonomist, 14 Dec 2026).

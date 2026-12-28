@@ -83,6 +83,11 @@ def c4(c):
         up = c.box('.f-sheet-panel')['h']
         # the sheet is at most half the view, its drawing filling it (modules/maps SPEC § 7.1, sixth reading of 31 Oct; the Weather after it)
         want, rule = view / 2, f'expanded = half the view {view:.0f} px'
+        notes = c.box(f'[data-module="{m}"] .mp-notes') if m == 'maps' else None
+        if notes and notes['h'] > 0:
+            # an expectation CHANGED ON PURPOSE (the ergonomist, 24 Dec 2026, « Notes de la Carte »): the Map's expanded sheet is its default one plus the box of its
+            # notes (285 px instead of 365 at 390), never above half the view; the expanded position exists to show the notes
+            want, rule = min(view / 2, default + notes['h']), f'expanded = default {default:.0f} + notes {notes["h"]:.0f} px, at most half the view {view:.0f} px'
         c.eq(round(up, 1), round(want, 1), rule, tol=2, what=f'#{m} height after dragging up')
         c.eq(c.attr(f'[data-module="{m}"]', 'data-sheet'), 'expanded', 'data-sheet follows the drag', what=f'#{m} data-sheet')
         c.eq(c.attr(grip, 'aria-expanded'), 'true', 'aria-expanded is true when not collapsed', what=f'#{m} grip aria-expanded (expanded)')
