@@ -13166,7 +13166,9 @@ def k2818(c):
     c.js(_STATE_JS)
     c.until("() => (e => !!e && e.getBoundingClientRect().width > 0 && !!e.textContent.trim())(document.querySelector('[data-module=maps] .mp-empty'))", timeout=20000, what='the empty card')
     r = c.js(_NF_JS)
-    c.eq(norm_(r['empty']), 'Aucun vol prévu : préparez-le dans Carburant. Ouvrir Carburant', 'no flight: the card as before', what=str(r))
+    # its first line as before; since K3012 (the ergonomist, 24 Dec 2026) the same card says the state of the base under it (here the online version: no launcher)
+    first = c.js("() => document.querySelector('[data-module=maps] .mp-empty > p').textContent")
+    c.eq(norm_(first), 'Aucun vol prévu : préparez-le dans Carburant. Ouvrir Carburant', 'no flight: the first line of the card as before', what=str(r))
     # (2) a distance alone: no arrival
     c.open('maps', docs=fdocs(_nf_flight(arr='')), flight=False, wait=False, aero_extra=_NF_AERO)
     c.ready('maps', sheet=True)

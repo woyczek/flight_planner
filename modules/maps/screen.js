@@ -42,6 +42,9 @@ import {
   baseNames
 } from './draw.js';
 import {
+  homeFrame
+} from './data.js';
+import {
   toggleModes,
   closePanels,
   toggleLayers,
@@ -322,16 +325,17 @@ export function noteOnce(k, text, kind = 'warn', o = undefined) {
  *  porte la réponse COURTE d'AeroDB telle quelle (baseAbsent() sans { home } : sa phrase et son geste) ; elle reste jusqu'au geste ou à la croix, n'est dite qu'une fois
  *  par montage (S.baseSaid : un retour sur la Carte la redit, D5b) et se retire seule quand les notes sont affichées, quand la base est prête ou devant
  *  la note à action d'un autre (N271). Elle suit le bloc des notes (baseBox) : tant qu'il dit autre chose (« en construction… », lancée par le terrain
- *  habituel du tutoriel ou ailleurs, puis sa fin), elle n'est pas dite, ou se retire (K3010). */
+ *  habituel du tutoriel ou ailleurs, puis sa fin), elle n'est pas dite, ou se retire (K3010). Sans vol, le bloc est la ligne 2 de la carte de l'état vide, toujours
+ *  en vue : jamais de note flottante (l'ergonome, 24 déc. 2026). */
 const BASE_KEY = 'maps-nobase';
 export async function baseNote() {
   const me = S;
   if (!S?.ctx?.notify) return;
-  const shown = innerWidth >= 1000 || S.sh?.pos === 'expanded';
+  const shown = innerWidth >= 1000 || S.sh?.pos === 'expanded' || !S.route.points.length;
   if (!S.baseAb || shown || blockMoved()) return S.ctx.dismissNote?.(BASE_KEY);
   if (S.baseSaid) return;
   const ab = await Promise.resolve(S.ctx.aerodb?.baseAbsent?.()).catch(() => null);
-  if (S !== me || !ab?.text || S.baseSaid || blockMoved()) return;
+  if (S !== me || !ab?.text || S.baseSaid || blockMoved() || !S.route.points.length) return;
   S.baseSaid = true;
   S.ctx.notify(tt(ab.text), 'warn', {
     key: BASE_KEY,
@@ -370,10 +374,11 @@ const blockMoved = () => {
   const st = S?.baseEl?.querySelector('[data-state]')?.dataset.state;
   return !!st && st !== 'absent';
 };
-/** Le nœud du bloc, suivi pour la note flottante : chaque redessin d'AeroDB (une construction qui démarre, avance ou finit) la redemande à baseNote. */
+/** Le nœud du bloc, suivi pour la note flottante : chaque redessin d'AeroDB (une construction qui démarre, avance ou finit) la redemande à baseNote ; sans vol, le
+ *  cadrage du terrain habituel suit sa hauteur (homeFrame). */
 function follow(box) {
   const me = S,
-    obs = new MutationObserver(() => S === me && baseNote());
+    obs = new MutationObserver(() => S === me && (baseNote(), homeFrame()));
   obs.observe(box, {
     childList: true,
     subtree: true
@@ -381,11 +386,11 @@ function follow(box) {
   me.stops?.push(() => obs.disconnect());
   return box;
 }
-/** Le bloc de la base absente (S.baseAb, la réponse de baseAbsent({ home })) à sa place dans les notes : UN nœud gardé d'une écriture à
- *  l'autre, redessiné seulement quand la réponse change ; une base ancienne ou un pays connu à construire : le dessin d'AeroDB (paint,
+/** Le bloc de la base absente (S.baseAb, la réponse de baseAbsent({ home })) à sa place dans les notes, ou sans vol dans la carte de l'état vide (sa ligne 2) : UN
+ *  nœud gardé d'une écriture à l'autre, redessiné seulement quand la réponse change ; une base ancienne ou un pays connu à construire : le dessin d'AeroDB (paint,
  *  ses gestes et son avancement), sinon sa phrase et son geste. */
 function baseBox() {
-  const slot = S.notesEl?.querySelector('[data-nobase-slot]'),
+  const slot = S.stEl?.querySelector('[data-nobase-slot]') || S.notesEl?.querySelector('[data-nobase-slot]'),
     ab = S.baseAb;
   if (!slot || !ab) return;
   const box = S.baseEl ||= follow(Object.assign(document.createElement('div'), {
@@ -447,8 +452,23 @@ export async function status() {
     const r = S.route.raw?.route,
       ends = !!(r && (String(r.dep || '').trim() || String(r.arr || '').trim() || +r.distanceNm > 0 || String(r.text || '').trim())),
       both = !!(r && String(r.dep || '').trim() && String(r.arr || '').trim());
-    if (!both) empty.push(
-      `<p>${esc(tt(ends ? TX.noEnds : TX.noFlight))}${toFuelBtn()}</p>`);
+    S.baseAb = null; // sans route, le bloc des notes d'un vol n'est pas là
+    if (!both) {
+      // aucun vol : la ligne 2 de la même carte dit l'état de la base, le bloc d'AeroDB (baseAbsent({ home }) : sa phrase et son geste, ceux de Carburant) — jamais
+      // une seconde carte ni une note flottante (l'ergonome, 24 déc. 2026) ; rien quand une base est là ou périmée (le bloc des notes d'un vol n'en dit pas plus)
+      let ab = null;
+      if (!ends && S.ctx.aerodb?.baseAbsent) {
+        const id = typeof S.ctx.identity === 'function' ? S.ctx.identity() : S.ctx.identity;
+        ab = await Promise.resolve(S.ctx.aerodb.baseAbsent({
+          home: typeof id?.home === 'string' ? id.home : ''
+        })).catch(() => null);
+        if (!S) return;
+      }
+      S.baseAb = ab && ab.state !== 'stale' ? ab : null;
+      // la ligne 1 écrite APRÈS la réponse : son bouton suit la vue double de cet instant (une écriture plus ancienne, finie plus tard, ne le remet pas, K2718)
+      empty.push(`<p>${esc(tt(ends ? TX.noEnds : TX.noFlight))}${toFuelBtn()}</p>`);
+      if (S.baseAb) empty.push('<div data-nobase-slot></div>');
+    }
     // la base a répondu et ne connaît pas ce code : dit, jamais de silence (« Aucun vol prévu » n'est pas dit : le vol a ses deux bouts)
     else
       for (const k of [String(r.dep).trim().toUpperCase(), String(r.arr).trim().toUpperCase()])
@@ -541,6 +561,7 @@ export async function status() {
   setHtml(S.stEl, html);
   show(S.stEl, !!html);
   writeNotes();
+  homeFrame(); // sans vol : le terrain habituel cadré sous le bloc qui vient d'être écrit
 }
 /** Résumé du vol (ou de la carte de mission) : titre de la poignée devant un dessin, la ligne entière en infobulle (SPEC
  *  § 7.2) ; écrit seulement s'il change. */

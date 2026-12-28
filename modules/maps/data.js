@@ -74,6 +74,9 @@ import {
 import {
   text as safeText
 } from './lib/safe_text.js';
+import {
+  isCode
+} from '../../frame/lib/adnames.js';
 
 // ---------------------------------------------------------------- vol
 /** Le vol courant lu : { flight, points, altn, levelFt, updated }. Le dégagement vient d'aerodb, sans être attendu : sa
@@ -482,9 +485,66 @@ function fitOf() {
   const pts = S.route.path?.length ? S.route.path : S.route.points,
     prop =
     altnPoints(); // les terrains de dégagement proposés par Carburant, quand ils sont dessinés (SOG-0398, lot 2) : la vue les garde avec l'arrivée, une marge de 40 NM
-  return viewOf() || MapsRender.bboxOf([...pts, ...(S.route.altn ? [S.route.altn] : []), ...prop], prop.length ? 40 : 25) || {
+  return viewOf() || MapsRender.bboxOf([...pts, ...(S.route.altn ? [S.route.altn] : []), ...prop], prop.length ? 40 : 25) || homeView() || {
     ...START_VIEW
   };
+}
+/** Le terrain habituel du pilote (l'Identité, `home` : celui de la carte 3 du tutoriel) : sa position et son nom, demandés UNE fois par montage à aerodb.coords
+ *  (la base de ce poste, sinon la liste livrée : sans base, sans réseau, sans lanceur) → S.home { icao, lat, lon, name } ou null. Jamais redemandé : une base
+ *  construite ensuite ne recadre rien (l'ergonome, 24 déc. 2026). */
+function homePlace() {
+  const me = S;
+  return me.homeP ||= (async () => {
+    const id = typeof me.ctx.identity === 'function' ? me.ctx.identity() : me.ctx.identity,
+      code = typeof id?.home === 'string' ? id.home.trim().toUpperCase() : '',
+      c = isCode(code) && me.ctx.aerodb?.coords ? await Promise.resolve(me.ctx.aerodb.coords(code)).catch(() => null) : null;
+    me.home = Number.isFinite(+c?.lat) && Number.isFinite(+c?.lon) ? {
+      icao: code,
+      lat: +c.lat,
+      lon: +c.lon,
+      name: c.name || ''
+    } : null;
+  })();
+}
+/** Sans vol, l'emprise du terrain habituel connu : celle qui est posée (homeFrame), sinon celle de l'instant ; null sans lui. */
+const homeView = () => S.home ? S.homeBox || homeFit() : null;
+/** Le rayon montré autour du terrain habituel (NM), la marge du cadrage d'un vol. */
+const HOME_NM = 25;
+/** Sans vol, l'emprise du terrain habituel (l'ergonome, 24 déc. 2026) : HOME_NM autour de lui dans la partie VISIBLE de la carte — sous le bloc de l'état vide posé
+ *  en haut, au-dessus de la feuille (qui borne la boîte) —, le terrain au milieu de cette partie. L'emprise a les proportions de la carte, poussée vers le nord de
+ *  la moitié de la hauteur du bloc : le Mercator du fond uni comme le cadrage de MapLibre (marge de 12 px) la posent telle quelle. */
+export function homeFit() {
+  const h = S.home,
+    r = S.box.getBoundingClientRect(),
+    e = S.stEl,
+    pad = 12,
+    W = Math.max(r.width, 2 * pad + 1),
+    H = Math.max(r.height, 2 * pad + 1),
+    t = e && !e.hidden ? Math.min(H / 2, Math.max(0, e.getBoundingClientRect().bottom - r.top)) : 0,
+    rad = Math.PI / 180,
+    my = lat => Math.log(Math.tan(Math.PI / 4 + lat * rad / 2)),
+    lat = v => (2 * Math.atan(Math.exp(v)) - Math.PI / 2) / rad,
+    k = Math.max(1, Math.min(W, H - t) / 2 - pad) / (HOME_NM / 60 * rad / Math.cos(h.lat * rad)), // pixels par unité du Mercator
+    y = my(h.lat) + t / 2 / k,
+    dx = (W - 2 * pad) / k / 2,
+    dy = (H - 2 * pad) / k / 2;
+  return {
+    w: h.lon - dx / rad,
+    e: h.lon + dx / rad,
+    s: lat(y - dy),
+    n: lat(y + dy)
+  };
+}
+/** Sans vol, le bloc de l'état vide écrit (screen.js status) ou redessiné par AeroDB (sa ligne de la base : une construction qui démarre) : l'emprise du terrain
+ *  habituel est posée sous lui, et la carte y est cadrée. Elle suit le bloc tant que la base manque et que le pilote n'a pas bougé la carte ; posée, ni la base qui
+ *  arrive ensuite (le bloc perd sa ligne 2) ni un geste ne la recadrent. */
+export function homeFrame() {
+  if (!S?.home || S.route.points.length || S.missionId || viewOf() || S.homeBox && (!S.baseAb || S.userMoved)) return;
+  const b = homeFit();
+  if (S.homeBox && ['w', 's', 'e', 'n'].every(k => Math.abs(b[k] - S.homeBox[k]) < 1e-9)) return;
+  S.fit = S.homeBox = b;
+  if (S.map && !S.userMoved) frameFlight(false);
+  schedule();
 }
 /** Recadre la vue quand les terrains proposés arrivent ou sont retirés (altn.js) : l'emprise du vol les prend, ou les rend ; la caméra ne bouge pas si l'utilisateur a déplacé la carte ou en mode choix / mission. */
 export function refit() {
@@ -602,6 +662,9 @@ export async function applyFlight(live = false) {
   const me = S, // ce montage : un vol lu après un remontage n'est pas posé dans le suivant (D172)
     route = await readFlight();
   if (S !== me || !route) return; // quittée pendant la lecture : rien n'est posé sur un état démonté
+  // sans vol, le terrain habituel (sa position, une fois) avant le cadrage
+  if (!route.points.length) await homePlace();
+  if (S !== me) return;
   const mode = viewMode(),
     style = styleFor();
   S.route = route;

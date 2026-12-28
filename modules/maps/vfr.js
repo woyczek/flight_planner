@@ -45,6 +45,9 @@ import {
   isCode
 } from '../../frame/lib/adnames.js';
 import {
+  HOME_TX
+} from '../../frame/lib/home_field.js'; // la phrase qui existe déjà pour les données d'un pays absentes de ce poste
+import {
   covCard,
   covTouchRead,
   covWaiting
@@ -97,6 +100,13 @@ const vfrCol = () => MapsRender.palette(!!S.theme?.dark).vfr;
  *  après 250, 500 puis 1 000 ms (chart_pages.js local, 4 essais) : 1,75 s d'attente au plus, plus ses réponses. 4 s, c'est plus du double : au-delà, un lanceur muet, pas
  *  un poste lent. */
 const CIRC_SLOT_MS = 4000;
+/** Un terrain que seule la liste livrée connaît (sa fiche lue, S.adRecs : `listed` — aucune base de son pays sur ce poste) : la fiche en dit ce que la liste sait (le
+ *  code et le nom, en tête) et, pour le reste, la phrase du terrain habituel (« Les données de {pays} ne sont pas encore sur ce poste. », l'ergonome, 24 déc. 2026) ;
+ *  '' pour un terrain de la base, ou d'un pays sans nom connu. */
+function listedLine(icao) {
+  const c = S.adRecs?.get(icao)?.listed ? S.ctx.aerodb?.reference?.preview?.(icao)?.name : null;
+  return Array.isArray(c) ? `<p data-ad-listed>${esc(tt(HOME_TX.notYet, { c: tt(c) }))}</p>` : '';
+}
 /** Le rayon d'un toucher sur un terrain : 22 px, une zone de 44 px de large (une cible de doigt), à tout zoom (SOG-0310). */
 export const TAP_R = 22;
 /** Terrain dessiné sous (x, y), à 22 px près (une cible de doigt) ; null sinon. */
@@ -593,7 +603,7 @@ function showAdCard(icao) {
   // d'attente, pas de place réservée, pas d'intertitre vide ; la feuille du téléphone ne monte pas encore (elle monte avec la section, un seul mouvement)
   if (hold) {
     // la ligne du tour de piste attend ses réponses avec le corps : peinte avant elles, elle disait « non lu » une demi-seconde puis partait (le corps remontait)
-    openData('ad', `ad:${icao}`, title, () => cardHtml(icao) + (circuitWaiting(icao) ? '' : circuitLine(icao, v)), label);
+    openData('ad', `ad:${icao}`, title, () => cardHtml(icao) + listedLine(icao) + (circuitWaiting(icao) ? '' : circuitLine(icao, v)), label);
     clearTimeout(S.adHoldT);
     S.adHoldT = setTimeout(late, hold + 20);
     return;
@@ -618,7 +628,7 @@ function showAdCard(icao) {
     slot = cl || (waitC ? '' : circuitSlotLine(icao)),
     // la place réservée ne reste que si elle a quelque chose à dire ou attend encore (une hélistation dont rien n'est lu : ni ligne, ni place)
     circ = S.circSlot === icao && (slot || waitC) ? `<div class="mp-vfr-circslot" data-circuit-slot>${slot}</div>` : cl;
-  body = cardHtml(icao) + circ + charts + cov + `<h3 class="mp-fl-h mp-vfr-h">${esc(tt(TX.vfrSub))}</h3>` + (vrpOn() || !reportPoints(icao).length ? '' :
+  body = cardHtml(icao) + listedLine(icao) + circ + charts + cov + `<h3 class="mp-fl-h mp-vfr-h">${esc(tt(TX.vfrSub))}</h3>` + (vrpOn() || !reportPoints(icao).length ? '' :
     `<p class="f-muted" data-vrp-off>${esc(tt(TX.vfrOffMap, { l: tt(TX.layerNames.vrp), c: tt(TX.layers) }))}</p>`) + body;
   openData('ad', `ad:${icao}`, title, () => body, label);
   // sur un téléphone, la feuille monte pour montrer la section, une fois par terrain épinglé (le pilote peut la redescendre)

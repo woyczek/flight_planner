@@ -404,7 +404,8 @@ export async function mount(el, ctx) {
   dataHead();
   sheetFit();
   S.tilesWait = true;
-  const wantTiles = !!(S.route.points.length || S.missionId && S.mission),
+  // sans vol, le terrain habituel connu : le fond autour de lui (l'ergonome, 24 déc. 2026)
+  const wantTiles = !!(S.route.points.length || S.missionId && S.mission || S.home),
     tiles = wantTiles ? await startTiles() : false;
   if (S !== me) return;
   S.tilesWait = false;

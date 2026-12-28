@@ -241,6 +241,55 @@ function blank() {
   S.frame = null;
   for (const k of ['awHits', 'zoneHits', 'adHits', 'navHits', 'vrpHits', 'altHits', 'windHits', 'vfrHits', 'atcHits', 'pelHits']) S[k] = [];
 }
+/** Sans vol, la carte du terrain habituel (l'ergonome, 24 déc. 2026) : le calque vidé, le fond uni s'il n'y a pas de tuiles, et ce SEUL terrain, dessiné par
+ *  le noyau comme tout terrain gardé (son symbole, son nom) et prenable (sa fiche) ; aucune donnée de la base n'est lue pour lui. */
+function homeDraw() {
+  blank();
+  mapSize();
+  const {
+    W,
+    H,
+    dpr,
+    mx,
+    my,
+    CW,
+    CH
+  } = sizeCanvas(), {
+      toC,
+      raw: toRaw,
+      shown
+    } = view(W, H), raw = S.canvas.getContext('2d'), t = S.theme, ctx = MapsRender.themed(raw, t),
+    zReal = MapsRender.zoomOf(W / Math.max(1e-6, shown.e - shown.w));
+  raw.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if ((S.plain || S.blank) && !window.MAPS_OUTLINES) loadOutlines();
+  if (!S.map || S.blank) drawPlain(ctx, shiftTo(toRaw, mx, my), CW, CH, {
+    sea: t.page,
+    land: t.bg,
+    border: t.grid
+  });
+  const got0 = MapsRender.draw(ctx, {
+    toC: shiftTo(toC, mx, my),
+    W: CW,
+    H: CH,
+    view: {
+      W,
+      H
+    },
+    frame: frameRef(W, H),
+    bbox: widen(shown, mx / W, my / H),
+    profile: S.profile,
+    data: {},
+    theme: t,
+    level,
+    detail: detailShift(),
+    runwayZoom: S.runwayZoom,
+    adName: zReal >= S.runwayZoom ? a => adTitle(a, a.icao) : null,
+    kept: keptAds([], null)
+  }) || {};
+  S.adHits = (got0.aerodromes || []).map(o => moved(o, mx, my));
+  S.toC = toC;
+  markFrame(W, H, mx, my);
+}
 /** Le dessin léger (light.js) à la vue de la carte, gardé comme image à recopier jusqu'au suivant ; les chemins refaits seulement
  *  quand les listes du dernier dessin complet ont changé (mesure à part : maps:light:paths). */
 function light() {
@@ -409,6 +458,7 @@ function keptAds(route, altn) {
     add(route.at(-1).id, route.at(-1));
   }
   if (altn) add(altn.id, altn);
+  if (!route.length && S.home) add(S.home.icao, S.home); // sans vol, le terrain habituel (homeDraw)
   if (S.vfrPin) add(S.vfrPin, S.vfrCard);
   if (S.consult?.icao) add(S.consult.icao, null);
   wantAdRecs([...codes.keys()]);
@@ -806,7 +856,8 @@ function drawAltn(ctx, toC, altn, on, named = true) {
 /** Redessine la surcouche (et le fond uni sans tuiles) ; données relues si la vue sort de celles chargées. */
 function draw() {
   if (S?.canvas && !S.route.points.length)
-    return blank(); // plus de route (« Nouveau vol ») : la carte se vide à l'instant, rien de l'ancien tracé ne reste (SOG-0194)
+    // plus de route (« Nouveau vol ») : la carte se vide à l'instant, rien de l'ancien tracé ne reste (SOG-0194) ; seul le terrain habituel reste, sans vol
+    return S.home && S.homeBox && !onMission() ? homeDraw() : blank();
   if (!S?.canvas || !S.fit) return;
   if (!S.map && S.tilesWait) return; // le fond se charge : pas d'image d'un autre cadrage avant la sienne (SPEC § 5)
   performance.mark('maps:draw:start');

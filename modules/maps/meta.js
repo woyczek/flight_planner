@@ -93,7 +93,8 @@ export const meta = {
     '../../frame/lib/airspace_entry.js?v=0', // SOG-0381 : le calcul d'entrée (avec le veilleur du cadre)
     // SOG-0821 : ce que la carte publiée d'une approche imprime (avec Carburant)
     '../../frame/lib/trail.js?v=0',
-    '../../frame/lib/adnames.js?v=0',
+    '../../frame/lib/adnames.js?v=0', '../../frame/lib/home_field.js?v=0',
+    '../../frame/lib/ad_field.js?v=0', // la phrase « pas encore sur ce poste » de la fiche d'un terrain (vfr.js)
     '../../frame/lib/time.js?v=0',
     '../../frame/lib/sheet.js?v=0', '../../frame/lib/geo.js?v=0', '../../frame/lib/icons.js?v=0',
     '../../frame/lib/wind.js?v=0', '../../frame/lib/metar.js?v=0', '../../frame/lib/weather_store.js?v=0',
