@@ -4,7 +4,7 @@
 
 > **Nicht bestätigt.** Diese Seite ist nach dem Code und nach der Art geschrieben, wie das Archiv gebaut wird: Noch kein
 > Tester ist ihr auf einem Mac oder unter Linux gefolgt. Wenn etwas von dem abweicht, was hier steht, sagen Sie uns, was
-> Sie sehen. So sagen Sie es uns: Öffnen Sie in der Suite **Einstellungen**, Gruppe **Über**, „Ein Problem melden“; startet die Suite nicht, gehen Sie auf die Seite des Projekts bei GitHub (die der Download-Seite), öffnen Sie den Reiter **Issues** und klicken Sie auf **New issue**: Dafür brauchen Sie ein GitHub-Konto.
+> Sie sehen. So sagen Sie es uns: Öffnen Sie in der Suite **Einstellungen**, Gruppe **Über**, „Ein Problem melden“; startet die Suite nicht, gehen Sie auf die Seite des Projekts bei GitHub (die der Download-Seite), öffnen Sie den Reiter **Issues** und klicken Sie auf **New issue**: Dafür brauchen Sie ein GitHub-Konto. Was Sie dort schreiben, ist öffentlich: Schreiben Sie weder ein Passwort noch einen Schlüssel noch einen Pfad Ihres persönlichen Ordners hinein.
 
 Diese Seite ist für Sie, wenn Sie die Suite aus einer `.zip`-Datei installiert haben (die Seite
 [Die Suite unter Mac oder Linux installieren](installation.mac-linux.de.md)) und eine neuere Datei erschienen ist. Sie

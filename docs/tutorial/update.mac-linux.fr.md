@@ -3,7 +3,7 @@
 *[English version](update.mac-linux.en.md) · [Deutsch](update.mac-linux.de.md) · [Español](update.mac-linux.es.md) · [Windows](update.fr.md)*
 
 > **Non confirmé.** Cette page est écrite d’après le code et la façon dont l’archive est faite : aucun testeur ne l’a
-> encore suivie sur un Mac ou sous Linux. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez. Pour nous le dire : dans la suite, ouvrez **Réglages**, groupe **À propos**, « Signaler un problème » ; si la suite ne démarre pas, allez sur la page du projet sur GitHub (celle de la page de téléchargement), ouvrez l’onglet **Issues**, puis cliquez sur **New issue** : il faut un compte GitHub pour cela.
+> encore suivie sur un Mac ou sous Linux. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez. Pour nous le dire : dans la suite, ouvrez **Réglages**, groupe **À propos**, « Signaler un problème » ; si la suite ne démarre pas, allez sur la page du projet sur GitHub (celle de la page de téléchargement), ouvrez l’onglet **Issues**, puis cliquez sur **New issue** : il faut un compte GitHub pour cela. Ce que vous écrivez là est public : n’y mettez ni mot de passe, ni clé, ni chemin de votre dossier personnel.
 
 Cette page est pour vous si vous avez installé la suite depuis un fichier `.zip` (la page
 [Installer la suite sous Mac ou Linux](installation.mac-linux.fr.md)) et qu’un fichier plus récent est sorti. Il ne vous

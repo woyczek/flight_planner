@@ -3,7 +3,7 @@
 *[Version française](update.mac-linux.fr.md) · [Deutsch](update.mac-linux.de.md) · [Español](update.mac-linux.es.md) · [Windows](update.en.md)*
 
 > **Not confirmed.** This page is written from the code and from the way the archive is made: no tester has followed it
-> yet on a Mac or on Linux. If something differs from what is written here, tell us what you see. To tell us: in the suite, open **Settings**, group **About**, “Report a problem”; if the suite does not start, go to the page of the project on GitHub (the one of the download page), open the **Issues** tab, then click **New issue**: this needs a GitHub account.
+> yet on a Mac or on Linux. If something differs from what is written here, tell us what you see. To tell us: in the suite, open **Settings**, group **About**, “Report a problem”; if the suite does not start, go to the page of the project on GitHub (the one of the download page), open the **Issues** tab, then click **New issue**: this needs a GitHub account. What you write there is public: put no password, no key and no path of your personal folder in it.
 
 This page is for you if you installed the suite from a `.zip` file (the page
 [Install the suite on Mac or Linux](installation.mac-linux.en.md)) and a newer file has come out. You need **no

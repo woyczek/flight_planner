@@ -8,7 +8,7 @@
 
 > **Non confirmé.** Les paquets ont été installés, démarrés et retirés par une machine d’essai, sur deux systèmes
 > seulement : Ubuntu 24.04 pour le `.deb`, Fedora pour le `.rpm`. Aucun testeur n’a encore suivi cette page, et personne
-> n’a encore cliqué sur une ligne du menu. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez. Pour nous le dire : dans la suite, ouvrez **Réglages**, groupe **À propos**, « Signaler un problème » ; si la suite ne démarre pas, allez sur la page du projet sur GitHub (celle de la page de téléchargement), ouvrez l’onglet **Issues**, puis cliquez sur **New issue** : il faut un compte GitHub pour cela.
+> n’a encore cliqué sur une ligne du menu. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez. Pour nous le dire : dans la suite, ouvrez **Réglages**, groupe **À propos**, « Signaler un problème » ; si la suite ne démarre pas, allez sur la page du projet sur GitHub (celle de la page de téléchargement), ouvrez l’onglet **Issues**, puis cliquez sur **New issue** : il faut un compte GitHub pour cela. Ce que vous écrivez là est public : n’y mettez ni mot de passe, ni clé, ni chemin de votre dossier personnel.
 
 Un **paquet** est un fichier que votre système sait installer lui-même, comme il installe ses propres programmes. Vous
 ne dézippez rien : vous tapez **une ligne** dans un terminal, puis la suite apparaît dans le menu de vos applications.
@@ -83,7 +83,7 @@ Puis répondez à ce que votre système demande :
 - **La liste de ce qui va être installé.** Votre système montre la suite et, s’ils manquaient, Python et Git, puis
   demande s’il continue. Acceptez.
 
-**Le paquet n’est pas signé**, et pour un fichier pris dans un dossier, votre système ne vérifie aucune signature et ne s’en plaindra sans doute pas. Une signature prouverait qui a fait le fichier ; ici, rien ne le prouve à votre place. Ne continuez que si vous avez pris le fichier à la page de téléchargement du projet.
+**Le paquet n’est pas signé**, et pour un fichier pris dans un dossier, votre système ne vérifie en général aucune signature et ne s’en plaindra sans doute pas. Une signature prouverait qui a fait le fichier ; ici, rien ne le prouve à votre place. Ne continuez que si vous avez pris le fichier à la page de téléchargement du projet.
 
 **Installez par cette ligne, pas par un double-clic sur le fichier ni par `dpkg -i`.** D’après ce que nous avons vérifié, cette ligne contrôle d’abord que
 votre système peut fournir Python 3.11 ou plus récent, et ne pose aucun fichier s’il ne le peut pas.
