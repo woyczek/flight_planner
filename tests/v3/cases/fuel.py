@@ -20283,7 +20283,7 @@ def f464(c):
          'the phrase of the hazard and its qualifier (« Turbulence forte », agreed, no scale-less figure), levels said not given, the distances, the hour of entry', what='line')
     c.ok('ZZZF ESSAI' in got[2] and 'valable' in got[2], got[2], 'the muted line: the FIR and the validity', what='muted')
     c.eq(norm(got[3]), 'Sur votre route et à votre heure.', 'the warning style with its sentence — the SIGMET of the stub gives no levels: nothing is claimed about the level (F497)', what='sentence')
-    c.ok(got[4], 'the raw text is folded', what='raw')
+    c.ok(got[4], str(got[4]), 'the raw text is folded', what='raw')
     c.ok(got[5] >= 1, str(got[5]), 'the SIGMET were read through ctx.weather.sigmet', what='read')
     c.eq(c.js("'families' in window.__sigOpts"), False, 'LFXC → LFXD touches no American aerodrome: no `families` option (the frame\'s default, isigmet alone)', what='families option')
     # the host rule: a read at most every 30 min, whatever the weather layer caches: the gesture « Lire la météo » again asks nothing more
@@ -20437,6 +20437,9 @@ def f488(c):
 def f489(c):
     _sig_stub(c, 'ok')
     _wx_hours_open(c, ahead_h=72)
+    # the flight opened WITHOUT a date leaves now: its opening asked the kept copy (inside the horizon, legitimate). What is counted starts once the date is three days away
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"early\"]')", timeout=25000, what='the neutral state once the date is written')
+    c.js('window.__sigAll = []; window.__sigCalls = 0')
     c.tap(f'{FUEL} [data-do="wx"]')
     c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"early\"]')", timeout=25000, what='the neutral state of a flight too far')
     c.wait(2500)
@@ -20584,8 +20587,11 @@ def f493(c):
       'data.read (no other host); the VATSIM limits serve only when already kept on the device and never trigger a request to VATSIM. The REAL firsAlong of the bench is '
       'used (no stub): the case needs the branch aerodb-nature3 on the line. Red before: none on the fuel side (a guard on AeroDB\'s promise)')
 def f494(c):
+    import urllib.parse
     asked = []
-    c.page.on('request', lambda r: asked.append(r.url) if re.search(r'vatsim|vatspy', r.url, re.I) and 'metar.vatsim.net' not in r.url else None)
+    # a request to a VATSIM HOST, not a file of the suite whose name says vatsim (modules/fuel/fpl_vatsim.js, served by the bench)
+    local = lambda u: (urllib.parse.urlparse(u).hostname or '') in ('127.0.0.1', 'localhost', '::1')
+    c.page.on('request', lambda r: asked.append(r.url) if re.search(r'vatsim|vatspy', r.url, re.I) and 'metar.vatsim.net' not in r.url and not local(r.url) else None)
     _sig_stub(c, 'ok')
     _wx_hours_open(c)
     c.ok(c.js('window.__hasFirs') is True, str(c.js('window.__hasFirs')), 'the base of the bench has firsAlong (aerodb-nature3)', what='firsAlong there')
@@ -21113,7 +21119,8 @@ def f484(c):
     c.until(f"!!document.querySelector('{_BR_PANEL} [data-brnav]')", timeout=6000, what='the brief opens with its navigation plan')
     c.eq(c.js(f"document.querySelector('{_BR_PANEL} [data-brnav]').open"), False, 'folded at 390', what='folded')
     c.eq(c.js(_BR_TEXT, f'{_BR_PANEL} [data-brnav] summary'), f'Voir les {n} lignes', 'the summary says how many lines', what='summary')
-    c.ok(not c.shown(f'{_BR_PANEL} [data-brnav] table'), 'the table is shown', 'the rows are not drawn while folded', what='table hidden')
+    # a closed <details> skips the rendering of its content (content-visibility) but a forced measure still gives it a box: `checkVisibility` is the question asked
+    c.eq(c.js(f"document.querySelector('{_BR_PANEL} [data-brnav] table').checkVisibility()"), False, 'the rows are not drawn while folded', what='table hidden')
     c.tap(f'{_BR_PANEL} [data-brnav] summary')
     c.until(f"document.querySelector('{_BR_PANEL} [data-brnav]').open", timeout=3000, what='the fold opens')
     c.eq(c.js(f"document.querySelectorAll('{_BR_PANEL} [data-brnav] table tr').length"), n + 1, 'the header and one row per line of the plan', what='rows')

@@ -4,7 +4,7 @@
 //
 // api = { S: () => la page, gone(s), tt, esc, fold, distTxt, ageHtml, wxCause(e) (la cause d'un échec, liste close), wxWhen(), flightClock(t0),
 //   fpNow(), briefSync() }.
-// createSigmetCtl(api) → { TX (les textes de la carte), fetch(gesture), byBrief(), render() }.
+// createSigmetCtl(api) → { TX (les textes de la carte), fetch(gesture) (lance la lecture sans l'attendre), byBrief(), render() }.
 // Ce que le contrôleur pose dans la page : S.sigmet (la lecture), S.sigFail, S.sigReading, S.sigBusy, S.sigRes (le classement gardé), S.sigFir.
 
 import * as SR from './sigmet_route.js';
@@ -168,6 +168,10 @@ export function createSigmetCtl(api) {
     if (win !== 'ok') return {
       state: win
     };
+    // une lecture en cours (l'attente des FIR puis la demande), même sans rien de lu encore : « lecture en cours », jamais « pas encore lus »
+    if (S().sigReading > 0) return {
+      state: 'reading'
+    };
     if (!A) return S().sigFail ? {
       state: 'failed',
       fail: S().sigFail
@@ -321,7 +325,9 @@ export function createSigmetCtl(api) {
   });
   return {
     TX: SR.TX,
-    fetch: sigFetch,
+    // lancée, jamais attendue par l'appelant : la météo des terrains se dessine sans attendre les FIR de la route ni les SIGMET (la carte
+    // « SIGMET » dit « lecture en cours » et se redessine seule à la fin)
+    fetch: gesture => void sigFetch(gesture).catch(e => console.warn('fuel: SIGMET read', e)),
     byBrief: sigByBrief,
     render: sigRender
   };
