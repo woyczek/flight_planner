@@ -20052,6 +20052,7 @@ def _wx_hours_open(c, ahead_h=3):
     local = c.js("(h) => { const d = new Date(Date.now() + h * 3600e3); d.setSeconds(0, 0); "
                  "return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }", ahead_h)
     c.page.fill(f'{FUEL} [data-k="wxdate"]', local)
+    c.page.locator(f'{FUEL} [data-k="wxdate"]').blur()  # a field acts on leaving it, never on a keystroke
     d = cf_doc(c, lambda d: bool(d.get('planned_at')) and len(((d.get('quote') or {}).get('legs')) or []) == 4, 'the date and the legs of the quote written')
     to_step(c, 2)
     return d['planned_at']
@@ -20365,6 +20366,7 @@ def f486(c):
     local = c.js("(h) => { const d = new Date(Date.now() + h * 3600e3); d.setSeconds(0, 0); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }", 3)
     to_step(c, 0)  # the date is in the step Flight
     c.page.fill(f'{FUEL} [data-k="wxdate"]', local)
+    c.page.locator(f'{FUEL} [data-k="wxdate"]').blur()  # a field acts on leaving it, never on a keystroke
     cf_doc(c, lambda d: bool(d.get('planned_at')), 'the date written')
     to_step(c, 2)
     c.wait(2500)
@@ -20453,6 +20455,7 @@ def f489(c):
     local = c.js("(h) => { const d = new Date(Date.now() + h * 3600e3); d.setSeconds(0, 0); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }", 2)
     to_step(c, 0)  # the date is in the step Flight
     c.page.fill(f'{FUEL} [data-k="wxdate"]', local)
+    c.page.locator(f'{FUEL} [data-k="wxdate"]').blur()  # a field acts on leaving it, never on a keystroke
     to_step(c, 2)
     c.until(f"!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"early\"]')", timeout=15000, what='back inside the horizon: the neutral state leaves')
     c.tap(f'{FUEL} [data-do="wx"]')
@@ -20462,6 +20465,7 @@ def f489(c):
     local = c.js("(h) => { const d = new Date(Date.now() + h * 3600e3); d.setSeconds(0, 0); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }", -48)
     to_step(c, 0)
     c.page.fill(f'{FUEL} [data-k="wxdate"]', local)
+    c.page.locator(f'{FUEL} [data-k="wxdate"]').blur()  # a field acts on leaving it, never on a keystroke
     to_step(c, 2)
     c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"past\"]')", timeout=15000, what='the flight passed: the neutral state')
     card = c.js(f"document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"past\"]').textContent.trim()")
