@@ -2116,6 +2116,7 @@ export const CW_STYLE = `
 [data-module="data"] details.d-wf>summary.d-srch{cursor:pointer;list-style:none;min-height:0;padding:10px 0;margin:-10px 0 -4px;flex-direction:column;align-items:flex-start;gap:4px}
 [data-module="data"] details.d-wf>summary.d-srch::before{display:none}
 [data-module="data"] details.d-wf>summary.d-srch h4{flex:none}
+[data-module="data"] details.d-wf .d-nw{white-space:nowrap}
 [data-module="data"] details.d-wf>summary .d-regbadge{border:0;background:none;padding:0}
 [data-module="data"] details.d-wf>summary.d-srch::-webkit-details-marker{display:none}
 [data-module="data"] details.d-wf>summary .d-chev{display:inline-block;flex:none;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 2px 1px 8px;vertical-align:middle}

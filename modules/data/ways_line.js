@@ -54,7 +54,12 @@ export function waysHeader(sid, o = {}) {
       note: o.note
     }),
     title = titleOf(o.regime ? esc(o.regime) : '', p, ways.auto === 'delivered'),
-    line = chev => title ? `<p class="f-muted d-regbadge"${o.regimeAttrs ? ` ${o.regimeAttrs}` : ''}>${title}${chev}</p>` : '',
+    // le chevron ne reste jamais seul à la ligne : le dernier mot du titre et lui vont ensemble
+    line = chev => {
+      if (!title) return '';
+      const cut = chev ? title.lastIndexOf(' ') + 1 : 0;
+      return `<p class="f-muted d-regbadge"${o.regimeAttrs ? ` ${o.regimeAttrs}` : ''}>${chev ? `${title.slice(0, cut)}<span class="d-nw">${title.slice(cut)}${chev}</span>` : title}</p>`;
+    },
     inner = chev => `${o.h4 || ''}${title ? line(chev) : chev}${o.rest || ''}`;
   const body = `${p.body}${o.hand || ''}`;
   if (!body) return `<div class="d-srch">${inner('')}</div>`;
