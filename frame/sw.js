@@ -59,6 +59,7 @@ const TEST_CACHE = /^sog-frame-test-v\d+$/.test(self.SOG_FRAME_CACHE) ? self.SOG
     'lib/relay_queue.js',
     'lib/sync_ask.js',
     'lib/stale_tag.js',
+    'lib/load_failed.js',
     'lib/relaunch.js',
     'lib/launcher_stop.js',
     'lib/entry_level.js',

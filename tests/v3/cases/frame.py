@@ -24609,9 +24609,10 @@ def k3256(c):
     c.eq(c.count('#evil2'), 0, 'again no markup', what='no markup 2')
     c.ok('boot rejected' in c.js("document.querySelector('[data-bootfail] pre').textContent"), '', 'the exception is in Details')
     c.ok('boot rejected' not in norm(c.text('[data-bootfail] > p:first-child')), '', 'and not in the sentence')
-    src = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
-    c.ok("page: `${location.origin}${location.pathname}${at.split('?')[0]}`" in src, 'page: …${at.split(\'?\')[0]}', 'frame/app.js (loadFailed) cuts the address at « ? » too')
-    c.ok(re.search(r'boot\(\)\.then\([^\n]*window\.sogBootFailed', src) is not None, 'boot().then(…, e => window.sogBootFailed?.(e))', 'frame/app.js hands a rejected start to the card')
+    src = (ROOT / 'frame' / 'lib' / 'load_failed.js').read_text(encoding='utf-8')   # loadFailed moved out of frame/app.js (28 Dec 2026)
+    app = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
+    c.ok("page: `${location.origin}${location.pathname}${at.split('?')[0]}`" in src, 'page: …${at.split(\'?\')[0]}', 'frame/lib/load_failed.js (loadFailed) cuts the address at « ? » too')
+    c.ok(re.search(r'boot\(\)\.then\([^\n]*window\.sogBootFailed', app) is not None, 'boot().then(…, e => window.sogBootFailed?.(e))', 'frame/app.js hands a rejected start to the card')
     c.errors[:] = []
 
 
