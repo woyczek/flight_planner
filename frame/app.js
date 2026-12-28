@@ -1207,7 +1207,10 @@
       notesClear();
       nextNote();
     };
-    n.querySelector('[data-x]').onclick = drop;
+    n.querySelector('[data-x]').onclick = () => {
+      drop();
+      o.onCross?.(); // la croix est un REFUS (l'offre d'un pays : need_offer.js) ; l'action et l'effacement seul n'en sont pas
+    };
     if (o.action) n.querySelector('[data-act]').onclick = () => {
       drop();
       o.action.run();
@@ -5084,10 +5087,16 @@
   // ce dont le vol a BESOIN (frame/lib/need_flight.js, K3071 ; la règle de l'utilisateur du 23 déc. : « un pays se lit dès qu'un vol en a besoin ») : chaque lecture du vol courant va à la veille, qui appelle UNE fois
   // `aerodb.reference.need` puis `take` quand ce que le vol demande a CHANGÉ ; jamais à la touche, jamais pour l'exemple, rien sans les deux fonctions (le détail : need_flight.js, needFeeder)
   let needF = null;
-  const needFeed = f => (needF ||= import(new URL('frame/lib/need_flight.js?v=0', ROOT).href).then(NF => NF.needFeeder({
+  // le montage (frame/lib/need_kit.js) : la veille, la phrase de ce qui part (need_say.js : « se téléchargent », l'échec en note), l'offre d'un pays entier (need_offer.js) ; au démarrage, seulement ce qu'un vol saisi attend encore et qui n'a pas échoué ; un poste sans lanceur, occupé ou plafonné ne dit rien
+  const needFeed = f => (needF ||= import(new URL('frame/lib/need_kit.js?v=0', ROOT).href).then(K => K.needKit({
     aerodb: () => aerodb,
-    root: ROOT
-  }), () => null)).then(feed => feed?.(f, identity.home));
+    root: ROOT,
+    t,
+    notify,
+    dismissNote,
+    lang,
+    store: own
+  }), () => null)).then(kit => kit?.feed(f, identity.home));
   /** Vol démarré (started non nul), il y a moins de 24 h. */
   const flying = f => !!f?.started?.at && Date.now() - Date.parse(f.started.at) < LIVE_MAX_AGE;
   /** Suit le vol courant du trigramme (rebranché quand l'identité change). */

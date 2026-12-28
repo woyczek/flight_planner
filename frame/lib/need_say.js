@@ -1,0 +1,88 @@
+// V3 frame — ce que la veille d'un vol DIT de ce qu'elle a demandé (le lot « le périmètre du vol donne le type de téléchargement », 28 déc. 2026 ; le cahier de l'ergonome, points 3 à 5).
+// `needSay({ aerodb, t, notify, dismissNote, root, memory })` → `said({ need, taken })` : la fonction que `runNeed` (need_flight.js) appelle APRÈS `take`, avec ce que `need` a décidé et ce que `take` a rendu.
+//   · un pays qui PART (`taken.started`) : une note flottante « Les données de {pays} se téléchargent, puis se préparent en fond, sans compte. » : la phrase du terrain habituel, LUE à sa source
+//     (frame/lib/home_field.js, HOME_TX.building), jamais recopiée ; le téléchargement a de plus sa ligne dans les travaux (le lanceur) ;
+//   · un échec (`taken.skipped`, motif `failed`) : la phrase du terrain habituel quand la demande n'est pas partie, « La préparation des données de {pays} n'a pas démarré. » (HOME_TX.notStarted, lue à sa source : sans
+//     cause, sans texte du lanceur) en note d'alerte, avec « Réessayer » (HOME_TX.retry) : le geste du pilote REJOUE exactement les besoins qui ont échoué (need_memory.js les garde avec l'échec), rien de plus : un échec
+//     n'élargit jamais le périmètre ;
+//   · tout le reste (un poste occupé, un plafond, un refus d'office, pas de lanceur sur cet appareil, déjà demandé) : RIEN, et jamais un refus : aucun geste du pilote n'est refusé, le calcul de la route part
+//     avec ce qui est là, et l'écran dit déjà « pas encore sur ce poste » là où il le disait.
+// Le pays est nommé par `aerodb.zoneNames(zone)` (les quatre noms) ; une note par pays (la clé la remplace), jamais deux pour le même.
+// Aucun minuteur, aucune écriture de la page ; le texte est résolu par `t` au moment de la note, dans la langue de l'appareil.
+import {
+  failedNeeds,
+  failedZones,
+  settle,
+  zoneOfNeed,
+  zonesOf
+} from './need_memory.js?v=0';
+
+export function needSay({
+  aerodb,
+  t,
+  notify,
+  dismissNote,
+  root,
+  memory
+} = {}) {
+  const names = zone => {
+    const n = aerodb()?.zoneNames?.(zone);
+    return Array.isArray(n) && n.length ? n : [String(zone).toUpperCase()];
+  };
+  let tx = null; // HOME_TX, lu une fois à sa source
+  const words = () => (tx ||= import(new URL('frame/lib/home_field.js', root).href).then(H => H.HOME_TX, () => null));
+  const zoneOf = c => aerodb()?.reference?.preview?.(c)?.zone;
+  const say = (H, zone, text, kind, key, action) => notify(t(text, {
+    c: t(names(zone)),
+    s: ''
+  }), kind, {
+    key,
+    ...(action ? {
+      action
+    } : {})
+  });
+  async function said({
+    taken
+  } = {}) {
+    if (!taken || typeof taken !== 'object') return;
+    const H = await words();
+    if (!H) return;
+    for (const zone of zonesOf(taken.started)) {
+      dismissNote?.(`need-failed-${zone}`);
+      say(H, zone, H.building, 'info', `need-building-${zone}`);
+    }
+    // un échec : par pays, la phrase « n'a pas démarré » ; « Réessayer » seulement quand les besoins qui ont échoué sont gardés
+    const kept = (await memory?.read())?.failed?.needs ?? [];
+    for (const zone of failedZones(taken, zoneOf)) {
+      const mine = kept.filter(x => zoneOfNeed(x, zoneOf) === zone);
+      say(H, zone, H.notStarted, 'warn', `need-failed-${zone}`, mine.length && typeof aerodb()?.reference?.take === 'function' ? {
+        label: t(H.retry),
+        run: () => retry(H, zone)
+      } : null);
+    }
+  }
+  // le geste du pilote : exactement ce qui a échoué dans ce pays (les mêmes besoins, la même demande), rien de plus ; il dit toujours ce qui s'est passé
+  async function retry(H, zone) {
+    const doc = await memory.read(),
+      key = doc.failed?.key ?? '',
+      mine = (doc.failed?.needs ?? []).filter(x => zoneOfNeed(x, zoneOf) === zone);
+    if (!mine.length) return;
+    const taken = await Promise.resolve(aerodb()?.reference?.take?.(mine)).catch(() => null);
+    if (taken) await settle(memory, key, mine, taken, zoneOf);
+    if (taken && zonesOf(taken.started).includes(zone)) return said({
+      taken
+    });
+    if (taken && failedNeeds(mine, taken, zoneOf).length) return said({
+      taken
+    });
+    // pas partie, sans échec (le poste est occupé, un plafond) : elle le dit, sans bouton (le besoin n'est plus tenu : il repart avec le prochain démarrage)
+    const waits = taken && (taken.waiting?.length || (Array.isArray(taken.skipped) ? taken.skipped : []).some(s => ['busy', 'auto-limit',
+      'auto-refused'
+    ].includes(s?.why)));
+    say(H, zone, waits ? H.waiting : H.notStarted, waits ? 'info' : 'warn', `need-failed-${zone}`, taken ? null : {
+      label: t(H.retry),
+      run: () => retry(H, zone)
+    });
+  }
+  return said;
+}

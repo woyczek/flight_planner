@@ -25785,6 +25785,9 @@ def k3053(c):
       m.w.feed(fl('LFBO', 'LFBD')); await m.settle(); out.ex2 = m.calls.slice();
       m = mk(true); m.w.feed(fl('LFXC', 'LFXD')); await m.settle(); m.w.feed(fl('LFXC', 'LFXD')); await m.settle(); out.fail = m.calls.length;
       const z = W.createNeedWatch({}); z.feed(fl('LFXC', 'LFXD')); out.none = true;
+      // deux demandes ne se chevauchent jamais : chacune attend la fin de la précédente
+      let live = 0, max = 0, done = 0; const ws = W.createNeedWatch({ run: async () => { live++; max = Math.max(max, live); await new Promise(r => setTimeout(r, 30)); live--; done++ } });
+      ws.feed(fl('LFXC', 'LFXD')); ws.feed(fl('LFXC', 'LFXZ')); ws.feed(fl('LFXC', 'LFXY')); await new Promise(r => setTimeout(r, 200)); out.serial = [max, done];
       return out }""")
     c.eq(r['icaos'], [['LFXC', 'LFXD'], ['LFXC', 'LFXD', 'EBXA'], ['LFXC', 'LFXD'], ['LFXD'], [], [], []], 'flightIcaos: capitals, trimmed, four letters, no duplicate, in the order departure, arrival, alternate', what='flightIcaos')
     c.eq(r['noTimer'], True, 'the watch exports no delay (no timer: a rest delay is not a conformity)', what='no timer')
@@ -25793,6 +25796,7 @@ def k3053(c):
     c.eq([r['ex1'], r['ex2']], [0, [['LFBO', 'LFBD']]], 'the example flight builds nothing; without the mark it is an ordinary flight', what='example')
     c.eq(r['fail'], 1, 'a failing run is swallowed and not repeated on the same key', what='failing run')
     c.eq(r['none'], True, 'no run function: nothing happens', what='no run')
+    c.eq(r['serial'], [1, 3], 'three keys in a row: three requests, never two at the same time', what='one at a time')
     c.check_errors()
 
 
@@ -25823,7 +25827,7 @@ def k3071(c):
       out.key = [same.map(x => NF.needKeyOf(x) === k0), diff.map(x => NF.needKeyOf(x) !== k0), NF.needKeyOf({ route: {} }), NF.needKeyOf(null), NF.needKeyOf({ home: 'LFXC' }) !== '', NF.needKeyOf({ home: 'LFXC' }) !== NF.needKeyOf({ home: 'LFXD' })];
       // need then take, once
       const wait = ms => new Promise(r => setTimeout(r, ms)), log = { need: [], take: [] };
-      const aerodb = (needs, take) => ({ reference: { need: async v => { log.need.push(v); if (needs === 'throw') throw new Error('x'); return { ok: true, needs }; }, take: take || (async n => { log.take.push(n); return { started: 1 }; }) } });
+      const aerodb = (needs, take) => ({ reference: { need: async v => { log.need.push(v); if (needs === 'throw') throw new Error('x'); return { ok: true, needs: typeof needs === 'function' ? needs(v) : needs }; }, take: take || (async n => { log.take.push(n); return { started: 1 }; }) } });
       const needs = [{ zone: 'fr', layer: 'spaces' }];
       const res = await NF.runNeed({ aerodb: aerodb(needs), flight: f, levelBand });
       out.run = { res, need: log.need.length, take: log.take.slice(), flight: log.need[0] && { dep: log.need[0].dep, rules: log.need[0].rules, band: log.need[0].band, example: log.need[0].example, keys: Object.keys(log.need[0]).sort() } };
@@ -25843,7 +25847,7 @@ def k3071(c):
       out.watch = calls;
       // the feeder (the frame's wiring): the flight and the usual aerodrome; the example keeps only the usual aerodrome
       log.need.length = 0; log.take.length = 0;
-      const feed = NF.needFeeder({ aerodb: () => aerodb(needs), root: location.origin + '/' });
+      const feed = NF.needFeeder({ aerodb: () => aerodb(v => [...new Set([v.home, v.dep, v.arr].filter(Boolean))].map(icao => ({ icao, layer: 'procedures' }))), root: location.origin + '/' });
       feed(null, 'LFXC'); await wait(60); const afterHome = [log.need.length, log.need[0]?.home, log.need[0]?.dep];
       feed(null, 'LFXC'); feed({ example: true, route: { dep: 'LFRN', arr: 'LFML' } }, 'LFXC'); await wait(60); const afterExample = log.need.length;
       feed({ route: { dep: 'LFRS', arr: 'LFML' } }, 'LFXC'); await wait(60); const afterFlight = [log.need.length, log.need.at(-1)?.home, log.need.at(-1)?.dep];
@@ -25875,6 +25879,258 @@ def k3071(c):
     i = src.index('const needFeed')
     block = src[i: src.index('/** Vol démarré', i)] + c.js("fetch('/frame/lib/need_flight.js').then(r => r.text())")
     c.ok(not re.search(r'setTimeout|setInterval|MutationObserver|requestAnimationFrame', block) and 'needFeed(cur)' in src and 'identity.home' in src[i: src.index('/** Vol démarré', i)], block[:200], 'the frame feeds the watch at each read of the flight, with the usual aerodrome of the identity, and the wiring has no timer, no observer', what='wiring')
+    c.check_errors()
+
+
+@case('K3074', 'What the watch of a flight SAYS of what it asked (frame/lib/need_say.js): a country that starts says « the data of {c} is downloading, then gets prepared in the background, with no account » with the sentence of the usual aerodrome read at its source (home_field.js), in four languages; a failure is a warning with the launcher cause of the closed list, never a text of the launcher; a busy station, a ceiling, a refusal, no launcher, an already-asked country say NOTHING and nothing is refused; one note per country', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'data'),
+      rule="The ergonomist (28 Dec 2026, the scope of the flight gives the download, points 3 to 5): every download is seen, with the sentence that already exists (« Les données de {c} se téléchargent{s}, puis se préparent en fond, sans compte. », frame/lib/home_field.js), read at its source, no new word for this point; a download that fails goes to the floating note with the cause of the launcher from its closed list, never mute; a device without the launcher is asked nothing and the screen says what it already says; the pilot is never refused. Countries invented (xa, xb).")
+def k3074(c):
+    c.open('hello')
+    r = c.js("""async () => {
+      const [S, H, M] = await Promise.all([import('/frame/lib/need_say.js'), import('/frame/lib/home_field.js'), import('/frame/lib/need_memory.js')]), out = { langs: [] };
+      const NAMES = { xa: ['Xlande', 'Xland', 'Xlandia', 'Xlandia-es'], xb: ['Ylande', 'Yland', 'Ylandia', 'Ylandia-es'] };
+      for (let i = 0; i < 4; i++) {
+        const t = (row, v) => String(Array.isArray(row) ? row[i] ?? row[0] : row).replace(/\\{(\\w+)\\}/g, (_, k) => v?.[k] ?? ''), notes = [], gone = [], takes = [];
+        let answer = null, doc = null; const store = { get: async () => doc, put: async d => { doc = JSON.parse(JSON.stringify(d)) } };
+        const memory = M.needMemory(store);
+        const mk = () => S.needSay({ aerodb: () => ({ zoneNames: z => NAMES[z], reference: { preview: ic => ic === 'LFXC' ? { zone: 'xa' } : null, take: async n => { takes.push(n); if (answer === 'throw') throw new Error('x'); return answer } } }), t,
+          notify: (text, kind, o) => notes.push({ text, kind, key: o?.key, action: o?.action }), dismissNote: k => gone.push(k), root: location.origin + '/', memory });
+        const say = mk(), run = async taken => { notes.length = 0; await say({ need: {}, taken }); return notes.map(n => [n.kind, n.key]) };
+        const o = { i }, HX = H.HOME_TX, X = NAMES.xa[i], Y = NAMES.xb[i];
+        o.started = await run({ started: ['xa'], waiting: [], skipped: [], left: [] }); o.startedText = notes[0]?.text;
+        o.expectStarted = HX.building[i].replace('{c}', X).replace('{s}', '');
+        gone.length = 0; o.layers = await run({ started: [{ zone: 'xa', layer: 'spaces' }, { zone: 'xa', layer: 'airways' }, { zone: 'xb', layer: 'spaces' }] });
+        o.dismissed = gone.slice(); gone.length = 0;
+        // a failure: the sentence « n'a pas démarré » of the usual aerodrome (home_field.js), no cause, no text of the launcher; the button only when the needs that failed are kept
+        o.failNoKeep = await run({ skipped: [{ zone: 'xa', layer: 'spaces', why: 'failed', code: 'network' }] }); o.noButton = notes[0]?.action === undefined;
+        await memory.fail('k', [{ zone: 'xa', layer: 'spaces' }, { zone: 'xa', layer: 'airways' }, { icao: 'LFXC', layer: 'procedures' }, { zone: 'xb', layer: 'spaces' }]);
+        o.fail = await run({ skipped: [{ zone: 'xa', layer: 'spaces', why: 'failed', code: 'EVIL <b>x</b>', message: 'Traceback boom' }] });
+        o.failText = notes[0]?.text; o.expectFail = HX.notStarted[i].replace('{c}', X); o.label = [notes[0]?.action?.label, HX.retry[i]];
+        o.failByAerodrome = await run({ skipped: [{ icao: 'LFXC', why: 'failed' }] }); o.failByAerodromeText = notes[0]?.text;
+        // « Réessayer » replays EXACTLY what failed in that country (the same needs), nothing more
+        const retry = async ans => { notes.length = 0; await say({ taken: { skipped: [{ zone: 'xa', why: 'failed' }] } }); const act = notes[0].action; answer = ans; takes.length = 0; notes.length = 0; await act.run(); return [takes.map(n => n.map(x => (x.zone || x.icao) + '/' + x.layer)), notes.map(n => [n.kind, n.key, !!n.action]), notes[0]?.text] };
+        const ids = async () => ((await memory.read()).failed?.needs ?? []).map(x => (x.zone || x.icao) + '/' + x.layer).sort();
+        o.before = await ids();
+        o.rNull = await retry(null); o.afterNull = await ids();
+        o.rBusy = await retry({ started: [], waiting: [], skipped: [{ zone: 'xa', layer: 'spaces', why: 'busy' }] }); o.afterBusy = await ids();
+        await memory.fail('k', [{ zone: 'xa', layer: 'spaces' }, { zone: 'xa', layer: 'airways' }, { icao: 'LFXC', layer: 'procedures' }]);
+        o.rFailAgain = await retry({ started: [], waiting: [], skipped: [{ zone: 'xa', layer: 'airways', why: 'failed' }] }); o.afterFailAgain = await ids();
+        o.rThrow = await retry('throw'); o.afterThrow = await ids();
+        o.rOk = await retry({ started: ['xa'], waiting: [], skipped: [] }); o.afterOk = await ids();
+        o.silent = [];
+        for (const why of ['busy', 'auto-limit', 'auto-refused', 'launcher', 'tried', 'already', 'unknown'])
+          o.silent.push(await run({ started: [], waiting: [{ zone: 'xa', layer: 'spaces' }], skipped: [{ zone: 'xa', layer: 'spaces', why }, { icao: 'LFXC', why }], left: [] }));
+        o.junk = [await run(null), await run({ started: 1 }), await run({ started: ['../x', 'XA', 7, null, {}] }), await run({ skipped: 'x' }), await run({ skipped: [null, { why: 'failed' }, { zone: '../x', why: 'failed' }] })];
+        out.langs.push(o);
+      }
+      return out }""")
+    for o in r['langs']:
+        i = o['i']
+        c.eq([o['started'], o['startedText']], [[['info', 'need-building-xa']], o['expectStarted']], f"[{i}] a country that starts: one information note, the sentence of the usual aerodrome (home_field.js), the name of the country", what=f'started {i}')
+        c.eq([o['layers'], o['dismissed']], [[['info', 'need-building-xa'], ['info', 'need-building-xb']], ['need-failed-xa', 'need-failed-xb']], f"[{i}] two layers of one country: ONE note for it; a country that starts takes back its old failure note", what=f'one note {i}')
+        c.eq([o['failNoKeep'], o['noButton']], [[['warn', 'need-failed-xa']], True], f"[{i}] a failure whose needs are not kept: the warning, no button (nothing to replay)", what=f'no keep {i}')
+        c.eq([o['fail'], o['failText'], o['label'][0] == o['label'][1]], [[['warn', 'need-failed-xa']], o['expectFail'], True], f"[{i}] a failure: the sentence « n'a pas démarré » of the usual aerodrome, in the language, never the code, the message or the text of the launcher; « Réessayer » read from home_field.js", what=f'failed {i}')
+        c.eq([o['failByAerodrome'], o['failByAerodromeText']], [[['warn', 'need-failed-xa']], o['expectFail']], f"[{i}] a failure told by an aerodrome: the country of its code", what=f'by aerodrome {i}')
+        c.eq(o['before'], ['LFXC/procedures', 'xa/airways', 'xa/spaces', 'xb/spaces'], f"[{i}] the needs that failed are kept with the failure", what=f'kept {i}')
+        c.eq([o['rNull'][0], o['rNull'][1], o['afterNull']], [[['xa/spaces', 'xa/airways', 'LFXC/procedures']], [['warn', 'need-failed-xa', True]], o['before']], f"[{i}] « Réessayer » replays exactly what failed in that country (not xb, nothing more); the launcher does not answer: said again with the button, nothing changed", what=f'retry null {i}')
+        c.eq([o['rBusy'][0], o['rBusy'][1], o['afterBusy']], [[['xa/spaces', 'xa/airways', 'LFXC/procedures']], [['info', 'need-failed-xa', False]], ['xb/spaces']], f"[{i}] the station is busy: it says so (the waiting sentence), no button, the needs are no longer held (they start again with the next start)", what=f'retry busy {i}')
+        c.eq([o['rFailAgain'][0], o['rFailAgain'][1], o['afterFailAgain']], [[['xa/spaces', 'xa/airways', 'LFXC/procedures']], [['warn', 'need-failed-xa', True]], ['xa/airways', 'xb/spaces']], f"[{i}] failed again on ONE slice: only that one stays held, the others are freed; the note has its button", what=f'retry again {i}')
+        c.eq([o['rThrow'][0], o['rThrow'][1], o['afterThrow']], [[['xa/airways']], [['warn', 'need-failed-xa', True]], ['xa/airways', 'xb/spaces']], f"[{i}] the second gesture replays ONLY the slice that failed (xa/airways); a launcher that throws: said again, nothing changed", what=f'retry slice {i}')
+        c.eq([o['rOk'][0], o['rOk'][1], o['afterOk']], [[['xa/airways']], [['info', 'need-building-xa', False]], ['xb/spaces']], f"[{i}] it starts: the download is said, the need is freed, the other country is untouched", what=f'retry ok {i}')
+        c.eq(o['silent'], [[]] * 7, f"[{i}] busy, ceiling, refusal, no launcher, already asked, already here, unknown: NOTHING is said, nothing is refused", what=f'silent {i}')
+        c.eq(o['junk'], [[]] * 5, f"[{i}] no taken, a number, bad zones, bad skipped: nothing, no exception", what=f'junk {i}')
+    c.check_errors()
+
+
+NEED_PROBE = """(() => { let v; window.__need = { need: [], take: [], offer: [], add: [] };
+  localStorage.getItem('__needMode') || localStorage.setItem('__needMode', 'launcher');
+  const mode = () => localStorage.getItem('__needMode'), names = ['Xlande', 'Xland', 'Xlandia', 'Xlandia-es'], id = x => (x.zone || '') + '|' + x.layer + '|' + (x.icao || '');
+  const built = () => JSON.parse(localStorage.getItem('__built') || '[]');
+  // the layers a letter of box 8 asks (the closed table of AeroDB, reduced): I airways, V ground_vfr, Y both of IFR and fra-rad, Z all; `need` lists only what is not built yet
+  const LAYERS = { I: ['airways'], V: ['ground_vfr'], Y: ['airways', 'fra-rad'], Z: ['airways', 'ground_vfr', 'fra-rad'] };
+  const wrap = A => ({ ...A, create: (...a) => { const api = A.create(...a), R = api.reference; if (!R) return api;
+    return { ...api, zoneNames: z => z === 'xa' ? names : api.zoneNames(z), reference: { ...R,
+      preview: c => /^LF/.test(c) ? { zone: 'xa', name: names, can: true } : R.preview(c),
+      need: async f => { window.__need.need.push(f);
+        const all = [{ zone: 'xa', layer: 'spaces' }, ...(LAYERS[f.rules] || ['airways']).map(layer => ({ zone: 'xa', layer })), ...[...new Set([f.dep, f.arr, ...(f.altn || [])].filter(Boolean))].map(icao => ({ icao, layer: 'procedures' }))];
+        return { ok: true, needs: all.filter(x => !built().includes(id(x))) } },
+      take: async n => { window.__need.take.push(n); const m = mode(), skipped = [], ok = [];
+        for (const x of n) { if (m === 'busy') skipped.push({ zone: 'xa', layer: x.layer, why: 'busy' }); else if (m === 'launcher') skipped.push({ zone: 'xa', layer: x.layer, why: 'launcher' });
+          else if (m === 'partial' && x.layer === 'fra-rad') skipped.push({ zone: 'xa', layer: x.layer, why: 'failed', code: 'network' }); else ok.push(x) }
+        localStorage.setItem('__built', JSON.stringify([...built(), ...ok.map(id)]));
+        return { started: ok.length ? ['xa'] : [], waiting: [], left: [], skipped } },
+      add: async c => { window.__need.add.push(c); return { state: 'started' } },
+      offer: async f => { window.__need.offer.push(f.map(x => x.dep + '-' + x.arr)); return { ok: true, offer: false, why: 'few' } } } } } });
+  Object.defineProperty(window, 'AeroDB', { configurable: true, get: () => v, set: A => { v = wrap(A) } }) })()"""
+
+
+@case('K3259', 'The scope of the flight gives the download, as wired in the frame (29 Dec 2026): at the start ONLY what a flight already entered still waits for (one `need`, one `take`), NOTHING when the Map or Fuel opens, nor for a route recomputed a little (`need` is asked again, locally, `take` only for what it answers that was not already asked), nor for a position; ONE `take` for the new needs only when the flight changes; the download is SEEN; a download that FAILED is not replayed at the next start for the same flight (a change of the flight frees it; the « Réessayer » of the note replays exactly the slice that failed) while a need left waiting (the station busy: never started) starts again; no launcher: nothing is said, nothing is kept; the flights served are kept on the device, 20 at most', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'data'),
+      rule="The user (24 Dec 2026, through the ergonomist): « le périmètre du vol donne le type de téléchargement » ; « Jamais rien « pendant la frappe » !!! En sortant du champ. » ; « Cette donnée est très chère. on limite au maximum les impacts sur les serveurs upstream. Bloquant. ». The ergonomist (29 Dec): at the start, only what an entered flight still waits for and has not failed; a take that failed (refusal of the site, 429, source down) waits for a change of the flight or the pilot's gesture on the failure note; never when a screen opens, never on a clock, never at a key. The aerodb of the case is a probe (need, take, add and offer recorded, a country invented: xa); no real network.")
+def k3259(c):
+    c.context.add_init_script(NEED_PROBE)
+    c.open('hello', flight=True)
+    c.wait(1800)
+    P = lambda: c.js("() => ({ need: window.__need.need.length, take: window.__need.take.length, offer: window.__need.offer.length, add: window.__need.add.length })")
+    takes = lambda: c.js("() => window.__need.take.map(n => n.map(x => (x.zone || x.icao) + '/' + x.layer))")
+    mode = lambda m: c.js("m => localStorage.setItem('__needMode', m)", m)
+    doc = lambda: c.doc('device/need_offer.json') or {}
+    failed = lambda: sorted(((doc().get('failed') or {}).get('needs') and [(x.get('zone') or x.get('icao')) + '/' + x['layer'] for x in doc()['failed']['needs']]) or [])
+    def put(body):
+        c.js("""async () => { const a = FrameData.adapter({ id: 'k3259', reads: ['pilot/'], writes: [{ prefix: 'pilot/', policy: 'document' }] }), p = 'pilot/ABC/current_flight.json', f = await a.get(p);
+          await a.put(p, { ...f, ...(""" + body + """) }); return true }""")
+    def reload():
+        c.page.reload()
+        c.wait(2500)
+    ROUTE = lambda extra: "{ route: { ...f.route, dep: 'LFXC', arr: 'LFXD', altn: [], " + extra + " } }"
+    # 0. no launcher (the page asks the probe, which answers « launcher »): nothing is said, nothing is kept, no refusal
+    put(ROUTE("rules: 'I'"))
+    c.until("window.__need.take.length >= 1", timeout=6000, what='the request without launcher')
+    c.wait(600)
+    mine = lambda: [n for n in c.notes() if 'Xlande' in n]
+    c.eq([mine(), doc().get('failed')], [[], None], 'no launcher: NOTHING is said (no « se téléchargent » beside « version en ligne »), nothing is kept as a failure', what='no launcher')
+    # 1. the station is busy: silent; at the NEXT START the need that never started is asked again
+    mode('busy')
+    reload()
+    c.eq([P()['take'], mine(), failed()], [1, [], []], 'busy at the start: the need that never started is asked again at the next start, in silence, and is not a failure', what='busy start')
+    # 2. the start with the station free: what a flight already entered still waits for is asked ONCE and SEEN
+    mode('ok')
+    reload()
+    c.eq(takes(), [['xa/spaces', 'xa/airways', 'LFXC/procedures', 'LFXD/procedures']], 'at the start, a flight entered: ONE take for what it still waits for (the country, its airways, the procedures of the two aerodromes of the flight)', what='start')
+    c.ok(any('Xlande' in n and 'télécharg' in n for n in c.notes()), c.notes(), 'the download is seen: the sentence of the usual aerodrome with the name of the country', what='seen')
+    base = P()
+    for target in ('maps', 'fuel', 'maps'):
+        c.js("t => { location.hash = '#' + t }", target)
+        c.wait(1200)
+    c.eq(P()['take'], base['take'], 'opening the Map and Fuel asks nothing', what='open screens')
+    # a position, then a route recomputed by a page (the points move by more than any tolerance): `need` is asked again (local), `take` is NOT: it answers nothing new
+    put("{ progress: { actual: { lat: 47.2, lon: -1.5, at: new Date().toISOString() } } }")
+    c.wait(700)
+    n0 = P()
+    c.eq([n0['need'], n0['take']], [base['need'], base['take']], 'a position written on the flight: nothing is asked, not even `need`', what='position')
+    put("{ route: { ...f.route, points: [{ id: 'A', lat: 47.0, lon: -1.0 }, { id: 'B', lat: 48.0, lon: 0.0 }] } }")
+    c.wait(900)
+    put("{ route: { ...f.route, points: [{ id: 'A', lat: 47.4, lon: -1.2 }, { id: 'B', lat: 48.9, lon: 0.4 }] } }")
+    c.wait(900)
+    n1 = P()
+    c.eq([n1['need'] > n0['need'], n1['take']], [True, base['take']], 'a route recomputed (the points move by more than a degree): `need` is asked again (local, free), `take` is NOT asked: the answer holds nothing that was not already asked', what='recompute')
+    # 3. a new need (the letter V asks the VFR ground): ONE take with ONLY the new one
+    put("{ route: { ...f.route, rules: 'V' } }")
+    c.until("window.__need.take.length === " + str(base['take'] + 1), timeout=6000, what='the new need')
+    c.eq(takes()[-1], ['xa/ground_vfr'], 'the letter changes: ONE take, with only the need that was not asked (the VFR ground)', what='new need only')
+    # 4. the same aerodromes the other way round: a second flight for the offer, nothing to download
+    put("{ route: { ...f.route, dep: 'LFXD', arr: 'LFXC' } }")
+    c.wait(900)
+    c.eq([P()['take'], P()['offer'] >= 1, c.js("() => window.__need.offer.at(-1)")], [base['take'] + 1, True, ['LFRS-LFML', 'LFXC-LFXD', 'LFXD-LFXC']], 'the other way round: no download; the offer sees the flights SERVED (the one of the fixture, then the two of the case), one per key', what='offer list')
+    # 5. a failure on ONE slice (the free route): the note says it, the slice is kept with the failure
+    mode('partial')
+    put("{ route: { ...f.route, rules: 'Y' } }")
+    c.until("window.__need.take.length === " + str(base['take'] + 2), timeout=6000, what='the failing request')
+    c.wait(900)
+    c.eq([takes()[-1], failed()], [['xa/fra-rad'], ['xa/fra-rad']], 'the free route fails: only that slice was asked and only it is kept', what='failure kept')
+    c.ok(any('Xlande' in n and 'pas démarré' in n for n in c.notes()), c.notes(), 'the failure is said with the sentence of the usual aerodrome (« n’a pas démarré »), no cause', what='failure note')
+    # 6. the next start, the same flight: `need` is read, the failure is NOT replayed
+    reload()
+    c.eq([P()['take'], P()['need'] >= 1, P()['offer'], any('Xlande' in n and 'pas démarré' in n for n in c.notes())], [0, True, 0, True], 'the next start, same flight: nothing is asked (the download that failed is not replayed: the publishers are not hammered), the offer has nothing new; the failure note comes back ONCE with its button, so the pilot knows why nothing starts', what='restart after failure')
+    # 7. « Réessayer »: exactly the slice that failed, nothing more
+    mode('ok')
+    c.js("() => { const b = [...document.querySelectorAll('#fNotes .f-note [data-act]')].at(-1); b && b.click() }")
+    c.until("window.__need.take.length === 1", timeout=4000, what='the gesture')
+    c.wait(700)
+    c.eq([takes(), failed(), P()['add']], [[['xa/fra-rad']], [], 0], '« Réessayer » replays exactly the slice that failed (the same take, no more, no whole country, no `add`) and frees it', what='retry')
+    # 8. a change of the flight frees a failure: a new session, the slice fails again, then the flight changes
+    mode('partial')
+    c.js("() => localStorage.setItem('__built', '[]')")
+    reload()
+    c.eq([takes(), failed()], [[['xa/spaces', 'xa/airways', 'xa/fra-rad', 'LFXD/procedures', 'LFXC/procedures']], ['xa/fra-rad']], 'a new session, nothing built, the free route fails again: kept', what='failed again')
+    mode('ok')
+    put("{ route: { ...f.route, dep: 'LFXC', arr: 'LFXD', rules: 'I' } }")
+    c.wait(900)
+    c.eq(P()['take'], 1, 'the letter changes: what the flight asks no longer holds the free route: nothing more is asked', what='other needs')
+    put("{ route: { ...f.route, dep: 'LFXC', arr: 'LFXD', rules: 'Y' } }")
+    c.until("window.__need.take.length === 2", timeout=6000, what='the request after a change of the flight')
+    c.eq([takes()[-1], failed()], [['xa/fra-rad'], []], 'the flight asks it again (another key frees the failure): asked once, and no longer a failure', what='freed by a change')
+    c.check_errors()
+
+
+@case('K3078', 'The offer of the whole data of a country (frame/lib/need_offer.js, frame/lib/need_memory.js): the list is the flights SERVED by the watch (a flight per key departure-arrival-day, twenty at most, the oldest goes out), kept on the device with the refusals and nothing else; a list that changes asks `reference.offer`; ONE note per country and per session with the sentence of AeroDB (the real one) and the button « Télécharger » (read at its source); the cross is a REFUSAL kept for that country; the button takes the country with `take([icao])` and says it; no sentence, a bad answer or a throw: no note; the cross of a floating note calls `onCross`, the button and the fade do not', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'data'),
+      rule="The ergonomist (29 Dec 2026): « le cadre tient la liste lui-même : chaque fois que la veille sert un vol (sa clé : départ, arrivée, date), elle l'ajoute à device/need_offer.json — un vol par clé, vingt entrées au plus, la plus ancienne sort ; le refus par pays s'y retient aussi ; que des codes de terrain et des dates ; un seul écrivain ». The sentence is the one of AeroDB (aerodb.offerText, frame/aerodb/offer_text.js), not a copy. No real network: AeroDB is a stub for the decision, the country is invented (xa).")
+def k3078(c):
+    c.open('hello')
+    r = c.js("""async () => {
+      const [O, M] = await Promise.all([import('/frame/lib/need_offer.js'), import('/frame/lib/need_memory.js')]), out = {};
+      await new Promise((res, rej) => { const s = document.createElement('script'); s.src = '/frame/aerodb/offer_text.js'; s.onload = res; s.onerror = rej; document.head.append(s) });
+      const wait = ms => new Promise(r => setTimeout(r, ms)), t = row => Array.isArray(row) ? row[0] : String(row);
+      const mkStore = (d = null) => { const s = { d, puts: 0 }; s.get = async () => s.d; s.put = async x => { s.d = JSON.parse(JSON.stringify(x)); s.puts++ }; return s };
+      // the memory: one flight per key, twenty at most, the oldest goes out, an entry that is not a flight is dropped, a hostile name is never a refusal
+      let st = mkStore(), mem = M.needMemory(st);
+      out.added = [await mem.serve({ dep: 'lfxc', arr: 'lfxd', date: '2026-12-29' }), await mem.serve({ dep: 'LFXC', arr: 'LFXD', date: '2026-12-29' }), await mem.serve({ dep: 'LFXC', arr: 'LFXD', date: '2026-12-30' }), await mem.serve({ dep: 'X', arr: 'LFXD' }), await mem.serve({})];
+      out.sameKey = (await mem.read()).flights.length;
+      for (let i = 0; i < 30; i++) await mem.serve({ dep: 'LF' + String(i).padStart(2, '0'), arr: 'LFXD', date: '2026-12-29' });
+      const f = (await mem.read()).flights; out.bounded = [f.length, f[0].dep, f.at(-1).dep];
+      out.shape = Object.keys(st.d).sort();
+      out.hostile = M.clean({ flights: [{ dep: 'LFXC', arr: 'LFXD', date: 'x' }, { dep: '<b>', arr: 'LFXD', date: '2026-12-29' }, 'x', null], refused: { constructor: '2026-12-29', xa: 'oops', xb: '2026-12-29', '../x': '2026-12-29' }, failed: { key: 5, needs: [{ zone: 'xa', layer: 'spaces' }] } });
+      out.hostileNeeds = M.clean({ flights: [], refused: {}, failed: { key: 'k', needs: [{ zone: 'xa', layer: 'spaces' }, { zone: '../x', layer: 'spaces' }, { layer: 'spaces' }, { zone: 'xa' }, { icao: 'lfxc', layer: 'procedures' }, { zone: 'xa', layer: 'spaces', extra: '<b>' }, 'x', null] } }).failed.needs;
+      await mem.refuse('xa'); await mem.refuse('constructor'); await mem.refuse('xa'); await mem.refuse('../x'); out.refused = Object.keys((await mem.read()).refused);
+      const held = async k => [...M.heldOf(await mem.read(), k)].sort();
+      await mem.fail('k1', [{ zone: 'xa', layer: 'spaces' }, { icao: 'LFXC', layer: 'procedures' }, { zone: '../x', layer: 'spaces' }, { zone: 'xa', layer: 'BAD LAYER' }, { zone: 'xa', layer: 'spaces' }]); out.failed = [await held('k1'), await held('k2')];
+      await mem.fail('k2', [{ zone: 'xb', layer: 'spaces' }]); out.failed2 = [await held('k1'), await held('k2')];
+      await mem.release(x => x.zone === 'xb'); out.released = (await mem.read()).failed;
+      // the settle after a take: what failed is kept (by country and by layer), everything else of the request is freed
+      await mem.fail('k3', [{ zone: 'xa', layer: 'spaces' }, { zone: 'xa', layer: 'airways' }]);
+      const zoneOf = c => c === 'LFXC' ? 'xa' : '';
+      out.settled = (await M.settle(mem, 'k3', [{ zone: 'xa', layer: 'spaces' }, { zone: 'xa', layer: 'airways' }, { zone: 'xb', layer: 'spaces' }], { skipped: [{ zone: 'xa', layer: 'airways', why: 'failed' }, { zone: 'xb', layer: 'spaces', why: 'busy' }] }, zoneOf)).map(M.needId).sort();
+      out.keptAfter = (await mem.read()).failed.needs.map(M.needId).sort();
+      out.byAerodrome = M.failedNeeds([{ zone: 'xa', layer: 'spaces' }, { icao: 'LFXC', layer: 'procedures' }, { zone: 'xb', layer: 'spaces' }], { skipped: [{ icao: 'LFXC', why: 'failed' }] }, zoneOf).map(M.needId).sort();
+      // the offer
+      const mk = (o = {}) => { const log = { offer: [], take: [], said: [], notes: [] }, s = mkStore(o.doc || null), memory = M.needMemory(s);
+        const A = { zoneNames: z => ['Xlande'], offerText: o.noText ? undefined : () => Promise.resolve(window.AeroDBOfferText),
+          reference: { offer: async f => { log.offer.push(f.map(x => x.dep + '-' + x.arr)); if (o.throws) throw new Error('x'); return o.answer || { ok: true, offer: true, zone: 'xa', icao: 'LFXC', flights: f.length, state: 'missing' } }, take: async n => { log.take.push(n); return { started: ['xa'] } } } };
+        const offer = O.needOffer({ aerodb: () => A, memory, notify: (text, kind, p) => log.notes.push({ text, kind, p }), t, lang: () => 'fr', said: async x => { log.said.push(x) } });
+        return { log, offer, memory, s } };
+      let m = mk(); await m.offer.check(); out.empty = [m.log.offer.length, m.log.notes.length];
+      await m.memory.serve({ dep: 'LFXC', arr: 'LFXD', date: '2026-12-29' }); await m.offer.check();
+      const n0 = m.log.notes[0]; out.note = [m.log.offer.slice(), m.log.notes.length, n0?.kind, n0?.p.key, n0?.p.action.label, window.FrameJobsView.VERBS.fetch[0], typeof n0?.p.onCross];
+      out.real = n0?.text === window.AeroDBOfferText.line('Xlande', 'fr') && /Xlande/.test(n0.text);
+      await m.offer.check(); out.once = m.log.notes.length;
+      await n0.p.action.run(); out.yes = [m.log.take.slice(), m.log.said.length];
+      n0.p.onCross(); await wait(30); out.refusal = Object.keys((await m.memory.read()).refused);
+      const m2 = mk({ doc: m.s.d }); await m2.memory.serve({ dep: 'LFXC', arr: 'LFXC', date: '2026-12-29' }); await m2.offer.check(); out.afterRefusal = [m2.log.offer.length, m2.log.notes.length];
+      const quiet = [];
+      for (const o of [{ answer: { ok: true, offer: false, why: 'few' } }, { answer: { ok: false, offer: false, why: 'bad-flights' } }, { answer: { ok: true, offer: true, zone: '../x', icao: 'LFXC' } }, { answer: { ok: true, offer: true, zone: 'xa' } }, { throws: true }, { noText: true }]) {
+        const q = mk(o); await q.memory.serve({ dep: 'LFXC', arr: 'LFXD', date: '2026-12-29' }); await q.offer.check(); quiet.push(q.log.notes.length) }
+      out.quiet = quiet;
+      // the cross of a floating note of the frame: onCross, never the button
+      window.__x = { crossed: 0, acted: 0 };
+      for (const k of ['a', 'b']) window.SogFrame.notify('offre ' + k, 'info', { key: 'k3078' + k, action: { label: 'Oui', run: () => { window.__x.acted++ } }, onCross: () => { window.__x.crossed++ } });
+      await wait(7000); out.stays = !!document.querySelector('.f-note[data-key=k3078a]');
+      return out }""")
+    c.eq(r['added'], [True, False, True, False, False], 'a flight served is added once per key (departure, arrival, day); a code that is no aerodrome and an empty flight are not', what='one per key')
+    c.eq(r['sameKey'], 2, 'two keys kept (the same flight on another day is another key)', what='keys')
+    c.eq(r['bounded'], [20, 'LF10', 'LF29'], 'twenty at most: the oldest goes out, the newest stays (a store that evicts, never « full »)', what='bounded')
+    c.eq(r['shape'], ['failed', 'flights', 'refused'], 'the document holds the flights, the refusals and the failure, nothing else', what='shape')
+    c.eq(r['hostile'], {'flights': [], 'refused': {'constructor': '2026-12-29', 'xb': '2026-12-29'}, 'failed': None}, 'a document read is NOT trusted: a bad day, a tag, a path, a key that is no text: dropped (a name like « constructor » is a legal zone name and an own key: never read from the prototype)', what='hostile')
+    c.eq(r['refused'], ['xa', 'constructor'], 'a refusal is written once per country', what='refusal shape')
+    c.eq(r['failed'], [['xa|spaces|', '|procedures|LFXC'], []], 'a failure is kept for ITS flight (its key) with the needs themselves (country, layer, aerodrome); another flight sees none; a bad zone, a bad layer, a duplicate: dropped', what='failed')
+    c.eq(r['failed2'], [[], ['xb|spaces|']], 'the failures of another flight replace the ones of the first', what='failed replaced')
+    c.eq(r['hostileNeeds'], [{'zone': 'xa', 'layer': 'spaces'}, {'zone': 'xa', 'layer': 'spaces'}], 'the needs read are NOT trusted: a bad zone, no layer, no country, a lower-case aerodrome, a text, a null: dropped; nothing else survives an entry', what='hostile needs')
+    c.eq([r['settled'], r['keptAfter'], r['byAerodrome']], [['xa|airways|'], ['xa|airways|'], ['xa|spaces|', '|procedures|LFXC']], 'settle: what failed is kept by country AND by layer; what was only busy, or went, is freed; a failure told by an aerodrome without a layer holds the needs of its country, not another', what='settle')
+    c.eq(r['released'], None, 'the last country freed: no failure left', what='released')
+    c.eq(r['empty'], [0, 0], 'no flight served: nothing is asked', what='empty')
+    c.eq(r['note'], [[['LFXC-LFXD']], 1, 'info', 'need-offer-xa', 'Télécharger', 'Télécharger', 'function'], 'the list changed: `offer` asked once with the flights served; ONE information note, the button « Télécharger » of the jobs, a hook for the cross', what='the note')
+    c.eq(r['real'], True, 'the sentence is the one of AeroDB (aerodb/offer_text.js), with the name of the country', what='real sentence')
+    c.eq(r['once'], 1, 'asked again: the country is not offered twice in the session', what='once per session')
+    c.eq(r['yes'], [[['LFXC']], 1], 'the button takes the whole country by its code and says it like any download', what='yes')
+    c.eq(r['refusal'], ['xa'], 'the cross is a refusal, written on the device', what='refusal')
+    c.eq(r['afterRefusal'], [1, 0], 'the next session: the country is not offered again', what='after refusal')
+    c.eq(r['quiet'], [0] * 6, 'no offer, a bad answer, a zone that is not an identifier, no icao, a throw, no sentence of AeroDB: no note', what='quiet')
+    c.eq(r['stays'], True, 'a note with an action does not fade by itself (7 s later it is still there)', what='note stays')
+    c.js("() => document.querySelector('.f-note[data-key=k3078a] [data-x]').click()")
+    c.eq(c.js('window.__x'), {'crossed': 1, 'acted': 0}, 'the cross of a floating note calls onCross, not the action', what='cross')
+    c.js("() => document.querySelector('.f-note[data-key=k3078b] [data-act]').click()")
+    c.eq(c.js('window.__x'), {'crossed': 1, 'acted': 1}, 'the button calls the action, not onCross', what='button')
     c.check_errors()
 
 

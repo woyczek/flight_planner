@@ -6,9 +6,10 @@
 //       band    : 'high' | 'low' | null, par `bandOfFlight`
 //       home    : le terrain habituel du réglage (Réglages › Identité), un code OACI en majuscules, tel quel ; `need({ home })` vaut SEUL, sans vol : la veille l'appelle dès qu'un terrain habituel est enregistré (le pays
 //                 EN ENTIER, les sources sans compte : la règle du 21 déc. 2026) ; il n'est jamais un terrain DU vol
-//   needKeyOf(f)       → la clé de ce que le vol DEMANDE (terrain habituel, départ, arrivée, dégagements, points de la route, règle, niveau, plafond) ; '' sans terrain habituel ni départ ni arrivée. Ni la position, ni l'heure, ni le carburant
+//   needKeyOf(f)       → le PRÉ-FILTRE de la veille (terrain habituel, départ, arrivée, dégagements, points de la route tels quels, règle, niveau, plafond) ; '' sans terrain habituel ni départ ni arrivée. Ni la position, ni l'heure, ni le carburant. La décision d'une demande est la RÉPONSE de `need`
+//   failKeyOf(f)       → la clé d'un vol pour la mémoire des échecs (need_memory.js) : ce que le pilote a saisi, sans les points ni le niveau
 //   bandOfFlight(f, levelBand) → levelBand(niveau du vol, sinon plafond de la fiche) : 'high' | 'low' | null (« règle absente + bas » ne vaut que si on dit 'low' quand le plafond est sous la coupure)
-//   runNeed({ aerodb, flight, levelBand }) → décide (`need`) puis exécute (`take`) ; n'appelle rien sans `need` ET `take` ; ne lève jamais.
+//   runNeed({ aerodb, flight, levelBand, said }) → décide (`need`) puis exécute (`take`) ; n'appelle rien sans `need` ET `take` ; ne lève jamais ; `said({ need, taken })` : ce qui s'est passé, pour la phrase de l'écran (need_say.js).
 //   needFeeder({ aerodb: () => aerodb, root }) → feed(vol, home) : la veille câblée (need_watch.js + runNeed) ; le vol d'EXEMPLE ne garde que le terrain habituel (sa route ne construit rien) ; rien ne se charge avant le premier appel
 // Les pélicandromes sont LIVRÉS avec l'appli (l'utilisateur, 24 déc. 2026) : `need` ne les rend jamais, ce fichier ne lit aucune mission.
 // Qui appelle, et quand : la veille du vol (frame/lib/need_watch.js), une fois par CHANGEMENT de la clé, à chaque lecture du vol courant ET à chaque lecture de l'identité de l'appareil (app.js : loadDevice → liveWatch) ; ce sont les écrivains
@@ -17,6 +18,11 @@
 import {
   createNeedWatch
 } from './need_watch.js?v=0';
+import {
+  heldOf,
+  needId,
+  settle
+} from './need_memory.js?v=0';
 
 const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const text = v => typeof v === 'string' ? v.trim().toUpperCase() : '';
@@ -66,22 +72,36 @@ export function needFlightOf(f, {
   };
 }
 
+// La clé n'est qu'un PRÉ-FILTRE de la veille (need_watch.js : la même clé revue n'appelle rien) : elle porte les coordonnées TELLES QUELLES, sans tolérance. Ce qui décide d'une demande est ce que `need` RÉPOND (runNeed) :
+// un recalcul de la route à l'ouverture d'un écran (Carburant réécrit le vol) rappelle `need` (local, gratuit) mais ne demande rien tant que la réponse ne contient rien de neuf (28-29 déc. 2026, l'ergonome).
 export function needKeyOf(f) {
   const n = needFlightOf(f, {
     band: null
   });
   if (!n || !n.home && !n.dep && !n.arr) return '';
-  const pts = n.route.points.map(p => `${p.id || ''}@${p.lat.toFixed(4)},${p.lon.toFixed(4)}`).join(';');
+  const pts = n.route.points.map(p => `${p.id || ''}@${p.lat},${p.lon}`).join(';');
   // la bande est dans la clé par le NIVEAU et le plafond, pas par la fonction : la clé ne dépend pas de ce qui est chargé
   const lv = Number(f.level?.ft) > 0 ? Number(f.level.ft) : '',
     ceil = Number(f.profile?.ceilingFt) > 0 ? Number(f.profile.ceilingFt) : '';
   return [n.home || '', n.dep, n.arr, n.altn.join(','), pts, n.rules || '', lv, ceil].join('|');
 }
 
+/** La clé d'un VOL pour la mémoire des échecs : ce que le pilote a saisi (terrain habituel, départ, arrivée, dégagements, règle), ni les points recalculés, ni le niveau. */
+export function failKeyOf(f) {
+  const n = needFlightOf(f, {
+    band: null
+  });
+  return !n || !n.home && !n.dep && !n.arr ? '' : [n.home || '', n.dep, n.arr, n.altn.join(','), n.rules || ''].join('|');
+}
+
 export async function runNeed({
   aerodb,
   flight,
-  levelBand
+  levelBand,
+  said,
+  memory,
+  asked = new Set(),
+  told = new Set()
 } = {}) {
   try {
     const R = aerodb?.reference;
@@ -91,7 +111,57 @@ export async function runNeed({
     });
     if (!n) return null;
     const d = await R.need(n);
-    return Array.isArray(d?.needs) && d.needs.length ? await R.take(d.needs) : null;
+    if (!(Array.isArray(d?.needs) && d.needs.length)) return null;
+    // `need` est local et gratuit : il répond à chaque lecture. `take` ne part que pour ce qui n'a pas déjà été demandé dans cette session ET qui n'a pas échoué pour ce vol (refus du site, 429, source en panne : le
+    // serveur de l'éditeur n'est pas martelé par un redémarrage) ; un autre vol, ou le geste du pilote sur la note d'échec, le libère. Un besoin resté en attente (poste occupé : jamais parti) repart au démarrage.
+    const key = failKeyOf(flight),
+      held = memory ? heldOf(await memory.read(), key) : new Set(),
+      todo = d.needs.filter(x => !held.has(needId(x)) && !asked.has(needId(x)));
+    // ce qui a échoué et reste tenu : la note d'échec revient UNE fois par session (avec son « Réessayer »), sans aucune demande : le pilote sait pourquoi rien ne part
+    const still = d.needs.filter(x => held.has(needId(x)) && !told.has(needId(x)));
+    if (still.length) {
+      for (const x of still) told.add(needId(x));
+      try {
+        said?.({
+          need: d,
+          taken: {
+            started: [],
+            skipped: still.map(x => ({
+              ...(x.zone ? {
+                zone: x.zone
+              } : {}),
+              ...(x.icao ? {
+                icao: x.icao
+              } : {}),
+              layer: x.layer,
+              why: 'failed'
+            }))
+          }
+        });
+      } catch {
+        /* la phrase est un confort */
+      }
+    }
+    if (!todo.length) return null;
+    for (const x of todo) asked.add(needId(x));
+    if (asked.size > 500) asked.clear();
+    const taken = await R.take(todo);
+    try {
+      // un besoin qui a échoué n'est pas « déjà demandé » : un autre vol (une autre clé) le redemande ; le même vol le tient (heldOf)
+      for (const b of await settle(memory, key, todo, taken, c => R.preview?.(c)?.zone)) asked.delete(needId(b));
+    } catch {
+      /* la mémoire est un confort : jamais une demande perdue */
+    }
+    // ce qui s'est passé, dit à l'écran par celui qui l'a demandé (need_say.js) : une phrase qui échoue ne change rien à la demande
+    try {
+      said?.({
+        need: d,
+        taken
+      });
+    } catch {
+      /* la phrase est un confort : jamais une demande perdue */
+    }
+    return taken;
   } catch {
     return null;
   }
@@ -99,16 +169,33 @@ export async function runNeed({
 
 export function needFeeder({
   aerodb,
-  root
+  root,
+  said,
+  memory,
+  served
 } = {}) {
+  const asked = new Set(), // les besoins déjà demandés dans cette session (un redémarrage les redemande, sauf ceux qui ont échoué)
+    told = new Set(); // les besoins tenus dont la note d'échec a déjà été redite dans cette session
   const watch = createNeedWatch({
     keyOf: needKeyOf,
     // le niveau (la coupure haut / bas) ne se charge que pour un vol qui le demande : jamais au premier vol venu
-    run: async flight => runNeed({
-      aerodb: aerodb(),
-      flight,
-      levelBand: (await import(new URL('frame/lib/current_flight.js', root).href).catch(() => null))?.levelBand
-    })
+    run: async flight => {
+      // le vol SERVI entre dans la liste de l'offre (need_memory.js) : un vol par clé, vingt au plus
+      try {
+        await served?.(flight);
+      } catch {
+        /* la liste est un confort */
+      }
+      return runNeed({
+        aerodb: aerodb(),
+        flight,
+        said,
+        memory,
+        asked,
+        told,
+        levelBand: (await import(new URL('frame/lib/current_flight.js', root).href).catch(() => null))?.levelBand
+      });
+    }
   });
   // le vol d'exemple ne construit rien (sa route) : il ne garde que le terrain habituel, donc la même clé qu'aucun vol ; la clé revenue à la dernière ne rappelle rien
   return (flight, home) => watch.feed({
