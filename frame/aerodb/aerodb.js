@@ -2724,6 +2724,8 @@
       zonesOfAerodromes: codes => loadOwn('flight_need.js', 'AeroDBFlightNeed').then(N => N.zonesOfAerodromes(api, codes)),
       /** La phrase « usage personnel non coché » (frame/aerodb/personal_text.js, l'ergonome, 24 déc. 2026 : une constante pour les procédures et pour le besoin d'un vol) : `(await aerodb.personalText()).line(['EGLL'], 'fr')` → « EGLL : usage personnel non coché. » ; jusqu'à trois noms, au-delà deux noms et « n autres ». */
       personalText: () => loadOwn('personal_text.js', 'AeroDBPersonalText'),
+      /** La phrase de l'offre d'un pays entier (frame/aerodb/offer_text.js, l'ergonome, 28 déc. 2026) : `(await aerodb.offerText()).line(nomDuPays, lang)`. */
+      offerText: () => loadOwn('offer_text.js', 'AeroDBOfferText'),
       zoneNames: id => zones[id]?.n || [String(id).toUpperCase()],
       /** Le vol d'exemple livré (demo_flight.json, à côté de demo_sheets.json ; le geste « Voir la démo » du premier démarrage, Frame) : LFBO → LFBD sur la fiche d'exemple du C172, sans immatriculation, sans niveau, sans profil (Carburant les calcule).
        *  `{ ok: true, flight: { aircraft: { sheetId, type }, route: { text, dep, arr, points: [{ id, lat, lon }], distanceNm, trackDeg }, example: true } }` ou `{ ok: false, reason: 'absent' | 'invalid' | 'no-sheet' }` ('no-sheet' : la fiche d'exemple n'est pas visible, le pilote a déjà sa fiche de ce type) ; jamais d'exception ; rien n'est écrit. */

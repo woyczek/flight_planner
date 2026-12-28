@@ -316,6 +316,7 @@ RULES = [
     ('frame/aerodb/nats_charts.js', ['K3100', 'K380', 'I26', 'I65'], 'the NATS charts of the UK aerodromes (chartUrl, chartOnly) moved out of aerodb.js (I65): the address of a chart listed by the file, the charts of a kind, the body unchanged.'),
     ('frame/aerodb/aerodb.js', ['K1677'], 'SOG-0917 lot 2: AeroDB.circuitText.'),
     ('frame/sw.js', ['K3114'], 'the files of the SHELL list that need another file of AeroDB find it in SHELL too (offline)'),
+    ('frame/aerodb/offer_text.js', ['K3115'], 'the one sentence of the offer of a whole country, four languages, the name of the country in place of {c}'),
     ('frame/aerodb/words.js', ['K3113'], 'the words that several blocks say the same way (the publisher\'s page, the file not there yet), written once, four languages'),
     ('frame/aerodb/heli_block.js', ['K2397', 'K2398', 'K3113'], 'The block « code of a heliport » of the sheet (the sentence, the link of the publisher\'s page, « Prendre le fichier téléchargé » through the job helistations/import; four states; nothing drawn once there is a code).'),
     ('frame/aerodb/aerodb.js', ['K2397'], 'AeroDB.heliportBlock / heliportTake: the block of the sheet and the take of the list by the launcher.'),

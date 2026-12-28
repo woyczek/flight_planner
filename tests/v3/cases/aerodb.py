@@ -40060,6 +40060,7 @@ const mk = (files0, o = {}) => {
     current: async () => o.cur || null,
     job: (route, body, opt = {}) => {
       if (body.verb !== 'update') return Promise.resolve({ state: 'done', result: { hosts: [] } });
+      if ('failNow' in o) return o.failNow instanceof Error ? Promise.reject(o.failNow) : Promise.resolve(o.failNow); // the launcher answers at once with a failure (no progress)
       return new Promise(res => { calls.push({ zones: body.args && body.args.zones, fetch: body.args && body.args.fetch, ead: body.args && body.args.ead, slices: body.args && body.args.slices, personal: body.args && body.args.personal, auto: body.auto, end: res }); setTimeout(() => opt.onProgress && opt.onProgress({ state: 'running' }), 0); });
     } };
   const reader = { read: async p => p in files ? { value: clone(files[p]), rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {},
@@ -40112,6 +40113,11 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
   m = mk({}); out.layHome = [await need(m, [{ zone: 'fr', role: 'home', icao: 'LFXC' }, L('be', 'airways')]), m.view(), m.more()];
   m = mk({}, { none: true }); out.layNone = [await need(m, [L('fr', 'airways'), L('fr', 'spaces')]), m.view()];
   m = mk({}, { cur: { id: 'j1', state: 'running' } }); out.layBusy = [await need(m, [L('fr', 'spaces')]), m.view()];
+  // 10. a FAILED request says WHY in the closed list of the launcher (never its text): `code` on the entry, only for a code of the list
+  const nope = c => Object.assign(new Error('secret text'), { code: c });
+  out.faults = [];
+  for (const f of [{ ok: false, code: 'network', message: 'secret text' }, { ok: false, code: 'denied' }, { ok: false, code: 'weird' }, { ok: false, message: 'only text' }, nope('missing'), nope('/etc/passwd'), new Error('plain')]) { m = mk({}, { failNow: f }); out.faults.push((await need(m, ['LFXC'])).skipped); }
+  m = mk({}, { failNow: { ok: false, code: 'invalid' } }); out.faultsLay = (await need(m, [{ zone: 'fr', layer: 'airways' }, { zone: 'fr', layer: 'spaces' }])).skipped;
   console.log(JSON.stringify(out)); process.exit(0);
 })().catch(e => { console.log('ERR ' + (e && e.stack || e)); process.exit(1); });
 """
@@ -40140,6 +40146,9 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     c.eq(o.get('layNone'), [{'started': [], 'waiting': [], 'skipped': [{'zone': 'fr', 'layer': 'spaces', 'why': 'launcher'}, {'zone': 'fr', 'layer': 'airways', 'why': 'launcher'}], 'left': []}, []], 'no launcher: each layer is told `launcher`, nothing asked', what='layers no launcher')
     c.eq(o.get('layBusy'), [{'started': [], 'waiting': [], 'skipped': [{'zone': 'fr', 'layer': 'spaces', 'why': 'busy'}], 'left': []}, []], 'a job running: the layer is told `busy` and is not remembered', what='layers busy')
     c.eq((o.get('order'), o.get('orderCalls')), ({'started': ['be'], 'waiting': ['fr'], 'skipped': [], 'left': []}, [be]), 'the order is the order of the flight: the first code first', what='order')
+    w = lambda **k: {'icao': 'LFXC', 'why': 'failed', **k}
+    c.eq(o.get('faults'), [[w(code='network')], [w(code='denied')], [w()], [w()], [w(code='missing')], [w()], [w()]], 'a request that FAILED at once says the cause the launcher gave, in the closed list (denied, missing, network, invalid, failed) as `code`, never its text; a code outside the list, a text alone, an exception without code: `failed` alone', what='fault code')
+    c.eq(o.get('faultsLay'), [{'zone': 'fr', 'layer': 'spaces', 'why': 'failed', 'code': 'invalid'}, {'zone': 'fr', 'layer': 'airways', 'why': 'failed', 'code': 'invalid'}], 'by layer, each skipped layer carries the same `code`', what='fault layers')
 
 
 def _node_json(c, script):
@@ -40969,3 +40978,34 @@ def k3114(c):
     pairs |= {(m.group(2), m.group(1)) for m in re.finditer(r"Promise\.all\(\[\s*loadOwn\('([\w.]+\.js)',\s*'\w+'\),\s*loadOwn\('([\w.]+\.js)',\s*'\w+'\)\s*\]\)", aero)}      # the pairs loaded together: the first is read by the second
     c.ok(('base_absent.js', 'words.js') in pairs and ('heli_block.js', 'words.js') in pairs, str(sorted(pairs)), 'the check is not empty: the words of base_absent.js and heli_block.js are among the dependencies it reads', what='not empty')
     c.eq(sorted((f, d) for f, d in pairs if f in shell and d not in shell), [], 'a file kept at the installation whose dependency is not kept would not draw offline (a device never cut from the network before it opened the block)', what='closed')
+
+
+@case('K3115', "ONE sentence for the offer of a whole country (the ergonomist, 28 Dec 2026: « Plusieurs de vos vols restent dans le même pays. Voulez-vous toutes les données de {c} sur ce poste ? » and its three sisters): it lives in frame/aerodb/offer_text.js, read through `aerodb.offerText()`, the name of the country in place of `{c}`, the French one with the narrow no-break space before « ? », an unknown language is French, no name says nothing, a name that looks like a replacement pattern is written as it is",
+      'K', static=True, tags=('aerodb',),
+      rule="the ergonomist through the relay, 28 Dec 2026: the four sentences of the offer; « elle doit vivre à UN endroit » (the frame holds no text of the offer)")
+def k3115(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    c.ok("offerText: () => loadOwn('offer_text.js', 'AeroDBOfferText')" in (c.root / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8'), 'wired', 'aerodb.js hands offer_text.js over (`aerodb.offerText()`)', what='wired')
+    script = r"""
+global.window = {}; require(process.argv[1]); const T = window.AeroDBOfferText;
+const out = { frozen: Object.isFrozen(T) && Object.isFrozen(T.texts) };
+out.four = ['fr', 'en', 'de', 'es'].map(l => T.line('Norvège', l));
+out.again = T.line('Norvège'); out.xx = T.line('Norvège', 'xx');
+out.none = [T.line(''), T.line('   '), T.line(null), T.line(5), T.line(undefined, 'en')];
+out.trim = T.line('  Belgique  ', 'en');
+out.special = T.line('$& $1 {c}', 'en');
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '-e', script, str((c.root / 'frame' / 'aerodb' / 'offer_text.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-500:], 'node runs', 'the page code runs under node', what='run')
+    o = json.loads(r.stdout)
+    c.eq(o['four'], ['Plusieurs de vos vols restent dans le même pays. Voulez-vous toutes les données de Norvège sur ce poste\u202f?', 'Several of your flights stay in the same country. Do you want all the data of Norvège on this computer?', 'Mehrere Ihrer Flüge bleiben im selben Land. Möchten Sie alle Daten von Norvège auf diesem Rechner?', 'Varios de sus vuelos se quedan en el mismo país. ¿Quiere todos los datos de Norvège en este equipo?'], 'the four sentences of the ergonomist, the name in place of `{c}`, the narrow no-break space before « ? » in French', what='four')
+    c.eq((o['again'], o['xx']), (o['four'][0], o['four'][0]), 'no language, or an unknown one: French', what='default')
+    c.eq(o['none'], ['', '', '', '', ''], 'no name (empty, blanks, not a text): nothing is said', what='none')
+    c.eq((o['trim'], o['special']), ('Several of your flights stay in the same country. Do you want all the data of Belgique on this computer?', 'Several of your flights stay in the same country. Do you want all the data of $& $1 {c} on this computer?'), 'a name is trimmed and written as it is (no replacement pattern is read in it)', what='name')
+    c.ok(o['frozen'], 'frozen', 'the object and its texts are frozen', what='frozen')

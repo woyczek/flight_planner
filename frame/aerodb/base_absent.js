@@ -862,8 +862,11 @@
     };
     await cover(api, reader, zone);
     let told = false,
-      over;
+      over,
+      code;
     const end = new Promise(r => over = r),
+      // la cause d'un échec, dans la liste fermée du lanceur (frame/lib/fault_text.js FAULT_CODES) : jamais son texte, jamais un code hors liste
+      faultOf = x => ['denied', 'missing', 'network', 'invalid', 'failed'].includes(x?.code) ? x.code : undefined,
       stateOf = e => e?.status === 409 ? e.reason === 'auto-limit' ? 'auto-limit' : e.reason === 'auto-refused' ? 'auto-refused' :
       'busy' : e
       ?.offline || e?.refused ? 'launcher' :
@@ -888,11 +891,13 @@
         }, {
           onProgress: () => (told || (told = true, window.dispatchEvent?.(new CustomEvent('aerodb:building'))), res('started'))
         })).then(e => {
+          code = faultOf(e);
           res(stateOf(e));
           over({
             ok: stateOf(e) === 'started'
           });
-        }, () => {
+        }, x => {
+          code = faultOf(x);
           res('error');
           over({
             ok: false
@@ -901,7 +906,8 @@
       });
     return {
       state,
-      end
+      end,
+      code
     };
   }
   window.AeroDBBaseAbsent.start = async (api, launcher, reader, code) => {
@@ -933,7 +939,7 @@
    *  zone font UNE demande `base/update { zones: [zone], fetch, ead: false, slices }` (les couches dans l'ordre de TAKEN ; jamais `personal`) ; les autres couches (procedures, ground_vfr, fra-rad, pelicandromes) ont leurs verbes : elles sont rendues
    *  dans `left`, rien n'est lancé pour elles ici. UN travail d'office à la fois : le premier part, les autres attendent la fin du précédent, réussie ou non. Une zone et ses couches déjà demandées dans la session ne sont pas redemandées
    *  (le lanceur tient sa propre mémoire : l'échec ne se retente pas avant sa session suivante). Rien ne part sans lanceur, ou quand un travail tourne (non retenu : le vol suivant redemande).
-   *  → { started, waiting: [{ zone, layer }] (un code de terrain : la zone seule), skipped: [{ zone?, icao?, layer?, why }], left: [{ zone?, layer, icao? }] } avec why ∈ unknown, already, launcher, busy, tried, auto-limit, auto-refused, failed ; jamais d'exception. */
+   *  → { started, waiting: [{ zone, layer }] (un code de terrain : la zone seule), skipped: [{ zone?, icao?, layer?, why, code? }] (`code` : avec `why: 'failed'` seulement, la cause du lanceur dans sa liste fermée denied, missing, network, invalid, failed), left: [{ zone?, layer, icao? }] } avec why ∈ unknown, already, launcher, busy, tried, auto-limit, auto-refused, failed ; jamais d'exception. */
   window.AeroDBBaseAbsent.take = async (api, launcher, reader, needs) => {
     const out = {
       started: [],
@@ -1038,13 +1044,18 @@
       if (r.state === 'started') out.started.push(...said(first));
       else {
         const why = r.state === 'error' ? 'failed' : r.state,
+          more = why === 'failed' && r.code ? {
+            code: r.code
+          } : {}, // la cause de l'échec (liste fermée du lanceur), pour la note de l'écran
           fail = x => x.slices ? x.slices.map(layer => ({
             zone: x.zone,
             layer,
-            why
+            why,
+            ...more
           })) : [{
             icao: x.icao,
-            why
+            why,
+            ...more
           }];
         out.skipped.push(...fail(first));
         if (r.state !== 'error') { // un travail tourne, pas de lanceur, plafond ou refus : la suite ne part pas non plus
