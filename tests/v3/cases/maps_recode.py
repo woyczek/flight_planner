@@ -25717,10 +25717,7 @@ def k3015(c):
     c.wait(400)
     c.page.locator('[data-next]').click()
     c.until("!document.querySelector('.f-tuto')", timeout=10000, what='the tutorial is closed')
-    # the tutorial ends on Fuel (frame/help/tutorial_start.js end('#fuel'), after its mark « done »): the pilot goes to the Map once there
-    c.until("location.hash === '#fuel' && !!document.querySelector('[data-module=fuel] [data-nobase]')", timeout=10000, what='Fuel after the tutorial')
-    c.wait(800)
-    c.go('maps')
+    c.go('maps')   # right after the tutorial: its end no longer brings the pilot back to Fuel (Frame, 182ee8016d)
     c.js(_STATE_JS)
     c.until("() => (e => !!e && e.getBoundingClientRect().height > 0)(document.querySelector('[data-module=maps] .mp-empty'))", timeout=20000, what='the card of the empty state')
     c.wait(2500)
