@@ -400,6 +400,7 @@ RULES = [
     ('frame/lib/notes_clear.js', FRAME_ALL, 'the notes above the sticky bar (--f-bar-clear; moved out of frame/app.js, no change of behaviour)'),
     ('frame/lib/limit_band.js', FRAME_ALL, 'the band under the header (build wait, expired token, request limit; moved out of frame/app.js, no change of behaviour)'),
     ('frame/lib/relay_queue.js', FRAME_ALL, 'the queue of the relayed calls and the offline answer (SOG-0198; moved out of frame/app.js, no change of behaviour)'),
+    ('frame/lib/sync_ask.js', FRAME_ALL, 'the question of the launcher before a deleting send, and « Throw everything away » (SOG-0347; moved out of frame/app.js, no change of behaviour)'),
     ('frame/lib/publish_files.js', FRAME_ALL, 'ctx.publish (publication of generated files by the device\'s GitHub access; moved out of frame/app.js, no change of behaviour)'),
     ('frame/lib/cycle_line.js', FRAME_ALL, 'the end-of-cycle lines of the status block (moved out of frame/app.js, no change of behaviour)'),
     ('frame/lib/entry_level.js', FRAME_ALL + ['K2301'], 'the level of a menu entry: the module that shows several views at several levels (Données: « » at 3, planches at 2) gives meta.levels.views'),
