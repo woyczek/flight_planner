@@ -40917,3 +40917,5 @@ const doc = (names, extra = {}) => ({ schema: 'basulm-hydro', version: 1, readAt
         c.ok('fetch(' not in code and 'AeroDBDelivered' in code, f, f'{f} reads its delivered file through AeroDBDelivered and has no fetch of its own', what=f)
     aero = (d / 'aerodb.js').read_text(encoding='utf-8')
     c.ok(aero.count("loadOwn('delivered.js', 'AeroDBDelivered')") == 3, 'wired', 'aerodb.js loads delivered.js before the three readers', what='wired')
+    shell = (c.root / 'frame' / 'sw.js').read_text(encoding='utf-8')
+    c.eq([f for f in ('delivered.js', 'pelican.js', 'basulm.js', 'scoop.js') if f"'aerodb/{f}'" not in shell], [], 'the file and its three readers are kept at the installation (SHELL of sw.js): a device cut from the network before it opened the layer still reads it', what='offline')
