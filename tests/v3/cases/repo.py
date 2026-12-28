@@ -10071,7 +10071,7 @@ def k3217(c):
       'K', tags=('launcher',), static=True,
       rule='The user, 26 Dec 2026 (through the relay): « defa virtual disparaît partout ». The description of the argument parser said « Lanceur de la suite DEFA ». Red before: the help text contained « DEFA »')
 def k3218(c):
-    r = subprocess.run([sys.executable, '-I', str(c.root / 'tools' / 'launch.py'), '--help'], capture_output=True, timeout=60,
+    r = subprocess.run([sys.executable, '-I', str(c.root / 'tools' / 'launch.py'), '--no-sim', '--help'], capture_output=True, timeout=60,
                        env={k: v for k, v in os.environ.items() if k != 'SOG_TEST_PROFILE'})
     out = r.stdout.decode('utf-8', 'replace')
     c.ok(r.returncode == 0 and 'usage' in out.lower(), out[:200] + r.stderr.decode('utf-8', 'replace')[:200], 'the help prints and exits 0', what='help runs')
