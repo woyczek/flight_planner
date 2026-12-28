@@ -5,7 +5,8 @@
 // affiche le résultat.
 // IMPORTÉ AUSSI PAR LA CARTE (modules/maps/profile_view.js : les bandes des SIGMET dans les coupes, décision de Features du
 // 23 déc. 2026) : AUCUNE dépendance au module — ni module.js, ni l'état, ni le DOM de Carburant. Ses seuls imports, tous du code pur :
-// frame/lib/sigmet.js (les croisements), frame/lib/geo.js (gcNm) et ./wx_hours.js (hhmmZ, SIGMET_HORIZON_H). N'en ajouter aucun autre.
+// frame/lib/sigmet.js (les croisements), frame/lib/geo.js (gcNm), frame/lib/time.js (fmtDayZ : « 29/10 16:53Z ») et ./wx_hours.js (hhmmZ,
+// SIGMET_HORIZON_H). N'en ajouter aucun autre.
 //
 // La règle : un SIGMET CONCERNE le vol (« on ») quand un tronçon de la route traverse sa zone, que l'altitude du profil à cet endroit
 // est dans ses niveaux (une borne absente ne borne pas) et que l'heure de passage y est dans sa validité, avec une marge de
@@ -30,6 +31,7 @@
 //   cardHtml(h, st) → le HTML de la carte ; st = { state ('absent' : rien n'est dessiné | 'noroute' | 'early' | 'past' (hors de l'horizon) | 'reading' (lecture ou FIR en attente : aucun verdict) | 'unread' | 'failed' | 'ok'), fail (true | texte d'une cause close),
 //     res (classify), n (SIGMET lus), at (ms de la lecture), nowMs, lang,
 //     usUnread (le vol touche les États-Unis, leur famille n'a pas été demandée) } ; h = { tt, esc, fold, distTxt, ageHtml }.
+//   validOf(tt, s, whenS) → la validité, le jour devant l'heure quand il le faut ; onSayOf(tt, it) → la phrase de verdict ;
 //   hazardWord(cls) → [fr, en, de, es] ; phraseOf(tt, s) → le libellé de l'aléa ; touchesUs(ids, firs), readDue(lastMs, nowMs) ; levelsOf(s) → texte des niveaux ; TX.
 
 import {
@@ -38,6 +40,9 @@ import {
 import {
   gcNm
 } from '../../frame/lib/geo.js';
+import {
+  fmtDayZ
+} from '../../frame/lib/time.js';
 import {
   hhmmZ,
   SIGMET_HORIZON_H
@@ -114,6 +119,10 @@ export const TX = {
   on: ['Sur votre route, à votre niveau et à votre heure.', 'On your route, at your level and at your hour.',
     'Auf Ihrer Route, in Ihrer Höhe und zu Ihrer Zeit.', 'En su ruta, a su nivel y a su hora.'
   ],
+  // le SIGMET ne donne pas ses niveaux, ou le vol n'a pas de niveau : rien n'est affirmé du niveau (onSayOf)
+  onNoLevels: ['Sur votre route et à votre heure.', 'On your route and at your hour.', 'Auf Ihrer Route und zu Ihrer Zeit.',
+    'En su ruta y a su hora.'
+  ],
   above: ['Au-dessus de votre niveau.', 'Above your level.', 'Über Ihrer Flugfläche.', 'Por encima de su nivel.'],
   below: ['Au-dessous de votre niveau.', 'Below your level.', 'Unter Ihrer Flugfläche.', 'Por debajo de su nivel.'],
   before: ['Valable avant votre passage.', 'Valid before your passage.', 'Gültig vor Ihrem Durchflug.', 'Válido antes de su paso.'],
@@ -122,6 +131,8 @@ export const TX = {
     'de {a} a {b} tras la salida, hacia las {t}'
   ],
   valid: ['valable {a}–{b}', 'valid {a}–{b}', 'gültig {a}–{b}', 'válido {a}–{b}'],
+  // les mêmes mots, le jour devant chaque heure (validOf) : le tiret prend ses espaces
+  validDays: ['valable {a} – {b}', 'valid {a} – {b}', 'gültig {a} – {b}', 'válido {a} – {b}'],
   moves: ['se déplace vers {d}° à {s} kt', 'moving towards {d}° at {s} kt', 'zieht nach {d}° mit {s} kt',
     'se desplaza hacia {d}° a {s} kt'
   ],
@@ -460,6 +471,25 @@ export const touchesUs = (ids, firs = null) => [...(ids || []), ...(Array.isArra
  *  interrogé plus souvent, quelle que soit la réserve du cadre. */
 export const readDue = (lastMs, nowMs) => !(lastMs > 0) || nowMs - lastMs >= FRESH_MIN * 60000;
 
+/** La validité d'un SIGMET, dite pour un passage (whenS, secondes UTC ; null : inconnu) : « valable 20:10Z–21:10Z » quand le début, la fin et
+ *  le passage tombent le même jour UTC ; sinon le jour devant CHAQUE heure, dans l'écriture du cadre (fmtDayZ) : « valable 28/12 20:10Z –
+ *  29/12 21:10Z » (ergonome, 28 déc. 2026 : sans le jour, un SIGMET qui passe minuit se lit fini avant le passage). La carte, le brief et la
+ *  coupe de la Carte disent la validité par cette fonction. */
+export function validOf(tt, s, whenS = null) {
+  const day = x => Math.floor(x / 86400),
+    same = day(s.fromS) === day(s.toS) && (!Number.isFinite(whenS) || whenS === null || day(whenS) === day(s.fromS)),
+    f = x => same ? hhmmZ(x) : fmtDayZ(new Date(x * 1000).toISOString());
+  return tt(same ? TX.valid : TX.validDays, {
+    a: f(s.fromS),
+    b: f(s.toS)
+  });
+}
+
+/** La phrase de verdict d'un SIGMET « sur la route » (it : un élément de classify) : « Sur votre route, à votre niveau et à votre heure. » ;
+ *  sans « à votre niveau » quand rien ne permet de l'affirmer — le SIGMET ne donne pas ses niveaux, ou le vol n'a pas d'altitude à cet endroit
+ *  (ergonome, 28 déc. 2026). Le classement prudent « sur la route » ne change pas. */
+export const onSayOf = (tt, it) => tt(levelsOf(it.s) && it.altFt != null ? TX.on : TX.onNoLevels);
+
 /** La ligne d'un SIGMET du vol (it : un élément de classify) : aléa (phrase), niveaux, « de a à b après le départ, vers hh:mmZ ».
  *  La carte et le brief du vol disent la même. h : { tt, distTxt }. */
 export function headOf(h, it) {
@@ -485,13 +515,10 @@ function itemHtml(h, it, mode) {
       s: Math.round(s.moveSpd)
     }) : '',
     chg = s.change === 'INTSF' ? tt(TX.intsf) : s.change === 'WKN' ? tt(TX.wkn) : s.change === 'NC' ? tt(TX.nc) : '',
-    sub = [s.firName || s.icaoId, tt(TX.valid, {
-      a: hhmmZ(s.fromS),
-      b: hhmmZ(s.toS)
-    }), move, chg].filter(Boolean).join(' · '),
+    sub = [s.firName || s.icaoId, validOf(tt, s, it.whenS), move, chg].filter(Boolean).join(' · '),
     // « on » : le style d'avertissement et sa phrase (jamais la couleur seule) ; « near » : discret, avec sa raison
     why = mode === 'near' ? `<p class="f-muted" data-sigreason="${esc(it.reason)}">${esc(tt(TX[it.reason]))}</p>` : mode === 'on' ?
-    `<p class="f-warn">${esc(tt(TX.on))}</p>` : '';
+    `<p class="f-warn">${esc(onSayOf(tt, it))}</p>` : '';
   return `<div class="fu-wx" data-sigitem data-cls="${mode}"><div class="f-row"><b>${esc(head)}</b></div>
     <p class="f-muted">${esc(sub)}</p>${why}
     ${h.fold({ title: tt(TX.raw), body: `<pre>${esc(s.raw || '')}</pre>` })}</div>`;

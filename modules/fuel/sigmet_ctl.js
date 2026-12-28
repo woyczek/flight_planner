@@ -315,10 +315,7 @@ export function createSigmetCtl(api) {
         source: 'aviationweather.gov'
       })), ...(st.res?.items || []).filter(x => x.cls === 'on').map(x => ({
         text: `SIGMET : ${SR.headOf({ tt, distTxt }, x)}`,
-        source: [x.s.firName || x.s.icaoId, tt(SR.TX.valid, {
-          a: new Date(x.s.fromS * 1000).toISOString().slice(11, 16) + 'Z',
-          b: new Date(x.s.toS * 1000).toISOString().slice(11, 16) + 'Z'
-        })].filter(Boolean).join(' · ')
+        source: [x.s.firName || x.s.icaoId, SR.validOf(tt, x.s, x.whenS)].filter(Boolean).join(' · ')
       }))]
     };
   });

@@ -1150,6 +1150,7 @@ flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js
   warning style with the sentence « Sur votre route, à votre niveau et à votre heure. », `near` muted with its reason. None
   concerning the flight: « Aucun SIGMET sur la route à l'heure de passage (n lus, à hh:mmZ). » with the « OK » badge when the read is
   under 30 min old; older, a muted « … dans ceux lus à hh:mmZ ».
+- **Two truths of the line** (ergonomist, 28 Dec 2026, from the captures): the validity says the DAY before each hour as soon as its start, its end and the passage are not all on the same UTC day (`validOf(tt, s, whenS)`, the frame's `fmtDayZ`: « valable 28/12 20:10Z – 29/12 02:10Z »; on one day, « valable 20:10Z–21:10Z » as before) — the card, the brief and the Map's section say it by this function; and the verdict sentence loses « à votre niveau » when the SIGMET gives no levels or the flight has no altitude there (`onSayOf(tt, it)`: « Sur votre route et à votre heure. »), the class `on` unchanged. For one flight the card and the brief say the same line and the same validity (one classification). F495 to F497.
 - **Recomputed, not re-read**, when the route, the level or the hour changes (`renderAloft` → `sigRender`; the classification is kept
   while the read and the points are the same). `sigmetOf()` returns `{ state, res: { items, undrawn, noLevel }, n, at }` for the flight brief.
 - Four languages for every word (`sigmet_route.js` `TX`). Cases: F463 (the classes, pure bench), F464 (the card with an `on` SIGMET

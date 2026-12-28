@@ -20282,7 +20282,7 @@ def f464(c):
     c.ok(head.startswith('Turbulence forte · niveaux non donnés · de ') and 'gravité' not in head and 'sévère' not in head and ' après le départ, vers ' in head and re.search(r'\d\d:\d\dZ$', head), head,
          'the phrase of the hazard and its qualifier (« Turbulence forte », agreed, no scale-less figure), levels said not given, the distances, the hour of entry', what='line')
     c.ok('ZZZF ESSAI' in got[2] and 'valable' in got[2], got[2], 'the muted line: the FIR and the validity', what='muted')
-    c.eq(norm(got[3]), 'Sur votre route, à votre niveau et à votre heure.', 'the warning style with its sentence', what='sentence')
+    c.eq(norm(got[3]), 'Sur votre route et à votre heure.', 'the warning style with its sentence — the SIGMET of the stub gives no levels: nothing is claimed about the level (F497)', what='sentence')
     c.ok(got[4], 'the raw text is folded', what='raw')
     c.ok(got[5] >= 1, str(got[5]), 'the SIGMET were read through ctx.weather.sigmet', what='read')
     c.eq(c.js("'families' in window.__sigOpts"), False, 'LFXC → LFXD touches no American aerodrome: no `families` option (the frame\'s default, isigmet alone)', what='families option')
@@ -20593,6 +20593,78 @@ def f494(c):
     c.wait(2000)
     c.eq(asked, [], 'no request to VATSIM at the opening of the flight (limits not kept: not fetched)', what='no VATSIM request')
     c.eq(c.js('window.__sigCalls'), 0, 'and no SIGMET request without a gesture', what='no SIGMET request')
+
+
+_SIG_PURE = """
+      const R = await import('/modules/fuel/sigmet_route.js?v=0'), S = await import('/frame/lib/sigmet.js');
+      const tt = l => (row, v = {}) => String(row[l]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m);
+      const h = { tt: tt(0), esc: x => String(x), fold: () => '', distTxt: n => Math.round(n) + ' NM', ageHtml: () => '' };
+      const ring = [{ lat: 40, lon: -6 }, { lat: 40, lon: 9 }, { lat: 51, lon: 9 }, { lat: 51, lon: -6 }];
+      const sig = (from, to, base, top) => S.readIsigmets([{ icaoId: 'ZZZF', firId: 'ZZZF', firName: 'ZZZF ESSAI', seriesId: '1', hazard: 'TURB', qualifier: 'SEV', validTimeFrom: from,
+        validTimeTo: to, base, top, coords: ring, rawSigmet: 'WSZZ31 ZZZF ESSAI' }]);
+      const pts = (t, alt) => [{ lat: 45, lon: 0, altFt: alt, when: t }, { lat: 45, lon: 2, altFt: alt, when: t + 1800 }, { lat: 45, lon: 4, altFt: alt, when: t + 3600 }];
+      const card = (list, p, t) => { const d = document.createElement('div');
+        d.innerHTML = R.cardHtml(h, { state: 'ok', res: R.classify(list, p), n: list.length, at: t * 1000, nowMs: t * 1000 + 60000, missing: [] });
+        const i = d.querySelector('[data-sigitem]'); return i ? { cls: i.dataset.cls, muted: i.querySelectorAll('p')[0].textContent, say: i.querySelector('.f-warn')?.textContent || null } : null; };
+"""
+
+
+@case('F496', 'The validity of a SIGMET says the DAY before each hour as soon as its start, its end and the passage are not all on the same UTC day — a SIGMET across midnight no '
+      'longer reads as ended before the passage; on one day nothing changes', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 28 Dec 2026, from the capture of the card: « valable 20:10Z–21:10Z » for a passage at 00:20Z): `validOf(tt, s, whenS)` of '
+      '`sigmet_route.js` — same UTC day for the start, the end and the passage: « valable 20:10Z–21:10Z »; otherwise the day before EACH hour in the frame\'s short writing '
+      '(`fmtDayZ`, jj/mm): « valable 28/12 20:10Z – 29/12 02:10Z ». No new word; the card, the brief and the Map\'s section say it by this function. Red before: no `validOf`')
+def f496(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("async () => {" + _SIG_PURE + """
+      const d = Date.UTC(2026, 11, 28, 20, 10) / 1000, s1 = { fromS: d, toS: d + 3600 }, s2 = { fromS: d, toS: d + 6 * 3600 };
+      return { same: R.validOf(tt(0), s1, d + 1800), midnight: R.validOf(tt(0), s2, d + 1800), passNext: R.validOf(tt(0), s1, d + 5 * 3600), noPass: R.validOf(tt(0), s1),
+        langs: [1, 2, 3].map(l => R.validOf(tt(l), s2, d + 1800)), card: card(sig(d, d + 6 * 3600, null, null), pts(d + 600, 9000), d).muted };
+    }""")
+    c.eq(got['same'], 'valable 20:10Z–21:10Z', 'start, end and passage on the same UTC day: the hours alone, as before', what='same day')
+    c.eq(got['midnight'], 'valable 28/12 20:10Z – 29/12 02:10Z', 'a SIGMET across midnight UTC: the day before each hour', what='across midnight')
+    c.eq(got['passNext'], 'valable 28/12 20:10Z – 28/12 21:10Z', 'a passage on another day than the validity: the day before each hour too', what='passage on another day')
+    c.eq(got['noPass'], 'valable 20:10Z–21:10Z', 'no hour of passage known: the days of the validity alone decide', what='no passage')
+    c.eq(got['langs'], ['valid 28/12 20:10Z – 29/12 02:10Z', 'gültig 28/12 20:10Z – 29/12 02:10Z', 'válido 28/12 20:10Z – 29/12 02:10Z'], 'the same writing in the three other languages', what='languages')
+    c.ok('valable 28/12 20:10Z – 29/12 02:10Z' in got['card'], got['card'], 'the card says the validity by the same function', what='card')
+
+
+@case('F497', 'A SIGMET that does not give its levels is never said « à votre niveau »: the verdict sentence is « Sur votre route et à votre heure. »; the class « on » stays',
+      'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (ergonomist, 28 Dec 2026, from the capture: « niveaux non donnés » two lines above « … à votre niveau … »): `onSayOf(tt, it)` — the '
+      'sentence loses « à votre niveau » when the SIGMET gives no levels or the flight has no altitude there; with levels given and an altitude within them, the full '
+      'sentence. The cautious class « on » does not change. Red before: the full sentence in every case')
+def f497(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("async () => {" + _SIG_PURE + """
+      const t = 1800000000;
+      return { none: card(sig(t - 3600, t + 7200, null, null), pts(t, 9000), t), given: card(sig(t - 3600, t + 7200, 5000, 15000), pts(t, 9000), t),
+        noAlt: card(sig(t - 3600, t + 7200, 5000, 15000), pts(t, null), t), words: R.TX.onNoLevels };
+    }""")
+    c.eq([got['none']['cls'], got['none']['say']], ['on', 'Sur votre route et à votre heure.'], 'no levels in the SIGMET: on the route, nothing claimed about the level', what='levels not given')
+    c.eq([got['given']['cls'], got['given']['say']], ['on', 'Sur votre route, à votre niveau et à votre heure.'], 'levels given and the flight within them: the full sentence', what='levels given')
+    c.eq([got['noAlt']['cls'], got['noAlt']['say']], ['on', 'Sur votre route et à votre heure.'], 'no altitude of the flight there: nothing claimed about the level either', what='no altitude')
+    c.eq(got['words'][1:], ['On your route and at your hour.', 'Auf Ihrer Route und zu Ihrer Zeit.', 'En su ruta y a su hora.'], 'the three other languages', what='languages')
+
+
+@case('F495', 'For ONE flight the SIGMET card and the brief say the same line — the same distances and the same hour of passage, the same validity', 'F',
+      tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis and 9.9: the brief\'s point of attention is « SIGMET : » followed by the very line of the card (`headOf`), its source the FIR and the '
+      'validity by `validOf` with the same hour of passage; both read one classification (`sigmetOf`). Red before: no SIGMET card')
+def f495(c):
+    _sig_stub(c, 'ok')
+    _br_open(c)
+    c.tap(_BR_BTN)
+    c.until(f"!!document.querySelector('{_BR_PANEL}')", timeout=10000, what='the brief panel')
+    c.until(f"window.__sigCalls >= 1 && /SIGMET\\s*:/.test(document.querySelector('{_BR_PANEL} [data-brpart=\"points\"]')?.textContent || '')", timeout=25000,
+            what='the SIGMET read by the opening of the brief, in the points of attention')
+    got = c.js(f"""(() => {{ const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(),
+      li = [...document.querySelectorAll('{_BR_PANEL} [data-brpart="points"] li')].find(e => /SIGMET\\s*:/.test(e.textContent)), src = li.querySelector('.fu-brsrc'), lv = li.querySelector('.fu-brlv'),
+      i = document.querySelector('{FUEL} [data-sigmet] [data-sigitem]');
+      return {{ brief: n(li.textContent.replace(src.textContent, '').replace(lv.textContent, '')), source: n(src.textContent), card: n(i.querySelector('b').textContent), muted: n(i.querySelectorAll('p')[0].textContent) }} }})()""")
+    c.eq(got['brief'], 'SIGMET : ' + got['card'], 'the point of attention of the brief is the line of the card: same distances, same hour of passage', what='line')
+    c.ok(re.search(r'vers \d\d:\d\dZ$', got['card']), got['card'], 'the line ends with the hour of passage', what='hour')
+    c.eq(got['source'], got['muted'], 'the source of the point is the muted line of the card: the FIR and the validity', what='validity')
 
 
 # ---------------------------------------------------------------- the fuel lines that are only rules (modules/fuel/policy.js, 23 Dec 2026, F470-F479)
