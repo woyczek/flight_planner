@@ -160,7 +160,8 @@ export function navRows({
       min: cum - prevCum,
       cum,
       fuel: r1(burnt - prevFuel),
-      remaining: onBoard == null ? null : r1(onBoard - burnt)
+      // du carburant EXACT brûlé jusqu'au point, arrondi une seule fois : retranché du cumul déjà arrondi, il s'écartait jusqu'à 0,1 (F475)
+      remaining: onBoard == null ? null : r1(onBoard - fuelAt(P, c.nm))
     });
     prev = c.nm;
     prevCum = cum;

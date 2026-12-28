@@ -73,10 +73,11 @@ export const TEXTS = {
   ]
 };
 
-/** Le champ « Supplément » : sa valeur gardée en kg (vide : rien de saisi), dite dans l'unité du devis `eu` ; sa source se dit dessous (footDraw). */
+/** Le champ « Supplément » : sa valeur gardée en kg (vide : rien de saisi), dite dans l'unité du devis `eu` ; sa source se dit SOUS la grille des champs (footDraw) : dans
+ *  l'étiquette du champ, elle l'agrandissait et décentrait la case de 12 px (F105 : chaque case centrée sur son libellé). */
 export function extraField(tt, esc, kg, eu, fromKg) {
   const shown = Number.isFinite(+kg) && kg !== '' && kg !== null ? Math.round(fromKg(+kg, eu) * 10) / 10 : '';
-  return `<label class="f-field">${esc(tt(TEXTS.extraLabel, { u: eu }))}<input data-k="extra" inputmode="decimal" value="${esc(shown)}"><small class="f-muted" data-extrasrc></small></label>`;
+  return `<label class="f-field">${esc(tt(TEXTS.extraLabel, { u: eu }))}<input data-k="extra" inputmode="decimal" value="${esc(shown)}"></label>`;
 }
 
 /** Les indications et la source du supplément, redites à chaque dessin du devis (voir l'en-tête). */
@@ -85,8 +86,16 @@ export function footDraw($, box, q, tt, fuelTxt, unit) {
       ['reserveMin', q?.reserveMin],
       ['contPct', q?.contingencyPct]
     ]) $(`[data-k="${k}"]`)?.setAttribute('placeholder', v ?? '');
-  const src = box.querySelector('[data-extrasrc]');
-  if (src) src.textContent = q?.extra > 0 ? `${fuelTxt(q.extra, unit)} · ${tt(TEXTS[q.extraSrc === 'sheet' ? 'extraFromSheet' : 'extraFromEntry'])}` : tt(TEXTS.extraNone);
+  // la ligne de source : une sœur de la grille, juste après elle (la grille est redessinée par innerHTML, la ligne reste) ; pas de champ, pas de ligne
+  let src = box.parentElement?.querySelector(':scope > [data-extrasrc]') || null;
+  if (!box.querySelector('[data-k="extra"]')) return void src?.remove();
+  if (!src) {
+    src = box.ownerDocument.createElement('p');
+    src.className = 'f-muted';
+    src.dataset.extrasrc = '';
+    box.after(src);
+  }
+  src.textContent = q?.extra > 0 ? `${fuelTxt(q.extra, unit)} · ${tt(TEXTS[q.extraSrc === 'sheet' ? 'extraFromSheet' : 'extraFromEntry'])}` : tt(TEXTS.extraNone);
 }
 
 const cell = (esc, label, fuel, attrs) => `<tr ${attrs}><td>${esc(label)}</td><td></td><td></td><td class="f-num">${fuel}</td></tr>`,
