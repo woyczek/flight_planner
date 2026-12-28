@@ -322,32 +322,52 @@ export function noteOnce(k, text, kind = 'warn', o = undefined) {
   S.ctx.notify?.(text, kind, o);
 }
 /** Base absente, dite hors des notes de la feuille : là où elles ne sont PAS affichées (un téléphone, feuille à sa position normale ou réduite), une note flottante
- *  porte la réponse COURTE d'AeroDB telle quelle (baseAbsent() sans { home } : sa phrase et son geste) ; elle reste jusqu'au geste ou à la croix, n'est dite qu'une fois
- *  par montage (S.baseSaid : un retour sur la Carte la redit, D5b) et se retire seule quand les notes sont affichées, quand la base est prête ou devant
- *  la note à action d'un autre (N271). Elle suit le bloc des notes (baseBox) : tant qu'il dit autre chose (« en construction… », lancée par le terrain
- *  habituel du tutoriel ou ailleurs, puis sa fin), elle n'est pas dite, ou se retire (K3010). Sans vol, le bloc est la ligne 2 de la carte de l'état vide, toujours
- *  en vue : jamais de note flottante (l'ergonome, 24 déc. 2026). */
+ *  dit ce que dit le bloc des notes (baseBox : la réponse de baseAbsent({ home }), le terrain habituel compris, K3007) : sa phrase et son geste, jamais
+ *  « Indiquer mon terrain habituel » quand le terrain est donné ; « en construction… » sans geste tant qu'un travail tourne (K3010). Elle reste jusqu'au geste ou à la
+ *  croix, n'est redite que si le bloc dit autre chose (S.baseSaid : un retour sur la Carte la redit, D5b) et se retire seule quand les notes sont affichées, quand la
+ *  base est prête ou devant la note à action d'un autre (N271). Sans vol, le bloc est la ligne 2 de la carte de l'état vide, toujours en vue : jamais de note
+ *  flottante (l'ergonome, 24 déc. 2026). */
 const BASE_KEY = 'maps-nobase';
-export async function baseNote() {
+// la réponse dessinée par AeroDB (paint : ses états, ses gestes, son avancement) ; sinon le bloc est sa phrase et son geste
+const painted = ab => ab.state === 'stale' || ab.canUpdate || ab.ids?.length;
+/** Ce que dit le bloc : { text, label, run } ; null quand il ne dit rien encore (le dessin d'AeroDB pas encore là) ou que la base est faite. Le geste dessiné
+ *  qui fait avancer la base ([data-update]) est repris tel quel : la note le touche ; « Arrêter » reste au bloc. */
+function blockSays() {
+  const ab = S.baseAb,
+    st = S.baseEl?.querySelector('[data-state]');
+  if (!painted(ab)) return ab.text ? {
+    text: tt(ab.text),
+    label: ab.action ? tt(ab.action.label) : '',
+    run: () => ab.action.newTab ? window.open(tt(ab.action.href), '_blank', 'noopener') : location.hash = tt(ab.action.href)
+  } : null;
+  if (!st || st.dataset.state === 'done') return null;
+  const btn = S.baseEl.querySelector('[data-update]');
+  return {
+    text: st.textContent.trim(),
+    label: btn ? btn.textContent.trim() : '',
+    run: () => btn.click()
+  };
+}
+export function baseNote() {
   const me = S;
   if (!S?.ctx?.notify) return;
-  const shown = innerWidth >= 1000 || S.sh?.pos === 'expanded' || !S.route.points.length;
-  if (!S.baseAb || shown || blockMoved()) return S.ctx.dismissNote?.(BASE_KEY);
-  if (S.baseSaid) return;
-  const ab = await Promise.resolve(S.ctx.aerodb?.baseAbsent?.()).catch(() => null);
-  if (S !== me || !ab?.text || S.baseSaid || blockMoved() || !S.route.points.length) return;
-  S.baseSaid = true;
-  S.ctx.notify(tt(ab.text), 'warn', {
+  const shown = innerWidth >= 1000 || S.sh?.pos === 'expanded' || !S.route.points.length,
+    says = S.baseAb && !shown && !S.baseYield ? blockSays() : null;
+  if (!says) return S.ctx.dismissNote?.(BASE_KEY);
+  const sig = says.text + '|' + says.label;
+  if (S.baseSaid === sig) return;
+  const first = !S.baseSaid;
+  S.baseSaid = sig;
+  S.ctx.notify(says.text, 'warn', {
     key: BASE_KEY,
-    ...(ab.action ? {
+    ...(says.label ? {
       action: {
-        label: tt(ab.action.label),
-        run: () => {
-          location.hash = ab.action.href;
-        }
+        label: says.label,
+        run: says.run
       }
     } : {})
   });
+  if (!first) return;
   // une note à action d'un autre (« Ouvrir » d'un message de la mission) passe devant : la note de la base se retire (un téléphone n'en montre qu'une,
   // et la sienne attendrait derrière celle-ci) ; elle n'est pas redite dans ce montage, le bloc des notes la dit feuille agrandie. Un choix de la
   // Carte (N271), que l'ergonome peut revoir
@@ -355,6 +375,7 @@ export async function baseNote() {
     const d = e.detail || {};
     if (d.key === BASE_KEY || !d.label) return;
     stop();
+    me.baseYield = true;
     me.ctx.dismissNote?.(BASE_KEY);
   };
   const stop = () => removeEventListener('frame-note', yieldTo);
@@ -368,12 +389,6 @@ export function writeNotes() {
   setHtml(S.notesEl, html);
   baseBox();
 }
-/** Le bloc des notes dit-il autre chose que « pas encore construite » (le dessin d'AeroDB : data-state « building », « stuck », « done », « failed »…) ?
- *  La note flottante, réponse courte, ne vaut que pour son état « absent », ou pour un bloc qu'AeroDB ne dessine pas. */
-const blockMoved = () => {
-  const st = S?.baseEl?.querySelector('[data-state]')?.dataset.state;
-  return !!st && st !== 'absent';
-};
 /** Le nœud du bloc, suivi pour la note flottante : chaque redessin d'AeroDB (une construction qui démarre, avance ou finit) la redemande à baseNote ; sans vol, le
  *  cadrage du terrain habituel suit sa hauteur (homeFrame). */
 function follow(box) {
@@ -403,7 +418,7 @@ function baseBox() {
   box.dataset.sig = sig;
   // un pays connu à construire (la réponse porte ses zones, `ids`) passe AUSSI par le dessin d'AeroDB, même sans bouton : le terrain habituel
   // donné, son pays se construit seul et le bloc doit suivre CE travail (« en construction… », « Arrêter » ; tutoriel, étape 16, K2472)
-  if ((ab.state === 'stale' || ab.canUpdate || ab.ids?.length) && window.AeroDBBaseAbsent?.paint) window.AeroDBBaseAbsent.paint(box, ab, {
+  if (painted(ab) && window.AeroDBBaseAbsent?.paint) window.AeroDBBaseAbsent.paint(box, ab, {
     tt,
     esc,
     api: S.ctx.aerodb.api || S.ctx.aerodb,
