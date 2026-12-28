@@ -25775,3 +25775,248 @@ def k3007(c):
     c.eq(len(upd), 1, 'ONE build of the country, started by the gesture of the note', what='build')
     c.eq(c.js(_K3007_NOTE), [{'text': 'Base aéronautique en construction…', 'btn': ''}], 'the note says the build, without a gesture', what='note while building')
     c.check_errors()
+
+
+# ---------------------------------------------------------------- the SIGMET in the two vertical profiles of the Map (modules/maps/sigmet_coupe.js, K3016-K3019)
+# The validated mockup modules/fuel/maquette/sigmet_coupe.html is the contract: one band per SIGMET from its base to its top over the distance where the
+# route is in its zone; flight profile: hatched (crossed at the level and the hour) or dotted (near), the trajectory thickened in red inside; weather
+# profile: every zone valid at the instant of the cut. The Map reads only what the frame KEPT (ctx.weather.sigmet in cacheOnly: no request), only when
+# the flight is within the SIGMET horizon (12 h); outside: no band, one line in ordinary ink (the words of Fuel). Invented flight LFXC -> LFXD at
+# 8,000 ft (66.4 NM, TOC 10 NM, TOD 12 NM before LFXD), invented SIGMETs of an invented FIR ZZZF, the reserve seeded where the frame keeps it.
+_SIG_RESERVE = 'cache/weather/sigmet/isigmet.json'
+
+
+def _sig_ring(lon0, lon1):
+    """A box from 45 N to 47 N between two longitudes: the route LFXC (46.40 N 0.70 W) -> LFXD (45.60 N 0.40 E) crosses it from side to side."""
+    return [{'lat': 45.0, 'lon': lon0}, {'lat': 45.0, 'lon': lon1}, {'lat': 47.0, 'lon': lon1}, {'lat': 47.0, 'lon': lon0}]
+
+
+def _sig_flight(planned):
+    """The invented flight LFXC -> LFXD of a C172 at 8,000 ft, planned at `planned`, a quote of 40 min (taxi 10 min): its hours of passage."""
+    f = _k2886_flight({})
+    f['updated_at'] = iso(now())
+    f['planned_at'] = iso(planned)
+    f['quote'] = {'minutes': 40, 'taxiMin': 10}
+    return f
+
+
+def _sig_docs(c, planned, reserve=True):
+    """The documents of a case: the flight and, `reserve`, the frame's kept international SIGMETs (read 10 min ago), four of them along the route:
+    OFF (TS, 20,000-30,000 ft, 6.0-15.1 NM: far above the flight), ON (severe turbulence, 5,000-12,000 ft, 19.9-33.2 NM: crossed at level and hour),
+    NEAR (moderate icing, 10,000-18,000 ft, 42.3-51.3 NM: 2,000 ft above the flight), LATE (TS without levels, 57.4-63.4 NM, valid from 4 h after the
+    departure: neither the flight nor the instant of the weather cut). The items are read by the frame's own reader (frame/lib/sigmet.js)."""
+    docs = fdocs(_sig_flight(planned))
+    if not reserve:
+        return docs
+    t0, p0, H = int(now().timestamp()), int(planned.timestamp()), 3600
+    mk = lambda sid, hz, q, frm, to, base, top, ring: {'icaoId': 'ZZZF', 'firId': 'ZZZF', 'firName': 'ZZZF ESSAI', 'seriesId': sid, 'hazard': hz, 'qualifier': q,
+                                                         'validTimeFrom': frm, 'validTimeTo': to, 'base': base, 'top': top, 'coords': ring, 'rawSigmet': f'WSZZ31 ZZZF {sid}'}
+    raw = [mk('OFF', 'TS', 'FRQ', t0 - H, t0 + 5 * H, 20000, 30000, _sig_ring(-0.60, -0.45)), mk('ON', 'TURB', 'SEV', t0 - H, t0 + 5 * H, 5000, 12000, _sig_ring(-0.37, -0.15)),
+           mk('NEAR', 'ICE', 'MOD', t0 - H, t0 + 5 * H, 10000, 18000, _sig_ring(0.0, 0.15)), mk('LATE', 'TS', 'EMBD', p0 + 4 * H, p0 + 8 * H, None, None, _sig_ring(0.25, 0.35))]
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    items = c.js("async (raw) => (await import('/frame/lib/sigmet.js?v=0')).readIsigmets(raw)", raw)
+    return docs + [[_SIG_RESERVE, {'at': t0 * 1000 - 600000, 'source': 'aviationweather.gov', 'data': items}, 'cache']]
+
+
+def _sig_requests(c):
+    """Every request of the page that asks for SIGMETs (aviationweather.gov, directly or through the launcher's relay), from now on: a list it fills."""
+    seen = []
+
+    def on(r):
+        body = ''
+        try:
+            body = r.post_data or ''
+        except Exception:
+            body = ''
+        if re.search(r'aviationweather|isigmet|airsigmet', r.url + ' ' + body, re.I):      # never the code files sigmet.js, sigmet_route.js
+            seen.append(r.url)
+    c.page.on('request', on)
+    return seen
+
+
+def _sig_open(c, planned, reserve=True, forecast=False):
+    """Opens the Map on the flight planned at `planned` (the reserve seeded or not; `forecast`: a synthetic forecast of the route for the weather cut),
+    waits for its profile and for the SIGMET state (a band said, or a line under the cuts); returns the list of SIGMET requests seen since the start."""
+    seen = _sig_requests(c)
+    docs = _sig_docs(c, planned, reserve)
+    if not reserve:     # the reserve of an earlier open of the same case: gone (nothing kept)
+        forget(c.page, [_SIG_RESERVE], c.base)
+    if forecast:
+        from lib import seed_forecast
+        seed_forecast(c.page, c.base, route=docs[1][1]['route'], level_ft=8000)
+    c.open('maps', docs=docs, flight=False, wait=False, aero_extra=_NF_AERO)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.prof?.plan && !!window.__mp.S.geo", timeout=20000, what='the profile')
+    c.until("() => (document.querySelector('.mp-pc')?.dataset.sigmet || '') !== '' || !!document.querySelector('.mp-notes [data-sigstate]')", timeout=10000,
+            what='the SIGMET of the profile: bands drawn, or a line under the cuts')
+    return seen
+
+
+def _sig_bands(text):
+    """« on:19.9-33.2|near:42.3-51.3 » -> [('on', 19.9, 33.2), ...]."""
+    return [(b.split(':')[0], *map(float, b.split(':')[1].split('-'))) for b in text.split('|') if b]
+
+
+def _sig_near(got, want, tol=1.0):
+    """The bands `got` are the bands `want` (class, entry, exit), each distance within `tol` NM."""
+    return len(got) == len(want) and all(g[0] == w[0] and abs(g[1] - w[1]) <= tol and abs(g[2] - w[2]) <= tol for g, w in zip(got, want))
+
+
+def _sig_notes(c):
+    """The SIGMET line under the cuts: [state, text] (spaces of every kind made one), or None."""
+    return c.js("""() => { const p = document.querySelector('.mp-notes [data-sigstate]');
+      return p ? [p.dataset.sigstate, p.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()] : null }""")
+
+
+# The pixels of the flight profile: in a box of the cut given in NM and ft, the share of the pixels that are reddish (a hatch of the SIGMET ink), of
+# strong red (the thickened trajectory), and, along a vertical line, the share of rows that have a pixel of the border's red (solid or dashed border).
+_SIG_PIX = """([boxes]) => { const S = window.__mp.S, g = S.geo, cv = S.pc, k = cv.width / cv.clientWidth, ctx = cv.getContext('2d'), P = window.MapsProfile;
+  const X = nm => P.xOf(g, nm * 1852), Y = ft => g.padT + (g.H - g.padT - g.padB) * (1 - (Math.min(Math.max(ft, g.bottom), g.top) - g.bottom) / (g.top - g.bottom));
+  const px = (x0, y0, x1, y1) => { const X0 = Math.round(Math.min(x0, x1) * k), Y0 = Math.round(Math.min(y0, y1) * k), w = Math.max(1, Math.round(Math.abs(x1 - x0) * k)),
+    h = Math.max(1, Math.round(Math.abs(y1 - y0) * k)); return { d: ctx.getImageData(X0, Y0, w, h).data, w, h } };
+  const out = {};
+  for (const [name, kind, a, b, c2, d] of boxes) {
+    if (kind === 'area') { const { d: D } = px(X(a), Y(c2), X(b), Y(d)); let red = 0, strong = 0, n = 0;
+      for (let i = 0; i < D.length; i += 4) { n++; if (D[i] - D[i + 1] > 30 && D[i] - D[i + 2] > 30) red++; if (D[i] > 140 && D[i + 1] < 90 && D[i + 2] < 90) strong++ }
+      out[name] = { red: Math.round(100 * red / n), strong: Math.round(100 * strong / n) } }
+    else { const x = X(a), { d: D, w, h } = px(x - 4, Math.max(Y(c2), g.padT + 1), x + 4, Y(d)); let rows = 0;
+      for (let r = 0; r < h; r++) { let hit = false; for (let q = 0; q < w; q++) { const i = 4 * (r * w + q); if (D[i] - D[i + 1] > 60 && D[i] - D[i + 2] > 60) hit = true } if (hit) rows++ }
+      out[name] = Math.round(100 * rows / h) } }
+  return { ...out, top: g.top, sigmet: cv.dataset.sigmet || '' } }"""
+
+
+@case('K3016', 'The SIGMET in the FLIGHT profile of the Map (mockup sigmet_coupe.html): the crossed one a hatched band 5,000-12,000 ft over 19.9-33.2 NM with the '
+      'trajectory thickened in red inside, the near one a dotted band, the one far above and the one valid later none; the cursor reads the SIGMET', 'D',
+      tags=('maps', 'sheet', 'weather'), designs=('standard',), night=False, screens=True, langs4=False,
+      rule='The user (23 Dec 2026): « il faut le voir dans le profil vertical (y compris météo) »; the mockup validated (« Oui, validée »): one band per SIGMET from its base '
+      'to its top over the distance where the route is in its zone, hatched = crossed at the level and the hour, dotted = near (under 4,000 ft or 2 h), the trajectory '
+      'thickened in red inside, the cursor reads it; the data are Fuel\'s bandsOf on the Map\'s own profile points, the words Fuel\'s (phraseOf, levelsOf). The scale of the '
+      'cut rises 1,500 ft above the base of a band (to FL195), as for an airspace: the near band above the flight is seen. Red before: no band (data-sigmet absent)')
+def k3016(c):
+    _sig_open(c, now() + datetime.timedelta(hours=1))
+    m = c.js(_SIG_PIX, [[['onArea', 'area', 22, 31, 11000, 9200], ['nearArea', 'area', 44, 50, 10800, 10200], ['onBorder', 'line', 19.9, 0, 12000, 5000],
+                         ['nearBorder', 'line', 42.3, 0, 12000, 10000], ['onTraj', 'area', 24, 29, 8300, 7700], ['nearTraj', 'area', 44, 50, 8300, 7700]]])
+    c.ok(_sig_near(_sig_bands(m['sigmet']), [('on', 19.9, 33.2), ('near', 42.3, 51.3)]), m['sigmet'],
+         'two bands: ON (crossed at 8,000 ft and at its hour) 19.9-33.2 NM, NEAR (2,000 ft above) 42.3-51.3 NM; OFF (12,000 ft above) and LATE (valid 4 h after) none',
+         what='data-sigmet')
+    c.ok(m['top'] >= 11500, m, 'the scale rises above the base of the near band (10,000 ft + 1,500 ft): it is seen', what='scale')
+    c.ok(m['onArea']['red'] >= 25, m, 'the crossed band is hatched in the SIGMET ink (a quarter of its pixels at least, above the trajectory)', what='hatch')
+    c.ok(m['nearArea']['red'] <= 5, m, 'the near band is not hatched (a light tint only; measured under its label)', what='near tint')
+    c.ok(m['onBorder'] >= 90, m, 'the crossed band has a solid border', what='solid border')
+    c.ok(30 <= m['nearBorder'] <= 80, m, 'the near band has a dashed border (4 px drawn, 3 px left)', what='dashed border')
+    c.ok(m['onTraj']['strong'] >= 15, m, 'inside the crossed band the trajectory is thickened in red', what='red trajectory')
+    c.ok(m['nearTraj']['strong'] <= 2, m, 'under the near band the trajectory keeps its ink (it is not inside the levels)', what='no red outside')
+    # the cursor reads the SIGMET: the line under the profile and the bubble (the words of Fuel, in French)
+    c.js("async () => { (await import('/modules/maps/profile_view.js')).setCursor(26 * 1852); return true }")
+    strip = c.js("() => window.__mp.S.stripEl.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ')")
+    c.ok('SIGMET · Turbulence forte · 5 000 ft–12 000 ft' in strip, strip, 'the line under the profile reads « SIGMET · Turbulence forte · 5 000 ft–12 000 ft »', what='strip')
+    box = c.js("() => { const S = window.__mp.S, r = S.profBox.getBoundingClientRect(); return [r.left + window.MapsProfile.xOf(S.geo, 26 * 1852), r.top + S.geo.padT + 20] }")
+    c.page.mouse.move(box[0] - 4, box[1])
+    c.page.mouse.move(box[0], box[1])
+    c.until("() => { const t = window.__mp.S.ptipEl; return !t.hidden && /SIGMET/.test(t.textContent) }", timeout=4000, what='the bubble of the profile')
+    tip = c.js("() => window.__mp.S.ptipEl.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ')")
+    c.ok(tip.startswith('SIGMET · Turbulence forte · 5 000 ft–12 000 ft'), tip, 'the bubble reads the SIGMET first: « SIGMET · Turbulence forte · 5 000 ft–12 000 ft »',
+         what='bubble head')
+    # the validity is Fuel's validOf (the day in front of each hour when the validity and the passage are not on one UTC day: the ergonomist, 28 Dec 2026)
+    c.ok(re.search(r'ZZZF ESSAI · valable (\d\d:\d\dZ–\d\d:\d\dZ|\d\d/\d\d \d\d:\d\dZ – \d\d/\d\d \d\d:\d\dZ) · de 20 NM à 33 NM après le départ, vers \d\d:\d\dZ', tip), tip,
+         'then « ZZZF ESSAI · valable hh:mmZ–hh:mmZ · de 20 NM à 33 NM après le départ, vers hh:mmZ » (or the days in front of the hours)', what='bubble validity')
+    c.ok('Sur votre route, à votre niveau et à votre heure.' in tip, tip, 'and the verdict of a crossed SIGMET (Fuel\'s onSayOf)', what='bubble verdict')
+    if c.width < 1000:
+        c.drag('.mp-grip', -300)
+        c.wait(800)
+        c.js("async () => { (await import('/modules/maps/profile_view.js')).setCursor(26 * 1852); return true }")
+        box = c.js("() => { const S = window.__mp.S, r = S.profBox.getBoundingClientRect(); return [r.left + window.MapsProfile.xOf(S.geo, 26 * 1852), r.top + S.geo.padT + 20] }")
+        c.page.mouse.move(box[0] - 4, box[1])
+        c.page.mouse.move(box[0], box[1])
+        c.wait(500)
+    c.shot(f'K3016_flight_{c.width}.png')
+    c.check_errors()
+
+
+@case('K3017', 'The SIGMET in the WEATHER profile of the Map: every zone valid at the instant of the cut is a band, whatever its levels (OFF, ON, NEAR), the one valid '
+      'later none; the cursor reads the SIGMET on the cut', 'D', tags=('maps', 'sheet', 'weather'), designs=('standard',), night=False, screens=True, langs4=False,
+      rule='The user (23 Dec 2026): « (y compris météo) »: the weather cut shows an instant (its departure time), not the flight: Fuel\'s bandsOf with atS gives every '
+      'zone the route crosses valid at that instant, class « valid », drawn hatched as in the mockup, the label of the hazard (phraseOf) when it fits, the reading under '
+      'the cursor « SIGMET · aléa · niveaux ». Red before: no band (data-sigmet absent on the cut)')
+def k3017(c):
+    _sig_open(c, now() + datetime.timedelta(hours=1), forecast=True)
+    c.tap('.mp-chip[data-view="weather"]')
+    c.until("() => { const s = document.querySelector('.mp-dbody svg'); return !!s && s.getBoundingClientRect().height > 0 }", timeout=15000, what='the weather cut')
+    c.until("() => (document.querySelector('.mp-dbody[data-sigmet]')?.dataset.sigmet || '') !== ''", timeout=6000, what='the SIGMET of the weather cut')
+    got = c.js("() => { const e = document.querySelector('.mp-dbody[data-sigmet]'); return [e.dataset.sigmet, e.querySelectorAll('rect[fill=\"url(#mp-wxsig-h)\"]').length] }")
+    c.ok(_sig_near(_sig_bands(got[0]), [('valid', 6.0, 15.1), ('valid', 19.9, 33.2), ('valid', 42.3, 51.3)]), got,
+         'three bands valid at the departure: OFF 6.0-15.1, ON 19.9-33.2, NEAR 42.3-51.3 NM, whatever their levels; LATE (from 4 h after) none', what='data-sigmet')
+    c.eq(got[1], 3, 'three hatched bands drawn on the cut', what='bands drawn')
+    c.js("async () => { (await import('/modules/maps/profile_view.js')).setCursor(26 * 1852); return true }")
+    c.wait(400)
+    read = c.js("() => (document.querySelector('.mp-dbody [data-sigread]')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ')")
+    c.eq(read, 'SIGMET · Turbulence forte · 5 000 ft–12 000 ft', 'the cursor at 26 NM reads the SIGMET it is in', what='reading')
+    if c.width < 1000:
+        c.drag('.mp-grip', -300)
+        c.wait(800)
+        c.js("async () => { (await import('/modules/maps/profile_view.js')).setCursor(26 * 1852); return true }")
+        c.wait(400)
+    c.shot(f'K3017_weather_{c.width}.png')
+    c.check_errors()
+
+
+@case('K3018', 'The Map never ASKS for SIGMETs: opening it, building the flight profile, opening the weather profile and changing the date of the flight make no SIGMET '
+      'request; it reads only what the frame kept (cacheOnly), without the American feed for LFXC -> LFXD, and nothing outside the 12-hour horizon', 'D',
+      tags=('maps', 'weather'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The ergonomist (27 Dec 2026): route A, the Map reads ctx.weather.sigmet({ cacheOnly: true }) when it builds a cut and only when sigmetWindow says « ok »; '
+      'airsigmet only if touchesUs; only Fuel\'s gestures (« Lire la météo », the brief) ask the host. Counted: the requests of the page that name aviationweather or '
+      'sigmet (zero), and the Map\'s calls once the date is changed (one, cacheOnly, no families; none for a date beyond the horizon). Red before: the Map read no SIGMET at '
+      'all (no band, no call)')
+def k3018(c):
+    seen = _sig_open(c, now() + datetime.timedelta(hours=1), forecast=True)
+    c.until("() => (document.querySelector('.mp-pc')?.dataset.sigmet || '') !== ''", timeout=6000, what='the bands, read from the kept SIGMETs')
+    c.eq(seen, [], 'opening the Map and building its profile: no SIGMET request', what='requests at mount')
+    c.tap('.mp-chip[data-view="weather"]')
+    c.until("() => (document.querySelector('.mp-dbody[data-sigmet]')?.dataset.sigmet || '') !== ''", timeout=15000, what='the weather cut with its SIGMET')
+    c.eq(seen, [], 'opening the weather profile: no SIGMET request', what='requests of the weather cut')
+    # the date of the flight changed (what Fuel writes when the date is typed): the cut is rebuilt, the kept SIGMETs read again, no request
+    c.js("""() => { const S = window.__mp.S, w = S.ctx.weather, o = w.sigmet.bind(w); window.__sig = [];
+      S.ctx = { ...S.ctx, weather: { ...w, sigmet: async (a) => { window.__sig.push([!!a?.cacheOnly, 'families' in (a || {})]); return o(a) } } }; return true }""")
+    for hours, calls in ((2, [[True, False]]), (30, [[True, False]])):
+        f = _sig_flight(now() + datetime.timedelta(hours=hours))
+        c.js("""async (f) => { const S = window.__mp.S; f.updated_at = new Date(Date.now() + 1000).toISOString(); await S.ctx.data.put('pilot/ABC/current_flight.json', f); return true }""", f)
+        c.until("(n) => window.__mp.S.route.flight?.planned_at === n", f['planned_at'], timeout=8000, what=f'the flight dated +{hours} h read by the Map')
+        c.wait(1500)
+        c.eq(c.js("() => window.__sig"), calls, f'date +{hours} h: the Map read the kept SIGMETs once, cacheOnly, without the American feed (+30 h: beyond the horizon, no read)',
+             what=f'calls at +{hours} h')
+        c.eq(seen, [], f'date +{hours} h: no SIGMET request', what=f'requests at +{hours} h')
+    c.check_errors()
+
+
+@case('K3019', 'Outside the SIGMET horizon, or nothing kept: no band, and ONE line under the cuts in ordinary ink with the words of Fuel — « trop tôt », « l\u2019heure du vol '
+      'est passée », « pas encore lus » — for the flight and the weather profile alike, never a profile without hatching that reads « no SIGMET »', 'D',
+      tags=('maps', 'sheet', 'weather'), designs=('standard',), night=False, screens=True, langs4=False,
+      rule='The ergonomist (27 Dec 2026): early or past (sigmetWindow): draw nothing, show ONE line TX.early or TX.past of sigmet_route.js, ordinary ink, where the profile '
+      'says its state (the notes of the sheet), no floating note, no button; at 0 or a missing family: draw nothing, the existing « pas encore lus » sentence. Red before: '
+      'no line')
+def k3019(c):
+    want = {'early': 'SIGMET : trop tôt pour ce vol. Ils se lisent dans les 12 heures avant le départ.',
+            'past': 'SIGMET : non lus, l’heure du vol est passée.',
+            'unread': 'SIGMET : pas encore lus — « Lire la météo des terrains » les lit aussi.'}
+    for state, hours, reserve in (('early', 30, True), ('past', -5, True), ('unread', 1, False)):
+        _sig_open(c, now() + datetime.timedelta(hours=hours), reserve=reserve, forecast=state != 'early')
+        c.until("() => !!document.querySelector('.mp-notes [data-sigstate]')", timeout=8000, what=f'{state}: the SIGMET line under the cuts',
+                diag="() => JSON.stringify({ sig: window.__mp.S.sig, notes: window.__mp.S.notesEl.innerHTML.slice(0, 300) })")
+        got = _sig_notes(c)
+        c.eq(got, [state, want[state]], f'{state}: one line, the words of Fuel', what=f'{state} line')
+        r = c.js("""() => { const p = document.querySelector('.mp-notes [data-sigstate]'); return { n: document.querySelectorAll('.mp-notes [data-sigstate]').length,
+          warn: p.closest('.f-warn') ? 1 : 0, btn: p.querySelectorAll('button').length, bands: document.querySelector('.mp-pc').dataset.sigmet || '' } }""")
+        c.eq(r, {'n': 1, 'warn': 0, 'btn': 0, 'bands': ''}, f'{state}: ONE line, ordinary ink, no button; no band on the flight profile', what=f'{state} shape')
+        if c.width < 1000:
+            c.drag('.mp-grip', -300)
+            c.wait(800)
+        c.shot(f'K3019_{state}_flight_{c.width}.png')
+        if state != 'early':        # the forecast is seeded for today and tomorrow: the weather cut of a flight in 30 h has none
+            c.tap('.mp-chip[data-view="weather"]')
+            c.until("() => { const s = document.querySelector('.mp-dbody svg'); return !!s && s.getBoundingClientRect().height > 0 }", timeout=15000, what=f'{state}: the weather cut')
+            c.wait(600)
+            w = c.js("""() => ({ bands: document.querySelectorAll('.mp-dbody rect[fill="url(#mp-wxsig-h)"]').length, line: document.querySelectorAll('.mp-notes [data-sigstate]').length })""")
+            c.eq(w, {'bands': 0, 'line': 1}, f'{state}: the weather profile has no band and the same line under it', what=f'{state} weather')
+            c.shot(f'K3019_{state}_weather_{c.width}.png')
+    c.check_errors()
