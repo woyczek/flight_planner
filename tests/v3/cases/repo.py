@@ -10243,3 +10243,19 @@ def k3221(c):
     c.ok(re.search(r"\n  download: \['Télécharger'", texts) is not None and re.search(r"\n  pickup: \['Prendre le fichier téléchargé'", texts) is not None and "choose: ['Choisir le fichier…'" in texts, '', 'the three buttons exist in the words of the screen', what='buttons')
     mq = c.root / 'modules' / 'data' / 'maquette' / 'quatre_voies.html'
     c.ok(mq.is_file() and 'details class="d-wf"' in mq.read_text(encoding='utf-8'), '', 'the maquette of the open source at 390 is there', what='maquette')
+
+@case('K3222', 'Données: the block of a source is drawn through the fold of ways (ways_line.js): its title is the regime line, its body holds the ways in order (the EAD access, then the hand block), the ticks and the inventory follow, the fold is open unless the person closed it, and the closing is kept',
+      'K', tags=('data',), static=True,
+      rule='The ergonomist, 29 Dec 2026: the order of a source becomes name, regime line (title of the fold), body of the fold = ways 2, 3, 4 in order, then the inventory and what followed; open by default (what the fold holds was visible without it), the person\'s closing kept.')
+def k3222(c):
+    rd = lambda *p: (c.root.joinpath(*p)).read_text(encoding='utf-8')
+    cw, mod = rd('modules', 'data', 'countries.js'), rd('modules', 'data', 'module.js')
+    i = cw.index('function sourceHtml(')
+    fn = cw[i:cw.index('\n}\n', i)]
+    c.ok("waysHeader(id, {" in fn and "regimeAttrs: 'data-regime-line'" in fn, '', 'sourceHtml draws its header through waysHeader, the regime line keeps data-regime-line', what='header')
+    c.ok(fn.index('eadHtml(id, zone, item)') < fn.index('handHtml(id, zone, z, item, cy, msg)') < fn.index('tickList('), '', 'the body of the fold holds the EAD access, then the hand block, both before the ticks', what='order')
+    c.ok(fn.count('eadHtml(') == 1 and fn.count('handHtml(') == 1, '', 'each block is drawn once (no second copy outside the fold)', what='once')
+    c.ok('open: !S.cw.waysShut.has(id)' in fn and 'waysShut: new Set()' in cw, '', 'the fold is open unless the person closed it', what='open')
+    c.ok(re.search(r"ways: \(id, open\) => \{\s*if \(S\.cw\) S\.cw\.waysShut\[open \? 'delete' : 'add'\]\(id\);", mod) is not None, '', 'the closing is kept from one drawing to the next (module.js FOLD_EFFECT ways)', what='kept')
+    c.ok('<div class="d-srch"><h4>${esc(name)}</h4>${reg ?' not in cw, '', 'the old header of the source block is gone', what='old header')
+

@@ -639,6 +639,9 @@ const FOLD_EFFECT = {
   mycov: (id, open) => {
     S.myCovOpen = open;
   }, // « Ma couverture » (paquets, case « Je certifie… »), repliée d'origine
+  ways: (id, open) => {
+    if (S.cw) S.cw.waysShut[open ? 'delete' : 'add'](id);
+  }, // le pli des voies d'une source : refermé à la main, il le reste d'un dessin à l'autre
   todo: (id, open) => {
     if (S.cw) S.cw.todoOpen = open;
   }, // « À faire ce mois-ci » : replié d'origine, l'ouverture à la main est gardée

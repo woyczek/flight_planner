@@ -125,6 +125,9 @@ import {
   zoneUploadOff
 } from './upload.js';
 import {
+  waysHeader
+} from './ways_line.js'; // le pli des voies d'une source : le titre est la ligne du régime (le gabarit : ways.js)
+import {
   collectHtml,
   isCollection,
   wantCollect
@@ -197,6 +200,7 @@ export const cwInit = () => ({
   older: new Map(), // SOG-0735 (2) : zone → { phase: 'reading' | 'ready', stale } : les sortes de la zone lues à un cycle plus ancien (aerodb.staleOf), lues à l'ouverture de sa fiche
   thread: new Map(), // le fil de la dernière opération de chaque pays (zoneop.js) : identifiant → { state, steps, bilan, why }
   todoOpen: false, // le bloc « À faire ce mois-ci » : replié d'origine
+  waysShut: new Set(), // les sources dont la personne a refermé le pli des voies (ouvert d'origine : ce qu'il tient se voyait déjà sans pli)
   sheet: null,
   opener: '',
   world: false,
@@ -1036,8 +1040,18 @@ function sourceHtml(id, zone, z, inCov, msg) {
     'file' ? 'warn' : 'ok' : ds === 'failed' ? 'err' : !ds || ds === 'n/a' || ds ===
     'unavailable' ? 'muted' :
     'warn'; // la couleur du bord gauche du bloc : l'état de CETTE source
-  return `<section class="d-src" data-sheet-source="${esc(id)}" data-src-tone="${tone}"${reg ? ` data-regime="${reg}"` : ''}><div class="d-srch"><h4>${esc(name)}</h4>${reg ? `<p class="f-muted d-regbadge" data-regime-line>${esc(reg === 'ead' ? eadRegimeLine(id) : tt(reg === 'auto' && fb ? TX.cw.regime.autoFallback : TX.cw.regime[reg]))}</p>` : ''}${reg === 'ead' && sourcesIndex().find(x => x.id === id)?.personal === true ? `<p class="f-muted" data-personal-line>${esc(tt(TX.personalLine.licence))}</p>` : ''}${pageLineHtml(id)}</div>
-    ${inCov && !M.isComputed(reg) && !isCollection(id) ? `${tickList(id, item, z)}${fetchFailHtml(id, zone)}` : ''}${inCov && M.isComputed(reg) ? computedHtml(name, item, z, loc) : ''}${M.isComputed(reg) || (fb && !handUi) ? '' : handWhyHtml(id)}${eadFirst ? eadHtml(id, zone, item) : ''}${handUi ? inventoryHtml(id, item, cy, zone, seenNamesOf(id, z, item, cy), eadFirst) : ''}${handUi ? handHtml(id, zone, z, item, cy, msg) : ''}${reg === 'ead' && !eadFirst ? eadHtml(id, zone, item) : ''}</section>`;
+  // L'ordre d'une source : son nom, sa ligne du régime (le TITRE du pli des voies, mot pour mot), le corps du pli = les voies dans l'ordre (2 : l'accès EAD ; 3 et 4 : le bloc à la main, ses attributs `data-*` inchangés), puis les coches, l'inventaire.
+  const regime = reg ? reg === 'ead' ? eadRegimeLine(id) : tt(reg === 'auto' && fb ? TX.cw.regime.autoFallback : TX.cw.regime[reg]) : '',
+    personal = reg === 'ead' && sourcesIndex().find(x => x.id === id)?.personal === true ? `<p class="f-muted" data-personal-line>${esc(tt(TX.personalLine.licence))}</p>` : '';
+  return `<section class="d-src" data-sheet-source="${esc(id)}" data-src-tone="${tone}"${reg ? ` data-regime="${reg}"` : ''}>${waysHeader(id, {
+    h4: `<h4>${esc(name)}</h4>`,
+    regime,
+    regimeAttrs: 'data-regime-line',
+    rest: `${personal}${pageLineHtml(id)}`,
+    hand: `${reg === 'ead' ? eadHtml(id, zone, item) : ''}${handUi ? handHtml(id, zone, z, item, cy, msg) : ''}`,
+    open: !S.cw.waysShut.has(id)
+  })}
+    ${inCov && !M.isComputed(reg) && !isCollection(id) ? `${tickList(id, item, z)}${fetchFailHtml(id, zone)}` : ''}${inCov && M.isComputed(reg) ? computedHtml(name, item, z, loc) : ''}${M.isComputed(reg) || (fb && !handUi) ? '' : handWhyHtml(id)}${handUi ? inventoryHtml(id, item, cy, zone, seenNamesOf(id, z, item, cy), eadFirst) : ''}</section>`;
 }
 /** Jamais construit (ni lu par l'appli, ni construit d'après le lanceur) : le geste de la fiche dit « Construire », « Mettre à jour » ensuite (l'ergonome, 14 déc. 2026). */
 const neverBuilt = id => id !== 'nat' && !S.d.pub?.base?.[id] && !['up-to-date', 'stale'].includes(S.status?.zones?.[id]?.state);

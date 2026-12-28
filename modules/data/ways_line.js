@@ -55,7 +55,7 @@ export function waysHeader(sid, o = {}) {
     }),
     title = titleOf(o.regime ? esc(o.regime) : '', p, ways.auto === 'delivered'),
     line = chev => title ? `<p class="f-muted d-regbadge"${o.regimeAttrs ? ` ${o.regimeAttrs}` : ''}>${title}${chev}</p>` : '',
-    inner = chev => `${o.h4 || ''}${line(chev)}${o.rest || ''}`;
+    inner = chev => `${o.h4 || ''}${title ? line(chev) : chev}${o.rest || ''}`;
   const body = `${p.body}${o.hand || ''}`;
   if (!body) return `<div class="d-srch">${inner('')}</div>`;
   return fold({
