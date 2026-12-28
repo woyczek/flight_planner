@@ -5197,6 +5197,7 @@ def k1565(c):
       "file, and no request when nothing changed; without `fresh` the call is as before",
       'K', tags=('aerodb',), phone=False, rule="Relay, 9 Dec 2026: the real data layer, not the stub of L252 (the line of Données must show what the launcher just wrote)")
 def k1566(c):
+    c.page.route('**/frame/aerodb/basulm_hydro.json', lambda route: route.fulfill(status=404, body=''))      # no file delivered with the application is part of this case: only the data layer
     c.page.goto(f'{c.base}/frame/aerodb/test/lnmperf.html', wait_until='load')
     r = c.js("""async () => {
       const FD = window.FrameData, J = JSON.stringify;
@@ -40440,6 +40441,7 @@ def k3065(c):
     script = r"""
 globalThis.window = globalThis; globalThis.document = {};
 const fs = require('fs');
+eval(fs.readFileSync(process.argv[1].replace(/[^\\/]+$/, 'delivered.js'), 'utf8'));
 eval(fs.readFileSync(process.argv[1], 'utf8'));
 const P = window.AeroDBPelican;
 const doc = (country, names) => ({ schema: 'pelicandromes', version: 1, country, datum: 'WGS84', note: 'invented', sites: names.map((n, i) => ({ name: n, icao: n === 'Pelican LFXC' ? 'LFXC' : n === 'Pelican LFXD' ? 'LFXD' : '', category: 'A', lat: 48 + i * 0.1, lon: 2 + i * 0.1, cap: 90, status: 'ok', country })) });
@@ -40537,6 +40539,7 @@ def k3067(c):
     script = r"""
 globalThis.window = globalThis; globalThis.document = {};
 const fs = require('fs');
+eval(fs.readFileSync(process.argv[1].replace(/[^\\/]+$/, 'delivered.js'), 'utf8'));
 eval(fs.readFileSync(process.argv[1], 'utf8'));
 const S = window.AeroDBScoop;
 const doc = (names, extra = {}) => ({ schema: 'scoop-ono', version: 1, edition: 2024, readAt: '2026-12-09', read: 3, sites: names.map((n, i) => ({ zone: 'EST', dept: '52', name: n, lat: 48 + i * 0.1, lon: 5, toTest: false })), ...extra });
@@ -40832,3 +40835,85 @@ const o = async (fl, x) => { const r = await N.offer(fl, ctx(x)); return [r.ok, 
     c.eq(out['whole'], [True, True, 'xf', []], '`offerWhole` reads what the station knows and starts NOTHING: the offer, and no verb but the two reads of `need`', what='reads only')
     src = (c.root / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
     c.ok('N.offerWhole(api, launcher, flights)' in src, 'wired', 'AeroDB.reference.offer hands the flights to flight_need.js (decides), reference.take executes', what='wired')
+
+
+@case('K3110', "The files DELIVERED with the application are read by ONE mechanism (the user, 24 Dec 2026: his pelican sites, the BASULM water areas, the compiled scooping list; the ergonomist, 26 Dec 2026: one mechanism of « delivered »): `frame/aerodb/delivered.js` `AeroDBDelivered.read(base, name, max)` reads a file NEXT TO aerodb.js by a closed name (`<a-z0-9_>.json`, never a path, never a capital, never a dot-dot), bounded in bytes, JSON object only, never throws, keeps nothing; pelican.js, scoop.js and basulm.js read their delivered file through it and nothing else (no fetch of their own); the rule of each is the same: the PUBLISHED valid file answers ALONE, the delivered one answers when the repository has nothing valid, never a merge; BASULM: `hydrosurfaces()` says `source` ('published' or 'delivered'), cleans the delivered file with the cleaner of the published one (a hostile file loses its unknown keys, its out-of-table statuses), and a delivered file that is too big, not JSON or invalid is not an answer (the reason of the published file stays).",
+      'K', static=True, tags=('aerodb',),
+      rule="the ergonomist through the relay, 26 Dec 2026: « UN seul mécanisme de « livré », le tien, celui de la liste d'aérodromes livrée : le fichier livré se lit quand le dépôt des données n'a rien, un fichier pris par les voies fichier passe devant »")
+def k3110(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here')
+        return
+    d = c.root / 'frame' / 'aerodb'
+    script = r"""
+globalThis.window = globalThis; globalThis.document = {};
+const fs = require('fs'), dir = process.argv[1];
+for (const f of ['delivered.js', 'basulm.js']) (0, eval)(fs.readFileSync(dir + '/' + f, 'utf8'));
+const D = window.AeroDBDelivered, B = window.AeroDBBasulm;
+const BASE = 'http://localhost:8002/frame/aerodb/aerodb.js';
+const doc = (names, extra = {}) => ({ schema: 'basulm-hydro', version: 1, readAt: '2026-12-20', exportDate: '2026-12-19', unknown: 0, sites: names.map((n, i) => ({ code: 'HY' + i + 'A', name: n, lat: 43 + i / 10, lon: 5, ele: 0, status: 'HROO', ...extra })) });
+(async () => {
+  const R = {}, asked = [];
+  const serve = files => { globalThis.fetch = async u => { const n = String(u).split('/').pop(); asked.push(n); return n in files ? { ok: true, text: async () => typeof files[n] === 'string' ? files[n] : JSON.stringify(files[n]) } : { ok: false, text: async () => '' }; }; };
+  serve({ 'a_b1.json': { x: 1 }, 'list.json': [1, 2], 'num.json': '7', 'bad.json': 'not json {', 'big.json': 'x'.repeat(5000) });
+  R.read = [await D.read(BASE, 'a_b1.json', 1000), await D.read(BASE, 'list.json', 1000), await D.read(BASE, 'num.json', 1000), await D.read(BASE, 'bad.json', 1000), await D.read(BASE, 'big.json', 1000), await D.read(BASE, 'gone.json', 1000)];
+  asked.length = 0;
+  R.names = [await D.read(BASE, '../a_b1.json', 1000), await D.read(BASE, 'dir/a_b1.json', 1000), await D.read(BASE, 'A_b1.json', 1000), await D.read(BASE, 'a_b1.JSON', 1000), await D.read(BASE, 'a b1.json', 1000), await D.read(BASE, '', 1000), await D.read(BASE, 7, 1000), await D.read(BASE, 'https://evil.example/a_b1.json', 1000), await D.read(BASE, 'a_b1.json?x=1', 1000)];
+  R.askedForBad = asked.length;
+  R.args = [await D.read(null, 'a_b1.json', 1000), await D.read(BASE, 'a_b1.json', 0), await D.read(BASE, 'a_b1.json', 1.5), await D.read(BASE, 'a_b1.json', undefined), await D.read('::not a url', 'a_b1.json', 1000)];
+  globalThis.fetch = async () => { throw new Error('offline'); };
+  R.offline = await D.read(BASE, 'a_b1.json', 1000);
+  delete globalThis.fetch;
+  R.noFetch = await D.read(BASE, 'a_b1.json', 1000);
+  let seq = 0;
+  const run = async (published, delivered, o = {}) => {
+    serve(delivered === undefined ? {} : { 'basulm_hydro.json': delivered });
+    const ctx = { read: async () => published === undefined ? null : { rev: '1', v: published }, sizeOf: r => r.size || 1, valueOf: r => r.v, base: BASE + '?run' + (++seq), ...o };
+    const r = await B.answer(ctx);
+    return r.ok ? [r.ok, r.source, r.count, r.sites.map(s => s.name), Object.isFrozen(r)] : [r.ok, r.reason];
+  };
+  R.pubFirst = await run(doc(['LAC PUBLIE']), doc(['LAC LIVRE']));
+  R.pubOnlyNoAsk = (asked.length = 0, await run(doc(['LAC PUBLIE']), doc(['LAC LIVRE'])), asked.slice());
+  R.delivered = await run(undefined, doc(['LAC LIVRE', 'LAC B']));
+  R.invalidPub = await run({ schema: 'x' }, doc(['LAC LIVRE']));
+  R.bigPub = [await run(doc(['LAC PUBLIE']), doc(['LAC LIVRE']), { sizeOf: () => 300000 }), await run(doc(['LAC PUBLIE']), undefined, { sizeOf: () => 300000 })];
+  R.neither = [await run(undefined, undefined), await run({ schema: 'x' }, undefined), await run({ schema: 'x' }, { schema: 'x' })];
+  R.bad = [await run(undefined, 'not json {'), await run(undefined, 'x'.repeat(300000)), await run(undefined, [1, 2])];
+  R.noBase = await run(undefined, doc(['LAC LIVRE']), { base: null });
+  const hostile = doc(['LAC LIVRE', 'LAC FOU'], { evil: '<b>x</b>', url: 'https://evil.example/x' });
+  hostile.sites[1].status = 'HEVIL'; hostile.copyright = 'autre';
+  serve({ 'basulm_hydro.json': hostile });
+  const h = await B.answer({ read: async () => null, sizeOf: () => 1, valueOf: r => r, base: BASE + '?h' });
+  R.hostile = [h.source, h.sites.map(s => s.name), h.rejected, Object.keys(h).sort(), Object.keys(h.sites[0]).sort(), JSON.stringify(h).includes('evil')];
+  let n = 0; globalThis.fetch = async () => { n++; return { ok: true, text: async () => JSON.stringify(doc(['LAC LIVRE'])) }; };
+  const c2 = { read: async () => null, sizeOf: () => 1, valueOf: r => r, base: BASE + '?once' };
+  await B.answer(c2); await B.answer(c2); R.once = n;
+  console.log(JSON.stringify(R));
+})();
+"""
+    r = subprocess.run([node, '-e', script, str(d.resolve())], capture_output=True, text=True, encoding='utf-8', timeout=90)
+    c.ok(r.returncode == 0 and r.stdout.strip().startswith('{'), (r.stdout + r.stderr)[-900:], 'node runs', 'delivered.js and basulm.js run under node with a fake fetch')
+    o = json.loads(r.stdout)
+    c.eq(o['read'], [{'x': 1}, [1, 2], None, None, None, None], 'an object or a list is a document; a number, a text that is not JSON, a file over the bound, a file that is not there: nothing', what='read')
+    c.eq(o['names'], [None] * 9, 'a name that is not `<a-z0-9_>.json` (a path, a capital, a space, a query, an address, not a text) is refused BEFORE any request', what='closed names')
+    c.eq(o['askedForBad'], 0, 'no request was made for any of them', what='no request')
+    c.eq(o['args'], [None] * 5, 'no base, a bound that is not a positive integer, a base that is not an address: nothing', what='arguments')
+    c.eq((o['offline'], o['noFetch']), (None, None), 'a network that fails, or no fetch at all: nothing, never an exception', what='offline')
+    c.eq(o['pubFirst'], [True, 'published', 1, ['LAC PUBLIE'], True], 'the valid PUBLISHED file answers alone, `source` says so', what='published first')
+    c.eq(o['pubOnlyNoAsk'], [], 'the delivered file is not even requested when the published one answers', what='no request')
+    c.eq(o['delivered'], [True, 'delivered', 2, ['LAC B', 'LAC LIVRE'], True], 'nothing published: the delivered file, cleaned (sorted by name), `source` says so', what='delivered second')
+    c.eq(o['invalidPub'], [True, 'delivered', 1, ['LAC LIVRE'], True], 'a published file that is invalid: the delivered one answers, no merge', what='invalid published')
+    c.eq(o['bigPub'], [[True, 'delivered', 1, ['LAC LIVRE'], True], [False, 'too-large']], 'a published file over the bound: the delivered one, else the reason of the published file', what='too large')
+    c.eq(o['neither'], [[False, 'absent'], [False, 'invalid'], [False, 'invalid']], 'neither: the reason of the published file (absent, invalid), never the delivered one\'s', what='neither')
+    c.eq(o['bad'], [[False, 'absent']] * 3, 'a delivered file that is not JSON, too big or not an object: not an answer', what='bad delivered')
+    c.eq(o['noBase'], [False, 'absent'], 'no base address: no delivered file is looked for', what='no base')
+    c.eq(o['hostile'], ['delivered', ['LAC LIVRE'], 1, ['count', 'exportDate', 'ok', 'readAt', 'rejected', 'sites', 'source', 'unknown'], ['code', 'ele', 'lat', 'lon', 'name', 'status'], False], 'the delivered file is DATA: the cleaner of the published file drops the unknown keys and the status out of the table, the answer carries no key of its own', what='hostile')
+    c.eq(o['once'], 1, 'the delivered file is read ONCE per base', what='once')
+    for f in ('pelican.js', 'scoop.js', 'basulm.js'):
+        code = re.sub(r'//[^\n]*', '', (d / f).read_text(encoding='utf-8'))
+        c.ok('fetch(' not in code and 'AeroDBDelivered' in code, f, f'{f} reads its delivered file through AeroDBDelivered and has no fetch of its own', what=f)
+    aero = (d / 'aerodb.js').read_text(encoding='utf-8')
+    c.ok(aero.count("loadOwn('delivered.js', 'AeroDBDelivered')") == 3, 'wired', 'aerodb.js loads delivered.js before the three readers', what='wired')

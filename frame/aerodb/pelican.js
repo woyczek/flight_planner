@@ -99,26 +99,16 @@
 
   const MAX_BYTES = 262144; // le fichier plus gros n'est pas lu
   const kept = new WeakMap(); // lecteur → { pays → { rev, clean } } : le fichier nettoyé, tant que la révision lue est la même
-  const shipped = new Map(); // adresse du fichier livré → le fichier nettoyé (jamais un échec : la question suivante relit)
+  const shipped = new Map(); // base + pays du fichier livré → le fichier nettoyé (jamais un échec : la question suivante relit)
   /** Le fichier LIVRÉ avec l'application (`pelicandromes_<pays>.json` à côté d'aerodb.js : une source de l'auteur, en lecture seule, aucun hôte, aucune adresse d'ailleurs), lu par la page comme packs.json, avec les MÊMES bornes que le
    *  fichier publié ; null quand il n'y est pas, est trop gros ou invalide. `ctx.base` : l'adresse du module d'aerodb. */
   async function delivered(ctx, country) {
-    if (typeof ctx.base !== 'string' || typeof fetch !== 'function') return null;
-    const url = new URL(`pelicandromes_${country}.json`, ctx.base).href;
-    if (shipped.has(url)) return shipped.get(url);
-    const text = await Promise.resolve().then(() => fetch(url, {
-      cache: 'no-cache'
-    })).then(r => r.ok ? r.text() : null).catch(() => null);
-    if (typeof text !== 'string' || new TextEncoder().encode(text).length > MAX_BYTES) return null;
-    let doc;
-    try {
-      doc = JSON.parse(text);
-    } catch {
-      return null;
-    }
-    const c = clean(doc, country);
-    if (!c.ok) return null;
-    shipped.set(url, c);
+    const key = `${ctx?.base}|${country}`;
+    if (shipped.has(key)) return shipped.get(key);
+    const doc = await window.AeroDBDelivered?.read(ctx?.base, `pelicandromes_${country}.json`, MAX_BYTES),
+      c = doc ? clean(doc, country) : null;
+    if (!c?.ok) return null;
+    shipped.set(key, c);
     return c;
   }
   /** La réponse de aerodb.pelicandromes(q) (SPEC et INTEGRATION d'aerodb) ; `ctx` : { read, sizeOf, valueOf, distNm, base } de l'instance d'aerodb. UNE règle (l'ergonome, 24 déc. 2026) : le fichier PUBLIÉ du pays (le lecteur du cadre,

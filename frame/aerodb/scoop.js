@@ -115,26 +115,16 @@
       reason: 'too-large'
     } : clean(ctx.valueOf(r));
   }
-  const shipped = new Map(); // adresse du fichier livré → le fichier nettoyé (jamais un échec : la question suivante relit)
+  const shipped = new Map(); // base du module : le fichier livré → le fichier nettoyé (jamais un échec : la question suivante relit)
   /** La liste LIVRÉE avec l'application (`scoop_ono.json` à côté d'aerodb.js : la liste compilée seule, sans le PDF d'origine ni son nom, ni son empreinte ; l'utilisateur, 24 déc. 2026), lue par la page comme packs.json, avec la MÊME borne et le
    *  MÊME nettoyage que la copie publiée ; null quand elle n'y est pas, est trop grosse ou invalide. `ctx.base` : l'adresse du module d'aerodb. */
   async function delivered(ctx) {
-    if (typeof ctx?.base !== 'string' || typeof fetch !== 'function') return null;
-    const url = new URL('scoop_ono.json', ctx.base).href;
-    if (shipped.has(url)) return shipped.get(url);
-    const text = await Promise.resolve().then(() => fetch(url, {
-      cache: 'no-cache'
-    })).then(r => r.ok ? r.text() : null).catch(() => null);
-    if (typeof text !== 'string' || new TextEncoder().encode(text).length > MAX_BYTES) return null;
-    let doc;
-    try {
-      doc = JSON.parse(text);
-    } catch {
-      return null;
-    }
-    const c = clean(doc);
-    if (!c.ok) return null;
-    shipped.set(url, c);
+    const key = String(ctx?.base);
+    if (shipped.has(key)) return shipped.get(key);
+    const doc = await window.AeroDBDelivered?.read(ctx?.base, 'scoop_ono.json', MAX_BYTES),
+      c = doc ? clean(doc) : null;
+    if (!c?.ok) return null;
+    shipped.set(key, c);
     return c;
   }
   const from = (a, origin) => Object.freeze({

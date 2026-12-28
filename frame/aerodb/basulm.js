@@ -64,8 +64,9 @@
 
   const MAX_BYTES = 262144; // 500 sites au plus en font moins de 100 ko ; au-delà, le fichier n'est pas lu
   const kept = new WeakMap(); // lecteur → { rev, clean } : data/hydro/basulm.json nettoyé, tant que la révision lue est la même
-  /** La réponse de aerodb.hydrosurfaces() (INTEGRATION d'aerodb) ; `ctx` : { read, sizeOf, valueOf } de l'instance d'aerodb. */
-  async function answer(ctx) {
+  const shipped = new Map(); // base du module : le fichier livré nettoyé (jamais un échec : la question suivante relit)
+  /** Le fichier PUBLIÉ du dépôt des données, nettoyé : `{ ok: true, … }` ou `{ ok: false, reason: 'absent' | 'too-large' | 'invalid' }`. */
+  async function published(ctx) {
     const r = await ctx.read('hydro/basulm.json', true);
     if (!r) return {
       ok: false,
@@ -82,6 +83,29 @@
       clean: clean(ctx.valueOf(r))
     });
     return hit.clean;
+  }
+  /** Le fichier LIVRÉ avec l'application (`basulm_hydro.json` à côté d'aerodb.js, la liste compilée seule : l'utilisateur, 24 déc. 2026), lu par `AeroDBDelivered` et nettoyé comme le fichier publié ; null quand il n'y est pas, est trop gros ou invalide. `ctx.base` : l'adresse du module d'aerodb. */
+  async function delivered(ctx) {
+    const key = String(ctx?.base);
+    if (shipped.has(key)) return shipped.get(key);
+    const doc = await window.AeroDBDelivered?.read(ctx?.base, 'basulm_hydro.json', MAX_BYTES),
+      c = doc ? clean(doc) : null;
+    if (!c?.ok) return null;
+    shipped.set(key, c);
+    return c;
+  }
+  /** La réponse de aerodb.hydrosurfaces() (INTEGRATION d'aerodb) ; `ctx` : { read, sizeOf, valueOf, base } de l'instance d'aerodb. UNE règle : le fichier PUBLIÉ valide (ou pris par les voies fichier, publié ensuite) répond SEUL, `source: 'published'` ; sinon le fichier LIVRÉ, `source: 'delivered'` ; jamais de fusion ; ni l'un ni l'autre : la raison du fichier publié. */
+  async function answer(ctx) {
+    const pub = await published(ctx);
+    if (pub.ok) return Object.freeze({
+      ...pub,
+      source: 'published'
+    });
+    const given = await delivered(ctx);
+    return given ? Object.freeze({
+      ...given,
+      source: 'delivered'
+    }) : pub;
   }
   window.AeroDBBasulm = {
     clean,

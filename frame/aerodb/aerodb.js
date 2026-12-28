@@ -2797,12 +2797,13 @@
         reason: 'child'
       })),
       /** SOG-0849 : les zones d'écopage de l'ordre d'opérations national, publiées ou du poste (scoop.js ; INTEGRATION) : `{ ok: true, sites, counts, … }` ou `{ ok: false, reason }`. */
-      scoopZones: o => loadOwn('scoop.js', 'AeroDBScoop').then(() => window.AeroDBScoop.zones(launcher, o, {
-        read,
-        sizeOf,
-        valueOf,
-        base: HERE
-      })),
+      scoopZones: o => Promise.all([loadOwn('delivered.js', 'AeroDBDelivered'), loadOwn('scoop.js', 'AeroDBScoop')]).then(() => window
+        .AeroDBScoop.zones(launcher, o, {
+          read,
+          sizeOf,
+          valueOf,
+          base: HERE
+        })),
       /** La météo du monde à la demande (world_demand.js ; INTEGRATION) : `demandWorld()` → { state } d'un mot fermé ('fresh', 'started', 'waiting', 'busy', 'refused', 'launcher', 'error'), jamais d'exception ; appelée par l'écran Météo AU PREMIER PLAN seulement. */
       demandWorld: () => loadOwn('world_demand.js', 'AeroDBWorldDemand').then(() => window.AeroDBWorldDemand.demand(launcher), () =>
         ERROR),
@@ -2883,7 +2884,7 @@
        *  plus 256 ko et 500 sites, champs connus seulement, nombres bornés, textes nettoyés ; le consommateur les pose avec `textContent`, jamais en HTML. Le
        *  résultat est gelé ; une réponse « absent » n'est pas gardée (la question suivante relit). */
       async pelicandromes(q) {
-        await loadOwn('pelican.js', 'AeroDBPelican');
+        await Promise.all([loadOwn('delivered.js', 'AeroDBDelivered'), loadOwn('pelican.js', 'AeroDBPelican')]);
         return window.AeroDBPelican.answer({
           read,
           sizeOf,
@@ -2900,11 +2901,12 @@
        *  consommateur les pose avec `textContent` et dit « © BASULM » et « à vérifier avant le vol ». Le résultat est gelé ; « absent » n'est pas gardé. `{ fresh: true }` : le fichier vient d'être écrit par le lanceur, hors de la couche de données (sa copie gardée et l'« absent » retenu 30 s sont périmés) : revalidé avant d'être lu. */
       async hydrosurfaces(o) {
         if (o?.fresh === true) await Promise.resolve(reader.revalidate?.(['hydro/basulm.json'])).catch(() => null);
-        await loadOwn('basulm.js', 'AeroDBBasulm');
+        await Promise.all([loadOwn('delivered.js', 'AeroDBDelivered'), loadOwn('basulm.js', 'AeroDBBasulm')]);
         return window.AeroDBBasulm.answer({
           read,
           sizeOf,
-          valueOf
+          valueOf,
+          base: HERE
         });
       },
       /** Les hélistations hospitalières de la liste du SIA (SOG-0844, lot 1), reliées à la base : `await aerodb.hospitalHeliports()` → { ok: true, edition, read, placed, viaAlias, absent, rejected,
