@@ -21275,3 +21275,40 @@ def k2469(c):
     c.shot(f'K2469_copie_sans_base_{c.width}.png')
     c.ok(re.search(r'Un direct de \d+ NM ; les directs sont limités par Eurocontrol selon la région\.', norm(said)) is not None, said, 'the notification of the copy carries the note on the length of a direct')
     c.eq(r['nb'], 'Sans base, le vol est compté en ligne droite de LFRN à LFRS.', 'the line of the base alone stays in the step Route', what='line 1')
+
+
+@case('K3011', 'Fuel, the date: a REAL keystroke in the field « Date du vol » (focus, a digit, the field left) that leaves the shown value unchanged sets nothing — no planned_at, and two minutes later no « dans le passé »; '
+      'a really changed value (another hour) still freezes the date', 'K', tags=('fuel',), designs=('standard',), night=False,
+      rule="The ergonomist, 23 Dec 2026 (option b, the trial run): a keystroke that does not change the shown value sets nothing; only a value CHANGED by the pilot freezes the date")
+def k3011(c):
+    import datetime
+    c.page.clock.install(time=datetime.datetime.now(datetime.timezone.utc))
+    c.page.clock.resume()
+    c.open('fuel', airfields=True, docs=[['device/identity.json', {'trigram': 'ABC'}, 'cache']])
+    set_icao(c, 'dep', 'LFXC')
+    set_icao(c, 'arr', 'LFXD')
+    c.wait(1500)
+    to_step(c, 0)
+    F = f'{FUEL} [data-k="wxdate"]'
+    shown = c.js(f"() => document.querySelector('{F}').value")      # « 2026-12-23T00:44 »: the first segment of the field is the day, then the month
+    day = shown[8:10]
+    c.page.focus(F)
+    c.page.keyboard.type(day)      # the two digits of the day already shown: the value stays what it was
+    c.page.locator(F).blur()   # the field is left (in a datetime-local, Tab only moves to the next segment)
+    c.wait(1000)
+    after = c.js(f"() => document.querySelector('{F}').value")
+    c.eq(after[:10], shown[:10], 'the real keystroke left the shown day unchanged (the premise of the case; the minute follows the clock)', what='premise')
+    doc = c.doc('pilot/ABC/current_flight.json') or {}
+    c.eq(doc.get('planned_at'), None, 'nothing is set by a keystroke that changes nothing (red before: planned_at was written)', what='planned_at')
+    c.page.clock.fast_forward(150000)
+    to_step(c, 1)
+    to_step(c, 0)
+    c.wait(1500)
+    c.eq(c.js(f"() => !!document.querySelector('{FUEL} [data-pastdate]') && !document.querySelector('{FUEL} [data-pastdate]').hidden"), False,
+         'two minutes and a half later no « dans le passé »', what='no sentence')
+    c.shot(f'K3011_frappe_sans_effet_{c.width}.png')
+    # counter-proof: a really changed value (another day, typed by the pilot) freezes the date
+    c.page.focus(F)
+    c.page.keyboard.type('05' if day != '05' else '06')
+    c.page.locator(F).blur()   # the field is left (in a datetime-local, Tab only moves to the next segment)
+    c.until_doc('pilot/ABC/current_flight.json', lambda d: bool((d or {}).get('planned_at')), 'a value really changed freezes the date', timeout=8000)

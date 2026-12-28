@@ -1204,3 +1204,5 @@ flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js
   cruise IAS `iasFromTas` at the level in the ISA deviation of the leg's forecast temperatures; the climb and descent IAS are the
   sheet's, else EUROCONTROL's (`q.climb.iasKt`, `q.descent.iasKt`), null with `iasWhy` (default, sheetTas, model) otherwise. The Map
   reads this list and computes nothing.
+
+**Date of the flight (K3011)**: a real keystroke that leaves the shown value unchanged sets no `planned_at` — the same rule as K2460, read on the value the field was DRAWN with (`defaultValue`), never on a value taken when the field gains focus (a redraw that gives the focus back would take the typed value as the shown one).
