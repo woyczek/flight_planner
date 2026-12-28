@@ -25526,3 +25526,194 @@ def k2864(c):
     cards = {k: c.js(tap, [k, *at[k]]) for k in _K2864_CODES}
     c.eq(cards, {k: k for k in _K2864_CODES}, 'a touch on each symbol pins its aerodrome (its card, its code)', what='the touch says the code')
     c.check_errors()
+
+
+def _k3012_launcher(c):
+    """A FAKE launcher of a workstation (K2885's: /__setup/status says a server and no data, every other route 404): the block of the absent base speaks for a
+    workstation with its launcher (« pas encore construite », « Indiquer mon terrain habituel »)."""
+    import urllib.parse as _up
+
+    def launcher(route):
+        if _up.urlparse(route.request.url).path.endswith('/__setup/status'):
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps({'server': True, 'data': False, 'dataGit': False, 'host': 'TEST', 'lan': False, 'lnm': []}))
+        route.fulfill(status=404, content_type='application/json', body='{}')
+    c.context.unroute(re.compile(r'/__setup/'))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+
+
+# what the Map shows without a flight: the card (its visible text, its top and bottom, its buttons), the box of the map, the aerodromes drawn (code, x, y in the box),
+# the floating notes, a block of the base in the notes of the sheet
+_K3012_JS = """() => { const S = window.__mp.S, e = document.querySelector('[data-module=maps] .mp-empty'), b = S.box.getBoundingClientRect(), r = e && e.getBoundingClientRect();
+  return { card: e && r.height > 0 ? e.innerText.replace(/[\\s\\u202f\\u00a0]+/g, ' ').trim() : null, top: r ? Math.round(r.top - b.top) : null, bottom: r ? Math.round(r.bottom - b.top) : null,
+    W: Math.round(b.width), H: Math.round(b.height), cards: [...document.querySelectorAll('[data-module=maps] .f-card')].filter(x => x.getBoundingClientRect().height > 0 && !x.closest('.mp-empty') && x.closest('.mp-box')).length,
+    buttons: e ? [...e.querySelectorAll('button, a')].filter(x => x.getBoundingClientRect().height > 0).map(x => x.innerText.trim()) : [],
+    hrefs: e ? [...e.querySelectorAll('a')].map(x => x.getAttribute('href')) : [],
+    ads: (S.adHits || []).map(h => [h.a.icao, Math.round(h.x), Math.round(h.y)]),
+    floating: [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent.replace(/[\\s\\u202f\\u00a0]+/g, ' ').trim()),
+    inNotes: !!S.notesEl?.querySelector('[data-nobase]') } }"""
+
+
+def _k3012_open(c, identity=None, launcher=True, docs=()):
+    """The Map of a NEW workstation, no flight: no base (only the delivered list of aerodromes), the screen of a phone at 390 × 667."""
+    if c.width < 1000:
+        c.page.set_viewport_size({'width': 390, 'height': 667})
+    if launcher:
+        _k3012_launcher(c)
+    c.open('maps', flight=False, wait=False, identity=identity, docs=docs)
+    c.ready('maps')
+    c.js(_STATE_JS)
+    c.until("() => (e => !!e && e.getBoundingClientRect().height > 0)(document.querySelector('[data-module=maps] .mp-empty'))", timeout=20000, what='the card of the empty state')
+    c.wait(2500)
+
+
+def _k3012_centred(c, r, code):
+    """The aerodrome `code` is drawn in the middle of the VISIBLE part of the map: between the bottom of the card and the bottom of the box (the top of the sheet)."""
+    at = [a for a in r['ads'] if a[0] == code]
+    c.ok(len(at) == 1, str(r), f'{code}, the home aerodrome, is drawn on the map (red before: the map stays empty without a flight)', what='drawn')
+    x, y = at[0][1], at[0][2]
+    want = ((r['W']) / 2, (r['bottom'] + r['H']) / 2)
+    c.ok(abs(x - want[0]) <= 3 and abs(y - want[1]) <= 3, f'{code} at {(x, y)}, the middle of the visible part {want}, {r}',
+         'in the middle of the visible part of the map, between the card and the sheet (3 px)', what='centred')
+    return x, y
+
+
+@case('K3012', 'The Map without a flight, home aerodrome LFBO, a new workstation without a base: ONE card at the TOP (« Aucun vol prévu », « Ouvrir Carburant », then the state of '
+      'the base with the existing sentence), no floating note; the home aerodrome drawn in the middle of the visible part; the base arriving later re-frames nothing', 'D',
+      tags=('maps', 'aerodb'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule="The ergonomist (24 Dec 2026, on a capture of the empty Map: « C'est exactement ce que l'utilisateur ne veut plus voir »): the card leaves the middle and is anchored "
+           "under the header; line 1 « Aucun vol prévu : préparez-le dans Carburant. » and « Ouvrir Carburant »; line 2 the block of the absent base (AeroDB baseAbsent({ home }), "
+           "its sentence) in the same card, never two cards, never a floating note; the map centred on the home aerodrome of the device identity, drawn like any aerodrome "
+           "(the delivered list: no base, no network). LFBO of the delivered list: a new workstation knows only the real aerodromes (the ergonomist's exception)")
+def k3012(c):
+    _k3012_open(c, identity={'home': 'LFBO'})
+    r = c.js(_K3012_JS)
+    c.eq(r['card'], 'Aucun vol prévu : préparez-le dans Carburant. Ouvrir Carburant Base aéronautique pas encore construite sur ce poste.',
+         'ONE card: line 1 and its button, line 2 the sentence of the block of the base (red before: the card alone in the middle, the base said nowhere)', what=str(r))
+    c.ok(r['top'] is not None and 0 <= r['top'] <= 16 and r['bottom'] < r['H'] / 2, str(r), 'the card is at the TOP of the map, under the header (red before: in the middle)', what='at the top')
+    c.eq([r['buttons'], r['cards'], r['inNotes']], [['Ouvrir Carburant'], 0, False], 'one button, no other card on the map, no block of the base in the notes', what=str(r))
+    c.eq([n for n in r['floating'] if 'Base aéronautique' in n or 'terrain habituel' in n], [], 'no floating note for the base', what=str(r['floating']))
+    x, y = _k3012_centred(c, r, 'LFBO')
+    c.shot(f'K3012_no_flight_home_{c.width}.png')
+    # the base arrives later (built by the workstation): the card keeps its line 1, nothing re-frames (the aerodrome stays where it is)
+    c.js("""async () => { const S = window.__mp.S; S.ctx.aerodb.baseAbsent = async () => null; window.dispatchEvent(new CustomEvent('aerodb:basestate', { detail: { state: 'ok' } }));
+      const m = await import('/modules/maps/screen.js'); await m.status(); (await import('/modules/maps/draw.js')).schedule(); return true }""")
+    c.wait(1500)
+    r2 = c.js(_K3012_JS)
+    at = [a for a in r2['ads'] if a[0] == 'LFBO']
+    c.eq(r2['card'], 'Aucun vol prévu : préparez-le dans Carburant. Ouvrir Carburant', 'the base is there: line 1 alone', what=str(r2))
+    c.ok(len(at) == 1 and abs(at[0][1] - x) <= 1 and abs(at[0][2] - y) <= 1, f'before {(x, y)}, after {at}', 'nothing re-frames when the base arrives later', what='same place')
+    c.check_errors()
+
+
+@case('K3013', 'The Map without a flight and WITHOUT a home aerodrome (card 3 of the tutorial skipped): the card alone at the top, its line 2 offers « Indiquer mon terrain '
+      'habituel » (the existing gesture of the block of the base), no aerodrome drawn, no floating note', 'D',
+      tags=('maps', 'aerodb'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule="The ergonomist (24 Dec 2026): no home aerodrome — the block alone at the top, line 2 the block of the absent base with its gesture « Indiquer mon terrain habituel » "
+           "(Settings › Identity, the field « Terrain habituel »); nothing else on the map")
+def k3013(c):
+    _k3012_open(c)
+    r = c.js(_K3012_JS)
+    c.eq(r['card'], 'Aucun vol prévu : préparez-le dans Carburant. Ouvrir Carburant Base aéronautique pas encore construite sur ce poste. Indiquer mon terrain habituel',
+         'ONE card: line 1, then the block of the base with its gesture (red before: the card alone, no line of the base)', what=str(r))
+    c.ok(r['top'] is not None and 0 <= r['top'] <= 16 and r['bottom'] < r['H'] / 2, str(r), 'the card is at the TOP of the map (red before: in the middle)', what='at the top')
+    c.eq([r['buttons'], '#settings?card=identity&field=home' in r['hrefs'], r['ads'], r['inNotes']], [['Ouvrir Carburant', 'Indiquer mon terrain habituel'], True, [], False],
+         'the two gestures, the second leads to the field of the home aerodrome; no aerodrome drawn; no block in the notes', what=str(r))
+    c.eq([n for n in r['floating'] if 'Base aéronautique' in n or 'terrain habituel' in n], [], 'no floating note for the base', what=str(r['floating']))
+    c.shot(f'K3013_no_flight_no_home_{c.width}.png')
+    c.check_errors()
+
+
+_K3014_SHEET = """() => ({ pin: window.__mp.S.vfrPin || null, title: (document.querySelector('[data-module=maps] .mp-dtitle')?.innerText || '').replace(/[\\s\\u202f\\u00a0]+/g, ' ').trim(),
+  body: (document.querySelector('[data-module=maps] .mp-dbody')?.innerText || '').replace(/[\\s\\u202f\\u00a0]+/g, ' ').trim(),
+  shown: (e => !!e && e.getBoundingClientRect().height > 40)(document.querySelector('[data-module=maps] .mp-dbody')) })"""
+
+
+def _k3014_touch(c, code):
+    """A real click (a pilot's tap) on the aerodrome `code` where the map drew it; then the sheet."""
+    r = c.js(_K3012_JS)
+    at = [a for a in r['ads'] if a[0] == code]
+    c.ok(len(at) == 1, str(r), f'{code} is drawn, it can be touched', what='drawn')
+    b = c.js("() => { const b = window.__mp.S.box.getBoundingClientRect(); return [b.left, b.top] }")
+    c.page.mouse.click(b[0] + at[0][1], b[1] + at[0][2])
+    c.until("() => !!window.__mp.S.vfrPin", timeout=8000, what=f'the sheet of {code}')
+    c.wait(1800)
+    return c.js(_K3014_SHEET)
+
+
+@case('K3014', 'A flight LFBO → LFBD on a new workstation without a base: departure and arrival drawn as aerodromes (the home aerodrome LFBO changes nothing), the flight framing '
+      'unchanged; the sheet of LFBD says what the delivered list knows and that the data of France is not yet on this workstation', 'D',
+      tags=('maps', 'aerodb'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule="The ergonomist (24 Dec 2026): with a flight on an empty base, departure and arrival are drawn the same way as the home aerodrome without a flight (the delivered list), "
+           "the framing of the flight does not change; their sheet is never empty and never an error: the name of the delivered list, and for the rest the existing sentence "
+           "« Les données de France (métropole et outre-mer) ne sont pas encore sur ce poste. » (frame/lib/home_field.js). LFBO and LFBD of the delivered list (the ergonomist's exception)")
+def k3014(c):
+    fit = {}
+    for tag, ident in (('nohome', None), ('home', {'home': 'LFBO'})):
+        if c.width < 1000:
+            c.page.set_viewport_size({'width': 390, 'height': 667})
+        _k3012_launcher(c)
+        c.open('maps', docs=fdocs(_nf_flight(dep='LFBO', arr='LFBD')), flight=False, wait=False, identity=ident)
+        c.ready('maps', sheet=True)
+        c.js(_STATE_JS)
+        c.until("() => window.__mp.S.route.points.length === 2", timeout=20000, what='the straight line LFBO → LFBD')
+        c.wait(2500)
+        r = c.js(_K3012_JS)
+        fit[tag] = c.js("() => { const f = window.__mp.S.fit; return [f.w, f.s, f.e, f.n].map(v => Math.round(v * 1e4) / 1e4) }")
+        c.ok(r['card'] is None and sorted(a[0] for a in r['ads']) == ['LFBD', 'LFBO'], str(r), f'{tag}: no card of the empty state, departure and arrival drawn as aerodromes', what='drawn')
+    c.eq(fit['home'], fit['nohome'], 'the home aerodrome changes nothing to the framing of the flight', what='framing')
+    c.shot(f'K3014_flight_empty_base_{c.width}.png')
+    t = _k3014_touch(c, 'LFBD')
+    c.ok(t['pin'] == 'LFBD' and t['shown'] and 'Bordeaux' in t['title'], str(t), 'the sheet of LFBD opens, its name from the delivered list', what='sheet')
+    c.ok('Les données de France (métropole et outre-mer) ne sont pas encore sur ce poste.' in t['body'], str(t), 'for the rest: « Les données de France (métropole et outre-mer) ne sont pas encore sur ce poste. » (red before: nothing says it)', what='not yet here')
+    c.check_errors()
+
+
+@case('K3015', 'First start on a NEW workstation: home LFBO given on card 3 of the tutorial (its country being built), then the Map without a flight: the card at the top says the build '
+      'with no second button, LFBO drawn in the middle of the visible part; a tap on it opens its sheet (the delivered list, « pas encore sur ce poste »), never empty, never an error', 'K',
+      tags=('maps', 'aerodb'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule="The ergonomist (24 Dec 2026): the field of the tutorial's card 3 is the home of the device identity; the Map without a flight opens on it, line 2 of the card says the "
+           "state of the base with the existing sentence (« Base aéronautique en construction… ») and no second button while a build runs; a tap on the aerodrome opens the existing "
+           "sheet of the Map. K3006's fake launcher (an invented site); LFBO of the delivered list (the ergonomist's exception)")
+def k3015(c):
+    from cases import fuel as F
+    if c.width < 1000:
+        c.page.set_viewport_size({'width': 390, 'height': 667})
+    st = F._k3006_launcher(c)
+    c.open('fuel', trigram='', level=None, tutorial=False, wait=False)
+    c.until("!!document.querySelector('.f-tuto-card h2')", timeout=20000, what='the tutorial on a new device')
+    # a card just arrived answers no tap for 300 ms (frame/help/tutorial_start.js SETTLE_MS): the case taps as a pilot, after it
+    c.wait(400)
+    c.page.locator('[data-next]').click()
+    c.until("!!document.querySelector('[data-tuto-tri]')", what='card 2')
+    c.page.locator('[data-tuto-tri]').fill('tst')
+    c.wait(400)
+    c.page.locator('[data-next]').click()
+    c.until("!!document.querySelector('[data-home] input[data-k=\"home\"]')", timeout=15000, what='card 3: the home airfield block')
+    inp = c.page.locator('[data-home] input[data-k="home"]')
+    inp.fill('LFBO')
+    inp.press('Tab')   # the name line is written on LEAVING the field, never on a keystroke
+    c.until("document.querySelector('[data-home] [data-adline]')?.dataset.state === 'found'", timeout=15000, what='the delivered list knows LFBO')
+    c.until_doc('device/identity.json', lambda d: d and d.get('home') == 'LFBO', what='the airfield is kept', timeout=8000)
+    c.wait(400)
+    c.page.locator('[data-next]').click()
+    c.until("!document.querySelector('.f-tuto')", timeout=10000, what='the tutorial is closed')
+    # the tutorial ends on Fuel (frame/help/tutorial_start.js end('#fuel'), after its mark « done »): the pilot goes to the Map once there
+    c.until("location.hash === '#fuel' && !!document.querySelector('[data-module=fuel] [data-nobase]')", timeout=10000, what='Fuel after the tutorial')
+    c.wait(800)
+    c.go('maps')
+    c.js(_STATE_JS)
+    c.until("() => (e => !!e && e.getBoundingClientRect().height > 0)(document.querySelector('[data-module=maps] .mp-empty'))", timeout=20000, what='the card of the empty state')
+    c.wait(2500)
+    upd = [p for p in st['posts'] if p.get('verb') == 'update' and p.get('set') == 'base' and not p.get('auto')]
+    c.eq(len(upd), 1, 'ONE build of the country of LFBO, running', what='build')
+    r = c.js(_K3012_JS)
+    c.eq([r['card'], r['buttons']], ['Aucun vol prévu : préparez-le dans Carburant. Ouvrir Carburant Base aéronautique en construction…', ['Ouvrir Carburant']],
+         'the card: line 1 and its button, line 2 the build, no second button while it runs (red before: the card alone in the middle)', what=str(r))
+    c.ok(r['top'] is not None and 0 <= r['top'] <= 16, str(r), 'the card is at the top of the map', what='at the top')
+    c.eq([n for n in r['floating'] if 'Base aéronautique' in n or 'terrain habituel' in n], [], 'no floating note for the base', what=str(r['floating']))
+    _k3012_centred(c, r, 'LFBO')
+    t = _k3014_touch(c, 'LFBO')
+    c.ok(t['pin'] == 'LFBO' and t['shown'] and 'LFBO' in t['title'] and 'Toulouse' in t['title'], str(t), 'the tap opens the sheet of LFBO, its name from the delivered list', what='sheet')
+    c.ok('Les données de France (métropole et outre-mer) ne sont pas encore sur ce poste.' in t['body'], str(t), 'for the rest: « Les données de France (métropole et outre-mer) ne sont pas encore sur ce poste. »', what='not yet here')
+    c.shot(f'K3015_home_sheet_{c.width}.png')
+    c.check_errors()
