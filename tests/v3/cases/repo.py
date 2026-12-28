@@ -5788,7 +5788,7 @@ def i63(c):
 # 3 000 lines of code are listed by name (BIG_OLD) and may not pass 3 000: any other file stays under 1 500.
 CODE_CEILING = {
     'modules/fuel/module.js': 8938,
-    'frame/app.js': 5500,
+    'frame/app.js': 5440,
     'modules/missions/editor_view.js': 4552,
     'tools/launch.py': 3437,
     'frame/aerodb/aerodb.js': 3426,
