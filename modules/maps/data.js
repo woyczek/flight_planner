@@ -51,8 +51,12 @@ import {
   sameRoute
 } from './flight_time.js';
 import {
-  buildProfile
+  buildProfile,
+  sigRefresh
 } from './profile_view.js';
+import {
+  clockKey
+} from './sigmet_coupe.js';
 import {
   viewFlight
 } from './view_state.js';
@@ -733,8 +737,12 @@ export function watchFlight() {
       if (!S || !laterStamp(f?.updated_at, S.route.updated)) return;
       performance.mark('maps:live');
       if (sameRoute(f, S.route.raw || S.route.flight)) {
+        // la date ou le devis changés : les heures de passage changent, donc les SIGMET
+        const hours = clockKey(S.route.flight) !== clockKey(f);
         S.route.raw = f;
-        return progressOnly(xpResolve(f).geo);
+        progressOnly(xpResolve(f).geo);
+        if (hours) sigRefresh();
+        return;
       }
       await applyFlight(true);
     }, ms);

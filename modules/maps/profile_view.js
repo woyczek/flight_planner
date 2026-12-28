@@ -85,6 +85,12 @@ import {
 import {
   drawProfileCons
 } from './procs.js';
+import {
+  readSigmets,
+  paintSigmets,
+  sigmetsAt,
+  sigReach
+} from './sigmet_coupe.js';
 
 /** Repères de distance d'une fenêtre : un pas rond (1, 2, 5, 10, 20, 25, 50, 100, 200, 500 NM), deux repères à 40 px au
  *  moins (SPEC § 8.5). */
@@ -185,10 +191,22 @@ export async function buildProfile() {
   const prof = await MapsProfile.build(pts, opts(null, false)).catch(() => null);
   if (!S || S.route.updated !== key || S.profRun !== run) return;
   showProf(prof, pts);
+  sigRefresh(() => S.route.updated === key && S.profRun === run); // les SIGMET gardés, lus à chaque coupe construite
   const full = await MapsProfile.build(pts, opts(relief, true)).catch(() => null);
   if (!S || S.route.updated !== key || S.profRun !== run) return;
   S.terrainPending = false;
   if (full) showProf(full, pts); // relief ou MORA arrivés : la coupe complète ; sans relief la note reste (status)
+}
+/** Les SIGMET gardés par le cadre relus (sigmet_coupe.js : aucune requête) ; leur arrivée redessine les deux coupes, la lecture au curseur et
+ *  la ligne d'état, si la coupe est toujours celle de la lecture (still). */
+export function sigRefresh(still = () => true) {
+  readSigmets().then(changed => {
+    if (!changed || !S || !still()) return;
+    drawProfile();
+    strip();
+    redrawSheet();
+    status();
+  });
 }
 /** La coupe calculée posée (S.prof) et dessinée : fenêtre gardée tant que la route est la même, la feuille, la bande, l'état. */
 function showProf(prof, pts) {
@@ -326,7 +344,8 @@ function paintProfile(ctx, pl, W, H) {
     scale: W < 500 ? .78 : 1,
     window: windowNm(),
     select: S.selSpace,
-    reach: S.edit?.reach || 0, // SOG-0694 : le glisser d'un palier élargit l'échelle
+    // SOG-0694 : le glisser d'un palier élargit l'échelle ; les bandes des SIGMET aussi
+    reach: Math.max(S.edit?.reach || 0, sigReach()),
     levelFt: S.route?.levelFt || 0,
     ceilFt: S.route?.ceilFt ||
       0, // SOG-0694 : la plus basse des deux limites de l'aéronef (tracée si elle tombe dans l'échelle, sinon dite au bord haut)
@@ -342,6 +361,8 @@ function paintProfile(ctx, pl, W, H) {
   });
   // paliers de contraintes des procédures choisies, sur la trajectoire prévue
   g.cons = onMission() ? 0 : drawProfileCons(ctx, g);
+  // les SIGMET de la route (maquette sigmet_coupe.html) : leurs bandes et la trajectoire épaissie en rouge dedans
+  paintSigmets(ctx, g, pl, a => yAtAlt(g, a));
   // marques NM (celles de la carte) ; dans une fenêtre, des repères au pas rond de ce qui est visible
   const yb = g.H - g.padB,
     inX = x => x >= g.padL - .5 && x <= g.W - g.padR + .5,
@@ -579,7 +600,7 @@ function strip() {
       h: altTxt(i.mora)
     }) : '', i.alt != null && i.terrain != null ? tt(TX.agl, {
       h: altTxt(i.alt - i.terrain)
-    }) : '', zones.length ? zones.join(', ') : tt(TX.noZoneHere)].filter(Boolean).join(' · ');
+    }) : '', zones.length ? zones.join(', ') : tt(TX.noZoneHere), ...sigmetsAt(S.cursor).map(x => x.head)].filter(Boolean).join(' · ');
   }
   if (S.stripEl.textContent !== text) {
     S.stripEl.textContent = text;
@@ -635,15 +656,19 @@ export function profileEvents() {
   const TICKS_PX = 18; // la rangée des repères de distance (police de 9 px posée à 7 px au-dessus du sol) : la bulle reste au-dessus
   const profTip = (x, y) => {
     const zones = MapsProfile.at(S.prof, S.cursor).zones,
-      shown = S.selSpace ? zones.filter(z => z.a !== S.selSpace) : zones;
-    if (!zones.length) return linger('prof');
+      shown = S.selSpace ? zones.filter(z => z.a !== S.selSpace) : zones,
+      sig = sigmetsAt(S.cursor); // un SIGMET sous le curseur : la bulle le lit d'abord (maquette sigmet_coupe.html)
+    if (!zones.length && !sig.length) return linger('prof');
     stay('prof');
-    if (!shown.length) {
+    if (!shown.length && !sig.length) {
       S.ptipEl.hidden = true;
       return;
     }
-    const l = shown.map(z => MapsRender.sia(z, classWord)[0]);
-    followTip(S.ptipEl, S.profBox, x, y, hoverHtml(l[0], l.length > 2 ? `${l[1]} ${tt(TX.tipMore, {
+    const l = shown.map(z => MapsRender.sia(z, classWord)[0]),
+      // le premier SIGMET : sa tête, sa ligne (FIR, validité, distance), puis le verdict, les autres SIGMET et les espaces
+      tip = sig.length ? hoverHtml(sig[0].head, sig[0].sub, [sig[0].say, ...sig.slice(1).map(v => v.head), ...l].filter(Boolean).join(
+        ' · ')) : '';
+    followTip(S.ptipEl, S.profBox, x, y, tip || hoverHtml(l[0], l.length > 2 ? `${l[1]} ${tt(TX.tipMore, {
       n: l.length - 2
     })}` : l[1] || ''), {
       left: S.geo.padL,

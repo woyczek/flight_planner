@@ -29,6 +29,9 @@ import {
   runOld
 } from './wx_run.js';
 import {
+  wxSigmetSvg
+} from './sigmet_coupe.js';
+import {
   WORLD_NM,
   xpNames
 } from './data.js';
@@ -233,6 +236,10 @@ const weatherBuild = key => (w, h, el) => {
       setData(el, 'window', g.window ? `${g.window.from.toFixed(2)},${g.window.to.toFixed(2)}` : `0,${(S.prof ? S.prof.total / FT_NM : 0).toFixed(2)}`);
       setData(el, 'top', String(Math.round(g.top)));
       setData(el, 'strips', g.strips ? '1' : '0');
+      // les SIGMET valables à l'instant de la coupe (son heure de départ), posés sur elle (sigmet_coupe.js : lus sans requête)
+      const sig = svg ? wxSigmetSvg(g, wx.o.depTime, S.cursor) : null;
+      if (sig?.svg) svg.insertAdjacentHTML('beforeend', sig.svg);
+      setData(el, 'sigmet', sig?.list || '');
       return;
     }
   }

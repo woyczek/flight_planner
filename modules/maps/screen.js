@@ -59,6 +59,9 @@ import {
   drawProfile
 } from './profile_view.js';
 import {
+  sigNote
+} from './sigmet_coupe.js';
+import {
   isStarted,
   isArrived,
   setFollow
@@ -543,6 +546,10 @@ export async function status() {
   }
   // pour information : fond uni, relief absent (l'état normal hors ligne)
   const soft = [];
+  // les SIGMET des deux coupes : hors de l'horizon ou rien de lu, UNE ligne en encre ordinaire (les mots de Carburant, sigmet_coupe.js) ;
+  // une coupe sans hachure ne se lit jamais « aucun SIGMET » : la première des notes, lue sans faire défiler la feuille
+  const sig = S.prof ? sigNote() : null;
+  if (sig) soft.push(`<p data-sigstate="${sig.state}">${esc(sig.text)}</p>`);
   if ((S.plain || S.blank) && S.route.points.length) soft.push(`<p>${esc(tt(TX.plain))}</p>`);
   // sans base, il n'y a aucun espace à masquer : la ligne ne se dit pas
   if (S.corrNote > 0 && !onMission() && !S.baseAb) soft.push(

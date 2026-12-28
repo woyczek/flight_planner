@@ -76,6 +76,8 @@ export const meta = {
     '../fuel/in_place.js?v=0', // « Données » sous Complet : le bloc d'AeroDB sur place (flight_charts.js dataTap)
     '../fuel/instruments.js?v=0', // SOG-0843 : la ligne d'instruments du suivi, le composant de Carburant (SOG-0048)
     '../fuel/ceiling.js?v=0', // SOG-0674 : les mots des deux limites de l'aéronef sur le profil vertical (profCeil, profCalc)
+    'sigmet_coupe.js?v=0', '../fuel/sigmet_route.js?v=0', '../fuel/wx_hours.js?v=0',
+    '../../frame/lib/sigmet.js?v=0', // les SIGMET des deux coupes (bandes et mots de Carburant)
     '../../frame/lib/precision.js?v=0', // SOG-0516 : importé par missions/drawers.js
     '../../frame/lib/mission.js?v=0', '../../frame/lib/mission_events.js?v=0',
     'weather.js?v=0', 'wx_run.js?v=0',
