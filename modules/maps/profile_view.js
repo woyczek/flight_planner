@@ -89,6 +89,7 @@ import {
   readSigmets,
   paintSigmets,
   sigmetsAt,
+  sigTip,
   sigReach
 } from './sigmet_coupe.js';
 
@@ -665,9 +666,7 @@ export function profileEvents() {
       return;
     }
     const l = shown.map(z => MapsRender.sia(z, classWord)[0]),
-      // le premier SIGMET : sa tête, sa ligne (FIR, validité, distance), puis le verdict, les autres SIGMET et les espaces
-      tip = sig.length ? hoverHtml(sig[0].head, sig[0].sub, [sig[0].say, ...sig.slice(1).map(v => v.head), ...l].filter(Boolean).join(
-        ' · ')) : '';
+      tip = sigTip(S.cursor, null, l); // la bulle d'un SIGMET, la même dans la coupe météo (sigmet_coupe.js)
     followTip(S.ptipEl, S.profBox, x, y, tip || hoverHtml(l[0], l.length > 2 ? `${l[1]} ${tt(TX.tipMore, {
       n: l.length - 2
     })}` : l[1] || ''), {

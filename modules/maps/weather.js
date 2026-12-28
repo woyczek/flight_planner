@@ -29,8 +29,12 @@ import {
   runOld
 } from './wx_run.js';
 import {
+  sigTip,
   wxSigmetSvg
 } from './sigmet_coupe.js';
+import {
+  followTip
+} from './tips.js';
 import {
   WORLD_NM,
   xpNames
@@ -236,10 +240,21 @@ const weatherBuild = key => (w, h, el) => {
       setData(el, 'window', g.window ? `${g.window.from.toFixed(2)},${g.window.to.toFixed(2)}` : `0,${(S.prof ? S.prof.total / FT_NM : 0).toFixed(2)}`);
       setData(el, 'top', String(Math.round(g.top)));
       setData(el, 'strips', g.strips ? '1' : '0');
-      // les SIGMET valables à l'instant de la coupe (son heure de départ), posés sur elle (sigmet_coupe.js : lus sans requête)
-      const sig = svg ? wxSigmetSvg(g, wx.o.depTime, S.cursor) : null;
+      // les SIGMET du vol valables à l'instant de la coupe (son heure de départ), dessinés et lus comme dans la coupe du vol
+      // (sigmet_coupe.js : lus sans requête) ; au curseur dans une bande, la même bulle, au haut du cadre
+      const sig = svg ? wxSigmetSvg(g, wx.o.depTime) : null,
+        tip = sig?.svg ? sigTip(S.cursor, wx.o.depTime) : '';
       if (sig?.svg) svg.insertAdjacentHTML('beforeend', sig.svg);
       setData(el, 'sigmet', sig?.list || '');
+      if (tip) {
+        const d = document.createElement('div'),
+          sr = svg.getBoundingClientRect(),
+          er = el.getBoundingClientRect();
+        d.className = 'mp-tip';
+        d.setAttribute('data-sigtip', '');
+        el.append(d);
+        followTip(d, el, sr.left - er.left + g.xOf(S.cursor / FT_NM), sr.top - er.top + g.y0, tip);
+      }
       return;
     }
   }

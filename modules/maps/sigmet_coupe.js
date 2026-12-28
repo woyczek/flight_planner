@@ -8,12 +8,16 @@
 // touche les États-Unis (touchesUs, sur ses terrains). Rien de gardé (at 0) ou une famille manquante : aucune bande, la phrase « pas
 // encore lus » ; hors de l'horizon : aucune bande, la phrase « trop tôt » ou « heure passée ». Ces phrases vont dans les notes de la
 // feuille, avec celles du profil (screen.js status).
+// LES DEUX COUPES DISENT LA MÊME CHOSE (l'ergonome, 28 déc. 2026) : leurs bandes sont celles du vol (traversé : hachurée, bord rouge ;
+// proche : pointillée, teinte légère), la coupe météo ne garde que celles valables à son instant ; un seul dessin (drawBands, deux
+// plumes : canvas et SVG) et une seule bulle (sigTip : le verdict de la carte de Carburant, onSayOf ou la raison du « proche »).
 // API : readSigmets() → vrai quand l'état a changé ; sigNote() → { state, text } | null ; sigReach() (l'échelle de la coupe monte
-// jusqu'aux bandes proches) ; paintSigmets(ctx, g, pl, yOf) (coupe du vol, canvas) ; sigmetsAt(s) → lignes de lecture au curseur ;
-// wxSigmetSvg(geo, atS, cursorM) (coupe météo, un groupe SVG).
+// jusqu'aux bandes proches) ; paintSigmets(ctx, g, pl, yOf) (coupe du vol, canvas) ; sigmetsAt(s, atS) → lignes de lecture au curseur ;
+// sigTip(s, atS, also) → la bulle ; wxSigmetSvg(geo, atS) (coupe météo, un groupe SVG).
 
 import {
   bandsOf,
+  classify,
   levelsOf,
   onSayOf,
   phraseOf,
@@ -42,6 +46,9 @@ import {
   outLon,
   nmTxt
 } from './state.js';
+import {
+  hoverHtml
+} from './tips.js';
 
 /** L'encre des SIGMET (celle de la maquette). */
 const INK = '#b3261e';
@@ -90,7 +97,8 @@ function pointsOf(clock) {
     lat: q[i].lat,
     lon: outLon(q[i].lon),
     altFt: P.plan?.alt?.[i] ?? null,
-    when: clock.at ? clock.at(q[i].s / FT_NM) : clock.depS
+    when: clock.at ? clock.at(q[i].s / FT_NM) : clock.depS,
+    nm: q[i].s / FT_NM // pour couper la route autour d'une bande (whyOf) ; bandsOf ne le lit pas
   }));
 }
 
@@ -165,24 +173,43 @@ export function sigNote() {
   return null;
 }
 
-/** Les bandes d'une coupe : celle du vol (atS null) ou la coupe météo à l'instant atS (s) ; gardées tant que la lecture, la coupe et
- *  l'instant sont les mêmes. Sans lecture (ou hors de l'horizon) : []. La coupe du vol sans heure de passage (pas de devis) : []. */
+/** La raison d'une bande proche, celle que dit la carte de Carburant (TX.above, below, before, after) : classify, le jugement de la
+ *  carte, sur la seule partie de la route autour de la bande (un SIGMET traversé deux fois a deux bandes) ; null sans raison sûre. */
+function whyOf(b, pts) {
+  const cut = pts.filter(p => p.nm >= b.fromNm - 2 && p.nm <= b.toNm + 2),
+    it = cut.length > 1 ? classify([b.s], cut).items[0] : null;
+  return it?.cls === 'near' ? it.reason : null;
+}
+
+/** Les bandes d'une coupe, celles du vol (bandsOf sans atS : cls 'on' ou 'near', avec la raison du proche) ; la coupe météo (atS, s)
+ *  n'en garde que les SIGMET valables à son instant (bandsOf avec atS, le seul filtre de l'heure). Gardées tant que la lecture, la coupe
+ *  et l'instant sont les mêmes. Sans lecture (ou hors de l'horizon), ou sans heure de passage (pas de devis) : []. */
 function bands(atS = null) {
   const sig = S?.sig;
-  if (sig?.state !== 'ok' || !S.prof || (atS == null && !sig.clock.at)) return [];
-  const c = S.sigCache ||= {},
-    key = atS == null ? 'flight' : `wx:${atS}`;
+  if (sig?.state !== 'ok' || !S.prof || !sig.clock.at) return [];
+  const c = S.sigCache ||= {};
   if (c.prof !== S.prof || c.sig !== sig) {
     for (const k of Object.keys(c)) delete c[k];
+    const pts = pointsOf(sig.clock);
     Object.assign(c, {
       prof: S.prof,
       sig,
-      pts: pointsOf(sig.clock)
+      pts,
+      flight: bandsOf(sig.items, pts).map(b => b.cls === 'near' ? {
+        ...b,
+        why: whyOf(b, pts)
+      } : b)
     });
   }
-  return c[key] ||= bandsOf(sig.items, c.pts, atS == null ? {} : {
-    atS
-  });
+  if (atS == null) return c.flight;
+  const key = `wx:${atS}`;
+  if (!c[key]) {
+    const valid = new Set(bandsOf(sig.items, c.pts, {
+      atS
+    }).map(b => b.s));
+    c[key] = c.flight.filter(b => valid.has(b.s));
+  }
+  return c[key];
 }
 
 /** Ce que les bandes disent pour les essais : « cls:de-à » (NM au dixième), séparés par « | ». */
@@ -197,115 +224,181 @@ export function sigReach() {
 /** Le libellé d'une bande : l'aléa (phraseOf), et « niveaux non donnés » pour un SIGMET sans base ni sommet. */
 const labelOf = b => [phraseOf(tt, b.s), b.baseFt == null && b.topFt == null ? tt(SIG_TX.noLevels) : ''].filter(Boolean).join(' · ');
 
-/** Les bandes dans la coupe du vol (canvas, géométrie g de MapsProfile.draw) : hachurée (on) ou pointillée (near), le libellé posé par le
- *  placeur s'il tient dans la bande, puis la trajectoire épaissie en rouge dans les bandes traversées. yOf(ft) : la hauteur d'une altitude.
+/** Le dessin d'une bande, le même dans les deux coupes : traversée, teinte et hachures (un trait de 3 px tous les 6 px, à 45°) ; proche,
+ *  une teinte plus légère et un bord pointillé ; le bord rouge toujours. */
+const LOOK = {
+  on: {
+    tint: .10,
+    hatch: true,
+    dash: null
+  },
+  near: {
+    tint: .05,
+    hatch: false,
+    dash: [4, 3]
+  }
+};
+
+/** LE dessin des bandes (les deux coupes) : box { x0, y0, x1, y1 } le cadre, xOf(nm) et yOf(ft) ses échelles ; une bande toute au-dessus
+ *  ou au-dessous du cadre n'est pas dessinée (jamais un trait au bord). La plume (canvasPen, svgPen) pose le rectangle, le libellé s'il
+ *  tient, puis la trajectoire épaissie en rouge dans les bandes traversées (distance et niveaux). */
+function drawBands(pen, list, box, xOf, yOf) {
+  for (const b of list) {
+    const xa = Math.max(box.x0 - 2, xOf(b.fromNm)),
+      xb = Math.min(box.x1 + 2, xOf(b.toNm)),
+      ya = b.topFt == null ? box.y0 - 2 : yOf(b.topFt),
+      yb = b.baseFt == null ? box.y1 + 2 : yOf(b.baseFt);
+    if (xb <= xa || yb <= ya || yb <= box.y0 + 1 || ya >= box.y1 - 1) continue;
+    const r = {
+      xa,
+      xb,
+      ya,
+      yb
+    };
+    pen.rect(r, LOOK[b.cls], b);
+    const text = labelOf(b),
+      room = Math.min(xb, box.x1) - Math.max(xa, box.x0);
+    if (pen.width(text) + 6 <= room) pen.label(text, Math.max(xa, box.x0) + 3, Math.max(ya, box.y0) + 2, b);
+  }
+  const P = S.prof,
+    alt = P.plan?.alt;
+  if (!alt) return;
+  for (const b of list.filter(x => x.cls === 'on')) {
+    let run = [];
+    const runs = [run];
+    for (let i = 0; i < P.samples.length; i++) {
+      const nm = P.samples[i].s / FT_NM,
+        a = alt[i],
+        level = a != null && (b.baseFt == null || a >= b.baseFt) && (b.topFt == null || a <= b.topFt);
+      if (level && nm >= b.fromNm && nm <= b.toNm) run.push([xOf(nm), yOf(a)]);
+      else if (run.length) runs.push(run = []);
+    }
+    for (const r of runs)
+      if (r.length > 1) pen.line(r);
+  }
+}
+
+/** La plume du canvas (coupe du vol) : coupée au cadre ; le libellé passe par le placeur de la coupe (jamais sur un autre). */
+function canvasPen(ctx, pl) {
+  ctx.font = '700 10px Arial,sans-serif';
+  return {
+    rect({
+      xa,
+      xb,
+      ya,
+      yb
+    }, look) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(xa, ya, xb - xa, yb - ya);
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = `rgba(179,38,30,${look.tint})`;
+      ctx.fillRect(xa, ya, xb - xa, yb - ya);
+      if (look.hatch) {
+        ctx.strokeStyle = 'rgba(179,38,30,.30)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let x = xa - (yb - ya); x < xb; x += 6 * Math.SQRT2) {
+          ctx.moveTo(x, yb);
+          ctx.lineTo(x + (yb - ya), ya);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.setLineDash(look.dash || []);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(xa, ya, xb - xa, yb - ya);
+      ctx.restore();
+    },
+    width: text => ctx.measureText(text).width,
+    label(text, x, y, b) {
+      const w = ctx.measureText(text).width;
+      MapsRender.kit.ask(pl, {
+        layer: 'profile',
+        rank: 'zone',
+        key: `sig:${b.s.id}:${b.fromNm.toFixed(1)}`,
+        boxes: [{
+          x0: x,
+          y0: y,
+          x1: x + w,
+          y1: y + 12
+        }],
+        paint: r => {
+          ctx.font = '700 10px Arial,sans-serif';
+          ctx.fillStyle = INK;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.fillText(text, r.x0, r.y0);
+        }
+      });
+    },
+    line(pts) {
+      ctx.save();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4;
+      ctx.setLineDash([]);
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+}
+
+/** La plume SVG (coupe météo) : les mêmes traits, en éléments ; data-sigcls dit le dessin de chaque bande. */
+function svgPen(out) {
+  const n1 = v => Math.round(v * 10) / 10;
+  return {
+    rect({
+      xa,
+      xb,
+      ya,
+      yb
+    }, look, b) {
+      const at = `x="${n1(xa)}" y="${n1(ya)}" width="${n1(xb - xa)}" height="${n1(yb - ya)}"`;
+      out.push(`<g data-sigcls="${b.cls}"><rect ${at} fill="${INK}" fill-opacity="${look.tint}"/>` +
+        (look.hatch ? `<rect ${at} fill="url(#mp-wxsig-h)"/>` : '') +
+        `<rect ${at} fill="none" stroke="${INK}" stroke-width="1.2"${look.dash ? ` stroke-dasharray="${look.dash.join(' ')}"` : ''}/></g>`);
+    },
+    width: text => text.length * 6, // 6 px par signe en gras de 10 px : une borne prudente
+    label: (text, x, y) => out.push(`<text x="${n1(x)}" y="${n1(y + 9)}" style="fill:${INK};font:700 10px Arial,sans-serif">${esc(text)}</text>`),
+    line: pts => out.push(`<polyline points="${pts.map(([x, y]) => `${n1(x)},${n1(y)}`).join(' ')}" fill="none" stroke="${INK}" stroke-width="4" ` +
+      `stroke-linejoin="round" stroke-linecap="round"/>`)
+  };
+}
+
+/** Les bandes dans la coupe du vol (canvas, géométrie g de MapsProfile.draw), au placeur pl ; yOf(ft) : la hauteur d'une altitude.
  *  data-sigmet du canvas dit ce qui est dessiné. */
 export function paintSigmets(ctx, g, pl, yOf) {
   const list = bands(),
-    P = S.prof,
-    x0 = g.padL,
-    x1 = g.W - g.padR,
-    y0 = g.padT,
-    y1 = g.H - g.padB;
+    box = {
+      x0: g.padL,
+      y0: g.padT,
+      x1: g.W - g.padR,
+      y1: g.H - g.padB
+    };
   S.pc.dataset.sigmet = bandsText(list);
   if (!list.length) return;
   ctx.save();
   ctx.beginPath();
-  ctx.rect(x0, y0, x1 - x0, y1 - y0);
+  ctx.rect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
   ctx.clip();
-  for (const b of list) {
-    const xa = Math.max(x0 - 2, MapsProfile.xOf(g, b.fromNm * FT_NM)),
-      xb = Math.min(x1 + 2, MapsProfile.xOf(g, b.toNm * FT_NM)),
-      ya = b.topFt == null ? y0 - 2 : yOf(b.topFt),
-      yb = b.baseFt == null ? y1 + 2 : yOf(b.baseFt);
-    if (xb <= xa || yb <= ya) continue;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(xa, ya, xb - xa, yb - ya);
-    if (b.cls === 'on') {
-      ctx.save();
-      ctx.clip();
-      ctx.fillStyle = 'rgba(179,38,30,.10)';
-      ctx.fillRect(xa, ya, xb - xa, yb - ya);
-      // les hachures de la maquette : un trait de 3 px tous les 6 px, à 45°
-      ctx.strokeStyle = 'rgba(179,38,30,.30)';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      for (let x = xa - (yb - ya); x < xb; x += 6 * Math.SQRT2) {
-        ctx.moveTo(x, yb);
-        ctx.lineTo(x + (yb - ya), ya);
-      }
-      ctx.stroke();
-      ctx.restore();
-    } else {
-      ctx.fillStyle = 'rgba(179,38,30,.05)';
-      ctx.fillRect(xa, ya, xb - xa, yb - ya);
-      ctx.setLineDash([4, 3]);
-    }
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.2;
-    ctx.strokeRect(xa, ya, xb - xa, yb - ya);
-    ctx.restore();
-    // le libellé dans le haut de la bande, s'il y tient (jamais rogné), au placeur de la coupe
-    const text = labelOf(b),
-      ty = Math.max(ya, y0) + 2;
-    ctx.font = '700 10px Arial,sans-serif';
-    const w = ctx.measureText(text).width;
-    if (w + 6 <= Math.min(xb, x1) - Math.max(xa, x0)) MapsRender.kit.ask(pl, {
-      layer: 'profile',
-      rank: 'zone',
-      key: `sig:${b.s.id}:${b.fromNm.toFixed(1)}`,
-      boxes: [{
-        x0: Math.max(xa, x0) + 3,
-        y0: ty,
-        x1: Math.max(xa, x0) + 3 + w,
-        y1: ty + 12
-      }],
-      paint: r => {
-        ctx.fillStyle = INK;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        ctx.fillText(text, r.x0, r.y0);
-      }
-    });
-  }
-  // la trajectoire DANS une bande traversée (distance et niveaux), épaissie en rouge
-  const alt = P.plan?.alt;
-  if (alt) {
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 4;
-    ctx.setLineDash([]);
-    ctx.lineJoin = 'round';
-    for (const b of list.filter(x => x.cls === 'on')) {
-      ctx.beginPath();
-      let pen = false;
-      for (let i = 0; i < P.samples.length; i++) {
-        const nm = P.samples[i].s / FT_NM,
-          a = alt[i],
-          inside = a != null && nm >= b.fromNm && nm <= b.toNm && (b.baseFt == null || a >= b.baseFt) && (b.topFt == null || a <= b.topFt);
-        if (!inside) {
-          pen = false;
-          continue;
-        }
-        const x = MapsProfile.xOf(g, P.samples[i].s),
-          y = yOf(a);
-        pen ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-        pen = true;
-      }
-      ctx.stroke();
-    }
-  }
+  drawBands(canvasPen(ctx, pl), list, box, nm => MapsProfile.xOf(g, nm * FT_NM), yOf);
   ctx.restore();
 }
 
-/** Les SIGMET de la coupe du vol au curseur (s, mètres) : [{ head « SIGMET · aléa · niveaux », sub « FIR · validité (validOf, au passage) · de … à …
- *  après le départ », say (la phrase de verdict d'un SIGMET traversé, onSayOf ; '' pour un proche) }]. */
-export function sigmetsAt(s) {
+/** Les SIGMET au curseur (s, mètres) dans une coupe (atS : la coupe météo à cet instant ; null : celle du vol) : [{ head « SIGMET · aléa ·
+ *  niveaux », sub « FIR · validité (validOf, au passage) · de … à … après le départ », say (le verdict de la carte de Carburant : onSayOf
+ *  pour un traversé, la raison TX.above / below / before / after pour un proche) }]. */
+export function sigmetsAt(s, atS = null) {
   if (s == null || !S.prof) return [];
   const nm = s / FT_NM,
     at = S.sig?.clock?.at,
     alt = MapsProfile.at(S.prof, s).alt;
-  return bands().filter(b => nm >= b.fromNm && nm <= b.toNm).map(b => ({
+  return bands(atS).filter(b => nm >= b.fromNm && nm <= b.toNm).map(b => ({
     head: [tt(SIG_TX.title), phraseOf(tt, b.s), levelsOf(b.s) || tt(SIG_TX.noLevels)].join(' · '),
     sub: [b.s.firName || b.s.icaoId, validOf(tt, b.s, at ? at(nm) : null), at ? tt(SIG_TX.span, {
       a: `${nmTxt(b.fromNm)} NM`,
@@ -315,55 +408,41 @@ export function sigmetsAt(s) {
     say: b.cls === 'on' ? onSayOf(tt, {
       s: b.s,
       altFt: alt
-    }) : ''
+    }) : b.why ? tt(SIG_TX[b.why]) : ''
   }));
 }
 
+/** LA bulle d'un SIGMET au curseur, la même dans les deux coupes : le premier SIGMET (sa tête, sa ligne), puis son verdict, les autres
+ *  SIGMET et also (les espaces de la coupe du vol) ; '' sans SIGMET sous le curseur. */
+export function sigTip(s, atS = null, also = []) {
+  const sig = sigmetsAt(s, atS);
+  if (!sig.length) return '';
+  const rest = [sig[0].say, ...sig.slice(1).map(v => v.head), ...also].filter(Boolean);
+  return hoverHtml(sig[0].head, sig[0].sub, rest.join(' · '));
+}
+
 /** Les bandes de la coupe météo (sectionSvg : geo { x0, y0, pw, ph, xOf(nm), yOf(ft), top }) à l'instant atS (s), en un groupe SVG
- *  coupé au cadre ; au curseur (cursorM, mètres) dans une bande, sa lecture au haut du cadre. '' sans bande. */
-export function wxSigmetSvg(geo, atS, cursorM) {
+ *  coupé au cadre, dessinées par drawBands comme dans la coupe du vol. { svg ('' sans bande), list (pour les essais) }. */
+export function wxSigmetSvg(geo, atS) {
   const list = bands(atS);
   if (!list.length) return {
     svg: '',
-    text: ''
+    list: ''
   };
   const n1 = v => Math.round(v * 10) / 10,
-    X0 = geo.x0,
-    X1 = geo.x0 + geo.pw,
-    Y0 = geo.y0,
-    Y1 = geo.y0 + geo.ph,
-    out = [`<defs><clipPath id="mp-wxsig-clip"><rect x="${n1(X0)}" y="${n1(Y0)}" width="${n1(geo.pw)}" height="${n1(geo.ph)}"/></clipPath>` +
-      `<pattern id="mp-wxsig-h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="${INK}" fill-opacity=".10"/>` +
-      `<rect width="3" height="6" fill="${INK}" fill-opacity=".30"/></pattern></defs><g clip-path="url(#mp-wxsig-clip)">`
+    out = [`<defs><clipPath id="mp-wxsig-clip"><rect x="${n1(geo.x0)}" y="${n1(geo.y0)}" width="${n1(geo.pw)}" height="${n1(geo.ph)}"/></clipPath>` +
+      `<pattern id="mp-wxsig-h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
+      `<rect width="3" height="6" fill="${INK}" fill-opacity=".30"/></pattern></defs><g data-sigmet clip-path="url(#mp-wxsig-clip)">`
     ];
-  for (const b of list) {
-    const xa = Math.max(X0 - 2, geo.xOf(b.fromNm)),
-      xb = Math.min(X1 + 2, geo.xOf(b.toNm)),
-      ya = b.topFt == null || b.topFt >= geo.top ? Y0 - 2 : geo.yOf(b.topFt),
-      yb = b.baseFt == null || b.baseFt <= 0 ? Y1 + 2 : geo.yOf(Math.min(b.baseFt, geo.top));
-    if (xb <= xa || yb <= ya) continue;
-    const text = labelOf(b);
-    out.push(`<rect x="${n1(xa)}" y="${n1(ya)}" width="${n1(xb - xa)}" height="${n1(yb - ya)}" fill="url(#mp-wxsig-h)" stroke="${INK}" stroke-width="1.2"/>`);
-    // le libellé s'il tient (7 px par signe, une borne prudente)
-    if (text.length * 6 + 6 <= Math.min(xb, X1) - Math.max(xa, X0)) out.push(`<text x="${n1(Math.max(xa, X0) + 3)}" y="${n1(Math.max(ya, Y0) + 11)}" ` +
-      `style="fill:${INK};font:700 10px Arial,sans-serif">${esc(text)}</text>`);
-  }
+  drawBands(svgPen(out), list, {
+    x0: geo.x0,
+    y0: geo.y0,
+    x1: geo.x0 + geo.pw,
+    y1: geo.y0 + geo.ph
+  }, geo.xOf, geo.yOf);
   out.push('</g>');
-  // la lecture au curseur : le premier SIGMET sous lui, au haut du cadre
-  const nm = cursorM == null ? null : cursorM / FT_NM,
-    hit = nm == null ? null : list.find(b => nm >= b.fromNm && nm <= b.toNm),
-    text = hit ? [tt(SIG_TX.title), phraseOf(tt, hit.s), levelsOf(hit.s) || tt(SIG_TX.noLevels)].join(' · ') : '';
-  if (hit) {
-    // à droite du curseur s'il y tient, sinon à sa gauche, sinon calée au bord gauche du cadre (6,2 px par signe, une borne prudente)
-    const cx = geo.xOf(nm),
-      w = text.length * 6.2,
-      x = cx + 6 + w <= X1 - 2 ? cx + 6 : cx - 6 - w >= X0 + 2 ? cx - 6 - w : X0 + 2;
-    out.push(`<text data-sigread x="${n1(x)}" y="${n1(Y0 + 11)}" ` +
-      `style="fill:${INK};font:600 11px Arial,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3px">${esc(text)}</text>`);
-  }
   return {
     svg: out.join(''),
-    text,
     list: bandsText(list)
   };
 }

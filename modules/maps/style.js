@@ -202,9 +202,9 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-tip.mp-hover>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
 [data-module="maps"] .mp-tip.mp-hover>.mp-also{color:var(--sog-muted)}
 [data-module="maps"] .mp-tip.mp-hover>.mp-row{white-space:normal;overflow:visible;text-overflow:clip}
-[data-module="maps"] .mp-prof .mp-tip.mp-hover{background:var(--sog-surface)}
-[data-module="maps"] .mp-prof .mp-tip.mp-hover b{font-weight:inherit}
-[data-module="maps"] .mp-prof .mp-tip.mp-hover>div{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+[data-module="maps"] .mp-prof .mp-tip.mp-hover,[data-module="maps"] .mp-dbody .mp-tip.mp-hover{background:var(--sog-surface)}
+[data-module="maps"] .mp-prof .mp-tip.mp-hover b,[data-module="maps"] .mp-dbody .mp-tip.mp-hover b{font-weight:inherit}
+[data-module="maps"] .mp-prof .mp-tip.mp-hover>div,[data-module="maps"] .mp-dbody .mp-tip.mp-hover>div{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 /* les couches : un contenu de la feuille (grille de cases sur deux colonnes d'un téléphone, comme celle d'Atmosphère) */
 [data-module="maps"] .mp-layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 16px;font-size:.92em}
 [data-module="maps"] .mp-layers .mp-picks{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;padding-top:8px;border-top:1px solid var(--sog-border);min-width:0}
@@ -406,7 +406,7 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"].f-sheet:not([data-sheet="expanded"],.mp-tuning) :is(.mp-strip,.mp-notes){display:none}
 [data-module="maps"] .mp-dprof{overflow:hidden}
 [data-module="maps"] .mp-dbody[data-kind=weather] svg{display:block;cursor:crosshair}
-[data-module="maps"] .mp-dbody[data-kind=weather]{touch-action:none}
+[data-module="maps"] .mp-dbody[data-kind=weather]{touch-action:none;position:relative}
 [data-module="maps"] .mp-wxmsg{margin:0;padding:6px 0}
 [data-module="maps"] .mp-dbody .mp-wxrun{margin:0;padding:0 4px;height:18px;line-height:18px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-module="maps"] .mp-chips .mp-chip[aria-busy="true"]{cursor:progress;opacity:.6}
