@@ -10256,3 +10256,24 @@ def k3222(c):
     c.ok('waysFor(sid, catSource(sid)).folder === 1' in hand and 'data-way="folder" disabled' in hand and 'noFileWhy(' in hand and 'data-verb' not in hand[hand.index('off3 ='):hand.index('off3 =') + 260], '', 'the way 3 the table says possible, when no file is seen: the pickup OFF (never a live data-verb) with its cause written once by the template', what='way 3 off')
     c.ok(re.search(r'\.d-regbadge\{[^}]*padding:0;border:0;background:none', cw) is not None, '', 'one look for the regime line, bare, in every block', what='bare regime')
 
+@case('K3223', 'Données: the closed refusal `rename-file` of base/pickup is said in four languages, the cause first then the gesture (written out here), and the three phrases that ask to rename a zip no longer say « sans espace » since the launcher accepts spaces (the rule of pickupNameOk)',
+      'K', tags=('data',), static=True,
+      rule='The ergonomist, 29 Dec 2026: the sentence read after « {zone} ({source}) : échec, » is the cause then the gesture; TX.pickupRename, TX.fixRename and TX.now.rename describe the SAME refusal of the launcher (letters, digits, space, . _ - ( ) +), so they must not forbid the space. Red before: no word for rename-file, three phrases that said « sans espace »')
+def k3223(c):
+    rd = lambda *p: c.root.joinpath(*p).read_text(encoding='utf-8')
+    texts, model = rd('modules', 'data', 'texts.js'), rd('modules', 'data', 'model_results.js')
+    m = re.search(r"'rename-file': \[(.*?)\n    \]", texts, re.S)
+    got = re.findall(r"'((?:[^'\\]|\\.)*)'", m.group(1)) if m else []
+    c.eq(got, ['le nom du fichier contient un accent ou un signe spécial ; renommez-le, puis recommencez',
+               'the file name contains an accent or a special character; rename it, then try again',
+               'der Dateiname enthält einen Akzent oder ein Sonderzeichen; benennen Sie die Datei um und versuchen Sie es erneut',
+               'el nombre del archivo contiene un acento o un signo especial; cámbiele el nombre y vuelva a intentarlo'], 'rename-file: the cause, then the gesture, four languages', what='rename-file')
+    c.ok(re.search(r"pickupNameOk = name => .*\[A-Za-z0-9_ \.\(\)\+-\]", model) is not None, '', 'the rule of the page lets a space through (the launcher rule)', what='rule')
+    for key in ('fixRename', 'pickupRename'):
+        mm = re.search(key + r": \[(.*?)\]", texts, re.S)
+        rows = re.findall(r"'((?:[^'\\]|\\.)*)'", mm.group(1)) if mm else []
+        c.ok(len(rows) == 4 and not any(re.search(r'espace|space|Leerzeichen|espacio', r) for r in rows), rows, f'{key} no longer forbids the space', what=key)
+    mn = re.search(r"\n    rename: \[(.*?)\n    \]", texts, re.S)
+    rows = re.findall(r"'((?:[^'\\]|\\.)*)'", mn.group(1)) if mn else []
+    c.ok(len(rows) == 4 and not any(re.search(r'espace|space|Leerzeichen|espacio', r) for r in rows), rows, 'TX.now.rename no longer forbids the space', what='now.rename')
+

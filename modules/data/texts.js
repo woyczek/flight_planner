@@ -3323,9 +3323,9 @@ export const TX = {
     skipLayer: ['{z} · {name} : couche « hot », non utilisée', '{z} · {name}: “hot” layer, not used',
       '{z} · {name}: „hot“-Ebene, nicht verwendet', '{z} · {name}: capa «hot», no se usa'
     ],
-    fixRename: ['{z} · {s} : renommez {zip} sans espace ni accent', '{z} · {s}: rename {zip} without space or accent',
-      '{z} · {s}: {zip} ohne Leerzeichen und Akzent umbenennen',
-      '{z} · {s}: renombre {zip} sin espacio ni acento'
+    fixRename: ['{z} · {s} : renommez {zip} sans accent ni signe spécial', '{z} · {s}: rename {zip} without accent or special character',
+      '{z} · {s}: {zip} ohne Akzent und Sonderzeichen umbenennen',
+      '{z} · {s}: renombre {zip} sin acento ni signo especial'
     ],
     fixMissing: ['{z} · {s} : déposez {e} dans Téléchargements', '{z} · {s}: drop {e} into Downloads',
       '{z} · {s}: legen Sie {e} in Downloads ab', '{z} · {s}: deje {e} en Descargas'
@@ -3363,7 +3363,13 @@ export const TX = {
       'ningún archivo útil en el zip'
     ],
     BadZipFile: ['zip illisible', 'unreadable zip', 'Zip nicht lesbar', 'zip ilegible'],
-    'unsafe-path': ['chemin refusé', 'path refused', 'Pfad abgelehnt', 'ruta rechazada']
+    'unsafe-path': ['chemin refusé', 'path refused', 'Pfad abgelehnt', 'ruta rechazada'],
+    // le refus fermé de base/pickup pour un nom que la page ne peut pas renvoyer (jamais de nom dans la réponse) : la cause, puis le geste ; lue après « {zone} ({source}) : échec, »
+    'rename-file': ['le nom du fichier contient un accent ou un signe spécial ; renommez-le, puis recommencez',
+      'the file name contains an accent or a special character; rename it, then try again',
+      'der Dateiname enthält einen Akzent oder ein Sonderzeichen; benennen Sie die Datei um und versuchen Sie es erneut',
+      'el nombre del archivo contiene un acento o un signo especial; cámbiele el nombre y vuelva a intentarlo'
+    ]
   },
   pickupTooLarge: ['zip de plus de {n} Mo', 'zip over {n} MB', 'Zip über {n} MB', 'zip de más de {n} MB'],
   pickupSum: {
@@ -3400,8 +3406,8 @@ export const TX = {
     '{z} ({s}): diese Datei wurde im Plan nicht gezeigt ({zip}): für diese Quelle wurde nichts übernommen',
     '{z} ({s}): este archivo no se mostró en el plan ({zip}): no se tomó nada de esta fuente'
   ],
-  pickupRename: ['{z} ({s}) : renommez {zip} sans espace ni accent', '{z} ({s}): rename {zip} without space or accent',
-    '{z} ({s}): {zip} ohne Leerzeichen und Akzent umbenennen', '{z} ({s}): renombre {zip} sin espacio ni acento'
+  pickupRename: ['{z} ({s}) : renommez {zip} sans accent ni signe spécial', '{z} ({s}): rename {zip} without accent or special character',
+    '{z} ({s}): {zip} ohne Akzent und Sonderzeichen umbenennen', '{z} ({s}): renombre {zip} sin acento ni signo especial'
   ],
   pickupReplan: ['Relancer le plan', 'Run the plan again', 'Plan erneut ausführen', 'Repetir el plan'],
   pickupHint: ['La construction de ces zones démarre d’elle-même.', 'These zones are built next, by themselves.',
@@ -4786,10 +4792,10 @@ export const TX = {
       'Eine neuere Ausgabe wartet in Downloads: übernehmen Sie sie, danach wird das Land neu aufgebaut.',
       'Una edición más reciente espera en Descargas: tómela y luego el país se reconstruye.'
     ],
-    rename: ['Le lanceur ne prend pas le nom « {n} » : renommez-le sans espace ni accent, puis prenez-le.',
-      'The launcher does not take the name “{n}”: rename it without space or accent, then take it.',
-      'Der Starter übernimmt den Namen „{n}“ nicht: benennen Sie ihn ohne Leerzeichen und Akzent um, dann übernehmen Sie ihn.',
-      'El lanzador no toma el nombre «{n}»: renómbrelo sin espacio ni acento y luego tómelo.'
+    rename: ['Le lanceur ne prend pas le nom « {n} » : renommez-le sans accent ni signe spécial, puis prenez-le.',
+      'The launcher does not take the name “{n}”: rename it without accent or special character, then take it.',
+      'Der Starter übernimmt den Namen „{n}“ nicht: benennen Sie ihn ohne Akzent und Sonderzeichen um, dann übernehmen Sie ihn.',
+      'El lanzador no toma el nombre «{n}»: renómbrelo sin acento ni signo especial y luego tómelo.'
     ],
     pick: ['Un fichier est dans Téléchargements : prenez-le, ce pays se reconstruit ensuite.',
       'A file is in Downloads: take it, then this country rebuilds.',
