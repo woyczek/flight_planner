@@ -505,8 +505,8 @@ from a mirror of the list, not from the server the trial names. A menu entry is 
 clicked: no job has a desktop, and no page is opened in a browser. The `.deb` is started on one system, Ubuntu
 24.04, and a start in an empty network says nothing of what the launcher does when it reaches its sites.
 
-**Windows** has an installer, section 13: the same archive, the same three entries, the same rule for what the
-suite keeps, and no Python carried. **macOS** has none yet.
+**Windows and macOS** have an installer each, sections 13 and 14: the same archive, the same three entries, the
+same rule for what the suite keeps, and no Python carried.
 
 ## 13. The installed suite: Windows installer (`.msi`)
 
@@ -571,3 +571,58 @@ case. Then `msiexec /x`: no file, no entry, no line in Windows' list may be left
   is not proved. The package is not signed: Windows says « unknown publisher » to a pilot who opens it.
 - Switching the adapters off cuts the machine from GitHub for the time of the start; a run that loses its machine
   there fails without a verdict.
+
+## 14. The installed suite: macOS installer (`.pkg`)
+
+`.github/workflows/packages_macos.yml` builds `sog-suite-<version>-macos.pkg` from the commit and leaves it as a
+workflow artifact for 7 days. A trial: nothing is published or given to anyone. The package is **not signed and not
+notarised**, and **nothing in the farm removes, reads or works around the quarantine of macOS**.
+
+**What it is.** A package built by `desktop/installed/build_macos.py` with `pkgbuild` and `productbuild`, the
+tools macOS itself carries: **no tool is installed or downloaded**. It has **no script**: no preinstall, no
+postinstall, no script of its own pages.
+
+- **Where**: `/Applications/SOG Suite`, owned by root (the installer asks an administrator's password, as for any
+  package). The folder `suite` is the delivery archive, entry for entry, and the marker `installed.txt` with the
+  word `macos`. No data, no secret, **no Python**.
+- **Three applications** beside it (SOG Pilot, SOG Company, SOG Maintenance; the Finder shows their French, German
+  or Spanish name). Each one is a folder written by the build: a description and two scripts of two lines. Opening
+  it opens a window of Terminal that runs `lancer.command` of the folder `suite` with the page of that entry;
+  closing the window stops the suite.
+- **It guides the pilot**, in four languages: a first page (what is installed, where the suite keeps its state,
+  that the package is not signed and what macOS will ask), a page « Python » (python.org's own installer, or
+  Homebrew for who has it; the launcher asks before it installs anything), a last page (the three applications,
+  how to remove).
+- **What the suite keeps** is in the pilot's own account (`~/Library/Application Support/sog-suite`, its cache in
+  `~/Library/Caches/sog-suite`), written by the launcher, never by the installer.
+- **Removing** is the pilot's gesture: the folder `SOG Suite` to the Trash. macOS has no removal for a package; the
+  line it keeps of the installation is harmless and stays.
+
+**The check of the build** (`build_macos.py check`, job `pkg`): the built package is expanded with `pkgutil`; it
+must hold the description, the pages and one part, with no folder of scripts and no word of a script in either
+description; the pages must be the ones the build writes; every unpacked file is compared, byte for byte, with the
+staged one, with its right to run; every path is owned by root.
+
+**The trial** (`desktop/installed/macos_trial.sh`, job `trial`, on a Mac of the run): `installer -pkg`; what macOS
+registered; the installed files against the list of the build; nothing an account other than root can write; the
+three applications and what they start. Then an **ordinary account** is made for the trial, with an empty folder
+of its own; **every network service of the machine is switched off** and its tables are read (no IPv4 address and
+no IPv4 route out of the loopback, no IPv6 address but link-local ones: read, never tried; if anything is left,
+nothing is started); the help of the launcher is asked through `lancer.command`, and the suite is started once by
+that account: it must answer on `127.0.0.1`, say the form `macos`, and write nothing in the account out of its
+two folders, nothing in `/Applications/SOG Suite`. The services are switched on again in every case. Then the
+folder is taken away and the state must stay.
+
+**What it does not prove.**
+
+- **Gatekeeper.** The file a pilot takes with a browser carries the quarantine of macOS; the one the trial installs
+  comes from the run and carries none. What macOS says to that pilot, and that the three applications open after
+  it, is **not proved by any job**; it needs a Mac and a hand.
+- The applications are never opened (no window of Terminal on a machine of the farm): the trial starts what the
+  entry « SOG Pilot » starts. The pages of the installer are never shown.
+- The Python of the trial is the one the image of the machine carries (Homebrew's), given by a `PATH` written in
+  the script; a Mac with python.org's Python only is not tried.
+- The network read is weaker than on Linux: macOS keeps inner interfaces with link-local IPv6 addresses and their
+  routes, which are printed and not judged. And switching the services off cuts the machine from GitHub for the
+  time of the start; a run that loses its machine there fails without a verdict.
+- One system: macOS 15 on Apple silicon. An Intel Mac is not tried.

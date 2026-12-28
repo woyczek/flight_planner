@@ -1,0 +1,150 @@
+# Build farm, the macOS installer of the installed suite (docs/technique/BUILD_FARM.md, section 14): one .pkg that
+# puts the delivery archive in a folder of Applications, with three small applications that open a window of
+# Terminal on the launcher. Built from the commit, left as a workflow artifact for 7 days.
+#  - a TRIAL: no tag, nothing published or released, nothing given to anyone;
+#  - the installer is NOT SIGNED and not notarised: no certificate, no key, no account of Apple is read or asked.
+#    NOTHING here removes, reads or works around the quarantine of macOS: a pilot who takes this file with a browser
+#    is told by macOS that it comes from nobody it knows, and allows it himself in System Settings;
+#  - what it holds is the delivery archive, built by tools/publish_dist.py and its closed white list, plus the marker
+#    and the three applications desktop/installed/build_macos.py writes (a description and two scripts of two lines
+#    each); no data, no secret, NO PYTHON: the pages of the installer guide the pilot to python.org or Homebrew;
+#  - the .pkg carries NO SCRIPT: no preinstall, no postinstall, no script of its own pages. It is built with the tools
+#    macOS itself carries (pkgbuild, productbuild): NO TOOL IS INSTALLED OR DOWNLOADED. The built package is read
+#    again and refused if it holds a script or unpacks a file that is not a staged one, byte for byte;
+#  - Git LFS: the images come from the job « images » of this run (the site's cache, read and checked); nothing can
+#    be downloaded here;
+#  - no repository secret is read; the only permission is reading the repository; every action is pinned by commit;
+#  - the only installation is made on a Mac of the run, thrown away with it (job « trial »): « installer -pkg », what
+#    macOS registered and put, then the suite STARTED ONCE by an ordinary account made for the trial, with every
+#    network service of the machine switched off first: the launcher never reaches its sites from a machine of
+#    GitHub. What the machine still sees of a network is READ in its tables before anything is started; if it sees
+#    anything, the step fails and nothing is started. The services are switched on again in every case. Then the
+#    folder is taken away, as the last page of the installer tells the pilot;
+#  - the Python that starts the suite in the trial is the one the image of the machine carries (Homebrew's): none is
+#    installed. If the image carries none from 3.11 to 3.14, the launcher says so and the step fails;
+#  - NO SITE is contacted by these jobs beyond what GitHub's own actions ask of GitHub (the repository, the
+#    artifacts of the run, and Python 3.12 from the machine's own tool cache; if an image drops that version, the
+#    pinned action setup-python takes it from the releases of github.com/actions/python-versions, and says so).
+# Runs on demand (Actions > Installeur macOS > Run workflow) and on a push to the farm's own branch that touches
+# these files. Never on v3, essai, develop or a tag.
+name: Installeur macOS (suite installée)
+on:
+  workflow_dispatch:
+    inputs:
+      lfs_download:
+        description: 'Download from Git LFS the images the cache of the site lacks (uses the monthly quota: only with the owner''s word)'
+        type: boolean
+        default: false
+  push:
+    branches: ['claude/ferme-builds-v3-20b2']
+    paths:
+      - 'desktop/installed/build_macos.py'
+      - 'desktop/installed/build_windows.py'
+      - 'desktop/installed/build_linux.py'
+      - 'desktop/installed/macos_trial.sh'
+      - 'desktop/installed/trial_probe.py'
+      - 'desktop/installed/installer_texts.json'
+      - 'desktop/installed/layout.json'
+      - 'desktop/stage_web.py'
+      - '.github/workflows/packages_macos.yml'
+      - '.github/workflows/farm_lfs.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  # the checkout leaves the Git LFS files as pointers: the archive script takes the real files from the local store
+  GIT_LFS_SKIP_SMUDGE: '1'
+jobs:
+  lfs:
+    uses: ./.github/workflows/farm_lfs.yml
+    with:
+      download: ${{ inputs.lfs_download == true }}
+  pkg:
+    name: pkg
+    needs: lfs
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      # the whole commit: the archive script reads every file it packs from git itself, not from the folder
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: carried-lfs-objects
+          path: ${{ runner.temp }}/carried-lfs
+      - name: Git LFS objects of this run, each checked against its pointer
+        run: python desktop/stage_web.py lfs-adopt "$RUNNER_TEMP/carried-lfs" .git/lfs/objects > /dev/null
+      - name: The delivery archive of this commit, as a trial (no tag, nothing written in the repository)
+        env:
+          # Git LFS gets an address that answers nothing: the script's own « git lfs fetch » cannot download
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: lfs.url
+          GIT_CONFIG_VALUE_0: http://127.0.0.1:9/no-lfs-download
+        run: |
+          python tools/publish_dist.py --ref HEAD --sans-modules --dist "$RUNNER_TEMP/dist"
+          (cd "$RUNNER_TEMP/dist" && shasum -a 256 -c ./*.zip.sha256)
+          test -z "$(git status --porcelain --untracked-files=no)"
+      - name: What writes the installer, macOS itself (nothing is installed)
+        run: |
+          sw_vers
+          ls -l /usr/bin/pkgbuild /usr/bin/productbuild /usr/bin/pkgutil /usr/bin/lsbom
+      - name: Stage, build, and read the installer again
+        run: |
+          python desktop/installed/build_macos.py stage "$RUNNER_TEMP"/dist/*.zip "$RUNNER_TEMP/work"
+          python desktop/installed/build_macos.py pkg "$RUNNER_TEMP/work" out
+          python desktop/installed/build_macos.py check "$RUNNER_TEMP/work" out/*.pkg
+          # the list of what the installer puts (path, size, sha256 of each file): the trial compares the machine with it
+          cp "$RUNNER_TEMP/work/stage.json" out/sog-suite-macos-files.json
+          (cd out && shasum -a 256 -- * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt . && ls -l)
+          {
+            echo "### macOS installer, trial of commit ${GITHUB_SHA:0:10} (nothing published, not signed, not notarised)"
+            echo '```'
+            cat out/SHA256SUMS.txt
+            echo '```'
+            echo "Built with pkgbuild and productbuild of the machine; read again, unpacked and compared with the staged files. The job « trial » says what it did with it."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sog-suite-macos-installer
+          path: out/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+  trial:
+    name: pkg, installed and started without network
+    needs: pkg
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      # the Mac of a pilot: nothing of the repository but the scripts of the trial and the list of the entries
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /desktop/installed/
+            /desktop/stage_web.py
+          sparse-checkout-cone-mode: false
+      # for the scripts of the trial only (the comparison, the question asked to the launcher): the suite itself is
+      # started by the pilot's account, which does not see this Python
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sog-suite-macos-installer
+          path: out
+      - name: The installer of this run
+        run: cd out && shasum -a 256 -c SHA256SUMS.txt
+      - name: installer -pkg, and what macOS put
+        run: sh desktop/installed/macos_trial.sh install "$PWD"/out/*.pkg "$PWD/out/sog-suite-macos-files.json"
+      - name: The suite started once by an ordinary account, every network service of the machine switched off first
+        run: sh desktop/installed/macos_trial.sh start "$PWD/out/sog-suite-macos-files.json"
+      - name: The folder taken away, and what is left
+        if: always()
+        run: sh desktop/installed/macos_trial.sh remove
