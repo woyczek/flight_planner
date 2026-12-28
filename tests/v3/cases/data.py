@@ -7356,7 +7356,8 @@ def l89(c):
           norm(c.text(f'{hand} [data-hand-alt] [data-act=zone-upload]')), 'd-link' in cls(f'{hand} [data-hand-alt] [data-act=zone-upload]')],
          ['seen', PICK, False, 'fr', norm(UP('chooseOther')), True], 'a file seen: « Prendre le fichier téléchargé » (white, for that country) with « Choisir un autre fichier… » as a link under it', what='seen')
     c.eq(c.js("[...document.querySelectorAll('[data-sheet=fr] button.primary')].map(b => b.dataset.act || b.dataset.verb)"), ['sheet-update'], 'ONE primary gesture in the sheet — « Mettre à jour ce pays » — never two equal buttons stacked', what='one primary')
-    c.eq([c.attr('[data-sheet=fr] [data-hand=dircam]', 'data-hand-state'), c.count('[data-sheet=fr] [data-hand=dircam] button')], ['none', 1], 'the DIRCAM line, nothing seen: its « Choisir le fichier… » alone', what='dircam line')
+    dh = '[data-sheet=fr] [data-hand=dircam]'
+    c.eq([c.attr(dh, 'data-hand-state'), c.count(f'{dh} button'), norm(c.text(f'{dh} [data-way=folder]')), c.js(f"document.querySelector('{dh} [data-way=folder]').disabled"), c.count(f'{dh} [data-verb=pickup]')], ['none', 2, PICK, True, 0], 'the DIRCAM line, nothing seen: the pickup OFF (the table gives it way 3), then its « Choisir le fichier… »', what='dircam line')
     seen0 = c.js("[...document.querySelectorAll('[data-sheet=fr] [data-sheet-source=sia] [data-file-state]')].map(f => f.dataset.fileState)")
     c.eq(seen0, ['seen', 'missing'], 'the files: one seen, one missing', what='files before')
     if c.width in (390, 1280):
