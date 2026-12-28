@@ -628,8 +628,11 @@ function showAdCard(icao) {
     slot = cl || (waitC ? '' : circuitSlotLine(icao)),
     // la place réservée ne reste que si elle a quelque chose à dire ou attend encore (une hélistation dont rien n'est lu : ni ligne, ni place)
     circ = S.circSlot === icao && (slot || waitC) ? `<div class="mp-vfr-circslot" data-circuit-slot>${slot}</div>` : cl;
-  body = cardHtml(icao) + listedLine(icao) + circ + charts + cov + `<h3 class="mp-fl-h mp-vfr-h">${esc(tt(TX.vfrSub))}</h3>` + (vrpOn() || !reportPoints(icao).length ? '' :
+  // un terrain que seule la liste livrée connaît : sans point ni VAC, la section VFR n'affirmerait qu'une absence (« aucun point », « non importées ») que la base
+  // manquante explique, et que la phrase de listedLine dit déjà : elle n'est pas écrite (l'ergonome, 28 déc. 2026)
+  const vfrSec = S.adRecs?.get(icao)?.listed && !pts.length && !v ? '' : `<h3 class="mp-fl-h mp-vfr-h">${esc(tt(TX.vfrSub))}</h3>` + (vrpOn() || !reportPoints(icao).length ? '' :
     `<p class="f-muted" data-vrp-off>${esc(tt(TX.vfrOffMap, { l: tt(TX.layerNames.vrp), c: tt(TX.layers) }))}</p>`) + body;
+  body = cardHtml(icao) + listedLine(icao) + circ + charts + cov + vfrSec;
   openData('ad', `ad:${icao}`, title, () => body, label);
   // sur un téléphone, la feuille monte pour montrer la section, une fois par terrain épinglé (le pilote peut la redescendre)
   if (charts && S.adChartsUp !== icao && innerWidth < 1000 && innerHeight > innerWidth && S.sh?.pos === 'default') {

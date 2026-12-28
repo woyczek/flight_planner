@@ -279,18 +279,24 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 .f-overlay button.f-ov-btn[data-mp=mode].mp-mil{color:var(--sog-err)}
 .f-overlay button.f-ov-btn[data-mp=mode][aria-expanded=true]{box-shadow:0 0 0 1px var(--sog-accent),0 2px 8px #0000002e}
 .f-overlay button.f-ov-btn[data-mp=layers][aria-expanded=true]{border-color:var(--sog-accent)}
-/* l'état vide (pas de vol, mission sans carte, erreur) : UNE carte posée en haut de la zone de la carte, sous l'en-tête, entre les deux colonnes de boutons — elle
-   quitte le milieu, où la carte montre le terrain habituel (l'ergonome, 24 déc. 2026) */
-[data-module="maps"] .mp-empty{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:4;box-sizing:border-box;width:min(320px,calc(100% - 120px));margin:0;padding:10px 12px;text-align:center}
-/* sa ligne 2, sans vol : l'état de la base, le bloc d'AeroDB à l'encre ordinaire, dans la carte (pas une carte dans la carte) ; sa phrase et son geste seuls — ni la ligne
-   des sites ni les sources à la main ; pendant une construction, pas de second bouton */
-[data-module="maps"] .mp-empty [data-nobase]{margin:6px 0 0;padding:0;border:0;background:none;box-shadow:none}
-[data-module="maps"] .mp-empty [data-nobase] :is([data-sites],[data-sites-more],[data-hand-block],[data-rest],[data-rest-more],[data-routes]){display:none}
-[data-module="maps"] .mp-empty [data-nobase]:has([data-state=building],[data-state=stuck]) p:has(button){display:none}
+/* l'état vide (pas de vol, mission sans carte, erreur) : UNE carte posée en haut à gauche de la zone de la carte, sous l'en-tête, avant la colonne de boutons de droite —
+   elle quitte le milieu, où la carte montre le terrain habituel (l'ergonome, 24 déc. 2026) ; compacte (28 déc. 2026 : 100 px au plus à 390) : rangée 1 la phrase à gauche,
+   sur deux lignes s'il le faut, et son bouton à droite sur la MÊME rangée ; rangée 2 l'état de la base, en petit, à l'encre ordinaire, aligné à gauche */
+[data-module="maps"] .mp-empty{position:absolute;left:8px;top:8px;z-index:4;box-sizing:border-box;width:min(380px,calc(100% - 68px));margin:0;padding:6px 8px;text-align:left}
 [data-module="maps"] .mp-empty[hidden]{display:none}
 [data-module="maps"] .mp-empty p{margin:0 0 4px}
 [data-module="maps"] .mp-empty p:last-child{margin:0}
-[data-module="maps"] .mp-empty p:has(button){display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px}
+[data-module="maps"] .mp-empty p:has(button){display:flex;align-items:center;justify-content:space-between;gap:8px;line-height:1.25}
+[data-module="maps"] .mp-empty p > .f-btn{flex:none}
+/* sa rangée 2, sans vol : le bloc d'AeroDB à l'encre ordinaire, dans la carte (pas une carte dans la carte) ; sa phrase et son geste seuls — ni la ligne des sites ni
+   les sources à la main ; « Mettre à jour ma base » à droite de la phrase, sur la même rangée ; « Indiquer mon terrain habituel » sur une 3e rangée ; pendant une
+   construction, pas de second bouton */
+[data-module="maps"] .mp-empty [data-nobase]{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;margin:4px 0 0;padding:0;border:0;background:none;box-shadow:none}
+[data-module="maps"] .mp-empty [data-nobase] > p{margin:0}
+[data-module="maps"] .mp-empty [data-nobase] > p:not(:has(.f-btn)){flex:1 1 0;min-width:0;font-size:.8em;line-height:1.3}
+[data-module="maps"] .mp-empty [data-nobase] > p:has(a.f-btn){flex-basis:100%}
+[data-module="maps"] .mp-empty [data-nobase] :is([data-sites],[data-sites-more],[data-hand-block],[data-rest],[data-rest-more],[data-routes]){display:none}
+[data-module="maps"] .mp-empty [data-nobase]:has([data-state=building],[data-state=stuck]) p:has(button){display:none}
 [data-module="maps"] .mp-notes p:has(button){display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 [data-module="maps"] .mp-notes b{font-weight:700}
 [data-module="maps"] .mp-notes .mp-stale{color:var(--sog-muted)}
