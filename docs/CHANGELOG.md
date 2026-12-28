@@ -20,6 +20,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ### V3
 - Missions: the mission list has a « Filtres » fold (status, theatre, rendezvous, air refuelling, number of teams), a mission's sheet downloads as a PDF that shows exactly what the sheet shows, level 3 also exports the filtered list as a table and a mission file in YAML or Markdown, and « Ajouter des missions » reads a mission in Markdown (cases N340–N355, N359, N382–N387).
 - Missions: the workshop's map, sketch and profile are redrawn, and « Mes notes » saved, when the field is left, never on a keystroke; a long text keeps a draft on the device one second after the last key, or at once when the page is hidden or closed (cases N392–N394).
+- Missions: a pilot who assigns himself finds the mission in « Mes missions affectées » as soon as he is back on the list, without reloading the page (case N395).
 - The two tools that open the Swedish archive the user keeps (`proc_local_corpus.py`, `proc_replay.py`) open it by `zip_guard.open_zip`: the directory is checked before it is built, and a directory announcing too many entries is a closed refusal.
 - Route engine, the kept network holds its list of segments: another list of the same length can never take its place and give an old network. K2689.
 - Route engine, faster levels: the whole directed network is built once per list of segments and handed out fresh to each graph, so each level the engine tries (fallback levels, « Auto ») no longer rebuilds it. K2689.

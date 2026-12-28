@@ -20026,6 +20026,38 @@ def n381(c):
         c.js(_DW_CLEAR)
 
 
+
+@case('N395', 'Missions › « Affecter » myself: back on the list, « Mes missions affectées » shows the mission at once — the group is read again when '
+      'the file of the assignments changes on this device, without a reload (a beta pilot alone assigns himself and finds it at the head of the list)',
+      'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='the audit of the Company application for the beta 1 (the ergonomist, 26/12): create → assign → read on a new device; the group read once at '
+           'the mounting stayed empty until a reload. N315 holds: the group is read again, and painted by the next drawing of the list only')
+def n395(c):
+    import datetime
+    tomorrow = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)).strftime('%Y-%m-%d')
+    box = f'{M} [data-assigned]'
+    try:
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        c.js(_DW_CLEAR)
+        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION]])
+        c.open(f'missions?open=X-905A&assign=QRS&at={tomorrow}T10:00:00Z', wait=False, app='company', trigram='QRS',
+               docs=[['device/level.json', {'level': 2}, 'cache']])
+        c.until(f"document.querySelector('{_AS_BOX} [data-as=\"pilot\"]')?.value === 'QRS'", timeout=20000, what='the form, for QRS')
+        c.page.fill(f'{_AS_BOX} [data-as="callsign"]', 'BETA01')
+        c.page.select_option(f'{_AS_BOX} [data-as="type"]', 'EC25')
+        n0 = len(c.note_log())
+        c.tap(f'{_AS_BOX} [data-as-go]')
+        c.until(f"window.__notes.length > {n0}", timeout=6000, what='the answer of « Affecter »')
+        c.tap(f'{_AS_BOX} [data-as-back]')
+        c.until(f"!!document.querySelector('{M} .ms-sheet [data-do=back]')", timeout=6000, what='the sheet again')
+        c.tap(f'{M} .ms-sheet [data-do=back]')
+        c.until(f"!!document.querySelector('{M} [data-list] [data-id=\"X-905A\"]')", timeout=10000, what='the list')
+        c.ok(c.js(f"!document.querySelector('{box}').hidden && !!document.querySelector('{box} [data-assigned-id=\"X-905A\"]')"),
+             (c.text(box) or 'empty')[:200], 'back on the list, « Mes missions affectées » shows X-905A at once (red before: empty until a reload)')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
 # tools/import_pdf_missions.py, a third-party archive: the ceilings are LOWERED in the CHILD process only (zip_guard: 6 entries instead of
 # 200 000; the tool: 3 maps, 100 bytes each, 150 in all), so that each refusal is proved on a small zip
 _ZG_RUN = """import importlib.util, sys

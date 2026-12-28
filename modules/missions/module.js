@@ -1081,6 +1081,9 @@ export async function mount(el, ctx) {
     if (!s.open && !s.reg && !s.ed) draw(s);
   });
   s.unflight = s.ctx.data.watch?.('pilot/', paths => S === s && [].concat(paths || []).includes(flightPath(s)) && flightRead(s));
+  // N395 : « Mes missions affectées » relu quand le fichier des affectations change (une affectation écrite sur cet appareil, ou reçue) ;
+  // il n'est peint qu'au prochain dessin de la liste (N315 : rien n'arrive au-dessus des lignes pendant qu'un pilote touche)
+  s.unassigned = s.ctx.data.watch?.('missions/affectations.json', () => S === s && AV.read(s, () => S === s));
   s.flown = await FL.flownOf(s); // les CR lus : follow.js (SOG-0897)
   s.mine = await FL.mineOf(s); // SOG-0897 : mes notes et mes abandons
   s.svDraft = await FL.notesOf(s); // les brouillons de « Mes notes » de cet appareil : la fiche les montre à la place de l'écrit
@@ -1210,6 +1213,7 @@ export function unmount() {
   S?.unflight?.(); // SOG-0617 : le suivi du vol courant
   if (S) svFlush(S); // « Mes notes » en pleine frappe : le brouillon écrit avant de partir
   S?.svAbort?.abort();
+  S?.unassigned?.(); // N395 : le suivi des affectations
   S?.reg?.unwire?.(); // SOG-0487 : les gestes du tri du registre et le suivi de sa largeur
   for (const u of S?.urls || []) URL.revokeObjectURL(u);
   DW.stop(); // SOG-0441 : les minuteurs et l'écoute de la section « Tiroirs »
