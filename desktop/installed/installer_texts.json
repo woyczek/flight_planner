@@ -1,0 +1,134 @@
+{
+  "note": "What the installers of Windows and macOS say to the pilot, in four languages. {pilot}, {company}, {maintenance}: the names of the menu entries (layout.json); {version}, {commit}, {floor}, {ceiling}: read in the archive. French is written with a plain space before : ; ? ! » and after «, the builders put the no-break space.",
+  "windows": {
+    "arp_comments": {
+      "en": "SOG suite {version} (commit {commit}), built by the build farm of the project. Not signed.",
+      "fr": "Suite SOG {version} (commit {commit}), construite par la ferme de builds du projet. Non signée.",
+      "de": "SOG-Suite {version} (Commit {commit}), von der Build-Farm des Projekts gebaut. Nicht signiert.",
+      "es": "Suite SOG {version} (commit {commit}), construida por la granja de compilación del proyecto. Sin firmar."
+    },
+    "cond_allusers": {
+      "en": "[ProductName] installs for one account, without administrator rights. Start this installer without the ALLUSERS option.",
+      "fr": "[ProductName] s’installe pour un seul compte, sans droits d’administrateur. Lancez cet installeur sans l’option ALLUSERS.",
+      "de": "[ProductName] wird für ein einzelnes Konto installiert, ohne Administratorrechte. Starten Sie dieses Installationsprogramm ohne die Option ALLUSERS.",
+      "es": "[ProductName] se instala para una sola cuenta, sin derechos de administrador. Inicie este instalador sin la opción ALLUSERS."
+    },
+    "cond_newer": {
+      "en": "A more recent version of [ProductName] is already installed for this account. Nothing is changed.",
+      "fr": "Une version plus récente de [ProductName] est déjà installée pour ce compte. Rien n’est modifié.",
+      "de": "Eine neuere Version von [ProductName] ist für dieses Konto bereits installiert. Nichts wird geändert.",
+      "es": "Ya hay instalada una versión más reciente de [ProductName] para esta cuenta. No se cambia nada."
+    },
+    "welcome_what": {
+      "en": "This installs the SOG suite on this computer: the launcher and the pages, with three entries in the Start menu ({pilot}, {company}, {maintenance}). They open the same installed suite in your web browser.",
+      "fr": "Ceci installe la suite SOG sur ce poste : le lanceur et les pages, avec trois entrées dans le menu Démarrer ({pilot}, {company}, {maintenance}). Elles ouvrent la même suite installée dans votre navigateur.",
+      "de": "Dies installiert die SOG-Suite auf diesem Rechner: den Starter und die Seiten, mit drei Einträgen im Startmenü ({pilot}, {company}, {maintenance}). Sie öffnen dieselbe installierte Suite in Ihrem Browser.",
+      "es": "Esto instala la suite SOG en este equipo: el lanzador y las páginas, con tres entradas en el menú Inicio ({pilot}, {company}, {maintenance}). Abren la misma suite instalada en su navegador."
+    },
+    "welcome_where": {
+      "en": "It is installed for your account only, without any administrator right, in the folder « [LocalAppDataFolder]Programs\\{folder} ». What the suite keeps (data, settings, keys) goes to another folder of your account, « [LocalAppDataFolder]sog-suite », and stays there when the suite is removed.",
+      "fr": "Elle s’installe pour votre compte seulement, sans aucun droit d’administrateur, dans le dossier « [LocalAppDataFolder]Programs\\{folder} ». Ce que la suite garde (données, réglages, clés) va dans un autre dossier de votre compte, « [LocalAppDataFolder]sog-suite », et y reste quand la suite est retirée.",
+      "de": "Sie wird nur für Ihr Konto installiert, ohne Administratorrechte, im Ordner „[LocalAppDataFolder]Programs\\{folder}“. Was die Suite behält (Daten, Einstellungen, Schlüssel), liegt in einem anderen Ordner Ihres Kontos, „[LocalAppDataFolder]sog-suite“, und bleibt dort, wenn die Suite entfernt wird.",
+      "es": "Se instala solo para su cuenta, sin ningún derecho de administrador, en la carpeta «[LocalAppDataFolder]Programs\\{folder}». Lo que la suite guarda (datos, ajustes, claves) va a otra carpeta de su cuenta, «[LocalAppDataFolder]sog-suite», y se queda allí cuando se quita la suite."
+    },
+    "welcome_py_found": {
+      "en": "Python: a Python 3.{floor} to 3.{ceiling} is registered on this computer. The suite needs one and looks for it at each start.",
+      "fr": "Python : un Python 3.{floor} à 3.{ceiling} est enregistré sur ce poste. La suite en a besoin et le cherche à chaque démarrage.",
+      "de": "Python: Auf diesem Rechner ist ein Python 3.{floor} bis 3.{ceiling} registriert. Die Suite braucht eines und sucht es bei jedem Start.",
+      "es": "Python: hay un Python 3.{floor} a 3.{ceiling} registrado en este equipo. La suite necesita uno y lo busca en cada inicio."
+    },
+    "welcome_py_missing": {
+      "en": "Python: no Python 3.{floor} to 3.{ceiling} is registered on this computer, and the suite needs one. Nothing is downloaded now. At its first start, the window of the suite asks before installing Python with winget, the tool of Windows (source: Microsoft). You can also install it yourself first, from python.org (tick « Add python.exe to PATH »).",
+      "fr": "Python : aucun Python 3.{floor} à 3.{ceiling} n’est enregistré sur ce poste, et la suite en a besoin. Rien n’est téléchargé maintenant. À son premier démarrage, la fenêtre de la suite pose la question avant d’installer Python avec winget, l’outil de Windows (source : Microsoft). Vous pouvez aussi l’installer vous-même avant, depuis python.org (cochez « Add python.exe to PATH »).",
+      "de": "Python: Auf diesem Rechner ist kein Python 3.{floor} bis 3.{ceiling} registriert, und die Suite braucht eines. Jetzt wird nichts heruntergeladen. Beim ersten Start fragt das Fenster der Suite, bevor es Python mit winget installiert, dem Werkzeug von Windows (Quelle: Microsoft). Sie können es auch vorher selbst von python.org installieren („Add python.exe to PATH“ ankreuzen).",
+      "es": "Python: no hay ningún Python 3.{floor} a 3.{ceiling} registrado en este equipo, y la suite necesita uno. Ahora no se descarga nada. En su primer inicio, la ventana de la suite pregunta antes de instalar Python con winget, la herramienta de Windows (fuente: Microsoft). También puede instalarlo usted antes, desde python.org (marque «Add python.exe to PATH»)."
+    },
+    "welcome_unsigned": {
+      "en": "This installer is not signed: nothing proves where it comes from but the place you took it from.",
+      "fr": "Cet installeur n’est pas signé : rien ne prouve d’où il vient, sinon l’endroit où vous l’avez pris.",
+      "de": "Dieses Installationsprogramm ist nicht signiert: Nichts beweist seine Herkunft außer dem Ort, von dem Sie es haben.",
+      "es": "Este instalador no está firmado: nada prueba de dónde viene, salvo el lugar del que lo tomó."
+    },
+    "progress_text": {
+      "en": "The files of the suite are being copied or removed.",
+      "fr": "Les fichiers de la suite sont copiés ou retirés.",
+      "de": "Die Dateien der Suite werden kopiert oder entfernt.",
+      "es": "Se están copiando o quitando los archivos de la suite."
+    },
+    "exit_installed": {
+      "en": "The suite is installed. In the Start menu: {pilot}, {company}, {maintenance}. Each entry opens a window where the launcher writes what it does; closing that window stops the suite. To remove the suite: Settings of Windows, Apps, [ProductName].",
+      "fr": "La suite est installée. Dans le menu Démarrer : {pilot}, {company}, {maintenance}. Chaque entrée ouvre une fenêtre où le lanceur écrit ce qu’il fait ; fermer cette fenêtre arrête la suite. Pour retirer la suite : Paramètres de Windows, Applications, [ProductName].",
+      "de": "Die Suite ist installiert. Im Startmenü: {pilot}, {company}, {maintenance}. Jeder Eintrag öffnet ein Fenster, in dem der Starter schreibt, was er tut; das Schließen dieses Fensters beendet die Suite. Um die Suite zu entfernen: Windows-Einstellungen, Apps, [ProductName].",
+      "es": "La suite está instalada. En el menú Inicio: {pilot}, {company}, {maintenance}. Cada entrada abre una ventana donde el lanzador escribe lo que hace; cerrar esa ventana detiene la suite. Para quitar la suite: Configuración de Windows, Aplicaciones, [ProductName]."
+    },
+    "exit_removed": {
+      "en": "The suite is removed from this account. What it kept (data, settings, keys) is still in [LocalAppDataFolder]sog-suite: delete that folder yourself if you no longer want it.",
+      "fr": "La suite est retirée de ce compte. Ce qu’elle gardait (données, réglages, clés) est toujours dans [LocalAppDataFolder]sog-suite : supprimez ce dossier vous-même si vous n’en voulez plus.",
+      "de": "Die Suite ist aus diesem Konto entfernt. Was sie behalten hat (Daten, Einstellungen, Schlüssel), liegt weiterhin in [LocalAppDataFolder]sog-suite: Löschen Sie diesen Ordner selbst, wenn Sie ihn nicht mehr wollen.",
+      "es": "La suite se ha quitado de esta cuenta. Lo que guardaba (datos, ajustes, claves) sigue en [LocalAppDataFolder]sog-suite: elimine usted esa carpeta si ya no la quiere."
+    },
+    "fatal_text": {
+      "en": "The installation stopped before its end. What had been copied was taken away: the suite is not installed.",
+      "fr": "L’installation s’est arrêtée avant la fin. Ce qui avait été copié a été retiré : la suite n’est pas installée.",
+      "de": "Die Installation wurde vor ihrem Ende abgebrochen. Was kopiert worden war, wurde wieder entfernt: Die Suite ist nicht installiert.",
+      "es": "La instalación se detuvo antes del final. Lo que se había copiado se ha quitado: la suite no está instalada."
+    },
+    "userexit_text": {
+      "en": "Stopped at your request: nothing was changed on this computer.",
+      "fr": "Arrêté à votre demande : rien n’a été modifié sur ce poste.",
+      "de": "Auf Ihren Wunsch angehalten: Auf diesem Rechner wurde nichts geändert.",
+      "es": "Detenido a petición suya: no se ha cambiado nada en este equipo."
+    },
+    "maint_text": {
+      "en": "[ProductName] [SUITEVERSION] is installed for this account. Remove it? What the suite keeps (data, settings, keys) stays in [LocalAppDataFolder]sog-suite.",
+      "fr": "[ProductName] [SUITEVERSION] est installée pour ce compte. La retirer ? Ce que la suite garde (données, réglages, clés) reste dans [LocalAppDataFolder]sog-suite.",
+      "de": "[ProductName] [SUITEVERSION] ist für dieses Konto installiert. Entfernen? Was die Suite behält (Daten, Einstellungen, Schlüssel), bleibt in [LocalAppDataFolder]sog-suite.",
+      "es": "[ProductName] [SUITEVERSION] está instalada para esta cuenta. ¿Quitarla? Lo que la suite guarda (datos, ajustes, claves) se queda en [LocalAppDataFolder]sog-suite."
+    },
+    "inuse_text": {
+      "en": "These programs hold files of the suite. Close them (the window of the suite first), then choose Retry.",
+      "fr": "Ces programmes tiennent des fichiers de la suite. Fermez-les (la fenêtre de la suite d’abord), puis choisissez Réessayer.",
+      "de": "Diese Programme halten Dateien der Suite. Schließen Sie sie (zuerst das Fenster der Suite) und wählen Sie dann Wiederholen.",
+      "es": "Estos programas tienen abiertos archivos de la suite. Ciérrelos (primero la ventana de la suite) y elija Reintentar."
+    },
+    "act_install_files": {"en": "Copying the files", "fr": "Copie des fichiers", "de": "Dateien werden kopiert", "es": "Copiando los archivos"},
+    "act_remove_files": {"en": "Removing the files", "fr": "Retrait des fichiers", "de": "Dateien werden entfernt", "es": "Quitando los archivos"},
+    "act_create_shortcuts": {"en": "Writing the Start menu entries", "fr": "Écriture des entrées du menu Démarrer", "de": "Startmenüeinträge werden geschrieben", "es": "Escribiendo las entradas del menú Inicio"},
+    "act_remove_shortcuts": {"en": "Removing the Start menu entries", "fr": "Retrait des entrées du menu Démarrer", "de": "Startmenüeinträge werden entfernt", "es": "Quitando las entradas del menú Inicio"},
+    "act_remove_previous": {"en": "Removing the previous version", "fr": "Retrait de la version précédente", "de": "Vorherige Version wird entfernt", "es": "Quitando la versión anterior"},
+    "btn_install": {"en": "&Install", "fr": "&Installer", "de": "&Installieren", "es": "&Instalar"},
+    "btn_remove": {"en": "&Remove", "fr": "&Retirer", "de": "&Entfernen", "es": "&Quitar"},
+    "btn_cancel": {"en": "Cancel", "fr": "Annuler", "de": "Abbrechen", "es": "Cancelar"},
+    "btn_finish": {"en": "&Finish", "fr": "&Terminer", "de": "&Fertig", "es": "&Finalizar"},
+    "btn_back": {"en": "&Back", "fr": "&Précédent", "de": "&Zurück", "es": "&Atrás"},
+    "btn_next": {"en": "&Next", "fr": "&Suivant", "de": "&Weiter", "es": "&Siguiente"},
+    "btn_retry": {"en": "&Retry", "fr": "&Réessayer", "de": "&Wiederholen", "es": "&Reintentar"},
+    "btn_ignore": {"en": "&Ignore", "fr": "&Ignorer", "de": "&Ignorieren", "es": "&Omitir"},
+    "btn_exit": {"en": "&Exit", "fr": "&Quitter", "de": "&Beenden", "es": "&Salir"},
+    "btn_yes": {"en": "&Yes", "fr": "&Oui", "de": "&Ja", "es": "&Sí"},
+    "btn_no": {"en": "&No", "fr": "&Non", "de": "&Nein", "es": "&No"},
+    "btn_abort": {"en": "&Abort", "fr": "&Abandonner", "de": "&Abbrechen", "es": "&Anular"},
+    "btn_ok": {"en": "OK", "fr": "OK", "de": "OK", "es": "Aceptar"}
+  },
+  "macos": {
+    "title": {"en": "SOG Suite {version}", "fr": "Suite SOG {version}", "de": "SOG-Suite {version}", "es": "Suite SOG {version}"},
+    "welcome": {
+      "en": "This installs the SOG suite on this Mac: the launcher and the pages, in the folder « {folder} » of Applications, with three applications ({pilot}, {company}, {maintenance}). They open the same installed suite in your web browser, each from a Terminal window where the launcher writes what it does; closing that window stops the suite.\n\nNothing runs during the installation: files are put, no more. What the suite keeps (data, settings, keys) goes to your own account (Library, Application Support, sog-suite) and stays there when the suite is removed.\n\nThis installer is not signed: nothing proves where it comes from but the place you took it from. macOS says so before it opens it, and asks you to allow it yourself in System Settings (Privacy & Security).",
+      "fr": "Ceci installe la suite SOG sur ce Mac : le lanceur et les pages, dans le dossier « {folder} » des Applications, avec trois applications ({pilot}, {company}, {maintenance}). Elles ouvrent la même suite installée dans votre navigateur, chacune depuis une fenêtre du Terminal où le lanceur écrit ce qu’il fait ; fermer cette fenêtre arrête la suite.\n\nRien ne s’exécute pendant l’installation : des fichiers sont posés, rien de plus. Ce que la suite garde (données, réglages, clés) va dans votre propre compte (Bibliothèque, Application Support, sog-suite) et y reste quand la suite est retirée.\n\nCet installeur n’est pas signé : rien ne prouve d’où il vient, sinon l’endroit où vous l’avez pris. macOS le dit avant de l’ouvrir, et vous demande de l’autoriser vous-même dans Réglages Système (Confidentialité et sécurité).",
+      "de": "Dies installiert die SOG-Suite auf diesem Mac: den Starter und die Seiten, im Ordner „{folder}“ der Programme, mit drei Programmen ({pilot}, {company}, {maintenance}). Sie öffnen dieselbe installierte Suite in Ihrem Browser, jedes aus einem Terminal-Fenster, in dem der Starter schreibt, was er tut; das Schließen dieses Fensters beendet die Suite.\n\nWährend der Installation läuft nichts: Dateien werden abgelegt, mehr nicht. Was die Suite behält (Daten, Einstellungen, Schlüssel), liegt in Ihrem eigenen Konto (Library, Application Support, sog-suite) und bleibt dort, wenn die Suite entfernt wird.\n\nDieses Installationsprogramm ist nicht signiert: Nichts beweist seine Herkunft außer dem Ort, von dem Sie es haben. macOS sagt das, bevor es geöffnet wird, und bittet Sie, es selbst in den Systemeinstellungen (Datenschutz & Sicherheit) zu erlauben.",
+      "es": "Esto instala la suite SOG en este Mac: el lanzador y las páginas, en la carpeta «{folder}» de Aplicaciones, con tres aplicaciones ({pilot}, {company}, {maintenance}). Abren la misma suite instalada en su navegador, cada una desde una ventana de Terminal donde el lanzador escribe lo que hace; cerrar esa ventana detiene la suite.\n\nNada se ejecuta durante la instalación: se colocan archivos, nada más. Lo que la suite guarda (datos, ajustes, claves) va a su propia cuenta (Biblioteca, Application Support, sog-suite) y se queda allí cuando se quita la suite.\n\nEste instalador no está firmado: nada prueba de dónde viene, salvo el lugar del que lo tomó. macOS lo dice antes de abrirlo y le pide que lo autorice usted mismo en Ajustes del Sistema (Privacidad y seguridad)."
+    },
+    "python": {
+      "en": "Python\n\nThe suite needs Python 3.{floor} to 3.{ceiling}, and this installer carries none. macOS does not come with one that recent. Two ways, both yours to choose:\n\n• the installer of python.org (https://www.python.org/downloads/macos/), a package like this one, signed by the Python Software Foundation;\n• Homebrew, if you already use it: brew install python@3.{ceiling}\n\nYou can do it before or after this installation. At each start the suite looks for Python; when it finds none, its Terminal window says so and asks before installing anything.",
+      "fr": "Python\n\nLa suite a besoin de Python 3.{floor} à 3.{ceiling}, et cet installeur n’en porte pas. macOS n’en fournit pas d’aussi récent. Deux chemins, à votre choix :\n\n• l’installeur de python.org (https://www.python.org/downloads/macos/), un paquet comme celui-ci, signé par la Python Software Foundation ;\n• Homebrew, si vous l’utilisez déjà : brew install python@3.{ceiling}\n\nVous pouvez le faire avant ou après cette installation. À chaque démarrage la suite cherche Python ; quand elle n’en trouve pas, sa fenêtre du Terminal le dit et pose la question avant d’installer quoi que ce soit.",
+      "de": "Python\n\nDie Suite braucht Python 3.{floor} bis 3.{ceiling}, und dieses Installationsprogramm enthält keines. macOS bringt kein so aktuelles mit. Zwei Wege, Sie entscheiden:\n\n• das Installationsprogramm von python.org (https://www.python.org/downloads/macos/), ein Paket wie dieses, signiert von der Python Software Foundation;\n• Homebrew, falls Sie es bereits verwenden: brew install python@3.{ceiling}\n\nSie können das vor oder nach dieser Installation tun. Bei jedem Start sucht die Suite Python; findet sie keines, sagt ihr Terminal-Fenster das und fragt, bevor irgendetwas installiert wird.",
+      "es": "Python\n\nLa suite necesita Python 3.{floor} a 3.{ceiling}, y este instalador no lleva ninguno. macOS no trae uno tan reciente. Dos caminos, usted elige:\n\n• el instalador de python.org (https://www.python.org/downloads/macos/), un paquete como este, firmado por la Python Software Foundation;\n• Homebrew, si ya lo usa: brew install python@3.{ceiling}\n\nPuede hacerlo antes o después de esta instalación. En cada inicio la suite busca Python; cuando no encuentra ninguno, su ventana de Terminal lo dice y pregunta antes de instalar nada."
+    },
+    "conclusion": {
+      "en": "The suite is installed in Applications, folder « {folder} »: {pilot}, {company}, {maintenance}.\n\nTo remove it: put that folder in the Trash (macOS asks for an administrator password). What the suite kept stays in your account (Library, Application Support, sog-suite): delete that folder yourself if you no longer want it.",
+      "fr": "La suite est installée dans Applications, dossier « {folder} » : {pilot}, {company}, {maintenance}.\n\nPour la retirer : mettez ce dossier à la Corbeille (macOS demande un mot de passe d’administrateur). Ce que la suite gardait reste dans votre compte (Bibliothèque, Application Support, sog-suite) : supprimez ce dossier vous-même si vous n’en voulez plus.",
+      "de": "Die Suite ist in Programme installiert, Ordner „{folder}“: {pilot}, {company}, {maintenance}.\n\nUm sie zu entfernen: Legen Sie diesen Ordner in den Papierkorb (macOS fragt nach einem Administratorkennwort). Was die Suite behalten hat, bleibt in Ihrem Konto (Library, Application Support, sog-suite): Löschen Sie diesen Ordner selbst, wenn Sie ihn nicht mehr wollen.",
+      "es": "La suite está instalada en Aplicaciones, carpeta «{folder}»: {pilot}, {company}, {maintenance}.\n\nPara quitarla: lleve esa carpeta a la Papelera (macOS pide una contraseña de administrador). Lo que la suite guardaba se queda en su cuenta (Biblioteca, Application Support, sog-suite): elimine usted esa carpeta si ya no la quiere."
+    }
+  }
+}

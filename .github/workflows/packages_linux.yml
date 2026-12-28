@@ -53,8 +53,14 @@ on:
         default: false
   push:
     branches: ['claude/ferme-builds-v3-20b2']
+    # its own files only: a change of the installer of another system must not send the job « rpm » to its sites again
     paths:
-      - 'desktop/installed/**'
+      - 'desktop/installed/build_linux.py'
+      - 'desktop/installed/layout.json'
+      - 'desktop/installed/sog-suite.sh'
+      - 'desktop/installed/rpm_trial.sh'
+      - 'desktop/installed/image_route.sh'
+      - 'desktop/installed/repo_route.sh'
       - 'desktop/stage_web.py'
       - '.github/workflows/packages_linux.yml'
       - '.github/workflows/farm_lfs.yml'

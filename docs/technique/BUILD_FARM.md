@@ -505,7 +505,69 @@ from a mirror of the list, not from the server the trial names. A menu entry is 
 clicked: no job has a desktop, and no page is opened in a browser. The `.deb` is started on one system, Ubuntu
 24.04, and a start in an empty network says nothing of what the launcher does when it reaches its sites.
 
-**Windows and macOS** are not here. Windows will run the recipe of the Windows package (`tools/pkg_build.py`, its
-lock file) on a machine of the farm once that lock file exists; the farm writes no second recipe. macOS has no
-installer while the source of its Python and the signature are not settled: a guide page, no more, and no installer
-ever removes the quarantine.
+**Windows** has an installer, section 13: the same archive, the same three entries, the same rule for what the
+suite keeps, and no Python carried. **macOS** has none yet.
+
+## 13. The installed suite: Windows installer (`.msi`)
+
+`.github/workflows/packages_windows.yml` builds `sog-suite-<version>-windows.msi` from the commit and leaves it as a
+workflow artifact for 7 days. A trial: nothing is published, signed or given to anyone.
+
+**What it is.** A Windows Installer package made of **tables and one cabinet**, written by
+`desktop/installed/build_windows.py` (the tables, as text) and `desktop/installed/msi_pack.ps1` (the Windows
+Installer object of the machine turns them into the package), with `makecab.exe` for the cabinet. **No tool is
+installed or downloaded to build it**: everything is in Windows. The package carries no code of ours: no custom
+action, no registry value, no service, no environment variable, no file association; the closed list of its 25
+tables is in `build_windows.py` (`TABLES`).
+
+- **One account, no administrator right.** The files go to `%LOCALAPPDATA%\Programs\SOG Suite`; the package
+  refuses an installation for the whole machine. Windows lists it for that account only (Settings, Apps).
+- **What it holds**: the delivery archive, entry for entry (`tools/publish_dist.py`, its closed white list, the
+  second lock of `stage_web.py`), and the marker `installed.txt` with the word `windows`. No data, no secret,
+  **no Python**.
+- **Three Start menu entries** (SOG Pilote, SOG Compagnie, SOG Maintenance, the lines of `layout.json`), each
+  starting the one `lancer.cmd` of the installed folder with its page. They keep the launcher's window: closing it
+  stops the suite.
+- **It guides the pilot.** One window before anything is copied: what is installed and where, where the suite
+  keeps its state, whether Windows has a Python 3.11 to 3.14 registered (read in the registry by the package's own
+  search tables, nothing is run), what the first start will ask when there is none (`lancer.cmd` asks before it
+  installs Python with `winget`, or the pilot takes it from python.org), and that the installer is not signed. One
+  window at the end: the three entries, how to stop, how to remove. Four languages: English, with a transform for
+  French, German and Spanish inside the package, picked by Windows from the language of the account. The words
+  are in `desktop/installed/installer_texts.json`.
+- **What the suite keeps** (data, settings, keys) is in `%LOCALAPPDATA%\sog-suite`, written by the launcher, never
+  by the installer; the removal does not touch it. The removal takes away the installed files, the three entries,
+  and the compiled copies Python may have left beside its scripts (`__pycache__\*.pyc`), so that nothing of the
+  installation folder is left.
+- **Versions.** Windows compares three numbers: `x.y.z-alpha.n` becomes `x.y.(z × 10000 + n)`, beta adds 1000, rc
+  2000, the final version 9000. A newer package replaces an older one; an older one refuses to install over a newer.
+
+**The check of the build** (`build_windows.py check`, job `msi`): the built package is opened again; its tables
+must be the closed list and equal, cell for cell, to what the build wrote; its only stream is the cabinet and its
+only storages the three language transforms, which must name the three entries as `layout.json` does; then
+`msiexec /a` unpacks it in a scratch folder (nothing is installed) and every file is compared, byte for byte, with
+the staged one.
+
+**The trial** (`desktop/installed/windows_trial.ps1`, job `trial`, on a machine of the run, thrown away with it):
+`msiexec /i` without a question; what Windows registered (for the account, not for the machine); the installed
+files against the list of the build; the three entries and what they start. Then **every network adapter of the
+machine is switched off**, the tables of Windows are read (no adapter up, no address and no route out of the
+loopback: read, never tried; if anything is left, nothing is started), the help of the launcher is asked through
+`lancer.cmd`, and the suite is started once: it must answer on `127.0.0.1`, say the form `windows`, keep its state
+in the account's folder and write nothing in the installation folder. The adapters are switched on again in every
+case. Then `msiexec /x`: no file, no entry, no line in Windows' list may be left, and the state must stay.
+
+**What it does not prove, and what waits.**
+
+- **The Python of the Windows package is not in it.** The recipe that builds it (`tools/pkg_build.py` and its
+  neighbours) reads a lock file, `tools/python_package.lock`, that only the owner can make, and that is not in the
+  repository; and nothing yet makes `lancer.cmd` use that Python. The farm writes no second recipe: until then the
+  installer carries no Python and says so.
+- **Compiled copies in the installation folder.** The folder belongs to the pilot, so the Python of the machine
+  writes `__pycache__` there at the first start, which the trial reports as a fault on purpose: an installed suite
+  should start its Python without them (`-B`). That is a line of `lancer.cmd`, not of the farm.
+- The account of the machine is an administrator with its rights on: what a standard account meets is not proved.
+- The windows of the installer are never clicked (the trial is silent), and the choice of the language by Windows
+  is not proved. The package is not signed: Windows says « unknown publisher » to a pilot who opens it.
+- Switching the adapters off cuts the machine from GitHub for the time of the start; a run that loses its machine
+  there fails without a verdict.
