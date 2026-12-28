@@ -20665,6 +20665,26 @@ def f497(c):
     c.eq(got['words'][1:], ['On your route and at your hour.', 'Auf Ihrer Route und zu Ihrer Zeit.', 'En su ruta y a su hora.'], 'the three other languages', what='languages')
 
 
+@case('F498', 'A SIGMET band of the vertical sections carries the REASON of a « near » verdict, the one the card says: `bandsOf` gives `reason` (above, below, before, after)', 'F',
+      tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 11 bis (Features, 28 Dec 2026: the bubble of a near band in the Map\'s sections must say the verdict of the fuel card): ONE judgement — '
+      '`bandsOf(…)[i].reason` is the reason `classify` gives for the same pass; null for « on » and for the weather section (`atS`). Red before: no `reason` in a band')
+def f498(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("async () => {" + _SIG_PURE + """
+      const t = 1800000000, both = (list, p) => [R.bandsOf(list, p).map(b => [b.cls, b.reason]), R.classify(list, p).items.map(i => [i.cls, i.reason])];
+      return { above: both(sig(t - 3600, t + 7200, 10000, 15000), pts(t, 9000)), below: both(sig(t - 3600, t + 7200, 5000, 8000), pts(t, 9000)),
+        after: both(sig(t + 3600 + 5400, t + 20000, 5000, 15000), pts(t, 9000)), before: both(sig(t - 20000, t - 5400, 5000, 15000), pts(t, 9000)),
+        on: both(sig(t - 3600, t + 7200, 5000, 15000), pts(t, 9000)), wx: R.bandsOf(sig(t - 3600, t + 7200, 10000, 15000), pts(t, 9000), { atS: t }).map(b => [b.cls, b.reason]),
+        rows: ['above', 'below', 'before', 'after'].map(k => !!R.TX[k]) };
+    }""")
+    for k in ('above', 'below', 'after', 'before'):
+        c.eq(got[k], [[['near', k]], [['near', k]]], f'« {k} »: the band and the card give the same class and the same reason', what=k)
+    c.eq(got['on'], [[['on', None]], [['on', None]]], 'on the flight: no reason', what='on')
+    c.eq(got['wx'], [['valid', None]], 'the weather section shows an instant: no verdict, no reason', what='weather section')
+    c.eq(got['rows'], [True] * 4, 'each reason has its row of words in TX', what='rows')
+
+
 @case('F495', 'For ONE flight the SIGMET card and the brief say the same line — the same distances and the same hour of passage, the same validity', 'F',
       tags=('fuel', 'weather'), designs=('standard',), screens=False,
       rule='modules/fuel SPEC 11 bis and 9.9: the brief\'s point of attention is « SIGMET : » followed by the very line of the card (`headOf`), its source the FIR and the '

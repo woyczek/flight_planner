@@ -1137,8 +1137,9 @@ flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js
   armed (the next gesture reads again; no automatic read ever asks the network for the SIGMET — the automatic read of the aerodromes' weather, which shows the kept SIGMET copy by `cacheOnly`, waits a minute). `at: 0` is not a read: the card says « SIGMET : pas encore lus — « Lire la météo des terrains » les lit aussi. », never an empty card nor « aucun SIGMET ». F467, F469.
 - **For a vertical section** (the user, 23 Dec 2026: « le sigmet s'applique-t-il également sur une zone verticale ? il faut le voir dans
   le profil vertical » « (y compris meteo) »; mock-up `maquette/sigmet_coupe.html`, validated): `bandsOf(sigmets, points, { atS })` →
-  one band per passage of the route in a drawn SIGMET, `{ s, fromNm, toNm, baseFt, topFt, cls }`. The FLIGHT section (no `atS`): `cls`
-  'on' or 'near' judged as above, a passage that is neither has no band. The WEATHER section (`atS` = the instant shown): every SIGMET
+  one band per passage of the route in a drawn SIGMET, `{ s, fromNm, toNm, baseFt, topFt, cls, reason }`. The FLIGHT section (no `atS`): `cls`
+  'on' or 'near' judged as above, a passage that is neither has no band; `reason` is what a « near » lacks ('above', 'below', 'before',
+  'after': the rows of `TX`), the same judgement as the card, so a band's bubble and the card say one verdict (null otherwise). The WEATHER section (`atS` = the instant shown): every SIGMET
   valid at that instant that the route crosses, `cls` 'valid', whatever the level and the hour of passage. A null bound goes to the edge
   of the section; an undrawn SIGMET never has a band. The drawing belongs to the Map's sections (another writer): pure code only here.
 - **Shown**: one line per SIGMET sorted by entry distance — the hazard as a PHRASE of a closed table per couple (hazard class, qualifier), agreed with the noun and never an

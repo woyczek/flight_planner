@@ -372,11 +372,13 @@ function spansOf(s, pieces) {
 }
 
 /** Les BANDES des SIGMET pour une coupe verticale de la route (maquette sigmet_coupe.html, validée le 23 déc. 2026) : une bande par
- *  passage de la route dans la zone d'un SIGMET tracé → [{ s, fromNm, toNm, baseFt, topFt, cls }] triées par distance d'entrée ; baseFt
+ *  passage de la route dans la zone d'un SIGMET tracé → [{ s, fromNm, toNm, baseFt, topFt, cls, reason }] triées par distance d'entrée ; baseFt
  *  et topFt sont ceux du SIGMET (null : pas de borne, la bande va au bord de la coupe ; les deux null : « niveaux non donnés »).
  *  Deux lectures :
  *   - la coupe du VOL (atS absent) : points portent altFt et when ; chaque passage est jugé comme classify (entrée, milieu, sortie) :
- *     cls 'on' (au niveau et à l'heure de passage) ou 'near' ; un passage ni l'un ni l'autre n'a pas de bande ;
+ *     cls 'on' (au niveau et à l'heure de passage) ou 'near' ; un passage ni l'un ni l'autre n'a pas de bande ; reason : pour 'near',
+ *     ce qui manque ('above' | 'below' | 'before' | 'after' : les rangées TX du même nom), au point le plus près du SIGMET — LE jugement
+ *     de classify, pour que la bulle d'une bande et la carte du devis disent le même verdict ; null pour 'on' et pour 'valid' ;
  *   - la coupe MÉTÉO (atS = l'instant affiché, s) : toute zone valable à cet instant que la route traverse, cls 'valid', sans regarder le
  *     niveau ni l'heure de passage (la coupe montre un instant, pas le vol).
  *  Un SIGMET sans zone tracée n'a pas de distance : jamais de bande (il reste dans la carte). */
@@ -393,20 +395,24 @@ export function bandsOf(sigmets, points, {
     if (!s?.areas?.length) continue;
     if (atS != null && !(s.fromS <= atS && atS <= s.toS)) continue;
     for (const [from, to] of spansOf(s, pieces)) {
-      let cls = atS != null ? 'valid' : null;
-      if (atS == null)
+      let cls = atS != null ? 'valid' : null,
+        best = null;
+      if (atS == null) {
         for (const d of [from, (from + to) / 2, to]) {
           const x = R.at(d),
             j = judge(s, x.altFt, x.when, marginMin * 60);
-          if (j && (!cls || j.cls === 'on')) cls = j.cls;
+          if (j && (!best || (j.cls === 'on' && best.cls !== 'on') || (j.cls === best.cls && j.miss < best.miss))) best = j;
         }
+        cls = best?.cls || null;
+      }
       if (cls) out.push({
         s,
         fromNm: from,
         toNm: to,
         baseFt: s.baseFt ?? null,
         topFt: s.topFt ?? null,
-        cls
+        cls,
+        reason: best?.reason || null
       });
     }
   }
