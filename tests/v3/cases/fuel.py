@@ -20858,8 +20858,9 @@ def f477(c):
     c.ok('contingencyMinHoldMin: 0' in src and 'extraFuel: 0' in src, 'module.js altnCost', 'altnCost passes both to the model (red before: neither existed)')
 
 
-def _pol_flight(extra_sheet=None, fuel=None, level=5000):
-    """A short flight on an invented piston sheet C30J (reserve flow 30 kg/h), no alternate, its settings document `fuel`."""
+def _pol_flight(extra_sheet=None, fuel=None, level=5000, wind=None):
+    """A short flight on an invented piston sheet C30J (reserve flow 30 kg/h), no alternate, its settings document `fuel`; `wind` (dirDeg, speedKt): the
+    flight's own wind — without it the wind is unknown and the block is a RANGE (the figures then read its ends, F474)."""
     sheet = {'id': 'C30J', 'name': 'Piston test', 'icao': 'C30J', 'unit': 'kg', 'propulsion': 'piston', 'usableFuel': 400,
              'cruise': {'tasKt': 130, 'fuelFlowPerHour': 40, 'refAltFt': 5000, 'ceilingFt': 14000},
              'climb': {'iasKt': 80, 'rateFpm': 700, 'fuelFlowPerHour': 50, 'tasKt': 85}, 'descent': {'rateFpm': -500, 'tasKt': 110, 'fuelFlowPerHour': 20},
@@ -20870,6 +20871,8 @@ def _pol_flight(extra_sheet=None, fuel=None, level=5000):
             d[1]['aircraft']['sheetId'] = 'C30J'
             d[1]['route']['altn'] = ''
             d[1]['level'] = {'ft': level}
+            if wind:
+                d[1]['wind'] = {'dirDeg': wind[0], 'speedKt': wind[1]}
     docs.append(['pilot/ABC/fuel.json', {'schema': 1, 'entries': {}, **(fuel or {})}, 'document'])
     docs.append(['cache/fuel/ui.json', {'open': {'details': True}, 'step': 3}, 'cache'])
     return docs + [['aircraft/sheets/C30J.json', sheet, 'document']]
@@ -20887,7 +20890,9 @@ _POL_ROWS_JS = f"""() => ({{ cont: document.querySelector('{FUEL} [data-controw]
       rule='modules/fuel SPEC 3 bis: a short flight on a piston sheet (reserve flow 30 kg/h) with 0,5 % contingency set by the pilot: 5 min of holding applies and the line says what the '
       'percentage would give; no reserve set: 45 min for a piston; the pilot types 40: « votre réglage »; the three figures at the foot; French only')
 def f478(c):
-    c.open('fuel', docs=_pol_flight(fuel={'contingencyPct': 0.5}))
+    # a KNOWN wind: the block is one figure and « bloc - roulage » can be read from the table. With an unknown wind the block is a range and the figure is its
+    # high end (« vent inconnu : borne haute », the rule of F474) — 158 kg against a no-wind block of 134 kg on this flight, the red Features read on 28 Dec 2026
+    c.open('fuel', docs=_pol_flight(fuel={'contingencyPct': 0.5}, wind=(270, 10)))
     wait_quote(c)
     to_step(c, 3)
     c.until(f"!!document.querySelector('{FUEL} [data-reperes]')", timeout=12000, what='the « Repères » block at the foot of the detail')
@@ -20899,6 +20904,7 @@ def f478(c):
     # the figures, from the rows of the table (taxi first, block last): take-off = block - taxi
     taxi, block = int(r['nums'][0]), int(r['nums'][-1])
     rep = r['rep']
+    c.ok('vent inconnu' not in rep['takeoff'][0], rep['takeoff'][0], 'the wind of the flight is known: no range, no « borne haute »', what='known wind')
     c.ok(abs(int(rep['takeoff'][1]) - (block - taxi)) <= 1, [rep['takeoff'], block, taxi], '« Carburant minimum au décollage » = bloc - roulage')
     c.ok(norm(rep['takeoff'][0]).startswith('Carburant minimum au décollage ') and norm(rep['landing'][0]).startswith('Carburant attendu à l’atterrissage ')
          and norm(rep['diversion'][0]).startswith('Carburant minimum du déroutement à destination '), [x[0] for x in rep.values()], 'the three figures, by their words')
