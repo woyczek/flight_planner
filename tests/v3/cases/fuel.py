@@ -19114,12 +19114,13 @@ def k2862(c):
     c.check_errors()
 
 
-def _k3006_launcher(c):
+def _k3006_launcher(c, refuse_auto=None):
     """A FAKE launcher (c.context.route on /__setup/, never a real one) for a NEW workstation: regen/verbs lists base/update and base/hosts; a `hosts` job answers
     an invented site (sia.test); an `update` job runs and never ends, and the job route WITHOUT an id says it (the job of the base in progress, as the launcher does);
-    the posted bodies are kept."""
+    the posted bodies are kept. `refuse_auto` (a closed word of tools/regen_auto.py, e.g. 'auto-limit'): a POST marked `auto` is refused as the launcher does
+    (409 and that word), kept in st['refused'], never started."""
     import urllib.parse
-    st = {'posts': []}
+    st = {'posts': [], 'refused': []}
 
     def job(i):
         n = int(i[1:]) if i[:1] == 'j' and i[1:].isdigit() else 0
@@ -19138,6 +19139,10 @@ def _k3006_launcher(c):
             body = _LAUNCHER_STATUS
         elif u.path.endswith('/__setup/regen/verbs'):
             body = {'verbs': ['base/update', 'base/hosts']}
+        elif u.path.endswith('/__setup/regen/job') and req.method == 'POST' and refuse_auto and json.loads(req.post_data or '{}').get('auto') is True:
+            st['refused'].append(json.loads(req.post_data or '{}'))
+            route.fulfill(status=409, content_type='application/json', body=json.dumps({'ok': False, 'reason': refuse_auto, 'message': f'automatic read refused ({refuse_auto})'}))
+            return
         elif u.path.endswith('/__setup/regen/job') and req.method == 'POST':
             st['posts'].append(json.loads(req.post_data or '{}'))
             body = {'job': 'j' + str(len(st['posts']))}

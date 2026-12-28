@@ -25751,12 +25751,15 @@ def k3007(c):
     from cases import fuel as F
     if c.width < 1000:
         c.page.set_viewport_size({'width': 390, 'height': 667})
-    st = F._k3006_launcher(c)
+    # the flight asks its country by itself (AeroDB, the flight's scope, 37c25536a5): this launcher REFUSES that automatic build (409 « auto-limit », as a real
+    # launcher once its automatic starts of the session are spent): no build runs until the pilot's gesture, the state this case is about
+    st = F._k3006_launcher(c, refuse_auto='auto-limit')
     c.open('maps', docs=fdocs(_nf_flight(dep='LFBO', arr='LFBD')), flight=False, wait=False, identity={'home': 'LFBO'})
     c.ready('maps', sheet=True)
     c.js(_STATE_JS)
     c.until("() => window.__mp.S.route.points.length === 2 && !!document.querySelector('[data-module=maps] [data-nobase] [data-state]')", timeout=20000, what='the flight and the block of the base')
     c.wait(1500)
+    c.eq([(p.get('verb'), p.get('auto')) for p in st['refused']][:1], [('update', True)], 'the premise: the flight\'s automatic build was asked and refused by the launcher', what='premise')
     got = c.js(_K3007_NOTE)
     if c.width >= 1000:
         c.eq(got, [], 'the notes are shown: no floating note', what='no note')
