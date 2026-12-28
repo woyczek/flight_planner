@@ -48,6 +48,9 @@ import {
 import {
   hoverHtml
 } from './tips.js';
+import {
+  UPPER_BAND_FT
+} from '../../frame/lib/current_flight.js'; // la coupe du FL195, une seule valeur (K3339)
 
 /** L'encre des SIGMET (celle de la maquette). */
 const INK = '#b3261e';
@@ -206,7 +209,7 @@ const bandsText = list => list.map(b => `${b.cls}:${b.fromNm.toFixed(1)}-${b.toN
 /** L'échelle de la coupe du vol monte jusqu'aux bandes : 1 500 ft au-dessus de la base d'une bande, jusqu'à FL195, comme les espaces
  *  (vertical_profile.js zoneMax) ; une bande proche au-dessus du vol est ainsi visible. 0 sans bande. */
 export function sigReach() {
-  return Math.max(0, ...bands().map(b => b.baseFt ?? 0).filter(v => v <= 19500).map(v => v + 1500));
+  return Math.max(0, ...bands().map(b => b.baseFt ?? 0).filter(v => v <= UPPER_BAND_FT).map(v => v + 1500));
 }
 
 /** Le libellé d'une bande : l'aléa (phraseOf), et « niveaux non donnés » pour un SIGMET sans base ni sommet. */
