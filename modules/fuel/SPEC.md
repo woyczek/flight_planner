@@ -215,7 +215,7 @@ sentences are `policy_view.js` (four languages). The detail of the quote says, o
   converted like « débit de ce vol » (`frame/lib/fuel_units.js`; 0 = none, even when the sheet carries one; empty = the sheet's). Default: the
   sheet's `extraFuel` in the sheet's unit (kg or lb; a sheet in volume is not converted: no supplement, no invented density). Added to the block
   after the final reserve (and to both ends of the range), shown as its own line « Supplément (de la fiche) » / « (saisi pour ce vol) » only when
-  not zero; the field says its source under it (« 25 kg · de la fiche »). V2 stored `taxiFuel`, `reserveFuel`, `contingencyPercent` and
+  not zero; the field says its source under it, in the field's column (« 25 kg · de la fiche »; placed by an inline style until Frame's `.f-field-say` of the ANON lot lands, then that class, no twin class here; the field stays centred on its label, the sentence lengthens the cell downwards only: F105, F499). V2 stored `taxiFuel`, `reserveFuel`, `contingencyPercent` and
   `extraFuel` (Little Navmap `lnmperf`, SimBrief, CSV import and export) and its `calculate` read none of them: taxi was minutes × the taxi flow,
   the reserve minutes × the holding flow, the percentage the page field; V3 reads `contingencyPercent` and `extraFuel` only. `taxiFuel` and
   `reserveFuel` stay unread (a flat quantity would fight minutes × flow).

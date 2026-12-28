@@ -2990,8 +2990,9 @@ def f105(c):
     c.open('fuel', flight=True)
     wait_quote(c)
     geo = """() => [...document.querySelectorAll('[data-module=fuel] .fu-pairs > label.f-field')].filter(l => l.offsetParent).map(l => {
-        const r = l.getBoundingClientRect(), f = l.querySelector('input, select').getBoundingClientRect();
-        return [Math.round(f.left - r.left), Math.round(Math.abs((f.top + f.bottom) / 2 - (r.top + r.bottom) / 2)), Math.round(r.right - f.right)] })"""
+        // the label ends where the sentence under its field starts (the source of « Supplément », ergonomist 29 Dec 2026): the field is centred on its LABEL
+        const r = l.getBoundingClientRect(), f = l.querySelector('input, select').getBoundingClientRect(), say = l.querySelector('small'), bottom = say ? say.getBoundingClientRect().top - (parseFloat(getComputedStyle(l).rowGap) || 0) : r.bottom;
+        return [Math.round(f.left - r.left), Math.round(Math.abs((f.top + f.bottom) / 2 - (r.top + bottom) / 2)), Math.round(r.right - f.right)] })"""
     seen = []
     for n in (2, 3):
         to_step(c, n)
@@ -3003,6 +3004,39 @@ def f105(c):
     c.eq(sorted({x[0] for x in seen}), [seen[0][0]], 'every field at the same distance from its label\'s left (one grid on both cards)', what='offsets')
     c.ok(all(x[1] <= 2 for x in seen), seen, 'every field centred on its label (a wrapped label does not push it down)')
     c.ok(all(x[2] >= -1 for x in seen), seen, 'no field beyond its row')
+
+
+@case('F499', 'Quote settings: the source of « Supplément de ce vol » is read UNDER ITS FIELD, in the field\'s column; the field keeps the top of a field without a sentence', 'F',
+      tags=('fuel', 'layout'), designs=('standard',), screens=True,
+      rule='modules/fuel SPEC 3 (ergonomist, 29 Dec 2026: « la phrase qui parle d\'un champ se lit SOUS CE CHAMP, dans sa colonne, pas sous la grille à gauche »; the '
+      'fields of a row stay aligned by their top, the sentence lengthens its cell downwards only), at 390 and 1280: the sentence starts under the bottom of its '
+      'field, at the field\'s left, inside the label; the field with a sentence (extra) and the one without (cruise flow of this flight) sit at the same distance '
+      'from the top of their cell, and at the same top when they share a row. Red before: the sentence under the grid, at the left of the label column')
+def f499(c):
+    for w, h in ((390, 844), (1280, 900)):
+        c.page.set_viewport_size({'width': w, 'height': h})
+        c.open('fuel', flight=True)
+        wait_quote(c)
+        to_step(c, 3)
+        c.js("document.querySelector('[data-module=fuel] details[data-fold=settings]').open = true")
+        c.settle()
+        c.until(f"(document.querySelector('{FUEL} [data-extrasrc]')?.textContent || '') !== ''", timeout=8000, what='the source sentence is written')
+        g = c.js(f"""() => {{ const B = document.querySelector('{FUEL} [data-entrybox]'), box = k => {{ const i = B.querySelector(`input[data-k="${{k}}"]`), l = i.closest('label'),
+            a = i.getBoundingClientRect(), b = l.getBoundingClientRect(); return {{ top: a.top, left: a.left, bottom: a.bottom, right: a.right, cellTop: b.top, cellBottom: b.bottom }} }},
+          s = B.querySelector('[data-extrasrc]'), r = s.getBoundingClientRect();
+          return {{ entry: box('entry'), extra: box('extra'), say: {{ top: r.top, left: r.left, bottom: r.bottom, inLabel: s.closest('label') === B.querySelector('input[data-k="extra"]').closest('label'),
+            text: s.textContent, n: document.querySelectorAll('{FUEL} [data-extrasrc]').length }} }} }}""")
+        e, x, s = g['entry'], g['extra'], g['say']
+        c.eq([s['inLabel'], s['n'], s['text']], [True, 1, 'aucun'], f'{w}: one sentence, in the cell of its field, its words unchanged', what=f'sentence {w}')
+        c.ok(s['top'] >= x['bottom'] - 1 and abs(s['left'] - x['left']) <= 2 and s['bottom'] <= x['cellBottom'] + 1, [s, x], f'{w}: the sentence under its field, at the field\'s left, inside its cell',
+             what=f'under the field {w}')
+        c.ok(abs((x['top'] - x['cellTop']) - (e['top'] - e['cellTop'])) <= 2, [x, e], f'{w}: with or without a sentence, a field sits at the same distance from the top of its cell',
+             what=f'same top in the cell {w}')
+        if abs(x['left'] - e['left']) > 4:   # the two fields share a row (two columns)
+            c.ok(abs(x['top'] - e['top']) <= 2, [x['top'], e['top']], f'{w}: the fields of one row have the same top', what=f'same top in the row {w}')
+        c.js(f"document.querySelector('{FUEL} [data-entrybox]').scrollIntoView({{block: 'center'}})")
+        c.shot(f'F499_{c.design}_{w}_{c.lang}_extra.png')
+    c.check_errors()
 
 # § 10.38 step 1: two invented airlines of one repository (aaa: an EC25, bbb: a C-130J), the index the migration writes
 def airline_docs(index=True):

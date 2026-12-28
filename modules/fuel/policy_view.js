@@ -73,11 +73,13 @@ export const TEXTS = {
   ]
 };
 
-/** Le champ « Supplément » : sa valeur gardée en kg (vide : rien de saisi), dite dans l'unité du devis `eu` ; sa source se dit SOUS la grille des champs (footDraw) : dans
- *  l'étiquette du champ, elle l'agrandissait et décentrait la case de 12 px (F105 : chaque case centrée sur son libellé). */
+/** Le champ « Supplément » : sa valeur gardée en kg (vide : rien de saisi), dite dans l'unité du devis `eu` ; sa source se dit SOUS SA CASE, dans la colonne de la case
+ *  (ergonome, 29 déc. 2026 : la phrase qui parle d'un champ se lit sous ce champ) : la deuxième rangée de l'étiquette, colonne 2 — la case reste centrée
+ *  sur la première rangée (son libellé), la phrase allonge la cellule vers le bas seulement (F105, F499). Placée par un style en ligne en attendant
+ *  `.f-field-say` du cadre (lot ANON) : elle prendra cette classe quand il sera posé, sans classe jumelle ici. */
 export function extraField(tt, esc, kg, eu, fromKg) {
   const shown = Number.isFinite(+kg) && kg !== '' && kg !== null ? Math.round(fromKg(+kg, eu) * 10) / 10 : '';
-  return `<label class="f-field">${esc(tt(TEXTS.extraLabel, { u: eu }))}<input data-k="extra" inputmode="decimal" value="${esc(shown)}"></label>`;
+  return `<label class="f-field">${esc(tt(TEXTS.extraLabel, { u: eu }))}<input data-k="extra" inputmode="decimal" value="${esc(shown)}"><small class="f-muted" data-extrasrc role="status" style="grid-column:2"></small></label>`;
 }
 
 /** Les indications et la source du supplément, redites à chaque dessin du devis (voir l'en-tête). */
@@ -86,16 +88,8 @@ export function footDraw($, box, q, tt, fuelTxt, unit) {
       ['reserveMin', q?.reserveMin],
       ['contPct', q?.contingencyPct]
     ]) $(`[data-k="${k}"]`)?.setAttribute('placeholder', v ?? '');
-  // la ligne de source : une sœur de la grille, juste après elle (la grille est redessinée par innerHTML, la ligne reste) ; pas de champ, pas de ligne
-  let src = box.parentElement?.querySelector(':scope > [data-extrasrc]') || null;
-  if (!box.querySelector('[data-k="extra"]')) return void src?.remove();
-  if (!src) {
-    src = box.ownerDocument.createElement('p');
-    src.className = 'f-muted';
-    src.dataset.extrasrc = '';
-    box.after(src);
-  }
-  src.textContent = q?.extra > 0 ? `${fuelTxt(q.extra, unit)} · ${tt(TEXTS[q.extraSrc === 'sheet' ? 'extraFromSheet' : 'extraFromEntry'])}` : tt(TEXTS.extraNone);
+  const src = box.querySelector('[data-extrasrc]');
+  if (src) src.textContent = q?.extra > 0 ? `${fuelTxt(q.extra, unit)} · ${tt(TEXTS[q.extraSrc === 'sheet' ? 'extraFromSheet' : 'extraFromEntry'])}` : tt(TEXTS.extraNone);
 }
 
 const cell = (esc, label, fuel, attrs) => `<tr ${attrs}><td>${esc(label)}</td><td></td><td></td><td class="f-num">${fuel}</td></tr>`,
