@@ -17,7 +17,6 @@
 
 import {
   bandsOf,
-  classify,
   levelsOf,
   onSayOf,
   phraseOf,
@@ -97,8 +96,7 @@ function pointsOf(clock) {
     lat: q[i].lat,
     lon: outLon(q[i].lon),
     altFt: P.plan?.alt?.[i] ?? null,
-    when: clock.at ? clock.at(q[i].s / FT_NM) : clock.depS,
-    nm: q[i].s / FT_NM // pour couper la route autour d'une bande (whyOf) ; bandsOf ne le lit pas
+    when: clock.at ? clock.at(q[i].s / FT_NM) : clock.depS
   }));
 }
 
@@ -173,15 +171,7 @@ export function sigNote() {
   return null;
 }
 
-/** La raison d'une bande proche, celle que dit la carte de Carburant (TX.above, below, before, after) : classify, le jugement de la
- *  carte, sur la seule partie de la route autour de la bande (un SIGMET traversé deux fois a deux bandes) ; null sans raison sûre. */
-function whyOf(b, pts) {
-  const cut = pts.filter(p => p.nm >= b.fromNm - 2 && p.nm <= b.toNm + 2),
-    it = cut.length > 1 ? classify([b.s], cut).items[0] : null;
-  return it?.cls === 'near' ? it.reason : null;
-}
-
-/** Les bandes d'une coupe, celles du vol (bandsOf sans atS : cls 'on' ou 'near', avec la raison du proche) ; la coupe météo (atS, s)
+/** Les bandes d'une coupe, celles du vol (bandsOf sans atS : cls 'on' ou 'near' ; le proche porte sa raison, reason) ; la coupe météo (atS, s)
  *  n'en garde que les SIGMET valables à son instant (bandsOf avec atS, le seul filtre de l'heure). Gardées tant que la lecture, la coupe
  *  et l'instant sont les mêmes. Sans lecture (ou hors de l'horizon), ou sans heure de passage (pas de devis) : []. */
 function bands(atS = null) {
@@ -195,10 +185,8 @@ function bands(atS = null) {
       prof: S.prof,
       sig,
       pts,
-      flight: bandsOf(sig.items, pts).map(b => b.cls === 'near' ? {
-        ...b,
-        why: whyOf(b, pts)
-      } : b)
+      flight: bandsOf(sig.items,
+        pts) // une bande proche porte sa raison (reason : above, below, before, after), le jugement de Carburant
     });
   }
   if (atS == null) return c.flight;
@@ -408,7 +396,7 @@ export function sigmetsAt(s, atS = null) {
     say: b.cls === 'on' ? onSayOf(tt, {
       s: b.s,
       altFt: alt
-    }) : b.why ? tt(SIG_TX[b.why]) : ''
+    }) : b.reason ? tt(SIG_TX[b.reason]) : ''
   }));
 }
 
