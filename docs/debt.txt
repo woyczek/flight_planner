@@ -85,3 +85,5 @@ documentation | docs/technique/EAIP_QATAR_TABULAR_EXTENSION.md | new | Adaptateu
 documentation | frame/aerodb/SPEC.md | changed | Déclaration Moldavie AWY, identité AIRAC et provenance du distributeur à qualifier | eAIP
 
 documentation | docs/technique/EAIP_MOLDOVA_SHARED_REUSE.md | new | Grille SID/STAR partagée onze colonnes, état pays et preuves originales, réserves préservées | eAIP
+
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Journal Codex unique, état Myanmar AWY et preuves ; édition courante et intégration à qualifier | eAIP

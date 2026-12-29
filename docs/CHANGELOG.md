@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Readers: extend the shared Annex opt-ins for split magnetic-track headers, explicit FL/STD pairs and scoped GEN datum wording; add an author Myanmar candidate with 122 directed source-confirmed segments. Keep historical source dates and unknown fields explicit. Consolidate the country ledger into the single Codex reader roadmap.
 - Settings › Synchronisation: when the guard refuses a pass (`shelf-failed`: the backup copy of the held files failed, nothing was sent), the line « Last error » of the card says the same sentence as the note, until the next send that succeeds; on that screen the note stays silent (one sentence, once), elsewhere it is said as before (case K3371).
 - **Launcher jobs: a job is never read « done » (or « error ») before its result is there** — the two runners of `tools/regen_jobs.py` (`_run`, `_run_read`) set the cleaned result first and the state after (since the cleaning of results, 22 Dec 2026, the state was set before a cleaning that takes a moment on a big result, and a page that polled between the two read a finished job without a result); K3239 proves it with a cleaning held for 0.3 s (red on the old order); K2529 (one run in six) also no longer picks its fixture pages with `hash()` of the path (one run in twenty read no table of coding and failed honestly)
 - **Fuel, step Departure: « Démarrage impossible : … » ends with a link to the step to complete**, in the words of the step bar (« 1 Vol », « 2 Route ») (K2791).

@@ -283,3 +283,16 @@ No country procedure copy, parser rename or reader registration is introduced.
 live declarations, not a manually maintained country list. This author candidate
 has no active registration. A different country with the same physical grammar
 requires its own declaration and invented tests, not a copy or country branch.
+
+
+## Split-track Annex reuse
+
+| Reader | Recognized form | Declaration settings | Not read or not established |
+| --- | --- | --- | --- |
+| annex_package | Alternating seven/ten-column route-point-leg rows with exact split magnetic-track headings and own-cell NM. | Existing published-columns/icao-nm; explicit fl-std vertical syntax and area-unparenthesized GEN datum statement, source ownership/edition/member lists. | Direct point/leg rows, KM tables, unknown nav/availability, currentness, normal intake and operational route validity. |
+
+[Myanmar original proof and gates](EAIP_MYANMAR_SHARED_REUSE.md). The reader is
+shared; declared users derive from live declarations. The author candidate is
+not a live user. Yangon AD HTML supplies no matching SID/STAR/IAC coding table;
+links to charts do not advance procedure coverage. A new national declaration
+requires its own invented cases, never a country-specific parser copy.

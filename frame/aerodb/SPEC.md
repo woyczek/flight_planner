@@ -5761,3 +5761,43 @@ explicit operational, initial-path and route/runway applicability gaps. The
 single geometry kernel's 0.25-degree/0.2-NM checks remain unchanged. Invented
 SID/STAR sources prove positions in both senses, exact bounds and one beyond,
 physical ownership and byte-identical replay independent of products/base.
+
+
+### Declared split-track Annex headers and explicit FL/STD pairs
+
+Under the existing opt-in headerStyle=icao-nm, the shared published-columns
+family additionally qualifies two exact RNP Type headings. The seven-column
+form has Initial Track MAG / Great Circle Dist / Upper limits Lower limits /
+Direction of Cruising Levels / Remarks Controlling unit Frequency {Airspace
+class}. The ten-column form additionally owns COP, Minimum Flt Alt and Lateral
+limits (NM), with Track MAG / Dist. The first header cell spans two columns;
+the magnetic-track heading owns a separate two-arrow subheading row, while
+cruising-series columns own the last two arrows. No cap or course establishes
+traffic direction. Unknown headings or physical shifts do not qualify a table.
+
+Each leg distance still prints its own NM, joined or separated from its number.
+Only the qualified split-track RNP Type column reads a bare parenthesized
+positive one/two-digit number as RNP n. Other nonempty unsupported requirements
+stay unknown and flagged; no RNAV/RNP eligibility is deduced from availability
+notes or the country. Existing explicit RNAV/RNP labels remain unchanged.
+
+The closed verticalStyle choice is plain (default) or fl-std. The latter also
+reads exactly FL n STD FL n STD as the printed upper/lower flight levels, with
+the existing numeric/order bounds. It never labels feet, AGL or an unsupported
+reference as STD. The raw cells retain the explicit source reference. Unsupported
+limits stay unknown, flagged as incomplete; they are never filled from another
+row or an old base. Default declarations retain their previous grammar.
+
+The common GEN datum qualifier additionally accepts the closed opt-in
+area-unparenthesized datumStatement: one complete published sentence that all
+geographical coordinates in the declared datumArea use World Geodetic System
+1984 WGS-84, without parentheses around WGS-84. The named area must agree exactly.
+Existing authority/publisher, edition, contradiction and bounded HTML checks still
+apply. An omitted or foreign datum is not repaired by this option. It does not
+change default paragraph qualification or grant datum transformation.
+
+One owning epoch remains annex_package.READING. Input, retained-result and
+converted JSON bounds and exact package shape are unchanged. Country candidates
+supply declarations and their own invented cases; they do not activate intake,
+certify currentness or wire consumers. Source publication/effective dates remain
+distinct, and HTML evidence retains raw-byte sha256 without a guessed PDF page.

@@ -1,0 +1,70 @@
+{
+  "id": "myanmar_html",
+  "zone": "mm",
+  "country": "Myanmar",
+  "publisher": "Department of Civil Aviation",
+  "reader": "annex_package",
+  "kind": "enr",
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "myanmar_html_{amendment}_{deposit}.geojson",
+  "cases": [
+    "K709",
+    "K710",
+    "K713"
+  ],
+  "members": {
+    "cover": "html/cover-en-GB.html",
+    "gen": "html/eAIP/GEN-0.1-en-GB.html",
+    "datum": "html/eAIP/GEN-2.1-en-GB.html",
+    "points": "html/eAIP/ENR-4.4-en-GB.html",
+    "routes": [
+      "html/eAIP/ENR-3.1-en-GB.html",
+      "html/eAIP/ENR-3.3-en-GB.html"
+    ]
+  },
+  "layout": {
+    "parts": [
+      "3.1",
+      "3.3"
+    ],
+    "bounds": [
+      0,
+      35,
+      85,
+      110
+    ],
+    "headingRow": 1,
+    "routeLayout": "published-columns",
+    "datumOwner": "publisher",
+    "authorityStatement": "The AIP Myanmar is published by the Department of Civil Aviation, Myanmar.",
+    "publishedColumns": [
+      7,
+      10
+    ],
+    "pointSpans": [
+      1,
+      1,
+      2,
+      3,
+      1
+    ],
+    "coverStyle": "publication-effective",
+    "tableStyle": "row-types",
+    "headerStyle": "icao-nm",
+    "pointLayout": "by-header",
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1",
+    "datumStatement": "area-unparenthesized",
+    "datumArea": "Yangon FIR",
+    "verticalStyle": "fl-std"
+  }
+}
