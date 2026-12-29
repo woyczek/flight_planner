@@ -7,6 +7,9 @@
 #                                          lancer.cmd takes it: it does not read the version)
 # A name may carry an argument ("py -3"). The path of the one taken goes to the next steps as PYTHON (the file
 # GITHUB_ENV) when the name is a single word.
+# The names are words written in the workflow file, and only that: never a name that comes from an input of a
+# workflow, a title, a branch or a file, which would be run as a command and written into GITHUB_ENV.
+# The image is not pinned: two runs may find two versions; each run says the ones it found.
 set -eu
 mode=floor
 if [ "${1:-}" = --first ]; then
