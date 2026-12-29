@@ -18614,7 +18614,7 @@ def k356(c):
             c.eq(fn(job, {}, ctx), {'ok': False, 'reason': 'not-configured'}, 'no configured folder: not-configured', what='not configured')
             X.config_write(str(data), str(xp))
             res = fn(job, {}, ctx)
-            c.eq((res['ok'], res['zones'], res['cycle'], res['counts']), (True, 1, '2610', {'ba': {'points': 3, 'airways': 2}}), 'only Bosnia (no official network in the base) is built; France (25 segments) is not; the cycle is the one of the header', what='verb ok')
+            c.eq((res['ok'], res['zones'], res['cycle'], res['counts']), (True, 1, '2610', {'ba': {'points': 0, 'airways': 2}}), 'only Bosnia (no official network in the base) is built; France (25 segments) is not; the cycle is the one of the header; the three fixes are the ends of the legs: written once, in the legs (the points are the fixes that no leg uses)', what='verb ok')
             written = sorted(p.name for p in (data / 'local' / 'xplane').iterdir())
             c.eq(written, ['net_2610.json'], 'the verb writes ONE file, data/local/xplane/net_<cycle>.json, nothing else', what='files')
             c.eq((get()[1]['zones'], get()[1]['built']), (1, '2610'), 'GET now says how many zones the fallback network covers and the cycle of the network BUILT (`built`: the screen compares it with `cycle`, that of the folder, to decide to build again)', what='zones')
@@ -42923,3 +42923,95 @@ def k3408(c):
     c.eq(B.read_archive(arc(24), '2027-01-21')['file'], 'RAD_2701_v1_23.xlsx', 'the bound itself: 24 workbooks still read', what='24')
     c.eq(_radz_verdict(B, arc(25)), 'too-large', 'one more than the bound: `too-large`, the bound stays closed', what='25')
     c.ok(isinstance(B.MAX_CANDIDATES, int) and 14 < B.MAX_CANDIDATES <= 64, str(B.MAX_CANDIDATES), 'the bound is a number above the 14 measured and far below any bomb', what='constant')
+
+
+@case('K3410', 'The points of the X-Plane network of a zone without an official network (the fixes, VOR and NDB that no leg uses, `points` of the file) are RESOLVABLE nodes of the engine (the ergonomist, 29 Dec 2026): marked local = xplane like the ends of the legs; an OFFICIAL node of the same name inside the boxes of the zone always wins (the X-Plane point is not added; a file without boxes: any official name wins); a zone with an official network adds none; two X-Plane points of one name stay two positions (the existing rule of resolution decides, no new rule); a route that carries such a point says it in the same review, by the same words',
+      'K', static=True, tags=('aerodb',),
+      rule='the ergonomist, 29 Dec 2026 (a): « les repères et VOR/NDB deviennent des nœuds résolvables, marqués local: xplane ; un nœud officiel du même nom dans la zone passe TOUJOURS devant ; la source se dit par le même mot » ; before: the points were written and read by nobody')
+def k3410(c):
+    import datetime
+    import gzip
+    import json
+    import os
+    import tempfile
+    RJ = _regen()
+    import route_fixture as RF
+    import xplane_net as X
+    from route_engine import import_books as I, plan as PL, view, results_cache
+    pt = lambda i, lat, lon: {'id': i, 'type': 'ICAO', 'lat': lat, 'lon': lon}
+    pos = {'PTAAA': (51.7, -1.0), 'PTBBB': (50.5, 4.0), 'PTCCC': (48.5, 9.0), 'PTDDD': (47.0, 13.0), 'PTEEE': (47.4, 14.0)}
+    air = lambda route, ids: [{'route': route, 'a': pt(a, *pos[a]), 'b': pt(b, *pos[b]), 'lower': 0, 'upper': 66000} for a, b in zip(ids, ids[1:])]
+    seg = lambda route, a, b: {'route': route, 'a': {'id': a[0], 'lat': a[1], 'lon': a[2]}, 'b': {'id': b[0], 'lat': b[1], 'lon': b[2]}, 'lower': 0, 'upper': 66000, 'dir': 'FB'}
+    xpt = lambda i, lat, lon, kind='FIX': {'id': i, 'type': kind, 'lat': lat, 'lon': lon}
+    yy_boxes = [[13.0, 42.0, 19.5, 48.0]]
+    yy = {'points': [xpt('YYFIX', 45.5, 16.0), xpt('YYVOR', 44.5, 17.0, 'VOR'), xpt('YYNDB', 45.0, 16.5, 'NDB'), xpt('PTEEE', 47.5, 14.2), xpt('PTBBB', 44.0, 15.0)],
+          'airways': [seg('UN700', ('PTEEE', *pos['PTEEE']), ('YYAAA', 46.0, 15.0)), seg('UN700', ('YYAAA', 46.0, 15.0), ('YYBBB', 44.2, 17.8))], 'boxes': yy_boxes}
+    net = {'schema': 1, 'source': 'X-Plane (Navigraph), personnel', 'cycle': '2610', 'zones': {'yy': yy, 'xx': {'points': [xpt('XXONLY', 49.0, 8.0)], 'airways': [seg('UN999', ('PTAAA', *pos['PTAAA']), ('PTEEE', *pos['PTEEE']))]}}}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        os.makedirs(data)
+        RF.make_base(data)
+        d = os.path.join(data, 'sia', 'base', 'xx', '2026-10-29')
+        rows = [['EGLL', 'LONDON HEATHROW', 51.47, -0.45, 83, 0, 0], ['LQXX', 'FAR AIRFIELD', 43.8, 18.3, 1700, 0, 0]]
+        for k, v in {'aeroindex': {'fields': ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar'], 'rows': rows}, 'points': [pt(k, *v) for k, v in pos.items()], 'navaids': [], 'airways': air('L601', ['PTAAA', 'PTBBB', 'PTCCC', 'PTDDD', 'PTEEE'])}.items():
+            with open(os.path.join(d, k + '.json'), 'w', encoding='utf-8') as f:
+                json.dump({'schema': 2, 'zone': 'xx', 'cycle': '2026-10-29', 'kind': k, 'data': v}, f)
+        rad = os.path.join(td, 'RAD_2611_v1_0.xlsx')
+        RF.write_xlsx(rad, RF.rad_sheets())
+        radz = os.path.join(data, 'route', 'rad.json.gz')
+        I.write(radz, I.merge([], [I.read_book(rad)[1]]))
+        fra = os.path.join(data, 'route', 'fra.json.gz')
+        with gzip.open(fra, 'wt', encoding='utf-8') as f:
+            json.dump([], f)
+        results_cache.ENABLED = False
+        from route_engine import engine as E
+        from route_engine import official as _official
+        floor, was_dir = E.Nav.XPLANE_MIN_OFFICIAL, E.DATA_DIR
+        E.Nav.XPLANE_MIN_OFFICIAL = 3
+        _official.FACTS = ({'ps': ('primary', 'airac', ('points', 'airways'))}, lambda z: ('ps',))
+        out = {}
+        try:
+            def nav():
+                E.DATA_DIR = data
+                return E.Nav(td, datetime.date(2026, 11, 10))
+            X.save(data, net)
+            n = nav()
+            local = lambda i: [(round(p['lat'], 2), round(p['lon'], 2), p.get('local')) for p in n.positions(i)]
+            out['fix'] = (local('YYFIX'), local('YYVOR'), local('YYNDB'))
+            out['official first'] = (local('PTEEE'), local('PTBBB'))
+            out['no official zone'] = local('XXONLY')
+            out['leg end'] = local('YYAAA')
+            out['stats'] = n.xplane
+            net_old = json.loads(json.dumps(net))
+            del net_old['zones']['yy']['boxes']
+            X.save(data, net_old)
+            n = nav()
+            out['no boxes'] = (local('PTBBB'), local('PTEEE'), local('YYFIX'))
+            net_two = json.loads(json.dumps(net))
+            net_two['zones']['yy']['points'] += [xpt('YYFIX', 43.0, 18.0)]
+            X.save(data, net_two)
+            n = nav()
+            out['twins'] = local('YYFIX')
+            try:
+                n.resolve('YYFIX')
+                out['twin resolve'] = 'resolved'
+            except Exception as ex:      # noqa: BLE001
+                out['twin resolve'] = getattr(ex, 'code', None) or ex.__class__.__name__
+            X.save(data, net)
+            req = view.to_request({'action': 'check', 'adep': 'EGLL', 'adest': 'LQXX', 'date': '2026-11-10T10:30', 'fl': 350, 'route': 'PTEEE UN700 YYAAA DCT YYFIX DCT YYBBB'})
+            res = PL.compute(req, data, radz, fra)
+            p = res['primary']
+            out['route'] = (p.get('status'), p.get('route'), [i['text'] for i in p.get('issues', []) if i['level'] == 'REVUE' and 'X-Plane' in i['text']],
+                            sorted({(x['id'], x.get('local')) for x in view.points_of(p) if x['id'] == 'YYFIX'}))
+        finally:
+            results_cache.ENABLED = True
+            E.Nav.XPLANE_MIN_OFFICIAL = floor
+            E.DATA_DIR = was_dir
+            _official.FACTS = None
+    c.eq(out['fix'], ([(45.5, 16.0, 'xplane')], [(44.5, 17.0, 'xplane')], [(45.0, 16.5, 'xplane')]), 'a fix, a VOR and an NDB that no leg uses are nodes of the engine, each marked local = xplane', what='points')
+    c.eq(out['official first'], ([(47.4, 14.0, None)], [(50.5, 4.0, None), (44.0, 15.0, 'xplane')]), 'an official node of the same name INSIDE the boxes of the zone wins (PTEEE: the X-Plane twin is not added); the same name outside the boxes (PTBBB, in another State) is a second position, the X-Plane one marked', what='official first')
+    c.eq((out['no official zone'], out['leg end']), ([], [(46.0, 15.0, 'xplane')]), 'a zone WITH an official network (xx) adds none of its points; the ends of the legs are written once, in the legs, and are nodes as before', what='zone')
+    c.eq(out['no boxes'], ([(50.5, 4.0, None)], [(47.4, 14.0, None)], [(45.5, 16.0, 'xplane')]), 'a file without boxes (before this lot): any official node of the same name wins (PTBBB too), the others are added', what='no boxes')
+    c.eq((len(out['twins']), out['twin resolve']), (2, 'point_ambiguous'), 'two X-Plane points of one name stay two positions and the existing rule refuses a name that nothing disambiguates: no new rule', what='twins')
+    c.eq(out['stats'] and out['stats'].get('points'), 4, 'the stats of the overlay count the nodes added (4: YYFIX, YYVOR, YYNDB and PTBBB; PTEEE, whose official twin is in the zone, is not)', what='stats')
+    c.ok(out['route'][0] is not None and any('point(s) (YYBBB, YYFIX)' in t and 'Réseau X-Plane (Navigraph), personnel' in t for t in out['route'][2]) and out['route'][3] == [('YYFIX', 'xplane')], str(out['route']), 'a route that carries the X-Plane point YYFIX says it in the SAME review as the legs (« Réseau X-Plane (Navigraph), personnel … point(s) (YYBBB, YYFIX) »: the points that the route carries outside the legs of the network), and the point carries the mark')

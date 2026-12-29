@@ -22,6 +22,7 @@ MAX_LINES = 3_000_000
 MAX_LINE = 65536
 MAX_PATH = 260
 MAX_EDGES = 400_000
+MAX_POINTS = 50_000      # les repères et VOR/NDB d'une zone qui ne sont pas l'extrémité d'un tronçon (29 déc. 2026) : au plus ceux-là, dans l'ordre des identifiants
 CYCLE = re.compile(r'data cycle (\d{4})\b', re.A)
 ROUTE = re.compile(r'[A-Z0-9]{1,7}\Z', re.A)
 IDENT = re.compile(r'[A-Z0-9]{1,7}\Z', re.A)
@@ -171,8 +172,8 @@ def parse_fixes(lines):
     return out
 
 
-def parse_navs(lines):
-    """{ (ident, région) : (lat, lon) } des VOR (3) et NDB (2) de earth_nav.dat : « code lat lon altitude fréquence portée déclinaison ident terrain région nom »."""
+def parse_navs(lines, kinds=None):
+    """{ (ident, région) : (lat, lon) } des VOR (3) et NDB (2) de earth_nav.dat : « code lat lon altitude fréquence portée déclinaison ident terrain région nom » ; `kinds` (un dict donné) reçoit { (ident, région) : 'VOR' | 'NDB' }."""
     out = {}
     for line in lines:
         f = line.split()
@@ -181,6 +182,8 @@ def parse_navs(lines):
         lat, lon = _num(f[1]), _num(f[2])
         if lat is not None and lon is not None and -90 <= lat <= 90 and -180 <= lon <= 180:
             out[(f[7], f[9])] = (lat, lon)
+            if kinds is not None:
+                kinds[(f[7], f[9])] = 'VOR' if f[0] == '3' else 'NDB'
     return out
 
 
@@ -224,7 +227,9 @@ def build(path, zones, boxes, partial=False):
     budget = [MAX_TOTAL]
     try:
         where = parse_fixes(_lines(files['earth_fix.dat'], budget))
-        where.update(parse_navs(_lines(files['earth_nav.dat'], budget)))
+        kinds = {}
+        navs = parse_navs(_lines(files['earth_nav.dat'], budget), kinds)
+        where.update(navs)
         ways = parse_airways(_lines(files['earth_awy.dat'], budget), where)
     except OverflowError:
         return None, 'too-big'
@@ -236,13 +241,11 @@ def build(path, zones, boxes, partial=False):
         mine = [w for w in ways if _inside((w['a']['lat'], w['a']['lon']), zb) or _inside((w['b']['lat'], w['b']['lon']), zb)]
         if not mine:
             continue
-        seen, points = set(), []
-        for w in mine:
-            for end in (w['a'], w['b']):
-                if end['id'] not in seen:
-                    seen.add(end['id'])
-                    points.append({'id': end['id'], 'type': 'ICAO', 'lat': end['lat'], 'lon': end['lon']})
-        out[zone] = {'points': points, 'airways': mine}
+        ends = {(end['id'], end['lat'], end['lon']) for w in mine for end in (w['a'], w['b'])}      # the ends of the legs are nodes through the legs: written once, there
+        zw, zs, ze, zn = min(x[0] for x in zb), min(x[1] for x in zb), max(x[2] for x in zb), max(x[3] for x in zb)      # the frame of all the boxes: a cheap test before the exact one (the file holds the fixes of the world)
+        extra = sorted(((ident, lat, lon, kinds.get((ident, region), 'FIX')) for (ident, region), (lat, lon) in where.items() if zs <= lat <= zn and zw <= lon <= ze and (ident, lat, lon) not in ends and _inside((lat, lon), zb)))
+        points = [{'id': ident, 'type': kind, 'lat': lat, 'lon': lon} for ident, lat, lon, kind in extra[:MAX_POINTS]]      # the fixes and VOR/NDB of the zone that no leg uses: resolvable names (the ergonomist, 29 Dec 2026)
+        out[zone] = {'points': points, 'airways': mine, 'boxes': [list(x) for x in zb]}
         counts[zone] = {'points': len(points), 'airways': len(mine)}
     if not out and not partial:
         return None, 'nothing'

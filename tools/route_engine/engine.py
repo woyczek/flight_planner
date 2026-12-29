@@ -286,7 +286,7 @@ class Nav:
                 if isinstance(part,dict) and isinstance(part.get('airways'),list):xplane_fill.fill_zone(self,zone,part['airways'])      # SOG-0748 : aux tronçons OFFICIELS, le sens et les limites qui leur manquent (égalité stricte, jamais d'écrasement, marqués) ; AUCUN tronçon ajouté ici
             have={(frozenset((self.nodes[e['a']]['id'],self.nodes[e['b']]['id'])),e['route']) for e in self.edges}
             cycle=net.get('cycle') if isinstance(net.get('cycle'),str) and re.fullmatch(r'\d{4}',net.get('cycle')) else None
-            used=[];total=0
+            used=[];total=0;npts=0
             for zone,part in sorted(net['zones'].items()):
                 if zone in official or not isinstance(part,dict) or not isinstance(part.get('airways'),list):continue
                 count=0
@@ -307,10 +307,28 @@ class Nav:
                     self.edges.append(dict(a=a,b=b,route=w['route'],lower=lo,upper=up,dir=w.get('dir') if w.get('dir') in ('F','B','FB') else None,nm=nm(self.nodes[a],self.nodes[b]),zone=zone,src='xplane',source_cycle=None))      # le cycle d'X-Plane (« 2610 ») n'est pas une date ISO : il est dit dans `nav.xplane`
                 if not count and frozen.get(zone):official_net.restore(self,zone,frozen[zone])      # SOG-0738 : un repli vide ou sans arête valide : le jeu figé resert
                 if count:
+                    npts+=self._xplane_points(zone,part)      # 29 déc. 2026 (l'ergonome) : les repères et VOR/NDB de la zone qu'aucun tronçon n'utilise : des noms que la route peut porter
                     used.append(zone);total+=count
                     self.coverage.append(dict(zone=zone,cycle=None,segments=count,dataset_cycles={},sources=['xplane']))
-            if used:self.xplane=dict(cycle=cycle,zones=used,segments=total)
+            if used:self.xplane=dict(cycle=cycle,zones=used,segments=total,points=npts)
         except BaseException:official_net.rollback(self,frozen);raise      # SOG-0738 (Sécurisation) : une erreur entre le retrait du jeu figé et le retour : il est remis, jamais perdu jusqu'au redémarrage
+
+    XPLANE_MAX_POINTS=50000      # les points sans tronçon d'une zone du repli X-Plane lus au plus (la borne de tools/xplane_net.MAX_POINTS)
+
+    def _xplane_points(self,zone,part):
+        """29 déc. 2026 (l'ergonome) : les points du réseau X-Plane d'une zone SANS réseau officiel qu'aucun tronçon n'utilise (repères en route, VOR, NDB : `part['points']`) deviennent des nœuds RÉSOLUBLES, marqués `local: 'xplane'` comme les extrémités de tronçons. Un nœud OFFICIEL de même nom dans les cadres de la zone (`part['boxes']` ; un fichier sans cadres : n'importe où) passe TOUJOURS devant : le point X-Plane n'est alors pas ajouté. Deux points X-Plane de même nom : la règle existante de résolution (connectivité, sinon refus nommé), aucune règle neuve. Rend le nombre de nœuds ajoutés."""
+        pts=part.get('points')
+        if not isinstance(pts,list):return 0
+        boxes=[x for x in part.get('boxes') or [] if isinstance(x,list) and len(x)==4 and all(isinstance(v,(int,float)) for v in x)] if isinstance(part.get('boxes'),list) else []
+        inside=(lambda n:any(w<=n['lon']<=e and s<=n['lat']<=nn for w,s,e,nn in boxes)) if boxes else (lambda n:True)
+        added=0
+        for q in pts[:self.XPLANE_MAX_POINTS]:
+            if not isinstance(q,dict) or not isinstance(q.get('id'),str) or not q['id'].strip() or not self.valid(q):continue
+            ident=q['id'].strip().upper()
+            if any(self.nodes[k].get('local')!='xplane' and inside(self.nodes[k]) for k in self.ids.get(ident,[])):continue      # l'officiel d'abord
+            before=len(self.nodes);key=self.add(dict(id=ident,lat=q['lat'],lon=q['lon']))
+            if len(self.nodes)>before:self.nodes[key]['local']='xplane';added+=1
+        return added
 
     def sharp_turn(self,previous,u,v,incoming,e):
         """SOG-0501 : vrai si la route `previous` → `u` → `v` vire à `u` de plus de TURN_MAX_DEG ; faux pour un raccord, une porte, un point sans position (nœud FRA ou de procédure) ; mémorisé par triplet."""
@@ -1233,9 +1251,13 @@ def assess(request,_nav=None,_rad=None,_path=None):
     for l in legs:   # SOG-0263 : le raccord du réseau à la track (entrée) ou de la track au réseau (sortie) est un DCT de simulation, dit « revue »
         if l.get('nat_link'):issue('REVUE',f'Raccord NAT ({"entrée" if l["nat_link"]=="entry" else "sortie"}) : DCT de {l["nm"]:.0f} NM {l["start"]["id"]}–{l["end"]["id"]}, simulation (aucune route lue).')
     xp=[l for l in legs if l.get('src')=='xplane']      # SOG-0474 suite : des tronçons du réseau de repli X-Plane (personnel, non officiel) : dits, avec le cycle
-    if xp:
+    xp_ids={x['id'] for l in xp for x in (l['start'],l['end'])}
+    xp_points=sorted({x['id'] for l in legs for x in (l['start'],l['end']) if x.get('local')=='xplane'}-xp_ids)      # 29 déc. 2026 : les POINTS du réseau X-Plane que la route porte hors de ses tronçons (un repère, un VOR, un NDB) : dits par le même mot
+    if xp or xp_points:
         names=sorted({l['via'] for l in xp if l['via']!='DCT'})[:8]
-        issue('REVUE',f"Réseau X-Plane (Navigraph), personnel, cycle {(getattr(nav,'xplane',None) or {}).get('cycle') or '?'} : {len(xp)} tronçon(s) ({', '.join(names)}) d'un État sans réseau officiel — non officiel, à vérifier.")
+        said=[f"{len(xp)} tronçon(s) ({', '.join(names)})"] if xp else []
+        if xp_points:said.append(f"{len(xp_points)} point(s) ({', '.join(xp_points[:8])})")
+        issue('REVUE',f"Réseau X-Plane (Navigraph), personnel, cycle {(getattr(nav,'xplane',None) or {}).get('cycle') or '?'} : {' et '.join(said)} d'un État sans réseau officiel — non officiel, à vérifier.")
     for l in legs:      # SOG-0476 : la base n'a pas de liaison entre deux parties du réseau : un direct, dit avec ses deux bouts et sa longueur
         if l.get('no_network')=='gap':
             from_id,to_id,km=l['start']['id'],l['end']['id'],l['nm']
