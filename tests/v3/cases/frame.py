@@ -28309,10 +28309,21 @@ def k3372(c):
     held = "document.querySelector('[data-card=\"sync\"] [data-sync-stopped]')"
     # ---- the note, once, in the words of the ergonomist
     open_card()
-    c.until("!!document.querySelector('#fNotes .f-note')", timeout=20000, what='the note of the stopped send')
-    c.eq([notes(), c.attr('#fNotes .f-note', 'data-kind')], [[row('line')], 'warn'], 'the stopped send is said in the sentence of the ergonomist, a warning, never the text of the launcher', what='note')
-    # ---- the card: the status line and the button, on this workstation
+    # ---- the card: the status line and the button, on this workstation; the note does NOT say it again on this screen (« pas deux fois la même phrase sur le même écran »)
     c.until(f"!{held}.hidden", timeout=15000, what='the status line')
+    c.wait(1200)
+    c.eq(notes(), [], 'the card already says the stopped send: no floating note repeats the same sentence on the same screen', what='no note on the card')
+    # on another screen the note is the only voice: it says the sentence of the ergonomist, a warning, never the text of the launcher (once per session)
+    c.js("location.hash = '#home'")
+    c.wait(500)
+    seen['sync_answer'] = None
+    c.js("window.FrameData.sync({ reason: 'background' })")
+    c.until("!!document.querySelector('#fNotes .f-note')", timeout=20000, what='the note of the stopped send, away from the card')
+    c.eq([notes(), c.attr('#fNotes .f-note', 'data-kind')], [[row('line')], 'warn'], 'away from the card the stopped send is said in the sentence of the ergonomist, a warning, never the text of the launcher', what='note away')
+    c.js("location.hash = '#settings?card=sync'")
+    c.until(f"(() => {{ const e = {held}; return !!e && !e.hidden }})()", timeout=15000, what='the status line, back on the card')
+    c.wait(800)
+    c.eq(notes(), [], 'back on the card the note is gone: the card says the same sentence', what='note gone')
     c.eq([norm(c.text('[data-card="sync"] [data-sync-stopped-line]')), norm(c.text('[data-card="sync"] [data-act="syncUnsent"]'))], [row('line'), row('button')], 'the card says the stopped send and offers the button, in the words of the ergonomist', what='card')
     dd = norm(c.js("[...document.querySelectorAll('[data-card=\"sync\"] dl[data-sync] dd')].map(d => d.textContent).join(' | ')"))
     unknown = norm(tx('frame/settings/sync_summary.js', 'other', lang, after='exchCause: {'))
@@ -28323,7 +28334,10 @@ def k3372(c):
     c.until("!!document.querySelector('.f-modal [role=dialog] [data-ok]')", timeout=15000, what='the box of confirmation')
     paras = [norm(p) for p in c.js("[...document.querySelectorAll('.f-modal [role=dialog] > p')].map(p => p.textContent)")]
     names = norm(c.js("() => window.FrameJobsView.zoneWords(['fr', 'gb'], SogFrame.t)"))
-    c.eq(paras, [row('ask')] + ([names] if names else []), 'the box: the sentence of the ergonomist, then the zones on a line of their own, as the screen writes them', what='box')
+    label = norm(c.js("() => window.FrameGuardWords.ask(SogFrame.t, 'ZZ')[1]"))
+    c.eq(paras, [row('ask')] + ([norm(row('zones').replace('{z}', names))] if names else []), 'the box: the sentence of the ergonomist, then the zones on a line of their own, with their label (« Pays concernés : France, Royaume-Uni »), as the screen writes them', what='box')
+    c.eq(label, norm(row('zones').replace('{z}', 'ZZ')), 'the label of the line of the zones, in the words of the ergonomist', what='label')
+    c.eq(norm(c.text('.f-modal [role=dialog] [data-ok]')), row('ok'), 'the button of the box says what it does (« Retirer »), not « OK » under a sentence in the present', what='ok label')
     c.ok(row('ask').endswith(norm(['L’ancien état est gardé sur ce poste, il n’est jamais envoyé.', 'The previous state is kept on this computer; it is never sent.', 'Der vorherige Stand bleibt auf diesem Rechner gespeichert und wird nie gesendet.', 'El estado anterior se conserva en este equipo; nunca se envía.'][i])), row('ask'), 'the last sentence is the one that says the previous state stays here and is never sent')
     c.eq(seen['post'], [], 'nothing is removed before the pilot says yes (the plan is a read)', what='no post yet')
     c.shot(f'K3372_{c.width}_{c.lang}_boite.png')

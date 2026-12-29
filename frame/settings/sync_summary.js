@@ -620,6 +620,10 @@
           act = view.querySelector('[data-act="syncUnsent"]');
         if (line.textContent !== gw.line(t)) line.textContent = gw.line(t);
         if (act.textContent !== gw.button(t)) act.textContent = gw.button(t);
+        const nk = gw.noteKey(s.guardPass);
+        if (gw.said.delete(nk)) window.SogFrame?.dismissNote?.(
+          nk
+        ); // la carte dit la phrase : la note qui la redisait (arrivée avant que la carte se dessine) s'en va, et sera redite ailleurs
       }
       if (heldBox.hidden !== !shown) heldBox.hidden = !shown;
     }

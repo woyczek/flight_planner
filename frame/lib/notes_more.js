@@ -156,7 +156,14 @@
   };
   /** La pastille « +n » de la pile `box` pour la file `queue` (frame/app.js la repeint à chaque changement) ; sur un téléphone debout elle ne s'affiche que si une note à action est autour. */
   const paintFor = (box, queue, t) => paint(box, queue.length, t, actionAround(box, queue));
+  /** La même phrase est-elle DÉJÀ écrite à l'écran, dans un élément visible que `selector` désigne ? Une note qui la redirait (`o.unlessOnScreen` de notify) ne s'affiche pas : la règle est « pas deux fois la même phrase sur le même écran » ; une note dont la phrase n'est écrite nulle part (la carte ne dit rien) reste. */
+  const onScreen = (selector, text) => {
+    const el = typeof selector === 'string' ? document.querySelector(selector) : null,
+      same = s => String(s ?? '').replace(/[\s\u202f\u00a0]+/g, ' ').trim();
+    return !!el && !el.closest('[hidden]') && same(el.textContent) === same(text);
+  };
   window.FrameNotesMore = Object.freeze({
+    onScreen,
     arrive,
     paintFor,
     paint,

@@ -961,6 +961,8 @@
       }
       kind = 'info';
     }
+    if (o.unlessOnScreen && window.FrameNotesMore?.onScreen(o.unlessOnScreen, text))
+      return false; // pas dite : notify rend false ; déjà écrite à l'écran : pas deux fois la même phrase sur le même écran
     // une note par clé (par défaut : sa sorte et son texte) : la même note remplace celle qui est affichée (ou celle qui attend) au lieu de s'empiler
     const key = o.key || `${kind}|${text}`;
     for (const old of $('fNotes').querySelectorAll('.f-note'))
@@ -3149,8 +3151,6 @@
     JP,
     tokenExp: () => TOKEN_EXP
   }); // la bande sous l'en-tête : frame/lib/limit_band.js
-  const guardSaid =
-    new Set(); // les notes de la garde déjà dites dans cette session (frame/lib/guard_words.js : la clé porte le code et les zones)
   let rewrittenSaid = false,
     limitTick = 0,
     syncCountdown = 0;
@@ -5230,10 +5230,7 @@
     FD.onStatus(s => {
       paintSync(s);
       // la garde de publication (A1d) : ce qui reste sur le poste, ou ce qui ne part pas, dit à tout passage, de fond compris, une fois par session et par ensemble de zones
-      if (s.guardPass) FrameGuardWords.noteOf(s.guardPass, t, !!launcherHere?.lan, ROOT).then(gn => gn && !guardSaid.has(gn.key) &&
-        guardSaid.add(gn.key) && notify(gn.text, gn.kind, {
-          key: gn.key
-        }));
+      if (s.guardPass) FrameGuardWords.say(s.guardPass, t, !!launcherHere?.lan, ROOT, notify);
       // un seul utilisateur : la file devient le cache aussitôt (rien à envoyer)
       if (s.transport === 'local' && s.pending && !s.syncing) FD.sync({
         reason: 'local'
@@ -5561,6 +5558,7 @@
     APP,
     t,
     notify,
+    dismissNote,
     launcherParts: () => [launcherJobs, () => `${launcherHere?.host}|${identity.trigram}`, launcherRequest, () => identity.trigram || '', launcherState],
     repaint: () => FD.status().then(paintSync).catch(() => {}),
     reportProblem: seed => reportProblem(

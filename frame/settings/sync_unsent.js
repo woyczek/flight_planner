@@ -15,7 +15,17 @@
     await FD.askState?.().catch(() => null);
   }
   /** Le plan, la question, le retrait : une seule fois par geste. Un plan périmé (`stale`) est relu et redemandé une fois ; un refus du lanceur se dit par la phrase des fautes du lanceur, jamais par son texte. */
+  let running = false; // un geste à la fois : un second toucher pendant la lecture du plan ou la boîte n’ouvre pas une seconde boîte
   async function run(env, again) {
+    if (running) return;
+    running = true;
+    try {
+      await go(env, again);
+    } finally {
+      running = false;
+    }
+  }
+  async function go(env, again) {
     const {
       c,
       t,
@@ -40,7 +50,9 @@
         return again?.();
       }
       const zones = (window.FrameJobsView?.zoneWords?.(GW.zonesOf(plan.zones), t) || '').trim();
-      if (!await c.ask(GW.ask(t, zones))) return;
+      if (!await c.ask(GW.ask(t, zones), {
+          ok: GW.ok(t)
+        })) return;
       const r = await setup('sync-unsent', {
         confirm: String(plan.fingerprint || ''),
         author: tri
