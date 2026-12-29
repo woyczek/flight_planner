@@ -17486,7 +17486,7 @@ _D414_SHEET = {'id': 'C30J', 'name': 'C-130J', 'icao': 'C30J', 'unit': 'kg', 'us
                'climb': {'iasKt': 200, 'rateFpm': 1500}}
 
 
-def _d414_docs(f):
+def _d414_docs(f, ads=('LFRS', 'LFML')):
     """The flight f, the sheet of the chain and an invented base: the zone « fr » over 43 to 49 N, -2 to 6 E, its declination 1.5° E in every
     cell (the grid D415 uses)."""
     def kind(k, data):
@@ -17498,17 +17498,19 @@ def _d414_docs(f):
                        # the flight's aerodromes at its positions: without them, AeroDB c37c9d4dde / 7ef22d48c4 (21 Dec 2026): a code the base lacks is answered by the shipped list, at its REAL position,
                        # which Fuel writes in the flight (the bearings of the plan move by a degree, D414)
                        kind('aerodromes', [{'icao': p['id'], 'name': p['id'] + ' TEST', 'lat': p['lat'], 'lon': p['lon'], 'elev': 100}
-                                           for p in f['route']['points'] if p['id'] in ('LFRS', 'LFML')]),
+                                           for p in f['route']['points'] if p['id'] in ads]),
                        kind('meta', {}), kind('airspaces', []), kind('magvar', [{'lat': y, 'lon': x, 'magVar': 1.5} for y in range(43, 50) for x in range(-2, 7)])]
 
 
-def _d414_chain(c):
+def _d414_chain(c, route=None, ads=('LFRS', 'LFML')):
     """The real chain (the ergonomist's condition of 14 Dec 2026: a file read by another module has its case): Fuel computes the quote of
     flight() (FL270, a wind of 300°/40 kt for the flight, the C-130J above) and writes its navigation plan in the flight (modules/fuel/nav_plan.js,
     quote.nav), the declination of the base read; returns the flight as Fuel wrote it."""
     f = flight(wind={'dirDeg': 300, 'speedKt': 40}, aircraft={'type': 'C30J', 'registration': 'F-RAJA', 'sheetId': 'C30J'})
     f.pop('profile', None)
-    c.open('fuel', docs=_d414_docs(f), flight=False)
+    if route:   # another route (K3333: the invented LFXC → LFXD of new cases)
+        f['route'] = route
+    c.open('fuel', docs=_d414_docs(f, ads), flight=False)
     c.until("!!document.querySelector('[data-module=fuel] .fu-result .f-tiles b')", timeout=15000, what='Fuel computes the quote')
     return c.until_doc(PATH, lambda x: bool(((x.get('quote') or {}).get('nav') or {}).get('rows')) and bool(x['quote']['nav'].get('magKnown')),
                        'Fuel writes the navigation plan in the flight, with the declination of the base', timeout=20000)
@@ -17693,21 +17695,26 @@ def d414(c):
 
 
 _K3333_MORA = """(lat, lon) => lat > 45.5 ? 2500 : lat > 44 ? 8350 : null"""   # invented cells: north 2 500 ft, middle 8 350 ft, south not in the base
+# the invented LFXC → LFXD of new cases, by two invented points: north, middle and south cells on its way
+_K3333_ROUTE = {'text': 'LFXC XLEGA XLEGB LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'altn': '',
+                'points': [{'id': 'LFXC', 'lat': 47.10, 'lon': -1.60}, {'id': 'XLEGA', 'lat': 46.60, 'lon': -1.20},
+                           {'id': 'XLEGB', 'lat': 44.90, 'lon': 2.40}, {'id': 'LFXD', 'lat': 43.45, 'lon': 5.20}], 'distanceNm': 366, 'trackDeg': 125}
 
 
 @case('K3333', 'The navigation plan of the Map has the column « MORA ft » of the brief, last, with the SAME reading (routeLegsMoraFt and navMora of '
       'modules/fuel/auto_limits.js, the functions of the brief): each row its leg, « ≥ » when a cell of the leg is not read, « — » when nothing is; at 390 the '
       'line under the row says « MORA … ft »', 'D', tags=('maps', 'fuel'), designs=('standard',), screens=True, night=False,
       rule='The ergonomist, 29 Dec 2026 (night queue, item 1): « Le plan de navigation de la Carte prend la colonne « MORA ft » du brief, avec la MÊME lecture '
-           '(routeMoraFt, la même fonction que Carburant, jamais une seconde), « ≥ » quand la lecture est partielle ». Invented MORA cells (north 2 500, middle '
+           '(routeMoraFt, la même fonction que Carburant, jamais une seconde), « ≥ » quand la lecture est partielle ». Invented LFXC → LFXD by two invented points, invented MORA cells (north 2 500, middle '
            '8 350, south absent); the values are those the brief\'s own function gives for the same plan')
 def k3333(c):
-    f = _d414_chain(c)
-    c.open('maps', docs=_d414_docs(f), flight=False)
+    f = _d414_chain(c, _K3333_ROUTE, ('LFXC', 'LFXD'))
+    c.open('maps', docs=_d414_docs(f, ('LFXC', 'LFXD')), flight=False)
     c.ready('maps', sheet=True)
     c.page.add_style_tag(content='#fNotes{display:none!important}')
     c.js(_STATE_JS)
     c.until("() => !!window.__mp.S?.route?.flight?.quote?.nav", timeout=8000, what='the Map holds the flight Fuel wrote')
+    c.eq(c.js("() => window.__mp.S.route.flight.route.dep + ' ' + window.__mp.S.route.flight.route.arr"), 'LFXC LFXD', 'the invented flight', what='route')
     c.js("""() => { const S = window.__mp.S, a = S.ctx.aerodb, mora = %s; window.__mora = 0;
       S.ctx = { ...S.ctx, aerodb: new Proxy(a, { get: (t, k) => k === 'mora' ? (lat, lon) => (window.__mora++, mora(lat, lon)) : typeof t[k] === 'function' ? t[k].bind(t) : t[k] }) };
       S.navMora = null; return true }""" % _K3333_MORA)
