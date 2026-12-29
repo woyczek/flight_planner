@@ -3799,66 +3799,20 @@
   });
   let current = null, // { id, mod }
     navSeq = 0; // jeton de navigation : le dernier changement d'adresse gagne
-  // SOG-0458 — la sortie gardée : un module dit « j'ai des changements non enregistrés » (ctx.unsaved) ; le cadre pose SA question avant de le
-  // démonter (menu, « Retour », précédent du navigateur : tout passe par route()), et le navigateur avertit à la fermeture de l'onglet.
-  // Rien n'est demandé quand rien n'a changé ; la déclaration tombe avec le démontage du module (life), il n'y a rien à désarmer.
-  const unsavedBy =
-    new Map(); // clé du module (id, ou id#pane) → { fn: () => booléen }
-  let leaving = false, // la question de sortie est posée : une autre adresse arrivée entre-temps n'en pose pas une seconde
-    cameFrom = null, // l'entrée de l'historique que le dernier changement d'adresse a quittée (API Navigation, quand le navigateur l'a)
-    restoring =
-    null; // l'adresse que le cadre vient de remettre en traversant l'historique : le hashchange qui suit n'est pas une navigation
-  /** Vrai quand un module dit avoir des changements non enregistrés (la fonction qu'il a déclarée répond vrai). Une fonction qui jette compte pour « non modifié ». */
-  const unsavedEntry = (forLeave = false) => {
-    for (const [key, u] of unsavedBy) {
-      // SOG-0874 : une page GARDÉE (suspendue, en mémoire) ne perd rien en quittant : la question de sortie ne la concerne pas (la fermeture de l'onglet, elle, la concerne)
-      if (forLeave && (keptPages.has(key) || current?.keep && current.ready && key === current.id)) continue;
-      try {
-        if (u.fn()) return u;
-      } catch (e) {
-        console.warn('ctx.unsaved:', e);
-      }
-    }
-    return null;
-  };
-  const unsavedNow = (forLeave = false) => !!unsavedEntry(forLeave);
-  /** Pose la question de sortie. Oui : l'adresse demandée est rejouée sans question. Non : l'adresse d'avant est remise, sans rien démonter — en
-   *  traversant l'historique jusqu'à l'entrée quittée (API Navigation : « précédent » refusé rend l'entrée, la pile ne change pas, un second
-   *  « précédent » repose la question) ; sans cette API, par replaceState (l'entrée où le navigateur était allé est réécrite). */
-  /** La question de sortie, les mots du cadre (SOG-0458) : vraie si l'utilisateur quitte ; aussi donnée aux modules (ctx.askLeave) pour que leur propre « Annuler » dise les mêmes. */
-  const leaveQuestion = () => ask(t(T.leave.ask), {
-    ok: t(T.leave.ok),
-    cancel: t(T.leave.stay)
+  // SOG-0458 — la sortie gardée (frame/lib/exit_guard.js) : un module dit « j'ai des changements non enregistrés » (ctx.unsaved) ; le cadre pose SA question avant de le démonter (menu,
+  // « Retour », précédent du navigateur : tout passe par route()). La classe ne lance pas la navigation : ask() rend vrai quand l'utilisateur quitte, et c'est ici qu'elle rejoue l'adresse.
+  const guard = new FrameExitGuard({
+    ask: (...a) => ask(...a),
+    t,
+    T,
+    kept: key => keptPages.has(key),
+    current: () => current
   });
+  const unsavedNow = (forLeave = false) => guard.now(forLeave);
+  /** La question de sortie, les mots du cadre (vraie si l'utilisateur quitte ; aussi donnée aux modules : ctx.askLeave). */
+  const leaveQuestion = () => guard.question();
   async function askLeave() {
-    if (leaving) return;
-    leaving = true;
-    let yes = false;
-    try {
-      yes = await leaveQuestion();
-    } finally {
-      leaving = false;
-    }
-    if (yes) return route(null, true);
-    const nav = window.navigation,
-      from = cameFrom;
-    if (!from?.url) return;
-    const back = new URL(from.url).hash;
-    if (back === location.hash) return;
-    restoring = back; // le hashchange de la traversée n'est pas une navigation : route() le laisse passer
-    if (nav?.traverseTo && nav.currentEntry && from.key !== nav.currentEntry.key) {
-      try {
-        nav.traverseTo(from.key).finished.catch(() => {
-          restoring = null;
-          history.replaceState(history.state, '', back);
-        });
-        return;
-      } catch {
-        /* l'entrée n'existe plus : le repli ci-dessous */
-      }
-    }
-    restoring = null;
-    history.replaceState(history.state, '', back);
+    if (await guard.ask()) return route(null, true);
   }
   // ---------------------------------------------------------------- pages gardées (SOG-0874, cause 4 ; frame/INTEGRATION.md § 6.2)
   // Un module qui le déclare (meta.keepAlive: true, et exporte suspend() et resume()) n'est pas démonté quand on le quitte : sa page est SUSPENDUE (retirée de la vue, gardée en mémoire,
@@ -3868,7 +3822,7 @@
   const keptPages = new FrameKeptPages({ // frame/lib/kept_pages.js : la mémoire des pages gardées, ce que le cadre lui donne
     max: matchMedia('(max-width: 760px)').matches ? 2 : 3,
     mountSig: () => mountSig(),
-    forget: key => unsavedBy.delete(key),
+    forget: key => guard.forget(key),
     dropLayer: el => {
       dropOverlays(el);
       overlays.forEach(o => o.root === el && o.dispose()); // la couche d'un module fixe gardé (sa racine, pas son hôte)
@@ -3922,11 +3876,7 @@
    *  navigation à la fois : chaque appel prend un jeton, et une reprise après un await dont le jeton n'est plus le dernier
    *  abandonne sans rien écrire (la vue est déjà vidée par la navigation suivante, qui a démonté le module en cours de montage). */
   async function route(ev, leaveOk = false) {
-    if (restoring !== null) { // SOG-0458 : le cadre vient de remettre l'adresse d'avant (refus de quitter) : rien à router
-      const was = restoring;
-      restoring = null;
-      if (location.hash === was) return;
-    }
+    if (guard.settled()) return; // SOG-0458 : le cadre vient de remettre l'adresse d'avant (refus de quitter) : rien à router
     const first = !routed;
     routed = true;
     routeLog.push({
@@ -4086,7 +4036,7 @@
     importModule,
     mountSig: () => mountSig(),
     kept: keptPages,
-    forget: key => unsavedBy.delete(key),
+    forget: key => guard.forget(key),
     dropOverlays,
     own,
     toggle: () => togglePane()
@@ -4393,17 +4343,7 @@
       // SOG-0458 : ctx.unsaved(() => booléen) — la fonction que le cadre interroge au moment de quitter (changement d'écran, « Retour », fermeture de l'onglet) ;
       // vrai : le cadre pose sa question avant de démonter le module et le navigateur avertit à la fermeture de l'onglet ; ctx.unsaved(null) retire la déclaration
       askLeave: leaveQuestion, // la question de sortie du cadre (vraie : on quitte), pour le « Annuler » d'un module : les mêmes mots que le menu
-      unsaved: fn => {
-        const key = entry.id + (inPane ? '#pane' : '');
-        if (typeof fn !== 'function') return void unsavedBy.delete(key);
-        const mine = {
-          fn
-        };
-        unsavedBy.set(key, mine);
-        life?.addEventListener('abort', () => unsavedBy.get(key) === mine && unsavedBy.delete(key), {
-          once: true
-        });
-      },
+      unsaved: fn => guard.declare(entry.id + (inPane ? '#pane' : ''), fn, life),
       // ctx.consume(clés) : les valeurs de ces clés de ctx.query, retirées de l'adresse en une seule écriture (replaceState, sans remonter le module) ; with, from et
       // pane restent au cadre ; dans un volet, l'adresse n'est pas la sienne : rien n'est réécrit (INTEGRATION § 6.1)
       consume: (...keys) => consumeQuery(entry.id, query, keys.flat(), inPane),
@@ -5582,7 +5522,7 @@
     setInterval(checkAsk, 60e3);
     window.addEventListener('hashchange', route);
     window.navigation?.addEventListener('currententrychange', e => {
-      cameFrom = e.from; // SOG-0458 : l'entrée quittée, pour la remettre si l'utilisateur refuse de quitter
+      guard.cameFrom = e.from; // SOG-0458 : l'entrée quittée, pour la remettre si l'utilisateur refuse de quitter
     });
     // SOG-0458 : fermer l'onglet, recharger ou quitter la page avec des changements non enregistrés : l'avertissement du navigateur (son texte, pas le nôtre)
     window.addEventListener('beforeunload', e => {
