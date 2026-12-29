@@ -453,6 +453,11 @@ const toFuelBtn = () => S.ctx.layout?.with === 'fuel' ? '' : ` <button type="but
  *  manques sont dits une fois par notification et restent dans les notes ; écrits seulement s'ils changent. */
 export async function status() {
   if (!S) return;
+  // a write never goes back in time (K2869): a call still waiting on the base (baseAbsent, state) when a newer call has already written does not write its
+  // older card over the newer one (« Aucun vol prévu » over « Position de LFXC inconnue ») ; with nothing newer written, it writes (no call starves another)
+  const me = S,
+    gen = S.statusGen = (S.statusGen || 0) + 1,
+    stale = () => S !== me || gen < (S.statusWritten || 0);
   const empty = [],
     warn = [];
   if (S.missionError) empty.push(`<p>${esc(S.missionError)}</p>`);
@@ -463,7 +468,7 @@ export async function status() {
     }))}</p>`);
     const cyc = S.mapDef?.cycle,
       now = cyc ? (await S.ctx.aerodb?.status().catch(() => null))?.cycle : null;
-    if (!S) return;
+    if (stale()) return;
     if (cyc && now && cyc !== now) warn.push(`<p class="f-muted">${esc(tt(TX.cycleDiff, {
       a: cyc,
       b: now
@@ -484,7 +489,7 @@ export async function status() {
         ab = await Promise.resolve(S.ctx.aerodb.baseAbsent({
           home: typeof id?.home === 'string' ? id.home : ''
         })).catch(() => null);
-        if (!S) return;
+        if (stale()) return;
       }
       S.baseAb = ab && ab.state !== 'stale' ? ab : null;
       // la ligne 1 écrite APRÈS la réponse : son bouton suit la vue double de cet instant (une écriture plus ancienne, finie plus tard, ne le remet pas, K2718)
@@ -502,14 +507,14 @@ export async function status() {
     const a = S.ctx.aerodb,
       read = a.status().catch(() => null), // lance la lecture de la liste publiée (attendue plus bas)
       was = await a.state?.().catch(() => null);
-    if (!S) return;
+    if (stale()) return;
     if (was?.state === 'loading') { // lecture en cours : dite tout de suite, la note change à la fin
       S.warnHtml = [...warn, loadingLine(was)].join('');
       writeNotes();
     }
     const st = await read,
       now = await a.state?.().catch(() => null);
-    if (!S) return;
+    if (stale()) return;
     S.baseAb = null; // redit plus bas si la base est toujours absente
     const rs = a.readStatus?.();
     if (rs?.pending > 0) { // une lecture lente ou tenue : dite, et redite toutes les 2 s tant qu'elle dure (le compte à rebours)
@@ -535,7 +540,7 @@ export async function status() {
           ab = await Promise.resolve(a.baseAbsent?.({
             home: typeof id?.home === 'string' ? id.home : ''
           })).catch(() => null);
-        if (!S) return;
+        if (stale()) return;
         S.baseAb = ab && ab.state !== 'stale' ? ab : null;
         if (S.baseAb) {
           warn.push('<div data-nobase-slot></div>');
@@ -576,9 +581,11 @@ export async function status() {
     const ba = await Promise.resolve(S.ctx.aerodb?.baseAbsent?.({
       home: ''
     })).catch(() => null);
-    if (!S) return;
+    if (stale()) return;
     soft.push(`<p>${esc(tt(TX.direct))}${ba?.state === 'online' ? '' : ` <button type="button" class="f-btn" data-go="fuel?focus=route">${esc(tt(TX.directGo))}</button>`}</p>`);
   }
+  if (gen < (S.statusWritten || 0)) return;
+  S.statusWritten = gen;
   S.baseNote = baseNote;
   baseNote(); // la note flottante de la base absente : dite, ou retirée
   const html = empty.join('');
