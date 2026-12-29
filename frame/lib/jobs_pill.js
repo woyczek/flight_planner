@@ -205,6 +205,11 @@
     }
     running.clear();
     for (const [id, r] of now) running.set(id, r);
+    // un travail du MÊME NOM repart (« Réessayer ») : l'échec d'avant n'a plus d'objet, la bande dit celui qui tourne ; s'il échoue à son tour, `finished` pose le nouvel échec, et il se montre
+    if (fail && [...now.values()].some(r => r.name === fail.name)) {
+      fail = null;
+      save();
+    }
     const first = jobs[0];
     if (first && first.tries > 0) {
       if (!again || again.id !== first.id) again = {

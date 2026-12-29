@@ -21785,9 +21785,9 @@ def k1753(c):
     st['list']['place'] = None
     says(w['fail'], 'the pill says the job failed and offers the detail')
     c.eq(see()['state'], 'workfail', 'the pill is orange', what='orange')
-    st['list']['place'] = job(id='j9')
+    st['list']['place'] = job(id='j9', set='ground', verb='fetch', args={'icao': 'LFRS'}, done=0, total=0, step='')   # a job of ANOTHER name (the same name starts again: K3350, the failure is gone)
     c.wait(2600)
-    says(w['fail'], 'a failure comes before a job that runs: the pill stays on the failure (the order: conflict, failure, running, synchronisation)')
+    says(w['fail'], 'a failure comes before a job of another name that runs: the pill stays on the failure (the order: conflict, failure, running, synchronisation)')
     c.shot(f'K1753_{c.width}_{lang}_echec.png')
     c.js("() => { const b = document.getElementById('fSync'); (b.getClientRects().length ? b : document.getElementById('fLimit')).click() }")
     c.until("!!document.querySelector('[data-card=\"status\"] li[data-k=\"jobs\"] .f-job-warn')", timeout=15000, what='the failure line in the State card')
@@ -26200,6 +26200,61 @@ def k3349(c):
     c.until("[...document.querySelectorAll('.f-note')].some(n => n.textContent.includes('Xbland') && n.textContent.includes('échec'))", timeout=4000, what='the failure of the second country is said')
     fail = [n for n in clean() if 'Xbland' in n]
     c.eq([len(building('Xbland')), len(fail), 'Réessayer' in fail[0] if fail else None, 'échec' in fail[0] if fail else None], [0, 1, True, True], 'the note « are downloading » is gone, ONE note of failure takes its place, with « Retry »', what='failure instead')
+    c.check_errors()
+
+
+@case('K3350', 'The strip of the jobs (the pill; on a phone the band under the header) says the job that RUNS as soon as a job of the same name starts again after a failure (« Retry »): the earlier failure is cleared; if the new job fails in its turn, the new failure shows', 'K',
+      designs=('standard',), screens=True, phone=True, night=False, langs4=False, tags=('frame', 'launcher'),
+      rule="The ergonomist (29 Dec 2026, seen by Features on a phone): the band still said « Base · Mettre à jour (France) a échoué — Détail » a second and a half after the new job started by « Réessayer »; as soon as a job of the same name starts again, the band says the one that runs (frame/lib/jobs_pill.js apply: the failure is cleared when a job of the same name is in the list); a failure comes still before a job of ANOTHER name (K1753)")
+def k3350(c):
+    import time
+    w = _K1753['fr']
+    cnt = lambda d, t: f"{d} {w['of']} {t}"
+    st = {'list': {'ok': True, 'place': None, 'side': None, 'reads': [], 'queue': [], 'locks': []}, 'view': {}, 'reads': [], 'views': 0}
+    job = lambda **k: {'id': 'j1', 'set': 'proc', 'verb': 'build', 'args': {}, 'age': 252, 'alive': 'alive', 'cancelling': False, 'author': 'ABC', 'screen': 'data', 'why': 'update-data', 'stop': 'clean',
+                       'effect': 'nothing-undone', 'also': '', 'tries': 0, 'step': 'LFXA', 'done': 117, 'total': 141, 'unit': 'aerodromes', 'background': False, **k}
+
+    def handler(route):
+        u = urllib.parse.urlparse(route.request.url)
+        body = {}
+        if u.path.endswith('/__setup/status'):
+            body = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+        elif u.path.endswith('/__setup/sync-status'):
+            body = {'ok': True, 'repo': True, 'upstream': 'origin/main', 'remote': 'origin', 'ahead': 0, 'behind': 0, 'changedTotal': 0}
+        elif u.path.endswith('/__setup/changes'):
+            body = {'head': 'h1', 'tree': {}}
+        elif u.path.endswith('/__setup/regen/list'):
+            st['reads'].append(time.time())
+            body = st['list']
+        elif u.path.endswith('/__setup/regen/job'):
+            st['views'] += 1
+            body = st['view']
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    SEE = """() => { const b = document.getElementById('fSync'), l = document.getElementById('fLimit'), on = b.getClientRects().length > 0;
+      return { state: on ? b.dataset.state : (l.hasAttribute('data-work') ? (l.hasAttribute('data-fail') ? 'workfail' : 'work') : ''), text: on ? b.querySelector('.f-lbl').textContent : (l.hidden ? '' : l.textContent) } }"""
+    says = lambda text, what: c.until(f"(() => {{ const s = ({SEE})(); return s.text.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() === {json.dumps(norm(text))} }})()", timeout=15000, what=what)
+    c.open('help', docs=LEVEL3, wait=False, trigram='ABC')
+    c.until("!!(window.FrameJobsPill && document.getElementById('fSync'))", timeout=20000, what='the frame and the pill')
+    c.wait(800)
+    # a job runs, then fails: the strip says the failure
+    st['list']['place'] = job()
+    says(f"{w['name']} — {cnt(117, 141)}", 'the strip says the job and its count')
+    st['view'] = {'ok': True, 'id': 'j1', 'state': 'error', 'step': '', 'done': 117, 'total': 141, 'unit': 'aerodromes', 'result': {'ok': False}}
+    st['list']['place'] = None
+    says(w['fail'], 'the strip says the failure')
+    c.eq(c.js(SEE)['state'], 'workfail', 'orange', what='orange')
+    # « Retry »: the same job starts again (another id, the same name): the strip says the job that runs, no longer the failure
+    st['list']['place'] = job(id='j2', done=3)
+    says(f"{w['name']} — {cnt(3, 141)}", 'the job of the same name runs again: the strip says it, not the earlier failure')
+    c.eq(c.js(SEE)['state'], 'work', 'the strip is « running » (no failure colour)', what='running')
+    c.wait(2600)
+    c.eq(c.js(SEE)['state'], 'work', 'and it stays so while the job runs', what='stays')
+    # the new job fails in its turn: the NEW failure shows
+    st['view'] = {'ok': True, 'id': 'j2', 'state': 'error', 'step': '', 'done': 3, 'total': 141, 'unit': 'aerodromes', 'result': {'ok': False}}
+    st['list']['place'] = None
+    says(w['fail'], 'the new job fails: the new failure shows')
+    c.eq(c.js(SEE)['state'], 'workfail', 'orange again', what='orange again')
     c.check_errors()
 
 

@@ -468,7 +468,7 @@ RULES = [
     ('frame/lib/current_flight.js', ['K3053'], 'flightIcaos: the aerodromes of a flight, in order'),
     ('frame/app.js', ['K2089', 'K2332'], 'the header line takes the pill of a job before the band under the header reads whether it is shown: no band, no jump of the view'),
     ('frame/lib/jobs_pill.js', ['K2089'], 'a job that starts at the Discovery level, device alone: the line or the band, never both one after the other'),
-    ('frame/lib/jobs_pill.js', ['K1753', 'K2077', 'K2079', 'K2131', 'K2747', 'K3051', 'K3075'], 'the pill of the jobs of the launcher and the notes of their end (the aside note, the failure with its number)'),
+    ('frame/lib/jobs_pill.js', ['K1753', 'K2077', 'K2079', 'K2131', 'K2747', 'K3051', 'K3075', 'K3350'], 'the pill of the jobs of the launcher and the notes of their end (the aside note, the failure with its number)'),
     ('frame/lib/jobs_view.js', ['K1753', 'K2079', 'K2131', 'K2132', 'K2210', 'A607', 'A143', 'K2785', 'K2874', 'K3074', 'K3075'], 'the revalidated list of the jobs of the launcher: the pill, the end notes, the questions that stay silent'),
     ('frame/lib/*.js', FRAME_ALL + ['L'], 'frame library (dom.js and time.js are used by the Données module)'),
     ('frame/design/**', ['A', 'H', 'I', 'B2', 'B9'], 'designs and chrome (button look)'),
