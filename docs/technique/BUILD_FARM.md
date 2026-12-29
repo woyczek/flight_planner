@@ -559,6 +559,7 @@ of the registry, never a file, and Windows stops an installation whose package s
   installation folder is left.
 - **Versions.** Windows compares three numbers: `x.y.z-alpha.n` becomes `x.y.(z × 10000 + n)`, beta adds 1000, rc
   2000, the final version 9000. A newer package replaces an older one; an older one refuses to install over a newer.
+  Both are played by the job `upgrade` (below).
 
 **The check of the build** (`build_windows.py check`, job `msi`): the built package is opened again; its tables
 must be the closed list and equal, cell for cell, to what the build wrote; its only stream is the cabinet and its
@@ -608,6 +609,35 @@ folder of the trial only. The second account got state 2, its `msiexec /x`
 ended with 1605, the 1940 files were as before and the suite was still installed for the pilot; then the pilot
 removed it, and nothing was left on his side or on the side of the machine.
 
+**The trial of the upgrade** (job `upgrade`, a machine of its own, the same account rules; asked by the ergonomist
+on 29 Dec 2026, the Windows tutorial saying « the new installer replaces the older version » without a proof).
+No second version of the suite exists at a commit, so the job `msi` builds a second package FOR THIS TRIAL ONLY:
+`build_windows.py stage-next` stages the same archive under the number that follows its own (`alpha.n` gives
+`alpha.(n+1)`; a final version gives the next `y`), and rewrites the one file of the archive that says its version
+(`version.json`), so that the two packages differ by one file. That package is named « trial-only- », goes in an
+artifact of its own (« trial-only-next-number-not-a-version ») and **is no version of the suite**: nothing is ever
+delivered from it. Then, as the pilot:
+
+1. the package of the commit is installed and the suite started once (steps `install` and `start`, as in the job
+   `trial`): the account has a real state;
+2. step `upgrade`: the pilot writes a file of his own in the folder of what the suite keeps, and every path of that
+   folder is noted (size, time, sha256); the following package is installed over the older one (`msiexec /i`,
+   silent). Then must hold: **one** line of the suite in the list of the applications (the two lists on the side of
+   the machine and the pilot's own), with the following version; the Windows Installer answers 5 for the following
+   product and -1 for the older one; the installed files are the ones of the list of the following package; the
+   three entries start the installed `lancer.cmd`; the file of the pilot says what he wrote and no path of the state
+   changed;
+3. same step, the reverse: the installer of the commit is started over the following version. `msiexec` must end
+   with 1603 and its log must carry the sentence of the package (`cond_newer` of `installer_texts.json`, « A more
+   recent version of SOG Suite is already installed for this account. Nothing is changed. »), in the language Windows
+   chose for the account; everything of point 2 is read again and must be the same. The refusal is then asked in
+   each other language of the package by its number (`TRANSFORMS=:1036`…): **printed, not judged**, as long as no
+   run was read;
+4. the upgraded suite is started once on the state the older one left (step `start`, with the list of the following
+   package), then removed (step `remove`, the second account included).
+
+Played on stand-ins only at this commit (20 cases); the job itself was never run.
+
 **What it does not prove, and what waits.**
 
 - **The Python of the Windows package is not in it.** The recipe that builds it (`tools/pkg_build.py` and its
@@ -648,7 +678,8 @@ removed it, and nothing was left on his side or on the side of the machine.
   Windows knows an older version by, nor the installation folder. The trial compares the publisher of the line
   with the name the build wrote, sign for sign, in the registry itself (the build hands the name in its list of
   files): `reg.exe`, asked by the second account, printed the dash of the name as a plain hyphen (run
-  52523578943), which is the code page of a console and not what Windows keeps.
+  52523578943), which is the code page of a console and not what Windows keeps. First compared on a machine in
+  run 52525455811: « the publisher on that line is the name the build wrote, sign for sign (36 signs): True ».
 - Switching the adapters off cuts the machine from GitHub for the time of the start; a run that loses its machine
   there fails without a verdict.
 
