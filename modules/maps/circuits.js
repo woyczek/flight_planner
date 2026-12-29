@@ -1155,8 +1155,8 @@ function vacLine(rows, ok) {
     return `<p class="mp-vfr-circ" data-circuit="vac">${esc(check ? `${line}.${check}` : line)}</p>`;
   }
   // the lines of a runway (the ergonomist, 29 Dec 2026): the hand said ONCE — one hand, « 23 main droite : avion à moteur 1100 ft (1000) · ULM 800 ft (700) »; two hands,
-  // ONE line per hand, the same grammar (« 23 main gauche : planeur 1500 ft (1400) », then « 23 main droite : avion à moteur 1100 ft (1000) », the preferred hand first;
-  // a hand without entries says its hand only); an entry whose hand is not one of the runway's on « 23 : … » (vacCircuitsSanitize keeps none today: the guard of the form)
+  // ONE line per hand, the same grammar (« 23 main gauche : planeur 1500 ft (1400) », then « 23 main droite : avion à moteur 1100 ft (1000) », the preferred hand first
+  // and the preference said on each line when it is read; a hand without entries says its hand only, « 05 main droite, possible »); an entry whose hand is not one of the runway's on « 23 : … » (vacCircuitsSanitize keeps none today: the guard of the form)
   const entryLine = (r, ds) => tt(TX.circuitRwEntries, {
       r,
       e: entriesOf(ds)
@@ -1166,8 +1166,13 @@ function vacLine(rows, ok) {
         hs = order(w),
         stray = ds.filter(d => !hs.includes(d.hand));
       if (!ds.length) return [baseLine(w)];
-      const own = hs.length === 1 ? [ds.some(d => d.hand === hs[0]) ? entryLine(baseLine(w), ds.filter(d => d.hand === hs[0])) : baseLine(
-        w)] : hs.map(h => ds.some(d => d.hand === h) ? entryLine(hand(w, h, 0), ds.filter(d => d.hand === h)) : hand(w, h, 0));
+      // the preference read stays on the line of each hand (« 23 main gauche, de préférence », « 23 main droite, possible »): an order alone is not read
+      const head = h => w.preferred ? tt(h === w.preferred ? TX.circuitHandPref : TX.circuitHandPoss, {
+          h: hand(w, h, 0)
+        }) : hand(w, h, 0),
+        own = hs.length === 1 ? [ds.some(d => d.hand === hs[0]) ? entryLine(baseLine(w), ds.filter(d => d.hand === hs[0])) : baseLine(w)] :
+        hs
+        .map(h => ds.some(d => d.hand === h) ? entryLine(head(h), ds.filter(d => d.hand === h)) : head(h));
       return stray.length ? [...own, entryLine(w.runway, stray)] : own;
     },
     lines = rows.flatMap(rwLines);

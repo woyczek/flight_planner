@@ -1740,6 +1740,9 @@ export const TX = {
   circuitRwPrefMd: ['{r} main droite de préférence, main gauche possible', '{r} right-hand preferred, left-hand possible',
     '{r} bevorzugt Rechtsplatzrunde, Linksplatzrunde möglich', '{r} preferentemente por la derecha, por la izquierda posible'
   ],
+  // the preference of circuitRwPrefMg / circuitRwPrefMd cut by hand, for the line of ONE hand of a runway with two (the ergonomist, 29 Dec 2026): « 23 main gauche, de préférence »
+  circuitHandPref: ['{h}, de préférence', '{h}, preferred', '{h}, bevorzugt', '{h}, preferente'],
+  circuitHandPoss: ['{h}, possible', '{h}, possible', '{h}, möglich', '{h}, posible'],
   circuitRwUnread: ['{r} non lu', '{r} not read', '{r} nicht gelesen', '{r} no leído'],
   circuitRegulatory: ['Tour de piste\u202f: {l} (réglementaire, rien de publié)', 'Traffic circuit: {l} (regulatory, nothing published)',
     'Platzrunde: {l} (vorgeschrieben, nichts veröffentlicht)', 'Circuito de tránsito: {l} (reglamentario, nada publicado)'

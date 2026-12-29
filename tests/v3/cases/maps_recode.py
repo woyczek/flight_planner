@@ -26830,8 +26830,8 @@ def k3329(c):
     v = _k3329_vac(('05', 'two-hands', ['MG', 'MD'], [('MG', ['glider'], 'trace', 1500, 1400)]))
     v['runways'][0]['preferred'] = 'MD'
     _d418(c, {'code': 'LFXC', 'runways': ['05', '23'], 'chosen': None, 'compiled': None, 'vac': v})
-    c.eq(c.js(_K3329_VAC_LINES), ['Tour de piste (lecture en cours, à vérifier sur la VAC)', '05 main droite', '05 main gauche : planeur 1500 ft (1400)'],
-         'two hands, MD preferred, entries on MG only: the preferred hand first, the hand without entries says its hand only', what='lines of the VAC read')
+    c.eq(c.js(_K3329_VAC_LINES), ['Tour de piste (lecture en cours, à vérifier sur la VAC)', '05 main droite, de préférence', '05 main gauche, possible : planeur 1500 ft (1400)'],
+         'two hands, MD preferred, entries on MG only: the preferred hand first, each line says the preference, the hand without entries keeps it', what='lines of the VAC read')
     # 2b. a row on a hand that is not one of the runway's is left out by vacCircuitsSanitize: never said under another hand (the « 23 : … » line is the guard of the form)
     v = _k3329_vac(('23', 'md', ['MD'], [('MD', ['powered-aircraft'], 'trace', 1100, 1000)]))
     v['rows'].append({'runway': '23', 'hand': 'MG', 'page': 1, 'family': 'fixed', 'details': [{'aircraftTypes': ['glider'], 'aircraftBasis': 'trace', 'altitudeFt': 1500,
@@ -26873,4 +26873,39 @@ def k3330(c):
     c.js("() => { const e = document.querySelector('.mp-vfr-pts'); e?.scrollIntoView({ block: 'center' }); document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
     c.wait(400)
     c.shot(f'K3330_points_{c.width}_{c.lang}.png')
+    c.check_errors()
+
+
+@case('K3331', 'A runway with two hands and a preference read: the line of each hand says it with the words of circuitRwPrefMg cut by hand — « 23 main gauche, de préférence : '
+      'planeur 1500 ft (1400) », « 23 main droite, possible : avion à moteur 1100 ft (1000) »; a hand without entries keeps it (« 05 main droite, possible »); without a '
+      'preference read, the hand alone', 'D', tags=('maps',), designs=('standard',), night=False, screens=True, langs4=True,
+      rule='The ergonomist, 29 Dec 2026, on af46e76610: one line per hand dropped « de préférence / possible », the order alone carrying it — an order is not read, an '
+           'information removed without being put elsewhere; it comes back on the line, only when a preference is read')
+def k3331(c):
+    L = {'fr': ('Tour de piste (lecture en cours, à vérifier sur la VAC)', 'main gauche', 'main droite', 'de préférence', 'possible', 'planeur', 'avion à moteur', ' :'),
+         'en': ('Traffic circuit (reading in progress, to be checked on the VAC)', 'left-hand', 'right-hand', 'preferred', 'possible', 'glider', 'powered aircraft', ':'),
+         'de': ('Platzrunde (Lesung läuft, auf der VAC zu prüfen)', 'Linksplatzrunde', 'Rechtsplatzrunde', 'bevorzugt', 'möglich', 'Segelflugzeug', 'Motorflugzeug', ':'),
+         'es': ('Circuito de tránsito (lectura en curso, a verificar en la VAC)', 'por la izquierda', 'por la derecha', 'preferente', 'posible', 'planeador',
+                'avión con motor', ':')}[c.lang]
+    head, mg, md, pref, poss, glider, powered, colon = L
+    v = _k3329_vac(('23', 'two-hands', ['MG', 'MD'], [('MG', ['glider'], 'trace', 1500, 1400), ('MD', ['powered-aircraft'], 'trace', 1100, 1000)]),
+                   ('05', 'two-hands', ['MG', 'MD'], [('MG', ['glider'], 'trace', 1500, 1400)]))
+    v['runways'][0]['preferred'] = 'MG'
+    v['runways'][1]['preferred'] = 'MG'
+    _d418(c, {'code': 'LFXC', 'runways': ['05', '23'], 'chosen': None, 'compiled': None, 'vac': v})
+    c.eq(c.js(_K3329_VAC_LINES), [head, f'23 {mg}, {pref}{colon} {glider} 1500 ft (1400)', f'23 {md}, {poss}{colon} {powered} 1100 ft (1000)',
+                                  f'05 {mg}, {pref}{colon} {glider} 1500 ft (1400)', f'05 {md}, {poss}'],
+         'the preference on the line of each hand; a hand without entries keeps it', what='lines of the VAC read')
+    if c.width >= 1000:   # _d418 lays the card at 390: the wide capture is taken at 1280
+        c.page.set_viewport_size({'width': 1280, 'height': 900})
+        c.wait(800)
+        c.js("() => { window.__mpMap.resize(); return true }")
+    c.js("() => { const e = document.querySelector('.mp-vfr-circ[data-circuit=vac]'); e?.scrollIntoView({ block: 'center' }); document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
+    c.wait(400)
+    c.shot(f'K3331_preference_{c.width}_{c.lang}.png')
+    # without a preference read: the hand alone, as before
+    _d418(c, {'code': 'LFXC', 'runways': ['05', '23'], 'chosen': None, 'compiled': None, 'vac': _k3329_vac(
+        ('23', 'two-hands', ['MG', 'MD'], [('MG', ['glider'], 'trace', 1500, 1400), ('MD', ['powered-aircraft'], 'trace', 1100, 1000)]))})
+    c.eq(c.js(_K3329_VAC_LINES), [head, f'23 {mg}{colon} {glider} 1500 ft (1400)', f'23 {md}{colon} {powered} 1100 ft (1000)'],
+         'no preference read: the hand alone', what='lines of the VAC read')
     c.check_errors()
