@@ -49,7 +49,9 @@
         else fail(plan);
         return again?.();
       }
-      const zones = (window.FrameJobsView?.zoneWords?.(GW.zonesOf(plan.zones), t) || '').trim();
+      // les noms des pays (la vue des travaux) ; sans eux (vue absente, zone sans nom connu) les codes en capitales, comme la carte : la ligne ne disparaît jamais sans rien dire
+      const ids = GW.zonesOf(plan.zones),
+        zones = (window.FrameJobsView?.zoneWords?.(ids, t) || '').trim() || ids.map(z => z.toUpperCase()).join(', ');
       if (!await c.ask(GW.ask(t, zones), {
           ok: GW.ok(t)
         })) return;
@@ -66,6 +68,11 @@
       else fail(r);
       return again?.();
     }
+    // la liste a encore changé au second tour : le geste s'arrête, mais par une phrase (celle des fautes, aucun mot neuf), jamais en silence
+    fail({
+      code: 'failed'
+    });
+    return again?.();
   }
   window.SogSyncUnsent = Object.freeze({
     run

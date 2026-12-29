@@ -28372,6 +28372,32 @@ def k3372(c):
             c.wait(1500)
             got = notes()
             c.eq([any('GIT-TEXTE' in n or 'secret' in n for n in got), any(got)], [False, True], 'a refusal (' + check + ') says a sentence, never the text of the launcher or of git ' + json.dumps(got, ensure_ascii=False)[:200], what='refusal ' + check)
+    # ---- a second `stale` in a row: the gesture stops, but with a sentence of the faults (never in silence, never the text of the launcher); the box has asked twice
+    seen.update({'get': 0, 'post': []})
+    answers['get'] = [plan, {**plan, 'fingerprint': 'fp-2'}]
+    answers['post'] = [{'ok': False, 'code': 'stale', 'message': leak}]
+    open_card()
+    c.until(f"!{held}.hidden", timeout=15000, what='the status line (stale twice)')
+    c.tap('[data-card="sync"] [data-act="syncUnsent"]')
+    for n in (1, 2):
+        c.until("!!document.querySelector('.f-modal [role=dialog] [data-ok]')", timeout=15000, what=f'the box (stale twice, round {n})')
+        c.tap('.f-modal [role=dialog] [data-ok]')
+        c.wait(1000)
+    c.wait(1000)
+    got = notes()
+    c.eq([seen['post'], any('GIT-TEXTE' in n or 'secret' in n for n in got), any(got)], [[{'confirm': 'fp-1', 'author': 'ABC'}, {'confirm': 'fp-2', 'author': 'ABC'}], False, True], 'a second stale in a row: asked twice, then a sentence of the faults says that it stopped, never in silence ' + json.dumps(got, ensure_ascii=False)[:200], what='stale twice')
+    # ---- without the view of the jobs (or a zone it does not name) the line of the countries stays, with the codes in capitals, like the card
+    answers['get'] = [plan]
+    answers['post'] = [{**plan, 'ok': True, 'retired': 1}]
+    seen.update({'get': 0, 'post': []})
+    open_card()
+    c.until(f"!{held}.hidden", timeout=15000, what='the status line (no zone names)')
+    c.js("window.FrameJobsView = { ...window.FrameJobsView, zoneWords: undefined }")
+    c.tap('[data-card="sync"] [data-act="syncUnsent"]')
+    c.until("!!document.querySelector('.f-modal [role=dialog] [data-ok]')", timeout=15000, what='the box (no zone names)')
+    paras = [norm(p) for p in c.js("[...document.querySelectorAll('.f-modal [role=dialog] > p')].map(p => p.textContent)")]
+    c.eq(paras, [row('ask'), norm(row('zones').replace('{z}', 'FR, GB'))], 'without the names of the countries the line stays, with the codes in capitals', what='no zone names')
+    c.tap('.f-modal [role=dialog] [data-no]')
     # ---- the button exists on this computer only: not on a paired device (LAN), not without a launcher
     open_card(lan=True)
     c.wait(1500)
