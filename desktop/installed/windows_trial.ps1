@@ -29,7 +29,27 @@ function Fault([string]$text) { Write-Host "::error::$text"; $script:code = 1 }
 function Clean([string]$text) {
   # a line that comes from the machine or from the suite: printable characters only, cut, always after fixed words
   $plain = $text -replace '[^\u0020-\u007E\u00A0-\u00FF]', ''
-  if ($plain.Length -gt 200) { $plain.Substring(0, 200) } else { $plain }
+  if ($plain.Length -gt 300) { $plain.Substring(0, 300) } else { $plain }
+}
+
+function Show-Log([string]$log) {
+  # msiexec names the action that failed ("Return value 3") far above the end of its log, and the reason in a line that
+  # carries an error number: those lines, with what stands before the first three marks, then the end. Bounded, cleaned
+  if (-not (Test-Path -LiteralPath $log)) { Write-Host '  msiexec wrote no log'; return }
+  $lines = @(Get-Content -LiteralPath $log)
+  if (-not $lines.Count) { Write-Host '  the log of msiexec is empty'; return }
+  $marks = @(0..($lines.Count - 1) | Where-Object { $lines[$_] -match 'Return value 3' } | Select-Object -First 3)
+  if (-not $marks.Count) { Write-Host '  the log names no action that failed (no "Return value 3")' }
+  foreach ($mark in $marks) {
+    Write-Host "  an action that failed, line $($mark + 1) of $($lines.Count), and the 30 lines before it:"
+    foreach ($line in $lines[([Math]::Max(0, $mark - 30))..$mark]) { Write-Host "  log: $(Clean $line)" }
+  }
+  # 1402, 2205, 2228 and 2262: a key or a table that is not there, which msiexec notes at every installation
+  $numbered = @($lines | Where-Object { $_ -match '(^|[^0-9A-Za-z])Error [0-9]{4}\b|Note: 1: [12][0-9]{3} ' -and $_ -notmatch 'Note: 1: (1402|2205|2228|2262) ' })
+  Write-Host "  $($numbered.Count) line(s) with an error number (40 at most are shown):"
+  foreach ($line in ($numbered | Select-Object -First 40)) { Write-Host "  log: $(Clean $line)" }
+  Write-Host '  the end of the log:'
+  foreach ($line in ($lines | Select-Object -Last 40)) { Write-Host "  log: $(Clean $line)" }
 }
 
 function Get-ProductCode {
@@ -121,7 +141,7 @@ if ($Step -eq 'install') {
   $done = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\msiexec.exe') -ArgumentList @('/i', "`"$Package`"", '/qn', '/norestart', '/l*v', "`"$log`"") -Wait -PassThru
   Write-Host "msiexec ended with $($done.ExitCode)"
   if ($done.ExitCode -ne 0) {
-    Get-Content -LiteralPath $log -Tail 40 | ForEach-Object { Write-Host "  log: $(Clean $_)" }
+    Show-Log $log
     Fault 'the installation failed'
     exit 1
   }
@@ -232,8 +252,12 @@ if ($Step -eq 'remove') {
   $log = Join-Path $Scratch 'remove.log'
   $done = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\msiexec.exe') -ArgumentList @('/x', $product, '/qn', '/norestart', '/l*v', "`"$log`"") -Wait -PassThru
   Write-Host "msiexec ended with $($done.ExitCode)"
-  if ($done.ExitCode -ne 0) {
-    Get-Content -LiteralPath $log -Tail 40 | ForEach-Object { Write-Host "  log: $(Clean $_)" }
+  if ($done.ExitCode -eq 1605) {
+    # Windows does not know the package: the installation of this run did not end, there is nothing to remove
+    Fault 'Windows does not know the package (msiexec 1605): the installation did not end, nothing is removed'
+  }
+  elseif ($done.ExitCode -ne 0) {
+    Show-Log $log
     Fault 'the removal failed'
   }
 
