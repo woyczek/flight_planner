@@ -3228,6 +3228,7 @@ def n207(c):
         c.until(f"!!document.querySelector('{E} [data-plform] input[data-f=name]')", what='the sheet of PT3')
         _tab(c, 'itin')
         c.page.fill(f'{E} [data-plform] input[data-f=name]', 'Point trois bis')
+        c.page.keyboard.press('Tab')  # the workshop takes the typing when the field is left
         c.eq(_n20_flags(c), [True, True], f'{width}: a typing empties the history (↶ and ↷ off)', what='typing')
         ed_leave(c)
         c.js(_REG_CLEAR)
