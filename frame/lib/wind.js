@@ -69,9 +69,12 @@ export function severity(c, limits = {}) {
   return ['ok', 'warn', 'alert'][Math.max(t, x)];
 }
 
-/** La limite de vent de travers d'une fiche de performances (`maxCrosswindKt`), en nombre ; 0 quand elle est inconnue. */
+/** La limite de vent de travers d'une fiche d'appareil, en nœuds : `maxCrosswindKt`, ou 0 quand elle n'en a pas (absente, vide, non numérique, nulle ou
+ *  négative) — 0 veut dire « pas de limite connue », jamais « limite nulle » (severity prend alors LIMITS.cross). Une règle pour Carburant (host.crossLimit)
+ *  et la Carte (pane_model.js windOf) ; pure : ni page ni stockage (accord de Frame, 29 déc. 2026). */
 export function sheetCrossLimit(sheet) {
-  return +sheet?.maxCrosswindKt || 0;
+  const n = num(sheet?.maxCrosswindKt);
+  return n !== null && n > 0 ? n : 0;
 }
 
 /** Numéro de la piste opposée (« 24 » → « 06 », « 27L » → « 09R ») ; '' pour un identifiant qui n'est pas une piste. */

@@ -288,6 +288,34 @@
   }), sheetCrossLimit({}), sheetCrossLimit(null), sheetCrossLimit({
     maxCrosswindKt: 'x'
   })].join() === '35,28,0,0,0');
+  // la limite de travers de la fiche (input.crossLimit, wind.js sheetCrossLimit ; accord de Frame, 29 déc. 2026) : sans elle (absente, 0, vide, non numérique)
+  // le modèle est IDENTIQUE à celui d'avant ; avec elle, le travers au-delà est une alerte, en deçà une remarque
+  const I7 = input([STARS[0]], {
+      wind: {
+        dir: 200,
+        kt: 15
+      }
+    }),
+    sev31 = mm => mm.groups.rwy.rows.find(r => r.id === '31').wind?.sev,
+    m7 = paneModel(I7, S0()),
+    same = [0, null, '', 'abc', -5].every(v => JSON.stringify(paneModel({
+      ...I7,
+      crossLimit: v
+    }, S0())) === JSON.stringify(m7));
+  ck('sans limite de fiche (absente, 0, vide, texte, négative) : le même modèle qu\'avant', same && sev31(m7) === 'warn', JSON.stringify(m7
+    .groups.rwy.rows.map(r => [r.id,
+      r.wind
+    ])));
+  ck('avec la limite de la fiche (12 kt) : le travers de 15 kt sur la 31 est une alerte ; avec 30 kt, une remarque', sev31(paneModel({
+    ...I7,
+    crossLimit: 12
+  }, S0())) === 'alert' && sev31(paneModel({
+    ...I7,
+    crossLimit: 30
+  }, S0())) === 'warn', JSON.stringify(paneModel({
+    ...I7,
+    crossLimit: 12
+  }, S0()).groups.rwy.rows.map(r => [r.id, r.wind])));
   // cadre
   m = paneModel(I1, S0());
   ck('le cadre : le terrain, ses pistes, les points proches ; pas les entrées lointaines (> 40 NM)', m.frame.some(p => p.lat === 43.4367) &&

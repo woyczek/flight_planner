@@ -10,7 +10,8 @@
 //   FAMS, KEY, MAX_ROWS, TOWARD_DEG, FRAME_NM
 // input : { side, icao, records, runways, ad, at, cur, route, wind, crossLimit } — lu une fois à l'ouverture (fiches de procédures sans les
 //   douteuses, fiches de pistes, fiche du terrain, sa position, le choix du vol pour ce côté, { points, dep, arr } du vol, vent
-//   { dir, kt } ou null ; crossLimit : la limite de travers de la fiche de l'appareil en nœuds (frame/lib/wind.js sheetCrossLimit), 0 ou absente : la valeur de LIMITS) ; state : { sel, pend, open: { focus, last, more }, hl }.
+//   { dir, kt } ou null, la limite de vent de travers de la fiche de l'appareil en nœuds : wind.js sheetCrossLimit, 0 ou absente sans limite connue) ;
+//   state : { sel, pend, open: { focus, last, more }, hl }.
 
 import * as PR from './procedures.js';
 import {
@@ -135,11 +136,13 @@ function windOf(input, rec) {
       magVar: num(input.ad?.magVar) ? +input.ad.magVar : null
     }),
     k = brg === null ? null : components(brg, w.dir, w.kt);
+  // la limite de travers de la fiche (input.crossLimit) quand elle est connue, la règle de Carburant (procedures.js runwayWind) ; sans elle, celle de LIMITS
+  const lim = num(input.crossLimit) && +input.crossLimit > 0 ? +input.crossLimit : 0;
   return k ? {
     k,
-    sev: severity(k, +input.crossLimit > 0 ? {
-      cross: +input.crossLimit
-    } : {}) // la limite de la fiche de l'appareil (sheetCrossLimit) ; 0 ou rien : celle de LIMITS
+    sev: severity(k, lim ? {
+      cross: lim
+    } : {})
   } : null;
 }
 /** Une piste qui ne convient pas au choix en vigueur : les procédures choisies qui ne la desservent pas, { kind: 'rwyNotServed', p }. */

@@ -27,6 +27,7 @@
     components,
     label,
     severity,
+    sheetCrossLimit,
     LIMITS,
     runwayAxis,
     oppositeRunway,
@@ -109,6 +110,20 @@
     cross: 'x'
   }) === 'warn' && LIMITS.tail === 5 && LIMITS.crossWarn === 10 && LIMITS.cross === 20);
   ck('severity : null sans composantes', severity(null) === null);
+  // sheetCrossLimit (accord de Frame, 29 déc. 2026) : la limite de la fiche en nœuds, 0 quand elle n'est pas connue (« pas de limite », jamais « limite nulle »)
+  ck('sheetCrossLimit : 25 de la fiche ; 0 sans fiche, sans champ, vide, texte, nulle ou négative ; « 18 » lu', sheetCrossLimit({
+    maxCrosswindKt: 25
+  }) === 25 && [null, undefined, {}, {
+    maxCrosswindKt: ''
+  }, {
+    maxCrosswindKt: 'abc'
+  }, {
+    maxCrosswindKt: 0
+  }, {
+    maxCrosswindKt: -3
+  }].every(x => sheetCrossLimit(x) === 0) && sheetCrossLimit({
+    maxCrosswindKt: '18'
+  }) === 18);
 
   // refonte § 10.33 R-F1 : une règle d'axe de piste pour Carburant et la Carte, le meilleur bout de l'axe pour la carte météo
   ck('oppositeRunway : 24 → 06, 27L → 09R, 36 → 18, autre → rien', oppositeRunway('24') === '06' && oppositeRunway('RW27L') === '09R' &&
