@@ -1,5 +1,6 @@
-// COPIE de shared/carto/vertical_profile.js (V2, studio cartographique), gardée telle quelle pour le module maps de la V3 :
-// le service worker du cadre ne garde que frame/ et modules/. Recopier après une correction de l'original, sans l'éditer ici.
+// SOURCE DE LA V3 de la coupe verticale (l'ergonome, 29 déc. 2026) : les corrections se font ici, une seule fois. L'original de
+// shared/carto/vertical_profile.js appartient aux écrans V2 et part avec eux ; il n'est plus touché d'ici là (aucun fichier de frame/ ni de
+// modules/ ne le lit : frame/lib/device_reset.js ne le nomme que dans sa liste DEBT, une liste de fichiers, jamais chargée).
 // Profil vertical (coupe) le long d'un cheminement : relief, obstacles, espaces aériens traversés
 // (plancher → plafond, planchers ASFC suivant le relief), points du cheminement et altitude prévue.
 // Partagé par le studio cartographique et le planificateur de performances : sélection des espaces
