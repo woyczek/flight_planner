@@ -41207,10 +41207,10 @@ const count = (html, re) => (html.match(re) || []).length;
 const mkBox = () => ({ innerHTML: '', isConnected: true, parentElement: null, append() {}, querySelector: () => null, onclick: null });
 const index = { schema: 2, kind: 'index', zones: {} };
 // the launcher of the case: `view` is the job of the base that runs elsewhere (the flight's need, the usual aerodrome), `started` the jobs the block itself starts
-let view = null, ownJob = null, cut = false, slow = 0; const started = []; // `slow`: a read of `regen/job` answers after that many ms, with the job view AS IT WAS when the read left // `cut`: the reads of `regen/job` fail (the request is cut, a 500): the launcher answers nothing readable
+let view = null, ownJob = null, cut = false, slow = 0; const started = [], cancels = []; // `cancels`: the ids the block asked the launcher to cancel // `slow`: a read of `regen/job` answers after that many ms, with the job view AS IT WAS when the read left // `cut`: the reads of `regen/job` fail (the request is cut, a 500): the launcher answers nothing readable
 const launcher = { info: () => ({ host: '127.0.0.1', lan: false }),
   request: async r => r === 'regen/verbs' ? { status: 200, body: { verbs: ['base/update', 'base/hosts', 'base/cycle'] } } : r === 'regen/job' ? (cut ? null : (async () => { const v = view; if (slow) await tick(slow); return { body: v || { job: null } }; })()) : null,
-  call: async r => r === 'regen/job' ? (cut ? { ok: false, offline: true, route: 'regen/job' } : await (async () => { const v = view; if (slow) await tick(slow); return v || { job: null }; })()) : null,
+  call: async (r, b) => r === 'regen/job/cancel' ? (cancels.push(b && b.id), { ok: true }) : r === 'regen/job' ? (cut ? { ok: false, offline: true, route: 'regen/job' } : await (async () => { const v = view; if (slow) await tick(slow); return v || { job: null }; })()) : null,
   job: async (route, body) => { if (body.verb === 'cycle') return { state: 'done', result: { ok: true, items: [] } }; if (body.verb === 'hosts') return { state: 'done', result: { ok: true, hosts: ['example.org'] } }; started.push(body); return ownJob || { state: 'done', result: { ok: true } }; } };
 const reader = { read: async p => p === 'sia/base/index.json' ? { value: index, rev: 'r' } : null, list: async prefix => ['sia/base/index.json'].filter(p => p.startsWith(prefix)), watch: () => () => {}, put: async () => ({ rev: 'w' }) };
 const mk = () => ctx.AeroDB.create({ reader, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 200, airports: raw, launcher });
@@ -41310,6 +41310,28 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
   // 14. THE SIGNAL OF A JOB THAT STARTS, RECEIVED WHILE THE DRAWING READS (the relay, 29 Dec 2026, reading e4af92383a): the block is drawn and reads `regen/job`: no job; the answer is slow; meanwhile a job starts and `aerodb:building` goes (it goes ONCE per job); the answer « no job » arrives: the block must not stay on « Mettre à jour ma base » — the signal is kept and the read is made once more before concluding
   view = null; slow = 150; x = await draw('EBXA'); await tick(30); view = job({ id: 'js1' }); (L['aerodb:building'] || []).slice().forEach(f => f()); await tick(500); slow = 0;
   out.signalDuringRead = { building: buildingOf(x), update: count(x.box.innerHTML, /data-update/g) }; view = null; await tick(150);
+  // 15. A REDRAW WHILE THE JOB RUNS KEEPS « en construction… » (the relay and Features, 29 Dec 2026, K3318): Fuel redraws its body while the job runs (the flight is rewritten), `paint` draws a NEW box: it drew « pas encore construite » and « Mettre à jour ma base » first, then read again, and during a cut the button stayed until the cut ended; the block keeps, at the level of the module, the last job of the base seen RUNNING: a new `paint` draws « en construction… » and « Arrêter » for it at once (if it concerns the block) and follows it again; only a READABLE answer (no job, job ended) brings the normal drawing back; « Arrêter » cancels THAT job by its id; a job stopped or ended is forgotten at once; the block of another country does not take it, nor a NAT read
+  const updOf = y => count(y.box.innerHTML, /data-update/g), stopOf = y => count(y.box.innerHTML, /data-stop/g);
+  view = job({ id: 'jm1', args: { zones: ['be'] } }); cut = false; slow = 0; x = await draw('EBXA'); await tick(80);
+  cut = true; const my = await draw('EBXA'); await tick(30);
+  out.memoCut = { building: buildingOf(my), update: updOf(my), stop: stopOf(my) };
+  cut = false; await tick(80); out.memoBack = buildingOf(my);
+  const c0 = cancels.length; my.box.onclick({ target: { closest: q => q === '[data-stop]' ? { disabled: false } : null } }); await tick(30);
+  out.memoStop = cancels.slice(c0);
+  cut = true; const mq = await draw('EBXA'); await tick(30); out.memoStopKept = { building: buildingOf(mq), update: updOf(mq) }; cut = false; view = null; await tick(150);
+  view = null; await tick(150); const mz = await draw('EBXA'); await tick(30);
+  out.memoStopped = { building: buildingOf(mz), update: updOf(mz) };
+  view = job({ id: 'jm2', args: { zones: ['be'] } }); x = await draw('EBXA'); await tick(80); view = null; await tick(120);
+  cut = true; const me = await draw('EBXA'); await tick(30); cut = false;
+  out.memoEnded = { building: buildingOf(me), update: updOf(me) };
+  view = job({ id: 'jm3', args: { zones: ['be'] } }); cut = false; x = await draw('EBXA'); await tick(80);
+  cut = true; const mo = await draw('LFXC'); await tick(30); cut = false;
+  out.memoOther = { building: buildingOf(mo), update: updOf(mo) };
+  view = null; x = await draw('EBXA'); await tick(120);
+  view = job({ id: 'jm4', args: { zones: ['nat'] } }); cut = true; const mn = await draw('EBXA'); await tick(30); cut = false; view = null; await tick(80);
+  out.memoNat = { building: buildingOf(mn), update: updOf(mn) };
+  view = job({ id: 'jm5', args: { zones: ['be'] } }); x = await draw('EBXA'); await tick(80); cut = true; const mu = await draw('EBXA'); await tick(300); ctx.AeroDBBaseAbsent.W.unreadMax = 3; await tick(250); ctx.AeroDBBaseAbsent.W.unreadMax = 6; cut = false; view = null; await tick(120);
+  out.memoBound = { building: buildingOf(mu), update: updOf(mu) };
   console.log(JSON.stringify(out)); process.exit(0);
 })().catch(e => { console.log('ERR ' + (e && e.stack || e)); process.exit(1); });
 """
@@ -41335,6 +41357,15 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
     c.eq(o['unreadAtDraw'], {'whileCut': 0, 'after': 1}, 'the read made when the block is drawn fails: the block does not give up, it adopts the job as soon as a read answers', what='unreadable at draw')
     c.eq(o['unreadForever'], {'building': 0}, 'a launcher that answers nothing for good: the block does not stay « en construction… » forever (the bound of `W.unreadMax` reads)', what='unreadable forever')
     c.eq(o['signalDuringRead'], {'building': 1, 'update': 0}, 'the signal of a job that starts, received while the drawing reads `regen/job` (the answer « no job » is slow): the block is not left on « Mettre à jour ma base », the signal is kept and the read is made once more', what='signal during read')
+    c.eq(o['memoCut'], {'building': 1, 'update': 0, 'stop': 1}, 'a NEW box drawn while the job runs and the reads of `regen/job` are cut: « en construction… » and « Arrêter » at once, never « Mettre à jour ma base » (the job seen running is kept by the module)', what='redraw during the job, cut')
+    c.eq(o['memoBack'], 1, 'the reads answer again, the job still runs: the block follows it', what='redraw follows again')
+    c.eq(o['memoStop'], ['jm1'], '« Arrêter » of the redrawn block cancels THAT job, by its id', what='stop by id')
+    c.eq(o['memoStopKept'], {'building': 0, 'update': 1}, 'a job the pilot STOPPED is forgotten at once (even if the launcher still lists it): a redraw does not bring it back', what='stop forgets')
+    c.eq(o['memoStopped'], {'building': 0, 'update': 1}, 'a job stopped is forgotten at once: a redraw does not bring it back', what='stopped is forgotten')
+    c.eq(o['memoEnded'], {'building': 0, 'update': 1}, 'a job that ENDED (a readable answer) is forgotten at once: a redraw during a cut does not bring it back', what='ended is forgotten')
+    c.eq(o['memoOther'], {'building': 0, 'update': 1}, 'the block of ANOTHER country does not take the job of Belgium', what='other country')
+    c.eq(o['memoNat'], {'building': 0, 'update': 1}, 'a NAT read is not a job of the base for the block', what='nat')
+    c.eq(o['memoBound'], {'building': 0, 'update': 1}, 'a launcher that never answers readably: the kept job does not hold the block « en construction… » past the bound `W.unreadMax`', what='bound')
     c.eq(o['otherCountry'], {'cause': False, 'retry': False, 'update': 1, 'failed': 0}, 'France failed: the absent block of ANOTHER country takes neither its cause nor « Réessayer » (it keeps its own button « Mettre à jour ma base »)', what='other country')
     c.eq(o['sameCountry'], {'cause': True, 'retry': True}, 'the block of the country that failed, drawn again, still says the cause and « Réessayer »', what='same country')
     c.eq(o['natAfterFail'], {'failed': 1, 'cause': True, 'update': 1}, 'the last job of the launcher is the read of the NAT routes (not of the block): the failure of the flight\'s country (whole country) is still said, with its cause and « Réessayer »', what='NAT hides nothing')

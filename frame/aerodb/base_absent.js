@@ -583,6 +583,7 @@
             // `done` du lanceur = les pays TERMINÉS (« 1 zones sur 3 ») : dit tel quel, jamais « le pays en cours » deviné ; rien de terminé : la phrase sans compte
             const p = Number.isInteger(st?.done) && Number.isInteger(st?.total) && st.total > 0 && st.done > 0 && st.done <=
               st.total && st.unit === 'zones' ? [st.done, st.total] : null;
+            if (builds(st) && st.state === 'running' && st.id !== SEEN.stopped) SEEN.job = st, SEEN.launcher = launcher;
             draw(`<p data-state="building">${esc(tt(W.building(p)))}</p>${outline('data-stop', W.stop)}`);
           }
         });
@@ -593,6 +594,7 @@
     };
     /** La fin d'un travail de la base (le sien, ou celui d'un autre geste suivi par `adopt`) : l'état VRAI relu, dit, annoncé. */
     const finish = async (end, verb, hand, adopted) => {
+      forget(); // le travail est fini (ou arrêté, ou plus lisible) : un redessin ne le fait pas revivre
       if (lost && end?.state !== 'done') return; // l'écran d'échec est déjà dit
       if (end?.status === 409 && end.reason === 'code-changed') return draw(`<p data-state="code-changed">${esc(tt(W.codeChanged))}</p>`);
       if (end?.cancelled || end?.state === 'cancelled')
@@ -683,6 +685,29 @@
       mine.dead = true;
       window.removeEventListener?.('aerodb:building', onBuilding);
     };
+    // « en construction… » et « Arrêter » pour CE travail (qui annule CE travail, par son id) ; gardé comme dernier travail vu en cours
+    let memo = false;
+    const showBuilding = j => {
+      const p = Number.isInteger(j.done) && Number.isInteger(j.total) && j.total > 0 && j.done > 0 && j.done <= j.total && j.unit ===
+        'zones' ? [j.done, j.total] : null,
+        id = j.id;
+      if (j.id !== SEEN.stopped) {
+        SEEN.job = j;
+        SEEN.launcher = launcher;
+      }
+      stopper = () => {
+        SEEN.stopped = id;
+        forget(); // arrêté : oublié aussitôt
+        return Promise.resolve(launcher.call ? launcher.call('regen/job/cancel', {
+          id
+        }) : launcher.request?.('regen/job/cancel', {
+          json: {
+            id
+          }
+        })).catch(() => {});
+      };
+      draw(`<p data-state="building">${esc(tt(W.building(p)))}</p>${outline('data-stop', W.stop)}`);
+    };
     const adopt = async () => {
       if (following || ctl || !alive()) {
         if (reading) pending = true;
@@ -714,6 +739,13 @@
         kept = () => [...KEPT.entries()].filter(([z]) => !a.ids?.length || a.ids.includes(z)).map(([, v]) => v).sort((p, q) => q
           .at - p.at)[0]?.job;
       if (!builds(j) || j.state !== 'running') {
+        if (
+          memo
+        ) { // un travail gardé que le lanceur ne dit plus (réponse LISIBLE : aucun travail, ou fini) : oublié, le dessin normal revient
+          memo = false;
+          forget();
+          idle();
+        }
         const last = j && concerns(j) ? j : kept();
         return last && BUILDS.includes(last.verb) && (last.state === 'error' || last.state === 'done' && last.result?.ok ===
             false) ?
@@ -724,17 +756,8 @@
         unread = 0;
       try {
         for (;;) {
-          const p = Number.isInteger(j.done) && Number.isInteger(j.total) && j.total > 0 && j.done > 0 && j.done <= j.total && j
-            .unit === 'zones' ? [j.done, j.total] : null,
-            id = j.id;
-          stopper = () => Promise.resolve(launcher.call ? launcher.call('regen/job/cancel', {
-            id
-          }) : launcher.request?.('regen/job/cancel', {
-            json: {
-              id
-            }
-          })).catch(() => {});
-          draw(`<p data-state="building">${esc(tt(W.building(p)))}</p>${outline('data-stop', W.stop)}`);
+          memo = false;
+          showBuilding(j);
           await new Promise(res => setTimeout(res, W.pollMs));
           if (!alive()) return;
           const n = await current();
@@ -796,6 +819,12 @@
       }
     };
     idle();
+    // un travail de la base vu en cours par un dessin d'avant, qui concerne ce bloc (un de ses pays ; jamais une lecture NAT seule) : « en construction… » aussitôt, puis le suivi reprend
+    if (SEEN.job && SEEN.launcher === launcher && builds(SEEN.job) && SEEN.job.args.zones.some(z => z !== 'nat' && (!a.ids?.length || a
+        .ids.includes(z)))) {
+      memo = true;
+      showBuilding(SEEN.job);
+    }
     adopt();
     // la ligne de l'aide « Vous rejoignez une compagnie ? Commencez ici » sous le bloc, posée UNE fois par l'écran qui le dessine (`join` : ctx.help.joinLink, une promesse d'un nœud) et gardée à chaque redessin (setHtml) ; jamais sous une base périmée
     if (typeof join === 'function' && a.state !== 'stale') Promise.resolve().then(join).then(l => l && alive() && !box.querySelector(
@@ -947,6 +976,15 @@
    *  `status`, `scope`, `hosts`, `cycle`, la météo, les procédures d'un terrain, les cartes) n'en est pas : le bloc n'en dit rien, n'offre pas de l'arrêter, et elle n'est pas le « dernier travail » qui cacherait un échec. Un travail doit porter au moins un pays autre que `nat`. */
   const BUILDS = Object.freeze(['update', 'build', 'pickup', 'fetch']),
     builds = x => BUILDS.includes(x?.verb) && Array.isArray(x.args?.zones) && x.args.zones.some(z => z !== 'nat');
+  // le dernier travail de la base vu EN COURS, gardé au niveau du module (l'ergonome et Features, 29 déc. 2026, K3318 : Carburant redessine son corps pendant le travail, `paint` dessine une boîte NEUVE) : un nouveau dessin montre « en construction… » aussitôt, pour ce travail, s'il concerne le bloc ; oublié dès qu'il est fini, arrêté, ou qu'une réponse LISIBLE dit qu'il n'est plus
+  const SEEN = {
+      job: null,
+      launcher: null,
+      stopped: '' // l'id du dernier travail ARRÊTÉ par le pilote : le lanceur peut le dire encore en cours un instant, il n'est pas gardé de nouveau
+    },
+    forget = () => {
+      SEEN.job = SEEN.launcher = null;
+    };
   const keep = (zone, job) => {
     if (job) KEPT.set(zone, {
       at: Date.now(),
