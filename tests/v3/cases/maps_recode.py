@@ -13628,7 +13628,9 @@ def k2926(c):
       return (g.ticks || []).map(t => { const x = window.MapsProfile.xOf(g, t.nm * 1852); return { nm: t.nm, below: mag(x - 9, yb + 6, x + 9, yb + 22), above: mag(x - 9, yb - 24, x + 9, yb - 8) } }) }"""
     r = c.js(R)
     shown = [t['nm'] for t in r if t['below'] > 2]
-    c.ok(r and all(t['above'] == 0 for t in r), str(r), 'no figure inside the trace: none above the axis')
+    # a figure is 40 to 64 pixels of its colour; one or two are the blend of the descent line crossing the window (the profile 34 px taller since the empty
+    # cursor line takes no room, 29 Dec 2026: at 390 the line passes above « 60 »), never a figure
+    c.ok(r and all(t['above'] <= 2 for t in r), str(r), 'no figure inside the trace: none above the axis')
     c.ok(shown == ([10, 20, 30, 40, 50] if c.width < 500 else [10, 20, 30, 40, 50, 60]), str([shown, r]), 'the figures are under the axis; at 390 « 60 », next to « LFXD 66 NM », is silent (its tick stays), at 1280 there is room: all six')
     c.shot(f'K2926_{"expanded" if c.width < 1000 else "wide"}_{c.width}.png')
     c.check_errors()
