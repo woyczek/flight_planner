@@ -5139,7 +5139,7 @@ def a95(c):
     # ---- C: add an airline: the folder and the index; a taken or bad code writes nothing
     c.js("document.querySelector('[data-airline-add]').open = true")
     seeded = c.doc('airline/dfa/settings.json')
-    fill = lambda name, code: (c.page.fill('[data-card="onboard"] [data-f="co-name"]', name), c.page.fill('[data-card="onboard"] [data-f="co-code"]', code))
+    fill = lambda name, code: (c.page.fill('[data-card="onboard"] [data-f="co-name"]', name), c.page.press('[data-card="onboard"] [data-f="co-name"]', 'Tab'), c.page.fill('[data-card="onboard"] [data-f="co-code"]', code))   # leave the name first: the proposed code is written at its exit (K3057)
     fill('Taken', 'dfa')
     c.tap('[data-act="companyNext"]')
     c.until(f"document.querySelector('[data-card=\"onboard\"] [data-msg]').textContent.trim() !== ''", what='a message')
@@ -6594,6 +6594,7 @@ def a353(c):
     for name, want in [('Éclair Bleu', 'eclair'), ('Île-de-Ré Air', 'iledere'), ('Ñandú Æon', 'nandu'), ('Œuvre', 'uvre'), ('Ærø Air', 'r'),
                        ('Établissements Pétrolifères', 'etabliss'), ('A-B-C-D-E-F-G-H-I-J-K-L-M', 'abcdefgh'), ('日本語 Air', ''), ('--- ##', '')]:
         c.page.fill('[data-wizard] [data-f="co-name"]', name)
+        c.page.press('[data-wizard] [data-f="co-name"]', 'Tab')   # the exit of the field: the code is proposed there, nothing while typing (24 Dec 2026, K3057)
         proposed[name] = c.js("document.querySelector('[data-wizard] [data-f=co-code]').value")
         c.eq(proposed[name], want, f'the code proposed from « {name} »', what=f'proposed {name}')
     # ---- (c) the acronym of an added theme: accents out, capitals, only A-Z and 0-9 (the second one: « ß » becomes « SS » in capitals, after the marks)
@@ -8799,6 +8800,7 @@ def a144(c):
     c.until("document.querySelectorAll('[data-card=\"company\"] [data-airlines] [data-airline]').length === 2 && !!document.querySelector('[data-wizard]')", timeout=15000, what='the card and its stepper')
     c.js("document.querySelector('[data-airline-add]').open = true")
     c.page.fill('[data-wizard] [data-f="co-name"]', 'Zed Air')
+    c.page.press('[data-wizard] [data-f="co-name"]', 'Tab')   # leave the name first: the proposed code is written at its exit (K3057), then the code is typed over it
     c.page.fill('[data-wizard] [data-f="co-code"]', 'zed')
     c.tap('[data-act="companyNext"]')
     c.until("document.querySelector('[data-wizard] [data-msg]').textContent.trim() !== ''", timeout=8000, what='the folder exists: said')
@@ -9969,15 +9971,15 @@ def a149(c):
         c.js("() => { window.__shown.length = 0; const n = window.SogFrame.notify; n('with action', 'info', { key: 'a1', action: { label: 'Go', run() {} } }) }")
         c.eq(c.js(texts), ['with action'], 'the action note is shown', what='action shown')
         c.js("() => { const n = window.SogFrame.notify; n('later info', 'info', { key: 'i2' }); n('later alert', 'warn', { key: 'w2' }) }")
-        c.eq(c.js(texts), ['later info'], 'an information asked behind an action note takes its place (the alert waits its turn)', what='info in front')
+        c.eq(c.js(texts), ['with action'], 'an information (and an alert) asked behind an action note WAIT: nothing shown is moved (N271, the ergonomist 24 Dec 2026)', what='info behind')
         c.shot(f'A151_action_{c.width}_delivered.png')
         c.js(close)
-        c.eq(c.js(texts), ['later alert'], 'the alert is shown next, not the action note', what='alert')
+        c.eq(c.js(texts), ['later info'], 'the cross of the action note: what waited is shown next, in the order of arrival', what='info next')
         c.js(close)
-        c.eq(c.js(texts), ['with action'], 'the action note comes back when nothing else waits', what='action back')
+        c.eq(c.js(texts), ['later alert'], 'then the alert', what='alert')
         c.js(close)
-        c.eq(c.js(texts), [], 'and goes with its click', what='action closed')
-        c.eq(c.js('() => window.__shown'), ['with action', 'later info', 'later alert', 'with action'], 'the three were SHOWN in turn (not only asked)', what='shown list')
+        c.eq(c.js(texts), [], 'nothing left, nothing stuck (the action note went with its cross)', what='action closed')
+        c.eq(c.js('() => window.__shown'), ['with action', 'later info', 'later alert'], 'the three were SHOWN in turn (not only asked)', what='shown list')
         # the cap of eight drops information first, never an alert or an action
         c.js("() => { window.__shown.length = 0; const n = window.SogFrame.notify; n('first', 'info', { key: 'f0' }); n('keep me', 'warn', { key: 'w0' }); for (let i = 1; i <= 8; i++) n('i' + i, 'info', { key: 'q' + i }) }")
         seen = []
@@ -17830,11 +17832,14 @@ def a479(c):
         _edit_token(c)
         c.page.fill('[data-card="access"] [data-f="repo"]', repo)
         c.page.fill('[data-card="access"] [data-f="token"]', token)
+        asked = c.js('window.__notes.length')
         c.tap('[data-card="access"] [data-act="access"]')
         c.until("!!FrameData.github.config()", timeout=15000, what='the access is saved')
         c.until("!!document.querySelector('.f-note')", timeout=15000, what='the notification after saving')
         c.wait(2500)
-        return {'msg': norm(c.text('[data-card="access"] [data-msg]')), 'notes': norm(c.js("[...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')")),
+        # the notifications ASKED by this save, not those on the screen: on a phone one note shows at a time and « Enregistré. Synchroniser maintenant » (an action note) stays in front, the
+        # warning waits behind it (N271, 24 Dec 2026: nothing shown is moved); the card says the same words at once (data-msg)
+        return {'msg': norm(c.text('[data-card="access"] [data-msg]')), 'notes': norm(c.js("(n) => window.__notes.slice(n).join(' | ')", asked)),
                 'saved': c.js("!!FrameData.github.config()"), 'saved_to': c.js("FrameData.github.config()?.repo")}
     ok = save('ok')
     c.eq((ok['saved'], ok['saved_to']), (True, 'grp/data'), 'it works: saved', what='ok saved')
