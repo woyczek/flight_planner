@@ -1189,7 +1189,8 @@
           asked: new Set(),
           queue: [],
           running: false,
-          nat: false
+          nat: false,
+          rad: null
         }).get(api),
         list = Array.isArray(needs) ? needs : [],
         // LE GESTE du pilote (« Réessayer », 29 déc. 2026 : un geste n'est jamais refusé) : `{ gesture: true }` ne consulte pas la mémoire de la session (`tried`) et n'envoie pas `auto` (il passe la garde d'office du lanceur) ;
@@ -1236,16 +1237,47 @@
       // les routes NAT (une ligne `{ layer: 'nat' }` de `need`, sans pays) : rendues à `natEnsure` de la base, qui garde ses bornes ; après les travaux des pays du vol (le lanceur ne fait qu'une opération à la fois)
       const wantNat = list.some(x => x && typeof x === 'object' && x.layer === 'nat' && !x.zone) && typeof api.natEnsure ===
         'function',
+        // la prise du RAD (une ligne `{ layer: 'fra-rad', wait, dep, arr, fl, rules, date }` de `need`, l'ergonome, 29 déc. 2026) : `radEnsure` de la base, le SEUL appelant ; une fois par faits dans la session ; `wait` est dit au
+        // lecteur (`out.rad.wait`) : `take` ne l'attend jamais (comme le travail d'un pays), c'est l'écran qui attend la fin (`on('rad')`, `radState()`) quand `wait` est vrai ; sans les cinq faits, la ligne reste dans `left`
+        radLine = typeof api.radEnsure === 'function' ? list.find(x => x && typeof x === 'object' && x.layer === 'fra-rad' && !x
+          .zone && typeof x.dep === 'string' && typeof x.arr === 'string' && Number.isInteger(x.fl) && typeof x.date === 'string') :
+        null,
+        radFacts = radLine ? {
+          dep: radLine.dep,
+          arr: radLine.arr,
+          fl: radLine.fl,
+          ...(radLine.rules ? {
+            rules: radLine.rules
+          } : {}),
+          date: radLine.date
+        } : null,
+        radKey = radFacts ? 'rad|' + JSON.stringify(radFacts) : '',
+        // un travail à la fois : les routes NAT d'abord, puis la prise du RAD (le lanceur ne fait qu'une opération à la fois)
+        tail = (n, r) => Promise.resolve(n ? api.natEnsure({
+          why: 'flight-plan'
+        }) : null).catch(() => null).then(() => r ? api.radEnsure(r) : null).catch(() => null),
         askNat = () => {
-          out.nat = 'asked';
-          if (mem.running) mem.nat = true;
-          else Promise.resolve(api.natEnsure({
-            why: 'flight-plan'
-          })).catch(() => null);
+          if (wantNat) out.nat = 'asked';
+          if (radFacts && !(auto && mem.asked.has(radKey))) {
+            mem.asked.add(radKey);
+            out.rad = {
+              asked: true,
+              wait: radLine.wait === true
+            };
+          } else if (radFacts) out.skipped.push({
+            layer: 'fra-rad',
+            why: 'tried'
+          });
+          const r = out.rad ? radFacts : null;
+          if (mem.running) {
+            mem.nat = mem.nat || wantNat;
+            mem.rad = r || mem.rad;
+          } else if (wantNat || r) tail(wantNat, r);
         };
       for (const o of list.filter(x => x && typeof x === 'object' && !(x.layer === 'nat' && !x.zone)).slice(0, 200)) {
         const zone = typeof o.zone === 'string' && ZONE_ID.test(o.zone) ? o.zone : '';
         if (zone && TAKEN.includes(o.layer)) by.set(zone, new Set([...(by.get(zone) || []), o.layer]));
+        else if (o === radLine) continue; // la prise du RAD : `radEnsure`, jamais rendue dans `left`
         else if (typeof o.layer === 'string' && o.layer.length <= 20 && !out.left.some(l => l.zone === (zone || undefined) && l
             .layer === o.layer && l.icao === (typeof o.icao === 'string' ?
               o.icao.slice(0, 8) : undefined))) out.left.push({
@@ -1284,7 +1316,7 @@
         }
       }
       if (!todo.length) {
-        if (wantNat) askNat();
+        if (wantNat || radFacts) askNat();
         return out;
       }
       if (!auto) // le geste relance ce que la file d'attente tenait déjà : une seule fois
@@ -1293,12 +1325,12 @@
       if (mem.running) { // le vol d'avant a encore des demandes à la suite : celles-ci se mettent derrière
         mem.queue.push(...todo);
         out.waiting.push(...todo.flatMap(said));
-        if (wantNat) askNat();
+        if (wantNat || radFacts) askNat();
         return out;
       }
       const first = todo.shift();
       mem.running = true;
-      if (wantNat) askNat();
+      if (wantNat || radFacts) askNat();
       const r = await launch(api, launcher, reader, first.zone, first.auto, first.slices).catch(() => ({
         state: 'error'
       }));
@@ -1324,6 +1356,7 @@
         if (r.state !== 'error') { // un travail tourne, pas de lanceur, plafond ou refus : la suite ne part pas non plus
           mem.running = false;
           mem.nat = false;
+          mem.rad = null;
           out.skipped.push(...todo.flatMap(fail));
           return out;
         }
@@ -1348,11 +1381,12 @@
           }
         } finally {
           mem.running = false;
-          if (mem.nat) {
+          if (mem.nat || mem.rad) {
+            const n = mem.nat,
+              r = mem.rad;
             mem.nat = false;
-            Promise.resolve(api.natEnsure({
-              why: 'flight-plan'
-            })).catch(() => null);
+            mem.rad = null;
+            tail(n, r);
           }
         }
       })();

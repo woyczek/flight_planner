@@ -79,6 +79,7 @@ ac.minRunway('A320', sheet);                         // { ft, origin: 'pilot' | 
 ac.gaps([{ id, type, sheet }], { max: 200 });      // { rows: [{ missing, covered, blocks, degrades }], counts, truncated }: closed codes, on demand (SOG-0858)
 aerodb.on('change', () => redraw());                // a zone loaded, a published file changed
 aerodb.on('nat', () => redraw());                   // a NAT read that ENDED WELL (no payload: read natState(); never a `change`)
+aerodb.on('rad', () => redraw());                   // the take of the RAD changed (no payload: read radState()); said at a request's start and end, then at each change of a queued take (one bounded follow)
 ```
 
 Rules for modules:

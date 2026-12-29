@@ -40058,12 +40058,14 @@ const held = { ...zone('fr', [['LFPG', 'PARIS CHARLES DE GAULLE', 49.01, 2.55, 3
 const clone = v => JSON.parse(JSON.stringify(v));
 // a launcher of the case: every `base/update` asked is kept with the function that ends its job; the reader keeps what is written (the coverage of the station)
 const mk = (files0, o = {}) => {
-  const files = clone(files0), calls = [], puts = [], seq = []; // seq: the order of what the base does at the end of a job: the cache revalidated, then the base told to read again
+  const files = clone(files0), calls = [], puts = [], seq = [], rads = []; // rads: what the base asks of the launcher for the RAD (`route/rad-take`) // seq: the order of what the base does at the end of a job: the cache revalidated, then the base told to read again
   const launcher = o.none ? null : {
     info: () => 'info' in o ? o.info : { host: '127.0.0.1', lan: false },
     request: async r => r === 'regen/verbs' ? { status: 200, body: { verbs: o.verbs || ['base/update', 'base/hosts'] } } : null,
     current: async () => o.cur || null,
     job: (route, body, opt = {}) => {
+      if (body.verb === 'rad-state') return Promise.resolve({ state: 'done', result: { state: (o.radStates || ['held']).shift() || 'held' } }); // the state the launcher says, in turn
+      if (body.verb === 'rad-take') { rads.push({ set: body.set, verb: body.verb, auto: body.auto, why: body.why, args: body.args }); return Promise.resolve(o.radBusy ? { status: 409, reason: 'busy' } : { state: 'done', result: { state: 'read' } }); }
       if (body.verb !== 'update') return Promise.resolve({ state: 'done', result: { hosts: [] } });
       if (o.autoRefuse && body.auto === true) return new Promise(res => setTimeout(() => res({ status: 409, reason: 'auto-limit' }), o.autoRefuse)); // the launcher refuses the AUTOMATIC request after a while (its guard); a gesture is never refused by it
       if ('failNow' in o) return o.failNow instanceof Error ? Promise.reject(o.failNow) : Promise.resolve(o.failNow); // the launcher answers at once with a failure (no progress)
@@ -40075,7 +40077,7 @@ const mk = (files0, o = {}) => {
     put: async (p, v) => { files[p] = clone(v); puts.push(clone(v.zones)); return { rev: 'w' }; } };
   const db = ctx.AeroDB.create({ reader, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 200, airports: raw, launcher });
   db.on('change', e => { if (e && e.refreshed) seq.push(['refreshed']); });
-  return { db, calls, puts, seq, view: () => calls.map(x => [x.zones, x.fetch, x.ead]), more: () => calls.map(x => [x.slices || null, 'personal' in x && x.personal !== undefined, x.auto === true]) };
+  return { db, calls, puts, seq, rads, view: () => calls.map(x => [x.zones, x.fetch, x.ead]), more: () => calls.map(x => [x.slices || null, 'personal' in x && x.personal !== undefined, x.auto === true]) };
 };
 const ok = { state: 'done', ok: true, result: { ok: true } }, bad = { ok: false, status: 500, message: 'boom' };
 const fin = (m, i, v) => { if (m.calls[i]) m.calls[i].end(v); };
@@ -40206,6 +40208,21 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     await need(m, [{ layer: 'nat' }]); await until(() => m.calls.length > 0); out.natSigBefore = [nats, changes]; fin(m, 0, ok); await tick(120); out.natSig = [nats, changes, fails]; }
   m = mk({}); { let nats = 0; m.db.on('nat', () => { nats++; }); await need(m, [{ layer: 'nat' }]); await until(() => m.calls.length > 0); fin(m, 0, { state: 'done', ok: true, result: { ok: false } }); await tick(120); out.natSigFail = nats; }
   m = mk({}); { const r = await need(m, ['LFXC', { layer: 'nat' }]); await tick(80); out.natBehindBefore = m.view(); fin(m, 0, ok); await until(() => m.calls.length > 1); out.natBehind = [r.nat, m.view(), m.calls[1].why]; }
+  // 20. THE RAD IS TAKEN BY `take`, THE ONLY CALLER (the ergonomist and Features, 29 Dec 2026): a line `fra-rad` with the five facts is handed to `radEnsure` (automatic, with its cause), never left to the caller, never awaited by `take` (`wait` is said to the reader); once per facts in the session; behind the jobs of the countries and the NAT read (the launcher does one operation at a time); without the five facts the line stays in `left`
+  const rl = { layer: 'fra-rad', wait: false, dep: 'LFXC', arr: 'LFXD', fl: 100, rules: 'I', date: '2026-12-30' };
+  m = mk({}); { const r1 = await need(m, [rl]); await tick(60); const r2 = await need(m, [rl]); await tick(60);
+    out.radLow = [r1.rad, r1.left, m.rads, r2.rad === undefined ? null : r2.rad, r2.skipped, m.rads.length]; }
+  m = mk({}); { const r = await need(m, [{ ...rl, wait: true, fl: 250 }]); await tick(60); out.radHigh = [r.rad, m.rads.length]; }
+  m = mk({}); { const r = await need(m, [{ layer: 'fra-rad', wait: false }]); await tick(60); out.radNoFacts = [r.rad === undefined ? null : r.rad, r.left, m.rads.length]; }
+  m = mk({}); { const r = await need(m, ['LFXC', rl]); await tick(80); const before = m.rads.length; fin(m, 0, ok); await until(() => m.rads.length > 0); out.radBehind = [r.rad, before, m.rads.length]; }
+  m = mk({}); { await need(m, [{ layer: 'nat' }, rl]); await tick(80); const before = m.rads.length; fin(m, 0, ok); await until(() => m.rads.length > 0); out.radAfterNat = [before, m.rads.length]; }
+  // 21. `aerodb.on('rad', fn)`: THE TAKE OF THE RAD SAYS WHERE IT IS (Features, 29 Dec 2026: Carburant does not poll): without payload (the listener reads `radState()`); said when a request starts and when it ends; a take that the launcher QUEUES ends without the call knowing: ONE bounded follow reads the state again and says every change, until a final state; a listener that fails stops nobody; never a `change`
+  m = mk({}); { let rs = 0, ch = 0, ok2 = 0; m.db.on('rad', () => { rs++; }); m.db.on('rad', () => { throw new Error('a listener that fails'); }); m.db.on('rad', () => { ok2++; }); m.db.on('change', () => { ch++; });
+    await need(m, [rl]); await tick(80); out.radEvent = [rs, ok2, ch]; }
+  ctx.AeroDBRadTake.W.pollMs = 20; ctx.AeroDBRadTake.W.polls = 6;
+  m = mk({}, { radBusy: true, radStates: ['queued', 'running', 'read'] }); { let rs = 0; m.db.on('rad', () => { rs++; }); await need(m, [rl]); await tick(10); const early = rs; await tick(300); const done = rs; await tick(200); out.radFollow = [early, done, rs]; }
+  m = mk({}, { radBusy: true, radStates: ['running', 'running', 'running', 'running', 'running', 'running', 'running', 'running'] }); { let rs = 0; m.db.on('rad', () => { rs++; }); await need(m, [rl]); await tick(500); const bound = rs; await tick(200); out.radBound = [bound, rs]; }
+  m = mk({}, { radBusy: true, radStates: ['queued', 'running', 'read'] }); { let rs = 0; m.db.on('rad', () => { rs++; }); await need(m, [rl]); await need(m, [{ ...rl, fl: 110 }]); await tick(500); out.radOneFollow = [rs, m.rads.length]; }
   console.log(JSON.stringify(out)); process.exit(0);
 })().catch(e => { console.log('ERR ' + (e && e.stack || e)); process.exit(1); });
 """
@@ -40265,6 +40282,15 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     c.eq((o.get('jnNoTry'), o.get('jnNoOk')), (['started'] * 4 + [1], ['started', 2]), 'a request JOINED to the running job of its country writes nothing in the bound of `add`: it is not a try (four joined requests, then the bound still allows a real one) and its success is not recorded (after the end of the job, the next `add` asks for real)', what='bound untouched')
     c.eq(o.get('jnCycles'), ['started'] * 4, 'three jobs of the country each joined by an `add`, then a fourth `add`: the joined requests were no tries, so the fourth asks for real (no `auto-limit`)', what='joined no try')
     c.eq(o.get('jnGesture'), [1, 'started', 1], 'a GESTURE (`add`) that joins an automatic request which the launcher then REFUSES (`auto-limit`) is not refused with it: it starts for itself (the automatic one is told skipped, the gesture starts one real call)', what='gesture not refused')
+    c.eq(o.get('radEvent'), [2, 2, 0], 'a take that ended well says `rad` twice (the request started, the request ended), no `change`; a listener that fails stops nobody', what='rad event')
+    c.eq(o.get('radFollow'), [2, 5, 5], 'a take the launcher QUEUES: said at the start and at the end of the call (2), then the follow reads `radState()` and says every CHANGE (queued, running, read), once the state is final it stops', what='rad follow')
+    c.eq(o.get('radOneFollow'), [7, 2], 'two takes queued at once: ONE follow only (two requests = four sayings, the follow three changes)', what='rad one follow')
+    c.eq(o.get('radBound'), [3, 3], 'a state that never becomes final: the follow is BOUNDED (`W.polls` reads), it says the start, the end, the first reading, then the changes only (none)', what='rad bound')
+    c.eq(o.get('radLow'), [{'asked': True, 'wait': False}, [], [{'set': 'route', 'verb': 'rad-take', 'auto': True, 'why': 'flight-plan', 'args': {'dep': 'LFXC', 'arr': 'LFXD', 'fl': 100, 'rules': 'I', 'date': '2026-12-30'}}], None, [{'layer': 'fra-rad', 'why': 'tried'}], 1], 'a `fra-rad` line with its five facts: handed to `radEnsure` (NOT left), ONE automatic `route/rad-take` with the five facts and its cause `flight-plan`, `take` says `wait` and does not wait; asked again with the same facts: not sent again (`tried`)', what='rad low')
+    c.eq(o.get('radHigh'), [{'asked': True, 'wait': True}, 1], 'the line that the calculation waits for (`wait: true`): the same ONE call, `wait: true` said to the reader', what='rad high')
+    c.eq(o.get('radNoFacts'), [None, [{'layer': 'fra-rad'}], 0], 'without the five facts: nothing is sent to the launcher, the line stays in `left` for the caller', what='rad no facts')
+    c.eq(o.get('radBehind'), [{'asked': True, 'wait': False}, 0, 1], 'behind the job of the country of the flight: nothing while it runs, the RAD is asked when it ends (one operation at a time)', what='rad behind')
+    c.eq(o.get('radAfterNat'), [0, 1], 'behind the NAT read: nothing while it runs, the RAD when it ends', what='rad after nat')
     c.eq(o.get('natOnly'), [0, 'asked', [[['nat'], True, None]], 'flight-plan', True], 'a NAT need alone: handed to `natEnsure` (not left to the caller), one update of the zone `nat` with its cause `flight-plan` (a word of the launcher\'s list), automatic', what='NAT only')
     c.eq((o.get('natSigBefore'), o.get('natSig'), o.get('natSigFail')), ([0, 0], [1, 0, 1], 0), 'a NAT read that ENDED WELL emits `nat` once (a listener that fails does not stop the next ones), never a `change`; before its end nothing; a read that FAILED emits nothing', what='nat event')
     c.eq((o.get('natTwice'), o.get('natAfterEnd')), (1, 1), 'asked again while its job runs, or after it ended (less than five minutes): no second job (the bounds of `natEnsure` stay)', what='NAT bounds')
@@ -40532,6 +40558,13 @@ const skip = n => n.skipped.map(x => [x.zone || '', x.layer, x.why].filter(Boole
   R.natRunning = await natKey(natFlight(east), { job: { id: 'j', state: 'running', set: 'base', verb: 'update', args: { zones: ['nat'] } } });
   R.natOtherJob = await natKey(natFlight(east), { job: { id: 'j', state: 'running', set: 'base', verb: 'update', args: { zones: ['xa'] } } });
   R.natEmpty = (await N.need({}, ctx())).nat;
+  // fra-rad: the line says if the calculation WAITS for it (`wait`) and carries the five facts of the take (the ergonomist, 29 Dec 2026: « son souci est la latence, pas le téléchargement »)
+  const radOf = async (f, o = {}) => (await N.need(f, ctx({ scope: allCurrent, ...o }))).needs.filter(x => x.layer === 'fra-rad');
+  const rf = { dep: 'LFXC', arr: 'LFXD', rules: 'IFR', fl: 100, date: '2026-12-30', band: 'low' };
+  R.radLow = await radOf(rf); R.radHigh = await radOf({ ...rf, fl: 250, band: 'high' });
+  R.radNoFacts = [await radOf({ ...rf, fl: undefined }), await radOf({ ...rf, date: undefined }), await radOf({ ...rf, fl: 'x' }), await radOf({ ...rf, fl: 12.5 })];
+  R.radNone = [await radOf({ ...rf, rules: 'VFR' }), await radOf({ ...rf, rules: undefined }), await radOf({ ...rf, band: null }), await radOf(rf, { radHeld: true }), await radOf(rf, { can: false }), await radOf({ ...rf, example: true })];
+  R.radOnce = (await radOf(rf)).length;
   R.radHeld = [await cx(['a.json']), await cx([]), await cx(undefined)];
   console.log(JSON.stringify(R));
 })();
@@ -40544,18 +40577,24 @@ const skip = n => n.skipped.map(x => [x.zone || '', x.layer, x.why].filter(Boole
     c.eq([out['natLocal'], out['natWest'], out['natSouth']], [[False, []]] * 3, 'a flight that does not cross (inside Europe, both ends west of 30° W, a crossing south of 15° N) needs no NAT', what='NAT not crossing')
     c.eq([out['natNoLauncher'], out['natRunning'], out['natOtherJob']], [[True, []], [True, []], [True, ['nat']]], 'without a launcher, or while a job of the zone `nat` runs, nothing is asked (the fact `crosses` stays); a job of another zone does not hold it', what='NAT held back')
     c.eq(out['natEmpty'], {'crosses': False}, 'a flight with no route: `nat.crosses` is false, never absent', what='NAT empty')
+    fr = {'layer': 'fra-rad', 'dep': 'LFXC', 'arr': 'LFXD', 'rules': 'I', 'date': '2026-12-30'}
+    c.eq(out['radLow'], [{**fr, 'wait': False, 'fl': 100}], 'IFR under the cut: ONE line `fra-rad`, `wait: false` (taken in the background, the calculation does not wait), with the five facts of the take (dep, arr, fl, rules, date)', what='rad low')
+    c.eq(out['radHigh'], [{**fr, 'wait': True, 'fl': 250}], 'IFR at or above the cut: `wait: true` (the calculation waits, as before), the same five facts', what='rad high')
+    c.eq(out['radNoFacts'], [[{'layer': 'fra-rad', 'wait': False}]] * 4, 'a level or a date that the flight does not give (or a level that is not a whole number): the line stays, WITHOUT the facts: `take` does not launch what it cannot say', what='rad no facts')
+    c.eq(out['radNone'], [[]] * 6, 'VFR, no rule said, no band, held (`radHeld`), no launcher, the example flight: no fra-rad', what='rad none')
+    c.eq(out['radOnce'], 1, 'one line only', what='rad once')
     c.eq(out['zones'], ['xa', 'xc', 'xb', 'xd'], 'the countries of the flight, in its order: departure, arrival, alternate, then the one only the route crosses', what='zones')
     c.eq(out['high'], ifr + ['fra-rad'], 'IFR at a high level: spaces and airways of EVERY country of the route (the one only crossed too), procedures of the three aerodromes, then fra-rad', what='high')
     c.eq(out['highSkipped'], [], 'nothing is skipped when nothing waits for the user', what='nothing skipped')
-    c.eq([out['low'], out['noBand'], out['noRules']], [ifr] * 3, 'a low band, no band, no rule: the same spaces and airways, no fra-rad (fra-rad waits for the level; the level never changes spaces or airways)', what='low, none')
+    c.eq([out['low'], out['noBand'], out['noRules']], [ifr + ['fra-rad'], ifr, ifr], 'a low band (IFR said): the same spaces and airways, plus fra-rad taken WITHOUT being awaited (`wait: false`, the ergonomist, 29 Dec 2026); no band, no rule: no fra-rad (fra-rad waits for the level and the rule; the level never changes spaces or airways)', what='low, none')
     c.eq(out['vfr'], ['xa:spaces', 'xa:ground_vfr', 'xa:procedures:LFXC', 'xc:spaces', 'xc:ground_vfr', 'xc:procedures:EGXX', 'xb:spaces', 'xb:ground_vfr', 'xb:procedures:LFXD', 'xd:spaces', 'xd:ground_vfr'], 'VFR: spaces and ground_vfr, no airways, no fra-rad', what='vfr')
     c.eq(out['example'], [True, [], 0, []], 'the example flight asks nothing', what='example')
     c.eq(out['heldSpaces'], ['xc:airways', 'fra-rad'], 'spaces held, airways asked: ONE take for the country (plus the flight\'s fra-rad)', what='spaces held')
-    c.eq(out['change'], [['fra-rad'], [], []], 'everything held: only fra-rad is left for a high level; a low band asks nothing; fra-rad held asks nothing: the complementary layer once', what='band change')
+    c.eq(out['change'], [['fra-rad'], ['fra-rad'], []], 'everything held: only fra-rad is left, for a high level (awaited) and for a low band (taken without being awaited); fra-rad held asks nothing: the complementary layer once', what='band change')
     c.eq(out['tick'], [['xb:spaces:manual', 'xb:airways:not-personal'], []], 'a layer whose way out is a deposited file or the tick is skipped with its closed word, never asked', what='tick')
     c.eq(out['pelican'], [[], [], [], False], 'the pelican sites are DELIVERED with the application (the user, 24 Dec 2026): `need` never answers them, whatever `flight.pelican` says (no line, no skipped, not in the closed list)', what='pelican')
     c.eq(out['noLauncher'], [[], ['unbuildable']], 'no launcher: nothing to take', what='no launcher')
-    c.eq(out['table'], [{'country': ['spaces', 'airways'], 'airport': ['procedures'], 'flight': ['fra-rad']}, {'country': ['spaces', 'ground_vfr'], 'airport': ['procedures'], 'flight': []}, {'country': ['spaces', 'airways'], 'airport': ['procedures'], 'flight': []}, {'country': ['spaces', 'airways'], 'airport': ['procedures'], 'flight': []}], 'the table alone, with no ctx and no launcher', what='table')
+    c.eq(out['table'], [{'country': ['spaces', 'airways'], 'airport': ['procedures'], 'flight': ['fra-rad'], 'soft': []}, {'country': ['spaces', 'ground_vfr'], 'airport': ['procedures'], 'flight': [], 'soft': []}, {'country': ['spaces', 'airways'], 'airport': ['procedures'], 'flight': [], 'soft': ['fra-rad']}, {'country': ['spaces', 'airways'], 'airport': ['procedures'], 'flight': [], 'soft': []}], 'the table alone, with no ctx and no launcher: `flight` is awaited (IFR, high), `soft` is taken without being awaited (IFR, low)', what='table')
     c.eq(out['codes'], [['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad'], ['manual', 'not-personal']], 'the closed lists', what='codes')
     sa, sg, sgv = ['spaces', 'airways'], ['spaces', 'ground_vfr'], ['spaces', 'airways', 'ground_vfr']
     c.eq(out['letters'], [['I', 'high', sa, ['fra-rad']], ['V', 'high', sg, []], ['Y', 'high', sgv, ['fra-rad']], ['Z', 'high', sgv, ['fra-rad']], [None, 'high', sa, []], [None, 'low', sgv, []], [None, None, sa, []]], 'the LETTER of box 8 as Carburant writes it (`route.rules`), one line each: I the IFR part, V the VFR part, Y and Z the UNION of the two (no `mixed` value), absent (not said) spaces and airways plus ground_vfr when the band is low (level or ceiling of the sheet under the cut), never IFR by default; fra-rad only with an IFR part said and the high band', what='rules letters')
@@ -40828,7 +40867,7 @@ const flight = { dep: 'ENXA', arr: 'LFXC', rules: 'IFR', band: 'high', route: { 
     c.eq(out['some'], ['xn:spaces', 'xn:airways', 'xn:procedures:ENXA', 'xf:spaces', 'xf:airways', 'xf:procedures:LFXC', 'xd:spaces', 'xd:airways', 'xh:spaces', 'xh:airways', 'fra-rad'], 'two copies deposited on the station (xs, xg: in force, layers current): nothing is asked for them, the others are', what='copies deposited')
     c.eq(out['someAsk'], ['xn', ['xf', 'xd', 'xh'], 4], 'the countries still open: four, the first asked now', what='open')
     c.eq(out['all'], [['fra-rad'], None, 0], 'every copy deposited: only fra-rad is left, no country to ask', what='all deposited')
-    c.eq(out['low'], eve, 'a low band asks the SAME spaces and airways, without fra-rad (the level decides fra-rad only)', what='low band')
+    c.eq(out['low'], eve + ['fra-rad'], 'a low band asks the SAME spaces and airways, plus fra-rad taken without being awaited (the level decides fra-rad only, and whether it is awaited)', what='low band')
     c.eq(out['noPlace']['checked'] is False and out['noPlace']['reason'], 'no-route', 'a route nobody can place is not guessed: said, not drawn', what='no place')
 
 
@@ -40853,12 +40892,12 @@ const dom = { dep: 'LFXC', arr: 'LFXD', rules: 'IFR', band: 'low' };
 """)
     if out is None:
         return
-    c.eq(out['low'], [['xf'], ['xf:spaces', 'xf:airways', 'xf:procedures:LFXC', 'xf:procedures:LFXD'], 'xf', []], 'one country, its spaces, its airways and the procedures of the two aerodromes; a low band: no fra-rad; nothing else is asked', what='domestic low')
+    c.eq(out['low'], [['xf'], ['xf:spaces', 'xf:airways', 'xf:procedures:LFXC', 'xf:procedures:LFXD', 'fra-rad'], 'xf', []], 'one country, its spaces, its airways and the procedures of the two aerodromes; a low band: fra-rad taken without being awaited; nothing else is asked', what='domestic low')
     c.eq(out['high'], ['xf:spaces', 'xf:airways', 'xf:procedures:LFXC', 'xf:procedures:LFXD', 'fra-rad'], 'a high band: the same, plus fra-rad', what='domestic high')
     c.eq(out['none'], ['xf:spaces', 'xf:airways', 'xf:procedures:LFXC', 'xf:procedures:LFXD'], 'no band: the same as low, fra-rad waits for the level', what='no band')
     c.eq(out['vfr'], ['xf:spaces', 'xf:ground_vfr', 'xf:procedures:LFXC', 'xf:procedures:LFXD'], 'VFR: the spaces and the VFR ground, no airways, no fra-rad', what='vfr')
     c.eq(out['held'], ['fra-rad'], 'the country held and current: only fra-rad is left at a high band', what='held')
-    c.eq(out['local'], ['xf:spaces', 'xf:airways', 'xf:procedures:LFXC'], 'a local flight (the same aerodrome twice): the same country once, one procedures line', what='local')
+    c.eq(out['local'], ['xf:spaces', 'xf:airways', 'xf:procedures:LFXC', 'fra-rad'], 'a local flight (the same aerodrome twice): the same country once, one procedures line', what='local')
     c.eq(out['route'], ['xf'], 'a route that stays inside the country adds no other country', what='route inside')
 
 

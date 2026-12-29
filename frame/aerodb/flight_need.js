@@ -225,10 +225,15 @@
     const altn = pick('altn');
     const rules = rulesOf(pick('rules')),
       band = pick('band') === 'high' || pick('band') === 'low' ? pick('band') :
-      null; // levelBand() de frame/lib/current_flight.js, calculé par l'appelant : aucune coupure ici
+      null, // levelBand() de frame/lib/current_flight.js, calculé par l'appelant : aucune coupure ici
+      // les faits que la prise du RAD envoie au lanceur (rad_take.js : le niveau en FL, entier, et la date du vol) : absents, la ligne `fra-rad` ne les porte pas et `take` ne la lance pas
+      lvl = pick('fl') == null || pick('fl') === '' ? NaN : Number(pick('fl')),
+      day = String(pick('date') ?? '');
     return {
       rules,
       band,
+      fl: Number.isInteger(lvl) && lvl >= 0 && lvl <= 999 ? lvl : null,
+      date: /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null,
       example: flight.example === true,
       // le terrain habituel : une ENTRÉE au rôle `home` (le pays EN ENTIER, les sources sans compte : la règle du 21 déc. 2026), indépendante du vol ; le vol d'exemple ne garde que lui
       codes: [...one('home', pick('home')), ...(flight.example === true ? [] : [...one('dep', pick('dep')), ...one('arr', pick('arr')),
@@ -310,7 +315,9 @@
     return {
       country: ['spaces', ...(air ? ['airways'] : []), ...(vfr ? ['ground_vfr'] : [])],
       airport: ['procedures'],
-      flight: [...(ifr && f?.band === 'high' ? ['fra-rad'] : [])]
+      flight: [...(ifr && f?.band === 'high' ? ['fra-rad'] : [])],
+      // sous la coupure : récupérée SANS ÊTRE ATTENDUE (l'ergonome, 29 déc. 2026 : « son souci est la latence, pas le téléchargement »)
+      soft: [...(ifr && f?.band === 'low' ? ['fra-rad'] : [])]
     };
   }
   async function build(flight, ctx) {
@@ -469,9 +476,23 @@
     if (nat.crosses && ctx.can === true && !building.has('nat')) needs.push({
       layer: 'nat'
     });
-    for (const layer of f.example ? [] : table.flight) {
+    // `wait` : vrai = le calcul l'ATTEND (IFR, bande 'high'), faux = prise en fond, le calcul part tout de suite ; les cinq faits de la prise sont sur la ligne quand le vol les donne
+    const dep = f.codes.find(c => c[0] === 'dep')?.[1],
+      arr = f.codes.find(c => c[0] === 'arr')?.[1],
+      radFacts = dep && arr && f.fl != null && f.date ? {
+        dep,
+        arr,
+        fl: f.fl,
+        ...(f.rules ? {
+          rules: f.rules
+        } : {}),
+        date: f.date
+      } : {};
+    for (const [layer, wait] of f.example ? [] : [...table.flight.map(l => [l, true]), ...table.soft.map(l => [l, false])]) {
       if (ctx.radHeld !== true && ctx.can === true) needs.push({
-        layer
+        layer,
+        wait,
+        ...radFacts
       });
     }
     // UNE demande à la fois : le premier pays à construire, sinon le premier à mettre à jour, dans l'ordre du vol ; aucune tant qu'un travail tourne

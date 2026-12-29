@@ -559,6 +559,8 @@
       loading = new Map(), // zone → promesse de chargement
       missing = new Set(), // zones sans fichier publié (sondées en vain)
       listeners = new Set(),
+      radFns =
+      new Set(), // écouteurs de `on('rad')` : la prise automatique du RAD a changé d'état (sans charge : ils relisent radState())
       natFns = new Set(), // écouteurs de `on('nat')` : une lecture NAT qui a réussi (sans charge : ils relisent natState())
       stateFns = new Set(); // écouteurs de l'état de la base (on('state')) : lecture commencée ou finie, base rafraîchie
     let listing = false, // la liste des zones publiées est en cours de lecture
@@ -2141,7 +2143,8 @@
       },
       /** Écoute des changements (zone ouverte, fichier publié changé) ; rend la fonction de désabonnement. */
       on(event, fn) {
-        const set = event === 'change' ? listeners : event === 'state' ? stateFns : event === 'nat' ? natFns : null;
+        const set = event === 'change' ? listeners : event === 'state' ? stateFns : event === 'nat' ? natFns : event === 'rad' ?
+          radFns : null;
         if (!set) return () => {};
         set.add(fn);
         return () => set.delete(fn);
@@ -2795,7 +2798,8 @@
       },
       /** La prise automatique du RAD (rad_take.js ; contrat fermé) : `await aerodb.radEnsure({ dep, arr, fl, rules, date })` demande au lanceur de ce poste la prise du RAD du vol, `await aerodb.radState()` dit où elle en est ; les deux rendent
        *  `{ state, reason?, status? }` (state : held | read | unchanged | queued | running | refused | failed | not-needed | out-of-range) et ne lèvent jamais ; le lanceur juge le vol (VFR, niveau, zone, cycle), pas ce service. */
-      radEnsure: facts => loadOwn('rad_take.js', 'AeroDBRadTake').then(() => window.AeroDBRadTake.ensure(launcher, facts)).catch(() =>
+      radEnsure: facts => loadOwn('rad_take.js', 'AeroDBRadTake').then(() => window.AeroDBRadTake.ensure(launcher, facts, () =>
+        emitState(radFns))).catch(() =>
         ({
           state: 'failed',
           reason: 'child'

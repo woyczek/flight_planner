@@ -53,41 +53,80 @@
   /** Un lanceur PLUS ANCIEN que ce verbe : il répond 400 `unknown operation <jeu>/<verbe>` (tools/regen_jobs.py, `start`, la même phrase depuis octobre ; le client la rend telle quelle, `{ ok: false, status: 400, message }`). Ce n'est pas un échec du pilote : « rien à faire », comme `off`. */
   const older = (r, sent) => r?.status === 400 && r.message === `unknown operation ${sent.set}/${sent.verb}`;
   const inflight = new Map(); // faits → demande en cours : deux appels pour les mêmes faits n'en font qu'une
+  // `on('rad')` (sans charge ; l'écran relit `radState()`) : dit au départ d'une demande et à sa fin ; une prise `queued` / `running` finit sans que l'appel le sache : UN suivi, borné (`W`), relit l'état au pas de `pollMs` et le dit à chaque changement, jusqu'à un état final
+  const W = {
+    pollMs: 3000,
+    polls: 20
+  };
+  let following = false;
+  const follow = (launcher, say) => {
+    if (following) return;
+    following = true;
+    (async () => {
+      try {
+        let last = '';
+        for (let i = 0; i < W.polls; i++) {
+          await new Promise(res => setTimeout(res, W.pollMs));
+          const s = await window.AeroDBRadTake.state(launcher),
+            now = JSON.stringify(s);
+          if (now !== last) say();
+          last = now;
+          if (!['queued', 'running'].includes(s.state)) break;
+        }
+      } finally {
+        following = false;
+      }
+    })();
+  };
   window.AeroDBRadTake = {
     STATES,
     REASONS,
+    W,
     /** Demande la prise du RAD pour ces faits : `{ dep, arr, fl, rules, date }` → `{ state, reason?, status? }` ; jamais d'exception. Sans lanceur de ce poste (version en ligne, appareil appairé) : `not-needed`.
      *  Le travail est marqué `auto` par ce fichier et cède à tout geste ; occupé : `queued` (mis en file par le lanceur) ou `running` (c'est la prise elle-même qui tourne déjà). La réponse arrive à la fin
      *  du travail ; `radState()` dit entre-temps où il en est. */
-    async ensure(launcher, facts) {
+    async ensure(launcher, facts, notify) {
+      const say = () => {
+        try {
+          notify?.();
+        } catch {
+          /* écouteur en échec */
+        }
+      };
       try {
         const f = factsOf(facts);
         if (!f || !usable(launcher)) return none();
         const key = JSON.stringify(f);
         if (inflight.has(key)) return await inflight.get(key);
         const run = (async () => {
-          const sent = {
-            set: 'route',
-            verb: 'rad-take',
-            auto: true,
-            why: 'flight-plan',
-            args: f
-          };
-          const r = await launcher.job('regen/job', sent);
-          if (!r) return {
-            state: 'failed',
-            reason: 'network'
-          };
-          if (r.status === 403 || older(r, sent))
-            return none(); // un appareil appairé : la prise est celle du poste ; un lanceur plus ancien ne connaît pas le verbe : rien à faire
-          if (r.status === 409 || r.reason === 'busy') return {
-            state: r.running?.set === 'route' && r.running?.verb === 'rad-take' ? 'running' : 'queued'
-          };
-          if (r.offline) return {
-            state: 'failed',
-            reason: 'network'
-          };
-          return cleaned(r.result);
+          say();
+          const res = await (async () => {
+            const sent = {
+              set: 'route',
+              verb: 'rad-take',
+              auto: true,
+              why: 'flight-plan',
+              args: f
+            };
+            const r = await launcher.job('regen/job', sent);
+            if (!r) return {
+              state: 'failed',
+              reason: 'network'
+            };
+            if (r.status === 403 || older(r, sent))
+              return none(); // un appareil appairé : la prise est celle du poste ; un lanceur plus ancien ne connaît pas le verbe : rien à faire
+            if (r.status === 409 || r.reason === 'busy') return {
+              state: r.running?.set === 'route' && r.running?.verb === 'rad-take' ? 'running' : 'queued'
+            };
+            if (r.offline) return {
+              state: 'failed',
+              reason: 'network'
+            };
+            return cleaned(r.result);
+          })();
+          say();
+          if (res.state === 'queued' || res.state === 'running') follow(launcher, say);
+          return res;
         })();
         inflight.set(key, run);
         try {
