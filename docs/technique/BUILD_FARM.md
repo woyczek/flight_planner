@@ -555,8 +555,17 @@ the version it found (`desktop/installed/image_python.sh`) and fails, before any
 it is under 3.11, the floor of the suite; in the trial, the one judged first is the one `lancer.cmd` takes (`py -3`,
 then `python`). An image without such a Python gives a red run that says so, not a download.
 
-**The trial** (`desktop/installed/windows_trial.ps1`, job `trial`, on a machine of the run, thrown away with it):
-`msiexec /i` without a question; what Windows registered (for the account, not for the machine); the installed
+**The trial** (`desktop/installed/windows_trial.ps1`, job `trial`, on a machine of the run, thrown away with it)
+is played **as a pilot**: the account of a machine of GitHub is an administrator, and the installer is for one
+account without that right. The trial makes a standard account of its own (`sogpilot`, member of Users only; its
+name and its folder are read absent first; its password is 32 random bytes, set again at each step, kept in the
+process only, never printed, never written), and every program of the suite and of Windows Installer is started
+under it (`desktop/installed/windows_as_pilot.ps1`, which builds the environment of that account again: what
+Windows keeps for the machine and for the account, and the folders Windows gives it). The script itself stays the
+account of the machine: it makes the account, cuts the network and reads what the pilot got. At the end the
+programs of the account are stopped by its number and the account is taken away.
+`msiexec /i` without a question; what Windows registered (in the pilot's own list, not for the machine; what the
+Windows Installer answers to the pilot and to another account); the installed
 files against the list of the build; the three entries and what they start. Then **every network adapter of the
 machine is switched off**, the tables of Windows are read (no adapter up, no address and no route out of the
 loopback: read, never tried; if anything is left, nothing is started), the help of the launcher is asked through
@@ -573,7 +582,9 @@ case. Then `msiexec /x`: no file, no entry, no line in Windows' list may be left
 - **Compiled copies in the installation folder.** The folder belongs to the pilot, so the Python of the machine
   writes `__pycache__` there at the first start, which the trial reports as a fault on purpose: an installed suite
   should start its Python without them (`-B`). That is a line of `lancer.cmd`, not of the farm.
-- The account of the machine is an administrator with its rights on: what a standard account meets is not proved.
+- The machine is a Windows Server (`windows-2025`), not the Windows of a pilot. If it keeps Windows Installer from
+  standard accounts (`msiexec` 1625), the trial says so and proves nothing; no policy of the machine is changed.
+  The environment of the pilot's programs is built by the trial, not by a session opened at a screen.
 - The windows of the installer are never clicked (the trial is silent), and the choice of the language by Windows
   is not proved. The package is not signed: Windows says « unknown publisher » to a pilot who opens it.
 - Switching the adapters off cuts the machine from GitHub for the time of the start; a run that loses its machine

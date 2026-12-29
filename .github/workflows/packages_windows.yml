@@ -13,8 +13,11 @@
 #  - Git LFS: the images come from the job « images » of this run (the site's cache, read and checked); nothing can
 #    be downloaded here;
 #  - no repository secret is read; the only permission is reading the repository; every action is pinned by commit;
-#  - the only installation is made on a machine of the run, thrown away with it (job « trial »): msiexec /i, what
-#    Windows registered and put, the three entries, then the suite STARTED ONCE with every network adapter of the
+#  - the only installation is made on a machine of the run, thrown away with it (job « trial »), AS A PILOT: the
+#    trial makes a standard account of its own (« sogpilot », member of Users only, its name read absent first; a
+#    random password nobody reads, never printed, never written) and plays msiexec and the suite under it, never
+#    under the account of the machine, which is an administrator. The account is taken away at the end.
+#    msiexec /i, what Windows registered and put, the three entries, then the suite STARTED ONCE with every network adapter of the
 #    machine switched off first: the launcher never reaches its sites from a machine of GitHub. What the machine
 #    still sees of a network is READ in its tables (no address, no route out of the loopback) before anything is
 #    started; if it sees anything, the step fails and nothing is started. The adapters are switched on again in
@@ -41,6 +44,7 @@ on:
       - 'desktop/installed/build_linux.py'
       - 'desktop/installed/msi_pack.ps1'
       - 'desktop/installed/windows_trial.ps1'
+      - 'desktop/installed/windows_as_pilot.ps1'
       - 'desktop/installed/trial_probe.py'
       - 'desktop/installed/image_python.sh'
       - 'desktop/installed/installer_texts.json'
@@ -126,7 +130,7 @@ jobs:
     name: msi, installed and started without network
     needs: msi
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         shell: powershell
