@@ -1,0 +1,112 @@
+"""The EDITION GATE (the ergonomist, 29 Dec 2026, « le calendrier d'abord »): a source whose set of the edition IN FORCE is already on this computer, whole and verified, asks the network for NOTHING.
+
+`held(data, source, today=None)` → `{ files: [{ name, bytes, edition }], bytes, edition }` when the source is covered by the gate AND every file of its set is there, VERIFIED, for the AIRAC cycle in force
+(`aero_cycles.airac_start`, the ONE calendar); `None` otherwise. It opens no network, writes nothing, and reads only the folder of the source: the names, the size of each file, the file itself for its
+verification (bounded, through `safe_json`) and, for the sources whose date is in the content of the file (ENAIRE), the date that `aero_cycles` already reads there. It never raises.
+
+Covered: a source whose profile (frame/aerodb/sources/<id>.json) says `cadence: airac`, has a `fetch` intake and dates its file by `{effective}` ALONE. Not covered, and said, so that nobody believes
+otherwise: a source by EDITIONS (the page of the editions is read by its own cache, tools/aip/site_cache.py), a template that names a DEPOSIT date (the day of a deposit by hand is not the edition: a set
+deposited today would look current), a source with no profile (DFS, FAA, openAIP, UK Mil, NAV CANADA, NAT: their file does not say its edition) and every source with no `fetch`. A source with several
+roles (ENAIRE: airspace and en route) is held only when EVERY role has a file, and every DATING role has one for the cycle in force: a role that is missing is fetched.
+
+VERIFIED = the verification that the take itself makes of the file it has, never « a file of that name exists »: a GeoJSON set is a JSON object with a non-empty list of features (read by `safe_json`, 64 MB at
+most); Ireland also has what `airnav_has_direction` asks (`directionAudit`, `levelNotes`, `navaidJoin`: a file read before the direction is read again); Iceland has all its pages (`pages.read == pages.of`,
+as `avians_site.from_site`); an AIXM file (ENAIRE) is an XML text whose date is read. A file that fails is not held: the provider takes it as before.
+
+The caller (tools/regen/base_sources.py `_fetch_source`) uses it for the take of a NEED, never for a gesture of the pilot (a click on « Mettre à jour » is a reading that the pilot asked for) and never
+when a file taken by hand is waiting for the source. Standard library only; no network module is imported (K2414)."""
+import datetime
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import aero_cycles  # noqa: E402
+import safe_json  # noqa: E402
+
+MAX_SET = 64 * 1024 * 1024      # one file of a GeoJSON set, read for its verification
+EXTRA_KEYS = {'airnav': ('directionAudit', 'levelNotes', 'navaidJoin')}      # what the take of Ireland asks of the file it holds (tools/aero_fetch.py `airnav_has_direction`): the SAME three keys (K3402 compares)
+
+
+def _roles(rule):
+    """{ role: Rule } of a source (a source with one file has the single role None) and the roles that date the cycle."""
+    if hasattr(rule, 'roles'):
+        return dict(rule.roles), list(rule.dating)
+    return {None: rule}, [None]
+
+
+def covered(source):
+    """Is the source one that the gate covers (see the head of the file)? Closed: it answers from the profile alone."""
+    prof = aero_cycles.PROFILES.get(source)
+    rule = aero_cycles.RULES.get(source)
+    if not isinstance(prof, dict) or rule is None or source in aero_cycles.EDITION_SOURCES:
+        return False
+    if prof.get('cadence') != 'airac' or 'fetch' not in (prof.get('intake') or ()):
+        return False
+    roles, _dating = _roles(rule)
+    return all(not r.dated or 'deposit' not in r.names for r in roles.values())      # a template that names a DEPOSIT date is not covered
+
+
+def _verified(source, path):
+    """The file is whole, as the take of the source would hold it (see the head of the file); False for anything else."""
+    if path.endswith('.xml'):
+        try:
+            with open(path, 'rb') as f:
+                return f.read(1).strip() in (b'<', b'\xef')      # an XML text (a byte-order mark is allowed): the date was read by the caller
+        except OSError:
+            return False
+    doc, why = safe_json.read(path, MAX_SET, encoding='utf-8')
+    if why or not isinstance(doc, dict) or not isinstance(doc.get('features'), list) or not doc['features']:
+        return False
+    if any(k not in doc for k in EXTRA_KEYS.get(source, ())):
+        return False
+    if source == 'avians':
+        pages = doc.get('pages')
+        return isinstance(pages, dict) and pages.get('read') is not None and pages.get('read') == pages.get('of')
+    return True
+
+
+def _day(today):
+    """`today` as a date for the dater of ENAIRE (which compares dates); None is the day in UTC, as `aero_cycles.airac_start`."""
+    if today is None:
+        return datetime.datetime.now(datetime.timezone.utc).date()
+    return datetime.date.fromisoformat(today) if isinstance(today, str) else (today.date() if isinstance(today, datetime.datetime) else today)
+
+
+def held(data, source, today=None):
+    """{ files: [{ name, bytes, edition }], bytes, edition } when the set of the cycle in force is whole and verified on this computer; None otherwise."""
+    try:
+        if not covered(source):
+            return None
+        prof, rule = aero_cycles.PROFILES[source], aero_cycles.RULES[source]
+        roles, dating = _roles(rule)
+        day = _day(today)
+        current = aero_cycles.airac_start(day)
+        prefix = next(iter(roles.values())).prefix
+        folder = os.path.join(data, 'sia', *prefix.split('/')) if prefix else os.path.join(data, 'sia')
+        present = dict.fromkeys(roles, False)
+        fresh = dict.fromkeys(roles, False)
+        out = []
+        for name in sorted(os.listdir(folder)):
+            path = os.path.join(folder, name)
+            if os.path.islink(path) or not os.path.isfile(path) or os.path.getsize(path) <= 0:
+                continue
+            rel = prefix + name
+            for role, r in roles.items():
+                if not r.matches(rel):
+                    continue
+                present[role] = True
+                if r.dated:
+                    cycle, dates = r.cycle_of(rel), r.dates_of(name)
+                    edition = dates[r.start].isoformat() if dates else None
+                else:
+                    cycle, edition = (aero_cycles.DATERS[prof['dater']](path, day) if prof.get('dater') else None), None
+                if cycle == current and role in dating:
+                    if not _verified(source, path):
+                        return None      # a file of the cycle that fails its verification: the provider takes it again
+                    fresh[role] = True
+                    out.append({'name': name, 'bytes': os.path.getsize(path), 'edition': edition})
+        if all(present.values()) and all(fresh[r] for r in dating) and out:
+            return {'files': out, 'bytes': sum(f['bytes'] for f in out), 'edition': current}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    return None

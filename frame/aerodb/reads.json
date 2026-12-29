@@ -216,6 +216,13 @@
    ],
    "writes": []
   },
+  "tools/edition_gate.py": {
+   "when": "lib",
+   "reads": [
+    "sia_root"
+   ],
+   "writes": []
+  },
   "tools/aip_capture.py": {
    "when": "build",
    "reads": [

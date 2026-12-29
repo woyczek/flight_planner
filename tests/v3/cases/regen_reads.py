@@ -9612,3 +9612,181 @@ def k3407(c):
         jobs.queue.clear()
         _read_ended(jobs)
         c.eq([e['args']['icaos'] for e in jobs.queue], [['LFCB', 'LFCC', 'LFCF', 'LFEZ']], 'ONE entry holds only the cards that arrived, never the 40', what='entry')
+
+
+def _gate_set(td, source, cur, *, features=True, extra=True, pages=None, empty=False, text=None):
+    """One file of the set of a covered source for the cycle `cur`, in the folder of the source under `td`; returns its path. INVENTED content."""
+    import json
+    import aero_cycles
+    rule = aero_cycles.RULES[source]
+    prof = aero_cycles.PROFILES[source]
+    folder = os.path.join(td, 'sia', *('zones/' + prof['zone'] if prof.get('folder', 'zone') == 'zone' else 'aixm5').split('/'))
+    os.makedirs(folder, exist_ok=True)
+    name = rule.file_name(effective=cur)
+    path = os.path.join(folder, name)
+    doc = {'type': 'FeatureCollection', 'features': [{'type': 'Feature', 'geometry': None, 'properties': {}}] if features else []}
+    if extra and source == 'airnav':
+        doc.update({'directionAudit': {}, 'levelNotes': {}, 'navaidJoin': {}})
+    if pages is not None:
+        doc['pages'] = pages
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write('' if empty else (text if text is not None else json.dumps(doc)))
+    return path
+
+
+@case('K3402', "The EDITION GATE (`tools/edition_gate.py`; the ergonomist, 29 Dec 2026, « le calendrier d'abord »): `held(data, source)` answers for a source of `cadence: airac` with a `fetch` intake and a template dated by `{effective}` ALONE (Ireland, Iceland, Norway, Latvia, ENAIRE: no other), and only when the set of the AIRAC cycle in force is whole and VERIFIED: a GeoJSON with a non-empty list of features (Ireland: the three marks of its direction; Iceland: all its pages read), every role of ENAIRE; a file of another cycle, empty, truncated or without its marks is not held; a source by editions, with a deposit date, with no profile or with no fetch is never covered; the gate writes nothing and imports no network module",
+      'K', static=True, tags=('launcher', 'aerodb'),
+      rule="the ergonomist, 29 Dec 2026: « zéro requête quand l'édition est tenue « ; BUGS (written accord): « le jeu de l'édition en vigueur est là ET vérifié (même vérification que la prise : taille, format ; jamais « un fichier de ce nom existe »), rien n'écrit »")
+def k3402(c):
+    import json
+    import tempfile
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import aero_cycles as AC
+    import edition_gate as EG
+    today = '2026-12-29'
+    cur = AC.airac_start(today)
+    prev = AC.airac_start('2026-11-20')
+    nxt = AC.airac_start('2027-01-25')
+    c.eq(cur, '2026-12-24', 'the cycle in force on 29 Dec 2026 starts on 24 Dec (the calendar of aero_cycles, the one)', what='cycle')
+    c.eq(sorted(s for s in AC.PROFILES if EG.covered(s)), ['airnav', 'avians', 'avinor', 'enaire', 'lgs'], 'the sources that the gate covers: the five of cadence airac, fetch intake, dated by {effective} alone', what='covered')
+    for s in ('nats', 'eans', 'fintraffic', 'navpt', 'lvnl', 'sia', 'aimbe', 'dfs', 'openaip', 'faa', 'nat', 'ukmil', 'navcan', 'enr51', 'nonexistent'):
+        c.ok(not EG.covered(s), s, f'{s}: not covered (editions, a deposit date, no profile or no fetch)')
+    seen = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        def get(source):
+            return EG.held(td, source, today)
+        seen['none'] = get('airnav')
+        p = _gate_set(td, 'airnav', cur)
+        h = get('airnav')
+        seen['whole'] = (h['edition'], [f['name'] for f in h['files']], h['files'][0]['edition'], h['bytes'] == os.path.getsize(p)) if h else None
+        seen['sources-unmoved'] = get('lgs')
+        _gate_set(td, 'airnav', cur, extra=False)
+        seen['no-marks'] = get('airnav')
+        _gate_set(td, 'airnav', cur, features=False)
+        seen['no-features'] = get('airnav')
+        _gate_set(td, 'airnav', cur, text='{"type": "FeatureCollection", "features": [{"ty')
+        seen['truncated'] = get('airnav')
+        _gate_set(td, 'airnav', cur, empty=True)
+        seen['empty'] = get('airnav')
+        _gate_set(td, 'airnav', cur, text='[1, 2]')
+        seen['array'] = get('airnav')
+        os.remove(p)
+        _gate_set(td, 'airnav', prev)
+        seen['previous-cycle'] = get('airnav')
+        _gate_set(td, 'airnav', nxt)
+        seen['next-cycle-only'] = get('airnav')
+        # Iceland: all its pages read
+        a = _gate_set(td, 'avians', cur, pages={'read': 3, 'of': 5})
+        seen['iceland-partial'] = get('avians')
+        _gate_set(td, 'avians', cur, pages={'read': 5, 'of': 5})
+        seen['iceland-whole'] = bool(get('avians'))
+        _gate_set(td, 'avians', cur)
+        seen['iceland-no-pages'] = get('avians')
+        # Norway and Latvia: the generic verification
+        _gate_set(td, 'avinor', cur)
+        _gate_set(td, 'lgs', cur)
+        seen['generic'] = (bool(get('avinor')), bool(get('lgs')))
+        # a file that is a directory, or a name of another source, is no file of the set
+        os.makedirs(os.path.join(td, 'sia', 'zones', 'ie', 'airnav_ie_enr_20261001.geojson'))
+        seen['directory'] = get('airnav')
+        # ENAIRE: the date is in the CONTENT; both roles are needed
+        xml = f'<a><gml:validTime><gml:TimePeriod gml:id="t"><gml:beginPosition>{cur}</gml:beginPosition></gml:TimePeriod></gml:validTime></a>'
+        old = xml.replace(cur, prev)
+        folder = os.path.join(td, 'sia', 'aixm5')
+        os.makedirs(folder, exist_ok=True)
+        open(os.path.join(folder, 'LE_X1_AIP_DS_FULL_Airspace.xml'), 'w').write(xml)
+        seen['enaire-one-role'] = get('enaire')
+        open(os.path.join(folder, 'LE_X1_AIP_DS_FULL_EnRoute.xml'), 'w').write(old)
+        seen['enaire-old-role'] = get('enaire')
+        open(os.path.join(folder, 'LE_X1_AIP_DS_FULL_EnRoute.xml'), 'w').write(xml)
+        e = get('enaire')
+        seen['enaire-whole'] = (e['edition'], len(e['files']), e['files'][0]['edition']) if e else None
+        open(os.path.join(folder, 'LE_X1_AIP_DS_FULL_EnRoute.xml'), 'w').write('not xml')
+        seen['enaire-not-xml'] = get('enaire')
+        # nothing is written: the tree and the date of every file are the same after the questions
+        def tree():
+            return sorted((os.path.join(d, n), os.path.getmtime(os.path.join(d, n)), os.path.getsize(os.path.join(d, n))) for d, _x, ns in os.walk(td) for n in ns)
+        before = tree()
+        for s in ('airnav', 'avians', 'avinor', 'lgs', 'enaire', 'nats'):
+            get(s)
+        seen['writes'] = tree() == before
+    c.eq(seen, {
+        'none': None, 'whole': (cur, ['airnav_ie_enr_20261224.geojson'], cur, True), 'sources-unmoved': None,
+        'no-marks': None, 'no-features': None, 'truncated': None, 'empty': None, 'array': None,
+        'previous-cycle': None, 'next-cycle-only': None,
+        'iceland-partial': None, 'iceland-whole': True, 'iceland-no-pages': None, 'generic': (True, True), 'directory': None,
+        'enaire-one-role': None, 'enaire-old-role': None, 'enaire-whole': (cur, 2, None), 'enaire-not-xml': None, 'writes': True,
+    }, 'the gate holds a whole, verified set of the cycle in force and nothing else; it writes nothing', what='held')
+    src = (c.root / 'tools' / 'edition_gate.py').read_text(encoding='utf-8')
+    c.ok(not re.search(r'^\s*(?:import|from)\s+(?:urllib|socket|http|requests|ssl|aero_fetch)\b', src, re.M), 'network', 'the gate imports no network module and not aero_fetch (K2414)')
+    fetch = (c.root / 'tools' / 'aero_fetch.py').read_text(encoding='utf-8')
+    d = fetch[fetch.index('def airnav_has_direction'):][:900]
+    c.ok(all(k in d for k in EG.EXTRA_KEYS['airnav']) and len(EG.EXTRA_KEYS['airnav']) == 3, d[:200], 'the three marks that the gate asks of the file of Ireland are the three of airnav_has_direction (the take): they stay in step')
+
+
+@case('K3403', "The take of a NEED does not call a source whose edition in force is held (`base_sources._fetch_source`, BUGS accord 29 Dec 2026): a whole, verified set of the cycle in force → the provider of aero_fetch is NOT called, the entry is the one of the real `unchanged` path (same fields), nothing is written and `mods` is empty; the same source on a GESTURE of the pilot, with the set missing, truncated, of another cycle, or with the cycle in force held by a source with no profile, is called as before",
+      'K', static=True, tags=('launcher', 'aerodb'),
+      rule="BUGS (written accord): « jamais sur `gesture=True` ; la forme est exactement celle du chemin `unchanged` réel ; rien n'écrit ; un cas que AF.* n'est pas appelé (compteur) »")
+def k3403(c):
+    import importlib
+    import tempfile
+    J, AF = _imports()
+    J.load_verbs()
+    BS = importlib.import_module('regen.base_sources')
+    import aero_cycles as AC
+    cur = AC.airac_start()
+    calls = []
+    kept = AF.airnav
+
+    def provider(data, **k):
+        calls.append(1)
+        n = f'airnav_ie_enr_{cur.replace("-", "")}.geojson'
+        return [{'name': n, 'bytes': os.path.getsize(os.path.join(data, 'sia', 'zones', 'ie', n)) if os.path.isfile(os.path.join(data, 'sia', 'zones', 'ie', n)) else 0, 'edition': cur, 'unchanged': True}], []
+    AF.airnav = provider
+    seen = {}
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            def run(**k):
+                calls.clear()
+                out = BS._fetch_source(J.Job('base', 'fetch', {}), td, 'ie', 'airnav', **k)
+                return out, len(calls)
+            p = _gate_set(td, 'airnav', cur)
+            (entry, files, errors, mods, cancelled), n = run()
+            seen['held'] = (n, entry['state'], mods, errors, cancelled)
+            gate_entry = entry
+            (real, rfiles, _e, _m, _c), n = run(gesture=True)
+            seen['gesture'] = n
+            seen['same-shape'] = (entry == real, [sorted(f) for f in files] == [sorted(f) for f in rfiles], sorted(entry))
+            os.remove(p)
+            _gate_set(td, 'airnav', cur, extra=False)
+            seen['no-marks'] = run()[1]
+            _gate_set(td, 'airnav', cur, text='{"features": [{"ty')
+            seen['truncated'] = run()[1]
+            os.remove(os.path.join(td, 'sia', 'zones', 'ie', f'airnav_ie_enr_{cur.replace("-", "")}.geojson'))
+            seen['absent'] = run()[1]
+            _gate_set(td, 'airnav', AC.airac_start('2026-11-20'))
+            seen['another-cycle'] = run()[1]
+            before = sorted(os.listdir(os.path.join(td, 'sia', 'zones', 'ie')))
+            _gate_set(td, 'airnav', cur)
+            before = sorted((n, os.path.getmtime(os.path.join(td, 'sia', 'zones', 'ie', n))) for n in os.listdir(os.path.join(td, 'sia', 'zones', 'ie')))
+            run()
+            seen['writes'] = before == sorted((n, os.path.getmtime(os.path.join(td, 'sia', 'zones', 'ie', n))) for n in os.listdir(os.path.join(td, 'sia', 'zones', 'ie')))
+            # no provider and no network at all: a refusing `aero_fetch.get` and a refusing provider are never reached while the set is held
+            def boom(*a, **k):
+                raise AssertionError('the network or the provider was called')
+            AF.airnav, kept_get = boom, AF.get
+            AF.get = boom
+            try:
+                out = BS._fetch_source(J.Job('base', 'fetch', {}), td, 'ie', 'airnav')
+                seen['no-call'] = out[0]['state']
+            finally:
+                AF.get = kept_get
+    finally:
+        AF.airnav = kept
+    c.eq(seen, {'held': (0, 'unchanged', [], [], False), 'gesture': 1, 'same-shape': (True, True, ['bytes', 'edition', 'files', 'state']),
+                'no-marks': 1, 'truncated': 1, 'absent': 1, 'another-cycle': 1, 'writes': True, 'no-call': 'unchanged'},
+         'a held, verified set: no call and the entry of the real unchanged path; a gesture, or a set that is missing, truncated, without its marks or of another cycle: the provider is called as before', what='gate')
+    src = (c.root / 'tools' / 'regen' / 'base_sources.py').read_text(encoding='utf-8')
+    c.ok('edition_gate.held(data, source)' in src and 'if gesture else' in src, src[src.index('def _fetch_source'):][:300], 'the gate is asked at the head of _fetch_source and never on a gesture')

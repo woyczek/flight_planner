@@ -57,6 +57,7 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 import aero_cycles  # noqa: E402  (le cycle AIRAC que le poste détient pour chaque source datée)
 import aero_fetch  # noqa: E402  (le téléchargement lui-même : jamais recopié ici)
+import edition_gate  # noqa: E402  (le portillon d'édition : un jeu de l'édition en vigueur tenu et vérifié ne demande rien au réseau)
 import data_sync  # noqa: E402  (data_path : la règle des chemins de data/, pour base/pickup)
 import regen_jobs  # noqa: E402  (le socle : inside, la règle commune des purges)
 from regen import slices as SL  # noqa: E402  (les tranches de prise : l'argument fermé `slices`, jamais une tranche venue d'une page)
@@ -517,6 +518,11 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
     None si annulé avant le moindre résultat, fichiers rendus par aero_fetch, échecs [classify], chemins modifiés relatifs à data/, annulé). `layers` : les couches à prendre (regen/slices.py), toutes si None."""
     s = SOURCES[source]
     p = s['provider']
+    held = None if gesture else edition_gate.held(data, source)      # 29 déc. 2026 (calendrier d'abord, BUGS accord écrit) : le jeu de l'édition en vigueur est là et vérifié → AUCUNE requête, jamais sur un geste du pilote ; rien n'est écrit ; la forme est celle du chemin `unchanged` réel
+    if held:
+        job.log(f"{zone}: {source} édition en vigueur tenue ({held['edition']}) : aucune requête")
+        kept = [{'name': f['name'], 'bytes': f['bytes'], 'unchanged': True, **({'edition': f['edition']} if f['edition'] else {})} for f in held['files']]
+        return {'state': 'unchanged', 'files': len(kept), 'bytes': held['bytes'], **next(({'edition': f['edition']} for f in kept if f.get('edition')), {})}, kept, [], [], False
     files, errors, removed, cancelled = [], [], [], False
     listed_only = False
 
