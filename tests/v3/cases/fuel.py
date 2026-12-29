@@ -18642,9 +18642,9 @@ _K2476_READ = f"""() => {{ const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]
     straight: (n(M.textContent).match(/ligne droite/g) || []).length }} }}"""
 
 
-def _k2476_open(c, answer, ft=5000):
+def _k2476_open(c, answer, ft=5000, level=None):
     """The Route step of LFXC → LFXD (both in the published base of the case, the distance resolves), no typed route, the level `ft`; « Calculer LFXC → LFXD » touched, the
-    fake launcher answering `answer`. Returns the launcher's state."""
+    fake launcher answering `answer`; `level`: the level of the device (1 to 3), the bench's own when None. Returns the launcher's state."""
     st = _route_launcher(c, ['route/compute'])
     st['answer'] = answer
     flight = {'schema': 1, 'by': 'fuel', 'updated_at': '2026-12-23T10:00:00Z', 'aircraft': {'type': 'ZZ01', 'sheetId': 'ZZ01'},
