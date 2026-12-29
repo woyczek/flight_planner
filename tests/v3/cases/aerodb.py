@@ -38156,6 +38156,41 @@ def k2510(c):
     c.eq([x['line'] for x in r['bad']], [None] * 8, 'a text, a negative number, a huge one, a boolean, a missing number, a text for the zone, another zone, a list: no line', what='bad')
 
 
+@case('K3405', "The block of the base says WHY the airways of France are missing when the pages of the SIA were not taken or not read (the ergonomist, 29 Dec 2026): a CLOSED code from the launcher (`fetched.routes.fr.failed`: host, absent, network, size, read, disk) becomes one sentence in four languages, under the sentence of the end or of the failure, with « Rien n'est changé sur ce poste » for the first three; `{a}` is the label of the update button; a code out of the list says nothing; the page never draws a text of the launcher",
+      'K', tags=('aerodb',), phone=True,
+      rule="the ergonomist (relay), 29 Dec 2026: the screen composes the sentence from a closed code (BUGS' rule: never a text of the launcher); `{a}` = the existing label of the button « Mettre à jour ma base », never a retyped word")
+def k3405(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("async () => {" + _base_block_scene() + """
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      await AeroDB.create({ reader: { read: async () => null, list: async () => [], watch: () => () => {} }, lnmperf: false }).stationCoverage();
+      const W = window.AeroDBBaseAbsent.W, out = { group: W.routesGroup, words: W.routesFailed, button: W.button };
+      const drawn = async (routes, ok) => { let s2; const s = scene({ fr: old, items: [auto()], onJob: async b => { if (b.verb === 'update' && ok) Object.assign(s2.files, zone('fr', inForce), { 'sia/base/index.json': index([['fr', inForce, 'LF']]) }); return { state: 'done', result: { ok, ...(routes === undefined ? {} : { fetched: { routes } }) } }; } });
+        s2 = s; await s.db.baseAbsent(); const a = await s.db.baseAbsent({ home: '' }), box = document.createElement('div'); document.body.append(box);
+        window.AeroDBBaseAbsent.paint(box, a, { tt, esc, api: s.db, launcher: s.launcher }); box.querySelector('[data-update]').click(); await wait(150);
+        const x = { state: (box.querySelector('[data-state]') || {}).dataset?.state || null, line: (box.querySelector('[data-routes-failed]') || {}).textContent || null, code: (box.querySelector('[data-routes-failed]') || {}).dataset?.routesFailed || null, count: box.querySelectorAll('[data-routes-failed]').length, legs: box.querySelectorAll('[data-routes]').length }; box.remove(); return x; };
+      out.failed = {}; out.done = {};
+      for (const code of ['host', 'absent', 'network', 'size', 'read', 'disk']) { out.failed[code] = await drawn({ fr: { failed: code } }, false); out.done[code] = await drawn({ fr: { failed: code } }, true); }
+      out.bad = [];
+      for (const v of [{ fr: { failed: 'urlopen error [WinError 10061]' } }, { fr: { failed: '' } }, { fr: { failed: 3 } }, { fr: { failed: 'constructor' } }, { fr: { failed: '__proto__' } }, { fr: 'x' }, { be: { failed: 'host' } }, undefined]) out.bad.push([await drawn(v, false), await drawn(v, true)]);
+      return out;
+    }""")
+    g, w, b = r['group'], r['words'], r['button']
+    c.eq(g, {'host': 'later', 'absent': 'later', 'network': 'later', 'size': 'unread', 'read': 'unread', 'disk': 'disk'}, 'the closed list: the site gave nothing → later; received but unreadable → report; written nowhere → disk', what='groups')
+    c.ok(set(w) == {'later', 'unread', 'disk'} and all(len(v) == 4 and len(set(v)) == 4 and all(isinstance(x, str) and x for x in v) for v in w.values()), w, 'three sentences, each in four languages, all different', what='four languages')
+    nb = '\u202f'
+    want = {'later': f'Voies de France{nb}: le site du SIA n’a pas donné ses pages. Rien n’est changé sur ce poste. Réessayez plus tard avec «{nb}{b[0]}{nb}».',
+            'unread': f'Voies de France{nb}: les pages du SIA sont reçues, mais elles n’ont pas pu être lues. Rien n’est changé sur ce poste. Signalez-le{nb}: c’est un défaut de la suite, pas de votre poste.',
+            'disk': f'Voies de France{nb}: les pages du SIA n’ont pas pu être écrites sur ce poste. Vérifiez la place libre sur le disque, puis «{nb}{b[0]}{nb}».'}
+    c.eq({k: v[0].replace('{a}', b[0]) for k, v in w.items()}, want, 'the French sentences of the ergonomist, the button said by its OWN label', what='fr')
+    c.ok(all('{a}' in w[k][i] for k in ('later', 'disk') for i in range(4)) and all('{a}' not in w['unread'][i] for i in range(4)), w, '`{a}` is in the sentences that send back to the button, in every language, and not in the one that says report', what='token')
+    c.ok(all('Rien n’est changé' in w[k][0] and 'Nothing is changed' in w[k][1] and 'nichts geändert' in w[k][2] and 'No se ha cambiado nada' in w[k][3] for k in ('later', 'unread')), w, 'the sentences of the first three codes say that nothing is changed on this computer, in four languages', what='nothing changed')
+    grp = lambda code: g[code]
+    c.eq({k: (v['state'], v['count'], v['code'], v['line'] == want[grp(k)]) for k, v in r['failed'].items()}, {k: ('failed', 1, k, True) for k in g}, 'update failed with the code: the sentence of the failure and ONE line of France under it', what='failed')
+    c.eq({k: (v['state'], v['count'], v['code'], v['line'] == want[grp(k)], v['legs']) for k, v in r['done'].items()}, {k: ('done', 1, k, True, 0) for k in g}, 'update done with the code: ONE line of France, in place of the count of the legs', what='done')
+    c.eq([[x['count'] for x in pair] + [x['line'] for x in pair] for pair in r['bad']], [[0, 0, None, None]] * 8, 'a text of the launcher, an empty word, a number, a name of the language (constructor, __proto__), a text for the zone, another zone, nothing: no line at all', what='bad')
+
+
 @case('K2511', "The REAL answer of `base/update` reaches the screen with the legs read (Sécurisation's remark on 116bce4de0, 23 Dec 2026: the launcher put `routes` at the root of `base/fetch`, the screen read `result.fetched.routes` of `base/update`, and the two cases described two shapes): the answer of `base/update` on five invented pages with one leg towards a point without printed position is computed by the launcher, carried unchanged into the launcher double of the block of the base, and the block draws « Voies de France : 3 tronçons lus dans les pages du SIA, dont 1 non joint (à vérifier). »",
       'K', tags=('aerodb', 'launcher'), phone=False,
       rule="Sécurisation, 23 Dec 2026: one case that links the real output of the verb to the screen (K2489 says what the launcher gives, K2510 what the screen draws from a made-up answer)")

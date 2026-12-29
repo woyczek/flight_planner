@@ -150,6 +150,33 @@
       `Strecken Frankreichs: ${n} Abschnitt${n > 1 ? 'e' : ''} aus den SIA-Seiten gelesen` + (m > 0 ? `, davon ${m} nicht verbunden (zu prüfen).` : '.'),
       `Aerovías de Francia: ${n} tramo${n > 1 ? 's' : ''} leído${n > 1 ? 's' : ''} de las páginas del SIA` + (m > 0 ? `, ${m} sin unir (a revisar).` : '.')
     ],
+    // quand les cinq pages du SIA n'ont pas pu être prises ou lues (le lanceur donne UN code fermé, `result.fetched.routes.fr.failed` ; la page ne dit jamais un texte du lanceur) : host, absent et network → « réessayez plus tard » ; size et read → « reçues mais illisibles » ; disk → « disque ». `{a}` est le libellé EXISTANT du bouton de mise à jour (W.button), jamais un mot retapé
+    routesFailed: {
+      later: [`Voies de France${NB}: le site du SIA n’a pas donné ses pages. Rien n’est changé sur ce poste. Réessayez plus tard avec «${NB}{a}${NB}».`,
+        'France airways: the SIA site did not give its pages. Nothing is changed on this computer. Try again later with “{a}”.',
+        'Strecken Frankreichs: Die SIA-Website hat ihre Seiten nicht geliefert. Auf diesem Rechner wurde nichts geändert. Versuchen Sie es später erneut mit „{a}“.',
+        'Aerovías de Francia: el sitio del SIA no ha dado sus páginas. No se ha cambiado nada en este equipo. Inténtelo más tarde con «{a}».'
+      ],
+      unread: [`Voies de France${NB}: les pages du SIA sont reçues, mais elles n’ont pas pu être lues. Rien n’est changé sur ce poste. Signalez-le${NB}: c’est un défaut de la suite, pas de votre poste.`,
+        'France airways: the SIA pages were received, but they could not be read. Nothing is changed on this computer. Please report it: it is a fault of the suite, not of your computer.',
+        'Strecken Frankreichs: Die SIA-Seiten wurden empfangen, konnten aber nicht gelesen werden. Auf diesem Rechner wurde nichts geändert. Bitte melden Sie es: Es ist ein Fehler der Suite, nicht Ihres Rechners.',
+        'Aerovías de Francia: las páginas del SIA se han recibido, pero no se han podido leer. No se ha cambiado nada en este equipo. Comuníquelo: es un fallo de la suite, no de su equipo.'
+      ],
+      disk: [`Voies de France${NB}: les pages du SIA n’ont pas pu être écrites sur ce poste. Vérifiez la place libre sur le disque, puis «${NB}{a}${NB}».`,
+        'France airways: the SIA pages could not be written on this computer. Check the free space on the disk, then “{a}”.',
+        'Strecken Frankreichs: Die SIA-Seiten konnten auf diesem Rechner nicht gespeichert werden. Prüfen Sie den freien Speicherplatz, dann „{a}“.',
+        'Aerovías de Francia: las páginas del SIA no se han podido escribir en este equipo. Compruebe el espacio libre en el disco y después «{a}».'
+      ]
+    },
+    // le code fermé du lanceur → le groupe de phrases ; un autre mot ne dit rien (jamais un texte du lanceur)
+    routesGroup: {
+      host: 'later',
+      absent: 'later',
+      network: 'later',
+      size: 'unread',
+      read: 'unread',
+      disk: 'disk'
+    },
     radNone: ['Le RAD d\'EUROCONTROL n\'est pas chargé.', 'The EUROCONTROL RAD is not loaded.',
       'Das RAD von EUROCONTROL ist nicht geladen.', 'El RAD de EUROCONTROL no está cargado.'
     ]
@@ -495,6 +522,8 @@
         return `<p class="f-muted" data-sites>${esc(tt(W.sites(cs, sl)))}</p>` + (hosts.length > 3 ? `<details data-sites-more><summary>${esc(tt(W.nSites(hosts.length)))}</summary><ul>${hosts.map(h => `<li>${esc(h)}</li>`).join('')}</ul></details>` : '');
       },
       // PLEIN : ce qui fait avancer la base ; CONTOUR (`f-btn` seul) : ce qui sort de l'appli ou arrête
+      // la phrase de la France quand les pages du SIA n'ont pas pu être prises ou lues : le lanceur donne UN code fermé, jamais un texte ; `{a}` est le libellé du bouton de mise à jour (W.button), dit dans la langue du pilote
+      frFailed = code => `<p class="f-muted" data-routes-failed="${esc(code)}">${esc(tt(W.routesFailed[W.routesGroup[code]]).replace('{a}', tt(W.button)))}</p>`,
       full = (attr, label) => `<p><button type="button" class="f-btn primary" ${attr}>${esc(tt(label))}</button></p>`,
       outline = (attr, label) => `<p><button type="button" class="f-btn" ${attr}>${esc(tt(label))}</button></p>`,
       // le lien de la page de l'éditeur TOUJOURS avant le bouton « prendre » ; le fichier attendu est dit (dans la phrase, ou sur sa ligne quand la phrase ne le nomme pas)
@@ -525,7 +554,7 @@
           extras: [],
           rad: null
         }));
-        view = () => draw(`<p data-state="done">${esc(tt(W.done(doneCycle)))}</p>` + (routes ? `<p class="f-muted" data-routes>${esc(tt(W.routes(routes.read, routes.unjoined)))}</p>` : '') + restHtml(r));
+        view = () => draw(`<p data-state="done">${esc(tt(W.done(doneCycle)))}</p>` + (routes ? routes.failed ? frFailed(routes.failed) : `<p class="f-muted" data-routes>${esc(tt(W.routes(routes.read, routes.unjoined)))}</p>` : '') + restHtml(r));
         known = r.extras;
         view();
       };
@@ -558,7 +587,9 @@
         retry,
         zones: (Array.isArray(end?.args?.zones) ? end.args.zones : a.ids || []).filter(z => typeof z === 'string').slice(0, 60)
       } : null; // gardée tant que la page vit : la Carte et Carburant disent la même chose (le bloc relu part de là)
-      draw(`<p data-state="failed">${cause ? esc(tt(failText(lastFail))) : esc(tt(W.failed)) + (why ? ' ' + esc(tt(W.causes[why])) : '')}</p>${retry ? full('data-update', W.retry) : ''}`);
+      const fr = CLOSED(end?.result?.fetched?.routes?.fr?.failed, W
+        .routesGroup); // la cause fermée de la France (aucun texte du lanceur)
+      draw(`<p data-state="failed">${cause ? esc(tt(failText(lastFail))) : esc(tt(W.failed)) + (why ? ' ' + esc(tt(W.causes[why])) : '')}</p>${fr ? frFailed(fr) : ''}${retry ? full('data-update', W.retry) : ''}`);
     };
     /** Lance un travail du lanceur (la mise à jour, ou la prise d'un fichier téléchargé), suit son avancement, puis dit l'état VRAI relu après. */
     const run = async (verb, args, hand) => {
@@ -618,6 +649,8 @@
       routes = ((x, int) => int(x?.read) && int(x?.unjoined) ? {
         read: x.read,
         unjoined: x.unjoined
+      } : CLOSED(x?.failed, W.routesGroup) ? {
+        failed: x.failed
       } : null)(end.result?.fetched?.routes?.fr, v => Number.isInteger(v) && v >= 0 && v <= 1e6);
       api.refresh?.();
       // « Prendre » : aucun fichier au nom attendu dans Téléchargements (`missing`, rien de pris, rien d'échoué) n'est PAS un échec : la ligne, et les deux boutons restent

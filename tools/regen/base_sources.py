@@ -436,6 +436,8 @@ def classify(item, own=False):
     own = own or isinstance(item, aero_fetch.Failure)      # une phrase écrite par la suite (aero_fetch.failure) : la seule dont le texte peut atteindre l'écran ; le texte d'une exception ne sort JAMAIS (Journal seulement, ALPHA 7)
     extra = {'own': True} if own else {}
     extra.update({k: getattr(item, k) for k in ('pages', 'stopped') if getattr(item, k, None)})      # SOG-0368 : ce qu'un échec dit de ses pages et du refus de l'hôte (aero_fetch.Failure)
+    if isinstance(item, aero_fetch.Coded):      # 29 déc. 2026 : le code fermé de la cause (aero_fetch.FAILURE_CODES), posé à la source ; l'écran le dit dans la langue du pilote, jamais la phrase
+        extra['code'] = item.code
     m = HTTP_RE.search(text)
     if m:
         return {'error': 'http', 'status': int(m.group(1)), 'text': text, **extra}
@@ -579,6 +581,9 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
     if errors:
         e = errors[0]
         entry = {'state': 'failed', 'error': e['error'], **({'status': e['status']} if 'status' in e else {}), **{k: e[k] for k in ('pages', 'stopped') if k in e}}
+        coded = next((x['code'] for x in errors if x.get('code')), None) if source == 'enr51' else None      # la cause fermée de l'échec des cinq pages du SIA (la prise ou la lecture), pour la phrase de la France
+        if coded:
+            entry['routesFailed'] = coded
         if files:
             entry.update(files=len(files), bytes=sum(f.get('bytes', 0) for f in files))
     else:
@@ -738,6 +743,8 @@ def fetch(job, args, ctx):
             elif entry['state'] == 'failed':
                 bad = True
                 first_error = first_error or entry['error']
+                if entry.get('routesFailed'):
+                    routes.setdefault(z, {'failed': entry['routesFailed']})      # la cause fermée (host | absent | network | size | read | disk) : l'écran compose sa phrase, jamais un texte du lanceur
                 if errors[0].get('own'):
                     entry['message'] = said(errors[0]['text'], ctx)      # SOG-0368 : la phrase de l'échec, SEULEMENT quand la suite l'a écrite elle-même (aero_fetch.failure) ; le texte d'une exception n'atteint jamais l'écran : il va au Journal (ALPHA 7)
                 if entry['error'] == 'network':      # ALPHA 7 : pas d'exception à l'écran, un code et le site : « pas de réseau » ou « {site} ne répond pas » (le site vient de la table des hôtes, jamais du texte)

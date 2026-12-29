@@ -76,6 +76,20 @@ class Failure(str):
     stopped = None
 
 
+FAILURE_CODES = ('host', 'absent', 'network', 'size', 'read', 'disk')      # LA liste fermée des causes qu'un échec peut porter pour l'écran (29 déc. 2026, phrase de la France : BUGS, condition 1) ; un autre mot devient `read`, jamais un texte
+
+
+class Coded(str):
+    """Une phrase du Journal qui porte en plus le CODE fermé de sa cause (`code` ∈ FAILURE_CODES) : l'écran dit le code dans la langue du pilote, jamais la phrase. Ce n'est PAS un `Failure` : sa phrase n'atteint pas l'écran (classify la traite comme avant)."""
+    code = 'read'
+
+
+def coded(text, code):
+    f = Coded(text)
+    f.code = code if code in FAILURE_CODES else 'read'
+    return f
+
+
 def failure(text, pages=None, stopped=None):
     f = Failure(text)
     f.pages, f.stopped = pages, stopped
@@ -583,6 +597,19 @@ SIA_PAGE_WALL = 120      # secondes : le temps MURAL d'UNE page (un serveur qui 
 SIA_PAGES_REFUSED = 'Pages de l’eAIP du SIA ({why}) : aucune n’est prise ; la base se construit sans les routes HTML de la France.'      # LA phrase d'un arrêt : le code seul, jamais le texte de l'exception
 
 
+def sia_code(why):
+    """La cause fermée d'un arrêt de la prise des cinq pages (`why` : le code que `_sia_page` ou la prise écrit) : le refus de l'hôte (403, 429) → host ; la page absente (404, 410) → absent ; un autre HTTP, le réseau, le délai → network ; la taille → size ; le type ou la redirection → read ; le disque → disk."""
+    m = re.fullmatch(r'HTTP (\d{3})', str(why))
+    if m:
+        return 'host' if m[1] in ('403', '429') else 'absent' if m[1] in ('404', '410') else 'network'
+    return {'réseau': 'network', 'délai': 'network', 'taille': 'size', 'disque': 'disk'}.get(str(why), 'read')
+
+
+def sia_refused(why):
+    """LA phrase d'un arrêt, avec le code fermé de sa cause."""
+    return coded(SIA_PAGES_REFUSED.format(why=why), sia_code(why))
+
+
 def sia_page_url(cycle, member):
     """L'adresse d'UNE des cinq pages : le dossier du cycle (airac_folder) et un membre de SIA_PAGES, rien d'autre."""
     if member not in SIA_PAGES:
@@ -628,7 +655,7 @@ def sia_pages(data, today=None):
                 shutil.rmtree(full, ignore_errors=True)
         tmp = tempfile.mkdtemp(prefix='.new-', dir=root)      # créé de façon exclusive, à nous seuls
     except OSError:
-        return [], [SIA_PAGES_REFUSED.format(why='disque')]
+        return [], [sia_refused('disque')]
     files, total = [], 0
     try:
         for member, name in zip(SIA_PAGES, names):
@@ -636,20 +663,20 @@ def sia_pages(data, today=None):
             if why is None and (not body or total + len(body) > SIA_PAGES_BYTES):
                 why = 'taille'
             if why is not None:
-                return [], [SIA_PAGES_REFUSED.format(why=why)]      # un seul arrêt pour tout le passage
+                return [], [sia_refused(why)]      # un seul arrêt pour tout le passage
             total += len(body)
             try:
                 with open(os.path.join(tmp, name), 'xb') as f:
                     f.write(body)
             except OSError:
-                return [], [SIA_PAGES_REFUSED.format(why='disque')]
+                return [], [sia_refused('disque')]
             files.append({'name': name, 'folder': f'local/sia-pages/{cycle}', 'bytes': len(body), 'unchanged': False})
         try:
             if os.path.isdir(final):
                 shutil.rmtree(final)      # un cycle incomplet (une page manquait) : il est remplacé en entier
             os.replace(tmp, final)
         except OSError:
-            return [], [SIA_PAGES_REFUSED.format(why='disque')]
+            return [], [sia_refused('disque')]
         try:
             for old in os.listdir(root):
                 if re.fullmatch(r'\d{4}-\d{2}-\d{2}', old) and old != cycle:
@@ -679,7 +706,7 @@ def enr51_pages(data, today=None, listed=False):
     if not pages_errors and len(pages) == 5:      # la LECTURE des cinq pages (AeroDB, tools/aero_eaip_html.py) seulement si les cinq sont là, sans erreur (donc jamais après l'arrêt de l'hôte) : elle ne lit que data/local/sia-pages/<cycle>/, jamais le réseau
         import aero_eaip_html
         read, read_errors = aero_eaip_html.take(data, today)
-        files, errors = files + read, errors + read_errors
+        files, errors = files + read, errors + [coded(x, 'disk' if x == getattr(aero_eaip_html, 'WRITE_FAILED', None) else 'read') for x in read_errors]      # le code fermé de la cause (l'écran de la France, 29 déc. 2026) ; la phrase reste celle d'avant
     return files, errors
 
 

@@ -32,6 +32,7 @@ MAX_PAGE = 8 * 1024 * 1024
 MARK = '.read.json'
 KEYS = {'geojson', 'points', 'segments', 'info', 'effective', 'deposited', 'size'}
 LABEL = 'SIA : routes et points de l’eAIP de France'
+WRITE_FAILED = f'{LABEL} : le fichier n’a pas pu être écrit'      # the one sentence of a write that failed: the launcher gives it the code `disk` (tools/aero_fetch.py `enr51_pages`), the others `read`
 
 
 def _pages(folder, profile):
@@ -132,7 +133,7 @@ def take(data, today=None):
     except base_upload.Refused as r:
         return [], [f'{LABEL} : {r.message or r.reason} ({r.code or r.reason})']
     except (OSError, AttributeError, TypeError, ValueError):      # an answer of a shape that the writer does not know (a `directionAudit` that is not an object…): one sentence, the other files of the same take are kept
-        return [], [f'{LABEL} : le fichier n’a pas pu être écrit']
+        return [], [WRITE_FAILED]
     out = os.path.join(base, 'sia', 'zones', profile['zone'], name)
     skipped = got['geojson'].get('skipped')
     unjoined = skipped.get('unjoined') if isinstance(skipped, dict) else None

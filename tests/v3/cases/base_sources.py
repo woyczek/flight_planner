@@ -11308,3 +11308,90 @@ def k2498(c):
     c.eq((second['message'], second['code']), ('Aucune voie lisible dans ces pages.', 'no-routes'), 'a phrase of the suite with its closed code passes unchanged (the screen draws it)', what='be phrase')
     c.eq(third['message'], 'Ni zip ni xml', 'another reason is not touched by this change', what='other reason')
     c.ok(len(said) == 2 and all(path not in x for x in said) and 'Permission denied' in said[0], str(said), 'the window of the launcher has the text of each unrecognised refusal, cleaned of the path as well (two refusals, two lines)', what='console')
+
+
+@case('K3404', 'The France sentence (the ergonomist, 29 Dec 2026, the rule of BUGS: a CLOSED code from the source, never a text): when the five pages of the SIA are not taken or not read, `aero_fetch.sia_pages` and the reading of the pages carry a code of the closed list (host, absent, network, size, read, disk) set at the source, `classify` carries it, `base/fetch` says `routes.fr = { failed: code }` and nothing of the text of the exception; a failure without code behaves as before',
+      'K', static=True, tags=('launcher', 'aerodb'),
+      rule='BUGS, 29 Dec 2026, conditions 1 to 4 on `aero_fetch.failure`: a closed list, the page never draws a text of the launcher, one case pins every `why` of SIA_PAGES_REFUSED and one proves that a `failure(text)` without code keeps its behaviour, the buttons of Maintenance (`for_screen`) unchanged')
+def k3404(c):
+    RJ, BS, AF, DS = _mods()
+    import aero_eaip_html as H
+    closed = ('host', 'absent', 'network', 'size', 'read', 'disk')
+    c.eq(tuple(AF.FAILURE_CODES), closed, 'the list is closed: six causes, in this order', what='list')
+    # every `why` of the five pages (HTTP code, redirection, type, size, time-out, network, disk) → its code
+    why = {'HTTP 403': 'host', 'HTTP 429': 'host', 'HTTP 404': 'absent', 'HTTP 410': 'absent', 'HTTP 500': 'network', 'HTTP 503': 'network', 'HTTP 301': 'network',
+           'réseau': 'network', 'délai': 'network', 'taille': 'size', 'type': 'read', 'redirection': 'read', 'disque': 'disk', 'unknown': 'read', '': 'read'}
+    c.eq({w: AF.sia_code(w) for w in why}, why, 'every reason of the five pages says its code; a reason the code does not know says `read`', what='why')
+    c.ok(all(AF.sia_refused(w).code in closed and str(AF.sia_refused(w)) == AF.SIA_PAGES_REFUSED.format(why=w) for w in why), None, 'the sentence of the Journal is the one of before, with a code of the list', what='sentence')
+    c.eq(AF.coded('x', 'something else').code, 'read', 'a code out of the list becomes `read`, never a text', what='out of list')
+    # the pages of the SIA driven through the REAL function with a network that fails in each way
+    saved = (AF.get,)
+    seen = {}
+    raising = {'403': urllib.error.HTTPError('u', 403, 'no', {}, None), '429': urllib.error.HTTPError('u', 429, 'no', {}, None), '404': urllib.error.HTTPError('u', 404, 'no', {}, None),
+               '500': urllib.error.HTTPError('u', 500, 'no', {}, None), 'redirection': AF.PageRefused('redirection'), 'type': AF.PageRefused('type'), 'size': AF.TooLarge('big'),
+               'slow': AF.TooSlow('slow'), 'net': OSError('simulated: no route')}
+    want = {'403': 'host', '429': 'host', '404': 'absent', '500': 'network', 'redirection': 'read', 'type': 'read', 'size': 'size', 'slow': 'network', 'net': 'network'}
+    try:
+        for k, exc in raising.items():
+            def boom(url, *a, _e=exc, **kw):
+                raise _e
+            AF.get = boom
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                files, errs = AF.sia_pages(td, '2032-01-25')
+                seen[k] = (files, [getattr(x, 'code', None) for x in errs], [os.listdir(os.path.join(td, 'local', 'sia-pages'))])
+        AF.get = lambda url, *a, **kw: b''
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            files, errs = AF.sia_pages(td, '2032-01-25')
+            seen['empty'] = (files, [getattr(x, 'code', None) for x in errs], [os.listdir(os.path.join(td, 'local', 'sia-pages'))])
+        AF.get = lambda url, *a, **kw: b'x'
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:      # a folder that cannot be made (the disk): the one thing the real function asks of the disk before the first page
+            saved_mk = os.makedirs
+            os.makedirs = lambda *a, **k: (_ for _ in ()).throw(OSError('simulated: disk'))
+            try:
+                files, errs = AF.sia_pages(td, '2032-01-25')
+            finally:
+                os.makedirs = saved_mk
+            seen['disk'] = (files, [getattr(x, 'code', None) for x in errs], [])
+    finally:
+        AF.get = saved[0]
+    c.eq({k: v[1] for k, v in seen.items()}, {**{k: [w] for k, w in want.items()}, 'empty': ['size'], 'disk': ['disk']}, 'each way a page fails, through the real function, gives ONE code and nothing is taken', what='sia_pages')
+    c.ok(all(v[0] == [] for v in seen.values()), {k: v[0] for k, v in seen.items()}, 'all or nothing: no file is given by a failed passage', what='all or nothing')
+    # the reading of the five pages: a form the reader refuses → read ; a write that fails → disk
+    def take_with(error):
+        saved_take, saved_pages, saved_51, saved_17 = H.take, AF.sia_pages, AF.enr51, AF.enr17
+        names = [m.rsplit('/', 1)[-1] for m in AF.SIA_PAGES]
+        AF.sia_pages = lambda data, today=None: ([{'name': n, 'folder': 'x', 'bytes': 1, 'unchanged': False} for n in names], [])
+        AF.enr51 = AF.enr17 = lambda data, today=None: ([], [])
+        H.take = lambda data, today=None: ([], [error])
+        try:
+            return [getattr(x, 'code', None) for x in AF.enr51_pages('data', '2032-01-25')[1]]
+        finally:
+            H.take, AF.sia_pages, AF.enr51, AF.enr17 = saved_take, saved_pages, saved_51, saved_17
+    c.eq((take_with(H.LABEL + ' : la lecture a rendu une forme inattendue ; rien n’est remplacé'), take_with(H.WRITE_FAILED)), (['read'], ['disk']), 'the reading says `read` (a form it does not know), a write that failed says `disk`', what='take')
+    # a failure WITHOUT code behaves as before: no `code` on it, nothing added by classify
+    plain = AF.failure('Pages : HTTP Error 404', pages={'read': 1, 'of': 5})
+    c.ok(not hasattr(plain, 'code') and 'code' not in BS.classify(plain), BS.classify(plain), 'a `failure(text)` has no code and classify adds none (the buttons of Maintenance: unchanged)', what='plain')
+    c.ok(BS.classify('texte libre') == {'error': 'network', 'text': 'texte libre'} and 'code' not in BS.classify(ValueError('x')), None, 'a text or an exception: as before', what='as before')
+    cd = AF.coded('ENR 5.1 : HTTP Error 429', 'host')
+    c.eq(({k: v for k, v in BS.classify(cd).items() if k != 'code'}, BS.classify(cd)['code']), (BS.classify(str(cd)), 'host'), 'a coded sentence is classified as the same text (code `http` kept) with the code added', what='classify')
+    # base/fetch: routes.fr = { failed: code } for each code; no text of the exception on the answer
+    sent = {}
+    saved_get, saved_pages = AF.get, AF.enr51_pages
+    AF.get = lambda url, *a, **k: (_ for _ in ()).throw(OSError('simulated: the real network is never reached'))
+    try:
+        for code in closed + ('unknown',):
+            AF.enr51_pages = lambda data, today=None, listed=False, _c=code: ([], [AF.coded('ENR 5.1 : <urlopen error [WinError 10061] C:\\Users\\x>', _c)])
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                data = _repo(DS, td, {})
+                view, res = _run(RJ, BS, 'fetch', {'zones': ['fr']}, _ctx(DS, data))
+            shown = json.dumps([view, res])
+            sent[code] = (res.get('routes'), view['zones']['fr']['sources']['enr51'].get('routesFailed'), bool(re.search(r'urlopen|WinError|Users', shown)))
+        AF.enr51_pages = lambda data, today=None, listed=False: ([], [AF.failure('ENR 5.1 : <urlopen error timed out>')])      # a failure of the ENR 5.1 page itself (a sentence of the suite, no code)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data = _repo(DS, td, {})
+            view, res = _run(RJ, BS, 'fetch', {'zones': ['fr']}, _ctx(DS, data))
+        sent['no code'] = (res.get('routes'), view['zones']['fr']['sources']['enr51'].get('routesFailed'), False)
+    finally:
+        AF.get, AF.enr51_pages = saved_get, saved_pages
+    c.eq(sent, {**{k: ({'fr': {'failed': k}}, k, False) for k in closed}, 'unknown': ({'fr': {'failed': 'read'}}, 'read', False), 'no code': (None, None, False)},
+         'each code reaches `routes.fr.failed` (a code out of the list is `read`), nothing of the exception reaches the view or the answer, a failure without code says nothing of the France routes', what='base/fetch')

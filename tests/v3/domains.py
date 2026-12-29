@@ -730,6 +730,11 @@ RULES = [
     ('frame/aerodb/basulm.js', ['K3066', 'K1566', 'K3110'], 'the BASULM water areas: the answer carries no copyright nor url (the catalogue says them), the date of the export only'),
     ('frame/aerodb/scoop.js', ['K3067', 'K1601', 'K3110'], 'the scooping zones: published, then the workstation, then the list delivered next to aerodb.js, origin said'),
     ('frame/aerodb/base_absent.js', ['K3068', 'K2472'], 'the block of the base keeps the join line through its redraws'),
+    ('frame/aerodb/base_absent.js', ['K3405', 'K2510', 'K2511'], 'The France sentence: the closed code `fetched.routes.fr.failed` says why the airways are missing, in four languages, under the sentence of the end or of the failure (29 Dec 2026)'),
+    ('tools/aero_fetch.py', ['K3404', 'K2445', 'K2448'], 'The closed code of a failure of the five pages of the SIA (host, absent, network, size, read, disk) set at the source; a failure without code behaves as before (29 Dec 2026)'),
+    ('tools/aero_eaip_html.py', ['K3404'], 'WRITE_FAILED: the one sentence of a write that failed, which the launcher gives the code `disk`'),
+    ('tools/regen/base_sources.py', ['K3404', 'K2445'], 'base/fetch says `routes.fr = { failed: code }` from the code carried by the failure, nothing of the text of the exception'),
+
     ('frame/aerodb/flight_need.js', ['K2516', 'K2517', 'K3064', 'K3105', 'K3106', 'K3107', 'K3108', 'K3109'], 'A7: the countries a flight has the use of (dep, arr, altn, route), closed states, one request at a time; zonesOfAerodromes, never a prefix'),
     ('modules/fuel/no_base.js', ['K2292', 'K1736'], 'the Fuel card asks baseAbsent({ home }) and draws the block'),
     ('frame/aerodb/aerodb.js', ['K2820', 'K2825'], 'AeroDB.zoneName (every zone of the closed tables has its names, K2825): the short name of a zone for a pilot screen, null when unknown, never the code.'),
