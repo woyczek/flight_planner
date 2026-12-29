@@ -41,7 +41,7 @@ import stage_web               # noqa: E402  (the second lock, and the walk that
 MARKER_WORD = b'windows\n'                                 # tools/state_roots.py: one word of its closed list
 PRODUCT = 'SOG Suite'
 FOLDER = 'SOG Suite'                                       # under %LOCALAPPDATA%\Programs
-MANUFACTURER = 'SOG suite build farm'
+MANUFACTURER = 'ASR – Aeronautics Software Resources'      # the publisher a pilot reads in the list of his applications
 CABINET = 'suite.cab'
 NAMESPACE = uuid.UUID('5a1c7c0e-3f0b-4c57-9f3a-6d2a8e1b0c44')     # every identifier of the package is derived from this one and a name
 UPGRADE_CODE = '{' + str(uuid.uuid5(NAMESPACE, 'upgrade')).upper() + '}'      # the same for every version: how Windows knows an older one
