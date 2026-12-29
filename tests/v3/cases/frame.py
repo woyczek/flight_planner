@@ -26554,8 +26554,14 @@ def k3343(c):
         c.until("!!document.querySelector('#fView > section.f-module[data-module=fuel]')", timeout=40000, what='Carburant after the reload')
         c.wait(2500)   # a pane wanted is opened after its page: let it come (or not)
     # 1. nothing chosen yet: Carburant proposes its pane and a wide screen opens it by itself
+    # the module of the pane is held back 1.5 s: while it is still mounting, the pane is there and its button must already say « open » (red before: the button was painted at the END of the mount, a loaded station showed a pane beside a button « open the pane »)
+    held = lambda r: (c.page.wait_for_timeout(1500), r.continue_()) if r.request.service_worker is None else r.continue_()
+    c.context.route(re.compile(r'/modules/maps/module\.js'), held)
     c.open('fuel', flight=True, airfields=True, aero=True)
     c.until("() => document.querySelectorAll('.f-pane').length === 1", timeout=40000, what='the pane proposed by Carburant opened by itself on a wide screen')
+    c.eq(c.js("() => document.getElementById('fPane')?.getAttribute('aria-pressed')"), 'true', 'the pane is there while its module still mounts: its button already says it is open', what='button while mounting')
+    c.context.unroute(re.compile(r'/modules/maps/module\.js'), held)
+    c.until("() => document.querySelectorAll('.f-pane [data-module=maps] *').length > 0", timeout=40000, what='the pane is mounted')
     first = c.js(pane)
     c.eq([len(first), c.js("() => document.getElementById('fPane')?.getAttribute('aria-pressed')"), layout()], [1, 'true', None], 'a wide screen: the proposed pane opens by itself, its button is pressed, nothing is written yet (nothing was chosen)', what='auto open')
     # 2. the pilot closes it: the choice « closed » is written and survives a reload
@@ -26577,6 +26583,30 @@ def k3343(c):
     c.eq([c.js(_LAYOUT_JS) == before, layout()], [True, {'fuel': 'keepdemo'}], 'a narrow screen writes nothing: the choice of the pilot is kept as it was', what='narrow writes nothing')
     c.page.set_viewport_size({'width': c.width, 'height': 900})
     c.until("() => document.querySelectorAll('.f-pane [data-module=keepdemo]').length === 1", timeout=30000, what='the pane is back when the screen is wide again')
+    # 5. the way back of the button: the pane exists while its module mounts, and the button says « open » only when there is no pane. (a) the module of the pane cannot be loaded: no pane, the button back to « open the pane »
+    pressed = "() => document.getElementById('fPane')?.getAttribute('aria-pressed')"
+    c.js("() => FrameData.adapter({ id: 'frame', writes: ['device/'] }).put('device/layout.json', { panes: { fuel: 'maps' }, updated_at: new Date().toISOString() })")
+    c.wait(800)
+    gone = lambda r: r.abort('failed') if r.request.service_worker is None else r.continue_()
+    c.context.route(re.compile(r'/modules/maps/module\.js'), gone)
+    reload()
+    c.until("() => document.querySelectorAll('.f-pane').length === 0", timeout=20000, what='the pane whose module cannot be loaded is taken down')
+    c.eq(c.js(pressed), 'false', 'the module of the pane failed to load: no pane, the button says « open the pane » again', what='button after a failed load')
+    c.context.unroute(re.compile(r'/modules/maps/module\.js'), gone)
+    c.errors[:] = []   # the failed load is the scene itself
+    # (b) the pilot closes the pane while its module still mounts: the pane goes, the button says « open », the choice « closed » is written
+    held = lambda r: (c.page.wait_for_timeout(1500), r.continue_()) if r.request.service_worker is None else r.continue_()
+    c.context.route(re.compile(r'/modules/maps/module\.js'), held)
+    c.js("() => FrameData.adapter({ id: 'frame', writes: ['device/'] }).put('device/layout.json', { panes: { fuel: 'maps' }, updated_at: new Date().toISOString() })")
+    c.wait(800)
+    reload()
+    c.until("() => document.querySelectorAll('.f-pane').length === 1", timeout=20000, what='the pane is there while its module mounts')
+    c.eq(c.js(pressed), 'true', 'while it mounts, the button says the pane is open', what='button while mounting 2')
+    c.js("() => document.querySelector('.f-pane-close').click()")
+    c.until("() => !document.querySelector('.f-pane')", timeout=10000, what='the pane closed while it mounted')
+    c.wait(2200)   # the held module arrives: the pane must NOT come back
+    c.eq([c.js("() => document.querySelectorAll('.f-pane').length"), c.js(pressed), layout()], [0, 'false', {'fuel': ''}], 'closed during the mount: no pane comes back, the button says « open the pane », the choice « closed » is written', what='closed while mounting')
+    c.context.unroute(re.compile(r'/modules/maps/module\.js'), held)
     c.check_errors()
 
 

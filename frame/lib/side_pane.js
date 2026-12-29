@@ -107,6 +107,7 @@
           $('fView').classList.add('f-split');
           $('fView').append(q.el);
           this.changed();
+          this.paintButton(entry); // le volet est là : son bouton le dit tout de suite, pas à la fin de la reprise
           const changed = kept.release(q);
           try {
             await q.mod.resume?.(ctxFor(p, q.meta, Object.freeze({
@@ -162,6 +163,8 @@
       $('fView').classList.add('f-split');
       $('fView').append(el);
       this.changed();
+      this.paintButton(
+        entry); // le volet est là (son module se monte encore) : le bouton dit « ouvert » dès maintenant, la valeur à la source
       try {
         const mod = await importModule(p.id);
         if (this.pane?.el !== el) return; // fermé entre-temps
