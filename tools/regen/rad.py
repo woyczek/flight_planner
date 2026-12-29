@@ -127,7 +127,8 @@ def take(job, a, ctx):
     with regen_jobs.shielded(job):      # une cession n'interrompt pas le transfert ni l'écriture : elle attend leur fin
         got = aero_fetch.rad_archive(data, a['date'])
     where = {'slot': got['slot'], 'cycle': got['cycle']}
-    job.log(f"rad : {got['state']} {got['reason'] or ''} {got['status'] or ''} ({got['requests']} requête)")      # des codes seulement
+    size = got.get('size')      # the size the host declared (a number or None)
+    job.log(f"rad : {got['state']} {got['reason'] or ''} {got['status'] or ''} ({got['requests']} requête{'' if size is None else ', %d octets déclarés' % size})")      # des codes et des nombres seulement
     if got['state'] in ('refused', 'failed'):
         return answer(got['state'], got['reason'] if got['reason'] in REASONS else 'format', got['status'] if got['reason'] == 'http' else None, **where)
     if job.cancelled():      # cédé après le transfert : les octets sont là, la mémoire dit qu'ils sont pris ; la reprise lit sans redemander

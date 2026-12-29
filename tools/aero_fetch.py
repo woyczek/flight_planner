@@ -746,12 +746,12 @@ def _rad_rec(v, now):
     """Un enregistrement de la mémoire, relu comme une entrée NON FIABLE : une forme fermée ou rien (None) ; son heure `at` ne dépasse pas maintenant + 24 h (une heure d'un futur lointain, écrite à la main, tiendrait l'adresse des siècles : l'enregistrement est ignoré)."""
     if not isinstance(v, dict) or v.get('out') not in ('ok', 'http', 'format', 'too-large', 'too-slow', 'network', 'write'):
         return None
-    status, at, tries = v.get('status'), v.get('at'), v.get('tries')
+    status, at, tries, size = v.get('status'), v.get('at'), v.get('tries'), v.get('size')
     num = lambda x, lo, hi: type(x) is int and lo <= x <= hi
     text = lambda x, rx: isinstance(x, str) and (x == '' or re.fullmatch(rx, x) is not None)
-    if not ((status is None or num(status, 100, 599)) and num(at, 0, int(now) + RAD_HOLD_S) and num(tries, 0, 99) and text(v.get('sha256'), r'[0-9a-f]{64}') and text(v.get('lm'), r'[\x20-\x7e]{1,200}') and text(v.get('etag'), r'[\x20-\x7e]{1,200}')):
+    if not ((status is None or num(status, 100, 599)) and (size is None or num(size, 0, 10 ** 13)) and num(at, 0, int(now) + RAD_HOLD_S) and num(tries, 0, 99) and text(v.get('sha256'), r'[0-9a-f]{64}') and text(v.get('lm'), r'[\x20-\x7e]{1,200}') and text(v.get('etag'), r'[\x20-\x7e]{1,200}')):
         return None
-    return {'out': v['out'], 'status': status, 'at': at, 'tries': tries, 'sha256': v['sha256'], 'lm': v['lm'], 'etag': v['etag']}
+    return {'out': v['out'], 'status': status, 'at': at, 'tries': tries, 'sha256': v['sha256'], 'lm': v['lm'], 'etag': v['etag'], 'size': size}
 
 
 def _rad_memo(data, now):
@@ -809,7 +809,7 @@ def _rad_prior(memo, cycle, slot, path):
 def _rad_said(out, rec, entry=None):
     """La réponse de rad_archive pour un enregistrement : unchanged (a répondu, bon), refused (l'hôte a répondu non, ou autre chose que l'archive), failed (pas de réponse : réseau, délai, écriture)."""
     state = 'unchanged' if rec['out'] == 'ok' else 'failed' if rec['out'] in ('network', 'too-slow', 'write') else 'refused'
-    return {**out, 'state': state, 'reason': None if rec['out'] == 'ok' else rec['out'], 'status': rec['status'], 'sha256': rec['sha256'], 'entry': entry}
+    return {**out, 'state': state, 'reason': None if rec['out'] == 'ok' else rec['out'], 'status': rec['status'], 'sha256': rec['sha256'], 'size': rec.get('size'), 'entry': entry}
 
 
 def rad_remembered(data, today=None, now=None):
@@ -844,7 +844,7 @@ def rad_archive(data, date=None, today=None, now=None):
             return _rad_said(out, held, entry(False) if held['out'] == 'ok' else None)
         prior = _rad_prior(memo, cycle, slot, path)
         cond = {**({'If-None-Match': prior['etag']} if prior and prior['etag'] else {}), **({'If-Modified-Since': prior['lm']} if prior and prior['lm'] else {})}
-        rec = {'out': 'ok', 'status': None, 'at': int(now), 'tries': 0, 'sha256': '', 'lm': '', 'etag': ''}
+        rec = {'out': 'ok', 'status': None, 'at': int(now), 'tries': 0, 'sha256': '', 'lm': '', 'etag': '', 'size': None}
         changed, body = False, None
         url = RAD_URLS[RAD_SLOTS.index(slot)]
         known = net_hosts.allowed(net_hosts.RAD_HOST, url)      # l'adresse est de l'hôte de la table fermée, en https : sinon aucune requête
@@ -861,6 +861,8 @@ def rad_archive(data, date=None, today=None, now=None):
                 for key, name in (('lm', 'Last-Modified'), ('etag', 'ETag')):
                     v = r.headers.get(name) or ''
                     rec[key] = v if re.fullmatch(r'[\x20-\x7e]{1,200}', v) else ''
+                declared = r.headers.get('Content-Length') or ''
+                rec['size'] = int(declared) if declared.isascii() and declared.isdigit() and len(declared) <= 13 else None      # the size the host DECLARES (a number, nothing of the text): kept for a refusal too, so that a bound is chosen on a measure, not a guess
                 body = _body(r, RAD_BYTES, DOC_WALL)
         except urllib.error.HTTPError as e:
             if e.code == 304 and prior:

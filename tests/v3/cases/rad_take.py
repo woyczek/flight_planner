@@ -1489,3 +1489,31 @@ def k3229(c):
             599: ([failed(599, 1), failed(599, 0), ('taken', None, 200, 1)], 2),
             403: ([('refused', 'http', 403, 1), ('refused', 'http', 403, 0), ('refused', 'http', 403, 0)], 1)}
     c.eq(seen, want, 'a 408 or a 5xx is a failure of the site (retried after 600 s, three tries per cycle), a 403 is an answer (asked once)', what='5xx as failure')
+
+
+@case('K3400', 'RAD, the SIZE the host declares is kept (BUGS\'s first real take, 29 Dec 2026: the archive is over the 32 MiB bound and the refusal said only `too-large`; a bound is chosen on a measure): `rad_archive` answers `size` (the declared Content-Length as a whole number of bytes, None when the host declares none or something that is not a plain number) and the memory of the cycle keeps it, a refusal for size included; '
+      'a record of the memory is read as untrusted: no size, a whole size or None are read, a negative, a text, a boolean, a float or a size beyond 10**13 make the record ignored',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS (29 Dec 2026): the first real take of the archive of the RAD was refused as `too-large` and nothing says how large it is; the ergonomics session: no blind change of a bound, the measure first, without a second request')
+def k3381(c):
+    AF = _tools()
+    CUR = AF.RAD_URLS[0]
+    seen = {}
+    with StandIn(AF) as net:
+        for what, out in (('big', ('big',)), ('declared', ('cond', ZIP, 'application/zip', {'Content-Length': '21'})), ('none', ('cond', ZIP, 'application/zip')),
+                          ('text', ('cond', ZIP, 'application/zip', {'Content-Length': '12 MB'})), ('arabic', ('cond', ZIP, 'application/zip', {'Content-Length': '\u0661\u0662'})),
+                          ('long', ('cond', ZIP, 'application/zip', {'Content-Length': '9' * 14}))):
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                net.script[CUR] = [out]
+                r = AF.rad_archive(td, IN_CYCLE, today=TODAY, now=EPOCH)
+                memo = json.loads((Path(td) / 'local' / 'rad' / '.take.json').read_text(encoding='ascii'))
+                seen[what] = (r['state'], r['reason'], r['size'], memo['cycles'][CYCLE]['current']['size'])
+    c.eq(seen, {'big': ('refused', 'too-large', 10 ** 9, 10 ** 9), 'declared': ('taken', None, 21, 21), 'none': ('taken', None, None, None), 'text': ('taken', None, None, None),
+                'arabic': ('taken', None, None, None), 'long': ('refused', 'too-large', None, None)},
+         'the answer and the memory carry the size the host declared: for a refusal for size and for a taken archive; nothing declared, a text or digits of another script: None; more than 13 digits: refused, size None', what='size kept')
+    base = {'out': 'too-large', 'status': 200, 'at': int(EPOCH), 'tries': 0, 'sha256': '', 'lm': '', 'etag': ''}
+    read = lambda extra: (AF._rad_rec({**base, **extra}, EPOCH) or {}).get('size', 'ignored')
+    c.eq({'absent': read({}), 'none': read({'size': None}), 'whole': read({'size': 40 * 1024 * 1024}), 'zero': read({'size': 0}), 'negative': read({'size': -1}), 'text': read({'size': '40'}),
+          'bool': read({'size': True}), 'float': read({'size': 4.5}), 'huge': read({'size': 10 ** 13 + 1})},
+         {'absent': None, 'none': None, 'whole': 40 * 1024 * 1024, 'zero': 0, 'negative': 'ignored', 'text': 'ignored', 'bool': 'ignored', 'float': 'ignored', 'huge': 'ignored'},
+         'a record of the memory is untrusted: a whole size (or none, or an old record without it) is read; a negative, text, boolean, float or enormous size makes the record ignored', what='size read')
