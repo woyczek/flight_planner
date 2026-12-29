@@ -159,6 +159,7 @@ as RO from '../../frame/lib/reorder.js'; // SOG-0482 (lot 3) : LE bloc des flèc
 import * as RG from './registry.js';
 import * as SV from './editor_skel_view.js'; // SOG-0664 : le squelette de « Créer une mission » (son groupe, sa note)
 import * as TR from './editor_trial.js';
+import * as EE from './editor_ends.js'; // la position d'un lieu, les lignes du Départ et de l'Arrivée (sorties de ce fichier, cas I65)
 import * as IM from './editor_itin_move.js'; // les flèches de l'itinéraire (sorties de ce fichier le 23/12, cas I65)
 import * as TD from './editor_todo_view.js'; // D4 bloc 17 : « À compléter », sorti de ce fichier
 import * as TV from './editor_trial_view.js'; // D4 bloc 19 : le volet de l'essai des clés, sorti de ce fichier
@@ -1119,7 +1120,7 @@ function edPlaceTexts(s, rows, doc) {
     detail,
     outDetail,
     // « ! » : un lieu à remplir ou à placer (le départ et l'arrivée sans nom ni position, une position qui manque ; un contour a ses sommets)
-    needs: r => !(r.kind === 'zone' && r.poly) && !edPos({
+    needs: r => !(r.kind === 'zone' && r.poly) && !EE.edPos({
       lat: edLinePos(s, r)[0],
       lon: edLinePos(s, r)[1]
     }) || (r.kind === 'dep' || r.kind === 'arr') && !String(r.name ?? '').trim(),
@@ -1144,7 +1145,7 @@ function edPlaceFormHtml(s, r, i, {
   const fixed = r.kind === 'dep' || r.kind === 'arr',
     num = ' inputmode="decimal" maxlength="12"',
     // lot 4 : un lieu « à placer » (sans position) offre « Placer sur la carte » sous ses coordonnées (au téléphone, la carte est repliée : le bouton la déplie)
-    onMapBtn = !r.poly && ['pt', 'target', 'rdv', 'zone', 'object'].includes(r.kind) && !edPos(r) ? `<div class="f-row ms-plonmap"><button type="button" data-do="edplaceonmap" data-i="${i}">${esc(s.tt(EDTX.plPlaceOnMap))}</button></div>` : '';
+    onMapBtn = !r.poly && ['pt', 'target', 'rdv', 'zone', 'object'].includes(r.kind) && !EE.edPos(r) ? `<div class="f-row ms-plonmap"><button type="button" data-do="edplaceonmap" data-i="${i}">${esc(s.tt(EDTX.plPlaceOnMap))}</button></div>` : '';
   // un objet à trouver : son identifiant est donné par l'atelier (jamais saisi) ; sept champs
   if (r.kind === 'object') {
     // la règle des sept : le nom, la sorte, la latitude, la longitude, la portée, « trouvé sur la parole du pilote », et UN repli
@@ -3070,19 +3071,8 @@ function edAdPt(s) {
  *  l'arrivée d'un fichier qui n'écrit qu'un code connu de la base, SANS position (on n'y écrit rien : ouvrir une mission ne la change pas), celle
  *  que la base donne à ce code, la même que la carte dessine : la ligne ne dit plus « à placer » un lieu que la carte place. */
 function edLinePos(s, r) {
-  const at = edPos(r) ? null : r && (r.kind === 'dep' || r.kind === 'arr') ? adPosOf(s, ED.adCodeOf(r.name)) : null;
+  const at = EE.edPos(r) ? null : r && (r.kind === 'dep' || r.kind === 'arr') ? adPosOf(s, ED.adCodeOf(r.name)) : null;
   return at ? [at.lat, at.lon] : [r.lat, r.lon];
-}
-
-/** Une position valide d'un lieu des Lieux (champs en texte : un champ vide n'est pas 0) : { lat, lon } ou null. */
-function edPos(r) {
-  const ok = v => v !== '' && v !== null && v !== undefined && Number.isFinite(+v),
-    lat = +r?.lat,
-    lon = +r?.lon;
-  return r && ok(r.lat) && ok(r.lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? {
-    lat,
-    lon
-  } : null;
 }
 
 /** La position de référence du Nom d'un lieu (SOG-0480, near() du champ commun : les homonymes d'un point sont classés par
@@ -3092,7 +3082,7 @@ function edPtNear(s) {
   const e = s.ed;
   if (!e) return null;
   const rows = e.places || [];
-  return edPos(rows[e.placeEdit]) || EM.centreOf(e) || edPos(rows.find(r => r && r.kind === 'dep')) || adPosOf(s, ED.adCodeOf(e.cadre
+  return EE.edPos(rows[e.placeEdit]) || EM.centreOf(e) || EE.edPos(rows.find(r => r && r.kind === 'dep')) || adPosOf(s, ED.adCodeOf(e.cadre
     ?.dep));
 }
 
@@ -3206,7 +3196,7 @@ function edPlaceFromBase(s, e, {
     putProp(input, 'value', edNumShown(s, f, row[f]));
   }
   // SOG-0506 : la base vient de donner cette position à ce code — le lieu est verrouillé sans attendre de la redemander
-  if (from) edPtSrcKnow(s, clean, edPos(row), from);
+  if (from) edPtSrcKnow(s, clean, EE.edPos(row), from);
   edSrcPaint(s);
   return i;
 }
@@ -3253,7 +3243,7 @@ function edPtSrc(s, code, at) {
       near: [+at.lat, +at.lon]
     })).catch(() => []).then(all => {
       // SOG-0506 (Sécurisation) : un lieu de source locale ne verrouille rien (EM.publishable)
-      const hit = (Array.isArray(all) ? all : []).find(x => EM.publishable(x) && edPos(x.item) && edSamePos(x.item, at));
+      const hit = (Array.isArray(all) ? all : []).find(x => EM.publishable(x) && EE.edPos(x.item) && edSamePos(x.item, at));
       const v = hit ? {
         kind: Object.hasOwn(SRC_KINDS, hit.kind) ? SRC_KINDS[hit.kind] : ''
       } : null;
@@ -3270,7 +3260,7 @@ function edPtSrc(s, code, at) {
  *  en lecture seule, pas de poignée sur la carte. L'auteur le libère en effaçant le code : le lieu garde sa position, comme point libre
  *  (le geste de SOG-0495 : un nom tapé ne déplace pas un lieu situé). */
 function edSrcOf(s, r) {
-  const at = edPos(r);
+  const at = EE.edPos(r);
   if (!r || !at) return null;
   if (r.kind === 'dep' || r.kind === 'arr') {
     const code = ED.adCodeOf(r.name),
@@ -3325,7 +3315,7 @@ function edEndFill(s, e, key) {
   const rows = edPlaces(e),
     at = rows.findIndex(r => r?.kind === key),
     r = rows[at];
-  if (!r || edPos(r) || edHid(e, at)) return false;
+  if (!r || EE.edPos(r) || edHid(e, at)) return false;
   const p = adPosOf(s, ED.adCodeOf(r.name));
   if (!p) return false;
   r.lat = String(+(+p.lat).toFixed(5));
@@ -3353,7 +3343,7 @@ function edNameBase(s, e, i, {
     word = String(row?.name || '').trim().toUpperCase(),
     a = s.ctx.aerodb;
   if (!row || !['pt', 'target', 'rdv'].includes(row.kind) || !/^\S{2,24}$/.test(word) || typeof a?.coordsAll !== 'function') return;
-  const at = pick ? edPos(pick) : null;
+  const at = pick ? EE.edPos(pick) : null;
   if (pick && (!at || String(pick.code ?? '').trim().toUpperCase() !== word)) return;
   const near = at || edPtNear(s),
     key = `${row.id}|${word}|${at ? `${at.lat},${at.lon}` : ''}`,
@@ -3367,15 +3357,15 @@ function edNameBase(s, e, i, {
     if (asks.get(i) !== key) return; // une demande plus récente pour ce lieu
     asks.delete(i);
     // SOG-0506 (Sécurisation) : le premier lieu publiable, borné (et, pour un choix de la liste, celui-là même)
-    const pubs = (Array.isArray(all) ? all : []).filter(x => EM.publishable(x) && edPos(x.item)),
+    const pubs = (Array.isArray(all) ? all : []).filter(x => EM.publishable(x) && EE.edPos(x.item)),
       hit = pubs.find(x => !at || edSamePos(x.item, at));
     // SOG-0506 (relais) : un nom TAPÉ ne déplace ni ne verrouille que si la base n'a qu'UN point publiable de ce code ; avec des homonymes
     // (positions distinctes) rien ne bouge et la liste du champ commun les propose : seul un CHOIX de la liste (`at`) tranche
     if (!at && hit && pubs.some(x => !edSamePos(x.item, hit.item))) return;
     const now = state() === s && s.ed === e ? e.places?.[i] : null;
     if (!hit || !now || now.id !== row.id || String(now.name || '').trim().toUpperCase() !== word) return;
-    const from = edPos(now),
-      to = edPos(hit.item);
+    const from = EE.edPos(now),
+      to = EE.edPos(hit.item);
     if (from && edSamePos(from, to) && now.name === word) return; // déjà là, sous son code (le « change » après un choix)
     const before = {
       name,
@@ -3410,7 +3400,7 @@ function edNameBase(s, e, i, {
  *  (une autre position que celle de la base `to`). */
 function edNameUndo(s, e, row, before, to) {
   const i = state() === s && s.ed === e ? (e.places || []).indexOf(row) : -1;
-  if (i < 0 || !edSamePos(edPos(row), to)) return;
+  if (i < 0 || !edSamePos(EE.edPos(row), to)) return;
   edUndoClear(e); // une retouche de la fiche : « Annuler le geste » n'a plus rien à rendre
   Object.assign(row, {
     name: before.name,
