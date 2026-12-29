@@ -2224,7 +2224,7 @@
    *  bas (ou le bas de la fenêtre), sans défilement de la page (frame.css) ; jamais sous un écran du cadre ouvert par-dessus
    *  (il défile comme une page). id : le module affiché ('' : aucun). Écrit seulement si cela change. */
   function paintFixed(id) {
-    document.documentElement.classList.toggle('f-fixed', !!id && !over && moduleFixed[id] === true);
+    document.documentElement.classList.toggle('f-fixed', !!id && !screens.over && moduleFixed[id] === true);
     applyFull();
   }
   // ---------------------------------------------------------------- plein écran d'un module fixe
@@ -2838,7 +2838,7 @@
   };
   /** Le bouton ouvre l'écran Signaler par-dessus le module (qui reste celui d'où l'on vient) ; un second appui le referme, comme le « ? ». */
   function openSignal() {
-    if (over && over.id === 'signaler') return leaveOver();
+    if (screens.over && screens.over.id === 'signaler') return leaveOver();
     location.hash = '#signaler';
   }
 
@@ -2846,12 +2846,12 @@
    *  l'écran (celui du module ; celui des Réglages quand ils sont ouverts par-dessus) ; un second appel, avec l'aide ouverte,
    *  la referme. */
   function openHelp() {
-    if (over && DOCS.includes(over.id)) return leaveOver();
-    const shown = over ? over.id : parseHash().id,
+    if (screens.over && DOCS.includes(screens.over.id)) return leaveOver();
+    const shown = screens.over ? screens.over.id : parseHash().id,
       // le module affiché, ou celui que la barre suit pendant son montage (current n'est posé qu'après)
       at = ['settings', 'device'].includes(shown) ? 'settings' : current?.id || (APP.modules.some(m => m.id === menuActive) ? menuActive :
         ''),
-      a = at === current?.id && !over ? helpAnchorOf(at) : '';
+      a = at === current?.id && !screens.over ? helpAnchorOf(at) : '';
     location.hash = `#help${at ? `?m=${encodeURIComponent(at)}${a ? `&a=${encodeURIComponent(a)}` : ''}` : ''}`;
   }
   // ancre d'aide de l'écran courant d'un module (ctx.helpAnchor) : un identifiant du chapitre, ou une fonction qui le rend au
@@ -3401,7 +3401,7 @@
   function setModuleView(id, name) {
     const v = typeof name === 'string' && /^[a-z]{1,16}$/.test(name) ? name : '',
       cur = parseHash();
-    if (current?.id !== id || over || cur.id !== id || (cur.query.view || '') === v) return false;
+    if (current?.id !== id || screens.over || cur.id !== id || (cur.query.view || '') === v) return false;
     const q = new URLSearchParams(location.hash.split('?')[1] || '');
     v ? q.set('view', v) : q.delete('view');
     const qs = q.toString();
@@ -3954,13 +3954,13 @@
     const h = parseHash(),
       id = h.id || visibleModules()[0]?.id || 'settings';
     // écrans du cadre (aide, feuille de route, réglages, conflits) par-dessus le module courant, qui reste monté
-    if (over && location.hash === over.returnHash) return closeOver();
-    if (SCREENS.includes(id) && (current || over)) return openOver(id, h);
+    if (screens.over && location.hash === screens.over.returnHash) return closeOver();
+    if (SCREENS.includes(id) && (current || screens.over)) return screens.open(id, h);
     if (!leaveOk) {
       if (unsavedNow(true))
         return askLeave(); // SOG-0458 : le module a des changements non enregistrés : la question avant tout démontage
     }
-    if (over) closeOver(false);
+    if (screens.over) closeOver(false);
     const tok = ++navSeq;
     paintModule(id);
     if (id !== current?.id) full = false; // le plein écran ne suit pas au module suivant
@@ -4081,7 +4081,7 @@
     wide,
     wideAuto,
     current: () => current,
-    over: () => over,
+    over: () => screens.over,
     ctxFor,
     importModule,
     mountSig: () => mountSig(),
@@ -4103,77 +4103,29 @@
   // du navigateur les referment, et l'on retrouve le module tel quel : même adresse, même étape, même défilement
   const SCREENS = ['help', 'roadmap', 'recette', 'signaler', 'settings', 'device', 'conflicts', ...APP.screens.map(s => s.id)]
     .filter(id => !away(id));
-  let over = null; // { id, returnHash, scroll, stack: [adresses des écrans du cadre ouverts], sig }
   // ce qu'un module lit à son montage (identité, usages, niveau, langue, transport) : changé pendant que l'écran du cadre
   // était ouvert (réglages), le module est remonté à la fermeture au lieu d'être rendu tel quel
   const mountSig = () => JSON.stringify([identity, usages.devices, usages.users, level, lang(), configured?.id || '']);
-  /** Ouvre (ou change) l'écran du cadre id par-dessus le module courant. */
-  async function openOver(id, h) {
-    if (!over) over = {
-      returnHash: lastScreen?.id === current?.id && lastScreen?.hash ? lastScreen.hash : `#${current?.id || ''}`,
-      scroll: scrollY,
-      stack: [],
-      sig: mountSig()
-    };
-    // retour du navigateur d'un écran du cadre au précédent : la pile recule ; sinon elle avance
-    const k = over.stack.indexOf(location.hash);
-    k >= 0 ? over.stack.length = k + 1 : over.stack.push(location.hash);
-    over.id = id;
-    paintModule(id);
-    const view = $('fView');
-    let scr = view.querySelector(':scope > .f-screen');
-    if (!scr) {
-      scr = document.createElement('div');
-      scr.className = 'f-screen';
-      view.append(scr);
-      view.classList.add('f-over');
-    }
-    scr.replaceChildren();
-    scr.onclick = null;
-    renderMenu(current?.id || '', id);
-    paintFixed(''); // un écran du cadre défile comme une page, même sur un module fixe (masqué, toujours monté)
-    paintBack();
-    paintToggles();
-    sidePane.paintButton(null);
-    scrollTo(0, 0);
-    if (DOCS.includes(id)) return showDoc(id, scr, h.query);
-    return ROUTES[id]?.(scr);
-  }
-  /** Retire l'écran du cadre ; restore : le module réapparaît à son défilement d'avant. */
-  function closeOver(restore = true) {
-    const o = over;
-    if (!o) return;
-    over = null;
-    const view = $('fView');
-    view.querySelector(':scope > .f-screen')?.remove();
-    view.classList.remove('f-over');
-    paintBack();
-    paintToggles();
-    sidePane.paintButton(APP.modules.find(m => m.id === current?.id) || null);
-    if (!restore) return;
-    paintModule(current?.id);
-    if (o.sig !== mountSig()) return route(); // réglages changés : le module est remonté avec eux
-    renderMenu(current?.id || '', '');
-    paintFixed(current?.id || '');
-    requestAnimationFrame(() => scrollTo(0, o.scroll));
-  }
-  /** Ferme l'écran du cadre (second clic sur son bouton, Échap) : retour du navigateur s'il n'y a eu qu'un écran,
-   *  sinon l'adresse du module remise en place. */
-  function leaveOver() {
-    if (!over) return;
-    if (over.stack.length === 1 && history.length > 1) history.back();
-    else {
-      history.replaceState(history.state, '', over.returnHash);
-      closeOver();
-    }
-  }
-  /** Boutons de l'en-tête enfoncés tant que leur écran est ouvert. */
-  function paintToggles() {
-    const set = (b, on) => b && b.getAttribute('aria-pressed') !== String(on) && b.setAttribute('aria-pressed', String(on));
-    set($('fHelp'), !!over && DOCS.includes(over.id) && over.id !== 'signaler'); // l'écran Signaler a son propre bouton (SOG-0335)
-    set($('fSignal'), over?.id === 'signaler');
-    set($('fDevice'), !!over && ['settings', 'device'].includes(over.id));
-  }
+  // frame/lib/frame_screens.js : l'écran du cadre ouvert par-dessus (over), son ouverture et sa fermeture ; ce que le cadre lui donne se lit ici
+  const screens = new FrameScreens({
+    $,
+    APP,
+    DOCS,
+    ROUTES: () => ROUTES,
+    current: () => current,
+    lastScreen: () => lastScreen,
+    mountSig,
+    paintModule,
+    renderMenu,
+    paintFixed,
+    paintBack: () => paintBack(),
+    paintPane: entry => sidePane.paintButton(entry),
+    showDoc
+  });
+  /** Retire l'écran du cadre ; restore : le module réapparaît à son défilement d'avant (remonté si les réglages ont changé : la navigation le relance). */
+  const closeOver = (restore = true) => screens.close(restore) ? route() : undefined;
+  /** Ferme l'écran du cadre (second clic sur son bouton, Échap, retour). */
+  const leaveOver = () => void(screens.leave() && route());
 
   // ---------------------------------------------------------------- retour au module d'origine
   // un module ouvert par passage d'un autre (#fuel?from=maps, ou une adresse posée par le module précédent : « Modifier la route » de la Carte, « Écrire le CR » de Mes
@@ -4211,7 +4163,7 @@
   /** Bouton de retour de l'en-tête (écrit seulement s'il change). */
   function paintBack() {
     const b = $('fBack'),
-      m = over ? null : APP.modules.find(x => x.id === origin?.id),
+      m = screens.over ? null : APP.modules.find(x => x.id === origin?.id),
       show = !!m;
     if (b.hidden === show) b.hidden = !show;
     document.querySelector('.f-head').classList.toggle('f-has-back', show);
@@ -5443,7 +5395,7 @@
     $('fSignal').onclick = openSignal;
     paintSignal();
     $('fDevice').onclick = () => {
-      if (over && ['settings', 'device'].includes(over.id)) return leaveOver();
+      if (screens.over && ['settings', 'device'].includes(screens.over.id)) return leaveOver();
       location.hash = '#settings';
     };
     // Échap (INTEGRATION § 9.4), dans l'ordre : ce que le module a ouvert (il prend la touche : preventDefault), le popover du
@@ -5452,7 +5404,7 @@
     window.addEventListener('keydown', e => {
       if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.f-modal')) return;
       if (tabPop) closeTabPop(true);
-      else if (over) leaveOver();
+      else if (screens.over) leaveOver();
       else if (full) setFull(false);
       else return;
       e.preventDefault();
@@ -5472,7 +5424,7 @@
     $('fTabs').addEventListener('click', e => {
       const a = e.target.closest('a'),
         tb = a && APP.tabs.find(x => x.id === a.dataset.tab);
-      if (!tb || a.getAttribute('aria-current') !== 'page' || over) return;
+      if (!tb || a.getAttribute('aria-current') !== 'page' || screens.over) return;
       e.preventDefault();
       if (tb.modules) toggleTabPop(a, tb);
     });
@@ -5509,7 +5461,7 @@
       location.reload());
     window.addEventListener('resize', fitStale);
     $('fSync').onclick = async () => {
-      if (over?.id === 'conflicts') return leaveOver();
+      if (screens.over?.id === 'conflicts') return leaveOver();
       if (/^work/.test($('fSync').dataset.state) && JP()?.go()) return;
       const s = await FD.status();
       if (s.conflicts) location.hash = '#conflicts';
@@ -5795,9 +5747,9 @@
   /** Au rechargement demandé par un geste : l'écran du cadre ouvert et le module dessous (rien sans les deux). */
   function noteOver() {
     try {
-      if (over && current && isModule(current.id)) sessionStorage.setItem(OVER_KEY, JSON.stringify({
+      if (screens.over && current && isModule(current.id)) sessionStorage.setItem(OVER_KEY, JSON.stringify({
         t: Date.now(),
-        under: over.returnHash,
+        under: screens.over.returnHash,
         at: location.hash
       }));
       else sessionStorage.removeItem(OVER_KEY);
