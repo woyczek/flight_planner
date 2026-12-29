@@ -152,7 +152,7 @@ def k2620(c):
             r3 = AF.rad_archive(td, IN_CYCLE, today='2026-12-20', now=EPOCH + 3600 * 24 * 19)      # the same cycle still, nineteen days later
             seen['403'] = (_brief(r1), _brief(r2), _brief(r3), net.count(), (Path(td) / 'local' / 'rad' / 'current.zip').exists())
         for what, out, reason in (('page', ('ok', b'<html>checking your browser</html>', 'application/zip'), 'format'), ('type', ('ok', ZIP, 'text/html'), 'format'),
-                                  ('redirect', ('redirect', ZIP, 'application/zip'), 'format'), ('big', ('big',), 'too-large'), ('404', ('http', 404), 'http'), ('500', ('http', 503), 'http')):
+                                  ('redirect', ('redirect', ZIP, 'application/zip'), 'format'), ('big', ('big',), 'too-large'), ('404', ('http', 404), 'http'), ('503', ('http', 503), 'network')):
             with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
                 net.script[CUR] = [out, ('ok', ZIP, 'application/zip')]
                 r1 = AF.rad_archive(td, IN_CYCLE, today=TODAY, now=EPOCH)
@@ -171,7 +171,7 @@ def k2620(c):
         '403': (('current', 'refused', 'http', 403, 1), ('current', 'refused', 'http', 403, 0), ('current', 'refused', 'http', 403, 0), 0, False),
         'page': ('refused', 'format', 1, 'refused', 'format', 0, 1, []), 'type': ('refused', 'format', 1, 'refused', 'format', 0, 1, []),
         'redirect': ('refused', 'format', 1, 'refused', 'format', 0, 1, []), 'big': ('refused', 'too-large', 1, 'refused', 'too-large', 0, 1, []),
-        '404': ('refused', 'http', 1, 'refused', 'http', 0, 1, []), '500': ('refused', 'http', 1, 'refused', 'http', 0, 1, []),
+        '404': ('refused', 'http', 1, 'refused', 'http', 0, 1, []), '503': ('failed', 'network', 1, 'failed', 'network', 0, 1, []),
         'headers': (['user-agent'], True), 'remembered': {'current': {'state': 'unchanged', 'reason': None, 'status': 200}}, 'remembered none': ({}, 0),
     }
     c.eq(seen, want, 'one archive per call; a second call, a 403 then new flights, a protection page, a wrong type, a redirection, a size over the cap, a 404: ONE request each for the whole cycle, the code returned each time, nothing stored for a refusal', what='memory')
@@ -1462,3 +1462,30 @@ def k3228(c):
     want = {'taken then asked again': ([('taken', 1), ('unchanged', 0)], 1, True),
             'network failures': ([('failed', 1), ('failed', 0), ('failed', 1), ('failed', 1), ('failed', 0)], 3, True)}
     c.eq(seen, want, 'with a memory file that cannot be written, the process remembers: one request for an archive taken, three at most (600 s apart) for a network failure, whatever the number of calls', what='unwritable memory')
+
+
+@case('K3229', 'RAD, a failure of the SITE is not an answer (Sécurisation, C2 of 29 Dec 2026): a 5xx (a 503 of a maintenance day) or a 408 is kept as a network failure, asked again after 600 s, three times at most per cycle, so that the take starts again when the site is back; a 404, a 403 and the other statuses stay answers that are never asked again in the cycle, and a 429 still holds 24 h; '
+      'a stand-in that answers 503, 503, 503 then an archive: three requests in total, the fourth call (after the third failure) is held; then a 408, a 500 and a 599 each count as a failure; a 403 is asked once',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation (29 Dec 2026, C2) : « un 5xx (503 d\'un jour de maintenance) est rangé « a répondu » et n\'est pas redemandé du cycle : traite 500-599 comme une panne de réseau (compteur de 3 essais), pour que la prise reparte » ; la disponibilité, pas la sécurité')
+def k3229(c):
+    AF = _tools()
+    CUR = AF.RAD_URLS[0]
+    seen = {}
+    with StandIn(AF) as net:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            net.script[CUR] = [('http', 503), ('http', 503), ('http', 503), ('ok', ZIP, 'application/zip')]
+            calls = [AF.rad_archive(td, IN_CYCLE, today=TODAY, now=EPOCH + t) for t in (0, 60, 601, 1202, 1900)]
+            seen['503 three tries'] = ([_brief(r)[1:] for r in calls], net.count())
+        for code in (408, 500, 599, 403):
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                net.script[CUR] = [('http', code), ('ok', ZIP, 'application/zip')]
+                calls = [AF.rad_archive(td, IN_CYCLE, today=TODAY, now=EPOCH + t) for t in (0, 60, 601)]
+                seen[code] = ([_brief(r)[1:] for r in calls], net.count())
+    failed = lambda code, n: ('failed', 'network', code, n)
+    want = {'503 three tries': ([failed(503, 1), failed(503, 0), failed(503, 1), failed(503, 1), failed(503, 0)], 3),
+            408: ([failed(408, 1), failed(408, 0), ('taken', None, 200, 1)], 2),
+            500: ([failed(500, 1), failed(500, 0), ('taken', None, 200, 1)], 2),
+            599: ([failed(599, 1), failed(599, 0), ('taken', None, 200, 1)], 2),
+            403: ([('refused', 'http', 403, 1), ('refused', 'http', 403, 0), ('refused', 'http', 403, 0)], 1)}
+    c.eq(seen, want, 'a 408 or a 5xx is a failure of the site (retried after 600 s, three tries per cycle), a 403 is an answer (asked once)', what='5xx as failure')

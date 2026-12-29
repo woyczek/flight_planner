@@ -856,6 +856,8 @@ def rad_archive(data, date=None, today=None, now=None):
         except urllib.error.HTTPError as e:
             if e.code == 304 and prior:
                 rec.update(status=304, sha256=prior['sha256'], lm=prior['lm'], etag=prior['etag'])      # la copie posée est bonne
+            elif e.code == 408 or 500 <= e.code <= 599:
+                rec.update(out='network', status=e.code)      # une panne du site (un 503 de maintenance) n'est pas une réponse : reprise après RAD_NET_WAIT_S, trois essais au plus par cycle (Sécurisation, C2)
             else:
                 rec.update(out='http', status=e.code)
         except PageRefused:
