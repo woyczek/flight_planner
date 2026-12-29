@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Build farm, the Windows and macOS installers: their jobs no longer set a Python up (`actions/setup-python` leaves the two workflows): they take the one the image of the machine carries, say its version and fail, before anything is built or installed, when none is at 3.11, the floor of the suite (`desktop/installed/image_python.sh`). These jobs now contact nothing beyond the repository and the artifacts of the run (BUILD_FARM §§ 13 and 14).
 - Reset this device: the key of the relaunch code (`sogFrame:relaunch`, `frame/lib/relaunch.js`) is declared in the registry of `frame/lib/device_reset.js`, so « Tout réinitialiser » no longer leaves it (case K2314; the constant is declared on its own line, the case reads it).
 - Help: the Linux package installation page (`installation.linux`) opens in the help like the two other installation pages, instead of leaving a link on its `.md` file from the Mac / Linux installation and update pages (`DOC_PAGES` of `frame/help/help.js`; K2070 now covers the four pages).
 - Help, « Mettre à jour »: the link to the Mac and Linux page (`update.mac-linux`) opens in place (`DOC_PAGES` of `frame/help/help.js`; case K2070).
