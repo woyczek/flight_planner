@@ -21253,3 +21253,27 @@ def n362(c):
     c.until(f"document.querySelectorAll('{CP} [data-view=journal] .cj-row').length === 68", what='the rest shown')
     c.eq(c.count(f'{CP} [data-view=journal] [data-more]'), 0, 'everything shown: no button', what='more gone')
     c.check_errors()
+
+
+@case('N363', 'Coordination: the « ? » opens its help chapter at the paragraph of the tab shown (« Mes disponibilités », « Semaine », « Journal »), and '
+      'the chapter exists in the four languages with the same paragraphs', 'N', tags=('missions',), designs=('standard',), screens=False, night=False,
+      rule='the ergonomist, 29 Dec 2026: Coordination gets its entry in Compagnie only with its help page in four languages, and the help entry '
+           'leads to it')
+def n363(c):
+    from lib import ROOT
+    anchors = ['cpco-dispos', 'cpco-week', 'cpco-assign', 'cpco-journal']
+    for lang in ('fr', 'en', 'de', 'es'):
+        p = ROOT / 'modules' / 'cpco' / 'help' / f'{lang}.md'
+        c.ok(p.is_file(), f'modules/cpco/help/{lang}.md is missing', f'the chapter in {lang}', what=f'{lang} chapter')
+        c.eq(re.findall(r'<a id="([\w-]+)">', p.read_text(encoding='utf-8')), anchors, 'one paragraph per tab, and « Affecter depuis la semaine »',
+             what=f'{lang} paragraphs')
+    c.page.clock.set_fixed_time('2026-12-23T16:00:00Z')
+    _cpco_entry(c)
+    for view in ('dispos', 'week', 'journal'):
+        c.open(f'cpco?view={view}', wait=False, app='company', trigram='ABC', docs=_cj_docs())
+        c.until(f"document.querySelector('{CP} .cp-tabs [data-tab={view}]')?.getAttribute('aria-pressed') === 'true'", timeout=30000, what=f'the tab {view}')
+        c.settle()
+        c.tap('#fHelp')
+        c.until("location.hash.startsWith('#help')", what='the help screen opens')
+        c.eq(c.hash(), f'#help?m=cpco&a=cpco-{view}', 'the « ? » asks the chapter at the paragraph of the tab shown', what=f'{view} help address')
+    c.check_errors()
