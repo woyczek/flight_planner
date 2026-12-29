@@ -13,9 +13,10 @@
 // la base : why: 'base'). Les boutons restent ALLUMÉS (l'ergonome, 29 déc. 2026 : on n'éteint que l'impossible ; sans base le calcul l'est, pendant
 // la prise du RAD il ne l'est pas) : un second toucher, à une seconde au moins du premier (un double-clic n'en est pas un), calcule tout de suite
 // sans le RAD et LÂCHE le geste gardé — à l'arrivée du RAD rien ne se recalcule seul (« Recalculer avec le RAD » sert ensuite) ; la prise continue.
+// Ce choix tient : chaque toucher suivant calcule tout de suite (S.radChosen), jusqu'à la fin de cette prise ou un autre vol.
 // Les deux attentes ne s'empilent pas : celle de la base d'abord, celle du RAD à l'arrivée des données (module.js).
 // API : touch(S, geste, tt, why), drop(S, tt), arrived(S, lancer, tt, why), listen(S, tt) → arrêt, paint(S, tt). L'attente vit dans
-// S.autoWait = { kind, key, zone, why, run, at } (la page seule).
+// S.autoWait = { kind, key, zone, why, run, at } et S.radChosen = { key, at } (la page seule).
 import {
   bandOfFlight,
   needFlightOf
@@ -67,15 +68,27 @@ const AGAIN_MS = 1000; // un toucher à moins d'une seconde du premier est le m�
  *  pendant l'attente du RAD part tout de suite par `run`, sans le RAD, et lâche le geste gardé. */
 export function touch(S, kind, tt, why = 'base', run = null, ms = 0) {
   if (!S?.flight?.route?.dep || !S.flight.route.arr) return;
-  const was = S.autoWait;
-  if (why === 'rad' && was?.why === 'rad' && was.key === keyOf(S.flight)) {
+  const was = S.autoWait,
+    key = keyOf(S.flight),
+    now = S.radChosen?.key === key ? S.radChosen : null;
+  if (why === 'rad' &&
+    now) { // le pilote a choisi de calculer sans attendre : chaque toucher suivant part tout de suite, jusqu'à la fin de cette prise
+    if (Date.now() - now.at < AGAIN_MS) return; // un double-clic : le même toucher
+    now.at = Date.now();
+    return void run?.(kind);
+  }
+  if (why === 'rad' && was?.why === 'rad' && was.key === key) {
     if (Date.now() - was.at < AGAIN_MS) return; // un double-clic : le même toucher
     drop(S, tt); // le second toucher : le geste gardé est lâché, rien ne se recalculera seul à l'arrivée du RAD
+    S.radChosen = {
+      key,
+      at: Date.now()
+    }; // et le choix tient pour les touchers suivants de cette prise (Sécurisation, 29 déc. 2026)
     return void run?.(kind);
   }
   const w = S.autoWait = {
     kind,
-    key: keyOf(S.flight),
+    key,
     zone: why === 'base' ? zoneOf(S) : '',
     why,
     run,
@@ -112,6 +125,7 @@ export function drop(S, tt) {
 /** Ce qu'attendait le geste est là (`why` 'base' : la base n'est plus absente ; 'rad' : la prise est finie) : il part de lui-même, s'il porte
  *  encore sur ce vol. */
 export function arrived(S, run, tt, why = 'base') {
+  if (why === 'rad' && S) S.radChosen = null; // la prise est finie : le choix de « sans attendre » tombe avec elle
   const w = S?.autoWait;
   if (!w || w.why !== why) return;
   drop(S, tt);

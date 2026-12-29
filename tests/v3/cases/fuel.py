@@ -22645,7 +22645,8 @@ _K3325_OFF = "(s => [...document.querySelectorAll(s)].map(e => e.getAttribute('a
 
 @case('K3325', 'RAD automatique: an IFR flight at FL195 or above touched while the take runs WAITS for the RAD, « Calculer A → B » and « Auto » staying ON with the sentence under them; '
       'the kept gesture goes by itself at the end of the take; a touch within one second of the first (a double click) is the same touch; a later second touch computes AT ONCE without '
-      'the RAD and drops the kept gesture (nothing recomputes by itself when the RAD arrives); first touch « Auto », second « Calculer » as well; a VFR flight at FL200 does not wait', 'K',
+      'the RAD and drops the kept gesture (nothing recomputes by itself when the RAD arrives), and every later touch of that take computes at once too; no touch, no sentence; '
+      'first touch « Auto », second « Calculer » as well; a VFR flight at FL200 does not wait', 'K',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
       rule="the ergonomist (29 Dec 2026): IFR at FL195 or above, the computation waits for the RAD; lower IFR, the RAD is taken in the background and the computation starts at once (K2601); "
            "VFR or no level, nothing. Only the IMPOSSIBLE is switched off: during the take the compute is possible, the buttons stay on, the sentence « La route se calculera dès que les "
@@ -22658,6 +22659,9 @@ def k3325(c):
     st = _k2600_open(c)                            # FL200, no rule written (not VFR), the take runs
     c.until("window.__rad.reads >= 1", timeout=5000, what='the state read at the opening')
     posts = len(st['posts'])
+    c.wait(1500)
+    c.eq(c.js(f"() => document.querySelector('{FUEL} [data-autowait]').hidden"), True,
+         'the take runs, nothing touched: NO sentence (it would promise a compute nobody asked for)', what='no touch')
     c.tap(f'{FUEL} [data-do="rcompute"]')
     c.until(f"!document.querySelector('{FUEL} [data-autowait]').hidden", timeout=5000, what='the wait line')
     c.eq(c.js(_K2600_PLAIN + f"('{FUEL} [data-autowait]')"), wait, 'the words of the wait', what='words')
@@ -22684,6 +22688,13 @@ def k3325(c):
         c.wait(2500)
         c.ok(len(st['posts']) > posts, f"{len(st['posts'])} posts after, {posts} before", f'{first} then « Calculer »: computed at once, without the RAD')
         c.ok(c.count(f'{FUEL} [data-routealts] [data-rnorad]') == 1, 'rnorad', f'{first}: the ordinary line of a compute without the RAD')
+        if first == 'rcompute':
+            _k2600_shot(c, f'{FUEL} [data-routealts] [data-rnorad]', f'K3325_second_touch_{c.width}_fr.png')
+        third = len(st['posts'])
+        c.js(f"document.querySelector('{FUEL} [data-reng] [data-do=rcompute]').click()")   # a third touch, the take still running: at once again
+        c.wait(2500)
+        c.ok(len(st['posts']) > third, f"{len(st['posts'])} posts after, {third} before", f'{first}: the third touch computes at once — the choice holds until the take ends')
+        c.eq(c.js(f"() => document.querySelector('{FUEL} [data-autowait]').hidden"), True, f'{first}: the third touch opens no new wait', what='third')
         after = len(st['posts'])
         c.js("() => { window.__rad.emit({ state: 'read' }); return true }")
         c.wait(3000)
