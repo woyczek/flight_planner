@@ -43,6 +43,9 @@ import {
   openData
 } from './sheet_view.js';
 import {
+  toFuelBtn
+} from './screen.js';
+import {
   schedule
 } from './draw.js';
 import {
@@ -272,7 +275,8 @@ const weatherBuild = key => (w, h, el) => {
     'points' ? TX.wxEPoints :
     E.why === 'empty' ? TX.wxEEmpty : TX.wxEFail2,
     again = E.why !== 'level' && E.why !== 'points'; // un vol sans niveau ou sans deux points ne se règle pas en réessayant
-  return `<p class="f-muted mp-wxmsg" role="alert">${esc(tt(why))}${E.status ? ` (HTTP ${E.status})` : ''}${again ? ` <button type="button" class="f-btn mp-wxget" data-wxget>${esc(tt(TX.wxRetry))}</button>` : ''}</p><a class="mp-wxlink" href="#atmosphere">${esc(name ? tt(TX.wxNoneFor, {
+  // sans niveau ou sans deux points, ce qui règle la coupe est dans Carburant : son bouton, celui du profil (l'ergonome, 29 déc. 2026 ; K3332)
+  return `<p class="f-muted mp-wxmsg" role="alert">${esc(tt(why))}${E.status ? ` (HTTP ${E.status})` : ''}${again ? ` <button type="button" class="f-btn mp-wxget" data-wxget>${esc(tt(TX.wxRetry))}</button>` : toFuelBtn()}</p><a class="mp-wxlink" href="#atmosphere">${esc(name ? tt(TX.wxNoneFor, {
     f: name
   }) : tt(TX.wxNone))}&nbsp;<span>${esc(tt(TX.wxOpen))}</span></a>`;
 };

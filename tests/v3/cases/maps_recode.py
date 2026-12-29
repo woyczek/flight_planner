@@ -4417,6 +4417,30 @@ def d122(c):
     c.until("() => !!document.querySelector('.mp-wxmsg [data-wxget]')", timeout=8000, what='the refusal is said with a way to try again')
 
 
+@case('K3332', 'The weather cut of a flight WITHOUT a cruise level says why and offers « Ouvrir Carburant » (where the level is chosen), like the profile; no « Réessayer »',
+      'D', tags=('maps',), screens=True, designs=('standard',), langs4=False, night=False,
+      rule='The ergonomist, 29 Dec 2026 (night queue, item 5): « La coupe sans niveau dit pourquoi, avec un bouton vers Carburant » — the profile had it (planNoLevel), the '
+           'weather cut said « Ce vol n’a pas de niveau de croisière… » with no way to act')
+def k3332(c):
+    c.open('maps', flight=True)
+    c.js(_STATE_JS)
+    c.page.add_style_tag(content='#fNotes{display:none!important}')
+    c.js("""() => { const S = window.__mp.S, f = S.route.flight; window.__calls = 0;
+      S.route = { ...S.route, levelFt: 0, flight: { ...f, quote: { ...(f?.quote || {}), levelFt: 0 } } };
+      S.ctx = { ...S.ctx, weather: { ...S.ctx.weather, grid: async () => { window.__calls++; return null } } }; S.wx = null; return true }""")
+    c.tap('.mp-chip[data-view="weather"]')
+    c.until("() => /niveau de croisi/.test(document.querySelector('.mp-wxmsg')?.textContent || '')", timeout=8000, what='the cut says the flight has no cruise level')
+    c.eq(c.js("() => document.querySelector('.mp-wxmsg [data-go]')?.dataset.go || null"), 'fuel', 'the sentence offers the way to Fuel, where the level is chosen',
+         what='button to Fuel')
+    c.eq(c.js("() => document.querySelector('.mp-wxmsg [data-go]')?.textContent.trim() || null"), row(c, 'toFuel'), 'the existing words of the button', what='its words')
+    c.eq(c.js("() => !!document.querySelector('.mp-wxmsg [data-wxget]')"), False, 'no « Réessayer »: trying again does not give a level', what='retry')
+    c.eq(c.js("() => window.__calls"), 0, 'nothing is asked of the weather without a level', what='weather reads')
+    c.shot(f'K3332_wx_no_level_{c.width}.png')
+    c.tap('.mp-wxmsg [data-go]')
+    c.until("() => location.hash.startsWith('#fuel')", timeout=6000, what='the button opens Fuel')
+    c.check_errors()
+
+
 @case('D123', 'Mission on the Map: a flight prepared from a mission opens the Map on it without an address, with a banner (title, id, family, provided map and choice, remove); the legend names the roles', 'D',
       tags=('maps',), screens=False, designs=('standard',), langs4=True,
       rule='V3 spec (SOG-0137): the Map reads flight.mission (written by « Prepare this flight ») without any address parameter; #maps?mission= only opens another one; a banner at the top shows the title, the id, the family, the provided map shown and the choice of the provided maps (seven at most) and removes itself (#maps?flight=1: the flight and its other layers come back); zones are a light flat tint with their name, points carry their role; the legend (i) names the zone kinds and the point roles')
