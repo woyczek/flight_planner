@@ -40139,10 +40139,27 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
   }
   ctx.navigator.userActivation = { isActive: true };
   // 12. the usual aerodrome (`reference.add`) is already a GESTURE of the pilot (the exit of the field): no `auto`, no `slices`, no memory of the session; `{ gesture: true }` changes nothing for it
-  m = mk({}); out.addA = await m.db.reference.add('LFXC'); await tick(40); fin(m, 0, bad); await tick(60);
-  // each request after the END of the previous one (a request while the job of the country runs joins it: scene 17)
-  out.addB = await m.db.reference.add('LFXC'); await tick(40); fin(m, 1, bad); await tick(60); out.addC = await m.db.reference.add('LFXC', { gesture: true }); await tick(40); fin(m, 2, bad); await tick(60); out.addD = await m.db.reference.add('LFXC', { gesture: 1 });
+  let clock = Date.parse('2026-11-10T12:00:00Z'); Date.now = () => clock; // the clock of the case: `add` bounds the tries of a country by the minute
+  const fail = async (m, i) => { fin(m, i, bad); await tick(50); };
+  m = mk({}); out.addA = await m.db.reference.add('LFXC'); await fail(m, 0);
+  out.addB = await m.db.reference.add('LFXC'); await fail(m, 1); out.addC = await m.db.reference.add('LFXC', { gesture: true }); await fail(m, 2); out.addD = await m.db.reference.add('LFXC', { gesture: 1 });
   out.addCalls = [m.view(), m.more()];
+  // 14. THE BOUND OF `reference.add` (the ergonomist, 29 Dec 2026): nothing is refused below three tries; four rules, one per branch
+  // (1) the job of the country runs: the request JOINS it, no call more, whatever the aerodrome of the country
+  m = mk({}); out.joinA = await m.db.reference.add('LFXC'); out.joinB = await m.db.reference.add('LFXD'); out.joinC = await m.db.reference.add('LFXC'); out.joinCalls = m.view().length;
+  // (2) less than a minute after a SUCCESS the copy is held: `already`, nothing is asked again; after the minute it is asked again
+  fin(m, 0, ok); await tick(50); clock += 30000;
+  out.heldA = await m.db.reference.add('LFXC'); out.heldCalls = m.view().length;
+  clock += 31000; out.heldB = await m.db.reference.add('LFXC'); out.heldCalls2 = m.view().length;
+  // (3) less than a minute after a FAILURE it starts for real, again and again below three tries (never a refusal in disguise); (4) beyond three real tries of the same country in the minute: `auto-limit`, nothing asked; another country is not bound; after the minute it starts again
+  m = mk({}); out.fails = [];
+  for (let i = 0; i < 3; i++) { out.fails.push(await m.db.reference.add('LFXC')); await fail(m, i); clock += 5000; }
+  out.fails.push(await m.db.reference.add('LFXD'), await m.db.reference.add('LFXC')); out.addFailCalls = m.view().length;
+  out.otherCountry = await m.db.reference.add('EBXA'); out.otherCalls = m.view().length;
+  clock += 61000; out.afterMinute = await m.db.reference.add('LFXC'); out.afterCalls = m.view().length;
+  // a job of ANOTHER (or a launcher that says busy) is not a try: five answers `busy`, then the first free request starts
+  m = mk({}, { cur: { id: 'j1', state: 'running' } }); out.busyTries = []; for (let i = 0; i < 5; i++) out.busyTries.push((await m.db.reference.add('LFXC')).state);
+  m = mk({}, { cur: null }); out.nobusy = (await m.db.reference.add('LFXC')).state;
   // 10. a FAILED request says WHY in the closed list of the launcher (never its text): `code` on the entry, only for a code of the list
   const nope = c => Object.assign(new Error('secret text'), { code: c });
   out.faults = [];
@@ -40193,7 +40210,12 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     c.eq(o.get('gestLoose'), [[{'zone': 'fr', 'layer': 'airways', 'why': 'tried'}]] * 3 + [1], 'only `{ gesture: true }` is a gesture: `1`, a text, null change nothing', what='gesture strict')
     c.eq(o.get('gestHome2'), [[{'icao': 'LFXC', 'why': 'tried'}], ['fr'], 2, [[None, False, True], [None, False, False]]], 'a code of aerodrome (the usual one) too: `tried` for the flight, asked again with the gesture, without `auto`', what='gesture home')
     c.eq(o.get('noAct'), [[[{'zone': 'fr', 'layer': 'airways'}], [['airways'], False, True], [{'zone': 'fr', 'layer': 'airways', 'why': 'tried'}], 1]] * 5, '`{ gesture: true }` WITHOUT a gesture of the browser (`userActivation.isActive` false, absent, or not exactly `true`) is an AUTOMATIC call: `auto: true` is sent and the memory of the session answers `tried` (the launcher cannot know whether it was a click, the page says so: the page that loops is not a gesture)', what='no activation')
-    c.eq((o.get('addA'), o.get('addB'), o.get('addC'), o.get('addD'), o.get('addCalls')), ({'state': 'started'},) * 4 + ([[[['fr'], True, False]] * 4, [[None, False, False]] * 4],), '`reference.add` after a failure asks again, every time, with `{ gesture: true }` or without, and never sends `auto` (a gesture: the guard of the automatic jobs of the launcher does not judge it, `auto-gave-up` cannot reach it), nor `slices` (the whole country, as « Mettre à jour ma base »)', what='add is a gesture')
+    c.eq((o.get('addA'), o.get('addB'), o.get('addC'), o.get('addD'), o.get('addCalls')), ({'state': 'started'},) * 3 + ({'state': 'auto-limit'}, [[[['fr'], True, False]] * 3, [[None, False, False]] * 3]), '`reference.add` after a failure asks again, with `{ gesture: true }` or without, and never sends `auto` (a gesture: the guard of the automatic jobs of the launcher does not judge it, `auto-gave-up` cannot reach it), nor `slices` (the whole country, as « Mettre à jour ma base »); only the FOURTH try of the minute is `auto-limit` (below)', what='add is a gesture')
+    c.eq((o.get('joinA'), o.get('joinB'), o.get('joinC'), o.get('joinCalls')), ({'state': 'started'},) * 3 + (1,), 'the job of the country runs: the request joins it, no call more (LFXC and LFXD are both France)', what='add joins')
+    c.eq((o.get('heldA'), o.get('heldCalls'), o.get('heldB'), o.get('heldCalls2')), ({'state': 'already'}, 1, {'state': 'started'}, 2), 'less than a minute after a success the copy is held (`already`), nothing is asked again; a minute later it is asked again', what='add held')
+    c.eq((o.get('fails'), o.get('addFailCalls')), ([{'state': 'started'}] * 3 + [{'state': 'auto-limit'}] * 2, 3), 'less than a minute after a failure the request starts for real each time (three tries, no refusal in disguise); the fourth and fifth, whatever the aerodrome of the country, are `auto-limit` and ask nothing', what='add tries')
+    c.eq((o.get('otherCountry'), o.get('otherCalls'), o.get('afterMinute'), o.get('afterCalls')), ({'state': 'started'}, 4, {'state': 'started'}, 5), 'another country is not bound; after the minute the country starts again', what='add per country')
+    c.eq((o.get('busyTries'), o.get('nobusy')), (['busy'] * 5, 'started'), 'a launcher that says `busy` is not a try: never `auto-limit` for it', what='add busy')
     w = lambda **k: {'icao': 'LFXC', 'why': 'failed', **k}
     c.eq(o.get('faults'), [[w(code='network')], [w(code='denied')], [w()], [w()], [w(code='missing')], [w()], [w()]], 'a request that FAILED at once says the cause the launcher gave, in the closed list (denied, missing, network, invalid, failed) as `code`, never its text; a code outside the list, a text alone, an exception without code: `failed` alone', what='fault code')
     c.eq(o.get('faultsLay'), [{'zone': 'fr', 'layer': 'spaces', 'why': 'failed', 'code': 'invalid'}, {'zone': 'fr', 'layer': 'airways', 'why': 'failed', 'code': 'invalid'}], 'by layer, each skipped layer carries the same `code`', what='fault layers')

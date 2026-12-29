@@ -912,6 +912,14 @@
       code
     };
   }
+  /** LA BORNE de `add` (l'ergonome, 29 déc. 2026 ; Sécurisation : une demande sans `auto` échappe au plafond du lanceur) : par pays et par session, AUCUN refus sous trois essais : (1) le travail du pays tourne : la demande le REJOINT (même réponse,
+   *  aucun appel de plus) ; (2) moins d'une minute après une RÉUSSITE : la copie est tenue (`already`), rien n'est redemandé ; (3) moins d'une minute après un ÉCHEC : elle repart vraiment (redire l'échec sans essayer serait un refus déguisé) ;
+   *  (4) au-delà de `tries` essais RÉELS du même pays dans la minute : `auto-limit`, rien n'est demandé. Un `busy` ou un lanceur absent n'est pas un essai. UNE seule constante. */
+  const ADD_BOUND = Object.freeze({
+      tries: 3,
+      ms: 60000
+    }),
+    ADDED = new WeakMap(); // api → pays → { tries: [horloges], flight: la réponse tant que le travail tourne, okAt }
   /** UN travail par pays, quel que soit le chemin qui le demande (le démarrage à froid de K2472 : un vol saisi, puis le terrain habituel donné : `take` et `add` demandaient deux fois le même pays, 29 déc. 2026) : un travail de ce pays qui TOURNE et le COUVRE (le pays entier, sans tranche) est REJOINT
    *  par l'autre chemin : même réponse, aucun appel de plus, dans les deux sens ; un travail de quelques tranches ne couvre pas le pays entier (le pays entier est demandé comme avant) ; un travail fini n'est plus rejoint. `joined: true` dit qu'aucun appel n'est parti. */
   const FLYING = new WeakMap(); // api → pays → { whole, p } le travail demandé et en cours
@@ -940,10 +948,39 @@
       if (h.state) return {
         state: h.state
       };
-      const r = await launch(api, launcher, reader, h.zone);
-      return {
-        state: r.state
-      };
+      const book = ADDED.get(api) || ADDED.set(api, new Map()).get(api),
+        z = book.get(h.zone) || book.set(h.zone, {
+          tries: [],
+          flight: null,
+          okAt: -Infinity
+        }).get(h.zone),
+        now = Date.now();
+      z.tries = z.tries.filter(t => now - t < ADD_BOUND.ms);
+      if (z.flight) return await z.flight; // (1) le travail du pays tourne : la demande le rejoint
+      if (now - z.okAt < ADD_BOUND.ms) return {
+        state: 'already'
+      }; // (2) une réussite d'il y a moins d'une minute : la copie est tenue
+      if (z.tries.length >= ADD_BOUND.tries) return {
+        state: 'auto-limit'
+      }; // (4) trois essais réels dans la minute
+      z.flight = launch(api, launcher, reader, h.zone).then(r => {
+        if (r.state === 'started' || r.state === 'error') z.tries.push(Date
+          .now()); // un essai RÉEL : une demande partie ; (3) un échec ne ferme rien
+        if (r.state === 'started') r.end.then(x => {
+          z.flight = null;
+          if (x?.ok) z.okAt = Date.now();
+        });
+        else z.flight = null;
+        return {
+          state: r.state
+        };
+      }, () => {
+        z.flight = null;
+        return {
+          state: 'error'
+        };
+      });
+      return await z.flight;
     } catch {
       return {
         state: 'error'
