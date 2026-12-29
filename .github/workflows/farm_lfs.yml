@@ -6,9 +6,14 @@
 #  - a cache is never trusted: it is restored FIRST, into an empty workspace, and moved out of it before the checkout;
 #    then an object is taken only if it is the object its pointer names (sha256 and size, read from git), and nothing
 #    else of the cache is read. The build jobs restore no cache: they receive the checked objects and check them again;
-#  - an image that the cache lacks (a branch ahead of v3 with a new image, or the site's cache gone) FAILS the job,
-#    unless the run was started by hand with « lfs_download » ticked: then the missing objects, and only those, are
-#    downloaded (they count against the Git LFS quota). A push never downloads;
+#  - an image that the cache lacks (a branch ahead of v3 with a new image; v3 ahead of the default branch, whose
+#    cache is the only one of the site a farm branch may read; the site's cache gone) is DOWNLOADED by this job when
+#    the missing objects are few: at most LFS_AUTO_OBJECTS objects AND LFS_AUTO_BYTES bytes a run, counted from their
+#    pointers before any request (decision of the ergonomist, 29 Dec 2026, on the user's words « le quota lfs : on
+#    essaie quand même » and the free hand of the farm on the machines of GitHub). The missing objects and only
+#    those are asked, the job says how many objects and bytes, and they count against the Git LFS quota. Above the
+#    bound (a cache that is gone: every object of v3) the job FAILS before the first byte, unless the run was started
+#    by hand with « lfs_download » ticked. A refusal of GitHub (the quota) fails the job with its line: no second try;
 #  - no repository secret is read; the only permission is reading the repository; every action is pinned by commit.
 name: Ferme (images Git LFS)
 on:
@@ -20,6 +25,10 @@ on:
         default: false
 permissions:
   contents: read
+env:
+  # the bound under which a run downloads by itself the objects the cache of the site lacks: both hold, for one run
+  LFS_AUTO_OBJECTS: '20'
+  LFS_AUTO_BYTES: '5242880'
 defaults:
   run:
     shell: bash
@@ -63,20 +72,30 @@ jobs:
       - name: The objects of the carried files, each checked against its pointer
         id: adopt
         run: python desktop/stage_web.py lfs-adopt --partial "$RUNNER_TEMP/site-cache/lfs" .git/lfs/objects >> "$GITHUB_OUTPUT"
-      - name: An object the cache lacks is downloaded only when it was asked at a manual start
+      - name: The objects the cache lacks are downloaded under the bound, or when it was asked at a manual start
         if: steps.adopt.outputs.missing != '0'
         env:
           DOWNLOAD: ${{ inputs.download }}
           MISSING: ${{ steps.adopt.outputs.missing }}
+          MISSING_BYTES: ${{ steps.adopt.outputs.missing_bytes }}
         run: |
-          if [ "$DOWNLOAD" != true ]; then
-            echo "::error::Git LFS: $MISSING object(s) of the carried files are not in the cache the site workflow keeps, and nothing is downloaded without being asked. If the image is new on this branch, start the workflow by hand with « lfs_download » ticked (the missing objects count against the LFS quota); if the site's cache is gone, a run of the site workflow brings it back."
+          # the two counts come from stage_web.py, which reads them in the pointers git holds: digits, or nothing is done
+          case "$MISSING" in ''|0*|*[!0-9]*) echo "::error::Git LFS: the count of the missing objects cannot be read"; exit 1 ;; esac
+          case "$MISSING_BYTES" in ''|*[!0-9]*) echo "::error::Git LFS: the size of the missing objects cannot be read"; exit 1 ;; esac
+          if [ "$DOWNLOAD" = true ]; then
+            echo "::notice::Git LFS: downloading the $MISSING object(s), $MISSING_BYTES byte(s) by their pointers, that the cache lacks (asked at dispatch)."
+          elif [ "${#MISSING}" -le 4 ] && [ "${#MISSING_BYTES}" -le 10 ] && [ "$MISSING" -le "$LFS_AUTO_OBJECTS" ] && [ "$MISSING_BYTES" -le "$LFS_AUTO_BYTES" ]; then
+            echo "::notice::Git LFS: the cache the site workflow keeps lacks $MISSING object(s) of the carried files, $MISSING_BYTES byte(s) by their pointers: under the bound of a run ($LFS_AUTO_OBJECTS objects and $LFS_AUTO_BYTES bytes), they are downloaded, and only they (they count against the LFS quota)."
+          else
+            echo "::error::Git LFS: $MISSING object(s) of the carried files ($MISSING_BYTES byte(s) by their pointers) are not in the cache the site workflow keeps: over the bound of a run ($LFS_AUTO_OBJECTS objects and $LFS_AUTO_BYTES bytes), nothing is downloaded without being asked. If the images are new on this branch, start the workflow by hand with « lfs_download » ticked (the missing objects count against the LFS quota); if the site's cache is gone, a run of the site workflow brings it back."
             exit 1
           fi
-          echo "::notice::Git LFS: downloading the $MISSING object(s) the cache lacks (asked at dispatch)."
           git lfs install --local
-          # the objects already in the store are not asked again: Git LFS fetches what it lacks
-          python desktop/stage_web.py sparse lfs | git sparse-checkout add --stdin
+          # only the files whose object the store lacks are checked out, so only their objects are asked. Git LFS is a
+          # required filter: a refusal of the server (the quota) fails this step with its line, and nothing is tried again
+          python desktop/stage_web.py lfs-missing .git/lfs/objects > "$RUNNER_TEMP/lfs-missing.txt"
+          echo "files whose object is asked: $(wc -l < "$RUNNER_TEMP/lfs-missing.txt")"
+          git sparse-checkout add --stdin < "$RUNNER_TEMP/lfs-missing.txt"
       - name: What the build jobs receive (the carried objects, checked again, and nothing else)
         run: python desktop/stage_web.py lfs-adopt .git/lfs/objects "$RUNNER_TEMP/carried-lfs" > /dev/null
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

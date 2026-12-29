@@ -138,11 +138,21 @@ The images of the suite are Git LFS files, and LFS downloads are metered (the mo
   else, to the build jobs as an artifact kept one day (`carried-lfs-objects`).
 - **The build jobs restore no cache and can download nothing.** Each takes the artifact with `lfs-adopt` again (an
   artifact is not trusted either), gives Git LFS an address that answers nothing, and checks out the carried files:
-  an object that is missing fails the checkout. Cost of a run: 0 MB of LFS.
-- **An image the cache lacks** (a branch ahead of `v3` with a new image; the site's cache gone) **fails** the first
-  job, which says so, unless the workflow was started by hand with the box `lfs_download` ticked. Then the missing
-  objects, and only those, are downloaded. A push never downloads. Nothing remembers that download: the next run asks
-  again until the image is on `v3` and the site workflow has run.
+  an object that is missing fails the checkout. Cost of a run: 0 MB of LFS when the cache holds every image.
+- **An image the cache lacks is downloaded by the first job when the missing objects are few** (decision of the
+  ergonomist, 29 Dec 2026, on the user's words « le quota lfs : on essaie quand même, pas d'auto censure » and the
+  free hand of the farm on the machines of GitHub). The bound is two constants at the head of `farm_lfs.yml`, and
+  both hold for one run: at most **20 objects and 5 MiB** (`LFS_AUTO_OBJECTS`, `LFS_AUTO_BYTES`), counted from the
+  pointers git holds **before any request**. Under it, the job says how many objects and bytes in a notice, asks
+  for the missing objects and only those (`stage_web.py lfs-missing`), and every object is then checked like those
+  of the cache (size and sha256 of its pointer). It lets the screenshots of a train through and stops a cache that
+  is gone (every object of `v3`) before the first byte: above the bound the job **fails**, unless the workflow was
+  started by hand with the box `lfs_download` ticked. A refusal of GitHub (the quota) fails the job with its line;
+  nothing is tried again. Three cases meet this: a branch ahead of `v3` with a new image; `v3` ahead of the default
+  branch (the site workflow then keeps its new cache under `v3`, and a farm branch reads only its own caches and
+  those of the default branch: seen on 29 Dec 2026, four screenshots of a tutorial); the site's cache gone. Nothing
+  remembers a download: each run of each workflow asks again (a push that starts three workflows downloads three
+  times) until the default branch holds the image and the site workflow has run there.
 - **Never a package with pointers, never an object taken on trust.** `stage_web.py check-pointers` runs after the
   checkout and fails if a carried file is still a pointer, or if a carried Git LFS file is not the file its pointer
   names: each is hashed against the `oid sha256:` read from git, because Git LFS does not hash an object it finds in
