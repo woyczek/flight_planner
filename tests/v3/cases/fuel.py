@@ -19745,6 +19745,26 @@ def k3324(c):
     c.check_errors()
 
 
+@case('K3319', 'Fuel opened on a flight across 30° W (EINN → CYYT) on a station without these countries: their builds (one per country) and the NAT read run, and Fuel '
+      'reads the state of the base again once per burst of events — at most 8 `base/cycle` and 8 `base/hosts` jobs asked of the launcher in 25 s', 'F', tags=('fuel', 'aerodb'),
+      designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The Relay, 29 Dec 2026 (« on limite le plus possible (on réutilise) », the user): Features\' probe counted 19 calls of aerodb.baseAbsent in 25 s, all from '
+      'modules/fuel/no_base.js `ask` (its watch on `state` and `aerodb:basestate`, and `card`), each one a `base/cycle` and a `base/hosts` job of the launcher: 16 of each. '
+      'Fuel now shares one reread among the asks of one turn of the event loop, without waiting (6 jobs of each, measured). Red before: 16 and 16')
+def k3319(c):
+    c.page.add_init_script(_K3323_STUB)
+    st = _route_launcher(c, ['route/compute', 'base/update'])
+    st['delay'] = 2
+    c.open('fuel', docs=_nat_flight(), airfields=True)
+    to_step(c, 1)
+    c.wait(25000)
+    upd = [tuple((p.get('args') or {}).get('zones') or []) for p in st['posts'] if p.get('verb') == 'update']
+    c.eq(sorted(upd), [('ca',), ('ie',), ('nat',)], 'one build per country of the flight and one NAT read, nothing asked twice', what='builds')
+    n = {v: sum(1 for p in st['posts'] if p.get('verb') == v) for v in ('cycle', 'hosts')}
+    c.ok(n['cycle'] <= 8 and n['hosts'] <= 8, n, 'the state of the base read once per burst of events: at most 8 `base/cycle` and 8 `base/hosts` (6 and 6 measured; red before: 16 and 16)',
+         what='launcher reads')
+    c.check_errors()
+
 @case('K3307', 'The control of K3305: the same, WITH a usual aerodrome in the country (LFXC) — its country is built at the start, the block follows that job (it started it), '
       'and when the job ends the quote leaves the straight line and the Map shows the airspace of the zone', 'F',
       tags=('fuel', 'aerodb', 'maps'), designs=('standard',), night=False, screens=False, langs4=False, rule=_K3305_RULE)
