@@ -26086,8 +26086,9 @@ def k2857(c):
 _K2934_SPY = r"""() => { const A = window.SiaAero; if (!A.__k2934) { const o = A.drawAerodrome; A.__k2934 = 1; window.__k2934 = [];
   A.drawAerodrome = function (g, ad, p, s, f) { if (g?.canvas?.closest?.('[data-ad-lg]')) window.__k2934.push([g.canvas.closest('li')?.dataset.lg, ad.type || '', !!ad.water, ad.hardLen ?? null, ad.public !== false]);
     return o.apply(this, arguments) } } return true }"""
+# the head is the line « Terrains » itself (.mp-ad-row): K3336 put the line of the closed airfields between it and the signs
 _K2934_READ = r"""() => { const L = window.__mp.S.layersEl, set = L.querySelector('[data-ad-lg]')?.closest('.mp-layer-set'), first = set?.firstElementChild, ul = L.querySelector('[data-ad-lg]'),
-  head = ul?.previousElementSibling, sp = t => (t || '').replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim(),
+  head = set?.querySelector('.mp-ad-row'), sp = t => (t || '').replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim(),
   painted = cv => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n };
   return { first: first === head, box: !!head?.querySelector('input'), head: sp(head?.textContent), shown: !!ul && !ul.hidden,
     lines: ul ? [...ul.querySelectorAll('li')].map(li => [li.dataset.lg, sp(li.textContent), [...li.querySelectorAll('canvas')].map(painted)]) : [],
