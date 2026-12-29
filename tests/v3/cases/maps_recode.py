@@ -26781,30 +26781,84 @@ def _k3329_vac(*rows):
     return dict(_vac(*[(r[0], r[1], r[2]) for r in rows]), rows=[
         {'runway': r[0], 'hand': h, 'page': 1, 'family': 'fixed', 'details': [{'aircraftTypes': d[1], 'aircraftBasis': d[2], 'altitudeFt': d[3], 'heightFt': d[4]}
                                                                               for d in r[3] if d[0] == h]}
-        for r in rows for h in r[2]])
+        for r in rows for h in r[2] if any(d[0] == h for d in r[3])])   # a runway without entries has no row (an empty row is malformed: the read is refused)
 
 
-@case('K3329', 'The line of the circuit with the entries of the VAC read: an entry with a cote means the cote is read — no « Altitude du tour de piste non lue » under it; a '
-      'runway with one hand does not repeat it in the parenthesis (« 23 main droite (avion à moteur · 1100 ft (1000) / ULM · 800 ft (700)) »); a runway with two keeps the hand '
-      'of each entry; entries without any cote still give « non lue »', 'D', tags=('maps',), designs=('standard',), night=False, screens=False, langs4=False,
-      rule='The relay and the ergonomist, 29 Dec 2026 (captures of the invented LFXC, VAC and VACH read together): « 23 main droite (main droite · avion à moteur · 1100 ft (1000) / …) » '
-           'then « Altitude du tour de piste non lue. Consultez la VAC. » — a contradiction (altUnreadLine never read the entries) and the hand said twice')
+_K3329_VAC_LINES = r"""() => [...document.querySelectorAll('.mp-vfr-circ[data-circuit=vac] .mp-vfr-cl')].map(e => e.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim())"""
+
+
+@case('K3329', 'The line of the circuit with the entries of the VAC read: ONE line per runway under « Tour de piste (lecture en cours, à vérifier sur la VAC) », the hand once '
+      '(« 23 main droite : avion à moteur 1100 ft (1000) · ULM 800 ft (700) »), each entry saying its hand only on a runway with two; an entry with a cote means the cote is '
+      'read — no « Altitude du tour de piste non lue » under it; entries without any cote still give it', 'D', tags=('maps',), designs=('standard',), night=False, screens=True,
+      langs4=False,
+      rule='The ergonomist, 29 Dec 2026 (captures of the invented LFXC, VAC and VACH read together): « 23 main droite (main droite · avion à moteur · 1100 ft (1000) / …) » '
+           'then « Altitude du tour de piste non lue. Consultez la VAC. » — a contradiction (altUnreadLine never read the entries) and the hand said twice; her form, '
+           'one line per runway, the words of the lot')
 def k3329(c):
     # 1. one hand per runway, the entries of 23 and of 05 carry cotes; the second entry of 05 has none (« catégorie non lue »)
     lines, _ = _d418(c, {'code': 'LFXC', 'runways': ['05', '23'], 'chosen': None, 'compiled': None, 'vac': _k3329_vac(
         ('23', 'md', ['MD'], [('MD', ['powered-aircraft'], 'trace', 1100, 1000), ('MD', ['ultralight'], 'heading', 800, 700)]),
         ('05', 'mg', ['MG'], [('MG', ['glider', 'towing'], 'trace', 1500, 1400), ('MG', ['all'], 'none', None, None)]))})
-    vac = ' '.join(t for k, t in lines if k == 'vac')
-    c.ok('23 main droite (avion à moteur · 1100 ft (1000) / ULM · 800 ft (700))' in vac, vac, 'runway 23, one hand: its entries without the hand repeated')
-    c.ok('05 main gauche (planeur, remorqueur · 1500 ft (1400) / catégorie non lue)' in vac, vac, 'runway 05, one hand: its entries without the hand repeated')
-    c.ok(not [t for k, t in lines if k == 'alt'], str(lines), 'an entry carries a cote: no « Altitude du tour de piste non lue » under the line')
-    # 2. two hands on one runway: each entry keeps its hand
-    lines, _ = _d418(c, {'code': 'LFXC', 'runways': ['05', '23'], 'chosen': None, 'compiled': None, 'vac': _k3329_vac(
+    c.eq(c.js(_K3329_VAC_LINES), ['Tour de piste (lecture en cours, à vérifier sur la VAC)', '23 main droite : avion à moteur 1100 ft (1000) · ULM 800 ft (700)',
+                                  '05 main gauche : planeur, remorqueur 1500 ft (1400) · catégorie non lue'],
+         'one line per runway under the head, the hand once, the entries apart by « · »', what='lines of the VAC read')
+    c.ok(not [t for k, t in lines if k == 'alt'], str(lines), 'an entry carries a cote: no « Altitude du tour de piste non lue » under the lines')
+    if c.width >= 1000:   # _d418 lays the card at 390: the wide capture is taken at 1280 (as Essais's capture case did)
+        c.page.set_viewport_size({'width': 1280, 'height': 900})
+        c.wait(800)
+        c.js("() => { window.__mpMap.resize(); return true }")
+    c.js("() => { const e = document.querySelector('.mp-vfr-circ[data-circuit=vac]'); e?.scrollIntoView({ block: 'center' }); document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
+    c.wait(400)
+    c.shot(f'K3329_circuit_lines_{c.width}.png')
+    # 1b. a mixed aerodrome: 23 carries entries, 05 none, 14 not read — the head then ALL the runways one per line, those without entries saying only their hand;
+    # never the single line beside the lines (the ergonomist, 29 Dec 2026: the form follows the content)
+    _d418(c, {'code': 'LFXC', 'runways': ['05', '23', '14'], 'chosen': None, 'compiled': None, 'vac': _k3329_vac(
+        ('23', 'md', ['MD'], [('MD', ['powered-aircraft'], 'trace', 1100, 1000)]), ('05', 'mg', ['MG'], []), ('14', 'unread', [], []))})
+    c.eq(c.js(_K3329_VAC_LINES), ['Tour de piste (lecture en cours, à vérifier sur la VAC)', '23 main droite : avion à moteur 1100 ft (1000)', '05 main gauche',
+                                  '14 non lu. Consultez la VAC.'], 'a mixed aerodrome: the head, then every runway on its line', what='lines of the VAC read')
+    c.eq(c.js("() => document.querySelectorAll('.mp-vfr-circ[data-circuit=vac]').length"), 1, 'one block of the VAC read, never the single line beside the lines', what='blocks')
+    if c.width < 1000:
+        c.js("() => { const e = document.querySelector('.mp-vfr-circ[data-circuit=vac]'); e?.scrollIntoView({ block: 'center' }); document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
+        c.wait(400)
+        c.shot(f'K3329_mixed_{c.width}.png')
+    # 2. two hands on one runway: each entry says its hand
+    _d418(c, {'code': 'LFXC', 'runways': ['05', '23'], 'chosen': None, 'compiled': None, 'vac': _k3329_vac(
         ('23', 'two-hands', ['MG', 'MD'], [('MG', ['glider'], 'trace', 1500, 1400), ('MD', ['powered-aircraft'], 'trace', 1100, 1000)]))})
-    vac = ' '.join(t for k, t in lines if k == 'vac')
-    c.ok('(main gauche · planeur · 1500 ft (1400) / main droite · avion à moteur · 1100 ft (1000))' in vac, vac, 'two hands: each entry says its hand')
+    c.eq(c.js(_K3329_VAC_LINES), ['Tour de piste (lecture en cours, à vérifier sur la VAC)',
+                                  '23 main gauche et main droite : main gauche planeur 1500 ft (1400) · main droite avion à moteur 1100 ft (1000)'],
+         'two hands: each entry says its hand', what='lines of the VAC read')
     # 3. entries without any cote: the cote is not read, the sentence stays
     lines, _ = _d418(c, {'code': 'LFXC', 'runways': ['05', '23'], 'chosen': None, 'compiled': None, 'vac': _k3329_vac(
         ('23', 'md', ['MD'], [('MD', ['powered-aircraft'], 'trace', None, None)]))})
     c.ok([t for k, t in lines if k == 'alt' and 'Altitude du tour de piste non lue' in t], str(lines), 'no entry with a cote: « Altitude du tour de piste non lue » is said')
+    c.check_errors()
+
+
+_K3330_SHA = 'a' * 64
+_K3330_PT = lambda code, lat, lon, kinds, page: {'code': code, 'vrp': None, 'lat': lat, 'lon': lon, 'role': 'reporting_point', 'origin': 'published', 'page': page, 'text': '',
+                                                 'restrictions': [], 'sources': [{'sha256': _K3330_SHA, 'page': page, 'chartKind': k} for k in kinds],
+                                                 'chartKinds': list(kinds), 'sha256': _K3330_SHA}
+
+
+@case('K3330', 'A reporting point read on the helicopter chart ALONE (VACH) says so after its name in the list of the card: « HA (hélicoptères) »; a point of the VAC, or of both, '
+      'says nothing more', 'D', tags=('maps',), designs=('standard',), night=False, screens=True, langs4=True,
+      rule='The ergonomist, 29 Dec 2026 (captures of the invented LFXC, its VAC and its VACH read together): HA, from the VACH only, was listed like the others; the compilation '
+           'keeps the provenance (chartKinds), the list says it after the name, for these points only; nothing more on the map')
+def k3330(c):
+    compiled = {'schema': 2, 'ad': 'LFXC', 'status': 'candidate', 'label': 'Extrait des VAC, à vérifier', 'analysis': {}, 'routes': [], 'notes': [], 'points': [
+        _K3330_PT('N', 46.45, -0.70, ['VAC'], 1), _K3330_PT('E', 46.40, -0.63, ['VAC', 'VACH'], 1), _K3330_PT('HA', 46.36, -0.74, ['VACH'], 7)]}
+    _d418(c, {'code': 'LFXC', 'runways': ['05', '23'], 'chosen': None, 'compiled': compiled})
+    c.until("() => document.querySelectorAll('.mp-vfr-pts li').length >= 3", timeout=10000, what='the list of the reporting points')
+    pts = c.js("() => [...document.querySelectorAll('.mp-vfr-pts li')].map(e => e.textContent.replace(/[\\u00a0\\u202f]/g, ' ').replace(/\\s+/g, ' ').trim())")
+    rot = {'fr': 'hélicoptères', 'en': 'helicopters', 'de': 'Hubschrauber', 'es': 'helicópteros'}[c.lang]
+    ha = [p for p in pts if p.startswith('HA')]
+    c.eq(ha, [f'HA ({rot})'], 'the point of the VACH alone says it after its name', what='HA')
+    c.ok(not [p for p in pts if not p.startswith('HA') and rot in p], str(pts), 'a point of the VAC, or of both charts, says nothing more')
+    if c.width >= 1000:   # _d418 lays the card at 390: the wide capture is taken at 1280 (as Essais's capture case did)
+        c.page.set_viewport_size({'width': 1280, 'height': 900})
+        c.wait(800)
+        c.js("() => { window.__mpMap.resize(); return true }")
+    c.js("() => { const e = document.querySelector('.mp-vfr-pts'); e?.scrollIntoView({ block: 'center' }); document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
+    c.wait(400)
+    c.shot(f'K3330_points_{c.width}_{c.lang}.png')
     c.check_errors()

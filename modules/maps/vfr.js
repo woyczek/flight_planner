@@ -553,11 +553,13 @@ function showAdCard(icao) {
     page = p => p ? ` <span class="f-muted">(${esc(tt(TX.vfrPage, { p }))})</span>` : '',
     pts = (l => c.focus ? [...l.filter(p => p.id === c.focus), ...l.filter(p => p.id !== c.focus)] : l)(reportPoints(icao)),
     heli = pts.some(p => MapsRender.vrpRotary(p.id)),
+    // a point read on the helicopter chart ALONE (chartKinds of the compilation: only VACH) says so after its name (the ergonomist, 29 Dec 2026: « HA (hélicoptères) »)
+    heliOnly = p => Array.isArray(p.chartKinds) && p.chartKinds.length > 0 && p.chartKinds.every(k => k === 'VACH'),
     dot = p => `<i class="mp-vfr-dot" style="background:${MapsRender.vrpColor(p.id)}"></i>`;
   let body = '';
   if (base === undefined || v === undefined) body = '<p class="f-muted">…</p>';
   else {
-    body = pts.length ? `<div><b>${esc(tt(TX.vfrPoints, { n: pts.length }))}</b>${heli ? ` <span class="f-muted">${esc(tt(TX.vfrLegend))}</span>` : ''}</div><ul class="mp-vfr-pts">${pts.map(p => `<li${p.id === c.focus ? ' class="mp-vfr-focus"' : ''}>${dot(p)}<b style="color:${MapsRender.vrpColor(p.id)}">${esc(p.code)}</b> ${esc(p.name)}${p.vacNm ? ` <span class="f-muted">(${esc(tt(TX.vfrVacOff, { n: nmTxt(p.vacNm) }))})</span>` : ''}${p.restrictions.length ? ` <span class="mp-vfr-warn">(${esc(p.restrictions.join(' ; '))})</span>` : ''}</li>`).join('')}</ul>` : `<p class="f-muted">${esc(tt(TX.vfrNone))}</p>`;
+    body = pts.length ? `<div><b>${esc(tt(TX.vfrPoints, { n: pts.length }))}</b>${heli ? ` <span class="f-muted">${esc(tt(TX.vfrLegend))}</span>` : ''}</div><ul class="mp-vfr-pts">${pts.map(p => `<li${p.id === c.focus ? ' class="mp-vfr-focus"' : ''}>${dot(p)}<b style="color:${MapsRender.vrpColor(p.id)}">${esc(p.code)}</b> ${esc(p.name)}${heliOnly(p) ? ` <span class="f-muted">(${esc(tt(TX.lgVfr.inks.rotary))})</span>` : ''}${p.vacNm ? ` <span class="f-muted">(${esc(tt(TX.vfrVacOff, { n: nmTxt(p.vacNm) }))})</span>` : ''}${p.restrictions.length ? ` <span class="mp-vfr-warn">(${esc(p.restrictions.join(' ; '))})</span>` : ''}</li>`).join('')}</ul>` : `<p class="f-muted">${esc(tt(TX.vfrNone))}</p>`;
     // SOG-0957 (l'ergonome, 18 déc. 2026) : sans compilation, la phrase de la VAC suit aussi ce qui est extrait (tracés trouvés, mains lues, XML) : « à vérifier », pas seulement « relu »
     if (!v) body += `<p class="f-muted">${esc(tt(TX.vfrNoVac))}</p>${(t => t ? `<p class="mp-vfr-warn">${esc(tt(toneLabel(t)))}</p>` : '')(vacTone(icao, v))}`;
     else {

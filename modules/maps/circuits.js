@@ -1126,8 +1126,8 @@ function vacLine(rows, ok) {
     } [w.verdict] || []),
     fam = w => (w.preferred ? [w.preferred, ...hands(w).filter(h => h !== w.preferred)] : hands(w)).map((h, i) => hand(w, h, i)).join(
       ' · ');
-  // the hand of an entry is said only when the runway has two (the relay and the ergonomist, 29 Dec 2026): « 23 main droite (avion à moteur · 1100 ft (1000)) », never
-  // « 23 main droite (main droite · …) »
+  // the entries read on the VAC (Codex lot, entryDetails): the types, then the cote, entries apart by « · » — the hand of an entry is said only when the runway has
+  // two (the ergonomist, 29 Dec 2026: « 23 main droite : avion à moteur 1100 ft (1000) · ULM 800 ft (700) », never the hand twice)
   const detailLine = w => (w.entryDetails || []).map(d => {
     const hand = hands(w).length > 1 ? tt(d.hand === 'MG' ? TX.circuitRwMg : TX.circuitRwMd, {
         r: ''
@@ -1143,23 +1143,35 @@ function vacLine(rows, ok) {
         all: TX.entryAll
       })[t])).join(', '),
       cote = foundCote(d);
-    return [hand, category, cote].filter(Boolean).join(' \u00b7 ');
-  }).filter((v, i, a) => a.indexOf(v) === i).join(' / ');
-  const one = w => {
-    const base = baseLine(w),
-      detail = detailLine(w);
-    return detail ? `${base} (${detail})` : base;
-  };
+    return [hand, category, cote].filter(Boolean).join(' ');
+  }).filter((v, i, a) => a.indexOf(v) === i).join(' \u00b7 ');
   const baseLine = w => Array.isArray(w.rotary) && w.rotary.length && hands(w).length ? fam(w) : tt(w.verdict === 'mg' ? TX.circuitRwMg : w
     .verdict === 'md' ? TX.circuitRwMd : w.verdict === 'unread' ? TX
     .circuitRwUnread : w.preferred === 'MG' ?
     TX.circuitRwPrefMg : w.preferred === 'MD' ? TX.circuitRwPrefMd : TX.circuitRwBoth, {
       r: w.runway
     });
-  const line = tt(ok ? TX.circuitVacLineOk : TX.circuitVacLine, {
-    l: rows.map(one).join(' · ')
+  // the form follows the content (the ergonomist, 29 Dec 2026): no entry read on any runway, the single line of SOG-0855, unchanged to the sign; as soon as ONE runway carries
+  // entries, the head « Tour de piste (lecture en cours, à vérifier sur la VAC) » then ONE line per runway, ALL of them, a runway without entries saying only its hand
+  // (« 14 non lu ») — never both forms on one card; « Consultez la VAC. » once, at the end, when a runway is not read
+  const check = rows.some(w => w.verdict === 'unread') ? ` ${tt(TX.circuitVacCheck)}` : '';
+  if (!rows.some(w => (w.entryDetails || []).length)) {
+    const line = tt(ok ? TX.circuitVacLineOk : TX.circuitVacLine, {
+      l: rows.map(baseLine).join(' \u00b7 ')
+    });
+    return `<p class="mp-vfr-circ" data-circuit="vac">${esc(check ? `${line}.${check}` : line)}</p>`;
+  }
+  const lines = rows.map(w => {
+    const base = baseLine(w),
+      detail = detailLine(w);
+    return detail ? tt(TX.circuitRwEntries, {
+      r: base,
+      e: detail
+    }) : base;
   });
-  return `<p class="mp-vfr-circ" data-circuit="vac">${esc(rows.some(w => w.verdict === 'unread') ? `${line}. ${tt(TX.circuitVacCheck)}` : line)}</p>`;
+  if (check) lines.push(`${lines.pop()}.${check}`);
+  return `<p class="mp-vfr-circ" data-circuit="vac"><span class="mp-vfr-cl">${esc(tt(ok ? TX.circuitVacHeadOk : TX.circuitVacHead))}</span>\n${lines.map(l =>
+    `<span class="mp-vfr-cl">${esc(l)}</span>`).join('\n')}</p>`;
 }
 /** Le geste « Signaler » du désaccord (délégué : la fiche est redessinée) : l'écran Signaler du cadre, prérempli avec le terrain (le pilote le lit, rien ne part sans lui). */
 /** Le geste de keptState sur la ligne du tour de piste (« Réessayer », « Lire cette carte ») : la relecture des cartes ouvertes par AeroDB (chartsRetry), le bouton éteint

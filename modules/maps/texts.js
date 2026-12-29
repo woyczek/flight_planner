@@ -1719,6 +1719,15 @@ export const TX = {
   ],
   // SOG-0855 (l'ergonome, 14 déc. 2026) : la VAC lue à une époque VALIDÉE du lecteur, sans réserve
   circuitVacLineOk: ['Tour de piste\u202f: {l}', 'Traffic circuit: {l}', 'Platzrunde: {l}', 'Circuito de tránsito: {l}'],
+  // as soon as one runway carries entries read (Codex lot): this head, then one line per runway (the ergonomist, 29 Dec 2026: the words of SOG-0855, on several lines)
+  circuitVacHead: ['Tour de piste (lecture en cours, à vérifier sur la VAC)',
+    'Traffic circuit (reading in progress, to be checked on the VAC)',
+    'Platzrunde (Lesung läuft, auf der VAC zu prüfen)', 'Circuito de tránsito (lectura en curso, a verificar en la VAC)'
+  ],
+  // the head at a VALIDATED epoch of the reader, without reserve
+  circuitVacHeadOk: ['Tour de piste', 'Traffic circuit', 'Platzrunde', 'Circuito de tránsito'],
+  // a runway and the entries read on its circuit (Codex lot): « 23 main droite : avion à moteur 1100 ft (1000) · ULM 800 ft (700) »
+  circuitRwEntries: ['{r}\u202f: {e}', '{r}: {e}', '{r}: {e}', '{r}: {e}'],
   circuitVacCheck: ['Consultez la VAC.', 'Check the VAC.', 'Sehen Sie in der VAC nach.', 'Consulte la VAC.'],
   circuitRwMg: ['{r} main gauche', '{r} left-hand', '{r} Linksplatzrunde', '{r} por la izquierda'],
   circuitRwMd: ['{r} main droite', '{r} right-hand', '{r} Rechtsplatzrunde', '{r} por la derecha'],
