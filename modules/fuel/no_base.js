@@ -20,11 +20,21 @@ function homeOf(ctx) {
   const id = typeof ctx.identity === 'function' ? ctx.identity() : ctx.identity;
   return typeof id?.home === 'string' ? id.home : '';
 }
-/** La réponse d'AeroDB pour ce poste : baseAbsent({ home }). */
+/** La réponse d'AeroDB pour ce poste : baseAbsent({ home }). Chaque relecture coûte au lanceur un `base/cycle` et un `base/hosts` : les demandes d'une même
+ *  rafale (le même tour de la boucle d'événements : `state`, `aerodb:basestate` et le dessin du bloc qu'un même changement déclenche ensemble) partagent UNE
+ *  relecture, partie au premier appel ; une demande d'un tour suivant en relance une, sans attendre (jamais une réponse plus ancienne que son tour) (le relais,
+ *  29 déc. 2026 : 19 relectures en 25 s à l'ouverture d'un vol EINN → CYYT, « on limite le plus possible (on réutilise) »). */
+const RUNS = new WeakMap();
+
 function ask(ctx) {
-  return Promise.resolve(ctx.aerodb?.baseAbsent?.({
+  const r = RUNS.get(ctx);
+  if (r) return r;
+  const p = Promise.resolve().then(() => ctx.aerodb?.baseAbsent?.({
     home: homeOf(ctx)
   }));
+  RUNS.set(ctx, p);
+  setTimeout(() => RUNS.get(ctx) === p && RUNS.delete(ctx), 0); // la rafale finie : la demande suivante relit
+  return p;
 }
 
 export function card(ctx, body, tt, esc) {
