@@ -14288,6 +14288,22 @@ def f368(c):
       b.B.hold(); b.later(); b.B.hold();
       await new Promise(r => setTimeout(r, 200));
       out.deadline = [b.runs, b.B.open];
+      // two inputs still on their way at the deadline (a loaded workstation): ONE more refresh when the last arrives, not one each
+      b = make(['altn', 'wx'], 80);
+      b.B.hold(); b.later(); b.B.hold();
+      await new Promise(r => setTimeout(r, 100));
+      const atDeadline = b.runs;
+      out.lateOne = [b.B.done('altn'), b.runs];
+      out.lateAll = [b.B.done('wx'), b.runs, b.B.open, b.B.done('altn')];
+      out.atDeadline = atDeadline;
+      // a straggler that never comes: the others drawn together at most `wait` after the deadline
+      b = make(['altn', 'wx'], 80);
+      b.B.hold(); b.later(); b.B.hold();
+      await new Promise(r => setTimeout(r, 100));
+      b.B.done('altn');
+      const held = b.runs;
+      await new Promise(r => setTimeout(r, 150));
+      out.lateBound = [held, b.runs, b.B.open];
       return out;
     }""")
     c.eq([got['first'], got['afterPaint']], [[True, 0], 1], 'the first quote is not drawn in the first paint, it comes right after', what='first')
@@ -14297,6 +14313,9 @@ def f368(c):
     c.eq(got['early'], 1, 'a gesture before the paint: one quote, not two', what='early')
     c.eq(got['none'], [False, 1], 'nothing expected: the next refresh is not held', what='none')
     c.eq(got['deadline'], [2, False], 'an input that never comes: the grouped refresh at the deadline', what='deadline')
+    c.eq([got['atDeadline'], got['lateOne'], got['lateAll']], [2, [True, 2], [True, 3, False, False]],
+         'two inputs late at the deadline: the first held, ONE refresh when the last arrives (not one each), then an input refreshes as before', what='stragglers')
+    c.eq(got['lateBound'], [2, 3, False], 'a straggler that never comes: the late ones drawn together at most `wait` after the deadline', what='late bound')
 
 
 _F369_INIT = """(() => {
@@ -14340,13 +14359,46 @@ def f369(c):
     c.wait(4000)  # beyond the deadline (2.5 s): every late input arrived, failed or given up
     got = c.js("window.__f369")
     quotes = got.get('q') or 0
-    c.eq(got['draws'], 2, 'the result drawn twice: the first quote, then the grouped one (red before: one drawing per refresh)', what='draws')
-    c.ok(quotes > 0 and quotes <= 2 * 40, quotes, 'the quote computed twice at most (about 33 quotes each: the series of levels; red '
-         'before: about 195)')
+    # 2 when every late input arrives within the deadline (2.5 s); on a loaded workstation an input may come later (the alternate read at
+    # 3.5 s: K3328): the stragglers are grouped into ONE more drawing (open_batch.js), never one each — at most three
+    c.ok(got['draws'] in (2, 3), got['draws'], 'the result drawn twice — three times at most when inputs come after the deadline, grouped (red before: '
+         'one drawing per refresh)', what='draws')
+    c.ok(quotes > 0 and quotes <= got['draws'] * 40, quotes, 'the quote computed once per drawing at most (about 33 quotes each: the series of '
+         'levels; red before: about 195)')
     h = got['h']
     c.ok(len(h) == 2 and abs(h[1] - h[0]) <= 8, h, 'the place of the result reserved before the first quote: nothing jumps at 390')
     c.js("document.querySelector('[data-module=fuel] [data-block=\"result\"]').scrollIntoView({block: 'end'})")
     c.shot(f'F369_{c.design}_390_{c.lang}.png')
+
+
+# the alternate LFMT read 3.5 s late (aerodb.coords delayed by the case): the straggler of F369 on a loaded workstation, reproduced by hand
+_K3328_LATE_ALTN = """(() => { let real; Object.defineProperty(window, 'AeroDB', { configurable: true, get: () => real, set: v => {
+  real = v && { ...v, create: (...a) => { const db = v.create(...a); const co = db.coords; db.coords = id => id === 'LFMT' ? new Promise(r => setTimeout(() => r(co.call(db, id)), 3500)) : co.call(db, id); return db } } } }) })()"""
+
+
+@case('K3328', 'Opening Fuel on an unchanged flight whose alternate is read LATE (3.5 s, after the 2.5 s deadline: the cause of F369 red under load, '
+      'reproduced by hand): the quote is drawn THREE times — the first quote, the grouped one at the deadline, ONE for the straggler — never one per refresh; '
+      'its place is reserved before the first one (nothing jumps)', 'K', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0750 and the relay (29 Dec 2026, F369 red once at 1280 at the noon pass, « draws: 3 »): the inputs still on their way at the deadline '
+      'are grouped into ONE more drawing (open_batch.js), at most 2.5 s after it; the case\'s flight and sheet, invented')
+def k3328(c):
+    c.page.add_init_script(script=_F369_INIT)
+    c.page.add_init_script(script=_K3328_LATE_ALTN)
+    sheet = {'id': 'C30J', 'name': 'C-130J', 'icao': 'C30J', 'unit': 'kg', 'usableFuel': 20000, 'cruise': {'tasKt': 330, 'fuelFlowPerHour': 2000}}
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft']['sheetId'] = 'C30J'
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('fuel', docs=docs + [['aircraft/sheets/C30J.json', sheet, 'document']])
+    wait_quote(c)
+    c.wait(6000)  # beyond the alternate (3.5 s) and the second deadline (5 s)
+    got = c.js("window.__f369")
+    quotes = got.get('q') or 0
+    c.eq(got['draws'], 3, 'three drawings: the first quote, the grouped one at the deadline, then ONE for the late alternate', what='draws')
+    c.ok(quotes > 0 and quotes <= 3 * 40, quotes, 'the quote computed three times at most')
+    h = got['h']
+    c.ok(len(h) == 2 and abs(h[1] - h[0]) <= 8, h, 'the place of the result reserved before the first quote: nothing jumps at 390')
 
 
 _F370_DRAWS = """(() => { const r = document.querySelector('[data-module=fuel] [data-block="result"]'); window.__f370 = 0;
