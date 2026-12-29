@@ -98,8 +98,16 @@ try:
             page.locator('[data-next]').click()
             page.wait_for_selector('[data-home]'); page.wait_for_timeout(1200)
             # the site named in the sentence is the publisher of the French AIP (the table of the launcher is not built here: the name is given to the field as AeroDB gives it)
-            page.evaluate(f"() => {{ const r = window.SogFrame?.aerodb?.reference; if (r) r.sites = async () => [{{ name: '{SIA}' }}]; return !!r }}")
-            h = page.locator('[data-home] input[data-k="home"]'); h.click(); h.press_sequentially('LFRN', delay=70); page.wait_for_timeout(2500)
+            # no real launcher here: the request of the country answers « started » (the only state that gives the sentence « the data of … is downloaded from …, then prepared in the background »), as the launcher does for a country not yet built
+            page.evaluate(f"() => {{ const r = window.SogFrame?.aerodb?.reference; if (r) {{ r.sites = async () => [{{ name: '{SIA}' }}]; r.add = async () => ({{ state: 'started' }}) }}; return !!r }}")
+            h = page.locator('[data-home] input[data-k="home"]'); h.click(); h.press_sequentially('LFRN', delay=70)
+            # the code typed in full is alone in its list (nothing to propose, no line to click): the pilot LEAVES the field (the rule of the 24 Dec 2026: the name, the sentence and the request of the country go at the exit, not at the keystroke)
+            h.evaluate('e => e.blur()')
+            # the sentence of the country, in the language of the page (never a delay): it is written by the request, after the name line
+            page.wait_for_function("() => { const s = document.querySelector('[data-home-says]'); return !!s && s.textContent.trim().length > 20 }", timeout=15000)
+            page.wait_for_timeout(500)
+            if page.locator('.f-note').count():
+                raise SystemExit('a floating note is on the card 3: the picture would show it')
             shot_card(page, f'{OUT}/install_09_card3.{lang}.png')
             page.locator('[data-next]').click()
             page.wait_for_selector('.f-tuto', state='detached', timeout=20000)
