@@ -124,7 +124,8 @@ function New-Pilot {
   $sid = $account.SID.Value
   if ($sid -notmatch '^S-1-5-21-[0-9-]+$') {
     # the name was read absent a moment ago, so it is the account just made: taken away by its name, in this one case
-    Remove-LocalUser -Name $PILOT
+    # (a removal that fails is said, and the fault that follows stays the one of the number)
+    try { Remove-LocalUser -Name $PILOT } catch { Write-Host "  the account just made could not be taken away by its name: $(Clean $_.Exception.Message)" }
     throw 'the account made has not the number of a local account'
   }
   [IO.File]::WriteAllText($made, $sid)
@@ -146,7 +147,8 @@ function Use-Pilot {
 
 function Get-Console([string]$name, [string]$part) {
   # one of the two files a program of an account writes itself: the ones of the second account (names in "near-") are
-  # in the one folder it may write in
+  # in the one folder it may write in. Whatever is read back from that folder is the text of another account: it is
+  # shown through Clean and after fixed words, like every line of a program of the pilot, and never used otherwise
   $folder = if ($name -like 'near-*') { Join-Path $Scratch 'near' } else { $Scratch }
   Join-Path $folder "$name.$part.txt"
 }
@@ -364,7 +366,8 @@ function New-Neighbour {
   $number = $account.SID.Value
   if ($number -notmatch '^S-1-5-21-[0-9-]+$') {
     # the name was read absent a moment ago, so it is the account just made: taken away by its name, in this one case
-    Remove-LocalUser -Name $NEIGHBOUR
+    # (a removal that fails is said, and the fault that follows stays the one of the number)
+    try { Remove-LocalUser -Name $NEIGHBOUR } catch { Write-Host "  the account just made could not be taken away by its name: $(Clean $_.Exception.Message)" }
     throw 'the second account made has not the number of a local account'
   }
   # known from here on: the end of the step takes this account away, whatever happens next

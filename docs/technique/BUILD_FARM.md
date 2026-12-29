@@ -601,7 +601,8 @@ Then `msiexec /x` as the pilot: no file, no entry, no line in Windows' list (the
 left, and the state must stay.
 A green trial means « an installation of one account, proved by the Windows Installer and by a second account »;
 it does not mean that everything below is explained.
-First green run: 52519496206 (29 Dec 2026, `windows-11-arm`). The second account got state 2, its `msiexec /x`
+First green run: 52519496206 (29 Dec 2026, `windows-11-arm`), and 52521732760 with the second account reading the
+folder of the trial only. The second account got state 2, its `msiexec /x`
 ended with 1605, the 1940 files were as before and the suite was still installed for the pilot; then the pilot
 removed it, and nothing was left on his side or on the side of the machine.
 
