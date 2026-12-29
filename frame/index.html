@@ -23,7 +23,8 @@ try {
   // affichage
   else if (innerWidth > 760) document.documentElement.classList.add('f-desk')
   // design réservé à l'ordinateur (Aqua, Carnet de vol) ailleurs : standard (frame/app.js, applyDesign)
-  if (/^(aqua|flightlog)$/.test(document.documentElement.dataset.design) && !document.documentElement.classList.contains('f-desk')) delete document
+  if (/^(aqua|flightlog)$/.test(document.documentElement.dataset.design) && !document.documentElement.classList.contains('f-desk'))
+    delete document
     .documentElement.dataset.design
 } catch (e) {}
 // module de l'adresse : la couleur repère des designs metro, swiss, cupertino et material dès le premier affichage (frame/app.js, paintModule)
