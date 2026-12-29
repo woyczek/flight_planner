@@ -3812,7 +3812,7 @@
   const unsavedEntry = (forLeave = false) => {
     for (const [key, u] of unsavedBy) {
       // SOG-0874 : une page GARDÉE (suspendue, en mémoire) ne perd rien en quittant : la question de sortie ne la concerne pas (la fermeture de l'onglet, elle, la concerne)
-      if (forLeave && (kept.has(key) || current?.keep && current.ready && key === current.id)) continue;
+      if (forLeave && (keptPages.has(key) || current?.keep && current.ready && key === current.id)) continue;
       try {
         if (u.fn()) return u;
       } catch (e) {
@@ -3865,59 +3865,19 @@
   // l'état intact : plis, champs, brouillons) puis REPRISE au retour, sans remontage. Suspendue, elle ne fait RIEN : les avis du cadre à son adaptateur de données (watch, onStatus) et à
   // ctx.live.watch sont retenus puis remis d'un coup à la reprise ; le reste (minuteurs, écouteurs, requêtes, ctx.live.want) est ce que suspend() arrête. Au plus KEEP_MAX pages gardées
   // (la plus anciennement quittée est démontée pour de bon) ; un changement de réglages (mountSig : identité, langue, niveau, compagnie…) ou une nouvelle version les démonte toutes.
-  const kept = new Map(), // id → { c (l'entrée current), nodes, sig, at, scroll }
-    KEEP_MAX = matchMedia('(max-width: 760px)').matches ? 2 : 3,
-    heldLives = new WeakSet(); // les signaux de vie des pages suspendues : ctx.live.watch ne leur remet rien
-
-  /** Démonte pour de bon une page gardée. */
-  function dropKept(key) {
-    const k = kept.get(key);
-    if (!k) return;
-    kept.delete(key);
-    unsavedBy.delete(key);
-    k.c.life.abort();
-    try {
-      k.c.mod.unmount?.();
-    } catch (e) {
-      console.error(e);
-    }
-    dropOverlays(k.c.el);
-    overlays.forEach(o => o.root === k.c.el && o.dispose()); // la couche d'un module fixe gardé (sa racine, pas son hôte)
-  }
-  /** Suspend la page courante c (gardée) : rien de plus ne tourne de son fait dans le cadre ; sa vue est retirée par l'appelant. */
-  function suspendKept(c, nodes, key = c.id, at = scrollY) {
-    c.ctx.data.hold?.(true);
-    heldLives.add(c.life.signal);
-    try {
-      c.mod.suspend?.();
-    } catch (e) {
-      console.error(e);
-    }
-    kept.set(key, {
-      c,
-      nodes,
-      sig: mountSig(),
-      at: Date.now(),
-      scroll: at // lu par l'appelant AVANT de vider la vue (le document raccourcit et le navigateur ramène le défilement à 0) ; un volet gardé n'en rend aucun
-    });
-    while (kept.size > KEEP_MAX) dropKept(kept.keys().next().value); // la plus anciennement quittée
-  }
-  /** Les avis retenus pendant la suspension de c lui sont remis (les chemins changés ; le dernier relevé manqué de ctx.live.watch) ; rend les chemins changés. */
-  function releaseKept(c) {
-    heldLives.delete(c.life.signal);
-    for (const w of [...fixWatchers])
-      if (w.life === c.life.signal && w.missed) try {
-        const f = w.missed;
-        w.missed = null;
-        w.fn(f);
-      } catch (e) {
-        console.warn('live.watch', e);
-      }
-    return c.ctx.data.hold?.(false) || [];
-  }
+  const keptPages = new FrameKeptPages({ // frame/lib/kept_pages.js : la mémoire des pages gardées, ce que le cadre lui donne
+    max: matchMedia('(max-width: 760px)').matches ? 2 : 3,
+    mountSig: () => mountSig(),
+    forget: key => unsavedBy.delete(key),
+    dropLayer: el => {
+      dropOverlays(el);
+      overlays.forEach(o => o.root === el && o.dispose()); // la couche d'un module fixe gardé (sa racine, pas son hôte)
+    },
+    watchers: () => fixWatchers
+  });
   /** Reprend une page gardée : sa vue revient, les avis retenus lui sont remis, resume() relit ce qui a changé. Faux quand la reprise a échoué (la page est démontée, le montage ordinaire suit). */
   async function resumeKept(k, entry, h, view, tok) {
-    kept.delete(entry.id);
+    keptPages.delete(entry.id);
     const c = k.c;
     view.append(...k.nodes);
     for (const o of overlays)
@@ -3928,7 +3888,7 @@
       id: entry.id,
       hash: location.hash
     };
-    const changed = releaseKept(c);
+    const changed = keptPages.release(c);
     try {
       await c.mod.resume?.(ctxFor(entry, c.meta, h.query, c.el, false, c.life.signal, c.ctx.overlay), {
         query: h.query,
@@ -4030,7 +3990,7 @@
     const view = $('fView');
     dropOverlays(undefined, keepIt ? leaving0.el : null); // la couche d'une page gardée reste avec elle (ses boutons, ses observateurs)
     waiting(view, APP.modules.find(m => m.id === id)?.label, t, () => giveUp(id, view)); // SOG-0887 : jamais de vue vide
-    if (keepIt) suspendKept(leaving0, keepNodes, leaving0.id, scrollAt);
+    if (keepIt) keptPages.suspend(leaving0, keepNodes, leaving0.id, scrollAt);
     menuView = String(h.query?.view || '');
     renderMenu(id, id);
     paintPaneButton(null);
@@ -4040,11 +4000,11 @@
     const entry = APP.modules.find(m => m.id === id) || APP.modules[0];
     if (!entry) return renderSettings(view);
     paintFixed(entry.id); // vue fixe connue d'avance : pas de saut de mise en page à l'arrivée du module
-    const k0 = kept.get(entry.id);
+    const k0 = keptPages.get(entry.id);
     if (k0) {
       if (k0.sig === mountSig() && await resumeKept(k0, entry, h, view, tok))
         return; // page gardée : reprise tout de suite, sans montage
-      if (kept.has(entry.id)) dropKept(entry.id); // réglages changés depuis : démontée, le montage ordinaire suit
+      keptPages.drop(entry.id); // réglages changés depuis : démontée, le montage ordinaire suit
       if (tok !== navSeq) return;
     }
     // SOG-0874 (cause 3) : les changements d'adresse d'un même cycle d'affichage (une redirection faite par le code, un lien profond qui renvoie aussitôt ailleurs) ne montent que la page du dernier. Le toucher a déjà tout montré de l'écran du cadre (onglet, titre, vue fixe) ; le module, lui, n'est
@@ -4124,7 +4084,7 @@
       pane = null;
       p.el.remove();
       $('fView').classList.remove('f-split');
-      suspendKept(p, [p.el], `${p.id}#pane`);
+      keptPages.suspend(p, [p.el], `${p.id}#pane`);
       layoutChanged();
       return;
     }
@@ -4155,16 +4115,16 @@
     const p = APP.modules.find(m => m.id === paneId);
     if (!p || !wide.matches || pane?.id === paneId) return;
     closePane(true);
-    const kk = kept.get(`${paneId}#pane`);
+    const kk = keptPages.get(`${paneId}#pane`);
     if (kk) { // le volet de ce module est gardé : il revient sans remontage
-      kept.delete(`${paneId}#pane`);
+      keptPages.delete(`${paneId}#pane`);
       if (kk.sig === mountSig()) {
         const q = kk.c;
         pane = q;
         $('fView').classList.add('f-split');
         $('fView').append(q.el);
         layoutChanged();
-        const changed = releaseKept(q);
+        const changed = keptPages.release(q);
         try {
           await q.mod.resume?.(ctxFor(p, q.meta, Object.freeze({
             pane: '1'
@@ -4182,8 +4142,8 @@
           closePane(); // la reprise a échoué : le volet est démonté, le montage ordinaire suit
         }
       } else {
-        kept.set(`${paneId}#pane`, kk);
-        dropKept(`${paneId}#pane`);
+        keptPages.set(`${paneId}#pane`, kk);
+        keptPages.drop(`${paneId}#pane`);
       }
     }
     const el = document.createElement('aside'),
@@ -5361,7 +5321,7 @@
         ...a
       });
       for (const w of [...fixWatchers]) try {
-        if (w.life && heldLives.has(w.life)) { // page suspendue : rien ne lui est remis, le dernier relevé l'attend à la reprise
+        if (w.life && keptPages.held(w.life)) { // page suspendue : rien ne lui est remis, le dernier relevé l'attend à la reprise
           w.missed = frozen;
           continue;
         }

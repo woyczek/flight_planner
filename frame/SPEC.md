@@ -615,6 +615,11 @@ for about 25 ms after each write of fuel: journey J2's intermittent failure).
     `pilot/<trigram>/current_flight.json`, the map redraws).
   - The pane is unmounted when the module changes, and when the window gets narrower than 980 px (it comes back when
     it widens). On a phone nothing changes.
+- **How the navigation is cut** (29 Dec 2026, the ergonomist: the six cases K3340–K3345 first, then one move at a time, none changing a
+  behaviour): `route()` in `frame/app.js` ORCHESTRATES four blocks — the kept pages (`frame/lib/kept_pages.js`, class `KeptPages`: the memory
+  of the pages kept, nothing else), the side pane, the frame screens over a module, the menu and tabs. None of the four calls another or goes
+  up to the route, except to READ the navigation token (`navSeq`); what they need from the frame they are given at construction. No cycle. The
+  declaration « unsaved changes » (`unsavedBy`) stays with the exit question, not with the kept pages: `KeptPages` is given `forget(key)`.
 - Touch targets are at least 44 px high. There is no horizontal scroll at 375 px.
 
 ### 3.2 Module loader and context
@@ -979,6 +984,7 @@ touch only the element they are given.
 | `frame/lib/sync_kind.js` | frame | `frame/app.js` (`paintSync`, `paintBadge`) | The colour of a synchronisation state (16 Dec 2026, the ergonomist): ONE table state → kind of the design (`KIND`), read by the pill of the header and by the dot of the gear; `dot(btn, state)`, `gear(btn, state)`, `set(el, kind)` write only when the value changes. `window.FrameSyncKind`. |
 | `frame/lib/airspace_entry.js` | Features SOG (SOG-0381; reviewed by the frame and Securisation) | maps (the perimeter band, the « Dans » / « Bientôt » lines and notes), the frame's watcher (`atc_watch.js`) | the ONE entry calculation for online controllers, pure: `atcParse` (closed fields only, never throws), `perimeterFor(P, c)` (AeroDB's perimeter), `entryOf`, `announceOf({ fix, items, opened, perimeter, read, t })` → the announcements (`'open'`, `'soon'`) |
 | `frame/lib/notes_more.js` | frame | the frame | the pile of floating notes holds three at most on a screen (SOG-0886): `FrameNotesMore.cap()` is how many are shown at once (one on a phone, three on a screen), `paint(box, n, t)` the chip « +n » at the end of the pile for the n notes that wait (never on a phone), `tap(n, o, drop)` the text of a note as a button when `notify` gets `o.tap` (SOG-0381); `notify` keeps the queue |
+| `frame/lib/kept_pages.js` | frame | `frame/app.js` (the pages kept in memory, `ctx` of the page suspended; § 3.1) | The memory of the pages a module asks to keep (`meta.keepAlive`; INTEGRATION § 6.2): suspend, release the notices held, throw the oldest away beyond the bound; moved out of `frame/app.js` (29 Dec 2026), the same code, what the frame knows given at construction |
 | `frame/lib/overlay.js` | frame | `frame/app.js` (`ctx.overlay`) | The layer of a fixed module (columns of buttons, the full-screen button; INTEGRATION § 9.3), moved out of `frame/app.js` (26 Dec 2026, the size ceiling I65): the same code, what the frame knows (the icon, the translation, its texts, the set of mounted layers, the full-screen switch) given as parameters |
 | `frame/lib/form_factor.js` | frame | `frame/app.js` | The form of the window: `f-land` (a phone turned) and `f-desk` (the computer layout) on `<html>`, kept up to date on resize, orientation and pointer change; moved out of `frame/app.js` (26 Dec 2026, the size ceiling I65): the same code, started by `FrameFormFactor.start()` |
 | `frame/lib/notes_clear.js` | frame | `frame/app.js` | The notes above the sticky bar of a view (`--f-bar-clear` on `.f-notes`): the measure, followed only while a note is shown; moved out of `frame/app.js` (26 Dec 2026, the size ceiling I65): the same code, what the frame knows (`$`, the queue of waiting notes, `t`) given as parameters |

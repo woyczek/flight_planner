@@ -398,6 +398,7 @@ RULES = [
     ('frame/lib/fms.js', ['F', 'I'], "flight plan writers for the simulators (X-Plane .fms, MSFS .pln): fuel's export buttons"),
     ('frame/lib/test/fms.html', ['F', 'I'], 'flight plan writers bench (F60)'),
     ('frame/lib/test/launcher.html', ['A29', 'I'], 'launcher client bench'),
+    ('frame/lib/kept_pages.js', ['K3340', 'K3341', 'K3342', 'K3343', 'K3344', 'K3345', 'A475', 'A476', 'A480', 'A481', 'A482', 'A206', 'A11', 'K2718', 'A54'], 'the pages kept in memory (suspend, resume, the bound, the notices held), moved out of frame/app.js with no change of behaviour'),
     ('frame/lib/overlay.js', FRAME_ALL, 'ctx.overlay (the layer of a fixed module: columns of buttons, the full-screen button; moved out of frame/app.js, no change of behaviour)'),
     ('frame/lib/form_factor.js', FRAME_ALL, 'the form of the window (f-land, f-desk; moved out of frame/app.js, no change of behaviour)'),
     ('frame/lib/notes_clear.js', FRAME_ALL, 'the notes above the sticky bar (--f-bar-clear; moved out of frame/app.js, no change of behaviour)'),
