@@ -41,7 +41,7 @@ import stage_web               # noqa: E402  (the second lock, and the walk that
 MARKER_WORD = b'windows\n'                                 # tools/state_roots.py: one word of its closed list
 PRODUCT = 'SOG Suite'
 FOLDER = 'SOG Suite'                                       # under %LOCALAPPDATA%\Programs
-MANUFACTURER = 'ASR – Aeronautics Software Resources'      # the publisher a pilot reads in the list of his applications
+MANUFACTURER = linux.PUBLISHER                             # one name for every package: what a pilot reads as the publisher
 CABINET = 'suite.cab'
 NAMESPACE = uuid.UUID('5a1c7c0e-3f0b-4c57-9f3a-6d2a8e1b0c44')     # every identifier of the package is derived from this one and a name
 UPGRADE_CODE = '{' + str(uuid.uuid5(NAMESPACE, 'upgrade')).upper() + '}'      # the same for every version: how Windows knows an older one
@@ -179,8 +179,9 @@ def stage(archive, work):
     for base, dirs, files in os.walk(tree):
         for name in dirs + files:
             os.utime(os.path.join(base, name), (facts['epoch'], facts['epoch']))
-    record = dict(facts, product_version=product_version(facts['version']), carried=carried, bytes=sum(v[0] for v in listed.values()),
-                  longest=len(longest), files={rel: listed[rel] for rel in sorted(listed)})
+    # "publisher": the trial reads there the name Windows must show, it does not write it a second time
+    record = dict(facts, product_version=product_version(facts['version']), publisher=MANUFACTURER, carried=carried,
+                  bytes=sum(v[0] for v in listed.values()), longest=len(longest), files={rel: listed[rel] for rel in sorted(listed)})
     with open(os.path.join(work, 'stage.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(record, f, indent=1)
     print(f'build_windows: staged {carried} files of the archive ({record["bytes"]} bytes) and the marker, version {record["version"]} '
