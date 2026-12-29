@@ -10463,7 +10463,13 @@ def d236(c):
     # touching the words (not the box) toggles it
     key = 'asTma'
     before = c.js(f"() => document.querySelector('input[data-layer={key}]').checked")
-    pos = c.js(f"""() => {{ const l = document.querySelector('input[data-layer={key}]').closest('label'), r = l.getBoundingClientRect(); return [r.right - 12, r.top + r.height / 2] }}""")
+    # the line « Terrains » and its signs head the Layers since 3bda1cfc9a (the ergonomist, 23 Dec 2026): the row may be below the visible part of the sheet,
+    # so it is scrolled into view first, as the pilot would; then the point touched must be the row itself (nothing covers its far end)
+    c.js(f"() => {{ document.querySelector('input[data-layer={key}]').closest('label').scrollIntoView({{ block: 'center' }}); return true }}")
+    c.wait(400)
+    pos = c.js(f"""() => {{ const l = document.querySelector('input[data-layer={key}]').closest('label'), r = l.getBoundingClientRect(), x = r.right - 12, y = r.top + r.height / 2;
+      return [x, y, l.contains(document.elementFromPoint(x, y)), y > 0 && y < innerHeight] }}""")
+    c.ok(pos[2] and pos[3], str(pos), 'the far end of the row is on screen and is the row itself (nothing covers it)')
     c.page.touchscreen.tap(pos[0], pos[1])
     c.wait(500)
     c.eq(c.js(f"() => document.querySelector('input[data-layer={key}]').checked"), not before, 'a tap at the far end of the row toggles its box', what='checked')
