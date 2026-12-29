@@ -210,7 +210,7 @@ alternates; `maxCrosswindKt`; `runwayType`.
 | O2 | Printable / PDF briefing and navigation log (a print stylesheet exists for Report only) | ABSENT |
 | O3 | Navigation log with fuel columns (planned, minimum, actual to fill), ETA / ATA, frequencies, minimum altitudes | PARTIAL: the Map's « Plan de navigation » without fuel, altitudes or frequencies |
 | O4 | Load sheet (masses, limits, CG) | ABSENT |
-| O5 | Copy as text; kneeboard in the simulator; export to Little Navmap, GPX | ABSENT (`.fms`, `.pln`, ICAO text exist) |
+| O5 | Copy as text; kneeboard in the simulator; export to Little Navmap, GPX | PARTIAL: the brief copied as text, 29 Dec 2026 (`brief_text.js`, SPEC § 9.11); `.fms`, `.pln`, ICAO text exist; no kneeboard, no GPX |
 | O6 | The briefing kept with the flight, to compare after it (planned against flown: fuel, times, masses) | PARTIAL: Report reads SimBrief's planned fuel and masses; Fuel's own quote is not kept as a planned record |
 
 ## 9. Recommended order (the fuel session's opinion, to be decided)

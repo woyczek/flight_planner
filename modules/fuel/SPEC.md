@@ -1031,6 +1031,21 @@ grazes a threshold, a minute of gap is possible). It is the ONE thing the brief 
 - **Files.** `daylight.js` (pure; `sunElevation`, `solarNoon`, `sunDay`, `isNight`, `flightLight`), `brief_ctl.js` (`lightOf`: gathers), `brief.js`
   (`hoursOf`, exported: the rows), `brief_view.js` (the words, four languages).
 
+### 9.11 The brief as text (`brief_text.js`; 29 Dec 2026, cases F503, F504)
+
+The inventory's O5 (`PREFLIGHT_GAPS.md`): a brief is pasted elsewhere — a message to the crew, a note, the simulator's notepad. « Copier », before
+« Imprimer » in the bar of the brief, puts the brief ON THE SCREEN on the clipboard as plain text.
+
+- **One model.** `textOf(m, tt)` reads only the model of `buildBrief`, the one the panel draws (kept at each draw in `S.brief.model`): same
+  parts, same order, same sentences. Nothing is computed again, nothing is added. A part with nothing to say is absent, as on the panel.
+- **Shape.** Parts separated by an empty line, their title in capitals with the side word in brackets (« CARBURANT (kg) », « HEURES (UTC) »);
+  one fact a line, « label : value », a note in brackets after the label; a point of attention is « - À corriger : … (source) »; the
+  navigation plan one row a line, cells separated by « | ». No column aligned with spaces: the text is pasted into proportional fonts. A
+  line already in safe HTML (the ILS) keeps its words only. The chart links are left out (addresses of this device); the aids are kept.
+- **Said only when true** (SOG-0468, `copyAndTell` of the frame): « Brief copié. » when the clipboard took it; when it refuses (a tablet
+  served in http), the module's « Copie impossible ici … » and the text shown selected in a multi-line field under the bar, hidden again by
+  the next successful copy. Copied IN the gesture: nothing is awaited first. The field and the buttons are not printed.
+
 ## 10. Aerodrome weather (`modules/fuel/weather.js`)
 
 - **Source**: the frame's weather layer, `ctx.weather.metar(ids)` and `ctx.weather.taf(ids)` (frame INTEGRATION § 14), which keeps

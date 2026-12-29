@@ -21990,6 +21990,86 @@ def f502(c):
     c.check_errors()
 
 
+@case('F503', 'Flight brief as text: the same parts in the same order, one fact a line, titles in capitals, no markup left — from the brief\'s own model', 'F',
+      tags=('fuel', 'brief'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 9.11 (`brief_text.js`, pure): `textOf(m, tt)` reads ONLY the model of `buildBrief`, the one the panel draws; « label : value », a note in '
+      'brackets, parts separated by an empty line; a line already in safe HTML (the ILS) keeps its words only; chart links are left out, the aids of the route kept; a '
+      'part with nothing is absent. Hand-made model, invented LFXC, LFXD. Red before: no brief_text.js')
+def f503(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { let T; try { T = await import('/modules/fuel/brief_text.js?v=0') } catch { return { missing: true } }
+      const tt = (r, v = {}) => String(r[0]).replace(/\\{(\\w+)\\}/g, (_, k) => v[k]),
+        m = { head: { title: 'LFXC → LFXD', line: 'bloc 18:00Z' }, unread: { text: 'Non lus pour ce vol : NOTAM.', later: '' },
+          points: [{ level: 'red', text: 'Sous le devis.', source: 'Chargement' }, { level: 'amber', text: 'LFXD IFR.', source: '' }],
+          fuel: { unit: 'kg', rows: [{ label: 'Roulage', note: '10 min', value: '17 kg' }], total: { label: 'Devis', note: '', value: '659 kg' },
+            carried: { label: 'Emport', value: '600 kg', say: 'Sous le devis : il manque 59 kg.' }, reperes: [{ label: 'Carburant minimum au décollage', value: '642 kg', why: '' }] },
+          mass: null, wx: { side: '', none: 'Météo non lue.', stations: [], enroute: null },
+          route: { side: '370 NM', text: 'LFXC DCT LFXD', rows: [{ k: 'ILS', html: '<b>ILS 27</b> 110.30 <span>CAT I</span>' }, { k: 'Départ', v: 'piste 27' }] },
+          hours: { rows: [{ k: 'Décollage', v: '18:10' }, { k: 'Soleil à LFXC', v: 'aube 07:17 · lever 07:52 · coucher 16:24 · nuit 16:59', halves: ['a', 'b'] }] },
+          nav: { rows: [{ to: 'LFXD', cells: ['265°', '370', '19:48', '523', '121'] }] },
+          charts: { links: [{ url: 'http://127.0.0.1/x.pdf', label: 'LFXC Toutes les cartes' }], aids: 'Aides : ABC VOR 112.30' }, foot: 'Brief établi à 16:28Z par Carburant.' },
+        t = T.textOf(m, tt), bare = T.textOf({ ...m, fuel: null, hours: null, nav: null, points: [], charts: { links: [], aids: '' } }, tt);
+      return { t, parts: t.split('\\n\\n').map(p => p.split('\\n')[0]), bare: bare.split('\\n\\n').map(p => p.split('\\n')[0]) };
+    }""")
+    c.ok(not got.get('missing'), got, 'brief_text.js exists', what='the file')
+    t = got['t']
+    c.eq(got['parts'], ['BRIEF DU VOL — LFXC → LFXD', 'POINTS D’ATTENTION', 'CARBURANT (kg)', 'MÉTÉO', 'ROUTE (370 NM)', 'HEURES (UTC)', 'PLAN DE NAVIGATION', 'CARTES ET AIDES',
+                         'Brief établi à 16:28Z par Carburant.'], 'the parts of the panel, in its order, titles in capitals; no « Masses » without masses', what='parts')
+    for line, why in (('- À corriger : Sous le devis. (Chargement)', 'a red point: its word, its sentence, its source'), ('- À surveiller : LFXD IFR.', 'an amber point without a source'),
+                      ('Roulage (10 min) : 17 kg', 'a fuel line: label, note in brackets, value'), ('Sous le devis : il manque 59 kg.', 'the sentence of the fuel carried'),
+                      ('ILS : ILS 27 110.30 CAT I', 'a line in HTML keeps its words only'), ('Soleil à LFXC : aube 07:17 · lever 07:52 · coucher 16:24 · nuit 16:59', 'the sun row on ONE line of text'),
+                      ('LFXD | 265° | 370 | 19:48 | 523 | 121', 'a row of the navigation plan'), ('Aides : ABC VOR 112.30', 'the aids of the route')):
+        c.ok(line in t.split('\n'), t, why, what=line[:24])
+    c.ok('<' not in t and 'http' not in t and 'Toutes les cartes' not in t, t, 'no markup and no chart link (addresses of this device)', what='no markup, no link')
+    c.eq(got['bare'], ['BRIEF DU VOL — LFXC → LFXD', 'POINTS D’ATTENTION', 'MÉTÉO', 'ROUTE (370 NM)', 'Brief établi à 16:28Z par Carburant.'],
+         'a part with nothing to say is absent; no point: its one sentence', what='absent parts')
+
+
+@case('F504', 'Flight brief, « Copier »: the brief on the screen goes to the clipboard as text and a note says « Brief copié. » — only when it is copied; refused, the text is shown to copy by hand', 'F',
+      tags=('fuel', 'brief'), designs=('standard',), screens=True,
+      rule='modules/fuel SPEC 9.11: « Copier » sits before « Imprimer » in the bar of the brief (44 px targets, nothing scrolls sideways at 390); `copyAndTell` of the frame: '
+      '« Brief copié. » when copied, the module\'s « Copie impossible ici … » when the text is only shown (SOG-0468). Hidden in print like every button. Invented LFXC, LFXD')
+def f504(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.page.add_init_script("""(() => { window.__clipOk = true; window.__clip = [];
+      const w = async t => { if (!window.__clipOk) throw new DOMException('no', 'NotAllowedError'); window.__clip.push(t) };
+      try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: w } }) } catch (e) {}
+      document.execCommand = () => { if (!window.__clipOk) throw new Error('no'); return true } })()""")
+    _br_open(c)
+    c.tap(_BR_BTN)
+    COPY = f'{_BR_PANEL} [data-do="brcopy"]'
+    c.until(f"!!document.querySelector('{COPY}')", timeout=8000, what='« Copier » in the bar of the brief')
+    bar = c.js(f"""() => {{ const b = document.querySelector('{_BR_PANEL} .fu-brbar'); return {{ wide: b.scrollWidth - b.clientWidth,
+      btns: [...b.querySelectorAll('button')].map(x => {{ const r = x.getBoundingClientRect(); return [x.textContent.trim(), Math.round(r.height) >= 44 && Math.round(r.width) >= 42, Math.round(r.top)] }}) }} }}""")
+    c.eq([x[0] for x in bar['btns']], ['Copier', 'Imprimer', '✕'], '« Copier », « Imprimer », then the cross', what='order')
+    c.eq(c.js(f"document.querySelector('{_BR_PANEL} textarea[data-brcopybox]').getBoundingClientRect().height"), 0, 'the text field is not shown before a refused copy', what='field hidden')
+    c.ok(bar['wide'] <= 1 and all(x[1] for x in bar['btns']) and len({x[2] for x in bar['btns']}) == 1, bar, 'the three targets on one row, 44 px high, nothing scrolls sideways', what='bar at 390')
+    NOTES = "(window.__notes || []).map(n => n.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())"
+    c.js("() => { (window.__notes || []).length = 0 }")
+    c.tap(COPY)
+    c.until('window.__clip.length === 1', what='the brief copied')
+    c.until(f"{NOTES}.includes('Brief copié.')", what='the note « Brief copié. »')
+    text = c.js('window.__clip[0]')
+    shown = c.js(f"""() => {{ const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), P = document.querySelector('{_BR_PANEL}');
+      return {{ head: n(P.querySelector('.fu-brhead h2').textContent), quote: n(P.querySelector('[data-brpart="fuel"] tr.tot td.n').textContent), sun: n(P.querySelector('[data-brpart="hours"] dt.fu-brhalfk').textContent) }} }}""")
+    norm_t = re.sub(r'[\s\u00a0\u202f]+', ' ', text)
+    c.ok(text.startswith('BRIEF DU VOL — ' + shown['head']) and shown['quote'] in norm_t and (shown['sun'] + ' : aube ') in norm_t, [text[:200], shown],
+         'the text is the brief on the screen: its head, the quote\'s figure, the sun row', what='same brief')
+    c.ok(all(t in text for t in ('\n\nPOINTS D’ATTENTION\n', '\n\nCARBURANT (', '\n\nMÉTÉO', '\n\nROUTE (', '\n\nHEURES (UTC)\n', '\n\nPLAN DE NAVIGATION\n')) and '<' not in text, text,
+         'every part of the panel with its title, no markup', what='parts')
+    c.eq(c.js(f"{NOTES}.filter(n => n.startsWith('Copie impossible')).length"), 0, 'copied: no warning', what='no warning')
+    c.eq(c.js(f"document.querySelector('{_BR_PANEL} textarea[data-brcopybox]').getBoundingClientRect().height"), 0, 'copied: the text field stays hidden', what='field hidden after a copy')
+    # the clipboard refused: never « copied », the text shown selected
+    c.js("() => { window.__clipOk = false; window.__notes.length = 0 }")
+    c.tap(COPY)
+    c.until(f"{NOTES}.some(n => n.startsWith('Copie impossible ici'))", what='the warning « copy it by hand »')
+    c.eq(c.js(f"{NOTES}.filter(n => n === 'Brief copié.').length"), 0, 'refused: « Brief copié. » is never said', what='no « copied »')
+    c.ok(c.js(f"(() => {{ const f = document.querySelector('{_BR_PANEL} textarea[readonly]'); return !!f && f.value.startsWith('BRIEF DU VOL') && f.getBoundingClientRect().height > 0 }})()"), None,
+         'the text is shown under the bar, to copy by hand', what='shown')
+    c.shot(f'F504_{c.design}_{c.width}_{c.lang}_copy.png')
+    c.check_errors()
+
+
 @case('F484', 'Flight brief, a phone: the navigation plan is folded under « Voir les n lignes » (n = the rows of the flight\'s plan), opens by a tap, and nothing scrolls sideways at 375 px', 'F',
       tags=('fuel',), designs=('standard',), screens=True, langs4=False,
       rule='The mock-up: the long parts are folded on a phone (a <details>, « Voir les n lignes »), open in print; the page never scrolls sideways at 375 px (the table scrolls inside its own box). '

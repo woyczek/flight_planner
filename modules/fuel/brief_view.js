@@ -22,6 +22,8 @@ export const TX = {
   // la ligne qui y mène à la fin de l'étape Résultat
   openLink: ['Voir le brief du vol', 'See the flight brief', 'Flugbriefing ansehen', 'Ver el brief del vuelo'],
   print: ['Imprimer', 'Print', 'Drucken', 'Imprimir'],
+  copy: ['Copier', 'Copy', 'Kopieren', 'Copiar'], // le brief en texte (brief_text.js)
+  copied: ['Brief copié.', 'Brief copied.', 'Briefing kopiert.', 'Brief copiado.'],
   close: ['Fermer le brief', 'Close the brief', 'Briefing schließen', 'Cerrar el brief'],
   // ce que le brief ne lit pas : dit en tête, jamais passé sous silence (liste fermée)
   unread: [`Non lus pour ce vol${NN}: {l}. À vérifier ailleurs avant de partir.`, 'Not read for this flight: {l}. Check elsewhere before leaving.',
@@ -178,6 +180,8 @@ export const TX = {
 export const CSS = `
 [data-module="fuel"] .fu-brief{background:var(--sog-bg,var(--sog-surface));padding:0 0 16px;margin:0;border:0;border-radius:0}
 [data-module="fuel"] .fu-brief[hidden]{display:none}
+[data-module="fuel"] .fu-brief textarea[data-brcopybox]{display:block;width:100%;box-sizing:border-box;margin:6px 0;font:inherit;font-size:var(--sog-size-s)} /* le brief en texte, montré quand la copie est refusée */
+[data-module="fuel"] .fu-brief textarea[data-brcopybox][hidden]{display:none}
 /* ouvert, le brief prend la place du Plan dans la colonne du module : le Plan garde sa largeur (ses dessins se mesurent) mais n'a plus de hauteur ni de focus */
 [data-module="fuel"]:has(> .fu-brief:not([hidden])) > :not(.fu-brief):not(style){visibility:hidden;height:0;overflow:hidden;margin:0;padding:0;border:0}
 [data-module="fuel"] .fu-brbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:var(--sog-surface);border-bottom:1px solid var(--sog-border)}
@@ -244,7 +248,7 @@ export const CSS = `
   html body [data-module="fuel"] .fu-brief{display:block!important;overflow:visible!important;height:auto!important;line-height:1.3}
   html body [data-module="fuel"] .fu-brief,html body [data-module="fuel"] .fu-brief *{color:#000!important;background:#fff!important;border-color:#000!important;
     text-shadow:none!important;box-shadow:none!important;filter:none!important;opacity:1!important}
-  [data-module="fuel"] .fu-brbar,[data-module="fuel"] .fu-brief button,[data-module="fuel"] .fu-brsec summary{display:none!important}
+  [data-module="fuel"] .fu-brbar,[data-module="fuel"] .fu-brief textarea,[data-module="fuel"] .fu-brief button,[data-module="fuel"] .fu-brsec summary{display:none!important}
   [data-module="fuel"] .fu-brpage{display:grid!important;grid-template-columns:1fr 1fr;gap:0 10pt;max-width:none}
   [data-module="fuel"] .fu-brpage>.fu-brhead,[data-module="fuel"] .fu-brpage>.fu-brunread,[data-module="fuel"] .fu-brpage>.fu-brlater,[data-module="fuel"] .fu-brpage>.fu-brwide,[data-module="fuel"] .fu-brpage>.fu-brfoot{grid-column:1 / -1}
   [data-module="fuel"] .fu-brsec{margin:6pt 0 0!important;break-inside:avoid;padding:4pt 6pt}
@@ -271,7 +275,7 @@ export function html(m, h) {
     esc
   } = h,
   out = [];
-  out.push(`<div class="fu-brbar"><b>${esc(tt(TX.title))}</b><span class="f-row"><button type="button" data-do="brprint">${esc(tt(TX.print))}</button><button type="button" data-do="brclose" aria-label="${esc(tt(TX.close))}" title="${esc(tt(TX.close))}">✕</button></span></div><div class="fu-brpage">`);
+  out.push(`<div class="fu-brbar"><b>${esc(tt(TX.title))}</b><span class="f-row"><button type="button" data-do="brcopy">${esc(tt(TX.copy))}</button><button type="button" data-do="brprint">${esc(tt(TX.print))}</button><button type="button" data-do="brclose" aria-label="${esc(tt(TX.close))}" title="${esc(tt(TX.close))}">✕</button></span></div><textarea data-brcopybox readonly hidden rows="8" aria-label="${esc(tt(TX.title))}"></textarea><div class="fu-brpage">`);
   const hd = m.head;
   out.push(`<div class="fu-brhead" data-brpart="head"><h2>${esc(hd.title)}</h2><p>${esc(hd.line)}</p></div>`);
   out.push(`<div class="fu-brunread" data-brpart="unread">${esc(m.unread.text)}</div>`);
