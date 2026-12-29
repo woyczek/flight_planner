@@ -9963,13 +9963,22 @@ def k3412(c):
                     f.write('{"type": "FeatureCollection", "features": [{"type": "Feature"}]}')
                 setattr(AF, BS.SOURCES[s]['provider'], counting)
                 calls.clear()
-                BS._fetch_source(J.Job('base', 'fetch', {}), td, 'xx', s)
-                seen[s] = ('asks', len(calls), EG.held(td, s) is None)
+                ctx = {'cache': os.path.join(td, 'cache')}
+                os.makedirs(ctx['cache'])
+                mem = os.path.join(ctx['cache'], EG.ASKED_FILE)
+                planted = {'asked': {'src_' + s: time.time()}}
+                with open(mem, 'w', encoding='utf-8') as f:
+                    json.dump(planted, f)      # a fresh memory of the editions page for a source outside the gate: it neither holds nor is written (BUGS, 29 Dec 2026)
+                EG._MEM.clear()
+                BS._fetch_source(J.Job('base', 'fetch', {}), td, 'xx', s, ctx=ctx)
+                with open(mem, encoding='utf-8') as f:
+                    kept = json.load(f)
+                seen[s] = ('asks', len(calls), EG.held(td, s) is None, EG.editions_covered(s), kept == planted)
     finally:
         AF.get = saved_get
         for s, fn in saved.items():
             setattr(AF, BS.SOURCES[s]['provider'], fn)
-    c.eq(seen, {**{s: ('unchanged', 1, 1) for s in sets}, **{s: ('asks', 1, True) for s in outside}},
+    c.eq(seen, {**{s: ('unchanged', 1, 1) for s in sets}, **{s: ('asks', 1, True, False, True) for s in outside}},
          'each covered source: a whole set of the cycle in force asks for nothing (a transport that raises), a gesture asks once, the set of the previous edition is asked once; dfs, nat, ukmil and navcan, with a file there, still ask (outside the gate)', what='source by source')
 
 
@@ -9997,6 +10006,10 @@ def k3413(c):
     def ok(*a, **k):
         calls.append(1)
         return [{'name': 'x.geojson', 'bytes': 1, 'unchanged': True}], []
+
+    def none(*a, **k):
+        calls.append(1)
+        return [], []
 
     def bad(*a, **k):
         calls.append(1)
@@ -10049,12 +10062,24 @@ def k3413(c):
                     json.dump({'asked': {'src_' + s: time.time()}}, f)
                 EG._MEM.clear()
                 r['no file'] = run()[1]
+                ahead = (datetime.date.today() + datetime.timedelta(days=40)).isoformat()      # a file of an edition that is not in force yet is not the set held
+                other = rule.file_name(effective=ahead) if s == 'navpt' else rule.file_name(deposit='2026-12-20', **{rule.start: ahead})
+                with open(os.path.join(folder, other), 'w', encoding='utf-8') as f:
+                    f.write(good)
+                EG._MEM.clear()
+                r['not in force'] = run()[1]
+                os.remove(os.path.join(folder, other))
+                setattr(AF, prov, none)      # a take that ends without error but with NO file remembers nothing
+                os.remove(mem)
+                EG._MEM.clear()
+                run(gesture=True)
+                r['zero files'] = (os.path.exists(mem) and 'src_' + s in json.load(open(mem))['asked'])
                 seen[s] = r
     finally:
         for s, fn in saved.items():
             setattr(AF, BS.SOURCES[s]['provider'], fn)
         EG._MEM.clear()
-    one = {'first': (1, ['src_%s']), 'held': (0, 'unchanged', [], [], ['%s'], True), 'gesture': 1, 'edge': (True, True, True, True), 'truncated': 1, 'error': (1, False), 'no file': 1}
+    one = {'first': (1, ['src_%s']), 'held': (0, 'unchanged', [], [], ['%s'], True), 'gesture': 1, 'edge': (True, True, True, True), 'truncated': 1, 'error': (1, False), 'no file': 1, 'not in force': 1, 'zero files': False}
     want = {}
     for s in ('navpt', 'fintraffic'):
         rule = AC.RULES[s]

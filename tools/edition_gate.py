@@ -198,6 +198,7 @@ def editions_held(data, asked, source, now=None):
         if not editions_covered(source) or not isinstance(asked, dict) or not _fresh(asked.get('src_' + source), now):
             return None
         rule = aero_cycles.RULES[source]
+        today = datetime.datetime.fromtimestamp(now, datetime.timezone.utc).date().isoformat()
         folder = os.path.join(data, 'sia', *rule.prefix.split('/')) if rule.prefix else os.path.join(data, 'sia')
         best = None
         for name in sorted(os.listdir(folder)):
@@ -205,7 +206,10 @@ def editions_held(data, asked, source, now=None):
             if os.path.islink(path) or not os.path.isfile(path) or os.path.getsize(path) <= 0 or not rule.matches(rule.prefix + name):
                 continue
             dates = rule.dates_of(name)
-            key = (dates[rule.start].isoformat() if dates else '', name)
+            day = dates[rule.start].isoformat() if dates and rule.start in dates else ''
+            if not day or day > today:      # a file with no date, or of an edition that is not in force yet, is never the set held (BUGS, 29 Dec 2026: a set of another edition does not wait 24 h)
+                continue
+            key = (day, name)
             if best is None or key > best[0]:
                 best = (key, name, path)
         if best is None or not _verified(source, best[2]):
