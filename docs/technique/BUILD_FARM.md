@@ -648,6 +648,8 @@ folder is taken away and the state must stay.
 - The network read is weaker than on Linux: macOS keeps inner interfaces with link-local IPv6 addresses and their
   routes, which are printed and not judged. And switching the services off cuts the machine from GitHub for the
   time of the start; a run that loses its machine there fails without a verdict.
-- One system: the image `macos-26` of GitHub, Apple silicon (the run prints the version, `sw_vers`). It was
-  `macos-15`, for which GitHub gave no machine in two runs out of three on 29 Dec 2026; the package holds no
-  compiled code, so the image changes nothing in it. An Intel Mac is not tried.
+- One system: the image `macos-15-intel` of GitHub, an **Intel** machine (x86_64; the run prints the version,
+  `sw_vers`, and the trial the architecture, `uname -m`). It was `macos-15`, then `macos-26`, both Apple silicon:
+  on 29 Dec 2026 GitHub gave no such machine to three jobs out of six (its own notice: capacity of the macOS arm64
+  runners). The package holds no compiled code, so the image changes nothing in it. An Apple silicon Mac is not
+  tried: the package was built twice on one, never installed on one.
