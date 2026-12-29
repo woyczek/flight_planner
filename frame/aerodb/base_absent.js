@@ -454,7 +454,9 @@
       enumerable: false,
       writable: true
     }); // le lanceur d'AERODB (celui de `reference.add` : regen/verbs, regen/job, regen/job/cancel, déclarés par aerodb) : le bloc s'en sert, jamais de celui de l'écran qui l'héberge (la Carte ne déclare aucune route : 403)
-    if (a && lastFail && ['absent', 'stale'].includes(a.state) && a.canUpdate) a.label = lastFail.retry === false ? a.label : W.retry,
+    // la cause est celle d'UN pays : le bloc d'un AUTRE pays absent ne la reprend pas, ni son « Réessayer » (un faux message, et le bouton ne viserait pas le travail échoué) ; sans pays connu d'un côté ou de l'autre, comme avant
+    if (a && lastFail && ['absent', 'stale'].includes(a.state) && a.canUpdate && (!lastFail.zones?.length || !a.ids?.length ||
+        lastFail.zones.some(z => a.ids.includes(z)))) a.label = lastFail.retry === false ? a.label : W.retry,
       a.text = failText({
         ...lastFail,
         held: a.state === 'stale'
@@ -549,7 +551,8 @@
       lastFail = cause ? {
         ...cause,
         held: a.state === 'stale',
-        retry
+        retry,
+        zones: (Array.isArray(end?.args?.zones) ? end.args.zones : a.ids || []).filter(z => typeof z === 'string').slice(0, 60)
       } : null; // gardée tant que la page vit : la Carte et Carburant disent la même chose (le bloc relu part de là)
       draw(`<p data-state="failed">${cause ? esc(tt(failText(lastFail))) : esc(tt(W.failed)) + (why ? ' ' + esc(tt(W.causes[why])) : '')}</p>${retry ? full('data-update', W.retry) : ''}`);
     };

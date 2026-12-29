@@ -41217,6 +41217,9 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
   view = null; ownJob = fails; x = await draw('LFXC'); await tick(60);
   x.box.onclick({ target: { closest: s => s === '[data-update]' ? {} : null } }); await tick(150);
   out.own = { started: started.length, failed: count(x.box.innerHTML, /data-state="failed"/g), update: count(x.box.innerHTML, /data-update/g), text: text(x.box.innerHTML) };
+  // 5b. THE CAUSE IS OF A COUNTRY: France failed (the block above), the block of ANOTHER absent country (Belgium) is drawn: it takes neither the cause of France nor « Réessayer » (a false message: the button would not aim at the job that failed)
+  view = null; ownJob = null; { const y = await draw('EBXA'); out.otherCountry = { cause: /pas de réseau|pas abouti/.test(text(y.box.innerHTML)), retry: /Réessayer/.test(text(y.box.innerHTML)), update: count(y.box.innerHTML, /data-update/g), failed: count(y.box.innerHTML, /data-state="failed"/g) }; }
+  { const y = await draw('LFXC'); out.sameCountry = { cause: /pas de réseau/.test(text(y.box.innerHTML)), retry: /Réessayer/.test(text(y.box.innerHTML)) }; }
   // 7. a page opened AFTER a failed job (the last job of the base is in error): the CAUSE is always drawn; « Réessayer » only when the button replays EXACTLY that job (the whole country of the block, no slices); the job of a flight's need (slices) or of another country: the cause alone
   const lastOf = async (args, home = 'LFXC') => { view = job({ id: 'j9', ...fails, args }); const y = await draw(home); await tick(80); view = null; return { html: y.box.innerHTML, text: text(y.box.innerHTML), failed: count(y.box.innerHTML, /data-state="failed"/g), update: count(y.box.innerHTML, /data-update/g) }; };
   out.openWhole = await lastOf({ zones: ['fr'], fetch: true, ead: false });
@@ -41287,6 +41290,8 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
     c.eq(o['failThenNatRunning'], {'failed': 1, 'building': 0, 'stop': 0}, 'a failure of a flight\'s country, then a NAT read running: the page reopened still says the cause, no build, no stop', what='failure then NAT')
     c.eq(o['refusedAlone'], {'failed': 0, 'update': 1, 'cause': False}, 'the launcher REFUSES the automatic request (409 `auto-limit`) and no job starts: the block says no cause and keeps its button (the base is not built), not « n\'a pas abouti » with « Réessayer »', what='refusal alone')
     c.eq(o['refusedAfterFail'], {'failed': 1, 'cause': True, 'update': 0}, 'a refusal after a REAL failure (of slices: the cause alone) does not erase it: the cause of that failure is still said', what='refusal after failure')
+    c.eq(o['otherCountry'], {'cause': False, 'retry': False, 'update': 1, 'failed': 0}, 'France failed: the absent block of ANOTHER country takes neither its cause nor « Réessayer » (it keeps its own button « Mettre à jour ma base »)', what='other country')
+    c.eq(o['sameCountry'], {'cause': True, 'retry': True}, 'the block of the country that failed, drawn again, still says the cause and « Réessayer »', what='same country')
     c.eq(o['natAfterFail'], {'failed': 1, 'cause': True, 'update': 1}, 'the last job of the launcher is the read of the NAT routes (not of the block): the failure of the flight\'s country (whole country) is still said, with its cause and « Réessayer »', what='NAT hides nothing')
     c.eq(o['natAfterOk'], {'failed': 0}, 'the country was built afterwards (a job that ended well): the failure kept is forgotten, nothing of a failure', what='forgotten')
     c.eq(o['natAfterSlices'], {'failed': 1, 'cause': True, 'update': 0}, 'the failed job was a flight\'s need by slices: the cause alone, no button', what='slices')
