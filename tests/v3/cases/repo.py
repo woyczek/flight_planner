@@ -10277,3 +10277,55 @@ def k3223(c):
     rows = re.findall(r"'((?:[^'\\]|\\.)*)'", mn.group(1)) if mn else []
     c.ok(len(rows) == 4 and not any(re.search(r'espace|space|Leerzeichen|espacio', r) for r in rows), rows, 'TX.now.rename no longer forbids the space', what='now.rename')
 
+@case('K3224', 'Launcher: an INSTALLED suite started and stopped leaves no file beside its code (no `__pycache__`): the bytecode goes to the cache folder of the account, once, for both Python entry points of the start scripts and for the `-I` children that import the suite (-X pycache_prefix: `-I` ignores the variable); a clone keeps its `__pycache__`; no path on the output',
+      'K', tags=('launcher',), static=True,
+      rule='The Farm (through the ergonomist, 29 Dec 2026): started from an installation folder the suite let Python write `__pycache__` INSIDE it (files appear in the installation and survive its removal on Windows; on Linux the package folder is read-only, no cache is kept, every start compiles again). One rule in Python (state_roots.bytecode_home), no line in lancer.cmd / lancer.sh / lancer.command, and not `-B` (a start would compile everything again). Red before: `tools/__pycache__` appeared beside the code')
+def k3224(c):
+    tools = c.root / 'tools'
+    tmp = Path(tempfile.mkdtemp(prefix='sog-pyc-'))
+    only_py = lambda d, names: [n for n in names if n == '__pycache__' or (os.path.isfile(os.path.join(d, n)) and not n.endswith('.py'))]
+    try:
+        home = tmp / 'account'
+        home.mkdir()
+        env = {k: v for k, v in os.environ.items() if k not in ('SOG_TEST_PROFILE', 'PYTHONPYCACHEPREFIX', 'PYTHONDONTWRITEBYTECODE', 'XDG_CACHE_HOME', 'XDG_DATA_HOME', 'SOG_START')}
+        env.update({'LOCALAPPDATA': str(home / 'local'), 'HOME': str(home), 'USERPROFILE': str(home)})
+        (home / 'local').mkdir()
+
+        def start(suite, *scripts):
+            out = ''
+            for argv in scripts or (['-I', 'tools/install_libs.py', '--propose'], ['-I', 'tools/launch.py', '--no-sim', '--help']):
+                r = subprocess.run([sys.executable, *argv], cwd=str(suite), capture_output=True, timeout=120, env=env, stdin=subprocess.DEVNULL)
+                out += r.stdout.decode('utf-8', 'replace') + r.stderr.decode('utf-8', 'replace')
+            return out
+        pycs = lambda base: sorted(p.relative_to(base).as_posix() for p in Path(base).rglob('*.pyc'))
+        installed, clone = tmp / 'installed', tmp / 'clone'
+        for d in (installed, clone):
+            shutil.copytree(tools, d / 'tools', ignore=only_py)
+        (installed / 'installed.txt').write_text('windows' if sys.platform == 'win32' else 'deb', encoding='ascii')
+        said = start(installed, ['-I', 'tools/install_libs.py', '--propose'])
+        c.eq(pycs(installed), [], 'install_libs of an installed suite: no .pyc beside the code', what='install_libs: nothing beside the code')
+        c.ok(any('/tools/optional_libs.cpython' in n for n in pycs(home)), pycs(home)[:3], 'its modules are compiled into the folder of the account', what='install_libs: cache in the account')
+        said += start(installed, ['-I', 'tools/launch.py', '--no-sim', '--help'])
+        c.eq(pycs(installed), [], 'an installed suite started: no .pyc beside the code', what='installed: nothing beside the code')
+        cached = pycs(home)
+        c.ok(any('/tools/data_sync.cpython' in n for n in cached), cached[:3], 'the modules of the launcher are in the folder of the account', what='installed: cache in the account')
+        c.ok(all('/sog-suite/' in '/' + n and '/bytecode/' in n for n in cached), cached[:3], 'and all of it under the cache folder of the suite (sog-suite/…/bytecode), nowhere else in the account', what='installed: the cache folder')
+        c.ok(str(home) not in said and str(tmp) not in said, said[:200], 'the output never says where the bytecode goes', what='no path said')
+        before = pycs(home)
+        start(installed)
+        c.eq((pycs(installed), pycs(home)), ([], before), 'a second start adds nothing beside the code and re-uses the cache', what='second start')
+        flags = json.loads(subprocess.run([sys.executable, '-I', '-B', '-c', "import sys, json; sys.path.insert(0, 'tools'); import state_roots; state_roots.bytecode_home('.'); print(json.dumps(state_roots.child_flags()))"],
+                                          cwd=str(installed), capture_output=True, timeout=60, env=env).stdout.decode())
+        c.ok(len(flags) == 2 and flags[0] == '-X' and flags[1].startswith('pycache_prefix='), flags and flags[0], 'child_flags of an installed suite: -X pycache_prefix=<home> (a `-I` child does not read PYTHONPYCACHEPREFIX, but obeys -X)', what='child flags')
+        said += start(installed, ['-I', *flags, 'tools/build_world_weather.py', '--help'])
+        c.eq(pycs(installed), [], 'a `-I` child that imports the suite (the world weather build, with the flags of the launcher): still no .pyc beside the code', what='-I child: nothing beside the code')
+        c.ok(any('/tools/grib2_lite.cpython' in n for n in pycs(home)), pycs(home)[-3:], 'its module of the suite is compiled into the folder of the account', what='-I child: cache in the account')
+        for rel in ('tools/regen/weather.py', 'tools/regen/aircraft.py'):
+            body = (c.root / rel).read_text(encoding='utf-8')
+            c.ok(re.search(r"'-I',\s*\*state_roots[.]child_flags[(][)]", body) is not None, rel, f'{rel} launches its `-I` child with the flags of the bytecode rule', what=rel)
+        start(clone)
+        got = pycs(clone)
+        c.ok(any(n.startswith('tools/__pycache__/data_sync') for n in got), got[:4], 'a clone (no marker) keeps its __pycache__ beside the code, as before', what='clone unchanged')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+

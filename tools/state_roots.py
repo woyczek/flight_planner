@@ -258,10 +258,42 @@ def prepare(root):
     return keep(root)
 
 
-def gate(root):
-    """`prepare`, and when the state cannot be placed: the sentence (no path) on the error output and exit 1 (closed: never the ZIP form)."""
+def bytecode_home(root):
+    """Where the compiled code (`.pyc`) of the suite goes, ONE rule for every entry point (the launcher, the optional-libraries question the three start
+    scripts run first): the INSTALLED form writes it under `<cache>/bytecode` (private, in the cache folder of the account), never beside the code, which
+    must stay as the installer laid it (the folder of a package is read-only on Linux: without this no cache is kept and every start compiles again, and
+    on Windows the files would survive the removal). The ZIP form (a clone or an archive): nothing changes, `__pycache__` beside the code as before.
+    The entry point sets `sys.dont_write_bytecode` BEFORE it imports this module (so that the two first modules, which come before the home is known,
+    leave nothing behind) and calls this once, first: it gives the flag back (`-B` or PYTHONDONTWRITEBYTECODE stay obeyed) and points `sys.pycache_prefix` at
+    the home; the children (without -I) get it through PYTHONPYCACHEPREFIX. A state that cannot be placed: nothing is written at all (no exception, no
+    sentence: the gate of the launcher says it). The path is never printed or logged."""
+    quiet = bool(sys.flags.dont_write_bytecode)
     try:
-        return prepare(root)
+        if form(root) is not None:
+            home = ensure(os.path.join(cache(root), 'bytecode'))
+            sys.pycache_prefix = home
+            os.environ['PYTHONPYCACHEPREFIX'] = home
+        sys.dont_write_bytecode = quiet
+    except StateRefused:
+        sys.dont_write_bytecode = True
+
+
+def child_flags():
+    """The interpreter options that give a child Python the same bytecode rule as this process: `-X pycache_prefix=<home>` when `bytecode_home` set one,
+    else `-B` when this process writes none. A child started with `-I` does not read PYTHON* variables (PYTHONPYCACHEPREFIX would do nothing for it),
+    `-X` is NOT ignored by `-I`: every `-I` child that imports a module of the suite (the world weather, the aircraft database) puts it before the script.
+    Empty in the ZIP form (nothing changes). The path is a command-line argument of the child, never printed or logged."""
+    if sys.pycache_prefix:
+        return ['-X', 'pycache_prefix=' + sys.pycache_prefix]
+    return ['-B'] if sys.dont_write_bytecode else []
+
+
+def gate(root):
+    """`prepare` then `bytecode_home`, and when the state cannot be placed: the sentence (no path) on the error output and exit 1 (closed: never the ZIP form)."""
+    try:
+        kept = prepare(root)
     except StateRefused as refused:
         print(SAID.get(refused.code, SAID['io']), file=sys.stderr)
         sys.exit(1)
+    bytecode_home(root)
+    return kept

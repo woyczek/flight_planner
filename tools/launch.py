@@ -18,6 +18,8 @@ Arrêt : fermer la fenêtre, ou Ctrl+C.
 import atexit, argparse, base64, datetime, fnmatch, glob, hashlib, http.server, io, json, math, os, re, secrets, shutil, socket, subprocess, sys, tempfile, threading, time
 import http.client, http.cookies, ipaddress, posixpath, ssl, urllib.parse, urllib.request, webbrowser, zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+if __name__ == '__main__':
+    sys.dont_write_bytecode = True   # nothing beside the code until state_roots.gate says where the bytecode goes (an installed suite: the cache of the account)
 import python_floor  # Python 3.11 à 3.14, contrôlé AVANT les modules de la suite et les options : la phrase n'est jamais cachée (I79)
 if __name__ == '__main__':
     python_floor.check()   # trop ancien : la phrase et la sortie 1 ; plus récent que 3.14 : l'avertissement (pas d'OCR), la suite démarre

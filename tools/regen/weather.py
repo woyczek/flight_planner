@@ -23,6 +23,7 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 import regen_jobs  # noqa: E402  (le socle : inside, child_env)
+import state_roots  # noqa: E402  (le bytecode d'un enfant `-I` va où va celui du lanceur : child_flags)
 import weather_keep  # noqa: E402  (SOG-0525 (3) : la tenue à jour par le lanceur ; l'état s'en lit ici)
 import low_priority  # noqa: E402  (la priorité BASSE des sous-processus lourds, décidée en un seul endroit : SOG-0437)
 
@@ -255,7 +256,7 @@ def _run(job, args, ctx):
     t0 = time.time()
     work = tempfile.mkdtemp(prefix='.world-', dir=parent)
     out = os.path.join(work, 'world')
-    cmd = [sys.executable, '-I', ctx.get('script') or SCRIPT, out]           # ctx['script'] : crochet des essais (jamais posé par le lanceur), un faux outil
+    cmd = [sys.executable, '-I', *state_roots.child_flags(), ctx.get('script') or SCRIPT, out]           # ctx['script'] : crochet des essais (jamais posé par le lanceur), un faux outil
     if _read_index(dest):
         cmd += ['--keep', 'file:///' + dest.replace('\\', '/').lstrip('/') + '/']
     if keep_work:

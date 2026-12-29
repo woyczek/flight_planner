@@ -34,9 +34,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+if __name__ == '__main__':
+    sys.dont_write_bytecode = True   # nothing beside the code until state_roots.bytecode_home says where the bytecode goes (an installed suite: the cache of the account)
+import state_roots  # noqa: E402  (where the launcher's own folder is: beside the suite, or the user's when installed)
+if __name__ == '__main__':
+    state_roots.bytecode_home(os.path.dirname(HERE))
 import net_hosts  # noqa: E402  (les hôtes dits dans `origins` : la table fermée PYTHON_LIBS)
 import optional_libs  # noqa: E402
-import state_roots  # noqa: E402  (where the launcher's own folder is: beside the suite, or the user's when installed)
 import pdf_guard  # noqa: E402
 import python_floor  # noqa: E402  (les versions de Python du groupe OCR, I79)
 
