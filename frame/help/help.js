@@ -128,7 +128,7 @@
     title: ['Mettre à jour la suite', 'Update the suite', 'Die Suite aktualisieren', 'Actualizar la suite']
   }];
   /** Pages de docs/tutorial que #help?t=<id> ouvre sans être dans la liste (build_help.py vérifie leurs fichiers fr et en). */
-  const DOC_PAGES = ['installation', 'installation.mac-linux'];
+  const DOC_PAGES = ['installation', 'installation.mac-linux', 'update.mac-linux'];
   /** La page d'un tutoriel ou d'une page de docs/tutorial : { id, dir?, title? } ; null pour un id inconnu. */
   const pageOf = id => TUTORIALS.find(x => x.id === id) || (DOC_PAGES.includes(id) ? {
     id,

@@ -13,8 +13,8 @@
 (function() {
   'use strict';
   const CODES = ['cmd', 'command', 'sh', 'windows', 'deb', 'rpm', 'macos'],
-    INSTALLED = ['windows', 'deb', 'rpm', 'macos'],
-    KEY = 'sogFrame:relaunch';
+    INSTALLED = ['windows', 'deb', 'rpm', 'macos'];
+  const KEY = 'sogFrame:relaunch';
   const TX = {
     what: {
       cmd: ['lancer.cmd', 'lancer.cmd', 'lancer.cmd', 'lancer.cmd'],
