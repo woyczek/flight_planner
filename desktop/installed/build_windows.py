@@ -3,6 +3,7 @@
 archive in a folder of the pilot's own account, with one Start menu entry per line of layout.json.
 
     python desktop/installed/build_windows.py stage <archive.zip> <work>   # the tree the installer carries (any system)
+    python desktop/installed/build_windows.py stage-next <archive.zip> <work>   # the same tree under the number that follows: trial of the upgrade ONLY
     python desktop/installed/build_windows.py msi <work> <out>             # Windows: makecab and the Windows Installer of the system
     python desktop/installed/build_windows.py check <work> <package.msi>   # Windows: reads the built .msi again, unpacks it, compares
 
@@ -152,7 +153,25 @@ def product_version(version):
     return f'{major}.{minor}.{patch * 10000 + rank}'
 
 
-def stage(archive, work):
+def next_version(version):
+    """The version that follows this one, for the trial of the upgrade only: x.y.z-alpha.n gives x.y.z-alpha.(n+1),
+    and so for beta and rc; x.y.z itself, or a pre-release numbered 999, gives x.(y+1).0. Always a bigger number for
+    Windows; no version of the suite is given that number here."""
+    found = re.fullmatch(r'([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})(?:-(alpha|beta|rc)\.([0-9]{1,3}))?', version)
+    if not found:
+        fail(f'version {version!r} is not x.y.z or x.y.z-alpha.n, -beta.n, -rc.n')
+    if found.group(4) and int(found.group(5)) < 999:
+        following = f'{found.group(1)}.{found.group(2)}.{found.group(3)}-{found.group(4)}.{int(found.group(5)) + 1}'
+    else:
+        following = f'{found.group(1)}.{int(found.group(2)) + 1}.0'
+    if tuple(int(n) for n in product_version(following).split('.')) <= tuple(int(n) for n in product_version(version).split('.')):
+        fail(f'no version follows {version!r} in the three numbers of Windows')
+    return following
+
+
+def stage(archive, work, following=False):
+    """`following`: the SAME suite staged under the number that follows its own (stage-next), for the trial of the
+    upgrade and for nothing else: the package of it is named « trial-only- », and no version of the suite is that one."""
     lay = linux.layout()
     texts('windows')
     if os.path.lexists(work) and (not os.path.isdir(work) or os.listdir(work)):
@@ -160,6 +179,19 @@ def stage(archive, work):
     tree = os.path.join(work, 'tree')
     listed = unpack(archive, tree)
     facts, names = read_archive_facts(tree, listed, ('lancer.cmd',))
+    if following:
+        # the one file of the archive that says its version says the following one: the two packages of the trial
+        # differ by that file, so that the files of an upgraded suite are read as the ones of the second package
+        said, own = f'"{facts["version"]}-g{facts["commit"]}"'.encode('ascii'), os.path.join(tree, 'version.json')
+        facts = dict(facts, version=next_version(facts['version']), trial_of=facts['version'])
+        with open(own, 'rb') as f:
+            data = f.read()
+        if data.count(said) != 1:
+            fail('version.json of the archive does not say its version once')
+        data = data.replace(said, f'"{facts["version"]}-g{facts["commit"]}"'.encode('ascii'))
+        with open(own, 'wb') as f:
+            f.write(data)
+        listed['version.json'] = [len(data), hashlib.sha256(data).hexdigest(), listed['version.json'][2]]
     linux.check_names(lay, names)
     for entry in lay['entries']:
         if not all(SHORTCUT_ARG.fullmatch(a) for a in entry['args']):
@@ -179,11 +211,14 @@ def stage(archive, work):
     for base, dirs, files in os.walk(tree):
         for name in dirs + files:
             os.utime(os.path.join(base, name), (facts['epoch'], facts['epoch']))
-    # "publisher": the trial reads there the name Windows must show, it does not write it a second time
-    record = dict(facts, product_version=product_version(facts['version']), publisher=MANUFACTURER, carried=carried,
+    # "publisher": the trial reads there the name Windows must show, it does not write it a second time; "languages":
+    # the number Windows knows each language of the package by, the first one being the package without a transform
+    record = dict(facts, product_version=product_version(facts['version']), publisher=MANUFACTURER, languages=dict(LANGS), carried=carried,
                   bytes=sum(v[0] for v in listed.values()), longest=len(longest), files={rel: listed[rel] for rel in sorted(listed)})
     with open(os.path.join(work, 'stage.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(record, f, indent=1)
+    if following:
+        print(f'build_windows: FOR THE TRIAL OF THE UPGRADE ONLY: the suite {record["trial_of"]} staged under the number that follows it')
     print(f'build_windows: staged {carried} files of the archive ({record["bytes"]} bytes) and the marker, version {record["version"]} '
           f'(for Windows: {record["product_version"]}), commit {record["commit"]}, Python 3.{record["floor"]} to 3.{record["ceiling"]}, '
           f'longest path {record["longest"]} characters')
@@ -461,7 +496,8 @@ def powershell(mode, work, package):
 
 
 def package_name(lay, st):
-    return f'{lay["package"]}-{st["version"]}-windows.msi'
+    # « trial-only- »: the same suite under the number that follows its own (stage-next), which is no version of the suite
+    return f'{"trial-only-" if st.get("trial_of") else ""}{lay["package"]}-{st["version"]}-windows.msi'
 
 
 def msi(work, out):
@@ -571,14 +607,14 @@ def check(work, package):
 
 
 def main(argv):
-    if argv[:1] == ['stage'] and len(argv) == 3:
-        stage(argv[1], argv[2])
+    if argv[:1] in (['stage'], ['stage-next']) and len(argv) == 3:
+        stage(argv[1], argv[2], following=argv[0] == 'stage-next')
     elif argv[:1] == ['msi'] and len(argv) == 3:
         msi(argv[1], argv[2])
     elif argv[:1] == ['check'] and len(argv) == 3:
         check(argv[1], argv[2])
     else:
-        fail('usage: stage <archive.zip> <work> | msi <work> <out> | check <work> <package.msi>')
+        fail('usage: stage <archive.zip> <work> | stage-next <archive.zip> <work> | msi <work> <out> | check <work> <package.msi>')
 
 
 if __name__ == '__main__':
