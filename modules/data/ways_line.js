@@ -7,7 +7,7 @@
 //
 //   waysWords() → les mots de l'écran, dans la langue (ce que waysParts attend) ;
 //   waysHeader(sid, { h4, regime, regimeAttrs, rest, page, gestures, hand, pageUrl, access, note, open }) → l'EN-TÊTE de la source (`.d-srch`, ses enfants dans le même ordre : le nom, la ligne du régime, `rest`) :
-//     quand il y a des voies 2 à 4 à dessiner, un `<details class="d-wf">` dont le `<summary class="d-srch">` est l'en-tête lui-même (la ligne du régime porte le chevron) et dont le corps est le bloc des voies ;
+//     quand il y a des voies 2 à 4 à dessiner, le pli de la suite (`fold`, classe `d-wf`) dont le titre (`d-srch`) est l'en-tête lui-même (la ligne du régime porte le chevron) et dont le corps est le bloc des voies ;
 //     sinon le même en-tête en `<div class="d-srch">`, sans chevron. `h4` : le nom déjà en HTML ; `page` : la phrase existante de la page de l'éditeur (voie 2 : première ligne du corps ; sans pli, elle suit la ligne du régime) ; `hand` : le HTML des voies 3 et 4 que la famille de la source dessine déjà (leurs attributs `data-*` ne bougent pas), posé après la voie 2 ; `regime` : le TEXTE de la ligne du régime ('' : aucune) ; `regimeAttrs` : ses attributs (`data-regime-line`) ; `rest` : le HTML qui suit
 //     la ligne du régime (la mention personnelle, la ligne de la page). `open` : l'état du pli (celui de l'écran, retenu par wireFolds : clé `ways:<source>`).
 import {
