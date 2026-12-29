@@ -23760,7 +23760,7 @@ def k2931(c):
     c.ready('fuel')
     c.wait(1500)
     val = "(k) => { const i = document.querySelector(`[data-module=fuel] input[data-k=\"${k}\"]`); return i ? i.value : null }"
-    c.eq([c.js(val, 'taxiMin'), c.js(val, 'reserveMin')], ['10', '30'], 'no trigram: the settings of the device (the defaults)', what='before')
+    c.eq([c.js(val, 'taxiMin'), c.js(val, 'reserveMin')], ['10', ''], 'no trigram: the settings of the device (taxi 10; no reserve kept: the field is empty, the quote takes the default of its engine and sheet, 6ccf93bbeb)', what='before')
     c.js(put_id)
     c.until("(v) => { const i = document.querySelector('[data-module=fuel] input[data-k=\"taxiMin\"]'); return !!i && i.value === '25' }", timeout=12000,
             what='the settings of the pilot reach Fuel once the trigram is set (red before: read at the mount only)')
