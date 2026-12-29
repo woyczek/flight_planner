@@ -25878,7 +25878,7 @@ def k3071(c):
     c.eq(r['key'], [[True] * 5, [True] * 7, '', '', True, True], 'the key ignores the position, the time, the fuel, the wind and the mission, and moves with the departure, the arrival, an alternate, a point, the letter, the level and the usual aerodrome (which alone is a key)', what='key')
     run = r['run']
     c.eq([run['need'], run['take'], run['res']], [1, [[{'zone': 'fr', 'layer': 'spaces'}]], {'started': 1}], 'need decides once and take executes the needs it gave, once', what='need then take')
-    c.eq(run['flight'], {'dep': 'LFRS', 'rules': 'Y', 'band': 'high', 'example': False, 'keys': ['altn', 'arr', 'band', 'dep', 'example', 'route', 'rules']}, 'the flight of need carries the route and the letter, and no `home` without the setting, no `pelican`', what='flight of need')
+    c.eq(run['flight'], {'dep': 'LFRS', 'rules': 'Y', 'band': 'high', 'example': False, 'keys': ['altn', 'arr', 'band', 'date', 'dep', 'example', 'fl', 'route', 'rules']}, 'the flight of need carries the route and the letter, the level and the day, and no `home` without the setting, no `pelican`', what='flight of need')
     c.eq(r['none'], [[None] * 5, 0, 2], 'no need, no `take`, no aerodb, a throw, nothing at all: take is never called, nothing rejects', what='none')
     c.eq([r['homeRun'][0], r['homeRun'][1]['home'], r['homeRun'][2]], [1, 'LFXC', 1], 'the usual aerodrome alone asks `need` and `take` (the country in full) with no flight', what='home run')
     c.eq(r['watch'], ['y', 'I'], 'the watch calls once per CHANGE of the key: the position and the time do not, the letter does, the example never', what='watch')
@@ -25889,6 +25889,59 @@ def k3071(c):
     i = src.index('const needFeed')
     block = src[i: src.index('/** Vol démarré', i)] + c.js("fetch('/frame/lib/need_flight.js').then(r => r.text())")
     c.ok(not re.search(r'setTimeout|setInterval|MutationObserver|requestAnimationFrame', block) and 'needFeed(cur)' in src and 'identity.home' in src[i: src.index('/** Vol démarré', i)], block[:200], 'the frame feeds the watch at each read of the flight, with the usual aerodrome of the identity, and the wiring has no timer, no observer', what='wiring')
+    c.check_errors()
+
+
+@case('K3357', 'The flight of `need` carries the LEVEL (`fl`, hundreds of feet, an integer, from `level.ft` only: never the ceiling of the sheet) and the DAY (`date`, YYYY-MM-DD in UTC: the real departure, else the planned time, else today); the key of the watch moves with the day the pilot SAID, never with the fallback day: a flight with no time does not call again at midnight',
+      'K', designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="The ergonomist (beta 1, « RAD automatique »; AeroDB and Features agreed on ONE path: `need` returns a `fra-rad` line, `take` runs it): `need` gets neither the level nor the day of the flight, and the cycle of the RAD can change with the day (frame/lib/need_flight.js: `fl` from `level.ft` / 100, `date` from `refTime`, today as a fallback; the key has the day said, not the fallback). « on limite au maximum les impacts sur les serveurs upstream » (the user, 28 Dec 2026): midnight alone calls nothing.")
+def k3357(c):
+    c.open('settings')
+    r = c.js("""async () => {
+      const NF = await import('/frame/lib/need_flight.js'), W = await import('/frame/lib/need_watch.js'), out = {};
+      const base = { route: { dep: 'LFRS', arr: 'LFML', rules: 'I' } }, wait = ms => new Promise(r => setTimeout(r, ms));
+      const at = (Y, M, D, h = 12, m = 0) => Date.UTC(Y, M - 1, D, h, m);
+      const vol = (f, now) => NF.needFlightOf(f, { now: now ?? at(2026, 12, 29) });
+      // the level: hundreds of feet, an integer, from the level of the flight only
+      out.fl = [27000, 19500, 9000, 27500, '27000', 12345].map(ft => vol({ ...base, level: { ft } }).fl);
+      out.noFl = [vol(base), vol({ ...base, profile: { ceilingFt: 12000 } }), vol({ ...base, level: { ft: 0 } }), vol({ ...base, level: { ft: null } }), vol({ ...base, level: { ft: -5 } }), vol({ ...base, level: { ft: 'abc' } }), vol({ ...base, level: { ft: 30 } }), vol({ ...base, level: 27000 })]
+        .map(v => 'fl' in v);
+      out.flOnly = vol({ ...base, level: { ft: 27000 }, profile: { ceilingFt: 9000 } }).fl;
+      // the day: UTC, the real departure before the planned time, today without either
+      const day = f => vol(f).date;
+      out.date = [day({ ...base, planned_at: '2026-12-31T23:30:00Z' }), day({ ...base, planned_at: '2026-12-31T23:30:00-02:00' }), day({ ...base, planned_at: '2026-12-31T23:30:00Z', started: { at: '2027-01-01T00:10:00Z' } }),
+        day({ ...base, planned_at: 'x' }), day(base), day({ ...base, started: { at: 'x' }, planned_at: '2026-03-04T08:00:00Z' }), day({ ...base, planned_at: '+275760-09-13T00:00:00.000Z' })];
+      out.today = [vol(base, at(2026, 12, 29, 23, 59)).date, vol(base, at(2026, 12, 30, 0, 1)).date, NF.needFlightOf(null, { home: 'LFXC', now: at(2026, 12, 29) }).date];
+      // the key: the day SAID moves it, the time of day does not, the fallback day never
+      const f = { ...base, level: { ft: 27000 }, planned_at: '2026-12-30T08:00:00Z' }, k0 = NF.needKeyOf(f);
+      out.key = [NF.needKeyOf({ ...f, planned_at: '2026-12-30T17:45:00Z' }) === k0, NF.needKeyOf({ ...f, planned_at: '2026-12-31T08:00:00Z' }) !== k0, NF.needKeyOf({ ...f, planned_at: undefined }) !== k0,
+        NF.needKeyOf({ ...f, started: { at: '2026-12-30T09:10:00Z' } }) === k0, NF.needKeyOf({ ...f, started: { at: '2026-12-31T00:10:00Z' } }) !== k0];
+      const real = Date.now; let k1, k2, n1, n2;
+      try { Date.now = () => at(2026, 12, 29, 23, 59); k1 = NF.needKeyOf(base); n1 = NF.needFlightOf(base).date; Date.now = () => at(2026, 12, 30, 0, 1); k2 = NF.needKeyOf(base); n2 = NF.needFlightOf(base).date; } finally { Date.now = real; }
+      out.midnight = [k1 !== '' && k1 === k2, n1, n2];
+      // the watch: midnight calls nothing for a flight with no time; the day said calls once; the hour of the same day nothing
+      const calls = [], w = W.createNeedWatch({ keyOf: NF.needKeyOf, run: async v => { calls.push(NF.needFlightOf(v, { now: at(2026, 12, 29) }).date); } });
+      try { Date.now = () => at(2026, 12, 29, 23, 59); w.feed(base); await wait(20); Date.now = () => at(2026, 12, 30, 0, 1); w.feed({ ...base }); await wait(20); } finally { Date.now = real; }
+      out.watchMidnight = calls.slice();
+      w.feed({ ...base, planned_at: '2026-12-30T08:00:00Z' }); await wait(20); w.feed({ ...base, planned_at: '2026-12-30T21:00:00Z' }); await wait(20); w.feed({ ...base, planned_at: '2026-12-31T08:00:00Z' }); await wait(20);
+      out.watchDay = calls.slice();
+      // what `need` receives, and the failure key stays the pilot's entry
+      const log = [], aerodb = { reference: { need: async v => { log.push(v); return { ok: true, needs: [{ layer: 'fra-rad' }] }; }, take: async () => ({ started: [], skipped: [] }) } };
+      await NF.runNeed({ aerodb, flight: { ...base, level: { ft: 27000 }, planned_at: '2026-12-30T08:00:00Z' }, levelBand: ft => ft >= 19500 ? 'high' : 'low' });
+      out.need = log[0] && { fl: log[0].fl, date: log[0].date, band: log[0].band, rules: log[0].rules };
+      out.failKey = NF.failKeyOf({ ...f }) === NF.failKeyOf({ ...f, planned_at: '2027-01-02T08:00:00Z', level: { ft: 9000 } });
+      return out }""")
+    c.eq(r['fl'], [270, 195, 90, 275, 270, 123], 'fl: the level of the flight in hundreds of feet, an integer (a number written as text is read)', what='fl')
+    c.eq(r['noFl'], [False] * 8, 'no level, a zero, a null, a negative, a word, a level under fifty feet, a level that is not an object: no fl at all', what='no fl')
+    c.eq(r['flOnly'], 270, 'the level is the one the pilot chose: the ceiling of the sheet does not take its place', what='level not ceiling')
+    c.eq(r['date'], ['2026-12-31', '2027-01-01', '2027-01-01', '2026-12-29', '2026-12-29', '2026-03-04', '2026-12-29'], 'date: UTC; the real departure before the planned time; a bad time or none: today', what='date')
+    c.eq(r['today'], ['2026-12-29', '2026-12-30', '2026-12-29'], 'without a time the day is today by the clock, with or without a route', what='today')
+    c.eq(r['key'], [True] * 5, 'the key moves with the DAY the pilot said (planned or real) and not with the time of day; a flight whose time is cleared is another key', what='key')
+    c.eq(r['midnight'], [True, '2026-12-29', '2026-12-30'], 'the fallback day follows the clock but is NOT in the key: midnight alone does not change it', what='midnight key')
+    c.eq(r['watchMidnight'], ['2026-12-29'], 'a flight with no time: one call, midnight calls nothing', what='watch midnight')
+    c.eq(r['watchDay'], ['2026-12-29', '2026-12-30', '2026-12-31'], 'the day said calls again; the hour of the same day does not', what='watch day')
+    c.eq(r['need'], {'fl': 270, 'date': '2026-12-30', 'band': 'high', 'rules': 'I'}, '`need` receives the level, the day, the band and the letter of the flight', what='need receives')
+    c.eq(r['failKey'], True, 'the key of the failures stays what the pilot entered: neither the day nor the level', what='fail key')
     c.check_errors()
 
 
