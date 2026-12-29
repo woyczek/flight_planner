@@ -574,14 +574,27 @@ under it (`desktop/installed/windows_as_pilot.ps1`, which builds the environment
 Windows keeps for the machine and for the account, and the folders Windows gives it). The script itself stays the
 account of the machine: it makes the account, cuts the network and reads what the pilot got. At the end the
 programs of the account are stopped by its number and the account is taken away.
-`msiexec /i` without a question; what Windows registered (in the pilot's own list, not for the machine; what the
-Windows Installer answers to the pilot and to another account); the installed
+`msiexec /i` without a question; what Windows registered, judged on **what the Windows Installer holds** (the
+ergonomist's order, 29 Dec 2026): installed for the pilot (state 5), « installed for another account » for the
+account of the machine (state 2), the product not kept under the number of the machine (`S-1-5-18`), no
+`Assignment` other than 0 in the log of `msiexec`, and a line of the list of applications that carries the name
+and the version of the build and, when it is on the side of the machine, `WindowsInstaller = 1`; the installed
 files against the list of the build; the three entries and what they start. Then **every network adapter of the
 machine is switched off**, the tables of Windows are read (no adapter up, no address and no route out of the
 loopback: read, never tried; if anything is left, nothing is started), the help of the launcher is asked through
 `lancer.cmd`, and the suite is started once: it must answer on `127.0.0.1`, say the form `windows`, keep its state
 in the account's folder and write nothing in the installation folder. The adapters are switched on again in every
-case. Then `msiexec /x`: no file, no entry, no line in Windows' list may be left, and the state must stay.
+case.
+Before the removal, **a second standard account** (`sogneighbour`; the computer of a family) is made for that step
+only, under the same rules as the first (name and folder read absent first, member of Users only, a random
+password nobody reads, programs stopped by number, taken away even when the step fails). Under it: what the
+Windows Installer answers (2 is expected), what it reads of the line of the list of applications on the side of
+the machine (printed, not judged), and `msiexec /x`, which must end with 1605 and leave every installed file as
+it was, the suite still installed for the pilot.
+Then `msiexec /x` as the pilot: no file, no entry, no line in Windows' list (the pilot's or the machine's) may be
+left, and the state must stay.
+A green trial means « an installation of one account, proved by the Windows Installer and by a second account »;
+it does not mean that everything below is explained.
 
 **What it does not prove, and what waits.**
 
@@ -593,12 +606,18 @@ case. Then `msiexec /x`: no file, no entry, no line in Windows' list may be left
   Python of the machine wrote `__pycache__` there at the first start, which the trial reported as a fault on
   purpose. The launcher now sends them to the cache of the account (`sog-suite\Cache\bytecode`): run 52505828721
   reads the installation folder unchanged after the help and after the start. The trial keeps the check.
-- **Where Windows lists the suite is an open fault.** Under the standard account of the trial (Windows 11, run
-  52505828721) the Windows Installer holds the suite as installed for the pilot (state 5) and as « installed for
-  another account » for the account of the machine (state 2), which is an installation of one account. But the
-  line of the list of applications is written under `HKLM\Software\WOW6432Node\…\Uninstall`, not in the
-  pilot's own part of the registry. The trial stays red on it and prints what that key holds; no fix of the
-  package is written before the cause is named.
+- **Where Windows lists the suite: known, not explained.** Under the standard account of the trial (Windows 11,
+  runs 52505828721 and 52508348205) the Windows Installer holds an installation of one account, but the line of
+  the list of applications is written under `HKLM\Software\WOW6432Node\…\Uninstall` (with
+  `WindowsInstaller = 1`), not in the pilot's own part of the registry. The trial says it at every run under the
+  fixed words « known, not explained » and prints what the key holds. Two things are not known: **why** the line
+  is on the side of the machine, and **what « Installed apps » shows to another account** of the station (no
+  program of the trial reads that screen). Nothing is written about what another account sees, in a tutorial or
+  elsewhere, until it is read. No fix of the package is written.
+- **The folder the `.msi` was opened from can be read by every account of the station.** Windows Installer itself
+  writes it in that line (`InstallSource`); at a pilot's, that is his folder of downloads, the name of his account
+  included. A fact of Windows Installer, not of the package (which writes no registry value); no public property
+  of a package is known to us to leave it out. The tutorial has to say it.
 - **A shortcut is read by the account it belongs to.** Its target is kept as a file of the account's folder of
   local applications; read by another account, Windows answers with the path in that other account's folder. The
   trial therefore reads the three entries as the pilot.
