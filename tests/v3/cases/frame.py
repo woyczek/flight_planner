@@ -18649,6 +18649,8 @@ def a504(c):
     phone = c.width <= 760
     more = norm(tx('frame/lib/notes_more.js', 'more', lang))
     c.open('fuel')
+    # the side pane (the map, whose empty card carries a button under the header since 28 Dec 2026) is another case's: the pile goes round a control, and this one measures its own place
+    c.js("() => document.querySelectorAll('.f-pane').forEach(e => { e.hidden = true })")
     c.js("() => { for (let i = 1; i <= 11; i++) window.SogFrame.notify('Invented note ' + i, 'info', { key: 'inv' + i }) }")
     n = lambda: c.count('#fNotes .f-note')
     chip = lambda: c.js("(() => { const e = document.querySelector('#fNotes [data-more]'); return e ? [e.textContent, e.getAttribute('aria-label')] : null })()")
@@ -19893,7 +19895,9 @@ def a552(c):
 def a581(c):
     c.open('hello')
     c.until('!!window.SogFrame', timeout=20000, what='the frame')
-    c.js("() => document.querySelectorAll('.f-pane-close').forEach(e => { e.hidden = true })")   # the button « Fermer le volet » of the side pane sits where the pile would: a control of its own, hidden for the first step
+    # the side pane (hello proposes the map beside it on a wide screen) sits where the pile would: its close button, and since 28 Dec 2026 the empty card of the map (« Comment installer la suite »,
+    # the state of the base, under the header): controls of their own, which the pile rightly goes round. This case is about the controls IT places: the pane is hidden for the whole case
+    c.js("() => document.querySelectorAll('.f-pane').forEach(e => { e.hidden = true })")
     note = "() => { for (let i = 1; i <= 2; i++) window.SogFrame.notify('Invented note ' + i, 'info', { key: 'inv' + i }) }"
     probe = """(() => { const b = document.getElementById('fNotes').getBoundingClientRect(), h = document.querySelector('.f-head').getBoundingClientRect(),
       bs = [...document.querySelectorAll('[data-a581]')].map(e => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return t === e });
