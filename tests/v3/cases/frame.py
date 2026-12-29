@@ -26405,11 +26405,13 @@ def k3342(c):
     go('#keepmap', "!!document.querySelector('#fView > section.f-module[data-module=keepmap]')")
     c.js("() => { window.__B = document.querySelector('section[data-module=keepmap]'); window.__B.dataset.clicks = '5' }")
     go('#fuel', "!!document.querySelector('#fView > section.f-module[data-module=fuel]')")
+    c.wait(2500)   # Carburant is mounted to its end: a page still being mounted is not kept when it is left (nothing to suspend yet), and the bound would not be reached
     # the pages left so far: keepdemo, keepmap — all still kept (two is under both bounds)
     c.eq(c.js("() => [window.__A.dataset.kept, window.__B.dataset.kept, window.SogFrame.unsaved()]"), ['suspended', 'suspended', True], 'two pages kept: both suspended, the unsaved changes of the first still count', what='two kept')
     if wide:
         # with the pane of the page kept too (the pane of keepdemo beside Carburant, then Carburant left) there are four: the oldest goes
         go('#fuel?with=keepdemo', "!!document.querySelector('.f-pane [data-module=keepdemo]') && window.__dkMounts === 2")
+        c.wait(2500)   # the pane is mounted to its end too: a pane still being mounted is unmounted when the page is left, not kept (nothing would reach the bound)
         c.js("() => { window.__P = document.querySelector('.f-pane') }")
         c.eq(c.js("() => [window.__A.dataset.kept, window.__B.dataset.kept, window.SogFrame.unsaved()]"), ['suspended', 'suspended', True], 'the pane is a mount of its own: the kept pages are still two', what='pane mounted')
         go('#hello', "!!document.querySelector('#fView > section.f-module[data-module=hello]') && !document.querySelector('.f-pane')")
