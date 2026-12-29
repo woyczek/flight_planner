@@ -1126,25 +1126,18 @@ function vacLine(rows, ok) {
     } [w.verdict] || []),
     fam = w => (w.preferred ? [w.preferred, ...hands(w).filter(h => h !== w.preferred)] : hands(w)).map((h, i) => hand(w, h, i)).join(
       ' · ');
-  // the entries read on the VAC (Codex lot, entryDetails): the types, then the cote, entries apart by « · » — the hand of an entry is said only when the runway has
-  // two (the ergonomist, 29 Dec 2026: « 23 main droite : avion à moteur 1100 ft (1000) · ULM 800 ft (700) », never the hand twice)
-  const detailLine = w => (w.entryDetails || []).map(d => {
-    const hand = hands(w).length > 1 ? tt(d.hand === 'MG' ? TX.circuitRwMg : TX.circuitRwMd, {
-        r: ''
-      }).trim() : '',
-      category = d.aircraftBasis === 'none' ? tt(TX.entryAircraftUnread) : d.aircraftTypes.map(t => tt(({
-        glider: TX.traceGlider,
-        helicopter: TX.circuitRotary,
-        'powered-aircraft': TX.entryPowered,
-        ultralight: TX.entryUltralight,
-        towing: TX.entryTowing,
-        jet: TX.entryJet,
-        turboprop: TX.entryTurboprop,
-        all: TX.entryAll
-      })[t])).join(', '),
-      cote = foundCote(d);
-    return [hand, category, cote].filter(Boolean).join(' ');
-  }).filter((v, i, a) => a.indexOf(v) === i).join(' \u00b7 ');
+  // the entries read on the VAC (Codex lot, entryDetails): the types, then the cote, entries apart by « · » (« avion à moteur 1100 ft (1000) · ULM 800 ft (700) »)
+  const entriesOf = ds => ds.map(d => [d.aircraftBasis === 'none' ? tt(TX.entryAircraftUnread) : d.aircraftTypes.map(t => tt(({
+      glider: TX.traceGlider,
+      helicopter: TX.circuitRotary,
+      'powered-aircraft': TX.entryPowered,
+      ultralight: TX.entryUltralight,
+      towing: TX.entryTowing,
+      jet: TX.entryJet,
+      turboprop: TX.entryTurboprop,
+      all: TX.entryAll
+    })[t])).join(', '), foundCote(d)].filter(Boolean).join(' ')).filter((v, i, a) => a.indexOf(v) === i).join(' \u00b7 '),
+    order = w => w.preferred ? [w.preferred, ...hands(w).filter(h => h !== w.preferred)] : hands(w);
   const baseLine = w => Array.isArray(w.rotary) && w.rotary.length && hands(w).length ? fam(w) : tt(w.verdict === 'mg' ? TX.circuitRwMg : w
     .verdict === 'md' ? TX.circuitRwMd : w.verdict === 'unread' ? TX
     .circuitRwUnread : w.preferred === 'MG' ?
@@ -1161,14 +1154,23 @@ function vacLine(rows, ok) {
     });
     return `<p class="mp-vfr-circ" data-circuit="vac">${esc(check ? `${line}.${check}` : line)}</p>`;
   }
-  const lines = rows.map(w => {
-    const base = baseLine(w),
-      detail = detailLine(w);
-    return detail ? tt(TX.circuitRwEntries, {
-      r: base,
-      e: detail
-    }) : base;
-  });
+  // the lines of a runway (the ergonomist, 29 Dec 2026): the hand said ONCE — one hand, « 23 main droite : avion à moteur 1100 ft (1000) · ULM 800 ft (700) »; two hands,
+  // ONE line per hand, the same grammar (« 23 main gauche : planeur 1500 ft (1400) », then « 23 main droite : avion à moteur 1100 ft (1000) », the preferred hand first;
+  // a hand without entries says its hand only); an entry whose hand is not one of the runway's on « 23 : … » (vacCircuitsSanitize keeps none today: the guard of the form)
+  const entryLine = (r, ds) => tt(TX.circuitRwEntries, {
+      r,
+      e: entriesOf(ds)
+    }),
+    rwLines = w => {
+      const ds = w.entryDetails || [],
+        hs = order(w),
+        stray = ds.filter(d => !hs.includes(d.hand));
+      if (!ds.length) return [baseLine(w)];
+      const own = hs.length === 1 ? [ds.some(d => d.hand === hs[0]) ? entryLine(baseLine(w), ds.filter(d => d.hand === hs[0])) : baseLine(
+        w)] : hs.map(h => ds.some(d => d.hand === h) ? entryLine(hand(w, h, 0), ds.filter(d => d.hand === h)) : hand(w, h, 0));
+      return stray.length ? [...own, entryLine(w.runway, stray)] : own;
+    },
+    lines = rows.flatMap(rwLines);
   if (check) lines.push(`${lines.pop()}.${check}`);
   return `<p class="mp-vfr-circ" data-circuit="vac"><span class="mp-vfr-cl">${esc(tt(ok ? TX.circuitVacHeadOk : TX.circuitVacHead))}</span>\n${lines.map(l =>
     `<span class="mp-vfr-cl">${esc(l)}</span>`).join('\n')}</p>`;

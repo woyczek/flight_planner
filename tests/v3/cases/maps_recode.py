@@ -26788,7 +26788,7 @@ _K3329_VAC_LINES = r"""() => [...document.querySelectorAll('.mp-vfr-circ[data-ci
 
 
 @case('K3329', 'The line of the circuit with the entries of the VAC read: ONE line per runway under « Tour de piste (lecture en cours, à vérifier sur la VAC) », the hand once '
-      '(« 23 main droite : avion à moteur 1100 ft (1000) · ULM 800 ft (700) »), each entry saying its hand only on a runway with two; an entry with a cote means the cote is '
+      '(« 23 main droite : avion à moteur 1100 ft (1000) · ULM 800 ft (700) »), one line per hand on a runway with two; an entry with a cote means the cote is '
       'read — no « Altitude du tour de piste non lue » under it; entries without any cote still give it', 'D', tags=('maps',), designs=('standard',), night=False, screens=True,
       langs4=False,
       rule='The ergonomist, 29 Dec 2026 (captures of the invented LFXC, VAC and VACH read together): « 23 main droite (main droite · avion à moteur · 1100 ft (1000) / …) » '
@@ -26821,12 +26821,24 @@ def k3329(c):
         c.js("() => { const e = document.querySelector('.mp-vfr-circ[data-circuit=vac]'); e?.scrollIntoView({ block: 'center' }); document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
         c.wait(400)
         c.shot(f'K3329_mixed_{c.width}.png')
-    # 2. two hands on one runway: each entry says its hand
+    # 2. two hands on one runway: ONE line per hand, the same grammar, the hand never said twice on a line (the ergonomist, 29 Dec 2026); the preferred hand first;
+    # a hand without entries says its hand only
     _d418(c, {'code': 'LFXC', 'runways': ['05', '23'], 'chosen': None, 'compiled': None, 'vac': _k3329_vac(
         ('23', 'two-hands', ['MG', 'MD'], [('MG', ['glider'], 'trace', 1500, 1400), ('MD', ['powered-aircraft'], 'trace', 1100, 1000)]))})
-    c.eq(c.js(_K3329_VAC_LINES), ['Tour de piste (lecture en cours, à vérifier sur la VAC)',
-                                  '23 main gauche et main droite : main gauche planeur 1500 ft (1400) · main droite avion à moteur 1100 ft (1000)'],
-         'two hands: each entry says its hand', what='lines of the VAC read')
+    c.eq(c.js(_K3329_VAC_LINES), ['Tour de piste (lecture en cours, à vérifier sur la VAC)', '23 main gauche : planeur 1500 ft (1400)',
+                                  '23 main droite : avion à moteur 1100 ft (1000)'], 'two hands: one line per hand', what='lines of the VAC read')
+    v = _k3329_vac(('05', 'two-hands', ['MG', 'MD'], [('MG', ['glider'], 'trace', 1500, 1400)]))
+    v['runways'][0]['preferred'] = 'MD'
+    _d418(c, {'code': 'LFXC', 'runways': ['05', '23'], 'chosen': None, 'compiled': None, 'vac': v})
+    c.eq(c.js(_K3329_VAC_LINES), ['Tour de piste (lecture en cours, à vérifier sur la VAC)', '05 main droite', '05 main gauche : planeur 1500 ft (1400)'],
+         'two hands, MD preferred, entries on MG only: the preferred hand first, the hand without entries says its hand only', what='lines of the VAC read')
+    # 2b. a row on a hand that is not one of the runway's is left out by vacCircuitsSanitize: never said under another hand (the « 23 : … » line is the guard of the form)
+    v = _k3329_vac(('23', 'md', ['MD'], [('MD', ['powered-aircraft'], 'trace', 1100, 1000)]))
+    v['rows'].append({'runway': '23', 'hand': 'MG', 'page': 1, 'family': 'fixed', 'details': [{'aircraftTypes': ['glider'], 'aircraftBasis': 'trace', 'altitudeFt': 1500,
+                                                                                               'heightFt': 1400}]})
+    _d418(c, {'code': 'LFXC', 'runways': ['05', '23'], 'chosen': None, 'compiled': None, 'vac': v})
+    c.eq(c.js(_K3329_VAC_LINES), ['Tour de piste (lecture en cours, à vérifier sur la VAC)', '23 main droite : avion à moteur 1100 ft (1000)'],
+         'an entry on a hand the runway does not have: left out', what='lines of the VAC read')
     # 3. entries without any cote: the cote is not read, the sentence stays
     lines, _ = _d418(c, {'code': 'LFXC', 'runways': ['05', '23'], 'chosen': None, 'compiled': None, 'vac': _k3329_vac(
         ('23', 'md', ['MD'], [('MD', ['powered-aircraft'], 'trace', None, None)]))})
