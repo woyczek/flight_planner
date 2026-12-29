@@ -1947,7 +1947,7 @@
       liveTrail = trailFrom(await own.get(TRAIL_DOC));
     });
     liveWatch(), window.FrameAtcWatch?.start(window.SogFrame); // le veilleur des contrôleurs en ligne (atc_watch.js, SOG-0381)
-    layout = (await own.get('device/layout.json'))?.panes || {};
+    sidePane.layout = (await own.get('device/layout.json'))?.panes || {};
     renderMenu();
     configured = await chooseTransport();
     FD.configure({
@@ -3911,9 +3911,9 @@
     // le panneau « Comment s'en servir » rendu à nouveau si le pilote l'a remis depuis (le lien du chapitre d'aide) : rien de plus s'il est là
     moduleHelp(entry, c.meta, c.el, view, true);
     scrollTo(0, k.scroll);
-    paintPaneButton(entry);
-    const want = paneWanted(entry, h.query);
-    if (want && want !== entry.id && current?.id === entry.id) openPane(entry, want);
+    sidePane.paintButton(entry);
+    const want = sidePane.wanted(entry, h.query);
+    if (want && want !== entry.id && current?.id === entry.id) sidePane.open(entry, want);
     return true;
   }
   const MOUNT_SETTLE_MS =
@@ -3972,7 +3972,7 @@
       leaving0 = current,
       keepIt = !!(leaving0?.keep && leaving0.ready && !leaving0.life.signal.aborted && isModule(id) && id !== leaving0.id);
     // la page et ce que le cadre lui a ajouté (aide, carte d'accueil, couche d'un module fixe) ; jamais le volet : il est suspendu ou démonté par closePane
-    const keepNodes = keepIt ? [...$('fView').childNodes].filter(n => n !== pane?.el) : null;
+    const keepNodes = keepIt ? [...$('fView').childNodes].filter(n => n !== sidePane.pane?.el) : null;
     if (!keepIt) {
       current?.life?.abort();
       if (current?.mod?.unmount) try {
@@ -3983,7 +3983,7 @@
     }
     current = null;
     for (const k in helpAnchors) delete helpAnchors[k]; // l'ancre du module démonté ne vaut plus
-    closePane(true);
+    sidePane.close(true);
     // retour : ce module est-il ouvert par passage d'un autre ? (avant de noter l'écran courant)
     origin = originOf(id, h.query);
     paintBack();
@@ -3993,7 +3993,7 @@
     if (keepIt) keptPages.suspend(leaving0, keepNodes, leaving0.id, scrollAt);
     menuView = String(h.query?.view || '');
     renderMenu(id, id);
-    paintPaneButton(null);
+    sidePane.paintButton(null);
     if (DOCS.includes(id) || ROUTES[id]) paintFixed(''); // un écran du cadre défile comme une page
     if (DOCS.includes(id)) return showDoc(id, view, h.query);
     if (ROUTES[id]) return ROUTES[id](view);
@@ -4051,9 +4051,9 @@
       mine.ready = true; // monté jusqu'au bout : seule une page entière est gardée
       moduleHelp(entry, meta, el, view);
       // vue double : volet demandé par l'adresse (#fuel?with=maps) ou gardé pour ce module (device/layout.json)
-      paintPaneButton(entry);
-      const want = paneWanted(entry, h.query);
-      if (want && want !== entry.id && current?.id === entry.id) openPane(entry, want);
+      sidePane.paintButton(entry);
+      const want = sidePane.wanted(entry, h.query);
+      if (want && want !== entry.id && current?.id === entry.id) sidePane.open(entry, want);
     } catch (e) {
       if (tok !== navSeq) return console.error(e); // erreur d'un montage abandonné : la vue n'est plus la sienne
       paintFixed('');
@@ -4068,176 +4068,34 @@
   const wide = matchMedia('(min-width: 980px)'),
     // à partir de 1200 px, un module qui propose un volet l'ouvre de lui-même tant que l'utilisateur n'a rien choisi
     wideAuto = matchMedia('(min-width: 1200px)');
-  /** Volet voulu pour un module : l'adresse (?with=), sinon le choix gardé (y compris « fermé »), sinon son volet
-   *  proposé sur un écran d'au moins 1200 px. */
-  const paneWanted = (entry, query = {}) => isModule(query.with) && query.with !== entry.id ? query.with : entry.id in layout ?
-    layout[entry.id] : entry.pane && wideAuto.matches ? entry.pane : '';
-  let pane = null, // { id, mod, el }
-    layout = {};
-  /** Ferme le volet ; son module n'est démonté que s'il est arrivé (une navigation pendant son import le trouve à null :
-   *  openPane voit alors le volet fermé et ne le monte pas). */
-  function closePane(keep = false) {
-    if (!pane) return;
-    // SOG-0874 : un volet dont le module est gardé (meta.keepAlive) est suspendu, pas démonté, quand on le quitte en changeant de page ; fermé au geste (×, bascule) il est démonté pour de bon
-    if (keep && pane.keep && pane.ready && !pane.life.signal.aborted) {
-      const p = pane;
-      pane = null;
-      p.el.remove();
-      $('fView').classList.remove('f-split');
-      keptPages.suspend(p, [p.el], `${p.id}#pane`);
-      layoutChanged();
-      return;
-    }
-    unsavedBy.delete(`${pane.id}#pane`);
-    pane.life?.abort();
-    try {
-      pane.mod?.unmount?.();
-    } catch (e) {
-      console.error(e);
-    }
-    dropOverlays(pane.el);
-    pane.el.remove();
-    pane = null;
-    $('fView').classList.remove('f-split');
-    layoutChanged();
-  }
-  /** Vue double changée (volet ouvert ou fermé) : événement « frame-layout » { main, pane } (ctx.layout le suit). */
-  const layoutChanged = () => window.dispatchEvent(new CustomEvent('frame-layout', {
-    detail: {
-      main: current?.id || null,
-      pane: pane?.id || null
-    }
-  }));
-  /** Module monté à côté de id dans la vue double (le volet pour le module courant, et l'inverse), sinon null. */
-  const besideOf = id => !pane || !current ? null : id === current.id ? pane.id : id === pane.id ? current.id : null;
-  /** Monte le module paneId à côté du module courant (seulement sur grand écran). */
-  async function openPane(entry, paneId) {
-    const p = APP.modules.find(m => m.id === paneId);
-    if (!p || !wide.matches || pane?.id === paneId) return;
-    closePane(true);
-    const kk = keptPages.get(`${paneId}#pane`);
-    if (kk) { // le volet de ce module est gardé : il revient sans remontage
-      keptPages.delete(`${paneId}#pane`);
-      if (kk.sig === mountSig()) {
-        const q = kk.c;
-        pane = q;
-        $('fView').classList.add('f-split');
-        $('fView').append(q.el);
-        layoutChanged();
-        const changed = keptPages.release(q);
-        try {
-          await q.mod.resume?.(ctxFor(p, q.meta, Object.freeze({
-            pane: '1'
-          }), q.sec, true, q.life.signal, q.ctx?.overlay), {
-            query: Object.freeze({
-              pane: '1'
-            }),
-            changed,
-            away: Date.now() - kk.at
-          });
-          paintPaneButton(entry);
-          return;
-        } catch (e) {
-          console.error(e);
-          closePane(); // la reprise a échoué : le volet est démonté, le montage ordinaire suit
-        }
-      } else {
-        keptPages.set(`${paneId}#pane`, kk);
-        keptPages.drop(`${paneId}#pane`);
-      }
-    }
-    const el = document.createElement('aside'),
-      sec = document.createElement('section');
-    el.className = 'f-pane';
-    sec.className = 'f-module';
-    sec.dataset.module = p.id;
-    sec.dataset.landmark = p.id;
-    // « × » : ferme le volet comme la bascule (choix gardé)
-    const bar = document.createElement('div'),
-      x = document.createElement('button');
-    bar.className = 'f-pane-bar';
-    x.type = 'button';
-    x.className = 'f-pane-close';
-    x.innerHTML = Icons?.svg('x') || '×';
-    x.title = t(T.paneClose, {
-      m: t(p.label)
-    });
-    x.setAttribute('aria-label', x.title);
-    x.onclick = () => togglePane();
-    bar.append(x);
-    el.append(bar, sec);
-    pane = {
-      id: p.id,
-      mod: null,
-      el,
-      sec,
-      life: new AbortController(),
-      ready: false,
-      keep: false
-    };
-    const mine = pane;
-    $('fView').classList.add('f-split');
-    $('fView').append(el);
-    layoutChanged();
-    try {
-      const mod = await importModule(p.id);
-      if (pane?.el !== el) return; // fermé entre-temps
-      pane.mod = mod;
-      if (mod.meta?.fixed === true) sec.dataset.fixed = ''; // module de vue fixe : le cadre lui donne la hauteur du volet (--f-pane-h)
-      mine.meta = mod.meta || {};
-      mine.keep = mine.meta.keepAlive === true && typeof mod.suspend === 'function' && typeof mod.resume === 'function';
-      mine.ctx = ctxFor(p, mine.meta, Object.freeze({
-        pane: '1'
-      }), sec, true, mine.life.signal);
-      await mod.mount(sec, mine.ctx);
-      mine.ready = true;
-    } catch (e) {
-      notify(t(T.loadErr, {
-        m: p.id,
-        e: e.message || e
-      }), 'err');
-      closePane();
-    }
-    paintPaneButton(entry);
-  }
-  /** Bouton d'en-tête du volet : visible sur grand écran pour un module qui propose un volet (ou en a un d'ouvert). */
-  function paintPaneButton(entry) {
-    const b = $('fPane'),
-      id = pane?.id || entry?.pane || '',
-      p = APP.modules.find(m => m.id === id),
-      // seulement pour un module : jamais sur un écran du cadre (réglages, aide, feuille de route, conflits)
-      show = !!(entry && p && wide.matches && !over);
-    if (b.hidden === show) b.hidden = !show;
-    if (!show) return;
-    const on = !!pane,
-      html = `${Icons?.svg(p.icon) || ''}<span>${esc(t(p.label))}</span>`,
-      title = t(on ? T.paneClose : T.paneOpen, {
-        m: t(p.label)
-      });
-    if (b.innerHTML !== html) b.innerHTML = html;
-    if (b.title !== title) b.title = title;
-    if (b.getAttribute('aria-pressed') !== String(on)) b.setAttribute('aria-pressed', String(on));
-  }
-  /** Ouvre ou ferme le volet du module courant ; l'état est gardé pour ce module, l'adresse suit (sans remonter). */
-  async function togglePane() {
-    const entry = APP.modules.find(m => m.id === current?.id);
-    if (!entry || over) return;
-    const id = pane ? '' : entry.pane || pane?.id || '';
-    if (pane) closePane();
-    else if (id) await openPane(entry, id);
-    paintPaneButton(entry);
-    layout = {
-      ...layout,
-      [entry.id]: pane?.id || ''
-    };
-    await own.put('device/layout.json', {
-      panes: layout,
-      updated_at: new Date().toISOString()
-    });
-    const hash = `#${entry.id}${pane ? `?with=${pane.id}` : ''}`;
-    if (location.hash !== hash) history.replaceState(history.state, '', hash);
-    if (lastScreen?.id === entry.id) lastScreen.hash = location.hash;
-  }
+  // frame/lib/side_pane.js : le volet ouvert, la disposition gardée ; ce que le cadre lui donne se lit ici
+  const sidePane = new FrameSidePane({
+    $,
+    t,
+    T,
+    esc,
+    icons: () => Icons,
+    notify,
+    APP,
+    isModule: id => isModule(id), // déclarée plus bas
+    wide,
+    wideAuto,
+    current: () => current,
+    over: () => over,
+    ctxFor,
+    importModule,
+    mountSig: () => mountSig(),
+    kept: keptPages,
+    forget: key => unsavedBy.delete(key),
+    dropOverlays,
+    own,
+    toggle: () => togglePane()
+  });
+  /** Ouvre ou ferme le volet du module courant (le bouton, la croix) ; la navigation retient la nouvelle adresse du module. */
+  const togglePane = async () => {
+    const id = await sidePane.toggle();
+    if (id && lastScreen?.id === id) lastScreen.hash = location.hash;
+  };
 
   // ---------------------------------------------------------------- écrans du cadre par-dessus un module
   // aide, feuille de route, réglages, conflits : ouverts depuis un module, ils se montrent dans la zone du module sans
@@ -4276,7 +4134,7 @@
     paintFixed(''); // un écran du cadre défile comme une page, même sur un module fixe (masqué, toujours monté)
     paintBack();
     paintToggles();
-    paintPaneButton(null);
+    sidePane.paintButton(null);
     scrollTo(0, 0);
     if (DOCS.includes(id)) return showDoc(id, scr, h.query);
     return ROUTES[id]?.(scr);
@@ -4291,7 +4149,7 @@
     view.classList.remove('f-over');
     paintBack();
     paintToggles();
-    paintPaneButton(APP.modules.find(m => m.id === current?.id) || null);
+    sidePane.paintButton(APP.modules.find(m => m.id === current?.id) || null);
     if (!restore) return;
     paintModule(current?.id);
     if (o.sig !== mountSig()) return route(); // réglages changés : le module est remonté avec eux
@@ -4611,7 +4469,7 @@
       },
       get layout() {
         return Object.freeze({
-          with: besideOf(entry.id)
+          with: sidePane.beside(entry.id)
         });
       },
       help: Object.freeze({
@@ -5233,7 +5091,7 @@
     }
     const every = window.FrameFeeds.rhythm({
       visible: document.visibilityState !== 'hidden',
-      map: current?.id === 'maps' || pane?.id === 'maps',
+      map: current?.id === 'maps' || sidePane.pane?.id === 'maps',
       launcher: !!launcherHere,
       started: flying(lastFlight) // les 24 h : jugées à chaque tour (aucune minuterie de plus)
     }).every;
@@ -5625,12 +5483,12 @@
     // écran devenu étroit : volet démonté (son état reste gardé) ; redevenu large : rouvert s'il l'était
     const onWidth = () => {
       const entry = APP.modules.find(m => m.id === current?.id);
-      if (!wide.matches) closePane();
-      else if (entry && !pane) {
-        const want = paneWanted(entry);
-        if (want && want !== entry.id) openPane(entry, want);
+      if (!wide.matches) sidePane.close();
+      else if (entry && !sidePane.pane) {
+        const want = sidePane.wanted(entry);
+        if (want && want !== entry.id) sidePane.open(entry, want);
       }
-      paintPaneButton(entry || null);
+      sidePane.paintButton(entry || null);
     };
     wide.addEventListener('change', onWidth);
     wideAuto.addEventListener('change', onWidth);
