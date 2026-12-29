@@ -26,7 +26,7 @@ import {
 import {
   fold,
   wireFolds
-} from '../../frame/lib/fold.js'; // le pli <details> de la suite (SOG-0468) : le repli « Filtres »
+} from '../../frame/lib/fold.js'; // le pli commun de la suite (SOG-0468) : le repli « Filtres »
 import {
   V2_STATUS,
   V2_STATUS_TX,
