@@ -3332,6 +3332,28 @@ def f109(c):
     c.ok(norm(tx('modules/fuel/module.js', 'rNeedLauncher', c.lang)) in norm(c.text(f'{FUEL} [data-rengnone]')), c.text(f'{FUEL} [data-rengnone]'), 'said in words')
 
 
+# What the eye sees of the two buttons of the route engine and of the line under them (not their attribute: `.f-row` is display:flex, which beat [hidden]).
+_K3321_SEEN = f"""() => {{ const r = document.querySelector('{FUEL} [data-reng]'), n = document.querySelector('{FUEL} [data-rengnone]'), on = e => !!e && getComputedStyle(e).display !== 'none' && !!e.offsetParent;
+  return {{ buttons: on(r), line: on(n) ? n.textContent.trim() : '' }} }}"""
+
+
+@case('K3321', 'The step Route, the route engine of the launcher: with it, « Calculer A → B » and « Contrôler » are SEEN and the line « Le calcul d’itinéraire demande le '
+      'lanceur du poste. » is not; without it, the line is seen and the two buttons are NOT (they were drawn under the line, shown off, the line read as their cause)', 'F',
+      tags=('fuel',), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The ergonomist (29 Dec 2026): the line is the cause of buttons that cannot work, seen only when the launcher lacks the engine. SOG-0080: without the engine, no '
+      'buttons. Red before: without the engine the buttons stayed on screen, [hidden] beaten by .f-row (display:flex)')
+def k3321(c):
+    st = _route_launcher(c, ['route/compute'])
+    open_proc(c)
+    c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]')", timeout=10000, what='the launcher has the engine')
+    c.eq(c.js(_K3321_SEEN), {'buttons': True, 'line': ''}, 'with the engine: the two buttons seen, no line', what='with the engine')
+    st['verbs'] = []
+    open_proc(c)
+    c.until(f"!!document.querySelector('{FUEL} [data-rengnone]:not([hidden])')", timeout=8000, what='the launcher without the engine')
+    c.eq(c.js(_K3321_SEEN), {'buttons': False, 'line': 'Le calcul d’itinéraire demande le lanceur du poste.'}, 'without the engine: the line seen, the two buttons NOT seen',
+         what='without the engine')
+    c.check_errors()
+
 @case('F111', 'Step Flight: « ⇄ » between departure and arrival swaps them, the names follow, the old route, procedures and OFP are cleared',
       'F', tags=('fuel', 'aerodb', 'layout'), designs=('standard',), screens=False, langs4=True,
       rule='SOG-0127 (user, from RouteSim: « intéressante »): one button between the two fields; both ends change, so a new pair '
