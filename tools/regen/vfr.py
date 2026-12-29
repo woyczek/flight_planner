@@ -281,6 +281,12 @@ def file_stamp(data, cycle, icao):
     return (vfr_core.PARSER_VERSION,tuple(sorted(pairs))) if pairs else None
 
 
+def _originals_changed(old,stamp):
+    """Whether a terrain already built at the cycle has a NEW original: a PDF that changed or a VACH that came (the hashes of its stamp differ). A terrain without a stamp (written before the stamps) or read by another version of the reader is NOT an arrival: a card already read stays as it is and is read again only when it is opened or by « Construire » (the ergonomist, 29 Dec 2026: no reading of the whole cache in the background)."""
+    if not isinstance(old,list) or len(old)!=2 or not isinstance(old[1],list):return False
+    return old[1]!=[list(pair)for pair in stamp[1]]
+
+
 def arrivals(data, cycle, skip=None, limit=ARRIVALS_MAX):
     """VAC and VACH arrivals; a new original invalidates a same-cycle compilation."""
     skip=skip or {}
@@ -294,7 +300,7 @@ def arrivals(data, cycle, skip=None, limit=ARRIVALS_MAX):
         stamp=file_stamp(data,cycle,code)
         if stamp is None or skip.get((cycle,code))==stamp:continue
         old=built.get(code,{})
-        if old.get('cycle')==cycle and old.get('inputStamp')==[stamp[0],[list(pair)for pair in stamp[1]]]:continue
+        if old.get('cycle')==cycle and not _originals_changed(old.get('inputStamp'),stamp):continue
         out.append(code)
         if len(out)>=limit:break
     return out

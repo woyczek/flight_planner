@@ -9576,3 +9576,39 @@ def k3082(c):
         c.ok(host in r['zones'][z]['hosts'], str(r['zones'][z]['hosts']), f'{z}: base/hosts names {host} when the licensed source is ticked')
         r0 = fn(None, {'zones': [z], 'personal': [], 'ead': False}, {'secrets': None})
         c.ok(host not in r0['zones'][z]['hosts'], str(r0['zones'][z]['hosts']), f'{z}: and does not name it without the tick (it is not contacted)')
+
+
+@case('K3407', "A card already read stays as it is (the ergonomist, 29 Dec 2026, K1907): a terrain already built at the cycle WITHOUT a stamp of its originals, or read by another version of the reader, is NOT an arrival; only a PDF that changed or a VACH that came (the hashes of its stamp differ), or a terrain not built at the cycle, arrives: a cache of 40 cards read, the reader changed, ONE card opened = ONE reading queued",
+      'K', static=True, tags=('launcher',),
+      rule="the ergonomist, 29 Dec 2026: no reading of the whole cache in the background; the whole reading starts only on « Construire » or « Lire les cartes »; the change of `arrivals` of the user (766f073686) is kept, the correction is above it")
+def k3407(c):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        J, V, jobs, clk, runs, data, cycle = _vfr_world(td)
+        codes = [f'LFC{x}' for x in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'] + [f'LFD{x}' for x in 'ABCDEFGHIJKLMN']      # 40 cards
+        _put_cards(V, data, cycle, [f'AD-2.{k}.pdf' for k in codes])
+        for i, k in enumerate(codes):
+            st = V.file_stamp(str(data), cycle, k)
+            doc = {'ad': k, 'source': {'cycle': cycle}}
+            if i % 3 == 1:      # written by a reader of an OLDER version: the same originals, another parser stamp
+                doc['inputStamp'] = ['an older reader', [list(x) for x in st[1]]]
+            elif i % 3 == 2:      # written by the reader of today, the same originals
+                doc['inputStamp'] = [st[0], [list(x) for x in st[1]]]
+            (data / 'sia' / 'vfr' / f'{k}.json').write_text(json.dumps(doc), encoding='utf-8')      # i % 3 == 0: written before the stamps (no `inputStamp`)
+        c.eq(V.arrivals(str(data), cycle), [], 'a cache of 40 cards read (no stamp, another reader, the same reader): none arrives', what='all read')
+        _read_ended(jobs)
+        c.eq(jobs.queue, [], 'the end of a chart reading queues nothing: the whole cache is not read again in the background', what='queue')
+        # ONE card is opened: its PDF is new (the one with a stamp of the reader of today, and one without a stamp)
+        (Path(V.cache_dir(str(data), cycle)) / 'AD-2.LFCC.pdf').write_bytes(b'%PDF-1.4 a new copy of the chart')      # LFCC: i = 2, a stamp of today
+        c.eq(V.arrivals(str(data), cycle), ['LFCC'], 'ONE card changed (its stamp says the originals differ): ONE arrival', what='one')
+        (Path(V.cache_dir(str(data), cycle)) / 'AD-2.LFCB.pdf').write_bytes(b'%PDF-1.4 a new copy of the chart')      # LFCB: i = 1, another reader: the same rule, by the hashes
+        c.eq(V.arrivals(str(data), cycle), ['LFCB', 'LFCC'], 'a card read by another reader whose original changed arrives too (the hashes decide, never the version of the reader)', what='another reader')
+        # a VACH that comes for a card without a stamp cannot be told from the original: it stays; with a stamp it arrives
+        (Path(V.cache_dir(str(data), cycle)) / 'AD-3.LFCA.pdf').write_bytes(b'a VACH')      # LFCA: i = 0, no stamp
+        (Path(V.cache_dir(str(data), cycle)) / 'AD-3.LFCF.pdf').write_bytes(b'a VACH')      # LFCF: i = 5, a stamp of today
+        c.eq(V.arrivals(str(data), cycle), ['LFCB', 'LFCC', 'LFCF'], 'a VACH for a card with a stamp arrives; for a card without a stamp it does not (nothing says what was read)', what='vach')
+        # a terrain not built at the cycle is an arrival, as before
+        _put_cards(V, data, cycle, ['AD-2.LFEZ.pdf'])
+        c.eq(V.arrivals(str(data), cycle), ['LFCB', 'LFCC', 'LFCF', 'LFEZ'], 'a terrain not built at this cycle arrives, as before', what='not built')
+        jobs.queue.clear()
+        _read_ended(jobs)
+        c.eq([e['args']['icaos'] for e in jobs.queue], [['LFCB', 'LFCC', 'LFCF', 'LFEZ']], 'ONE entry holds only the cards that arrived, never the 40', what='entry')

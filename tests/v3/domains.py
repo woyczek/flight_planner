@@ -777,6 +777,7 @@ RULES = [
     ('tools/base_upload.py', ['K3112'], 'the YAML of the pelican sites and the order of operations of the scooping zones, recognised by their content'),
     ('tools/regen/pelican.py', ['K3112', 'K1721'], 'pelican/import reads the folder of the files chosen as well as Downloads'),
     ('tools/regen/scoop.py', ['K3112'], 'scoop/import reads Downloads too: a PDF is copied into the folder of the files chosen'),
+    ('tools/regen/vfr.py', ['K3407', 'K1907'], 'arrivals: a card already read stays; only changed originals or a terrain not built at the cycle arrive (29 Dec 2026)'),
     ('tools/regen/base_sources.py', ['K1473', 'K1471'], 'SOG-0841 lot 2: the NAT source read by a resumed job (helper thread, shield)'),
     ('tools/regen/base.py', ['K1473', 'K1471'], 'SOG-0841 lot 2: the install of a zone under the shield'),
     ('tools/ukmil_isolated.py', ['K2641'], 'The UK military AIP is read by an isolated, bounded child (3rd audit of Sécurisation, n° 1); the answer of the child is re-checked.'),
