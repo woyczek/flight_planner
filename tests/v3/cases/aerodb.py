@@ -40064,7 +40064,7 @@ const mk = (files0, o = {}) => {
       if (body.verb !== 'update') return Promise.resolve({ state: 'done', result: { hosts: [] } });
       if (o.autoRefuse && body.auto === true) return new Promise(res => setTimeout(() => res({ status: 409, reason: 'auto-limit' }), o.autoRefuse)); // the launcher refuses the AUTOMATIC request after a while (its guard); a gesture is never refused by it
       if ('failNow' in o) return o.failNow instanceof Error ? Promise.reject(o.failNow) : Promise.resolve(o.failNow); // the launcher answers at once with a failure (no progress)
-      return new Promise(res => { calls.push({ seqAt: seq.length, zones: body.args && body.args.zones, fetch: body.args && body.args.fetch, ead: body.args && body.args.ead, slices: body.args && body.args.slices, personal: body.args && body.args.personal, auto: body.auto, end: res }); setTimeout(() => opt.onProgress && opt.onProgress({ state: 'running' }), 0); });
+      return new Promise(res => { calls.push({ seqAt: seq.length, zones: body.args && body.args.zones, fetch: body.args && body.args.fetch, ead: body.args && body.args.ead, slices: body.args && body.args.slices, personal: body.args && body.args.personal, auto: body.auto, why: body.why, end: res }); setTimeout(() => opt.onProgress && opt.onProgress({ state: 'running' }), 0); });
     } };
   const reader = { read: async p => p in files ? { value: clone(files[p]), rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {}, revalidate: async p => { if (o.rvHang) return new Promise(() => {}); await new Promise(r => setTimeout(r, 25)); seq.push(['revalidate', p]); }, // o.rvHang: a reread that NEVER answers (a mobile network that drops)
     // slow: the next job must wait for it
@@ -40196,6 +40196,9 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
   m = mk({}, { autoRefuse: 80 }); { const t = need(m, ['LFXC']); await tick(10); const g = await m.db.reference.add('LFXC'); const r = await t; out.jnGesture = [r.skipped.length, g.state, m.view().length]; }
   m = mk({}); await need(m, ['LFXC']); fin(m, 0, ok); await tick(60); out.jnEnded = [(await m.db.reference.add('LFXC')).state, m.view().length];
   m = mk({}); await need(m, ['LFXC']); out.jnOther = [(await m.db.reference.add('EBXA')).state, m.view().length];
+  // 18. THE NAT TRACKS, A NEED OF THE FLIGHT (the ergonomist, 29 Dec 2026): a line `{ layer: 'nat' }` is NOT left to the caller: `take` hands it to the base's own `natEnsure({ why: 'flight-plan' })` (its bounds stay: expired or read more than an hour ago, one job at a time, five minutes between two tries), and AFTER the country jobs of the same flight (the launcher does one operation at a time); `nat: 'asked'` says it was asked, never what natEnsure decided
+  m = mk({}); { const r = await need(m, [{ layer: 'nat' }]); await until(() => m.calls.length > 0); out.natOnly = [r.left.length, r.nat, m.view(), m.calls[0].why, m.calls[0].auto === true]; await need(m, [{ layer: 'nat' }]); await tick(60); out.natTwice = m.calls.length; fin(m, 0, ok); await tick(80); await need(m, [{ layer: 'nat' }]); await tick(80); out.natAfterEnd = m.calls.length; }
+  m = mk({}); { const r = await need(m, ['LFXC', { layer: 'nat' }]); await tick(80); out.natBehindBefore = m.view(); fin(m, 0, ok); await until(() => m.calls.length > 1); out.natBehind = [r.nat, m.view(), m.calls[1].why]; }
   console.log(JSON.stringify(out)); process.exit(0);
 })().catch(e => { console.log('ERR ' + (e && e.stack || e)); process.exit(1); });
 """
@@ -40255,6 +40258,9 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     c.eq((o.get('jnNoTry'), o.get('jnNoOk')), (['started'] * 4 + [1], ['started', 2]), 'a request JOINED to the running job of its country writes nothing in the bound of `add`: it is not a try (four joined requests, then the bound still allows a real one) and its success is not recorded (after the end of the job, the next `add` asks for real)', what='bound untouched')
     c.eq(o.get('jnCycles'), ['started'] * 4, 'three jobs of the country each joined by an `add`, then a fourth `add`: the joined requests were no tries, so the fourth asks for real (no `auto-limit`)', what='joined no try')
     c.eq(o.get('jnGesture'), [1, 'started', 1], 'a GESTURE (`add`) that joins an automatic request which the launcher then REFUSES (`auto-limit`) is not refused with it: it starts for itself (the automatic one is told skipped, the gesture starts one real call)', what='gesture not refused')
+    c.eq(o.get('natOnly'), [0, 'asked', [[['nat'], True, None]], 'flight-plan', True], 'a NAT need alone: handed to `natEnsure` (not left to the caller), one update of the zone `nat` with its cause `flight-plan` (a word of the launcher\'s list), automatic', what='NAT only')
+    c.eq((o.get('natTwice'), o.get('natAfterEnd')), (1, 1), 'asked again while its job runs, or after it ended (less than five minutes): no second job (the bounds of `natEnsure` stay)', what='NAT bounds')
+    c.eq((o.get('natBehindBefore'), o.get('natBehind')), ([[['fr'], True, False]], ['asked', [[['fr'], True, False], [['nat'], True, None]], 'flight-plan']), 'with a country to take, the NAT job comes AFTER the country job ended (one operation at a time), never beside it', what='NAT behind')
     c.eq((o.get('jnEnded'), o.get('jnOther')), (['started', 2], ['started', 2]), 'a job that ENDED is not joined (the next request starts for real); another country is not joined', what='not joined')
 
 
@@ -40505,6 +40511,19 @@ const skip = n => n.skipped.map(x => [x.zone || '', x.layer, x.why].filter(Boole
   R.home = [await hm({ ...flight, home: 'LFXC' }, noXa), await hm({ ...flight, home: 'LFXC' }), await hm({ ...flight, home: 'LFXC', example: true }, noXa), await hm({ home: 'LFXC' }, noXa), await hm({ home: 'LFXC', example: true }), await hm({ ...flight, home: 'LFXD' }, { ...noXa, base: { ...noXa.base, xb: undefined } }), await hm({ ...flight, home: 'ZZXA' }, noXa), await hm({ ...flight, home: 'LFXC', example: true }, { scope: scopeWith('xa', { airways: L('not-done') }) })];
   const hs = await N.need({ home: 'LFXC' }, ctx({ ...noXa, scope: scopeWith('xa', { airways: L('not-done', 'tick-personal'), spaces: L('redo', 'deposit-file'), procedures: L('current'), ground_vfr: L('not-done') }) }));
   R.homeTick = [hs.needs, skip(hs)];
+  // THE NORTH ATLANTIC TRACKS ARE A NEED OF THE FLIGHT (the ergonomist, 29 Dec 2026: « le périmètre du vol donne le type de téléchargement » holds for the NAT as for the rest): `nat: { crosses }` when the route crosses the meridian 30° W (the crossing at 15° N or more), and a line `{ layer: 'nat' }` in `needs` when this station can launch; nothing for a flight that does not cross, without a launcher, or while a job of the zone `nat` runs
+  const natFlight = pts => ({ rules: 'IFR', band: 'high', route: { points: pts } });
+  const east = [{ id: 'A', lat: 50, lon: 0 }, { id: 'B', lat: 45, lon: -70 }];
+  const natKey = async (fl, o = {}) => { const n = await N.need(fl, ctx({ base: {}, scope: {}, ...o })); return [n.nat && n.nat.crosses, key(n).filter(x => x === 'nat')]; };
+  R.natCross = await natKey(natFlight(east));
+  R.natBack = await natKey(natFlight([...east].reverse()));
+  R.natLocal = await natKey(flight);
+  R.natWest = await natKey(natFlight([{ id: 'A', lat: 45, lon: -40 }, { id: 'B', lat: 40, lon: -70 }]));
+  R.natSouth = await natKey(natFlight([{ id: 'A', lat: 10, lon: 0 }, { id: 'B', lat: 10, lon: -70 }]));
+  R.natNoLauncher = await natKey(natFlight(east), { can: false });
+  R.natRunning = await natKey(natFlight(east), { job: { id: 'j', state: 'running', set: 'base', verb: 'update', args: { zones: ['nat'] } } });
+  R.natOtherJob = await natKey(natFlight(east), { job: { id: 'j', state: 'running', set: 'base', verb: 'update', args: { zones: ['xa'] } } });
+  R.natEmpty = (await N.need({}, ctx())).nat;
   R.radHeld = [await cx(['a.json']), await cx([]), await cx(undefined)];
   console.log(JSON.stringify(R));
 })();
@@ -40513,6 +40532,10 @@ const skip = n => n.skipped.map(x => [x.zone || '', x.layer, x.why].filter(Boole
         return
     every = lambda zs, ls: [f'{z}:{l}' for z in zs for l in ls]
     ifr = ['xa:spaces', 'xa:airways', 'xa:procedures:LFXC', 'xc:spaces', 'xc:airways', 'xc:procedures:EGXX', 'xb:spaces', 'xb:airways', 'xb:procedures:LFXD', 'xd:spaces', 'xd:airways']
+    c.eq([out['natCross'], out['natBack']], [[True, ['nat']]] * 2, 'a route that crosses the meridian 30° W (either way) needs the NAT tracks: `nat.crosses` and one line `{ layer: \'nat\' }`', what='NAT cross')
+    c.eq([out['natLocal'], out['natWest'], out['natSouth']], [[False, []]] * 3, 'a flight that does not cross (inside Europe, both ends west of 30° W, a crossing south of 15° N) needs no NAT', what='NAT not crossing')
+    c.eq([out['natNoLauncher'], out['natRunning'], out['natOtherJob']], [[True, []], [True, []], [True, ['nat']]], 'without a launcher, or while a job of the zone `nat` runs, nothing is asked (the fact `crosses` stays); a job of another zone does not hold it', what='NAT held back')
+    c.eq(out['natEmpty'], {'crosses': False}, 'a flight with no route: `nat.crosses` is false, never absent', what='NAT empty')
     c.eq(out['zones'], ['xa', 'xc', 'xb', 'xd'], 'the countries of the flight, in its order: departure, arrival, alternate, then the one only the route crosses', what='zones')
     c.eq(out['high'], ifr + ['fra-rad'], 'IFR at a high level: spaces and airways of EVERY country of the route (the one only crossed too), procedures of the three aerodromes, then fra-rad', what='high')
     c.eq(out['highSkipped'], [], 'nothing is skipped when nothing waits for the user', what='nothing skipped')

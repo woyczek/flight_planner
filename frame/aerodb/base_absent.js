@@ -1096,7 +1096,8 @@
       const mem = takeMem.get(api) || takeMem.set(api, {
           asked: new Set(),
           queue: [],
-          running: false
+          running: false,
+          nat: false
         }).get(api),
         list = Array.isArray(needs) ? needs : [],
         // LE GESTE du pilote (« Réessayer », 29 déc. 2026 : un geste n'est jamais refusé) : `{ gesture: true }` ne consulte pas la mémoire de la session (`tried`) et n'envoie pas `auto` (il passe la garde d'office du lanceur) ;
@@ -1140,7 +1141,17 @@
       }
       // les couches de `need` : par zone, les couches prises par `slices` ensemble ; les autres sont rendues
       const by = new Map();
-      for (const o of list.filter(x => x && typeof x === 'object').slice(0, 200)) {
+      // les routes NAT (une ligne `{ layer: 'nat' }` de `need`, sans pays) : rendues à `natEnsure` de la base, qui garde ses bornes ; après les travaux des pays du vol (le lanceur ne fait qu'une opération à la fois)
+      const wantNat = list.some(x => x && typeof x === 'object' && x.layer === 'nat' && !x.zone) && typeof api.natEnsure ===
+        'function',
+        askNat = () => {
+          out.nat = 'asked';
+          if (mem.running) mem.nat = true;
+          else Promise.resolve(api.natEnsure({
+            why: 'flight-plan'
+          })).catch(() => null);
+        };
+      for (const o of list.filter(x => x && typeof x === 'object' && !(x.layer === 'nat' && !x.zone)).slice(0, 200)) {
         const zone = typeof o.zone === 'string' && ZONE_ID.test(o.zone) ? o.zone : '';
         if (zone && TAKEN.includes(o.layer)) by.set(zone, new Set([...(by.get(zone) || []), o.layer]));
         else if (typeof o.layer === 'string' && o.layer.length <= 20 && !out.left.some(l => l.zone === (zone || undefined) && l
@@ -1180,17 +1191,22 @@
           });
         }
       }
-      if (!todo.length) return out;
+      if (!todo.length) {
+        if (wantNat) askNat();
+        return out;
+      }
       if (!auto) // le geste relance ce que la file d'attente tenait déjà : une seule fois
         for (let i = mem.queue.length - 1; i >= 0; i--)
           if (todo.some(t => t.key === mem.queue[i].key)) mem.queue.splice(i, 1);
       if (mem.running) { // le vol d'avant a encore des demandes à la suite : celles-ci se mettent derrière
         mem.queue.push(...todo);
         out.waiting.push(...todo.flatMap(said));
+        if (wantNat) askNat();
         return out;
       }
       const first = todo.shift();
       mem.running = true;
+      if (wantNat) askNat();
       const r = await launch(api, launcher, reader, first.zone, first.auto, first.slices).catch(() => ({
         state: 'error'
       }));
@@ -1215,6 +1231,7 @@
         out.skipped.push(...fail(first));
         if (r.state !== 'error') { // un travail tourne, pas de lanceur, plafond ou refus : la suite ne part pas non plus
           mem.running = false;
+          mem.nat = false;
           out.skipped.push(...todo.flatMap(fail));
           return out;
         }
@@ -1239,6 +1256,12 @@
           }
         } finally {
           mem.running = false;
+          if (mem.nat) {
+            mem.nat = false;
+            Promise.resolve(api.natEnsure({
+              why: 'flight-plan'
+            })).catch(() => null);
+          }
         }
       })();
       return out;

@@ -20,6 +20,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ### V3
 
 - Frame: Enter in a field of aerodrome (the common field of Fuel, Missions, Report, Aircraft and the usual aerodrome) leaves the field as a tap elsewhere does: the code is taken, the name line is written, the list closes; with a highlighted proposal Enter still chooses it, and nothing is read or written while the code is typed (cases K3346–K3348).
+- AeroDB: the North Atlantic tracks are a need of the flight: `reference.need` answers `nat: { crosses }` and a line `{ layer: 'nat' }` when the route crosses 30° W (at 15° N or more) from a station with a launcher; `reference.take` hands it to `natEnsure({ why: 'flight-plan' })` after the country jobs, its age and try bounds unchanged. A flight that does not cross never contacts the NAT site.
+
 - AeroDB: the last cause drawn by the block of the base is of ONE country: the absent block of another country no longer takes it, nor its « Réessayer ».
 
 - AeroDB: the block of the base no longer draws a REFUSAL of the launcher (the automatic request refused with `auto-limit` and the like, or an absent launcher) as a failed update: only a job that really ran is recorded, and a refusal erases no real failure.

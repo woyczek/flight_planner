@@ -241,6 +241,18 @@
       bad
     };
   }
+  /** La route traverse-t-elle le méridien 30° ouest, à 15° nord ou plus ? (l'ergonome, 29 déc. 2026 : les routes de l'Atlantique nord sont un besoin du VOL, pas de l'écran qui s'ouvre) : un segment de la ligne dont les deux bouts sont de part et d'autre de 30° W (moins de 180° d'écart : jamais par l'antiméridien) et dont la latitude, interpolée à 30° W, est d'au moins 15° N (le plancher de Carburant `natCrossing`). Pure, sans réseau. */
+  const NAT_LON = -30,
+    NAT_LAT = 15,
+    crossesNat = pts => {
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1],
+          b = pts[i];
+        if (Math.abs(b.lon - a.lon) < 180 && (a.lon < NAT_LON) !== (b.lon < NAT_LON) && a.lat + (b.lat - a.lat) * (NAT_LON - a.lon) / (b
+            .lon - a.lon) >= NAT_LAT) return true;
+      }
+      return false;
+    };
   /** La ligne de la route : les points placés dans l'ordre ; un identifiant sans position se place par `ctx.place` (un code d'aérodrome connu) sinon il est compté `unplaced`, jamais deviné ;
    *  le départ et l'arrivée la bornent quand la liste ne les porte pas ; sans aucun point, le direct départ → arrivée (`direct`). */
   async function lineOf(f, ctx) {
@@ -450,6 +462,13 @@
         });
       }
     }
+    // les routes NAT : un besoin du vol qui traverse (une ligne `{ layer: 'nat' }`, sans pays : `take` la rend à `natEnsure`, ses bornes d'âge et d'essai restent) ; rien sans lanceur ni pendant un travail de la zone `nat`
+    const nat = {
+      crosses: !f.example && crossesNat(line.pts)
+    };
+    if (nat.crosses && ctx.can === true && !building.has('nat')) needs.push({
+      layer: 'nat'
+    });
     for (const layer of f.example ? [] : table.flight) {
       if (ctx.radHeld !== true && ctx.can === true) needs.push({
         layer
@@ -465,6 +484,7 @@
       rules: f.rules,
       band: f.band,
       needs,
+      nat,
       skipped,
       ask: job ? null : askable[0] || null,
       later: job ? askable : askable.slice(1),
@@ -483,6 +503,9 @@
     rules: null,
     band: null,
     needs: [],
+    nat: {
+      crosses: false
+    },
     skipped: [],
     ask: null,
     later: [],
