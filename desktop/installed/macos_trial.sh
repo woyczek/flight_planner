@@ -136,7 +136,9 @@ trial_start() {
   files=$1
   say "The pilot: an ordinary account, made for this trial, with a folder of its own, empty"
   # the name, the number and the folder must be new on this machine: the trial makes its account, it never takes one
-  # that exists (its programs are stopped by number at the end)
+  # that exists (its programs are stopped by number at the end). The search by number is read by what it prints: if
+  # « dscl » fails there or prints nothing for a number that is taken, this refusal does not fall and the account is
+  # made over it; the read by name and the folder are the two other bars
   if dscl . -read "/Users/$PILOT" > /dev/null 2>&1 || [ -n "$(dscl . -search /Users UniqueID "$PILOT_ID" 2> /dev/null)" ] || [ -e "$HOME_OF" ]; then
     echo "::error::an account « $PILOT », the number $PILOT_ID or the folder $HOME_OF exists on this machine before the trial: nothing is made, nothing is started"
     return 1
