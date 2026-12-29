@@ -40662,6 +40662,7 @@ def k3068(c):
     script = r"""
 globalThis.window = globalThis; globalThis.document = {};
 const fs = require('fs');
+eval(fs.readFileSync(process.argv[1].replace(/base_absent\.js$/, 'words.js'), 'utf8')); // the common words (words.js), read by base_absent.js: loaded first, as aerodb.js does
 eval(fs.readFileSync(process.argv[1], 'utf8'));
 const S = window.AeroDBBaseAbsent.setHtml;
 const mk = () => ({ kids: [], html: '', writes: 0, set innerHTML(v) { this.html = v; this.writes++; this.kids.forEach(k => k.parentElement = null); this.kids = []; }, get innerHTML() { return this.html; }, append(n) { n.parentElement = this; this.kids.push(n); },
