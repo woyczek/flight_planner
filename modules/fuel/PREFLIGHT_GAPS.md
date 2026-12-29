@@ -58,10 +58,10 @@ polar with a fixed L/D per class; the sheet's values are asked « at average wei
 | Id | Parameter | Why | Today | Candidate source |
 |----|-----------|-----|-------|------------------|
 | M1 | Operating empty mass (OEW / DOW / basic empty mass, with crew and catering or not) | Start of every mass sum | STORED in catalogues only (SimBrief `oewKg`, airframe DB `emptyKg`), not on the sheet | Sheet field; X-Plane `sim/aircraft/weight/acf_m_empty` for the flown model |
-| M2 | MZFW | Payload limit | STORED (SimBrief block of the catalogue) | Sheet field |
-| M3 | MTOW, and maximum ramp / taxi mass | Take-off limit; ramp = MTOW + taxi fuel | STORED (APD, SimBrief, airframe DB); the one check coded (`overMtow`) never runs | Sheet field; `acf_m_max` |
-| M4 | MLW | Landing limit: caps the take-off mass at MLW + trip; decides a fuel jettison or a burn-off | STORED (SimBrief block) | Sheet field |
-| M5 | Fuel capacity per tank and total, usable against unusable | Block ≤ capacity; tank distribution for balance | PARTIAL: `usableFuel` total only | Sheet; `acf_m_fuel_tot`, tank ratios |
+| M2 | MZFW | Payload limit | DONE as a check (`mass.js` `limitsOf`, catalogue limits with their source; red point of the brief, cases F451, F457); not a sheet field | Sheet field |
+| M3 | MTOW, and maximum ramp / taxi mass | Take-off limit; ramp = MTOW + taxi fuel | DONE as a check (take-off mass against the MTOW from SimBrief, EUROCONTROL or Airframe DB, said with its source; red point of the brief, cases F451, F454); no ramp / taxi limit, not a sheet field | Sheet field; `acf_m_max` |
+| M4 | MLW | Landing limit: caps the take-off mass at MLW + trip; decides a fuel jettison or a burn-off | DONE as a check (landing mass = take-off − trip against the MLW; red point of the brief, case F451); no jettison or burn-off advice, not a sheet field | Sheet field |
+| M5 | Fuel capacity per tank and total, usable against unusable | Block ≤ capacity; tank distribution for balance | PARTIAL: `usableFuel` total only — the quote and the fuel carried are checked against it (red result bar and red point of the brief, case F458); no tank | Sheet; `acf_m_fuel_tot`, tank ratios |
 | M6 | Fuel density of the day (temperature) | Volume uplift from a mass | PARTIAL: sheet, else company, else 0.80 / 0.72; no temperature | Fixed table by fuel grade and temperature |
 | M7 | Maximum payload, seats, hold volumes and floor limits | Refuse a load the type cannot take | ABSENT | Sheet |
 
@@ -72,7 +72,7 @@ polar with a fixed L/D per class; the sheet's values are asked « at average wei
 | L1 | Crew number and mass | Part of the DOW or added | ABSENT | Standard masses, pilot's entry |
 | L2 | Passengers: number, standard masses (adult, child, infant), baggage | Payload | STORED: the mission's `payload.passengers`, the report's `passengers`; the quote reads neither | Mission, pilot's entry, standard masses |
 | L3 | Cargo / freight mass, external load (helicopter sling, tanker water or retardant, parachutists, fuel given in AAR) | Payload, and a mass that CHANGES in flight (drop, scooping, refuelling) | STORED: `payload.massKg`, report `freightKg` | Mission, pilot's entry |
-| L4 | Zero-fuel mass (computed), take-off mass, landing mass, ramp mass | The quote's inputs and the three limit checks | ABSENT as an entry; `landingMass = tow − trip` exists in `model.js`, dead | Computed from M1, L1 to L3, and the block |
+| L4 | Zero-fuel mass (computed), take-off mass, landing mass, ramp mass | The quote's inputs and the three limit checks | DONE when the empty mass of the type AND a load are known (`mass.js` `masses`: zero-fuel, ramp, take-off, landing, in the « Masses » block and the brief, cases F451, F455); without one of them nothing is computed and the block says which is missing (« Masse à vide du type inconnue », « Charge : aucune ») — never a guessed mass | Computed from M1, L1 to L3, and the block |
 | L5 | Mass read from the simulator | Check the sheet against the flown aircraft, prefill | ABSENT | X-Plane `sim/flightmodel/weight/m_total`, `m_fixed`, `m_fuel_total` through the existing position feed |
 
 **Effect of the mass on the flight (the sheet).**
@@ -176,7 +176,7 @@ alternates; `maxCrosswindKt`; `runwayType`.
 | Id | Parameter | Today |
 |----|-----------|-------|
 | R1 | Minimum altitudes per leg (MEA / MORA / MSA) IN the navigation plan, with the cold correction (W32), and a check of the planned level against them | PARTIAL: grid MORA on the map and as the floor of « Auto »; since 29 Dec 2026 the highest MORA of the route in the brief, with an amber point when the level is under it, and per leg as a column of the brief's navigation plan (SPEC 9.13); no MEA / MSA, no cold correction, not in the Map's plan |
-| R2 | FIR boundaries with estimated elapsed time (item 18 EET/), frequencies at each | ABSENT |
+| R2 | FIR boundaries with estimated elapsed time (item 18 EET/), frequencies at each | ABSENT — set aside on 29 Dec 2026 (ergonomist): a list of FIR without entry hour or frequency decides nothing and the Map shows it; to reopen with the entry hour per FIR |
 | R3 | Airspace classes crossed and what each requires (clearance, radio, transponder, flight plan), RVSM as a rule, 8.33 kHz, PBN required by the route against the aircraft's | PARTIAL: the cut and the list at a point; equipment and PBN are constants in the FPL |
 | R4 | En-route alternates, take-off alternate, ETOPS / EDTO entry and exit points, equal-time point, point of no return | ABSENT |
 | R5 | Drift-down and depressurisation escape against terrain; oxygen need above FL100 / FL130 on an unpressurised type | PARTIAL: since 29 Dec 2026 an amber point of the brief for a PISTON aircraft cruising above 10 000 ft whose sheet does not say « Cabine pressurisée » (SPEC 9.14) — admitted limit: an unpressurised turboprop gets none, the field has no « not filled » state; drift-down and escape ABSENT |
