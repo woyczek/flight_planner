@@ -3546,8 +3546,9 @@ def k2070(c):
     go('#help?t=write-report', "!!document.querySelector('article[data-tutorial=\"write-report\"]')", 'the last of the first steps')
     opens_at_top('write-report')
     c.ok(not [h for h in hrefs('.f-back a') if h != '#help'], hrefs('.f-back a'), 'the last tutorial of the first steps has no « next » (the update is not a step of the first journey)')
-    # the two installation pages: not listed, opened by address, images loaded, the sister page and the other-language link
-    for page, sister in (('installation', 'installation.mac-linux'), ('installation.mac-linux', 'installation')):
+    # the pages of docs/tutorial opened by address and not listed: images loaded, the sister page and the other-language link; the Linux package page and the Mac/Linux update page too (the pages of the
+    # Mac / Linux installation send to them: a link left on a .md file was the defect of 29 Dec 2026, `installation.linux` was missing from DOC_PAGES)
+    for page, sister in (('installation', 'installation.mac-linux'), ('installation.mac-linux', 'installation.linux'), ('installation.linux', 'installation.mac-linux'), ('update.mac-linux', 'installation.linux')):
         go(f'#help?t={page}', f"!!document.querySelector('article[data-tutorial=\"{page}\"] h1')", f'the page {page}')
         g = c.page.evaluate("""async () => { const a = document.querySelector('article.f-tut'); const imgs = [...a.querySelectorAll('img')], bad = [];
             for (const i of imgs) {   // the images are lazy: each address is asked for, it must answer with an image
