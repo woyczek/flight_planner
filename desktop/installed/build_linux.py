@@ -53,7 +53,7 @@ LAYOUT_KEYS = ('package', 'summary', 'homepage', 'license', 'root', 'command', '
 MARKERS = {'deb': 'deb\n', 'rpm': 'rpm\n'}                 # the closed list of what the marker says
 FLOOR = re.compile(r'^MIN_PYTHON = \(3, ([0-9]{1,2})\)$', re.M)
 CEILING = re.compile(r'^MAX_PYTHON = \(3, ([0-9]{1,2})\)$', re.M)
-PUBLISHER = 'ASR – Aeronautics Software Resources'              # the same name in the Windows installer
+PUBLISHER = 'ASR – Aeronautics Software Resources'              # the ONE place it is written: the Windows builder reads it here
 MAINTAINER = f'{PUBLISHER} <nobody@example.invalid>'     # no address of the publisher is known here: none is made up
 BUILD_HOST = 'sog-farm'                                    # written in the .rpm in place of the name of the machine
 MAX_ENTRY = 64 * 1024 * 1024

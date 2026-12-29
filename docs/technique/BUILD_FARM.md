@@ -358,6 +358,8 @@ not left as an artifact (section 10: one workflow builds the archive of a versio
 the name of the `Maintainer` of the `.deb` and the `Vendor` of the `.rpm` (no packager). The address of the
 `Maintainer` is an `example.invalid` one: no address of the publisher is known to the farm, and none is made up.
 That the file was built by the farm and is not signed stays in the description.
+The name is written once, in `desktop/installed/build_linux.py` (`PUBLISHER`); the Windows builder reads it there,
+and a macOS package would too the day it has such a field. Built with that name: run 52523578901.
 
 **What a package does not hold, and does not do.**
 
@@ -643,7 +645,10 @@ removed it, and nothing was left on his side or on the side of the machine.
   The name it carries as its manufacturer, « ASR – Aeronautics Software Resources », is what the list of the
   applications shows in its column of publishers; it proves nothing, and « built by the build farm of the
   project, not signed » stays in the comments of that line. Nothing else follows that name: neither the code
-  Windows knows an older version by, nor the installation folder.
+  Windows knows an older version by, nor the installation folder. The trial compares the publisher of the line
+  with the name the build wrote, sign for sign, in the registry itself (the build hands the name in its list of
+  files): `reg.exe`, asked by the second account, printed the dash of the name as a plain hyphen (run
+  52523578943), which is the code page of a console and not what Windows keeps.
 - Switching the adapters off cuts the machine from GitHub for the time of the start; a run that loses its machine
   there fails without a verdict.
 
