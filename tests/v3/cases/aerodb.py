@@ -35823,7 +35823,7 @@ def k2291(c):
     }""")
     c.eq(r['homeBtn'], ['f-btn primary'], 'the update button makes the base advance: full', what='home button')
     c.eq(r['homeJob'], ['["update",{"zones":["fr"],"fetch":true,"gesture":true,"ead":false},"update-data"]'], 'the home\'s country is updated with `ead: false`, by the pilot\'s click (`gesture: true`, the list of the heliports of the SIA is taken only on it)', what='home job')
-    c.eq(r['updateArgs'], '[{"zones":["fr","be"],"fetch":true}]', 'the countries of the station are updated, the EAD left to its default', what='stale job')
+    c.eq(r['updateArgs'], '[{"zones":["fr","be"],"fetch":true,"gesture":true}]', 'the countries of the station are updated by the pilot\'s click (`gesture: true`), the EAD left to its default', what='stale job')
     c.eq(r['staleBtn'], ['f-btn primary'], 'full button', what='stale button')
     c.ok(' seront téléchargées depuis ' in r['staleSites'] and ', puis la base sera construite.' in r['staleSites'] and 'Belgique' in r['staleSites'] and r['staleSites'].endswith('Rien n\'est envoyé.'), r['staleSites'], 'the sites line names the countries and says nothing is sent')
     c.eq(r['building'], 'Base aéronautique en construction\u202f: 1 pays sur 3… Arrêter', 'the progress is told when the job knows it, with the stop button', what='progress')
