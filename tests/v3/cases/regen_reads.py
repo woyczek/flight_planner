@@ -5488,7 +5488,7 @@ def k3047(c):
          'what is left is told PER SLICE with the closed word `manual`: a slice whose only taker is the generic openAIP layer in a country with a package by hand is taken but not told done (the package is missing); enr51 gives France its airways; UK Mil is in no table', what='manual left')
     c.eq((SL.takeable(no, cat, ['spaces', 'airways']), SL.left(no, cat, ['spaces', 'airways']), SL.left(es, cat, ['spaces', 'airways'])), (['spaces', 'airways'], {'airways': 'not-personal'}, {'airways': 'not-personal'}), 'Norway, Spain: the beacons and the airspace of openAIP are taken, the routes (a source under licence) are left with the word `not-personal`', what='not personal')
     c.eq(SL.left(de, cat, ['spaces', 'airways']), {}, 'Germany needs no box: DFS is free and served by sets', what='dfs free')
-    c.eq(SL.SLICES, ('spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'pelicandromes'), 'the closed list of the names is exact (the layers of Data and the two takes with a verb of their own): never a free slice', what='names')
+    c.eq(SL.SLICES, ('spaces', 'airways', 'heliports', 'procedures', 'ground_vfr', 'fra-rad', 'pelicandromes'), 'the closed list of the names is exact (the layers of Data and the two takes with a verb of their own): never a free slice', what='names')
     c.eq(sorted(k for k in SL.PERSONAL if k not in cat or cat[k]['kind'] != 'download' or not cat[k]['personal']), [], 'every source named under licence is a source of the catalogue, downloaded, personal', what='personal in catalogue')
     c.eq(sorted(s for s in {s for (s, _l) in SL.LAYERS} | set(SL.WHOLE) if s not in cat or cat[s]['kind'] != 'download' or cat[s]['personal']), [], 'and so is every source of the tables of what is taken: a download without licence of the catalogue', what='tables in catalogue')
     J.load_verbs()
@@ -8065,9 +8065,9 @@ def k2419(c):
     c.eq(seen, want, 'the document is read in the same job by the verb\'s own function, one commit when accepted, none otherwise, the screen line only for what changed or was refused, a 404 said as an HTTP 404 and read as nothing', what='chain')
 
 
-@case('K3373', "The list of the heliports of the SIA is taken by the GESTURE of the pilot only (the ergonomist, 30 Dec 2026, Sécurisation C1 on decision B « lancée par un geste »): `base/fetch` and `base/update` accept ONE closed argument `gesture` (a boolean, kept only when true, never read from a text of the page), the button « Mettre à jour » of the block sends it and the take of the need of a flight never does; without it `enr51_pages` does not ask the list and the chain does not read it; the plan of the take of a flight counts seven requests for the France (the list is no more one of them)",
+@case('K3373', "The list of the heliports of the SIA is taken by the GESTURE of the pilot only (the ergonomist, 29 Dec 2026, Sécurisation C1 on decision B « lancée par un geste »): `base/fetch` and `base/update` accept ONE closed argument `gesture` (a boolean, kept only when true, never read from a text of the page), the button « Mettre à jour » of the block sends it and the take of the need of a flight never does; without it `enr51_pages` does not ask the list and the chain does not read it; the plan of the take of a flight counts seven requests for the France (the list is no more one of them)",
       'K', static=True, tags=('launcher', 'aerodb'),
-      rule="the relay, 30 Dec 2026: « un argument fermé du verbe base/fetch dit « geste », jamais lu d'un texte de la page ; sans lui, helistations_list et _helistations_chain ne font rien ; le plafond de la prise d'office redescend d'une requête »")
+      rule="the relay, 29 Dec 2026: « un argument fermé du verbe base/fetch dit « geste », jamais lu d'un texte de la page ; sans lui, helistations_list et _helistations_chain ne font rien ; le plafond de la prise d'office redescend d'une requête »")
 def k3373(c):
     import importlib
     import types
@@ -8131,6 +8131,102 @@ def k3380(c):
          'a valid file gives its document; a missing, too big (over 4 MB), truncated, non-UTF-8, BOM-marked, wrong-shape or non-document file is « none », never an empty list taken for true', what='held')
     src = (c.root / 'tools' / 'regen' / 'helistations.py').read_text(encoding='utf-8')
     c.ok('json.load' not in src and 'safe_json.read(' in src, 'json.load' in src, 'the file is read through safe_json: no `json.load` of its own in the chain')
+
+
+@case('K3374', "The list of the heliports of the SIA is a SLICE of its own for the launcher (the ergonomist, 29 Dec 2026: « un vol dont l'aéronef est un hélicoptère demande la liste des hélistations des pays de son départ, de son arrivée et de ses dégagements »): `heliports`, taken ALONE (never with `spaces` or `airways`: a take of the need of a flight for the other layers never carries the list), served by `enr51` for France only (ONE request, the document, never the pages of the eAIP), counted by the same table of the stops of the automatic takes (the same key (country, slice, cycle), the same limit, `auto-nothing` once held for the cycle); a country with no such source is refused by the closed word `manual`, no request; the update of the whole country without `slices` still takes spaces and airways only",
+      'K', static=True, tags=('launcher', 'aerodb'),
+      rule="the ergonomist, 29 Dec 2026 (framing of the heliports lot): « le même verbe que « Mettre à jour » pour cette liste […] requête conditionnelle, une fois par cycle, sous le plafond des demandes automatiques, `auto: true`. Pays sans source d'hélistations connue : rien »")
+def k3366(c):
+    import importlib
+    import tempfile
+    import types
+    J, _ = _imports()
+    J.load_verbs()
+    SL = importlib.import_module('regen.slices')
+    B = importlib.import_module('regen.base_sources')
+    P = importlib.import_module('regen.proc')
+    A = importlib.import_module('regen_auto')
+    AF = importlib.import_module('aero_fetch')
+    import net_hosts
+    cat = B.SOURCES
+    fr, de = B.sources_of('fr'), B.sources_of('de')
+    c.eq([SL.normalize(v) for v in (['heliports'], ['airways', 'spaces'], ['spaces', 'heliports'], ['heliports', 'heliports'], ['heliports', 'airways'], [], ['tout'])],
+         [['heliports'], ['spaces', 'airways'], None, None, None, None, None], '`heliports` is accepted ALONE; with another slice, twice, empty or free it is refused (the two others keep their order)', what='normalize')
+    cu, cf = J.REGISTRY[('base', 'update')][1], J.REGISTRY[('base', 'fetch')][1]
+    c.eq((cu({'zones': ['fr'], 'slices': ['heliports']}), cf({'zones': ['fr'], 'slices': ['heliports']}), cu({'zones': ['fr'], 'slices': ['heliports', 'spaces']}), cf({'zones': ['fr'], 'slices': ['airways', 'heliports']})),
+         ({'zones': ['fr'], 'personal': [], 'fetch': True, 'slices': ['heliports']}, {'zones': ['fr'], 'personal': [], 'slices': ['heliports']}, None, None), 'the two verbs take `slices: [heliports]` alone and refuse it with another slice (a 400)', what='verbs')
+    c.eq((SL.plan(fr, cat, ['heliports']), SL.plan(de, cat, ['heliports']), SL.plan(fr, cat, ['spaces', 'airways'])), ({'enr51': ('heliports',)}, {}, {'enr51': None, 'openaip': ('asp', 'nav')}),
+         'France: enr51 gives the list alone (the layer `heliports`, not the whole block); Germany has no source of the list; the two other slices still take the whole block (and never the list)', what='plan')
+    c.eq((SL.takeable(fr, cat, ['heliports']), SL.takeable(de, cat, ['heliports']), SL.left(fr, cat, ['heliports']), SL.left(de, cat, ['heliports']), SL.carried(fr, cat, ['spaces', 'airways'])),
+         (['heliports'], [], {}, {'heliports': 'manual'}, {'spaces', 'airways'}), 'taken for France, never for a country with no source (`manual`, nothing left to propose to a gesture for France); the block taken for the other slices does not carry the list', what='takeable')
+    c.eq(SL.requests(fr, cat, net_hosts.BASE_SOURCES, ['heliports']), {(h, 'heliports'): 1 for h in net_hosts.BASE_SOURCES['enr51']}, 'ONE request planned, by site, counted for the slice `heliports`', what='requests')
+    c.eq(SL.WHOLE['enr51'], (('spaces', 'airways'), 7), 'the block of France still counts seven requests (the list is not one of them)', what='block')
+    c.ok(A.country_form({'zones': ['fr'], 'personal': [], 'fetch': True, 'ead': False, 'slices': ['heliports']}) and not A.country_form({'zones': ['fr'], 'personal': [], 'fetch': True, 'ead': False, 'slices': ['heliports'], 'gesture': True})
+         and not A.country_form({'zones': ['fr'], 'personal': [], 'fetch': True, 'ead': False, 'slices': ['heliports', 'spaces']}), 'the form of the automatic take', 'the automatic form is the exact one of a country with `slices: [heliports]` (no `gesture`, no other slice)')
+    data = tempfile.mkdtemp(prefix='k3366-')
+    try:
+        P._AUTO.clear()
+        P._AUTO_REQ.clear()
+        P._AUTO_RUN[0] = None
+        first = P.country_claim(data, 'fr', ['heliports'])
+        counted = dict(P._AUTO_REQ)
+        P._AUTO_RUN[0] = None
+        P._country_note(data, 'fr', ['heliports'], True, {'ok': True, 'fetched': {'ok': True, 'failed': []}}, True, False)
+        again = P.country_claim(data, 'fr', ['heliports'])
+        P._AUTO_RUN[0] = None
+        other = P.country_claim(data, 'de', ['heliports'])
+        P._AUTO_RUN[0] = None
+        c.eq((first, sorted(counted.values()), again, other, sorted(k[2] for k in P._AUTO)), (None, [1], 'auto-nothing', 'manual', ['zone:fr:heliports']),
+             'the first claim is taken and counts ONE request; held for the cycle, a second claim is `auto-nothing` (no request); a country with no source is `manual`; the memory key is (country, slice, cycle)', what='claim')
+        P._AUTO.clear()
+        P._country_note(data, 'fr', ['heliports'], True, {'ok': False, 'fetched': {'ok': False, 'failed': [{'zone': 'fr', 'source': 'enr51', 'error': 'network'}]}}, True, False)
+        P._country_note(data, 'fr', ['heliports'], True, {'ok': False, 'fetched': {'ok': False, 'failed': [{'zone': 'fr', 'source': 'enr51', 'error': 'network'}]}}, True, False)
+        gave = P.country_claim(data, 'fr', ['heliports'])
+        P._AUTO_RUN[0] = None
+        c.eq(gave, 'auto-gave-up', 'two failures of the list stop the automatic takes of the cycle (the same rule as the other slices)', what='gave up')
+        # an update of the whole country WITHOUT `slices` (the gesture of the button, the screen of Data) holds the slices of the zone, never the list of the heliports (a country up to date does not mean its list was read)
+        P._AUTO.clear()
+        whole = P.country_noting(lambda job, args, ctx: {'ok': True, 'fetched': {'ok': True, 'failed': []}, 'after': {'fr': {'state': 'up-to-date'}}})
+        whole(types.SimpleNamespace(auto=False), {'zones': ['fr'], 'personal': [], 'fetch': True}, {'data': data})
+        c.eq(sorted(k[2] for k in P._AUTO), ['zone:fr:airways', 'zone:fr:spaces'], 'a country up to date holds its two slices, never the list of the heliports', what='whole country')
+    finally:
+        P._AUTO.clear()
+        P._AUTO_REQ.clear()
+        P._AUTO_RUN[0] = None
+        shutil.rmtree(data, ignore_errors=True)
+    # the fetch itself: ONE request (the document), never the pages; the whole block without the slice never asks it
+    BS = types.SimpleNamespace(**J.REGISTRY[('base', 'fetch')][0].__globals__)
+    urls = []
+    saved = AF.get
+
+    def get(url, *a, **k):
+        urls.append(url)
+        return b'%PDF-1.7 stand-in' if url == AF.HELISTATIONS_URL else b'<html></html>'
+
+    class Job:
+        data = {}
+
+        def cancelled(self):
+            return False
+
+        def log(self, *a):
+            pass
+
+        def step(self, *a, **k):
+            pass
+    AF.get = get
+    seen = {}
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            e = BS._fetch_source(Job(), td, 'fr', 'enr51', layers=('heliports',))[0]
+            seen['alone'] = (list(urls), (e or {}).get('state'))
+        urls.clear()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            BS._fetch_source(Job(), td, 'fr', 'enr51')
+            seen['block'] = (AF.HELISTATIONS_URL in urls, len(urls))
+    finally:
+        AF.get = saved
+    c.eq(seen, {'alone': ([AF.HELISTATIONS_URL], 'downloaded'), 'block': (False, 7)}, 'the slice alone asks the ONE document (the list) and nothing of the eAIP; the block without the slice asks its seven documents and never the list', what='fetch')
 
 
 @case('K2444', 'P4 / decision C of the hosts (Sécurisation, 22 Dec 2026, condition 4: a stop on 403, 404 or 429, no loop): when the SIA says 403 or 429 to ONE of the requests of « Mettre à jour » of France (ENR 5.1, ENR 1.7, the list of the heliports, the five pages) the REMAINING requests of that update are not sent; a 404 stops only its own document (the address of the list carries a date and expires: normal)',

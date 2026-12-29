@@ -811,7 +811,7 @@ def country_noting(fn):
             return fn(job, args, ctx)
         given = bool(args.get('slices'))
         auto = getattr(job, 'auto', False) is True and regen_auto.country_form(args)
-        slices = list(args['slices']) if given else list(SL.TAKEN)
+        slices = list(args['slices']) if given else list(SL.ZONE)
         given_slices = tuple(slices)
         if auto:
             with _LOCK:

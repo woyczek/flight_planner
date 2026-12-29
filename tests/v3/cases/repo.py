@@ -10591,7 +10591,7 @@ def k3232(c):
 
 
 @case('I150', 'No function or class of tools/ is defined twice at the same level of a file: the second definition silently replaces the first for every caller (a rebase that merges without a conflict can leave both), so the file is refused', 'I', static=True,
-      rule="the relay, 30 Dec 2026 (a rebase of the helistation chain onto a base that already held `fixed_document` and `helistations_list` merged without a conflict and left five definitions for three functions: the last read would have won, in silence)")
+      rule="the relay, 29 Dec 2026 (a rebase of the helistation chain onto a base that already held `fixed_document` and `helistations_list` merged without a conflict and left five definitions for three functions: the last read would have won, in silence)")
 def i150(c):
     import ast
     dup = []

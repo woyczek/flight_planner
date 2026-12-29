@@ -12,7 +12,7 @@
     UNKNOWN = Object.freeze(['no-zone']),
     ROUTE_REASONS = Object.freeze(['no-route', 'no-contours']),
     // les COUCHES que le vol demande (l'ergonome, 24 déc. 2026 : les noms de LAYERS de tools/scope_rows.py, plus fra-rad ; les pélicandromes sont LIVRÉS avec l'appli (l'utilisateur, 24 déc. 2026) : jamais un besoin) ; la table de règles est `layersOf`
-    LAYERS = Object.freeze(['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad']),
+    LAYERS = Object.freeze(['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'heliports']),
     TAKE = Object.freeze(['redo', 'not-done',
       'fallback'
     ]), // les états de base/scope qui demandent une prise (current : rien ; none : aucun lecteur, rien à prendre)
@@ -228,9 +228,12 @@
       null, // levelBand() de frame/lib/current_flight.js, calculé par l'appelant : aucune coupure ici
       // les faits que la prise du RAD envoie au lanceur (rad_take.js : le niveau en FL, entier, et la date du vol) : absents, la ligne `fra-rad` ne les porte pas et `take` ne la lance pas
       lvl = pick('fl') == null || pick('fl') === '' ? NaN : Number(pick('fl')),
-      day = String(pick('date') ?? '');
+      day = String(pick('date') ?? ''),
+      // le code de type de l'aéronef du vol (Frame le pose tel que la base des types le tient ; ici seulement sa FORME est jugée : la catégorie se lit dans la base des types, jamais ici) ; absent sans aéronef
+      type = (t => /^[A-Z0-9]{2,4}$/.test(t) ? t : null)(String(pick('type') ?? '').trim().toUpperCase());
     return {
       rules,
+      type,
       band,
       fl: Number.isInteger(lvl) && lvl >= 0 && lvl <= 999 ? lvl : null,
       date: /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null,
@@ -315,6 +318,8 @@
     return {
       country: ['spaces', ...(air ? ['airways'] : []), ...(vfr ? ['ground_vfr'] : [])],
       airport: ['procedures'],
+      // la liste des hélistations (l'ergonome, 29 déc. 2026) : un vol dont l'aéronef est un HÉLICOPTÈRE (`f.family`, la première lettre de la description du type, lue par `of` dans la base des types : `classify(type).family` ; H seulement : un autogire, G, décolle d'une piste) la demande pour le pays du départ, de l'arrivée et de chaque dégagement ; le niveau et la règle de vol n'y changent rien
+      heliports: f?.family === 'H' ? ['heliports'] : [],
       flight: [...(ifr && f?.band === 'high' ? ['fra-rad'] : [])],
       // sous la coupure : récupérée SANS ÊTRE ATTENDUE (l'ergonome, 29 déc. 2026 : « son souci est la latence, pas le téléchargement »)
       soft: [...(ifr && f?.band === 'low' ? ['fra-rad'] : [])]
@@ -323,6 +328,8 @@
   async function build(flight, ctx) {
     const f = parse(flight);
     if (!f) return none('bad-flight');
+    f.family = f.type && typeof ctx.family === 'string' ? ctx.family :
+      null; // la famille du type (`classify(type).family`, lue par `of`) : sans type, jamais de famille
     if (f.example && !f.codes.length) return {
       ...none('example'),
       ok: true
@@ -419,13 +426,14 @@
           state: s.state,
           gesture: typeof s.gesture === 'string' ? s.gesture : 'none'
         } : {
-          state: whole === 'built' ? 'current' : 'not-done',
+          // la liste des hélistations n'est pas une couche de `base/scope` : elle est à prendre tant que le lanceur n'a pas dit « tenue pour ce cycle » (`auto-nothing`, sans requête) ; jamais « à jour » parce que le pays est construit
+          state: whole === 'built' && layer !== 'heliports' ? 'current' : 'not-done',
           gesture: 'none'
         };
       };
     for (const z of zones) {
       const home = z.home,
-        want = f.example ? [] : [...layersOf(f, z).country, ...(z.idents.length ? table.airport : [])];
+        want = f.example ? [] : [...layersOf(f, z).country, ...(z.idents.length ? [...table.airport, ...table.heliports] : [])];
       z.layers = want.map(layer => ({
         layer,
         ...stateOf(z.zone, layer, z.state)
@@ -676,7 +684,15 @@
     context,
     /** `need` avec ce que lit `context` : la forme que câblera le premier écran. */
     of: async (api, launcher, flight) => {
-      const ctx = await context(api, launcher),
+      const type = parse(flight)?.type,
+        // la famille du type (la première lettre de sa description : H hélicoptère, G autogire…), UNE seule lecture (`classify(type).family`, la base des types ; un type inconnu n'a pas de famille) : seulement quand le vol porte un type
+        family = type ? await call(async () => (await api.aircraft()).classify(type).family) : null,
+        ctx = {
+          ...(await context(api, launcher)),
+          ...(typeof family === 'string' ? {
+            family
+          } : {})
+        },
         first = await need(flight, ctx),
         ids = first.zones.map(z => z.zone).slice(0, MAX_ZONES);
       if (!first.ok || !ids.length || !ctx.can) return first;

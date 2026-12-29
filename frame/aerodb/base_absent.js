@@ -1026,7 +1026,9 @@
       // la cause d'un échec, dans la liste fermée du lanceur (frame/lib/fault_text.js FAULT_CODES) : jamais son texte, jamais un code hors liste
       faultOf = x => ['denied', 'missing', 'network', 'invalid', 'failed'].includes(x?.code) ? x.code : undefined,
       // les mots fermés du refus d'office du lanceur (tools/regen_auto.py AUTO_WORDS), UNE cause chacun : passés TELS QUELS (tout autre 409 : `busy`)
-      stateOf = e => e?.status === 409 ? ['auto-gave-up', 'auto-invalid', 'auto-limit', 'auto-nothing', 'auto-running'].includes(e
+      stateOf = e => e?.status === 409 ? ['auto-gave-up', 'auto-invalid', 'auto-limit', 'auto-nothing', 'auto-running', 'manual',
+        'not-personal'
+      ].includes(e
         .reason) ? e.reason :
       'busy' : e
       ?.offline || e?.refused ? 'launcher' :
@@ -1172,7 +1174,10 @@
     TAKEN = ['spaces',
       'airways'
     ], // les couches que `base/update` prend par `slices` (les noms de LAYERS de tools/scope_rows.py ; procedures, ground_vfr, fra-rad ont leurs verbes)
-    ZONE_ID = /^[a-z0-9][a-z0-9_-]{1,11}$/;
+    ZONE_ID = /^[a-z0-9][a-z0-9_-]{1,11}$/,
+    // la liste des hélistations : trois refus du lanceur ne disent RIEN du poste et n'arrêtent pas la suite (la liste est déjà tenue pour ce cycle, ou ce pays n'a aucune source qui la donne) ; la demande est retenue (`tried`), jamais redemandée dans la session
+    HELD = ['auto-nothing', 'manual', 'not-personal'],
+    held = (x, st) => x?.slices?.[0] === 'heliports' && HELD.includes(st);
   /** Ce que `need` a décidé, EXÉCUTÉ (l'ergonome, 24 déc. 2026) : `take(needs)`, `needs` = [{ zone, layer, icao? }] de `need` (ou des codes de terrains : l'ancien transport, le pays entier). Les couches `spaces` et `airways` d'une même
    *  zone font UNE demande `base/update { zones: [zone], fetch, ead: false, slices }` (les couches dans l'ordre de TAKEN ; jamais `personal`) ; les autres couches (procedures, ground_vfr, fra-rad, pelicandromes) ont leurs verbes : elles sont rendues
    *  dans `left`, rien n'est lancé pour elles ici. UN travail d'office à la fois : le premier part, les autres attendent la fin du précédent, réussie ou non. Une zone et ses couches déjà demandées dans la session ne sont pas redemandées
@@ -1234,7 +1239,9 @@
         }
       }
       // les couches de `need` : par zone, les couches prises par `slices` ensemble ; les autres sont rendues
-      const by = new Map();
+      const by = new Map(),
+        // la liste des hélistations (`heliports`, le besoin d'un vol en hélicoptère, 29 déc. 2026) : une demande à part par pays (`slices: ['heliports']`, jamais avec les autres tranches : le lanceur la prend seule, en UNE requête)
+        heli = new Set();
       // les routes NAT (une ligne `{ layer: 'nat' }` de `need`, sans pays) : rendues à `natEnsure` de la base, qui garde ses bornes ; après les travaux des pays du vol (le lanceur ne fait qu'une opération à la fois)
       const wantNat = list.some(x => x && typeof x === 'object' && x.layer === 'nat' && !x.zone) && typeof api.natEnsure ===
         'function',
@@ -1284,6 +1291,7 @@
       for (const o of list.filter(x => x && typeof x === 'object' && !(x.layer === 'nat' && !x.zone)).slice(0, 200)) {
         const zone = typeof o.zone === 'string' && ZONE_ID.test(o.zone) ? o.zone : '';
         if (zone && TAKEN.includes(o.layer)) by.set(zone, new Set([...(by.get(zone) || []), o.layer]));
+        else if (zone && o.layer === 'heliports') heli.add(zone);
         else if (o === radLine) continue; // la prise du RAD : `radEnsure`, jamais rendue dans `left`
         else if (typeof o.layer === 'string' && o.layer.length <= 20 && !out.left.some(l => l.zone === (zone || undefined) && l
             .layer === o.layer && l.icao === (typeof o.icao === 'string' ?
@@ -1297,12 +1305,12 @@
           } : {})
         });
       }
-      if (by.size) {
+      if (by.size || heli.size) {
         const info = launcher?.info?.(),
           here = !!info && !info.lan && typeof launcher.job === 'function' && ((await Promise.resolve(launcher.request?.(
             'regen/verbs')).catch(() => null))?.body?.verbs || []).includes('base/update');
-        for (const [zone, set] of by) {
-          const slices = TAKEN.filter(l => set.has(l)),
+        for (const [zone, set] of [...by, ...[...heli].map(z => [z, new Set(['heliports'])])]) {
+          const slices = set.has('heliports') ? ['heliports'] : TAKEN.filter(l => set.has(l)),
             key = `${zone}|${slices.join()}`;
           if (!here) out.skipped.push(...slices.map(layer => ({
             zone,
@@ -1341,7 +1349,7 @@
       const r = await launch(api, launcher, reader, first.zone, first.auto, first.slices).catch(() => ({
         state: 'error'
       }));
-      if (r.state === 'started' || r.state === 'error') mem.asked.add(first
+      if (r.state === 'started' || r.state === 'error' || held(first, r.state)) mem.asked.add(first
         .key); // demandé : réussi ou échoué, jamais redemandé dans la session ; busy, launcher : jamais demandé
       if (r.state === 'started') out.started.push(...said(first));
       else {
@@ -1360,7 +1368,8 @@
             ...more
           }];
         out.skipped.push(...fail(first));
-        if (r.state !== 'error') { // un travail tourne, pas de lanceur, plafond ou refus : la suite ne part pas non plus
+        if (r.state !== 'error' && !held(first, r
+            .state)) { // un travail tourne, pas de lanceur, plafond ou refus : la suite ne part pas non plus
           mem.running = false;
           mem.nat = false;
           mem.rad = null;
@@ -1379,8 +1388,8 @@
               n = await launch(api, launcher, reader, x.zone, x.auto, x.slices).catch(() => ({
                 state: 'error'
               }));
-            if (n.state === 'started' || n.state === 'error') mem.asked.add(x.key);
-            if (n.state !== 'started' && n.state !== 'error') {
+            if (n.state === 'started' || n.state === 'error' || held(x, n.state)) mem.asked.add(x.key);
+            if (n.state !== 'started' && n.state !== 'error' && !held(x, n.state)) {
               mem.queue.length = 0;
               break;
             }

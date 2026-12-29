@@ -618,7 +618,7 @@ def explain(verb):
         if verb == 'update' and not isinstance(a.get('fetch', True), bool):
             return {'reason': 'bad-field', 'field': 'fetch', 'message': 'fetch: true or false'}
         if verb in ('update', 'fetch') and 'slices' in a and SL.normalize(a['slices']) is None:
-            return {'reason': 'bad-field', 'field': 'slices', 'message': 'slices: one to four of ' + ', '.join(SL.TAKEN)}
+            return {'reason': 'bad-field', 'field': 'slices', 'message': 'slices: one or both of ' + ', '.join(SL.ZONE) + ', or heliports alone'}
         if verb in ('update', 'hosts') and not isinstance(a.get('ead', True), bool):
             return {'reason': 'bad-field', 'field': 'ead', 'message': 'ead: true or false'}
         if verb in ('purge', 'pickup') and not isinstance(a.get('dry', True), bool):

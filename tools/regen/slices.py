@@ -14,8 +14,9 @@ publié n'est jamais celui d'un paquet absent (N2). Aucune entrée-sortie : des 
 
 Le PLAFOND (Sécurisation P1 : il existe avant tout appelant) se compte en REQUÊTES PRÉVUES, par SITE et par TRANCHE : REQUEST_LIMIT, dans une session du lanceur."""
 
-SLICES = ('spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'pelicandromes')      # la liste fermée des noms (scope_rows.LAYERS + les deux prises à verbe propre) : jamais une tranche libre
-TAKEN = ('spaces', 'airways')
+SLICES = ('spaces', 'airways', 'heliports', 'procedures', 'ground_vfr', 'fra-rad', 'pelicandromes')      # la liste fermée des noms (scope_rows.LAYERS + les deux prises à verbe propre) : jamais une tranche libre
+ZONE = ('spaces', 'airways')      # ce que prend une mise à jour du pays SANS `slices` (et la forme de la prise d'office d'un vol) : jamais la liste des hélistations
+TAKEN = ZONE + ('heliports',)      # `heliports` : la liste des codes des hélistations du SIA (la France seule, par enr51) ; une tranche SEULE (jamais avec les autres), demandée par le besoin d'un vol en hélicoptère
 # SANS MESURE (l'ergonome, 24 déc. 2026 : le nombre vient après la table d'AeroDB, et il s'écrit « sans mesure ») : un trajet de douze pays traversés coûte au plus une requête par pays à un site pour une tranche (une couche
 # d'openAIP donne une tranche) ; la mémoire des arrêts (une tranche prise n'est plus redemandée) fait que les mêmes pays ne coûtent rien la fois suivante. Quarante laissent trois vols longs de pays tous neufs dans une session et
 # arrêtent net un appelant qui boucle sur les soixante identifiants connus : `auto-limit`. À corriger sur la première mesure d'un vrai vol long.
@@ -27,7 +28,8 @@ REQUEST_LIMIT = 40
 LAYERS = {
     ('openaip', 'asp'): ('spaces',), ('openaip', 'nav'): ('airways',),
     ('faa', 'sua'): ('spaces',), ('faa', 'mtr'): ('spaces',), ('faa', 'nasr'): ('airways',), ('faaclass', 'class'): ('spaces',),
-    ('dfs', 'Airspace'): ('spaces',), ('dfs', 'Routes'): ('airways',), ('dfs', 'Waypoints'): ('airways',), ('dfs', 'Navaids'): ('airways',)}
+    ('dfs', 'Airspace'): ('spaces',), ('dfs', 'Routes'): ('airways',), ('dfs', 'Waypoints'): ('airways',), ('dfs', 'Navaids'): ('airways',),
+    ('enr51', 'heliports'): ('heliports',)}      # la liste des hélistations : UNE requête (le document du SIA), jamais les pages de l'eAIP ; elle n'est pas dans WHOLE (les pages d'enr51 ne la portent pas)
 # les sources servies EN BLOC : (ce qu'elles portent parmi TAKEN, requêtes prévues, sans mesure). enr51 : les cinq pages de routes (airways) et l'ENR 5.1 (spaces), plus l'ENR 1.7, en une seule fonction (la liste des hélistations n'en fait PAS partie d'office : le geste « Mettre à jour » la prend seul, `gesture`) ;
 # navcan : le DAH, partie 5 (spaces), un seul PDF. UK Mil (ukmil) n'y est PAS : rien d'office.
 WHOLE = {'enr51': (('spaces', 'airways'), 7), 'navcan': (('spaces',), 2)}
@@ -39,10 +41,12 @@ PERSONAL = {'avinor': ('airways',), 'airnav': ('airways',), 'lgs': ('airways',),
 
 
 def normalize(v):
-    """La liste `slices` d'un argument : 1 à len(TAKEN) noms de TAKEN sans doublon, dans l'ordre de TAKEN ; None si refusée (jamais une tranche libre)."""
-    if not isinstance(v, list) or not 1 <= len(v) <= len(TAKEN) or any(not isinstance(s, str) or s not in TAKEN for s in v) or len(set(v)) != len(v):
+    """La liste `slices` d'un argument : 1 à len(ZONE) noms de ZONE sans doublon, dans l'ordre de ZONE, OU `['heliports']` seule ; None si refusée (jamais une tranche libre, jamais les hélistations avec une autre tranche)."""
+    if v == ['heliports']:
+        return list(v)
+    if not isinstance(v, list) or not 1 <= len(v) <= len(ZONE) or any(not isinstance(s, str) or s not in ZONE for s in v) or len(set(v)) != len(v):
         return None
-    return [s for s in TAKEN if s in v]
+    return [s for s in ZONE if s in v]
 
 
 def manual(ids, cat):

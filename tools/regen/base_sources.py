@@ -518,6 +518,7 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
     s = SOURCES[source]
     p = s['provider']
     files, errors, removed, cancelled = [], [], [], False
+    listed_only = False
 
     stopped = []      # SOG-0841 (lot 2) : un travail cédé à un geste pendant la lecture du fournisseur : rien n'a été écrit, ce n'est pas un échec
 
@@ -558,10 +559,13 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
         before = _names(folder)
         call(aero_fetch.enaire, data)
         removed = [f"{FOLDERS['enaire']}/{n}" for n in sorted(before - _names(folder))]  # les amendements précédents que enaire() retire
+    elif p == 'enr51' and layers:      # la tranche `heliports` SEULE (le besoin d'un vol en hélicoptère) : la liste du SIA, une requête, jamais les pages de l'eAIP
+        listed_only = True
+        call(aero_fetch.helistations_list, data)
     else:
         call(aero_fetch.enr51_pages if p == 'enr51' else getattr(aero_fetch, p), data, **({'downloads': downloads} if p == 'navpt' else {'job': job} if p == 'nat' and getattr(job, 'resumable', False) else {'kinds': layers} if p == 'dfs' and layers is not None else {'listed': gesture} if p == 'enr51' else {}))      # nat repris seul : sa lecture réseau en fil d'aide, ses écritures sous bouclier (SOG-0841) ; navpt : prend aussi le fichier pris à la main dans les dossiers du lanceur (SOG-0244)
     cancelled = cancelled or bool(stopped)
-    chain = _helistations_chain(job, data, ctx, files) if p == 'enr51' and gesture and ctx is not None and not cancelled else None      # P4 (B) : le document pris est lu dans la foulée, par le lanceur
+    chain = _helistations_chain(job, data, ctx, files) if p == 'enr51' and (gesture or listed_only) and ctx is not None and not cancelled else None      # P4 (B) : le document pris est lu dans la foulée, par le lanceur
     if not files and not errors:
         if cancelled:
             return None, files, errors, [], True

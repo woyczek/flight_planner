@@ -40427,7 +40427,7 @@ const flight = { dep: 'lfxc', arr: 'EGXX', altn: ['LFXD', 'LFXE'], route: { poin
          '`zonesOfAerodromes`: upper-cased, trimmed, duplicates ignored, what is no code dropped, the zones sorted; a code with no zone (or the NAT zone, or a key such as `__proto__`) is unknown; a failing `ready` stops nothing', what='zonesOfAerodromes')
     c.eq(out['zoBig'], {'zones': 60, 'asked': 100, 'sorted': True, 'unknown': 0}, '100 codes at most are read, 60 zones at most are given, sorted', what='caps')
     c.eq(out['zoNone'], [{'zones': [], 'unknown': ['LFXC']}, {'zones': [], 'unknown': []}, {'zones': [], 'unknown': ['LFXC']}], 'no api or a failing preview: every code is unknown; codes that are not a list: nothing; no exception', what='no api')
-    c.eq(out['codes'], {'offer': ['few', 'crossing', 'zones', 'unknown', 'built', 'building', 'unbuildable', 'bad-flights'], 'layers': ['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad'], 'skipped': ['manual', 'not-personal'], 'why': ['home', 'dep', 'arr', 'altn', 'route'], 'state': ['built', 'stale', 'missing', 'building', 'unbuildable'], 'unbuildable': ['no-launcher', 'not-covered'], 'unknown': ['no-zone'], 'route': ['no-route', 'no-contours']},
+    c.eq(out['codes'], {'offer': ['few', 'crossing', 'zones', 'unknown', 'built', 'building', 'unbuildable', 'bad-flights'], 'layers': ['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'heliports'], 'skipped': ['manual', 'not-personal'], 'why': ['home', 'dep', 'arr', 'altn', 'route'], 'state': ['built', 'stale', 'missing', 'building', 'unbuildable'], 'unbuildable': ['no-launcher', 'not-covered'], 'unknown': ['no-zone'], 'route': ['no-route', 'no-contours']},
          'the closed lists of codes (no text of the screen in aerodb)', what='codes')
 
 
@@ -40611,8 +40611,8 @@ const skip = n => n.skipped.map(x => [x.zone || '', x.layer, x.why].filter(Boole
     c.eq(out['tick'], [['xb:spaces:manual', 'xb:airways:not-personal'], []], 'a layer whose way out is a deposited file or the tick is skipped with its closed word, never asked', what='tick')
     c.eq(out['pelican'], [[], [], [], False], 'the pelican sites are DELIVERED with the application (the user, 24 Dec 2026): `need` never answers them, whatever `flight.pelican` says (no line, no skipped, not in the closed list)', what='pelican')
     c.eq(out['noLauncher'], [[], ['unbuildable']], 'no launcher: nothing to take', what='no launcher')
-    c.eq(out['table'], [{'country': ['spaces', 'airways'], 'airport': ['procedures'], 'flight': ['fra-rad'], 'soft': []}, {'country': ['spaces', 'ground_vfr'], 'airport': ['procedures'], 'flight': [], 'soft': []}, {'country': ['spaces', 'airways'], 'airport': ['procedures'], 'flight': [], 'soft': ['fra-rad']}, {'country': ['spaces', 'airways'], 'airport': ['procedures'], 'flight': [], 'soft': []}], 'the table alone, with no ctx and no launcher: `flight` is awaited (IFR, high), `soft` is taken without being awaited (IFR, low)', what='table')
-    c.eq(out['codes'], [['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad'], ['manual', 'not-personal']], 'the closed lists', what='codes')
+    c.eq(out['table'], [{'country': ['spaces', 'airways'], 'airport': ['procedures'], 'heliports': [], 'flight': ['fra-rad'], 'soft': []}, {'country': ['spaces', 'ground_vfr'], 'airport': ['procedures'], 'heliports': [], 'flight': [], 'soft': []}, {'country': ['spaces', 'airways'], 'airport': ['procedures'], 'heliports': [], 'flight': [], 'soft': ['fra-rad']}, {'country': ['spaces', 'airways'], 'airport': ['procedures'], 'heliports': [], 'flight': [], 'soft': []}], 'the table alone, with no ctx and no launcher: `flight` is awaited (IFR, high), `soft` is taken without being awaited (IFR, low)', what='table')
+    c.eq(out['codes'], [['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'heliports'], ['manual', 'not-personal']], 'the closed lists', what='codes')
     sa, sg, sgv = ['spaces', 'airways'], ['spaces', 'ground_vfr'], ['spaces', 'airways', 'ground_vfr']
     c.eq(out['letters'], [['I', 'high', sa, ['fra-rad']], ['V', 'high', sg, []], ['Y', 'high', sgv, ['fra-rad']], ['Z', 'high', sgv, ['fra-rad']], [None, 'high', sa, []], [None, 'low', sgv, []], [None, None, sa, []]], 'the LETTER of box 8 as Carburant writes it (`route.rules`), one line each: I the IFR part, V the VFR part, Y and Z the UNION of the two (no `mixed` value), absent (not said) spaces and airways plus ground_vfr when the band is low (level or ceiling of the sheet under the cut), never IFR by default; fra-rad only with an IFR part said and the high band', what='rules letters')
     c.eq(out['words'], ['I', 'V', None, None, None, None, None, 'I'], 'the words IFR and VFR are read as their letter; anything else (mixed, x, empty, null, a number) is not said', what='rules words')
@@ -40963,6 +40963,80 @@ const only = n => key(n).filter(k => k.includes('ground_vfr'));
     c.eq(out['contextNone'], ['AD', None], 'a civil aerodrome says its type; a row of the shipped list never gives MIL', what='context civil')
     src = (c.root / 'frame' / 'aerodb' / 'flight_need.js').read_text(encoding='utf-8')
     c.ok(not re.search(r"'MIL'[^\n]*\bzone\b|startsWith\(|slice\(0, ?2\)", re.sub(r'//[^\n]*', '', src)), '', 'no prefix is read to decide a military aerodrome', what='no prefix')
+
+
+@case('K3375', "A flight whose AIRCRAFT is a helicopter asks the list of the heliports of the countries of its departure, its arrival and each alternate (the ergonomist, 29 Dec 2026): `layersOf` has a layer `heliports` (the family is read by `of` at ONE place, `classify(type).family === 'H'`, never guessed from the aerodrome); one line `{ zone, layer: 'heliports' }` per country holding a departure, an arrival or an alternate, none for a country that is only crossed; an aeroplane, an unknown type or no type asks nothing; the rules and the level change nothing (a helicopter under VFR asks it too); the aircraft changed on the same flight changes the need; a list already held for the cycle (`base/scope` says `current`) asks nothing; the take sends `base/update { slices: ['heliports'] }` ALONE and a refusal that says the list is held, or that the country has no source, is a cause kept in `skipped` that stops nothing",
+      'K', static=True, tags=('aerodb',),
+      rule="the ergonomist through the relay, 29 Dec 2026: « Une couche `heliports` dans `layersOf`, jamais une reconnaissance par le code du terrain, mêmes bornes que les autres besoins […] Type absent, inconnu ou d'une autre catégorie → rien : un type qu'on ne sait pas classer ne demande jamais les hélistations »")
+def k3367(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    root = c.root / 'frame' / 'aerodb'
+    script = (r"""
+const N = window.AeroDBFlightNeed, BA = window.AeroDBBaseAbsent;
+const sq = (w, s, e, n) => [[w, s], [e, s], [e, n], [w, n], [w, s]];
+const outlines = { xa: { rings: [sq(0, 0, 10, 10)] }, xb: { rings: [sq(10, 0, 20, 10)] }, xc: { rings: [sq(20, 0, 30, 10)] }, xd: { rings: [sq(10, 10, 20, 20)] } };
+const country = { LFXC: 'xa', LFXD: 'xb', EGXX: 'xc', EBXA: 'xd' }, at = { LFXC: { lat: 5, lon: 5 }, LFXD: { lat: 5, lon: 15 }, EGXX: { lat: 5, lon: 25 }, EBXA: { lat: 15, lon: 15 } };
+const zonesOfAerodromes = async codes => ({ zones: [...new Set(codes.map(c => country[c]).filter(Boolean))].sort(), unknown: codes.filter(c => !country[c]) });
+const NOW = '2026-12-10', cyc = d => ({ cycles: { [d]: {} } });
+const ctx = (o = {}) => ({ zonesOfAerodromes, place: c => at[c] || null, outlines, inForce: NOW, can: true, base: Object.fromEntries(['xa', 'xb', 'xc', 'xd'].map(z => [z, cyc(NOW)])), ...o });
+const L = state => ({ state, gesture: 'none' });
+const current = Object.fromEntries(['xa', 'xb', 'xc', 'xd'].map(z => [z, { layers: { spaces: L('current'), airways: L('current'), procedures: L('current'), ground_vfr: L('current') } }]));
+const key = n => n.needs.map(x => [x.zone || '', x.layer, x.icao || ''].filter(Boolean).join(':')).filter(k => k.includes('heliports'));
+// the types of the case (a helicopter, an aeroplane, a type the base does not know), written here: the family (the first letter of the description) comes from the type base, as `of` reads it
+const db = { EC35: { tdesig: 'EC35', description: 'H2T' }, C172: { tdesig: 'C172', description: 'L1P' }, AUTO: { tdesig: 'AUTO', description: 'G1P' } };
+const types = window.AeroDBAircraft.create({ db });
+const flight = { dep: 'LFXC', arr: 'LFXD', altn: ['EGXX'], rules: 'IFR', band: 'high', route: { points: [{ id: 'LFXC', lat: 5, lon: 5 }, { id: 'WPT1', lat: 13, lon: 14 }, { id: 'LFXD', lat: 5, lon: 15 }] } };
+const api = { aircraft: async () => types, zonesOfAerodromes, reference: { ready: async () => {}, preview: c => ({ airport: at[c] }) }, publication: async () => ({ base: ctx().base }), zoneOutlines: async () => outlines, stationCoverage: async () => ({ ids: ['xa', 'xb', 'xc', 'xd'] }) };
+const asked = [];
+const launcher = { info: () => ({ lan: false }), request: async p => ({ body: p === 'regen/verbs' ? { verbs: ['base/update', 'base/scope'] } : {} }), current: () => null,
+  job: async (p, body) => { asked.push(body); return body.verb === 'scope' ? { state: 'done', result: { scope: { zones: current } } } : { state: 'done', result: { ok: true } }; } };
+const via = async f => { asked.length = 0; return key(await N.of(api, launcher, f)); };
+(async () => {
+  const R = {};
+  R.heli = await via({ ...flight, type: 'EC35' });
+  R.plane = await via({ ...flight, type: 'C172' });
+  R.gyro = await via({ ...flight, type: 'AUTO' });
+  R.unknown = await via({ ...flight, type: 'ZZZZ' });
+  R.none = await via(flight);
+  R.badForm = await via({ ...flight, type: 'ec 35 !' });
+  R.vfr = await via({ ...flight, type: 'EC35', rules: 'VFR', band: null });
+  R.change = [await via({ ...flight, type: 'C172' }), await via({ ...flight, type: 'EC35' }), await via({ ...flight, type: 'C172' })];
+  R.heliHeld = key(await N.need({ ...flight, type: 'EC35' }, ctx({ family: 'H', scope: Object.fromEntries(Object.entries(current).map(([z, v]) => [z, { layers: { ...v.layers, heliports: L('current') } }])) })));
+  R.table = [N.layersOf({ family: 'H' }).heliports, N.layersOf({ family: 'G' }).heliports, N.layersOf({ family: 'L' }).heliports, N.layersOf({}).heliports, N.layersOf({ rules: 'VFR', family: 'H' }).heliports];
+  R.typeKept = [N.layersOf({ family: 'H', type: null }).heliports.length, (await N.need({ ...flight, type: 'EC35' }, ctx({ family: 'H' }))).needs.length > 0, (await N.need({ ...flight, type: null }, ctx({ family: 'H' }))).needs.filter(x => x.layer === 'heliports').length];
+  // the take: one request for the list, alone; a refusal that says « held » or « no source » is a cause kept, nothing is stopped
+  const replies = { xa: 'ok', xb: 'auto-nothing', xc: 'manual', xd: 'ok' };
+  const sent = [];
+  const tl = { info: () => ({ lan: false }), request: async () => ({ body: { verbs: ['base/update'] } }), current: () => null,
+    job: async (p, body, o) => { sent.push([body.args.zones[0], body.args.slices, body.auto]); const w = replies[body.args.zones[0]]; if (w === 'ok') { o?.onProgress?.({}); return { state: 'done', ok: true, result: { ok: true } }; } return { status: 409, reason: w }; } };
+  const tapi = { stationCoverage: async () => ({ ids: [], stored: false, built: false }), refresh: () => {} };
+  const out = await BA.take(tapi, tl, { read: async () => null }, [{ zone: 'xb', layer: 'heliports' }, { zone: 'xc', layer: 'heliports' }, { zone: 'xa', layer: 'heliports' }]);
+  await new Promise(r => setTimeout(r, 50));
+  R.take = [sent, out.started, out.waiting, out.skipped.map(x => [x.zone, x.layer, x.why])];
+  const again = await BA.take(tapi, tl, { read: async () => null }, [{ zone: 'xb', layer: 'heliports' }, { zone: 'xc', layer: 'heliports' }, { zone: 'xa', layer: 'heliports' }]);
+  R.again = again.skipped.map(x => [x.zone, x.layer, x.why]);
+  console.log(JSON.stringify(R));
+})();
+""")
+    res = subprocess.run([node], input='globalThis.window = {}; globalThis.document = {}; globalThis.CustomEvent = class { constructor(t) { this.type = t; } };\n' + (root / 'aircraft.js').read_text(encoding='utf-8') + '\n' + (root / 'flight_need.js').read_text(encoding='utf-8')
+                         + '\n' + (root / 'words.js').read_text(encoding='utf-8') + '\n' + (root / 'base_absent.js').read_text(encoding='utf-8') + '\n' + script, capture_output=True, text=True, encoding='utf-8', timeout=90)
+    try:
+        o = json.loads(res.stdout)
+    except ValueError:
+        c.ok(False, (res.stdout + res.stderr)[-1200:], 'node answers JSON', 'the page code runs under node', what='run')
+        return
+    c.eq([o['heli'], o['plane'], o['gyro'], o['unknown'], o['none'], o['badForm']], [['xa:heliports', 'xb:heliports', 'xc:heliports'], [], [], [], [], []], 'a helicopter: one line `heliports` per country of the departure, the arrival and the alternate (xd is not in the flight: nothing for it, nor for a country only crossed); an aeroplane, a GYROPLANE of the base (family G: it takes off from a runway), a type the base does not know, no type, a type of a bad form: nothing', what='by type')
+    c.eq(o['vfr'], ['xa:heliports', 'xb:heliports', 'xc:heliports'], 'the rules and the level change nothing: a helicopter under VFR asks it too', what='rules')
+    c.eq(o['change'], [[], ['xa:heliports', 'xb:heliports', 'xc:heliports'], []], 'the aircraft changed on the same flight changes the need, both ways', what='change')
+    c.eq(o['heliHeld'], [], 'a list that `base/scope` says current for the cycle asks nothing', what='held')
+    c.eq((o['table'], o['typeKept']), ([['heliports'], [], [], [], ['heliports']], [1, True, 0]), 'ONE table (`layersOf`): the family H (the helicopters) gives the layer, any other (a gyroplane G, an aeroplane, none) gives nothing; a flight without a type never carries a category into the need', what='table')
+    c.eq(o['take'], [[['xb', ['heliports'], True], ['xc', ['heliports'], True], ['xa', ['heliports'], True]], [], [{'zone': 'xc', 'layer': 'heliports'}, {'zone': 'xa', 'layer': 'heliports'}],
+                     [['xb', 'heliports', 'auto-nothing']]], 'the list is asked ALONE, one request per country, `auto: true`; « held for the cycle » and « no source » are causes of `skipped` and the next country is still asked', what='take')
+    c.eq(o['again'], [['xb', 'heliports', 'tried'], ['xc', 'heliports', 'tried'], ['xa', 'heliports', 'tried']], 'what was asked, refused or not, is kept for the session: the same flight again does not call the launcher again', what='again')
 
 
 @case('K3108', "A departure from a PELICAN site asks nothing to download (the user, 24 Dec 2026: the pelican sites are DELIVERED with the application; the ergonomist's table of 24 Dec 2026, beta 1): a VFR flight that leaves a pelican site (a code of the site, `flight.pelican`) asks the same layers as any VFR flight of its country (spaces, VFR ground, the procedures of the aerodromes it names) and NOTHING for the pelican sites: no line, no skipped line, no layer of that name in the closed list, whatever the flag says, with or without a launcher; the flag changes nothing in the table (`layersOf`).",
