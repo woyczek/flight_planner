@@ -2062,7 +2062,7 @@ The ETAs and the planned position are **derived**, never read from `progress`: `
 | airspaces | `.mp-lv` (content), `.mp-lv-col` (graph column), `.mp-lv-list`, `.mp-lv-n`, `.mp-lv-name`, `.mp-lv-lim`, `.mp-lv-unk` (unreadable ceiling), `details.mp-lv-also` |
 | choose mode | `.mp-box.mp-choosing` (the base map dimmed); body `.mp-dbody[data-kind=choose]` > `.mp-ch[data-family]` > `.mp-ch-chips` (`.mp-ch-chip[data-rwy]`, `aria-pressed`) and `.mp-ch-list` of `.mp-ch-row[data-id]` (`data-id=none` first; `data-hl`; `--c` the hue) |
 | tooltip | `.mp-tip.mp-hover`, its "Aussi ici" line `.mp-also` |
-| Layers | `.mp-layers` (the content, kept by the module), the complexity block `.mp-l-detail` (value `[data-detail-v]`), help `#mp-detail-help`, boxes `[data-layer=<key>]`, "Around the flight only" `.mp-l-main` (first), the selectors `select.mp-pick` and `select.mp-mappick` (last) |
+| Layers | `.mp-layers` (the content, kept by the module), the complexity block `.mp-l-detail` (no figure: « moins » / « plus » at its two ends, `[data-cx-end=less|more]`, the ergonomist, 29 Dec 2026, case K3334), help `#mp-detail-help`, boxes `[data-layer=<key>]`, "Around the flight only" `.mp-l-main` (first), the selectors `select.mp-pick` and `select.mp-mappick` (last) |
 | VFR, point card | `.mp-vfr-pts` (points list); the chosen runway and procedures of the flight's aerodrome `.mp-ad-proc[data-proc=dep\|arr]` with its `[data-go="fuel?focus=dep\|arr"]` button; the route point's card `.mp-tip.mp-pcard` (`role="dialog"`) |
 | empty state, links | `.mp-empty` (card in the map area); buttons `[data-go=fuel\|settings]` |
 | tuning | `.mp-tune`, rows `.mp-tune-row` |

@@ -562,6 +562,9 @@ export const TX = {
     'Ladeposition zu prüfen; nicht für die echte Navigation.', 'Posición de carga por verificar; no apta para la navegación real.'
   ],
   detail: ['Complexité', 'Complexity', 'Komplexität', 'Complejidad'],
+  // les deux bouts du curseur de Complexité, sans chiffre : un décalage de zoom de −4 à +4 ne dit rien à un pilote (l'ergonome, 29 déc. 2026)
+  cxLess: ['moins', 'less', 'weniger', 'menos'],
+  cxMore: ['plus', 'more', 'mehr', 'más'],
   zoomNames: {
     asFir: ['FIR / UIR', 'FIR / UIR', 'FIR / UIR', 'FIR / UIR'],
     asTma: ['TMA', 'TMA', 'TMA', 'TMA'],

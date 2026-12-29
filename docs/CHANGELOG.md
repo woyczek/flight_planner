@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Map, Layers: the Complexity slider says no figure any more — « moins » at its left end, « plus » at its right end (four languages); « Complexité 0 » with the cursor in the middle read as « no complexity » (case K3334).
 - Readers: reuse shared Annex identity, datum, grid, direction and geometry kernels for direct point/outbound-leg HTML rows; add author Mongolia/Bahrain declarations with 370 source-confirmed segments, preserved gaps and bounded expanded work. Keep registry/intake and metric procedure qualification separate.
 - Readers: extend the shared Annex opt-ins for split magnetic-track headers, explicit FL/STD pairs and scoped GEN datum wording; add an author Myanmar candidate with 122 directed source-confirmed segments. Keep historical source dates and unknown fields explicit. Consolidate the country ledger into the single Codex reader roadmap.
 - Settings › Synchronisation: when the guard refuses a pass (`shelf-failed`: the backup copy of the held files failed, nothing was sent), the line « Last error » of the card says the same sentence as the note, until the next send that succeeds; on that screen the note stays silent (one sentence, once), elsewhere it is said as before (case K3371).

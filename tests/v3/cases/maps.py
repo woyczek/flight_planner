@@ -1339,7 +1339,7 @@ _K3005_SPY = """(() => { const W = window.__k3005 = { puts: [] }, P = /cache\\/m
 _K3005_SET = """([v, ev]) => { const r = document.querySelector('input[data-layer=detail]'); r.value = v;
   for (const t of ev) r.dispatchEvent(new Event(t, { bubbles: true })); return true }"""
 _K3005_NOW = """() => { const m = document.querySelector('[data-module="maps"] .mp-map'), r = document.querySelector('input[data-layer=detail]');
-  return { eff: m && m.dataset.zoomEff ? +m.dataset.zoomEff : null, said: (document.querySelector('[data-detail-v]')?.textContent || '').trim(), v: r ? +r.value : null } }"""
+  return { eff: m && m.dataset.zoomEff ? +m.dataset.zoomEff : null, said: (document.querySelector('.mp-l-detail')?.textContent || '').trim(), v: r ? +r.value : null } }"""
 
 
 @case('K3005', 'The « Détail » slider of Layers writes on release, never on each notch: dragged through three values the map follows each one (the value said, the '
@@ -1362,7 +1362,7 @@ def k3005(c):
         c.until(f"(() => {{ const n = ({_K3005_NOW})(); return n.eff !== null && Math.abs(n.eff - ({d0['eff']} + ({v}))) < 0.15 }})()", timeout=8000,
                 what=f'the map follows the notch {v} (effective zoom)')
         now = c.js(_K3005_NOW)
-        c.ok(str(v) in now['said'].replace('−', '-'), now, f'the value {v} is said beside the slider', what=f'said {v}')
+        c.ok(now['v'] == v and not any(ch.isdigit() for ch in now['said']), now, f'the slider is at {v}, and no figure is said beside it (« moins » / « plus », K3334)', what=f'at {v}')
     c.wait(1500)
     c.eq(c.js("() => window.__k3005.puts"), [], 'dragged through three notches: nothing written (red before: one write per notch)', what='drag writes')
     # (2) released: one write, the last value
@@ -1466,12 +1466,12 @@ def d17(c):
     c.wait(300)
     c.shot('D17_layers_390.png')   # the general view of the Layers content, to compare with the former place of the slider (SOG-0183 refused)
     g = c.js("""() => { const r = e => { const b = e.getBoundingClientRect(); return { t: b.top, b: b.bottom, h: b.height, l: b.left, r: b.right } };
-        const lab = document.querySelector('.mp-l-detail'), inp = lab.querySelector('input'), val = lab.querySelector('[data-detail-v]'), help = document.getElementById('mp-detail-help'), nxt = document.querySelector('.mp-layer-cx ~ .mp-layer-set > :first-child');
+        const lab = document.querySelector('.mp-l-detail'), inp = lab.querySelector('input'), val = lab.querySelector('[data-cx-end=less]'), help = document.getElementById('mp-detail-help'), nxt = document.querySelector('.mp-layer-cx ~ .mp-layer-set > :first-child');
         return { box: r(document.querySelector('.mp-layers')), lab: r(lab), inp: r(inp), val: r(val), help: r(help), nxt: r(nxt), described: inp.getAttribute('aria-describedby') } }""")
     c.le(round(g['lab']['h']), 56, 'the whole Complexity block (label, value, slider) is at most 56 px high at 390 px', what=f'{c.design}: block {g["lab"]["h"]:.0f} px')
     c.ge(round(g['lab']['r'] - g['lab']['l']), round(g['box']['r'] - g['box']['l']) - 2, 'the slider’s line spans the whole width of the Layers content, as before SOG-0183 (it was squeezed in the first column of the grid)', what='slider line width against the content')
     c.ge(round(g['inp']['h']), 40, 'the slider keeps a finger-sized height', what='slider height')
-    c.le(round(abs(g['val']['t'] + g['val']['b'] - g['inp']['t'] - g['inp']['b']) / 2), 4, 'the value is on the slider\'s line (label · value · slider on one row)', what='value against slider, vertical centres')
+    c.le(round(abs(g['val']['t'] + g['val']['b'] - g['inp']['t'] - g['inp']['b']) / 2), 4, '« moins » is on the slider\'s line (label · moins · slider · plus on one row, K3334)', what='« moins » against slider, vertical centres')
     c.ge(round(g['inp']['r'] - g['inp']['l']), 90, 'the slider keeps a usable width beside its label', what='slider width')
     c.le(round(g['help']['h']), 2, 'the help sentence reserves no height (it is the label\'s tooltip and the slider\'s description)', what='help box height')
     c.ok(g['described'] == 'mp-detail-help', f'aria-describedby {g["described"]!r}', 'the slider is still described by the help sentence')

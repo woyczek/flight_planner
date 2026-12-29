@@ -17776,6 +17776,32 @@ def k3333(c):
     c.check_errors()
 
 
+@case('K3334', 'The Complexity slider of Layers says no figure: the word « Complexité », « moins » at its left end and « plus » at its right end (four languages); '
+      'the slider still goes from −4 to +4 and the map follows it', 'D', tags=('maps', 'sheet'), designs=('standard',), screens=True, night=False, langs4=True,
+      rule='The ergonomist, 29 Dec 2026 (night, after « Complexité 0 » read as « no complexity » with the cursor in the middle): « (b), et SANS le nombre — '
+           'un décalage de zoom de −4 à +4 ne dit rien à un pilote : le libellé « Complexité », « moins » au bout gauche, « plus » au bout droit »')
+def k3334(c):
+    f = flight()   # invented LFXC → LFXD (the rule of new cases)
+    f['route'] = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.60}],
+                  'distanceNm': 75, 'trackDeg': 132}
+    c.open('maps', docs=fdocs(f), flight=False)
+    c.page.add_style_tag(content='#fNotes{display:none!important}')
+    c.tap('[data-mp="layers"]')   # the Layers button (layers_btn of maps.py)
+    c.until("window.__t.shown(document.querySelector('.mp-dbody input[data-layer=detail]'))", what='the Layers content shows the slider')
+    c.wait(300)
+    g = c.js("""() => { const lab = document.querySelector('.mp-l-detail'), inp = lab.querySelector('input'), b = e => e && e.getBoundingClientRect();
+      const less = lab.querySelector('[data-cx-end=less]'), more = lab.querySelector('[data-cx-end=more]');
+      return { text: lab.textContent.replace(/\\s+/g, ' ').trim(), less: less && less.textContent.trim(), more: more && more.textContent.trim(),
+        order: less && more ? [b(less).right <= b(inp).left + 1, b(more).left >= b(inp).right - 1] : null, min: inp.min, max: inp.max, v: inp.value } }""")
+    words = {'fr': ('Complexité', 'moins', 'plus'), 'en': ('Complexity', 'less', 'more'), 'de': ('Komplexität', 'weniger', 'mehr'), 'es': ('Complejidad', 'menos', 'más')}[c.lang]
+    c.eq([g['less'], g['more']], list(words[1:]), 'the two ends of the slider say « moins » and « plus » (red before: none)', what='ends')
+    c.ok(g['text'].startswith(words[0]) and not any(ch.isdigit() for ch in g['text']), g, 'the label is the word alone, no figure (red before: « Complexité 0 »)', what='no figure')
+    c.eq(g['order'], [True, True], '« moins » left of the slider, « plus » right of it', what='order')
+    c.eq([g['min'], g['max'], g['v']], ['-4', '4', '0'], 'the slider keeps its steps, at the middle by default', what='steps')
+    c.shot(f'K3334_complexity_{c.width}_{c.lang}.png')
+    c.check_errors()
+
+
 _D416_CHIPS = """() => [...document.querySelectorAll('[data-module="maps"] .mp-chip[data-view]')].map(b => [b.dataset.view, b.getAttribute('aria-disabled') === 'true', b.title, b.getAttribute('aria-label')])"""
 
 

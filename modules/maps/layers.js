@@ -508,7 +508,7 @@ export function layersHtml(ctx) {
 <div class="mp-layer-set mp-layer-corr"${mission ? ' hidden' : ''}>
 <label class="mp-l-main"><input type="checkbox" data-layer="corridor"> <span>${esc(ctx.t(TX.layerNames.corridor))}<small class="f-muted">${esc(ctx.t(TX.corrSub))}</small></span></label>
 <small class="mp-corr-why f-muted" hidden>${esc(ctx.t(TX.corrForced))}</small><small class="mp-cx-note f-muted" hidden>${esc(ctx.t(TX.cxReduced))}</small></div>
-<div class="mp-layer-cx"><label class="mp-l-detail" title="${esc(ctx.t(TX.detailHelp))}">${esc(ctx.t(TX.detail))} <span data-detail-v></span><input type="range" min="-4" max="4" step="1" data-layer="detail" aria-describedby="mp-detail-help"></label>
+<div class="mp-layer-cx"><label class="mp-l-detail" title="${esc(ctx.t(TX.detailHelp))}">${esc(ctx.t(TX.detail))} <span class="mp-cx-end" data-cx-end="less">${esc(ctx.t(TX.cxLess))}</span><input type="range" min="-4" max="4" step="1" data-layer="detail" aria-describedby="mp-detail-help"><span class="mp-cx-end" data-cx-end="more">${esc(ctx.t(TX.cxMore))}</span></label>
 <span id="mp-detail-help" class="f-muted mp-l-help">${esc(ctx.t(TX.detailHelp))}</span></div>
 <div class="mp-layer-set">
 <span class="mp-ad-row">${esc(ctx.t(TX.adLayer))} · ${esc(ctx.t(TX.adAlways))}</span><ul class="mp-ad-lg" data-ad-lg hidden></ul>
@@ -598,10 +598,8 @@ export function fillLayers() {
         c.max = max;
         c.min = `-${max}`;
       }
-      if (c.value !== v) c.value = v;
-      const out = S.layersEl.querySelector('[data-detail-v]'),
-        t = +v > 0 ? `+${v}` : v;
-      if (out && out.textContent !== t) out.textContent = t;
+      if (c.value !== v) c.value =
+        v; // aucun chiffre écrit : « moins » et « plus » aux deux bouts disent le sens (l'ergonome, 29 déc. 2026)
       continue;
     }
     if (c.dataset.layer ===
