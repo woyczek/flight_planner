@@ -346,10 +346,11 @@ class Nav:
         """α7 : un tronçon de airways.json qu'on peut mettre dans le graphe : un objet, le nom de sa voie (un texte non vide), et deux bouts qui sont des objets avec un identifiant (un texte non vide)
         et des coordonnées (valid). Tout le reste (une entrée qui n'est pas un objet, un bout nul ou d'un autre type, un bout sans id, un tronçon sans route, une aide radio inconnue) est sauté par l'appelant."""
         if not isinstance(w,dict) or not isinstance(w.get('route'),str) or not w['route'].strip():return False
-        return all(isinstance(w.get(k),dict) and isinstance(w[k].get('id'),str) and w[k]['id'].strip() and Nav.valid(w[k]) for k in ('a','b'))
+        a,b=w.get('a'),w.get('b')      # les deux bouts, sans expression génératrice (appelée pour chaque tronçon de la base)
+        return isinstance(a,dict) and isinstance(b,dict) and isinstance(a.get('id'),str) and isinstance(b.get('id'),str) and bool(a['id'].strip()) and bool(b['id'].strip()) and Nav.valid(a) and Nav.valid(b)
 
     @staticmethod
-    def valid(p): return all(isinstance(p.get(k),(int,float)) for k in ['lat','lon']) and -90<=p['lat']<=90 and -180<=p['lon']<=180      # SOG-0795 : les bornes seules : NaN et l'infini n'y entrent pas, un entier géant s'y compare sans passer par un flottant (math.isfinite levait OverflowError)
+    def valid(p): lat,lon=p.get('lat'),p.get('lon');return isinstance(lat,(int,float)) and isinstance(lon,(int,float)) and -90<=lat<=90 and -180<=lon<=180      # SOG-0795 : les bornes seules : NaN et l'infini n'y entrent pas, un entier géant s'y compare sans passer par un flottant (math.isfinite levait OverflowError)
 
     def add(self,p):
         ident=p['id'].strip().upper()

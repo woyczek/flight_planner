@@ -14,6 +14,8 @@ FIELDS = ('levelDirections', 'directionFloors', 'directionBands')
 
 
 def metadata(edge):
+    if edge.get('levelDirections') is None and edge.get('directionFloors') is None and edge.get('directionBands') is None:
+        return {}      # aucun des trois champs : valid_metadata dit vrai, et il n'y a rien à copier (la plupart des tronçons ; le même résultat, sans l'appel)
     try:
         valid = valid_metadata(edge)
     except (OverflowError, ValueError, TypeError, RecursionError):
@@ -23,7 +25,12 @@ def metadata(edge):
     return {key: copy.deepcopy(edge[key]) for key in FIELDS if edge.get(key) is not None}
 
 
+_PLAIN = {d: json.dumps([d, {}], sort_keys=True) for d in ('F', 'B', 'FB', None)}      # la signature d'un tronçon sans permission publiée, par sens : le texte que json.dumps rendrait
+
+
 def signature(edge):
+    if edge.get('levelDirections') is None and edge.get('directionFloors') is None and edge.get('directionBands') is None:
+        return _PLAIN[edge.get('dir') if edge.get('dir') in ('F', 'B', 'FB') else None]
     return json.dumps([edge.get('dir') if edge.get('dir') in ('F', 'B', 'FB') else None, metadata(edge)], sort_keys=True)
 
 

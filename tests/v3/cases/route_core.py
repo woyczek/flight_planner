@@ -3212,3 +3212,53 @@ def k2689(c):
                'segment added': (True, True), 'list replaced': True, 'same length, other list': (True, True), 'released': True, 'writers': sorted(EDGE_WRITERS), 'at a level, of an airway': (True, False, True, False)},
          'the whole graph is made once per list of segments, the same arcs as before, handed out in new lists; a level or an airway is made as before',
          what='whole graph')
+
+
+# ------------------------------------------------------------------------------------------------------------------- K3364 : les chemins courts de la lecture de la base
+@case('K3364', 'Route engine, the short paths of the Nav build (29 Dec 2026) give the SAME answers as the former expressions, word for word: the signature and the '
+      'metadata of a segment that carries no published permission (airway_permissions: no deep copy, no JSON text built), Nav.valid and Nav.segment_ok '
+      '(no generator) — on ordinary, odd and hostile inputs (a `dir` that is a list, NaN, the infinite, a giant integer, booleans, empty or blank identifiers)',
+      'K', static=True, tags=('route-core',),
+      rule='The user, 29 Dec 2026: « continue l\'optimisation du premier calcul » ; the same Nav, the same routes (checked on a copy of a real base)')
+def k3364(c):
+    import copy
+    import json
+    import math
+    engine, _ = _engine()
+    from route_engine import airway_permissions as ap
+    from route_engine.directions import valid_metadata
+
+    def old_metadata(edge):
+        try:
+            valid = valid_metadata(edge)
+        except (OverflowError, ValueError, TypeError, RecursionError):
+            valid = False
+        if not valid:
+            return {'permission_error': True}
+        return {key: copy.deepcopy(edge[key]) for key in ap.FIELDS if edge.get(key) is not None}
+
+    def old_signature(edge):
+        return json.dumps([edge.get('dir') if edge.get('dir') in ('F', 'B', 'FB') else None, old_metadata(edge)], sort_keys=True)
+
+    def old_valid(p):
+        return all(isinstance(p.get(k), (int, float)) for k in ['lat', 'lon']) and -90 <= p['lat'] <= 90 and -180 <= p['lon'] <= 180
+
+    def old_segment_ok(w):
+        if not isinstance(w, dict) or not isinstance(w.get('route'), str) or not w['route'].strip():
+            return False
+        return all(isinstance(w.get(k), dict) and isinstance(w[k].get('id'), str) and w[k]['id'].strip() and old_valid(w[k]) for k in ('a', 'b'))
+    dirs = ['F', 'B', 'FB', None, 'X', '', ['F'], 7, True]
+    extra = [{}, {'levelDirections': None, 'directionFloors': None, 'directionBands': None}, {'levelDirections': {'F': ['odd']}}, {'directionFloors': {'B': 50}},
+             {'directionBands': {'F': {'lower': 5, 'upper': 4}}}, {'levelDirections': False}, {'directionFloors': {}}, {'directionBands': 0}]
+    edges = [dict(x, **({} if d is None else {'dir': d})) for d in dirs for x in extra]
+    sig = [(e, old_signature(e), ap.signature(e)) for e in edges if old_signature(e) != ap.signature(e)]
+    meta = [(e, old_metadata(e), ap.metadata(e)) for e in edges if old_metadata(e) != ap.metadata(e)]
+    values = [0, 1.5, -90, 90, 90.0001, -180, 180, 181, math.nan, math.inf, -math.inf, 10 ** 400, True, False, None, '1', [1]]
+    points = [{'lat': a, 'lon': b} for a in values for b in values] + [{}, {'lat': 1}, {'lon': 1}]
+    valid = [p for p in points if old_valid(p) != engine.Nav.valid(p) or type(engine.Nav.valid(p)) is not bool]
+    ends = [None, {}, {'id': 'A'}, {'id': ' ', 'lat': 1, 'lon': 1}, {'id': 5, 'lat': 1, 'lon': 1}, {'id': 'A', 'lat': 1, 'lon': 1}, {'id': 'B', 'lat': math.nan, 'lon': 1},
+            {'id': 'C', 'lat': 91, 'lon': 1}, {'id': 'D', 'lat': True, 'lon': 2}, [1]]
+    segs = [{'route': r, 'a': a, 'b': b} for r in ('UN1', ' ', '', 3, None) for a in ends for b in ends] + [None, [], 'UN1', {'a': ends[5], 'b': ends[5]}]
+    seg = [w for w in segs if old_segment_ok(w) != engine.Nav.segment_ok(w) or type(engine.Nav.segment_ok(w)) is not bool]
+    c.eq({'signature': sig[:2], 'metadata': meta[:2], 'valid': valid[:2], 'segment_ok': seg[:2]}, {'signature': [], 'metadata': [], 'valid': [], 'segment_ok': []},
+         f'the same answers as the former expressions ({len(edges)} segments, {len(points)} points, {len(segs)} segments to place), always a boolean', what='same answers')

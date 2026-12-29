@@ -353,6 +353,8 @@ RULES = [
     ('tools/route_engine/nav_data.py', ['K2688', 'K238', 'K673', 'K2084'], 'The files of the zones read ahead by a group of threads (nav_data.zones): the same Nav, every file read once, nothing held past a zone'),
     ('tools/route_engine/engine.py', ['K2688'], 'The Nav reads its zones through nav_data.zones (the read-ahead)'),
     ('tools/route_engine/engine.py', ['K2689'], 'The whole directed graph made once per list of segments, handed out in new lists (Nav.whole_graph)'),
+    ('tools/route_engine/engine.py', ['K3364'], 'The short paths of the Nav build (Nav.valid, Nav.segment_ok): the same answers as the former expressions'),
+    ('tools/route_engine/airway_permissions.py', ['K3364'], 'The signature and the metadata of a segment without published permission: the same answers, without copy nor JSON text'),
     ('tools/route_engine/fra.py', ['K2610'], 'Third security audit, n° 7: the compiled FRA book read within bounds (import_books.read_books); a refused book is no book'),
     ('tools/route_engine/import_books.py', ['K2838', 'K101', 'K102', 'K2610', 'K2613', 'K2614'], 'The compiled books read within bounds (read_books, load), the workbook read in a bounded child (read_book_bounded), the sheets read (used_sheets)'),
     ('tools/route_engine/xlsx.py', ['K101', 'K102', 'K2611', 'K2612', 'K2613', 'K2614', 'K2616', 'K2617', 'K2687'], 'Third security audit, n° 4: the .xlsx reader in a stream, with global budgets, closed codes and a sheet filter'),

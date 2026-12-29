@@ -12,6 +12,7 @@ Ce que la couche ajoute au graphe (`add(nav)`, appelée par Nav.__init__ après 
     ne se place pas : la chaîne commence au premier repère placé (dit dans `skipped`) ;
   · l'ENTRÉE et la SORTIE (premier et dernier repère placés) qui ne touchent aucun airway HAUT de la base sont raccordées par un DCT de simulation aux LINK_NODES nœuds du réseau haut les plus proches à moins de
     LINK_NM NM (entrée : du réseau vers la track ; sortie : de la track vers le réseau), arêtes `nat_link` : le contrôle les dit « revue » (aucune route lue)."""
+import collections
 import datetime as dt
 import heapq
 import math
@@ -224,11 +225,27 @@ def _unit(lat, lon):
     return math.cos(la) * math.cos(lo), math.cos(la) * math.sin(lo), math.sin(la)
 
 
+CELL = math.sqrt(2 - 2 * (math.cos(LINK_NM / R_NM) - SLACK)) + 1e-9      # le côté d'une case de l'espace des vecteurs unitaires : un nœud à LINK_NM NM au plus est à moins de CELL en ligne droite
+
+
+class Units(list):
+    """units_of : la liste [(clé, lat, x, y, z)] des nœuds d'un réseau, et `cells`, les mêmes rangés par case de côté CELL (nearest ne lit que les 27 cases
+    autour du nœud : tout nœud dont le produit scalaire atteint la borne de LINK_NM y est, puisque chacune de ses coordonnées est à moins de CELL)."""
+
+
+def _cell(x, y, z):
+    return math.floor(x / CELL), math.floor(y / CELL), math.floor(z / CELL)
+
+
 def units_of(nav, high, cache):
-    """[(clé, lat, x, y, z)] des nœuds du réseau `high`, calculé une fois par réseau (le cache de l'appel d'add)."""
+    """Les nœuds du réseau `high` (Units : [(clé, lat, x, y, z)] et leurs cases), calculés une fois par réseau (le cache de l'appel d'add)."""
     got = cache.get(id(high))
     if got is None or got[0] is not high:
-        got = cache[id(high)] = (high, [(k, nav.nodes[k]['lat'], *_unit(nav.nodes[k]['lat'], nav.nodes[k]['lon'])) for k in high])
+        pts = Units((k, nav.nodes[k]['lat'], *_unit(nav.nodes[k]['lat'], nav.nodes[k]['lon'])) for k in high)
+        pts.cells = collections.defaultdict(list)
+        for p in pts:
+            pts.cells[_cell(*p[2:])].append(p)
+        got = cache[id(high)] = (high, pts)
     return got[1]
 
 
@@ -241,6 +258,10 @@ def nearest(nav, node, pts, nm):
     px, py, pz = _unit(a['lat'], a['lon'])
     band, lat = LINK_NM / 60 + .1, a['lat']
     floor = math.cos(LINK_NM / R_NM) - SLACK      # au-delà de LINK_NM, jamais un finaliste (à SLACK près : la borne exacte est jugée par nm)
+    cells = getattr(pts, 'cells', None)
+    if cells is not None:      # les 27 cases autour du nœud (Units) : les mêmes candidats que toute la liste, la borne ci-dessous en écarte le reste
+        cx, cy, cz = _cell(px, py, pz)
+        pts = [p for i in (-1, 0, 1) for j in (-1, 0, 1) for m in (-1, 0, 1) for p in cells.get((cx + i, cy + j, cz + m), ())]
     dots = [(x * px + y * py + z * pz, k) for k, la, x, y, z in pts if k != node and abs(la - lat) < band]
     dots = [(d, k) for d, k in dots if d >= floor]
     if len(dots) > LINK_NODES:
