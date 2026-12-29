@@ -28,7 +28,8 @@ $layout = Get-Content -Raw -LiteralPath (Join-Path $here 'layout.json') -Encodin
 $PILOT = 'sogpilot'
 $system = Join-Path $env:SystemRoot 'System32'
 # written by the installation step once it made the account, with the number of the account: the two other steps
-# touch that account and no other. Beside the folder of the trial, where the pilot cannot write
+# touch that account and no other. Beside the folder of the trial, not in it; a mark someone changed is refused all
+# the same, since the name AND the number of the account must be the ones of the machine
 $made = Join-Path (Split-Path -Parent $Scratch) 'sog-trial-pilot.made'
 $script:code = 0
 $script:pilot = $null
@@ -41,20 +42,6 @@ $script:menu = ''
 function Say([string]$text) { Write-Host ''; Write-Host "== $text" }
 
 function Fault([string]$text) { Write-Host "::error::$text"; $script:code = 1 }
-
-function Clean([string]$text) {
-  # a line that comes from the machine or from the suite: printable characters only, cut, always after fixed words
-  $plain = $text -replace '[^\u0020-\u007E\u00A0-\u00FF]', ''
-  if ($plain.Length -gt 300) { $plain.Substring(0, 300) } else { $plain }
-}
-
-function Fault([string]$text) { Write-Host "::error::$text"; $script:code = 1 }
-
-function Clean([string]$text) {
-  # a line that comes from the machine or from the suite: printable characters only, cut, always after fixed words
-  $plain = $text -replace '[^\u0020-\u007E\u00A0-\u00FF]', ''
-  if ($plain.Length -gt 300) { $plain.Substring(0, 300) } else { $plain }
-}
 
 function Clean([string]$text) {
   # a line that comes from the machine or from the suite: printable characters only, cut, always after fixed words
@@ -193,8 +180,9 @@ function Read-Pilot([string]$name) {
 }
 
 function Show-Console([string]$name) {
+  # what a program of the pilot wrote: always after fixed words, so that no line of it can start as an order to the job
   $lines = Read-Pilot $name
-  foreach ($line in $lines) { Write-Host "  $(Clean $line)" }
+  foreach ($line in $lines) { Write-Host "  console: $(Clean $line)" }
   , $lines
 }
 
@@ -447,7 +435,7 @@ if ($Step -eq 'start') {
 
   Say 'The folder of what the suite keeps, in the account of the pilot'
   if (Test-Path -LiteralPath $script:keep) {
-    Get-ChildItem -LiteralPath $script:keep -Recurse -Force | Select-Object -First 200 | ForEach-Object { Write-Host "  $(Clean $_.FullName.Substring($script:local.Length + 1))" }
+    Get-ChildItem -LiteralPath $script:keep -Recurse -Force | Select-Object -First 200 | ForEach-Object { Write-Host "  kept: $(Clean $_.FullName.Substring($script:local.Length + 1))" }
   }
   else { Fault 'the launcher of the installed suite made no folder of state in the account' }
 
