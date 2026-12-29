@@ -162,7 +162,7 @@
     // le statut en 3e argument : sans lui, la carte se dessinerait en forme « direct » avant le premier `paint` (I142)
     const lb = window.SogSyncSummary?.labels(env, st.late, st);
     return `<div class="f-card" data-card="sync"${exchange || st.pending || st.late?.remote ? '' : ' hidden'}><h2>${esc(t(T.sync))}</h2><p data-sync-head></p><p class="f-muted" data-sync-last></p><dl class="f-dl" data-sync></dl><div data-sync-timings-box></div><div data-queue></div><div data-pushed-box></div><p class="f-muted" data-sync-hint>${esc(t(lb ? lb.hint : T.syncHint))}</p>
-        <div class="f-row">${lb?.gesture === false ? '' : `<button type="button" class="primary" data-act="sync"${lb?.noTrigram ? ' disabled' : ''}>${esc(t(lb ? lb.btn : T.sendAll))}</button>`}${st.conflicts ? `<a href="#conflicts">${esc(t(T.conflicts, { n: st.conflicts }))}</a>` : ''}</div><p class="f-warn" data-sync-need${lb?.noTrigram ? '' : ' hidden'}>${lb?.noTrigram ? `<a href="#settings?card=identity">${esc(t(T.syncNeedTrigram))}</a>` : ''}</p></div>`;
+        <div class="f-row">${lb?.gesture === false ? '' : `<button type="button" class="primary" data-act="sync"${lb?.noTrigram ? ' disabled' : ''}>${esc(t(lb ? lb.btn : T.sendAll))}</button>`}${st.conflicts ? `<a href="#conflicts">${esc(t(T.conflicts, { n: st.conflicts }))}</a>` : ''}</div><p class="f-warn" data-sync-need${lb?.noTrigram ? '' : ' hidden'}>${lb?.noTrigram ? `<a href="#settings?card=identity">${esc(t(T.syncNeedTrigram))}</a>` : ''}</p><div data-sync-stopped hidden><p class="f-warn" data-sync-stopped-line></p><div class="f-row"><button type="button" data-act="syncUnsent"></button></div></div></div>`;
   }
   /** Synchronisation vivante : chiffres et écritures en attente, redessinés à chaque changement d'état. */
   function live(env) {
@@ -348,6 +348,7 @@
       return again();
     }
     if (act === 'sync') return c.syncNow();
+    if (act === 'syncUnsent') return window.SogSyncUnsent?.run(env, again);
   }
 
   // ---- Compagnie (V3_SPECIFICATION § 10.38 étape 1, SOG-0039) : le choix de la compagnie courante parmi celles de data/airline/index.json et « Personnel », et « Ajouter une compagnie ».
@@ -2169,7 +2170,7 @@
     run: airlineRun
   };
   (window.SogSettingsParts ||= {}).access = {
-    acts: ['access', 'test', 'cut', 'sync'],
+    acts: ['access', 'test', 'cut', 'sync', 'syncUnsent'],
     expiresHtml,
     syncHtml,
     live,

@@ -610,6 +610,19 @@
     }
     if (hint && hint.textContent !== t(lb.hint)) hint.textContent = t(lb.hint);
     if (hint && hint.hidden !== !lb.gesture) hint.hidden = !lb.gesture;
+    // A1d : l'envoi de ce poste est arrêté (des données d'usage personnel dans les modifications en attente) : la ligne d'état et le geste qui les retire, JAMAIS d'office ; ce poste seulement (le lanceur refuse un appareil relié)
+    const gw = window.FrameGuardWords,
+      heldBox = view.querySelector('[data-sync-stopped]'),
+      shown = !!(heldBox && gw && s.guardPass?.code === 'guard-unpushed' && env.L?.data && !env.L.lan);
+    if (heldBox) {
+      if (shown) {
+        const line = view.querySelector('[data-sync-stopped-line]'),
+          act = view.querySelector('[data-act="syncUnsent"]');
+        if (line.textContent !== gw.line(t)) line.textContent = gw.line(t);
+        if (act.textContent !== gw.button(t)) act.textContent = gw.button(t);
+      }
+      if (heldBox.hidden !== !shown) heldBox.hidden = !shown;
+    }
     if (need) {
       put(need, lb.noTrigram ? needLink(t) : '');
       if (need.hidden !== !lb.noTrigram) need.hidden = !lb.noTrigram;

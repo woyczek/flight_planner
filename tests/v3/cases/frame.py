@@ -2610,7 +2610,7 @@ def a62(c):
     c.eq(got.get('offline'), True, '« offline » when the browser says so', what='offline')
     # one note per key
     c.js("() => { window.__ctx.notify('SOG note x', 'warn'); window.__ctx.notify('SOG note x', 'warn'); window.__ctx.notify('SOG note y', 'warn') }")
-    shown = "[...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).filter(t => t.includes('SOG note'))"
+    shown = "[...document.querySelectorAll('#fNotes .f-note > span:first-child')].map(n => n.textContent).filter(t => t.includes('SOG note'))"
     if c.phone:     # one floating note at a time on a phone (SOG-0131): the same note replaced the one shown, the other waits its turn
         c.eq(len(c.js(shown)), 1, 'the same note replaces the one shown; another note waits (one at a time on a phone)', what='notes')
         c.js("() => document.querySelector('#fNotes .f-note [data-x]').click()")
@@ -4721,7 +4721,7 @@ _SYNC_DEPOSIT = [['device/keys.json', {'schema': 1, 'github': {'provider': 'gitl
                                        'updated_at': '2026-11-14T10:00:00Z'}, 'cache']]
 
 
-def _sync_open(c, pend, status=None, pushed=None, extra=(), clean=False, sync=None):
+def _sync_open(c, pend, status=None, pushed=None, extra=(), clean=False, sync=None, lan=False):
     """Opens the Synchronisation card at 390 with the device's cache seeded (the titles read it), pendingList answering `pend`, and a launcher stub answering sync-status with `status` (None: no launcher)."""
     c.page.add_init_script(_SYNC_STUB)
     c.page.goto(f'{c.base}/frame/manifest.webmanifest')
@@ -4733,7 +4733,7 @@ def _sync_open(c, pend, status=None, pushed=None, extra=(), clean=False, sync=No
     _seed(c.page, c.base, [['device/level.json', {'level': 3}, 'cache'], ['device/usages.json', {'devices': True}, 'cache']] + _SYNC_DOCS + list(extra) + (_SYNC_DEPOSIT if status is None and not any(e[0] == 'device/keys.json' for e in extra) else []))
     c.page.evaluate(_RAW_SEED_JS, list(_SYNC_MISSION))
     if status is not None:
-        full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+        full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': lan}
         # clean: the launcher stub also answers the reads of a pass (tree, batch), so that the page shows no error of the stub itself
         extra_paths = {'/__setup/changes': {'head': 'h1', 'tree': {}}, '/__setup/batch': {'ok': True, 'head': 'h1'}, '/__setup/sync': sync or {'ok': True, 'pushed': True}} if clean else {}
         c.context.route(re.compile(r'/__setup/'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(
@@ -10900,7 +10900,7 @@ def a198(c):
     c.ok(band['shown'] and word in band['text'] and abs(band['top'] - band['head']) <= 1 and band['w'] >= band['vw'] - 1, band, 'the sentence of the limit is on the screen where one is: a band right under the header, full width')
     flow = c.js("(() => { const b = document.getElementById('fLimit').getBoundingClientRect(), v = document.getElementById('fView'), r = v.getBoundingClientRect(), k = v.firstElementChild?.getBoundingClientRect(); return { bandBottom: Math.round(b.bottom), viewTop: Math.round(r.top), firstTop: Math.round(k ? k.top : r.top), pushed: document.documentElement.classList.contains('f-limited') } })()")
     c.ok(flow['pushed'] and flow['viewTop'] >= flow['bandBottom'] - 1 and flow['firstTop'] >= flow['bandBottom'] - 1, flow, 'the band is IN the flow: the view starts below it, the first row is never covered')
-    c.ok(word not in c.js("[...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"), '', 'and no floating note repeats it (one place: A6xx)')
+    c.ok(word not in c.js("[...document.querySelectorAll('#fNotes .f-note > span:first-child')].map(n => n.textContent).join(' | ')"), '', 'and no floating note repeats it (one place: A6xx)')
     c.shot(f'A198_limit_{c.width}_{c.lang}_delivered.png')
     c.until(f"!document.querySelector('#fSync .f-lbl').textContent.includes({json.dumps(word)})", timeout=30000, what='the wait ends')
     c.eq(c.js("[document.getElementById('fLimit').hidden, document.documentElement.classList.contains('f-limited'), document.documentElement.style.getPropertyValue('--f-limit-h')]"), [True, False, '0px'], 'the band goes when the wait ends, the view comes back up', what='band gone')
@@ -11346,7 +11346,7 @@ def a208(c):
         c.tap(f'[data-ko="{first}"]')
         wait_file(lambda g: first in g and g[first].get('verdict') == 'ko', 'the failure')
         c.until("document.querySelectorAll('#fNotes .f-note').length > 0", timeout=15000, what='the note')
-        note = c.js("[...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')")
+        note = c.js("[...document.querySelectorAll('#fNotes .f-note > span:first-child')].map(n => n.textContent).join(' | ')")
         c.ok(first in note and norm(title)[:20] in norm(note) and norm(T('undo')) in norm(note), note, 'the note after the verdict names the fiche and offers « Annuler »')
         # put it back to test: nothing is erased
         c.js("document.querySelector('[data-section=seen]').open = true")
@@ -11366,7 +11366,7 @@ def a208(c):
         # « Annuler » brings the state before back
         c.wait(1200)   # the note of the pass replaces the note of the put-back (one note per key)
         c.until(f"[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.includes('{first}'))", timeout=15000, what='the note of the pass')
-        note = c.js("[...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')")
+        note = c.js("[...document.querySelectorAll('#fNotes .f-note > span:first-child')].map(n => n.textContent).join(' | ')")
         c.ok(first in note, note, 'the pass is named too')
         c.page.click('#fNotes .f-note button:has-text("' + T('undo') + '")')
         got = wait_file(lambda g: first in g and 'verdict' not in g[first], 'the undo')
@@ -17696,7 +17696,7 @@ def a478(c):
     c.js("() => { const x = document.querySelector('[data-text]'); x.value = 'Ma phrase à moi.'; x.dispatchEvent(new Event('input', { bubbles: true })) }")
     c.eq(c.page.evaluate("(s) => window.SogFrame.reportProblem(s)", {'text': 'Deuxième proposition.', 'kind': 'inconnu'}), True, 'a second call', what='second call')
     c.until("() => document.querySelector('[data-text]')?.value.includes('Deuxième proposition.')", timeout=20000, what='the second text is in the field')
-    again = c.js("() => ({ text: document.querySelector('[data-text]').value, note: [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' '), kind: document.querySelector('input[name=sg-kind]:checked')?.value })")
+    again = c.js("() => ({ text: document.querySelector('[data-text]').value, note: [...document.querySelectorAll('#fNotes .f-note > span:first-child')].map(n => n.textContent).join(' '), kind: document.querySelector('input[name=sg-kind]:checked')?.value })")
     c.eq(again['text'], 'Ma phrase à moi.\n\nDeuxième proposition.', 'the pilot’s text is kept, the proposal is added below', what='kept draft')
     c.ok('Un brouillon était en cours' in again['note'], again, 'and the screen says it', what='note')
     # taken once: the address alone changes nothing
@@ -20792,7 +20792,7 @@ def a604(c):
           hit = [[r.left + 3, r.top + 3], [r.right - 3, r.top + 3], [r.left + r.width / 2, r.top + r.height / 2], [r.left + 3, r.bottom - 3], [r.right - 3, r.bottom - 3]]
             .map(([x, y]) => document.elementFromPoint(x, y)?.closest('a, button') === first);
         return { hit, x: r.left + r.width / 2, y: r.top + 4, right: Math.round(r.right), href: first.getAttribute('href') || '', band: bb && { left: Math.round(bb.left), bottom: Math.round(bb.bottom), height: Math.round(bb.height) }, view: Math.round(v.top) } })(%s)""" % json.dumps(nav)
-    notes = "[...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"
+    notes = "[...document.querySelectorAll('#fNotes .f-note > span:first-child')].map(n => n.textContent).join(' | ')"
 
     # 1. a band that stays (the own token has expired): in the column of the content, never over the navigation
     _expiry_seed(c, own_days=-3)
@@ -23774,10 +23774,11 @@ def k2328(c):
     c.ok(out.returncode == 0, out.stderr[:600], 'the module runs in node', what='node')
     got = json.loads(out.stdout)
     A = ['L’enregistrement de la clé', 'Saving the key', 'Das Speichern des Schlüssels', 'El guardado de la clave']
-    c.eq(got['codes'], ['denied', 'missing', 'network', 'invalid', 'failed'], 'the closed list of codes, in the launcher\'s order', what='codes')
+    c.eq(got['codes'], ['denied', 'missing', 'network', 'invalid', 'failed', 'shelf-failed'], 'the closed list of codes, in the launcher\'s order, then the refusal of the publication guard (A1d)', what='codes')
     fr = {'denied': f'L’enregistrement de la clé{NB}: accès refusé à un fichier de ce poste.', 'missing': f'L’enregistrement de la clé{NB}: un fichier ou un dossier manque.',
           'network': f'L’enregistrement de la clé{NB}: pas de réseau.', 'invalid': f'L’enregistrement de la clé n’a pas abouti{NB}: erreur du lanceur. Le détail est dans la fenêtre noire du lanceur.'}
     fr['failed'] = fr['invalid']
+    fr['shelf-failed'] = f'L’enregistrement de la clé n’a pas abouti{NB}: rien n’a été envoyé. Le détail est dans la fenêtre noire du lanceur.'   # A1d (the ergonomist, 30 Dec 2026): the send stopped before it left
     for code, row in got['rows'].items():
         c.eq(len(row), 4, f'{code}: one sentence per language', what=f'{code} rank')
         c.eq(row[0], fr[code], f'{code}: the French sentence of the ergonomist, the action first', what=f'{code} fr')
@@ -23789,7 +23790,7 @@ def k2328(c):
     c.eq(got['paired'][0], f'L’enregistrement de la clé n’a pas abouti{NB}: erreur du lanceur. Le détail est sur le poste du lanceur.', 'a paired device has no launcher window: the detail is on the launcher\'s workstation', what='paired fr')
     c.ok(all(a in r for a, r in zip(A, got['paired'])) and 'workstation' in got['paired'][1] and 'Rechner' in got['paired'][2] and 'equipo' in got['paired'][3] and not any('Fenster' in r or 'window' in r or 'ventana' in r for r in got['paired'][1:]), str(got['paired']), 'paired: the workstation, in each language, no window')
     c.ok(got['pairedNet'][0] == 'GitLab ne répond pas.' and got['pairedDenied'] == got['rows']['denied'], str((got['pairedNet'], got['pairedDenied'])), 'paired changes only the sentence that points to the detail')
-    c.eq(len({tuple(v) for v in got['rows'].values()}), 4, 'denied, missing, network and « error of the launcher » are four different sentences', what='distinct')
+    c.eq(len({tuple(v) for v in got['rows'].values()}), 5, 'denied, missing, network, « error of the launcher » and « nothing was sent » are five different sentences', what='distinct')
     c.eq(got['site'][0], 'GitLab ne répond pas.', 'network with the site named: « {site} ne répond pas. »', what='site fr')
     c.ok(len(got['site']) == 4 and all('GitLab' in r for r in got['site']) and not any(a in r for a, r in zip(A, got['site'])), str(got['site']), 'network with the site named: the site, in each language, and no action')
     for k, row in got['odd'].items():
@@ -24631,7 +24632,7 @@ def k2339(c):
     c.js("""() => { window.__queued = []; const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v, k) { if (this.name === 'pending' && v && v.path) window.__queued.push(v.path); return put.call(this, v, k) } }""")
     queued = lambda: sorted(set(c.js('() => window.__queued')))
     c.eq((keys('pending'), keys('conflicts')), ([], []), 'nothing waits before the import', what='before')
-    note = lambda: norm(c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"))
+    note = lambda: norm(c.js("() => [...document.querySelectorAll('#fNotes .f-note > span:first-child')].map(n => n.textContent).join(' | ')"))
     # the gesture of the screen: the file chosen, the question, the answer
     c.js("document.querySelector('[data-file]').dataset.mode = 'merge'")
     c.page.set_input_files('[data-file]', {'name': 'backup.json', 'mimeType': 'application/json', 'buffer': json.dumps(trapped).encode()})
@@ -28234,4 +28235,134 @@ def k3370(c):
       FD.noteSyncStatus(a, t0 + 2000); await new Promise(r => setTimeout(r, 50)); await keep();
       return out }""", {**st, 'guarded': {'gb': ['nats']}})
     c.eq(r, [3, 1, 1, 3], 'a reading older than the last one taken is not written over it (3, then 1, the old 3 is ignored, a newer 3 is taken)', what='older reading')
+    c.check_errors()
+
+
+@case('K3371', 'After a synchronisation pass the pilot is told, in the words of the screen, when the publication guard stopped it: `shelf-failed` (the backup copy of the held files failed: nothing was merged and nothing sent) says the sentence of the faults of the launcher, a warning, in the four languages; `guard-held` (the pass went on, the files stay here) says nothing new; a code the screen does not know, nothing; never the text of the launcher',
+      'K', designs=('standard',), screens=False, phone=True, night=False, langs4=True, tags=('frame', 'sync'),
+      rule="A1d (BUGS, the ergonomist, 30 Dec 2026): `shelf-failed` is the real refusal of the guard and goes through frame/lib/fault_text.js (« … n'a pas abouti : rien n'a été envoyé. Le détail est … »); `guard-held` is not an error: no sentence after the pass (the Settings say the held files)")
+def k3371(c):
+    lang = c.lang
+    ID = [['device/identity.json', {'trigram': 'ABC'}, 'cache']]
+    leak = 'LANCEUR-TEXTE C:\\Users\\pilot\\secret.txt'
+    notes = lambda: [norm(n) for n in c.js("() => [...document.querySelectorAll('#fNotes .f-note > span:first-child')].map(n => n.textContent)")]
+    action = {'fr': 'La synchronisation', 'en': 'The synchronisation', 'de': 'Die Synchronisierung', 'es': 'La sincronización'}[lang]
+    _sync_open(c, [], clean=True, extra=ID, status=_late_status(), sync={'ok': False, 'pushed': False, 'code': 'shelf-failed', 'zones': ['gb'], 'message': leak})
+    c.until("!!document.querySelector('#fNotes .f-note')", timeout=20000, what='the note of the shelf')
+    got = notes()
+    want = c.js("async (a) => { const FT = await import('/frame/lib/fault_text.js'); return FT.faultWords('shelf-failed', a, { paired: false })[%d] }" % ['fr', 'en', 'de', 'es'].index(lang), action)
+    c.eq([[norm(want)] == got, any('LANCEUR' in n or 'secret' in n for n in got), c.attr('#fNotes .f-note', 'data-kind')], [True, False, 'warn'], 'shelf-failed: the sentence of the faults of the launcher, a warning, never its text ' + json.dumps(got, ensure_ascii=False)[:300], what='shelf-failed')
+    c.ok(any(w in got[0] for w in ('rien n’a été envoyé', 'nothing was sent', 'nichts wurde gesendet', 'no se ha enviado nada')), got[0], 'and it says that nothing was sent')
+    c.shot(f'K3371_{c.width}_{c.lang}_shelf_failed.png')
+    # guard-held, a code the screen does not know, no code: nothing is said of the guard
+    for body in ({'ok': True, 'pushed': True, 'code': 'guard-held', 'zones': ['gb'], 'guarded': {'gb': ['nats']}, 'held': 2, 'message': leak}, {'ok': True, 'pushed': True, 'code': 'whatever', 'zones': ['gb']}, {'ok': True, 'pushed': True}):
+        _sync_open(c, [], clean=True, extra=ID, status=_late_status(), sync=body)
+        c.wait(2500)
+        c.eq(notes(), [], 'nothing is said for ' + json.dumps(body), what='nothing new')
+    # the pure words: the key carries the code and the zones; no translation function, nothing; a paired device says « sur le poste du lanceur »
+    c.open('settings')
+    r = c.js("""async () => { const G = window.FrameGuardWords, t = SogFrame.t, root = new URL('../', document.baseURI).href;
+      return [await G.noteOf({ code: 'shelf-failed' }, t, true, root), await G.noteOf({ code: 'shelf-failed' }, t, false, root), await G.noteOf({ code: 'guard-held', zones: ['gb'] }, t, false, root), await G.noteOf({}, t, false, root), await G.noteOf({ code: 'shelf-failed' }, null, false, root),
+        await G.noteOf({ code: 'guard-unpushed', zones: [] }, t, false, root), await G.noteOf({ code: 'guard-unpushed', zones: ['gb', 'BAD ZONE'] }, t, false, root)] }""")
+    where = {'fr': ('sur le poste du lanceur', 'dans la fenêtre noire du lanceur'), 'en': ('on the launcher’s workstation', 'in the launcher’s black window'), 'de': ('auf dem Rechner des Starters', 'im schwarzen Fenster des Starters'), 'es': ('en el equipo del lanzador', 'en la ventana negra del lanzador')}[lang]
+    c.eq([where[0] in norm(r[0]['text']), where[1] in norm(r[1]['text']), r[2], r[3], r[4], r[5], r[6]['key']], [True, True, None, None, None, None, 'guard:guard-unpushed:gb'],
+         'on a paired device the detail is at the workstation of the launcher; guard-held, no code, no translation function, no zone: nothing; the key carries the code and the valid zones', what='words')
+    c.check_errors()
+
+
+@case('K3372', 'The send that does NOT leave because personal-use data is among the pending changes (`guard-unpushed`, `ok: false`): a note and, in the Synchronisation card on THIS workstation, the status line and the button « Retirer la base des modifications en attente » (never on a paired device, never without a launcher); the button asks the plan, shows the common box with the zones on a line of their own, then removes on the confirmation with the fingerprint of the plan shown; busy, a stale plan, a refusal: one sentence per code, never the text of the launcher or of git',
+      'K', designs=('standard',), screens=False, phone=True, night=False, langs4=True, tags=('frame', 'sync'),
+      rule="A1d (the ergonomist 29-30 Dec 2026, BUGS e42afa6d2c, Sécurisation): GET /__setup/sync-unsent gives the plan, POST { confirm: fingerprint, author } removes; the box names the zones and says that the files stay; `stale`: read the plan again and ask again, never send the new fingerprint alone; `busy` is not a breakdown; the button only exists on this computer (403 for a paired device)")
+def k3372(c):
+    lang = c.lang
+    i = ['fr', 'en', 'de', 'es'].index(lang)
+    GW = 'frame/lib/guard_words.js'
+    row = lambda k: norm(tx(GW, k, lang))
+    ID = [['device/identity.json', {'trigram': 'ABC'}, 'cache']]
+    leak = 'GIT-TEXTE C:\\Users\\pilot\\secret.txt'
+    notes = lambda: [norm(n) for n in c.js("() => [...document.querySelectorAll('#fNotes .f-note > span:first-child')].map(n => n.textContent)")]
+    guard = {'ok': False, 'pushed': False, 'code': 'guard-unpushed', 'zones': ['fr', 'gb'], 'guarded': {'fr': ['sia'], 'gb': ['nats']}, 'message': leak}
+    seen = {'get': 0, 'post': []}
+    plan = {'ok': True, 'code': '', 'commits': 2, 'files': ['base/a.json'], 'filesTotal': 1, 'zones': ['fr', 'gb'], 'kept': 'refs/sog/kept/x', 'target': 'origin/main', 'fingerprint': 'fp-1', 'message': leak}
+    answers = {'get': [plan], 'post': [{**plan, 'ok': True, 'retired': 1, 'ref': 'refs/sog/kept/x'}]}
+
+    def verb(route):
+        req = route.request
+        if req.method == 'POST':
+            seen['post'].append(json.loads(req.post_data or '{}'))
+            body = answers['post'][min(len(seen['post']) - 1, len(answers['post']) - 1)]
+        else:
+            body = answers['get'][min(seen['get'], len(answers['get']) - 1)]
+            seen['get'] += 1
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+
+    def sync_pass(route):
+        seen['sync'] = seen.get('sync', 0) + 1
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(seen.get('sync_answer') or guard))
+
+    def open_card(lan=False, status=True):
+        _sync_open(c, [], clean=True, extra=ID, status=_late_status() if status else None, sync=guard, lan=lan)
+        if status:
+            c.context.route(re.compile(r'/__setup/sync-unsent'), verb)
+            c.context.route(re.compile(r'/__setup/sync(\?.*)?$'), sync_pass)
+            seen.update({'sync': 0, 'sync_answer': None})
+    held = "document.querySelector('[data-card=\"sync\"] [data-sync-stopped]')"
+    # ---- the note, once, in the words of the ergonomist
+    open_card()
+    c.until("!!document.querySelector('#fNotes .f-note')", timeout=20000, what='the note of the stopped send')
+    c.eq([notes(), c.attr('#fNotes .f-note', 'data-kind')], [[row('line')], 'warn'], 'the stopped send is said in the sentence of the ergonomist, a warning, never the text of the launcher', what='note')
+    # ---- the card: the status line and the button, on this workstation
+    c.until(f"!{held}.hidden", timeout=15000, what='the status line')
+    c.eq([norm(c.text('[data-card="sync"] [data-sync-stopped-line]')), norm(c.text('[data-card="sync"] [data-act="syncUnsent"]'))], [row('line'), row('button')], 'the card says the stopped send and offers the button, in the words of the ergonomist', what='card')
+    dd = norm(c.js("[...document.querySelectorAll('[data-card=\"sync\"] dl[data-sync] dd')].map(d => d.textContent).join(' | ')"))
+    unknown = norm(tx('frame/settings/sync_summary.js', 'other', lang, after='exchCause: {'))
+    c.ok(unknown not in dd and norm(tx('frame/settings/sync_summary.js', 'exchFailed', lang)).split('{')[0].strip() not in dd, dd, 'the card does not say « cause inconnue » for a stopped send: the cause is known, the status line says it')
+    c.shot(f'K3372_{c.width}_{c.lang}_etat_retenu.png')
+    # ---- the gesture: plan, box (sentence, then the zones on a line of their own), confirmation with the fingerprint of the plan shown
+    c.tap('[data-card="sync"] [data-act="syncUnsent"]')
+    c.until("!!document.querySelector('.f-modal [role=dialog] [data-ok]')", timeout=15000, what='the box of confirmation')
+    paras = [norm(p) for p in c.js("[...document.querySelectorAll('.f-modal [role=dialog] > p')].map(p => p.textContent)")]
+    names = norm(c.js("() => window.FrameJobsView.zoneWords(['fr', 'gb'], SogFrame.t)"))
+    c.eq(paras, [row('ask')] + ([names] if names else []), 'the box: the sentence of the ergonomist, then the zones on a line of their own, as the screen writes them', what='box')
+    c.ok(row('ask').endswith(norm(['L’ancien état est gardé sur ce poste, il n’est jamais envoyé.', 'The previous state is kept on this computer; it is never sent.', 'Der vorherige Stand bleibt auf diesem Rechner gespeichert und wird nie gesendet.', 'El estado anterior se conserva en este equipo; nunca se envía.'][i])), row('ask'), 'the last sentence is the one that says the previous state stays here and is never sent')
+    c.eq(seen['post'], [], 'nothing is removed before the pilot says yes (the plan is a read)', what='no post yet')
+    c.shot(f'K3372_{c.width}_{c.lang}_boite.png')
+    seen['sync'] = 0
+    c.tap('.f-modal [role=dialog] [data-ok]')
+    c.wait(1500)
+    c.eq(seen['post'], [{'confirm': 'fp-1', 'author': 'ABC'}], 'the removal goes with the fingerprint of the plan that the box showed, and the trigram', what='post')
+    # after « OK »: the status line and the button are gone (the last pass said it, and no pass says it again before the next), nothing was sent, and the next pass sends normally
+    c.eq([c.js(f"{held}.hidden"), seen['sync']], [True, 0], 'after the removal the line and the button are gone, and no pass was started: nothing is sent by this gesture (the box announces a removal, not a send)', what='after removal')
+    seen['sync_answer'] = {'ok': True, 'pushed': True}
+    c.js("window.FrameData.sync({ reason: 'background' })")
+    c.wait(1500)
+    c.eq([seen['sync'], c.js(f"{held}.hidden")], [1, True], 'the next pass sends as usual, and says nothing of the stopped send', what='next pass')
+    c.eq([n for n in notes() if 'GIT-TEXTE' in n or 'secret' in n], [], 'never the text of the launcher or of git', what='no leak')
+    # ---- stale: the plan is read again and the pilot is asked again (never the new fingerprint alone); busy: the word of the frame, no breakdown; a refusal: the sentence of the faults
+    for refusal, check in (({'ok': False, 'code': 'stale', 'message': leak}, 'stale'), ({'ok': False, 'code': 'busy', 'message': leak}, 'busy'), ({'ok': False, 'code': 'failed', 'message': leak}, 'failed')):
+        seen.update({'get': 0, 'post': []})
+        answers['get'] = [plan, {**plan, 'fingerprint': 'fp-2', 'filesTotal': 3}]
+        answers['post'] = [refusal, {**plan, 'ok': True, 'retired': 3}] if check == 'stale' else [refusal]
+        open_card()
+        c.until(f"!{held}.hidden", timeout=15000, what='the status line (' + check + ')')
+        c.tap('[data-card="sync"] [data-act="syncUnsent"]')
+        c.until("!!document.querySelector('.f-modal [role=dialog] [data-ok]')", timeout=15000, what='the box (' + check + ')')
+        c.tap('.f-modal [role=dialog] [data-ok]')
+        if check == 'stale':
+            c.until("!!document.querySelector('.f-modal [role=dialog] [data-ok]')", timeout=15000, what='the box again after a stale plan')
+            c.eq([seen['get'], seen['post']], [2, [{'confirm': 'fp-1', 'author': 'ABC'}]], 'a stale plan: the plan is read again and the box comes back; nothing is sent with the new fingerprint before the pilot says yes', what='stale')
+            c.tap('.f-modal [role=dialog] [data-ok]')
+            c.wait(1200)
+            c.eq(seen['post'], [{'confirm': 'fp-1', 'author': 'ABC'}, {'confirm': 'fp-2', 'author': 'ABC'}], 'and the second confirmation goes with the new fingerprint', what='second post')
+        else:
+            c.wait(1500)
+            got = notes()
+            c.eq([any('GIT-TEXTE' in n or 'secret' in n for n in got), any(got)], [False, True], 'a refusal (' + check + ') says a sentence, never the text of the launcher or of git ' + json.dumps(got, ensure_ascii=False)[:200], what='refusal ' + check)
+    # ---- the button exists on this computer only: not on a paired device (LAN), not without a launcher
+    open_card(lan=True)
+    c.wait(1500)
+    c.eq(c.js(f"{held}.hidden"), True, 'a paired device has no button (the launcher answers it 403)', what='lan')
+    open_card(status=False)
+    c.wait(1500)
+    c.eq(c.js(f"{held}?.hidden ?? true"), True, 'without a launcher there is no button', what='no launcher')
     c.check_errors()

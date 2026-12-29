@@ -25,7 +25,7 @@ const TEST_CACHE = /^sog-frame-test-v\d+$/.test(self.SOG_FRAME_CACHE) ? self.SOG
     'design/cupertino.css', 'design/material.css', 'design/aqua.css', 'lib/icons.js', 'lib/plural.js', 'lib/fault_text.js',
     'lib/signal_image.js',
     'lib/hit_target.js', 'lib/opacity_slider.js', 'lib/recette_verdicts.js', 'lib/recette_paths.js', 'lib/search_words.js',
-    'lib/untrusted.js', 'lib/need_words.js',
+    'lib/untrusted.js', 'lib/need_words.js', 'lib/guard_words.js',
     'manifest.webmanifest',
     'store/frame_data.js', 'store/transport_git.js', 'store/transport_github.js', 'store/transport_gitlab.js',
     'store/transport_launcher.js', 'aerodb/zones.js', 'aerodb/aircraft.js', 'aerodb/aerodb.js', 'aerodb/registry.js', 'aerodb/sheets.js',

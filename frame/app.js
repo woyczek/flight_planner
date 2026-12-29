@@ -3149,6 +3149,8 @@
     JP,
     tokenExp: () => TOKEN_EXP
   }); // la bande sous l'en-tête : frame/lib/limit_band.js
+  const guardSaid =
+    new Set(); // les notes de la garde déjà dites dans cette session (frame/lib/guard_words.js : la clé porte le code et les zones)
   let rewrittenSaid = false,
     limitTick = 0,
     syncCountdown = 0;
@@ -3258,6 +3260,7 @@
     conflicts: ['lib/conflicts_screen.js?v=0'],
     settings: ['settings/admin_links.js?v=0', 'settings/config.js?v=0', 'settings/join.js?v=0', 'lib/qr.js?v=0',
       'settings/kit.js?v=0', 'settings/sites_read.js?v=0', 'settings/launcher.js?v=0', 'settings/sync_summary.js?v=0',
+      'settings/sync_unsent.js?v=0',
       'settings/where.js?v=0',
       'settings/access.js?v=0',
       'settings/diagnostic.js?v=0', 'settings/space.js?v=0', 'settings/jobs.js?v=0',
@@ -5226,6 +5229,11 @@
     }
     FD.onStatus(s => {
       paintSync(s);
+      // la garde de publication (A1d) : ce qui reste sur le poste, ou ce qui ne part pas, dit à tout passage, de fond compris, une fois par session et par ensemble de zones
+      if (s.guardPass) FrameGuardWords.noteOf(s.guardPass, t, !!launcherHere?.lan, ROOT).then(gn => gn && !guardSaid.has(gn.key) &&
+        guardSaid.add(gn.key) && notify(gn.text, gn.kind, {
+          key: gn.key
+        }));
       // un seul utilisateur : la file devient le cache aussitôt (rien à envoyer)
       if (s.transport === 'local' && s.pending && !s.syncing) FD.sync({
         reason: 'local'

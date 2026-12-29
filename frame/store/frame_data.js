@@ -704,6 +704,8 @@
   let late = null,
     said = false, // sync-status a dit « aucun dépôt rattaché »
     exchangeError = null,
+    guardPass =
+    null, // A1d : { code, zones } du dernier passage qui a fait un échange et que la garde a tenu (guard-held, guard-unpushed, shelf-failed), null sinon
     pubGuard = {
       guarded: {},
       guardedHeld: 0
@@ -720,6 +722,11 @@
       guardedHeld: Math.min(1e6, Math.max(0, Math.floor(+j?.guardedHeld) || 0))
     };
   }
+  // les codes de la garde de publication (A1d) : ils se disent par leur ligne d'état et leur note (frame/lib/guard_words.js), jamais par la ligne « Dernière erreur » (« cause inconnue » : la cause est connue)
+  const GUARD_CODES = ['guard-held', 'guard-unpushed', 'shelf-failed'];
+  /** Les zones que la garde de publication nomme dans un compte rendu : des identifiants de zone seulement, douze au plus ; rien d'autre. */
+  const guardZones = v => (Array.isArray(v) ? v : []).filter(z => typeof z === 'string' && /^[a-z0-9][a-z0-9_-]{1,11}$/.test(z)).slice(0,
+    12);
   /** Une lecture de GET /__setup/sync-status (le transport du lanceur, la carte Synchronisation) : l'état en tire `late` ; l'observateur n'est prévenu que si cela change. */
   // l'heure de la lecture la plus récente prise en compte : une lecture plus ANCIENNE (la synthèse de la carte rejoue la sienne jusqu'à 5 s) ne réécrit jamais l'état d'une plus récente
   let notedAt = 0;
@@ -740,6 +747,12 @@
     pubGuard = gd;
     void emitStatus();
   }
+  /** A1d : le pilote vient de retirer la base de l'envoi (le geste de frame/settings/sync_unsent.js) : ce que la garde avait dit du DERNIER passage n'est plus vrai, et aucun passage ne le redira avant le suivant ; l'état se relit (askState) sans rien envoyer. */
+  function forgetGuardPass() {
+    if (!guardPass) return;
+    guardPass = null;
+    void emitStatus();
+  }
   /** Aucun dépôt rattaché : le lanceur l'a dit à la détection (data/ sans git) ou dans sync-status (pas de dépôt, ou sans distant). Une écriture n'est alors jamais « à envoyer » : elle reste sur ce poste. */
   const noRepoNow = () => cfg.transport?.noRepo === true || said;
   /** État : { transport, online, syncing, lastSync, lastError, pending, conflicts, late }. */
@@ -757,6 +770,7 @@
       // A1d : { code de zone: [sources] } tenues par la garde de publication, dit avant le geste (sans texte), et le nombre de fichiers gardés ; distinct de `held` (les écritures du vol retenues, SOG-0279)
       guarded: pubGuard.guarded,
       guardedHeld: pubGuard.guardedHeld,
+      guardPass,
       late, // SOG-0911 : { waiting, behind, sendAt, pass, remote, exchange, off, stale, behindStale } ou null
       exchangeError, // un échange avec le dépôt qui a échoué au dernier passage qui en a fait un : { cause, step } (la carte Synchronisation, « Dernière erreur ») ; null sinon
       // SOG-0337 : le dépôt limite les requêtes et la couche attend : { who, until, secs } (la phrase « reprise dans n s »), null sinon
@@ -1927,15 +1941,16 @@
         conflicts: Array.isArray(r.conflicts) ? r.conflicts.length : +r.conflicts || 0,
         refused: Array.isArray(r.refused) ? r.refused.length : +r.refused || 0,
         settled: typeof r.settled === 'string' ? r.settled : '',
-        // code d'un refus que la page sait dire (rewritten : historique du dépôt réécrit, à reprendre par un geste)
+        // code d'un refus que la page sait dire (rewritten : historique du dépôt réécrit, à reprendre par un geste ; guard-held, guard-unpushed, shelf-failed : la garde de publication, frame/lib/guard_words.js)
         code: typeof r.code === 'string' ? r.code.slice(0, 30) : '',
+        zones: guardZones(r.zones), // dit par l'état (guardPass), jamais lu ailleurs
         ask: cleanAsk(r.ask),
         cause: SYNC_CAUSES.includes(r.cause) ? r.cause : '',
         step: SYNC_STEPS.includes(r.step) ? r.step : '',
         message: String(r.message || '').slice(0, 300)
       };
       // la cause et l'étape seules : le message du lanceur (qui peut porter un identifiant ou un chemin du poste) n'est ni gardé ni montré
-      result.exchangeError = result.exchange?.ok === false && !result.exchange.ask ? {
+      result.exchangeError = result.exchange?.ok === false && !result.exchange.ask && !GUARD_CODES.includes(result.exchange.code) ? {
         cause: result.exchange.cause || 'other',
         step: result.exchange.step
       } : null;
@@ -1949,6 +1964,10 @@
   /** Fin d'un passage : état gardé (dernière synchro réussie, erreur, ce qui a été envoyé), observateurs prévenus. */
   async function done(r, sent = []) {
     lastError = r.error;
+    if (r.exchange) guardPass = GUARD_CODES.includes(r.exchange.code) ? {
+      code: r.exchange.code,
+      zones: r.exchange.zones
+    } : null;
     if ('exchangeError' in r) exchangeError = r.exchangeError; // un passage sans échange (« write ») laisse le dernier compte rendu
     // plus rien d'ordinaire en attente : la minuterie du groupe s'éteint (un passage qui a tout envoyé n'est pas suivi d'un autre)
     if (r.ok && !(await idb('pending', 'getAll')).some(p => !isHeld(p.path) && p.recalc !== true)) disarmGroup();
@@ -3081,6 +3100,7 @@
     isNewer, // la fiche a est plus récente que b, par l'instant de updated_at / updatedAt (la seule règle de comparaison des dates)
     sync,
     noteSyncStatus,
+    forgetGuardPass,
     askState, // SOG-0347 : ce que le lanceur demande avant d'envoyer ; answerAsk('send' | 'restore', empreinte) ; discardPlan() / discard(empreinte) : « Tout jeter et reprendre le dépôt »
     answerAsk,
     discardPlan,
