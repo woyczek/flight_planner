@@ -18714,7 +18714,7 @@ def a505(c):
     c.open('fuel')
     # a phone shows ONE note and an action note standing in front is not moved (N271, 24 Dec 2026): the notes the page raised by itself are closed first, then the case's own are asked
     c.js("""async () => { for (let i = 0; i < 12 && document.querySelector('#fNotes .f-note'); i++) { document.querySelector('#fNotes .f-note [data-x]')?.click(); await new Promise(r => setTimeout(r, 60)) } }""")
-    c.js("() => { window.__taps = []; const n = window.SogFrame.notify; n('Invented space A', 'warn', { key: 'inv-a', tap: () => window.__taps.push('a') }); n('Invented plain', 'info', { key: 'inv-p' }); n('Invented space B', 'warn', { key: 'inv-b', tap: () => window.__taps.push('b'), action: { label: 'Invented go', run: () => window.__taps.push('go') } }) }")
+    c.js("() => { window.__taps = []; const n = window.SogFrame.notify; n('Invented space A', 'warn', { key: 'inv-a', tap: () => window.__taps.push('a') }); n('Invented plain', 'info', { key: 'inv-p' }) }")
     c.until("document.querySelectorAll('#fNotes .f-note').length >= 1", timeout=10000, what='the notes')
     c.wait(600)  # the notes are armed after 400 ms (SOG-0605)
     q = "(() => [...document.querySelectorAll('#fNotes .f-note')].map(n => [n.dataset.key, !!n.querySelector('button[data-tap]'), n.querySelector('button[data-tap]')?.textContent || '', n.querySelectorAll('button').length]))()"
@@ -18727,7 +18727,9 @@ def a505(c):
     c.tap("#fNotes .f-note[data-key=inv-a] button[data-tap]")
     c.until("window.__taps.length === 1", timeout=5000, what='the function ran')
     c.eq([c.js('window.__taps'), c.count('#fNotes .f-note[data-key=inv-a]')], [['a'], 0], 'a touch on the text: the function ran once and the note is gone', what='touch')
-    # by keyboard: focus, Enter
+    # by keyboard: focus, Enter. The second note carries an ACTION as well: asked with the first ones it stood in front of the note shown on a phone (an action note takes the place of one without, N271,
+    # 24 Dec 2026), so inv-a was not the note on the screen; it is asked now, once the first has been touched
+    c.js("() => { window.SogFrame.notify('Invented space B', 'warn', { key: 'inv-b', tap: () => window.__taps.push('b'), action: { label: 'Invented go', run: () => window.__taps.push('go') } }) }")
     for _ in range(4):  # a phone shows one note at a time: the others are closed until the second one is shown
         if c.count('#fNotes .f-note[data-key=inv-b]'):
             break
@@ -20918,6 +20920,9 @@ def a605(c):
 def a606(c):
     c.open('fuel', docs=LEVEL3)
     c.wait(600)
+    # the side pane (the map, whose empty card carries a button under the header since 28 Dec 2026) is another case's: the pile goes round a control, and this one measures its own place; hidden right after
+    # the opening, whether or not the card has drawn its button yet (the result no longer depends on that race)
+    c.js("() => document.querySelectorAll('.f-pane').forEach(e => { e.hidden = true })")
     clear = "() => { for (let i = 0; i < 6; i++) document.querySelectorAll('#fNotes .f-note [data-x]').forEach(b => b.click()); }"
     say = ("([text, kind, gesture]) => window.SogFrame.notify(text, kind, gesture ? { key: text, at: 'gesture', "
            "action: { label: 'Annuler', run() { window.__undone = text; } } } : { key: text })")
