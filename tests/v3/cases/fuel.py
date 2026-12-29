@@ -22230,7 +22230,7 @@ def f509(c):
         row = (t, lang = 0) => BR.routeOf({ flight: {}, q: {}, terrain: t }, H(lang)).rows.slice(2).map(r => n(r.k + ' : ' + r.v)),
         pts = (t, levelFt, lang = 0) => BR.pointsOf({ flight: { levelFt }, terrain: t, wx: { stations: [{ st: {} }] } }, H(lang)).map(p => [p.level, n(p.text), p.source]),
         T = { ft: 8350, cells: 7, unknown: 0 }, un = (t, lang = 0) => BR.unreadOf({ terrain: t }, H(lang)).names.slice(3).concat(n(BR.unreadOf({ terrain: t }, H(lang)).text));
-      return { unread: [un(T), un({ ...T, unknown: 2 }), un({ ft: 0, cells: 7, unknown: 7 }), un(null)], unLangs: [1, 2, 3].map(l => [un(null, l)[1], un({ ...T, unknown: 2 }, l)[1]]), part: pts({ ...T, unknown: 2 }, 5500), rows: [row(T), row({ ...T, unknown: 2 }), row({ ft: 0, cells: 7, unknown: 7 }), row(null), row({ ft: 0, cells: 0, unknown: 0 })], langs: [1, 2, 3].map(l => row({ ...T, unknown: 2 }, l)[0]),
+      return { banner: [un(T), un({ ...T, unknown: 2 }), un({ ft: 0, cells: 7, unknown: 7 }), un(null)], unLangs: [1, 2, 3].map(l => [un(null, l)[1], un({ ...T, unknown: 2 }, l)[1]]), part: pts({ ...T, unknown: 2 }, 5500), rows: [row(T), row({ ...T, unknown: 2 }), row({ ft: 0, cells: 7, unknown: 7 }), row(null), row({ ft: 0, cells: 0, unknown: 0 })], langs: [1, 2, 3].map(l => row({ ...T, unknown: 2 }, l)[0]),
         under: pts(T, 5500), at: pts(T, 8350), above: pts(T, 27000), unread: pts(null, 5500), none: pts({ ft: 0, cells: 7, unknown: 7 }, 5500), ptLangs: [1, 2, 3].map(l => pts(T, 5500, l)[0]) } }""")
     c.ok(not got.get('missing'), got, 'routeOf is exported by brief.js', what='the function')
     c.eq(got['rows'][0], ['Relief de la route : MORA 8 350 ft'], 'every cell read: the highest MORA, in feet', what='row')
@@ -22243,7 +22243,7 @@ def f509(c):
     c.eq(got['under'], [['amber', 'Niveau du vol sous la MORA de la route : FL055, MORA 8 350 ft.', 'Carte : cases MORA']],
          'a level under the MORA: one amber point, with its source — « sous la MORA », not « sous le relief »: under the MORA one is under the margin', what='under')
     c.eq(got['part'], [['amber', 'Niveau du vol sous la MORA de la route : FL055, MORA ≥ 8 350 ft.', 'Carte : cases MORA']], 'read in part: the point says « ≥ » like the row', what='under, partial')
-    c.eq(got['unread'], [['Non lus pour ce vol : NOTAM, SIGMET, activité réelle des zones. À vérifier ailleurs avant de partir.'],
+    c.eq(got['banner'], [['Non lus pour ce vol : NOTAM, SIGMET, activité réelle des zones. À vérifier ailleurs avant de partir.'],
                          ['terrainPart', 'Non lus pour ce vol : NOTAM, SIGMET, activité réelle des zones, relief d’une partie de la route. À vérifier ailleurs avant de partir.'],
                          ['terrain', 'Non lus pour ce vol : NOTAM, SIGMET, activité réelle des zones, relief de la route. À vérifier ailleurs avant de partir.'],
                          ['terrain', 'Non lus pour ce vol : NOTAM, SIGMET, activité réelle des zones, relief de la route. À vérifier ailleurs avant de partir.']],
@@ -22268,7 +22268,7 @@ def f510(c):
     c.tap(_BR_BTN)
     row = f"""() => {{ const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), dts = [...document.querySelectorAll('{_BR_PANEL} [data-brpart="route"] dt')],
       dt = dts.find(x => n(x.textContent) === 'Relief de la route'), dd = dt?.nextElementSibling; if (!dt) return null; const box = dd.getBoundingClientRect(), r = [...dd.querySelectorAll('span > span')].map(x => x.getBoundingClientRect());
-      return [[...dd.querySelectorAll('span > span')].map(x => n(x.textContent)), r.every(x => x.right <= box.right + 1 && x.left >= box.left - 1), new Set(r.map(x => Math.round(x.top))).size <= 2] }}"""
+      return [[...dd.querySelectorAll('span > span')].map(x => n(x.textContent)), r.every(x => x.right <= box.right + 1 && x.height < 2 * parseFloat(getComputedStyle(dd).fontSize)), new Set(r.map(x => Math.round(x.top))).size <= 2] }}"""
     c.until(f"!!({row})()", timeout=10000, what='the row « Relief de la route »')
     c.eq(c.js(row), [['MORA ≥ 8 350 ft', 'lue en partie'], True, True],
          'the highest cell read under the route, and the cells the base does not have are said — two halves under the label, each whole inside the cell, on one line or two', what='row')
