@@ -19400,12 +19400,12 @@ def _k3305_type(c, dep='LFXC', arr='LFXD'):
         c.wait(500)
 
 
-def _k3305_flight_job(st, c, what):
-    """The automatic base/update of the flight's country (zones ['fr'], `update-data`), posted by the page; its id."""
+def _k3305_flight_job(st, c, what, after=0):
+    """The automatic base/updates of the flight's country (zones ['fr'], `update-data`) posted by the page after the first `after` posts: [(id, body)]."""
     c.wait(300)
     t0 = time.time()
     while time.time() - t0 < 12:
-        ups = [('j%d' % k, p) for k, p in enumerate(st['posts'], 1) if p.get('set') == 'base' and p.get('verb') == 'update' and (p.get('args') or {}).get('zones') == ['fr']]
+        ups = [('j%d' % k, p) for k, p in enumerate(st['posts'], 1) if k > after and p.get('set') == 'base' and p.get('verb') == 'update' and (p.get('args') or {}).get('zones') == ['fr']]
         if ups:
             return ups
         c.wait(250)
@@ -19619,9 +19619,10 @@ def k3309(c):
     c.wait(2500)
     c.ok('UX7' not in (c.js(_K3305_SEE)['rtext'] or ''), c.js(_K3305_SEE)['rtext'], '1. no airway route computed for a touch that dropped', what='1. route')
     # 2. the pilot leaves Fuel while the touch waits: dropped; the data arrive meanwhile; back in Fuel nothing is computed
+    n = len(st['posts'])
     fresh()
     _k3305_type(c)
-    jobs = [j for j in _k3305_flight_job(st, c, '2. the flight asks its country') if not st['end'].get(j[0])]
+    jobs = _k3305_flight_job(st, c, '2. the flight asks its country', after=n)
     _k3305_auto_waits(c, '2')
     c.js("() => { location.hash = '#maps'; return 1 }")
     c.ready('maps', sheet=True)
@@ -19633,9 +19634,10 @@ def k3309(c):
     s = c.js(_K3305_SEE)
     c.eq([s['rtext'], s['wait']], ['LFXC LFXD', None], '2. back in Fuel: the touch dropped when the pilot left, nothing computed', what='2. route')
     # 3. the data fail while the touch waits: dropped, the quote says the straight line
+    n = len(st['posts'])
     fresh()
     _k3305_type(c)
-    jobs = [j for j in _k3305_flight_job(st, c, '3. the flight asks its country') if not st['end'].get(j[0])]
+    jobs = _k3305_flight_job(st, c, '3. the flight asks its country', after=n)
     _k3305_auto_waits(c, '3')
     _k3305_end(c, st, jobs[0][0], 'site')
     c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => /échec/.test(n.textContent))", timeout=10000, what='3. the note of the failure')
