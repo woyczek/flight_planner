@@ -40140,13 +40140,21 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
   ctx.navigator.userActivation = { isActive: true };
   // 12. the usual aerodrome (`reference.add`) is already a GESTURE of the pilot (the exit of the field): no `auto`, no `slices`, no memory of the session; `{ gesture: true }` changes nothing for it
   m = mk({}); out.addA = await m.db.reference.add('LFXC'); await tick(40); fin(m, 0, bad); await tick(60);
-  out.addB = await m.db.reference.add('LFXC'); out.addC = await m.db.reference.add('LFXC', { gesture: true }); out.addD = await m.db.reference.add('LFXC', { gesture: 1 });
+  // each request after the END of the previous one (a request while the job of the country runs joins it: scene 17)
+  out.addB = await m.db.reference.add('LFXC'); await tick(40); fin(m, 1, bad); await tick(60); out.addC = await m.db.reference.add('LFXC', { gesture: true }); await tick(40); fin(m, 2, bad); await tick(60); out.addD = await m.db.reference.add('LFXC', { gesture: 1 });
   out.addCalls = [m.view(), m.more()];
   // 10. a FAILED request says WHY in the closed list of the launcher (never its text): `code` on the entry, only for a code of the list
   const nope = c => Object.assign(new Error('secret text'), { code: c });
   out.faults = [];
   for (const f of [{ ok: false, code: 'network', message: 'secret text' }, { ok: false, code: 'denied' }, { ok: false, code: 'weird' }, { ok: false, message: 'only text' }, nope('missing'), nope('/etc/passwd'), new Error('plain')]) { m = mk({}, { failNow: f }); out.faults.push((await need(m, ['LFXC'])).skipped); }
   m = mk({}, { failNow: { ok: false, code: 'invalid' } }); out.faultsLay = (await need(m, [{ zone: 'fr', layer: 'airways' }, { zone: 'fr', layer: 'spaces' }])).skipped;
+  // 17. TWO PATHS, ONE JOB (the cold start of K2472: a flight is typed, the usual aerodrome is given): a job that runs for a country and COVERS the request (the whole country) is JOINED by the other path: no second call, the same answer, in both directions; a job of a few SLICES does not cover the whole country: the whole country is asked as before; a job that ENDED is not joined; another country is not joined
+  m = mk({}); await need(m, ['LFXC']); out.jnTakeAdd = [(await m.db.reference.add('LFXD')).state, m.view().length];
+  m = mk({}); out.jnAddFirst = (await m.db.reference.add('LFXC')).state; { const r = await need(m, ['LFXD']); out.jnAddTake = [r.started.length, r.skipped.length, m.view().length]; }
+  m = mk({}); await need(m, [{ zone: 'fr', layer: 'airways' }, { zone: 'fr', layer: 'spaces' }]); out.jnSlicesAdd = [(await m.db.reference.add('LFXC')).state, m.view().length, m.more().map(x => x[0] ? x[0].join('+') : null)];
+  m = mk({}); await m.db.reference.add('LFXC'); { const r = await need(m, [{ zone: 'fr', layer: 'airways' }]); out.jnAddSlices = [r.started.length, r.skipped.length, m.view().length]; }
+  m = mk({}); await need(m, ['LFXC']); fin(m, 0, ok); await tick(60); out.jnEnded = [(await m.db.reference.add('LFXC')).state, m.view().length];
+  m = mk({}); await need(m, ['LFXC']); out.jnOther = [(await m.db.reference.add('EBXA')).state, m.view().length];
   console.log(JSON.stringify(out)); process.exit(0);
 })().catch(e => { console.log('ERR ' + (e && e.stack || e)); process.exit(1); });
 """
@@ -40189,6 +40197,9 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     w = lambda **k: {'icao': 'LFXC', 'why': 'failed', **k}
     c.eq(o.get('faults'), [[w(code='network')], [w(code='denied')], [w()], [w()], [w(code='missing')], [w()], [w()]], 'a request that FAILED at once says the cause the launcher gave, in the closed list (denied, missing, network, invalid, failed) as `code`, never its text; a code outside the list, a text alone, an exception without code: `failed` alone', what='fault code')
     c.eq(o.get('faultsLay'), [{'zone': 'fr', 'layer': 'spaces', 'why': 'failed', 'code': 'invalid'}, {'zone': 'fr', 'layer': 'airways', 'why': 'failed', 'code': 'invalid'}], 'by layer, each skipped layer carries the same `code`', what='fault layers')
+    c.eq((o.get('jnTakeAdd'), o.get('jnAddFirst'), o.get('jnAddTake')), (['started', 1], 'started', [1, 0, 1]), 'a job of a country that COVERS the request runs (the whole country): the other path joins it, no second call, in both directions (`take` then `add`, `add` then `take`)', what='joined')
+    c.eq((o.get('jnSlicesAdd'), o.get('jnAddSlices')), (['started', 2, ['spaces+airways', None]], [1, 0, 1]), 'a job of a few SLICES does not cover the whole country: `add` asks it as before (two calls); a whole-country job covers the slices a flight asks next (one call)', what='slices')
+    c.eq((o.get('jnEnded'), o.get('jnOther')), (['started', 2], ['started', 2]), 'a job that ENDED is not joined (the next request starts for real); another country is not joined', what='not joined')
 
 
 def _node_json(c, script):
@@ -40205,7 +40216,6 @@ def _node_json(c, script):
         return json.loads(res.stdout)
     except ValueError:
         raise Fail(f'node did not answer JSON: {(res.stdout + res.stderr)[-600:]}')
-
 
 @case('K2516', "The countries of a flight (A7, 23 Dec 2026, decision no. 38 (1b); the user: « Utilité = soit adep, adest, altn, ou route passant par les espaces ; on limite au maximum les impacts sur les serveurs upstream »): `AeroDBFlightNeed.zonesOfAerodromes(api, codes)` gives { zones, unknown } from `reference.preview` only (codes upper-cased, 100 at most, duplicates ignored, zones sorted without duplicate, 60 at most, no « nat », a code neither source knows is `unknown`, never guessed from a prefix, never an exception); `need(flight, ctx)` answers, for each country the flight has the USE of (dep, arr, altn, route), `{ zone, why, also, idents, state: built | stale | missing | building | unbuildable, reason?, held, nm? }` in closed codes: dep, arr and altn come from `zonesOfAerodromes` (one call per distinct code, no country table of its own), the route from the contours (the smallest contour wins: an enclave is itself; a graze of a few miles is not a crossing; the NAT zone is no country); ONE country to ask at a time (`ask`, the others in `later`), none while a job runs, a flight wholly in built countries asks nothing, an unknown aerodrome proposes nothing, and a malformed flight, context or contour never throws", 'K', tags=('aerodb',), static=True,
       rule="the user (relayed, 23 Dec 2026): « la construction de ce pays se fait dès que c'est renseigné », « en mode débutant, on ne va les chercher qu'à l'utilisation. pas question de faire les refresh de 300 pays tous les mois si on n'en a pas l'utilité », « cette donnée est très chère » ; the ergonomist's decision no. 38 (1b); BUGS' accord on `zonesOfAerodromes`")

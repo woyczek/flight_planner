@@ -855,7 +855,7 @@
   /** La mise à jour d'UN pays, le chemin commun du terrain habituel et du besoin d'un vol : rien en cours, la couverture du poste d'abord, puis UN `base/update` de ce pays seul (`fetch`, `ead: false`) ; `auto` : la page le lance SANS
    *  geste (le besoin d'un vol) et le lanceur le cède au geste du pilote (la clé n'est lue que pour sa liste d'office). → { state: 'started' | 'busy' | 'launcher' | 'error' | 'auto-running' | 'auto-nothing' | 'auto-gave-up' | 'auto-invalid' | 'auto-limit', end } : `state` dit le travail
    *  parti (au premier avancement) ou pourquoi il n'est pas parti ; `end` : promesse de sa fin, { ok: boolean }, jamais rejetée ; `auto-*` : les cinq mots, UNE cause chacun, que le lanceur refuse d'office (tools/regen_auto.py AUTO_WORDS). */
-  async function launch(api, launcher, reader, zone, auto, slices) {
+  async function startJob(api, launcher, reader, zone, auto, slices) {
     const cur = await Promise.resolve(launcher.current?.('regen/job')).catch(() => null);
     if (cur?.id) return {
       state: 'busy'
@@ -911,6 +911,28 @@
       end,
       code
     };
+  }
+  /** UN travail par pays, quel que soit le chemin qui le demande (le démarrage à froid de K2472 : un vol saisi, puis le terrain habituel donné : `take` et `add` demandaient deux fois le même pays, 29 déc. 2026) : un travail de ce pays qui TOURNE et le COUVRE (le pays entier, sans tranche) est REJOINT
+   *  par l'autre chemin : même réponse, aucun appel de plus, dans les deux sens ; un travail de quelques tranches ne couvre pas le pays entier (le pays entier est demandé comme avant) ; un travail fini n'est plus rejoint. `joined: true` dit qu'aucun appel n'est parti. */
+  const FLYING = new WeakMap(); // api → pays → { whole, p } le travail demandé et en cours
+  function launch(api, launcher, reader, zone, auto, slices) {
+    const book = FLYING.get(api) || FLYING.set(api, new Map()).get(api),
+      live = book.get(zone);
+    if (live?.whole) return live.p.then(r => ({
+      ...r,
+      joined: true
+    }));
+    const p = startJob(api, launcher, reader, zone, auto, slices);
+    if (!live) {
+      const mine = {
+          whole: !(Array.isArray(slices) && slices.length),
+          p
+        },
+        free = () => book.get(zone) === mine && book.delete(zone);
+      book.set(zone, mine);
+      p.then(r => r?.state === 'started' && r.end ? r.end.then(free, free) : free(), free);
+    }
+    return p;
   }
   window.AeroDBBaseAbsent.start = async (api, launcher, reader, code) => {
     try {
