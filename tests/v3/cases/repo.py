@@ -11353,3 +11353,24 @@ def k3236(c):
         shutil.rmtree(tmp, ignore_errors=True)
     c.eq(seen, {'gesture': (True, True, True), 'kept here': (True, True), 'refs there': ['refs/heads/main'], 'old head there': False, 'blobs there': [False, False], 'bytes there': [False, False], 'the sheet went': True, 'control': True},
          'the old state stays on this computer (the reference, the old HEAD) and the remote has no reference of ours but the branch, not the old HEAD, not the two blobs, not one byte of the retained files; what was not the base went', what='never sent')
+
+
+@case('K3237', 'The calculation of the launcher\'s own folder lives in ONE small file, tools/state_home.py (standard library only, nothing local imported), which tools/state_roots.py imports and re-exports: the names are the SAME objects (an installed or ZIP suite behaves as before, K3201), `state_home` is shipped (publish_dist TOOLS), and state_roots keeps the writers, the gate and every other root',
+      'K', static=True,
+      rule='the ergonomist and Sécurisation (29 Dec 2026): the readers of PDF need that folder and everything they load is in the print of the readers (K1583); the plumbing of the launcher (state_roots.py) changes often and must not read every chart again, the small calculation must be alone in the print',
+      tags=('launcher', 'security'))
+def k3237(c):
+    import ast
+    import importlib
+    sys.path.insert(0, str(c.root / 'tools'))
+    sr = importlib.import_module('state_roots')
+    sh = importlib.import_module('state_home')
+    names = ('MARKER', 'FORMS', 'NAME', 'MAX_MARK', 'StateRefused', 'form', 'keep', 'launcher')
+    src = (c.root / 'tools' / 'state_home.py').read_text(encoding='utf-8')
+    imports = sorted({a.name.split('.')[0] for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Import) for a in n.names}
+                     | {n.module.split('.')[0] for n in ast.walk(ast.parse(src)) if isinstance(n, ast.ImportFrom) and n.module})
+    funcs = sorted(f.name for f in ast.parse(src).body if isinstance(f, ast.FunctionDef))
+    dist = (c.root / 'tools' / 'publish_dist.py').read_text(encoding='utf-8')
+    c.eq(([getattr(sr, n) is getattr(sh, n) for n in names], imports, funcs, ' state_home.py ' in dist, 'NOTHING ELSE ENTERS THIS FILE, EVER' in src),
+         ([True] * len(names), ['os', 'sys'], ['_absolute', '_home', 'form', 'keep', 'launcher'], True, True),
+         'state_roots re-exports the very objects of state_home; state_home imports os and sys only and holds exactly the marker, the keep folder and the launcher folder; it is shipped', what='split')
