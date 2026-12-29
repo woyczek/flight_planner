@@ -14,9 +14,10 @@ most); Ireland also has what `airnav_has_direction` asks (`directionAudit`, `lev
 as `avians_site.from_site`); an AIXM file (ENAIRE) is an XML text whose date is read. A file that fails is not held: the provider takes it as before.
 
 The caller (tools/regen/base_sources.py `_fetch_source`) uses it for the take of a NEED, never for a gesture of the pilot (a click on « Mettre à jour » is a reading that the pilot asked for) and never
-when a file taken by hand is waiting for the source. Standard library only; no network module is imported (K2414)."""
+for a source that does not cover it. A file taken by hand is not tested here: base/pickup takes it by its own verb, and none of the five covered sources reads the folder of the downloads (Sécurisation, 29 Dec 2026, r2). Standard library only; no network module is imported (K2414)."""
 import datetime
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -51,7 +52,12 @@ def _verified(source, path):
     if path.endswith('.xml'):
         try:
             with open(path, 'rb') as f:
-                return f.read(1).strip() in (b'<', b'\xef')      # an XML text (a byte-order mark is allowed): the date was read by the caller
+                head = f.read(4096)
+                root = re.search(rb'<([A-Za-z_][\w:.-]*)', head)      # the first element that is no declaration or comment: the root
+                if head.lstrip(b'\xef\xbb\xbf').lstrip()[:1] != b'<' or not root:      # an XML text (a byte-order mark is allowed): the date was read by the caller
+                    return False
+                f.seek(max(0, f.seek(0, os.SEEK_END) - 4096))
+                return f.read().rstrip().endswith(b'</' + root[1] + b'>')      # the root is CLOSED at the end: a text cut after its date is not held (Sécurisation, 29 Dec 2026, r1)
         except OSError:
             return False
     doc, why = safe_json.read(path, MAX_SET, encoding='utf-8')

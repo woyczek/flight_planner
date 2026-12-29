@@ -9703,6 +9703,9 @@ def k3402(c):
         open(os.path.join(folder, 'LE_X1_AIP_DS_FULL_EnRoute.xml'), 'w').write(xml)
         e = get('enaire')
         seen['enaire-whole'] = (e['edition'], len(e['files']), e['files'][0]['edition']) if e else None
+        open(os.path.join(folder, 'LE_X1_AIP_DS_FULL_EnRoute.xml'), 'w').write(xml[:xml.index('</gml:validTime>')])      # cut AFTER its date (Sécurisation r1): not whole
+        seen['enaire-cut'] = get('enaire')
+        open(os.path.join(folder, 'LE_X1_AIP_DS_FULL_EnRoute.xml'), 'w').write(xml)
         open(os.path.join(folder, 'LE_X1_AIP_DS_FULL_EnRoute.xml'), 'w').write('not xml')
         seen['enaire-not-xml'] = get('enaire')
         # nothing is written: the tree and the date of every file are the same after the questions
@@ -9717,7 +9720,7 @@ def k3402(c):
         'no-marks': None, 'no-features': None, 'truncated': None, 'empty': None, 'array': None,
         'previous-cycle': None, 'next-cycle-only': None,
         'iceland-partial': None, 'iceland-whole': True, 'iceland-no-pages': None, 'generic': (True, True), 'directory': None,
-        'enaire-one-role': None, 'enaire-old-role': None, 'enaire-whole': (cur, 2, None), 'enaire-not-xml': None, 'writes': True,
+        'enaire-one-role': None, 'enaire-old-role': None, 'enaire-whole': (cur, 2, None), 'enaire-cut': None, 'enaire-not-xml': None, 'writes': True,
     }, 'the gate holds a whole, verified set of the cycle in force and nothing else; it writes nothing', what='held')
     src = (c.root / 'tools' / 'edition_gate.py').read_text(encoding='utf-8')
     c.ok(not re.search(r'^\s*(?:import|from)\s+(?:urllib|socket|http|requests|ssl|aero_fetch)\b', src, re.M), 'network', 'the gate imports no network module and not aero_fetch (K2414)')
