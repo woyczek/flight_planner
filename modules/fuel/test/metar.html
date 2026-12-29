@@ -424,7 +424,157 @@
     wspd: 20
   }], [80])], [null, null]);
 
+  // ---- tendance et RVR d'un METAR (29 déc. 2026 ; trois états : absent = non lu, [] = lu sans tendance, NOSIG = dit ; frame/lib/metar.js, en-tête)
+  lines.push('<b>trend and RVR (three states)</b>');
+  const NOW2 = Date.UTC(2026, 11, 29, 14, 30),
+    B = 'LFXC 291400Z 25012KT 4000 BR 08/07 Q1015',
+    D = (extra, base = B) => MT.decodeMetar(`${base} ${extra}`.trim(), NOW2);
+  check('trend: none written = [] (read, nothing to say)', D('').trend, []);
+  check('trend: NOSIG = the editor says « no change »', D('NOSIG').trend, [{
+    type: 'NOSIG'
+  }]);
+  check('trend: BECMG with FM, TL, visibility, NSW and a cloud layer', D('BECMG FM1500 TL1600 9999 NSW SCT025').trend, [{
+    type: 'BECMG',
+    from: Date.UTC(2026, 11, 29, 15, 0) / 1e3,
+    to: Date.UTC(2026, 11, 29, 16, 0) / 1e3,
+    visib: '6+',
+    clouds: [{
+      cover: 'SCT',
+      base: 2500
+    }],
+    wxString: ''
+  }]);
+  check('trend: TEMPO says only what it says (visibility, weather, cloud)', D('TEMPO 1500 -RA BKN004').trend, [{
+    type: 'TEMPO',
+    visib: 0.93,
+    clouds: [{
+      cover: 'BKN',
+      base: 400
+    }],
+    wxString: '-RA'
+  }]);
+  check('trend: AT, CAVOK', D('BECMG AT1530 CAVOK').trend, [{
+    type: 'BECMG',
+    at: Date.UTC(2026, 11, 29, 15, 30) / 1e3,
+    visib: '6+',
+    clouds: [],
+    wxString: ''
+  }]);
+  check('trend: a group nothing recognises: kept up to there, partial, the raw rest', D('TEMPO 2000 TSRA WXXX 3000').trend, [{
+    type: 'TEMPO',
+    visib: 1.24,
+    wxString: 'TSRA',
+    partial: true,
+    rest: 'WXXX 3000'
+  }]);
+  check('trend: remarks close everything', D('RMK TEMPO 2000').trend, []);
+  check('trend refused (absent, never guessed): PROB, bad hour, TL before FM, twice, NOSIG then groups, empty, two RMK, NIL',
+    [D('PROB30 TEMPO 2000'), D('BECMG FM2560 9999'), D('BECMG FM1600 TL1500 9999'), D('BECMG FM1500 FM1600 9999'), D('NOSIG 9999'), D(
+      'TEMPO BECMG 9999'), D('TEMPO 2000 RMK A RMK B'), MT.decodeMetar('LFXC 291400Z NIL', NOW2)]
+    .map(x => 'trend' in x ? 'read' : 'absent'), Array(8).fill('absent'));
+  check('trend: FM without the hour of the message cannot be dated: absent', 'trend' in MT.decodeMetar(
+    'LFXC 25012KT 4000 BR BECMG FM1500 9999', NOW2), false);
+  check('trend: across midnight, the hours follow the message', MT.decodeMetar('LFXC 292350Z 25012KT 4000 BECMG FM0010 TL0100 9999', Date
+    .UTC(2026, 11, 29, 23, 55)).trend.map(t => [t.from, t.to]), [
+    [Date.UTC(2026, 11, 30, 0, 10) / 1e3, Date.UTC(2026, 11, 30, 1, 0) / 1e3]
+  ]);
+  check('rvr: none written = []', D('').rvr, []);
+  check('rvr: a range going up, a limit above, a limit below going down', D('R26/0600V1000U R08L/P2000N R09R/M0050D').rvr, [{
+    rwy: '26',
+    min: 600,
+    max: 1000,
+    less: false,
+    more: false,
+    trend: 'U',
+    unit: 'm'
+  }, {
+    rwy: '08L',
+    min: 2000,
+    max: 2000,
+    less: false,
+    more: true,
+    trend: 'N',
+    unit: 'm'
+  }, {
+    rwy: '09R',
+    min: 50,
+    max: 50,
+    less: true,
+    more: false,
+    trend: 'D',
+    unit: 'm'
+  }]);
+  check('rvr: feet say their unit; a sensor without value is null, never 0', D('R06/2000V4000FT R24L/////').rvr, [{
+    rwy: '06',
+    min: 2000,
+    max: 4000,
+    less: false,
+    more: false,
+    trend: null,
+    unit: 'ft'
+  }, {
+    rwy: '24L',
+    min: null,
+    max: null,
+    less: false,
+    more: false,
+    trend: null,
+    unit: 'm'
+  }]);
+  check('rvr refused (absent): runway out of 01-36, a value that is no number, a trend that is not U D N, P before a range, M after it',
+    ['R88/0600N', 'R24/06X0N', 'R24/0600K', 'R24/P0600V1000U', 'R24/0600VM1000U'].map(g => 'rvr' in D(g) ? 'read' : 'absent'), Array(5)
+    .fill('absent'));
+  const stored = {
+      icaoId: 'LFXC',
+      obsTime: Date.UTC(2026, 11, 29, 14, 0) / 1e3,
+      rawOb: `${B} R26/0600N TEMPO 2000`
+    },
+    noText = {
+      icaoId: 'LFXC',
+      obsTime: stored.obsTime
+    };
+  check('trendOf / rvrOf: an object stored as received (no field, with its raw text) is read from the text', [MT.trendOf(stored), MT.rvrOf(
+    stored)], [
+    [{
+      type: 'TEMPO',
+      visib: 1.24
+    }],
+    [{
+      rwy: '26',
+      min: 600,
+      max: 600,
+      less: false,
+      more: false,
+      trend: 'N',
+      unit: 'm'
+    }]
+  ]);
+  check('trendOf / rvrOf: nothing to read from = absent (not an empty list)', [MT.trendOf(noText), MT.rvrOf(noText), MT.trendOf(null),
+    'trend' in noText
+  ], [undefined, undefined, undefined, false]);
+  check('trendOf / rvrOf: the field of the object when it is there', [MT.trendOf({
+    trend: []
+  }), MT.trendOf({
+    trend: [{
+      type: 'NOSIG'
+    }]
+  })], [
+    [],
+    [{
+      type: 'NOSIG'
+    }]
+  ]);
+
   document.getElementById('out').innerHTML = `${pass} passed, ${fail} failed\n` + lines.join('\n');
   document.title = `fuel — METAR bench: ${fail ? 'FAIL' : 'OK'} (${pass}/${pass + fail})`;
+  window.__bench = {
+    done: true,
+    pass,
+    fail,
+    rows: lines.filter(l => l.startsWith('<span')).map(l => ({
+      ok: l.includes('class="ok"'),
+      text: l.replace(/<[^>]+>/g, '').slice(0, 200)
+    }))
+  };
 </script>
 </body></html>

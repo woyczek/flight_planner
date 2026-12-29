@@ -28673,3 +28673,58 @@ def k3384(c):
     c.eq(c.js("async () => (await window.__reg.get('airline/settings.json'))?.site"), 'https://encore-plus-nouveau.example.test', 'the copy is the tree that was read', what='copy')
     c.eq(c.js(kept), 'c3d4e5f60718', 'the head kept with that tree is the head it was read at, not the older head the verb gave', what='kept head')
     c.check_errors()
+
+
+@case('K3387', 'METAR, trend and RVR (frame/lib/metar.js): THREE states, never two — absent is « not read », [] is « read, nothing to say », NOSIG is « said by the editor » — for the trend and for the RVR, and a stored object without the fields is read from its raw text', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'fuel'),
+      rule='the ergonomist, 29 Dec 2026: the brief of Carburant must never write « no trend » on a message that was not read; one decoder, one accessor (trendOf, rvrOf); forms refused rather than guessed, a trend with a group that nothing recognises kept as far as it was read (partial, the raw rest)')
+def k3387(c):
+    # the bench of the decoder (modules/fuel/test/metar.html) holds every form: the old checks and the three states, the refusals, the dates across midnight, the accessors
+    c.page.goto(f'{c.base}/modules/fuel/test/metar.html', wait_until='load')
+    c.page.wait_for_function('window.__bench && window.__bench.done', timeout=30000)
+    r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
+    c.ok(r['fail'] == 0 and r['pass'] >= 40, f"{r['pass']} passed, {r['fail']} failed. First failures: {[x for x in (r['rows'] or []) if not x['ok']][:3]}", 'every check of the bench passes (the old ones and the new ones)')
+    # the three states, one by one, on the invented messages of the case (LFXC, LFXD), from the page itself
+    s = c.js("""async () => {
+      const M = await import('/frame/lib/metar.js'), NOW = Date.UTC(2026, 11, 29, 14, 30), B = 'LFXC 291400Z 25012KT 4000 BR 08/07 Q1015', D = x => M.decodeMetar(x, NOW);
+      const st = x => x === undefined ? 'absent' : Array.isArray(x) && !x.length ? 'empty' : JSON.stringify(x);
+      const stored = { icaoId: 'LFXD', obsTime: Date.UTC(2026, 11, 29, 14, 0) / 1e3, rawOb: 'LFXD 291400Z 26010KT 0800 R26/0600V1000U FG 04/04 Q1020 NOSIG' };
+      return { none: [st(D(B).trend), st(D(B).rvr)], nosig: st(D(B + ' NOSIG').trend), rvr: st(D(B + ' R26/0600N').rvr), refused: [st(D(B + ' PROB30 TEMPO 2000').trend), st(D(B + ' R88/0600N').rvr), st(D('LFXC 291400Z NIL').trend)],
+        stored: [st(M.trendOf(stored)), st(M.rvrOf(stored)), 'trend' in stored, 'rvr' in stored], nothing: [st(M.trendOf({ icaoId: 'LFXC' })), st(M.rvrOf(null))] }
+    }""")
+    c.eq(s['none'], ['empty', 'empty'], 'a message read with no trend and no RVR: two empty lists (read, nothing to say)', what='empty')
+    c.eq(s['nosig'], '[{"type":"NOSIG"}]', 'NOSIG: said by the editor', what='NOSIG')
+    c.ok('"rwy":"26"' in s['rvr'] and '"min":600' in s['rvr'], s['rvr'], 'an RVR is read: runway and value')
+    c.eq(s['refused'], ['absent', 'absent', 'absent'], 'a form refused (PROB before TEMPO, a runway out of 01-36, a message NIL) leaves the field ABSENT: never an empty list, never a guess', what='refused')
+    c.eq(s['stored'], ['[{"type":"NOSIG"}]', '[{"rwy":"26","min":600,"max":1000,"less":false,"more":false,"trend":"U","unit":"m"}]', False, False], 'an object stored as received (raw text, no field) is read from the text by the accessors, and nothing is written back into it', what='stored')
+    c.eq(s['nothing'], ['absent', 'absent'], 'an object with no raw text and no field: ABSENT (not read), never an empty list', what='unread')
+    c.check_errors()
+
+
+@case('K3388', 'METAR, trend and RVR (frame/lib/metar.js): the fields that were already there do not change for a message with a trend and for a message with an RVR (LFXC, LFXD, and three more), the decoder being now one reader of groups shared by the message and its trends', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'fuel'),
+      rule='Features and Carburant (29 Dec 2026): no field renamed, removed or changed in type or unit; the expected values are those of the decoder BEFORE the trend and the RVR were read (the old file, run on the same messages)')
+def k3388(c):
+    old = OLD_METAR
+    c.page.goto(f'{c.base}/frame/manifest.webmanifest', wait_until='load')
+    got = c.js("""async (rows) => {
+      const M = await import('/frame/lib/metar.js'), NOW = Date.UTC(2026, 11, 29, 14, 30);
+      return rows.map(([raw]) => { const d = M.decodeMetar(raw, NOW); const o = { ...d }; delete o.trend; delete o.rvr; return o })
+    }""", old)
+    for (raw, want), g in zip(old, got):
+        c.eq(g, want, f'{raw.split()[0]}: every field the decoder gave before is the same, key by key (the trend and the RVR are two fields more)', what=raw[:40])
+    # the decoder of the demo of Atmosphere and the avwx forms keep their shape
+    k = c.js("""async () => { const M = await import('/frame/lib/metar.js'); const a = M.fromAvwxMetar({ station: 'LFXC', raw: 'LFXC 291400Z 25012KT 4000 BR 08/07 Q1015 TEMPO 2000', time: { dt: '2026-12-29T14:00:00Z' }, visibility: { value: 4000 }, wind_direction: { value: 250 }, wind_speed: { value: 12 } });
+      return { keys: Object.keys(a), trend: M.trendOf(a) } }""")
+    c.eq(k['keys'], ['icaoId', 'obsTime', 'wdir', 'wspd', 'wgst', 'visib', 'clouds', 'vertVis', 'wxString', 'temp', 'dewp', 'altim', 'fltCat', 'rawOb'], 'fromAvwxMetar gives the same keys as before (no trend, no RVR in it), in the same order', what='avwx keys')
+    c.eq(k['trend'], [{'type': 'TEMPO', 'visib': 1.24}], 'and the accessor reads the trend from its raw text', what='avwx trend')
+    c.check_errors()
+
+
+OLD_METAR = json.loads('''[
+  ["LFXC 291400Z 25012KT 4000 BR BKN008 08/07 Q1015 BECMG FM1500 TL1600 9999 NSW SCT025 TEMPO 1500 -RA BKN004", {"icaoId": "LFXC", "obsTime": 1798552800, "wdir": 250, "wspd": 12, "wgst": null, "visib": 2.49, "clouds": [{"cover": "BKN", "base": 800}], "vertVis": null, "wxString": "BR", "temp": 8, "dewp": 7, "altim": 1015, "fltCat": "IFR", "rawOb": "LFXC 291400Z 25012KT 4000 BR BKN008 08/07 Q1015 BECMG FM1500 TL1600 9999 NSW SCT025 TEMPO 1500 -RA BKN004"}],
+  ["LFXD 291400Z 26010KT 0800 R26/0600V1000U R08L/P2000N R09R/M0050D FG VV002 04/04 Q1020 BECMG AT1530 CAVOK", {"icaoId": "LFXD", "obsTime": 1798552800, "wdir": 260, "wspd": 10, "wgst": null, "visib": 0.5, "clouds": [], "vertVis": 200, "wxString": "FG", "temp": 4, "dewp": 4, "altim": 1020, "fltCat": "LIFR", "rawOb": "LFXD 291400Z 26010KT 0800 R26/0600V1000U R08L/P2000N R09R/M0050D FG VV002 04/04 Q1020 BECMG AT1530 CAVOK"}],
+  ["LFRS 291400Z 20012KT 3000 -RA BR SCT006 BKN009 OVC015 12/11 Q0998 TEMPO 1500 RA BKN004 RMK ABC", {"icaoId": "LFRS", "obsTime": 1798552800, "wdir": 200, "wspd": 12, "wgst": null, "visib": 1.86, "clouds": [{"cover": "SCT", "base": 600}, {"cover": "BKN", "base": 900}, {"cover": "OVC", "base": 1500}], "vertVis": null, "wxString": "-RA BR", "temp": 12, "dewp": 11, "altim": 998, "fltCat": "IFR", "rawOb": "LFRS 291400Z 20012KT 3000 -RA BR SCT006 BKN009 OVC015 12/11 Q0998 TEMPO 1500 RA BKN004 RMK ABC"}],
+  ["KSFO 291356Z 28012KT 1 1/2SM BR OVC004 12/11 A3001", {"icaoId": "KSFO", "obsTime": 1798552560, "wdir": 280, "wspd": 12, "wgst": null, "visib": 1.5, "clouds": [{"cover": "OVC", "base": 400}], "vertVis": null, "wxString": "BR", "temp": 12, "dewp": 11, "altim": 1016.3, "fltCat": "LIFR", "rawOb": "KSFO 291356Z 28012KT 1 1/2SM BR OVC004 12/11 A3001"}],
+  ["ENGM 291350Z 27010MPS 9999 NSC M05/M08 Q1002 NOSIG", {"icaoId": "ENGM", "obsTime": 1798552200, "wdir": 270, "wspd": 19, "wgst": null, "visib": "6+", "clouds": [], "vertVis": null, "wxString": "", "temp": -5, "dewp": -8, "altim": 1002, "fltCat": "VFR", "rawOb": "ENGM 291350Z 27010MPS 9999 NSC M05/M08 Q1002 NOSIG"}]
+]''')
