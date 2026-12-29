@@ -686,9 +686,7 @@ th:is([aria-sort="ascending"], [aria-sort="descending"]):has(> .f-sortbtn) {
   --f-sheet-expanded-min: 260px;
   --f-sheet-side: 40%;
   --f-sheet-side-min: 280px;
-  --f-sheet-side-max: 60%;
-  --f-sheet-hint: 1lh;
-  --f-sheet-fade: var(--sog-surface)
+  --f-sheet-side-max: 60%
 }
 @media (min-width: 761px) {
   :where(.f-sheet) {
@@ -856,29 +854,6 @@ th:is([aria-sort="ascending"], [aria-sort="descending"]):has(> .f-sortbtn) {
   overflow: auto;
   overscroll-behavior: contain;
   touch-action: pan-y
-}
-/* l'indice de suite d'une feuille coupée (l'ergonome, 22 déc. 2026) : tant qu'il reste du contenu sous ce qu'on voit (`data-more`, posé
-   par sheet.js, retiré en fin de course), la zone qui défile n'a PAS de bord bas ni de coins bas arrondis : une boîte ouverte se lit
-   « ça continue » ; le bord revient en fin de course (aucune hauteur ne change : seule la couleur du filet bas devient transparente).
-   Et un dégradé d'UNE hauteur de ligne du texte de la feuille (--f-sheet-hint : 1lh, mesuré sur la zone), transparent en haut, plein
-   --f-sheet-fade (le fond de la feuille : jeton du design, jour et nuit) sur la dernière rangée de pixels de la zone : une ligne
-   entamée s'efface entière au lieu d'être tranchée. Collé au bas de la zone (sticky), sans place prise (marge négative), sans toucher,
-   sans poignée ni puce. La règle est ici, dans la primitive : le cadre est celui que le module dessine sur la zone (Cartes : `.mp-dbody`),
-   la règle pèse trois classes et l'emporte sans que le module change. */
-.f-sheet .f-sheet-body[data-more] {
-  border-bottom-color: transparent;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0
-}
-.f-sheet .f-sheet-body[data-more]::after {
-  content: "";
-  display: block;
-  position: sticky;
-  bottom: calc(-1 * var(--f-sheet-pad-b, 0px));
-  height: var(--f-sheet-hint);
-  margin-top: calc(-1 * var(--f-sheet-hint));
-  background: linear-gradient(to bottom, transparent, var(--f-sheet-fade) calc(100% - 3px));
-  pointer-events: none
 }
 /* paysage sur un téléphone (html.f-land, frame.css ; frame/INTEGRATION.md § 11) : la feuille devient une colonne à droite de la
    carte, sur toute la hauteur de la vue, à deux positions (normale : --f-sheet-side, agrandie : --f-sheet-side-max, parts de la
