@@ -1973,6 +1973,11 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         # SOG-0521 (1), 10 déc. : le champ de Données montre le chemin ENREGISTRÉ (sans quoi « Enregistré » ne se vérifie pas) ; il n'est dit qu'à CE poste : la route est du poste, donc `_lan_gate` (réseau local) et `_relay_gate` (relais) refusent tout appareil appairé avant ce gestionnaire (le `_lan()` ci-dessus double la première) ; il contient le nom du compte du poste
         return self._json({'ok': True, **out, 'path': xplane_net.config_read(DATA) if out['configured'] else ''})
 
+    @route('GET', '/__setup/xplane/net', public='poste')
+    def _get_xplane_net(self, path):
+        # 29 déc. 2026 (l'ergonome) : les points et les tronçons X-Plane d'UNE zone sans réseau officiel, pour la Carte (tools/xplane_view.py : coche exigée, bornée, jamais le chemin) ; ce poste seulement
+        return self._json({'error': 'refusé'}, 403) if self._lan() else self._json(*__import__('xplane_view').answer(DATA, ROOT, self.path))      # the same refusal as GET /__setup/xplane; the module is read at the call (three lines of code: tools/launch.py is at its ceiling, I65)
+
     @route('POST', '/__setup/xplane', public='poste')
     def _post_xplane(self, path, body):
         # corps STRICT { path: texte } ; '' efface ; refus par UN code court (bad-body, too-long, refused, not-a-folder), jamais le chemin (ni réponse, ni console) ; la coche « personnel » est celle du lanceur

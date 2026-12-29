@@ -10311,3 +10311,64 @@ def k3409(c):
         XP.chain = kept
     c.eq(seen, {'raises': (None, 'done', 1), 'cancelled': (None, 'not asked', 0), 'plain': ({'zones': 1, 'asked': 1}, 'done', 1)},
          'a chain that raises: the update still ends `done` and says nothing of it; a cancelled job never calls the chain; the plain job carries its answer', what='hook')
+
+
+@case('K3414', "The X-Plane network of ONE zone, served to the Map of the workstation (`GET /__setup/xplane/net?zone=aa`, the ergonomist, 29 Dec 2026), on INVENTED files: the route is the workstation's (not the relay's, not a device of the local network's); one zone of two letters and nothing else (400 `bad-zone`); without the certification of the launcher nothing is served (`not-personal`, and withdrawing it stops the service); no network read (`no-net`) or not for this zone (`no-zone`); a zone that has an official network now is not served (`official`: never mixed with the official ones); the answer is short arrays (points `[id, type, lat, lon]`, legs `[route, from, lat, lon, to, lat, lon, lower, upper, dir]`), says `official: false`, never a path; a hostile file (a leg without a position, a point with a text position, a direction that is not F, B or FB) is skipped; more than the bound of legs is cut and says `truncated`; nothing is written and no request is made",
+      'K', static=True, tags=('launcher',),
+      rule="the ergonomist, 29 Dec 2026 (points and airways X-Plane on the Map: A; « jamais mêlés à des officiels dans la même zone ; rien n'est écrit, exporté ni publié ; la route du lanceur est du poste seulement, bornée »)")
+def k3414(c):
+    import importlib
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    import xplane_net as X
+    import xplane_view as V
+    import personal_use as PU
+    c.eq(L.ROUTES[('GET', '/__setup/xplane/net')][1:], ('poste', False), 'the route is the workstation\'s: public `poste`, not open to the relay', what='route')
+    leg = lambda a, b, **k: {'route': 'UL701', 'a': {'id': a, 'lat': 43.5, 'lon': 17.0}, 'b': {'id': b, 'lat': 43.6, 'lon': 17.5}, 'lower': 0, 'upper': 660, 'dir': 'FB', **k}
+    good = [leg('AAAAA', 'BBBBB')]
+    hostile = [{'route': 'UL701', 'a': {'id': 'X'}, 'b': {'id': 'Y', 'lat': 1, 'lon': 2}, 'lower': 0, 'upper': 1, 'dir': 'F'},
+               leg('CCCCC', 'DDDDD', dir='Z'), leg('EEEEE', 'FFFFF', lower='0'), 'text', None]
+    pts = [{'id': 'FIXAA', 'type': 'FIX', 'lat': 43.55, 'lon': 17.2}, {'id': 'BADPT', 'type': 'FIX', 'lat': '43', 'lon': 17.2}, {'id': 'NOTYP', 'lat': 43.5, 'lon': 17.2}]
+    out = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = str(Path(td) / 'data')
+        lz = Path(data) / 'sia' / 'base' / 'ba' / '2026-10-29'
+        lz.mkdir(parents=True)
+        air = lz / 'airways.json'
+        air.write_text(json.dumps({'schema': 2, 'zone': 'ba', 'cycle': '2026-10-29', 'kind': 'airways', 'data': []}), encoding='utf-8')      # a zone without an official network
+        ask = lambda q: V.answer(data, str(c.root), '/__setup/xplane/net' + q)
+        PU.write(data, True, False, sources=['xplane'])
+        before = sorted(str(p.relative_to(td)) for p in Path(td).rglob('*'))
+        out['no net'] = ask('?zone=ba')
+        X.save(data, {'schema': 1, 'source': 'x', 'cycle': '2610', 'zones': {'ba': {'points': pts, 'airways': good + hostile, 'boxes': [[16.0, 42.0, 19.5, 45.0], [1, 2, 'x', 4]]}, 'fr': {'points': [], 'airways': good, 'boxes': [[-5.0, 41.0, 9.0, 51.0]]}}, 'counts': {}})
+        for name, q in (('ok', '?zone=ba'), ('other zone', '?zone=hr'), ('two zones', '?zone=ba&zone=hr'), ('upper case', '?zone=BA'), ('long', '?zone=bat'), ('none', ''), ('extra', '?zone=ba&x=1'), ('path', '?zone=../ba')):
+            out[name] = ask(q)
+        PU.write(data, False, False)
+        out['withdrawn'] = ask('?zone=ba')
+        PU.write(data, True, False, sources=['xplane'])
+        fr = Path(data) / 'sia' / 'base' / 'fr' / '2026-10-29'
+        fr.mkdir(parents=True)
+        (fr / 'airways.json').write_text(json.dumps({'schema': 2, 'zone': 'fr', 'cycle': '2026-10-29', 'kind': 'airways', 'data': [{'route': 'UL%d' % i, 'dir': 'FB'} for i in range(40)]}), encoding='utf-8')      # France: a declared primary source and forty legs with a direction: an official network
+        out['official'] = ask('?zone=fr')
+        air.write_text(json.dumps({'schema': 2, 'zone': 'ba', 'cycle': '2026-10-29', 'kind': 'airways', 'data': []}), encoding='utf-8')
+        saved, V.MAX_LEGS = V.MAX_LEGS, 2
+        try:
+            X.save(data, {'schema': 1, 'source': 'x', 'cycle': '2610', 'zones': {'ba': {'points': [], 'airways': [leg('A%d' % i, 'B%d' % i) for i in range(5)], 'boxes': [[16.0, 42.0, 19.5, 45.0]]}}, 'counts': {}})
+            cutoff = ask('?zone=ba')
+        finally:
+            V.MAX_LEGS = saved
+        after = sorted(str(p.relative_to(td)) for p in Path(td).rglob('*'))
+        out['written'] = [x for x in after if x not in before and 'net_2610.json' not in x and 'personal' not in x and not x.startswith((os.path.join('data', 'sia'), os.path.join('data', 'local', 'xplane')))]
+    c.eq(out['no net'], ({'ok': False, 'reason': 'no-net'}, 200), 'no network read: `no-net`', what='no net')
+    want = {'ok': True, 'zone': 'ba', 'cycle': '2610', 'source': 'xplane', 'official': False, 'boxes': [[16.0, 42.0, 19.5, 45.0]],
+            'points': [['FIXAA', 'FIX', 43.55, 17.2]], 'airways': [['UL701', 'AAAAA', 43.5, 17.0, 'BBBBB', 43.6, 17.5, 0, 660, 'FB']]}
+    c.eq(out['ok'], (want, 200), 'the zone without an official network: short arrays, `official: false`, the hostile entries skipped (a leg without a position, a direction that is not F/B/FB, a text number, a point without a type)', what='ok')
+    c.eq(out['other zone'], ({'ok': False, 'reason': 'no-zone'}, 200), 'a zone that the network does not carry: `no-zone`', what='other zone')
+    bad = ({'ok': False, 'reason': 'bad-zone'}, 400)
+    c.eq([out[k] for k in ('two zones', 'upper case', 'long', 'none', 'extra', 'path')], [bad] * 6, 'ONE zone of two lower-case letters and nothing else in the query: 400 `bad-zone`', what='query')
+    c.eq(out['withdrawn'], ({'ok': False, 'reason': 'not-personal'}, 200), 'the certification withdrawn: nothing is served', what='withdrawn')
+    c.eq(out['official'], ({'ok': False, 'reason': 'official'}, 200), 'a zone with an official network (France in the case; the file carries it, the base has forty legs with a direction):  not served (never mixed with the official ones)', what='official')
+    c.eq((cutoff[0].get('truncated'), len(cutoff[0].get('airways', []))), (True, 2), 'more legs than the bound: cut, and the cut is said', what='bound')
+    c.eq(out['written'], [], 'nothing is written (the only files that appear are the ones the case itself writes)', what='written')
