@@ -836,13 +836,22 @@ folder is taken away and the state must stay.
   it, is **not proved by any job**; it needs a Mac and a hand.
 - The applications are never opened (no window of Terminal on a machine of the farm): the trial starts what the
   entry « SOG Pilot » starts. The pages of the installer are never shown.
-- The Python of the trial is the one the image of the machine carries (Homebrew's), given by a `PATH` written in
-  the script; a Mac with python.org's Python only is not tried.
+- The Python of the trial is the one the image of the machine carries, given by a `PATH` written in the script
+  (the folders of Homebrew and of python.org). This document said « Homebrew's »: that was a guess. Run
+  52583188860 shows the launcher taking `python3.12` (3.12.10) at `/usr/local/bin`, and the bytecode it writes
+  names its standard library under `/Library/Frameworks/Python.framework/Versions/3.12`. Which tool put it there
+  is not read by the trial; a Mac with one Python only, whichever, is not tried.
 - When the launcher does not answer in 60 s, the trial prints where its program stands before stopping it (its
   listening sockets, and the top of its threads as `sample` reads them for two seconds), then waits one more
   minute to tell a slow start from one that never ends. Nothing of that changes the verdict. First seen on
   29 Dec 2026 (run 52503078364, Intel, network off): the console stops after the line of the aircraft base, before
-  « Suite servie sur ».
+  « Suite servie sur ». The cause was in the launcher (the standard HTTP server of Python asks the name of the
+  machine when it binds) and its fix is on `v3` (`f933c4faff`). **First green trial: run 52583188860**, 29 Dec
+  2026, on the base `31f9b1c7d4` that carries the fix, same image, network off and read: the launcher answers
+  less than two seconds after it is started (its console writes « Suite servie sur » within the second), says the
+  form `macos` and the script `lancer.command`, writes nothing out of its two folders, and the installation is
+  the listed files, byte for byte. The 60 s were never lengthened. One run on one image: a slow start on another
+  Mac would still be printed as above.
 - The network read is weaker than on Linux: macOS keeps inner interfaces with link-local IPv6 addresses and their
   routes, which are printed and not judged. And switching the services off cuts the machine from GitHub for the
   time of the start; a run that loses its machine there fails without a verdict.
