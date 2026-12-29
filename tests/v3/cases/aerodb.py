@@ -40128,6 +40128,10 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
   m = mk({}); await need(m, [L('fr', 'airways')]); await tick(40); fin(m, 0, bad); await tick(60);
   out.gestLoose = [(await need(m, [L('fr', 'airways')], { gesture: 1 })).skipped, (await need(m, [L('fr', 'airways')], 'yes')).skipped, (await need(m, [L('fr', 'airways')], null)).skipped, m.view().length];
   m = mk({}); out.gestHome = await need(m, ['LFXC']); await tick(40); fin(m, 0, bad); await tick(60); out.gestHome2 = [(await need(m, ['LFXC'])).skipped, (await need(m, ['LFXC'], { gesture: true })).started, m.view().length, m.more()];
+  // 12. the usual aerodrome (`reference.add`) is already a GESTURE of the pilot (the exit of the field): no `auto`, no `slices`, no memory of the session; `{ gesture: true }` changes nothing for it
+  m = mk({}); out.addA = await m.db.reference.add('LFXC'); await tick(40); fin(m, 0, bad); await tick(60);
+  out.addB = await m.db.reference.add('LFXC'); out.addC = await m.db.reference.add('LFXC', { gesture: true }); out.addD = await m.db.reference.add('LFXC', { gesture: 1 });
+  out.addCalls = [m.view(), m.more()];
   // 10. a FAILED request says WHY in the closed list of the launcher (never its text): `code` on the entry, only for a code of the list
   const nope = c => Object.assign(new Error('secret text'), { code: c });
   out.faults = [];
@@ -40170,6 +40174,7 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     c.eq(o.get('gestNone'), {'started': [], 'waiting': [], 'skipped': [{'zone': 'fr', 'layer': 'spaces', 'why': 'launcher'}], 'left': []}, 'no launcher: `launcher`, as `take`', what='gesture none')
     c.eq(o.get('gestLoose'), [[{'zone': 'fr', 'layer': 'airways', 'why': 'tried'}]] * 3 + [1], 'only `{ gesture: true }` is a gesture: `1`, a text, null change nothing', what='gesture strict')
     c.eq(o.get('gestHome2'), [[{'icao': 'LFXC', 'why': 'tried'}], ['fr'], 2, [[None, False, True], [None, False, False]]], 'a code of aerodrome (the usual one) too: `tried` for the flight, asked again with the gesture, without `auto`', what='gesture home')
+    c.eq((o.get('addA'), o.get('addB'), o.get('addC'), o.get('addD'), o.get('addCalls')), ({'state': 'started'},) * 4 + ([[[['fr'], True, False]] * 4, [[None, False, False]] * 4],), '`reference.add` after a failure asks again, every time, with `{ gesture: true }` or without, and never sends `auto` (a gesture: the guard of the automatic jobs of the launcher does not judge it, `auto-gave-up` cannot reach it), nor `slices` (the whole country, as « Mettre à jour ma base »)', what='add is a gesture')
     w = lambda **k: {'icao': 'LFXC', 'why': 'failed', **k}
     c.eq(o.get('faults'), [[w(code='network')], [w(code='denied')], [w()], [w()], [w(code='missing')], [w()], [w()]], 'a request that FAILED at once says the cause the launcher gave, in the closed list (denied, missing, network, invalid, failed) as `code`, never its text; a code outside the list, a text alone, an exception without code: `failed` alone', what='fault code')
     c.eq(o.get('faultsLay'), [{'zone': 'fr', 'layer': 'spaces', 'why': 'failed', 'code': 'invalid'}, {'zone': 'fr', 'layer': 'airways', 'why': 'failed', 'code': 'invalid'}], 'by layer, each skipped layer carries the same `code`', what='fault layers')
