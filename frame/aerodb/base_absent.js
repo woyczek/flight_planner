@@ -509,7 +509,9 @@
           (r.rad ? `<div data-hand-block="eurocontrol_rad"><p data-hand="rad">${esc(tt(W.radNone))}</p>${gives(r.rad)}${link(r.rad)}${r.rad.file ? `<p class="f-muted" data-hand-file>${esc(tt(W.file(r.rad.file)))}</p>` : ''}</div>` : '');
       },
       draw = html => setHtml(box, html, a.state !== 'stale'),
-      idle = () => (view = idle, draw(`<p data-state="${a.state}">${esc(tt(a.text))}</p>` + (a.canUpdate ? full('data-update', a.label || W.button) + sitesLine(a.sites) : '') +
+      // un état « absent » SANS bouton (aucun terrain habituel : le geste est de l'indiquer) garde son lien : ce dessin peut remplacer la phrase courte de l'écran, et le bloc y revient quand un travail qu'il n'a pas lancé a échoué (l'ergonome, 29 déc. 2026)
+      idle = () => (view = idle, draw(`<p data-state="${a.state}">${esc(tt(a.text))}</p>` + (a.canUpdate ? full('data-update', a.label || W.button) + sitesLine(a.sites) : a
+          .state === 'absent' && a.action ? `<p><a class="f-btn primary" href="${esc(tt(a.action.href))}"${a.action.newTab ? ' target="_blank" rel="noopener"' : ''}>${esc(tt(a.action.label))}</a></p>` : '') +
         (
           a.extras || []).map(
           extra).join(''))),
@@ -580,12 +582,13 @@
       return finish(end, verb, hand);
     };
     /** La fin d'un travail de la base (le sien, ou celui d'un autre geste suivi par `adopt`) : l'état VRAI relu, dit, annoncé. */
-    const finish = async (end, verb, hand) => {
+    const finish = async (end, verb, hand, adopted) => {
       if (lost && end?.state !== 'done') return; // l'écran d'échec est déjà dit
       if (end?.status === 409 && end.reason === 'code-changed') return draw(`<p data-state="code-changed">${esc(tt(W.codeChanged))}</p>`);
       if (end?.cancelled || end?.state === 'cancelled')
         return view(); // arrêté par le pilote : rien n'est dit, le bloc retombe sur l'état d'avant
-      if (end?.state !== 'done' || end.result?.ok === false) return failed(end);
+      // un travail que le bloc n'a PAS lancé (le besoin d'un vol, le terrain habituel) qui échoue : le bloc revient au dessin d'avant, sans « Réessayer » : la note du cadre dit l'échec et porte le seul (l'ergonome, 29 déc. 2026, Q3)
+      if (end?.state !== 'done' || end.result?.ok === false) return adopted ? (view || idle)() : failed(end);
       lastFail = null;
       routes = ((x, int) => int(x?.read) && int(x?.unjoined) ? {
         read: x.read,
@@ -667,7 +670,7 @@
         following = false;
         stopper = null;
       }
-      await finish(end, 'update', '');
+      await finish(end, 'update', '', true);
     };
     const onBuilding = () => alive() ? adopt() : mine.stop();
     window.addEventListener?.('aerodb:building', onBuilding);

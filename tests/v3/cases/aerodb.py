@@ -41118,3 +41118,102 @@ console.log(JSON.stringify(out));
     c.eq(o['none'], ['', '', '', '', ''], 'no name (empty, blanks, not a text): nothing is said', what='none')
     c.eq((o['trim'], o['special']), ('Several of your flights stay in the same country. Do you want all the data of Belgique on this computer?', 'Several of your flights stay in the same country. Do you want all the data of $& $1 {c} on this computer?'), 'a name is trimmed and written as it is (no replacement pattern is read in it)', what='name')
     c.ok(o['frozen'], 'frozen', 'the object and its texts are frozen', what='frozen')
+
+@case('K3320', "The block of the base follows a job it did NOT start (the flight's need, the usual aerodrome), from its first drawing, with or without a usual aerodrome (the ergonomist, 29 Dec 2026, rules Q1 and Q3 of the flight on an empty base): "
+      "`AeroDBBaseAbsent.paint` of an `absent` answer without a button draws the sentence AND the link « Indiquer mon terrain habituel » (it alone can replace the short answer of Fuel), says « Base aéronautique en construction… » with « Arrêter » while "
+      "the job runs, and when that job FAILS goes back to the drawing before, with its link or its button and WITHOUT a second « Réessayer » (the frame's note holds the only one); a job the block starts itself keeps its cause and its « Réessayer »",
+      'K', tags=('aerodb', 'fuel'), static=True,
+      rule="the ergonomist through the relay, 29 Dec 2026 (Features' cases K3305 and K3306: Q1, the block during the job; Q3, one « Réessayer » on the screen, the note's); invented data, a false launcher")
+def k3320(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    script = r"""
+const vm = require('vm'), fs = require('fs'), path = require('path');
+const ROOT = process.argv[1];
+const ctx = { console, setTimeout, clearTimeout, setInterval, clearInterval, structuredClone, URL, AbortController, AbortSignal, queueMicrotask, Promise, JSON, Date };
+ctx.window = ctx; ctx.self = ctx; ctx.globalThis = ctx;
+ctx.location = { href: 'http://localhost:8001/frame/aerodb/aerodb.js', origin: 'http://localhost:8001' };
+ctx.document = { currentScript: { src: 'http://localhost:8001/frame/aerodb/aerodb.js' }, createElement: () => ({}),
+  head: { append(sc) { const f = new URL(sc.src).pathname.split('/').pop();
+    setTimeout(() => { try { vm.runInContext(fs.readFileSync(path.join(ROOT, 'frame/aerodb', f), 'utf8'), ctx, { filename: f }); sc.onload && sc.onload(); } catch (e) { sc.onerror && sc.onerror(e); } }, 0); } },
+  addEventListener() {}, querySelector() { return null; } };
+ctx.navigator = {}; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {}; ctx.dispatchEvent = () => {}; ctx.CustomEvent = function (n) { this.type = n; };
+ctx.fetch = async () => { throw new Error('no network'); };
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'frame/aerodb/zones.js'), 'utf8'), ctx, { filename: 'zones.js' }); // the catalogue of the zones (country → zone)
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'frame/aerodb/aerodb.js'), 'utf8'), ctx, { filename: 'aerodb.js' });
+const tick = (n = 25) => new Promise(r => setTimeout(r, n));
+const until = async (f) => { for (let i = 0; i < 300 && !f(); i++) await tick(10); };
+const src = { hosts: ['davidmegginson.github.io'], read: '2026-12-21', sha256: 'a'.repeat(64), licence: 'public domain, unofficial source', counts: { read: 20, kept: 20 } };
+const rows = [['LFXC', 'Renneville Test Field', 'Renneville', 'FR', 48.1, -1.7, 'AD', 'M'], ['LFXD', 'Renneville Deux', 'Renneville', 'FR', 48.2, -1.8, 'AD', 'S'], ['EBXA', 'Bruxelles Essai', 'Bruxelles', 'BE', 50.9, 4.5, 'AD', 'M'], ['ZZXA', 'Nowhere Essai', 'Nowhere', 'ZZ', 10, 10, 'AD', 'S']];
+const raw = { schema: 2, source: src, fields: ['icao', 'name', 'city', 'country', 'lat', 'lon', 'kind', 'size'], rows };
+const kinds = ['meta', 'aerodromes', 'aeroindex', 'navaids', 'points', 'vrp', 'airways', 'airspaces'], fields = ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar', 'hardLen', 'type'];
+const zone = (z, rs) => Object.fromEntries(kinds.map(k => [`sia/base/${z}/2026-10-29/${k}.json`, k === 'meta' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: 'meta', parserVersion: 25, data: {} }
+  : k === 'aeroindex' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: { fields, rows: rs.map(x => [...x, 'AD']) } }
+  : k === 'aerodromes' ? { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: rs.map(x => ({ icao: x[0], name: x[1], lat: x[2], lon: x[3], elev: x[4] })) } : { schema: 2, zone: z, cycle: '2026-10-29', kind: k, data: [] }]));
+const held = { ...zone('fr', [['LFPG', 'PARIS CHARLES DE GAULLE', 49.01, 2.55, 392, 0, 0, 4200]]), 'sia/base/index.json': { schema: 2, kind: 'index', zones: { fr: { cycle: '2026-10-29', prefixes: ['LF'], kb: {}, cells: {}, parts: {} } } } };
+const clone = v => JSON.parse(JSON.stringify(v));
+
+const L = {}; // the window events the block listens to
+ctx.addEventListener = (n, f) => { (L[n] ||= []).push(f); }; ctx.removeEventListener = (n, f) => { L[n] = (L[n] || []).filter(x => x !== f); };
+const tt = a => Array.isArray(a) ? String(a[0]) : String(a);
+const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const text = html => html.replace(/<[^>]*>/g, ' ').replace(/[ \t\r\n]+/g, ' ').trim();
+const count = (html, re) => (html.match(re) || []).length;
+// the box of the block: only what `paint` touches
+const mkBox = () => ({ innerHTML: '', isConnected: true, parentElement: null, append() {}, querySelector: () => null, onclick: null });
+const index = { schema: 2, kind: 'index', zones: {} };
+// the launcher of the case: `view` is the job of the base that runs elsewhere (the flight's need, the usual aerodrome), `started` the jobs the block itself starts
+let view = null, ownJob = null; const started = [];
+const launcher = { info: () => ({ host: '127.0.0.1', lan: false }),
+  request: async r => r === 'regen/verbs' ? { status: 200, body: { verbs: ['base/update', 'base/hosts', 'base/cycle'] } } : r === 'regen/job' ? { body: view || { job: null } } : null,
+  call: async r => r === 'regen/job' ? (view || { job: null }) : null,
+  job: async (route, body) => { if (body.verb === 'cycle') return { state: 'done', result: { ok: true, items: [] } }; if (body.verb === 'hosts') return { state: 'done', result: { ok: true, hosts: ['example.org'] } }; started.push(body); return ownJob || { state: 'done', result: { ok: true } }; } };
+const reader = { read: async p => p === 'sia/base/index.json' ? { value: index, rev: 'r' } : null, list: async prefix => ['sia/base/index.json'].filter(p => p.startsWith(prefix)), watch: () => () => {}, put: async () => ({ rev: 'w' }) };
+const mk = () => ctx.AeroDB.create({ reader, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 200, airports: raw, launcher });
+const job = (o = {}) => ({ id: 'j1', state: 'running', set: 'base', verb: 'update', args: { zones: ['fr'] }, step: 'x', done: 0, total: 1, unit: 'zones', started: 1, ...o });
+const fails = { state: 'error', result: { ok: false, fetched: { ok: false, failed: [{ zone: 'fr', source: 'sia', error: 'offline' }] } } };
+(async () => {
+  const db = mk(); await db.baseAbsent(); await tick(60);
+  const out = {};
+  const draw = async home => { const a = await db.baseAbsent({ home }), box = mkBox(); ctx.AeroDBBaseAbsent.W.pollMs = 25; ctx.AeroDBBaseAbsent.paint(box, a, { tt, esc, api: db, launcher }); return { a, box }; };
+  // 1. a station with NO usual aerodrome: the block draws the sentence and the link of the identity (« Indiquer mon terrain habituel »), no button
+  view = null; let x = await draw(''); await tick(60);
+  out.homeless = { state: x.a && x.a.state, canUpdate: !!(x.a && x.a.canUpdate), text: text(x.box.innerHTML), links: count(x.box.innerHTML, /<a /g), update: count(x.box.innerHTML, /data-update/g), stop: count(x.box.innerHTML, /data-stop/g) };
+  const beforeHomeless = x.box.innerHTML;
+  // 2. a job of the base that the block did NOT start (the flight's need: no usual aerodrome) runs: « en construction… » with « Arrêter », at the start and on the event of a job that starts later
+  view = job(); x = await draw(''); await tick(80);
+  out.running = { text: text(x.box.innerHTML), stop: count(x.box.innerHTML, /data-stop/g), links: count(x.box.innerHTML, /<a /g), update: count(x.box.innerHTML, /data-update/g) };
+  // 3. that job FAILS: the block goes back to the drawing before, with its link, and NO « Réessayer » (the frame's note says the failure, and holds the only one)
+  view = job({ ...fails }); await tick(120);
+  out.failedBack = { same: x.box.innerHTML === beforeHomeless, text: text(x.box.innerHTML), failed: count(x.box.innerHTML, /data-state="failed"/g), update: count(x.box.innerHTML, /data-update/g), stop: count(x.box.innerHTML, /data-stop/g) };
+  // 4. the same with a usual aerodrome (a button « Construire… » is drawn before): the failure of a job the block did not start brings the drawing of before back, no « Réessayer »
+  view = null; x = await draw('LFXC'); await tick(60); const beforeHome = x.box.innerHTML; out.homeBefore = { update: count(beforeHome, /data-update/g), text: text(beforeHome) };
+  view = job({ id: 'j2' }); L['aerodb:building'] && L['aerodb:building'].slice().forEach(f => f()); await tick(80); out.homeRunning = text(x.box.innerHTML);
+  view = job({ id: 'j2', ...fails }); await tick(120);
+  out.homeFailed = { same: x.box.innerHTML === beforeHome, text: text(x.box.innerHTML), failed: count(x.box.innerHTML, /data-state="failed"/g), update: count(x.box.innerHTML, /data-update/g) };
+  // 5. the control: a job the block STARTS itself (its button) that fails keeps its behaviour: the cause and « Réessayer »
+  view = null; ownJob = fails; x = await draw('LFXC'); await tick(60);
+  x.box.onclick({ target: { closest: s => s === '[data-update]' ? {} : null } }); await tick(150);
+  out.own = { started: started.length, failed: count(x.box.innerHTML, /data-state="failed"/g), update: count(x.box.innerHTML, /data-update/g), text: text(x.box.innerHTML) };
+  console.log(JSON.stringify(out)); process.exit(0);
+})().catch(e => { console.log('ERR ' + (e && e.stack || e)); process.exit(1); });
+"""
+    r = subprocess.run([node, '-e', script, str(ROOT.resolve())], capture_output=True, text=True, encoding='utf-8', timeout=90)
+    c.ok(r.returncode == 0 and r.stdout.strip().startswith('{'), (r.stdout + r.stderr)[-900:], 'node runs', 'the block runs under node with a false launcher and a box that keeps its HTML', what='run')
+    o = json.loads(r.stdout)
+    NB = '\u202f'
+    h = o['homeless']
+    c.eq((h['state'], h['canUpdate'], h['links'], h['update'], h['stop']), ('absent', False, 1, 0, 0), 'no usual aerodrome: the `absent` answer drawn by `paint` has its sentence and ONE link (« Indiquer mon terrain habituel »), no button', what='homeless drawing')
+    c.eq(o['running'], {'text': 'Base aéronautique en construction… Arrêter', 'stop': 1, 'links': 0, 'update': 0}, 'a job the block did not start runs: « en construction… » and « Arrêter », neither the sentence « pas encore construite » nor the link', what='follows the job')
+    f = o['failedBack']
+    c.eq((f['same'], f['failed'], f['update'], f['stop']), (True, 0, 0, 0), 'that job fails: the block goes back to the drawing before (the same HTML, its link), no failure sentence, no « Réessayer », no « Arrêter »', what='back to before')
+    c.eq((o['homeBefore']['update'], o['homeRunning'], o['homeFailed']['same'], o['homeFailed']['failed']), (1, 'Base aéronautique en construction… Arrêter', True, 0), 'with a usual aerodrome: the same (the drawing before has its button, it comes back whole after the failure)', what='home back')
+    c.eq(o['homeFailed']['update'], o['homeBefore']['update'], 'the button after the failure is the one of before (« Construire… », never « Réessayer »)', what='no retry')
+    w = o['own']
+    c.ok(w['started'] == 1 and w['failed'] == 1 and w['update'] == 1 and 'Réessayer' in w['text'], w, 'a job the block STARTS itself that fails keeps its behaviour: the cause and « Réessayer »', what='own job')
+
