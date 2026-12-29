@@ -274,13 +274,13 @@
     }
   };
   // Un préfixe déclaré peut être un MOTIF (24 déc. 2026, demande de Sécurisation : le moindre privilège, un fichier et non tout un dossier) : l'étoile vaut UN segment de
-  // chemin (jamais vide, jamais « . » ni « .. », jamais une barre) ; un motif qui finit par une barre couvre ce qu'il y a dessous, sinon il désigne un seul chemin entier :
+  // chemin (jamais vide, jamais fait de points seuls (« . », « .. », « ... »), jamais une barre ni une barre inverse) ; un motif qui finit par une barre couvre ce qu'il y a dessous, sinon il désigne un seul chemin entier :
   // « airline/<étoile>/settings.json » est « airline/<code>/settings.json » et rien d'autre. Seule l'étoile est spéciale ; le motif est compilé une fois.
   const globs = new Map();
   const globOf = prefix => {
     let re = globs.get(prefix);
     if (!re) {
-      const body = prefix.split('*').map(x => x.replace(/[\\^$.+?()[\]{}|/]/g, '\\$&')).join('(?!\\.{1,2}(?:/|$))[^/]+');
+      const body = prefix.split('*').map(x => x.replace(/[\\^$.+?()[\]{}|/]/g, '\\$&')).join('(?!\\.+(?:/|$))[^/\\\\]+');
       globs.set(prefix, re = new RegExp(`^${body}${prefix.endsWith('/') ? '' : '$'}`));
     }
     return re;
@@ -2999,7 +2999,9 @@
     }
     return list.length ? list : null;
   }
-  const persoRoot = () => `pilot/${cfg.identity?.trigram || 'ANON'}/airline/perso/`;
+  // le dossier de « Personnel » : le trigramme tel que les écrans de Réglages l'acceptent (2 à 5 majuscules ou chiffres), sinon ANON : un identifiant venu d'un fichier (une sauvegarde, un
+  // appareil rangé) ne sert jamais de morceau de chemin tel quel (Sécurisation, 29 déc. 2026)
+  const persoRoot = () => `pilot/${/^[A-Z0-9]{2,5}$/.test(cfg.identity?.trigram) ? cfg.identity.trigram : 'ANON'}/airline/perso/`;
   /** Les compagnies connues de l'appareil : [{ code, name }] — celles de l'index (ou « default », la compagnie d'aujourd'hui, sans
    *  index), puis « personnel » toujours en dernier. */
   async function airlines() {

@@ -895,7 +895,8 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
           'airline/DEF/sub/settings.json', 'airline/settings.json',
           'airline//settings.json', 'airline/../settings.json', 'airline/./settings.json', 'airline/DEF/settings.json.bak',
           'airline/DEF/settings.jsonx', 'xairline/DEF/settings.json',
-          'airline/D*F/settings.json', 'airline/*/settings.json'
+          'airline/D*F/settings.json', 'airline/*/settings.json',
+          'airline/.../settings.json', 'airline/D\\F/settings.json', 'airline/..\\/settings.json'
         ]) got[p] = await tried(p);
       check('a file named by the pattern is written (one segment for the star)', got['airline/DEF/settings.json'] === 'ok' && got[
         'airline/DEF/fleet.json'] === 'ok' && got[
@@ -905,6 +906,10 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
           'airline/DEF/sub/settings.json', 'airline/settings.json'
         ]
         .every(p => got[p] === 'refused'), got);
+      check('a segment of dots only (« ... »), or with a backslash, is refused (Sécurisation, 29 Dec 2026)', [
+        'airline/.../settings.json', 'airline/D\\F/settings.json',
+        'airline/..\\/settings.json'
+      ].every(p => got[p] === 'refused'), got);
       check('an empty, « . » or « .. » segment is refused, and so is a longer name or a longer start', ['airline//settings.json',
         'airline/../settings.json', 'airline/./settings.json',
         'airline/DEF/settings.json.bak', 'airline/DEF/settings.jsonx', 'xairline/DEF/settings.json'
@@ -939,6 +944,34 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
       check('a prefix with a final slash is a folder, and only that folder', got['pilot/TST/x.json'] === 'ok' && got[
         'pilotx/y.json'] === 'refused', got);
     },
+    async 'airline « personnel »: the folder carries the trigram only in its form (2 to 5 capitals or digits), else ANON (Sécurisation, 29 Dec 2026)'
+      () {
+        const root = async tri => {
+          await fresh();
+          FD.configure({
+            identity: {
+              trigram: tri
+            }
+          });
+          await FD.setAirline('perso');
+          await FD.airline();
+          const seen = {};
+          for (const p of [`pilot/${tri}/airline/perso/settings.json`, 'pilot/ANON/airline/perso/settings.json']) seen[p] = !!(await FD.adapter({
+            id: 'lecteur',
+            reads: ['pilot/']
+          }).get(p).catch(() => null));
+          return seen;
+        };
+        const ok = await root('TST'),
+          bad = await root('../x'),
+          low = await root('abc');
+        check('a trigram of the form: its own folder', ok['pilot/TST/airline/perso/settings.json'] === true && ok[
+          'pilot/ANON/airline/perso/settings.json'] === false, ok);
+        check('a « .. » or a lower-case trigram never makes a path: the folder is ANON', bad['pilot/ANON/airline/perso/settings.json'] ===
+          true && bad['pilot/../x/airline/perso/settings.json'] === false && low['pilot/ANON/airline/perso/settings.json'] === true, [
+            bad, low
+          ]);
+      },
     async 'local transport (single user): the queue becomes the cache, nothing sent'() {
       await FD.reset();
       FD.configure({
