@@ -26,6 +26,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - The first load of the compiled route core no longer leaves a copy folder at each start, hashes the copy again just before loading it, never makes another thread wait, records only the bytes the child tried and only a module that carries no path or account of the workstation, and names a refused module by its provenance (« hash », « unrecorded », « shipped ») with the script of the system (K2682–K2684).
 - The launcher says once at startup, on its console, which route engine serves, in the words of the Diagnostic (K2655, K2656).
 - The compiled Rust core of the route engine is loaded only after an integrity check, its first load in a bounded child process, and Python serves when it is refused (K2650–K2654).
+- The RAD taken at the need of a flight: the launcher no longer judges the flight level (`FL_MIN` is gone from `route/rad-take`): an IFR flight below FL195 is taken like the others, the page says whether the calculation waits for it; VFR, States outside the RAD and dates outside the cycles are still answered without a request (K2624, K2627).
 - The marker of the RAD archive reader (`.read.json`) is read by the one bounded reader of the untrusted JSON files (`safe_json.read`), not by a guard of its own: K469 lists no new site.
 - The RAD taken by itself: a resumed take that has nothing left to take (the book landed meanwhile) is dropped from the queue again, `auto-refused` being a closed word of the automatic refusals (K2627).
 

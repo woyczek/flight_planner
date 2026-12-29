@@ -1,6 +1,6 @@
 """Le RAD d'EUROCONTROL pris SANS geste, au besoin d'un vol (décision d'hôte A-bis, 23 déc. 2026) — chargé par regen_jobs.load_verbs().
 
-  · `route/rad-take` { dep, arr, fl, rules, date } (arguments FERMÉS) : le lanceur juge les faits du vol AVANT tout réseau, DANS CET ORDRE : rules != 'V' (pas un vol à vue) ; fl >= 195 ; le départ ou l'arrivée dans les États du RAD (les préfixes de
+  · `route/rad-take` { dep, arr, fl, rules, date } (arguments FERMÉS) : le lanceur juge les faits du vol AVANT tout réseau, DANS CET ORDRE : rules != 'V' (pas un vol à vue ; le NIVEAU n'est pas jugé ici : le RAD d'un vol IFR sous le FL195 est pris aussi, la page sait si le calcul l'attend ou non — `wait` du besoin du vol) ; le départ ou l'arrivée dans les États du RAD (les préfixes de
     `route_engine.rad_flight.ZONE_PREFIXES`, lus là, jamais recopiés) ; la date dans le cycle en vigueur ou le suivant ; puis les classeurs : un fichier `data/local/rad/rad_<cycle>.json.gz` du cycle de la date (lu au NOM, un début de cycle) = ZÉRO requête.
     Sinon UNE archive (tools/aero_fetch.py rad_archive : mémoire du cycle, jamais plus d'une requête par adresse et par cycle), puis sa lecture par le lecteur (`reader`, plus bas : `read_book`, qui appelle tools/rad_archive.py ; faute de lecteur : le code `reader`).
     Le transfert tient sous `job.shield()` : une cession (un geste du pilote) ne jette pas les octets en vol, elle attend la fin de l'écriture.
@@ -32,7 +32,6 @@ REASONS = ('http', 'network', 'too-large', 'too-slow', 'format', 'archive', 'no-
 # L'INTERRUPTEUR de la prise AUTOMATIQUE (`auto: true`, sans geste) : une CONSTANTE DU CODE, jamais un réglage du poste (un fichier lu au poste n'est pas fiable). ÉTEINT : « la première requête réelle du RAD est le mot de l'utilisateur ».
 # L'allumer = changer CETTE ligne, au mot de l'utilisateur, et le cas K2837 (qui affirme `False`) dans le même commit. Le geste manuel (le bouton du pilote) ne dépend pas de cette ligne.
 AUTO_TAKE = False
-FL_MIN = 195      # le seuil du lanceur : en dessous, le RAD ne s'applique pas à ce vol
 ISO = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')      # chiffres ASCII seulement (« \d » accepte aussi les chiffres d'autres écritures)
 CODE = re.compile(r'[A-Z]{1,4}')
 
@@ -103,7 +102,7 @@ def judge(a, data, today=None, auto=False):
         return answer('off')
     import aero_cycles
     import rad_archive      # à la demande : le lanceur n'importe jamais le lecteur au démarrage ; `held_cycles` est le sien (une seule règle pour les classeurs tenus)
-    if a['rules'] == 'V' or a['fl'] < FL_MIN:
+    if a['rules'] == 'V':      # pas de jugement du niveau ici (décision de l'ergonome, 29 déc. 2026) : l'espace FRA commence sous le FL195 dans une grande partie de l'Europe ; la page dit si le calcul attend la prise (vol IFR au FL195 ou plus) ou si elle part en fond
         return answer('not-needed')
     prefixes = zone_prefixes()
     if not any(a[k][:2] in prefixes for k in ('dep', 'arr')):

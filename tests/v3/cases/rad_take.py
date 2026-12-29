@@ -9,8 +9,8 @@ Rules covered
   * K2622 the slot follows the date of the flight (CURRENT for the cycle in force, AIRAC+1 only for the next one, nothing beyond), the holds (404 of the next cycle and 429: 24 h; a network failure: 10 minutes,
     three at most per cycle), and a memory file that is garbage is an empty memory.
   * K2623 the host is in a closed table of its own (net_hosts.RAD_HOST), listed as an automatic read, and not in BASE_FETCH; the door refuses an address of another table.
-  * K2624 the verb `route/rad-take` judges the facts of a flight BEFORE any network, in order (not VFR, FL195 or more, an RAD State at departure or arrival, a date in the cycle in force or the next, then the index: a held,
-    verified book = zero request): a table of facts gives the expected code, the stand-in records ZERO request for held, VFR, FL190, out of the area, out of the cycles; the arguments are closed.
+  * K2624 the verb `route/rad-take` judges the facts of a flight BEFORE any network, in order (not VFR, an RAD State at departure or arrival, a date in the cycle in force or the next, then the index: a held,
+    verified book = zero request): a table of facts gives the expected code, the stand-in records ZERO request for held, VFR, out of the area, out of the cycles, and takes ONE for a flight of any level (no cut by the level at the launcher); the arguments are closed.
   * K2625 what the verb answers after the asked archive: read, unchanged, refused (with the HTTP status), failed (network, reader absent, reader refusing, reader raising), only closed codes, no text or path of an exception,
     the bytes received kept whatever the reading says, a second flight asks nothing.
   * K2627 the policy: `route/rad-take` is in AUTO_OK and BACKGROUND (not a read, not beside), its form is closed, its stop class is clean / taken-stays and jobs_view.FORBIDDEN gained nothing; judged by `regen_auto.claim`, nothing to take
@@ -391,8 +391,8 @@ def _closed(res, mod):
             and (res.get('status') is None or (res.get('reason') == 'http' and type(res['status']) is int and 100 <= res['status'] <= 599)))
 
 
-@case('K2624', 'RAD, the verb route/rad-take judges the facts of a flight BEFORE any network, in this order: not VFR, FL195 or more, an RAD State at departure or arrival (the prefixes of the engine, read there), a date in the cycle in force or the next, then the books by the NAMES of the files of data/local/rad (rad_<cycle>.json.gz, a cycle start, not empty: ZERO request; no index is read; a liar name, another kind or another suffix, a folder, a link, a file of 0 byte, a book of another cycle: ignored; the scan is bounded); '
-      'a table of facts gives the expected code and the stand-in opener records zero request for held, VFR, FL190, out of the area and out of the cycles; the arguments are closed (types and bounds)',
+@case('K2624', 'RAD, the verb route/rad-take judges the facts of a flight BEFORE any network, in this order: not VFR, an RAD State at departure or arrival (the prefixes of the engine, read there), a date in the cycle in force or the next, then the books by the NAMES of the files of data/local/rad (rad_<cycle>.json.gz, a cycle start, not empty: ZERO request; no index is read; a liar name, another kind or another suffix, a folder, a link, a file of 0 byte, a book of another cycle: ignored; the scan is bounded); '
+      'a table of facts gives the expected code and the stand-in opener records zero request for held, VFR, out of the area and out of the cycles and ONE for a flight of any level (the launcher no longer judges the level: the page knows if the calculation waits); the arguments are closed (types and bounds)',
       'K', static=True, tags=('launcher',),
       rule='host decision A-bis (23 Dec 2026) and D2 of the ergonomist: « jugé par le lanceur avant tout réseau » ; « le calendrier d\'abord : un classeur tenu, vérifié et en vigueur = zéro requête » ; le lanceur ne rend que des codes')
 def k2624(c):
@@ -402,8 +402,8 @@ def k2624(c):
     rows = [      # (what, flight, books held, expected (state, reason, status), requests)
         ('held', _flight(), [cy['cur']], ('held', None, None), 0),
         ('VFR', _flight(rules='V'), [], ('not-needed', None, None), 0),
-        ('FL190', _flight(fl=190), [], ('not-needed', None, None), 0),
-        ('FL0', _flight(fl=0), [], ('not-needed', None, None), 0),
+        ('FL190: the launcher does not judge the level', _flight(fl=190), [], ('read', None, None), 1),
+        ('FL0: no cut either', _flight(fl=0), [], ('read', None, None), 1),
         ('out of the area', _flight(dep='KJFK', arr='CYYZ'), [], ('not-needed', None, None), 0),
         ('beyond the cycles', _flight(date=cy['beyond']), [], ('out-of-range', None, None), 0),
         ('before the cycle', _flight(date=cy['past']), [], ('out-of-range', None, None), 0),
@@ -729,7 +729,7 @@ def _wait(pred, what, seconds=10):
 
 
 @case('K2627', 'RAD, the policy of the job: `route/rad-take` is in AUTO_OK and BACKGROUND (so that a route calculation runs beside it) and neither a read nor a SIDE job; its form is closed; its stop class is clean / taken-stays and jobs_view.FORBIDDEN gained nothing; judged by `regen_auto.claim`, '
-      'nothing to take (a held book, VFR, FL190, out of the area, out of the cycles) answers a CLOSED word and creates NO job, whether the place is free or busy; a gesture-started take still judges itself; a queued entry that has nothing to take any more is dropped, never started',
+      'nothing to take (a held book, VFR, out of the area, out of the cycles) answers a CLOSED word and creates NO job, whether the place is free or busy; a gesture-started take still judges itself; a queued entry that has nothing to take any more is dropped, never started',
       'K', static=True, tags=('launcher',),
       rule='host decision A-bis (23 Dec 2026) and the cadrage § 3 (3): « juger par regen_auto.claim : rien à faire rend un mot fermé et ne crée aucun travail » ; « classe d\'arrêt clean / taken-stays » ; « jobs_view.FORBIDDEN : rien de nouveau sans l\'avoir lu »')
 def k2627(c):
@@ -749,7 +749,7 @@ def k2627(c):
     mod = _module(reader=lambda d, s: {'ok': True})
     with StandIn(AF) as net:
         net.script = {u: [('ok', ZIP, 'application/zip')] for u in AF.RAD_URLS}
-        for what, flight, books in (('held', form, [cy['cur']]), ('VFR', _flight(rules='V'), []), ('FL190', _flight(fl=190), []), ('area', _flight(dep='KJFK', arr='CYYZ'), []), ('cycles', _flight(date=cy['beyond']), [])):
+        for what, flight, books in (('held', form, [cy['cur']]), ('VFR', _flight(rules='V'), []), ('area', _flight(dep='KJFK', arr='CYYZ'), []), ('cycles', _flight(date=cy['beyond']), [])):
             for busy in (False, True):
                 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
                     jobs, clk, gates = _world(td, mod)
@@ -781,7 +781,7 @@ def k2627(c):
             started = jobs.resume_tick()
             seen['dropped'] = (queued.get('state'), started, jobs.queue, jobs.cur.data['verb'], net.count())
     nothing = lambda state: ({'ok': True, 'state': state, 'reason': None, 'status': None, 'job': None}, True, 0)
-    want = {(w, b): nothing(st) for w, st in (('held', 'held'), ('VFR', 'not-needed'), ('FL190', 'not-needed'), ('area', 'not-needed'), ('cycles', 'out-of-range')) for b in (False, True)}
+    want = {(w, b): nothing(st) for w, st in (('held', 'held'), ('VFR', 'not-needed'), ('area', 'not-needed'), ('cycles', 'out-of-range')) for b in (False, True)}
     want['gesture'] = (True, 'held', 0)
     want['dropped'] = ('queued', None, [], 'levels', 0)
     c.eq(seen, want, 'nothing to take: a closed word, no job, nothing queued, no request, the place busy or not; a held book started by a gesture says held; a queue entry that became useless is dropped', what='nothing to take')
@@ -1143,7 +1143,7 @@ def _tree_of(root):
 
 
 @case('K2831', 'RAD automatique, from the screen to the disk (BUGS, 23 Dec 2026; the request of the ergonomist, launcher side): the body that `radEnsure` posts — POST /__setup/regen/job { set: route, verb: rad-take, args: { dep, arr, fl, rules, date }, auto: true, why: flight-plan } — goes through the REAL handler of the launcher, '
-      'with a throwaway data folder and no RAD file at the start, a stand-in opener that COUNTS and every real network door trapped (counting and raising). The launcher judges the trigger BEFORE any network (a VFR flight, FL190, outside the RAD States, outside the cycles: a closed word, ZERO request, no job, nothing written); '
+      'with a throwaway data folder and no RAD file at the start, a stand-in opener that COUNTS and every real network door trapped (counting and raising). The launcher judges the trigger BEFORE any network (a VFR flight, outside the RAD States, outside the cycles: a closed word, ZERO request, no job, nothing written); '
       'a flight that needs the RAD asks ONE archive of the cycle of its date and keeps it; THE STATE: the case switches the constant `AUTO_TAKE` ON in its own copy of the file (as shipped it is off: K2837), and the READING of the archive is not wired on this base (`rad.reader` is None: AeroDB\'s reader is on another branch), so the answer is `failed` / `reader`, '
       'the archive is kept as data/local/rad/current.zip with the memory of the cycle and NO book (rad_<cycle>, fra_<cycle>) is written; a second need for the same cycle asks NOTHING (the memory); a need of the next cycle asks ONE more (AIRAC+1). '
       'A second world injects an INVENTED reader at the seam: `read`, both books under data/local/rad/, and the next need of the same cycle is `held` by the NAMES of the files, zero request, no job. In both worlds nothing is read or written outside the throwaway folder, '
@@ -1205,7 +1205,7 @@ def k2831(c):
 
     def declined_rows(jobs, net, data):
         rows = {}
-        for what, args in (('VFR', flight(rules='V')), ('FL190', flight(fl=190)), ('outside the States', flight(dep='KJFK', arr='CYYZ')), ('outside the cycles', flight(date=cy['beyond'])), ('past', flight(date=cy['past']))):
+        for what, args in (('VFR', flight(rules='V')), ('outside the States', flight(dep='KJFK', arr='CYYZ')), ('outside the cycles', flight(date=cy['beyond'])), ('past', flight(date=cy['past']))):
             st, out, res, view = post(jobs, args)
             rows[what] = (st, out, net.count(), _tree_of(data), jobs.cur is None and jobs.side is None, jobs.queue)
         return rows
@@ -1258,10 +1258,10 @@ def k2831(c):
     run('wired', invented_reader, {AF.RAD_URLS[0]: [('ok', zip_cur, 'application/zip')], AF.RAD_URLS[1]: [('ok', zip_next, 'application/zip')]}, play_wired)
 
     nothing = lambda state: (200, {'ok': True, 'state': state, 'reason': None, 'status': None}, 0, {}, True, [])
-    declined = {'VFR': nothing('not-needed'), 'FL190': nothing('not-needed'), 'outside the States': nothing('not-needed'), 'outside the cycles': nothing('out-of-range'), 'past': nothing('out-of-range')}
+    declined = {'VFR': nothing('not-needed'), 'outside the States': nothing('not-needed'), 'outside the cycles': nothing('out-of-range'), 'past': nothing('out-of-range')}
     doors = {'trap': [], 'downloads kept': True, 'touched Downloads': [], 'touched the pilot\'s own': [], 'touched data/ of the repo': [], 'outside the folder': []}
     cur_url, next_url = [AF.RAD_URLS[0]], [AF.RAD_URLS[1]]
-    c.eq(got['as is']['declined'], declined, 'AS IS, the trigger is judged BEFORE any network: a VFR flight, FL190, outside the RAD States, outside the cycles: a closed word, zero request, no job, nothing queued, nothing written', what='as is: declined')
+    c.eq(got['as is']['declined'], declined, 'AS IS, the trigger is judged BEFORE any network: a VFR flight, outside the RAD States, outside the cycles: a closed word, zero request, no job, nothing queued, nothing written', what='as is: declined')
     c.eq({k: v for k, v in got['as is'].items() if k not in ('declined',) and not k.endswith(('doors', 'texts'))}, {
         'reader': None, 'verbs': [('route', 'rad-state'), ('route', 'rad-take')],
         'need 1': (200, ['job', 'ok'], {'ok': True, 'state': 'failed', 'reason': 'reader', 'status': None, 'slot': 'current', 'cycle': cy['cur']}, 'flight-plan', 'fuel', cur_url),
