@@ -959,7 +959,8 @@
           res(stateOf(e));
           // un travail ANNULÉ n'est pas une réussite (Sécurisation, R1 : sinon la copie serait « tenue » une minute) ; ni un travail fini (`state: 'done'`, donc `ok: true` en haut) dont le RÉSULTAT dit `ok: false` (un site a échoué : la forme réelle du lanceur)
           const ok = stateOf(e) === 'started' && e?.cancelled !== true && e?.result?.ok !== false;
-          if (stateOf(e) !== 'busy' && !e?.cancelled) keep(zone, ok ? null : {
+          // seul un travail qui a VRAIMENT tourné s'inscrit (réussi ou échoué) : un refus du lanceur (`busy`, `auto-*`) ou un lanceur absent n'est pas un échec, il n'inscrit rien et n'efface pas un vrai échec déjà gardé
+          if (['started', 'error'].includes(stateOf(e)) && !e?.cancelled) keep(zone, ok ? null : {
             verb: 'update',
             state: 'error',
             result: e?.result,

@@ -19,6 +19,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Fuel, the SIGMET card and the brief: the validity of a SIGMET says the day before each hour when it crosses midnight UTC or when the flight passes on another day (« valable 28/12 20:10Z – 29/12 02:10Z »), and a SIGMET that does not give its levels is said « Sur votre route et à votre heure. », no longer « à votre niveau ». Cases F495 to F497.
 ### V3
 
+- AeroDB: the block of the base no longer draws a REFUSAL of the launcher (the automatic request refused with `auto-limit` and the like, or an absent launcher) as a failed update: only a job that really ran is recorded, and a refusal erases no real failure.
+
 - AeroDB: the block of the base follows only the jobs that BUILD or UPDATE the base of a country (a closed list of verbs, one place in `base_absent.js`: `update`, `build`, `pickup`, `fetch`, with at least one country other than `nat`). A read (the NAT routes of a screen that opens, `status`, weather, a field's procedures, charts) is neither followed nor offered a stop, and no longer counts as the « last job » that hid a failure.
 
 - AeroDB: the block of the base finds the last job that CONCERNS it, not the last job of the launcher: the read of the NAT routes made when a screen opens is a real `base/update` and used to hide the failure of the flight's country (the block went back to « pas encore construite » without its cause). The page keeps the last failure of each country it asked (a flight's need, the usual aerodrome, the block's own button), forgotten at that country's next success; a job that the launcher ends `done` with `result.ok: false` is a failure (no reread, the copy is not held).

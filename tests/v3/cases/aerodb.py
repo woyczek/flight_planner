@@ -41192,6 +41192,12 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
   const db = mk(); await db.baseAbsent(); await tick(60);
   const out = {};
   const draw = async home => { const a = await db.baseAbsent({ home }), box = mkBox(); ctx.AeroDBBaseAbsent.W.pollMs = 25; ctx.AeroDBBaseAbsent.paint(box, a, { tt, esc, api: db, launcher }); return { a, box }; };
+  let xr; const realFail0 = { state: 'done', ok: true, result: { ok: false, fetched: { ok: false, failed: [{ zone: 'fr', source: 'sia', error: 'offline' }] } } };
+  // 0. (FIRST: the failures kept and the last cause drawn are shared by the whole page) A REFUSAL OF THE LAUNCHER IS NOT A FAILED JOB (Features, bisected at 452ce9d925: K3007): the launcher refuses the automatic request (409 `auto-limit`) and NO job starts: the block says « pas encore construite » (as before), never « n'a pas abouti » with « Réessayer »; and a refusal does not erase a real failure kept before it
+  view = null; ownJob = { status: 409, reason: 'auto-limit' }; out.refuseTake = (await db.reference.take(['LFXC'])).skipped.length; await tick(100); ownJob = null;
+  xr = await draw('LFXC'); await tick(80);
+  started.length = 0; // the refused call is not a job of the scenes that follow
+  out.refusedAlone = { failed: count(xr.box.innerHTML, /data-state="failed"/g), update: count(xr.box.innerHTML, /data-update/g), cause: /pas de réseau|pas abouti/.test(text(xr.box.innerHTML)) };
   // 1. a station with NO usual aerodrome: the block draws the sentence and the link of the identity (« Indiquer mon terrain habituel »), no button
   view = null; let x = await draw(''); await tick(60);
   out.homeless = { state: x.a && x.a.state, canUpdate: !!(x.a && x.a.canUpdate), text: text(x.box.innerHTML), links: count(x.box.innerHTML, /<a /g), update: count(x.box.innerHTML, /data-update/g), stop: count(x.box.innerHTML, /data-stop/g) };
@@ -41256,6 +41262,10 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
   ownJob = realFail; await db.reference.take([{ zone: 'be', layer: 'airways' }, { zone: 'be', layer: 'spaces' }]).catch(() => null); await tick(100); ownJob = null;
   view = job({ id: 'jn4', args: { zones: ['nat'], fetch: true } }); x = await draw('EBXA'); await tick(80);
   out.failThenNatRunning = { failed: count(x.box.innerHTML, /data-state="failed"/g), building: count(x.box.innerHTML, /data-state="building"/g), stop: count(x.box.innerHTML, /data-stop/g) };
+  // (at the END: it leaves a failure kept) a refusal after a REAL failure does not erase it
+  ownJob = realFail; await db.reference.take([{ zone: 'fr', layer: 'spaces' }]); await tick(150); ownJob = { status: 409, reason: 'auto-limit' }; await db.reference.take([{ zone: 'fr', layer: 'airways' }]); await tick(100); ownJob = null; natLast();
+  x = await draw('LFXC'); await tick(80);
+  out.refusedAfterFail = { failed: count(x.box.innerHTML, /data-state="failed"/g), cause: /pas de réseau/.test(text(x.box.innerHTML)), update: count(x.box.innerHTML, /data-update/g) };
   console.log(JSON.stringify(out)); process.exit(0);
 })().catch(e => { console.log('ERR ' + (e && e.stack || e)); process.exit(1); });
 """
@@ -41275,6 +41285,8 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
     c.eq(o['statusRunning'], {'same': True, 'stop': 0}, 'a `status` read runs: the block does not change', what='status running')
     c.eq(o['buildRunning'], {'building': 1, 'stop': 1}, 'a `build` of a country runs: followed (« en construction… », « Arrêter »)', what='build running')
     c.eq(o['failThenNatRunning'], {'failed': 1, 'building': 0, 'stop': 0}, 'a failure of a flight\'s country, then a NAT read running: the page reopened still says the cause, no build, no stop', what='failure then NAT')
+    c.eq(o['refusedAlone'], {'failed': 0, 'update': 1, 'cause': False}, 'the launcher REFUSES the automatic request (409 `auto-limit`) and no job starts: the block says no cause and keeps its button (the base is not built), not « n\'a pas abouti » with « Réessayer »', what='refusal alone')
+    c.eq(o['refusedAfterFail'], {'failed': 1, 'cause': True, 'update': 0}, 'a refusal after a REAL failure (of slices: the cause alone) does not erase it: the cause of that failure is still said', what='refusal after failure')
     c.eq(o['natAfterFail'], {'failed': 1, 'cause': True, 'update': 1}, 'the last job of the launcher is the read of the NAT routes (not of the block): the failure of the flight\'s country (whole country) is still said, with its cause and « Réessayer »', what='NAT hides nothing')
     c.eq(o['natAfterOk'], {'failed': 0}, 'the country was built afterwards (a job that ended well): the failure kept is forgotten, nothing of a failure', what='forgotten')
     c.eq(o['natAfterSlices'], {'failed': 1, 'cause': True, 'update': 0}, 'the failed job was a flight\'s need by slices: the cause alone, no button', what='slices')
