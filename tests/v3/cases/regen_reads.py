@@ -6198,7 +6198,7 @@ def k2214(c):
             c.eq((r.returncode, sorted(os.listdir(base)) == listing), (2, True), f'{extra}: refused without a real terminal (or an inexact host): exit 2, no folder, no launcher', what='net refused')
         # 3. the tool end to end: the trial launcher on an EMPTY data folder, nothing written in the suite; the "suite" is a disposable copy of the tools folder with an invented page and invented marks (the data/ of the workstation is never read)
         fixture = td / 'suite3'
-        shutil.copytree(ROOT / 'tools', fixture / 'tools', ignore=shutil.ignore_patterns('__pycache__', 'demo', 'report-vfr', 'jeu_essai', 'route_engine'))
+        shutil.copytree(ROOT / 'tools', fixture / 'tools', ignore=shutil.ignore_patterns('__pycache__', 'demo', 'report-vfr', 'jeu_essai'))
         (fixture / 'frame').mkdir()
         (fixture / 'data').mkdir()
         (fixture / 'frame' / 'index.html').write_text('<!doctype html><title>XX</title>', encoding='utf-8')

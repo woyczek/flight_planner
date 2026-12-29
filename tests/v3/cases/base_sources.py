@@ -5227,7 +5227,7 @@ def k2445(c):
         for what, text in (('refused', 'ENR 5.1 : <urlopen error [WinError 10061] No connection could be made because the target machine actively refused it>'),
                            ('no route', 'ENR 5.1 : <urlopen error [Errno 11001] getaddrinfo failed>'),
                            ('timeout', 'ENR 5.1 : <urlopen error timed out>')):
-            AF.enr51_pages = lambda data, today=None, _t=text: ([], [_t])
+            AF.enr51_pages = lambda data, today=None, _t=text, **kw: ([], [_t])
             with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
                 data = _repo(DS, td, {})
                 ctx = _ctx(DS, data)

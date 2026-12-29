@@ -38107,7 +38107,7 @@ def k2489(c):
         AF.enr51, AF.enr17 = (lambda data, today=None: ([], [])), (lambda data, today=None: ([], []))
         AF.sia_pages = lambda data, today=None: ([{'name': f'p{i}.html', 'bytes': 10} for i in range(5)], [])
         real = AF.enr51_pages
-        AF.enr51_pages = lambda data, today=None: real(data, day)
+        AF.enr51_pages = lambda data, today=None, **kw: real(data, day, **kw)
         BS.sources_of = lambda z: ['enr51']
         try:
             entry = BS._fetch_source(Job(), td, 'fr', 'enr51')[0]
@@ -38222,7 +38222,7 @@ def k2511(c):
         real = AF.enr51_pages
         AF.enr51, AF.enr17 = (lambda data, today=None: ([], [])), (lambda data, today=None: ([], []))
         AF.sia_pages = lambda data, today=None: ([{'name': f'p{i}.html', 'bytes': 10} for i in range(5)], [])
-        AF.enr51_pages = lambda data, today=None: real(data, day)
+        AF.enr51_pages = lambda data, today=None, **kw: real(data, day, **kw)
         BS.sources_of = lambda z: ['enr51']
         try:
             res = update(Job(), check({'zones': ['fr'], 'fetch': True, 'ead': False, 'personal': []}), {'data': td, 'secrets': td})
