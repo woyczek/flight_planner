@@ -26319,7 +26319,7 @@ def _nav_patch(c, module, decl):
 
 
 @case('K3340', 'The question before leaving, with a KEPT page and with a pane (frame/app.js unsavedEntry, askLeave, closePane): a page kept alive (keepdemo) that has unsaved changes is left WITHOUT a question — it is suspended, nothing is lost — and still arms the warning of the browser at the closing of the tab; a pane that is NOT kept (hello) with unsaved changes asks the frame\'s question when the page changes, staying keeps the page and the very same pane, leaving unmounts the pane and its declaration falls (a kept page does not hold the question)', 'K',
-      designs=('standard',), screens=False, phone=False, night=False, tags=('frame',),
+      designs=('standard',), screens=True, phone=False, night=False, tags=('frame',),
       rule="The ergonomist (29 Dec 2026, the six holes before the classes of app.js): no case mixed ctx.unsaved, a page kept alive and an open pane. The rules are the ones the code writes down: « une page GARDÉE (suspendue, en mémoire) ne perd rien en quittant : la question de sortie ne la concerne pas (la fermeture de l'onglet, elle, la concerne) » (unsavedEntry, SOG-0874); a pane has its own key (`id#pane`); a pane closed with the page and not kept is unmounted and its declaration falls (closePane)")
 def k3340(c):
     if c.width < 980:
@@ -26390,7 +26390,7 @@ def k3341(c):
 
 
 @case('K3342', 'The pages kept in memory are BOUNDED (frame/app.js KEPT, KEEP_MAX: 3, and 2 on a phone; a pane kept counts as one): when one more is kept the one left LONGEST AGO is unmounted for good — it comes back mounted afresh, its declaration of unsaved changes is released — while the others come back as they were; a change of the settings (the level) throws every kept page away at the next move', 'K',
-      designs=('standard',), screens=False, phone=True, night=False, tags=('frame', 'nav'),
+      designs=('standard',), screens=True, phone=True, night=False, tags=('frame', 'nav'),
       rule="The ergonomist (29 Dec 2026, the six holes before the classes of app.js): « Au plus KEEP_MAX pages gardées (la plus anciennement quittée est démontée pour de bon) ; un changement de réglages (mountSig : identité, langue, niveau, compagnie…) ou une nouvelle version les démonte toutes » (the comment of the code); no case kept more than two pages")
 def k3342(c):
     c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")  # the example modules (keepdemo, keepmap, hello)
@@ -26438,7 +26438,7 @@ _LAYOUT_JS = """() => new Promise(res => { const r = indexedDB.open('sogFrame');
 
 
 @case('K3343', 'The side pane survives a reload and follows the width (frame/app.js layout, paneWanted, onWidth, togglePane; device/layout.json): the module that proposes a pane opens it by itself on a wide screen; closed by the pilot it stays closed after a reload (the choice is written on the device); a pane chosen is reopened at the reload; a screen that becomes narrow unmounts the pane WITHOUT writing the choice, and wide again brings it back', 'K',
-      designs=('standard',), screens=False, phone=False, night=False, tags=('frame', 'nav'),
+      designs=('standard',), screens=True, phone=False, night=False, tags=('frame', 'nav'),
       rule="The ergonomist (29 Dec 2026, the six holes before the classes of app.js): « Volet ouvert par module : device/layout.json ({ panes: { fuel: 'maps' } }) » and « écran devenu étroit : volet démonté (son état reste gardé) ; redevenu large : rouvert s'il l'était » (the comments of the code); no case read or wrote device/layout.json")
 def k3343(c):
     if c.width < 980:
@@ -26479,7 +26479,7 @@ def k3343(c):
 
 
 @case('K3344', 'The menu (the left bar, the tabs of a phone) stays USABLE under the card of a module that cannot be loaded (frame/app.js loadFailed, failedModules, metaFailed): whether the file of the module or its meta.js failed, the entries are still there, one of them leaves the card and shows its page, the card is gone and the address is the one of the entry', 'K',
-      designs=('standard',), screens=False, phone=True, night=False, tags=('frame', 'nav'),
+      designs=('standard',), screens=True, phone=True, night=False, tags=('frame', 'nav'),
       rule="The ergonomist (29 Dec 2026, the six holes before the classes of app.js): the cards of a failed load are covered (A158, A399, A414, A488, A490), but every case goes on by `location.hash`; nothing taps the menu while the card is shown — « the screen says why and the menu still works » is the promise of the card")
 def k3344(c):
     c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")   # the example module (hello): the lightest one to fail
@@ -26511,7 +26511,7 @@ def k3344(c):
 
 
 @case('K3345', 'The scroll is given back (frame/app.js resumeKept, closeOver): a kept page (Carburant) comes back where it was left when the pilot returns by the menu or the tabs of a phone; the page under a screen of the frame (Aide) is back at the same scroll when Escape closes it — the very same page; when the settings changed meanwhile the page is mounted afresh instead of being shown stale', 'K',
-      designs=('standard',), screens=False, phone=True, night=False, tags=('frame', 'nav'),
+      designs=('standard',), screens=True, phone=True, night=False, tags=('frame', 'nav'),
       rule="The ergonomist (29 Dec 2026, the six holes before the classes of app.js): « scrollTo(0, k.scroll) » at the resume of a kept page and `o.scroll` at the closing of a screen of the frame are in the code; A206 checks the second only through the button of the screen, nothing checks the first, nor the return through #fTabs, nor `o.sig !== mountSig()` (« réglages changés : le module est remonté avec eux »)")
 def k3345(c):
     c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")   # the example module (hello): a page that is not kept to go through
