@@ -26002,6 +26002,8 @@ def k3259(c):
         c.js("""async () => { const a = FrameData.adapter({ id: 'k3259', reads: ['pilot/'], writes: [{ prefix: 'pilot/', policy: 'document' }] }), p = 'pilot/ABC/current_flight.json', f = await a.get(p);
           await a.put(p, { ...f, ...(""" + body + """) }); return true }""")
     def reload():
+        # the case is not about the chain-of-reloads guard (frame/app.js « Rechargements en série arrêtés », three reloads in ten seconds): each restart is a pilot's own start, the tab forgets its reload log (sessionStorage, per tab)
+        c.js("() => sessionStorage.removeItem('sog-frame-nav')")
         c.page.reload()
         c.wait(2500)
     ROUTE = lambda extra: "{ route: { ...f.route, dep: 'LFXC', arr: 'LFXD', altn: [], " + extra + " } }"
