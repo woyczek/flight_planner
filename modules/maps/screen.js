@@ -449,7 +449,9 @@ const readLine = rs => {
 const loadingLine = st => `<p class="f-muted">${esc(tt(TX.loading, { z: st.loading?.length ? ` (${st.loading.join(', ')})` : '' }))}</p>`;
 // Carburant déjà à l'écran (vue double : { with } du cadre) : le bouton « Ouvrir Carburant » n'a plus rien à ouvrir
 /** « Ouvrir Carburant » : le pas de plus d'un manque que seul Carburant règle (l'état vide, le profil et la coupe météo sans niveau) ; rien quand Carburant est à côté. */
-export const toFuelBtn = () => S.ctx.layout?.with === 'fuel' ? '' : ` <button type="button" class="f-btn" data-go="fuel">${esc(tt(TX.toFuel))}</button>`;
+/** « Ouvrir Carburant » sous une phrase qui dit un manque du vol (pas de vol, pas de niveau) : UNE forme, le bouton sur sa ligne sous la phrase
+ *  entière (.mp-tofuel, l'ergonome, 29 déc. 2026) ; rien quand Carburant est déjà à côté. */
+export const toFuelBtn = () => S.ctx.layout?.with === 'fuel' ? '' : `<button type="button" class="f-btn mp-tofuel" data-go="fuel">${esc(tt(TX.toFuel))}</button>`;
 /** État du vol, de la base, de la mission et du fond : l'état vide est une carte posée au milieu de la zone de la carte ; les
  *  manques sont dits une fois par notification et restent dans les notes ; écrits seulement s'ils changent. */
 export async function status() {

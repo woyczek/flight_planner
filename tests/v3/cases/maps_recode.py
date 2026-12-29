@@ -4422,8 +4422,15 @@ def d122(c):
       rule='The ergonomist, 29 Dec 2026 (night queue, item 5): « La coupe sans niveau dit pourquoi, avec un bouton vers Carburant » — the profile had it (planNoLevel), the '
            'weather cut said « Ce vol n’a pas de niveau de croisière… » with no way to act')
 def k3332(c):
-    c.open('maps', flight=True)
+    f = flight()   # invented LFXC → LFXD (the rule of new cases), no level
+    f['route'] = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.60}],
+                  'distanceNm': 75, 'trackDeg': 132}
+    ads = [{'icao': 'LFXC', 'name': 'TERRAIN INVENTÉ C', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 1800, 'public': True},
+           {'icao': 'LFXD', 'name': 'TERRAIN INVENTÉ D', 'lat': 45.60, 'lon': 0.60, 'elev': 150, 'hardLen': 1600, 'public': True}]
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, aero_extra={'aerodromes': ads}, wait=False)
+    c.ready('maps', sheet=True)
     c.js(_STATE_JS)
+    c.until("() => window.__mp.S.route?.flight?.route?.dep === 'LFXC'", timeout=15000, what='the invented flight LFXC → LFXD is the Map\'s')
     c.page.add_style_tag(content='#fNotes{display:none!important}')
     c.js("""() => { const S = window.__mp.S, f = S.route.flight; window.__calls = 0;
       S.route = { ...S.route, levelFt: 0, flight: { ...f, quote: { ...(f?.quote || {}), levelFt: 0 } } };
@@ -4435,6 +4442,12 @@ def k3332(c):
     c.eq(c.js("() => document.querySelector('.mp-wxmsg [data-go]')?.textContent.trim() || null"), row(c, 'toFuel'), 'the existing words of the button', what='its words')
     c.eq(c.js("() => !!document.querySelector('.mp-wxmsg [data-wxget]')"), False, 'no « Réessayer »: trying again does not give a level', what='retry')
     c.eq(c.js("() => window.__calls"), 0, 'nothing is asked of the weather without a level', what='weather reads')
+    # the ergonomist, 29 Dec 2026: the sentence first, whole, the button on its own line under it (the shared form of toFuelBtn, the profile follows)
+    g = c.js("""() => { const p = document.querySelector('.mp-wxmsg'), b = p.querySelector('[data-go]'), r = document.createRange();
+      r.setStart(p.firstChild, 0); r.setEnd(p.firstChild, p.firstChild.length); const t = [...r.getClientRects()], bb = b.getBoundingClientRect();
+      return { textBottom: Math.round(Math.max(...t.map(x => x.bottom))), btnTop: Math.round(bb.top), btnLeft: Math.round(bb.left), pLeft: Math.round(p.getBoundingClientRect().left) } }""")
+    c.ok(g['btnTop'] >= g['textBottom'], g, 'the button starts under the last line of the sentence, never inside it', what='button under the sentence')
+    c.ok(abs(g['btnLeft'] - g['pLeft']) <= 2, g, 'the button starts at the left edge of the sentence: a line of its own', what='its own line')
     c.shot(f'K3332_wx_no_level_{c.width}.png')
     c.tap('.mp-wxmsg [data-go]')
     c.until("() => location.hash.startsWith('#fuel')", timeout=6000, what='the button opens Fuel')

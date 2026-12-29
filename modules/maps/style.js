@@ -426,6 +426,7 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-dbody[data-kind=weather] svg{display:block;cursor:crosshair}
 [data-module="maps"] .mp-dbody[data-kind=weather]{touch-action:none;position:relative}
 [data-module="maps"] .mp-wxmsg{margin:0;padding:6px 0}
+[data-module="maps"] .mp-tofuel{display:block;margin-top:6px} /* « Ouvrir Carburant » sur sa ligne, sous la phrase entière (toFuelBtn) */
 [data-module="maps"] .mp-dbody .mp-wxrun{margin:0;padding:0 4px;height:18px;line-height:18px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-module="maps"] .mp-chips .mp-chip[aria-busy="true"]{cursor:progress;opacity:.6}
 [data-module="maps"] .mp-wxlink{display:flex;align-items:center;min-height:var(--sog-touch);color:var(--sog-fg);text-decoration:none}
