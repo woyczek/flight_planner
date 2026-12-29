@@ -92,7 +92,7 @@ def datum(members, profile, issue):
     if ownership=='dc-coverage':
         from aip.scoped_annex import Head
         own_head,ref_head=Head(members['gen']),Head(source)
-        valid_owner=(own_head.fields['DC.coverage']==[profile.get('country')] and len(own_head.fields['DC.publisher'])==1 and own_head.fields==ref_head.fields)
+        valid_owner=(own_head.fields['DC.coverage']==[box.get('sourceCoverage',profile.get('country'))] and len(own_head.fields['DC.publisher'])==1 and own_head.fields==ref_head.fields)
     elif ownership=='publisher':
         from aip.scoped_annex import Head
         own_head,ref_head=Head(members['gen'],blank_coverage=True),Head(source,blank_coverage=True)
@@ -128,6 +128,7 @@ def datum(members, profile, issue):
         text = p['text']
         if re.search(r'\b(?:ED50|Pulkovo|Potsdam)\b', text, re.I) or re.match(r'^Datum(?:\s+|[:=])', text) and text not in supported:
             raise Refusal('bad-values', 'foreign or unsupported printed datum')
+        if box.get('datumStatement')=='conditional-wgs84' and re.fullmatch(r'All (?:public|published) geographical co-?ordinates indicating latitude and longitude are expressed in terms of the World Geodetic system *[-–—] *1984 \(WGS *- *84\) geodetic reference datum except where indicated that the International 1909 spheroid is still extant[.]',text):found=True
         canonical = lambda value: re.sub(r'System\s*[-–—]\s*1984', 'System–1984', value)
         if canonical(text) in tuple(canonical(value) for value in supported):
             found = True
@@ -139,7 +140,7 @@ def datum(members, profile, issue):
             named=re.fullmatch(r'All published geographical coordinates in the ([A-Za-z][A-Za-z -]{0,79}) indicating latitude and longitude are expressed in terms of the World Geodetic System *[-–—] *1984 WGS-84 geodetic reference datum[.]',text)
             if named and named[1]==area:found=True
     statement=box.get('datumStatement','paragraph')
-    if statement not in ('paragraph','horizontal-table','coordinate-datum','area-unparenthesized'):
+    if statement not in ('paragraph','horizontal-table','coordinate-datum','area-unparenthesized','conditional-wgs84'):
         raise Refusal('bad-values','closed datum statement layout required')
     if statement=='horizontal-table':
         found=False

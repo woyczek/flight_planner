@@ -1,5 +1,34 @@
 # eAIP reader roadmap and session handoff
 
+## Current extension: shared direct-row AWY, Mongolia and Bahrain
+
+| Country / retained edition | AWY | Points | SID | STAR | APP | Measured source reading / watch |
+| --- | --- | --- | --- | --- | --- | --- |
+| Mongolia, 24 December 2026, AMDT 9/2026 | 1-I | 1-I | 1-U | 1-U | 1-U | ENR 3.1/3.2/4.4: 238 confirmed directed segments, 49 joined routes, 133 points; 238 limit pairs and 87 navSpec read. Zero unread/distance/conflict events in these inputs; operational constraints remain incomplete. |
+| Bahrain, 26 November 2026, AMDT 3/2026 | 1-I | 1-I | 1-U | 1-U | 1-U | 132 confirmed directed segments, 29 joined routes from 30 headings, 119 points, 123 limit pairs; 68 distance rejects and two unread events remain. Conditional datum and unknown vertical references retained. |
+
+[Declarations, contract, proofs and exact limits](EAIP_DIRECT_ROWS_REUSE.md).
+Both are author candidates pending integration, not active country installation.
+The same Annex family and shared kernels serve both; no national parser copy,
+active registry or source download provider is changed. 551 focused tests pass;
+17 previous complete conversions remain identical with the owner stamp held equal.
+Original production replays are byte-identical and hashes unchanged. The inherited
+Annex guard remains red; do not present targeted tests as an intake approval.
+
+Next: review Bahrain's saved endpoint-distance discrepancies without relaxing
+tolerances; qualify source-bound metric procedure capture. Three retained Mongolian
+SID/STAR/RNP originals have no native grid or matching old text grammar, so no
+procedure gain is claimed. Their metres/km/km-h fields cannot be relabelled as
+feet/NM/knots. Continue cheap AWY declarations and shared layouts before making
+country-specific code. Case allocation and first registry/intake remain owner work.
+
+This file remains the single Codex journal. Read current origin/v3 SPEC before
+writing; originals under data/local, local reuse before explicit refresh, invented
+cases, source-only bounded readers, no noreg/browser/active install/push, final
+rebase and final-only commits. E:/DEFA-new stays read-only. VAC runtime and the
+mandatory twelve-AD panel are unchanged/not replayed here; LFSB stays technical debt.
+
+
 ## Current extension: Myanmar shared Annex AWY
 
 | Country / retained source | AWY | Points | SID | STAR | APP | Follow-up / watch |

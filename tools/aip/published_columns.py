@@ -48,17 +48,18 @@ def flat(s):return ''.join(s.upper().split())
 
 def layout(profile):
  box=profile.get('layout',{});bounds=box.get('bounds');columns=box.get('publishedColumns')
- if (box.get('routeLayout')!='published-columns' or box.get('datumOwner') not in ('dc-coverage','authority','publisher') or type(box.get('headingRow'))is not int or box.get('headingRow') not in (1,4) or box.get('coordinateFormat','compact') not in ('compact','symbol-dms') or box.get('coverStyle','full-year') not in ('full-year','section-amendment','visible-short-year','amendment-register','publication-effective','airac-full-year')
-     or not isinstance(columns,list) or not columns or len(columns)>3 or len(set(columns))!=len(columns) or any(type(v)is not int or v not in (7,9,10) for v in columns)
-     or not isinstance(box.get('pointSpans'),list) or len(box['pointSpans'])!=5 or any(type(n)is not int or not 1<=n<=32 for n in box['pointSpans'])
+ if (box.get('routeLayout')!='published-columns' or box.get('datumOwner') not in ('dc-coverage','authority','publisher') or type(box.get('headingRow'))is not int or box.get('headingRow') not in (1,4) or box.get('coordinateFormat','compact') not in ('compact','symbol-dms') or box.get('coverStyle','full-year') not in ('full-year','section-amendment','visible-short-year','amendment-register','publication-effective','airac-full-year','airac-short')
+     or not isinstance(columns,list) or not columns or len(columns)>3 or len(set(columns))!=len(columns) or any(type(v)is not int or v not in ((8,9)if box.get('tableStyle')=='direct-rows'else(7,9,10)) for v in columns)
+     or (box.get('tableStyle')!='direct-rows' and (not isinstance(box.get('pointSpans'),list) or len(box['pointSpans'])!=5 or any(type(n)is not int or not 1<=n<=32 for n in box['pointSpans']))) or (box.get('tableStyle')=='direct-rows' and ('pointSpans'in box ))
      or not isinstance(bounds,list) or len(bounds)!=4 or any(type(v) not in (int,float) or not math.isfinite(v) for v in bounds)
      or not -90<=bounds[0]<bounds[1]<=90 or not -180<=bounds[2]<bounds[3]<=180):raise Refusal('bad-values','closed published HTML column layout required')
  if box['datumOwner']=='publisher' and (any(not isinstance(profile.get(k),str) or not 1<=len(profile[k])<=120 for k in ('country','publisher')) or not isinstance(box.get('authorityStatement'),str) or not 1<=len(box['authorityStatement'])<=240):raise Refusal('bad-values','printed authority statement required')
  if box['datumOwner']=='authority' and (not isinstance(box.get('sourceAuthority'),str) or not re.fullmatch(r'[A-Z]{2}',box['sourceAuthority'])):raise Refusal('bad-values','declared source authority required')
+ if 'sourceCoverage'in box and (box['datumOwner']!='dc-coverage' or not isinstance(box['sourceCoverage'],str)or not 1<=len(box['sourceCoverage'])<=120 or not isinstance(profile.get('country'),str)or not 1<=len(profile['country'])<=120 or profile['country'].casefold()not in box['sourceCoverage'].casefold()):raise Refusal('bad-values','bounded source coverage label required')
  if 'datumArea'in box and (not isinstance(box['datumArea'],str) or not re.fullmatch(r'[A-Za-z][A-Za-z -]{0,79}',box['datumArea'])):raise Refusal('bad-values','bounded datum scope required')
  if box.get('headerStyle','standard')not in ('standard','icao-nm') or box.get('pointLayout','declared')not in ('declared','by-header'):raise Refusal('bad-values','closed physical header grammar required')
  if box.get('verticalStyle','plain')not in ('plain','fl-std'):raise Refusal('bad-values','closed vertical syntax required')
- if box.get('tableStyle','row-types')not in ('row-types','choice-rows'):raise Refusal('bad-values','closed row grammar required')
+ if box.get('tableStyle','row-types')not in ('row-types','choice-rows','direct-rows'):raise Refusal('bad-values','closed row grammar required')
  parts=box.get('parts')
  if not isinstance(parts,list) or not 1<=len(parts)<=3 or len(set(parts))!=len(parts) or any(v not in ('3.1','3.2','3.3') for v in parts):raise Refusal('not-enr','declared HTML sections required')
  return box
@@ -76,7 +77,7 @@ def identify(members,profile):
  if box.get('coverStyle')=='publication-effective':
   from aip.publication_identity import publication_issue
   info={'latest':publication_issue(members,profile)}
- elif box.get('coverStyle')in ('visible-short-year','amendment-register','airac-full-year'):
+ elif box.get('coverStyle')in ('visible-short-year','amendment-register','airac-full-year','airac-short'):
   from aip.publication_identity import issue
   info={'latest':issue(members,profile)}
  elif box.get('coverStyle')=='section-amendment':
@@ -100,7 +101,7 @@ def identify(members,profile):
  from aip.package import text_of
  if box['datumOwner']=='authority' and profile.get('publisher','').casefold() not in text_of(members['gen']).casefold():raise Refusal('not-enr','declared publisher not printed')
  if box['datumOwner']=='dc-coverage':
-  if own.fields['DC.coverage']!=[profile.get('country')] or len(own.fields['DC.publisher'])!=1:raise Refusal('not-enr','source identity metadata missing')
+  if own.fields['DC.coverage']!=[box.get('sourceCoverage',profile.get('country'))] or len(own.fields['DC.publisher'])!=1:raise Refusal('not-enr','source identity metadata missing')
  elif box['datumOwner']=='publisher':
   if own.fields!={'DC.coverage':[''],'DC.publisher':[profile['publisher']]}:raise Refusal('not-enr','publisher metadata disagrees with declaration')
  else:
@@ -219,6 +220,9 @@ def flow_facts(v,count,mode,labels):
  return facts
 
 def read(members,profile):
+ if (profile.get('layout')or{}).get('tableStyle')=='direct-rows':
+  from aip.direct_route_rows import read as direct
+  return direct(members,profile)
  identify(members,profile);box=layout(profile);registry=PointRegistry();segments=[];routes=set();stats={'headers':0,'unread':0,'distance_rejected':0,'rows':0,'published_gaps':0};budget=0;retained=RetainedBudget();remembered={}
  def remember(point):
   if point:

@@ -1,0 +1,56 @@
+{
+  "id": "bahrain_html",
+  "zone": "bh",
+  "country": "Kingdom of Bahrain",
+  "publisher": "Civil Aviation Affairs",
+  "kind": "enr",
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "reader": "annex_package",
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "bahrain_html_{amendment}_{deposit}.geojson",
+  "cases": [
+    "K709",
+    "K710",
+    "K713"
+  ],
+  "members": {
+    "cover": "html/OB-cover-en-BH.html",
+    "gen": "html/eAIP/OB-GEN-0.1-en-BH.html",
+    "datum": "html/eAIP/OB-GEN-2.1-en-BH.html",
+    "points": "html/eAIP/OB-ENR-4.4-en-BH.html",
+    "routes": [
+      "html/eAIP/OB-ENR-3.2-en-BH.html"
+    ]
+  },
+  "layout": {
+    "parts": [
+      "3.2"
+    ],
+    "bounds": [
+      20,
+      32,
+      45,
+      58
+    ],
+    "headingRow": 1,
+    "routeLayout": "published-columns",
+    "tableStyle": "direct-rows",
+    "datumOwner": "dc-coverage",
+    "publishedColumns": [
+      9
+    ],
+    "coverStyle": "airac-short",
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1",
+    "sourceCoverage": "Kingdom of Bahrain and State of Qatar",
+    "datumStatement": "conditional-wgs84"
+  }
+}

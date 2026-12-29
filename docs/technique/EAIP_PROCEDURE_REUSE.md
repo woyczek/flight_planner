@@ -296,3 +296,17 @@ shared; declared users derive from live declarations. The author candidate is
 not a live user. Yangon AD HTML supplies no matching SID/STAR/IAC coding table;
 links to charts do not advance procedure coverage. A new national declaration
 requires its own invented cases, never a country-specific parser copy.
+
+
+## Shared direct point/outbound-leg variant
+
+| Reader | Recognized form | Declaration settings | Not read or not established |
+| --- | --- | --- | --- |
+| annex_package / direct_route_rows | Closed eight-column conventional KM and nine-column RNAV KM/NM tables, inline points and outbound legs, explicit source spans/headers. | tableStyle direct-rows, parts/bounds, publishedColumns, source ownership/GEN datum and short AIRAC cover; optional exact sourceCoverage/conditional datum grammar. | Unsupported units/rows, failed distance concordance, indicated foreign datum, activity/eligibility and national/operational completeness. |
+
+[Two declarative country candidates and proof](EAIP_DIRECT_ROWS_REUSE.md).
+Live users still derive from live declarations; candidates do not register them.
+The retained metric SID/STAR/APP tabulations are incompatible with the existing
+feet/NM/knot grammars and native grid capture gives no table. Reuse requires
+source-bound physical capture and explicit metric-column qualification; it is
+not achieved by changing a country label or copying a national reader.

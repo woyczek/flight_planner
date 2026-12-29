@@ -5801,3 +5801,79 @@ converted JSON bounds and exact package shape are unchanged. Country candidates
 supply declarations and their own invented cases; they do not activate intake,
 certify currentness or wire consumers. Source publication/effective dates remain
 distinct, and HTML evidence retains raw-byte sha256 without a guessed PDF page.
+
+
+### Shared direct point/outbound-leg source rows
+
+The Annex published-columns family accepts the closed tableStyle=direct-rows,
+headingRow=1 and publishedColumns drawn from 8/9. pointSpans is absent in this
+variant. Identity, original-byte provenance, GEN datum and common conversion are
+shared with the existing family. The single reading epoch is annex_package.READING;
+the helper has no country/host/filename dispatch and installs nothing.
+
+A literal positive header inside fmname=ENR.TABLE establishes its physical
+columns and KM/NM unit. Nine-column RNAV has symbol/inline-position, beacon,
+track-distance, upper/lower, two odd/even direction cells, accuracy and remarks.
+Eight-column conventional omits beacon/accuracy and prints lateral limits.
+The complete heading, Odd/Even subheading, physical spans and numbered columns
+must agree. Within one member only, a positively named following peer table of
+the same width may reuse that header; the actual header table remains evidence.
+An unknown peer clears the scope. Route identity, points, limits, navigation
+specification and direction are reset at every printed route title.
+
+One row owns a point and its outbound printed distance; only the next valid point
+can close that leg. Coordinates and distance cannot be inherited or spanned from
+another row. The common point registry resolves printed precision/conflicts;
+endpoints must agree with the source distance within 2 percent or 0.25 NM.
+Malformed/unknown/deleted gaps never bridge. Zero/unsupported distances and
+unqualified rows are counted. The converter refuses a source with no confirmed
+route, rather than installing an empty or successful prefix.
+
+KM divides by 1.852 only under the literal KM heading. NM remains NM under its
+own header. Metre MSL limit pairs convert numerically to feet; explicit FL/FT
+pairs retain their source-unit meaning. Unknown vertical references remain
+flagged even when their numeric feet are read. Unsupported limits remain null.
+Forward/reverse magnetic observations do not become true tracks or permission.
+Odd/Even arrows use the shared source-order direction kernel; no cap-derived
+parity, activity or aircraft eligibility is inferred. A published route RNAV/RNP
+label is retained; otherwise navSpec stays unknown.
+
+Source rowspans may establish limits/arrows only from their actual owner cells
+inside the route. An extent involving deleted rows or extending beyond its
+qualified source stays unknown. Deletion styles are closed to AmdtDeletedAIRAC
+and AmdtDeletedNonAIRAC; another deletion style refuses. Duplicate attributes
+refuse. Metadata/accuracy, beacon/lateral, route/control remarks and unknown
+operational constraints remain source evidence, never availability booleans.
+Kept legs retain original member/table/point rows, physical owners, raw cells,
+header origin and source sha256; HTML receives no guessed PDF page.
+
+A closed airac-short cover grammar reads one full effective date and one to four
+identical positive AIRAC AIP AMDT short-year labels. A contradictory number/year
+or country refuses. The year must match the full effective source date, not the
+clock. The bounded sourceCoverage option belongs only to dc-coverage: it is an
+exact source metadata label, contains the declared country label, and must agree
+in every source role. It does not infer a border or substitute a new source.
+
+The closed conditional-wgs84 GEN grammar accepts the complete published WGS84
+statement with explicitly indicated International 1909 exceptions. It cannot
+override a foreign/unsupported datum; no conversion from that spheroid occurs.
+Affected or ambiguous point rows remain unread, break adjacency and are counted.
+Every retained leg using the conditional GEN statement carries the exception
+qualification. Published authority/date and same-source GEN checks remain mandatory.
+
+Bounds are inclusive: the existing 64 route members, 8-million-byte member and
+64-million-byte aggregate limits; 100000 captured/cumulative rows, 100000 cells,
+64 cells/row, 24 unique attributes/tag, 20000 points and 60000 legs; 8192 cell
+characters and fewer than 2000 captured parts; the existing 16-million-character
+retained/complete output limits plus 16 million actually expanded cell characters.
+The first exceeded bound refuses the whole reading. All ceilings still apply when
+another one becomes limiting earlier. Source-cell normalization is performed once;
+deleted-span qualification uses a linear prefix count, not per-row span traversal.
+
+Output remains exactly points/segments/extra/stats with integer counters. Pure
+invented cases prove both structures, directions/positions, the exact boundaries
+and one beyond, no-I/O/no-base/old-output independence, and byte-identical full
+serialization across different process hash seeds. Country declarations and own
+cases remain separate from first integration, acquisition/host review and active
+registry wiring. No completeness or operational validity follows from a detector
+match, retained original or successful subset conversion.

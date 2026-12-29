@@ -1,0 +1,57 @@
+{
+  "id": "mongolia_html",
+  "zone": "mn",
+  "country": "Mongolia",
+  "publisher": "Civil Aviation Authority of Mongolia",
+  "kind": "enr",
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "reader": "annex_package",
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "mongolia_html_{amendment}_{deposit}.geojson",
+  "cases": [
+    "K709",
+    "K710",
+    "K713"
+  ],
+  "members": {
+    "cover": "html/ZM-cover-en-MN.html",
+    "gen": "html/eAIP/ZM-GEN-0.1-en-MN.html",
+    "datum": "html/eAIP/ZM-GEN-2.1-en-MN.html",
+    "points": "html/eAIP/ZM-ENR-4.4-en-MN.html",
+    "routes": [
+      "html/eAIP/ZM-ENR-3.1-en-MN.html",
+      "html/eAIP/ZM-ENR-3.2-en-MN.html"
+    ]
+  },
+  "layout": {
+    "parts": [
+      "3.1",
+      "3.2"
+    ],
+    "bounds": [
+      40,
+      55,
+      85,
+      125
+    ],
+    "headingRow": 1,
+    "routeLayout": "published-columns",
+    "tableStyle": "direct-rows",
+    "datumOwner": "dc-coverage",
+    "publishedColumns": [
+      8,
+      9
+    ],
+    "coverStyle": "airac-short",
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1"
+  }
+}
