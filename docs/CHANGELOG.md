@@ -19,6 +19,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Fuel, the SIGMET card and the brief: the validity of a SIGMET says the day before each hour when it crosses midnight UTC or when the flight passes on another day (« valable 28/12 20:10Z – 29/12 02:10Z »), and a SIGMET that does not give its levels is said « Sur votre route et à votre heure. », no longer « à votre niveau ». Cases F495 to F497.
 ### V3
 
+- Frame: Enter in a field of aerodrome (the common field of Fuel, Missions, Report, Aircraft and the usual aerodrome) leaves the field as a tap elsewhere does: the code is taken, the name line is written, the list closes; with a highlighted proposal Enter still chooses it, and nothing is read or written while the code is typed (cases K3346–K3348).
 - AeroDB: the last cause drawn by the block of the base is of ONE country: the absent block of another country no longer takes it, nor its « Réessayer ».
 
 - AeroDB: the block of the base no longer draws a REFUSAL of the launcher (the automatic request refused with `auto-limit` and the like, or an absent launcher) as a failed update: only a job that really ran is recorded, and a refusal erases no real failure.

@@ -26553,6 +26553,130 @@ def k3345(c):
     c.check_errors()
 
 
+_ENTER_FIELD_JS = """async () => {
+  const M = await import('/frame/lib/ad_field.js'), calls = { lookup: 0, find: 0 };
+  const root = document.createElement('div'); root.id = 'k3347'; root.style.cssText = 'position:fixed;left:20px;top:90px;width:320px;z-index:99999;background:#fff;padding:8px';
+  root.innerHTML = '<input data-k="dep"><p data-adline="dep"></p><div data-adsug></div><input data-k="other">';
+  document.body.append(root);
+  const A = { coords: async () => null, lookup: async code => { calls.lookup++; return code === 'LFXD' ? { state: 'found', place: { icao: code, name: 'Dinard Essai' } } : { state: 'absent' } },
+              find: async () => { calls.find++; return [] }, suggest: async () => [], on: () => () => {} };
+  const ad = M.createAdField({ ctx: { t: r => r[0], lang: () => 'fr', aerodb: A }, body: () => root, gone: () => false, keys: ['dep'] });
+  const seen = [];
+  for (const [n, f] of [['input', e => ad.onInput(e)], ['change', e => ad.onInput(e)], ['keydown', e => { const taken = ad.onKey(e); seen.push([e.target.dataset.k, e.key, taken, e.defaultPrevented]) }], ['focusout', e => ad.onFocusOut(e)]]) root.addEventListener(n, f);
+  window.__ef = { ad, calls, seen };
+  return true }"""
+_ENTER_STATE_JS = """() => { const r = document.querySelector('#k3347'), el = r.querySelector('[data-k=dep]'), line = r.querySelector('[data-adline]');
+  return { focused: document.activeElement === el, line: line.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), state: line.dataset.state || '', lookups: window.__ef.calls.lookup, value: el.value } }"""
+
+
+@case('K3346', 'Home airfield (Settings › Identity, the common aerodrome field): ENTER leaves the field as a tap elsewhere does — the aerodrome is taken, its name line and its country started — and nothing is said, written or started while the code is typed; an unknown or unfinished text does what the exit does', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="The ergonomist (29 Dec 2026, on the words of the user: « Jamais rien « pendant la frappe » !!! En sortant du champ. »): a field acts at its exit or its validation; Enter in the field of aerodrome is the exit without the mouse (frame/lib/ad_field.js onKey); until now Enter in the field kept the focus in it (only the browser's own `change` read the name)")
+def k3346(c):
+    _serve_launcher(c, True)
+    c.open('settings', airfields=True, docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
+    c.until("!!document.querySelector('[data-card=\"identity\"] [data-home] [data-k=\"home\"]')", timeout=15000, what='the Home airfield block in Identity')
+    c.js("() => { window.__added = []; SogFrame.aerodb.reference = { preview: code => ({ zone: 'fr', name: ['France', 'France', 'Frankreich', 'Francia'], already: false, known: true, can: true, airport: code === 'LFXC' ? { name: 'Valmont-Test', city: 'Valmont', lat: 47.5, lon: -1.2, kind: 'AD' } : undefined }), sites: async () => [{ name: 'openAIP' }], place: async code => code === 'LFXC' ? { name: 'Valmont-Test', city: 'Valmont', lat: 47.5, lon: -1.2, kind: 'AD' } : null, add: async code => { window.__added.push(code); return { state: 'started' }; } }; }")
+    inp = c.page.locator('[data-card="identity"] [data-k="home"]')
+    says = "document.querySelector('[data-home-says]').textContent"
+    state = "document.querySelector('[data-home] [data-adline]').dataset.state || ''"
+    # a known aerodrome typed by the keyboard: nothing while typing, everything at the Enter
+    inp.click()
+    c.page.keyboard.type('LFXC', delay=60)
+    c.wait(700)
+    c.eq([c.js(says), c.js("window.__added"), c.doc('device/identity.json').get('home'), c.js(state)], ['', [], None, 'empty'], 'while the code is typed NOTHING is said, written or started (the line stays « empty »)', what='typing')
+    c.page.keyboard.press('Enter')
+    c.until("document.querySelector('[data-home] [data-adline]').dataset.state === 'found'", timeout=8000, what='the Enter reads the name: the line says the aerodrome is known')
+    c.eq(c.js("document.activeElement === document.querySelector('[data-k=home]')"), False, 'the field is left (the Enter is the exit, as a tap elsewhere)', what='left')
+    c.until_doc('device/identity.json', lambda d: d and d.get('home') == 'LFXC', what='the aerodrome is kept with the identity', timeout=8000)
+    c.until("window.__added.length === 1", timeout=8000, what='its country is started')
+    c.eq(c.js("window.__added"), ['LFXC'], 'the country of the aerodrome is started once', what='added')
+    c.shot('k3346_home_enter')
+    # an unknown code: the Enter says what the Tab said (K2303): the line, nothing written, nothing started
+    c.js("window.__added = []")
+    inp.click()
+    inp.fill('LFZZ')
+    c.page.keyboard.press('Enter')
+    c.until("document.querySelector('[data-home] [data-adline]').dataset.state === 'unknown'", timeout=8000, what='an unknown code says so at the Enter')
+    c.eq([c.attr('[data-k="home"]', 'aria-invalid'), c.js("document.querySelector('[data-k=home]').value"), c.doc('device/identity.json')['home'], c.js("window.__added")], ['true', 'LFZZ', 'LFXC', []],
+         'the field is marked invalid, keeps its text, the former aerodrome stays, nothing is started', what='unknown')
+    c.check_errors()
+
+
+@case('K3347', 'The common field of aerodrome (frame/lib/ad_field.js, onKey): ENTER leaves the field exactly as the exit does (blur: `change`, `focusout`) — the name is read ONCE, the name line is written, the field loses the focus, with no mouse; nothing is read nor written while the four letters are typed', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="The ergonomist (29 Dec 2026): « Entrée dans le champ des terrains » — the exit gesture without the mouse for the eight screens that carry the field (Fuel, Missions, Report, Aircraft, the usual aerodrome…); a code typed for a Fuel aerodrome (LFXD, invented) and an Enter shows its name; the rule of the user of 24 Dec 2026 stays: nothing while typing")
+def k3347(c):
+    c.open('hello')
+    c.js(_ENTER_FIELD_JS)
+    c.page.locator('#k3347 [data-k=dep]').click()
+    c.page.keyboard.type('LFXD', delay=60)
+    c.wait(400)
+    st = c.js(_ENTER_STATE_JS)
+    c.eq([st['lookups'], st['line'], st['focused']], [0, '', True], 'four letters typed: no name read, no name line, the focus stays in the field', what='typing')
+    c.page.keyboard.press('Enter')
+    c.until("document.querySelector('#k3347 [data-adline]').textContent.includes('Dinard Essai')", timeout=8000, what='the Enter writes the name line')
+    st = c.js(_ENTER_STATE_JS)
+    c.eq([st['lookups'], st['focused'], st['line'].startswith('LFXD')], [1, False, True], 'the name is read once, the field is left, the line says the code and the name', what='enter')
+    c.eq(c.js("window.__ef.seen.filter(s => s[1] === 'Enter')"), [['dep', 'Enter', True, True]], 'the key is taken by the field and its default is prevented', what='taken')
+    c.check_errors()
+
+
+@case('K3348', 'The common field of aerodrome, what ENTER does NOT change: an unknown or unfinished text is left as the Tab leaves it (the same line, the same single read), an empty field reads nothing, Escape and Shift+Enter leave the focus in the field (Shift+Enter is not taken), and a field that is not a terrain (another key) is left alone — the key is not taken', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="The ergonomist (29 Dec 2026): the Enter of the field of aerodrome does what the exit does and nothing else — « l'incomplet ou l'inconnu fait ce que fait la sortie aujourd'hui »; the keys that are not a plain Enter (a modifier, Escape) and the fields of the screen that are not an aerodrome keep their own behaviour")
+def k3348(c):
+    c.open('hello')
+    c.js(_ENTER_FIELD_JS)
+    dep = c.page.locator('#k3347 [data-k=dep]')
+    norm_ = lambda s, code: s.replace(code, 'CODE')
+    # the exit by the Tab, then the exit by the Enter, for two texts that are no known aerodrome
+    for text, tab_code, enter_code in (('LFZZ', 'LFZZ', 'LFZY'), ('LF', 'LF', 'LF')):
+        before = c.js(_ENTER_STATE_JS)['lookups']
+        dep.click()
+        dep.fill(tab_code)
+        c.page.keyboard.press('Tab')
+        c.wait(600)
+        by_tab = c.js(_ENTER_STATE_JS)
+        c.js("() => { const l = document.querySelector('#k3347 [data-adline]'); l.textContent = ''; for (const k of Object.keys(l.dataset)) if (k !== 'adline') delete l.dataset[k] }")
+        mid = c.js(_ENTER_STATE_JS)['lookups']
+        dep.click()
+        dep.fill(enter_code)
+        c.page.keyboard.press('Enter')
+        c.wait(600)
+        by_enter = c.js(_ENTER_STATE_JS)
+        c.eq([by_enter['lookups'] - mid, by_enter['focused'], norm_(by_enter['line'], enter_code), by_enter['state']],
+             [by_tab['lookups'] - before, False, norm_(by_tab['line'], tab_code), by_tab['state']], f'« {text} » : the Enter does what the Tab does (the same reads, the same line, the field left)', what=f'enter as tab {text}')
+    # an empty field: nothing to read
+    dep.click()
+    dep.fill('')
+    n0 = c.js(_ENTER_STATE_JS)['lookups']
+    c.page.keyboard.press('Enter')
+    c.wait(400)
+    st = c.js(_ENTER_STATE_JS)
+    c.eq([st['lookups'] - n0, st['focused']], [0, False], 'an empty field: nothing is read, the field is left', what='empty')
+    # Escape and Shift+Enter: the focus stays
+    dep.click()
+    dep.fill('LFXD')
+    n1 = c.js(_ENTER_STATE_JS)['lookups']
+    c.js("() => { window.__ef.seen.length = 0 }")
+    c.page.keyboard.press('Escape')
+    c.wait(400)
+    st = c.js(_ENTER_STATE_JS)
+    c.eq([st['lookups'] - n1, st['focused']], [0, True], 'Escape does not leave the field and reads nothing', what='escape')
+    c.page.keyboard.press('Shift+Enter')   # the browser commits the text by its own `change` (as for any Enter); the field does not take the key, the focus stays
+    c.wait(400)
+    st = c.js(_ENTER_STATE_JS)
+    c.eq([c.js("window.__ef.seen.filter(s => s[1] === 'Enter')"), st['focused']], [[['dep', 'Enter', False, False]], True], 'Shift+Enter: the key is not taken by the field, the focus stays', what='shift enter')
+    # a field of the same screen that is not a terrain: the key is not taken, not prevented
+    c.page.locator('#k3347 [data-k=other]').click()
+    c.js("() => { window.__ef.seen.length = 0 }")
+    c.page.keyboard.press('Enter')
+    c.eq([c.js("window.__ef.seen"), c.js("document.activeElement === document.querySelector('#k3347 [data-k=other]')")], [[['other', 'Enter', False, False]], True], 'another field: the key is not taken, not prevented, the focus stays', what='other field')
+    c.check_errors()
+
+
 @case('K3078', 'The offer of the whole data of a country (frame/lib/need_offer.js, frame/lib/need_memory.js): the list is the flights SERVED by the watch (a flight per key departure-arrival-day, twenty at most, the oldest goes out), kept on the device with the refusals and nothing else; a list that changes asks `reference.offer`; ONE note per country and per session with the sentence of AeroDB (the real one) and the button « Télécharger » (read at its source); the cross is a REFUSAL kept for that country; the button takes the country with `take([icao])` and says it; no sentence, a bad answer or a throw: no note; the cross of a floating note calls `onCross`, the button and the fade do not', 'K',
       designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'data'),
       rule="The ergonomist (29 Dec 2026): « le cadre tient la liste lui-même : chaque fois que la veille sert un vol (sa clé : départ, arrivée, date), elle l'ajoute à device/need_offer.json — un vol par clé, vingt entrées au plus, la plus ancienne sort ; le refus par pays s'y retient aussi ; que des codes de terrain et des dates ; un seul écrivain ». The sentence is the one of AeroDB (aerodb.offerText, frame/aerodb/offer_text.js), not a copy. No real network: AeroDB is a stub for the decision, the country is invented (xa).")

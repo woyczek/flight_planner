@@ -441,7 +441,17 @@ export function createAdField(host) {
   return {
     paint,
     onInput,
-    onKey: list.onKey,
+    /** Le clavier d'un champ de terrain : la liste ouverte d'abord (↓ ↑ déplacent, Entrée choisit la ligne surlignée, Échap ferme) ; sinon ENTRÉE quitte le champ comme le ferait un toucher ailleurs
+     *  (la valeur est prise, la ligne de nom est écrite, la liste se ferme) — le geste de sortie sans la souris. Ce qu'il fait est EXACTEMENT ce que fait la sortie (blur : `change`, `focusout`) : rien
+     *  de plus à la frappe, aucun minuteur. Vrai si la touche est prise. */
+    onKey: e => {
+      if (list.onKey(e)) return true;
+      if (e.key !== 'Enter' || e.isComposing || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return false;
+      if (e.target?.tagName !== 'INPUT' || !KEYS.includes(e.target.dataset?.k)) return false;
+      e.preventDefault();
+      e.target.blur();
+      return true;
+    },
     /** La sortie d'un champ de terrain : la liste se ferme, et la ligne de nom est écrite (les écrans qui n'écoutent que `input` et `focusout`
      *  la reçoivent ainsi sans autre câblage). */
     onFocusOut: e => {
