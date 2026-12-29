@@ -758,6 +758,7 @@ RULES = [
     ('modules/maps/circuits.js', ['D', 'D372', 'I', 'K1678'], 'the traffic circuits of the Map (SOG-0841: read beside a long job)'),
     ('tools/net_guard.py', ['I13', 'I74', 'I75', 'I108'], 'the network guard of the test launcher (--no-sim)'),
     ('tools/nosim_dirs.py', ['K1872', 'I108', 'I74'], 'the closed profile of the test launcher (--no-sim, --profile)'),
+    ('tools/launch_lnm.py', ['K23', 'K75', 'K1872', 'K2557'], 'the launcher: Little Navmap on this workstation (its folders, the kinds of its bases, a .lnmperf sheet), moved out of launch.py for I65'),
     ('tools/launch.py', ['I8', 'A12', 'A29', 'I', 'K1660', 'K1667', 'K2211', 'K2800'], 'the launcher: its routes, Settings, the client of the frame'),
     ('tools/launch.py', ['K2087', 'K2088'], 'the index of the aerodromes of the served folder built at the start, in its own daemon thread after the listening, an error swallowed'),
     ('tools/aero_index.py', ['K2088', 'K1942'], 'the index of the aerodromes: built at the start of the launcher and at the first question'),

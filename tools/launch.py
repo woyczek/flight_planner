@@ -36,6 +36,7 @@ import aero_fetch  # données aéronautiques d'autres pays (Paramètres › Main
 from check_binaries import POINTER as LFS_POINTER  # début d'un pointeur Git LFS (fichier non récupéré)
 import version_stamps  # empreintes ?v=… posées au moment de servir (pages, scripts, feuilles des designs)
 import net_guard, nosim_dirs, sim_position  # position du simulateur (X-Plane 12, Little Navmap) pour le cadre V3 ; réseau coupé et profil fermé du lanceur d'essai
+from launch_lnm import lnm_db_folder, lnm_db_kinds, lnmperf_entry, lnmperf_suggestions  # Little Navmap sur ce poste : ses dossiers, ses genres de bases, une fiche .lnmperf (tools/launch_lnm.py, sorti pour I65)
 import data_carry  # reprendre les données d'une ancienne installation (copie depuis le disque, SOG-0978) : le geste, ses plafonds, ses secrets à part
 import data_root  # où est le dossier des données : UNE fonction (B7), --data est la seule surcharge
 import instance_mark  # le repère .defa_instance de l'installation lancée (sorti du lanceur pour son plafond)
@@ -2715,31 +2716,6 @@ def lnmperf_folder():
     return f if f and not xplane_net.path_shape(f) and nosim_dirs.allowed(f) and os.path.isdir(f) else ''
 
 
-def lnmperf_suggestions():
-    """Dossiers habituels de Little Navmap présents sur ce poste (Documents, OneDrive compris)."""
-    home = nosim_dirs.home()
-    if not home:
-        return []
-    docs = [os.path.join(home, 'Documents'), os.path.join(home, 'OneDrive', 'Documents')]
-    out = []
-    for d in docs:
-        for sub in ('Little Navmap Files', 'Little Navmap'):
-            p = os.path.join(d, sub)
-            if os.path.isdir(p) and p not in out:
-                out.append(p)
-    return out
-
-
-def lnm_db_folder():
-    """Dossier des bases de Little Navmap de ce poste (%APPDATA%/ABarthel/little_navmap_db sous Windows,
-    ~/.config/ABarthel/little_navmap_db ailleurs), qu'il existe ou non."""
-    if nosim_dirs.on():
-        return nosim_dirs.lnm_db_folder()      # '' sans --profile
-    home = os.path.expanduser('~')
-    base = (os.environ.get('APPDATA') or os.path.join(home, 'AppData', 'Roaming')) if sys.platform == 'win32' else os.path.join(home, '.config')
-    return os.path.join(base, 'ABarthel', 'little_navmap_db')
-
-
 # carte « Dossiers » (Maintenance › Administration, A3) : les dossiers que le lanceur connaît, en lecture seule. Chaque
 # dossier a un identifiant fixe et dit d'où il vient (« from », traduit par la page) ; « Ouvrir » ne reçoit que
 # l'identifiant, jamais un chemin de la page. X-Plane : le lanceur ne connaît pas son dossier (il lit la position du
@@ -2766,27 +2742,6 @@ def _open_folder(path):
 
 
 FOLDER_OPEN = _open_folder  # remplacé par les essais (rien n'est ouvert)
-
-
-def lnm_db_kinds():
-    """Genres de bases de données de Little Navmap présents sur ce poste, triés (« navigraph », « userdata »…) : les fichiers
-    little_navmap_<genre>.sqlite de %APPDATA%/ABarthel/little_navmap_db (Windows) ou ~/.config/ABarthel/little_navmap_db.
-    Des noms seulement, jamais un chemin ni un contenu ; [] si le dossier est absent ; ne lève jamais. Sert d'indice à aerodb
-    (frame/aerodb : « Little Navmap a ces données ») ; la lecture de ces bases n'est pas faite ici (V3 § 10.21)."""
-    try:
-        found = (re.fullmatch(r'little_navmap_([a-z0-9_]+)\.sqlite', n) for n in os.listdir(lnm_db_folder()))
-        return sorted({m.group(1) for m in found if m})
-    except Exception:
-        return []
-
-
-def lnmperf_entry(path):
-    """{ name, size, mtime (ISO, UTC), sha (SHA-1 du contenu) } d'un fichier .lnmperf."""
-    with open(path, 'rb') as f:
-        b = f.read()
-    mt = datetime.datetime.fromtimestamp(os.path.getmtime(path), datetime.timezone.utc)
-    return {'name': os.path.basename(path), 'size': len(b), 'mtime': mt.isoformat().replace('+00:00', 'Z'),
-            'sha': hashlib.sha1(b).hexdigest()}
 
 
 def _read_json(path):
