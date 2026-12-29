@@ -9060,12 +9060,19 @@ def _nn_hooks(root, over=None):
 
 
 def _nn_git(root, over=None, reach=None):
-    """The words of git that talk to another machine, found as strings in the part of vfr.py that the reading reaches and in regen_jobs.commit_outputs: [] when none."""
+    """The words of git that talk to another machine, found as strings in the part of vfr.py that the reading reaches and in regen_jobs.commit_outputs AND every function of regen_jobs.py that it calls by name (transitively: the body moved to `_commit` once, the next move must not blind the check): [] when none. Each is named by the function that holds the word."""
     tools, over = root / 'tools', over or {}
     text = lambda rel: over[rel] if rel in over else (tools / rel).read_text(encoding='utf-8')
     cut, _ = _nn_cut(ast.parse(text('regen/vfr.py')), reach or ())
-    commit = next(n for n in ast.parse(text('regen_jobs.py')).body if isinstance(n, ast.FunctionDef) and n.name == 'commit_outputs')
-    return sorted({f'{where}: git {x.value}' for where, tree in (('vfr.py', cut), ('regen_jobs.commit_outputs', commit)) for x in ast.walk(tree) if isinstance(x, ast.Constant) and x.value in _NN_GIT})
+    fns = {n.name: n for n in ast.parse(text('regen_jobs.py')).body if isinstance(n, ast.FunctionDef)}
+    seen, todo = [], ['commit_outputs']
+    while todo:
+        name = todo.pop(0)
+        if name in seen:
+            continue
+        seen.append(name)      # a KeyError here is the failure wanted: the commit of the outputs is no longer a function of the module
+        todo += sorted({x.id for x in ast.walk(fns[name]) if isinstance(x, ast.Name) and x.id in fns})
+    return sorted({f'{where}: git {x.value}' for where, tree in [('vfr.py', cut)] + [(f'regen_jobs.{n}', fns[n]) for n in seen] for x in ast.walk(tree) if isinstance(x, ast.Constant) and x.value in _NN_GIT})
 
 
 def _nn_queues(td, start, hook=None):
@@ -9154,7 +9161,9 @@ def k2919(c):
     red('a name of regen_jobs outside the lists', 'takes regen_jobs.chart_names', over('regen/vfr.py', "    view.set(state='building', total=3)\n", "    view.set(state='building', total=3)\n    regen_jobs.chart_names(ctx)\n"))
     red('a name of regen_jobs that gains an urlopen in its own module', 'regen_jobs.commit_outputs: reaches', over('regen_jobs.py', "        a = run('add', '--', *paths)\n", "        a = run('add', '--', *paths)\n        urlopen('x')\n"))
     git = _nn_git(c.root, over('regen_jobs.py', "        h = run('rev-parse', 'HEAD')\n", "        h = run('push')\n"), reach[rel])
-    c.ok(git == ['regen_jobs.commit_outputs: git push'], git, 'RED: a push in the commit of the outputs', what='git push')
+    c.ok(git == ['regen_jobs._commit: git push'], git, 'RED: a push in the function that the commit of the outputs calls (the body of the commit lives there)', what='git push')
+    git = _nn_git(c.root, over('regen_jobs.py', "    data, git_cmd, git_env = ctx.get('data'), ctx.get('git_cmd'), ctx.get('git_env', dict)\n", "    data, git_cmd, git_env = ctx.get('data'), ctx.get('git_cmd'), ctx.get('git_env', dict)\n    git_cmd('push')\n"), reach[rel])
+    c.ok(git == ['regen_jobs.commit_outputs: git push'], git, 'RED: a push in commit_outputs itself', what='git push own')
     git = _nn_git(c.root, over('regen/vfr.py', "        subprocess.run(git('-C', data, 'reset', '-q', '--', *rels)", "        subprocess.run(git('-C', data, 'pull', '--', *rels)"), reach[rel] | {'_unstage'})
     c.ok(git == ['vfr.py: git pull'], git, 'RED: a pull in the unstage of the verb', what='git pull')
     wide = {**_NN_VFR_GATES, 'regen_jobs': (_NN_VFR_GATES['regen_jobs'][0], _NN_VFR_GATES['regen_jobs'][1] | {'download'})}
