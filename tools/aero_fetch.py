@@ -692,7 +692,14 @@ RAD_BASE = 'https://www.nm.eurocontrol.int/RAD/assets/AIRAC-RAD_DATA/'      # A-
 RAD_URLS = (RAD_BASE + 'CURRENT_AIRAC/AIRAC.zip', RAD_BASE + 'AIRAC+1/AIRAC+1.zip')      # A : le cycle en cours et le suivant (adresses fixes, sans compte)
 RAD_RELS = ('local/rad/current.zip', 'local/rad/next.zip')      # sur le poste SEULEMENT (data/local/ n'est ni suivi, ni synchronisé, ni servi)
 RAD_SLOTS = ('current', 'next')      # les deux emplacements, dans l'ordre de RAD_URLS et de RAD_RELS
-RAD_BYTES = 32 * 1024 * 1024
+
+
+def _rad_cap():
+    """The bound of an archive of the RAD, taken and read: ONE constant, the one of the reader (`rad_archive_book.MAX_ARCHIVE`, 64 MiB), read when it is needed and never held a second time here (two bounds for one archive was one too many: at 32 MiB a second real take could fall on `too-large` again). The reader imports the engine of the route: that import is made here at the use, never at the load of this module."""
+    import rad_archive_book
+    return rad_archive_book.MAX_ARCHIVE
+
+
 RAD_MEMO = 'local/rad/.take.json'      # la mémoire de la prise : par cycle et par emplacement, l'issue, le statut, l'empreinte, les validateurs (sur le poste seulement)
 RAD_MEMO_BYTES = 64 * 1024      # lue par safe_json ; au-delà, comme absente
 RAD_MEMO_CYCLES = 6      # les cycles les plus récents gardés dans la mémoire
@@ -790,12 +797,12 @@ def _sha_file(path):
     import hashlib
     h = hashlib.sha256()
     try:
-        if os.path.getsize(path) > RAD_BYTES:
+        if os.path.getsize(path) > _rad_cap():
             return ''
         with open(path, 'rb') as f:
             for chunk in iter(lambda: f.read(CHUNK), b''):
                 h.update(chunk)
-    except OSError:
+    except (OSError, ImportError):
         return ''
     return h.hexdigest()
 
@@ -821,7 +828,7 @@ def rad_remembered(data, today=None, now=None):
 
 def rad_archive(data, date=None, today=None, now=None):
     """A-bis (23 déc. 2026) : UNE archive du RAD d'EUROCONTROL pour un vol daté `date` : CURRENT_AIRAC pour une date du cycle en vigueur, AIRAC+1 seulement pour une date du cycle suivant ; hors des deux : aucune requête. Sur le poste (data/local/rad/), sans compte, sans témoin,
-    avec l'en-tête du lanceur ; aucune redirection suivie, type fermé, début `PK\\x03\\x04`, taille bornée (RAD_BYTES). Les octets reçus sont GARDÉS (le lecteur est un autre pas : un échec de lecture ne les jette pas).
+    avec l'en-tête du lanceur ; aucune redirection suivie, type fermé, début `PK\\x03\\x04`, taille bornée (_rad_cap : la borne du lecteur). Les octets reçus sont GARDÉS (le lecteur est un autre pas : un échec de lecture ne les jette pas).
     La MÉMOIRE (data/local/rad/.take.json, écriture atomique, par cycle et par emplacement) décide, jamais la date du fichier : voir _rad_hold. Au premier appel d'un cycle, l'empreinte et les validateurs (Last-Modified, ETag) de l'archive précédente de cet emplacement sont envoyés en
     requête conditionnelle : un 304 ou les mêmes octets laissent le fichier tel quel. Rend { slot, cycle, state: taken | unchanged | refused | failed, reason: None | http | format | too-large | too-slow | network | write | cycle, status, sha256, requests, entry }, des codes : aucune phrase.
     `today` et `now` : l'horloge, pour les cas."""
@@ -852,6 +859,7 @@ def rad_archive(data, date=None, today=None, now=None):
         try:
             if not known:
                 raise PageRefused('hôte')
+            cap = _rad_cap()
             with _open(urllib.request.Request(url, headers={**UA, **cond}), TIMEOUT, (304,)) as r:
                 rec['status'] = getattr(r, 'status', None) or 200
                 if r.geturl() != url:
@@ -863,7 +871,7 @@ def rad_archive(data, date=None, today=None, now=None):
                     rec[key] = v if re.fullmatch(r'[\x20-\x7e]{1,200}', v) else ''
                 declared = r.headers.get('Content-Length') or ''
                 rec['size'] = int(declared) if declared.isascii() and declared.isdigit() and len(declared) <= 13 else None      # the size the host DECLARES (a number, nothing of the text): kept for a refusal too, so that a bound is chosen on a measure, not a guess
-                body = _body(r, RAD_BYTES, DOC_WALL)
+                body = _body(r, cap, DOC_WALL)
         except urllib.error.HTTPError as e:
             if e.code == 304 and prior:
                 rec.update(status=304, sha256=prior['sha256'], lm=prior['lm'], etag=prior['etag'])      # la copie posée est bonne
@@ -877,7 +885,7 @@ def rad_archive(data, date=None, today=None, now=None):
             rec['out'] = 'too-large'
         except TooSlow:
             rec['out'] = 'too-slow'
-        except (OSError, ValueError):
+        except (OSError, ValueError, ImportError):      # ImportError: the reader cannot be loaded, so the bound is not known: nothing was asked, the take is retried later like a network failure
             rec.update(out='network', status=None)
         if rec['out'] == 'ok' and body is not None:
             if not body or not body.startswith(b'PK\x03\x04'):

@@ -1517,3 +1517,36 @@ def k3381(c):
           'bool': read({'size': True}), 'float': read({'size': 4.5}), 'huge': read({'size': 10 ** 13 + 1})},
          {'absent': None, 'none': None, 'whole': 40 * 1024 * 1024, 'zero': 0, 'negative': 'ignored', 'text': 'ignored', 'bool': 'ignored', 'float': 'ignored', 'huge': 'ignored'},
          'a record of the memory is untrusted: a whole size (or none, or an old record without it) is read; a negative, text, boolean, float or enormous size makes the record ignored', what='size read')
+
+
+@case('K3401', 'RAD, ONE bound for the archive (the ergonomist, 29 Dec 2026): the take reads the bound of the READER (`rad_archive_book.MAX_ARCHIVE`, 64 MiB) when it needs it and holds none of its own (it held 32 MiB: an archive that the reader would accept could be refused by the take, and a second real request fall on `too-large` again for nothing): '
+      'a size declared between 32 and 64 MiB is no longer refused, one beyond the bound of the reader is, with its size kept, and a bound of the reader that changes is followed at once; no constant `RAD_BYTES` and no second literal in tools/aero_fetch.py',
+      'K', static=True, tags=('launcher',),
+      rule="the ergonomist (29 Dec 2026): « UNE constante, celle du lecteur (64 Mio, déjà relue), que la prise lit au lieu de tenir la sienne ; pas une valeur de plus »")
+def k3401(c):
+    import importlib
+    AF = _tools()
+    B = importlib.import_module('rad_archive_book')
+    CUR = AF.RAD_URLS[0]
+    MiB = 1024 * 1024
+    seen = {}
+    c.ok(AF._rad_cap() == B.MAX_ARCHIVE and not hasattr(AF, 'RAD_BYTES'), (AF._rad_cap(), hasattr(AF, 'RAD_BYTES')), 'the bound of the take is the one of the reader, read at the use, and the module holds no constant of its own', what='one bound')
+    src = (ROOT / 'tools' / 'aero_fetch.py').read_text(encoding='utf-8')
+    c.ok('RAD_BYTES' not in src, src.count('RAD_BYTES'), 'no word RAD_BYTES is left in tools/aero_fetch.py (the old constant)', what='no old name')
+    with StandIn(AF) as net:
+        for what, declared in (('40 MiB', 40 * MiB), ('64 MiB', 64 * MiB), ('65 MiB', 65 * MiB)):
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                net.script[CUR] = [('cond', ZIP, 'application/zip', {'Content-Length': str(declared)})]
+                r = AF.rad_archive(td, IN_CYCLE, today=TODAY, now=EPOCH)
+                seen[what] = (r['state'], r['reason'], r['size'])
+        real = B.MAX_ARCHIVE
+        try:
+            B.MAX_ARCHIVE = 1000
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                net.script[CUR] = [('cond', ZIP, 'application/zip', {'Content-Length': '2000'})]
+                r = AF.rad_archive(td, IN_CYCLE, today=TODAY, now=EPOCH)
+                seen['reader bound 1000'] = (r['state'], r['reason'], r['size'])
+        finally:
+            B.MAX_ARCHIVE = real
+    c.eq(seen, {'40 MiB': ('taken', None, 40 * MiB), '64 MiB': ('taken', None, 64 * MiB), '65 MiB': ('refused', 'too-large', 65 * MiB), 'reader bound 1000': ('refused', 'too-large', 2000)},
+         'a size declared up to the bound of the reader is not refused by the take, one over it is (its size kept), and when the bound of the reader changes the take follows', what='sizes')
