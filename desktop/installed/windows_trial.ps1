@@ -467,6 +467,12 @@ function Get-Lines {
   , $rows
 }
 
+function Test-KeepLink {
+  # the folder of what the suite keeps is itself a link (a junction, a symbolic link): read on the folder, not through it
+  $item = Get-Item -LiteralPath $script:keep -Force -ErrorAction SilentlyContinue
+  [bool]($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint))
+}
+
 function Get-Kept {
   # what the suite keeps in the account of the pilot, path by path: a folder, or the size, the time of the last
   # writing and the sha256 of a file (a file that cannot be read is known by its size and its time). Walked folder by
@@ -474,7 +480,9 @@ function Get-Kept {
   # the suite could leave there makes this script read elsewhere or turn in a circle
   $paths = @{}
   $queue = New-Object Collections.Queue
-  if (Test-Path -LiteralPath $script:keep) { $queue.Enqueue($script:keep) }
+  # the folder itself is a link: noted as one under the name '.', never entered
+  if (Test-KeepLink) { $paths['.'] = 'link' }
+  elseif (Test-Path -LiteralPath $script:keep) { $queue.Enqueue($script:keep) }
   while ($queue.Count) {
     foreach ($item in @(Get-ChildItem -LiteralPath $queue.Dequeue() -Force)) {
       $rel = $item.FullName.Substring($script:keep.Length + 1)
@@ -697,6 +705,8 @@ if ($Step -eq 'upgrade') {
   $before = Get-State $script:login 'state-older' $first
   if ($before -ne 5) { Fault "the older version is not installed for the pilot (the Windows Installer says $before): nothing is upgraded"; exit 1 }
   if (-not (Test-Path -LiteralPath $script:keep)) { Fault 'the older version never started: the account has no folder of state to keep'; exit 1 }
+  # the folder itself, before anything is read in it: a link there would make this script read elsewhere
+  if (Test-KeepLink) { Fault 'the folder of what the suite keeps is a link: nothing is read through it, nothing is upgraded'; exit 1 }
 
   Say 'A file of the pilot in what the suite keeps, written by him'
   if (-not (Set-Witness) -or -not (Test-Witness)) { Fault 'the pilot could not write his file in the folder of what the suite keeps: nothing is upgraded'; exit 1 }
