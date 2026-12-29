@@ -118,6 +118,19 @@ export const TX = {
     '{a} nach dem Abflug · {b} vor der Ankunft',
     '{a} tras la salida · {b} antes de la llegada'
   ],
+  // le relief de la route (R1 de PREFLIGHT_GAPS.md) : les mots de « Relief de la route (MORA … ft) » d'auto_limits.js
+  terrain: ['Relief de la route', 'Terrain along the route', 'Gelände der Route', 'Relieve de la ruta'],
+  moraVal: ['MORA {n} ft', 'MORA {n} ft', 'MORA {n} ft', 'MORA {n} ft'],
+  moraPart: ['lue en partie', 'read in part', 'teilweise gelesen',
+    'leída en parte'
+  ], // court : une moitié insécable doit tenir dans la cellule de 210 px à 1280
+  moraNone: ['MORA non lue', 'MORA not read', 'MORA nicht gelesen', 'MORA no leída'],
+  ptUnderTerrain: ['Niveau du vol sous le relief de la route : {fl} pour une MORA de {n} ft.',
+    'Flight level under the terrain along the route: {fl} for a MORA of {n} ft.',
+    'Flugfläche unter dem Gelände der Route: {fl} bei einer MORA von {n} ft.',
+    'Nivel de vuelo por debajo del relieve de la ruta: {fl} para una MORA de {n} ft.'
+  ],
+  srcMora: ['Carte : cases MORA', 'Map: MORA cells', 'Karte: MORA-Felder', 'Mapa: casillas MORA'],
   noProc: ['aucune procédure choisie', 'no procedure chosen', 'keine Verfahren gewählt', 'ningún procedimiento elegido'],
   // heures
   hours: ['Heures', 'Times', 'Zeiten', 'Horas'],
@@ -304,7 +317,7 @@ export function html(m, h) {
   out.push(section(h, 'wx', tt(TX.wx), wx.side, (wx.none ? `<p class="fu-brsay" data-brwxnone>${esc(wx.none)}</p>` : '') + wx.stations.map(s => `<div class="fu-brwx" data-brwx="${esc(s.id)}"><div><b>${esc(s.id)}</b> ${esc(s.role)}${s.cat ? ` · <span class="f-badge" data-kind="${esc(s.kind)}">${esc(s.cat)}</span>` : ''}${s.forText ? ` · ${esc(s.forText)}` : ''}</div>${s.lines.map(l => `<span class="fu-brraw" data-brraw="${esc(l.k)}"><b>${esc(l.label)}</b> ${esc(l.raw)}</span>`).join('')}${s.say ? `<span class="fu-brsay">${esc(s.say)}</span>` : ''}</div>`).join('') + (wx.enroute ?
     `<div class="fu-brwx" data-brwx="enroute"><div><b>${esc(tt(TX.enroute))}</b> ${esc(wx.enroute.head)}</div>${wx.enroute.lines.map(l => `<span class="fu-brsay">${esc(l)}</span>`).join('')}</div>` : ''), true));
   const rt = m.route;
-  out.push(section(h, 'route', tt(TX.route), rt.side, `<p style="margin:0"><code>${esc(rt.text)}</code></p><dl class="fu-brkv">${rt.rows.map(r => r.html ? `<dt>${esc(r.k)}</dt><dd>${r.html}</dd>` : kv(h, r.k, r.v)).join('')}</dl>`));
+  out.push(section(h, 'route', tt(TX.route), rt.side, `<p style="margin:0"><code>${esc(rt.text)}</code></p><dl class="fu-brkv">${rt.rows.map(r => r.html ? `<dt>${esc(r.k)}</dt><dd>${r.html}</dd>` : r.halves ? `<dt class="fu-brhalfk">${esc(r.k)}</dt><dd class="fu-brhalves"><span>${r.halves.map(x => `<span>${esc(x)}</span>`).join(' ')}</span></dd>` : kv(h, r.k, r.v)).join('')}</dl>`));
   if (m.hours) out.push(section(h, 'hours', tt(TX.hours), tt(TX.utc), `<dl class="fu-brkv">${m.hours.rows.map(r => r.halves ? `<dt class="fu-brhalfk">${esc(r.k)}</dt><dd class="fu-brhalves"><span>${r.halves.map(x => `<span>${esc(x)}</span>`).join(' ')}</span></dd>` : kv(h, r.k, r.v)).join('')}</dl>`));
   if (m.nav) {
     const n = m.nav;

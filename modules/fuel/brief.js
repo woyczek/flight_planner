@@ -7,6 +7,8 @@
 //   buildBrief(d, h) → le modèle du brief (voir plus bas) ; d : les données rassemblées, h : les aides de langue et d'unités.
 //   pointsOf(d, h) → les points d'attention : [{ level ('red' | 'amber'), text, source }], les rouges d'abord, dans l'ordre FERMÉ des règles ;
 //     vide : rien à signaler (le brief dit alors UNE phrase).
+//   d.terrain : { ft, cells, unknown } | null — la plus haute MORA de la route (auto_limits.js routeMoraFt), null tant qu'elle n'est pas lue ;
+//   routeOf(d, h) → la partie « Route » (exportée pour les cas) ;
 //   hoursOf(d, h) → la partie « Heures » : { rows: [{ k, v, halves? }] } (halves : les moitiés insécables d'une ligne du soleil) (le bloc, le décollage, l'atterrissage, le soleil aux deux bouts, le jour et la
 //     nuit du vol) ; null sans horloge.
 //   RULES → la liste fermée des règles, dans l'ordre ; chacune est une fonction PURE (d, h) → [point].
@@ -88,6 +90,9 @@ const RED = 'red',
   }),
   // un pourcentage ou des minutes sans zéro inutile (5, 7,5), comme la ligne du devis
   nTxt = (n, lang) => (Math.round((+n || 0) * 10) / 10).toLocaleString(lang || undefined);
+
+/** Des pieds en nombre de la langue (« 4 300 »). */
+const ftNum = (ft, h) => Math.round(+ft).toLocaleString(h.lang);
 
 /** « 800 ft » ou « aucun » : le plafond d'un groupe météo. */
 const ceilWords = (h, ft) => isNum(ft) ? h.tt(TX.ceilFt, {
@@ -255,9 +260,22 @@ const rulePast = d => d.pastDate ? [pt(AMBER, d.pastDate, '')] : [];
 /** ORANGE : aucune météo lue du tout (« Météo non lue »). */
 const ruleNoWx = (d, h) => (d.wx?.stations || []).some(s => s.st) ? [] : [pt(AMBER, h.tt(TX.ptNoWx), '')];
 
+/** ORANGE : le niveau du vol sous le relief de la route (d.terrain : la plus haute MORA des cases d'un degré traversées, lue de la base
+ *  locale). Dit, jamais refusé — la même règle que « Minimum : FL… » sous le champ Niveau (auto_limits.js floorLine) : un vol à vue dans une
+ *  vallée est le choix du pilote. Une MORA lue sur une partie de la route seulement compare ce qui est lu. */
+const ruleUnderTerrain = (d, h) => {
+  const t = d.terrain,
+    lv = +d.flight?.levelFt;
+  return t && t.ft > 0 && lv > 0 && lv < t.ft ? [pt(AMBER, h.tt(TX.ptUnderTerrain, {
+    fl: h.flTxt(lv),
+    n: ftNum(t.ft, h)
+  }), h.tt(TX.srcMora))] : [];
+};
+
 /** La liste fermée des règles, dans l'ordre : les rouges, puis les oranges. */
-export const RULES = [ruleFuelShort, ruleOverCap, ruleMass, ruleAltnRefused, ruleWxCategory, ruleRunwayWind, ruleRegistered, ruleWxOld,
-  rulePast, ruleNoWx
+export const RULES = [ruleFuelShort, ruleOverCap, ruleMass, ruleAltnRefused, ruleWxCategory, ruleRunwayWind, ruleUnderTerrain,
+  ruleRegistered,
+  ruleWxOld, rulePast, ruleNoWx
 ];
 
 /** Les points d'attention (voir l'en-tête) : chaque règle est lue ; une règle qui plante est écartée (jamais un brief qui ne s'ouvre pas). */
@@ -545,7 +563,7 @@ function enrouteOf(d, h) {
 }
 
 /** La route : le texte, la distance, la piste et la SID, la STAR et l'approche, l'ILS, TOC et TOD. */
-function routeOf(d, h) {
+export function routeOf(d, h) {
   const f = d.flight || {},
     q = d.q,
     dep = d.procs?.dep,
@@ -576,6 +594,21 @@ function routeOf(d, h) {
       b: h.distTxt(q.descent.nm)
     })
   });
+  // le relief de la route (d.terrain, lu une fois par route de la base locale) : la plus haute MORA des cases traversées ; lue sur une
+  // partie seulement, c'est dit ; lue nulle part, c'est dit aussi (jamais une ligne qui manque sans mot). Absente tant qu'elle n'est pas lue.
+  const T = d.terrain;
+  // En moitiés insécables sous son libellé, comme le soleil : à côté de lui, ce libellé long élargissait la colonne et serrait toutes les
+  // valeurs de « Route » (vu sur capture à 1280).
+  if (T && T.cells > 0) {
+    const halves = T.ft > 0 ? [h.tt(TX.moraVal, {
+      n: ftNum(T.ft, h)
+    }), T.unknown > 0 ? h.tt(TX.moraPart) : ''].filter(Boolean) : [h.tt(TX.moraNone)];
+    rows.push({
+      k: h.tt(TX.terrain),
+      v: halves.join(' · '),
+      halves
+    });
+  }
   return {
     side: isNum(f.distanceNm) && +f.distanceNm > 0 ? h.distTxt(+f.distanceNm) : '',
     text: f.text || [f.dep, f.arr].filter(Boolean).join(' '),

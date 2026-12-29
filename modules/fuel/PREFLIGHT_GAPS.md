@@ -175,7 +175,7 @@ alternates; `maxCrosswindKt`; `runwayType`.
 
 | Id | Parameter | Today |
 |----|-----------|-------|
-| R1 | Minimum altitudes per leg (MEA / MORA / MSA) IN the navigation plan, with the cold correction (W32), and a check of the planned level against them | PARTIAL: grid MORA on the map and as the floor of « Auto »; not in the rows |
+| R1 | Minimum altitudes per leg (MEA / MORA / MSA) IN the navigation plan, with the cold correction (W32), and a check of the planned level against them | PARTIAL: grid MORA on the map and as the floor of « Auto »; since 29 Dec 2026 the highest MORA of the route in the brief, with an amber point when the level is under it (SPEC 9.13); not per leg in the rows, no MEA / MSA, no cold correction |
 | R2 | FIR boundaries with estimated elapsed time (item 18 EET/), frequencies at each | ABSENT |
 | R3 | Airspace classes crossed and what each requires (clearance, radio, transponder, flight plan), RVSM as a rule, 8.33 kHz, PBN required by the route against the aircraft's | PARTIAL: the cut and the list at a point; equipment and PBN are constants in the FPL |
 | R4 | En-route alternates, take-off alternate, ETOPS / EDTO entry and exit points, equal-time point, point of no return | ABSENT |

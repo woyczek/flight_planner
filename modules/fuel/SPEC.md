@@ -1077,6 +1077,19 @@ Autonomie line: `autonomy.js` compares quantities and gives no duration »; the 
 - **A fuel carried that does not cover the flight** still says the truth: a duration shorter than the flight and an hour BEFORE the landing
   (F506: 1 h 08, until 17:08 for a landing at 17:38), never a negative holding, never an empty row. The red point « Sous le devis » does the rest.
 
+### 9.13 Terrain along the route (gap R1; 29 Dec 2026, cases F509, F510)
+
+- **Need.** The brief said nothing of the terrain: the grid MORA was on the map and was the floor of « Auto » only.
+- **Rule.** The highest MORA of the one-degree cells the route crosses — `routeMoraFt` of `auto_limits.js`, the SAME reading as the floor of
+  « Auto », never a second one — read ONCE per route from the local base (`aerodb.mora`, no network) by `brief_ctl.js`; the open brief
+  redraws when it arrives. A row of « Route », « Relief de la route »: « MORA 8 350 ft »; some cells unknown to the base: a second half
+  « lue en partie »; no cell known: « MORA non lue » (never a row silently missing); not read yet: no row. The row is cut like the sun
+  rows (label above, unbreakable halves): beside its long label it widened the label column and squeezed every value of « Route » at 1280.
+- **Attention point (amber).** A flight level under that MORA: « Niveau du vol sous le relief de la route : FL055 pour une MORA de
+  8 350 ft. », source « Carte : cases MORA ». Said, never refused — the rule of « Minimum : FL… » under the Level field. A MORA read in
+  part compares what is read.
+- **Not done.** Minimum altitudes PER LEG in the navigation plan, MEA / MSA, the cold correction (W32): still open in R1.
+
 ## 10. Aerodrome weather (`modules/fuel/weather.js`)
 
 - **Source**: the frame's weather layer, `ctx.weather.metar(ids)` and `ctx.weather.taf(ids)` (frame INTEGRATION § 14), which keeps

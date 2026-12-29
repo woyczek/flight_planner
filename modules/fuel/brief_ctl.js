@@ -16,6 +16,9 @@ import {
 } from '../../frame/lib/clipboard.js';
 import * as DL from './daylight.js';
 import {
+  routeMoraFt
+} from './auto_limits.js'; // le relief de la route : la même lecture que le plancher d'« Auto »
+import {
   endurance
 } from './endurance.js'; // l'autonomie : le temps du vol, puis l'attente possible avec ce qui reste // le jour et la nuit du vol : calculés, aucune source
 import * as WIND from '../../frame/lib/wind.js'; // la composante du vent sur la route : la règle du cadre, celle de la Carte
@@ -58,6 +61,29 @@ export function createBriefCtl(api) {
       },
       flight: DL.flightLight(pts, t0, t1)
     };
+  }
+
+  /** Le relief de la route (auto_limits.js routeMoraFt : la plus haute MORA des cases d'un degré traversées, de la base locale, aucun
+   *  réseau), lu UNE fois par route ; null tant qu'il n'est pas lu, puis le brief ouvert se redessine. */
+  const terrain = {
+    key: null,
+    v: null
+  };
+
+  function terrainOf(r) {
+    const pts = (Array.isArray(r.points) ? r.points : []).filter(p => Number.isFinite(+p?.lat) && Number.isFinite(+p?.lon)),
+      k = pts.map(p => `${(+p.lat).toFixed(3)},${(+p.lon).toFixed(3)}`).join(';');
+    if (k !== terrain.key) {
+      terrain.key = k;
+      terrain.v = null;
+      const db = S()?.ctx?.aerodb;
+      if (pts.length >= 2 && db?.mora) routeMoraFt(pts, (lat, lon) => db.mora(lat, lon)).then(v => {
+        if (terrain.key !== k) return;
+        terrain.v = v;
+        if (S()?.brief) draw();
+      }, e => console.warn('fuel: the terrain of the route could not be read', e));
+    }
+    return terrain.v;
   }
 
   /** Ce que le brief lit, rassemblé depuis l'écran (voir brief.js pour la forme) ; une valeur inconnue est null. */
@@ -140,6 +166,7 @@ export function createBriefCtl(api) {
         q,
         carried: carriedOf(s.loadView?.v, sheet?.unit || 'kg')
       }),
+      terrain: terrainOf(r),
       aids: s.aidsRoute?.(r.points) || null,
       pastDate: api.pastDateText()
     };
