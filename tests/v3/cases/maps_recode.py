@@ -26097,6 +26097,314 @@ def k3019(c):
     c.check_errors()
 
 
+# ---------------------------------------------------------------- the SIGMET of the flight in the plan view of the Map (modules/maps/sigmet_coupe.js, K3310-K3316)
+# The ergonomist (29 Dec 2026), the mockup validated: the Map draws only what Fuel's classify judges, 'on' and 'near', with the signs of the cuts (crossed:
+# hatched with a solid red border; near: dotted, a light tint) and ONE light hatching for every SIGMET of the Map; no label on a zone, no legend; under the
+# route (the slot of the pelican sites). A tap in a zone opens what the Map shows as usual (the list of the point's airspaces, else the bubble), the SIGMET
+# its first entry with the words of the cuts' bubble; that bubble sits in the half of the map opposite the tap, under the row of the grid labels; within
+# 12 px of the route the tap places the cursor; a SIGMET counts as an entry for « one entry opens its card ». Hover: nothing, as for an airspace. The line
+# « SIGMET » heads « Selon le vol », present only when read, ticked by default. Read only from what the frame kept (cacheOnly), never asked.
+# The invented flight LFXC (46.40 N 0.70 W) -> LFXD (45.60 N 0.40 E) at 8,000 ft and four invented SIGMETs of the FIR ZZZF, valid for the whole flight:
+# ON (severe turbulence 5,000-12,000 ft, a pentagon across the route around 46.07 N 0.25 W: crossed at level and hour), NEAR (moderate icing 10,000-18,000 ft
+# across the route near LFXD: 2,000 ft above the flight), OFF (thunderstorms 20,000-30,000 ft on the route near LFXC: far above) and AWAY (thunderstorms
+# 3,000-15,000 ft, 0.5 deg north of the route: never on it).
+_SP_ZONES = {'ON': [(46.25, -0.45), (46.30, -0.15), (46.05, -0.02), (45.86, -0.12), (45.92, -0.40)],
+             'NEAR': [(45.92, 0.08), (45.95, 0.30), (45.70, 0.34), (45.56, 0.22), (45.62, 0.06)],
+             'OFF': [(46.58, -0.78), (46.62, -0.50), (46.36, -0.46), (46.30, -0.72)],
+             'AWAY': [(46.95, 0.10), (47.00, 0.45), (46.75, 0.50), (46.70, 0.15)]}
+# One invented airspace over the south-west part of the crossed SIGMET, off the route (K3314, K3316): a TMA class D from 2,000 ft AMSL to FL065.
+_SP_TMA = {'type': 'TMA', 'cls': 'D', 'name': 'TMA ESSAI 1', 'lower': '2000 ft AMSL', 'upper': 'FL065',
+           'rings': [[[45.88, -0.45], [45.88, -0.25], [46.02, -0.25], [46.02, -0.45], [45.88, -0.45]]]}
+
+
+def _sp_docs(c, fir='ZZZF ESSAI', qualifier='SEV'):
+    """The flight planned in 1 h and the frame's kept international SIGMETs (read 10 min ago): ON, NEAR, OFF, AWAY (`fir`, `qualifier`: the FIR name and the
+    qualifier of ON, a third party's text), read by the frame's own reader (frame/lib/sigmet.js)."""
+    docs = fdocs(_sig_flight(now() + datetime.timedelta(hours=1)))
+    t0, H = int(now().timestamp()), 3600
+    mk = lambda sid, hz, q, base, top, name: {'icaoId': 'ZZZF', 'firId': 'ZZZF', 'firName': name, 'seriesId': sid, 'hazard': hz, 'qualifier': q,
+                                              'validTimeFrom': t0 - H, 'validTimeTo': t0 + 5 * H, 'base': base, 'top': top,
+                                              'coords': [{'lat': a, 'lon': o} for a, o in _SP_ZONES[sid]], 'rawSigmet': f'WSZZ31 ZZZF {sid}'}
+    raw = [mk('ON', 'TURB', qualifier, 5000, 12000, fir), mk('NEAR', 'ICE', 'MOD', 10000, 18000, 'ZZZF ESSAI'), mk('OFF', 'TS', 'FRQ', 20000, 30000, 'ZZZF ESSAI'),
+           mk('AWAY', 'TS', 'EMBD', 3000, 15000, 'ZZZF ESSAI')]
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    items = c.js("async (raw) => (await import('/frame/lib/sigmet.js?v=0')).readIsigmets(raw)", raw)
+    return docs + [[_SIG_RESERVE, {'at': t0 * 1000 - 600000, 'source': 'aviationweather.gov', 'data': items}, 'cache']]
+
+
+def _sp_open(c, reserve=True, airspaces=(), **kw):
+    """Opens the Map on the flight (the SIGMETs kept or, `reserve` False, nothing kept: the first open of a case), waits for its profile and the SIGMET state of the cuts, then for
+    the drawing; returns the list of SIGMET requests seen from the start."""
+    seen = _sig_requests(c)
+    docs = _sp_docs(c, **kw) if reserve else fdocs(_sig_flight(now() + datetime.timedelta(hours=1)))
+    c.open('maps', docs=docs, flight=False, wait=False, aero_extra=_NF_AERO, airspaces=list(airspaces))
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.prof?.plan && !!window.__mp.S.geo", timeout=20000, what='the profile')
+    c.until("() => (document.querySelector('.mp-pc')?.dataset.sigmet || '') !== '' || !!document.querySelector('.mp-notes [data-sigstate]')", timeout=10000,
+            what='the SIGMET of the cuts: bands, or a line under them')
+    c.wait(1500)
+    return seen
+
+
+# What the Map draws of the SIGMETs: the series and class of each zone drawn, and the pixels of the overlay canvas (transparent where nothing is drawn: each
+# pixel laid on white) in a box of 10 x 10 px inside each zone, away from its border and from the route: the share of reddish pixels and the strongest
+# redness (red minus green, 0-255).
+_SP_DRAWN = """() => { const S = window.__mp.S, cv = S.canvas, k = cv.width / cv.clientWidth, g = cv.getContext('2d'), out = {};
+  const c0 = { ON: [46.20, -0.25], NEAR: [45.86, 0.25], OFF: [46.46, -0.62], AWAY: [46.85, 0.30] };
+  for (const [id, [a, o]] of Object.entries(c0)) { const q = S.toC(a, o), d = g.getImageData(Math.round((q.x - cv.offsetLeft - 5) * k), Math.round((q.y - cv.offsetTop - 5) * k),
+      Math.round(10 * k), Math.round(10 * k)).data; let red = 0, n = 0, max = 0;
+    for (let i = 0; i < d.length; i += 4) { n++; const a = d[i + 3] / 255, w = v => v * a + 255 * (1 - a), r = w(d[i]) - w(d[i + 1]);
+      if (r > 4 && w(d[i]) - w(d[i + 2]) > 4) red++; max = Math.max(max, Math.round(r)) }
+    out[id] = { red: Math.round(100 * red / n), max } }
+  return { drawn: (S.sigHits || []).map(it => `${it.s.series}:${it.cls}`), px: out } }"""
+
+
+def _sp_xy(c, lat, lon):
+    """The page position of (lat, lon) on the map."""
+    return c.js("([a, o]) => { const S = window.__mp.S, q = S.toC(a, o), r = S.box.getBoundingClientRect(); return [r.left + q.x, r.top + q.y] }", [lat, lon])
+
+
+def _sp_tap(c, lat=None, lon=None, xy=None):
+    """A tap on the map at (lat, lon), or at the page position `xy`; the tips and the list of the point closed before."""
+    c.js("async () => { (await import('/modules/maps/lv.js')).closeLv(); (await import('/modules/maps/tips.js')).hideTips(); return true }")
+    c.wait(300)
+    x, y = xy or _sp_xy(c, lat, lon)
+    c.page.mouse.click(x, y)
+    c.wait(800)
+    return [x, y]
+
+
+# The bubble of the map: its text (spaces made one), its box in the page, and whether it holds an element (an image, a script) rather than text only.
+_SP_TIP = """() => { const t = window.__mp.S.tipEl, r = t.getBoundingClientRect(), b = window.__mp.S.box.getBoundingClientRect();
+  return t.hidden ? null : { text: [...t.children].map(e => e.textContent).join(' ').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), box: [r.left, r.top, r.right, r.bottom], map: [b.left, b.top, b.right, b.bottom],
+    tags: [...t.querySelectorAll('*')].map(e => e.tagName.toLowerCase()).filter(n => n !== 'div' && n !== 'b') } }"""
+# The labels of the canvas's grid in one full drawing (the longitudes in the row at the top, the latitudes in the column at the left), read by wrapping
+# fillText on the overlay canvas only: their text and their box in the page (10 px high, as wide as the canvas measures the text, from their anchor).
+_SP_GRID = """async () => { const S = window.__mp.S, cv = S.canvas, P = CanvasRenderingContext2D.prototype, o = P.fillText, got = [];
+  P.fillText = function (t, x, y, ...a) { if (this.canvas === cv && /^\\d{2,3}°\\d\\d.[NSEW]$/.test(String(t))) { const m = this.getTransform(), k = cv.width / cv.clientWidth,
+      r = cv.getBoundingClientRect(), X = r.left + (m.a * x + m.c * y + m.e) / k, Y = r.top + (m.b * x + m.d * y + m.f) / k, w = this.measureText(String(t)).width * m.a / k,
+      x0 = this.textAlign === 'center' ? X - w / 2 : this.textAlign === 'right' ? X - w : X; got.push([String(t), x0, Y - 5, x0 + w, Y + 5]) }
+    return o.call(this, t, x, y, ...a) };
+  try { (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))) }
+  finally { P.fillText = o }
+  return got }"""
+# A point at `d` px from the route's line on the screen, across it from the crossing of ON (46.07 N 0.25 W), towards the north-east (`side` 1) or the
+# south-west (-1), and its position: [x, y, lat, lon] (page px).
+_SP_OFF_ROUTE = """async ([d, side]) => { const S = window.__mp.S, T = await import('/modules/maps/tips.js'), r = S.box.getBoundingClientRect(),
+  a = S.toC(46.40, -0.70), b = S.toC(45.60, 0.40), m = S.toC(46.07, -0.25), L = Math.hypot(b.x - a.x, b.y - a.y), nx = (b.y - a.y) / L, ny = -(b.x - a.x) / L,
+  s = side * (ny < 0 ? 1 : -1), x = m.x + s * nx * d, y = m.y + s * ny * d, ll = T.llAt(x, y);
+  return [r.left + x, r.top + y, ll.lat, ll.lon] }"""
+
+
+@case('K3310', 'The SIGMET on the plan view of the Map: exactly the two that Fuel\'s classify judges on the route are drawn — ON crossed (light hatching, solid '
+      'border), NEAR near (a light tint, no hatching) — and not OFF (far above) nor AWAY (off the route); no label on a zone', 'D',
+      tags=('maps', 'weather'), designs=('standard',), night=False, screens=True, langs4=False,
+      rule='The ergonomist (29 Dec 2026), the mockup validated: the Map shows only what classify judges, \'on\' and \'near\', nothing else, with the signs of '
+      'the cuts; ONE hatching on the Map, the light one (1.5 px at 15 %), for every SIGMET small or large; the solid red border says « traversé »; no hazard label '
+      'on the zones, no legend. Red before: no zone drawn')
+def k3310(c):
+    _sp_open(c)
+    m = c.js(_SP_DRAWN)
+    texts = c.js(_TEXTS_ONCE)
+    c.eq(sorted(m['drawn']), ['NEAR:near', 'ON:on'], 'two zones drawn: ON (crossed at 8,000 ft at its hour) and NEAR (2,000 ft above the flight); OFF (12,000 ft '
+         'above) and AWAY (off the route) not drawn', what='drawn')
+    px = m['px']
+    c.eq({'ON hatched': px['ON']['red'] >= 20 and 15 <= px['ON']['max'] <= 60, 'NEAR tinted, not hatched': px['NEAR']['max'] < 15,
+          'OFF nothing': px['OFF']['red'] == 0, 'AWAY nothing': px['AWAY']['red'] == 0},
+         {'ON hatched': True, 'NEAR tinted, not hatched': True, 'OFF nothing': True, 'AWAY nothing': True},
+         'inside ON a light hatching (a fifth of its pixels reddish at least, the strongest redness between 15 and 60: the lines of 1.5 px at 15 %, never the '
+         'cuts\' 3 px at 30 %); inside NEAR a light tint only (redness under 15); nothing red inside OFF and AWAY', what=f'pixels {px}')
+    c.eq([t for t in texts if re.search(r'Turbulence|Givrage|Orages|SIGMET', t)], [], 'no word of a SIGMET written on the map (no label, no legend)',
+         what='no label')
+    c.shot(f'K3310_plan_{c.width}.png')
+    c.check_errors()
+
+
+@case('K3311', 'The SIGMET zones of the Map are drawn from what the frame kept: opening the Map, panning it and changing the date of the flight make no SIGMET '
+      'request, and the two zones are drawn after each', 'D', tags=('maps', 'weather'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The ergonomist (29 Dec 2026): no SIGMET request; the plan view draws from ctx.weather.sigmet({ cacheOnly: true }), what the cuts already read (K3018\'s '
+      'rule); a pan never reads. Red before: no zone drawn')
+def k3311(c):
+    seen = _sp_open(c)
+    drawn = lambda: sorted(c.js(_SP_DRAWN)['drawn'])
+    c.eq([drawn(), seen], [['NEAR:near', 'ON:on'], []], 'opened: the two zones drawn, no SIGMET request', what='open')
+    x, y = _sp_xy(c, 46.0, -0.1)
+    c.page.mouse.move(x, y)
+    c.page.mouse.down()
+    for i in range(1, 11):
+        c.page.mouse.move(x + 6 * i, y + 4 * i)
+    c.page.mouse.up()
+    c.wait(1500)
+    c.eq([drawn(), seen], [['NEAR:near', 'ON:on'], []], 'panned by 60 x 40 px: the two zones drawn, no SIGMET request', what='pan')
+    f = _sig_flight(now() + datetime.timedelta(hours=2))
+    c.js("""async (f) => { const S = window.__mp.S; f.updated_at = new Date(Date.now() + 1000).toISOString(); await S.ctx.data.put('pilot/ABC/current_flight.json', f); return true }""", f)
+    c.until("(n) => window.__mp.S.route.flight?.planned_at === n", f['planned_at'], timeout=8000, what='the flight dated +2 h read by the Map')
+    c.wait(2000)
+    c.eq([drawn(), seen], [['NEAR:near', 'ON:on'], []], 'the date changed to +2 h (still within the validity): the two zones drawn again, no SIGMET request',
+         what='date')
+    c.check_errors()
+
+
+# The line « SIGMET » of the layers panel: shown, its place in « Selon le vol » (its index among the lines of the group that are shown), its name and box.
+_SP_LAYER = """() => { const g = document.querySelector('.mp-layer-mission'), l = g?.querySelector('[data-lm="sigmet"]'), shown = g ? [...g.querySelectorAll('[data-lm]')].filter(x => !x.hidden) : [];
+  return { group: !!g && !g.hidden, line: !!l && !l.hidden, first: shown[0]?.dataset.lm || '', name: l ? l.textContent.trim() : '', ticked: !!l?.querySelector('input')?.checked } }"""
+
+
+@case('K3312', 'The line « SIGMET » of the layers panel: absent when nothing is read, at the head of « Selon le vol » and ticked when the SIGMETs are read; '
+      'unticked, the zones go from the map; ticked again, they come back', 'D', tags=('maps', 'weather'), designs=('standard',), night=False, screens=True, langs4=False,
+      rule='The ergonomist (29 Dec 2026): the line « SIGMET » at the head of « Selon le vol », present only when read, ticked by default; its name is Fuel\'s word '
+      '(sigmet_route.js TX.title), never copied. Red before: no such line')
+def k3312(c):
+    _sp_open(c, reserve=False)
+    c.tap('[data-mp="layers"]')
+    c.wait(700)
+    c.eq(c.js(_SP_LAYER)['line'], False, 'nothing read (« pas encore lus »): no line « SIGMET » in the panel', what='unread')
+    _sp_open(c)
+    c.tap('[data-mp="layers"]')
+    c.wait(700)
+    got = c.js(_SP_LAYER)
+    c.eq(got, {'group': True, 'line': True, 'first': 'sigmet', 'name': 'SIGMET', 'ticked': True},
+         'read: the group « Selon le vol » shown, its first line « SIGMET », ticked', what='read')
+    c.shot(f'K3312_layers_{c.width}.png')
+    c.tap('[data-lm="sigmet"] input')
+    c.wait(1200)
+    m = c.js(_SP_DRAWN)
+    c.eq([m['drawn'], m['px']['ON']['red'], m['px']['NEAR']['max'] < 15], [[], 0, True], 'unticked: no zone drawn, nothing red inside ON', what='unticked')
+    c.tap('[data-lm="sigmet"] input')
+    c.wait(1200)
+    c.eq(sorted(c.js(_SP_DRAWN)['drawn']), ['NEAR:near', 'ON:on'], 'ticked again: the two zones back', what='ticked again')
+    c.check_errors()
+
+
+@case('K3313', 'A tap in the crossed SIGMET: within 12 px of the route it places the cursor (the cursor first); at 22 px it opens the bubble whose first entry '
+      'is the SIGMET, with the words of the cuts\' bubble; a mouse over the zone opens nothing', 'D', tags=('maps', 'weather'), designs=('standard',), night=False,
+      screens=True, langs4=False,
+      rule='The ergonomist (29 Dec 2026): the 12 px route rule (the cursor first); elsewhere in a zone, the usual display of what is under the point, the SIGMET '
+      'first (head, line, verdict: Fuel\'s onSayOf); hover nothing, as for the inside of an airspace. Red before: at 22 px the cursor was placed (the route\'s 32 px)')
+def k3313(c):
+    _sp_open(c)
+    x, y, *_ = c.js(_SP_OFF_ROUTE, [6, 1])
+    _sp_tap(c, xy=[x, y])
+    near = [c.js("() => window.__mp.S.mapEl.dataset.cursorNm || ''") != '', c.js(_SP_TIP)]
+    c.eq([near[0], near[1] is None], [True, True], 'at 6 px from the route: the cursor placed on the route, no bubble', what='6 px')
+    c.js("async () => { (await import('/modules/maps/profile_view.js')).setCursor(null); return true }")
+    x, y, *_ = c.js(_SP_OFF_ROUTE, [22, 1])
+    _sp_tap(c, xy=[x, y])
+    cur, tip = c.js("() => window.__mp.S.mapEl.dataset.cursorNm || ''"), c.js(_SP_TIP)
+    c.eq(cur, '', 'at 22 px: the cursor not placed', what='22 px cursor')
+    text = (tip or {}).get('text', '')
+    c.ok(text.startswith('SIGMET · Turbulence forte · 5 000 ft–12 000 ft ZZZF ESSAI · valable') and 'Sur votre route, à votre niveau et à votre heure.' in text, tip,
+         'at 22 px: the bubble, its first entry the SIGMET « SIGMET · Turbulence forte · 5 000 ft–12 000 ft », then « ZZZF ESSAI · valable … », then the verdict '
+         '« Sur votre route, à votre niveau et à votre heure. »', what='22 px bubble')
+    c.shot(f'K3313_tap_{c.width}.png')
+    c.js("async () => { (await import('/modules/maps/tips.js')).hideTips(); return true }")
+    x, y = _sp_xy(c, 46.10, -0.20)
+    c.page.mouse.move(x - 4, y)
+    c.page.mouse.move(x, y)
+    c.wait(700)
+    c.eq(c.js(_SP_TIP), None, 'a mouse over the inside of the zone: no bubble (as over the inside of an airspace)', what='hover')
+    c.check_errors()
+
+
+# The list of the point in the sheet: its title, its entries (the swatch of a SIGMET or the number of an airspace, then the name), whether a card is open,
+# and the columns of the levels chart, left to right (a SIGMET's class and hatching, or an airspace's number).
+_SP_LV = """() => { const b = document.querySelector('.mp-dbody'), svg = b?.querySelector('svg.mp-lv'), x = e => e.getBBox().x;
+  const cols = svg ? [...svg.querySelectorAll('g[data-sigcls], rect.mp-lv-col')].map(e => e.matches('g') ? [x(e.querySelector('rect')), `SIGMET ${e.dataset.sigcls}${e.querySelector('rect[fill^="url("]') ? ' hatched' : ''}`]
+    : [x(e), `airspace ${+e.dataset.i + 1}`]).sort((a, c) => a[0] - c[0]).map(v => v[1]) : null;
+  const nums = svg ? [...svg.querySelectorAll('text[font-weight="700"]')].map(t => t.textContent) : [];
+  return { title: window.__mp.S.dtitle || '',
+    entries: b ? [...b.querySelectorAll('.mp-lv-list li')].map(l => (l.classList.contains('mp-lv-sig') ? `[${l.dataset.sigcls}] ` : '') + l.querySelector('.mp-lv-name')?.textContent) : [],
+    card: !!b?.querySelector('.mp-sp-card:not([hidden])'), cols, nums } }"""
+
+
+@case('K3314', 'One airspace and one SIGMET under a tapped point open the LIST (the SIGMET is an entry), never the airspace\'s card alone: the SIGMET first with '
+      'its hatched square, then the airspace numbered 1; in the levels chart the SIGMET is the first column, hatched, without a number; the title counts the '
+      'airspaces only', 'D', tags=('maps', 'sheet', 'weather'), designs=('standard',), night=False, screens=True, langs4=False,
+      rule='The ergonomist (29 Dec 2026): « n espaces sur ce point », the SIGMET first with its hatched square; the SIGMET also a column of the levels chart, the '
+      'first, hatched, no number; the title still counts only the airspaces; the SIGMET counts for « one entry opens its card, several the list » — a SIGMET is '
+      'never out of view under an airspace card. Red before: on a phone the card of the TMA alone, no SIGMET')
+def k3314(c):
+    _sp_open(c, airspaces=[_SP_TMA])
+    _sp_tap(c, 45.95, -0.33)
+    c.until("() => !!document.querySelector('.mp-dbody .mp-lv-list')", timeout=6000, what='the list of the point')
+    got = c.js(_SP_LV)
+    c.eq({k: got[k] for k in ('entries', 'card', 'cols', 'nums')},
+         {'entries': ['[on] SIGMET · Turbulence forte · 5 000 ft–12 000 ft', 'TMA ESSAI 1'], 'card': False, 'cols': ['SIGMET on hatched', 'airspace 1'], 'nums': ['1']},
+         'the list: the SIGMET first (its square, its head), then « TMA ESSAI 1 »; no card open; the chart: the SIGMET\'s hatched column first, then the TMA\'s '
+         'column; one number only, the TMA\'s « 1 »', what='list')
+    c.eq(got['title'], '1 espace sur ce point', 'the title counts the airspaces only: « 1 espace sur ce point »', what='title')
+    say = c.js("() => document.querySelector('.mp-lv-sig .mp-lv-say')?.textContent || ''")
+    c.eq(say, 'Sur votre route, à votre niveau et à votre heure.', 'the SIGMET entry says its verdict', what='verdict')
+    if c.width < 1000:
+        c.drag('.mp-grip', -260)
+        c.wait(800)
+    c.shot(f'K3314_list_{c.width}.png')
+    c.check_errors()
+
+
+@case('K3315', 'The bubble of a SIGMET tapped on the map covers neither the tapped point nor the grid labels: it sits in the half of the map opposite the tap, '
+      'under the row of the longitude labels when it is at the top, right of the column of the latitudes, left of the buttons', 'D', tags=('maps', 'weather'), designs=('standard',), night=False,
+      screens=True, langs4=False,
+      rule='The ergonomist (29 Dec 2026): the « opposite half » rule as an option of the same bubble (followTip), BELOW the row of the grid labels, never on it '
+      '(« 001°00\'W » showed through its first line) — nor on the column of the latitudes; the full usable width on a phone. Red before: the bubble 12 px from '
+      'the finger, no SIGMET in it')
+def k3315(c):
+    _sp_open(c)
+    grid = c.js(_SP_GRID)
+    out, halves = {}, []
+    # three taps away from the route: 22 px north-east and south-west of the crossing of ON, and inside NEAR 0.15 deg north of the route
+    for name, xy, head in (('ON north-east', c.js(_SP_OFF_ROUTE, [22, 1])[:2], 'SIGMET · Turbulence forte'),
+                           ('ON south-west', c.js(_SP_OFF_ROUTE, [22, -1])[:2], 'SIGMET · Turbulence forte'),
+                           ('NEAR', _sp_xy(c, 45.86, 0.25), 'SIGMET · Givrage modéré')):
+        x, y = _sp_tap(c, xy=xy)
+        t = c.js(_SP_TIP)
+        if not t:
+            out[name] = 'no bubble'
+            continue
+        (l, tp, r, b), (ml, mt, mr, mb) = t['box'], t['map']
+        low = y > (mt + mb) / 2
+        halves.append('top' if low else 'bottom')
+        out[name] = {'SIGMET first': t['text'].startswith(head),
+                     'point free': not (l - 12 <= x <= r + 12 and tp - 12 <= y <= b + 12),
+                     'opposite half': b <= (mt + mb) / 2 if low else tp >= (mt + mb) / 2,
+                     'no grid label under it': [g[0] for g in grid if g[1] < r and g[3] > l and g[2] < b and g[4] > tp],
+                     'wide on a phone': (r - l) >= (mr - ml) * .7 if c.width < 1000 else True}
+        c.shot(f'K3315_{name.split()[0]}{"_" + name.split()[1] if " " in name else ""}_{c.width}.png')
+    want = {'SIGMET first': True, 'point free': True, 'opposite half': True, 'no grid label under it': [], 'wide on a phone': True}
+    c.eq(out, {'ON north-east': want, 'ON south-west': want, 'NEAR': want}, 'for each tap: its SIGMET first, the bubble clear of the tapped point (12 px), in '
+         'the half opposite the tap, over no label of the grid (neither the longitudes of the top row nor the latitudes of the left column), at least 70 % of '
+         'the map\'s width on a phone', what=f'bubble, halves {halves}')
+    c.ok(any(g[0].endswith(('E', 'W')) for g in grid) and any(g[0].endswith(('N', 'S')) for g in grid) and 'top' in halves, [grid, halves],
+         'the map writes its longitude and latitude labels, and at least one bubble sits at the top (where the longitude row is)', what='labels seen')
+    c.check_errors()
+
+
+@case('K3316', 'A SIGMET\'s text comes from a third party: an invented SIGMET whose FIR name and qualifier hold « <img src=x onerror=…> » is written as TEXT in the '
+      'bubble of the map and in the list of the point — no element made, no script run', 'D', tags=('maps', 'weather', 'security'), designs=('standard',), night=False,
+      screens=False, langs4=False,
+      rule='The ergonomist (29 Dec 2026): a SIGMET\'s words go through esc / textContent, never into the markup. Red before: no SIGMET in the bubble nor the list')
+def k3316(c):
+    bad = '<img src=x onerror="window.__sigx=1">'
+    _sp_open(c, airspaces=[_SP_TMA], fir=f'FIR {bad}', qualifier='<img src=y onerror=window.__sigq=1>')
+    x, y, *_ = c.js(_SP_OFF_ROUTE, [22, 1])
+    _sp_tap(c, xy=[x, y])
+    tip = c.js(_SP_TIP) or {}
+    _sp_tap(c, 45.95, -0.33)
+    c.until("() => !!document.querySelector('.mp-dbody .mp-lv-list')", timeout=6000, what='the list of the point')
+    lv = c.js("""() => { const l = document.querySelector('.mp-lv-sig'), s = document.querySelector('svg.mp-lv g[data-sigcls]');
+      return { text: l ? l.textContent : '', imgs: document.querySelectorAll('.mp-dbody img, .mp-tip img').length, col: s ? s.querySelectorAll('*').length : 0,
+        title: s?.querySelector('title')?.textContent || '' } }""")
+    c.wait(500)
+    ran = c.js("() => [window.__sigx || 0, window.__sigq || 0]")
+    c.eq({'bubble text': bad in tip.get('text', '') and '(<img src=y onerror=window.__sigq=1>)' in tip.get('text', ''), 'bubble elements': tip.get('tags'),
+          'list text': bad in lv['text'], 'images': lv['imgs'], 'column title': '<img src=y' in lv['title'], 'scripts run': ran},
+         {'bubble text': True, 'bubble elements': [], 'list text': True, 'images': 0, 'column title': True, 'scripts run': [0, 0]},
+         'the FIR name « FIR <img src=x onerror=…> » and the qualifier « (<img src=y …>) » read as text in the bubble and in the list (and the column\'s title), '
+         'no image element anywhere, nothing run', what=f'escaped {tip} {lv}')
+    c.check_errors()
+
+
 # ---- « Notes de la Carte » (lot 3 of beta 1, the ergonomist 24 Dec 2026): « un contenu qui ne s'atteint que par un glisser que rien n'annonce n'est pas atteignable »
 # what the sheet says of its notes: the Notes button (shown, name, pressed, its icon and dot), the notes (count, box), the position and the heights
 _K33_JS = """() => { const S = window.__mp.S, b = document.querySelector('[data-module=maps] .mp-chip[data-notes]'), n = S.notesEl, r = e => e.getBoundingClientRect(),
