@@ -4928,7 +4928,7 @@ _DW_CLEAR = """async () => { if (!(await indexedDB.databases()).some(d => d.name
 _DW_EMPTY = f"""(() => {{ const s = document.querySelector('{M} [data-drawers]'); return !!s && s.hidden === true && s.innerHTML === '' && !s.hasAttribute('data-mine') }})()"""
 # the row of the actions of the sheet, in order: « prepare », the place (and what it carries), then the rest; « Affecter… » (SOG-0443, at
 # the Current level and above, posed at the END of the place by assign_view.js) is left out of this row — N89 reads it
-_DW_ROW = f"""[...(document.querySelector('{M} .ms-sheet .ms-actions')?.children || [])].map(e => e.matches('[data-actslot]') ? 'slot:' + [...e.children].filter(x => !x.hasAttribute('data-as-open')).map(x => x.hasAttribute('data-dw-ask') ? 'ask' : x.tagName).join(',') : (e.dataset.do || e.tagName))"""
+_DW_ROW = f"""[...(document.querySelector('{M} .ms-sheet .ms-actions')?.children || [])].map(e => e.matches('[data-actslot]') ? 'slot:' + [...e.children].filter(x => !x.hasAttribute('data-as-open') && !x.hasAttribute('data-ex')).map(x => x.hasAttribute('data-dw-ask') ? 'ask' : x.tagName).join(',') : (e.dataset.do || e.tagName))"""
 _DW_ASK = f'{M} [data-actslot] > [data-dw-ask]'
 # the answer of a gesture that opens nothing, in the four languages, written in clear (never read from the texts: SOG-0617 moved its row to drawers_run.js)
 _NOTHING = {'fr': "Rien de nouveau pour l'instant", 'en': 'Nothing new for now', 'de': 'Vorerst nichts Neues', 'es': 'Nada nuevo por ahora'}
