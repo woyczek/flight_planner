@@ -126,7 +126,9 @@ def d4(c):
     c.page.add_style_tag(content='#fNotes{display:none!important}')      # the "data access not set" toast covers the foot of the sheet: this case measures the sheet
     chips = c.boxes('.mp-chip[data-view]')
     c.eq(len(chips), 3, 'three view chips (Profile, Weather, the navigation plan: SOG-0928, the ergonomist, 13 Dec 2026)', what='view chips')
-    c.eq(c.js("[...document.querySelectorAll('.mp-chip')].at(-1).hasAttribute('data-legend')"), True, 'the "i" legend chip is the last chip', what='last chip')
+    # an expectation CHANGED ON PURPOSE (the ergonomist, 24 Dec 2026, « Notes de la Carte », K3300): the Notes button, present only when the sheet has notes, comes after
+    # « i »; it is not one of the four fixed chips, and « i » stays the last of them
+    c.eq(c.js("[...document.querySelectorAll('.mp-chip:not([data-notes])')].at(-1).hasAttribute('data-legend')"), True, 'the "i" legend chip is the last of the fixed chips', what='last chip')
     c.until("() => document.querySelector('.mp-chip[data-view=profile]').getAttribute('aria-disabled') !== 'true'", timeout=15000, what='the profile is built (it is asynchronous: a loaded machine took longer than the open)')
     fixed_chips(c, 'profile with a forecast', legend=True)
     info = c.js("[...document.querySelectorAll('.mp-chip[data-view]')].map(b => ({ title: b.title, label: b.getAttribute('aria-label'), pressed: b.getAttribute('aria-pressed'), hidden: b.hidden }))")
@@ -154,7 +156,7 @@ def fixed_chips(c, what, legend, weather=True, nav=False):
     nothing to show is `aria-disabled`, never removed or hidden (the fixtures' flights have no plan: nav=False); it is never `disabled`: it
     takes the tap and says its cause (the relay, 14 Dec 2026)."""
     c.until("() => { const b = document.querySelector('.f-sheet-head .mp-chip[data-view=\"profile\"]'); return !!b && b.getAttribute('aria-disabled') !== 'true' }", timeout=10000, what=f'{what}: the profile chip is enabled (a loaded machine draws the profile later; D4 was red once in a zone run, green alone)')
-    g = c.js("""() => [...document.querySelectorAll('.f-sheet-head .mp-chip')].map(b => ({ kind: b.dataset.view || 'legend', hidden: b.hidden, shown: window.__t.shown(b),
+    g = c.js("""() => [...document.querySelectorAll('.f-sheet-head .mp-chip:not([data-notes])')].map(b => ({ kind: b.dataset.view || 'legend', hidden: b.hidden, shown: window.__t.shown(b),
         disabled: b.disabled, aria: b.getAttribute('aria-disabled') }))""")
     c.eq([x['kind'] for x in g], ['profile', 'weather', 'nav', 'legend'], 'four chips, always, in the head line, in this order', what=f'{what}: chips')
     c.ok(all(x['shown'] and not x['hidden'] for x in g), f'{what}: {g}', 'no chip is hidden: a chip without content is disabled, never removed')
@@ -227,9 +229,9 @@ def titled_head(c, what):
 
 
 _CHIPS_JS = """(weather) => { const r = e => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom } };
-  const chips = [...document.querySelectorAll('.mp-chip')].filter(b => !b.hidden).map(r), drawing = document.querySelector(weather ? '.mp-dbody' : '.mp-prof');
+  const chips = [...document.querySelectorAll('.mp-chip')].filter(b => !b.hidden).map(r), notes = document.querySelectorAll('.mp-chip[data-notes]:not([hidden])').length, drawing = document.querySelector(weather ? '.mp-dbody' : '.mp-prof');
   const svg = weather ? document.querySelector('.mp-dbody svg') : document.querySelector('.mp-pc');
-  return { chips, head: r(document.querySelector('.f-sheet-head')), panel: r(document.querySelector('.f-sheet-panel')), drawing: r(drawing), ink: r(svg), inHead: !!document.querySelector('.f-sheet-head .mp-chip') } }"""
+  return { chips, notes, head: r(document.querySelector('.f-sheet-head')), panel: r(document.querySelector('.f-sheet-panel')), drawing: r(drawing), ink: r(svg), inHead: !!document.querySelector('.f-sheet-head .mp-chip') } }"""
 
 
 def chips_layout(c, bare, weather, what, n=None):
@@ -240,7 +242,7 @@ def chips_layout(c, bare, weather, what, n=None):
     g = c.js(_CHIPS_JS, weather)
     ch, d, p, h = g['chips'], g['drawing'], g['panel'], g['head']
     n = n or 4                            # Profile, Weather, the navigation plan (SOG-0928) and the "i" legend chip: four, always
-    c.eq(len(ch), n, 'the four chips of the drawing are shown', what=f'{what}: chips')
+    c.eq(len(ch) - g['notes'], n, 'the four chips of the drawing are shown (the Notes button, present only with notes, K3300, is not one of them; it sits after them, in the same row)', what=f'{what}: chips')
     c.ok(g['inHead'], f'{what}: chips inside the head {g["inHead"]}', 'the chips are in the head line (no column, no row of their own)')
     c.le(round(d['l'] - p['l'], 1), 8, 'the drawing starts at the left edge of the body (8 px at most)', what=f'{what}: drawing left against sheet left')
     c.le(round(ch[0]['t'] - p['t'], 1), 8, 'the chips are in the line (top of the sheet)', what=f'{what}: chips top against sheet top')
