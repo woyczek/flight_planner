@@ -26275,6 +26275,11 @@ _K3304_BAND = """() => { const l = document.getElementById('fLimit'); return { s
   text: l ? l.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() : '' } }"""
 
 
+_K3304_BLOCK = """(() => { const n = document.querySelector('[data-module=maps]'), l = n && n.querySelector('[data-nobase] [data-state=building]'), b = n && n.querySelector('[data-nobase] [data-stop]');
+  return { line: l && window.__t.shown(l) ? l.textContent.trim() : '', stop: b && window.__t.shown(b) ? b.textContent.trim() : '',
+  free: !!b && (r => { const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && b.contains(e) })(b.getBoundingClientRect()) } })()"""
+
+
 def _k3304_jobs(c, st):
     """The list of the launcher's jobs (regen/list, read by the frame's jobs pill) for K3006's fake launcher: the build of the base it runs, as `place`; registered after
     the fake launcher, this route answers regen/list only (the fake gives no list)."""
@@ -26311,6 +26316,14 @@ def k3304(c):
         band = c.js(_K3304_BAND)
         c.ok(band['work'] and band['text'], str(band), 'the jobs line says the build of the base', what='jobs line')
         c.shot(f'K3304_building_{c.width}.png')
+    # the ergonomist (29 Dec): no sentence at 390 during the build, ON CONDITION that a tap on the notes' button shows the block, its running line and « Arrêter »
+    c.tap('[data-module=maps] .mp-chip[data-notes]')
+    c.until("() => { const b = " + _K3304_BLOCK + "; return !!(b.line && b.stop) }", timeout=8000, what='the block of the base, its running line and « Arrêter », shown after a tap on the notes\' button')
+    blk = c.js(_K3304_BLOCK)
+    c.ok('construction' in blk['line'] and blk['stop'] == 'Arrêter', str(blk), 'after the tap: « … en construction… » and « Arrêter » during the build', what='block after the tap')
+    c.until("() => " + _K3304_BLOCK + ".free", timeout=12000, what='« Arrêter » can be touched: nothing lies over it (a toast of the build passes)')
+    if c.width < 1000:
+        c.shot(f'K3304_notes_{c.width}.png')
     # a reload during the build: the screen opens on a running build, still no note
     c.page.reload()
     c.ready('maps', sheet=True)
