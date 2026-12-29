@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Die Suite unter Windows mit dem Installationsprogramm (.msi) installieren</title>
+<style>
+:root{--bg:#f6f8fb;--paper:#fff;--ink:#1f2937;--sub:#4b5563;--line:#e5e7eb;--accent:#1d4ed8;--code:#f1f5f9;--th:#eef2f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f141b;--paper:#161d27;--ink:#e5e7eb;--sub:#9ca3af;
+--line:#2a3442;--accent:#7aa7ff;--code:#1e2733;--th:#1c2533}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 60px;background:var(--paper);min-height:100vh}
+h1{font-size:30px;line-height:1.25;margin:0 0 6px}
+h2{font-size:23px;margin:38px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:26px 0 8px}
+p,li{color:var(--ink)}
+.lead{color:var(--sub);margin-top:0}
+a{color:var(--accent)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.45}
+pre code{background:none;padding:0}
+blockquote{margin:16px 0;padding:2px 16px;border-left:4px solid var(--accent);background:var(--code);border-radius:0 8px 8px 0}
+figure{margin:16px 0 22px}
+figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;
+box-shadow:0 2px 10px rgba(0,0,0,.08)}
+figcaption{font-size:13px;color:var(--sub);margin-top:6px}
+.tbl{overflow-x:auto;margin:12px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--th)}
+nav.toc{font-size:14px;background:var(--code);border-radius:8px;padding:10px 16px;margin:18px 0}
+nav.toc ul{margin:4px 0;padding-left:18px}
+.langbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:14px;color:var(--sub);margin-bottom:6px}
+.langbar select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+@media (max-width:640px){main{padding:18px 16px 40px}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<main>
+<div class="langbar"><label for="lang">Sprache</label><select id="lang" onchange="location.href=this.value"><option value="installation.windows.fr.html">Français</option><option value="installation.windows.en.html">English</option><option value="installation.windows.de.html" selected>Deutsch</option><option value="installation.windows.es.html">Español</option></select></div>
+<h1>Die Suite unter Windows mit dem Installationsprogramm (.msi) installieren</h1>
+<p class="lead"><em><a href="installation.windows.fr.html">Version française</a> · <a href="installation.windows.en.html">English version</a> · <a href="installation.windows.es.html">Español</a> · <a href="installation.de.html">Windows, aus der .zip-Datei</a> · <a href="installation.mac-linux.de.html">Mac und Linux</a></em></p>
+<blockquote><p><strong>Noch nicht zum Download angeboten.</strong> Das Installationsprogramm <code>.msi</code> der Suite gibt es, aber es wird noch an niemanden ausgegeben: Die Download-Seite des Projekts bietet es nicht an. Diese Seite ist für den Tag geschrieben, an dem sie es anbietet. Bis dahin folgen Sie unter Windows der Seite <a href="installation.de.html">Die Suite unter Windows installieren, Schritt für Schritt</a>.</p></blockquote>
+<blockquote><p><strong>Nicht bestätigt.</strong> Das Installationsprogramm wurde von einer Testmaschine installiert, gestartet und wieder entfernt, ohne dass jemand vor dem Bildschirm saß: ein Windows 11 auf einem Arm-Prozessor, bei GitHub. Noch kein Tester ist dieser Seite auf seinem eigenen Computer gefolgt, noch niemand hat in den Fenstern des Installationsprogramms geklickt, und ein Windows 11 auf einem Intel- oder AMD-Prozessor wurde nicht ausprobiert. Wenn etwas von dem abweicht, was hier steht, sagen Sie uns, was Sie sehen. So sagen Sie es uns: Öffnen Sie in der Suite <strong>Einstellungen</strong>, Gruppe <strong>Über</strong>, „Ein Problem melden“; startet die Suite nicht, gehen Sie auf die Seite des Projekts bei GitHub (die der Download-Seite), öffnen Sie den Reiter <strong>Issues</strong> und klicken Sie auf <strong>New issue</strong>: Dafür brauchen Sie ein GitHub-Konto. Was Sie dort schreiben, ist öffentlich: Schreiben Sie weder ein Passwort noch einen Schlüssel noch einen Pfad Ihres persönlichen Ordners hinein.</p></blockquote>
+<p>Ein <strong>Installationsprogramm</strong> ist eine Datei, die Windows selbst installieren kann, so wie es seine anderen Programme installiert. Sie entpacken nichts und tippen keinen Befehl: Sie öffnen die Datei, lesen ein Fenster, klicken auf eine Schaltfläche, dann erscheint die Suite im Startmenü.</p>
+<nav class="toc"><strong>Inhalt</strong><ul><li><a href="#was-das-installationsprogramm-installiert-und-wo">Was das Installationsprogramm installiert, und wo</a></li><li><a href="#was-sie-brauchen">Was Sie brauchen</a></li><li><a href="#schritt-1-die-datei-nehmen-und-in-einem-eigenen-ordner-behalten">Schritt 1. Die Datei nehmen und in einem eigenen Ordner behalten</a></li><li><a href="#schritt-2-die-datei-öffnen-und-lesen-was-windows-sagt">Schritt 2. Die Datei öffnen und lesen, was Windows sagt</a></li><li><a href="#schritt-3-das-fenster-des-installationsprogramms-lesen-dann-auf-installieren-klicken">Schritt 3. Das Fenster des Installationsprogramms lesen, dann auf „Installieren“ klicken</a></li><li><a href="#schritt-4-auf-fertig-klicken">Schritt 4. Auf „Fertig“ klicken</a></li><li><a href="#schritt-5-die-suite-aus-dem-startmenü-starten">Schritt 5. Die Suite aus dem Startmenü starten</a></li><li><a href="#der-rest">Der Rest</a></li><li><a href="#aktualisieren">Aktualisieren</a></li><li><a href="#die-suite-entfernen">Die Suite entfernen</a></li></ul></nav>
+<h2 id="was-das-installationsprogramm-installiert-und-wo">Was das Installationsprogramm installiert, und wo</h2>
+<ul><li>Die Suite, <strong>nur für Ihr Konto</strong>, ohne Administratorrechte, im Ordner <code>AppData\Local\Programs\SOG Suite</code> Ihres Kontos. Sie müssen dort nichts tun: Die Suite schreibt nie dorthin.</li><li>Drei Einträge im Startmenü: <strong>SOG Pilot</strong>, <strong>SOG Gesellschaft</strong> und <strong>SOG Wartung</strong>.</li><li><strong>Was Ihnen gehört</strong> (Ihre Daten, Ihre Einstellungen, Ihre Schlüssel) liegt nicht in diesem Ordner: Die Suite legt es in einem anderen Ordner Ihres Kontos ab, <code>AppData\Local\sog-suite</code>. Es bleibt dort, wenn die Suite entfernt wird.</li><li><strong>Python ist nicht im Installationsprogramm.</strong> Die Suite braucht es (Python ist das Programm, in dem sie geschrieben ist), Version 3.11 bis 3.14. Fehlt es, wird während der Installation nichts heruntergeladen: Die Frage wird Ihnen beim ersten Start gestellt (Schritt 5).</li></ul>
+<p><strong>Jeweils nur ein Konto.</strong> Die Anwendung ist für einen Rechner gemacht, auf dem jeweils nur ein Konto die Suite laufen lässt: Solange sie läuft, kann jedes andere Konto der Maschine ihre lokale Adresse (127.0.0.1) erreichen und lesen oder ändern, was sie bereitstellt. Das ist keine Trennung zwischen Konten.</p>
+<p><strong>Wenn andere Personen ein Konto auf diesem Computer haben.</strong> Beim Test konnte ein anderes gewöhnliches Konto die für Ihr Konto installierte Suite nicht entfernen. Wir haben nicht nachgesehen, was der Bildschirm „Installierte Apps“ einem anderen Konto zeigt, und kein Administratorkonto ausprobiert. Außerdem notiert Windows selbst den Pfad des Ordners, aus dem Sie das Installationsprogramm geöffnet haben, und die anderen Konten des Computers können diese Notiz lesen; dieser Pfad enthält oft den Namen Ihres Windows-Kontos. Öffnen Sie das Installationsprogramm aus einem Ordner Ihres eigenen Kontos, nie aus einem Ordner, den andere Konten ändern können (Schritt 1).</p>
+<p><strong>Haben Sie die Suite schon aus einer <code>.zip</code>-Datei benutzt?</strong> Die vom Installationsprogramm installierte Suite startet leer, wie bei einer ersten Installation: Sie übernimmt nichts aus Ihrem entpackten Ordner und rührt ihn nicht an. Ihr Ordner bleibt so benutzbar, wie er ist.</p>
+<h2 id="was-sie-brauchen">Was Sie brauchen</h2>
+<ul><li>Einen Computer unter <strong>Windows 11</strong>. Nur Windows 11 wurde ausprobiert; unter Windows 10 ist nichts belegt.</li><li><strong>Kein Administratorkennwort</strong>: Das Installationsprogramm verlangt keines.</li><li>Einen <strong>Browser</strong>: das Programm, mit dem man Websites besucht. Die Suite öffnet sich darin. Getestet mit Chrome und Edge.</li><li>Eine <strong>Internetverbindung</strong>, um die Datei zu nehmen, um Python zu installieren, falls es fehlt, und danach für die Daten, die die Suite im Lauf Ihrer Flüge herunterlädt. Die Suite selbst startet ohne Verbindung.</li><li>Kein Konto, kein Passwort für die Suite selbst.</li></ul>
+<h2 id="schritt-1-die-datei-nehmen-und-in-einem-eigenen-ordner-behalten">Schritt 1. Die Datei nehmen und in einem eigenen Ordner behalten</h2>
+<p>An dem Tag, an dem die Download-Seite des Projekts das Installationsprogramm anbietet, nehmen Sie es dort: Sein Name beginnt mit <code>sog-suite</code> und endet auf <code>-windows.msi</code>. Nehmen Sie es nirgendwo anders.</p>
+<p>Windows notiert den Pfad des Ordners, aus dem das Installationsprogramm geöffnet wird, und die anderen Konten dieses Computers können diese Notiz lesen (siehe oben). Dieser Pfad enthält oft den Namen Ihres Windows-Kontos: Der Ordner <strong>Downloads</strong> ist ein solcher Ordner. Öffnen Sie das Installationsprogramm aus einem Ordner Ihres eigenen Kontos, wie diesem. Legen Sie es nicht in einen Ordner, den andere Konten ändern können (den Ordner <strong>Öffentlich</strong>, das Stammverzeichnis eines Laufwerks, einen freigegebenen Ordner): Das Installationsprogramm ist nicht signiert, und jemand anderes könnte die Datei dort ersetzen, bevor Sie sie öffnen.</p>
+<p><strong>Sie sollten</strong> die Datei in einem Ordner Ihres Kontos sehen, meistens in <strong>Downloads</strong>.</p>
+<p><em>Bild folgt: die Datei des Installationsprogramms in ihrem Ordner.</em></p>
+<h2 id="schritt-2-die-datei-öffnen-und-lesen-was-windows-sagt">Schritt 2. Die Datei öffnen und lesen, was Windows sagt</h2>
+<p><strong>Doppelklicken</strong> Sie auf die Datei (zwei schnelle Klicks mit der linken Taste).</p>
+<p><strong>Das Installationsprogramm ist nicht signiert.</strong> Eine Signatur würde beweisen, wer die Datei gemacht hat; hier beweist es nichts an Ihrer Stelle. Windows kann deshalb eine Warnung zeigen, die sagt, dass der <strong>Herausgeber unbekannt</strong> ist, und fragen, ob Sie fortfahren wollen. Diese Warnung ist richtig: Windows wacht über Sie, und Sie entscheiden. Fahren Sie nur fort, wenn Sie die Datei von der Download-Seite des Projekts genommen haben; beim geringsten Zweifel lehnen Sie ab und nehmen die Datei erneut von dieser Seite.</p>
+<p>Der Herausgebername, den das Installationsprogramm trägt, „ASR – Aeronautics Software Resources“, ist ebenfalls kein Beweis: Jede Datei kann diesen Namen tragen.</p>
+<p>Wir haben den genauen Wortlaut dieser Warnung nicht festgehalten: Noch niemand hat das Installationsprogramm von Hand geöffnet. Sagt Windows etwas anderes, sagen Sie uns, was es sagt (wie Sie es uns sagen: oben auf dieser Seite).</p>
+<p><strong>Sie sollten</strong> nach der Warnung von Windows, falls es eine gibt, das Fenster des Installationsprogramms sehen (Schritt 3).</p>
+<p><em>Bild folgt: die Warnung von Windows zum unbekannten Herausgeber.</em></p>
+<h2 id="schritt-3-das-fenster-des-installationsprogramms-lesen-dann-auf-installieren-klicken">Schritt 3. Das Fenster des Installationsprogramms lesen, dann auf „Installieren“ klicken</h2>
+<p>Bevor es irgendetwas kopiert, öffnet das Installationsprogramm <strong>ein</strong> Fenster, das sagt, was es tun wird. Es ist in der Sprache Ihres Windows-Kontos geschrieben (Deutsch, Englisch, Französisch oder Spanisch; diese Wahl durch Windows wurde noch nicht geprüft, das Fenster kann auf Englisch sein). Sie lesen dort:</p>
+<ul><li>was installiert wird: „Dies installiert die SOG-Suite auf diesem Rechner: den Starter und die Seiten, mit drei Einträgen im Startmenü“;</li><li>wo: „Sie wird nur für Ihr Konto installiert, ohne Administratorrechte“, mit den Namen der beiden Ordner;</li><li>ob Windows schon ein passendes Python kennt. Kennt es eines: „Python: Auf diesem Rechner ist ein Python 3.11 bis 3.14 registriert.“ Kennt es keines: „Jetzt wird nichts heruntergeladen.“, und die Frage kommt beim ersten Start (Schritt 5);</li><li>dass die Datei nicht signiert ist: „Dieses Installationsprogramm ist nicht signiert: Nichts beweist seine Herkunft außer dem Ort, von dem Sie es haben.“</li></ul>
+<p>Klicken Sie auf <strong>Installieren</strong>. Die Schaltfläche <strong>Abbrechen</strong> hält alles an: Auf dem Computer wird dann nichts geändert.</p>
+<p><strong>Sie sollten</strong> ein Fenster sehen, das „Die Dateien der Suite werden kopiert oder entfernt.“ sagt, dann das Schlussfenster (Schritt 4). Windows sollte Sie nach keinem Administratorkennwort fragen.</p>
+<p><strong>Wenn das Fenster sagt</strong> „Eine neuere Version von SOG Suite ist für dieses Konto bereits installiert. Nichts wird geändert.“: Sie haben schon eine neuere Suite als diese Datei. Es gibt nichts zu tun.</p>
+<p><em>Bild folgt: das erste Fenster des Installationsprogramms.</em></p>
+<h2 id="schritt-4-auf-fertig-klicken">Schritt 4. Auf „Fertig“ klicken</h2>
+<p>Das Schlussfenster sagt „Die Suite ist installiert.“, nennt noch einmal die drei Einträge des Startmenüs und sagt, wie man die Suite beendet und wie man sie entfernt. Klicken Sie auf <strong>Fertig</strong>.</p>
+<p><strong>Sie sollten</strong> im Startmenü, wenn Sie „SOG“ tippen, die drei Einträge <strong>SOG Pilot</strong>, <strong>SOG Gesellschaft</strong> und <strong>SOG Wartung</strong> sehen. War das Fenster des Installationsprogramms auf Englisch, heißen sie <strong>SOG Pilot</strong>, <strong>SOG Company</strong> und <strong>SOG Maintenance</strong>.</p>
+<p><strong>Wenn das Fenster sagt</strong> „Die Installation wurde vor ihrem Ende abgebrochen. Was kopiert worden war, wurde wieder entfernt: Die Suite ist nicht installiert.“: Auf dem Computer ist nichts geblieben. Sagen Sie uns, was Sie gesehen haben.</p>
+<p><em>Bild folgt: das Schlussfenster und die drei Einträge im Startmenü.</em></p>
+<h2 id="schritt-5-die-suite-aus-dem-startmenü-starten">Schritt 5. Die Suite aus dem Startmenü starten</h2>
+<p>Öffnen Sie das Startmenü, tippen Sie „SOG“ und klicken Sie auf <strong>SOG Pilot</strong>.</p>
+<p>Ein schwarzes Fenster mit weißem Text öffnet sich: Der <strong>Starter</strong>, das kleine Programm, das die Suite an Ihrer Stelle startet, schreibt dort, was er tut (auf Französisch). <strong>Dieses Fenster zu schließen beendet die Suite.</strong> Sie können es minimieren. Eine andere Art, sie zu beenden, ohne dieses Fenster anzufassen: Öffnen Sie in der Suite <strong>Einstellungen</strong>, dann <strong>Verwaltung</strong>, dann <strong>Suite beenden</strong>; klicken Sie auf die Schaltfläche <strong>Suite beenden</strong> und bestätigen Sie.</p>
+<p><strong>Wenn das schwarze Fenster eine Frage stellt</strong>, tut es nichts ohne Ihre Zustimmung. Man antwortet ihm mit der Tastatur: der <strong>Buchstabe für Ja</strong> (<strong>j</strong> auf Deutsch), dann die <strong>Eingabetaste</strong>. Jede andere Antwort, oder keine Antwort, heißt nein.</p>
+<ul><li><strong>Python fehlt</strong>: Das Fenster schreibt „Python ist auf diesem Rechner nicht installiert. Die Suite braucht es.“, dann „Jetzt mit winget installieren, dem Windows-Werkzeug (Quelle: Microsoft)?“. Antworten Sie <strong>j</strong>, installiert Windows Python für Sie. Antworten Sie nein, schreibt das Fenster „Es wurde nichts installiert.“ und sagt, wo Sie Python selbst nehmen können (python.org; kreuzen Sie in dessen Installationsprogramm das Kästchen „Add python.exe to PATH“ an), dann wiederholen Sie diesen Schritt.</li><li><strong>PDF-Dateien lesen</strong>: Schritt 5 der <a href="installation.de.html">Windows-Seite</a> sagt, was die Frage anbietet und was Sie antworten.</li></ul>
+<p><strong>Ist Ihr Python neuer als die Version 3.14</strong>, startet die Suite trotzdem, und das schwarze Fenster sagt es selbst, auf Französisch: „n'est pas encore pris en charge : la suite démarre, mais l'OCR des constructeurs de poste ne s'y installe pas“, nach der Nummer Ihrer Version (diese Version wird noch nicht unterstützt: Die Suite startet, aber die OCR lässt sich darauf nicht installieren). OCR ist das Lesen von Text in einem Bild; der Rest der Suite funktioniert.</p>
+<p><strong>Sie sollten</strong> am Ende der Zeilen „Suite servie sur http://127.0.0.1:8000/“ und dann „Laissez cette fenêtre ouverte pendant l’utilisation“ sehen. Ihr Browser öffnet sich von selbst auf einer Seite Ihres eigenen Computers.</p>
+<p>Die beiden anderen Einträge des Menüs öffnen dieselbe Suite in einer anderen Anwendung: <strong>SOG Gesellschaft</strong> (die Missionen, das Register, die Flotte) und <strong>SOG Wartung</strong> (die Daten, die Datenbanken und die Einstellungen der Suite auf diesem Rechner).</p>
+<p><em>Bild folgt: das schwarze Fenster des Starters am Ende seiner Zeilen.</em></p>
+<h2 id="der-rest">Der Rest</h2>
+<p>Machen Sie mit <strong>Schritt 7</strong> der <a href="installation.de.html">Windows-Seite</a> weiter: Von der ersten Seite der Suite bis zu Ihrem ersten Flug ist alles gleich. Der zweite Teil dieser Seite (Ihre Flugplatzkarten sehen, was das Installieren von Bibliotheken verlangt) ist für eine mit dem Installationsprogramm installierte Suite noch nicht beschrieben: Fragen Sie uns (wie Sie es uns sagen: oben auf dieser Seite).</p>
+<h2 id="aktualisieren">Aktualisieren</h2>
+<p>Wenn ein neueres Installationsprogramm angeboten wird: Beenden Sie die Suite (Schritt 5), nehmen Sie die neue Datei, dann wiederholen Sie die Schritte 1 bis 4. Das neue Installationsprogramm ersetzt die alte Version durch die neue. Was Ihnen gehört, wird nicht berührt: Es liegt im anderen Ordner Ihres Kontos, nicht im Ordner der Suite.</p>
+<p>Zur Prüfung starten Sie die Suite, öffnen <strong>Einstellungen</strong>, dann die Gruppe <strong>Über</strong>. <strong>Sie sollten</strong> eine Zeile sehen, die <strong>Version</strong> sagt, gefolgt von der Nummer der neuen Version und ihrem Datum.</p>
+<p><strong>Öffnen Sie versehentlich ein älteres Installationsprogramm</strong> als die schon installierte Suite, lehnt es ab und ändert nichts: Schritt 3 nennt den Satz, den es zeigt.</p>
+<p><em>Von der Testmaschine ausprobiert, ohne dass jemand vor dem Bildschirm saß: Ein neueres Installationsprogramm hat das alte ersetzt, was Ihnen gehört, blieb unverändert, und die Suite ist wieder gestartet; ein älteres Installationsprogramm wurde abgelehnt. Das Fenster, das Windows während des Ersetzens zeigt, und das der Ablehnung hat noch niemand gesehen.</em></p>
+<h2 id="die-suite-entfernen">Die Suite entfernen</h2>
+<p>Beenden Sie die Suite (Schritt 5). Öffnen Sie die <strong>Einstellungen</strong> von Windows, dann <strong>Apps</strong>, dann <strong>Installierte Apps</strong>. Suchen Sie <strong>SOG Suite</strong>, öffnen Sie das Menü „…“ ihrer Zeile und wählen Sie <strong>Deinstallieren</strong>.</p>
+<p><strong>Sie sollten</strong> die drei „SOG“-Einträge aus dem Startmenü verschwinden sehen, und den Ordner der Suite ebenfalls. Python bleibt, falls es für die Suite installiert wurde: Andere Programme können es benutzen.</p>
+<p><strong>Was Ihnen gehört, bleibt ebenfalls</strong>, im Ordner <code>AppData\Local\sog-suite</code> Ihres Kontos: Das Entfernen der Suite löscht es nie. Installieren Sie die Suite neu, findet sie es wieder. Um alles zu löschen, löschen Sie diesen Ordner selbst.</p>
+<p><em>Noch nicht von Hand ausprobiert: Die Testmaschine entfernt die Suite mit einem Windows-Befehl, ohne über diesen Bildschirm zu gehen.</em></p>
+</main>
+</body>
+</html>

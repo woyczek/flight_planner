@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instalar la suite en Windows con el instalador (.msi)</title>
+<style>
+:root{--bg:#f6f8fb;--paper:#fff;--ink:#1f2937;--sub:#4b5563;--line:#e5e7eb;--accent:#1d4ed8;--code:#f1f5f9;--th:#eef2f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f141b;--paper:#161d27;--ink:#e5e7eb;--sub:#9ca3af;
+--line:#2a3442;--accent:#7aa7ff;--code:#1e2733;--th:#1c2533}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 60px;background:var(--paper);min-height:100vh}
+h1{font-size:30px;line-height:1.25;margin:0 0 6px}
+h2{font-size:23px;margin:38px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:26px 0 8px}
+p,li{color:var(--ink)}
+.lead{color:var(--sub);margin-top:0}
+a{color:var(--accent)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.45}
+pre code{background:none;padding:0}
+blockquote{margin:16px 0;padding:2px 16px;border-left:4px solid var(--accent);background:var(--code);border-radius:0 8px 8px 0}
+figure{margin:16px 0 22px}
+figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;
+box-shadow:0 2px 10px rgba(0,0,0,.08)}
+figcaption{font-size:13px;color:var(--sub);margin-top:6px}
+.tbl{overflow-x:auto;margin:12px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--th)}
+nav.toc{font-size:14px;background:var(--code);border-radius:8px;padding:10px 16px;margin:18px 0}
+nav.toc ul{margin:4px 0;padding-left:18px}
+.langbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:14px;color:var(--sub);margin-bottom:6px}
+.langbar select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+@media (max-width:640px){main{padding:18px 16px 40px}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<main>
+<div class="langbar"><label for="lang">Idioma</label><select id="lang" onchange="location.href=this.value"><option value="installation.windows.fr.html">Français</option><option value="installation.windows.en.html">English</option><option value="installation.windows.de.html">Deutsch</option><option value="installation.windows.es.html" selected>Español</option></select></div>
+<h1>Instalar la suite en Windows con el instalador (.msi)</h1>
+<p class="lead"><em><a href="installation.windows.fr.html">Version française</a> · <a href="installation.windows.en.html">English version</a> · <a href="installation.windows.de.html">Deutsch</a> · <a href="installation.es.html">Windows, desde el archivo .zip</a> · <a href="installation.mac-linux.es.html">Mac y Linux</a></em></p>
+<blockquote><p><strong>Aún no se ofrece para descargar.</strong> El instalador <code>.msi</code> de la suite existe, pero todavía no se entrega a nadie: la página de descarga del proyecto no lo ofrece. Esta página está escrita para el día en que lo ofrezca. Hasta entonces, en Windows, siga la página <a href="installation.es.html">Instalar la suite en Windows, paso a paso</a>.</p></blockquote>
+<blockquote><p><strong>No confirmado.</strong> El instalador ha sido instalado, iniciado y retirado por una máquina de pruebas, sin nadie delante de la pantalla: un Windows 11 en un procesador Arm, en GitHub. Ningún probador ha seguido todavía esta página en su propio ordenador, nadie ha hecho clic todavía en las ventanas del instalador, y no se ha probado un Windows 11 en un procesador Intel o AMD. Si algo difiere de lo escrito aquí, díganos qué ve. Para decírnoslo: en la suite, abra <strong>Ajustes</strong>, grupo <strong>Acerca de</strong>, «Informar de un problema»; si la suite no arranca, vaya a la página del proyecto en GitHub (la de la página de descarga), abra la pestaña <strong>Issues</strong> y haga clic en <strong>New issue</strong>: para ello hace falta una cuenta de GitHub. Lo que escriba allí es público: no ponga ni contraseña, ni clave, ni ruta de su carpeta personal.</p></blockquote>
+<p>Un <strong>instalador</strong> es un archivo que Windows sabe instalar por sí mismo, como instala sus otros programas. Usted no descomprime nada ni escribe ningún comando: abre el archivo, lee una ventana, hace clic en un botón, y la suite aparece en el menú Inicio.</p>
+<nav class="toc"><strong>Contenido</strong><ul><li><a href="#lo-que-el-instalador-instala-y-dónde">Lo que el instalador instala, y dónde</a></li><li><a href="#lo-que-necesita">Lo que necesita</a></li><li><a href="#paso-1-tomar-el-archivo-y-dejarlo-en-una-carpeta-suya">Paso 1. Tomar el archivo y dejarlo en una carpeta suya</a></li><li><a href="#paso-2-abrir-el-archivo-y-leer-lo-que-dice-windows">Paso 2. Abrir el archivo y leer lo que dice Windows</a></li><li><a href="#paso-3-leer-la-ventana-del-instalador-y-hacer-clic-en-instalar">Paso 3. Leer la ventana del instalador y hacer clic en «Instalar»</a></li><li><a href="#paso-4-hacer-clic-en-finalizar">Paso 4. Hacer clic en «Finalizar»</a></li><li><a href="#paso-5-iniciar-la-suite-desde-el-menú-inicio">Paso 5. Iniciar la suite desde el menú Inicio</a></li><li><a href="#el-resto">El resto</a></li><li><a href="#actualizar">Actualizar</a></li><li><a href="#quitar-la-suite">Quitar la suite</a></li></ul></nav>
+<h2 id="lo-que-el-instalador-instala-y-dónde">Lo que el instalador instala, y dónde</h2>
+<ul><li>La suite, <strong>solo para su cuenta</strong>, sin ningún derecho de administrador, en la carpeta <code>AppData\Local\Programs\SOG Suite</code> de su cuenta. Usted no tiene nada que hacer allí: la suite nunca escribe en ella.</li><li>Tres entradas en el menú Inicio: <strong>SOG Piloto</strong>, <strong>SOG Compañía</strong> y <strong>SOG Mantenimiento</strong>.</li><li><strong>Lo que es suyo</strong> (sus datos, sus ajustes, sus claves) no está en esa carpeta: la suite lo guarda en otra carpeta de su cuenta, <code>AppData\Local\sog-suite</code>. Se queda allí cuando se quita la suite.</li><li><strong>Python no está en el instalador.</strong> La suite lo necesita (Python es el programa en el que está escrita), versión 3.11 a 3.14. Si falta, no se descarga nada durante la instalación: la pregunta se le hace en el primer inicio (paso 5).</li></ul>
+<p><strong>Una sola cuenta a la vez.</strong> La aplicación está hecha para un equipo en el que una sola cuenta a la vez hace funcionar la suite: mientras funciona, cualquier otra cuenta de la máquina puede alcanzar su dirección local (127.0.0.1) y leer o modificar lo que sirve. No es una separación entre cuentas.</p>
+<p><strong>Si otras personas tienen una cuenta en este ordenador.</strong> Durante la prueba, otra cuenta ordinaria no pudo quitar la suite instalada para la suya. No hemos mirado lo que la pantalla «Aplicaciones instaladas» muestra a otra cuenta, ni hemos probado una cuenta de administrador. Además, Windows anota por sí mismo la ruta de la carpeta desde la que usted abrió el instalador, y las otras cuentas del ordenador pueden leer esa anotación; esa ruta contiene a menudo el nombre de su cuenta de Windows. Abra el instalador desde una carpeta de su propia cuenta, nunca desde una carpeta que otras cuentas puedan modificar (paso 1).</p>
+<p><strong>¿Ya usaba la suite desde un archivo <code>.zip</code>?</strong> La suite instalada por el instalador empieza vacía, como en una primera instalación: no recupera nada de su carpeta descomprimida, y no la toca. Su carpeta sigue siendo utilizable tal como está.</p>
+<h2 id="lo-que-necesita">Lo que necesita</h2>
+<ul><li>Un ordenador con <strong>Windows 11</strong>. Solo se ha probado Windows 11; en Windows 10, no hay nada probado.</li><li><strong>Ninguna contraseña de administrador</strong>: el instalador no la pide.</li><li>Un <strong>navegador</strong>: el programa que sirve para visitar sitios web. La suite se abre en él. Probado con Chrome y Edge.</li><li>Una <strong>conexión a Internet</strong> para tomar el archivo, para instalar Python si falta, y después para los datos que la suite descarga a medida que usted vuela. La suite misma arranca sin conexión.</li><li>Ninguna cuenta, ninguna contraseña para la suite misma.</li></ul>
+<h2 id="paso-1-tomar-el-archivo-y-dejarlo-en-una-carpeta-suya">Paso 1. Tomar el archivo y dejarlo en una carpeta suya</h2>
+<p>El día en que la página de descarga del proyecto ofrezca el instalador, tómelo allí: su nombre empieza por <code>sog-suite</code> y termina en <code>-windows.msi</code>. No lo tome en ningún otro sitio.</p>
+<p>Windows anota la ruta de la carpeta desde la que se abre el instalador, y las otras cuentas de este ordenador pueden leer esa anotación (véase más arriba). Esa ruta contiene a menudo el nombre de su cuenta de Windows: es el caso de la carpeta <strong>Descargas</strong>. Abra el instalador desde una carpeta de su propia cuenta, como esa. No lo ponga en una carpeta que otras cuentas puedan modificar (la carpeta <strong>Acceso público</strong>, la raíz de un disco, una carpeta compartida): el instalador no está firmado, y otra persona podría reemplazar allí el archivo antes de que usted lo abra.</p>
+<p><strong>Debe ver</strong> el archivo en una carpeta de su cuenta, casi siempre <strong>Descargas</strong>.</p>
+<p><em>Imagen pendiente: el archivo del instalador en su carpeta.</em></p>
+<h2 id="paso-2-abrir-el-archivo-y-leer-lo-que-dice-windows">Paso 2. Abrir el archivo y leer lo que dice Windows</h2>
+<p>Haga <strong>doble clic</strong> en el archivo (dos clics rápidos con el botón izquierdo).</p>
+<p><strong>El instalador no está firmado.</strong> Una firma probaría quién hizo el archivo; aquí, nada lo prueba en su lugar. Por eso Windows puede mostrar una advertencia que dice que el <strong>editor es desconocido</strong>, y preguntarle si quiere continuar. Esa advertencia es correcta: es Windows quien vela por usted, y es usted quien decide. Continúe solo si tomó el archivo en la página de descarga del proyecto; a la menor duda, rechace y vuelva a tomar el archivo en esa página.</p>
+<p>El nombre de editor que lleva el instalador, «ASR – Aeronautics Software Resources», tampoco es una prueba: cualquier archivo puede llevar ese nombre.</p>
+<p>No hemos anotado las palabras exactas de esa advertencia: nadie ha abierto todavía el instalador a mano. Si Windows dice otra cosa, díganos qué dice (cómo decírnoslo: al principio de esta página).</p>
+<p><strong>Debe ver</strong>, después de la advertencia de Windows si la hay, la ventana del instalador (paso 3).</p>
+<p><em>Imagen pendiente: la advertencia de Windows sobre el editor desconocido.</em></p>
+<h2 id="paso-3-leer-la-ventana-del-instalador-y-hacer-clic-en-instalar">Paso 3. Leer la ventana del instalador y hacer clic en «Instalar»</h2>
+<p>Antes de copiar nada, el instalador abre <strong>una</strong> ventana que dice lo que va a hacer. Está escrita en el idioma de su cuenta de Windows (español, inglés, francés o alemán; esta elección de Windows aún no se ha comprobado, la ventana puede estar en inglés). En ella lee:</p>
+<ul><li>lo que se instala: «Esto instala la suite SOG en este equipo: el lanzador y las páginas, con tres entradas en el menú Inicio»;</li><li>dónde: «Se instala solo para su cuenta, sin ningún derecho de administrador», con el nombre de las dos carpetas;</li><li>si Windows ya conoce un Python que sirva. Si conoce uno: «Python: hay un Python 3.11 a 3.14 registrado en este equipo.» Si no conoce ninguno: «Ahora no se descarga nada.», y la pregunta llegará en el primer inicio (paso 5);</li><li>que el archivo no está firmado: «Este instalador no está firmado: nada prueba de dónde viene, salvo el lugar del que lo tomó.»</li></ul>
+<p>Haga clic en <strong>Instalar</strong>. El botón <strong>Cancelar</strong> lo detiene todo: entonces no se cambia nada en el ordenador.</p>
+<p><strong>Debe ver</strong> una ventana que dice «Se están copiando o quitando los archivos de la suite.», y luego la ventana final (paso 4). Windows no debe pedirle ninguna contraseña de administrador.</p>
+<p><strong>Si la ventana dice</strong> «Ya hay instalada una versión más reciente de SOG Suite para esta cuenta. No se cambia nada.»: usted ya tiene una suite más reciente que este archivo. No hay nada que hacer.</p>
+<p><em>Imagen pendiente: la primera ventana del instalador.</em></p>
+<h2 id="paso-4-hacer-clic-en-finalizar">Paso 4. Hacer clic en «Finalizar»</h2>
+<p>La ventana final dice «La suite está instalada.», recuerda las tres entradas del menú Inicio, cómo detener la suite y cómo quitarla. Haga clic en <strong>Finalizar</strong>.</p>
+<p><strong>Debe ver</strong>, en el menú Inicio, al escribir «SOG», las tres entradas <strong>SOG Piloto</strong>, <strong>SOG Compañía</strong> y <strong>SOG Mantenimiento</strong>. Si la ventana del instalador estaba en inglés, se llaman <strong>SOG Pilot</strong>, <strong>SOG Company</strong> y <strong>SOG Maintenance</strong>.</p>
+<p><strong>Si la ventana dice</strong> «La instalación se detuvo antes del final. Lo que se había copiado se ha quitado: la suite no está instalada.»: no ha quedado nada en el ordenador. Díganos qué vio.</p>
+<p><em>Imagen pendiente: la ventana final y las tres entradas en el menú Inicio.</em></p>
+<h2 id="paso-5-iniciar-la-suite-desde-el-menú-inicio">Paso 5. Iniciar la suite desde el menú Inicio</h2>
+<p>Abra el menú Inicio, escriba «SOG» y haga clic en <strong>SOG Piloto</strong>.</p>
+<p>Se abre una ventana negra con texto blanco: el <strong>lanzador</strong>, el pequeño programa que inicia la suite en su lugar, escribe en ella lo que hace (en francés). <strong>Cerrar esta ventana detiene la suite.</strong> Puede minimizarla. Otra forma de detenerla, sin tocar esta ventana: en la suite, abra <strong>Ajustes</strong>, luego <strong>Administración</strong>, luego <strong>Detener la suite</strong>; haga clic en el botón <strong>Detener la suite</strong> y confirme.</p>
+<p><strong>Si la ventana negra hace una pregunta</strong>, no hace nada sin su acuerdo. Se le responde con el teclado: la <strong>letra del sí</strong> (<strong>s</strong> en español) y luego la tecla <strong>Intro</strong>. Cualquier otra respuesta, o ninguna respuesta, significa no.</p>
+<ul><li><strong>Falta Python</strong>: la ventana escribe «Python no esta instalado en este equipo. La suite lo necesita.», y luego «Instalarlo ahora con winget, la herramienta de Windows (fuente: Microsoft)?». Si responde <strong>s</strong>, Windows instala Python por usted. Si responde no, la ventana escribe «No se instalo nada.» y dice dónde tomar Python usted mismo (python.org; marque la casilla «Add python.exe to PATH» en su instalador); después repita este paso.</li><li><strong>Lectura de los PDF</strong>: el paso 5 de la <a href="installation.es.html">página de Windows</a> dice lo que propone la pregunta y qué responder.</li></ul>
+<p><strong>Si su Python es más reciente que la versión 3.14</strong>, la suite arranca igualmente, y la ventana negra lo dice ella misma, en francés: «n'est pas encore pris en charge : la suite démarre, mais l'OCR des constructeurs de poste ne s'y installe pas», después del número de su versión (esta versión aún no es compatible: la suite arranca, pero el OCR no se instala en ella). El OCR es la lectura del texto en una imagen; el resto de la suite funciona.</p>
+<p><strong>Debe ver</strong>, al final de las líneas, «Suite servie sur http://127.0.0.1:8000/» y luego «Laissez cette fenêtre ouverte pendant l’utilisation». Su navegador se abre solo en una página de su propio ordenador.</p>
+<p>Las otras dos entradas del menú abren la misma suite en otra aplicación: <strong>SOG Compañía</strong> (las misiones, el registro, la flota) y <strong>SOG Mantenimiento</strong> (los datos, las bases y los ajustes de la suite en este equipo).</p>
+<p><em>Imagen pendiente: la ventana negra del lanzador, al final de sus líneas.</em></p>
+<h2 id="el-resto">El resto</h2>
+<p>Continúe con el <strong>paso 7</strong> de la <a href="installation.es.html">página de Windows</a>: de la primera página de la suite a su primer vuelo, es igual. La segunda parte de esa página (ver sus cartas de aeródromos, que pide instalar bibliotecas) aún no está descrita para una suite instalada por el instalador: pregúntenos (cómo decírnoslo: al principio de esta página).</p>
+<h2 id="actualizar">Actualizar</h2>
+<p>Cuando se ofrezca un instalador más reciente: detenga la suite (paso 5), tome el archivo nuevo y repita los pasos 1 a 4. El instalador nuevo reemplaza la versión antigua por la nueva. Lo que es suyo no se toca: está en la otra carpeta de su cuenta, no en la de la suite.</p>
+<p>Para comprobarlo, inicie la suite, abra <strong>Ajustes</strong> y luego el grupo <strong>Acerca de</strong>. <strong>Debe ver</strong> una línea que dice <strong>Versión</strong>, seguida del número de la versión nueva y de su fecha.</p>
+<p><strong>Si abre por error un instalador más antiguo</strong> que la suite ya instalada, se niega y no cambia nada: el paso 3 dice la frase que muestra.</p>
+<p><em>Probado por la máquina de pruebas, sin nadie delante de la pantalla: un instalador más reciente reemplazó al antiguo, lo que es suyo quedó sin cambios y la suite volvió a arrancar; un instalador más antiguo fue rechazado. La ventana que Windows muestra durante el reemplazo, y la del rechazo, todavía no las ha visto nadie.</em></p>
+<h2 id="quitar-la-suite">Quitar la suite</h2>
+<p>Detenga la suite (paso 5). Abra la <strong>Configuración</strong> de Windows, luego <strong>Aplicaciones</strong>, luego <strong>Aplicaciones instaladas</strong>. Busque <strong>SOG Suite</strong>, abra el menú «…» de su línea y elija <strong>Desinstalar</strong>.</p>
+<p><strong>Debe ver</strong> las tres entradas «SOG» desaparecer del menú Inicio, y desaparecer la carpeta de la suite. Python, si se instaló para la suite, se queda: otros programas pueden usarlo.</p>
+<p><strong>Lo que es suyo también se queda</strong>, en la carpeta <code>AppData\Local\sog-suite</code> de su cuenta: quitar la suite nunca lo borra. Si vuelve a instalar la suite, lo recupera. Para borrarlo todo, elimine usted mismo esa carpeta.</p>
+<p><em>Aún no probado a mano: la máquina de pruebas quita la suite con un comando de Windows, sin pasar por esta pantalla.</em></p>
+</main>
+</body>
+</html>

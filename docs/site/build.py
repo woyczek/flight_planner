@@ -9,7 +9,7 @@ Ce que le site contient, et d'où cela vient (une source par sujet, rien n'est r
   index.<langue>.html    docs/site/index.<langue>.html (la plaquette ; son texte suit plaquette.<langue>.md du même dossier) ;
   index.html             une page d'aiguillage : elle ouvre la plaquette dans la langue du navigateur ; c'est l'adresse du
                          retour depuis la suite (« Présentation » : /site/) : elle ne renvoie jamais à l'appli ;
-  tutorial/*.html        les tutoriels de docs/tutorial/ (premiers_pas, installation, installation.mac-linux, installation.linux, update, update.mac-linux),
+  tutorial/*.html        les tutoriels de docs/tutorial/ (premiers_pas, installation, installation.windows, installation.mac-linux, installation.linux, update, update.mac-linux),
                          refaits ici depuis leur Markdown avec le gabarit de docs/tutorial/build_html.py ;
   tutorial/img/*         les images que ces pages citent, et elles seules ;
   img/*                  les images de docs/site/img/ que la plaquette cite (le logo d'ASR, au pied de page seulement).
@@ -42,7 +42,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 DOCS = os.path.dirname(HERE)
 TUTORIAL = os.path.join(DOCS, 'tutorial')
-STEMS = ('premiers_pas', 'installation', 'installation.mac-linux', 'installation.linux', 'update', 'update.mac-linux')
+STEMS = ('premiers_pas', 'installation', 'installation.windows', 'installation.mac-linux', 'installation.linux', 'update', 'update.mac-linux')
 LANGS = ('fr', 'en', 'de', 'es')
 NAMES = {'fr': 'Français', 'en': 'English', 'de': 'Deutsch', 'es': 'Español'}
 KEY = 'sogFrame:configured'               # la marque « appli réglée » du cadre (CONFIGURED_KEY de frame/lib/first_start.js), LUE seulement
@@ -66,7 +66,7 @@ RELEASE_ROWS = {                          # le tableau de tête : un tutoriel pa
     'update': ('Mettre à jour', 'Update', 'Aktualisieren', 'Actualizar'),
     'update.mac-linux': ('Mettre à jour', 'Update', 'Aktualisieren', 'Actualizar'),
 }
-DOWNLOAD_STEMS = ('installation', 'installation.mac-linux', 'update', 'update.mac-linux')   # les tutoriels qui envoient prendre le paquet (installation.linux n'y est pas : les paquets Linux ne sont pas encore proposés, la page ne cite aucune adresse)
+DOWNLOAD_STEMS = ('installation', 'installation.mac-linux', 'update', 'update.mac-linux')   # les tutoriels qui envoient prendre le paquet (installation.linux et installation.windows n'y sont pas : les paquets Linux et l'installeur Windows ne sont pas encore proposés, ces pages ne citent aucune adresse)
 BACK = {'fr': 'Pilote, présentation', 'en': 'Pilot, overview', 'de': 'Pilote, Überblick', 'es': 'Pilote, presentación'}
 # Captures de téléphone (hautes) : bornées en hauteur, centrées ; les captures d'ordinateur gardent la largeur de la colonne.
 PHONE_CSS = 'figure img{max-height:640px;width:auto;margin:0 auto}figure a{display:block}figcaption{text-align:center}.site-back{margin:0 0 8px}'

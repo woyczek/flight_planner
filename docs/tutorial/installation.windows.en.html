@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install the suite on Windows with the installer (.msi)</title>
+<style>
+:root{--bg:#f6f8fb;--paper:#fff;--ink:#1f2937;--sub:#4b5563;--line:#e5e7eb;--accent:#1d4ed8;--code:#f1f5f9;--th:#eef2f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f141b;--paper:#161d27;--ink:#e5e7eb;--sub:#9ca3af;
+--line:#2a3442;--accent:#7aa7ff;--code:#1e2733;--th:#1c2533}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 60px;background:var(--paper);min-height:100vh}
+h1{font-size:30px;line-height:1.25;margin:0 0 6px}
+h2{font-size:23px;margin:38px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:26px 0 8px}
+p,li{color:var(--ink)}
+.lead{color:var(--sub);margin-top:0}
+a{color:var(--accent)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;font-size:13.5px;line-height:1.45}
+pre code{background:none;padding:0}
+blockquote{margin:16px 0;padding:2px 16px;border-left:4px solid var(--accent);background:var(--code);border-radius:0 8px 8px 0}
+figure{margin:16px 0 22px}
+figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;
+box-shadow:0 2px 10px rgba(0,0,0,.08)}
+figcaption{font-size:13px;color:var(--sub);margin-top:6px}
+.tbl{overflow-x:auto;margin:12px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--th)}
+nav.toc{font-size:14px;background:var(--code);border-radius:8px;padding:10px 16px;margin:18px 0}
+nav.toc ul{margin:4px 0;padding-left:18px}
+.langbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:14px;color:var(--sub);margin-bottom:6px}
+.langbar select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+@media (max-width:640px){main{padding:18px 16px 40px}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<main>
+<div class="langbar"><label for="lang">Language</label><select id="lang" onchange="location.href=this.value"><option value="installation.windows.fr.html">Français</option><option value="installation.windows.en.html" selected>English</option><option value="installation.windows.de.html">Deutsch</option><option value="installation.windows.es.html">Español</option></select></div>
+<h1>Install the suite on Windows with the installer (.msi)</h1>
+<p class="lead"><em><a href="installation.windows.fr.html">Version française</a> · <a href="installation.windows.de.html">Deutsch</a> · <a href="installation.windows.es.html">Español</a> · <a href="installation.en.html">Windows, from the .zip file</a> · <a href="installation.mac-linux.en.html">Mac and Linux</a></em></p>
+<blockquote><p><strong>Not yet offered for download.</strong> The <code>.msi</code> installer of the suite exists, but it is not handed to anyone yet: the download page of the project does not offer it. This page is written for the day when it does. Until then, on Windows, follow the page <a href="installation.en.html">Install the suite on Windows, step by step</a>.</p></blockquote>
+<blockquote><p><strong>Not confirmed.</strong> The installer has been installed, started and removed by a test machine, with nobody in front of the screen: a Windows 11 on an Arm processor, at GitHub. No tester has followed this page on their own computer yet, nobody has clicked in the windows of the installer yet, and a Windows 11 on an Intel or AMD processor has not been tried. If something differs from what is written here, tell us what you see. To tell us: in the suite, open <strong>Settings</strong>, group <strong>About</strong>, “Report a problem”; if the suite does not start, go to the page of the project on GitHub (the one of the download page), open the <strong>Issues</strong> tab, then click <strong>New issue</strong>: this needs a GitHub account. What you write there is public: put no password, no key and no path of your personal folder in it.</p></blockquote>
+<p>An <strong>installer</strong> is a file that Windows knows how to install by itself, as it installs its other programs. You unzip nothing and you type no command: you open the file, you read one window, you click one button, then the suite appears in the Start menu.</p>
+<nav class="toc"><strong>Contents</strong><ul><li><a href="#what-the-installer-installs-and-where">What the installer installs, and where</a></li><li><a href="#what-you-need">What you need</a></li><li><a href="#step-1-take-the-file-and-keep-it-in-a-folder-of-your-own">Step 1. Take the file, and keep it in a folder of your own</a></li><li><a href="#step-2-open-the-file-and-read-what-windows-says">Step 2. Open the file, and read what Windows says</a></li><li><a href="#step-3-read-the-window-of-the-installer-then-click-install">Step 3. Read the window of the installer, then click “Install”</a></li><li><a href="#step-4-click-finish">Step 4. Click “Finish”</a></li><li><a href="#step-5-start-the-suite-from-the-start-menu">Step 5. Start the suite from the Start menu</a></li><li><a href="#the-rest">The rest</a></li><li><a href="#update">Update</a></li><li><a href="#remove-the-suite">Remove the suite</a></li></ul></nav>
+<h2 id="what-the-installer-installs-and-where">What the installer installs, and where</h2>
+<ul><li>The suite, <strong>for your account only</strong>, without any administrator right, in the folder <code>AppData\Local\Programs\SOG Suite</code> of your account. You have nothing to do there: the suite never writes in it.</li><li>Three entries in the Start menu: <strong>SOG Pilot</strong>, <strong>SOG Company</strong> and <strong>SOG Maintenance</strong>.</li><li><strong>What is yours</strong> (your data, your settings, your keys) is not in that folder: the suite puts it in another folder of your account, <code>AppData\Local\sog-suite</code>. It stays there when the suite is removed.</li><li><strong>Python is not in the installer.</strong> The suite needs it (Python is the program the suite is written in), version 3.11 to 3.14. If it is missing, nothing is downloaded during the installation: the question is asked at the first start (step 5).</li></ul>
+<p><strong>One account at a time.</strong> The application is made for a computer where only one account at a time runs the suite: while it runs, any other account of the machine can reach its local address (127.0.0.1) and read or change what it serves. It is not a separation between accounts.</p>
+<p><strong>If other people have an account on this computer.</strong> During the trial, another ordinary account could not remove the suite installed for yours. We have not looked at what the “Installed apps” screen shows to another account, nor tried an administrator account. Besides, Windows itself notes the path of the folder you opened the installer from, and the other accounts of the computer can read that note; this path often contains the name of your Windows account. Open the installer from a folder of your own account, never from a folder that other accounts can change (step 1).</p>
+<p><strong>Were you already using the suite from a <code>.zip</code> file?</strong> The suite installed by the installer starts empty, as at a first installation: it takes nothing from your unzipped folder, and it does not touch it. Your folder stays usable as it is.</p>
+<h2 id="what-you-need">What you need</h2>
+<ul><li>A computer running <strong>Windows 11</strong>. Only Windows 11 has been tried; on Windows 10, nothing is proven.</li><li><strong>No administrator password</strong>: the installer does not ask for one.</li><li>A <strong>browser</strong>: the program you use to visit websites. The suite opens in it. Tested with Chrome and Edge.</li><li>An <strong>Internet connection</strong> to take the file, to install Python if it is missing, and afterwards for the data the suite downloads as you fly. The suite itself starts without a connection.</li><li>No account, no password for the suite itself.</li></ul>
+<h2 id="step-1-take-the-file-and-keep-it-in-a-folder-of-your-own">Step 1. Take the file, and keep it in a folder of your own</h2>
+<p>The day the download page of the project offers the installer, take it there: its name starts with <code>sog-suite</code> and ends with <code>-windows.msi</code>. Do not take it anywhere else.</p>
+<p>Windows notes the path of the folder the installer is opened from, and the other accounts of this computer can read that note (see above). This path often contains the name of your Windows account: the <strong>Downloads</strong> folder is such a folder. Open the installer from a folder of your own account, like that one. Do not put it in a folder that other accounts can change (the <strong>Public</strong> folder, the root of a disk, a shared folder): the installer is not signed, and someone else could replace the file there before you open it.</p>
+<p><strong>You should see</strong> the file in a folder of your account, most often <strong>Downloads</strong>.</p>
+<p><em>Picture to come: the installer file in its folder.</em></p>
+<h2 id="step-2-open-the-file-and-read-what-windows-says">Step 2. Open the file, and read what Windows says</h2>
+<p><strong>Double-click</strong> the file (two quick clicks with the left button).</p>
+<p><strong>The installer is not signed.</strong> A signature would prove who made the file; here, nothing proves it for you. So Windows may show a warning that says the <strong>publisher is unknown</strong>, and ask whether you want to go on. That warning is right: Windows is watching over you, and you are the one who decides. Go on only if you took the file from the download page of the project; at the slightest doubt, refuse and take the file again from that page.</p>
+<p>The publisher name the installer carries, “ASR – Aeronautics Software Resources”, is no proof either: any file can carry that name.</p>
+<p>We have not noted the exact words of that warning: nobody has opened the installer by hand yet. If Windows says something else, tell us what it says (how to tell us: at the top of this page).</p>
+<p><strong>You should see</strong>, after the warning of Windows if there is one, the window of the installer (step 3).</p>
+<p><em>Picture to come: the warning of Windows about the unknown publisher.</em></p>
+<h2 id="step-3-read-the-window-of-the-installer-then-click-install">Step 3. Read the window of the installer, then click “Install”</h2>
+<p>Before it copies anything, the installer opens <strong>one</strong> window that says what it is going to do. It is written in the language of your Windows account (English, French, German or Spanish; this choice by Windows has not been checked yet). You read there:</p>
+<ul><li>what is installed: “This installs the SOG suite on this computer: the launcher and the pages, with three entries in the Start menu”;</li><li>where: “It is installed for your account only, without any administrator right”, with the names of the two folders;</li><li>whether Windows already knows a Python that fits. If it knows one: “Python: a Python 3.11 to 3.14 is registered on this computer.” If it knows none: “Nothing is downloaded now.”, and the question will come at the first start (step 5);</li><li>that the file is not signed: “This installer is not signed: nothing proves where it comes from but the place you took it from.”</li></ul>
+<p>Click <strong>Install</strong>. The <strong>Cancel</strong> button stops everything: nothing is then changed on the computer.</p>
+<p><strong>You should see</strong> a window that says “The files of the suite are being copied or removed.”, then the final window (step 4). Windows should not ask you for any administrator password.</p>
+<p><strong>If the window says</strong> “A more recent version of SOG Suite is already installed for this account. Nothing is changed.”: you already have a suite more recent than this file. There is nothing to do.</p>
+<p><em>Picture to come: the first window of the installer.</em></p>
+<h2 id="step-4-click-finish">Step 4. Click “Finish”</h2>
+<p>The final window says “The suite is installed.”, recalls the three entries of the Start menu, how to stop the suite and how to remove it. Click <strong>Finish</strong>.</p>
+<p><strong>You should see</strong>, in the Start menu, when you type “SOG”, the three entries <strong>SOG Pilot</strong>, <strong>SOG Company</strong> and <strong>SOG Maintenance</strong>.</p>
+<p><strong>If the window says</strong> “The installation stopped before its end. What had been copied was taken away: the suite is not installed.”: nothing is left on the computer. Tell us what you saw.</p>
+<p><em>Picture to come: the final window, and the three entries in the Start menu.</em></p>
+<h2 id="step-5-start-the-suite-from-the-start-menu">Step 5. Start the suite from the Start menu</h2>
+<p>Open the Start menu, type “SOG”, then click <strong>SOG Pilot</strong>.</p>
+<p>A black window with white text opens: the <strong>launcher</strong>, the small program that starts the suite for you, writes what it does there (in French). <strong>Closing this window stops the suite.</strong> You can minimise it. Another way to stop it, without touching this window: in the suite, open <strong>Settings</strong>, then <strong>Administration</strong>, then <strong>Stop the suite</strong>; click the <strong>Stop the suite</strong> button, then confirm.</p>
+<p><strong>If the black window asks a question</strong>, it does nothing without your agreement. You answer it with the keyboard: the <strong>letter of yes</strong> (<strong>y</strong> in English), then the <strong>Enter</strong> key. Any other answer, or no answer, means no.</p>
+<ul><li><strong>Python is missing</strong>: the window writes “Python is not installed on this computer. The suite needs it.”, then “Install it now with winget, the Windows tool (source: Microsoft)?”. If you answer <strong>y</strong>, Windows installs Python for you. If you answer no, the window writes “Nothing was installed.” and says where to take Python yourself (python.org; tick the box “Add python.exe to PATH” in its installer), then do this step again.</li><li><strong>Reading PDF files</strong>: step 5 of the <a href="installation.en.html">Windows page</a> says what the question offers and what to answer.</li></ul>
+<p><strong>If your Python is more recent than version 3.14</strong>, the suite starts all the same, and the black window says so itself, in French: “n'est pas encore pris en charge : la suite démarre, mais l'OCR des constructeurs de poste ne s'y installe pas”, after the number of your version (this version is not supported yet: the suite starts, but the OCR does not install on it). OCR is the reading of text in a picture; the rest of the suite works.</p>
+<p><strong>You should see</strong>, at the end of the lines, “Suite servie sur http://127.0.0.1:8000/” then “Laissez cette fenêtre ouverte pendant l’utilisation”. Your browser opens by itself on a page of your own computer.</p>
+<p>The two other entries of the menu open the same suite on another application: <strong>SOG Company</strong> (the missions, the register, the fleet) and <strong>SOG Maintenance</strong> (the data, the databases and the settings of the suite on this computer).</p>
+<p><em>Picture to come: the black window of the launcher, at the end of its lines.</em></p>
+<h2 id="the-rest">The rest</h2>
+<p>Go on with <strong>step 7</strong> of the <a href="installation.en.html">Windows page</a>: from the first page of the suite to your first flight, it is the same. The second part of that page (seeing your airfield charts, which asks to install libraries) is not yet described for a suite installed by the installer: ask us (how to tell us: at the top of this page).</p>
+<h2 id="update">Update</h2>
+<p>When a newer installer is offered: stop the suite (step 5), take the new file, then do steps 1 to 4 again. The new installer replaces the old version with the new one. What is yours is not touched: it is in the other folder of your account, not in the folder of the suite.</p>
+<p>To check, start the suite, open <strong>Settings</strong>, then the group <strong>About</strong>. <strong>You should see</strong> a line that says <strong>Version</strong>, followed by the number of the new version and its date.</p>
+<p><strong>If you open by mistake an installer older</strong> than the suite already installed, it refuses and changes nothing: step 3 says the sentence it shows.</p>
+<p><em>Tried by the test machine, with nobody in front of the screen: a newer installer replaced the old one, what is yours stayed unchanged and the suite started again; an older installer was refused. The window Windows shows during the replacement, and the one of the refusal, have not been seen by anyone yet.</em></p>
+<h2 id="remove-the-suite">Remove the suite</h2>
+<p>Stop the suite (step 5). Open the <strong>Settings</strong> of Windows, then <strong>Apps</strong>, then <strong>Installed apps</strong>. Look for <strong>SOG Suite</strong>, open the “…” menu of its line, then choose <strong>Uninstall</strong>.</p>
+<p><strong>You should see</strong> the three “SOG” entries disappear from the Start menu, and the folder of the suite disappear. Python, if it was installed for the suite, stays: other programs may use it.</p>
+<p><strong>What is yours stays too</strong>, in the folder <code>AppData\Local\sog-suite</code> of your account: removing the suite never erases it. If you install the suite again, it finds it. To erase everything, delete that folder yourself.</p>
+<p><em>Not tried by hand yet: the test machine removes the suite with a Windows command, without going through this screen.</em></p>
+</main>
+</body>
+</html>
