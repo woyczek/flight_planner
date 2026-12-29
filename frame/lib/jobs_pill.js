@@ -114,10 +114,25 @@
     });
   }
   /** La fin d'un travail vu courir ou lancé par la page : sa vue, une fois, dit comment il a fini. Ne lève jamais ; sans fin lue (lanceur relancé, travail oublié) : rien n'est dit, faux. */
-  async function finished(id, name, key, read = false, auto = false) {
+  async function finished(id, name, key, read = false, auto = false, seen = {}) {
     const res = await deps.request(`regen/job?id=${encodeURIComponent(id)}`).catch(() => null),
       v = res && res.status < 400 && res.body && typeof res.body === 'object' ? res.body : null;
     if (!v || !['done', 'error', 'cancelled'].includes(v.state)) return false;
+    // la FIN d'une mise à jour de données, dite à qui l'a demandée (la veille d'un vol, frame/lib/need_kit.js : un besoin dont le travail a ÉCHOUÉ chez l'éditeur n'est pas redemandé au démarrage) : l'issue que la vue du travail
+    // donne déjà (état, résultat, arguments), aucune route de plus ; les zones sont celles de la demande, revalidées
+    if (key === 'base|update' && v.state !== 'cancelled') window.dispatchEvent?.(new CustomEvent('sog-job-end', {
+      detail: {
+        set: 'base',
+        verb: 'update',
+        why: typeof(v.why ?? seen.why) === 'string' ? v.why ?? seen.why :
+        '', // la vue du travail, sinon ce que la liste en disait quand il courait
+        zones: (Array.isArray(v.args?.zones) ? v.args.zones : Array.isArray(seen.zones) ? seen.zones : []).filter(z =>
+          typeof z === 'string' && /^[A-Za-z0-9_-]{1,12}$/
+          .test(z)).slice(0, 12).map(z => z.toLowerCase()),
+        ok: v.state === 'done' && v.result?.ok !== false,
+        name
+      }
+    }));
     if (FAIL_SAID[key] && (v.state === 'error' || (v.state === 'done' && v.result?.ok === false))) await sayFail(id, name, key, v
       .result);
     else if (v.state === 'done') await sayAside(id, key, v.result);
@@ -158,14 +173,16 @@
         name: V().nameOf(j, opts()),
         key: keyOf(j),
         read: j.read,
-        auto: j.auto
+        auto: j.auto,
+        why: j.why,
+        zones: j.args.zones
       }])),
       queued = new Set((next?.queue || []).map(
         keyOf)); // une demande de même sorte remise en file : le travail a été cédé à un geste, il repart seul, ce n'est pas une fin
     for (const [id, r] of running)
       if (!now.has(id)) {
         hw.delete(id);
-        if (!queued.has(r.key)) void finished(id, r.name, r.key, r.read, r.auto);
+        if (!queued.has(r.key)) void finished(id, r.name, r.key, r.read, r.auto, r);
       }
     // un travail lancé par la page et fini avant toute lecture (un échec immédiat) : sa fin est lue quand même
     for (const [id, r] of asked)

@@ -25,7 +25,10 @@ export const cleanNeed = x => plain(x) && typeof x.layer === 'string' && LAYER.t
   layer: x.layer,
   ...(typeof x.icao === 'string' && ICAO.test(x.icao) ? {
     icao: x.icao
-  } : {})
+  } : {}),
+  ...(x.job === true ? {
+    job: true
+  } : {}) // le besoin a échoué APRÈS son départ, dans le travail du lanceur (et non à la demande) : la phrase n'est pas la même
 } : null;
 
 /** L'identité d'un besoin (pour comparer : tenu, déjà demandé) : pays, couche, terrain. */
@@ -96,8 +99,11 @@ export function needMemory(store) {
     /** Des besoins dont le téléchargement a échoué pour CE vol (la clé) : la liste d'un autre vol est remplacée. */
     fail: (key, needs) => update(d => {
       const same = d.failed?.key === key,
-        all = [...(same ? d.failed.needs : []), ...needs.map(cleanNeed).filter(Boolean)].filter((x, i, l) => l.findIndex(y => needId(
-          y) === needId(x)) === i).slice(0, NEEDS_MAX);
+        fresh = needs.map(cleanNeed).filter(
+          Boolean), // le plus récent l'emporte (un échec à la demande efface « après son départ », et inversement)
+        all = [...(same ? d.failed.needs.filter(x => !fresh.some(y => needId(y) === needId(x))) : []), ...fresh].filter((x, i, l) => l
+          .findIndex(y => needId(
+            y) === needId(x)) === i).slice(0, NEEDS_MAX);
       return all.length && typeof key === 'string' && key.length <= 4000 ? {
         ...d,
         failed: {
@@ -148,7 +154,10 @@ export function failedNeeds(todo, taken, zoneOfCode) {
     zone: zoneOfSkipped(s, zoneOfCode),
     layer: typeof s.layer === 'string' ? s.layer : ''
   })).filter(s => s.zone);
-  return (Array.isArray(todo) ? todo : []).map(cleanNeed).filter(Boolean).filter(x => bad.some(s => s.zone === zoneOfNeed(x, zoneOfCode) &&
+  return (Array.isArray(todo) ? todo : []).map(cleanNeed).filter(Boolean).map(({
+    job,
+    ...x
+  }) => x).filter(x => bad.some(s => s.zone === zoneOfNeed(x, zoneOfCode) &&
     (!s.layer || s.layer === x.layer)));
 }
 
@@ -160,4 +169,29 @@ export async function settle(memory, key, todo, taken, zoneOfCode) {
   if (bad.length) await memory?.fail(key, bad);
   await memory?.release(x => mine.has(needId(x)) && !ids.has(needId(x)));
   return bad;
+}
+
+/** Ce que la veille a DEMANDÉ et dont le travail court ou attend (`started`, `waiting` de `take`), par pays : { clé du vol, besoins }. Le travail d'un pays qui échoue ensuite chez l'éditeur (la fin que la pastille des travaux
+ *  dit : l'événement 'sog-job-end') est gardé comme un refus de `take` : au démarrage suivant `need` le liste encore, il n'est PAS redemandé. Session seulement : un travail d'une page rechargée n'est pas suivi d'ici. */
+export function sentLedger() {
+  const m = new Map();
+  return {
+    note(key, todo, taken, zoneOfCode) {
+      const live = new Set([...zonesOf(taken?.started), ...zonesOf(taken?.waiting)]);
+      for (const x of (Array.isArray(todo) ? todo : []).map(cleanNeed).filter(Boolean)) {
+        const z = zoneOfNeed(x, zoneOfCode);
+        if (!live.has(z)) continue;
+        const e = m.get(z) ?? {
+          key,
+          needs: []
+        };
+        if (!e.needs.some(y => needId(y) === needId(x))) e.needs.push(x);
+        e.key = key;
+        m.set(z, e);
+      }
+      while (m.size > 50) m.delete(m.keys().next().value);
+    },
+    get: zone => m.get(zone) ?? null,
+    drop: zone => void m.delete(zone)
+  };
 }

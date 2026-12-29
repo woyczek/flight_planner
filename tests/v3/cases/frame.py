@@ -25918,6 +25918,11 @@ def k3074(c):
         o.rFailAgain = await retry({ started: [], waiting: [], skipped: [{ zone: 'xa', layer: 'airways', why: 'failed' }] }); o.afterFailAgain = await ids();
         o.rThrow = await retry('throw'); o.afterThrow = await ids();
         o.rOk = await retry({ started: ['xa'], waiting: [], skipped: [] }); o.afterOk = await ids();
+        // a job that STARTED and failed at the publisher: the sentence of the jobs (FrameJobsView.T.endFailed, read at its source), the name of the job, the same « Réessayer » when the needs are kept; ‘err’
+        notes.length = 0; await memory.fail('k', [{ zone: 'xa', layer: 'spaces', job: true }]); await say.jobFailed({ zone: 'xa', name: 'Base · Mettre à jour' });
+        o.job = [notes.map(n => [n.kind, n.key, !!n.action]), notes[0]?.text, window.FrameJobsView.T.endFailed[i].replace('{name}', 'Base · Mettre à jour')];
+        notes.length = 0; await say({ taken: { skipped: [{ zone: 'xa', layer: 'spaces', why: 'failed' }] } }); o.jobRestart = [notes.map(n => [n.kind, n.key]), /Mettre|Update|aktualis|Actualiz/i.test(notes[0]?.text) && !notes[0]?.text.includes(HX.notStarted[i].slice(0, 12))];
+        notes.length = 0; await say.jobFailed({ zone: '../x', name: 'x' }); o.jobBad = notes.length;
         o.silent = [];
         for (const why of ['busy', 'auto-limit', 'auto-refused', 'launcher', 'tried', 'already', 'unknown'])
           o.silent.push(await run({ started: [], waiting: [{ zone: 'xa', layer: 'spaces' }], skipped: [{ zone: 'xa', layer: 'spaces', why }, { icao: 'LFXC', why }], left: [] }));
@@ -25938,6 +25943,8 @@ def k3074(c):
         c.eq([o['rFailAgain'][0], o['rFailAgain'][1], o['afterFailAgain']], [[['xa/spaces', 'xa/airways', 'LFXC/procedures']], [['warn', 'need-failed-xa', True]], ['xa/airways', 'xb/spaces']], f"[{i}] failed again on ONE slice: only that one stays held, the others are freed; the note has its button", what=f'retry again {i}')
         c.eq([o['rThrow'][0], o['rThrow'][1], o['afterThrow']], [[['xa/airways']], [['warn', 'need-failed-xa', True]], ['xa/airways', 'xb/spaces']], f"[{i}] the second gesture replays ONLY the slice that failed (xa/airways); a launcher that throws: said again, nothing changed", what=f'retry slice {i}')
         c.eq([o['rOk'][0], o['rOk'][1], o['afterOk']], [[['xa/airways']], [['info', 'need-building-xa', False]], ['xb/spaces']], f"[{i}] it starts: the download is said, the need is freed, the other country is untouched", what=f'retry ok {i}')
+        c.eq([o['job'][0], o['job'][1] == o['job'][2]], [[['err', 'need-failed-xa', True]], True], f"[{i}] a job that started and failed at the publisher: the sentence of the jobs with the name of the job, the same button", what=f'job failed {i}')
+        c.eq([o['jobRestart'], o['jobBad']], [[[['err', 'need-failed-xa']], True], 0], f"[{i}] at the next start the same sentence comes back (never « did not start »); a bad zone says nothing", what=f'job restart {i}')
         c.eq(o['silent'], [[]] * 7, f"[{i}] busy, ceiling, refusal, no launcher, already asked, already here, unknown: NOTHING is said, nothing is refused", what=f'silent {i}')
         c.eq(o['junk'], [[]] * 5, f"[{i}] no taken, a number, bad zones, bad skipped: nothing, no exception", what=f'junk {i}')
     c.check_errors()
@@ -26051,6 +26058,79 @@ def k3259(c):
     put("{ route: { ...f.route, dep: 'LFXC', arr: 'LFXD', rules: 'Y' } }")
     c.until("window.__need.take.length === 2", timeout=6000, what='the request after a change of the flight')
     c.eq([takes()[-1], failed()], [['xa/fra-rad'], []], 'the flight asks it again (another key frees the failure): asked once, and no longer a failure', what='freed by a change')
+    # 9. a download that STARTS and then FAILS at the publisher (the job ends in failure: the end that the pill of the jobs reads): kept like a refusal of `take`, said with the sentence of the jobs, not replayed at the next start
+    mode('ok')
+    c.js("() => localStorage.setItem('__built', '[]')")
+    put("{ route: { ...f.route, dep: 'LFXC', arr: 'LFXD', rules: 'I' } }")
+    reload()
+    c.eq([takes(), failed()], [[['xa/spaces', 'xa/airways', 'LFXC/procedures', 'LFXD/procedures']], []], 'a new session, nothing built: asked, started, nothing kept', what='job started')
+    END = "ok => window.dispatchEvent(new CustomEvent('sog-job-end', { detail: { set: 'base', verb: 'update', why: 'update-data', zones: ['xa'], ok, name: 'Base · Mettre à jour' } }))"
+    c.js("() => window.dispatchEvent(new CustomEvent('sog-job-end', { detail: { set: 'base', verb: 'update', why: 'other', zones: ['xa'], ok: false, name: 'x' } }))")
+    c.js("() => window.dispatchEvent(new CustomEvent('sog-job-end', { detail: { set: 'base', verb: 'update', why: 'update-data', zones: ['fr', '../x'], ok: false, name: 'x' } }))")
+    c.wait(500)
+    c.eq(failed(), [], 'the end of a job that is not the one of the flight (another cause, another country, a bad zone): nothing is kept', what='other jobs')
+    c.js("() => window.dispatchEvent(new CustomEvent('sog-job-end', { detail: { set: 'base', verb: 'update', why: 'update-data', zones: ['xa'], ok: false, name: 'Base · Mettre à jour (Xlande)' } }))")
+    c.until("[...document.querySelectorAll('.f-note')].some(n => n.textContent.includes('échec'))", timeout=4000, what='the failure of the job')
+    notes_ = lambda: [re.sub(r'[\u202f\u00a0]', ' ', n) for n in c.notes() if 'échec' in n or 'démarré' in n]
+    c.eq([failed(), [('Base · Mettre à jour (Xlande) : échec' in n) for n in notes_()], any('Réessayer' in n for n in notes_())], [['LFXC/procedures', 'LFXD/procedures', 'xa/airways', 'xa/spaces'], [True], True], 'the job failed at the publisher: the needs of the country are kept; the pilot reads the sentence of the jobs « {job} : échec » (never « n’a pas démarré », which would be false) with « Réessayer »', what='job failed')
+    c.js("() => localStorage.setItem('__built', '[]')")      # the job failed: nothing was built, `need` still lists it
+    reload()
+    c.eq([P()['take'], doc().get('failed') is not None], [0, True], 'the next start: `need` still lists them, NOTHING is asked (the publisher is not hit again at every start)', what='restart after job failure')
+    n2 = [n for n in c.notes() if 'échec' in n]
+    c.ok(len(n2) == 1 and 'Mettre à jour' in n2[0] and not any('démarré' in n for n in c.notes()), c.notes(), 'the failure comes back once with the sentence of the jobs (the name composed by the jobs view), not « n’a pas démarré »', what='restart note')
+    c.js("() => { const b = [...document.querySelectorAll('#fNotes .f-note [data-act]')].at(-1); b && b.click() }")
+    c.until("window.__need.take.length === 1", timeout=4000, what='the gesture')
+    c.wait(600)
+    c.eq([takes(), failed()], [[['xa/spaces', 'xa/airways', 'LFXC/procedures', 'LFXD/procedures']], []], '« Réessayer » replays exactly the needs that failed; started: no longer held', what='retry job')
+    c.js(END, True)
+    c.wait(400)
+    c.eq(failed(), [], 'the job that ends well keeps nothing', what='job ok')
+    c.check_errors()
+
+
+@case('K3051', 'The pill of the jobs says the END of a data update to whoever asked it (frame/lib/jobs_pill.js, the event « sog-job-end »: the set, the verb, the cause, the zones of the request, ok): a job that ends in error, or done with ok false, says ok false; one that ends well, ok true; a job that is cancelled, or another verb, says nothing (the reading of the job view that the pill already makes: no new route of the launcher)', 'K',
+      designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'launcher'),
+      rule="The ergonomist (29 Dec 2026): a download that STARTS and then FAILS at the publisher (429, outage, changed page) is the case that the bound aims at: the frame reads the outcome of the job from what the jobs already expose, without a new route of the launcher. The stub is the launcher: its list and its view of the job; no network.")
+def k3051(c):
+    st = {'list': {'ok': True, 'place': None, 'side': None, 'reads': [], 'queue': [], 'locks': []}, 'view': {}}
+    job = lambda jid, verb='update', **k: {'id': jid, 'set': 'base', 'verb': verb, 'args': {'zones': ['xa', '../x', 'fr']}, 'age': 40, 'alive': 'alive', 'cancelling': False, 'author': 'ABC', 'screen': '', 'why': 'update-data', 'stop': 'clean',
+                                          'effect': 'done-stays', 'also': '', 'tries': 0, 'step': '', 'done': 1, 'total': 3, 'unit': 'zones', 'background': True, **k}
+
+    def handler(route):
+        u = urllib.parse.urlparse(route.request.url)
+        body = {}
+        if u.path.endswith('/__setup/status'):
+            body = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+        elif u.path.endswith('/__setup/sync-status'):
+            body = {'ok': True, 'repo': True, 'upstream': 'origin/main', 'remote': 'origin', 'ahead': 0, 'behind': 0, 'changedTotal': 0}
+        elif u.path.endswith('/__setup/changes'):
+            body = {'head': 'h1', 'tree': {}}
+        elif u.path.endswith('/__setup/regen/list'):
+            body = st['list']
+        elif u.path.endswith('/__setup/regen/job'):
+            body = st['view']
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    c.open('help', docs=LEVEL3, wait=False, trigram='ABC')
+    c.until("!!(window.FrameJobsPill && document.getElementById('fSync'))", timeout=20000, what='the frame and the pill')
+    c.js("() => { window.__ends = []; window.addEventListener('sog-job-end', e => window.__ends.push(e.detail)) }")
+    c.wait(800)
+
+    def run(jid, state, result=None, verb='update'):
+        st['list']['place'] = job(jid, verb)
+        c.until("document.getElementById('fSync')?.dataset.state === 'work' || document.getElementById('fLimit')?.hasAttribute('data-work')", timeout=15000, what=f'the job {jid} runs')
+        st['view'] = {'ok': True, 'id': jid, 'state': state, 'step': '', 'done': 3, 'total': 3, 'unit': 'zones', 'result': result or {'ok': True}}
+        st['list']['place'] = None
+        c.wait(3500)
+    n0 = lambda: len(c.js('() => window.__ends'))
+    run('e2', 'done', {'ok': False, 'cause': 'network'})
+    run('e3', 'done', {'ok': True})
+    run('e4', 'cancelled')
+    run('e5', 'done', {'ok': True}, verb='build')
+    run('e1', 'error', {'ok': False})
+    ends = c.js('() => window.__ends')
+    c.eq([(e['ok'], e['set'], e['verb'], e['why'], e['zones']) for e in ends], [(False, 'base', 'update', 'update-data', ['xa', 'fr']), (True, 'base', 'update', 'update-data', ['xa', 'fr']), (False, 'base', 'update', 'update-data', ['xa', 'fr'])], 'an error, a done with ok false, a done well: three ends, the zones of the request revalidated (a bad one dropped, lower-case); a cancelled job and another verb: none', what='ends')
+    c.ok(all(isinstance(e['name'], str) and e['name'] for e in ends), str(ends), 'the end carries the name of the job as the pill says it', what='name')
     c.check_errors()
 
 

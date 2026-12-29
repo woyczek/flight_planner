@@ -23,7 +23,8 @@ export function needSay({
   notify,
   dismissNote,
   root,
-  memory
+  memory,
+  sent
 } = {}) {
   const names = zone => {
     const n = aerodb()?.zoneNames?.(zone);
@@ -55,6 +56,12 @@ export function needSay({
     const kept = (await memory?.read())?.failed?.needs ?? [];
     for (const zone of failedZones(taken, zoneOf)) {
       const mine = kept.filter(x => zoneOfNeed(x, zoneOf) === zone);
+      if (mine.some(x => x.job)) { // un travail parti qui a échoué chez l'éditeur : la phrase des travaux, jamais « n'a pas démarré »
+        await said.jobFailed({
+          zone
+        });
+        continue;
+      }
       say(H, zone, H.notStarted, 'warn', `need-failed-${zone}`, mine.length && typeof aerodb()?.reference?.take === 'function' ? {
         label: t(H.retry),
         run: () => retry(H, zone)
@@ -69,6 +76,7 @@ export function needSay({
     if (!mine.length) return;
     const taken = await Promise.resolve(aerodb()?.reference?.take?.(mine)).catch(() => null);
     if (taken) await settle(memory, key, mine, taken, zoneOf);
+    if (taken) sent?.note(key, mine, taken, zoneOf);
     if (taken && zonesOf(taken.started).includes(zone)) return said({
       taken
     });
@@ -84,5 +92,38 @@ export function needSay({
       run: () => retry(H, zone)
     });
   }
+  // un travail ACCEPTÉ (`started`) qui échoue ensuite chez l'éditeur (refus du site, 429, source en panne) : la fin est celle que la pastille des travaux a lue (frame/lib/need_kit.js l'écoute) ; la phrase est celle des travaux
+  // (FrameJobsView.T.endFailed, lue à sa source : « {travail} : échec. », le nom du travail tel que la pastille le dit), le bouton le même « Réessayer » : il rejoue exactement les besoins de ce pays
+  said.jobFailed = async ({
+    zone,
+    name
+  } = {}) => {
+    const H = await words(),
+      V = window.FrameJobsView,
+      row = V?.T?.endFailed;
+    if (!H || !Array.isArray(row) || !zonesOf([zone]).length) return;
+    // le nom du travail : celui de la pastille quand elle l'a dit ; au redémarrage, le même nom composé par la vue des travaux
+    name ||= V.nameOf?.({
+      set: 'base',
+      verb: 'update',
+      args: {
+        zones: [zone],
+        icao: '',
+        level: 0,
+        levels: []
+      }
+    }, {
+      t
+    }) ?? '';
+    notify(t(row, {
+      name
+    }), 'err', {
+      key: `need-failed-${zone}`,
+      action: {
+        label: t(H.retry),
+        run: () => retry(H, zone)
+      }
+    });
+  };
   return said;
 }

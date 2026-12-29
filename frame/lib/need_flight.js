@@ -100,6 +100,7 @@ export async function runNeed({
   levelBand,
   said,
   memory,
+  sent,
   asked = new Set(),
   told = new Set()
 } = {}) {
@@ -147,6 +148,7 @@ export async function runNeed({
     if (asked.size > 500) asked.clear();
     const taken = await R.take(todo);
     try {
+      sent?.note(key, todo, taken, c => R.preview?.(c)?.zone);
       // un besoin qui a échoué n'est pas « déjà demandé » : un autre vol (une autre clé) le redemande ; le même vol le tient (heldOf)
       for (const b of await settle(memory, key, todo, taken, c => R.preview?.(c)?.zone)) asked.delete(needId(b));
     } catch {
@@ -172,6 +174,7 @@ export function needFeeder({
   root,
   said,
   memory,
+  sent,
   served
 } = {}) {
   const asked = new Set(), // les besoins déjà demandés dans cette session (un redémarrage les redemande, sauf ceux qui ont échoué)
@@ -191,6 +194,7 @@ export function needFeeder({
         flight,
         said,
         memory,
+        sent,
         asked,
         told,
         levelBand: (await import(new URL('frame/lib/current_flight.js', root).href).catch(() => null))?.levelBand
