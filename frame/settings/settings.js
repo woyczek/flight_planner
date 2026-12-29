@@ -190,11 +190,6 @@
     export: ['Sauvegarder', 'Back up', 'Sichern', 'Hacer una copia'],
     import: ['Reprendre une sauvegarde…', 'Restore a backup…', 'Sicherung übernehmen…', 'Recuperar una copia…'],
     replace: ['Remplacer par un fichier…', 'Replace from a file…', 'Durch eine Datei ersetzen…', 'Sustituir por un fichero…'],
-    exported: ['Sauvegarde exportée : {d} fichier(s), {p} écriture(s) en attente, {k}.',
-      'Backup exported: {d} file(s), {p} pending write(s), {k}.',
-      'Sicherung exportiert: {d} Datei(en), {p} ausstehende Änderung(en), {k}.',
-      'Copia exportada: {d} fichero(s), {p} escritura(s) pendiente(s), {k}.'
-    ],
     importAsk: [
       'Fusionner la sauvegarde du {d} ? Rien de cet appareil n’est perdu : seul ce qui manque ici ou y est plus ancien est repris.',
       'Merge the backup of {d}? Nothing of this device is lost: only what is missing here or older here is taken.',

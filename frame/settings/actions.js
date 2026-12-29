@@ -64,30 +64,6 @@
     if (/[?&](config|import)=/.test(location.hash)) history.replaceState(null, '', `${location.pathname}${location.search}#settings`);
   };
 
-  /** Exporte la sauvegarde de cet appareil en un fichier (FrameData.dump : copies, écritures en attente, conflits ; jamais
-   *  de jeton ; bases de référence exclues). */
-  async function exportDevice(env) {
-    const {
-      c,
-      bytes
-    } = env;
-    const d = await c.FD.dump(),
-      a = Object.assign(document.createElement('a'), {
-        href: URL.createObjectURL(new Blob([d.text], {
-          type: 'application/json'
-        })),
-        download: d.name
-      });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
-    c.notify(window.SogSettingsKit.agreeT(c.t)(T.exported, {
-      d: d.counts.docs,
-      p: d.counts.pending,
-      k: bytes(d.counts.bytes, c.t, c.lang)
-    }), 'ok');
-  }
   /** La phrase des éléments du fichier que la reprise n'a pas pris (chemin hors des préfixes que ce poste écrit, forme refusée, document trop gros) : jamais une reprise à moitié sans le dire ; rien s'il n'y en a pas. */
   const skippedSay = (c, r) => r.skipped > 0 ? ` ${window.SogSettingsKit.agreeT(c.t)(T.skipped, {
     n: r.skipped
