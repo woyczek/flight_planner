@@ -535,20 +535,36 @@ not asked twice, and nothing here needs a network.
   of the installed suite says that version; owners and modes; the file of the pilot says what he wrote and the list
   of the state is the same, line for line.
 - **The older package over the following one.** A package carries no script (a rule of this lot), so **it cannot
-  refuse an older one itself, as the Windows installer does**: only the tool of the system can. `apt` is given the
-  line of the tutorial without `-y`, and the answer « n » (the setting by which the image of a machine may answer
-  yes to every question is switched off for that line): it must name the downgrade, ask, and stop; a pilot who
-  answers yes there goes back to the older version. `dnf` is asked with `-y`: what it says, how it ends and the version
-  it leaves are **told, not judged** (a warning if it went back to the older one). What is judged for both: one
-  package, whole, and nothing of the pilot changed.
+  refuse an older one itself, as the Windows installer does**: only the tool of the system can, and neither
+  refuses: each names the downgrade and asks. Both are given the line of the tutorial without `-y`, and the answer
+  « n » (for `apt`, the setting by which the image of a machine may answer yes to every question is switched off
+  for that line): the tool must name the downgrade and stop, with one package, whole, at the following version, and
+  nothing of the pilot changed. A pilot who answers yes there, or who adds `-y` to the line of `dnf`, goes back to
+  the older version.
+- Root reads the state of the pilot only when no folder that leads to it is a link and **no program of his account
+  still runs** (the processes this one sees, by their owner; a name is printed for each one found): otherwise
+  nothing is read and nothing is upgraded.
 - The suite that is installed then is started once more by the pilot, with the proofs of the first start, and
   removed as before.
 
-**Never played**: none of this has run on a machine yet. What `apt` and `dnf` do when asked for an older package
-is written here from memory of those tools, not from a reading of their documentation or of a run; the first run
-says it. What it will not prove: an upgrade between two real versions whose files differ by more than one; an
-upgrade by `dpkg -i`, `rpm -U` or a software centre; a system where the newer package asks for a dependency the
-older one did not (the network is cut: `dnf` and `apt` could not fetch it).
+**Run 52535565581** (commit `6b9560442c`, green on five jobs; the first play). `.deb`, Ubuntu 24.04: `apt install
+-y` put `6.0.0~alpha.9` over `6.0.0~alpha.8` (« 1 upgraded », ended with 0); one package, `dpkg --verify` empty,
+`version.json` agrees, the file of the pilot and the 233 lines of his state unchanged. Asked for the older package,
+`apt` wrote « The following packages will be DOWNGRADED », asked « Do you want to continue? [Y/n] », and on « n »
+wrote « Abort. » and ended with 1: nothing changed. `.rpm`, Fedora 44, `dnf5` 5.4.10: `dnf install -y --cacheonly`
+upgraded (« Upgrading », « replacing », ended with 0); one package, `rpm -V` empty, the 220 lines of the state
+unchanged. Asked for the older package **with `-y`** (told, not judged, at that run), `dnf` wrote « Downgrading »
+and **went back to `6.0.0~alpha.8`**, ended with 0; the state of the pilot was unchanged there too. So in that run
+the suite started after the upgrade was, for the `.rpm`, the older one again; for the `.deb`, the following one
+(its launcher says the version of `config/repository_tree`, the same in both packages: the start does not tell
+them apart; the version of the package and `version.json` do). Since then `dnf` is asked as `apt` is, without `-y`
+and answered « n », and judged (**never played**: whether `dnf` prints its question when nobody is at a keyboard
+is told, not judged).
+
+What this does not prove: an upgrade between two real versions whose files differ by more than one; an upgrade by
+`dpkg -i`, `rpm -U` or a software centre; a system where the newer package asks for a dependency the older one did
+not (the network is cut: `dnf` and `apt` could not fetch it); what a tool does when a pilot answers yes (only said
+by the run of `dnf -y`); any other system than Ubuntu 24.04 and Fedora 44.
 
 **What it does not prove.** While `FEDORA_INSTALL` is not `'true'`, the `.rpm` is **not installed** anywhere.
 Once it is, it is installed on **one** system, Fedora, by `dnf`: not on openSUSE (`zypper`), not on a Red Hat
@@ -687,7 +703,9 @@ Three things follow the remarks on that commit: the artifact of the following pa
 summary, which the check of the build reads back; and the walk of the state never enters a link (a junction is
 noted as a link, not read). Run 52531923363, green, played those three and judged the three forced languages. One
 more since, from the remark on that reading: the folder of the state **itself** is tested before anything is read in
-it, and the upgrade stops if it is a link (never played on a machine: no run has met such a link).
+it, and the upgrade stops if it is a link (run 52535565664, green: no run has met such a link, the stop itself was
+never played on a machine). The steps `start` and `remove` now list and count the state with that same walk, which
+never enters a link, where they used a recursive listing that follows a junction (never played).
 
 **What it does not prove, and what waits.**
 

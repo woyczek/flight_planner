@@ -580,6 +580,22 @@ trial_upgrade() {
       return 1
     fi
   done
+  # and never while a program of his still runs (the start stops the launcher it started: proved here, on the list of
+  # the processes this one sees): nothing can then change a file between two readings
+  owner=$(stat -c %u "$home")
+  running=0
+  for process in /proc/[0-9]*; do
+    if [ "$(stat -c %u "$process" 2> /dev/null || true)" = "$owner" ]; then
+      running=$((running + 1))
+      # its name, as the kernel says it: printable signs only, cut, after fixed words
+      echo "  still running: $(tr -cd '[:print:]' < "$process/comm" 2> /dev/null | cut -c1-40 || true)"
+    fi
+  done
+  echo "processes of the account of the pilot still running: $running"
+  if [ "$owner" = 0 ] || [ "$running" != 0 ]; then
+    echo "::error::a program of the pilot still runs, or his home is root's: his state is not read, nothing is upgraded"
+    return 1
+  fi
   if [ "$(cat "$home/.local/share/sog-suite/upgrade-witness.txt" 2> /dev/null || true)" != "$WITNESS" ]; then
     echo "::error::the pilot has no file of his own in the folder of state: nothing is upgraded"
     return 1
@@ -610,29 +626,25 @@ trial_upgrade() {
   fi
 
   # The older package over the following one. Neither package carries a script: only the tool of the system can
-  # refuse. apt is given the line of the tutorial as it is, without « -y », and the answer « n » (a choice of this
-  # trial, no tutorial says it): it must NAME the downgrade and stop; a pilot who answers yes there goes back to
-  # the older version, and nothing of the package can prevent it. dnf is asked with « -y »: what it says, how it
-  # ends and the version it leaves (the following one, or the OLDER one if it went back) are TOLD, NOT JUDGED:
-  # never played before, and no script of the package could change it. What is judged for both: one package, whole,
-  # and nothing of the pilot changed
-  now=$to
+  # refuse, and neither tool does: each NAMES the downgrade and asks (run 52535565581: apt, answered « n », stopped;
+  # dnf, given « -y », went back to the older version, the state of the pilot untouched). So both are given the line
+  # of the tutorial as it is, without « -y », and the answer « n » (a choice of this trial, no tutorial says it):
+  # the tool must name the downgrade and stop, and nothing may change; a pilot who answers yes there goes back to the
+  # older version, and nothing of the package can prevent it. Whether dnf prints its question when nobody is at a
+  # keyboard is told, not judged (never played)
   code=0
   if [ "$form" = rpm ]; then
-    say "dnf install of the OLDER package over the following one"
-    dnf install -y --cacheonly "$older" > "$WORK/tool.txt" 2>&1 || code=$?
+    say "dnf install of the OLDER package over the following one, answered « n »"
+    printf 'n\n' | dnf install --cacheonly "$older" > "$WORK/tool.txt" 2>&1 || code=$?
     told "$WORK/tool.txt" "tool"
-    now=$(version_installed rpm)
-    echo "told, not judged: dnf ended with $code and the installed version is ${now:-none}"
-    if [ "$now" = "$to" ]; then
-      fact="dnf left the following version ($to) installed (it ended with $code)"
-    elif [ "$now" = "$from" ]; then
-      fact="dnf WENT BACK to the older version ($from): the package carries no script and cannot refuse"
-      echo "::warning::asked for the older package with « -y », dnf went back to the older version"
-    else
-      echo "::error::after the older package was asked, the installed version is neither of the two"
+    named=$(grep -ci 'downgrad' "$WORK/tool.txt" || true)
+    asked=$(grep -ci 'is this ok' "$WORK/tool.txt" || true)
+    echo "dnf ended with $code; lines that name a downgrade: $named; told, not judged: lines that ask whether it is ok: $asked"
+    if [ "$code" = 0 ] || [ "$named" = 0 ]; then
+      echo "::error::dnf did not name the downgrade and stop on the answer « n »"
       bad=1
     fi
+    fact="dnf named the downgrade and stopped on the answer « n » (a pilot who answers yes, or who adds « -y », goes back to the older version: the package carries no script and cannot refuse)"
   else
     say "apt install of the OLDER package over the following one, answered « n »"
     # the image of a machine of the farm may tell apt to answer yes to every question (a setting of its own, which
@@ -648,7 +660,7 @@ trial_upgrade() {
     fi
     fact="apt named the downgrade, asked, and stopped on the answer « n » (a pilot who answers yes goes back to the older version: the package carries no script and cannot refuse)"
   fi
-  upgraded "$form" "$now" "$home" "$WORK/before.txt" "after the older package was asked" || bad=1
+  upgraded "$form" "$to" "$home" "$WORK/before.txt" "after the older package was asked" || bad=1
   if [ "$bad" = 0 ]; then
     echo "verdict: asked for the older package ($back) over the following one, $fact; one package, its files as the package holds them, the file of the pilot and the $lines lines of his state unchanged"
   fi

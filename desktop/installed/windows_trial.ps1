@@ -826,7 +826,9 @@ if ($Step -eq 'start') {
 
   Say 'The folder of what the suite keeps, in the account of the pilot'
   if (Test-Path -LiteralPath $script:keep) {
-    Get-ChildItem -LiteralPath $script:keep -Recurse -Force | Select-Object -First 200 | ForEach-Object { Write-Host "  kept: $(Clean $_.FullName.Substring($script:local.Length + 1))" }
+    # the walk that never enters a link (Get-Kept): names only, sorted
+    $held = Get-Kept
+    foreach ($name in ($held.PSBase.Keys | Sort-Object | Select-Object -First 200)) { Write-Host "  kept: $(Clean (Join-Path (Split-Path -Leaf $script:keep) $name))" }
   }
   else { Fault 'the launcher of the installed suite made no folder of state in the account' }
 
@@ -851,7 +853,8 @@ if ($Step -eq 'remove') {
       else { Write-Host "the Windows Installer does not hold the suite as installed for the pilot (it says $before): the second account is not made" }
 
       Say 'msiexec /x, silent, as the pilot'
-      $kept = @(Get-ChildItem -LiteralPath $script:keep -Recurse -Force -ErrorAction SilentlyContinue).Count
+      # counted by the walk that never enters a link (Get-Kept), before and after
+      $kept = (Get-Kept).PSBase.Count
       $log = Join-Path $Scratch 'remove.log'
       $ended = Invoke-Pilot (Join-Path $system 'msiexec.exe') "/x $product /qn /norestart /l*v `"$log`"" 'remove' 900
       Write-Host "msiexec ended with $ended"
@@ -883,7 +886,7 @@ if ($Step -eq 'remove') {
       Write-Host "the Windows Installer says of the suite, to the pilot, after the removal: $final (-1: not known)"
       if ($final -eq 5) { Fault 'the Windows Installer still holds the suite as installed for the pilot' }
       if (-not $still) { Write-Host 'Windows no longer lists the suite, for the pilot or on the side of the machine; no entry of the Start menu is left' }
-      $after = @(Get-ChildItem -LiteralPath $script:keep -Recurse -Force -ErrorAction SilentlyContinue).Count
+      $after = (Get-Kept).PSBase.Count
       Write-Host "$after path(s) of the state of the account stay in its own folder ($kept before the removal)"
       if ($after -ne $kept) { Fault 'the removal changed what the suite kept' }
     }
