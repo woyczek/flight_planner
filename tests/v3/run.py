@@ -368,6 +368,8 @@ def jobs_for(cases, args):
     designs, widths, langs = set(csv(args.designs)), {int(w) for w in csv(args.widths)}, set(csv(args.langs))
     jobs, kept = [], []
     for c in cases:
+        if c.static and getattr(args, 'skip_static', False):
+            continue
         runs = [r for r in c.runs()
                 if c.static or ((not widths or r[0] in widths) and (not designs or r[1] in designs) and (not langs or r[2] in langs))]
         if runs:
@@ -542,6 +544,7 @@ def main():
     ap.add_argument('--designs', help='comma list, e.g. standard,metro')
     ap.add_argument('--widths', help='comma list, e.g. 390,1280')
     ap.add_argument('--langs', help='comma list, e.g. fr,en')
+    ap.add_argument('--skip-static', action='store_true', help='leave the static cases out (they have no language and no width: `--langs` never filters them, so a second pass in other languages would play all of them again)')
     ap.add_argument('--failed', nargs='?', const='', default=None, metavar='IDS', help='replay the failed cases of the last report.json, in the combinations (design, width, language, tone) that failed; IDS (commas) limits them')
     ap.add_argument('--failed-scope', nargs='?', const='', default=None, metavar='BASE', help='the full scope of the failed cases: every area and journey they belong to, in the full grid, plus the cases chosen by the files changed since BASE (default origin/v3)')
     ap.add_argument('--tag', help='run the cases carrying one of these tags')
