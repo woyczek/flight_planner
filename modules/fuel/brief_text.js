@@ -34,7 +34,7 @@ export function textOf(m, tt) {
   ]);
   const wx = m.wx;
   part(TX.wx, wx.side, [wx.none, ...wx.stations.flatMap(s => [
-    [`${s.id} ${s.role}`, s.cat, s.forText].filter(Boolean).join(' · '), ...s.lines.map(l => `${l.label} ${l.raw}`), s.say
+    [`${s.id} ${s.role}`, s.cat, s.forText].filter(Boolean).join(' · '), ...s.lines.map(l => `${l.label} ${l.raw}`), ...(s.says || []), s.say
   ]), ...(wx.enroute ? [`${tt(TX.enroute)} ${wx.enroute.head}`, ...wx.enroute.lines] : [])]);
   part(TX.route, m.route.side, [m.route.text, ...m.route.rows.map(r => line(r.k, r.html ? clean(r.html) : r.v))]);
   if (m.hours) part(TX.hours, tt(TX.utc), m.hours.rows.map(r => line(r.k, r.v)));

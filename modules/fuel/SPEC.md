@@ -1113,6 +1113,28 @@ Autonomie line: `autonomy.js` compares quantities and gives no duration »; the 
 - **Admitted limit.** Turbine, jet or unknown class: nothing — an unpressurised turboprop at FL120 does not get the point. A field with three
   states (yes, no, not filled) would lift it: noted by the ergonomist for AeroDB and Features after beta 1.
 
+### 9.15 Trend and RVR of the METAR (gaps W23, W24; 29 Dec 2026, cases F514, F515)
+
+The brief shows the raw METAR of each aerodrome already, so a trend or an RVR is on screen, in code. The ergonomist's decision (29 Dec 2026): the attention POINT is the function; a line in
+plain words exists only when it says something. Nothing is decoded in the module: `brief_ctl.js` asks `trendOf` and `rvrOf` of `frame/lib/metar.js` (the one access; a kept copy of
+aviationweather's JSON without the fields is read from its raw text) and sets `trend` and `rvr` on each station; `brief_trend.js` (pure) writes the lines and judges the point.
+
+- **Three states.** Field ABSENT (`undefined`) = unread: ONE name in the banner « Non lus pour ce vol », whatever the number of aerodromes (« tendance des METAR », « RVR des METAR »,
+  « tendance et RVR des METAR »), only when a METAR is there. `[]` = read, nothing to say. NOSIG = NO line (the raw METAR above says it).
+- **Lines**, muted, under the raw METAR and before the TAF, in the order of the message: one per RVR (« RVR piste 27 : 800 m, en hausse », « de 600 à 1 000 m », « moins de 50 m »,
+  « plus de 2 000 m » ; the unit of the entry, m or ft, never converted; no tendency word when the publisher wrote none; a missing sensor: no line), then one per TEMPO / BECMG group
+  (« Tendance : par moments de 15:00 à 16:00 Z — visibilité 3,0 km, RA, plafond 800 ft » ; « devenant » for BECMG; FM, TL, AT alone in words; no hours written, none said). The wind is
+  figures (« 270°/15G25 kt »), the present weather stays in code (no lexicon of phenomena in this lot), visibility and ceiling take the words and formatters of the category point. A group read
+  in part ends with « · non lu : » and the raw rest. The same lines go into « Copier ».
+- **The point**, amber, ONE rule by the hour: a TEMPO or BECMG group that gives IFR or LIFR (the thresholds of `category`; what the group does not say — ceiling or visibility — stays the
+  METAR's; a group of wind alone changes nothing) makes a point for an aerodrome when the hour the aircraft is there (`when` of the station: the block for the departure, the estimated arrival
+  for the arrival and the alternate) falls in the group's window: its written hours; without them, from the observation to two hours after (`TREND_VALID_S`). A BECMG holds past its written
+  end, to the end of the trend (the conditions are then established). No flight date: said. The departure always; the arrival and the alternate ONLY when no TAF is read for the aerodrome (the
+  trend fills the missing TAF, never doubles it); never a second category point for an aerodrome (the first group that qualifies, in the order of the message). The sentence is the one of the
+  TAF point, « LFXC au départ : IFR par moments (plafond 800 ft, visibilité 3,0 km). », BECMG « IFR à venir » (“expected”, „erwartet“, «previsto»), source « METAR 14:30Z · TEMPO ».
+- **No point on an RVR**: the suite has no minima; a threshold would be invented.
+- **Known limit.** The METAR's own category at the departure makes no point (before and after this lot): only its trend does.
+
 ## 10. Aerodrome weather (`modules/fuel/weather.js`)
 
 - **Source**: the frame's weather layer, `ctx.weather.metar(ids)` and `ctx.weather.taf(ids)` (frame INTEGRATION § 14), which keeps

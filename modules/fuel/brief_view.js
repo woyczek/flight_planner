@@ -35,6 +35,9 @@ export const TX = {
   unreadNames: {
     notam: ['NOTAM', 'NOTAM', 'NOTAM', 'NOTAM'],
     sigmet: ['SIGMET', 'SIGMET', 'SIGMET', 'SIGMET'],
+    trend: ['tendance des METAR', 'METAR trend', 'METAR-Trend', 'tendencia de los METAR'],
+    rvr: ['RVR des METAR', 'METAR RVR', 'METAR-RVR', 'RVR de los METAR'],
+    trendRvr: ['tendance et RVR des METAR', 'METAR trend and RVR', 'METAR-Trend und -RVR', 'tendencia y RVR de los METAR'],
     zones: ['activité réelle des zones', 'real activity of the zones', 'tatsächliche Aktivität der Zonen', 'actividad real de las zonas'],
     terrain: ['relief de la route', 'terrain along the route', 'Gelände der Route', 'relieve de la ruta'],
     terrainPart: ['relief d’une partie de la route', 'terrain along part of the route', 'Gelände eines Teils der Route',
@@ -66,6 +69,25 @@ export const TX = {
   ],
   whereArr: ['à l’arrivée', 'at arrival', 'bei der Ankunft', 'a la llegada'],
   whereAlt: ['au dégagement', 'at the alternate', 'am Ausweichflugplatz', 'en el alternativo'],
+  whereDep: ['au départ', 'at departure', 'beim Abflug', 'a la salida'],
+  modeBecmg: [' à venir', ' expected', ' erwartet', ' previsto'],
+  // la RVR et la tendance du METAR en clair, sous le METAR brut (brief_trend.js) ; « visibilité » et « plafond » : les mots du point de catégorie
+  trRvr: [`RVR piste {r}${NN}: {v}`, 'RVR runway {r}: {v}', 'RVR Piste {r}: {v}', 'RVR pista {r}: {v}'],
+  trRange: ['de {a} à {b}', '{a} to {b}', '{a} bis {b}', 'de {a} a {b}'],
+  trLess: ['moins de {v}', 'less than {v}', 'weniger als {v}', 'menos de {v}'],
+  trMore: ['plus de {v}', 'more than {v}', 'mehr als {v}', 'más de {v}'],
+  trUp: ['en hausse', 'increasing', 'zunehmend', 'en aumento'],
+  trDown: ['en baisse', 'decreasing', 'abnehmend', 'en disminución'],
+  trSame: ['sans changement', 'no change', 'gleichbleibend', 'sin cambios'],
+  trTrend: [`Tendance${NN}: {t}`, 'Trend: {t}', 'Trend: {t}', 'Tendencia: {t}'],
+  trBecmg: ['devenant', 'becoming', 'Änderung', 'cambiando'],
+  trFromTo: ['de {a} à {b} Z', '{a} to {b} Z', '{a} bis {b} Z', 'de {a} a {b} Z'],
+  trFrom: ['à partir de {a} Z', 'from {a} Z', 'ab {a} Z', 'desde las {a} Z'],
+  trUntil: ['jusqu’à {b} Z', 'until {b} Z', 'bis {b} Z', 'hasta las {b} Z'],
+  trAt: ['à {a} Z', 'at {a} Z', 'um {a} Z', 'a las {a} Z'],
+  trRest: [`non lu${NN}: {raw}`, 'not read: {raw}', 'nicht gelesen: {raw}', 'no leído: {raw}'],
+  trVis: ['visibilité {v}', 'visibility {v}', 'Sicht {v}', 'visibilidad {v}'],
+  trCeil: ['plafond {c}', 'ceiling {c}', 'Wolkenuntergrenze {c}', 'techo {c}'],
   modeTempo: [' par moments', ' at times', ' zeitweise', ' por momentos'],
   // la probabilité du groupe PROB, en chiffre (la fine insécable avant « % » en français)
   modeProb: [` probabilité {n}${NN}%`, ' probability {n}%', ' Wahrscheinlichkeit {n} %', ' probabilidad {n} %'],
@@ -326,7 +348,7 @@ export function html(m, h) {
     out.push(section(h, 'mass', tt(TX.mass), ms.side, ms.absent ? `<p class="fu-brsay" data-brmassabsent>${esc(ms.absent)}</p>` : `<table class="fu-brtab">${ms.rows.map(r => row(h, r)).join('')}</table>${ms.notes.map(n => `<span class="fu-brsay">${esc(n)}</span>`).join('')}`));
   }
   const wx = m.wx;
-  out.push(section(h, 'wx', tt(TX.wx), wx.side, (wx.none ? `<p class="fu-brsay" data-brwxnone>${esc(wx.none)}</p>` : '') + wx.stations.map(s => `<div class="fu-brwx" data-brwx="${esc(s.id)}"><div><b>${esc(s.id)}</b> ${esc(s.role)}${s.cat ? ` · <span class="f-badge" data-kind="${esc(s.kind)}">${esc(s.cat)}</span>` : ''}${s.forText ? ` · ${esc(s.forText)}` : ''}</div>${s.lines.map(l => `<span class="fu-brraw" data-brraw="${esc(l.k)}"><b>${esc(l.label)}</b> ${esc(l.raw)}</span>`).join('')}${s.say ? `<span class="fu-brsay">${esc(s.say)}</span>` : ''}</div>`).join('') + (wx.enroute ?
+  out.push(section(h, 'wx', tt(TX.wx), wx.side, (wx.none ? `<p class="fu-brsay" data-brwxnone>${esc(wx.none)}</p>` : '') + wx.stations.map(s => `<div class="fu-brwx" data-brwx="${esc(s.id)}"><div><b>${esc(s.id)}</b> ${esc(s.role)}${s.cat ? ` · <span class="f-badge" data-kind="${esc(s.kind)}">${esc(s.cat)}</span>` : ''}${s.forText ? ` · ${esc(s.forText)}` : ''}</div>${s.lines.map(l => `<span class="fu-brraw" data-brraw="${esc(l.k)}"><b>${esc(l.label)}</b> ${esc(l.raw)}</span>`).join('')}${(s.says || []).map(l => `<span class="fu-brsay" data-brtrend>${esc(l)}</span>`).join('')}${s.say ? `<span class="fu-brsay">${esc(s.say)}</span>` : ''}</div>`).join('') + (wx.enroute ?
     `<div class="fu-brwx" data-brwx="enroute"><div><b>${esc(tt(TX.enroute))}</b> ${esc(wx.enroute.head)}</div>${wx.enroute.lines.map(l => `<span class="fu-brsay">${esc(l)}</span>`).join('')}</div>` : ''), true));
   const rt = m.route;
   out.push(section(h, 'route', tt(TX.route), rt.side, `<p style="margin:0"><code>${esc(rt.text)}</code></p><dl class="fu-brkv">${rt.rows.map(r => r.html ? `<dt>${esc(r.k)}</dt><dd>${r.html}</dd>` : r.halves ? `<dt class="fu-brhalfk">${esc(r.k)}</dt><dd class="fu-brhalves"><span>${r.halves.map(x => `<span>${esc(x)}</span>`).join(' ')}</span></dd>` : kv(h, r.k, r.v)).join('')}</dl>`));

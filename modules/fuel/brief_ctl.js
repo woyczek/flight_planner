@@ -21,6 +21,10 @@ import {
 import {
   endurance
 } from './endurance.js'; // l'autonomie : le temps du vol, puis l'attente possible avec ce qui reste // le jour et la nuit du vol : calculés, aucune source
+import {
+  trendOf,
+  rvrOf
+} from '../../frame/lib/metar.js'; // la tendance et la RVR d'un METAR : l'accès unique, aucun décodage ici
 import * as WIND from '../../frame/lib/wind.js'; // la composante du vent sur la route : la règle du cadre, celle de la Carte
 import {
   hhmmZ
@@ -145,7 +149,10 @@ export function createBriefCtl(api) {
           when: x.when,
           st: x.st,
           metar: s.wx?.metar?.[x.id] || null,
-          taf: s.wx?.taf?.[x.id] || null
+          taf: s.wx?.taf?.[x.id] || null,
+          // undefined = non lu (le bandeau de tête le dit), [] = lu sans rien à dire
+          trend: s.wx?.metar?.[x.id] ? trendOf(s.wx.metar[x.id]) : undefined,
+          rvr: s.wx?.metar?.[x.id] ? rvrOf(s.wx.metar[x.id]) : undefined
         }))
       },
       enroute: {

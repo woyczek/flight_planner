@@ -37,6 +37,7 @@ import * as MV from './mass_view.js';
 import * as LV from './load_view.js';
 import * as PVT from './policy_view.js';
 import * as PT from './procedures_texts.js';
+import * as TR from './brief_trend.js';
 import {
   fmtDur
 } from '../../frame/lib/time.js';
@@ -184,10 +185,15 @@ function ruleAltnRefused(d, h) {
  *  groupe TEMPO dit « par moments », un PROB sa probabilité en chiffre (« probabilité 30 % », jamais « probable » : la donnée a un chiffre ; sans chiffre,
  *  « probabilité non donnée ») ; le groupe de base d'abord, puis chaque groupe temporaire qui l'est. */
 function ruleWxCategory(d, h) {
-  const out = [];
+  const out = [],
+    wheres = {
+      dep: TX.whereDep,
+      arr: TX.whereArr,
+      altn: TX.whereAlt
+    };
   for (const s of d.wx?.stations || []) {
-    if ((s.role !== 'arr' && s.role !== 'altn') || !s.st) continue;
-    const where = h.tt(s.role === 'arr' ? TX.whereArr : TX.whereAlt),
+    if (!(s.role in wheres)) continue;
+    const where = h.tt(wheres[s.role]),
       src = forTxt(h, s),
       say = (cat, mode, ceil, vis) => h.tt(TX.ptCat, {
         id: s.id,
@@ -196,17 +202,24 @@ function ruleWxCategory(d, h) {
         mode,
         c: ceilWords(h, ceil),
         v: visWords(h, vis)
-      });
-    if (BAD(s.st.cat)) out.push(pt(AMBER, say(s.st.cat, '', s.st.ceil, s.st.vis), src));
-    for (const g of s.st.tempo || []) {
-      if (!BAD(g.cat)) continue;
-      const isProb = /^PROB/.test(g.change || ''),
-        n = g.prob ?? (/^PROB(\d+)/.exec(g.change || '') || [])[1],
-        mode = !isProb ? h.tt(TX.modeTempo) : n ? h.tt(TX.modeProb, {
-          n
-        }) : h.tt(TX.modeProbNone);
-      out.push(pt(AMBER, say(g.cat, mode, g.ceil, g.vis), `${src} · ${g.change || 'TEMPO'}`));
+      }),
+      n = out.length;
+    if (s.role !== 'dep' && s.st) {
+      if (BAD(s.st.cat)) out.push(pt(AMBER, say(s.st.cat, '', s.st.ceil, s.st.vis), src));
+      for (const g of s.st.tempo || []) {
+        if (!BAD(g.cat)) continue;
+        const isProb = /^PROB/.test(g.change || ''),
+          p = g.prob ?? (/^PROB(\d+)/.exec(g.change || '') || [])[1],
+          mode = !isProb ? h.tt(TX.modeTempo) : p ? h.tt(TX.modeProb, {
+            n: p
+          }) : h.tt(TX.modeProbNone);
+        out.push(pt(AMBER, say(g.cat, mode, g.ceil, g.vis), `${src} · ${g.change || 'TEMPO'}`));
+      }
     }
+    // la tendance du METAR (l'ergonome, 29/12) : le départ toujours ; l'arrivée et le dégagement seulement sans TAF lu (elle comble le TAF absent, ne le
+    // double jamais) ; jamais un second point de catégorie pour un terrain qui en a déjà un
+    const g = out.length === n && (s.role === 'dep' || !s.taf) ? TR.trendBad(s) : null;
+    if (g) out.push(pt(AMBER, say(g.cat, h.tt(g.type === 'TEMPO' ? TX.modeTempo : TX.modeBecmg), g.ceil, g.vis), `METAR ${h.hhmmZ(+s.metar.obsTime)} · ${g.type}`));
   }
   return out;
 }
@@ -320,7 +333,7 @@ export function unreadOf(d, h) {
     // ou « Imprimer » pressés avant l'arrivée de la lecture ne sortent donc jamais un brief muet sur le relief
     names = ['notam', ...(sg.read || sg.later ? [] : ['sigmet']), 'zones', ...(!T || !(T.ft > 0) ? ['terrain'] : T.unknown > 0 ? [
       'terrainPart'
-    ] : [])];
+    ] : []), ...TR.unreadNames(d.wx?.stations)];
   return {
     names,
     later: sg.later || null,
@@ -533,6 +546,12 @@ function wxOf(d, h) {
         kind: kinds[s.st?.cat] || 'accent',
         forText: forTxt(h, s),
         lines,
+        // la RVR puis la tendance du METAR, en clair, sous le METAR brut (rien pour NOSIG, une liste vide ou un champ non lu)
+        says: s.metar ? [...TR.rvrLines(s, h, TX), ...TR.trendLines(s, h, {
+          TX,
+          ceilWords,
+          visWords
+        })] : [],
         say: w ? h.tt(TX.rwyWind, {
           r: w.rwy,
           t: w.text
