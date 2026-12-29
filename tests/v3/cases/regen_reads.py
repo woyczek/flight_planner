@@ -10326,6 +10326,16 @@ def k3414(c):
     import xplane_view as V
     import personal_use as PU
     c.eq(L.ROUTES[('GET', '/__setup/xplane/net')][1:], ('poste', False), 'the route is the workstation\'s: public `poste`, not open to the relay', what='route')
+    class Fake:      # the handler as the launcher calls it: the answer of `_json`, `lan` for a device of the local network
+        def __init__(self, lan):
+            self.lan, self.path = lan, '/__setup/xplane/net?zone=ba'
+
+        def _lan(self):
+            return self.lan
+
+        def _json(self, body, status=200):
+            return body, status
+    c.eq((L.Setup._get_xplane_net(Fake(True), '/__setup/xplane/net'), type(L.Setup._get_xplane_net(Fake(False), '/__setup/xplane/net')[0]).__name__), (({'error': 'refusé'}, 403), 'dict'), 'a device of the local network is refused (403) by the handler itself, as on GET /__setup/xplane; the workstation is answered', what='lan')
     leg = lambda a, b, **k: {'route': 'UL701', 'a': {'id': a, 'lat': 43.5, 'lon': 17.0}, 'b': {'id': b, 'lat': 43.6, 'lon': 17.5}, 'lower': 0, 'upper': 660, 'dir': 'FB', **k}
     good = [leg('AAAAA', 'BBBBB')]
     hostile = [{'route': 'UL701', 'a': {'id': 'X'}, 'b': {'id': 'Y', 'lat': 1, 'lon': 2}, 'lower': 0, 'upper': 1, 'dir': 'F'},
