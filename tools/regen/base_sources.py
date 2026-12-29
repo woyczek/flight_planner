@@ -521,6 +521,10 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
     s = SOURCES[source]
     p = s['provider']
     held = None if gesture else edition_gate.held(data, source)      # 29 déc. 2026 (calendrier d'abord, BUGS accord écrit) : le jeu de l'édition en vigueur est là et vérifié → AUCUNE requête, jamais sur un geste du pilote ; rien n'est écrit ; la forme est celle du chemin `unchanged` réel
+    memory = os.path.dirname(_absent_path(ctx or {}))      # la mémoire du poste des questions posées (openAIP : par couche ; une source par ÉDITIONS : sa page des éditions), `.openaip_asked.json`
+    if held is None and not gesture and edition_gate.editions_covered(source):
+        held = edition_gate.editions_held(data, edition_gate.asked_load(memory), source)      # 29 déc. 2026 (l'ergonome) : la page des éditions n'est pas relue avant 24 h hors geste ; un jeu vérifié est là et la dernière prise s'est finie sans erreur
+
     if held:
         job.log(f"{zone}: {source} édition en vigueur tenue ({held['edition']}) : aucune requête")
         kept = [{'name': f['name'], 'bytes': f['bytes'], 'unchanged': True, **({'edition': f['edition']} if f['edition'] else {})} for f in held['files']]
@@ -547,7 +551,7 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
         # aucun export, ou une zone sans code de pays (cyn, kas, sol…), donne la source « skipped », error 'absent'
         gone = []
         if re.fullmatch(r'[a-z]{2}', zone):
-            memory = os.path.dirname(_absent_path(ctx or {}))      # 29 déc. 2026 (l'ergonome, BUGS accord écrit) : la MÊME couche du MÊME pays n'est pas redemandée avant 24 h hors geste du pilote (le plus gros poste de requêtes)
+            # 29 déc. 2026 (l'ergonome, BUGS accord écrit) : la MÊME couche du MÊME pays n'est pas redemandée avant 24 h hors geste du pilote (le plus gros poste de requêtes)
             asked = edition_gate.asked_load(memory)
             for layer in (l for l in aero_fetch.OPENAIP_LAYERS if layers is None or l in layers):
                 if job.cancelled():
@@ -583,6 +587,10 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
     else:
         call(aero_fetch.enr51_pages if p == 'enr51' else getattr(aero_fetch, p), data, **({'downloads': downloads} if p == 'navpt' else {'job': job} if p == 'nat' and getattr(job, 'resumable', False) else {'kinds': layers} if p == 'dfs' and layers is not None else {'listed': gesture} if p == 'enr51' else {}))      # nat repris seul : sa lecture réseau en fil d'aide, ses écritures sous bouclier (SOG-0841) ; navpt : prend aussi le fichier pris à la main dans les dossiers du lanceur (SOG-0244)
     cancelled = cancelled or bool(stopped)
+    if edition_gate.editions_covered(source) and not cancelled and not errors and files:      # la page des éditions vient d'être lue sans erreur (un geste aussi) : mémorisée pour 24 h
+        asked_now = edition_gate.asked_load(memory)
+        asked_now['src_' + source] = time.time()
+        edition_gate.asked_save(memory, asked_now)
     chain = _helistations_chain(job, data, ctx, files) if p == 'enr51' and (gesture or listed_only) and ctx is not None and not cancelled else None      # P4 (B) : le document pris est lu dans la foulée, par le lanceur
     if not files and not errors:
         if cancelled:

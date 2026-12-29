@@ -9892,3 +9892,172 @@ def k3411(c):
     import re as _re
     c.eq(sorted(l for l in ('apt', 'asp', 'nav', 'rpp', 'xyz', 'ap', 'aspx') if EG.LAYER.fullmatch(f'gb_{l}')), sorted(AF.OPENAIP_LAYERS), 'the closed names of the layers are those of aero_fetch (OPENAIP_LAYERS)', what='names')
     c.ok(not _re.search(r'\bimport (urllib|socket|http)', (c.root / 'tools' / 'edition_gate.py').read_text(encoding='utf-8')), 'edition_gate.py', 'the gate has no import of the network (K2414)')
+
+
+@case('K3412', "The edition gate source by source, through `_fetch_source` and a transport that RAISES if it is called (the ergonomist, 29 Dec 2026): for each of the five covered sources (airnav, avians, avinor, enaire, lgs) a whole set of the cycle in force asks for NOTHING, the set of the PREVIOUS edition does not pass (the provider is called), and a gesture of the pilot asks; and the sources OUTSIDE the gate (dfs, nat, ukmil, navcan) still ask although a file is there",
+      'K', static=True, tags=('launcher', 'aerodb'),
+      rule="the ergonomist, 29 Dec 2026: « un transport inventé qui lève, pour chaque source de la liste ; l'édition précédente ne passe pas ; et des cas « hors portillon » qui disent que dfs, nat, ukmil, navcan demandent encore »")
+def k3412(c):
+    import importlib
+    import tempfile
+    J, AF = _imports()
+    J.load_verbs()
+    BS = importlib.import_module('regen.base_sources')
+    import aero_cycles as AC
+    import edition_gate as EG
+    cur = AC.airac_start()
+    prev = AC.airac_start('2026-11-20')
+    sets = ('airnav', 'avians', 'avinor', 'enaire', 'lgs')
+    outside = ('dfs', 'nat', 'ukmil', 'navcan')
+    calls = []
+    saved = {s: getattr(AF, BS.SOURCES[s]['provider']) for s in (*sets, *outside)}
+    saved_get = AF.get
+
+    def raising(*a, **k):
+        raise AssertionError('the network or the provider was called')
+
+    def counting(*a, **k):
+        calls.append(1)
+        return [], []
+    xml = lambda day: f'<a><gml:validTime><gml:TimePeriod gml:id="t"><gml:beginPosition>{day}</gml:beginPosition></gml:TimePeriod></gml:validTime></a>'
+
+    def lay(td, source, day):
+        if source == 'enaire':
+            folder = os.path.join(td, 'sia', 'aixm5')
+            os.makedirs(folder, exist_ok=True)
+            for n in ('Airspace', 'EnRoute'):
+                with open(os.path.join(folder, f'LE_X1_AIP_DS_FULL_{n}.xml'), 'w', encoding='utf-8') as f:
+                    f.write(xml(day))
+        else:
+            _gate_set(td, source, day, pages={'read': 5, 'of': 5} if source == 'avians' else None)
+    seen = {}
+    try:
+        for s in sets:
+            zone = AC.PROFILES[s].get('zone') or 'es'
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                job = J.Job('base', 'fetch', {})
+                lay(td, s, cur)
+                setattr(AF, BS.SOURCES[s]['provider'], raising)
+                AF.get = raising
+                try:
+                    out = BS._fetch_source(job, td, zone, s)
+                    held = out[0]['state']
+                finally:
+                    AF.get = saved_get
+                setattr(AF, BS.SOURCES[s]['provider'], counting)
+                calls.clear()
+                BS._fetch_source(job, td, zone, s, gesture=True)
+                gesture = len(calls)
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                job = J.Job('base', 'fetch', {})
+                lay(td, s, prev)
+                setattr(AF, BS.SOURCES[s]['provider'], counting)
+                calls.clear()
+                BS._fetch_source(job, td, zone, s)
+                seen[s] = (held, gesture, len(calls))
+        for s in outside:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                folder = os.path.join(td, 'sia', *BS.FOLDERS[s].split('/')[1:])
+                os.makedirs(folder, exist_ok=True)
+                with open(os.path.join(folder, f'{s}_{cur}.geojson'), 'w', encoding='utf-8') as f:
+                    f.write('{"type": "FeatureCollection", "features": [{"type": "Feature"}]}')
+                setattr(AF, BS.SOURCES[s]['provider'], counting)
+                calls.clear()
+                BS._fetch_source(J.Job('base', 'fetch', {}), td, 'xx', s)
+                seen[s] = ('asks', len(calls), EG.held(td, s) is None)
+    finally:
+        AF.get = saved_get
+        for s, fn in saved.items():
+            setattr(AF, BS.SOURCES[s]['provider'], fn)
+    c.eq(seen, {**{s: ('unchanged', 1, 1) for s in sets}, **{s: ('asks', 1, True) for s in outside}},
+         'each covered source: a whole set of the cycle in force asks for nothing (a transport that raises), a gesture asks once, the set of the previous edition is asked once; dfs, nat, ukmil and navcan, with a file there, still ask (outside the gate)', what='source by source')
+
+
+@case('K3413', "A source by EDITIONS that the take fetches from its site (navpt, fintraffic) does not read its editions page again before 24 h outside a gesture (the ergonomist, 29 Dec 2026): a take that ended WITHOUT error remembers `src_<source>` (`.openaip_asked.json` of the cache folder); within 24 h, with the newest file of its set there and verified, the provider is NOT called (a transport that raises proves it) and the entry is `unchanged`; the window is closed; a gesture asks and writes; an error remembers nothing; a missing or truncated file asks; the sources by AIRAC cycle and the ones with no `fetch` are not concerned",
+      'K', static=True, tags=('launcher', 'aerodb'),
+      rule="the ergonomist, 29 Dec 2026: « les sources à cadence par éditions : la page des éditions une fois par 24 h au plus hors geste, avec un cas »")
+def k3413(c):
+    import importlib
+    import tempfile
+    import time
+    J, AF = _imports()
+    J.load_verbs()
+    BS = importlib.import_module('regen.base_sources')
+    import aero_cycles as AC
+    import edition_gate as EG
+    c.eq(sorted(s for s in AC.PROFILES if EG.editions_covered(s)), ['fintraffic', 'navpt'], 'the sources by editions with a fetch intake: Finland and Portugal', what='covered')
+    cur = AC.airac_start()
+    good = '{"type": "FeatureCollection", "features": [{"type": "Feature"}]}'
+    calls = []
+    saved = {s: getattr(AF, BS.SOURCES[s]['provider']) for s in ('navpt', 'fintraffic')}
+
+    def raising(*a, **k):
+        raise AssertionError('the network or the provider was called')
+
+    def ok(*a, **k):
+        calls.append(1)
+        return [{'name': 'x.geojson', 'bytes': 1, 'unchanged': True}], []
+
+    def bad(*a, **k):
+        calls.append(1)
+        return [{'name': 'x.geojson', 'bytes': 1, 'unchanged': True}], [OSError('HTTP 503')]
+    seen = {}
+    try:
+        for s in ('navpt', 'fintraffic'):
+            rule = AC.RULES[s]
+            name = rule.file_name(effective=cur) if s == 'navpt' else rule.file_name(deposit='2026-12-20', **{rule.start: cur})
+            zone = AC.PROFILES[s]['zone']
+            prov = BS.SOURCES[s]['provider']
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                folder = os.path.join(td, 'sia', *rule.prefix.split('/'))
+                os.makedirs(folder)
+                path = os.path.join(folder, name)
+                with open(path, 'w', encoding='utf-8') as f:
+                    f.write(good)
+                ctx = {'cache': os.path.join(td, 'cache')}
+                mem = os.path.join(ctx['cache'], EG.ASKED_FILE)
+
+                def run(**k):
+                    calls.clear()
+                    out = BS._fetch_source(J.Job('base', 'fetch', {}), td, zone, s, ctx=ctx, **k)
+                    return out, len(calls)
+                r = {}
+                EG._MEM.clear()
+                setattr(AF, prov, ok)
+                (e1, f1, er1, m1, c1), n = run()
+                r['first'] = (n, sorted(json.load(open(mem))['asked']))
+                setattr(AF, prov, raising)
+                (e2, f2, er2, m2, c2), n = run()
+                r['held'] = (n, e2['state'], er2, m2, [x['name'] for x in f2], f2[0].get('unchanged'))
+                setattr(AF, prov, ok)
+                r['gesture'] = run(gesture=True)[1]
+                now = time.time()
+                asked = {'src_' + s: now - 86399}
+                r['edge'] = (EG.editions_held(td, asked, s, now=now) is not None, EG.editions_held(td, {'src_' + s: now - 86400}, s, now=now) is None, EG.editions_held(td, {'src_' + s: now + 50}, s, now=now) is None, EG.editions_held(td, {'src_' + s: True}, s, now=now) is None)
+                with open(path, 'w', encoding='utf-8') as f:
+                    f.write('{"features": [{"ty')
+                r['truncated'] = run()[1]
+                with open(path, 'w', encoding='utf-8') as f:
+                    f.write(good)
+                os.remove(mem)
+                EG._MEM.clear()
+                setattr(AF, prov, bad)
+                r['error'] = (run()[1], os.path.exists(mem))
+                setattr(AF, prov, ok)
+                os.remove(path)
+                with open(mem, 'w', encoding='utf-8') as f:
+                    json.dump({'asked': {'src_' + s: time.time()}}, f)
+                EG._MEM.clear()
+                r['no file'] = run()[1]
+                seen[s] = r
+    finally:
+        for s, fn in saved.items():
+            setattr(AF, BS.SOURCES[s]['provider'], fn)
+        EG._MEM.clear()
+    one = {'first': (1, ['src_%s']), 'held': (0, 'unchanged', [], [], ['%s'], True), 'gesture': 1, 'edge': (True, True, True, True), 'truncated': 1, 'error': (1, False), 'no file': 1}
+    want = {}
+    for s in ('navpt', 'fintraffic'):
+        rule = AC.RULES[s]
+        name = rule.file_name(effective=cur) if s == 'navpt' else rule.file_name(deposit='2026-12-20', **{rule.start: cur})
+        want[s] = {**one, 'first': (1, ['src_' + s]), 'held': (0, 'unchanged', [], [], [name], True)}
+    c.eq(seen, want, 'a source by editions: the first take asks and remembers; within 24 h nothing is asked (a transport that raises) and the entry is unchanged; a gesture asks; the window is closed; a truncated or missing file asks; an error remembers nothing', what='editions')

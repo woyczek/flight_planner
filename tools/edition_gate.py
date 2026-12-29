@@ -29,9 +29,9 @@ import safe_json  # noqa: E402
 
 MAX_SET = 64 * 1024 * 1024      # one file of a GeoJSON set, read for its verification
 HOLD_S = 24 * 3600      # openAIP: the same layer of the same country is not asked again before this (outside a gesture of the pilot)
-ASKED_FILE = '.openaip_asked.json'      # next to `.openaip_absent.json`: { 'asked': { '<country>_<layer>': epoch } }, a file of this computer
+ASKED_FILE = '.openaip_asked.json'      # next to `.openaip_absent.json`: { 'asked': { '<country>_<layer>' | 'src_<source>': epoch } }, a file of this computer
 ASKED_MAX = 4096      # names kept at most
-LAYER = re.compile(r'[a-z]{2}_(?:apt|asp|nav|rpp)')      # the closed names of the layers (tools/aero_fetch.py OPENAIP_LAYERS: K3412 compares)
+LAYER = re.compile(r'(?:[a-z]{2}_(?:apt|asp|nav|rpp)|src_[a-z][a-z0-9_]{1,23})')      # the closed names: the layers of openAIP (tools/aero_fetch.py OPENAIP_LAYERS: K3411 compares) and `src_<source>` (the editions page of a source by editions, K3413)
 _MEM = {}      # { folder: { layer: epoch } }: what this process asked, kept when the file cannot be written
 EXTRA_KEYS = {'airnav': ('directionAudit', 'levelNotes', 'navaidJoin')}      # what the take of Ireland asks of the file it holds (tools/aero_fetch.py `airnav_has_direction`): the SAME three keys (K3402 compares)
 
@@ -179,4 +179,38 @@ def layer_held(data, asked, country, layer, now=None):
             return None
         return {'name': name + '.geojson', 'bytes': os.path.getsize(path), 'unchanged': True}
     except (OSError, ValueError, TypeError):
+        return None
+
+
+def editions_covered(source):
+    """A source by EDITIONS that the take fetches from its site (profile `cadence: editions`, a `fetch` intake, a single rule): its editions page is asked at most once every 24 h outside a gesture (the ergonomist, 29 Dec 2026). Closed: from the profile."""
+    prof = aero_cycles.PROFILES.get(source)
+    rule = aero_cycles.RULES.get(source)
+    return isinstance(prof, dict) and rule is not None and not hasattr(rule, 'roles') and prof.get('cadence') == 'editions' and 'fetch' in (prof.get('intake') or ()) and bool(LAYER.fullmatch('src_' + source))
+
+
+def editions_held(data, asked, source, now=None):
+    """`{ files: [{ name, bytes, edition }], bytes, edition }` when the editions page of the source was read by a take that ended WITHOUT error less than 24 h ago (`asked` from `asked_load`, key `src_<source>`) and the newest
+    file of its set is there, non-empty and verified (a GeoJSON with features): the take asks for NOTHING (the answer of a page read this morning would be the same); `None` otherwise. Never for a gesture (the caller decides);
+    writes nothing; never raises."""
+    now = time.time() if now is None else now
+    try:
+        if not editions_covered(source) or not isinstance(asked, dict) or not _fresh(asked.get('src_' + source), now):
+            return None
+        rule = aero_cycles.RULES[source]
+        folder = os.path.join(data, 'sia', *rule.prefix.split('/')) if rule.prefix else os.path.join(data, 'sia')
+        best = None
+        for name in sorted(os.listdir(folder)):
+            path = os.path.join(folder, name)
+            if os.path.islink(path) or not os.path.isfile(path) or os.path.getsize(path) <= 0 or not rule.matches(rule.prefix + name):
+                continue
+            dates = rule.dates_of(name)
+            key = (dates[rule.start].isoformat() if dates else '', name)
+            if best is None or key > best[0]:
+                best = (key, name, path)
+        if best is None or not _verified(source, best[2]):
+            return None
+        size = os.path.getsize(best[2])
+        return {'files': [{'name': best[1], 'bytes': size, 'edition': best[0][0] or None}], 'bytes': size, 'edition': best[0][0] or None}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
