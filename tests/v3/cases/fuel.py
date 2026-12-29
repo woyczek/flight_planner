@@ -19234,6 +19234,418 @@ def k3006(c):
     c.check_errors()
 
 
+
+# ---------------------------------------------------------------- the flight's country on an EMPTY base, end to end (K3305 to K3309)
+# The question of the user (24 Dec 2026, through the ergonomist): « Calcul FPL auto, même sur base vide (téléchargement auto des données nécessaires) ? »,
+# proved on the bench: a NEW workstation (no base at all), a fake launcher (never a real one: c.context.route on /__setup/), an invented site (sia.test),
+# the invented pair LFXC -> LFXD added to the DELIVERED list of the page (frame/aerodb/airports_extract.json, answered by the case: a new workstation only
+# knows that list, and the country of a code comes from it alone, flight_need.js), and the zone files of the country written by the case when the fake job
+# ends. The zone is written as the LAUNCHER writes it: in the store of the device, WITHOUT telling the data layer (the launcher writes data/ outside of it,
+# frame/aerodb/aerodb.js « le lanceur écrit la zone HORS de la couche de données ») ; whoever must read it again is the one that is told the job ended.
+_K3305_ROWS = [['LFXC', 'Aérodrome de test XC', 'Testville', 'FR', 46.40, -0.70, 'AD', 'S'],
+               ['LFXD', 'Aérodrome de test XD', 'Testbourg', 'FR', 45.60, 0.40, 'AD', 'S']]
+_K3305_ADS = [{'icao': 'LFXC', 'name': 'LFXC TEST', 'lat': 46.40, 'lon': -0.70, 'elev': 100},
+              {'icao': 'LFXD', 'name': 'LFXD TEST', 'lat': 45.60, 'lon': 0.40, 'elev': 100}]
+# one low airspace the route LFXC -> LFXD crosses (the Map draws it), and one airway between the two (« Auto » finds it, K3308)
+_K3305_SPACE = {'type': 'CTR', 'cls': 'D', 'name': 'XCTEST CTR', 'lower': 'SFC', 'upper': 'FL065',
+                'rings': [[[46.0, -0.5], [46.0, 0.1], [46.3, 0.1], [46.3, -0.5], [46.0, -0.5]]]}
+_K3305_FIX = {'TSX01': (46.25, -0.45), 'TSX02': (46.00, -0.05), 'TSX03': (45.75, 0.25)}
+
+
+def _k3305_airways():
+    import math
+
+    def gc(a, b):
+        r = math.pi / 180
+        h = math.sin((b[0] - a[0]) * r / 2) ** 2 + math.cos(a[0] * r) * math.cos(b[0] * r) * math.sin((b[1] - a[1]) * r / 2) ** 2
+        return round(2 * 3440.065 * math.asin(math.sqrt(h)), 1)
+    F = _K3305_FIX
+    return [{'route': 'UX7', 'a': {'id': a, 'lat': F[a][0], 'lon': F[a][1]}, 'b': {'id': b, 'lat': F[b][0], 'lon': F[b][1]}, 'lower': 3000, 'upper': 19500,
+             'nm': gc(F[a], F[b])} for a, b in [('TSX01', 'TSX02'), ('TSX02', 'TSX03')]]
+
+
+def _k3305_zone():
+    """The files of the zone fr as the job of the launcher leaves them: the manifest, the aerodromes LFXC and LFXD, one airspace, one airway, the fixes."""
+    pts = [{'id': i, 'lat': la, 'lon': lo, 'type': 'RNAV'} for i, (la, lo) in _K3305_FIX.items()]
+    return aero_docs(airspaces_extra=[_K3305_SPACE], airways=_k3305_airways(),
+                     extra={'aerodromes': _K3305_ADS, 'points': pts, 'cells': {'45': [[-2, 6]], '46': [[-2, 6]], '47': [[-2, 6]]}})
+
+
+def _k3305_bench(c):
+    """K3006's fake launcher, carried to the END of a job (a sibling: K3006's callers keep theirs as it is) — regen/status, regen/verbs (base/update, base/hosts),
+    regen/job (POST kept in st['posts'], an automatic POST accepted), the view of a job (`args` and `why` echoed from its POST, as the launcher does) and regen/list
+    (the job of the base that runs, `place`: the jobs line of the frame reads it). An `update` job RUNS until the case ends it: `st['end'][id] = 'done'` (ok) or
+    'site' (state error, `result.ok: false`, the invented site sia.test failed on http, the launcher's closed list). The delivered list of the page is answered with
+    LFXC and LFXD added (country FR). `publish()` writes the zone files in the store of the device without telling the data layer (see above)."""
+    import urllib.parse
+    st = {'posts': [], 'end': {}}
+
+    def post(i):
+        n = int(i[1:]) if i[:1] == 'j' and i[1:].isdigit() else 0
+        return st['posts'][n - 1] if 1 <= n <= len(st['posts']) else {}
+
+    def view(i):
+        p = post(i)
+        same = {'id': i, 'set': p.get('set', 'base'), 'verb': p.get('verb', ''), 'args': p.get('args') or {}, 'why': p.get('why', ''), 'log': []}
+        if p.get('verb') == 'hosts':
+            return {**same, 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'result': {'ok': True, 'hosts': ['sia.test']}}
+        if p.get('verb') == 'update':
+            # the NAT read of a screen that opens (zones ['nat'], automatic) is not this case's: it ends at once, as a short job does
+            end = 'done' if (p.get('args') or {}).get('zones') == ['nat'] else st['end'].get(i)
+            if end == 'done':
+                return {**same, 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'zones', 'result': {'ok': True, 'zones': (p.get('args') or {}).get('zones') or []}}
+            if end == 'site':
+                return {**same, 'state': 'error', 'step': '', 'done': 0, 'total': 1, 'unit': 'zones',
+                        'result': {'ok': False, 'fetched': {'failed': [{'host': 'sia.test', 'error': 'http', 'status': 503}]}}}
+            return {**same, 'state': 'running', 'alive': 'yes', 'step': 'base', 'done': 0, 'total': 1, 'unit': 'zones'}
+        return {**same, 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'result': {'ok': True}}
+
+    def running():
+        ids = ['j' + str(k) for k, p in enumerate(st['posts'], 1) if p.get('verb') == 'update']
+        return [i for i in ids if not st['end'].get(i) and (post(i).get('args') or {}).get('zones') != ['nat']]
+
+    def handler(route):
+        req = route.request
+        u = urllib.parse.urlparse(req.url)
+        body = {}
+        if u.path.endswith('/__setup/status'):
+            body = _LAUNCHER_STATUS
+        elif u.path.endswith('/__setup/regen/verbs'):
+            body = {'verbs': ['base/update', 'base/hosts']}
+        elif u.path.endswith('/__setup/regen/list'):
+            run = running()
+            p = post(run[0]) if run else {}
+            place = {'id': run[0], 'set': 'base', 'verb': 'update', 'args': p.get('args') or {}, 'age': 3, 'alive': 'alive', 'cancelling': False, 'author': 'ABC',
+                     'screen': '', 'why': p.get('why', ''), 'stop': 'clean', 'effect': 'nothing-undone', 'also': '', 'tries': 0, 'step': 'base', 'done': 0, 'total': 1,
+                     'unit': 'zones', 'background': False} if run else None
+            body = {'ok': True, 'place': place, 'side': None, 'reads': [], 'queue': [], 'locks': []}
+        elif u.path.endswith('/__setup/regen/job') and req.method == 'POST':
+            st['posts'].append(json.loads(req.post_data or '{}'))
+            body = {'job': 'j' + str(len(st['posts']))}
+        elif u.path.endswith('/__setup/regen/job'):
+            i = urllib.parse.parse_qs(u.query).get('id', [''])[0]
+            if i:
+                body = view(i)
+            else:   # the LAST job of the base, running or ended (as the launcher answers it: the block that follows a job reads its end there)
+                ids = ['j' + str(k) for k, p in enumerate(st['posts'], 1) if p.get('set') == 'base' and p.get('verb') == 'update']
+                body = {'job': view(ids[-1])} if ids else {}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+
+    def listed(route):
+        r = route.fetch()
+        d = json.loads(r.text())
+        d['rows'] = [x for x in d['rows'] if x[0] not in ('LFXC', 'LFXD')] + _K3305_ROWS
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(d))
+    c.context.route(re.compile(r'/frame/aerodb/airports_extract\.json'), listed)
+    st['updates'] = lambda: [p for p in st['posts'] if p.get('verb') == 'update' and p.get('set') == 'base']
+
+    def publish():
+        from lib import _SEED_JS
+        return c.page.evaluate(_SEED_JS, _k3305_zone())
+    st['publish'] = publish
+    return st
+
+
+# the words the cases read, COPIED from their sources (never composed here): the block of the base (frame/aerodb/base_absent.js TEXT.here, HOME, W.building, W.stop),
+# the line of the Route step (modules/fuel/no_base.js TX.line), the note of what leaves (frame/lib/home_field.js HOME_TX.building and HOME_TX.retry, the country named by
+# aerodb.zoneNames), the jobs line and the end of a failed job (frame/lib/jobs_view.js: the name of the job, T.endFailed) ; the waiting route: the ergonomist's words (29 Dec 2026)
+_K3305_HERE = 'Base aéronautique pas encore construite sur ce poste.'
+_K3305_HOME = 'Indiquer mon terrain habituel'
+_K3305_BUILDING = 'Base aéronautique en construction…'
+_K3305_STOP = 'Arrêter'
+_K3305_LINE = 'Sans base, le vol est compté en ligne droite de LFXC à LFXD.'
+_K3305_LEAVES = 'Les données de France (métropole et outre-mer) se téléchargent, puis se préparent en fond, sans compte.'
+_K3305_JOB = 'Base · Mettre à jour (France) — 0 sur 1'
+_K3305_FAILED = 'Base · Mettre à jour (France) : échec. Signalez-le.'
+_K3305_RETRY = 'Réessayer'
+_K3305_WAIT = {'fr': 'La route se calculera dès que les données de {c} seront sur ce poste.',
+               'en': 'The route will be computed as soon as the data of {c} are on this computer.',
+               'de': 'Die Route wird berechnet, sobald die Daten von {c} auf diesem Rechner sind.',
+               'es': 'La ruta se calculará en cuanto los datos de {c} estén en este equipo.'}
+_K3305_WAIT_FR = 'La route se calculera dès que les données de France (métropole et outre-mer) seront sur ce poste.'
+_K3305_AUTO_ROUTE = 'LFXC TSX01 UX7 TSX03 LFXD'   # the airway UX7 of the zone, as « Auto » writes it once the zone is there (seen on the bench, the pilot's own touch)
+_K3305_FACT = ('frame/aerodb/base_absent.js `launch()` (the job of `reference.take`): its end must make the base be read again (AeroDB c38749adae) ; '
+               'nothing else tells the page that the launcher wrote the zone')
+
+# the jobs line of the frame: the pill of the header on a screen, the band #fLimit on a phone (frame/lib/jobs_pill.js: its fill marks a job that runs)
+_K3305_JOBS_ON = "(() => { const b = document.getElementById('fSync'), h = b && b.getClientRects().length ? b : document.getElementById('fLimit'); return !!h?.querySelector('.f-fil') })()"
+# what the screen shows, in one read (spaces folded: U+00A0, U+202F)
+_K3305_SEE = """() => { const q = s => document.querySelector(s), t = e => e ? e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() : null,
+    F = '[data-module=fuel] ', l = document.getElementById('fLimit'), nb = q(F + '[data-nobaseline]'), aw = q(F + '[data-autowait]'), au = q(F + '[data-do="rauto"]');
+  return { block: t(q(F + '[data-nobase]')), state: q(F + '[data-nobase] [data-state]')?.dataset.state || null, stop: t(q(F + '[data-nobase] [data-stop]')),
+    line: nb && !nb.hidden ? t(nb) : null, dep: t(q(F + '[data-adline="dep"]')), arr: t(q(F + '[data-adline="arr"]')),
+    jobs: (h => h && h.querySelector('.f-fil') ? t(h) : null)(document.getElementById('fSync')?.getClientRects().length ? document.getElementById('fSync') : l), notes: [...document.querySelectorAll('#fNotes .f-note')].map(n => t(n.querySelector('span') || n)),
+    retry: [...document.querySelectorAll('#fNotes button, [data-module] button, [data-module] a')].filter(b => t(b) === 'Réessayer').length,
+    rtext: q(F + '[data-k="rtext"]')?.value ?? null,
+    wait: aw && !aw.hidden ? t(aw) : null,
+    auto: au ? { off: au.getAttribute('aria-disabled') === 'true', cause: t(document.getElementById(au.getAttribute('aria-describedby') || '-')) } : null } }"""
+
+
+def _k3305_open(c, st, home=None):
+    """A NEW workstation (no base, tutorial done, trigram ABC), Fuel without a flight; `home`: the usual aerodrome of the identity."""
+    c.open('fuel', flight=False, wait=False, identity={'home': home} if home else None)
+    c.ready('fuel')
+    c.until("!!document.querySelector('[data-module=fuel] [data-nobase] p')", timeout=20000, what='the block of the base')
+    c.settle(quiet=800)
+
+
+def _k3305_type(c, dep='LFXC', arr='LFXD'):
+    """The pilot types the departure and the arrival and LEAVES each field (Tab): the only gestures."""
+    for k, v in (('dep', dep), ('arr', arr)):
+        f = c.page.locator(f'{FUEL} input[data-k="{k}"]')
+        f.click()
+        f.fill(v)
+        f.press('Tab')
+        c.wait(500)
+
+
+def _k3305_flight_job(st, c, what):
+    """The automatic base/update of the flight's country (zones ['fr'], `update-data`), posted by the page; its id."""
+    c.wait(300)
+    t0 = time.time()
+    while time.time() - t0 < 12:
+        ups = [('j%d' % k, p) for k, p in enumerate(st['posts'], 1) if p.get('set') == 'base' and p.get('verb') == 'update' and (p.get('args') or {}).get('zones') == ['fr']]
+        if ups:
+            return ups
+        c.wait(250)
+    raise Fail(f'{what}: no base/update of fr posted in 12 s; posts {[(p.get("verb"), (p.get("args") or {}).get("zones")) for p in st["posts"]]}', 'one automatic base/update of fr')
+
+
+def _k3305_end(c, st, i, how):
+    """The job `i` ends: 'done' (the zone files written first, as the launcher writes them, then the job says it ended) or 'site' (the invented site failed)."""
+    if how == 'done':
+        st['publish']()
+    st['end'][i] = how
+
+
+def _k3305_map(c):
+    """The Map opened afterwards: the route and the airspaces of the published zone it holds."""
+    c.js("() => { location.hash = '#maps'; return 1 }")
+    c.ready('maps', sheet=True)
+    c.js("async () => { window.__k3305mp = await import('/modules/maps/state.js'); return 1 }")
+    try:
+        c.until("(() => { const S = window.__k3305mp.S; return !!S && (S.route?.points || []).length === 2 && (S.data?.data?.airspaces || []).some(a => a.name === 'XCTEST CTR') })()",
+                timeout=10000, what='the Map holds the route and the airspace of the zone')
+    except Fail:
+        pass
+    return c.js("() => { const S = window.__k3305mp.S; return { pts: (S?.route?.points || []).map(p => p.id), spaces: (S?.data?.data?.airspaces || []).map(a => a.name), "
+                "notes: [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()) } }")
+
+
+def _k3305_listing(c):
+    """What the page's store lists under sia/base/ (read only; the adapter of a case: the reads it declares)."""
+    return c.js("async () => { try { const a = FrameData.adapter({ id: 'k3305', reads: [{ prefix: 'sia/', policy: 'reference' }], writes: [] }); return await a.list('sia/base/') } catch (e) { return 'error: ' + e.message } }")
+
+
+_K3305_RULE = ("The user (24 Dec 2026, through the ergonomist): « Calcul FPL auto, même sur base vide (téléchargement auto des données nécessaires) ? » ; the ergonomist (29 Dec 2026): "
+               "Q1, during the job the block of Fuel says « Base aéronautique en construction… » with « Arrêter » (it replaces « pas encore construite » and « Indiquer mon terrain "
+               "habituel »), the straight line stays under it, the block goes back to its previous state if the job fails ; Q2, « Calcul FPL auto » is the « Auto » gesture: what the "
+               "pilot did not ask is never computed, the data that arrive redo by themselves only the aerodromes, the direct line and the quote ; Q3, one failure, ONE « Réessayer », "
+               "at the place that started the job. A fake launcher, an invented site, LFXC and LFXD added to the delivered list of the page, the zone written as the launcher writes it; "
+               "no real network")
+
+
+@case('K3305', 'A NEW workstation, no usual aerodrome: LFXC → LFXD typed in Fuel and nothing else — ONE automatic base/update of the country, the jobs line says it, the block '
+      'says the build (« Base aéronautique en construction… », « Arrêter ») above the straight line; the job ends and the zone is there: without a gesture, within 10 s, the '
+      'aerodromes are the base\'s and the quote leaves the straight line, no airway route computed; the Map then shows the route and the airspace of the zone', 'F',
+      tags=('fuel', 'aerodb', 'maps'), designs=('standard',), night=False, screens=False, langs4=False, rule=_K3305_RULE)
+def k3305(c):
+    st = _k3305_bench(c)
+    _k3305_open(c, st)
+    s0 = c.js(_K3305_SEE)
+    c.ok(_K3305_HERE in (s0['block'] or '') and _K3305_HOME in (s0['block'] or ''), s0['block'], 'the premise: a new workstation, no base, no usual aerodrome', what='premise')
+    _k3305_type(c)
+    jobs = _k3305_flight_job(st, c, 'the flight asks its country')
+    c.wait(1500)
+    jobs = _k3305_flight_job(st, c, 'the flight asks its country')
+    c.eq([(p['args'].get('zones'), p['args'].get('slices'), p.get('why'), p.get('auto')) for _, p in jobs],
+         [(['fr'], ['spaces', 'airways'], 'update-data', True)], 'ONE automatic base/update of the country of the flight (its spaces and airways), no other gesture', what='the request')
+    i = jobs[0][0]
+    c.until("[...document.querySelectorAll('#fNotes .f-note > span')].some(n => n.textContent.includes('se téléchargent'))", timeout=8000,
+            what='the frame says what leaves (the sentence of the usual aerodrome)')
+    c.ok(_K3305_LEAVES in c.js(_K3305_SEE)['notes'], c.js(_K3305_SEE)['notes'], 'the note of what leaves, word for word', what='note of the frame')
+    c.until(_K3305_JOBS_ON, timeout=8000, what='the jobs line of the frame')
+    s1 = c.js(_K3305_SEE)
+    c.eq(s1['jobs'], _K3305_JOB, 'the jobs line says the job of the base', what='jobs line')
+    c.eq(s1['line'], _K3305_LINE, 'the straight line stays under the block during the job', what='route step during the job')
+    # the rule of the block (Q1) is read here and said at the END with the others: the rest of the journey is proved even when it is red
+    bad = []
+    if [s1['state'], s1['stop'], _K3305_HERE in (s1['block'] or '') or _K3305_HOME in (s1['block'] or '')] != ['building', _K3305_STOP, False]:
+        bad.append(f'Q1 during the job: the block says {s1["block"]!r} — expected « {_K3305_BUILDING} » with « {_K3305_STOP} », never « pas encore construite » nor '
+                   f'« {_K3305_HOME} » (modules/fuel/no_base.js draws the short answer of AeroDB without following the job when there is no usual aerodrome)')
+    _k3305_end(c, st, i, 'done')
+    t0 = time.time()
+    try:
+        c.until("(() => { const n = document.querySelector('[data-module=fuel] [data-nobaseline]'); return !!n && n.hidden })()", timeout=10000,
+                what='the quote leaves the straight line')
+    except Fail:
+        s2 = c.js(_K3305_SEE)
+        c.ok(False, f'{s2} ; reader.list(sia/base/) = {_k3305_listing(c)}', 'within 10 s of the end of the job (the background sync is every 10 min): the quote leaves « Sans base… »',
+             _K3305_FACT, what='after the job')
+    c.wait(800)
+    s2 = c.js(_K3305_SEE)
+    c.ok('non vérifié' not in (s2['dep'] or '') + (s2['arr'] or '') and (s2['dep'] or '').startswith('LFXC — ') and (s2['arr'] or '').startswith('LFXD — '), [s2['dep'], s2['arr']],
+         'the two aerodromes are verified', what='aerodromes')
+    c.eq(s2['rtext'], 'LFXC LFXD', 'Q2: no airway route the pilot did not ask (« Auto » not touched): the direct line', what='route text')
+    try:
+        c.until("!/pas encore construite|en construction|Indiquer mon terrain/.test(document.querySelector('[data-module=fuel] [data-nobase]')?.textContent || '')", timeout=4000)
+    except Fail:
+        bad.append(f'after the job: the block still says {c.js(_K3305_SEE)["block"]!r} (it must no longer say there is no base, nor the build)')
+    c.ok(time.time() - t0 < 16, round(time.time() - t0, 1), 'without a gesture, within the bounded wait', what='seconds')
+    m = _k3305_map(c)
+    c.eq([m['pts'], 'XCTEST CTR' in m['spaces'], [n for n in m['notes'] if 'Base aéronautique' in n]], [['LFXC', 'LFXD'], True, []],
+         'the Map opened afterwards: the route LFXC → LFXD and the airspace of the published zone, no note of an absent base', what=str(m))
+    c.ok(not bad, ' ; '.join(bad), 'the block of the base follows the job of the flight (Q1)', what='the block')
+    c.check_errors()
+
+
+@case('K3306', 'The same flight, the site FAILS: the frame\'s note says the failure with ONE « Réessayer » (none in the block of Fuel), the block goes back to its state before the job, '
+      'no second automatic base/update (no loop), the quote still states the straight line', 'F',
+      tags=('fuel', 'aerodb'), designs=('standard',), night=False, screens=False, langs4=False, rule=_K3305_RULE)
+def k3306(c):
+    st = _k3305_bench(c)
+    _k3305_open(c, st)
+    before = c.js(_K3305_SEE)['block']
+    _k3305_type(c)
+    jobs = _k3305_flight_job(st, c, 'the flight asks its country')
+    c.until(_K3305_JOBS_ON, timeout=8000, what='the jobs line of the frame')
+    s1 = c.js(_K3305_SEE)
+    bad = [] if [s1['state'], s1['stop']] == ['building', _K3305_STOP] else [f'Q1 during the job: the block says {s1["block"]!r} — expected « {_K3305_BUILDING} » with « {_K3305_STOP} »']
+    _k3305_end(c, st, jobs[0][0], 'site')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => /échec/.test(n.textContent))", timeout=10000, what='the note of the failure')
+    c.wait(6000)   # the bounded wait of a loop: an automatic request would come back within it
+    s2 = c.js(_K3305_SEE)
+    c.ok(_K3305_FAILED in s2['notes'], s2['notes'], 'the frame says the failure of the job (the sentence of the jobs, out of this lot: « Signalez-le »)', what='note')
+    c.eq(s2['retry'], 1, 'Q3: ONE « Réessayer » on the screen, the note\'s (the place that started the job: the flight\'s need)', what='« Réessayer »')
+    c.eq(len(_k3305_flight_job(st, c, 'after the failure')), 1, 'no second automatic base/update after the failure (no loop)', what='requests')
+    c.eq(s2['block'], before, 'Q1: the block goes back to its state before the job', what='block after the failure')
+    c.eq(s2['line'], _K3305_LINE, 'the quote still states the straight line', what='route step')
+    c.ok(not bad, ' ; '.join(bad), 'the block of the base follows the job of the flight (Q1)', what='the block')
+    c.check_errors()
+
+
+@case('K3307', 'The control of K3305: the same, WITH a usual aerodrome in the country (LFXC) — its country is built at the start, the block follows that job (it started it), '
+      'and when the job ends the quote leaves the straight line and the Map shows the airspace of the zone', 'F',
+      tags=('fuel', 'aerodb', 'maps'), designs=('standard',), night=False, screens=False, langs4=False, rule=_K3305_RULE)
+def k3307(c):
+    st = _k3305_bench(c)
+    _k3305_open(c, st, home='LFXC')
+    jobs = _k3305_flight_job(st, c, 'the usual aerodrome asks its country')
+    c.eq([(p['args'].get('zones'), p.get('why'), p.get('auto')) for _, p in jobs[:1]], [(['fr'], 'update-data', True)], 'the country of the usual aerodrome, asked at the start', what='request')
+    c.until("document.querySelector('[data-module=fuel] [data-nobase] [data-state]')?.dataset.state === 'building'", timeout=10000, what='the block follows the build')
+    _k3305_type(c)
+    c.wait(1500)
+    s1 = c.js(_K3305_SEE)
+    c.eq([s1['state'], s1['block'] and _K3305_BUILDING in s1['block'], s1['stop'], s1['line']], ['building', True, _K3305_STOP, _K3305_LINE],
+         'the block says the build with « Arrêter », the straight line under it', what=f'during the job: {s1["block"]!r}')
+    _k3305_end(c, st, jobs[0][0], 'done')
+    c.until("(() => { const n = document.querySelector('[data-module=fuel] [data-nobaseline]'); return !!n && n.hidden })()", timeout=10000, what='the quote leaves the straight line')
+    c.until("!/pas encore construite|en construction/.test(document.querySelector('[data-module=fuel] [data-nobase]')?.textContent || '')", timeout=6000,
+            what='the block no longer says there is no base, nor the build')
+    s2 = c.js(_K3305_SEE)
+    c.eq(s2['rtext'], 'LFXC LFXD', 'no airway route the pilot did not ask', what='route text')
+    m = _k3305_map(c)
+    c.eq([m['pts'], 'XCTEST CTR' in m['spaces']], [['LFXC', 'LFXD'], True], 'the Map: the route and the airspace of the zone', what=str(m))
+    c.check_errors()
+
+
+def _k3305_auto_waits(c, what):
+    """« Auto » touched while the data are missing: the button OFF with its cause written against it (the sentence of the Route step), the gesture kept."""
+    if c.shown(f'{FUEL} .fu-steps button[data-step="1"]'):   # a phone: one step at a time, the Route step shown first
+        c.tap(f'{FUEL} .fu-steps button[data-step="1"]')
+    # a button OFF (aria-disabled, the cause written against it) still takes a finger: Playwright refuses to touch it without `force`, a pilot does not
+    b = c.page.locator(f'{FUEL} [data-do="rauto"]').first
+    b.tap(force=True) if c.phone else b.click(force=True)
+    c.wait(600)
+    s = c.js(_K3305_SEE)
+    c.eq([s['auto'], s['wait']], [{'off': True, 'cause': _K3305_WAIT_FR}, _K3305_WAIT_FR],
+         f'{what}: « Auto » touched while the data of the country are missing — neither refused nor lost: the button is off with its cause, the Route step says « {_K3305_WAIT_FR} » '
+         '(red before: the touch is ignored, modules/fuel/module.js `[data-nboff]`)', what='the gesture waits')
+    c.eq(s['rtext'], 'LFXC LFXD', f'{what}: nothing computed yet', what='route text while waiting')
+    return s
+
+
+@case('K3308', '« Auto » touched while the data of the country are missing: the gesture waits (the button off with its cause, the Route step says « La route se calculera dès que '
+      'les données de {c} seront sur ce poste. »), no second request, and the airway route is computed WITHOUT a second touch when the data arrive', 'F',
+      tags=('fuel', 'aerodb'), designs=('standard',), night=False, screens=False, langs4=False, rule=_K3305_RULE)
+def k3308(c):
+    st = _k3305_bench(c)
+    _k3305_open(c, st)
+    words = c.js("async () => (await import('/modules/fuel/route_texts.js')).TEXTS.autoWait || null")
+    c.eq(words, [_K3305_WAIT[l] for l in ('fr', 'en', 'de', 'es')], 'the ergonomist\'s sentence, in ONE place, in the four languages', what='the words')
+    _k3305_type(c)
+    jobs = _k3305_flight_job(st, c, 'the flight asks its country')
+    _k3305_auto_waits(c, 'the wait')
+    c.wait(1200)
+    c.eq(len(_k3305_flight_job(st, c, 'after the touch')), 1, 'the data are asked ONCE (the flight\'s request already runs): no second base/update', what='requests')
+    _k3305_end(c, st, jobs[0][0], 'done')
+    try:
+        c.until(f"document.querySelector('[data-module=fuel] [data-k=\"rtext\"]')?.value === '{_K3305_AUTO_ROUTE}'", timeout=10000, what='the airway route, without a second touch')
+    except Fail:
+        s = c.js(_K3305_SEE)
+        c.ok(False, s, f'within 10 s of the data: « {_K3305_AUTO_ROUTE} », computed by the touch that waited', _K3305_RULE[:200], what='the route of the gesture')
+    s = c.js(_K3305_SEE)
+    c.eq([s['wait'], s['auto']['off'], s['line']], [None, False, None], 'the wait is over: no sentence, « Auto » on again, no straight line', what='after')
+    c.check_errors()
+
+
+@case('K3309', 'The touch of « Auto » that waits DROPS: when the departure changes, when the pilot leaves Fuel, and when the data fail (the quote then says the straight line) — '
+      'nothing is computed later, nothing is written for it', 'F', tags=('fuel', 'aerodb'), designs=('standard',), night=False, screens=False, langs4=False, rule=_K3305_RULE)
+def k3309(c):
+    def fresh():
+        # a NEW workstation again for each branch: the store of the device emptied (the page off it first), the same fake launcher
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        c.page.evaluate("() => new Promise(r => { const q = indexedDB.deleteDatabase('sogFrame'); q.onsuccess = q.onerror = q.onblocked = () => r(1) })")
+        c.page.evaluate("() => { localStorage.clear(); sessionStorage.clear(); return 1 }")
+        _k3305_open(c, st)
+    st = _k3305_bench(c)
+    # 1. the departure changes while the touch waits: the wait drops at once, the data that arrive compute nothing
+    fresh()
+    _k3305_type(c)
+    jobs = _k3305_flight_job(st, c, '1. the flight asks its country')
+    _k3305_auto_waits(c, '1')
+    if c.shown(f'{FUEL} .fu-steps button[data-step="0"]'):
+        c.tap(f'{FUEL} .fu-steps button[data-step="0"]')
+    f = c.page.locator(f'{FUEL} input[data-k="dep"]')
+    f.click()
+    f.fill('LFBO')
+    f.press('Tab')
+    c.wait(1200)
+    s = c.js(_K3305_SEE)
+    c.eq([s['wait'], s['auto'] and s['auto']['cause']], [None, None], '1. another departure: the touch that waited drops (no sentence, no cause on « Auto »)', what='after the change')
+    _k3305_end(c, st, jobs[0][0], 'done')
+    c.until("(() => { const n = document.querySelector('[data-module=fuel] [data-nobaseline]'); return !!n && n.hidden })()", timeout=10000, what='1. the data are there')
+    c.wait(2500)
+    c.ok('UX7' not in (c.js(_K3305_SEE)['rtext'] or ''), c.js(_K3305_SEE)['rtext'], '1. no airway route computed for a touch that dropped', what='1. route')
+    # 2. the pilot leaves Fuel while the touch waits: dropped; the data arrive meanwhile; back in Fuel nothing is computed
+    fresh()
+    _k3305_type(c)
+    jobs = [j for j in _k3305_flight_job(st, c, '2. the flight asks its country') if not st['end'].get(j[0])]
+    _k3305_auto_waits(c, '2')
+    c.js("() => { location.hash = '#maps'; return 1 }")
+    c.ready('maps', sheet=True)
+    _k3305_end(c, st, jobs[0][0], 'done')
+    c.wait(4000)
+    c.js("() => { location.hash = '#fuel'; return 1 }")
+    c.ready('fuel')
+    c.wait(3000)
+    s = c.js(_K3305_SEE)
+    c.eq([s['rtext'], s['wait']], ['LFXC LFXD', None], '2. back in Fuel: the touch dropped when the pilot left, nothing computed', what='2. route')
+    # 3. the data fail while the touch waits: dropped, the quote says the straight line
+    fresh()
+    _k3305_type(c)
+    jobs = [j for j in _k3305_flight_job(st, c, '3. the flight asks its country') if not st['end'].get(j[0])]
+    _k3305_auto_waits(c, '3')
+    _k3305_end(c, st, jobs[0][0], 'site')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => /échec/.test(n.textContent))", timeout=10000, what='3. the note of the failure')
+    c.wait(1500)
+    s = c.js(_K3305_SEE)
+    c.eq([s['wait'], s['auto'] and s['auto']['cause'], s['line'], s['rtext']], [None, None, _K3305_LINE, 'LFXC LFXD'],
+         '3. the data failed: the touch drops, the quote says « Sans base, le vol est compté en ligne droite… »', what='3. after the failure')
+    c.ok(not c.doc('pilot/ABC/current_flight.json').get('autoWait'), 'no trace of the wait in the flight', 'nothing is written for a waiting touch', what='written')
+    c.check_errors()
+
 @case('K3008', 'Fuel follows a CHANGED usual aerodrome while it stays on screen: the aerodrome given in Settings › Identity in another tab, the frame says '
       '`frame-identity` and the block of the absent base leaves « Indiquer mon terrain habituel » for the build of its country', 'K', tags=('fuel', 'aerodb', 'frame'),
       designs=('standard',), night=False, screens=False,
@@ -21728,3 +22140,4 @@ def k3003(c):
         after = _k3001_left(c, k, how)
         c.ok(after[2] != before[2], [before[2], after[2]], f'{how}: the quote follows {k}', what=f'{k} quote')
     c.check_errors()
+
