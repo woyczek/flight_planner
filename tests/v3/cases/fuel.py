@@ -77,6 +77,15 @@ def row(c, key):
         return tx(PT, key, c.lang)
 
 
+def under_ceiling(docs, ft=23000):
+    """The flight of `docs` at FL230 (an odd thousand, eastbound on the common route): under the ceiling FL250 of the invented C30J sheets of
+    the cases. Since 600a0ae614 a level above the declared ceiling is not quoted; the common flight (lib.FLIGHT) stays at FL270 for the others."""
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['level'] = {**(d[1].get('level') or {}), 'ft': ft}
+    return docs
+
+
 def wait_quote(c):
     c.until("!!document.querySelector('[data-module=fuel] .fu-result .f-tiles b')", timeout=15000, what='the quote is computed (result bar with its tiles)')
     c.settle()
@@ -3230,10 +3239,13 @@ def f107(c):
         if d[0].endswith('current_flight.json'):
             d[1]['aircraft']['sheetId'] = 'C30J'
     c.open('fuel', docs=docs + [['aircraft/sheets/C30J.json', hi, 'document'], ['aircraft/sheets/XLOW.json', lo, 'document']], airfields=True)
-    wait_quote(c)
+    # the common flight is at FL270, above the ceiling FL250 of this sheet: no quote (600a0ae614); « Auto » stays usable and brings the level
+    # back under the ceiling, then the quote is computed
     to_step(c, 0)
     fl = f'{FUEL} input[data-k="fl"]'
+    c.until(f"(b => !!b && !b.disabled)(document.querySelector('{FUEL} [data-do=levelauto]'))", timeout=15000, what='« Auto » usable with a level above the ceiling')
     c.tap(f'{FUEL} [data-do="levelauto"]')
+    wait_quote(c)
     c.until(f"() => (document.querySelector('{FUEL} [data-lvlauto]')?.textContent || '').includes('auto')", what='« auto · 1:28 » said under the field')
     auto = int(c.js(f"document.querySelector('{fl}').value"))
     c.ok(auto % 10 == 0 and auto // 10 % 2 == 1 and 30 <= auto <= 250, auto, 'an odd thousand (eastbound, track 125°) between FL030 and the ceiling FL250')
@@ -7997,7 +8009,8 @@ def f246(c):
     # 2. the sheet sets them: 3 min of go-around, 15 min of approach, said « forfait de la fiche »; the approach at the holding flow
     #    (no holding flow in the sheet: 65 % of the cruise flow, the final reserve's) — 15 min × 1 300 kg/h = 325 kg
     hi = {'id': 'C30J', 'name': 'C-130J', 'icao': 'C30J', 'unit': 'kg', 'usableFuel': 20000,
-          'cruise': {'tasKt': 330, 'fuelFlowPerHour': 2000, 'ceilingFt': 25000}, 'alternate': {'goAroundMin': 3, 'approachMin': 15}}
+          'cruise': {'tasKt': 330, 'fuelFlowPerHour': 2000, 'ceilingFt': 30000}, 'alternate': {'goAroundMin': 3, 'approachMin': 15}}
+    # ceiling FL300: the common flight at FL270 is quoted (600a0ae614: no quote above the ceiling); the figures below are those of FL270
     docs = _alt_flight('LFRN')
     for d in docs:
         if d[0].endswith('current_flight.json'):
@@ -8013,7 +8026,9 @@ def f246(c):
          '« Remise des gaz à LFST : 3 min …, forfait de la fiche »', what='go-around sheet')
     c.eq(norm(rows[2][1]), norm(tx(T, 'altnApproach', L).replace('{id}', 'LFRN').replace('{m}', '15').replace('{k}', fs)),
          '« Approche à LFRN : 15 min …, forfait de la fiche »', what='approach sheet')
-    c.ok(abs(rows[2][3] - 325) <= 2, rows[2], 'the approach at the holding flow: 15 min × 1 300 kg/h ≈ 325 kg')
+    # the holding flow is 65 % of the CRUISE FLOW OF THE QUOTE (the model's at FL270, its temperature: 1 944 kg/h here), no longer the
+    # nominal 2 000 kg/h of the sheet: 15 min × 65 % of it, between 95 % and 100 % of 325 kg
+    c.ok(309 <= rows[2][3] <= 327, rows[2], 'the approach at the holding flow: 15 min × 65 % of the cruise flow of the quote (≈ 316 kg; 325 at the nominal flow)')
     ga, leg, ap, tot = (r[3] for r in rows)
     c.ok(abs(tot - (ga + leg + ap)) <= 3, rows, 'the total, the sum of the three parts')
 
@@ -10327,6 +10342,7 @@ def f292(c):
         for d in docs:
             if d[0].endswith('current_flight.json'):
                 d[1]['aircraft']['sheetId'] = 'C30J'
+        under_ceiling(docs)  # the common flight is at FL270, above the ceiling FL250 of this sheet: no quote there (600a0ae614)
         c.open('fuel', docs=docs + [['aircraft/sheets/C30J.json', hi, 'document']], airfields=True)
         wait_quote(c)
         to_step(c, 0)
@@ -13527,7 +13543,8 @@ def f347(c):
          what='reason')
     said = norm(c.text(B) or '')
     # alpha 7 (the ergonomist through the relay, 23 Dec 2026 — expectation changed on purpose): a fault of the launcher is said by faultWords (frame/lib/fault_text.js)
-    c.eq(said, norm('Le calcul de la route n’a pas abouti : erreur du lanceur. Le détail est dans la fenêtre noire du lanceur.'), 'the sentence of faultWords, the action named',
+    # 42d855d4bd (Settings, the ergonomist): `invalid` has its own words — a value typed is not accepted; right for a computation whose arguments are refused
+    c.eq(said, norm('Le calcul de la route n’a pas abouti : une valeur saisie n’est pas acceptée. Vérifiez la saisie.'), 'the sentence of faultWords for `invalid`, the action named',
          what='sentence')
     c.eq(c.count(f'{B} [data-rretry]'), 0, 'no « Réessayer » for arguments refused (the same request would be refused again)', what='retry')
     c.ok('invalid' not in said.lower(), said, 'never the English message of the launcher')
@@ -15745,14 +15762,18 @@ def f348(c):
     for d in docs:
         if d[0].endswith('current_flight.json'):
             d[1]['aircraft']['sheetId'] = 'C30J'
+    under_ceiling(docs)  # the common flight is at FL270, above the ceiling FL250 of this sheet: no quote there (600a0ae614)
     c.open('fuel', docs=docs + [['aircraft/sheets/C30J.json', hi, 'document'], ['aircraft/sheets/XLOW.json', lo, 'document']], airfields=True)
     wait_quote(c)
     d = cf_doc(c, lambda d: (d.get('profile') or {}).get('declaredCeilingFt') is not None, 'the profile written with the ceiling of the aircraft', timeout=15000)
     c.eq(d['profile']['declaredCeilingFt'], 25000, 'the ceiling of the sheet, in feet', what='declaredCeilingFt of the C-130J')
     c.ok('ceilingFt' not in d['profile'] and 'climbLimitFt' not in d['profile'], d['profile'],
          'no unnamed ceilingFt; no climbLimitFt (the model climbs above the declared ceiling)', what='the other keys')
-    # another aircraft (ceiling 9 000 ft): the flight is rewritten with it
+    # another aircraft (ceiling 9 000 ft): the flight is rewritten with it — at FL070, under that ceiling (above it, no quote: 600a0ae614)
     to_step(c, 0)
+    c.page.fill(f'{FUEL} input[data-k="fl"]', '70')
+    c.page.locator(f'{FUEL} input[data-k="fl"]').blur()
+    cf_doc(c, lambda d: (d.get('level') or {}).get('ft') == 7000, 'the flight at FL070')
     c.tap(f'{FUEL} [data-view="sheets"]')
     c.until(f"!!document.querySelector('{FUEL} [data-id=\"XLOW\"] [data-do=use]')", what='the Sheets view')
     c.tap(f'{FUEL} [data-id="XLOW"] [data-do="use"]')
@@ -16882,6 +16903,7 @@ def f427(c):
         for d in docs:
             if d[0].endswith('current_flight.json'):
                 d[1]['aircraft']['sheetId'] = 'C30J'
+        under_ceiling(docs)  # the common flight is at FL270, above the ceiling FL250 of this sheet: no quote there (600a0ae614)
         c.open('fuel', docs=docs + [['aircraft/sheets/C30J.json', _C30J_HI, 'document']], airfields=True)
         wait_quote(c)
         to_step(c, 0)
@@ -16921,6 +16943,7 @@ def f430(c):
     for d in docs:
         if d[0].endswith('current_flight.json'):
             d[1]['aircraft']['sheetId'] = 'C30J'
+    under_ceiling(docs)  # the common flight is at FL270, above the ceiling FL250 of this sheet: no quote there (600a0ae614)
     c.open('fuel', docs=docs + [['aircraft/sheets/C30J.json', _C30J_HI, 'document']], airfields=True)
     wait_quote(c)
     to_step(c, 0)
@@ -17750,6 +17773,7 @@ def k2012(c):
         if d[0].endswith('current_flight.json'):
             d[1]['aircraft']['sheetId'] = 'C30J'   # « Auto » needs a performance sheet (the button is off without one), as F292
     # at Complet: Données is open to the device, the noRad line carries its link (below Complet it is greyed with its reason: K2373)
+    under_ceiling(docs)  # the common flight is at FL270, above the ceiling FL250 of this sheet: no quote there (600a0ae614)
     c.open('fuel', docs=docs + [['aircraft/sheets/C30J.json', hi, 'document'], ['device/level.json', {'level': 3}, 'cache']], airfields=True)
     wait_quote(c)
     to_step(c, 0)
@@ -18359,6 +18383,7 @@ def k2373(c):
     for d in docs:
         if d[0].endswith('current_flight.json'):
             d[1]['aircraft']['sheetId'] = 'C30J'
+    under_ceiling(docs)  # the common flight is at FL270, above the ceiling FL250 of this sheet: no quote there (600a0ae614)
     c.open('fuel', docs=docs + [['aircraft/sheets/C30J.json', hi, 'document'], ['device/level.json', {'level': 2}, 'cache']], airfields=True)
     wait_quote(c)
     to_step(c, 0)
