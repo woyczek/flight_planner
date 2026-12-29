@@ -109,7 +109,7 @@
   ].every(k => Array.isArray(PS.WORDS[k]) && PS.WORDS[k].length === 4 && PS.WORDS[k].every(x => typeof x === 'string' && x)));
 
   // ---- 2. déjà affecté, puis déclaré : l'ordre et la forme
-  ck('JKL lundi à 20:00Z : « déjà affecté à X-901A » PUIS « a déclaré : Congés, journée. » (la journée recouvre tout) ; espace fine en français',
+  ck('JKL lundi à 20:00Z : « déjà affecté à X-901A » PUIS « a déclaré : Indisponible, journée. » (le motif du fichier, « Congés », n\'est jamais rendu) (la journée recouvre tout) ; espace fine en français',
     J(st(src, ' jkl ', MON, {
       lang: 'fr',
       at: at(20)
@@ -119,8 +119,8 @@
       text: 'JKL est déjà affecté à X-901A à 20:00Z.'
     }, {
       kind: 'declared',
-      cat: 'conges',
-      text: `JKL a déclaré${NB}: Congés, journée.`
+      cat: 'indispo',
+      text: `JKL a déclaré${NB}: Indisponible, journée.`
     }]), st(src, ' jkl ', MON, {
       lang: 'fr',
       at: at(20)
@@ -160,7 +160,7 @@
     text: 'T:{p} es:JKL'
   }, {
     kind: 'declared',
-    cat: 'conges',
+    cat: 'indispo',
     text: 'T:{p} a :JKL'
   }]), st(src, 'JKL', MON, {
     t: (row, v) => `T:${row[0].slice(0, 6)}:${v.p}`

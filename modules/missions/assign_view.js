@@ -28,7 +28,7 @@
 //     « … est en astreinte pour {mission} de {a} à {b}. » (« , après un convoyage à {f} »), « … est en convoyage pour {mission} à
 //     {heure}. », en encre ordinaire (B1 puis L4, l'ergonome, 23/12) ; une heure d'un autre jour que celui du champ dit son jour
 //     (« 09:00Z le 22/12 ») ; sous Convoyeur, le jour est celui DU CONVOYAGE (la veille possible) ; puis ce qu'il a DÉCLARÉ et qui
-//     recouvre l'heure (L4b point 3 : « JKL a déclaré : Congés, journée. ») — l'affectation reste possible ; lignes et mots :
+//     recouvre l'heure (L4b point 3 : « JKL a déclaré : Indisponible, journée. ») — l'affectation reste possible ; lignes et mots :
 //     pilot_state.js pilotStateOn, la même fonction que la Semaine ; « Affecter » écrit au premier geste, sa note offre « Annuler » ;
 //   · SOG-0826 L4 (l'ergonome, 23/12 : l'effet d'un geste se voit là où est le doigt) : la case « Astreinte » juste AU-DESSUS du
 //     décollage, qui devient « Prêt à (UTC) » ; « Préavis (minutes) » et « Fin de l'astreinte (UTC) » juste SOUS lui, « le lendemain »

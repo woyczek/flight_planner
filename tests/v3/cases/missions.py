@@ -20062,7 +20062,7 @@ def n357(c):
         c.js(_DW_CLEAR)
 
 
-@case('N380', 'Missions › « Affecter »: what the pilot DECLARED is said on his state line — a pilot on leave typed by hand: « JKL a déclaré : Congés, '
+@case('N380', 'Missions › « Affecter »: what the pilot DECLARED is said on his state line — a pilot on leave typed by hand: « JKL a déclaré : Indisponible, '
       'journée. »; a slot of another category only when it covers the take-off (DEF « Vol hors cie » 19–23Z: said at 20:00Z, not at 10:00Z); '
       'ordinary ink, no note, and « Affecter » stays possible',
       'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
