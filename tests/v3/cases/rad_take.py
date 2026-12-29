@@ -1427,7 +1427,7 @@ def k2837(c):
         'beyond the cycles: off first too': off([]),
         'a book is held: off, not held': off(),
         'the place is busy: off, nothing queued': (True, 200, row, 0, True, [], 'compute'),
-        'resumed entry': ({'ok': False, 'status': 409, 'reason': 'auto-refused', 'state': 'off', 'message': 'nothing to take'}, 0, []),
+        'resumed entry': ({'ok': False, 'status': 409, 'reason': 'auto-nothing', 'state': 'off', 'message': 'nothing to take'}, 0, []),
         'gesture, a need': (200, cur_url, result),
         'gesture, VFR: a job, the facts judged': (200, ['job', 'ok'], {'ok': True, 'state': 'not-needed', 'reason': None, 'status': None}),
         'lan': (403, {'error': 'réservé au poste'}, 0),

@@ -19,7 +19,7 @@ import re
 
 KEY = ('proc', 'eaip-fetch')
 AUTO_WORDS = ('auto-gave-up', 'auto-invalid', 'auto-limit', 'auto-nothing', 'auto-running')      # UNE cause chacun : un travail d'office tourne déjà ; rien à prendre (tout est pris pour ce cycle) ; abandon d'office (deux échecs, ou deux arrêts par un geste) ; demande non admise ou catalogue illisible ; le plafond de requêtes de la session
-CLOSED = AUTO_WORDS + ('manual', 'not-personal', 'auto-refused')      # `auto-refused` : le mot d'une reprise de route/rad-take qui n'a plus rien à prendre (_rad_claim) ; les mots du refus d'office : jamais passagers (le plafond ne change plus, un terrain lu reste lu, un paquet posé à la main le reste) ; la reprise (Jobs.resume_tick) JETTE l'entrée, elle n'affame pas les autres
+CLOSED = AUTO_WORDS + ('manual', 'not-personal')      # les mots du refus d'office : jamais passagers (le plafond ne change plus, un terrain lu reste lu, un paquet posé à la main le reste) ; la reprise (Jobs.resume_tick) JETTE l'entrée, elle n'affame pas les autres
 
 
 def allowed(a):
@@ -60,7 +60,7 @@ def _rad_claim(jobs, a, resume):
         return None
     if said is None:
         return None
-    return {'ok': False, 'status': 409, 'reason': 'auto-refused', 'state': said['state'], 'message': 'nothing to take'} if resume else said
+    return {'ok': False, 'status': 409, 'reason': 'auto-nothing', 'state': said['state'], 'message': 'nothing to take'} if resume else said      # la reprise qui n'a plus rien à prendre : le mot de CETTE cause (`auto-nothing`, un mot par cause, décision du 29 déc.), jeté par resume_tick
 
 
 def claim_early(jobs, key, a, page_auto, resume):
