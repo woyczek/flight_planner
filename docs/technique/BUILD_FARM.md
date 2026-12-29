@@ -515,6 +515,41 @@ fact. Nothing on a workstation, no other registry, no list of mirrors, no token.
 The container gets no variable of the job, no token, no new privilege, and two read-only folders: the packages and
 `desktop/installed/`.
 
+**The upgrade** (asked by the ergonomist, 29 December 2026: the same proof as for Windows, section 13; the Linux
+tutorial says « do steps 2 and 3 again » and « not tried yet »). It is tried **in the two jobs above**, between the
+start and the removal, not in jobs of their own: the image of Fedora is not pulled twice and Fedora's server is
+not asked twice, and nothing here needs a network.
+
+- The job `deb and rpm` stages the same archive a second time (`build_linux.py stage-next`) with **one** file
+  changed: `version.json` says the number that follows its own (`following`, the one rule the Windows builder reads
+  too). Its two packages are named `trial-only-…`, their description begins with « TRIAL ONLY, not a version of the
+  suite », `check` refuses a package whose name or description does not agree with what it is, and their artifact
+  is kept **one day**. No version of the suite has that number; nobody is given these files.
+- After the first start, the pilot writes a file of his own in the folder of what the suite keeps
+  (`rpm_trial.sh witness`). Then root, in a process that sees **no network** (the script reads it first, as for a
+  start, and upgrades nothing otherwise), runs `rpm_trial.sh upgrade`: the list of the two folders of the state is
+  taken (each path with its kind, each file with its size, the time of its last writing and its SHA-256; a link is
+  noted with its target, never followed); the following package is installed over the installed one with the
+  line of the tutorial (`apt install -y <file>`; `dnf install -y --cacheonly <file>`); then the script reads: **one**
+  package, at the following version; every file as the package holds it (`dpkg --verify`, `rpm -V`); `version.json`
+  of the installed suite says that version; owners and modes; the file of the pilot says what he wrote and the list
+  of the state is the same, line for line.
+- **The older package over the following one.** A package carries no script (a rule of this lot), so **it cannot
+  refuse an older one itself, as the Windows installer does**: only the tool of the system can. `apt` is given the
+  line of the tutorial without `-y`, and the answer « n » (the setting by which the image of a machine may answer
+  yes to every question is switched off for that line): it must name the downgrade, ask, and stop; a pilot who
+  answers yes there goes back to the older version. `dnf` is asked with `-y`: what it says, how it ends and the version
+  it leaves are **told, not judged** (a warning if it went back to the older one). What is judged for both: one
+  package, whole, and nothing of the pilot changed.
+- The suite that is installed then is started once more by the pilot, with the proofs of the first start, and
+  removed as before.
+
+**Never played**: none of this has run on a machine yet. What `apt` and `dnf` do when asked for an older package
+is written here from memory of those tools, not from a reading of their documentation or of a run; the first run
+says it. What it will not prove: an upgrade between two real versions whose files differ by more than one; an
+upgrade by `dpkg -i`, `rpm -U` or a software centre; a system where the newer package asks for a dependency the
+older one did not (the network is cut: `dnf` and `apt` could not fetch it).
+
 **What it does not prove.** While `FEDORA_INSTALL` is not `'true'`, the `.rpm` is **not installed** anywhere.
 Once it is, it is installed on **one** system, Fedora, by `dnf`: not on openSUSE (`zypper`), not on a Red Hat
 family system, whose images come from sites the farm does not contact; and a user of Fedora gets the dependencies
