@@ -10563,10 +10563,16 @@ def _launcher_tables(c):
       rule='the ergonomist, 23 Dec 2026 (backlog « Sites que la suite peut contacter »): the screen must say what the launcher contacts BY ITSELF, from the tables, never from a list copied by hand; the words belong to the screen')
 def k2832(c):
     from unittest import mock
+    import shutil
+    pins, td = [], ''
     off = os.environ.pop('SOG_NO_WEATHER_AUTO', None)      # the runner may stop the keeper of the weather: the view says what the code does, so the case reads it with the keeper allowed, then stopped
     try:
         tables, _ = _launcher_tables(c)
         L = importlib.import_module('launch')
+        td = tempfile.mkdtemp(prefix='k2832_')      # the view reads the user's sites file and the airline setting of the data folder: a throwaway root, so that the result never depends on the station that plays the case
+        pins.extend([mock.patch.object(L, 'DATA', os.path.join(td, 'data')), mock.patch.object(L, 'SITES_FILE', os.path.join(td, 'sites.json'))])
+        for pin in pins:
+            pin.start()
         v = L.sites_view()
         c.ok({'fixed', 'config', 'user', 'modules', 'pages', 'pageNames', 'relay'} <= set(v), sorted(v), 'the groups of the view that already existed are still there', what='old groups')
         rows = v.get('launcher')
@@ -10654,6 +10660,10 @@ def k2832(c):
         stopped = {(r['host'], r['what']): r for r in L.sites_view()['launcher']}
         c.eq((stopped['nomads.ncep.noaa.gov', 'weather']['when'], stopped['nomads.ncep.noaa.gov', 'weather']['bound']), ('gesture', None), 'with the keeper stopped (SOG_NO_WEATHER_AUTO=1) the world weather is a read at a gesture: the view says what the code does', what='keeper stopped')
     finally:
+        for pin in reversed(pins):
+            pin.stop()
+        if td:
+            shutil.rmtree(td, ignore_errors=True)
         os.environ.pop('SOG_NO_WEATHER_AUTO', None)
         if off is not None:
             os.environ['SOG_NO_WEATHER_AUTO'] = off
@@ -10753,7 +10763,9 @@ def k2834(c):
     tables, S = _launcher_tables(c)
     L = importlib.import_module('launch')
     N = importlib.import_module('net_hosts')
-    view = {r['host'] for r in L.sites_view().get('launcher', [])}
+    from unittest import mock
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, mock.patch.object(L, 'DATA', os.path.join(td, 'data')), mock.patch.object(L, 'SITES_FILE', os.path.join(td, 'sites.json')):      # a throwaway root: the view reads the sites file and the airline setting, the result never depends on the station
+        view = {r['host'] for r in L.sites_view().get('launcher', [])}
     own = set().union(*tables.values())
     c.eq(sorted(own - view), [], 'every host of the launcher\'s own tables (the ones I123 reads) is in the view', what='tables in view')
     i123 = set(N.USAGE) | set(S.HOSTS) | set(L.NET_HOSTS) | {h for hs in N.BASE_SOURCES.values() for h in hs} | set(N.AIRCRAFT_DB) | set(importlib.import_module('chart_cache').HOSTS) \
