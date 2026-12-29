@@ -25988,7 +25988,7 @@ NEED_PROBE = """(() => { let v; window.__need = { need: [], take: [], offer: [],
         const all = [{ zone: 'xa', layer: 'spaces' }, ...(LAYERS[f.rules] || ['airways']).map(layer => ({ zone: 'xa', layer })), ...[...new Set([f.dep, f.arr, ...(f.altn || [])].filter(Boolean))].map(icao => ({ icao, layer: 'procedures' }))];
         return { ok: true, needs: all.filter(x => !built().includes(id(x))) } },
       take: async n => { window.__need.take.push(n); const m = mode(), skipped = [], ok = [];
-        for (const x of n) { if (m === 'busy') skipped.push({ zone: 'xa', layer: x.layer, why: 'busy' }); else if (m === 'launcher') skipped.push({ zone: 'xa', layer: x.layer, why: 'launcher' });
+        for (const x of n) { if (m === 'busy') skipped.push({ zone: 'xa', layer: x.layer, why: 'busy' }); else if (m === 'launcher') skipped.push({ zone: 'xa', layer: x.layer, why: 'launcher' }); else if (m.startsWith('auto-')) skipped.push({ zone: 'xa', layer: x.layer, why: m });
           else if (m === 'partial' && x.layer === 'fra-rad') skipped.push({ zone: 'xa', layer: x.layer, why: 'failed', code: 'network' }); else ok.push(x) }
         localStorage.setItem('__built', JSON.stringify([...built(), ...ok.map(id)]));
         return { started: ok.length ? ['xa'] : [], waiting: [], left: [], skipped } },
@@ -26112,6 +26112,23 @@ def k3259(c):
     c.js(END, True)
     c.wait(400)
     c.eq(failed(), [], 'the job that ends well keeps nothing', what='job ok')
+    # 10. the words of the launcher at a START (AeroDB 29 Dec 2026, the ergonomist): only `auto-gave-up` is said (the pilot whose flight waits for data that will not come must know), ONCE, with « Réessayer », kept like a failure
+    # (not asked again at the next start); `auto-running`, `auto-nothing`, `auto-limit` stay silent and keep nothing
+    mode('auto-gave-up')
+    c.js("() => localStorage.setItem('__built', '[]')")
+    put(ROUTE("rules: 'I'"))
+    reload()
+    gaveup = lambda: [re.sub(r'[\u202f\u00a0]', ' ', n) for n in c.notes() if 'Xlande' in n and 'pas démarré' in n]
+    c.eq([P()['take'], len(gaveup()), any('Réessayer' in n for n in gaveup()), len(failed()) > 0], [1, 1, True, True], '`auto-gave-up` at the start: the note « n’a pas démarré » WITH « Réessayer », once, and the needs are kept like a failure', what='gave up at start')
+    reload()
+    c.eq([P()['take'], len(gaveup())], [0, 1], 'the next start: not asked again (kept), the note comes back ONCE (never repeated)', what='gave up kept')
+    kept = failed()
+    for word, rules in (('auto-running', 'V'), ('auto-nothing', 'Z'), ('auto-limit', 'Y')):
+        mode(word)
+        c.js("() => localStorage.setItem('__built', '[]')")
+        put(ROUTE("rules: '" + rules + "'"))
+        reload()
+        c.eq([P()['take'] >= 1, [n for n in c.notes() if 'Xlande' in n], set(failed()) <= set(kept)], [True, [], True], f'`{word}` at the start: silent, nothing new kept (the line of the jobs, the ceiling or nothing to take say it)', what=f'silent {word}')
     c.check_errors()
 
 

@@ -137,9 +137,13 @@ export const zoneOfSkipped = (s, zoneOfCode) => {
   return typeof z === 'string' && ZONE.test(z) ? z : '';
 };
 
-/** Les pays dont un téléchargement a ÉCHOUÉ dans ce que `take` a rendu (`skipped`, motif `failed`) ; sans doublon, 12 au plus. */
-export const failedZones = (taken, zoneOfCode) => [...new Set((Array.isArray(taken?.skipped) ? taken.skipped : []).filter(s => s?.why ===
-  'failed').map(s => zoneOfSkipped(s, zoneOfCode)).filter(Boolean))].slice(0, 12);
+/** Un refus qui est un ÉCHEC pour le pilote : le téléchargement a échoué (`failed`), ou le lanceur a abandonné d'office (`auto-gave-up` : deux échecs ou deux arrêts par le pilote, AeroDB 29 déc. 2026) : le pilote dont
+ *  le vol attend des données qui ne viendront pas doit le savoir, UNE fois par session, avec « Réessayer » (le geste passe la garde). Les autres mots (`auto-running`, `auto-nothing`, `auto-limit`, `busy`…) ne sont pas des échecs. */
+const isFail = s => s?.why === 'failed' || s?.why === 'auto-gave-up';
+
+/** Les pays dont un téléchargement a ÉCHOUÉ dans ce que `take` a rendu (`skipped`, motif `failed` ou `auto-gave-up`) ; sans doublon, 12 au plus. */
+export const failedZones = (taken, zoneOfCode) => [...new Set((Array.isArray(taken?.skipped) ? taken.skipped : []).filter(isFail).map(s =>
+  zoneOfSkipped(s, zoneOfCode)).filter(Boolean))].slice(0, 12);
 
 /** Les pays d'une liste de `taken` (`started`) : des identifiants de zone, ou { zone, layer } ; validés, sans doublon, 12 au plus ; autre chose qu'une liste : aucun. */
 export const zonesOf = list => [...new Set((Array.isArray(list) ? list : []).map(x => typeof x === 'string' ? x : x?.zone).filter(z =>
@@ -150,7 +154,7 @@ export const zoneOfNeed = (x, zoneOfCode) => zoneOfSkipped(x, zoneOfCode);
 
 /** Les besoins de `todo` dont le téléchargement a ÉCHOUÉ dans ce que `take` a rendu : par pays, et par couche quand l'entrée de `skipped` la donne. */
 export function failedNeeds(todo, taken, zoneOfCode) {
-  const bad = (Array.isArray(taken?.skipped) ? taken.skipped : []).filter(s => s?.why === 'failed').map(s => ({
+  const bad = (Array.isArray(taken?.skipped) ? taken.skipped : []).filter(isFail).map(s => ({
     zone: zoneOfSkipped(s, zoneOfCode),
     layer: typeof s.layer === 'string' ? s.layer : ''
   })).filter(s => s.zone);
