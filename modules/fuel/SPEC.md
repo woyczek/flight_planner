@@ -240,7 +240,14 @@ level, a print of each other field of the record as read or written (set at moun
 `recordOf(cur, flight, base)` puts on the record read just before only the fields whose copy differs from that base. A field Fuel did not
 change keeps what another screen wrote; the chip of the mission is redrawn when a write of Fuel takes a removal from the record. A key absent
 from Fuel's copy is left as it is in the record, as before. Without a record (K2924), the base is Fuel's empty flight: its empty fields are not
-« changed » and are not written over the flight another screen writes next — a first record holds only what Fuel was given or computed. **Known limit, unchanged**: an outside write taken by `onFlight` replaces the
+« changed » and are not written over the flight another screen writes next — a first record holds only what Fuel was given or computed. **The write is conditional** (D184, second cause; cases F519 on the page, F520 pure). The put of another writer takes time: a read of Fuel
+made meanwhile still gave the flight of before, base and record agreeing in the error, and Fuel's put — landing after the other's — put the
+mission back. `writeFlight` now goes through `FW.write`, over Frame's `CF.rewrite` and `put(…, { expect })`: read, `recordOf` on the record
+read and the SAME base, a put refused if the record changed since the read, then read again and recomputed, three tries. Fuel's copy, its
+base and the chip change only after an accepted write (`FW.adopt`: the record written, and on top what the copy changed since the old base —
+a gesture made during the write is not lost); `s.writing` is marked before each put. Refused three times: nothing is written, the pilot's
+entry stays in the copy and the write goes back in the queue (`saveFlight`), never a forced write.
+**Known limit, unchanged**: an outside write taken by `onFlight` replaces the
 other fields of Fuel's copy, an unwritten change of one of them included (only the route and the level are put back on top).
 
 **`missionAs`** (SOG-0442, the ergonomist, 4 Dec 2026): the capacity in which the flight follows its mission, Frame's closed list

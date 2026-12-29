@@ -2669,6 +2669,38 @@ def f519(c):
     c.until(f"({chip})() === ''", timeout=5000, what='the chip of Fuel is gone')
     c.check_errors()
 
+@case('F520', 'The write of the current flight by Fuel is CONDITIONAL (pure, a data layer of the case): a stale read is refused, read again and recomputed; refused every time, nothing is '
+      'written and nothing is lost; a gesture made during the write stays in Fuel\'s copy', 'F',
+      tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='modules/fuel SPEC, « Fuel writes only what it changed » (D184, second cause; `flight_write.js` write and adopt over Frame\'s `CF.rewrite` and `put(…, { expect })`): each try '
+      'starts from the record just read and the SAME base; the copy, its base and the chip change only after an accepted write; `mark` gives the date of the write BEFORE the put (the '
+      'echo of our own write is known when it arrives); after three refusals `{ ok: false }` — the caller puts the write back in the queue (`saveFlight`), never a forced write. '
+      '`adopt`: the record written, and on top of it what the copy changed since the old base. The page: F519. Red before: no `write`, no `adopt`')
+def f520(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { const FW = await import('/modules/fuel/flight_write.js?v=0');
+      const rec = { schema: 1, by: 'maps', updated_at: 't0', route: { text: 'A B' }, level: { ft: 9000 }, mission: 'M1', missionAs: 'mission', quote: { block: 100 } }, clone = x => JSON.parse(JSON.stringify(x));
+      // a data layer with the conditional put of the frame; `between` runs after a read (once, or after every read) — another writer
+      const mk = (r, between, always) => { let n = 0; const d = { rec: r, puts: 0, refused: 0, async get() { const x = clone(d.rec); if (between && (always || !n++)) between(d); return x },
+          async put(p, v, o) { if (o.expect !== undefined && o.expect !== (d.rec.updated_at || '')) { d.refused++; return { stale: true } } d.rec = clone(v); d.puts++; d.opts = o; return { stale: false } } }; return d };
+      let k = 0; const cross = d => { d.rec = { ...d.rec, mission: null, missionAs: null, by: 'maps', updated_at: 't1-' + (++k) } }, mine = { ...rec, level: { ft: 31000 } }, base = FW.baseOf(rec), marks = [];
+      let d = mk(rec, cross), r = await FW.write(d, 'p', mine, base, { mark: t => marks.push(t), opts: { recalc: true } });
+      const stale = [r.ok, d.refused, d.puts, d.rec.mission, d.rec.level.ft, d.rec.by, d.opts.recalc, marks.length, marks.at(-1) === d.rec.updated_at],
+        fl = FW.adopt(r.record, { ...mine, isaDev: 5 }, base), adopt = [fl.mission, fl.level.ft, fl.isaDev, fl.updated_at === d.rec.updated_at, FW.changedFields(FW.baseOf(r.record), fl)];
+      d = mk(rec, cross, true); r = await FW.write(d, 'p', mine, base); const never = [r, d.refused, d.puts, d.rec.level.ft, mine.level.ft];
+      d = mk(rec); r = await FW.write(d, 'p', { ...rec }, base); const same = [r.ok, r.record.updated_at, d.puts];
+      d = mk({ ...rec, example: true }); r = await FW.write(d, 'p', mine, base); const example = [r, d.puts];
+      d = mk(rec); r = await FW.write(d, 'p', mine, base, { restore: x => ({ ...x, xp: 1 }), strip: x => { const { xp, ...y } = x; return y } });
+      return { stale, adopt, never, same, example, xp: [r.record.xp, 'xp' in d.rec, d.puts] } }""")
+    c.eq(got['stale'], [True, 1, 1, None, 31000, 'fuel', True, 2, True],
+         'another writer removed the mission between the read and the put: ONE refusal, then ONE write on the record read again — no mission, the level of Fuel, the options given to the put '
+         '(recalc), the date of each try marked before its put, the last being the one written', what='stale read')
+    c.eq(got['adopt'], [None, 31000, 5, True, ['isaDev']], 'the copy after the write: the record written, and a change made during the write (isaDev) kept on top — still to write', what='adopt')
+    c.eq(got['never'], [{'ok': False}, 3, 0, 9000, 31000], 'refused three times: nothing is written (the record keeps 9 000 ft), nothing is lost (the copy keeps 31 000 ft)', what='always stale')
+    c.eq(got['same'], [True, 't0', 0], 'nothing new but the date and the writer: no write (SOG-0209), the record read is given back', what='nothing new')
+    c.eq(got['example'], [{'ok': True, 'record': None}, 0], 'the example flight written meanwhile is left (K2798)', what='example flight')
+    c.eq(got['xp'], [1, False, 1], 'the positions kept on this workstation go back on the copy, never into the record (SOG-0375)', what='restore and strip')
+
 @case('F89', 'Side by side: a point level changed in Fuel is read again by the Map at once', 'F', tags=('fuel', 'maps'), designs=('standard',),
       screens=True, phone=False,
       rule='SOG-0004: in Fuel beside the Map, a level typed on a point of the step Route is written to the record and the Map reads the record '

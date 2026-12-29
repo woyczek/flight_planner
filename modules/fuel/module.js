@@ -1065,41 +1065,33 @@ function saveFlight() {
 /** Une écriture du vol courant (saveFlight, à la file) : voir saveFlight. */
 async function writeFlight(s) {
   const path = `pilot/${s.ctx.identity.trigram || 'ANON'}/current_flight.json`,
-    cur = (await s.ctx.data.get(path)) || {};
-  // K2798 : le vol d'exemple écrit depuis la dernière lecture n'est jamais recouvert par le vol d'avant (le suivi du vol courant le prend) ;
-  // K2794 : un vol que le pilote a fait sien (example false, son geste) s'écrit
-  if (cur.example === true && s.flight.example == null) return;
+    had = s.flight.mission ?? null,
+    base = s.base,
+    // SOG-0282 (l'ergonome, voie A ; la forme de V3 Frame, 11/12) : sans geste du pilote depuis l'écriture précédente, l'écriture est un
+    // RECALCUL (profil, vents, route relue, niveau « Auto »…) — écrite et lue comme avant, jamais « à envoyer » ni la puce (règle D1 du
+    // cadre) ; un geste en attente garde la main
+    byPilot = s.pilotEdit === true;
+  s.pilotEdit = false;
   normProcedures(s.flight); // route.procedures au schéma v2 (un ancien { sid, star } migré, un côté d'un autre terrain retiré)
-  // seulement ce que Carburant a changé depuis sa dernière lecture — la route et le niveau (R-F4, SOG-0013 : un geste de la Carte écrit
-  // entre-temps reste) et, depuis le 29/12, ses autres champs (la mission quittée ailleurs ne revient plus) : flight_write.js
-  // SOG-0375 : une route reprise de l'enregistrement retrouve les positions d'X-Plane gardées sur ce poste
-  const had = s.flight.mission ?? null;
-  s.flight = xpRestore(FW.recordOf(cur, s.flight, s.base));
-  s.base = FW.baseOf(s.flight);
+  // seulement ce que Carburant a changé depuis sa dernière lecture (R-F4, SOG-0013 ; ses autres champs depuis le 29/12), par une écriture
+  // CONDITIONNELLE, relue et recalculée si un autre a écrit entre-temps (D184 : la mission quittée ailleurs ne revient plus) : flight_write.js
+  const r = await FW.write(s.ctx.data, path, s.flight, base, {
+    restore: xpRestore, // SOG-0375 : les positions d'X-Plane gardées sur ce poste, hors de ce qui part au dépôt
+    strip: xpStrip,
+    mark: t => s.writing = t,
+    opts: byPilot ? {} : {
+      recalc: true
+    }
+  });
+  if (!r.ok) { // refusée à chaque essai : rien n'est écrit ni perdu, la saisie reste en attente et repart
+    s.pilotEdit ||= byPilot;
+    return S === s ? saveFlight() : undefined;
+  }
+  if (!r.record) return; // le vol d'exemple, laissé
+  s.flight = xpRestore(FW.adopt(r.record, s.flight, base)); // un geste arrivé pendant l'écriture reste dans la copie
+  s.base = FW.baseOf(r.record);
   // la mission quittée ailleurs, reprise de l'enregistrement par CETTE écriture : onFlight ne la verra pas (il ignore nos écritures), la puce suit ici
   if (S === s && (s.flight.mission ?? null) !== had) mChipDraw();
-  const out = xpStrip(s.flight); // SOG-0375 : ce qui part au dépôt, sans position venue d'X-Plane
-  // SOG-0209 : une écriture dont seuls updated_at et by changeraient n'est pas faite (chaque écriture part en synchronisation : 50
-  // commits « current_flight.json » en rafale, sans rien de neuf, chez l'utilisateur le 10 nov.) ; le vol reste celui de l'enregistrement
-  const bare = x => JSON.stringify({
-    ...x,
-    updated_at: undefined,
-    by: undefined
-  });
-  if (cur.updated_at && bare(out) === bare(cur)) {
-    s.flight = xpRestore(cur);
-    return;
-  }
-  s.writing = s.flight.updated_at;
-  // SOG-0282 (l'ergonome, voie A ; la forme de V3 Frame, 11/12) : sans geste du pilote depuis l'écriture précédente, l'écriture est un
-  // RECALCUL (profil, vents, route relue, niveau « Auto »…) — écrite et lue comme avant, jamais « à envoyer » ni la puce (règle D1 du
-  // cadre) ; un geste en attente garde la main
-  const byPilot = s.pilotEdit === true;
-  s.pilotEdit = false;
-  if (byPilot) await s.ctx.data.put(path, out);
-  else await s.ctx.data.put(path, out, {
-    recalc: true
-  });
 }
 /** SOG-0282 : les actions qui ne changent pas le vol (voir, copier, ouvrir, déplier) ; tout autre bouton d'action touché est un geste. */
 const VIEW_DO = new Set(['showmap', 'onmap', 'wx', 'rtimecopy', 'fplcopy', 'fplivao', 'fplvatsim', 'fms', 'holdopen', 'procfold', 'mpane',
