@@ -23,6 +23,7 @@ import time
 import aero_cycles
 import pdf_guard
 import rad_archive_book as B
+import safe_json
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 CHILD = os.path.join(TOOLS, 'rad_archive_child.py')
@@ -150,12 +151,11 @@ def _marks(folder):
     """The marker of the station (hostile like any file there: bounded, never through a link, a closed shape) → { cycle: { sha256, reader, state, reason } } ; {} when absent or wrong."""
     path = os.path.join(folder, MARK)
     try:
-        if os.path.islink(path) or not os.path.isfile(path) or os.path.getsize(path) > MAX_MARK:
+        if os.path.islink(path) or not os.path.isfile(path):
             return {}
-        with open(path, encoding='utf-8') as f:
-            v = json.load(f)
-    except (OSError, ValueError, RecursionError):
+    except OSError:
         return {}
+    v, _why = safe_json.read(path, MAX_MARK)      # the one bounded reader of the untrusted JSON files (size, nesting, NaN) : never raises
     cycles = v.get('cycles') if isinstance(v, dict) and set(v) == {'v', 'cycles'} and v['v'] == 1 else None
     if not isinstance(cycles, dict):
         return {}
