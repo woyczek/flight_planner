@@ -1,14 +1,17 @@
 # Prompt — mission series generator (Helo XP)
 
-Prompt to give to an external assistant (ChatGPT…) to produce a series of missions directly
-readable by the suite: mission generator, map studio, vertical profile, reports and
+Request to give to an external assistant to produce a series of missions directly
+readable by the suite: workshop, map studio, vertical profile, reports and
 statistics. It describes **exactly** what `apps/cpco/mission_store.js` (YAML + Markdown),
 `apps/cpco/map_parser.html` (maps, areas, vertical profile) and `shared/mission_core/core.js`
 (mission → report bridge: family, aircraft, airfields) read. To be updated along with them.
 
-Copy the whole block below and set the parameters at the top — or use “Create a mission with ChatGPT” in the
-mission generator (block 1), which sets them and copies the prompt. After changing this document: run
-`python tools/build_mission_prompt.py` (or `tools/bump_versions.py`), which regenerates `apps/cpco/mission_prompt.js`.
+Copy the whole block below and set the parameters at the top — or use « Demander des missions à un assistant » in
+« Ajouter des missions » (`modules/missions/ask.js`), which sets them and copies the request. After changing this document: run
+`python tools/build_mission_prompt.py` (or `tools/bump_versions.py`), which regenerates `modules/missions/mission_prompt.js` and, as long
+as the V2 generator lives, its copy `apps/cpco/mission_prompt.js`.
+
+The pages read three things here, so they keep their form: the parameters at the top (`NAME = value`), the table of § 2 and the lists of § 6 and § 7.
 
 ---
 

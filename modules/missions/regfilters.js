@@ -6,7 +6,7 @@
 //
 //   FILTERS_PATH : le fichier de cache des filtres gardés.
 //   EMPTY : l'état sans filtre ; clean(doc) → l'état lu d'un fichier non fiable (clés connues seulement) ; active(f) → vrai si un filtre agit.
-//   factsOf(doc, readRegistry) → Map id → { rdv, aar, teams, teamTypes, theatre, status, flownAt, notes } (null : champ absent de la ligne).
+//   factsOf(doc, readRegistry) → Map id → { series, rdv, aar, teams, teamTypes, theatre, status, flownAt, notes } (null : champ absent de la ligne).
 //   statusOf(fo, facts) → la clé du statut de cycle de vie d'une ligne (V2_STATUS), dite à l'œil par statusWord.
 //   matches(f, row, facts, status) → la ligne est retenue par les filtres (un champ inconnu ne passe jamais un filtre qui le demande).
 //   csv(list) → le texte CSV (« ; », BOM, CRLF) ; list = [{ row, facts, status, fo }].
@@ -124,6 +124,7 @@ export function factsOf(doc, readRegistry) {
       teams = count(own(r, 'teamCount')) ?? (Array.isArray(own(r, 'teams')) ? Math.min(own(r, 'teams').length, TEAMS_MAX) : null),
       rdv = typeof own(r, 'rdv') === 'number' ? count(own(r, 'rdv')) : null;
     out.set(id, {
+      series: /^\d{1,5}$/.test(String(own(r, 'series') ?? '')) ? +own(r, 'series') : null,
       rdv,
       aar: typeof own(r, 'aar') === 'boolean' ? own(r, 'aar') : null,
       teams,

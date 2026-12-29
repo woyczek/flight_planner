@@ -467,3 +467,13 @@
     The PDF shows what the sheet shows, read again at the click: an OPEN drawer of my mission (its title, message, briefing, and the
     point and rendezvous it reveals) is in it, a closed one nowhere — a word is in the PDF if and only if the sheet shows it (N387);
     nor in the file name, nor in the title and subject of the document's properties (N386).
+- **29 Dec 2026 — « Demander des missions à un assistant », and the mark « À vérifier par l'auteur »** (the ergonomist, on a mock-up of the
+  real screen). English is the translation asked for by default, as in V2: nothing V2 did is taken away. One operation by default: shorter
+  to read again.
+  - The text of the request is the one of the document, unchanged: it is the user's. Turning its examples into rules is a lot of its own,
+    read before and after by the ergonomist.
+  - The mark is a key of the file, not a state of the device: it follows the mission to another device. It is on EVERY mission added, a
+    file written by another author included. The gesture is not offered on a veiled mission: one does not confirm what one does not see. It refuses no other gesture, and the registry says it on
+    the line, or the author of ten missions could not tell which ones remain.
+  - The series asked for is read in the facts of the registry (`regfilters.js` `factsOf`): the rows of the list do not carry it, and the
+    request said « série 1 » for a family already at its second (N398 caught it).

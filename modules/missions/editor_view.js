@@ -939,7 +939,8 @@ function edDoc(e, cadre = e.cadre) {
   if (e.mapWant) d = ED.withMapLook(d, e.mapWant); // SOG-0456 : le fond et la couche de la carte, choisis par l'auteur
   if (e.model !== undefined) d = CAT.withModel(d, e.model); // le modèle posé dans la séance (lot « modèles de mission », décision D)
   if (e.drawers) d = DR.withDrawerRows(d, e.drawers); // SOG-0445 : les tiroirs retouchés (une zone et un objet y sont cités, jamais écrits)
-  return ED.withRefs(d, e.base, e.places); // SOG-0439 : après toutes les étapes, les références suivent les lieux renommés ou retirés
+  // SOG-0439 : après toutes les étapes, les références suivent les lieux renommés ou retirés ; puis la marque « à vérifier » levée
+  return ED.CHECK.settled(e, ED.withRefs(d, e.base, e.places));
 }
 
 /** Les lignes des Lieux que l'écran montre (SOG-0459) : toutes, sauf dans l'atelier voilé où une ligne cachée au départ devient null
@@ -1272,7 +1273,7 @@ const GESTES = {
 /** Les vues sorties de l'atelier, dans l'ordre où elles prennent la main : chacune dit le champ (KEY, data-k) et les gestes (DOES,
  *  data-do) qu'elle joue, et reçoit GESTES. edInput et edClick leur rendent la main avant leurs propres cas ; un bloc qui sort de ce
  *  fichier y prend sa ligne. */
-const VUES = [FV, SV, TV, TD];
+const VUES = [FV, SV, TV, TD, ED.CHECK];
 
 /** La vue sortie qui joue la saisie de champ `k`, ou undefined. */
 function vueDuChamp(k) {
@@ -1755,7 +1756,7 @@ function edItinHtml(s, doc, run = null) {
       needs = !od && said.needs(r);
     firstOf.add(l.i);
     const drag = edHandleHtml(s, run, l, reader);
-    html.push(`<div class="ms-plrow${l.in ? ' ms-itin-in' : ''}" data-place="${l.i}" data-kind="${esc(r.kind)}" data-at="${esc(l.at)}"${drag ? ' data-reorder-row' : ''}${od?.bad ? ' data-outbad' : ''}${needs ? ' data-needs' : ''}>${drag}<button type="button" class="ms-plpick" data-do="edplace" data-i="${l.i}" data-at="${esc(l.at)}"${first ? ' data-first="1"' : ''}${k === openAt || k === mapAt ? ' aria-current="true"' : ''}><span class="ms-plbadge">${esc(s.tt(badge[r.kind]))}</span><span class="ms-plbody"><b>${esc(said.title(r))}</b><span class="f-muted">${esc(od ? od.text : l.where === 'drawer' ? edSuiteText(s, doc, l.at) : said.detail(r, l.i))}</span>${EE.edShutHtml(r)}</span></button></div>`);
+    html.push(`<div class="ms-plrow${l.in ? ' ms-itin-in' : ''}" data-place="${l.i}" data-kind="${esc(r.kind)}" data-at="${esc(l.at)}"${drag ? ' data-reorder-row' : ''}${od?.bad ? ' data-outbad' : ''}${needs ? ' data-needs' : ''}>${drag}<button type="button" class="ms-plpick" data-do="edplace" data-i="${l.i}" data-at="${esc(l.at)}"${first ? ' data-first="1"' : ''}${k === openAt || k === mapAt ? ' aria-current="true"' : ''}><span class="ms-plbadge">${esc(s.tt(badge[r.kind]))}</span><span class="ms-plbody"><b>${esc(said.title(r))}</b><span class="f-muted">${esc(od ? od.text : l.where === 'drawer' ? edSuiteText(s, doc, l.at) : said.detail(r, l.i))}</span>${EE.edShutHtml(r)}${ED.CHECK.rowHtml(s, doc, !!EE.edPos(r))}</span></button></div>`);
     if (k === openAt && !run) {
       const st = IM.edItinMoveHtml(s, l, lines, reader, edPlusHtml(s, l.at, rows, lines, reader, said.title));
       if (st) strip = true;
@@ -4041,8 +4042,8 @@ export function edHtml(s) {
   const e = s.ed,
     doc = edDoc(e),
     run = TV.run(s, doc, GESTES); // l'essai des clés en cours, ou null
-  return `<style>${AT_STYLE}</style><div class="ms-ed ms-at" data-pane="editor" data-mode="${e.mode}" data-step="${e.step}" data-veil="${e.veil ? '1' : ''}" data-tab="${edTab(e)}"><div class="ms-crumbrow"><p class="f-muted ms-crumb">${esc(s.tt(EDTX.atCrumb))}</p></div>
-    <h2 data-edhead>${esc([e.cadre.id || s.tt(TX.edNewTitle), e.cadre.title].filter(Boolean).join(' · '))}</h2>
+  return `<style>${AT_STYLE}${ED.CHECK.STYLE}</style><div class="ms-ed ms-at" data-pane="editor" data-mode="${e.mode}" data-step="${e.step}" data-veil="${e.veil ? '1' : ''}" data-tab="${edTab(e)}"><div class="ms-crumbrow"><p class="f-muted ms-crumb">${esc(s.tt(EDTX.atCrumb))}</p></div>
+    <h2 data-edhead>${esc([e.cadre.id || s.tt(TX.edNewTitle), e.cadre.title].filter(Boolean).join(' · '))}</h2>${ED.CHECK.barHtml(s, doc)}
     ${e.pending ? `<span class="f-badge ms-edpend" data-kind="warn" data-edpending>${esc(s.tt(TX.edPending))}</span>` : ''}
     <div class="ms-atgrid"><div class="ms-atmain">${edMapHtml(s, doc, run)}${edProfHtml(s)}</div><div class="ms-atside">${edTabsHtml(s)}${run ? TV.html(s, run) : ''}${edItinHtml(s, doc, run)}${edSheetHtml(s, doc)}</div></div>
     ${ED.IDENT.stateHtml(s, doc)}<div class="ms-atfoot" data-f-foot><div class="f-card ms-attodo" data-edtodo${e.todoOpen ? '' : ' hidden'}>${e.lastTodo = TD.html(s, doc, GESTES)}</div>

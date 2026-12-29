@@ -12,7 +12,9 @@ export const meta = {
     'editor_view.js',
     'draft.js',
     'editor_drawers.js', 'catalog.js', 'catalog.yaml', 'editor_trial.js', 'editor_trial_view.js', 'editor_todo_view.js',
-    'editor_thumb.js', 'editor_ident.js', 'editor_itin_move.js', 'editor_ends.js', 'editor_map.js',
+    'editor_thumb.js', 'editor_ident.js', 'editor_itin_move.js', 'editor_ends.js', 'editor_check.js', 'editor_map.js',
+    'ask.js',
+    'mission_prompt.js', // « Demander des missions à un assistant » ; mission_prompt.js est construit (tools/build_mission_prompt.py)
     'assigned.js',
     'assigned_view.js',
     'editor_flow.js', 'editor_flow_view.js',

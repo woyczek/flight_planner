@@ -21420,3 +21420,173 @@ def n375(c):
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)
+
+
+# --- « Demander des missions à un assistant » and « À vérifier par l'auteur » (the ergonomist, 29 Dec: A, the mock-up of the 29th)
+_ASK_CLIP = """(() => { window.__copied = []; window.__refuse = false;
+  const cb = { writeText: async t => { if (window.__refuse) throw new Error('refused'); window.__copied.push(t) } };
+  Object.defineProperty(navigator, 'clipboard', { value: cb, configurable: true });
+  const ex = document.execCommand.bind(document); document.execCommand = (k, ...a) => k === 'copy' ? false : ex(k, ...a) })()"""
+_ASK_REG = ('schema: mission-registry\nversion: 1\nmissions:\n'
+            '  - { id: S-003A, family: SAR, series: 2, title: Titre inventé, theatre: Théâtre inventé, folder: X_REG/S-003A, files: [missionS-003A.yaml] }\n')
+_ASK_PURE = """async () => { const A = await import('/modules/missions/ask.js'); await A.load(); const T = window.MISSION_PROMPT;
+  const v = { family: 'SAR', theatre: 'Corse', count: '3', teams: '4', duration: 'M', rdv: 'avec', aar: 'non', exercise: 'oui', ground: '0', langs: 'en, de, es' };
+  const out = A.requestText(T, v, 'SAR S-004 série 3'), head = out.slice(0, out.indexOf('Tu produis'));
+  return { families: A.familiesOf(T), values: Object.fromEntries([...head.matchAll(/^ *([A-ZÉÈÂÔ_]+) *= *(.*?)(?: {2,}.*)?$/gm)].map(m => [m[1], m[2]])),
+    body: out.slice(head.length) === T.slice(T.indexOf('Tu produis')), words: Object.values(A.TX).flat().join(' ') } }"""
+
+
+@case('N398', 'Missions › « Ajouter des missions », « Demander des missions à un assistant »: a fold closed on arrival; the request copied carries the '
+      'settings of the screen and the next number of the registry; nothing goes to the network and no assistant is named; a refused copy shows the '
+      'text; at 390 the two numbers share one line; the text already pasted below stays',
+      'N', tags=('missions',), designs=('standard',), screens=True, langs4=True,
+      rule='the ergonomist, 29 Dec 2026 (function A, mock-up of the same day): it must exist before the V2 editor goes; the lists come from the '
+           'existing tables (the families of the suite the request knows, the theatres of the workshop and of the registry), never typed again')
+def n398(c):
+    c.page.add_init_script(_ASK_CLIP)
+    away = []
+    c.page.on('request', lambda r: away.append(r.url) if not r.url.startswith((c.base, 'data:', 'blob:')) else None)
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    r = c.js(_ASK_PURE)
+    c.eq({k: r['values'].get(k) for k in ('TYPE', 'PROCHAINS_NUMEROS', 'NOMBRE_MISSIONS', 'THÉÂTRE', 'ÉQUIPES_SOG', 'RENDEZ_VOUS', 'ÉQUIPES_SOL',
+                                          'RAVITAILLEMENT', 'EXERCICE', 'DURÉE', 'TRADUCTIONS')},
+         {'TYPE': 'SAR', 'PROCHAINS_NUMEROS': 'SAR S-004 série 3', 'NOMBRE_MISSIONS': '3', 'THÉÂTRE': 'Corse', 'ÉQUIPES_SOG': '4', 'RENDEZ_VOUS': 'avec',
+          'ÉQUIPES_SOL': '0', 'RAVITAILLEMENT': 'non', 'EXERCICE': 'oui', 'DURÉE': 'M', 'TRADUCTIONS': 'en, de, es'},
+         'every setting of the screen reaches its parameter', what='parameters')
+    c.ok(r['body'], 'changed', 'and the rest of the request is the one of the document')
+    c.ok(not re.search(r'chatgpt|claude|openai|gemini|copilot|mistral', r['words'], re.I), r['words'][:200], 'no assistant named, in the four languages')
+    for w in (390, 1280):
+        c.page.set_viewport_size({'width': w, 'height': c.height})
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        c.js(_REG_CLEAR)
+        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _ASK_REG], ['missions/X_REG/S-003A/missionS-003A.yaml', mission_doc('S-003A')]])
+        c.open('missions', wait=False, app='company')
+        c.until(f"!!document.querySelector('{M} [data-list] [data-id=\"S-003A\"]')", timeout=15000, what='the list of missions')
+        c.tap(f'{M} [data-do="add"]')
+        fold = f'{M} [data-pane=add] details[data-fold=ask]'
+        c.until(f"!!document.querySelector('{fold} [data-do=askcopy]')", timeout=8000, what='the request ready')
+        c.eq(c.js(f"document.querySelector('{fold}').open"), False, f'{w} px: closed on arrival', what='fold')
+        c.page.fill(f'{M} [data-pane=add] textarea[data-k=addtext]', 'déjà collé')
+        c.tap(f'{fold} > summary')
+        sel = lambda f: f'{fold} select[data-f={f}]'  # noqa: E731
+        fams = c.js(f"[...document.querySelector('{sel('family')}').options].map(o => o.value).slice(1)")
+        c.eq(sorted(fams), sorted(r['families']), f'{w} px: the families of the suite that the request knows', what='families')
+        ths = c.js(f"[...document.querySelector('{sel('theatre')}').options].map(o => o.value)")
+        c.ok('Corse' in ths and 'Théâtre inventé' in ths, ths, f'{w} px: the theatres of the workshop, and the one of the registry')
+        tops = c.js(f"['family', 'theatre', 'count', 'teams'].map(f => Math.round(document.querySelector('{fold} select[data-f=' + f + ']').getBoundingClientRect().top))")
+        c.ok(tops[2] == tops[3] and tops[1] < tops[2] and (tops[0] < tops[1] if w == 390 else tops[0] == tops[1]), tops,
+             f'{w} px: the two numbers on one line, the family and the theatre above')
+        c.page.select_option(sel('family'), 'SAR')
+        c.page.select_option(sel('theatre'), 'Corse')
+        c.ok('S-004' in c.text(f'{fold} [data-asknumber]'), c.text(f'{fold} [data-asknumber]'), f'{w} px: the next number of the registry')
+        c.shot(f'N398_{c.design}_{w}_{c.lang}.png')
+        c.tap(f'{fold} [data-do=askcopy]')
+        c.until('window.__copied.length === 1', timeout=5000, what='the request copied')
+        text = c.js('window.__copied[0]')
+        for want in (r'^ *TYPE *= *SAR\b', r'^ *THÉÂTRE *= *Corse\b', r'^ *NOMBRE_MISSIONS *= *1\b', r'^ *TRADUCTIONS *= *en\b',
+                     r'^ *PROCHAINS_NUMEROS *= *SAR S-004 série 3\b'):
+            c.ok(re.search(want, text, re.M), text[:600], f'{w} px: the copied request holds {want}')
+        c.ok('Titre inventé' not in text, 'a title', f'{w} px: nothing of the registry but the number')
+        c.eq(c.page.input_value(f'{M} [data-pane=add] textarea[data-k=addtext]'), 'déjà collé', f'{w} px: the text pasted below stays', what='pasted')
+        c.eq(c.js(f"document.querySelector('{fold} [data-askbox]').hidden"), True, f'{w} px: copied, the text is not shown', what='box')
+        c.js('window.__refuse = true')
+        c.tap(f'{fold} [data-do=askcopy]')
+        c.until(f"!document.querySelector('{fold} [data-askbox]').hidden", timeout=5000, what='the text shown when the copy is refused')
+        c.eq(c.page.input_value(f'{fold} [data-askbox]'), text, f'{w} px: refused, the whole request is shown', what='shown')
+        c.ok(c.js('document.documentElement.scrollWidth <= innerWidth'), 'wider', f'{w} px: no horizontal scroll')
+        c.js(_REG_CLEAR)
+    c.eq(away, [], 'nothing asked outside this server', what='network')
+
+
+_CHK_TEXT = """# un commentaire de l'auteur
+schema: helo-xp-mission
+schema_version: '2.0'
+author_check: done
+mission: { id: X-960A, type: REG }
+title: Lue par un ajout
+origin: { name: "Base Test (XTST)", lat: 45, lon: 1 }
+destination: { name: "Base Test Sud (XTSU)", lat: 44, lon: 2 }
+turning_points:
+  - { id: PT1, name: Repère inventé, lat: 44.5, lon: 1.5 }
+"""
+
+
+@case('N399', 'Missions › « À vérifier par l’auteur »: a mission read by « Ajouter des missions » is marked in its file (a mark of the pasted text is never '
+      'believed), the workshop says it under the title and on each written position until « Tout est vérifié »; veiled, it is said without the gesture; '
+      '« Annuler » puts it back; « Enregistrer » removes it from the file for good',
+      'N', tags=('missions',), designs=('standard',), screens=True, langs4=False,
+      rule='the ergonomist, 29 Dec 2026: the mission read next arrives marked « à vérifier par l’auteur », positions included, and the mark is SEEN in the '
+           'workshop until a gesture lifts it — in the lot of the request, not later; invented mission')
+def n399(c):
+    path = 'missions/X_REG/X-960A/missionX-960A.yaml'
+    bar, pos = f'{E} [data-edcheck]', f'{E} [data-edcheckpos]'
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    flow = c.js("""async () => { const C = await import('/modules/missions/editor_check.js'); if (!window.jsyaml) await import('/frame/lib/js-yaml.min.js');
+      const Y = window.jsyaml, back = C.withMark('{ mission: { id: X-1, type: REG }, title: T }', Y);
+      return [Y.load(back), C.withMark('[1, 2]', Y), C.withMark('a: [', Y), C.withMark('a: 1\\r\\nb: |\\r\\n  un texte\\r\\n', Y)] }""")
+    c.eq(flow, [{'mission': {'id': 'X-1', 'type': 'REG'}, 'title': 'T', 'author_check': 'pending'}, None, None,
+                'a: 1\r\nb: |\r\n  un texte\r\nauthor_check: pending\r\n'],
+         'a document in braces is written again whole; what is no mission is refused; the line ends of the text are kept', what='withMark')
+    for w in (390, 1280):
+        c.page.set_viewport_size({'width': w, 'height': c.height})
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        c.js(_REG_CLEAR)
+        c.js(_TEXTS_JS, _LC_TEXTS)
+        c.open('missions', wait=False, app='company')
+        c.until(f"!!document.querySelector('{M} [data-do=add]')", timeout=15000, what='« Ajouter des missions »')
+        c.tap(f'{M} [data-do="add"]')
+        c.page.fill(f'{M} [data-pane=add] textarea[data-k=addtext]', _CHK_TEXT)
+        c.tap(f'{M} [data-do="addread"]')
+        c.until(f"!!document.querySelector('{M} [data-do=addwrite]:not([disabled])')", timeout=8000, what='the file read')
+        c.tap(f'{M} [data-do="addwrite"]')
+        reg_wait_text(c, lambda t: 'X-960A' in t)
+        text = c.js(_TEXT_OF, path) or ''
+        c.eq(re.findall(r'^author_check:.*$', text, re.M), ['author_check: pending'], f'{w} px: one mark in the file, the one of the text replaced', what='mark')
+        c.ok("un commentaire de l'auteur" in text, text[:200], f'{w} px: the comments of the file are kept')
+
+        def workshop(mid):
+            c.tap(f'{R} [data-rowid="{mid}"]')
+            c.until(f"!!document.querySelector('{R} [data-regsheet] [data-do=edmodify]')", timeout=8000, what='its sheet')
+            c.tap(f'{R} [data-regsheet] [data-do="edmodify"]')
+            c.until(f"!!document.querySelector('{E} [data-unveil]')", timeout=15000, what='the workshop')
+
+        c.tap(f'{M} [data-do="regopen"]')
+        c.until(_REG_READ, timeout=20000, what='the registry read')
+        badges = f"[...document.querySelectorAll('{R} [data-reglist] [data-rcheck]')].map(b => b.closest('[data-rowid]').dataset.rowid)"
+        c.eq(c.js(badges), ['X-960A'], f'{w} px: the registry says « à vérifier » on the line of this mission alone', what='registry')
+        c.shot(f'N399_{c.design}_{w}_{c.lang}_registry.png')
+        workshop('X-960A')
+        c.eq([c.count(bar), c.count(f'{bar} button')], [1, 0], f'{w} px: veiled, the mark is said and cannot be lifted', what='veiled')
+        ed_reveal(c)
+        _tab(c, 'itin')
+        c.eq([c.count(f'{bar} [data-do=edchecked]'), c.count(pos)], [1, 3], f'{w} px: the gesture under the title, « position à vérifier » on the three places',
+             what='marked')
+        c.ok(c.js('document.documentElement.scrollWidth <= innerWidth'), 'wider', f'{w} px: no horizontal scroll')
+        c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+        c.shot(f'N399_{c.design}_{w}_{c.lang}.png')
+        c.tap(f'{bar} [data-do=edchecked]')
+        c.until(f"!document.querySelector('{bar}') && !document.querySelector('{pos}')", timeout=5000, what='the mark lifted')
+        c.eq(c.attr(f'{E} [data-edsavestate]', 'data-n'), '1', f'{w} px: one change to save', what='changes')
+        c.ok('author_check: pending' in (c.js(_TEXT_OF, path) or ''), 'gone', f'{w} px: nothing written before « Enregistrer »')
+        c.tap('#fNotes .f-note[data-key="missions-author-check"] button:not([data-close])')
+        c.until(f"!!document.querySelector('{bar}')", timeout=5000, what='« Annuler » puts the mark back')
+        c.eq(c.attr(f'{E} [data-edsavestate]', 'data-n'), '0', f'{w} px: nothing left to save', what='undone')
+        c.tap(f'{bar} [data-do=edchecked]')
+        c.until(f"!document.querySelector('{bar}')", timeout=5000, what='the mark lifted again')
+        c.tap(f'{E} [data-do="edsave"]')
+        for _ in range(40):
+            text = c.js(_TEXT_OF, path) or ''
+            if 'author_check' not in text:
+                break
+            c.wait(250)
+        c.ok('author_check' not in text and 'Lue par un ajout' in text, text[:300], f'{w} px: « Enregistrer » removes the mark, the mission stays')
+        if c.count(E):
+            ed_leave(c)
+        c.until(_REG_READ, timeout=20000, what='the registry read again')
+        c.eq(c.js(badges), [], f'{w} px: and the registry says it no more', what='registry after')
+        c.js(_REG_CLEAR)
+    # a mission that never went through « Ajouter des missions »
+    c.page.set_viewport_size({'width': 390, 'height': c.height})
+    _ed_open_edit(c)
+    c.eq([c.count(bar), c.count(pos)], [0, 0], 'a mission without the mark says nothing', what='unmarked')
+    c.js(_REG_CLEAR)

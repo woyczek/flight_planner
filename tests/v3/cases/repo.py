@@ -127,6 +127,7 @@ def i4(c):
 def i76(c):
     wrong = []
     for builder, source, made in (('tools/build_perf_prompt.py', 'docs/technique/PROMPT_PROFIL_PERFORMANCES.md', 'modules/aircraft/perf_prompt.js'),
+                                  ('tools/build_mission_prompt.py', 'docs/technique/PROMPT_GENERATEUR_MISSIONS.md', 'modules/missions/mission_prompt.js'),
                                   ('tools/build_mission_prompt.py', 'docs/technique/PROMPT_GENERATEUR_MISSIONS.md', 'apps/cpco/mission_prompt.js')):
         tmp = Path(tempfile.mkdtemp(prefix='sog-prompt-'))
         try:

@@ -508,6 +508,13 @@ An optional value out of its bounds is simply not read (`null`): `ceiling_ft` an
 `altitude_ft` (−1 500 to 60 000), `fallback_delay_min` (0 to 1 440); a target whose `speed_kt` (above 0, up to 1 000) or
 `course_deg` is out of bounds is read as not moving.
 
+## 5 bis. The mark of an added mission — `author_check` (29 Dec 2026)
+
+`author_check: pending`, at the top level: the mission was read by « Ajouter des missions » and its author has not confirmed it yet
+(`modules/missions/editor_check.js`). Written by the screen, never by an author or an assistant: a value found in an added text is
+replaced. « Tout est vérifié » in the workshop, then « Enregistrer », removes the key. Absent, or any other value: nothing is waiting.
+The pilot's screens do not read it.
+
 ## 6. Open points
 
 - **Ceiling and heights**: `ceiling_ft` is an altitude above sea level; `detection_height_ft` is a vertical distance to

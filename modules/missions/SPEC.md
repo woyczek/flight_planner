@@ -126,6 +126,21 @@ on the same data. The CPCO (authoring) stays V2 until rebuilt as the third appli
   « remplacer ? » is ticked; a file holding one mission is written as it is (comments kept), a mission of a pool is rewritten
   (`jsyaml.dump`). The registry is not written: a mission file absent from it is listed at the next display (SOG-0036). N19.
 
+- **« Demander des missions à un assistant »** (`ask.js`, 29 Dec 2026): a fold of the same screen, closed on arrival. The author sets a few
+  lists and copies a request; nothing goes to the network and no assistant is named. The text has ONE source,
+  `docs/technique/PROMPT_GENERATEUR_MISSIONS.md`; `tools/build_mission_prompt.py` builds `mission_prompt.js` from it. The lists
+  come from the existing tables: the families are the themes of the suite (`frame/lib/mission_themes.js`) the request knows (its § 2), the
+  theatres are those of the workshop (`editor.js` `THEATRES`) then those the registry holds, the number is the workshop's (`numbering`).
+  A refused copy shows the text (`frame/lib/clipboard.js`). N398.
+- **« À vérifier par l'auteur »** (`editor_check.js`, 29 Dec 2026): `addWrite` writes `author_check: pending` at the top level of every
+  mission it adds (the screen cannot know where a text comes from; a mark found in the text is never believed). The workshop says it under
+  the title and on each place with a written position until « Tout est vérifié », which « Enregistrer » then writes. Veiled, it is said
+  without the gesture. The registry says « à vérifier » on the line of the mission. The mark refuses nothing: saving, assigning and
+  publishing stay possible. N399.
+- **Before the V2 editor goes** (the ergonomist, 29 Dec 2026), « Autres réglages » must also offer what its form still has alone: the
+  aircraft imposed on each team (`TYPES_EQUIPES`), the subtype (`SOUS_TYPE`), a second theatre, a foreign theatre with its country,
+  Saint-Pierre-et-Miquelon and Wallis-et-Futuna. The withdrawal waits for it.
+
 ### 3 ter. Change a mission's airline (SOG-0223)
 
 - With an index of airlines only. On the sheet, in the category line: « Compagnie : <name> · Changer » → a list (the index's airlines,

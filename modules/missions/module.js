@@ -16,7 +16,13 @@ import '../../frame/lib/typing.js'; // FrameTyping : le repos du brouillon d'un 
 import * as DF from './draft.js'; // SOG-0486 : les brouillons de l'atelier gardés sur l'appareil (Création)
 import * as SL from '../../frame/lib/sortlist.js'; // SOG-0487 : le tableau triable du registre (le bloc commun de V3 Frame, SOG-0498)
 import * as ADD from './add.js'; // « Ajouter des missions » : la lecture des YAML avant toute écriture (SOG-0212 b)
+import * as ASK from './ask.js'; // « Demander des missions à un assistant » : la demande à copier
 import * as MOVE from './move.js';
+import {
+  CHECK,
+  THEATRES,
+  numbering
+} from './editor.js'; // « À vérifier par l'auteur », et les tables que la demande partage avec l'atelier
 import * as RG from './registry.js'; // l'écran « Registre » : le calcul pur (SOG-0021)
 import * as SE from './search.js'; // la recherche dans le contenu des missions (SOG-0288) : le calcul pur
 import * as CH from './choice.js'; // la ligne de choix « durée · aéronefs · théâtre » (SOG-0455) : le calcul pur
@@ -1930,6 +1936,7 @@ async function svSave(s, id, patch, redraw = false) {
 /** Saisie : la recherche et la famille filtrent la liste. */
 function onInput(s, e) {
   if (s.ed) return edInput(s, e);
+  if (e.target?.dataset?.k === 'ask') return e.type === 'change' ? ASK.input(s, e.target, ASK_TOOLS(s)) : undefined;
   if (e.target?.dataset?.k === 'svnotes' && s.open?.row) {
     const id = s.open.row.id,
       v = e.target.value;
@@ -2131,7 +2138,10 @@ function onClick(s, e) {
         refused: [],
         replace: new Set()
       };
-      return draw(s);
+      draw(s);
+      return ASK.fill(s, ASK_TOOLS(s));
+    case 'askcopy':
+      return ASK.copy(s, ASK_TOOLS(s));
     case 'addcancel':
       s.add = null;
       return draw(s);
@@ -2265,12 +2275,33 @@ async function moveWrite(s, rows, to) {
 // ---------------------------------------------------------------- « Ajouter des missions » (SOG-0212 b)
 /** Les missions lues qui seront écrites : les nouvelles, et celles qui existent quand « remplacer » est coché. */
 const toWrite = s => (s.add?.items || []).filter(i => !i.exists || s.add.replace.has(i.id));
+/** Ce que la demande à un assistant (ask.js) prend au module : les familles et les théâtres des tables existantes, complétés de ceux du
+ *  registre, et le prochain numéro d'une famille. */
+const ASK_TOOLS = s => ({
+  families: lang => famChoices(MT.THEMES.map(t => ({
+    id: '',
+    family: t.id
+  })), lang),
+  theatres: () => [...new Set([...THEATRES, ...[...(s.facts?.values() || [])].map(x => x.theatre)].filter(Boolean))],
+  number: code => {
+    // la série vient des faits du registre : la liste ne la porte pas (seul l'écran Registre la lit)
+    const rows = allRows(s).map(r => ({
+        ...r,
+        series: r.series ?? s.facts?.get(r.id)?.series
+      })),
+      n = numbering(rows, code, famLetter(code, rows.filter(r => r.family === code).map(r => r.id)));
+    return {
+      id: n.id,
+      series: n.nextSeries
+    };
+  }
+});
 /** L'écran : le choix (fichiers, texte collé), puis ce qui est lu avant d'écrire. */
 function addHtml(s) {
   const a = s.add,
     head = `<h2>${esc(s.tt(TX.add))}</h2>`;
   if (!a.items) return `<div class="f-card" data-pane="add">${head}<p class="f-muted">${esc(s.tt(TX.addHint))}</p>
-    <section class="ms-promptstep" data-promptstep hidden></section>
+    ${ASK.html(s, ASK_TOOLS(s))}
     <label class="f-field"><span>${esc(s.tt(TX.addFiles))}</span><input type="file" data-k="addfiles" accept=".yaml,.yml,.md,.markdown,text/yaml,application/yaml,text/markdown" multiple></label>
     <label class="f-field"><span class="f-sr">${esc(s.tt(TX.addPaste))}</span><textarea data-k="addtext" rows="8" spellcheck="false" placeholder="${esc(s.tt(TX.addPaste))}"></textarea></label>
     <div class="f-row"><button type="button" class="primary" data-do="addread">${esc(s.tt(TX.addRead))}</button><button type="button" data-do="addcancel">${esc(s.tt(TX.back))}</button></div></div>`;
@@ -2354,6 +2385,7 @@ async function addRead(s) {
         if (typeof old === 'string' && old.trim()) i.diff = MDR.diffOf(globalThis.jsyaml.load(old, {
           schema: globalThis.jsyaml.CORE_SCHEMA
         }), i.doc);
+        i.diff = i.diff?.filter(k => k !== 'author_check'); // la marque du fichier rangé n'est pas une différence de la mission
       } catch {
         /* un fichier rangé illisible : pas de comparaison, le choix « remplacer ? » reste */
       }
@@ -2389,6 +2421,7 @@ async function addWrite(s) {
         i.airline = as === MS.PERSONAL ? '' : as;
       }
     }
+    i.text = CHECK.withMark(i.text, globalThis.jsyaml) || i.text; // « à vérifier par l'auteur », jusqu'à son geste dans l'atelier
     try {
       await s.ctx.data.put(i.path, i.text, {
         module: 'missions'
@@ -2621,6 +2654,7 @@ async function regLoad(s) {
   r.found = [];
   r.plan = null;
   r.edit = null;
+  r.toCheck = new Set(); // les places des missions « à vérifier par l'auteur » (editor_check.js)
   r.mis = new Map(); // SOG-0455 : place de la ligne → la mission lue (sa partie publique), pour la ligne de choix
   r.checking = true;
   draw(s);
@@ -2650,6 +2684,7 @@ async function regLoad(s) {
       if (j.e) {
         const m = f.doc ? MS.readMission(f.doc) : null;
         r.status.set(j.e.idx, f.why === 'missing' ? 'missing' : m ? 'ok' : 'unreadable');
+        if (m && CHECK.pending(f.doc)) r.toCheck.add(j.e.idx);
         // la partie publique seule (pilotView, aucun tiroir ouvert) : la ligne de choix ne dit rien d'un tiroir fermé
         if (m) r.mis.set(j.e.idx, MS.pilotView(m, [], {
           mine: false
@@ -2759,7 +2794,7 @@ function regItemState(s, x, plan) {
     dup = plan.dup.includes(x.e.idx),
     former = plan.former.includes(x.e.idx),
     marks = (dup ? ` <span class="f-badge" data-kind="warn" data-rdup>${esc(s.tt(TX.regDup))}</span>` : '') + (former ?
-      ` <span class="f-badge" data-kind="info" data-rformer>${esc(s.tt(TX.regFormer, { f: cut(x.e.raw.id, 40) }))}</span>` : '');
+      ` <span class="f-badge" data-kind="info" data-rformer>${esc(s.tt(TX.regFormer, { f: cut(x.e.raw.id, 40) }))}</span>` : '') + (s.reg.toCheck?.has(x.e.idx) ? CHECK.badgeHtml(s) : '');
   return [k, st, dup || former ? 'warn' : k === 'ok' ? 'ok' : k === 'checking' || k === 'notread' ? 'info' : 'warn', marks];
 }
 /** SOG-0487 : la durée d'une ligne (« ≈ » quand elle est estimée, son explication en infobulle) ; '' sans durée. */

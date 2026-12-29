@@ -68,6 +68,7 @@
 //   duplicate(doc) → une copie : l'opération et l'historique retirés, le titre « … (copie) », la date du jour, meta.duplicated_from ; le reste
 //     gardé (l'identifiant se change ensuite par withCadre).
 //   IDENT : l'identification du Cadre (editor_ident.js) — les lettres d'équipe, l'auteur et la date, la ligne d'état « enregistrer », le théâtre du départ.
+//   CHECK : « À vérifier par l'auteur » (editor_check.js) — la marque d'une mission lue par « Ajouter des missions », et le geste qui la lève.
 //   numbering(rows, family, letter) → { id, series, nextSeries } : l'identifiant suivant de la famille (« T-086 »), sa série en cours.
 //   pathFor(letter, family, id) → 'missions/<lettre>_<FAMILLE>/<ID>/mission<ID>.yaml' ; '' si l'un n'a pas sa forme.
 //   blocking(cadre, { rows, letter, own }) → [clé] : ce qui empêche d'enregistrer (famille, format de l'identifiant, lettre de la
@@ -2426,3 +2427,4 @@ export function yamlText(doc, Y, now = new Date().toISOString()) {
 
 /** L'identification du Cadre (lettres d'équipe, auteur et date, ligne d'état d'« Enregistrer », théâtre du départ) : voir editor_ident.js. */
 export * as IDENT from './editor_ident.js';
+export * as CHECK from './editor_check.js';
