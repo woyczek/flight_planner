@@ -328,7 +328,7 @@ function Show-Registration([string]$log) {
       # what that line of the list holds: "WindowsInstaller 1" is an entry Windows shows through the Installer
       $values = Get-ItemProperty -LiteralPath $key
       $row = @{ list = $list }
-      foreach ($name in 'DisplayName', 'DisplayVersion', 'WindowsInstaller', 'SystemComponent', 'UninstallString', 'InstallLocation', 'InstallSource') {
+      foreach ($name in 'DisplayName', 'DisplayVersion', 'Publisher', 'WindowsInstaller', 'SystemComponent', 'UninstallString', 'InstallLocation', 'InstallSource') {
         $value = $values.PSObject.Properties[$name]
         if ($null -ne $value) {
           $row[$name] = [string]$value.Value
@@ -512,6 +512,12 @@ if ($Step -eq 'install') {
     Write-Host "known, not explained: the line of the list of the applications is on the side of the machine ($($row['list'])), where every account of the station reads it"
     if ($row['WindowsInstaller'] -ne '1') { Fault 'the line on the side of the machine is not a line of the Windows Installer (no WindowsInstaller = 1)' }
     if ($null -eq $registered) { $registered = @($row['DisplayName'], $row['DisplayVersion']) }
+    # the publisher a pilot reads in the list of his applications: the name the build wrote, sign for sign. Compared
+    # here, in the registry itself: a line printed in this log loses the signs that are not Latin ones (its dash),
+    # and what reg.exe writes for the second account goes through the code page of a console
+    $same = [string]::Equals([string]$row['Publisher'], [string]$facts.publisher, [StringComparison]::Ordinal)
+    Write-Host "the publisher on that line is the name the build wrote, sign for sign ($(([string]$facts.publisher).Length) signs): $same"
+    if (-not $same) { Fault 'the publisher Windows registered is not the one of the build' }
   }
   if ($null -eq $registered) { Fault 'Windows lists the suite nowhere: neither for the pilot nor on the side of the machine' }
   elseif ($registered[0] -ne 'SOG Suite' -or $registered[1] -ne $facts.product_version) { Fault 'the name or the version Windows registered is not the one of the build' }
