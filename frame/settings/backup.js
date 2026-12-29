@@ -260,8 +260,9 @@
       return refuse('json');
     }
     if (!isObj(o)) return refuse('shape');
-    if (o.schema === LEGACY) {
-      // l'ancien fichier du cadre : seulement sa section `frame` (le fichier entier en est la forme)
+    if (o.format === LEGACY) {
+      // l'ancien fichier du cadre (`format`, comme FrameData.dump() l'écrit) : seulement sa section `frame` (le fichier entier en est la forme)
+      if (!Array.isArray(o.docs)) return refuse('shape');
       return {
         ok: true,
         legacy: true,
@@ -274,6 +275,8 @@
     if (typeof o.schema !== 'string' || !o.schema.startsWith('sog-device-backup/')) return refuse('schema');
     if (o.schema !== SCHEMA) return refuse('newer');
     if (Object.keys(o).some(k => !TOP.includes(k)) || !isObj(o.local) || !isObj(o.databases ?? {}) || !isObj(o.manifest?.sha256))
+      return refuse('shape');
+    if (o.frame !== null && o.frame !== undefined && !(isObj(o.frame) && o.frame.format === LEGACY && Array.isArray(o.frame.docs)))
       return refuse('shape');
     const want = await sections(o),
       have = o.manifest.sha256;
@@ -350,6 +353,91 @@
     };
   }
 
+  /** Les nombres de travail d'un jeu de clés (le fichier construit ou lu, ou ce navigateur) : { missions, drafts }, des entiers. Des nombres de CE navigateur : ils ne s'écrivent jamais dans un fichier du dépôt. */
+  function workCounts(local) {
+    const json = k => {
+      try {
+        return JSON.parse(local?.[k]);
+      } catch {
+        return null;
+      }
+    };
+    const reg = json('missionRegistry:v1'),
+      draft = json('missionEditDraft:v1');
+
+    return {
+      missions: Array.isArray(reg?.missions) ? reg.missions.length : 0,
+      drafts: isObj(draft) && Object.keys(draft).length ? 1 : 0
+    };
+  }
+
+  /** La sorte d'un fichier lu (déjà en JSON) : 'device' (cette sauvegarde complète), 'legacy' (l'ancien fichier du cadre seul, `format: sog-frame-export/1`) ou 'other'. Sert aux deux boutons de la carte : chacun
+   *  refuse, par une cause fermée, le fichier de l'autre. */
+  function kindOf(o) {
+    if (!isObj(o)) return 'other';
+    if (typeof o.schema === 'string' && o.schema.startsWith('sog-device-backup/')) return 'device';
+    return o.format === LEGACY ? 'legacy' : 'other';
+  }
+
+  /** Lit un fichier choisi par l'utilisateur : la taille AVANT le texte, puis `parse`, puis ce que la reprise ferait. Rend `parse` (ok, local, databases, frame, dropped, legacy) plus
+   *  { plan: { add, kept }, counts: { missions, drafts } } ; un refus est { ok: false, reason } d'une liste fermée (size, json, schema, newer, shape, hash). Rien n'est écrit. */
+  async function read(file, storage, {
+    reg = window.SogBackupRegistry
+  } = {}) {
+    if (!file || typeof file.size !== 'number' || typeof file.text !== 'function') return refuse('shape');
+    if (file.size > BOUNDS.file) return refuse('size');
+    let text;
+
+    try {
+      text = await file.text();
+    } catch {
+      return refuse('json');
+    }
+    const r = await parse(text, {
+      reg,
+      size: file.size
+    });
+
+    if (!r.ok) return r;
+    return {
+      ...r,
+      plan: plan(r.local, storage),
+      counts: workCounts(r.local)
+    };
+  }
+
+  /** La reprise : le cadre d'abord (`load(frame, { mode: 'merge' })`, FrameData.load : s'il refuse, rien n'est écrit ici), puis les clés du navigateur QUI MANQUENT (`plan` est refait à cet instant : le
+   *  stockage a pu changer depuis la question). Rien d'ici n'est écrasé. Rend { frame, keys: { added, kept, failed } } ; `failed` : une clé que le stockage a refusée (place), comptée, jamais passée sous silence. */
+  async function take(r, {
+    storage,
+    load
+  } = {}) {
+    const out = {
+      frame: null,
+      keys: {
+        added: 0,
+        kept: 0,
+        failed: 0
+      }
+    };
+
+    if (r.frame && typeof load === 'function') out.frame = await load(r.frame, {
+      mode: 'merge'
+    });
+    const p = plan(r.local, storage);
+
+    out.keys.kept = p.kept.length;
+    for (const [k, v] of Object.entries(p.add)) {
+      try {
+        storage.setItem(k, v);
+        out.keys.added++;
+      } catch {
+        out.keys.failed++;
+      }
+    }
+    return out;
+  }
+
   window.SogBackup = Object.freeze({
     SCHEMA,
     LEGACY,
@@ -360,6 +448,10 @@
     collectDatabases,
     build,
     parse,
-    plan
+    plan,
+    workCounts,
+    kindOf,
+    read,
+    take
   });
 })();

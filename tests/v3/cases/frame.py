@@ -28908,7 +28908,7 @@ def k2532(c):
         'mapPlannerForm:v1': JSON.stringify({ note: 'token ghp_' + 'b'.repeat(36) }), 'flightPlanShared:v1': JSON.stringify({ path: '/home/jeanne/plan.json' }),
         'fpClimbX': 'see PC-JEANNE', 'inconnue': 'x'
       });
-      const r = await B.build({ reg: R, storage: ls, hostName: host, release: '6.0.0-alpha.6+8e5d2fd', originClass: 'exclusive', frame: { schema: 'sog-frame-export/1', docs: {}, trigram: 'ABC' } });
+      const r = await B.build({ reg: R, storage: ls, hostName: host, release: '6.0.0-alpha.6+8e5d2fd', originClass: 'exclusive', frame: { format: 'sog-frame-export/1', at: '2026-12-23T10:00:00.000Z', trigram: 'ABC', docs: [], pending: [], conflicts: [] } });
       return { text: r.text, keys: Object.keys(r.file.local), dropped: r.dropped, draft: r.file.local['missionEditDraft:v1'], cfg: r.file.local['missionReportingConfig:v1'] };
     """)
     txt = got['text']
@@ -28927,7 +28927,7 @@ def k2532(c):
 def k2533(c):
     got = _backup_node(c, r"""
       const mk = async (local, extra = {}) => {
-        const f = { schema: B.SCHEMA, createdAt: '2026-12-23T10:00:00.000Z', release: 'x', originClass: 'exclusive', frame: { schema: 'sog-frame-export/1', docs: {}, trigram: 'ZZZ' }, local, databases: {}, ...extra };
+        const f = { schema: B.SCHEMA, createdAt: '2026-12-23T10:00:00.000Z', release: 'x', originClass: 'exclusive', frame: { format: 'sog-frame-export/1', at: '2026-12-23T10:00:00.000Z', trigram: 'ZZZ', docs: [], pending: [], conflicts: [] }, local, databases: {}, ...extra };
         const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
         f.manifest = { counts: { local: Object.keys(local).length, databases: 0 }, sha256: { frame: await sha(JSON.stringify(f.frame)), local: await sha(JSON.stringify(f.local)), databases: await sha(JSON.stringify(f.databases)) } };
         return f;
@@ -28951,7 +28951,10 @@ def k2533(c):
       const big = 'x'.repeat(Math.floor(3.9 * 2 ** 20));
       out.many = await B.parse(JSON.stringify(await mk({ 'missionRegistry:v1': big, 'missionCoreLedger:v2': big, 'flightPlanShared:v1': big, 'mapPlannerForm:v1': big })), { reg: R });
       out.manyKept = Object.keys(out.many.local || {}).length;
-      out.legacy = await B.parse(JSON.stringify({ schema: 'sog-frame-export/1', docs: {}, trigram: 'ZZZ' }), { reg: R });
+      out.legacy = await B.parse(JSON.stringify({ format: 'sog-frame-export/1', at: '2026-12-23T10:00:00.000Z', trigram: 'ZZZ', docs: [], pending: [], conflicts: [] }), { reg: R });
+      out.legacyNoDocs = await B.parse(JSON.stringify({ format: 'sog-frame-export/1', trigram: 'ZZZ' }), { reg: R });
+      const notDump = await mk({ 'suiteLevel:v1': '2' }, { frame: { docs: [], trigram: 'ZZZ' } });
+      out.notDump = await B.parse(JSON.stringify(notDump), { reg: R });
       return out;
     """)
     c.ok(got['good']['ok'] and sorted(got['good']['local']) == ['missionRegistry:v1', 'suiteLevel:v1'], got['good'], 'a good file is read: its work and preference keys come out')
@@ -28962,7 +28965,8 @@ def k2533(c):
     c.eq([got[k].get('reason') for k in ('hash', 'newer', 'other', 'notjson', 'array', 'extra', 'bomb', 'bombText')],
          ['hash', 'newer', 'schema', 'json', 'shape', 'shape', 'size', 'size'], 'a wrong hash, a newer schema, another schema, no JSON, an array, an extra top key and a size bomb (declared or real) are REFUSED with their own code', what='reasons')
     c.ok(got['many']['ok'] and got['manyKept'] == 3 and got['many']['dropped']['bound'] == 1, [got['manyKept'], got['many']['dropped']], 'four values of 3.9 MiB: the total bound (12 MiB) keeps three, the fourth is counted, and a 4 MB run of letters is read at once (no regular expression that backtracks)')
-    c.ok(got['legacy']['ok'] and got['legacy']['legacy'] and 'trigram' not in got['legacy']['frame'], got['legacy'], 'an old frame file is still read as its frame section, without the trigram')
+    c.ok(got['legacy']['ok'] and got['legacy']['legacy'] and 'trigram' not in got['legacy']['frame'], got['legacy'], 'an old frame file (`format: sog-frame-export/1`, as FrameData.dump() writes it) is still read as its frame section, without the trigram')
+    c.eq([got['legacyNoDocs'].get('reason'), got['notDump'].get('reason')], ['shape', 'shape'], 'an old frame file with no list of documents, and a frame section that is not a dump of the frame, are REFUSED (the frame is never handed an object of another shape)', what='frame shape')
 
 
 @case('K2534', 'Settings › Backup: a round trip gives the same state — a device with a draft, a pending mission and its preferences is saved, read, and taken back on a fresh device: the work and the preferences are there, the secrets and the places are not, and a second take-back changes nothing',
