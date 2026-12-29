@@ -35858,7 +35858,7 @@ def k2292(c):
       return { stale: await card({ fr: old, items: [auto()] }, ''), noHome: await card({}, ''), home: await card({}, 'LFXC'), homeFn: await card({}, 'LFXC', true), fresh: await card({ fr: inForce }, ''), elsewhere: await card({ lan: true }, 'LFXC') };
     }""")
     c.eq(r['stale'], {'ret': None, 'update': 1, 'join': 0, 'href': [], 'state': ['stale']}, 'an old base: the block with its update button, the card answers null (a base exists), no « Vous rejoignez une compagnie ? » line', what='stale')
-    c.eq(r['noHome'], {'ret': 'absent', 'update': 0, 'join': 1, 'href': ['#settings?card=identity&field=home'], 'state': []}, 'no base and no home: the gesture leads to Settings › Identity, the line « Vous rejoignez… » stays', what='no home')
+    c.eq(r['noHome'], {'ret': 'absent', 'update': 0, 'join': 1, 'href': ['#settings?card=identity&field=home'], 'state': ['absent']}, 'no base and no home: the block drawn by AeroDBBaseAbsent.paint (since the card of Fuel follows the job of the flight) keeps the link to Settings › Identity, the line « Vous rejoignez… » stays', what='no home')
     c.eq(r['home'], {'ret': 'absent', 'update': 1, 'join': 1, 'href': [], 'state': ['absent']}, 'no base and a known home: the update button, the line stays', what='home')
     c.eq(r['homeFn'], r['home'], 'the identity given as a function (the frame) or as an object (the module context) reads the same', what='identity')
     c.eq(r['fresh'], {'ret': None, 'update': 0, 'join': 0, 'href': [], 'state': []}, 'a base of the cycle in force: nothing is drawn', what='fresh')
