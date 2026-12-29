@@ -179,9 +179,13 @@ def run(args, cwd=None):
     return done.stdout.decode('utf-8', 'replace')
 
 
+# where macOS keeps each one (« pkgutil » is not beside the others: run 52490322024)
+SYSTEM_TOOLS = {'pkgbuild': '/usr/bin/pkgbuild', 'productbuild': '/usr/bin/productbuild', 'lsbom': '/usr/bin/lsbom', 'pkgutil': '/usr/sbin/pkgutil'}
+
+
 def system_tool(name):
     """A program of macOS itself, by its full path: never one found in the PATH."""
-    path = f'/usr/bin/{name}'
+    path = SYSTEM_TOOLS[name]
     if sys.platform != 'darwin' or not os.path.isfile(path):
         fail(f'{path} is not on this machine: the .pkg is built and read on macOS only')
     return path

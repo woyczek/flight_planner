@@ -97,7 +97,7 @@ jobs:
       - name: What writes the installer, macOS itself (nothing is installed)
         run: |
           sw_vers
-          ls -l /usr/bin/pkgbuild /usr/bin/productbuild /usr/bin/pkgutil /usr/bin/lsbom
+          ls -l /usr/bin/pkgbuild /usr/bin/productbuild /usr/sbin/pkgutil /usr/bin/lsbom
       - name: Stage, build, and read the installer again
         run: |
           "$PYTHON" desktop/installed/build_macos.py stage "$RUNNER_TEMP"/dist/*.zip "$RUNNER_TEMP/work"
