@@ -33,6 +33,7 @@ import uuid
 import regen_auto  # 20 déc. : la lecture d'office des procédures du SIA (ses limites, son refus)
 from regen_policy import (  # la politique de la reprise d'office, déplacée telle quelle (tools/regen_policy.py ; I65)
     ARRIVALS_MAX, AUTO_NAT, AUTO_OK, DOWNLOADS, FOLLOW_UP, PERSIST_QUEUE, RESUME_BOUNDS, RESUME_MAX, RESUME_QUIET_S, RESUME_TRIES, RESUME_TTL_S, auto_allowed)
+import job_cause  # le mot d'un travail échoué (liste fermée), posé une fois à sa fin
 import jobs_view  # SOG-0916 : les listes fermées des champs `why` et `screen` d'un travail, la classe d'arrêt de chaque verbe, la liste des travaux
 import outbound  # le User-Agent du lanceur, chaque échec dit en console
 import safe_json  # SOG-0468 : l'UN lecteur borné des fichiers JSON non fiables
@@ -235,7 +236,7 @@ class Job:
         self.id = uuid.uuid4().hex[:12]
         self.data = {'id': self.id, 'set': set_, 'verb': verb, 'args': args, 'author': author, 'state': 'running', 'step': '', 'step_code': '',
                      'done': 0, 'total': 0, 'unit': '', 'log': [], 'result': None, 'started': int(time.time()), 'ended': None,
-                     'why': why, 'screen': screen, 'cut_by': '', 'cut_why': '', 'cut_silent': 0, 'cut_author': ''}      # SOG-0916 : le motif et l'écran (listes fermées, jobs_view), et qui a coupé le travail : cut_by (pilot | yield | release | guard), cut_why (guard : silent | cancel-ignored | orphan), cut_silent (secondes de silence), cut_author (le trigramme de la page qui a coupé)
+                     'cause': '', 'why': why, 'screen': screen, 'cut_by': '', 'cut_why': '', 'cut_silent': 0, 'cut_author': ''}      # SOG-0916 : le motif et l'écran (listes fermées, jobs_view), et qui a coupé le travail : cut_by (pilot | yield | release | guard), cut_why (guard : silent | cancel-ignored | orphan), cut_silent (secondes de silence), cut_author (le trigramme de la page qui a coupé)
         self.net_was = None      # (départ d'avant, départ posé) du pas d'Overpass, pour ground/fetch (Jobs.start, _give_back_net)
         self._cancel, self.ran = threading.Event(), False      # ran : posé par le fil du travail à son premier pas (_run, _run_read) ; un fil créé mais pas encore parti n'est jamais « parti » (vitals)
         # jeton du travail : sa page sans fenêtre le réclame une seule fois (claim, après offer du verbe) ; jamais dans
@@ -653,7 +654,7 @@ class Jobs:
             del self.reads[i]
 
     def _run_read(self, job, fn, a):
-        job.ran = True
+        job.ran, exc = True, None
         try:
             try:
                 res = fn(job, a, self.ctx)
@@ -664,15 +665,17 @@ class Jobs:
             except Exception as e:      # la lecture échoue : l'erreur est dite à la page, nettoyée ; le lanceur continue
                 if job.released:
                     return
+                exc = e
                 msg = clean_error(e, self.ctx)
                 job.log(f'error: {msg}')
                 job.data['state'] = 'error'
                 job.data['result'] = scrub({'message': msg[:300]}, (self.ctx or {}).get('data') or '')
             job.data['ended'] = int(time.time())
+            job.data['cause'] = job_cause.of(job.data['state'], job.data['result'], exc)      # le mot d'un échec (liste fermée), posé ici une fois
         finally:
             job.drop()
             if job.data['state'] == 'running':
-                job.data['state'] = 'error'
+                job.data['state'], job.data['cause'] = 'error', 'internal'
                 job.data['ended'] = job.data['ended'] or int(time.time())
 
     def start(self, set_, verb, args, author='', auto=False, page_auto=False, _resume=None, why='', screen=''):
@@ -792,7 +795,7 @@ class Jobs:
             time.sleep(0.05)
 
     def _run(self, job, fn, a):
-        job.ran = True
+        job.ran, exc = True, None
         try:
             try:
                 try:
@@ -812,11 +815,13 @@ class Jobs:
             except Exception as e:  # le travail s'arrête, le lanceur continue : l'erreur est dite à la page, nettoyée
                 if job.released:
                     return
+                exc = e
                 msg = clean_error(e, self.ctx)
                 job.log(f'error: {msg}')
                 job.data['state'] = 'error'
                 job.data['result'] = scrub({'message': msg[:300]}, (self.ctx or {}).get('data') or '')
             job.data['ended'] = int(time.time())
+            job.data['cause'] = job_cause.of(job.data['state'], job.data['result'], exc)      # le mot d'un échec (liste fermée), posé ici une fois
             res = job.data['result']
             if isinstance(res, dict) and res.get('reached') is False and job.gap:
                 self._give_back(job)
@@ -825,7 +830,7 @@ class Jobs:
         finally:
             job.drop()  # sorties de zones non reprises : oubliées avec le travail, quoi qu'il arrive (même une BaseException)
             if job.data['state'] == 'running':  # BaseException (arrêt du fil) : jamais un travail qui « tourne » pour toujours
-                job.data['state'] = 'error'
+                job.data['state'], job.data['cause'] = 'error', 'internal'
                 job.data['ended'] = job.data['ended'] or int(time.time())
         with self.lock:
             self.activity = self.clock()
@@ -1024,7 +1029,7 @@ class Jobs:
             except (OSError, ValueError):
                 doc = {}
             res = job.data.get('result')
-            rec = {'job': job.id, 'state': job.data.get('state'), 'ended': job.data.get('ended'),
+            rec = {'job': job.id, 'state': job.data.get('state'), 'ended': job.data.get('ended'), 'cause': job_cause.known(job.data.get('cause')),
                    'ok': res.get('ok') if isinstance(res, dict) and isinstance(res.get('ok'), bool) else None,
                    'reason': self._trim(res.get('reason')) if isinstance(res, dict) and isinstance(res.get('reason'), str) else None,
                    'message': self._trim(res.get('message')) if isinstance(res, dict) and isinstance(res.get('message'), str) else None}

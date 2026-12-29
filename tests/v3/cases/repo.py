@@ -10329,3 +10329,73 @@ def k3224(c):
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
+@case('K3225', 'Launcher: a job that fails ends with ONE word of a closed list in `cause` (offline, unreachable, refused, unreadable, internal, input), never a text, an address or a number; several causes: internal > unreadable > refused > unreachable > offline > input',
+      'K', tags=('launcher',), static=True,
+      rule='The ergonomist, 29 Dec 2026 (through Frame): the end of a failed job gave no cause, so the frame said « failed. Report it » for a publisher site that is down, a 429 and a defect of ours. One word, set once at the end of the job (tools/job_cause.py, Jobs._run and _run_read), from the exception TYPE or from the `error` of the failed items; a doubt stays internal. Red before: no `cause` in the view of a job')
+def k3225(c):
+    import importlib
+    import socket
+    import time
+    import urllib.error
+    import zipfile
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    RJ, JC = importlib.import_module('regen_jobs'), importlib.import_module('job_cause')
+
+    def run(fn, key=('t', 'x')):
+        jobs = RJ.Jobs({key: (fn, lambda a: {})}, {}, min_gap={})
+        jobs.start(*key, {})
+        for _ in range(250):
+            j = jobs.cur or jobs.side or next(iter(jobs.reads.values()), None)
+            if j is not None and j.data['state'] != 'running':
+                return j.view()
+            time.sleep(0.02)
+        return (jobs.cur or jobs.side or next(iter(jobs.reads.values()))).view()
+
+    def boom(exc):
+        def fn(job, a, ctx):
+            raise exc
+        return fn
+    res = lambda r: (lambda job, a, ctx: r)
+    fail = lambda *items, reason='partial': {'ok': False, 'reason': reason, 'failed': [dict({'zone': 'z', 'source': 's'}, **i) for i in items]}
+    rows = [
+        ('our network is missing (name not resolved)', boom(urllib.error.URLError(socket.gaierror(11001, 'getaddrinfo failed'))), 'offline'),
+        ('the site refuses (429)', boom(urllib.error.HTTPError('https://example.org/x', 429, 'Too Many', None, None)), 'refused'),
+        ('the site breaks (503)', boom(urllib.error.HTTPError('https://example.org/x', 503, 'Down', None, None)), 'unreachable'),
+        ('the site does not answer (timeout)', boom(TimeoutError('timed out')), 'unreachable'),
+        ('the file cannot be read (a zip)', boom(zipfile.BadZipFile('bad')), 'unreadable'),
+        ('a defect of ours', boom(RuntimeError('boom')), 'internal'),
+        ('a local file error is not the network', boom(FileNotFoundError('x')), 'internal'),
+        ('a source does not answer', res(fail({'error': 'network'})), 'unreachable'),
+        ('our network is missing for a source', res(fail({'error': 'network', 'offline': True})), 'offline'),
+        ('a source answers 403', res(fail({'error': 'http', 'status': 403})), 'refused'),
+        ('a source answers 502', res(fail({'error': 'http', 'status': 502})), 'unreachable'),
+        ('a source file is unreadable', res(fail({'error': 'parse'})), 'unreadable'),
+        ('a code of ours not in the list', res(fail({'error': 'failed'})), 'internal'),
+        ('a mixed download: offline + 403 + unreadable', res(fail({'error': 'network', 'offline': True}, {'error': 'http', 'status': 403}, {'error': 'parse'})), 'unreadable'),
+        ('a mixed download: 403 + no answer', res(fail({'error': 'http', 'status': 403}, {'error': 'network'})), 'refused'),
+        ('a mixed download: no answer + offline', res(fail({'error': 'network'}, {'error': 'network', 'offline': True})), 'unreachable'),
+        ('a mixed download with one defect of ours', res(fail({'error': 'parse'}, {'error': 'failed'})), 'internal'),
+        ('the name the page cannot give back (pickup)', res(fail({'error': 'rename-file'}, reason='failed')), 'input'),
+        ('a zip too big (pickup)', res(fail({'error': 'zip over 500 MB'}, reason='failed')), 'input'),
+        ('nothing useful in the zip + a site that does not answer', res(fail({'error': 'nothing-to-take'}, {'error': 'network', 'offline': True})), 'offline'),
+        ('a chosen file too large (reason only)', res({'ok': False, 'reason': 'too-large'}), 'input'),
+        ('a failure with no cause known', res({'ok': False, 'reason': 'failed'}), 'internal'),
+        ('done', res({'ok': True}), ''),
+        ('a read of a state has no ok: a success', res({'cycle': '2612', 'zones': {}}), ''),
+        ('a result with ok None is no failure', res({'ok': None, 'failed': []}), ''),
+        ('a result that is not a dict is no failure', res('text'), ''),
+        ('nothing to fetch is no failure', res({'ok': False, 'reason': 'nothing-to-fetch'}), ''),
+    ]
+    read = sorted(RJ.PARALLEL)[0]      # a pure read goes through _run_read, not _run
+    rows += [('a pure read that fails with a plain OSError (not the network)', boom(OSError(11001, 'x')), 'internal'), ('a pure read: the site refuses (403)', boom(urllib.error.HTTPError('https://example.org/x', 403, 'No', None, None)), 'refused'),
+             ('a pure read that fails in its result (unreadable)', res({'ok': False, 'reason': 'unreadable'}), 'unreadable')]
+    seen = {what: run(fn, read if what.startswith('a pure read') else ('t', 'x')) for what, fn, _ in rows}
+    got = {what: (v['cause'], v['state']) for what, v in seen.items()}
+    for what, fn, want in rows:
+        c.eq(got[what][0], want, f'{what}: the word of the job is « {want} »', what=what)
+    c.ok(all(v in JC.CAUSES or v == '' for v, _ in got.values()), got, 'every cause is a word of the closed list (or empty): no text, no address, no number', what='closed list')
+    c.eq(JC.CAUSES, ('internal', 'unreadable', 'refused', 'unreachable', 'offline', 'input'), 'the order of priority', what='order')
+    c.eq((JC.known('https://example.org/x?t=1'), JC.known('refused'), JC.known(5), JC.known('')), ('', 'refused', '', ''), 'what a file of the journal says is never trusted: only a word of the list is kept', what='known')
+
