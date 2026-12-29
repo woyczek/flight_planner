@@ -685,7 +685,9 @@ files differ by more than one, and a Windows on an Intel or AMD machine.
 Three things follow the remarks on that commit: the artifact of the following package is kept one day, not seven
 (it only goes from a job to another); that package says « TRIAL ONLY, not a version of the suite » in its own
 summary, which the check of the build reads back; and the walk of the state never enters a link (a junction is
-noted as a link, not read).
+noted as a link, not read). Run 52531923363, green, played those three and judged the three forced languages. One
+more since, from the remark on that reading: the folder of the state **itself** is tested before anything is read in
+it, and the upgrade stops if it is a link (never played on a machine: no run has met such a link).
 
 **What it does not prove, and what waits.**
 
