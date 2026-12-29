@@ -1,8 +1,9 @@
 """Le premier chargement du module compilé, dans un processus à part (rust_core.trial, par pdf_guard : python -I, environnement nettoyé, délai et
 mémoire bornés) : une panique, un abandon ou une erreur de segmentation du module arrêtent CE processus, jamais le lanceur.
 
-Usage (rust_core seul le lance) : python -I rust_core_child.py <copie du module> <fichier de sortie>. L'enfant charge la copie, compare son
-empreinte des sources (SOURCES) à celle des fichiers, puis fait UN calcul fixe de routes de rechange sur un petit graphe inventé, en Python puis par
+Usage (rust_core seul le lance) : python -I rust_core_child.py <copie du module> <fichier de sortie> <empreinte des sources attendue>. L'enfant
+charge la copie, compare son empreinte des sources (SOURCES) à celle que le parent lui donne (le manifeste d'un module livré, dont l'archive ne
+porte aucun fichier source ; celle des fichiers pour un module de ce poste ; sans troisième argument, celle des fichiers), puis fait UN calcul fixe de routes de rechange sur un petit graphe inventé, en Python puis par
 le module, et écrit { "verdict": "ok" | "sources" | "differs" } dans le fichier de sortie. Une erreur au chargement ou pendant le calcul : sortie
 non nulle, aucun verdict (le parent la lit comme un refus). Bibliothèque standard et route_engine seulement.
 """
@@ -60,12 +61,13 @@ def _run(engine, rust_core, module):
     return edges, dict(nav.last_search, seconds=None), [type(x).__name__ for x in band or ()], nav.states_total, rust_core._state['engine']
 
 
-def verdict(module):
-    """« sources » (le module porte une autre empreinte), « ok » (les réponses de Python, servies par le module) ou « differs »."""
+def verdict(module, sources=None):
+    """« sources » (le module porte une autre empreinte que `sources`, par défaut celle des fichiers), « ok » (les réponses de Python, servies par le
+    module) ou « differs »."""
     sys.path.insert(0, TOOLS)
     from route_engine import engine, rust_core
     rust_core._journal = lambda text: None      # un repli dans l'enfant n'est pas un repli du lanceur
-    if getattr(module, 'SOURCES', None) != rust_core.fingerprint():
+    if getattr(module, 'SOURCES', None) != (rust_core.fingerprint() if sources is None else sources):
         return 'sources'
     python = _run(engine, rust_core, None)
     rust = _run(engine, rust_core, module)
@@ -74,7 +76,7 @@ def verdict(module):
 
 def main(argv, load=extension):
     copy, out = argv[0], argv[1]
-    said = verdict(load(copy))
+    said = verdict(load(copy), argv[2] if len(argv) > 2 else None)
     with open(out, 'w', encoding='utf-8') as f:
         json.dump({'verdict': said}, f)
     return 0

@@ -34,8 +34,12 @@ Le lanceur ne charge le module qu'après une vérification d'intégrité, une fo
   `.gitignore` « * », quoi que dise celui du dépôt des données ; jamais réécrit par une mise à jour de `tools/`), écrit par `compiler_coeur` seulement après une compilation réussie et un premier chargement accepté : l'empreinte SHA-256
   du module et celle de ses sources, les versions de rustc et de cargo, la date, la provenance `poste`. Avant ce relevé, `compiler_coeur`
   cherche dans les octets du module le dossier de l'utilisateur, le nom du compte et le chemin de la suite : un seul trouvé, pas de relevé. Un
-  module livré dans un paquet (que le lanceur connaît par le manifeste du paquet, dont le lecteur viendra avec la ferme de compilation) est jugé
-  sur ce manifeste seul, jamais sur le relevé ; tout autre module, un `cargo build` lancé à la main compris, est un module de ce poste ;
+  module livré (le complément `route-core-<version>-<système>.zip` de la ferme de compilation, posé par un geste dans Données dans le dossier de
+  `state_roots.route_core` : `tools/route_core/shipped/` pour la suite en archive, un dossier de l'utilisateur pour la suite installée) est jugé
+  sur son `manifest.json` seul, jamais sur le relevé : dix clés, le système qui tourne pris dans une table fermée de trois (`windows-x86_64`,
+  `linux-x86_64`, `macos-universal2` ; tout autre poste, ARM compris : Python), le commit et l'empreinte du module accordés à `version.json` de la
+  suite ; aucun fichier source n'est lu, l'empreinte des sources vient du manifeste. Tout autre module, un `cargo build` lancé à la main compris,
+  est un module de ce poste ;
 - le module est COPIÉ dans un dossier temporaire créé pour lui : les octets lus une fois sont hachés et écrits, comparés avant tout chargement,
   et la copie est hachée de nouveau juste avant d'être chargée ; seule la copie est chargée. Les dossiers de copie laissés par les démarrages
   d'avant sont balayés au premier chargement, s'ils ont plus de dix minutes ;

@@ -984,7 +984,8 @@ DATE_READS = [
     ('results_cache.py', "v['date'] = args.get('date')", 'restamp: a served result says the departure ASKED (the request as written)'),
     ('results_cache.py', "if not args.get('date'):      # sans date", 'a request with no date: kept for the day only'),
     ('results_cache.py', 'now.astimezone(dt.timezone.utc).date() + dt.timedelta(days=1)', 'a request with no date is kept until the end of the workstation\'s day'),
-    ('rust_core.py', '_state.update(cause=cause, when=int(time.time() * 1000))', 'the time of a fallback of the module, for the diagnostic')]
+    ('rust_core.py', '_state.update(cause=cause, when=int(time.time() * 1000))', 'the time of a fallback of the module, for the diagnostic'),
+    ('rust_core.py', 'old = time.time() - SWEEP_AGE', 'the age of a copy folder left by an earlier start (_sweep), outside a computation')]
 REPLAYED = 'its horizon is kept with it and replayed at each use (clock.record / replay)'
 NO_TIME = 'does not depend on the hour'
 CACHES = {
@@ -2658,3 +2659,267 @@ def k2685(c):
     body = src[src.index('def write_record('):src.index('\ndef ', src.index('def write_record(') + 1)]
     c.eq(("'.gitignore'" in body, body.count('_write_whole('), 'os.replace(' in src[src.index('def _write_whole('):]), (True, 2, True),
          'the .gitignore goes through the same whole write as the record (a temporary file, then os.replace)', what='same write')
+
+
+# ---- the shipped module (the build farm's complement, 25 Dec 2026): the manifest, the closed table of systems, version.json of the suite
+def _shipped(rust_core, td, body, row=('windows-x86_64', 'x86_64-pc-windows-msvc'), **over):
+    """A throw-away shipped module: `body` in <td>/shipped with its manifest, and version.json of the suite, all agreeing with the system `row`
+    (fields of the manifest replaced by `over`; '_table' and '_version' replace the two keys of version.json). Returns the manifest."""
+    import hashlib
+    import json
+    from pathlib import Path
+    folder = Path(td) / 'shipped'
+    folder.mkdir(exist_ok=True)
+    (folder / rust_core.FILE).write_bytes(body)
+    sha = hashlib.sha256(body).hexdigest()
+    man = dict(source='package', provenance='ferme', sha256=sha, sources_sha256='5' * 64, sources_fnv1a64='578382748657cfa7',
+               commit='e3d7f626cd628e626f63c72a6e04bc92de5ec4e6', target=row[1], rustc='rustc 1.92.0', cargo='cargo 1.92.0', date='2026-12-25T18:37:33Z')
+    table = over.pop('_table', {row[0]: sha})
+    version = over.pop('_version', '6.0.0-alpha.9-ge3d7f626cd')
+    man.update(over)
+    (folder / rust_core.MANIFEST).write_text(json.dumps({k: v for k, v in man.items() if v is not None}), encoding='utf-8')
+    doc = {'version': version, 'date': '2026-12-29'}
+    if table is not None:
+        doc['route_core'] = table
+    (Path(td) / 'version.json').write_text(json.dumps(doc), encoding='utf-8')
+    rust_core.SHIPPED, rust_core.VERSION = folder, Path(td) / 'version.json'
+    return man
+
+
+@case('K3351', 'Route engine, the closed table of systems of a shipped module (rust_core.SYSTEMS, the ergonomist and Sécurisation, 25 Dec 2026): the running '
+      'system (sys.platform and the processor) gives the name of the key of version.json[route_core] and the target the manifest must carry; Windows '
+      'x86_64, Linux x86_64 and macOS (both processors, one universal file) only — Windows ARM, Linux aarch64, any other system: no shipped module, '
+      'Python serves; the names are those publish_dist writes',
+      'K', static=True, tags=('route-core',),
+      rule='Sécurisation (25 Dec 2026): « une table fermée nom → target ; tout autre, Windows ARM et Linux aarch64 compris = pas de module, moteur Python »; '
+           'the ergonomist: one vocabulary on the publication side (version.json, the names of the files of the gesture)')
+def k3351(c):
+    engine, rust_core = _engine()
+    seen = {(p, m): rust_core.system(p, m) for p, m in (('win32', 'AMD64'), ('win32', 'x86_64'), ('linux', 'x86_64'), ('darwin', 'arm64'), ('darwin', 'x86_64'),
+                                                        ('win32', 'ARM64'), ('linux', 'aarch64'), ('freebsd', 'amd64'), ('linux', ''), ('cygwin', 'x86_64'))}
+    win, nix, mac = ('windows-x86_64', 'x86_64-pc-windows-msvc'), ('linux-x86_64', 'x86_64-unknown-linux-gnu'), ('macos-universal2', 'universal2-apple-darwin')
+    c.eq(seen, {('win32', 'AMD64'): win, ('win32', 'x86_64'): win, ('linux', 'x86_64'): nix, ('darwin', 'arm64'): mac, ('darwin', 'x86_64'): mac,
+                ('win32', 'ARM64'): None, ('linux', 'aarch64'): None, ('freebsd', 'amd64'): None, ('linux', ''): None, ('cygwin', 'x86_64'): None},
+         'the table: three systems, the processor of Windows read AMD64 → x86_64; ARM and any other system have no row', what='table')
+    c.eq((len(rust_core.SYSTEMS), sorted({v[0] for v in rust_core.SYSTEMS.values()})), (4, ['linux-x86_64', 'macos-universal2', 'windows-x86_64']),
+         'four rows, three names (macOS: one universal file for its two processors)', what='closed')
+    import importlib
+    pd = importlib.import_module('publish_dist')
+    c.eq([n for n in pd.ROUTE_SYSTEMS if n not in {v[0] for v in rust_core.SYSTEMS.values()}], [], 'every name publish_dist may write in version.json is a name of the table', what='one vocabulary')
+
+
+@case('K3352', 'Route engine, the manifest of a shipped module (rust_core.read_record, source « package »): exactly ten keys, all short strings, the '
+      'provenance « ferme », the two SHA-256 of 64, the FNV-1a of 16 and the commit of 40 lower-case hexadecimal digits; one key missing or added, '
+      'another provenance (« release » included), a wrong length, upper case, a local record read as a manifest, a manifest read as a local record: '
+      'refused, never an error',
+      'K', static=True, tags=('route-core',),
+      rule='the build farm and Sécurisation (25 Dec 2026): the manifest\'s exact form, ten keys; « release » refused (the key is not a guard: one value)')
+def k3352(c):
+    import json
+    import tempfile
+    from pathlib import Path
+    engine, rust_core = _engine()
+    good = dict(source='package', provenance='ferme', sha256='a' * 64, sources_sha256='b' * 64, sources_fnv1a64='578382748657cfa7', commit='c' * 40,
+                target='x86_64-pc-windows-msvc', rustc='rustc 1.92.0', cargo='cargo 1.92.0', date='2026-12-25T18:37:33Z')
+    cases = {'good': {}, 'key missing': {'cargo': None}, 'key added': {'extra': 'x'}, 'release': {'provenance': 'release'}, 'poste': {'provenance': 'poste'},
+             'fnv of 15': {'sources_fnv1a64': '578382748657cfa'}, 'commit of 39': {'commit': 'c' * 39}, 'upper case': {'sha256': 'A' * 64},
+             'local source': {'source': 'local'}, 'a number': {'date': 20261225}, 'too long': {'rustc': 'r' * 201}}
+    out = {}
+    with tempfile.TemporaryDirectory() as td:
+        for name, over in cases.items():
+            rec = {k: v for k, v in {**good, **over}.items() if v is not None}
+            path = Path(td) / f'{len(out)}.json'
+            path.write_text(json.dumps(rec), encoding='utf-8')
+            out[name] = rust_core.read_record(path, source='package') is not None
+        big = Path(td) / 'big.json'
+        big.write_text(json.dumps({**good, 'rustc': 'r' * 200}) + ' ' * 4096, encoding='utf-8')
+        out['over 4 KiB'] = rust_core.read_record(big, source='package') is not None
+        local = Path(td) / 'local.json'
+        local.write_text(json.dumps(dict(source='local', provenance='poste', sha256='a' * 64, sources_sha256='b' * 64, rustc='r', cargo='c', date='d')), encoding='utf-8')
+        out['a local record read as a manifest'] = rust_core.read_record(local, source='package') is not None
+        man = Path(td) / '0.json'
+        out['a manifest read as a local record'] = rust_core.read_record(man, source='local') is not None
+        out['folder'] = rust_core.read_record(Path(td), source='package') is not None
+    c.eq(out, {'good': True, **{k: False for k in out if k != 'good'}}, 'only the exact form of the farm is read', what='form')
+    c.eq(rust_core.PACKAGE_KEYS, rust_core.RECORD_KEYS + ('sources_fnv1a64', 'commit', 'target'), 'the ten keys: the seven of the local record and three', what='keys')
+
+
+@case('K3353', 'Route engine, version.json of the suite for a shipped module (rust_core.version_commit_and_table): the commit is the hexadecimal part '
+      'after « -g » (at least 7 digits, not always 10), the table route_core is { system name: sha256 } or absent; a malformed or missing file, a '
+      'table of another shape: (None, None); read bounded, never an error',
+      'K', static=True, tags=('route-core',),
+      rule='BUGS (25 Dec 2026): version.json of the archive is {"version": "<v>-g<short sha>", "date": …}, plus route_core when publish_dist is given --route-core')
+def k3353(c):
+    import json
+    import tempfile
+    from pathlib import Path
+    engine, rust_core = _engine()
+    docs = {'ten': {'version': '6.0.0-alpha.9-ge3d7f626cd', 'date': 'd'},
+            'twelve, a table': {'version': '6.0.0-ge3d7f626cd62', 'date': 'd', 'route_core': {'windows-x86_64': 'a' * 64}},
+            'six only': {'version': '6.0.0-ge3d7f6'}, 'no -g': {'version': '6.0.0-alpha.9'}, 'upper case': {'version': '6.0.0-gE3D7F626CD'},
+            'table a list': {'version': '6.0.0-ge3d7f626cd', 'route_core': ['a']}, 'table of numbers': {'version': '6.0.0-ge3d7f626cd', 'route_core': {'w': 1}},
+            'version a number': {'version': 6}, 'a list': ['6.0.0-ge3d7f626cd']}
+    out = {}
+    with tempfile.TemporaryDirectory() as td:
+        for i, (name, doc) in enumerate(docs.items()):
+            path = Path(td) / f'{i}.json'
+            path.write_text(json.dumps(doc), encoding='utf-8')
+            out[name] = rust_core.version_commit_and_table(path)
+        (Path(td) / 'big.json').write_text(json.dumps(docs['ten']) + ' ' * 4096, encoding='utf-8')
+        (Path(td) / 'bad.json').write_bytes(b'{"version": ')
+        out['over 4 KiB'] = rust_core.version_commit_and_table(Path(td) / 'big.json')
+        out['broken'] = rust_core.version_commit_and_table(Path(td) / 'bad.json')
+        out['missing'] = rust_core.version_commit_and_table(Path(td) / 'none.json')
+    c.eq(out, {'ten': ('e3d7f626cd', None), 'twelve, a table': ('e3d7f626cd62', {'windows-x86_64': 'a' * 64}), 'six only': (None, None),
+               'no -g': (None, None), 'upper case': (None, None), 'table a list': (None, None), 'table of numbers': (None, None), 'version a number': (None, None),
+               'a list': (None, None), 'over 4 KiB': (None, None), 'broken': (None, None), 'missing': (None, None)},
+         'the commit after « -g », 7 to 40 lower-case digits; the table only of strings; anything else read as nothing', what='forms')
+
+
+@case('K3354', 'Route engine, a shipped module is judged before it is read (rust_core.package_expected): no manifest in the folder of state_roots: None '
+      '(a module of this workstation, the local record); a manifest that agrees with the running system (its target), with version.json of the suite '
+      '(its commit, and the sha256 of version.json[route_core] for this system): the manifest; anything else: {} (« shipped »), one line in the journal '
+      'that never says to recompile; no source file is read',
+      'K', static=True, tags=('route-core',),
+      rule='Sécurisation (25 Dec 2026): « module = manifeste = version.json » and the closed table; BUGS: the module of a system absent from version.json is '
+           'not shipped; the ergonomist (25 Dec): « recompiler » has no sense for a shipped module')
+def k3354(c):
+    import tempfile
+    engine, rust_core = _engine()
+    body = b'the bytes of a shipped module'
+    out, lines = {}, []
+    with tempfile.TemporaryDirectory() as td:
+        saved = _integrity(rust_core, td, SHIPPED=None, VERSION=None, system=rust_core.system, _texts=rust_core._texts)
+        try:
+            rust_core._journal = lines.append
+            rust_core._texts = lambda: (_ for _ in ()).throw(AssertionError('a source file was read'))
+            rust_core.system = lambda *a: ('windows-x86_64', 'x86_64-pc-windows-msvc')
+            from pathlib import Path
+            rust_core.SHIPPED = Path(td) / 'shipped'
+            out['no manifest'] = rust_core.package_expected()
+            man = _shipped(rust_core, td, body)
+            got = rust_core.package_expected()
+            out['agrees'] = got == man
+            variants = {'another target': dict(target='x86_64-unknown-linux-gnu'), 'another commit': dict(commit='f' * 40),
+                        'version.json without the key': dict(_table=None), 'another system in the table': dict(_table={'linux-x86_64': 'a' * 64}),
+                        'the table says other bytes': dict(_table={'windows-x86_64': 'a' * 64}), 'version.json without a commit': dict(_version='6.0.0'),
+                        'provenance release': dict(provenance='release'), 'the manifest says other bytes': dict(sha256='a' * 64)}
+            for name, over in variants.items():
+                _shipped(rust_core, td, body, **over)
+                out[name] = rust_core.package_expected()
+            _shipped(rust_core, td, body)
+            rust_core.system = lambda *a: None
+            out['a system off the table'] = rust_core.package_expected()
+        finally:
+            _restore(rust_core, saved)
+    c.eq(out, {'no manifest': None, 'agrees': True, **{k: {} for k in out if k not in ('no manifest', 'agrees')}},
+         'None without a manifest, the manifest when all agree, {} otherwise', what='judged')
+    c.eq((len(lines), [l for l in lines if 'recompil' in l or 'compiler_coeur' in l]), (len(out) - 2, []),
+         'one line in the journal per refusal, never « recompiler »', what='journal')
+
+
+@case('K3355', 'Route engine, the first load of a shipped module (rust_core._first_load): the module of the folder of state_roots, its bytes those of the '
+      'manifest, the sources fingerprint of the manifest given to the bounded child and compared again here (no source file of the suite read: the '
+      'archive carries none); the local record never read; refused: « shipped », source « package »; present() and status().built see it',
+      'K', static=True, tags=('route-core',),
+      rule='Sécurisation (25 Dec 2026): « module = manifeste = version.json, comparés sur les octets réellement chargés par le sous-processus » ; « tout '
+           'échec = moteur Python » ; the two paths never cross')
+def k3355(c):
+    import tempfile
+    from pathlib import Path
+    engine, rust_core = _engine()
+    fnv = '578382748657cfa7'
+    body = f'SOURCES = "{fnv}"\n'.encode()
+    out, tried, lines = {}, [], []
+    with tempfile.TemporaryDirectory() as td:
+        saved = _integrity(rust_core, td, SHIPPED=None, VERSION=None, system=rust_core.system, _texts=rust_core._texts, trial=rust_core.trial, load=rust_core.load)
+        try:
+            rust_core.system = lambda *a: ('windows-x86_64', 'x86_64-pc-windows-msvc')
+            rust_core._texts = lambda: (_ for _ in ()).throw(AssertionError('a source file was read'))
+            real_trial = saved['trial']
+
+            def trial(path, expected, sources=None):      # the bounded child stands in: the copy is made, the child's own check is K3356
+                tried.append((Path(path).parent.name, expected, sources))
+                import hashlib
+                import tempfile as tf
+                data = rust_core.module_bytes(path)
+                if data is None or hashlib.sha256(data).hexdigest() != expected:
+                    return None, ('hash', 'other bytes')
+                folder = tf.mkdtemp(prefix=rust_core.PREFIX)
+                copy = Path(folder) / rust_core.FILE
+                copy.write_bytes(data)
+                return str(copy), None
+            rust_core.trial = trial
+            rust_core.load = lambda copy: _source_module(copy)
+            rust_core.SHIPPED = Path(td) / 'shipped'
+            out['nothing'] = (rust_core.present(), _first(rust_core, lines))
+            _shipped(rust_core, td, body, sources_fnv1a64=fnv)
+            out['agrees'] = (rust_core.present(), _first(rust_core, lines)[1:], rust_core._state['provenance'], rust_core.status()['built'])
+            _shipped(rust_core, td, body, sources_fnv1a64='0' * 16)
+            out['the module carries other sources'] = _first(rust_core, lines)
+            _shipped(rust_core, td, body, sources_fnv1a64=fnv)
+            (Path(td) / 'shipped' / rust_core.FILE).write_bytes(body + b'#')
+            out['other bytes'] = _first(rust_core, lines)
+            _shipped(rust_core, td, body, sources_fnv1a64=fnv, target='x86_64-unknown-linux-gnu')
+            out['another target'] = _first(rust_core, lines)
+        finally:
+            _restore(rust_core, saved)
+            for p in Path(tempfile.gettempdir()).glob(rust_core.PREFIX + '*'):
+                if (p / rust_core.FILE).exists() and (p / rust_core.FILE).read_bytes().startswith(b'SOURCES = '):
+                    import shutil
+                    shutil.rmtree(p, ignore_errors=True)
+    c.eq(out['nothing'], (False, (None, 'absent', None)), 'no module and no manifest: absent', what='absent')
+    c.eq(out['agrees'], (True, (None, 'package'), 'ferme', True), 'a shipped module that agrees is loaded: no cause, source « package », provenance « ferme », built', what='loaded')
+    c.eq({k: out[k] for k in ('the module carries other sources', 'other bytes', 'another target')},
+         {'the module carries other sources': (None, 'shipped', 'package'), 'other bytes': (None, 'shipped', 'package'), 'another target': (None, 'shipped', 'package')},
+         'other sources, other bytes, another target: « shipped »', what='refused')
+    c.eq(sorted({(t[0], t[2]) for t in tried}), [('shipped', '0' * 16), ('shipped', fnv)],
+         'the module tried is the one of the shipped folder, with the fingerprint of the manifest', what='tried')
+    c.eq([l for l in lines if 'recompil' in l or 'compiler_coeur' in l], [], 'the journal never says to recompile a shipped module', what='journal')
+
+
+def _source_module(copy):
+    """A Python source loaded as the module (the stand-in of a compiled module in K3355)."""
+    import importlib.machinery
+    import importlib.util
+    loader = importlib.machinery.SourceFileLoader('route_core_native', str(copy))
+    spec = importlib.util.spec_from_file_location('route_core_native', str(copy), loader=loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+@case('K3356', 'Route engine, the bounded child of a shipped module (rust_core_child): it compares the module\'s SOURCES with the fingerprint the parent '
+      'gives it (third argument: the manifest\'s for a shipped module, whose archive carries no source file), and with the files\' only without it; '
+      'rust_core.trial gives it, the fingerprint of the files by default (the developers\' build, compiler_coeur, unchanged)',
+      'K', static=True, tags=('route-core',),
+      rule='the build farm (25 Dec 2026): the delivered archive does not carry tools/route_core/: the fingerprint of a shipped module comes from its manifest')
+def k3356(c):
+    import types
+    engine, rust_core = _engine()
+    import importlib
+    child = importlib.import_module('route_engine.rust_core_child')
+    mod = types.SimpleNamespace(SOURCES='578382748657cfa7')
+    files = rust_core.fingerprint()
+    out = {'given, the same': child.verdict(mod, '578382748657cfa7') != 'sources', 'given, another': child.verdict(mod, '0' * 16),
+           'not given': child.verdict(types.SimpleNamespace(SOURCES='0' * 16))}
+    c.eq(out, {'given, the same': True, 'given, another': 'sources', 'not given': 'sources'}, 'the fingerprint given wins; without it, the files\'', what='child')
+    seen = []
+    import pdf_guard
+    real = pdf_guard._run_child
+    try:
+        pdf_guard._run_child = lambda argv, *a, **k: (seen.append(argv('OUT')[2:]), {'verdict': 'sources'})[1]
+        import hashlib
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / 'm.bin'
+            p.write_bytes(b'x')
+            d = hashlib.sha256(b'x').hexdigest()
+            r1 = rust_core.trial(p, d)
+            r2 = rust_core.trial(p, d, 'abcdef0123456789')
+            r3 = rust_core.trial(p, d, 'not hex')
+    finally:
+        pdf_guard._run_child = real
+    c.eq((seen, r1[1][0], r2[1][0], r3), ([[files], ['abcdef0123456789']], 'sources', 'sources', (None, ('sources', 'empreinte des sources illisible (un fichier source manque)'))),
+         'trial gives the child the files\' fingerprint by default, the manifest\'s when given; a malformed one never reaches the child', what='trial')

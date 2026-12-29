@@ -17,14 +17,17 @@ Maintenir les deux : une règle de la recherche ou des routes de rechange chang�
 tools/route_core/src/core.rs, une règle du graphe de route libre changée dans fra.py l'est dans tools/route_core/src/fra.rs, dans le même commit (tools/route_engine/README.md, « Deux moteurs »).
 
 Le premier chargement (une fois par processus, dans active()) passe par une vérification d'intégrité, dans cet ordre :
-  · l'empreinte attendue : pour un module livré (que le lanceur connaît comme tel : le manifeste du paquet, lu par package_expected() seule), ce
-    manifeste ; pour tout autre module, compilé sur ce poste (compiler_coeur, une commodité de développement qui ne sert que CE poste, ou un cargo
-    lancé à la main), le relevé local `<dossier des données>/local/route_core/expected.json` (data_root, jamais `<suite>/data` composé ici), écrit
-    par compiler_coeur après une compilation réussie et un premier chargement accepté. Les deux chemins ne se croisent jamais : un module livré
-    n'est jamais jugé sur le relevé local, un module de ce poste jamais sur le manifeste. Un refus a sa cause selon la provenance : « hash » (un
-    module de ce poste non reconnu : relevé illisible ou autres octets), « unrecorded » (un module de ce poste sans relevé), « shipped » (un module
-    livré non reconnu) ;
-  · l'empreinte SHA-256 des sources (SOURCES), celle du relevé ;
+  · l'empreinte attendue : pour un module livré (le complément d'un système, posé par un geste dans Données dans le dossier de state_roots.route_core :
+    `<suite>/tools/route_core/shipped` pour la suite en archive, un dossier de l'utilisateur pour la suite installée), son manifeste
+    (manifest.json, lu par package_expected() seule) accordé à la table SYSTEMS (le système qui tourne) et à version.json de la suite (le commit de
+    la version, l'empreinte du module de ce système : la même confiance que l'archive) ; pour tout autre module, compilé sur ce poste (compiler_coeur,
+    une commodité de développement qui ne sert que CE poste, ou un cargo lancé à la main), le relevé local
+    `<dossier des données>/local/route_core/expected.json` (data_root, jamais `<suite>/data` composé ici), écrit par compiler_coeur après une
+    compilation réussie et un premier chargement accepté. Les deux chemins ne se croisent jamais : un module livré n'est jamais jugé sur le relevé
+    local, un module de ce poste jamais sur le manifeste. Un refus a sa cause selon la provenance : « hash » (un module de ce poste non reconnu :
+    relevé illisible ou autres octets), « unrecorded » (un module de ce poste sans relevé), « shipped » (un module livré non reconnu) ;
+  · l'empreinte des sources : pour un module de ce poste, le SHA-256 des SOURCES, celui du relevé ; pour un module livré, aucun fichier source n'est
+    lu (l'archive n'en porte pas) : l'empreinte FNV-1a du manifeste, que le module doit porter (son attribut SOURCES), dans l'enfant et ici ;
   · une COPIE du module dans un dossier temporaire créé pour lui seul (mkdtemp, puis 'xb') : les octets lus UNE fois sont hachés (SHA-256) et
     écrits tels quels, comparés AVANT tout chargement ; seule la copie est chargée, par son chemin absolu. Les dossiers de copie laissés par les
     démarrages d'avant (Windows garde une copie chargée jusqu'à la fin du processus : atexit ne peut pas l'effacer) sont balayés au premier
@@ -45,6 +48,7 @@ import importlib.machinery
 import importlib.util
 import math
 import os
+import platform
 import re
 import shutil
 import stat
@@ -73,7 +77,20 @@ DATA = None      # le dossier des données, quand le lanceur en donne un autre q
 MODULE_MAX = 32 * 1024 ** 2      # le module lu au plus 32 Mio (le module compilé en fait moins de 1) : au-delà, refusé sans être lu
 RECORD_MAX = 4096      # le relevé local lu au plus 4 Kio : une entrée non fiable
 RECORD_KEYS = ('source', 'provenance', 'sha256', 'sources_sha256', 'rustc', 'cargo', 'date')      # le relevé local : ces clés, toutes des chaînes, ni plus ni moins
+PACKAGE_KEYS = RECORD_KEYS + ('sources_fnv1a64', 'commit', 'target')      # le manifeste d'un module livré (la Ferme, 25/12) : ces dix clés, ni plus ni moins
 HEX64 = re.compile(r'[0-9a-f]{64}')
+HEX16 = re.compile(r'[0-9a-f]{16}')
+HEX40 = re.compile(r'[0-9a-f]{40}')
+SYSTEMS = {      # la table fermée (l'ergonome et Sécurisation, 25/12) : (sys.platform, processeur) → (nom de système : la clé de version.json[route_core] et le nom
+    ('win32', 'x86_64'): ('windows-x86_64', 'x86_64-pc-windows-msvc'),      # du complément ; le « target » du manifeste). Tout autre poste, Windows ARM et
+    ('linux', 'x86_64'): ('linux-x86_64', 'x86_64-unknown-linux-gnu'),      # Linux aarch64 compris : pas de module livré, le moteur Python sert
+    ('darwin', 'x86_64'): ('macos-universal2', 'universal2-apple-darwin'),      # macOS : un seul fichier pour les deux processeurs (lipo)
+    ('darwin', 'arm64'): ('macos-universal2', 'universal2-apple-darwin'),
+}
+PROVENANCE = 'ferme'      # la seule provenance d'un module livré (Sécurisation, 25/12 : la clé n'est pas une garde, une seule valeur)
+MANIFEST = 'manifest.json'      # le manifeste, à côté du module livré
+SHIPPED = None      # le dossier du module livré, quand un cas en donne un ; sinon state_roots.route_core(SUITE)
+VERSION = None      # version.json de la suite, quand un cas en donne un ; sinon <suite>/version.json (l'archive le porte, un dépôt non)
 CHILD = Path(__file__).resolve().with_name('rust_core_child.py')      # le premier chargement, dans un sous-processus borné
 CHILD_TIMEOUT = 60      # secondes : l'enfant démarre Python, charge la copie, fait un petit calcul en Python et en Rust
 CHILD_MEMORY = 1024 ** 3
@@ -140,10 +157,76 @@ def local_record():
     return Path(DATA or data_root.default(str(SUITE))) / 'local' / 'route_core' / 'expected.json'
 
 
+def system(sys_platform=None, machine=None):
+    """La ligne de SYSTEMS du poste qui tourne, (nom de système, triplet du manifeste), ou None (pas de module livré pour ce poste). Le processeur est
+    celui de platform.machine(), « AMD64 » de Windows lu « x86_64 » ; un Python 32 bits n'a pas de ligne."""
+    sys_platform = sys.platform if sys_platform is None else sys_platform
+    machine = (platform.machine() if machine is None else machine or '').lower()
+    if sys.maxsize <= 2 ** 32:
+        return None
+    return SYSTEMS.get((sys_platform, 'x86_64' if machine == 'amd64' else machine))
+
+
+def shipped_folder():
+    """Le dossier du module livré : SHIPPED (un cas), sinon state_roots.route_core de la suite (archive : `<suite>/tools/route_core/shipped` ; suite
+    installée : le dossier de l'utilisateur). Un repère d'installation illisible (StateRefused) : None, aucun module livré (le lanceur s'est déjà
+    arrêté sur ce repère, state_roots.gate : jamais de repli sur le dossier de la suite)."""
+    if SHIPPED is not None:
+        return Path(SHIPPED)
+    import state_roots      # tools/ : la seule fonction qui dit où vivent les états (SOG-0978)
+    try:
+        return Path(state_roots.route_core(str(SUITE)))
+    except state_roots.StateRefused:
+        return None
+
+
+def version_commit_and_table(path=None):
+    """De version.json de la suite (une entrée lue bornée, comme le relevé) : (le commit court de la version, la table route_core) ; (None, None) si
+    le fichier manque ou est mal formé. Le commit est la partie hexadécimale après « -g » de `version` (au moins 7 signes, pas forcément 10 :
+    --short=10 en donne plus quand le préfixe est ambigu) ; la table, { nom de système : sha256 }, ou None si la clé manque."""
+    import safe_json      # tools/ : la lecture stricte du relevé (read_record), la même ici
+    path = Path(VERSION) if path is None and VERSION is not None else (SUITE / 'version.json' if path is None else Path(path))
+    try:
+        f = open_regular(path, RECORD_MAX)
+        if f is None:
+            return None, None
+        with f:
+            raw = f.read(RECORD_MAX + 1)
+    except OSError:
+        return None, None
+    doc, why = safe_json.loads_strict(raw, RECORD_MAX)
+    if why or not isinstance(doc, dict) or not isinstance(doc.get('version'), str):
+        return None, None
+    m = re.fullmatch(r'.+-g([0-9a-f]{7,40})', doc['version'])
+    table = doc.get('route_core')
+    if table is not None and not (isinstance(table, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in table.items())):
+        return None, None
+    return (m.group(1) if m else None), table
+
+
 def package_expected():
-    """Ce que le manifeste du paquet dit du module livré (même forme que le relevé local, source 'package'), ou None. Le lecteur du manifeste viendra
-    avec le module livré (la ferme de compilation) : d'ici là, None, et un module sans relevé local n'est pas chargé (cause « hash »)."""
-    return None
+    """Le module livré, jugé AVANT d'être lu : None s'il n'y a pas de manifeste (le module, s'il y en a un, est de ce poste : le relevé local) ;
+    sinon le manifeste s'il est accordé à tout, ou {} (un module livré non reconnu : « shipped », le détail au journal). Accordé : bien formé
+    (read_record, source 'package', les dix clés de PACKAGE_KEYS), provenance PROVENANCE, son « target » celui de la ligne de SYSTEMS du poste qui
+    tourne, son commit celui de version.json de la suite, et son sha256 celui que version.json[route_core] donne pour ce système. Aucun fichier
+    source n'est lu (l'archive n'en porte pas). Jamais une erreur."""
+    folder = shipped_folder()
+    if folder is None or not os.path.lexists(folder / MANIFEST):
+        return None
+    row = system()
+    rec = read_record(folder / MANIFEST, source='package')
+    commit, table = version_commit_and_table()
+    why = ('le poste n’a pas de module livré (système hors de la table)' if row is None else
+           'manifeste illisible ou mal formé' if rec is None else
+           'manifeste d’un autre système' if rec['target'] != row[1] else
+           'version de la suite sans commit lisible (version.json)' if commit is None else
+           'manifeste d’une autre version de la suite' if not rec['commit'].startswith(commit) else
+           'version de la suite sans empreinte du module de ce système (version.json)' if not table or row[0] not in table else
+           'manifeste et version de la suite en désaccord sur l’empreinte du module' if table[row[0]] != rec['sha256'] else None)
+    if why:
+        _journal('module livré écarté, calcul en Python (' + why + ')')
+        return {}
+    return rec
 
 
 def regular(path, limit):
@@ -182,8 +265,11 @@ def open_regular(path, limit):
 
 
 def read_record(path, source='local'):
-    """Le relevé `path` (une entrée non fiable) : le dictionnaire des clés RECORD_KEYS s'il est lisible et bien formé (source attendue, empreintes de
-    64 chiffres hexadécimaux, des chaînes courtes, provenance « poste » pour un module de ce poste), None sinon. Jamais une erreur."""
+    """Le relevé `path` (une entrée non fiable) : le dictionnaire des clés RECORD_KEYS (source 'local') ou PACKAGE_KEYS (source 'package', le
+    manifeste d'un module livré) s'il est lisible et bien formé (source attendue, empreintes de 64 chiffres hexadécimaux, des chaînes courtes,
+    provenance « poste » pour un module de ce poste, PROVENANCE pour un module livré, avec son empreinte FNV-1a de 16 et son commit de 40 chiffres
+    hexadécimaux), None sinon. Jamais une erreur."""
+    keys = PACKAGE_KEYS if source == 'package' else RECORD_KEYS
     import safe_json      # tools/ : l'UNE lecture stricte d'un JSON non fiable (K469) : trop gros, mal formé, clé répétée, trop profond : refusé
     try:
         f = open_regular(path, RECORD_MAX)
@@ -194,13 +280,15 @@ def read_record(path, source='local'):
     except OSError:
         return None
     rec, why = safe_json.loads_strict(raw, RECORD_MAX)
-    if why or not isinstance(rec, dict) or sorted(rec) != sorted(RECORD_KEYS):
+    if why or not isinstance(rec, dict) or sorted(rec) != sorted(keys):
         return None
-    if not all(isinstance(rec[k], str) and 0 < len(rec[k]) <= 200 for k in RECORD_KEYS):
+    if not all(isinstance(rec[k], str) and 0 < len(rec[k]) <= 200 for k in keys):
         return None
     if rec['source'] != source or not (HEX64.fullmatch(rec['sha256']) and HEX64.fullmatch(rec['sources_sha256'])):
         return None
     if source == 'local' and rec['provenance'] != 'poste':
+        return None
+    if source == 'package' and not (rec['provenance'] == PROVENANCE and HEX16.fullmatch(rec['sources_fnv1a64']) and HEX40.fullmatch(rec['commit'])):
         return None
     return rec
 
@@ -244,10 +332,15 @@ def _sweep():
             pass
 
 
-def trial(path, expected):
+def trial(path, expected, sources=None):
     """La copie du module `path` et son premier chargement dans un sous-processus : (chemin absolu de la copie, None) si ses octets ont l'empreinte
-    SHA-256 `expected` et que l'enfant l'a chargée et a rendu les réponses de Python, sinon (None, (cause, détail)). La copie est faite dans un dossier
-    créé pour elle seule ; ses octets sont ceux qui ont été hachés. Le dossier reste tant que le processus vit (la copie y est chargée)."""
+    SHA-256 `expected`, que l'enfant l'a chargée, qu'elle porte l'empreinte des sources `sources` (celle du manifeste pour un module livré ; par
+    défaut fingerprint(), celle des fichiers de ce poste) et qu'elle a rendu les réponses de Python ; sinon (None, (cause, détail)). La copie est
+    faite dans un dossier créé pour elle seule ; ses octets sont ceux qui ont été hachés. Le dossier reste tant que le processus vit (la copie y est
+    chargée)."""
+    sources = fingerprint() if sources is None else sources
+    if not (isinstance(sources, str) and HEX16.fullmatch(sources)):
+        return None, ('sources', 'empreinte des sources illisible (un fichier source manque)')
     data = module_bytes(path)
     if data is None:
         return None, ('hash', 'le module n’est pas un fichier ordinaire, ou dépasse la taille admise')
@@ -259,7 +352,7 @@ def trial(path, expected):
     try:      # la copie écrite puis essayée : un échec de l'une ou de l'autre efface le dossier
         with open(copy, 'xb') as f:
             f.write(data)
-        res = pdf_guard._run_child(lambda out: [copy, out], CHILD_TIMEOUT, CHILD_MEMORY, child=str(CHILD))
+        res = pdf_guard._run_child(lambda out: [copy, out, sources], CHILD_TIMEOUT, CHILD_MEMORY, child=str(CHILD))
     except pdf_guard.PdfError as x:      # arrêt, abandon, délai, réponse illisible : le sous-processus seul s'est arrêté
         _forget(folder)
         return None, ('error', f'premier chargement refusé ({x.reason})')
@@ -288,26 +381,30 @@ def _first_load():
     _sweep()      # les dossiers de copie des démarrages d'avant (Windows les garde tant que leur copie est chargée)
     expected = package_expected()
     if expected is not None:
-        source = 'package'      # un module que le lanceur connaît comme livré : son manifeste seul, jamais le relevé local
+        source, path = 'package', shipped_folder() / FILE      # un module livré : son manifeste seul, jamais le relevé local ni un fichier source
+        sources = expected.get('sources_fnv1a64') if expected else None
+        remedy = ''      # le remède d'un module livré n'est pas de ce poste (réinstaller la suite) : le journal ne dit jamais « recompiler »
     else:
-        source = 'local'      # sans manifeste, le module est de ce poste (compiler_coeur, ou un cargo lancé à la main) : son relevé seul
+        source, path = 'local', CHEMIN      # sans manifeste, le module est de ce poste (compiler_coeur, ou un cargo lancé à la main) : son relevé seul
+        remedy = ' : le recompiler (tools/route_core/compiler_coeur)'
         record = local_record()
         if not os.path.lexists(record):
             _state.update(source=source, provenance=None)
             _drop('unrecorded', 'module compilé sans relevé de ce poste : l’enregistrer (tools/route_core/compiler_coeur)')
             return None
         expected = read_record(record)
+        sources = fingerprint()
     _state.update(source=source, provenance=expected['provenance'] if expected else None)
 
     def refuse(cause, detail):      # un module livré non reconnu a sa cause, « shipped » (le remède n'est pas de ce poste : réinstaller la suite)
         _drop('shipped' if source == 'package' and cause in ('hash', 'sources') else cause, detail)
-    if expected is None:
-        refuse('hash', 'relevé de ce poste illisible ou mal formé : le recompiler (tools/route_core/compiler_coeur)')
+    if not expected or (source == 'package' and not sources):      # un relevé illisible, un manifeste qui n'est pas accordé à la suite (package_expected l'a dit au journal)
+        refuse('hash', ('relevé de ce poste illisible ou mal formé' + remedy) if source == 'local' else 'manifeste du module livré non reconnu')
         return None
-    if expected['sources_sha256'] != sources_digest():
-        refuse('sources', 'module construit depuis d’autres sources : le recompiler (tools/route_core/compiler_coeur)')
+    if source == 'local' and expected['sources_sha256'] != sources_digest():
+        refuse('sources', 'module construit depuis d’autres sources' + remedy)
         return None
-    copy, refused = trial(CHEMIN, expected['sha256'])
+    copy, refused = trial(path, expected['sha256'], sources) if source == 'package' else trial(path, expected['sha256'])
     if refused:
         refuse(*refused)
         return None
@@ -324,8 +421,8 @@ def _first_load():
             raise
         refuse('error', f'module illisible : {type(x).__name__}')
         return None
-    if getattr(module, 'SOURCES', None) != fingerprint():
-        refuse('sources', 'module construit depuis d’autres sources : le recompiler (tools/route_core/compiler_coeur)')
+    if getattr(module, 'SOURCES', None) != sources:
+        refuse('sources', 'module construit depuis d’autres sources' + remedy)
         return None
     return module
 
@@ -355,6 +452,17 @@ def python_chosen():
         return False
 
 
+def present():
+    """Vrai si un module est posé : compilé sur ce poste (CHEMIN), ou livré (son manifeste ou son fichier dans shipped_folder()). Jamais une erreur."""
+    try:
+        if os.path.lexists(CHEMIN):
+            return True
+        folder = shipped_folder()
+        return folder is not None and (os.path.lexists(folder / MANIFEST) or os.path.lexists(folder / FILE))
+    except OSError:
+        return False
+
+
 def active():
     """LA bascule : le module si les deux moteurs peuvent servir, sinon None (le moteur Python fait tout). Cherché une fois par processus. Pendant le
     premier chargement (jusqu'à CHILD_TIMEOUT secondes d'enfant), un autre fil n'attend pas : None tout de suite, Python sert cet appel, sans cause ni
@@ -367,7 +475,7 @@ def active():
     try:
         if _state['module'] is False:
             _state['module'] = None
-            if not os.path.lexists(CHEMIN):
+            if not present():
                 _state['cause'] = 'absent'      # le cas ordinaire, sans heure ni ligne au journal
             elif python_chosen():
                 _state['cause'] = 'chosen'      # un module compilé que ce poste n'utilise pas : jamais chargé, pas de ligne au journal (ce n'est pas un repli)
@@ -386,7 +494,7 @@ def active():
 def status():
     """Le diagnostic (GET /__setup/workstation, champ routeEngine) : { engine : 'rust' ou 'python', le moteur du dernier calcul de routes de rechange ('python' avant le
     premier) ; ready : le module sert (cherché une fois, par active()) ; cause : un code de CAUSES (le dernier repli, ou pourquoi le module ne sert
-    pas) ou None ; when : l'heure de ce repli (époque en ms) ou None ; built : le module est compilé à sa place (jamais son chemin : il porte
+    pas) ou None ; when : l'heure de ce repli (époque en ms) ou None ; built : un module est posé, compilé ici ou livré (present() ; jamais son chemin : il porte
     le nom du compte et la place de la suite, et la réponse peut atteindre un appareil appairé) ; source : 'local' (compilé sur ce poste), 'package' (livré) ou None (pas essayé) ; provenance : celle du relevé lu
     ('poste'), ou None }. Pendant le premier chargement d'un autre fil, il n'attend pas : l'état tel qu'il est (ready faux)."""
     try:      # la ligne du diagnostic ne casse jamais le reste de la réponse de /__setup/workstation (Sécurisation)
@@ -397,7 +505,7 @@ def status():
         finally:
             if held:
                 _lock.release()
-        return dict(engine=s['engine'], ready=ready, cause=s['cause'], when=s['when'], built=CHEMIN.is_file(),
+        return dict(engine=s['engine'], ready=ready, cause=s['cause'], when=s['when'], built=present(),
                     source=s['source'], provenance=s['provenance'])
     except Exception:
         return dict(engine=_state.get('engine', 'python'), ready=False, cause='error', when=None, built=False, source=None, provenance=None)
