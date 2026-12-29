@@ -327,7 +327,7 @@ export function noteOnce(k, text, kind = 'warn', o = undefined) {
 }
 /** Base absente, dite hors des notes de la feuille : là où elles ne sont PAS affichées (un téléphone, feuille à sa position normale ou réduite), une note flottante
  *  dit ce que dit le bloc des notes (baseBox : la réponse de baseAbsent({ home }), le terrain habituel compris, K3007) : sa phrase et son geste, jamais
- *  « Indiquer mon terrain habituel » quand le terrain est donné ; « en construction… » sans geste tant qu'un travail tourne (K3010). Elle reste jusqu'au geste ou à la
+ *  « Indiquer mon terrain habituel » quand le terrain est donné ; rien tant qu'une construction tourne : la ligne des travaux du cadre la dit (K3304, K3010). Elle reste jusqu'au geste ou à la
  *  croix, n'est redite que si le bloc dit autre chose (S.baseSaid : un retour sur la Carte la redit, D5b) et se retire seule quand les notes sont affichées, quand la
  *  base est prête ou devant la note à action d'un autre (N271). Sans vol, le bloc est la ligne 2 de la carte de l'état vide, toujours en vue : jamais de note
  *  flottante (l'ergonome, 24 déc. 2026). */
@@ -344,7 +344,9 @@ function blockSays() {
     label: ab.action ? tt(ab.action.label) : '',
     run: () => ab.action.newTab ? window.open(tt(ab.action.href), '_blank', 'noopener') : location.hash = tt(ab.action.href)
   } : null;
-  if (!st || st.dataset.state === 'done') return null;
+  // une construction qui court (ou qui se tait, « stuck ») : la note se retire, la ligne des travaux du cadre la dit — sur un téléphone elle cède à tout
+  // avertissement, la note la cachait (l'ergonome, 29 déc. 2026 : « pendant la construction c'est la ligne des travaux qui parle, pas cette note »)
+  if (!st || ['done', 'building', 'stuck'].includes(st.dataset.state)) return null;
   const btn = S.baseEl.querySelector('[data-update]');
   return {
     text: st.textContent.trim(),
