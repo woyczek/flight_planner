@@ -40187,6 +40187,8 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
   m = mk({}); out.jnAddFirst = (await m.db.reference.add('LFXC')).state; { const r = await need(m, ['LFXD']); out.jnAddTake = [r.started.length, r.skipped.length, m.view().length]; }
   m = mk({}); await need(m, [{ zone: 'fr', layer: 'airways' }, { zone: 'fr', layer: 'spaces' }]); out.jnSlicesAdd = [(await m.db.reference.add('LFXC')).state, m.view().length, m.more().map(x => x[0] ? x[0].join('+') : null)];
   m = mk({}); await m.db.reference.add('LFXC'); { const r = await need(m, [{ zone: 'fr', layer: 'airways' }]); out.jnAddSlices = [r.started.length, r.skipped.length, m.view().length]; }
+  m = mk({}); await need(m, ['LFXC']); out.jnNoTry = []; for (let i = 0; i < 4; i++) out.jnNoTry.push((await m.db.reference.add('LFXC')).state); out.jnNoTry.push(m.view().length); fin(m, 0, ok); await tick(60); out.jnNoOk = [(await m.db.reference.add('LFXC')).state, m.view().length];
+  m = mk({}); out.jnCycles = []; for (const [i, c] of ['LFXC', 'LFXD', 'LFXE'].entries()) { await need(m, [c]); out.jnCycles.push((await m.db.reference.add('LFXC')).state); fin(m, i, bad); await tick(60); } out.jnCycles.push((await m.db.reference.add('LFXC')).state);
   m = mk({}); await need(m, ['LFXC']); fin(m, 0, ok); await tick(60); out.jnEnded = [(await m.db.reference.add('LFXC')).state, m.view().length];
   m = mk({}); await need(m, ['LFXC']); out.jnOther = [(await m.db.reference.add('EBXA')).state, m.view().length];
   console.log(JSON.stringify(out)); process.exit(0);
@@ -40244,6 +40246,8 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     c.eq(o.get('faultsLay'), [{'zone': 'fr', 'layer': 'spaces', 'why': 'failed', 'code': 'invalid'}, {'zone': 'fr', 'layer': 'airways', 'why': 'failed', 'code': 'invalid'}], 'by layer, each skipped layer carries the same `code`', what='fault layers')
     c.eq((o.get('jnTakeAdd'), o.get('jnAddFirst'), o.get('jnAddTake')), (['started', 1], 'started', [1, 0, 1]), 'a job of a country that COVERS the request runs (the whole country): the other path joins it, no second call, in both directions (`take` then `add`, `add` then `take`)', what='joined')
     c.eq((o.get('jnSlicesAdd'), o.get('jnAddSlices')), (['started', 2, ['spaces+airways', None]], [1, 0, 1]), 'a job of a few SLICES does not cover the whole country: `add` asks it as before (two calls); a whole-country job covers the slices a flight asks next (one call)', what='slices')
+    c.eq((o.get('jnNoTry'), o.get('jnNoOk')), (['started'] * 4 + [1], ['started', 2]), 'a request JOINED to the running job of its country writes nothing in the bound of `add`: it is not a try (four joined requests, then the bound still allows a real one) and its success is not recorded (after the end of the job, the next `add` asks for real)', what='bound untouched')
+    c.eq(o.get('jnCycles'), ['started'] * 4, 'three jobs of the country each joined by an `add`, then a fourth `add`: the joined requests were no tries, so the fourth asks for real (no `auto-limit`)', what='joined no try')
     c.eq((o.get('jnEnded'), o.get('jnOther')), (['started', 2], ['started', 2]), 'a job that ENDED is not joined (the next request starts for real); another country is not joined', what='not joined')
 
 

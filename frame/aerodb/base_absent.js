@@ -991,11 +991,13 @@
         state: 'auto-limit'
       }; // (4) trois essais réels dans la minute
       z.flight = launch(api, launcher, reader, h.zone).then(r => {
-        if (r.state === 'started' || r.state === 'error') z.tries.push(Date
-          .now()); // un essai RÉEL : une demande partie ; (3) un échec ne ferme rien
+        if ((r.state === 'started' || r.state === 'error') && !r.joined) z.tries.push(Date
+          .now()
+        ); // un essai RÉEL : une demande partie (pas une demande jointe à un travail en cours : aucun appel) ; (3) un échec ne ferme rien
         if (r.state === 'started') r.end.then(x => {
           z.flight = null;
-          if (x?.ok) z.okAt = Date.now();
+          if (x?.ok && !r.joined) z.okAt = Date
+            .now(); // une demande jointe n'a rien appelé : ni essai ni réussite inscrits ici (Sécurisation)
         });
         else z.flight = null;
         return {
