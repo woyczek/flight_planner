@@ -11306,3 +11306,50 @@ def k3235(c):
                 'nothing': 'nothing',
                 'routes': [(True, False, True, True)] * 2, 'lock': True},
          'the exit gesture retires the base from the unsent commits only (the files stay, byte for byte; a sheet that was not the base stays committed and goes), refuses without changing anything (stale list, merge, rebase, another synchronisation), a failure leaves the repository as before, and the guard then holds the files by its normal way', what='exit gesture')
+
+
+@case('K3236', 'Publication guard, the old state kept by the exit gesture is NEVER sent (the screen says « L\'ancien état est gardé sur ce poste, il n\'est jamais envoyé »): after the gesture and a successful sending, the remote repository has neither the reference refs/sog/avant-retrait-…, nor the old HEAD, nor any object that carries a byte of the retained files', 'K', static=True,
+      rule='the ergonomist (29 Dec 2026), A1d: proof, on a thrown repository, of what the screen promises',
+      tags=('launcher',))
+def k3236(c):
+    sys.path.insert(0, str(c.root / 'tools'))
+    import data_sync as DS
+    import sync_unsent as SU
+    tmp = tempfile.mkdtemp(prefix='sog-never-sent-')
+    seen = {}
+    try:
+        remote, a, b, w = _unsent_world(tmp, 1)
+        mark1, mark2 = 'LICENSED-BYTES-OLD-' + 'x' * 40, 'LICENSED-BYTES-NEW-' + 'y' * 40
+        w.record(['avinor'])
+        w.put(b, w.zf, [mark1])
+        w.put(b, 'disponibilites/BBB/w.json', {'mine': 1})
+        w.commit('build and a sheet', w.zf, 'disponibilites/BBB/w.json')
+        w.put(b, w.zf, [mark2])
+        w.commit('rebuilt', w.zf)
+        old_head = subprocess.run(['git', '-C', b, 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+        blobs = [subprocess.run(['git', '-C', b, 'rev-parse', f'{rev}:{w.zf}'], capture_output=True, text=True).stdout.strip() for rev in ('HEAD', 'HEAD~1')]
+        p = SU.plan(b)
+        x = SU.apply(b, p['fingerprint'], 'BBB')
+        r = DS.run(b, 'BBB', gesture=True)      # the sending: the guard holds the files, the rest goes
+        refs = subprocess.run(['git', '-C', b, 'for-each-ref', '--format=%(refname)'], capture_output=True, text=True).stdout.split()
+        has = lambda obj: subprocess.run(['git', '-C', remote, 'cat-file', '-e', obj], capture_output=True).returncode == 0
+        dump = subprocess.run(['git', '-C', remote, 'cat-file', '--batch-all-objects', '--batch'], capture_output=True).stdout
+        seen = {'gesture': (x.get('ok'), r.get('ok'), r.get('pushed')),
+                'kept here': (any(f.startswith('refs/sog/avant-retrait-') for f in refs), subprocess.run(['git', '-C', b, 'cat-file', '-e', old_head], capture_output=True).returncode == 0),
+                'refs there': [f for f in subprocess.run(['git', '-C', remote, 'for-each-ref', '--format=%(refname)'], capture_output=True, text=True).stdout.split()],
+                'old head there': has(old_head), 'blobs there': [has(x) for x in blobs],
+                'bytes there': [m.encode() in dump for m in (mark1, mark2)],
+                'the sheet went': has('main:disponibilites/BBB/w.json')}
+        # the scan has teeth: the same files, the tick covering the source and no gesture, go out with their bytes
+        import personal_use as PU
+        remote2, a2, b2, w2 = _unsent_world(tmp, 2)
+        w2.record(['avinor'])
+        w2.put(b2, w2.zf, [mark2])
+        w2.commit('rebuilt', w2.zf)
+        PU.write(b2, True, False, sources=['avinor'])
+        DS.run(b2, 'BBB', gesture=True)
+        seen['control'] = mark2.encode() in subprocess.run(['git', '-C', remote2, 'cat-file', '--batch-all-objects', '--batch'], capture_output=True).stdout
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    c.eq(seen, {'gesture': (True, True, True), 'kept here': (True, True), 'refs there': ['refs/heads/main'], 'old head there': False, 'blobs there': [False, False], 'bytes there': [False, False], 'the sheet went': True, 'control': True},
+         'the old state stays on this computer (the reference, the old HEAD) and the remote has no reference of ours but the branch, not the old HEAD, not the two blobs, not one byte of the retained files; what was not the base went', what='never sent')
