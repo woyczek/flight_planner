@@ -1948,7 +1948,7 @@
     });
     liveWatch(), window.FrameAtcWatch?.start(window.SogFrame); // le veilleur des contrôleurs en ligne (atc_watch.js, SOG-0381)
     sidePane.layout = (await own.get('device/layout.json'))?.panes || {};
-    renderMenu();
+    menu.renderMenu();
     configured = await chooseTransport();
     FD.configure({
       identity: {
@@ -2241,7 +2241,7 @@
       on = full && h.classList.contains('f-fixed');
     if (h.classList.contains('f-full') !== on) {
       h.classList.toggle('f-full', on);
-      closeTabPop();
+      menu.closeTabPop();
       window.dispatchEvent(new CustomEvent('frame-fullscreen', {
         detail: {
           on
@@ -2849,7 +2849,8 @@
     if (screens.over && DOCS.includes(screens.over.id)) return leaveOver();
     const shown = screens.over ? screens.over.id : parseHash().id,
       // le module affiché, ou celui que la barre suit pendant son montage (current n'est posé qu'après)
-      at = ['settings', 'device'].includes(shown) ? 'settings' : current?.id || (APP.modules.some(m => m.id === menuActive) ? menuActive :
+      at = ['settings', 'device'].includes(shown) ? 'settings' : current?.id || (APP.modules.some(m => m.id === menu.menuActive) ? menu
+        .menuActive :
         ''),
       a = at === current?.id && !screens.over ? helpAnchorOf(at) : '';
     location.hash = `#help${at ? `?m=${encodeURIComponent(at)}${a ? `&a=${encodeURIComponent(a)}` : ''}` : ''}`;
@@ -3393,10 +3394,6 @@
   const moduleLevel = {},
     moduleFixed = {}; // meta.fixed de chaque module (vue pleine hauteur sans défilement de page), relevé avec le niveau
   let levelsP = null; // relevé des niveaux en cours (readLevels)
-  let menuKey = '',
-    menuActive = '',
-    menuScreen = '',
-    menuView = ''; // la vue demandée par l'adresse (?view=…) : sépare deux entrées d'un même module (Missions, Registre)
   /** Le module affiché change de vue (Missions › Registre) : adresse et rail suivent (SOG-0338). */
   function setModuleView(id, name) {
     const v = typeof name === 'string' && /^[a-z]{1,16}$/.test(name) ? name : '',
@@ -3408,8 +3405,8 @@
     history.pushState(history.state, '', `#${id}${qs ? `?${qs}` : ''}`); // sans hashchange : le module reste monté ; le retour revient à la vue d'avant
     if (lastScreen?.id === id) lastScreen.hash = location
       .hash; // comme consumeQuery et les volets : l'écran du cadre ouvert par-dessus (Réglages) rend la vue d'ICI au Retour, le module n'est pas remonté
-    menuView = v;
-    renderMenu(id, menuScreen);
+    menu.menuView = v;
+    menu.renderMenu(id, menu.menuScreen);
     return true;
   }
   /** Modules du menu au niveau de l'appareil (meta.level ≤ niveau) ; un module au niveau encore inconnu est montré. */
@@ -3430,7 +3427,7 @@
         moduleLevel[m.id] = 1;
       }
     }));
-    renderMenu();
+    menu.renderMenu();
     paintFixed(current?.id || ''); // le module déjà affiché peut se révéler fixe maintenant
     paintName(); // ... ou avoir un titre
   }
@@ -3475,324 +3472,51 @@
     for (const app of Object.values(APPS))
       for (const m of app.modules || []) startWatcher(m, m.watch);
   }
-  /** Menu des verbes du niveau de l'appareil (redessiné seulement quand la liste change), entrée courante marquée ; la
-   *  barre d'onglets suit (screen : l'écran du cadre affiché, ou rien). */
-  function renderMenu(active = menuActive, screen = menuScreen) {
-    menuActive = active;
-    menuScreen = screen;
-    renderTabs(tabFor(active, screen));
-    const ul = $('fMenu'),
-      list = visibleModules(),
-      links = (APP.links || []).filter(l => (l.level ?? 1) <= level && (!l.launcher || (launcherHere && !launcherHere.lan))),
-      key = lang() + list.map(m => m.id).join(',') + '|' + links.map(l => l.id).join(',') + (level >= LEGACY.level ? '|legacy' : '');
-    if (key !== menuKey || !ul.children.length) {
-      menuKey = key;
-      // liens de l'application (écran du cadre « #… » ou page de la suite, dans le même onglet) après ses modules
-      ul.innerHTML = list.map(m => `<li><a href="#${esc(m.id)}${m.query ? `?${esc(m.query)}` : ''}" data-id="${esc(m.id)}" data-menu-view="${esc(new URLSearchParams(m.query || '').get('view') || '')}" data-landmark="${esc(m.id)}" title="${esc(t(m.label))}">${icon(m.icon)}<span class="f-nav-lab">${esc(t(m.label))}</span></a></li>`).join('') +
-        links.map(l => `<li><a href="${esc(l.href.startsWith('#') ? l.href : new URL(l.href, location.href).href)}" data-link="${esc(l.id)}"${l.module ? ` data-id="${esc(l.module)}" data-menu-view="${esc(l.view)}"` : ''} data-landmark="settings" title="${esc(t(l.label))}">${icon(l.icon)}<span class="f-nav-lab">${esc(t(l.label))}</span></a></li>`).join('') +
-        // les pages de la V2 : au niveau Complet, la dernière entrée, séparée par un filet, teinte atténuée (frame.css .f-legacy)
-        (level < LEGACY.level ? '' : `<li class="f-legacy"><a href="#legacy" data-link="legacy" data-landmark="settings" title="${esc(t(LEGACY.label))}">${icon('file')}<span class="f-nav-lab">${esc(t(LEGACY.label))}</span></a></li>`);
+  // frame/lib/frame_menu.js : le menu des verbes, la barre d'onglets et les listes sous un bouton ; ce que le cadre lui donne se lit ici
+  const menu = new FrameMenu({
+    $,
+    t,
+    T,
+    esc,
+    icon: name => icon(name), // déclarée plus bas
+    lang,
+    APP,
+    APPS,
+    LEGACY,
+    FD,
+    moduleLevel,
+    parseHash,
+    visibleModules,
+    selfNavigate,
+    airlineChoices,
+    coCode,
+    appIconHtml,
+    appLogoUrl,
+    markViaMenu: () => {
+      viaMenu = true; // un choix de module ou de vue, pas un passage : pas de « ← »
+    },
+    get current() {
+      return current;
+    },
+    get launcherHere() {
+      return launcherHere;
+    },
+    get level() {
+      return level;
+    },
+    get deviceLevel() {
+      return deviceLevel;
+    },
+    get airline() {
+      return airline;
+    },
+    get Icons() {
+      return Icons;
+    },
+    get KM() {
+      return KM;
     }
-    // une seule entrée marquée, comme dans la barre : le lien de l'écran du cadre ouvert (Administration, Aide), ou le module
-    const scr = shownScreen(active, screen) ? screenBase(screen) : '',
-      // un lien qui nomme une carte (« #settings?card=admin ») n'est marqué que sur cette carte : l'écran des Réglages ouvert par l'engrenage n'est pas « Administration » (SOG-0320)
-      curCard = new URLSearchParams(location.hash.split('?')[1] || '').get('card') || '',
-      cardOk = a => {
-        const want = new URLSearchParams((a.getAttribute('href') || '').split('?')[1] || '').get('card');
-        return !want || want === curCard;
-      };
-    for (const a of ul.querySelectorAll('a')) {
-      // deux entrées d'un même module (une vue de lui : Missions et Registre) : la vue de l'adresse départage ; un module à une seule entrée n'a pas besoin de vue
-      const twins = !scr && a.dataset.id && ul.querySelectorAll(`a[data-id="${CSS.escape(a.dataset.id)}"]`).length > 1,
-        on = scr ? !!a.dataset.link && (a.getAttribute('href') || '').replace(/^#/, '').split('?')[0] === scr && cardOk(a) : a.dataset
-        .id === active &&
-        (!twins || (a.dataset.menuView || '') === menuView);
-      if ((a.getAttribute('aria-current') === 'page') !== on) on ? a.setAttribute('aria-current', 'page') : a.removeAttribute(
-        'aria-current');
-    }
-  }
-  // ---------------------------------------------------------------- barre d'onglets du téléphone (APP.tabs)
-  // un onglet = un groupe de modules ou un écran du cadre ; choisi tant qu'un module de son groupe est affiché ; le toucher ouvre le dernier module du groupe montré dans
-  // cette session, sinon le premier. Dessinée toujours, masquée par la feuille de style au-dessus de 760 px (la colonne des verbes la remplace sur un écran).
-  const lastInTab = {}; // onglet → dernier module du groupe affiché
-  let tabsKey = '';
-  /** Onglet qui groupe le module id (même non inscrit : atmosphere avant son module), sinon null. */
-  const tabOf = id => APP.tabs.find(tb => tb.modules?.includes(id)) || null;
-  /** Modules inscrits d'un onglet (un id inconnu est ignoré sans bruit) et, parmi eux, ceux du niveau de l'appareil. */
-  const tabModules = tb => (tb.modules || []).filter(id => APP.modules.some(m => m.id === id));
-  const tabVisible = tb => tabModules(tb).filter(id => FrameEntryLevel.first(id, APP.modules, moduleLevel, level));
-  /** Écran du cadre tel que la barre le nomme : l'appareil est l'écran des Réglages, la feuille de route s'ouvre de l'aide. */
-  const screenBase = id => id === 'device' ? 'settings' : id === 'roadmap' || id === 'recette' || id === 'signaler' ? 'help' : id;
-  /** Écran du cadre affiché ('' : un module) : celui qui couvre le module, ou celui routé seul (aide ouverte par son adresse,
-   *  avant tout module : renderMenu('help', 'help')). */
-  const shownScreen = (moduleId, screenId) => screenId && (screenId !== moduleId || !APP.modules.some(m => m.id === moduleId)) ?
-    screenId : '';
-  /** Onglet de la barre qui mène à cet écran du cadre (screen: 'settings?card=admin' → settings), sinon null. */
-  const tabOfScreen = id => APP.tabs.find(tb => tb.screen && tb.screen.split('?')[0] === screenBase(id)) || null;
-  /** Onglet marqué : un seul, celui de ce qui est affiché (Simplification, 31 oct. 2026) — sur un écran du cadre (aide,
-   *  réglages), l'onglet qui y mène si une barre en a un, sinon aucun (son bouton est le « ? » ou le ⚙ de l'en-tête),
-   *  jamais celui du dernier module visité ; sinon celui du module affiché ('' si aucun). */
-  const tabFor = (moduleId, screenId) => {
-    const s = shownScreen(moduleId, screenId);
-    return s ? tabOfScreen(s)?.id || '' : tabOf(moduleId)?.id || '';
-  };
-  /** Rangées du popover d'un onglet : ses modules visibles à ce niveau, chacun suivi de ses vues (tb.views), dans l'ordre :
-   *  { module, view (id de la vue, absent pour le module), hash, label, icon }. */
-  const tabRows = tb => tabVisible(tb).flatMap(id => {
-    const m = FrameEntryLevel.first(id, APP.modules, moduleLevel, level);
-    return [{
-      module: id,
-      hash: `#${id}${m.query ? `?${m.query}` : ''}`,
-      label: m.label,
-      icon: m.icon
-    }, ...(tb.views || []).filter(v => v.module === id).map(v => ({
-      module: id,
-      view: v.id,
-      hash: `#${id}?${v.query}`,
-      label: v.label,
-      icon: v.icon
-    }))];
   });
-  /** Rangée affichée en ce moment : la vue dont la requête est celle de l'adresse, sinon le module (mesuré sur l'adresse :
-   *  le module qui change de vue par un bouton à lui, sans l'inscrire dans l'adresse, n'est pas suivi). */
-  function currentRow(tb, rows) {
-    const q = parseHash().query,
-      mine = rows.filter(r => r.module === current?.id),
-      view = mine.find(r => r.view && [...new URLSearchParams(r.hash.split('?')[1])].every(([k, v]) => q[k] === v));
-    return view || mine.find(r => !r.view) || null;
-  }
-  /** Adresse d'un onglet : son écran, ou le dernier module du groupe montré, sinon le premier à ce niveau. */
-  function tabTarget(tb) {
-    if (tb.screen) return `#${tb.screen}`;
-    const vis = tabVisible(tb);
-    const id = vis.includes(lastInTab[tb.id]) ? lastInTab[tb.id] : vis[0] || '',
-      // une entrée qui ouvre son module à une vue (SOG-0231), la première permise à ce niveau
-      q = FrameEntryLevel.first(id, APP.modules, moduleLevel, level)?.query;
-    return `#${id}${q ? `?${q}` : ''}`;
-  }
-  /** Barre des onglets du niveau de l'appareil (redessinée seulement quand la liste ou la langue change), adresses et onglet
-   *  choisi mis à jour seulement s'ils changent. */
-  function renderTabs(active) {
-    const nav = $('fTabs'),
-      list = APP.tabs.filter(tb => tb.screen || tabVisible(tb).length),
-      key = lang() + list.map(tb => tb.id + FrameEntryLevel.name(tb, t, APP.modules, moduleLevel, level)).join(',');
-    if (key !== tabsKey || !nav.children.length) {
-      tabsKey = key;
-      closeTabPop();
-      // data-landmark : la couleur repère du premier module du groupe (design metro) ; l'icône pleine remplace le trait
-      // sur l'onglet choisi (la feuille de style montre l'une ou l'autre : la forme change, pas seulement la couleur)
-      nav.setAttribute('aria-label', t(T.tabsNav));
-      // aria-label et title : le nom de la case quand le libellé est caché (le rail du paysage n'a que des icônes)
-      nav.innerHTML = `<ul>${list.map(tb => `<li><a data-tab="${esc(tb.id)}" aria-label="${esc(FrameEntryLevel.name(tb, t, APP.modules, moduleLevel, level))}" title="${esc(FrameEntryLevel.name(tb, t, APP.modules, moduleLevel, level))}" data-landmark="${esc(tb.screen ? 'settings' : tabModules(tb)[0] || tb.modules[0])}"><span class="f-tab-ico">${icon(tb.icon)}${Icons?.svg(tb.icon, { filled: true }) || ''}</span><span class="f-tab-lbl">${esc(FrameEntryLevel.name(tb, t, APP.modules, moduleLevel, level))}</span></a></li>`).join('')}</ul>`;
-    }
-    for (const a of nav.querySelectorAll('a')) {
-      const tb = APP.tabs.find(x => x.id === a.dataset.tab),
-        href = tabTarget(tb),
-        on = a.dataset.tab === active;
-      if (a.getAttribute('href') !== href) a.setAttribute('href', href);
-      if ((a.getAttribute('aria-current') === 'page') !== on) on ? a.setAttribute('aria-current', 'page') : a.removeAttribute(
-        'aria-current');
-      // un groupe de deux rangées ou plus (modules, vues) : son onglet choisi, touché de nouveau, ouvre la liste (popover)
-      const group = !!tb.modules && tabRows(tb).length > 1;
-      if (a.hasAttribute('aria-haspopup') !== group) group ? a.setAttribute('aria-haspopup', 'true') : a.removeAttribute('aria-haspopup');
-    }
-  }
-  // ---------------------------------------------------------------- second toucher sur l'onglet choisi : les modules du groupe
-  // pas de rangée de sous-onglets : un deuxième toucher sur l'onglet déjà choisi ouvre, au-dessus de lui, un popover qui liste les modules du groupe et leurs vues (verbe
-  // et icône, le courant marqué : « Carburant · Fiches ») ; un toucher en choisit un, un toucher à côté, Échap, un défilement ou un changement d'adresse le ferment.
-  // Seulement pour un groupe de deux rangées ou plus au niveau de l'appareil ; sur un onglet qui n'en a qu'une, le deuxième toucher ne fait rien.
-  let tabPop = null; // { el, tab, off }
-  /** Ferme le popover du groupe (focus rendu à l'onglet si focusBack). */
-  function closeTabPop(focusBack = false) {
-    if (!tabPop) return;
-    const {
-      el,
-      tab,
-      off
-    } = tabPop;
-    tabPop = null;
-    off.abort();
-    el.remove();
-    tab.removeAttribute('aria-expanded');
-    if (focusBack) tab.focus({
-      preventScroll: true
-    });
-  }
-  /** Ouvre (ou ferme, s'il l'est) le popover du groupe tb au-dessus de son onglet a. */
-  function toggleTabPop(a, tb) {
-    if (tabPop) return closeTabPop();
-    const rows = tabRows(tb),
-      now = currentRow(tb, rows);
-    if (rows.length < 2) return;
-    const el = document.createElement('div');
-    el.className = 'f-tabpop';
-    el.setAttribute('role', 'group');
-    el.setAttribute('aria-label', t(tb.label));
-    // data-id : le module ; data-view : la vue (absent pour le module lui-même)
-    el.innerHTML = rows.map(r => `<button type="button" class="f-tabpop-row" data-id="${esc(r.module)}"${r.view ? ` data-view="${esc(r.view)}"` : ''}${r === now ? ' aria-current="page"' : ''}>${icon(r.icon)}<span>${esc(t(r.label))}</span></button>`).join('');
-    el.style.visibility = 'hidden';
-    document.body.append(el);
-    // au-dessus de l'onglet, centré sur son icône, sans sortir de la fenêtre ; la pointe garde l'aplomb de l'onglet
-    const r = (a.querySelector('.f-tab-ico') || a).getBoundingClientRect(),
-      bar = $('fTabs').getBoundingClientRect(),
-      w = el.offsetWidth,
-      h = el.offsetHeight,
-      cx = r.left + r.width / 2;
-    if (document.documentElement.classList.contains('f-land')) {
-      // paysage : la barre est un rail à gauche ; le popover s'ouvre à sa droite, sa première ligne face à l'icône (sans sortir de
-      // la fenêtre), la pointe (--f-pop-caret : sa position verticale dans le popover) à gauche, face à l'icône
-      const cy = r.top + r.height / 2,
-        y = Math.min(Math.max(cy - 26, 8), document.documentElement.clientHeight - h - 8);
-      el.style.left = `${Math.round(bar.right + 10)}px`;
-      el.style.top = `${Math.round(y)}px`;
-      el.style.setProperty('--f-pop-caret', `${Math.round(cy - y)}px`);
-    } else {
-      const x = Math.min(Math.max(cx - w / 2, 8), document.documentElement.clientWidth - w - 8);
-      el.style.left = `${Math.round(x)}px`;
-      el.style.top = `${Math.round(bar.top - h - 10)}px`;
-      el.style.setProperty('--f-pop-caret', `${Math.round(cx - x)}px`);
-    }
-    el.style.visibility = '';
-    const off = new AbortController(),
-      opt = {
-        signal: off.signal
-      };
-    tabPop = {
-      el,
-      tab: a,
-      off
-    };
-    a.setAttribute('aria-expanded', 'true');
-    // un toucher ailleurs (l'onglet lui-même bascule par son propre clic), un défilement, un changement d'adresse ou de taille
-    document.addEventListener('pointerdown', e => {
-      if (!el.contains(e.target) && !a.contains(e.target)) closeTabPop();
-    }, {
-      ...opt,
-      capture: true
-    });
-    window.addEventListener('scroll', e => {
-      if (!(e.target instanceof Node && el.contains(e.target))) closeTabPop();
-    }, {
-      ...opt,
-      capture: true,
-      passive: true
-    });
-    window.addEventListener('hashchange', () => closeTabPop(), opt);
-    window.addEventListener('resize', () => closeTabPop(), opt);
-    el.addEventListener('click', e => {
-      const btn = e.target.closest('[data-id]'),
-        row = btn && rows.find(r => r.module === btn.dataset.id && (r.view || '') === (btn.dataset.view || ''));
-      if (!row) return;
-      closeTabPop();
-      if (row !== now) {
-        viaMenu = true; // un choix de module ou de vue, pas un passage : pas de « ← »
-        location.hash = row.hash;
-      }
-    }, opt);
-    el.querySelector('[aria-current]')?.focus({
-      preventScroll: true
-    });
-  }
-  // sélecteur d'application (frame/SPEC.md § 3.1) : le nom de l'en-tête ouvre, sous lui, la liste des applications du cadre ;
-  // le même popover que celui des onglets (tabPop : un toucher à côté, Échap, un défilement, une adresse ou une taille le ferment)
-  /** Adresse d'une application : ?app=<id> (aucun pour Pilote, les autres clés gardées) et l'ancre de son premier module. */
-  function appHref(app) {
-    const q = new URLSearchParams(location.search);
-    if (app.id === 'pilot') q.delete('app');
-    else q.set('app', app.id);
-    const s = q.toString();
-    return `${location.pathname}${s ? `?${s}` : ''}#${app.modules[0]?.id || ''}`;
-  }
-  /** Ouvre (ou ferme, s'il l'est) la liste des applications sous le bouton du nom. */
-  function toggleAppPop() {
-    if (tabPop) return closeTabPop();
-    const a = $('fApp'),
-      apps = Object.values(APPS);
-    const el = document.createElement('div');
-    el.className = 'f-tabpop f-down';
-    el.setAttribute('role', 'group');
-    el.setAttribute('aria-label', t(T.appSwitch));
-    el.innerHTML = apps.map(p => {
-        const cur = p === APP,
-          off = !cur && (p.level || 1) > deviceLevel,
-          need = off ? `<small>${esc(t(T.appNeeds, { l: t(T.levelNames[(p.level || 1) - 1]) }))}</small>` : '';
-        return `<button type="button" class="f-tabpop-row" data-app="${esc(p.id)}"${cur ? ' aria-current="page"' : ''}${off ? ' disabled' : ''}><span class="f-app-ico${p.id === 'company' && appLogoUrl() ? ' f-has-logo' : ''}" style="color:${esc(p.tint || 'currentColor')}">${appIconHtml(p)}</span><span>${esc(t(p.name))}${p.id === 'company' && airline.name ? `<small>${esc(airline.name)}</small>` : ''}${need}</span></button>`;
-      }).join('') +
-      // au téléphone, où la colonne n'est pas affichée, les pages de la V2 sont la dernière ligne de ce menu (SOG-0166)
-      (level < LEGACY.level ? '' : `<button type="button" class="f-tabpop-row f-legacy" data-legacy>${icon('file')}<span>${esc(t(LEGACY.label))}</span></button>`);
-    openPop(a, $('fAppIco') || a, el, e => {
-      if (e.target.closest('[data-legacy]')) {
-        closeTabPop();
-        return void(location.hash = '#legacy');
-      }
-      const p = APPS[e.target.closest('[data-app]:not([disabled])')?.dataset.app];
-      if (!p) return;
-      closeTabPop();
-      if (p !== APP) selfNavigate(`app: ${p.id}`, () => location.replace(appHref(p)));
-    });
-  }
-  /** La liste des compagnies, ouverte par la puce de l'en-tête (SOG-0213) : des boutons radio (sept au plus, « Personnel » en dernier), le nom et le genre ; un appui change la compagnie de
-   *  l'appareil, ferme la liste et laisse l'écran où il est (l'événement frame-data-airline remet la compagnie, la puce et les écrans à jour) ; rien n'est ajouté au sélecteur d'application. */
-  async function toggleCoPop() {
-    if (tabPop) return closeTabPop();
-    const a = $('fCo'),
-      cos = await airlineChoices(); // lues avant de dessiner : la liste ne bouge pas ensuite
-    if (tabPop || !cos.length) return; // un second appui pendant la lecture
-    const el = document.createElement('div');
-    el.className = 'f-tabpop f-down';
-    el.setAttribute('role', 'radiogroup');
-    el.setAttribute('aria-label', t(T.co.title));
-    el.innerHTML = `<p class="f-hco-title">${esc(t(T.co.title))}</p>` + cos.map(c => `<button type="button" role="radio" aria-checked="${c.current}" class="f-tabpop-row f-hco-row" data-co="${esc(c.code)}"><span class="f-hco-dot" aria-hidden="true"></span><span>${esc(KM ? KM.airlineText(c, lang()) : c.name)}<small>${esc(coCode(c.code))}</small></span></button>`).join('');
-    openPop(a, a, el, e => {
-      const co = e.target.closest('[data-co]');
-      if (!co) return;
-      closeTabPop(true);
-      if (co.getAttribute('aria-checked') !== 'true') void FD.setAirline(co.dataset.co);
-    });
-  }
-  /** Pose une liste sous son bouton `a` (la pointe face à `caretEl`) et la rend vivante : fermée par un appui ailleurs, un défilement, un changement d'adresse ou de taille ; onClick : ses lignes. */
-  function openPop(a, caretEl, el, onClick) {
-    el.style.visibility = 'hidden';
-    document.body.append(el);
-    // sous le bouton, à gauche de la fenêtre au plus près, la pointe (--f-pop-caret) face à l'icône
-    const r = caretEl.getBoundingClientRect(),
-      w = el.offsetWidth,
-      cx = r.left + r.width / 2,
-      x = Math.min(Math.max(cx - 24, 8), document.documentElement.clientWidth - w - 8);
-    el.style.left = `${Math.round(x)}px`;
-    el.style.top = `${Math.round(a.getBoundingClientRect().bottom + 10)}px`;
-    el.style.setProperty('--f-pop-caret', `${Math.round(cx - x)}px`);
-    el.style.visibility = '';
-    const off = new AbortController(),
-      opt = {
-        signal: off.signal
-      };
-    tabPop = {
-      el,
-      tab: a,
-      off
-    };
-    a.setAttribute('aria-expanded', 'true');
-    document.addEventListener('pointerdown', e => {
-      if (!el.contains(e.target) && !a.contains(e.target)) closeTabPop();
-    }, {
-      ...opt,
-      capture: true
-    });
-    window.addEventListener('scroll', e => {
-      if (!(e.target instanceof Node && el.contains(e.target))) closeTabPop();
-    }, {
-      ...opt,
-      capture: true,
-      passive: true
-    });
-    window.addEventListener('hashchange', () => closeTabPop(), opt);
-    window.addEventListener('resize', () => closeTabPop(), opt);
-    el.addEventListener('click', onClick, opt);
-    el.querySelector('[aria-current],[aria-checked="true"]')?.focus({
-      preventScroll: true
-    });
-  }
   // écrans déplacés : l'ancienne adresse mène à la nouvelle (#relay-devices → #devices, un seul écran d'appareils, R-C2)
   const MOVED = Object.freeze({
     'relay-devices': 'devices'
@@ -3898,7 +3622,7 @@
     // l'adresse d'un module d'une autre application que celle-ci lui passe (APP.elsewhere : « Préparer ce vol » de Compagnie
     // ouvre Carburant dans Pilote) : la même adresse dans cette application-là
     const away = APPS[APP.elsewhere?.[parseHash().id]];
-    if (away && away !== APP && selfNavigate(`redirect: elsewhere ${parseHash().id} → ${away.id}`, () => location.replace(appHref(away).replace(/#.*$/, location.hash)), {
+    if (away && away !== APP && selfNavigate(`redirect: elsewhere ${parseHash().id} → ${away.id}`, () => location.replace(menu.appHref(away).replace(/#.*$/, location.hash)), {
         auto: first && bootedBySelf
       })) return;
     const h = parseHash(),
@@ -3915,8 +3639,8 @@
     paintModule(id);
     if (id !== current?.id) full = false; // le plein écran ne suit pas au module suivant
     if (isModule(id)) {
-      const tb = tabOf(id);
-      if (tb) lastInTab[tb.id] = id; // le toucher de l'onglet y reviendra
+      const tb = menu.tabOf(id);
+      if (tb) menu.lastInTab[tb.id] = id; // le toucher de l'onglet y reviendra
     }
     const scrollAt = scrollY, // le défilement de la page quittée, lu avant que le volet soit retiré et la vue vidée
       leaving0 = current,
@@ -3941,8 +3665,8 @@
     dropOverlays(undefined, keepIt ? leaving0.el : null); // la couche d'une page gardée reste avec elle (ses boutons, ses observateurs)
     waiting(view, APP.modules.find(m => m.id === id)?.label, t, () => giveUp(id, view)); // SOG-0887 : jamais de vue vide
     if (keepIt) keptPages.suspend(leaving0, keepNodes, leaving0.id, scrollAt);
-    menuView = String(h.query?.view || '');
-    renderMenu(id, id);
+    menu.menuView = String(h.query?.view || '');
+    menu.renderMenu(id, id);
     sidePane.paintButton(null);
     if (DOCS.includes(id) || ROUTES[id]) paintFixed(''); // un écran du cadre défile comme une page
     if (DOCS.includes(id)) return showDoc(id, view, h.query);
@@ -4066,7 +3790,7 @@
     lastScreen: () => lastScreen,
     mountSig,
     paintModule,
-    renderMenu,
+    renderMenu: (...a) => menu.renderMenu(...a),
     paintFixed,
     paintBack: () => paintBack(),
     paintPane: entry => sidePane.paintButton(entry),
@@ -4348,7 +4072,7 @@
       // pane restent au cadre ; dans un volet, l'adresse n'est pas la sienne : rien n'est réécrit (INTEGRATION § 6.1)
       consume: (...keys) => consumeQuery(entry.id, query, keys.flat(), inPane),
       // l'onglet de la barre du bas qui groupe ce module (id de APP.tabs), null s'il n'en a pas
-      tab: tabOf(entry.id)?.id || null,
+      tab: menu.tabOf(entry.id)?.id || null,
       // module fixe seulement : la couche de superposition de sa carte (colonnes gauche et droite, boutons ronds ; le bouton
       // plein écran est ajouté par le cadre à la colonne de droite, sauf dans un volet) ; null sinon (INTEGRATION § 9.3)
       overlay: keptOverlay !== undefined ? keptOverlay : meta.fixed === true && root ? makeOverlay(root, !inPane).api :
@@ -4478,7 +4202,7 @@
     apps: () => Object.values(APPS).filter(p => p === APP || (p.level || 1) <= deviceLevel).map(p => ({
       id: p.id,
       name: t(p.name),
-      href: appHref(p).replace(/#.*$/, '#help')
+      href: menu.appHref(p).replace(/#.*$/, '#help')
     }))
   });
 
@@ -5323,8 +5047,8 @@
     ); // la teinte de l'application : un jeton ; l'icône de l'en-tête la prend (frame.css), sauf là où un design a son encre (Swiss, Metro : SOG-0276)
     paintAppIcon(); // le logo de la compagnie pour Compagnie, sinon l'icône teintée
     $('fApp').title = t(T.appSwitch);
-    $('fApp').onclick = toggleAppPop;
-    $('fCo').onclick = toggleCoPop; // la puce de la compagnie : sa liste (SOG-0213)
+    $('fApp').onclick = () => menu.toggleAppPop();
+    $('fCo').onclick = () => menu.toggleCoPop(); // la puce de la compagnie : sa liste (SOG-0213)
     paintFavicon();
     paintStatus();
     $('fHelp').setAttribute('aria-label', t(T.help));
@@ -5343,7 +5067,7 @@
     // sur window, donc après les écouteurs du module (sur son élément ou sur document) : une touche déjà prise est ignorée
     window.addEventListener('keydown', e => {
       if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.f-modal')) return;
-      if (tabPop) closeTabPop(true);
+      if (menu.tabPop) menu.closeTabPop(true);
       else if (screens.over) leaveOver();
       else if (full) setFull(false);
       else return;
@@ -5366,7 +5090,7 @@
         tb = a && APP.tabs.find(x => x.id === a.dataset.tab);
       if (!tb || a.getAttribute('aria-current') !== 'page' || screens.over) return;
       e.preventDefault();
-      if (tb.modules) toggleTabPop(a, tb);
+      if (tb.modules) menu.toggleTabPop(a, tb);
     });
     for (const nav of [$('fMenu'), $('fTabs')]) nav.addEventListener('click', e => {
       const a = e.target.closest('a');

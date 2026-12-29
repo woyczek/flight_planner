@@ -60,6 +60,7 @@ const TEST_CACHE = /^sog-frame-test-v\d+$/.test(self.SOG_FRAME_CACHE) ? self.SOG
     'lib/side_pane.js',
     'lib/frame_screens.js',
     'lib/exit_guard.js',
+    'lib/frame_menu.js',
     'lib/form_factor.js',
     'lib/notes_clear.js',
     'lib/limit_band.js',
