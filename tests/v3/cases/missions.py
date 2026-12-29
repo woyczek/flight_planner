@@ -20298,8 +20298,8 @@ def n344(c):
     c.page.goto(f'{c.base}/{path}', wait_until='load')
     c.page.wait_for_function('window.__bench && window.__bench.done', timeout=60000)
     r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
-    c.ok(r['fail'] == 0 and r['pass'] >= 19, f"{path}: {r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
-         'every check of the bench passes (19 at least)')
+    c.ok(r['fail'] == 0 and r['pass'] >= 24, f"{path}: {r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
+         'every check of the bench passes (24 at least)')
     a = _mdb_paste(c, _MDB_MD)
     c.eq([a['items'], a['refused']], [['X-961A'], []], 'the Markdown pasted alone: one mission read', what='pasted')
     c.tap(f'{M} [data-do="addwrite"]')
@@ -20312,6 +20312,42 @@ def n344(c):
     c.eq([b['items'], b['refused']], [['X-962A'], []], 'the old format, chosen as a .md file: one mission read', what='legacy')
     c.js(_CLEAR_ADD)
     c.check_errors()
+
+
+# hostile texts of one shape, `n` blanks (or marks) each: what made a pattern go back over the same characters
+_MD_HOSTILE = r"""async ([n, limit]) => {
+  const ADD = await import('/modules/missions/add.js'), PS = await import('/modules/missions/paste.js');
+  if (!globalThis.jsyaml) await import('/frame/lib/js-yaml.min.js');
+  const sp = ' '.repeat(n), H = '# Mission X-905A\n\n## Introduction\n\n- Type : SAR\n\n', Y = 'mission: { id: X-905A, type: SAR }\n',
+    many = f => Array(Math.ceil(n / 2000)).fill(f(' '.repeat(1700))).join('\n') + '\n',
+    T = {
+      title: '#' + sp + 'y'.repeat(201) + '\n' + H, heading: H + '##' + sp + 'y'.repeat(201) + '\n', headings: H + many(s => '##' + s + 'y'.repeat(201)),
+      risks: H + '## Risques\n\n- **A** — conséquence : b' + sp + 'c\n', risks_lines: H + '## Risques\n\n' + many(s => '- **A** — conséquence : b' + s + 'c'),
+      rendezvous: H + '## Rendez-vous\n\n- **R** — 45.0, 1.0 — participants :' + sp + '\u2028c\n', notes: H + '## Notes\n\n-' + sp + '\u2028c\n',
+      old_points: H + 'TURNING POINTS:\n-' + sp + 'c\n', blank_lines: H + '\n'.repeat(n) + 'x', fence: '```' + sp + 'x\na',
+      yaml_risks: Y + 'risks:\n' + many(s => '  - "a' + s + 'b"'), yaml_drawer: Y + 'phases:\n  - { id: D1, title: x, message: "a' + sp + 'b" }\n'
+    }, slow = [];
+  for (const [k, t] of Object.entries(T)) {
+    const a = performance.now();
+    PS.blocksOf(t);
+    PS.tabsLine(t);
+    ADD.read([{ name: k, text: t }], { yaml: globalThis.jsyaml });
+    const ms = Math.round(performance.now() - a);
+    if (ms > limit) slow.push([k, ms]);
+  }
+  return slow;
+}"""
+
+
+@case('N396', 'Missions › « Ajouter des missions » stays quick on a hostile text: one line of 1 MB of blanks in the title, a heading, the risks, the rendezvous, the notes, the '
+      'points of the old format, a code fence, the YAML risks or a drawer is read in less than a second; a line too long for its section is kept whole in the notes (N344, the bench)',
+      'N', tags=('missions', 'security'), designs=('standard',), screens=False, langs4=False,
+      rule='V3 spec 10.36 (the text of a mission is untrusted); Sécurisation, C1 of 29 Dec 2026: a pattern of mdread.js cost the square of a run of blanks, the tab froze')
+def n396(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    # by steps: a text that costs the square of its length is seen on 4,000 characters, before the megabyte that would freeze the page
+    for n, limit in ((4000, 250), (40000, 300), (985000, 1000)):
+        c.eq(c.js(_MD_HOSTILE, [n, limit]), [], f'{n} blanks: every text read in {limit} ms at most', what=f'slow at {n}')
 
 
 @case('N345', 'Missions › the Markdown of a mission and its YAML, pasted together (the YAML in a block, the Markdown around it) or chosen as two files, are ONE mission: '

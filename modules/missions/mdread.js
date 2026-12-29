@@ -2,8 +2,12 @@
 // réseau : un calcul pur, appelé par add.js AVANT sa lecture. Port de ce que la V2 savait (apps/cpco/mission_store.js : parseMarkdown,
 // modernMdMetadata, extractMdMetadata, tidyMission) : un « summary<ID>.md » seul, au format actuel (« ## Introduction », tableaux,
 // listes) ou à l'ancien (« TYPE: », « TURNING POINTS: »), devient un document de mission ; un YAML qui l'accompagne prime sur lui.
-// Le texte est une entrée NON FIABLE (§ 10.36) : bornes partout, rien n'est évalué, aucune expression régulière à retour arrière
-// (chaque motif est borné par ligne) ; c'est l'écran qui échappe.
+// Le texte est une entrée NON FIABLE (§ 10.36) : bornes partout, rien n'est évalué ; c'est l'écran qui échappe. Sécurisation, 29/12 (C1) :
+// deux protections, car une seule ne suffit pas (cent lignes de 2 000 signes figeaient encore l'onglet) — une rubrique à motifs (listes,
+// tableaux, « Clé : valeur », ancien format) ne lit que des lignes de LINE_MAX signes au plus ; et dans un motif, deux répétitions voisines
+// ne se disputent jamais les mêmes signes (titres, puces, points et risques sont découpés à la main). Une ligne plus longue n'est ni
+// coupée ni perdue : elle rejoint les notes, entière, comme un risque sans séparateur. Le résumé, la description et l'objectif
+// principal ne passent par aucun motif de ligne : ils sont gardés à leur longueur.
 //
 // API :
 //   isMissionMd(text) → vrai pour le Markdown d'une mission (titre « ## Introduction / Summary », ou bloc « TYPE: » / « TURNING POINTS: »).
@@ -14,18 +18,30 @@
 //   tidy(doc) → { risks, notes, objectives } : le nombre de valeurs remises en forme (le document est changé en place), ou null.
 
 const MAX_TEXT = 1000000,
-  MAX_ROWS = 200;
+  MAX_ROWS = 200,
+  LINE_MAX = 2000, // une ligne plus longue ne passe par aucun motif de rubrique
+  HEAD_MAX = 200;
 
 /** Clé de texte : minuscules sans accents, mots séparés par « _ ». */
 const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(
   /^_|_$/g, '');
 const clean = (v, n = 600) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
-const lines = text => String(text ?? '').slice(0, MAX_TEXT).replace(/\r\n?/g, '\n').split('\n');
+const lines = text => String(text ?? '').slice(0, MAX_TEXT).replace(/\r\n?|[\u2028\u2029]/g, '\n').split('\n');
+/** Le titre d'une ligne « # titre » (n = 1) ou « ## titre » (n = 2), '' sinon ou au-delà de HEAD_MAX signes ; sans motif (C1). */
+const headOf = (l, n) => {
+  if (!l.startsWith('#'.repeat(n)) || l[n] !== ' ' && l[n] !== '\t') return '';
+  const x = l.slice(n).trim();
+  return x.length <= HEAD_MAX ? x : '';
+};
 
 // Les titres de section que la V2 GÉNÈRE (une table, quatre langues) : un brief rangé est un rendu du YAML, pas une source.
 const SUMMARY = /^(summary|resume|synthese|zusammenfassung|resumen)$/,
   DETAILED =
-  /^(description_detaillee|detailed_description|ausfuhrliche_beschreibung|descripcion_detallada|description_complete|deroulement)$/;
+  /^(description_detaillee|detailed_description|ausfuhrliche_beschreibung|descripcion_detallada|description_complete|deroulement)$/,
+  PRIMARY = /^(objectif_principal|main_objective|primary_objective)$/,
+  // les rubriques lues par des motifs de ligne : leurs lignes trop longues vont aux notes
+  PATTERNED =
+  /^(introduction|points_tournants|turning_points|rendez_vous|equipes.*|charge.*|objectifs_secondaires|secondary_objectives|risques.*|risks.*|notes|notizen|notas)$/;
 
 /** Vrai pour le Markdown d'une mission (voir l'en-tête). */
 export function isMissionMd(text) {
@@ -33,20 +49,22 @@ export function isMissionMd(text) {
   return /^##[ \t]+(introduction|summary|résumé|resume)\b/im.test(t) || /^[ \t]*(TYPE|TURNING POINTS|POINTS TOURNANTS)[ \t]*:/m.test(t);
 }
 
-/** Les sections « ## titre » : { title (normalisé), raw, body }. Le titre « # » du fichier est lu à part. */
-function sectionsOf(text) {
+/** Les sections « ## titre » : { title (normalisé), raw, body }. Le titre « # » du fichier est lu à part. Une ligne trop longue d'une
+ *  rubrique à motifs n'y entre pas : elle est rendue dans `long`. */
+function sectionsOf(all, long) {
   const out = [];
   let cur = null;
-  for (const l of lines(text)) {
-    const m = /^##[ \t]+(.{1,200}?)[ \t]*$/.exec(l);
-    if (m) {
+  for (const l of all) {
+    const h = headOf(l, 2);
+    if (h) {
       cur = {
-        raw: m[1],
-        title: norm(m[1]),
+        raw: h,
+        title: norm(h),
         body: []
       };
       out.push(cur);
-    } else if (cur && !/^#[ \t]/.test(l)) cur.body.push(l);
+    } else if (cur && l.length > LINE_MAX && PATTERNED.test(cur.title)) long.push(l);
+    else if (cur && !/^#[ \t]/.test(l)) cur.body.push(l);
   }
   return out.slice(0, 60).map(s => ({
     ...s,
@@ -59,7 +77,6 @@ const sectionOf = (secs, ...res) => secs.find(s => res.some(re => re.test(s.titl
 function pairsOf(block) {
   const out = {};
   for (const l of String(block).split('\n').slice(0, 400)) {
-    if (l.length > 1000) continue;
     const i = l.indexOf(':');
     if (i < 1) continue;
     const key = l.slice(0, i).replace(/^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?/, '').replace(/\*\*$/, '').trim(),
@@ -76,7 +93,10 @@ function tableOf(block) {
   const head = rows[0].map(norm);
   return rows.slice(1).filter(r => !r.every(c => /^:?-{2,}:?$/.test(c))).map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
 }
-const listOf = block => String(block).split('\n').slice(0, 400).map(l => /^[ \t]*[-*•][ \t]+(.*)$/.exec(l)?.[1]?.trim()).filter(Boolean);
+const listOf = block => String(block).split('\n').slice(0, 400).map(l => {
+  const m = /^[ \t]*[-*•][ \t]/.exec(l);
+  return m ? l.slice(m[0].length).trim() : '';
+}).filter(Boolean);
 const num = v => {
   const m = /^[-+]?\d+(?:[.,]\d+)?/.exec(String(v ?? '').trim().replace(/^[^\d+-]*/, ''));
   return m ? Number(m[0].replace(',', '.')) : NaN;
@@ -101,17 +121,21 @@ function placeOf(text) {
   return out;
 }
 
+const COORD = /^-?\d+(?:[.,]\d+)?$/;
 /** Points de l'ancien format : « - ID | nom | lat | lon | description ». */
 function legacyPoints(block) {
   const out = [];
   for (const l of String(block).split('\n').slice(0, MAX_ROWS)) {
-    const p = /^[ \t]*-[ \t]*([^|]+)\|([^|]+)\|[ \t]*(-?\d+(?:[.,]\d+)?)[ \t]*\|[ \t]*(-?\d+(?:[.,]\d+)?)(?:[ \t]*\|(.*))?$/.exec(l);
-    if (p) out.push({
-      id: p[1].trim(),
-      name: p[2].trim(),
-      lat: +p[3].replace(',', '.'),
-      lon: +p[4].replace(',', '.'),
-      description: (p[5] || '').trim()
+    const s = l.trim();
+    if (s[0] !== '-') continue;
+    const [id, name, lat, lon, ...rest] = s.slice(1).split('|').map(x => x.trim());
+    if (!COORD.test(lat) || !COORD.test(lon)) continue;
+    out.push({
+      id,
+      name,
+      lat: +lat.replace(',', '.'),
+      lon: +lon.replace(',', '.'),
+      description: rest.join('|')
     });
   }
   return out;
@@ -119,16 +143,15 @@ function legacyPoints(block) {
 /** La valeur d'une ligne « LIBELLÉ: valeur » (gras toléré) de l'ancien format. */
 function legacyValue(text, label) {
   const up = label.toLowerCase();
-  for (const l of lines(text)) {
+  for (const l of Array.isArray(text) ? text : lines(text)) {
     const i = l.indexOf(':');
     if (i > 0 && l.slice(0, i).replace(/\*\*/g, '').trim().toLowerCase() === up) return l.slice(i + 1).replace(/\*\*/g, '').trim();
   }
   return '';
 }
 /** Le bloc de l'ancien format qui suit « START: » jusqu'au titre de bloc suivant (« FIN: » seul sur sa ligne). */
-function legacyBlock(text, start, ends) {
-  const all = lines(text),
-    isHead = (l, names) => names.some(n => l.trim().toUpperCase() === n + ':');
+function legacyBlock(all, start, ends) {
+  const isHead = (l, names) => names.some(n => l.trim().toUpperCase() === n + ':');
   const from = all.findIndex(l => isHead(l, [start]));
   if (from < 0) return '';
   let to = all.length;
@@ -143,9 +166,17 @@ const BLOCKS = ['TARGET', 'TURNING POINTS', 'POINTS TOURNANTS', 'RDV', 'ZONE', '
 
 /** Le document d'une mission en Markdown (voir l'en-tête). */
 export function fromMarkdown(text) {
-  const t = String(text ?? '').slice(0, MAX_TEXT),
-    secs = sectionsOf(t),
-    title = clean(/^#[ \t]+(.{1,200}?)[ \t]*$/m.exec(t)?.[1], 200),
+  const all = lines(text),
+    long = [], // les lignes trop longues des rubriques à motifs
+    secs = sectionsOf(all, long),
+    first = all.findIndex(l => headOf(l, 2)),
+    // l'ancien format n'a pas de « ## » : ses lignes trop longues (avant toute rubrique) vont aux notes elles aussi
+    t = all.filter((l, i) => {
+      if (l.length <= LINE_MAX) return true;
+      if ((first < 0 || i < first) && !headOf(l, 1)) long.push(l);
+      return false;
+    }),
+    title = clean(headOf(all.find(l => headOf(l, 1)) || '', 1), HEAD_MAX),
     doc = {
       mission: {}
     };
@@ -229,7 +260,7 @@ export function fromMarkdown(text) {
     const cons = listOf(tail);
     if (cons.length) doc.payload.constraints = cons;
   }
-  const primary = sectionOf(secs, /^objectif_principal$/, /^main_objective$/, /^primary_objective$/).split('\n')[0].trim(),
+  const primary = sectionOf(secs, PRIMARY).split('\n')[0].trim(),
     secondary = listOf(sectionOf(secs, /^objectifs_secondaires$/, /^secondary_objectives$/));
   if (primary || secondary.length) doc.objectives = {
     primary,
@@ -237,13 +268,17 @@ export function fromMarkdown(text) {
   };
   // risques : « - **Danger** — conséquence : X — mesure : Y » (ou « … . Mesure : Y »), sinon la ligne entière est un danger
   const risks = listOf(sectionOf(secs, /^risques/, /^risks/)).map(item => {
-    const m = /^\*\*(.{1,200}?)\*\*[ \t]*—[ \t]*cons[eé]quence[ \t]*:[ \t]*(.+?)(?:[ \t]*(?:—|\.)[ \t]*mesure[ \t]*:[ \t]*(.+))?$/i
-      .exec(item);
-    return m ? {
+    const m = /^\*\*(.{1,200}?)\*\*[ \t]*—[ \t]*cons[eé]quence[ \t]*:/i.exec(item),
+      rest = m ? item.slice(m[0].length).trim() : '';
+    if (!rest) return item.replace(/\*\*/g, '').trim();
+    // la mesure, après « — mesure : » ou « . Mesure : » ; sans texte après elle, tout reste dans la conséquence
+    const w = /[—.][ \t]*mesure[ \t]*:/i.exec(rest),
+      measure = w && w.index > 0 ? rest.slice(w.index + w[0].length).trim() : '';
+    return {
       hazard: m[1].trim(),
-      consequence: m[2].trim().replace(/\.$/, ''),
-      mitigation: (m[3] || '').trim()
-    } : item.replace(/\*\*/g, '').trim();
+      consequence: (measure ? rest.slice(0, w.index) : rest).trim().replace(/\.$/, ''),
+      mitigation: measure
+    };
   });
   if (risks.length) doc.risks = risks;
   // ---- ancien format : ses valeurs priment sur celles du format actuel
@@ -285,6 +320,8 @@ export function fromMarkdown(text) {
     const n = listOf(sectionOf(secs, /^notes$/, /^notizen$/, /^notas$/)).slice(0, 40);
     if (n.length) doc.notes = n;
   }
+  const kept = long.map(unlist).filter(Boolean);
+  if (kept.length) doc.notes = [...(doc.notes || []), ...kept];
   if (!Object.keys(doc.mission).length) delete doc.mission;
   return doc;
 }
@@ -318,11 +355,13 @@ function levelOf(part) {
 /** Le préfixe de liste retiré (« 1. », « 2) », « - », « • »). */
 const unlist = s => String(s ?? '').replace(/^[ \t]*(?:\d{1,3}[.)]|[-*•])[ \t]+/, '').trim();
 
-/** Une ligne de risque (voir l'en-tête) : tabulation, « — », « | » ou « ; » ; la colonne du niveau se reconnaît où qu'elle soit ; deux
+/** Une ligne de risque (voir l'en-tête ; plus de LINE_MAX signes : null, elle reste une note entière) : tabulation, « — », « | » ou « ; » ; la colonne du niveau se reconnaît où qu'elle soit ; deux
  *  colonnes restantes : danger et mesure ; trois : danger, conséquence, mesure. */
 export function riskOf(line) {
-  const s = unlist(String(line ?? '').slice(0, 2000)),
-    sep = [/\t+/, /[ \t]+[—–][ \t]+/, /[ \t]*\|[ \t]*/, /[ \t]*;[ \t]*/].find(re => re.test(s));
+  if (String(line ?? '').length > LINE_MAX) return null;
+  // un seul blanc de chaque côté du tiret suffit : les morceaux sont débarrassés de leurs blancs, les vides retirés (C1)
+  const s = unlist(line),
+    sep = [/\t/, /[ \t][—–][ \t]/, /\|/, /;/].find(re => re.test(s));
   if (!s || !sep) return null;
   const parts = s.split(sep).map(x => x.trim()).filter(Boolean),
     li = parts.findIndex(p => levelOf(p)),

@@ -204,6 +204,31 @@ NOTES:
   const P2 = PS.blocksOf('```markdown\n' + MODERN + '```\n```yaml\n' + YAML + '```\n');
   ck('paste : un bloc « markdown » est une source avec le bloc YAML', P2.blocks.length === 2, P2.blocks.length);
 
+  // lignes trop longues (Sécurisation, C1 du 29/12) : ni coupées, ni perdues
+  const LONG = 'mot '.repeat(700).trim(),
+    big = MD.fromMarkdown(`# Mission X-905A\n\n## Summary\n\n${LONG}\n\n## Risques\n\n- Vent fort\n- ${LONG}\n`);
+  ck('ligne trop longue d\'une rubrique : entière dans les notes, le reste lu', big.risks?.length === 1 && big.risks[0] === 'Vent fort' &&
+    big.notes?.length === 1 && big.notes[0] === LONG, [big.risks, big.notes?.map(x => x.length)]);
+  ck('résumé d\'une seule ligne trop longue : gardé entier', big.summary === LONG, big.summary?.length);
+  ck('riskOf : une ligne trop longue n\'est pas coupée, elle reste une note', MD.riskOf(`Vent — fort — ${LONG}`) === null);
+  ck('ancien format : ligne trop longue entière dans les notes', MD.fromMarkdown(`TYPE: SAR\nNOTES:\n- Une\n- ${LONG}\n`).notes?.join('|') ===
+    `Une|${LONG}`);
+  const mes = x => MD.fromMarkdown(`## Risques\n\n- **A** — conséquence : ${x}\n`).risks[0];
+  ck('risque : « . Mesure : », conséquence seule, mesure vide', JSON.stringify([mes('b. Mesure : c'), mes('b.'), mes('b — mesure :')]) ===
+    JSON.stringify([{
+      hazard: 'A',
+      consequence: 'b',
+      mitigation: 'c'
+    }, {
+      hazard: 'A',
+      consequence: 'b',
+      mitigation: ''
+    }, {
+      hazard: 'A',
+      consequence: 'b — mesure :',
+      mitigation: ''
+    }]), [mes('b. Mesure : c'), mes('b.'), mes('b — mesure :')]);
+
   window.__bench = {
     done: true,
     pass: rows.filter(r => r.ok).length,

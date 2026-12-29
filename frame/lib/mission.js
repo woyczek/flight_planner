@@ -290,8 +290,9 @@ export const DRAWER_BOUNDS = Object.freeze({
 const ROUTE_START = new Set(['ORIGIN', 'DEPART', 'DEPARTURE']),
   ROUTE_END = new Set(['DESTINATION', 'ARRIVAL', 'ARRIVEE']);
 /** Un texte de plusieurs lignes, ses fins de ligne ramenées à « \n », borné. */
-const para = (v, n) => typeof v === 'string' || typeof v === 'number' ? visible(v).replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').trim()
-  .slice(0, n) : '';
+const para = (v, n) => typeof v === 'string' || typeof v === 'number' ? visible(v).replace(/\r\n?/g, '\n').split('\n').map(l => l
+    .trimEnd()).join('\n').trim().slice(0, n) :
+  ''; // ligne par ligne : « blancs puis fin de ligne » en un motif coûtait N² (Sécurisation, 29/12)
 /** Un nombre du fichier dans [lo, hi] ; null sinon (un texte qui n'est pas un nombre, un booléen, hors bornes). */
 const within = (v, lo, hi) => (typeof v === 'number' || typeof v === 'string' && /^\s*-?\d+(\.\d+)?\s*$/.test(v)) && +v >= lo && +v <= hi ?
   +v : null;

@@ -65,7 +65,7 @@ export function read(sources, {
       text: String(src?.text ?? '')
     })),
     // un Markdown de mission n'est pas du YAML (« # Mission … » est un commentaire YAML) : il est lu à part, puis rejoint le YAML de sa mission
-    isMd = x => x.text.length <= LIMITS.bytes && MD.isMissionMd(x.text) && !/^\s*(schema|mission)\s*:/m.test(x.text),
+    isMd = x => x.text.length <= LIMITS.bytes && MD.isMissionMd(x.text) && !/^[ \t]*(schema|mission)[ \t]*:/m.test(x.text),
     mds = list.map((x, i) => isMd(x) ? {
       i,
       doc: MD.fromMarkdown(x.text)
