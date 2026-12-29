@@ -9961,14 +9961,14 @@ def a149(c):
         c.eq(c.js(texts), ['one'], 'at 390 px: one note, the others wait', what='one at a time')
         c.shot(f'A151_note_{c.width}_delivered.png')
         c.js(close)
-        c.eq(c.js(texts), ['two'], 'the next appears when the shown one is closed', what='next')
+        c.eq(c.js(texts), ['three'], 'the next appears when the shown one is closed: what goes wrong first (the alert, arrived after the information, comes before it: the ergonomist, 29 Dec 2026)', what='next')
         c.js("() => window.SogFrame.notify('boom', 'err', { key: 'e1' })")
-        c.eq(c.js(texts), ['boom'], 'an error goes in front of an information', what='error first')
+        c.eq(c.js(texts), ['boom'], 'an error goes in front of an alert and of an information', what='error first')
         c.js("() => window.SogFrame.notify('three again', 'warn', { key: 'k3' })")
         c.js(close)
-        c.eq(c.js(texts), ['two'], 'the information the error hid comes back first', what='comes back')
+        c.eq(c.js(texts), ['three again'], 'the alert the error hid comes back first, before the information; a note of the same key replaced its queued one (not twice)', what='comes back')
         c.js(close)
-        c.eq(c.js(texts), ['three again'], 'a note of the same key replaced its queued one (not twice)', what='replaced')
+        c.eq(c.js(texts), ['two'], 'then the information, which was not thrown', what='information then')
         c.js(close)
         c.eq(c.js(texts), [], 'nothing left, nothing stuck', what='empty')
         # a note with an action stays until clicked: it never blocks the queue (what is SHOWN is read from window.__shown, what was ASKED from window.__notes)
@@ -27407,6 +27407,12 @@ def k3070(c):
       N('Erreur six', 'err', { key: 'e6' }); await wait(500); out.s6c = [shown(), chip()];
       N('Alerte apres erreur', 'warn', { key: 'w6c' }); await wait(500); out.s6d = [shown(), chip()];
       await clear(); N('Alerte sept', 'warn', { key: 'w7', action: { label: 'Faire', run() {} } }); await wait(500); N('Alerte huit', 'warn', { key: 'w8' }); await wait(500); out.s6e = [shown(), chip()];
+      // 7. the ORDER OF THE QUEUE when the shown note is closed (the ergonomist, 29 Dec 2026: two questions, two rules): what goes wrong first (an error or an alert, in their order of arrival), then the
+      //    information, the action note waits. An information and an action note wait behind an error; an alert comes later: the alert comes back BEFORE the information that arrived earlier
+      await clear(); N('Info sept', 'info', { key: 'i7' }); await wait(400); N('Action sept', 'info', { key: 'a7', action: { label: 'Faire', run() {} } }); await wait(400); N('Erreur sept', 'err', { key: 'e7' }); await wait(400);
+      N('Alerte sept bis', 'warn', { key: 'w7b' }); await wait(400); out.s7 = [shown(), chip()];
+      const next = async () => { document.querySelector('#fNotes .f-note [data-x]').click(); await wait(500); return [shown(), chip()] };
+      out.s7b = await next(); out.s7c = await next(); out.s7d = await next();
       await clear(); return out }""")
     c.eq(r['s1'], [['a1'], '+1'], 'an information note yields to an action note: the action is shown, the information waits and the chip counts it', what='info yields')
     c.eq(r['s1b'], [['i1'], None], 'the action closed, the information waiting comes back (it was not thrown)', what='info read again')
@@ -27421,6 +27427,8 @@ def k3070(c):
     c.eq(r['s6b'], [['w6'], '+2'], 'another alert never goes in front of an alert: it waits behind (counted)', what='alert behind alert')
     c.eq(r['s6c'], [['e6'], '+3'], 'an error goes in front of an alert', what='error in front')
     c.eq(r['s6d'], [['e6'], '+4'], 'an alert never goes in front of an error', what='alert behind error')
+    c.eq([r['s7'], r['s7b'], r['s7c'], r['s7d']], [[['e7'], '+3'], [['w7b'], '+2'], [['i7'], '+1'], [['a7'], None]],
+         'the queue empties by the order of the ergonomist (29 Dec 2026): what goes wrong first (the alert comes back BEFORE the information that arrived earlier), then the information, the action note last; the chip counts the same', what='drain order')
     c.eq(r['s6e'], [['w7'], '+1'], 'an action note of the alert kind is not moved by another alert', what='alert action kept')
     c.check_errors()
 

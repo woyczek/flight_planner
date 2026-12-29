@@ -1146,11 +1146,12 @@
       nextNote();
     }
   }
-  /** La note suivante de la file, quand plus aucune n'est affichée : une note sans action d'abord (une note à action attend, elle ne bloque pas les autres). */
+  /** La note suivante de la file, quand plus aucune n'est affichée : ce qui va mal d'abord (une erreur ou une alerte, dans leur ordre d'arrivée), puis une note sans action (l'information) ; une note à
+   *  action attend, elle ne bloque pas les autres. Le vidage n'est pas la prise de place à l'arrivée (notes_more.js, yields) : deux questions, deux règles (l'ergonome, 29 déc. 2026). */
   function nextNote() {
     while (noteQueue.length && window.FrameNotesMore?.stacked($('fNotes')).length < window.FrameNotesMore?.cap()) {
-      const i = noteQueue.findIndex(x => !x.o.action);
-      showNote(noteQueue.splice(i < 0 ? 0 : i, 1)[0]);
+      const i = [x => x.kind === 'err' || x.kind === 'warn', x => !x.o.action].map(f => noteQueue.findIndex(f)).find(k => k >= 0) ?? 0;
+      showNote(noteQueue.splice(i, 1)[0]);
     }
   }
   /** Pose une note : effacée seule (6 s, erreur 12 s) ou par sa croix ; action : un bouton, la note reste jusqu'au clic. */
