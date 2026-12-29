@@ -78,6 +78,7 @@ ac.estimate('TBM9');                                // { kgPerHour, tasKt, basis
 ac.minRunway('A320', sheet);                         // { ft, origin: 'pilot' | 'landing' | 'takeoff' } or { ft: null, origin: null } (SOG-0858)
 ac.gaps([{ id, type, sheet }], { max: 200 });      // { rows: [{ missing, covered, blocks, degrades }], counts, truncated }: closed codes, on demand (SOG-0858)
 aerodb.on('change', () => redraw());                // a zone loaded, a published file changed
+aerodb.on('nat', () => redraw());                   // a NAT read that ENDED WELL (no payload: read natState(); never a `change`)
 ```
 
 Rules for modules:

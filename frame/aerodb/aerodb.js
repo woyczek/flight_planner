@@ -559,6 +559,7 @@
       loading = new Map(), // zone → promesse de chargement
       missing = new Set(), // zones sans fichier publié (sondées en vain)
       listeners = new Set(),
+      natFns = new Set(), // écouteurs de `on('nat')` : une lecture NAT qui a réussi (sans charge : ils relisent natState())
       stateFns = new Set(); // écouteurs de l'état de la base (on('state')) : lecture commencée ou finie, base rafraîchie
     let listing = false, // la liste des zones publiées est en cours de lecture
       asked = false, // la base a été demandée au moins une fois
@@ -568,7 +569,7 @@
       majorP = null, // grandes villes du monde (format découpé)
       worldP = null, // villes du monde entier (ancien format)
       aircraftP = null;
-    const emitState = () => stateFns.forEach(fn => {
+    const emitState = (set = stateFns) => set.forEach(fn => {
       try {
         fn();
       } catch {
@@ -2140,7 +2141,7 @@
       },
       /** Écoute des changements (zone ouverte, fichier publié changé) ; rend la fonction de désabonnement. */
       on(event, fn) {
-        const set = event === 'change' ? listeners : event === 'state' ? stateFns : null;
+        const set = event === 'change' ? listeners : event === 'state' ? stateFns : event === 'nat' ? natFns : null;
         if (!set) return () => {};
         set.add(fn);
         return () => set.delete(fn);
@@ -3280,6 +3281,8 @@
             natRefresh.lastAt = now(); // un travail a tourné (SOG-0470) : noté avant d'en lire l'issue
             if (r?.result?.ok === false) throw new Error('nat refresh failed');
             await natReread();
+            // une lecture NAT qui a réussi le dit sur son événement, jamais sur `change` (la Carte, Données et la coque y relisent)
+            emitState(natFns);
             // SOG-0413 (c) : le message relu est-il le même ? (files[0].unchanged du travail : nat_tracks.json non réécrit)
             return r?.result?.files?.[0]?.unchanged === true ? {
               unchanged: true
