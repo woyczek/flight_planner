@@ -387,6 +387,7 @@
     levelFt = 0, // SOG-0694 : le niveau de croisière du vol (l'échelle monte jusqu'à lui)
     ceilFt = 0, // SOG-0694 : le plafond de l'aéronef (tracé s'il tombe dans l'échelle)
     ceilText = '', // SOG-0694 : ses mots
+    lines = [], // le profil réduit au-dessus du plafond (l'ergonome, 30/12) : [{ ft, text, kind: 'limit' | 'level' }], tracés dans la coupe
     placer = null // le placeur de la passe de la coupe (profile_view.js)
   }) {
     const geo = P().draw(ctx, data, {
@@ -406,6 +407,7 @@
       levelFt,
       ceilFt,
       ceilText,
+      lines,
       maxLabels: 7, // au plus 7 espaces étiquetés par écran ; les autres dans la liste du dessous
       reserveBottom: 18 * scale, // marques NM posées par module.js au bas de la coupe
       placer,

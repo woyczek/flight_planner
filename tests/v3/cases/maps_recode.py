@@ -15131,6 +15131,62 @@ def k2888(c):
     c.check_errors()
 
 
+
+# the trajectory of the weather (modules/atmosphere/atmo.js trajectory) for a flight of LFXC -> LFXD at 16000 ft, with the profile `p` (null:
+# without a profile of Fuel), as the numbers it gives: TOC, TOD, the minutes and the altitude every 10 NM
+_K3391_WX = """async p => { const A = await import('/modules/atmosphere/atmo.js'), pts = [{ lat: 46.40, lon: -0.70 }, { lat: 45.60, lon: 0.40 }];
+  const t = A.trajectory(pts, { levelFt: 16000, profile: p, depFt: 330, arrFt: 330, cruiseKt: 115 });
+  return { toc: t.toc, tod: t.tod, at: [0, 10, 20, 30, 40, 50].map(nm => [Math.round(t.minutesAt(nm) * 10), Math.round(t.planned?.(nm) ?? t.computed?.(nm) ?? -1)]) } }"""
+
+
+@case('K3391', 'Above the DECLARED ceiling, Fuel writes a REDUCED profile, marked by a closed field (profile.overCeil: { levelFt, type }) and '
+      'the two limits, with no path, no marks, no TOC / TOD, no rate; the cut of the Map draws the ceiling, the calculated climb limit and the '
+      'requested level above them, with no climb curve, no TOC, no TOD, and says the sentence of Fuel\'s bar, « Pas de devis : au-dessus du '
+      'plafond du C172 (FL140). », then « Ouvrir Carburant »; the weather reads it as no profile at all', 'D', tags=('maps', 'fuel'),
+      designs=('standard',), screens=True,
+      rule='the ergonomist, 30 Dec 2026 (conditions 1 to 4): a level above the declared ceiling is never quoted (600a0ae614), so Fuel wrote '
+      'nothing and the cut said only « aucun niveau de croisière », or kept the profile of an older level; the brief and the nav plan of Fuel '
+      'never read current_flight.profile (they read the quote, null above the ceiling)')
+def k3391(c):
+    from cases.fuel import FUEL
+    _k2886_clock(c)
+    # 1. Fuel, the writer: the C172 (declared ceiling FL140, calculated limit FL121) at 16000 ft
+    f = _k2886_flight({}, level=16000)
+    f.pop('profile')
+    c.open('fuel', docs=[[PATH, f, 'document'], ['aircraft/sheets/C172-ESSAI.json', _K2886_SHEET, 'document']], aero_extra=_K2886_AD)
+    c.until(f"!!document.querySelector('{FUEL} [data-overceil]')", timeout=15000, what='Fuel says no quote above the ceiling')
+    d = c.until_doc(PATH, lambda d: 'overCeil' in (d.get('profile') or {}), 'the reduced profile written (red before: no profile at all)', timeout=15000)
+    p = d['profile']
+    c.eq(p['overCeil'], {'levelFt': 16000, 'type': 'C172'}, 'the closed field: the requested level and the type', what='profile.overCeil')
+    c.eq(p.get('declaredCeilingFt'), 14000, 'the declared ceiling, under its name', what='declaredCeilingFt')
+    c.eq(sorted(k for k in p if k not in ('overCeil', 'declaredCeilingFt', 'climbLimitFt')), [], 'nothing of a computed profile: no path, marks, TOC, TOD, rate', what='other keys')
+    # 2. the Map, the first reader
+    m = _k2886_map(c, {**f, 'profile': p})
+    words = [t[0] for t in m['texts']]
+    c.ok(not any(re.match(r'(TOC|TOD)\b', w) for w in words), words, 'no TOC, no TOD in the cut', what='TOC / TOD')
+    c.ok('FL160' in words, words, 'the requested level is drawn and named, FL160', what='requested level')
+    c.ok(any(w.startswith('Limite de montée calculée') and 'FL121' in w for w in words), words, 'the calculated climb limit is drawn and named', what='climb limit')
+    top = [t[0] for t in _k2886_top(m)]
+    c.ok(any(re.fullmatch(r'Plafond ?: FL140', w) for w in top), top, 'the declared ceiling at the top edge, « Plafond : FL140 »', what='ceiling')
+    st = c.js("() => { const S = window.__mp.S, pc = document.querySelector('.mp-pc'); return { over: pc.dataset.over || '', plan: !!S.prof?.plan, "
+              "notes: (document.querySelector('.mp-notes')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' '), "
+              "fuel: !!document.querySelector('.mp-notes [data-go=\"fuel\"]') } }")
+    c.ok(st['over'] == '1' and not st['plan'], st, 'the cut is the reduced one: no trajectory computed', what='reduced cut')
+    c.ok('Pas de devis : au-dessus du plafond du C172 (FL140).' in st['notes'] and st['fuel'], st, 'the sentence of Fuel\'s bar, then « Ouvrir Carburant »', what='sentence')
+    c.ok('aucun niveau de croisière' not in st['notes'], st, 'never « aucun niveau de croisière » (red before)', what='no-level sentence')
+    if c.width == 390:
+        c.js("() => { document.querySelector('.mp-pc').scrollIntoView({ block: 'start' }); return true }")
+    c.shot(f'K3391_{c.width}_au_dessus_du_plafond.png')
+    c.tap('[data-module=maps] .mp-chip[data-notes]')   # the notes of the sheet, in view (the button of K3301)
+    c.wait(600)
+    c.js("() => { const p = document.querySelector('.mp-notes [data-overceil]'), n = document.querySelector('.mp-notes'); n.scrollTop = p.offsetTop - n.offsetTop - 4; return true }")
+    c.wait(200)
+    c.shot(f'K3391_{c.width}_phrase.png')
+    # 3. the weather, the second reader: the reduced profile is read as no profile (its own rates and TOC / TOD, never a computed one)
+    c.eq(c.js(_K3391_WX, p), c.js(_K3391_WX, None), 'the trajectory of the weather is the one without a profile of Fuel', what='weather')
+    c.check_errors()
+
+
 @case('D341', 'SOG-0715 (the ergonomist reverses SOG-0512): offline the map moves and zooms as online — MapLibre runs on a style WITHOUT tiles (a plain sea colour), the route and the layers stay drawn, and the note of the sheet says the base map is missing', 'D', tags=('maps',),
       designs=('standard',), night=False, screens=True,
       rule='SOG-0715 (the user, from the phone: « elle reste fixe, on ne peut rien faire »): offline the Map fell to its own plain background, which had neither zoom nor pan (SOG-0512); the library is in the repository and in the service worker, only the style needed the network. Now: a style object without source, glyphs or sprite (map_base.needsNetwork), the same gestures; the plain background of the Map stays only when the library or WebGL is missing')

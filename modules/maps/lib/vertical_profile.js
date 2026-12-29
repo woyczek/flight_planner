@@ -590,6 +590,7 @@
     0, // SOG-0694 : la limite de l'aéronef (SOG-0674 : le plafond déclaré ou la limite de montée calculée, la plus basse) : tracée à sa hauteur si elle tombe dans l'échelle (qui suit le vol, jamais elle), sinon dite au bord haut
     ceilText =
     '', // SOG-0694 : ses mots (« Plafond : FL410 », « Limite de montée calculée : FL121 »), écrits par l'appelant ; sans eux, rien n'est dit ni tracé
+    lines = [], // V3 maps (l'ergonome, 30/12) : le profil réduit au-dessus du plafond, [{ ft, text, kind: 'limit' | 'level' }] — tiretés, nommés dans le cadre
     scale = 1,
     limitFt,
     title = '',
@@ -783,6 +784,35 @@
       ctx.lineTo(W - padR, Y(ceilFt));
       ctx.stroke();
       ctx.restore();
+    }
+    // le profil réduit (aucun devis au-dessus du plafond déclaré) : la limite de montée calculée (gris du plafond) et le niveau demandé (le
+    // violet du plan), en TIRETÉS — rien n'est calculé ; leurs mots à gauche, au-dessus du trait, dans le cadre (dessous s'il touche le haut)
+    const linesOut = [];
+    for (const l of lines || []) {
+      if (!(+l.ft > bottom && +l.ft <= top)) continue;
+      const y = Y(+l.ft),
+        lvl = l.kind === 'level';
+      ctx.save();
+      ctx.strokeStyle = lvl ? '#6a1b9a' : CEIL_COLOR;
+      ctx.lineWidth = (lvl ? 2 : 1.6) * scale;
+      ctx.setLineDash([7 * scale, 5 * scale]);
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(W - padR, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = `${lvl ? 'bold ' : ''}${f}px Arial, sans-serif`;
+      ctx.textAlign = 'left';
+      const under = y - f - 3 * scale < padT;
+      ctx.textBaseline = under ? 'top' : 'bottom';
+      ctx.fillStyle = lvl ? '#6a1b9a' : '#56626b';
+      ctx.fillText(String(l.text || ''), padL + 4 * scale, under ? y + 3 * scale : y - 3 * scale);
+      ctx.restore();
+      linesOut.push({
+        ft: +l.ft,
+        kind: l.kind,
+        y
+      });
     }
     // espaces : bande plancher → plafond (plancher / plafond ASFC suivant le relief)
     const drawnZones = new Map(), // V3 maps : type d'espace → couleur, pour la légende (ce qui est réellement dessiné)
@@ -1316,6 +1346,7 @@
         drawn: ceilIn // SOG-0722 : le trait est tracé (dans l'échelle) ou seulement dit au bord haut (au-dessus)
       } : null, // SOG-0694 : le plafond de l'aéronef, tracé (drawn) ou dit au bord haut
       placer: pl, // le placeur de la coupe : les contraintes des procédures s'y posent (procs.js, drawProfileCons)
+      lines: linesOut, // le profil réduit : les traits tracés (K3391)
       drawn: { // V3 maps : ce que la coupe a dessiné (la légende de la feuille le lit, jamais un texte fixe)
         plan: !!data.plan,
         tocTod: tocShown,

@@ -92,11 +92,16 @@ export function profileCeilings(C) {
  *  le modèle calcule, « Au-dessus de la limite de montée calculée du {type} (FL{c}) ; plafond déclaré : FL{d}. » — dit, jamais refusé ;
  *  « » sinon. */
 export function ceilLine(C, levelFt, type, tt) {
-  const {
-    declared,
-    calc
-  } = ceilingsOf(C),
-    lv = +levelFt || 0,
+  return limitsLine(ceilingsOf(C), levelFt, type, tt);
+}
+
+/** La ligne de ceilLine pour deux limites données { declared, calc } (pieds ou null) : celles du devis (ceilingsOf), ou celles qu'un profil
+ *  réduit porte (overWords, la Carte). */
+function limitsLine({
+  declared,
+  calc
+}, levelFt, type, tt) {
+  const lv = +levelFt || 0,
     t = String(type || '').toUpperCase().slice(0, 12);
   if (declared && lv > declared) return tt(TX.lvlCeil, {
     type: t,
@@ -148,7 +153,33 @@ export function markLevel(el, over) {
 /** L'ergonome (23 déc. 2026, point c) : la barre du résultat d'un niveau au-dessus du plafond — « Pas de devis : » et la ligne du plafond
  *  (ceilLine), sa première lettre en minuscule ; « » sinon. */
 export function overLine(C, levelFt, type, tt) {
-  const l = ceilLine(C, levelFt, type, tt);
+  return noQuoteOf(ceilLine(C, levelFt, type, tt), tt);
+}
+
+/** Le profil RÉDUIT qu'écrit Carburant au-dessus du plafond déclaré (l'ergonome, 30/12) : aucun devis, donc ni chemin, ni repères, ni
+ *  TOC / TOD, ni taux ; le champ fermé overCeil { levelFt, type } le distingue d'un profil calculé (la Carte trace les limites et le
+ *  niveau demandé, la météo le lit comme l'absence de profil), et les deux limites sous leur nom (profileCeilings). null sinon. */
+export function reducedProfile(C, type) {
+  return C?.overCeil && +C.levelFt > 0 ? {
+    overCeil: {
+      levelFt: +C.levelFt,
+      type: String(type || '').toUpperCase().slice(0, 12)
+    },
+    ...profileCeilings(C)
+  } : null;
+}
+
+/** La phrase de la barre de Carburant (overLine) lue sur un profil réduit (reducedProfile) : « Pas de devis : au-dessus du plafond du
+ *  {type} (FL…). » ; « » pour un autre profil. La Carte la dit sous sa coupe : les mêmes mots, une seule source. */
+export function overWords(P, tt) {
+  return P?.overCeil ? noQuoteOf(limitsLine({
+    declared: +P.declaredCeilingFt || null,
+    calc: +P.climbLimitFt || null
+  }, P.overCeil.levelFt, P.overCeil.type, tt), tt) : '';
+}
+
+/** « Pas de devis : {la ligne, sa majuscule baissée} » ; « » sans ligne. */
+function noQuoteOf(l, tt) {
   return l ? tt(TX.noQuote, {
     w: l.charAt(0).toLowerCase() + l.slice(1)
   }) : '';

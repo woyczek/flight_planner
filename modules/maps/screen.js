@@ -3,6 +3,9 @@
 // fond uni), les jetons de dessin du design et de la nuit, l'ancre de l'aide en ligne.
 
 import {
+  overWords
+} from '../fuel/ceiling.js'; // la phrase de Carburant au-dessus du plafond, une seule source (l'ergonome, 30/12)
+import {
   onTheme as onFrameTheme
 } from '../../frame/lib/theme.js?v=0'; // la même adresse que le cadre (app.js) : un seul module, un seul observateur
 import {
@@ -578,7 +581,9 @@ export async function status() {
   if (S.prof && !S.prof.terrainOk) soft.push(`<p>${esc(tt(TX.noTerrain))}</p>`); // tant que rien n'est arrivé, ou faute de relief
   // la trajectoire verticale : ce qui manque quand elle n'est pas tracée (le niveau), ce qui est estimé quand elle l'est (SOG-0006)
   if (S.prof && !onMission()) {
-    if (!S.prof.plan) soft.push(`<p>${esc(tt(TX.planNoLevel))}${toFuelBtn()}</p>`);
+    // au-dessus du plafond déclaré (profil réduit) : la phrase de la barre de Carburant, la même forme que la coupe sans niveau
+    if (S.profOver) soft.push(`<p data-overceil>${esc(overWords(S.profOver, tt))}${toFuelBtn()}</p>`);
+    else if (!S.prof.plan) soft.push(`<p>${esc(tt(TX.planNoLevel))}${toFuelBtn()}</p>`);
     else if (window.MapsProfile?.planNote(S.prof)) soft.push(`<p>${esc(tt(window.MapsProfile.planNote(S.prof) === 'rates' ? TX.planRates : TX.planEstimated))}</p>`);
   }
   // la route n'est que la ligne droite départ → arrivée : dit ; le lien vers l'étape Route de Carburant SEULEMENT là où la route peut se calculer (pas en

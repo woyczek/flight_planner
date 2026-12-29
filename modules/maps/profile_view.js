@@ -123,6 +123,7 @@ export async function buildProfile() {
   if (pts.length < 2 || S.route.unknown?.length) {
     S.prof = null;
     S.geo = null;
+    S.profOver = null;
     return drawProfile();
   }
   const key = S.route.updated;
@@ -160,18 +161,21 @@ export async function buildProfile() {
   // profile.path qui ne couvre plus la coupe est de plus écarté par MapsProfile.build
   const stale = f?.by === 'maps',
     P = stale ? null : f?.profile || null,
+    // l'ergonome, 30/12 : au-dessus du plafond déclaré, le profil RÉDUIT de Carburant (overCeil, sans devis) : aucune trajectoire, ni la
+    // sienne ni une que SiaProfile calculerait ; la coupe trace les limites et le niveau demandé (paintProfile), la phrase est dite (status)
+    over = P?.overCeil ? P : null,
     // la trajectoire que le devis de Carburant compte (SOG-0927) : profile.path et ses repères ; un vol du devis écrit avant eux (tocNm /
     // todNm sans path) : le même chemin refait par le cadre (flightVertical, celui des vents de la route) ; jamais une trajectoire que
     // SiaProfile calculerait seul pour un vol de Carburant
-    planned = !P ? null : P.path?.length ? {
+    planned = !P || over ? null : P.path?.length ? {
       path: P.path,
       marks: P.marks
     } : +P.tocNm > 0 || +P.todNm > 0 ? flightVertical(f, {
       flown: flown || undefined
     }) : null,
     opts = (elevation, withMora) => ({
-      levelFt: S.route.levelFt,
-      profile: P && planned ? {
+      levelFt: over ? 0 : S.route.levelFt,
+      profile: over ? null : P && planned ? {
         ...P,
         marks: planned.marks
       } : P,
@@ -185,6 +189,7 @@ export async function buildProfile() {
     // les échantillons sont sur la route déroulée : relief et MORA lus à la longitude enroulée
     relief = navigator.onLine === false ? null : (lat, lon) => S.terrain(lat, outLon(lon)),
     run = S.profRun = (S.profRun || 0) + 1;
+  S.profOver = over;
   // la coupe d'abord sans rien à attendre — ni tuile de relief ni lecture des MORA (« relief indisponible ») : aucune attente ne
   // retient sa construction ; puis refaite avec le relief, ou à défaut les MORA des cases (les limites ASFC des espaces suivent le
   // relief : leur traversée change avec lui), elle la remplace si rien n'a changé entre-temps (SPEC § 8.3)
@@ -295,6 +300,7 @@ export function drawProfile() {
   // la fenêtre au centième de NM, comme la coupe (deux arrondis différents d'une même fenêtre ne se comparent pas)
   setData(S.pc, 'window', `${(g.w0 / FT_NM).toFixed(2)},${(g.w1 / FT_NM).toFixed(2)}`);
   setData(S.pc, 'scale', `${g.bottom},${g.top}`);
+  setData(S.pc, 'over', S.profOver ? '1' : ''); // le profil réduit au-dessus du plafond (K3391)
   setData(S.pc, 'ceil', g.ceil ? `${g.ceil.ft},${g.ceil.drawn ? 'line' : 'edge'}` : ''); // SOG-0694 : le plafond de l'aéronef, tracé (line) ou dit au bord haut (edge)
   setData(S.pc, 'plot', `${Math.round(g.padL)},${Math.round(g.W - g.padR)}`);
   setData(S.pc, 'ticks', g.ticks.map(m => m.nm).join(','));
@@ -336,6 +342,22 @@ function routeFixes() {
   };
   return list;
 }
+/** Les traits du profil réduit (l'ergonome, 30/12 : au-dessus du plafond déclaré, sans devis) : la limite de montée calculée quand
+ *  Carburant l'a écrite, nommée par ses mots, puis le niveau demandé (« FL160 »), au-dessus ; [] pour un autre profil. Le plafond
+ *  déclaré reste le trait de toujours (ceilFt), ses mots au bord haut. */
+function overLines(P) {
+  return P ? [+P.climbLimitFt > 0 ? {
+    ft: +P.climbLimitFt,
+    text: tt(CEIL_TX.profCalc, {
+      n: level(+P.climbLimitFt)
+    }),
+    kind: 'limit'
+  } : null, {
+    ft: +P.overCeil.levelFt,
+    text: level(+P.overCeil.levelFt),
+    kind: 'level'
+  }].filter(Boolean) : [];
+}
 /** Un tour de la passe de la coupe (ctx, placeur pl) : la coupe (SiaProfile), les contraintes, les marques NM au bas du cadre, les
  *  points des voies ; rend la géométrie, avec cons (contraintes dessinées), ticks (marques NM) et fixes (points des voies
  *  écrits). */
@@ -349,12 +371,15 @@ function paintProfile(ctx, pl, W, H) {
     // SOG-0694 : le glisser d'un palier élargit l'échelle ; les bandes des SIGMET aussi
     reach: Math.max(S.edit?.reach || 0, sigReach()),
     levelFt: S.route?.levelFt || 0,
-    ceilFt: S.route?.ceilFt ||
+    ceilFt: (S.profOver ? +S.profOver.declaredCeilingFt : S.route?.ceilFt) ||
       0, // SOG-0694 : la plus basse des deux limites de l'aéronef (tracée si elle tombe dans l'échelle, sinon dite au bord haut)
     // SOG-0674 : nommée par les mots de Carburant (ceiling.js), dans la langue de l'écran : la limite calculée n'est jamais « plafond »
-    ceilText: S.route?.ceilFt > 0 ? tt(S.route.ceilCalc ? CEIL_TX.profCalc : CEIL_TX.profCeil, {
+    ceilText: S.profOver?.declaredCeilingFt > 0 ? tt(CEIL_TX.profCeil, {
+      n: level(+S.profOver.declaredCeilingFt)
+    }) : S.route?.ceilFt > 0 ? tt(S.route.ceilCalc ? CEIL_TX.profCalc : CEIL_TX.profCeil, {
       n: level(S.route.ceilFt)
     }) : '',
+    lines: overLines(S.profOver), // le profil réduit : la limite de montée calculée et le niveau demandé, au-dessus du plafond
     placer: pl
   });
   // la marge de la croisière sur le relief lu (SOG-0502) : la part fautive de la ligne et son chiffre, peints par le bloc du profil

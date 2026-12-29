@@ -8295,7 +8295,7 @@ function verticalProfile(q) {
  *  TOD tels que le devis les compte (ceux de la tuile). La Carte et les vents de la route les lisent ; aucun n'en refait le calcul. */
 function profileOf(C) {
   const p = verticalProfile(C.q);
-  if (!p) return p;
+  if (!p) return CEIL.reducedProfile(C, ceilType(C)); // au-dessus du plafond déclaré : le profil réduit (sans devis), sinon rien
   Object.assign(p, CEIL.profileCeilings(C)); // SOG-0674 : le plafond déclaré et la limite calculée, chacun sous son nom (jamais ceilingFt)
   const vp = verticalPlan(fpNow() || S.flight.route?.points, C.q, {
     distanceNm: C.nm
