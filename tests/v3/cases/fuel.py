@@ -19161,6 +19161,10 @@ def _k3006_launcher(c, refuse_auto=None):
         p = st['posts'][n - 1] if 1 <= n <= len(st['posts']) else {}
         if p.get('verb') == 'hosts':
             return {'id': i, 'set': 'base', 'verb': 'hosts', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': {'ok': True, 'hosts': ['sia.test']}}
+        # the NAT read of a screen that opens (zones ['nat'], automatic) ends at once, as a short job does (K3305's bench): the block of the base, which follows any job
+        # of the base it finds, would otherwise say a build for it forever
+        if p.get('verb') == 'update' and (p.get('args') or {}).get('zones') == ['nat']:
+            return {'id': i, 'set': 'base', 'verb': 'update', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'zones', 'log': [], 'result': {'ok': True, 'zones': ['nat']}}
         if p.get('verb') == 'update':
             return {'id': i, 'set': 'base', 'verb': 'update', 'state': 'running', 'alive': 'yes', 'step': 'base', 'done': 0, 'total': 1, 'unit': 'zones', 'log': []}
         return {'id': i, 'set': p.get('set', 'base'), 'verb': p.get('verb', ''), 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': {'ok': True}}
@@ -19326,7 +19330,8 @@ def _k3305_bench(c):
             i = urllib.parse.parse_qs(u.query).get('id', [''])[0]
             if i:
                 body = view(i)
-            else:   # the LAST job of the base, running or ended (as the launcher answers it: the block that follows a job reads its end there)
+            else:   # the LAST job of the base, running or ended, the NAT read of a screen that opens included (a base/update, not a parallel read: tools/regen_jobs.py
+                # PARALLEL, `view`), as the launcher answers it: the block that follows a job reads its end there
                 ids = ['j' + str(k) for k, p in enumerate(st['posts'], 1) if p.get('set') == 'base' and p.get('verb') == 'update']
                 body = {'job': view(ids[-1])} if ids else {}
         route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
@@ -19365,6 +19370,10 @@ _K3305_WAIT = {'fr': 'La route se calculera dès que les données de {c} seront 
                'es': 'La ruta se calculará en cuanto los datos de {c} estén en este equipo.'}
 _K3305_WAIT_FR = 'La route se calculera dès que les données de France (métropole et outre-mer) seront sur ce poste.'
 _K3305_AUTO_ROUTE = 'LFXC TSX01 UX7 TSX03 LFXD'   # the airway UX7 of the zone, as « Auto » writes it once the zone is there (seen on the bench, the pilot's own touch)
+# the block that follows a job, its failure note in the frame, and the cause the block states after a failure (frame/aerodb/base_absent.js W.failedSite, the site the launcher names)
+_K3306_BUILDING = "document.querySelector('[data-module=fuel] [data-nobase] [data-state]')?.dataset.state === 'building'"
+_K3306_FAILNOTE = "[...document.querySelectorAll('#fNotes .f-note')].some(n => /échec/.test(n.textContent))"
+_K3306_CAUSE = 'La mise à jour de la base n’a pas abouti : sia.test ne répond pas.'
 _K3305_FACT = ('frame/aerodb/base_absent.js `launch()` (the job of `reference.take`): its end must make the base be read again (AeroDB c38749adae) ; '
                'nothing else tells the page that the launcher wrote the zone')
 
@@ -19500,8 +19509,10 @@ def k3305(c):
     c.check_errors()
 
 
-@case('K3306', 'The same flight, the site FAILS: the frame\'s note says the failure with ONE « Réessayer » (none in the block of Fuel), the block goes back to its state before the job, '
-      'no second automatic base/update (no loop), the quote still states the straight line', 'F',
+@case('K3306', 'The same flight, the site FAILS: the frame\'s note says the failure with ONE « Réessayer » (none in the block of Fuel), the block that saw the job goes back to its '
+      'state before it, no second automatic base/update (no loop), the quote still states the straight line ; « Réessayer » of the note touched: ONE new base/update, a gesture '
+      '(not automatic), the block follows it (« en construction… », « Arrêter »), the note closes ; that job fails too and the page is opened again: the block states the cause, '
+      'without « Réessayer » (it would replay the whole country, not the need of the flight)', 'F',
       tags=('fuel', 'aerodb'), designs=('standard',), night=False, screens=False, langs4=False, rule=_K3305_RULE)
 def k3306(c):
     st = _k3305_bench(c)
@@ -19510,18 +19521,51 @@ def k3306(c):
     _k3305_type(c)
     jobs = _k3305_flight_job(st, c, 'the flight asks its country')
     c.until(_K3305_JOBS_ON, timeout=8000, what='the jobs line of the frame')
+    # the job RUNS before it fails (a site that does not answer takes its time): the block has heard it start (the first progress of the job, `aerodb:building`)
+    c.until(_K3306_BUILDING, timeout=12000, what='Q1: the block follows the job of the flight')
     s1 = c.js(_K3305_SEE)
-    bad = [] if [s1['state'], s1['stop']] == ['building', _K3305_STOP] else [f'Q1 during the job: the block says {s1["block"]!r} — expected « {_K3305_BUILDING} » with « {_K3305_STOP} »']
+    c.eq([s1['state'], s1['stop'], s1['line']], ['building', _K3305_STOP, _K3305_LINE], f'Q1 during the job: « {_K3305_BUILDING} » with « {_K3305_STOP} », the straight line under it',
+         what=f'the block: {s1["block"]!r}')
     _k3305_end(c, st, jobs[0][0], 'site')
-    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => /échec/.test(n.textContent))", timeout=10000, what='the note of the failure')
+    c.until(_K3306_FAILNOTE, timeout=10000, what='the note of the failure')
     c.wait(6000)   # the bounded wait of a loop: an automatic request would come back within it
     s2 = c.js(_K3305_SEE)
     c.ok(_K3305_FAILED in s2['notes'], s2['notes'], 'the frame says the failure of the job (the sentence of the jobs, out of this lot: « Signalez-le »)', what='note')
     c.eq(s2['retry'], 1, 'Q3: ONE « Réessayer » on the screen, the note\'s (the place that started the job: the flight\'s need)', what='« Réessayer »')
     c.eq(len(_k3305_flight_job(st, c, 'after the failure')), 1, 'no second automatic base/update after the failure (no loop)', what='requests')
-    c.eq(s2['block'], before, 'Q1: the block goes back to its state before the job', what='block after the failure')
+    c.eq(s2['block'], before, 'Q1: the block that saw the job goes back to its state before it', what='block after the failure')
     c.eq(s2['line'], _K3305_LINE, 'the quote still states the straight line', what='route step')
-    c.ok(not bad, ' ; '.join(bad), 'the block of the base follows the job of the flight (Q1)', what='the block')
+    # the pilot touches « Réessayer » in the note: the same need again, as a GESTURE
+    n0 = len(st['posts'])
+    b = c.page.locator('#fNotes .f-note button', has_text=_K3305_RETRY).first
+    b.tap() if c.phone else b.click()
+    again = _k3305_flight_job(st, c, '« Réessayer » of the note', after=n0)
+    c.eq([(p['args'].get('zones'), bool(p.get('auto'))) for _, p in again], [(['fr'], False)], 'ONE new base/update of the country, a gesture of the pilot (not automatic)',
+         what='the request of « Réessayer »')
+    c.until(_K3306_BUILDING, timeout=12000, what='the block follows the job of « Réessayer »')
+    c.until(f"!({_K3306_FAILNOTE})", timeout=8000, what='the note of the failure closes')
+    s3 = c.js(_K3305_SEE)
+    c.eq([s3['state'], s3['stop'], s3['retry']], ['building', _K3305_STOP, 0], f'after « Réessayer »: « {_K3305_BUILDING} » with « {_K3305_STOP} », no « Réessayer » left',
+         what=f'the block: {s3["block"]!r} ; notes {s3["notes"]}')
+    # that job fails too, then the page is opened again (the frame's note belonged to the page that closed): the block states the cause found on the launcher
+    _k3305_end(c, st, again[0][0], 'site')
+    c.until(_K3306_FAILNOTE, timeout=10000, what='the note of the second failure')
+    n1 = len(st['posts'])
+    c.page.reload()
+    c.ready('fuel')
+    try:
+        c.until("document.querySelector('[data-module=fuel] [data-nobase] [data-state]')?.dataset.state === 'failed'", timeout=12000)
+    except Fail:
+        nat = [p.get('why') for p in st['posts'][n1:] if (p.get('args') or {}).get('zones') == ['nat']]
+        c.ok(False, f'{c.js(_K3305_SEE)["block"]!r} ; posted since the page opened again: NAT read {nat}', f'opened after the failure: the block states the cause « {_K3306_CAUSE} »',
+             'frame/aerodb/base_absent.js `adopt` reads the LAST job of the base (regen/job without id): the NAT read that the screen posts when it opens (a base/update, '
+             'automatic) is that last job, and hides the failed one', what='the block of the page opened after the failure')
+    c.wait(1500)
+    s4 = c.js(_K3305_SEE)
+    c.eq([s4['block'].startswith(_K3306_CAUSE), c.js("() => [...document.querySelectorAll('[data-module=fuel] [data-nobase] button')].map(b => b.textContent.trim())")],
+         [True, []], f'opened after the failure of the need of a flight: the cause « {_K3306_CAUSE} », and no « Réessayer » (the button replays the whole country only)',
+         what=f'the block: {s4["block"]!r}')
+    c.eq([p.get('why') for p in st['posts'][n1:] if p.get('verb') == 'update' and (p.get('args') or {}).get('zones') == ['fr']], [], 'no new base/update of the country when the page opens again', what='requests')
     c.check_errors()
 
 
