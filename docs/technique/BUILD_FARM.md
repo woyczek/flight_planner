@@ -354,6 +354,11 @@ the list `desktop/installed/layout.json`.
 The archive is built in the job as an intermediate file, by the same script and the same list as a release; it is
 not left as an artifact (section 10: one workflow builds the archive of a version, and it is not this one).
 
+**Who the package says it comes from.** The publisher of the suite, « ASR – Aeronautics Software Resources »:
+the name of the `Maintainer` of the `.deb` and the `Vendor` of the `.rpm` (no packager). The address of the
+`Maintainer` is an `example.invalid` one: no address of the publisher is known to the farm, and none is made up.
+That the file was built by the farm and is not signed stays in the description.
+
 **What a package does not hold, and does not do.**
 
 - **No script of the package manager** (no `preinst`, `postinst`, `prerm`, `postrm`, no `%pre`, `%post`, trigger):
@@ -634,6 +639,10 @@ removed it, and nothing was left on his side or on the side of the machine.
   The environment of the pilot's programs is built by the trial, not by a session opened at a screen.
 - The windows of the installer are never clicked (the trial is silent), and the choice of the language by Windows
   is not proved. The package is not signed: Windows says « unknown publisher » to a pilot who opens it.
+  The name it carries as its manufacturer, « ASR – Aeronautics Software Resources », is what the list of the
+  applications shows in its column of publishers; it proves nothing, and « built by the build farm of the
+  project, not signed » stays in the comments of that line. Nothing else follows that name: neither the code
+  Windows knows an older version by, nor the installation folder.
 - Switching the adapters off cuts the machine from GitHub for the time of the start; a run that loses its machine
   there fails without a verdict.
 

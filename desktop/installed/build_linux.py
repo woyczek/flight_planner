@@ -53,7 +53,8 @@ LAYOUT_KEYS = ('package', 'summary', 'homepage', 'license', 'root', 'command', '
 MARKERS = {'deb': 'deb\n', 'rpm': 'rpm\n'}                 # the closed list of what the marker says
 FLOOR = re.compile(r'^MIN_PYTHON = \(3, ([0-9]{1,2})\)$', re.M)
 CEILING = re.compile(r'^MAX_PYTHON = \(3, ([0-9]{1,2})\)$', re.M)
-MAINTAINER = 'SOG suite build farm <nobody@example.invalid>'
+PUBLISHER = 'ASR – Aeronautics Software Resources'              # the same name in the Windows installer
+MAINTAINER = f'{PUBLISHER} <nobody@example.invalid>'     # no address of the publisher is known here: none is made up
 BUILD_HOST = 'sog-farm'                                    # written in the .rpm in place of the name of the machine
 MAX_ENTRY = 64 * 1024 * 1024
 MAX_TOTAL = 512 * 1024 * 1024
@@ -305,7 +306,7 @@ def deb(work, out):
 def spec(lay, st, tree):
     rich = ' or '.join([f'python3 >= 3.{st["floor"]}'] + [f'python{v}' for v in pythons(st)] + [f'python{v.replace(".", "")}' for v in pythons(st)])
     lines = [f'Name: {lay["package"]}', f'Version: {st["package_version"]}', 'Release: 1', f'Summary: {lay["summary"]}', f'License: {lay["license"]}',
-             f'URL: {lay["homepage"]}', 'BuildArch: noarch', 'AutoReqProv: no', f'Requires: ({rich})']
+             f'URL: {lay["homepage"]}', f'Vendor: {PUBLISHER}', 'BuildArch: noarch', 'AutoReqProv: no', f'Requires: ({rich})']
     lines += [f'Requires: {name}' for name in lay['depends']] + [f'Recommends: {name}' for name in lay['recommends']]
     # nothing of the build machine rewrites the carried files: no byte-compilation, no stripping, no debug package
     lines += ['%global __os_install_post %{nil}', '%global debug_package %{nil}', '', '%description'] + describe(lay, st)
@@ -416,7 +417,8 @@ def check_deb(lay, st, package):
 def check_rpm(lay, st, package):
     query = lambda *args: output(['rpm', '-qp', '--nosignature', *args, package]).decode('utf-8')
     head = query('--qf', '%{NAME}\\n%{VERSION}\\n%{RELEASE}\\n%{ARCH}\\n%{BUILDHOST}\\n%{PACKAGER}\\n%{VENDOR}\\n').splitlines()
-    if head != [lay['package'], st['package_version'], '1', 'noarch', BUILD_HOST, '(none)', '(none)']:
+    # no packager (nobody packs by hand), and the publisher as the vendor
+    if head != [lay['package'], st['package_version'], '1', 'noarch', BUILD_HOST, '(none)', PUBLISHER]:
         fail(f'{package}: its header says {head}')
     for what in ('--scripts', '--triggers', '--filetriggers'):
         if query(what).strip():
