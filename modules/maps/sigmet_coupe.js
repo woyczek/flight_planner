@@ -14,9 +14,15 @@
 // API : readSigmets() → vrai quand l'état a changé ; sigNote() → { state, text } | null ; sigReach() (l'échelle de la coupe monte
 // jusqu'aux bandes proches) ; paintSigmets(ctx, g, pl, yOf) (coupe du vol, canvas) ; sigmetsAt(s, atS) → lignes de lecture au curseur ;
 // sigTip(s, atS, also) → la bulle ; wxSigmetSvg(geo, atS) (coupe météo, un groupe SVG).
+// EN VUE DE PLAN (l'ergonome, 29 déc. 2026) : la carte ne dessine que ce que classify juge, 'on' et 'near', avec les signes des coupes
+// (traversé : hachuré, bord plein ; proche : pointillé, teinte légère) et UNE hachure, plus légère, pour tous les SIGMET de la carte ; aucun
+// libellé sur les zones, aucune légende ; sous la passe du noyau (la place des pélicandromes). Un toucher dans une zone ouvre ce que la carte
+// montre d'ordinaire (la liste des espaces du point, sinon la bulle), le SIGMET en première entrée, avec les mots de la bulle des coupes.
+// API : drawSigmetPlan(ctx, toC) → les SIGMET dessinés ; sigsAtLL(lat, lon) → [{ s, cls, head, sub, say }] des SIGMET dessinés au point.
 
 import {
   bandsOf,
+  classify,
   levelsOf,
   onSayOf,
   phraseOf,
@@ -32,6 +38,9 @@ import {
   legTimes,
   refTime
 } from '../../frame/lib/flight_time.js';
+import {
+  contains as sigContains
+} from '../../frame/lib/sigmet.js';
 import {
   fmtZ
 } from '../../frame/lib/time.js';
@@ -339,21 +348,30 @@ function canvasPen(ctx, pl) {
   };
 }
 
+/** Une bande en SVG (la coupe météo, la colonne d'un SIGMET dans la pile des niveaux de la feuille, lv.js) : le rectangle r { xa, xb, ya, yb }
+ *  au dessin de sa classe (LOOK), la hachure par le motif hatchId (hatchDefs) ; title, le nom que dit le survol. */
+export function bandSvg({
+  xa,
+  xb,
+  ya,
+  yb
+}, cls, hatchId, title = '') {
+  const n1 = v => Math.round(v * 10) / 10,
+    look = LOOK[cls],
+    at = `x="${n1(xa)}" y="${n1(ya)}" width="${n1(xb - xa)}" height="${n1(yb - ya)}"`;
+  return `<g data-sigcls="${cls}">${title ? `<title>${esc(title)}</title>` : ''}<rect ${at} fill="${INK}" fill-opacity="${look.tint}"/>` +
+    (look.hatch ? `<rect ${at} fill="url(#${hatchId})"/>` : '') +
+    `<rect ${at} fill="none" stroke="${INK}" stroke-width="1.2"${look.dash ? ` stroke-dasharray="${look.dash.join(' ')}"` : ''}/></g>`;
+}
+/** Le motif de la hachure des coupes en SVG (un trait de 3 px tous les 6 px, à 45°, encre à 30 %), d'identifiant id. */
+export const hatchDefs = id => `<pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
+  `<rect width="3" height="6" fill="${INK}" fill-opacity=".30"/></pattern>`;
+
 /** La plume SVG (coupe météo) : les mêmes traits, en éléments ; data-sigcls dit le dessin de chaque bande. */
 function svgPen(out) {
   const n1 = v => Math.round(v * 10) / 10;
   return {
-    rect({
-      xa,
-      xb,
-      ya,
-      yb
-    }, look, b) {
-      const at = `x="${n1(xa)}" y="${n1(ya)}" width="${n1(xb - xa)}" height="${n1(yb - ya)}"`;
-      out.push(`<g data-sigcls="${b.cls}"><rect ${at} fill="${INK}" fill-opacity="${look.tint}"/>` +
-        (look.hatch ? `<rect ${at} fill="url(#mp-wxsig-h)"/>` : '') +
-        `<rect ${at} fill="none" stroke="${INK}" stroke-width="1.2"${look.dash ? ` stroke-dasharray="${look.dash.join(' ')}"` : ''}/></g>`);
-    },
+    rect: (r, look, b) => out.push(bandSvg(r, b.cls, 'mp-wxsig-h')),
     width: text => text.length * 6, // 6 px par signe en gras de 10 px : une borne prudente
     label: (text, x, y) => out.push(`<text x="${n1(x)}" y="${n1(y + 9)}" style="fill:${INK};font:700 10px Arial,sans-serif">${esc(text)}</text>`),
     line: pts => out.push(`<polyline points="${pts.map(([x, y]) => `${n1(x)},${n1(y)}`).join(' ')}" fill="none" stroke="${INK}" stroke-width="4" ` +
@@ -381,15 +399,14 @@ export function paintSigmets(ctx, g, pl, yOf) {
   ctx.restore();
 }
 
-/** Les SIGMET au curseur (s, mètres) dans une coupe (atS : la coupe météo à cet instant ; null : celle du vol) : [{ head « SIGMET · aléa ·
- *  niveaux », sub « FIR · validité (validOf, au passage) · de … à … après le départ », say (le verdict de la carte de Carburant : onSayOf
- *  pour un traversé, la raison TX.above / below / before / after pour un proche) }]. */
-export function sigmetsAt(s, atS = null) {
-  if (s == null || !S.prof) return [];
-  const nm = s / FT_NM,
-    at = S.sig?.clock?.at,
-    alt = MapsProfile.at(S.prof, s).alt;
-  return bands(atS).filter(b => nm >= b.fromNm && nm <= b.toNm).map(b => ({
+/** Les mots d'un SIGMET jugé (une bande, ou un passage de classify : { s, cls, reason, fromNm, toNm }), à nm NM, le vol à altFt : { head
+ *  « SIGMET · aléa · niveaux », sub « FIR · validité (validOf, au passage) · de … à … après le départ », say (le verdict de la carte de
+ *  Carburant : onSayOf pour un traversé, la raison TX.above / below / before / after pour un proche) } — les mêmes dans les coupes et sur la carte. */
+function wordsOf(b, nm, altFt) {
+  const at = S.sig?.clock?.at;
+  return {
+    s: b.s,
+    cls: b.cls,
     head: [tt(SIG_TX.title), phraseOf(tt, b.s), levelsOf(b.s) || tt(SIG_TX.noLevels)].join(' · '),
     sub: [b.s.firName || b.s.icaoId, validOf(tt, b.s, at ? at(nm) : null), at ? tt(SIG_TX.span, {
       a: `${nmTxt(b.fromNm)} NM`,
@@ -398,9 +415,17 @@ export function sigmetsAt(s, atS = null) {
     }) : ''].filter(Boolean).join(' · '),
     say: b.cls === 'on' ? onSayOf(tt, {
       s: b.s,
-      altFt: alt
+      altFt
     }) : b.reason ? tt(SIG_TX[b.reason]) : ''
-  }));
+  };
+}
+
+/** Les SIGMET au curseur (s, mètres) dans une coupe (atS : la coupe météo à cet instant ; null : celle du vol) : leurs mots (wordsOf). */
+export function sigmetsAt(s, atS = null) {
+  if (s == null || !S.prof) return [];
+  const nm = s / FT_NM,
+    alt = MapsProfile.at(S.prof, s).alt;
+  return bands(atS).filter(b => nm >= b.fromNm && nm <= b.toNm).map(b => wordsOf(b, nm, alt));
 }
 
 /** LA bulle d'un SIGMET au curseur, la même dans les deux coupes : le premier SIGMET (sa tête, sa ligne), puis son verdict, les autres
@@ -422,8 +447,7 @@ export function wxSigmetSvg(geo, atS) {
   };
   const n1 = v => Math.round(v * 10) / 10,
     out = [`<defs><clipPath id="mp-wxsig-clip"><rect x="${n1(geo.x0)}" y="${n1(geo.y0)}" width="${n1(geo.pw)}" height="${n1(geo.ph)}"/></clipPath>` +
-      `<pattern id="mp-wxsig-h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
-      `<rect width="3" height="6" fill="${INK}" fill-opacity=".30"/></pattern></defs><g data-sigmet clip-path="url(#mp-wxsig-clip)">`
+      `${hatchDefs('mp-wxsig-h')}</defs><g data-sigmet clip-path="url(#mp-wxsig-clip)">`
     ];
   drawBands(svgPen(out), list, {
     x0: geo.x0,
@@ -436,4 +460,70 @@ export function wxSigmetSvg(geo, atS) {
     svg: out.join(''),
     list: bandsText(list)
   };
+}
+
+// ---------------------------------------------------------------- en vue de plan
+/** Les SIGMET du vol en vue de plan : ceux que classify juge sur les points de la coupe (un passage par SIGMET, 'on' ou 'near'), rien
+ *  d'autre ; gardés avec les bandes (même lecture, même coupe). Sans bandes possibles (rien de lu, hors de l'horizon, pas de devis) : []. */
+function planItems() {
+  bands();
+  const c = S?.sigCache;
+  if (!c?.pts) return [];
+  return c.plan ||= classify(S.sig.items, c.pts).items.filter(it => it.cls === 'on' || it.cls === 'near');
+}
+/** Le carreau de la hachure de la carte, fait une fois. */
+let tile = null;
+/** La hachure de la carte, une seule pour tous les SIGMET, petits ou grands (l'ergonome, 29 déc. 2026) : plus légère que celle des coupes,
+ *  un trait de 1,5 px à 45°, encre à 15 %, en carreau de 8 px (le contexte de la carte ne coupe pas : un motif, jamais un clip). */
+function hatchTile() {
+  if (tile) return tile;
+  const n = 8,
+    g = (tile = document.createElement('canvas')).getContext('2d');
+  tile.width = tile.height = n;
+  g.strokeStyle = 'rgba(179,38,30,.15)';
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(-1, n + 1); // la diagonale, et ses deux bouts dans les coins opposés : le motif se raccorde d'un carreau à l'autre
+  g.lineTo(n + 1, -1);
+  g.moveTo(-1, 1);
+  g.lineTo(1, -1);
+  g.moveTo(n - 1, n + 1);
+  g.lineTo(n + 1, n - 1);
+  g.stroke();
+  return tile;
+}
+/** Les zones des SIGMET jugés sur la carte (sous la passe du noyau : sous les espaces, la route et les noms des terrains) : la teinte des
+ *  coupes à moitié, la hachure de la carte sur un traversé, le bord rouge plein (traversé) ou pointillé (proche). Rend les SIGMET dessinés. */
+export function drawSigmetPlan(ctx, toC) {
+  const list = planItems();
+  for (const it of list) {
+    const look = LOOK[it.cls];
+    for (const ring of it.s.areas || []) {
+      ctx.save();
+      ctx.beginPath();
+      ring.forEach((p, i) => {
+        const q = toC(+p.lat, +p.lon);
+        i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = `rgba(179,38,30,${look.tint / 2})`;
+      ctx.fill();
+      if (look.hatch) {
+        ctx.fillStyle = ctx.createPattern(hatchTile(), 'repeat');
+        ctx.fill();
+      }
+      ctx.setLineDash(look.dash || []);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  return list;
+}
+/** Les SIGMET dessinés sur la carte (S.sigHits) dont la zone contient (lat, lon), à tous niveaux : leurs mots (wordsOf, au début du
+ *  passage, au niveau prévu du vol). */
+export function sigsAtLL(lat, lon) {
+  if (lat == null || !S?.sigHits?.length) return [];
+  return S.sigHits.filter(it => sigContains(it.s, lat, lon)).map(it => wordsOf(it, it.fromNm, it.altFt));
 }

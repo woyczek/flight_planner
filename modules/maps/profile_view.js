@@ -198,8 +198,8 @@ export async function buildProfile() {
   S.terrainPending = false;
   if (full) showProf(full, pts); // relief ou MORA arrivés : la coupe complète ; sans relief la note reste (status)
 }
-/** Les SIGMET gardés par le cadre relus (sigmet_coupe.js : aucune requête) ; leur arrivée redessine les deux coupes, la lecture au curseur et
- *  la ligne d'état, si la coupe est toujours celle de la lecture (still). */
+/** Les SIGMET gardés par le cadre relus (sigmet_coupe.js : aucune requête) ; leur arrivée redessine les deux coupes, la lecture au curseur,
+ *  la ligne d'état et la carte (leurs zones en vue de plan), si la coupe est toujours celle de la lecture (still). */
 export function sigRefresh(still = () => true) {
   readSigmets().then(changed => {
     if (!changed || !S || !still()) return;
@@ -207,6 +207,7 @@ export function sigRefresh(still = () => true) {
     strip();
     redrawSheet();
     status();
+    schedule();
   });
 }
 /** La coupe calculée posée (S.prof) et dessinée : fenêtre gardée tant que la route est la même, la feuille, la bande, l'état. */

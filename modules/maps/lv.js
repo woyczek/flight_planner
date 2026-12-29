@@ -26,6 +26,11 @@ import {
 import {
   fmtDateZ
 } from '../../frame/lib/time.js';
+import {
+  bandSvg,
+  hatchDefs,
+  sigsAtLL
+} from './sigmet_coupe.js'; // les SIGMET du vol sous le point : en tête de la liste, et en première colonne de la pile
 
 /** Couleur d'un type d'espace (celles du profil vertical). */
 const ZONE_COL = {
@@ -282,6 +287,15 @@ export function levelsHtml(list, bw = 360, bh = 200, also = [], el = null) {
         col: ZONE_COL[String(MapsRender.familyType(a)).toUpperCase()] || '#6d4c41'
       };
     }),
+    // les SIGMET du point (S.lvSig), en PREMIÈRES colonnes, hachurées, sans numéro (l'ergonome, 29 déc. 2026) : de leur base à leur sommet,
+    // jusqu'en haut de la pile sans sommet donné ; le titre ne compte que les espaces
+    sig = (S.lvSig || []).map(g => ({
+      g,
+      lo: Math.max(0, g.s.baseFt ?? 0),
+      up: g.s.topFt ?? null
+    })),
+    nSig = sig.length,
+    nCols = rows.length + nSig,
     unl = rows.some(r => r.unl),
     nice = v => {
       for (const s of [1000, 2000, 2500, 5000, 10000, 20000])
@@ -290,8 +304,8 @@ export function levelsHtml(list, bw = 360, bh = 200, also = [], el = null) {
     },
     // l'échelle est cadrée sur les limites de la pile (SOG-0163 : « jamais vide ») : du sol si la pile y touche (plancher sous 3 000 ft), sinon
     // depuis le plus bas des planchers (une TRA FL195 | UNL n'est pas tracée au bout de 19 500 ft d'échelle vide) ; au moins 2 000 ft de haut
-    lo0 = Math.min(...rows.map(r => r.lo)),
-    hi0 = Math.max(...rows.map(r => r.up ?? r.lo)),
+    lo0 = Math.min(...[...rows, ...sig].map(r => r.lo)),
+    hi0 = Math.max(...[...rows, ...sig].map(r => r.up ?? r.lo)),
     from = lo0 <= 3000 ? 0 : lo0,
     raw = from + Math.max(2000, (hi0 - from) * 1.08),
     step = nice(raw - from),
@@ -307,17 +321,17 @@ export function levelsHtml(list, bw = 360, bh = 200, also = [], el = null) {
     // deux lignes par espace (le nom, puis les niveaux), et, si même un nom de 8 caractères n'y tient plus à côté du graphique, qui
     // passe dessous (retour à la ligne du corps, `flex-wrap` et la base de la liste en CSS). Les 14 px l'emportent sur les 60 % quand
     // beaucoup d'espaces sont lus sur un corps étroit (13 espaces sur 300 px : 60 % ne laissent que 10 px à chaque colonne).
-    floorW = L + 6 + rows.length * 14,
+    floorW = L + 6 + nCols * 14,
     // entre 14 et 22 px par colonne, la colonne la plus large qui laisse à la liste la place des niveaux de l'espace le plus long sur la
     // ligne sous son nom (sinon « 800 ft ASFC → 1800 ft ASFC » serait rogné) ; jamais sous 14 px
     fs = (el && parseFloat(getComputedStyle(el).fontSize)) || 14,
     tailPx = Math.max(0, ...list.map(a => a.lower == null && a.upper == null ? 0 : MapsRender.siaPair(a.lower, a.upper).length + (a.cls ?
       4 : 0))) * fs * .95 * .92 *
     .6,
-    pitch = Math.max(14, Math.min(22, (bw - 12 - (fs * .95 * 2.4 + tailPx + 4) - L - 6) / Math.max(1, rows.length))),
-    W = Math.min(bw, Math.round(Math.max(floorW, narrow ? Math.min(bw * .6, L + 6 + rows.length * pitch) : Math.min(400, bw * (bw < 600 ?
+    pitch = Math.max(14, Math.min(22, (bw - 12 - (fs * .95 * 2.4 + tailPx + 4) - L - 6) / Math.max(1, nCols))),
+    W = Math.min(bw, Math.round(Math.max(floorW, narrow ? Math.min(bw * .6, L + 6 + nCols * pitch) : Math.min(400, bw * (bw < 600 ?
       .45 : .6), Math.max(
-      240, L + 12 + rows.length * 36))))),
+      240, L + 12 + nCols * 36))))),
     // avec la ligne « Aussi ici », le plancher de la hauteur laisse la place de la ligne
     // au téléphone la pile reste en haut de la feuille quand la fiche est ouverte (elle ne défile pas avec elle) : elle ne prend alors que le
     // tiers de la hauteur, la fiche garde le reste
@@ -327,14 +341,24 @@ export function levelsHtml(list, bw = 360, bh = 200, also = [], el = null) {
     T = unl ? 16 : 6,
     B = H - 6,
     y = ft => B - ((Math.min(Math.max(ft, bot), top) - bot) / (top - bot)) * (B - T),
-    colW = Math.min(narrow ? 22 : 34, (W - L - 6) / Math.max(1, rows.length)),
+    colW = Math.min(narrow ? 22 : 34, (W - L - 6) / Math.max(1, nCols)),
     gap = Math.min(4, colW * .2);
   let svg = '';
   for (let v = bot; v <= top; v += step) svg +=
     `<line x1="${L}" x2="${W - 2}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="currentColor" stroke-opacity=".15"/>${unl && y(v) - (T - 8) < 12 ? '' : `<text x="${L - 4}" y="${y(v).toFixed(1)}" text-anchor="end" dominant-baseline="middle">${esc(v ? axisText(v) : 'SFC')}</text>`}`; // « UNL » prend la place d'une graduation voisine, jamais par-dessus
   if (unl) svg += `<text x="${L - 4}" y="${T - 8}" text-anchor="end" dominant-baseline="middle">UNL</text>`;
+  if (sig.some(r => r.g.cls === 'on')) svg += `<defs>${hatchDefs('mp-lvsig-h')}</defs>`;
+  sig.forEach((r, j) => {
+    const x = L + 4 + j * colW;
+    svg += bandSvg({
+      xa: x + gap / 2,
+      xb: x + colW - gap / 2,
+      ya: r.up == null ? T : y(r.up),
+      yb: y(r.lo)
+    }, r.g.cls, 'mp-lvsig-h', r.g.head);
+  });
   rows.forEach((r, i) => {
-    const x = L + 4 + i * colW,
+    const x = L + 4 + (nSig + i) * colW,
       y0 = r.unl ? T - 12 : r.unk ? T : y(r.up),
       y1 = y(r.lo),
       ft = r.unl ? 'UNL' : r.unk ? '?' : Math.round(r.up);
@@ -361,10 +385,13 @@ export function levelsHtml(list, bw = 360, bh = 200, also = [], el = null) {
   const fam = sameFamilyOverlap(list, read) ? `<p class="f-muted mp-lv-fam">${esc(tt(TX.levelsFamily))}</p>` : '';
   // la pile (colonnes plancher → plafond sur l'échelle) reste en vue pendant que la fiche défile (SOG-0163) : à côté de la liste et de la fiche en vue large,
   // au-dessus au téléphone ; seul le corps de la feuille défile, rien ne sort de l'écran
-  const noStack = narrow && rows.length === 1 && !!S
+  const noStack = narrow && nCols === 1 && !!S
     .lvOpen; // UN espace sur un téléphone : la fiche d'abord, pleine largeur, pas de pile qui ne dessine qu'un rectangle (SOG-0364)
-  return `<div class="mp-lv-wrap" data-wide="${narrow ? 0 : 1}"${noStack ? ' data-solo="1"' : ''}>${noStack ? '' : `<div class="mp-lv-stack"><svg class="mp-lv" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tt(TX.levelsAxis))}">${svg}</svg></div>`}<div class="mp-lv-side"><ol class="mp-lv-list">${items}</ol>${fam}${alsoHtml(also)}<div class="mp-sp-card f-card"${S.lvOpen ? '' : ' hidden'} aria-live="polite">${S.lvOpen ? spaceCardHtml(S.lvOpen) : ''}</div></div></div>`;
+  return `<div class="mp-lv-wrap" data-wide="${narrow ? 0 : 1}"${noStack ? ' data-solo="1"' : ''}>${noStack ? '' : `<div class="mp-lv-stack"><svg class="mp-lv" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tt(TX.levelsAxis))}">${svg}</svg></div>`}<div class="mp-lv-side"><ol class="mp-lv-list">${sigItems()}${items}</ol>${fam}${alsoHtml(also)}<div class="mp-sp-card f-card"${S.lvOpen ? '' : ' hidden'} aria-live="polite">${S.lvOpen ? spaceCardHtml(S.lvOpen) : ''}</div></div></div>`;
 }
+/** Les SIGMET du point en tête de la liste, avec les mots de la bulle des coupes (la tête, la ligne, le verdict) : le signe de leur colonne
+ *  (hachuré, pointillé) à la place d'un numéro ; la ligne passe à la ligne (data-wrap), jamais coupée ; elle n'ouvre aucune fiche. */
+const sigItems = () => (S.lvSig || []).map(g => `<li class="mp-lv-sig" data-wrap data-sigcls="${g.cls}"><span class="mp-lv-n mp-lv-sigsw" aria-hidden="true"></span><span class="mp-lv-txt"><b class="mp-lv-name">${esc(g.head)}</b>${g.sub ? `<span class="mp-lv-lim f-muted">${esc(g.sub)}</span>` : ''}${g.say ? `<span class="mp-lv-say">${esc(g.say)}</span>` : ''}</span></li>`).join('');
 /** Ligne repliée sous la liste : les espaces écartés du point (FIR, UIR, SIV, secteurs, surface au plafond), par leur nom, sans
  *  colonne ni compte dans le titre (règle 21 amendée). Rien quand il n'y en a pas ; repliée à chaque écriture. */
 const alsoHtml = also => also?.length ? `<details class="f-card mp-lv-also" data-keep="also"><summary>${esc(tt(TX.levelsAlso, {
@@ -384,7 +411,8 @@ export function showLv() {
   releaseAd();
   // la clé est le point (sa liste et son « Aussi ici ») : l'espace ouvert est un état de ce contenu, pas un autre contenu — une ligne touchée
   // ne vide plus la feuille quand elle s'agrandit, et ce que le pilote a déplié reste déplié (SOG-0804)
-  openData('lv', `lv:${list.map(a => a.id || a.name || '').join('|')}#${also.join('|')}`, list.length === 1 ? tt(TX.levelsTitle1) : tt(
+  const sig = (S.lvSig || []).map(g => `sig:${g.s.id}|`).join(''); // les SIGMET du point en tête, la clé change avec eux
+  openData('lv', `lv:${sig}${list.map(a => a.id || a.name || '').join('|')}#${also.join('|')}`, list.length === 1 ? tt(TX.levelsTitle1) : tt(
     TX.levelsTitle, {
       n: list.length
     }), (w, h, el) => levelsHtml(list, w, bodyRoom() || h, also,
@@ -394,6 +422,7 @@ export function showLv() {
 }
 /** La fiche d'un espace du profil (un appui sur son bloc, SOG-0163) : la liste des espaces traversés à cette distance, la fiche de celui-ci ouverte. */
 export function openSpace(a, list) {
+  S.lvSig = []; // la coupe du vol dit ses SIGMET elle-même
   S.lvList = list;
   S.lvAlso = [];
   S.lvOpen = a;
@@ -407,10 +436,12 @@ export function showLvAt(lat, lon) {
     also
   } = MapsRender.airspacesAround(S.data?.data?.airspaces || [], lat, lon, onMission() ? null : S.data?.data?.flat);
   if (!shown.length) return false;
+  S.lvSig = sigsAtLL(lat, lon); // les SIGMET du vol dessinés sous le point : en tête (l'ergonome, 29 déc. 2026)
   S.lvList = shown;
   S.lvAlso = onMission() ? [] : also;
-  // les fiches s'ouvrent par un appui sur une ligne ; UN seul espace sur un téléphone en portrait : sa fiche d'abord, ouverte d'emblée (SOG-0364)
-  S.lvOpen = shown.length === 1 && innerWidth < 1000 && innerHeight > innerWidth ? shown[0] : null;
+  // les fiches s'ouvrent par un appui sur une ligne ; UNE seule entrée sur un téléphone en portrait : la fiche de l'espace d'abord, ouverte
+  // d'emblée (SOG-0364) ; un SIGMET compte pour une entrée (un espace et un SIGMET : la liste, jamais un SIGMET caché sous une fiche)
+  S.lvOpen = shown.length + S.lvSig.length === 1 && innerWidth < 1000 && innerHeight > innerWidth ? shown[0] : null;
   showLv();
   return true;
 }

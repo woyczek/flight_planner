@@ -72,6 +72,9 @@ import {
 import {
   bareTap
 } from './ad_bare.js'; // une hélistation sans code : sa fiche (SPEC § 3.3)
+import {
+  sigsAtLL
+} from './sigmet_coupe.js'; // les SIGMET du vol dessinés sous un point
 
 // ---------------------------------------------------------------- infobulle
 /** Infobulle de survol : deux lignes, plus la ligne grisée « Aussi ici : … » des espaces écartés. */
@@ -80,11 +83,14 @@ export const tipHtml = t => t.list ? `<div><b>${esc(t[0])}</b></div>${t.slice(1)
 export const hoverHtml = (a, b, c) => `<div><b>${esc(a)}</b></div>${b ? `<div>${esc(b)}</div>` : ''}${c ? `<div class="mp-also">${esc(c)}</div>` : ''}`;
 /** Infobulle légère qui suit le pointeur : à 12 px, jamais dessous, retenue dans le cadre (carte ou profil) ; écritures
  *  seulement quand la valeur change. room : { left, bottom }, la place permise (px dans le cadre ; le profil : à droite de l'axe
- *  vertical et au-dessus de la ligne du sol, SOG-0790) ; sans room, tout le cadre. */
+ *  vertical et au-dessus de la ligne du sol, SOG-0790) ; sans room, tout le cadre ; { away: true } : loin du point (awayTip). */
 export function followTip(tip, box, x, y, html, room = null) {
   if (tip.innerHTML !== html) tip.innerHTML = html;
   if (!tip.classList.contains('mp-hover')) tip.classList.add('mp-hover');
   if (tip.hidden) tip.hidden = false;
+  if (room?.away) return awayTip(tip, box, y);
+  if (tip.style.width) tip.style.width = ''; // la largeur qu'une bulle loin du point a posée
+  if (tip.style.maxWidth) tip.style.maxWidth = '';
   const r = box.getBoundingClientRect(),
     w = tip.offsetWidth,
     h = tip.offsetHeight,
@@ -99,6 +105,33 @@ export function followTip(tip, box, x, y, html, room = null) {
   top = `${Math.round(Math.max(4, Math.min(bot - h - 4, top)))}px`;
   if (tip.style.left !== left) tip.style.left = left;
   if (tip.style.top !== top) tip.style.top = top;
+}
+/** Le cadre d'un élément de la page. */
+const rectOf = e => e.getBoundingClientRect();
+/** La bulle loin du point touché (l'option away de followTip ; l'ergonome, 29 déc. 2026) : dans la moitié du cadre opposée au point (elle ne
+ *  cache ni le point ni la route autour), en haut sous la rangée des libellés du canevas (S.gridRow), à droite de leur colonne (S.gridCol),
+ *  jamais par-dessus ; en bas au-dessus des contrôles du fond (la mention des sources) ; dans la bande libre à gauche des boutons (freeBand) :
+ *  toute sa largeur dans un cadre de moins de 600 px (un téléphone), sa largeur naturelle sinon. */
+function awayTip(tip, box, y) {
+  const r = box.getBoundingClientRect(),
+    up = y > r.height / 2, // le point dans la moitié basse : la bulle en haut
+    ctl = [...box.querySelectorAll('.maplibregl-ctrl-bottom-left > *, .maplibregl-ctrl-bottom-right > *')].map(rectOf),
+    floor = Math.min(r.height - 8, ...ctl.filter(q => q.height).map(q => q.top - r.top - 6)), // au-dessus de la mention des sources du fond
+    at = h => up ? Math.max(8, (S.gridRow || 0) + 4) : floor - h,
+    put = (k, v) => {
+      if (tip.style[k] !== v) tip.style[k] = v;
+    };
+  put('width', '');
+  put('maxWidth', '');
+  put('left', '0px');
+  const h0 = tip.offsetHeight,
+    band = freeBand(box, at(h0), h0),
+    lo = Math.max(band.lo, (S.gridCol || 0) + 4),
+    w = `${Math.floor(band.hi - lo)}px`;
+  put('maxWidth', w);
+  put('width', r.width < 600 ? w : '');
+  put('left', `${Math.round(lo)}px`);
+  put('top', `${Math.round(at(tip.offsetHeight))}px`);
 }
 /** La bande libre de la carte, de gauche à droite, à la hauteur [top, top + h] (px dans le cadre) : les boutons de la carte (les deux colonnes du cadre, .f-ov-btn) ne sont jamais recouverts ;
  *  un bouton de la moitié droite ferme la bande à sa gauche, un de la moitié gauche l'ouvre à sa droite. */
@@ -257,6 +290,13 @@ export function tipAt(x, y, lat = null, lon = null, tap = false) {
   })];
   if (lat == null) return null;
   const l = MapsRender.airspacesAt(S.data?.data?.airspaces || [], lat, lon).map(a => MapsRender.sia(a, classWord)[0]);
+  // un SIGMET du vol dessiné sous le point : la PREMIÈRE entrée, avec les mots de la bulle des coupes, les espaces ensuite (l'ergonome, 29 déc.
+  // 2026) ; la forme liste (des lignes qui passent à la ligne, jamais coupées), posée loin du point (away)
+  const sg = sigsAtLL(lat, lon);
+  if (sg.length) return Object.assign([sg[0].head, sg[0].sub, sg[0].say, ...sg.slice(1).map(v => v.head), ...l].filter(Boolean), {
+    list: true,
+    away: true
+  });
   return l.length ? [l[0], l.length > 2 ? `${l[1]} ${tt(TX.tipMore, {
     n: l.length - 2
   })}` : l[1] || ''] : null;
@@ -348,7 +388,9 @@ export function mapTip(lat, lon, x, y) {
     return false;
   }
   stay('map');
-  followTip(S.tipEl, S.box, x, y, tipHtml(t));
+  followTip(S.tipEl, S.box, x, y, tipHtml(t), t.away ? {
+    away: true
+  } : null);
   linger('map');
   return true;
 }
@@ -380,8 +422,12 @@ export function tapAt(x, y, lat, lon) {
   if (!onMission() && bareTap(x, y)) return;
   if (!S.cardEl.hidden) return hideTips();
   if (tipAt(x, y, null, null, true)) return mapTip(lat, lon, x, y);
-  const s = S.prof && projNow() ? MapsProfile.nearest(S.prof, projNow(), x, y) :
+  const near = r => S.prof && projNow() ? MapsProfile.nearest(S.prof, projNow(), x, y, r) :
     null; // pas de projection tant que rien n'est dessiné (un toucher avant le premier dessin)
+  // dans la zone d'un SIGMET du vol, à plus de 12 px du trait de la route (plus près, le curseur d'abord) : ce que montre un toucher sur la
+  // carte (la liste des espaces du point, sinon la bulle), le SIGMET en première entrée (l'ergonome, 29 déc. 2026)
+  if (sigsAtLL(lat, lon).length && near(12) == null) return mapTip(lat, lon, x, y);
+  const s = near();
   if (s != null) {
     hideTips();
     return setCursor(s);

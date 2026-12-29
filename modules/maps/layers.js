@@ -69,6 +69,9 @@ import {
 import {
   pelAvail
 } from './pelican.js';
+import {
+  TX as SIG_TX
+} from '../fuel/sigmet_route.js';
 
 // ---------------------------------------------------------------- modes
 /** Modes de carte : [clé, icône, classe du choix] (SPEC § 6.1). */
@@ -275,11 +278,18 @@ export const ZOOM_UNDER = Object.freeze({
 });
 /** Le groupe « Selon le vol », en fin de liste, avant « Tout remettre » (l'ergonome, 7 déc. 2026) : sept cases au plus ; une case
  *  n'est dessinée que si sa donnée est sur l'appareil (MISSION_AVAIL) ; cochées d'origine selon la famille de la mission (baseLayers). */
-const MISSION_KEYS = ['aar', 'pelican'].slice(0, 7),
+const MISSION_KEYS = ['sigmet', 'aar', 'pelican'].slice(0, 7),
   MISSION_AVAIL = {
+    // les SIGMET du vol, en tête (l'ergonome, 29 déc. 2026) : la case n'est là que s'ils sont lus (rien de lu : la phrase « pas encore lus »
+    // sous les coupes, pas de case)
+    sigmet: () => S?.sig?.state === 'ok',
     aar: () => typeof S?.ctx.aerodb?.aarTracks === 'function', // les axes : une table de la base aéronautique compilée
     pelican: () => pelAvail() // les pélicandromes : data/pelicandromes/<pays>.json lu par aerodb (pelican.js)
   };
+/** Les noms des cases du groupe qui ne sont pas dans texts.js : « SIGMET », le mot de Carburant (sigmet_route.js TX.title), jamais recopié. */
+const MISSION_NAMES = {
+  sigmet: SIG_TX.title
+};
 /** Couche du contenu Couches qui commande chaque ligne de la page de réglage (une famille d'espaces : une seule case). */
 export const LAYER_OF = {
   asFir: 'asFir',
@@ -340,6 +350,7 @@ export function layerDefaults(B) {
     // axes AAR et tracks NAT : d'origine en CAM seulement
     aar: B.id === 'v3-cam',
     nat: B.id === 'v3-cam',
+    sigmet: true, // les SIGMET du vol : cochée d'origine (l'ergonome, 29 déc. 2026)
     pelican: false, // un vol sans mission : décochée (la carte d'une mission feu la coche, baseLayers)
     atc: false, // les contrôleurs en ligne IVAO / VATSIM : éteints d'origine (SOG-0094)
     wind: true,
@@ -492,7 +503,7 @@ export function layersHtml(ctx) {
 <div class="mp-layer-set">
 ${LAYER_KEYS.filter(k => k !== 'corridor' && (k !== 'cov' || covAvail())).map(k => `<label${k === 'circ' ? ' class="mp-circ-row"' : ''}><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>${k === 'circ' ? '<ul class="mp-circ-lg" data-circ-lg hidden></ul>' : k === 'vrp' ? '<ul class="mp-circ-lg" data-vrp-lg hidden></ul>' : ''}${ZOOM_UNDER[k] ? `<small class="mp-l-under" id="mp-under-${k}" data-under="${k}" hidden></small>` : ''}`).join('')}
 <div class="mp-layer-mission" role="group" aria-labelledby="mp-lm-title" hidden><span id="mp-lm-title" class="mp-lm-title">${esc(ctx.t(TX.byMission))}</span>
-${MISSION_KEYS.map(k => `<label data-lm="${k}" hidden><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>`).join('')}</div>
+${MISSION_KEYS.map(k => `<label data-lm="${k}" hidden><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(MISSION_NAMES[k] || TX.layerNames[k]))}</label>`).join('')}</div>
 <button type="button" class="f-btn" data-layers-reset>${esc(ctx.t(TX.layersReset))}</button></div></div>`;
 }
 /** Cases et curseur du contenu selon les couches du mode ; écrits seulement s'ils changent. Le groupe « Selon le vol » ne dessine

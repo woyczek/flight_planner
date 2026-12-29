@@ -1236,6 +1236,12 @@
     const gridColor = el(profile, 'graticuleColor'),
       span = Math.min(b.n - b.s, b.e - b.w),
       gs = on(profile, 'graticule') ? gridStep(span) : 0;
+    // la place des libellés du canevas (px du canvas), rendue au dessin : row, le bas de la rangée des longitudes au bord haut ; col, la droite de
+    // la colonne des latitudes au bord gauche (0 : aucun) — la bulle de la carte ne se pose jamais dessus (tips.js)
+    const grid = {
+      row: 0,
+      col: 0
+    };
     if (gs) {
       ctx.save();
       ctx.strokeStyle = gridColor;
@@ -1273,6 +1279,7 @@
         ctx.stroke();
         if (labels) gridLabel(geoLabel(lon), p.x, edge.y + 8 * scale + font / 2, 'center'); // au bord de la vue, pas du canvas
       }
+      if (labels) grid.row = edge.y + 8 * scale + font * 1.1;
       for (const lat of gridValues(b.s, b.n, gs)) {
         const p = toC(lat, b.w),
           q = toC(lat, b.e);
@@ -1281,10 +1288,11 @@
         ctx.lineTo(q.x, q.y);
         ctx.stroke();
         if (labels) gridLabel(geoLabel(lat, true), edge.x + 4 * scale, p.y, 'left');
+        if (labels) grid.col = Math.max(grid.col, edge.x + 4 * scale + geoLabel(lat, true).length * font * .6);
       }
       ctx.restore();
     }
-    if (!on(profile, 'mora') || !cells?.length) return;
+    if (!on(profile, 'mora') || !cells?.length) return grid;
     const font = +el(profile, 'moraFont') * PT * scale,
       color = el(profile, 'moraColor'),
       alpha = (+el(profile, 'moraOpacity') || 90) / 100,
@@ -1348,6 +1356,7 @@
         paint: r => halo(ctx, String(m.text), r.x, r.y, font, color, 'center', Math.max(alpha, .95))
       });
     }
+    return grid;
   }
   /** Densité selon le zoom (px par degré) : loin (moins de 80) — grands terrains, voies et leurs noms ; moyen (moins de
    *  300) — tous les terrains et balises du profil, points des voies, niveaux minimaux ; près — tout, dont la distance
@@ -1717,6 +1726,7 @@
         pts = {},
         vrpHits = [],
         zoneLabels = [],
+        grid = null,
         planned = [];
       const layers = [{
         id: 'screenLabels', // les libellés de l'écran (procédure surlignée, puis choisies ; en choix, le code du terrain)
@@ -1832,7 +1842,7 @@
         paint: c => zoneLabels = PA.drawZones(c, shown.airspaces || [], toC, W, H, scale, pl, profile, 'labels')
       }, {
         id: 'gridMora',
-        paint: c => drawGridMora(c, shown.moraCells, toC, bbox, W, H, scale, pl, profile, view ? {
+        paint: c => grid = drawGridMora(c, shown.moraCells, toC, bbox, W, H, scale, pl, profile, view ? {
           x: (W - view.W) / 2,
           y: (H - view.H) / 2
         } : undefined)
@@ -1979,6 +1989,7 @@
           ...toC(+a.lat, +a.lon)
         })).filter(h => h.x > -10 && h.y > -10 && h.x < W + 10 && h.y < H + 10),
         zoneLabels,
+        grid, // la place des libellés du canevas (px du canvas) : { row, le bas de la rangée du haut ; col, la droite de la colonne de gauche } ou null
         routeLabelDraws: labels, // ce qui s'écrit sur la route (texte, place, taille) : l'écran les redessine par-dessus les barbules
         routeLabels: labels.map(l => ({
           x0: l.align === 'center' ? l.x - l.text.length * l.size * .3 : l.x,

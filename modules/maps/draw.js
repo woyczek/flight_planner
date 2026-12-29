@@ -53,6 +53,9 @@ import {
   pelAvail
 } from './pelican.js';
 import {
+  drawSigmetPlan
+} from './sigmet_coupe.js'; // les SIGMET du vol en vue de plan
+import {
   layersNow,
   detailShift,
   fillLayers,
@@ -993,6 +996,8 @@ function draw() {
   // les pélicandromes (la case du groupe « Selon le vol ») : sur la carte d'un vol comme sur celle d'une mission, AVANT la passe du noyau :
   // une couche d'appoint passe sous les objets de la mission (l'ergonome, 08/12 ; D379)
   S.pelHits = !pick && L.pelican && pelAvail() ? drawPelican(ctx, toC, W, H, zoomOn) : [];
+  // les SIGMET du vol (la case « SIGMET » du même groupe, l'ergonome, 29 déc. 2026) : à la même place, sous la route et les noms des terrains
+  S.sigHits = !mission && !pick && L.sigmet ? drawSigmetPlan(ctx, toC) : [];
   // la case « Contrôleurs en ligne » est la couche du veilleur du cadre ; la Carte qui la dessine se déclare (SOG-0381)
   atcSync(mission, L.atc);
   if (!mission && !pick && L.atc) drawAtcBand(ctx,
@@ -1127,6 +1132,9 @@ function draw() {
   S.awHits = back(got0.airways);
   stat(got0.zoom);
   S.zoneHits = back(got0.zoneLabels);
+  // la place des libellés du canevas dans la vue (0 : aucun) : le bas de la rangée du haut, la droite de la colonne de gauche (la bulle d'un SIGMET les évite)
+  S.gridRow = Math.max(0, (got0.grid?.row || my) - my);
+  S.gridCol = Math.max(0, (got0.grid?.col || mx) - mx);
   S.adHits = back(got0.aerodromes);
   if (!mission && !pick) wantDrawnRunways(zReal); // les pistes des terrains dessinés, de près
   S.navHits = back(got0.navaids);
@@ -1226,6 +1234,12 @@ function draw() {
   const under = mission ? '' : Object.keys(ZOOM_UNDER).filter(k => !!L[k] && !zoomOn(ZOOM_UNDER[k])).join(',');
   if (under !== (S.zoomUnder || '')) {
     S.zoomUnder = under;
+    fillLayers();
+  }
+  // les SIGMET du vol lus ou non : la case « SIGMET » de « Selon le vol » paraît ou part, réécrite quand cela change
+  const sigRead = S.sig?.state === 'ok';
+  if (sigRead !== !!S.sigRead) {
+    S.sigRead = sigRead;
     fillLayers();
   }
   const dd = S.data?.data,
