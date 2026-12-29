@@ -26965,3 +26965,107 @@ def k3339(c):
     c.ok(out.returncode == 0, out.stderr[:600], 'current_flight.js runs in node', what='node')
     c.eq(json.loads(out.stdout), [19500, ['high', 'low', None, None, None, None, None, 'high', None]],
          '19500 high, 19400 low; 0, null, NaN, absent, negative: no level; 45000 high; Infinity is no level', what='levelBand')
+
+# the words of the line « Administration » at the levels 1 and 2 (the titles that already exist, in clear per language: a changed word is seen here)
+_UPKEEP_WORDS = {
+    'fr': {'admin': 'Administration', 'update': 'Mise à jour de la suite', 'stop': 'Arrêter la suite'},
+    'en': {'admin': 'Administration', 'update': 'Update the suite', 'stop': 'Stop the suite'},
+    'de': {'admin': 'Verwaltung', 'update': 'Suite aktualisieren', 'stop': 'Suite beenden'},
+    'es': {'admin': 'Administración', 'update': 'Actualizar la suite', 'stop': 'Detener la suite'},
+}
+
+
+def _upkeep_launcher(lan=False):
+    """The launcher of the bench for the cases of the line « Administration » at the levels 1 and 2: the status (a workstation, or a paired device with lan), the plan of the update, the contract of the stop."""
+    status = {**LAUNCHER_STATUS, 'lan': lan}
+
+    def launcher(route):
+        u = urllib.parse.urlparse(route.request.url)
+        body = {'ok': True}
+        if u.path.endswith('/__setup/status'):
+            body = status
+        elif u.path.endswith('/__setup/update') and route.request.method == 'GET':
+            body = {'ok': False, 'reason': 'no-target', 'channel': 'stable', 'channels': ['stable', 'early', 'suivi'], 'devBranch': 'v3'}
+        elif u.path.endswith('/__setup/stop') and route.request.method == 'GET':
+            body = {'ok': True, 'port': 8000, 'form': 'zip', 'jobs': [], 'locks': [], 'lan': False, 'relay': False}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    return launcher
+
+
+@case('K2768', 'Settings on the workstation, at EVERY level: « Update the suite » and « Stop the suite » are reached by taps from the opening of Settings, without changing the level — a line « Administration » (Discovery, Everyday) opens the SAME card reduced to its two upkeep lines; the Full level is as it was (SOG-0984)', 'K',
+      tags=('frame',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0984 (the ergonomist, 29 Dec 2026): the two upkeep gestures of every installed suite are reachable at every level of the workstation; the rest of Administration stays Full; one path « Réglages, Administration, Arrêter la suite »')
+def k2768(c):
+    w = _UPKEEP_WORDS[c.lang]
+    c.context.route(re.compile(r'/__setup/'), _upkeep_launcher())
+    for lv in (1, 2, 3):
+        c.open('settings', app='maintenance', docs=[['device/level.json', {'level': lv}, 'cache']])
+        c.until("!!document.querySelector('a[data-group=\"admin\"]')", what=f'level {lv}: the line « Administration » is drawn on the workstation')
+        c.eq(c.count('a[data-group="admin"]'), 1, f'level {lv}: one line', what=f'level {lv} lines')
+        if lv < 3:
+            c.eq(re.sub(r'\s+', '', norm(c.text('a[data-group="admin"] > span:first-child'))), re.sub(r'\s+', '', norm(f"{w['admin']} {w['update']}, {w['stop']}")),   # the name, then the hint under it: one block of text, spaces apart
+                 f'level {lv}: the name, and under it the two titles that exist', what=f'level {lv} line')
+        c.tap('a[data-group="admin"]')
+        c.until("!!document.querySelector('[data-card=\"admin\"] [data-admin=\"stop\"]')", what=f'level {lv}: the Administration card')
+        c.eq(c.js("location.hash"), '#settings?card=admin&only=upkeep' if lv < 3 else '#settings?card=admin', f'level {lv}: the address', what=f'level {lv} address')
+        c.tap('[data-act="adminPanel"][data-panel="update"]')
+        c.until("!!document.querySelector('[data-card=\"update\"] [data-up-channel]')", what=f'level {lv}: the volet of the update')
+        c.tap('[data-act="adminPanel"][data-panel="stop"]')
+        c.until("!!document.querySelector('[data-card=\"stop\"] [data-act=\"stopGo\"]') && !document.querySelector('[data-card=\"stop\"] [data-act=\"stopGo\"]').disabled", what=f'level {lv}: the button « Stop the suite » is on')
+        c.eq(norm(c.text('[data-admin="stop"] > button')), norm(w['stop']), f'level {lv}: the title of the line', what=f'level {lv} stop title')
+        c.eq(c.count('[data-admin="stop"], [data-admin="update"]'), 2, f'level {lv}: both lines are there', what=f'level {lv} upkeep lines')
+    c.check_errors()
+
+
+@case('K2769', 'The reduced Administration page (`only=upkeep`): the same card with its two lines and nothing of the Full level in the DOM; « ← Settings » returns to the list at the same level; an unknown value shows the whole card; Discovery stays at seven cards at most (SOG-0984)', 'K',
+      tags=('frame',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0984: the reduced page is the card of the Full level filtered by the ids of its lines, never a second card; no line of the administrator (remote, tokens, keys…) is drawn on it; the Discovery ceiling of SPEC § 1 holds')
+def k2769(c):
+    c.context.route(re.compile(r'/__setup/'), _upkeep_launcher())
+    for lv in (1, 2):
+        c.open('settings?card=admin&only=upkeep', app='maintenance', docs=[['device/level.json', {'level': lv}, 'cache']])
+        c.until("!!document.querySelector('[data-card=\"admin\"] [data-admin=\"stop\"]')", what=f'level {lv}: the reduced page is drawn')
+        c.eq(c.js("[...document.querySelectorAll('[data-card=\"admin\"] li[data-admin]')].map(li => li.dataset.admin)"), ['update', 'stop'], f'level {lv}: the two lines, in the order of the card', what=f'level {lv} ids')
+        c.eq(c.count('[data-card="admin"] [data-adminpanel="remote"], [data-card="admin"] [data-adminpanel="keys"], [data-card="admin"] [data-adminpanel="addPilot"], [data-card="admin"] [data-admin="data"], [data-card="ivaoapp"]'), 0,
+             f'level {lv}: nothing of the Full level is in the page', what=f'level {lv} full lines')
+        c.eq(c.count('[data-card="admin"]'), 1, f'level {lv}: one card, not a second one', what=f'level {lv} cards')
+        c.tap('[data-settings-back]')
+        c.until("location.hash === '#settings' && !!document.querySelector('a[data-group=\"admin\"]')", what=f'level {lv}: back to the list')
+        c.eq(c.count('a[data-group="admin"][data-upkeep]'), 1, f'level {lv}: the same list, the line is there', what=f'level {lv} back')
+    # an unknown value: the whole card, no error (Full level)
+    c.open('settings?card=admin&only=zzz', app='maintenance', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-card=\"admin\"] [data-admin=\"stop\"]')", what='an unknown value: the card is drawn')
+    n_lines = c.count('[data-card="admin"] li[data-admin]')
+    c.ok(n_lines > 2, f'{n_lines} lines', 'an unknown value shows the whole card')
+    # Discovery: seven cards at most with the line, the line between Display and About
+    c.open('settings', app='maintenance', docs=[['device/level.json', {'level': 1}, 'cache']])
+    c.until("!!document.querySelector('a[data-group=\"admin\"]')", what='Discovery: the line')
+    order = c.js("[...document.querySelector('a[data-group=\"admin\"]').parentElement.children].filter(k => k.dataset.card && k.dataset.card !== 'status' || k.dataset.upkeep !== undefined).map(k => k.dataset.card || 'upkeep')")
+    c.ok(len([k for k in order if k != 'upkeep']) <= 7, f'{order}', 'seven cards at most at Discovery, the line is not a card')
+    c.ok(order.index('display') < order.index('upkeep') < order.index('about'), f'{order}', 'the line sits between Display and About')
+    c.check_errors()
+
+
+@case('K2770', 'Settings on a PAIRED device or without a launcher, at the levels 1 and 2: no line « Administration » (nothing changes); the reduced address typed by hand on a paired device shows the two lines off, with the sentence of the frame (SOG-0984)', 'K',
+      tags=('frame',), designs=('standard',), screens=False, night=False, langs4=True,
+      rule='SOG-0984: on a paired device the lines stay off with their cause, as today; the line of the list is for the workstation only')
+def k2770(c):
+    # a paired device
+    c.context.route(re.compile(r'/__setup/'), _upkeep_launcher(lan=True))
+    for lv in (1, 2):
+        c.open('settings', app='maintenance', docs=[['device/level.json', {'level': lv}, 'cache']])
+        c.until("!!document.querySelector('[data-card=\"status\"]') && !!document.querySelector('[data-card=\"display\"]')", what=f'level {lv}: the list is drawn')
+        c.eq(c.count('a[data-group="admin"]'), 0, f'level {lv}: no line on a paired device', what=f'level {lv} paired')
+    c.open('settings?card=admin&only=upkeep', app='maintenance', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.until("!!document.querySelector('[data-admin=\"stop\"]')", what='the reduced page typed by hand')
+    for line in ('update', 'stop'):
+        c.ok(c.js(f"document.querySelector('[data-admin=\"{line}\"] > button').disabled"), line, f'{line}: off')
+        c.eq(c.count(f'[data-admin="{line}"] [data-poste-why]'), 1, f'{line}: its cause, once', what=f'{line} cause')
+    c.check_errors()
+    # no launcher at all: no status answers
+    c.context.unroute(re.compile(r'/__setup/'))
+    c.context.route(re.compile(r'/__setup/'), lambda route: route.fulfill(status=404, content_type='application/json', body='{}'))
+    for lv in (1, 2):
+        c.open('settings', app='maintenance', docs=[['device/level.json', {'level': lv}, 'cache']])
+        c.until("!!document.querySelector('[data-card=\"status\"]') && !!document.querySelector('[data-card=\"display\"]')", what=f'level {lv}: the list is drawn without a launcher')
+        c.eq(c.count('a[data-group="admin"]'), 0, f'level {lv}: no line without a launcher', what=f'level {lv} none')
