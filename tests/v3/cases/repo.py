@@ -10588,3 +10588,41 @@ def k3232(c):
     seen['readers'] = [f'{p}:{n}' for p, n in lines]
     want = {'plain': 'lookup', 'Server': (True, True), 'Wait': (True, True), 'Server6': (True, True) if seen['Server6'] != 'no ipv6' else 'no ipv6', 'readers': []}
     c.eq(seen, want, 'the standard server looks the name up (RED), ours do not (the bound address as server_name and the port set), and nothing in tools/ reads server_name', what='no name lookup')
+
+
+@case('I150', 'No function or class of tools/ is defined twice at the same level of a file: the second definition silently replaces the first for every caller (a rebase that merges without a conflict can leave both), so the file is refused', 'I', static=True,
+      rule="the relay, 30 Dec 2026 (a rebase of the helistation chain onto a base that already held `fixed_document` and `helistations_list` merged without a conflict and left five definitions for three functions: the last read would have won, in silence)")
+def i150(c):
+    import ast
+    dup = []
+
+    def scan(path, body, scope):
+        names = {}
+        for n in body:
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and not n.decorator_list:     # a decorated name (property setter, overload, case) may repeat
+                if n.name in names:
+                    dup.append(f'{path}{scope}: {n.name} (lines {names[n.name]} and {n.lineno})')
+                names[n.name] = n.lineno
+            if isinstance(n, ast.ClassDef):
+                scan(path, n.body, scope + '.' + n.name)
+
+    def seen_twice(path, text):
+        dup.clear()
+        scan(path, ast.parse(text).body, '')
+        return list(dup)
+
+    # the rule itself: the same function twice, the same method twice, a decorated repeat (allowed)
+    c.eq(seen_twice('x.py', 'def f():\n    pass\n\n\ndef f():\n    pass\n'), ['x.py: f (lines 1 and 5)'], 'the check sees a function defined twice', what='probe function')
+    c.eq(seen_twice('x.py', 'class A:\n    def m(self):\n        pass\n\n    def m(self):\n        pass\n'), ['x.py.A: m (lines 2 and 5)'], 'the check sees a method defined twice', what='probe method')
+    c.eq(seen_twice('x.py', 'class A:\n    @property\n    def m(self):\n        pass\n\n    @m.setter\n    def m(self, v):\n        pass\n'), [], 'a decorated repeat (a property setter) is allowed', what='probe decorated')
+    found = 0
+    dup.clear()
+    for f in sorted((c.root / 'tools').rglob('*.py')):
+        try:
+            tree = ast.parse(f.read_text(encoding='utf-8'))
+        except (SyntaxError, ValueError, OSError):
+            continue
+        found += 1
+        scan(f.relative_to(c.root).as_posix(), tree.body, '')
+    c.ok(found > 100, found, 'the Python files of tools/ are found')
+    c.eq(dup, [], 'a function or a class defined twice at the same level of a file of tools/ (the first is replaced by the second for every caller)', what='duplicate definitions')
