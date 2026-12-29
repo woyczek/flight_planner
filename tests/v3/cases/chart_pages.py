@@ -10371,7 +10371,7 @@ def k2123(c):
     c.eq(got['file name of the partner'], row('1,2,3,4p', 1, aside(4)), 'the name of a sheet that stays is never lent to the line of its sister: the line says no name when its own entry cannot', what='partner name')
     c.eq(got['a key twice'], {'state': 'refused', 'reason': 'bad-entry', 'n': ''}, 'a key twice refuses the whole aerodrome (the structure of the list)', what='twice')
     loader = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
-    c.ok(re.search(r"file === 'chart_pages\.js' && loadOwn\(\s*'chart_unread\.js', 'AeroDBChartUnread'\)", loader) is not None, 'aerodb.js loads chart_pages.js without chart_unread.js', 'never alone: the fields of the launcher and the list are read in chart_unread.js, a page loaded alone would refuse every aerodrome', what='loader')
+    c.ok(re.search(r"OWN_NEEDS\s*=\s*\{[^}]*'chart_pages\.js':\s*\['chart_unread\.js',\s*'AeroDBChartUnread'\]", loader) is not None and 'OWN_NEEDS[file] && loadOwn(...OWN_NEEDS[file])' in loader, 'aerodb.js loads chart_pages.js without chart_unread.js', 'never alone: the fields of the launcher and the list are read in chart_unread.js, a page loaded alone would refuse every aerodrome', what='loader')
     c.eq((got['notArray'], got['tooMany']), ('bad-shape', 'bad-shape'), 'a list that is not an array, or too long, refuses the whole aerodrome', what='structure')
 
 
