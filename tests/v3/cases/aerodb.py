@@ -41244,6 +41244,18 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
   // a station without a usual aerodrome: the same (the cause of the last failure of any country the page asked)
   x = await draw(''); await tick(80);
   out.natHomeless = { failed: count(x.box.innerHTML, /data-state="failed"/g), cause: /pas de réseau/.test(text(x.box.innerHTML)), update: count(x.box.innerHTML, /data-update/g) };
+  // 11. THE BLOCK FOLLOWS ONLY THE JOBS THAT BUILD OR UPDATE THE BASE OF A COUNTRY (the ergonomist, 29 Dec 2026: a closed list of verbs, in one place): a READ (the NAT routes of a screen that opens: `update` of the zone `nat`; a `status`, a `scope`) is not followed, not offered a stop, and is not the « last job » that hides a failure
+  view = null; ownJob = null; x = await draw('EBXA'); await tick(60); const plain = x.box.innerHTML;
+  view = job({ id: 'jn1', args: { zones: ['nat'], fetch: true } }); x = await draw('EBXA'); await tick(80);
+  out.natRunning = { same: x.box.innerHTML === plain, building: count(x.box.innerHTML, /data-state="building"/g), stop: count(x.box.innerHTML, /data-stop/g) };
+  view = job({ id: 'jn2', verb: 'status', args: { zones: ['be'] } }); x = await draw('EBXA'); await tick(80);
+  out.statusRunning = { same: x.box.innerHTML === plain, stop: count(x.box.innerHTML, /data-stop/g) };
+  view = job({ id: 'jn3', verb: 'build', args: { zones: ['be'] } }); x = await draw('EBXA'); await tick(80);
+  out.buildRunning = { building: count(x.box.innerHTML, /data-state="building"/g), stop: count(x.box.innerHTML, /data-stop/g) };
+  // a failure of a flight's country, then a NAT read RUNNING: the page reopened still says the cause
+  ownJob = realFail; await db.reference.take([{ zone: 'be', layer: 'airways' }, { zone: 'be', layer: 'spaces' }]).catch(() => null); await tick(100); ownJob = null;
+  view = job({ id: 'jn4', args: { zones: ['nat'], fetch: true } }); x = await draw('EBXA'); await tick(80);
+  out.failThenNatRunning = { failed: count(x.box.innerHTML, /data-state="failed"/g), building: count(x.box.innerHTML, /data-state="building"/g), stop: count(x.box.innerHTML, /data-stop/g) };
   console.log(JSON.stringify(out)); process.exit(0);
 })().catch(e => { console.log('ERR ' + (e && e.stack || e)); process.exit(1); });
 """
@@ -41259,6 +41271,10 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
     c.eq((o['homeBefore']['update'], o['homeRunning'], o['homeFailed']['same'], o['homeFailed']['failed']), (1, 'Base aéronautique en construction… Arrêter', True, 0), 'with a usual aerodrome: the same (the drawing before has its button, it comes back whole after the failure)', what='home back')
     c.eq(o['homeFailed']['update'], o['homeBefore']['update'], 'the button after the failure is the one of before (« Construire… », never « Réessayer »)', what='no retry')
     w = o['own']
+    c.eq(o['natRunning'], {'same': True, 'building': 0, 'stop': 0}, 'a read of the NAT routes RUNS (an `update` of the zone `nat`): the block does not change, says nothing, offers no stop', what='NAT running')
+    c.eq(o['statusRunning'], {'same': True, 'stop': 0}, 'a `status` read runs: the block does not change', what='status running')
+    c.eq(o['buildRunning'], {'building': 1, 'stop': 1}, 'a `build` of a country runs: followed (« en construction… », « Arrêter »)', what='build running')
+    c.eq(o['failThenNatRunning'], {'failed': 1, 'building': 0, 'stop': 0}, 'a failure of a flight\'s country, then a NAT read running: the page reopened still says the cause, no build, no stop', what='failure then NAT')
     c.eq(o['natAfterFail'], {'failed': 1, 'cause': True, 'update': 1}, 'the last job of the launcher is the read of the NAT routes (not of the block): the failure of the flight\'s country (whole country) is still said, with its cause and « Réessayer »', what='NAT hides nothing')
     c.eq(o['natAfterOk'], {'failed': 0}, 'the country was built afterwards (a job that ended well): the failure kept is forgotten, nothing of a failure', what='forgotten')
     c.eq(o['natAfterSlices'], {'failed': 1, 'cause': True, 'update': 0}, 'the failed job was a flight\'s need by slices: the cause alone, no button', what='slices')

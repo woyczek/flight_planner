@@ -658,16 +658,16 @@
       const replays = x => !!a.canUpdate && !(Array.isArray(x.args?.slices) && x.args.slices.length) && Array.isArray(x.args
         ?.zones) && Array.isArray(a.ids) && x.args.zones.length === a.ids.length && x.args.zones.every(z => a.ids.includes(z));
       // le dernier travail du lanceur n'est pas toujours celui de CE bloc : une mise à jour qui ne porte aucun de ses pays (la lecture des routes NAT) n'en dit rien ; le dernier échec que la page a gardé pour ses pays le dit alors
-      const concerns = x => x?.verb === 'update' && Array.isArray(x.args?.zones) && x.args.zones.some(z => z !== 'nat' && (!a.ids
+      const concerns = x => builds(x) && x.args.zones.some(z => z !== 'nat' && (!a.ids
           ?.length || a.ids.includes(z))),
         kept = () => [...KEPT.entries()].filter(([z]) => !a.ids?.length || a.ids.includes(z)).map(([, v]) => v).sort((p, q) => q
           .at - p.at)[0]?.job;
-      if (j?.state !== 'running') {
+      if (!builds(j) || j.state !== 'running') {
         const last = j && concerns(j) ? j : kept();
-        return last && last.verb === 'update' && (last.state === 'error' || last.state === 'done' && last.result?.ok === false) ?
+        return last && BUILDS.includes(last.verb) && (last.state === 'error' || last.state === 'done' && last.result?.ok ===
+            false) ?
           failed(last, replays(last)) : undefined;
       }
-      if (!j) return;
       following = true;
       let end = null;
       try {
@@ -886,6 +886,10 @@
   /** Le dernier échec de CHAQUE pays que cette page a demandé (le dernier travail du lanceur n'est pas toujours celui du bloc : la lecture des routes NAT à l'ouverture d'un écran est un vrai `base/update` qui le devient, 29 déc. 2026) :
    *  pays → { at, job } (un travail à la forme du lanceur : verbe, état, résultat, arguments), oublié à la réussite suivante de ce pays. Au plus 80 pays (le catalogue en compte moins) ; la page vivante seulement. */
   const KEPT = new Map();
+  /** Les travaux que le bloc SUIT et dont il dit l'échec : ceux qui CONSTRUISENT ou mettent à jour la base d'un pays (l'ergonome, 29 déc. 2026 : une liste fermée de verbes, ici seulement). Une LECTURE (les routes NAT d'un écran qui s'ouvre : un `update` de la zone `nat` ;
+   *  `status`, `scope`, `hosts`, `cycle`, la météo, les procédures d'un terrain, les cartes) n'en est pas : le bloc n'en dit rien, n'offre pas de l'arrêter, et elle n'est pas le « dernier travail » qui cacherait un échec. Un travail doit porter au moins un pays autre que `nat`. */
+  const BUILDS = Object.freeze(['update', 'build', 'pickup', 'fetch']),
+    builds = x => BUILDS.includes(x?.verb) && Array.isArray(x.args?.zones) && x.args.zones.some(z => z !== 'nat');
   const keep = (zone, job) => {
     if (job) KEPT.set(zone, {
       at: Date.now(),
