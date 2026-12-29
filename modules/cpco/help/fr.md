@@ -1,0 +1,18 @@
+# Coordination
+
+Les disponibilités des pilotes et les affectations de la compagnie, dans l’application Compagnie : déclarer sa semaine, voir qui est libre, affecter un pilote, relire ce qui a été fait. Toutes les heures sont en UTC.
+
+## Comment s’en servir
+
+<a id="cpco-dispos"></a>**Mes disponibilités.** Déclarez votre semaine, plage par plage : « Ajouter une plage » demande un groupe (Disponible, Exercice, Occupé, Indisponible), une catégorie, un ou plusieurs jours et les heures, ou « Toute la journée ». Une plage qui en recouvre une autre la remplace, et la feuille le dit avant le bouton. Touchez une plage pour la modifier ou la supprimer ; « Annuler » la remet. Quand la semaine est vide et que la précédente ne l’est pas, « Comme la semaine dernière » la recopie. Vous n’écrivez que vos propres disponibilités : elles se rangent sous le trigramme de l’appareil (Réglages, Mon profil).
+
+<a id="cpco-week"></a>**Semaine.** Qui est disponible, et ce qui est déjà affecté : la liste d’un jour sur un téléphone, la semaine en tableau sur un écran large. Un pilote est « libre » quand une plage « Disponible » ou « Exercice » qu’il a déclarée laisse au moins deux heures sans mission. « Libres seulement » ne garde que ceux-là. Seuls paraissent les pilotes qui ont déclaré une plage ou ont une mission cette semaine. Touchez un pilote pour lire le détail de son jour ; la pastille d’une mission ouvre sa fiche.
+
+<a id="cpco-assign"></a>**Affecter depuis la semaine.** Dans le détail d’un pilote, « Affecter à une mission… » propose les missions du registre, avec une recherche. La mission choisie s’ouvre dans Missions, le formulaire « Affecter cette mission » déjà rempli avec le pilote, le jour et, si une plage la donne, l’heure. Rien n’est écrit avant que vous touchiez « Affecter ».
+
+<a id="cpco-journal"></a>**Journal.** Qui a affecté ou retiré quel pilote, sur quelle mission et à quelle heure, la plus récente en premier. Seule la dernière action de chaque affectation paraît : le fichier garde l’état du moment, pas son histoire. L’identifiant de la mission ouvre sa fiche.
+
+## Bon à savoir
+
+- Les disponibilités et les affectations sont dans le dépôt commun : tous les pilotes de la compagnie peuvent les lire, une plage « Congés » ou « Activité réelle » comprise.
+- Un pilote déclaré indisponible peut être affecté quand même : le formulaire le dit, il n’empêche rien.

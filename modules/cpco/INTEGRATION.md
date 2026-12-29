@@ -16,6 +16,7 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `week_view.js` | the view « Semaine » (read only) |
 | `journal.js` | the pure part of the « Journal »: `journalOf(doc)`, the last action of each line of `missions/affectations.json`, the most recent first; `PAGE` |
 | `journal_view.js` | the view « Journal » (read only) |
+| `help/<lang>.md` | the help chapter in fr, en, de and es, one paragraph per tab; the « ? » leads to `cpco-<view>` (`ctx.helpAnchor`, case N363). `frame/help/company.<lang>.md` carries it as soon as the frame has the entry (§ 3) and `build_help.py` is run |
 | `test/dispos.html` | the bench of `dispos.js` (case N316) |
 | `test/free.html` | the bench of `free.js`, the contract (case N320) |
 | `test/week.html` | the bench of `week.js` (case N318); the screen is case N319 |

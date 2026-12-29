@@ -1,0 +1,20 @@
+# Coordination
+
+The pilots’ availability and the airline’s assignments, in the Company application: declare your week, see who is free, assign a pilot, read back what was done. All times are in UTC.
+
+## How to use
+
+<a id="cpco-dispos"></a>**My availability.** Declare your week slot by slot: “Add a slot” asks for a group (Available, Exercise, Busy, Unavailable), a category, one or more days and the times, or “All day”. A slot that covers another one replaces it, and the sheet says so before the button. Touch a slot to edit or remove it; “Undo” puts it back. When the week is empty and the previous one is not, “Same as last week” copies it. You only write your own availability: it is stored under the trigram of the device (Settings, My profile).
+
+<a id="cpco-week"></a>**Week.** Who is available, and what is already assigned: the list of one day on a phone, the week as a table on a wide screen. A pilot is “free” when an “Available” or “Exercise” slot they declared leaves at least two hours without a mission. “Free only” keeps just those. Only the pilots who declared a slot or have a mission this week are shown. Touch a pilot to read the detail of their day; the chip of a mission opens its sheet.
+
+<a id="cpco-assign"></a>**Assigning from the week.** In the detail of a pilot, “Assign to a mission…” offers the missions of the register, with a search. The chosen mission opens in Missions, the form “Assign this mission” already filled with the pilot, the day and, if a slot gives it, the time. Nothing is written until you touch “Assign”.
+
+<a id="cpco-journal"></a>**Journal.** Who assigned or withdrew which pilot, on which mission and at what time, the most recent first. Only the latest action of each assignment is shown: the file keeps the current state, not its history. The identifier of the mission opens its sheet.
+
+## Good to know
+
+- Availability and assignments are in the shared repository: every pilot of the airline can read them, a “Holidays” or “Real-life activity” slot included.
+- A pilot declared unavailable can still be assigned: the form says so, it prevents nothing.
+
+<!-- fr: 9c96a9b8dbde -->

@@ -70,6 +70,7 @@ export async function mount(el, ctx) {
     title: meta.title
   });
   view = mine;
+  ctx.helpAnchor?.(`cpco-${key}`); // le « ? » du cadre ouvre le chapitre de l'aide au paragraphe de l'onglet affiché (help/<langue>.md)
   await mine.start();
 }
 
