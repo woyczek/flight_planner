@@ -21816,11 +21816,12 @@ def _br_taf(now, ifr):
             'fcsts': [{'timeFrom': lo, 'timeTo': hi, 'fcstChange': None, 'wdir': 250, 'wspd': 14, **g}]}
 
 
-def _br_open(c, ifr=False, load_fuel=None, mora=None):
+def _br_open(c, ifr=False, load_fuel=None, mora=None, piston=None):
     """The bench flight turned into LFXC → LFXD with ZZT4 (its quote, its masses), flown in two hours; the METARs of both aerodromes and the TAF of LFXD
     (IFR when `ifr`) answered by the case; the brief's step 5 shown once the weather card has read both aerodromes. `load_fuel`: the fuel carried (kg)
     typed in the box of the « Chargement » block first (a pilot's value, below the quote when small). `mora`: invented MORA cells of the local base
-    (`[{lat, lon, moraFt}]`), none by default."""
+    (`[{lat, lon, moraFt}]`), none by default. `piston`: the invented type becomes a piston aircraft (catalogue « L2P », sheet `propulsion: piston`), its sheet
+    saying « Cabine pressurisée » as given (True, False) — None: the turbine of the bench."""
     import time as _t
     now = int(_t.time())
     docs = _xc_docs({'type': 'ZZT4', 'sheetId': 'ZZT4', 'registration': 'F-ZZZZ'})
@@ -21828,7 +21829,8 @@ def _br_open(c, ifr=False, load_fuel=None, mora=None):
         if d[0].endswith('current_flight.json'):
             f = d[1]
             f['planned_at'] = _t.strftime('%Y-%m-%dT%H:00:00Z', _t.gmtime(now + 2 * 3600))
-    docs += [['aircraft/sheets/ZZT4.json', _LD_SHEET, 'document'], ['AircraftDB/aircraft_db.json', {'ZZT4': {'description': 'L2T', 'model': 'Inventé ZZT4'}}, 'document'],
+    sheet = _LD_SHEET if piston is None else {**_LD_SHEET, 'propulsion': 'piston', 'pressurized': bool(piston)}
+    docs += [['aircraft/sheets/ZZT4.json', sheet, 'document'], ['AircraftDB/aircraft_db.json', {'ZZT4': {'description': 'L2T' if piston is None else 'L2P', 'model': 'Inventé ZZT4'}}, 'document'],
              ['AircraftDB/aircraft_perf.json', {'ZZT4': {'simbrief': _LD_LIMITS}}, 'document'],
              ['cache/weather/taf/LFXD.json', {'at': 4102444800000, 'source': 'launcher', 'data': _br_taf(now, ifr)}, 'cache']]
     aero = _XC_AERO
@@ -22334,6 +22336,44 @@ def f512(c):
     c.js(f"document.querySelector('{_BR_PANEL} [data-brnav]').scrollIntoView({{block: 'center'}})")
     c.shot(f'F512_{c.design}_{c.width}_{c.lang}_nav_mora.png')
     c.check_errors()
+
+
+@case('F513', 'Flight brief, oxygen: a piston aircraft cruising above 10 000 ft whose sheet does not say « Cabine pressurisée » gets ONE amber point, conditional; the tick, a turbine or FL090 silence it', 'F',
+      tags=('fuel', 'brief'), designs=('standard',), screens=True,
+      rule='modules/fuel SPEC 9.14 (gap R5; ergonomist, 29 Dec 2026): ONE threshold, a fact to watch and not a regulation — cruise above 10 000 ft, piston engine, the sheet not saying '
+      '`pressurized: true` (false and absent are the same: false is the field\'s default, hence a sentence that stays true in every case). Turbine, jet, unknown class: nothing. '
+      'One branch each, pure (`pointsOf`), then the page for the first two. Invented LFXC, LFXD, ZZT4. Red before: no point')
+def f513(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { const BR = await import('/modules/fuel/brief.js?v=0');
+      const n = s => String(s).replace(/[\\u00a0\\u202f]/g, ' '), H = lang => ({ tt: (r, v = {}) => String(r[lang]).replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), lang: ['fr', 'en', 'de', 'es'][lang],
+          flTxt: ft => 'FL' + String(Math.round(ft / 100)).padStart(3, '0') }),
+        pts = (cabin, levelFt, lang = 0) => BR.pointsOf({ flight: { levelFt }, cabin, wx: { stations: [{ st: {} }] } }, H(lang)).map(p => [p.level, n(p.text), p.source]);
+      return { above: BR.OXYGEN_ABOVE_FT, point: pts({ engine: 'piston', pressurized: false }, 12000), ticked: pts({ engine: 'piston', pressurized: true }, 12000),
+        turbine: [pts({ engine: 'turboprop', pressurized: false }, 12000), pts({ engine: 'jet', pressurized: false }, 35000), pts({ engine: '', pressurized: false }, 12000), pts(undefined, 12000)],
+        low: [pts({ engine: 'piston', pressurized: false }, 9000), pts({ engine: 'piston', pressurized: false }, 10000)], langs: [1, 2, 3].map(l => pts({ engine: 'piston', pressurized: false }, 12000, l)[0]) } }""")
+    c.eq(got['above'], 10000, 'one threshold, 10 000 ft', what='threshold')
+    c.eq(got['point'], [['amber', 'Croisière au FL120 : oxygène à prévoir si la cabine n’est pas pressurisée.', 'Fiche de l’aéronef']],
+         'pistons above 10 000 ft without the tick: one amber point, conditional, with its source', what='point')
+    c.eq(got['ticked'], [], 'the sheet says « Cabine pressurisée »: nothing', what='ticked')
+    c.eq(got['turbine'], [[], [], [], []], 'a turboprop, a jet, an unknown class, no cabin read: nothing', what='turbine')
+    c.eq(got['low'], [[], []], 'pistons at FL090, and at 10 000 ft exactly: nothing (above, not at)', what='low')
+    c.eq(got['langs'], [['amber', 'Cruise at FL120: plan for oxygen if the cabin is not pressurised.', 'Aircraft sheet'],
+                        ['amber', 'Reiseflug auf FL120: Sauerstoff einplanen, falls keine Druckkabine vorhanden ist.', 'Datenblatt des Luftfahrzeugs'],
+                        ['amber', 'Crucero a FL120: prever oxígeno si la cabina no está presurizada.', 'Ficha de la aeronave']], 'the point and its source in English, German and Spanish', what='languages')
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    oxy = f"""() => [...document.querySelectorAll('{_BR_PANEL} [data-brpart="points"] li')].map(x => x.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()).filter(t => /oxygène/.test(t))"""
+    for tick, want in ((False, 1), (True, 0)):
+        _br_open(c, piston=tick)
+        c.tap(_BR_BTN)
+        c.until(f"!!document.querySelector('{_BR_PANEL} [data-brpart=\"fuel\"]')", timeout=8000, what='the brief drawn')
+        p = c.js(oxy)
+        c.eq(len(p), want, 'the page, a piston ZZT4 at FL270: the point without the tick, nothing with it', what=f'page, tick {tick}')
+        if want:
+            c.ok('Croisière au FL270 : oxygène à prévoir si la cabine n’est pas pressurisée.' in p[0] and 'Fiche de l’aéronef' in p[0], p, 'its words and its source', what='page, words')
+            c.ok('FL270' in c.js(_BR_TEXT, f'{_BR_PANEL} [data-brpart="head"]'), None, 'said, never refused: the level stays', what='level kept')
+            c.shot(f'F513_{c.design}_{c.width}_{c.lang}_oxygene.png')
+        c.check_errors()
 
 
 @case('F484', 'Flight brief, a phone: the navigation plan is folded under « Voir les n lignes » (n = the rows of the flight\'s plan), opens by a tap, and nothing scrolls sideways at 375 px', 'F',

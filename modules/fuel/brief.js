@@ -7,6 +7,7 @@
 //   buildBrief(d, h) → le modèle du brief (voir plus bas) ; d : les données rassemblées, h : les aides de langue et d'unités.
 //   pointsOf(d, h) → les points d'attention : [{ level ('red' | 'amber'), text, source }], les rouges d'abord, dans l'ordre FERMÉ des règles ;
 //     vide : rien à signaler (le brief dit alors UNE phrase).
+//   d.cabin : { engine ('piston' | 'turboprop' | 'jet' | ''), pressurized (la fiche dit VRAI) } — pour le point de l'oxygène ;
 //   d.terrain : { ft, cells, unknown } | null — la plus haute MORA de la route (auto_limits.js routeMoraFt), null tant qu'elle n'est pas lue ;
 //   routeOf(d, h) → la partie « Route » (exportée pour les cas) ;
 //   hoursOf(d, h) → la partie « Heures » : { rows: [{ k, v, halves? }] } (halves : les moitiés insécables d'une ligne du soleil) (le bloc, le décollage, l'atterrissage, le soleil aux deux bouts, le jour et la
@@ -278,8 +279,20 @@ const ruleUnderTerrain = (d, h) => {
   }), h.tt(TX.srcMora))] : [];
 };
 
+/** ORANGE : l'oxygène (R5 de PREFLIGHT_GAPS.md ; l'ergonome, 29/12). UN seuil, un fait à surveiller et non un règlement : la croisière
+ *  au-dessus de 10 000 ft, moteur à pistons (d.cabin.engine, la classe que le devis connaît), quand la fiche ne dit pas « Cabine
+ *  pressurisée » VRAI — FAUX et absent ne se distinguent pas (FAUX est le défaut du champ), d'où la phrase conditionnelle, vraie dans tous
+ *  les cas. Turbine, réacteur, classe inconnue : rien (un turbopropulseur non pressurisé n'a pas le point : limite admise). */
+export const OXYGEN_ABOVE_FT = 10000;
+const ruleOxygen = (d, h) => {
+  const lv = +d.flight?.levelFt;
+  return d.cabin?.engine === 'piston' && d.cabin.pressurized !== true && lv > OXYGEN_ABOVE_FT ? [pt(AMBER, h.tt(TX.ptOxygen, {
+    fl: h.flTxt(lv)
+  }), h.tt(TX.srcSheet))] : [];
+};
+
 /** La liste fermée des règles, dans l'ordre : les rouges, puis les oranges. */
-export const RULES = [ruleFuelShort, ruleOverCap, ruleMass, ruleAltnRefused, ruleWxCategory, ruleRunwayWind, ruleUnderTerrain,
+export const RULES = [ruleFuelShort, ruleOverCap, ruleMass, ruleAltnRefused, ruleWxCategory, ruleRunwayWind, ruleUnderTerrain, ruleOxygen,
   ruleRegistered,
   ruleWxOld, rulePast, ruleNoWx
 ];

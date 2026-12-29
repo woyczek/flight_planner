@@ -1101,6 +1101,18 @@ Autonomie line: `autonomy.js` compares quantities and gives no duration »; the 
   makes the table scroll in its own frame, and the MORA column is then the first to leave the screen. A lot of its own if a tester meets it.
 - **Not done.** MEA / MSA, the cold correction (W32), the level of each row checked against its own leg: still open in R1.
 
+### 9.14 Oxygen on a piston aircraft (gap R5; 29 Dec 2026, case F513)
+
+- **Rule** (ergonomist, 29 Dec 2026). ONE amber attention point, a fact to watch and NOT a regulation: the cruise level is above 10 000 ft
+  (`OXYGEN_ABOVE_FT`), the engine is a piston one (`FuelPolicy.engineClass`, the class the quote already knows), and the sheet does not say
+  « Cabine pressurisée » true. « Croisière au FL120 : oxygène à prévoir si la cabine n’est pas pressurisée. », source « Fiche de
+  l’aéronef ». Never a refusal.
+- **Why conditional.** `pressurized` is a boolean whose default is false and no base fills it: a false may be a field never touched, and
+  pressurised piston aircraft exist. The sentence stays true in every case; ticking « Cabine pressurisée » on the sheet silences it.
+- **Not written on purpose.** The 13 000 ft and 30 minutes of the operating rules: read in no text here, and they vary with the operation.
+- **Admitted limit.** Turbine, jet or unknown class: nothing — an unpressurised turboprop at FL120 does not get the point. A field with three
+  states (yes, no, not filled) would lift it: noted by the ergonomist for AeroDB and Features after beta 1.
+
 ## 10. Aerodrome weather (`modules/fuel/weather.js`)
 
 - **Source**: the frame's weather layer, `ctx.weather.metar(ids)` and `ctx.weather.taf(ids)` (frame INTEGRATION § 14), which keeps

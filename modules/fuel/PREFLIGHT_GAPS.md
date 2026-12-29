@@ -179,7 +179,7 @@ alternates; `maxCrosswindKt`; `runwayType`.
 | R2 | FIR boundaries with estimated elapsed time (item 18 EET/), frequencies at each | ABSENT |
 | R3 | Airspace classes crossed and what each requires (clearance, radio, transponder, flight plan), RVSM as a rule, 8.33 kHz, PBN required by the route against the aircraft's | PARTIAL: the cut and the list at a point; equipment and PBN are constants in the FPL |
 | R4 | En-route alternates, take-off alternate, ETOPS / EDTO entry and exit points, equal-time point, point of no return | ABSENT |
-| R5 | Drift-down and depressurisation escape against terrain; oxygen need above FL100 / FL130 on an unpressurised type | ABSENT (`pressurized` STORED) |
+| R5 | Drift-down and depressurisation escape against terrain; oxygen need above FL100 / FL130 on an unpressurised type | PARTIAL: since 29 Dec 2026 an amber point of the brief for a PISTON aircraft cruising above 10 000 ft whose sheet does not say « Cabine pressurisée » (SPEC 9.14) — admitted limit: an unpressurised turboprop gets none, the field has no « not filled » state; drift-down and escape ABSENT |
 | R6 | Over-water and remote area equipment (rafts, vests, ELT), survival items of item 19 | ABSENT |
 | R7 | Slot (CTOT), flow regulations, route availability at the hour (conditional routes) | ABSENT; RAD is checked |
 | R8 | VFR: altitude chosen against the ceiling and terrain along the route, glide range over water or mountain, airspace transits to ask | PARTIAL: VFR layers and circuits |

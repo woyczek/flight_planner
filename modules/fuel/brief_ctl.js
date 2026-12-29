@@ -174,6 +174,10 @@ export function createBriefCtl(api) {
         carried: carriedOf(s.loadView?.v, sheet?.unit || 'kg')
       }),
       terrain: terrainOf(r),
+      cabin: {
+        engine: window.FuelPolicy?.engineClass?.(C.perf, sheet) || '',
+        pressurized: sheet?.pressurized === true
+      },
       aids: s.aidsRoute?.(r.points) || null,
       pastDate: api.pastDateText()
     };

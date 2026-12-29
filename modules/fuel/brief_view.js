@@ -133,6 +133,12 @@ export const TX = {
   ptUnderTerrain: ['Niveau du vol sous la MORA de la route : {fl}, {m}.', 'Flight level below the route MORA: {fl}, {m}.',
     'Flugfläche unter der MORA der Route: {fl}, {m}.', 'Nivel de vuelo por debajo de la MORA de la ruta: {fl}, {m}.'
   ],
+  ptOxygen: ['Croisière au {fl}\u202f: oxygène à prévoir si la cabine n’est pas pressurisée.',
+    'Cruise at {fl}: plan for oxygen if the cabin is not pressurised.',
+    'Reiseflug auf {fl}: Sauerstoff einplanen, falls keine Druckkabine vorhanden ist.',
+    'Crucero a {fl}: prever oxígeno si la cabina no está presurizada.'
+  ],
+  srcSheet: ['Fiche de l’aéronef', 'Aircraft sheet', 'Datenblatt des Luftfahrzeugs', 'Ficha de la aeronave'],
   srcMora: ['Carte : cases MORA', 'Map: MORA cells', 'Karte: MORA-Felder', 'Mapa: casillas MORA'],
   noProc: ['aucune procédure choisie', 'no procedure chosen', 'keine Verfahren gewählt', 'ningún procedimiento elegido'],
   // heures
