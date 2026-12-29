@@ -20679,7 +20679,7 @@ def n384(c):
     c.ok(bool(m), '', 'export.js declares IN_FLIGHT, frozen')
     c.eq(sorted(ast.literal_eval(m.group(1))), sorted(_IN_FLIGHT_WITNESS), 'one witness case per field of the list, no more, no less', what='list')
     view = (root / 'modules/missions/export_view.js').read_text(encoding='utf-8')
-    c.ok('X.inFlightOf(doc)' in view and "refused ? ['pdf']" in view, '', 'the sheet refuses the mission files through the list (the sheet in PDF, '
+    c.ok('X.fileRefused(doc)' in view and 'inFlightOf(doc).length > 0 || drawerSlots(doc).length > 0' in src and 'if (fileRefused(doc)) return null' in src and "refused ? ['pdf']" in view, '', 'the sheet refuses the mission files through the list (the sheet in PDF, '
          'built from the view, stays)')
 
 

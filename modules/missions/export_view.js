@@ -17,9 +17,6 @@
 import * as X from './export.js';
 import * as PDF from './export_pdf.js';
 import {
-  drawerSlots
-} from '../../frame/lib/mission.js'; // les tiroirs d'une mission (SOG-0440) : leur existence même est cachée au pilote
-import {
   sees
 } from './drawers_run.js'; // LA vue de la fiche (SOG-0448) : ce que le pilote a le droit de voir, à cet instant
 
@@ -68,7 +65,7 @@ async function onClick(kind) {
       });
     } else {
       // revérifié au clic : la mission a pu recevoir un tiroir depuis le dessin des boutons
-      const f = inFlight(w.doc) ? null : X.filesOf(w.doc, globalThis.jsyaml, tt);
+      const f = X.filesOf(w.doc, globalThis.jsyaml, tt);
       if (!f) return w.ctx.notify?.(tt(X.TX.filesRefused), 'warn');
       save(f[kind]);
     }
@@ -77,15 +74,6 @@ async function onClick(kind) {
     // le texte de l'exception ne va jamais à l'écran (l'audit de Sécurisation, 23/12) : à la console seulement
     console.warn('[missions] export :', kind, e);
     w.ctx.notify?.(w.ctx.t(X.TX.fail), 'err');
-  }
-}
-
-/** Vrai si la mission porte un champ découvert en vol (export.js IN_FLIGHT), ou des tiroirs, ou ne se lit pas : aucun fichier. */
-function inFlight(doc) {
-  try {
-    return X.inFlightOf(doc).length > 0 || drawerSlots(doc).length > 0;
-  } catch {
-    return true;
   }
 }
 
@@ -101,7 +89,7 @@ export function show(host, {
   if (!ctx || !slot || !id || !mission || !doc || typeof doc !== 'object' || !(level >= 2)) return stop();
   // une mission à tiroirs : la fiche en PDF reste (bâtie depuis la vue, elle ne porte que ce que la fiche montre — N386), les fichiers
   // de mission non ; au niveau Courant le refus des fichiers n'est pas dit (rien ne lui manque, et la phrase nommerait les tiroirs)
-  const refused = inFlight(doc),
+  const refused = X.fileRefused(doc),
     kinds = refused ? ['pdf'] : level >= 3 ? ['pdf', 'yaml', 'md'] : ['pdf'],
     said = refused && level >= 3,
     sig = `${id}|${kinds.join(',')}|${said}|${ctx.lang?.() || ''}`;

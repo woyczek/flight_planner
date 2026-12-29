@@ -23,7 +23,7 @@
 //   stemOf(doc) → le nom de base sûr (jamais vide : « mission »), 90 signes au plus.
 //   yamlOf(doc, Y) → le texte YAML (Y : js-yaml, passé par l'appelant).
 //   markdownOf(doc, Y, tt) → le Markdown (tt : (rangée de quatre mots) → le mot de la langue de l'écran, ctx.t).
-//   filesOf(doc, Y, tt) → { yaml: { name, text, type }, md: { name, text, type } } ; null quand inFlightOf(doc) trouve un champ : le refus
+//   filesOf(doc, Y, tt) → { yaml: { name, text, type }, md: { name, text, type } } ; null quand fileRefused(doc) : le refus
 //     est ici, pas dans l'écran seul (Sécurisation, 29/12) — un appelant futur n'exporte pas une mission à tiroirs par oubli.
 //   TX : les mots de l'écran et les titres de section, quatre langues (fr, en, de, es).
 
@@ -33,6 +33,9 @@ import {
 import {
   plain
 } from '../../frame/lib/untrusted.js';
+import {
+  drawerSlots
+} from '../../frame/lib/mission.js';
 
 export const TX = {
   head: ['Exporter', 'Export', 'Exportieren', 'Exportar'],
@@ -90,6 +93,16 @@ export function inFlightOf(doc) {
   const full = v => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length) && !(typeof v === 'object' && !Array
     .isArray(v) && !Object.keys(v).length);
   return IN_FLIGHT.filter(k => Object.prototype.hasOwnProperty.call(doc, k) && full(doc[k]));
+}
+
+/** Vrai si le FICHIER de la mission n'est jamais exporté : un champ de IN_FLIGHT, un tiroir que le lecteur accepte, ou un document qui ne se
+ *  lit pas (échec fermé). UNE règle, pour filesOf et pour l'écran (export_view.js). */
+export function fileRefused(doc) {
+  try {
+    return inFlightOf(doc).length > 0 || drawerSlots(doc).length > 0;
+  } catch {
+    return true;
+  }
 }
 
 const txt = v => String(v ?? '').trim();
@@ -174,7 +187,7 @@ export function markdownOf(doc, Y, tt) {
 
 /** Les deux fichiers à télécharger ; null pour une mission qui porte un champ découvert en vol (voir l'en-tête). */
 export function filesOf(doc, Y, tt) {
-  if (inFlightOf(doc).length) return null;
+  if (fileRefused(doc)) return null;
   const stem = stemOf(doc);
   return {
     yaml: {
