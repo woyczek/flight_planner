@@ -852,6 +852,15 @@
    *  jour ma base » (base/update, `fetch: true`), pour ce pays SEUL, `ead: false` (jamais l'EAD sans compte). → { state: 'started' | 'already' | 'busy' | 'auto-running' | 'auto-nothing' | 'auto-gave-up' | 'auto-invalid' | 'auto-limit' | 'launcher' | 'error' } : 'started' : le travail est
    *  parti (son avancement : la pastille des travaux, le bloc complet), rien n'est attendu jusqu'à sa fin ; 'already' : la zone est publiée, aucune demande ; 'busy' : un travail tourne, aucune demande ; 'auto-running' (un travail d'office tourne déjà), 'auto-nothing' (tout est déjà pris pour ce cycle), 'auto-gave-up' (l'office a échoué deux fois ou a été interrompu deux fois : abandon), 'auto-invalid' (demande non admise ou catalogue illisible), 'auto-limit' (le plafond de requêtes) : les cinq mots, UNE cause chacun, que le lanceur refuse d'office, passés TELS QUELS (jamais « busy » : la page dirait qu'un autre travail est en cours d'une demande automatique arrêtée) ; 'launcher' :
    *  rien à lancer sur cet appareil. Ajoute le pays à la couverture du poste (cache/data/coverage.json, le format de Données : { zones, updated_at }) AVANT de lancer. */
+  /** LA base relit MAINTENANT (l'ergonome, 29 déc. 2026 : le travail fini, la base du pays répond sans attendre la synchronisation de fond, dix minutes plus tard ; le vol demande ses données, la route se calcule, sans terrain habituel) : appelée UNE fois par travail
+   *  qui a RÉUSSI, par celui qui voit sa fin (`launch` : `take` du besoin d'un vol, `add` du terrain habituel) ; un échec ou un arrêt ne déclenche rien. Le même geste que le passage de fond pour les références : l'arbre du dépôt relu (l'index de la base, une lecture du poste ou du dépôt
+   *  des données, jamais un site d'éditeur), puis `refresh()` de la base, qui dit `refreshed` (l'événement que Carburant et la Carte écoutent). Ni minuterie ni sondage ; ne lève jamais. */
+  async function reread(api, reader) {
+    try {
+      await Promise.resolve(reader?.revalidate?.(['sia/base/index.json'])).catch(() => null);
+      api.refresh?.();
+    } catch {}
+  }
   /** La mise à jour d'UN pays, le chemin commun du terrain habituel et du besoin d'un vol : rien en cours, la couverture du poste d'abord, puis UN `base/update` de ce pays seul (`fetch`, `ead: false`) ; `auto` : la page le lance SANS
    *  geste (le besoin d'un vol) et le lanceur le cède au geste du pilote (la clé n'est lue que pour sa liste d'office). → { state: 'started' | 'busy' | 'launcher' | 'error' | 'auto-running' | 'auto-nothing' | 'auto-gave-up' | 'auto-invalid' | 'auto-limit', end } : `state` dit le travail
    *  parti (au premier avancement) ou pourquoi il n'est pas parti ; `end` : promesse de sa fin, { ok: boolean }, jamais rejetée ; `auto-*` : les cinq mots, UNE cause chacun, que le lanceur refuse d'office (tools/regen_auto.py AUTO_WORDS). */
@@ -895,10 +904,11 @@
         })).then(e => {
           code = faultOf(e);
           res(stateOf(e));
-          over({
-            ok: stateOf(e) === 'started' && e?.cancelled !==
-              true // un travail ANNULÉ n'est pas une réussite (Sécurisation, R1 : sinon la copie serait « tenue » une minute)
-          });
+          const ok = stateOf(e) === 'started' && e?.cancelled !==
+            true; // un travail ANNULÉ n'est pas une réussite (Sécurisation, R1 : sinon la copie serait « tenue » une minute)
+          (ok ? reread(api, reader) : Promise.resolve()).then(() => over({
+            ok
+          }));
         }, x => {
           code = faultOf(x);
           res('error');
