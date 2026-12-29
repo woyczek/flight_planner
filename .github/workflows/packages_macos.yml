@@ -68,9 +68,11 @@ jobs:
   pkg:
     name: pkg
     needs: lfs
-    # macos-26: Apple silicon, as macos-15 was. GitHub gave no macos-15 machine in two runs out of three on 29 Dec 2026
-    # (« The job was not acquired by Runner of type hosted even after multiple attempts »)
-    runs-on: macos-26
+    # macos-15-intel: an Intel machine (x86_64). On 29 Dec 2026 GitHub gave no Apple silicon machine to three jobs out
+    # of six (macos-15 twice, then macos-26: « The job was not acquired by Runner of type hosted even after multiple
+    # attempts », with its notice « Due to capacity constraints, jobs targeting macOS arm64 runners may experience
+    # longer queue times »). The package holds no compiled code; the trial prints the architecture (uname -m)
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       # the whole commit: the archive script reads every file it packs from git itself, not from the folder
@@ -125,7 +127,7 @@ jobs:
   trial:
     name: pkg, installed and started without network
     needs: pkg
-    runs-on: macos-26
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       # the Mac of a pilot: nothing of the repository but the scripts of the trial and the list of the entries
