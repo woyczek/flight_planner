@@ -28360,10 +28360,20 @@ def k3371(c):
     leak = 'LANCEUR-TEXTE C:\\Users\\pilot\\secret.txt'
     notes = lambda: [norm(n) for n in c.js("() => [...document.querySelectorAll('#fNotes .f-note > span:first-child')].map(n => n.textContent)")]
     action = {'fr': 'La synchronisation', 'en': 'The synchronisation', 'de': 'Die Synchronisierung', 'es': 'La sincronización'}[lang]
-    _sync_open(c, [], clean=True, extra=ID, status=_late_status(), sync={'ok': False, 'pushed': False, 'code': 'shelf-failed', 'zones': ['gb'], 'message': leak})
+    shelf = {'ok': False, 'pushed': False, 'code': 'shelf-failed', 'zones': ['gb'], 'message': leak}
+    # on the Synchronisation card the line « Dernière erreur » says the sentence (until the next send that succeeds) and no note repeats it on the same screen
+    _sync_open(c, [], clean=True, extra=ID, status=_late_status(), sync=shelf)
+    want = c.js("async (a) => { const FT = await import('/frame/lib/fault_text.js'); return FT.faultWords('shelf-failed', a, { paired: false })[%d] }" % ['fr', 'en', 'de', 'es'].index(lang), action)
+    c.until("!!document.querySelector('[data-card=\"sync\"] [data-sync-shelf]')", timeout=20000, what='the line of the shelf on the card')
+    c.wait(1500)
+    row = c.js("() => { const d = document.querySelector('[data-card=\"sync\"] [data-sync-shelf]'); return [d.previousElementSibling.textContent, d.textContent] }")
+    c.eq([norm(row[0]), norm(row[1]), notes()], [norm(tx('frame/settings/access.js', 'lastError', lang)), norm(want), []], 'shelf-failed on the card: the line « Dernière erreur » says the sentence of the faults and the note does not say it again on the same screen', what='card line')
+    # elsewhere (no card on the screen) the note is the one that says it
+    c.page.goto(f'{c.base}/frame/index.html#settings?card=identity', wait_until='load')
+    c.wait(3000)
+    c.js("() => window.FrameData.sync?.()")
     c.until("!!document.querySelector('#fNotes .f-note')", timeout=20000, what='the note of the shelf')
     got = notes()
-    want = c.js("async (a) => { const FT = await import('/frame/lib/fault_text.js'); return FT.faultWords('shelf-failed', a, { paired: false })[%d] }" % ['fr', 'en', 'de', 'es'].index(lang), action)
     c.eq([[norm(want)] == got, any('LANCEUR' in n or 'secret' in n for n in got), c.attr('#fNotes .f-note', 'data-kind')], [True, False, 'warn'], 'shelf-failed: the sentence of the faults of the launcher, a warning, never its text ' + json.dumps(got, ensure_ascii=False)[:300], what='shelf-failed')
     c.ok(any(w in got[0] for w in ('rien n’a été envoyé', 'nothing was sent', 'nichts wurde gesendet', 'no se ha enviado nada')), got[0], 'and it says that nothing was sent')
     c.shot(f'K3371_{c.width}_{c.lang}_shelf_failed.png')

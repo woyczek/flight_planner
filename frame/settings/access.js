@@ -253,6 +253,30 @@
     };
     repoIn?.addEventListener('change', paintRepo); // à la sortie du champ, jamais à la frappe (K3057)
     paintRepo();
+    /** La phrase du refus de la garde (`shelf-failed` : la copie de secours a échoué, rien n'a été envoyé), la MÊME que celle de la note (frame/lib/guard_words.js), lue une fois par langue ; elle reste
+     *  dans la ligne « Dernière erreur » tant que le passage de l'état la porte, c'est-à-dire jusqu'au prochain envoi réussi. */
+    let shelf = {
+      key: '',
+      text: ''
+    };
+    const shelfOf = s => {
+      const gw = window.FrameGuardWords;
+      if (s.guardPass?.code !== 'shelf-failed' || !gw) return '';
+      const key = `${t(['fr', 'en', 'de', 'es'])}|${!!env.L?.lan}`;
+      if (shelf.key !== key) {
+        shelf = {
+          key,
+          text: ''
+        };
+        gw.noteOf(s.guardPass, t, !!env.L?.lan, ROOT).then(n => {
+          if (n && shelf.key === key) {
+            shelf.text = n.text;
+            paintSync(s);
+          }
+        });
+      }
+      return shelf.text;
+    };
     /** Redessine la carte de synchronisation d'après l'état du transport. */
     const paintSync = s => {
       const dl = view.querySelector('[data-sync]');
@@ -268,10 +292,13 @@
           }) : t(T.never)]
         ]),
         [T.network, t(s.online === false ? T.offline : T.online)],
+        ...(shelfOf(s) ? [
+          [T.lastError, shelf.text, ' data-sync-shelf']
+        ] : []),
         ...(err ? [
           [T.lastError, err]
         ] : [])
-      ].map(([k, v]) => `<dt>${esc(t(k))}</dt><dd>${esc(v)}</dd>`).join('');
+      ].map(([k, v, a = '']) => `<dt>${esc(t(k))}</dt><dd${a}>${esc(v)}</dd>`).join('');
       if (dl.__html !== html) { // une écriture dans le DOM n'a lieu que si la valeur change (SOG-0359)
         dl.innerHTML = html;
         dl.__html = html;
@@ -279,6 +306,9 @@
       // la tête (un compte par sorte) et les listes repliées des éléments qui attendent : la synthèse (sync_summary.js)
       window.SogSyncSummary?.paint(env, s);
       paintHeld(env, s, lb);
+      const gw = window.FrameGuardWords;
+      if (gw && shelf.text && gw.said.delete('guard:shelf-failed')) window.SogFrame?.dismissNote?.(
+        'guard:shelf-failed'); // la carte dit la phrase : la note qui la redisait (arrivée avant que la carte se dessine) s'en va
     };
     paintSync(st);
     const off = FD.onStatus(s => view.isConnected ? paintSync(s) : off?.());

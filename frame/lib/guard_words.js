@@ -48,7 +48,8 @@
         }) !== false) this.said.add(gn.key);
     },
     // la clé de la note d'un passage (la même que `noteOf` donne) : la carte l'ôte quand elle montre déjà la phrase
-    noteKey: pass => pass?.code === 'guard-unpushed' && zonesOf(pass.zones).length ? `guard:${pass.code}:${zonesOf(pass.zones).join(',')}` : '',
+    noteKey: pass => pass?.code === 'shelf-failed' ? 'guard:shelf-failed' : pass?.code === 'guard-unpushed' && zonesOf(pass.zones)
+      .length ? `guard:${pass.code}:${zonesOf(pass.zones).join(',')}` : '',
     ask: (t, zones) => [t(W.ask), ...(zones ? [t(W.zones, {
       z: zones
     })] : [])],
@@ -70,7 +71,8 @@
         kind: 'warn',
         text: t(FT.faultWords('shelf-failed', W.action, {
           paired: !!paired
-        }))
+        })),
+        on: '[data-sync-shelf]' // la carte Synchronisation, ligne « Dernière erreur », dit la même phrase jusqu'au prochain envoi réussi : pas deux fois sur le même écran
       } : null;
     }
   };
