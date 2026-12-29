@@ -517,8 +517,9 @@ workflow artifact for 7 days. A trial: nothing is published, signed or given to 
 `desktop/installed/build_windows.py` (the tables, as text) and `desktop/installed/msi_pack.ps1` (the Windows
 Installer object of the machine turns them into the package), with `makecab.exe` for the cabinet. **No tool is
 installed or downloaded to build it**: everything is in Windows. The package carries no code of ours: no custom
-action, no registry value, no service, no environment variable, no file association; the closed list of its 25
-tables is in `build_windows.py` (`TABLES`).
+action, no registry value, no service, no environment variable, no file association; the closed list of its 26
+tables is in `build_windows.py` (`TABLES`). One of them, `Signature`, is empty: the search of a Python reads values
+of the registry, never a file, and Windows stops an installation whose package searches without that table.
 
 - **One account, no administrator right.** The files go to `%LOCALAPPDATA%\Programs\SOG Suite`; the package
   refuses an installation for the whole machine. Windows lists it for that account only (Settings, Apps).
