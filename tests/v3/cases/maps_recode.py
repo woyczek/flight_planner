@@ -2646,9 +2646,10 @@ def d86(c):
     ex = c.js(_SHEET_JS)
     notes = c.box('[data-module="maps"] .mp-notes')
     if notes and notes['h'] > 0:
-        # an expectation CHANGED ON PURPOSE (the ergonomist, 24 Dec 2026, « Notes de la Carte »): with notes, the expanded sheet over the profile is the default one plus
-        # the box of the notes (the cursor line taken inside the default step), never above half the view; the profile fills what is left, no blank under it
-        c.ok(abs(ex['sheet'] - min(ex['view'] / 2, st['sheet'] + notes['h'])) <= 2, f'{st} → {ex}, notes {notes["h"]:.0f}', 'expanded over the profile: the default sheet plus its notes, at most half the view')
+        # an expectation CHANGED ON PURPOSE (the ergonomist, 24 and 29 Dec 2026, « Notes de la Carte »): with notes, the expanded sheet over the profile keeps the profile at its
+        # default height and puts the notes under it, never above half the view (at half, the profile gives way); no blank under it
+        c.ok(ex['sheet'] <= ex['view'] / 2 + 2 and (abs(ex['prof'] - st['prof']) <= 2 or abs(ex['sheet'] - ex['view'] / 2) <= 2), f'{st} → {ex}, notes {notes["h"]:.0f}',
+             'expanded over the profile: the profile keeps its default height, the notes under it, at most half the view')
         c.ok(ex['blank'] == 0, f'{st} → {ex}', 'the profile fills the body, no blank under it')
     else:
         c.ok(abs(ex['sheet'] - ex['view'] / 2) <= 2, f'{ex}', 'expanded over the profile: half the view, the map the other half')

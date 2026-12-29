@@ -1272,9 +1272,10 @@ profile and the cut. One `ResizeObserver` (the root, the map box, the sheet's bo
 ### 7.6 Inside the sheet
 
 - **At the default position the body holds the drawing alone**, at its exact height (§ 8.5, § 9).
-- **Expanded**: the drawing filling what the strip under the profile (two lines, § 8.4) and the notes leave. With notes, the
-  expanded sheet is the default one plus the notes box (the strip is taken inside the default step: 219 + 66 = 285 px at 390), never
-  above half the view, the drawing keeping 94 px at least; without notes, half the view (§ 7.1). The ergonomist, 24 Dec 2026, K3301.
+- **Expanded**: the drawing filling what the strip under the profile (two lines, § 8.4, no room without a cursor) and the notes
+  leave. With notes, the expanded sheet is the default one plus what the full head adds to the bare one plus the notes box
+  (219 + 16 + 66 = 301 px at 390): the profile keeps its default height and the notes sit right under it, never above half the
+  view, the drawing keeping 94 px at least; without notes, half the view (§ 7.1). The ergonomist, 24 and 29 Dec 2026, K3301.
 - **The Notes button** (`note` icon and the frame's accent dot, in the row of the chips after « i »), present only when there are
   notes, named « Notes : n »: a tap expands the sheet (pressed while expanded), a second one gives back the default position — the
   grip toggles default ↔ collapsed only, and a drag that nothing announces is not a way to reach content (K3300).
@@ -1411,7 +1412,8 @@ follow the relief, so the crossings change with it.
 - **Common cursor**: a finger or the mouse on the profile sets the distance; a tap on the map within 32 px of the route
   sets it to the nearest sample; a drag on the weather cut too (§ 9). The map shows it as a blue ring.
 - **The strip** (expanded only): distance (NM) · planned altitude · terrain or MORA · the airspaces under the cursor (type,
-  name, limits, highest first), or "outside the airspaces shown"; empty without a cursor.
+  name, limits, highest first), or "outside the airspaces shown"; empty without a cursor, and then it takes no room (the profile
+  has it: no blank between the profile and the notes, the ergonomist, 29 Dec 2026).
 - **Tooltip of the profile**: the airspaces crossed at the cursor, two lines, 5 s after the finger is lifted; its lines wrap, never cut.
   A space chosen on the profile (`.mp-spsel`) is not said again (SOG-0790): the tooltip names only the OTHER spaces of the point, there
   is none when no other is there. In every state the tooltip stays in the plot, right of the vertical axis and above the ground line and its

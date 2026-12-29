@@ -170,6 +170,8 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] svg.mp-live[hidden]{display:none}
 [data-module="maps"] .mp-prof{position:relative;flex:1 1 0;min-height:0;border:1px solid var(--sog-border);border-radius:var(--sog-radius);overflow:hidden;background:var(--sog-chart-bg);touch-action:none;cursor:crosshair}
 [data-module="maps"] .mp-prof canvas{position:absolute;inset:0;width:100%;height:100%}
+/* la ligne du curseur, vide sans curseur, laisse sa hauteur au profil : pas de blanc entre le profil et les notes (l'ergonome, 29 déc. 2026) */
+[data-module="maps"] .mp-strip:empty{display:none}
 [data-module="maps"] .mp-strip{flex:none;height:34px;overflow-y:auto;font-size:var(--sog-size-xs);line-height:16px;padding:1px 0;font-variant-numeric:tabular-nums}
 [data-module="maps"] .mp-box{container-type:inline-size}
 :is([data-module="maps"],.f-overlay) .mp-choice{display:grid;place-items:center;width:var(--sog-touch);height:var(--sog-touch);min-height:0;padding:0;border:1px solid var(--sog-border);border-radius:var(--sog-radius);background:var(--sog-surface);color:var(--sog-fg);font:inherit;cursor:pointer}

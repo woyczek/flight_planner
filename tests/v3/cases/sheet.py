@@ -78,6 +78,7 @@ def c4(c):
         view = view_height(c)
         grip = f'[data-module="{m}"] .f-sheet-grip'
         default = c.box('.f-sheet-panel')['h']
+        head0 = c.box(f'[data-module="{m}"] .f-sheet-head')['h']   # bare at the default position over a drawing, full when expanded
         c.drag(grip, -420)
         c.settle()
         up = c.box('.f-sheet-panel')['h']
@@ -85,9 +86,10 @@ def c4(c):
         want, rule = view / 2, f'expanded = half the view {view:.0f} px'
         notes = c.box(f'[data-module="{m}"] .mp-notes') if m == 'maps' else None
         if notes and notes['h'] > 0:
-            # an expectation CHANGED ON PURPOSE (the ergonomist, 24 Dec 2026, « Notes de la Carte »): the Map's expanded sheet is its default one plus the box of its
-            # notes (285 px instead of 365 at 390), never above half the view; the expanded position exists to show the notes
-            want, rule = min(view / 2, default + notes['h']), f'expanded = default {default:.0f} + notes {notes["h"]:.0f} px, at most half the view {view:.0f} px'
+            # an expectation CHANGED ON PURPOSE (the ergonomist, 24 and 29 Dec 2026, « Notes de la Carte »): the Map's expanded sheet is its default one plus what the
+            # full head adds to the bare one plus the box of its notes (301 px instead of 365 at 390), never above half the view: the profile keeps its height, the notes under it
+            grow = c.box(f'[data-module="{m}"] .f-sheet-head')['h'] - head0
+            want, rule = min(view / 2, default + grow + notes['h']), f'expanded = default {default:.0f} + head {grow:.0f} + notes {notes["h"]:.0f} px, at most half the view {view:.0f} px'
         c.eq(round(up, 1), round(want, 1), rule, tol=2, what=f'#{m} height after dragging up')
         c.eq(c.attr(f'[data-module="{m}"]', 'data-sheet'), 'expanded', 'data-sheet follows the drag', what=f'#{m} data-sheet')
         c.eq(c.attr(grip, 'aria-expanded'), 'true', 'aria-expanded is true when not collapsed', what=f'#{m} grip aria-expanded (expanded)')

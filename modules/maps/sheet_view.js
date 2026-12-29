@@ -176,6 +176,20 @@ function sheetGestures() {
   for (const el of [S.dheadEl, S.gripEl])
     for (const t of ['pointerup', 'click', 'keydown']) el?.addEventListener(t, mark, true);
 }
+/** Ce que la tête pleine (son titre, ses puces de 44 px) a de plus que la tête nue de la position normale, lu sur une copie vide hors du flux (sa hauteur est
+ *  celle de sa règle, pas celle de ses enfants) ; 0 quand la tête n'est pas nue. */
+function headGrowth() {
+  const h = S.dheadEl;
+  if (!h?.classList.contains('f-sheet-head-bare')) return 0;
+  const k = h.cloneNode(false);
+  k.classList.remove('f-sheet-head-bare');
+  k.setAttribute('aria-hidden', 'true');
+  k.style.cssText = 'position:absolute;visibility:hidden;left:0;right:0';
+  h.after(k);
+  const d = k.offsetHeight - h.offsetHeight;
+  k.remove();
+  return Math.max(0, d);
+}
 /** La hauteur de la boîte des notes telle qu'elle se montre dans la feuille agrandie (son plafond compris), lue sur une copie hors du flux, ni vue ni lue à voix haute :
  *  la boîte est cachée aux autres positions et n'est pas touchée (D250 : rien n'y change tant que son texte ne change pas) ; 0 sans note, ou quand la feuille montre une
  *  fiche (les notes n'y sont pas). */
@@ -293,10 +307,10 @@ export function sheetFit() {
     def = exp < half - 2 ? exp : Math.round(half * .8);
     exp = half;
   }
-  // le dessin seul (le profil) avec des notes : agrandie = la normale + la boîte des notes (la ligne du curseur se prend DANS la normale, qui ne change pas),
-  // jamais plus que la moitié de la vue (l'ergonome, 24 déc. 2026 : 285 px au lieu de 365 à 390) ; sans note, la moitié, comme avant. La normale est celle de
-  // la position normale (S.defRest) : agrandie, l'en-tête n'est plus nu et la règle des 180 px du dessin la relèverait
-  if (S.sh.pos === 'default') S.defRest = [vh, def]; // gardée pour CETTE hauteur de vue (un téléphone qui tourne la relit)
+  // le dessin seul (le profil) avec des notes : agrandie = la normale + ce qu'ajoute la tête pleine (nue à la position normale) + la boîte des notes, jamais plus
+  // que la moitié de la vue : le profil garde sa hauteur, les notes dessous (l'ergonome, 24 et 29 déc. 2026 : 301 px au lieu de 365 à 390) ; sans note, la moitié,
+  // comme avant. La normale est celle de la position normale (S.defRest) : agrandie, la tête n'est plus nue et la règle des 180 px du dessin la relèverait
+  if (S.sh.pos === 'default') S.defRest = [vh, def + headGrowth()]; // gardée pour CETTE hauteur de vue (un téléphone qui tourne la relit)
   if (nh && !S.dpanel) exp = Math.min(half, (S.defRest?.[0] === vh ? S.defRest[1] : def) + nh);
   put('--f-sheet-expanded', `${exp}px`);
   put('--f-sheet-expanded-min', '0px');
