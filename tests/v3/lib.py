@@ -235,7 +235,12 @@ def case(id, title, areas, tags=(), langs4=False, screens=True, phone=True, desi
     def deco(fn):
         if id in REGISTRY:
             raise RuntimeError(f'duplicate case id {id}')
-        REGISTRY[id] = Case(id, title, areas, fn, tags, langs4, screens, phone, designs, static, night, rule, tone, screens4)
+        made = Case(id, title, areas, fn, tags, langs4, screens, phone, designs, static, night, rule, tone, screens4)
+        if not made.runs():
+            # a case with neither a phone run nor a 1280 run is selected by NO pass and is skipped without a word (K3340 and K3343 stayed so
+            # for days: green « on today's code », never played): the declaration is refused, the case does not exist half-declared
+            raise RuntimeError(f'case {id} runs nowhere (screens=False and phone=False, not static): it would be selected by no pass; give it screens=True or phone=True')
+        REGISTRY[id] = made
         return fn
     return deco
 
