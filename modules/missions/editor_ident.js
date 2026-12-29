@@ -196,7 +196,7 @@ export function stateHtml(s, doc) {
   const st = saveState(s, doc);
   LAST = s;
   if (!TICK && typeof setInterval === 'function') TICK = setInterval(tick, 30000);
-  return `<p class="f-muted" data-edsavestate data-kind="${st.kind}" data-n="${st.n}" data-since="${st.since}" style="margin:6px 0 0;font-size:var(--sog-size-xs)"><span class="f-dot" data-kind="${
+  return `<p class="f-muted" data-edsavestate data-kind="${st.kind}" data-n="${st.n}" data-since="${st.since}" style="margin:6px 0 0"><span class="f-dot" data-kind="${
     st.dirty ? 'warn' : 'ok'}" aria-hidden="true"></span> <span>${esc(stateText(s, st))}</span></p>`;
 }
 
