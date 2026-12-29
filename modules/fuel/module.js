@@ -1611,7 +1611,7 @@ function decisionSvg(C, box) {
     tm = ticks(tMin, tMax, 4, 1),
     gap = D.gap ? `<rect x="${x(D.gap.from)}" y="${pt}" width="${Math.max(0, x(Math.min(ceil, D.xmax)) - x(D.gap.from))}" height="${H - pt - pb}" class="fu-gap"/>` : '',
     // K2859 : de la limite de montée calculée au plafond déclaré, la bande ; le trait rouge porte son nom (les mots de ceiling.js)
-    band = named && lim.calc === ceil && lim.declared > ceil ? `<rect x="${x(ceil)}" y="${pt}" width="${Math.max(0, x(Math.min(lim.declared, D.xmax)) - x(ceil))}" height="${H - pt - pb}" class="fu-gap" data-band="calc"/><text x="${x(ceil) - 3}" y="${pt - 20}" text-anchor="end" class="fu-floor" data-ceilname>${esc(named)}</text>` : '',
+    band = named && lim.calc === ceil && lim.declared > ceil ? `<rect x="${x(ceil)}" y="${pt}" width="${Math.max(0, x(Math.min(lim.declared, D.xmax)) - x(ceil))}" height="${H - pt - pb}" class="fu-gap" data-band="calc"/><text x="${x(ceil) - 3}" y="${pt - 20}" text-anchor="end" class="fu-ceilname" data-ceilname>${esc(named)}</text>` : '',
     mk = (r, cls, sq) => r ? sq ? `<rect x="${x(r.h) - 5}" y="${yt(r.minutes) - 5}" width="10" height="10" class="${cls}"/>` : `<circle cx="${x(r.h)}" cy="${yf(cf(r.fuel))}" r="5.5" class="${cls}"/>` : '',
     /** Losange du devis réel du plan, sur chacune des deux courbes ; plus petit sans paliers (il coïncide avec la courbe). */
     dia = (cx, cy, rad) => `<path d="M${cx},${cy - rad}L${cx + rad},${cy}L${cx},${cy + rad}L${cx - rad},${cy}Z" class="fu-planpt"/>`,
