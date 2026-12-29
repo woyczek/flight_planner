@@ -21473,11 +21473,15 @@ def f501(c):
         day = D.flightLight(P, T('2026-12-21T10:00Z'), T('2026-12-21T11:30Z')), night = D.flightLight(P, T('2026-12-21T20:00Z'), T('2026-12-21T21:30Z')),
         dawn = D.flightLight(P, T('2026-12-21T06:30Z'), T('2026-12-21T08:00Z')),
         rows = (lang, light) => BR.hoursOf({ clock: { blockOff: t0 - 600, takeoff: t0, landing: t1 }, light },
-          { tt: (r, v = {}) => String(r[lang]).replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), hhmmZ: WH.hhmmZ, hmm: m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` }).rows.map(r => `${r.k} : ${r.v}`),
+          { tt: (r, v = {}) => String(r[lang]).replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), hhmmZ: WH.hhmmZ }).rows.map(r => `${r.k} : ${r.v}`),
+        mid = D.flightLight(P, T('2026-12-21T23:00Z'), T('2026-12-22T00:30Z')), am = D.sunDay(P[0].lat, P[0].lon, T('2026-12-21T23:00Z')), bm = D.sunDay(P[2].lat, P[2].lon, T('2026-12-22T00:30Z')),
+        H = BR.hoursOf({ clock: { blockOff: t0 - 600, takeoff: t0, landing: t1 }, light: { dep: { id: 'LFXC', day: a }, arr: { id: 'LFXD', day: D.sunDay(82, 0, t1) }, flight: f } }, { tt: (r, v = {}) => String(r[0]).replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), hhmmZ: WH.hhmmZ }).rows,
         light = { dep: { id: 'LFXC', day: a }, arr: { id: 'LFXD', day: b }, flight: f };
       return { f, between: f.changes[0].t > a.dusk && f.changes[0].t < b.dusk, mins: Math.round((t1 - f.changes[0].t) / 60), day, night,
         dawn: [dawn.depNight, dawn.arrNight, dawn.changes.map(x => x.to), dawn.nightMin > 0 && dawn.nightMin < 90],
         none: [D.flightLight([P[0]], t0, t1), D.flightLight(P, t0, t0), D.flightLight(P, null, t1)],
+        midnight: [new Date(am.set * 1000).toISOString().slice(0, 10), new Date(bm.rise * 1000).toISOString().slice(0, 10), bm.rise > T('2026-12-22T00:30Z'), mid.nightMin],
+        halves: [H[3].halves, H[4].halves, H[5].halves || null], long: BR.hoursOf({ clock: { blockOff: 0, takeoff: 0, landing: 1 }, light: { flight: { changes: [{ t: t0, to: 'night' }], nightMin: 65, depNight: false } } }, { tt: (r, v = {}) => String(r[0]).replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), hhmmZ: WH.hhmmZ }).rows[3].v,
         fr: rows(0, light), langs: [1, 2, 3].map(l => rows(l, light).length), bare: rows(0, null).length, keys: Object.keys(BV.TX).filter(k => /^(sun|night|allDay|allNight|toNight|toDay|dayNight)/.test(k)).every(k => BV.TX[k].length === 4 && BV.TX[k].every(Boolean)) };
     }""")
     c.ok(not got.get('missing'), got, 'daylight.js exists', what='the file')
@@ -21491,7 +21495,14 @@ def f501(c):
     fr = got['fr']
     c.ok(len(fr) == 6 and re.search(r'^Soleil à LFXC : aube 07:0\d · lever 07:4\d · coucher 15:5\d · nuit 16:3\d$', fr[3]), fr, 'the departure: « Soleil à LFXC : aube … · lever … · coucher … · nuit … »', what='departure row')
     c.ok(re.search(r'^Soleil à LFXD : aube 06:5\d · lever 07:2\d · coucher 16:[12]\d · nuit 16:5\d$', fr[4]), fr[4], 'the arrival, at the landing hour', what='arrival row')
-    c.ok(re.search(r'^Jour et nuit du vol : la nuit tombe à 16:4\d · 0:4\d de nuit$', fr[5]), fr[5], 'the flight: the hour the night falls, then the time by night', what='flight row')
+    c.ok(re.search(r'^Jour et nuit du vol : la nuit tombe à 16:4\d · 4\d min de nuit$', fr[5]), fr[5], 'the flight: the hour the night falls, then the time by night as a DURATION (`fmtDur` of the frame: « 47 min »), never in the shape of an hour', what='flight row')
+    c.eq(got['long'], 'la nuit tombe à 16:00 · 1 h 05 de nuit', 'over an hour: « 1 h 05 de nuit »', what='duration over an hour')
+    hv = got['halves']
+    c.ok(len(hv[0]) == 2 and re.fullmatch(r'aube \d\d:\d\d · lever \d\d:\d\d', hv[0][0]) and re.fullmatch(r'coucher \d\d:\d\d · nuit \d\d:\d\d', hv[0][1]), hv[0],
+         'the sun row is cut in TWO halves the screen never breaks: the morning (dawn, sunrise), the evening (sunset, night)', what='two halves')
+    c.eq([hv[1], hv[2]], [['nuit toute la journée'], None], 'night all day is one half; the flight row has none', what='one half, none')
+    c.eq(got['midnight'][:3], ['2026-12-21', '2026-12-22', True], 'a flight 23:00Z → 00:30Z: the departure reads the solar day of the TAKE-OFF (sunset of the 21st), the arrival the solar day of the LANDING (sunrise of the 22nd, still to come)', what='past midnight')
+    c.eq(got['midnight'][3], 90, 'and it is flown by night from end to end', what='past midnight, night')
     c.eq([got['langs'], got['bare'], got['keys']], [[6, 6, 6], 3, True], 'six rows in each language, three without positions, every row of words in four languages', what='languages')
 
 
@@ -21965,13 +21976,15 @@ def f502(c):
     c.until(f"!!document.querySelector('{_BR_PANEL} [data-brpart=\"hours\"]')", timeout=8000, what='the brief opens with its hours')
     m = c.js(f"""() => {{ const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), H = document.querySelector('{_BR_PANEL} [data-brpart="hours"]'), P = document.querySelector('{_BR_PANEL}');
       return {{ rows: [...H.querySelectorAll('dt')].map(dt => [n(dt.textContent), n(dt.nextElementSibling?.textContent)]), wide: P.scrollWidth - P.clientWidth,
+        halves: [...H.querySelectorAll('dd.fu-brhalves')].map(dd => {{ const r = [...dd.querySelectorAll('span > span')].map(x => x.getBoundingClientRect()); return [r.length, r.every(x => x.right <= dd.getBoundingClientRect().right + 1 && x.height < 2 * parseFloat(getComputedStyle(dd).fontSize)), new Set(r.map(x => Math.round(x.top))).size] }}),
         inside: [...H.querySelectorAll('dd')].every(dd => dd.getBoundingClientRect().right <= P.getBoundingClientRect().right + 1) }} }}""")
     keys = [r[0] for r in m['rows']]
     c.eq(keys, ['Départ du bloc', 'Décollage', 'Atterrissage', 'Soleil à LFXC', 'Soleil à LFXD', 'Jour et nuit du vol'], 'the six rows, in this order', what='rows')
-    hours = r'(aube \d\d:\d\d · lever \d\d:\d\d · coucher \d\d:\d\d · nuit \d\d:\d\d)'
+    hours = r'(aube \d\d:\d\d · lever \d\d:\d\d coucher \d\d:\d\d · nuit \d\d:\d\d)'   # the dot between the two halves is drawn (CSS), not text
     c.ok(all(re.fullmatch(hours, r[1]) for r in m['rows'][3:5]), m['rows'][3:5], 'each aerodrome: dawn, sunrise, sunset, night, in hours', what='sun rows')
-    c.ok(re.fullmatch(r'de jour|de nuit|((la nuit tombe|le jour se lève) à \d\d:\d\d · )+\d+:\d\d de nuit', m['rows'][5][1]), m['rows'][5], 'the flight: by day, by night, or the hour of the change and the time by night', what='flight row')
+    c.ok(re.fullmatch(r'de jour|de nuit|((la nuit tombe|le jour se lève) à \d\d:\d\d · )+(\d+ min|\d+ h( \d\d)?) de nuit', m['rows'][5][1]), m['rows'][5], 'the flight: by day, by night, or the hour of the change and the time by night', what='flight row')
     c.ok(m['wide'] <= 1 and m['inside'], m, 'nothing scrolls sideways at 390 px: the long line wraps in its cell', what='no sideways scroll')
+    c.ok(len(m['halves']) == 2 and all(h[0] == 2 and h[1] and h[2] <= 2 for h in m['halves']), m['halves'], 'each sun row: two halves, each on ONE line and whole inside its cell (never clipped), on one line or two — never four', what='the cut')
     c.js(f"document.querySelector('{_BR_PANEL} [data-brpart=\"hours\"]').scrollIntoView({{block: 'center'}})")
     c.shot(f'F502_{c.design}_{c.width}_{c.lang}_hours.png')
     c.check_errors()

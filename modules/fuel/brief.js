@@ -7,7 +7,7 @@
 //   buildBrief(d, h) → le modèle du brief (voir plus bas) ; d : les données rassemblées, h : les aides de langue et d'unités.
 //   pointsOf(d, h) → les points d'attention : [{ level ('red' | 'amber'), text, source }], les rouges d'abord, dans l'ordre FERMÉ des règles ;
 //     vide : rien à signaler (le brief dit alors UNE phrase).
-//   hoursOf(d, h) → la partie « Heures » : { rows: [{ k, v }] } (le bloc, le décollage, l'atterrissage, le soleil aux deux bouts, le jour et la
+//   hoursOf(d, h) → la partie « Heures » : { rows: [{ k, v, halves? }] } (halves : les moitiés insécables d'une ligne du soleil) (le bloc, le décollage, l'atterrissage, le soleil aux deux bouts, le jour et la
 //     nuit du vol) ; null sans horloge.
 //   RULES → la liste fermée des règles, dans l'ordre ; chacune est une fonction PURE (d, h) → [point].
 //   setBriefSource(name, fn) / briefSource(name) : le registre des sources que d'autres lots branchent (« sigmet » : fn(d) → { read, on: [{ text,
@@ -33,6 +33,9 @@ import * as MV from './mass_view.js';
 import * as LV from './load_view.js';
 import * as PVT from './policy_view.js';
 import * as PT from './procedures_texts.js';
+import {
+  fmtDur
+} from '../../frame/lib/time.js';
 
 // ---------------------------------------------------------------- le registre des sources branchées par d'autres lots
 const SOURCES = new Map();
@@ -579,19 +582,19 @@ function routeOf(d, h) {
   };
 }
 
-/** Le soleil à un terrain, en une ligne (daylight.js sunDay) : aube, lever, coucher, nuit ; une heure qui n'existe pas ce jour-là est DITE (le
- *  soleil ne se lève pas, pas de nuit), jamais laissée vide. */
-function sunLine(day, h) {
-  const t = s => h.hhmmZ(s).replace('Z', ''),
-    one = (k, s) => s == null ? null : h.tt(TX[k], {
-      t: t(s)
-    });
-  if (day.light === 'night') return h.tt(TX.nightAll);
-  const sun = day.sun === 'night' ? [h.tt(TX.sunNever)] : day.sun === 'day' ? [h.tt(TX.sunAlways)] : [one('sunRise', day.rise), one(
-    'sunSet', day
-    .set)];
-  return [one('sunDawn', day.dawn), ...sun, day.light === 'day' ? h.tt(TX.nightNone) : one('sunDusk', day.dusk)].filter(Boolean).join(
-    ' · ');
+/** Le soleil à un terrain (daylight.js sunDay), en DEUX moitiés que l'écran ne coupe pas (l'ergonome, 29/12 : une ligne quand la place y est,
+ *  deux sinon, jamais un point médian en fin de ligne) : le matin (aube, lever), le soir (coucher, nuit). Une heure qui n'existe pas ce
+ *  jour-là est DITE (le soleil ne se lève pas, pas de nuit), jamais laissée vide ; la nuit de toute la journée est une seule moitié. */
+function sunHalves(day, h) {
+  const one = (k, s) => s == null ? null : h.tt(TX[k], {
+      t: h.hhmmZ(s).replace('Z', '')
+    }),
+    half = list => list.filter(Boolean).join(' · ');
+  if (day.light === 'night') return [h.tt(TX.nightAll)];
+  return [half([one('sunDawn', day.dawn), day.sun === 'night' ? h.tt(TX.sunNever) : day.sun === 'day' ? h.tt(TX.sunAlways) : one('sunRise',
+      day.rise)]),
+    half([day.sun ? null : one('sunSet', day.set), day.light === 'day' ? h.tt(TX.nightNone) : one('sunDusk', day.dusk)])
+  ].filter(Boolean);
 }
 
 /** Le jour et la nuit du vol, en une ligne (daylight.js flightLight) : de jour, de nuit, ou l'heure de chaque changement puis le temps de nuit. */
@@ -600,7 +603,7 @@ function lightLine(f, h) {
   return [...f.changes.map(c => h.tt(c.to === 'night' ? TX.toNight : TX.toDay, {
     t: h.hhmmZ(c.t).replace('Z', '')
   })), h.tt(TX.nightTime, {
-    d: h.hmm(f.nightMin)
+    d: fmtDur(f.nightMin) // une durée en mots d'unités (« 47 min », « 1 h 05 ») : jamais la forme d'une heure à côté d'une heure
   })].join(' · ');
 }
 
@@ -627,7 +630,8 @@ export function hoursOf(d, h) {
       k: h.tt(TX.sunAt, {
         id: x.id
       }),
-      v: sunLine(x.day, h)
+      v: sunHalves(x.day, h).join(' · '),
+      halves: sunHalves(x.day, h)
     });
   }
   if (L?.flight) rows.push({

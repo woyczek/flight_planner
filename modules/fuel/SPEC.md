@@ -1015,8 +1015,15 @@ grazes a threshold, a minute of gap is possible). It is the ONE thing the brief 
   stated here, not on the screen: the line gives an hour to the minute.
 - **In the brief** (« Heures », UTC as the part says), under the three hours: « Soleil à LFXC » and « Soleil à LFXD » — « aube 07:03 · lever
   07:41 · coucher 15:56 · nuit 16:33 », at the take-off hour for the first placed point of the path and at the landing hour for the last —
-  then « Jour et nuit du vol »: « de jour », « de nuit », or « la nuit tombe à 16:43 · 0:47 de nuit » (« le jour se lève à … » at dawn; one
-  item per change). A polar day says « le soleil ne se lève pas », « le soleil ne se couche pas », « pas de nuit », « nuit toute la journée ».
+  then « Jour et nuit du vol »: « de jour », « de nuit », or « la nuit tombe à 16:43 · 47 min de nuit » (« le jour se lève à … » at dawn; one
+  item per change). The time by night is a DURATION in unit words (`fmtDur` of `frame/lib/time.js`: « 47 min », « 1 h 05 »), never the shape of
+  an hour beside an hour (ergonomist, 29 Dec 2026).
+- **The sun row is cut in its middle, by construction** (ergonomist, 29 Dec 2026): two unbreakable halves, the morning (« aube … · lever … »)
+  and the evening (« coucher … · nuit … »), on one line when there is room, two otherwise, never four, never a middle dot at the end of a
+  line (the dot between the halves is drawn by CSS and falls outside the frame at the start of a line; `hoursOf` gives `halves`). The label
+  is on its own line and the value UNDER it on the full width of the part: beside the label, the cell of a narrow card (the two-column
+  layout at 1280: 95 px) is narrower than a half (165 px), which would be clipped. « nuit toute la journée » is one half.
+- **Past midnight.** The departure's row is the solar day of the TAKE-OFF, the arrival's the solar day of the LANDING (F501: 23:00Z → 00:30Z). A polar day says « le soleil ne se lève pas », « le soleil ne se couche pas », « pas de nuit », « nuit toute la journée ».
   The three rows are absent without two placed points or without the flight's clock.
 - **No point of attention.** A night landing is not a fault and the flight rules are not known to the quote (the FPL always says IFR): the
   brief states the fact in « Heures » and judges nothing. When the flight rules exist (inventory C1), a VFR flight ending by night becomes a

@@ -210,6 +210,11 @@ export const CSS = `
 [data-module="fuel"] .fu-brkv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0 0;font-size:var(--sog-size-s)}
 [data-module="fuel"] .fu-brkv dt{color:var(--sog-muted)}
 [data-module="fuel"] .fu-brkv dd{margin:0}
+[data-module="fuel"] .fu-brkv dt.fu-brhalfk,[data-module="fuel"] .fu-brhalves{grid-column:1/-1} /* le libellé puis la valeur SOUS lui, sur toute la largeur : à côté du libellé, la cellule d'une carte étroite (deux colonnes à 1280) est plus étroite qu'une moitié, qui serait coupée */
+[data-module="fuel"] .fu-brhalves{overflow:hidden} /* une valeur en moitiés insécables : sur une ligne ou sur deux, le point médian seulement ENTRE deux moitiés d'une même ligne */
+[data-module="fuel"] .fu-brhalves>span{display:flex;flex-wrap:wrap;margin-left:-1em}
+[data-module="fuel"] .fu-brhalves>span>span{white-space:nowrap;padding-left:1em;position:relative}
+[data-module="fuel"] .fu-brhalves>span>span::before{content:'·';position:absolute;left:.35em} /* celui de la première moitié d'une ligne tombe hors du cadre, coupé */
 [data-module="fuel"] .fu-brwx{padding:6px 0;border-top:1px solid var(--sog-border)}
 [data-module="fuel"] .fu-brwx:first-of-type{border-top:0}
 [data-module="fuel"] .fu-brwx>div{margin:2px 0}
@@ -286,7 +291,7 @@ export function html(m, h) {
     `<div class="fu-brwx" data-brwx="enroute"><div><b>${esc(tt(TX.enroute))}</b> ${esc(wx.enroute.head)}</div>${wx.enroute.lines.map(l => `<span class="fu-brsay">${esc(l)}</span>`).join('')}</div>` : ''), true));
   const rt = m.route;
   out.push(section(h, 'route', tt(TX.route), rt.side, `<p style="margin:0"><code>${esc(rt.text)}</code></p><dl class="fu-brkv">${rt.rows.map(r => r.html ? `<dt>${esc(r.k)}</dt><dd>${r.html}</dd>` : kv(h, r.k, r.v)).join('')}</dl>`));
-  if (m.hours) out.push(section(h, 'hours', tt(TX.hours), tt(TX.utc), `<dl class="fu-brkv">${m.hours.rows.map(r => kv(h, r.k, r.v)).join('')}</dl>`));
+  if (m.hours) out.push(section(h, 'hours', tt(TX.hours), tt(TX.utc), `<dl class="fu-brkv">${m.hours.rows.map(r => r.halves ? `<dt class="fu-brhalfk">${esc(r.k)}</dt><dd class="fu-brhalves"><span>${r.halves.map(x => `<span>${esc(x)}</span>`).join(' ')}</span></dd>` : kv(h, r.k, r.v)).join('')}</dl>`));
   if (m.nav) {
     const n = m.nav;
     out.push(section(h, 'nav', tt(TX.nav), tt(TX.navLines, {
