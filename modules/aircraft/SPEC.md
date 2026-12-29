@@ -101,6 +101,10 @@ opens its editor (a type without a sheet: its creation), the whole line does too
 ## 4. Adding an aircraft: choose, then fill
 
 - **Today**: an empty editor; « Enregistrer » writes; a registration already in the fleet is refused and said (M2).
+- **A type with no sheet** (29 Dec 2026, the ergonomist; Frame's agreement): after « Enregistrer », when the aircraft's type has no
+  performance sheet in the registry (neither its code nor its type), the head of the Fleet says « Créer la fiche XQ12 — Maintenance › Fiches »,
+  the words and the rule of the aircraft field of Fuel (`createSheetLine` of `frame/lib/aircraft_field.js`); its gesture opens the creation
+  prefilled from the type (as `#aircraft?new=`), greyed with its reason below the level « Courant »; any other gesture takes the line away (K3393).
 - **L2**: step 1, choose the sheet in the list (a search; « Nouvelle fiche » when the type is missing, then back to step 1); step 2, the
   aircraft's own fields; « Enregistrer ». From a sheet's editor, two gestures: « Créer un appareil » (step 2 with this sheet chosen) and
   « Utiliser pour un vol » (Fuel with the sheet alone, § 7).

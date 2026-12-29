@@ -12,6 +12,9 @@ import {
   meta
 } from './meta.js'; // SOG-0728 : la meta du module (littéraux, sans import), lue par le cadre sans ouvrir ce fichier
 import * as FL from './fleet.js';
+import {
+  createSheetLine
+} from '../../frame/lib/aircraft_field.js'; // « Créer la fiche C30J — Maintenance › Fiches » : la règle commune avec Carburant (l'ergonome, 29 déc. 2026)
 import * as RR from './registry_read.js'; // SOG-0341 : le registre publié, lu sans lanceur (le téléphone)
 import {
   createSuggestList
@@ -765,6 +768,13 @@ async function typesAsk(s) {
   if (box) keepScroll(s.el, () => box.outerHTML = listHtml(s));
 }
 /** La liste : recherche, « Ajouter », sept lignes puis « N autres ». */
+/** La ligne « Créer la fiche … » d'après un enregistrement (needSheet) : son geste, ou éteinte avec sa raison. */
+const needSheetHtml = s => {
+  const l = s.needSheet;
+  return !l ? '' : `<p class="ac-needsheet" data-needsheet>${l.on ? `<button type="button" class="f-linkbtn" data-do="newsheet" data-code="${esc(l.code)}">${esc(l.text)}</button>` :
+    `<span aria-disabled="true">${esc(l.text)}</span>`} <span class="f-muted">— ${esc(l.on ? l.where : l.why)}</span></p>`;
+};
+
 function listHtml(s) {
   // SOG-0270 : la recherche des fiches (types de la base, fiches du registre) en plus de la flotte ; demandée une fois par saisie
   const tq = s.qTypes?.q === s.q ? s.qTypes.list : [],
@@ -776,6 +786,7 @@ function listHtml(s) {
     typeRows = s.q.trim() ? tq.map(t => `<button type="button" class="f-item ac-typerow" data-do="addtype" data-type="${esc(t.code)}"><span>${esc(s.tt(TX.addType, { label: t.label, code: t.code }))}</span></button>`).join('') : '',
     row = a => `<button type="button" class="f-item ac-row" data-reg="${esc(a.registration)}"><span>${titleHtml(s, a)}${a.variant ? ` <span class="f-muted">${esc(a.variant)}</span>` : ''}</span><span class="f-muted">${esc([(a.callsigns || []).join(' '), a.base].filter(Boolean).join(' · '))}${a.operational === false ? ` <span class="f-badge" data-kind="warn">${esc(s.tt(TX.out))}</span>` : ''}</span></button>`;
   return `<div class="f-card" data-pane="fleet"><div class="f-row ac-head"><b data-fleetof>${esc(s.co ? s.tt(TX.fleetOf, { a: s.co }) : s.tt(TX.fleet))}</b> <span class="f-muted" data-count>${esc(countText(s, all.length))}</span><button type="button" class="primary" data-do="add">${esc(s.tt(TX.add))}</button></div>
+    ${needSheetHtml(s)}
     <label class="f-field"><span class="f-sr">${esc(s.tt(TX.search))}</span><input type="search" data-k="q" value="${esc(s.q)}" placeholder="${esc(s.tt(TX.search))}" autocomplete="off"></label>
     <div class="f-list" data-list>${!all.length ? `<p class="f-muted">${esc(s.tt(TX.none))}</p>` : !hits.length ? `<p class="f-muted">${esc(s.tt(TX.noHit))}</p>` : shown.map(row).join('')}${typeRows}${hits.length || tq.length ? '' : noHitActions(s)}</div>
     ${hits.length > shown.length ? `<button type="button" class="f-linkbtn" data-do="more">${esc(s.tt(TX.more, { n: hits.length - shown.length }))}</button>` : ''}</div>`;
@@ -960,6 +971,7 @@ async function onClick(s, e) {
   }
   const b = e.target.closest('[data-do]');
   if (!b) return;
+  if (b.dataset.do !== 'save') s.needSheet = null; // la ligne « Créer la fiche » suit l'enregistrement qui l'a fait paraître, pas plus
   switch (b.dataset.do) {
     case 'add':
       s.edit = {
@@ -994,6 +1006,9 @@ async function onClick(s, e) {
         row = v?.rows?.find(x => x.reg.replace(/-/g, '') === reg.replace(/-/g, ''));
       return row && regFill(s, row);
     }
+    case 'newsheet': // « Créer la fiche C30J » : la création préremplie de la vue Fiches, comme l'adresse #aircraft?new=C30J (SOG-0872)
+      s.openNew = String(b.dataset.code || '').replace(/[^A-Z0-9]/g, '').slice(0, 8);
+      return s.openNew && showView(s, 'sheets');
     case 'regmore':
       s.edit.rall = true;
       return regRedraw(s);
@@ -1055,6 +1070,25 @@ async function save(s) {
   s.ctx.notify(s.tt(TX.saved, {
     r: d.registration
   }), 'ok');
+  needSheet(s, d.type);
+}
+
+/** Après l'enregistrement d'un appareil dont le type n'a pas de fiche de performances au registre (ni son code ni son type) : la ligne « Créer la
+ *  fiche C30J — Maintenance › Fiches » en tête de la Flotte, son geste ouvre la création préremplie (comme #aircraft?new=C30J, SOG-0872) ; éteinte avec sa
+ *  raison sous le niveau Courant (createSheetLine) ; rien sans registre lisible, ni pour un type qui n'a pas la forme d'un code. */
+async function needSheet(s, type) {
+  s.needSheet = null; // la ligne nomme le type de l'appareil QU'ON VIENT d'enregistrer, jamais celui d'un enregistrement d'avant
+  const line = createSheetLine(type, {
+    level: s.ctx.level,
+    tr: row => s.ctx.t(row)
+  });
+  if (!line) return;
+  const A = await Promise.resolve().then(() => s.ctx.aerodb?.aircraft?.()).catch(() => null),
+    list = A?.sheets ? await A.sheets.list().catch(() => null) : null;
+  if (S !== s || !Array.isArray(list) || list.some(x => [x?.icao, x?.type].some(v => String(v || '').trim().toUpperCase() === line.code)))
+    return;
+  s.needSheet = line;
+  if (!s.edit && !s.sheet && s.view === 'fleet') draw(s);
 }
 
 /** SOG-0635 (c), règle SOG-0314 : deux fiches pour une même immatriculation — la montrée est gardée, les autres retirées après la question

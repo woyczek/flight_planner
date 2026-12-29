@@ -2659,3 +2659,57 @@ def k3369(c):
     c.until(f"document.querySelectorAll('{M} {SHEETS} [data-measrow]').length === 1", what='the point of XTST listed')
     c.eq(got, [norm(c.pick(_K3369_SAY['aside']))], 'points found: the windows set aside are said too (red before: nothing)', what='aside')
     c.ok(not any('(s)' in norm(x) or 'appareil' in norm(x) for x in c.note_log()), c.note_log(), 'no plural in brackets and never « appareil » for an aircraft')
+
+
+@case('K3393', 'Fleet: an aircraft saved whose TYPE has no performance sheet in the registry: at the head of the Fleet, « Créer la fiche XQ12 — Maintenance › Fiches » (the '
+      'words and the rule of the aircraft field of Fuel), its link opens the creation of that sheet prefilled; a type that has a sheet: no line; another gesture: the line '
+      'leaves', 'M', tags=('aircraft',), designs=('standard',), screens=True, langs4=False,
+      rule='The ergonomist, 29 Dec 2026 (night, choice 2: the chain Fleet → sheet); Frame\'s written agreement (frame/lib/aircraft_field.js createSheetLine, called by the '
+           'field of Fuel and by the Fleet); invented types XQ12 (no sheet) and XQ13 (a sheet)')
+def k3393(c):
+    sheet = {'id': 'XQ13', 'name': 'XQ13 essai', 'icao': 'XQ13', 'type': 'XQ13', 'usableFuel': 1000, 'cruise': {'tasKt': 150, 'fuelFlowPerHour': 200}}
+    c.open('aircraft', docs=LEVEL3 + [['airline/fleet.json', fleet_doc(3), 'document'], ['aircraft/sheets/XQ13.json', sheet, 'document']], wait=False, app='maintenance')
+    c.until(f"!!document.querySelector('{M} [data-pane=fleet]')", timeout=15000, what='the fleet list is drawn')
+
+    def add(reg, typ):
+        c.tap(f'{M} [data-do="add"]')
+        c.until(f"!!document.querySelector('{M} [data-pane=edit]')", what='the editor opens')
+        c.page.fill(f'{M} [data-f="registration"]', reg)
+        c.page.fill(f'{M} [data-f="type"]', typ)
+        c.page.locator(f'{M} [data-f="type"]').blur()
+        c.tap(f'{M} [data-do="save"]')
+        c.until(f"!!document.querySelector('{M} [data-reg=\"{reg}\"]')", timeout=8000, what=f'{reg} saved, back on the list')
+    # ONE new aircraft, its type without a sheet (XQ12): the line names it, its words, its gesture
+    add('F-XQ12', 'XQ12')
+    c.until(f"!!document.querySelector('{M} [data-needsheet] [data-do=newsheet]')", timeout=8000, what='the line « Créer la fiche XQ12 » (red before: none)')
+    g = c.js(f"(e => [e.querySelector('[data-do=newsheet]').textContent.trim(), e.querySelector('[data-do=newsheet]').dataset.code, e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()])"
+             f"(document.querySelector('{M} [data-needsheet]'))")
+    c.eq(g, ['Créer la fiche XQ12', 'XQ12', 'Créer la fiche XQ12 — Maintenance › Fiches'], 'the words of the field of Fuel, one gesture to the creation of the sheet',
+         what='line')
+    c.ok(any('F-XQ12' in n for n in c.note_log()), c.note_log(), 'the note says the aircraft just saved, F-XQ12', what='note')
+    if c.width == 390:
+        c.js(f"() => {{ document.querySelector('{M} [data-needsheet]').scrollIntoView({{ block: 'center' }}); return true }}")
+        c.wait(300)
+        c.shot('K3393_flotte_fiche_390.png')
+    # the shared rule (frame/lib/aircraft_field.js createSheetLine), pure: off with its reason below « Courant », null for what is not a type code
+    r = c.js("async () => { const M = await import('/frame/lib/aircraft_field.js'), tr = row => row[0], a = M.createSheetLine(' xq12 ', { level: 1, tr }),"
+             " b = M.createSheetLine('xq12', { level: 2, tr }); return [a && [a.code, a.on, a.why], b && [b.on, b.why], M.createSheetLine('F-XQ12', { level: 3, tr }),"
+             " M.createSheetLine('12345', { level: 3, tr }),"
+             " (l => l && [l.text, l.where, l.on])(M.createSheetLine('c30j', { level: 2, tr }))] }")
+    c.eq(r, [['XQ12', False, 'Au niveau Courant (Réglages)'], [True, ''], None, None, ['Créer la fiche C30J', 'Maintenance › Fiches', True]],
+         'below « Courant »: off, its reason; a registration or a number: no line; C30J at « Courant »: on (Frame\'s checks)',
+         what='createSheetLine')
+    # the gesture: the creation of the sheet of XQ12, in the Sheets view, prefilled with its type
+    c.tap(f'{M} [data-needsheet] [data-do=newsheet]')
+    c.until(f"!!document.querySelector('{M} {SHEETS} [data-review] [data-do=apply]')", timeout=10000, what='the gesture opens the creation of the sheet, for review')
+    c.eq(c.count('.f-modal'), 0, 'no question: the line gives the type', what='question')
+    c.tap(f'{M} {SHEETS} [data-do="apply"]')
+    d = c.until_doc('aircraft/sheets/XQ12.json', lambda d: d is not None, 'the new sheet is written')
+    c.eq((d.get('id'), d.get('icao')), ('XQ12', 'XQ12'), 'the sheet of the type of the aircraft saved', what='new sheet')
+    # then a type that has a sheet (XQ13), from the Fleet: no line
+    c.tap(f'{M} [data-view="fleet"]')
+    c.until(f"!!document.querySelector('{M} [data-pane=fleet]')", what='the Fleet again')
+    add('F-XQ13', 'XQ13')
+    c.wait(1500)
+    c.eq(c.count(f'{M} [data-needsheet]'), 0, 'the type XQ13 has a sheet in the registry: no line', what='with a sheet')
+    c.check_errors()
