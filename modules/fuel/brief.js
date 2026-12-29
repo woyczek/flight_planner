@@ -627,14 +627,19 @@ export function hoursOf(d, h) {
     L = d.light,
     E = d.endurance;
   // l'autonomie : la durée en mots d'unités, puis l'heure jusqu'à laquelle le carburant tient (depuis le décollage) ; vent inconnu : la borne
-  // prudente, dite avec les mots des repères
-  if (E) rows.push({
-    k: h.tt(TX.hEndurance),
-    v: `${h.tt(TX.hUntil, {
+  // prudente, dite avec les mots des repères. En moitiés insécables, comme le soleil : dans la cellule étroite à côté du libellé (95 px à
+  // 1280) la valeur tombait sur quatre lignes.
+  if (E) {
+    const halves = [h.tt(TX.hUntil, {
       d: fmtDur(E.min),
       t: h.hhmmZ(c.takeoff + E.min * 60).replace('Z', '')
-    })}${E.range ? ` (${h.tt(PVT.TEXTS.repLow)})` : ''}`
-  });
+    }), E.range ? h.tt(PVT.TEXTS.repLow) : ''].filter(Boolean);
+    rows.push({
+      k: h.tt(TX.hEndurance),
+      v: halves.join(' · '),
+      halves
+    });
+  }
   for (const side of ['dep', 'arr']) {
     const x = L?.[side];
     if (x?.day) rows.push({

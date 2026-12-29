@@ -21984,7 +21984,8 @@ def f502(c):
     c.ok(all(re.fullmatch(hours, r[1]) for r in m['rows'][4:6]), m['rows'][4:6], 'each aerodrome: dawn, sunrise, sunset, night, in hours', what='sun rows')
     c.ok(re.fullmatch(r'de jour|de nuit|((la nuit tombe|le jour se lève) à \d\d:\d\d · )+(\d+ min|\d+ h( \d\d)?) de nuit', m['rows'][6][1]), m['rows'][6], 'the flight: by day, by night, or the hour of the change and the time by night', what='flight row')
     c.ok(m['wide'] <= 1 and m['inside'], m, 'nothing scrolls sideways at 390 px: the long line wraps in its cell', what='no sideways scroll')
-    c.ok(len(m['halves']) == 2 and all(h[0] == 2 and h[1] and h[2] <= 2 for h in m['halves']), m['halves'], 'each sun row: two halves, each on ONE line and whole inside its cell (never clipped), on one line or two — never four', what='the cut')
+    sun = m['halves'][-2:]   # the first row in halves is « Autonomie » (F507)
+    c.ok(len(sun) == 2 and all(h[0] == 2 and h[1] and h[2] <= 2 for h in sun), m['halves'], 'each sun row: two halves, each on ONE line and whole inside its cell (never clipped), on one line or two — never four', what='the cut')
     c.js(f"document.querySelector('{_BR_PANEL} [data-brpart=\"hours\"]').scrollIntoView({{block: 'center'}})")
     c.shot(f'F502_{c.design}_{c.width}_{c.lang}_hours.png')
     c.check_errors()
@@ -22067,7 +22068,7 @@ def f504(c):
     c.until(f"{_F504_LIVE}.includes({json.dumps(words[2])})", what='the note « Brief copié. » on the screen')
     text = c.js('window.__clip[0]')
     shown = c.js(f"""() => {{ const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), P = document.querySelector('{_BR_PANEL}');
-      return {{ head: n(P.querySelector('.fu-brhead h2').textContent), quote: n(P.querySelector('[data-brpart="fuel"] tr.tot td.n').textContent), sun: n(P.querySelector('[data-brpart="hours"] dt.fu-brhalfk').textContent),
+      return {{ head: n(P.querySelector('.fu-brhead h2').textContent), quote: n(P.querySelector('[data-brpart="fuel"] tr.tot td.n').textContent), sun: n([...P.querySelectorAll('[data-brpart="hours"] dt.fu-brhalfk')].at(-1).textContent),
         unread: n(P.querySelector('[data-brpart="unread"]').textContent), titles: [...P.querySelectorAll('.fu-brsec h3 > span:first-child')].map(x => n(x.textContent).toUpperCase()) }} }}""")
     norm_t = re.sub(r'[\s\u00a0\u202f]+', ' ', text)
     c.ok(norm_t.startswith(bar['title'].upper() + ' — ' + shown['head']) and shown['quote'] in norm_t and (shown['sun'] + ' : ') in norm_t, [text[:200], shown],
@@ -22146,7 +22147,7 @@ def f506(c):
     c.eq(got['taxiObj'], got['known'], 'the taxi fuel is read as a number or as { fuel }', what='taxi')
     c.eq(got['none'], [None] * 6, 'no final reserve to read the flow from, no flight time, no quote: null, never a supposed flow', what='unknown')
     c.eq(got['fr'][0][3], 'Autonomie : 2 h 16 · jusqu’à 18:16', 'the brief: the duration in unit words, then the hour the fuel lasts to, counted from take-off (16:00 + 2 h 16)', what='row')
-    c.eq(got['fr'][1][3], 'Autonomie : 2 h 07 · jusqu’à 18:07 (vent inconnu\u202f: borne basse)', 'wind unknown: the prudent end, said with the words of the landmarks', what='row, range')
+    c.eq(got['fr'][1][3], 'Autonomie : 2 h 07 · jusqu’à 18:07 · vent inconnu\u202f: borne basse', 'wind unknown: the prudent end, said with the words of the landmarks', what='row, range')
     c.eq(len(got['fr'][2]), 3, 'no endurance: no row', what='absent')
     c.eq(got['langs'], ['Endurance : 2 h 16 · until 18:16', 'Flugdauer mit Kraftstoff : 2 h 16 · bis 18:16', 'Autonomía : 2 h 16 · hasta las 18:16'], 'the row in English, German and Spanish', what='languages')
 
@@ -22164,8 +22165,11 @@ def f507(c):
       return [...H.querySelectorAll('dt')].map(dt => [n(dt.textContent), n(dt.nextElementSibling?.textContent)]) }}"""
     rows = c.js(read)
     c.eq([r[0] for r in rows][:4], ['Départ du bloc', 'Décollage', 'Atterrissage', 'Autonomie'], '« Autonomie » comes right under the three hours', what='place')
-    m = re.fullmatch(r'(?:(\d+) h(?: (\d\d))?|(\d+) min) · jusqu’à (\d\d):(\d\d)(?: \(vent inconnu : borne basse\))?', rows[3][1])
-    c.ok(m, rows[3], 'a duration in unit words, then « jusqu’à hh:mm »', what='shape')
+    m = re.fullmatch(r'(?:(\d+) h(?: (\d\d))?|(\d+) min) · jusqu’à (\d\d):(\d\d)(?: vent inconnu : borne basse)?', rows[3][1])
+    c.ok(m, rows[3], 'a duration in unit words, then « jusqu’à hh:mm »; wind unknown: the words of the landmarks, a second half', what='shape')
+    cut = c.js(f"""() => {{ const dd = document.querySelector('{_BR_PANEL} [data-brpart="hours"] dd.fu-brhalves'), r = [...dd.querySelectorAll('span > span')].map(x => x.getBoundingClientRect());
+      return [r.every(x => x.right <= dd.getBoundingClientRect().right + 1 && x.height < 2 * parseFloat(getComputedStyle(dd).fontSize)), new Set(r.map(x => Math.round(x.top))).size <= 2] }}""")
+    c.eq(cut, [True, True], 'each half on ONE line and whole inside its cell: the value is on one line or two, never four', what='the cut')
     mins = (int(m.group(1)) * 60 + int(m.group(2) or 0)) if m.group(1) else int(m.group(3))
     hm = lambda s: int(s[:2]) * 60 + int(s[3:5])   # noqa: E731
     c.eq((hm(rows[1][1]) + mins) % 1440, int(m.group(4)) * 60 + int(m.group(5)), 'the hour is the take-off hour plus the endurance', what='hour')

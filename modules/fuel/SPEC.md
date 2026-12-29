@@ -1063,7 +1063,7 @@ Autonomie line: `autonomy.js` compares quantities and gives no duration »; the 
   block of the quote. A fuel carried that does not cover the trip gives LESS than the flight time: the fuel at take-off at the mean flow of
   the trip (the red point « Sous le devis » already says the fault).
 - **Wind unknown** (the quote is a range): the HEAVY trip (`tripHigh`), hence the shorter endurance, and the row says « (vent inconnu : borne
-  basse) », the words of the landmarks. Never an optimistic figure given as sure.
+  basse) », the words of the landmarks — in the brief as a second half, « 2 h 07 · jusqu’à 20:17 · vent inconnu : borne basse », the row cut like the sun rows (label above, two unbreakable halves: beside the label the value fell on four lines at 1280). Never an optimistic figure given as sure.
 - **No source, no row.** No final reserve to read the flow from, no flight time, no quote: `null`, never a supposed flow.
 - **In the brief** (« Heures »), right under the landing hour: « Autonomie » — « 2 h 16 · jusqu’à 18:16 », the duration in unit words (`fmtDur`),
   the hour counted from TAKE-OFF. The copied text carries the same row. It is NOT the item 19 « E/ » of the flight plan (not written by
