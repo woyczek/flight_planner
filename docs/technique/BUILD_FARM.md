@@ -587,7 +587,8 @@ in the account's folder and write nothing in the installation folder. The adapte
 case.
 Before the removal, **a second standard account** (`sogneighbour`; the computer of a family) is made for that step
 only, under the same rules as the first (name and folder read absent first, member of Users only, a random
-password nobody reads, programs stopped by number, taken away even when the step fails). Under it: what the
+password nobody reads, programs stopped by number, taken away even when the step fails). It reads the folder of
+the trial and writes in one folder of its own only: it can change nothing of what the pilot starts. Under it: what the
 Windows Installer answers (2 is expected), what it reads of the line of the list of applications on the side of
 the machine (printed, not judged), and `msiexec /x`, which must end with 1605 and leave every installed file as
 it was, the suite still installed for the pilot.
@@ -595,6 +596,9 @@ Then `msiexec /x` as the pilot: no file, no entry, no line in Windows' list (the
 left, and the state must stay.
 A green trial means « an installation of one account, proved by the Windows Installer and by a second account »;
 it does not mean that everything below is explained.
+First green run: 52519496206 (29 Dec 2026, `windows-11-arm`). The second account got state 2, its `msiexec /x`
+ended with 1605, the 1940 files were as before and the suite was still installed for the pilot; then the pilot
+removed it, and nothing was left on his side or on the side of the machine.
 
 **What it does not prove, and what waits.**
 
@@ -612,8 +616,9 @@ it does not mean that everything below is explained.
   `WindowsInstaller = 1`), not in the pilot's own part of the registry. The trial says it at every run under the
   fixed words « known, not explained » and prints what the key holds. Two things are not known: **why** the line
   is on the side of the machine, and **what « Installed apps » shows to another account** of the station (no
-  program of the trial reads that screen). Nothing is written about what another account sees, in a tutorial or
-  elsewhere, until it is read. No fix of the package is written.
+  program of the trial reads that screen). What is read: another standard account can read the whole line with
+  `reg.exe` (run 52519496206), and cannot remove the suite. Nothing is written about what another account sees on
+  its screen, in a tutorial or elsewhere, until it is read. No fix of the package is written.
 - **The folder the `.msi` was opened from can be read by every account of the station.** Windows Installer itself
   writes it in that line (`InstallSource`); at a pilot's, that is his folder of downloads, the name of his account
   included. A fact of Windows Installer, not of the package (which writes no registry value); no public property
