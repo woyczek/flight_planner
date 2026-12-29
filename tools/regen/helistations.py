@@ -22,6 +22,7 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 import helistations as H  # noqa: E402
 import regen_jobs  # noqa: E402  (the base: commit_outputs, merge_pending, inside)
+import safe_json  # noqa: E402  (SOG-0468: the one bounded reader of the JSON files of the data repository)
 
 MAX_BYTES = 8 * 1024 * 1024
 SHA = re.compile(r'[0-9a-f]{64}')
@@ -110,11 +111,12 @@ def _held(out):
     """The file in place, read as untrusted bytes (bounded, a link never followed), checked with the strict shape: the document, or None (no file, a file that is not this one, a first set)."""
     if os.path.islink(out):
         return None
+    doc, why = safe_json.read(out, 4 * 1024 * 1024, encoding='utf-8')      # SOG-0468: the ONE bounded reader of the files of the data repository; never raises, says the cause: a file that is missing, too big, damaged or not UTF-8 is « none », as before
+    if why:
+        return None
     try:
-        with open(out, 'rb') as f:
-            raw = f.read(4 * 1024 * 1024)
-        return H.check(json.loads(raw.decode('utf-8')))
-    except (OSError, ValueError, H.Refused, UnicodeDecodeError, RecursionError):
+        return H.check(doc)
+    except H.Refused:
         return None
 
 

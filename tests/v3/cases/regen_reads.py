@@ -8099,6 +8099,40 @@ def k3373(c):
     c.ok('gesture' not in start, start[:200], 'the take of the need of a flight (startJob) never sends it')
 
 
+@case('K3380', "The file of the heliports in place is read by the ONE bounded reader of the data repository (SOG-0468, `safe_json`; K469): `tools/regen/helistations.py` `_held` says « none » (a first set, as before) for a file that is missing, too big, truncated, not UTF-8 or with a byte-order mark, a link, or not the strict shape, and gives the document for the one that is; the chain never takes a file it could not read for a true list",
+      'K', static=True, tags=('launcher', 'aerodb'),
+      rule="the relay, 29 Dec 2026 (K469 red on the head of the train): « Fais lire ce site par `safe_json` […] un fichier trop gros, abîmé ou absent doit donner ici le même refus fermé qu'avant, jamais une liste vide prise pour vraie »")
+def k3380(c):
+    import importlib
+    import json
+    import tempfile
+    J, _ = _imports()
+    J.load_verbs()
+    G = importlib.import_module('regen.helistations')
+    H = importlib.import_module('helistations')
+    doc = {'schema': H.SCHEMA, 'version': H.VERSION, 'country': 'fr', 'edition': '2025-06-12', 'helistations': [{'id': 'LF901', 'name': 'Test', 'hospital': False}]}
+    good = json.dumps(doc, ensure_ascii=False).encode('utf-8')
+    seen = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        def held(name, raw):
+            out = os.path.join(td, name)
+            if raw is not None:
+                open(out, 'wb').write(raw)
+            return G._held(out)
+        seen['valid'] = held('a.json', good) == doc
+        seen['absent'] = held('b.json', None)
+        seen['big'] = held('c.json', good + b' ' * (4 * 1024 * 1024))
+        seen['truncated'] = held('d.json', good[:40])
+        seen['not-utf8'] = held('e.json', good.replace(b'Test', b'T\xe9st'))
+        seen['bom'] = held('f.json', b'\xef\xbb\xbf' + good)
+        seen['shape'] = held('g.json', json.dumps({**doc, 'country': 'be'}).encode('utf-8'))
+        seen['empty-list'] = held('h.json', b'[]')
+    c.eq(seen, {'valid': True, 'absent': None, 'big': None, 'truncated': None, 'not-utf8': None, 'bom': None, 'shape': None, 'empty-list': None},
+         'a valid file gives its document; a missing, too big (over 4 MB), truncated, non-UTF-8, BOM-marked, wrong-shape or non-document file is « none », never an empty list taken for true', what='held')
+    src = (c.root / 'tools' / 'regen' / 'helistations.py').read_text(encoding='utf-8')
+    c.ok('json.load' not in src and 'safe_json.read(' in src, 'json.load' in src, 'the file is read through safe_json: no `json.load` of its own in the chain')
+
+
 @case('K2444', 'P4 / decision C of the hosts (Sécurisation, 22 Dec 2026, condition 4: a stop on 403, 404 or 429, no loop): when the SIA says 403 or 429 to ONE of the requests of « Mettre à jour » of France (ENR 5.1, ENR 1.7, the list of the heliports, the five pages) the REMAINING requests of that update are not sent; a 404 stops only its own document (the address of the list carries a date and expires: normal)',
       'K', static=True, tags=('launcher',),
       rule='the ergonomist, 22 Dec 2026 (decisions_hotes.md, common condition 4): « arrêt sur 403, 404 ou 429 : pas de reprise en boucle, pas de déguisement » — one request that the host refuses stops the others of the same update')
