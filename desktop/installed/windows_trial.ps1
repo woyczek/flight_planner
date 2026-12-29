@@ -32,7 +32,7 @@ $system = Join-Path $env:SystemRoot 'System32'
 # the same, since the name AND the number of the account must be the ones of the machine
 $made = Join-Path (Split-Path -Parent $Scratch) 'sog-trial-pilot.made'
 $script:code = 0
-$script:pilot = $null
+$script:login = $null
 $script:sid = ''
 $script:local = ''
 $script:root = ''
@@ -97,7 +97,7 @@ function New-Secret {
 
 function Set-Pilot([string]$sid, $secret) {
   $script:sid = $sid
-  $script:pilot = New-Object Management.Automation.PSCredential ("$env:COMPUTERNAME\$PILOT", $secret)
+  $script:login = New-Object Management.Automation.PSCredential ("$env:COMPUTERNAME\$PILOT", $secret)
   # the folder of the trial: the pilot reads the package there, and his programs write their logs there
   & (Join-Path $system 'icacls.exe') $Scratch /grant "*${sid}:(OI)(CI)M" /T /Q | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'the folder of the trial could not be opened to the pilot' }
@@ -145,7 +145,7 @@ function Start-Pilot([string]$file, [string]$arguments, [string]$name, [string]$
   # "-ExecutionPolicy Bypass": a Windows that runs no script file at all would refuse this file of the repository.
   # The word holds for this one process and changes no setting of the machine
   $line = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$(Join-Path $Scratch 'windows_as_pilot.ps1')`" `"$order`""
-  $program = Start-Process -FilePath (Join-Path $system 'WindowsPowerShell\v1.0\powershell.exe') -ArgumentList $line -Credential $script:pilot -LoadUserProfile `
+  $program = Start-Process -FilePath (Join-Path $system 'WindowsPowerShell\v1.0\powershell.exe') -ArgumentList $line -Credential $script:login -LoadUserProfile `
     -WorkingDirectory $Scratch -RedirectStandardInput $empty -RedirectStandardOutput (Join-Path $Scratch "$name.pilot.out.txt") `
     -RedirectStandardError (Join-Path $Scratch "$name.pilot.err.txt") -PassThru
   $null = $program.Handle                   # kept from now on: the exit code is read through it
