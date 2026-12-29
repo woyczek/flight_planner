@@ -19688,7 +19688,9 @@ def _k3323_bench(c):
         c.until(f"!!document.querySelector('{L}:not([hidden]) [data-do=natread]')", timeout=15000, what='the NAT line with its gesture')
         c.ok(norm(tx(T, 'natStale', c.lang).replace('{d}', '14/11')) in norm(c.text(L)), c.text(L), 'before: the tracks of 14/11, stale')
         n0 = len(nat())
-        for _ in range(100):
+        # the read of the NAT tracks comes AFTER the builds of the flight's countries (take: ie, then ca), each held 2 s by the slow fake launcher, which says
+        # « running » 2 s after its LAST request: 7 s measured on a first opening, 10 to 12 s when more requests come before (Features' probe, 29 Dec 2026)
+        for _ in range(250):
             if len(nat()) > n0:
                 break
             c.wait(100)
