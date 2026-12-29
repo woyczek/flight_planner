@@ -10325,6 +10325,7 @@ def k3414(c):
     import xplane_net as X
     import xplane_view as V
     import personal_use as PU
+    V._KEPT.clear()
     c.eq(L.ROUTES[('GET', '/__setup/xplane/net')][1:], ('poste', False), 'the route is the workstation\'s: public `poste`, not open to the relay', what='route')
     class Fake:      # the handler as the launcher calls it: the answer of `_json`, `lan` for a device of the local network
         def __init__(self, lan):
@@ -10339,8 +10340,9 @@ def k3414(c):
     leg = lambda a, b, **k: {'route': 'UL701', 'a': {'id': a, 'lat': 43.5, 'lon': 17.0}, 'b': {'id': b, 'lat': 43.6, 'lon': 17.5}, 'lower': 0, 'upper': 660, 'dir': 'FB', **k}
     good = [leg('AAAAA', 'BBBBB')]
     hostile = [{'route': 'UL701', 'a': {'id': 'X'}, 'b': {'id': 'Y', 'lat': 1, 'lon': 2}, 'lower': 0, 'upper': 1, 'dir': 'F'},
-               leg('CCCCC', 'DDDDD', dir='Z'), leg('EEEEE', 'FFFFF', lower='0'), 'text', None]
-    pts = [{'id': 'FIXAA', 'type': 'FIX', 'lat': 43.55, 'lon': 17.2}, {'id': 'BADPT', 'type': 'FIX', 'lat': '43', 'lon': 17.2}, {'id': 'NOTYP', 'lat': 43.5, 'lon': 17.2}]
+               leg('CCCCC', 'DDDDD', dir='Z'), leg('EEEEE', 'FFFFF', lower='0'), leg('GGGGG', 'HHHHH', route='R' * 5000), leg('G' * 5000, 'IIIII'), leg('jjjjj', 'KKKKK'), 'text', None]
+    pts = [{'id': 'FIXAA', 'type': 'FIX', 'lat': 43.55, 'lon': 17.2}, {'id': 'BADPT', 'type': 'FIX', 'lat': '43', 'lon': 17.2}, {'id': 'NOTYP', 'lat': 43.5, 'lon': 17.2},
+           {'id': 'A' * 5000, 'type': 'FIX', 'lat': 43.5, 'lon': 17.2}, {'id': 'low', 'type': 'FIX', 'lat': 43.5, 'lon': 17.2}, {'id': 'TYPEX', 'type': 'X' * 5000, 'lat': 43.5, 'lon': 17.2}, {'id': 'TYPEY', 'type': 'DME', 'lat': 43.5, 'lon': 17.2}]
     out = {}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         data = str(Path(td) / 'data')
@@ -10352,12 +10354,25 @@ def k3414(c):
         PU.write(data, True, False, sources=['xplane'])
         before = sorted(str(p.relative_to(td)) for p in Path(td).rglob('*'))
         out['no net'] = ask('?zone=ba')
+        reads = []
+        real = X.net_of
+        X.net_of = lambda d: (reads.append(1), real(d))[1]
         X.save(data, {'schema': 1, 'source': 'x', 'cycle': '2610', 'zones': {'ba': {'points': pts, 'airways': good + hostile, 'boxes': [[16.0, 42.0, 19.5, 45.0], [1, 2, 'x', 4]]}, 'fr': {'points': [], 'airways': good, 'boxes': [[-5.0, 41.0, 9.0, 51.0]]}}, 'counts': {}})
         for name, q in (('ok', '?zone=ba'), ('other zone', '?zone=hr'), ('two zones', '?zone=ba&zone=hr'), ('upper case', '?zone=BA'), ('long', '?zone=bat'), ('none', ''), ('extra', '?zone=ba&x=1'), ('path', '?zone=../ba')):
             out[name] = ask(q)
         PU.write(data, False, False)
         out['withdrawn'] = ask('?zone=ba')
+        PU.write(data, True, False, sources=['dfs'])
+        out['other source'] = ask('?zone=ba')
+        PU.write(data, True, False, sources=[])
+        out['empty list'] = ask('?zone=ba')
+        PU.write(data, True, False)
+        out['no list'] = ask('?zone=ba')
         PU.write(data, True, False, sources=['xplane'])
+        n = len(reads)
+        ask('?zone=ba')
+        ask('?zone=ba')
+        out['reads'] = len(reads) - n
         fr = Path(data) / 'sia' / 'base' / 'fr' / '2026-10-29'
         fr.mkdir(parents=True)
         (fr / 'airways.json').write_text(json.dumps({'schema': 2, 'zone': 'fr', 'cycle': '2026-10-29', 'kind': 'airways', 'data': [{'route': 'UL%d' % i, 'dir': 'FB'} for i in range(40)]}), encoding='utf-8')      # France: a declared primary source and forty legs with a direction: an official network
@@ -10369,6 +10384,7 @@ def k3414(c):
             cutoff = ask('?zone=ba')
         finally:
             V.MAX_LEGS = saved
+        X.net_of = real
         after = sorted(str(p.relative_to(td)) for p in Path(td).rglob('*'))
         out['written'] = [x for x in after if x not in before and 'net_2610.json' not in x and 'personal' not in x and not x.startswith((os.path.join('data', 'sia'), os.path.join('data', 'local', 'xplane')))]
     c.eq(out['no net'], ({'ok': False, 'reason': 'no-net'}, 200), 'no network read: `no-net`', what='no net')
@@ -10379,6 +10395,9 @@ def k3414(c):
     bad = ({'ok': False, 'reason': 'bad-zone'}, 400)
     c.eq([out[k] for k in ('two zones', 'upper case', 'long', 'none', 'extra', 'path')], [bad] * 6, 'ONE zone of two lower-case letters and nothing else in the query: 400 `bad-zone`', what='query')
     c.eq(out['withdrawn'], ({'ok': False, 'reason': 'not-personal'}, 200), 'the certification withdrawn: nothing is served', what='withdrawn')
+    c.eq((out['other source'], out['empty list']), (({'ok': False, 'reason': 'not-personal'}, 200),) * 2, 'a certification that LISTS its sources without `xplane` (another source, or none) does not cover it: nothing is served (Sécurisation C1, as for the chain)', what='sources')
+    c.eq(out['no list'], (want, 200), 'a certification of before the lists (no list of sources) covers it', what='no list')
+    c.eq(out['reads'], 0, 'the file of the network is read once per change, not once per call (Sécurisation R2): two more calls for a zone already asked read nothing', what='cache')
     c.eq(out['official'], ({'ok': False, 'reason': 'official'}, 200), 'a zone with an official network (France in the case; the file carries it, the base has forty legs with a direction):  not served (never mixed with the official ones)', what='official')
     c.eq((cutoff[0].get('truncated'), len(cutoff[0].get('airways', []))), (True, 2), 'more legs than the bound: cut, and the cut is said', what='bound')
     c.eq(out['written'], [], 'nothing is written (the only files that appear are the ones the case itself writes)', what='written')
