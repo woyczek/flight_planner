@@ -216,6 +216,11 @@
       label: ['Flotte', 'Fleet', 'Flotte', 'Flota'],
       icon: 'plane',
       query: 'view=fleet'
+    }, {
+      // la coordination des vols (module cpco : disponibilités, affectations), après la Flotte (l'ergonome, 29 déc. 2026)
+      id: 'cpco',
+      label: ['Coordination', 'Coordination', 'Koordination', 'Coordinación'],
+      icon: 'calendar'
     }],
     tabs: [{
       id: 'missions',
@@ -234,6 +239,11 @@
       label: ['Flotte', 'Fleet', 'Flotte', 'Flota'],
       icon: 'plane',
       modules: ['aircraft']
+    }, {
+      id: 'cpco',
+      label: ['Coordination', 'Coordination', 'Koordination', 'Coordinación'],
+      icon: 'calendar',
+      modules: ['cpco']
     }],
     elsewhere: {
       fuel: 'pilot'

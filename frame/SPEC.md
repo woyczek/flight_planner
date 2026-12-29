@@ -308,7 +308,9 @@ used alone:
   their source). Never a token or an access setting (they are not in this database), never the transport state, never
   the weather cache (`cache/weather/`, its ledger included: it can be read again, and its count belongs to this device;
   `load` drops it from a backup and `replace` keeps this device's), never the table of this workstation's state by type
-  of document (`cache/data/scope.json`, read from the launcher by Data, SOG-0754: same rule, same reason).
+  of document (`cache/data/scope.json`, read from the launcher by Data, SOG-0754: same rule, same reason), never the
+  reason of an unavailability (`device/availability/<TRI>/<week>.json`, personal, this device only: same rule as the
+  track; `load` drops it and `replace` keeps this device's).
 - `archives()` (SOG-0884) returns the states kept before a replacement (`device/archive/`, the last three), newest first: `[{ path, at, counts }]`; an unreadable one is left out. Settings lists them in the Backup card.
 - `load(file | text | object, { mode })`:
   - `merge` (default): nothing of this device is lost. A file absent here, or newer in the backup (`updated_at`),

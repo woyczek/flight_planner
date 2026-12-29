@@ -88,6 +88,30 @@ Die Flotte der Gesellschaft, so wie die anderen Bildschirme sie lesen: der Beric
 
 <!-- fr: ffdd36c1dc19 -->
 
+<!-- chapter: cpco -->
+# Koordination
+
+Die Verfügbarkeit der Piloten und die Zuweisungen der Gesellschaft, in der Anwendung Gesellschaft: die eigene Woche angeben, sehen, wer frei ist, einen Piloten zuweisen, nachlesen, was getan wurde. Alle Zeiten sind in UTC.
+
+## So geht’s
+
+<a id="cpco-dispos"></a>**Meine Verfügbarkeit.** Geben Sie Ihre Woche Zeitfenster für Zeitfenster an: „Zeitfenster hinzufügen“ fragt nach einer Gruppe (Verfügbar, Übung, Beschäftigt, Nicht verfügbar), einer Kategorie, einem oder mehreren Tagen und den Zeiten, oder „Ganztägig“. Ein Zeitfenster, das ein anderes überdeckt, ersetzt es; das Blatt sagt es vor der Schaltfläche. Tippen Sie auf ein Zeitfenster, um es zu bearbeiten oder zu entfernen; „Rückgängig“ setzt es wieder ein. Ist die Woche leer und die vorige nicht, übernimmt „Wie letzte Woche“ sie. Sie schreiben nur Ihre eigene Verfügbarkeit: Sie wird unter dem Trigramm des Geräts abgelegt (Einstellungen, Mein Profil).
+
+<a id="cpco-week"></a>**Woche.** Wer verfügbar ist und was schon zugewiesen ist: auf dem Telefon die Liste eines Tages, auf einem breiten Bildschirm die Woche als Tabelle. Ein Pilot ist „frei“, wenn ein angegebenes Zeitfenster „Verfügbar“ oder „Übung“ mindestens zwei Stunden ohne Mission lässt. „Nur freie“ behält nur diese. Es erscheinen nur Piloten, die ein Zeitfenster angegeben oder in dieser Woche eine Mission haben. Tippen Sie auf einen Piloten, um die Einzelheiten seines Tages zu lesen; die Marke einer Mission öffnet ihr Blatt.
+
+<a id="cpco-assign"></a>**Aus der Woche zuweisen.** In den Einzelheiten eines Piloten bietet „Einer Mission zuweisen…“ die Missionen des Registers mit einer Suche an. Die gewählte Mission öffnet sich in Missionen, das Formular „Diese Mission zuweisen“ schon mit dem Piloten, dem Tag und, wenn ein Zeitfenster sie angibt, der Uhrzeit ausgefüllt. Geschrieben wird erst, wenn Sie auf „Zuweisen“ tippen.
+
+<a id="cpco-journal"></a>**Protokoll.** Wer welchen Piloten welcher Mission zugewiesen oder daraus entfernt hat und zu welcher Uhrzeit, das Neueste zuerst. Nur die letzte Aktion jeder Zuweisung erscheint: Die Datei behält den aktuellen Stand, nicht ihre Geschichte. Die Kennung der Mission öffnet ihr Blatt.
+
+## Gut zu wissen
+
+- Verfügbarkeit und Zuweisungen liegen im gemeinsamen Repository: Alle Piloten der Gesellschaft können sie lesen.
+- Der hier angegebene Grund einer Nichtverfügbarkeit („Urlaub“, „Ausgleich“, „Termin im echten Leben“) bleibt auf diesem Gerät: Die anderen Piloten lesen „Nicht verfügbar“. Auf einem anderen Ihrer Geräte oder nach dem Einspielen einer Sicherung lesen auch Sie „Nicht verfügbar“.
+- Ein als nicht verfügbar angegebener Pilot kann trotzdem zugewiesen werden: Das Formular sagt es, es verhindert nichts.
+- Eine Aktion wird mit dem Trigramm unterzeichnet, das das Gerät angibt (Einstellungen, Mein Profil): Nichts prüft es. Dasselbe gilt für „Meine Verfügbarkeit“.
+
+<!-- fr: a3d10f9050ec -->
+
 <!-- chapter: settings -->
 # Einstellungen
 
