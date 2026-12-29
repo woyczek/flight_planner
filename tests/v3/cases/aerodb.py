@@ -41200,6 +41200,14 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
   view = null; ownJob = fails; x = await draw('LFXC'); await tick(60);
   x.box.onclick({ target: { closest: s => s === '[data-update]' ? {} : null } }); await tick(150);
   out.own = { started: started.length, failed: count(x.box.innerHTML, /data-state="failed"/g), update: count(x.box.innerHTML, /data-update/g), text: text(x.box.innerHTML) };
+  // 7. a page opened AFTER a failed job (the last job of the base is in error): the CAUSE is always drawn; « Réessayer » only when the button replays EXACTLY that job (the whole country of the block, no slices); the job of a flight's need (slices) or of another country: the cause alone
+  const lastOf = async (args, home = 'LFXC') => { view = job({ id: 'j9', ...fails, args }); const y = await draw(home); await tick(80); view = null; return { html: y.box.innerHTML, text: text(y.box.innerHTML), failed: count(y.box.innerHTML, /data-state="failed"/g), update: count(y.box.innerHTML, /data-update/g) }; };
+  out.openWhole = await lastOf({ zones: ['fr'], fetch: true, ead: false });
+  const reread = await db.baseAbsent({ home: 'LFXC' }); out.rereadWhole = { retry: reread.label === ctx.AeroDBBaseAbsent.W.retry, cause: /pas de réseau/.test(tt(reread.text)) };
+  out.openSlices = await lastOf({ zones: ['fr'], fetch: true, ead: false, slices: ['spaces', 'airways'] });
+  const reread2 = await db.baseAbsent({ home: 'LFXC' }); out.rereadSlices = { retry: reread2.label === ctx.AeroDBBaseAbsent.W.retry, cause: /pas de réseau/.test(tt(reread2.text)) };
+  out.openOther = await lastOf({ zones: ['be'], fetch: true, ead: false });
+  out.openHomeless = await lastOf({ zones: ['fr'], fetch: true, ead: false }, '');
   console.log(JSON.stringify(out)); process.exit(0);
 })().catch(e => { console.log('ERR ' + (e && e.stack || e)); process.exit(1); });
 """
@@ -41215,5 +41223,11 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
     c.eq((o['homeBefore']['update'], o['homeRunning'], o['homeFailed']['same'], o['homeFailed']['failed']), (1, 'Base aéronautique en construction… Arrêter', True, 0), 'with a usual aerodrome: the same (the drawing before has its button, it comes back whole after the failure)', what='home back')
     c.eq(o['homeFailed']['update'], o['homeBefore']['update'], 'the button after the failure is the one of before (« Construire… », never « Réessayer »)', what='no retry')
     w = o['own']
+    cause = 'pas de réseau'
+    for k in ('openWhole', 'openSlices', 'openOther', 'openHomeless'):
+        c.eq((o[k]['failed'], cause in o[k]['text']), (1, True), f'{k}: a page opened after a failed job always draws the CAUSE (the only durable place that says it)', what=f'{k} cause')
+    c.eq(o['openWhole']['update'], 1, 'the failed job is the whole country of the block: « Réessayer » replays exactly it, it is drawn (K2438)', what='open whole')
+    c.eq((o['openSlices']['update'], o['openOther']['update'], o['openHomeless']['update']), (0, 0, 0), 'the failed job was a flight\'s need (slices), or another country, or the block has no button: the button would NOT replay that job: the cause alone, no « Réessayer »', what='open without retry')
+    c.eq((o['rereadWhole'], o['rereadSlices']), ({'retry': True, 'cause': True}, {'retry': False, 'cause': True}), 'the block read again by another screen (Fuel, the Map) says the same: the cause always, « Réessayer » only after a job it replays', what='read again')
     c.ok(w['started'] == 1 and w['failed'] == 1 and w['update'] == 1 and 'Réessayer' in w['text'], w, 'a job the block STARTS itself that fails keeps its behaviour: the cause and « Réessayer »', what='own job')
 
