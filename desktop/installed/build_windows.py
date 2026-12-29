@@ -156,16 +156,9 @@ def product_version(version):
 
 
 def next_version(version):
-    """The version that follows this one, for the trial of the upgrade only: x.y.z-alpha.n gives x.y.z-alpha.(n+1),
-    and so for beta and rc; x.y.z itself, or a pre-release numbered 999, gives x.(y+1).0. Always a bigger number for
-    Windows; no version of the suite is given that number here."""
-    found = re.fullmatch(r'([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})(?:-(alpha|beta|rc)\.([0-9]{1,3}))?', version)
-    if not found:
-        fail(f'version {version!r} is not x.y.z or x.y.z-alpha.n, -beta.n, -rc.n')
-    if found.group(4) and int(found.group(5)) < 999:
-        following = f'{found.group(1)}.{found.group(2)}.{found.group(3)}-{found.group(4)}.{int(found.group(5)) + 1}'
-    else:
-        following = f'{found.group(1)}.{int(found.group(2)) + 1}.0'
+    """The version that follows this one, for the trial of the upgrade only (build_linux.following), checked here to
+    be a bigger number for Windows; no version of the suite is given that number here."""
+    following = linux.following(version)        # one rule for every package: written in build_linux.py
     if tuple(int(n) for n in product_version(following).split('.')) <= tuple(int(n) for n in product_version(version).split('.')):
         fail(f'no version follows {version!r} in the three numbers of Windows')
     return following

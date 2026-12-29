@@ -38,7 +38,15 @@
 #        and no other host, or the job stops; what the log of the image held before is told, not judged),
 #        the suite started once by an ordinary account, the network of the container CUT first so the launcher
 #        reaches nothing (the trial fails on a fault on its console, or on anything written out of the folders of
-#        the state of that account), « dnf remove », and what is left.
+#        the state of that account), « dnf remove », and what is left;
+#  - the UPGRADE is tried in the same two jobs, between the start and the removal, with NO network (the script reads
+#    the network it sees and upgrades nothing otherwise): the job « deb and rpm » builds the same suite a second
+#    time under the number that follows its own (two packages named « trial-only- », which say so in their
+#    description, an artifact kept ONE day: no version of the suite has that number). The pilot writes a file of
+#    his own in the state; the tool of the system installs the following package over the installed one (« apt
+#    install », « dnf install »: the lines of the tutorial), then is asked for the older one again; the script
+#    fails unless one package is installed, whole, and nothing of the pilot changed. A package carries no script:
+#    it cannot refuse an older one itself; what apt and dnf do then is said by the run.
 #    The container gets no secret, no token and nothing of the repository but the script of the trial.
 # Runs on demand (Actions > Paquets Linux > Run workflow) and on a push to the farm's own branch that touches these
 # files (claude/ferme-builds-v3-b817: the farm's commits on a newer base of v3; a branch is never pushed by force,
@@ -156,6 +164,28 @@ jobs:
             echo '```'
             echo "The .deb was installed, started as far as the launcher's help and removed on this machine. The .rpm was built and read again; the job « rpm » says what it did with it."
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: The same suite under the number that follows, for the trial of the upgrade only (never a version)
+        run: |
+          # the same archive staged again with ONE file changed (version.json says the following number): two
+          # packages named « trial-only- », which say what they are first in their description. No version of
+          # the suite has that number; the artifact is kept one day and is given to nobody
+          python desktop/installed/build_linux.py stage-next "$RUNNER_TEMP"/dist/*.zip "$RUNNER_TEMP/work-next"
+          python desktop/installed/build_linux.py deb "$RUNNER_TEMP/work-next" next
+          python desktop/installed/build_linux.py rpm "$RUNNER_TEMP/work-next" next
+          python desktop/installed/build_linux.py check "$RUNNER_TEMP/work-next" next/*.deb
+          python desktop/installed/build_linux.py check "$RUNNER_TEMP/work-next" next/*.rpm
+          test "$(ls next | wc -l)" = 2
+          test "$(ls next/trial-only-* | wc -l)" = 2
+          (cd next && sha256sum -- * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt . && ls -l)
+          dpkg-deb --field next/*.deb Version Description | head -4
+          rpm -qp --nosignature --qf '%{VERSION}\n%{DESCRIPTION}\n' next/*.rpm | head -3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trial-only-next-number-not-a-version
+          path: next/
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sog-suite-linux-packages
@@ -280,6 +310,37 @@ jobs:
           # written in the home of the pilot out of the folders of the state, anything written under /opt/sog-suite
           docker exec --user pilot --env HOME=/home/pilot trial sh /trial/rpm_trial.sh start rpm
           echo "The launcher of the installed suite (version $want) answered on 127.0.0.1, started by an ordinary account, the network cut; no fault on its console; what it wrote is in the folders of the state of that account, nothing under /opt/sog-suite." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ env.image != '' && env.FEDORA_INSTALL == 'true' }}
+        with:
+          name: trial-only-next-number-not-a-version
+          path: next
+      - name: The following number over this one, then this one asked again (the network of the container still cut)
+        if: ${{ env.image != '' && env.FEDORA_INSTALL == 'true' }}
+        run: |
+          # IN this job, not in a second one: the image is not pulled twice and Fedora's server is not asked twice.
+          # Nothing is asked of any site here: the network of the container is cut, the script reads it first and
+          # upgrades nothing if it sees one; dnf is told to use what it already holds (« --cacheonly »)
+          (cd next && sha256sum -c SHA256SUMS.txt)
+          test "$(ls next/*.rpm | wc -l)" = 1
+          # the following package, copied in the notes of the trial (the folder the trial never counts as the
+          # system's); the older one is the package of this run, which the container already reads in /pkg
+          docker exec trial mkdir /root/trial/next
+          docker cp "$(ls next/*.rpm)" trial:/root/trial/next/
+          # the pilot writes one file of his own in what the suite keeps
+          docker exec --user pilot --env HOME=/home/pilot trial sh /trial/rpm_trial.sh witness
+          # as root: « dnf install » of the following package, then of the older one; the script fails unless there
+          # is ONE package, whole, at the version it tells, and nothing of the pilot changed
+          docker exec trial sh -c 'sh /trial/rpm_trial.sh upgrade rpm /root/trial/next/*.rpm /pkg/*.rpm /home/pilot' | tee upgrade.log
+          # the suite that is installed now, started once more by the pilot, as above
+          docker exec --user pilot --env HOME=/home/pilot trial sh /trial/rpm_trial.sh start rpm
+          {
+            echo "### The .rpm, upgraded: the following number over this one, then this one asked again (network cut)"
+            # lines the script wrote itself: fixed words, versions made of the signs of a version, counts
+            grep '^verdict: ' upgrade.log | cut -c1-600 | sed 's/^verdict: /- /'
+            echo "- the installed suite was then started again by the pilot, as above: it answered, no fault on its console."
+            echo "The following package was built for this trial only: it is not a version of the suite."
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: dnf remove, and what is left
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
@@ -383,6 +444,47 @@ jobs:
           fi
           echo "dpkg --verify reports nothing after the start; nothing written under /opt/sog-suite"
           echo "### The .deb, started without network: the launcher of the installed suite (version $version) says the form deb and answered on 127.0.0.1, started by an ordinary account in a network that holds the loopback alone; no fault on its console; what it wrote is in the folders of the state of that account, nothing under /opt/sog-suite." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: trial-only-next-number-not-a-version
+          path: next
+      - name: The following number over this one, then this one asked again (a network that holds the loopback alone)
+        run: |
+          (cd next && sha256sum -c SHA256SUMS.txt)
+          test "$(ls next/*.deb | wc -l)" = 1
+          # the two packages where root reads them, out of the workspace of the job: a folder of root
+          sudo install -d -o root -g root -m 0755 /opt/sog-trial/next /opt/sog-trial/older
+          sudo install -o root -g root -m 0644 next/*.deb /opt/sog-trial/next/
+          sudo install -o root -g root -m 0644 out/*.deb /opt/sog-trial/older/
+          uid=$(id -u pilot)
+          gid=$(id -g pilot)
+          echo "$uid $gid" | grep -qE '^[1-9][0-9]{2,8} [1-9][0-9]{2,8}$'
+          # the pilot, in an empty network as for the start, writes one file of his own in what the suite keeps
+          sudo unshare --net -- sh -c "ip link set lo up && exec setpriv --reuid=$uid --regid=$gid --clear-groups --reset-env --no-new-privs --inh-caps=-all --bounding-set=-all sh /opt/sog-trial/rpm_trial.sh witness"
+          # root INSIDE a new, empty network: « apt install » of the following package (the line of the tutorial),
+          # then of the older one. Nothing can be downloaded: the script reads the network it sees first and
+          # upgrades nothing if it is not the loopback alone. It fails unless there is ONE package, whole, at the
+          # following version, and nothing of the pilot changed
+          sudo unshare --net -- sh -c 'ip link set lo up && exec sh /opt/sog-trial/rpm_trial.sh upgrade deb /opt/sog-trial/next/*.deb /opt/sog-trial/older/*.deb /home/pilot' | tee upgrade.log
+          # the suite that is installed now, started once more by the pilot, exactly as above
+          sudo touch /opt/sog-trial/before
+          sudo unshare --net -- sh -c "ip link set lo up && exec setpriv --reuid=$uid --regid=$gid --clear-groups --reset-env --no-new-privs --inh-caps=-all --bounding-set=-all sh /opt/sog-trial/rpm_trial.sh start deb"
+          changed=$(sudo dpkg --verify sog-suite | tr -cd '[:print:]\n' | cut -c1-200 || true)
+          written=$(sudo find /opt/sog-suite -newer /opt/sog-trial/before | head -50 | tr -cd '[:print:]\n' | cut -c1-200)
+          if [ -n "$changed$written" ]; then
+            printf '%s\n' "$changed" "$written" | sed 's/^/  changed or written: /'
+            echo "::error::the start of the upgraded suite changed a file of the package or wrote under /opt/sog-suite"
+            exit 1
+          fi
+          # the paths of the package that is installed now: the removal below reads this list
+          dpkg -L sog-suite > "$RUNNER_TEMP/owned.txt"
+          {
+            echo "### The .deb, upgraded: the following number over this one, then this one asked again (no network)"
+            # lines the script wrote itself: fixed words, versions made of the signs of a version, counts
+            grep '^verdict: ' upgrade.log | cut -c1-600 | sed 's/^verdict: /- /'
+            echo "- the installed suite was then started again by the pilot, as above: it answered, no fault on its console; dpkg --verify reports nothing, nothing written under /opt/sog-suite."
+            echo "The following package was built for this trial only: it is not a version of the suite."
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: dpkg -r, and what is left
         run: |
           sudo dpkg -r sog-suite

@@ -3,6 +3,8 @@
 delivery archive under /opt/sog-suite, with one command and the menu entries of layout.json.
 
     python desktop/installed/build_linux.py stage <archive.zip> <work>   # the tree both packages carry
+    python desktop/installed/build_linux.py stage-next <archive.zip> <work>   # the same under the number that follows,
+                                                                         # for the trial of the upgrade ONLY
     python desktop/installed/build_linux.py deb <work> <out>             # needs dpkg-deb
     python desktop/installed/build_linux.py rpm <work> <out>             # needs rpmbuild
     python desktop/installed/build_linux.py check <work> <package>       # reads a built package again
@@ -156,9 +158,25 @@ def put(tree, rel, data, mode, listed):
     listed[rel] = mode
 
 
-def stage(archive, work):
+def following(version):
+    """The version that follows this one, for the trial of an upgrade only: x.y.z-alpha.n gives x.y.z-alpha.(n+1), and
+    so for beta and rc; x.y.z itself, or a pre-release numbered 999, gives x.(y+1).0. No version of the suite is
+    given that number here: the Windows builder reads it here too."""
+    found = re.fullmatch(r'([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})(?:-(alpha|beta|rc)\.([0-9]{1,3}))?', version)
+    if not found:
+        fail(f'version {version!r} is not x.y.z or x.y.z-alpha.n, -beta.n, -rc.n')
+    if found.group(4) and int(found.group(5)) < 999:
+        return f'{found.group(1)}.{found.group(2)}.{found.group(3)}-{found.group(4)}.{int(found.group(5)) + 1}'
+    if int(found.group(2)) >= 999:
+        fail(f'no version follows {version!r}')
+    return f'{found.group(1)}.{int(found.group(2)) + 1}.0'
+
+
+def stage(archive, work, next_one=False):
     """Unpacks the delivery archive under <work>/tree/<root> and adds the files of the package; refuses an entry that
-    is not a plain file under the one top folder of the archive, a path the second lock refuses, a Git LFS pointer."""
+    is not a plain file under the one top folder of the archive, a path the second lock refuses, a Git LFS pointer.
+    `next_one` (stage-next): the SAME suite under the number that follows its own, for the trial of the upgrade and
+    for nothing else: its packages are named « trial-only- » and say so, and no version of the suite is that one."""
     lay = layout()
     if os.path.lexists(work) and (not os.path.isdir(work) or os.listdir(work)):
         fail(f'{work} exists and is not an empty folder')
@@ -194,6 +212,19 @@ def stage(archive, work):
     found, day = VERSION.fullmatch(str(version.get('version', ''))), DATE.fullmatch(str(version.get('date', '')))
     if not found or not day:
         fail('version.json of the archive: no version « x.y.z[-alpha.n]-g<commit> » or no date')
+    own = found.group(1)
+    if next_one:
+        # the one file of the archive that says its version says the following one: the two packages of the trial
+        # differ by that file, so that the files of an upgraded suite are read as the ones of the second package
+        own = following(found.group(1))
+        with open(here('version.json'), 'rb') as f:
+            data = f.read()
+        said = f'"{found.group(1)}-g{found.group(2)}"'.encode('ascii')
+        if data.count(said) != 1:
+            fail('version.json of the archive does not say its version once')
+        with open(here('version.json'), 'wb') as f:
+            f.write(data.replace(said, f'"{own}-g{found.group(2)}"'.encode('ascii')))
+        total += len(own) - len(found.group(1))
     with open(here('tools/python_floor.py'), encoding='utf-8') as f:
         text = f.read()
     floor, ceiling = FLOOR.search(text), CEILING.search(text)
@@ -224,18 +255,32 @@ def stage(archive, work):
             os.chmod(os.path.join(base, name), 0o755)
         for name in dirs + files:
             os.utime(os.path.join(base, name), (epoch, epoch))
-    record = {'version': found.group(1), 'package_version': found.group(1).replace('-', '~'), 'commit': found.group(2), 'date': version['date'],
+    record = {'version': own, 'package_version': own.replace('-', '~'), 'commit': found.group(2), 'date': version['date'],
               'epoch': epoch, 'floor': int(floor.group(1)), 'ceiling': int(ceiling.group(1)), 'carried': carried, 'bytes': total,
               'files': {rel: listed[rel] for rel in sorted(listed)}}
+    if next_one:
+        record['trial_of'] = found.group(1)
+        print(f'build_linux: FOR THE TRIAL OF THE UPGRADE ONLY: the suite {record["trial_of"]} staged under the number that follows it')
     with open(os.path.join(work, 'stage.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(record, f, indent=1)
     print(f'build_linux: staged {carried} files of the archive ({total} bytes) and {len(listed) - carried} of the package, version '
           f'{record["package_version"]}, commit {record["commit"]}, Python 3.{record["floor"]} to 3.{record["ceiling"]}')
 
 
+# what the description of a package built by stage-next says first, and no other package says
+TRIAL_ONLY = 'TRIAL ONLY, not a version of the suite'
+
+
+def trial_only(st):
+    """« trial-only- » before the name of a package file built by stage-next, nothing before the name of any other."""
+    return 'trial-only-' if st.get('trial_of') else ''
+
+
 def describe(lay, st):
     """The long description, the same in both packages: what it is, what it needs, what it is not."""
-    return [f'The suite as its delivery archive holds it (version {st["version"]}, commit {st["commit"]}), installed under',
+    trial = [f'{TRIAL_ONLY}: the files of version {st["trial_of"]} under the number that follows,',
+             'built for the trial of the upgrade. Do not install it.', ''] if st.get('trial_of') else []
+    return trial + [f'The suite as its delivery archive holds it (version {st["version"]}, commit {st["commit"]}), installed under',
             f'{lay["root"]}, with one menu entry per application: they open the same installed suite in the web browser.',
             '',
             f'Needs Python 3.{st["floor"]} or later. Install it with the package manager of the system (apt install ./<file>, dnf install',
@@ -295,7 +340,7 @@ def deb(work, out):
                 f.write(text)
             os.chmod(os.path.join(control, name), 0o644)
         os.makedirs(out, exist_ok=True)
-        target = os.path.join(out, f'{lay["package"]}_{st["package_version"]}_all.deb')
+        target = os.path.join(out, f'{trial_only(st)}{lay["package"]}_{st["package_version"]}_all.deb')
         run(['dpkg-deb', '--root-owner-group', '-Zxz', '--build', tree, target], build_env(st))
     finally:
         shutil.rmtree(control)
@@ -330,7 +375,7 @@ def rpm(work, out):
             f.write(spec(lay, st, tree))
         os.makedirs(out, exist_ok=True)
         defines = {'_topdir': os.path.abspath(top), '_sog_tree': os.path.abspath(tree), '_rpmdir': os.path.abspath(out),
-                   '_rpmfilename': '%%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm', '_buildhost': BUILD_HOST, '_binary_payload': 'w9.gzdio',
+                   '_rpmfilename': trial_only(st) + '%%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm', '_buildhost': BUILD_HOST, '_binary_payload': 'w9.gzdio',
                    '_binary_filedigest_algorithm': '8', 'use_source_date_epoch_as_buildtime': '1', 'clamp_mtime_to_source_date_epoch': '1',
                    '_build_id_links': 'none'}
         args = ['rpmbuild', '-bb', '--target', 'noarch']
@@ -340,7 +385,7 @@ def rpm(work, out):
     finally:
         shutil.rmtree(top, ignore_errors=True)
         os.remove(marker)
-    target = os.path.join(out, f'{lay["package"]}-{st["package_version"]}-1.noarch.rpm')
+    target = os.path.join(out, f'{trial_only(st)}{lay["package"]}-{st["package_version"]}-1.noarch.rpm')
     if not os.path.isfile(target):
         fail(f'rpmbuild wrote no {os.path.basename(target)}')
     print(f'build_linux: {os.path.basename(target)}: {os.path.getsize(target)} bytes')
@@ -442,17 +487,23 @@ def check(work, package):
     lay, st = layout(), state(work)
     if package.endswith('.deb'):
         needs, count = check_deb(lay, st, package)
+        told = output(['dpkg-deb', '--field', package, 'Description'])
     elif package.endswith('.rpm'):
         needs, count = check_rpm(lay, st, package)
+        told = output(['rpm', '-qp', '--nosignature', '--qf', '%{DESCRIPTION}', package])
     else:
         fail('check: a .deb or a .rpm')
+    # a package of the trial of the upgrade says so in its name and in its description, and no other package does
+    trial = bool(st.get('trial_of'))
+    if os.path.basename(package).startswith('trial-only-') != trial or (TRIAL_ONLY.encode('ascii') in told) != trial:
+        fail(f'{package}: its name or its description does not say what it is (a package of the trial of the upgrade: {trial})')
     print(f'build_linux: {os.path.basename(package)}: {count} files, the staged ones and the marker; owned by root, no script of the package '
           f'manager; Python by « {needs} »')
 
 
 def main(argv):
-    if argv[:1] == ['stage'] and len(argv) == 3:
-        stage(argv[1], argv[2])
+    if argv[:1] in (['stage'], ['stage-next']) and len(argv) == 3:
+        stage(argv[1], argv[2], next_one=argv[0] == 'stage-next')
     elif argv[:1] == ['deb'] and len(argv) == 3:
         deb(argv[1], argv[2])
     elif argv[:1] == ['rpm'] and len(argv) == 3:
@@ -460,7 +511,7 @@ def main(argv):
     elif argv[:1] == ['check'] and len(argv) == 3:
         check(argv[1], argv[2])
     else:
-        fail('usage: stage <archive.zip> <work> | deb <work> <out> | rpm <work> <out> | check <work> <package>')
+        fail('usage: stage <archive.zip> <work> | stage-next <archive.zip> <work> | deb <work> <out> | rpm <work> <out> | check <work> <package>')
 
 
 if __name__ == '__main__':
