@@ -41,7 +41,7 @@
 #        the state of that account), « dnf remove », and what is left.
 #    The container gets no secret, no token and nothing of the repository but the script of the trial.
 # Runs on demand (Actions > Paquets Linux > Run workflow) and on a push to the farm's own branch that touches these
-# files (claude/ferme-builds-v3-20b2: the farm's commits on a newer base of v3; a branch is never pushed by force,
+# files (claude/ferme-builds-v3-b817: the farm's commits on a newer base of v3; a branch is never pushed by force,
 # so a new base takes a new name). Never on v3, essai, develop or a tag.
 name: Paquets Linux (suite installée)
 on:
@@ -52,7 +52,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: ['claude/ferme-builds-v3-20b2']
+    branches: ['claude/ferme-builds-v3-b817']
     # its own files only: a change of the installer of another system must not send the job « rpm » to its sites again
     paths:
       - 'desktop/installed/build_linux.py'
