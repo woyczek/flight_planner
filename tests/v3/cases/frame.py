@@ -17842,9 +17842,14 @@ def a479(c):
         c.wait(2500)
         # what is on the screen: on a phone ONE note at a time. An alert goes in front of the action note « Enregistré. Synchroniser maintenant » (the ergonomist, 29 Dec 2026), and when the repository
         # does not answer that note is withdrawn (one gesture, one note): the alert alone
-        return {'msg': norm(c.text('[data-card="access"] [data-msg]')), 'notes': norm(c.js("[...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')")),
+        out = {'msg': norm(c.text('[data-card="access"] [data-msg]')), 'notes': norm(c.js("[...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')")),
                 'n': c.count('#fNotes .f-note'), 'saved_note': c.count('#fNotes .f-note [data-act]'),
                 'saved': c.js("!!FrameData.github.config()"), 'saved_to': c.js("FrameData.github.config()?.repo")}
+        # the cross of the alert (and of any note that follows) brings NOTHING back: the note « Enregistré » was withdrawn, not queued behind the alert
+        c.js("() => document.querySelector('#fNotes .f-note [data-x]')?.click()")
+        c.wait(900)
+        out['after'] = c.count('#fNotes .f-note')
+        return out
     ok = save('ok')
     c.eq((ok['saved'], ok['saved_to']), (True, 'grp/data'), 'it works: saved', what='ok saved')
     c.ok(norm(tx(access_file, 'saveReadOnly', c.lang)) not in ok['msg'] and 'boom' not in ok['msg'], ok, 'it all works: neither « lit sans écrire » nor a refusal in the card', what='ok card')
@@ -17854,11 +17859,11 @@ def a479(c):
     c.ok(want in down['msg'] and 'boom. ' in down['msg'], down, 'the card says it does not answer, gives the server\u2019s word', what='down said')
     c.ok(want in down['notes'], down, 'and so does a notification', what='down note')
     saved_say = norm(tx('frame/settings/kit.js', 'saved', c.lang))
-    c.eq([down['n'], down['saved_note'], saved_say in down['notes']], [1, 0, False], 'one gesture, one note: the alert says « Accès enregistré, mais… », the note « Enregistré » and its « Synchroniser maintenant » are withdrawn and do not come back behind it', what='down one note')
+    c.eq([down['n'], down['saved_note'], saved_say in down['notes'], down['after']], [1, 0, False, 0], 'one gesture, one note: the alert says « Accès enregistré, mais… », the note « Enregistré » and its « Synchroniser maintenant » are withdrawn, and the cross of the alert brings no note back', what='down one note')
     off = save('offline')
     c.ok(off['saved'], off, 'offline: saved all the same', what='offline saved')
     c.ok(norm(tx(access_file, 'saveOffline', c.lang)) in off['msg'], off, 'the card says it was offline', what='offline said')
-    c.eq([off['n'], off['saved_note']], [1, 0], 'offline: the alert alone, no « Synchroniser maintenant » that would fail', what='offline one note')
+    c.eq([off['n'], off['saved_note'], off['after']], [1, 0, 0], 'offline: the alert alone, no « Synchroniser maintenant » that would fail, and none after its cross', what='offline one note')
     def ro(w):
         return norm(tx(access_file, 'saveReadOnly', c.lang).replace('{w}', tx(access_file, w, c.lang)))
     # the end of the sentence follows the transport, with the words of the help already on the screen (the ergonomist, 10 Dec 2026)
@@ -17868,10 +17873,12 @@ def a479(c):
         c.ok(ro('writeGitlab') in got['msg'] and ro('writeGitlab') in got['notes'], got,
              what + ': GitLab says « (role Developer, api scope) », in the card and in a notification', what=m + ' said')
         c.ok('Contents' not in got['msg'], got, 'and never the word of GitHub', what=m + ' no github word')
+        c.eq([got['n'], got['saved_note'], got['after']], [1, 0, 0], what + ': one gesture, one note: the alert alone, the note « Enregistré » and its « Synchroniser maintenant » are withdrawn (a token that only reads), none comes back after the cross', what=m + ' one note')
     got = save('ghro', 'acme/data', 'ghp_test')
     c.ok(got['saved'] and got['saved_to'] == 'acme/data', got, 'GitHub: the access is saved', what='github saved')
     c.ok(ro('writeGithub') in got['msg'] and ro('writeGithub') in got['notes'], got, 'GitHub, a token that only reads: the sentence ends with « Contents » read and write, in the card and in a notification', what='github said')
     c.ok('Developer' not in got['msg'], got, 'and never the word of GitLab', what='github no gitlab word')
+    c.eq([got['n'], got['saved_note'], got['after']], [1, 0, 0], 'GitHub, a token that only reads: the alert alone, no « Synchroniser maintenant », none after its cross', what='github one note')
     got = save('ok', 'acme/data', 'ghp_test')
     c.ok(got['saved'] and norm(tx(access_file, 'saveReadOnly', c.lang).split('{w}')[0][:30]) not in got['msg'], got, 'GitHub, a token that writes: nothing is added', what='github quiet')
     c.check_errors()

@@ -321,15 +321,12 @@
         ?.checked);
     };
     /** SOG-0879 : après l'enregistrement, la phrase de ce qui ne va pas — « '' » si tout va : le dépôt ne répond pas (hors ligne, ou le refus du serveur, 160 signes), ou le jeton lit sans écrire. */
-    let noAnswer =
-      false; // le dépôt ne répond pas : « Enregistré » et son « Synchroniser maintenant » ne tiennent plus (un geste, une seule note : l'ergonome, 29 déc. 2026)
     const probe = async cfg => {
       let tr;
       try {
         tr = FD.github(cfg);
         await tr.head();
       } catch (err) {
-        noAnswer = true;
         return err?.offline || err?.unreachable ? t(T.saveOffline) : t(T.saveNoAnswer, {
           m: String(err?.message || err).slice(0, 160).replace(/[.\s]+$/,
             '') // le point est dans la phrase, après ce texte tiers
@@ -390,7 +387,6 @@
       await keepDeclared(r, cfg);
       await c.reload();
       // la première synchronisation sur le nouveau dépôt, proposée par le bouton de la notification (jamais une fenêtre bloquante)
-      noAnswer = false;
       c.notify(t(T.saved), 'ok', {
         key: 'access-saved',
         action: {
@@ -401,9 +397,9 @@
       await again();
       // SOG-0879 : l'enregistrement a eu lieu ; le dépôt répond-il, et ce jeton écrit-il ? Un échec est DIT (la carte et une notification), jamais tu
       const gap = await probe(cfg);
-      if (gap && noAnswer) c.dismissNote?.(
+      if (gap) window.SogFrame?.dismissNote?.(
         'access-saved'
-      ); // l'alerte dit déjà « Accès enregistré, mais… » : la note « Enregistré » et sa synchronisation qui échouerait sont retirées, elles ne reviennent pas derrière
+      ); // l'alerte dit déjà « Accès enregistré, mais… » (le dépôt ne répond pas, ou le jeton ne fait que lire) : la note « Enregistré » et son « Synchroniser maintenant » sont retirées, elles ne reviennent pas derrière (un geste, une seule note : l'ergonome, 29 déc. 2026)
       if (gap) c.notify(gap, 'warn');
       if (warn.length || gap) say('access', [...warn, gap].filter(Boolean).join(' '), 'warn');
       return;
