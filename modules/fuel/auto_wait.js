@@ -7,13 +7,15 @@
 //   · l'attente TOMBE : départ, arrivée ou vol changés, Carburant quitté, ou les données en échec (la fin du travail lue par la pastille des travaux, 'sog-job-end') :
 //     la ligne « Sans base, le vol est compté en ligne droite… » reste seule. Rien n'est écrit (ni vol ni appareil), rien n'est rejoué plus tard.
 // Le même geste ATTEND AUSSI LE RAD (l'ergonome, 29 déc. 2026) : un vol IFR au FL195 ou plus touché pendant que la prise du RAD court (rad_need.js,
-// mustWait : seulement une prise qui TOURNE, jamais un lanceur occupé ailleurs) est gardé de même — même ligne, mêmes boutons éteints — dit par
+// mustWait : seulement une prise qui TOURNE, jamais un lanceur occupé ailleurs) est gardé de même — même ligne — dit par
 // TEXTS.radWait, et part à la fin de la prise dite par AeroDB (aerodb.on('rad')), réussie, en échec ou arrêtée par le pilote (sans RAD, la ligne
 // noRad le dit), ou à la borne `ms` que donne rad_need.js : la fin du suivi d'AeroDB, après quoi plus aucun signal ne vient (why: 'rad' ;
-// la base : why: 'base'). Un second toucher pendant l'attente garde le même geste (ni refusé,
-// ni relancé, la borne ne repart pas). Les deux attentes ne s'empilent pas : celle de la base d'abord, celle du RAD à l'arrivée des données (module.js).
+// la base : why: 'base'). Les boutons restent ALLUMÉS (l'ergonome, 29 déc. 2026 : on n'éteint que l'impossible ; sans base le calcul l'est, pendant
+// la prise du RAD il ne l'est pas) : un second toucher, à une seconde au moins du premier (un double-clic n'en est pas un), calcule tout de suite
+// sans le RAD et LÂCHE le geste gardé — à l'arrivée du RAD rien ne se recalcule seul (« Recalculer avec le RAD » sert ensuite) ; la prise continue.
+// Les deux attentes ne s'empilent pas : celle de la base d'abord, celle du RAD à l'arrivée des données (module.js).
 // API : touch(S, geste, tt, why), drop(S, tt), arrived(S, lancer, tt, why), listen(S, tt) → arrêt, paint(S, tt). L'attente vit dans
-// S.autoWait = { kind, key, zone, why } (la page seule).
+// S.autoWait = { kind, key, zone, why, run, at } (la page seule).
 import {
   bandOfFlight,
   needFlightOf
@@ -55,32 +57,29 @@ export function paint(S, tt) {
   for (const x of b.querySelectorAll('[data-do="rauto"], [data-reng] [data-do="rcompute"]')) {
     if (w && x.dataset.do === w.kind) x.setAttribute('aria-describedby', 'fu-autowait');
     else if (x.getAttribute('aria-describedby') === 'fu-autowait') x.removeAttribute('aria-describedby');
-    // le RAD attendu : les boutons éteints comme sans base (no_base.js), leur état d'avant gardé et rendu à la fin de l'attente
-    if (w?.why === 'rad' && !x.hasAttribute('data-waitoff')) {
-      x.setAttribute('data-waitoff', x.getAttribute('aria-disabled') || '');
-      x.setAttribute('aria-disabled', 'true');
-    } else if (w?.why !== 'rad' && x.hasAttribute('data-waitoff')) {
-      const was = x.getAttribute('data-waitoff');
-      x.removeAttribute('data-waitoff');
-      if (x.hasAttribute('data-nboff')) continue; // sans base : no_base.js décide
-      if (was) x.setAttribute('aria-disabled', was);
-      else x.removeAttribute('aria-disabled');
-    }
   }
 }
 
+const AGAIN_MS = 1000; // un toucher à moins d'une seconde du premier est le même (un double-clic), pas un second toucher
+
 /** Le geste touché (`kind` : 'rauto' ou 'rcompute') : gardé et dit. `why` 'base' (sans base) : les données demandées par lui (seulement ce qui
- *  ne court pas déjà) ; 'rad' : rien de demandé, la prise court déjà, `run` le lance au plus tard dans `ms` millisecondes. */
+ *  ne court pas déjà) ; 'rad' : rien de demandé, la prise court déjà, `run` le lance au plus tard dans `ms` millisecondes ; un second toucher
+ *  pendant l'attente du RAD part tout de suite par `run`, sans le RAD, et lâche le geste gardé. */
 export function touch(S, kind, tt, why = 'base', run = null, ms = 0) {
   if (!S?.flight?.route?.dep || !S.flight.route.arr) return;
   const was = S.autoWait;
-  if (why === 'rad' && was?.why === 'rad' && was.key === keyOf(S.flight)) return; // le même geste, déjà gardé : rien ne repart
+  if (why === 'rad' && was?.why === 'rad' && was.key === keyOf(S.flight)) {
+    if (Date.now() - was.at < AGAIN_MS) return; // un double-clic : le même toucher
+    drop(S, tt); // le second toucher : le geste gardé est lâché, rien ne se recalculera seul à l'arrivée du RAD
+    return void run?.(kind);
+  }
   const w = S.autoWait = {
     kind,
     key: keyOf(S.flight),
     zone: why === 'base' ? zoneOf(S) : '',
     why,
-    run
+    run,
+    at: Date.now()
   };
   clearTimeout(was?.timer);
   paint(S, tt);

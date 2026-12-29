@@ -22643,32 +22643,52 @@ _K3325_WAIT = {'fr': 'La route se calculera dès que les restrictions du RAD ser
 _K3325_OFF = "(s => [...document.querySelectorAll(s)].map(e => e.getAttribute('aria-disabled')))"
 
 
-@case('K3325', 'RAD automatique: an IFR flight at FL195 or above touched while the take runs WAITS for the RAD (« Calculer A → B » and « Auto »: nothing goes to the launcher, the Route step says why); the end of the take, said by AeroDB, ends the wait and « Calculer » starts by itself; a VFR flight at FL200 does not wait', 'K',
+@case('K3325', 'RAD automatique: an IFR flight at FL195 or above touched while the take runs WAITS for the RAD, « Calculer A → B » and « Auto » staying ON with the sentence under them; '
+      'the kept gesture goes by itself at the end of the take; a touch within one second of the first (a double click) is the same touch; a later second touch computes AT ONCE without '
+      'the RAD and drops the kept gesture (nothing recomputes by itself when the RAD arrives); first touch « Auto », second « Calculer » as well; a VFR flight at FL200 does not wait', 'K',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
-      rule="the ergonomist (29 Dec 2026): IFR at FL195 or above, the computation waits for the RAD; lower IFR, the RAD is taken in the background and the computation starts at once (K2601); VFR or no level, nothing. The wait line: « La route se calculera dès que les restrictions du RAD seront sur ce poste. » AeroDB's signal rad is a double of the case")
+      rule="the ergonomist (29 Dec 2026): IFR at FL195 or above, the computation waits for the RAD; lower IFR, the RAD is taken in the background and the computation starts at once (K2601); "
+           "VFR or no level, nothing. Only the IMPOSSIBLE is switched off: during the take the compute is possible, the buttons stay on, the sentence « La route se calculera dès que les "
+           "restrictions du RAD seront sur ce poste. » under them; a second touch (one second at least after the first) computes at once with the ordinary line and drops the kept gesture; "
+           "the take goes on. AeroDB's signal rad is a double of the case")
 def k3325(c):
     wait = _K3325_WAIT['fr']
-    for gesture in ('rcompute', 'rauto'):
-        st = _k2600_open(c)                        # FL200, no rule written (not VFR), the take runs
+    shown = f"() => !document.querySelector('{FUEL} [data-autowait]').hidden"
+    # A. the kept gesture: the buttons stay on, nothing goes while the take runs, the end of the take starts it
+    st = _k2600_open(c)                            # FL200, no rule written (not VFR), the take runs
+    c.until("window.__rad.reads >= 1", timeout=5000, what='the state read at the opening')
+    posts = len(st['posts'])
+    c.tap(f'{FUEL} [data-do="rcompute"]')
+    c.until(f"!document.querySelector('{FUEL} [data-autowait]').hidden", timeout=5000, what='the wait line')
+    c.eq(c.js(_K2600_PLAIN + f"('{FUEL} [data-autowait]')"), wait, 'the words of the wait', what='words')
+    c.eq(c.js(_K3325_OFF + f"('{FUEL} [data-do=\"rauto\"], {FUEL} [data-reng] [data-do=\"rcompute\"]')"), [None, None], 'the buttons stay ON during the take (only the impossible is off)', what='on')
+    _k2600_shot(c, f'{FUEL} [data-autowait]', f'K3325_wait_on_{c.width}_fr.png')
+    c.wait(2000)
+    c.eq(len(st['posts']), posts, 'nothing goes to the launcher while the RAD is taken', what='posts')
+    c.js("() => { window.__rad.emit({ state: 'read' }); return true }")
+    c.until(f"document.querySelector('{FUEL} [data-autowait]').hidden", timeout=5000, what='the wait ends with the take')
+    c.wait(2500)
+    c.ok(len(st['posts']) > posts, f"{len(st['posts'])} posts after, {posts} before", 'the kept gesture started by itself at the end of the take')
+    # B. a double click is one touch; a later second touch computes at once and drops the kept gesture
+    for first in ('rcompute', 'rauto'):
+        st = _k2600_open(c)
         c.until("window.__rad.reads >= 1", timeout=5000, what='the state read at the opening')
         posts = len(st['posts'])
-        c.tap(f'{FUEL} [data-do="{gesture}"]')
-        c.until(f"!document.querySelector('{FUEL} [data-autowait]').hidden", timeout=5000, what=f'{gesture}: the wait line')
-        c.eq(c.js(_K2600_PLAIN + f"('{FUEL} [data-autowait]')"), wait, f'{gesture}: the words of the wait', what='words')
-        if gesture == 'rcompute':
-            _k2600_shot(c, f'{FUEL} [data-autowait]', f'K3325_wait_{c.width}_fr.png')
-        c.eq(c.js(_K3325_OFF + f"('{FUEL} [data-do=\"{gesture}\"]')"), ['true'], f'{gesture}: the button is switched off while it waits, as without base', what='off')
-        c.js(f"document.querySelector('{FUEL} [data-do={gesture}]').click()")   # a second touch on the switched-off button: the same gesture, kept (never refused, never sent twice)
-        c.wait(2000)
-        c.eq(len(st['posts']), posts, f'{gesture}: nothing goes to the launcher while the RAD is taken, a second touch included', what='posts')
-        c.eq(c.js(f"() => document.querySelector('{FUEL} [data-autowait]').hidden"), False, f'{gesture}: the second touch keeps the wait and its line', what='kept')
-        c.js("() => { window.__rad.emit({ state: 'read' }); return true }")
-        c.until(f"document.querySelector('{FUEL} [data-autowait]').hidden", timeout=5000, what=f'{gesture}: the wait ends with the take')
-        c.eq(c.js(_K3325_OFF + f"('{FUEL} [data-do=\"{gesture}\"]')"), [None], f'{gesture}: the button is on again', what='on')
+        c.tap(f'{FUEL} [data-do="{first}"]')
+        c.js(f"document.querySelector('{FUEL} [data-reng] [data-do=rcompute]').click()")   # within one second: a double click, the same touch
+        c.until(shown, timeout=5000, what=f'{first}: the wait line')
+        c.wait(1500)
+        c.eq([len(st['posts']), c.js(shown)], [posts, True], f'{first}: a touch within one second is the same touch — still waiting, nothing sent', what='double click')
+        c.js(f"document.querySelector('{FUEL} [data-reng] [data-do=rcompute]').click()")   # a second touch, later: « Calculer » at once
+        c.until(f"document.querySelector('{FUEL} [data-autowait]').hidden", timeout=5000, what=f'{first}: the second touch ends the wait')
         c.wait(2500)
-        if gesture == 'rcompute':                  # « Auto » on the invented pair builds its text without the launcher: the compute is the one that shows the restart
-            c.ok(len(st['posts']) > posts, f"{len(st['posts'])} posts after, {posts} before", f'{gesture}: the gesture started by itself at the end of the take')
-        c.eq(c.js("() => window.__rad.fuel"), [], f'{gesture}: Fuel asked nothing', what='asks')
+        c.ok(len(st['posts']) > posts, f"{len(st['posts'])} posts after, {posts} before", f'{first} then « Calculer »: computed at once, without the RAD')
+        c.ok(c.count(f'{FUEL} [data-routealts] [data-rnorad]') == 1, 'rnorad', f'{first}: the ordinary line of a compute without the RAD')
+        after = len(st['posts'])
+        c.js("() => { window.__rad.emit({ state: 'read' }); return true }")
+        c.wait(3000)
+        c.eq(len(st['posts']), after, f'{first}: the kept gesture was dropped — nothing recomputes by itself when the RAD arrives', what='dropped')
+        c.eq(c.js("() => window.__rad.fuel"), [], f'{first}: Fuel asked nothing', what='asks')
     st = _k2600_open(c, rules='V')                 # a VFR flight at FL200: the RAD is not its business
     posts = len(st['posts'])
     c.tap(f'{FUEL} [data-do="rcompute"]')
@@ -22680,7 +22700,7 @@ def k3325(c):
     c.check_errors()
 
 
-@case('K3326', 'RAD automatique: the wait ALWAYS ends — at FL200 nothing waits unless the take itself runs: switched off, no launcher or an older one (not-needed), a failure, a RAD not published yet (out-of-range), the launcher busy with another job (queued) or a refusal all compute at once with the ordinary line; a take that runs and is never said to end lets the gesture go when the follow of AeroDB ends (one minute after the take was seen running)', 'K',
+@case('K3326', 'RAD automatique: the wait ALWAYS ends — at FL200 nothing waits unless the take itself runs: switched off, no launcher or an older one (not-needed), a failure, a RAD not published yet (out-of-range), the launcher busy with another job (queued) or a refusal all compute at once with the ordinary line; a take stopped by the pilot lets the waiting gesture go at once; a take that runs and is never said to end lets the gesture go when the follow of AeroDB ends (one minute after the take was seen running)', 'K',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
       rule="the relay (29 Dec 2026), the user's « aucun frein au premier calcul auto de la route »: the compute starts at once in all these cases, with the existing « sans contrôle RAD » line; a take that no longer answers has a time limit: AeroDB stops reading radState after 20 reads every 3 s (about one minute), after which no signal comes: the wait ends by itself at that moment")
 def k3326(c):
@@ -22692,6 +22712,15 @@ def k3326(c):
         c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rnorad]')", timeout=8000, what=f"{ans['state']}: computed at once, the ordinary line")
         c.ok(len(st['posts']) > posts, f"{len(st['posts'])} posts after, {posts} before", f"{ans['state']}: the compute went at once")
         c.eq(c.js(f"() => document.querySelector('{FUEL} [data-autowait]').hidden"), True, f"{ans['state']}: no wait line", what=ans['state'])
+    st = _k2600_open(c)                            # the pilot touches « Arrêter » on the take: AeroDB ends it failed and says rad (K3061, scene 23)
+    c.until("window.__rad.reads >= 1", timeout=5000, what='the state read')
+    posts = len(st['posts'])
+    c.tap(f'{FUEL} [data-do="rcompute"]')
+    c.until(f"!document.querySelector('{FUEL} [data-autowait]').hidden", timeout=5000, what='stopped: the wait line first')
+    c.js("() => { window.__rad.emit({ state: 'failed' }); return true }")
+    c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rnorad]')", timeout=8000, what='stopped: computed at once without the RAD, the ordinary line')
+    c.ok(len(st['posts']) > posts, f"{len(st['posts'])} posts after, {posts} before", 'stopped by the pilot: the compute went without the RAD')
+    c.eq(c.js("() => window.__rad.fuel"), [], 'stopped: Fuel asks nothing again', what='asks')
     st = _k2600_open(c)                            # the take runs and nothing ever says its end
     c.until("window.__rad.reads >= 1", timeout=5000, what='the state read')
     posts = len(st['posts'])
@@ -22706,7 +22735,7 @@ def k3326(c):
 
 
 @case('K3327', 'RAD automatique and an empty base: the two waits never stack — « Auto » touched at FL195 while the country is missing says the sentence of the data; the data arrive '
-      'while the take runs: the sentence of the RAD takes its place (one line), nothing computed; the take ends: the airway route is computed WITHOUT a second touch', 'F',
+      'while the take runs: the sentence of the RAD takes its place (one line) and « Auto » is on again, nothing computed; the take ends: the airway route is computed WITHOUT a second touch', 'F',
       tags=('fuel', 'aerodb'), designs=('standard',), night=False, screens=False, langs4=False,
       rule="the ergonomist (29 Dec 2026): if the two waits add up (the data of a country AND the RAD), ONE sentence at a time: the data of the country first, the RAD next; never two "
            "lines of waiting stacked; at the arrival of the RAD the awaited compute goes by itself (the gesture kept, as on an empty base). The bench of K3308, the RAD double of K2600")
@@ -22728,6 +22757,7 @@ def k3327(c):
     c.until(f"/restrictions du RAD/.test(document.querySelector('{FUEL} [data-autowait]')?.textContent || '')", timeout=10000, what='the sentence of the RAD takes its place')
     lines = c.js(f"() => [...document.querySelectorAll('{FUEL} [data-autowait]')].filter(e => !e.hidden).map(e => e.textContent)")
     c.eq(lines, [_K3325_WAIT['fr']], 'ONE line: the sentence of the RAD, the data one gone', what=str(lines))
+    c.eq(c.js(_K3325_OFF + f"('{FUEL} [data-do=\"rauto\"]')"), [None], '« Auto » on again: off for the empty base only, on while the RAD is taken', what='on')
     c.wait(1500)
     c.eq(c.js(f"() => document.querySelector('{FUEL} [data-k=\"rtext\"]')?.value"), 'LFXC LFXD', 'nothing computed while the RAD is taken', what='route text')
     c.js("() => { window.__rad.emit({ state: 'read' }); return true }")

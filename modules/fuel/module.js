@@ -2658,7 +2658,7 @@ function onPlanClick(e) {
   // un vol IFR au FL195 ou plus touché pendant que la prise du RAD court : le geste attend le RAD (l'ergonome, 29 déc. 2026 ; rad_need.js, auto_wait.js)
   const rw = e.target.closest('[data-do="rauto"], [data-do="rcompute"]:not([data-radredo])');
   if (rw && (RD.mustWait(S) || S.autoWait?.why === 'rad')) return WAIT.touch(S, rw.dataset.do, tt, 'rad', runNow, RD.left(
-    S)); // un second toucher : le même geste, gardé
+    S)); // un second toucher (une seconde après au moins) : tout de suite, sans le RAD
   if (e.target.closest('[data-do="rauto"]')) return autoAirways();
   if (e.target.closest('[data-do="rmanual"]')) {
     S.rmanualOpen = true;
