@@ -26309,6 +26309,201 @@ def k3075(c):
     c.check_errors()
 
 
+def _nav_patch(c, module, decl):
+    """A module of the example set, with one line more at its mount (the way A264 does it): what the frame asks of it is declared by the case (`decl` is run at the top of mount(el, ctx))."""
+    src = (ROOT / 'modules' / module / 'module.js').read_text(encoding='utf-8')
+    head = 'export async function mount(el, ctx) {'
+    assert src.count(head) == 1, module
+    patched = src.replace(head, head + '\n  ' + decl)
+    c.context.route(re.compile(rf'/modules/{module}/module\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=patched))
+
+
+@case('K3340', 'The question before leaving, with a KEPT page and with a pane (frame/app.js unsavedEntry, askLeave, closePane): a page kept alive (keepdemo) that has unsaved changes is left WITHOUT a question — it is suspended, nothing is lost — and still arms the warning of the browser at the closing of the tab; a pane that is NOT kept (hello) with unsaved changes asks the frame\'s question when the page changes, staying keeps the page and the very same pane, leaving unmounts the pane and its declaration falls (a kept page does not hold the question)', 'K',
+      designs=('standard',), screens=False, phone=False, night=False, tags=('frame',),
+      rule="The ergonomist (29 Dec 2026, the six holes before the classes of app.js): no case mixed ctx.unsaved, a page kept alive and an open pane. The rules are the ones the code writes down: « une page GARDÉE (suspendue, en mémoire) ne perd rien en quittant : la question de sortie ne la concerne pas (la fermeture de l'onglet, elle, la concerne) » (unsavedEntry, SOG-0874); a pane has its own key (`id#pane`); a pane closed with the page and not kept is unmounted and its declaration falls (closePane)")
+def k3340(c):
+    c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")  # the example module (modules/keepdemo)
+    _nav_patch(c, 'keepdemo', "window.__dk = false; window.__dkMounts = (window.__dkMounts || 0) + 1; ctx.unsaved?.(() => window.__dk);")
+    _nav_patch(c, 'hello', "window.__dh = false; window.__dhMounts = (window.__dhMounts || 0) + 1; ctx.unsaved?.(() => window.__dh);")
+    bye = "new Event('beforeunload', { cancelable: true })"
+    c.open('keepdemo', flight=True, airfields=True, aero=True)
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=keepdemo] [data-note]') && window.__dkMounts === 1", timeout=30000, what='the kept example page shown')
+    c.js("() => { window.__sec = document.querySelector('section[data-module=keepdemo]'); window.__dk = true }")
+    # 1. a kept page with unsaved changes is left without a question: it is suspended, not unmounted
+    c.js("() => document.querySelector('#fMenu a[data-id=fuel]').click()")
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=fuel]') && !window.__sec.isConnected", timeout=30000, what='the other page shown, the kept page out of the view')
+    c.eq([c.count('.f-modal'), c.js("() => window.__sec.dataset.kept"), c.js("() => window.__dkMounts")], [0, 'suspended', 1], 'a kept page with unsaved changes is left WITHOUT a question: suspended, not unmounted, mounted once', what='kept left')
+    # ... but the tab cannot be closed silently: its declaration still counts for the browser
+    c.eq(c.js("() => [window.SogFrame.unsaved(), (() => { const e = " + bye + "; window.dispatchEvent(e); return e.defaultPrevented })()]"), [True, True], 'the kept page still says it has unsaved changes: the browser warns when the tab closes', what='kept armed')
+    # 2. a pane that is not kept, with unsaved changes: the page changes, the frame asks
+    c.js("() => { location.hash = '#fuel?with=hello' }")
+    c.until("!!document.querySelector('.f-pane [data-module=hello]') && window.__dhMounts === 1", timeout=30000, what='the hello pane beside Carburant')
+    c.js("() => { window.__pane = document.querySelector('.f-pane'); window.__dh = true; window.__dk = false }")
+    c.js("() => { location.hash = '#keepdemo' }")
+    c.until("!!document.querySelector('.f-modal [data-no]')", timeout=20000, what='the frame asks: the pane has unsaved changes')
+    c.tap('.f-modal [data-no]')
+    c.until("!document.querySelector('.f-modal')", timeout=10000, what='the question is closed')
+    c.eq(c.js("() => [location.hash, document.querySelector('.f-pane') === window.__pane, window.__dhMounts, window.__dh, !!document.querySelector('#fView > section.f-module[data-module=fuel]'), window.__sec.dataset.kept]"),
+         ['#fuel?with=hello', True, 1, True, True, 'suspended'], 'staying: the address is back, the very same pane (not mounted again), its changes intact, Carburant still there, the kept page still suspended', what='stay')
+    # 3. leaving: the pane goes, its declaration falls with it, the kept page comes back as it was
+    c.js("() => { location.hash = '#keepdemo' }")
+    c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=20000, what='asked again')
+    c.tap('.f-modal [data-ok]')
+    c.until("!document.querySelector('.f-pane') && window.__sec.isConnected", timeout=30000, what='the pane is gone, the kept page is back')
+    c.eq(c.js("() => [location.hash, window.__sec.dataset.kept, window.__dkMounts, window.SogFrame.unsaved()]"), ['#keepdemo', 'resumed', 1, False], 'leaving: the kept page is resumed (same page, mounted once), and no declaration is left (the pane\'s fell with it; the kept page says it is saved)', what='left')
+    c.check_errors()
+
+
+@case('K3341', 'The LAST address wins, with a real newer navigation (frame/app.js route, navSeq): the file of a page that was never visited is held, the pilot goes elsewhere before it answers, and when the held file is released late the page never mounts — no second screen, no wait line, no card, the address and the menu are the newer ones', 'K',
+      designs=('standard',), screens=False, phone=True, night=False, tags=('frame', 'nav'),
+      rule="The ergonomist (29 Dec 2026, the six holes before the classes of app.js): « le dernier changement d'adresse gagne » — every `await` that comes back from an import compares its token with navSeq (route, the frame screens). A490 covers the bound (the timeout bumps navSeq); nothing held a page, went to ANOTHER page and released the first: the late import must not mount, write or draw")
+def k3341(c):
+    held = []
+    c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")  # the example module (modules/hello)
+    src = (ROOT / 'modules' / 'atmosphere' / 'module.js').read_text(encoding='utf-8')
+    head = 'export async function mount(el, ctx) {'
+    assert src.count(head) == 1
+    patched = src.replace(head, head + "\n  window.__atm = (window.__atm || 0) + 1;")
+    # the file of the page never visited answers neither yes nor no: held until the case lets it go (the bound of the wait is far, 12 s: the pilot leaves first)
+    c.context.route(re.compile(r'/modules/atmosphere/module\.js'), lambda r: held.append(r))
+    c.open('fuel', flight=True, airfields=True, aero=True)
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=fuel]')", timeout=30000, what='Carburant shown')
+    c.js("() => { location.hash = '#atmosphere' }")
+    c.until("() => !!document.querySelector('#fView [data-wait-line]') || !document.querySelector('#fView > section.f-module[data-module=fuel]')", timeout=10000, what='the wait for the held page')
+    for _ in range(40):
+        if held:
+            break
+        c.wait(250)
+    c.eq([len(held), c.js("() => location.hash"), c.js("() => [...document.querySelectorAll('#fView [data-module]')].map(e => e.dataset.module)")], [1, '#atmosphere', []], 'the file of the page was asked once and is held: no page of it is mounted', what='held')
+    # the pilot goes elsewhere before it answers
+    c.js("() => { location.hash = '#hello' }")
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=hello]')", timeout=30000, what='the newer page shown')
+    # the held file answers late
+    for r in held:
+        r.fulfill(status=200, content_type='text/javascript', body=patched)
+    c.wait(3000)
+    c.eq(c.js("() => [location.hash, [...document.querySelectorAll('#fView [data-module]')].map(e => e.dataset.module), window.__atm || 0, document.querySelectorAll('#fView [data-wait-line], #fView .f-wait, #fView [data-loadfail]').length, document.querySelector('#fMenu a[aria-current=page], #fMenu a.active, #fMenu a[aria-current]')?.dataset.id || '']"),
+         ['#hello', ['hello'], 0, 0, 'hello'], 'the late file never mounts its page: the newer page alone, the page of the held file was not mounted (not even its mount() ran), no wait, no card, the menu marks the newer page', what='late')
+    c.check_errors()
+
+
+@case('K3342', 'The pages kept in memory are BOUNDED (frame/app.js KEPT, KEEP_MAX: 3, and 2 on a phone; a pane kept counts as one): when one more is kept the one left LONGEST AGO is unmounted for good — it comes back mounted afresh, its declaration of unsaved changes is released — while the others come back as they were; a change of the settings (the level) throws every kept page away at the next move', 'K',
+      designs=('standard',), screens=False, phone=True, night=False, tags=('frame', 'nav'),
+      rule="The ergonomist (29 Dec 2026, the six holes before the classes of app.js): « Au plus KEEP_MAX pages gardées (la plus anciennement quittée est démontée pour de bon) ; un changement de réglages (mountSig : identité, langue, niveau, compagnie…) ou une nouvelle version les démonte toutes » (the comment of the code); no case kept more than two pages")
+def k3342(c):
+    c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")  # the example modules (keepdemo, keepmap, hello)
+    wide = c.width >= 980
+    # the first mount of keepdemo (the page) declares its unsaved changes through __dk, the next one (the pane) through __dp
+    _nav_patch(c, 'keepdemo', "const n = window.__dkMounts = (window.__dkMounts || 0) + 1; window.__dk ??= false; window.__dp ??= false; ctx.unsaved?.(() => n === 1 ? window.__dk : window.__dp);")
+    c.open('keepdemo', flight=True, airfields=True, aero=True)
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=keepdemo] [data-note]') && window.__dkMounts === 1", timeout=30000, what='the kept example page shown')
+    c.js("() => { window.__A = document.querySelector('section[data-module=keepdemo]'); window.__dk = true }")
+
+    def go(h, ready):
+        c.js(f"() => {{ location.hash = '{h}' }}")
+        c.until(ready, timeout=30000, what=f'{h} shown')
+    go('#keepmap', "!!document.querySelector('#fView > section.f-module[data-module=keepmap]')")
+    c.js("() => { window.__B = document.querySelector('section[data-module=keepmap]'); window.__B.dataset.clicks = '5' }")
+    go('#fuel', "!!document.querySelector('#fView > section.f-module[data-module=fuel]')")
+    # the pages left so far: keepdemo, keepmap — all still kept (two is under both bounds)
+    c.eq(c.js("() => [window.__A.dataset.kept, window.__B.dataset.kept, window.SogFrame.unsaved()]"), ['suspended', 'suspended', True], 'two pages kept: both suspended, the unsaved changes of the first still count', what='two kept')
+    if wide:
+        # with the pane of the page kept too (the pane of keepdemo beside Carburant, then Carburant left) there are four: the oldest goes
+        go('#fuel?with=keepdemo', "!!document.querySelector('.f-pane [data-module=keepdemo]') && window.__dkMounts === 2")
+        c.js("() => { window.__P = document.querySelector('.f-pane') }")
+        c.eq(c.js("() => [window.__A.dataset.kept, window.__B.dataset.kept, window.SogFrame.unsaved()]"), ['suspended', 'suspended', True], 'the pane is a mount of its own: the kept pages are still two', what='pane mounted')
+        go('#hello', "!!document.querySelector('#fView > section.f-module[data-module=hello]') && !document.querySelector('.f-pane')")
+    else:
+        go('#hello', "!!document.querySelector('#fView > section.f-module[data-module=hello]')")
+    # Carburant (and the pane) were kept: three pages on a phone, four with the pane — the one left longest ago, keepdemo, is gone for good, its declaration with it
+    c.eq(c.js("() => [window.__B.dataset.kept, window.SogFrame.unsaved()]"), ['suspended', False], 'the bound is reached: the other kept pages are intact, and the unsaved changes of the one thrown away no longer count', what='evicted')
+    # a page that was not the oldest comes back as it was (straight from a page that is not kept: nothing more is suspended, nothing more thrown away)
+    go('#keepmap', "!!document.querySelector('#fView > section.f-module[data-module=keepmap]')")
+    c.eq(c.js("() => [document.querySelector('section[data-module=keepmap]') === window.__B, window.__B.dataset.kept, window.__B.dataset.clicks]"), [True, 'resumed', '5'], 'a page that was NOT the oldest comes back as it was: the same page, resumed, what was on it intact', what='kept intact')
+    go('#keepdemo', "!!document.querySelector('#fView > section.f-module[data-module=keepdemo] [data-note]')")
+    c.eq(c.js("() => [document.querySelector('section[data-module=keepdemo]') === window.__A, window.__dkMounts, window.__A.dataset.kept || '']"), [False, 3 if wide else 2, 'suspended'], 'the page thrown away comes back MOUNTED AFRESH (another page, one more mount); the old one stays out of the view', what='mounted afresh')
+    # a change of the settings throws the kept pages away: the level (device/level.json) changes, the next move mounts afresh
+    c.js("() => FrameData.adapter({ id: 'frame', writes: ['device/'] }).put('device/level.json', { level: 3 })")
+    c.wait(1500)
+    go('#keepmap', "!!document.querySelector('#fView > section.f-module[data-module=keepmap]')")
+    c.eq(c.js("() => [document.querySelector('section[data-module=keepmap]') === window.__B, document.querySelector('section[data-module=keepmap]').dataset.clicks]"), [False, '0'], 'the settings changed: the page kept with the former ones was thrown away, the page is mounted afresh (not resumed)', what='settings drop')
+    c.check_errors()
+
+
+_LAYOUT_JS = """() => new Promise(res => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => { const t = r.result.transaction(['docs', 'pending']), a = t.objectStore('docs').get('device/layout.json'), q = t.objectStore('pending').get('device/layout.json'); q.onsuccess = () => res((q.result || a.result)?.text || '') } })"""
+
+
+@case('K3343', 'The side pane survives a reload and follows the width (frame/app.js layout, paneWanted, onWidth, togglePane; device/layout.json): the module that proposes a pane opens it by itself on a wide screen; closed by the pilot it stays closed after a reload (the choice is written on the device); a pane chosen is reopened at the reload; a screen that becomes narrow unmounts the pane WITHOUT writing the choice, and wide again brings it back', 'K',
+      designs=('standard',), screens=False, phone=False, night=False, tags=('frame', 'nav'),
+      rule="The ergonomist (29 Dec 2026, the six holes before the classes of app.js): « Volet ouvert par module : device/layout.json ({ panes: { fuel: 'maps' } }) » and « écran devenu étroit : volet démonté (son état reste gardé) ; redevenu large : rouvert s'il l'était » (the comments of the code); no case read or wrote device/layout.json")
+def k3343(c):
+    c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")  # the example module (keepdemo) as a pane
+    pane = "() => [...document.querySelectorAll('.f-pane [data-module]')].map(e => e.dataset.module)"
+    layout = lambda: json.loads(c.js(_LAYOUT_JS) or '{}').get('panes')
+
+    def reload():
+        c.js("() => { sessionStorage.removeItem('sog-frame-nav'); location.reload() }")
+        c.until("!!document.querySelector('#fView > section.f-module[data-module=fuel]')", timeout=40000, what='Carburant after the reload')
+        c.wait(2500)   # a pane wanted is opened after its page: let it come (or not)
+    # 1. nothing chosen yet: Carburant proposes its pane and a wide screen opens it by itself
+    c.open('fuel', flight=True, airfields=True, aero=True)
+    c.until("() => document.querySelectorAll('.f-pane').length === 1", timeout=40000, what='the pane proposed by Carburant opened by itself on a wide screen')
+    first = c.js(pane)
+    c.eq([len(first), c.js("() => document.getElementById('fPane')?.getAttribute('aria-pressed')"), layout()], [1, 'true', None], 'a wide screen: the proposed pane opens by itself, its button is pressed, nothing is written yet (nothing was chosen)', what='auto open')
+    # 2. the pilot closes it: the choice « closed » is written and survives a reload
+    c.js("() => document.querySelector('.f-pane-close').click()")
+    c.until("() => !document.querySelector('.f-pane')", timeout=10000, what='the pane closed')
+    c.wait(800)
+    c.eq(layout(), {'fuel': ''}, 'closed by the pilot: device/layout.json says « fuel: closed »', what='closed written')
+    reload()
+    c.eq([c.js(pane), c.js("() => document.getElementById('fPane')?.getAttribute('aria-pressed')")], [[], 'false'], 'after a reload the pane the pilot closed stays closed (the proposal of the module does not come back)', what='closed survives')
+    # 3. a pane chosen is written for its module and reopened at the reload
+    c.js("() => FrameData.adapter({ id: 'frame', writes: ['device/'] }).put('device/layout.json', { panes: { fuel: 'keepdemo' }, updated_at: new Date().toISOString() })")
+    c.wait(800)
+    reload()
+    c.until("() => document.querySelectorAll('.f-pane [data-module=keepdemo]').length === 1", timeout=30000, what='the pane chosen is reopened at the reload')
+    before = c.js(_LAYOUT_JS)
+    # 4. a narrow screen unmounts the pane, without writing the choice; wide again brings it back
+    c.page.set_viewport_size({'width': 700, 'height': 900})
+    c.until("() => !document.querySelector('.f-pane')", timeout=15000, what='the pane unmounted on a narrow screen')
+    c.eq([c.js(_LAYOUT_JS) == before, layout()], [True, {'fuel': 'keepdemo'}], 'a narrow screen writes nothing: the choice of the pilot is kept as it was', what='narrow writes nothing')
+    c.page.set_viewport_size({'width': c.width, 'height': 900})
+    c.until("() => document.querySelectorAll('.f-pane [data-module=keepdemo]').length === 1", timeout=30000, what='the pane is back when the screen is wide again')
+    c.check_errors()
+
+
+@case('K3344', 'The menu (the left bar, the tabs of a phone) stays USABLE under the card of a module that cannot be loaded (frame/app.js loadFailed, failedModules, metaFailed): whether the file of the module or its meta.js failed, the entries are still there, one of them leaves the card and shows its page, the card is gone and the address is the one of the entry', 'K',
+      designs=('standard',), screens=False, phone=True, night=False, tags=('frame', 'nav'),
+      rule="The ergonomist (29 Dec 2026, the six holes before the classes of app.js): the cards of a failed load are covered (A158, A399, A414, A488, A490), but every case goes on by `location.hash`; nothing taps the menu while the card is shown — « the screen says why and the menu still works » is the promise of the card")
+def k3344(c):
+    c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")   # the example module (hello): the lightest one to fail
+    c.context.route(re.compile(r'/modules/hello/module\.js'), lambda r: r.abort('failed') if r.request.service_worker is None else r.continue_())
+    # an entry of the menu (the left bar) or of the tabs (a phone) that is not the failed page and not the current one
+    entry = "() => { const a = [...document.querySelectorAll(%s)].find(a => a.getAttribute('href') !== '#hello' && a.getAttribute('aria-current') !== 'page' && /^#[a-z]/.test(a.getAttribute('href') || '')); return a ? a.getAttribute('href') : '' }" % ("'#fTabs a'" if c.phone else "'#fMenu a'")
+    tap = "() => { const h = %s; const a = [...document.querySelectorAll(%s)].find(a => a.getAttribute('href') === h); a.click(); return h }" % ('%s', "'#fTabs a'" if c.phone else "'#fMenu a'")
+
+    def leave_card(what):
+        c.until("!!document.querySelector('#fView [data-loadfail]')", timeout=40000, what=f'{what}: the card of the module that cannot be loaded')
+        href = c.js(entry)
+        c.ok(bool(href), href, f'{what}: the menu still has an entry to go to', what=f'{what} menu entries')
+        c.js(tap % json.dumps(href))
+        c.until("() => !document.querySelector('#fView [data-loadfail]') && !!document.querySelector('#fView section[data-module]')", timeout=40000, what=f'{what}: the entry shows its page, the card is gone')
+        c.eq([c.js("() => location.hash.split('?')[0]"), c.js("() => document.querySelectorAll('#fView [data-loadfail]').length"), c.js("() => document.querySelector('#fView section[data-module]').dataset.module")], [href.split('?')[0], 0, href.split('?')[0].lstrip('#')], f'{what}: the address and the page are the ones of the entry, the card is gone', what=f'{what} left')
+    # 1. the file of the module fails (twice: the replay too)
+    c.open('fuel', flight=True, airfields=True, aero=True)
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=fuel]')", timeout=30000, what='Carburant shown')
+    c.js("() => { location.hash = '#hello' }")
+    leave_card('module.js fails')
+    # 2. its meta.js fails at the start of the page too (the frame knows it): the reload note, and the menu is still there
+    c.context.route(re.compile(r'/modules/hello/meta\.js'), lambda r: r.abort('failed') if r.request.service_worker is None else r.continue_())
+    c.js("() => { location.hash = '#hello' }")
+    c.until("!!document.querySelector('#fView [data-loadfail]')", timeout=40000, what='the card again')
+    c.js("() => { sessionStorage.removeItem('sog-frame-nav'); location.reload() }")
+    leave_card('meta.js fails at the start')
+    c.errors[:] = [e for e in c.errors if 'hello' not in e and 'Failed to fetch' not in e]   # the files held back and let fail: the browser logs the failed requests
+    c.check_errors()
+
+
 @case('K3078', 'The offer of the whole data of a country (frame/lib/need_offer.js, frame/lib/need_memory.js): the list is the flights SERVED by the watch (a flight per key departure-arrival-day, twenty at most, the oldest goes out), kept on the device with the refusals and nothing else; a list that changes asks `reference.offer`; ONE note per country and per session with the sentence of AeroDB (the real one) and the button « Télécharger » (read at its source); the cross is a REFUSAL kept for that country; the button takes the country with `take([icao])` and says it; no sentence, a bad answer or a throw: no note; the cross of a floating note calls `onCross`, the button and the fade do not', 'K',
       designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'data'),
       rule="The ergonomist (29 Dec 2026): « le cadre tient la liste lui-même : chaque fois que la veille sert un vol (sa clé : départ, arrivée, date), elle l'ajoute à device/need_offer.json — un vol par clé, vingt entrées au plus, la plus ancienne sort ; le refus par pays s'y retient aussi ; que des codes de terrain et des dates ; un seul écrivain ». The sentence is the one of AeroDB (aerodb.offerText, frame/aerodb/offer_text.js), not a copy. No real network: AeroDB is a stub for the decision, the country is invented (xa).")
