@@ -9,6 +9,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- **Fuel, step Departure: « Démarrage impossible : … » ends with a link to the step to complete**, in the words of the step bar (« 1 Vol », « 2 Route ») (K2791).
+- **Fuel, level decision: an axis never repeats a value** — a mark per whole minute at least on the time axis, per kilo on the fuel axis (K2933).
 - Map, the weather cut of a flight without a cruise level (or without two points): the sentence that says why now offers « Ouvrir Carburant », where the level is chosen, like the profile; still no « Réessayer » (case K3332).
 - Map, the card of an aerodrome: as soon as one runway carries entries read on the VAC, the circuit is one line per runway (all of them) under « Tour de piste (lecture en cours, à vérifier sur la VAC) », the hand said once (« 23 main droite : avion à moteur 1100 ft (1000) · ULM 800 ft (700) »), one line per hand on a runway with two; without any entry, the single line is unchanged; a reporting point read on the helicopter chart alone says « (hélicoptères) » after its name.
 - Manuals, the Map (four languages): a circuit height read greater than the altitude read shows no number (the pair is kept as doubtful, nothing corrected), and a track interrupted under a reporting-point triangle or a pictogram is drawn in one piece when both ends fall inside the symbol and it comes out in the same direction (a sharp bend or a crossing stays cut); the fifteen remaining documentation debt lines of the Codex lot of 29 Dec 2026 are settled, ten of them without text on the word of AeroDB (covered by frame/aerodb/SPEC.md and docs/technique).

@@ -23766,3 +23766,55 @@ def k2931(c):
             what='the settings of the pilot reach Fuel once the trigram is set (red before: read at the mount only)')
     c.eq(c.js(val, 'reserveMin'), '45', 'the reserve too', what='reserve')
     c.check_errors()
+
+
+@case('K2791', 'Fuel, step Departure: « Démarrage impossible : … » ends with a link to the step to complete, in the words of the step button — « 1 Vol » for a missing '
+      'arrival, « 2 Route » for a route of one point —; touching it shows that step', 'K', tags=('fuel',), designs=('standard',), langs4=False,
+      rule='the ergonomist (e2, 23 Dec 2026): a reason that blocks has its path; the words are those of the step bar (TX.stepNames, its number first); invented LFXC → LFXD')
+def k2791(c):
+    fu_clock(c)
+    for arr, pts, step, word in (('', [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}], 0, '1 Vol'),
+                                 ('LFXD', [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}], 1, '2 Route')):
+        docs = k8_docs()
+        for d in docs:
+            if d[0].endswith('current_flight.json'):
+                d[1]['route'] = {'text': 'LFXC', 'dep': 'LFXC', 'arr': arr, 'points': pts, 'manual': True}
+        c.open('fuel', docs=docs, airfields=True, aero_extra={'aerodromes': _K8_ADS})
+        c.wait(1500)
+        off, note, title = k8_start(c)
+        c.ok(off and note.startswith('Démarrage impossible'), [off, note], 'off, with its reason')
+        link = c.js("() => { const l = [...document.querySelectorAll('[data-module=fuel] [data-startnote] [data-step]')].at(-1); return l ? [l.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), l.dataset.step] : null }")
+        c.eq(link, [word, str(step)], f'the sentence ends with « {word} », the link to the step to complete (red before: none)', what='link')
+        if c.width == 390 and step == 1:
+            c.js("() => document.querySelector('[data-module=fuel] [data-startnote]').scrollIntoView({ block: 'center' })")
+            c.wait(300)
+            c.shot(f'K2791_{c.design}_{c.width}_{c.lang}_lien.png')
+        c.page.click('[data-module=fuel] [data-startnote] [data-step]')
+        c.until(f"() => {{ const s = document.querySelector('[data-module=fuel] section.fu-step[data-s=\"{step}\"]'); return !!s && !s.hidden && window.__t.shown(s) }}",
+                timeout=5000, what=f'the step {word} is shown')
+    c.check_errors()
+
+
+@case('K2933', 'Fuel, the level decision: an axis never repeats a value — the times of the right axis are all different (a mark per whole minute at least, on a short hop), the fuels of '
+      'the left axis too', 'K', tags=('fuel',), designs=('standard',), langs4=False,
+      rule='the ergonomist (23 Dec 2026): the right axis said « 0:14 » twice and « 0:13 » twice on a short trip; an axis does not repeat a value (fewer marks, '
+           'or the seconds); invented LFXC → XXFN (40 NM), sheet XT01')
+def k2933(c):
+    fu_clock(c)
+    # a short hop: LFXC → XXFN (invented, 40 NM): the times of every level lie within two minutes (red before: « 0:09 » and « 0:10 » twice)
+    docs = k8_docs(6000, [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'XXFN', 'lat': 47.03, 'lon': -0.40}])
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['route'].update(text='LFXC XXFN', arr='XXFN', distanceNm=40, trackDeg=20, manual=True)
+    c.open('fuel', docs=docs, airfields=True, aero_extra={'aerodromes': _K8_ADS + [{'icao': 'XXFN', 'name': 'XXFN TEST', 'lat': 47.03, 'lon': -0.40, 'elev': 120}]})
+    wait_quote(c)
+    to_step(c, 3)
+    c.until("() => !!document.querySelector('[data-module=fuel] [data-dec] [data-pick]')", timeout=15000, what='the level decision drawn')
+    axes = c.js("() => ['fu-time', 'fu-fuel'].map(k => [...document.querySelectorAll(`[data-module=fuel] [data-dec] text.${k}:not(.fu-unit)`)].map(t => t.textContent.trim()))")
+    for name, vals in zip(('time', 'fuel'), axes):
+        c.ok(len(vals) >= 2 and len(set(vals)) == len(vals), vals, f'the {name} axis has at least two marks, none repeated (red before: « 0:09 » and « 0:10 » twice)')
+    if c.width == 390:
+        c.js("document.querySelector('[data-module=fuel] [data-block=decision]').scrollIntoView({block: 'center'})")
+        c.wait(300)
+        c.shot(f'K2933_{c.design}_{c.width}_{c.lang}_axe.png')
+    c.check_errors()

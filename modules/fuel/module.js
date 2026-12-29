@@ -1568,9 +1568,10 @@ const svgSize = box => {
 const ceilEstimated = C => !(+C.sheet?.cruise?.ceilingFt > 0) || String(C.sheet?.id || '').startsWith('TYPE_') || C.source?.kind ===
   'estimate';
 /** Graduations « rondes » de 0 à max (cinq environ). */
-function ticks(min, max, n = 5) {
+function ticks(min, max, n = 5, least = 0) {
   const span = Math.max(1e-9, max - min),
-    raw = span / n,
+    raw = Math.max(span / n,
+      least), // K2933 : `least`, le plus petit pas que l'axe sait écrire (une minute, un kilo) : jamais deux marques au même texte
     p = 10 ** Math.floor(Math.log10(raw)),
     step = [1, 2, 2.5, 5, 10].map(k => k * p).find(s => s >= raw),
     out = [];
@@ -1617,8 +1618,8 @@ function decisionSvg(C, box) {
     return d;
   };
   const xt = ticks(0, D.xmax, W < 420 ? 6 : 10).filter(v => v > 0),
-    ft = ticks(fMin, fMax, 4),
-    tm = ticks(tMin, tMax, 4),
+    ft = ticks(fMin, fMax, 4, fMax >= 10000 ? 1000 : 1),
+    tm = ticks(tMin, tMax, 4, 1),
     gap = D.gap ? `<rect x="${x(D.gap.from)}" y="${pt}" width="${Math.max(0, x(Math.min(ceil, D.xmax)) - x(D.gap.from))}" height="${H - pt - pb}" class="fu-gap"/>` : '',
     // K2859 : de la limite de montée calculée au plafond déclaré, la bande ; le trait rouge porte son nom (les mots de ceiling.js)
     band = named && lim.calc === ceil && lim.declared > ceil ? `<rect x="${x(ceil)}" y="${pt}" width="${Math.max(0, x(Math.min(lim.declared, D.xmax)) - x(ceil))}" height="${H - pt - pb}" class="fu-gap" data-band="calc"/><text x="${x(ceil) - 3}" y="${pt - 20}" text-anchor="end" class="fu-floor" data-ceilname>${esc(named)}</text>` : '',
@@ -1903,6 +1904,7 @@ ${AWX.CSS}
 @media (max-width:599px){[data-module="fuel"] .fu-mpane{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-height:70vh}} /* téléphone : le volet en bas de l'écran */
 [data-module="fuel"] .fu-linkbtn{min-height:var(--sog-touch,44px);padding:0 4px;border:0;border-radius:0;background:none;box-shadow:none;text-shadow:none;color:var(--sog-link);text-decoration:underline;font:inherit;cursor:pointer}
 [data-module="fuel"] .fu-linkbtn:is(:hover,:focus,:active,:disabled){background:none;box-shadow:none;border:0}
+[data-module="fuel"] [data-startnote] .fu-linkbtn{margin-block:-10px} /* K2791 : le lien qui finit la raison garde sa cible de 44 px sans écarter les lignes */
 [data-module="fuel"] .fu-linkbtn[data-overceil]{color:var(--sog-warn);text-align:start} /* K2932 : la barre garde l'encre de sa cause, soulignée : un toucher mène au champ Niveau */
 [data-module="fuel"] .fu-pt{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
 [data-module="fuel"] .fu-ptid{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
@@ -7368,6 +7370,9 @@ function renderSummary(C) {
   const sn = S.body.querySelector('[data-startnote]');
   // ce que la relecture au départ a changé ; pendant le départ, « Démarrage… » reste dit (SOG-0088)
   if (sn) sn.textContent = S.starting ? S.startNote || '' : why || (f.started?.at && startNote?.at === f.started.at ? startNote.text : '');
+  // K2791 (e2) : la raison finit par le chemin — l'étape à compléter, dans les mots de son bouton de la barre (« 1 Vol », « 2 Route »)
+  const go = sn && !S.starting && why ? EC.startBlock(r) === 'short' ? 1 : 0 : -1;
+  if (go >= 0) sn.insertAdjacentHTML('beforeend', ` <button type="button" class="fu-linkbtn" data-step="${go}">${go + 1} ${esc(tt(TX.stepNames[go]))}</button>`);
   renderProgress(C);
   S.AD.paint(); // les noms des terrains du récapitulatif et des horaires
 }
