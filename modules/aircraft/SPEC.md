@@ -171,7 +171,7 @@ opens its editor (a type without a sheet: its creation), the whole line does too
   listed with their deviation from the sheet's curve of the same altitude (« fiche 40, écart -5 % ») or « ligne nouvelle », their
   seconds and flights; each ticked point goes into the draft (the row of the same altitude and rpm replaced, else added, in the
   sheet's unit); nothing is written before « Enregistrer » and « Appliquer » (M27). **The windows set aside are said, never lost in silence**
-  (the ergonomist's condition; `measure_aside.js`, case K3000): counted by closed cause — no aircraft type (`aircraft_icao` empty or « UNKNOWN », any case: what
+  (the ergonomist's condition; `measure_aside.js`, case K3369): counted by closed cause — no aircraft type (`aircraft_icao` empty or « UNKNOWN », any case: what
   FuelPhaseMonitor writes when the aircraft gives no ICAO code) and another type (its codes, three at most, then « … ») — and, when nothing is proposed, ONE
   sentence of a closed list says the true cause: no window read (« Aucune fenêtre lue dans ces fichiers. »), no window of the sheet's type with what was set
   aside (« Aucune fenêtre de {icao} dans ces fichiers. Hors de cette fiche : {aside}. »), or, only when windows of the type exist and none is usable,

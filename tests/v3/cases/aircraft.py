@@ -2541,19 +2541,19 @@ def k2925(c):
     c.eq(_row_faults(c, k), [[x, 'true', 'Au moins une des trois valeurs.'] for x in ('fuelFlowMin', 'fuelFlowPerHour', 'fuelFlowMax')],
          'the row left without flow: its three flow fields marked, the help line as their sentence', what='row left')
 
-# K3000: the windows « Proposer depuis les mesures » sets aside are counted and said by their true cause (never a silent loss); invented journals, sheet XTST
-_K3000_HEAD = ['schema_version', 'aircraft_icao', 'aircraft_file', 'registration', 'flight_id', 'phase', 'duration_sec', 'mean_fuel_flow_kg_h',
+# K3369: the windows « Proposer depuis les mesures » sets aside are counted and said by their true cause (never a silent loss); invented journals, sheet XTST
+_K3369_HEAD = ['schema_version', 'aircraft_icao', 'aircraft_file', 'registration', 'flight_id', 'phase', 'duration_sec', 'mean_fuel_flow_kg_h',
                'fuel_coverage_pct', 'engine_count', 'engine_fuel_flow_kg_h', 'mean_pressure_altitude_ft', 'mean_ias_kt', 'mean_tas_kt',
                'mean_vertical_speed_fpm', 'mean_engine_rpm', 'quality_flags']
 
 
-def _k3000_rows(icao, n, flags=''):
+def _k3369_rows(icao, n, flags=''):
     """`n` level windows of `icao` at 4000 ft / 2300 rpm (38 kg/h, 15 s each: eight make a point), `flags` their quality flags."""
     return [['0.4.1', icao, 'x.acf', 'F-GXXX', 'A', 'CRUISE', 15, 38, 100, 1, 38, 4000, 150, 170, 0, 2300, flags] for _ in range(n)]
 
 
 # the expected words, written here (the change IS the text): per case, per language
-_K3000_SAY = {
+_K3369_SAY = {
     'markup': {'fr': 'Aucune fenêtre de XTST dans ces fichiers. Hors de cette fiche : 1 fenêtre d’un autre type (<B>X</B><IMG).',
                 'en': 'No window of XTST in these files. Outside this sheet: 1 window of another type (<B>X</B><IMG).',
                 'de': 'Kein Fenster von XTST in diesen Dateien. Außerhalb dieses Datenblatts: 1 Fenster eines anderen Typs (<B>X</B><IMG).',
@@ -2597,13 +2597,13 @@ _K3000_SAY = {
 }
 
 
-@case('K3000', 'Sheets, « Proposer depuis les mesures »: the windows set aside are counted by closed cause — no aircraft type (empty or UNKNOWN, as FuelPhaseMonitor '
+@case('K3369', 'Sheets, « Proposer depuis les mesures »: the windows set aside are counted by closed cause — no aircraft type (empty or UNKNOWN, as FuelPhaseMonitor '
       'writes it), another type (its codes, three at most) — and the sentence says the true cause: no window read, no window of the type with what was set aside, or '
       '« no usable level window » only when windows of the type exist; points found with windows set aside: one line says them', 'K', tags=('aircraft',),
       designs=('standard',), night=False,
       rule='The ergonomist\'s condition: never a silent loss — a journal marked UNKNOWN was dropped without a word and measNone gave a false cause. Invented '
            'journals and codes (XTST, XAAA…)')
-def k3000(c):
+def k3369(c):
     import tempfile
     sheet = dict(EC25, id='XTST', name='XTST', icao='XTST', unit='kg', cruise={'tasKt': 140, 'fuelFlowPerHour': 40, 'rpmNominal': 2400},
                  rpmFuelCurve=[{'rpm': 2200, 'altFt': 4000, 'fuelFlowPerHour': 35}, {'rpm': 2400, 'altFt': 4000, 'fuelFlowPerHour': 45}])
@@ -2619,7 +2619,7 @@ def k3000(c):
         n = len(c.note_log())
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp) / f'FuelPhaseMonitor_{name}.csv'
-            f.write_text('\n'.join(','.join(str(x) for x in r) for r in [_K3000_HEAD] + rows), encoding='utf-8')
+            f.write_text('\n'.join(','.join(str(x) for x in r) for r in [_K3369_HEAD] + rows), encoding='utf-8')
             c.page.set_input_files(f'{M} {SHEETS} input[data-measfile]', str(f))
             for _ in range(40):
                 if len(c.note_log()) > n:
@@ -2630,32 +2630,32 @@ def k3000(c):
 
     # (0) a code of another type written as markup (Sécurisation): named as plain TEXT — upper-cased, cut to 12 characters — never drawn as elements.
     # First, so its note is the one on screen (a phone shows one note at a time); the expected words written here, never computed from the code
-    got = feed('markup', _k3000_rows('<b>x</b><img src=x onerror=1>', 1))
-    c.eq(got, [norm(c.pick(_K3000_SAY['markup']))], 'the code in the sentence as text, « <B>X</B><IMG »', what='markup said')
+    got = feed('markup', _k3369_rows('<b>x</b><img src=x onerror=1>', 1))
+    c.eq(got, [norm(c.pick(_K3369_SAY['markup']))], 'the code in the sentence as text, « <B>X</B><IMG »', what='markup said')
     c.until("(w) => (document.querySelector('#fNotes')?.textContent || '').includes(w)", '<B>X</B><IMG', timeout=8000,
             what='the note on screen holds the code as plain text')
     c.eq(c.js("() => [!!document.querySelector('#fNotes b'), !!document.querySelector('#fNotes img')]"), [False, False],
          'no <b> and no <img> element in the notes: the code is never markup', what='no element')
     # (1) only windows with no aircraft type (UNKNOWN, unknown, empty): their count, never « palier exploitable »
-    got = feed('unknown', _k3000_rows('UNKNOWN', 1) + _k3000_rows('unknown', 1) + _k3000_rows('', 1))
-    c.eq(got, [norm(c.pick(_K3000_SAY['unknown']))], 'UNKNOWN windows only: the count without a type (red before: « palier exploitable de XTST », a false cause)',
+    got = feed('unknown', _k3369_rows('UNKNOWN', 1) + _k3369_rows('unknown', 1) + _k3369_rows('', 1))
+    c.eq(got, [norm(c.pick(_K3369_SAY['unknown']))], 'UNKNOWN windows only: the count without a type (red before: « palier exploitable de XTST », a false cause)',
          what='unknown')
     c.ok(not any('exploitable' in x or 'usable' in x for x in got), got, 'never « no usable level window » for windows of no type')
     # (1b) the singular and the plural, never a plural in brackets: one window of no type; one of one other type, two of one other type, two of two types
-    for key, rows in (('unknown1', _k3000_rows('UNKNOWN', 1)), ('other1', _k3000_rows('XAAA', 1)), ('otherN', _k3000_rows('XAAA', 2)),
-                      ('several', _k3000_rows('XAAA', 1) + _k3000_rows('XBBB', 1))):
+    for key, rows in (('unknown1', _k3369_rows('UNKNOWN', 1)), ('other1', _k3369_rows('XAAA', 1)), ('otherN', _k3369_rows('XAAA', 2)),
+                      ('several', _k3369_rows('XAAA', 1) + _k3369_rows('XBBB', 1))):
         got = feed(key, rows)
-        c.eq(got, [norm(c.pick(_K3000_SAY[key]))], f'{key}: its own form for the count (red before: « fenêtre(s) », « d’un autre type » for two types)', what=key)
+        c.eq(got, [norm(c.pick(_K3369_SAY[key]))], f'{key}: its own form for the count (red before: « fenêtre(s) », « d’un autre type » for two types)', what=key)
     # (2) only other types: they are named, three at most
-    got = feed('other', _k3000_rows('XAAA', 2) + _k3000_rows('XBBB', 1) + _k3000_rows('XCCC', 1) + _k3000_rows('XDDD', 1))
-    c.eq(got, [norm(c.pick(_K3000_SAY['other']))], 'other types only: their count and codes, three at most then « … »', what='other')
+    got = feed('other', _k3369_rows('XAAA', 2) + _k3369_rows('XBBB', 1) + _k3369_rows('XCCC', 1) + _k3369_rows('XDDD', 1))
+    c.eq(got, [norm(c.pick(_K3369_SAY['other']))], 'other types only: their count and codes, three at most then « … »', what='other')
     # (3) a journal with no window at all
-    c.eq(feed('empty', []), [norm(c.pick(_K3000_SAY['empty']))], 'no window read: « Aucune fenêtre lue… »', what='empty')
+    c.eq(feed('empty', []), [norm(c.pick(_K3369_SAY['empty']))], 'no window read: « Aucune fenêtre lue… »', what='empty')
     # (4) windows of XTST, all flagged: today's sentence, the only true use of it
-    c.eq(feed('flagged', _k3000_rows('XTST', 8, 'gap')), [norm(c.pick(_K3000_SAY['flagged']))], 'XTST windows, none usable: « palier exploitable » kept',
+    c.eq(feed('flagged', _k3369_rows('XTST', 8, 'gap')), [norm(c.pick(_K3369_SAY['flagged']))], 'XTST windows, none usable: « palier exploitable » kept',
          what='flagged')
     # (5) points of XTST and two windows with no type: the list drawn, and one line says what was set aside
-    got = feed('mixed', _k3000_rows('XTST', 8) + _k3000_rows('UNKNOWN', 2))
+    got = feed('mixed', _k3369_rows('XTST', 8) + _k3369_rows('UNKNOWN', 2))
     c.until(f"document.querySelectorAll('{M} {SHEETS} [data-measrow]').length === 1", what='the point of XTST listed')
-    c.eq(got, [norm(c.pick(_K3000_SAY['aside']))], 'points found: the windows set aside are said too (red before: nothing)', what='aside')
+    c.eq(got, [norm(c.pick(_K3369_SAY['aside']))], 'points found: the windows set aside are said too (red before: nothing)', what='aside')
     c.ok(not any('(s)' in norm(x) or 'appareil' in norm(x) for x in c.note_log()), c.note_log(), 'no plural in brackets and never « appareil » for an aircraft')
