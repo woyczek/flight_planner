@@ -221,6 +221,9 @@ export const CSS = `
 [data-module="fuel"] .fu-brkv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0 0;font-size:var(--sog-size-s)}
 [data-module="fuel"] .fu-brkv dt{color:var(--sog-muted)}
 [data-module="fuel"] .fu-brkv dd{margin:0}
+[data-module="fuel"] .fu-brrep{grid-template-columns:1fr auto} /* les repères : la quantité garde sa cellule, à droite comme celles du tableau */
+[data-module="fuel"] .fu-brrep dd{text-align:right;white-space:nowrap;align-self:start}
+[data-module="fuel"] .fu-brrep dd.fu-brwhy{grid-column:1/-1;text-align:left;white-space:normal;color:var(--sog-muted);margin-top:-2px} /* la raison SOUS le libellé, sur la largeur, dans le gris des précisions : une ligne au lieu de trois dans une cellule étroite */
 [data-module="fuel"] .fu-brkv dt.fu-brhalfk,[data-module="fuel"] .fu-brhalves{grid-column:1/-1} /* le libellé puis la valeur SOUS lui, sur toute la largeur : à côté du libellé, la cellule d'une carte étroite (deux colonnes à 1280) est plus étroite qu'une moitié, qui serait coupée */
 [data-module="fuel"] .fu-brhalves{overflow:hidden} /* une valeur en moitiés insécables : sur une ligne ou sur deux, le point médian seulement ENTRE deux moitiés d'une même ligne */
 [data-module="fuel"] .fu-brhalves>span{display:flex;flex-wrap:wrap;margin-left:-1em}
@@ -291,7 +294,7 @@ export function html(m, h) {
   out.push(section(h, 'points', tt(TX.points), '', m.points.length ? `<ul class="fu-brpts">${m.points.map(p => `<li data-level="${p.level}"><span class="fu-brlv">${esc(tt(p.level === 'red' ? TX.lvRed : TX.lvAmber))}</span>${esc(p.text)}<span class="fu-brsrc">${esc(p.source)}</span></li>`).join('')}</ul>` : `<p class="fu-brnone" data-brnone>${esc(tt(TX.pointsNone))}</p>`, true));
   if (m.fuel) {
     const f = m.fuel;
-    out.push(section(h, 'fuel', tt(TX.fuel), f.unit, `<table class="fu-brtab">${f.rows.map(r => row(h, r)).join('')}<tr class="tot"><td>${esc(f.total.label)}${f.total.note ? ` <small>${esc(f.total.note)}</small>` : ''}</td><td class="n">${esc(f.total.value)}</td></tr>${row(h, f.carried)}</table>${f.carried.say ? `<span class="fu-brsay" data-brcarried>${esc(f.carried.say)}</span>` : ''}<dl class="fu-brkv">${f.reperes.map(r => `<dt>${esc(r.label)}</dt><dd>${esc(r.value)}${r.why ? ` <small>(${esc(r.why)})</small>` : ''}</dd>`).join('')}</dl>`));
+    out.push(section(h, 'fuel', tt(TX.fuel), f.unit, `<table class="fu-brtab">${f.rows.map(r => row(h, r)).join('')}<tr class="tot"><td>${esc(f.total.label)}${f.total.note ? ` <small>${esc(f.total.note)}</small>` : ''}</td><td class="n">${esc(f.total.value)}</td></tr>${row(h, f.carried)}</table>${f.carried.say ? `<span class="fu-brsay" data-brcarried>${esc(f.carried.say)}</span>` : ''}<dl class="fu-brkv fu-brrep">${f.reperes.map(r => `<dt data-brrep="${esc(r.k)}">${esc(r.label)}</dt><dd>${esc(r.value)}</dd>${r.why ? `<dd class="fu-brwhy">${esc(r.why)}</dd>` : ''}`).join('')}</dl>`));
   }
   if (m.mass) {
     const ms = m.mass;

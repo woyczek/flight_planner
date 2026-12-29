@@ -975,7 +975,10 @@ since 29 Dec 2026: the day and night of the flight (§ 9.10), computed from the 
 - **« Carburant »**: the lines of the Result step with its words (taxi, trip with its time, contingency and final reserve with their rule,
   alternate with its distance, supplement when not zero), « Devis » (a wind RANGE quote shows its range and says « vent inconnu : fourchette »),
   « Emport » (follows the quote or the pilot's value, red with its sentence under the quote), then the three « Repères » (`policy_view.js`
-  `reperesOf`, shared with the block of the Result step).
+  `reperesOf`, shared with the block of the Result step). A landmark is its label, its quantity in its own cell at the right, and its reason
+  UNDER the label on the full width, in the grey of the precisions, without brackets (ergonomist, 29 Dec 2026, from the user's « condense.
+  tel que je le vois, ça prend 60% d'un iphone. »: beside the quantity, in a narrow cell at 390, « (vent inconnu : borne haute) » took
+  three lines). No word changes; the copied text keeps « label (reason) : quantity ». Case F508.
 - **« Masses »**: load (passengers × the flat 100 kg, mission cargo), zero-fuel / take-off / landing against their limits, the source of the
   limits and the unknown ones, as the block of the detail says them (`mass_view.js`).
 - **« Météo »**: one block per aerodrome (departure, arrival, alternate): category chip with its word, « METAR hh:mmZ » or « TAF pour hh:mmZ »

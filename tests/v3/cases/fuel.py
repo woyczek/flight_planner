@@ -22181,6 +22181,34 @@ def f507(c):
     c.check_errors()
 
 
+@case('F508', 'Flight brief on a phone, the three « Repères »: the quantity keeps its cell, the reason is UNDER the label on the full width, on one line — not three lines in a narrow cell', 'F',
+      tags=('fuel', 'brief'), designs=('standard',), screens=True,
+      rule='modules/fuel SPEC 9.9 (ergonomist, 29 Dec 2026; the user: « condense. tel que je le vois, ça prend 60% d\'un iphone. »): a landmark = its label, its quantity alone in its '
+      'cell (one line, at the right), its reason under the label, full width, muted, without brackets; no word changes. The bench flight has no wind: the first two '
+      'landmarks carry « vent inconnu : … ». Invented LFXC, LFXD. Red before: the reason in the quantity\'s cell, on three lines at 390')
+def f508(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    _br_open(c)
+    c.tap(_BR_BTN)
+    c.until(f"!!document.querySelector('{_BR_PANEL} [data-brpart=\"fuel\"] dl.fu-brrep')", timeout=8000, what='the landmarks of the brief')
+    m = c.js(f"""() => {{ const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), D = document.querySelector('{_BR_PANEL} [data-brpart="fuel"] dl.fu-brrep'), box = D.getBoundingClientRect(),
+      lh = parseFloat(getComputedStyle(D).lineHeight) || parseFloat(getComputedStyle(D).fontSize) * 1.5;
+      return {{ h: Math.round(box.height), lh, reps: [...D.querySelectorAll('dt')].map(dt => {{ const v = dt.nextElementSibling, w = v.nextElementSibling?.matches('dd.fu-brwhy') ? v.nextElementSibling : null,
+        rv = v.getBoundingClientRect(), rw = w && w.getBoundingClientRect(), rl = dt.getBoundingClientRect();
+        return {{ k: dt.dataset.brrep, value: n(v.textContent), vLines: Math.round(rv.height / lh), vRight: Math.round(box.right - rv.right), why: w ? n(w.textContent) : '',
+          wLines: w ? Math.round(rw.height / lh) : 0, wFull: !w || (Math.round(rw.left - box.left) <= 1 && Math.round(box.right - rw.right) <= 1), wUnder: !w || rw.top >= rl.bottom - 1,
+          wInk: w ? getComputedStyle(w).color : '', lInk: getComputedStyle(dt).color, vInk: getComputedStyle(v).color }} }}) }} }}""")
+    reps = m['reps']
+    c.eq([r['k'] for r in reps], ['takeoff', 'landing', 'diversion'], 'the three landmarks, in their order', what='order')
+    c.ok(all(re.fullmatch(r'[\d\s]+ (kg|lb)', r['value']) and r['vLines'] == 1 and r['vRight'] <= 1 for r in reps), reps, 'each quantity is ALONE in its cell, on one line, at the right edge', what='quantity')
+    c.eq([reps[0]['why'], reps[1]['why']], ['vent inconnu : borne haute', 'vent inconnu : borne basse'], 'the reasons keep their words, without brackets', what='words')
+    c.ok(all(r['why'] and r['wLines'] == 1 and r['wFull'] and r['wUnder'] for r in reps), reps, 'each reason is under its label, on the full width, on ONE line at 390', what='reason')
+    c.ok(all(r['wInk'] == r['lInk'] and r['wInk'] != r['vInk'] for r in reps), reps, 'the reason is in the muted grey of the precisions, the quantity in the ink', what='grey')
+    c.js(f"document.querySelector('{_BR_PANEL} [data-brpart=\"fuel\"]').scrollIntoView({{block: 'start'}})")
+    c.shot(f'F508_{c.design}_{c.width}_{c.lang}_reperes.png')
+    c.check_errors()
+
+
 @case('F484', 'Flight brief, a phone: the navigation plan is folded under « Voir les n lignes » (n = the rows of the flight\'s plan), opens by a tap, and nothing scrolls sideways at 375 px', 'F',
       tags=('fuel',), designs=('standard',), screens=True, langs4=False,
       rule='The mock-up: the long parts are folded on a phone (a <details>, « Voir les n lignes »), open in print; the page never scrolls sideways at 375 px (the table scrolls inside its own box). '
