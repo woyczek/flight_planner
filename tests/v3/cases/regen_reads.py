@@ -10336,7 +10336,14 @@ def k3414(c):
 
         def _json(self, body, status=200):
             return body, status
-    c.eq((L.Setup._get_xplane_net(Fake(True), '/__setup/xplane/net'), type(L.Setup._get_xplane_net(Fake(False), '/__setup/xplane/net')[0]).__name__), (({'error': 'refusé'}, 403), 'dict'), 'a device of the local network is refused (403) by the handler itself, as on GET /__setup/xplane; the workstation is answered', what='lan')
+    saved_data = L.DATA
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as empty:
+            L.DATA = empty      # the handler reads `L.DATA`: the case never reads the data of the workstation (the relay, 30 Dec 2026)
+            asked = (L.Setup._get_xplane_net(Fake(True), '/__setup/xplane/net'), type(L.Setup._get_xplane_net(Fake(False), '/__setup/xplane/net')[0]).__name__)
+    finally:
+        L.DATA = saved_data
+    c.eq(asked, (({'error': 'refusé'}, 403), 'dict'), 'a device of the local network is refused (403) by the handler itself, as on GET /__setup/xplane; the workstation is answered (here on an empty data folder of the case)', what='lan')
     leg = lambda a, b, **k: {'route': 'UL701', 'a': {'id': a, 'lat': 43.5, 'lon': 17.0}, 'b': {'id': b, 'lat': 43.6, 'lon': 17.5}, 'lower': 0, 'upper': 660, 'dir': 'FB', **k}
     good = [leg('AAAAA', 'BBBBB')]
     hostile = [{'route': 'UL701', 'a': {'id': 'X'}, 'b': {'id': 'Y', 'lat': 1, 'lon': 2}, 'lower': 0, 'upper': 1, 'dir': 'F'},
