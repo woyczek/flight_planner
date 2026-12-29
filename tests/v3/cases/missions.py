@@ -20028,11 +20028,21 @@ def n381(c):
 
 
 
-@case('N395', 'Missions › « Affecter » myself: back on the list, « Mes missions affectées » shows the mission at once — the group is read again when '
-      'the file of the assignments changes on this device, without a reload (a beta pilot alone assigns himself and finds it at the head of the list)',
+# the read of the assignments held on purpose: once __arm is set, the next write of the file closes a gate, and every read of it waits for __free()
+_AS_HOLD = """(() => { let fd, gate = null; const P = 'missions/affectations.json'; window.__held = 0;
+  Object.defineProperty(window, 'FrameData', { configurable: true, get: () => fd, set: v => { fd = v; const a = v.adapter;
+    v.adapter = function () { const d = a.apply(this, arguments), get = d.get, put = d.put;
+      d.put = async function (p) { if (p === P && window.__arm) { window.__arm = false; window.__data = d; gate = new Promise(r => { window.__free = () => { gate = null; r() } }) } return put.apply(this, arguments) };
+      d.get = async function (p) { if (p === P && gate) { window.__held++; await gate } return get.apply(this, arguments) };
+      return d } } }) })()"""
+
+
+@case('N395', 'Missions › « Affecter » myself: back on the list, « Mes missions affectées » shows the mission without a reload, even when the list is drawn before the '
+      'assignments are read again (the read held on purpose): the group is painted once, when that read ends; a change that comes while the list is on the screen '
+      'paints nothing above the rows, the next return to the list shows it',
       'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
       rule='the audit of the Company application for the beta 1 (the ergonomist, 26/12): create → assign → read on a new device; the group read once at '
-           'the mounting stayed empty until a reload. N315 holds: the group is read again, and painted by the next drawing of the list only')
+           'the mounting stayed empty until a reload; the relay, 29/12 (red once in ten): the read could end after the drawing of the list. N315 holds')
 def n395(c):
     import datetime
     tomorrow = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)).strftime('%Y-%m-%d')
@@ -20041,20 +20051,31 @@ def n395(c):
         c.page.goto(c.base + '/frame/manifest.webmanifest')
         c.js(_DW_CLEAR)
         c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION]])
+        c.page.add_init_script(_AS_HOLD)
         c.open(f'missions?open=X-905A&assign=QRS&at={tomorrow}T10:00:00Z', wait=False, app='company', trigram='QRS',
                docs=[['device/level.json', {'level': 2}, 'cache']])
         c.until(f"document.querySelector('{_AS_BOX} [data-as=\"pilot\"]')?.value === 'QRS'", timeout=20000, what='the form, for QRS')
         c.page.fill(f'{_AS_BOX} [data-as="callsign"]', 'BETA01')
         c.page.select_option(f'{_AS_BOX} [data-as="type"]', 'EC25')
         n0 = len(c.note_log())
+        c.js('window.__arm = true')
         c.tap(f'{_AS_BOX} [data-as-go]')
         c.until(f"window.__notes.length > {n0}", timeout=6000, what='the answer of « Affecter »')
         c.tap(f'{_AS_BOX} [data-as-back]')
         c.until(f"!!document.querySelector('{M} .ms-sheet [data-do=back]')", timeout=6000, what='the sheet again')
         c.tap(f'{M} .ms-sheet [data-do=back]')
         c.until(f"!!document.querySelector('{M} [data-list] [data-id=\"X-905A\"]')", timeout=10000, what='the list')
-        c.ok(c.js(f"!document.querySelector('{box}').hidden && !!document.querySelector('{box} [data-assigned-id=\"X-905A\"]')"),
-             (c.text(box) or 'empty')[:200], 'back on the list, « Mes missions affectées » shows X-905A at once (red before: empty until a reload)')
+        shown = f"!document.querySelector('{box}').hidden && !!document.querySelector('{box} [data-assigned-id=\"X-905A\"]')"
+        c.eq([c.js('window.__held') > 0, c.js(shown)], [True, False], 'the control: the list is drawn while the read of the assignments still runs', what='held')
+        c.js('window.__free()')
+        c.until(shown, timeout=4000, what='« Mes missions affectées » with X-905A, painted when the read ends (red before: empty until another drawing)')
+        # N315: the same change received with the list on the screen, no return to it: nothing is painted above the rows
+        c.js("async () => { await window.__data.put('missions/affectations.json', { assignments: [] }); await new Promise(r => setTimeout(r, 600)) }")
+        c.ok(c.js(shown), (c.text(box) or 'empty')[:200], 'a change that comes while the list is on the screen moves nothing above the rows')
+        c.tap(f'{M} [data-list] [data-id="X-905A"]')
+        c.until(f"!!document.querySelector('{M} .ms-sheet [data-do=back]')", timeout=10000, what='the sheet once more')
+        c.tap(f'{M} .ms-sheet [data-do=back]')
+        c.until(f"document.querySelector('{box}')?.hidden === true", timeout=6000, what='the next return to the list shows the change: no assignment left')
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)

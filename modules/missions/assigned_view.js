@@ -42,6 +42,29 @@ export async function read(s, live) {
   s.assigned = AS.mine(idx, s.ctx.identity?.trigram);
   await marks(s, idx, live);
 }
+/** N395 : relues quand le fichier des affectations change. Une lecture encore en cours quand la liste se dessine (`drawn`) repeint le groupe
+ *  UNE fois en finissant : sinon le pilote qui revient vite à la liste la voyait sans sa mission jusqu'au dessin suivant. Finie hors de ce
+ *  retour, elle ne peint rien (N315 : rien n'arrive au-dessus des lignes sous le doigt). De deux lectures, la dernière partie compte seule. */
+export async function reread(s, live) {
+  const turn = s.assignedTurn = (s.assignedTurn || 0) + 1,
+    last = () => live() && s.assignedTurn === turn;
+  s.assignedReading = true; // assignedLate reste : la liste dessinée pendant la lecture d'avant attend celle-ci
+  try {
+    await read(s, last);
+  } finally {
+    if (last()) {
+      const late = s.assignedLate;
+      s.assignedReading = false;
+      s.assignedLate = null;
+      if (late) paint(s, late);
+    }
+  }
+}
+/** Le groupe peint au dessin de la liste ; une relecture en cours est notée, `reread` le repeindra (voir l'en-tête de `reread`). */
+export function drawn(s, prepare) {
+  if (s.assignedReading && s.el?.querySelector('[data-assigned]')) s.assignedLate = prepare;
+  paint(s, prepare);
+}
 /** SOG-0442 : la marque de lecture de chaque mission affectée (AS.orderState) — mon carnet de la mission relu (pilot/<TRI>/missions/<id>.json,
  *  le « lu » de l'enveloppe de T3, dans la séance de cette affectation), lues avant le premier dessin des lignes. Une ligne de convoyage n'a pas
  *  d'enveloppe : pas de marque. Vingt missions au plus. */

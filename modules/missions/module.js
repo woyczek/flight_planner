@@ -1082,8 +1082,8 @@ export async function mount(el, ctx) {
   });
   s.unflight = s.ctx.data.watch?.('pilot/', paths => S === s && [].concat(paths || []).includes(flightPath(s)) && flightRead(s));
   // N395 : « Mes missions affectées » relu quand le fichier des affectations change (une affectation écrite sur cet appareil, ou reçue) ;
-  // il n'est peint qu'au prochain dessin de la liste (N315 : rien n'arrive au-dessus des lignes pendant qu'un pilote touche)
-  s.unassigned = s.ctx.data.watch?.('missions/affectations.json', () => S === s && AV.read(s, () => S === s));
+  // il n'est peint qu'au prochain dessin de la liste, ou une fois juste après si la lecture dure encore (N315 : rien d'autre n'arrive au-dessus des lignes)
+  s.unassigned = s.ctx.data.watch?.('missions/affectations.json', () => S === s && AV.reread(s, () => S === s));
   s.flown = await FL.flownOf(s); // les CR lus : follow.js (SOG-0897)
   s.mine = await FL.mineOf(s); // SOG-0897 : mes notes et mes abandons
   s.svDraft = await FL.notesOf(s); // les brouillons de « Mes notes » de cet appareil : la fiche les montre à la place de l'écrit
@@ -1329,7 +1329,7 @@ function draw(s) {
     keep
   ); // lot 6 : la page reprend sa place ; une image plus tard, si personne n'a défilé, une dernière fois (la carte et le profil ont pris leur hauteur)
   edAfter(s); // SOG-0444, lot P2 : la carte de l'atelier, reposée après chaque dessin (retirée hors de l'atelier)
-  AV.paint(s, prepareHtml); // N315 : « Mes missions affectées » repeint à chaque dessin de la liste
+  AV.drawn(s, prepareHtml); // N315 : « Mes missions affectées » repeint à chaque dessin de la liste
 }
 
 /** La date d'un compte rendu en « jj/mm/aaaa ». */
