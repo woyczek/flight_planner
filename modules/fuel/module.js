@@ -25,7 +25,7 @@ import * as STS from './fpl_sts.js'; // SOG-0483 : le motif de traitement spéci
 import * as AC from './altn_check.js'; // SOG-0398 : la vérification du terrain de dégagement (piste, moyens, météo)
 import *
 as SG from './sheet_gaps.js'; // l'ergonome 14/12 : ce qui manque à la fiche (Auto, devis), le champ nommé et « Compléter la fiche »
-import * as RD from './rad_need.js'; // alpha 7, RAD automatique : les faits du vol dits à AeroDB (la prise du RAD)
+import * as RD from './rad_need.js'; // RAD automatique : l'état de la prise (aerodb.on('rad')) et l'attente d'un vol IFR haut
 import * as NL from './altn_nolen.js'; // SOG-0858 : sans longueur de piste mini, la ligne de tête et « Compléter la fiche »
 import * as WIND from '../../frame/lib/wind.js'; // le vent sur une piste : une règle pour Carburant et la Carte (refonte § 10.33 R-F1)
 import * as WD from './winds.js';
@@ -1045,7 +1045,7 @@ async function flightSheet() {
  *  ses seules clés : progress.actual appartient au cadre), le reste gardé tel qu'il est (frame/lib/current_flight.js). */
 function saveFlight() {
   if (S.flightPending) return; // vol courant pas encore lu : l'écrire effacerait le vrai
-  RD.need(S, routeFl()); // le RAD : les faits du vol (une fois par jeu de faits)
+  RD.track(S); // le RAD : le trajet du vol (la ligne de la prise ; rien n'est demandé)
   clearTimeout(S.flightTimer);
   const s = S; // gardé : l'écriture part même si le module est démonté entre-temps
   // les écritures de Carburant à la file : une écriture relit l'enregistrement après la fin de la précédente (deux écritures qui se
@@ -2061,8 +2061,7 @@ function renderPlanBody() {
   // la base construite depuis le bloc : relue à la fin du travail (watch), « pas de base » lâché sans quitter l'écran (K2249)
   // les données arrivées, le geste « Auto » qui les attendait part de lui-même (auto_wait.js)
   import('./no_base.js').then(m => S && S.stops.push(m.watch(S.ctx, a => S && !!a !== !!S.noBase && (S.noBase = !!a, refresh(), a || WAIT
-      .arrived(S, k =>
-        k === 'rcompute' ? routeAsk('compute') : autoAirways(), tt)),
+      .arrived(S, runWaited, tt)),
     baseAgain)));
   // SOG-0750 : un geste n'attend jamais ; une frappe dans un champ de ON_LEAVE ne va qu'à keystroke (ni geste, ni écriture, ni calcul)
   S.body.oninput = S.body.onchange = e => (e.isTrusted && S.batch?.end(), keystroke(e) || (pilotGesture(e), onPlanInput(e)));
@@ -2576,6 +2575,8 @@ function revertAd(el, hits = 0) {
   el.value = saved;
   S.AD.paint();
 }
+/** Le geste gardé par auto_wait.js (les données du pays, ou le RAD) qui part de lui-même : « Calculer A → B » ou « Auto ». */
+const runWaited = k => k === 'rcompute' ? routeAsk('compute') : autoAirways();
 /** Clic dans Devis : SimBrief, niveau pris sur la courbe ou par un bouton. */
 function onPlanClick(e) {
   if (e.target.closest('[data-do="ldback"]')) return LOAD.back(); // « Revenir au devis » : l'emport suit de nouveau le calcul
@@ -2652,6 +2653,9 @@ function onPlanClick(e) {
   if (e.target.closest('[data-do="cancelstart"]')) return cancelStart();
   const iu = e.target.closest('[data-do="isause"]');
   if (iu) return useIsa(iu.dataset.v != null ? +iu.dataset.v : undefined);
+  // un vol IFR au FL195 ou plus touché pendant que la prise du RAD court : le geste attend le RAD (l'ergonome, 29 déc. 2026 ; rad_need.js, auto_wait.js)
+  const rw = e.target.closest('[data-do="rauto"], [data-do="rcompute"]:not([data-radredo])');
+  if (rw && RD.mustWait(S)) return WAIT.touch(S, rw.dataset.do, tt, 'rad', runWaited);
   if (e.target.closest('[data-do="rauto"]')) return autoAirways();
   if (e.target.closest('[data-do="rmanual"]')) {
     S.rmanualOpen = true;
@@ -6449,7 +6453,6 @@ function autoJudge(cands, blind, trackDeg) {
   } = RE.levelsArgs(routeArgs('compute'), []),
     key = JSON.stringify([argsKey(base), pool.map(flOf).sort((x, y) => x - y)]);
   // SOG-0563 : annulée par « Calculer » pour ce vol — rien n'est relancé ni dit (un vol changé ou « Auto » touché la relancent)
-  RD.need(S, Math.max(routeFl() || 0, ...pool.map(flOf))); // le RAD demandé AVANT la recherche du niveau
   if (S.autoHeld === key && !S.autoLv) return {
     held: true
   };
@@ -9117,6 +9120,11 @@ export async function mount(el, ctx) {
   // se redessine, ni calcul ni lecture ; une page gardée le note et la redessine à son retour (keep.js resume) (K3323)
   self.onNat = () => natLine();
   S.stops.push(ctx.aerodb?.on?.('nat', () => S === self ? !gone(self) && natLine() : self.natMissed = true));
+  // la prise du RAD (aerodb.on('rad'), sans charge, émis par AeroDB à chaque changement d'état) : l'état relu, la ligne redessinée, et le geste
+  // qui l'attendait (un vol IFR haut) part à sa fin ; la page gardée le relit au retour (keep.js)
+  self.onRad = () => RD.read(self);
+  self.onRadEnd = () => WAIT.arrived(self, runWaited, tt, 'rad');
+  S.stops.push(ctx.aerodb?.on?.('rad', () => S === self ? !gone(self) && RD.read(self) : self.radMissed = true));
   S.stops.push(ctx.aerodb?.on?.('change', self.onAeroAc = async e => {
     if (!e?.aircraft || gone(self) || !S.body) return;
     const A = await ctx.aerodb.aircraft().catch(() => S.A);
@@ -9173,7 +9181,7 @@ export async function mount(el, ctx) {
       waitLine();
     }
     if (S.flightPending) S.flightSeen = true; // arrivé avant la fin de l'attente : flightArrives le garde
-    else RD.need(S, routeFl()); // le vol repris (un autre écran, un autre appareil) : le RAD, s'il y a lieu
+    else RD.track(S); // le vol repris (un autre écran, un autre appareil) : la ligne du RAD suit son trajet
     if (S.flightPending || S.refsPending) return; // montage pas fini : completeMount dessine et reprend ce vol
     if ((S.flight.planned_at ?? null) !==
       oldPlanned) { // date du vol changée ailleurs (autre appareil) : champ, météo et vents relus
@@ -9260,7 +9268,7 @@ function flightDefaults(kept) {
  *  registre d'aerodb (elle chiffre le devis). */
 function flightReady() {
   S.body.inert = false;
-  RD.need(S, routeFl()); // le vol lu : le RAD, s'il y a lieu
+  RD.track(S); // le vol lu : la ligne du RAD suit son trajet
   markEnds();
   if (S.focus === 'route') {
     const ta = S.body.querySelector('[data-k="rtext"]');

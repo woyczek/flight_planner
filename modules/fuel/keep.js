@@ -41,6 +41,7 @@ export function suspend(s, [, , , autoStop]) {
   };
   s.aeroMissed = [];
   s.natMissed = false; // les routes NAT relues pendant l'absence (on('nat')) : la ligne redessinée au retour
+  s.radMissed = false; // la prise du RAD changée pendant l'absence (on('rad')) : son état relu au retour
   s.liveStop?.(); // l'abonnement aux relevés du simulateur : rendu (une page suspendue ne reçoit rien), repris au retour
   s.liveStop = null;
   quiet(s);
@@ -71,6 +72,8 @@ export function resume(s, ctx, o, [resolveRoute, wxFetch, refresh, , sendDraw, u
   if (missed.some(e => e?.aircraft)) s.onAeroAc?.(missed.find(e => e?.aircraft));
   if (s.natMissed) s.onNat?.(); // les routes NAT relues pendant l'absence : la seule ligne NAT
   s.natMissed = false;
+  if (s.radMissed) s.onRad?.(); // la prise du RAD changée pendant l'absence : son état relu, la ligne du RAD
+  s.radMissed = false;
   // le vol courant écrit ailleurs (la Carte, un autre appareil)
   if (changed.some(p => /^pilot\/[^/]+\/current_flight\.json$/.test(p))) s.onFlight?.();
   if (cut.route) resolveRoute(true, 0);

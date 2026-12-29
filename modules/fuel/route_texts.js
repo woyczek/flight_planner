@@ -35,6 +35,12 @@ export const TEXTS = {
     'Die Route wird berechnet, sobald die Daten von {c} auf diesem Rechner sind.',
     'La ruta se calculará en cuanto los datos de {c} estén en este equipo.'
   ],
+  // un vol IFR au FL195 ou plus touché pendant que la prise du RAD court : le geste attend le RAD (l'ergonome, 29 déc. 2026 ; auto_wait.js, rad_need.js)
+  radWait: ['La route se calculera dès que les restrictions du RAD seront sur ce poste.',
+    'The route will be computed as soon as the RAD restrictions are on this computer.',
+    'Die Route wird berechnet, sobald die RAD-Beschränkungen auf diesem Rechner sind.',
+    'La ruta se calculará en cuanto las restricciones del RAD estén en este equipo.'
+  ],
   // le moteur de route du lanceur (SOG-0080) : calculer la route d'un terrain à l'autre (les points saisis imposés), contrôler la saisie
   rCompute: ['Calculer A → B', 'Compute A → B', 'A → B berechnen', 'Calcular A → B'],
   rCheck: ['Contrôler', 'Check', 'Prüfen', 'Comprobar'],

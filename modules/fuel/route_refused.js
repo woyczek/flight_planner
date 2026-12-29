@@ -175,7 +175,6 @@ export function noRadSpan(tt, level = DATA_LEVEL) {
   const [a = '', link = '', b = ''] = tt(TX.noRad).split(/[[\]]/),
     v = RAD.view(); // la prise du RAD en cours, arrivée, refusée : ses mots, à la place de la phrase noRad (une seule ligne, ici)
   if (v) return radSpan(v, tt, level);
-  RAD.safety(); // le filet : une réponse sans RAD d'un vol que la prise n'a pas pris la demande aussi
   return `<span data-noradtext>${escHtml(a)}${dataLink(link, level, tt, b)}</span>`;
 }
 /** Où le niveau se règle : la carte « Affichage » des Réglages, qui porte le bloc « Niveau » (frame/settings/cards.js, data-card="display"). */

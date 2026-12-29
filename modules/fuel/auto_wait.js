@@ -6,7 +6,11 @@
 //   · le calcul part DE LUI-MÊME à l'arrivée des données (la base n'est plus absente), tant que l'écran reste sur ce vol (même départ, même arrivée) ;
 //   · l'attente TOMBE : départ, arrivée ou vol changés, Carburant quitté, ou les données en échec (la fin du travail lue par la pastille des travaux, 'sog-job-end') :
 //     la ligne « Sans base, le vol est compté en ligne droite… » reste seule. Rien n'est écrit (ni vol ni appareil), rien n'est rejoué plus tard.
-// API : touch(S, geste, tt), drop(S, tt), arrived(S, lancer, tt), listen(S, tt) → arrêt, paint(S, tt). L'attente vit dans S.autoWait = { kind, key, zone } (la page seule).
+// Le même geste ATTEND AUSSI LE RAD (l'ergonome, 29 déc. 2026) : un vol IFR au FL195 ou plus touché pendant que la prise du RAD court (rad_need.js,
+// mustWait) est gardé de même, dit par TEXTS.radWait, et part à la fin de la prise (réussie ou non : sans RAD, la ligne noRad le dit) ; la base ne
+// l'attend pas (why: 'rad' ; la base : why: 'base'). Borne : AeroDB suit la prise une minute ; sans fin lue en RAD_MAX_MS, le geste part sans le RAD.
+// API : touch(S, geste, tt, why), drop(S, tt), arrived(S, lancer, tt, why), listen(S, tt) → arrêt, paint(S, tt). L'attente vit dans
+// S.autoWait = { kind, key, zone, why } (la page seule).
 import {
   bandOfFlight,
   needFlightOf
@@ -38,7 +42,7 @@ export function paint(S, tt) {
   const w = S.autoWait,
     p = b.querySelector('[data-autowait]'),
     names = w?.zone ? S.ctx.aerodb?.zoneNames?.(w.zone) : null,
-    text = w ? tt(TEXTS.autoWait, {
+    text = w?.why === 'rad' ? tt(TEXTS.radWait) : w ? tt(TEXTS.autoWait, {
       c: Array.isArray(names) ? tt(names) : String(S.flight?.route?.dep || '').toUpperCase()
     }) : '';
   if (p) {
@@ -51,16 +55,21 @@ export function paint(S, tt) {
   }
 }
 
-/** Le geste touché sans base (`kind` : 'rauto' ou 'rcompute') : gardé, dit, et les données demandées par lui (seulement ce qui ne court pas déjà). */
-export function touch(S, kind, tt) {
+const RAD_MAX_MS = 90000; // au-delà du suivi d'AeroDB (20 relectures au pas de 3 s) : le geste part sans le RAD
+
+/** Le geste touché (`kind` : 'rauto' ou 'rcompute') : gardé et dit. `why` 'base' (sans base) : les données demandées par lui (seulement ce qui
+ *  ne court pas déjà) ; 'rad' : rien de demandé, la prise court déjà, `run` le lance à la borne. */
+export function touch(S, kind, tt, why = 'base', run = null) {
   if (!S?.flight?.route?.dep || !S.flight.route.arr) return;
-  S.autoWait = {
+  const w = S.autoWait = {
     kind,
     key: keyOf(S.flight),
-    zone: zoneOf(S)
+    zone: why === 'base' ? zoneOf(S) : '',
+    why
   };
   paint(S, tt);
-  ask(S);
+  if (why === 'base') return void ask(S);
+  w.timer = setTimeout(() => S.autoWait === w && arrived(S, run, tt, 'rad'), RAD_MAX_MS);
 }
 /** Ce dont le vol a besoin, demandé par le geste : `need` décide (un pays qui se construit déjà n'y est plus), `take` en geste part pour le reste. Ne lève jamais. */
 async function ask(S) {
@@ -81,13 +90,15 @@ async function ask(S) {
 /** L'attente tombe (autre vol, écran quitté, données en échec) : la ligne et la cause partent. */
 export function drop(S, tt) {
   if (!S?.autoWait) return;
+  clearTimeout(S.autoWait.timer);
   S.autoWait = null;
   paint(S, tt);
 }
-/** Les données sont là (la base n'est plus absente) : le geste qui attendait part de lui-même, s'il porte encore sur ce vol. */
-export function arrived(S, run, tt) {
+/** Ce qu'attendait le geste est là (`why` 'base' : la base n'est plus absente ; 'rad' : la prise est finie) : il part de lui-même, s'il porte
+ *  encore sur ce vol. */
+export function arrived(S, run, tt, why = 'base') {
   const w = S?.autoWait;
-  if (!w) return;
+  if (!w || w.why !== why) return;
   drop(S, tt);
   if (w.key === keyOf(S.flight)) run(w.kind);
 }
@@ -96,7 +107,7 @@ export function listen(S, tt) {
   const on = e => {
     const d = e?.detail,
       w = S.autoWait;
-    if (!w || d?.set !== 'base' || d.verb !== 'update' || d.ok !== false) return;
+    if (!w || w.why !== 'base' || d?.set !== 'base' || d.verb !== 'update' || d.ok !== false) return;
     if (!w.zone || !Array.isArray(d.zones) || d.zones.includes(w.zone)) drop(S, tt);
   };
   window.addEventListener('sog-job-end', on);
