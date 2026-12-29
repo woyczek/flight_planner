@@ -5,8 +5,11 @@
 #   install: the account made (its name read absent first); msiexec /i, silent, AS THE PILOT; then what Windows
 #            registered, the files against the list of the build, the entries
 #   start:   the suite started ONCE as the pilot, the machine cut from every network first (read, never tried)
-#   remove:  msiexec /x, silent, as the pilot; nothing of the package may be left, what the suite kept stays; then
-#            the programs of the account are stopped by its number and the account is taken away
+#   remove:  first what ANOTHER account of the station gets of the suite: a second standard account ("sogneighbour"),
+#            made and taken away within this step, asks the Windows Installer, reads the line of the list of the
+#            applications, and asks for a removal that Windows must refuse. Then msiexec /x, silent, as the pilot;
+#            nothing of the package may be left, what the suite kept stays; then the programs of the account are
+#            stopped by its number and the account is taken away
 # This script runs as the account of the machine: it makes the account, cuts the network, and READS what the pilot
 # got. Every program of the suite and of Windows Installer is started as the pilot (windows_as_pilot.ps1).
 # The password of the account is 32 random bytes, set again at each step, kept in this process only: never printed,
@@ -26,6 +29,7 @@ $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $facts = Get-Content -Raw -LiteralPath $Files -Encoding UTF8 | ConvertFrom-Json
 $layout = Get-Content -Raw -LiteralPath (Join-Path $here 'layout.json') -Encoding UTF8 | ConvertFrom-Json
 $PILOT = 'sogpilot'
+$NEIGHBOUR = 'sogneighbour'
 $system = Join-Path $env:SystemRoot 'System32'
 # written by the installation step once it made the account, with the number of the account: the two other steps
 # touch that account and no other. Beside the folder of the trial, not in it; a mark someone changed is refused all
@@ -34,6 +38,9 @@ $made = Join-Path (Split-Path -Parent $Scratch) 'sog-trial-pilot.made'
 $script:code = 0
 $script:login = $null
 $script:sid = ''
+# the second account, of the last step only: who it logs in as, and its number
+$script:nearLogin = $null
+$script:nearSid = ''
 $script:local = ''
 $script:root = ''
 $script:keep = ''
@@ -133,9 +140,10 @@ function Use-Pilot {
   $true
 }
 
-function Start-Pilot([string]$file, [string]$arguments, [string]$name, [string]$folder = $Scratch) {
-  # one program as the pilot, with his own profile, no keyboard behind it and its console in two files of the folder of
-  # the trial. The order (program, arguments, folder, the two files) goes in a file, read by windows_as_pilot.ps1
+function Start-Pilot([string]$file, [string]$arguments, [string]$name, [string]$folder = $Scratch, $login = $script:login) {
+  # one program as the pilot (or as the second account, when its login is given), with his own profile, no keyboard
+  # behind it and its console in two files of the folder of the trial. The order (program, arguments, folder, the two
+  # files) goes in a file, read by windows_as_pilot.ps1
   foreach ($part in 'out', 'err', 'pilot.out', 'pilot.err') { Remove-Item -LiteralPath (Join-Path $Scratch "$name.$part.txt") -Force -ErrorAction SilentlyContinue }
   $order = Join-Path $Scratch "$name.order.json"
   $asked = @{ file = $file; arguments = $arguments; folder = $folder; out = (Join-Path $Scratch "$name.out.txt"); err = (Join-Path $Scratch "$name.err.txt") }
@@ -145,7 +153,7 @@ function Start-Pilot([string]$file, [string]$arguments, [string]$name, [string]$
   # "-ExecutionPolicy Bypass": a Windows that runs no script file at all would refuse this file of the repository.
   # The word holds for this one process and changes no setting of the machine
   $line = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$(Join-Path $Scratch 'windows_as_pilot.ps1')`" `"$order`""
-  $program = Start-Process -FilePath (Join-Path $system 'WindowsPowerShell\v1.0\powershell.exe') -ArgumentList $line -Credential $script:login -LoadUserProfile `
+  $program = Start-Process -FilePath (Join-Path $system 'WindowsPowerShell\v1.0\powershell.exe') -ArgumentList $line -Credential $login -LoadUserProfile `
     -WorkingDirectory $Scratch -RedirectStandardInput $empty -RedirectStandardOutput (Join-Path $Scratch "$name.pilot.out.txt") `
     -RedirectStandardError (Join-Path $Scratch "$name.pilot.err.txt") -PassThru
   $null = $program.Handle                   # kept from now on: the exit code is read through it
@@ -157,12 +165,12 @@ function Stop-Tree($program) {
   & (Join-Path $system 'taskkill.exe') /PID $program.Id /T /F | Out-Null
 }
 
-function Invoke-Pilot([string]$file, [string]$arguments, [string]$name, [int]$seconds = 120, [string]$folder = $Scratch) {
+function Invoke-Pilot([string]$file, [string]$arguments, [string]$name, [int]$seconds = 120, [string]$folder = $Scratch, $login = $script:login) {
   # the same, waited for: its exit code, or $null when it did not end in time (it is then stopped, and that is a fault)
-  $program = Start-Pilot $file $arguments $name $folder
+  $program = Start-Pilot $file $arguments $name $folder $login
   if (-not $program.WaitForExit($seconds * 1000)) {
     Stop-Tree $program
-    Fault "a program of the pilot ($name) did not end in $seconds s"
+    Fault "a program of an account of the trial ($name) did not end in $seconds s"
     return $null
   }
   $program.WaitForExit()
@@ -186,16 +194,25 @@ function Show-Console([string]$name) {
   , $lines
 }
 
-function Read-PilotFolders {
-  # who the programs of the pilot run as, and where Windows puts his folders: asked as him, never supposed
-  $code = Invoke-Pilot (Join-Path $system 'whoami.exe') '/user /groups /fo csv /nh' 'who' 300
-  $who = Read-Pilot 'who'
-  $him = @($who | Where-Object { $_.Contains($script:sid) }).Count -gt 0
+function Test-Standard([string]$number, $login, [string]$whose, [string]$name) {
+  # who the programs of an account of the trial run as: asked as that account, never supposed. The account this trial
+  # made (its number), without the group of the administrators, with the rights of a standard program
+  $code = Invoke-Pilot (Join-Path $system 'whoami.exe') '/user /groups /fo csv /nh' $name 300 $Scratch $login
+  $who = Read-Pilot $name
+  $him = @($who | Where-Object { $_.Contains($number) }).Count -gt 0
   $admin = @($who | Where-Object { $_.Contains('S-1-5-32-544') }).Count -gt 0
   $medium = @($who | Where-Object { $_.Contains('S-1-16-8192') }).Count -gt 0
-  Write-Host "the programs of the pilot run as the account this trial made: $him; the group of the administrators in their rights: $admin; rights of a standard program (medium level): $medium"
+  Write-Host "the programs of $whose run as the account this trial made: $him; the group of the administrators in their rights: $admin; rights of a standard program (medium level): $medium"
   if ($code -ne 0 -or -not $him -or $admin -or -not $medium) {
     $who | Select-Object -First 20 | ForEach-Object { Write-Host "  whoami: $(Clean $_)" }
+    return $false
+  }
+  $true
+}
+
+function Read-PilotFolders {
+  # who the programs of the pilot run as, and where Windows puts his folders: asked as him, never supposed
+  if (-not (Test-Standard $script:sid $script:login 'the pilot' 'who')) {
     Fault 'the programs of the trial do not run as a standard account of their own: nothing is done'
     return $false
   }
@@ -218,13 +235,13 @@ function Read-PilotFolders {
   $true
 }
 
-function Stop-PilotPrograms {
+function Stop-Programs([string]$number, [string]$whose) {
   # by the number of the account, never by a name: every program still running under it
-  if ($script:sid -notmatch '^S-1-5-21-[0-9-]+$' -or $script:sid -eq [Security.Principal.WindowsIdentity]::GetCurrent().User.Value) { return }
+  if ($number -notmatch '^S-1-5-21-[0-9-]+$' -or $number -eq [Security.Principal.WindowsIdentity]::GetCurrent().User.Value) { return }
   foreach ($one in @(Get-CimInstance -ClassName Win32_Process)) {
     $owner = try { (Invoke-CimMethod -InputObject $one -MethodName GetOwnerSid).Sid } catch { $null }
-    if ($owner -eq $script:sid) {
-      Write-Host "  a program of the pilot was still running: $(Clean $one.Name), stopped"
+    if ($owner -eq $number) {
+      Write-Host "  a program of $whose was still running: $(Clean $one.Name), stopped"
       Stop-Process -Id $one.ProcessId -Force -ErrorAction SilentlyContinue
     }
   }
@@ -271,12 +288,12 @@ function Get-Packed([string]$code) {
   $out
 }
 
-function Get-State([bool]$asPilot) {
+function Get-State($login, [string]$name = 'state') {
   # what the Windows Installer answers of the suite to one account: 5 installed for it, 2 installed for another
-  # account, -1 not known to it
-  if ($asPilot) {
-    $code = Invoke-Pilot (Join-Path $system 'WindowsPowerShell\v1.0\powershell.exe') "-NoProfile -NonInteractive -Command `"(New-Object -ComObject WindowsInstaller.Installer).ProductState('$product')`"" 'state'
-    $said = Read-Pilot 'state'
+  # account, -1 not known to it. Asked as the account whose login is given; without one, as the account of the machine
+  if ($null -ne $login) {
+    $code = Invoke-Pilot (Join-Path $system 'WindowsPowerShell\v1.0\powershell.exe') "-NoProfile -NonInteractive -Command `"(New-Object -ComObject WindowsInstaller.Installer).ProductState('$product')`"" $name 120 $Scratch $login
+    $said = Read-Pilot $name
     $lines = @($said | Where-Object { $_ -match '^-?[0-9]+$' })
     if ($code -eq 0 -and $lines.Count -eq 1) { return [int]$lines[0] }
     return $null
@@ -286,30 +303,103 @@ function Get-State([bool]$asPilot) {
 }
 
 function Show-Registration([string]$log) {
-  # where Windows wrote the suite: the keys of the list of the applications on the side of the machine, and what its
-  # log says of the property that chooses between one account and the whole machine
+  # where Windows wrote the suite: the keys of the list of the applications on the side of the machine, where the
+  # Windows Installer keeps the product, and what its log says of the property that chooses between one account and
+  # the whole machine. Printed, and given back to the verdict: the lines found ("rows"), whether the product is kept
+  # for the machine ("forMachine"), and the numbers the log gives after "Assignment=" (0: one account)
+  $found = @{ rows = @(); forMachine = $false; assigned = @() }
   foreach ($list in 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') {
     $key = Join-Path $list $product
     Write-Host "  $list has the suite: $(Test-Path -LiteralPath $key)"
     if (Test-Path -LiteralPath $key) {
       # what that line of the list holds: "WindowsInstaller 1" is an entry Windows shows through the Installer
       $values = Get-ItemProperty -LiteralPath $key
+      $row = @{ list = $list }
       foreach ($name in 'DisplayName', 'DisplayVersion', 'WindowsInstaller', 'SystemComponent', 'UninstallString', 'InstallLocation', 'InstallSource') {
         $value = $values.PSObject.Properties[$name]
-        if ($null -ne $value) { Write-Host "  key: $name = $(Clean ([string]$value.Value))" }
+        if ($null -ne $value) {
+          $row[$name] = [string]$value.Value
+          Write-Host "  key: $name = $(Clean ([string]$value.Value))"
+        }
       }
+      $found['rows'] += $row
     }
   }
   # the keys Windows Installer keeps of a product: under the number of the account for an installation of one
   # account, under S-1-5-18 for one of the whole machine
   $kept = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Installer\UserData'
   $packed = Get-Packed $product
-  Write-Host "  the Windows Installer keeps the product under the number of the pilot: $(Test-Path -LiteralPath (Join-Path $kept "$script:sid\Products\$packed")); under the machine (S-1-5-18): $(Test-Path -LiteralPath (Join-Path $kept "S-1-5-18\Products\$packed"))"
+  $found['forMachine'] = Test-Path -LiteralPath (Join-Path $kept "S-1-5-18\Products\$packed")
+  Write-Host "  the Windows Installer keeps the product under the number of the pilot: $(Test-Path -LiteralPath (Join-Path $kept "$script:sid\Products\$packed")); under the machine (S-1-5-18): $($found['forMachine'])"
   if (Test-Path -LiteralPath $log) {
     $lines = @(Get-Content -LiteralPath $log | Where-Object { $_ -match 'ALLUSERS|MSIINSTALLPERUSER|per-user|per-machine|Assignment=' })
     Write-Host "  $($lines.Count) line(s) of the log of msiexec on the account or the machine (30 at most are shown):"
     foreach ($line in ($lines | Select-Object -First 30)) { Write-Host "  log: $(Clean $line)" }
+    foreach ($line in $lines) { if ($line -match 'Assignment=([0-9]{1,4})') { $found['assigned'] += [int]$matches[1] } }
   }
+  $found
+}
+
+function New-Neighbour {
+  # a second standard account, for the time of the last step only. Same rules as for the pilot: its name and its
+  # folder are read absent first, it is a member of Users only, nobody reads its password
+  $profiles = Split-Path -Parent $env:USERPROFILE
+  if (@(Get-LocalUser | Where-Object { $_.Name -eq $NEIGHBOUR }).Count -or (Test-Path -LiteralPath (Join-Path $profiles $NEIGHBOUR))) {
+    Fault "an account $NEIGHBOUR or its folder exists on this machine before the trial: the second account is not made"
+    return $false
+  }
+  $secret = New-Secret
+  $account = New-LocalUser -Name $NEIGHBOUR -Password $secret -Description 'Second trial account of the SOG suite installer'
+  $number = $account.SID.Value
+  if ($number -notmatch '^S-1-5-21-[0-9-]+$') { throw 'the second account made has not the number of a local account' }
+  # known from here on: the end of the step takes this account away, whatever happens next
+  $script:nearSid = $number
+  Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $number
+  $script:nearLogin = New-Object Management.Automation.PSCredential ("$env:COMPUTERNAME\$NEIGHBOUR", $secret)
+  # the folder of the trial: its programs read their order there and write their console there
+  & (Join-Path $system 'icacls.exe') $Scratch /grant "*${number}:(OI)(CI)M" /T /Q | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw 'the folder of the trial could not be opened to the second account' }
+  $true
+}
+
+function Remove-Neighbour {
+  # the second account, by its number: its programs stopped, then the account taken away
+  if ($script:nearSid -notmatch '^S-1-5-21-[0-9-]+$') { return }
+  Stop-Programs $script:nearSid 'the second account'
+  Remove-LocalUser -SID $script:nearSid
+  if (@(Get-LocalUser | Where-Object { $_.Name -eq $NEIGHBOUR }).Count) { Fault "the account $NEIGHBOUR is still on the machine" } else { Write-Host "the account $NEIGHBOUR is no longer on the machine" }
+}
+
+function Test-Neighbour {
+  # what another standard account of the station (the computer of a family) gets of the suite the pilot installed:
+  # the answer of the Windows Installer, what it reads of the line on the side of the machine (printed, NOT judged),
+  # and a removal it asks for, which Windows must refuse without touching a file
+  if (-not (New-Neighbour)) { return }
+  if (-not (Test-Standard $script:nearSid $script:nearLogin 'the second account' 'near-who')) {
+    Fault 'the programs of the second account do not run as a standard account of their own: nothing is asked as it'
+    return
+  }
+  $state = Get-State $script:nearLogin 'near-state'
+  Write-Host "the Windows Installer says of the suite, to the second account: $state (2: installed for another account)"
+  if ($state -ne 2) { Fault 'the Windows Installer does not answer the second account that the suite is installed for another account' }
+  foreach ($list in 'HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') {
+    $code = Invoke-Pilot (Join-Path $system 'reg.exe') "query $list\$product" 'near-key' 120 $Scratch $script:nearLogin
+    Write-Host "  what the second account reads of $list (reg.exe ended with $code; printed, not judged; 20 lines at most):"
+    $said = Read-Pilot 'near-key'
+    foreach ($line in ($said | Select-Object -First 20)) { Write-Host "  reads: $(Clean $line)" }
+  }
+  $log = Join-Path $Scratch 'near-remove.log'
+  $ended = Invoke-Pilot (Join-Path $system 'msiexec.exe') "/x $product /qn /norestart /l*v `"$log`"" 'near-remove' 900 $Scratch $script:nearLogin
+  Write-Host "msiexec /x, asked by the second account, ended with $ended (1605: Windows knows no such product for this account)"
+  if ($ended -ne 1605) {
+    Show-Log $log
+    Fault 'the removal asked by another account was not refused with 1605'
+  }
+  $tree = Show-Tree 'after the removal asked by the second account'
+  if ($tree.missing.Count -or $tree.changed.Count -or $tree.extra.Count) { Fault 'the removal asked by another account changed the installed files' }
+  $his = Get-State $script:login
+  Write-Host "the Windows Installer says of the suite, to the pilot, after it: $his (5: installed for the account that asks)"
+  if ($his -ne 5) { Fault 'after the removal asked by another account, the suite is no longer installed for the pilot' }
 }
 
 function Compare-Tree {
@@ -378,22 +468,34 @@ if ($Step -eq 'install') {
     exit 1
   }
 
+  # The verdict is on what the Windows Installer holds (the ergonomist's order, 29 Dec 2026): an installation of ONE
+  # account. The line of the list of the applications was found on the side of the machine and not in the pilot's own
+  # part of the registry (runs 52505828721 and 52508348205): known, not explained, so it is said at every run and
+  # judged only on being a line of the Windows Installer
   Say 'What Windows registered'
-  Show-Registration $log
+  $found = Show-Registration $log
   $listed = Get-Listed
+  $registered = $null
   if ($listed.there) {
     Write-Host "in the list of the applications of the pilot: $(Clean $listed.name), version $(Clean $listed.version)"
-    if ($listed.name -ne 'SOG Suite' -or $listed.version -ne $facts.product_version) { Fault 'the name or the version Windows registered is not the one of the build' }
+    $registered = @($listed.name, $listed.version)
   }
   else {
-    Read-Pilot 'listed' | Select-Object -First 3 | ForEach-Object { Write-Host "  reg: $(Clean $_)" }
-    Fault 'Windows did not register the suite for this account'
+    Write-Host 'the pilot has no line of the list of the applications in his own part of the registry:'
+    $said = Read-Pilot 'listed'
+    foreach ($line in ($said | Select-Object -First 3)) { Write-Host "  reg: $(Clean $line)" }
   }
-  foreach ($machine in 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') {
-    if (Test-Path -LiteralPath (Join-Path $machine $product)) { Fault 'the suite is registered for the whole machine' }
+  foreach ($row in $found['rows']) {
+    Write-Host "known, not explained: the line of the list of the applications is on the side of the machine ($($row['list'])), where every account of the station reads it"
+    if ($row['WindowsInstaller'] -ne '1') { Fault 'the line on the side of the machine is not a line of the Windows Installer (no WindowsInstaller = 1)' }
+    if ($null -eq $registered) { $registered = @($row['DisplayName'], $row['DisplayVersion']) }
   }
-  $his = Get-State $true
-  $other = Get-State $false
+  if ($null -eq $registered) { Fault 'Windows lists the suite nowhere: neither for the pilot nor on the side of the machine' }
+  elseif ($registered[0] -ne 'SOG Suite' -or $registered[1] -ne $facts.product_version) { Fault 'the name or the version Windows registered is not the one of the build' }
+  if ($found['forMachine']) { Fault 'the Windows Installer keeps the suite for the whole machine (under S-1-5-18)' }
+  if (@($found['assigned'] | Where-Object { $_ -ne 0 }).Count) { Fault 'the log of msiexec says an installation that is not of one account (Assignment is not 0)' }
+  $his = Get-State $script:login
+  $other = Get-State $null
   Write-Host "the Windows Installer says of the suite, to the pilot: $his; to the account of the machine, which is another account: $other (5: installed for the account that asks; 2: installed for another account; -1: not known)"
   if ($his -ne 5) { Fault 'the Windows Installer does not hold the suite as installed for the pilot' }
   # 2 is the answer of an installation of ONE account, seen from another (run 52505828721); 5 would be the whole machine
@@ -459,7 +561,7 @@ if ($Step -eq 'start') {
       Write-Host 'the launcher was still running: stopped'
       Stop-Tree $suite
     }
-    Stop-PilotPrograms
+    Stop-Programs $script:sid 'the pilot'
     $adapters | Enable-NetAdapter -Confirm:$false
     $back = $false
     foreach ($second in 1..90) {
@@ -503,6 +605,11 @@ if ($Step -eq 'remove') {
   }
   try {
     if (Read-PilotFolders) {
+      Say 'A second standard account of this machine, made for this step: what it gets of the suite of the pilot'
+      $before = Get-State $script:login
+      if ($before -eq 5) { Test-Neighbour }
+      else { Write-Host "the Windows Installer does not hold the suite as installed for the pilot (it says $before): the second account is not made" }
+
       Say 'msiexec /x, silent, as the pilot'
       $kept = @(Get-ChildItem -LiteralPath $script:keep -Recurse -Force -ErrorAction SilentlyContinue).Count
       $log = Join-Path $Scratch 'remove.log'
@@ -527,15 +634,25 @@ if ($Step -eq 'remove') {
       foreach ($entry in $layout.entries) {
         if (Test-Path -LiteralPath (Join-Path $script:menu ($entry.name.en + '.lnk'))) { Fault "the entry $($entry.name.en) is still in the Start menu" }
       }
-      if ((Get-Listed).there) { Fault 'Windows still lists the suite for this account' } else { Write-Host 'Windows no longer lists the suite; no entry of the Start menu is left' }
+      $still = 0
+      if ((Get-Listed).there) { $still += 1; Fault 'Windows still lists the suite for this account' }
+      foreach ($list in 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') {
+        if (Test-Path -LiteralPath (Join-Path $list $product)) { $still += 1; Fault 'the removal left the line of the list of the applications on the side of the machine' }
+      }
+      $final = Get-State $script:login
+      Write-Host "the Windows Installer says of the suite, to the pilot, after the removal: $final (-1: not known)"
+      if ($final -eq 5) { Fault 'the Windows Installer still holds the suite as installed for the pilot' }
+      if (-not $still) { Write-Host 'Windows no longer lists the suite, for the pilot or on the side of the machine; no entry of the Start menu is left' }
       $after = @(Get-ChildItem -LiteralPath $script:keep -Recurse -Force -ErrorAction SilentlyContinue).Count
       Write-Host "$after path(s) of the state of the account stay in its own folder ($kept before the removal)"
       if ($after -ne $kept) { Fault 'the removal changed what the suite kept' }
     }
   }
   finally {
-    Say 'The account of the trial, taken away'
-    Stop-PilotPrograms
+    Say 'The accounts of the trial, taken away'
+    # the second account first; a fault there never keeps the account of the pilot on the machine
+    try { Remove-Neighbour } catch { Fault "the second account could not be taken away: $(Clean $_.Exception.Message)" }
+    Stop-Programs $script:sid 'the pilot'
     Remove-LocalUser -SID $script:sid
     Remove-Item -LiteralPath $made -Force
     if (@(Get-LocalUser | Where-Object { $_.Name -eq $PILOT }).Count) { Fault "the account $PILOT is still on the machine" } else { Write-Host "the account $PILOT is no longer on the machine" }
