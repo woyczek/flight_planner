@@ -28,6 +28,7 @@ import re
 import shutil
 import subprocess
 import sys
+from xml.etree import ElementTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -241,6 +242,29 @@ def compare(listed, place, what):
     return len(found)
 
 
+def script_named(said, info):
+    """What in the two descriptions of a package (Distribution, PackageInfo) names a script, or None. A script of a
+    package is an element of PackageInfo (scripts, preinstall, postinstall) or a program of the Distribution; the
+    attribute « postinstall-action » is none of them: pkgbuild writes there what macOS does once the files are put
+    (nothing, a logout, a restart), and only « none » is accepted. Every other use of the words is refused."""
+    try:
+        root = ElementTree.fromstring(info)
+    except ElementTree.ParseError:
+        return 'its PackageInfo cannot be read'
+    if any(e.tag.rsplit('}', 1)[-1].lower() in ('scripts', 'preinstall', 'postinstall') for e in root.iter()):
+        return 'its PackageInfo has an element for a script'
+    if any(e.get('postinstall-action', 'none') != 'none' for e in root.iter()):
+        return 'its PackageInfo asks for an action after the installation'
+    plain = re.sub(rb'postinstall-action\s*=\s*"none"', b'', info.lower())
+    for what, text in (('Distribution', said.lower()), ('PackageInfo', plain)):
+        for word in SCRIPT_WORDS:
+            at = text.find(word)
+            if at >= 0:
+                near = re.sub(r'[^\x20-\x7e]', '?', text[max(0, at - 40):at + len(word) + 40].decode('latin-1'))
+                return f'its {what} names {word.decode()} (« {near} »)'
+    return None
+
+
 def check(work, package):
     """Reads the built .pkg with the tools of macOS: no script anywhere, the pages and the package of this file, the
     files it unpacks are the staged ones, byte for byte, all owned by root."""
@@ -260,9 +284,9 @@ def check(work, package):
         fail(f'{package}: its part holds {part}: a script, or a file that is not expected')
     with open(os.path.join(look, COMPONENT, 'PackageInfo'), 'rb') as f:
         info = f.read()
-    for word in SCRIPT_WORDS:
-        if word in said.lower() or word in info.lower():
-            fail(f'{package}: its description names {word.decode()}: a script runs at installation')
+    found = script_named(said, info)
+    if found:
+        fail(f'{package}: {found}: a script runs at installation')
     if f'identifier="{IDENTIFIER}"'.encode() not in info or f'install-location="{PLACE}"'.encode() not in info or b'auth="root"' not in info:
         fail(f'{package}: its part does not say the identifier, the place and the owner of this file')
     for lang in LANGS:
