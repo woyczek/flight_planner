@@ -122,7 +122,11 @@ function New-Pilot {
   $secret = New-Secret
   $account = New-LocalUser -Name $PILOT -Password $secret -Description 'Trial account of the SOG suite installer'
   $sid = $account.SID.Value
-  if ($sid -notmatch '^S-1-5-21-[0-9-]+$') { throw 'the account made has not the number of a local account' }
+  if ($sid -notmatch '^S-1-5-21-[0-9-]+$') {
+    # the name was read absent a moment ago, so it is the account just made: taken away by its name, in this one case
+    Remove-LocalUser -Name $PILOT
+    throw 'the account made has not the number of a local account'
+  }
   [IO.File]::WriteAllText($made, $sid)
   # "Users" (S-1-5-32-545) and no other group: a standard account
   Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $sid
@@ -140,13 +144,21 @@ function Use-Pilot {
   $true
 }
 
+function Get-Console([string]$name, [string]$part) {
+  # one of the two files a program of an account writes itself: the ones of the second account (names in "near-") are
+  # in the one folder it may write in
+  $folder = if ($name -like 'near-*') { Join-Path $Scratch 'near' } else { $Scratch }
+  Join-Path $folder "$name.$part.txt"
+}
+
 function Start-Pilot([string]$file, [string]$arguments, [string]$name, [string]$folder = $Scratch, $login = $script:login) {
   # one program as the pilot (or as the second account, when its login is given), with his own profile, no keyboard
   # behind it and its console in two files of the folder of the trial. The order (program, arguments, folder, the two
   # files) goes in a file, read by windows_as_pilot.ps1
-  foreach ($part in 'out', 'err', 'pilot.out', 'pilot.err') { Remove-Item -LiteralPath (Join-Path $Scratch "$name.$part.txt") -Force -ErrorAction SilentlyContinue }
+  foreach ($part in 'out', 'err') { Remove-Item -LiteralPath (Get-Console $name $part) -Force -ErrorAction SilentlyContinue }
+  foreach ($part in 'pilot.out', 'pilot.err') { Remove-Item -LiteralPath (Join-Path $Scratch "$name.$part.txt") -Force -ErrorAction SilentlyContinue }
   $order = Join-Path $Scratch "$name.order.json"
-  $asked = @{ file = $file; arguments = $arguments; folder = $folder; out = (Join-Path $Scratch "$name.out.txt"); err = (Join-Path $Scratch "$name.err.txt") }
+  $asked = @{ file = $file; arguments = $arguments; folder = $folder; out = (Get-Console $name 'out'); err = (Get-Console $name 'err') }
   [IO.File]::WriteAllText($order, ($asked | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
   $empty = Join-Path $Scratch 'empty.txt'
   [IO.File]::WriteAllText($empty, '')
@@ -180,8 +192,7 @@ function Invoke-Pilot([string]$file, [string]$arguments, [string]$name, [int]$se
 function Read-Pilot([string]$name) {
   # what the program wrote, then what windows_as_pilot.ps1 itself said (a refusal, an error of PowerShell)
   $lines = @()
-  foreach ($part in 'out', 'err', 'pilot.out', 'pilot.err') {
-    $path = Join-Path $Scratch "$name.$part.txt"
+  foreach ($path in (Get-Console $name 'out'), (Get-Console $name 'err'), (Join-Path $Scratch "$name.pilot.out.txt"), (Join-Path $Scratch "$name.pilot.err.txt")) {
     if (Test-Path -LiteralPath $path) { $lines += @(Get-Content -LiteralPath $path -Encoding UTF8) }
   }
   , $lines
@@ -351,14 +362,23 @@ function New-Neighbour {
   $secret = New-Secret
   $account = New-LocalUser -Name $NEIGHBOUR -Password $secret -Description 'Second trial account of the SOG suite installer'
   $number = $account.SID.Value
-  if ($number -notmatch '^S-1-5-21-[0-9-]+$') { throw 'the second account made has not the number of a local account' }
+  if ($number -notmatch '^S-1-5-21-[0-9-]+$') {
+    # the name was read absent a moment ago, so it is the account just made: taken away by its name, in this one case
+    Remove-LocalUser -Name $NEIGHBOUR
+    throw 'the second account made has not the number of a local account'
+  }
   # known from here on: the end of the step takes this account away, whatever happens next
   $script:nearSid = $number
   Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $number
   $script:nearLogin = New-Object Management.Automation.PSCredential ("$env:COMPUTERNAME\$NEIGHBOUR", $secret)
-  # the folder of the trial: its programs read their order there and write their console there
-  & (Join-Path $system 'icacls.exe') $Scratch /grant "*${number}:(OI)(CI)M" /T /Q | Out-Null
+  # the folder of the trial: its programs READ their order and windows_as_pilot.ps1 there, and change nothing of what
+  # the pilot starts afterwards; they write their console and the log of msiexec in one folder of their own
+  & (Join-Path $system 'icacls.exe') $Scratch /grant "*${number}:(OI)(CI)RX" /T /Q | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'the folder of the trial could not be opened to the second account' }
+  $near = Join-Path $Scratch 'near'
+  [void](New-Item -ItemType Directory -Path $near -Force)
+  & (Join-Path $system 'icacls.exe') $near /grant "*${number}:(OI)(CI)M" /Q | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw 'the folder of the second account could not be opened to it' }
   $true
 }
 
@@ -384,11 +404,11 @@ function Test-Neighbour {
   if ($state -ne 2) { Fault 'the Windows Installer does not answer the second account that the suite is installed for another account' }
   foreach ($list in 'HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') {
     $code = Invoke-Pilot (Join-Path $system 'reg.exe') "query $list\$product" 'near-key' 120 $Scratch $script:nearLogin
-    Write-Host "  what the second account reads of $list (reg.exe ended with $code; printed, not judged; 20 lines at most):"
+    Write-Host "  what the second account reads of $list (reg.exe ended with $code; printed, not judged; 60 lines at most):"
     $said = Read-Pilot 'near-key'
-    foreach ($line in ($said | Select-Object -First 20)) { Write-Host "  reads: $(Clean $line)" }
+    foreach ($line in ($said | Select-Object -First 60)) { Write-Host "  reads: $(Clean $line)" }
   }
-  $log = Join-Path $Scratch 'near-remove.log'
+  $log = Join-Path $Scratch 'near\remove.log'
   $ended = Invoke-Pilot (Join-Path $system 'msiexec.exe') "/x $product /qn /norestart /l*v `"$log`"" 'near-remove' 900 $Scratch $script:nearLogin
   Write-Host "msiexec /x, asked by the second account, ended with $ended (1605: Windows knows no such product for this account)"
   if ($ended -ne 1605) {
