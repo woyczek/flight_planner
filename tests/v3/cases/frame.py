@@ -25737,7 +25737,7 @@ def k3072(c):
       clear(); const f1 = make('started', true, 'LFRS'), f2 = make('launcher', false, 'LFRS'), f3 = make('started', false, 'LFRS'); await wait(300);
       out.open = [f1.says(), f2.says(), f3.says(), f1.log.added.length + f2.log.added.length + f3.log.added.length]; for (const h of [f1, f2, f3]) h.slot.remove();
       out.tx = { building: t(H.HOME_TX.building, { c: country, s: t(H.HOME_TX.from, { s: 'openAIP' }) }), already: t(H.HOME_TX.already, { c: country }), elsewhere: t(H.HOME_TX.elsewhere, { c: country }),
-        waiting: t(H.HOME_TX.waiting, { c: country }), busyGone: H.HOME_TX.busy === undefined, country, notStarted: t(H.HOME_TX.notStarted, { c: country }), notYet: t(H.HOME_TX.notYet, { c: country }), retry: t(H.HOME_TX.retry), willBuild: H.HOME_TX.willBuild || null, failed: H.HOME_TX.failed || null };
+        waiting: t(H.HOME_TX.waiting, { c: country }), busyGone: H.HOME_TX.busy === undefined, country, notStarted: t(H.HOME_TX.notStarted, { c: country }), limited: t(H.HOME_TX.limited), notYet: t(H.HOME_TX.notYet, { c: country }), retry: t(H.HOME_TX.retry), willBuild: H.HOME_TX.willBuild || null, failed: H.HOME_TX.failed || null };
       return out }""", lang)
     tx = got['tx']
     c.ok(tx['willBuild'] is None and tx['failed'] is None, [tx['willBuild'], tx['failed']], 'the promise form (« seront téléchargées ») and the first « failed » sentence are gone', what='no promise')
@@ -25749,8 +25749,9 @@ def k3072(c):
     c.eq([got['started']['retry'], got['started']['notes']], [0, []], 'a job started: no button, no note', what='started: quiet')
     c.eq(norm(got['already']['says']), norm(tx['already']), 'the data is already here: said', what='already')
     c.eq(norm(got['launcher']['says']), norm(tx['elsewhere']), 'no launcher on this device: where it is prepared', what='launcher')
-    for name in ('busy', 'limit', 'refused'):
-        c.eq([norm(got[name]['says']), got[name]['retry'], got[name]['notes']], [norm(tx['waiting']), 0, []], 'a job running, or a limited or refused automatic request: the line « se prépareront ensuite », NO button, no note (the watch asks again by itself)', what=f'{name}: waiting')
+    c.eq([norm(got['busy']['says']), got['busy']['retry'], got['busy']['notes']], [norm(tx['waiting']), 0, []], 'a job running: the line « se prépareront ensuite », NO button, no note (the watch asks again by itself)', what='busy: waiting')
+    c.eq([norm(got['limit']['says']), got['limit']['retry'], got['limit']['notes']], [norm(tx['limited']), 0, []], 'the ceiling of the automatic requests (`auto-limit`): ITS cause « Trop de téléchargements demandés… », no button, no note (a gesture would be refused at once; the same sentence as the note of the watch)', what='limit: ceiling')
+    c.eq([norm(got['refused']['says']), got['refused']['retry'], got['refused']['notes']], [norm(tx['notStarted']), 0, []], 'the automatic request refused (`auto-refused`): « n’a pas démarré » as in the note of the watch, no button, no note (never the sentence of another job)', what='refused: not started')
     c.ok(tx['busyGone'], tx['busyGone'], 'the sentence « pas encore demandées » and its button are gone', what='no old busy')
     c.eq([got['personal'][0][0].split(' [')[0], got['personal'][0][1], got['personal'][1]], [tx['country'] + ' : usage personnel non coché.', False, [{'home': 'LFRS'}]], 'a layer of the country waits for the tick (`need({ home })` says `not-personal`): the common sentence with the country, visible, asked once with the usual aerodrome only', what='personal')
     c.eq([got['noPersonal'][0], got['noPersonal'][1]], ['', True], 'nothing waits for the tick: no sentence, the line is hidden', what='no personal')

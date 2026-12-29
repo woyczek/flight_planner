@@ -49,7 +49,7 @@ export const HOME_TX = {
     'Die Daten von {c} werden{s} heruntergeladen und dann im Hintergrund vorbereitet, ohne Konto.',
     'Los datos de {c} se están descargando{s} y luego se preparan en segundo plano, sin cuenta.'
   ],
-  // un travail tourne déjà sur ce poste (ou la demande automatique est limitée ou refusée : `auto-limit`, `auto-refused`) : le pays est en ATTENTE (l'ergonome, 24 déc. 2026) : le terrain habituel est une entrée de `need`
+  // un travail tourne déjà sur ce poste (`busy` ; le plafond `auto-limit` a sa phrase `limited`, `auto-refused` dit « n'a pas démarré » : même cause que dans la note de la veille) : le pays est en ATTENTE (l'ergonome, 24 déc. 2026) : le terrain habituel est une entrée de `need`
   // (rôle `home`), la veille du cadre (need_flight.js) le redemande d'elle-même quand le poste est libre ; aucun bouton, rien à faire
   waiting: ['Un autre travail est en cours sur ce poste. Les données de {c} se prépareront ensuite.',
     'Another job is running on this workstation. The data of {c} will be prepared afterwards.',
@@ -231,13 +231,18 @@ export function mountHome(root, o) {
       r = await Promise.resolve(ref().add(v)).catch(() => null);
     if (gone || code() !== v) return;
     const state = r?.state,
-      waits = ['busy', 'auto-limit', 'auto-refused'].includes(state),
+      waits = state === 'busy',
+      // le même code de refus dit la même cause partout (need_say.js, l'ergonome 29 déc. 2026) : le plafond des demandes automatiques sa phrase, le refus d'office « n'a pas démarré » ; ni bouton ni note (un geste serait refusé aussitôt)
+      limited = state === 'auto-limit',
+      refused = state === 'auto-refused',
       known = ['launcher', 'already', 'started'].includes(state) || p.already;
     draw(state === 'launcher' ? t(HOME_TX.elsewhere, {
       c
     }) : state === 'already' || ref().preview?.(v)?.already ? t(HOME_TX.already, {
       c
     }) : waits ? t(HOME_TX.waiting, {
+      c
+    }) : limited ? t(HOME_TX.limited) : refused ? t(HOME_TX.notStarted, {
       c
     }) : state === 'started' ? t(HOME_TX.building, {
       c,
@@ -249,7 +254,7 @@ export function mountHome(root, o) {
     }));
     await personal(v, p, c);
     // la demande n'est pas partie : UNE note flottante (la même clé la remplace), avec « Réessayer » qui rappelle la même demande
-    if (!waits && !known) window.SogFrame?.notify?.(t(HOME_TX.notStarted, {
+    if (!waits && !limited && !refused && !known) window.SogFrame?.notify?.(t(HOME_TX.notStarted, {
       c
     }), 'warn', {
       key: 'home-country-build',
