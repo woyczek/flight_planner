@@ -27,6 +27,7 @@ import {
 import {
   triOf
 } from '../../frame/lib/mission.js';
+import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
 /** Les champs saisis du Cadre qui ne sont pas dans editor_view.js : la clé de `s.ed.cadre` qu'ils écrivent. */
 export const KEYS = {
@@ -37,13 +38,8 @@ export const KEYS = {
 /** Les lettres d'équipe proposées après le numéro d'une opération (A, B, C ; Z : l'organisation d'un exercice, V2). */
 const CREWS = ['', 'A', 'B', 'C', 'Z'];
 
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;'
-} [c]));
+/** Échappe un texte pour du HTML. */
+const esc = globalThis.FrameEsc;
 
 /** Voir l'en-tête. */
 export function crewChoices(id, next = '') {
