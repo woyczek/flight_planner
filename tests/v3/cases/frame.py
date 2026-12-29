@@ -1615,6 +1615,23 @@ def a47(c):
     c.eq(opened, [{'id': 'data'}], 'the id only goes to the launcher, never a path', what='open request')
 
 
+def _sites_view_on_invented_data(L, company='https://compagnie.example.org', user=('https://ajout.example.org',)):
+    """`L.sites_view()` of the launcher read on an INVENTED data root (a case never reads the data of the workstation, the guard of the pass refuses it): a throw-away folder of the temp folder with the setting
+    of a company site (airline/settings.json) and a site added on this workstation (secrets/sites.json), so that the groups have lines on any workstation; the launcher's paths are put back after the call."""
+    with tempfile.TemporaryDirectory(prefix='sites-view-') as td:
+        root = Path(td)
+        (root / 'data' / 'airline').mkdir(parents=True)
+        (root / 'data' / 'airline' / 'settings.json').write_text(json.dumps({'site': company}), encoding='utf-8')
+        (root / 'secrets').mkdir()
+        (root / 'secrets' / 'sites.json').write_text(json.dumps({'sites': list(user)}), encoding='utf-8')
+        was = (L.DATA, L.SITES_FILE, L.DEFA_STATE)
+        L.DATA, L.SITES_FILE, L.DEFA_STATE = str(root / 'data'), str(root / 'secrets' / 'sites.json'), str(root / 'defa_site.json')
+        try:
+            return L.sites_view()
+        finally:
+            L.DATA, L.SITES_FILE, L.DEFA_STATE = was
+
+
 @case('A560', 'Administration › Sites the suite can contact: read only, sorted by origin, every host of the policy shown, the relayed ones marked', 'A', designs=('standard',), screens=False, night=False, langs4=True,
       rule='SOG-0121 (option A, 11 Dec 2026): the card reads the launcher\'s tables as they are (GET /__setup/sites: fixed, config, modules by module, pages, user, relay) and invents none; categories = the ORIGIN of each host; every host of csp_policy.CONNECT is displayed; a host the launcher\'s relay calls says « passe par le lanceur »; nothing to type')
 def a560(c):
@@ -1622,8 +1639,9 @@ def a560(c):
     import sys
     sys.path.insert(0, str(ROOT / 'tools'))
     L = importlib.import_module('launch')
-    real = L.sites_view()
-    body = dict(real, user=['https://ajout.example.org'])
+    real = _sites_view_on_invented_data(L)
+    c.ok(real.get('company', {}).get('host') == 'compagnie.example.org' and real['user'] == ['https://ajout.example.org'], str((real.get('company'), real['user'])), 'the invented data root gives a company site and a site added here: the groups have lines on any workstation')
+    body = real
     asked = []
     status = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True,
               'relaxNav': False, 'host': 'TEST', 'lan': False}
@@ -21132,7 +21150,7 @@ def a609(c):
 def a610(c):
     sys.path.insert(0, str(ROOT / 'tools'))
     L = importlib.import_module('launch')
-    real = L.sites_view()
+    real = _sites_view_on_invented_data(L)
     names, pages = L.cspmod.PAGE_NAMES, list(L.cspmod.PAGES)
     c.eq([p for p in pages if not (len(names.get(p, [])) == 4 and all(names[p]))], [], 'every page with a host of its own has its name in four languages', what='declared')
     c.eq([p for p in names if p not in pages], [], 'and no name without its page', what='orphan')
