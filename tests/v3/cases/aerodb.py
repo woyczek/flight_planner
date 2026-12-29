@@ -40065,7 +40065,7 @@ const mk = (files0, o = {}) => {
     current: async () => o.cur || null,
     job: (route, body, opt = {}) => {
       if (body.verb === 'rad-state') return Promise.resolve({ state: 'done', result: { state: (o.radStates || ['held']).shift() || 'held' } }); // the state the launcher says, in turn
-      if (body.verb === 'rad-take') { rads.push({ set: body.set, verb: body.verb, auto: body.auto, why: body.why, args: body.args }); if (o.radMode === 'throw') return Promise.reject(new Error('boom')); if (o.radMode === 'null') return Promise.resolve(null); return Promise.resolve(o.radBusy ? { status: 409, reason: 'busy' } : o.radMode === 'refused' ? { status: 403 } : o.radMode === 'off' ? { state: 'done', result: { state: 'off' } } : o.radMode === 'failed' ? { state: 'done', result: { state: 'failed', reason: 'network' } } : { state: 'done', result: { state: 'read' } }); }
+      if (body.verb === 'rad-take') { rads.push({ set: body.set, verb: body.verb, auto: body.auto, why: body.why, args: body.args }); if (o.radMode === 'throw') return Promise.reject(new Error('boom')); if (o.radMode === 'null') return Promise.resolve(null); return Promise.resolve(o.radBusy ? { status: 409, reason: 'busy' } : o.radMode === 'refused' ? { status: 403 } : o.radMode === 'cancelled' ? { state: 'cancelled', ok: false, job: 'j9' } : o.radMode === 'released' ? { state: 'cancelled', ok: false, released: true, result: { reason: 'released' }, job: 'j9' } : o.radMode === 'off' ? { state: 'done', result: { state: 'off' } } : o.radMode === 'failed' ? { state: 'done', result: { state: 'failed', reason: 'network' } } : { state: 'done', result: { state: 'read' } }); }
       if (body.verb !== 'update') return Promise.resolve({ state: 'done', result: { hosts: [] } });
       if (o.autoRefuse && body.auto === true) return new Promise(res => setTimeout(() => res({ status: 409, reason: 'auto-limit' }), o.autoRefuse)); // the launcher refuses the AUTOMATIC request after a while (its guard); a gesture is never refused by it
       if ('failNow' in o) return o.failNow instanceof Error ? Promise.reject(o.failNow) : Promise.resolve(o.failNow); // the launcher answers at once with a failure (no progress)
@@ -40083,7 +40083,7 @@ const ok = { state: 'done', ok: true, result: { ok: true } }, bad = { ok: false,
 const fin = (m, i, v) => { if (m.calls[i]) m.calls[i].end(v); };
 const need = async (m, list, opts) => { try { return await m.db.reference.take(list, opts); } catch (e) { return { threw: String(e && e.message || e) }; } };
 const out = {};
-setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process.exit(0); }, 8000);
+setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process.exit(0); }, 20000);
 (async () => {
   // 1. two aerodromes of one country: ONE update, the zone alone, the coverage written first
   let m = mk({});
@@ -40229,6 +40229,9 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
   m = mk({}, { none: true }); { let rs = 0; m.db.on('rad', () => { rs++; }); const r = await need(m, [{ ...rl, wait: true }]); const d = await m.db.radEnsure({ dep: 'LFXC', arr: 'LFXD', fl: 100, rules: 'I', date: '2026-12-30' }); await tick(60); out.radNoLauncher = [r.rad === undefined ? null : r.rad, r.skipped, r.left, m.rads.length, d.state, rs]; }
   // a failure for one day does not hold the flight of the next cycle: the facts carry the day (the memory of the session is by facts)
   m = mk({}, { radMode: 'failed' }); { await need(m, [rl]); await tick(40); await need(m, [{ ...rl, date: '2027-01-30' }]); await tick(40); await need(m, [{ ...rl, date: '2027-01-30' }]); await tick(40); out.radDays = m.rads.map(x => x.args.date); }
+  // 23. A TAKE CUT BY THE PILOT (« Arrêter », Features, 29 Dec 2026): the job ends `cancelled` (or released): the call answers a FINAL state (`failed`, no cause), the signal goes at its end, and the SAME facts are not asked again in the session (the calculation goes on without the RAD)
+  out.radCut = [];
+  for (const mode of ['cancelled', 'released']) { m = mk({}, { radMode: mode }); let rs = 0; m.db.on('rad', () => { rs++; }); const d = await m.db.radEnsure({ dep: 'LFXC', arr: 'LFXD', fl: 100, rules: 'I', date: '2026-12-30' }); await tick(40); const r1 = await need(m, [rl]); await tick(60); const r2 = await need(m, [rl]); await tick(60); out.radCut.push([mode, d, rs, m.rads.length, r2.skipped, r2.rad === undefined ? null : r2.rad]); }
   console.log(JSON.stringify(out)); process.exit(0);
 })().catch(e => { console.log('ERR ' + (e && e.stack || e)); process.exit(1); });
 """
@@ -40292,6 +40295,7 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     c.eq(o.get('radFollow'), [2, 5, 5], 'a take the launcher QUEUES: said at the start and at the end of the call (2), then the follow reads `radState()` and says every CHANGE (queued, running, read), once the state is final it stops', what='rad follow')
     c.eq(o.get('radEnds'), [[m, {'asked': True, 'wait': True}, 1, 2, True] for m in ('refused', 'off', 'failed', 'null', 'throw')], 'refused, off, failed, no answer, a call that throws: ONE request, the signal `rad` goes twice (start, end) and `radState()` answers a closed state: the screen that waits is always freed', what='wait ends')
     c.eq(o.get('radNoLauncher'), [None, [{'layer': 'fra-rad', 'why': 'launcher'}], [], 0, 'not-needed', 1], 'no launcher of this computer: `take` asks nothing and promises NO wait (`skipped: launcher`, nothing in `left`); `radEnsure` answers `not-needed` and says the end once', what='no launcher')
+    c.eq(o.get('radCut'), [[m, {'state': 'failed'}, 4, 2, [{'layer': 'fra-rad', 'why': 'tried'}], None] for m in ('cancelled', 'released')], 'a take CUT by the pilot (cancelled, released): the call answers `failed` (final, no cause), the signal goes at its end (start and end of the direct call, start and end of the take that follows), and the same facts are not asked again by `take` (`tried`): the calculation goes on without the RAD', what='take cut')
     c.eq(o.get('radDays'), ['2026-12-30', '2027-01-30'], 'a take that failed for one day is not asked again for the same facts, but the flight of the next cycle (another day) is asked: the facts carry the day', what='days')
     c.eq(o.get('radOneFollow'), [7, 2], 'two takes queued at once: ONE follow only (two requests = four sayings, the follow three changes)', what='rad one follow')
     c.eq(o.get('radBound'), [3, 3], 'a state that never becomes final: the follow is BOUNDED (`W.polls` reads), it says the start, the end, the first reading, then the changes only (none)', what='rad bound')
