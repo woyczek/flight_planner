@@ -1160,10 +1160,12 @@ aviationweather's JSON without the fields is read from its raw text) and sets `t
 - **The departure follows the same rule** (ergonomist, 29 Dec 2026; case F516): the category rule read the arrival and the alternate only, so a departure in IFR made no point. It now
   reads the three alike — the category of the weather card at the hour of the aerodrome (the TAF first, else the METAR), then its temporary groups, « au départ » for
   the place.
-- **One category point per aerodrome** (ergonomist, 29 Dec 2026; case F517). Before: the base group, then one point per temporary group. Now ONE line: the base group and the WORST
-  temporary group that is IFR or LIFR (`worse`: LIFR before IFR, then the lower ceiling, then the shorter visibility) — « LFXD à l’arrivée : IFR, LIFR par moments (plafond 200 ft,
-  visibilité 0,8 km). », the figures of the worse of the two, the source of the temporary group after the base's (« TAF pour 17:00Z · TEMPO »). The same category on both sides: the base
-  alone. A fine base: the worst temporary group alone, as before. Assembled from the existing pieces, no new word.
+- **One category point per aerodrome** (ergonomist, 29 Dec 2026; case F517). Before: the base group, then one point per temporary group. Now ONE line, which says the most penalising (the raw
+  TAF says the detail): the base group and the WORST temporary group that is IFR or LIFR. « Worse » = LIFR before IFR, then the lower ceiling, then the shorter visibility (`worse`).
+  A temporary group of a WORSE category than the base is said after it, with its word and its figures: « LFXD à l’arrivée : IFR, LIFR par moments (plafond 200 ft, visibilité 0,8 km). »,
+  source « TAF pour 17:00Z · TEMPO ». The SAME category on both sides: the base alone, with the figures of the worse of the two, and « · TEMPO » after the source when they come from the
+  temporary group (« IFR (plafond 600 ft, …) »). A temporary group BETTER than the base (base LIFR, TEMPO IFR): the base alone — an attention point does not announce a passing
+  improvement. A fine base: the worst temporary group alone, as before. Assembled from the existing pieces, no new word.
 
 **The Level field** (step Flight; `judgeEntry`, `marquer` of `entry_check.js`; case K2790). Read on LEAVING the field, never on a keystroke.
 « 80 », « 080 », « FL080 », « fl80 » are all the level 80 (the prefix FL, any case, a space allowed). Left invalid, the field keeps what was

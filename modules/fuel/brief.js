@@ -213,19 +213,24 @@ function ruleWxCategory(d, h) {
       }),
       n = out.length;
     if (s.st) {
-      // UN point par terrain (l'ergonome, 29/12) : le groupe de base et le PIRE des groupes temporaires IFR ou LIFR, dits en une ligne — la base
-      // d'abord, puis le temporaire avec son mot, les valeurs du pire des deux, les deux sources ; même catégorie des deux côtés : la base seule
+      // UN point par terrain (l'ergonome, 29/12), qui dit le plus pénalisant — le TAF brut dit le détail. Le groupe de base et le PIRE des groupes
+      // temporaires IFR ou LIFR : un temporaire d'une catégorie PIRE que la base est dit après elle, avec son mot et ses valeurs (« IFR, LIFR par
+      // moments ») ; de la même catégorie, la base seule avec les valeurs du pire des deux ; MEILLEUR que la base, la base seule (un point d'attention
+      // n'annonce pas une amélioration passagère). La source du temporaire suit celle de la base dès que les valeurs viennent de lui.
       const base = BAD(s.st.cat) ? s.st : null,
-        g = (s.st.tempo || []).filter(x => BAD(x.cat)).reduce((w, x) => !w || worse(x, w) ? x : w, null);
-      if (g && !(base && base.cat === g.cat)) {
+        g = (s.st.tempo || []).filter(x => BAD(x.cat)).reduce((w, x) => !w || worse(x, w) ? x : w, null),
+        gSrc = g ? `${src} · ${g.change || 'TEMPO'}` : src;
+      if (g && !(base && base.cat === g.cat) && !(base && base.cat === 'LIFR')) {
         const isProb = /^PROB/.test(g.change || ''),
           p = g.prob ?? (/^PROB(\d+)/.exec(g.change || '') || [])[1],
           mode = !isProb ? h.tt(TX.modeTempo) : p ? h.tt(TX.modeProb, {
             n: p
-          }) : h.tt(TX.modeProbNone),
-          v = base && !worse(g, base) ? base : g;
-        out.push(pt(AMBER, say(base ? `${base.cat}, ${g.cat}` : g.cat, mode, v.ceil, v.vis), `${src} · ${g.change || 'TEMPO'}`));
-      } else if (base) out.push(pt(AMBER, say(base.cat, '', base.ceil, base.vis), src));
+          }) : h.tt(TX.modeProbNone);
+        out.push(pt(AMBER, say(base ? `${base.cat}, ${g.cat}` : g.cat, mode, g.ceil, g.vis), gSrc));
+      } else if (base) {
+        const v = g && g.cat === base.cat && worse(g, base) ? g : base;
+        out.push(pt(AMBER, say(base.cat, '', v.ceil, v.vis), v === g ? gSrc : src));
+      }
     }
     // la tendance du METAR (l'ergonome, 29/12) : seulement sans TAF lu pour le terrain (elle comble le TAF absent, ne le double jamais) ; jamais un second
     // point de catégorie pour un terrain qui en a déjà un

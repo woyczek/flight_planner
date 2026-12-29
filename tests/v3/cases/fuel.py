@@ -22746,8 +22746,8 @@ def f516(c):
     c.eq(got['metar'], [['amber', 'LFXC au départ : IFR (plafond 800 ft, visibilité 1,6 km).', 'METAR 14:30Z · pour 15:00Z']],
          'a departure whose METAR is IFR: ONE point, « au départ », never doubled by the trend of the same METAR', what='METAR IFR')
     # rewritten with the one point per aerodrome (F517): it expected two points, the base then the TEMPO — the rule changed, not a defect of the code
-    c.eq(got['taf'], [['amber', 'LFXC au départ : LIFR, IFR par moments (plafond 300 ft, visibilité 0,8 km).', 'TAF pour 15:00Z · TEMPO']],
-         'a TAF read at the hour of the departure: its base group and its temporary group that is IFR in ONE point — the rule of the arrival, word for word', what='TAF')
+    c.eq(got['taf'], [['amber', 'LFXC au départ : LIFR (plafond 300 ft, visibilité 0,8 km).', 'TAF pour 15:00Z']],
+         'a TAF read at the hour of the departure, LIFR with a TEMPO in IFR (better): ONE point, the base alone — the rule of the arrival, word for word', what='TAF')
     c.eq(got['tafFine'], [], 'a TAF read and fine: the trend of the METAR is NOT said (it fills a missing TAF, never doubles one)', what='TAF silences the trend')
     c.eq(got['trend'], [['amber', 'LFXC au départ : IFR par moments (plafond 800 ft, visibilité 3,0 km).', 'METAR 14:30Z · TEMPO']], 'no TAF, a fine METAR, a trend in IFR: the point of the trend', what='trend')
     c.page.set_viewport_size({'width': 390, 'height': 844})
@@ -22766,7 +22766,7 @@ def f516(c):
       tags=('fuel', 'brief'), designs=('standard',), screens=False, langs4=False,
       rule='modules/fuel SPEC 9.15 (ergonomist, 29 Dec 2026): never two category points for an aerodrome — a brief the pilot wants short. Base AND a temporary group both IFR or LIFR, of '
       'different categories: « {base}, {temporary}{mode} », the figures of the worse (LIFR before IFR, then the lower ceiling, then the shorter visibility), the source of the temporary group '
-      'after the base\'s. The same category: the base alone. Base VFR or MVFR: the worst temporary group, as before. Assembled from the existing pieces ({cat}, {mode}): no new word. '
+      'after the base\'s. The same category: the base alone, with the figures of the worse of the two. A temporary group BETTER than the base: the base alone. Base VFR or MVFR: the worst temporary group, as before. Assembled from the existing pieces ({cat}, {mode}): no new word. '
       'Before: the base, then one point PER temporary group. Pure (`buildBrief`). Invented LFXD')
 def f517(c):
     c.page.goto(c.base + '/frame/manifest.webmanifest')
@@ -22777,18 +22777,20 @@ def f517(c):
         T = (cat, ceil, sm, change, prob) => ({ change, cat, ceil, vis: { sm }, ...(prob ? { prob } : {}) }), S = (cat, ceil, sm, tempo = []) => ({ cat, ceil, vis: { sm }, tempo }),
         pts = (st, li = 0) => BR.buildBrief({ now, flight: {}, wx: { read: true, stations: [{ id: 'LFXD', role: 'arr', when: at(17, 0), taf, metar: null, st: { source: 'TAF', at: at(17, 0), ...st } }] } }, H(li))
           .points.map(x => [n(x.text), n(x.source)]).filter(x => /LFXD/.test(x[0]));
-      return { both: pts(S('IFR', 800, 2, [T('LIFR', 200, 0.5, 'TEMPO')])), same: pts(S('IFR', 800, 2, [T('IFR', 600, 1.5, 'TEMPO')])), baseOnly: pts(S('IFR', 800, 2, [T('VFR', null, 6, 'TEMPO')])),
+      return { both: pts(S('IFR', 800, 2, [T('LIFR', 200, 0.5, 'TEMPO')])), same: pts(S('IFR', 800, 2, [T('IFR', 600, 1.5, 'TEMPO')])), sameBase: pts(S('IFR', 500, 2, [T('IFR', 900, 1.5, 'TEMPO')])), baseOnly: pts(S('IFR', 800, 2, [T('VFR', null, 6, 'TEMPO')])),
         tempOnly: pts(S('VFR', null, 6, [T('IFR', 600, 2, 'TEMPO')])), several: pts(S('MVFR', 2500, 5, [T('IFR', 900, 2.5, 'TEMPO'), T('LIFR', 300, 0.5, 'PROB30', 30), T('IFR', 600, 2, 'TEMPO')])),
         better: pts(S('LIFR', 300, 0.5, [T('IFR', 600, 2, 'TEMPO')])), langs: [1, 2, 3].map(l => pts(S('IFR', 800, 2, [T('LIFR', 200, 0.5, 'TEMPO')]), l)[0]) } }""")
     c.eq(got['both'], [['LFXD à l’arrivée : IFR, LIFR par moments (plafond 200 ft, visibilité 0,8 km).', 'TAF pour 17:00Z · TEMPO']],
          'base IFR and a TEMPO in LIFR: ONE point, the base first, the figures of the worse (the TEMPO: 200 ft, 0.5 SM = 0,8 km), both sources', what='both')
-    c.eq(got['same'], [['LFXD à l’arrivée : IFR (plafond 800 ft, visibilité 3,2 km).', 'TAF pour 17:00Z']], 'the same category on both sides: the base alone (2 SM = 3,2 km)', what='same category')
+    c.eq(got['same'], [['LFXD à l’arrivée : IFR (plafond 600 ft, visibilité 2,4 km).', 'TAF pour 17:00Z · TEMPO']],
+         'the same category on both sides: the base alone, with the figures of the WORSE of the two (the TEMPO: 600 ft, 1.5 SM = 2,4 km) and its source — the point says the most penalising', what='same category')
+    c.eq(got['sameBase'], [['LFXD à l’arrivée : IFR (plafond 500 ft, visibilité 3,2 km).', 'TAF pour 17:00Z']], 'the same category, the base the worse (500 ft against 900 ft): its figures, its source alone', what='same category, base worse')
     c.eq(got['baseOnly'], [['LFXD à l’arrivée : IFR (plafond 800 ft, visibilité 3,2 km).', 'TAF pour 17:00Z']], 'a fine temporary group: the base alone', what='base only')
     c.eq(got['tempOnly'], [['LFXD à l’arrivée : IFR par moments (plafond 600 ft, visibilité 3,2 km).', 'TAF pour 17:00Z · TEMPO']], 'a fine base: the temporary group, as before', what='temporary only')
     c.eq(got['several'], [['LFXD à l’arrivée : LIFR probabilité 30 % (plafond 300 ft, visibilité 0,8 km).', 'TAF pour 17:00Z · PROB30']],
          'three temporary groups, two IFR and one LIFR: ONE point, the worst (before: three points)', what='several')
-    c.eq(got['better'], [['LFXD à l’arrivée : LIFR, IFR par moments (plafond 300 ft, visibilité 0,8 km).', 'TAF pour 17:00Z · TEMPO']],
-         'base LIFR and a TEMPO in IFR: both said, the figures stay the base\'s (the worse)', what='base worse')
+    c.eq(got['better'], [['LFXD à l’arrivée : LIFR (plafond 300 ft, visibilité 0,8 km).', 'TAF pour 17:00Z']],
+         'base LIFR and a TEMPO in IFR, BETTER than the base: the base alone — an attention point never announces a passing improvement', what='temporary better')
     c.eq(got['langs'], [['LFXD at arrival: IFR, LIFR at times (ceiling 200 ft, visibility 0.8 km).', 'TAF for 17:00Z · TEMPO'],
                         ['LFXD bei der Ankunft: IFR, LIFR zeitweise (Wolkenuntergrenze 200 ft, Sicht 0,8 km).', 'TAF für 17:00Z · TEMPO'],
                         ['LFXD a la llegada: IFR, LIFR por momentos (techo 200 ft, visibilidad 0,8 km).', 'TAF para 17:00Z · TEMPO']], 'the same assembly in English, German and Spanish', what='languages')
