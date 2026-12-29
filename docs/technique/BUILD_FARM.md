@@ -589,9 +589,19 @@ case. Then `msiexec /x`: no file, no entry, no line in Windows' list may be left
   neighbours) reads a lock file, `tools/python_package.lock`, that only the owner can make, and that is not in the
   repository; and nothing yet makes `lancer.cmd` use that Python. The farm writes no second recipe: until then the
   installer carries no Python and says so.
-- **Compiled copies in the installation folder.** The folder belongs to the pilot, so the Python of the machine
-  writes `__pycache__` there at the first start, which the trial reports as a fault on purpose: an installed suite
-  should start its Python without them (`-B`). That is a line of `lancer.cmd`, not of the farm.
+- **Compiled copies in the installation folder: none since 29 Dec 2026.** The folder belongs to the pilot, and the
+  Python of the machine wrote `__pycache__` there at the first start, which the trial reported as a fault on
+  purpose. The launcher now sends them to the cache of the account (`sog-suite\Cache\bytecode`): run 52505828721
+  reads the installation folder unchanged after the help and after the start. The trial keeps the check.
+- **Where Windows lists the suite is an open fault.** Under the standard account of the trial (Windows 11, run
+  52505828721) the Windows Installer holds the suite as installed for the pilot (state 5) and as « installed for
+  another account » for the account of the machine (state 2), which is an installation of one account. But the
+  line of the list of applications is written under `HKLM\Software\WOW6432Node\…\Uninstall`, not in the
+  pilot's own part of the registry. The trial stays red on it and prints what that key holds; no fix of the
+  package is written before the cause is named.
+- **A shortcut is read by the account it belongs to.** Its target is kept as a file of the account's folder of
+  local applications; read by another account, Windows answers with the path in that other account's folder. The
+  trial therefore reads the three entries as the pilot.
 - The package is built on a Windows Server (`windows-2025`) and tried on the image `windows-11-arm`: Windows 11,
   the Windows of a pilot, on an **Arm** machine (the only Windows 11 image of GitHub). A Windows Server forbids
   Windows Installer to a standard account: under the account of the trial, `msiexec` ended with 1625 there (run
