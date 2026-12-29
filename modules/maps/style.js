@@ -235,6 +235,7 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 /* la ligne « Terrains » en tête des couches, sans case, et les signes des terrains (layers.js adLegendSync ; l'ergonome, 23/12, K2934) : le signe dans la colonne des cases
    (la place d'une case : 20 px, frame/design/primitives.css, et les marges du navigateur à la souris ; 18 px sans marge au doigt), le mot dans celle des libellés, à leur encre */
 [data-module="maps"] .mp-layers .mp-ad-row{grid-column:1/-1;display:flex;align-items:center;min-height:32px;margin-top:8px} /* la marge des titres de groupe (.mp-lm-title) */
+[data-module="maps"] .mp-layers .mp-ad-shut{grid-column:1/-1;display:block;margin:0 0 4px} /* K3336 : sous « Terrains · toujours affichés », les terrains fermés */
 [data-module="maps"] .mp-ad-lg{grid-column:1/-1;list-style:none;margin:0 0 6px;padding:0}
 [data-module="maps"] .mp-ad-lg[hidden]{display:none}
 [data-module="maps"] .mp-ad-lg li{display:flex;align-items:center;gap:8px;min-height:24px}

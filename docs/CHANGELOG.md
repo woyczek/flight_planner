@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Map, Layers: under « Terrains · toujours affichés », a line says that closed airfields are not drawn and that the search finds them (four languages, case K3336).
 - Report: a saved report that keeps a measured flight shows « Débriefing du vol » under the kept aggregate; it opens the debriefing of that flight in Mes vols (`#flightlog?debrief=<key>`, the key of Mes vols) (case K3335).
 - Data layer (security review): the star of a declared pattern (`airline/*/settings.json`) now also refuses a segment made of dots only (`...`) or holding a backslash; the folder of « Personnel » takes the trigram only in its form (2 to 5 capitals or digits), else `ANON`, so an identifier read from a file never becomes a piece of path (bench A53).
 - **The editions page of a source by editions is read once every 24 hours at most** (the ergonomist, 29 Dec 2026): Finland (Fintraffic) and Portugal (NAV Portugal), the sources by editions that the take fetches from their site, no longer read their editions page at every need: outside a gesture, a take that ended without error is remembered for 24 h (`.openaip_asked.json`, key `src_<source>`) and, with the newest file of the set there and verified, nothing is asked. Case K3413; case K3412 pins the five sources of the edition gate one by one with a transport that raises (the previous edition does not pass) and says that dfs, nat, ukmil and navcan, outside the gate, still ask.

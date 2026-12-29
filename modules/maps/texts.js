@@ -1239,6 +1239,12 @@ export const TX = {
   // « piste revêtue » et « plan d'eau ») : le rond sans barre ne dit que l'absence d'une piste revêtue connue ; sans crans, militaire ou privé
   adLayer: ['Terrains', 'Aerodromes', 'Flugplätze', 'Aeródromos'],
   adAlways: ['toujours affichés', 'always shown', 'immer angezeigt', 'siempre visibles'],
+  // « toujours affichés » sauf les terrains fermés (f7b86c96cd) : la ligne le dit, jamais un silence (l'ergonome, 29 déc. 2026, ses mots)
+  adShutNote: ['Les terrains fermés ne sont pas dessinés\u202f; la recherche les trouve.',
+    'Closed airfields are not drawn; search finds them.',
+    'Geschlossene Plätze werden nicht gezeichnet; die Suche findet sie.',
+    'Los aeródromos cerrados no se dibujan; la búsqueda los encuentra.'
+  ],
   adLgNoPaved: ['sans piste revêtue connue', 'no known paved runway', 'keine bekannte befestigte Piste',
     'sin pista pavimentada conocida'
   ],

@@ -511,7 +511,7 @@ export function layersHtml(ctx) {
 <div class="mp-layer-cx"><label class="mp-l-detail" title="${esc(ctx.t(TX.detailHelp))}">${esc(ctx.t(TX.detail))} <span class="mp-cx-end" data-cx-end="less">${esc(ctx.t(TX.cxLess))}</span><input type="range" min="-4" max="4" step="1" data-layer="detail" aria-describedby="mp-detail-help"><span class="mp-cx-end" data-cx-end="more">${esc(ctx.t(TX.cxMore))}</span></label>
 <span id="mp-detail-help" class="f-muted mp-l-help">${esc(ctx.t(TX.detailHelp))}</span></div>
 <div class="mp-layer-set">
-<span class="mp-ad-row">${esc(ctx.t(TX.adLayer))} · ${esc(ctx.t(TX.adAlways))}</span><ul class="mp-ad-lg" data-ad-lg hidden></ul>
+<span class="mp-ad-row">${esc(ctx.t(TX.adLayer))} · ${esc(ctx.t(TX.adAlways))}</span><small class="f-muted mp-ad-shut" data-ad-shut>${esc(ctx.t(TX.adShutNote))}</small><ul class="mp-ad-lg" data-ad-lg hidden></ul>
 ${LAYER_KEYS.filter(k => k !== 'corridor' && (k !== 'cov' || covAvail())).map(k => `<label${k === 'circ' ? ' class="mp-circ-row"' : ''}><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>${k === 'circ' ? '<ul class="mp-circ-lg" data-circ-lg hidden></ul>' : k === 'vrp' ? '<ul class="mp-circ-lg" data-vrp-lg hidden></ul>' : ''}${ZOOM_UNDER[k] ? `<small class="mp-l-under" id="mp-under-${k}" data-under="${k}" hidden></small>` : ''}`).join('')}
 <div class="mp-layer-mission" role="group" aria-labelledby="mp-lm-title" hidden><span id="mp-lm-title" class="mp-lm-title">${esc(ctx.t(TX.byMission))}</span>
 ${MISSION_KEYS.map(k => `<label data-lm="${k}" hidden><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(MISSION_NAMES[k] || TX.layerNames[k]))}</label>`).join('')}</div>

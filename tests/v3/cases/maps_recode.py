@@ -17802,6 +17802,30 @@ def k3334(c):
     c.check_errors()
 
 
+@case('K3336', 'Layers: under « Terrains · toujours affichés », one line says that closed airfields are NOT drawn and that the search finds them (four languages) — '
+      '« n\'est plus dessiné » is never a silence', 'D', tags=('maps', 'sheet'), designs=('standard',), screens=True, night=False, langs4=True,
+      rule='The ergonomist, 29 Dec 2026, on sog-closed-1230: « la ligne « Terrains · toujours affichés » des Couches devient fausse pour eux » — a line under this title, '
+           'her words in four languages')
+def k3336(c):
+    f = flight()   # invented LFXC → LFXD (the rule of new cases)
+    f['route'] = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.60}],
+                  'distanceNm': 75, 'trackDeg': 132}
+    c.open('maps', docs=fdocs(f), flight=False)
+    c.page.add_style_tag(content='#fNotes{display:none!important}')
+    c.tap('[data-mp="layers"]')
+    c.until("window.__t.shown(document.querySelector('.mp-dbody .mp-ad-row'))", what='the Layers content shows « Terrains »')
+    want = {'fr': 'Les terrains fermés ne sont pas dessinés ; la recherche les trouve.', 'en': 'Closed airfields are not drawn; search finds them.',
+            'de': 'Geschlossene Plätze werden nicht gezeichnet; die Suche findet sie.', 'es': 'Los aeródromos cerrados no se dibujan; la búsqueda los encuentra.'}[c.lang]
+    g = c.js("""() => { const r = document.querySelector('.mp-dbody .mp-ad-row'), n = document.querySelector('.mp-dbody [data-ad-shut]'), b = e => e && e.getBoundingClientRect();
+      return { text: n ? n.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() : null, under: n ? b(n).top >= b(r).bottom - 1 : null, shown: !!n && window.__t.shown(n) } }""")
+    c.eq(g['text'], want, 'the line says it, in the ergonomist\'s words (red before: none)', what='line')
+    c.eq([g['under'], g['shown']], [True, True], 'under the title « Terrains · toujours affichés », shown', what='place')
+    c.js("() => { document.querySelector('.mp-dbody [data-ad-shut]').scrollIntoView({ block: 'center' }); return true }")
+    c.wait(300)
+    c.shot(f'K3336_closed_legend_{c.width}_{c.lang}.png')
+    c.check_errors()
+
+
 _D416_CHIPS = """() => [...document.querySelectorAll('[data-module="maps"] .mp-chip[data-view]')].map(b => [b.dataset.view, b.getAttribute('aria-disabled') === 'true', b.title, b.getAttribute('aria-label')])"""
 
 
