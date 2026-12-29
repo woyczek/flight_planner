@@ -1130,11 +1130,13 @@ aviationweather's JSON without the fields is read from its raw text) and sets `t
 - **The point**, amber, ONE rule by the hour: a TEMPO or BECMG group that gives IFR or LIFR (the thresholds of `category`; what the group does not say — ceiling or visibility — stays the
   METAR's; a group of wind alone changes nothing) makes a point for an aerodrome when the hour the aircraft is there (`when` of the station: the block for the departure, the estimated arrival
   for the arrival and the alternate) falls in the group's window: its written hours; without them, from the observation to two hours after (`TREND_VALID_S`). A BECMG holds past its written
-  end, to the end of the trend (the conditions are then established). No flight date: said. The departure always; the arrival and the alternate ONLY when no TAF is read for the aerodrome (the
+  end, to the end of the trend (the conditions are then established). No flight date: said. For the three aerodromes ONLY when no TAF is read for the aerodrome (the
   trend fills the missing TAF, never doubles it); never a second category point for an aerodrome (the first group that qualifies, in the order of the message). The sentence is the one of the
   TAF point, « LFXC au départ : IFR par moments (plafond 800 ft, visibilité 3,0 km). », BECMG « IFR à venir » (“expected”, „erwartet“, «previsto»), source « METAR 14:30Z · TEMPO ».
 - **No point on an RVR**: the suite has no minima; a threshold would be invented.
-- **Known limit.** The METAR's own category at the departure makes no point (before and after this lot): only its trend does.
+- **The departure follows the same rule** (ergonomist, 29 Dec 2026; case F516): the category rule read the arrival and the alternate only, so a departure in IFR made no point. It now
+  reads the three alike — the category of the weather card at the hour of the aerodrome (the TAF first, else the METAR), then each temporary group that is IFR or LIFR, « au départ » for
+  the place.
 
 ## 10. Aerodrome weather (`modules/fuel/weather.js`)
 

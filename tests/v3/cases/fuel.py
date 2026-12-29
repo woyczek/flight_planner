@@ -21816,13 +21816,13 @@ def _br_taf(now, ifr):
             'fcsts': [{'timeFrom': lo, 'timeTo': hi, 'fcstChange': None, 'wdir': 250, 'wspd': 14, **g}]}
 
 
-def _br_open(c, ifr=False, load_fuel=None, mora=None, piston=None, metar_tail=None, taf=True):
+def _br_open(c, ifr=False, load_fuel=None, mora=None, piston=None, metar_tail=None, taf=True, metar_ifr=()):
     """The bench flight turned into LFXC → LFXD with ZZT4 (its quote, its masses), flown in two hours; the METARs of both aerodromes and the TAF of LFXD
     (IFR when `ifr`) answered by the case; the brief's step 5 shown once the weather card has read both aerodromes. `load_fuel`: the fuel carried (kg)
     typed in the box of the « Chargement » block first (a pilot's value, below the quote when small). `mora`: invented MORA cells of the local base
     (`[{lat, lon, moraFt}]`), none by default. `piston`: the invented type becomes a piston aircraft (catalogue « L2P », sheet `propulsion: piston`), its sheet
     saying « Cabine pressurisée » as given (True, False) — None: the turbine of the bench. `metar_tail` {ICAO: text}: the METAR of that aerodrome is a kept copy of
-    aviationweather's JSON whose raw text ends with this tail (RVR groups, a trend), observed now. `taf` False: no TAF of LFXD."""
+    aviationweather's JSON whose raw text ends with this tail (RVR groups, a trend), observed now; an aerodrome named in `metar_ifr` has it IFR (1 600 m, overcast at 800 ft). `taf` False: no TAF of LFXD."""
     import time as _t
     now = int(_t.time())
     docs = _xc_docs({'type': 'ZZT4', 'sheetId': 'ZZT4', 'registration': 'F-ZZZZ'})
@@ -21835,10 +21835,13 @@ def _br_open(c, ifr=False, load_fuel=None, mora=None, piston=None, metar_tail=No
              ['AircraftDB/aircraft_perf.json', {'ZZT4': {'simbrief': _LD_LIMITS}}, 'document'],
              *([['cache/weather/taf/LFXD.json', {'at': 4102444800000, 'source': 'launcher', 'data': _br_taf(now, ifr)}, 'cache']] if taf else [])]
     for icao, tail in (metar_tail or {}).items():
-        raw = f'{icao} {_t.strftime("%d%H%M", _t.gmtime(now))}Z 24012KT 9999 {tail}'.replace('9999 CAVOK', 'CAVOK')
+        bad = icao in metar_ifr
+        raw = f'{icao} {_t.strftime("%d%H%M", _t.gmtime(now))}Z 24012KT {"1600 OVC008" if bad else "9999"} {tail}'.replace('9999 CAVOK', 'CAVOK')
+        if bad:
+            raw = raw.replace(' FEW040', '')
         docs.append([f'cache/weather/metar/{icao}.json', {'at': 4102444800000, 'source': 'launcher', 'data': {
-            'icaoId': icao, 'obsTime': now, 'reportTime': now, 'wdir': 240, 'wspd': 12, 'visib': '6+', 'clouds': [{'cover': 'FEW', 'base': 4000}], 'temp': 15, 'dewp': 10, 'altim': 1015,
-            'rawOb': raw, 'fltCat': 'VFR'}}, 'cache'])
+            'icaoId': icao, 'obsTime': now, 'reportTime': now, 'wdir': 240, 'wspd': 12, 'visib': '1' if bad else '6+',
+            'clouds': [{'cover': 'OVC', 'base': 800}] if bad else [{'cover': 'FEW', 'base': 4000}], 'temp': 15, 'dewp': 10, 'altim': 1015, 'rawOb': raw, 'fltCat': 'IFR' if bad else 'VFR'}}, 'cache'])
     aero = _XC_AERO
     if mora:
         docs.append([f'sia/base/fr/{AERO_CYCLE}/mora.json', {'schema': 2, 'zone': 'fr', 'cycle': AERO_CYCLE, 'kind': 'mora', 'parserVersion': 1, 'data': list(mora),
@@ -22480,6 +22483,43 @@ def f515(c):
     c.ok(g['says'] and g['says'][0].startswith('Tendance : par moments jusqu’à ') and g['says'][0].endswith(' Z — visibilité 3,0 km, plafond 800 ft'), g['says'], 'the line says « jusqu’à hh:mm Z »', what='until')
     g = brief(quiet)
     c.eq([g['says'], g['pts']], [[], []], 'NOSIG: no line (the raw METAR says it), no point', what='NOSIG')
+    c.check_errors()
+
+@case('F516', 'Flight brief, the departure follows the SAME category rule as the arrival: IFR at its hour makes an amber point « au départ »; a TAF read silences the METAR trend; '
+      'the page says it for a departure whose METAR is IFR', 'F',
+      tags=('fuel', 'brief'), designs=('standard',), screens=True, langs4=False,
+      rule='modules/fuel SPEC 9.15 (ergonomist, 29 Dec 2026: « le départ suit LA MÊME règle que l\'arrivée et le dégagement »): the category of the weather card at the hour of the aerodrome '
+      '(the TAF first, else the METAR), then each temporary group; without a TAF read and without a point, the trend of the METAR. Before: the rule read the arrival and the alternate only — '
+      'a departure in IFR made no point. Invented LFXC, LFXD. Red before: no point for the departure')
+def f516(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { const BR = await import('/modules/fuel/brief.js?v=0'), M = await import('/frame/lib/metar.js?v=0');
+      const n = s => String(s).replace(/[\\u00a0\\u202f]/g, ' '), H = { lang: 'fr', tt: (r, v = {}) => String(r[0]).replace(/\\{(\\w+)\\}/g, (_, k) => v[k]),
+          hhmmZ: t => new Date(t * 1000).toISOString().slice(11, 16) + 'Z', TX: { wxFor: ['pour {t}'] }, flTxt: f => 'FL' + f / 100 },
+        now = Date.UTC(2026, 11, 29, 14, 40), at = (hh, mm) => Date.UTC(2026, 11, 29, hh, mm) / 1000,
+        m = M.decodeMetar('LFXC 291430Z 24008KT 9999 BKN030 12/08 Q1015 TEMPO 3000 RA BKN008', now), taf = { rawTAF: 'TAF LFXC', validTimeFrom: at(14, 0), validTimeTo: at(23, 0) },
+        dep = extra => ({ id: 'LFXC', role: 'dep', when: at(15, 0), st: null, metar: m, taf: null, trend: M.trendOf(m), rvr: M.rvrOf(m), ...extra }),
+        pts = s => BR.buildBrief({ now, flight: {}, wx: { read: true, stations: [s] } }, H).points.map(x => [x.level, n(x.text), n(x.source)]).filter(x => /LFXC/.test(x[1]));
+      return { metar: pts(dep({ st: { cat: 'IFR', ceil: 800, vis: { sm: 1 }, source: 'METAR', at: at(14, 30) } })),
+        taf: pts(dep({ taf, st: { cat: 'LIFR', ceil: 300, vis: { sm: 0.5 }, source: 'TAF', at: at(15, 0), tempo: [{ change: 'TEMPO', cat: 'IFR', ceil: 600, vis: { sm: 2 } }, { change: 'TEMPO', cat: 'VFR' }] } })),
+        tafFine: pts(dep({ taf, st: { cat: 'VFR', ceil: null, vis: { sm: 6, plus: true }, source: 'TAF', at: at(15, 0) } })),
+        trend: pts(dep({ st: { cat: 'VFR', ceil: 3000, vis: { sm: 6, plus: true }, source: 'METAR', at: at(14, 30) } })) } }""")
+    c.eq(got['metar'], [['amber', 'LFXC au départ : IFR (plafond 800 ft, visibilité 1,6 km).', 'METAR 14:30Z · pour 15:00Z']],
+         'a departure whose METAR is IFR: ONE point, « au départ », never doubled by the trend of the same METAR', what='METAR IFR')
+    c.eq(got['taf'], [['amber', 'LFXC au départ : LIFR (plafond 300 ft, visibilité 0,8 km).', 'TAF pour 15:00Z'],
+                      ['amber', 'LFXC au départ : IFR par moments (plafond 600 ft, visibilité 3,2 km).', 'TAF pour 15:00Z · TEMPO']],
+         'a TAF read at the hour of the departure: its base group, then its temporary group that is IFR — the rule of the arrival, word for word', what='TAF')
+    c.eq(got['tafFine'], [], 'a TAF read and fine: the trend of the METAR is NOT said (it fills a missing TAF, never doubles one)', what='TAF silences the trend')
+    c.eq(got['trend'], [['amber', 'LFXC au départ : IFR par moments (plafond 800 ft, visibilité 3,0 km).', 'METAR 14:30Z · TEMPO']], 'no TAF, a fine METAR, a trend in IFR: the point of the trend', what='trend')
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    _br_open(c, metar_tail={'LFXC': 'FEW040 15/10 Q1015 NOSIG', 'LFXD': 'FEW040 15/10 Q1015 NOSIG'}, metar_ifr=('LFXC',))
+    c.tap(_BR_BTN)
+    c.until(f"!!document.querySelector('{_BR_PANEL} [data-brpart=\"wx\"] [data-brraw=\"metar\"]')", timeout=10000, what='the brief with its METAR')
+    p = c.js(f"""() => [...document.querySelectorAll('{_BR_PANEL} [data-brpart="points"] li')].map(x => x.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()).filter(t => /LFXC au départ/.test(t))""")
+    c.eq(len(p), 1, 'the page: ONE point for the departure in IFR', what='page, one point')
+    c.ok('LFXC au départ : IFR (plafond 800 ft, visibilité 1,6 km).' in p[0], p, 'its words', what='page, words')
+    c.js(f"document.querySelector('{_BR_PANEL} [data-brpart=\"points\"]').scrollIntoView({{block: 'start'}})")
+    c.shot(f'F516_{c.design}_{c.width}_{c.lang}_depart_ifr.png')
     c.check_errors()
 
 @case('F484', 'Flight brief, a phone: the navigation plan is folded under « Voir les n lignes » (n = the rows of the flight\'s plan), opens by a tap, and nothing scrolls sideways at 375 px', 'F',

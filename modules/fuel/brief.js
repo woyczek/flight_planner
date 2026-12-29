@@ -181,9 +181,10 @@ function ruleAltnRefused(d, h) {
   }))] : [];
 }
 
-/** ORANGE : l'arrivée ou le dégagement en IFR ou LIFR à son heure — la catégorie de la carte météo, plafond et visibilité en mots ; un
- *  groupe TEMPO dit « par moments », un PROB sa probabilité en chiffre (« probabilité 30 % », jamais « probable » : la donnée a un chiffre ; sans chiffre,
- *  « probabilité non donnée ») ; le groupe de base d'abord, puis chaque groupe temporaire qui l'est. */
+/** ORANGE : le départ, l'arrivée ou le dégagement en IFR ou LIFR à son heure (UNE règle pour les trois, l'ergonome, 29/12) — la catégorie de la carte
+ *  météo (le TAF lu à l'heure du terrain d'abord, sinon le METAR), plafond et visibilité en mots ; un groupe TEMPO dit « par moments », un PROB sa
+ *  probabilité en chiffre (« probabilité 30 % », jamais « probable » : la donnée a un chiffre ; sans chiffre, « probabilité non donnée ») ; le groupe de
+ *  base d'abord, puis chaque groupe temporaire qui l'est ; sans TAF lu et sans point, la tendance du METAR (brief_trend.js). */
 function ruleWxCategory(d, h) {
   const out = [],
     wheres = {
@@ -204,7 +205,7 @@ function ruleWxCategory(d, h) {
         v: visWords(h, vis)
       }),
       n = out.length;
-    if (s.role !== 'dep' && s.st) {
+    if (s.st) {
       if (BAD(s.st.cat)) out.push(pt(AMBER, say(s.st.cat, '', s.st.ceil, s.st.vis), src));
       for (const g of s.st.tempo || []) {
         if (!BAD(g.cat)) continue;
@@ -216,9 +217,9 @@ function ruleWxCategory(d, h) {
         out.push(pt(AMBER, say(g.cat, mode, g.ceil, g.vis), `${src} · ${g.change || 'TEMPO'}`));
       }
     }
-    // la tendance du METAR (l'ergonome, 29/12) : le départ toujours ; l'arrivée et le dégagement seulement sans TAF lu (elle comble le TAF absent, ne le
-    // double jamais) ; jamais un second point de catégorie pour un terrain qui en a déjà un
-    const g = out.length === n && (s.role === 'dep' || !s.taf) ? TR.trendBad(s) : null;
+    // la tendance du METAR (l'ergonome, 29/12) : seulement sans TAF lu pour le terrain (elle comble le TAF absent, ne le double jamais) ; jamais un second
+    // point de catégorie pour un terrain qui en a déjà un
+    const g = out.length === n && !s.taf ? TR.trendBad(s) : null;
     if (g) out.push(pt(AMBER, say(g.cat, h.tt(g.type === 'TEMPO' ? TX.modeTempo : TX.modeBecmg), g.ceil, g.vis), `METAR ${h.hhmmZ(+s.metar.obsTime)} · ${g.type}`));
   }
   return out;
