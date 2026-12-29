@@ -945,7 +945,8 @@ No field, import, preview or removal here (F79).
 The user's need (« un vrai brief pré-vol »), from the mock-up he validated the same day (`maquette/brief.html`, states `#normal`, `#alerte`,
 `#print`): ONE page that gathers what Fuel already knows of the flight. It **computes nothing new and reads nothing new** (no request, no
 await): every figure is read from the quote in memory, the weather card, the procedures card (`P.viewOf`), the nav plan written in the
-flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js`. What has no source today is left out, never guessed.
+flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js`. What has no source today is left out, never guessed. One exception
+since 29 Dec 2026: the day and night of the flight (§ 9.10), computed from the date and the positions, which needs no source.
 
 - **Where it opens.** A « Brief » button at the top of the summary card of step 5 and, at the end of the Result step (step 4, where the pilot concludes), ONE
   line « Voir le brief du vol » in the link style (`[data-briefslot2]`, same `data-do="brief"` route), both present only while a quote exists (`quote.hasFuel`:
@@ -994,6 +995,34 @@ flight (`flight.quote.nav`), the hours of `wx_hours.js` and the aids of `aids.js
 - **Files.** `brief.js` (pure: the model, the rules, the registry; testable in node from a hand-made input), `brief_view.js` (texts in four
   languages, CSS including print, HTML), `brief_ctl.js` (gathers from the screen, button, panel, focus, print). The procedures card gained
   `viewOf(side)` (read-only: the chosen runway's wind by its own `runwayWind`, the chart links already kept).
+
+### 9.10 Day and night of the flight (`daylight.js`; 29 Dec 2026, cases F500 to F502)
+
+The pre-flight inventory's W33 and part of T2 (`PREFLIGHT_GAPS.md`): a brief says when the sun rises and sets at both ends and whether the
+flight is flown by night. **Computed, no source, no request**: the sun's position follows from the date, the latitude and the longitude (the
+short almanac formulas, about 0.01° on the sun's position, hence the minute at inhabited latitudes; near the polar circles, when the sun
+grazes a threshold, a minute of gap is possible). It is the ONE thing the brief computes that the screen did not already hold (§ 9.9).
+
+- **Two thresholds, aviation's.** Sunrise and sunset: the upper limb on the sea horizon, mean refraction included (the centre at −0.833°).
+  Night: between the end of the evening civil twilight and the beginning of the morning one (the centre under −6°). Hours are those of the
+  ground: neither the terrain nor the flight's altitude counts (the rule is read on the ground).
+- **`sunDay(lat, lon, t)`**: the solar day that contains `t` (from the nearest solar noon − 12 h to + 12 h): `dawn`, `rise`, `set`, `dusk` in
+  seconds UTC. An hour that does not exist that day is `null` and SAID: `sun` (`'night'` the sun does not rise, `'day'` it does not set) and
+  `light` (`'day'` no night, `'night'` night all day). No coordinates or no hour: `null`, never a default.
+- **`flightLight(points, t0, t1)`**: between take-off and landing on the flown path, `{ depNight, arrNight, nightMin, totalMin, changes }`,
+  each change with its hour to the second. The position at an hour is taken at the same FRACTION of the distance as of the time (constant
+  ground speed): the error on the hour of a change stays under a minute unless the flight runs along the day's limit. An approximation,
+  stated here, not on the screen: the line gives an hour to the minute.
+- **In the brief** (« Heures », UTC as the part says), under the three hours: « Soleil à LFXC » and « Soleil à LFXD » — « aube 07:03 · lever
+  07:41 · coucher 15:56 · nuit 16:33 », at the take-off hour for the first placed point of the path and at the landing hour for the last —
+  then « Jour et nuit du vol »: « de jour », « de nuit », or « la nuit tombe à 16:43 · 0:47 de nuit » (« le jour se lève à … » at dawn; one
+  item per change). A polar day says « le soleil ne se lève pas », « le soleil ne se couche pas », « pas de nuit », « nuit toute la journée ».
+  The three rows are absent without two placed points or without the flight's clock.
+- **No point of attention.** A night landing is not a fault and the flight rules are not known to the quote (the FPL always says IFR): the
+  brief states the fact in « Heures » and judges nothing. When the flight rules exist (inventory C1), a VFR flight ending by night becomes a
+  point.
+- **Files.** `daylight.js` (pure; `sunElevation`, `solarNoon`, `sunDay`, `isNight`, `flightLight`), `brief_ctl.js` (`lightOf`: gathers), `brief.js`
+  (`hoursOf`, exported: the rows), `brief_view.js` (the words, four languages).
 
 ## 10. Aerodrome weather (`modules/fuel/weather.js`)
 

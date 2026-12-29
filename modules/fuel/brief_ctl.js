@@ -10,6 +10,7 @@
 
 import * as BR from './brief.js';
 import * as BV from './brief_view.js';
+import * as DL from './daylight.js'; // le jour et la nuit du vol : calculés, aucune source
 import * as WIND from '../../frame/lib/wind.js'; // la composante du vent sur la route : la règle du cadre, celle de la Carte
 import {
   hhmmZ
@@ -23,6 +24,26 @@ export function createBriefCtl(api) {
 
   /** Le brief n'existe que pour un vol chiffré : sans devis, pas de bouton (jamais un bouton mort). */
   const available = () => !!S()?.C?.q?.hasFuel;
+
+  /** Le jour et la nuit du vol (daylight.js, calculés) : le soleil au premier et au dernier point placés du chemin, à l'heure du décollage et
+   *  de l'atterrissage, et la part du vol de nuit ; null sans deux points placés. */
+  function lightOf(r, t0, t1) {
+    const pts = (Array.isArray(r.points) ? r.points : []).filter(p => Number.isFinite(+p?.lat) && Number.isFinite(+p?.lon)),
+      a = pts[0],
+      b = pts[pts.length - 1];
+    if (pts.length < 2 || !Number.isFinite(t0) || !Number.isFinite(t1)) return null;
+    return {
+      dep: {
+        id: r.dep || String(a.id || ''),
+        day: DL.sunDay(+a.lat, +a.lon, t0)
+      },
+      arr: {
+        id: r.arr || String(b.id || ''),
+        day: DL.sunDay(+b.lat, +b.lon, t1)
+      },
+      flight: DL.flightLight(pts, t0, t1)
+    };
+  }
 
   /** Ce que le brief lit, rassemblé depuis l'écran (voir brief.js pour la forme) ; une valeur inconnue est null. */
   function gather() {
@@ -99,6 +120,7 @@ export function createBriefCtl(api) {
         landing: ck.at(1)
       } : null,
       nav: Array.isArray(f.quote?.nav?.rows) ? f.quote.nav : null,
+      light: ck?.basis ? lightOf(r, ck.at(0), ck.at(1)) : null,
       aids: s.aidsRoute?.(r.points) || null,
       pastDate: api.pastDateText()
     };

@@ -21430,6 +21430,71 @@ def f498(c):
     c.eq(got['rows'], [True] * 4, 'each reason has its row of words in TX', what='rows')
 
 
+@case('F500', 'Day and night, the sun at a place: sunrise and sunset (upper limb, −0.833°), dawn and night (civil twilight, −6°), to the minute; a day without sunrise or without night SAYS so', 'F',
+      tags=('fuel', 'brief'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 9.10 (`daylight.js`, pure, no source): hours in seconds UTC. Hand figures, not read from the screen — at 0° N 0° E on the equinox of 20 March '
+      '2026 the sun crosses the meridian at 12:07 (equation of time −7 min 25 s) and climbs 1° in 4 min: sunrise 12:07 − 6 h − 3 min = 06:04, sunset 18:11, dawn 24 min '
+      'before 06:07 = 05:43, night 18:31; at 48.857° N 2.352° E on 21 June 2026 the almanac gives sunrise 03:47Z and sunset 19:58Z. Tolerance 2 min. Red before: no daylight.js')
+def f500(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { let D; try { D = await import('/modules/fuel/daylight.js?v=0') } catch { return { missing: true } }
+      const T = iso => Date.parse(iso) / 1000, m = (s, iso) => s == null ? null : Math.round((s - T(iso)) / 60),
+        eq = D.sunDay(0, 0, T('2026-03-20T12:00Z')), pa = D.sunDay(48.857, 2.352, T('2026-06-21T12:00Z')),
+        north = [D.sunDay(69.65, 18.96, T('2026-12-21T12:00Z')), D.sunDay(69.65, 18.96, T('2026-06-21T12:00Z')), D.sunDay(82, 0, T('2026-12-21T12:00Z'))];
+      return { eq: [m(eq.dawn, '2026-03-20T05:43Z'), m(eq.rise, '2026-03-20T06:04Z'), m(eq.set, '2026-03-20T18:11Z'), m(eq.dusk, '2026-03-20T18:31Z')],
+        pa: [m(pa.rise, '2026-06-21T03:47Z'), m(pa.set, '2026-06-21T19:58Z')], order: pa.dawn < pa.rise && pa.rise < pa.noon && pa.noon < pa.set && pa.set < pa.dusk,
+        north: north.map(d => [d.rise, d.set, d.sun, d.light, d.dawn != null, d.dusk != null]),
+        night: [D.isNight(0, 0, T('2026-03-20T00:00Z')), D.isNight(0, 0, T('2026-03-20T12:00Z')), D.isNight(0, 0, T('2026-03-20T18:20Z'))],
+        none: [D.sunDay(null, 0, 5), D.sunDay(0, 0, NaN), D.sunElevation(0, undefined, 5)] };
+    }""")
+    c.ok(not got.get('missing'), got, 'daylight.js exists', what='the file')
+    c.ok(all(abs(x) <= 2 for x in got['eq']), got['eq'], 'the equator on the equinox: dawn 05:43, sunrise 06:04, sunset 18:11, night 18:31 (minutes of gap, 2 at most)', what='equinox')
+    c.ok(all(abs(x) <= 2 for x in got['pa']), got['pa'], 'the summer solstice at 48.857° N: sunrise 03:47Z, sunset 19:58Z', what='solstice')
+    c.ok(got['order'], got, 'dawn, sunrise, noon, sunset, night: in this order', what='order')
+    c.eq(got['north'][0], [None, None, 'night', None, True, True], '69.65° N in December: the sun does not rise, the civil twilight still has its two hours', what='polar night with twilight')
+    c.eq(got['north'][1], [None, None, 'day', 'day', False, False], '69.65° N in June: the sun does not set and there is no night', what='midnight sun')
+    c.eq(got['north'][2], [None, None, 'night', 'night', False, False], '82° N in December: night all day', what='night all day')
+    c.eq(got['night'], [True, False, False], 'night is the sun under −6°: midnight yes, noon no, ten minutes after sunset not yet', what='isNight')
+    c.eq(got['none'], [None, None, None], 'no coordinates or no hour: null, never a default', what='unknown')
+
+
+@case('F501', 'Day and night of the flight: the hour the night falls on the way, the minutes flown by night, and the lines the brief says — in the four languages', 'F',
+      tags=('fuel', 'brief'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 9.10: `flightLight(points, t0, t1)` takes the position at the same fraction of the distance as of the time. Invented path 48.857° N 2.352° E → '
+      '43.6° N 1.44° E on 21 Dec 2026: night falls at the departure at 16:33Z and at the arrival at 16:53Z (their own `sunDay`), so a flight 16:00Z → 17:30Z meets it '
+      'between the two, and the night minutes are the landing hour minus that hour. `hoursOf` of brief.js adds the two « Soleil à … » rows and « Jour et nuit du vol »; '
+      'none without positions. Red before: no daylight.js, three rows only')
+def f501(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { let D; try { D = await import('/modules/fuel/daylight.js?v=0') } catch { return { missing: true } }
+      const [BR, BV, WH] = await Promise.all([import('/modules/fuel/brief.js'), import('/modules/fuel/brief_view.js'), import('/modules/fuel/wx_hours.js')]),
+        P = [{ lat: 48.857, lon: 2.352 }, { lat: 46.2, lon: 1.9 }, { lat: 43.6, lon: 1.44 }], T = iso => Date.parse(iso) / 1000,
+        t0 = T('2026-12-21T16:00Z'), t1 = t0 + 5400, f = D.flightLight(P, t0, t1), a = D.sunDay(P[0].lat, P[0].lon, t0), b = D.sunDay(P[2].lat, P[2].lon, t1),
+        day = D.flightLight(P, T('2026-12-21T10:00Z'), T('2026-12-21T11:30Z')), night = D.flightLight(P, T('2026-12-21T20:00Z'), T('2026-12-21T21:30Z')),
+        dawn = D.flightLight(P, T('2026-12-21T06:30Z'), T('2026-12-21T08:00Z')),
+        rows = (lang, light) => BR.hoursOf({ clock: { blockOff: t0 - 600, takeoff: t0, landing: t1 }, light },
+          { tt: (r, v = {}) => String(r[lang]).replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), hhmmZ: WH.hhmmZ, hmm: m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` }).rows.map(r => `${r.k} : ${r.v}`),
+        light = { dep: { id: 'LFXC', day: a }, arr: { id: 'LFXD', day: b }, flight: f };
+      return { f, between: f.changes[0].t > a.dusk && f.changes[0].t < b.dusk, mins: Math.round((t1 - f.changes[0].t) / 60), day, night,
+        dawn: [dawn.depNight, dawn.arrNight, dawn.changes.map(x => x.to), dawn.nightMin > 0 && dawn.nightMin < 90],
+        none: [D.flightLight([P[0]], t0, t1), D.flightLight(P, t0, t0), D.flightLight(P, null, t1)],
+        fr: rows(0, light), langs: [1, 2, 3].map(l => rows(l, light).length), bare: rows(0, null).length, keys: Object.keys(BV.TX).filter(k => /^(sun|night|allDay|allNight|toNight|toDay|dayNight)/.test(k)).every(k => BV.TX[k].length === 4 && BV.TX[k].every(Boolean)) };
+    }""")
+    c.ok(not got.get('missing'), got, 'daylight.js exists', what='the file')
+    f = got['f']
+    c.eq([f['depNight'], f['arrNight'], [x['to'] for x in f['changes']], f['totalMin']], [False, True, ['night'], 90], 'take-off by day, landing by night, ONE change, 90 min of flight', what='dusk flight')
+    c.ok(got['between'], got, 'the night falls on the way AFTER its hour at the departure and BEFORE its hour at the arrival (the flight goes south-west, where it falls later)', what='between')
+    c.eq(f['nightMin'], got['mins'], 'the minutes by night are the landing hour minus the hour the night fell', what='night minutes')
+    c.eq([got['day']['nightMin'], got['day']['changes'], got['night']['nightMin'], got['night']['changes']], [0, [], 90, []], 'a flight at 10:00Z is by day, a flight at 20:00Z by night: no change', what='all day, all night')
+    c.eq(got['dawn'], [True, False, ['day'], True], 'a flight at 06:30Z takes off by night and lands by day', what='dawn flight')
+    c.eq(got['none'], [None, None, None], 'one point, no duration or no hour: null', what='unknown')
+    fr = got['fr']
+    c.ok(len(fr) == 6 and re.search(r'^Soleil à LFXC : aube 07:0\d · lever 07:4\d · coucher 15:5\d · nuit 16:3\d$', fr[3]), fr, 'the departure: « Soleil à LFXC : aube … · lever … · coucher … · nuit … »', what='departure row')
+    c.ok(re.search(r'^Soleil à LFXD : aube 06:5\d · lever 07:2\d · coucher 16:[12]\d · nuit 16:5\d$', fr[4]), fr[4], 'the arrival, at the landing hour', what='arrival row')
+    c.ok(re.search(r'^Jour et nuit du vol : la nuit tombe à 16:4\d · 0:4\d de nuit$', fr[5]), fr[5], 'the flight: the hour the night falls, then the time by night', what='flight row')
+    c.eq([got['langs'], got['bare'], got['keys']], [[6, 6, 6], 3, True], 'six rows in each language, three without positions, every row of words in four languages', what='languages')
+
+
 @case('F495', 'For ONE flight the SIGMET card and the brief say the same line — the same distances and the same hour of passage, the same validity', 'F',
       tags=('fuel', 'weather'), designs=('standard',), screens=False,
       rule='modules/fuel SPEC 11 bis and 9.9: the brief\'s point of attention is « SIGMET : » followed by the very line of the card (`headOf`), its source the FIR and the '
@@ -21886,6 +21951,29 @@ def f483(c):
     c.ok('TAF pour' in m['lfxdLine'], m['lfxdLine'], 'LFXD is read from its TAF at its hour: « TAF pour hh:mmZ »', what='used source flagged')
     c.js(f"document.querySelector('{_BR_PANEL} [data-brpart=\"wx\"]').scrollIntoView({{block: 'center'}})")
     c.shot(f'F483_{c.design}_{c.width}_{c.lang}_wx.png')
+    c.check_errors()
+
+
+@case('F502', 'Flight brief, « Heures »: under the three hours, the sun at the departure and at the arrival and the day and night of the flight, on a phone', 'F',
+      tags=('fuel', 'brief'), designs=('standard',), screens=True,
+      rule='modules/fuel SPEC 9.10: the « Heures » part gains « Soleil à LFXC », « Soleil à LFXD » (dawn, sunrise, sunset, night — UTC, as the part says) and « Jour et nuit du vol », '
+      'computed from the positions of the flown path and the hours of the flight; nothing is read (no request). Invented LFXC, LFXD. Red before: three rows')
+def f502(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    _br_open(c)
+    c.tap(_BR_BTN)
+    c.until(f"!!document.querySelector('{_BR_PANEL} [data-brpart=\"hours\"]')", timeout=8000, what='the brief opens with its hours')
+    m = c.js(f"""() => {{ const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), H = document.querySelector('{_BR_PANEL} [data-brpart="hours"]'), P = document.querySelector('{_BR_PANEL}');
+      return {{ rows: [...H.querySelectorAll('dt')].map(dt => [n(dt.textContent), n(dt.nextElementSibling?.textContent)]), wide: P.scrollWidth - P.clientWidth,
+        inside: [...H.querySelectorAll('dd')].every(dd => dd.getBoundingClientRect().right <= P.getBoundingClientRect().right + 1) }} }}""")
+    keys = [r[0] for r in m['rows']]
+    c.eq(keys, ['Départ du bloc', 'Décollage', 'Atterrissage', 'Soleil à LFXC', 'Soleil à LFXD', 'Jour et nuit du vol'], 'the six rows, in this order', what='rows')
+    hours = r'(aube \d\d:\d\d · lever \d\d:\d\d · coucher \d\d:\d\d · nuit \d\d:\d\d)'
+    c.ok(all(re.fullmatch(hours, r[1]) for r in m['rows'][3:5]), m['rows'][3:5], 'each aerodrome: dawn, sunrise, sunset, night, in hours', what='sun rows')
+    c.ok(re.fullmatch(r'de jour|de nuit|((la nuit tombe|le jour se lève) à \d\d:\d\d · )+\d+:\d\d de nuit', m['rows'][5][1]), m['rows'][5], 'the flight: by day, by night, or the hour of the change and the time by night', what='flight row')
+    c.ok(m['wide'] <= 1 and m['inside'], m, 'nothing scrolls sideways at 390 px: the long line wraps in its cell', what='no sideways scroll')
+    c.js(f"document.querySelector('{_BR_PANEL} [data-brpart=\"hours\"]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F502_{c.design}_{c.width}_{c.lang}_hours.png')
     c.check_errors()
 
 

@@ -150,7 +150,7 @@ alternates; `maxCrosswindKt`; `runwayType`.
 | W30 | Volcanic ash and tropical cyclone advisories, space weather | ABSENT | Through SIGMET first |
 | W31 | Surface chart: fronts, pressure centres, the general situation in words | PARTIAL: MSL pressure field DISPLAY | Built from the synoptic |
 | W32 | Transition level of the day (from QNH), altimeter error in cold temperature (corrections to minimum altitudes), minimum usable flight level | ABSENT (one transition altitude per airline) | Computed from QNH and temperature |
-| W33 | Sunrise, sunset, civil twilight, night part of the flight, moon | ABSENT in pre-flight (empty fields of the post-flight report) | Computed (no source) |
+| W33 | Sunrise, sunset, civil twilight, night part of the flight, moon | DONE in the brief, 29 Dec 2026 (`daylight.js`, SPEC § 9.10), the moon excepted; the post-flight report's fields stay empty | Computed (no source) |
 | W34 | Sea state, water temperature (seaplanes, over-water, scooping), wave height | ABSENT | To verify |
 | W35 | Simulator weather against real weather (the pilot flies X-Plane's weather: is it the real one?) | ABSENT | X-Plane datarefs through the position feed |
 | W36 | Validity and age of each weather product in ONE place, with what is too old for the flight hour | PARTIAL: each card says its source and hour | — |

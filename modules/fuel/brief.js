@@ -7,6 +7,8 @@
 //   buildBrief(d, h) → le modèle du brief (voir plus bas) ; d : les données rassemblées, h : les aides de langue et d'unités.
 //   pointsOf(d, h) → les points d'attention : [{ level ('red' | 'amber'), text, source }], les rouges d'abord, dans l'ordre FERMÉ des règles ;
 //     vide : rien à signaler (le brief dit alors UNE phrase).
+//   hoursOf(d, h) → la partie « Heures » : { rows: [{ k, v }] } (le bloc, le décollage, l'atterrissage, le soleil aux deux bouts, le jour et la
+//     nuit du vol) ; null sans horloge.
 //   RULES → la liste fermée des règles, dans l'ordre ; chacune est une fonction PURE (d, h) → [point].
 //   setBriefSource(name, fn) / briefSource(name) : le registre des sources que d'autres lots branchent (« sigmet » : fn(d) → { read, on: [{ text,
 //     source }] } ; non branchée ou ne disant pas qu'elle a lu : SIGMET reste dans la liste « Non lus »). Aucun import d'un fichier qui n'existe pas.
@@ -17,7 +19,8 @@
 //   mass { status ('ok' | 'noEmpty' | 'noLoad' | null), sources, fromMission }, altnJudge { id, state, text } (le juge du dégagement, altn_check),
 //   wx { read, at, oldS { metar, taf }, stations [{ id, role ('dep' | 'arr' | 'altn'), when (s), st (weather.js station), metar, taf, windOn }] },
 //   enroute { windSrc, runSec, wind { dirDeg, speedKt }, comp ({ head } : la composante sur la route, frame/lib/wind.js ; head < 0 : arrière), isaSpan, isaDev, passing [s, s] }, procs { dep, arr } (procedures.js viewOf), ils (HTML
-//   sûr de la ligne de l'ILS), clock { blockOff, takeoff, landing } (s), nav { rows } (nav_plan.js), aids [..] | null, pastDate (la phrase du cadre).
+//   sûr de la ligne de l'ILS), clock { blockOff, takeoff, landing } (s), nav { rows } (nav_plan.js), aids [..] | null, pastDate (la phrase du cadre),
+//   light { dep, arr ({ id, day } : daylight.js sunDay au décollage, à l'atterrissage), flight (daylight.js flightLight) } | null sans positions.
 //
 // h : { tt, TX (les textes de module.js : taxi, trip, block, altnLine, altnNone, altnPending, altnUnread, altnUnknown, wxFor, wxRwy, windRange),
 //   lang, paxKg (le forfait par passager), kgTxt (kg → texte), fuelTxt (v, unit), fuelNum (v, unit : le nombre seul), hmm (min → h:mm), distTxt, distNum, flTxt, tripTxt (q),
@@ -576,13 +579,38 @@ function routeOf(d, h) {
   };
 }
 
-/** Les heures (UTC) : le bloc, le décollage (bloc + roulage), l'atterrissage. L'autonomie n'a pas de source (autonomy.js compare des quantités,
- *  il ne donne aucune durée) : elle n'est pas dite. */
-function hoursOf(d, h) {
+/** Le soleil à un terrain, en une ligne (daylight.js sunDay) : aube, lever, coucher, nuit ; une heure qui n'existe pas ce jour-là est DITE (le
+ *  soleil ne se lève pas, pas de nuit), jamais laissée vide. */
+function sunLine(day, h) {
+  const t = s => h.hhmmZ(s).replace('Z', ''),
+    one = (k, s) => s == null ? null : h.tt(TX[k], {
+      t: t(s)
+    });
+  if (day.light === 'night') return h.tt(TX.nightAll);
+  const sun = day.sun === 'night' ? [h.tt(TX.sunNever)] : day.sun === 'day' ? [h.tt(TX.sunAlways)] : [one('sunRise', day.rise), one(
+    'sunSet', day
+    .set)];
+  return [one('sunDawn', day.dawn), ...sun, day.light === 'day' ? h.tt(TX.nightNone) : one('sunDusk', day.dusk)].filter(Boolean).join(
+    ' · ');
+}
+
+/** Le jour et la nuit du vol, en une ligne (daylight.js flightLight) : de jour, de nuit, ou l'heure de chaque changement puis le temps de nuit. */
+function lightLine(f, h) {
+  if (!f.changes.length) return h.tt(f.depNight ? TX.allNight : TX.allDay);
+  return [...f.changes.map(c => h.tt(c.to === 'night' ? TX.toNight : TX.toDay, {
+    t: h.hhmmZ(c.t).replace('Z', '')
+  })), h.tt(TX.nightTime, {
+    d: h.hmm(f.nightMin)
+  })].join(' · ');
+}
+
+/** Les heures (UTC) : le bloc, le décollage (bloc + roulage), l'atterrissage ; puis le soleil au départ et à l'arrivée et le jour et la nuit du
+ *  vol (d.light, calculés : aucune source), absents sans position. L'autonomie n'a pas de source (autonomy.js compare des quantités, il ne
+ *  donne aucune durée) : elle n'est pas dite. */
+export function hoursOf(d, h) {
   const c = d.clock;
   if (!c) return null;
-  return {
-    rows: [{
+  const rows = [{
       k: h.tt(TX.hBlock),
       v: h.hhmmZ(c.blockOff).replace('Z', '')
     }, {
@@ -591,7 +619,23 @@ function hoursOf(d, h) {
     }, {
       k: h.tt(TX.hLanding),
       v: h.hhmmZ(c.landing).replace('Z', '')
-    }]
+    }],
+    L = d.light;
+  for (const side of ['dep', 'arr']) {
+    const x = L?.[side];
+    if (x?.day) rows.push({
+      k: h.tt(TX.sunAt, {
+        id: x.id
+      }),
+      v: sunLine(x.day, h)
+    });
+  }
+  if (L?.flight) rows.push({
+    k: h.tt(TX.dayNight),
+    v: lightLine(L.flight, h)
+  });
+  return {
+    rows
   };
 }
 
