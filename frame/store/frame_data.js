@@ -1124,25 +1124,46 @@
     docForget(path);
     try {
       return await new Promise((res, rej) => {
-        let stale = false;
-        const P = tx.objectStore('pending'),
+        let stale = false,
+          last =
+          null; // la dernière erreur d'une requête : l'abandon de la transaction la garde (comme idbRun : tx.error || q.error)
+        // une exception levée tout de suite par une requête (disque plein : put lève QuotaExceededError) sortirait du gestionnaire en erreur de page : elle est prise, la
+        // transaction abandonnée, et l'appelant reçoit l'erreur d'origine, dont dépend le texte dit au pilote
+        const fail = e => {
+            rej(e);
+            try {
+              tx.abort();
+            } catch {}
+          },
+          P = tx.objectStore('pending'),
           D = tx.objectStore('docs'),
           rp = P.get(path);
-        rp.onerror = () => rej(rp.error);
+        rp.onerror = () => last = rp.error;
         rp.onsuccess = () => {
-          const rd = D.get(path);
-          rd.onerror = () => rej(rd.error);
-          rd.onsuccess = () => {
-            const p = rp.result,
-              kept = p ? p.text === null ? null : p : rd.result;
-            stale = stampOf(kept?.text == null ? null : valueOf(path, kept.text)) !== expect;
-            if (!stale)(store === 'pending' ? P : D).put(rec);
-          };
+          try {
+            const rd = D.get(path);
+            rd.onerror = () => last = rd.error;
+            rd.onsuccess = () => {
+              try {
+                const p = rp.result,
+                  kept = p ? p.text === null ? null : p : rd.result;
+                stale = stampOf(kept?.text == null ? null : valueOf(path, kept.text)) !== expect;
+                if (!stale) {
+                  const w = (store === 'pending' ? P : D).put(rec);
+                  w.onerror = () => last = w.error;
+                }
+              } catch (e) {
+                fail(e);
+              }
+            };
+          } catch (e) {
+            fail(e);
+          }
         };
         tx.oncomplete = () => res({
           stale
         });
-        tx.onabort = () => rej(tx.error);
+        tx.onabort = () => rej(tx.error || last);
       });
     } finally {
       docForget(path);
