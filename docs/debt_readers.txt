@@ -102,3 +102,8 @@ documentation | tools/pdf_vac_child.py | changed | Catégories VAC conservées j
 documentation | tools/vac_vertical_control.py | new | Readers: document structured VAC/VACH vertical observations and independent source-control audit (VAC_VERTICAL_CONTROLS.md); exact origin/datum/precision bindings remain incomplete; ENR VFR source-fragment prototype is not geographic coverage.
 documentation | docs/technique/EAIP_POLAND_HTML_REUSE.md | new | Readers: document shared subsection IndSub/Poland ENR sources and source-context metadata; first registration/acquisition remain owner gates; EPWA SID/STAR/RNP require a shared physical-column/coordinate-annex variant (EAIP_POLAND_HTML_REUSE.md). LFSB unchanged.
 documentation | docs/technique/PARCOURS_NOUVEL_UTILISATEUR.md | new | Note de cadrage du parcours du nouvel utilisateur, écrite en français (à traduire en anglais si elle reste) | 
+documentation | frame/aerodb/SPEC.md | changed | Voies HTML neuf colonnes, identité publiée et déclaration Qatar avec limites explicites | eAIP
+documentation | docs/technique/EAIP_QATAR_TABULAR_EXTENSION.md | new | Adaptateur SID/STAR partagé, preuves et doutes géométriques conservés | eAIP
+documentation | frame/aerodb/SPEC.md | changed | Déclaration Moldavie AWY, identité AIRAC et provenance du distributeur à qualifier | eAIP
+documentation | docs/technique/EAIP_MOLDOVA_SHARED_REUSE.md | new | Grille SID/STAR partagée onze colonnes, état pays et preuves originales, réserves préservées | eAIP
+documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Journal Codex unique, état Myanmar AWY et preuves ; édition courante et intégration à qualifier | eAIP
