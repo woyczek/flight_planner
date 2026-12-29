@@ -50,6 +50,8 @@ function apply(s, r) {
   if (!n || !got) return;
   const before = n.rad?.state;
   if (running(before) || running(got.state)) n.wasRunning = true;
+  if (got.state === 'running' && before !== 'running') n.since = Date
+    .now(); // la prise vue tourner : le suivi d'AeroDB court depuis ce moment, à peu près
   n.rad = got;
   if (before === got.state) return;
   painter?.(s, view());
@@ -89,12 +91,19 @@ export function track(s) {
   if (!n.rad) read(s);
 }
 
-/** Le geste de calcul attend-il le RAD ? Un vol IFR (pas VFR) dans la bande haute (FL195 ou plus) pendant que la prise court ; sinon il part. */
+/** Le geste de calcul attend-il le RAD ? Un vol IFR (pas VFR) dans la bande haute (FL195 ou plus) pendant que la prise TOURNE ; sinon il part
+ *  aussitôt (le relais, 29 déc. 2026 : aucun frein au premier calcul) : interrupteur éteint, lanceur sans le verbe ou absent (not-needed), échec,
+ *  RAD pas publié (out-of-range), lanceur occupé par un autre travail (queued). */
 export function mustWait(s) {
   const n = s?.radNeed,
     rules = String(s?.flight?.route?.rules || '').trim().toUpperCase();
-  return !!n && running(n.rad?.state) && rules !== 'V' && bandOfFlight(s.flight, levelBand) === 'high';
+  return !!n && n.rad?.state === 'running' && rules !== 'V' && bandOfFlight(s.flight, levelBand) === 'high' && left(s) > 0;
 }
+
+/** Ce qui reste du suivi d'AeroDB (20 relectures au pas de 3 s : une minute depuis la prise vue tourner) ; au-delà plus aucun signal ne vient :
+ *  l'attente finit d'elle-même et le calcul part sans le RAD (le relais, 29 déc. 2026). En millisecondes, 0 quand il est fini. */
+export const FOLLOW_MS = 60000;
+export const left = s => Math.max(0, (s?.radNeed?.since || 0) + FOLLOW_MS - Date.now());
 
 /** Ce que la ligne dit : { kind: 'running' | 'landed' | 'refused' | 'unread' | 'fault' | 'general', code } ; null : la ligne ordinaire de noRad.
  *  - refused : le site d'Eurocontrol a refusé (le code HTTP ne s'affiche pas).

@@ -7,8 +7,11 @@
 //   · l'attente TOMBE : départ, arrivée ou vol changés, Carburant quitté, ou les données en échec (la fin du travail lue par la pastille des travaux, 'sog-job-end') :
 //     la ligne « Sans base, le vol est compté en ligne droite… » reste seule. Rien n'est écrit (ni vol ni appareil), rien n'est rejoué plus tard.
 // Le même geste ATTEND AUSSI LE RAD (l'ergonome, 29 déc. 2026) : un vol IFR au FL195 ou plus touché pendant que la prise du RAD court (rad_need.js,
-// mustWait) est gardé de même, dit par TEXTS.radWait, et part à la fin de la prise (réussie ou non : sans RAD, la ligne noRad le dit) ; la base ne
-// l'attend pas (why: 'rad' ; la base : why: 'base'). Borne : AeroDB suit la prise une minute ; sans fin lue en RAD_MAX_MS, le geste part sans le RAD.
+// mustWait : seulement une prise qui TOURNE, jamais un lanceur occupé ailleurs) est gardé de même — même ligne, mêmes boutons éteints — dit par
+// TEXTS.radWait, et part à la fin de la prise dite par AeroDB (aerodb.on('rad')), réussie, en échec ou arrêtée par le pilote (sans RAD, la ligne
+// noRad le dit), ou à la borne `ms` que donne rad_need.js : la fin du suivi d'AeroDB, après quoi plus aucun signal ne vient (why: 'rad' ;
+// la base : why: 'base'). Un second toucher pendant l'attente garde le même geste (ni refusé,
+// ni relancé, la borne ne repart pas). Les deux attentes ne s'empilent pas : celle de la base d'abord, celle du RAD à l'arrivée des données (module.js).
 // API : touch(S, geste, tt, why), drop(S, tt), arrived(S, lancer, tt, why), listen(S, tt) → arrêt, paint(S, tt). L'attente vit dans
 // S.autoWait = { kind, key, zone, why } (la page seule).
 import {
@@ -52,24 +55,37 @@ export function paint(S, tt) {
   for (const x of b.querySelectorAll('[data-do="rauto"], [data-reng] [data-do="rcompute"]')) {
     if (w && x.dataset.do === w.kind) x.setAttribute('aria-describedby', 'fu-autowait');
     else if (x.getAttribute('aria-describedby') === 'fu-autowait') x.removeAttribute('aria-describedby');
+    // le RAD attendu : les boutons éteints comme sans base (no_base.js), leur état d'avant gardé et rendu à la fin de l'attente
+    if (w?.why === 'rad' && !x.hasAttribute('data-waitoff')) {
+      x.setAttribute('data-waitoff', x.getAttribute('aria-disabled') || '');
+      x.setAttribute('aria-disabled', 'true');
+    } else if (w?.why !== 'rad' && x.hasAttribute('data-waitoff')) {
+      const was = x.getAttribute('data-waitoff');
+      x.removeAttribute('data-waitoff');
+      if (x.hasAttribute('data-nboff')) continue; // sans base : no_base.js décide
+      if (was) x.setAttribute('aria-disabled', was);
+      else x.removeAttribute('aria-disabled');
+    }
   }
 }
 
-const RAD_MAX_MS = 90000; // au-delà du suivi d'AeroDB (20 relectures au pas de 3 s) : le geste part sans le RAD
-
 /** Le geste touché (`kind` : 'rauto' ou 'rcompute') : gardé et dit. `why` 'base' (sans base) : les données demandées par lui (seulement ce qui
- *  ne court pas déjà) ; 'rad' : rien de demandé, la prise court déjà, `run` le lance à la borne. */
-export function touch(S, kind, tt, why = 'base', run = null) {
+ *  ne court pas déjà) ; 'rad' : rien de demandé, la prise court déjà, `run` le lance au plus tard dans `ms` millisecondes. */
+export function touch(S, kind, tt, why = 'base', run = null, ms = 0) {
   if (!S?.flight?.route?.dep || !S.flight.route.arr) return;
+  const was = S.autoWait;
+  if (why === 'rad' && was?.why === 'rad' && was.key === keyOf(S.flight)) return; // le même geste, déjà gardé : rien ne repart
   const w = S.autoWait = {
     kind,
     key: keyOf(S.flight),
     zone: why === 'base' ? zoneOf(S) : '',
-    why
+    why,
+    run
   };
+  clearTimeout(was?.timer);
   paint(S, tt);
   if (why === 'base') return void ask(S);
-  w.timer = setTimeout(() => S.autoWait === w && arrived(S, run, tt, 'rad'), RAD_MAX_MS);
+  w.timer = setTimeout(() => S.autoWait === w && arrived(S, run, tt, 'rad'), ms);
 }
 /** Ce dont le vol a besoin, demandé par le geste : `need` décide (un pays qui se construit déjà n'y est plus), `take` en geste part pour le reste. Ne lève jamais. */
 async function ask(S) {

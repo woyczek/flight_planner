@@ -2575,8 +2575,10 @@ function revertAd(el, hits = 0) {
   el.value = saved;
   S.AD.paint();
 }
-/** Le geste gardé par auto_wait.js (les données du pays, ou le RAD) qui part de lui-même : « Calculer A → B » ou « Auto ». */
-const runWaited = k => k === 'rcompute' ? routeAsk('compute') : autoAirways();
+/** Le geste gardé par auto_wait.js qui part : « Calculer A → B » ou « Auto ». runWaited, à l'arrivée des données du pays : un vol IFR haut dont la prise
+ *  du RAD tourne attend encore le RAD (une phrase à la fois : la base d'abord, le RAD ensuite) ; runNow, à la fin de la prise : il part. */
+const runNow = k => k === 'rcompute' ? routeAsk('compute') : autoAirways();
+const runWaited = k => RD.mustWait(S) ? WAIT.touch(S, k, tt, 'rad', runNow, RD.left(S)) : runNow(k);
 /** Clic dans Devis : SimBrief, niveau pris sur la courbe ou par un bouton. */
 function onPlanClick(e) {
   if (e.target.closest('[data-do="ldback"]')) return LOAD.back(); // « Revenir au devis » : l'emport suit de nouveau le calcul
@@ -2655,7 +2657,8 @@ function onPlanClick(e) {
   if (iu) return useIsa(iu.dataset.v != null ? +iu.dataset.v : undefined);
   // un vol IFR au FL195 ou plus touché pendant que la prise du RAD court : le geste attend le RAD (l'ergonome, 29 déc. 2026 ; rad_need.js, auto_wait.js)
   const rw = e.target.closest('[data-do="rauto"], [data-do="rcompute"]:not([data-radredo])');
-  if (rw && RD.mustWait(S)) return WAIT.touch(S, rw.dataset.do, tt, 'rad', runWaited);
+  if (rw && (RD.mustWait(S) || S.autoWait?.why === 'rad')) return WAIT.touch(S, rw.dataset.do, tt, 'rad', runNow, RD.left(
+    S)); // un second toucher : le même geste, gardé
   if (e.target.closest('[data-do="rauto"]')) return autoAirways();
   if (e.target.closest('[data-do="rmanual"]')) {
     S.rmanualOpen = true;
@@ -9123,7 +9126,7 @@ export async function mount(el, ctx) {
   // la prise du RAD (aerodb.on('rad'), sans charge, émis par AeroDB à chaque changement d'état) : l'état relu, la ligne redessinée, et le geste
   // qui l'attendait (un vol IFR haut) part à sa fin ; la page gardée le relit au retour (keep.js)
   self.onRad = () => RD.read(self);
-  self.onRadEnd = () => WAIT.arrived(self, runWaited, tt, 'rad');
+  self.onRadEnd = () => WAIT.arrived(self, runNow, tt, 'rad');
   S.stops.push(ctx.aerodb?.on?.('rad', () => S === self ? !gone(self) && RD.read(self) : self.radMissed = true));
   S.stops.push(ctx.aerodb?.on?.('change', self.onAeroAc = async e => {
     if (!e?.aircraft || gone(self) || !S.body) return;

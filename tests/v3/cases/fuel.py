@@ -22446,11 +22446,12 @@ _K2600_ALTS = [_alt(1, 'Via XXA10', 'LFXC XXNA XXNB XXA10 XXNC LFXD', 370, 270, 
 _K2600_CHECKED = _alt(1, 'Direct', 'LFXC XXNB XXNC LFXD', 370, 270,
                       [_seg('LFXC', 'XXNB'), _seg('XXNB', 'XXNC', {'kind': 'RAD', 'text': 'Interdiction RAD LF9999', 'ruleId': 'LF9999'}),
                        _seg('XXNC', 'LFXD', {'kind': 'ceiling', 'text': 'plafond 19500 ft, prévu 27000 ft', 'deltaFt': 7500})], sid=False)
-# the double of AeroDB's RAD (chemin unique, 29 Dec 2026): radEnsure is RECORDED (Fuel never calls it: take is the only caller), radState is counted,
+# the double of AeroDB's RAD (chemin unique, 29 Dec 2026): radEnsure is RECORDED, with apart the calls made from Fuel's code (`fuel`: never — take, the
+# frame's need of the flight, is the only caller and may call the double), radState is counted,
 # on('rad') is caught so the case emits the signal as AeroDB does (window.__rad.emit(): the state set, then the signal)
-_K2600_STUB = """(() => { window.__rad = { asks: [], reads: 0, fns: [], answer: { state: 'running' }, now: null, emit(st) { if (st) this.now = st; for (const f of [...this.fns]) f() } };
+_K2600_STUB = """(() => { window.__rad = { asks: [], fuel: [], reads: 0, fns: [], answer: { state: 'running' }, now: null, emit(st) { if (st) this.now = st; for (const f of [...this.fns]) f() } };
   let real; Object.defineProperty(window, 'AeroDB', { configurable: true, get: () => real, set: v => {
-    real = v && { ...v, create: (...a) => { const db = v.create(...a); try { const on = db.on; db.radEnsure = async f => { window.__rad.asks.push(f); return window.__rad.answer };
+    real = v && { ...v, create: (...a) => { const db = v.create(...a); try { const on = db.on; db.radEnsure = async f => { window.__rad.asks.push(f); if (/[/]modules[/]fuel[/]/.test(new Error().stack || '')) window.__rad.fuel.push(f); return window.__rad.answer };
       db.radState = async () => { window.__rad.reads++; return window.__rad.now || window.__rad.answer };
       db.on = (ev, fn) => { if (ev !== 'rad') return on.call(db, ev, fn); window.__rad.fns.push(fn); return () => { window.__rad.fns = window.__rad.fns.filter(x => x !== fn) } } } catch (e) {} return db } } } }) })()"""
 _K2600_PLAIN = "(s => { const e = document.querySelector(s); return e ? e.textContent.replace(/[\\s\\u202f\\u00a0]+/g, ' ').trim() : null })"
@@ -22504,14 +22505,14 @@ def k2600(c):
     c.tap(f'{FUEL} [data-do="rcompute"]')
     c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rnorad]')", timeout=10000, what='the routes computed')
     c.wait(2500)
-    c.eq(c.js("() => window.__rad.asks"), [], 'a compute asks nothing: Fuel never calls radEnsure', what='asks')
+    c.eq(c.js("() => window.__rad.fuel"), [], 'a compute asks nothing: Fuel never calls radEnsure', what='asks')
     c.eq(c.js("() => window.__rad.reads"), reads, 'no reading of its own while the take runs (AeroDB is the only poller)', what='no poll')
     c.js("() => { window.__rad.emit(); return true }")
     c.until(f"window.__rad.reads === {reads + 1}", timeout=5000, what='one signal, one reading')
     for ft, rules in ((20000, None), (20000, 'I'), (20000, 'V')):
         _k2600_open(c, ft=ft, rules=rules)
         c.wait(2000)
-        c.eq(c.js("() => window.__rad.asks"), [], f'FL{ft // 100} {rules or "(no rule)"}: nothing asked at the opening', what=f'{ft} {rules}')
+        c.eq(c.js("() => window.__rad.fuel"), [], f'FL{ft // 100} {rules or "(no rule)"}: nothing asked at the opening', what=f'{ft} {rules}')
 
 
 @case('K2601', 'RAD automatique (lot 10): with a launcher OLDER than the verb rad-take (400 « unknown operation route/rad-take ») nothing is said (the ordinary noRad line stays); an IFR flight below FL195 computes at once during the take, with the running line', 'K',
@@ -22632,14 +22633,21 @@ def k2603(c):
         c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rnorad]')", timeout=10000, what='the ordinary line')
         c.wait(1500)
         c.eq(c.js(f"() => [document.querySelectorAll('{FUEL} [data-radstate]').length, window.__radnotes.length, document.body.innerHTML.includes('Ne pas montrer')]"), [0, 0, False], f'{ans}: nothing said, no raw text', what=str(ans))
-        c.eq(c.js("() => window.__rad.asks"), [], 'nothing asked, whatever the state said', what=str(ans))
+        c.eq(c.js("() => window.__rad.fuel"), [], 'nothing asked, whatever the state said', what=str(ans))
+
+
+_K3325_WAIT = {'fr': 'La route se calculera dès que les restrictions du RAD seront sur ce poste.',
+               'en': 'The route will be computed as soon as the RAD restrictions are on this computer.',
+               'de': 'Die Route wird berechnet, sobald die RAD-Beschränkungen auf diesem Rechner sind.',
+               'es': 'La ruta se calculará en cuanto las restricciones del RAD estén en este equipo.'}
+_K3325_OFF = "(s => [...document.querySelectorAll(s)].map(e => e.getAttribute('aria-disabled')))"
 
 
 @case('K3325', 'RAD automatique: an IFR flight at FL195 or above touched while the take runs WAITS for the RAD (« Calculer A → B » and « Auto »: nothing goes to the launcher, the Route step says why); the end of the take, said by AeroDB, ends the wait and « Calculer » starts by itself; a VFR flight at FL200 does not wait', 'K',
-      tags=('fuel', 'aerodb'), designs=('standard',), screens=False,
+      tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
       rule="the ergonomist (29 Dec 2026): IFR at FL195 or above, the computation waits for the RAD; lower IFR, the RAD is taken in the background and the computation starts at once (K2601); VFR or no level, nothing. The wait line: « La route se calculera dès que les restrictions du RAD seront sur ce poste. » AeroDB's signal rad is a double of the case")
 def k3325(c):
-    wait = 'La route se calculera dès que les restrictions du RAD seront sur ce poste.'
+    wait = _K3325_WAIT['fr']
     for gesture in ('rcompute', 'rauto'):
         st = _k2600_open(c)                        # FL200, no rule written (not VFR), the take runs
         c.until("window.__rad.reads >= 1", timeout=5000, what='the state read at the opening')
@@ -22647,20 +22655,85 @@ def k3325(c):
         c.tap(f'{FUEL} [data-do="{gesture}"]')
         c.until(f"!document.querySelector('{FUEL} [data-autowait]').hidden", timeout=5000, what=f'{gesture}: the wait line')
         c.eq(c.js(_K2600_PLAIN + f"('{FUEL} [data-autowait]')"), wait, f'{gesture}: the words of the wait', what='words')
+        if gesture == 'rcompute':
+            _k2600_shot(c, f'{FUEL} [data-autowait]', f'K3325_wait_{c.width}_fr.png')
+        c.eq(c.js(_K3325_OFF + f"('{FUEL} [data-do=\"{gesture}\"]')"), ['true'], f'{gesture}: the button is switched off while it waits, as without base', what='off')
+        c.js(f"document.querySelector('{FUEL} [data-do={gesture}]').click()")   # a second touch on the switched-off button: the same gesture, kept (never refused, never sent twice)
         c.wait(2000)
-        c.eq(len(st['posts']), posts, f'{gesture}: nothing goes to the launcher while the RAD is taken', what='posts')
+        c.eq(len(st['posts']), posts, f'{gesture}: nothing goes to the launcher while the RAD is taken, a second touch included', what='posts')
+        c.eq(c.js(f"() => document.querySelector('{FUEL} [data-autowait]').hidden"), False, f'{gesture}: the second touch keeps the wait and its line', what='kept')
         c.js("() => { window.__rad.emit({ state: 'read' }); return true }")
         c.until(f"document.querySelector('{FUEL} [data-autowait]').hidden", timeout=5000, what=f'{gesture}: the wait ends with the take')
+        c.eq(c.js(_K3325_OFF + f"('{FUEL} [data-do=\"{gesture}\"]')"), [None], f'{gesture}: the button is on again', what='on')
         c.wait(2500)
         if gesture == 'rcompute':                  # « Auto » on the invented pair builds its text without the launcher: the compute is the one that shows the restart
             c.ok(len(st['posts']) > posts, f"{len(st['posts'])} posts after, {posts} before", f'{gesture}: the gesture started by itself at the end of the take')
-        c.eq(c.js("() => window.__rad.asks"), [], f'{gesture}: Fuel asked nothing', what='asks')
+        c.eq(c.js("() => window.__rad.fuel"), [], f'{gesture}: Fuel asked nothing', what='asks')
     st = _k2600_open(c, rules='V')                 # a VFR flight at FL200: the RAD is not its business
     posts = len(st['posts'])
     c.tap(f'{FUEL} [data-do="rcompute"]')
     c.wait(2500)
     c.ok(len(st['posts']) > posts, f"{len(st['posts'])} posts after, {posts} before", 'VFR at FL200: computed at once')
     c.eq(c.js(f"() => document.querySelector('{FUEL} [data-autowait]').hidden"), True, 'VFR: no wait line', what='VFR')
+    words = c.js("async () => (await import('/modules/fuel/route_texts.js')).TEXTS.radWait || null")
+    c.eq(words, [_K3325_WAIT[l] for l in ('fr', 'en', 'de', 'es')], 'the ergonomist\'s sentence, in ONE place, in the four languages', what='the words')
+    c.check_errors()
+
+
+@case('K3326', 'RAD automatique: the wait ALWAYS ends — at FL200 nothing waits unless the take itself runs: switched off, no launcher or an older one (not-needed), a failure, a RAD not published yet (out-of-range), the launcher busy with another job (queued) or a refusal all compute at once with the ordinary line; a take that runs and is never said to end lets the gesture go when the follow of AeroDB ends (one minute after the take was seen running)', 'K',
+      tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule="the relay (29 Dec 2026), the user's « aucun frein au premier calcul auto de la route »: the compute starts at once in all these cases, with the existing « sans contrôle RAD » line; a take that no longer answers has a time limit: AeroDB stops reading radState after 20 reads every 3 s (about one minute), after which no signal comes: the wait ends by itself at that moment")
+def k3326(c):
+    for ans in ({'state': 'not-needed'}, {'state': 'failed', 'reason': 'network'}, {'state': 'out-of-range'}, {'state': 'queued'}, {'state': 'refused', 'reason': 'http', 'status': 403}):
+        st = _k2600_open(c, answer=ans)            # FL200, the state the double says
+        c.until("window.__rad.reads >= 1", timeout=5000, what='the state read')
+        posts = len(st['posts'])
+        c.tap(f'{FUEL} [data-do="rcompute"]')
+        c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rnorad]')", timeout=8000, what=f"{ans['state']}: computed at once, the ordinary line")
+        c.ok(len(st['posts']) > posts, f"{len(st['posts'])} posts after, {posts} before", f"{ans['state']}: the compute went at once")
+        c.eq(c.js(f"() => document.querySelector('{FUEL} [data-autowait]').hidden"), True, f"{ans['state']}: no wait line", what=ans['state'])
+    st = _k2600_open(c)                            # the take runs and nothing ever says its end
+    c.until("window.__rad.reads >= 1", timeout=5000, what='the state read')
+    posts = len(st['posts'])
+    c.tap(f'{FUEL} [data-do="rcompute"]')
+    c.until(f"!document.querySelector('{FUEL} [data-autowait]').hidden", timeout=5000, what='the wait line')
+    c.wait(45000)
+    c.eq(len(st['posts']), posts, 'still waiting before the end of the follow', what='before')
+    c.until(f"document.querySelector('{FUEL} [data-autowait]').hidden", timeout=20000, what='the end of the follow ends the wait')
+    c.wait(2500)
+    c.ok(len(st['posts']) > posts, f"{len(st['posts'])} posts after, {posts} before", 'at the bound the compute went by itself, without the RAD')
+    c.check_errors()
+
+
+@case('K3327', 'RAD automatique and an empty base: the two waits never stack — « Auto » touched at FL195 while the country is missing says the sentence of the data; the data arrive '
+      'while the take runs: the sentence of the RAD takes its place (one line), nothing computed; the take ends: the airway route is computed WITHOUT a second touch', 'F',
+      tags=('fuel', 'aerodb'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule="the ergonomist (29 Dec 2026): if the two waits add up (the data of a country AND the RAD), ONE sentence at a time: the data of the country first, the RAD next; never two "
+           "lines of waiting stacked; at the arrival of the RAD the awaited compute goes by itself (the gesture kept, as on an empty base). The bench of K3308, the RAD double of K2600")
+def k3327(c):
+    c.page.add_init_script(_K2600_STUB)            # the take runs (running), said by the double
+    st = _k3305_bench(c)
+    _k3305_open(c, st)
+    _k3305_type(c)
+    f = c.page.locator(f'{FUEL} input[data-k="fl"]').first
+    f.click()
+    f.fill('195')                                  # FL195: the floor of the upper band, and the top of the bench's airway UX7 (19 500 ft)
+    f.press('Tab')
+    jobs = _k3305_flight_job(st, c, 'the flight asks its country')
+    _k3305_auto_waits(c, 'the data first')
+    lines = c.js(f"() => [...document.querySelectorAll('{FUEL} [data-autowait]')].filter(e => !e.hidden).map(e => e.textContent)")
+    c.eq(len(lines), 1, 'ONE line of waiting', what=str(lines))
+    c.ok('données de' in lines[0], lines[0], 'the sentence of the data first')
+    _k3305_end(c, st, jobs[0][0], 'done')
+    c.until(f"/restrictions du RAD/.test(document.querySelector('{FUEL} [data-autowait]')?.textContent || '')", timeout=10000, what='the sentence of the RAD takes its place')
+    lines = c.js(f"() => [...document.querySelectorAll('{FUEL} [data-autowait]')].filter(e => !e.hidden).map(e => e.textContent)")
+    c.eq(lines, [_K3325_WAIT['fr']], 'ONE line: the sentence of the RAD, the data one gone', what=str(lines))
+    c.wait(1500)
+    c.eq(c.js(f"() => document.querySelector('{FUEL} [data-k=\"rtext\"]')?.value"), 'LFXC LFXD', 'nothing computed while the RAD is taken', what='route text')
+    c.js("() => { window.__rad.emit({ state: 'read' }); return true }")
+    c.until(f"document.querySelector('{FUEL} [data-k=\"rtext\"]')?.value === '{_K3305_AUTO_ROUTE}'", timeout=10000, what='the airway route, without a second touch')
+    c.eq(c.js(f"() => document.querySelector('{FUEL} [data-autowait]').hidden"), True, 'no line of waiting left', what='after')
+    c.eq(c.js("() => window.__rad.fuel"), [], 'Fuel asked nothing', what='asks')
     c.check_errors()
 
 
