@@ -9705,6 +9705,7 @@ def k3213(c):
             if p.poll() is None:
                 p.kill()
             p.wait()
+        ss.disarm()      # a stop leaves its forced exit armed until the process dies (main() may not return): the case that stops disarms what it armed, or the long timer of its synchronisation fires in the next case
         ss.bind(None, '', lambda: None)
         shutil.rmtree(tmp, ignore_errors=True)
     c.eq(L.ROUTES[('GET', '/__setup/stop')][0], L.ROUTES[('POST', '/__setup/stop')][0], 'one handler for both verbs (suite_stop.route tells them apart)', what='one handler')
@@ -10442,3 +10443,106 @@ console.log(JSON.stringify(out));
     c.eq(out['none'], ['cause inconnue', 'cause inconnue'], 'without the file of the frame: « cause inconnue », never a copy of the words in Données', what='no frame file')
     c.eq(out['rows'], [False, False, False, True], 'texts.js keeps no row for network, offline, parse; the variant with the named host stays', what='no copy')
 
+
+@case('K3230', 'The forced exit of the stop stays armed until the process dies, and a case that stops must disarm it (Sécurisation, 29 Dec 2026): once the settlement is done and DONE is set, a main() that does not return (a thread that is not a daemon) is still stopped by the forced exit; a stop that waits for a synchronisation leaves its long timers armed too (K3213 left one for 120 s: it fired in the next case and wrote tools/.stopping.json into the current tree) until suite_stop.disarm() cancels every one; mark() and unmark() with an empty root write and remove nothing; '
+      'a stand-in server, the delays injected (a few tenths of a second, never 120 s): (1) a settled stop with no synchronisation: the forced exit comes after DONE; (2) a stop that waits for a synchronisation (a declared git command that lives, so that the forced exit re-arms itself): after DONE its timers are still alive and the forced exit was not called, then disarm() leaves none alive; (3) a settlement that never returns: the forced exit comes; (4) an empty root creates no file in the current folder and removes none',
+      'K', tags=('launcher',), static=True,
+      rule='Sécurisation et le Relais (29 Dec 2026) : « en production, les minuteurs restent armés jusqu\'à la sortie réelle du processus ; l\'annulation se fait par le cas de test seulement » ; le cas « synchronisation » de K3213 armait `longer` (120 s) sans jamais l\'annuler et mark(SERVER[root]) avec une racine vide écrivait tools/.stopping.json dans l\'arbre courant')
+def k3230(c):
+    import importlib
+    import os
+    import shutil
+    import sys as _sys
+    import tempfile
+    import threading
+    import time
+    from unittest import mock
+    _sys.path.insert(0, str(c.root / 'tools'))
+    ss = importlib.import_module('suite_stop')
+    sj = importlib.import_module('suite_stop_jobs')
+    jv = importlib.import_module('jobs_view')
+
+    class H:
+        def __init__(self):
+            self.relay, self.lan, self.out, self.close_connection, self.command = False, False, [], False, 'GET'
+
+        def _relay(self):
+            return False
+
+        def _lan(self):
+            return False
+
+        def _json(self, obj, code=200):
+            self.out.append((code, obj))
+
+    class Srv:
+        def shutdown(self):
+            pass
+
+    def until(cond, secs=5.0):
+        end = time.monotonic() + secs
+        while time.monotonic() < end:
+            if cond():
+                return True
+            time.sleep(0.02)
+        return bool(cond())
+
+    made = []
+    real_timer = threading.Timer
+
+    class Rec(real_timer):
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            made.append(self)
+
+    tmp = tempfile.mkdtemp(prefix='k3230_')
+    here = os.getcwd()
+    seen = {}
+
+    import contextlib
+
+    @contextlib.contextmanager
+    def stopping(root, sync, settle, exits, alive=0.3):
+        """A stop with the delays injected; the stand-ins stay in place while the scene looks (the forced exit re-arms itself by what they say)."""
+        made.clear()
+        ss.bind(Srv(), root, lambda: None)
+        ss.DONE.clear()
+        with mock.patch.object(ss.threading, 'Timer', Rec), mock.patch.object(jv.lock_watch, 'states', lambda now=None: [('sync', {'running': 7})] if sync else []), \
+                mock.patch.object(sj, 'sync_running', lambda: sync), mock.patch.object(sj, 'sync_bound', lambda: 0.05), mock.patch.object(sj, 'alive', lambda: alive):
+            ss.stop(H(), b'{"confirm": true}', lambda text: None, hard_exit=exits.append, delay=0, grace=0.05, bound=0.2, settle=settle)
+            yield
+            ss.disarm()
+
+    try:
+        root = os.path.join(tmp, 'suite')
+        os.makedirs(os.path.join(root, 'tools'))
+        exits = []
+        with stopping(root, False, lambda *a, **k: None, exits):      # (1) settled at once, no synchronisation: main() would now have to leave
+            seen['settled, main stays'] = (until(ss.DONE.is_set, 5), until(lambda: exits == [0], 3))
+        exits, gate = [], threading.Event()
+        with stopping(root, True, lambda *a, **k: gate.wait(0.5), exits):      # (2) a synchronisation: the long timer re-arms itself while the command lives
+            until(ss.DONE.is_set, 5)
+            time.sleep(0.4)
+            seen['sync, after DONE'] = (len([t for t in made if t.is_alive()]) > 0, list(exits))
+            ss.disarm()
+            seen['sync, disarmed'] = (until(lambda: not any(t.is_alive() for t in made), 3), list(exits))
+        exits, gate = [], threading.Event()
+        with stopping(root, False, lambda *a, **k: gate.wait(3), exits):      # (3) the settlement does not return: the forced exit comes
+            seen['never settled'] = until(lambda: bool(exits), 3)
+            gate.set()
+        cwd = os.path.join(tmp, 'cwd')
+        os.makedirs(os.path.join(cwd, 'tools'))
+        os.chdir(cwd)
+        planted = os.path.join(cwd, 'tools', ss.MARK)
+        wrote = ss.mark('', time.time() + 60, 'sync')
+        created = os.path.exists(planted)
+        open(planted, 'w').write('{}')
+        ss.unmark('')
+        seen['empty root'] = (wrote, created, os.path.exists(planted))
+    finally:
+        os.chdir(here)
+        ss.disarm()
+        ss.DONE.set()
+        shutil.rmtree(tmp, ignore_errors=True)
+    c.eq(seen, {'settled, main stays': (True, True), 'sync, after DONE': (True, []), 'sync, disarmed': (True, []), 'never settled': True, 'empty root': (False, False, True)},
+         'the forced exit stays armed after DONE (main() may not return), a case disarms what it armed, a settlement that never returns is forced out, an empty root writes and removes nothing', what='forced exit kept')

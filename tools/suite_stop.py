@@ -31,6 +31,7 @@ MARK = '.stopping.json'      # le repère de l'arrêt en cours, dans le dossier 
 SERVER = {'main': None, 'root': '', 'jobs': lambda: None, 'others': lambda: [], 'more': []}      # le serveur de l'interface, la racine, le fournisseur des travaux, celui des autres serveurs (réseau local, relais) : posés par bind() ; 'more' : ceux que also() ajoute (::1)
 SHORT_WAIT_S = DELAY_S + suite_stop_jobs.BOUND_S + GRACE_S + 5      # la plus longue attente d'un arrêt SANS synchronisation, marge comprise
 MAX_WAIT_S = DELAY_S + suite_stop_jobs.SYNC_BOUND_S + GRACE_S + 5      # la plus longue attente d'un arrêt, sortie de force et marge comprises : un repère plus lointain n'est pas un vrai repère
+ARMED = []      # TOUS les minuteurs de sortie de force d'un arrêt (le premier, le long d'une synchronisation, ceux que _forced_sync réarme) : en production ils restent armés jusqu'à la sortie réelle du processus (c'est le filet de main(), réglage fini ou non) ; seul un cas les annule, par disarm()
 DONE = threading.Event()      # posé quand aucun arrêt n'est en cours ou quand il est fini : main() ne sort qu'une fois posé (finish)
 DONE.set()
 
@@ -125,6 +126,7 @@ def _down(server, jobs, delay, bound, grace, hard_exit, settle, say=lambda text:
         hard_exit(code)
     timer = threading.Timer(delay + bound + grace, forced, (0,))
     timer.daemon = True
+    ARMED.append(timer)
     timer.start()
     try:
         try:
@@ -137,9 +139,7 @@ def _down(server, jobs, delay, bound, grace, hard_exit, settle, say=lambda text:
         wait = suite_stop_jobs.sync_bound() if long else 0      # ce qui reste à la commande git en cours, plus une commande de plus : 120 s ordinaire, 1800 s un clone seulement
         ceiling = time.monotonic() + suite_stop_jobs.SYNC_BOUND_S + grace      # jamais plus, quoi qu'enchaîne le porteur du verrou
         if long:      # une synchronisation : sa commande en cours finit, la sortie de force et le repère portent SA borne ; le nouveau minuteur est armé AVANT que l'ancien soit retiré
-            longer = threading.Timer(delay + wait + grace, _forced_sync, (hard_exit, say, grace, ceiling))
-            longer.daemon = True
-            longer.start()
+            longer = _arm(delay + wait + grace, hard_exit, say, grace, ceiling)
             timer.cancel()
             if not mark(SERVER['root'], time.time() + wait + grace, 'sync'):      # le premier repère (court) reste : dire la limite, jamais un refus
                 say('  Repère d’arrêt non réécrit : une relance trop tôt peut précéder la fin de la synchronisation.')
@@ -152,6 +152,21 @@ def _down(server, jobs, delay, bound, grace, hard_exit, settle, say=lambda text:
         DONE.set()
 
 
+def _arm(delay, hard_exit, say, grace, ceiling):
+    """Arme une sortie de force qui attend une synchronisation (_forced_sync) et la range dans ARMED pour que l'arrêt réglé puisse l'annuler."""
+    timer = threading.Timer(delay, _forced_sync, (hard_exit, say, grace, ceiling))
+    timer.daemon = True
+    ARMED.append(timer)
+    timer.start()
+    return timer
+
+
+def disarm():
+    """Annule tous les minuteurs de ARMED et vide la liste. JAMAIS appelée par l'arrêt lui-même : sa sortie de force reste armée jusqu'à la mort du processus (main() peut ne pas sortir : un fil non démon). Seul un cas l'appelle, à la fin d'une scène qui a laissé des minuteurs (K3213, K3214, K3230)."""
+    while ARMED:
+        ARMED.pop().cancel()
+
+
 def _forced_sync(hard_exit, say, grace, ceiling):
     """La sortie de force d'un arrêt qui attend une synchronisation, à l'échéance estimée (« left + une commande » est une estimation honnête, pas une promesse) : tant que le verrou tient ET qu'une
     commande git déclarée vit (data_sync.left), un porteur qui enchaîne plusieurs commandes n'est pas coupé au milieu : on rearme jusqu'à sa fin, repère réécrit à la nouvelle date, jamais au-delà du
@@ -159,9 +174,7 @@ def _forced_sync(hard_exit, say, grace, ceiling):
     left, now = suite_stop_jobs.alive(), time.monotonic()
     if left > 0 and now < ceiling and suite_stop_jobs.sync_running():
         again = min(left + grace, ceiling - now)
-        timer = threading.Timer(again, _forced_sync, (hard_exit, say, grace, ceiling))
-        timer.daemon = True
-        timer.start()
+        _arm(again, hard_exit, say, grace, ceiling)
         mark(SERVER['root'], time.time() + again, 'sync')
         return
     if left > 0 and suite_stop_jobs.sync_running():
@@ -181,7 +194,9 @@ def mark_path(root):
 
 
 def mark(root, until, lock=''):
-    """Le repère de l'arrêt en cours : { until : l'échéance (secondes de l'horloge civile), lock : 'sync' si c'est une synchronisation qu'on attend } ; rend faux si l'écriture échoue (l'arrêt a lieu quand même)."""
+    """Le repère de l'arrêt en cours : { until : l'échéance (secondes de l'horloge civile), lock : 'sync' si c'est une synchronisation qu'on attend } ; rend faux si l'écriture échoue (l'arrêt a lieu quand même) ; sans racine (aucun arrêt lié à une suite), rien n'est écrit : le chemin relatif irait dans le dossier courant."""
+    if not root:
+        return False
     try:
         state_roots.write_secret_json(mark_path(root), {'until': int(until), **({'lock': lock} if lock else {})})
         return True
@@ -190,7 +205,9 @@ def mark(root, until, lock=''):
 
 
 def unmark(root):
-    """Le repère est retiré (l'arrêt est réglé ou forcé)."""
+    """Le repère est retiré (l'arrêt est réglé ou forcé) ; sans racine, rien n'est retiré."""
+    if not root:
+        return
     try:
         os.remove(mark_path(root))
     except OSError:
