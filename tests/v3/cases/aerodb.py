@@ -41208,6 +41208,15 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
   const reread2 = await db.baseAbsent({ home: 'LFXC' }); out.rereadSlices = { retry: reread2.label === ctx.AeroDBBaseAbsent.W.retry, cause: /pas de réseau/.test(tt(reread2.text)) };
   out.openOther = await lastOf({ zones: ['be'], fetch: true, ead: false });
   out.openHomeless = await lastOf({ zones: ['fr'], fetch: true, ead: false }, '');
+  // 8. the block shows the cause AND its « Réessayer » (the page opened after a whole-country failure), the frame's note shows its own: a touch of the BLOCK's « Réessayer » starts the job and the block passes to « en construction… » (the note closing on the end of the failure is the frame's, not played here)
+  view = job({ id: 'j10', ...fails, args: { zones: ['fr'], fetch: true, ead: false } }); x = await draw('LFXC'); await tick(80); view = null;
+  const s0 = started.length, retryBtn = count(x.box.innerHTML, /data-update/g); ownJob = new Promise(() => {});
+  x.box.onclick({ target: { closest: q => q === '[data-update]' ? {} : null } }); await tick(100);
+  out.touch = { retryBefore: retryBtn, started: started.length - s0, building: count(x.box.innerHTML, /data-state="building"/g), text: text(x.box.innerHTML), update: count(x.box.innerHTML, /data-update/g), stop: count(x.box.innerHTML, /data-stop/g) };
+  // 9. the OTHER way: the frame's « Réessayer » (the need replayed by the gesture) starts a job while the block still shows the cause and its button: the block follows it (« en construction… », « Arrêter ») on the event of the job that starts
+  ownJob = null; view = job({ id: 'j11', ...fails, args: { zones: ['fr'], fetch: true, ead: false } }); x = await draw('LFXC'); await tick(80);
+  view = job({ id: 'j12' }); (L['aerodb:building'] || []).slice().forEach(f => f()); await tick(80);
+  out.viaNote = { building: count(x.box.innerHTML, /data-state="building"/g), text: text(x.box.innerHTML), update: count(x.box.innerHTML, /data-update/g), stop: count(x.box.innerHTML, /data-stop/g) };
   console.log(JSON.stringify(out)); process.exit(0);
 })().catch(e => { console.log('ERR ' + (e && e.stack || e)); process.exit(1); });
 """
@@ -41223,6 +41232,8 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
     c.eq((o['homeBefore']['update'], o['homeRunning'], o['homeFailed']['same'], o['homeFailed']['failed']), (1, 'Base aéronautique en construction… Arrêter', True, 0), 'with a usual aerodrome: the same (the drawing before has its button, it comes back whole after the failure)', what='home back')
     c.eq(o['homeFailed']['update'], o['homeBefore']['update'], 'the button after the failure is the one of before (« Construire… », never « Réessayer »)', what='no retry')
     w = o['own']
+    c.eq(o['touch'], {'retryBefore': 1, 'started': 1, 'building': 1, 'text': 'Base aéronautique en construction… Arrêter', 'update': 0, 'stop': 1}, 'the block shows « Réessayer » (cause + button); a touch of it starts ONE job and the block passes to « en construction… » with « Arrêter » (the note of the frame, shown with it, closes by its own end of failure: not played here)', what='touch the block retry')
+    c.eq(o['viaNote'], {'building': 1, 'text': 'Base aéronautique en construction… Arrêter', 'update': 0, 'stop': 1}, 'a job started elsewhere (the note\'s « Réessayer ») while the block shows its cause and its button: the block follows it on the event, button gone', what='retry via the note')
     cause = 'pas de réseau'
     for k in ('openWhole', 'openSlices', 'openOther', 'openHomeless'):
         c.eq((o[k]['failed'], cause in o[k]['text']), (1, True), f'{k}: a page opened after a failed job always draws the CAUSE (the only durable place that says it)', what=f'{k} cause')
