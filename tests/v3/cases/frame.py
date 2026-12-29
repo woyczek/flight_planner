@@ -18709,6 +18709,8 @@ def a504(c):
       rule='SOG-0381 (the ergonomist): a touch on the text of a notification opens the Map on the space; notify only offered an action button; o.tap is a function without argument called at the touch of the text, the note closes first; the text becomes a <button> (accessible name = the text) so the keyboard reaches it; the values are invented by the case')
 def a505(c):
     c.open('fuel')
+    # a phone shows ONE note and an action note standing in front is not moved (N271, 24 Dec 2026): the notes the page raised by itself are closed first, then the case's own are asked
+    c.js("""async () => { for (let i = 0; i < 12 && document.querySelector('#fNotes .f-note'); i++) { document.querySelector('#fNotes .f-note [data-x]')?.click(); await new Promise(r => setTimeout(r, 60)) } }""")
     c.js("() => { window.__taps = []; const n = window.SogFrame.notify; n('Invented space A', 'warn', { key: 'inv-a', tap: () => window.__taps.push('a') }); n('Invented plain', 'info', { key: 'inv-p' }); n('Invented space B', 'warn', { key: 'inv-b', tap: () => window.__taps.push('b'), action: { label: 'Invented go', run: () => window.__taps.push('go') } }) }")
     c.until("document.querySelectorAll('#fNotes .f-note').length >= 1", timeout=10000, what='the notes')
     c.wait(600)  # the notes are armed after 400 ms (SOG-0605)
