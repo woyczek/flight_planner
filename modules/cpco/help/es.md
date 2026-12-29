@@ -16,5 +16,6 @@ La disponibilidad de los pilotos y las asignaciones de la compañía, en la apli
 
 - La disponibilidad y las asignaciones están en el repositorio común: todos los pilotos de la compañía pueden leerlas, incluida una franja «Vacaciones» o «Actividad real».
 - Un piloto declarado no disponible puede ser asignado de todos modos: el formulario lo dice, no impide nada.
+- Una acción se firma con el trigrama que declara el dispositivo (Ajustes, Mi perfil): nada lo comprueba. Lo mismo ocurre con «Mi disponibilidad».
 
-<!-- fr: 9c96a9b8dbde -->
+<!-- fr: 464e901cd699 -->

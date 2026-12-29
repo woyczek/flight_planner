@@ -16,3 +16,4 @@ Les disponibilités des pilotes et les affectations de la compagnie, dans l’ap
 
 - Les disponibilités et les affectations sont dans le dépôt commun : tous les pilotes de la compagnie peuvent les lire, une plage « Congés » ou « Activité réelle » comprise.
 - Un pilote déclaré indisponible peut être affecté quand même : le formulaire le dit, il n’empêche rien.
+- Le poste qui signe une action est le trigramme que l’appareil déclare (Réglages, Mon profil) : rien ne le vérifie. Il en va de même pour « Mes disponibilités ».
