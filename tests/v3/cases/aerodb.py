@@ -42873,3 +42873,18 @@ def k2829(c):
     got = {r[0]: r[2] for r in o['rows']}
     c.eq(got, want, 'a company reads ITS files (references/<code>/…), default the unchanged addresses, the personal folder none, a hostile folder the default ones', what='paths')
     c.eq(o['pure'], ['references/dc/x.js', 'references/x.js', None, 'references/x.js', 'references/x.js'], 'the pure function: a company folder, default, personal (none), no folder, a capital letter is not a company folder', what='pure')
+
+
+@case('K3408', 'The bound of the workbooks of a RAD archive stays CLOSED but holds what the real archive holds (29 Dec 2026, the ergonomist): an INVENTED archive of 14 revisions of the same cycle (RAD_2701_v1_0 … v1_13, one per revision) is read, the highest version wins; 24 are still read and 25 are refused `too-large`; the bound is a constant written with its reason, never removed',
+      'K', static=True, tags=('aerodb',),
+      rule='the ergonomist, 29 Dec 2026: the first real take of the RAD was refused too-large because the archive holds 14 workbooks of the cycle (one per revision) and the bound was 6; the bound is raised to a written value, not removed, not worked around')
+def k3408(c):
+    B, _Z, _RF = _radz_env()
+    wb = _radz_book()
+    arc = lambda n: _radz_zip([(f'RAD_2701_v1_{i}.xlsx', wb) for i in range(n)])
+    got = B.read_archive(arc(14), '2027-01-21')
+    c.eq((got['file'], got['start']), ('RAD_2701_v1_13.xlsx', '2027-01-21'), '14 revisions of one cycle: read, the highest version (v1_13, not v1_9: the versions are compared as numbers) wins', what='14')
+    c.eq(_radz_verdict(B, arc(14)), 'read', 'the verdict of the reader on the 14 revisions is `read`', what='verdict')
+    c.eq(B.read_archive(arc(24), '2027-01-21')['file'], 'RAD_2701_v1_23.xlsx', 'the bound itself: 24 workbooks still read', what='24')
+    c.eq(_radz_verdict(B, arc(25)), 'too-large', 'one more than the bound: `too-large`, the bound stays closed', what='25')
+    c.ok(isinstance(B.MAX_CANDIDATES, int) and 14 < B.MAX_CANDIDATES <= 64, str(B.MAX_CANDIDATES), 'the bound is a number above the 14 measured and far below any bomb', what='constant')
