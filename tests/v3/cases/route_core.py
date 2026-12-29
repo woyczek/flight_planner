@@ -3260,5 +3260,16 @@ def k3364(c):
             {'id': 'C', 'lat': 91, 'lon': 1}, {'id': 'D', 'lat': True, 'lon': 2}, [1]]
     segs = [{'route': r, 'a': a, 'b': b} for r in ('UN1', ' ', '', 3, None) for a in ends for b in ends] + [None, [], 'UN1', {'a': ends[5], 'b': ends[5]}]
     seg = [w for w in segs if old_segment_ok(w) != engine.Nav.segment_ok(w) or type(engine.Nav.segment_ok(w)) is not bool]
+    from route_engine import geo, nat_layer      # Sécurisation (29 Dec 2026): a node with coordinates that are not finite has no cell, never an error of math.floor
+
+    class Nav:
+        nodes = {'A': {'lat': 50.0, 'lon': -20.0}, 'B': {'lat': 51.0, 'lon': -21.0}, 'N': {'lat': math.nan, 'lon': -20.0}, 'M': {'lat': 50.5, 'lon': math.nan}}
+    try:
+        pts = nat_layer.units_of(Nav, set(Nav.nodes), {})
+        odd = [nat_layer.nearest(Nav, k, pts, geo.nm) for k in ('A', 'N', 'M')]
+    except (ValueError, OverflowError) as e:
+        odd = repr(e)
+    c.eq(odd, [[(geo.nm(Nav.nodes['A'], Nav.nodes['B']), 'B')], [], []],
+         'a node that is not finite: no error, never a link (as with the former band of latitude)', what='not finite')
     c.eq({'signature': sig[:2], 'metadata': meta[:2], 'valid': valid[:2], 'segment_ok': seg[:2]}, {'signature': [], 'metadata': [], 'valid': [], 'segment_ok': []},
          f'the same answers as the former expressions ({len(edges)} segments, {len(points)} points, {len(segs)} segments to place), always a boolean', what='same answers')

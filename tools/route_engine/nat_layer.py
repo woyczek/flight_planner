@@ -244,7 +244,8 @@ def units_of(nav, high, cache):
         pts = Units((k, nav.nodes[k]['lat'], *_unit(nav.nodes[k]['lat'], nav.nodes[k]['lon'])) for k in high)
         pts.cells = collections.defaultdict(list)
         for p in pts:
-            pts.cells[_cell(*p[2:])].append(p)
+            if all(math.isfinite(v) for v in p[1:]):      # un nœud aux coordonnées non finies n'a pas de case (la borne de latitude l'écartait déjà) : jamais une erreur de math.floor
+                pts.cells[_cell(*p[2:])].append(p)
         got = cache[id(high)] = (high, pts)
     return got[1]
 
@@ -259,7 +260,7 @@ def nearest(nav, node, pts, nm):
     band, lat = LINK_NM / 60 + .1, a['lat']
     floor = math.cos(LINK_NM / R_NM) - SLACK      # au-delà de LINK_NM, jamais un finaliste (à SLACK près : la borne exacte est jugée par nm)
     cells = getattr(pts, 'cells', None)
-    if cells is not None:      # les 27 cases autour du nœud (Units) : les mêmes candidats que toute la liste, la borne ci-dessous en écarte le reste
+    if cells is not None and math.isfinite(px) and math.isfinite(py) and math.isfinite(pz):      # les 27 cases autour du nœud (Units) : les mêmes candidats que toute la liste, la borne ci-dessous en écarte le reste
         cx, cy, cz = _cell(px, py, pz)
         pts = [p for i in (-1, 0, 1) for j in (-1, 0, 1) for m in (-1, 0, 1) for p in cells.get((cx + i, cy + j, cz + m), ())]
     dots = [(x * px + y * py + z * pz, k) for k, la, x, y, z in pts if k != node and abs(la - lat) < band]
