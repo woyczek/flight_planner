@@ -29,6 +29,9 @@ def cells(row):
   values.append(value)
  return values
 
+def publisher_head(source):
+ return Head(source,blank_coverage=True)
+
 def authority_head(source):
  return Head(source,blank_publisher=True)
 
@@ -45,11 +48,12 @@ def flat(s):return ''.join(s.upper().split())
 
 def layout(profile):
  box=profile.get('layout',{});bounds=box.get('bounds');columns=box.get('publishedColumns')
- if (box.get('routeLayout')!='published-columns' or box.get('datumOwner') not in ('dc-coverage','authority') or type(box.get('headingRow'))is not int or box.get('headingRow') not in (1,4) or box.get('coordinateFormat','compact') not in ('compact','symbol-dms') or box.get('coverStyle','full-year') not in ('full-year','section-amendment','visible-short-year','amendment-register')
-     or not isinstance(columns,list) or not columns or len(columns)>2 or len(set(columns))!=len(columns) or any(type(v)is not int or v not in (7,10) for v in columns)
+ if (box.get('routeLayout')!='published-columns' or box.get('datumOwner') not in ('dc-coverage','authority','publisher') or type(box.get('headingRow'))is not int or box.get('headingRow') not in (1,4) or box.get('coordinateFormat','compact') not in ('compact','symbol-dms') or box.get('coverStyle','full-year') not in ('full-year','section-amendment','visible-short-year','amendment-register','publication-effective')
+     or not isinstance(columns,list) or not columns or len(columns)>3 or len(set(columns))!=len(columns) or any(type(v)is not int or v not in (7,9,10) for v in columns)
      or not isinstance(box.get('pointSpans'),list) or len(box['pointSpans'])!=5 or any(type(n)is not int or not 1<=n<=32 for n in box['pointSpans'])
      or not isinstance(bounds,list) or len(bounds)!=4 or any(type(v) not in (int,float) or not math.isfinite(v) for v in bounds)
      or not -90<=bounds[0]<bounds[1]<=90 or not -180<=bounds[2]<bounds[3]<=180):raise Refusal('bad-values','closed published HTML column layout required')
+ if box['datumOwner']=='publisher' and (any(not isinstance(profile.get(k),str) or not 1<=len(profile[k])<=120 for k in ('country','publisher')) or not isinstance(box.get('authorityStatement'),str) or not 1<=len(box['authorityStatement'])<=240):raise Refusal('bad-values','printed authority statement required')
  if box['datumOwner']=='authority' and (not isinstance(box.get('sourceAuthority'),str) or not re.fullmatch(r'[A-Z]{2}',box['sourceAuthority'])):raise Refusal('bad-values','declared source authority required')
  if 'datumArea'in box and (not isinstance(box['datumArea'],str) or not re.fullmatch(r'[A-Za-z][A-Za-z -]{0,79}',box['datumArea'])):raise Refusal('bad-values','bounded datum scope required')
  if box.get('headerStyle','standard')not in ('standard','icao-nm') or box.get('pointLayout','declared')not in ('declared','by-header'):raise Refusal('bad-values','closed physical header grammar required')
@@ -68,7 +72,10 @@ def identify(members,profile):
  if max(sizes)>MAX_MEMBER or sum(sizes)>MAX_TOTAL:raise Refusal('too-many-objects','HTML source byte bound')
  # Publication identity is source-read through the explicitly declared cover grammar.
  first=box['parts'][0]
- if box.get('coverStyle')in ('visible-short-year','amendment-register'):
+ if box.get('coverStyle')=='publication-effective':
+  from aip.publication_identity import publication_issue
+  info={'latest':publication_issue(members,profile)}
+ elif box.get('coverStyle')in ('visible-short-year','amendment-register'):
   from aip.publication_identity import issue
   info={'latest':issue(members,profile)}
  elif box.get('coverStyle')=='section-amendment':
@@ -87,12 +94,14 @@ def identify(members,profile):
    raise Refusal('no-amendment','unambiguous full-year source cover required')
   info=cover_edition({**members,'routes':[routes[0]]},{**profile,'layout':{**box,'parts':[first]}})
  from aip.paired_cover import Metadata
- identity=Head if box['datumOwner']=='dc-coverage' else authority_head
+ identity=Head if box['datumOwner']=='dc-coverage' else publisher_head if box['datumOwner']=='publisher' else authority_head
  own=identity(members['gen']);seen=set()
  from aip.package import text_of
  if box['datumOwner']=='authority' and profile.get('publisher','').casefold() not in text_of(members['gen']).casefold():raise Refusal('not-enr','declared publisher not printed')
  if box['datumOwner']=='dc-coverage':
   if own.fields['DC.coverage']!=[profile.get('country')] or len(own.fields['DC.publisher'])!=1:raise Refusal('not-enr','source identity metadata missing')
+ elif box['datumOwner']=='publisher':
+  if own.fields!={'DC.coverage':[''],'DC.publisher':[profile['publisher']]}:raise Refusal('not-enr','publisher metadata disagrees with declaration')
  else:
   if own.authority!=[box['sourceAuthority']] or len(own.fields['DC.coverage'])!=1 or own.fields['DC.coverage'][0].casefold()!=profile['country'].casefold() or len(own.fields['DC.publisher'])!=1:
    raise Refusal('not-enr','source authority metadata missing')
@@ -127,6 +136,7 @@ def shape(row,count):
 
 def header(v,extended=False):
  a=[flat(s) for s in v]
+ if extended and a==['{RNAV/RNPTYPE}','TRACKMAG','DIST(NM)','(COP)','UPPERLIMITLOWERLIMIT','LATERALLIMITS(NM)','DIRECTIONOFCRUISINGLEVELS','CONTROLLINGUNIT{AIRSPACECLASS}REMARKS']:return (9,'header-nm')
  if extended and a==['{RNPTYPE}','TRACKMAG↓↑','DISTNM','(COP)','UPPERLIMITLOWERLIMIT','MNMFLTALT','LATERALLIMITSNM','DIRECTIONOFCRUISINGLEVELS','CONTROLLINGUNITFREQUENCY{AIRSPACECLASS}REMARKS']:return (10,'attached-nm')
  if extended and a==['{RNPTYPE}','TRACKMAG↓↑','DISTNM','UPPERLIMITLOWERLIMIT','DIRECTIONOFCRUISINGLEVELS','CONTROLLINGUNITFREQUENCY{AIRSPACECLASS}REMARKS']:return (7,'attached-nm')
  if extended and a==['{RNPTYPE}','TRACKMAG↓↑','DIST(NM)','(COP)','UPPERLIMITLOWERLIMIT','MINIMUMFLIGHTALTITUDE','LATERALLIMITS(NM)','FLSERIES','CONTROLLINGUNIT{AIRSPACECLASS}REMARKS']:return (10,'header-nm')
@@ -147,14 +157,14 @@ def coordinate_cell(value,style):
  return ''.join(g[:4])+' '+''.join(g[4:])
 
 def header_shape(row,count,mode):
- expected=[2,1,1,1,2,1] if count==7 else [2,1,1,1,1,1,1,2,1]
+ expected=[2,1,1,1,2,1] if count==7 else [2,1,1,1,1,1,2,1]if count==9 else [2,1,1,1,1,1,1,2,1]
  if len(row['cells'])!=len(expected):return False
  for i,(cell,span) in enumerate(zip(row['cells'],expected)):
   if cell['attrs'].get('colspan','1')!=str(span):return False
   down=cell['attrs'].get('rowspan','1')
   if span==2 and i!=0:
    if down!='1':return False
-  elif i==1 and mode=='bands':
+  elif i==1 and (mode=='bands' or count==9):
    if down!='1':return False
   elif down not in (('2','3') if i==len(expected)-1 else ('2',)):return False
  return True
@@ -184,7 +194,7 @@ def bands(text):
  return (lower,upper) if lower is not None and upper is not None and 0<=lower<=upper else (None,None)
 
 def flow_facts(v,count,mode,labels):
- indices=(4,5) if count==7 else (7,8);raw=[v[i] for i in indices];series=[];ranges={}
+ indices=(4,5) if count==7 else (6,7)if count==9 else (7,8);raw=[v[i] for i in indices];series=[];ranges={}
  for label,s in zip(labels,raw):
   s=re.sub(r'\([0-9]{1,3}\)','',s).strip()
   if s in ('','-','- -'):series.append('');continue
@@ -222,7 +232,7 @@ def read(members,profile):
  pages=members['routes'];pages=[pages] if isinstance(pages,str) else pages
  for member,page in enumerate(pages):
   for ti,table in enumerate(BlockTables(page,table_classes).tables):
-   parsed=[(ri,row,cells(row)) for ri,row in enumerate(table['rows']) if not row['deleted']];notes=[v[0] for ri,row,v in parsed if len(v)==1 and v[0].startswith(('Route Remarks:','Point/Segment Remarks:','Remarques sur Points/Segments:')+(('Route remarks:',)if box.get('tableStyle')=='choice-rows'else()))]
+   parsed=[(ri,row,cells(row)) for ri,row in enumerate(table['rows']) if not row['deleted']];notes=[v[0] for ri,row,v in parsed if len(v)==1 and v[0].startswith((('Route availability:',)if 9 in box['publishedColumns']else())+('Route Remarks:','Point/Segment Remarks:','Remarques sur Points/Segments:')+(('Route remarks:',)if box.get('tableStyle')=='choice-rows'else()))]
    if len(notes)>MAX_NOTES or sum(map(len,notes))>MAX_CONTEXT:raise Refusal('too-many-objects','HTML table note bound')
    mode=None;labels=None;header_evidence=None;arrow_evidence=None;route=prev=pending=None;point_location=None;route_title=None
    for ri,row,v in parsed:
@@ -250,7 +260,7 @@ def read(members,profile):
      else:stats['headers']+=1
      continue
     if route and kind==2:
-     spelling=([1,1,3,5,1]if mode[0]==10 else[1,1,2,3,1])if box.get('pointLayout')=='by-header'else box['pointSpans']
+     spelling=([1,1,3,5,1]if mode[0]==10 else[1,1,3,4,1]if mode[0]==9 else[1,1,2,3,1])if box.get('pointLayout')=='by-header'else box['pointSpans']
      pt=point_row(v,row,box['bounds'],spelling,box.get('coordinateFormat','compact'),box.get('headerStyle')=='icao-nm');remember(pt)
      if prev and pt and pending:
       if prev['id']!=pt['id'] and abs(nm(prev,pt)-pending['nm'])<=max(.25,pending['nm']*.02):

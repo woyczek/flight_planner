@@ -53,3 +53,19 @@ def issue(members,profile):
  latest=max(editions)
  if head.values!=[latest[0]]:raise Refusal('no-amendment','register and source effective dates disagree')
  return {'date':latest[0],'amdt':latest[1]}
+
+
+def publication_issue(members,profile):
+ """Printed publication/amendment tied to the GEN effective metadata."""
+ from datetime import date
+ from aip.scoped_annex import Head
+ head=Head(members['gen'],blank_coverage=True)
+ shown=' '.join(lines_of(text_of(members['cover'])))
+ ds=re.findall(r'Publication date: ([0-9]{1,2}) ([A-Z]{3}) (20[0-9]{2})(?=$| )',shown)
+ ns=re.findall(r'Amendment : AIRAC Amendment ([0-9]{1,3})/(20[0-9]{2})(?=$| )',shown)
+ if len(ds)!=1 or len(ns)!=1 or profile['country'].casefold()not in shown.casefold():raise Refusal('no-amendment','printed publication identity required')
+ published=core.date_of(*ds[0]);n,y=ns[0]
+ try:effective=date.fromisoformat(head.values[0]).isoformat()if len(head.values)==1 else None
+ except (ValueError,TypeError):effective=None
+ if not published or not effective or published>effective or int(n)==0 or y!=effective[:4] or head.amendment!={'EM.number':[n],'EM.year':[y]}:raise Refusal('no-amendment','publication and effective identity disagree')
+ return {'date':effective,'amdt':str(int(n))+'/'+y}

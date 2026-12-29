@@ -93,6 +93,12 @@ def datum(members, profile, issue):
         from aip.scoped_annex import Head
         own_head,ref_head=Head(members['gen']),Head(source)
         valid_owner=(own_head.fields['DC.coverage']==[profile.get('country')] and len(own_head.fields['DC.publisher'])==1 and own_head.fields==ref_head.fields)
+    elif ownership=='publisher':
+        from aip.scoped_annex import Head
+        own_head,ref_head=Head(members['gen'],blank_coverage=True),Head(source,blank_coverage=True)
+        statement=box.get('authorityStatement')
+        from proc_html_cells import capture
+        valid_owner=(isinstance(statement,str) and 1<=len(statement)<=240 and own_head.fields['DC.publisher']==[profile.get('publisher')] and own_head.fields['DC.coverage']==[''] and own_head.fields==ref_head.fields and any(p['text']==statement for p in capture(members['gen'].encode('utf-8'))['paragraphs']) and profile.get('country','').casefold() in statement.casefold())
     elif ownership=='authority':
         valid_owner=(len(own.authority)==1 and len(reference.authority)==1 and isinstance(own.authority[0],str) and re.fullmatch(r'[A-Z]{2}',own.authority[0]) and own.authority==reference.authority)
     else:raise Refusal('bad-values','closed datum ownership namespace required')
@@ -125,11 +131,12 @@ def datum(members, profile, issue):
         canonical = lambda value: re.sub(r'System\s*[-–—]\s*1984', 'System–1984', value)
         if canonical(text) in tuple(canonical(value) for value in supported):
             found = True
+        if box.get('datumStatement')=='coordinate-datum' and re.fullmatch(r'[0-9]{1,2}(?:[.][0-9]{1,2}){1,4} The geographical co-ordinates indicating Latitude and Longitude are expressed in terms of the World Geodetic System[-–—]1984 \(WGS-84\) geodetic reference datum[.]',text):found=True
         area=box.get('datumArea')
         global_statement=re.fullmatch(r'(?:[0-9]{1,2}(?:[.][0-9]{1,2}){1,4} )?All published geographical co-?ordinates (?:in the|within) ([A-Za-z][A-Za-z -]{0,79}) indicating latitude and longitude are expressed in terms of (?:the )?World Geodetic System *[-–—] *1984 \(WGS-84\) geodetic reference datum[.]',text)
         if isinstance(area,str) and global_statement and global_statement[1]==area:found=True
     statement=box.get('datumStatement','paragraph')
-    if statement not in ('paragraph','horizontal-table'):
+    if statement not in ('paragraph','horizontal-table','coordinate-datum'):
         raise Refusal('bad-values','closed datum statement layout required')
     if statement=='horizontal-table':
         found=False

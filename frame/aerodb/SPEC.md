@@ -5239,6 +5239,45 @@ positions and broken sequences, exact byte/register/cell bounds and one over,
 short-year ambiguity, duplicate register identities and unchanged replay with
 or without preceding products. Every new country also has its own invented cases.
 
+#### Nine-column routes and explicitly published authority identity
+
+The published-column Annex layout may declare nine physical columns in addition
+to seven and ten. This is the complete RNAV/RNP, Track MAG, Dist (NM), COP,
+Upper/Lower, Lateral limits (NM), Direction of cruising levels and Controlling
+unit header, with physical spans 2/1/1/1/1/1/2/1. Its track cell occupies only
+the first header row; the next row contains the track arrows and the two
+separate cruising-level arrows. Five-cell point spans are 1/1/3/4/1. Leg
+cruising-series columns are 6 and 7 (zero-based). A column count alone never
+qualifies units or ownership. Existing distance/position and unknown-row
+barrier rules remain. A printed Route availability note is retained raw, not
+interpreted as permission. Existing declarations without nine columns keep
+their previous grammar.
+
+Opt-in `datumOwner: publisher` is a distinct source identity namespace: the
+complete bounded head must print the declared publisher and blank DC.coverage;
+all supplied GEN, datum, point and route heads must agree. The declaration's
+country/publisher strings are 1..120 characters. `authorityStatement` is a literal
+1..240-character paragraph, printed in GEN 0.1 and naming the declared country;
+matching a substring or synthesizing a regular expression is forbidden. Up to
+eight identical empty coverage declarations are accepted only in this namespace;
+conflicting values refuse. Blank coverage is never replaced with an inferred
+country. Other head namespaces retain their nonempty requirements.
+
+`coverStyle: publication-effective` binds a single printed full-year positive
+AIRAC amendment and publication date to the GEN effective-date, amendment-number
+and full-year metadata. Publication must not follow effectivity, and the
+amendment year must agree with the effective year. Publication is not used as
+effectivity; no clock, directory or address provides either date. The ordinary
+member date/authority checks and original-byte provenance still apply.
+
+`datumStatement: coordinate-datum` accepts only the complete numbered GEN 2.1
+assertion that geographical latitude/longitude coordinates use the WGS-84
+geodetic reference datum. An ellipsoid assertion, truncated sentence or foreign
+datum cannot qualify positions. The ordinary ownership, issue and contradiction
+checks remain. Invented own-country and shared cases prove positions, both
+orientations, exact statement/metadata bounds, unit/header damage, a broken
+sequence and replay independence. The owning Annex reading version advances.
+
 #### Actual member bytes at the common package boundary
 
 `package.read_members` preserves its role-to-text dictionary interface and
