@@ -18,7 +18,7 @@
 // (traversé : hachuré, bord plein ; proche : pointillé, teinte légère) et UNE hachure, plus légère, pour tous les SIGMET de la carte ; aucun
 // libellé sur les zones, aucune légende ; sous la passe du noyau (la place des pélicandromes). Un toucher dans une zone ouvre ce que la carte
 // montre d'ordinaire (la liste des espaces du point, sinon la bulle), le SIGMET en première entrée, avec les mots de la bulle des coupes.
-// API : drawSigmetPlan(ctx, toC) → les SIGMET dessinés ; sigsAtLL(lat, lon) → [{ s, cls, head, sub, say }] des SIGMET dessinés au point.
+// API : drawSigmetPlan(ctx, toC) → les SIGMET dessinés ; ringPx(anneau, toC) → ses sommets en pixels, d'un seul tenant (antiméridien) ; sigsAtLL(lat, lon) → [{ s, cls, head, sub, say }] des SIGMET dessinés au point.
 
 import {
   bandsOf,
@@ -492,6 +492,29 @@ function hatchTile() {
   g.stroke();
   return tile;
 }
+/** Les sommets d'un anneau en pixels, d'un seul tenant : la projection de la vue porte chaque longitude à sa copie du monde la plus proche du centre,
+ *  et un anneau qui passe l'antiméridien (170° E → 170° W) aurait un côté en travers de toute la carte (Sécurisation, 29 déc. 2026). Chaque sommet est
+ *  donc ramené à moins d'un demi-tour du précédent : le pas en longitude (−180..180) fois la largeur d'un degré, mesurée au premier sommet (Mercator :
+ *  x linéaire en longitude, la plus petite des deux mesures d'un degré de part et d'autre, l'une pouvant tomber sur une autre copie). */
+export function ringPx(ring, toC) {
+  const pts = (ring || []).filter(p => Number.isFinite(+p?.lat) && Number.isFinite(+p?.lon));
+  if (!pts.length) return [];
+  const a = pts[0],
+    q0 = toC(+a.lat, +a.lon),
+    k = Math.min(Math.abs(toC(+a.lat, +a.lon + 1).x - q0.x), Math.abs(toC(+a.lat, +a.lon - 1).x - q0.x)),
+    out = [q0];
+  for (let i = 1; i < pts.length; i++) {
+    const q = toC(+pts[i].lat, +pts[i].lon),
+      d = ((((+pts[i].lon - +pts[i - 1].lon + 180) % 360) + 360) % 360) - 180,
+      x = out[i - 1].x + d * k,
+      w = 360 * k;
+    out.push({
+      x: w > 0 ? q.x + w * Math.round((x - q.x) / w) : q.x,
+      y: q.y
+    });
+  }
+  return out;
+}
 /** Les zones des SIGMET jugés sur la carte (sous la passe du noyau : sous les espaces, la route et les noms des terrains) : la teinte des
  *  coupes à moitié, la hachure de la carte sur un traversé, le bord rouge plein (traversé) ou pointillé (proche). Rend les SIGMET dessinés. */
 export function drawSigmetPlan(ctx, toC) {
@@ -501,10 +524,7 @@ export function drawSigmetPlan(ctx, toC) {
     for (const ring of it.s.areas || []) {
       ctx.save();
       ctx.beginPath();
-      ring.forEach((p, i) => {
-        const q = toC(+p.lat, +p.lon);
-        i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
-      });
+      ringPx(ring, toC).forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y));
       ctx.closePath();
       ctx.fillStyle = `rgba(179,38,30,${look.tint / 2})`;
       ctx.fill();
