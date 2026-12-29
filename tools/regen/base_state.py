@@ -472,13 +472,13 @@ def check_update(a):
     """Contrôle d'arguments (→ 400 si None) : { zones: [identifiants connus, 1 à 60], personal?: [sources], fetch?: booléen (vrai par défaut), ead?: booléen (vrai par défaut), slices?: [tranches de la liste fermée] } et rien d'autre.
     `slices` : la prise ne couvre que ces tranches (regen/slices.py) ; la construction reste celle de la zone entière, à partir des fichiers présents.
     `ead: false` : la sous-phase EAD n'est PAS appelée (aucun hôte à compte contacté, identifiants posés ou non) : le téléchargement des sources SANS compte, la construction, rien d'autre."""
-    if not isinstance(a, dict) or not set(a) <= {'zones', 'personal', 'fetch', 'ead', 'slices'} or not isinstance(a.get('fetch', True), bool) or not isinstance(a.get('ead', True), bool) or 'zones' not in a:
+    if not isinstance(a, dict) or not set(a) <= {'zones', 'personal', 'fetch', 'ead', 'slices', 'gesture'} or not isinstance(a.get('fetch', True), bool) or not isinstance(a.get('ead', True), bool) or not isinstance(a.get('gesture', True), bool) or 'zones' not in a:
         return None
     c = check_status({k: a[k] for k in ('zones', 'personal') if k in a})
     slc = SL.normalize(a['slices']) if 'slices' in a else None
     if c is None or 'slices' in a and slc is None:
         return None
-    return {**c, 'fetch': a.get('fetch', True), **({} if a.get('ead', True) else {'ead': False}), **({'slices': slc} if slc else {})}      # `ead` n'est gardé que s'il est FAUX : l'absence vaut vrai (la forme d'avant le lot, que les cas des appelants lisent)
+    return {**c, 'fetch': a.get('fetch', True), **({} if a.get('ead', True) else {'ead': False}), **({'slices': slc} if slc else {}), **({'gesture': True} if a.get('gesture') is True else {})}      # `gesture` (le geste du pilote, un booléen fermé, gardé s'il est vrai) va à base/fetch : seul lui prend la liste des hélistations ; `ead` n'est gardé que s'il est FAUX : l'absence vaut vrai (la forme d'avant le lot, que les cas des appelants lisent)
 
 
 def update(job, args, ctx):
@@ -487,7 +487,7 @@ def update(job, args, ctx):
     res = {'ok': True, 'fetched': None, 'before': {}, 'built': [], 'failed': [], 'waiting': [], 'notBuildable': [], 'upToDate': [], 'after': {}, 'nothing': False}
     if args['fetch'] and S is not None and not job.cancelled():
         job.data['phase'] = 'fetch'
-        fa = regen_jobs.REGISTRY[('base', 'fetch')][1]({'zones': zones, 'personal': personal, **({'slices': args['slices']} if args.get('slices') else {})})
+        fa = regen_jobs.REGISTRY[('base', 'fetch')][1]({'zones': zones, 'personal': personal, **({'slices': args['slices']} if args.get('slices') else {}), **({'gesture': True} if args.get('gesture') is True else {})})
         if fa is not None:
             f = regen_jobs.REGISTRY[('base', 'fetch')][0](job, fa, ctx)
             res['fetched'] = {'ok': f.get('ok'), 'fetched': f.get('fetched', []), 'unchanged': f.get('unchanged', []), 'failed': f.get('failed', []), 'manual': f.get('manual', [])}

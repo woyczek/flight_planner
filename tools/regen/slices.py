@@ -28,9 +28,9 @@ LAYERS = {
     ('openaip', 'asp'): ('spaces',), ('openaip', 'nav'): ('airways',),
     ('faa', 'sua'): ('spaces',), ('faa', 'mtr'): ('spaces',), ('faa', 'nasr'): ('airways',), ('faaclass', 'class'): ('spaces',),
     ('dfs', 'Airspace'): ('spaces',), ('dfs', 'Routes'): ('airways',), ('dfs', 'Waypoints'): ('airways',), ('dfs', 'Navaids'): ('airways',)}
-# les sources servies EN BLOC : (ce qu'elles portent parmi TAKEN, requêtes prévues, sans mesure). enr51 : les cinq pages de routes (airways) et l'ENR 5.1 (spaces), plus l'ENR 1.7 et les hélistations, en une seule fonction ;
+# les sources servies EN BLOC : (ce qu'elles portent parmi TAKEN, requêtes prévues, sans mesure). enr51 : les cinq pages de routes (airways) et l'ENR 5.1 (spaces), plus l'ENR 1.7, en une seule fonction (la liste des hélistations n'en fait PAS partie d'office : le geste « Mettre à jour » la prend seul, `gesture`) ;
 # navcan : le DAH, partie 5 (spaces), un seul PDF. UK Mil (ukmil) n'y est PAS : rien d'office.
-WHOLE = {'enr51': (('spaces', 'airways'), 8), 'navcan': (('spaces',), 2)}
+WHOLE = {'enr51': (('spaces', 'airways'), 7), 'navcan': (('spaces',), 2)}
 PARTIAL = {('enr51', 'spaces')}      # l'ENR 5.1 ne donne que les zones P, R et D, pas les espaces contrôlés : la tranche est prise, mais le paquet manuel de la France reste à poser (`manual`)
 POINTS_ONLY = {('openaip', 'nav')}      # ces couches ne donnent que des POINTS : la tranche est prise, mais une source de routes sous licence reste à ouvrir (`not-personal`)
 EXTRA_REQUESTS = {'dfs': 1}      # une requête de plus par tranche : les métadonnées des jeux

@@ -786,6 +786,7 @@
       if (e.target.closest('[data-update]')) Promise.resolve(a.before?.()).catch(() => {}).then(() => run('update', {
         zones: a.ids,
         fetch: true,
+        gesture: true, // le geste du pilote (un booléen fermé du lanceur) : seul lui prend la liste des hélistations du SIA
         ...(a.ead === false ? {
           ead: false
         } : {})

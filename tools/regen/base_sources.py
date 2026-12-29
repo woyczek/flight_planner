@@ -319,7 +319,7 @@ def _zones_arg(a):
 def check_fetch(a):
     """Contrôle des arguments de base/fetch (→ 400 si None) : { zones: [identifiants], personal?: [identifiants de sources du catalogue], slices?: [tranches de la liste fermée, regen/slices.py TAKEN] } et rien d'autre.
     Aucun chemin, aucune adresse, aucune commande ne vient de la page. `slices` borne la prise aux couches et aux sources qui donnent ces tranches ; absent, tout ce que le pays télécharge est pris, comme avant."""
-    if not isinstance(a, dict) or not set(a) <= {'zones', 'personal', 'slices'}:
+    if not isinstance(a, dict) or not set(a) <= {'zones', 'personal', 'slices', 'gesture'} or not isinstance(a.get('gesture', True), bool):
         return None
     slc = SL.normalize(a['slices']) if 'slices' in a else None
     if 'slices' in a and slc is None:
@@ -331,7 +331,7 @@ def check_fetch(a):
     personal = [p.strip().lower() if isinstance(p, str) else p for p in personal]
     if any(not isinstance(p, str) or p not in SOURCES for p in personal):
         return None
-    return {'zones': zones, 'personal': sorted(set(personal)), **({'slices': slc} if slc else {})}
+    return {'zones': zones, 'personal': sorted(set(personal)), **({'slices': slc} if slc else {}), **({'gesture': True} if a.get('gesture') is True else {})}      # `gesture` : un booléen FERMÉ, gardé seulement s'il est vrai (le geste « Mettre à jour » du pilote : seul lui prend la liste des hélistations, jamais une prise d'office)
 
 
 WHAT = ('sources', 'caches')
@@ -512,7 +512,7 @@ def sia_rels(data):
     return out
 
 
-def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downloads=None, layers=None, ctx=None):
+def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downloads=None, layers=None, ctx=None, gesture=False):
     """Télécharge UNE source d'UNE zone par les fonctions d'aero_fetch (couche par couche pour openaip et faa : l'annulation passe entre deux couches). Rend (entrée de la vue |
     None si annulé avant le moindre résultat, fichiers rendus par aero_fetch, échecs [classify], chemins modifiés relatifs à data/, annulé). `layers` : les couches à prendre (regen/slices.py), toutes si None."""
     s = SOURCES[source]
@@ -559,9 +559,9 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
         call(aero_fetch.enaire, data)
         removed = [f"{FOLDERS['enaire']}/{n}" for n in sorted(before - _names(folder))]  # les amendements précédents que enaire() retire
     else:
-        call(aero_fetch.enr51_pages if p == 'enr51' else getattr(aero_fetch, p), data, **({'downloads': downloads} if p == 'navpt' else {'job': job} if p == 'nat' and getattr(job, 'resumable', False) else {'kinds': layers} if p == 'dfs' and layers is not None else {}))      # nat repris seul : sa lecture réseau en fil d'aide, ses écritures sous bouclier (SOG-0841) ; navpt : prend aussi le fichier pris à la main dans les dossiers du lanceur (SOG-0244)
+        call(aero_fetch.enr51_pages if p == 'enr51' else getattr(aero_fetch, p), data, **({'downloads': downloads} if p == 'navpt' else {'job': job} if p == 'nat' and getattr(job, 'resumable', False) else {'kinds': layers} if p == 'dfs' and layers is not None else {'listed': gesture} if p == 'enr51' else {}))      # nat repris seul : sa lecture réseau en fil d'aide, ses écritures sous bouclier (SOG-0841) ; navpt : prend aussi le fichier pris à la main dans les dossiers du lanceur (SOG-0244)
     cancelled = cancelled or bool(stopped)
-    chain = _helistations_chain(job, data, ctx, files) if p == 'enr51' and ctx is not None and not cancelled else None      # P4 (B) : le document pris est lu dans la foulée, par le lanceur
+    chain = _helistations_chain(job, data, ctx, files) if p == 'enr51' and gesture and ctx is not None and not cancelled else None      # P4 (B) : le document pris est lu dans la foulée, par le lanceur
     if not files and not errors:
         if cancelled:
             return None, files, errors, [], True
@@ -709,7 +709,7 @@ def fetch(job, args, ctx):
             if job.cancelled():
                 cancelled = True
                 break
-            entry, files, errors, mods, c = _fetch_source(job, data, z, s, absent=absent, known=known, downloads=ctx.get('downloads'), layers=layers_of.get((z, s)), ctx=ctx)
+            entry, files, errors, mods, c = _fetch_source(job, data, z, s, absent=absent, known=known, downloads=ctx.get('downloads'), layers=layers_of.get((z, s)), ctx=ctx, gesture=args.get('gesture') is True)
             cancelled = cancelled or c
             if entry is None:
                 break

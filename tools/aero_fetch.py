@@ -661,14 +661,14 @@ def sia_pages(data, today=None):
         shutil.rmtree(tmp, ignore_errors=True)      # ce qui reste du temporaire (un arrêt) ; vide quand le dossier a été posé
 
 
-HOST_SAID_NO = re.compile(r'HTTP(?: Error)? (?:403|429)\b')      # le refus de l'hôte (« HTTP Error 429: … » d'urllib, « HTTP 403 » des prises à adresse fixe)
+HOST_SAID_NO = re.compile(r'HTTP(?: Error)? (?:403|429)\b|réponse refusée')      # le refus de l'hôte (« HTTP Error 429: … » d'urllib, « HTTP 403 » des prises à adresse fixe)
 
 
-def enr51_pages(data, today=None):
+def enr51_pages(data, today=None, listed=False):
     """Les pages de l'eAIP de France d'un cycle que la suite lit (même hôte, une page chacune, une fois par cycle) : l'ENR 5.1 (enr51) puis l'ENR 1.7 (enr17, SOG-0530 : le tableau des niveaux de croisière), puis les cinq pages des routes HTML (sia_pages, 22 déc. 2026). UN seul appel pour le dispatcher
     (fetch) ET pour base/fetch (tools/regen/base_sources.py) : SOG-0568, base/fetch n'appelait que enr51 et ne lisait jamais l'ENR 1.7 (route/levels_fr.json restait absent). L'une qui échoue ne retient pas l'autre."""
     files, errors, pages, pages_errors = [], [], [], []
-    for name, step in (('enr51', lambda: enr51(data, today)), ('enr17', lambda: enr17(data, today)), ('list', lambda: helistations_list(data)), ('pages', lambda: sia_pages(data, today))):      # ENR 5.1, ENR 1.7, la liste des codes des hélistations (22 déc. 2026, P4 B : UN document du même hôte, à l'adresse du catalogue), puis les cinq pages des routes HTML (tout ou rien) ; l'arrêt d'une prise ne retient pas les autres
+    for name, step in (('enr51', lambda: enr51(data, today)), ('enr17', lambda: enr17(data, today)), ('list', lambda: helistations_list(data) if listed else ([], [])), ('pages', lambda: sia_pages(data, today))):      # ENR 5.1, ENR 1.7, la liste des codes des hélistations (22 déc. 2026, P4 B : UN document du même hôte, à l'adresse du catalogue), puis les cinq pages des routes HTML (tout ou rien) ; l'arrêt d'une prise ne retient pas les autres
         got, bad = step()
         files += got
         errors += bad

@@ -7964,9 +7964,10 @@ def k2419(c):
     BS = types.SimpleNamespace(**RJ.REGISTRY[('base', 'fetch')][0].__globals__)
     glob = RJ.REGISTRY[('helistations', 'import')][0].__globals__
     AF = importlib.import_module('aero_fetch')
-    mode, calls, commits, logs = {'list': 'ok', 'take': None}, [], [], []
+    mode, calls, commits, logs, urls = {'list': 'ok', 'take': None}, [], [], [], []
 
     def get(url, *a, **k):
+        urls.append(url)
         if url == AF.HELISTATIONS_URL:
             if mode['list'] == '404':
                 raise urllib.error.HTTPError(url, 404, 'stand-in', None, None)
@@ -7997,9 +7998,9 @@ def k2419(c):
                 'edition': '2025-06-12', 'edition_read': True, 'kept': 8, 'hospital': 3, 'old': None}
         return {**base, **k}
 
-    def play(td, ctx=True):
-        calls.clear(), commits.clear(), logs.clear()
-        entry = BS._fetch_source(Job(), td, 'fr', 'enr51', ctx={'data': td} if ctx else None)[0]
+    def play(td, ctx=True, gesture=True):
+        calls.clear(), commits.clear(), logs.clear(), urls.clear()
+        entry = BS._fetch_source(Job(), td, 'fr', 'enr51', ctx={'data': td} if ctx else None, gesture=gesture)[0]
         return entry
     c.ok('take_auto' in glob, 'take_auto', 'the verb helistations/import has its `take_auto` (the chain needs it: without it the chain would be silent): the delivery of AeroDB comes first')
     if 'take_auto' not in glob:
@@ -8041,6 +8042,10 @@ def k2419(c):
             e = play(td)
             seen['not_new_no_set'] = (len(calls), len(commits))
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            mode['list'], mode['take'] = 'ok', result('accepted')
+            e = play(td, gesture=False)      # the take of the need of a flight (no gesture of the pilot): the list is not even asked, nothing is read, nothing is committed
+            seen['no_gesture'] = (AF.HELISTATIONS_URL in urls, len(calls), list(commits), 'helistations' in e, os.path.isfile(os.path.join(td, 'local', 'upload', 'helistations-sia.pdf')))
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             mode['list'], mode['take'] = '404', result('accepted')
             e = play(td)
             seen['gone'] = (len(calls), list(commits), e.get('state'), BS.classify(AF.helistations_list(td)[1][0]).get('status'), 'helistations' in e)
@@ -8054,9 +8059,44 @@ def k2419(c):
         'raises': (1, [], {'state': 'failed', 'reason': 'error'}),
         'no_ctx': (0, [], False),
         'not_new': (0, [], False), 'not_new_no_set': (1, 1),
+        'no_gesture': (False, 0, [], False, False),
         'gone': (0, [], 'failed', 404, False),
     }
     c.eq(seen, want, 'the document is read in the same job by the verb\'s own function, one commit when accepted, none otherwise, the screen line only for what changed or was refused, a 404 said as an HTTP 404 and read as nothing', what='chain')
+
+
+@case('K3373', "The list of the heliports of the SIA is taken by the GESTURE of the pilot only (the ergonomist, 30 Dec 2026, Sécurisation C1 on decision B « lancée par un geste »): `base/fetch` and `base/update` accept ONE closed argument `gesture` (a boolean, kept only when true, never read from a text of the page), the button « Mettre à jour » of the block sends it and the take of the need of a flight never does; without it `enr51_pages` does not ask the list and the chain does not read it; the plan of the take of a flight counts seven requests for the France (the list is no more one of them)",
+      'K', static=True, tags=('launcher', 'aerodb'),
+      rule="the relay, 30 Dec 2026: « un argument fermé du verbe base/fetch dit « geste », jamais lu d'un texte de la page ; sans lui, helistations_list et _helistations_chain ne font rien ; le plafond de la prise d'office redescend d'une requête »")
+def k3373(c):
+    import importlib
+    import types
+    sys.path.insert(0, str(c.root / 'tools'))
+    sys.path.insert(0, str(c.root / 'tools' / 'regen'))
+    RJ = importlib.import_module('regen_jobs')
+    if ('base', 'fetch') not in RJ.REGISTRY:
+        RJ.load_verbs()
+    fetch_check, update_check = RJ.REGISTRY[('base', 'fetch')][1], RJ.REGISTRY[('base', 'update')][1]
+    SL = importlib.import_module('slices')
+    base = {'zones': ['fr'], 'personal': []}
+    got = {}
+    for name, check in (('fetch', fetch_check), ('update', update_check)):
+        extra = {'fetch': True} if name == 'update' else {}
+
+        def kept(v, check=check, extra=extra):
+            r = check({**base, **extra, 'gesture': v})
+            return 'refused' if r is None else r.get('gesture', 'dropped')
+        got[name] = [kept(v) for v in (True, False, 'yes', 1, None, 'true')]
+        got[name + '-none'] = 'gesture' in (check({**base, **extra}) or {})
+    c.eq(got['fetch'], [True, 'dropped', 'refused', 'refused', 'refused', 'refused'], 'base/fetch: `gesture` true is kept; false is dropped (the same as none); a text, a number or a null is refused (400)', what='fetch args')
+    c.eq(got['update'], [True, 'dropped', 'refused', 'refused', 'refused', 'refused'], 'base/update: the same closed boolean', what='update args')
+    c.eq((got['fetch-none'], got['update-none']), (False, False), 'without the argument nothing is added (the take of the need of a flight)', what='absent')
+    c.eq(SL.WHOLE['enr51'][1], 7, 'the plan of the take of the need of a flight counts seven requests for the France (ENR 5.1, ENR 1.7, five pages: the list of the heliports is no more one of them)', what='plan')
+    page = (c.root / 'frame' / 'aerodb' / 'base_absent.js').read_text(encoding='utf-8')
+    button = page[page.index("closest('[data-update]')"):][:600]
+    c.ok('gesture: true' in button, button[:200], 'the button « Mettre à jour » of the block sends `gesture: true`')
+    start = page[page.index('async function startJob'):][:2500]
+    c.ok('gesture' not in start, start[:200], 'the take of the need of a flight (startJob) never sends it')
 
 
 @case('K2444', 'P4 / decision C of the hosts (Sécurisation, 22 Dec 2026, condition 4: a stop on 403, 404 or 429, no loop): when the SIA says 403 or 429 to ONE of the requests of « Mettre à jour » of France (ENR 5.1, ENR 1.7, the list of the heliports, the five pages) the REMAINING requests of that update are not sent; a 404 stops only its own document (the address of the list carries a date and expires: normal)',
@@ -8076,23 +8116,31 @@ def k2444(c):
         name = url.rsplit('/', 1)[-1]
         asked.append(name)
         if name in refuse:
+            if refuse[name] == 'page':      # a 200 that is a protection page, not the document: the type is not the one asked
+                raise AF.PageRefused('type')
             raise urllib.error.HTTPError(url, refuse[name], 'stand-in', None, None)
         return b'%PDF-1.7 stand-in' if name.endswith('.pdf') else b'<html></html>'
     AF.get = get
     seen = {}
     try:
         for what, name, code in (('429 on the first', 'FR-ENR-5.1-fr-FR.html', 429), ('403 on the second', 'FR-ENR-1.7-fr-FR.html', 403), ('403 on the list', 'code_helistations_m_tropole_12_juin_2025.pdf', 403),
-                                 ('404 on the list', 'code_helistations_m_tropole_12_juin_2025.pdf', 404), ('429 on a page', 'FR-ENR-4.4-fr-FR.html', 429)):
+                                 ('404 on the list', 'code_helistations_m_tropole_12_juin_2025.pdf', 404), ('429 on a page', 'FR-ENR-4.4-fr-FR.html', 429),
+                                 ('protection page on the list', 'code_helistations_m_tropole_12_juin_2025.pdf', 'page')):
             refuse.clear()
             refuse[name] = code
             asked.clear()
             with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
-                AF.enr51_pages(td)
+                AF.enr51_pages(td, listed=True)
             seen[what] = len(asked)
+        asked.clear()      # without the gesture (a take of the flight's need): the list is not even asked
+        refuse.clear()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            AF.enr51_pages(td)
+        seen['no gesture'] = (len(asked), 'code_helistations_m_tropole_12_juin_2025.pdf' in asked)
     finally:
         AF.get = saved
-    c.eq(seen, {'429 on the first': 1, '403 on the second': 2, '403 on the list': 3, '404 on the list': 8, '429 on a page': 7},
-         'a 403 or a 429 stops the requests that remain (the count of requests sent is the position of the refused one), a 404 stops only its document (the five pages are still asked)', what='stop')
+    c.eq(seen, {'429 on the first': 1, '403 on the second': 2, '403 on the list': 3, '404 on the list': 8, '429 on a page': 7, 'protection page on the list': 3, 'no gesture': (7, False)},
+         'a 403 or a 429 stops the requests that remain (the count of requests sent is the position of the refused one), a 404 stops only its document (the five pages are still asked); a 200 that is a protection page (a type that is not the one asked) stops the others like a 403; without the gesture the list is not asked at all (seven requests: ENR 5.1, ENR 1.7, five pages)', what='stop')
 
 
 @case('K2217', 'Données: the TABLE of the levels of the module is closed and says what each level may do (meta.js, 21 Dec 2026): every view and every chapter is at level 2 or 3; a chapter or a view that is NOT in the table is at level 3 (never shown by default); the chapters that publish, delete, move or commit (the closed list of the sensitive ones, written here) are at 3; '
