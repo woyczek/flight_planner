@@ -19187,8 +19187,8 @@ def _k3006_launcher(c, refuse_auto=None):
         # of the base it finds, would otherwise say a build for it forever
         if p.get('verb') == 'update' and (p.get('args') or {}).get('zones') == ['nat']:
             return {'id': i, 'set': 'base', 'verb': 'update', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'zones', 'log': [], 'result': {'ok': True, 'zones': ['nat']}}
-        if p.get('verb') == 'update':
-            return {'id': i, 'set': 'base', 'verb': 'update', 'state': 'running', 'alive': 'yes', 'step': 'base', 'done': 0, 'total': 1, 'unit': 'zones', 'log': []}
+        if p.get('verb') == 'update':   # its arguments echoed, as the real launcher's job view (tools/regen_jobs.py): the block follows a job that names a country
+            return {'id': i, 'set': 'base', 'verb': 'update', 'args': p.get('args') or {}, 'state': 'running', 'alive': 'yes', 'step': 'base', 'done': 0, 'total': 1, 'unit': 'zones', 'log': []}
         return {'id': i, 'set': p.get('set', 'base'), 'verb': p.get('verb', ''), 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': {'ok': True}}
 
     def handler(route):
