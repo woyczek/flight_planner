@@ -15,7 +15,8 @@ fonctionnalités d'affectation de mission »), the fact and the mock-up v3 of SO
 
 ## 2. « Mes disponibilités » (`#cpco?view=dispos`, the default view)
 
-- Under the title, before any button that writes: « Vos disponibilités sont lues par tous les pilotes de la compagnie. » (N364).
+- Under the title, before any button that writes: « Vos disponibilités sont lues par tous les pilotes de la compagnie. Le
+  motif d’une indisponibilité reste sur cet appareil. » (N364).
 - The week in UTC: « ‹ », « Semaine 52 / du lun. 21 au dim. 27 déc. (UTC) », « › », and « Cette semaine » when another week is shown.
 - The slots by day: hours in UTC (« 19:00–22:00Z »), then the category; the colour of its group on the left (a token of the design per
   group, never a colour of a file). A slot that passes midnight is said once, on the day it starts, with the day of its end
@@ -72,8 +73,22 @@ The file is written by any pilot, so it is read as untrusted input (`dispos.js` 
 ends at the minute and inside the week, a category of the list, overlaps resolved (the latest wins), a file of another pilot or another
 week worth nothing. The module writes only the file of the device's trigram; without a trigram nothing is written.
 
+**The reason of an unavailability** (« Congés », « Récupération », « Activité réelle », any category the airline adds to the group
+`indispo`) never leaves the device of its author:
+
+- The shared file carries the generic category `indispo` and the hours, in `ranges` and in `background`, even when an old file is
+  written again (`splitReasons`, N374).
+- The reason is in `device/availability/<TRI>/<YYYY>-W<nn>.json`, `{ schema: 1, pilot, week, ranges, updated_at }`, policy `cache`:
+  never synchronised, never evicted, left out of the device backup (`frame/store/frame_data.js`). It is read as untrusted input too.
+- Only « Mes disponibilités » of its author reads it (`joinReasons`; `readWeek` with `mine: true`). A slot changed on another device
+  keeps its reason when the reason covers at least half of it. On another device, or after a backup is taken back: « Indisponible ».
+- Every other reader (Semaine, « Affecter ») gets « Indisponible », in front of an old file with a reason too (N375). Reading writes
+  nothing: each pilot writes only his own file, at his next gesture.
+- The group `occupe` stays as it is: activities of simulation, useful to assign, not personal reasons.
+
 ## 4. Categories
 
 The fifteen of the V2 in four groups (dispo, exercice, occupe, indispo), with their labels in four languages, their open themes and
 their ODV codes (`dispos.js` DEFAULT_CATEGORIES). `config/disponibilites.json`, when it gives at least one readable category, replaces
-the list, cleaned and bounded (40 at most; never a colour).
+the list, cleaned and bounded (40 at most; never a colour). The category without a reason, `indispo`, is always in the list, in its
+group: added when the airline's list does not give it.

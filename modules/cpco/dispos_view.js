@@ -4,7 +4,8 @@
 // semaine vide quand la précédente ne l'est pas. 390 px d'abord (une liste par jour) ; à partir de 760 px de large, la semaine en sept
 // colonnes avec « + plage » au pied de chaque jour.
 //
-// Écrit : disponibilites/<MON trigramme>/<semaine>.json seulement (dispos.js weekPath) — jamais le fichier d'un autre ; sans trigramme,
+// Écrit : disponibilites/<MON trigramme>/<semaine>.json (dispos.js weekPath) — jamais le fichier d'un autre —, où une indisponibilité est
+// sans motif, et le motif dans device/availability/ (dispos.js splitReasons : cet appareil seulement, jamais synchronisé) ; sans trigramme,
 // rien ne s'écrit et la phrase renvoie aux Réglages. Une plage qui passe dimanche minuit : sa suite s'écrit dans la semaine suivante.
 // Lit : les semaines de ce pilote (la semaine montrée et les quatre d'avant : « Comme la semaine dernière » et les catégories les plus
 // employées), config/disponibilites.json (les catégories de la compagnie). Tout texte d'un fichier passe par esc.
@@ -33,10 +34,11 @@ const DAY = 864e5,
 /** Les textes de l'écran, [fr, en, de, es]. */
 export const TX = {
   heading: ['Mes disponibilités', 'My availability', 'Meine Verfügbarkeit', 'Mi disponibilidad'],
-  said: ['Vos disponibilités sont lues par tous les pilotes de la compagnie.',
-    'Your availability can be read by every pilot of the airline.',
-    'Ihre Verfügbarkeiten können alle Piloten der Gesellschaft lesen.',
-    'Todos los pilotos de la compañía pueden leer su disponibilidad.'
+  said: [
+    'Vos disponibilités sont lues par tous les pilotes de la compagnie. Le motif d’une indisponibilité reste sur cet appareil.',
+    'Your availability can be read by every pilot of the airline. The reason for an unavailability stays on this device.',
+    'Ihre Verfügbarkeiten können alle Piloten der Gesellschaft lesen. Der Grund einer Nichtverfügbarkeit bleibt auf diesem Gerät.',
+    'Todos los pilotos de la compañía pueden leer su disponibilidad. El motivo de una indisponibilidad se queda en este dispositivo.'
   ],
   weekTitle: ['Semaine {n}', 'Week {n}', 'Woche {n}', 'Semana {n}'],
   weekSpan: ['du {a} au {b} (UTC)', 'from {a} to {b} (UTC)', 'vom {a} bis {b} (UTC)', 'del {a} al {b} (UTC)'],
@@ -214,7 +216,7 @@ export function createDisposView(el, ctx, {
     today: D.isoWeek(Date.now()),
     week: D.isoWeek(Date.now()),
     cats: D.DEFAULT_CATEGORIES,
-    docs: new Map(), // semaine → document lu (brut, non fiable)
+    docs: new Map(), // semaine → document lu (non fiable), mes motifs remis (readMine)
     sheet: null, // la feuille ouverte : { mode, index, group, cat, days, from, to, whole, warn }
     stopWatch: null
   };
@@ -234,7 +236,8 @@ export function createDisposView(el, ctx, {
     return D.readWeek(s.docs.get(week), {
       tri: s.me,
       week,
-      cats: s.cats
+      cats: s.cats,
+      mine: true
     }) || {
       pilot: s.me,
       week,
@@ -244,6 +247,13 @@ export function createDisposView(el, ctx, {
     };
   }
 
+  /** Ma semaine telle que je l'ai écrite : le fichier partagé, et les motifs que cet appareil garde. */
+  async function readMine(week) {
+    const get = p => Promise.resolve().then(() => ctx.data.get(p)).catch(() => null),
+      [doc, reasons] = await Promise.all([get(D.weekPath(s.me, week)), get(D.reasonsPath(s.me, week))]);
+    return D.joinReasons(doc, reasons, opsOf(week));
+  }
+
   /** Lit les catégories de la compagnie, puis la semaine montrée et les quatre d'avant (rien sans trigramme). */
   async function load() {
     const cfg = await Promise.resolve().then(() => ctx.data.get(CONFIG)).catch(() => null);
@@ -251,7 +261,7 @@ export function createDisposView(el, ctx, {
     s.cats = D.categoriesOf(cfg);
     if (!s.me) return;
     const weeks = [0, -1, -2, -3, -4].map(n => D.shiftWeek(s.week, n)).filter(Boolean);
-    const got = await Promise.all(weeks.map(w => Promise.resolve().then(() => ctx.data.get(D.weekPath(s.me, w))).catch(() => null)));
+    const got = await Promise.all(weeks.map(readMine));
     if (!s.alive) return;
     weeks.forEach((w, i) => s.docs.set(w, got[i]));
   }
@@ -473,15 +483,24 @@ export function createDisposView(el, ctx, {
 
   // ---------------------------------------------------------------- les écritures
 
-  /** Écrit la semaine de MON trigramme ; une écriture refusée est dite (notification flottante). Rend true quand elle est faite. */
+  /** Range les motifs d'une semaine sur cet appareil (null : plus aucun). */
+  const keepReasons = (week, reasons) => reasons ? ctx.data.put(D.reasonsPath(s.me, week), reasons) : ctx.data.remove(D.reasonsPath(s
+    .me, week));
+
+  /** Écrit la semaine de MON trigramme : les motifs sur l'appareil d'abord, puis le fichier partagé, sans eux. Une écriture refusée est
+   *  dite (notification flottante) et les motifs d'avant sont remis. Rend true quand elle est faite. */
   async function write(week, doc) {
-    const path = D.weekPath(s.me, week);
-    if (!path || !doc) return false;
+    const path = D.weekPath(s.me, week),
+      out = doc && D.splitReasons(doc, opsOf(week)),
+      before = D.splitReasons(s.docs.get(week), opsOf(week))?.reasons || null;
+    if (!path || !out) return false;
     try {
-      await ctx.data.put(path, doc);
+      if (out.reasons || before) await keepReasons(week, out.reasons);
+      await ctx.data.put(path, out.shared);
       s.docs.set(week, doc);
       return true;
     } catch (e) {
+      if (out.reasons || before) await Promise.resolve().then(() => keepReasons(week, before)).catch(() => {});
       console.warn('cpco: écriture refusée', path, e);
       ctx.notify(t(TX.writeFail), 'err');
       return false;
@@ -523,7 +542,8 @@ export function createDisposView(el, ctx, {
     if (spills.length) {
       const next = D.shiftWeek(week, 1),
         nOps = opsOf(next);
-      let nd = await Promise.resolve().then(() => ctx.data.get(D.weekPath(s.me, next))).catch(() => null);
+      let nd = await readMine(next);
+      s.docs.set(next, nd);
       for (const sp of spills) nd = D.addRange(nd, nOps, sp) || nd;
       if (s.alive && await write(next, nd)) ctx.notify(t(TX.spill, {
         w: next

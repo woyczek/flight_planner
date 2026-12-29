@@ -99,3 +99,8 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   chaque affectation paraît. »); the mission id appears once per line, in the sentence, and is the link to its sheet in the frame's
   form of a link (a bare `<a>`), no chip; « Voir les {n} suivantes » (actions: feminine; « Ver las {n} siguientes »; en and de
   unchanged) is the Journal's own word, no longer Signaler's.
+- **29 Dec 2026 — the reason of an unavailability stays on the device of its author** (the ergonomist, open to the user's word; a condition of
+  the security session for opening « Coordination »): a file read by all, kept in the history of the data repository, does not carry a
+  personal reason. The V2 wrote it there (`cat`: conges, recup, irl). Rejected: hiding the word on the screen only (it stays in the file
+  and its history); a store that evicts; following the author from device to device. The old files are not rewritten, and the V2
+  pages still write the reason: a question to the user.

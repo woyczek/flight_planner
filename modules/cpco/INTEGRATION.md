@@ -39,6 +39,8 @@ How the other modules and the frame meet the Coordination module. The rules are 
   frame's js-yaml with the CORE schema, `shapeOf` (aliases or a huge document: unreadable, said in a floating notification),
   `readRegistry` of `frame/lib/mission.js`, without the organisation's missions, recent series first. Never written.
 - Writes `disponibilites/<TRI>/<week>.json` of the device's trigram only, merge `record` (one file per pilot and per week, one writer).
+- Reads and writes `device/availability/<TRI>/<week>.json`, policy `cache`: the reasons of this pilot's unavailabilities (SPEC § 3). The
+  frame leaves the prefix out of the device backup. No other module reads it.
 - `titleOf`: « Disponibilités ABC, semaine 2026-W52 » for a write waiting for the synchronisation.
 
 ## 3. The entry in Company
@@ -87,6 +89,8 @@ Coordination). The rule of « libre » exists once there; `week.js` uses it.
   comes first in `pieces`, in place of the pieces of the day it contains. Those that cover first, then the others; inside each, by the hour of the first slot then
   trigram; 200 at most. `hours` is « 18–22Z » or, for a whole day, « journée » (all day, ganztägig, todo el día). No `busy` any more
   (L4; alpha: no backward compatibility).
+- `freeOn` and `declaredOn` never give the reason of an unavailability: a slot of the group `indispo` is `cat: 'indispo'`, « Indisponible »,
+  whatever the file says (`readWeek` without `mine`, 29 Dec 2026).
 - `declaredOn(weeks, dayMs, tri, { lang, config, prev, at })` → `[{ cat, short, hours, whole }]` (L4b point 3; its reader is
   `pilotStateOn` of `modules/missions/pilot_state.js`, Création): what pilot `tri` DECLARED busy or unavailable on the UTC day — the
   slots of the categories of the groups `occupe` and `indispo`, never `dispo` nor `exercice`. `weeks`, `prev`, `lang`, `config`: as

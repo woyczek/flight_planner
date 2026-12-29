@@ -14,8 +14,9 @@ The pilots’ availability and the airline’s assignments, in the Company appli
 
 ## Good to know
 
-- Availability and assignments are in the shared repository: every pilot of the airline can read them, a “Holidays” or “Real-life activity” slot included.
+- Availability and assignments are in the shared repository: every pilot of the airline can read them.
+- The reason for an unavailability (“Holidays”, “Time off”, “Real-life activity”) written here stays on this device: the other pilots read “Unavailable”. On another of your devices, or after restoring a backup, you read “Unavailable” too.
 - A pilot declared unavailable can still be assigned: the form says so, it prevents nothing.
 - The device that signs an action is the trigram it declares (Settings, My profile): nothing checks it. The same goes for “My availability”.
 
-<!-- fr: 464e901cd699 -->
+<!-- fr: a3d10f9050ec -->

@@ -17,11 +17,17 @@ export const meta = {
   // les déclarations de chaque pilote (un fichier par pilote et par semaine), les catégories de la compagnie (lues, jamais écrites) et
   // l'index des affectations de Missions (la « Semaine », lot L2, et le « Journal », lot L5 : LECTURE SEULE, écrit par Missions,
   // « Affecter… »)
-  reads: ['disponibilites/', 'config/disponibilites.json', 'missions/affectations.json', 'missions/mission_registry.yaml'],
+  reads: ['disponibilites/', 'device/availability/', 'config/disponibilites.json', 'missions/affectations.json',
+    'missions/mission_registry.yaml'
+  ],
   // un fichier par pilote et par semaine, un seul écrivain (son pilote) : la fusion fiche à fiche n'a rien à faire de plus
   writes: [{
     prefix: 'disponibilites/',
     merge: 'record'
+  }, {
+    // le motif de MES indisponibilités : cet appareil seulement, jamais synchronisé, hors de la sauvegarde (dispos.js splitReasons)
+    prefix: 'device/availability/',
+    policy: 'cache'
   }],
   // titre lisible d'un document en attente de synchronisation (la carte Synchronisation des Réglages) : [fr, en, de, es], ou null ; pur
   titleOf: path => {

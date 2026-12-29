@@ -14,8 +14,9 @@ Die Verfügbarkeit der Piloten und die Zuweisungen der Gesellschaft, in der Anwe
 
 ## Gut zu wissen
 
-- Verfügbarkeit und Zuweisungen liegen im gemeinsamen Repository: Alle Piloten der Gesellschaft können sie lesen, auch ein Zeitfenster „Urlaub“ oder „Termin im echten Leben“.
+- Verfügbarkeit und Zuweisungen liegen im gemeinsamen Repository: Alle Piloten der Gesellschaft können sie lesen.
+- Der hier angegebene Grund einer Nichtverfügbarkeit („Urlaub“, „Ausgleich“, „Termin im echten Leben“) bleibt auf diesem Gerät: Die anderen Piloten lesen „Nicht verfügbar“. Auf einem anderen Ihrer Geräte oder nach dem Einspielen einer Sicherung lesen auch Sie „Nicht verfügbar“.
 - Ein als nicht verfügbar angegebener Pilot kann trotzdem zugewiesen werden: Das Formular sagt es, es verhindert nichts.
 - Eine Aktion wird mit dem Trigramm unterzeichnet, das das Gerät angibt (Einstellungen, Mein Profil): Nichts prüft es. Dasselbe gilt für „Meine Verfügbarkeit“.
 
-<!-- fr: 464e901cd699 -->
+<!-- fr: a3d10f9050ec -->

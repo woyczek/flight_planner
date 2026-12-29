@@ -24,7 +24,12 @@
 //   categoriesOf(config)         → la liste des catégories : celle de config/disponibilites.json, assainie et bornée, sinon les quinze.
 //   shortLabel(cat, lang)        → le mot court d'une catégorie (« Pour tout », « Vol hors cie »), sinon son libellé entier.
 //   opensMission(cat)            → une plage de cette catégorie ouvre-t-elle un thème de mission (la règle de « libre ») ?
-//   readWeek(doc, { tri, week, cats }) → { pilot, week, ranges, keep, dropped } ou null (document absent, d'un autre pilote, d'une autre semaine).
+//   readWeek(doc, { tri, week, cats, mine }) → { pilot, week, ranges, keep, dropped } ou null (document absent, d'un autre pilote, d'une autre semaine).
+//                                  Le MOTIF d'une indisponibilité (« Congés »…) n'est rendu qu'avec mine: true, « Mes disponibilités » de son
+//                                  auteur ; tout autre lecteur reçoit la catégorie sans motif (NO_REASON), même devant un ancien fichier.
+//   splitReasons(doc, ctx)       → { shared, reasons } : le document que tous lisent (aucun motif) et celui de l'appareil (les motifs), ou null.
+//   joinReasons(doc, reasons, ctx) → la semaine de l'auteur, ses motifs remis (doc et reasons lus, non fiables).
+//   reasonsPath(tri, week)       → 'device/availability/<TRI>/<semaine>.json', ou null.
 //   overlapOf(doc, ctx, range)   → les morceaux de plages existantes qu'une nouvelle plage remplacerait.
 //   spillOf(range, week)         → la part d'une plage après la fin de la semaine (dimanche minuit passé), ou null.
 //   addRange(doc, ctx, range), removeRange(doc, ctx, index), copyPrevious(prevDoc, ctx), clearWeek(doc, ctx), withRanges(doc, ctx, ranges)
@@ -112,6 +117,12 @@ export function textOf(ms) {
 export function weekPath(tri, week) {
   const t = triOf(tri);
   return t && Number.isFinite(weekStart(week)) ? `disponibilites/${t}/${week}.json` : null;
+}
+
+/** Le document de CET appareil qui garde les motifs de cette semaine, ou null : jamais synchronisé (politique « cache » de meta.js), hors
+ *  de la sauvegarde de l'appareil (frame/store/frame_data.js). */
+export function reasonsPath(tri, week) {
+  return weekPath(tri, week)?.replace(/^disponibilites\//, 'device/availability/') ?? null;
 }
 
 // ---------------------------------------------------------------- catégories (shared/dispos.js DEFAULT de la V2, ses valeurs par défaut)
@@ -223,6 +234,9 @@ export const DEFAULT_CATEGORIES = Object.freeze([
   retired: false
 })));
 
+/** La catégorie « Indisponible » sans motif : la seule du groupe « indispo » que porte le fichier lu par tous. */
+export const NO_REASON = 'indispo';
+
 const CAT_ID = /^[a-z][a-z0-9_]{0,31}$/,
   THEME = /^[A-Z][A-Z0-9_]{1,15}$/,
   ODV = /^[A-Z]{1,3}$/,
@@ -279,11 +293,25 @@ export function categoriesOf(config) {
       out.push(k);
     }
   }
-  return out.length ? Object.freeze(out) : DEFAULT_CATEGORIES;
+  return out.length ? Object.freeze(withNoReason(out)) : DEFAULT_CATEGORIES;
+}
+
+/** La liste avec sa catégorie sans motif, toujours proposée et du groupe Indisponible : celle de la compagnie, sinon celle d'ici. */
+function withNoReason(list) {
+  const c = list.find(x => x.id === NO_REASON);
+  if (c?.group === 'indispo') return list.map(x => x === c && c.retired ? Object.freeze({
+    ...c,
+    retired: false
+  }) : x);
+  return [...list.filter(x => x !== c), DEFAULT_CATEGORIES.find(x => x.id === NO_REASON)];
 }
 
 /** La catégorie d'un identifiant dans une liste, ou null. */
 export const catById = (cats, id) => (cats || DEFAULT_CATEGORIES).find(c => c.id === id) || null;
+
+/** Cette catégorie dit-elle le MOTIF d'une indisponibilité ? La règle est le groupe, jamais une liste de mots : un motif ajouté par la
+ *  compagnie (« Maladie ») en est un. */
+const isReason = (cats, id) => id !== NO_REASON && catById(cats, id)?.group === 'indispo';
 
 /** Le groupe d'un identifiant, ou null. */
 export const groupById = id => GROUPS.find(g => g.id === id) || null;
@@ -398,11 +426,13 @@ const rangeText = r => ({
 /** La relecture BORNÉE et non fiable d'un fichier de semaine (voir l'en-tête) : { pilot, week, ranges (triées, sans chevauchement),
  *  keep (les champs gardés), dropped (les plages écartées) }, ou null — document absent ou illisible, d'un autre pilote ou d'une autre
  *  semaine, trigramme ou semaine demandés invalides. Une plage valable : un objet, start < end, les deux à la minute et dans la semaine
- *  (lundi 00:00 UTC → lundi suivant 00:00), une catégorie de la liste. Ne lève jamais. */
+ *  (lundi 00:00 UTC → lundi suivant 00:00), une catégorie de la liste. mine : la lecture de l'auteur, motifs compris ; sinon une
+ *  indisponibilité est rendue sans motif (NO_REASON). Ne lève jamais. */
 export function readWeek(doc, {
   tri,
   week,
-  cats
+  cats,
+  mine
 } = {}) {
   try {
     const me = triOf(tri),
@@ -426,7 +456,7 @@ export function readWeek(doc, {
       out = paint(out, {
         s,
         e,
-        cat
+        cat: mine !== true && isReason(cats, cat) ? NO_REASON : cat
       }); // dans l'ordre du fichier : la plus récente l'emporte sur la minute disputée
     }
     return {
@@ -451,7 +481,8 @@ function modelOf(doc, ctx) {
   return readWeek(doc, {
     tri,
     week,
-    cats: ctx.cats
+    cats: ctx.cats,
+    mine: true
   }) || {
     pilot: tri,
     week,
@@ -474,7 +505,7 @@ function stampOf(now) {
   return new Date(Number.isFinite(ms) ? ms : Date.now()).toISOString();
 }
 
-/** Le document à écrire : la forme schema 3 (l'ordre des clés de la V2), `background` refait d'après ranges, les champs gardés. */
+/** Le document de l'auteur, motifs compris (splitReasons les ôte avant d'écrire) : la forme schema 3 (l'ordre des clés de la V2), `background` refait d'après ranges, les champs gardés. */
 function build(model, ranges, ctx) {
   const cats = ctx.cats || DEFAULT_CATEGORIES,
     bg = ranges.filter(r => catById(cats, r.cat)?.group === 'indispo'),
@@ -559,7 +590,8 @@ export function copyPrevious(prevDoc, ctx) {
     prev = m && readWeek(prevDoc, {
       tri: m.pilot,
       week: shiftWeek(m.week, -1),
-      cats: ctx.cats
+      cats: ctx.cats,
+      mine: true
     });
   if (!prev || !prev.ranges.length) return null;
   return build({
@@ -590,9 +622,54 @@ export function withRanges(doc, ctx, ranges) {
   }, {
     tri: m.pilot,
     week: m.week,
-    cats: ctx.cats
+    cats: ctx.cats,
+    mine: true
   });
   return build(m, again ? msRanges(again) : [], ctx);
+}
+
+// ---------------------------------------------------------------- le motif d'une indisponibilité : sur l'appareil de son auteur
+
+/** Ce que l'auteur écrit, en deux documents : shared, le fichier que tous lisent (chaque indisponibilité y est sans motif, ranges et
+ *  background) ; reasons, celui de l'appareil (les plages qui ont un motif), null quand il n'y en a pas. null : rien à écrire. */
+export function splitReasons(doc, ctx) {
+  const m = plain(doc) ? modelOf(doc, ctx) : null;
+  if (!m) return null;
+  const all = msRanges(m),
+    why = all.filter(r => isReason(ctx.cats, r.cat));
+  return {
+    shared: build(m, all.map(r => why.includes(r) ? {
+      ...r,
+      cat: NO_REASON
+    } : r), ctx),
+    reasons: why.length ? {
+      schema: 1,
+      pilot: m.pilot,
+      week: m.week,
+      ranges: why.map(rangeText),
+      updated_at: stampOf(ctx.now)
+    } : null
+  };
+}
+
+/** La semaine telle que son auteur l'a écrite : chaque indisponibilité sans motif reprend celui que l'appareil garde pour ces heures (le
+ *  motif qui en couvre au moins la moitié : une plage raccourcie sur un autre appareil garde le sien). Sans motif gardé : doc tel quel. */
+export function joinReasons(doc, reasons, ctx) {
+  const m = plain(doc) && plain(reasons) ? modelOf(doc, ctx) : null,
+    why = m ? msRanges(modelOf(reasons, ctx)).filter(r => isReason(ctx.cats, r.cat)) : [];
+  if (!why.length) return doc;
+  return {
+    ...m.keep,
+    pilot: m.pilot,
+    week: m.week,
+    ranges: msRanges(m).map(r => {
+      const x = r.cat === NO_REASON && why.find(y => 2 * (Math.min(r.e, y.e) - Math.max(r.s, y.s)) >= r.e - r.s);
+      return rangeText(x ? {
+        ...r,
+        cat: x.cat
+      } : r);
+    })
+  };
 }
 
 // ---------------------------------------------------------------- pour l'écran
