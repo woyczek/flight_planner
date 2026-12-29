@@ -35822,7 +35822,7 @@ def k2291(c):
       return out;
     }""")
     c.eq(r['homeBtn'], ['f-btn primary'], 'the update button makes the base advance: full', what='home button')
-    c.eq(r['homeJob'], ['["update",{"zones":["fr"],"fetch":true,"ead":false},"update-data"]'], 'the home\'s country is updated with `ead: false`', what='home job')
+    c.eq(r['homeJob'], ['["update",{"zones":["fr"],"fetch":true,"gesture":true,"ead":false},"update-data"]'], 'the home\'s country is updated with `ead: false`, by the pilot\'s click (`gesture: true`, the list of the heliports of the SIA is taken only on it)', what='home job')
     c.eq(r['updateArgs'], '[{"zones":["fr","be"],"fetch":true}]', 'the countries of the station are updated, the EAD left to its default', what='stale job')
     c.eq(r['staleBtn'], ['f-btn primary'], 'full button', what='stale button')
     c.ok(' seront téléchargées depuis ' in r['staleSites'] and ', puis la base sera construite.' in r['staleSites'] and 'Belgique' in r['staleSites'] and r['staleSites'].endswith('Rien n\'est envoyé.'), r['staleSites'], 'the sites line names the countries and says nothing is sent')
@@ -36752,7 +36752,7 @@ def k2439(c):
     }""")
     c.eq(r['building'], 'Base aéronautique en construction… Arrêter', 'the launcher of the screen refuses everything: the block follows the job by the launcher of aerodb', what='building')
     c.eq(r['cancel'], '[{"id":"j1"}]', '« Arrêter » cancels that job by the launcher of aerodb', what='cancel')
-    c.eq(r['update'], '[["update",{"zones":["fr"],"fetch":true,"ead":false}]]', 'the update gesture starts the job by the launcher of aerodb', what='update')
+    c.eq(r['update'], '[["update",{"zones":["fr"],"fetch":true,"gesture":true,"ead":false}]]', 'the update gesture (the click on the button of the block) starts the job by the launcher of aerodb, with `gesture: true`', what='update')
 
 
 @case('K2480', "A block of the base drawn again on the SAME box follows the job once, not twice (Features, 23 Dec 2026: the Map redraws when its answer changes and Fuel at its return; each `paint` added its listener of `aerodb:building` and its follow-up loop, removed only when the box was detached: two loops read `regen/job` every 1.5 s): `paint` replaces what the previous `paint` of that box had set up: its listener is removed and its loop ends; with three paints on one box and a job that runs, `regen/job` is read once per step, as with one paint; the box still says « en construction… » and « Arrêter »",
