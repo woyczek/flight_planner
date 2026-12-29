@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- **Launcher jobs: a job is never read « done » (or « error ») before its result is there** — the two runners of `tools/regen_jobs.py` (`_run`, `_run_read`) set the cleaned result first and the state after (since the cleaning of results, 22 Dec 2026, the state was set before a cleaning that takes a moment on a big result, and a page that polled between the two read a finished job without a result); K3239 proves it with a cleaning held for 0.3 s (red on the old order); K2529 (one run in six) also no longer picks its fixture pages with `hash()` of the path (one run in twenty read no table of coding and failed honestly)
 - **Fuel, step Departure: « Démarrage impossible : … » ends with a link to the step to complete**, in the words of the step bar (« 1 Vol », « 2 Route ») (K2791).
 - **Fuel, level decision: an axis never repeats a value** — a mark per whole minute at least on the time axis, per kilo on the fuel axis (K2933).
 - Map, the weather cut of a flight without a cruise level (or without two points): the sentence that says why now offers « Ouvrir Carburant », where the level is chosen, like the profile; still no « Réessayer » (case K3332).

@@ -661,16 +661,17 @@ class Jobs:
                 res = fn(job, a, self.ctx)
                 if job.released:       # SOG-0432 : libérée (Jobs._sweep) pendant qu'elle tournait : ce qu'elle rend maintenant est perdu
                     return
-                job.data['state'] = 'cancelled' if job.cancelled() else 'done'
-                job.data['result'] = scrub(res, (self.ctx or {}).get('data') or '')
+                ended = 'cancelled' if job.cancelled() else 'done'
+                job.data['result'] = scrub(res, (self.ctx or {}).get('data') or '')      # le résultat D'ABORD, l'état ensuite (K3239)
+                job.data['state'] = ended
             except Exception as e:      # la lecture échoue : l'erreur est dite à la page, nettoyée ; le lanceur continue
                 if job.released:
                     return
                 exc = e
                 msg = clean_error(e, self.ctx)
                 job.log(f'error: {msg}')
+                job.data['result'] = scrub({'message': msg[:300]}, (self.ctx or {}).get('data') or '')      # le résultat D'ABORD, l'état ensuite (K3239)
                 job.data['state'] = 'error'
-                job.data['result'] = scrub({'message': msg[:300]}, (self.ctx or {}).get('data') or '')
             job.data['ended'] = int(time.time())
             job.data['cause'] = job_cause.of(job.data['state'], job.data['result'], exc)      # le mot d'un échec (liste fermée), posé ici une fois
         finally:
@@ -822,16 +823,17 @@ class Jobs:
                     job.data['state'], job.data['yielded'] = 'cancelled', True
                     job.data['result'] = {'ok': False, 'reason': 'yielded'}
                 else:      # un travail qui a fini ses écritures finit « done », même si la place lui était demandée
-                    job.data['state'] = 'done' if gave_way else 'cancelled' if job.cancelled() else 'done'
-                    job.data['result'] = scrub(res, (self.ctx or {}).get('data') or '')
+                    ended = 'done' if gave_way else 'cancelled' if job.cancelled() else 'done'
+                    job.data['result'] = scrub(res, (self.ctx or {}).get('data') or '')      # le résultat D'ABORD, l'état ensuite : le nettoyage prend un instant (8 Mo), et une page qui interroge entre les deux lisait « done » sans résultat (K2529, K3239)
+                    job.data['state'] = ended
             except Exception as e:  # le travail s'arrête, le lanceur continue : l'erreur est dite à la page, nettoyée
                 if job.released:
                     return
                 exc = e
                 msg = clean_error(e, self.ctx)
                 job.log(f'error: {msg}')
+                job.data['result'] = scrub({'message': msg[:300]}, (self.ctx or {}).get('data') or '')      # le résultat D'ABORD, l'état ensuite (K3239)
                 job.data['state'] = 'error'
-                job.data['result'] = scrub({'message': msg[:300]}, (self.ctx or {}).get('data') or '')
             job.data['ended'] = int(time.time())
             job.data['cause'] = job_cause.of(job.data['state'], job.data['result'], exc)      # le mot d'un échec (liste fermée), posé ici une fois
             res = job.data['result']

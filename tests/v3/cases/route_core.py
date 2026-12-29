@@ -1173,6 +1173,7 @@ def k2529(c):
     import urllib.parse
     import urllib.request
     import urllib.response
+    import zlib
     from pathlib import Path
     tools = str(ROOT / 'tools')
     if tools not in sys.path:
@@ -1214,11 +1215,15 @@ def k2529(c):
         r = urllib.response.addinfourl(io.BytesIO(body), h, req.full_url, 200)
         r.msg = 'OK'
         return r
-    rows = [p.read_text(encoding='utf-8').splitlines() for p in sorted((ROOT / 'frame/aerodb/test/fixtures/eaip/LFBD').glob('*.rows.txt'))]
+    fixtures = sorted((ROOT / 'frame/aerodb/test/fixtures/eaip/LFBD').glob('*.rows.txt'))
+    coding = [p.read_text(encoding='utf-8').splitlines() for p in fixtures if 'CODE' in p.name]      # the pages of coding (SID, STAR, RNP) read the tables of coding, the data pages the data tables
+    plain = [p.read_text(encoding='utf-8').splitlines() for p in fixtures if 'CODE' not in p.name]
 
     def parse(path, *a, **k):
         time.sleep(0.25)
-        return [rows[hash(str(path)) % len(rows)]]
+        name = os.path.basename(str(path))
+        pool = coding if 'CODE' in name else plain
+        return [pool[zlib.crc32(name.encode()) % len(pool)]]      # a STABLE choice (a `hash()` of the path changed with every run: one run in twenty had four pages of coding without a table of coding: « no procedure could be read », a failed job that is the case's, not the launcher's)
     saved = urllib.request.HTTPSHandler.https_open, proc_sia.all_pages_rows, proc_sia.iac_pages_rows
     urllib.request.HTTPSHandler.https_open, proc_sia.all_pages_rows, proc_sia.iac_pages_rows = https_open, parse, parse
     td = Path(tempfile.mkdtemp())
@@ -1254,6 +1259,46 @@ def k2529(c):
           'A resumed and done': (va.get('result') or {}).get('ok'), 'A never an error': sorted(a_words, key=str), 'asked again': again},
          {'A started': True, 'B started': True, 'B done': True, 'A gave way': True, 'A resumed and done': True, 'A never an error': [], 'asked again': []},
          'the gesture on B passes; A says « waiting » (queued), resumes after B, ends done, and no address is asked twice', what='resume')
+
+
+@case('K3239', 'A job never reads « done » or « error » before its result is there: the two runners of tools/regen_jobs.py (`_run`, `_run_read`) set the CLEANED result first and the state after; K2529 failed one run in six (« A resumed and done: None »): since the cleaning of the result (22 Dec 2026) the state was set BEFORE a cleaning that takes a moment on a big result, and a page that polled between the two read a finished job without a result; '
+      'proved with a cleaning that holds for 0.3 s while the case reads the view every 5 ms: a job that ends well, a job that raises and a parallel read, none is seen finished without its result',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS, 29 Dec 2026 (the Relais, K2529 intermittent): a real defect, older than the two heads (c80c490993): the result is written before the state, so that a poll never finds « done » with nothing')
+def k3239(c):
+    import tempfile
+    import threading
+    import time
+    from unittest import mock
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import regen_jobs as J
+    real = J.scrub
+
+    def slow(value, data=''):
+        time.sleep(0.3)      # the cleaning of a big result takes a moment: the window the poll fell into
+        return real(value, data)
+
+    def boom(job, a, ctx):
+        raise RuntimeError('the verb fails')
+    seen = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, mock.patch.object(J, 'scrub', slow), mock.patch.object(J, 'PARALLEL', J.PARALLEL | {('t', 'read')}):
+        jobs = J.Jobs({('t', 'job'): (lambda job, a, ctx: {'ok': True}, lambda a: {}), ('t', 'boom'): (boom, lambda a: {}), ('t', 'read'): (lambda job, a, ctx: {'ok': True}, lambda a: {})},
+                      {'data': td}, min_gap={}, auto_resume=False)
+        for verb in ('job', 'boom', 'read'):
+            out = jobs.start('t', verb, {})
+            bad, last, end = [], {}, time.time() + 15
+            while time.time() < end:
+                last = jobs.view(out.get('job')) or {}
+                if last.get('state') in ('done', 'error', 'cancelled') and last.get('result') is None:
+                    bad.append(last.get('state'))
+                if last.get('state') in ('done', 'error', 'cancelled') and last.get('result') is not None:
+                    break
+                time.sleep(0.005)
+            seen[verb] = (bool(out.get('ok')), bad, last.get('state'), (last.get('result') or {}).get('ok'))
+    c.eq(seen, {'job': (True, [], 'done', True), 'boom': (True, [], 'error', None), 'read': (True, [], 'done', True)},
+         'a finished job, a failed one and a parallel read: never « done » or « error » without the result in the same view (the poll every 5 ms, the cleaning held 0.3 s)', what='result before state')
 
 
 # ----------------------------------------------------------------------------------------------------------------------- third security audit (23 Dec 2026): the compiled books and the workbooks are read within bounds
