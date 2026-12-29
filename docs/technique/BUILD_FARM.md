@@ -882,3 +882,79 @@ folder is taken away and the state must stay.
   on 29 Dec 2026 GitHub gave no such machine to three jobs out of six (its own notice: capacity of the macOS arm64
   runners). The package holds no compiled code, so the image changes nothing in it. An Apple silicon Mac is not
   tried: the package was built twice on one, never installed on one.
+
+## 15. The optional libraries on an installed suite
+
+The suite reads PDF charts with a few Python libraries it does not carry. A pilot installs them himself with the
+script of the suite (`installer_bibliotheques.sh`, `.command`, `.cmd`; `tools/install_libs.py`): pip, prebuilt
+wheels only, from PyPI. On an installed suite the question is where they go: the installation folder belongs to
+the package (root's on Linux, checked byte for byte by every trial here) and must not receive them.
+
+**Status: written, never played on a machine.** Every verdict below is a verdict of stand-in cases on a
+workstation; the first run will say the rest.
+
+**What the trial needs of the launcher, on `v3` since 30 Dec 2026.** Two commits of the owner of the launcher:
+`e63400a770` (the folder of the launcher is computed in `tools/state_home.py`) then `1f048cb954` (on an
+installed suite, the folder of the libraries is in the state of the account,
+`<state>/launcher/pylibs/py<number>`). This branch takes them with its base (`ce99b14ac6`) and carries nothing of
+its own under `tools/`; their owner says, from reading, that the two are the whole fix. Before them the question
+below failed on a Python that is managed by another tool: the folder announced was in the installed suite.
+
+**Asked on every form** (`desktop/installed/libs_asked.py`, one file for the four systems; the steps are in
+`rpm_trial.sh`, `macos_trial.sh`, `windows_trial.ps1`). The script of the installed suite is started by the pilot
+with `--dry-run --lang en`: it prints its Python and the pip command, and runs nothing; the network is cut. The
+run then prints, and judges:
+
+- the Python the suite takes, and three facts that Python says of itself **as the pilot**: whether it is marked
+  « managed by another tool » (a file `EXTERNALLY-MANAGED` next to its standard library, PEP 668: what the script
+  itself reads), whether it has pip (`-P -m pip --version`), and its folder of libraries for the account;
+- the command: `-m pip install` of that same Python, `--only-binary :all:`, `--index-url https://pypi.org/simple`;
+- where the libraries would go. With a managed Python: `--target`, exactly `<state>/launcher/pylibs/py<number>`.
+  Otherwise: `--user`, and that folder of the account must be out of the installation folder; the run then says
+  « the `--target` case is NOT played on this system »;
+- that asking changed nothing: the installation folder is compared again (Windows and macOS: against the list of
+  the build; Linux: no path of `/opt/sog-suite` is newer than the question, and in the job `deb` the digests of
+  step 6 below).
+
+Which system is which is **read by the run**, not supposed. From memory only, before any run: the Python of
+Ubuntu 24.04 carries the mark; the Python of Windows does not; Fedora and the Python a Mac has are not known.
+In the container of Fedora the trial has seen no pip (`python3-pip` is not a dependency of the package): the
+question says « pip: ABSENT » there and installs nothing. A pilot on Fedora has to install pip first; the
+tutorial of the Linux page is to say so once a run has shown it.
+
+**Installed for good in the job `deb` only** (Ubuntu 24.04, the one system known to play `--target`). Decided by
+the ergonomist on 29 Dec 2026, on the owner's word of the same day (« the farm has a free hand on the servers of
+GitHub »: what a job of the farm contacts from a machine of GitHub is decided between the farm, the security
+review and him; the launcher itself still never contacts a site from there). The step:
+
+1. lists the installed suite: every path, the sha256 of every file;
+2. sets **a guard before pip runs**: `pypi.org` and `files.pythonhosted.org` (the closed table
+   `tools/net_hosts.py` › `PYTHON_LIBS`) are each resolved once and written in `/etc/hosts`; the account of the
+   pilot may open port 443 of those two addresses and nothing else (not the resolver, not the loopback, no IPv6:
+   `iptables` and `ip6tables`, rules by owner). The guard is proved first: the pilot asks port 80 of the first
+   address and must be refused, and the counter of refusals must move;
+3. runs the script as the pilot, with the network of the machine for this step alone: the question first, then
+   for good, « y » to the PDF group and « n » to what follows (the OCR group);
+4. judges: the new paths are in the folder announced (`--target`) and nothing is written in the home of the
+   pilot out of the state of the account, but the cache pip keeps for the account (`~/.cache/pip`, counted and
+   told); the folder holds the five libraries of the group (`pypdf`, `pdfplumber`, `Pillow`, `pdfminer.six`,
+   `pypdfium2`) and, of anything else, only what they are known to bring (`charset-normalizer`, `cryptography`,
+   `cffi`, `pycparser`: a list **from memory**, which the first run may prove short; a name out of it fails the
+   step); the reader of the launcher (`tools/pdf_guard.py`, run from the installed suite) says the group ready;
+5. reads the guard again: one packet refused to the account while the script ran fails the step;
+6. compares the installed suite with its list of step 1, and asks `dpkg --verify`: byte for byte, or the step
+   fails;
+7. starts the suite once more **in an empty network** and asks the running launcher what its page asks (the
+   read-only verb `pdf/status`, `POST /__setup/regen/job` with `answer: true`, then by the number of the question
+   when the answer is not in the request). Judged: the group `pdf` says `ready: true`. That is the line by which
+   the launcher says it finds the libraries.
+
+**Limits.**
+
+- One system installs for good; the three others only say where they would install.
+- The libraries are installed on the suite as the trial of the upgrade left it: the package under the following
+  number (the same files but `version.json`).
+- The guard pins one address a name; a site that answers from another address during the step is refused, and the
+  step fails without a verdict on the libraries.
+- The OCR group is refused, never installed. `--user` is never played for good.
+- Nothing is kept: the libraries are in the home of an account of the machine of the run, which GitHub destroys.

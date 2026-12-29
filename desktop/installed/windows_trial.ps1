@@ -599,6 +599,36 @@ function Show-Tree([string]$when) {
   $tree
 }
 
+function Test-LibsAsked {
+  # installer_bibliotheques.cmd of the installed suite, started as the pilot and asked what it would do
+  # ("--dry-run --lang en": it prints its Python and the pip command, and runs nothing). What it printed is read and
+  # judged by libs_asked.py, the same file on every system: the Python it names, what that Python says of itself AS
+  # THE PILOT (marked "managed by another tool" or not, pip, its folder for the account) and where the command would
+  # put the libraries: never in the installation folder. Nothing is installed; the network is cut
+  $ended = Invoke-Pilot (Join-Path $script:root 'installer_bibliotheques.cmd') '--dry-run --lang en' 'libs' 300 $script:root
+  Write-Host "installer_bibliotheques.cmd --dry-run ended with $ended"
+  $said = Show-Console 'libs'
+  if ($ended -ne 0) { Fault 'the script of the libraries, asked what it would do, did not end well'; return }
+  $printed = Join-Path $Scratch 'libs.printed.txt'
+  [IO.File]::WriteAllLines($printed, [string[]]@($said), (New-Object Text.UTF8Encoding($false)))
+  $judge = Join-Path $here 'libs_asked.py'
+  $named = @(& python $judge python $printed)
+  # the Python the script names is started AS THE PILOT only, and only when it is a file named python*.exe
+  $py = if ($LASTEXITCODE -eq 0 -and $named.Count -eq 1) { [string]$named[0] } else { '' }
+  if (-not $py -or (Split-Path -Leaf $py) -notmatch '^python[0-9.]*\.exe$' -or -not (Test-Path -LiteralPath $py -PathType Leaf)) {
+    Fault 'the script of the libraries did not name the Python it takes'
+    return
+  }
+  $copy = Join-Path $Scratch 'libs_asked.py'
+  Copy-Item -LiteralPath $judge -Destination $copy -Force
+  $ended = Invoke-Pilot $py "-P `"$copy`" facts" 'libs-facts' 300 $Scratch
+  if ($ended -ne 0) { Write-Host "the Python of the suite, asked its facts, ended with $ended" }
+  & python $judge judge $printed (Get-Console 'libs-facts' 'out') $script:root $script:keep
+  if ($LASTEXITCODE -ne 0) { Fault 'the script of the libraries, asked what it would do, is not judged good' }
+  $tree = Show-Tree 'after the script of the libraries'
+  if ($tree.missing.Count -or $tree.changed.Count -or $tree.extra.Count) { Fault 'asking the script of the libraries changed the installation folder' }
+}
+
 function Get-Network {
   # what this machine sees of a network, READ in its tables: the adapters that are up, and the addresses and the routes
   # that are not the loopback's own. Nothing is tried: no name is resolved, no connection is opened
@@ -788,6 +818,8 @@ if ($Step -eq 'start') {
       if (-not ($said -match '--page')) { Fault 'the help of the launcher does not name --page' }
       $tree = Show-Tree 'after the help'
       if ($tree.missing.Count -or $tree.changed.Count -or $tree.extra.Count) { Fault 'showing the help changed the installation folder' }
+      Say 'The script of the optional libraries, asked what it would do (--dry-run: nothing is installed)'
+      Test-LibsAsked
       Say 'The suite, started once as the pilot (no browser is opened)'
       $suite = Start-Pilot $lancer '--no-browser' 'launcher' $script:root
       & python (Join-Path $here 'trial_probe.py') windows

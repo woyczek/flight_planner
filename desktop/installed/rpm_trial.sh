@@ -10,6 +10,10 @@
 #     sh /trial/rpm_trial.sh remove    # as root, network still cut: « dnf remove », and what is left
 # and, for the trial of the upgrade (rpm or deb, between two starts, the process seeing NO network):
 #     sh <copy>/rpm_trial.sh witness   # as the pilot: one file of his own in what the suite keeps
+#     sh <copy>/rpm_trial.sh libs dry|real # as the pilot: the script of the suite that installs the optional libraries.
+#                                      # « dry »: asked what it would do (« --dry-run », nothing run, no network);
+#                                      # « real »: then run for good, yes to the PDF group only: pip asks PyPI
+#     sh <copy>/rpm_trial.sh start rpm|deb libs  # the start, and the launcher asked what it finds of those libraries
 #     sh <copy>/rpm_trial.sh upgrade rpm|deb <following package> <older package> <home of the pilot>
 #                                      # as root: the following number over the installed one with the tool of the
 #                                      # system, then the older package over it; the state must not change
@@ -313,9 +317,10 @@ trial_start() {
   sog-suite --no-browser > launcher.log 2>&1 &
   pid=$!
   code=0
-  python3 - "$form" << 'PY' || code=$?
+  python3 - "$form" "${2:-}" << 'PY' || code=$?
 import json, sys, time, urllib.request
 want = sys.argv[1]
+libs = sys.argv[2] == 'libs'
 deadline = time.time() + 60
 
 
@@ -359,6 +364,50 @@ while time.time() < deadline:
             print(f'  /__setup/status: {str(e)[:120]}')
             print('::error::the launcher of the installed suite did not say the form it runs in')
             sys.exit(1)
+        if libs:
+            # the question the page of the suite asks (the read-only verb « pdf/status »): what the RUNNING launcher
+            # finds of the optional libraries. Asked as the page does: answered in the request itself when it is
+            # short, else read by the number of the question, once a second, thirty times at most. JUDGED: the
+            # launcher must say the group « pdf » ready, in its own words (« ready: true »)
+            def groups(value, depth=0):
+                # the list « groups » of an answer: in the result of the question, itself in what is returned
+                if isinstance(value, dict) and depth < 5:
+                    if isinstance(value.get('groups'), list):
+                        return value['groups']
+                    for inner in value.values():
+                        found = groups(inner, depth + 1)
+                        if found is not None:
+                            return found
+                return None
+            try:
+                body = json.dumps({'set': 'pdf', 'verb': 'status', 'args': {}, 'answer': True}).encode()
+                request = urllib.request.Request(f'http://127.0.0.1:{port}/__setup/regen/job', data=body, headers={'X-SOG-Setup': '1', 'Content-Type': 'application/json'})
+                with urllib.request.urlopen(request, timeout=30) as r:
+                    answer = json.loads(r.read(262144))
+                number = answer.get('job') if isinstance(answer, dict) else None
+                found = groups(answer)
+                turns = 0
+                while found is None and isinstance(number, str) and number.isalnum() and turns < 30:
+                    turns += 1
+                    time.sleep(1)
+                    answer = ask(port, '__setup/regen/job?id=' + number[:40])
+                    found = groups(answer)
+                print(f"  pdf/status asked of the running launcher: keys {said(sorted(answer))}, read again {turns} time(s)")
+                ready = {}
+                for group in found or []:
+                    if isinstance(group, dict):
+                        ready[str(group.get('id'))[:20]] = group.get('ready')
+                        print(f"  the running launcher: group {said(group.get('id'))}, ready: {said(group.get('ready'))}")
+                if ready.get('pdf') is not True:
+                    print('::error::the running launcher does not say the PDF group of the optional libraries ready')
+                    sys.exit(1)
+                print('verdict: started again in an empty network, the launcher of the installed suite says the PDF group of the optional libraries ready (its verb pdf/status, « ready: true »)')
+            except SystemExit:
+                raise
+            except Exception as e:
+                print(f'  pdf/status asked of the running launcher: {str(e)[:120]}')
+                print('::error::the running launcher did not say what it finds of the optional libraries')
+                sys.exit(1)
         sys.exit(0)
     time.sleep(0.5)
 print('the launcher did not answer in 60 s')
@@ -403,6 +452,14 @@ PY
   fi
   # every path written is one of the two folders, inside one of them, or a folder that leads to one of them
   strays "$HOME/wrote.txt" "$keep" "$cache" > "$stray_list"
+  if [ "${2:-}" = libs ]; then
+    # after the libraries: the cache pip keeps for the account, written by pip in the step before, is told and
+    # counted, and is not a fault of this start
+    pips=$(grep -c "^$HOME/\.cache/pip\(/\|\$\)" "$stray_list" || true)
+    echo "$pips paths of the cache pip keeps for the account (~/.cache/pip), left by the installation of the libraries"
+    grep -v "^$HOME/\.cache/pip\(/\|\$\)" "$stray_list" > "$stray_list.kept" || true
+    mv "$stray_list.kept" "$stray_list"
+  fi
   out=$(wc -l < "$stray_list")
   tr -cd '[:print:]\n' < "$stray_list" | head -50 | cut -c1-200 | sed 's/^/  out of the folders of the state: /'
   rm -f "$stray_list"
@@ -548,6 +605,143 @@ upgraded() {
   return "$wrong"
 }
 
+# What the folder pip fills may hold, by the names pip writes there (lower case, « - »): the libraries of the PDF
+# group, which must all be there, and what they bring with them, which may. Any other name fails the trial
+LIBS_ASKED="pdfminer-six pdfplumber pillow pypdf pypdfium2"
+LIBS_BROUGHT="cffi charset-normalizer cryptography pycparser"
+
+# As the pilot: the script of the installed suite that installs the optional libraries ($1: dry or real)
+trial_libs() {
+  mode=$1
+  if [ "$(id -u)" = 0 ]; then
+    echo "::error::the script of the libraries is run by an ordinary account"
+    return 1
+  fi
+  cd "$HOME"
+  keep="${XDG_DATA_HOME:-$HOME/.local/share}/sog-suite"
+  cache="${XDG_CACHE_HOME:-$HOME/.cache}/sog-suite"
+  script=/opt/sog-suite/installer_bibliotheques.sh
+  # the notes of this trial: out of the home of the pilot, which the trial lists
+  notes=$(mktemp -d)
+  : > "$notes/before"
+  # nothing of the installed suite is newer than that file, or the script of the libraries wrote there ($1: when)
+  untouched() {
+    left=$(find /opt/sog-suite -newer "$notes/before" 2> /dev/null | head -50)
+    if [ -n "$left" ]; then
+      printf '%s\n' "$left" | tr -cd '[:print:]\n' | cut -c1-200 | sed 's/^/  written: /'
+      echo "::error::$1 wrote under /opt/sog-suite"
+      return 1
+    fi
+    echo "nothing written under /opt/sog-suite by $1"
+  }
+  say "The script of the suite, asked what it would do (« --dry-run »: it runs nothing)"
+  code=0
+  sh "$script" --dry-run --lang en > "$notes/libs-dry.txt" 2>&1 < /dev/null || code=$?
+  told "$notes/libs-dry.txt" "script"
+  echo "the script ended with $code"
+  if [ "$code" != 0 ]; then
+    echo "::error::the script of the libraries, asked what it would do, did not end well"
+    return 1
+  fi
+  # what it printed is read and judged by libs_asked.py, the same on every system: the Python it names, the facts
+  # that Python says of itself AS THE PILOT (the mark « managed by another tool », pip, its folder for the account),
+  # and where the command would put the libraries: never in the installed suite
+  asked=$(dirname "$0")/libs_asked.py
+  py=$(python3 "$asked" python "$notes/libs-dry.txt" | tr -cd '[:print:]' | cut -c1-400) || py=""
+  if [ -z "$py" ] || [ ! -x "$py" ]; then
+    echo "::error::the script of the libraries did not name the Python it takes"
+    return 1
+  fi
+  "$py" -P - facts < "$asked" > "$notes/libs-facts.txt" 2> /dev/null || true
+  if ! python3 "$asked" judge "$notes/libs-dry.txt" "$notes/libs-facts.txt" /opt/sog-suite "$keep" || ! untouched "the question"; then
+    rm -rf "$notes"
+    return 1
+  fi
+  managed=no
+  pip=ABSENT
+  if grep -qx 'marker: yes' "$notes/libs-facts.txt"; then managed=yes; fi
+  if grep -qx 'pip: present' "$notes/libs-facts.txt"; then pip=present; fi
+  target=$(python3 "$asked" target "$notes/libs-dry.txt" | tr -cd '[:print:]' | cut -c1-300) || target=""
+  if [ "$mode" != real ]; then
+    rm -rf "$notes"
+    return 0
+  fi
+
+  if [ "$managed" != yes ] || [ "$pip" != present ] || [ -z "$target" ]; then
+    echo "::error::the installation is only played with a Python managed by another tool that has pip: nothing is installed"
+    rm -rf "$notes"
+    return 1
+  fi
+  mine() { find "$HOME" -mindepth 1 | sort; }
+  mine > "$notes/libs-before.txt"
+  say "The script of the suite, for good: yes to the PDF group, no to what follows"
+  bad=0
+  code=0
+  printf 'y\nn\n' | sh "$script" --lang en > "$notes/libs-real.txt" 2>&1 || code=$?
+  tr -cd '[:print:]\n' < "$notes/libs-real.txt" | cut -c1-200 | head -200 | sed 's/^/  script: /'
+  echo "the script ended with $code"
+  if [ "$code" != 0 ]; then
+    echo "::error::the script of the libraries did not end well"
+    bad=1
+  fi
+  say "What it wrote in the home of the pilot: names only"
+  mine > "$notes/libs-after.txt"
+  comm -13 "$notes/libs-before.txt" "$notes/libs-after.txt" > "$notes/libs-new.txt"
+  inside=$(grep -c "^$target\(/\|\$\)" "$notes/libs-new.txt" || true)
+  strays "$notes/libs-new.txt" "$keep" "$cache" > "$notes/libs-out.txt"
+  # pip keeps a cache of its own in the home of the account: told, counted, and nothing of the suite
+  pips=$(grep -c "^$HOME/\.cache/pip\(/\|\$\)" "$notes/libs-out.txt" || true)
+  others=$(grep -vc "^$HOME/\.cache/pip\(/\|\$\)" "$notes/libs-out.txt" || true)
+  echo "$(wc -l < "$notes/libs-new.txt") new paths: $inside in the folder of the libraries, $pips in the cache pip keeps for the account (~/.cache/pip), $others out of the state of the account and of that cache"
+  grep -v "^$HOME/\.cache/pip\(/\|\$\)" "$notes/libs-out.txt" | tr -cd '[:print:]\n' | head -50 | cut -c1-200 | sed 's/^/  out of the state: /'
+  if [ "$inside" = 0 ] || [ "$others" != 0 ]; then
+    echo "::error::the libraries are not in the state of the account, or something was written out of it"
+    bad=1
+  fi
+  untouched "the installation" || bad=1
+  say "The libraries pip put there, by the names it writes"
+  found=$(ls "$target" 2> /dev/null | sed -n 's/^\(.*\)-[0-9][^-]*\.dist-info$/\1/p' | tr 'A-Z' 'a-z' | tr '_.' '--' | tr -cd 'a-z0-9\n-' | sort -u)
+  for name in $found; do
+    case " $LIBS_ASKED $LIBS_BROUGHT " in
+      *" $name "*) echo "  $name" ;;
+      *)
+        echo "  $name: NOT in the closed list"
+        echo "::error::pip put a library that is neither one of the PDF group nor one they are known to bring"
+        bad=1 ;;
+    esac
+  done
+  for name in $LIBS_ASKED; do
+    case " $(echo $found) " in
+      *" $name "*) ;;
+      *)
+        echo "::error::a library of the PDF group is not in the folder of the libraries: $name"
+        bad=1 ;;
+    esac
+  done
+  say "What the reader of the launcher finds (tools/pdf_guard.py, what its verb « pdf/status » returns)"
+  ready=0
+  (cd /opt/sog-suite && "$py" -B -c '
+import json, sys
+sys.path.insert(0, "tools")
+import pdf_guard
+state = pdf_guard.status()
+for package in state.get("packages", []):
+    print("  %s: %s" % (json.dumps(str(package.get("name"))[:40]), json.dumps(str(package.get("state"))[:20])))
+groups = {str(g.get("id")): g.get("ready") for g in state.get("groups", [])}
+print("  groups ready: " + json.dumps(groups)[:200])
+sys.exit(0 if groups.get("pdf") is True else 1)
+') || ready=$?
+  if [ "$ready" != 0 ]; then
+    echo "::error::the reader of the launcher does not find the PDF group ready"
+    bad=1
+  fi
+  rm -rf "$notes"
+  if [ "$bad" = 0 ]; then
+    echo "verdict: run for good by the pilot, the script of the libraries put $inside paths in the state of the account (the folder « --target » it had said), nothing out of it but the cache of pip ($pips paths); the libraries of the PDF group are there with nothing out of the closed list, and the reader of the launcher finds the PDF group ready"
+  fi
+  return "$bad"
+}
+
 # As root, the process seeing no network: the following package over the installed one, then the older one over it
 trial_upgrade() {
   form=$1
@@ -583,6 +777,11 @@ trial_upgrade() {
   # and never while a program of his still runs (the start stops the launcher it started: proved here, on the list of
   # the processes this one sees): nothing can then change a file between two readings
   owner=$(stat -c %u "$home")
+  if [ "$owner" = 0 ]; then
+    # asked first: with a home that is root's, the loop below would print every process of root
+    echo "::error::the home of the pilot is root's: his state is not read, nothing is upgraded"
+    return 1
+  fi
   running=0
   for process in /proc/[0-9]*; do
     if [ "$(stat -c %u "$process" 2> /dev/null || true)" = "$owner" ]; then
@@ -592,8 +791,8 @@ trial_upgrade() {
     fi
   done
   echo "processes of the account of the pilot still running: $running"
-  if [ "$owner" = 0 ] || [ "$running" != 0 ]; then
-    echo "::error::a program of the pilot still runs, or his home is root's: his state is not read, nothing is upgraded"
+  if [ "$running" != 0 ]; then
+    echo "::error::a program of the pilot still runs: his state is not read, nothing is upgraded"
     return 1
   fi
   if [ "$(cat "$home/.local/share/sog-suite/upgrade-witness.txt" 2> /dev/null || true)" != "$WITNESS" ]; then
@@ -674,15 +873,20 @@ case "${1:-}" in
   install) trial_install ;;
   start)
     case "${2:-}" in
-      rpm | deb) trial_start "$2" ;;
-      *) echo "usage: rpm_trial.sh start rpm|deb"; exit 2 ;;
+      rpm | deb) trial_start "$2" "${3:-}" ;;
+      *) echo "usage: rpm_trial.sh start rpm|deb [libs]"; exit 2 ;;
     esac ;;
   remove) trial_remove ;;
   witness) trial_witness ;;
+  libs)
+    case "${2:-}" in
+      dry | real) trial_libs "$2" ;;
+      *) echo "usage: rpm_trial.sh libs dry|real"; exit 2 ;;
+    esac ;;
   upgrade)
     case "${2:-}" in
       rpm | deb) if [ $# = 5 ]; then trial_upgrade "$2" "$3" "$4" "$5"; else echo "usage: rpm_trial.sh upgrade rpm|deb <following> <older> <home>"; exit 2; fi ;;
       *) echo "usage: rpm_trial.sh upgrade rpm|deb <following> <older> <home>"; exit 2 ;;
     esac ;;
-  *) echo "usage: rpm_trial.sh look | repos | install | start rpm|deb | remove | witness | upgrade rpm|deb <following> <older> <home>"; exit 2 ;;
+  *) echo "usage: rpm_trial.sh look | repos | install | start rpm|deb [libs] | remove | witness | libs dry|real | upgrade rpm|deb <following> <older> <home>"; exit 2 ;;
 esac
