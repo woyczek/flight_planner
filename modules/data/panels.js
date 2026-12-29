@@ -236,16 +236,25 @@ function blockingHtml(out) {
     n: current ? M.cycleName(S.airac, current) : ''
   }, items.join(', '))}</p>`;
 }
-/** Le motif d'un échec de source : « HTTP 404 » (code et statut), « le réseau ne répond pas »… */
+/** Le code d'échec d'une source (`failed[].error`, ce que le lanceur sait déjà) → la CAUSE du cadre (frame/lib/job_cause_words.js : les fragments « pas de réseau », « le site ne répond pas », « fichier illisible » y sont écrits UNE fois, ici lus). */
+const CAUSE_OF = {
+  network: 'unreachable',
+  offline: 'offline',
+  parse: 'unreadable'
+};
+/** Le fragment du cadre pour une cause (`JobCauseWords.reason`) ; « cause inconnue » tant que le fichier du cadre n'est pas chargé (jamais une copie ici). */
+const causeReason = cause => tt(window.JobCauseWords?.reason?.[cause] || TX.fetchError.unknown);
+/** Le motif d'un échec de source : « HTTP 404 » (code et statut), « le site ne répond pas »… */
 export function fetchWhy(code, status, f = null) {
   if (code === 'http' && status !== null) return tt(TX.fetchError.httpN, {
     s: status
   });
-  if (code === 'network' && f?.offline) return tt(TX.fetchError
-    .offline); // ALPHA 7 : le lanceur dit « pas de réseau » (un code), jamais le texte de l'exception
+  if (code === 'network' && f?.offline) return causeReason(
+    'offline'); // ALPHA 7 : le lanceur dit « pas de réseau » (un code), jamais le texte de l'exception
   if (code === 'network' && f?.host) return tt(TX.fetchError.hostDown, {
     h: f.host
   }); // … ou le site qui ne répond pas
+  if (CAUSE_OF[code]) return causeReason(CAUSE_OF[code]);
   const known = M.own(TX.fetchError, code);
   return code && !known ? itemWhy(code) : tt(known || TX.fetchError.unknown); // un code court d'un autre jeu : sa phrase, sinon tel quel
 }

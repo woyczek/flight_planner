@@ -2640,8 +2640,7 @@ export const TX = {
   },
   // le motif d’un échec de source (les codes du lanceur)
   fetchError: {
-    network: ['le réseau ne répond pas', 'the network does not answer', 'das Netzwerk antwortet nicht', 'la red no responde'],
-    offline: ['pas de réseau', 'no network', 'kein Netzwerk', 'sin red'],
+    // network, offline et parse (« pas de réseau », « le site ne répond pas », « fichier illisible ») : les fragments de cause du cadre, UNE copie (frame/lib/job_cause_words.js, JobCauseWords.reason), lus par fetchWhy (panels.js)
     hostDown: ['{h} ne répond pas', '{h} does not answer', '{h} antwortet nicht', '{h} no responde'],
     http: ['réponse HTTP', 'HTTP answer', 'HTTP-Antwort', 'respuesta HTTP'],
     httpN: ['HTTP {s}', 'HTTP {s}', 'HTTP {s}', 'HTTP {s}'],
@@ -2651,7 +2650,6 @@ export const TX = {
     ],
     srcWhy: ['{src} : {r}', '{src}: {r}', '{src}: {r}', '{src}: {r}'],
     failed: ['a échoué', 'failed', 'fehlgeschlagen', 'falló'],
-    parse: ['fichier illisible', 'unreadable file', 'Datei nicht lesbar', 'archivo ilegible'],
     personal: ['licence non déclarée', 'licence not declared', 'Lizenz nicht erklärt', 'licencia no declarada'],
     manual: ['source manuelle', 'manual source', 'manuelle Quelle', 'fuente manual'],
     unknown: ['cause inconnue', 'unknown cause', 'unbekannte Ursache', 'causa desconocida']

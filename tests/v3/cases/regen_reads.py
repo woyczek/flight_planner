@@ -6725,7 +6725,7 @@ const out = fetchOutcome({ state: 'done', result: { fetched: [], unchanged: [], 
   { zone: 'fr', source: 'enr51', error: 'network', host: 'www.sia.aviation-civile.gouv.fr', offline: true, message: 'M' },
   { zone: 'fr', source: 'x', error: 'network', host: 'a b' }] } }).failed.map(f => [f.source, f.offline ?? null, f.host ?? null, f.message ?? null]);
 const lang4 = k => Array.isArray(TX.fetchError[k]) && TX.fetchError[k].length === 4 && TX.fetchError[k].every(t => typeof t === 'string' && t.length > 2);
-console.log(JSON.stringify({ rows, out, hosts: [hostOf('a.b-c.org'), hostOf('a b'), hostOf('-x'), hostOf(5), hostOf('x'.repeat(300))], four: [lang4('offline'), lang4('hostDown')], h: TX.fetchError.hostDown.every(t => t.includes('{h}')) }));
+console.log(JSON.stringify({ rows, out, hosts: [hostOf('a.b-c.org'), hostOf('a b'), hostOf('-x'), hostOf(5), hostOf('x'.repeat(300))], four: [lang4('hostDown')], h: TX.fetchError.hostDown.every(t => t.includes('{h}')) }));
 """
     r = subprocess.run([node, '--input-type=module', '-e', script], cwd=str(ROOT), capture_output=True, text=True, timeout=60)
     out = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {'error': (r.stderr or '')[:400]}
@@ -6735,7 +6735,7 @@ console.log(JSON.stringify({ rows, out, hosts: [hostOf('a.b-c.org'), hostOf('a b
     c.eq(out['rows'], [['enr51', False, 'www.sia.aviation-civile.gouv.fr'], ['navcan', True, ''], ['bad', False, ''], ['ok', False, '']],
          'sourceRows carries `offline` and the `host` of a FAILED source only; a host that is not a plain host name is dropped', what='rows')
     c.eq(out['out'], [['enr51', True, 'www.sia.aviation-civile.gouv.fr', 'M'], ['x', None, None, None]], 'the outcome of a download keeps `offline` and a valid `host`, drops an invalid one', what='outcome')
-    c.eq((out['hosts'], out['four'], out['h']), (['a.b-c.org', '', '', '', ''], [True, True], True), 'hostOf reads a plain host name only; « pas de réseau » and « {h} ne répond pas » are written in the four languages', what='phrases')
+    c.eq((out['hosts'], out['four'], out['h']), (['a.b-c.org', '', '', '', ''], [True], True), 'hostOf reads a plain host name only; « {h} ne répond pas » is written in the four languages', what='phrases')
 
 
 @case('K2449', 'ALPHA 7 (the ergonomist, 23 Dec 2026): a text of Données with a placeholder « {op} », « {failed} »… is never drawn without its values (« Une opération est en cours : {op}. » under « Réessayer »), and the end of a build that failed with nothing to name says « Base non construite. », never « … : 0 en échec () »: a static sweep of every `tt(TX.<path>)` of the module, and the bare sentences in the four languages',

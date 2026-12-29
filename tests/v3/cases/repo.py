@@ -10399,3 +10399,46 @@ def k3225(c):
     c.eq(JC.CAUSES, ('internal', 'unreadable', 'refused', 'unreachable', 'offline', 'input'), 'the order of priority', what='order')
     c.eq((JC.known('https://example.org/x?t=1'), JC.known('refused'), JC.known(5), JC.known('')), ('', 'refused', '', ''), 'what a file of the journal says is never trusted: only a word of the list is kept', what='known')
 
+@case('K3226', 'Données: the reasons « no network », « the site does not answer », « unreadable file » of a failed source are read from the frame (frame/lib/job_cause_words.js, JobCauseWords.reason): one copy, written out here in the four languages; no copy left in texts.js; without the frame file the line says « unknown cause »',
+      'K', tags=('data',), static=True,
+      rule='The ergonomist, 29 Dec 2026 (decision C): the fragment is the source, the sentence is composed; Données reads the fragments of cause and keeps its own variants (the named host, the number of a refusal, the sentence of the launcher); `unreachable` is « le site ne répond pas », no longer « le réseau ne répond pas » (which was taken for offline). Red before: the three rows were in texts.js and « le réseau ne répond pas » was said')
+def k3226(c):
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: the module was not read')
+        return
+    if not (c.root / 'frame' / 'lib' / 'job_cause_words.js').exists():
+        c.ok(False, 'frame/lib/job_cause_words.js', 'the file of the frame is there (it comes with the commit of Frame, below this one in the train)')
+        return
+    root = (c.root).as_uri()
+    script = """
+globalThis.window = globalThis;
+await import('%s/frame/lib/job_cause_words.js');
+const { setState } = await import('%s/modules/data/state.js');
+const { TX } = await import('%s/modules/data/texts.js');
+const P = await import('%s/modules/data/panels.js');
+const out = {};
+for (const [i, l] of ['fr', 'en', 'de', 'es'].entries()) {
+  setState({ ctx: { t: row => Array.isArray(row) ? row[i] : row, lang: () => l } });
+  out[l] = [P.fetchWhy('network', null, {}), P.fetchWhy('network', null, { offline: true }), P.fetchWhy('parse', null, {}), P.fetchWhy('offline', null, {})];
+}
+const words = globalThis.JobCauseWords;
+delete globalThis.JobCauseWords;
+setState({ ctx: { t: row => Array.isArray(row) ? row[0] : row, lang: () => 'fr' } });
+out.none = [P.fetchWhy('network', null, {}), P.fetchWhy('parse', null, {})];
+out.rows = ['network', 'offline', 'parse', 'hostDown'].map(k => Array.isArray(TX.fetchError[k]));
+out.same = words.reason.unreachable.length;
+console.log(JSON.stringify(out));
+""" % (root, root, root, root)
+    r = subprocess.run([node, '--input-type=module', '-e', script], cwd=str(c.root), capture_output=True, text=True, encoding='utf-8', timeout=60)
+    out = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {'error': (r.stderr or '')[:400]}
+    c.ok('error' not in out, out.get('error'), 'the model of Données and the words of the frame are read by Node')
+    if 'error' in out:
+        return
+    c.eq(out['fr'], ['le site ne répond pas', 'pas de réseau', 'fichier illisible', 'pas de réseau'], 'fr: no answer (no longer « le réseau ne répond pas »), no network, unreadable file', what='fr')
+    c.eq(out['en'], ['the site does not answer', 'no network', 'unreadable file', 'no network'], 'en', what='en')
+    c.eq(out['de'], ['die Website antwortet nicht', 'kein Netzwerk', 'Datei nicht lesbar', 'kein Netzwerk'], 'de', what='de')
+    c.eq(out['es'], ['el sitio no responde', 'sin red', 'archivo ilegible', 'sin red'], 'es', what='es')
+    c.eq(out['none'], ['cause inconnue', 'cause inconnue'], 'without the file of the frame: « cause inconnue », never a copy of the words in Données', what='no frame file')
+    c.eq(out['rows'], [False, False, False, True], 'texts.js keeps no row for network, offline, parse; the variant with the named host stays', what='no copy')
+

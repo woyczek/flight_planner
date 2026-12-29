@@ -677,6 +677,10 @@ def _trow(key, lang, after=None, row=0):
 
 
 LANGS4 = ['fr', 'en', 'de', 'es']
+# the fragments of cause, WRITTEN OUT (they live once, in frame/lib/job_cause_words.js `JobCauseWords.reason`, which Données reads): « {src} : <fragment> »
+CAUSE_FRAGMENT = {'unreachable': ['le site ne répond pas', 'the site does not answer', 'die Website antwortet nicht', 'el sitio no responde'],
+                  'offline': ['pas de réseau', 'no network', 'kein Netzwerk', 'sin red'],
+                  'unreadable': ['fichier illisible', 'unreadable file', 'Datei nicht lesbar', 'archivo ilegible']}
 
 
 def _one(lang, n):
@@ -10356,7 +10360,7 @@ def l143(c):
     c.eq(head, norm(CWB('failedBare')), 'the title stops at « Le téléchargement de cette source a échoué »: the sentence of the launcher (below) says the reason, « fichier illisible » is not written above it', what='title')
     FE = lambda k: _trow(k, lang, after='  fetchError: {')
     op = norm(c.text('[data-sheet=is] [data-thread-step=download]'))
-    c.ok('Avians' in op and norm(FE('failed')) in op and norm(FE('parse')) not in op, op, 'the line « Dernière opération » says « … : a échoué » (the reason is in the card below), never « fichier illisible » when the launcher gave its sentence')
+    c.ok('Avians' in op and norm(FE('failed')) in op and norm(CAUSE_FRAGMENT['unreadable'][LANGS4.index(lang)]) not in op, op, 'the line « Dernière opération » says « … : a échoué » (the reason is in the card below), never « fichier illisible » when the launcher gave its sentence')
     detail = norm(c.text(f'{card} [data-failed-detail]'))
     pre, post = CW('pagesRead').split('{n}')[1].split('{m}')[0], CW('pagesRead').split('{m}')[1]
     c.ok('29' in detail and '31' in detail and norm(pre) in detail, detail, 'the pages read are said: « 29 pages lues sur 31 »')
@@ -10632,7 +10636,7 @@ def l150(c):
     head = norm(c.text('[data-sheet=is] [data-sheet-source=avians] [data-source-failed] .f-warn'))
     c.ok(norm(CWB('failedLine').split('{r}')[0]) in head and len(head) > len(norm(CWB('failedBare'))) + 2, head, 'without a sentence of the launcher the title keeps the reason of the code (« fichier illisible »)')
     op = norm(c.text('[data-sheet=is] [data-thread-step=download]'))
-    c.ok(norm(_trow('parse', lang, after='  fetchError: {')) in op, op, 'and so does the line « Dernière opération »')
+    c.ok(norm(CAUSE_FRAGMENT['unreadable'][LANGS4.index(lang)]) in op, op, 'and so does the line « Dernière opération »')
     c.check_errors()
 
 
