@@ -290,7 +290,8 @@ Read by the launcher, not through a page (list computed from its closed tables o
 - `files.pythonhosted.org`: optional Python libraries; at your request.
 - `learningzone.eurocontrol.int`: aircraft types; at your request.
 - `nfdc.faa.gov`: aeronautical base of a country; at your request.
-- `nms.aim.faa.gov`: NAT tracks of the day (North Atlantic, FAA); when the Map or Fuel opens.
+- `nms.aim.faa.gov`: NAT tracks of the day (North Atlantic, FAA); when the Map opens.
+- `nms.aim.faa.gov`: NAT tracks of the day (North Atlantic, FAA); when a flight needs it.
 - `nomads.ncep.noaa.gov`: world weather (global forecast); automatically, at most once every 6 h.
 - `overpass-api.de`: ground layer of a field: taxiways, stands, holding points (OpenStreetMap); when a flight needs it, at most once per AIRAC cycle for each field; after a failure, no new attempt before 10 min; before 1 h after 3 failures; before 6 h after 6 failures.
 - `pypi.org`: optional Python libraries; at your request.

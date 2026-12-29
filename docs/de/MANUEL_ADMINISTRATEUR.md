@@ -295,7 +295,8 @@ Vom Starter gelesen, nicht über eine Seite (aus seinen geschlossenen Tabellen v
 - `files.pythonhosted.org`: optionale Python-Bibliotheken; auf Ihre Anfrage.
 - `learningzone.eurocontrol.int`: Luftfahrzeugtypen; auf Ihre Anfrage.
 - `nfdc.faa.gov`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
-- `nms.aim.faa.gov`: NAT-Routen des Tages (Nordatlantik, FAA); beim Öffnen von Karte oder Kraftstoff.
+- `nms.aim.faa.gov`: NAT-Routen des Tages (Nordatlantik, FAA); beim Öffnen von Karte.
+- `nms.aim.faa.gov`: NAT-Routen des Tages (Nordatlantik, FAA); wenn ein Flug es braucht.
 - `nomads.ncep.noaa.gov`: Weltwetter (globale Vorhersage); automatisch, höchstens alle 6 h einmal.
 - `overpass-api.de`: Bodenebene eines Platzes: Rollwege, Positionen, Haltepunkte (OpenStreetMap); wenn ein Flug es braucht, höchstens einmal pro AIRAC-Zyklus für jeden Platz; nach einem Fehlschlag kein neuer Versuch vor 10 min; vor 1 h nach 3 Fehlschlägen; vor 6 h nach 6 Fehlschlägen.
 - `pypi.org`: optionale Python-Bibliotheken; auf Ihre Anfrage.

@@ -10578,11 +10578,11 @@ def k2832(c):
              'no free sentence: `what` and `bound` are short codes, `when` is one of the four words of the list', what='codes')
         c.ok(all(r.get('what') in _LAUNCHER_WHAT for r in rows) and all(r.get('bound') in _LAUNCHER_BOUNDS for r in rows), sorted({str(r.get('what')) for r in rows} | {str(r.get('bound')) for r in rows}),
              'every `what` and every `bound` is in its closed list', what='closed lists')
-        c.eq([r['host'] for r in rows if r['when'] in ('auto', 'need') and r['bound'] is None], [], 'a read that starts without a gesture (`auto`) or by a need (`need`) always says its bound', what='auto and need have a bound')
+        c.eq([r['host'] for r in rows if r['when'] in ('auto', 'need') and r['bound'] is None and (r['what'], r['when']) != ('nat', 'need')], [], 'a read that starts without a gesture (`auto`) or by a need (`need`) always says its bound, the NAT of a flight excepted: its bound (one reading an hour, the age rule) is kept by the page, in aerodb.js, not by the launcher: K2943 reads the constant', what='auto and need have a bound')
         screens = importlib.import_module('jobs_view').SCREEN
         c.eq([r['host'] for r in rows if (r['when'] == 'page-open') != (isinstance(r['page'], list) and bool(r['page'])) or (r['page'] is not None and not (isinstance(r['page'], list) and set(r['page']) <= set(screens)))], [], '`page` is None, except on a `page-open` row where it is the list, never empty, of the screens (codes of jobs_view.SCREEN) that open the read', what='page')
         c.eq([r['host'] for r in rows if r['when'] == 'gesture' and r['bound'] is not None], [], 'a read at a gesture has no bound (None)', what='gesture no bound')
-        c.eq(len({(r['host'], r['what']) for r in rows}), len(rows), 'one row per host and reason', what='unique')
+        c.eq(len({(r['host'], r['what'], r['when']) for r in rows}), len(rows), 'one row per host, reason and class (the nat says two: a screen and a flight)', what='unique')
         by = {(r['host'], r['what']): r for r in rows}
         for what, hosts in tables.items():
             if what == 'eaip':
@@ -10597,8 +10597,8 @@ def k2832(c):
         c.ok(('route', 'rad-take') in P.AUTO_OK and list(N.RAD_HOST) == ['www.nm.eurocontrol.int'], 'AUTO_OK', 'and the code agrees: route/rad-take is in AUTO_OK')
         nm = by.get(('nomads.ncep.noaa.gov', 'weather'), {})
         c.eq((nm.get('when'), nm.get('bound'), W.RUN), ('auto', 'every-6h', 21600), 'the world weather (NOAA) is read by the launcher by itself, one run every six hours (weather_keep.RUN)', what='weather')
-        nat = by.get(('nms.aim.faa.gov', 'nat'), {})
-        c.eq((nat.get('when'), nat.get('bound'), nat.get('page')), ('page-open', None, ['maps', 'fuel']), 'the NAT tracks (the zone `nat`, said `nat`, not a country) are taken without a gesture when the Map or Fuel opens (AUTO_NAT, class `page-open`, the screens of PAGE_OF); the launcher keeps no limit of its own on it (its publication rhythm is not one): no bound', what='nat')
+        nat = {r['when']: (r['bound'], r['page']) for r in rows if (r['host'], r['what']) == ('nms.aim.faa.gov', 'nat')}
+        c.eq(nat, {'page-open': (None, ['maps']), 'need': (None, None)}, 'the NAT tracks (the zone `nat`, said `nat`, not a country) have TWO rows: taken without a gesture when the Map opens (AUTO_NAT, class `page-open`, the screens of PAGE_OF) and taken when a flight that crosses the Atlantic needs them (class `need`, NEED_CALLERS); the launcher keeps no limit of its own on either (the age rule is the page\'s): no bound', what='nat')
         c.eq(sorted(r['host'] for r in rows if r['what'] == 'base' and r['when'] != 'gesture'), [], 'no country is read without a gesture: every row of the base is `gesture`', what='no country by itself')
         sia = {r['what']: (r['when'], r['bound']) for r in rows if r['host'] == 'www.sia.aviation-civile.gouv.fr'}
         c.eq(sia, {'base': ('gesture', None), 'procedures': ('need', 'per-cycle'), 'charts': ('gesture', None)}, 'the SIA host: the base at a gesture, the procedures of a field when a need asks (proc/eaip-fetch: a field, once per cycle), the charts at the click on the title of a chart (case K2943)', what='sia')
@@ -10699,8 +10699,8 @@ def k2833(c):
             or 'Hosts the page may contact' in p.read_text(encoding='utf-8')]
     c.eq(left, [], 'no manual or tutorial of docs/ says « Hôtes que la page peut contacter » (nor its translations) any more', what='old name')
     # the four ways to say what starts a read, in the four languages, in the block of every manual of the administrator; the first two words of the first version are gone from the section
-    shown = {'fr': ('sans geste', 'quand un vol en a besoin', 'à l’ouverture de la Carte ou de Carburant', 'à votre demande'), 'en': ('automatically', 'when a flight needs it', 'when the Map or Fuel opens', 'at your request'),
-             'de': ('automatisch', 'wenn ein Flug es braucht', 'beim Öffnen von Karte oder Kraftstoff', 'auf Ihre Anfrage'), 'es': ('automáticamente', 'cuando un vuelo lo necesita', 'al abrir el Mapa o Combustible', 'a petición suya')}
+    shown = {'fr': ('sans geste', 'quand un vol en a besoin', 'à l’ouverture de la Carte', 'à votre demande'), 'en': ('automatically', 'when a flight needs it', 'when the Map opens', 'at your request'),
+             'de': ('automatisch', 'wenn ein Flug es braucht', 'beim Öffnen von Karte', 'auf Ihre Anfrage'), 'es': ('automáticamente', 'cuando un vuelo lo necesita', 'al abrir el Mapa', 'a petición suya')}
     old = {'fr': ('de lui-même', 'quand vous le demandez'), 'en': ('by itself', 'when you ask'), 'de': ('von selbst', 'auf Ihre Anforderung'), 'es': ('por sí mismo', 'cuando usted lo pide')}
     for lang, rel in manuals.items():
         text = (c.root / rel).read_text(encoding='utf-8').replace('\r\n', '\n')
@@ -10827,8 +10827,11 @@ def k2941(c):
     got = _k2941_scan(files)
     found, unmapped = _k2941_screens(got['natCallers'], screens)
     c.eq(got['natSenders'], ['frame/aerodb/aerodb.js'], 'the only page file that sends `base/update` for the zone nat with `auto: true` is the one of AeroDB (natEnsure)', what='nat sender')
-    c.eq((found, unmapped), (sorted(LS.PAGE_OF[('base', 'update')]), []), 'the screens that call natEnsure are exactly the ones of PAGE_OF (fuel, maps), and every caller is a module of a screen of jobs_view.SCREEN', what='nat callers = PAGE_OF')
-    c.eq(sorted(got['natCallers']), ['modules/fuel/module.js', 'modules/maps/data.js'], 'the callers are the Fuel module (at its opening and when it comes back to the foreground; the button « Read the NAT tracks » forces) and the data of the Map (once per mounting)', what='nat files')
+    fuel = files['modules/fuel/module.js']      # Fuel no longer reads the nat when it opens (the ergonomist, 29 Dec 2026): its only call is the button « Read the NAT tracks » (natRead, which the click handler and its own retry call)
+    calls = [ln for ln in fuel.split('\n') if 'natRead(' in ln and not ln.lstrip().startswith(('//', '/*', '*')) and 'async function natRead' not in ln]
+    c.ok(calls and all('data-do="natre' in ln or 'RF.waitFree(' in ln for ln in calls), calls, 'every call of natRead in Fuel is the handler of a click (`natread`, `natreread`) or the wait of that same gesture: Fuel starts nothing when it opens, the call is a gesture', what='fuel gesture')
+    c.eq(([x for x in found if x != 'fuel'], unmapped), (sorted(LS.PAGE_OF[('base', 'update')]), sorted(LS.NEED_CALLERS)), 'the screens that call natEnsure when they open are exactly the ones of PAGE_OF (maps), and the only caller that is no screen is the one that LS.NEED_CALLERS names (the need of a flight, frame/aerodb/base_absent.js)', what='nat callers = PAGE_OF')
+    c.eq(sorted(got['natCallers']), ['frame/aerodb/base_absent.js', 'modules/fuel/module.js', 'modules/maps/data.js'], 'the callers are the base of the frame (the need of a flight), the Fuel module (the button « Read the NAT tracks », a gesture) and the data of the Map (once per mounting)', what='nat files')
     c.eq(got['autoBad'], [], 'every automatic import of the ATC sessions (`autoImport`) names IVAO: none starts the VATSIM bookings by itself', what='autoImport IVAO')
     c.eq(sorted(got['netCalls']), ['apps/cpco/odv_planning.js'], 'the one page that calls importNetwork with a network that it does not write is the planning of the orders, in the handler of the buttons', what='importNetwork callers')
     ctx = got['netCalls'].get('apps/cpco/odv_planning.js', '')

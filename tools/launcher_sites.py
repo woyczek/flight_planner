@@ -11,7 +11,7 @@ sentence (the words are the screen's, in four languages; the help says them from
     EUROCONTROL), sectors (the boundaries of the controllers of VATSIM), ground (the ground layer of a field: taxiways, stands, holding points);
   · `when` (WHEN), what STARTS the read, taken from the code and never from a column filled by hand:
       - `auto`: the launcher starts it by itself, with no need and no page (the keeper of the world weather, `weather_keep`, unless it is stopped); it always has a bound;
-      - `need`: it starts because a need asks for it, never by itself: a flight (the RAD), a field (its procedures, then its ground layer); the key of `regen_policy.AUTO_OK` is classed `need` in AUTO_KIND;
+      - `need`: it starts because a need asks for it, never by itself: a flight (the RAD, the tracks of the North Atlantic of a route that crosses 30° W: the zone `nat` has TWO rows, this one and the `page-open` one), a field (its procedures, then its ground layer); the key of `regen_policy.AUTO_OK` is classed `need` in AUTO_KIND;
       - `page-open`: it starts when a screen opens, the screens being NAMED by the row (`page`): the zone `nat` of `base/update` (AUTO_KIND), opened by the screens of PAGE_OF;
       - `gesture`: only when the pilot asks (a button, a click on a chart, an import, a library to install): every other row, the ATC bookings (the button « Fetch VATSIM » of the planning of the orders) and the charts
         (the click on the title of a chart of « Cartes de vol ») included: the code of the pages says so (case K2943);
@@ -20,7 +20,7 @@ sentence (the words are the screen's, in four languages; the help says them from
     asked again, `ground._held`; after a FAILURE a field is not asked again by itself before a wait that grows with its failures in a row, the steps `ground.RETRY_STEPS`, said in `steps`);
   · `steps`: None, except for `per-terrain-retry`: the list `[[failures, seconds], …]` of `regen.ground.RETRY_STEPS`, read from the code NOW (`const`) and never copied: the words of the bound are made from it;
   · `page`: the screens that open the read, a LIST of codes of `jobs_view.SCREEN`, on a `page-open` row (never empty) and None on every other; the list is PAGE_OF, derived from the code of the pages: the callers of the
-    refresh of the zone nat (`AeroDB.natEnsure`, the one sender of `base/update` with `auto: true`) are the modules `maps` and `fuel`; a case (K2943) reads the text of the pages and fails on a caller that the table
+    refresh of the zone nat (`AeroDB.natEnsure`, the one sender of `base/update` with `auto: true`) that run when a screen opens are the module `maps` (the button « Read the NAT tracks » of `fuel` is a gesture; the need of a flight is NEED_CALLERS); a case (K2943) reads the text of the pages and fails on a caller that the table
     does not name, or on a screen that the table names and that no longer calls.
 Every key of `regen_policy.AUTO_OK` is CLASSED in AUTO_KIND (a case fails on a key that is added without its class); a key that is not classed is said `auto` (the most open word) until it is.
 Standard library only; nothing here touches the network."""
@@ -41,8 +41,10 @@ BOUNDS = ('every-6h', 'per-cycle', 'per-terrain-retry')
 AUTO_KIND = {('ground', 'fetch'): 'need', regen_auto.KEY: 'need', regen_auto.RAD_KEY: 'need', ('base', 'update'): 'page-open', ('base', 'charts-build'): None, ('vfr', 'build'): None}      # regen_auto.KEY: proc/eaip-fetch
 # the screens that open a `page-open` read, by key of AUTO_OK: the modules whose code calls the refresh (frame/aerodb/aerodb.js `natEnsure`, called without `force` by modules/maps/data.js and, at its opening and when it
 # comes back to the foreground, by modules/fuel/module.js); the order is the one of the sentence of the help (« la Carte ou Carburant »)
-PAGE_OF = {('base', 'update'): ('maps', 'fuel')}
-RANK = {k: i for i, k in enumerate(WHEN)}      # the most open word wins when a host is read in two ways for the same reason
+PAGE_OF = {('base', 'update'): ('maps',)}
+# the files of the FRAME that ask the refresh of the zone nat because a FLIGHT needs it (frame/aerodb/base_absent.js: a line `{ layer: 'nat' }` of the needs of a route that crosses 30° W; `natEnsure({ why: 'flight-plan' })`): the second reason that the row of the nat says, `need` (case K2943 reads the pages and fails on a caller that is not named here, or on a name that no longer calls)
+NEED_CALLERS = ('frame/aerodb/base_absent.js',)
+RANK = {k: i for i, k in enumerate(WHEN)}      # the most open word wins when a host is read in two ways for the same reason (except when `add` says `alone`: the nat, read by a screen AND by a flight, says both)
 
 
 def const(module, name):
@@ -67,16 +69,19 @@ def rows(env=None):
         """What starts the read of the verb `key`: its class when it is in AUTO_OK, `gesture` when the verb cannot start by itself."""
         return AUTO_KIND.get(key, 'auto') if key in policy.AUTO_OK else 'gesture'
 
-    def add(hosts, what, when='gesture', bound=None, page=None, steps=None):
+    def add(hosts, what, when='gesture', bound=None, page=None, steps=None, alone=False):
         for host in hosts:
-            row = out.get((host, what))
+            key = (host, what, when if alone else '')      # `alone`: one row per class (a reason read in two ways that the pilot must see both)
+            row = out.get(key)
             if row is None or RANK[when] < RANK[row['when']]:
-                out[host, what] = {'host': host, 'what': what, 'when': when, 'bound': bound if when != 'gesture' else None, 'page': list(page) if when == 'page-open' else None,
+                out[key] = {'host': host, 'what': what, 'when': when, 'bound': bound if when != 'gesture' else None, 'page': list(page) if when == 'page-open' else None,
                                   'steps': [list(s) for s in steps] if bound == 'per-terrain-retry' and when != 'gesture' else None}
     zone = {s for z in policy.AUTO_NAT['zones'] for s in base_sources.OWN.get(z, ())}      # the sources of the zone that the page takes by itself
     based = set()
     for source, hosts in net_hosts.BASE_SOURCES.items():
         add(hosts, 'nat' if source == 'nat' else 'base', kind(('base', 'update')) if source in zone else 'gesture', None, PAGE_OF.get(('base', 'update'), ()))
+        if source == 'nat' and NEED_CALLERS:
+            add(hosts, 'nat', 'need', None, (), None, True)      # the same zone, asked by a flight (`NEED_CALLERS`)
         based.update(hosts)
     add([h for h in net_hosts.publishers() if h not in based], 'eaip')      # a publisher that is also a source of the base is said once, as `base`
     add(proc_sia.SIA_HOSTS, 'procedures', kind(regen_auto.KEY), 'per-cycle')

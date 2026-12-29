@@ -311,7 +311,8 @@ Lus par le lanceur, sans passer par une page (liste calculée à partir de ses t
 - `files.pythonhosted.org` : bibliothèques Python facultatives ; à votre demande.
 - `learningzone.eurocontrol.int` : types d’aéronefs ; à votre demande.
 - `nfdc.faa.gov` : base aéronautique d’un pays ; à votre demande.
-- `nms.aim.faa.gov` : routes NAT du jour (Atlantique Nord, FAA) ; à l’ouverture de la Carte ou de Carburant.
+- `nms.aim.faa.gov` : routes NAT du jour (Atlantique Nord, FAA) ; à l’ouverture de la Carte.
+- `nms.aim.faa.gov` : routes NAT du jour (Atlantique Nord, FAA) ; quand un vol en a besoin.
 - `nomads.ncep.noaa.gov` : météo du monde (prévision mondiale) ; sans geste, au plus une fois toutes les 6 h.
 - `overpass-api.de` : sol d’un terrain : pistes de circulation, postes, points d’attente (OpenStreetMap) ; quand un vol en a besoin, au plus une fois par cycle AIRAC pour chaque terrain ; après un échec, pas de nouvel essai avant 10 min ; avant 1 h après 3 échecs ; avant 6 h après 6 échecs.
 - `pypi.org` : bibliothèques Python facultatives ; à votre demande.
