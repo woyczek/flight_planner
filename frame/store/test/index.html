@@ -2252,6 +2252,47 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
         check('rewrite: three refusals at most, then it says so ({ ok: false, stale: true }) and writes nothing by force', none?.ok ===
           false && none.stale === true && tries === 3 && JSON
           .stringify(await kept()) === before, [none, tries]);
+        // disque plein (D320 : le navigateur refuse chaque écriture de la file) : l'exception de put sort telle quelle jusqu'à l'appelant — QuotaExceededError, dont dépend le
+        // texte dit au pilote —, sans erreur de page ni AbortError ; la transaction est abandonnée, le fichier reste, l'écriture conditionnelle suivante passe
+        const putWas = IDBObjectStore.prototype.put,
+          pageErrors = [],
+          onErr = e => pageErrors.push(e.message);
+        window.addEventListener('error', onErr);
+        IDBObjectStore.prototype.put = function(...a) {
+          if (this.name === 'pending') throw new DOMException('quota exceeded', 'QuotaExceededError');
+          return putWas.apply(this, a);
+        };
+        const cur1 = await kept(),
+          was = JSON.stringify(cur1);
+        let thrown = null;
+        try {
+          await v.put(p, {
+            ...cur1,
+            mission: 'FULL',
+            updated_at: '2026-12-29T21:48:00.000Z'
+          }, {
+            expect: stamp(cur1)
+          });
+        } catch (e) {
+          thrown = e;
+        }
+        IDBObjectStore.prototype.put = putWas;
+        await new Promise(r => setTimeout(r, 60));
+        window.removeEventListener('error', onErr);
+        check(
+          'a full storage: put with expect rejects with the error of the browser itself (QuotaExceededError), no page error, the record is the one it was',
+          thrown?.name ===
+          'QuotaExceededError' && !pageErrors.length && JSON.stringify(await kept()) === was, [thrown?.name, pageErrors, JSON.stringify(
+            await kept()) === was]);
+        const again = await v.put(p, {
+          ...cur1,
+          mission: 'AFTER',
+          updated_at: '2026-12-29T21:49:00.000Z'
+        }, {
+          expect: stamp(cur1)
+        });
+        check('the storage lifted, the next conditional write goes through (the aborted transaction left nothing behind)', again
+          ?.stale === false && (await kept()).mission === 'AFTER', again);
       }
   };
   async function runAll() {
