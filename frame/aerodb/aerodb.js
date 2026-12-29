@@ -2877,7 +2877,10 @@
           why: 'bad-flights'
         })),
         /** L'EXÉCUTEUR de ce dont un vol a besoin (base_absent.js `take`, après la décision de `need`) : les codes du vol dans l'ordre, UN travail d'office à la fois → { started, waiting, skipped: [{ icao, why }] }, jamais d'exception. */
-        take: (icaos, opts) => homeOf('take', icaos, opts).then(r => r || {
+        // `{ gesture: true }` : un geste du pilote ne vaut que pendant l'activation transitoire du navigateur (un clic, une touche), lue ICI, à l'entrée (Sécurisation, C1) ; sans elle l'appel est d'office
+        take: (icaos, opts) => homeOf('take', icaos, {
+          gesture: opts?.gesture === true && window.navigator?.userActivation?.isActive === true
+        }).then(r => r || {
           started: [],
           waiting: [],
           skipped: []

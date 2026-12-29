@@ -958,6 +958,8 @@
         list = Array.isArray(needs) ? needs : [],
         // LE GESTE du pilote (« Réessayer », 29 déc. 2026 : un geste n'est jamais refusé) : `{ gesture: true }` ne consulte pas la mémoire de la session (`tried`) et n'envoie pas `auto` (il passe la garde d'office du lanceur) ;
         // le reste est `take` : mêmes tranches, UN travail à la fois, `busy` quand un travail tourne ; ce que le geste relance est retenu (le vol suivant ne le redemande pas)
+        // Sécurisation (29 déc. 2026, C1) : le lanceur ne sait pas si c'est un clic, c'est la page qui l'affirme : `gesture: true` n'est honoré que pendant l'activation transitoire du navigateur ; elle est lue par aerodb.js à
+        // l'ENTRÉE de l'appel (avant le chargement de ce fichier : la fenêtre n'est que de quelques secondes), `opts.gesture` n'est vrai que si elle l'était ; sinon l'appel est d'office (`auto: true`, `tried`, les gardes du lanceur)
         auto = opts?.gesture !== true,
         // le pays ENTIER d'un code de terrain (le terrain habituel : une ligne de `need` au rôle `home` { zone, role, icao } ; l'ancien transport : un code seul)
         codes = [...new Set(list.map(x => typeof x === 'string' ? x : x?.role === 'home' ? x.icao : '').filter(x => typeof x ===
