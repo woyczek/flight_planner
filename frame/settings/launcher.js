@@ -779,10 +779,12 @@
       id: 'relay',
       hosts: list(v.relay).filter(h => !seen.has(h))
     });
-    out.push({
+    // « Lu par le lanceur » : seulement quand le lanceur donne la liste et qu'une ligne s'en lit (un lanceur plus ancien n'a pas la clé ; un groupe à zéro n'apprendrait rien)
+    const read = (Array.isArray(v.launcher) ? v.launcher : []).map(window.SogSettingsKit.sites.row).filter(Boolean);
+    if (read.length) out.push({
       id: 'launcher',
       hosts: [],
-      rows: (Array.isArray(v.launcher) ? v.launcher : []).map(window.SogSettingsKit.sites.row).filter(Boolean)
+      rows: read
     });
     return out;
   }
