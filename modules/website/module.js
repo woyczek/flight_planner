@@ -374,7 +374,7 @@ function airlineCard() {
     // à confirmer : un ÉTAT, pas une saisie fautive (l'ergonome) — le champ est décrit par la phrase dessous (aria-describedby), jamais marqué aria-invalid ; la phrase à l'encre
     // ordinaire (celle du formulaire, pas le gris des aides) ; le libellé du bouton dit l'effet du clic. Il ne change qu'au dessin (une réponse du lanceur, un geste), jamais à la frappe
     ask = !why && S.confirm?.confirmed === false,
-    need = !why ? '' : `<p class="f-muted" data-site-need="${why.why}">${why.href ? `<a href="${esc(why.href)}">${esc(why.text)}</a>` : esc(why.text)}</p>`,
+    need = !why ? '' : `<p class="f-muted" data-site-need="${esc(why.why)}">${why.href ? `<a href="${esc(why.href)}">${esc(why.text)}</a>` : esc(why.text)}</p>`,
     confirm = ask ? `<p id="website-site-confirm" data-site-confirm>${esc(tt(TX.toConfirm, { site: S.confirm.name }))}</p>` : '';
   return `<div class="f-card"><h2>${esc(tt(TX.airline))}</h2><div class="f-grid" style="--f-min:220px">
       ${fld('name', tt(TX.name), a.name)}<div>${fld('site', tt(TX.site), a.site, 'https://…', ` maxlength="2048"${why ? ' disabled' : ''}${ask ? ' aria-describedby="website-site-confirm"' : ''}`)}${need}${confirm}</div>

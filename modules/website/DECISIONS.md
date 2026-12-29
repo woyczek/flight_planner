@@ -94,8 +94,9 @@ Memory of the V3 website module: every choice, dated, with its reason. Chat hist
   Kept as they were: the module writes `airline/settings.json` (code `default`) whatever the current company (§ 10.38), and a site
   cannot be cleared (the verb takes an https address only).
 - **24 Dec 2026 — « to confirm »** (the coordinator, the ergonomist's words, Sécurisation's OUI with (d), (f), (g); cases K2991-K2994): the click
-  confirms only a state the pilot SEES — the name read from the launcher, never the field's text —; a click made for something else does
-  not confirm a host that is not shown so. No `aria-invalid` (the ergonomist: a state, not a wrong entry): the sentence describes the field
+  sends the exact value of the field, read at the click (what the pilot sees in it), and the launcher confirms the host of that value; the
+  sentence above shows the name the launcher read, so the pilot sees what is confirmed; a click made for something else does not confirm
+  a host that is not shown so (Sécurisation, 29 Dec 2026: the earlier wording « never the field's text » said the opposite of the code). No `aria-invalid` (the ergonomist: a state, not a wrong entry): the sentence describes the field
   (`aria-describedby`) and is in ordinary ink, not `.f-muted` nor `.f-field-say`. The paired device's sentence is the frame's (`ctx.needSiteConfirm`), never the module's. Before n° 8, a click on an
   unchanged card confirms without rewriting the setting (no `updated_at`).
 - **24 Dec 2026 — the Airline card is a form at every width** (the ergonomist's OUI; case K2990): one path, the frame's grid gives one column
