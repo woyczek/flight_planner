@@ -711,6 +711,7 @@
       ctx.stroke();
       ctx.fillStyle = col;
       ctx.textAlign = 'center';
+      const planR = []; // les boîtes des libellés TOC / TOD écrits
       for (const [m, name] of [
           [plan.toc, 'TOC'],
           [plan.tod, 'TOD']
@@ -727,17 +728,30 @@
         ctx.fill();
         const t = `${name} ${(m.s / NM).toFixed(0)} NM`,
           w = ctx.measureText(t).width + 6 * scale,
+          // pas de place au-dessus du palier (le libellé mordrait le cadre) : dessous, vers l'intérieur du palier — TOC à droite de son point, TOD à
+          // gauche du sien —, jamais sur les pentes (l'ergonome, 29 déc. 2026) ; le niveau du palier, au milieu, leur cède la place
+          below = y - 20 * scale < padT,
+          lx = below ? Math.min(W - padR - w / 2, Math.max(padL + w / 2, name === 'TOC' ? x + 6 * scale + w / 2 : x - 6 * scale - w /
+            2)) : x, // dessous, près du bord, le libellé reste dans le cadre ; au-dessus, rien ne change
           r = {
-            x0: x - w / 2,
-            y0: y - 20 * scale,
-            x1: x + w / 2,
-            y1: y - 6 * scale
+            x0: lx - w / 2,
+            y0: below ? y + 6 * scale : y - 20 * scale,
+            x1: lx + w / 2,
+            y1: below ? y + 20 * scale : y - 6 * scale
           };
+        // deux libellés ne se couvrent jamais : sous un palier trop court, le TOD qui toucherait le TOC descend d'une ligne, et se tait s'il sortirait du cadre
+        const hits = q => planR.some(o => o.x0 < q.x1 && q.x0 < o.x1 && o.y0 < q.y1 && q.y0 < o.y1);
+        if (below && hits(r)) { // au-dessus (la place y est), rien ne change
+          r.y0 += 14 * scale;
+          r.y1 += 14 * scale;
+          if (hits(r) || r.y1 > H - padB) continue;
+        }
+        planR.push(r);
         ctx.fillStyle = 'rgba(255,255,255,.85)';
         ctx.fillRect(r.x0, r.y0, w, r.y1 - r.y0);
         ctx.fillStyle = col;
         ctx.font = `bold ${f}px Arial, sans-serif`;
-        ctx.fillText(t, x, (r.y0 + r.y1) / 2);
+        ctx.fillText(t, lx, (r.y0 + r.y1) / 2);
         ctx.font = `${f}px Arial, sans-serif`;
         taken.push(r);
       }

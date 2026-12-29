@@ -1130,7 +1130,8 @@
     // plan de vol : trajectoire prévue (violet), TOC / TOD, niveaux des paliers
     const plan = data.plan;
     let tocShown = false;
-    const tocTexts = []; // les étiquettes TOC / TOD écrites (les cas les lisent)
+    const tocTexts = [], // les étiquettes TOC / TOD écrites (les cas les lisent)
+      planBoxes = []; // leurs boîtes et celles des niveaux des paliers, telles qu'écrites (les cas les mesurent contre le cadre et entre elles)
     if (plan) {
       const col = '#6a1b9a';
       ctx.strokeStyle = col;
@@ -1176,13 +1177,25 @@
         ctx.fill();
         const t = `${name} ${window.MapsProfile?.planEstimated?.(data) ? '≈\u202f' : ''}${(m.s / NM).toFixed(0)} NM`, // « TOC ≈ 62 NM » tant que la trajectoire est estimée (profile.js planEstimated)
           w = ctx.measureText(t).width + 6 * scale,
-          lx = Math.min(W - padR - w / 2, Math.max(padL + w / 2, x)), // près du bord de la fenêtre, le libellé reste dans le cadre
+          // pas de place au-dessus du palier (le libellé mordrait le cadre) : dessous, vers l'intérieur du palier — TOC à droite de son point, TOD à
+          // gauche du sien —, jamais sur les pentes (l'ergonome, 29 déc. 2026) ; le niveau du palier, au milieu, leur cède la place
+          below = y - 20 * scale < padT,
+          lx = Math.min(W - padR - w / 2, Math.max(padL + w / 2, below ? (name === 'TOC' ? x + 6 * scale + w / 2 : x - 6 * scale - w /
+              2) :
+            x)), // près du bord de la fenêtre, le libellé reste dans le cadre
           r = {
             x0: lx - w / 2,
-            y0: y - 20 * scale,
+            y0: below ? y + 6 * scale : y - 20 * scale,
             x1: lx + w / 2,
-            y1: y - 6 * scale
+            y1: below ? y + 20 * scale : y - 6 * scale
           };
+        // deux libellés ne se couvrent jamais : sous un palier trop court, le TOD qui toucherait le TOC descend d'une ligne, et se tait s'il sortirait du cadre
+        const hits = q => planBoxes.some(o => o.x0 < q.x1 && q.x0 < o.x1 && o.y0 < q.y1 && q.y0 < o.y1);
+        if (below && hits(r)) { // au-dessus (la place y est), rien ne change
+          r.y0 += 14 * scale;
+          r.y1 += 14 * scale;
+          if (hits(r) || r.y1 > H - padB) continue;
+        }
         // premier de la liste de la coupe, toujours écrit : les autres libellés l'évitent
         ask({
           rank: 'plan',
@@ -1197,6 +1210,10 @@
         ctx.font = `bold ${f}px Arial, sans-serif`;
         ctx.fillText(t, lx, (r.y0 + r.y1) / 2);
         tocTexts.push(t);
+        planBoxes.push({
+          k: name,
+          ...r
+        });
         ctx.font = `${f}px Arial, sans-serif`;
       }
       // transitions intermédiaires (fin et début des montées et descentes aux paliers) : petits losanges creux, les mêmes que sur la carte ;
@@ -1244,6 +1261,10 @@
         ctx.fillRect(r.x0, r.y0, w, r.y1 - r.y0);
         ctx.fillStyle = col;
         ctx.fillText(t, x, y);
+        planBoxes.push({
+          k: 'level',
+          ...r
+        });
       }
     }
     for (const paint of late) paint(); // les étiquettes de bandes, après le trait du plan
@@ -1298,6 +1319,7 @@
         plan: !!data.plan,
         tocTod: tocShown,
         tocTexts,
+        planBoxes,
         zones: [...drawnZones],
         marks: placed.length,
         obstacles: obs.length
