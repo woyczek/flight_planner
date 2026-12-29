@@ -1,0 +1,63 @@
+{
+  "id": "moldova_html",
+  "zone": "md",
+  "country": "REPUBLIC OF MOLDOVA",
+  "publisher": "MOLDATSA",
+  "kind": "enr",
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "reader": "annex_package",
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "moldova_html_{amendment}_{deposit}.geojson",
+  "cases": [
+    "K709",
+    "K710",
+    "K713"
+  ],
+  "members": {
+    "cover": "html/LU-cover-en-GB.html",
+    "gen": "html/eAIP/LU-GEN-0.1-en-GB.html",
+    "datum": "html/eAIP/LU-GEN-2.1-en-GB.html",
+    "points": "html/eAIP/LU-ENR-4.4-en-GB.html",
+    "routes": [
+      "html/eAIP/LU-ENR-3.2-en-GB.html"
+    ]
+  },
+  "layout": {
+    "parts": [
+      "3.2"
+    ],
+    "bounds": [
+      43,
+      49,
+      26,
+      32
+    ],
+    "headingRow": 1,
+    "routeLayout": "published-columns",
+    "datumOwner": "authority",
+    "sourceAuthority": "LU",
+    "publishedColumns": [
+      7
+    ],
+    "pointSpans": [
+      1,
+      1,
+      1,
+      4,
+      4
+    ],
+    "coverStyle": "airac-full-year",
+    "headerStyle": "icao-nm",
+    "pointLayout": "declared",
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1"
+  }
+}

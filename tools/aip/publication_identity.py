@@ -13,6 +13,13 @@ def issue(members,profile):
  box=profile['layout'];cover=members['cover'];gen=members['gen']
  owner=' '.join(lines_of(text_of(gen)))
  if any(not isinstance(profile.get(k),str) or not 1<=len(profile[k])<=120 or profile[k].casefold()not in owner.casefold() for k in ('country','publisher')):raise Refusal('not-enr','printed authority required')
+ if box['coverStyle']=='airac-full-year':
+  shown=' '.join(lines_of(text_of(cover)))
+  ds=re.findall(r'Effective date: ([0-9]{1,2}) ([A-Z]{3}) (20[0-9]{2})(?=$| )',shown);ns=re.findall(r'(?<![A-Za-z])AIRAC AMDT ([0-9]{1,3})/(20[0-9]{2})(?=$| )',shown)
+  if len(ds)!=1 or len(ns)!=1 or int(ns[0][0])==0 or profile['country'].casefold()not in shown.casefold():raise Refusal('no-amendment','unambiguous AIRAC cover required')
+  d=core.date_of(*ds[0])
+  if not d or ns[0][1]!=d[:4]:raise Refusal('no-amendment','AIRAC year mismatch')
+  return {'date':d,'amdt':str(int(ns[0][0]))+'/'+d[:4]}
  if box['coverStyle']=='visible-short-year':
   shown=' '.join(lines_of(text_of(cover)))
   if profile['country'].casefold()not in shown.casefold():raise Refusal('not-enr','cover country mismatch')

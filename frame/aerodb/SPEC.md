@@ -5678,3 +5678,27 @@ partial scope. The unique geometry kernel retains its 0.25-degree / 0.2-NM
 checks. Consistent checked legs do not validate the whole procedure. Invented
 SID/STAR sources prove both senses/positions, bounds and one over, typed/unread
 fields, and identical replay with/without preceding products or an AeroDB tree.
+
+
+### Declared full-year AIRAC cover and own-NM cruising-series header
+
+The shared Annex published-columns layout accepts the closed opt-in
+`coverStyle: airac-full-year`. Visible cover text must name the declared country,
+one Effective date with a full year and one positive AIRAC AMDT number/full-year.
+The date must exist and its year must equal the amendment year. The GEN must
+print the declared country and publisher. Duplicate, absent or contradictory
+identity evidence refuses; a URL, filename and host clock supply no edition.
+
+Under the existing opt-in `headerStyle: icao-nm`, the exact seven-column heading
+Navigation accuracy requirement {RNAV/RNP Type}; MAG bearing down/up; Geodesic
+distance; Upper limit/Lower limit; Direction of cruising levels; Remarks,
+controlling unit, channel, logon and navigation limitations qualifies the
+existing series grammar. Each distance still requires its own printed NM.
+Physical point spans come from the closed declaration, not inferred columns.
+An unambiguous FIR BDRY (designator) uses the existing point grammar. Unsupported
+coordinates, identity, units and direction remain refusals or counted gaps;
+no segment bridges them. Distance-coordinate agreement, original-byte provenance,
+GEN datum qualification, common budgets and output shape are unchanged. The one
+reading epoch belongs to annex_package.READING. Default declarations retain their
+previous grammar. A candidate in documentation does not register or acquire a
+country, certify current publication or establish the distributor's authority.

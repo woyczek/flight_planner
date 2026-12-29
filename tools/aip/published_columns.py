@@ -48,7 +48,7 @@ def flat(s):return ''.join(s.upper().split())
 
 def layout(profile):
  box=profile.get('layout',{});bounds=box.get('bounds');columns=box.get('publishedColumns')
- if (box.get('routeLayout')!='published-columns' or box.get('datumOwner') not in ('dc-coverage','authority','publisher') or type(box.get('headingRow'))is not int or box.get('headingRow') not in (1,4) or box.get('coordinateFormat','compact') not in ('compact','symbol-dms') or box.get('coverStyle','full-year') not in ('full-year','section-amendment','visible-short-year','amendment-register','publication-effective')
+ if (box.get('routeLayout')!='published-columns' or box.get('datumOwner') not in ('dc-coverage','authority','publisher') or type(box.get('headingRow'))is not int or box.get('headingRow') not in (1,4) or box.get('coordinateFormat','compact') not in ('compact','symbol-dms') or box.get('coverStyle','full-year') not in ('full-year','section-amendment','visible-short-year','amendment-register','publication-effective','airac-full-year')
      or not isinstance(columns,list) or not columns or len(columns)>3 or len(set(columns))!=len(columns) or any(type(v)is not int or v not in (7,9,10) for v in columns)
      or not isinstance(box.get('pointSpans'),list) or len(box['pointSpans'])!=5 or any(type(n)is not int or not 1<=n<=32 for n in box['pointSpans'])
      or not isinstance(bounds,list) or len(bounds)!=4 or any(type(v) not in (int,float) or not math.isfinite(v) for v in bounds)
@@ -75,7 +75,7 @@ def identify(members,profile):
  if box.get('coverStyle')=='publication-effective':
   from aip.publication_identity import publication_issue
   info={'latest':publication_issue(members,profile)}
- elif box.get('coverStyle')in ('visible-short-year','amendment-register'):
+ elif box.get('coverStyle')in ('visible-short-year','amendment-register','airac-full-year'):
   from aip.publication_identity import issue
   info={'latest':issue(members,profile)}
  elif box.get('coverStyle')=='section-amendment':
@@ -136,6 +136,7 @@ def shape(row,count):
 
 def header(v,extended=False):
  a=[flat(s) for s in v]
+ if extended and a==['NAVIGATIONACCURACYREQUIREMENT{RNAV/RNPTYPE}','MAGBEARING↓/↑','GEODESICDISTANCE','UPPERLIMITLOWERLIMIT','DIRECTIONOFCRUISINGLEVELS','REMARKSCONTROLLINGUNIT,OPERATINGCHANNEL,ANDLOGONADDRESSNAVIGATIONSPECIFICATION(S)LIMITATIONS.{AIRSPACECLASSIFICATION}']:return (7,'series')
  if extended and a==['{RNAV/RNPTYPE}','TRACKMAG','DIST(NM)','(COP)','UPPERLIMITLOWERLIMIT','LATERALLIMITS(NM)','DIRECTIONOFCRUISINGLEVELS','CONTROLLINGUNIT{AIRSPACECLASS}REMARKS']:return (9,'header-nm')
  if extended and a==['{RNPTYPE}','TRACKMAG↓↑','DISTNM','(COP)','UPPERLIMITLOWERLIMIT','MNMFLTALT','LATERALLIMITSNM','DIRECTIONOFCRUISINGLEVELS','CONTROLLINGUNITFREQUENCY{AIRSPACECLASS}REMARKS']:return (10,'attached-nm')
  if extended and a==['{RNPTYPE}','TRACKMAG↓↑','DISTNM','UPPERLIMITLOWERLIMIT','DIRECTIONOFCRUISINGLEVELS','CONTROLLINGUNITFREQUENCY{AIRSPACECLASS}REMARKS']:return (7,'attached-nm')
