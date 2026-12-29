@@ -462,7 +462,7 @@ RULES = [
     ('frame/lib/job_cause_words.js', ['K3074', 'K3075', 'I'], 'the words of a failed job, one per cause of the closed list of the launcher (offline, unreachable, refused, unreadable, internal; input says nothing): one copy, read by the jobs, the pill, the note of the watch and the module Données'),
     ('frame/lib/need_memory.js', ['K3074', 'K3078', 'K3259', 'I'], 'the memory of the device of what the watch served: the flights of the offer (one per key, twenty at most), the refusals, the downloads that failed (not replayed at the start)'),
     ('frame/lib/need_offer.js', ['K3078', 'I'], 'the offer of all the data of a country: one note per country, the cross is a refusal kept on the device, the sentence of AeroDB, the button of the jobs'),
-    ('frame/lib/need_kit.js', ['K3259', 'K3078', 'I'], 'the assembly of the watch of a flight, what it says, its memory and the offer of a country: the one line of the frame'),
+    ('frame/lib/need_kit.js', ['K3259', 'K3078', 'K3349', 'I'], 'the assembly of the watch of a flight, what it says, its memory and the offer of a country: the one line of the frame'),
     ('frame/lib/need_flight.js', ['K3071', 'K3053', 'K3259', 'I'], 'the vol of need composed from the current flight and the usual aerodrome (alone or not), the key, need then take once, the example flight keeping only the usual aerodrome'),
     ('frame/lib/need_watch.js', ['K3053', 'K3259', 'I'], 'the watch of what a flight needs: no timer, the key that changed, the example flight'),
     ('frame/lib/current_flight.js', ['K3053'], 'flightIcaos: the aerodromes of a flight, in order'),

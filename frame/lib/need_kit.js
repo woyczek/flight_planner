@@ -55,6 +55,11 @@ export function needKit({
   // redemandé au démarrage suivant) et dit avec la phrase des travaux ; un travail qui réussit libère ses besoins. Seuls les pays que la veille a demandés dans cette session comptent (les autres travaux ont leur écran).
   const onEnd = async e => {
     const d = e?.detail;
+    // la note « se téléchargent » est vraie TANT QUE le travail de CE pays court : à sa fin (réussite ou échec ; l'événement n'est posé que sur une fin LUE : une lecture qui échoue n'est pas une fin), elle se ferme ; un échec la remplace
+    // ensuite par sa propre note (plus bas) ; les autres pays du vol gardent la leur jusqu'à leur propre fin
+    if (d?.set === 'base' && d.verb === 'update' && Array.isArray(d.zones))
+      for (const zone of d.zones.slice(0, 12))
+        if (typeof zone === 'string') dismissNote?.(`need-building-${zone}`);
     if (d?.set !== 'base' || d.verb !== 'update' || d.why !== 'update-data' || !Array.isArray(d.zones)) return;
     for (const zone of d.zones.slice(0, 12)) {
       const mine = typeof zone === 'string' ? sent.get(zone) : null;

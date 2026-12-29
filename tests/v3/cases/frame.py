@@ -26156,6 +26156,53 @@ def k3259(c):
     c.check_errors()
 
 
+_NEED_PROBE_2 = NEED_PROBE
+for _a, _b in (("names = ['Xlande', 'Xland', 'Xlandia', 'Xlandia-es'], id =", "names = ['Xlande', 'Xland', 'Xlandia', 'Xlandia-es'], names2 = ['Xbland', 'Xbland', 'Xblandia', 'Xblandia-es'], id ="),
+               ("zoneNames: z => z === 'xa' ? names : api.zoneNames(z)", "zoneNames: z => z === 'xa' ? names : z === 'xb' ? names2 : api.zoneNames(z)"),
+               ("{ zone: 'xa', name: names, can: true }", "{ zone: c === 'LFXD' ? 'xb' : 'xa', name: c === 'LFXD' ? names2 : names, can: true }"),
+               ("const all = [{ zone: 'xa', layer: 'spaces' },", "const all = [{ zone: 'xa', layer: 'spaces' }, { zone: 'xb', layer: 'spaces' },"),
+               ("started: ok.length ? ['xa'] : []", "started: ok.length ? ['xa', 'xb'] : []")):
+    assert _a in _NEED_PROBE_2, _a
+    _NEED_PROBE_2 = _NEED_PROBE_2.replace(_a, _b)
+
+
+@case('K3349', 'The note « the data of {country} are downloading » is true while the job of THAT country runs: a flight that asks two countries has two notes; the end of one job (success or failure, the event « sog-job-end » of the jobs pill) closes the note of its own country only, the other stays until its own end, and a failure leaves its place to the note of the failure (with « Retry »)', 'K',
+      designs=('standard',), screens=True, phone=False, night=False, langs4=False, tags=('frame', 'data'),
+      rule="The ergonomist (29 Dec 2026, seen by Features on the empty-base course): the note stayed displayed AFTER the data had arrived, beside « Base aéronautique à jour »; it closes at the end of its job, success or failure, and never says « are downloading » when nothing is downloading; frame/lib/need_kit.js (the end of the job of a country closes its note `need-building-<country>`, and only the end that the pill READ: a failed reading of the job is no end). Two invented countries: xa (LFXC), xb (LFXD)")
+def k3349(c):
+    c.context.add_init_script(_NEED_PROBE_2)
+    c.open('hello', flight=True)
+    c.wait(1800)
+    mode = lambda m: c.js("m => localStorage.setItem('__needMode', m)", m)
+    c.js("""async () => { const a = FrameData.adapter({ id: 'k3349', reads: ['pilot/'], writes: [{ prefix: 'pilot/', policy: 'document' }] }), p = 'pilot/ABC/current_flight.json', f = await a.get(p);
+      await a.put(p, { ...f, route: { ...f.route, dep: 'LFXC', arr: 'LFXD', altn: [], rules: 'I' } }); return true }""")
+    c.wait(600)
+    mode('ok')
+    c.js("() => sessionStorage.removeItem('sog-frame-nav')")
+    c.page.reload()
+    clean = lambda: [re.sub(r'[\u202f\u00a0]', ' ', n) for n in c.notes()]
+    building = lambda name: [n for n in clean() if name in n and 'télécharg' in n]
+    c.until("window.__need.take.length >= 1", timeout=10000, what='the request of the flight')
+    c.until("[...document.querySelectorAll('.f-note')].filter(n => n.textContent.includes('télécharg')).length === 2", timeout=10000, what='one note per country')
+    c.eq([len(building('Xlande')), len(building('Xbland'))], [1, 1], 'the flight asks two countries: two notes « are downloading », one each', what='two notes')
+    END = "ok => window.dispatchEvent(new CustomEvent('sog-job-end', { detail: { set: 'base', verb: 'update', why: 'update-data', zones: [ok.z], ok: ok.ok, name: 'Base · Mettre à jour (' + ok.n + ')' } }))"
+    # the job of xa ends well: ITS note closes, the one of xb stays (its job still runs)
+    c.js(END, {'z': 'xa', 'ok': True, 'n': 'Xlande'})
+    c.until("![...document.querySelectorAll('.f-note')].some(n => n.textContent.includes('Xlande') && n.textContent.includes('télécharg'))", timeout=4000, what='the note of the first country closes at the end of its job')
+    c.eq([len(building('Xlande')), len(building('Xbland'))], [0, 1], 'the end of the job of Xlande closes the note of Xlande only: Xbland still downloads', what='own end only')
+    # another zone, a bad zone, another verb: nothing closes
+    c.js("() => window.dispatchEvent(new CustomEvent('sog-job-end', { detail: { set: 'base', verb: 'update', why: 'update-data', zones: ['zz', '../x'], ok: true, name: 'x' } }))")
+    c.js("() => window.dispatchEvent(new CustomEvent('sog-job-end', { detail: { set: 'base', verb: 'charts-build', why: 'update-data', zones: ['xb'], ok: true, name: 'x' } }))")
+    c.wait(500)
+    c.eq(len(building('Xbland')), 1, 'the end of a job of another country or of another verb closes nothing', what='others')
+    # the job of xb FAILS: its note closes and gives its place to the failure (the sentence of the jobs, with « Réessayer »)
+    c.js(END, {'z': 'xb', 'ok': False, 'n': 'Xbland'})
+    c.until("[...document.querySelectorAll('.f-note')].some(n => n.textContent.includes('Xbland') && n.textContent.includes('échec'))", timeout=4000, what='the failure of the second country is said')
+    fail = [n for n in clean() if 'Xbland' in n]
+    c.eq([len(building('Xbland')), len(fail), 'Réessayer' in fail[0] if fail else None, 'échec' in fail[0] if fail else None], [0, 1, True, True], 'the note « are downloading » is gone, ONE note of failure takes its place, with « Retry »', what='failure instead')
+    c.check_errors()
+
+
 @case('K3051', 'The pill of the jobs says the END of a data update to whoever asked it (frame/lib/jobs_pill.js, the event « sog-job-end »: the set, the verb, the cause, the zones of the request, ok): a job that ends in error, or done with ok false, says ok false; one that ends well, ok true; a job that is cancelled, or another verb, says nothing (the reading of the job view that the pill already makes: no new route of the launcher)', 'K',
       designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'launcher'),
       rule="The ergonomist (29 Dec 2026): a download that STARTS and then FAILS at the publisher (429, outage, changed page) is the case that the bound aims at: the frame reads the outcome of the job from what the jobs already expose, without a new route of the launcher. The stub is the launcher: its list and its view of the job; no network.")
