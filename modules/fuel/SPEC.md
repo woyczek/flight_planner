@@ -1158,8 +1158,12 @@ aviationweather's JSON without the fields is read from its raw text) and sets `t
   TAF point, « LFXC au départ : IFR par moments (plafond 800 ft, visibilité 3,0 km). », BECMG « IFR à venir » (“expected”, „erwartet“, «previsto»), source « METAR 14:30Z · TEMPO ».
 - **No point on an RVR**: the suite has no minima; a threshold would be invented.
 - **The departure follows the same rule** (ergonomist, 29 Dec 2026; case F516): the category rule read the arrival and the alternate only, so a departure in IFR made no point. It now
-  reads the three alike — the category of the weather card at the hour of the aerodrome (the TAF first, else the METAR), then each temporary group that is IFR or LIFR, « au départ » for
+  reads the three alike — the category of the weather card at the hour of the aerodrome (the TAF first, else the METAR), then its temporary groups, « au départ » for
   the place.
+- **One category point per aerodrome** (ergonomist, 29 Dec 2026; case F517). Before: the base group, then one point per temporary group. Now ONE line: the base group and the WORST
+  temporary group that is IFR or LIFR (`worse`: LIFR before IFR, then the lower ceiling, then the shorter visibility) — « LFXD à l’arrivée : IFR, LIFR par moments (plafond 200 ft,
+  visibilité 0,8 km). », the figures of the worse of the two, the source of the temporary group after the base's (« TAF pour 17:00Z · TEMPO »). The same category on both sides: the base
+  alone. A fine base: the worst temporary group alone, as before. Assembled from the existing pieces, no new word.
 
 **The Level field** (step Flight; `judgeEntry`, `marquer` of `entry_check.js`; case K2790). Read on LEAVING the field, never on a keystroke.
 « 80 », « 080 », « FL080 », « fl80 » are all the level 80 (the prefix FL, any case, a space allowed). Left invalid, the field keeps what was

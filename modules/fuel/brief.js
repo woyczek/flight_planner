@@ -122,6 +122,9 @@ function visWords(h, v) {
 }
 
 const BAD = c => c === 'IFR' || c === 'LIFR';
+/** Un groupe météo pire qu'un autre : LIFR avant IFR, puis le plafond le plus bas, puis la visibilité la plus courte (une valeur inconnue ne départage pas). */
+const worse = (a, b) => a.cat !== b.cat ? a.cat === 'LIFR' : isNum(a.ceil) && isNum(b.ceil) && +a.ceil !== +b.ceil ? +a.ceil < +b.ceil :
+  isNum(a.vis?.sm) && isNum(b.vis?.sm) && +a.vis.sm < +b.vis.sm;
 
 /** L'heure pour laquelle une ligne météo se lit : « TAF pour 12:27Z » ou « METAR 10:30Z · pour 12:27Z » (la phrase de la carte météo) ;
  *  sans date de vol (when null), la source et l'heure du message. */
@@ -186,8 +189,9 @@ function ruleAltnRefused(d, h) {
 
 /** ORANGE : le départ, l'arrivée ou le dégagement en IFR ou LIFR à son heure (UNE règle pour les trois, l'ergonome, 29/12) — la catégorie de la carte
  *  météo (le TAF lu à l'heure du terrain d'abord, sinon le METAR), plafond et visibilité en mots ; un groupe TEMPO dit « par moments », un PROB sa
- *  probabilité en chiffre (« probabilité 30 % », jamais « probable » : la donnée a un chiffre ; sans chiffre, « probabilité non donnée ») ; le groupe de
- *  base d'abord, puis chaque groupe temporaire qui l'est ; sans TAF lu et sans point, la tendance du METAR (brief_trend.js). */
+ *  probabilité en chiffre (« probabilité 30 % », jamais « probable » : la donnée a un chiffre ; sans chiffre, « probabilité non donnée ») ; UN point par
+ *  terrain : le groupe de base et le pire des groupes temporaires en une ligne (« IFR, LIFR par moments ») ; sans TAF lu et sans point, la tendance du
+ *  METAR (brief_trend.js). */
 function ruleWxCategory(d, h) {
   const out = [],
     wheres = {
@@ -209,16 +213,19 @@ function ruleWxCategory(d, h) {
       }),
       n = out.length;
     if (s.st) {
-      if (BAD(s.st.cat)) out.push(pt(AMBER, say(s.st.cat, '', s.st.ceil, s.st.vis), src));
-      for (const g of s.st.tempo || []) {
-        if (!BAD(g.cat)) continue;
+      // UN point par terrain (l'ergonome, 29/12) : le groupe de base et le PIRE des groupes temporaires IFR ou LIFR, dits en une ligne — la base
+      // d'abord, puis le temporaire avec son mot, les valeurs du pire des deux, les deux sources ; même catégorie des deux côtés : la base seule
+      const base = BAD(s.st.cat) ? s.st : null,
+        g = (s.st.tempo || []).filter(x => BAD(x.cat)).reduce((w, x) => !w || worse(x, w) ? x : w, null);
+      if (g && !(base && base.cat === g.cat)) {
         const isProb = /^PROB/.test(g.change || ''),
           p = g.prob ?? (/^PROB(\d+)/.exec(g.change || '') || [])[1],
           mode = !isProb ? h.tt(TX.modeTempo) : p ? h.tt(TX.modeProb, {
             n: p
-          }) : h.tt(TX.modeProbNone);
-        out.push(pt(AMBER, say(g.cat, mode, g.ceil, g.vis), `${src} · ${g.change || 'TEMPO'}`));
-      }
+          }) : h.tt(TX.modeProbNone),
+          v = base && !worse(g, base) ? base : g;
+        out.push(pt(AMBER, say(base ? `${base.cat}, ${g.cat}` : g.cat, mode, v.ceil, v.vis), `${src} · ${g.change || 'TEMPO'}`));
+      } else if (base) out.push(pt(AMBER, say(base.cat, '', base.ceil, base.vis), src));
     }
     // la tendance du METAR (l'ergonome, 29/12) : seulement sans TAF lu pour le terrain (elle comble le TAF absent, ne le double jamais) ; jamais un second
     // point de catégorie pour un terrain qui en a déjà un
