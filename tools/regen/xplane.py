@@ -11,6 +11,7 @@ versionné, jamais dans data/ synchronisé ; aucune position n'est écrite aille
 import json
 import os
 import re
+import time
 
 import personal_use
 import safe_json
@@ -102,13 +103,14 @@ def build(job, args, ctx):
         zones = [z for z in zones if z in asked and z not in xplane_net.held_zones(data, xplane_net.read_cycle(path))]
     if not zones:
         return {'ok': False, 'reason': 'no-zones'}
-    job.step('lecture du réseau', 0, 1, 'étapes')
+    job.step('lecture du réseau', 0, 1, 'étapes')      # le mot de la pastille pendant ces secondes
+    began = time.monotonic()
     net, why = xplane_net.build(path, zones, boxes, partial=asked is not None)
     if net is None:
         return {'ok': False, 'reason': {'no-files': 'not-xplane'}.get(why, why)}
     xplane_net.save(data, net, merge=asked is not None)
     job.step('réseau écrit', 1, 1, 'étapes')
-    return {'ok': True, 'zones': len(net['zones']), 'cycle': net.get('cycle') or None, 'counts': net.get('counts')}
+    return {'ok': True, 'zones': len(net['zones']), 'cycle': net.get('cycle') or None, 'counts': net.get('counts'), 'seconds': round(time.monotonic() - began, 1)}      # la durée RÉELLE de la lecture, gardée pour qu'on la lise au premier usage réel (l'ergonome, 29 déc. 2026 : au-delà de dix secondes, le lot suivant est une table lue une fois par cycle d'X-Plane)
 
 
 def chain(job, data, ctx, zones):
@@ -128,7 +130,7 @@ def chain(job, data, ctx, zones):
         res = build(job, {'zones': asked}, ctx)
         if not res.get('ok'):
             return None
-        return {'zones': res['zones'], 'asked': len(asked)}
+        return {'zones': res['zones'], 'asked': len(asked), 'seconds': res.get('seconds')}
     except Exception as e:      # noqa: BLE001 — une lecture facultative ne fait jamais échouer la mise à jour d'un pays
         job.log(f'réseau X-Plane : non lu ({e.__class__.__name__})')
         return None

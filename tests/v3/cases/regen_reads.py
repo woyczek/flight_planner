@@ -10092,6 +10092,9 @@ def k3413(c):
       'K', static=True, tags=('launcher',),
       rule="the ergonomist, 29 Dec 2026 (« On y va »): the launcher chains xplane/build limited to the zones of the flight need that lack an official network; merge per zone into the file of the same cycle; official network first; already-merged zone = zero read; written paths before/after; guard-unpushed before a zone record whose source is xplane; no session reads the X-Plane folder of the user: invented lines only")
 def k3406(c):
+    def _chain(*a):      # the answer without its real duration (K3409 pins that it is there)
+        got = XP.chain(*a)
+        return {k: v for k, v in got.items() if k != 'seconds'} if isinstance(got, dict) else got
     import importlib
     import tempfile
     from pathlib import Path
@@ -10141,30 +10144,30 @@ def k3406(c):
             X.build = lambda *a, **k: (reads.append(a[1]), real(*a, **k))[1]
             PU.write(str(data), False, False)
             before = tree(data)
-            out = {'no tick': XP.chain(job, str(data), ctx, ['ba'])}
+            out = {'no tick': _chain(job, str(data), ctx, ['ba'])}
             PU.write(str(data), True, False)
-            out['not configured'] = XP.chain(job, str(data), ctx, ['ba'])
+            out['not configured'] = _chain(job, str(data), ctx, ['ba'])
             X.config_write(str(data), str(xp))
             before = tree(data)
-            out['official first'] = XP.chain(job, str(data), ctx, ['fr'])
-            out['junk'] = (XP.chain(job, str(data), ctx, 'ba'), XP.chain(job, str(data), ctx, ['BA', 5, '', 'b']), XP.chain(job, str(data), ctx, []))
+            out['official first'] = _chain(job, str(data), ctx, ['fr'])
+            out['junk'] = (_chain(job, str(data), ctx, 'ba'), _chain(job, str(data), ctx, ['BA', 5, '', 'b']), _chain(job, str(data), ctx, []))
             out['reads before'] = list(reads)
             out['untouched'] = tree(data) == before
             before = tree(data)
-            out['ba'] = XP.chain(job, str(data), ctx, ['ba'])
+            out['ba'] = _chain(job, str(data), ctx, ['ba'])
             net = X.net_of(str(data))
             out['ba file'] = (sorted(net['zones']), net['asked'], net['cycle'])
             out['written'] = sorted({n for n, *_ in tree(data)} - {n for n, *_ in before})      # every path that did not exist before the chain (the tree of data/ as a whole)
-            out['hr'] = XP.chain(job, str(data), ctx, ['hr'])
+            out['hr'] = _chain(job, str(data), ctx, ['hr'])
             net = X.net_of(str(data))
             out['fused'] = (sorted(net['zones']), net['asked'], sorted(net['counts']))
             n_reads = len(reads)
-            out['held again'] = (XP.chain(job, str(data), ctx, ['ba']), XP.chain(job, str(data), ctx, ['hr', 'ba']), len(reads) - n_reads)
-            out['empty zone'] = XP.chain(job, str(data), ctx, ['sk'])
+            out['held again'] = (_chain(job, str(data), ctx, ['ba']), _chain(job, str(data), ctx, ['hr', 'ba']), len(reads) - n_reads)
+            out['empty zone'] = _chain(job, str(data), ctx, ['sk'])
             net = X.net_of(str(data))
             out['empty kept'] = (sorted(net['zones']), net['asked'])
             n_reads = len(reads)
-            out['empty again'] = (XP.chain(job, str(data), ctx, ['sk']), len(reads) - n_reads)
+            out['empty again'] = (_chain(job, str(data), ctx, ['sk']), len(reads) - n_reads)
             # the gesture `{}`: the whole network is rebuilt (the zones without an official network), as before
             gone = XP.build(job, {}, ctx)
             net = X.net_of(str(data))
@@ -10174,7 +10177,7 @@ def k3406(c):
                 text = (cd / name).read_text(encoding='utf-8').replace('data cycle 2610', 'data cycle 2611')
                 (cd / name).write_text(text, encoding='utf-8')
             n_reads = len(reads)
-            out['new cycle'] = (XP.chain(job, str(data), ctx, ['ba']), len(reads) - n_reads, sorted(p.name for p in (data / 'local' / 'xplane').iterdir()), sorted(X.net_of(str(data))['zones']))
+            out['new cycle'] = (_chain(job, str(data), ctx, ['ba']), len(reads) - n_reads, sorted(p.name for p in (data / 'local' / 'xplane').iterdir()), sorted(X.net_of(str(data))['zones']))
             # the publication guard: a zone whose build record names xplane is held without the tick, covered with it; the network itself is outside sia/base
             rec = data / 'local' / 'build'
             rec.mkdir(parents=True, exist_ok=True)
@@ -10236,7 +10239,8 @@ def k3409(c):
     import personal_use as PU
     fix = ['I', '1200 Version - data cycle 2610', '', '  43.500000   17.000000 AAAAA ENRT K1', '  43.600000   17.500000 BBBBB ENRT K1']
     awy = ['I', '1200 Version - data cycle 2610', '', 'AAAAA K1 11 BBBBB K1 11 N 2 100 460 UL701']
-    job = types.SimpleNamespace(auto=True, cancelled=lambda: False, step=lambda *a, **k: None, log=lambda *a, **k: None, data={})
+    steps = []
+    job = types.SimpleNamespace(auto=True, cancelled=lambda: False, step=lambda *a, **k: steps.append(a[0] if a else ''), log=lambda *a, **k: None, data={})
     saved = (XP._boxes, X.build, X.check_folder)
     XP._boxes = lambda root: {'ba': [[16.0, 42.0, 19.5, 45.0]]}
     out = {}
@@ -10273,8 +10277,11 @@ def k3409(c):
     finally:
         XP._boxes, X.build, X.check_folder = saved
     c.eq((out['without xplane'], out['empty list']), ((None, []), (None, [])), 'a certification whose list of sources lacks `xplane` (or is empty): the chain returns None, the folder is not even checked, nothing is read', what='sources without')
-    c.eq((out['with xplane'][0], 'build' in out['with xplane'][1]), ({'zones': 1, 'asked': 1}, True), 'the same station with `xplane` in the list: the chain reads', what='sources with')
-    c.eq((out['no list'][0], out['no list file']), ({'zones': 1, 'asked': 1}, None), 'a certification file of before the lists (no list): the chain reads', what='no list')
+    def _seconds(got):      # the real duration of the read is kept in the answer (the ergonomist, 29 Dec 2026: read at the first real use); the rest of the answer is compared without it
+        return (isinstance(got.get('seconds'), (int, float)) and not isinstance(got.get('seconds'), bool) and 0 <= got['seconds'] < 60, {k: v for k, v in got.items() if k != 'seconds'})
+    c.eq((_seconds(out['with xplane'][0]), 'build' in out['with xplane'][1]), ((True, {'zones': 1, 'asked': 1}), True), 'the same station with `xplane` in the list: the chain reads, and keeps the real duration of the read in its answer', what='sources with')
+    c.eq((_seconds(out['no list'][0]), out['no list file']), ((True, {'zones': 1, 'asked': 1}), None), 'a certification file of before the lists (no list): the chain reads', what='no list')
+    c.eq(steps, ['lecture du réseau', 'réseau écrit'] * 3, 'the badge says « lecture du réseau » while the folder is read and « réseau écrit » after (the step of the job, never a mute wait): once per read (with xplane, no list, the gesture)', what='steps')
     c.eq(out['gesture'], (True, True), 'the gesture `xplane/build {}` is the click of the pilot: it reads whatever the list says', what='gesture')
     upd, chk = RJ.REGISTRY[('base', 'update')]
     kept = XP.chain
