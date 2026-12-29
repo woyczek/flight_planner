@@ -19215,15 +19215,8 @@ def _k3006_launcher(c, refuse_auto=None):
     return st
 
 
-@case('K3006', 'First start on a NEW workstation (no base): the home airfield of card 3 starts its country with « Préparer un vol », and the base block of Fuel, mounted BEHIND the '
-      'tutorial, follows that build (« Base aéronautique en construction… », « Arrêter »), never « pas encore construite » with « Indiquer mon terrain habituel » once the airfield is given',
-      'F', tags=('fuel', 'aerodb'), designs=('standard',), night=False,
-      rule="The ergonomist and the Relay, 24 Dec 2026 (the installation tutorial, steps 9 and 10, written on what is SEEN): the proof on the bench showed ONE base/update of the country "
-           "after the card, while Fuel kept « Base aéronautique pas encore construite sur ce poste. » and « Indiquer mon terrain habituel »: modules/fuel/no_base.js asked "
-           "baseAbsent({ home }) once, at the mount, with no airfield yet, and its watch read the state again without drawing the block; it now draws the block again when "
-           "AeroDB says a build started (`aerodb:building`); a fake launcher, an invented site; LFBO of the demo pair, because a new workstation knows only the DELIVERED list (the real airfields), where LFXC and LFXD are not (the ergonomist's exception, 24 Dec 2026)")
-def k3006(c):
-    st = _k3006_launcher(c)
+def _k3006_tutorial(c):
+    """A new workstation: the tutorial up to card 3, LFBO given as the usual aerodrome, the tutorial closed on Fuel (its country starts building)."""
     c.open('fuel', trigram='', level=None, tutorial=False, wait=False)
     c.until("!!document.querySelector('.f-tuto-card h2')", timeout=20000, what='the tutorial on a new device')
     # a card just arrived answers no tap for 300 ms (frame/help/tutorial_start.js SETTLE_MS, 7a07931286: a double tap is one tap): the case taps as a pilot, after it
@@ -19242,6 +19235,18 @@ def k3006(c):
     c.wait(400)
     c.page.locator('[data-next]').click()
     c.until("!document.querySelector('.f-tuto')", timeout=10000, what='the tutorial is closed on Fuel')
+
+
+@case('K3006', 'First start on a NEW workstation (no base): the home airfield of card 3 starts its country with « Préparer un vol », and the base block of Fuel, mounted BEHIND the '
+      'tutorial, follows that build (« Base aéronautique en construction… », « Arrêter »), never « pas encore construite » with « Indiquer mon terrain habituel » once the airfield is given',
+      'F', tags=('fuel', 'aerodb'), designs=('standard',), night=False,
+      rule="The ergonomist and the Relay, 24 Dec 2026 (the installation tutorial, steps 9 and 10, written on what is SEEN): the proof on the bench showed ONE base/update of the country "
+           "after the card, while Fuel kept « Base aéronautique pas encore construite sur ce poste. » and « Indiquer mon terrain habituel »: modules/fuel/no_base.js asked "
+           "baseAbsent({ home }) once, at the mount, with no airfield yet, and its watch read the state again without drawing the block; it now draws the block again when "
+           "AeroDB says a build started (`aerodb:building`); a fake launcher, an invented site; LFBO of the demo pair, because a new workstation knows only the DELIVERED list (the real airfields), where LFXC and LFXD are not (the ergonomist's exception, 24 Dec 2026)")
+def k3006(c):
+    st = _k3006_launcher(c)
+    _k3006_tutorial(c)
     blk = f"{FUEL} [data-nobase]"
     try:
         c.until(f"!!document.querySelector('{blk} [data-state=\"building\"]')", timeout=10000, what='the block follows the build')
@@ -19257,6 +19262,55 @@ def k3006(c):
     c.check_errors()
 
 
+
+@case('K3318', 'The block of the base follows a build it did not start through a cut of the launcher: the reads of regen/job fail for 4 s (no answer, then a 500) — it keeps '
+      '« Base aéronautique en construction… » and « Arrêter » all along, and leaves them only at the TRUE end of the job (here a failure: back to its drawing of before)',
+      'F', tags=('fuel', 'aerodb'), designs=('standard',), night=False, langs4=False,
+      rule='The Relay, 29 Dec 2026 (K3006 red once under load at 390 and 1280, Essais: the block showed « Mettre à jour ma base » while the build ran); Features\' probe: one '
+      'unreadable answer of regen/job was taken by `adopt` (frame/aerodb/base_absent.js) for the end of the job, and nothing followed it again (`aerodb:building` fires once '
+      'per job). Red before: the block fell back to « pas encore construite » and « Mettre à jour ma base » during the cut, the job still running')
+def k3318(c):
+    import urllib.parse
+    st = _k3006_launcher(c)
+    cut = {'on': False, 'end': False, 'cut': 0}
+
+    def build():
+        n = [k for k, p in enumerate(st['posts'], 1) if p.get('verb') == 'update' and not p.get('auto')]
+        return ('j' + str(n[0]), st['posts'][n[0] - 1]) if n else (None, {})
+
+    def flaky(route):   # over the bench: the cut, then the end of the build (a failure of the invented site)
+        req = route.request
+        u = urllib.parse.urlparse(req.url)
+        i = urllib.parse.parse_qs(u.query).get('id', [''])[0]
+        bid, body = build()
+        if req.method == 'GET' and cut['on'] and not i:
+            cut['cut'] += 1
+            return route.abort() if cut['cut'] % 2 else route.fulfill(status=500, content_type='application/json', body='{}')
+        if req.method == 'GET' and cut['end'] and bid and i in ('', bid):
+            j = {'id': bid, 'set': 'base', 'verb': 'update', 'args': body.get('args') or {}, 'state': 'error', 'step': '', 'done': 0, 'total': 1, 'unit': 'zones', 'log': [],
+                 'result': {'ok': False, 'failed': ['fr'], 'reason': 'site'}}
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps(j if i else {'job': j}))
+        return route.fallback()
+    c.context.route(re.compile(r'/__setup/regen/job'), flaky)
+    _k3006_tutorial(c)
+    blk = f"{FUEL} [data-nobase]"
+    c.until(f"!!document.querySelector('{blk} [data-state=\"building\"]') && !!document.querySelector('{blk} [data-stop]')", timeout=10000, what='the block follows the build')
+    c.js(f"() => {{ window.__k3318 = []; window.__k3318t = setInterval(() => window.__k3318.push([document.querySelector('{blk} [data-state]')?.dataset.state || '-', "
+         f"!!document.querySelector('{blk} [data-stop]')]), 250); return 1 }}")
+    cut['on'] = True
+    c.wait(4000)
+    cut['on'] = False
+    c.wait(2000)   # the reads answer again: one step of the follow (1.5 s) at least
+    seen = c.js("() => window.__k3318.splice(0)")
+    c.ok(cut['cut'] >= 2, cut['cut'], 'the cut reached the follow of the block (two reads at least)', what='reads cut')
+    c.eq(sorted(set(map(tuple, seen))), [('building', True)], '« en construction… » and « Arrêter » all along the cut and after it, the job still running (red before: '
+         '« absent » and « Mettre à jour ma base » from the first unreadable read)', what='states seen every 250 ms')
+    cut['end'] = True
+    c.until(f"document.querySelector('{blk} [data-state]')?.dataset.state !== 'building'", timeout=8000, what='the true end of the job is said')
+    c.eq([c.js(f"document.querySelector('{blk} [data-state]')?.dataset.state"), c.count(f'{blk} [data-stop]')], ['absent', 0],
+         'the job failed: the block goes back to its drawing of before (no « Arrêter »; the frame\'s note says the failure)', what='end')
+    c.js("() => clearInterval(window.__k3318t)")
+    c.check_errors()
 
 # ---------------------------------------------------------------- the flight's country on an EMPTY base, end to end (K3305 to K3309)
 # The question of the user (24 Dec 2026, through the ergonomist): « Calcul FPL auto, même sur base vide (téléchargement auto des données nécessaires) ? »,
