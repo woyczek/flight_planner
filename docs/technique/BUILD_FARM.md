@@ -558,8 +558,16 @@ and **went back to `6.0.0~alpha.8`**, ended with 0; the state of the pilot was u
 the suite started after the upgrade was, for the `.rpm`, the older one again; for the `.deb`, the following one
 (its launcher says the version of `config/repository_tree`, the same in both packages: the start does not tell
 them apart; the version of the package and `version.json` do). Since then `dnf` is asked as `apt` is, without `-y`
-and answered « n », and judged (**never played**: whether `dnf` prints its question when nobody is at a keyboard
-is told, not judged).
+and answered « n », and judged.
+
+**Run 52538595337** (commit `e871fb16d7`, green on five jobs). Both forms: no program of the account of the pilot
+was running when root read his state (0 process). `.deb`: as above. `.rpm`: asked for the older package without
+`-y`, `dnf` wrote « Downgrading », asked « Is this ok [y/N]: », and on « n » wrote « Operation aborted by the
+user. » and ended with 1; the following version stayed installed, `rpm -V` empty, the file of the pilot and the 220
+lines of his state unchanged; the suite started after it was the following one. In the container that second
+start answered on port 8001, ten seconds after the first on 8000, with no program of the pilot left running: the
+launcher simply took the next port (told, not explained further). On Windows, run 52538595289 (green on four
+jobs) played the steps `start` and `remove` listing and counting the state with the walk that never enters a link.
 
 What this does not prove: an upgrade between two real versions whose files differ by more than one; an upgrade by
 `dpkg -i`, `rpm -U` or a software centre; a system where the newer package asks for a dependency the older one did
@@ -705,7 +713,7 @@ noted as a link, not read). Run 52531923363, green, played those three and judge
 more since, from the remark on that reading: the folder of the state **itself** is tested before anything is read in
 it, and the upgrade stops if it is a link (run 52535565664, green: no run has met such a link, the stop itself was
 never played on a machine). The steps `start` and `remove` now list and count the state with that same walk, which
-never enters a link, where they used a recursive listing that follows a junction (never played).
+never enters a link, where they used a recursive listing that follows a junction (run 52538595289, green).
 
 **What it does not prove, and what waits.**
 
