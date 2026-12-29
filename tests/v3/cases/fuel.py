@@ -2580,6 +2580,54 @@ def f88(c):
     c.eq((d.get('level') or {}).get('ft'), 31000, 'the level of Fuel is written', what='level')
 
 
+_MISSION_WRITER = """async ([path, id]) => { const d = FrameData.adapter({ id: 'maps', reads: ['pilot/'], writes: [{ prefix: 'pilot/', merge: 'record' }] });
+  const cur = (await d.get(path)) || {};
+  await d.put(path, { ...cur, mission: id, missionAs: id ? 'mission' : null, missionCategory: id ? 'sar' : null, by: 'maps', updated_at: new Date().toISOString() }); return true }"""
+
+
+@case('F518', 'Two writers of the current flight: a mission left elsewhere (the cross of the Map) never comes back with a write of Fuel that was waiting — Fuel writes ONLY the fields it '
+      'changed since it read the record, the mission like the route', 'F',
+      tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0251 and D184 (red now and then; the relay, 29 Dec 2026): `writeFlight` wrote back EVERY field of FUEL_FIELDS but the route and the level from its copy — a write waiting '
+      '(300 ms, a mere recalculation) that left after the Map removed the mission, and before `onFlight` took the removal, put the mission back; `onFlight` then saw Fuel\'s own write and '
+      'stopped. modules/fuel/flight_write.js: `recordOf(cur, flight, base)` keeps of the copy only the fields that differ from the base (the record as read or written). FIRST the order '
+      'forced on the pure function (deterministic; red before: the function did not exist and the old merge gives the mission back — computed here too, to keep the proof); THEN the page, '
+      'a level typed in Fuel while another writer removes the mission: the record has the level and no mission, and the chip of Fuel is gone. The page alone does not force the order.')
+def f518(c):
+    c.open('fuel', flight=True, airfields=True)
+    got = c.js("""async () => { const CF = await import('/frame/lib/current_flight.js?v=0'), FW = await import('/modules/fuel/flight_write.js?v=0');
+      const rec = { schema: 1, by: 'maps', updated_at: 't0', route: { text: 'LFXC LFXD', dep: 'LFXC', arr: 'LFXD' }, level: { ft: 9000 }, mission: 'M1', missionAs: 'mission', missionCategory: 'sar',
+          quote: { block: 100 } },
+        mine = { ...rec, quote: { block: 120 } }, nulled = { ...rec, updated_at: 't1', mission: null, missionAs: null, missionCategory: null }, gone = { ...rec, updated_at: 't1' };
+      delete gone.mission; delete gone.missionAs;
+      const old = cur => CF.applyChanges(CF.merge(cur, mine, { fields: CF.FUEL_FIELDS.filter(k => k !== 'route' && k !== 'level'), progressKeys: CF.FUEL_PROGRESS, by: 'fuel' }), CF.changesOf(CF.routeBase(rec), mine)),
+        pick = r => [r.mission ?? null, r.missionAs ?? null, r.missionCategory ?? null, r.quote.block, r.by], base = FW.baseOf(rec), none = { ...rec, mission: null, missionAs: null };
+      return { before: [pick(old(nulled)), pick(old(gone))], after: [pick(FW.recordOf(nulled, mine, base)), pick(FW.recordOf(gone, mine, base))], changed: FW.changedFields(base, mine),
+        own: pick(FW.recordOf(none, { ...none, mission: 'M2', missionAs: 'mission' }, FW.baseOf(none))), nobase: FW.changedFields(undefined, mine).length === CF.FUEL_FIELDS.length - 2,
+        route: FW.recordOf({ ...nulled, route: { ...rec.route, text: 'LFXC ABC LFXD' } }, { ...mine, level: { ft: 31000 } }, base) } }""")
+    c.eq(got['before'], [['M1', 'mission', 'sar', 120, 'fuel'], ['M1', 'mission', 'sar', 120, 'fuel']], 'THE DEFECT, kept as a proof: the old merge puts back the mission removed elsewhere (set to null, or the keys removed)',
+         what='old merge')
+    c.eq(got['after'], [[None, None, None, 120, 'fuel'], [None, None, 'sar', 120, 'fuel']], 'the new record: the removal of the other writer stays, the quote Fuel recalculated is written', what='new record')
+    c.eq(got['changed'], ['quote'], 'only the field Fuel changed since it read the record', what='changed fields')
+    c.eq(got['own'], ['M2', 'mission', 'sar', 100, 'fuel'], 'a mission Fuel sets itself is written', what='own gesture')
+    c.eq(got['nobase'], True, 'without a base (never read): every field, as before', what='no base')
+    c.eq([got['route']['route']['text'], got['route']['level'], got['route'].get('mission')], ['LFXC ABC LFXD', {'ft': 31000}, None], 'the route of the other writer and the level of Fuel, as F88 (R-F4 unchanged)', what='route and level')
+    # the page
+    to_step(c, 0)
+    path = 'pilot/ABC/current_flight.json'
+    chip = f"""() => (document.querySelector('{FUEL}')?.parentElement?.querySelector('[data-mchip]')?.textContent || document.querySelector('[data-mchip]')?.textContent || '').replace(/\\s+/g, ' ').trim()"""
+    c.js(_MISSION_WRITER, [path, 'ESSAI1'])
+    c.until(f"({chip})().includes('ESSAI1')", timeout=8000, what='the chip of the mission another writer set')
+    c.page.fill(f'{FUEL} [data-k="fl"]', '310')
+    c.page.press(f'{FUEL} [data-k="fl"]', 'Tab')
+    c.js(_MISSION_WRITER, [path, None])
+    c.until_doc(path, lambda d: d and (d.get('level') or {}).get('ft') == 31000, 'the level typed in Fuel is written', timeout=8000)
+    c.wait(800)
+    d = c.doc(path)
+    c.eq([d.get('mission'), d.get('missionAs'), (d.get('level') or {}).get('ft')], [None, None, 31000], 'the record: no mission (it did not come back), the level of Fuel', what='record')
+    c.until(f"({chip})() === ''", timeout=5000, what='the chip of Fuel is gone')
+    c.check_errors()
+
 @case('F89', 'Side by side: a point level changed in Fuel is read again by the Map at once', 'F', tags=('fuel', 'maps'), designs=('standard',),
       screens=True, phone=False,
       rule='SOG-0004: in Fuel beside the Map, a level typed on a point of the step Route is written to the record and the Map reads the record '

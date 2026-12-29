@@ -232,6 +232,17 @@ own fields changed, the whole record written with a new `updated_at`), after a q
 mount race, F36 one write per series of choices). A change written elsewhere (the Map, another device) redraws the screen when no
 field has the focus (no case).
 
+**Fuel writes only what it changed** (29 Dec 2026, `flight_write.js`, case F518). The route and the level followed this rule already (R-F4,
+`CF.changesOf`, F88); every other field of `CF.FUEL_FIELDS` was written back from Fuel's copy, so a write that was waiting (300 ms, a mere
+recalculation) and left just after a gesture of another screen brought back the state of before: the mission left by the cross of the Map came
+back (SOG-0251, D184 red now and then), `onFlight` seeing Fuel's own write and stopping. Now `baseOf(rec)` keeps, beside the route and the
+level, a print of each other field of the record as read or written (set at mount, at each outside write taken, after each write), and
+`recordOf(cur, flight, base)` puts on the record read just before only the fields whose copy differs from that base. A field Fuel did not
+change keeps what another screen wrote; the chip of the mission is redrawn when a write of Fuel takes a removal from the record. A key absent
+from Fuel's copy is left as it is in the record, as before. Without a record (K2924), the base is Fuel's empty flight: its empty fields are not
+« changed » and are not written over the flight another screen writes next — a first record holds only what Fuel was given or computed. **Known limit, unchanged**: an outside write taken by `onFlight` replaces the
+other fields of Fuel's copy, an unwritten change of one of them included (only the route and the level are put back on top).
+
 **`missionAs`** (SOG-0442, the ergonomist, 4 Dec 2026): the capacity in which the flight follows its mission, Frame's closed list
 `CF.MISSION_AS` (`'mission'` | `'convoyage'` | `'ferry'`), read by `CF.missionAsOf` only (absent or out of the list: `'mission'`). Fuel
 alone writes it, in the gesture that writes `mission` (« Préparer ce vol »), and empties it with it (« Nouveau vol »): F405. Until the

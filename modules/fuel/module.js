@@ -50,6 +50,7 @@ import {
 import * as RM from '../../frame/lib/route_model.js'; // la route lue depuis son texte (refonte § 10.33 R-F4)
 import * as RG from '../../frame/lib/routing.js'; // voies aériennes du bouton « Auto » (bibliothèque du cadre)
 import * as CF from '../../frame/lib/current_flight.js';
+import * as FW from './flight_write.js'; // ce que Carburant écrit du vol : seulement ce qu'il a changé depuis sa lecture
 import * as MS from '../../frame/lib/mission.js'; // le vol qu'une mission donne (modules/missions SPEC § 4)
 // SOG-0617 : la puce « Mission <ID> », un seul composant (la Carte l'importe aussi)
 import * as MCH from './mission_chip.js';
@@ -1069,18 +1070,14 @@ async function writeFlight(s) {
   // K2794 : un vol que le pilote a fait sien (example false, son geste) s'écrit
   if (cur.example === true && s.flight.example == null) return;
   normProcedures(s.flight); // route.procedures au schéma v2 (un ancien { sid, star } migré, un côté d'un autre terrain retiré)
-  // route et niveau : seulement ce que Carburant a changé depuis sa dernière lecture (R-F4) ; un geste de la Carte écrit entre-temps
-  // reste (SOG-0013) ; le reste des champs de Carburant comme avant
-  // le cadre n'écrit que progress (R-F4) : un enregistrement qu'il a écrit en dernier n'a pas de route à faire valoir (une
-  // lecture d'avant une écriture de Carburant la ramenait) ; la route et le niveau de Carburant y sont remis
-  const ch = CF.changesOf(cur.by === 'frame' ? CF.routeBase(cur) : s.base, s.flight);
+  // seulement ce que Carburant a changé depuis sa dernière lecture — la route et le niveau (R-F4, SOG-0013 : un geste de la Carte écrit
+  // entre-temps reste) et, depuis le 29/12, ses autres champs (la mission quittée ailleurs ne revient plus) : flight_write.js
   // SOG-0375 : une route reprise de l'enregistrement retrouve les positions d'X-Plane gardées sur ce poste
-  s.flight = xpRestore(CF.applyChanges(CF.merge(cur, s.flight, {
-    fields: CF.FUEL_FIELDS.filter(k => k !== 'route' && k !== 'level'),
-    progressKeys: CF.FUEL_PROGRESS,
-    by: 'fuel'
-  }), ch));
-  s.base = CF.routeBase(s.flight);
+  const had = s.flight.mission ?? null;
+  s.flight = xpRestore(FW.recordOf(cur, s.flight, s.base));
+  s.base = FW.baseOf(s.flight);
+  // la mission quittée ailleurs, reprise de l'enregistrement par CETTE écriture : onFlight ne la verra pas (il ignore nos écritures), la puce suit ici
+  if (S === s && (s.flight.mission ?? null) !== had) mChipDraw();
   const out = xpStrip(s.flight); // SOG-0375 : ce qui part au dépôt, sans position venue d'X-Plane
   // SOG-0209 : une écriture dont seuls updated_at et by changeraient n'est pas faite (chaque écriture part en synchronisation : 50
   // commits « current_flight.json » en rafale, sans rien de neuf, chez l'utilisateur le 10 nov.) ; le vol reste celui de l'enregistrement
@@ -8995,9 +8992,10 @@ export async function mount(el, ctx) {
   S.settingsPending = fuelSettings == null;
   const kept = kept0 || {};
   S.flight = flightOf(kept);
-  // ce que l'enregistrement dit de la route et du niveau (R-F4 : on n'écrit que ce qui en diffère) ; K2924 : sans enregistrement, le vol vide
-  // de Carburant (il n'a rien changé) — jamais une route vide comptée comme changée et remise par-dessus le vol écrit ensuite par un autre
-  S.base = CF.routeBase(kept0 ? kept : S.flight);
+  // ce que l'enregistrement dit (R-F4 : on n'écrit que ce qui en diffère, la route, le niveau et les autres champs de Carburant : flight_write.js) ;
+  // K2924 : sans enregistrement, le vol vide de Carburant (il n'a rien changé) — jamais une route vide, ni un champ vide, compté comme changé et remis
+  // par-dessus le vol écrit ensuite par un autre
+  S.base = FW.baseOf(kept0 ? kept : S.flight);
   rwyTextSync(); // SOG-0089 : le texte d'un vol d'avant ce lot refait depuis le modèle, avant le premier dessin, en mémoire
   S.settings = {
     // reserveMin et contingencyPct ne sont PAS ici : tant que le pilote n'en a tapé ou gardé aucun, le devis prend le défaut de son
@@ -9218,7 +9216,7 @@ export async function mount(el, ctx) {
       pend = example ? null : CF.changesOf(S.base, S.flight);
     if (example) clearTimeout(S.flightTimer); // l'écriture en attente du vol d'avant : plus à faire
     S.flight = flightOf(pend ? CF.applyChanges(f, pend) : f);
-    S.base = CF.routeBase(f);
+    S.base = FW.baseOf(f);
     if (!S.flightPending)
       mChipDraw(); // SOG-0251 : la mission quittée ailleurs (la croix de la Carte) : la puce suit, quel que soit le chemin
     if (pend) saveFlight();
@@ -9812,7 +9810,7 @@ async function flightArrives(self, job) {
   if (gone(self) || !S.flightPending) return;
   if (!S.flightSeen) {
     S.flight = flightOf(kept);
-    S.base = CF.routeBase(kept || S.flight); // K2924 : sans enregistrement, le vol vide de Carburant
+    S.base = FW.baseOf(kept || S.flight); // K2924 : sans enregistrement, le vol vide de Carburant
     rwyTextSync(); // SOG-0089 : le vol arrivé tard, refait avant son dessin
   }
   flightDefaults(kept || {});

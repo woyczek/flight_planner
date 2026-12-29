@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Fuel: a mission left from the Map while Fuel was recalculating no longer comes back — Fuel now writes to the flight only what it changed itself.
 - Design: a slider (`input[type=range]`, the Layers of the Map) takes the accent of the design like the tick boxes — it kept the blue of the browser in every design (standard, cabinet, aqua: `--sog-accent`; metro: `--sog-module`); case K3052 checks the four designs.
 - Map, Layers: under « Terrains · toujours affichés », a line says that closed airfields are not drawn and that the search finds them (four languages, case K3336).
 - Report: a saved report that keeps a measured flight shows « Débriefing du vol » under the kept aggregate; it opens the debriefing of that flight in Mes vols (`#flightlog?debrief=<key>`, the key of Mes vols) (case K3335).

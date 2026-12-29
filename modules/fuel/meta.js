@@ -59,7 +59,7 @@ export const meta = {
     'route_lines.js', 'unread.js', 'plan_lines.js', 'autonomy.js',
     'copy_said.js', 'route_texts.js', 'weather_texts.js', 'wx_hours.js', 'mass.js', 'mass_view.js', 'load.js', 'load_view.js',
     'load_ctl.js', // les masses et le chargement du devis (SPEC § 3.1)
-    'brief.js', 'brief_view.js', 'brief_ctl.js', 'brief_text.js', 'brief_trend.js', 'daylight.js', 'endurance.js',
+    'brief.js', 'brief_view.js', 'brief_ctl.js', 'brief_text.js', 'brief_trend.js', 'daylight.js', 'flight_write.js', 'endurance.js',
     'sigmet_route.js', 'sigmet_ctl.js',
     '../../frame/lib/sigmet.js', // les SIGMET du vol (SPEC § 11 bis) ; sigmet.js : crossings, importé par sigmet_route.js
     'route_timing.js', 'auto_words.js', 'mission_names.js',
