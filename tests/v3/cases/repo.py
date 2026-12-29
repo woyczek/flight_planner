@@ -11374,3 +11374,73 @@ def k3237(c):
     c.eq(([getattr(sr, n) is getattr(sh, n) for n in names], imports, funcs, ' state_home.py ' in dist, 'NOTHING ELSE ENTERS THIS FILE, EVER' in src),
          ([True] * len(names), ['os', 'sys'], ['_absolute', '_home', 'form', 'keep', 'launcher'], True, True),
          'state_roots re-exports the very objects of state_home; state_home imports os and sys only and holds exactly the marker, the keep folder and the launcher folder; it is shipped', what='split')
+
+@case('K3238', 'The folder where pip writes the optional libraries is the launcher\'s own folder of the account (tools/state_home.py `launcher`, the same as the refusal `libs_declined` and the bytecode): beside the suite in the ZIP form (nothing changes), in the folder of the state of the account when the suite is INSTALLED (the installation folder stays byte for byte: it is root\'s on Linux and macOS, pip fails there); `--target` follows; a state that cannot be placed gives no folder, never a temporary one; the readers of PDF import `state_home` (in the print) and NOT `state_roots` (out of it)',
+      'K', static=True,
+      rule='the ergonomist (29 Dec 2026), from the farm: tools/optional_libs.py computed SUITE_LIBS from the place of the file, tools/install_libs.py already went through the launcher folder for libs_declined; one place for « the folder of the launcher on this computer », and the plumbing of the launcher (state_roots.py) outside the print of the readers (Sécurisation: the small file alone)',
+      tags=('launcher', 'security'))
+def k3238(c):
+    import ast
+    import importlib
+    import os
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    sr = importlib.import_module('state_roots')
+    OL = importlib.import_module('optional_libs')
+    IL = importlib.import_module('install_libs')
+    L = importlib.import_module('aero_chart_local')
+    j = os.path.join
+    tmp = tempfile.mkdtemp(prefix='k3238_')
+    seen = {}
+    try:
+        root = j(tmp, 'suite')
+        os.makedirs(root)
+        env = {'win32': {'LOCALAPPDATA': j(tmp, 'L')}, 'darwin': {'HOME': j(tmp, 'H')}, 'linux': {'HOME': j(tmp, 'H')}}
+        seen['zip'] = (OL.libs_root(root), OL.SUITE_LIBS == j(str(c.root), '.launcher', 'pylibs'))
+        open(j(root, 'installed.txt'), 'wb').write(b'deb\r\n')
+        for system, e in env.items():
+            got = OL.libs_root(root, e, system)
+            under = os.path.normcase(got).startswith(os.path.normcase(root) + os.sep)
+            seen[system] = (got == j(sr.launcher(root, e, system), 'pylibs'), under, os.path.dirname(got) == sr.launcher(root, e, system))
+        seen['refused'] = (OL.libs_root(root, {}, 'win32'), )
+        keep = OL.SUITE_LIBS      # the --target of pip for an installed suite is that folder, nothing under the installation folder
+        try:
+            OL.SUITE_LIBS = OL.libs_root(root, env['linux'], 'linux')
+            cmd = IL.pip_command(['x>=1'], venv=False, target=OL.suite_libs_dir((3, 13, 2)))
+            tgt = cmd[cmd.index('--target') + 1]
+            seen['target'] = (tgt == j(sr.launcher(root, env['linux'], 'linux'), 'pylibs', 'py313'), os.path.normcase(tgt).startswith(os.path.normcase(root) + os.sep))
+            OL.SUITE_LIBS = ''
+            seen['no folder'] = OL.suite_libs_dir((3, 13, 2))
+        finally:
+            OL.SUITE_LIBS = keep
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    def mods(name):
+        tree = ast.parse((c.root / 'tools' / name).read_text(encoding='utf-8'))
+        return {a.name.split('.')[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names} | {n.module.split('.')[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
+    seen['imports'] = ('state_home' in mods('optional_libs.py'), 'state_roots' in mods('optional_libs.py'), 'state_roots' in mods('install_libs.py'))
+    held = ['/'.join(p) for p in L.TOOL_FILES]
+    seen['print'] = ('state_home.py' in held, 'state_roots.py' in held)
+    # the print does not move when the plumbing of the launcher changes (state_roots.py), and moves when the small calculation (state_home.py) does: a copy of the files of the print in a throwaway folder
+    real_tools = L.TOOLS
+    with tempfile.TemporaryDirectory() as copy:
+        for parts in list(L.TOOL_FILES) + [('state_roots.py',)]:
+            dst = os.path.join(copy, *parts)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copyfile(os.path.join(real_tools, *parts), dst)
+        L.TOOLS = copy
+        try:
+            before = L.tool_print()
+            with open(os.path.join(copy, 'state_roots.py'), 'ab') as f:
+                f.write(b'\n# one byte of the plumbing of the launcher\n')
+            after_roots = L.tool_print()
+            with open(os.path.join(copy, 'state_home.py'), 'ab') as f:
+                f.write(b'\n# one byte of the calculation\n')
+            after_home = L.tool_print()
+        finally:
+            L.TOOLS = real_tools
+    seen['moves'] = (before == after_roots, before == after_home)
+    c.eq(seen, {'zip': (j(str(tmp), 'suite', '.launcher', 'pylibs'), True), 'win32': (True, False, True), 'darwin': (True, False, True), 'linux': (True, False, True), 'refused': ('',),
+                'target': (True, False), 'no folder': '', 'imports': (True, False, True), 'print': (True, False), 'moves': (True, False)},
+         'the folder of the libraries is the launcher folder of state_home: <suite>/.launcher/pylibs in the ZIP form, the account\'s folder when installed (never under the installation folder), pip\'s --target follows it, a state that cannot be placed gives no folder; the readers import state_home (in the print), not state_roots (out of it)', what='pylibs folder')
