@@ -6664,3 +6664,8 @@ The user (about LFRN sheet 2, the plan of the aerodrome printed under the map): 
 
 - **Said**: at the first start a flight LFRN → LFRS is typed, then the usual aerodrome LFRN is given: `take` (automatic) and `reference.add` (the gesture) each asked the update of France: two jobs for the same country, against the user's rule (« on limite le plus possible (on réutilise) »). The launcher joins only an IDENTICAL request (same body); the bodies differ (`auto`).
 - **Decided, in the code**: `launch()` keeps, per `AeroDB` instance, the job of each country that runs; a request for the WHOLE country (no `slices`) while such a job runs joins it (`joined: true`: the same state and the same end, no call); in both directions. A job of slices does not cover the whole country: kept as before. A job that ended is forgotten. A joined request is not a new job.
+
+## 29 December 2026 — a closed list of the delivered files (the relay, I145)
+
+- **Said**: `AeroDBDelivered.read` asked by `fetch` for a delivered file that is not in the suite yet (`pelicandromes_fr.json`, `basulm_hydro.json`, `scoop_ono.json`); the failure was not kept, so every question made the request again: a 404 each time on the published site (I145, green on 26 Dec).
+- **Decided**: `AeroDBDelivered.FILES`, a closed list of the files really delivered, EMPTY today; `read` answers `null` without a request for a name not on it. The day a file enters next to `aerodb.js`, its line enters in the same commit (K3110: every name of the list is a file there, every delivered file there is on the list). The readers' cases (K3065 pelican, K3067 scooping, K3110 BASULM) inject the names they serve.

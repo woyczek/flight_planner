@@ -40502,6 +40502,7 @@ def k3065(c):
 globalThis.window = globalThis; globalThis.document = {};
 const fs = require('fs');
 eval(fs.readFileSync(process.argv[1].replace(/[^\\/]+$/, 'delivered.js'), 'utf8'));
+window.AeroDBDelivered.FILES.push('pelicandromes_fr.json', 'pelicandromes_xx.json', 'pelicandromes_es.json'); // the closed list of the delivered files (delivered.js, K3110): this case serves its own files
 eval(fs.readFileSync(process.argv[1], 'utf8'));
 const P = window.AeroDBPelican;
 const doc = (country, names) => ({ schema: 'pelicandromes', version: 1, country, datum: 'WGS84', note: 'invented', sites: names.map((n, i) => ({ name: n, icao: n === 'Pelican LFXC' ? 'LFXC' : n === 'Pelican LFXD' ? 'LFXD' : '', category: 'A', lat: 48 + i * 0.1, lon: 2 + i * 0.1, cap: 90, status: 'ok', country })) });
@@ -40600,6 +40601,7 @@ def k3067(c):
 globalThis.window = globalThis; globalThis.document = {};
 const fs = require('fs');
 eval(fs.readFileSync(process.argv[1].replace(/[^\\/]+$/, 'delivered.js'), 'utf8'));
+window.AeroDBDelivered.FILES.push('scoop_ono.json'); // the closed list of the delivered files (delivered.js, K3110): this case serves its own files
 eval(fs.readFileSync(process.argv[1], 'utf8'));
 const S = window.AeroDBScoop;
 const doc = (names, extra = {}) => ({ schema: 'scoop-ono', version: 1, edition: 2024, readAt: '2026-12-09', read: 3, sites: names.map((n, i) => ({ zone: 'EST', dept: '52', name: n, lat: 48 + i * 0.1, lon: 5, toTest: false })), ...extra });
@@ -40914,12 +40916,18 @@ globalThis.window = globalThis; globalThis.document = {};
 const fs = require('fs'), dir = process.argv[1];
 for (const f of ['delivered.js', 'basulm.js']) (0, eval)(fs.readFileSync(dir + '/' + f, 'utf8'));
 const D = window.AeroDBDelivered, B = window.AeroDBBasulm;
+const real = [...window.AeroDBDelivered.FILES]; // the closed list as delivered: the file is read below with the names of this case injected
 const BASE = 'http://localhost:8002/frame/aerodb/aerodb.js';
 const doc = (names, extra = {}) => ({ schema: 'basulm-hydro', version: 1, readAt: '2026-12-20', exportDate: '2026-12-19', unknown: 0, sites: names.map((n, i) => ({ code: 'HY' + i + 'A', name: n, lat: 43 + i / 10, lon: 5, ele: 0, status: 'HROO', ...extra })) });
 (async () => {
   const R = {}, asked = [];
   const serve = files => { globalThis.fetch = async u => { const n = String(u).split('/').pop(); asked.push(n); return n in files ? { ok: true, text: async () => typeof files[n] === 'string' ? files[n] : JSON.stringify(files[n]) } : { ok: false, text: async () => '' }; }; };
   serve({ 'a_b1.json': { x: 1 }, 'list.json': [1, 2], 'num.json': '7', 'bad.json': 'not json {', 'big.json': 'x'.repeat(5000) });
+  R.real = real;
+  R.closed = [await D.read(BASE, 'a_b1.json', 1000), asked.length]; // a name that is not in the closed list: nothing, and NO request
+  D.FILES.push('a_b1.json', 'list.json', 'num.json', 'bad.json', 'big.json', 'gone.json', 'basulm_hydro.json');
+  R.listed = [await D.read(BASE, 'a_b1.json', 1000), asked.length];
+  asked.length = 0;
   R.read = [await D.read(BASE, 'a_b1.json', 1000), await D.read(BASE, 'list.json', 1000), await D.read(BASE, 'num.json', 1000), await D.read(BASE, 'bad.json', 1000), await D.read(BASE, 'big.json', 1000), await D.read(BASE, 'gone.json', 1000)];
   asked.length = 0;
   R.names = [await D.read(BASE, '../a_b1.json', 1000), await D.read(BASE, 'dir/a_b1.json', 1000), await D.read(BASE, 'A_b1.json', 1000), await D.read(BASE, 'a_b1.JSON', 1000), await D.read(BASE, 'a b1.json', 1000), await D.read(BASE, '', 1000), await D.read(BASE, 7, 1000), await D.read(BASE, 'https://evil.example/a_b1.json', 1000), await D.read(BASE, 'a_b1.json?x=1', 1000)];
@@ -40958,6 +40966,10 @@ const doc = (names, extra = {}) => ({ schema: 'basulm-hydro', version: 1, readAt
     r = subprocess.run([node, '-e', script, str(d.resolve())], capture_output=True, text=True, encoding='utf-8', timeout=90)
     c.ok(r.returncode == 0 and r.stdout.strip().startswith('{'), (r.stdout + r.stderr)[-900:], 'node runs', 'delivered.js and basulm.js run under node with a fake fetch')
     o = json.loads(r.stdout)
+    c.eq(o['closed'], [None, 0], 'a name that is not in the closed list of the delivered files: nothing, and NO request (the published site answered a 404 at every question)', what='closed list')
+    c.eq(o['listed'], [{'x': 1}, 1], 'a name of the list: read as before, one request', what='listed')
+    live = sorted(set(p.name for pat in ('pelicandromes_*.json', 'basulm_hydro.json', 'scoop_ono.json') for p in d.glob(pat)))
+    c.eq(sorted(o['real']), live, 'the closed list and the delivered files that are NEXT TO aerodb.js say the same, both ways: every name of the list is a file there, every delivered file there (pelican sites, BASULM water, scooping list) is on the list; a file enters with its line, in the same commit', what='list both ways')
     c.eq(o['read'], [{'x': 1}, [1, 2], None, None, None, None], 'an object or a list is a document; a number, a text that is not JSON, a file over the bound, a file that is not there: nothing', what='read')
     c.eq(o['names'], [None] * 9, 'a name that is not `<a-z0-9_>.json` (a path, a capital, a space, a query, an address, not a text) is refused BEFORE any request', what='closed names')
     c.eq(o['askedForBad'], 0, 'no request was made for any of them', what='no request')
