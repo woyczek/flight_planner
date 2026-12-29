@@ -1096,6 +1096,9 @@ Autonomie line: `autonomy.js` compares quantities and gives no duration »; the 
   same `routeMoraFt` pair of points by pair (`d.terrain.legs`, `navMora` of `brief.js`). A row finds its point by its name in the order
   of the path; a TOC or a TOD takes the value of the WHOLE leg it cuts (prudent: the cut part may not cross the highest cell); a leg read
   in part: « ≥ 8 350 »; nothing read: « — ». The copied text carries the column. The Map's own navigation plan is not changed.
+- **Known limit at 390** (admitted by the ergonomist, 29 Dec 2026): the seven columns fit the frame with the widest plausible values
+  (measured in the four languages, F512), barely. A point name wider than five wide letters, or a fuel of six digits (a heavy in pounds),
+  makes the table scroll in its own frame, and the MORA column is then the first to leave the screen. A lot of its own if a tester meets it.
 - **Not done.** MEA / MSA, the cold correction (W32), the level of each row checked against its own leg: still open in R1.
 
 ## 10. Aerodrome weather (`modules/fuel/weather.js`)
