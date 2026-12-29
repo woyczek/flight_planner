@@ -60,6 +60,10 @@
       week: W,
       now: Date.parse('2026-12-23T10:00:00Z')
     },
+    MINE = {
+      ...CTX,
+      mine: true
+    }, // la lecture de l'auteur : son motif compris
     doc = (ranges, more = {}) => ({
       schema: 3,
       pilot: 'ABC',
@@ -172,7 +176,7 @@
   ck('readWeek : une plage qui commence avant lundi 00:00Z, qui finit après le lundi suivant, hors de la semaine, à l\'envers ou vide est écartée ; dimanche 22:00 → lundi 00:00 reste',
     out1.ranges.length === 1 && out1.ranges[0].end === '2026-12-28T00:00' && out1.dropped === 5, out1);
   const unk = D.readWeek(doc([r('2026-12-21T19:00', '2026-12-21T22:00', 'inconnue'), r('2026-12-22T19:00', '2026-12-22T22:00', 'conges')]),
-    CTX);
+    MINE);
   ck('readWeek : une catégorie hors de la liste est écartée (une plage), une connue reste', unk.ranges.length === 1 && unk.ranges[0].cat ===
     'conges' && unk
     .dropped === 1, unk);
@@ -257,7 +261,7 @@
     '{"categories":[{"id":"astreinte","groupe":"dispo","label":["Astreinte {SOG}","On call"],"couleur":"red;background:url(x)","ouverts":"all"},{"id":"astreinte","groupe":"dispo","label":["Doublon"]},{"id":"x","groupe":"autre","label":["Groupe inconnu"]},{"id":"old","groupe":"indispo","label":["Ancienne"],"retiree":true},{"__proto__":{"id":"proto","groupe":"dispo","label":["P"]}}]}'
   ));
   ck('categoriesOf : le fichier remplace la liste, assaini — un identifiant une fois, groupe connu, libellé complété par le français, jamais de couleur, retirée marquée',
-    cfg.length === 2 && cfg[0].id === 'astreinte' && cfg[0].label.join('|') === 'Astreinte|On call|Astreinte|Astreinte' && !(
+    cfg.length === 3 && cfg[2].id === 'indispo' && cfg[0].id === 'astreinte' && cfg[0].label.join('|') === 'Astreinte|On call|Astreinte|Astreinte' && !(
       'couleur' in cfg[0]) &&
     !('color' in cfg[0]) && cfg[1].retired === true, cfg);
   // ---- les mots courts (liste fermée) et la règle de « libre »
@@ -302,7 +306,7 @@
       .opensMission(D.catById(null, id))) && !D.opensMission(D.catById(shortCfg, 'sans_ouverts')) && !D.opensMission(null), D.catById(
       shortCfg,
       'sans_ouverts'));
-  ck('categoriesOf : 40 catégories lues au plus', D.categoriesOf({
+  ck('categoriesOf : 40 catégories lues au plus (et la catégorie sans motif, que la liste ne donnait pas)', D.categoriesOf({
     categories: Array.from({
       length: 60
     }, (_, i) => ({
@@ -310,7 +314,7 @@
       groupe: 'dispo',
       label: [`C${i}`]
     }))
-  }).length === 40);
+  }).length === 41);
   ck('readWeek : une catégorie de la compagnie est reconnue quand la liste est passée ; une des quinze qu\'elle n\'a plus est écartée', D
     .readWeek(doc([r(
       '2026-12-21T19:00', '2026-12-21T22:00', 'astreinte'), r('2026-12-22T19:00', '2026-12-22T22:00', 'tout')]), {
@@ -405,9 +409,71 @@
     }, CTX) === null);
   const cl = D.clearWeek(base, CTX);
   ck('clearWeek : la semaine vide, ses champs gardés restent', cl.ranges.length === 0 && cl.background.length === 0 && cl.va === 'SOG');
-  const back = D.withRanges(cl, CTX, D.readWeek(base, CTX).ranges);
+  const back = D.withRanges(cl, CTX, D.readWeek(base, MINE).ranges);
   ck('withRanges : remet une semaine telle qu\'elle était (« Annuler »)', JSON.stringify(back.ranges) === JSON.stringify(D.readWeek(base,
-    CTX).ranges));
+    MINE).ranges));
+
+  // ---- le motif d'une indisponibilité (ergonome, 29/12) : jamais dans le fichier que tous lisent, jamais à l'écran d'un autre
+  const cats4 = [r('2026-12-21T00:00', '2026-12-22T00:00', 'conges'), r('2026-12-22T09:00', '2026-12-22T12:00', 'recup'), r(
+      '2026-12-23T18:00', '2026-12-23T20:00', 'irl'), r('2026-12-24T00:00', '2026-12-25T00:00', 'indispo'), r('2026-12-25T18:00',
+      '2026-12-25T20:00', 'vol_hors'), r('2026-12-26T18:00', '2026-12-26T20:00', 'tout')],
+    old = doc(cats4, {
+      va: 'SOG',
+      background: cats4.slice(0, 4)
+    }),
+    ids = m => (m?.ranges || []).map(x => x.cat).join();
+  ck('readWeek : sans `mine`, un fichier ANCIEN avec motif rend « indispo » pour les trois motifs ; Occupé et Disponible tels quels',
+    ids(D.readWeek(old, CTX)) === 'indispo,indispo,indispo,indispo,vol_hors,tout', ids(D.readWeek(old, CTX)));
+  ck('readWeek : `mine` (« Mes disponibilités » de son auteur) garde le motif écrit autrefois', ids(D.readWeek(old, MINE)) ===
+    'conges,recup,irl,indispo,vol_hors,tout');
+  const cfgM = D.categoriesOf({
+    categories: [{
+      id: 'maladie',
+      groupe: 'indispo',
+      label: ['Maladie']
+    }, {
+      id: 'indispo',
+      groupe: 'dispo',
+      label: ['Piège'],
+      ouverts: 'all'
+    }]
+  });
+  ck('categoriesOf : la catégorie sans motif existe toujours, dans le groupe Indisponible, même quand la liste de la compagnie ne la donne pas ou la range ailleurs',
+    D.catById(cfgM, 'indispo')?.group === 'indispo' && D.catById(cfgM, 'indispo').label[0] === 'Indisponible' && D.catById(cfg, 'indispo')
+    ?.retired === false, cfgM);
+  ck('readWeek : un motif AJOUTÉ par la compagnie (« Maladie ») devient « indispo » lui aussi : la règle est le groupe, pas une liste de mots',
+    ids(D.readWeek(doc([r('2026-12-21T00:00', '2026-12-22T00:00', 'maladie')]), {
+      ...CTX,
+      cats: cfgM
+    })) === 'indispo');
+  const sp = safe(() => D.splitReasons(old, CTX)),
+    shared = JSON.stringify(sp.v?.shared || 'conges');
+  ck('splitReasons : le document partagé — ranges ET background — ne porte aucun motif, ses champs gardés restent ; le motif, lui, est dans le document de l\'appareil, daté de sa semaine',
+    sp.ok && !/conges|recup|irl/.test(shared) && sp.v.shared.va === 'SOG' && sp.v.shared.ranges.length === 6 && sp.v.shared.background
+    .length === 4 && ids(sp.v.reasons) === 'conges,recup,irl' && sp.v.reasons.pilot === 'ABC' && sp.v.reasons.week === W, sp);
+  ck('splitReasons : sans motif, rien pour l\'appareil (null)', sp.ok && D.splitReasons(doc([r('2026-12-24T00:00', '2026-12-25T00:00',
+    'indispo')]), CTX).reasons === null);
+  const jn = safe(() => D.joinReasons(sp.v.shared, sp.v.reasons, CTX));
+  ck('joinReasons : l\'auteur relit sa semaine telle qu\'il l\'a écrite', jn.ok && ids(D.readWeek(jn.v, MINE)) ===
+    'conges,recup,irl,indispo,vol_hors,tout', jn);
+  ck('joinReasons : sans document de l\'appareil (un autre appareil, une sauvegarde reprise), « indispo »', ids(D.readWeek(D.joinReasons(sp
+    .v?.shared, null, CTX), MINE)) === 'indispo,indispo,indispo,indispo,vol_hors,tout');
+  const cutS = doc([r('2026-12-21T08:00', '2026-12-22T00:00', 'indispo'), r('2026-12-22T09:00', '2026-12-22T12:00', 'tout'), r(
+    '2026-12-23T08:00', '2026-12-23T19:00', 'indispo')]);
+  ck('joinReasons : une plage changée ailleurs — raccourcie, elle garde son motif ; devenue « Disponible », elle n\'en prend pas ; à peine recouverte (moins de la moitié), non plus',
+    ids(D.readWeek(D.joinReasons(cutS, sp.v?.reasons, CTX), MINE)) === 'conges,tout,indispo');
+  const badR = safe(() => [null, 5, 'x', [], {}, JSON.parse('{"__proto__":{"ranges":[]},"pilot":"ABC"}'), {
+    ...(sp.v?.reasons || {}),
+    pilot: 'XYZ'
+  }, {
+    ...(sp.v?.reasons || {}),
+    week: '2026-W51'
+  }].map(x => ids(D.readWeek(D.joinReasons(sp.v.shared, x, CTX), MINE))));
+  ck('joinReasons, splitReasons : un document de l\'appareil illisible, d\'un autre pilote ou d\'une autre semaine ne donne aucun motif, jamais une exception',
+    badR.ok && badR.v.every(x => x === 'indispo,indispo,indispo,indispo,vol_hors,tout') && safe(() => [D.splitReasons(null, null), D
+      .splitReasons('x', CTX), D.joinReasons(null, null, null)]).ok, badR);
+  ck('reasonsPath : device/availability/ABC/2026-W52.json, sous l\'appareil ; trigramme ou semaine invalide → null', D.reasonsPath?.('abc',
+    W) === 'device/availability/ABC/2026-W52.json' && D.reasonsPath('../X', W) === null && D.reasonsPath('ABC', '2027-W53') === null);
   ck('les opérations ne touchent pas le document donné (pures)', base.ranges.length === 2 && base.pirate === '<img src=x>' && prev.ranges[0]
     .start ===
     '2026-12-14T19:00');
@@ -431,7 +497,7 @@
     '2026-12-21T19:00',
     '2026-12-21T20:00', 'conges'), r('2026-12-22T19:00', '2026-12-22T20:00', 'defense'), r('2026-12-23T19:00',
     '2026-12-23T20:00', 'conges'), r(
-    '2026-12-24T19:00', '2026-12-24T20:00', 'tout')]), CTX), null], null, 2).join() === 'conges,tout');
+    '2026-12-24T19:00', '2026-12-24T20:00', 'tout')]), MINE), null], null, 2).join() === 'conges,tout');
   ck('rangeOfDay : de 22:00 à 01:30 finit le lendemain ; toute la journée : 00:00 → lendemain 00:00', JSON.stringify(D.rangeOfDay(Date.UTC(
         2026, 11, 26),
       1320, 90, 'tout')) === JSON.stringify(r('2026-12-26T22:00', '2026-12-27T01:30')) && D.rangeOfDay(Date.UTC(2026, 11, 26), 0, 0,

@@ -302,9 +302,9 @@
       pilot: 'MNO',
       covers: false,
       pieces: [{
-        cat: 'recup',
-        short: 'Récupération',
-        label: 'Récupération',
+        cat: 'indispo', // déclarée « Récupération » dans le fichier : le motif n'est pas rendu
+        short: 'Indisponible',
+        label: 'Indisponible',
         hours: '8–10Z',
         whole: false,
         color: 'var(--sog-muted)'
@@ -736,9 +736,9 @@
       hours,
       whole
     })));
-  ck('declaredOn : JKL en congés journée le lundi, sans at — « Congés », « journée », whole ; la forme exacte { cat, short, hours, whole }',
+  ck('declaredOn : JKL en congés journée le lundi, sans at — « Indisponible » (jamais le motif d\'un autre), « journée », whole ; la forme exacte { cat, short, hours, whole }',
     dOn('JKL').v === dj([
-      ['conges', 'Congés', 'journée', true]
+      ['indispo', 'Indisponible', 'journée', true]
     ]), dOn('JKL'));
   ck('declaredOn : DEF « Vol hors cie » 19–23Z — à 10:00Z rien (la plage ne recouvre pas l\'heure) ; à 20:00Z « Vol hors cie », « 19–23Z » ; sans at, la plage du jour',
     dOn('DEF', {
@@ -760,7 +760,7 @@
     }).v === '[]' && dOn('MNO', {
       at: H(20)
     }).v === '[]' && dOn('MNO').v === dj([
-      ['recup', 'Récupération', '8–10Z', false]
+      ['indispo', 'Indisponible', '8–10Z', false]
     ]), [dOn('ABC'), dOn('MNO', {
       at: H(20)
     }), dOn('MNO')]);
@@ -783,13 +783,13 @@
   }).v);
   ck('declaredOn : quatre langues — le mot court de la liste fermée et le mot « journée » de Coordination (all day, ganztägig, todo el día)',
     JSON.stringify(words4) === JSON.stringify([dj([
-      ['conges', 'Holidays', 'all day', true]
+      ['indispo', 'Unavailable', 'all day', true]
     ]), dj([
-      ['conges', 'Urlaub', 'ganztägig', true]
+      ['indispo', 'Verhindert', 'ganztägig', true]
     ]), dj([
-      ['conges', 'Vacaciones', 'todo el día', true]
+      ['indispo', 'No disponible', 'todo el día', true]
     ]), dj([
-      ['conges', 'Vacaciones', 'todo el día', true]
+      ['indispo', 'No disponible', 'todo el día', true]
     ])]) && JSON.parse(dOn('DEF', {
       lang: 'en'
     }).v)[0].short === D.shortLabel(D.catById(null, 'vol_hors'), 1), words4);
@@ -803,9 +803,9 @@
       at: MON + 2 * DAY + 30 * 60e3
     }))),
     nWed = safe(() => JSON.stringify(F.declaredOn(nightD, MON + 2 * DAY, 'STU')));
-  ck('declaredOn : une plage qui passe minuit (« Activ. réelle » mardi 22–01Z) — le mardi « 22–01Z » ; le mercredi à 00:30Z elle recouvre l\'heure, « 22–01Z » ; le mercredi sans heure : rien',
+  ck('declaredOn : une plage qui passe minuit (« Activité réelle » mardi 22–01Z, dite « Indisponible ») — le mardi « 22–01Z » ; le mercredi à 00:30Z elle recouvre l\'heure, « 22–01Z » ; le mercredi sans heure : rien',
     nTue.v === dj([
-      ['irl', 'Activ. réelle', '22–01Z', false]
+      ['indispo', 'Indisponible', '22–01Z', false]
     ]) && nWedAt.v === nTue.v && nWed.v === '[]', [nTue, nWedAt, nWed]);
   const hPrev = {
       JKL: doc('JKL', [
@@ -829,9 +829,9 @@
     }, hCur);
   ck('declaredOn : prev — congés dimanche 22–24Z (W51) + lundi 0–3Z : à 00:30Z la plage entière « 22–03Z » ; sans prev « 0–3Z » ; sans heure, prev n\'ajoute rien (« 0–3Z »)',
     withP.v === dj([
-      ['conges', 'Congés', '22–03Z', false]
+      ['indispo', 'Indisponible', '22–03Z', false]
     ]) && noP.v === dj([
-      ['conges', 'Congés', '0–3Z', false]
+      ['indispo', 'Indisponible', '0–3Z', false]
     ]) && dayP.v === noP.v, [withP, noP, dayP]);
   const busyDay = {
     DEF: doc('DEF', Array.from({

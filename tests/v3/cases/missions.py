@@ -5,7 +5,7 @@ import json
 import re
 import time
 
-from lib import Fail, case, norm, tx
+from lib import Fail, case, forget, norm, tx
 
 M = '[data-module="missions"]'
 MS = 'modules/missions/module.js'
@@ -19457,7 +19457,10 @@ def n317(c):
     c.tap(f'{CP} [data-do=copy]')
     want = [{'start': '2026-12-14T19:00', 'end': '2026-12-14T22:00', 'cat': 'tout'}, {'start': '2026-12-16T20:00', 'end': '2026-12-16T22:30', 'cat': 'exercice_vol'},
             {'start': '2026-12-18T00:00', 'end': '2026-12-19T00:00', 'cat': 'conges'}, {'start': '2026-12-19T22:00', 'end': '2026-12-20T01:30', 'cat': 'tout'}]
+    want[2] = {**want[2], 'cat': 'indispo'}  # the shared file never carries the reason (« Congés »); it stays on this device, below
     d = c.until_doc(W51, lambda v: v and v.get('ranges') == want, what='the four slots of week 50, seven days later, in my week 51', timeout=10000)
+    kept = c.doc('device/availability/ABC/2026-W51.json') or {}
+    c.eq([r.get('cat') for r in kept.get('ranges', [])], ['conges'], 'the reason of the copied unavailability is kept on this device', what='reason copied')
     c.eq(d.get('background'), [want[2]], 'the unavailability is copied too (and stands in the background, as the V2 reads it)', what='background')
     c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.includes('4 plages reprises de la semaine 50') && n.querySelector('[data-act]'))",
             timeout=8000, what='the note « 4 plages reprises de la semaine 50. » with « Annuler »')
@@ -19654,7 +19657,7 @@ def n319(c):
              'ABC opened: « Rien de déclaré ce jour. » stays on his line, ONCE (the opened line does not say it again)', what='ABC opened')
         c.tap(f'{CP} .cw-dow [data-d="2"]')
         c.until(f"document.querySelector('{CP} .cw-dow [aria-pressed=true]')?.dataset.d === '2'", what='Wednesday 23')
-        c.eq(c.js(rg), ['Récupération 9–12Z'], 'STU on Wednesday: nothing of the slot of Tuesday night', what='STU Wednesday')
+        c.eq(c.js(rg), ['Indisponible 9–12Z'], 'STU on Wednesday: nothing of the slot of Tuesday night (« Récupération » in his file: never said to another)', what='STU Wednesday')
         c.tap(f'{CP} .cw-dow [data-d="3"]')
         c.until(f"!!document.querySelector('{CP} .cw-row[data-p=MNO] a.cw-m')", what='Thursday 24: MNO and his mission')
         c.eq(c.js(f"[...document.querySelectorAll('{CP} .cw-row[data-p=MNO] .cw-none')].map(e => e.textContent)"), ['rien de déclaré'],
@@ -19705,7 +19708,7 @@ def n319(c):
     c.eq(c.js(f"[...document.querySelectorAll('{CP} tr[data-p=MNO] .cw-none')].map(e => e.textContent)"), ['rien de déclaré'],
          'MNO: « rien de déclaré » under his name only; the cell of his mission on Thursday does not say it again', what='MNO')
     rg = "[...document.querySelectorAll('%s tr[data-p=STU] td:nth-child(%d) .cw-rg')].map(e => e.textContent.replace(/\\s+/g, ' ').trim())"
-    c.eq([c.js(rg % (CP, 3)), c.js(rg % (CP, 4))], [['Pour tout 22–01Z'], ['Récupération 9–12Z']],
+    c.eq([c.js(rg % (CP, 3)), c.js(rg % (CP, 4))], [['Pour tout 22–01Z'], ['Indisponible 9–12Z']],
          'STU: « Pour tout 22–01Z » in the cell of Tuesday, nothing of it on Wednesday', what='STU midnight 1280')
     words = {'fr': 'journée', 'en': 'all day', 'de': 'ganztägig', 'es': 'todo el día'}
     partial = {'fr': 'Seuls paraissent les pilotes qui ont déclaré une plage ou ont une mission cette semaine.',
@@ -21280,13 +21283,15 @@ def n363(c):
 
 
 @case('N364', 'Coordination › Mes disponibilités: under the title, before anything can be written, one line says who reads it (« Vos disponibilités sont '
-      'lues par tous les pilotes de la compagnie. »), in the four languages, on an empty week as on a full one, without a trigram too, above every '
+      'lues par tous les pilotes de la compagnie. Le motif d’une indisponibilité reste sur cet appareil. »), in the four languages, on an empty week as on a full one, without a trigram too, above every '
       'button that writes', 'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=True,
       rule='the ergonomist, 29 Dec 2026: the availability is personal data in a file every pilot of the airline reads; the pilot reads it ON THE '
            'SCREEN before writing, not only in the help')
 def n364(c):
-    said = {'fr': 'Vos disponibilités sont lues par tous les pilotes de la compagnie.', 'en': 'Your availability can be read by every pilot of the airline.',
-            'de': 'Ihre Verfügbarkeiten können alle Piloten der Gesellschaft lesen.', 'es': 'Todos los pilotos de la compañía pueden leer su disponibilidad.'}
+    said = {'fr': 'Vos disponibilités sont lues par tous les pilotes de la compagnie. Le motif d’une indisponibilité reste sur cet appareil.',
+            'en': 'Your availability can be read by every pilot of the airline. The reason for an unavailability stays on this device.',
+            'de': 'Ihre Verfügbarkeiten können alle Piloten der Gesellschaft lesen. Der Grund einer Nichtverfügbarkeit bleibt auf diesem Gerät.',
+            'es': 'Todos los pilotos de la compañía pueden leer su disponibilidad. El motivo de una indisponibilidad se queda en este dispositivo.'}
     mine = ['disponibilites/ABC/2026-W52.json', {'schema': 3, 'pilot': 'ABC', 'week': '2026-W52', 'tz': 'UTC', 'updated_at': '2026-12-20T10:00:00Z', 'by': 'ABC',
             'ranges': [{'start': '2026-12-21T19:00', 'end': '2026-12-21T22:00', 'cat': 'tout'}]}, 'document']
     c.page.clock.set_fixed_time('2026-12-23T10:00:00Z')
@@ -21302,3 +21307,112 @@ def n364(c):
         c.eq(over, 0, 'no button that writes stands above the line', what=f'{name}: read before writing')
     c.shot(f'N364_{c.design}_{c.width}_{c.lang}.png')
     c.check_errors()
+
+
+# ---- the reason of an unavailability (the ergonomist, 29 Dec 2026): on the device of the pilot who wrote it, never in the file every pilot reads
+_REASON_WORDS = ('Congés', 'Récup', 'Activ. réelle', 'Activité réelle', 'conges', 'recup', '"irl"')
+
+
+@case('N374', 'Coordination › Mes disponibilités: the reason of an unavailability never reaches the shared file — an OLD file of mine that carries '
+      '« Congés » keeps it on my screen; adding « Récupération » writes « Indisponible » and the hours for BOTH in disponibilites/, the two reasons in '
+      'device/availability/ (never queued to be sent); read again after a reload; removed then « Annuler »: the reason comes back; without the '
+      'document of the device (another device, a backup taken back) my slots read « Indisponible »', 'N', tags=('missions',), designs=('standard',),
+      screens=True, phone=True, langs4=False,
+      rule='the ergonomist and the security session, 29 Dec 2026: the shared file carries the generic category and the hours, even when an old file is '
+           'written again; the reason stays on the device of its author, never synchronised, never lost without a word')
+def n374(c):
+    W52, DEV = 'disponibilites/ABC/2026-W52.json', 'device/availability/ABC/2026-W52.json'
+    mine = _cw_week('ABC', [('2026-12-21T00:00', '2026-12-22T00:00', 'conges')])
+    mine['background'] = list(mine['ranges'])
+    cats = lambda v: [r.get('cat') for r in (v or {}).get('ranges', [])]
+    slots = lambda: c.js(f"[...document.querySelectorAll('{CP} .cp-rg span')].map(e => e.textContent.trim())")
+    week = f"!!document.querySelector('{CP} [data-view=dispos] [data-week=\"2026-W52\"] ') && !!document.querySelector('{CP} .cp-rg')"
+    c.page.clock.set_fixed_time('2026-12-23T10:00:00Z')
+    _cpco_entry(c)
+    c.open('cpco?view=dispos', wait=False, app='company', docs=[[W52, mine, 'document']])
+    c.until(week, timeout=30000, what='my week, an old file with its reason')
+    c.settle()
+    c.eq(slots(), ['Congés'], 'my own old file: I read the reason I wrote', what='old file, its author')
+    c.tap(f'{CP} .cp-acts [data-do=add]')
+    c.until(f"!!document.querySelector('{CP} [data-sheet=add]')", what='the sheet « Ajouter une plage »')
+    c.tap(f'{CP} [data-sheet] [data-g=indispo]')
+    c.page.locator(f'{CP} [data-sheet] [data-k=cat][value=recup]').check()
+    c.tap(f'{CP} [data-sheet] [data-do=save]')
+    doc = c.until_doc(W52, lambda v: cats(v) == ['indispo', 'indispo'], what='the two slots written without their reason', timeout=10000)
+    raw = json.dumps(doc, ensure_ascii=False)
+    c.ok(not any(w in raw for w in _REASON_WORDS), raw[:300], 'no reason anywhere in the shared file, the background included', what='shared file')
+    c.eq(cats(c.until_doc(DEV, lambda v: v, what='the document of the device', timeout=10000)), ['conges', 'recup'],
+         'the two reasons are on this device, the old one too', what='device')
+    queued = c.js("""async () => { const db = await new Promise((res, rej) => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) });
+      const keys = await new Promise(res => { const q = db.transaction('pending').objectStore('pending').getAllKeys(); q.onsuccess = () => res(q.result) });
+      db.close(); return keys.filter(k => String(k).startsWith('device/')) }""")
+    c.eq(queued, [], 'nothing of the device waits to be sent', what='never synchronised')
+    c.until(f"document.querySelectorAll('{CP} .cp-rg').length === 2", what='the two slots on the screen')
+    c.page.reload()
+    c.until(week, timeout=30000, what='my week after a reload')
+    c.eq(slots(), ['Congés', 'Récupération'], 'read again: my reasons, on this device', what='reload')
+    c.shot(f'N374_{c.design}_{c.width}_fr_motif_auteur.png')
+    c.tap(f'{CP} .cp-rg[data-i="1"]')
+    c.until(f"document.querySelector('{CP} [data-sheet=edit] [data-k=cat]:checked')?.value === 'recup'", what='the slot opened again on its reason')
+    c.tap(f'{CP} [data-sheet] [data-do=remove]')
+    c.until_doc(DEV, lambda v: cats(v) == ['conges'], what='the reason of the slot removed leaves the device too', timeout=10000)
+    c.until("!!document.querySelector('#fNotes .f-note [data-act]')", timeout=8000, what='the note with « Annuler »')
+    c.tap('#fNotes .f-note [data-act]')
+    c.until_doc(DEV, lambda v: cats(v) == ['conges', 'recup'], what='« Annuler » puts the reason back', timeout=10000)
+    c.until_doc(W52, lambda v: cats(v) == ['indispo', 'indispo'], what='and the shared file still has none', timeout=10000)
+    c.check_errors()
+    forget(c.page, [DEV], c.base)
+    c.open('cpco?view=dispos', wait=False, app='company')
+    c.until(week, timeout=30000, what='my week without the document of the device')
+    c.eq(slots(), ['Indisponible', 'Indisponible'], 'another device, or a backup taken back: « Indisponible »', what='another device')
+    c.check_errors()
+
+
+@case('N375', 'Coordination › Semaine and Missions › « Affecter »: the files of the OTHER pilots, written before with a reason (« Congés », « Récupération », '
+      '« Activité réelle »), read « Indisponible »: no reason in the text, the titles nor the detail, on any day; the busy group stays as it is (« Vol hors cie », '
+      '« DCS »); no file is written again by reading', 'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='the ergonomist, 29 Dec 2026: never the reason of another pilot on the screen, even an old one; the busy group is not a personal reason; each pilot '
+           'writes only his own file, at his next gesture')
+def n375(c):
+    docs = _cw_docs()
+    c.page.clock.set_fixed_time('2026-12-21T10:00:00Z')
+    _cpco_entry(c)
+    c.open('cpco?view=week', wait=False, app='company', docs=docs)
+    c.until(f"document.querySelector('{CP}')?.textContent.includes('JKL')", timeout=30000, what='the week of the pilots')
+    c.settle()
+    seen = ''
+    if c.count(f'{CP} .cw-dow [data-d]') and c.js(f"document.querySelector('{CP} .cw-dow').getBoundingClientRect().width > 0"):
+        for d in range(7):
+            c.tap(f'{CP} .cw-dow [data-d="{d}"]')
+            c.until(f"document.querySelector('{CP} .cw-dow [aria-pressed=true]')?.dataset.d === '{d}'", what=f'day {d}')
+            c.js(f"document.querySelectorAll('{CP} .cw-row .cw-pb').forEach(b => b.click())")
+            seen += c.js(f"document.querySelector('{CP}').innerHTML")
+            if d == 0:
+                c.shot(f'N375_{c.design}_{c.width}_fr_semaine_autre.png')
+    else:
+        c.shot(f'N375_{c.design}_{c.width}_fr_semaine_autre.png')
+        for p in ('JKL', 'STU', 'PQR'):
+            for d in range(7):
+                c.js(f"document.querySelector('{CP} tr[data-p={p}] [data-do=cell][data-d=\"{d}\"]')?.click()")
+                seen += c.js(f"document.querySelector('{CP}').innerHTML")
+        seen += c.js(f"document.querySelector('{CP}').innerHTML")
+    c.eq([w for w in _REASON_WORDS if w in seen], [], 'no reason of another pilot, in the text nor in a title', what='no reason')
+    c.ok('Indisponible' in seen and 'Vol hors cie' in seen and 'DCS' in seen, '', '« Indisponible » is said, the busy group keeps its words', what='said')
+    for path, before, _ in docs:
+        c.ok(c.doc(path) == before, path, 'reading writes nothing', what=path)
+    c.check_errors()
+    # « Affecter » of Missions: the state line of a pilot on leave
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    try:
+        c.js(_DW_CLEAR)
+        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION]])
+        c.open('missions?open=X-905A&assign=JKL&at=2026-12-21T20:00:00Z', wait=False, app='company', trigram='QRS',
+               docs=[['device/level.json', {'level': 2}, 'cache'], *[d for d in docs if '/JKL/' in d[0]]])
+        line = f'{_AS_BOX} [data-as-taken] [data-as-state="declared"]'
+        c.until(f"!!document.querySelector('{line}')", timeout=20000, what='the declared line of JKL')
+        c.eq(norm(c.text(line)), 'JKL a déclaré : Indisponible, journée.', '« Affecter » says « Indisponible », never « Congés »', what='state line')
+        html = c.js(f"document.querySelector('{_AS_BOX}').innerHTML")
+        c.eq([w for w in _REASON_WORDS if w in html], [], 'no reason anywhere in the form', what='form')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
