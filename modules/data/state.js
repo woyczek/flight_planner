@@ -52,6 +52,9 @@ export const tt = (row, v) => v && typeof v === 'object' ? S.ctx.t([agree(S.ctx.
   v); // les marques « (s) » des textes sont résolues par le nombre qui les précède (frame/lib/plural.js)
 /** Langue de l'appli (« fr », « en », « de », « es »). */
 export const lang = () => S.ctx.lang?.() || 'fr';
+/** Le toucher d'un bouton est-il EN COURS (l'activation transitoire du navigateur) ? Lu à l'ENTRÉE du geste (un clic, avant tout `await`), jamais plus tard : sert au booléen fermé `gesture` de `base/fetch` (« Mettre à jour »
+ *  de la France prend alors aussi la liste des hélistations du SIA, AeroDB 0b72afc2e5 ; sans lui, jamais). Un navigateur qui ne dit pas l'activation : faux (la liste ne se prend pas). */
+export const touched = () => window.navigator?.userActivation?.isActive === true;
 /** « 01/10/2026 » : la date d'un « AAAA-MM-JJ… » dans l'écriture de la langue de l'appli ; null si absente ou illisible (jamais une chaîne vide :
  *  l'appelant qui omet la date se sert du null, SOG-0927 n° 8). */
 export const dateText = v => dayWritten(v, lang());

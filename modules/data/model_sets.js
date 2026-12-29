@@ -424,7 +424,11 @@ export function setArgs(set, verb, sel = {}) {
     zones: ids
   } : {
     zones: ids,
-    personal: [...(sel.personal || [])]
+    personal: [...(sel.personal || [])],
+    ...(verb === 'fetch' && sel.gesture === true ? {
+      gesture: true
+    } :
+    {}) // le geste du pilote (un booléen FERMÉ, posé seulement par « Mettre à jour » quand le toucher est en cours) : la liste des hélistations du SIA ne se prend que sur lui (AeroDB 0b72afc2e5)
   };
   if (set === 'proc') return {
     states: [...new Set(ids)].sort() // 1 à 2 préfixes, triés et sans doublon (« K » avant « LF »), comme le lanceur les prend

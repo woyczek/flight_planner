@@ -20752,3 +20752,49 @@ def k3085(c):
     b = re.findall(r"export\s+const\s+WORLD_GAP_S\s*=\s*(\d+)\s*;", js)
     c.eq((len(a), len(b)), (1, 1), 'each constant is written once, in a form this case reads', what='found')
     c.eq(a, b, 'the launcher and the page wait the same number of seconds between two departs of the world weather', what='MIN_GAP == WORLD_GAP_S')
+
+
+@case('K3233', 'Données: only the touch of « Mettre à jour » sends the closed boolean `gesture: true` with base/fetch (the France update takes the list of the SIA helistations, AeroDB 0b72afc2e5); setArgs keeps it for the fetch of a base alone and only when it is true; the touch is read at the entry of startUpdate and zoneUpdate (before any await); no other launch of base/fetch carries it', 'K', static=True, tags=('data',),
+      rule='the relay (29 Dec 2026), the ergonomist: the helistation list is taken only on the pilot\'s gesture; the buttons « Mettre à jour » of modules/data must send it, and only they (not a queue resume, not a take by itself, not the usual field)')
+def k3233(c):
+    import shutil
+    import subprocess
+    from lib import Skip
+    node = shutil.which('node')
+    if not node:
+        raise Skip('Node is not here: model_sets.js was not run')
+    script = r"""
+const fs = require('fs');
+const src = fs.readFileSync('modules/data/model_sets.js', 'utf8').replace(/import\s*\{[^}]*\}\s*from\s*'[^']*';[^\n]*/g, '');
+const A = new Function('obj', 'num', src.replace(/^export /gm, '') + '\nreturn { setArgs };')(x => x, x => x);
+const f = (set, verb, g) => A.setArgs(set, verb, { ids: ['fr', 'gb'], personal: ['nats'], ...(g === undefined ? {} : { gesture: g }) });
+console.log(JSON.stringify({
+  fetchTrue: f('base', 'fetch', true), fetchFalse: f('base', 'fetch', false), fetchNone: f('base', 'fetch'), fetchText: f('base', 'fetch', 'yes'), fetchOne: f('base', 'fetch', 1),
+  buildTrue: f('base', 'build', true), purgeTrue: f('base', 'purge', true), procTrue: f('proc', 'fetch', true), aircraftTrue: f('aircraft', 'fetch', true),
+}));
+"""
+    r = subprocess.run([node, '-e', script], cwd=str(c.root), capture_output=True, text=True, timeout=60)
+    got = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {'error': (r.stderr or '')[:400]}
+    base = {'zones': ['fr', 'gb'], 'personal': ['nats']}
+    c.eq(got, {'fetchTrue': {**base, 'gesture': True}, 'fetchFalse': base, 'fetchNone': base, 'fetchText': base, 'fetchOne': base, 'buildTrue': base,
+               'purgeTrue': {'zones': ['fr', 'gb']}, 'procTrue': {'states': ['fr', 'gb']}, 'aircraftTrue': {'codes': []}},
+         'setArgs carries `gesture: true` for the fetch of a base only when it is exactly true (false, absent, a text or a 1 send nothing); never for a build, a purge or another set', what='setArgs')
+    # the other side: who reads the touch, and who launches a base/fetch without it
+    code = {n: (c.root / 'modules' / 'data' / n).read_text(encoding='utf-8') for n in ('update.js', 'zoneop.js', 'follow.js', 'state.js')}
+
+    def body(text, head):
+        i = text.index(head)
+        return text[i:text.index('\n}\n', i)]
+    su, zu = body(code['update.js'], 'export async function startUpdate('), body(code['zoneop.js'], 'export async function zoneUpdate(')
+    first_await = lambda t: t.index('await ')
+    seen = {
+        'state': 'userActivation?.isActive === true' in code['state.js'] and 'export const touched' in code['state.js'],
+        'startUpdate': 0 <= su.index('touched()') < first_await(su) and 'ids: dp.fetch,\n      gesture' in su,
+        'zoneUpdate': 0 <= zu.index('touched()') < first_await(zu) and 'runStep(me, keys[i], zone, personal, gesture)' in zu,
+        'runStep': 'personal,\n    gesture' in body(code['zoneop.js'], 'async function runStep('),
+        'elsewhere': sorted(f.name for f in (c.root / 'modules' / 'data').glob('*.js') if f.name not in ('update.js', 'zoneop.js', 'state.js') and 'touched(' in f.read_text(encoding='utf-8')),
+        'fetchThenBuild': 'touched' not in body(code['follow.js'], 'export async function fetchThenBuild('),
+        'startOp': 'touched' not in body(code['follow.js'], 'export async function startOp('),
+    }
+    c.eq(seen, {'state': True, 'startUpdate': True, 'zoneUpdate': True, 'runStep': True, 'elsewhere': [], 'fetchThenBuild': True, 'startOp': True},
+         'the touch is read at the entry of startUpdate and zoneUpdate (before any await) and rides only their download; fetchThenBuild (a file chosen) and startOp (« Télécharger ») do not carry it', what='who sends the gesture')

@@ -11,6 +11,7 @@ import {
   esc,
   refusedText,
   S,
+  touched,
   tt
 } from './state.js';
 import {
@@ -366,7 +367,7 @@ export function zopRetry(zone) {
   return zoneUpdate(zone);
 }
 /** Lance le travail d'une étape par le suiveur ordinaire (la fin se dit dans le fil par threadRecord) ; la prise passe par son plan à blanc, sans question (finishPlan). */
-async function runStep(me, key, zone, personal) {
+async function runStep(me, key, zone, personal, gesture = false) {
   S.lastOp = null;
   if (key === 'pick') return settle(me, await launch('base', M.PICKUP.verb, {
     zones: [zone],
@@ -379,7 +380,8 @@ async function runStep(me, key, zone, personal) {
   const verb = key === 'download' ? 'fetch' : 'build';
   return settle(me, await launch('base', verb, M.setArgs('base', verb, {
     ids: [zone],
-    personal
+    personal,
+    gesture // seul le téléchargement le porte (setArgs l'ignore pour la construction)
   }), [zone]), true);
 }
 /** Ferme le geste de la fiche : le fil devient celui d'une opération finie, l'écran est libre (les lectures « à relire » repartent au dessin). */
@@ -396,7 +398,8 @@ function end(me) {
 export async function zoneUpdate(zone, opts = {}) {
   const me = S;
   if (!ZONE.test(zone || '') || !S.d?.cov?.ids?.includes(zone) || updateGate([zone]).disabled) return;
-  const personal = selectionOf([zone]).personal,
+  const gesture = touched(), // le toucher du bouton, lu ICI (avant tout await) ; porté par le seul téléchargement (runStep)
+    personal = selectionOf([zone]).personal,
     prev = S.cw.thread.get(zone), // le fil d'avant : gardé si ce geste est refusé avant de rien faire
     t = newThread(zone, 'running');
   t.reread = opts.reread ===
@@ -514,7 +517,7 @@ export async function zoneUpdate(zone, opts = {}) {
       if (s.st === 'fail' || s.st === 'stop') break; // pas de paquet, rien à construire : la phrase de l'étape dit pourquoi
       continue;
     }
-    await runStep(me, keys[i], zone, personal);
+    await runStep(me, keys[i], zone, personal, gesture);
     if (S !== me) return;
     const op = S.lastOp;
     if (!op) { // refusé au départ (la carte de l'opération en cours est dessinée) ou rien de pris : l'étape est en échec, dite

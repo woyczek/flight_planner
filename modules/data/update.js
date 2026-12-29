@@ -9,6 +9,7 @@ import {
   lang,
   li,
   S,
+  touched,
   tt
 } from './state.js';
 import {
@@ -127,7 +128,9 @@ export function planText(dp) {
  *  seules. Les zones qui attendent un fichier de Téléchargements sont dites (« Prendre le fichier téléchargé » d'abord) et ne sont pas construites. Rien à reconstruire : une phrase, sans question. Un téléchargement en échec ou arrêté arrête le verbe (sa fin est déjà dite) ; un état
  *  illisible aussi (on le dit : jamais une construction à l'aveugle). */
 export async function startUpdate(zones = null) {
-  const me = S;
+  const me = S,
+    gesture =
+    touched(); // le toucher du bouton, lu ICI (avant tout await) : le téléchargement plus bas porte `gesture: true` (la liste des hélistations de la France, AeroDB 0b72afc2e5) ; jamais une reprise ni une prise d'office
   if (updateGate(zones).disabled) return;
   const sel = selectionOf(zones || updateScope()
     .ids
@@ -159,7 +162,8 @@ export async function startUpdate(zones = null) {
   ) { // 2) le téléchargement des seules zones qui en ont besoin ; un échec (partiel) ne retient pas la suite : les zones sont indépendantes (SOG-0180)
     const fsel = {
       ...sel,
-      ids: dp.fetch
+      ids: dp.fetch,
+      gesture
     };
     verdict = fsel.ids.length > M.MAX_ZONES ? await runChunks(me, 'base', 'fetch', fsel) : (await settle(me, await launch('base', 'fetch',
       M.setArgs('base', 'fetch', fsel), fsel.ids), true), S.lastOp ? M.chunkVerdict('fetch', S.lastOp.out) : 'stop');
