@@ -548,6 +548,12 @@ only storages the three language transforms, which must name the three entries a
 `msiexec /a` unpacks it in a scratch folder (nothing is installed) and every file is compared, byte for byte, with
 the staged one.
 
+**The Python of the jobs** is the one the image of the machine carries: none is installed and no action sets one
+up, so the jobs `msi` and `trial` contact no site beyond the repository and the artifacts of the run. Each job says
+the version it found (`desktop/installed/image_python.sh`) and fails, before anything is built or installed, when
+it is under 3.11, the floor of the suite; in the trial, the one judged first is the one `lancer.cmd` takes (`py -3`,
+then `python`). An image without such a Python gives a red run that says so, not a download.
+
 **The trial** (`desktop/installed/windows_trial.ps1`, job `trial`, on a machine of the run, thrown away with it):
 `msiexec /i` without a question; what Windows registered (for the account, not for the machine); the installed
 files against the list of the build; the three entries and what they start. Then **every network adapter of the
@@ -602,6 +608,11 @@ postinstall, no script of its own pages.
 must hold the description, the pages and one part, with no folder of scripts and no word of a script in either
 description; the pages must be the ones the build writes; every unpacked file is compared, byte for byte, with the
 staged one, with its right to run; every path is owned by root.
+
+**The Python of the jobs**, for their own scripts, is the one the image of the Mac carries, as in section 13: no
+action sets one up. `image_python.sh` looks for `python3.12`, `python3.11`, `python3.14`, `python3.13` and `python3`,
+in the launcher's order, says each one found, takes the first at 3.11 or newer and fails, before anything is built
+or installed, when there is none.
 
 **The trial** (`desktop/installed/macos_trial.sh`, job `trial`, on a Mac of the run): `installer -pkg`; what macOS
 registered; the installed files against the list of the build; nothing an account other than root can write; the
