@@ -552,6 +552,9 @@
     const natRefresh = {
         p: null,
         failedAt: -Infinity,
+        fails: 0, // les échecs de suite (remis à zéro par une lecture réussie) : l'espacement du chemin `flight-plan` en dépend
+        sameAt: -Infinity, // la dernière lecture « inchangée » ; sameGap : 60 min si les routes sont encore valides, 30 min si elles sont périmées (la source garde un vieux message)
+        sameGap: 3600000,
         // SOG-0470 (Sécurisation) : la fin du dernier travail, réussi ou non — un travail « inchangé » ne réécrit pas l'heure de lecture, et sans elle chaque montage relançait la source passé une heure
         lastAt: -Infinity
       }, // routes NAT reprises à la demande (SOG-0263) : un travail à la fois, pas deux essais à moins de 5 minutes
@@ -3249,10 +3252,18 @@
             unchanged: got?.unchanged === true
           };
         }
-        if (now() - natRefresh.failedAt < 300000) return {
+        // le chemin `flight-plan` (un vol retouché relance la ligne à chaque changement : Sécurisation, 29 déc. 2026) est espacé plus largement : 30 min après un échec, 2 h au deuxième de suite, 60 min après une lecture « inchangée » sur des routes valides (30 min si elles sont périmées) ; le geste et la couche de la Carte gardent leurs règles
+        const fp = !force && o?.why === 'flight-plan',
+          failGap = fp ? natRefresh.fails > 1 ? 7200000 : 1800000 : 300000;
+        if (now() - natRefresh.failedAt < failGap) return {
           ...s0,
           refreshed: false,
-          retryAt: new Date(natRefresh.failedAt + 300000).toISOString()
+          retryAt: new Date(natRefresh.failedAt + failGap).toISOString()
+        };
+        if (fp && now() - natRefresh.sameAt < natRefresh.sameGap) return {
+          ...s0,
+          refreshed: false,
+          retryAt: new Date(natRefresh.sameAt + natRefresh.sameGap).toISOString()
         };
         // SOG-0470 : un travail a déjà tourné il y a peu — cinq minutes entre deux relances d'un appelant, une minute pour le geste exprès ; SOG-0841 (lot 2, a) : sans `force` (un écran qui s'ouvre), le travail porte `auto: true` et cède la place à un geste du pilote, `force` (le geste « Relire ») jamais
         const gap = force ? 60000 : 300000;
@@ -3285,14 +3296,19 @@
             natRefresh.lastAt = now(); // un travail a tourné (SOG-0470) : noté avant d'en lire l'issue
             if (r?.result?.ok === false) throw new Error('nat refresh failed');
             await natReread();
+            natRefresh.fails = 0;
             // une lecture NAT qui a réussi le dit sur son événement, jamais sur `change` (la Carte, Données et la coque y relisent)
             emitState(natFns);
             // SOG-0413 (c) : le message relu est-il le même ? (files[0].unchanged du travail : nat_tracks.json non réécrit)
-            return r?.result?.files?.[0]?.unchanged === true ? {
+            const same = r?.result?.files?.[0]?.unchanged === true;
+            natRefresh.sameAt = same ? now() : -Infinity;
+            natRefresh.sameGap = same && (await api.natState()).expired === false ? 3600000 : 1800000;
+            return same ? {
               unchanged: true
             } : true;
           } catch {
             natRefresh.failedAt = natRefresh.lastAt = now();
+            natRefresh.fails++;
             return false;
           } finally {
             natRefresh.p = null;

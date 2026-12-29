@@ -42591,3 +42591,83 @@ def k2779(c):
         with open(arc, 'wb') as f:
             f.write(_radz_zip([('RAD_2701_v1_0.xlsx', _radz_book())]))
         c.eq([Z.read_archive(arc, '2027-01-21', os.path.join(td, 'data')), Z.held_cycles(os.path.join(td, 'data'))], [{'state': 'read', 'cycle': '2027-01-21'}, ['2027-01-21']], 'the book written for an AIRAC start is listed by held_cycles', what='written is held')
+
+@case('K3359', "The NAT read that a FLIGHT starts (`natEnsure({ why: 'flight-plan' })`, called at every change of the flight since Frame no longer holds the NAT line in its `asked` set) is SPACED more widely than the other callers (Sécurisation, 29 Dec 2026): after a failure the next try waits 30 minutes, after a second failure in a row 2 hours (a read that succeeds resets the count); after a read that found the message UNCHANGED while the routes are still valid, no `flight-plan` call starts another before 60 minutes; the gesture « Read the NAT routes of the day » (`force`) and the screen that opens (`screen-open`) keep their own rules (5 minutes after a failure, 5 minutes between two jobs): source down, ten changes of the flight 6 minutes apart ask the source at most twice; routes valid and read unchanged, the same series asks once",
+      'K', tags=('aerodb',), static=True,
+      rule="Sécurisation through the relay, 29 Dec 2026 (C1 on natEnsure, tied to Frame's lot that no longer holds `fra-rad` and `nat` in `asked`): « un vol retouché toutes les 6 minutes pendant des heures relance la source jusqu'à 12 fois par heure, panne ou pas »")
+def k3359(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    script = r"""
+const vm = require('vm'), fs = require('fs'), path = require('path');
+const ROOT = process.argv[1];
+const ctx = { console, setTimeout, clearTimeout, setInterval, clearInterval, structuredClone, URL, AbortController, AbortSignal, queueMicrotask, Promise, JSON, Date, performance };
+ctx.window = ctx; ctx.self = ctx; ctx.globalThis = ctx;
+ctx.location = { href: 'http://localhost:8001/frame/aerodb/aerodb.js', origin: 'http://localhost:8001' };
+ctx.document = { currentScript: { src: 'http://localhost:8001/frame/aerodb/aerodb.js' }, createElement: () => ({}),
+  head: { append(sc) { const f = new URL(sc.src).pathname.split('/').pop();
+    setTimeout(() => { try { vm.runInContext(fs.readFileSync(path.join(ROOT, 'frame/aerodb', f), 'utf8'), ctx, { filename: f }); sc.onload && sc.onload(); } catch (e) { sc.onerror && sc.onerror(e); } }, 0); } },
+  addEventListener() {}, querySelector() { return null; } };
+ctx.navigator = {}; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {}; ctx.dispatchEvent = () => {}; ctx.CustomEvent = function (n) { this.type = n; };
+ctx.fetch = async () => { throw new Error('no network'); };
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'frame/aerodb/zones.js'), 'utf8'), ctx, { filename: 'zones.js' });
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'frame/aerodb/aerodb.js'), 'utf8'), ctx, { filename: 'aerodb.js' });
+const MIN = 60000, T0 = Date.parse('2026-11-16T08:00:00Z');
+// `outcomes`: what the launcher answers to each job asked, in turn ('fail' throws, 'ok' writes nothing, 'same' says the file is unchanged); `valid`: the zone holds routes valid at every time of the case, read 3 hours before the start (older than the hour: the read is due)
+const mk = (outcomes, valid) => {
+  const to = valid === 'expired' ? '2026-11-15T23:00:00Z' : '2026-11-17T23:00:00Z';
+  const t = { v: T0 }, asked = [];
+  const file = 'sia/base/nat/2026-11-16/meta.json';
+  const files = valid ? { [file]: { updated_at: new Date(T0 - 180 * MIN).toISOString(), data: { natTracks: { tracks: [{ id: 'A', route: ['55/50'], from: '2026-11-16T00:00:00Z', to }] } } } } : {};
+  const reader = { read: async p => p in files ? { value: JSON.parse(JSON.stringify(files[p])), rev: 'r' } : null, list: async pre => Object.keys(files).filter(p => p.startsWith(pre)), revalidate: async paths => ({ changed: [], unchanged: paths }), watch: () => () => {} };
+  const launcher = { info: () => ({ launcher: true }), job: async () => { const o = outcomes[Math.min(asked.length, outcomes.length - 1)]; asked.push(o); if (o === 'fail') throw new Error('down'); return { result: { ok: true, files: [{ unchanged: o === 'same' }] } }; } };
+  const db = ctx.AeroDB.create({ reader, launcher, lnmperf: false, now: () => t.v });
+  return { db, t, asked };
+};
+const series = async (m, opts, n = 10, step = 6) => { for (let i = 0; i < n; i++) { m.t.v = T0 + i * step * MIN; await m.db.natEnsure(opts); } return m.asked.length; };
+(async () => {
+  const out = {};
+  out.downFlight = await series(mk(['fail'], false), { why: 'flight-plan' });
+  out.downScreen = await series(mk(['fail'], false), { why: 'screen-open' });
+  out.downForce = await series(mk(['fail'], false), { force: true });
+  out.sameFlight = await series(mk(['same'], true), { why: 'flight-plan' });
+  out.sameScreen = await series(mk(['same'], true), { why: 'screen-open' });
+  out.expiredFlight = await series(mk(['same'], 'expired'), { why: 'flight-plan' }); // routes EXPIRED, the source keeps an old message: held 30 minutes, not 60
+  out.expiredScreen = await series(mk(['same'], 'expired'), { why: 'screen-open' });
+  out.later = []; // the last read is more than an hour old: re-read, valid or expired
+  for (const v of [true, 'expired']) { const q = mk(['same'], v); q.t.v = T0; await q.db.natEnsure({ why: 'flight-plan' }); q.t.v = T0 + 61 * MIN; await q.db.natEnsure({ why: 'flight-plan' }); out.later.push(q.asked.length); }
+  // the second failure in a row: two hours (a call 31 minutes after the second failure is still held)
+  let m = mk(['fail'], false);
+  m.t.v = T0; await m.db.natEnsure({ why: 'flight-plan' });
+  m.t.v = T0 + 31 * MIN; await m.db.natEnsure({ why: 'flight-plan' });
+  m.t.v = T0 + 62 * MIN; const held = await m.db.natEnsure({ why: 'flight-plan' });
+  out.twoHours = [m.asked.length, held.retryAt];
+  m.t.v = T0 + 152 * MIN; await m.db.natEnsure({ why: 'flight-plan' });
+  out.twoHoursAfter = m.asked.length;
+  // a read that succeeds resets the count: fail, ok, fail, then 31 minutes later the next try goes (30 minutes, not two hours)
+  m = mk(['fail', 'ok', 'fail', 'fail'], false);
+  for (const at of [0, 31, 40, 71]) { m.t.v = T0 + at * MIN; await m.db.natEnsure({ why: 'flight-plan' }); }
+  out.reset = m.asked;
+  // after a failure of the flight path, the screen and the gesture are not held by the 30 minutes (their own 5 minutes rule)
+  m = mk(['fail', 'ok'], false);
+  m.t.v = T0; await m.db.natEnsure({ why: 'flight-plan' });
+  m.t.v = T0 + 6 * MIN; await m.db.natEnsure({ why: 'screen-open' });
+  out.otherPaths = m.asked;
+  console.log(JSON.stringify(out)); process.exit(0);
+})();
+setTimeout(() => { console.log(JSON.stringify({ timeout: true })); process.exit(0); }, 20000);
+"""
+    r = subprocess.run([node, '-e', script, str(ROOT.resolve())], capture_output=True, text=True, encoding='utf-8', timeout=90)
+    c.ok(r.returncode == 0 and r.stdout.strip().startswith('{') and '"timeout":true' not in r.stdout, (r.stdout + r.stderr)[-900:], 'node runs', 'natEnsure runs under node with a fake launcher and a clock of the case')
+    o = json.loads(r.stdout)
+    c.eq((o['downFlight'], o['downScreen'], o['downForce']), (2, 10, 10), 'source down, ten changes of the flight 6 minutes apart: the flight path asks the source TWICE (at 0 and at 30 minutes), the screen and the gesture keep their 5 minutes (ten)', what='source down')
+    c.eq((o['sameFlight'], o['sameScreen']), (1, 10), 'routes valid and read unchanged, the same series: the flight path asks ONCE (60 minutes after an unchanged read), the screen keeps its rule', what='unchanged')
+    c.eq((o['twoHours'][0], o['twoHoursAfter']), (2, 3), 'two failures in a row: the third try waits two hours (held at 62 minutes, goes at 152)', what='two hours')
+    c.eq((o['expiredFlight'], o['expiredScreen']), (2, 10), 'routes EXPIRED and read unchanged (the source keeps an old message): the flight path asks twice in the series (held 30 minutes), the screen keeps its rule', what='expired unchanged')
+    c.eq(o['later'], [2, 2], 'a read more than an hour old is made again by the flight path, routes valid or expired: the 30 and 60 minutes end before the hour', what='later')
+    c.eq(o['reset'], ['fail', 'ok', 'fail', 'fail'], 'a read that succeeds resets the count: after fail, ok, fail the next try goes 31 minutes later (30 minutes, not two hours)', what='reset')
+    c.eq(o['otherPaths'], ['fail', 'ok'], 'the screen that opens is not held by the 30 minutes of the flight path (its own 5 minutes rule)', what='other paths')
