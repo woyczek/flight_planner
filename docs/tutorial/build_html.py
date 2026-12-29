@@ -42,13 +42,15 @@ nav.toc ul{margin:4px 0;padding-left:18px}
 
 
 def inline(s):
-    out, i = [], 0
-    for m in re.finditer(r'`([^`]+)`', s):
-        out.append(_fmt(s[i:m.start()]))
-        out.append(f'<code>{html.escape(m.group(1))}</code>')
-        i = m.end()
-    out.append(_fmt(s[i:]))
-    return ''.join(out)
+    # le code est mis de côté, puis le texte ENTIER est formaté : un gras ou un italique qui contient du code (**pas par `dpkg -i`.**) est rendu ;
+    # formaté morceau par morceau, il gardait ses étoiles à l'écran. Les marques sont deux caractères de la zone privée, jamais écrits dans une page.
+    codes = []
+
+    def keep(m):
+        codes.append(f'<code>{html.escape(m.group(1))}</code>')
+        return f'\ue000{len(codes) - 1}\ue001'
+    s = _fmt(re.sub(r'`([^`]+)`', keep, s.replace('\ue000', '').replace('\ue001', '')))   # une marque écrite dans un .md ne passe pas pour un emplacement de code
+    return re.sub('\ue000(\\d+)\ue001', lambda m: codes[int(m.group(1))], s)
 
 
 def _link(m):
@@ -144,15 +146,20 @@ def convert(md):
             out.append('<ol>' + ''.join(f'<li>{inline(x)}</li>' for x in items) + '</ol>')
         elif ln.startswith('- '):
             flush()
-            items = []
+            items = []   # [texte, sous-liste] : une ligne « ··- … » sous une puce est une puce de second rang, pas la suite de sa phrase
             while i < len(lines) and (lines[i].startswith('- ') or (lines[i].startswith('  ') and items)):
                 if lines[i].startswith('- '):
-                    items.append(lines[i][2:].strip())
+                    items.append([lines[i][2:].strip(), []])
+                elif lines[i].startswith('  - '):
+                    items[-1][1].append(lines[i][4:].strip())
+                elif items[-1][1]:
+                    items[-1][1][-1] += ' ' + lines[i].strip()
                 else:
-                    items[-1] += ' ' + lines[i].strip()
+                    items[-1][0] += ' ' + lines[i].strip()
                 i += 1
             i -= 1
-            out.append('<ul>' + ''.join(f'<li>{inline(x)}</li>' for x in items) + '</ul>')
+            out.append('<ul>' + ''.join('<li>{}{}</li>'.format(inline(x), '<ul>' + ''.join(f'<li>{inline(y)}</li>' for y in sub) + '</ul>' if sub else '')
+                                        for x, sub in items) + '</ul>')
         elif not ln.strip():
             flush()
         elif ln.startswith('*') and ln.endswith('*') and not out[1:] and not lead:

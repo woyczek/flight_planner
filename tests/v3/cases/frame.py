@@ -25549,6 +25549,36 @@ def k2341(c):
          ['<a href="premiers_pas.fr.html">x</a>', '<a href="installation.en.html">x</a>', '<a href="https://example.org/a.md" target="_blank" rel="noopener noreferrer">x</a>'], 'a link to a page of the tutorials (premiers_pas included) leads to its .html; an outside link keeps its address and opens in a new tab, noopener noreferrer', what='links')
 
 
+@case('K3379', 'The built pages of the tutorials (docs/tutorial/*.html) show no Markdown mark: outside code, no asterisk (a bold or an italic left unrendered) and no bullet « - » in the middle of a sentence (a list inside a list flattened on one line); the builder renders a bold or an italic that holds code, and a second-rank bullet as a nested list', 'K',
+      static=True, tags=('frame', 'docs'),
+      rule="29 Dec 2026 (Security, reading 32e7110c50; the Relay, confirmed on the evening train, so on the published site: « du gras qui contient du code reste en astérisques… une liste dans une liste s'écrase sur une ligne »): docs/tutorial/build_html.py formatted the text piece by piece around the code spans, so « **… `x` …** » kept its asterisks (installation, installation.linux, update: eleven pages on v3), and wrote a « ··- » line as the rest of its parent's sentence. The fix is in the builder, never in the .md. docs/site/build.py imports the same builder: one fix for both.")
+def k3379(c):
+    import html as html_mod
+    tut = ROOT / 'docs' / 'tutorial'
+    stars, bullets = {}, {}
+    for f in sorted(tut.glob('*.html')):
+        page = f.read_text(encoding='utf-8')
+        body = re.sub(r'(?s)<(style|pre|code)\b.*?</\1>', ' ', page)
+        blocks = [html_mod.unescape(re.sub(r'<[^>]+>', '', b)) for b in re.findall(r'(?s)<(?:p|li|h\d|td|th|blockquote)\b[^>]*>(.*?)(?=<(?:/?(?:p|li|ul|ol|h\d|td|th|blockquote))\b)', body)]
+        n = sum(b.count('*') for b in blocks)
+        if n:
+            stars[f.name] = n
+        flat = [b.strip()[:60] for b in blocks if re.search(r'[:;.,]\s+-\s+\S', b)]
+        if flat:
+            bullets[f.name] = flat
+    c.eq(stars, {}, 'no built page shows an asterisk outside code (red before: « **Vous utilisiez déjà la suite depuis un fichier .zip ?** »)', what='asterisks')
+    c.eq(bullets, {}, 'no built page shows a bullet « - » in the middle of a sentence (red before: « le paquet fait pour lui : - le fichier … »)', what='flattened bullets')
+    spec = importlib.util.spec_from_file_location('build_html_k3379', tut / 'build_html.py')
+    bh = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bh)
+    bh.LANG = 'en'
+    c.eq(bh.inline('**not by `dpkg -i`.** Then *see `a<b`* and [the `x` page](update.en.md)'),
+         '<strong>not by <code>dpkg -i</code>.</strong> Then <em>see <code>a&lt;b</code></em> and <a href="update.en.html">the <code>x</code> page</a>',
+         'a bold, an italic and a link that hold code are rendered, the code escaped', what='inline with code')
+    c.eq(bh.inline('a \ue0000\ue001 b `c`'), 'a 0 b <code>c</code>', 'a mark of the builder written in a .md is not taken for a place of code', what='mark in the text')
+    got = ''.join(bh.convert('- one:\n  - **`a`** first\n    and more\n  - second\n- two\n  goes on')[2])
+    c.ok('<ul><li>one:<ul><li><strong><code>a</code></strong> first and more</li><li>second</li></ul></li><li>two goes on</li></ul>' in got, got, 'a second-rank bullet is a nested list, a continuation line stays in its sentence', what='nested list')
+
 @case('K2342', 'Every link between the pages of the tutorials (docs/tutorial/*.html, and the Markdown beside them) has its target in the same folder', 'K',
       static=True, tags=('frame', 'docs'),
       rule="Parcours, 23 Dec 2026: update.de and update.es were said to quote installation.de and installation.es; a guard so that a page of one language never leads to a page that does not exist.")
