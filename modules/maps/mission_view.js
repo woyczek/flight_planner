@@ -25,6 +25,9 @@ import {
   textFromPoints
 } from '../../frame/lib/route_text.js';
 import {
+  rewrite
+} from '../../frame/lib/current_flight.js'; // lire, calculer, écrire sans écraser un autre écran (put conditionnel, Frame)
+import {
   TX
 } from './texts.js';
 import {
@@ -325,12 +328,9 @@ export const followMission = () => serial(async () => {
   schedule();
   viewSave();
 });
-/** La croix de la fenêtre d'un vol : le vol est écrit sans sa mission ni ses verrous (mission: null, missionCategory vide, route.locks et lock / mission des points retirés) ; Carburant suit, la Carte la quitte. */
-async function leaveMission() {
-  const me = S,
-    path = flightPath(),
-    cur = await S.ctx.data.get(path).catch(() => null);
-  if (S !== me || !cur) return;
+/** Le vol `cur` sans sa mission ni ses verrous (mission: null, missionCategory vide, route.locks et lock / mission des points retirés) : pure, le calcul
+ *  que rewrite refait sur le vol relu quand un autre écran a écrit entre la lecture et l'écriture. */
+function leftOf(cur) {
   const r = {
     ...(cur.route || {})
   };
@@ -353,18 +353,32 @@ async function leaveMission() {
     r.manual = false;
   }
   r.points = pts;
+  return {
+    ...cur,
+    mission: null,
+    missionCategory: '',
+    route: r,
+    by: 'maps',
+    updated_at: new Date(Math.max(Date.now(), (Date.parse(cur.updated_at || '') || 0) + 1))
+      .toISOString() // jamais plus vieux que le vol lu : l'écriture la plus récente l'emporte
+  };
+}
+/** La croix de la fenêtre d'un vol : le vol est écrit sans sa mission (leftOf) ; Carburant suit, la Carte rend le vol. L'écriture est CONDITIONNELLE (le relais,
+ *  30 déc. 2026, D184) : rewrite relit et recalcule si un autre écran (Carburant, un niveau tapé au même instant) a écrit entre la lecture et l'écriture — rien
+ *  de ce qu'il a écrit n'est effacé. Refusée par le stockage, ou relue trois fois sans aboutir : la sortie est gardée en mémoire et réécrite au retour sur la
+ *  Carte (SOG-0608, retryLeave), dite une fois — jamais une perte muette. */
+async function leaveMission() {
+  const me = S,
+    path = flightPath();
+  let w;
   try {
-    await S.ctx.data.put(path, {
-      ...cur,
-      mission: null,
-      missionCategory: '',
-      route: r,
-      by: 'maps',
-      updated_at: new Date(Math.max(Date.now(), (Date.parse(cur.updated_at || '') || 0) + 1))
-        .toISOString() // jamais plus vieux que le vol lu : l'écriture la plus récente l'emporte
+    w = await rewrite(me.ctx.data, path, cur => cur && S === me ? leftOf(cur) : null);
+    if (!w.ok) throw Object.assign(new Error('the current flight changed under the write, three times'), {
+      stale: true
     });
   } catch (e) {
-    // refusée par le stockage : la sortie est gardée EN MÉMOIRE et réécrite au retour sur la Carte (SOG-0608) ; la note n'est levée qu'au premier échec
+    if (S !== me) return;
+    // refusée : la sortie est gardée EN MÉMOIRE et réécrite au retour sur la Carte (SOG-0608) ; la note n'est levée qu'au premier échec
     keep.refusedLeave.add(path);
     holdMemory(me.ctx, `leave:${path}`, four(TX.memLeave), e); // tenu en mémoire seulement : le cadre le sait, l'écriture confirmée le relâche
     if (!leaveNoted) {
@@ -375,6 +389,7 @@ async function leaveMission() {
     }
     return;
   }
+  if (S !== me || !w.value) return; // la Carte a changé de vol, ou plus de vol à réécrire
   keep.refusedLeave.delete(path);
   releaseMemory(`leave:${path}`);
   if (leaveNoted) me.ctx.dismissNote?.(LEAVE_NOTE); // le refus d'avant n'est plus vrai : sa note part (SOG-0607)

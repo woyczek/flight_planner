@@ -27526,3 +27526,68 @@ def k3331(c):
     c.eq(c.js(_K3329_VAC_LINES), [head, f'23 {mg}{colon} {glider} 1500 ft (1400)', f'23 {md}{colon} {powered} 1100 ft (1000)'],
          'no preference read: the hand alone', what='lines of the VAC read')
     c.check_errors()
+
+
+# the read of the current flight by the adapter of the Map waits, when window.__afterRead is set, for it before giving its — then stale — answer
+# (`once`: one read; otherwise every read, a writer that never stops)
+_K3394_TRAP = """(() => { let real; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => real, set: v => { real = v;
+  if (!v || v.__trapped || typeof v.adapter !== 'function') return;
+  const make = v.adapter;
+  v.__trapped = true;
+  v.adapter = decl => { const a = make(decl);
+    if (decl?.id !== 'maps') return a;
+    const get = a.get;
+    return { ...a, get: async (path, ...r) => { const x = await get(path, ...r), f = window.__afterRead;
+      if (f && /current_flight\\.json$/.test(path)) { if (window.__once) window.__afterRead = null; window.__staleReads = (window.__staleReads || 0) + 1; await f() }
+      return x } } } } }) })()"""
+# another screen (Fuel) types a level between the read of the Map and its write; not `once`: a new level at each write (a write that changes
+# nothing is not a write)
+_K3394_FUEL = """([path, ft, once]) => { window.__staleReads = 0; window.__once = once; window.__afterRead = async () => {
+  const d = FrameData.adapter({ id: 'fuel', reads: ['pilot/'], writes: [{ prefix: 'pilot/', merge: 'record' }] }), cur = (await d.get(path)) || {};
+  window.__fuelWrites = (window.__fuelWrites || 0) + 1;
+  await d.put(path, { ...cur, level: { ...(cur.level || {}), ft: once ? ft : ft + 100 * window.__fuelWrites }, by: 'fuel', updated_at: new Date(Math.max(Date.now(), (Date.parse(cur.updated_at || '') || 0) + 1)).toISOString() }) };
+  return true }"""
+
+
+@case('K3394', 'The cross of a mission on the Map, the order FORCED: the Map has just read the flight when Fuel writes a level typed at the same instant; the write of the Map '
+      'that follows removes the mission and KEEPS the level of Fuel; a flight that changes under each of its reads: the exit is kept in memory and said, never a silent loss', 'D',
+      tags=('maps', 'mission'), designs=('standard',), screens=False, langs4=False,
+      rule='The relay, 30 Dec 2026 (D184, F519): leaveMission wrote the flight by « read, then write » and could erase what another screen had just written; it goes through '
+           'rewrite of frame/lib/current_flight.js (conditional put, Frame 0d952fcfb0); after repeated refusals, the path of a refused storage (keep.refusedLeave, SOG-0608). '
+           'The read of the Map is held once by a trap on FrameData.adapter, as F519 does. Red before: the level of Fuel is lost')
+def k3394(c):
+    c.page.add_init_script(_K3394_TRAP)
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_RAW_JS, [MISSION_PATH, FIXTURE.read_text(encoding='utf-8')])
+    f = flight(mission='ESSAI1')
+    c.open('maps', docs=fdocs(f), airfields=True, wait=False)
+    c.until("() => !!document.querySelector('.mp-mbar .mp-mb-id')", timeout=15000, what='the banner of the mission ESSAI1')
+    c.js(_STATE_JS)
+    c.wait(800)                                       # nothing of the Map is waiting any more
+    c.tap('.mp-mbar [data-mbx]')
+    c.until("() => !!document.querySelector('.mp-mbar [data-mbyes]')", timeout=6000, what='the cross asks before abandoning the preparation')
+    c.js(_K3394_FUEL, [PATH, 33000, True])
+    c.tap('.mp-mbar [data-mbyes]')
+    c.until("window.__staleReads >= 1", timeout=8000, what='the Map read the flight, then Fuel wrote its level')
+    d = c.until_doc(PATH, lambda d: d and d.get('mission') is None and d.get('by') == 'maps', 'the exit of the mission written by the Map', timeout=8000)
+    c.eq([d.get('mission'), (d.get('level') or {}).get('ft')], [None, 33000],
+         'the mission removed AND the level Fuel wrote in between kept (red before: the level of the read, 27 000 ft)', what='[mission, level]')
+    c.until("() => window.__mp.S.missionAside === '' && !!window.__mp.S.route.flight", timeout=10000, what='the Map gives the flight back')
+    # a flight that changes under EVERY read of the Map: three tries, then the exit is kept in memory and said — the flight is not written over
+    c.js("() => { window.__afterRead = null; return true }")
+    c.js(_RAW_JS, [MISSION_PATH, FIXTURE.read_text(encoding='utf-8')])
+    c.js("""async ([path]) => { const d = FrameData.adapter({ id: 'fuel', reads: ['pilot/'], writes: [{ prefix: 'pilot/', merge: 'record' }] }), cur = (await d.get(path)) || {};
+      await d.put(path, { ...cur, mission: 'ESSAI1', by: 'fuel', updated_at: new Date(Date.now() + 5).toISOString() }); return true }""", [PATH])
+    c.until("() => !!document.querySelector('.mp-mbar .mp-mb-id')", timeout=15000, what='the banner of the mission again')
+    c.wait(800)
+    c.tap('.mp-mbar [data-mbx]')
+    c.until("() => !!document.querySelector('.mp-mbar [data-mbyes]')", timeout=6000, what='the cross asks again')
+    c.js(_K3394_FUEL, [PATH, 35000, False])
+    c.tap('.mp-mbar [data-mbyes]')
+    c.until("window.__staleReads >= 3", timeout=10000, what='three reads, each followed by a write of Fuel')
+    c.until("() => !!document.querySelector('#fNotes .f-note')", timeout=8000, what='the exit not written is said (a note), never lost in silence')
+    c.js("() => { window.__afterRead = null; return true }")
+    d = c.doc(PATH)
+    c.eq([d.get('mission'), (d.get('level') or {}).get('ft', 0) > 35000], ['ESSAI1', True], 'the flight is never written over: the mission still there, the last level of Fuel',
+         what='[mission, level above 35 000 ft]')
+    c.check_errors()
