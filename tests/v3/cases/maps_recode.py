@@ -25752,7 +25752,7 @@ _K3007_NOTE = """() => [...document.querySelectorAll('#fNotes .f-note')].filter(
 
 
 @case('K3007', 'A flight LFBO → LFBD, home aerodrome LFBO, a new workstation without a base: the floating note of the base says what the block of the notes says (baseAbsent({ home })) — '
-      'never « Indiquer mon terrain habituel » once the aerodrome is given; its gesture is the block\'s; a build running, the note says « Base aéronautique en construction… » without a gesture', 'D',
+      'never « Indiquer mon terrain habituel » once the aerodrome is given; its gesture is the block\'s; a build running, the note goes (the jobs line speaks, K3304)', 'D',
       tags=('maps', 'aerodb'), designs=('standard',), night=False, screens=False, langs4=False,
       rule="The relay (27 Dec 2026, capture (c) of the empty-base lot): with a flight, modules/maps/screen.js baseNote asked the SHORT answer, baseAbsent() without { home }, and offered "
            "« Indiquer mon terrain habituel » although LFBO is the home aerodrome — K3006 / K3008's rule for Fuel. The form of the floating note is unchanged, only its words and its gesture "
@@ -25777,13 +25777,14 @@ def k3007(c):
         return
     c.eq(got, [{'text': 'Base aéronautique pas encore construite sur ce poste.', 'btn': 'Mettre à jour ma base'}],
          'the block\'s sentence and gesture, never « Indiquer mon terrain habituel » (red before: the short answer of AeroDB)', what='floating note')
-    # the pilot's tap on the gesture of the note: the build of the country starts, the note follows the block, without a gesture
+    # the pilot's tap on the gesture of the note: the build of the country starts and the note goes — an expectation CHANGED ON PURPOSE (the ergonomist, 29 Dec 2026:
+    # « pendant la construction c'est la ligne des travaux qui parle, pas cette note »); it said « Base aéronautique en construction… » without a gesture
     c.page.locator('#fNotes .f-note [data-act]').click()
     c.until("() => !!document.querySelector('[data-module=maps] [data-nobase] [data-state=\"building\"]')", timeout=10000, what='the build is running')
     c.wait(1500)
     upd = [p for p in st['posts'] if p.get('verb') == 'update' and p.get('set') == 'base' and not p.get('auto')]
     c.eq(len(upd), 1, 'ONE build of the country, started by the gesture of the note', what='build')
-    c.eq(c.js(_K3007_NOTE), [{'text': 'Base aéronautique en construction…', 'btn': ''}], 'the note says the build, without a gesture', what='note while building')
+    c.eq(c.js(_K3007_NOTE), [], 'during the build, no floating note of the base: the jobs line speaks (red before: « Base aéronautique en construction… »)', what='note while building')
     c.check_errors()
 
 
@@ -26267,4 +26268,54 @@ def k3303(c):
     ks = {x['k']: x for x in b['boxes']}
     c.ok({'TOC', 'TOD'} <= set(ks), str(b['boxes']), 'the short profile still writes TOC and TOD', what='short labels')
     c.shot(f'K3303_short_{c.width}.png')
+    c.check_errors()
+
+
+_K3304_BAND = """() => { const l = document.getElementById('fLimit'); return { shown: !!l && window.__t.shown(l), work: !!l && l.hasAttribute('data-work'),
+  text: l ? l.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() : '' } }"""
+
+
+def _k3304_jobs(c, st):
+    """The list of the launcher's jobs (regen/list, read by the frame's jobs pill) for K3006's fake launcher: the build of the base it runs, as `place`; registered after
+    the fake launcher, this route answers regen/list only (the fake gives no list)."""
+    import json as _json, re as _re
+
+    def handler(route):
+        run = [k for k, p in enumerate(st['posts'], 1) if p.get('verb') == 'update']
+        place = {'id': f'j{run[-1]}', 'set': 'base', 'verb': 'update', 'args': {}, 'age': 3, 'alive': 'alive', 'cancelling': False, 'author': 'ABC', 'screen': 'maps', 'why': '',
+                 'stop': 'clean', 'effect': 'nothing-undone', 'also': '', 'tries': 0, 'step': 'base', 'done': 0, 'total': 1, 'unit': 'zones', 'background': False} if run else None
+        route.fulfill(status=200, content_type='application/json', body=_json.dumps({'ok': True, 'place': place, 'side': None, 'reads': [], 'queue': [], 'locks': []}))
+    c.context.route(_re.compile(r'/__setup/regen/list'), handler)
+
+
+@case('K3304', 'A build of the base running (the flight asks its country by itself, AeroDB 37c25536a5): no floating note of the base — the jobs line of the frame says the build; '
+      'a reload during the build, the same', 'D', tags=('maps', 'aerodb'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule="The ergonomist (24 Dec 2026, the Map's first fix, then 29 Dec): « pendant la construction c'est la ligne des travaux qui parle, pas cette note ». On a phone the jobs "
+           "line (#fLimit, frame/lib/jobs_pill.js) gives way to any existing warning: the note « Base aéronautique en construction… » hid it. K3006's fake launcher "
+           "(automatic build accepted, it runs and never ends) and a list of its jobs; LFBO and LFBD of the delivered list (the ergonomist's exception)")
+def k3304(c):
+    from cases import fuel as F
+    if c.width < 1000:
+        c.page.set_viewport_size({'width': 390, 'height': 667})
+    st = F._k3006_launcher(c)
+    _k3304_jobs(c, st)
+    c.open('maps', docs=fdocs(_nf_flight(dep='LFBO', arr='LFBD')), flight=False, wait=False, identity={'home': 'LFBO'})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('[data-module=maps] [data-nobase] [data-state=\"building\"]')", timeout=20000, what='the automatic build of the country is running')
+    c.eq(len([p for p in st['posts'] if p.get('verb') == 'update' and p.get('auto')]), 1, 'the premise: ONE automatic build of the flight\'s country, accepted', what='premise')
+    c.wait(1500)
+    c.eq(c.js(_K3007_NOTE), [], 'during the build, no floating note of the base (red before: « Base aéronautique en construction… »)', what='no base note')
+    if c.width < 1000:
+        c.until("() => (" + _K3304_BAND + ")().shown", timeout=8000, what='the jobs line of the frame shows during the build (red before: hidden by the note)')
+        band = c.js(_K3304_BAND)
+        c.ok(band['work'] and band['text'], str(band), 'the jobs line says the build of the base', what='jobs line')
+        c.shot(f'K3304_building_{c.width}.png')
+    # a reload during the build: the screen opens on a running build, still no note
+    c.page.reload()
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('[data-module=maps] [data-nobase] [data-state=\"building\"]')", timeout=20000, what='the build still running after the reload')
+    c.wait(1500)
+    c.eq(c.js(_K3007_NOTE), [], 'after a reload during the build, no floating note of the base either', what='no base note after reload')
     c.check_errors()
