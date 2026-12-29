@@ -21590,3 +21590,40 @@ def n399(c):
     _ed_open_edit(c)
     c.eq([c.count(bar), c.count(pos)], [0, 0], 'a mission without the mark says nothing', what='unmarked')
     c.js(_REG_CLEAR)
+
+
+@case('N402', 'Missions › « Ajouter des missions »: a text of ONE mission that also holds an empty YAML document (a « --- » left at its end or its head, as an '
+      'assistant writes it) gives a file of one document, readable, marked « à vérifier par l’auteur », and in the airline chosen',
+      'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='Sécurisation, 30 Dec 2026 (C1): the screen promises that every mission added waits for its author, and this one was written without the mark; '
+           'invented mission')
+def n402(c):
+    path = 'missions/X_REG/X-960A/missionX-960A.yaml'
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    r = c.js("""async (text) => { const A = await import('/modules/missions/add.js'), C = await import('/modules/missions/editor_check.js'), MV = await import('/modules/missions/move.js');
+      if (!window.jsyaml) await import('/frame/lib/js-yaml.min.js'); const Y = window.jsyaml, core = { schema: Y.CORE_SCHEMA }, out = {};
+      for (const [k, t] of Object.entries({ end: text + '---\\n', head: '---\\n---\\n' + text, comment: text + '---\\n# fin\\n', plain: text })) {
+        const i = A.read([{ name: k, text: t }], { yaml: Y }).items[0], air = MV.withAirline(i.text, 'itf', Y), back = Y.loadAll(C.withMark(i.text, Y) || '', null, core);
+        out[k] = [back.length, back[0]?.author_check, back[0]?.title, air && Y.load(air.text, core).airline, i.text === t] }
+      const doc = Y.load(text, core); out.guard = Y.load(C.withMark(text + '---\\n', Y, doc) || 'null', core)?.author_check; return out }""", _CHK_TEXT)
+    one = [1, 'pending', 'Lue par un ajout', 'itf']
+    c.eq({k: r[k][:4] for k in ('end', 'head', 'comment', 'plain')}, dict.fromkeys(('end', 'head', 'comment', 'plain'), one),
+         'one document, marked, in the airline chosen', what='read')
+    c.eq([r['plain'][4], r['guard']], [True, 'pending'], 'a text of one document stays as it is written; a text the mark cannot be added to is written from what was read', what='guard')
+    c.js(_REG_CLEAR)
+    c.js(_TEXTS_JS, _LC_TEXTS)
+    c.open('missions', wait=False, app='company')
+    c.until(f"!!document.querySelector('{M} [data-do=add]')", timeout=15000, what='« Ajouter des missions »')
+    c.tap(f'{M} [data-do="add"]')
+    c.page.fill(f'{M} [data-pane=add] textarea[data-k=addtext]', _CHK_TEXT + '---\n')
+    c.tap(f'{M} [data-do="addread"]')
+    c.until(f"!!document.querySelector('{M} [data-do=addwrite]:not([disabled])')", timeout=8000, what='the file read')
+    c.tap(f'{M} [data-do="addwrite"]')
+    reg_wait_text(c, lambda t: 'X-960A' in t)
+    text = c.js(_TEXT_OF, path) or ''
+    c.eq([re.findall(r'^author_check:.*$', text, re.M), re.findall(r'^---', text, re.M)], [['author_check: pending'], []], 'the file written holds the mark and one document', what='file')
+    c.tap(f'{M} [data-do="regopen"]')
+    c.until(_REG_READ, timeout=20000, what='the registry read')
+    c.eq(c.js(f"[...document.querySelectorAll('{R} [data-reglist] [data-rcheck]')].map(b => b.closest('[data-rowid]').dataset.rowid)"), ['X-960A'],
+         'and the registry says « à vérifier » on its line', what='registry')
+    c.js(_REG_CLEAR)

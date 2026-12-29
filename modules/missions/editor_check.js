@@ -6,7 +6,8 @@
 //
 // API (editor.js le rend sous le nom CHECK) :
 //   pending(doc) → la mission attend son auteur ; bare(doc) → le document sans la marque ;
-//   withMark(text, Y) → le texte YAML avec la marque, ses commentaires et sa mise en page gardés (la forme de move.js) ;
+//   withMark(text, Y, doc) → le texte YAML avec la marque, ses commentaires et sa mise en page gardés (la forme de move.js) ; doc : la mission
+//     déjà lue, dont le fichier est réécrit quand ce texte n'est pas UN document YAML — une mission ajoutée n'est jamais écrite sans la marque ;
 //   settled(e, doc) → le document de la séance, sans la marque une fois levée ;
 //   barHtml(s, doc) → l'encadré sous le titre ; rowHtml(doc, placed) → « position à vérifier » sur la ligne d'un lieu ;
 //   badgeHtml(s) → la pastille « à vérifier » de la ligne et de la fiche du registre ;
@@ -17,6 +18,9 @@
 // Dans l'atelier voilé, l'encadré dit la marque sans offrir le geste : on ne vérifie pas ce qu'on ne voit pas. Il ne dit jamais si la
 // mission cache quelque chose — une mission existante s'ouvre toujours voilée.
 import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
+import {
+  plain
+} from '../../frame/lib/untrusted.js'; // un objet simple : la règle du cadre
 
 const esc = globalThis.FrameEsc,
   MARK = 'author_check',
@@ -54,20 +58,21 @@ export function bare(doc) {
 }
 
 /** Voir l'en-tête : la clé d'un texte lu (non fiable) est retirée, la nôtre écrite au bout, le résultat relu ; une forme que cette retouche
- *  ne sait pas faire est réécrite entière. null : le texte n'est pas une mission lisible. */
-export function withMark(text, Y) {
+ *  ne sait pas faire est réécrite entière. null : le texte n'est pas une mission lisible, et `doc` n'est pas donné. */
+export function withMark(text, Y, known = null) {
   const read = t => Y.load(t, {
       schema: Y.CORE_SCHEMA
     }),
     src = String(text ?? ''),
     nl = /\r\n/.test(src) ? '\r\n' : '\n';
-  let doc;
+  let doc = null;
   try {
     doc = read(src);
   } catch {
-    return null;
+    /* plusieurs documents, ou un texte illisible : la mission déjà lue, sinon rien */
   }
-  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return null;
+  if (!plain(doc)) doc = plain(known);
+  if (!doc) return null;
   const want = {
     ...bare(doc),
     [MARK]: PENDING
@@ -77,7 +82,7 @@ export function withMark(text, Y) {
   try {
     if (JSON.stringify(read(out)) === JSON.stringify(want)) return out.replace(/\n/g, nl);
   } catch {
-    /* une forme du texte que l'ajout d'une ligne casse (un document écrit en accolades) : réécrite entière */
+    /* une forme du texte que l'ajout d'une ligne casse (un document écrit en accolades, plusieurs documents) : réécrite entière */
   }
   return Y.dump(want, {
     lineWidth: 160,

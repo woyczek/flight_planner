@@ -2421,7 +2421,8 @@ async function addWrite(s) {
         i.airline = as === MS.PERSONAL ? '' : as;
       }
     }
-    i.text = CHECK.withMark(i.text, globalThis.jsyaml) || i.text; // « à vérifier par l'auteur », jusqu'à son geste dans l'atelier
+    i.text = CHECK.withMark(i.text, globalThis.jsyaml, i
+      .doc); // « à vérifier par l'auteur », jusqu'à son geste dans l'atelier ; jamais le texte nu
     try {
       await s.ctx.data.put(i.path, i.text, {
         module: 'missions'

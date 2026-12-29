@@ -36,9 +36,10 @@ const clean = (v, n = 200) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(
 function docsOf(Y, text) {
   // SOG-0522 (Sécurisation) : au schéma CORE — une date non quotée reste un texte, aucune étiquette !!set, !!binary ni clé de fusion
   // « << » n'est construite ; une étiquette inconnue lève : le texte est refusé (raison yaml, à sa ligne)
-  const all = Y.loadAll(text, null, {
+  const raw = Y.loadAll(text, null, {
       schema: Y.CORE_SCHEMA
-    }).filter(d => d !== null && d !== undefined),
+    }),
+    all = raw.filter(d => d !== null && d !== undefined),
     docs = [];
   for (const d of all) {
     if (Array.isArray(d)) docs.push(...d);
@@ -47,7 +48,8 @@ function docsOf(Y, text) {
   }
   return {
     docs,
-    single: all.length === 1 && docs.length === 1 && docs[0] === all[0]
+    // un « --- » laissé en tête ou en fin est un document vide de plus : ce texte ne se relit pas comme UN document, il est réécrit
+    single: raw.length === 1 && all.length === 1 && docs.length === 1 && docs[0] === all[0]
   };
 }
 
