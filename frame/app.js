@@ -3885,7 +3885,7 @@
     overlays.forEach(o => o.root === k.c.el && o.dispose()); // la couche d'un module fixe gardé (sa racine, pas son hôte)
   }
   /** Suspend la page courante c (gardée) : rien de plus ne tourne de son fait dans le cadre ; sa vue est retirée par l'appelant. */
-  function suspendKept(c, nodes, key = c.id) {
+  function suspendKept(c, nodes, key = c.id, at = scrollY) {
     c.ctx.data.hold?.(true);
     heldLives.add(c.life.signal);
     try {
@@ -3898,7 +3898,7 @@
       nodes,
       sig: mountSig(),
       at: Date.now(),
-      scroll: scrollY
+      scroll: at // lu par l'appelant AVANT de vider la vue (le document raccourcit et le navigateur ramène le défilement à 0) ; un volet gardé n'en rend aucun
     });
     while (kept.size > KEEP_MAX) dropKept(kept.keys().next().value); // la plus anciennement quittée
   }
@@ -4008,7 +4008,8 @@
       const tb = tabOf(id);
       if (tb) lastInTab[tb.id] = id; // le toucher de l'onglet y reviendra
     }
-    const leaving0 = current,
+    const scrollAt = scrollY, // le défilement de la page quittée, lu avant que le volet soit retiré et la vue vidée
+      leaving0 = current,
       keepIt = !!(leaving0?.keep && leaving0.ready && !leaving0.life.signal.aborted && isModule(id) && id !== leaving0.id);
     // la page et ce que le cadre lui a ajouté (aide, carte d'accueil, couche d'un module fixe) ; jamais le volet : il est suspendu ou démonté par closePane
     const keepNodes = keepIt ? [...$('fView').childNodes].filter(n => n !== pane?.el) : null;
@@ -4029,7 +4030,7 @@
     const view = $('fView');
     dropOverlays(undefined, keepIt ? leaving0.el : null); // la couche d'une page gardée reste avec elle (ses boutons, ses observateurs)
     waiting(view, APP.modules.find(m => m.id === id)?.label, t, () => giveUp(id, view)); // SOG-0887 : jamais de vue vide
-    if (keepIt) suspendKept(leaving0, keepNodes);
+    if (keepIt) suspendKept(leaving0, keepNodes, leaving0.id, scrollAt);
     menuView = String(h.query?.view || '');
     renderMenu(id, id);
     paintPaneButton(null);

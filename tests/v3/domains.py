@@ -440,7 +440,7 @@ RULES = [
     ('frame/store/transport_gitlab.js', ['K2335'], 'the api of a GitLab instance: a plain host, never an « @ »'),
     ('frame/store/transport_github.js', ['K2335'], 'the settings cleaner keeps the same closed host form for a GitLab api'),
     ('frame/app.js', ['K3073'], 'frame-identity: said once when the identity of the device changed'),
-    ('frame/app.js', ['K3340', 'K3341', 'K3342', 'K3343', 'K3344'], 'the navigation, before it is cut into classes (the ergonomist, 29 Dec 2026): the question of leaving with a kept page and a pane, the last address wins with a real newer navigation, the bound of the kept pages and the settings that throw them away, the pane at the reload and the width, the menu under the card of a module that cannot be loaded'),
+    ('frame/app.js', ['K3340', 'K3341', 'K3342', 'K3343', 'K3344', 'K3345'], 'the navigation, before it is cut into classes (the ergonomist, 29 Dec 2026): the question of leaving with a kept page and a pane, the last address wins with a real newer navigation, the bound of the kept pages and the settings that throw them away, the pane at the reload and the width, the menu under the card of a module that cannot be loaded, the scroll of a kept page and of the page under a screen of the frame'),
     ('frame/lib/notes_more.js', ['K3070', 'A504'], 'the notes of a phone with an action note: the chip, the yields, the same source'),
     ('frame/app.js', ['K3070', 'A504'], 'notify: o.source, the chip with an action note around'),
     ('frame/app.js', ['K3256', 'K2740', 'K2742', 'K2338', 'A41', 'A44'], 'the return of the IVAO sign-in follows a request made from this tab'),

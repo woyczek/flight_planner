@@ -26504,6 +26504,49 @@ def k3344(c):
     c.check_errors()
 
 
+@case('K3345', 'The scroll is given back (frame/app.js resumeKept, closeOver): a kept page (Carburant) comes back where it was left when the pilot returns by the menu or the tabs of a phone; the page under a screen of the frame (Aide) is back at the same scroll when Escape closes it — the very same page; when the settings changed meanwhile the page is mounted afresh instead of being shown stale', 'K',
+      designs=('standard',), screens=False, phone=True, night=False, tags=('frame', 'nav'),
+      rule="The ergonomist (29 Dec 2026, the six holes before the classes of app.js): « scrollTo(0, k.scroll) » at the resume of a kept page and `o.scroll` at the closing of a screen of the frame are in the code; A206 checks the second only through the button of the screen, nothing checks the first, nor the return through #fTabs, nor `o.sig !== mountSig()` (« réglages changés : le module est remonté avec eux »)")
+def k3345(c):
+    c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")   # the example module (hello): a page that is not kept to go through
+    c.open('fuel', flight=True, airfields=True, aero=True)
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=fuel]')", timeout=30000, what='Carburant shown')
+    c.wait(1500)   # the page is drawn and settled before it is scrolled
+    c.js("() => { window.__F = document.querySelector('#fView > section.f-module[data-module=fuel]'); window.scrollTo(0, 500) }")
+    c.wait(400)
+    at = c.js("() => Math.round(scrollY)")
+    c.ok(at > 100, at, 'the page is long enough to be scrolled (more than 100 px)', what='scrolled')
+    panes = c.js("() => document.querySelectorAll('.f-pane').length")   # a wide screen: the pane Carburant proposes is open beside the page
+    # 1. left through the hash, back through the entry of the menu (the left bar) or of the tabs (a phone): kept, resumed, at the same place
+    c.js("() => { location.hash = '#hello' }")
+    c.until("!!document.querySelector('#fView > section.f-module[data-module=hello]') && !window.__F.isConnected", timeout=30000, what='the other page shown, Carburant out of the view')
+    box = "'#fTabs a'" if c.phone else "'#fMenu a'"
+    c.js("() => { [...document.querySelectorAll(%s)].find(a => a.getAttribute('href') === '#fuel').click() }" % box)
+    c.until("() => window.__F.isConnected", timeout=30000, what='Carburant is back')
+    c.wait(600)
+    c.eq([c.js("() => document.querySelector('#fView > section.f-module[data-module=fuel]') === window.__F"), abs(c.js("() => Math.round(scrollY)") - at) <= 3], [True, True], 'a kept page comes back by the menu / the tabs: the same page, at the scroll where it was left' + (' (with its pane beside it: Carburant proposes one on a wide screen, closed and suspended with the page, read before the view is emptied)' if panes else ''), what='resume scroll')
+    # 2. a screen of the frame over the page, closed by Escape: the page is the same, at the same scroll
+    c.js("() => window.scrollTo(0, 500)")
+    c.wait(400)
+    at = c.js("() => Math.round(scrollY)")
+    c.js("() => { location.hash = '#help' }")
+    c.until("() => !!document.querySelector('#fView .f-screen, #fView [data-help-index], #fView .f-doc')", timeout=30000, what='the help over Carburant')
+    c.js("() => window.scrollTo(0, 0)")
+    c.page.keyboard.press('Escape')
+    c.until("() => !document.querySelector('#fView .f-screen') && location.hash.startsWith('#fuel')", timeout=20000, what='Escape closes the help, back on Carburant')
+    c.wait(600)
+    c.eq([c.js("() => document.querySelector('#fView > section.f-module[data-module=fuel]') === window.__F"), abs(c.js("() => Math.round(scrollY)") - at) <= 3], [True, True], 'Escape closes a screen of the frame: the very same page, at the scroll it had', what='escape scroll')
+    # 3. the settings change while a screen of the frame is open: the page is mounted afresh at the closing (not shown stale)
+    c.js("() => { location.hash = '#help' }")
+    c.until("() => !!document.querySelector('#fView .f-screen, #fView [data-help-index], #fView .f-doc')", timeout=30000, what='the help again')
+    c.js("() => FrameData.adapter({ id: 'frame', writes: ['device/'] }).put('device/level.json', { level: 3 })")
+    c.wait(1500)
+    c.page.keyboard.press('Escape')
+    c.until("() => !document.querySelector('#fView .f-screen') && !!document.querySelector('#fView > section.f-module[data-module=fuel]')", timeout=40000, what='back on Carburant')
+    c.eq(c.js("() => document.querySelector('#fView > section.f-module[data-module=fuel]') === window.__F"), False, 'the settings changed under the screen: the page is mounted afresh with them, not the stale one', what='remounted')
+    c.check_errors()
+
+
 @case('K3078', 'The offer of the whole data of a country (frame/lib/need_offer.js, frame/lib/need_memory.js): the list is the flights SERVED by the watch (a flight per key departure-arrival-day, twenty at most, the oldest goes out), kept on the device with the refusals and nothing else; a list that changes asks `reference.offer`; ONE note per country and per session with the sentence of AeroDB (the real one) and the button « Télécharger » (read at its source); the cross is a REFUSAL kept for that country; the button takes the country with `take([icao])` and says it; no sentence, a bad answer or a throw: no note; the cross of a floating note calls `onCross`, the button and the fade do not', 'K',
       designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'data'),
       rule="The ergonomist (29 Dec 2026): « le cadre tient la liste lui-même : chaque fois que la veille sert un vol (sa clé : départ, arrivée, date), elle l'ajoute à device/need_offer.json — un vol par clé, vingt entrées au plus, la plus ancienne sort ; le refus par pays s'y retient aussi ; que des codes de terrain et des dates ; un seul écrivain ». The sentence is the one of AeroDB (aerodb.offerText, frame/aerodb/offer_text.js), not a copy. No real network: AeroDB is a stub for the decision, the country is invented (xa).")
