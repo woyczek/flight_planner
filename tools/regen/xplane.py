@@ -6,6 +6,7 @@ lecture) et écrit SEULEMENT data/local/xplane/net_<cycle>.json : points et voie
 versionné, jamais dans data/ synchronisé ; aucune position n'est écrite ailleurs ni dite dans un message. Le nom du dossier de l'utilisateur ne sort jamais.
 
   xplane/build {} → { ok, zones: n, cycle, counts } ou { ok: False, reason } ; reason : not-personal, not-configured, missing, not-xplane, refused, unreadable, too-big, nothing, no-zones.
+  xplane/build { zones: [aa, …] } (29 déc. 2026, le besoin d'un vol) : la même lecture LIMITÉE à ces zones (liste fermée de deux lettres, 40 au plus) parmi celles qui n'ont pas de réseau officiel, FONDUE dans le fichier du même cycle (`xplane_net.save(merge=True)`) ; une zone déjà lue à ce cycle n'est pas relue. `chain` : le même travail, dans le travail `base/update` d'un besoin (sans geste), en silence quand il n'y a rien à faire.
 """
 import json
 import os
@@ -72,6 +73,16 @@ def without_network(data, boxes):
     return out
 
 
+MAX_ASKED = 40      # les zones d'un appel `{ zones }` : une liste fermée, jamais plus
+
+
+def _asked(args, boxes):
+    """Les zones d'un appel `{ zones }` : [a-z]{2}, connues de zones.js, sans doublon, 40 au plus ; None quand l'appel est `{}` (le geste : toutes les zones sans réseau officiel)."""
+    if 'zones' not in args:
+        return None
+    return [z for z in dict.fromkeys(args['zones']) if z in boxes][:MAX_ASKED]
+
+
 def build(job, args, ctx):
     """Verbe xplane/build."""
     data = ctx['data']
@@ -86,17 +97,43 @@ def build(job, args, ctx):
     root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
     boxes = _boxes(root)
     zones = without_network(data, boxes)
+    asked = _asked(args, boxes)
+    if asked is not None:      # { zones } : seulement celles-là, fondues dans le fichier du cycle ; une zone déjà lue à ce cycle n'est pas relue
+        zones = [z for z in zones if z in asked and z not in xplane_net.held_zones(data, xplane_net.read_cycle(path))]
     if not zones:
         return {'ok': False, 'reason': 'no-zones'}
     job.step('lecture du réseau', 0, 1, 'étapes')
-    net, why = xplane_net.build(path, zones, boxes)
+    net, why = xplane_net.build(path, zones, boxes, partial=asked is not None)
     if net is None:
         return {'ok': False, 'reason': {'no-files': 'not-xplane'}.get(why, why)}
-    xplane_net.save(data, net)
+    xplane_net.save(data, net, merge=asked is not None)
     job.step('réseau écrit', 1, 1, 'étapes')
     return {'ok': True, 'zones': len(net['zones']), 'cycle': net.get('cycle') or None, 'counts': net.get('counts')}
 
 
+def chain(job, data, ctx, zones):
+    """Le chaînage du besoin d'un vol (29 déc. 2026, l'ergonome) : à la fin d'un `base/update` SANS geste, la lecture du réseau X-Plane pour les zones de CE besoin qui n'ont pas de réseau officiel (celui de la base qui vient d'être construite : un réseau officiel tenu passe d'abord) et que le fichier du cycle d'X-Plane n'a pas déjà lues. Tout est silence quand il n'y a rien à faire : sans coche du lanceur, sans dossier réglé, dossier refusé ou illisible, zone déjà lue (zéro lecture des fichiers d'X-Plane). N'écrit que sous data/local/xplane/. JAMAIS une exception. Rend { zones: n, asked: n } quand la lecture a eu lieu, sinon None."""
+    try:
+        cert = personal_use.read(data)
+        if not cert['certified'] or not isinstance(zones, list):
+            return None
+        if cert.get('sources') is not None and 'xplane' not in cert['sources']:      # SOG-0883 : une certification posée AVANT cette source ne la couvre pas : sa lecture attend le geste (Sécurisation, C1)
+            return None
+        path = xplane_net.config_read(data)
+        if not path or not xplane_net.check_folder(path)[0]:
+            return None
+        asked = [z for z in dict.fromkeys(zones) if isinstance(z, str) and ZONE.match(z)][:MAX_ASKED]
+        if not asked:
+            return None
+        res = build(job, {'zones': asked}, ctx)
+        if not res.get('ok'):
+            return None
+        return {'zones': res['zones'], 'asked': len(asked)}
+    except Exception as e:      # noqa: BLE001 — une lecture facultative ne fait jamais échouer la mise à jour d'un pays
+        job.log(f'réseau X-Plane : non lu ({e.__class__.__name__})')
+        return None
+
+
 VERBS = {
-    ('xplane', 'build'): (build, lambda a: {} if a == {} else None),
+    ('xplane', 'build'): (build, lambda a: {} if a == {} else {'zones': a['zones']} if isinstance(a, dict) and set(a) == {'zones'} and isinstance(a['zones'], list) and 1 <= len(a['zones']) <= MAX_ASKED and all(isinstance(z, str) and ZONE.match(z) for z in a['zones']) else None),
 }

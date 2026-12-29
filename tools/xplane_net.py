@@ -212,9 +212,9 @@ def _inside(point, boxes):
     return any(w <= lon <= e and s <= lat <= n for w, s, e, n in boxes)
 
 
-def build(path, zones, boxes):
+def build(path, zones, boxes, partial=False):
     """({ cycle, zones: { zone : { points, airways } }, counts }, raison) pour les ZONES données (celles qui n'ont pas de réseau officiel) : `boxes` = { zone : [[ouest, sud, est, nord], …] }. Un tronçon est celui de la zone dont
-    un cadre contient l'une de ses extrémités. Raisons : 'no-files', 'too-big', 'unreadable', 'nothing'."""
+    un cadre contient l'une de ses extrémités. Raisons : 'no-files', 'too-big', 'unreadable', 'nothing'. `partial` (le chaînage du besoin d'un vol, 29 déc. 2026) : un réseau vide n'est pas un échec ; `asked` dit les zones lues, même sans tronçon, pour qu'elles ne soient pas relues au même cycle."""
     ok, why = check_folder(path)
     if not ok:
         return None, why
@@ -244,16 +244,42 @@ def build(path, zones, boxes):
                     points.append({'id': end['id'], 'type': 'ICAO', 'lat': end['lat'], 'lon': end['lon']})
         out[zone] = {'points': points, 'airways': mine}
         counts[zone] = {'points': len(points), 'airways': len(mine)}
-    if not out:
+    if not out and not partial:
         return None, 'nothing'
-    return {'schema': 1, 'source': 'X-Plane (Navigraph), personnel', 'cycle': read_cycle(path), 'zones': out, 'counts': counts}, ''
+    return {'schema': 1, 'source': 'X-Plane (Navigraph), personnel', 'cycle': read_cycle(path), 'zones': out, 'counts': counts, **({'asked': sorted(zones)} if partial else {})}, ''
 
 
-def save(data, net):
+def _zones_asked(net):
+    """Les zones qu'un réseau a lues : celles qui ont des tronçons et celles lues sans rien (`asked`)."""
+    if not isinstance(net, dict):
+        return set()
+    zones = net.get('zones') if isinstance(net.get('zones'), dict) else {}
+    asked = net.get('asked') if isinstance(net.get('asked'), list) else []
+    return {z for z in (*zones, *asked) if isinstance(z, str)}
+
+
+def held_zones(data, cycle):
+    """Les zones déjà lues dans le fichier du cycle `cycle` (« 2610 » ; '' = « xxxx ») : { } sans fichier ou pour un autre cycle. Aucune lecture des fichiers d'X-Plane."""
+    net = net_of(data)
+    return _zones_asked(net) if net and (net.get('cycle') or '') == (cycle or '') else set()
+
+
+def merged(old, new):
+    """Le réseau `new` fondu dans `old` quand ils sont du MÊME cycle (union des zones, `new` l'emporte pour une zone des deux) ; `new` seul sinon."""
+    if not isinstance(old, dict) or (old.get('cycle') or '') != (new.get('cycle') or '') or not isinstance(old.get('zones'), dict):
+        return new
+    zones = {**{z: v for z, v in old['zones'].items() if isinstance(z, str)}, **new.get('zones', {})}
+    counts = {**(old.get('counts') if isinstance(old.get('counts'), dict) else {}), **new.get('counts', {})}
+    return {**new, 'zones': zones, 'counts': {z: c for z, c in counts.items() if z in zones}, 'asked': sorted(_zones_asked(old) | _zones_asked(new))}
+
+
+def save(data, net, merge=False):
     """Écrit le réseau dérivé sous data/local/xplane/ (fichier temporaire puis remplacement ; jamais ailleurs) et retire celui d'un autre cycle ; rend le nom du fichier."""
     cycle = net.get('cycle') or 'xxxx'
     if not re.fullmatch(r'\d{4}|xxxx', cycle):
         raise ValueError('cycle')
+    if merge:      # le chaînage d'un besoin : les zones lues s'ajoutent au fichier du MÊME cycle (la nouvelle remplace la sienne), un autre cycle le remplace en entier
+        net = merged(net_of(data), net)
     folder = os.path.join(data, 'local', 'xplane')
     os.makedirs(folder, exist_ok=True)
     name = f'net_{cycle}.json'

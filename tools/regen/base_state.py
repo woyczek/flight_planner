@@ -547,6 +547,14 @@ def update(job, args, ctx):
     else:
         res['nothing'] = True
         job.log('rien à construire : ' + (f'{len(res["upToDate"])} zone(s) à jour' if res['upToDate'] else 'aucune zone à jour') + (f', {len(res["waiting"])} attendent un fichier de Téléchargements' if res['waiting'] else ''))
+    if getattr(job, 'auto', False) and args.get('gesture') is not True and not job.cancelled():      # 29 déc. 2026 (l'ergonome) : le besoin d'un vol (sans geste) donne aussi le réseau de repli X-Plane de SES zones sans réseau officiel, dans le MÊME travail (la même attente et la même borne que la prise officielle) ; le geste du pilote garde « Enregistrer » et « Mettre à jour » de Données
+        try:      # la base vient d'être construite : une lecture facultative ne la rend jamais rouge (BUGS, condition 1)
+            X = _ns(('xplane', 'build'))
+            got = X.chain(job, data, ctx, zones) if X is not None and hasattr(X, 'chain') else None
+        except Exception:  # noqa: BLE001
+            got = None
+        if got:
+            res['xplane'] = got
     job.data['phase'] = 'done'
     res['after'] = zone_states(data, zones, personal, ctx)
     return res

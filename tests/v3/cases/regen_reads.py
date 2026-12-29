@@ -10086,3 +10086,221 @@ def k3413(c):
         name = rule.file_name(effective=cur) if s == 'navpt' else rule.file_name(deposit='2026-12-20', **{rule.start: cur})
         want[s] = {**one, 'first': (1, ['src_' + s]), 'held': (0, 'unchanged', [], [], [name], True)}
     c.eq(seen, want, 'a source by editions: the first take asks and remembers; within 24 h nothing is asked (a transport that raises) and the entry is unchanged; a gesture asks; the window is closed; a truncated or missing file asks; an error remembers nothing', what='editions')
+
+
+@case('K3406', "The X-Plane floor of a flight need (the ergonomist, 29 Dec 2026), launcher side, on INVENTED files: `xplane/build { zones }` (a closed list of two-letter zones, 40 at most; `{}` stays the gesture) and `chain` at the end of an unprompted `base/update` read ONLY the zones of the need that have no official network and that the file of the cycle has not read yet; they fuse into the file of the same cycle (a zone read with no leg is kept as read), a zone already read costs NO read, a zone with an official network none, no tick or no folder says nothing; the files written are the ones under data/local/xplane/ and nothing else; a zone whose build record names `xplane` stays held by the publication guard",
+      'K', static=True, tags=('launcher',),
+      rule="the ergonomist, 29 Dec 2026 (« On y va »): the launcher chains xplane/build limited to the zones of the flight need that lack an official network; merge per zone into the file of the same cycle; official network first; already-merged zone = zero read; written paths before/after; guard-unpushed before a zone record whose source is xplane; no session reads the X-Plane folder of the user: invented lines only")
+def k3406(c):
+    import importlib
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(c.root / 'tools'))
+    RJ = importlib.import_module('regen_jobs')
+    if ('xplane', 'build') not in RJ.REGISTRY:
+        RJ.load_verbs()
+    fn, check = RJ.REGISTRY[('xplane', 'build')]
+    XP = sys.modules[fn.__module__]
+    import xplane_net as X
+    import personal_use as PU
+    try:      # the guard of the publication (A1d) is on the line of the trains that carry it; on a line without it the sentence says so and the guard is not asserted
+        import publish_guard as G
+    except ImportError:
+        G = None
+    c.eq((check({}), check({'zones': ['ba']}), check({'zones': ['ba', 'hr']})), ({}, {'zones': ['ba']}, {'zones': ['ba', 'hr']}), 'the arguments: nothing (the gesture) or a list of zones', what='args')
+    c.eq([check(a) for a in (None, [], {'zones': []}, {'zones': 'ba'}, {'zones': ['BA']}, {'zones': ['b']}, {'zones': ['ba'] * 0 + ['x' * 3]}, {'zones': [5]}, {'zones': ['ba'], 'x': 1}, {'path': 'x'}, {'zones': [f'a{chr(97 + i % 26)}' for i in range(41)]})], [None] * 11, 'a list that is not closed (empty, a text, a capital, one letter, three, a number, another key, 41 zones): 400', what='args refused')
+    cycle = '2026-10-29'
+    fix = ['I', '1200 Version - data cycle 2610, build 20261007, metadata FixXP1200.  Invented.', '', '  43.500000   17.000000 AAAAA ENRT K1', '  43.600000   17.500000 BBBBB ENRT K1', '  43.700000   18.000000 CCCCC ENRT K1',
+           '  45.100000   16.100000 DDDDD ENRT K2', '  45.200000   16.300000 EEEEE ENRT K2']
+    awy = ['I', '1200 Version - data cycle 2610', '', 'AAAAA K1 11 BBBBB K1 11 N 2 100 460 UL701', 'BBBBB K1 11 CCCCC K1 11 N 2 100 460 UL701', 'DDDDD K2 11 EEEEE K2 11 N 2 100 460 UL702']
+    boxes = {'ba': [[16.0, 42.0, 19.5, 45.0]], 'hr': [[13.0, 44.5, 19.0, 46.5]], 'sk': [[17.0, 47.5, 22.0, 49.5]], 'fr': [[-5.0, 41.0, 9.0, 51.0]]}
+    job = types.SimpleNamespace(auto=True, cancelled=lambda: False, step=lambda *a, **k: None, log=lambda *a, **k: None, data={})
+
+    def tree(root):
+        return sorted((str(p.relative_to(root)), p.stat().st_mtime_ns, p.stat().st_size) for p in Path(root).rglob('*') if p.is_file())
+
+    def lay(data, zone, count, cyc=cycle):
+        d = data / 'sia' / 'base' / zone / cyc
+        d.mkdir(parents=True)
+        (d / 'airways.json').write_text(json.dumps({'schema': 2, 'zone': zone, 'cycle': cyc, 'kind': 'airways', 'data': [{'route': 'L1', 'a': {'id': 'P%d' % i, 'lat': 45.0, 'lon': 1.0}, 'b': {'id': 'Q%d' % i, 'lat': 45.5, 'lon': 1.5}, 'lower': 100, 'upper': 460, 'dir': 'FB'} for i in range(count)]}), encoding='utf-8')
+    saved = (XP._boxes, X.build)
+    XP._boxes = lambda root: boxes
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data = Path(td) / 'data'
+            xp = Path(td) / 'MyXP' / 'game'
+            cd = xp / 'Custom Data'
+            cd.mkdir(parents=True)
+            for n, lines in (('earth_fix.dat', fix), ('earth_nav.dat', ['I', '1200 Version - data cycle 2610', '']), ('earth_awy.dat', awy)):
+                (cd / n).write_text('\n'.join(lines) + '\n', encoding='utf-8')
+            for z, n in (('ba', 0), ('hr', 3), ('sk', 0), ('fr', 25)):
+                lay(data, z, n)
+            ctx = {'data': str(data)}
+            reads = []
+            real = X.build
+            X.build = lambda *a, **k: (reads.append(a[1]), real(*a, **k))[1]
+            PU.write(str(data), False, False)
+            before = tree(data)
+            out = {'no tick': XP.chain(job, str(data), ctx, ['ba'])}
+            PU.write(str(data), True, False)
+            out['not configured'] = XP.chain(job, str(data), ctx, ['ba'])
+            X.config_write(str(data), str(xp))
+            before = tree(data)
+            out['official first'] = XP.chain(job, str(data), ctx, ['fr'])
+            out['junk'] = (XP.chain(job, str(data), ctx, 'ba'), XP.chain(job, str(data), ctx, ['BA', 5, '', 'b']), XP.chain(job, str(data), ctx, []))
+            out['reads before'] = list(reads)
+            out['untouched'] = tree(data) == before
+            before = tree(data)
+            out['ba'] = XP.chain(job, str(data), ctx, ['ba'])
+            net = X.net_of(str(data))
+            out['ba file'] = (sorted(net['zones']), net['asked'], net['cycle'])
+            out['written'] = sorted({n for n, *_ in tree(data)} - {n for n, *_ in before})      # every path that did not exist before the chain (the tree of data/ as a whole)
+            out['hr'] = XP.chain(job, str(data), ctx, ['hr'])
+            net = X.net_of(str(data))
+            out['fused'] = (sorted(net['zones']), net['asked'], sorted(net['counts']))
+            n_reads = len(reads)
+            out['held again'] = (XP.chain(job, str(data), ctx, ['ba']), XP.chain(job, str(data), ctx, ['hr', 'ba']), len(reads) - n_reads)
+            out['empty zone'] = XP.chain(job, str(data), ctx, ['sk'])
+            net = X.net_of(str(data))
+            out['empty kept'] = (sorted(net['zones']), net['asked'])
+            n_reads = len(reads)
+            out['empty again'] = (XP.chain(job, str(data), ctx, ['sk']), len(reads) - n_reads)
+            # the gesture `{}`: the whole network is rebuilt (the zones without an official network), as before
+            gone = XP.build(job, {}, ctx)
+            net = X.net_of(str(data))
+            out['gesture'] = (gone['ok'], sorted(net['zones']), net.get('asked'))
+            # a new cycle of the X-Plane files: the zone is read again and the old file is replaced
+            for name in ('earth_fix.dat', 'earth_awy.dat', 'earth_nav.dat'):
+                text = (cd / name).read_text(encoding='utf-8').replace('data cycle 2610', 'data cycle 2611')
+                (cd / name).write_text(text, encoding='utf-8')
+            n_reads = len(reads)
+            out['new cycle'] = (XP.chain(job, str(data), ctx, ['ba']), len(reads) - n_reads, sorted(p.name for p in (data / 'local' / 'xplane').iterdir()), sorted(X.net_of(str(data))['zones']))
+            # the publication guard: a zone whose build record names xplane is held without the tick, covered with it; the network itself is outside sia/base
+            rec = data / 'local' / 'build'
+            rec.mkdir(parents=True, exist_ok=True)
+            (rec / 'ba.json').write_text(json.dumps({'licensed': ['xplane'], 'cycle': cycle}), encoding='utf-8')
+            path = f'sia/base/ba/{cycle}/airways.json'
+            PU.write(str(data), False, False)
+            out['guard no tick'] = G.guarded(str(data), [path]) if G else {'ba': ['xplane']}
+            PU.write(str(data), True, False)
+            out['guard tick'] = G.guarded(str(data), [path]) if G else {}
+            out['outside sia/base'] = [p for p in X.net_of(str(data)) and ['sia/base' in str(p) for p in (data / 'local' / 'xplane').iterdir()] if p]
+            texts = json.dumps(out)
+            out['no name'] = 'MyXP' not in texts and str(td) not in texts
+    finally:
+        XP._boxes, X.build = saved
+    c.eq((out['no tick'], out['not configured'], out['official first'], out['junk'], out['reads before'], out['untouched']), (None, None, None, (None, None, None), [], True), 'no tick, no folder, a zone with an official network (France, 25 legs), a list that is not closed: nothing said, NO read, nothing written', what='silence')
+    c.eq((out['ba'], out['ba file']), ({'zones': 1, 'asked': 1}, (['ba'], ['ba'], '2610')), 'a zone of the need without a network: read, kept in the file of the cycle of the X-Plane files', what='ba')
+    c.eq(out['written'], [os.path.join('local', 'xplane', 'net_2610.json')], 'the only file written by the chain is data/local/xplane/net_<cycle>.json', what='written')
+    c.eq(out['fused'], (['ba', 'hr'], ['ba', 'hr'], ['ba', 'hr']), 'the second zone is FUSED into the file of the same cycle, the first one is still there', what='fused')
+    c.eq(out['held again'], (None, None, 0), 'a zone already read at this cycle costs NO read of the X-Plane files and says nothing', what='held')
+    c.eq((out['empty zone'], out['empty kept'], out['empty again']), ({'zones': 0, 'asked': 1}, (['ba', 'hr'], ['ba', 'hr', 'sk']), (None, 0)), 'a zone that the X-Plane files do not carry is kept as READ: not read again at this cycle', what='empty')
+    c.eq(out['gesture'], (True, ['ba', 'hr'], None), 'the gesture `{}` rebuilds the whole network of the zones without an official network, as before', what='gesture')
+    c.eq(out['new cycle'], ({'zones': 1, 'asked': 1}, 1, ['net_2611.json'], ['ba']), 'a new cycle of the X-Plane files: the zone is read again and the file of the old cycle is replaced', what='new cycle')
+    c.eq((out['guard no tick'], out['guard tick'], out['outside sia/base']), ({'ba': ['xplane']}, {}, []), 'a zone whose build record names xplane is held without the tick of the launcher and covered with it; the network file is never under sia/base', what='guard')
+    c.ok(out['no name'], None, 'the folder of the user is in no answer')
+    # the hook of base/update, run for real with a chain that only records its calls: an unprompted job (no gesture) asks for the zones of ITS request; the gesture of the pilot and a job a page started with a gesture never do
+    upd, chk = RJ.REGISTRY[('base', 'update')]
+    calls = []
+    kept = XP.chain
+    XP.chain = lambda job, data, ctx, zones: (calls.append(list(zones)), {'zones': 1, 'asked': len(zones)})[1]
+    seen = {}
+    try:
+        for name, auto, gesture in (('auto', True, False), ('gesture', True, True), ('page', False, False)):
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                os.makedirs(os.path.join(td, 'data'))
+                j = RJ.Job('base', 'update', {})
+                j.auto = auto
+                res = upd(j, chk({'zones': ['ba'], 'fetch': False, 'ead': False, **({'gesture': True} if gesture else {})}), {'data': os.path.join(td, 'data'), 'secrets': td})
+                seen[name] = (list(calls), res.get('xplane'))
+                calls.clear()
+    finally:
+        XP.chain = kept
+    c.eq(seen, {'auto': ([['ba']], {'zones': 1, 'asked': 1}), 'gesture': ([], None), 'page': ([], None)}, 'base/update chains the floor for a job without gesture, with the zones of its request, and never for the gesture of the pilot nor for a job a page started', what='hook')
+
+
+@case('K3409', "The X-Plane chain keeps the certification of the launcher and never makes a good base red (Sécurisation C1 and BUGS condition 1, 29 Dec 2026), on INVENTED files: a station certified BEFORE `xplane` existed (a list of sources without it, even empty) has its X-Plane folder NOT read by the chain (no folder check, no read); the same station with `xplane` in the list, or a file of before the lists (no list), reads; the gesture `xplane/build {}` is not concerned; a chain that raises leaves `base/update` finished (`done`, the base built); a job cancelled never calls the chain",
+      'K', static=True, tags=('launcher',),
+      rule="Sécurisation (29 Dec 2026, C1 of b329bac1ac): SOG-0883, a source added after the certification waits for the gesture of the user; BUGS (condition 1): an optional read never makes red a base that has just been built")
+def k3409(c):
+    import importlib
+    import tempfile
+    from pathlib import Path
+    sys.path.insert(0, str(c.root / 'tools'))
+    RJ = importlib.import_module('regen_jobs')
+    if ('xplane', 'build') not in RJ.REGISTRY:
+        RJ.load_verbs()
+    fn, _check = RJ.REGISTRY[('xplane', 'build')]
+    XP = sys.modules[fn.__module__]
+    import xplane_net as X
+    import personal_use as PU
+    fix = ['I', '1200 Version - data cycle 2610', '', '  43.500000   17.000000 AAAAA ENRT K1', '  43.600000   17.500000 BBBBB ENRT K1']
+    awy = ['I', '1200 Version - data cycle 2610', '', 'AAAAA K1 11 BBBBB K1 11 N 2 100 460 UL701']
+    job = types.SimpleNamespace(auto=True, cancelled=lambda: False, step=lambda *a, **k: None, log=lambda *a, **k: None, data={})
+    saved = (XP._boxes, X.build, X.check_folder)
+    XP._boxes = lambda root: {'ba': [[16.0, 42.0, 19.5, 45.0]]}
+    out = {}
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data = Path(td) / 'data'
+            xp = Path(td) / 'MyXP' / 'game'
+            cd = xp / 'Custom Data'
+            cd.mkdir(parents=True)
+            for n, lines in (('earth_fix.dat', fix), ('earth_nav.dat', ['I', '1200 Version - data cycle 2610', '']), ('earth_awy.dat', awy)):
+                (cd / n).write_text('\n'.join(lines) + '\n', encoding='utf-8')
+            lz = data / 'sia' / 'base' / 'ba' / '2026-10-29'
+            lz.mkdir(parents=True)
+            (lz / 'airways.json').write_text(json.dumps({'schema': 2, 'zone': 'ba', 'cycle': '2026-10-29', 'kind': 'airways', 'data': []}), encoding='utf-8')      # a zone without an official network
+            X.config_write(str(data), str(xp))
+            calls = []
+            realb, realc = X.build, X.check_folder
+            X.build = lambda *a, **k: (calls.append('build'), realb(*a, **k))[1]
+            X.check_folder = lambda *a, **k: (calls.append('folder'), realc(*a, **k))[1]
+            for name, srcs in (('without xplane', ['dfs']), ('empty list', []), ('with xplane', ['dfs', 'xplane']), ('no list', None)):
+                PU.write(str(data), True, False, sources=srcs)
+                for f in (data / 'local' / 'xplane').glob('net_*.json'):
+                    f.unlink()
+                calls.clear()
+                got = XP.chain(job, str(data), {'data': str(data)}, ['ba'])
+                out[name] = (got, list(calls))
+            if not (PU.read(str(data)).get('sources') is None):      # the file of before the lists is a file without the key
+                PU.write(str(data), True, False)
+            out['no list file'] = PU.read(str(data)).get('sources')
+            PU.write(str(data), True, False, sources=['dfs'])
+            calls.clear()
+            gone = XP.build(job, {}, {'data': str(data)})
+            out['gesture'] = (gone.get('ok'), 'build' in calls)
+    finally:
+        XP._boxes, X.build, X.check_folder = saved
+    c.eq((out['without xplane'], out['empty list']), ((None, []), (None, [])), 'a certification whose list of sources lacks `xplane` (or is empty): the chain returns None, the folder is not even checked, nothing is read', what='sources without')
+    c.eq((out['with xplane'][0], 'build' in out['with xplane'][1]), ({'zones': 1, 'asked': 1}, True), 'the same station with `xplane` in the list: the chain reads', what='sources with')
+    c.eq((out['no list'][0], out['no list file']), ({'zones': 1, 'asked': 1}, None), 'a certification file of before the lists (no list): the chain reads', what='no list')
+    c.eq(out['gesture'], (True, True), 'the gesture `xplane/build {}` is the click of the pilot: it reads whatever the list says', what='gesture')
+    upd, chk = RJ.REGISTRY[('base', 'update')]
+    kept = XP.chain
+    seen = {}
+    try:
+        for name, boom, cancelled in (('raises', True, False), ('cancelled', False, True), ('plain', False, False)):
+            calls = []
+
+            def chain(job, data, ctx, zones, boom=boom, calls=calls):
+                calls.append(list(zones))
+                if boom:
+                    raise RuntimeError('X-Plane unreadable')
+                return {'zones': 1, 'asked': len(zones)}
+            XP.chain = chain
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                os.makedirs(os.path.join(td, 'data'))
+                j = RJ.Job('base', 'update', {})
+                j.auto = True
+                if cancelled:
+                    j.cancelled = lambda: True
+                try:
+                    res = upd(j, chk({'zones': ['ba'], 'fetch': False, 'ead': False}), {'data': os.path.join(td, 'data'), 'secrets': td})
+                    seen[name] = (res.get('xplane'), j.data.get('phase') if not cancelled else 'not asked', len(calls))
+                except Exception as e:      # noqa: BLE001
+                    seen[name] = ('EXC ' + e.__class__.__name__, None, len(calls))
+    finally:
+        XP.chain = kept
+    c.eq(seen, {'raises': (None, 'done', 1), 'cancelled': (None, 'not asked', 0), 'plain': ({'zones': 1, 'asked': 1}, 'done', 1)},
+         'a chain that raises: the update still ends `done` and says nothing of it; a cancelled job never calls the chain; the plain job carries its answer', what='hook')
