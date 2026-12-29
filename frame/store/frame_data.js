@@ -2541,6 +2541,9 @@
   // par un remplacement
   const ARCHIVE = 'device/archive/',
     ARCHIVE_KEEP = 3;
+  // le motif d'une indisponibilité (device/availability/<TRI>/<semaine>.json, module cpco : donnée personnelle, cet appareil seulement) : jamais dans une sauvegarde ni reprise d'une
+  // sauvegarde, comme la trace ; un remplacement garde celui de cet appareil (Sécurisation, 29 déc. 2026)
+  const AVAILABILITY = 'device/availability/';
   // SOG-0885 : les documents de l'appareil complétés champ par champ par un remplacement (le trigramme, l'accès : usages d'échange)
   const FIELDWISE = ['device/identity.json', 'device/usages.json'];
   // SOG (audit du 23 déc. 2026) : ce qu'une sauvegarde peut reprendre. Un chemin du fichier n'est repris que s'il est de forme fermée (lettres, chiffres, « _ . - / » et espace ; ni « .. »,
@@ -2629,7 +2632,8 @@
       at: iso(c.at)
     };
   };
-  const saved = path => path !== KEYS && path !== TRAIL && path !== SCOPE && !path.startsWith(WEATHER) && !path.startsWith(ARCHIVE);
+  const saved = path => path !== KEYS && path !== TRAIL && path !== SCOPE && !path.startsWith(WEATHER) && !path.startsWith(ARCHIVE) && !
+    path.startsWith(AVAILABILITY);
   /** Sauvegarde des données de l'appareil en un fichier JSON : { name, text, counts }. Copies (docs), écritures en attente,
    *  conflits ; les bases de référence (relisibles à leur source) seulement avec { references: true } ; ni jeton ni
    *  clé (device/keys.json laissé de côté), ni l'état du transport (meta, propre à l'appareil). */

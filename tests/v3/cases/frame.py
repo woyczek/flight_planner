@@ -15678,14 +15678,16 @@ def a421(c):
     c.ok(not any(w in text for w in ('gratuit', 'free', 'kostenlos', 'gratis', 'http', 'www.')), text, 'no « free », no link to register')
 
 
-@case('A422', "Backup of the device: the table of the workstation's state (cache/data/scope.json, SOG-0754 lot 2) is left out of the dump and dropped by a load, like the weather reserve; the other files of cache/data/ are kept", 'A',
+@case('A422', "Backup of the device: the table of the workstation's state (cache/data/scope.json, SOG-0754 lot 2) and the reason of an unavailability (device/availability/, personal) are left out of the dump and dropped by a load, like the weather reserve; the other files of cache/data/ are kept", 'A',
       tags=('backup',), designs=('standard',), screens=False, night=False,
       rule="SOG-0754 lot 2 (the relay, 2 Dec 2026): Data keeps between two openings a table of the state of THIS workstation read from its launcher (cache/data/scope.json, policy cache); FrameData.dump() leaves it out and load() drops it from a backup (a replace keeps this device's), as for cache/weather/: another workstation reads its own; the other cache/data/ files (coverage) stay in a backup")
 def a422(c):
     scope = {'schema': 1, 'at': 1000, 'zones': {'lf': {'builtAt': '2026-12-01T10:00:00Z', 'types': {'sid': 4}}}}
     cover = {'zones': ['lf', 'eg'], 'updated_at': '2026-12-01T10:00:00Z'}
+    mine = {'reason': 'rendez-vous médical', 'days': {'2026-12-30': 'x'}}
+    rp = 'device/availability/ABC/2026-W53.json'
     c.open('settings', docs=[['cache/data/scope.json', scope, 'cache'], ['cache/data/coverage.json', cover, 'cache'],
-                             ['cache/weather/metar/LFML.json', {'at': 1, 'data': {}}, 'cache']])
+                             ['cache/weather/metar/LFML.json', {'at': 1, 'data': {}}, 'cache'], [rp, mine, 'cache']])
     c.until("!!window.FrameData && !!window.FrameData.dump", what='the frame data')
     c.eq(c.doc('cache/data/scope.json'), scope, 'the table is on the device', what='seeded table')
     dump = c.js("FrameData.dump().then(d => JSON.parse(d.text))")
@@ -15693,12 +15695,19 @@ def a422(c):
     c.ok('cache/data/scope.json' not in got, got, 'the dump does not hold the table of the state of the workstation')
     c.ok('cache/data/coverage.json' in got, got, 'the dump holds the coverage of the workstation (a file of cache/data/ that is a setting)')
     c.ok(not any(p.startswith('cache/weather/') for p in got), got, 'the dump holds no weather (the rule this one follows)')
+    # Sécurisation, 29 Dec 2026: the reason of a pilot's unavailability stays on his device, like the track
+    c.eq(c.doc(rp), mine, 'the reason of an unavailability is on the device', what='seeded reason')
+    c.ok(not any(p.startswith('device/availability/') for p in got) and 'médical' not in json.dumps(dump), got, 'the dump holds no reason of unavailability, and no word of it')
     other = {'format': 'sog-frame-export/1', 'at': '2026-12-02T10:00:00Z', 'trigram': 'ABC', 'pending': [], 'conflicts': [], 'docs': [
         {'path': 'cache/data/scope.json', 'policy': 'cache', 'at': 9, 'text': '{"schema":1,"at":9,"zones":{"zz":{"builtAt":"x"}}}'},
-        {'path': 'cache/data/coverage.json', 'policy': 'cache', 'at': 9, 'text': '{"zones":["lf"],"updated_at":"2026-12-02T09:00:00Z"}'}]}
+        {'path': 'cache/data/coverage.json', 'policy': 'cache', 'at': 9, 'text': '{"zones":["lf"],"updated_at":"2026-12-02T09:00:00Z"}'},
+        {'path': rp, 'policy': 'cache', 'at': 9, 'text': '{"reason":"autre appareil"}'},
+        {'path': 'device/availability/ABC/2026-W52.json', 'policy': 'cache', 'at': 9, 'text': '{"reason":"autre"}'}]}
+    other['pending'] = [{'path': 'device/availability/ABC/2026-W51.json', 'policy': 'cache', 'at': 9, 'op': 'put', 'text': '{"reason":"en attente"}'}]
     for mode in ('merge', 'replace'):
         c.js("([b, m]) => FrameData.load(b, { mode: m })", [other, mode])
         c.eq(c.doc('cache/data/scope.json'), scope, f"a {mode} load of a backup that carries a table leaves this device's table as it was", what=f'table after {mode}')
+        c.eq([c.doc(rp), c.doc('device/availability/ABC/2026-W52.json'), c.doc('device/availability/ABC/2026-W51.json')], [mine, None, None], f"a {mode} load of a backup that carries reasons of unavailability leaves this device's as it was and takes none (nor a pending write)", what=f'reasons after {mode}')
     c.eq(c.doc('cache/data/coverage.json')['zones'], ['lf'], 'the coverage of the backup was taken by the replace load (a file of cache/data/ stays in a backup)', what='coverage taken')
     c.check_errors()
 
