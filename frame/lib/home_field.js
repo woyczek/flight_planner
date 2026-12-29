@@ -125,6 +125,27 @@ export function mountHome(root, o) {
     const el = says();
     if (el && !off && el.textContent !== text) el.textContent = text;
   };
+  /** « Demande non admise » (`auto-invalid`) : la phrase d'échec des travaux (FrameJobsView.T.endFailed, lue à sa source, le nom du travail tel que la vue des travaux le compose), '' si elle manque. */
+  const failedJob = zone => {
+    const V = window.FrameJobsView,
+      row = V?.T?.endFailed;
+    if (!Array.isArray(row) || !zone) return '';
+    const name = V.nameOf?.({
+      set: 'base',
+      verb: 'update',
+      args: {
+        zones: [zone],
+        icao: '',
+        level: 0,
+        levels: []
+      }
+    }, {
+      t
+    }) ?? '';
+    return t(row, {
+      name
+    });
+  };
   const build = () => typeof o.canBuild !== 'function' || o.canBuild() !== false;
   /** Un terrain de la liste livrée est CONNU même sans base sur cet appareil (ou quand la base du poste ne l'a pas) : le champ en demande d'abord la liste (`reference.preview`), puis
    *  la base. Sans cela, un appareil neuf (aucune base) ne pourrait choisir aucun terrain : « non vérifié : base indisponible ». */
@@ -231,10 +252,14 @@ export function mountHome(root, o) {
       r = await Promise.resolve(ref().add(v)).catch(() => null);
     if (gone || code() !== v) return;
     const state = r?.state,
-      waits = state === 'busy',
+      waits = ['busy', 'auto-running'].includes(state),
       // le même code de refus dit la même cause partout (need_say.js, l'ergonome 29 déc. 2026) : le plafond des demandes automatiques sa phrase, le refus d'office « n'a pas démarré » ; ni bouton ni note (un geste serait refusé aussitôt)
       limited = state === 'auto-limit',
-      refused = state === 'auto-refused',
+      // les autres mots fermés du lanceur (AeroDB, 29 déc. 2026) : `auto-nothing` rien à prendre (ce n'est pas un refus : rien n'est dit) ; `auto-gave-up` « n'a pas démarré » SANS bouton ici (`reference.add` n'a pas le geste : un bouton serait refusé de nouveau) ;
+      // `auto-invalid` la phrase d'échec des travaux, sans bouton ; `auto-refused` : l'ancien mot, le neutre
+      nothing = state === 'auto-nothing',
+      refused = ['auto-gave-up', 'auto-refused'].includes(state),
+      invalid = state === 'auto-invalid',
       known = ['launcher', 'already', 'started'].includes(state) || p.already;
     draw(state === 'launcher' ? t(HOME_TX.elsewhere, {
       c
@@ -242,7 +267,9 @@ export function mountHome(root, o) {
       c
     }) : waits ? t(HOME_TX.waiting, {
       c
-    }) : limited ? t(HOME_TX.limited) : refused ? t(HOME_TX.notStarted, {
+    }) : limited ? t(HOME_TX.limited) : nothing ? '' : invalid ? failedJob(p.zone) || t(HOME_TX.notStarted, {
+      c
+    }) : refused ? t(HOME_TX.notStarted, {
       c
     }) : state === 'started' ? t(HOME_TX.building, {
       c,
@@ -254,7 +281,7 @@ export function mountHome(root, o) {
     }));
     await personal(v, p, c);
     // la demande n'est pas partie : UNE note flottante (la même clé la remplace), avec « Réessayer » qui rappelle la même demande
-    if (!waits && !limited && !refused && !known) window.SogFrame?.notify?.(t(HOME_TX.notStarted, {
+    if (!waits && !limited && !refused && !nothing && !invalid && !known) window.SogFrame?.notify?.(t(HOME_TX.notStarted, {
       c
     }), 'warn', {
       key: 'home-country-build',

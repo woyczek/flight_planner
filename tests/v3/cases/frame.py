@@ -25721,7 +25721,7 @@ def k3072(c):
       const exit = async (h, code) => { const i = h.slot.querySelector('[data-k="home"]'); i.value = code; i.dispatchEvent(new Event('input', { bubbles: true }));
         await wait(300); const typing = [h.says(), h.log.saved.length, h.log.added.length, h.retry(), notes().length]; i.dispatchEvent(new Event('change', { bubbles: true })); await wait(700); return typing };
       for (const [name, state, already] of [['started', 'started', false], ['already', 'already', true], ['launcher', 'launcher', false], ['busy', 'busy', false], ['limit', 'auto-limit', false],
-        ['refused', 'auto-refused', false], ['error', 'error', false], ['throw', 'throw', false]]) {
+        ['refused', 'auto-refused', false], ['running', 'auto-running', false], ['nothing', 'auto-nothing', false], ['gaveup', 'auto-gave-up', false], ['invalid', 'auto-invalid', false], ['error', 'error', false], ['throw', 'throw', false]]) {
         clear(); const h = make(state, already), typing = await exit(h, 'LFRS');
         out[name] = { typing, says: h.says(), saved: h.log.saved, added: h.log.added, sites: h.log.sites, retry: h.retry(), notes: notes() }; h.slot.remove();
       }
@@ -25741,7 +25741,7 @@ def k3072(c):
       return out }""", lang)
     tx = got['tx']
     c.ok(tx['willBuild'] is None and tx['failed'] is None, [tx['willBuild'], tx['failed']], 'the promise form (« seront téléchargées ») and the first « failed » sentence are gone', what='no promise')
-    for name in ('started', 'already', 'launcher', 'busy', 'limit', 'refused', 'error', 'throw'):
+    for name in ('started', 'already', 'launcher', 'busy', 'limit', 'refused', 'running', 'nothing', 'gaveup', 'invalid', 'error', 'throw'):
         c.eq(got[name]['typing'], ['', 0, 0, 0, 0], 'while the code is typed nothing is said, saved, started or offered', what=f'{name}: typing')
         c.eq([got[name]['saved'], got[name]['added']], [['LFRS'], ['LFRS']], 'the exit saves the airfield AND asks for the country, once each', what=f'{name}: one gesture')
     c.eq(norm(got['started']['says']), norm(tx['building']), 'a job started: it says what happens, with the sites', what='started')
@@ -25751,6 +25751,10 @@ def k3072(c):
     c.eq(norm(got['launcher']['says']), norm(tx['elsewhere']), 'no launcher on this device: where it is prepared', what='launcher')
     c.eq([norm(got['busy']['says']), got['busy']['retry'], got['busy']['notes']], [norm(tx['waiting']), 0, []], 'a job running: the line « se prépareront ensuite », NO button, no note (the watch asks again by itself)', what='busy: waiting')
     c.eq([norm(got['limit']['says']), got['limit']['retry'], got['limit']['notes']], [norm(tx['limited']), 0, []], 'the ceiling of the automatic requests (`auto-limit`): ITS cause « Trop de téléchargements demandés… », no button, no note (a gesture would be refused at once; the same sentence as the note of the watch)', what='limit: ceiling')
+    c.eq([norm(got['running']['says']), got['running']['retry'], got['running']['notes']], [norm(tx['waiting']), 0, []], 'a job of the station runs (`auto-running`): the line « se prépareront ensuite », no button, no note', what='running')
+    c.eq([got['nothing']['says'], got['nothing']['retry'], got['nothing']['notes']], ['', 0, []], 'nothing to take (`auto-nothing`): not a refusal, NOTHING is said', what='nothing')
+    c.eq([norm(got['gaveup']['says']), got['gaveup']['retry'], got['gaveup']['notes']], [norm(tx['notStarted']), 0, []], 'the launcher gave up by itself (`auto-gave-up`): « n’a pas démarré », no button here (`reference.add` has no gesture: it would be refused again), no note', what='gave up')
+    c.ok(got['invalid']['says'] and norm(got['invalid']['says']) not in (norm(tx['notStarted']), norm(tx['waiting'])) and got['invalid']['retry'] == 0 and got['invalid']['notes'] == [], got['invalid'], 'a request not admitted (`auto-invalid`): the sentence of the failure of the jobs, no button, no note', what='invalid')
     c.eq([norm(got['refused']['says']), got['refused']['retry'], got['refused']['notes']], [norm(tx['notStarted']), 0, []], 'the automatic request refused (`auto-refused`): « n’a pas démarré » as in the note of the watch, no button, no note (never the sentence of another job)', what='refused: not started')
     c.ok(tx['busyGone'], tx['busyGone'], 'the sentence « pas encore demandées » and its button are gone', what='no old busy')
     c.eq([got['personal'][0][0].split(' [')[0], got['personal'][0][1], got['personal'][1]], [tx['country'] + ' : usage personnel non coché.', False, [{'home': 'LFRS'}]], 'a layer of the country waits for the tick (`need({ home })` says `not-personal`): the common sentence with the country, visible, asked once with the usual aerodrome only', what='personal')
@@ -25926,6 +25930,9 @@ def k3074(c):
         await memory.fail('k', again); o.rRefused = await retry({ started: [], waiting: [], skipped: [{ zone: 'xa', layer: 'spaces', why: 'auto-refused' }] }); o.refusedText = notes[0]?.text;
         await memory.fail('k', again); o.rBusyT = await retry({ started: [], waiting: [], skipped: [{ zone: 'xa', layer: 'spaces', why: 'busy' }] }); o.busyText = notes[0]?.text;
         await memory.fail('k', again); o.rLimit = await retry({ started: [], waiting: [], skipped: [{ zone: 'xa', layer: 'spaces', why: 'auto-limit' }] }); o.limitText = notes[0]?.text;
+        // the words of the launcher cut by AeroDB (29 Dec 2026: one cause each): « running » and « nothing to take » say nothing, « gave up » says « n'a pas démarré » WITH « Réessayer », « invalid » the sentence of the jobs without a button
+        o.words = {};
+        for (const w of ['auto-running', 'auto-nothing', 'auto-gave-up', 'auto-invalid']) { await memory.fail('k', again); const r = await retry({ started: [], waiting: [], skipped: [{ zone: 'xa', layer: 'spaces', why: w }] }); o.words[w] = [r[1], notes[0]?.text, await ids()]; }
         // a job that STARTED and failed at the publisher: the sentence of the jobs (FrameJobsView.T.endFailed, read at its source), the name of the job, the same « Réessayer » when the needs are kept; ‘err’
         notes.length = 0; await memory.fail('k', [{ zone: 'xa', layer: 'spaces', job: true }]); await say.jobFailed({ zone: 'xa', name: 'Base · Mettre à jour' });
         o.job = [notes.map(n => [n.kind, n.key, !!n.action]), notes[0]?.text, window.FrameJobsView.T.endFailed[i].replace('{name}', 'Base · Mettre à jour')];
@@ -25953,6 +25960,10 @@ def k3074(c):
         c.eq([o['rThrow'][0], o['rThrow'][1], o['afterThrow']], [[['xa/airways']], [['warn', 'need-failed-xa', True]], ['xa/airways', 'xb/spaces']], f"[{i}] the second gesture replays ONLY the slice that failed (xa/airways); a launcher that throws: said again, nothing changed", what=f'retry slice {i}')
         c.eq([o['rTried'][1], o['triedText'] == o['expectNotStarted']], [[['warn', 'need-failed-xa', False]], True], f"[{i}] « Réessayer » refused by the memory of the session (`tried`): the pilot reads « n'a pas démarré », never silence (no button: it would do nothing more)", what=f'retry tried {i}')
         c.eq([o['rBusyT'][1], o['busyText'] == o['expectWaiting'], o['rLimit'][1], o['limitText'] == o['expectLimited'], o['limitText'] != o['expectWaiting']], [[['info', 'need-failed-xa', False]], True, [['info', 'need-failed-xa', False]], True, True], f"[{i}] each refusal says ITS cause: the workstation busy → « Un autre travail est en cours… »; the ceiling of the automatic requests (`auto-limit`) → « Trop de téléchargements demandés… » (HOME_TX.limited), no button while it holds, never the sentence of another job", what=f'retry causes {i}')
+        W = o['words']; nn = lambda s: re.sub(r'[\u202f\u00a0]', ' ', s or '')
+        c.eq([W['auto-running'][0], W['auto-nothing'][0]], [[], []], f"[{i}] `auto-running` (a job of the station runs: the line of the jobs says it) and `auto-nothing` (nothing to take: not a refusal): NOTHING is said", what=f'words silent {i}')
+        c.eq([W['auto-gave-up'][0], W['auto-gave-up'][1] == o['expectNotStarted']], [[['warn', 'need-failed-xa', True]], True], f"[{i}] `auto-gave-up` (the launcher gave up by itself): « n'a pas démarré » WITH « Réessayer » (the gesture passes the guard)", what=f'word gave up {i}')
+        c.eq([W['auto-invalid'][0], bool(W['auto-invalid'][1]) and nn(W['auto-invalid'][1]) != nn(o['expectNotStarted'])], [[['err', 'need-failed-xa', False]], True], f"[{i}] `auto-invalid` (request not admitted): the sentence of the failure of the jobs, no button", what=f'word invalid {i}')
         c.eq([o['rRefused'][1], o['refusedText'] == o['expectNotStarted']], [[['warn', 'need-failed-xa', False]], True], f"[{i}] refused by the guard of the launcher for the pilot's earlier failure (`auto-refused`): « n'a pas démarré », never the sentence of another job", what=f'retry refused {i}')
         c.eq([o['rOk'][0], o['rOk'][1], o['afterOk']], [[['xa/airways']], [['info', 'need-building-xa', False]], ['xb/spaces']], f"[{i}] it starts: the download is said, the need is freed, the other country is untouched", what=f'retry ok {i}')
         c.eq([o['job'][0], o['job'][1] == o['job'][2]], [[['err', 'need-failed-xa', True]], True], f"[{i}] a job that started and failed at the publisher: the sentence of the jobs with the name of the job, the same button", what=f'job failed {i}')

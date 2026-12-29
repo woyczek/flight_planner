@@ -86,21 +86,31 @@ export function needSay({
     if (taken && failedNeeds(mine, taken, zoneOf).length) return said({
       taken
     });
-    // pas partie, sans échec (le poste est occupé, un plafond) : elle le dit, sans bouton (le besoin n'est plus tenu : il repart avec le prochain démarrage)
-    // chaque refus dit SA cause : le poste occupé (`busy`, ou en attente) « Un autre travail… », le plafond des demandes automatiques (`auto-limit`) HOME_TX.limited ; les autres (`tried`, `auto-refused`) : « n'a pas démarré »
+    // pas partie, sans échec : chaque mot fermé du lanceur dit SA cause (AeroDB, 29 déc. 2026 : auto-running, auto-nothing, auto-gave-up, auto-invalid, auto-limit ; l'ergonome, même jour) : le poste occupé « Un autre travail… » ;
+    // le plafond (`auto-limit`) sa phrase, sans bouton ; « tourne déjà » et « rien à prendre » : rien (la ligne des travaux le dit ; ce n'est pas un refus) ; « abandon d'office » : « n'a pas démarré » AVEC « Réessayer »
+    // (le geste passe la garde) ; « demande non admise » : la phrase d'échec des travaux, sans bouton ; tout autre mot (`tried`, un mot inconnu) : « n'a pas démarré », sans bouton
     const why = (Array.isArray(taken?.skipped) ? taken.skipped : []).map(s => s?.why),
-      waits = taken && (taken.waiting?.length || why.includes('busy')),
-      limited = taken && !waits && why.includes('auto-limit');
-    say(H, zone, waits ? H.waiting : limited ? H.limited : H.notStarted, waits || limited ? 'info' : 'warn', `need-failed-${zone}`, taken ? null : {
-      label: t(H.retry),
-      run: () => retry(H, zone)
+      has = w => why.includes(w),
+      button = {
+        label: t(H.retry),
+        run: () => retry(H, zone)
+      };
+    if (taken && (taken.waiting?.length || has('busy'))) return say(H, zone, H.waiting, 'info', `need-failed-${zone}`);
+    if (taken && has('auto-limit')) return say(H, zone, H.limited, 'info', `need-failed-${zone}`);
+    if (taken && has('auto-invalid')) return said.jobFailed({
+      zone,
+      retry: false
     });
+    if (taken && has('auto-gave-up')) return say(H, zone, H.notStarted, 'warn', `need-failed-${zone}`, button);
+    if (taken && (has('auto-running') || has('auto-nothing'))) return dismissNote?.(`need-failed-${zone}`);
+    say(H, zone, H.notStarted, 'warn', `need-failed-${zone}`, taken ? null : button);
   }
   // un travail ACCEPTÉ (`started`) qui échoue ensuite chez l'éditeur (refus du site, 429, source en panne) : la fin est celle que la pastille des travaux a lue (frame/lib/need_kit.js l'écoute) ; la phrase est celle des travaux
   // (FrameJobsView.T.endFailed, lue à sa source : « {travail} : échec. », le nom du travail tel que la pastille le dit), le bouton le même « Réessayer » : il rejoue exactement les besoins de ce pays
   said.jobFailed = async ({
     zone,
-    name
+    name,
+    retry: again = true
   } = {}) => {
     const H = await words(),
       V = window.FrameJobsView,
@@ -123,10 +133,12 @@ export function needSay({
       name
     }), 'err', {
       key: `need-failed-${zone}`,
-      action: {
-        label: t(H.retry),
-        run: () => retry(H, zone)
-      }
+      ...(again ? {
+        action: {
+          label: t(H.retry),
+          run: () => retry(H, zone)
+        }
+      } : {})
     });
   };
   return said;
