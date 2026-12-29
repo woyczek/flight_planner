@@ -77,6 +77,24 @@ export function levelReason(n, tr) {
 }
 /** Le niveau où l'on crée une fiche (Maintenance › Fiches, modules/aircraft/meta.js : level 2). */
 const CREATE_LEVEL = 2;
+/** La ligne du geste « Créer la fiche {code} — Maintenance › Fiches » (Carburant sous le champ de l'aéronef, Compagnie › Flotte : mêmes mots, même niveau, UN endroit) : { code, text, where, on, why }
+ *  — `text` « Créer la fiche C30J », `where` « Maintenance › Fiches », `on` vrai à partir du niveau Courant, `why` la raison du niveau quand la ligne est éteinte (sinon '') ; null quand le texte n'a pas la
+ *  forme d'un code de type. `tr` rend une rangée de quatre textes dans la langue de l'écran ; l'adresse de la création est celle de l'écran (host.createHref). */
+export function createSheetLine(code, {
+  level,
+  tr
+}) {
+  const c = upper(code).replace(/\s+/g, '');
+  if (!TYPE_CODE.test(c)) return null;
+  const on = (Number(level) || 1) >= CREATE_LEVEL;
+  return {
+    code: c,
+    text: tr(TX.createSheet).replace('{code}', c),
+    where: tr(TX.where),
+    on,
+    why: on ? '' : levelReason(CREATE_LEVEL, tr)
+  };
+}
 /** Nombre de propositions au plus (la règle du champ de terrain : sept). */
 const MAX_SUGGESTIONS = 7;
 /** Une immatriculation, un type ou un indicatif lisible (lettres, chiffres, espace, tiret ; douze signes au plus). */
@@ -223,18 +241,22 @@ export function createAircraftField(host) {
   /** Rien ne correspond au texte : « Aucun aéronef ne correspond. », puis, pour un texte en forme de code de type et un écran qui
    *  mène à la création, « Créer la fiche ZZZC — Maintenance › Fiches », éteint avec sa raison sous le niveau Courant. */
   function none(input, text) {
-    const code = upper(text).replace(/\s+/g, ''),
-      can = typeof host.createHref === 'function' && TYPE_CODE.test(code),
-      on = can && (Number(ctx.level) || 1) >= CREATE_LEVEL,
-      why = levelReason(CREATE_LEVEL, tr);
+    const line = typeof host.createHref === 'function' ? createSheetLine(text, {
+        level: ctx.level,
+        tr
+      }) : null,
+      can = !!line,
+      on = !!line?.on,
+      code = line?.code,
+      why = line?.why;
     if (on) shown.set(`create:${code}`, {
       create: code
     });
     // la ligne du geste, ou une ligne vide que la phrase remplace (la liste se pose alors comme pour une proposition)
     list.show(input, [can ? {
       value: `create:${code}`,
-      text: tr(TX.createSheet).replace('{code}', code),
-      label: `— ${on ? tr(TX.where) : why}`
+      text: line.text,
+      label: `— ${on ? line.where : why}`
     } : {
       value: '',
       text: '',

@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Frame, shared code: `createSheetLine(code, { level, tr })` in `frame/lib/aircraft_field.js` — the line « Create the sheet C30J — Maintenance › Sheets » with its level and its reason, one place for Fuel and the Fleet; the aircraft field of Fuel uses it, nothing changes on screen.
 - Frame, shared code: `sheetCrossLimit(sheet)` in `frame/lib/wind.js` (the crosswind limit of an aircraft sheet, 0 when unknown) and the `crossLimit` field of the input of `paneModel` (`frame/lib/pane_model.js`): the colour of the wind on a runway follows the limit of the sheet, `LIMITS` when there is none (bench `pane_model.html`, case D82). Nothing changes on screen by itself.
 - Fuel: a mission left from the Map while Fuel was recalculating no longer comes back — Fuel now writes to the flight only what it changed itself.
 - Design: a slider (`input[type=range]`, the Layers of the Map) takes the accent of the design like the tick boxes — it kept the blue of the browser in every design (standard, cabinet, aqua: `--sog-accent`; metro: `--sog-module`); case K3052 checks the four designs.
