@@ -8,7 +8,7 @@ du POST regen/job, tools/launch.py). C'est le mécanisme de reprise de SOG-0841 
 Les LIMITES sont tenues ici, côté lanceur, jamais par la page : un terrain du SIA seulement, une demande par terrain et par cycle, un
 seul terrain à la fois, un échec rejoué une fois par session du lanceur, au plus AUTO_LIMIT départs par session, tout en mémoire
 (regen/proc.py auto_claim : juge ET marque « en cours » en une étape, sous un verrou).
-Un jugement qui REFUSE refuse le POST (409, le mot fermé `auto-refused` ou `auto-limit`) : une demande `auto` n'est JAMAIS rétrogradée en
+Un jugement qui REFUSE refuse le POST (409, un mot fermé de CLOSED : `auto-running`, `auto-nothing`, `auto-gave-up`, `auto-invalid`, `auto-limit`, une cause chacun) : une demande `auto` n'est JAMAIS rétrogradée en
 geste, car ce serait une lecture du réseau que le pilote n'a pas demandée.
 
 Le pays dont le vol a besoin (24 déc. 2026) : `base/update` d'UN pays (`country_form`) part `auto` de la même façon, mais seulement avec `slices` (les tranches que le vol lit, regen/slices.py) : il cède à tout geste (_yield_auto), est remis en file, et ses arrêts sont dits par la MÊME mémoire (regen/proc.py country_claim, clé (pays, tranche, cycle)) avec les mêmes mots fermés, plus `manual` ; le plafond de requêtes par site et par tranche y est jugé aussi.
@@ -18,7 +18,8 @@ Hors de tools/regen_jobs.py, qui est à son plafond (cas I65)."""
 import re
 
 KEY = ('proc', 'eaip-fetch')
-CLOSED = ('auto-limit', 'auto-refused', 'manual', 'not-personal')      # les mots du refus d'office : jamais passagers (le plafond ne change plus, un terrain lu reste lu, un paquet posé à la main le reste) ; la reprise (Jobs.resume_tick) JETTE l'entrée, elle n'affame pas les autres
+AUTO_WORDS = ('auto-gave-up', 'auto-invalid', 'auto-limit', 'auto-nothing', 'auto-running')      # UNE cause chacun : un travail d'office tourne déjà ; rien à prendre (tout est pris pour ce cycle) ; abandon d'office (deux échecs, ou deux arrêts par un geste) ; demande non admise ou catalogue illisible ; le plafond de requêtes de la session
+CLOSED = AUTO_WORDS + ('manual', 'not-personal')      # les mots du refus d'office : jamais passagers (le plafond ne change plus, un terrain lu reste lu, un paquet posé à la main le reste) ; la reprise (Jobs.resume_tick) JETTE l'entrée, elle n'affame pas les autres
 
 
 def allowed(a):
@@ -45,7 +46,7 @@ def claim(jobs, key, a, page_auto, resume):
     if key == ('base', 'update') and country_form(a):      # le pays dont le vol a besoin (24 déc. 2026) : la MÊME mémoire des arrêts d'office que les procédures (regen/proc.py), les mêmes mots fermés
         why = importlib.import_module('regen.proc').country_claim(jobs.ctx.get('data'), a['zones'][0], a['slices'])
     elif key == ('base', 'update') and page_auto is True and not resume and not importlib.import_module('regen_policy').auto_allowed(key, a):      # `auto` sur une mise à jour qui n'est ni la zone nat ni les tranches d'UN pays : refusée, jamais rétrogradée en geste (un pays entier d'office, c'est ce que le lot interdit)
-        why = 'auto-refused'
+        why = 'auto-invalid'
     elif key == KEY and allowed(a):
         why = importlib.import_module('regen.proc').auto_claim(jobs.ctx.get('data'), a['icao'])
     else:

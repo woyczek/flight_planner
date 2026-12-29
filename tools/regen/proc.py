@@ -583,7 +583,7 @@ def _with_vac_index(fn):
 AUTO_FAILS = 2          # le premier essai et un seul de plus
 AUTO_RUN_TTL = 45 * 60      # une lecture d'office « en cours » qu'aucune fin n'a effacée est oubliée après ce temps : un peu plus que la durée d'un terrain (proc_sia.RECEIVE_SECONDS_MAX, 30 min)
 AUTO_MEMORY = 500       # terrains gardés en mémoire (le plus ancien s'en va)
-AUTO_CUTS = 2          # une tranche d'office INTERROMPUE deux fois par un geste dans la même session du lanceur ne repart plus d'office (`auto-refused`) : le pilote travaille, l'office se retire (l'ergonome, 24 déc. 2026)
+AUTO_CUTS = 2          # une tranche d'office INTERROMPUE deux fois par un geste dans la même session du lanceur ne repart plus d'office (`auto-gave-up`) : le pilote travaille, l'office se retire (l'ergonome, 24 déc. 2026)
 AUTO_LIMIT = 200        # départs de lectures d'office dans une session du lanceur (Sécurisation : un pilote touche quelques dizaines de terrains ; la mémoire de 500 terrains n'est pas une borne de demandes)
 _AUTO_STARTS = [0]      # les départs d'office de la session (une lecture cédée puis reprise compte chaque départ)
 _LOCK = threading.Lock()
@@ -599,21 +599,23 @@ def _auto_key(data, icao, cycle):
 
 def auto_reason(data, icao, cycle=None):
     """None si une lecture d'office de ce terrain peut partir ; sinon le mot FERMÉ du refus : `auto-limit` (AUTO_LIMIT départs d'office dans cette session du lanceur : un bug de page qui parcourt une liste ne martèle pas le SIA ; le compte est celui du lanceur, jamais du
-    corps) ou `auto-refused` (les autres conditions). Mémoire seule : aucun réseau, aucun disque."""
+    corps), `auto-running` (une lecture d'office tourne déjà : un seul terrain à la fois), `auto-nothing` (ce terrain est déjà lu pour ce cycle), `auto-gave-up` (l'office a échoué deux fois et se retire : le geste reste possible) ou `auto-invalid` (un code qui n'est pas celui d'un terrain du SIA). Un mot, UNE cause. Mémoire seule : aucun réseau, aucun disque."""
     import proc_sia
     try:
         if not (isinstance(data, str) and data and isinstance(icao, str) and re.fullmatch(r'[A-Z0-9]{4}', icao) and proc_sia.region_of(icao)):
-            return 'auto-refused'
+            return 'auto-invalid'
         key = _auto_key(data, icao, cycle)
     except (OSError, ValueError, TypeError):
-        return 'auto-refused'
+        return 'auto-invalid'
     if _AUTO_STARTS[0] >= AUTO_LIMIT:
         return 'auto-limit'
     run = _AUTO_RUN[0]
     if run and _now() - run[1] < AUTO_RUN_TTL:      # une lecture d'office tourne : un seul terrain à la fois
-        return 'auto-refused'
+        return 'auto-running'
     st = _AUTO.get(key) or {}
-    return 'auto-refused' if st.get('held') or st.get('fails', 0) >= AUTO_FAILS else None
+    if st.get('held'):      # un terrain lu reste lu
+        return 'auto-nothing'
+    return 'auto-gave-up' if st.get('fails', 0) >= AUTO_FAILS else None
 
 
 def auto_allowed(data, icao, cycle=None):
@@ -684,7 +686,7 @@ def _noting(fn, cycle_of=None):
 
 
 # --- la mise à jour d'office d'UN pays, TRANCHE par tranche (le lot « ce dont le vol a besoin », 24 déc. 2026) : la MÊME mémoire des arrêts d'office que ci-dessus (_AUTO, _AUTO_RUN, _LOCK), la même « session » (un
-# lancement du lanceur), les mêmes mots fermés (`auto-refused`, `auto-limit`) et un de plus, `manual` ; la clé est (dossier de données, cycle AIRAC, 'zone:<pays>:<tranche>'). Une tranche publiée pour le cycle n'est jamais
+# lancement du lanceur), les mêmes mots fermés (`auto-running`, `auto-nothing`, `auto-gave-up`, `auto-invalid`, `auto-limit`) et deux de plus, `manual`, `not-personal` ; la clé est (dossier de données, cycle AIRAC, 'zone:<pays>:<tranche>'). Une tranche publiée pour le cycle n'est jamais
 # redemandée, un échec n'est rejoué qu'UNE fois, une mise à jour d'office à la fois ; un geste du pilote n'est JAMAIS arrêté par cette mémoire (elle ne juge que `auto`, regen_auto.claim) et son succès la remplit.
 # Le PLAFOND de sécurité (Sécurisation P1) est en REQUÊTES PRÉVUES par (site, tranche) : regen/slices.py REQUEST_LIMIT, compté ici à chaque départ d'office, refus `auto-limit`.
 _AUTO_REQ = {}          # (site, tranche) -> requêtes prévues par les départs d'office de la session
@@ -709,24 +711,25 @@ def _catalogue():
 
 def _country_todo(data, zone, slices, cycle=None):
     """(tranches à prendre, None) ou ([], mot fermé) pour une mise à jour d'office : `not-personal` (la source qui donne une tranche est sous licence, la coche d'usage personnel manque) ou `manual` (aucune source sans compte ne
-    la donne, ou un paquet posé à la main : le pays reste proposé au geste), `auto-refused` (toutes les tranches prenables sont prises pour ce cycle ou ont déjà échoué deux fois). Mémoire seule."""
+    la donne, ou un paquet posé à la main : le pays reste proposé au geste), `auto-nothing` (toutes les tranches prenables sont déjà prises pour ce cycle), `auto-gave-up` (une tranche a échoué deux fois ou a été interrompue deux fois par un geste : l'office se retire, le geste reste possible), `auto-invalid` (le catalogue est illisible). Mémoire seule."""
     import importlib
     SL = importlib.import_module('regen.slices')
     cat = _catalogue()
     if cat is None:
-        return [], 'auto-refused'
+        return [], 'auto-invalid'
     ids = cat[0](zone)
     got = SL.takeable(ids, cat[1], slices)
     if not got:
         return [], 'not-personal' if 'not-personal' in SL.left(ids, cat[1], slices).values() else 'manual'
     mem = {t: _AUTO.get(_slice_key(data, zone, t, cycle)) or {} for t in got}
     todo = [t for t in got if not mem[t].get('held') and mem[t].get('fails', 0) < AUTO_FAILS and mem[t].get('cuts', 0) < AUTO_CUTS]
-    return (todo, None) if todo else ([], 'auto-refused')
+    if todo:
+        return todo, None
+    return [], ('auto-gave-up' if any(not mem[t].get('held') for t in got) else 'auto-nothing')      # chaque tranche prenable est prise (rien à prendre) ou, pour l'une au moins, abandonnée d'office
 
 
 def country_claim(data, zone, slices, cycle=None):
-    """Juge ET marque « en cours » en UNE étape, sous le verrou (comme auto_claim) : None si la mise à jour est prise, sinon le mot fermé du refus : `auto-refused` (une mise à jour ou une lecture d'office tourne déjà, ou rien
-    à prendre), `manual` (voir _country_todo), `auto-limit` (les requêtes prévues dépasseraient REQUEST_LIMIT pour un site et une tranche). Les requêtes ne sont comptées que pour une demande prise."""
+    """Juge ET marque « en cours » en UNE étape, sous le verrou (comme auto_claim) : None si la mise à jour est prise, sinon le mot fermé du refus : `auto-running` (une mise à jour ou une lecture d'office tourne déjà), `auto-nothing`, `auto-gave-up`, `auto-invalid` et `manual` (voir _country_todo), `auto-limit` (les requêtes prévues dépasseraient REQUEST_LIMIT pour un site et une tranche). Les requêtes ne sont comptées que pour une demande prise."""
     import importlib
     import net_hosts
     SL = importlib.import_module('regen.slices')
@@ -734,10 +737,10 @@ def country_claim(data, zone, slices, cycle=None):
         try:
             key = _zone_key(data, zone, cycle)
         except (OSError, ValueError, TypeError):
-            return 'auto-refused'
+            return 'auto-invalid'
         run = _AUTO_RUN[0]
         if run and _now() - run[1] < AUTO_RUN_TTL:
-            return 'auto-refused'
+            return 'auto-running'
         todo, why = _country_todo(data, zone, slices, cycle)
         if why:
             return why

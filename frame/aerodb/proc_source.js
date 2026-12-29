@@ -1,14 +1,16 @@
 /* aerodb — le choix de la source d'une lecture de procédures À LA DEMANDE (fetchProcedures) et le corps de sa demande au lanceur (20 déc. 2026 : l'ouverture d'une fiche peut lire les procédures d'un terrain du SIA sans geste, « auto »).
    Sorti d'aerodb.js, qui le charge au premier besoin ; ses arguments sont ce qu'aerodb.js lui prête (api, lanceur, la fabrique des échecs `no`). Définit window.AeroDBProcSource.
-   `auto` est FERMÉ : `true` ou absent ; toute autre valeur est refusée (`auto-refused`, rien n'est demandé). Une lecture d'office ne vaut que pour l'eAIP du SIA : jamais EAD Basic, jamais le paquet du Royaume-Uni. */
+   `auto` est FERMÉ : `true` ou absent ; toute autre valeur est refusée (`auto-invalid`, rien n'est demandé). Une lecture d'office ne vaut que pour l'eAIP du SIA : jamais EAD Basic, jamais le paquet du Royaume-Uni. */
 (() => {
   'use strict';
   if (window.AeroDBProcSource) return;
-  const refused = no => ({
-    out: no('auto-refused')
-  });
+  // les mots fermés du refus d'office du lanceur (tools/regen_auto.py AUTO_WORDS), UNE cause chacun : ils passent tels quels jusqu'à l'écran
+  const AUTO = ['auto-gave-up', 'auto-invalid', 'auto-limit', 'auto-nothing', 'auto-running'],
+    refused = no => ({
+      out: no('auto-invalid')
+    });
 
-  /** Quelle source lit `k` : { source: 'eaip' | 'ukpkg' | 'ead' } ou { out } (la réponse finale : `no-tables` pour un État que personne ne lit, `auto-refused` pour une lecture d'office qui ne serait pas celle de l'eAIP du SIA).
+  /** Quelle source lit `k` : { source: 'eaip' | 'ukpkg' | 'ead' } ou { out } (la réponse finale : `no-tables` pour un État que personne ne lit, `auto-invalid` pour une lecture d'office qui ne serait pas celle de l'eAIP du SIA).
    *  `want` : 'ukpkg' demandé pour un terrain du Royaume-Uni (EG) ; `auto` : true | undefined. */
   async function pick(k, want, auto, api, launcher, no) {
     if (auto !== undefined && auto !== true) return refused(no);
@@ -108,7 +110,7 @@
     // SOG-0438 (contrat de V3 Frame, SOG-0432 c) : un travail libéré par le lanceur revient annulé, raison « released » : ces verbes écrivent, rien n'est relancé —
     if (r.state === 'cancelled' && r.result?.reason === 'released') return no('released');
     if (res?.ok !== true) { // un travail annulé trop tard pour l'être (fichiers déjà installés) vaut sa réussite
-      if (r.status === 409) return no(r.reason === 'auto-refused' || r.reason === 'auto-limit' ? r.reason :
+      if (r.status === 409) return no(AUTO.includes(r.reason) ? r.reason :
         'busy'); // la lecture d'office refusée par le lanceur (K2161) : son mot fermé
       if (r.status === 429 || r.reason === 'too-soon') return no('too-soon', { // EAD Basic : 30 s entre deux lectures
         wait: Number.isFinite(r.wait) ? r.wait : null

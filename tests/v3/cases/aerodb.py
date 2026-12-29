@@ -34856,10 +34856,10 @@ def k2161(c):
     P._AUTO_STARTS[0] = 0
     try:
         with tempfile.TemporaryDirectory() as d:
-            c.eq((P.AUTO_LIMIT, P.auto_reason(d, 'LFZZ', cyc), P.auto_reason(d, 'EGAA', cyc), P.auto_reason(d, 'lfzz', cyc), type(P.auto_allowed(d, 'LFZZ', cyc)).__name__), (200, None, 'auto-refused', 'auto-refused', 'bool'), 'allowed: nothing; the other conditions: `auto-refused`; `auto_allowed` is the same answer as a boolean', what='reason')
-            c.eq((P.auto_claim(d, 'LFZZ', cyc), P.auto_claim(d, 'LFZY', cyc), P.auto_claim(d, 'LFZZ', cyc)), (None, 'auto-refused', 'auto-refused'), 'the first claim marks the read in progress: no other terrain, and not the same one again, until it is released', what='claim')
+            c.eq((P.AUTO_LIMIT, P.auto_reason(d, 'LFZZ', cyc), P.auto_reason(d, 'EGAA', cyc), P.auto_reason(d, 'lfzz', cyc), type(P.auto_allowed(d, 'LFZZ', cyc)).__name__), (200, None, 'auto-invalid', 'auto-invalid', 'bool'), 'allowed: nothing; a terrain that is not of the SIA, a code that is not upper case: `auto-invalid` (one word per cause); `auto_allowed` is the same answer as a boolean', what='reason')
+            c.eq((P.auto_claim(d, 'LFZZ', cyc), P.auto_claim(d, 'LFZY', cyc), P.auto_claim(d, 'LFZZ', cyc)), (None, 'auto-running', 'auto-running'), 'the first claim marks the read in progress: no other terrain, and not the same one again, until it is released', what='claim')
             P.auto_release(d, 'LFZY', cyc)
-            c.eq(P.auto_claim(d, 'LFZY', cyc), 'auto-refused', 'releasing ANOTHER terrain gives nothing back', what='release other')
+            c.eq(P.auto_claim(d, 'LFZY', cyc), 'auto-running', 'releasing ANOTHER terrain gives nothing back', what='release other')
             P.auto_release(d, 'LFZZ', cyc)
             c.eq(P.auto_claim(d, 'LFZY', cyc), None, 'released: the other terrain can be claimed', what='release')
             P.auto_release(d, 'LFZY', cyc)
@@ -34872,7 +34872,7 @@ def k2161(c):
             ts = [threading.Thread(target=knock, args=(n,)) for n in 'ABCDEFGH']
             [t.start() for t in ts]
             [t.join() for t in ts]
-            c.eq(sorted(map(str, hits)), ['None'] + ['auto-refused'] * 7, 'eight requests at the same moment: exactly ONE claim (the check and the mark are one step)', what='race')
+            c.eq(sorted(map(str, hits)), ['None'] + ['auto-running'] * 7, 'eight requests at the same moment: exactly ONE claim (the check and the mark are one step)', what='race')
             P._AUTO_RUN[0] = None
             P._AUTO_STARTS[0] = P.AUTO_LIMIT - 1
             run = P._noting(lambda job, args, ctx: {'ok': False, 'reason': 'cancelled'}, lambda data: cyc)
@@ -34889,7 +34889,7 @@ def k2161(c):
                 P._noting(lambda job, args, ctx: {'ok': True}, lambda data: cyc)(Job(True), {'icao': 'LFZO'}, {'data': d})
             finally:
                 P._auto_note = noted
-            c.eq((marks, P._AUTO_RUN[0], P.auto_reason(d, 'LFZO', cyc)), ([True], None, 'auto-refused'), 'the state of the terrain is written BEFORE the mark « in progress » is erased (same lock): a claim of the same terrain never sees a blank state between the two', what='order')
+            c.eq((marks, P._AUTO_RUN[0], P.auto_reason(d, 'LFZO', cyc)), ([True], None, 'auto-nothing'), 'the state of the terrain is written BEFORE the mark « in progress » is erased (same lock): a claim of the same terrain never sees a blank state between the two', what='order')
     finally:
         P._AUTO.clear()
         P._AUTO_RUN[0] = None
@@ -34923,16 +34923,16 @@ def k2162(c):
         return
     o = json.loads(run.stdout)
     c.eq(o['sia'], [{'source': 'eaip'}, {'source': 'eaip'}, {'source': 'eaip'}], 'a terrain of the SIA (France, overseas) is read from the eAIP, by a gesture or with `auto`', what='sia')
-    c.eq(o['bad'], [{'out': {'ok': False, 'reason': 'auto-refused'}}] * 5, '`auto` is closed: `false`, `1`, `\'true\'`, `null`, an object are refused, nothing is asked', what='closed')
-    c.eq(o['ead'], [{'source': 'ead'}, {'out': {'ok': False, 'reason': 'auto-refused'}}], 'EAD Basic by a gesture only: with `auto` it is refused (never an automatic read of the EAD)', what='ead')
-    c.eq(o['uk'], [{'source': 'ukpkg'}, {'out': {'ok': False, 'reason': 'auto-refused'}}, {'out': {'ok': False, 'reason': 'no-tables', 'outcome': None, 'state': None, 'lnm': True}}], 'the UK package by a gesture only; a UK code without the package asked is a State read by nobody here (`no-tables`)', what='uk')
+    c.eq(o['bad'], [{'out': {'ok': False, 'reason': 'auto-invalid'}}] * 5, '`auto` is closed: `false`, `1`, `\'true\'`, `null`, an object are refused, nothing is asked', what='closed')
+    c.eq(o['ead'], [{'source': 'ead'}, {'out': {'ok': False, 'reason': 'auto-invalid'}}], 'EAD Basic by a gesture only: with `auto` it is refused (never an automatic read of the EAD)', what='ead')
+    c.eq(o['uk'], [{'source': 'ukpkg'}, {'out': {'ok': False, 'reason': 'auto-invalid'}}, {'out': {'ok': False, 'reason': 'no-tables', 'outcome': None, 'state': None, 'lnm': True}}], 'the UK package by a gesture only; a UK code without the package asked is a State read by nobody here (`no-tables`)', what='uk')
     c.eq([x['out']['reason'] for x in o['none']], ['no-tables'] * 3, 'a State that nobody reads is `no-tables` first, with or without `auto`', what='no tables')
     c.eq(o['none'][0]['out']['outcome'], 'images', 'the outcome of the State is kept in the answer', what='outcome')
     c.eq(o['req'], [{'set': 'proc', 'verb': 'eaip-fetch', 'auto': True, 'args': {'icao': 'LFZZ'}}, {'set': 'proc', 'verb': 'eaip-fetch', 'args': {'icao': 'LFZZ'}}, {'set': 'proc', 'verb': 'ead-fetch', 'args': {'icao': 'EIAA'}}, {'set': 'proc', 'verb': 'ukpkg-fetch', 'args': {'icao': 'EGAA'}}],
          'the body of the request: `auto: true` only for an automatic read of the eAIP; a gesture never carries the key', what='request')
 
 
-@case('K2163', 'The page carries `auto` from `AeroDB.fetchProcedures(icao, { auto })` to the launcher and says back the two closed words that the launcher refuses with (`auto-refused`, `auto-limit`: the 409 of `proc/eaip-fetch`, K2161), the SAME words as the launcher\'s; an automatic read starts no ground read after it; '
+@case('K2163', 'The page carries `auto` from `AeroDB.fetchProcedures(icao, { auto })` to the launcher and says back the five closed words that the launcher refuses with (`auto-running`, `auto-nothing`, `auto-gave-up`, `auto-invalid`, `auto-limit`: the 409 of `proc/eaip-fetch`, K2161), the SAME words as the launcher\'s; an automatic read starts no ground read after it; '
       'the module that chooses the source is loaded by `aerodb.js` and is listed with the cases that play it (a source file read by no case would be a blind spot)', 'K', tags=('chart-pages', 'aerodb', 'procedure-readers'), static=True,
       rule="the ergonomist (20 Dec 2026) and Sécurisation's grid: the words of the refusal are the launcher's, the key is carried by one place (K2162); nothing else is asked without a gesture")
 def k2163(c):
@@ -34943,9 +34943,11 @@ def k2163(c):
     c.ok("loadOwn('proc_source.js', 'AeroDBProcSource'" in js.replace('\n', ' ').replace('  ', ' ') or _re.search(r"loadOwn\(\s*'proc_source\.js',\s*'AeroDBProcSource'", js) is not None, 'aerodb.js loads proc_source.js', 'the choice of the source', what='loaded')
     c.ok('P.request(k, source, auto)' in js and 'P.pick(k, want, auto, api, launcher, no)' in js, 'the choice and the body come from proc_source.js, with `auto`', 'one place builds the body (K2162)', what='one place')
     ps = (ROOT / 'frame' / 'aerodb' / 'proc_source.js').read_text(encoding='utf-8')      # the words of the refusal moved there with the failure (23 Dec 2026, the ceiling I65)
-    words_js = sorted(set(_re.findall(r"r\.reason === '(auto-[a-z]+)'", js + ps)))
-    words_py = sorted(set(_re.findall(r"return '(auto-[a-z]+)'", py)))
-    c.eq((words_js, words_py), (['auto-limit', 'auto-refused'], ['auto-limit', 'auto-refused']), 'the page maps the two words that `regen.proc.auto_reason` gives, no other', what='words')
+    five = ['auto-gave-up', 'auto-invalid', 'auto-limit', 'auto-nothing', 'auto-running']
+    words_js = sorted(set(_re.findall(r"'(auto-[a-z-]+)'", _re.search(r"const AUTO = \[([^\]]*)\]", ps).group(1))))
+    words_py = sorted(set(_re.findall(r"return '(auto-[a-z-]+)'", py)) | set(_re.findall(r"\[\], '(auto-[a-z-]+)'", py)) | set(_re.findall(r"return (?:'(auto-[a-z-]+)' if)", py)))
+    c.eq((words_js, words_py), (five, five), 'the page maps the five words that `regen.proc` gives (one cause each), no other, and `auto-refused` is said nowhere', what='words')
+    c.ok('auto-refused' not in py and "'auto-refused'" not in (js + ps), 'no old word', 'the word that hid five causes is gone from the launcher and from the page', what='gone')
     c.ok(_re.search(r"ground !== false && auto !== true\)\s*readGroundAfter", js) is not None, 'an automatic read launches no ground read after it', 'no other network job without a gesture', what='no ground')
 
 
@@ -36088,7 +36090,7 @@ def k2297(c):
       o.busy = await run({}, { cur: { id: 'j1', state: 'running' } }, 'LFXC');
       o.refused = await run({}, { reply: { ok: false, status: 409, running: { id: 'other' } } }, 'LFXC');
       o.autoLimit = await run({}, { reply: { ok: false, status: 409, reason: 'auto-limit' } }, 'LFXC');
-      o.autoRefused = await run({}, { reply: { ok: false, status: 409, reason: 'auto-refused' } }, 'LFXC');
+      for (const w of ['auto-running', 'auto-nothing', 'auto-gave-up', 'auto-invalid', 'auto-refused']) o['word:' + w] = await run({}, { reply: { ok: false, status: 409, reason: w } }, 'LFXC');
       o.autoOther = await run({}, { reply: { ok: false, status: 409, reason: 'anything' } }, 'LFXC');
       o.failed = await run({}, { reply: { ok: false, message: 'no job started' } }, 'LFXC');
       o.threw = await run({}, { throws: true }, 'LFXC');
@@ -36118,7 +36120,7 @@ def k2297(c):
     for k, st in (('busy', 'busy'), ('refused', 'busy')):
         c.eq(r[k]['out'], {'state': st}, 'a job running (or a 409 of the launcher): `busy`', what=k)
     c.eq(r['busy']['calls'], [], 'a job running: no second request', what='busy calls')
-    c.eq((r['autoLimit']['out'], r['autoRefused']['out'], r['autoOther']['out']), ({'state': 'auto-limit'}, {'state': 'auto-refused'}, {'state': 'busy'}), 'the two words that the launcher refuses of its own accord pass AS THEY ARE up to the page (the ergonomist, 24 Dec 2026: turned into `busy` the page would say « another job is running… » of an automatic start that was stopped: a lie); any other reason of a 409 stays `busy`', what='auto words')
+    c.eq((r['autoLimit']['out'], [r['word:' + w]['out'] for w in ('auto-running', 'auto-nothing', 'auto-gave-up', 'auto-invalid')], r['word:auto-refused']['out'], r['autoOther']['out']), ({'state': 'auto-limit'}, [{'state': w} for w in ('auto-running', 'auto-nothing', 'auto-gave-up', 'auto-invalid')], {'state': 'busy'}, {'state': 'busy'}), 'the five words that the launcher refuses of its own accord with (one cause each: a job of office runs, nothing to take, given up after two failures or two cuts, a request not admitted, the ceiling) pass AS THEY ARE; the old `auto-refused`, no longer said, is a plain `busy` up to the page (the ergonomist, 24 Dec 2026: turned into `busy` the page would say « another job is running… » of an automatic start that was stopped: a lie); any other reason of a 409 stays `busy`', what='auto words')
     c.eq((r['failed']['out'], r['threw']['out']), ({'state': 'error'}, {'state': 'error'}), 'a launcher that answers « no job started » or throws: `error`, never an exception', what='failed')
     for k in ('noLauncher', 'paired', 'noInfo', 'noVerb'):
         c.eq(r[k], {'out': {'state': 'launcher'}, 'calls': [], 'puts': []}, 'no launcher, a paired device, no answer of the launcher or no `base/update` verb: `launcher`, no call, nothing written', what=k)
@@ -39861,7 +39863,7 @@ const f = (r, res) => P.failure(r, res, no);
 const out = {};
 out.ok = f({ state: 'done', result: { ok: true } }, { ok: true });
 out.cancelled = [f({ cancelled: true }, undefined), f({ state: 'cancelled', result: { reason: 'released' } }, { reason: 'released' }), f({ state: 'cancelled' }, { ok: false })];
-out.http = [f({ status: 409 }, { ok: false }), f({ status: 409, reason: 'auto-refused' }, {}), f({ status: 409, reason: 'auto-limit' }, {}), f({ status: 409, reason: 'zz' }, {}), f({ status: 429, wait: 12 }, {}), f({ reason: 'too-soon', wait: 'x' }, {}), f({ status: 403 }, {})];
+out.http = [f({ status: 409 }, { ok: false }), f({ status: 409, reason: 'auto-gave-up' }, {}), f({ status: 409, reason: 'auto-limit' }, {}), f({ status: 409, reason: 'auto-refused' }, {}), f({ status: 409, reason: 'zz' }, {}), f({ status: 429, wait: 12 }, {}), f({ reason: 'too-soon', wait: 'x' }, {}), f({ status: 403 }, {})];
 out.closed = ['no-credentials', 'host-refused', 'credentials-refused', 'zz-new', 'connection-refused-recently'].map(why => f({}, { ok: false, reason: why, until: 1796500000, message: 'm' }).reason);
 out.until = [f({}, { ok: false, reason: 'connection-refused-recently', until: 1796500000 }).until, f({}, { ok: false, reason: 'connection-refused-recently', until: -5 }).until, f({}, { ok: false, reason: 'failed', until: 5 }).until];
 const site = f({}, { ok: false, reason: 'site-refused', status: 404, host: 'ais.example.org', message: 'TEXT OF THE SITE', warnings: ['w'] });
@@ -39877,7 +39879,7 @@ console.log(JSON.stringify(out));
     o = json.loads(r.stdout)
     c.eq(o['ok'], None, 'an answer that succeeded is not a failure', what='success')
     c.eq([x['reason'] for x in o['cancelled']], ['cancelled', 'released', 'cancelled'], 'a cancelled job, a job released by the launcher, a job cancelled too late to count', what='cancelled')
-    c.eq([[x['reason'], x.get('wait', 'none')] for x in o['http']], [['busy', 'none'], ['auto-refused', 'none'], ['auto-limit', 'none'], ['busy', 'none'], ['too-soon', 12], ['too-soon', None], ['paired', 'none']], 'a 409 is `busy` unless the launcher says one of its two closed words; a 429 or `too-soon` carries a bounded `wait`; a 403 is `paired`', what='http')
+    c.eq([[x['reason'], x.get('wait', 'none')] for x in o['http']], [['busy', 'none'], ['auto-gave-up', 'none'], ['auto-limit', 'none'], ['busy', 'none'], ['busy', 'none'], ['too-soon', 12], ['too-soon', None], ['paired', 'none']], 'a 409 is `busy` unless the launcher says one of its five closed words (the old `auto-refused` is no longer one); a 429 or `too-soon` carries a bounded `wait`; a 403 is `paired`', what='http')
     c.eq(o['closed'], ['no-credentials', 'host-refused', 'credentials-refused', 'failed', 'connection-refused-recently'], 'the closed list of reasons; anything else is `failed`', what='closed')
     c.eq(o['until'], [1796500000, None, None], 'the end of the suspension of the EAD only with its own reason and a bounded integer', what='until')
     c.eq(o['site'], ['site-refused', '', 404, 'ais.example.org', False], 'a refusal of the site: its status and host, never its text, no warnings', what='site')

@@ -5203,7 +5203,7 @@ def k2152(c):
                       ctx={'data': data, 'secrets': data}, min_gap={}, auto_resume=False)
         try:
             foreign = jobs.start('proc', 'eaip-fetch', {'icao': 'EGAA'}, author='TST', page_auto=True)
-            c.eq((foreign.get('ok'), foreign.get('status'), foreign.get('reason'), jobs.cur), (False, 409, 'auto-refused', None), 'a terrain that is not of the SIA, asked by itself: the POST is REFUSED with the closed word, nothing starts, it is not turned into a gesture', what='foreign')
+            c.eq((foreign.get('ok'), foreign.get('status'), foreign.get('reason'), jobs.cur), (False, 409, 'auto-invalid', None), 'a terrain that is not of the SIA, asked by itself: the POST is REFUSED with the closed word, nothing starts, it is not turned into a gesture', what='foreign')
             first = jobs.start('proc', 'eaip-fetch', {'icao': 'LFZZ'}, author='TST', page_auto=True)
             c.eq(first.get('ok'), True, 'the read of LFZZ starts by itself', what='starts')
             c.ok(started.wait(3), '', 'and runs')
@@ -5395,26 +5395,26 @@ def k3043(c):
         P._AUTO_REQ.clear()
         P._AUTO_RUN[0] = None
         c.eq(P.country_claim(data, 'ee', ['spaces'], cy), None, 'a country not read yet: taken', what='first')
-        c.eq((P.country_claim(data, 'lv', ['spaces'], cy), P.auto_reason(data, 'LFZZ', cy)), ('auto-refused', 'auto-refused'), 'one automatic read at a time: while the country runs, another country and a read of procedures are refused', what='one at a time')
+        c.eq((P.country_claim(data, 'lv', ['spaces'], cy), P.auto_reason(data, 'LFZZ', cy)), ('auto-running', 'auto-running'), 'one automatic read at a time: while the country runs, another country and a read of procedures are refused', what='one at a time')
         c.eq(P._AUTO_RUN[0][0], P._zone_key(data, 'ee', cy), 'the mark « in progress » is the SAME one that the procedures use (a single table)', what='shared mark')
         P._AUTO_RUN[0] = None
         P._country_note(data, 'ee', ['spaces'], True, {'ok': False, 'reason': 'cancelled'}, True, True)
         c.eq(P._country_todo(data, 'ee', ['spaces'], cy), (['spaces'], None), 'a read ceded to a gesture or cancelled is no failure: the slice can be asked again', what='cession')
         P._country_note(data, 'ee', ['airways'], True, {'ok': False, 'reason': 'cancelled'}, True, True)
         P._country_note(data, 'ee', ['airways'], True, {'ok': False, 'reason': 'cancelled'}, True, True)
-        c.eq((P._country_todo(data, 'ee', ['spaces'], cy), P._country_todo(data, 'ee', ['airways'], cy)), ((['spaces'], None), ([], 'auto-refused')), 'a slice cut TWICE by a gesture in one session no longer starts by itself; the other slice is untouched, and a cut is no failure', what='two cuts')
+        c.eq((P._country_todo(data, 'ee', ['spaces'], cy), P._country_todo(data, 'ee', ['airways'], cy)), ((['spaces'], None), ([], 'auto-gave-up')), 'a slice cut TWICE by a gesture in one session no longer starts by itself; the other slice is untouched, and a cut is no failure', what='two cuts')
         P._AUTO.pop(P._slice_key(data, 'ee', 'airways', cy), None)
         P._country_note(data, 'ee', ['spaces', 'airways'], True, fail('ee'), True, False)
         c.eq(P._country_todo(data, 'ee', ['spaces'], cy), (['spaces'], None), 'a first failure: replayed once', what='first failure')
         P._country_note(data, 'ee', ['spaces'], True, fail('ee'), True, False)
-        c.eq((P._country_todo(data, 'ee', ['spaces'], cy), P._country_todo(data, 'ee', ['spaces', 'airways'], cy)), (([], 'auto-refused'), (['airways'], None)), 'a second failure closes THAT slice for the session of the launcher: the other slice of the same country stays open', what='second failure')
+        c.eq((P._country_todo(data, 'ee', ['spaces'], cy), P._country_todo(data, 'ee', ['spaces', 'airways'], cy)), (([], 'auto-gave-up'), (['airways'], None)), 'a second failure closes THAT slice for the session of the launcher: the other slice of the same country stays open', what='second failure')
         c.eq(P._country_todo(data, 'ee', ['spaces'], '2027-01-21'), (['spaces'], None), 'a new cycle is another key: asked again', what='new cycle')
         P._country_note(data, 'lv', ['spaces'], True, done('lv'), True, False)
-        c.eq((P._country_todo(data, 'lv', ['spaces'], cy), P._country_todo(data, 'lv', ['spaces', 'airways'], cy)), (([], 'auto-refused'), (['airways'], None)), 'a slice taken is never asked again for the cycle; one that was not taken is', what='held')
+        c.eq((P._country_todo(data, 'lv', ['spaces'], cy), P._country_todo(data, 'lv', ['spaces', 'airways'], cy)), (([], 'auto-nothing'), (['airways'], None)), 'a slice taken is never asked again for the cycle; one that was not taken is', what='held')
         P._country_note(data, 'is', ['airways'], True, done('is'), False, False)
-        c.eq(P._country_todo(data, 'is', ['airways'], cy), ([], 'auto-refused'), 'a GESTURE that took the slice fills the memory too: no second read of it', what='gesture fills')
+        c.eq(P._country_todo(data, 'is', ['airways'], cy), ([], 'auto-nothing'), 'a GESTURE that took the slice fills the memory too: no second read of it', what='gesture fills')
         P._country_note(data, 'pt', ['spaces', 'airways'], False, {'ok': True, 'after': {'pt': {'state': 'up-to-date'}}}, False, False)
-        c.eq(P._country_todo(data, 'pt', ['spaces', 'airways'], cy), ([], 'auto-refused'), 'a gesture on the WHOLE country that leaves it up to date holds every slice', what='whole country')
+        c.eq(P._country_todo(data, 'pt', ['spaces', 'airways'], cy), ([], 'auto-nothing'), 'a gesture on the WHOLE country that leaves it up to date holds every slice', what='whole country')
         c.eq(P._country_todo(data, 'nl', ['spaces'], cy), (['spaces'], None), 'a country whose package is put by hand (the NL one) takes what a download without licence gives (openAIP): `manual` is told PER SLICE (regen/slices.py left), never keeps the country out', what='manual per slice')
         c.eq(sorted(k[2] for k in P._AUTO), ['zone:ee:airways', 'zone:ee:spaces', 'zone:is:airways', 'zone:lv:spaces', 'zone:pt:airways', 'zone:pt:spaces'],
              'the slices are in the table of the procedures, each under its own key (one memory)', what='one table')
@@ -5502,7 +5502,7 @@ def k3047(c):
     P._AUTO.clear()
     form = {'zones': ['no'], 'personal': [], 'fetch': True, 'ead': False, 'slices': ['spaces', 'airways']}
     c.eq((A.country_form(form), A.country_form({**form, 'personal': ['avinor']}), J.auto_allowed(('base', 'update'), {**form, 'personal': ['avinor']})), (True, False, False), 'THE DOOR: `personal` is never part of the automatic form; opening it means changing this case, a review of Sécurisation and the word of the user', what='door')
-    c.eq(sorted(set(A.CLOSED)), ['auto-limit', 'auto-refused', 'manual', 'not-personal'], 'the closed words of the refusal', what='closed words')
+    c.eq(sorted(set(A.CLOSED)), ['auto-gave-up', 'auto-invalid', 'auto-limit', 'auto-nothing', 'auto-running', 'manual', 'not-personal'], 'the closed words of the refusal', what='closed words')
     import aero_fetch
     seen = []
     orig = aero_fetch.get
@@ -5640,14 +5640,14 @@ def k3044(c):
             again = jobs.start('base', 'update', body, author='TST')
             c.eq((again.get('ok'), len(jobs.queue)), (True, 0), 'a gesture update of the same country is never refused and fills the waiting entry (one read for one resume)', what='gesture absorbs')
             jobs.cur and jobs.cur.thread and jobs.cur.thread.join(3)
-            c.eq(P._country_todo(data, 'ee', ['spaces', 'airways'], None), ([], 'auto-refused'), 'the gesture took both slices: the memory holds them for the cycle', what='held')
+            c.eq(P._country_todo(data, 'ee', ['spaces', 'airways'], None), ([], 'auto-nothing'), 'the gesture took both slices: the memory holds them for the cycle', what='held')
             refused = jobs.start('base', 'update', body, author='TST', page_auto=True)
-            c.eq((refused.get('ok'), refused.get('status'), refused.get('reason')), (False, 409, 'auto-refused'), 'an automatic update of slices all taken is REFUSED with the closed word, never turned into a gesture', what='refused')
+            c.eq((refused.get('ok'), refused.get('status'), refused.get('reason')), (False, 409, 'auto-nothing'), 'an automatic update of slices all taken is REFUSED with the closed word, never turned into a gesture', what='refused')
             gest2 = jobs.start('base', 'update', body, author='TST')
             c.eq(gest2.get('ok'), True, 'and a gesture on it is still never refused', what='gesture still ok')
             jobs.cur and jobs.cur.thread and jobs.cur.thread.join(3)
             whole = jobs.start('base', 'update', {k: v for k, v in body.items() if k != 'slices'}, author='TST', page_auto=True)
-            c.eq((whole.get('ok'), whole.get('status'), whole.get('reason')), (False, 409, 'auto-refused'), 'an `auto` update WITHOUT `slices` (the whole country) is refused, never turned into a gesture', what='whole refused')
+            c.eq((whole.get('ok'), whole.get('status'), whole.get('reason')), (False, 409, 'auto-invalid'), 'an `auto` update WITHOUT `slices` (the whole country) is refused, never turned into a gesture', what='whole refused')
         finally:
             gate.set()
             P._AUTO.clear()

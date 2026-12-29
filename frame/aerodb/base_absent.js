@@ -849,12 +849,12 @@
   }
 
   /** Le terrain habituel enregistré, son pays se construit sans bouton (l'utilisateur, 21 déc. 2026 : « la construction de ce pays se fait dès que c'est renseigné ») : la MÊME mise à jour que « Mettre à
-   *  jour ma base » (base/update, `fetch: true`), pour ce pays SEUL, `ead: false` (jamais l'EAD sans compte). → { state: 'started' | 'already' | 'busy' | 'auto-limit' | 'auto-refused' | 'launcher' | 'error' } : 'started' : le travail est
-   *  parti (son avancement : la pastille des travaux, le bloc complet), rien n'est attendu jusqu'à sa fin ; 'already' : la zone est publiée, aucune demande ; 'busy' : un travail tourne, aucune demande ; 'auto-limit' et 'auto-refused' : les deux mots que le lanceur refuse d'office, passés TELS QUELS (jamais « busy » : la page dirait qu'un autre travail est en cours d'une demande automatique arrêtée) ; 'launcher' :
+   *  jour ma base » (base/update, `fetch: true`), pour ce pays SEUL, `ead: false` (jamais l'EAD sans compte). → { state: 'started' | 'already' | 'busy' | 'auto-running' | 'auto-nothing' | 'auto-gave-up' | 'auto-invalid' | 'auto-limit' | 'launcher' | 'error' } : 'started' : le travail est
+   *  parti (son avancement : la pastille des travaux, le bloc complet), rien n'est attendu jusqu'à sa fin ; 'already' : la zone est publiée, aucune demande ; 'busy' : un travail tourne, aucune demande ; 'auto-running' (un travail d'office tourne déjà), 'auto-nothing' (tout est déjà pris pour ce cycle), 'auto-gave-up' (l'office a échoué deux fois ou a été interrompu deux fois : abandon), 'auto-invalid' (demande non admise ou catalogue illisible), 'auto-limit' (le plafond de requêtes) : les cinq mots, UNE cause chacun, que le lanceur refuse d'office, passés TELS QUELS (jamais « busy » : la page dirait qu'un autre travail est en cours d'une demande automatique arrêtée) ; 'launcher' :
    *  rien à lancer sur cet appareil. Ajoute le pays à la couverture du poste (cache/data/coverage.json, le format de Données : { zones, updated_at }) AVANT de lancer. */
   /** La mise à jour d'UN pays, le chemin commun du terrain habituel et du besoin d'un vol : rien en cours, la couverture du poste d'abord, puis UN `base/update` de ce pays seul (`fetch`, `ead: false`) ; `auto` : la page le lance SANS
-   *  geste (le besoin d'un vol) et le lanceur le cède au geste du pilote (la clé n'est lue que pour sa liste d'office). → { state: 'started' | 'busy' | 'launcher' | 'error' | 'auto-limit' | 'auto-refused', end } : `state` dit le travail
-   *  parti (au premier avancement) ou pourquoi il n'est pas parti ; `end` : promesse de sa fin, { ok: boolean }, jamais rejetée ; `auto-limit` et `auto-refused` sont les deux mots que le lanceur refuse d'office (`auto-limit`, `auto-refused`). */
+   *  geste (le besoin d'un vol) et le lanceur le cède au geste du pilote (la clé n'est lue que pour sa liste d'office). → { state: 'started' | 'busy' | 'launcher' | 'error' | 'auto-running' | 'auto-nothing' | 'auto-gave-up' | 'auto-invalid' | 'auto-limit', end } : `state` dit le travail
+   *  parti (au premier avancement) ou pourquoi il n'est pas parti ; `end` : promesse de sa fin, { ok: boolean }, jamais rejetée ; `auto-*` : les cinq mots, UNE cause chacun, que le lanceur refuse d'office (tools/regen_auto.py AUTO_WORDS). */
   async function launch(api, launcher, reader, zone, auto, slices) {
     const cur = await Promise.resolve(launcher.current?.('regen/job')).catch(() => null);
     if (cur?.id) return {
@@ -867,7 +867,9 @@
     const end = new Promise(r => over = r),
       // la cause d'un échec, dans la liste fermée du lanceur (frame/lib/fault_text.js FAULT_CODES) : jamais son texte, jamais un code hors liste
       faultOf = x => ['denied', 'missing', 'network', 'invalid', 'failed'].includes(x?.code) ? x.code : undefined,
-      stateOf = e => e?.status === 409 ? e.reason === 'auto-limit' ? 'auto-limit' : e.reason === 'auto-refused' ? 'auto-refused' :
+      // les mots fermés du refus d'office du lanceur (tools/regen_auto.py AUTO_WORDS), UNE cause chacun : passés TELS QUELS (tout autre 409 : `busy`)
+      stateOf = e => e?.status === 409 ? ['auto-gave-up', 'auto-invalid', 'auto-limit', 'auto-nothing', 'auto-running'].includes(e
+        .reason) ? e.reason :
       'busy' : e
       ?.offline || e?.refused ? 'launcher' :
       e?.ok === false && !e.cancelled ? 'error' : 'started',
@@ -929,7 +931,7 @@
   /** Le pays dont un VOL a besoin (l'utilisateur, 23 déc. 2026, « un pays se lit dès qu'un vol en a besoin » ; le lot de l'ergonome du 24) : les codes du vol dans l'ordre (départ, arrivée, dégagements), le pays de chacun par le
    *  chemin du terrain habituel (`launch`), UN travail d'office à la fois : le premier part, les autres attendent la fin du précédent, réussie ou non. Un pays déjà demandé dans la session n'est pas redemandé, qu'il ait réussi ou échoué
    *  (le lanceur tient sa propre mémoire : l'échec ne se retente pas avant sa session suivante). Rien ne part pour un pays déjà publié, un code inconnu, sans lanceur, ou quand un travail tourne (non retenu : le vol suivant redemande).
-   *  → { started: [zones parties], waiting: [zones à la suite], skipped: [{ icao, why }] } avec why ∈ unknown, already, launcher, busy, tried, auto-limit, auto-refused, failed ; jamais d'exception. */
+   *  → { started: [zones parties], waiting: [zones à la suite], skipped: [{ icao, why }] } avec why ∈ unknown, already, launcher, busy, tried, auto-running, auto-nothing, auto-gave-up, auto-invalid, auto-limit, failed ; jamais d'exception. */
   const takeMem = new WeakMap(),
     TAKEN = ['spaces',
       'airways'
@@ -939,7 +941,7 @@
    *  zone font UNE demande `base/update { zones: [zone], fetch, ead: false, slices }` (les couches dans l'ordre de TAKEN ; jamais `personal`) ; les autres couches (procedures, ground_vfr, fra-rad, pelicandromes) ont leurs verbes : elles sont rendues
    *  dans `left`, rien n'est lancé pour elles ici. UN travail d'office à la fois : le premier part, les autres attendent la fin du précédent, réussie ou non. Une zone et ses couches déjà demandées dans la session ne sont pas redemandées
    *  (le lanceur tient sa propre mémoire : l'échec ne se retente pas avant sa session suivante). Rien ne part sans lanceur, ou quand un travail tourne (non retenu : le vol suivant redemande).
-   *  → { started, waiting: [{ zone, layer }] (un code de terrain : la zone seule), skipped: [{ zone?, icao?, layer?, why, code? }] (`code` : avec `why: 'failed'` seulement, la cause du lanceur dans sa liste fermée denied, missing, network, invalid, failed), left: [{ zone?, layer, icao? }] } avec why ∈ unknown, already, launcher, busy, tried, auto-limit, auto-refused, failed ; jamais d'exception. */
+   *  → { started, waiting: [{ zone, layer }] (un code de terrain : la zone seule), skipped: [{ zone?, icao?, layer?, why, code? }] (`code` : avec `why: 'failed'` seulement, la cause du lanceur dans sa liste fermée denied, missing, network, invalid, failed), left: [{ zone?, layer, icao? }] } avec why ∈ unknown, already, launcher, busy, tried, auto-running, auto-nothing, auto-gave-up, auto-invalid, auto-limit, failed ; jamais d'exception. */
   window.AeroDBBaseAbsent.take = async (api, launcher, reader, needs, opts) => {
     const out = {
       started: [],
