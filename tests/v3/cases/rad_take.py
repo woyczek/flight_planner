@@ -270,6 +270,7 @@ def k2622(c):
             rad.mkdir(parents=True)
             rec = {'out': 'http', 'status': 429, 'at': int(EPOCH), 'tries': 0, 'sha256': '', 'lm': '', 'etag': ''}
             for what, key in (('arabic key', '\u0662\u0660\u0662\u0666-\u0661\u0661-\u0662\u0666'), ('fullwidth key', '\uff12\uff10\uff12\uff16-\uff11\uff11-\uff12\uff16'), ('ascii key', CYCLE)):
+                AF._RAD_SEEN.clear()      # one folder, three hand-written memories: what the process remembers of the scene before is newer than the file and would win
                 (rad / '.take.json').write_text(json.dumps({'v': 1, 'cycles': {key: {'current': rec}}}), encoding='ascii')
                 net.script[CUR] = [('ok', ZIP, 'application/zip')]
                 r = AF.rad_archive(td, IN_CYCLE, today=TODAY, now=EPOCH + 60)
@@ -1438,3 +1439,26 @@ def k2837(c):
         'gesture, next cycle': (200, [AF.RAD_URLS[1]])}, 'SWITCHED ON by the case: the behaviour of K2831 (one request, one archive of the cycle, a job; the facts are judged again), the gesture as before, `route/rad-state` says auto: true', what='on')
     c.eq((got['off trap'], got['on trap']), ([], []), 'no real network door opened in either world', what='doors')
     c.eq(L.ROUTES[('POST', '/__setup/regen/job')][1:], ('poste', False), 'the route of the verb is the workstation\'s (public poste, not open to the relay)', what='route')
+
+
+@case('K3228', 'RAD, the request ceiling holds when the memory of the cycle cannot be written (Sécurisation, condition C1 of 29 Dec 2026): the file data/local/rad/.take.json refuses every write (a folder stands in its place), and the process still remembers what it asked: a second call for the same cycle makes ZERO request, and a network failure is retried after 600 s, three times at most, never one request per call; '
+      'with a stand-in opener that counts: an archive taken then asked again ten minutes later (1 request, then 0); five network failures spread over 40 minutes (3 requests: now, after 601 s, after 1202 s; the call at 10 s and the one at 2000 s are held)',
+      'K', static=True, tags=('launcher',),
+      rule='Sécurisation (29 Dec 2026, C1): « si l\'écriture de la mémoire échoue (disque plein, dossier en lecture seule), rad_archive redemandera à chaque appel : une requête par besoin de vol, sans limite » ; un miroir EN MÉMOIRE du processus tient la borne')
+def k3228(c):
+    AF = _tools()
+    CUR = AF.RAD_URLS[0]
+    seen = {}
+    with StandIn(AF) as net:
+        for what, script, times in (('taken then asked again', [('ok', ZIP, 'application/zip'), ('ok', ZIP2, 'application/zip')], (0, 600)),
+                                    ('network failures', [('net',)] * 5, (0, 10, 601, 1202, 2000))):
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+                rad = Path(td) / 'local' / 'rad'
+                (rad / '.take.json').mkdir(parents=True)      # a folder where the memory file belongs: every write of it fails
+                net.script[CUR] = list(script)
+                net.asked.clear()
+                calls = [AF.rad_archive(td, IN_CYCLE, today=TODAY, now=EPOCH + t) for t in times]
+                seen[what] = ([(r['state'], r['requests']) for r in calls], net.count(), (rad / '.take.json').is_dir())
+    want = {'taken then asked again': ([('taken', 1), ('unchanged', 0)], 1, True),
+            'network failures': ([('failed', 1), ('failed', 0), ('failed', 1), ('failed', 1), ('failed', 0)], 3, True)}
+    c.eq(seen, want, 'with a memory file that cannot be written, the process remembers: one request for an archive taken, three at most (600 s apart) for a network failure, whatever the number of calls', what='unwritable memory')

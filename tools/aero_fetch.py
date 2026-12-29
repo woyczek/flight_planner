@@ -691,6 +691,7 @@ RAD_HOLD_S = 24 * 3600      # un 429, et le 404 du cycle suivant (pas encore pub
 RAD_NET_WAIT_S = 600      # une panne de réseau : un nouvel essai après 10 minutes…
 RAD_NET_TRIES = 3      # …et trois essais au plus par cycle
 _RAD_LOCK = threading.Lock()
+_RAD_SEEN = {}      # (dossier de données, cycle, emplacement) -> le dernier enregistrement de CE processus : la mémoire du processus, quand data/local/rad/.take.json ne s'écrit pas (disque plein, dossier en lecture seule) la borne tient quand même (Sécurisation, C1)
 DOC_WALL = 300      # secondes : le temps mural d'un document
 ZIP_TYPES = ('application/zip', 'application/x-zip-compressed', 'application/octet-stream')
 PDF_TYPES = ('application/pdf', 'application/octet-stream')
@@ -755,6 +756,10 @@ def _rad_memo(data, now):
                 rec = _rad_rec(slots.get(slot), now)
                 if rec:
                     out.setdefault(cycle, {})[slot] = rec
+    root = os.path.normcase(os.path.abspath(data))
+    for (r, cycle, slot), rec in list(_RAD_SEEN.items()):      # la mémoire du processus passe devant un enregistrement plus ancien du fichier (ou absent)
+        if r == root and (out.get(cycle, {}).get(slot) or {'at': -1})['at'] < rec['at']:
+            out.setdefault(cycle, {})[slot] = rec
     return out
 
 
@@ -877,6 +882,10 @@ def rad_archive(data, date=None, today=None, now=None):
             rec.update(sha256='', lm='', etag='')
         memo.setdefault(cycle, {})[slot] = rec
         keep = sorted(memo)[-RAD_MEMO_CYCLES:]
+        root = os.path.normcase(os.path.abspath(data))
+        _RAD_SEEN[(root, cycle, slot)] = rec
+        for k in [k for k in _RAD_SEEN if k[0] == root and k[1] not in keep]:
+            del _RAD_SEEN[k]      # les cycles les plus récents seulement, comme le fichier
         try:
             write(os.path.join(data, *RAD_MEMO.split('/')), json.dumps({'v': 1, 'cycles': {c: memo[c] for c in keep}}, separators=(',', ':'), sort_keys=True).encode('ascii'))
         except OSError:
