@@ -25,6 +25,7 @@ TYPES = ('FIX', 'VOR', 'NDB')      # what `xplane_net.parse_navs` writes: any ot
 CYCLE = re.compile(r'(?:\d{4}|xxxx)\Z', re.A)
 KEEP = 8      # the answers kept in memory (one per zone asked, the Map asks a few at a time)
 _LOCK = threading.Lock()      # ONE read at a time: a page elsewhere may ask as often as it likes (it cannot read the answer), the file is read once per change
+MAX_BOXES = 32      # the boxes of a zone served at most (Sécurisation R2)
 MAX_ZONES = 300      # the zones listed at most
 _KEPT = {}      # (name, size, mtime_ns of the file of the network, zone) -> the answer
 
@@ -66,7 +67,7 @@ def _make(data, zone):
         legs.append([w['route'], w['a']['id'], w['a']['lat'], w['a']['lon'], w['b']['id'], w['b']['lat'], w['b']['lon'], w['lower'], w['upper'], w['dir']])
     cycle = net.get('cycle')
     out = {'ok': True, 'zone': zone, 'cycle': cycle if isinstance(cycle, str) and CYCLE.match(cycle) else None, 'source': 'xplane', 'official': False,
-           'boxes': [b for b in (box.get('boxes') or []) if isinstance(b, list) and len(b) == 4 and all(_num(v) for v in b)],
+           'boxes': [b for b in (box.get('boxes') or []) if isinstance(b, list) and len(b) == 4 and all(_num(v) for v in b)][:MAX_BOXES],
            'points': [[x['id'], x['type'], x['lat'], x['lon']] for x in pts], 'airways': legs}
     if cut:
         out['truncated'] = True
@@ -84,7 +85,7 @@ def _listing(data, root):
     out = []
     for z in XP.without_network(data, mine)[:MAX_ZONES]:
         box = net['zones'].get(z)
-        boxes = [b for b in (box.get('boxes') if isinstance(box, dict) else None) or [] if isinstance(b, list) and len(b) == 4 and all(_num(x) for x in b)]
+        boxes = [b for b in (box.get('boxes') if isinstance(box, dict) else None) or [] if isinstance(b, list) and len(b) == 4 and all(_num(x) for x in b)][:MAX_BOXES]
         out.append({'zone': z, 'boxes': boxes})
     return {'ok': True, 'zones': out}, 200
 
@@ -112,7 +113,7 @@ def answer(data, root, path):
             hit = _KEPT.get(sig + (zone,) + stamp)
             if hit is None:
                 hit = _listing(data, root) if listing else _make(data, zone)
-                for old in [k for k in _KEPT if k[:3] != sig]:      # the file changed: what was kept of the old one goes
+                for old in [k for k in _KEPT if k[:3] != sig or listing and k[3] == '*' and k != sig + (zone,) + stamp]:      # the file changed: what was kept of the old one goes; so do the lists of the minutes gone (Sécurisation R1: they would push the answers of the zones out of the eight)
                     del _KEPT[old]
                 while len(_KEPT) >= KEEP:
                     del _KEPT[next(iter(_KEPT))]

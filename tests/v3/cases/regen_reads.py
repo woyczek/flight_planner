@@ -10357,7 +10357,7 @@ def k3414(c):
         reads = []
         real = X.net_of
         X.net_of = lambda d: (reads.append(1), real(d))[1]
-        X.save(data, {'schema': 1, 'source': 'x', 'cycle': '2610', 'zones': {'ba': {'points': pts, 'airways': good + hostile, 'boxes': [[16.0, 42.0, 19.5, 45.0], [1, 2, 'x', 4]]}, 'fr': {'points': [], 'airways': good, 'boxes': [[-5.0, 41.0, 9.0, 51.0]]}}, 'counts': {}})
+        X.save(data, {'schema': 1, 'source': 'x', 'cycle': '2610', 'zones': {'ba': {'points': pts, 'airways': good + hostile, 'boxes': [[16.0, 42.0, 19.5, 45.0], [1, 2, 'x', 4]] + [[1.0, 2.0, 3.0, 4.0 + k] for k in range(100)]}, 'fr': {'points': [], 'airways': good, 'boxes': [[-5.0, 41.0, 9.0, 51.0]]}}, 'counts': {}})
         for name, q in (('ok', '?zone=ba'), ('other zone', '?zone=hr'), ('two zones', '?zone=ba&zone=hr'), ('upper case', '?zone=BA'), ('long', '?zone=bat'), ('list', ''), ('listing and a zone', '?x=1'), ('extra', '?zone=ba&x=1'), ('path', '?zone=../ba')):
             out[name] = ask(q)
         PU.write(data, False, False)
@@ -10380,6 +10380,11 @@ def k3414(c):
         out['official'] = ask('?zone=fr')
         V._KEPT.clear()
         out['list with official'] = ask('')
+        key = next(k for k in V._KEPT if k[3] == '*')
+        V._KEPT[key[:4] + (-5,)] = ({'ok': True, 'zones': []}, 200)      # the list of a minute gone
+        del V._KEPT[key]
+        ask('')
+        out['old lists'] = sorted(k[4] for k in V._KEPT if k[3] == '*' and k[4] == -5)
         air.write_text(json.dumps({'schema': 2, 'zone': 'ba', 'cycle': '2026-10-29', 'kind': 'airways', 'data': []}), encoding='utf-8')
         saved, V.MAX_LEGS = V.MAX_LEGS, 2
         try:
@@ -10391,15 +10396,16 @@ def k3414(c):
         after = sorted(str(p.relative_to(td)) for p in Path(td).rglob('*'))
         out['written'] = [x for x in after if x not in before and 'net_2610.json' not in x and 'personal' not in x and not x.startswith((os.path.join('data', 'sia'), os.path.join('data', 'local', 'xplane')))]
     c.eq(out['no net'], ({'ok': False, 'reason': 'no-net'}, 200), 'no network read: `no-net`', what='no net')
-    want = {'ok': True, 'zone': 'ba', 'cycle': '2610', 'source': 'xplane', 'official': False, 'boxes': [[16.0, 42.0, 19.5, 45.0]],
+    want = {'ok': True, 'zone': 'ba', 'cycle': '2610', 'source': 'xplane', 'official': False, 'boxes': ([[16.0, 42.0, 19.5, 45.0]] + [[1.0, 2.0, 3.0, 4.0 + k] for k in range(100)])[:V.MAX_BOXES],
             'points': [['FIXAA', 'FIX', 43.55, 17.2]], 'airways': [['UL701', 'AAAAA', 43.5, 17.0, 'BBBBB', 43.6, 17.5, 0, 660, 'FB']]}
     c.eq(out['ok'], (want, 200), 'the zone without an official network: short arrays, `official: false`, the hostile entries skipped (a leg without a position, a direction that is not F/B/FB, a text number, a point without a type)', what='ok')
     c.eq(out['other zone'], ({'ok': False, 'reason': 'no-zone'}, 200), 'a zone that the network does not carry: `no-zone`', what='other zone')
     bad = ({'ok': False, 'reason': 'bad-zone'}, 400)
     c.eq([out[k] for k in ('two zones', 'upper case', 'long', 'listing and a zone', 'extra', 'path')], [bad] * 6, 'ONE zone of two lower-case letters and nothing else in the query: 400 `bad-zone`', what='query')
-    c.eq(out['list'], ({'ok': True, 'zones': [{'zone': 'ba', 'boxes': [[16.0, 42.0, 19.5, 45.0]]}]}, 200), 'no query: the list of the zones that can be served, with their boxes (the malformed box left out): `ba`, which the network carries and has no official network; `fr` is carried too and has none yet in the base at this point, but is not a directory of it', what='list')
+    c.eq(out['list'], ({'ok': True, 'zones': [{'zone': 'ba', 'boxes': ([[16.0, 42.0, 19.5, 45.0]] + [[1.0, 2.0, 3.0, 4.0 + k] for k in range(100)])[:V.MAX_BOXES]}]}, 200), 'no query (the boxes cut at `MAX_BOXES`): the list of the zones that can be served, with their boxes (the malformed box left out): `ba`, which the network carries and has no official network; `fr` is carried too and has none yet in the base at this point, but is not a directory of it', what='list')
     c.eq(out['list withdrawn'], ({'ok': False, 'reason': 'not-personal'}, 200), 'the list asks for the same certification', what='list withdrawn')
-    c.eq(out['list with official'], ({'ok': True, 'zones': [{'zone': 'ba', 'boxes': [[16.0, 42.0, 19.5, 45.0]]}]}, 200), 'a zone that has an official network (France) is not in the list', what='list official')
+    c.eq(out['list with official'], ({'ok': True, 'zones': [{'zone': 'ba', 'boxes': ([[16.0, 42.0, 19.5, 45.0]] + [[1.0, 2.0, 3.0, 4.0 + k] for k in range(100)])[:V.MAX_BOXES]}]}, 200), 'a zone that has an official network (France) is not in the list', what='list official')
+    c.eq(out['old lists'], [], 'the lists of the minutes gone leave the cache when a new one is made (Sécurisation R1: they would push the answers of the zones out of the eight)', what='old lists')
     c.eq(out['withdrawn'], ({'ok': False, 'reason': 'not-personal'}, 200), 'the certification withdrawn: nothing is served', what='withdrawn')
     c.eq((out['other source'], out['empty list']), (({'ok': False, 'reason': 'not-personal'}, 200),) * 2, 'a certification that LISTS its sources without `xplane` (another source, or none) does not cover it: nothing is served (Sécurisation C1, as for the chain)', what='sources')
     c.eq(out['no list'], (want, 200), 'a certification of before the lists (no list of sources) covers it', what='no list')
