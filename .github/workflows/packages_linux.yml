@@ -46,7 +46,8 @@
 #    his own in the state; the tool of the system installs the following package over the installed one (« apt
 #    install », « dnf install »: the lines of the tutorial), then is asked for the older one again; the script
 #    fails unless one package is installed, whole, and nothing of the pilot changed. A package carries no script:
-#    it cannot refuse an older one itself; what apt and dnf do then is said by the run.
+#    it cannot refuse an older one itself. The tool of the system names the downgrade and asks (run 52535565581):
+#    the trial answers « n » and the tool must stop; given « -y », dnf went back to the older version.
 #    The container gets no secret, no token and nothing of the repository but the script of the trial.
 # Runs on demand (Actions > Paquets Linux > Run workflow) and on a push to the farm's own branch that touches these
 # files (claude/ferme-builds-v3-b817: the farm's commits on a newer base of v3; a branch is never pushed by force,
@@ -329,8 +330,8 @@ jobs:
           docker cp "$(ls next/*.rpm)" trial:/root/trial/next/
           # the pilot writes one file of his own in what the suite keeps
           docker exec --user pilot --env HOME=/home/pilot trial sh /trial/rpm_trial.sh witness
-          # as root: « dnf install » of the following package, then of the older one; the script fails unless there
-          # is ONE package, whole, at the version it tells, and nothing of the pilot changed
+          # as root: « dnf install » of the following package, then of the older one, answered « n »; the script
+          # fails unless there is ONE package, whole, at the following version, and nothing of the pilot changed
           docker exec trial sh -c 'sh /trial/rpm_trial.sh upgrade rpm /root/trial/next/*.rpm /pkg/*.rpm /home/pilot' | tee upgrade.log
           # the suite that is installed now, started once more by the pilot, as above
           docker exec --user pilot --env HOME=/home/pilot trial sh /trial/rpm_trial.sh start rpm
