@@ -64,7 +64,7 @@ export const TX = {
  *  la Semaine (cw-list, cw-h3 : mêmes règles) ; le lien de la mission est celui du cadre (aucune règle ici). L'action se lit dans la phrase ; le filet de
  *  gauche la redit (une couleur jamais seule). */
 const STYLE = `
-.cj{display:flex;flex-direction:column;gap:var(--sog-gap,12px);max-width:760px}
+.cj{display:flex;flex-direction:column;gap:var(--sog-gap,12px);max-width:760px;margin-bottom:var(--sog-gap,12px)}
 .cj-day{display:flex;flex-direction:column;gap:6px}
 .cw-h3{margin:0;font-size:1em}
 .cw-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;background:var(--sog-surface);border:1px solid var(--sog-border);border-radius:var(--sog-radius)}

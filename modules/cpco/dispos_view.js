@@ -138,7 +138,7 @@ export const TX = {
  *  chaque groupe par un jeton (--cp-c). La semaine en sept colonnes à partir de 760 px de large (requête de conteneur : un volet de la
  *  vue double compte sa propre largeur). */
 const STYLE = `
-.cp{container-type:inline-size}
+.cp{container-type:inline-size;margin-bottom:var(--sog-gap,12px)}
 .cp-in{display:flex;flex-direction:column;gap:var(--sog-gap,12px)}
 .cp h2{margin:0;font-size:var(--sog-h2,1.1rem)}
 .cp-top{display:flex;flex-direction:column;gap:8px}

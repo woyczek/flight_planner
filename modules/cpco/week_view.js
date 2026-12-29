@@ -157,7 +157,7 @@ export const TX = {
  *  760 px de large (requête de conteneur) : des colonnes égales (table-layout: fixed) ; chaque plage sur deux lignes fixes, le mot court
  *  puis l'heure — c'est la liste des mots courts (14 signes au plus, dispos.js SHORT_MAX) qui garantit qu'un mot tient sur sa ligne. */
 const STYLE = `
-.cw{container-type:inline-size}
+.cw{container-type:inline-size;margin-bottom:var(--sog-gap,12px)}
 .cw-in{display:flex;flex-direction:column;gap:var(--sog-gap,12px)}
 .cw-top,.cw-phone{display:contents}
 .cw-dow{order:1}

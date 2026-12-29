@@ -21275,7 +21275,10 @@ def n363(c):
     for view in ('dispos', 'week', 'journal'):
         c.open(f'cpco?view={view}', wait=False, app='company', trigram='ABC', docs=_cj_docs())
         c.until(f"document.querySelector('{CP} .cp-tabs [data-tab={view}]')?.getAttribute('aria-pressed') === 'true'", timeout=30000, what=f'the tab {view}')
+        c.until("!!document.querySelector('.f-help')", timeout=10000, what='the card « Comment s’en servir »')
         c.settle()
+        gap = c.js(f"document.querySelector('.f-help').getBoundingClientRect().top - document.querySelector('{CP} [data-view]').getBoundingClientRect().bottom")
+        c.ok(gap >= 8, gap, 'the card « Comment s’en servir » does not touch the screen above it', what=f'{view} gap')
         c.tap('#fHelp')
         c.until("location.hash.startsWith('#help')", what='the help screen opens')
         c.eq(c.hash(), f'#help?m=cpco&a=cpco-{view}', 'the « ? » asks the chapter at the paragraph of the tab shown', what=f'{view} help address')
