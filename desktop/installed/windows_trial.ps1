@@ -66,6 +66,25 @@ function Get-ProductCode {
   $value
 }
 
+function Show-Registration([string]$log) {
+  # where Windows wrote the suite, as three reads: what the Windows Installer itself answers, the keys of the list of the
+  # applications, and what its log says of the property that chooses between one account and the whole machine
+  $flags = [Reflection.BindingFlags]
+  $installer = New-Object -ComObject WindowsInstaller.Installer
+  foreach ($name in 'AssignmentType', 'ProductName', 'VersionString') {
+    $value = try { [string]$installer.GetType().InvokeMember('ProductInfo', $flags::GetProperty, $null, $installer, ([object[]]@(([string]$product), $name))) } catch { 'not answered' }
+    Write-Host "  the Windows Installer says, $name`: $(Clean $value)$(if ($name -eq 'AssignmentType') { ' (0: this account, 1: the whole machine)' })"
+  }
+  foreach ($list in 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') {
+    Write-Host "  $list has the suite: $(Test-Path -LiteralPath (Join-Path $list $product))"
+  }
+  if (Test-Path -LiteralPath $log) {
+    $lines = @(Get-Content -LiteralPath $log | Where-Object { $_ -match 'ALLUSERS|MSIINSTALLPERUSER|per-user|per-machine|[Aa]ssignment' })
+    Write-Host "  $($lines.Count) line(s) of the log of msiexec on the account or the machine (30 at most are shown):"
+    foreach ($line in ($lines | Select-Object -First 30)) { Write-Host "  log: $(Clean $line)" }
+  }
+}
+
 function Compare-Tree {
   # the installed files against the list of the build: path, size and sha256 of each
   $want = @{}
@@ -147,6 +166,7 @@ if ($Step -eq 'install') {
   }
 
   Say 'What Windows registered'
+  Show-Registration $log
   if (Test-Path -LiteralPath $registered) {
     $entry = Get-ItemProperty -LiteralPath $registered
     Write-Host "for this account: $(Clean $entry.DisplayName), version $(Clean $entry.DisplayVersion)"
@@ -179,6 +199,10 @@ if ($Step -eq 'install') {
 }
 
 if ($Step -eq 'start') {
+  # the job plays this step even when the step before it found a fault, as long as the files are the ones of the build
+  Say 'The installed files, before the start'
+  $tree = Show-Tree 'before the start'
+  if ($tree.missing.Count -or $tree.changed.Count -or $tree.extra.Count) { Fault 'the installed files are not the files of the build: the suite is NOT started'; exit 1 }
   Say 'The network of this machine, cut for the time of the start'
   $adapters = @(Get-NetAdapter | Where-Object { $_.Status -eq 'Up' })
   $adapters | ForEach-Object { Write-Host "  up before the cut: $(Clean $_.InterfaceDescription)" }
