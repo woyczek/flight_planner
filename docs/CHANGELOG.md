@@ -19,6 +19,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Fuel, the SIGMET card and the brief: the validity of a SIGMET says the day before each hour when it crosses midnight UTC or when the flight passes on another day (« valable 28/12 20:10Z – 29/12 02:10Z »), and a SIGMET that does not give its levels is said « Sur votre route et à votre heure. », no longer « à votre niveau ». Cases F495 to F497.
 ### V3
 
+- AeroDB: the block of the base keeps the signal of a job that starts (`aerodb:building`, sent once per job) when it arrives WHILE the block reads `regen/job` to draw: the read is made once more before concluding « no job », instead of leaving the block on « Mettre à jour ma base » while the job runs.
+
 - AeroDB: the block of the base no longer takes an UNREADABLE answer of the launcher (the request cut, a 500) for the end of the job it follows: it reads again, and only a readable answer (the job ended, or another one) ends the following; the same for the read made when the block is drawn. A launcher that answers nothing for 20 reads in a row (about 30 s) ends it too, so the block does not stay « en construction… » forever.
 
 - Frame: the strip of the jobs (the pill; on a phone the band) says the job that runs as soon as a job of the same name starts again after a failure (« Retry »): the earlier failure is cleared; a new failure of the new job shows (case K3350).

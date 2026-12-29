@@ -41202,10 +41202,10 @@ const count = (html, re) => (html.match(re) || []).length;
 const mkBox = () => ({ innerHTML: '', isConnected: true, parentElement: null, append() {}, querySelector: () => null, onclick: null });
 const index = { schema: 2, kind: 'index', zones: {} };
 // the launcher of the case: `view` is the job of the base that runs elsewhere (the flight's need, the usual aerodrome), `started` the jobs the block itself starts
-let view = null, ownJob = null, cut = false; const started = []; // `cut`: the reads of `regen/job` fail (the request is cut, a 500): the launcher answers nothing readable
+let view = null, ownJob = null, cut = false, slow = 0; const started = []; // `slow`: a read of `regen/job` answers after that many ms, with the job view AS IT WAS when the read left // `cut`: the reads of `regen/job` fail (the request is cut, a 500): the launcher answers nothing readable
 const launcher = { info: () => ({ host: '127.0.0.1', lan: false }),
-  request: async r => r === 'regen/verbs' ? { status: 200, body: { verbs: ['base/update', 'base/hosts', 'base/cycle'] } } : r === 'regen/job' ? (cut ? null : { body: view || { job: null } }) : null,
-  call: async r => r === 'regen/job' ? (cut ? { ok: false, offline: true, route: 'regen/job' } : (view || { job: null })) : null,
+  request: async r => r === 'regen/verbs' ? { status: 200, body: { verbs: ['base/update', 'base/hosts', 'base/cycle'] } } : r === 'regen/job' ? (cut ? null : (async () => { const v = view; if (slow) await tick(slow); return { body: v || { job: null } }; })()) : null,
+  call: async r => r === 'regen/job' ? (cut ? { ok: false, offline: true, route: 'regen/job' } : await (async () => { const v = view; if (slow) await tick(slow); return v || { job: null }; })()) : null,
   job: async (route, body) => { if (body.verb === 'cycle') return { state: 'done', result: { ok: true, items: [] } }; if (body.verb === 'hosts') return { state: 'done', result: { ok: true, hosts: ['example.org'] } }; started.push(body); return ownJob || { state: 'done', result: { ok: true } }; } };
 const reader = { read: async p => p === 'sia/base/index.json' ? { value: index, rev: 'r' } : null, list: async prefix => ['sia/base/index.json'].filter(p => p.startsWith(prefix)), watch: () => () => {}, put: async () => ({ rev: 'w' }) };
 const mk = () => ctx.AeroDB.create({ reader, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 200, airports: raw, launcher });
@@ -41302,6 +41302,9 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
   view = job({ id: 'ju2' }); cut = true; x = await draw('EBXA'); await tick(80); const u0 = buildingOf(x); cut = false; await tick(150);
   out.unreadAtDraw = { whileCut: u0, after: buildingOf(x) }; view = null; await tick(150);
   view = job({ id: 'ju3' }); x = await draw('EBXA'); await tick(80); cut = true; await tick(700); out.unreadForever = { building: buildingOf(x) }; cut = false; view = null; await tick(80);
+  // 14. THE SIGNAL OF A JOB THAT STARTS, RECEIVED WHILE THE DRAWING READS (the relay, 29 Dec 2026, reading e4af92383a): the block is drawn and reads `regen/job`: no job; the answer is slow; meanwhile a job starts and `aerodb:building` goes (it goes ONCE per job); the answer « no job » arrives: the block must not stay on « Mettre à jour ma base » — the signal is kept and the read is made once more before concluding
+  view = null; slow = 150; x = await draw('EBXA'); await tick(30); view = job({ id: 'js1' }); (L['aerodb:building'] || []).slice().forEach(f => f()); await tick(500); slow = 0;
+  out.signalDuringRead = { building: buildingOf(x), update: count(x.box.innerHTML, /data-update/g) }; view = null; await tick(150);
   console.log(JSON.stringify(out)); process.exit(0);
 })().catch(e => { console.log('ERR ' + (e && e.stack || e)); process.exit(1); });
 """
@@ -41326,6 +41329,7 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
     c.eq(o['unreadWhile'], {'before': 1, 'cut': 1, 'back': 1, 'ended': 0}, 'the reads of `regen/job` FAIL while a job is followed: the block stays « en construction… » (a read that fails is not the end), follows again when they answer, and ends only on the readable end of the job', what='unreadable while following')
     c.eq(o['unreadAtDraw'], {'whileCut': 0, 'after': 1}, 'the read made when the block is drawn fails: the block does not give up, it adopts the job as soon as a read answers', what='unreadable at draw')
     c.eq(o['unreadForever'], {'building': 0}, 'a launcher that answers nothing for good: the block does not stay « en construction… » forever (the bound of `W.unreadMax` reads)', what='unreadable forever')
+    c.eq(o['signalDuringRead'], {'building': 1, 'update': 0}, 'the signal of a job that starts, received while the drawing reads `regen/job` (the answer « no job » is slow): the block is not left on « Mettre à jour ma base », the signal is kept and the read is made once more', what='signal during read')
     c.eq(o['otherCountry'], {'cause': False, 'retry': False, 'update': 1, 'failed': 0}, 'France failed: the absent block of ANOTHER country takes neither its cause nor « Réessayer » (it keeps its own button « Mettre à jour ma base »)', what='other country')
     c.eq(o['sameCountry'], {'cause': True, 'retry': True}, 'the block of the country that failed, drawn again, still says the cause and « Réessayer »', what='same country')
     c.eq(o['natAfterFail'], {'failed': 1, 'cause': True, 'update': 1}, 'the last job of the launcher is the read of the NAT routes (not of the block): the failure of the flight\'s country (whole country) is still said, with its cause and « Réessayer »', what='NAT hides nothing')

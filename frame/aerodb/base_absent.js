@@ -531,6 +531,9 @@
       };
     let ctl = null,
       following = false,
+      reading =
+      false, // `adopt` lit `regen/job` au dessin : un signal `aerodb:building` reçu PENDANT cette lecture est retenu (`pending`), il ne part qu'une fois par travail
+      pending = false,
       stopper = null,
       lost = false,
       note = null,
@@ -681,13 +684,24 @@
       window.removeEventListener?.('aerodb:building', onBuilding);
     };
     const adopt = async () => {
-      if (following || ctl || !alive()) return;
+      if (following || ctl || !alive()) {
+        if (reading) pending = true;
+        return;
+      }
       following = true;
+      reading = true;
+      pending = false;
       let j;
       try {
         j = await settled();
+        // un travail a démarré pendant la lecture (le signal est parti une fois, la réponse lue est peut-être d'avant) : relue avant de conclure
+        while (pending && alive() && !(builds(j) && j.state === 'running')) {
+          pending = false;
+          j = await settled();
+        }
       } finally {
         following = false;
+        reading = false;
       }
       if (!alive() || following || ctl) return;
       // le DERNIER travail de la base a échoué (la page s'est ouverte après sa fin) : la même phrase, avec sa cause, que si le bloc l'avait lancé ; la mise à jour d'après (« Réessayer ») la remplace
