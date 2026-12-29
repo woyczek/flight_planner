@@ -8,6 +8,11 @@
 #     sh <copy>/rpm_trial.sh start deb # the same start for the .deb, on a machine of Ubuntu: an ordinary account, in a
 #                                      # network of its own that holds the loopback interface and nothing else
 #     sh /trial/rpm_trial.sh remove    # as root, network still cut: « dnf remove », and what is left
+# and, for the trial of the upgrade (rpm or deb, between two starts, the process seeing NO network):
+#     sh <copy>/rpm_trial.sh witness   # as the pilot: one file of his own in what the suite keeps
+#     sh <copy>/rpm_trial.sh upgrade rpm|deb <following package> <older package> <home of the pilot>
+#                                      # as root: the following number over the installed one with the tool of the
+#                                      # system, then the older package over it; the state must not change
 # The package is read in /pkg (read-only). Nothing here is part of a package.
 # The only site « install » contacts is Fedora's own server, at two fixed addresses: no mirror picked from a list.
 set -eu
@@ -461,6 +466,196 @@ trial_remove() {
   test -z "$left" && test "$still" -eq 0
 }
 
+# What the file of the pilot says, in the trial of the upgrade
+WITNESS="a file of the pilot, written before the upgrade"
+
+# As the pilot: one file of his own in the folder of what the suite keeps, which a start has made
+trial_witness() {
+  keep="${XDG_DATA_HOME:-$HOME/.local/share}/sog-suite"
+  if [ "$(id -u)" = 0 ] || [ ! -d "$keep" ] || [ -L "$keep" ]; then
+    echo "::error::the file of the pilot is written by an ordinary account, in the folder of state a start has made"
+    return 1
+  fi
+  printf '%s\n' "$WITNESS" > "$keep/upgrade-witness.txt"
+  echo "the pilot wrote his file in the folder of what the suite keeps"
+}
+
+# What a pilot has in the two folders of the state ($1: his home): every path with its kind, a file with its size and
+# the time of its last writing, a link with its target (never followed, never read), then the sha256 of every file.
+# Sorted: two of these lists are compared
+kept() {
+  for folder in "$1/.local/share/sog-suite" "$1/.cache/sog-suite"; do
+    if [ -L "$folder" ]; then
+      echo "l (a link, not entered) $folder"
+    elif [ -d "$folder" ]; then
+      find "$folder" \( -type f -printf 'f %s %T@ %p\n' \) -o \( -type l -printf 'l %l %p\n' \) -o -printf '%y %p\n'
+      find "$folder" -type f -exec sha256sum {} +
+    fi
+  done | sort
+}
+
+# The version of the installed package, and the one a package file carries: the signs of a version only
+version_installed() {
+  if [ "$1" = rpm ]; then rpm -q --queryformat '%{VERSION}\n' sog-suite; else dpkg-query -W -f='${Version}\n' sog-suite; fi | tr -cd '0-9A-Za-z.~\n' | cut -c1-40
+}
+version_of() {
+  if [ "$1" = rpm ]; then rpm -qp --nosignature --queryformat '%{VERSION}\n' "$2"; else dpkg-deb -f "$2" Version; fi | tr -cd '0-9A-Za-z.~\n' | cut -c1-40
+}
+
+# What a tool of the system wrote ($1: the file, $2: the fixed word before each line): printable signs, cut, 60 lines
+told() { tr -cd '[:print:]\n' < "$1" | cut -c1-200 | head -60 | sed "s/^/  $2: /"; }
+
+# After the following package, and again after the older one was asked: ONE package of the suite, at the version
+# expected ($2); every file as the package holds it; version.json of the installed suite says that version; the file
+# of the pilot and every path of the state as they were ($4: the list taken before). $1: rpm or deb; $3: the home;
+# $5: when
+upgraded() {
+  wrong=0
+  got=$(version_installed "$1")
+  echo "$5: the installed package is at version $got ($(printf '%s\n' "$got" | grep -c .) package of the suite); the version expected: $2"
+  if [ -z "$2" ] || [ "$got" != "$2" ]; then
+    echo "::error::$5: the installed package is not ONE package at the version expected"
+    wrong=1
+  fi
+  if [ "$1" = rpm ]; then changed=$(rpm -V sog-suite 2>&1 || true); else changed=$(dpkg --verify sog-suite 2>&1 || true); fi
+  if [ -n "$changed" ]; then
+    printf '%s\n' "$changed" > "$WORK/changed.txt"
+    told "$WORK/changed.txt" "verify"
+    echo "::error::$5: a file of the installed package is not the one the package holds"
+    wrong=1
+  fi
+  said=$(grep -cE "\"$(printf '%s' "$2" | tr '~' '-' | sed 's/[.]/[.]/g')-g[0-9a-f]{10}\"" /opt/sog-suite/version.json || true)
+  if [ "$said" != 1 ]; then
+    echo "::error::$5: version.json of the installed suite does not say the version of the installed package"
+    wrong=1
+  fi
+  # shellcheck disable=SC2086
+  if [ -n "$(find $OWNED /usr/share/applications/sog-suite-*.desktop \( ! -user root -o -perm /022 \) -print -quit)" ]; then
+    echo "::error::$5: a path of the package is not root's, or can be written by another"
+    wrong=1
+  fi
+  kept "$3" > "$WORK/now.txt"
+  moved=$(comm -3 "$4" "$WORK/now.txt" | wc -l)
+  whole=no
+  if [ "$(cat "$3/.local/share/sog-suite/upgrade-witness.txt" 2> /dev/null || true)" = "$WITNESS" ]; then whole=yes; fi
+  echo "$5: every file of the package as the package holds it: $([ -z "$changed" ] && echo yes || echo no); version.json says that version: $([ "$said" = 1 ] && echo yes || echo no); the file of the pilot says what he wrote: $whole; $(wc -l < "$WORK/now.txt") lines of the state ($(wc -l < "$4") before the upgrade), not the same as before: $moved"
+  if [ "$whole" != yes ] || [ "$moved" != 0 ]; then
+    comm -3 "$4" "$WORK/now.txt" > "$WORK/moved.txt"
+    told "$WORK/moved.txt" "not the same"
+    echo "::error::$5: the file of the pilot or what the suite kept in his home changed"
+    wrong=1
+  fi
+  return "$wrong"
+}
+
+# As root, the process seeing no network: the following package over the installed one, then the older one over it
+trial_upgrade() {
+  form=$1
+  following=$2
+  older=$3
+  home=$4
+  say "The network, and the two packages"
+  if [ "$(id -u)" != 0 ] || [ ! -f "$following" ] || [ ! -f "$older" ] || [ ! -d "$home" ]; then
+    echo "::error::the upgrade is played by root, with the two package files and the home of the pilot"
+    return 1
+  fi
+  # nothing may be downloaded for an upgrade: what the suite needs is already there. Proved before anything is asked
+  if ! alone; then
+    echo "::error::this process sees a network, or cannot read it: nothing is upgraded"
+    return 1
+  fi
+  WORK=$(mktemp -d)
+  from=$(version_installed "$form")
+  to=$(version_of "$form" "$following")
+  back=$(version_of "$form" "$older")
+  echo "installed: $from; the following package, built for this trial only: $to; the older package: $back"
+  if [ -z "$from" ] || [ -z "$to" ] || [ "$from" != "$back" ] || [ "$to" = "$from" ]; then
+    echo "::error::the two packages are not the installed version and one that follows it: nothing is upgraded"
+    return 1
+  fi
+  # root reads the state of the pilot below: never through a link the suite, run by him, could have left there
+  for folder in "$home" "$home/.local" "$home/.local/share" "$home/.local/share/sog-suite" "$home/.cache" "$home/.cache/sog-suite"; do
+    if [ -L "$folder" ]; then
+      echo "::error::a folder that leads to the state of the pilot is a link: nothing is read through it, nothing is upgraded"
+      return 1
+    fi
+  done
+  if [ "$(cat "$home/.local/share/sog-suite/upgrade-witness.txt" 2> /dev/null || true)" != "$WITNESS" ]; then
+    echo "::error::the pilot has no file of his own in the folder of state: nothing is upgraded"
+    return 1
+  fi
+  kept "$home" > "$WORK/before.txt"
+  echo "$(wc -l < "$WORK/before.txt") lines of the state of the pilot before the upgrade, his file among them"
+
+  # the line of the tutorial, with « -y » since nobody answers, and for dnf « --cacheonly » since no network is seen
+  code=0
+  if [ "$form" = rpm ]; then
+    say "dnf install of the following package, over the installed one"
+    dnf install -y --cacheonly "$following" > "$WORK/tool.txt" 2>&1 || code=$?
+  else
+    say "apt install of the following package, over the installed one"
+    apt install -y "$following" > "$WORK/tool.txt" 2>&1 || code=$?
+  fi
+  told "$WORK/tool.txt" "tool"
+  echo "the tool ended with $code"
+  if [ "$code" != 0 ]; then
+    echo "::error::the upgrade failed"
+    return 1
+  fi
+  bad=0
+  upgraded "$form" "$to" "$home" "$WORK/before.txt" "after the upgrade" || bad=1
+  lines=$(wc -l < "$WORK/before.txt")
+  if [ "$bad" = 0 ]; then
+    echo "verdict: the following package ($to) replaced the installed one ($from) with the tool of the system, no network seen: one package, its files as the package holds them, the file of the pilot and the $lines lines of his state unchanged"
+  fi
+
+  # The older package over the following one. Neither package carries a script: only the tool of the system can
+  # refuse. apt is given the line of the tutorial as it is, without « -y », and the answer « n » (a choice of this
+  # trial, no tutorial says it): it must NAME the downgrade and stop; a pilot who answers yes there goes back to
+  # the older version, and nothing of the package can prevent it. dnf is asked with « -y »: what it says, how it
+  # ends and the version it leaves (the following one, or the OLDER one if it went back) are TOLD, NOT JUDGED:
+  # never played before, and no script of the package could change it. What is judged for both: one package, whole,
+  # and nothing of the pilot changed
+  now=$to
+  code=0
+  if [ "$form" = rpm ]; then
+    say "dnf install of the OLDER package over the following one"
+    dnf install -y --cacheonly "$older" > "$WORK/tool.txt" 2>&1 || code=$?
+    told "$WORK/tool.txt" "tool"
+    now=$(version_installed rpm)
+    echo "told, not judged: dnf ended with $code and the installed version is ${now:-none}"
+    if [ "$now" = "$to" ]; then
+      fact="dnf left the following version ($to) installed (it ended with $code)"
+    elif [ "$now" = "$from" ]; then
+      fact="dnf WENT BACK to the older version ($from): the package carries no script and cannot refuse"
+      echo "::warning::asked for the older package with « -y », dnf went back to the older version"
+    else
+      echo "::error::after the older package was asked, the installed version is neither of the two"
+      bad=1
+    fi
+  else
+    say "apt install of the OLDER package over the following one, answered « n »"
+    # the image of a machine of the farm may tell apt to answer yes to every question (a setting of its own, which
+    # a pilot's computer does not have): switched off for this line, so that apt asks as it asks a pilot
+    printf 'n\n' | apt install -o APT::Get::Assume-Yes=false "$older" > "$WORK/tool.txt" 2>&1 || code=$?
+    told "$WORK/tool.txt" "tool"
+    named=$(grep -ci 'downgrad' "$WORK/tool.txt" || true)
+    asked=$(grep -ci 'continue' "$WORK/tool.txt" || true)
+    echo "apt ended with $code; lines that name a downgrade: $named; lines that ask whether to continue: $asked"
+    if [ "$code" = 0 ] || [ "$named" = 0 ] || [ "$asked" = 0 ]; then
+      echo "::error::apt did not name the downgrade, ask, and stop on the answer « n »"
+      bad=1
+    fi
+    fact="apt named the downgrade, asked, and stopped on the answer « n » (a pilot who answers yes goes back to the older version: the package carries no script and cannot refuse)"
+  fi
+  upgraded "$form" "$now" "$home" "$WORK/before.txt" "after the older package was asked" || bad=1
+  if [ "$bad" = 0 ]; then
+    echo "verdict: asked for the older package ($back) over the following one, $fact; one package, its files as the package holds them, the file of the pilot and the $lines lines of his state unchanged"
+  fi
+  rm -rf "$WORK"
+  return "$bad"
+}
+
 case "${1:-}" in
   look) trial_look ;;
   repos) repos ;;
@@ -471,5 +666,11 @@ case "${1:-}" in
       *) echo "usage: rpm_trial.sh start rpm|deb"; exit 2 ;;
     esac ;;
   remove) trial_remove ;;
-  *) echo "usage: rpm_trial.sh look | repos | install | start rpm|deb | remove"; exit 2 ;;
+  witness) trial_witness ;;
+  upgrade)
+    case "${2:-}" in
+      rpm | deb) if [ $# = 5 ]; then trial_upgrade "$2" "$3" "$4" "$5"; else echo "usage: rpm_trial.sh upgrade rpm|deb <following> <older> <home>"; exit 2; fi ;;
+      *) echo "usage: rpm_trial.sh upgrade rpm|deb <following> <older> <home>"; exit 2 ;;
+    esac ;;
+  *) echo "usage: rpm_trial.sh look | repos | install | start rpm|deb | remove | witness | upgrade rpm|deb <following> <older> <home>"; exit 2 ;;
 esac
