@@ -734,10 +734,32 @@ never enters a link, where they used a recursive listing that follows a junction
   program of the trial reads that screen). What is read: another standard account can read the whole line with
   `reg.exe` (run 52519496206), and cannot remove the suite. Nothing is written about what another account sees on
   its screen, in a tutorial or elsewhere, until it is read. No fix of the package is written.
+  **Read, not played** (29 Dec 2026, on the owner's word for that one site: fourteen pages of Microsoft's
+  documentation of Windows Installer, learn.microsoft.com; a reading proves nothing a run has not shown, and the
+  words « known, not explained » of the trial change only when a run shows it):
+  - *why on the side of the machine*: **not found**. « Windows Installer Properties for the Uninstall Registry
+    Key » names one place for that key, under `HKEY_LOCAL_MACHINE`, without saying for which kind of
+    installation; « Installation Context » and « Single Package Authoring » say what an installation for one
+    account sends to the registry of that account (the entries of the package's own tables), and do not name
+    that key; « RegisterProduct Action » and « PublishProduct Action » name no place. No page read says that an
+    installation for one account writes this line on the side of the machine, nor that it is expected, and none
+    names `WOW6432Node`;
+  - *what another account is shown*: « Configuring Add/Remove Programs with Windows Installer » and
+    « Installation Context » say that an application installed for one account appears in Add/Remove Programs
+    for that account only, and not for the other accounts. That is the list of the Control Panel; the screen
+    « Installed apps » of Windows 11 is named by no page read, and whether another account can remove the
+    product is not said. It does not explain the line the trial reads on the side of the machine;
+  - *leaving `InstallSource` out*: **not found**. The first page above is the only one that names the value,
+    and gives it as the `SourceDir` property, « the directory that contains the installation package » by
+    default (« SourceDir property »). « Property Reference », « SOURCELIST property » and « Source Resiliency »
+    describe adding sources, never leaving that one out or empty; the `ARP…` properties read
+    (« ARPINSTALLLOCATION property », « ARPSYSTEMCOMPONENT property ») change another value or what the list
+    displays.
 - **The folder the `.msi` was opened from can be read by every account of the station.** Windows Installer itself
   writes it in that line (`InstallSource`); at a pilot's, that is his folder of downloads, the name of his account
   included. A fact of Windows Installer, not of the package (which writes no registry value); no public property
-  of a package is known to us to leave it out. The tutorial has to say it.
+  of a package is known to us to leave it out, and none was found on the pages read (above). The tutorial has to
+  say it.
 - **A shortcut is read by the account it belongs to.** Its target is kept as a file of the account's folder of
   local applications; read by another account, Windows answers with the path in that other account's folder. The
   trial therefore reads the three entries as the pilot.
