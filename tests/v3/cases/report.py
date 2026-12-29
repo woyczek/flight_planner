@@ -140,3 +140,40 @@ def k2722(c):
     c.tap('.f-modal [data-ok]')
     c.until(f"document.querySelector('{R} [data-path=\"aircraft.0.registration\"]').value === 'F-GAAA'", what='accepted: the saved report is open')
     c.check_errors()
+
+
+# the read of the current flight by the adapter of Report waits ONCE, when window.__afterRead is set, for it before giving its — then stale — answer (F519's trap)
+_K3390_TRAP = """(() => { let real; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => real, set: v => { real = v;
+  if (!v || v.__trapped || typeof v.adapter !== 'function') return;
+  const make = v.adapter;
+  v.__trapped = true;
+  v.adapter = decl => { const a = make(decl);
+    if (decl?.id !== 'report') return a;
+    const get = a.get;
+    return { ...a, get: async (path, ...r) => { const x = await get(path, ...r), f = window.__afterRead;
+      if (f && /current_flight\\.json$/.test(path)) { window.__afterRead = null; window.__staleReads = (window.__staleReads || 0) + 1; await f() }
+      return x } } } } }) })()"""
+
+
+@case('K3390', 'Report, the end of a started flight with the order FORCED: Report has just read the current flight when Fuel writes a level; the write that ends the flight '
+      '(started and progress to null) keeps the level of Fuel', 'G', tags=('report',), designs=('standard',), screens=False,
+      rule='The relay, 30 Dec 2026 (D184, F519): the end of the report wrote the current flight by « read, then write » and could erase what another screen had just '
+           'written; it goes through rewrite of frame/lib/current_flight.js (conditional put, Frame 0d952fcfb0). Invented flight LFXC -> LFXD, F-GXXX. Red before: the level is lost')
+def k3390(c):
+    c.page.add_init_script(_K3390_TRAP)
+    c.open('report', docs=_flight())
+    _drawn(c)
+    c.tap(f'{R} [data-do="current"]')
+    c.until(f"document.querySelector('{R} [data-path=\"aircraft.0.registration\"]').value === 'F-GXXX'", what='the flight prefills the form')
+    _type(c, 'aircraft.0.callsign', 'TEST 1')
+    c.wait(900)
+    c.js("""([path]) => { window.__staleReads = 0; window.__afterRead = async () => {
+      const d = FrameData.adapter({ id: 'fuel', reads: ['pilot/'], writes: [{ prefix: 'pilot/', merge: 'record' }] }), cur = (await d.get(path)) || {};
+      await d.put(path, { ...cur, level: { ft: 13000 }, by: 'fuel', updated_at: new Date(Math.max(Date.now(), (Date.parse(cur.updated_at || '') || 0) + 1)).toISOString() }) };
+      return true }""", ['pilot/ABC/current_flight.json'])
+    c.tap(f'{R} [data-do="save"]')
+    c.until("window.__staleReads === 1", timeout=8000, what='Report read the flight, then Fuel wrote its level')
+    d = c.until_doc('pilot/ABC/current_flight.json', lambda d: d and d.get('started') is None and d.get('by') == 'report', 'the end of the flight written by Report', timeout=8000)
+    c.eq([d.get('started'), (d.get('level') or {}).get('ft')], [None, 13000],
+         'the flight ended AND the level Fuel wrote in between kept (red before: the level of the read, 12 000 ft)', what='[started, level]')
+    c.check_errors()

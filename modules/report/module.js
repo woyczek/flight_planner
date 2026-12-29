@@ -538,17 +538,22 @@ async function save() {
     // le compte rendu est la fin normale d'un vol démarré : le vol courant (relu juste avant, started à null et la
     // progression prévue effacée, rien d'autre touché — progress.actual appartient au cadre) repasse en préparation —
     // carburant, Mes vols, carte et cadre le voient
+    // l'écriture est CONDITIONNELLE (le relais, 30 déc. 2026, D184) : rewrite relit et recalcule si un autre écran (Carburant, la Carte) a écrit entre la
+    // lecture et l'écriture — rien de ce qu'il a écrit n'est effacé ; relue trois fois sans aboutir, elle se dit comme une écriture refusée (le catch)
     const cfPath = `pilot/${S.ctx.identity.trigram || 'ANON'}/current_flight.json`,
-      cf = await S.ctx.data.get(cfPath).catch(() => null);
-    if (cf?.started?.at === S.usedStarted) await S.ctx.data.put(cfPath, CF.merge(cf, {
-      started: null,
-      progress: null
-    }, {
-      fields: ['started'],
-      progressKeys: CF.FUEL_PROGRESS,
-      by: 'report'
-    }));
-    S.usedStarted = '';
+      startedAt = S.usedStarted,
+      w = await CF.rewrite(S.ctx.data, cfPath, cf => cf?.started?.at === startedAt ? CF.merge(cf, {
+        started: null,
+        progress: null
+      }, {
+        fields: ['started'],
+        progressKeys: CF.FUEL_PROGRESS,
+        by: 'report'
+      }) : null);
+    if (!w.ok) throw Object.assign(new Error('the current flight changed under the write, three times'), {
+      stale: true
+    });
+    if (S) S.usedStarted = '';
   } catch (e) { // le CR est écrit : une écriture refusée après lui se dit à part (SOG-0606), le geste ne repart pas à zéro
     if (!S) return;
     S.ctx.notify(S.ctx.writeFailText?.(e, tt(TX.afterSaveFailed), STARTED) || tt(TX.afterSaveFailed), 'err');
