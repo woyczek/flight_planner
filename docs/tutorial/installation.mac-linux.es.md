@@ -82,7 +82,9 @@ Si no se pregunta nada, pase al paso 5.
 
 ## Paso 5. Esperar y dejar abierta la ventana del Terminal
 
-Las líneas desfilan. **Cerrar la ventana del Terminal detiene la suite.** Puede minimizarla.
+Las líneas desfilan. **Cerrar la ventana del Terminal detiene la suite.** Puede minimizarla. Otra forma de detenerla,
+sin tocar esta ventana: en la suite, abra **Ajustes**, luego **Administración**, luego **Detener la suite**; haga clic
+en el botón **Detener la suite** y confirme.
 
 **Debe ver**, al final, «Suite servie sur http://127.0.0.1:8000/» y «Laissez cette fenêtre ouverte pendant l’utilisation»
 (el lanzador escribe estas dos líneas solo en francés). La suite funciona, y su navegador se abre solo.

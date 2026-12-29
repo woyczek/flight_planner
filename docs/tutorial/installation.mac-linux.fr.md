@@ -85,7 +85,9 @@ Si rien n’est demandé, passez à l’étape 5.
 
 ## Étape 5. Attendre, et laisser la fenêtre du Terminal ouverte
 
-Les lignes défilent. **Fermer la fenêtre du Terminal arrête la suite.** Vous pouvez la réduire.
+Les lignes défilent. **Fermer la fenêtre du Terminal arrête la suite.** Vous pouvez la réduire. Autre façon de
+l’arrêter, sans toucher à cette fenêtre : dans la suite, ouvrez **Réglages**, puis **Administration**, puis **Arrêter la
+suite** ; cliquez sur le bouton **Arrêter la suite**, puis confirmez.
 
 **Vous devez voir**, à la fin, « Suite servie sur http://127.0.0.1:8000/ » et « Laissez cette fenêtre ouverte pendant
 l’utilisation ». La suite tourne, et votre navigateur s’ouvre tout seul.

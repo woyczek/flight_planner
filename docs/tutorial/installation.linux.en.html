@@ -75,17 +75,17 @@ nav.toc ul{margin:4px 0;padding-left:18px}
 <p><strong>If your system refuses and names Python</strong>: it offers no Python recent enough. Nothing has been installed. Tell us which system you have (how to tell us: at the top of this page).</p>
 <h2 id="step-4-start-the-suite-from-the-menu">Step 4. Start the suite from the menu</h2>
 <p>Open the menu of your applications and look for “SOG”. Click <strong>SOG Pilot</strong>.</p>
-<p>A terminal window opens by itself: the <strong>launcher</strong>, the small program that starts the suite for you, writes there what it does (in French). <strong>Closing this window stops the suite.</strong> You may minimise it.</p>
+<p>A terminal window opens by itself: the <strong>launcher</strong>, the small program that starts the suite for you, writes there what it does (in French). <strong>Closing this window stops the suite.</strong> You may minimise it. Another way to stop it, without touching this window: in the suite, open <strong>Settings</strong>, then <strong>Administration</strong>, then <strong>Stop the suite</strong>; click the <strong>Stop the suite</strong> button, then confirm.</p>
 <p><strong>You should see</strong>, at the end of the lines, “Suite servie sur http://127.0.0.1:8000/” then “Laissez cette fenêtre ouverte pendant l’utilisation”. Your browser opens by itself on a page of your own computer.</p>
 <p>The two other lines of the menu open the same suite on another application: <strong>SOG Company</strong> (the missions, the register, the fleet) and <strong>SOG Maintenance</strong> (the data, the databases and the settings of the suite on this computer). If the suite is already running, they only open their page.</p>
 <h2 id="the-rest">The rest</h2>
 <p>Go on with <strong>step 7</strong> of the <a href="installation.en.html">Windows page</a>: from the first page of the suite to your first flight, it is the same. The second part of that page (seeing your airfield charts, which asks to install libraries) is not yet described for a suite installed by a package: ask us (how to tell us: at the top of this page).</p>
 <h2 id="update">Update</h2>
-<p>When a newer package is offered: close the terminal window of the launcher, take the new file, then do steps 2 and 3 again, with the same line. Your system replaces the old version with the new one. What is yours is not touched: it is in your personal folder, not in the package.</p>
+<p>When a newer package is offered: stop the suite (step 4), take the new file, then do steps 2 and 3 again, with the same line. Your system replaces the old version with the new one. What is yours is not touched: it is in your personal folder, not in the package.</p>
 <p>To check, start the suite, open <strong>Settings</strong>, then the group <strong>About</strong>. <strong>You should see</strong> a line that says <strong>Version</strong>, followed by the number of the new version and its date.</p>
 <p><em>Not tried yet: the test machine installs and removes a package, it does not replace one with a newer one.</em></p>
 <h2 id="remove-the-suite">Remove the suite</h2>
-<p>Close the terminal window of the launcher, open a terminal, type the line for your system, then press <strong>Enter</strong>.</p>
+<p>Stop the suite (step 4), open a terminal, type the line for your system, then press <strong>Enter</strong>.</p>
 <p>With <code>apt</code>:</p>
 <pre><code>sudo apt remove sog-suite</code></pre>
 <p>With <code>dnf</code>:</p>

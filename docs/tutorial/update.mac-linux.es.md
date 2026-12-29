@@ -21,13 +21,14 @@ instalación, y tendría que emparejar de nuevo sus aparatos.
 **En un Mac, no copie nunca la carpeta nueva encima de la antigua con el Finder.** El Finder no fusiona dos carpetas:
 «Reemplazar» borra toda la carpeta de destino, con lo que es suyo dentro. El paso 4 hace la copia de otra manera.
 
-**Si tiene Git** y la suite es una carpeta Git, no necesita esta página: abra **Ajustes**, grupo **Administración**,
-tarjeta **Actualizar la suite**, elija el canal, haga clic en **Comprobar** y luego en **Actualizar**.
+**Si tiene Git** y la suite es una carpeta Git, no necesita esta página: abra **Ajustes**, luego **Administración**, luego **Actualizar la suite**, elija el canal, haga clic en **Comprobar** y luego en **Actualizar**.
 
 ## Paso 1. Cerrar la ventana del Terminal
 
 Si la ventana del Terminal donde escribe el lanzador está abierta, ciérrela. **Cerrar esta ventana detiene la suite**, y
-es lo que hace falta aquí: no se reemplazan archivos mientras la suite los usa.
+es lo que hace falta aquí: no se reemplazan archivos mientras la suite los usa. Otra forma de detenerla, sin tocar esta
+ventana: en la suite, abra **Ajustes**, luego **Administración**, luego **Detener la suite**; haga clic en el botón
+**Detener la suite** y confirme. Si la ventana sigue ahí después, ciérrela.
 
 **Debe ver** cómo desaparece la ventana. Su navegador puede mantener abierta la página de la suite: déjela.
 

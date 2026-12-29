@@ -124,7 +124,9 @@ benutzen, folgt der Sprache Ihres Browsers. Wurde Python gerade installiert, lau
 ist normal. Der Starter fragt nach keinem Passwort.
 
 **Wenn Sie dieses schwarze Fenster schließen, hält die Suite an.** Sie können ein anderes Fenster anklicken oder dieses
-minimieren (die Schaltfläche „–“ oben rechts), aber schließen Sie es nicht, solange Sie die Suite benutzen.
+minimieren (die Schaltfläche „–“ oben rechts), aber schließen Sie es nicht, solange Sie die Suite benutzen. Eine andere
+Art, sie zu beenden, ohne dieses Fenster anzufassen: Öffnen Sie in der Suite **Einstellungen**, dann **Verwaltung**,
+dann **Suite beenden**; klicken Sie auf die Schaltfläche **Suite beenden** und bestätigen Sie.
 
 **Sie sollten** am Ende der Zeilen „Suite servie sur http://127.0.0.1:8000/“ und dann „Laissez cette fenêtre ouverte
 pendant l'utilisation“ sehen. Diese beiden Zeilen schreibt der Starter nur auf Französisch. Die Suite läuft.

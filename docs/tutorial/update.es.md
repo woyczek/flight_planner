@@ -8,13 +8,13 @@ Esta página es para usted si instaló la suite desde un archivo `.zip` (la pág
 
 **Actualice la carpeta que ya usa. No vuelva a empezar nunca desde una carpeta nueva.** La suite guarda lo que es suyo (sus claves, los aparatos que emparejó, su identidad, sus ajustes) en la carpeta desde la que la inició, y no solo en su carpeta `data/`. Un lanzador iniciado desde otra carpeta no encuentra nada de eso: empieza como en una primera instalación y tendría que emparejar de nuevo sus aparatos.
 
-**Si tiene Git** y la suite es una carpeta Git, no necesita esta página: abra **Ajustes**, grupo **Administración**, tarjeta **Actualizar la suite**, elija el canal, haga clic en **Comprobar** y luego en **Actualizar**.
+**Si tiene Git** y la suite es una carpeta Git, no necesita esta página: abra **Ajustes**, luego **Administración**, luego **Actualizar la suite**, elija el canal, haga clic en **Comprobar** y luego en **Actualizar**.
 
 *Aún no reproducido por un probador: esta página está escrita a partir del código y de la manera en que se hace el archivo. Si una ventana de Windows dice algo distinto de lo descrito, díganos qué dice.*
 
 ## Paso 1. Cerrar la ventana negra
 
-Si la ventana negra del lanzador está abierta, ciérrela (la **×** arriba a la derecha). **Cerrar esta ventana negra detiene la suite**, y es lo que hace falta aquí: no se pueden reemplazar archivos mientras la suite los usa.
+Si la ventana negra del lanzador está abierta, ciérrela (la **×** arriba a la derecha). **Cerrar esta ventana negra detiene la suite**, y es lo que hace falta aquí: no se pueden reemplazar archivos mientras la suite los usa. Otra forma de detenerla, sin tocar esta ventana: en la suite, abra **Ajustes**, luego **Administración**, luego **Detener la suite**; haga clic en el botón **Detener la suite** y confirme. Si la ventana sigue ahí después, ciérrela.
 
 **Debe ver** cómo desaparece la ventana negra. Su navegador puede mantener abierta la página de la suite: déjela.
 

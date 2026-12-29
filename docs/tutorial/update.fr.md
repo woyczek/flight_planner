@@ -8,13 +8,13 @@ Cette page est pour vous si vous avez installé la suite depuis un fichier `.zip
 
 **Mettez à jour le dossier que vous utilisez déjà. Ne repartez jamais d’un nouveau dossier.** La suite garde ce qui est à vous (vos clés, les appareils que vous avez appairés, votre identité, vos réglages) dans le dossier d’où vous l’avez lancée, et pas seulement dans son dossier `data/`. Un lanceur démarré depuis un autre dossier n’en retrouve rien : il démarre comme à une première installation, et il faudrait appairer vos appareils de nouveau.
 
-**Si vous avez Git** et que la suite est un dossier Git, cette page ne vous est pas nécessaire : ouvrez **Réglages**, groupe **Administration**, carte **Mise à jour de la suite**, choisissez le canal, cliquez sur **Vérifier**, puis sur **Mettre à jour**.
+**Si vous avez Git** et que la suite est un dossier Git, cette page ne vous est pas nécessaire : ouvrez **Réglages**, puis **Administration**, puis **Mise à jour de la suite**, choisissez le canal, cliquez sur **Vérifier**, puis sur **Mettre à jour**.
 
 *Pas encore rejoué par un testeur : cette page est écrite d’après le code et la façon dont l’archive est faite. Si une fenêtre de Windows dit autre chose que ce qui est décrit, dites-nous ce qu’elle dit.*
 
 ## Étape 1. Fermer la fenêtre noire
 
-Si la fenêtre noire du lanceur est ouverte, fermez-la (la **×** en haut à droite). **Fermer cette fenêtre noire arrête la suite**, et c’est ce qu’il faut ici : on ne peut pas remplacer des fichiers pendant que la suite s’en sert.
+Si la fenêtre noire du lanceur est ouverte, fermez-la (la **×** en haut à droite). **Fermer cette fenêtre noire arrête la suite**, et c’est ce qu’il faut ici : on ne peut pas remplacer des fichiers pendant que la suite s’en sert. Autre façon de l’arrêter, sans toucher à cette fenêtre : dans la suite, ouvrez **Réglages**, puis **Administration**, puis **Arrêter la suite** ; cliquez sur le bouton **Arrêter la suite**, puis confirmez. Si la fenêtre est encore là ensuite, fermez-la.
 
 **Vous devez voir** la fenêtre noire disparaître. Votre navigateur peut garder la page de la suite ouverte : laissez-la.
 

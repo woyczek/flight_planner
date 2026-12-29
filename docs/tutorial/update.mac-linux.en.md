@@ -21,13 +21,14 @@ devices again.
 **On a Mac, never copy the new folder over the old one with the Finder.** The Finder does not merge two folders:
 “Replace” erases the whole destination folder, with what is yours inside it. Step 4 does the copy another way.
 
-**If you have Git** and the suite is a Git folder, you do not need this page: open **Settings**, group
-**Administration**, card **Update the suite**, choose the channel, click **Check**, then **Update**.
+**If you have Git** and the suite is a Git folder, you do not need this page: open **Settings**, then **Administration**, then **Update the suite**, choose the channel, click **Check**, then **Update**.
 
 ## Step 1. Close the Terminal window
 
-If the Terminal window where the launcher writes is open, close it. **Closing this window stops the suite**, and that
-is what you want here: files cannot be replaced while the suite uses them.
+If the Terminal window where the launcher writes is open, close it. **Closing this window stops the suite**, and that is
+what you want here: files cannot be replaced while the suite uses them. Another way to stop it, without touching this
+window: in the suite, open **Settings**, then **Administration**, then **Stop the suite**; click the **Stop the suite**
+button, then confirm. If the window is still there afterwards, close it.
 
 **You should see** the window disappear. Your browser may keep the suite’s page open: leave it.
 

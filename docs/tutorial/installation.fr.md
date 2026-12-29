@@ -123,7 +123,9 @@ la langue de votre navigateur. Si Python vient d'être installé, beaucoup de li
 normal. Le lanceur ne demande aucun mot de passe.
 
 **Fermer cette fenêtre noire arrête la suite.** Vous pouvez cliquer sur une autre fenêtre, ou réduire celle-ci (le
-bouton « – » en haut à droite), mais ne la fermez pas pendant que vous utilisez la suite.
+bouton « – » en haut à droite), mais ne la fermez pas pendant que vous utilisez la suite. Autre façon de l'arrêter, sans
+toucher à cette fenêtre : dans la suite, ouvrez **Réglages**, puis **Administration**, puis **Arrêter la suite** ;
+cliquez sur le bouton **Arrêter la suite**, puis confirmez.
 
 **Vous devez voir**, à la fin des lignes, « Suite servie sur http://127.0.0.1:8000/ » puis « Laissez cette fenêtre
 ouverte pendant l'utilisation ». La suite tourne.

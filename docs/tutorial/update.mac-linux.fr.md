@@ -22,14 +22,15 @@ démarre comme à une première installation, et il faudrait appairer vos appare
 dossiers : « Remplacer » efface le dossier de destination entier, avec ce qui est à vous dedans. L’étape 4 fait la
 copie autrement.
 
-**Si vous avez Git** et que la suite est un dossier Git, cette page ne vous est pas nécessaire : ouvrez **Réglages**,
-groupe **Administration**, carte **Mise à jour de la suite**, choisissez le canal, cliquez sur **Vérifier**, puis sur
+**Si vous avez Git** et que la suite est un dossier Git, cette page ne vous est pas nécessaire : ouvrez **Réglages**, puis **Administration**, puis **Mise à jour de la suite**, choisissez le canal, cliquez sur **Vérifier**, puis sur
 **Mettre à jour**.
 
 ## Étape 1. Fermer la fenêtre du Terminal
 
 Si la fenêtre du Terminal où le lanceur écrit est ouverte, fermez-la. **Fermer cette fenêtre arrête la suite**, et c’est
-ce qu’il faut ici : on ne remplace pas des fichiers pendant que la suite s’en sert.
+ce qu’il faut ici : on ne remplace pas des fichiers pendant que la suite s’en sert. Autre façon de l’arrêter, sans
+toucher à cette fenêtre : dans la suite, ouvrez **Réglages**, puis **Administration**, puis **Arrêter la suite** ;
+cliquez sur le bouton **Arrêter la suite**, puis confirmez. Si la fenêtre est encore là ensuite, fermez-la.
 
 **Vous devez voir** la fenêtre disparaître. Votre navigateur peut garder la page de la suite ouverte : laissez-la.
 

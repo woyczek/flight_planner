@@ -97,7 +97,9 @@ votre système peut fournir Python 3.11 ou plus récent, et ne pose aucun fichie
 Ouvrez le menu de vos applications et cherchez « SOG ». Cliquez sur **SOG Pilote**.
 
 Une fenêtre de terminal s’ouvre toute seule : le **lanceur**, le petit programme qui démarre la suite à votre place, y
-écrit ce qu’il fait (en français). **Fermer cette fenêtre arrête la suite.** Vous pouvez la réduire.
+écrit ce qu’il fait (en français). **Fermer cette fenêtre arrête la suite.** Vous pouvez la réduire. Autre façon de
+l’arrêter, sans toucher à cette fenêtre : dans la suite, ouvrez **Réglages**, puis **Administration**, puis **Arrêter la
+suite** ; cliquez sur le bouton **Arrêter la suite**, puis confirmez.
 
 **Vous devez voir**, à la fin des lignes, « Suite servie sur http://127.0.0.1:8000/ » puis « Laissez cette fenêtre
 ouverte pendant l’utilisation ». Votre navigateur s’ouvre tout seul sur une page de votre propre ordinateur.
@@ -114,7 +116,7 @@ bibliothèques) n’est pas encore décrite pour une suite installée par un paq
 
 ## Mettre à jour
 
-Quand un paquet plus récent sera proposé : fermez la fenêtre de terminal du lanceur, prenez le nouveau fichier, puis
+Quand un paquet plus récent sera proposé : arrêtez la suite (étape 4), prenez le nouveau fichier, puis
 refaites les étapes 2 et 3, avec la même ligne. Votre système remplace l’ancienne version par la nouvelle. Ce qui est à
 vous n’est pas touché : il est dans votre dossier personnel, pas dans le paquet.
 
@@ -125,7 +127,7 @@ Pour vérifier, démarrez la suite, ouvrez **Réglages**, puis le groupe **À pr
 
 ## Retirer la suite
 
-Fermez la fenêtre de terminal du lanceur, ouvrez un terminal, tapez la ligne de votre système, puis appuyez sur
+Arrêtez la suite (étape 4), ouvrez un terminal, tapez la ligne de votre système, puis appuyez sur
 **Entrée**.
 
 Avec `apt` :

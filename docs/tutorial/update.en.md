@@ -8,13 +8,13 @@ This page is for you if you installed the suite from a `.zip` file (the page [In
 
 **Update the folder you already use. Never start from a new folder.** The suite keeps what is yours (your keys, the devices you paired, your identity, your settings) in the folder you started it from, and not only in its `data/` folder. A launcher started from another folder finds none of it: it starts like a first installation, and you would pair your devices again.
 
-**If you have Git** and the suite is a Git folder, you do not need this page: open **Settings**, group **Administration**, card **Update the suite**, choose the channel, click **Check**, then **Update**.
+**If you have Git** and the suite is a Git folder, you do not need this page: open **Settings**, then **Administration**, then **Update the suite**, choose the channel, click **Check**, then **Update**.
 
 *Not replayed by a tester yet: this page is written from the code and from the way the archive is made. If a window of Windows says something else than what is described, tell us what it says.*
 
 ## Step 1. Close the black window
 
-If the black window of the launcher is open, close it (the **×** at its top right). **Closing this black window stops the suite**, and that is what you want here: files cannot be replaced while the suite uses them.
+If the black window of the launcher is open, close it (the **×** at its top right). **Closing this black window stops the suite**, and that is what you want here: files cannot be replaced while the suite uses them. Another way to stop it, without touching this window: in the suite, open **Settings**, then **Administration**, then **Stop the suite**; click the **Stop the suite** button, then confirm. If the window is still there afterwards, close it.
 
 **You should see** the black window disappear. Your browser may keep the suite’s page open: leave it.
 

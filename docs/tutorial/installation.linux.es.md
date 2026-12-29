@@ -96,7 +96,9 @@ Díganos qué sistema tiene (cómo decírnoslo: al principio de esta página).
 Abra el menú de sus aplicaciones y busque «SOG». Haga clic en **SOG Piloto**.
 
 Se abre sola una ventana de terminal: el **lanzador**, el programita que arranca la suite por usted, escribe en ella lo
-que hace (en francés). **Cerrar esta ventana detiene la suite.** Puede minimizarla.
+que hace (en francés). **Cerrar esta ventana detiene la suite.** Puede minimizarla. Otra forma de detenerla, sin tocar
+esta ventana: en la suite, abra **Ajustes**, luego **Administración**, luego **Detener la suite**; haga clic en el botón
+**Detener la suite** y confirme.
 
 **Debe ver**, al final de las líneas, «Suite servie sur http://127.0.0.1:8000/» y luego «Laissez cette fenêtre ouverte
 pendant l’utilisation». Su navegador se abre solo en una página de su propio
@@ -114,7 +116,7 @@ está descrita para una suite instalada por un paquete: pregúntenos (cómo dec�
 
 ## Actualizar
 
-Cuando se ofrezca un paquete más reciente: cierre la ventana de terminal del lanzador, tome el archivo nuevo y repita
+Cuando se ofrezca un paquete más reciente: detenga la suite (paso 4), tome el archivo nuevo y repita
 los pasos 2 y 3, con la misma línea. Su sistema reemplaza la versión antigua por la nueva. Lo que es suyo no se toca:
 está en su carpeta personal, no en el paquete.
 
@@ -125,7 +127,7 @@ Para comprobarlo, inicie la suite, abra **Ajustes** y luego el grupo **Acerca de
 
 ## Retirar la suite
 
-Cierre la ventana de terminal del lanzador, abra un terminal, escriba la línea de su sistema y pulse **Intro**.
+Detenga la suite (paso 4), abra un terminal, escriba la línea de su sistema y pulse **Intro**.
 
 Con `apt`:
 

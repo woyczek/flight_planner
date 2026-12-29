@@ -119,7 +119,9 @@ language of your browser. If Python has just been installed, many lines scroll f
 asks for no password.
 
 **Closing this black window stops the suite.** You may click on another window, or minimise this one (the “–” button at
-its top right), but do not close it while you use the suite.
+its top right), but do not close it while you use the suite. Another way to stop it, without touching this window: in
+the suite, open **Settings**, then **Administration**, then **Stop the suite**; click the **Stop the suite** button,
+then confirm.
 
 **You should see**, at the end of the lines, “Suite servie sur http://127.0.0.1:8000/” then “Laissez cette fenêtre
 ouverte pendant l'utilisation” (these two lines are written in French only). The suite is running.

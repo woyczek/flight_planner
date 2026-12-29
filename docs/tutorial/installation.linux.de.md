@@ -96,7 +96,8 @@ Antworten Sie dann auf das, was Ihr System fragt:
 
 Ein Terminal-Fenster öffnet sich von selbst: Der **Starter**, das kleine Programm, das die Suite für Sie startet,
 schreibt dort, was er tut (auf Französisch). **Das Schließen dieses Fensters beendet die Suite.** Sie können es
-minimieren.
+minimieren. Eine andere Art, sie zu beenden, ohne dieses Fenster anzufassen: Öffnen Sie in der Suite **Einstellungen**,
+dann **Verwaltung**, dann **Suite beenden**; klicken Sie auf die Schaltfläche **Suite beenden** und bestätigen Sie.
 
 **Sie sollten** am Ende der Zeilen „Suite servie sur http://127.0.0.1:8000/“ und dann „Laissez cette fenêtre ouverte
 pendant l’utilisation“ sehen. Ihr Browser öffnet sich von selbst auf einer Seite Ihres eigenen Computers.
@@ -113,7 +114,7 @@ Bibliotheken verlangt) ist für eine mit einem Paket installierte Suite noch nic
 
 ## Aktualisieren
 
-Wenn ein neueres Paket angeboten wird: Schließen Sie das Terminal-Fenster des Starters, nehmen Sie die neue Datei, dann
+Wenn ein neueres Paket angeboten wird: Beenden Sie die Suite (Schritt 4), nehmen Sie die neue Datei, dann
 wiederholen Sie die Schritte 2 und 3, mit derselben Zeile. Ihr System ersetzt die alte Version durch die neue. Was Ihnen
 gehört, wird nicht berührt: Es liegt in Ihrem persönlichen Ordner, nicht im Paket.
 
@@ -124,7 +125,7 @@ die **Version** sagt, gefolgt von der Nummer der neuen Version und ihrem Datum.
 
 ## Die Suite entfernen
 
-Schließen Sie das Terminal-Fenster des Starters, öffnen Sie ein Terminal, tippen Sie die Zeile Ihres Systems, dann
+Beenden Sie die Suite (Schritt 4), öffnen Sie ein Terminal, tippen Sie die Zeile Ihres Systems, dann
 drücken Sie die **Eingabetaste**.
 
 Mit `apt`:

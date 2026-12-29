@@ -22,14 +22,16 @@ nichts: Er beginnt wie bei einer ersten Installation, und Sie müssten Ihre Ger�
 **Kopieren Sie auf einem Mac nie den neuen Ordner mit dem Finder über den alten.** Der Finder führt zwei Ordner nicht
 zusammen: „Ersetzen“ löscht den gesamten Zielordner samt dem, was Ihnen gehört. Schritt 4 kopiert auf andere Weise.
 
-**Wenn Sie Git haben** und die Suite ein Git-Ordner ist, brauchen Sie diese Seite nicht: Öffnen Sie **Einstellungen**,
-Gruppe **Verwaltung**, Karte **Suite aktualisieren**, wählen Sie den Kanal, klicken Sie auf **Prüfen**, dann auf
+**Wenn Sie Git haben** und die Suite ein Git-Ordner ist, brauchen Sie diese Seite nicht: Öffnen Sie **Einstellungen**, dann **Verwaltung**, dann **Suite aktualisieren**, wählen Sie den Kanal, klicken Sie auf **Prüfen**, dann auf
 **Aktualisieren**.
 
 ## Schritt 1. Das Terminal-Fenster schließen
 
-Ist das Terminal-Fenster, in das der Starter schreibt, offen, schließen Sie es. **Das Schließen dieses Fensters beendet die
-Suite**, und das wollen Sie hier: Dateien lassen sich nicht ersetzen, solange die Suite sie benutzt.
+Ist das Terminal-Fenster, in das der Starter schreibt, offen, schließen Sie es. **Das Schließen dieses Fensters beendet
+die Suite**, und das wollen Sie hier: Dateien lassen sich nicht ersetzen, solange die Suite sie benutzt. Eine andere
+Art, sie zu beenden, ohne dieses Fenster anzufassen: Öffnen Sie in der Suite **Einstellungen**, dann **Verwaltung**,
+dann **Suite beenden**; klicken Sie auf die Schaltfläche **Suite beenden** und bestätigen Sie. Ist das Fenster danach
+noch da, schließen Sie es.
 
 **Sie sollten** das Fenster verschwinden sehen. Ihr Browser darf die Seite der Suite offen lassen: Lassen Sie sie.
 

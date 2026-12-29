@@ -93,7 +93,9 @@ can provide Python 3.11 or newer, and puts no file down if it cannot.
 Open the menu of your applications and look for “SOG”. Click **SOG Pilot**.
 
 A terminal window opens by itself: the **launcher**, the small program that starts the suite for you, writes there what
-it does (in French). **Closing this window stops the suite.** You may minimise it.
+it does (in French). **Closing this window stops the suite.** You may minimise it. Another way to stop it, without
+touching this window: in the suite, open **Settings**, then **Administration**, then **Stop the suite**; click the
+**Stop the suite** button, then confirm.
 
 **You should see**, at the end of the lines, “Suite servie sur http://127.0.0.1:8000/” then “Laissez cette fenêtre
 ouverte pendant l’utilisation”. Your browser opens by itself on a page of your own computer.
@@ -110,7 +112,7 @@ not yet described for a suite installed by a package: ask us (how to tell us: at
 
 ## Update
 
-When a newer package is offered: close the terminal window of the launcher, take the new file, then do steps 2 and 3
+When a newer package is offered: stop the suite (step 4), take the new file, then do steps 2 and 3
 again, with the same line. Your system replaces the old version with the new one. What is yours is not touched: it is in
 your personal folder, not in the package.
 
@@ -121,7 +123,7 @@ To check, start the suite, open **Settings**, then the group **About**. **You sh
 
 ## Remove the suite
 
-Close the terminal window of the launcher, open a terminal, type the line for your system, then press **Enter**.
+Stop the suite (step 4), open a terminal, type the line for your system, then press **Enter**.
 
 With `apt`:
 

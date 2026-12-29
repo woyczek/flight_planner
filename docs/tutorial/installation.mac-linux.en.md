@@ -81,7 +81,9 @@ If nothing is asked, go to step 5.
 
 ## Step 5. Wait, and leave the Terminal window open
 
-The lines go by. **Closing the Terminal window stops the suite.** You may minimise it.
+The lines go by. **Closing the Terminal window stops the suite.** You may minimise it. Another way to stop it, without
+touching this window: in the suite, open **Settings**, then **Administration**, then **Stop the suite**; click the
+**Stop the suite** button, then confirm.
 
 **You should see**, at the end, "Suite servie sur http://127.0.0.1:8000/" and "Laissez cette fenêtre ouverte pendant
 l’utilisation". The suite is running, and your browser opens by itself.

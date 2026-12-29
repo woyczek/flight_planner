@@ -118,7 +118,9 @@ navegador. Si Python acaba de instalarse, pasan muchas líneas durante un rato: 
 contraseña.
 
 **Cerrar esta ventana negra detiene la suite.** Puede hacer clic en otra ventana o minimizar esta (el botón «–» arriba a
-la derecha), pero no la cierre mientras use la suite.
+la derecha), pero no la cierre mientras use la suite. Otra forma de detenerla, sin tocar esta ventana: en la suite, abra
+**Ajustes**, luego **Administración**, luego **Detener la suite**; haga clic en el botón **Detener la suite** y
+confirme.
 
 **Debe ver**, al final de las líneas, «Suite servie sur http://127.0.0.1:8000/» y después «Laissez cette fenêtre ouverte
 pendant l'utilisation». La suite está en marcha. Estas dos líneas se escriben solo en francés: las dejamos tal cual.

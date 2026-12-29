@@ -84,7 +84,9 @@ Wird nichts gefragt, weiter mit Schritt 5.
 
 ## Schritt 5. Warten und das Terminal-Fenster offen lassen
 
-Die Zeilen laufen durch. **Wenn Sie das Terminal-Fenster schließen, hält die Suite an.** Sie können es minimieren.
+Die Zeilen laufen durch. **Wenn Sie das Terminal-Fenster schließen, hält die Suite an.** Sie können es minimieren. Eine
+andere Art, sie zu beenden, ohne dieses Fenster anzufassen: Öffnen Sie in der Suite **Einstellungen**, dann
+**Verwaltung**, dann **Suite beenden**; klicken Sie auf die Schaltfläche **Suite beenden** und bestätigen Sie.
 
 **Sie sollten** am Ende „Suite servie sur http://127.0.0.1:8000/“ und „Laissez cette fenêtre ouverte pendant
 l’utilisation“ sehen (diese beiden Zeilen schreibt der Starter nur auf Französisch). Die Suite läuft, und Ihr Browser öffnet
