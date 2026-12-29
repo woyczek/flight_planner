@@ -6,9 +6,10 @@
 //       band    : 'high' | 'low' | null, par `bandOfFlight`
 //       fl      : le niveau CHOISI du vol, en centaines de pieds, un entier (`level.ft` / 100, arrondi) ; absent sans niveau (jamais le plafond de la fiche)
 //       date    : AAAA-MM-JJ en UTC, le jour du vol (le départ réel, sinon l'heure prévue : `refTime`), sinon aujourd'hui (`now`, en ms, pour les cas) ; le RAD change de cycle
+//       type    : le code de type de l'aéronef du vol (`aircraft.type`, 2 à 4 caractères A-Z 0-9, en majuscules), TEL QUEL ; absent sans aéronef ou si le code n'a pas cette forme. Le cadre ne classe rien : « hélicoptère » se lit dans la base des types, chez AeroDB (`layersOf`)
 //       home    : le terrain habituel du réglage (Réglages › Identité), un code OACI en majuscules, tel quel ; `need({ home })` vaut SEUL, sans vol : la veille l'appelle dès qu'un terrain habituel est enregistré (le pays
 //                 EN ENTIER, les sources sans compte : la règle du 21 déc. 2026) ; il n'est jamais un terrain DU vol
-//   needKeyOf(f)       → le PRÉ-FILTRE de la veille (terrain habituel, départ, arrivée, dégagements, points de la route tels quels, règle, niveau, plafond, JOUR du vol quand il est dit) ; '' sans terrain habituel ni départ ni arrivée. Ni la position, ni l'heure du jour, ni le carburant, ni le jour de repli. La décision d'une demande est la RÉPONSE de `need`
+//   needKeyOf(f)       → le PRÉ-FILTRE de la veille (terrain habituel, départ, arrivée, dégagements, points de la route tels quels, règle, niveau, plafond, JOUR du vol quand il est dit, type de l'aéronef) ; '' sans terrain habituel ni départ ni arrivée. Ni la position, ni l'heure du jour, ni le carburant, ni le jour de repli. La décision d'une demande est la RÉPONSE de `need`
 //   failKeyOf(f)       → la clé d'un vol pour la mémoire des échecs (need_memory.js) : ce que le pilote a saisi, sans les points ni le niveau
 //   bandOfFlight(f, levelBand) → levelBand(niveau du vol, sinon plafond de la fiche) : 'high' | 'low' | null (« règle absente + bas » ne vaut que si on dit 'low' quand le plafond est sous la coupure)
 //   runNeed({ aerodb, flight, levelBand, said }) → décide (`need`) puis exécute (`take`) ; n'appelle rien sans `need` ET `take` ; ne lève jamais ; `said({ need, taken })` : ce qui s'est passé, pour la phrase de l'écran (need_say.js).
@@ -54,6 +55,12 @@ export function bandOfFlight(f, levelBand) {
 const CODE = /^[A-Z][A-Z0-9]{3}$/;
 const homeOf = v => CODE.test(text(v)) ? text(v) : '';
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+// le type de l'aéronef du vol : un code de type (2 à 4 caractères, A-Z 0-9), validé à la forme ; '' sans aéronef, ou si ce n'est pas un code
+const TYPE = /^[A-Z0-9]{2,4}$/;
+const typeOf = f => {
+  const t = plain(f) && plain(f.aircraft) ? text(f.aircraft.type) : '';
+  return TYPE.test(t) ? t : '';
+};
 // le jour de RÉFÉRENCE du vol (AAAA-MM-JJ, UTC) : le départ réel, sinon l'heure prévue (refTime de flight_time.js) ; '' sans l'un ni l'autre. C'est le jour que le pilote a DIT : la clé n'a que lui
 const dayOf = f => {
   const t = plain(f) ? refTime(f) : null,
@@ -75,7 +82,8 @@ export function needFlightOf(f, {
   const h = homeOf(home ?? f?.home),
     r = plain(f) && plain(f.route) ? f.route : null;
   if (!h && !r) return null;
-  const fl = flOf(f);
+  const fl = flOf(f),
+    type = typeOf(f);
   return {
     ...(h ? {
       home: h
@@ -91,6 +99,10 @@ export function needFlightOf(f, {
     // le niveau et le jour du vol, pour le RAD (la couche `fra-rad` : le cycle du RAD dépend du jour) ; le jour de repli (aujourd'hui, UTC) ne vaut que pour la demande, jamais pour la clé
     ...(fl ? {
       fl
+    } : {}),
+    // l'aéronef du vol, TEL QUEL : AeroDB en lit la catégorie (les hélistations d'un vol en hélicoptère) ; rien chez nous ne classe
+    ...(type ? {
+      type
     } : {}),
     date: dayOf(f) || new Date(Number.isFinite(now) ? now : Date.now()).toISOString().slice(0, 10),
     example: plain(f) && f.example === true
@@ -108,8 +120,8 @@ export function needKeyOf(f) {
   // la bande est dans la clé par le NIVEAU et le plafond, pas par la fonction : la clé ne dépend pas de ce qui est chargé
   const lv = Number(f.level?.ft) > 0 ? Number(f.level.ft) : '',
     ceil = Number(f.profile?.ceilingFt) > 0 ? Number(f.profile.ceilingFt) : '';
-  // le jour DIT du vol (l'heure prévue ou le départ réel) : le changer relit le besoin (le cycle du RAD change) ; sans jour dit, le jour de repli n'y est pas : le passage de minuit ne relance rien
-  return [n.home || '', n.dep, n.arr, n.altn.join(','), pts, n.rules || '', lv, ceil, dayOf(f)].join('|');
+  // l'aéronef : en changer relit le besoin (un vol en hélicoptère demande les hélistations) ; le jour DIT du vol (l'heure prévue ou le départ réel) : le changer relit le besoin (le cycle du RAD change) ; sans jour dit, le jour de repli n'y est pas : le passage de minuit ne relance rien
+  return [n.home || '', n.dep, n.arr, n.altn.join(','), pts, n.rules || '', lv, ceil, dayOf(f), n.type || ''].join('|');
 }
 
 /** La clé d'un VOL pour la mémoire des échecs : ce que le pilote a saisi (terrain habituel, départ, arrivée, dégagements, règle), ni les points recalculés, ni le niveau. */

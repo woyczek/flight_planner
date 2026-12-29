@@ -26080,6 +26080,44 @@ def k3071(c):
     c.check_errors()
 
 
+@case('K3376', 'The flight of `need` carries the TYPE of the aircraft of the flight (`type`, 2 to 4 signs A-Z 0-9, upper case, as the flight holds it): absent when the flight has no aircraft or a type of another shape; the memory key moves with it (changing aircraft asks `need` again) and the key of failures does not; the frame classifies nothing',
+      'K', designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="The ergonomist (30 Dec 2026): « un vol en hélicoptère demande les hélistations »; the frame only hands the type (`flight.aircraft.type`), AeroDB reads the category in `layersOf` (one classification, where the need is decided); the Relay: the field in `needFlightOf` AND in `needKeyOf`, an unknown or absent type asks nothing")
+def k3376(c):
+    c.open('settings')
+    r = c.js("""async () => {
+      const NF = await import('/frame/lib/need_flight.js'), W = await import('/frame/lib/need_watch.js'), out = {}, wait = ms => new Promise(r => setTimeout(r, ms));
+      const base = { route: { dep: 'LFRS', arr: 'LFML', rules: 'I' } }, vol = f => NF.needFlightOf(f, { now: Date.UTC(2026, 12, 29) });
+      const types = ['EC35', 'ec35', ' h60 ', 'A320', 'B7', 'C172', 'PA28'];
+      out.type = types.map(t => vol({ ...base, aircraft: { type: t } }).type);
+      out.none = [vol(base), vol({ ...base, aircraft: {} }), vol({ ...base, aircraft: { type: '' } }), vol({ ...base, aircraft: { type: 'A' } }), vol({ ...base, aircraft: { type: 'AIRBUS' } }), vol({ ...base, aircraft: { type: 'EC 35' } }),
+        vol({ ...base, aircraft: { type: 'É35' } }), vol({ ...base, aircraft: { type: 7 } }), vol({ ...base, aircraft: { type: ['EC35'] } }), vol({ ...base, aircraft: 'EC35' }), vol({ ...base, aircraft: null }), vol({ ...base, aircraft: [] })].map(v => 'type' in v);
+      const k = t => NF.needKeyOf({ ...base, aircraft: { type: t, sheetId: 'x', registration: 'F-ABCD' } });
+      out.key = [k('EC35') === k('ec35'), k('EC35') !== k('A320'), k('EC35') !== NF.needKeyOf(base), NF.needKeyOf({ ...base, aircraft: { registration: 'F-ABCD' } }) === NF.needKeyOf(base), NF.needKeyOf({ ...base, aircraft: { type: 'AIRBUS' } }) === NF.needKeyOf(base)];
+      out.failKey = NF.failKeyOf({ ...base, aircraft: { type: 'EC35' } }) === NF.failKeyOf({ ...base, aircraft: { type: 'A320' } });
+      // the watch: another aircraft asks once more, the same one nothing
+      const calls = [], w = W.createNeedWatch({ keyOf: NF.needKeyOf, run: async v => { calls.push(NF.needFlightOf(v, { now: Date.UTC(2026, 12, 29) }).type ?? null); } });
+      for (const t of ['A320', 'A320', 'EC35', 'EC35', 'A320']) { w.feed({ ...base, aircraft: { type: t } }); await wait(20); }
+      out.watch = calls.slice();
+      // what `need` receives
+      const log = [], aerodb = { reference: { need: async v => { log.push(v); return { ok: true, needs: [] }; }, take: async () => ({ started: [], skipped: [] }) } };
+      await NF.runNeed({ aerodb, flight: { ...base, aircraft: { type: 'EC35' } } });
+      await NF.runNeed({ aerodb, flight: { ...base } });
+      out.need = log.map(v => v.type ?? null);
+      return out }""")
+    c.eq(r['type'], ['EC35', 'EC35', 'H60', 'A320', 'B7', 'C172', 'PA28'], 'type: the code of the aircraft in upper case, trimmed, 2 to 4 signs', what='type')
+    c.eq(r['none'], [False] * 12, 'no aircraft, no type, a code of another shape (one sign, six, a space, an accent, a number, a list, a text for the aircraft): no `type` at all', what='no type')
+    c.eq(r['key'], [True] * 5, 'the key moves with the TYPE (not with its case, nor with the registration or the sheet), and a type that is no code is not in it', what='key')
+    c.eq(r['failKey'], True, 'the key of failures is still what the pilot typed in the route: another aircraft is not another failure', what='fail key')
+    c.eq(r['watch'], ['A320', 'EC35', 'A320'], 'the watch asks once per aircraft: a new type asks `need` again, the same one nothing', what='watch')
+    c.eq(r['need'], ['EC35', None], '`need` receives the type of the flight, and none for a flight without aircraft', what='need')
+    # the second part of the lot: what the launcher HOLDS (`manual` on the heliports or any layer, `not-personal`) is no failure: the watch says nothing (the words themselves are played by K3074)
+    say = (ROOT / 'frame/lib/need_say.js').read_text(encoding='utf-8')
+    m = re.search(r"if \(taken && \(([^\n]*)\)\) return dismissNote", say)
+    c.ok(bool(m) and all(f"has('{w}')" in m.group(1) for w in ('auto-running', 'auto-nothing', 'manual', 'not-personal')), m.group(1) if m else '', 'the watch says nothing for `manual` and `not-personal` (held by the launcher), as for `auto-nothing`: the same line, no sentence of its own')
+    c.check_errors()
+
+
 @case('K3357', 'The flight of `need` carries the LEVEL (`fl`, hundreds of feet, an integer, from `level.ft` only: never the ceiling of the sheet) and the DAY (`date`, YYYY-MM-DD in UTC: the real departure, else the planned time, else today); the key of the watch moves with the day the pilot SAID, never with the fallback day: a flight with no time does not call again at midnight',
       'K', designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
       rule="The ergonomist (beta 1, « RAD automatique »; AeroDB and Features agreed on ONE path: `need` returns a `fra-rad` line, `take` runs it): `need` gets neither the level nor the day of the flight, and the cycle of the RAD can change with the day (frame/lib/need_flight.js: `fl` from `level.ft` / 100, `date` from `refTime`, today as a fallback; the key has the day said, not the fallback). « on limite au maximum les impacts sur les serveurs upstream » (the user, 28 Dec 2026): midnight alone calls nothing.")
@@ -26215,7 +26253,8 @@ def k3074(c):
         await memory.fail('k', again); notes.length = 0; await say({ taken: { skipped: [{ zone: 'xa', layer: 'spaces', why: 'failed' }] } }); { const act = notes[0].action; answer = { started: ['xa'], waiting: [], skipped: [] }; takes.length = 0; const p = act.run(); o.syncTake = [takes.length, JSON.stringify(opts.at(-1))]; await p; }
         // the words of the launcher cut by AeroDB (29 Dec 2026: one cause each): « running » and « nothing to take » say nothing, « gave up » says « n'a pas démarré » WITH « Réessayer », « invalid » the sentence of the jobs without a button
         o.words = {};
-        for (const w of ['auto-running', 'auto-nothing', 'auto-gave-up', 'auto-invalid']) { await memory.fail('k', again); const r = await retry({ started: [], waiting: [], skipped: [{ zone: 'xa', layer: 'spaces', why: w }] }); o.words[w] = [r[1], notes[0]?.text, await ids()]; }
+        for (const w of ['auto-running', 'auto-nothing', 'auto-gave-up', 'auto-invalid', 'manual', 'not-personal']) { await memory.fail('k', again); const r = await retry({ started: [], waiting: [], skipped: [{ zone: 'xa', layer: 'spaces', why: w }] }); o.words[w] = [r[1], notes[0]?.text, await ids()]; }
+        for (const w of ['manual', 'not-personal']) { await memory.fail('k', again); const r = await retry({ started: [], waiting: [], skipped: [{ zone: 'xa', layer: 'heliports', why: w }] }); o.words['heli-' + w] = [r[1], notes[0]?.text, await ids()]; }
         // a job that STARTED and failed at the publisher: the sentence of the jobs (FrameJobsView.T.endFailed, read at its source), the name of the job, the same « Réessayer » when the needs are kept; ‘err’
         notes.length = 0; await memory.fail('k', [{ zone: 'xa', layer: 'spaces', job: true }]); await say.jobFailed({ zone: 'xa', name: 'Base · Mettre à jour' });
         o.job = [notes.map(n => [n.kind, n.key, !!n.action]), notes[0]?.text, window.FrameJobsView.T.endFailed[i].replace('{name}', 'Base · Mettre à jour')];
@@ -26256,6 +26295,7 @@ def k3074(c):
         c.eq(o['syncTake'], [1, '{"gesture":true}'], f"[{i}] the click calls `take(needs, {{ gesture: true }})` in the same task (no wait before it: the activation of the browser)", what=f'sync take {i}')
         W = o['words']; nn = lambda s: re.sub(r'[\u202f\u00a0]', ' ', s or '')
         c.eq([W['auto-running'][0], W['auto-nothing'][0]], [[], []], f"[{i}] `auto-running` (a job of the station runs: the line of the jobs says it) and `auto-nothing` (nothing to take: not a refusal): NOTHING is said", what=f'words silent {i}')
+        c.eq([W['manual'][0], W['not-personal'][0], W['heli-manual'][0], W['heli-not-personal'][0]], [[], [], [], []], f"[{i}] `manual` (a list taken by the pilot's gesture) and `not-personal` (the tick of personal use is not given), on the heliports and on the other layers: the launcher HOLDS them, they are not failures: NOTHING is said, never « n'a pas démarré »", what=f'words held {i}')
         c.eq([W['auto-gave-up'][0], W['auto-gave-up'][1] == o['expectNotStarted']], [[['warn', 'need-failed-xa', True]], True], f"[{i}] `auto-gave-up` (the launcher gave up by itself): « n'a pas démarré » WITH « Réessayer » (the gesture passes the guard)", what=f'word gave up {i}')
         c.eq([W['auto-invalid'][0], bool(W['auto-invalid'][1]) and nn(W['auto-invalid'][1]) != nn(o['expectNotStarted'])], [[['err', 'need-failed-xa', False]], True], f"[{i}] `auto-invalid` (request not admitted): the sentence of the failure of the jobs, no button", what=f'word invalid {i}')
         c.eq([o['rRefused'][1], o['refusedText'] == o['expectNotStarted']], [[['warn', 'need-failed-xa', False]], True], f"[{i}] refused by the guard of the launcher for the pilot's earlier failure (`auto-refused`): « n'a pas démarré », never the sentence of another job", what=f'retry refused {i}')

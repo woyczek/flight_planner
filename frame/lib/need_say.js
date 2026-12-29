@@ -5,7 +5,7 @@
 //   · un échec (`taken.skipped`, motif `failed`) : la phrase du terrain habituel quand la demande n'est pas partie, « La préparation des données de {pays} n'a pas démarré. » (HOME_TX.notStarted, lue à sa source : sans
 //     cause, sans texte du lanceur) en note d'alerte, avec « Réessayer » (HOME_TX.retry) : le geste du pilote REJOUE exactement les besoins qui ont échoué (need_memory.js les garde avec l'échec), rien de plus : un échec
 //     n'élargit jamais le périmètre ;
-//   · tout le reste (un poste occupé, un plafond, un refus d'office, pas de lanceur sur cet appareil, déjà demandé) : RIEN, et jamais un refus : aucun geste du pilote n'est refusé, le calcul de la route part
+//   · tout le reste (un poste occupé, une liste qui se prend au geste (`manual`) ou attend la case d'usage personnel (`not-personal`) : le lanceur les tient, ce n'est pas un échec ; un plafond, un refus d'office, pas de lanceur sur cet appareil, déjà demandé) : RIEN, et jamais un refus : aucun geste du pilote n'est refusé, le calcul de la route part
 //     avec ce qui est là, et l'écran dit déjà « pas encore sur ce poste » là où il le disait.
 // Le pays est nommé par `aerodb.zoneNames(zone)` (les quatre noms) ; une note par pays (la clé la remplace), jamais deux pour le même.
 // Aucun minuteur, aucune écriture de la page ; le texte est résolu par `t` au moment de la note, dans la langue de l'appareil.
@@ -118,7 +118,8 @@ export function needSay({
       retry: false
     });
     if (taken && has('auto-gave-up')) return say(H, zone, H.notStarted, 'warn', `need-failed-${zone}`, button);
-    if (taken && (has('auto-running') || has('auto-nothing'))) return dismissNote?.(`need-failed-${zone}`);
+    // `manual` (la liste ne se prend qu'au geste du pilote : hélistations, pages du SIA) et `not-personal` (la case « usage personnel » n'est pas cochée) : le lanceur les TIENT, ce ne sont pas des échecs (AeroDB 977e9834b0, `HELD`) ; la demande n'est jamais repartie d'office, l'écran de la base dit déjà ce qui attend. RIEN.
+    if (taken && (has('auto-running') || has('auto-nothing') || has('manual') || has('not-personal'))) return dismissNote?.(`need-failed-${zone}`);
     say(H, zone, H.notStarted, 'warn', `need-failed-${zone}`, taken ? null : button);
   }
   // un travail ACCEPTÉ (`started`) qui échoue ensuite chez l'éditeur (refus du site, 429, source en panne) : la fin est celle que la pastille des travaux a lue (frame/lib/need_kit.js l'écoute) ; la phrase est celle des travaux
