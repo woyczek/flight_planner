@@ -688,7 +688,8 @@
       t,
       L,
       lvl,
-      focus
+      focus,
+      only
     } = env;
     const {
       addPilotOut,
@@ -708,10 +709,10 @@
       stop: L ? P.launcher.stopHtml(env) : '',
       postWhy: L?.lan ? await P.launcher.notHereWords().catch(() => null) :
         null // un appareil appairé : la raison des lignes du poste seulement (admin_links.js, `poste`)
-    }) : '';
+    }, only) : '';
     // assistant « Application IVAO (connexion des pilotes) » : groupe Administration, avec un lanceur, au niveau Complet ou atteint
     // par son adresse (#settings?card=ivaoapp)
-    const ivaoApp = L && (lvl === 3 || focus === 'ivaoapp') ? P.launcher.ivaoAppHtml(env) : '';
+    const ivaoApp = L && !only && (lvl === 3 || focus === 'ivaoapp') ? P.launcher.ivaoAppHtml(env) : '';
     const all = [...cards, P.diagnostic.aboutHtml(env), adminHtml, ivaoApp],
       one = focus ? P.groups.pick(all, focus) : '';
     // carte demandée par l'adresse : elle seule, sous « ← Réglages » ; sinon la liste, rangée selon le niveau
@@ -722,7 +723,7 @@
       banner = gone ? `<p class="f-warn" data-token-expired role="alert"><b>${esc(t(TE.TX.shortExpired))}</b> ${esc(TE.ownText('expired', own.kind, t, { d: FrameDayText.long(gone.date, t), p: P.where.providerName(env) }))}</p>` : '';
     // arrivé par la pastille d'un travail : « ← Retour » du bloc d'état ramène à l'écran d'origine, « ← Réglages » n'est pas dessiné (deux retours l'un sous l'autre)
     reconcile(view, one ? `<h1>${esc(t(T.title))}</h1>${focus === 'status' && window.FrameJobsPill?.hasBack() ? '' : `<p><a class="f-btn" href="#settings" data-settings-back>${esc(t(T.backToList))}</a></p>`}${one}` :
-      `<h1>${esc(t(T.title))}</h1>${banner}<p class="f-muted">${esc(t(T.intro))}</p>${P.groups.arrange(all, t, lvl)}`);
+      `<h1>${esc(t(T.title))}</h1>${banner}<p class="f-muted">${esc(t(T.intro))}</p>${P.groups.arrange(all, t, lvl, lvl < 3 && !!L && !L.lan)}`);
     P.groups.wireGroups(view);
     if (help && !one)(view.querySelector('details.f-group[data-group="start"]') || view.querySelector('[data-card="status"]') || view
       .querySelector('h1 + p'))?.after(help); // « Comment s'en servir » : sous « Mise en route » (SOG-0320)
@@ -990,14 +991,16 @@
     const q = new URLSearchParams(location.hash.split('?')[1] || '');
     // une carte atteinte par son adresse (#settings?card=<nom>, #settings?offline=1 de l'assistant) : seule, quel que soit
     // le niveau ; le niveau ne filtre que la liste (SPEC § 1)
-    const focus = q.get('card') || (q.get('offline') ? 'offline' : '');
+    const focus = q.get('card') || (q.get('offline') ? 'offline' : ''),
+      // `&only=upkeep` avec la carte Administration : la même carte réduite à la mise à jour et à l'arrêt de la suite, atteinte des niveaux 1 et 2 par la ligne « Administration » ; une autre valeur : la carte entière
+      only = focus === 'admin' && q.get('only') === 'upkeep' ? 'upkeep' : '';
     // carte Administration (niveau Complet, ou atteinte par son adresse) : le filet de la limite de la zone du vol, option
     // enregistrée avec les seuils
     // (une seule lecture du fichier des profils : le filet et le zoom des seuils de piste)
     const {
       edge: edgeShow,
       runwayZoom
-    } = focus === 'admin' ? await P.admin.readProfiles(c) : P.admin
+    } = focus === 'admin' && !only ? await P.admin.readProfiles(c) : P.admin
       .PROFILE_DEFAULTS; // la lecture (réseau, attendue) ne sert qu'à la page Administration : la liste n'en montre que la ligne (SOG-0133)
     const route = await routeJoin(view, c, {
       t,
@@ -1047,6 +1050,7 @@
       diagJson: '{}',
       // lus par cards.js et actions.js (la page entière les voit dans le même env)
       focus,
+      only,
       inErr,
       join,
       access,

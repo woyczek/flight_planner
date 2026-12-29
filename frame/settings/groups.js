@@ -64,15 +64,23 @@
   const groupOf = key => String(key).startsWith('group:') ? String(key).slice(6) : '';
   /** Nom de la carte d'un morceau de HTML (data-card), '' sans. */
   const keyOf = h => (h.match(/data-card="([\w-]+)"/) || [])[1] || '';
+  /** La ligne « Administration » d'un poste aux niveaux Découverte et Courant : elle ouvre la même carte réduite à ses lignes d'entretien (`only=upkeep`, admin_links.js) ; sous son nom, les titres de ces lignes (les mots
+   *  existants, pas de phrase neuve). '' si les lignes n'existent pas. */
+  function upkeepRowHtml(t) {
+    const rows = (window.SogAdminLinks || []).filter(x => x.upkeep);
+    return rows.length ? `<a class="f-group f-grow" data-group="admin" data-upkeep href="#settings?card=admin&amp;only=upkeep"><span>${esc(t(T.groups.admin))}<span class="f-gsub f-muted">${esc(rows.map(x => t(x.title)).join(', '))}</span></span></a>` : '';
+  }
   /** Les cartes à plat au niveau Découverte (lvl 1), sinon rangées sous les titres des groupes, repliés sauf ceux ouverts
    *  à la main ; en tête, hors groupes, ce qui n'est d'aucun groupe ; la pastille d'attention et l'ouverture qu'elle
    *  entraîne sont posées après le dessin (markAttention). */
-  function arrange(list, t, lvl) {
+  function arrange(list, t, lvl, upkeep = false) {
     const grouped = new Set([...GROUPS.flatMap(g => g[1]), ...START, ...FLAT, 'admin', 'ivaoapp', 'about']),
       top = list.filter(h => h && !grouped.has(keyOf(h))),
       by = k => list.filter(h => h && keyOf(h) === k);
+    // la ligne « Administration » des niveaux 1 et 2 sur un poste (`upkeep`) : elle ouvre la page réduite à la mise à jour et à l'arrêt de la suite, sous les deux titres existants
+    const upkeepRow = upkeep ? upkeepRowHtml(t) : '';
     // Découverte : à plat, dans l'ordre du chemin
-    if (lvl === 1) return top.join('') + ORDER1.flatMap(by).join('');
+    if (lvl === 1) return top.join('') + ORDER1.flatMap(k => k === 'admin' ? [upkeepRow] : by(k)).join('');
     const fold = (g, keys) => {
       const inG = keys.flatMap(by);
       return inG.length ? FD().fold({
@@ -87,7 +95,7 @@
       }) : '';
     };
     // Administration : trop grosse pour un pli, une LIGNE qui ouvre sa page (`#settings?card=admin`) avec son retour
-    const adminRow = by('admin').length ? `<a class="f-group f-grow" data-group="admin" href="#settings?card=admin"><span>${esc(t(T.groups.admin))}</span><span class="f-ghint f-muted">${esc(t(T.groupHint.admin))}</span></a>` : '';
+    const adminRow = by('admin').length ? `<a class="f-group f-grow" data-group="admin" href="#settings?card=admin"><span>${esc(t(T.groups.admin))}</span><span class="f-ghint f-muted">${esc(t(T.groupHint.admin))}</span></a>` : upkeepRow;
     return top.join('') + FLAT.flatMap(by).join('') + GROUPS.map(([g, keys]) => fold(g, keys)).join('') + adminRow + fold('start',
       START) + by('about').join('');
   }

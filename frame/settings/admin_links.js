@@ -115,6 +115,7 @@
     panel: 'update',
     where: 'launcher',
     poste: true,
+    upkeep: true,
     primary: true,
     title: ['Mise à jour de la suite', 'Update the suite', 'Suite aktualisieren', 'Actualizar la suite'],
     text: [
@@ -129,6 +130,7 @@
     panel: 'stop',
     where: 'launcher',
     poste: true,
+    upkeep: true,
     title: ['Arrêter la suite', 'Stop the suite', 'Suite beenden', 'Detener la suite'],
     text: [
       'Arrête le lanceur de ce poste\u202f; les pages ouvertes ne répondent plus tant qu’il n’est pas relancé. Un travail en cours est annoncé avant l’arrêt.',

@@ -233,8 +233,9 @@
    *  (sinon un bouton grisé), pages V2 et volets du lanceur montrés seulement avec un lanceur. panels : { edge (le filet
    *  est affiché), addPilot (HTML du volet, vide sans accès à transmettre), remote (dépôt distant de data/, vide si data/ n'est pas
    *  un dépôt git), keys (clés d'API de la compagnie) } ; une ligne dont le volet est vide n'est pas montrée. */
-  function adminCard(t, L, panels) {
-    const links = window.SogAdminLinks || [];
+  function adminCard(t, L, panels, only = '') {
+    // `only: 'upkeep'` : la même carte, filtrée sur ses lignes d'entretien du poste (mise à jour, arrêt : `upkeep` dans admin_links.js), sans phrase d'en-tête ; une autre valeur : la carte entière
+    const links = (window.SogAdminLinks || []).filter(x => only !== 'upkeep' || x.upkeep);
     if (!links.length) return '';
     /** Panneau replié d'une ligne d'administration (edge : bord de publication, cfg : configuration). */
     const panel = x => `<div class="f-adminpanel" data-adminpanel="${esc(x.panel)}" hidden>${x.panel === 'edge' ? `<label class="f-check"><input type="checkbox" data-edge ${panels.edge ? 'checked' : ''}>${esc(t(T.edgeShow))}</label>
@@ -270,7 +271,7 @@
     };
     const shown = links.filter(x => (!['v2', 'launcher'].includes(x.where) || L) && (!x.panel || x.panel === 'edge' || x.panel ===
       'runway' || panels[x.panel] || isOff(x)));
-    return `<div class="f-card" data-card="admin"><h2>${esc(t(T.admin))}</h2><p class="f-muted">${esc(t(T.adminHint))}</p>
+    return `<div class="f-card" data-card="admin"><h2>${esc(t(T.admin))}</h2>${only === 'upkeep' ? '' : `<p class="f-muted">${esc(t(T.adminHint))}</p>`}
       <ul class="f-admin">${shown.map(row).join('')}</ul></div>`;
   }
 
