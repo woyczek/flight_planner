@@ -8185,7 +8185,7 @@ def _l97_build(state='done', zone='gb', jid='b1'):
 
 
 _L97_MODAL = "(() => { window.__modal = false; new MutationObserver(() => { if (document.querySelector('.f-modal')) window.__modal = true }).observe(document.body, { childList: true, subtree: true }) })()"
-_L97_BARE = """(() => [...document.querySelectorAll('[data-sheet=gb] button:disabled')].filter(b => { let e = b.closest('div'); if (e && e.matches('[data-sheet]')) e = b.closest('p'); return !(e && e.querySelector('[data-grey]')) }).map(b => b.textContent.trim()))()"""
+_L97_BARE = """(() => [...document.querySelectorAll('[data-sheet=gb] button:disabled')].filter(b => { let e = b.closest('div'); if (e && e.matches('[data-sheet]')) e = b.closest('p'); return !(e && (e.querySelector('[data-grey]') || [...e.querySelectorAll('[data-ways-why]')].some(w => w.textContent.trim()))) }).map(b => b.textContent.trim()))()"""
 
 
 def _l97_run(c, st, world, views, after_build_state='up-to-date', n_status=None):
