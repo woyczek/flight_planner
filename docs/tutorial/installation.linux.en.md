@@ -119,7 +119,20 @@ your personal folder, not in the package.
 To check, start the suite, open **Settings**, then the group **About**. **You should see** a line that says
 **Version**, followed by the number of the new version and its date.
 
-*Not tried yet: the test machine installs and removes a package, it does not replace one with a newer one.*
+**A package cannot itself refuse an older file.** If you give by mistake a package older than the installed suite, your
+system announces it as a step back and asks whether it goes on. Answer no: type **n**, then press **Enter**.
+
+- `apt` writes “The following packages will be DOWNGRADED”, then asks “Do you want to continue? [Y/n]”.
+- `dnf` writes “Downgrading”, then asks “Is this ok [y/N]:”.
+
+The capital letter is the answer the system takes if you only press Enter: for `apt`, that would be yes. So do type
+**n**.
+
+**Do not add the `-y` option to the line.** With it, `dnf` goes back to the older version without asking anything.
+
+*Tried by a test machine, with nobody in front of the screen, on Ubuntu 24.04 and Fedora 44 only: the following package
+replaced the previous one, and what is yours stayed unchanged. Neither `dpkg -i`, nor `rpm -U`, nor a software centre
+has been tried.*
 
 ## Remove the suite
 

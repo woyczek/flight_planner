@@ -83,7 +83,11 @@ nav.toc ul{margin:4px 0;padding-left:18px}
 <h2 id="aktualisieren">Aktualisieren</h2>
 <p>Wenn ein neueres Paket angeboten wird: Beenden Sie die Suite (Schritt 4), nehmen Sie die neue Datei, dann wiederholen Sie die Schritte 2 und 3, mit derselben Zeile. Ihr System ersetzt die alte Version durch die neue. Was Ihnen gehört, wird nicht berührt: Es liegt in Ihrem persönlichen Ordner, nicht im Paket.</p>
 <p>Zur Prüfung starten Sie die Suite, öffnen <strong>Einstellungen</strong>, dann die Gruppe <strong>Über</strong>. <strong>Sie sollten</strong> eine Zeile sehen, die <strong>Version</strong> sagt, gefolgt von der Nummer der neuen Version und ihrem Datum.</p>
-<p><em>Noch nicht ausprobiert: Die Testmaschine installiert und entfernt ein Paket, sie ersetzt keins durch ein neueres.</em></p>
+<p><strong>Ein Paket kann eine ältere Datei nicht selbst ablehnen.</strong> Geben Sie versehentlich ein älteres Paket als die installierte Suite an, kündigt Ihr System es als Rückschritt an und fragt, ob es fortfährt. Antworten Sie nein: Tippen Sie <strong>n</strong>, dann drücken Sie die <strong>Eingabetaste</strong>.</p>
+<ul><li><code>apt</code> schreibt „The following packages will be DOWNGRADED“ und fragt dann „Do you want to continue? [Y/n]“.</li><li><code>dnf</code> schreibt „Downgrading“ und fragt dann „Is this ok [y/N]:“.</li></ul>
+<p>Der Großbuchstabe ist die Antwort, die das System nimmt, wenn Sie nur die Eingabetaste drücken: Bei <code>apt</code> wäre das Ja. Tippen Sie also wirklich <strong>n</strong>.</p>
+<p><strong>Fügen Sie der Zeile nicht die Option <code>-y</code> hinzu.</strong> Mit ihr kehrt <code>dnf</code> zur älteren Version zurück, ohne etwas zu fragen.</p>
+<p><em>Von einer Testmaschine ausprobiert, ohne dass jemand vor dem Bildschirm saß, nur auf Ubuntu 24.04 und Fedora 44: Das folgende Paket hat das vorherige ersetzt, und was Ihnen gehört, blieb unverändert. Weder <code>dpkg -i</code> noch <code>rpm -U</code> noch ein Software-Center wurden ausprobiert.</em></p>
 <h2 id="die-suite-entfernen">Die Suite entfernen</h2>
 <p>Beenden Sie die Suite (Schritt 4), öffnen Sie ein Terminal, tippen Sie die Zeile Ihres Systems, dann drücken Sie die <strong>Eingabetaste</strong>.</p>
 <p>Mit <code>apt</code>:</p>

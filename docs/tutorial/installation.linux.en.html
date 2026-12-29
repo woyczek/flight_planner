@@ -83,7 +83,11 @@ nav.toc ul{margin:4px 0;padding-left:18px}
 <h2 id="update">Update</h2>
 <p>When a newer package is offered: stop the suite (step 4), take the new file, then do steps 2 and 3 again, with the same line. Your system replaces the old version with the new one. What is yours is not touched: it is in your personal folder, not in the package.</p>
 <p>To check, start the suite, open <strong>Settings</strong>, then the group <strong>About</strong>. <strong>You should see</strong> a line that says <strong>Version</strong>, followed by the number of the new version and its date.</p>
-<p><em>Not tried yet: the test machine installs and removes a package, it does not replace one with a newer one.</em></p>
+<p><strong>A package cannot itself refuse an older file.</strong> If you give by mistake a package older than the installed suite, your system announces it as a step back and asks whether it goes on. Answer no: type <strong>n</strong>, then press <strong>Enter</strong>.</p>
+<ul><li><code>apt</code> writes “The following packages will be DOWNGRADED”, then asks “Do you want to continue? [Y/n]”.</li><li><code>dnf</code> writes “Downgrading”, then asks “Is this ok [y/N]:”.</li></ul>
+<p>The capital letter is the answer the system takes if you only press Enter: for <code>apt</code>, that would be yes. So do type <strong>n</strong>.</p>
+<p><strong>Do not add the <code>-y</code> option to the line.</strong> With it, <code>dnf</code> goes back to the older version without asking anything.</p>
+<p><em>Tried by a test machine, with nobody in front of the screen, on Ubuntu 24.04 and Fedora 44 only: the following package replaced the previous one, and what is yours stayed unchanged. Neither <code>dpkg -i</code>, nor <code>rpm -U</code>, nor a software centre has been tried.</em></p>
 <h2 id="remove-the-suite">Remove the suite</h2>
 <p>Stop the suite (step 4), open a terminal, type the line for your system, then press <strong>Enter</strong>.</p>
 <p>With <code>apt</code>:</p>

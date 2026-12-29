@@ -83,7 +83,11 @@ nav.toc ul{margin:4px 0;padding-left:18px}
 <h2 id="mettre-à-jour">Mettre à jour</h2>
 <p>Quand un paquet plus récent sera proposé : arrêtez la suite (étape 4), prenez le nouveau fichier, puis refaites les étapes 2 et 3, avec la même ligne. Votre système remplace l’ancienne version par la nouvelle. Ce qui est à vous n’est pas touché : il est dans votre dossier personnel, pas dans le paquet.</p>
 <p>Pour vérifier, démarrez la suite, ouvrez <strong>Réglages</strong>, puis le groupe <strong>À propos</strong>. <strong>Vous devez voir</strong> une ligne qui dit <strong>Version</strong>, suivie du numéro de la nouvelle version et de sa date.</p>
-<p><em>Pas encore essayé : la machine d’essai installe et retire un paquet, elle n’en remplace pas un par un plus récent.</em></p>
+<p><strong>Un paquet ne peut pas refuser lui-même un fichier plus ancien.</strong> Si vous donnez par erreur un paquet plus ancien que la suite installée, votre système l’annonce comme un retour en arrière et demande s’il continue. Répondez non : tapez <strong>n</strong>, puis appuyez sur <strong>Entrée</strong>.</p>
+<ul><li><code>apt</code> écrit « The following packages will be DOWNGRADED », puis demande « Do you want to continue? [Y/n] ».</li><li><code>dnf</code> écrit « Downgrading », puis demande « Is this ok [y/N]: ».</li></ul>
+<p>La lettre en majuscule est la réponse que prend le système si vous appuyez seulement sur Entrée : pour <code>apt</code>, ce serait oui. Tapez donc bien <strong>n</strong>.</p>
+<p><strong>N’ajoutez pas l’option <code>-y</code> à la ligne.</strong> Avec elle, <code>dnf</code> revient à l’ancienne version sans rien demander.</p>
+<p><em>Essayé par une machine d’essai, sans personne devant l’écran, sur Ubuntu 24.04 et Fedora 44 seulement : le paquet suivant a remplacé le précédent, et ce qui est à vous est resté inchangé. Ni <code>dpkg -i</code>, ni <code>rpm -U</code>, ni un centre logiciel n’ont été essayés.</em></p>
 <h2 id="retirer-la-suite">Retirer la suite</h2>
 <p>Arrêtez la suite (étape 4), ouvrez un terminal, tapez la ligne de votre système, puis appuyez sur <strong>Entrée</strong>.</p>
 <p>Avec <code>apt</code> :</p>

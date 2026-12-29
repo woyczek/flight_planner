@@ -83,7 +83,11 @@ nav.toc ul{margin:4px 0;padding-left:18px}
 <h2 id="actualizar">Actualizar</h2>
 <p>Cuando se ofrezca un paquete más reciente: detenga la suite (paso 4), tome el archivo nuevo y repita los pasos 2 y 3, con la misma línea. Su sistema reemplaza la versión antigua por la nueva. Lo que es suyo no se toca: está en su carpeta personal, no en el paquete.</p>
 <p>Para comprobarlo, inicie la suite, abra <strong>Ajustes</strong> y luego el grupo <strong>Acerca de</strong>. <strong>Debe ver</strong> una línea que dice <strong>Versión</strong>, seguida del número de la versión nueva y de su fecha.</p>
-<p><em>Aún no probado: la máquina de pruebas instala y retira un paquete, no reemplaza uno por otro más reciente.</em></p>
+<p><strong>Un paquete no puede rechazar por sí mismo un archivo más antiguo.</strong> Si por error da un paquete más antiguo que la suite instalada, su sistema lo anuncia como una vuelta atrás y pregunta si continúa. Responda que no: escriba <strong>n</strong> y pulse <strong>Intro</strong>.</p>
+<ul><li><code>apt</code> escribe «The following packages will be DOWNGRADED» y luego pregunta «Do you want to continue? [Y/n]».</li><li><code>dnf</code> escribe «Downgrading» y luego pregunta «Is this ok [y/N]:».</li></ul>
+<p>La letra en mayúscula es la respuesta que toma el sistema si usted solo pulsa Intro: para <code>apt</code>, sería sí. Escriba, pues, <strong>n</strong>.</p>
+<p><strong>No añada la opción <code>-y</code> a la línea.</strong> Con ella, <code>dnf</code> vuelve a la versión antigua sin preguntar nada.</p>
+<p><em>Probado por una máquina de pruebas, sin nadie delante de la pantalla, solo en Ubuntu 24.04 y Fedora 44: el paquete siguiente reemplazó al anterior, y lo que es suyo quedó sin cambios. No se han probado ni <code>dpkg -i</code>, ni <code>rpm -U</code>, ni un centro de software.</em></p>
 <h2 id="retirar-la-suite">Retirar la suite</h2>
 <p>Detenga la suite (paso 4), abra un terminal, escriba la línea de su sistema y pulse <strong>Intro</strong>.</p>
 <p>Con <code>apt</code>:</p>

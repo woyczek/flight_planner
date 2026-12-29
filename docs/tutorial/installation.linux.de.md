@@ -121,7 +121,22 @@ gehört, wird nicht berührt: Es liegt in Ihrem persönlichen Ordner, nicht im P
 Zur Prüfung starten Sie die Suite, öffnen **Einstellungen**, dann die Gruppe **Über**. **Sie sollten** eine Zeile sehen,
 die **Version** sagt, gefolgt von der Nummer der neuen Version und ihrem Datum.
 
-*Noch nicht ausprobiert: Die Testmaschine installiert und entfernt ein Paket, sie ersetzt keins durch ein neueres.*
+**Ein Paket kann eine ältere Datei nicht selbst ablehnen.** Geben Sie versehentlich ein älteres Paket als die
+installierte Suite an, kündigt Ihr System es als Rückschritt an und fragt, ob es fortfährt. Antworten Sie nein: Tippen
+Sie **n**, dann drücken Sie die **Eingabetaste**.
+
+- `apt` schreibt „The following packages will be DOWNGRADED“ und fragt dann „Do you want to continue? [Y/n]“.
+- `dnf` schreibt „Downgrading“ und fragt dann „Is this ok [y/N]:“.
+
+Der Großbuchstabe ist die Antwort, die das System nimmt, wenn Sie nur die Eingabetaste drücken: Bei `apt` wäre das Ja.
+Tippen Sie also wirklich **n**.
+
+**Fügen Sie der Zeile nicht die Option `-y` hinzu.** Mit ihr kehrt `dnf` zur älteren Version zurück, ohne etwas zu
+fragen.
+
+*Von einer Testmaschine ausprobiert, ohne dass jemand vor dem Bildschirm saß, nur auf Ubuntu 24.04 und Fedora 44: Das
+folgende Paket hat das vorherige ersetzt, und was Ihnen gehört, blieb unverändert. Weder `dpkg -i` noch `rpm -U` noch
+ein Software-Center wurden ausprobiert.*
 
 ## Die Suite entfernen
 

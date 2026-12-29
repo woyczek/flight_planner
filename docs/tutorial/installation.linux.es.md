@@ -123,7 +123,21 @@ está en su carpeta personal, no en el paquete.
 Para comprobarlo, inicie la suite, abra **Ajustes** y luego el grupo **Acerca de**. **Debe ver** una línea que dice
 **Versión**, seguida del número de la versión nueva y de su fecha.
 
-*Aún no probado: la máquina de pruebas instala y retira un paquete, no reemplaza uno por otro más reciente.*
+**Un paquete no puede rechazar por sí mismo un archivo más antiguo.** Si por error da un paquete más antiguo que la
+suite instalada, su sistema lo anuncia como una vuelta atrás y pregunta si continúa. Responda que no: escriba **n** y
+pulse **Intro**.
+
+- `apt` escribe «The following packages will be DOWNGRADED» y luego pregunta «Do you want to continue? [Y/n]».
+- `dnf` escribe «Downgrading» y luego pregunta «Is this ok [y/N]:».
+
+La letra en mayúscula es la respuesta que toma el sistema si usted solo pulsa Intro: para `apt`, sería sí. Escriba,
+pues, **n**.
+
+**No añada la opción `-y` a la línea.** Con ella, `dnf` vuelve a la versión antigua sin preguntar nada.
+
+*Probado por una máquina de pruebas, sin nadie delante de la pantalla, solo en Ubuntu 24.04 y Fedora 44: el paquete
+siguiente reemplazó al anterior, y lo que es suyo quedó sin cambios. No se han probado ni `dpkg -i`, ni `rpm -U`, ni un
+centro de software.*
 
 ## Retirar la suite
 

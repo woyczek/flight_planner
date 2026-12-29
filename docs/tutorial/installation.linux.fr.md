@@ -123,7 +123,21 @@ vous n’est pas touché : il est dans votre dossier personnel, pas dans le paqu
 Pour vérifier, démarrez la suite, ouvrez **Réglages**, puis le groupe **À propos**. **Vous devez voir** une ligne qui dit
 **Version**, suivie du numéro de la nouvelle version et de sa date.
 
-*Pas encore essayé : la machine d’essai installe et retire un paquet, elle n’en remplace pas un par un plus récent.*
+**Un paquet ne peut pas refuser lui-même un fichier plus ancien.** Si vous donnez par erreur un paquet plus ancien que la
+suite installée, votre système l’annonce comme un retour en arrière et demande s’il continue. Répondez non : tapez
+**n**, puis appuyez sur **Entrée**.
+
+- `apt` écrit « The following packages will be DOWNGRADED », puis demande « Do you want to continue? [Y/n] ».
+- `dnf` écrit « Downgrading », puis demande « Is this ok [y/N]: ».
+
+La lettre en majuscule est la réponse que prend le système si vous appuyez seulement sur Entrée : pour `apt`, ce serait
+oui. Tapez donc bien **n**.
+
+**N’ajoutez pas l’option `-y` à la ligne.** Avec elle, `dnf` revient à l’ancienne version sans rien demander.
+
+*Essayé par une machine d’essai, sans personne devant l’écran, sur Ubuntu 24.04 et Fedora 44 seulement : le paquet
+suivant a remplacé le précédent, et ce qui est à vous est resté inchangé. Ni `dpkg -i`, ni `rpm -U`, ni un centre
+logiciel n’ont été essayés.*
 
 ## Retirer la suite
 
