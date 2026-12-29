@@ -521,14 +521,17 @@ html .f-head button.f-stale:focus-visible {
   display: none
 }
 @media (max-width: 760px) {
-  /* le nom de l'application cède la place au bouton retour ; le titre du module (html.f-titled), lui, reste */
-  html:not(.f-titled) .f-head.f-has-back .f-app {
-    display: none
-  }
-  /* … et le retour reprend sa marge : « ? » et ⚙ restent à droite au lieu de suivre le retour à gauche (31 oct. 2026 : « la
-     ligne des icônes bouge à chaque sélection », A66) */
-  html:not(.f-titled) .f-head.f-has-back .f-back {
-    margin-right: auto
+  /* le nom de l'application RESTE à côté du bouton retour d'une vue fixe (la Carte : pas de titre de module) : sans lui l'en-tête n'avait que la flèche, ni « Carte » ni « Pilote » (l'ergonome, 23 déc. 2026) ; le retour et le nom suivent la règle commune (le nom pousse les icônes à droite) */
+  /* le titre du module (html.f-titled) se dit EN ENTIER, avec ou sans la flèche de retour : sur deux lignes au plus au lieu d'une ligne coupée par « … » (l'ergonome, 23 déc. 2026 : « Carburant et ni… » à 390) ; l'en-tête garde sa hauteur */
+  html.f-titled .f-head .f-name {
+    white-space: normal;
+    overflow-wrap: break-word;
+    text-overflow: clip;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    line-height: 1.15
   }
 }
 /* vue double (grand écran) : le module courant à gauche, le volet à droite, collé sous l'en-tête */

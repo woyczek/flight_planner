@@ -28474,3 +28474,35 @@ def k3378(c):
     c.until(f"{held}.children.length > 0", timeout=20000, what='the line of the files kept is back after the removal, without a pass')
     c.ok(c.js(f"{stopped}.hidden"), '', 'the status line of the frame is gone after the removal')
     c.check_errors()
+
+@case('K3381', 'On a phone the title of the module is said IN FULL next to the back arrow, in the four languages (two lines at most, never « Carburant et ni… »), and the header keeps its height', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True, phone=True, tags=('frame', 'header'),
+      rule="The ergonomist (relay), 23 Dec 2026: with the back arrow the title was cut at 390 (« Carburant et ni… »); it must fit whole in the four languages.")
+def k3381(c):
+    c.open('flightlog', wait=False)
+    c.until("!!window.SogFrame", timeout=20000, what='the frame')
+    c.wait(1500)
+    c.page.evaluate("location.hash = '#fuel'")
+    c.until("document.querySelector('.f-head')?.classList.contains('f-has-back') && document.documentElement.classList.contains('f-titled')", timeout=15000, what='the title and the back arrow')
+    c.wait(500)
+    c.shot(f'K3381_{c.width}_{c.lang}_titre.png')
+    head0 = c.js("() => document.querySelector('.f-head').clientHeight")
+    titles = [['Aéronefs', 'Aircraft', 'Luftfahrzeuge', 'Aeronaves'], ['Données', 'Data', 'Daten', 'Datos'], ['Mes vols', 'My flights', 'Meine Flüge', 'Mis vuelos'], ['Carburant et niveau', 'Fuel and level', 'Kraftstoff und Flugfläche', 'Combustible y nivel'],
+              ['Missions', 'Missions', 'Missionen', 'Misiones'], ['Compte rendu', 'Mission report', 'Einsatzbericht', 'Informe de misión']]
+    i = ['fr', 'en', 'de', 'es'].index(c.lang)
+    got = c.js("""(rows) => { const n = document.querySelector('#fName'), h = document.querySelector('.f-head'), keep = n.textContent,
+      whole = () => { n.style.webkitLineClamp = 'none'; n.style.lineClamp = 'none'; const lh = parseFloat(getComputedStyle(n).lineHeight) || 1, lines = Math.round(n.scrollHeight / lh), w = n.scrollWidth <= n.clientWidth + 1; n.style.webkitLineClamp = ''; n.style.lineClamp = ''; return [lines <= 2, w] },
+      out = { real: whole(), rows: [], head: h.clientHeight };
+      for (const t of rows) { n.textContent = t; out.rows.push([t, ...whole()]) }
+      n.textContent = keep; return out }""", [t[i] for t in titles])
+    c.eq(got['real'], [True, True], 'the title of the module (with the back arrow) is whole: nothing is cut', what='real title')
+    c.eq([r for r in got['rows'] if not (r[1] and r[2])], [], 'every title of the modules, in this language, is whole next to the arrow', what='all titles')
+    c.eq([got['head'], head0], [head0, head0], 'the header keeps its height', what='head height')
+    # a FIXED view (the Map) has no title of module: with the back arrow the header still names the application (it had the arrow alone, « Carte » nor « Pilote »)
+    c.page.evaluate("location.hash = '#maps'")
+    c.until("document.querySelector('.f-head')?.classList.contains('f-has-back') && !document.documentElement.classList.contains('f-titled') && !!document.querySelector('[data-module=maps], #fView *')", timeout=15000, what='the Map with the back arrow')
+    c.wait(500)
+    c.shot(f'K3381_{c.width}_{c.lang}_carte.png')
+    named = c.js("() => { const a = document.querySelector('#fApp'), n = document.querySelector('#fName'); return { shown: a.getClientRects().length > 0 && getComputedStyle(a).display !== 'none', text: n.textContent.trim(), width: Math.round(n.getBoundingClientRect().width) } }")
+    c.ok(named['shown'] and bool(named['text']) and named['width'] > 20, str(named), 'a fixed view with the back arrow: the header carries a name (not the arrow alone)')
+    c.check_errors()

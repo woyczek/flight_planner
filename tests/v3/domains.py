@@ -463,7 +463,7 @@ RULES = [
     ('frame/settings/actions.js', ['K2339', 'A472'], 'the import says what the file carried and was not taken'),
     ('frame/sw.js', ['K2336', 'K2742', 'K3253'], 'the precache keeps only addresses of its own origin and scope; every script of index.html is in the SHELL'),
     ('frame/lib/launcher.js', ['K2337'], 'a coded refusal never carries the launcher text to the screens; an uncoded one is bounded'),
-    ('frame/frame.css', FRAME_ALL + ['K2071', 'K2321', 'K2742', 'K2743'], 'the frame reaches every screen; K2321: the invisible touch zone of a text link (f-tap); K2071: the help on a phone (no « # » after the titles, the back link on one line)'),
+    ('frame/frame.css', FRAME_ALL + ['K2071', 'K2321', 'K2742', 'K2743', 'K3381'], 'the frame reaches every screen; K2321: the invisible touch zone of a text link (f-tap); K2071: the help on a phone (no « # » after the titles, the back link on one line)'),
     ('frame/index.html', FRAME_ALL + ['K2742', 'K3254', 'K3255', 'K3256'], 'the frame reaches every screen; K2742: the list of the designs'),
     ('frame/lib/ivao_mark.js', ['K2338', 'K2781', 'K2782', 'K2314', 'I'], 'the mark of the IVAO request, in the tab'),
     ('frame/frame.css', ['K2332'], 'a job that runs on a phone is only its line of progress, 4 px under the header, no text, no touch: no move of the view, no button covered (§ 3.14)'),
