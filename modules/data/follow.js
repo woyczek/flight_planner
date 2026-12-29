@@ -570,16 +570,22 @@ export async function launch(set, verb, args, ids, dry = false, plain = null) {
   };
   beginRun(ids, ctrl, set, verb, dry, plain);
   renderBuild();
-  return serial(() => S.ctx.launcher.job(
-    ROUTE, { // à la file de l'écran : les lectures du lanceur (état, liste du cycle) ne partent pas en même temps (il ne tient qu'un travail à la fois)
-      set,
-      verb,
-      args,
-      why: M.jobWhy(verb) // SOG-0916 b (c) : la liste des travaux du lanceur dit pourquoi
-    }, {
-      onProgress: v => onView(me, v, ctrl),
-      signal: ctrl.signal
-    }));
+  return M.postRetrying(a => {
+    S.launched = { // la demande renvoyée sans `gesture` (un lanceur à l'ancien code) est celle que l'écran garde
+      ...S.launched,
+      args: a
+    };
+    return serial(() => S.ctx.launcher.job(
+      ROUTE, { // à la file de l'écran : les lectures du lanceur (état, liste du cycle) ne partent pas en même temps (il ne tient qu'un travail à la fois)
+        set,
+        verb,
+        args: a,
+        why: M.jobWhy(verb) // SOG-0916 b (c) : la liste des travaux du lanceur dit pourquoi
+      }, {
+        onProgress: v => onView(me, v, ctrl),
+        signal: ctrl.signal
+      }));
+  }, args);
 }
 /** Un geste sur un panneau : « Télécharger » (fetch), « Construire » (build) ou « Purger » (purge, d'abord le plan à blanc dont la fin pose la
  *  question) d'un jeu, ou « Publier » les fiches (aircraft/publish, plan à blanc puis la copie). Rien ne part si le bouton est gris ; des types

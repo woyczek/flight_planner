@@ -425,7 +425,7 @@ export function setArgs(set, verb, sel = {}) {
   } : {
     zones: ids,
     personal: [...(sel.personal || [])],
-    ...(verb === 'fetch' && sel.gesture === true ? {
+    ...(verb === 'fetch' && sel.gesture === true && ids.includes('fr') ? {
       gesture: true
     } :
     {}) // le geste du pilote (un booléen FERMÉ, posé seulement par « Mettre à jour » quand le toucher est en cours) : la liste des hélistations du SIA ne se prend que sur lui (AeroDB 0b72afc2e5)
@@ -439,6 +439,19 @@ export function setArgs(set, verb, sel = {}) {
   return verb === 'purge' ? {} : {
     codes: [...(sel.codes || [])]
   };
+}
+/** Un départ qui porte le booléen fermé `gesture` : un lanceur resté en marche avec l'ANCIEN code (les fichiers mis à jour sans relance) ne connaît pas cette clé et refuse les arguments (400) ; la demande est alors
+ *  renvoyée UNE fois sans la clé (le téléchargement aboutit comme avant, sans la liste des hélistations). `post(args)` rend la fin du départ ; les autres refus (409 occupé, 403…) et une demande sans la clé ne repartent jamais. */
+export async function postRetrying(post, args) {
+  const res = await post(args);
+  if (args?.gesture === true && res && res.ok === false && res.status === 400) {
+    const {
+      gesture,
+      ...plain
+    } = args;
+    return post(plain);
+  }
+  return res;
 }
 /** Le jeu et le verbe dont une vue est le travail : { set, verb } ou null (un autre travail du lanceur). Une vue qui dit son jeu et son verbe
  *  (le lanceur le fait) est lue d'après eux ; une vue sans verbe qui porte ses zones est une construction de la base.

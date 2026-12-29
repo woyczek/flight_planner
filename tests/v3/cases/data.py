@@ -20766,19 +20766,33 @@ def k3233(c):
     script = r"""
 const fs = require('fs');
 const src = fs.readFileSync('modules/data/model_sets.js', 'utf8').replace(/import\s*\{[^}]*\}\s*from\s*'[^']*';[^\n]*/g, '');
-const A = new Function('obj', 'num', src.replace(/^export /gm, '') + '\nreturn { setArgs };')(x => x, x => x);
-const f = (set, verb, g) => A.setArgs(set, verb, { ids: ['fr', 'gb'], personal: ['nats'], ...(g === undefined ? {} : { gesture: g }) });
-console.log(JSON.stringify({
-  fetchTrue: f('base', 'fetch', true), fetchFalse: f('base', 'fetch', false), fetchNone: f('base', 'fetch'), fetchText: f('base', 'fetch', 'yes'), fetchOne: f('base', 'fetch', 1),
-  buildTrue: f('base', 'build', true), purgeTrue: f('base', 'purge', true), procTrue: f('proc', 'fetch', true), aircraftTrue: f('aircraft', 'fetch', true),
-}));
+const A = new Function('obj', 'num', src.replace(/^export /gm, '') + '\nreturn { setArgs, postRetrying };')(x => x, x => x);
+const f = (set, verb, g, ids = ['fr', 'gb']) => A.setArgs(set, verb, { ids, personal: ['nats'], ...(g === undefined ? {} : { gesture: g }) });
+(async () => {
+  const run = async (post, args) => { const calls = []; const res = await A.postRetrying(a => { calls.push(a); return post(a); }, args); return { res, calls }; };
+  const oldLauncher = async a => 'gesture' in a ? { ok: false, status: 400, message: 'invalid arguments' } : { ok: true, job: 'j1' };
+  const newLauncher = async () => ({ ok: true, job: 'j2' });
+  const g = { zones: ['fr'], personal: [], gesture: true }, plain = { zones: ['fr'], personal: [] };
+  console.log(JSON.stringify({
+    fetchTrue: f('base', 'fetch', true), fetchFalse: f('base', 'fetch', false), fetchNone: f('base', 'fetch'), fetchText: f('base', 'fetch', 'yes'), fetchOne: f('base', 'fetch', 1),
+    fetchNoFrance: f('base', 'fetch', true, ['gb', 'us']), buildTrue: f('base', 'build', true), purgeTrue: f('base', 'purge', true), procTrue: f('proc', 'fetch', true), aircraftTrue: f('aircraft', 'fetch', true),
+    old: await run(oldLauncher, g), fresh: await run(newLauncher, g), plainOld: await run(async () => ({ ok: false, status: 400, message: 'invalid arguments' }), plain),
+    busy: await run(async () => ({ ok: false, status: 409, reason: 'busy' }), g),
+  }));
+})();
 """
     r = subprocess.run([node, '-e', script], cwd=str(c.root), capture_output=True, text=True, timeout=60)
     got = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {'error': (r.stderr or '')[:400]}
     base = {'zones': ['fr', 'gb'], 'personal': ['nats']}
-    c.eq(got, {'fetchTrue': {**base, 'gesture': True}, 'fetchFalse': base, 'fetchNone': base, 'fetchText': base, 'fetchOne': base, 'buildTrue': base,
-               'purgeTrue': {'zones': ['fr', 'gb']}, 'procTrue': {'states': ['fr', 'gb']}, 'aircraftTrue': {'codes': []}},
-         'setArgs carries `gesture: true` for the fetch of a base only when it is exactly true (false, absent, a text or a 1 send nothing); never for a build, a purge or another set', what='setArgs')
+    c.eq({k: v for k, v in got.items() if k not in ('old', 'fresh', 'plainOld', 'busy')},
+         {'fetchTrue': {**base, 'gesture': True}, 'fetchFalse': base, 'fetchNone': base, 'fetchText': base, 'fetchOne': base, 'fetchNoFrance': {'zones': ['gb', 'us'], 'personal': ['nats']}, 'buildTrue': base,
+          'purgeTrue': {'zones': ['fr', 'gb']}, 'procTrue': {'states': ['fr', 'gb']}, 'aircraftTrue': {'codes': []}},
+         'setArgs carries `gesture: true` for the fetch of a base only when it is exactly true AND France is in the request (false, absent, a text or a 1 send nothing; no France: nothing); never for a build, a purge or another set', what='setArgs')
+    g, plain = {'zones': ['fr'], 'personal': [], 'gesture': True}, {'zones': ['fr'], 'personal': []}
+    c.eq((got['old'], got['fresh'], got['plainOld'], got['busy']),
+         ({'res': {'ok': True, 'job': 'j1'}, 'calls': [g, plain]}, {'res': {'ok': True, 'job': 'j2'}, 'calls': [g]},
+          {'res': {'ok': False, 'status': 400, 'message': 'invalid arguments'}, 'calls': [plain]}, {'res': {'ok': False, 'status': 409, 'reason': 'busy'}, 'calls': [g]}),
+         'a launcher still running with the OLD code (the files updated without a restart) refuses the unknown key `gesture` with a 400: the same request goes once more without it and the download succeeds as before; a new launcher gets one request; a 400 without the key and a 409 are never sent again', what='old launcher')
     # the other side: who reads the touch, and who launches a base/fetch without it
     code = {n: (c.root / 'modules' / 'data' / n).read_text(encoding='utf-8') for n in ('update.js', 'zoneop.js', 'follow.js', 'state.js')}
 
@@ -20793,8 +20807,9 @@ console.log(JSON.stringify({
         'zoneUpdate': 0 <= zu.index('touched()') < first_await(zu) and 'runStep(me, keys[i], zone, personal, gesture)' in zu,
         'runStep': 'personal,\n    gesture' in body(code['zoneop.js'], 'async function runStep('),
         'elsewhere': sorted(f.name for f in (c.root / 'modules' / 'data').glob('*.js') if f.name not in ('update.js', 'zoneop.js', 'state.js') and 'touched(' in f.read_text(encoding='utf-8')),
+        'launch': 'M.postRetrying(' in body(code['follow.js'], 'export async function launch('),
         'fetchThenBuild': 'touched' not in body(code['follow.js'], 'export async function fetchThenBuild('),
         'startOp': 'touched' not in body(code['follow.js'], 'export async function startOp('),
     }
-    c.eq(seen, {'state': True, 'startUpdate': True, 'zoneUpdate': True, 'runStep': True, 'elsewhere': [], 'fetchThenBuild': True, 'startOp': True},
+    c.eq(seen, {'state': True, 'startUpdate': True, 'zoneUpdate': True, 'runStep': True, 'elsewhere': [], 'launch': True, 'fetchThenBuild': True, 'startOp': True},
          'the touch is read at the entry of startUpdate and zoneUpdate (before any await) and rides only their download; fetchThenBuild (a file chosen) and startOp (« Télécharger ») do not carry it', what='who sends the gesture')
