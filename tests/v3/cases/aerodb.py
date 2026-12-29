@@ -42944,7 +42944,7 @@ def k3410(c):
     seg = lambda route, a, b: {'route': route, 'a': {'id': a[0], 'lat': a[1], 'lon': a[2]}, 'b': {'id': b[0], 'lat': b[1], 'lon': b[2]}, 'lower': 0, 'upper': 66000, 'dir': 'FB'}
     xpt = lambda i, lat, lon, kind='FIX': {'id': i, 'type': kind, 'lat': lat, 'lon': lon}
     yy_boxes = [[13.0, 42.0, 19.5, 48.0]]
-    yy = {'points': [xpt('YYFIX', 45.5, 16.0), xpt('YYVOR', 44.5, 17.0, 'VOR'), xpt('YYNDB', 45.0, 16.5, 'NDB'), xpt('PTEEE', 47.5, 14.2), xpt('PTBBB', 44.0, 15.0)],
+    yy = {'points': [xpt('YYFIX', 45.5, 16.0), xpt('YYVOR', 44.5, 17.0, 'VOR'), xpt('YYNDB', 45.0, 16.5, 'NDB'), xpt('PTEEE', 47.5, 14.2), xpt('PTBBB', 44.0, 15.0), xpt('BAD ID!', 45.1, 16.1), xpt('A' * 30, 45.2, 16.2), xpt('', 45.3, 16.3)],
           'airways': [seg('UN700', ('PTEEE', *pos['PTEEE']), ('YYAAA', 46.0, 15.0)), seg('UN700', ('YYAAA', 46.0, 15.0), ('YYBBB', 44.2, 17.8))], 'boxes': yy_boxes}
     net = {'schema': 1, 'source': 'X-Plane (Navigraph), personnel', 'cycle': '2610', 'zones': {'yy': yy, 'xx': {'points': [xpt('XXONLY', 49.0, 8.0)], 'airways': [seg('UN999', ('PTAAA', *pos['PTAAA']), ('PTEEE', *pos['PTEEE']))]}}}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
@@ -42982,6 +42982,7 @@ def k3410(c):
             out['no official zone'] = local('XXONLY')
             out['leg end'] = local('YYAAA')
             out['stats'] = n.xplane
+            out['hostile'] = (n.positions('BAD ID!'), n.positions('A' * 30), [k for k in n.nodes if k.startswith('@')])      # a hostile identifier of the file (a form the production never writes) is not a node
             net_old = json.loads(json.dumps(net))
             del net_old['zones']['yy']['boxes']
             X.save(data, net_old)
@@ -43013,5 +43014,6 @@ def k3410(c):
     c.eq((out['no official zone'], out['leg end']), ([], [(46.0, 15.0, 'xplane')]), 'a zone WITH an official network (xx) adds none of its points; the ends of the legs are written once, in the legs, and are nodes as before', what='zone')
     c.eq(out['no boxes'], ([(50.5, 4.0, None)], [(47.4, 14.0, None)], [(45.5, 16.0, 'xplane')]), 'a file without boxes (before this lot): any official node of the same name wins (PTBBB too), the others are added', what='no boxes')
     c.eq((len(out['twins']), out['twin resolve']), (2, 'point_ambiguous'), 'two X-Plane points of one name stay two positions and the existing rule refuses a name that nothing disambiguates: no new rule', what='twins')
+    c.eq(out['hostile'], ([], [], []), 'an identifier of the file that is not of the form of the production (letters and digits, 1 to 7) is never a node: it would go into the text of the review', what='hostile')
     c.eq(out['stats'] and out['stats'].get('points'), 4, 'the stats of the overlay count the nodes added (4: YYFIX, YYVOR, YYNDB and PTBBB; PTEEE, whose official twin is in the zone, is not)', what='stats')
     c.ok(out['route'][0] is not None and any('point(s) (YYBBB, YYFIX)' in t and 'Réseau X-Plane (Navigraph), personnel' in t for t in out['route'][2]) and out['route'][3] == [('YYFIX', 'xplane')], str(out['route']), 'a route that carries the X-Plane point YYFIX says it in the SAME review as the legs (« Réseau X-Plane (Navigraph), personnel … point(s) (YYBBB, YYFIX) »: the points that the route carries outside the legs of the network), and the point carries the mark')

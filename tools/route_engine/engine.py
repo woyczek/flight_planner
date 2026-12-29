@@ -320,11 +320,12 @@ class Nav:
         pts=part.get('points')
         if not isinstance(pts,list):return 0
         boxes=[x for x in part.get('boxes') or [] if isinstance(x,list) and len(x)==4 and all(isinstance(v,(int,float)) for v in x)] if isinstance(part.get('boxes'),list) else []
-        inside=(lambda n:any(w<=n['lon']<=e and s<=n['lat']<=nn for w,s,e,nn in boxes)) if boxes else (lambda n:True)
+        inside=(lambda n:isinstance(n.get('lat'),(int,float)) and isinstance(n.get('lon'),(int,float)) and any(w<=n['lon']<=e and s<=n['lat']<=nn for w,s,e,nn in boxes)) if boxes else (lambda n:True)
         added=0
         for q in pts[:self.XPLANE_MAX_POINTS]:
             if not isinstance(q,dict) or not isinstance(q.get('id'),str) or not q['id'].strip() or not self.valid(q):continue
             ident=q['id'].strip().upper()
+            if not re.fullmatch(r'[A-Z0-9]{1,7}',ident):continue      # la forme que la production tient (xplane_net.IDENT) : le fichier n'est pas fiable, l'identifiant va dans le texte de la revue (Sécurisation, r2)
             if any(self.nodes[k].get('local')!='xplane' and inside(self.nodes[k]) for k in self.ids.get(ident,[])):continue      # l'officiel d'abord
             before=len(self.nodes);key=self.add(dict(id=ident,lat=q['lat'],lon=q['lon']))
             if len(self.nodes)>before:self.nodes[key]['local']='xplane';added+=1
