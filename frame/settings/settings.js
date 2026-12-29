@@ -177,18 +177,18 @@
     ],
     // export / import
     backup: ['Sauvegarde de cet appareil', 'Backup of this device', 'Sicherung dieses Geräts', 'Copia de este dispositivo'],
-    backupHint: ['Seul sur cet appareil, ce fichier est la seule copie de vos données : exportez-le de temps en temps.',
-      'Alone on this device, this file is the only copy of your data: export it from time to time.',
-      'Allein auf diesem Gerät ist diese Datei die einzige Kopie Ihrer Daten: exportieren Sie sie ab und zu.',
-      'Solo en este dispositivo, este fichero es la única copia de sus datos: expórtelo de vez en cuando.'
+    backupHint: ['Vos données ne sont gardées que sur cet appareil : sauvegardez-les de temps en temps.',
+      'Your data is kept on this device only: back it up from time to time.',
+      'Ihre Daten liegen nur auf diesem Gerät: Sichern Sie sie von Zeit zu Zeit.',
+      'Sus datos solo se guardan en este dispositivo: haga una copia de vez en cuando.'
     ],
     backupHintShared: ['Vos données sont aussi dans le dépôt : cette sauvegarde sert à reprendre ou à remplacer un appareil.',
       'Your data is also in the repository: this backup is for taking over or replacing a device.',
       'Ihre Daten liegen auch im Repository: Diese Sicherung dient dazu, ein Gerät zu übernehmen oder zu ersetzen.',
       'Sus datos también están en el repositorio: esta copia sirve para retomar o sustituir un dispositivo.'
     ],
-    export: ['Exporter (un fichier)', 'Export (one file)', 'Exportieren (eine Datei)', 'Exportar (un fichero)'],
-    import: ['Importer (fusion)…', 'Import (merge)…', 'Importieren (zusammenführen)…', 'Importar (fusión)…'],
+    export: ['Sauvegarder', 'Back up', 'Sichern', 'Hacer una copia'],
+    import: ['Reprendre une sauvegarde…', 'Restore a backup…', 'Sicherung übernehmen…', 'Recuperar una copia…'],
     replace: ['Remplacer par un fichier…', 'Replace from a file…', 'Durch eine Datei ersetzen…', 'Sustituir por un fichero…'],
     exported: ['Sauvegarde exportée : {d} fichier(s), {p} écriture(s) en attente, {k}.',
       'Backup exported: {d} file(s), {p} pending write(s), {k}.',

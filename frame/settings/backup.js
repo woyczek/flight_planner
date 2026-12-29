@@ -240,6 +240,8 @@
     };
   }
 
+  /** La date d'un fichier lue en texte (bornée) : une date ISO ou ''. */
+  const isoOf = v => typeof v === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]{8,12}Z?$/.test(v.slice(0, 40)) ? v.slice(0, 40) : '';
   const refuse = reason => ({
     ok: false,
     reason
@@ -266,6 +268,7 @@
       return {
         ok: true,
         legacy: true,
+        at: isoOf(o.at),
         local: {},
         databases: {},
         frame: dropTrigram(o),
@@ -301,26 +304,35 @@
         dropped.unreadable++;
         continue;
       }
-      if (secretLike(v)) {
+      // la MÊME règle qu'à la construction (Sécurisation C1, 30 déc.) : les champs que le registre retire (`returnUrl`, `trigram`) sont ôtés d'un fichier à hachage juste aussi ; une valeur à nettoyer qui n'est
+      // pas un objet JSON lisible est écartée
+      const clean = stripped(reg, key, v);
+
+      if (clean === null) {
+        dropped.unreadable++;
+        continue;
+      }
+      if (secretLike(clean)) {
         dropped.secret++;
         continue;
       }
-      if (placeLike(v)) {
+      if (placeLike(clean)) {
         dropped.place++;
         continue;
       }
-      if (v.length > BOUNDS.value || Object.keys(local).length >= BOUNDS.keys || total + v.length > BOUNDS.total) {
+      if (clean.length > BOUNDS.value || Object.keys(local).length >= BOUNDS.keys || total + clean.length > BOUNDS.total) {
         dropped.bound++;
         continue;
       }
-      local[key] = v;
-      total += v.length;
+      local[key] = clean;
+      total += clean.length;
     }
     const d = collectDatabases(reg, o.databases ?? {});
 
     return {
       ok: true,
       legacy: false,
+      at: isoOf(o.createdAt),
       local,
       databases: d.databases,
       frame: isObj(o.frame) ? dropTrigram(o.frame) : null,
@@ -438,6 +450,59 @@
     return out;
   }
 
+  /** Ce que la base IndexedDB `defaIndex` (le registre des missions des pages V2) tient, lu SANS rien écrire ni créer : 'none' (pas de base, ou aucune mission), 'some' (au moins une) ou 'unknown'
+   *  (illisible : le doute n'est jamais « aucune »). */
+  function indexedMissions(idb = globalThis.indexedDB) {
+    return new Promise(resolve => {
+      let done = false;
+      const end = v => {
+        if (!done) {
+          done = true;
+          resolve(v);
+        }
+      };
+
+      if (!idb) return end('none');
+      if (typeof idb.databases !== 'function') return end('unknown'); // sans la liste des bases, ouvrir en créerait une vide
+      idb.databases().then(list => {
+        if (!list.some(d => d.name === 'defaIndex')) return end('none');
+        const q = idb.open('defaIndex');
+
+        q.onerror = () => end('unknown');
+        q.onsuccess = () => {
+          const db = q.result;
+
+          if (!db.objectStoreNames.contains('missions')) {
+            db.close();
+            return end('none');
+          }
+          const n = db.transaction('missions').objectStore('missions').count();
+
+          n.onsuccess = () => {
+            db.close();
+            end(n.result > 0 ? 'some' : 'none');
+          };
+          n.onerror = () => {
+            db.close();
+            end('unknown');
+          };
+        };
+      }, () => end('unknown'));
+    });
+  }
+
+  /** Les missions de cet appareil sont-elles HORS du fichier construit ? Oui quand la copie `missionRegistry:v1` y manque alors qu'elle est dans le stockage (écartée : secret, lieu, borne), ou quand elle y
+   *  manque parce que l'index l'a retirée (plus de 2 Mio) et que la base en tient (`indexedMissions`, `probe` pour les cas). Jamais « aucune mission » dans le doute : 'unknown' compte comme « hors ». */
+  async function missionsOut(local, storage, probe = indexedMissions) {
+    if (Object.hasOwn(local || {}, 'missionRegistry:v1')) return false;
+    try {
+      if (storage?.getItem('missionRegistry:v1') != null) return true;
+    } catch {
+      return true;
+    }
+    return (await probe()) !== 'none';
+  }
+
   window.SogBackup = Object.freeze({
     SCHEMA,
     LEGACY,
@@ -452,6 +517,8 @@
     workCounts,
     kindOf,
     read,
-    take
+    take,
+    indexedMissions,
+    missionsOut
   });
 })();

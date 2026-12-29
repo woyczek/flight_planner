@@ -28872,22 +28872,27 @@ def k2530(c):
             c.eq([d for d in reset_dbs if d not in src], [], 'every database of « Tout réinitialiser » is named in the registry', what='reset databases')
 
 
-def _backup_node(c, body):
-    """Plays frame/settings/backup.js (pure: a storage, the registry, a text) in node, with the registry and the builder read from the sources; `body` is JS that ends by `return` of a JSON value."""
+def _backup_node(c, body, screen=False):
+    """Plays frame/settings/backup.js (pure: a storage, the registry, a text) in node, with the registry and the builder read from the sources; `body` is JS that ends by `return` of a JSON value.
+    `screen`: backup_screen.js is read too, with a bare stub of the settings kit (its words table, `esc`, the French of `t`, the plural marks left in) and of the day writing: `win.SogSettingsParts.backup`, `win.SogSettingsKit.T`."""
     import shutil
     import subprocess
     node = shutil.which('node')
     if not node:
         c.ok(False, 'no node', 'node is here (these cases need it)')
-    script = ("const fs=require('fs'),vm=require('vm');const win={};const ctx={window:win,TextEncoder,TextDecoder,JSON,Object,Array,Math,Date,String,Number,Promise,RegExp,Uint8Array,crypto:globalThis.crypto,console};"
-              "vm.createContext(ctx);for(const f of process.argv.slice(2,4))vm.runInContext(fs.readFileSync(f,'utf8'),ctx,{filename:f});"
+    stub = ("win.SogSettingsKit={T:{},esc:s=>String(s).replace(/[&<>\"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[m])),now:()=>'2026-12-29T10:00:00.000Z',agreeT:ct=>(row,v)=>ct(row,v)};"
+            "win.FrameDayText={moment:i=>'M '+i.slice(0,10),date:i=>'D '+i.slice(0,10)};ctx.document={currentScript:{src:'file:///x/frame/settings/backup_screen.js'}};") if screen else ''
+    script = ("const fs=require('fs'),vm=require('vm');const win={};const ctx={window:win,TextEncoder,TextDecoder,JSON,Object,Array,Math,Date,String,Number,Promise,RegExp,Uint8Array,URL,setTimeout,crypto:globalThis.crypto,console};" + stub +
+              "ctx.location={hostname:'h'};"
+              "vm.createContext(ctx);for(const f of process.argv.slice(2))vm.runInContext(fs.readFileSync(f,'utf8'),ctx,{filename:f});"
               "const R=win.SogBackupRegistry,B=win.SogBackup;const store=o=>{const m=new Map(Object.entries(o));return {get length(){return m.size},key:i=>[...m.keys()][i]??null,getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),m}};"
               "(async()=>{" + body + "})().then(r=>process.stdout.write(JSON.stringify(r)),e=>{console.error(String(e&&e.stack||e));process.exit(3)})")
     import tempfile
     with tempfile.TemporaryDirectory() as td:
         js = Path(td) / 'run.js'
         js.write_text(script, encoding='utf-8')
-        out = subprocess.run([node, str(js), str(ROOT / 'frame' / 'settings' / 'backup_registry.js'), str(ROOT / 'frame' / 'settings' / 'backup.js')], capture_output=True, encoding='utf-8', timeout=60)
+        files = ['backup_registry.js', 'backup.js'] + (['backup_screen.js'] if screen else [])
+        out = subprocess.run([node, str(js)] + [str(ROOT / 'frame' / 'settings' / f) for f in files], capture_output=True, encoding='utf-8', timeout=60)
     c.ok(out.returncode == 0, out.stderr[:600], 'the builder runs in node', what='node')
     return json.loads(out.stdout)
 
@@ -28952,6 +28957,13 @@ def k2533(c):
       out.many = await B.parse(JSON.stringify(await mk({ 'missionRegistry:v1': big, 'missionCoreLedger:v2': big, 'flightPlanShared:v1': big, 'mapPlannerForm:v1': big })), { reg: R });
       out.manyKept = Object.keys(out.many.local || {}).length;
       out.legacy = await B.parse(JSON.stringify({ format: 'sog-frame-export/1', at: '2026-12-23T10:00:00.000Z', trigram: 'ZZZ', docs: [], pending: [], conflicts: [] }), { reg: R });
+      // Sécurisation C1 (30 Dec 2026): the fields the registry strips are stripped from a file with a RIGHT hash as well, then taken back: no `returnUrl` (it is an address the page would open), no trigram
+      const strip = await mk({ 'missionEditDraft:v1': JSON.stringify({ title: 'd', returnUrl: 'javascript:alert(1)' }), 'missionReportingConfig:v1': JSON.stringify({ trigram: 'ZZZ', ledgerName: 'l' }) });
+      out.strip = await B.parse(JSON.stringify(strip), { reg: R });
+      const dstS = store({}); await B.take(out.strip, { storage: dstS });
+      out.stripTaken = [dstS.getItem('missionEditDraft:v1'), dstS.getItem('missionReportingConfig:v1')];
+      const unread = await mk({ 'missionEditDraft:v1': 'not json', 'missionReportingConfig:v1': '[1]' });
+      out.unread = await B.parse(JSON.stringify(unread), { reg: R });
       out.legacyNoDocs = await B.parse(JSON.stringify({ format: 'sog-frame-export/1', trigram: 'ZZZ' }), { reg: R });
       const notDump = await mk({ 'suiteLevel:v1': '2' }, { frame: { docs: [], trigram: 'ZZZ' } });
       out.notDump = await B.parse(JSON.stringify(notDump), { reg: R });
@@ -28966,6 +28978,9 @@ def k2533(c):
          ['hash', 'newer', 'schema', 'json', 'shape', 'shape', 'size', 'size'], 'a wrong hash, a newer schema, another schema, no JSON, an array, an extra top key and a size bomb (declared or real) are REFUSED with their own code', what='reasons')
     c.ok(got['many']['ok'] and got['manyKept'] == 3 and got['many']['dropped']['bound'] == 1, [got['manyKept'], got['many']['dropped']], 'four values of 3.9 MiB: the total bound (12 MiB) keeps three, the fourth is counted, and a 4 MB run of letters is read at once (no regular expression that backtracks)')
     c.ok(got['legacy']['ok'] and got['legacy']['legacy'] and 'trigram' not in got['legacy']['frame'], got['legacy'], 'an old frame file (`format: sog-frame-export/1`, as FrameData.dump() writes it) is still read as its frame section, without the trigram')
+    c.ok(got['strip']['ok'] and 'javascript' not in ''.join(got['stripTaken']) and 'returnUrl' not in ''.join(got['stripTaken']) and 'ZZZ' not in ''.join(got['stripTaken']) and 'trigram' not in ''.join(got['stripTaken']), got['stripTaken'], 'a file with a right hash that carries a return address or a trigram: neither reaches the storage (red before: `parse` took them as written, and the page opens the return address)')
+    c.eq([got['stripTaken'][0] and json.loads(got['stripTaken'][0]).get('title'), json.loads(got['stripTaken'][1]).get('ledgerName')], ['d', 'l'], 'the rest of the values is kept', what='kept fields')
+    c.ok(got['unread']['ok'] and got['unread']['local'] == {} and got['unread']['dropped']['unreadable'] == 2, got['unread']['dropped'], 'a value to clean that is not a readable JSON object is dropped and counted, never taken as written')
     c.eq([got['legacyNoDocs'].get('reason'), got['notDump'].get('reason')], ['shape', 'shape'], 'an old frame file with no list of documents, and a frame section that is not a dump of the frame, are REFUSED (the frame is never handed an object of another shape)', what='frame shape')
 
 
@@ -29014,3 +29029,274 @@ def k2536(c):
     c.ok(got['chars'] * 4 < got['bounds']['total'] and got['bytes'] * 4 < got['bounds']['file'], [got['chars'], got['bytes']], 'it weighs less than a quarter of the bounds (room to spare)')
     c.eq([got['over']['ok'], got['over']['reason'], got['over']['text']], [False, 'bound', True], 'one value over its bound: NO file, the reason « bound » (the screen says it)', what='value over')
     c.eq([got['sumOver']['ok'], got['sumOver']['reason']], [False, 'bound'], 'the values together over the total: NO file either', what='total over')
+
+@case('K3395', 'Settings › Backup, the lines and the counter, in node: « Jamais sauvegardé » or the last backup with the numbers of THIS browser and what changed since; the counter `defaLocalStore:pending` is read STRICTLY like the reset reads it (an integer from 1 to 1 000 000, anything else says the generic sentence, never silence); the words of the screen are in four languages with the same fields',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup',),
+      rule='SPEC § 9 of frame/settings (the ergonomist, 29 Dec 2026): states in ordinary ink; one counter, read strictly like `unsavedMissions`; the date and the counts of the last backup are `lastBackup` of this device, numbers of THIS browser')
+def k3395(c):
+    reset = re.search(r'export const unsavedMissions = .*?\n};\n', (ROOT / 'frame' / 'lib' / 'device_reset.js').read_text(encoding='utf-8'), re.S).group(0)
+    got = _backup_node(c, r"""
+      const S = win.SogSettingsParts.backup, T = win.SogSettingsKit.T;
+      const t = (row, v) => String(row[0]).replace(/\{(\w+)\}/g, (m, k) => v && k in v ? v[k] : m);
+      const sandbox = { globalThis: {} }; vm.createContext(sandbox);
+      const resetN = vm.runInContext(__RESET__.replace(/export const /g, 'const ') + ';unsavedMissions', sandbox);
+      const inputs = [null, '0', '7', '1000000', '1000001', 'x', '-1', '07', '1.5', ' 7', '12345678'];
+      const mine = [], theirs = [];
+      for (const v of inputs) { const st = store(v === null ? {} : { 'defaLocalStore:pending': v }); mine.push(S.pending(st)); theirs.push(resetN(st)); }
+      const lines = (prefs, pending) => { win.localStorage = store(pending === undefined ? {} : { 'defaLocalStore:pending': pending }); const h = S.statusHtml({ c: { t }, prefs });
+        return [...h.matchAll(/<p data-(backup-[a-z]+)>([^<]*)<\/p>/g)].map(m => [m[1], m[2]]); };
+      const at = '2026-12-24T10:00:00.000Z';
+      const out = { mine, theirs,
+        never: lines({}, undefined), last: lines({ lastBackup: { at, missions: 2, drafts: 1 } }, undefined),
+        since: lines({ lastBackup: { at, missions: 2, drafts: 1 } }, '7'), unknown: lines({ lastBackup: { at, missions: 2, drafts: 1 } }, 'abc'),
+        zero: lines({ lastBackup: { at, missions: 2, drafts: 1 } }, '0'), out: lines({ lastBackup: { at, missions: null, drafts: 1 } }, undefined),
+        outNone: lines({ lastBackup: { at, missions: null, drafts: 0 } }, undefined), onlyM: lines({ lastBackup: { at, missions: 2, drafts: 0 } }, undefined), onlyD: lines({ lastBackup: { at, missions: 0, drafts: 1 } }, undefined), bad: lines({ lastBackup: { at, missions: -3, drafts: '4' } }, undefined) };
+      out.words = Object.fromEntries(Object.entries(T).filter(([k]) => k.startsWith('bk')).map(([k, row]) => [k, row.map(x => [typeof x, (x.match(/\{\w+\}/g) || []).sort().join(',')])]));
+      out.hostile = S.statusHtml({ c: { t }, prefs: { lastBackup: { at: '<img src=x onerror=1>', missions: 1, drafts: 0 } } });
+      return out;
+    """.replace('__RESET__', json.dumps(reset)), screen=True)
+    c.eq(got['mine'], got['theirs'], 'the counter is read like the reset reads it, on every kind of value', what='strict reading')
+    c.eq(got['mine'], [None, None, {'n': 7}, {'n': 1000000}, {'n': None}, {'n': None}, {'n': None}, {'n': None}, {'n': None}, {'n': None}, {'n': None}], 'absent and « 0 » say nothing new; an integer from 1 to 1 000 000 is a number; anything else says the generic sentence (never silence)', what='values')
+    c.eq(got['never'], [['backup-last', 'Jamais sauvegardé. Vos missions et brouillons ne sont gardés que sur cet appareil.']], 'never backed up: ONE line, the one of the SPEC', what='never')
+    c.eq(got['last'], [['backup-last', 'Dernière sauvegarde : M 2026-12-24 · 2 mission(s), 1 brouillon(s).'], ['backup-since', 'Rien de nouveau depuis.']], 'the last backup: the date, the numbers of this browser, and nothing new since', what='last')
+    c.eq(got['out'], [['backup-last', 'Dernière sauvegarde : M 2026-12-24 · 1 brouillon(s). Les missions de cet appareil ne sont pas dans ce fichier.'], ['backup-since', 'Rien de nouveau depuis.']], 'the missions were NOT in the file (`missions: null`): the line says so, in place of the number, never « 0 missions »', what='missions out')
+    c.eq([got['outNone'][0][1], got['onlyM'][0][1], got['onlyD'][0][1]], ['Dernière sauvegarde : M 2026-12-24. Les missions de cet appareil ne sont pas dans ce fichier.', 'Dernière sauvegarde : M 2026-12-24 · 2 mission(s).', 'Dernière sauvegarde : M 2026-12-24 · 1 brouillon(s).'], 'a zero is never said (the ergonomist, 29 Dec): no « 0 brouillon », no « 0 mission »; with the missions out, the sentence that says so and nothing before it', what='zero is silent')
+    c.eq(got['since'][1], ['backup-since', '7 modification(s) depuis.'], 'seven changes since', what='since')
+    c.eq(got['unknown'][1], ['backup-since', 'Des modifications ont eu lieu depuis.'], 'a counter that is not a number says the generic sentence', what='unknown')
+    c.eq(got['zero'][1], ['backup-since', 'Rien de nouveau depuis.'], '« 0 »: nothing new', what='zero')
+    c.eq(got['bad'][0], ['backup-last', 'Dernière sauvegarde : M 2026-12-24.'], 'a count that is not a whole number of zero or more is taken for zero, which is not said, never shown as it is written', what='bad counts')
+    c.ok('<img' not in got['hostile'], got['hostile'], 'the line draws text, never markup')
+    bad = [k for k, rows in got['words'].items() if len(rows) != 4 or any(r[0] != 'string' for r in rows) or len({r[1] for r in rows}) != 1]
+    c.eq(bad, [], 'every word of the screen has its four languages and the same fields in each', what='words')
+    c.ok(len(got['words']) >= 24, len(got['words']), 'the words of the screen are in the table')
+
+
+@case('K3396', 'Settings › Backup, the read and the take-back, in node: a chosen file is read whole before anything is written (the size first), the file of the other button is named by its kind, a take-back adds the keys that are missing and keeps the others, the frame goes first (a frame that refuses leaves the browser untouched), a key the storage refuses is counted, and the numbers of work come out',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup',),
+      rule='SPEC § 9 of frame/settings (the ergonomist, 29 Dec 2026): a refusal writes nothing; the take-back ADDS and overwrites nothing; the count says what was ADDED; the two buttons refuse each other\'s file by a closed cause')
+def k3396(c):
+    got = _backup_node(c, r"""
+      const src = store({ 'missionRegistry:v1': JSON.stringify({ schema: 'mission-registry', version: 1, missions: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] }),
+        'missionEditDraft:v1': JSON.stringify({ title: 'draft', returnUrl: 'http://h/x' }), 'fpClimbX': '5', 'suiteLevel:v1': '3' });
+      const frame = { format: 'sog-frame-export/1', at: '2026-12-24T10:00:00.000Z', trigram: 'ABC', docs: [], pending: [], conflicts: [] };
+      const built = await B.build({ reg: R, storage: src, frame });
+      const asFile = (text, size) => ({ size: size ?? text.length, text: async () => { if (asFile.noText) throw new Error('text() must not be called'); return text; } });
+      const out = { counts: B.workCounts(built.file.local), none: B.workCounts({}), junk: B.workCounts({ 'missionRegistry:v1': '{bad', 'missionEditDraft:v1': '[]' }) };
+      out.kinds = [B.kindOf(built.file), B.kindOf(frame), B.kindOf({}), B.kindOf(null), B.kindOf([]), B.kindOf({ schema: 'sog-device-backup/9' })];
+      const dst = store({ 'fpClimbX': '9' });
+      const r = await B.read(asFile(built.text), dst);
+      out.read = { ok: r.ok, at: r.at, add: Object.keys(r.plan.add).sort(), kept: r.plan.kept, counts: r.counts, legacy: r.legacy };
+      asFile.noText = true; // a file over the ceiling is refused on its SIZE: its text is never read
+      out.big = await B.read(asFile('x', B.BOUNDS.file + 1), dst);
+      out.nofile = await B.read(null, dst);
+      asFile.noText = false;
+      out.json = await B.read(asFile('{nope'), dst);
+      out.legacy = await B.read(asFile(JSON.stringify(frame)), dst);
+      out.legacy = { ok: out.legacy.ok, legacy: out.legacy.legacy, at: out.legacy.at, keys: Object.keys(out.legacy.plan.add), trigram: 'trigram' in out.legacy.frame };
+      // the take-back: the frame first, in merge mode; then ONLY the missing keys; nothing is overwritten
+      const calls = []; let seen = null;
+      const got = await B.take(r, { storage: dst, load: async (f, o) => { calls.push([f.format, o.mode]); seen = Object.keys(dst.m).length + dst.m.size; return { added: 1, updated: 0, kept: 0, conflicts: 0 }; } });
+      out.take = { calls, frameAt: seen, keys: got.keys, frame: got.frame, level: dst.getItem('suiteLevel:v1'), climb: dst.getItem('fpClimbX'), draft: JSON.parse(dst.getItem('missionEditDraft:v1')), regs: JSON.parse(dst.getItem('missionRegistry:v1')).missions.length };
+      // the frame refuses the file: the browser is untouched
+      const fresh = store({});
+      let refused = false;
+      try { await B.take(r, { storage: fresh, load: async () => { throw new Error('refused'); } }); } catch { refused = true; }
+      out.refused = { refused, size: fresh.m.size };
+      // a storage that is full: the keys it refuses are counted, the others are written
+      const full = store({}); const set = full.setItem; let n = 0; full.setItem = (k, v) => { if (++n > 2) throw new Error('quota'); set(k, v); };
+      const g2 = await B.take(r, { storage: full, load: async () => ({}) });
+      out.full = { keys: g2.keys, size: full.m.size };
+      // the missions that are NOT in the file: the copy is withheld, or the index removed it (over 2 Mio) and the base holds some; the doubt is never « none »
+      const fakeIdb = (n, hasStore = true) => ({ databases: async () => [{ name: 'defaIndex' }], open: () => { const q = {}; setTimeout(() => { q.result = { objectStoreNames: { contains: () => hasStore }, close() {},
+        transaction: () => ({ objectStore: () => ({ count: () => { const r = {}; setTimeout(() => { r.result = n; r.onsuccess(); }); return r; } }) }) }; q.onsuccess(); }); return q; } });
+      const probe = v => async () => v, withCopy = { 'missionRegistry:v1': '{}' };
+      out.idb = [await B.indexedMissions(null), await B.indexedMissions({}), await B.indexedMissions({ databases: async () => [] }), await B.indexedMissions({ databases: async () => { throw new Error('x'); } }),
+        await B.indexedMissions(fakeIdb(3)), await B.indexedMissions(fakeIdb(0)), await B.indexedMissions(fakeIdb(3, false))];
+      out.mout = [await B.missionsOut(withCopy, store({}), probe('some')), await B.missionsOut({}, store(withCopy), probe('none')), await B.missionsOut({}, store({}), probe('none')),
+        await B.missionsOut({}, store({}), probe('some')), await B.missionsOut({}, store({}), probe('unknown')), await B.missionsOut({}, { getItem() { throw new Error('x'); } }, probe('none'))];
+      return out;
+    """, screen=False)
+    c.eq(got['counts'], {'missions': 3, 'drafts': 1}, 'the numbers of work: 3 missions of the registry, 1 draft', what='counts')
+    c.eq([got['none'], got['junk']], [{'missions': 0, 'drafts': 0}] * 2, 'no key, an unreadable registry or a draft that is not an object: zero, never a crash', what='counts of nothing')
+    c.eq(got['kinds'], ['device', 'legacy', 'other', 'other', 'other', 'device'], 'the kind of a file: the full backup, the old file of the frame (`format`), anything else', what='kinds')
+    r = got['read']
+    c.ok(r['ok'] and not r['legacy'] and r['at'].startswith('20'), r, 'a full backup is read whole: its date, what it would add and what it would keep')
+    c.eq([r['add'], r['kept'], r['counts']], [['missionEditDraft:v1', 'missionRegistry:v1', 'suiteLevel:v1'], ['fpClimbX'], {'missions': 3, 'drafts': 1}], 'it would ADD the three keys the device lacks and KEEP the one it has; the numbers of work are those of the file', what='plan')
+    c.eq([got['big'].get('reason'), got['nofile'].get('reason'), got['json'].get('reason')], ['size', 'shape', 'json'], 'a file over the ceiling is refused on its size without reading it; no file, and no JSON, each have their cause', what='refusals')
+    c.eq(got['legacy'], {'ok': True, 'legacy': True, 'at': '2026-12-24T10:00:00.000Z', 'keys': [], 'trigram': False}, 'the old file of the frame is read as its documents alone (no key of the browser, no trigram)', what='old file')
+    t = got['take']
+    c.eq([t['calls'], t['keys'], t['climb'], t['level'], t['regs'], 'returnUrl' in t['draft']], [[['sog-frame-export/1', 'merge']], {'added': 3, 'kept': 1, 'failed': 0}, '9', '3', 3, False],
+         'the frame is handed the file in MERGE mode; the browser gets the three missing keys and keeps its own value of the fourth; the draft has no return address', what='take')
+    c.eq(got['refused'], {'refused': True, 'size': 0}, 'a frame that refuses the file leaves the browser untouched (the frame goes first)', what='frame refuses')
+    c.eq(got['idb'], ['none', 'unknown', 'none', 'unknown', 'some', 'none', 'none'], 'the base of the missions is read without writing or creating anything: no base or no mission is « none », a missing list of bases or a failure is « unknown », one mission is « some »', what='base of missions')
+    c.eq(got['mout'], [False, True, False, True, True, True], 'the missions are OUT of the file when the copy is in the file never, when it is in the storage but withheld, when the index removed it and the base holds some, and in the doubt; never out when there is no mission at all', what='missions out')
+    c.eq([got['full']['keys']['added'], got['full']['keys']['failed'], got['full']['size']], [2, 2, 2], 'a storage that is full after two keys: the two it refuses are COUNTED, the two before are written', what='quota')
+
+@case('K3397', 'Settings › Backup, the screen: « Sauvegarder » downloads the full file (the frame, the work and the preferences of the browser, never a token) and the card says the last backup, its numbers and « Rien de nouveau depuis » ; « Reprendre une sauvegarde… » asks what it does, ADDS what is missing and says how many were added; a damaged or newer file, and a file given to the wrong button, write NOTHING and say why; the old file of the frame is taken for its documents',
+      'K', designs=('standard',), screens=True, phone=True, night=False, langs4=True, tags=('backup',),
+      rule='SPEC § 9 of frame/settings (the ergonomist, 29 Dec 2026): ONE verb « Sauvegarder », « Reprendre une sauvegarde… » adds and overwrites nothing, the count says what was ADDED, a refusal writes nothing (not even `lastBackup`), « Remplacer » refuses the new file by a closed cause')
+def k3397(c):
+    words = {  # the screen, in clear, per language
+        'save': {'fr': 'Sauvegarder', 'en': 'Back up', 'de': 'Sichern', 'es': 'Hacer una copia'},
+        'take': {'fr': 'Reprendre une sauvegarde…', 'en': 'Restore a backup…', 'de': 'Sicherung übernehmen…', 'es': 'Recuperar una copia…'},
+        'never': {'fr': 'Jamais sauvegardé. Vos missions et brouillons ne sont gardés que sur cet appareil.', 'en': 'Never backed up. Your missions and drafts are kept only on this device.',
+                  'de': 'Noch nie gesichert. Ihre Missionen und Entwürfe werden nur auf diesem Gerät aufbewahrt.', 'es': 'Nunca se ha guardado una copia. Sus misiones y borradores solo se conservan en este dispositivo.'},
+        'last': {'fr': r'^Dernière sauvegarde : .+ · 2 missions, 1 brouillon\.$', 'en': r'^Last backup: .+ · 2 missions, 1 draft\.$', 'de': r'^Letzte Sicherung: .+ · Missionen: 2, Entwürfe: 1\.$', 'es': r'^Última copia: .+ · misiones: 2, borradores: 1\.$'},
+        'since': {'fr': 'Rien de nouveau depuis.', 'en': 'Nothing new since.', 'de': 'Seitdem nichts Neues.', 'es': 'Nada nuevo desde entonces.'},
+        'hash': {'fr': 'Ce fichier est abîmé : rien n’a été repris.', 'en': 'This file is damaged: nothing was taken.', 'de': 'Diese Datei ist beschädigt: Es wurde nichts übernommen.', 'es': 'Este fichero está dañado: no se ha recuperado nada.'},
+        'newer': {'fr': 'Ce fichier vient d’une version plus récente de la suite : mettez-la à jour, puis reprenez-le. Rien n’a été repris.',
+                  'en': 'This file comes from a newer version of the suite: update it, then restore it. Nothing was taken.',
+                  'de': 'Diese Datei stammt aus einer neueren Version der Suite: Aktualisieren Sie sie und übernehmen Sie die Datei dann. Es wurde nichts übernommen.',
+                  'es': 'Este fichero viene de una versión más reciente de la suite: actualícela y recupérelo. No se ha recuperado nada.'},
+        'other': {'fr': 'Ce fichier n’est pas une sauvegarde d’appareil SOG.', 'en': 'This file is not a SOG device backup.', 'de': 'Diese Datei ist keine SOG-Gerätesicherung.', 'es': 'Este fichero no es una copia de dispositivo SOG.'},
+        'wrong': {'fr': 'Ce fichier est une sauvegarde complète : « Reprendre une sauvegarde… » le reprend. Rien n’a été remplacé.', 'en': 'This file is a full backup: “Restore a backup…” restores it. Nothing was replaced.',
+                  'de': 'Diese Datei ist eine vollständige Sicherung: „Sicherung übernehmen…“ übernimmt sie. Es wurde nichts ersetzt.', 'es': 'Este fichero es una copia completa: «Recuperar una copia…» la recupera. No se ha sustituido nada.'},
+        'old': {'fr': 'Ce fichier est une ancienne sauvegarde : seuls les documents du cadre sont repris.', 'en': 'This file is an old backup: only the documents of the frame are taken.',
+                'de': 'Diese Datei ist eine alte Sicherung: Nur die Dokumente des Rahmens werden übernommen.', 'es': 'Este fichero es una copia antigua: solo se recuperan los documentos del marco.'},
+        'go': {'fr': 'Reprendre', 'en': 'Restore', 'de': 'Übernehmen', 'es': 'Recuperar'},
+        'reload': {'fr': 'Recharger', 'en': 'Reload', 'de': 'Neu laden', 'es': 'Recargar'},
+    }
+    w = lambda k: words[k][c.lang]
+    seeds = {'missionRegistry:v1': json.dumps({'schema': 'mission-registry', 'version': 1, 'updatedAt': '2026-12-20T10:00:00.000Z', 'missions': [{'id': 'M1', 'title': 'A'}, {'id': 'M2', 'title': 'B'}]}),
+             'missionEditDraft:v1': json.dumps({'title': 'draft', 'returnUrl': 'http://localhost:8000/x'}), 'fpClimbX': '5', 'missionSendKey:v1': 'k-0123456789abcdef', 'defaLocalStore:pending': '3'}
+    c.page.clock.set_fixed_time('2026-12-24T10:00:00Z')  # the clock is an invented date: the captures that go in the repository do not show the day they were taken
+    c.context.add_init_script("(() => { const s = %s; if (!sessionStorage.getItem('k3397')) { sessionStorage.setItem('k3397', '1'); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v) } })()" % json.dumps(seeds))
+    c.open('settings?card=backup', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-card=backup] [data-backup-last]') && !!window.FrameData", timeout=20000, what='the Backup card and its lines')
+    line = lambda k: norm(c.text(f'[data-card=backup] [data-backup-{k}]'))
+    c.eq(line('last'), w('never'), 'never backed up: the one sentence of the SPEC', what='never')
+    c.eq(c.count('[data-card=backup] [data-backup-since]'), 0, 'and no line about what changed since', what='since absent')
+    c.eq([norm(c.text('[data-card=backup] [data-act=export]')), norm(c.text('[data-card=backup] [data-act=import]'))], [w('save'), w('take')], 'ONE verb for the gesture, and « take back a backup »', what='buttons')
+    # the download is intercepted: the text of the file is read, nothing is saved
+    c.js("""() => { window.__dl = []; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () {
+      if (this.download) { window.__dl.push(this.download); fetch(this.href).then(r => r.text()).then(t => window.__dlText = t) } else click.call(this) } }""")
+    c.tap('[data-card=backup] [data-act=export]')
+    c.until("window.__dl.length === 1 && !!window.__dlText", timeout=20000, what='the file is given')
+    name, text = c.js("() => [window.__dl[0], window.__dlText]")
+    f = json.loads(text)
+    c.ok(re.fullmatch(r'sog-appareil-abc-\d{4}-\d\d-\d\d\.json', name), name, 'the file is named like the export of the frame: sog-appareil-<trigram>-<date>.json')
+    c.eq([f['schema'], f['frame']['format'], sorted(f['local'])], ['sog-device-backup/2', 'sog-frame-export/1', ['fpClimbX', 'missionEditDraft:v1', 'missionRegistry:v1', 'sogFrame:design', 'sogFrame:lang']],
+         'the file holds the frame, the work and the preferences of the registry (the design and the language of the frame are preferences), and NOT the send key nor the counter', what='file')
+    c.ok('returnUrl' not in json.loads(f['local']['missionEditDraft:v1']) and 'k-0123456789abcdef' not in text, '', 'no return address in the draft, no token anywhere in the file')
+    c.until("/%s/.test(document.querySelector('[data-card=backup] [data-backup-last]')?.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' '))" % words['last'][c.lang].replace('/', '\\/'), timeout=10000, what='the last backup is said')
+    c.ok(re.search(w('last'), line('last')), line('last'), 'the card says the last backup with the numbers of this browser')
+    c.eq(line('since'), w('since'), 'and nothing new since (the counter went back to zero)', what='since')
+    c.eq(c.js("() => localStorage.getItem('defaLocalStore:pending')"), '0', 'the counter is at « 0 »', what='counter')
+    last = c.doc('device/settings.json')['lastBackup']
+    c.eq([sorted(last), last['missions'], last['drafts']], [['at', 'drafts', 'missions'], 2, 1], '`lastBackup` holds the date and the two numbers, nothing else', what='lastBackup')
+    c.shot(f'K3397_{c.width}_{c.lang}_apres_sauvegarde.png')
+    # a device that has lost its work: the file is taken back; the device keeps its own value of a key it has
+    c.js("() => { localStorage.removeItem('missionRegistry:v1'); localStorage.removeItem('missionEditDraft:v1'); localStorage.setItem('fpClimbX', '9'); localStorage.removeItem('missionSendKey:v1') }")
+    snap = lambda: c.js("() => JSON.stringify(Object.entries(localStorage).sort())")
+    docs_before = lambda: json.dumps(c.doc('device/settings.json'), sort_keys=True)
+
+    def give(buf, mode='merge', name='backup.json'):
+        c.js("(m) => { document.querySelector('[data-file]').dataset.mode = m }", mode)
+        c.page.set_input_files('[data-file]', {'name': name, 'mimeType': 'application/json', 'buffer': buf})
+
+    def note():
+        return norm(c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"))
+
+    def clear_notes():
+        c.js("() => document.querySelectorAll('#fNotes .f-note [data-x]').forEach(b => b.click())")
+    # the refusals first: each writes NOTHING (not even lastBackup) and says why
+    before = (snap(), docs_before())
+    bad = json.loads(text)
+    bad['local']['fpClimbX'] = '6'                       # the hash no longer fits
+    give(json.dumps(bad).encode())
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => true)", timeout=15000, what='the refusal')
+    c.ok(w('hash') in note(), note(), 'a damaged file says it is damaged')
+    clear_notes()
+    newer = json.loads(text)
+    newer['schema'] = 'sog-device-backup/3'
+    give(json.dumps(newer).encode())
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => true)", timeout=15000, what='the refusal of a newer file')
+    c.ok(w('newer') in note(), note(), 'a file of a newer version says so, with its way out')
+    clear_notes()
+    give(json.dumps({'hello': 1}).encode())
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => true)", timeout=15000, what='the refusal of any file')
+    c.ok(w('other') in note(), note(), 'a file that is no backup says so')
+    clear_notes()
+    give(text.encode(), mode='replace')                  # the file of « Sauvegarder » given to « Remplacer »
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => true)", timeout=15000, what='the refusal of the wrong button')
+    c.ok(w('wrong') in note() and c.count('.f-modal') == 0, note(), '« Replace » refuses the full file by its cause, with no question')
+    clear_notes()
+    c.eq((snap(), docs_before()), before, 'none of the four refusals wrote anything (the browser and `lastBackup` are as they were)', what='nothing written')
+    # the take-back: the question says what it does, the count says what was ADDED
+    give(text.encode())
+    c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=15000, what='the question')
+    paras = c.js("() => [...document.querySelectorAll('.f-modal p')].map(p => p.textContent.trim().replace(/[\\s\\u00a0\\u202f]+/g, ' '))")
+    sent = c.js("""() => { const f = JSON.parse(window.__dlText).frame; return (f.docs || []).filter(d => !d.path.startsWith('device/') && d.policy !== 'cache' && d.policy !== 'reference').length + (f.pending || []).filter(p => !p.path.startsWith('device/') && p.text != null).length }""")
+    c.eq(len(paras), 3 + (1 if sent else 0), paras, what='paragraphs of the question (a fourth one when the file carries documents that go to the repository)')
+    c.ok(not sent or str(sent) in paras[3], paras, 'that fourth paragraph says how many documents go to the repository at the next synchronisation')
+    c.eq(norm(c.text('.f-modal [data-ok]')), w('go'), 'the button says the gesture, not « OK »', what='button')
+    c.ok(paras[0].rstrip().endswith('?') and not any('?' in x for x in paras[1:]), paras, 'the first paragraph asks, the others say what happens')
+    c.ok(re.search(r'\b2\b', paras[2]) and re.search(r'\b3\b', paras[2]), paras[2], 'the third gives what is added (the registry and the draft: 2) and what is already here (the key the device has, and its design and its language, which the frame wrote: 3)')
+    c.shot(f'K3397_{c.width}_{c.lang}_question_reprise.png')
+    c.tap('.f-modal [data-ok]')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the note of the end, with its way to reload')
+    c.ok(re.search(r'\b2\b', note()) and w('reload') in note(), note(), 'the note says the 2 keys that were ADDED and offers to reload')
+    got = c.js("() => ({ regs: JSON.parse(localStorage.getItem('missionRegistry:v1')).missions.length, draft: JSON.parse(localStorage.getItem('missionEditDraft:v1')), climb: localStorage.getItem('fpClimbX'), send: localStorage.getItem('missionSendKey:v1') })")
+    c.eq([got['regs'], 'returnUrl' in got['draft'], got['climb'], got['send']], [2, False, '9', None], 'the two missions and the draft are back; the device KEPT its own value of the preference it had; no send key came back', what='taken')
+    clear_notes()
+    # the old file of the frame (before this backup): taken for its documents only
+    old = {'format': 'sog-frame-export/1', 'at': '2026-12-02T10:00:00Z', 'trigram': 'XYZ', 'pending': [], 'conflicts': [],
+           'docs': [{'path': 'pilot/ABC/ancien.json', 'policy': 'document', 'at': 9, 'text': '{"a":1}'}]}
+    give(json.dumps(old).encode())
+    c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=15000, what='the question about the old file')
+    c.ok(w('old') in norm(c.text('.f-modal')), norm(c.text('.f-modal')), 'the question says the old file is taken for its documents of the frame only')
+    c.ok(re.search(r'\b1\b', norm(c.js("() => [...document.querySelectorAll('.f-modal p')].pop().textContent"))), '', 'and, last, that the one document it carries goes to the repository')
+    c.tap('.f-modal [data-ok]')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end of the old file')
+    c.eq((c.doc('device/identity.json') or {}).get('trigram'), 'ABC', 'the trigram of the old file is never taken', what='trigram')
+    c.check_errors()
+
+
+@case('K3420', 'Settings › Backup, the missions that cannot go in the file: when the copy that the index keeps in the browser is gone (over 2 Mio) and the base of the missions holds some, « Sauvegarder » never says « 0 missions » — a warning note says the missions are not in the file, and the card says it in place of the number',
+      'K', designs=('standard',), screens=False, phone=True, night=False, langs4=True, tags=('backup',),
+      rule='SPEC § 9 of frame/settings (the ergonomist, 29 Dec 2026): a backup that writes « 0 missions » when there are some is a silent loss; the line and the note say « Les missions de cet appareil ne sont pas dans ce fichier. » (the base of the missions comes with the lot 2)')
+def k3420(c):
+    out = {'fr': 'Les missions de cet appareil ne sont pas dans ce fichier.', 'en': 'The missions on this device are not in this file.', 'de': 'Die Missionen dieses Geräts sind nicht in dieser Datei.', 'es': 'Las misiones de este dispositivo no están en este archivo.'}[c.lang]
+    c.page.clock.set_fixed_time('2026-12-24T10:00:00Z')
+    c.open('settings?card=backup', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-card=backup] [data-backup-last]') && !!window.FrameData", timeout=20000, what='the Backup card')
+    # the base of the missions holds one mission, the copy of the index is not there (it was removed above 2 Mio)
+    c.js("""async () => { localStorage.removeItem('missionRegistry:v1'); await new Promise((res, rej) => { const r = indexedDB.open('defaIndex', 2); r.onupgradeneeded = () => r.result.createObjectStore('missions', { keyPath: 'k' });
+      r.onerror = () => rej(r.error); r.onsuccess = () => { const tx = r.result.transaction('missions', 'readwrite'); tx.objectStore('missions').put({ k: 'M1', m: { id: 'M1' } }); tx.oncomplete = () => { r.result.close(); res() } } }) }""")
+    c.tap('[data-card=backup] [data-act=export]')
+    c.until("!!document.querySelector('#fNotes .f-note[data-kind=warn]')", timeout=20000, what='the warning note')
+    notes = norm(c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"))
+    c.ok(out in notes and not re.search(r'\b0\b[^|]*(mission|Mission|misi)', notes), notes, 'the note warns that the missions are not in the file, and never says « 0 missions »')
+    c.until("/%s/.test(document.querySelector('[data-card=backup] [data-backup-last]')?.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' '))" % out.replace('.', '\\.'), timeout=10000, what='the line says the same')
+    c.ok(not re.search(r'\b0 (mission|Mission|misi)', norm(c.text('[data-card=backup] [data-backup-last]'))), norm(c.text('[data-card=backup] [data-backup-last]')), 'in place of the number of missions, the sentence: never « 0 missions »')
+    c.eq(c.doc('device/settings.json')['lastBackup']['missions'], None, '`lastBackup` keeps « null » for the missions, never a zero', what='lastBackup')
+    c.shot(f'K3420_{c.width}_{c.lang}_missions_hors_fichier.png')
+    c.check_errors()
+
+
+@case('K3421', 'Settings › Backup, what never leaves: the reason of an unavailability of the Coordination module (`device/availability/<trigram>/<week>.json`, a document of the device) is NOT in the file « Sauvegarder » writes, and a file that carries such a document does not let it in when it is taken back',
+      'K', designs=('standard',), screens=False, phone=True, night=False, langs4=False, tags=('backup', 'security'),
+      rule='Sécurisation C3 (30 Dec 2026), decided by the ergonomist: the reason of an unavailability (`cat`) is private to the device; the frame keeps the exclusion in `saved()` of frame_data.js (like keys.json and trail.json), the backup goes through dump(); a take-back never writes `device/` in merge mode')
+def k3421(c):
+    path = 'device/availability/ABC/2026-W52.json'
+    doc = {'schema': 1, 'pilot': 'ABC', 'week': '2026-W52', 'ranges': [{'start': '2026-12-21T00:00', 'end': '2026-12-22T00:00', 'cat': 'indispo'}], 'updated_at': '2026-12-23T10:00:00.000Z'}
+    c.open('settings?card=backup', docs=LEVEL3 + [[path, doc, 'cache']])
+    c.until("!!document.querySelector('[data-card=backup] [data-backup-last]') && !!window.FrameData", timeout=20000, what='the Backup card')
+    c.eq(c.doc(path)['ranges'][0]['cat'], 'indispo', 'the document of the device is there before the backup', what='seeded')
+    c.js("""() => { window.__dl = []; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () {
+      if (this.download) { window.__dl.push(this.download); fetch(this.href).then(r => r.text()).then(t => window.__dlText = t) } else click.call(this) } }""")
+    c.tap('[data-card=backup] [data-act=export]')
+    c.until("window.__dl.length === 1 && !!window.__dlText", timeout=20000, what='the file is given')
+    text = c.js("() => window.__dlText")
+    c.ok('device/availability' not in text and 'indispo' not in text, [m for m in ('device/availability', 'indispo') if m in text], 'neither the path nor the reason of the unavailability is in the file (red before the exclusion of the frame: the document went in with the frame section)')
+    # a file that carries the document (written by another build): taken back, it does not enter
+    c.js("() => FrameData.adapter({ id: 'k3421', writes: ['device/availability/'] }).remove?.('device/availability/ABC/2026-W52.json')")
+    old = {'format': 'sog-frame-export/1', 'at': '2026-12-02T10:00:00Z', 'trigram': 'ABC', 'pending': [], 'conflicts': [],
+           'docs': [{'path': path, 'policy': 'cache', 'at': 9, 'text': json.dumps(doc)}, {'path': 'pilot/ABC/k3421.json', 'policy': 'document', 'at': 9, 'text': '{"a":1}'}]}
+    c.js("() => { document.querySelector('[data-file]').dataset.mode = 'merge' }")
+    c.page.set_input_files('[data-file]', {'name': 'backup.json', 'mimeType': 'application/json', 'buffer': json.dumps(old).encode()})
+    c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=15000, what='the question')
+    c.tap('.f-modal [data-ok]')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end')
+    c.ok(not c.js("() => FrameData.cached('device/availability/').then(l => l.some(d => d.path === 'device/availability/ABC/2026-W52.json'))"), '', 'a take-back never writes a document of `device/` in merge mode')
+    c.check_errors()
