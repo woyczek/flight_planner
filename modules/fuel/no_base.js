@@ -1,7 +1,7 @@
 // V3 fuel — « base absente » (les bêta-testeurs, l'ergonome, 14 déc. 2026) : la phrase et le geste d'AeroDB (baseAbsent), les mêmes que Données, en tête de la première étape du devis.
 // Les mots du bloc sont ceux d'AeroDB ; ici seulement la ligne de l'étape Route (TX.line). Rien tant qu'une base de ce cycle existe. Rend la réponse d'AeroDB SEULEMENT quand aucune base n'existe (null : une base existe, même ancienne), que Carburant garde (S.noBase).
 // Le bloc complet (21 déc. 2026, accord écrit de Features, l'ergonome) : `baseAbsent({ home })` (home = le terrain habituel de l'Identité) répond aussi pour une base ANCIENNE ou incomplète ;
-// l'état « périmée », et « absente » avec un terrain connu, sont dessinés par `AeroDBBaseAbsent.paint` (mise à jour, avancement, arrêt, sources à la main) ; les autres, par la phrase et le geste.
+// les états « périmée » et « absente » (avec ou sans terrain habituel) sont dessinés par `AeroDBBaseAbsent.paint` (mise à jour, avancement, arrêt, sources à la main) ; « en ligne » (aucun lanceur), par la phrase et le geste.
 // Sous le bouton d'un état SANS base, la ligne « Vous rejoignez une compagnie ? Commencez ici » de la carte d'accueil (l'ergonome, 15 déc. 2026, lot B : elle est sur la maquette validée) :
 // texte et geste de l'aide (ctx.help.joinLink, rendus tout de suite ou une fois l'aide chargée), posés tels quels, une fois ; jamais sous une base périmée.
 /** La ligne de l'étape Route sans base (l'ergonome, 23 déc. 2026 : UNE cause à l'écran, le bloc de la base ; sous lui, ce que devient le vol). */
@@ -34,8 +34,9 @@ export function card(ctx, body, tt, esc) {
       const f = box.querySelector('.f-card') || box.appendChild(Object.assign(document.createElement('div'), {
         className: 'f-card'
       }));
-      // un pays connu à construire (`ids`) aussi, même sans bouton : le bloc suit la construction lancée par le terrain habituel (K2472)
-      if (a.state === 'stale' || a.canUpdate || a.ids?.length) window.AeroDBBaseAbsent.paint(f, a, {
+      // « absente » aussi SANS terrain habituel (sa phrase et son lien « Indiquer mon terrain habituel ») : le bloc suit le travail qu'un autre a lancé, le besoin du vol
+      // ou le terrain habituel (K2472), « en construction… » et « Arrêter », et revient à ce dessin si ce travail échoue (l'ergonome, 29 déc. 2026, Q1 et Q3 ; K3305, K3306)
+      if (a.state === 'stale' || a.state === 'absent') window.AeroDBBaseAbsent.paint(f, a, {
         tt,
         esc,
         api: ctx.aerodb.api || ctx.aerodb,
