@@ -26322,6 +26322,8 @@ def _nav_patch(c, module, decl):
       designs=('standard',), screens=False, phone=False, night=False, tags=('frame',),
       rule="The ergonomist (29 Dec 2026, the six holes before the classes of app.js): no case mixed ctx.unsaved, a page kept alive and an open pane. The rules are the ones the code writes down: « une page GARDÉE (suspendue, en mémoire) ne perd rien en quittant : la question de sortie ne la concerne pas (la fermeture de l'onglet, elle, la concerne) » (unsavedEntry, SOG-0874); a pane has its own key (`id#pane`); a pane closed with the page and not kept is unmounted and its declaration falls (closePane)")
 def k3340(c):
+    if c.width < 980:
+        c.skip('not meant for this width: the side pane exists on a wide screen only')
     c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")  # the example module (modules/keepdemo)
     _nav_patch(c, 'keepdemo', "window.__dk = false; window.__dkMounts = (window.__dkMounts || 0) + 1; ctx.unsaved?.(() => window.__dk);")
     _nav_patch(c, 'hello', "window.__dh = false; window.__dhMounts = (window.__dhMounts || 0) + 1; ctx.unsaved?.(() => window.__dh);")
@@ -26439,6 +26441,8 @@ _LAYOUT_JS = """() => new Promise(res => { const r = indexedDB.open('sogFrame');
       designs=('standard',), screens=False, phone=False, night=False, tags=('frame', 'nav'),
       rule="The ergonomist (29 Dec 2026, the six holes before the classes of app.js): « Volet ouvert par module : device/layout.json ({ panes: { fuel: 'maps' } }) » and « écran devenu étroit : volet démonté (son état reste gardé) ; redevenu large : rouvert s'il l'était » (the comments of the code); no case read or wrote device/layout.json")
 def k3343(c):
+    if c.width < 980:
+        c.skip('not meant for this width: the side pane exists on a wide screen only')
     c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")  # the example module (keepdemo) as a pane
     pane = "() => [...document.querySelectorAll('.f-pane [data-module]')].map(e => e.dataset.module)"
     layout = lambda: json.loads(c.js(_LAYOUT_JS) or '{}').get('panes')
