@@ -1126,10 +1126,12 @@ function vacLine(rows, ok) {
     } [w.verdict] || []),
     fam = w => (w.preferred ? [w.preferred, ...hands(w).filter(h => h !== w.preferred)] : hands(w)).map((h, i) => hand(w, h, i)).join(
       ' · ');
+  // the hand of an entry is said only when the runway has two (the relay and the ergonomist, 29 Dec 2026): « 23 main droite (avion à moteur · 1100 ft (1000)) », never
+  // « 23 main droite (main droite · …) »
   const detailLine = w => (w.entryDetails || []).map(d => {
-    const hand = tt(d.hand === 'MG' ? TX.circuitRwMg : TX.circuitRwMd, {
+    const hand = hands(w).length > 1 ? tt(d.hand === 'MG' ? TX.circuitRwMg : TX.circuitRwMd, {
         r: ''
-      }).trim(),
+      }).trim() : '',
       category = d.aircraftBasis === 'none' ? tt(TX.entryAircraftUnread) : d.aircraftTypes.map(t => tt(({
         glider: TX.traceGlider,
         helicopter: TX.circuitRotary,
@@ -1680,7 +1682,10 @@ function altUnreadLine(icao, V, said) {
   // an impossible cote was read, and its track's line already sends the pilot to the VAC: « non lue » would be false
   // des cotes selon le type d'aéronef (coteByType) : la cote a été lue, elle n'est pas une ; jamais « non lue », jamais un nombre (l'ergonome, 22 déc. 2026)
   if (V.found.some(t => t.coteMulti)) return `<p class="mp-vfr-circ" data-circuit="alt" data-circuit-alt="multi">${esc(tt(TX.circuitAltMulti))}</p>`;
-  if (circ.some(t => t.altitude || t.height) || V.found.some(t => t.altitudeFt || t.heightFt || t.coteBad)) return '';
+  // a cote read on an entry of the VAC (entryDetails of the rows of V.vac) is a cote known too: « non lue » under it would contradict the line (the relay, 29 Dec 2026)
+  if (circ.some(t => t.altitude || t.height) || V.found.some(t => t.altitudeFt || t.heightFt || t.coteBad) || V.vac.some(w => (w
+      .entryDetails || []).some(d =>
+      d.altitudeFt || d.heightFt))) return '';
   // « Consultez la VAC. » une fois par terrain (l'ergonome, 20 déc. 2026) : déjà dit par une ligne au-dessus (les mains lues, une piste « non lu »), la phrase s'arrête avant
   const check = tt(TX.circuitVacCheck),
     alt = tt(TX.circuitAltUnread);

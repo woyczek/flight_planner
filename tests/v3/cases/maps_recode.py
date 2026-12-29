@@ -26771,3 +26771,40 @@ def k3304(c):
     c.wait(1500)
     c.eq(c.js(_K3007_NOTE), [], 'after a reload during the build, no floating note of the base either', what='no base note after reload')
     c.check_errors()
+
+
+# ------------------------------------------------------------------------------------------------------ K3329
+# The entries of the VAC read (Codex lot, 29 Dec 2026: entryDetails of the rows of vacCircuits) on the line of the circuit: their cote is a cote known, and the hand
+# of an entry is said only when the runway has two (the relay and the ergonomist, 29 Dec 2026, on Essais's captures of LFXC).
+def _k3329_vac(*rows):
+    """An answer of vacCircuits whose rows carry entries: rows (runway, verdict, hands, [(hand, types, basis, altitude, height), …])."""
+    return dict(_vac(*[(r[0], r[1], r[2]) for r in rows]), rows=[
+        {'runway': r[0], 'hand': h, 'page': 1, 'family': 'fixed', 'details': [{'aircraftTypes': d[1], 'aircraftBasis': d[2], 'altitudeFt': d[3], 'heightFt': d[4]}
+                                                                              for d in r[3] if d[0] == h]}
+        for r in rows for h in r[2]])
+
+
+@case('K3329', 'The line of the circuit with the entries of the VAC read: an entry with a cote means the cote is read — no « Altitude du tour de piste non lue » under it; a '
+      'runway with one hand does not repeat it in the parenthesis (« 23 main droite (avion à moteur · 1100 ft (1000) / ULM · 800 ft (700)) »); a runway with two keeps the hand '
+      'of each entry; entries without any cote still give « non lue »', 'D', tags=('maps',), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The relay and the ergonomist, 29 Dec 2026 (captures of the invented LFXC, VAC and VACH read together): « 23 main droite (main droite · avion à moteur · 1100 ft (1000) / …) » '
+           'then « Altitude du tour de piste non lue. Consultez la VAC. » — a contradiction (altUnreadLine never read the entries) and the hand said twice')
+def k3329(c):
+    # 1. one hand per runway, the entries of 23 and of 05 carry cotes; the second entry of 05 has none (« catégorie non lue »)
+    lines, _ = _d418(c, {'code': 'LFXC', 'runways': ['05', '23'], 'chosen': None, 'compiled': None, 'vac': _k3329_vac(
+        ('23', 'md', ['MD'], [('MD', ['powered-aircraft'], 'trace', 1100, 1000), ('MD', ['ultralight'], 'heading', 800, 700)]),
+        ('05', 'mg', ['MG'], [('MG', ['glider', 'towing'], 'trace', 1500, 1400), ('MG', ['all'], 'none', None, None)]))})
+    vac = ' '.join(t for k, t in lines if k == 'vac')
+    c.ok('23 main droite (avion à moteur · 1100 ft (1000) / ULM · 800 ft (700))' in vac, vac, 'runway 23, one hand: its entries without the hand repeated')
+    c.ok('05 main gauche (planeur, remorqueur · 1500 ft (1400) / catégorie non lue)' in vac, vac, 'runway 05, one hand: its entries without the hand repeated')
+    c.ok(not [t for k, t in lines if k == 'alt'], str(lines), 'an entry carries a cote: no « Altitude du tour de piste non lue » under the line')
+    # 2. two hands on one runway: each entry keeps its hand
+    lines, _ = _d418(c, {'code': 'LFXC', 'runways': ['05', '23'], 'chosen': None, 'compiled': None, 'vac': _k3329_vac(
+        ('23', 'two-hands', ['MG', 'MD'], [('MG', ['glider'], 'trace', 1500, 1400), ('MD', ['powered-aircraft'], 'trace', 1100, 1000)]))})
+    vac = ' '.join(t for k, t in lines if k == 'vac')
+    c.ok('(main gauche · planeur · 1500 ft (1400) / main droite · avion à moteur · 1100 ft (1000))' in vac, vac, 'two hands: each entry says its hand')
+    # 3. entries without any cote: the cote is not read, the sentence stays
+    lines, _ = _d418(c, {'code': 'LFXC', 'runways': ['05', '23'], 'chosen': None, 'compiled': None, 'vac': _k3329_vac(
+        ('23', 'md', ['MD'], [('MD', ['powered-aircraft'], 'trace', None, None)]))})
+    c.ok([t for k, t in lines if k == 'alt' and 'Altitude du tour de piste non lue' in t], str(lines), 'no entry with a cote: « Altitude du tour de piste non lue » is said')
+    c.check_errors()
