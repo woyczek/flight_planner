@@ -40065,7 +40065,8 @@ const mk = (files0, o = {}) => {
       if ('failNow' in o) return o.failNow instanceof Error ? Promise.reject(o.failNow) : Promise.resolve(o.failNow); // the launcher answers at once with a failure (no progress)
       return new Promise(res => { calls.push({ seqAt: seq.length, zones: body.args && body.args.zones, fetch: body.args && body.args.fetch, ead: body.args && body.args.ead, slices: body.args && body.args.slices, personal: body.args && body.args.personal, auto: body.auto, end: res }); setTimeout(() => opt.onProgress && opt.onProgress({ state: 'running' }), 0); });
     } };
-  const reader = { read: async p => p in files ? { value: clone(files[p]), rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {}, revalidate: async p => { await new Promise(r => setTimeout(r, 25)); seq.push(['revalidate', p]); }, // slow: the next job must wait for it
+  const reader = { read: async p => p in files ? { value: clone(files[p]), rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {}, revalidate: async p => { if (o.rvHang) return new Promise(() => {}); await new Promise(r => setTimeout(r, 25)); seq.push(['revalidate', p]); }, // o.rvHang: a reread that NEVER answers (a mobile network that drops)
+    // slow: the next job must wait for it
    
     put: async (p, v) => { files[p] = clone(v); puts.push(clone(v.zones)); return { rev: 'w' }; } };
   const db = ctx.AeroDB.create({ reader, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 200, airports: raw, launcher });
@@ -40153,6 +40154,10 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
   m = mk({}); await need(m, ['LFXC']); await tick(40); fin(m, 0, { ok: false, cancelled: true }); await tick(80); out.rrStop = m.seq.length;
   m = mk({}); await m.db.reference.add('LFXC'); await tick(40); fin(m, 0, ok); await tick(80); out.rrAdd = JSON.stringify(m.seq);
   m = mk({}, { none: true }); await need(m, ['LFXC']); await tick(40); out.rrNone = m.seq.length;
+  // 16. a reread that NEVER answers (a mobile network that drops) must not hold the end of the job (the queue of `take` would stay blocked, an `add` of the same country would join a job without end): after the bound (REREAD_MS = 4000; the case shortens it) `refresh()` goes anyway and the end is told
+  { const realST = ctx.setTimeout; ctx.setTimeout = (f, ms, ...a) => realST(f, ms === 4000 ? 40 : ms, ...a);
+    m = mk({}, { rvHang: true }); await need(m, ['LFXC', 'EBXA']); await tick(40); fin(m, 0, ok); await until(() => m.calls.length > 1); out.hangNext = m.calls.length; out.hangSeq = JSON.stringify(m.seq);
+    ctx.setTimeout = realST; }
   // 14. THE BOUND OF `reference.add` (the ergonomist, 29 Dec 2026): nothing is refused below three tries; four rules, one per branch
   // (1) the job of the country runs: the request JOINS it, no call more, whatever the aerodrome of the country
   m = mk({}); out.joinA = await m.db.reference.add('LFXC'); out.joinB = await m.db.reference.add('LFXD'); out.joinC = await m.db.reference.add('LFXC'); out.joinCalls = m.view().length;
@@ -40224,6 +40229,7 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     c.eq(o.get('noAct'), [[[{'zone': 'fr', 'layer': 'airways'}], [['airways'], False, True], [{'zone': 'fr', 'layer': 'airways', 'why': 'tried'}], 1]] * 5, '`{ gesture: true }` WITHOUT a gesture of the browser (`userActivation.isActive` false, absent, or not exactly `true`) is an AUTOMATIC call: `auto: true` is sent and the memory of the session answers `tried` (the launcher cannot know whether it was a click, the page says so: the page that loops is not a gesture)', what='no activation')
     c.eq((o.get('addA'), o.get('addB'), o.get('addC'), o.get('addD'), o.get('addCalls')), ({'state': 'started'},) * 3 + ({'state': 'auto-limit'}, [[[['fr'], True, False]] * 3, [[None, False, False]] * 3]), '`reference.add` after a failure asks again, with `{ gesture: true }` or without, and never sends `auto` (a gesture: the guard of the automatic jobs of the launcher does not judge it, `auto-gave-up` cannot reach it), nor `slices` (the whole country, as « Mettre à jour ma base »); only the FOURTH try of the minute is `auto-limit` (below)', what='add is a gesture')
     c.eq((o.get('rrBefore'), o.get('rrOne'), o.get('rrTwo')), (0, '[["revalidate",["sia/base/index.json"]],["refreshed"]]', 4), 'a job that ended well: the cache is revalidated at the index of the base, THEN the base says `refreshed` (the event the modules listen to), once; nothing while it runs; the next job of another country does the same (one pair per job, two jobs: four entries)', what='reread once')
+    c.eq((o.get('hangNext'), o.get('hangSeq')), (2, '[["refreshed"]]'), 'a reread that never answers: after the bound the base reads again anyway (`refreshed`) and the end of the job is told, the next country is launched', what='reread hang')
     c.eq(o.get('rrSeqAt'), 2, 'the reread is done BEFORE the end of the job is told: when the next country is launched (it waited for that end) the pair is already written', what='reread before end')
     c.eq((o.get('rrFail'), o.get('rrStop'), o.get('rrNone')), (0, 0, 0), 'a failed job, a stopped one, a station without launcher: nothing is reread', what='reread none')
     c.eq(o.get('rrAdd'), '[["revalidate",["sia/base/index.json"]],["refreshed"]]', 'the usual aerodrome (`reference.add`) goes through the same end: one reread', what='reread add')
