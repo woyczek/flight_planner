@@ -43,29 +43,7 @@
         for (const p of lost) await add(new URL(`${p}?retry=${Date.now()}`, me).href, document.head);
         add(me, document.body);
       })();
-    } else {
-      const l = (localStorage.getItem('sogFrame:lang') || navigator.language || 'fr').slice(0, 2),
-        k = Math.max(0, ['fr', 'en', 'de', 'es'].indexOf(l)),
-        txt = ['L’application n’a pas pu charger tous ses fichiers ({f}). Vérifiez le réseau, puis rechargez la page.',
-          'The application could not load all its files ({f}). Check the network, then reload the page.',
-          'Die Anwendung konnte nicht alle Dateien laden ({f}). Prüfen Sie das Netz und laden Sie die Seite neu.',
-          'La aplicación no pudo cargar todos sus archivos ({f}). Compruebe la red y vuelva a cargar la página.'
-        ][k].replace('{f}', lost.join(', ')),
-        btn = ['Recharger', 'Reload', 'Neu laden', 'Recargar'][k],
-        v = document.getElementById('fView') || document.body,
-        box = document.createElement('div');
-      box.className = 'f-card f-err';
-      box.setAttribute('role', 'alert');
-      box.append(Object.assign(document.createElement('p'), {
-        textContent: txt
-      }), Object.assign(document.createElement('button'), {
-        type: 'button',
-        className: 'f-btn primary',
-        textContent: btn,
-        onclick: () => location.reload()
-      }));
-      v.replaceChildren(box);
-    }
+    } // toujours perdu : la carte de frame/index.html dit pourquoi et propose de recharger (SOG-0985 ; window.sogLostScripts)
     return;
   }
   const FD = window.FrameData;

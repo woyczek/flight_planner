@@ -1015,6 +1015,8 @@ def a28(c):
         # since SOG-0985 (26 Dec 2026) the card is the one of frame/index.html (the card of a screen that does not load, `[data-bootfail]`): the visible sentence says that a file was missing, the NAME of the file
         # is in its « Details » fold (closed: opened here), never in the sentence; the old `.f-err` of app.js is no longer what the page shows
         p.wait_for_selector('#fView [data-bootfail][role=alert]', timeout=8000)
+        c.wait(3500)   # the retry of app.js has run again by now: the card of index.html is still the one on the page, alone
+        c.eq([p.locator('#fView [data-bootfail]').count(), p.locator('#fView .f-err').count(), p.locator('#fView > *').count()], [1, 0, 1], 'after the retry the page holds the one card of index.html, never a second one (the old .f-err of app.js is gone)', what='cards after retry')
         p.locator('#fView [data-bootfail] summary').click()
         msg = p.inner_text('#fView [data-bootfail]')
         c.ok('store/transport_github.js' in msg.replace('\\', '/'), msg, 'the card names the lost file (in its details)')
