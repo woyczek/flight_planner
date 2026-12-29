@@ -309,8 +309,9 @@ def d33(c):
         c.ok(not c.shown(f'[data-mp="{mp}"]'), f'[data-mp={mp}] shown', 'route, mode and Edit hidden on a mission map')
     # the greyed-button rule (the relay, 14 Dec 2026): a mission map has no route of its own, so the weather and the plan have nothing they
     # could ever show there — their chips are not drawn (red before: four chips, two greyed with a cause the pilot could not lift)
-    c.eq(c.js("() => [...document.querySelectorAll('[data-module=\"maps\"] .mp-chip')].filter(b => window.__t.shown(b)).map(b => b.dataset.view || 'legend')"),
-         ['profile', 'legend'], 'two chips on a mission map: the profile and « i »; neither the weather nor the plan', what='chips')
+    # « Notes » (37a54cc480, the ergonomist, 24 Dec 2026): the chip comes with the notes of the sheet, and this mission's sheet has one (the cycle differs, below)
+    c.eq(c.js("() => [...document.querySelectorAll('[data-module=\"maps\"] .mp-chip')].filter(b => window.__t.shown(b)).map(b => b.dataset.view || (b.matches('[data-notes]') ? 'notes' : 'legend'))"),
+         ['profile', 'legend', 'notes'], 'three chips on a mission map with a note: the profile, « i » and « Notes »; neither the weather nor the plan', what='chips')
     c.shot(f'D33_mission_chips_{c.width}.png')
     hook_map(c)
     b = c.js("() => { const x = window.__mpMap.getBounds(); return [x.getWest(), x.getSouth(), x.getEast(), x.getNorth()] }")

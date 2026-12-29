@@ -668,8 +668,9 @@ def d9(c):
     card, box = c.box('.mp-empty'), c.box('.mp-box')
     c.ok(card and card['shown'], 'no card in the map area', 'a card says there is no flight')
     c.ok(norm(row(c, 'noFlight')) in norm(card['text']), f'card text {card["text"]!r}', f'contains "{row(c, "noFlight")}"')
-    c.eq(round((card['l'] + card['r']) / 2), round((box['l'] + box['r']) / 2), 'the card is centred in the map area', tol=2, what='card centre x')
-    c.eq(round((card['t'] + card['b']) / 2), round((box['t'] + box['b']) / 2), 'the card is centred in the map area', tol=2, what='card centre y')
+    # 07fb067b8d (the ergonomist, 24 and 28 Dec 2026): ONE compact card at the top left of the map area, the middle left to the home field
+    c.eq(round(card['l'] - box['l']), 8, 'the card sits at the left of the map area, 8 px in', tol=2, what='card left inset')
+    c.eq(round(card['t'] - box['t']), 8, 'the card sits at the top of the map area, 8 px in', tol=2, what='card top inset')
     c.tap(layers_btn(c))
     c.until("window.__t.shown(document.querySelector('.f-sheet-close'))", what='the Layers content is still reachable without a flight')
     c.ok(norm(c.text('.f-sheet-head .f-sheet-title') or '').startswith(norm(row(c, 'layers'))), 'the Layers title is not shown', 'the Layers content opens')
@@ -1407,7 +1408,7 @@ def d17(c):
     c.wait(300)
     c.shot('D17_layers_390.png')   # the general view of the Layers content, to compare with the former place of the slider (SOG-0183 refused)
     g = c.js("""() => { const r = e => { const b = e.getBoundingClientRect(); return { t: b.top, b: b.bottom, h: b.height, l: b.left, r: b.right } };
-        const lab = document.querySelector('.mp-l-detail'), inp = lab.querySelector('input'), val = lab.querySelector('[data-detail-v]'), help = document.getElementById('mp-detail-help'), nxt = document.querySelector('.mp-layer-cx ~ .mp-layer-set label');
+        const lab = document.querySelector('.mp-l-detail'), inp = lab.querySelector('input'), val = lab.querySelector('[data-detail-v]'), help = document.getElementById('mp-detail-help'), nxt = document.querySelector('.mp-layer-cx ~ .mp-layer-set > :first-child');
         return { box: r(document.querySelector('.mp-layers')), lab: r(lab), inp: r(inp), val: r(val), help: r(help), nxt: r(nxt), described: inp.getAttribute('aria-describedby') } }""")
     c.le(round(g['lab']['h']), 56, 'the whole Complexity block (label, value, slider) is at most 56 px high at 390 px', what=f'{c.design}: block {g["lab"]["h"]:.0f} px')
     c.ge(round(g['lab']['r'] - g['lab']['l']), round(g['box']['r'] - g['box']['l']) - 2, 'the slider’s line spans the whole width of the Layers content, as before SOG-0183 (it was squeezed in the first column of the grid)', what='slider line width against the content')
@@ -1416,7 +1417,8 @@ def d17(c):
     c.ge(round(g['inp']['r'] - g['inp']['l']), 90, 'the slider keeps a usable width beside its label', what='slider width')
     c.le(round(g['help']['h']), 2, 'the help sentence reserves no height (it is the label\'s tooltip and the slider\'s description)', what='help box height')
     c.ok(g['described'] == 'mp-detail-help', f'aria-describedby {g["described"]!r}', 'the slider is still described by the help sentence')
-    c.le(round(g['nxt']['t'] - g['lab']['b']), 12, 'the first checkbox follows the block closely (no gap)', what='gap under the block')
+    # the first row of the set is the line « Terrains » since 3bda1cfc9a (the ergonomist, 23 Dec 2026), its signs under it, then the boxes
+    c.le(round(g['nxt']['t'] - g['lab']['b']), 12, 'the first row of the layers (« Terrains ») follows the block closely (no gap)', what='gap under the block')
 
 
 _AWY_ORDER_JS = """() => {
