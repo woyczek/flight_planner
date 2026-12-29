@@ -1066,8 +1066,13 @@ Autonomie line: `autonomy.js` compares quantities and gives no duration »; the 
   basse) », the words of the landmarks — in the brief as a second half, « 2 h 07 · jusqu’à 20:17 · vent inconnu : borne basse », the row cut like the sun rows (label above, two unbreakable halves: beside the label the value fell on four lines at 1280). Never an optimistic figure given as sure.
 - **No source, no row.** No final reserve to read the flow from, no flight time, no quote: `null`, never a supposed flow.
 - **In the brief** (« Heures »), right under the landing hour: « Autonomie » — « 2 h 16 · jusqu’à 18:16 », the duration in unit words (`fmtDur`),
-  the hour counted from TAKE-OFF. The copied text carries the same row. It is NOT the item 19 « E/ » of the flight plan (not written by
-  Fuel today, inventory C1); when it is, it reads this figure.
+  the hour counted from TAKE-OFF. The copied text carries the same row. The words are those of item 19 « E/ » of the flight plan in each
+  language (« Autonomie », « Endurance », « Höchstflugdauer », « Autonomía »; ergonomist, 29 Dec 2026). It counts ALL the fuel carried at
+  take-off, final reserve included: it is not the hour until which one may fly, and the help says so.
+- **ONE endurance in the module.** `fpl.js` computes none today (item 19 is not written, inventory C1). The day the flight plan writes its
+  « E/ », it takes `endurance()` of `endurance.js`: never a second calculation.
+- **A fuel carried that does not cover the flight** still says the truth: a duration shorter than the flight and an hour BEFORE the landing
+  (F506: 1 h 08, until 17:08 for a landing at 17:38), never a negative holding, never an empty row. The red point « Sous le devis » does the rest.
 
 ## 10. Aerodrome weather (`modules/fuel/weather.js`)
 

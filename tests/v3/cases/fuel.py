@@ -22137,7 +22137,7 @@ def f506(c):
       return { known: pick(E({ q })), range: pick(E({ q: { ...q, windKnown: false } })), short: pick(E({ q, carried: 400 })), more: pick(E({ q, carried: 1000 })),
         taxiObj: pick(E({ q: { ...q, taxi: { fuel: 17 } } })),
         none: [E({ q: { ...q, reserve: 0 } }), E({ q: { ...q, reserveMin: 0 } }), E({ q: { ...q, minutes: 0 } }), E({ q: { ...q, hasFuel: false } }), E({}), E()],
-        fr: [rows(E({ q }), 0), rows(E({ q: { ...q, windKnown: false } }), 0), rows(null, 0)], langs: [1, 2, 3].map(l => rows(E({ q }), l)[3]) };
+        fr: [rows(E({ q }), 0), rows(E({ q: { ...q, windKnown: false } }), 0), rows(null, 0), rows(E({ q, carried: 400 }), 0), rows(E({ q, carried: 17 }), 0)], langs: [1, 2, 3].map(l => rows(E({ q }), l)[3]) };
     }""")
     c.ok(not got.get('missing'), got, 'endurance.js exists', what='the file')
     c.eq(got['known'], [136, 118, 186, 'quote', False, False], 'wind known: 98 min of flight + 38 min of holding with the 118 left = 136 min; the holding flow is the final reserve\'s, 186 an hour', what='wind known')
@@ -22149,7 +22149,10 @@ def f506(c):
     c.eq(got['fr'][0][3], 'Autonomie : 2 h 16 · jusqu’à 18:16', 'the brief: the duration in unit words, then the hour the fuel lasts to, counted from take-off (16:00 + 2 h 16)', what='row')
     c.eq(got['fr'][1][3], 'Autonomie : 2 h 07 · jusqu’à 18:07 · vent inconnu\u202f: borne basse', 'wind unknown: the prudent end, said with the words of the landmarks', what='row, range')
     c.eq(len(got['fr'][2]), 3, 'no endurance: no row', what='absent')
-    c.eq(got['langs'], ['Endurance : 2 h 16 · until 18:16', 'Flugdauer mit Kraftstoff : 2 h 16 · bis 18:16', 'Autonomía : 2 h 16 · hasta las 18:16'], 'the row in English, German and Spanish', what='languages')
+    c.eq([got['fr'][3][2], got['fr'][3][3]], ['Atterrissage : 17:38', 'Autonomie : 1 h 08 · jusqu’à 17:08'],
+         'a fuel carried that does not cover the flight: a duration shorter than the flight and an hour BEFORE the landing — the truth, never a negative holding nor an empty row', what='short carried')
+    c.eq(got['fr'][4][3], 'Autonomie : 0 min · jusqu’à 16:00', 'the taxi fuel only: nothing at take-off, said as it is', what='nothing at take-off')
+    c.eq(got['langs'], ['Endurance : 2 h 16 · until 18:16', 'Höchstflugdauer : 2 h 16 · bis 18:16', 'Autonomía : 2 h 16 · hasta las 18:16'], 'the row in English, German and Spanish', what='languages')
 
 
 @case('F507', 'Flight brief, « Heures »: « Autonomie » under the landing hour — a duration and the hour the fuel lasts to, later than the landing; a smaller fuel carried shortens it', 'F',

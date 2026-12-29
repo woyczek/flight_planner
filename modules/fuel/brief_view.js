@@ -126,7 +126,9 @@ export const TX = {
   hTakeoff: ['Décollage', 'Take-off', 'Start', 'Despegue'],
   hLanding: ['Atterrissage', 'Landing', 'Landung', 'Aterrizaje'],
   // l'autonomie (endurance.js) : la durée, puis l'heure jusqu'à laquelle le carburant tient
-  hEndurance: ['Autonomie', 'Endurance', 'Flugdauer mit Kraftstoff', 'Autonomía'],
+  hEndurance: ['Autonomie', 'Endurance', 'Höchstflugdauer',
+    'Autonomía'
+  ], // les mots de la case 19 E/ du plan de vol, dans chaque langue (l'ergonome, 29/12)
   hUntil: ['{d} · jusqu’à {t}', '{d} · until {t}', '{d} · bis {t}', '{d} · hasta las {t}'],
   // le jour et la nuit (daylight.js) : le soleil à un terrain, puis le vol
   sunAt: ['Soleil à {id}', 'Sun at {id}', 'Sonne in {id}', 'Sol en {id}'],
