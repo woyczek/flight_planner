@@ -592,8 +592,11 @@ case. Then `msiexec /x`: no file, no entry, no line in Windows' list may be left
 - **Compiled copies in the installation folder.** The folder belongs to the pilot, so the Python of the machine
   writes `__pycache__` there at the first start, which the trial reports as a fault on purpose: an installed suite
   should start its Python without them (`-B`). That is a line of `lancer.cmd`, not of the farm.
-- The machine is a Windows Server (`windows-2025`), not the Windows of a pilot. If it keeps Windows Installer from
-  standard accounts (`msiexec` 1625), the trial says so and proves nothing; no policy of the machine is changed.
+- The package is built on a Windows Server (`windows-2025`) and tried on the image `windows-11-arm`: Windows 11,
+  the Windows of a pilot, on an **Arm** machine (the only Windows 11 image of GitHub). A Windows Server forbids
+  Windows Installer to a standard account: under the account of the trial, `msiexec` ended with 1625 there (run
+  52503078324). No policy of a machine is ever changed to pass; a 1625 is said as it is and proves nothing. A
+  Windows 11 on an Intel or AMD machine is not tried.
   The environment of the pilot's programs is built by the trial, not by a session opened at a screen.
 - The windows of the installer are never clicked (the trial is silent), and the choice of the language by Windows
   is not proved. The package is not signed: Windows says « unknown publisher » to a pilot who opens it.

@@ -129,7 +129,11 @@ jobs:
   trial:
     name: msi, installed and started without network
     needs: msi
-    runs-on: windows-2025
+    # windows-11-arm: the only image of GitHub that is a Windows of a pilot (Windows 11), on an Arm machine. The package
+    # is built on windows-2025, a Windows Server, and a Windows Server forbids Windows Installer to a standard account
+    # (run 52503078324: « msiexec ended with 1625 » under the account of the trial). No policy of a machine is changed
+    # to pass: that would prove something else than the machine of a pilot. The package holds no compiled code
+    runs-on: windows-11-arm
     timeout-minutes: 30
     defaults:
       run:
