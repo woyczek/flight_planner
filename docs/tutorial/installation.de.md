@@ -168,8 +168,7 @@ das, was Sie getippt haben, nicht die richtige Form: Tippen Sie es neu.
 
 Die Karte „Ihr Heimatflugplatz“ („Karte 3 von 3“) sagt: „Die Flugplätze und eine Liste von Luftfahrzeugen sind schon da,
 ohne Konto: Tippen Sie einen Code oder Namen und wählen Sie aus der Liste.“ Tippen Sie im Feld „Heimatflugplatz“ den
-**ICAO-Code** des Flugplatzes, von dem Sie am häufigsten starten (vier Buchstaben, zum Beispiel `LFRN`), oder seinen
-Namen (`Rennes`), und **klicken Sie dann auf die Zeile**, die in der Liste dazu erscheint.
+**ICAO-Code** des Flugplatzes, von dem Sie am häufigsten starten (vier Buchstaben, zum Beispiel `LFRN`), und drücken Sie dann die **Tab**-Taste, um das Feld zu verlassen. Sie können auch seinen Namen tippen (`Rennes`) und dann **auf die Zeile klicken**, die in der Liste dazu erscheint.
 
 **Sie sollten** unter dem Feld den Namen des gewählten Flugplatzes sehen, dann einen Satz, der sagt, was
 geschieht: „Die Daten von … werden von … heruntergeladen und dann im Hintergrund vorbereitet, ohne Konto.“ Er

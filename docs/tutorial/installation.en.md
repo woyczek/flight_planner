@@ -161,8 +161,7 @@ it again.
 
 The card “Your home airfield” (“Card 3 of 3”) says: “The airfields and a list of aircraft are already there, no account
 needed: type a code or a name, pick from the list.” In the field “Home airfield”, type the **ICAO code** of the
-airfield you leave from most often (four letters, for example `LFRN`), or its name (`Rennes`), then **click the line**
-that goes with it in the list.
+airfield you leave from most often (four letters, for example `LFRN`), then press the **Tab** key to leave the field. You can also type its name (`Rennes`), then **click the line** that goes with it in the list.
 
 **You should see** under the field the name of the airfield you chose, then a sentence that says what is
 happening: “The data of … is downloading from …, then gets prepared in the background, with no account.” It says

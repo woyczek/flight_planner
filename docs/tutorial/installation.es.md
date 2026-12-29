@@ -161,8 +161,7 @@ forma correcta: escríbalo de nuevo.
 
 La tarjeta «Su aeródromo habitual» («Tarjeta 3 de 3») dice: «Los aeródromos y una lista de aeronaves ya están, sin
 cuenta: escriba un código o un nombre y elija en la lista.» En el campo «Aeródromo habitual», escriba el **código OACI**
-del aeródromo del que sale con más frecuencia (cuatro letras, por ejemplo `LFRN`), o su nombre (`Rennes`), y después
-**haga clic en la línea** que lo acompaña en la lista.
+del aeródromo del que sale con más frecuencia (cuatro letras, por ejemplo `LFRN`) y pulse la tecla **Tab** para salir del campo. También puede escribir su nombre (`Rennes`) y después **hacer clic en la línea** que lo acompaña en la lista.
 
 **Debe ver** bajo el campo el nombre del aeródromo que ha elegido y después una frase que dice lo que está
 pasando: «Los datos de … se están descargando desde … y luego se preparan en segundo plano, sin cuenta.» Dice dónde va la

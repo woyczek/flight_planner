@@ -167,8 +167,7 @@ n'a pas la bonne forme : tapez-le de nouveau.
 
 La carte « Votre terrain habituel » (« Carte 3 sur 3 ») dit : « Les aérodromes et une liste d'aéronefs sont déjà là, sans
 compte : tapez un code ou un nom, choisissez dans la liste. » Dans le champ « Terrain habituel », tapez le **code OACI**
-de l'aérodrome d'où vous partez le plus souvent (quatre lettres, par exemple `LFRN`), ou son nom (`Rennes`), puis
-**cliquez sur la ligne** qui l'accompagne dans la liste.
+de l'aérodrome d'où vous partez le plus souvent (quatre lettres, par exemple `LFRN`), puis appuyez sur la touche **Tab** pour quitter le champ. Vous pouvez aussi taper son nom (`Rennes`), puis **cliquer sur la ligne** qui l'accompagne dans la liste.
 
 **Vous devez voir** sous le champ le nom de l'aérodrome que vous avez choisi, puis une phrase qui dit ce qui se
 passe : « Les données de … se téléchargent depuis …, puis se préparent en fond, sans compte. » Elle dit
