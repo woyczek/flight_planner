@@ -309,7 +309,7 @@ Leídos por el lanzador, sin pasar por una página (lista calculada a partir de 
 - `www.faa.gov`: base aeronáutica de un país; a petición suya.
 - `www.lvnl.nl`: sitio de un editor de eAIP; a petición suya.
 - `www.navcanada.ca`: base aeronáutica de un país; a petición suya.
-- `www.nm.eurocontrol.int`: RAD de EUROCONTROL (restricciones de ruta); cuando un vuelo lo necesita, como máximo una vez por ciclo AIRAC para cada aeródromo o archivo leído.
+- `www.nm.eurocontrol.int`: RAD de EUROCONTROL (restricciones de ruta); a petición suya.
 - `www.sia.aviation-civile.gouv.fr`: base aeronáutica de un país; a petición suya.
 - `www.sia.aviation-civile.gouv.fr`: cartas que abre el mapa; a petición suya.
 - `www.sia.aviation-civile.gouv.fr`: procedimientos de un aeródromo (SIA); cuando un vuelo lo necesita, como máximo una vez por ciclo AIRAC para cada aeródromo o archivo leído.

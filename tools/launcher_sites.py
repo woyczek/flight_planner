@@ -86,7 +86,7 @@ def rows(env=None):
     add(net_hosts.VATSIM_BOOKINGS, 'bookings')      # the button « Fetch VATSIM » of the planning of the orders: a gesture (the automatic import of the pages is IVAO's)
     add(net_hosts.EAD_ACCOUNT, 'ead')
     add(net_hosts.PYTHON_LIBS, 'pypi')
-    add(net_hosts.RAD_HOST, 'rad', kind(regen_auto.RAD_KEY), 'per-cycle')
+    add(net_hosts.RAD_HOST, 'rad', kind(regen_auto.RAD_KEY) if importlib.import_module('regen.rad').AUTO_TAKE is True else 'gesture', 'per-cycle')      # the take of the RAD without a gesture is SWITCHED OFF while `regen.rad.AUTO_TAKE` is False (a constant of the code): the row says `gesture` (on demand) then; the class is DEDUCED from the constant and from AUTO_OK, never written by hand (case K2841)
     add(net_hosts.GROUND_FETCH, 'ground', kind(('ground', 'fetch')), 'per-terrain-retry', (), const('regen.ground', 'RETRY_STEPS'))
     add(vatspy.HOSTS, 'sectors')
     return [out[k] for k in sorted(out)]

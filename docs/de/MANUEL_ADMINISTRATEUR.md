@@ -311,7 +311,7 @@ Vom Starter gelesen, nicht über eine Seite (aus seinen geschlossenen Tabellen v
 - `www.faa.gov`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
 - `www.lvnl.nl`: Website eines eAIP-Herausgebers; auf Ihre Anfrage.
 - `www.navcanada.ca`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
-- `www.nm.eurocontrol.int`: RAD von EUROCONTROL (Streckenbeschränkungen); wenn ein Flug es braucht, höchstens einmal pro AIRAC-Zyklus für jeden gelesenen Platz oder jedes gelesene Archiv.
+- `www.nm.eurocontrol.int`: RAD von EUROCONTROL (Streckenbeschränkungen); auf Ihre Anfrage.
 - `www.sia.aviation-civile.gouv.fr`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
 - `www.sia.aviation-civile.gouv.fr`: Karten, die die Karte öffnet; auf Ihre Anfrage.
 - `www.sia.aviation-civile.gouv.fr`: Verfahren eines Platzes (SIA); wenn ein Flug es braucht, höchstens einmal pro AIRAC-Zyklus für jeden gelesenen Platz oder jedes gelesene Archiv.

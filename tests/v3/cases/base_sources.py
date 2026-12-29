@@ -10562,6 +10562,7 @@ def _launcher_tables(c):
       static=True, tags=('launcher', 'security'),
       rule='the ergonomist, 23 Dec 2026 (backlog « Sites que la suite peut contacter »): the screen must say what the launcher contacts BY ITSELF, from the tables, never from a list copied by hand; the words belong to the screen')
 def k2832(c):
+    from unittest import mock
     off = os.environ.pop('SOG_NO_WEATHER_AUTO', None)      # the runner may stop the keeper of the weather: the view says what the code does, so the case reads it with the keeper allowed, then stopped
     try:
         tables, _ = _launcher_tables(c)
@@ -10592,7 +10593,7 @@ def k2832(c):
         P = importlib.import_module('regen_policy')
         W = importlib.import_module('weather_keep')
         rad = by.get(('www.nm.eurocontrol.int', 'rad'), {})
-        c.eq((rad.get('when'), rad.get('bound')), ('need', 'per-cycle'), 'the RAD (RAD_HOST) is read when a flight needs it, one archive per address and cycle: route/rad-take is in AUTO_OK, classed `need`', what='rad')
+        c.eq((rad.get('when'), rad.get('bound')), ('gesture', None), 'the RAD (RAD_HOST) is read at the request of the pilot while the take without a gesture is switched off (regen.rad.AUTO_TAKE is False): K2841 says the class from the constant', what='rad')
         c.ok(('route', 'rad-take') in P.AUTO_OK and list(N.RAD_HOST) == ['www.nm.eurocontrol.int'], 'AUTO_OK', 'and the code agrees: route/rad-take is in AUTO_OK')
         nm = by.get(('nomads.ncep.noaa.gov', 'weather'), {})
         c.eq((nm.get('when'), nm.get('bound'), W.RUN), ('auto', 'every-6h', 21600), 'the world weather (NOAA) is read by the launcher by itself, one run every six hours (weather_keep.RUN)', what='weather')
@@ -10616,7 +10617,9 @@ def k2832(c):
         c.eq((unclassed(P.AUTO_OK), unclassed(set(P.AUTO_OK) | {('zz', 'new')})), ([], [('zz', 'new')]), 'RED: a key added to AUTO_OK without its class is found by the same comparison (it would fail the case above)', what='red, key unclassed')
         kept = LS.AUTO_KIND.pop(('route', 'rad-take'))
         try:
-            c.eq({r['host']: r['when'] for r in LS.rows(env={}) if r['what'] == 'rad'}, {'www.nm.eurocontrol.int': 'auto'}, 'a key of AUTO_OK that has no class is said `auto`, the most open word, until it is classed', what='unclassed says auto')
+            with mock.patch.object(importlib.import_module('regen.rad'), 'AUTO_TAKE', True):      # the row only leaves `gesture` when the take without a gesture is switched on (K2841)
+                got_rad = {r['host']: r['when'] for r in LS.rows(env={}) if r['what'] == 'rad'}
+            c.eq(got_rad, {'www.nm.eurocontrol.int': 'auto'}, 'a key of AUTO_OK that has no class is said `auto`, the most open word, until it is classed', what='unclassed says auto')
         finally:
             LS.AUTO_KIND[('route', 'rad-take')] = kept
         # the bound of the ground layer, proved on the real function: a field held for the cycle is not asked again; a failure is
@@ -10842,3 +10845,40 @@ def k2941(c):
     c.eq(_k2941_screens(red['natCallers'], screens), (['report'], ['frame/lib/y.js']), 'RED: a module of another screen that calls natEnsure is a screen that PAGE_OF does not name, and a file of the frame that calls is a caller that belongs to no screen (a comment is no call)', what='red, callers')
     c.eq((red['autoBad'], red['natSenders']), (['apps/z.js:1'], ['modules/data/n.js']), 'RED: an automatic import of VATSIM and a second sender of the refresh of nat are found', what='red, auto')
     c.ok(_k2941_screens({'modules/fuel/module.js': [1], 'modules/maps/data.js': [1]}, screens)[0] != sorted(set(LS.PAGE_OF[('base', 'update')]) | {'data'}), 'differs', 'RED: a table that names a screen that does not call (`data`) is not what the pages do', what='red, table')
+
+
+@case('K2841', 'Sites the suite can contact: the line of the RAD (www.nm.eurocontrol.int) says the read starts by itself (`need`, « when a flight needs it ») ONLY when the take without a gesture is switched on (`regen.rad.AUTO_TAKE` is True) AND route/rad-take is in AUTO_OK; in every other case it says « at your request »: the class is DEDUCED from the constant and from the table, never written by hand; '
+      'the case switches the constant inside the test and sees the row, the bound and the text of the manual change with it, in the four languages',
+      'K', tags=('launcher',), static=True,
+      rule='Sécurisation (23 Dec 2026, then 29 Dec 2026, K2841): « la ligne du RAD n\'y est classée « automatique » que si AUTO_TAKE est True ET (route, rad-take) est dans AUTO_OK ; sinon « à la demande » ; le cas bascule AUTO_TAKE dans le test et voit la ligne basculer avec lui » ; the ergonomist (23 Dec 2026): nothing is written by hand')
+def k2841(c):
+    import importlib
+    import sys
+    from unittest import mock
+    sys.path.insert(0, str(c.root / 'tools'))
+    LS = importlib.import_module('launcher_sites')
+    H = importlib.import_module('help_sites')
+    RAD = importlib.import_module('regen.rad')
+    P = importlib.import_module('regen_policy')
+    key = ('route', 'rad-take')
+    host = 'www.nm.eurocontrol.int'
+
+    def row():
+        return [(r['when'], r['bound']) for r in LS.rows(env={}) if r['host'] == host and r['what'] == 'rad']
+
+    def line(lang):
+        return [x for x in H.sites_block(lang).split('\n') if f'`{host}`' in x]
+    saying = {'fr': ('quand un vol en a besoin', 'à votre demande'), 'en': ('when a flight needs it', 'at your request'),
+              'de': ('wenn ein Flug es braucht', 'auf Ihre Anfrage'), 'es': ('cuando un vuelo lo necesita', 'a petición suya')}
+    seen = {'shipped': (RAD.AUTO_TAKE, key in P.AUTO_OK), 'off': row(), 'off text': {lang: [(w[0] in x, w[1] in x) for x in line(lang)] for lang, w in saying.items()}}
+    with mock.patch.object(RAD, 'AUTO_TAKE', True):
+        seen['on'] = row()
+        seen['on text'] = {lang: [(w[0] in x, w[1] in x) for x in line(lang)] for lang, w in saying.items()}
+        with mock.patch.object(P, 'AUTO_OK', {k for k in P.AUTO_OK if k != key}):
+            seen['on, not in AUTO_OK'] = row()
+    with mock.patch.object(RAD, 'AUTO_TAKE', 1):      # only the boolean True switches the row on
+        seen['truthy but not True'] = row()
+    want = {'shipped': (False, True), 'off': [('gesture', None)], 'off text': {lang: [(False, True)] for lang in saying},
+            'on': [('need', 'per-cycle')], 'on text': {lang: [(True, False)] for lang in saying},
+            'on, not in AUTO_OK': [('gesture', None)], 'truthy but not True': [('gesture', None)]}
+    c.eq(seen, want, 'the row of the RAD follows the constant and the table: gesture while the take is off (as shipped), `need` with its bound when it is on and in AUTO_OK, gesture again without AUTO_OK or with a value that is not True; the generated text of the four languages follows', what='RAD row deduced')

@@ -306,7 +306,7 @@ Read by the launcher, not through a page (list computed from its closed tables o
 - `www.faa.gov`: aeronautical base of a country; at your request.
 - `www.lvnl.nl`: site of an eAIP publisher; at your request.
 - `www.navcanada.ca`: aeronautical base of a country; at your request.
-- `www.nm.eurocontrol.int`: EUROCONTROL RAD (route restrictions); when a flight needs it, at most once per AIRAC cycle for each field or archive read.
+- `www.nm.eurocontrol.int`: EUROCONTROL RAD (route restrictions); at your request.
 - `www.sia.aviation-civile.gouv.fr`: aeronautical base of a country; at your request.
 - `www.sia.aviation-civile.gouv.fr`: charts that the map opens; at your request.
 - `www.sia.aviation-civile.gouv.fr`: procedures of a field (SIA); when a flight needs it, at most once per AIRAC cycle for each field or archive read.
