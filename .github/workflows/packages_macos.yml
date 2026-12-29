@@ -68,7 +68,9 @@ jobs:
   pkg:
     name: pkg
     needs: lfs
-    runs-on: macos-15
+    # macos-26: Apple silicon, as macos-15 was. GitHub gave no macos-15 machine in two runs out of three on 29 Dec 2026
+    # (« The job was not acquired by Runner of type hosted even after multiple attempts »)
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       # the whole commit: the archive script reads every file it packs from git itself, not from the folder
@@ -123,7 +125,7 @@ jobs:
   trial:
     name: pkg, installed and started without network
     needs: pkg
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
       # the Mac of a pilot: nothing of the repository but the scripts of the trial and the list of the entries
