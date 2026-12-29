@@ -17530,18 +17530,19 @@ def _d414_want(nav, wide):
     for r in nav['rows']:
         name = r['to'] if r['kind'] == 'point' or r.get('ft') is None else f"{r['to']} · FL{r['ft'] // 100}"
         line = [name, deg(r['headingMagDeg']), kt(r['iasKt']), hmn(r['min'])]
-        out.append(line + [deg(r['trueDeg']), deg(r['magDeg']), kt(r['tasKt']), kt(r['gsKt']), hmn(r['cum'])] if wide else line)
+        out.append(line + [deg(r['trueDeg']), deg(r['magDeg']), kt(r['tasKt']), kt(r['gsKt']), hmn(r['cum']), '—'] if wide else line)   # « MORA ft » last: no cell in this chain's base (K3333)
     return out
 
 
 # the values pinned once from the first run of the chain (the plan nav_plan.js writes for this flight), each width
 EXPECT_390 = [['LUGEN', '157°', '200 kt', '0:08'], ['TOC · FL270', '123°', '200 kt', '0:32'], ['NEPIX', '123°', '198 kt', '0:06'],
               ['TOD · FL270', '125°', '198 kt', '0:13'], ['LFML', '125°', '—', '0:18']]
-EXPECT_1280 = [['LUGEN', '157°', '200 kt', '0:08', '154°', '153°', '279 kt', '279 kt', '0:08'],
-               ['TOC · FL270', '123°', '200 kt', '0:32', '124°', '122°', '279 kt', '279 kt', '0:40'],
-               ['NEPIX', '123°', '198 kt', '0:06', '124°', '122°', '300 kt', '340 kt', '0:46'],
-               ['TOD · FL270', '125°', '198 kt', '0:13', '126°', '124°', '300 kt', '340 kt', '0:59'],
-               ['LFML', '125°', '—', '0:18', '126°', '124°', '250 kt', '250 kt', '1:17']]
+# the last column, « MORA ft » (K3333): « — » here, the invented base of this chain has no MORA cell
+EXPECT_1280 = [['LUGEN', '157°', '200 kt', '0:08', '154°', '153°', '279 kt', '279 kt', '0:08', '—'],
+               ['TOC · FL270', '123°', '200 kt', '0:32', '124°', '122°', '279 kt', '279 kt', '0:40', '—'],
+               ['NEPIX', '123°', '198 kt', '0:06', '124°', '122°', '300 kt', '340 kt', '0:46', '—'],
+               ['TOD · FL270', '125°', '198 kt', '0:13', '126°', '124°', '300 kt', '340 kt', '0:59', '—'],
+               ['LFML', '125°', '—', '0:18', '126°', '124°', '250 kt', '250 kt', '1:17', '—']]
 
 
 # what the plan shows: the sheet's title, the typed lines, the header, each row's cells as they read (visible ones only), the section titles
@@ -17641,7 +17642,7 @@ def d414(c):
          'the heading, the IAS and the time', what='lines from the plan')
     c.eq(main, EXPECT_1280 if c.width >= 1000 else EXPECT_390, 'the plan nav_plan.js writes for this flight, pinned once', what='pinned lines')
     if c.width >= 1000:
-        c.eq(r['th'], ['Vers', 'Cap mag.', 'Vi', 'Temps', 'Rv', 'Rm', 'Vv', 'Vs', 'cumul'], 'at 1280 the second values are columns on the right',
+        c.eq(r['th'], ['Vers', 'Cap mag.', 'Vi', 'Temps', 'Rv', 'Rm', 'Vv', 'Vs', 'cumul', 'MORA ft'], 'at 1280 the second values are columns on the right',
              what='header')
         c.eq(sub, [], 'no line under the legs at 1280', what='sub lines')
     else:
@@ -17688,6 +17689,46 @@ def d414(c):
          'declination unknown: said, never estimated', what='unknowns')
     c.eq([o['th'], o['cap'], o['empty']], ['Cap vrai', _d414_want({'rows': [dict(nav['rows'][0], headingMagDeg=nav['rows'][0]['headingTrueDeg'])]}, False)[0][1], ''], 'without the declination the heading is the true one, and says so; no plan, '
          'nothing drawn', what='true heading')
+    c.check_errors()
+
+
+_K3333_MORA = """(lat, lon) => lat > 45.5 ? 2500 : lat > 44 ? 8350 : null"""   # invented cells: north 2 500 ft, middle 8 350 ft, south not in the base
+
+
+@case('K3333', 'The navigation plan of the Map has the column « MORA ft » of the brief, last, with the SAME reading (routeLegsMoraFt and navMora of '
+      'modules/fuel/auto_limits.js, the functions of the brief): each row its leg, « ≥ » when a cell of the leg is not read, « — » when nothing is; at 390 the '
+      'line under the row says « MORA … ft »', 'D', tags=('maps', 'fuel'), designs=('standard',), screens=True, night=False,
+      rule='The ergonomist, 29 Dec 2026 (night queue, item 1): « Le plan de navigation de la Carte prend la colonne « MORA ft » du brief, avec la MÊME lecture '
+           '(routeMoraFt, la même fonction que Carburant, jamais une seconde), « ≥ » quand la lecture est partielle ». Invented MORA cells (north 2 500, middle '
+           '8 350, south absent); the values are those the brief\'s own function gives for the same plan')
+def k3333(c):
+    f = _d414_chain(c)
+    c.open('maps', docs=_d414_docs(f), flight=False)
+    c.ready('maps', sheet=True)
+    c.page.add_style_tag(content='#fNotes{display:none!important}')
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S?.route?.flight?.quote?.nav", timeout=8000, what='the Map holds the flight Fuel wrote')
+    c.js("""() => { const S = window.__mp.S, a = S.ctx.aerodb, mora = %s; window.__mora = 0;
+      S.ctx = { ...S.ctx, aerodb: new Proxy(a, { get: (t, k) => k === 'mora' ? (lat, lon) => (window.__mora++, mora(lat, lon)) : typeof t[k] === 'function' ? t[k].bind(t) : t[k] }) };
+      S.navMora = null; return true }""" % _K3333_MORA)
+    c.tap('[data-module="maps"] .mp-chip[data-view="nav"]')
+    c.until("() => !!document.querySelector('[data-module=\"maps\"] .mp-dbody[data-kind=nav]:not([hidden]) .mp-nav table')", timeout=8000, what='the plan')
+    c.until("() => [...document.querySelectorAll('[data-navmora]')].some(x => /\\d/.test(x.textContent))", timeout=8000, what='the MORA of the legs')
+    got = c.js("""async () => { const A = await import('/modules/fuel/auto_limits.js'), S = window.__mp.S, n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim();
+      const T = await A.routeLegsMoraFt(S.route.flight.route.points, %s), want = A.navMora(S.route.flight.quote.nav.rows, T, { lang: 'fr' }).map(x => x == null ? '—' : n(x));
+      return { want, cells: [...document.querySelectorAll('[data-navmora]')].map(x => n(x.textContent)), th: n([...document.querySelectorAll('.mp-nav table thead th')].at(-1).textContent),
+        sub: [...document.querySelectorAll('.mp-nav tr.mp-nav-sub')].map(x => n(x.textContent)) } }""" % _K3333_MORA)
+    c.eq(got['th'], 'MORA ft', 'the last column is « MORA ft », the words of the brief', what='header')
+    c.eq(got['cells'], got['want'], 'each row the value of the brief\'s own functions for the same plan (no second reading)', what='MORA per row')
+    c.ok(any(x.startswith('≥ ') for x in got['want']) and any(x[0].isdigit() for x in got['want']), got['want'],
+         'the invented cells give a full value and a partial one (« ≥ ») on this flight', what='both kinds')
+    c.eq([('MORA ' + w + ' ft') in t for w, t in zip(got['want'], got['sub']) if w != '—'], [True] * len([w for w in got['want'] if w != '—']),
+         'the line under each row says « MORA … ft » (what 390 shows)', what='line under the row')
+    if c.width >= 1000:
+        c.ok(c.js("() => getComputedStyle(document.querySelector('[data-navmora]')).display") == 'table-cell', '', 'at 1280 the column is shown', what='wide column')
+    c.js("() => { document.querySelector('.mp-nav')?.scrollIntoView({ block: 'start' }); return true }")
+    c.wait(300)
+    c.shot(f'K3333_nav_mora_{c.width}.png')
     c.check_errors()
 
 

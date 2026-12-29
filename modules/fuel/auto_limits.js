@@ -8,6 +8,8 @@
 //   routeMoraFt(points, mora) → { ft, cells, unknown } : la plus haute MORA des cases d'un degré que la route traverse (chaque case
 //   demandée une fois ; mora(lat, lon) : aerodb.mora) ; create(state, refresh) → { floorFt() } : la même, lue une fois par route
 //   (state() : l'état du montage de module.js, S — ses points, son aerodb ; refresh() quand elle arrive et qu'« Auto » est en marche).
+//   routeLegsMoraFt(points, mora) → la route et ses tronçons, { …routeMoraFt, ids, legs } ; navMora(rows, T, { lang }) → la MORA de chaque ligne d'un plan
+//   de navigation (« 2 500 », « ≥ 8 350 », null), celle du brief et de la Carte.
 //   climbTo(lim, on, levelFt) → { h } | null : le niveau où « Auto » monte quand le relief est au-dessus de toute la série chiffrée.
 //   Le plancher des propositions de la décision du niveau (l'ergonome, 23 déc. 2026 : sécurité du vol) : le même, minFt d'autoLimits —
 //   levels.js n'y propose jamais rien dessous (o.floorFt) ; floorWord(ft, tt) → « Minimum : FL044 » ; floorSvg(D, x, y0, y1, tt) → son
@@ -120,6 +122,41 @@ export async function routeMoraFt(points, mora) {
     cells: cells.length,
     unknown
   };
+}
+
+/** La route ENTIÈRE puis chacun de ses tronçons, paire de points par paire, à la même lecture (routeMoraFt ; les cases déjà en mémoire) : { ft, cells,
+ *  unknown, ids, legs } — la colonne « MORA ft » d'un plan de navigation, celui du brief (brief_ctl.js) et celui de la Carte (nav_view.js) : UNE lecture. */
+export async function routeLegsMoraFt(points, mora) {
+  const pts = (Array.isArray(points) ? points : []).filter(p => Number.isFinite(+p?.lat) && Number.isFinite(+p?.lon)),
+    [v, ...legs] = await Promise.all([routeMoraFt(pts, mora), ...pts.slice(1).map((b, i) => routeMoraFt([pts[i], b], mora))]);
+  return {
+    ...v,
+    ids: pts.map(p => String(p.id || '')),
+    legs
+  };
+}
+
+/** La MORA de chaque ligne d'un plan de navigation (rows de nav_plan.js ; T : routeLegsMoraFt) : une ligne « point » prend le plus haut des tronçons depuis le
+ *  point précédent du plan jusqu'au sien, retrouvé par son nom dans l'ordre du chemin ; un TOC ou un TOD prend celle du tronçon qui le contient (la ligne « point »
+ *  suivante). Un tronçon lu en partie : « ≥ » ; rien de lu : null (« — »), jamais une valeur supposée. Un nom qu'on ne retrouve pas est entre le dernier point
+ *  retrouvé et le suivant : il prend le plus haut des tronçons entre eux (la valeur prudente). lang : les chiffres groupés à la façon de la langue. */
+export function navMora(rows, T, h) {
+  const out = rows.map(() => null);
+  if (!T || !Array.isArray(T.legs) || !Array.isArray(T.ids)) return out;
+  let at = 0,
+    from = 0;
+  rows.forEach((r, i) => {
+    if (r.kind && r.kind !== 'point') return;
+    const j = T.ids.indexOf(String(r.to || ''), at + 1);
+    if (j < 0) return;
+    const legs = T.legs.slice(at, j),
+      ft = Math.max(0, ...legs.map(l => +l?.ft || 0)),
+      txt = ft > 0 ? `${legs.some(l => !l || l.unknown > 0) ? '≥ ' : ''}${Math.round(ft).toLocaleString(h?.lang)}` : null;
+    for (let k = from; k <= i; k++) out[k] = txt;
+    at = j;
+    from = i + 1;
+  });
+  return out;
 }
 
 /** SOG-0653 : le plancher du relief d'une route, lu une fois par route (ses points, à 1/1000 de degré) ; 0 tant qu'il n'est pas lu, puis

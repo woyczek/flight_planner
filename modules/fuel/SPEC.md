@@ -1093,7 +1093,7 @@ Autonomie line: `autonomy.js` compares quantities and gives no duration »; the 
   (« MORA ≥ … » when read in part), source « Carte : cases MORA ». « Sous la MORA », never « sous le relief »: under the MORA one is under
   the margin, not under the ground. Said, never refused — the rule of « Minimum : FL… » under the Level field. Cases F509, F510, F511.
 - **Per leg, in the navigation plan of the brief** (case F512): a last column « MORA ft », the highest cell of each leg, read with the
-  same `routeMoraFt` pair of points by pair (`d.terrain.legs`, `navMora` of `brief.js`). A row finds its point by its name in the order
+  same `routeMoraFt` pair of points by pair (`d.terrain.legs`: `routeLegsMoraFt` and `navMora` of `auto_limits.js`, re-exported by `brief.js`; the Map's navigation plan reads the same two, case K3333). A row finds its point by its name in the order
   of the path; a TOC or a TOD takes the value of the WHOLE leg it cuts (prudent: the cut part may not cross the highest cell); a leg read
   in part: « ≥ 8 350 »; nothing read: « — ». The copied text carries the column. The Map's own navigation plan is not changed.
 - **Known limit at 390** (admitted by the ergonomist, 29 Dec 2026): the seven columns fit the frame with the widest plausible values

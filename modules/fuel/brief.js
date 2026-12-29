@@ -33,6 +33,9 @@
 import {
   TX
 } from './brief_view.js';
+import {
+  navMora
+} from './auto_limits.js';
 import * as MV from './mass_view.js';
 import * as LV from './load_view.js';
 import * as PVT from './policy_view.js';
@@ -735,28 +738,10 @@ export function hoursOf(d, h) {
 }
 
 /** Le plan de navigation : les lignes de nav_plan.js (point, route magnétique, NM, heure, carburant, à bord) ; absent sans lignes. */
-/** La MORA de chaque ligne du plan (d.terrain.legs : un tronçon par paire de points du chemin, d.terrain.ids leurs noms) : une ligne « point »
- *  prend le plus haut des tronçons depuis le point précédent du plan jusqu'au sien, retrouvé par son nom dans l'ordre du chemin ; un TOC ou
- *  un TOD prend celle du tronçon qui le contient (la ligne « point » suivante). Un tronçon lu en partie : « ≥ » ; rien de lu : null (« — »), jamais une valeur supposée. Un nom
- *  qu'on ne retrouve pas est entre le dernier point retrouvé et le suivant : il prend le plus haut des tronçons entre eux (la valeur prudente). */
-export function navMora(rows, T, h) {
-  const out = rows.map(() => null);
-  if (!T || !Array.isArray(T.legs) || !Array.isArray(T.ids)) return out;
-  let at = 0,
-    from = 0;
-  rows.forEach((r, i) => {
-    if (r.kind && r.kind !== 'point') return;
-    const j = T.ids.indexOf(String(r.to || ''), at + 1);
-    if (j < 0) return;
-    const legs = T.legs.slice(at, j),
-      ft = Math.max(0, ...legs.map(l => +l?.ft || 0)),
-      txt = ft > 0 ? `${legs.some(l => !l || l.unknown > 0) ? '≥ ' : ''}${ftNum(ft, h)}` : null;
-    for (let k = from; k <= i; k++) out[k] = txt;
-    at = j;
-    from = i + 1;
-  });
-  return out;
-}
+// la MORA de chaque ligne du plan : auto_limits.js navMora, la même pour la Carte (nav_view.js) ; exportée ici aussi (F512 la lit de brief.js)
+export {
+  navMora
+};
 
 function navOf(d, h) {
   const rows = d.nav?.rows;

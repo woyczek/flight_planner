@@ -1222,6 +1222,7 @@ to its size. A new content replaces the open one; opening the airspaces list rel
 
 ### 7.3 The chips: Profile · Weather · Navigation plan · "i"
 
+- **The navigation plan says the MORA of each leg** (the ergonomist, 29 Dec 2026; case K3333): the last column « MORA ft » of the brief of Fuel, with the SAME reading and rule — `routeLegsMoraFt` and `navMora` of `modules/fuel/auto_limits.js` (the local base, no network), read once per route (`nav_view.js` `legsMora`), the open view redrawn when it arrives; « ≥ » when a cell of the leg is not read, « — » when nothing is. At 390 the line under the row says « MORA 2 500 ft », never cut.
 - **Always four**, in that order (the navigation plan since SOG-0928, the ergonomist, 13 Dec 2026), in the head row at its right (bare head: 28 px chips with the primitive's 44 px touch
   zone; titled head: in the row, 40 px), icons `chart` / `cloud` / `table` (the frame's table icon) / "i" with a hairline and the accent when pressed,
   `aria-pressed`, their names in `title` / `aria-label` ("Vertical profile", "Weather cross-section", « Plan de navigation », "Legend", four

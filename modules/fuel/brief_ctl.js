@@ -16,7 +16,7 @@ import {
 } from '../../frame/lib/clipboard.js';
 import * as DL from './daylight.js';
 import {
-  routeMoraFt
+  routeLegsMoraFt
 } from './auto_limits.js'; // le relief de la route : la même lecture que le plancher d'« Auto »
 import {
   endurance
@@ -81,16 +81,11 @@ export function createBriefCtl(api) {
       terrain.key = k;
       terrain.v = null;
       const db = S()?.ctx?.aerodb;
-      // la route entière, puis chaque tronçon (la colonne « MORA » du plan de navigation) : la même lecture, les cases déjà en mémoire
-      const mora = (lat, lon) => db.mora(lat, lon);
-      if (pts.length >= 2 && db?.mora) Promise.all([routeMoraFt(pts, mora), ...pts.slice(1).map((b, i) => routeMoraFt([pts[i], b], mora))])
-        .then(([v, ...legs]) => {
+      // la route entière, puis chaque tronçon (la colonne « MORA » du plan de navigation) : auto_limits.js routeLegsMoraFt, la lecture de la Carte aussi
+      if (pts.length >= 2 && db?.mora) routeLegsMoraFt(pts, (lat, lon) => db.mora(lat, lon))
+        .then(v => {
           if (terrain.key !== k) return;
-          terrain.v = {
-            ...v,
-            ids: pts.map(p => String(p.id || '')),
-            legs
-          };
+          terrain.v = v;
           if (S()?.brief) draw();
         }, e => console.warn('fuel: the terrain of the route could not be read', e));
     }

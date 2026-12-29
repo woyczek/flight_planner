@@ -88,6 +88,8 @@ export const TX = {
   navVi: ['Vi', 'IAS', 'IAS', 'VI'],
   navTime: ['Temps', 'Time', 'Zeit', 'Tiempo'],
   navTotal: ['Total', 'Total', 'Gesamt', 'Total'],
+  // la dernière colonne du plan, celle du brief de Carburant (« MORA ft », brief_view.js navCols)
+  navMoraCol: ['MORA ft', 'MORA ft', 'MORA ft', 'MORA ft'],
   navRv: ['Rv', 'TT', 'rwK', 'Rv'],
   navRm: ['Rm', 'MT', 'mwK', 'Rm'],
   navVv: ['Vv', 'TAS', 'TAS', 'Vv'],
