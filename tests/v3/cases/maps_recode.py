@@ -26219,3 +26219,50 @@ def k3302(c):
       return { top: n.scrollTop, starts: [...n.children].map(k => Math.round(k.getBoundingClientRect().top - t)) } }""")
     c.ok(s['top'] > 0 and any(abs(v) <= 1 for v in s['starts']), str(s), 'after a scroll, a note starts at the top of the box: whole, never cut in the middle', what='snapped')
     c.check_errors()
+
+
+_K3303_JS = """() => { const S = window.__mp.S, g = S.geo || {}, b = (g.drawn && g.drawn.planBoxes) || null;
+  return { prof: Math.round(S.profBox.getBoundingClientRect().height), boxes: b && b.map(r => ({ k: r.k, x0: +r.x0.toFixed(1), y0: +r.y0.toFixed(1), x1: +r.x1.toFixed(1), y1: +r.y1.toFixed(1) })),
+    frame: g.W ? { x0: g.padL, y0: g.padT, x1: g.W - g.padR, y1: g.H - g.padB } : null, pos: S.sh.pos } }"""
+
+
+def _k3303_check(c, r, where):
+    """Every label box of the plan (TOC, TOD, the level of the cruise) inside the plot frame, no two of them overlapping."""
+    b, f = r['boxes'], r['frame']
+    c.ok(b is not None and f is not None, str(r), f'{where}: the profile says the boxes of the labels of its plan', what='boxes')
+    out = [x for x in b if x['x0'] < f['x0'] - .5 or x['x1'] > f['x1'] + .5 or x['y0'] < f['y0'] - .5 or x['y1'] > f['y1'] + .5]
+    c.eq(out, [], f'{where}: no label leaves the plot frame {f} (red before: TOC and TOD above the cruise bit its top line)', what='outside the frame')
+    hit = [(p['k'], q['k']) for i, p in enumerate(b) for q in b[i + 1:] if p['x0'] < q['x1'] and q['x0'] < p['x1'] and p['y0'] < q['y1'] and q['y0'] < p['y1']]
+    c.eq(hit, [], f'{where}: no two labels overlap {b}', what='overlaps')
+
+
+@case('K3303', 'The TOC and TOD labels of the profile never leave its frame nor cover another label: without room above the cruise they go below it, toward the inside '
+      '(TOC right of its point, TOD left of its own), and the level of the cruise gives way to them; with room, nothing changes', 'D',
+      tags=('maps', 'sheet'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule="The ergonomist (29 Dec 2026, way « a »): on a profile 94 px high (the expanded sheet of a flight without a base, its notes under it) « TOC ≈ 19 NM » and "
+           "« TOD ≈ 40 NM » bit the top line of the frame; no label overlaps the frame or another label; without room above the cruise, TOC and TOD go below it, "
+           "toward the inside of the cruise, never over the slopes; if they then touch the level label in the middle, it is not drawn (the level is in the title "
+           "and on the axis); with room (the ordinary profile, 190 px), nothing changes")
+def k3303(c):
+    # the ordinary profile (190 px at the default position): its labels above the cruise, as before
+    _k33_ordinary(c)
+    c.wait(500)
+    a = c.js(_K3303_JS)
+    _k3303_check(c, a, 'ordinary profile')
+    ks = {x['k']: x for x in a['boxes']}
+    c.ok({'TOC', 'TOD', 'level'} <= set(ks), str(a['boxes']), 'the ordinary profile writes TOC, TOD and the level of its cruise', what='ordinary labels')
+    c.ok(ks['TOC']['y1'] < ks['level']['y0'] and ks['TOD']['y1'] < ks['level']['y0'], str(a['boxes']), 'with room, TOC and TOD stay above the cruise (the level label under its line)', what='above')
+    c.shot(f'K3303_ordinary_{c.width}.png')
+    # the expanded sheet of the flight without a base: the profile is short
+    _k33_open(c)
+    c.tap('[data-module=maps] .mp-chip[data-notes]')
+    c.settle()
+    c.wait(700)
+    b = c.js(_K3303_JS)
+    if c.width < 1000:
+        c.ok(b['pos'] == 'expanded' and b['prof'] <= 100, str(b), 'the short profile of the expanded sheet (94 px at 390)', what='short profile')
+    _k3303_check(c, b, 'short profile')
+    ks = {x['k']: x for x in b['boxes']}
+    c.ok({'TOC', 'TOD'} <= set(ks), str(b['boxes']), 'the short profile still writes TOC and TOD', what='short labels')
+    c.shot(f'K3303_short_{c.width}.png')
+    c.check_errors()
