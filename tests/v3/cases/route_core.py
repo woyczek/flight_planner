@@ -3088,11 +3088,61 @@ def k2739(c):
     c.eq(tuple(sorted(xlsx.CODES)), ('encoding', 'invalid', 'refused', 'too-large', 'unreadable'), 'the five closed codes of the reader, the ones the job says', what='codes')
 
 
+# K2689: everything in tools/route_engine that writes nav.edges, or a segment of it in place, and where it runs. The kept whole graph (Nav.whole_graph) holds
+# its list and its length: a segment changed in place after the first graph would not be seen. Every writer runs while the Nav is BUILT (Nav.__init__ and
+# Nav._xplane_overlay, which only Nav.__init__ calls), before any graph; a new one is red here until it says how the kept graph stays right.
+EDGE_WRITERS = [
+    ('engine', 'Nav.__init__', 'assign edges'), ('engine', 'Nav.__init__', 'edges.append'), ('engine', 'Nav.__init__', 'nat_layer.add()'),
+    ('engine', 'Nav.__init__', 'self._xplane_overlay()'), ('engine', 'Nav._xplane_overlay', 'edges.append'),
+    ('engine', 'Nav._xplane_overlay', 'official_net.freeze()'), ('engine', 'Nav._xplane_overlay', 'official_net.restore()'),
+    ('engine', 'Nav._xplane_overlay', 'official_net.rollback()'), ('engine', 'Nav._xplane_overlay', 'xplane_fill.fill_zone()'),
+    ('nat_layer', 'add', 'edges.append'), ('official', 'freeze', 'assign edges'), ('official', 'restore', 'edges.extend'), ('official', 'rollback', 'assign edges'),
+    ('official', 'rollback', 'restore()'), ('xplane_fill', 'fill', 'segment written in place'), ('xplane_fill', 'fill_zone', 'fill()'),
+]
+
+
+def _edge_writers():
+    """[(module, function, what)] of every write of nav.edges, of a segment of it in place (xplane_fill.fill), and of every call of a writer, in
+    tools/route_engine, sorted."""
+    import ast
+    mut = {'append', 'extend', 'insert', 'remove', 'pop', 'clear', 'sort', 'reverse'}
+    calls = {('official_net', 'freeze'), ('official_net', 'restore'), ('official_net', 'rollback'), ('xplane_fill', 'fill_zone'), ('nat_layer', 'add'),
+             ('self', '_xplane_overlay')}
+    out = set()
+    for path in sorted((ROOT / 'tools' / 'route_engine').glob('*.py')):
+        mod = path.stem
+
+        def walk(node, where):
+            for ch in ast.iter_child_nodes(node):
+                inner = where + [ch.name] if isinstance(ch, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else where
+                at = '.'.join(where)
+                if isinstance(ch, (ast.Assign, ast.AugAssign)):
+                    for tg in (ch.targets if isinstance(ch, ast.Assign) else [ch.target]):
+                        if isinstance(tg, ast.Attribute) and tg.attr == 'edges':
+                            out.add((mod, at, 'assign edges'))
+                        if isinstance(tg, ast.Subscript) and isinstance(tg.value, ast.Attribute) and tg.value.attr == 'edges':
+                            out.add((mod, at, 'setitem edges'))
+                        if mod == 'xplane_fill' and isinstance(tg, ast.Subscript) and isinstance(tg.value, ast.Name) and tg.value.id == 'e':
+                            out.add((mod, at, 'segment written in place'))
+                if isinstance(ch, ast.Call):
+                    fn = ch.func
+                    if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Attribute) and fn.value.attr == 'edges' and fn.attr in mut:
+                        out.add((mod, at, 'edges.' + fn.attr))
+                    if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and (fn.value.id, fn.attr) in calls:
+                        out.add((mod, at, f'{fn.value.id}.{fn.attr}()'))
+                    if isinstance(fn, ast.Name) and ((mod, fn.id) in (('official', 'restore'), ('xplane_fill', 'fill'))):
+                        out.add((mod, at, fn.id + '()'))
+                walk(ch, inner)
+        walk(ast.parse(path.read_text(encoding='utf-8')), [])
+    return sorted(out)
+
+
 @case('K2689', 'Route engine, the WHOLE directed graph (Nav.graph with no level, no airway, both senses allowed) is made once per list of segments and '
       'handed out as NEW lists each time: the same arcs in the same order as the graph made the old way (one-way segments, segments with no sense, '
       'published permissions oriented by sense, a refused segment), every segment oriented once however many graphs are asked; changing a list of '
       'one graph changes no other; a segment added to the list, or a list replaced (official.freeze), even by one of the same length, is in the next '
-      'graph (the kept entry holds its list, so that no other list takes its identity); release_graph_caches '
+      'graph (the kept entry holds its list, so that no other list takes its identity); everything that writes nav.edges or a segment in place '
+      'runs while the Nav is built, before any graph (a closed list, read in the code); release_graph_caches '
       'forgets it; a graph at a level or of one airway is made as before', 'K', static=True, tags=('route-core',),
       rule='Optimisation, 29 Dec 2026: every graph with steps or at a constant level (the default) starts from this graph; each level tried (the '
       'fallback levels of a refused plan, the « Auto » search) made it again, 60 to 90 ms a level on a base of Europe, for the same result')
@@ -3149,6 +3199,7 @@ def k2689(c):
     got['same length, other list'] = (dict(other) == old_way(nav) and sorted(other) == ['A', 'G'], isinstance(entry, tuple) and entry[0] is nav.edges)
     nav.release_graph_caches()
     got['released'] = nav.__dict__.get('_whole_graph_cache') == {}
+    got['writers'] = _edge_writers()
     level = nav_of(list(edges))
     by_level = level.graph(330)
     want = collections.defaultdict(list)
@@ -3158,6 +3209,6 @@ def k2689(c):
     got['at a level, of an airway'] = (dict(by_level) == dict(want), '_whole_graph_cache' in level.__dict__,
                                         sorted(level.graph(None, 'UM2')) == ['D', 'E'], '_whole_graph_cache' in level.__dict__)
     c.eq(got, {'same arcs as before': (True, True, True), 'oriented once': (len(edges), 0), 'new lists': (True, True, True), 'shared segment': True,
-               'segment added': (True, True), 'list replaced': True, 'same length, other list': (True, True), 'released': True, 'at a level, of an airway': (True, False, True, False)},
+               'segment added': (True, True), 'list replaced': True, 'same length, other list': (True, True), 'released': True, 'writers': sorted(EDGE_WRITERS), 'at a level, of an airway': (True, False, True, False)},
          'the whole graph is made once per list of segments, the same arcs as before, handed out in new lists; a level or an airway is made as before',
          what='whole graph')
