@@ -22874,6 +22874,53 @@ def k2322(c):
     c.eq(missing, [], 'the English, German and Spanish pages carry the same text, in their language, in the same step', what='quotes in four languages')
 
 
+@case('K3377', 'The Windows installer tutorial (docs/tutorial/installation.windows.<lang>.md) quotes what the installer really says: in the two steps of the installer, every phrase between quotation marks is a piece of a text of desktop/installed/installer_texts.json in the SAME language, each cited text is quoted in the four languages, and the three Start menu entries carry the names of layout.json', 'K',
+      static=True,
+      rule='29 Dec 2026 (the Relay, on ef710e555c: « un cas qui compare les phrases citées à installer_texts.json, dans les quatre langues. Sans lui, un mot changé par la Ferme rendrait la page fausse sans que rien ne rougisse »). The page was written from the build farm\'s branch (claude/ferme-builds-v3-b817, 0a4feab0e3) before the installer reached v3: while desktop/installed/installer_texts.json is absent the case is SKIPPED with that reason, never green; it can be green only on the farm\'s branch or once the installer is posed. Placeholders are filled as the build does: {floor} and {ceiling} from tools/python_floor.py, [ProductName] with PRODUCT of build_windows.py. The quotes of the other steps (the launcher, Windows) are not judged here.')
+def k3377(c):
+    import json
+    tut, inst = ROOT / 'docs' / 'tutorial', ROOT / 'desktop' / 'installed'
+    if not (inst / 'installer_texts.json').is_file():
+        c.skip('desktop/installed/installer_texts.json is not on this branch (the installer is not posed yet): the quotes of the page cannot be compared; green only on the build farm\'s branch or after its pose')
+    texts = json.loads((inst / 'installer_texts.json').read_text(encoding='utf-8'))['windows']
+    layout = json.loads((inst / 'layout.json').read_text(encoding='utf-8'))
+    floor_src = (ROOT / 'tools' / 'python_floor.py').read_text(encoding='utf-8')
+    lo, hi = (re.search(name + r' = \(3, (\d+)\)', floor_src).group(1) for name in ('MIN_PYTHON', 'MAX_PYTHON'))
+    product = re.search(r"^PRODUCT = '([^']+)'", (inst / 'build_windows.py').read_text(encoding='utf-8'), re.M).group(1)
+    names = {e['id']: e['name'] for e in layout['entries']}
+    langs = ('fr', 'en', 'de', 'es')
+    head = {'fr': r'## Étape (\d+)\. ', 'en': r'## Step (\d+)\. ', 'de': r'## Schritt (\d+)\. ', 'es': r'## Paso (\d+)\. '}
+    marks = {'fr': ('«', '»'), 'es': ('«', '»'), 'en': ('“', '”'), 'de': ('„', '“')}
+    cited = ('welcome_what', 'welcome_where', 'welcome_py_found', 'welcome_py_missing', 'welcome_unsigned', 'progress_text', 'cond_newer',
+             'exit_installed', 'fatal_text', 'btn_install', 'btn_finish')   # the texts the page quotes: a text no longer quoted, or a new one, is a decision
+    installer_steps = (3, 4)   # « read the window, Install » and « Finish »
+
+    def norm(s):
+        s = s.replace('’', "'").replace('\u202f', ' ').replace('\u00a0', ' ')
+        return re.sub(r'\s+', ' ', s).strip()
+
+    def said(key, lang):
+        s = texts[key][lang].replace('&', '').replace('[ProductName]', product)
+        for k, v in (('floor', lo), ('ceiling', hi), ('pilot', names['pilot'][lang]), ('company', names['company'][lang]), ('maintenance', names['maintenance'][lang])):
+            s = s.replace('{' + k + '}', v)
+        return norm(s)
+
+    def quotes(text, lang):
+        opening, closing = marks[lang]
+        return [norm(q) for q in re.findall(re.escape(opening) + r'([^' + opening + closing + r']+)' + re.escape(closing), text) if len(norm(q)) >= 4]
+
+    for lang in langs:
+        md = (tut / f'installation.windows.{lang}.md').read_text(encoding='utf-8').replace('\r\n', '\n')
+        parts = {int(m.group(1)): part for part in re.split(r'(?m)^(?=## )', md) for m in [re.match(head[lang], part)] if m}
+        c.ok(all(n in parts for n in installer_steps), sorted(parts), f'{lang}: the page has the steps of the installer {installer_steps}', what=f'{lang} steps')
+        got = [q for n in installer_steps for q in quotes(parts.get(n, ''), lang)]
+        all_said = [said(k, lang) for k in texts if isinstance(texts[k], dict) and lang in texts[k]]
+        c.eq([q for q in got if not any(q in s for s in all_said)], [], f'{lang}: every phrase quoted in the steps of the installer is a piece of a text of the installer, in this language', what=f'{lang} quotes')
+        c.eq([k for k in cited if not any(q in said(k, lang) and len(q) >= min(12, len(said(k, lang))) for q in got)], [], f'{lang}: each cited text of the installer is quoted on the page', what=f'{lang} cited')
+        c.eq([names[i][lang] for i in ('pilot', 'company', 'maintenance') if f'**{names[i][lang]}**' not in md], [], f'{lang}: the three Start menu entries carry the names of layout.json', what=f'{lang} entries')
+        c.ok(f'3.{lo}' in md and f'3.{hi}' in md, '', f'{lang}: the page says the Python versions of tools/python_floor.py (3.{lo} to 3.{hi})', what=f'{lang} python')
+
+
 @case('K2134', 'First start (alpha 7, frame/lib/first_start.js): a NEW device (no identity, no welcome card seen, no level chosen) starts at the Discovery level and is marked « first start » (device/tutorial.json); a device that was already used is marked passed and KEEPS the level it had, level.json written BEFORE anything else changes', 'K',
       designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
       rule="21 Dec 2026 (the user: « le niveau par défaut est censé être Découverte »; the ergonomist: only for a NEW device, one that already has an identity keeps its level): the decision « passed or new » is made BEFORE anything is written. Proofs of a used device: an identity, `welcomed` in device/help.json, a level chosen. A used device without a level chosen was at the old default (Everyday): level.json = 2 is WRITTEN once, so the change of default never moves it. A device that carries device/tutorial.json is never decided again (a trigram set later does not make it « legacy »).")
