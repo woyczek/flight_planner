@@ -739,6 +739,8 @@ class Jobs:
                         return queued
                     return {'ok': False, 'status': 409, 'reason': 'busy', 'message': 'a job is already running', 'job': self.cur.id, 'running': self._summary(self.cur)}
             elif alone is not None:      # le travail de la paire qui reste court sur la place d'à côté : il tient la place pour toute autre opération
+                if (queued := regen_auto.queue_busy(self, key, a, author, why, screen, page_auto, _resume)) is not None:      # route/rad-take `auto` : la file de reprise, comme derrière `cur`
+                    return queued
                 return {'ok': False, 'status': 409, 'reason': 'busy', 'message': 'a job is already running', 'job': alone.id, 'running': self._summary(alone)}
             free = _gap_free(key, a)      # SOG-0666 : la lecture de l'état (sans réseau) ne compte pas dans l'attente et n'y est pas soumise
             gap, now = None if free else self.min_gap.get(key), time.time()
