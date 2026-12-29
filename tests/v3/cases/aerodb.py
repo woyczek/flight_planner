@@ -41202,10 +41202,10 @@ const count = (html, re) => (html.match(re) || []).length;
 const mkBox = () => ({ innerHTML: '', isConnected: true, parentElement: null, append() {}, querySelector: () => null, onclick: null });
 const index = { schema: 2, kind: 'index', zones: {} };
 // the launcher of the case: `view` is the job of the base that runs elsewhere (the flight's need, the usual aerodrome), `started` the jobs the block itself starts
-let view = null, ownJob = null; const started = [];
+let view = null, ownJob = null, cut = false; const started = []; // `cut`: the reads of `regen/job` fail (the request is cut, a 500): the launcher answers nothing readable
 const launcher = { info: () => ({ host: '127.0.0.1', lan: false }),
-  request: async r => r === 'regen/verbs' ? { status: 200, body: { verbs: ['base/update', 'base/hosts', 'base/cycle'] } } : r === 'regen/job' ? { body: view || { job: null } } : null,
-  call: async r => r === 'regen/job' ? (view || { job: null }) : null,
+  request: async r => r === 'regen/verbs' ? { status: 200, body: { verbs: ['base/update', 'base/hosts', 'base/cycle'] } } : r === 'regen/job' ? (cut ? null : { body: view || { job: null } }) : null,
+  call: async r => r === 'regen/job' ? (cut ? { ok: false, offline: true, route: 'regen/job' } : (view || { job: null })) : null,
   job: async (route, body) => { if (body.verb === 'cycle') return { state: 'done', result: { ok: true, items: [] } }; if (body.verb === 'hosts') return { state: 'done', result: { ok: true, hosts: ['example.org'] } }; started.push(body); return ownJob || { state: 'done', result: { ok: true } }; } };
 const reader = { read: async p => p === 'sia/base/index.json' ? { value: index, rev: 'r' } : null, list: async prefix => ['sia/base/index.json'].filter(p => p.startsWith(prefix)), watch: () => () => {}, put: async () => ({ rev: 'w' }) };
 const mk = () => ctx.AeroDB.create({ reader, lnmperf: false, now: () => Date.parse('2026-11-10T12:00:00Z'), readWait: 200, airports: raw, launcher });
@@ -41292,6 +41292,16 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
   ownJob = realFail; await db.reference.take([{ zone: 'fr', layer: 'spaces' }]); await tick(150); ownJob = { status: 409, reason: 'auto-limit' }; await db.reference.take([{ zone: 'fr', layer: 'airways' }]); await tick(100); ownJob = null; natLast();
   x = await draw('LFXC'); await tick(80);
   out.refusedAfterFail = { failed: count(x.box.innerHTML, /data-state="failed"/g), cause: /pas de réseau/.test(text(x.box.innerHTML)), update: count(x.box.innerHTML, /data-update/g) };
+  // 13. AN UNREADABLE ANSWER IS NOT THE END OF A JOB (Essais, then Features, 29 Dec 2026: K3006 with the reads of `regen/job` cut for 4 s): while it follows a job the block reads `regen/job` again and again; a read that FAILS (the request cut, a 500) used to look like « no job », so the block went back to « pas encore construite » while the job ran, and nothing followed it again; only a READABLE answer ends the following (the job finished, or another one), and a launcher that answers nothing for good ends it too (the block does not stay « en construction… » forever)
+  const buildingOf = y => count(y.box.innerHTML, /data-state="building"/g);
+  ctx.AeroDBBaseAbsent.W.unreadMax = 6;
+  view = job({ id: 'ju1' }); cut = false; x = await draw('EBXA'); await tick(80); const ub = buildingOf(x);
+  cut = true; await tick(100); const uc = buildingOf(x); cut = false; await tick(100); const ud = buildingOf(x);
+  view = job({ id: 'ju1', state: 'done', result: { ok: true } }); await tick(150);
+  out.unreadWhile = { before: ub, cut: uc, back: ud, ended: buildingOf(x) };
+  view = job({ id: 'ju2' }); cut = true; x = await draw('EBXA'); await tick(80); const u0 = buildingOf(x); cut = false; await tick(150);
+  out.unreadAtDraw = { whileCut: u0, after: buildingOf(x) }; view = null; await tick(150);
+  view = job({ id: 'ju3' }); x = await draw('EBXA'); await tick(80); cut = true; await tick(700); out.unreadForever = { building: buildingOf(x) }; cut = false; view = null; await tick(80);
   console.log(JSON.stringify(out)); process.exit(0);
 })().catch(e => { console.log('ERR ' + (e && e.stack || e)); process.exit(1); });
 """
@@ -41313,6 +41323,9 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
     c.eq(o['failThenNatRunning'], {'failed': 1, 'building': 0, 'stop': 0}, 'a failure of a flight\'s country, then a NAT read running: the page reopened still says the cause, no build, no stop', what='failure then NAT')
     c.eq(o['refusedAlone'], {'failed': 0, 'update': 1, 'cause': False}, 'the launcher REFUSES the automatic request (409 `auto-limit`) and no job starts: the block says no cause and keeps its button (the base is not built), not « n\'a pas abouti » with « Réessayer »', what='refusal alone')
     c.eq(o['refusedAfterFail'], {'failed': 1, 'cause': True, 'update': 0}, 'a refusal after a REAL failure (of slices: the cause alone) does not erase it: the cause of that failure is still said', what='refusal after failure')
+    c.eq(o['unreadWhile'], {'before': 1, 'cut': 1, 'back': 1, 'ended': 0}, 'the reads of `regen/job` FAIL while a job is followed: the block stays « en construction… » (a read that fails is not the end), follows again when they answer, and ends only on the readable end of the job', what='unreadable while following')
+    c.eq(o['unreadAtDraw'], {'whileCut': 0, 'after': 1}, 'the read made when the block is drawn fails: the block does not give up, it adopts the job as soon as a read answers', what='unreadable at draw')
+    c.eq(o['unreadForever'], {'building': 0}, 'a launcher that answers nothing for good: the block does not stay « en construction… » forever (the bound of `W.unreadMax` reads)', what='unreadable forever')
     c.eq(o['otherCountry'], {'cause': False, 'retry': False, 'update': 1, 'failed': 0}, 'France failed: the absent block of ANOTHER country takes neither its cause nor « Réessayer » (it keeps its own button « Mettre à jour ma base »)', what='other country')
     c.eq(o['sameCountry'], {'cause': True, 'retry': True}, 'the block of the country that failed, drawn again, still says the cause and « Réessayer »', what='same country')
     c.eq(o['natAfterFail'], {'failed': 1, 'cause': True, 'update': 1}, 'the last job of the launcher is the read of the NAT routes (not of the block): the failure of the flight\'s country (whole country) is still said, with its cause and « Réessayer »', what='NAT hides nothing')

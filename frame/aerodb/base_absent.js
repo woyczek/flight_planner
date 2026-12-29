@@ -77,6 +77,7 @@
       'Die Aktualisierung der Basis ist nicht abgeschlossen.', 'La actualización de la base no se completó.'
     ],
     pollMs: 1500, // le pas du suivi d'un travail lancé par un autre geste (le lanceur n'envoie rien tout seul)
+    unreadMax: 20, // combien de lectures de suite, sans réponse lisible, avant de cesser de suivre (≈ 30 s) : une réponse illisible n'est pas la fin du travail, mais le bloc ne reste pas « en construction… » pour toujours
     // la cause d'un échec de téléchargement (l'ergonome, 23 déc. 2026), seulement quand le lanceur la donne par un code de sa liste fermée (`offline`, `network`, `http` d'une source de `fetched.failed`) ; jamais un texte du lanceur
     failedNever: [`La base n’a pas été construite${NB}: pas de réseau.`, 'The base was not built: no network.', 'Die Basis wurde nicht aufgebaut: kein Netz.',
       'La base no se construyó: no hay red.'
@@ -636,12 +637,39 @@
     };
     /** Un travail de la base qui tourne, quel que soit le geste qui l'a lancé (l'ergonome et le Relais, 23 déc. 2026, étape 16 du tutoriel : le terrain habituel construit son pays sans bouton, le bloc doit le dire) : lu au dessin,
      *  et quand le terrain habituel démarre (`aerodb:building`) ; dit « en construction… » et « Arrêter » (qui annule CE travail), suivi jusqu'à sa fin, puis l'état VRAI relu. Un travail d'un autre jeu est ignoré. */
-    const current = async () => {
-      const s = launcher?.call ? await Promise.resolve(launcher.call('regen/job')).catch(() => null) : (await Promise.resolve(
-          launcher?.request?.('regen/job')).catch(() => null))?.body,
-        j = s && typeof s.job === 'object' && s.job ? s.job : s;
-      return j && typeof j === 'object' && typeof j.id === 'string' && j.set === 'base' ? j : null;
-    };
+    // `UNREAD` : la réponse n'a pas pu être lue (la requête coupée, un 500, un corps illisible) : ce n'est PAS « aucun travail » (le suivi continue, seule une réponse lisible le termine)
+    const UNREAD = Object.freeze({
+        unread: true
+      }),
+      current = async () => {
+          let s;
+          try {
+            if (launcher?.call) {
+              s = await launcher.call('regen/job');
+              if (s?.ok === false && ('offline' in s || 'status' in s || 'aborted' in s || 'refused' in s))
+                return UNREAD; // la forme d'un appel qui a échoué (frame/lib/launcher.js `call`)
+            } else if (launcher?.request) {
+              const r = await launcher.request('regen/job');
+              if (!r || r.unreadable || typeof r.status === 'number' && r.status >= 400 || !r.body || typeof r.body !== 'object')
+                return UNREAD;
+              s = r.body;
+            }
+          } catch {
+            return UNREAD;
+          }
+          const j = s && typeof s.job === 'object' && s.job ? s.job : s;
+          return j && typeof j === 'object' && typeof j.id === 'string' && j.set === 'base' ? j : null;
+        },
+        // la lecture du dessin : une réponse illisible se relit (au même pas, au plus `unreadMax` fois) ; sans réponse lisible : aucun travail connu
+        settled = async () => {
+          for (let i = 0;; i++) {
+            const j = await current();
+            if (j !== UNREAD) return j;
+            if (i >= W.unreadMax) return null;
+            await new Promise(res => setTimeout(res, W.pollMs));
+            if (!alive()) return null;
+          }
+        };
     // UN écouteur et UNE boucle de suivi au plus par boîte (la Carte redessine quand la réponse change, Carburant à son retour) : ce dessin remplace celui d'avant sur la même boîte, une boîte retirée du document arrête sa boucle
     box.__abPaint?.stop?.();
     const mine = box.__abPaint = {
@@ -654,7 +682,13 @@
     };
     const adopt = async () => {
       if (following || ctl || !alive()) return;
-      let j = await current();
+      following = true;
+      let j;
+      try {
+        j = await settled();
+      } finally {
+        following = false;
+      }
       if (!alive() || following || ctl) return;
       // le DERNIER travail de la base a échoué (la page s'est ouverte après sa fin) : la même phrase, avec sa cause, que si le bloc l'avait lancé ; la mise à jour d'après (« Réessayer ») la remplace
       // « Réessayer » seulement s'il rejoue ce travail même : le pays entier du bouton (aucune tranche : le besoin d'un vol ne se rejoue pas par ce bouton, il ne sait relancer que le pays entier) et le même pays
@@ -672,7 +706,8 @@
           failed(last, replays(last)) : undefined;
       }
       following = true;
-      let end = null;
+      let end = null,
+        unread = 0;
       try {
         for (;;) {
           const p = Number.isInteger(j.done) && Number.isInteger(j.total) && j.total > 0 && j.done > 0 && j.done <= j.total && j
@@ -690,6 +725,11 @@
           if (!alive()) return;
           const n = await current();
           if (!alive()) return;
+          if (n === UNREAD) { // une réponse illisible n'est pas la fin : on relit, jusqu'à la borne
+            if (++unread > W.unreadMax) break;
+            continue;
+          }
+          unread = 0;
           if (n && n.state === 'running') {
             j = n;
             continue;
