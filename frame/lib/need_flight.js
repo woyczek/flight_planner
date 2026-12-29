@@ -120,6 +120,11 @@ export function failKeyOf(f) {
   return !n || !n.home && !n.dep && !n.arr ? '' : [n.home || '', n.dep, n.arr, n.altn.join(','), n.rules || ''].join('|');
 }
 
+// Les lignes SANS pays ni terrain qui se REDEMANDENT : la prise du RAD (le jour, le niveau, le cycle) et les routes NAT (celles du jour). Leur identité (`|fra-rad|`, `|nat|`) est la même pour tous les vols : `asked` ne les retient pas,
+// sinon un deuxième vol de la session (un autre jour, un autre niveau, le lendemain d'une appli laissée ouverte) ne demanderait plus rien. `take` garde sa mémoire par FAITS (le RAD) et `natEnsure` ses bornes (âge, essais) : un appel
+// qui n'a rien à faire est local et gratuit. Jamais dans la mémoire des échecs non plus : `cleanNeed` écarte une ligne sans pays ni terrain.
+export const asksAgain = x => !x?.zone && !x?.icao && (x?.layer === 'fra-rad' || x?.layer === 'nat');
+
 export async function runNeed({
   aerodb,
   flight,
@@ -143,7 +148,7 @@ export async function runNeed({
     // serveur de l'éditeur n'est pas martelé par un redémarrage) ; un autre vol, ou le geste du pilote sur la note d'échec, le libère. Un besoin resté en attente (poste occupé : jamais parti) repart au démarrage.
     const key = failKeyOf(flight),
       held = memory ? heldOf(await memory.read(), key) : new Set(),
-      todo = d.needs.filter(x => !held.has(needId(x)) && !asked.has(needId(x)));
+      todo = d.needs.filter(x => !held.has(needId(x)) && (asksAgain(x) || !asked.has(needId(x))));
     // ce qui a échoué et reste tenu : la note d'échec revient UNE fois par session (avec son « Réessayer »), sans aucune demande : le pilote sait pourquoi rien ne part
     const still = d.needs.filter(x => held.has(needId(x)) && !told.has(needId(x)));
     if (still.length) {
@@ -170,7 +175,8 @@ export async function runNeed({
       }
     }
     if (!todo.length) return null;
-    for (const x of todo) asked.add(needId(x));
+    for (const x of todo)
+      if (!asksAgain(x)) asked.add(needId(x));
     if (asked.size > 500) asked.clear();
     const taken = await R.take(todo);
     try {

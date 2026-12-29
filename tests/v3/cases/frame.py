@@ -25945,6 +25945,41 @@ def k3357(c):
     c.check_errors()
 
 
+@case('K3358', 'The lines of `need` with no country and no aerodrome (`fra-rad`, `nat`) are asked AGAIN for each flight read of the session: a second flight, another day, another level, the day after for an app left open, asks the RAD and the NAT routes again; the lines of a country are still asked once; they are never kept as failed',
+      'K', designs=('standard',), screens=False, night=False, langs4=False, tags=('frame',),
+      rule="AeroDB and the Relay (29 Dec 2026): `needId` is `zone|layer|icao`, so every `fra-rad` line has the same identity and `asked` kept it for the whole session: after a first flight, a flight of another day or of the next cycle asked nothing, though the key had moved. `take` has its own memory by facts (departure, arrival, level, rule, day) and `natEnsure` its bounds (one hour of age, five minutes between tries); « on limite au maximum les impacts sur les serveurs upstream » (the user, 28 Dec 2026): the call that has nothing to do is local and free.")
+def k3358(c):
+    c.open('settings')
+    r = c.js("""async () => {
+      const NF = await import('/frame/lib/need_flight.js'), out = {}, wait = ms => new Promise(r => setTimeout(r, ms));
+      const levelBand = ft => typeof ft !== 'number' || !Number.isFinite(ft) || ft <= 0 ? null : ft >= 19500 ? 'high' : 'low';
+      const lines = v => [{ layer: 'fra-rad', dep: v.dep, arr: v.arr, fl: v.fl, date: v.date }, { layer: 'nat' }, { zone: 'fr', layer: 'spaces' }];
+      const mk = () => { const log = { need: [], take: [] }; return { log, aerodb: () => ({ reference: { need: async v => { log.need.push(v); return { ok: true, needs: lines(v) }; }, take: async n => { log.take.push(n.map(x => x.layer + (x.date ? '@' + x.date : '') + (x.fl ? '#' + x.fl : ''))); return { started: [], skipped: [] }; } } }) }; };
+      const flight = (day, ft, dep = 'LFRS') => ({ route: { dep, arr: 'KJFK', rules: 'I' }, level: { ft }, planned_at: day + 'T08:00:00Z' });
+      // the frame's wiring: the flight read again with another day, another level
+      const a = mk(), feed = NF.needFeeder({ aerodb: a.aerodb, root: location.origin + '/' });
+      feed(flight('2026-12-30', 27000), ''); await wait(80);
+      feed(flight('2026-12-30', 27000), ''); feed({ ...flight('2026-12-30', 27000), progress: { actual: { lat: 1, lon: 2 } } }, ''); await wait(80);
+      feed(flight('2026-12-31', 27000), ''); await wait(80);
+      feed(flight('2026-12-31', 25000), ''); await wait(80);
+      feed(flight('2026-12-31', 25000, 'LFPG'), ''); await wait(80);
+      out.feeder = a.log.take;
+      // the same flight read twice by `runNeed` with the same memory of the session: the lines of a country once, the others each time
+      const b = mk(), asked = new Set(), f1 = flight('2026-12-30', 27000);
+      await NF.runNeed({ aerodb: b.aerodb(), flight: f1, levelBand, asked }); await NF.runNeed({ aerodb: b.aerodb(), flight: f1, levelBand, asked });
+      out.twice = b.log.take;
+      out.asked = [...asked];
+      // which lines ask again
+      out.again = [{ layer: 'fra-rad' }, { layer: 'nat' }, { zone: 'fr', layer: 'nat' }, { icao: 'LFRS', layer: 'fra-rad' }, { zone: 'fr', layer: 'spaces' }, { layer: 'spaces' }, null, undefined].map(x => NF.asksAgain(x));
+      return out }""")
+    c.eq(r['feeder'], [['fra-rad@2026-12-30#270', 'nat', 'spaces'], ['fra-rad@2026-12-31#270', 'nat'], ['fra-rad@2026-12-31#250', 'nat'], ['fra-rad@2026-12-31#250', 'nat']],
+         'a flight of another day, another level, another route: the RAD and the NAT routes are asked again, the spaces of a country are asked once; the position alone calls nothing', what='feeder')
+    c.eq(r['twice'], [['fra-rad@2026-12-30#270', 'nat', 'spaces'], ['fra-rad@2026-12-30#270', 'nat']], 'the same flight read twice: the lines with no country come back (take and natEnsure bound them), the country line does not', what='twice')
+    c.eq(r['asked'], ['fr|spaces|'], 'the memory of the session keeps the line of a country only', what='asked')
+    c.eq(r['again'], [True, True, False, False, False, False, False, False], 'only a `fra-rad` or `nat` line with no country and no aerodrome asks again', what='asksAgain')
+    c.check_errors()
+
+
 @case('K3074', 'What the watch of a flight SAYS of what it asked (frame/lib/need_say.js): a country that starts says « the data of {c} is downloading, then gets prepared in the background, with no account » with the sentence of the usual aerodrome read at its source (home_field.js), in four languages; a failure is a warning with the launcher cause of the closed list, never a text of the launcher; a busy station, a ceiling, a refusal, no launcher, an already-asked country say NOTHING and nothing is refused; one note per country', 'K',
       designs=('standard',), screens=False, night=False, langs4=False, tags=('frame', 'data'),
       rule="The ergonomist (28 Dec 2026, the scope of the flight gives the download, points 3 to 5): every download is seen, with the sentence that already exists (« Les données de {c} se téléchargent{s}, puis se préparent en fond, sans compte. », frame/lib/home_field.js), read at its source, no new word for this point; a download that fails goes to the floating note with the cause of the launcher from its closed list, never mute; a device without the launcher is asked nothing and the screen says what it already says; the pilot is never refused. Countries invented (xa, xb).")
