@@ -1012,10 +1012,13 @@ def a28(c):
         p, errs = ctx.new_page(), []
         p.on('pageerror', lambda e: errs.append(str(e)[:200]))
         p.goto(f'{c.base}/frame/index.html#atmosphere', wait_until='load')
-        p.wait_for_selector('#fView .f-err[role=alert]', timeout=8000)
-        msg = p.inner_text('#fView .f-err')
-        c.ok('store/transport_github.js' in msg, msg, 'the message names the lost file')
-        c.ge(p.locator('#fView .f-err button').bounding_box()['height'], 43.5, "a Reload button of the frame's touch size", what='Reload button height')
+        # since SOG-0985 (26 Dec 2026) the card is the one of frame/index.html (the card of a screen that does not load, `[data-bootfail]`): the visible sentence says that a file was missing, the NAME of the file
+        # is in its « Details » fold (closed: opened here), never in the sentence; the old `.f-err` of app.js is no longer what the page shows
+        p.wait_for_selector('#fView [data-bootfail][role=alert]', timeout=8000)
+        p.locator('#fView [data-bootfail] summary').click()
+        msg = p.inner_text('#fView [data-bootfail]')
+        c.ok('store/transport_github.js' in msg.replace('\\', '/'), msg, 'the card names the lost file (in its details)')
+        c.ge(p.locator('#fView [data-bootfail] [data-reload]').bounding_box()['height'], 43.5, "a Reload button of the frame's touch size", what='Reload button height')
         c.eq(p.locator('#fView section[data-module]').count(), 0, 'no module is mounted on a frame without its store', what='modules mounted')
         c.eq(errs, [], 'no JavaScript error, the store missing', what='page errors')
     finally:
