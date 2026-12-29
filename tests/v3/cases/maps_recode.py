@@ -26101,7 +26101,8 @@ _K33_JS = """() => { const S = window.__mp.S, b = document.querySelector('[data-
     icon: !!b && /M4 5h16/.test(b.innerHTML), dot: !!b?.querySelector('.f-dot[data-kind="accent"]'), n: kids.length, pos: S.sh.pos,
     sheet: Math.round(r(S.dataEl).height), notesH: Math.round(r(n).height), scrollH: n.scrollHeight, clientH: n.clientHeight, half: Math.round(root.clientHeight / 2),
     visible: kids.length > 0 && kids.every(k => { const a = r(k), o = r(n); return a.height > 0 && a.top >= o.top - 1 && a.bottom <= o.bottom + 1 }),
-    cls: n.className, overflowY: cs.overflowY, bg: cs.backgroundImage, snap: cs.scrollSnapType, align: kids.map(k => getComputedStyle(k).scrollSnapAlign) } }"""
+    cls: n.className, overflowY: cs.overflowY, bg: cs.backgroundImage, snap: cs.scrollSnapType, align: kids.map(k => getComputedStyle(k).scrollSnapAlign),
+    prof: Math.round(r(S.profBox).height), head: Math.round(r(S.dheadEl).height), blank: kids.length && r(n).height > 0 ? Math.round(r(n).top - r(S.profBox).bottom) : null } }"""
 
 
 def _k33_open(c, extra=0):
@@ -26117,6 +26118,20 @@ def _k33_open(c, extra=0):
           let own = S.softHtml || ''; Object.defineProperty(S, 'softHtml', { configurable: true, get: () => own + add, set: v => { own = v || '' } }); m.writeNotes(); return true }""", extra)
         c.until(f"() => window.__mp.S.notesEl.childElementCount >= {extra}", timeout=5000, what='the invented notes')
         c.wait(300)
+
+
+def _k33_ordinary(c):
+    """The ORDINARY case: a flight on a workstation whose base is built, its sheet with three notes (they stand for the notes of the screen, whatever writes them again)."""
+    c.open('maps', flight=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.prof?.plan && !!window.__mp.S.sh", timeout=20000, what='the profile')
+    c.wait(800)
+    c.js("""async () => { const S = window.__mp.S, m = await import('/modules/maps/screen.js'),
+        three = [1, 2, 3].map(i => `<p>Note d’essai ${i}, une ligne de la feuille.</p>`).join('');
+      for (const [k, v] of [['progHtml', ''], ['warnHtml', ''], ['softHtml', three]]) Object.defineProperty(S, k, { configurable: true, get: () => v, set: () => {} });
+      m.writeNotes(); return true }""")
+    c.until("() => window.__mp.S.notesEl.childElementCount === 3", timeout=5000, what='three notes')
+    c.wait(300)
 
 
 @case('K3300', 'The Map sheet: a « Notes » button in the row of its chips, beside « i », ONLY when there are notes; its icon `note` and its accent dot; its name « Notes : n »', 'D',
@@ -26162,6 +26177,20 @@ def k3301(c):
     c.settle()
     d = c.js(_K33_JS)
     c.eq([d['pos'], d['pressed']], ['default', 'false'], 'a second tap: the normal sheet again, the button not pressed', what='back to default')
+    # the ORDINARY case (the ergonomist, 29 Dec 2026): base built, three notes, the sheet expanded by the button — the profile keeps its normal height, the notes sit
+    # right under it (no blank: the cursor line, empty without a cursor, takes no room), the sheet is the normal one plus what the expanded head adds plus the notes box
+    _k33_ordinary(c)
+    a = c.js(_K33_JS)
+    c.tap('[data-module=maps] .mp-chip[data-notes]')
+    c.settle()
+    c.wait(400)
+    b = c.js(_K33_JS)
+    c.eq([b['pos'], b['n'], b['visible']], ['expanded', 3, True], 'the ordinary case: expanded, its three notes in view', what=f'ordinary {b}')
+    c.eq(b['prof'], a['prof'], f'the profile keeps its normal height when the sheet expands: {a["prof"]} px at the default position, {b["prof"]} expanded (red before: 50 px less at 390, the blank line and the head)', tol=2, what='profile height')
+    c.ok(b['blank'] is not None and b['blank'] <= 1, f'{b["blank"]} px', 'no blank between the profile and the notes', what='blank under the profile')
+    c.eq(b['sheet'], min(b['half'], a['sheet'] + b['head'] - a['head'] + b['notesH']),
+         f'expanded = normal {a["sheet"]} + the expanded head {b["head"]} − the bare head {a["head"]} + notes box {b["notesH"]}, at most half the view {b["half"]}', tol=2, what='ordinary sheet')
+    c.shot(f'K3301_ordinary_expanded_{c.width}.png')
     c.check_errors()
 
 
