@@ -40,6 +40,7 @@ export function suspend(s, [, , , autoStop]) {
     redraw: !!(s.batch?.open || s.autoLv) // le regroupement d'ouverture pas fermé, une recherche « Auto » coupée
   };
   s.aeroMissed = [];
+  s.natMissed = false; // les routes NAT relues pendant l'absence (on('nat')) : la ligne redessinée au retour
   s.liveStop?.(); // l'abonnement aux relevés du simulateur : rendu (une page suspendue ne reçoit rien), repris au retour
   s.liveStop = null;
   quiet(s);
@@ -68,6 +69,8 @@ export function resume(s, ctx, o, [resolveRoute, wxFetch, refresh, , sendDraw, u
   for (const e of missed) s.P?.onChange?.(e); // les cartes et procédures changées dans aerodb pendant l'absence
   if (missed.length) s.onBase?.(); // la base relue pendant l'absence : ce qui n'avait pas pu être vérifié
   if (missed.some(e => e?.aircraft)) s.onAeroAc?.(missed.find(e => e?.aircraft));
+  if (s.natMissed) s.onNat?.(); // les routes NAT relues pendant l'absence : la seule ligne NAT
+  s.natMissed = false;
   // le vol courant écrit ailleurs (la Carte, un autre appareil)
   if (changed.some(p => /^pilot\/[^/]+\/current_flight\.json$/.test(p))) s.onFlight?.();
   if (cut.route) resolveRoute(true, 0);

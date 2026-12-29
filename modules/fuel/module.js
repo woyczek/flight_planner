@@ -9106,6 +9106,10 @@ export async function mount(el, ctx) {
   self.onBase = () => UN.baseBack(S, resolveRoute, refresh);
   S.stops.push(ctx.aerodb?.on?.('change', () => S === self && self.onBase())); // suspendue : rejoué au retour (keep.js)
   S.stops.push(WAIT.listen(S, tt)); // les données en échec : le geste « Auto » qui les attendait tombe
+  // les routes NAT relues par un autre que Carburant (le besoin du vol, `take` du cadre ; la couche de la Carte) : AeroDB le dit (`on('nat')`, sans charge), la SEULE ligne NAT
+  // se redessine, ni calcul ni lecture ; une page gardée le note et la redessine à son retour (keep.js resume) (K3323)
+  self.onNat = () => natLine();
+  S.stops.push(ctx.aerodb?.on?.('nat', () => S === self ? !gone(self) && natLine() : self.natMissed = true));
   S.stops.push(ctx.aerodb?.on?.('change', self.onAeroAc = async e => {
     if (!e?.aircraft || gone(self) || !S.body) return;
     const A = await ctx.aerodb.aircraft().catch(() => S.A);
