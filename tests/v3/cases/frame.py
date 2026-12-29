@@ -17836,14 +17836,14 @@ def a479(c):
         _edit_token(c)
         c.page.fill('[data-card="access"] [data-f="repo"]', repo)
         c.page.fill('[data-card="access"] [data-f="token"]', token)
-        asked = c.js('window.__notes.length')
         c.tap('[data-card="access"] [data-act="access"]')
         c.until("!!FrameData.github.config()", timeout=15000, what='the access is saved')
         c.until("!!document.querySelector('.f-note')", timeout=15000, what='the notification after saving')
         c.wait(2500)
-        # the notifications ASKED by this save, not those on the screen: on a phone one note shows at a time and « Enregistré. Synchroniser maintenant » (an action note) stays in front, the
-        # warning waits behind it (N271, 24 Dec 2026: nothing shown is moved); the card says the same words at once (data-msg)
-        return {'msg': norm(c.text('[data-card="access"] [data-msg]')), 'notes': norm(c.js("(n) => window.__notes.slice(n).join(' | ')", asked)),
+        # what is on the screen: on a phone ONE note at a time. An alert goes in front of the action note « Enregistré. Synchroniser maintenant » (the ergonomist, 29 Dec 2026), and when the repository
+        # does not answer that note is withdrawn (one gesture, one note): the alert alone
+        return {'msg': norm(c.text('[data-card="access"] [data-msg]')), 'notes': norm(c.js("[...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')")),
+                'n': c.count('#fNotes .f-note'), 'saved_note': c.count('#fNotes .f-note [data-act]'),
                 'saved': c.js("!!FrameData.github.config()"), 'saved_to': c.js("FrameData.github.config()?.repo")}
     ok = save('ok')
     c.eq((ok['saved'], ok['saved_to']), (True, 'grp/data'), 'it works: saved', what='ok saved')
@@ -17853,9 +17853,12 @@ def a479(c):
     want = norm(tx(access_file, 'saveNoAnswer', c.lang).replace('{m}', '').strip())[:24]
     c.ok(want in down['msg'] and 'boom. ' in down['msg'], down, 'the card says it does not answer, gives the server\u2019s word', what='down said')
     c.ok(want in down['notes'], down, 'and so does a notification', what='down note')
+    saved_say = norm(tx('frame/settings/kit.js', 'saved', c.lang))
+    c.eq([down['n'], down['saved_note'], saved_say in down['notes']], [1, 0, False], 'one gesture, one note: the alert says « Accès enregistré, mais… », the note « Enregistré » and its « Synchroniser maintenant » are withdrawn and do not come back behind it', what='down one note')
     off = save('offline')
     c.ok(off['saved'], off, 'offline: saved all the same', what='offline saved')
     c.ok(norm(tx(access_file, 'saveOffline', c.lang)) in off['msg'], off, 'the card says it was offline', what='offline said')
+    c.eq([off['n'], off['saved_note']], [1, 0], 'offline: the alert alone, no « Synchroniser maintenant » that would fail', what='offline one note')
     def ro(w):
         return norm(tx(access_file, 'saveReadOnly', c.lang).replace('{w}', tx(access_file, w, c.lang)))
     # the end of the sentence follows the transport, with the words of the help already on the screen (the ergonomist, 10 Dec 2026)
