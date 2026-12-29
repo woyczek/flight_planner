@@ -190,7 +190,7 @@ alternates; `maxCrosswindKt`; `runwayType`.
 |----|-----------|-------|
 | T1 | Off-block, take-off, landing, on-block as four planned times; block time against flight time; taxi-in | PARTIAL: flight date, taxi-out minutes, flight time, ETA per point |
 | T2 | Local time and time zone of each aerodrome; night part (W33); aerodrome closing hour against the ETA and against the alternate's ETA | ABSENT |
-| T3 | Endurance (item 19 E/) and the hour of fuel exhaustion; latest diversion time | PARTIAL: autonomy against usable fuel (SOG-0737); not an item 19 |
+| T3 | Endurance (item 19 E/) and the hour of fuel exhaustion; latest diversion time | PARTIAL: endurance and its hour in the brief, 29 Dec 2026 (`endurance.js`, SPEC § 9.12); autonomy against usable fuel (SOG-0737); no item 19, no latest diversion time |
 
 **Aircraft and crew.**
 

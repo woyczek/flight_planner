@@ -14,7 +14,10 @@ import * as BT from './brief_text.js'; // « Copier » : le même brief en texte
 import {
   copyText
 } from '../../frame/lib/clipboard.js';
-import * as DL from './daylight.js'; // le jour et la nuit du vol : calculés, aucune source
+import * as DL from './daylight.js';
+import {
+  endurance
+} from './endurance.js'; // l'autonomie : le temps du vol, puis l'attente possible avec ce qui reste // le jour et la nuit du vol : calculés, aucune source
 import * as WIND from '../../frame/lib/wind.js'; // la composante du vent sur la route : la règle du cadre, celle de la Carte
 import {
   hhmmZ
@@ -28,6 +31,14 @@ export function createBriefCtl(api) {
 
   /** Le brief n'existe que pour un vol chiffré : sans devis, pas de bouton (jamais un bouton mort). */
   const available = () => !!S()?.C?.q?.hasFuel;
+
+  /** L'emport du bloc « Chargement » dans l'unité du devis (il est tenu en kg) ; null quand il suit le devis ou n'existe pas : l'autonomie se
+   *  lit alors du bloc du devis. */
+  function carriedOf(load, unit) {
+    const f = load?.fuel;
+    if (!f || f.auto || !Number.isFinite(+f.valueKg)) return null;
+    return window.FuelModel.convertFuel(+f.valueKg, 'kg', unit);
+  }
 
   /** Le jour et la nuit du vol (daylight.js, calculés) : le soleil au premier et au dernier point placés du chemin, à l'heure du décollage et
    *  de l'atterrissage, et la part du vol de nuit ; null sans deux points placés. */
@@ -125,6 +136,10 @@ export function createBriefCtl(api) {
       } : null,
       nav: Array.isArray(f.quote?.nav?.rows) ? f.quote.nav : null,
       light: ck?.basis ? lightOf(r, ck.at(0), ck.at(1)) : null,
+      endurance: endurance({
+        q,
+        carried: carriedOf(s.loadView?.v, sheet?.unit || 'kg')
+      }),
       aids: s.aidsRoute?.(r.points) || null,
       pastDate: api.pastDateText()
     };

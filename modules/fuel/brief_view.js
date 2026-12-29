@@ -125,6 +125,9 @@ export const TX = {
   hBlock: ['Départ du bloc', 'Off-block', 'Off-Block', 'Salida de bloques'],
   hTakeoff: ['Décollage', 'Take-off', 'Start', 'Despegue'],
   hLanding: ['Atterrissage', 'Landing', 'Landung', 'Aterrizaje'],
+  // l'autonomie (endurance.js) : la durée, puis l'heure jusqu'à laquelle le carburant tient
+  hEndurance: ['Autonomie', 'Endurance', 'Flugdauer mit Kraftstoff', 'Autonomía'],
+  hUntil: ['{d} · jusqu’à {t}', '{d} · until {t}', '{d} · bis {t}', '{d} · hasta las {t}'],
   // le jour et la nuit (daylight.js) : le soleil à un terrain, puis le vol
   sunAt: ['Soleil à {id}', 'Sun at {id}', 'Sonne in {id}', 'Sol en {id}'],
   sunDawn: ['aube {t}', 'dawn {t}', 'Dämmerung {t}', 'alba {t}'],

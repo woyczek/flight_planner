@@ -20,6 +20,7 @@
 //   wx { read, at, oldS { metar, taf }, stations [{ id, role ('dep' | 'arr' | 'altn'), when (s), st (weather.js station), metar, taf, windOn }] },
 //   enroute { windSrc, runSec, wind { dirDeg, speedKt }, comp ({ head } : la composante sur la route, frame/lib/wind.js ; head < 0 : arrière), isaSpan, isaDev, passing [s, s] }, procs { dep, arr } (procedures.js viewOf), ils (HTML
 //   sûr de la ligne de l'ILS), clock { blockOff, takeoff, landing } (s), nav { rows } (nav_plan.js), aids [..] | null, pastDate (la phrase du cadre),
+//   endurance (endurance.js : { min, range, … } | null),
 //   light { dep, arr ({ id, day } : daylight.js sunDay au décollage, à l'atterrissage), flight (daylight.js flightLight) } | null sans positions.
 //
 // h : { tt, TX (les textes de module.js : taxi, trip, block, altnLine, altnNone, altnPending, altnUnread, altnUnknown, wxFor, wxRwy, windRange),
@@ -623,7 +624,17 @@ export function hoursOf(d, h) {
       k: h.tt(TX.hLanding),
       v: h.hhmmZ(c.landing).replace('Z', '')
     }],
-    L = d.light;
+    L = d.light,
+    E = d.endurance;
+  // l'autonomie : la durée en mots d'unités, puis l'heure jusqu'à laquelle le carburant tient (depuis le décollage) ; vent inconnu : la borne
+  // prudente, dite avec les mots des repères
+  if (E) rows.push({
+    k: h.tt(TX.hEndurance),
+    v: `${h.tt(TX.hUntil, {
+      d: fmtDur(E.min),
+      t: h.hhmmZ(c.takeoff + E.min * 60).replace('Z', '')
+    })}${E.range ? ` (${h.tt(PVT.TEXTS.repLow)})` : ''}`
+  });
   for (const side of ['dep', 'arr']) {
     const x = L?.[side];
     if (x?.day) rows.push({

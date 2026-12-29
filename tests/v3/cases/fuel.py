@@ -21979,10 +21979,10 @@ def f502(c):
         halves: [...H.querySelectorAll('dd.fu-brhalves')].map(dd => {{ const r = [...dd.querySelectorAll('span > span')].map(x => x.getBoundingClientRect()); return [r.length, r.every(x => x.right <= dd.getBoundingClientRect().right + 1 && x.height < 2 * parseFloat(getComputedStyle(dd).fontSize)), new Set(r.map(x => Math.round(x.top))).size] }}),
         inside: [...H.querySelectorAll('dd')].every(dd => dd.getBoundingClientRect().right <= P.getBoundingClientRect().right + 1) }} }}""")
     keys = [r[0] for r in m['rows']]
-    c.eq(keys, ['Départ du bloc', 'Décollage', 'Atterrissage', 'Soleil à LFXC', 'Soleil à LFXD', 'Jour et nuit du vol'], 'the six rows, in this order', what='rows')
+    c.eq(keys, ['Départ du bloc', 'Décollage', 'Atterrissage', 'Autonomie', 'Soleil à LFXC', 'Soleil à LFXD', 'Jour et nuit du vol'], 'the seven rows, in this order (« Autonomie »: F507)', what='rows')
     hours = r'(aube \d\d:\d\d · lever \d\d:\d\d coucher \d\d:\d\d · nuit \d\d:\d\d)'   # the dot between the two halves is drawn (CSS), not text
-    c.ok(all(re.fullmatch(hours, r[1]) for r in m['rows'][3:5]), m['rows'][3:5], 'each aerodrome: dawn, sunrise, sunset, night, in hours', what='sun rows')
-    c.ok(re.fullmatch(r'de jour|de nuit|((la nuit tombe|le jour se lève) à \d\d:\d\d · )+(\d+ min|\d+ h( \d\d)?) de nuit', m['rows'][5][1]), m['rows'][5], 'the flight: by day, by night, or the hour of the change and the time by night', what='flight row')
+    c.ok(all(re.fullmatch(hours, r[1]) for r in m['rows'][4:6]), m['rows'][4:6], 'each aerodrome: dawn, sunrise, sunset, night, in hours', what='sun rows')
+    c.ok(re.fullmatch(r'de jour|de nuit|((la nuit tombe|le jour se lève) à \d\d:\d\d · )+(\d+ min|\d+ h( \d\d)?) de nuit', m['rows'][6][1]), m['rows'][6], 'the flight: by day, by night, or the hour of the change and the time by night', what='flight row')
     c.ok(m['wide'] <= 1 and m['inside'], m, 'nothing scrolls sideways at 390 px: the long line wraps in its cell', what='no sideways scroll')
     c.ok(len(m['halves']) == 2 and all(h[0] == 2 and h[1] and h[2] <= 2 for h in m['halves']), m['halves'], 'each sun row: two halves, each on ONE line and whole inside its cell (never clipped), on one line or two — never four', what='the cut')
     c.js(f"document.querySelector('{_BR_PANEL} [data-brpart=\"hours\"]').scrollIntoView({{block: 'center'}})")
@@ -22117,6 +22117,60 @@ def f505(c):
     c.tap(_BR_BTN)
     c.until(f"!!{_F504_BOX}", timeout=8000, what='the brief opened again')
     c.eq(c.js(f"{_F504_BOX}.getBoundingClientRect().height"), 0, 'opened again: no field', what='reopened')
+    c.check_errors()
+
+
+@case('F506', 'Endurance of the flight: the flight time, then the holding time of what is left at landing at the final reserve\'s own flow — hand figures, the prudent end without wind', 'F',
+      tags=('fuel', 'brief'), designs=('standard',), screens=False,
+      rule='modules/fuel SPEC 9.12 (`endurance.js`, pure): everything comes from the quote. Hand figures, not read from a screen — block 686, taxi 17, trip 551 in 98 min, '
+      'final reserve 93 for 30 min, hence 3.1 a minute: left at landing 686 − 17 − 551 = 118, 118 / 3.1 = 38.06 min, endurance 98 + 38 = 136 min (rounded DOWN). Wind unknown '
+      '(trip 523 to 579): the heavy trip, 686 − 17 − 579 = 90, 90 / 3.1 = 29.03, 127 min, and `range` says so. Carried 400 does not cover the trip: 383 at take-off at the '
+      'mean flow of the trip 551 / 98 = 5.622 a minute → 68.1, 68 min, `short`. Carried 1000: 432 / 3.1 = 139.35, 237 min. No final reserve, no flight time: null. Red before: no endurance.js')
+def f506(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { let M; try { M = await import('/modules/fuel/endurance.js?v=0') } catch { return { missing: true } }
+      const E = M.endurance, q = { hasFuel: true, block: 686, blockLow: 659, blockHigh: 718, windKnown: true, taxi: 17, trip: 551, tripLow: 523, tripHigh: 579, minutes: 98, reserve: 93, reserveMin: 30 },
+        pick = r => r && [r.min, Math.round(r.landing), Math.round(r.flowH), r.basis, r.range, r.short],
+        [BR, WH] = await Promise.all([import('/modules/fuel/brief.js'), import('/modules/fuel/wx_hours.js')]), t0 = Date.parse('2026-12-21T16:00Z') / 1000,
+        rows = (e, lang) => BR.hoursOf({ clock: { blockOff: t0 - 600, takeoff: t0, landing: t0 + 98 * 60 }, endurance: e, light: null }, { tt: (r, v = {}) => String(r[lang]).replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), hhmmZ: WH.hhmmZ }).rows.map(r => `${r.k} : ${r.v}`);
+      return { known: pick(E({ q })), range: pick(E({ q: { ...q, windKnown: false } })), short: pick(E({ q, carried: 400 })), more: pick(E({ q, carried: 1000 })),
+        taxiObj: pick(E({ q: { ...q, taxi: { fuel: 17 } } })),
+        none: [E({ q: { ...q, reserve: 0 } }), E({ q: { ...q, reserveMin: 0 } }), E({ q: { ...q, minutes: 0 } }), E({ q: { ...q, hasFuel: false } }), E({}), E()],
+        fr: [rows(E({ q }), 0), rows(E({ q: { ...q, windKnown: false } }), 0), rows(null, 0)], langs: [1, 2, 3].map(l => rows(E({ q }), l)[3]) };
+    }""")
+    c.ok(not got.get('missing'), got, 'endurance.js exists', what='the file')
+    c.eq(got['known'], [136, 118, 186, 'quote', False, False], 'wind known: 98 min of flight + 38 min of holding with the 118 left = 136 min; the holding flow is the final reserve\'s, 186 an hour', what='wind known')
+    c.eq(got['range'], [127, 90, 186, 'quote', True, False], 'wind unknown: the heavy trip, 127 min, and the range is said', what='wind unknown')
+    c.eq(got['short'], [68, -168, 186, 'carried', False, True], 'a fuel carried that does not cover the trip: 68 min, less than the flight, at the mean flow of the trip', what='short')
+    c.eq(got['more'], [237, 432, 186, 'carried', False, False], 'more fuel carried: every kilogram beyond the trip is holding time', what='more carried')
+    c.eq(got['taxiObj'], got['known'], 'the taxi fuel is read as a number or as { fuel }', what='taxi')
+    c.eq(got['none'], [None] * 6, 'no final reserve to read the flow from, no flight time, no quote: null, never a supposed flow', what='unknown')
+    c.eq(got['fr'][0][3], 'Autonomie : 2 h 16 · jusqu’à 18:16', 'the brief: the duration in unit words, then the hour the fuel lasts to, counted from take-off (16:00 + 2 h 16)', what='row')
+    c.eq(got['fr'][1][3], 'Autonomie : 2 h 07 · jusqu’à 18:07 (vent inconnu\u202f: borne basse)', 'wind unknown: the prudent end, said with the words of the landmarks', what='row, range')
+    c.eq(len(got['fr'][2]), 3, 'no endurance: no row', what='absent')
+    c.eq(got['langs'], ['Endurance : 2 h 16 · until 18:16', 'Flugdauer mit Kraftstoff : 2 h 16 · bis 18:16', 'Autonomía : 2 h 16 · hasta las 18:16'], 'the row in English, German and Spanish', what='languages')
+
+
+@case('F507', 'Flight brief, « Heures »: « Autonomie » under the landing hour — a duration and the hour the fuel lasts to, later than the landing; a smaller fuel carried shortens it', 'F',
+      tags=('fuel', 'brief'), designs=('standard',), screens=True,
+      rule='modules/fuel SPEC 9.12: the row reads the quote on the screen and the fuel carried of the « Chargement » block (the pilot\'s value when he set one). The copied text '
+      'carries the same row. Invented LFXC, LFXD. Red before: no « Autonomie » row')
+def f507(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    _br_open(c)
+    c.tap(_BR_BTN)
+    c.until(f"!!document.querySelector('{_BR_PANEL} [data-brpart=\"hours\"]')", timeout=8000, what='the brief opens with its hours')
+    read = f"""() => {{ const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), H = document.querySelector('{_BR_PANEL} [data-brpart="hours"]');
+      return [...H.querySelectorAll('dt')].map(dt => [n(dt.textContent), n(dt.nextElementSibling?.textContent)]) }}"""
+    rows = c.js(read)
+    c.eq([r[0] for r in rows][:4], ['Départ du bloc', 'Décollage', 'Atterrissage', 'Autonomie'], '« Autonomie » comes right under the three hours', what='place')
+    m = re.fullmatch(r'(?:(\d+) h(?: (\d\d))?|(\d+) min) · jusqu’à (\d\d):(\d\d)(?: \(vent inconnu : borne basse\))?', rows[3][1])
+    c.ok(m, rows[3], 'a duration in unit words, then « jusqu’à hh:mm »', what='shape')
+    mins = (int(m.group(1)) * 60 + int(m.group(2) or 0)) if m.group(1) else int(m.group(3))
+    hm = lambda s: int(s[:2]) * 60 + int(s[3:5])   # noqa: E731
+    c.eq((hm(rows[1][1]) + mins) % 1440, int(m.group(4)) * 60 + int(m.group(5)), 'the hour is the take-off hour plus the endurance', what='hour')
+    c.ok(mins > (hm(rows[2][1]) - hm(rows[1][1])) % 1440, [rows, mins], 'a quote covers its flight: the endurance is longer than the flight', what='longer than the flight')
+    c.shot(f'F507_{c.design}_{c.width}_{c.lang}_endurance.png')
     c.check_errors()
 
 

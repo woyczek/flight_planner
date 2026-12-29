@@ -984,7 +984,7 @@ since 29 Dec 2026: the day and night of the flight (§ 9.10), computed from the 
   deviation, the source and the run of the forecast, the hours of passage.
 - **« Route »**: the route text, the distance, departure runway + SID, STAR + approach, the ILS line (`P.approachAid`), TOC / TOD
   (`quote.climb.nm`, `quote.descent.nm`). **« Heures »** (UTC): block-off (the flight date, else now), take-off (+ the taxi minutes),
-  landing (`flightClock`); **no « Autonomie » line**: `autonomy.js` compares quantities and gives no duration. **« Plan de navigation »**:
+  landing (`flightClock`); « Autonomie » since 29 Dec 2026 (§ 9.12; `autonomy.js` only compares quantities). **« Plan de navigation »**:
   the rows of `nav_plan.js` (point, magnetic track, NM of the leg, hour, fuel, fuel on board); folded under « Voir les n lignes », open when
   printed. **« Cartes et aides »**: the chart links the procedures card already shows (`P.viewOf(side).charts`, the answers of aerodb already
   kept: nothing is asked), the aids of the route (`aids.js` `routeReader`). Foot: « Brief établi à hh:mmZ par Carburant. Ce n’est pas un
@@ -1049,6 +1049,25 @@ The inventory's O5 (`PREFLIGHT_GAPS.md`): a brief is pasted elsewhere — a mess
   before. In each language the note uses the word of the bar's title (« Flugbriefing kopiert. »).
 - **The fallback field goes by itself**: at the next successful copy, at a redraw, at the cross of the brief. It is named (the bar's
   title), cannot be resized by hand, and is not printed (nor are the buttons). Copied IN the gesture: nothing is awaited first.
+
+### 9.12 Endurance of the flight (`endurance.js`; 29 Dec 2026, cases F506, F507)
+
+The inventory's T3 (`PREFLIGHT_GAPS.md`): how long the fuel carried keeps the aircraft in the air, and until what hour. § 9.9 said « no
+Autonomie line: `autonomy.js` compares quantities and gives no duration »; the duration now has a rule, read from the quote alone.
+
+- **The rule.** Endurance = the FLIGHT TIME of the quote + the time the fuel left at landing lasts at the HOLDING flow of the quote's final
+  reserve (`reserve / reserveMin`: the flow at which the quote already counts its 30 or 45 minutes). Left at landing = fuel carried − taxi −
+  trip. Everything that is not the trip (contingency, alternate, final reserve, supplement) is thus counted as holding time at the arrival:
+  the prudent reading of a fuel that has no destination yet. Rounded DOWN to the minute: an endurance is never rounded in its favour.
+- **The fuel carried** is the pilot's value of the « Chargement » block when he set one (converted from kg to the quote's unit), else the
+  block of the quote. A fuel carried that does not cover the trip gives LESS than the flight time: the fuel at take-off at the mean flow of
+  the trip (the red point « Sous le devis » already says the fault).
+- **Wind unknown** (the quote is a range): the HEAVY trip (`tripHigh`), hence the shorter endurance, and the row says « (vent inconnu : borne
+  basse) », the words of the landmarks. Never an optimistic figure given as sure.
+- **No source, no row.** No final reserve to read the flow from, no flight time, no quote: `null`, never a supposed flow.
+- **In the brief** (« Heures »), right under the landing hour: « Autonomie » — « 2 h 16 · jusqu’à 18:16 », the duration in unit words (`fmtDur`),
+  the hour counted from TAKE-OFF. The copied text carries the same row. It is NOT the item 19 « E/ » of the flight plan (not written by
+  Fuel today, inventory C1); when it is, it reads this figure.
 
 ## 10. Aerodrome weather (`modules/fuel/weather.js`)
 
