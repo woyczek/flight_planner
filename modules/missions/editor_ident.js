@@ -24,6 +24,9 @@ import {
 import {
   fieldCode
 } from './editor.js';
+import {
+  triOf
+} from '../../frame/lib/mission.js';
 
 /** Les champs saisis du Cadre qui ne sont pas dans editor_view.js : la clé de `s.ed.cadre` qu'ils écrivent. */
 export const KEYS = {
@@ -103,8 +106,8 @@ function endOfDiv(html, from) {
 
 /** L'auteur prérempli (voir l'en-tête). */
 export function withAuthor(s, cadre, mode) {
-  const tri = String(s?.ctx?.identity?.trigram ?? '').trim().toUpperCase();
-  if (mode !== 'edit' && cadre && !cadre.author && /^[A-Z]{3}$/.test(tri)) cadre.author = tri;
+  const tri = triOf(s?.ctx?.identity?.trigram);
+  if (mode !== 'edit' && cadre && !cadre.author && tri) cadre.author = tri;
   return cadre;
 }
 

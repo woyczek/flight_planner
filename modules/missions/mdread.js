@@ -17,6 +17,10 @@
 //   riskOf(line) → { hazard, level?, consequence?, mitigation? } ou null (pas de séparateur : une note, pas un risque).
 //   tidy(doc) → { risks, notes, objectives } : le nombre de valeurs remises en forme (le document est changé en place), ou null.
 
+import {
+  plain
+} from '../../frame/lib/untrusted.js';
+
 const MAX_TEXT = 1000000,
   MAX_ROWS = 200,
   LINE_MAX = 2000, // une ligne plus longue ne passe par aucun motif de rubrique
@@ -328,11 +332,10 @@ export function fromMarkdown(text) {
 
 /** Fusion profonde de deux documents (extra complète et remplace base ; un tableau est remplacé en entier). */
 export function mergeDoc(base, extra) {
-  const obj = v => v && typeof v === 'object' && !Array.isArray(v);
-  if (!obj(extra)) return extra === undefined ? base : extra;
-  const out = obj(base) ? base : {};
+  if (!plain(extra)) return extra === undefined ? base : extra;
+  const out = plain(base) || {};
   for (const [k, v] of Object.entries(extra))
-    if (k !== '__proto__' && k !== 'constructor') out[k] = obj(v) ? mergeDoc(out[k], v) : v;
+    if (k !== '__proto__' && k !== 'constructor') out[k] = plain(v) ? mergeDoc(out[k], v) : v;
   return out;
 }
 

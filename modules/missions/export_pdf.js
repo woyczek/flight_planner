@@ -11,6 +11,9 @@
 //   stemDocOf(view) → l'objet que export.js stemOf nomme (identifiant, type, titre, cible), tiré de la vue.
 
 import {
+  plain
+} from '../../frame/lib/untrusted.js';
+import {
   TX as X
 } from './export.js';
 
@@ -35,7 +38,7 @@ const LEFT = 20,
   BOTTOM = 276;
 const txt = v => String(v ?? '').trim();
 const arr = v => Array.isArray(v) ? v : v ? [v] : [];
-const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+const obj = v => plain(v) || {};
 /** La typographie que la police standard du PDF ne dessine pas (comme la V2 pdfSafe). */
 export const safe = s => String(s ?? '').replace(/[’‘]/g, '\'').replace(/[“”«»]/g, '"').replace(/[—–]/g, ' - ').replace(/…/g, '...')
   .replace(/œ/g, 'oe')

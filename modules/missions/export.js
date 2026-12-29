@@ -30,6 +30,9 @@
 import {
   MISSION_ID
 } from './add.js';
+import {
+  plain
+} from '../../frame/lib/untrusted.js';
 
 export const TX = {
   head: ['Exporter', 'Export', 'Exportieren', 'Exportar'],
@@ -91,7 +94,7 @@ export function inFlightOf(doc) {
 
 const txt = v => String(v ?? '').trim();
 const arr = v => Array.isArray(v) ? v : v ? [v] : [];
-const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+const obj = v => plain(v) || {};
 /** Un texte sur UNE ligne : un saut de ligne dans un titre ou un nom fabriquerait un faux « ## » dans le Markdown (Sécurisation, 29/12). */
 const flat = v => txt(v).replace(/\s+/g, ' ');
 /** Une cellule de tableau Markdown : ni « | » ni saut de ligne. */
