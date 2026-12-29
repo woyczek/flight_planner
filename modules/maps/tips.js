@@ -236,7 +236,7 @@ function airwayLines(g) {
   return [`${g.route} ${g.a?.id || ''} → ${g.b?.id || ''}`, [Number.isFinite(+g.nm) ? `${Math.round(+g.nm)} NM` : '', g.a && g.b ?
     `${R.deg3(R.trackOf(g.a, g.b))} / ${R.deg3(R.trackOf(g.b, g.a))}` : '', read ? window.SogVlimit.joined(R.awLimit(g.lower), R.awLimit(g.upper)) : '',
     tt(b.low && b.high ? TX.awLowHigh : b.high ? TX.awHigh : TX.awLow), awWay(g)
-  ].filter(Boolean).join(' · ')];
+  ].filter(Boolean).join(' · '), ...(g.xp ? [tt(TX.xpSource)] : [])]; // un tronçon lu dans X-Plane : la bulle le dit
 }
 /** Balise en une ligne : « VOR BZH 114.50 », « ILS 26 BG 110.30 », « DME CLI CH 32X ». */
 const navName = n => [n.kind === 'ILS' && n.rwy ? `ILS ${n.rwy}` : n.kind, n.id, n.freq || (n.channel ? `CH ${n.channel}` : '')].filter(Boolean)
@@ -271,7 +271,7 @@ export function tipAt(x, y, lat = null, lon = null, tap = false) {
   const g = MapsRender.airwaysAt(S.awHits, x, y)[0];
   if (g) return airwayLines(g);
   const nv = (S.navHits || []).find(h => Math.hypot(h.x - x, h.y - y) <= 9);
-  if (nv) return [navName(nv.n), nv.merged.length ? tt(TX.navAlso, {
+  if (nv) return [navName(nv.n), nv.n.xp ? tt(TX.xpSource) : nv.merged.length ? tt(TX.navAlso, {
     l: nv.merged.map(navName).join(', ')
   }) : nv.n.name || ''];
   // la route orthodromique, à 7 px : son nom et sa longueur (SOG-0145) ; la route, les voies et les balises passent avant ; un TOUCHER
@@ -371,7 +371,9 @@ function navTap(x, y) {
   const html = directHtml(nv.n.id, nv.n.lat, nv.n.lon);
   if (!html) return false;
   hideTips();
-  showTip(S.cardEl, S.box, nv.x, nv.y, `<div><b>${esc(navName(nv.n))}</b></div>${nv.n.name ? `<div class="f-muted">${esc(nv.n.name)}</div>` : ''}${html}`);
+  // lu dans X-Plane (une zone sans réseau officiel) : la fiche le dit, sous le nom (l'ergonome, 29 déc. 2026)
+  showTip(S.cardEl, S.box, nv.x, nv.y, `<div><b>${esc(navName(nv.n))}</b></div>${nv.n.name ? `<div class="f-muted">${esc(nv.n.name)}</div>` : ''}${nv.n.xp ?
+    `<div class="f-muted" data-xp-src>${esc(tt(TX.xpSource))}</div>` : ''}${html}`);
   return true;
 }
 /** Toucher ou clic sur la carte en (x, y), position (lat, lon) : une barbule ou une voie dessous passent avant ; des espaces

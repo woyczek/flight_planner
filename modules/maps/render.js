@@ -868,7 +868,7 @@
       ctx.closePath();
       ctx.fillStyle = paper();
       ctx.fill();
-      ctx.strokeStyle = col;
+      ctx.strokeStyle = v.xp ? T.muted : col; // le bout d'une voie lue dans X-Plane : l'encre atténuée
       ctx.lineWidth = 1.3 * scale;
       ctx.stroke();
       const w = v.id.length * f * .62;
@@ -883,7 +883,7 @@
           x1: p.x + w / 2,
           y1: p.y + rr + 1 + f * 1.2
         }],
-        paint: () => halo(ctx, v.id, p.x, p.y + rr + 2 + f * .6, f, col, 'center')
+        paint: () => halo(ctx, v.id, p.x, p.y + rr + 2 + f * .6, f, v.xp ? T.muted : col, 'center')
       });
     }
     ctx.restore();
@@ -997,9 +997,16 @@
         return true;
       };
     ctx.save();
+    hits.xp = []; // les points lus dans X-Plane, dessinés : leur fiche au toucher (draw.js : avec les balises, tips.js navTap)
     if (rnav)
       for (const v of data.points)
         if (v.type === 'ICAO') mark(v, '#1f5fa8', 4 * scale, 'tri');
+        // un point d'une zone sans réseau officiel, lu dans X-Plane : le même triangle, dans l'encre atténuée du design (l'ergonome, 29 déc. 2026)
+        else if (v.xp && mark(v, (T || tokens()).muted, 4 * scale, 'tri')) hits.xp.push({
+      n: v,
+      merged: [],
+      ...toC(v.lat, v.lon)
+    });
     if (vrp)
       for (const v of data.vrp)
         if (mark(v, vrpColor(v.id), 4.5 * scale, 'diamond', vrpCode(v.id))) hits.push({
@@ -1831,7 +1838,11 @@
             {
               ...n,
               name: ''
-            });
+            }).map(n => n.xp ?
+            { // une balise lue dans X-Plane : le même symbole, dans l'encre atténuée du design (l'ergonome, 29 déc. 2026)
+              ...n,
+              ink: T.muted
+            } : n);
           pts = drawPoints(c, {
             ...shown,
             // un terrain de la route : son nom est la seule boîte de ce point (rang 1, toujours écrit, SPEC § 3)
@@ -2027,6 +2038,7 @@
         // balises dessinées et celles qui leur sont rattachées faute de place (même endroit) : infobulle
         navaids: pts.navs,
         vrps: vrpHits || [],
+        xpPoints: vrpHits?.xp || [],
         aerodromes: (pts.ads || []).map(a => ({
           a,
           ...toC(+a.lat, +a.lon)

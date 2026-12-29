@@ -263,12 +263,13 @@
       if (!inBox(t, g.a.lat, g.a.lon) && !inBox(t, g.b.lat, g.b.lon)) continue;
       const P = toC(g.a.lat, g.a.lon),
         Q = toC(g.b.lat, g.b.lon),
-        col = high ? env.pal.airwayHigh : env.pal.airwayLow,
+        // un tronçon lu dans X-Plane (zone sans réseau officiel) : l'encre atténuée du design, en pointillé (l'ergonome, 29 déc. 2026)
+        col = g.xp ? env.theme.muted : high ? env.pal.airwayHigh : env.pal.airwayLow,
         len = Math.hypot(Q.x - P.x, Q.y - P.y);
       ctx.strokeStyle = col;
       ctx.globalAlpha = .75;
       ctx.lineWidth = (high ? 1 : 1.2) * scale;
-      ctx.setLineDash(high ? [6 * scale, 4 * scale] : []);
+      ctx.setLineDash(g.xp ? [1.5 * scale, 3 * scale] : high ? [6 * scale, 4 * scale] : []);
       ctx.beginPath();
       ctx.moveTo(P.x, P.y);
       ctx.lineTo(Q.x, Q.y);

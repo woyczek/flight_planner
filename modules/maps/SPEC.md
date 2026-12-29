@@ -1640,6 +1640,14 @@ Hidden for mission maps. The Edit toggle enters the mode; the mode's help (drag,
   and `removePoint` refuse it, its card says "set by the mission" instead of offering "Remove", and it is drawn as a filled
   square. The Map keeps `lock` and `mission` in what it writes (`commit` spreads the point) and never touches `route.locks`
   (Fuel's). A free point can still be added anywhere, even between two imposed points.
+- **The X-Plane network of a zone without an official one** (the ergonomist, 29 Dec 2026; AeroDB's route `GET /__setup/xplane/net`, the list of the zones,
+  then `?zone=aa`; case K3337): on the workstation only (`ctx.launcher`, null on a device of the local network: nothing asked), `xplane.js` asks the list once
+  per visit and each zone that crosses the areas read for the official base (the view, or the corridor of the route) once per visit; kept in memory only,
+  never written, exported nor published. Its VOR and NDB join the beacons, its FIX the RNAV points, its airways the airways, under the same boxes, marked
+  `xp`: the same symbol as the official one of the same kind in the muted ink of the design (`--sog-muted`; `ink` of a beacon in `lib/aero_symbols.js`),
+  the airways dotted; the sheet of a touched beacon or point and the bubble of an airway say « X-Plane · non officiel, à vérifier » (`TX.xpSource`), and
+  Layers carries a legend line with the same words only while such a zone is read for the screen (`data-xp-lg`). Known limit: the light drawing of a
+  gesture paints its airways in the airway ink until the gesture ends.
 - **Points without a position** (SOG-0375: a named point read in X-Plane, `{ id, local: 'xplane' }`, its position does not leave with the flight): the Map does not draw them, count them in the distances, move them nor offer them a card; `rawPoints` leaves them out, and `commit` puts them back at the write (`withUnplaced`): each between the same neighbours (after the placed point that preceded it, else before the one that followed it, else at its rank), in their order, with all their fields; the route text still names them. A gesture never removes one, never gives it a position.
 - **Adding**: the "+" button arms one insertion (pressed while armed, its hint in the fold), the next tap adds the anchor
   under the finger (else a free point) where it lengthens the route least, then disarms; a press held 500 ms without moving

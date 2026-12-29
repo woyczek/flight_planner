@@ -17977,6 +17977,74 @@ def k3398(c):
     c.check_errors()
 
 
+# K3337: an invented zone « xq » without an official network, around LFXC → LFXD: what the launcher of the workstation serves (AeroDB 20020c030c: the list, then one zone)
+_K3337_ZONES = {'ok': True, 'zones': [{'zone': 'xq', 'boxes': [[-2.0, 45.0, 2.0, 47.0]]}]}
+_K3337_NET = {'ok': True, 'zone': 'xq', 'cycle': '2613', 'source': 'xplane', 'official': False, 'boxes': [[-2.0, 45.0, 2.0, 47.0]],
+              'points': [['XQV', 'VOR', 46.05, -0.05], ['XQN', 'NDB', 45.85, -0.95], ['XQFIX', 'FIX', 46.25, 0.35], ['XQFAR', 'FIX', 46.6, 0.9]],
+              'airways': [['Q901', 'XQFIX', 46.25, 0.35, 'XQV', 46.05, -0.05, 50, 195, 'FB'], ['Q902', 'XQV', 46.05, -0.05, 'XQFAR', 46.6, 0.9, 50, 195, 'FB']]}
+_K3337_JS = """() => { const S = window.__mp.S, b = S.box.getBoundingClientRect(), d = S.data?.data || {},
+  muted = getComputedStyle(document.documentElement).getPropertyValue('--sog-muted').trim(),
+  v = (S.navHits || []).find(h => h.n.id === 'XQV');
+  return { nav: (d.navaids || []).filter(n => n.xp).map(n => n.id + ':' + n.kind).sort(), aw: (d.airways || []).filter(g => g.xp).map(g => g.route).sort(),
+    zones: d.xpZones || [], ink: v ? v.n.ink === muted : null, at: v ? [b.left + v.x, b.top + v.y] : null } }"""
+
+
+@case('K3337', 'Map: a zone WITHOUT an official network, its points and airways read in X-Plane by the launcher of the workstation: the same symbol as the official one of '
+      'the same kind in the muted ink of the design, the airways dotted; the sheet opened by a touch and the bubble say « X-Plane · non officiel, à vérifier »; in '
+      'Layers, a legend line with the same words, only while such a zone is on the screen; the list asked once, the zone once per visit', 'D',
+      tags=('maps', 'aerodb'), designs=('standard',), screens=True, night=False, langs4=False,
+      rule='The ergonomist, 29 Dec 2026 (answer A), the route of AeroDB 1ae076d89b and 20020c030c (`GET /__setup/xplane/net`, then `?zone=aa`): nothing written, '
+           'exported nor published; an invented zone « xq » around LFXC → LFXD, the launcher simulated')
+def k3337(c):
+    import urllib.parse as _up
+    asked = []
+
+    def launcher(route):
+        u = _up.urlparse(route.request.url)
+        if u.path.endswith('/__setup/status'):
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps({'server': True, 'data': True, 'dataGit': False, 'host': 'TEST', 'lan': False,
+                                                                                               'lnm': []}))
+        if u.path.endswith('/__setup/xplane/net'):
+            asked.append(u.query)
+            return route.fulfill(status=200, content_type='application/json', body=json.dumps(_K3337_NET if u.query == 'zone=xq' else _K3337_ZONES))
+        route.fulfill(status=404, content_type='application/json', body='{}')
+    c.context.unroute(re.compile(r'/__setup/'))
+    c.context.route(re.compile(r'/__setup/'), launcher)
+    f = flight()   # invented LFXC → LFXD (the rule of new cases)
+    f['route'] = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.60}],
+                  'distanceNm': 75, 'trackDeg': 132}
+    c.open('maps', docs=fdocs(f), flight=False)
+    c.js(_STATE_JS)
+    c.page.add_style_tag(content='#fNotes{display:none!important}')
+    c.tap('[data-mp="layers"]')
+    c.until("window.__t.shown(document.querySelector('.mp-dbody [data-layer=navaids]'))", what='the Layers content')
+    for k in ('navaids', 'awLow', 'fixes'):
+        if not c.js(f"document.querySelector('.mp-dbody [data-layer={k}]').checked"):
+            c.tap(f'.mp-dbody [data-layer="{k}"]')
+    c.until("(() => { const d = window.__mp.S.data?.data; return !!d && (d.navaids || []).some(n => n.xp) && (window.__mp.S.navHits || []).some(h => h.n.id === 'XQV') })()",
+            timeout=20000, what='the beacons of X-Plane read and drawn (red before: nothing asked)')
+    c.wait(600)
+    g = c.js(_K3337_JS)
+    c.eq([g['nav'], g['aw'], g['zones']], [['XQN:NDB', 'XQV:VOR'], ['Q901', 'Q902'], ['xq']],
+         'the VOR and the NDB as beacons, the two airways, the zone « xq » read', what='[beacons, airways, zones]')
+    c.eq(g['ink'], True, 'the VOR of X-Plane drawn in the muted ink of the design (--sog-muted), not the blue of the official legend', what='ink')
+    c.eq([asked.count(''), asked.count('zone=xq')], [1, 1], 'the list asked once, the zone once in the visit (the toggles of the layers ask nothing more)', what='asked')
+    lg = c.js("(e => e && [window.__t.shown(e), e.textContent.trim()])(document.querySelector('.mp-dbody [data-xp-lg]'))")
+    c.eq(lg, [True, 'X-Plane · non officiel, à vérifier'], 'Layers: the legend line, the same words, while the zone is on the screen', what='legend')
+    c.js("() => { document.querySelector('.mp-dbody [data-xp-lg]').scrollIntoView({ block: 'center' }); return true }")
+    c.wait(300)
+    c.shot(f'K3337_xplane_couches_{c.width}.png')
+    c.tap('[data-mp="layers"]')   # Layers closed: the map whole
+    c.wait(800)
+    g = c.js(_K3337_JS)
+    c.page.mouse.click(g['at'][0], g['at'][1])
+    c.until("!!document.querySelector('[data-xp-src]')", timeout=5000, what='the sheet of the beacon touched')
+    said = c.js("document.querySelector('[data-xp-src]').textContent.trim()")
+    c.eq(said, 'X-Plane · non officiel, à vérifier', 'the sheet of the VOR touched says where it comes from', what='sheet')
+    c.shot(f'K3337_xplane_fiche_{c.width}.png')
+    c.check_errors()
+
+
 _D416_CHIPS = """() => [...document.querySelectorAll('[data-module="maps"] .mp-chip[data-view]')].map(b => [b.dataset.view, b.getAttribute('aria-disabled') === 'true', b.title, b.getAttribute('aria-label')])"""
 
 

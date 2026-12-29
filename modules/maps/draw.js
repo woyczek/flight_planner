@@ -1160,7 +1160,8 @@ function draw() {
   S.gridCol = Math.max(0, (got0.grid?.col || mx) - mx);
   S.adHits = back(got0.aerodromes);
   if (!mission && !pick) wantDrawnRunways(zReal); // les pistes des terrains dessinés, de près
-  S.navHits = back(got0.navaids);
+  S.navHits = back([...(got0.navaids || []), ...(got0.xpPoints ||
+[])]); // les points lus dans X-Plane : leur fiche comme celle d'une balise (tips.js navTap)
   S.vrpHits = back(got0.vrps);
   inView();
   // mode choix : rien par-dessus les procédures à choisir (ni dégagement, ni TOC / TOD, ni points de report, ni vents, ni position)
@@ -1260,6 +1261,12 @@ function draw() {
     fillLayers();
   }
   // les SIGMET du vol lus ou non : la case « SIGMET » de « Selon le vol » paraît ou part, réécrite quand cela change
+  // une zone X-Plane dans l'emprise lue (ses points ou ses voies sous une case cochée) : la ligne de légende des Couches paraît ou part (l'ergonome, 29 déc. 2026)
+  const xpOn = !mission && !!S.data?.data?.xpZones?.length;
+  if (xpOn !== !!S.xpShown) {
+    S.xpShown = xpOn;
+    fillLayers();
+  }
   const sigRead = S.sig?.state === 'ok';
   if (sigRead !== !!S.sigRead) {
     S.sigRead = sigRead;

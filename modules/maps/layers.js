@@ -513,6 +513,7 @@ export function layersHtml(ctx) {
 <div class="mp-layer-set">
 <span class="mp-ad-row">${esc(ctx.t(TX.adLayer))} · ${esc(ctx.t(TX.adAlways))}</span><small class="f-muted mp-ad-shut" data-ad-shut>${esc(ctx.t(TX.adShutNote))}</small><ul class="mp-ad-lg" data-ad-lg hidden></ul>
 ${LAYER_KEYS.filter(k => k !== 'corridor' && (k !== 'cov' || covAvail())).map(k => `<label${k === 'circ' ? ' class="mp-circ-row"' : ''}><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>${k === 'circ' ? '<ul class="mp-circ-lg" data-circ-lg hidden></ul>' : k === 'vrp' ? '<ul class="mp-circ-lg" data-vrp-lg hidden></ul>' : ''}${ZOOM_UNDER[k] ? `<small class="mp-l-under" id="mp-under-${k}" data-under="${k}" hidden></small>` : ''}`).join('')}
+<small class="f-muted mp-xp-lg" data-xp-lg hidden>${esc(ctx.t(TX.xpSource))}</small>
 <div class="mp-layer-mission" role="group" aria-labelledby="mp-lm-title" hidden><span id="mp-lm-title" class="mp-lm-title">${esc(ctx.t(TX.byMission))}</span>
 ${MISSION_KEYS.map(k => `<label data-lm="${k}" hidden><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(MISSION_NAMES[k] || TX.layerNames[k]))}</label>`).join('')}</div>
 <button type="button" class="f-btn" data-layers-reset>${esc(ctx.t(TX.layersReset))}</button></div></div>`;
@@ -633,6 +634,9 @@ export function fillLayers() {
   }
   circLegendSync(); // les lignes à échantillon sous « Points de report VFR » et « Tours de piste VFR »
   adLegendSync();
+  // une zone sans réseau officiel à l'écran, ses points et ses voies lus dans X-Plane (S.xpShown, posé par draw.js) : la ligne de légende le dit, sinon rien (l'ergonome, 29 déc. 2026)
+  const xpLg = S.layersEl?.querySelector('[data-xp-lg]');
+  if (xpLg && xpLg.hidden === !!S.xpShown) xpLg.hidden = !S.xpShown;
   // la ligne d'une couche cochée sous le seuil de son zoom (S.zoomUnder, posé par draw.js à chaque dessin) : elle suit le zoom, rien d'autre ; sa place est tenue
   // tant que la couche est cochée (§ 3.14 : le zoom ne fait jamais sauter le volet), elle n'arrive ou ne part qu'avec la coche, sous le doigt
   const under = new Set(String(S.zoomUnder || '').split(',').filter(Boolean));

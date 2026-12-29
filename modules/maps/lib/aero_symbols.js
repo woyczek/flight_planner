@@ -1254,12 +1254,13 @@
   /** Vrai si une déclinaison est donnée (un nombre, 0 compris) : celle publiée d'une station, celle du cadre. */
   const own = v => v != null && v !== '' && Number.isFinite(+v);
 
+  // n.ink : l'encre d'une balise qui n'est pas de la base officielle (lue dans X-Plane : l'encre atténuée du design, render.js) ; sinon le bleu de la légende
   function drawNavaid(ctx, n, p, s, labelFont, magVar = 0, rose = 3.2, labelOnly = false, rosePx = 0) {
     if (!labelOnly) {
       ctx.save();
       ctx.translate(p.x, p.y);
-      ctx.strokeStyle = C.blue;
-      ctx.fillStyle = C.blue;
+      ctx.strokeStyle = n.ink || C.blue;
+      ctx.fillStyle = n.ink || C.blue;
       ctx.lineWidth = Math.max(1, s / 6);
       const hex = r => {
         ctx.beginPath();
@@ -1483,10 +1484,10 @@
     ctx.font = `700 ${labelFont}px Arial,sans-serif`;
     ctx.fillStyle = 'rgba(255,255,255,.85)';
     ctx.fillRect(x - 2, y - 2, w + 4, labelFont + 4);
-    ctx.strokeStyle = C.blue;
+    ctx.strokeStyle = (n.ink || C.blue);
     ctx.lineWidth = 1;
     ctx.strokeRect(x - 2, y - 2, w + 4, labelFont + 4);
-    ctx.fillStyle = C.blue;
+    ctx.fillStyle = (n.ink || C.blue);
     ctx.textBaseline = 'top';
     ctx.fillText(text, x, y);
     if (n.name && n.kind !== 'NDB') {

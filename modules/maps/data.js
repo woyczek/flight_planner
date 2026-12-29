@@ -14,6 +14,9 @@ import {
   START_VIEW
 } from './lib/map_base.js';
 import {
+  xplaneFor
+} from './xplane.js'; // les points et les voies de X-Plane d'une zone sans réseau officiel (le poste seulement)
+import {
   TX
 } from './texts.js';
 import {
@@ -1065,6 +1068,9 @@ async function loadData(box, corridor = 0) {
     read('vrp', E.vrpPoints, A.vrp),
     read('points', E.rnavPoints, A.points)
   ]);
+  // une zone SANS réseau officiel : ses points et ses voies lus dans X-Plane, ajoutés sous les mêmes cases (balises, points RNAV, voies), marqués `xp`
+  // (l'ergonome, 29 déc. 2026) ; les deux ne se mêlent jamais dans une zone (le lanceur ne sert pas une zone qui a un réseau officiel)
+  const xp = await xplaneFor(S, boxes).catch(() => null);
   // un point par code et par lieu (la base SIA le publie deux fois)
   const vrp = E.vrpPoints && failed.indexOf('vrp') < 0 ? MapsRender.dedupeVrp(vrp0) : vrp0;
   // axes de ravitaillement et tracks NAT : lus après les zones de la vue (SPEC § 6.3)
@@ -1082,13 +1088,15 @@ async function loadData(box, corridor = 0) {
       // les espaces de la surface au plafond (FIR, SIV…) : écartés de la coupe et de la liste, nommés dans « Aussi ici »
       flat: airspaces.filter(a => window.SiaAero?.surfaceToCeiling?.(a)),
       aerodromes,
-      navaids,
-      airways,
+      navaids: xp && E.navaids ? [...navaids, ...xp.navaids] : navaids,
+      airways: xp && (E.airwaysLow || E.airwaysHigh) ? [...airways, ...xp.airways] : airways,
       moraCells,
       obstacles,
       cities,
       vrp,
-      points,
+      points: xp && E.rnavPoints ? [...points, ...xp.points] : points,
+      // les zones X-Plane lues pour cette emprise : la ligne de légende des Couches (layers.js) n'est là qu'avec elles
+      xpZones: xp && (E.navaids || E.rnavPoints || E.airwaysLow || E.airwaysHigh) ? xp.zones : [],
       aar,
       nat: cleanNat(nat)
     },

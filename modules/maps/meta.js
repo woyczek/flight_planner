@@ -15,10 +15,11 @@ export const meta = {
     prefix: 'missions/',
     policy: 'reference'
   }, 'cache/maps/', 'cache/fuel/display.json', 'cache/missions/', 'airline/'],
-  // aucune route : la Carte ne lance plus de travail (plus d'extracteur, 19 déc. 2026 : le verbe `vfr/circuits` n'est plus demandé) ; la déclaration reste pour le client réduit
-  // du lanceur (ground.js : la phrase d'attente du cadre, ctx.launcher.busy.text)
+  // la Carte ne lance aucun travail (plus d'extracteur, 19 déc. 2026 : le verbe `vfr/circuits` n'est plus demandé) ; une seule route, lue ; la déclaration sert aussi au
+  // client réduit du lanceur (ground.js : la phrase d'attente du cadre, ctx.launcher.busy.text)
   launcher: {
-    routes: [],
+    // xplane/net (AeroDB, 29 déc. 2026) : les points et les voies X-Plane d'une zone sans réseau officiel, lus seulement (xplane.js) ; le poste seulement
+    routes: ['xplane/net'],
     read: []
   },
   // SPEC § 2.2 : réglages de l'appareil, vol courant modifié sur la carte, seuils de la compagnie (page de réglage)
@@ -39,7 +40,7 @@ export const meta = {
     'alts.js?v=0',
     'altn.js?v=0',
     'canvas_scale.js?v=0',
-    'data.js?v=0',
+    'data.js?v=0', 'xplane.js?v=0',
     'layers.js?v=0',
     'sheet_view.js?v=0', 'profile_view.js?v=0', 'procs.js?v=0', 'paint_aids.js?v=0', 'zoom_table.js?v=0', 'choose.js?v=0',
     'consult.js?v=0', 'choose_rules.js?v=0',

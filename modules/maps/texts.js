@@ -692,6 +692,11 @@ export const TX = {
     'Keine veröffentlichte Verbindung zwischen {fin} (Ende von {arrivee}) und {debut} (Beginn des Anflugs).',
     'Ningún enlace publicado entre {fin} (final de {arrivee}) y {debut} (inicio de la aproximación).'
   ],
+  // un point, une balise ou une voie d'une zone sans réseau officiel, lus dans X-Plane (l'ergonome, 29 déc. 2026 : « X-Plane · non officiel, à vérifier », mots existants
+  // assemblés : progSources.xplane, « Source non officielle » de Données, procDoubt) : dans sa fiche, sa bulle et la ligne de légende des Couches
+  xpSource: ['X-Plane · non officiel, à vérifier', 'X-Plane · unofficial, to be checked', 'X-Plane · nicht amtlich, zu prüfen',
+    'X-Plane · no oficial, por verificar'
+  ],
   procX: ['X-Plane, local', 'X-Plane, local', 'X-Plane, lokal', 'X-Plane, local'],
   procLnmWarn: ['Une procédure de la liste est lue de Little Navmap : source locale, usage personnel.',
     'A procedure of the list is read from Little Navmap: local source, personal use.',
