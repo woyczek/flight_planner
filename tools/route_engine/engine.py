@@ -482,16 +482,18 @@ class Nav:
         """graph() sans niveau ni voie : chaque tronçon dans ses sens publiés, orienté par ses permissions (airway_permissions.directed). Toute construction
         à paliers (allow_steps) ou à niveau constant (_level_lock, le défaut) part de lui : chaque niveau essayé (les replis de plan, « Auto ») le refaisait
         (60 à 90 ms par niveau sur une base d'Europe). Il est fait UNE fois par liste de tronçons (son identité et sa longueur : official.freeze la remplace,
-        nat_layer et official.restore l'allongent) et rendu en listes NEUVES à chaque appel : _build et fra.graph refont ou complètent les listes sans
-        toucher aux arêtes, qui restent partagées comme celles sans permission l'étaient déjà. Vidé avec les autres caches (release_graph_caches)."""
+        nat_layer et official.restore l'allongent ; la liste est gardée dans l'entrée, comparée par `is`) et rendu en listes NEUVES à chaque appel : _build et fra.graph refont ou complètent les listes sans
+        toucher aux arêtes, qui restent partagées comme celles sans permission l'étaient déjà. Tout ce qui change nav.edges ou un tronçon sur place
+        (nat_layer.add, xplane_fill.fill_zone, official.freeze, restore et rollback) le fait dans Nav.__init__, avant le premier graphe. Vidé avec les
+        autres caches (release_graph_caches)."""
         key=(id(self.edges),len(self.edges));kept=self.__dict__.setdefault('_whole_graph_cache',{})
-        if key not in kept:
+        if key not in kept or kept[key][0] is not self.edges:      # la liste est GARDÉE dans l'entrée (Sécurisation, 29/12) : tant qu'elle y est, son identité ne peut pas être reprise par une autre liste de même longueur
             g=collections.defaultdict(list)
             for e in self.edges:
                 for u,v,x in airway_permissions.directed(e,True,lambda x:True):g[u].append((v,x))
-            kept.clear();kept[key]={u:tuple(arcs) for u,arcs in g.items()}
+            kept.clear();kept[key]=(self.edges,{u:tuple(arcs) for u,arcs in g.items()})
         out=collections.defaultdict(list)
-        for u,arcs in kept[key].items():out[u]=list(arcs)
+        for u,arcs in kept[key][1].items():out[u]=list(arcs)
         return out
 
     @staticmethod

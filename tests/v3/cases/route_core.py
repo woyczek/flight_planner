@@ -3091,7 +3091,8 @@ def k2739(c):
 @case('K2689', 'Route engine, the WHOLE directed graph (Nav.graph with no level, no airway, both senses allowed) is made once per list of segments and '
       'handed out as NEW lists each time: the same arcs in the same order as the graph made the old way (one-way segments, segments with no sense, '
       'published permissions oriented by sense, a refused segment), every segment oriented once however many graphs are asked; changing a list of '
-      'one graph changes no other; a segment added to the list, or a list replaced (official.freeze), is in the next graph; release_graph_caches '
+      'one graph changes no other; a segment added to the list, or a list replaced (official.freeze), even by one of the same length, is in the next '
+      'graph (the kept entry holds its list, so that no other list takes its identity); release_graph_caches '
       'forgets it; a graph at a level or of one airway is made as before', 'K', static=True, tags=('route-core',),
       rule='Optimisation, 29 Dec 2026: every graph with steps or at a constant level (the default) starts from this graph; each level tried (the '
       'fallback levels of a refused plan, the « Auto » search) made it again, 60 to 90 ms a level on a base of Europe, for the same result')
@@ -3142,6 +3143,10 @@ def k2689(c):
     got['segment added'] = ('H' in [v for v, _ in grown.get('G', [])], dict(grown) == old_way(nav))
     nav.edges = [edges[0]]
     got['list replaced'] = dict(nav.graph(None)) == old_way(nav) == {'A': [('B', edges[0])], 'B': [('A', edges[0])]}
+    nav.edges = [edges[6]]      # another list of the SAME length: its graph, never the one of the list before
+    other = nav.graph(None)
+    entry = next(iter(nav.__dict__['_whole_graph_cache'].values()))
+    got['same length, other list'] = (dict(other) == old_way(nav) and sorted(other) == ['A', 'G'], isinstance(entry, tuple) and entry[0] is nav.edges)
     nav.release_graph_caches()
     got['released'] = nav.__dict__.get('_whole_graph_cache') == {}
     level = nav_of(list(edges))
@@ -3153,6 +3158,6 @@ def k2689(c):
     got['at a level, of an airway'] = (dict(by_level) == dict(want), '_whole_graph_cache' in level.__dict__,
                                         sorted(level.graph(None, 'UM2')) == ['D', 'E'], '_whole_graph_cache' in level.__dict__)
     c.eq(got, {'same arcs as before': (True, True, True), 'oriented once': (len(edges), 0), 'new lists': (True, True, True), 'shared segment': True,
-               'segment added': (True, True), 'list replaced': True, 'released': True, 'at a level, of an airway': (True, False, True, False)},
+               'segment added': (True, True), 'list replaced': True, 'same length, other list': (True, True), 'released': True, 'at a level, of an airway': (True, False, True, False)},
          'the whole graph is made once per list of segments, the same arcs as before, handed out in new lists; a level or an airway is made as before',
          what='whole graph')
