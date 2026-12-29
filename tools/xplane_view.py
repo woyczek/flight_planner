@@ -11,6 +11,7 @@ Bibliothèque standard seulement."""
 import os
 import re
 import threading
+import time
 import urllib.parse
 
 import personal_use
@@ -24,6 +25,7 @@ TYPES = ('FIX', 'VOR', 'NDB')      # what `xplane_net.parse_navs` writes: any ot
 CYCLE = re.compile(r'(?:\d{4}|xxxx)\Z', re.A)
 KEEP = 8      # the answers kept in memory (one per zone asked, the Map asks a few at a time)
 _LOCK = threading.Lock()      # ONE read at a time: a page elsewhere may ask as often as it likes (it cannot read the answer), the file is read once per change
+MAX_ZONES = 300      # the zones listed at most
 _KEPT = {}      # (name, size, mtime_ns of the file of the network, zone) -> the answer
 
 
@@ -71,14 +73,32 @@ def _make(data, zone):
     return out, 200
 
 
+def _listing(data, root):
+    """(answer, 200): the zones that can be served now, `{ ok, zones: [{ zone, boxes }] }`, sorted: the zones the network of X-Plane carries AND that have no official network (the same definition as the read, judged again here). The Map crosses them with its view and asks the zones it needs, one by one."""
+    net = xplane_net.net_of(data)
+    if net is None:
+        return {'ok': False, 'reason': 'no-net'}, 200
+    from regen import xplane as XP
+    known = XP._boxes(root)
+    mine = {z: b for z, b in known.items() if isinstance(net['zones'].get(z), dict)}
+    out = []
+    for z in XP.without_network(data, mine)[:MAX_ZONES]:
+        box = net['zones'].get(z)
+        boxes = [b for b in (box.get('boxes') if isinstance(box, dict) else None) or [] if isinstance(b, list) and len(b) == 4 and all(_num(x) for x in b)]
+        out.append({'zone': z, 'boxes': boxes})
+    return {'ok': True, 'zones': out}, 200
+
+
 def answer(data, root, path):
-    """(body, status) of `GET /__setup/xplane/net?zone=aa`; never an exception."""
+    """(body, status) of `GET /__setup/xplane/net?zone=aa` (one zone) or `GET /__setup/xplane/net` with no query (the list of the zones that can be served); never an exception."""
     try:
         q = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
         zones = q.get('zone') or []
-        if set(q) - {'zone'} or len(zones) != 1 or not ZONE.match(zones[0]):
+        listing = not urllib.parse.urlsplit(path).query
+        if not listing and (set(q) - {'zone'} or len(zones) != 1 or not ZONE.match(zones[0])):
             return {'ok': False, 'reason': 'bad-zone'}, 400
-        zone = zones[0]
+        zone = '*' if listing else zones[0]
+        stamp = (int(time.monotonic() // 60),) if listing else ()      # the list is made again every minute (the verdict `official` moves with the base); a zone is judged at each call
         cert = personal_use.read(data)
         if not cert['certified'] or cert.get('sources') is not None and 'xplane' not in cert['sources']:      # SOG-0883 (Sécurisation C1, 29 Dec 2026): a certification that lists its sources without `xplane` does not cover it, as for the chain
             return {'ok': False, 'reason': 'not-personal'}, 200
@@ -89,15 +109,15 @@ def answer(data, root, path):
         if sig is None:
             return {'ok': False, 'reason': 'no-net'}, 200
         with _LOCK:
-            hit = _KEPT.get(sig + (zone,))
+            hit = _KEPT.get(sig + (zone,) + stamp)
             if hit is None:
-                hit = _make(data, zone)
+                hit = _listing(data, root) if listing else _make(data, zone)
                 for old in [k for k in _KEPT if k[:3] != sig]:      # the file changed: what was kept of the old one goes
                     del _KEPT[old]
                 while len(_KEPT) >= KEEP:
                     del _KEPT[next(iter(_KEPT))]
-                _KEPT[sig + (zone,)] = hit
-        if not hit[0].get('ok'):
+                _KEPT[sig + (zone,) + stamp] = hit
+        if not hit[0].get('ok') or listing:      # the list was judged against the official zones when it was made (once per change of the file); a zone asked is judged at each call
             return hit
         from regen import xplane as XP
         boxes = XP._boxes(root)
