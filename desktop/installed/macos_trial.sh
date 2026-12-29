@@ -13,6 +13,9 @@ if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-ho
   exit 2
 fi
 HERE=$(cd "$(dirname "$0")" && pwd)
+# the Python of the scripts of the trial (the comparison, the question asked to the launcher): the one the step
+# image_python.sh took in the image; none is installed
+PYTHON="${PYTHON:?image_python.sh gives PYTHON in the step before}"
 PLACE="/Applications/SOG Suite"
 SUITE="$PLACE/suite"
 IDENTIFIER=org.sogvirtual.sog-suite
@@ -74,7 +77,7 @@ strays() {
 }
 
 compare() {
-  python3 "$HERE/build_macos.py" compare "$1" /Applications
+  "$PYTHON" "$HERE/build_macos.py" compare "$1" /Applications
 }
 
 trial_install() {
@@ -190,7 +193,7 @@ trial_start() {
   say "The suite, started once: what the entry SOG Pilot starts, without opening a browser"
   as_pilot /bin/sh "$SUITE/lancer.command" --no-browser < /dev/null > "$KEEP/launcher.log" 2>&1 &
   code=0
-  python3 "$HERE/trial_probe.py" macos || code=$?
+  "$PYTHON" "$HERE/trial_probe.py" macos || code=$?
   # the network is read again with the suite running: still none
   if ! alone; then
     echo "::error::a network came back while the suite was running"
