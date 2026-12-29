@@ -241,8 +241,39 @@ function Get-Listed {
   $entry
 }
 
+function Get-Links {
+  # the entries of the Start menu of the pilot, read BY HIM: a shortcut keeps its target as "a file of the folder of
+  # local applications of the account", and Windows gives another account that reads it the path in ITS OWN folder
+  # (run 52505828721). One line an entry: the word "link", then name, target, arguments and folder, between tabs
+  $text = "`$s = New-Object -ComObject WScript.Shell; Get-ChildItem -LiteralPath ([Environment]::GetFolderPath('Programs')) -Filter '*.lnk' -File | " +
+    "ForEach-Object { `$l = `$s.CreateShortcut(`$_.FullName); 'link' + [char]9 + `$_.BaseName + [char]9 + `$l.TargetPath + [char]9 + `$l.Arguments + [char]9 + `$l.WorkingDirectory }"
+  $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($text))
+  $code = Invoke-Pilot (Join-Path $system 'WindowsPowerShell\v1.0\powershell.exe') "-NoProfile -NonInteractive -EncodedCommand $encoded" 'links'
+  $links = @{}
+  if ($code -ne 0) { return $links }
+  foreach ($line in (Read-Pilot 'links')) {
+    $parts = $line.Split([char]9)
+    if ($parts.Count -eq 5 -and $parts[0] -eq 'link') { $links[$parts[1]] = @{ target = $parts[2]; arguments = $parts[3]; folder = $parts[4] } }
+  }
+  $links
+}
+
+function Get-Packed([string]$code) {
+  # the name Windows Installer gives a product in its own keys: the digits of its code, turned group by group
+  $hex = $code -replace '[{}-]', ''
+  $out = ''
+  foreach ($group in @(0, 8), @(8, 4), @(12, 4)) {
+    $part = $hex.Substring($group[0], $group[1]).ToCharArray()
+    [array]::Reverse($part)
+    $out += -join $part
+  }
+  foreach ($at in 16, 18, 20, 22, 24, 26, 28, 30) { $out += $hex.Substring($at + 1, 1) + $hex.Substring($at, 1) }
+  $out
+}
+
 function Get-State([bool]$asPilot) {
-  # what the Windows Installer answers of the suite to one account: 5 installed, -1 not known to it
+  # what the Windows Installer answers of the suite to one account: 5 installed for it, 2 installed for another
+  # account, -1 not known to it
   if ($asPilot) {
     $code = Invoke-Pilot (Join-Path $system 'WindowsPowerShell\v1.0\powershell.exe') "-NoProfile -NonInteractive -Command `"(New-Object -ComObject WindowsInstaller.Installer).ProductState('$product')`"" 'state'
     $said = Read-Pilot 'state'
@@ -258,8 +289,22 @@ function Show-Registration([string]$log) {
   # where Windows wrote the suite: the keys of the list of the applications on the side of the machine, and what its
   # log says of the property that chooses between one account and the whole machine
   foreach ($list in 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') {
-    Write-Host "  $list has the suite: $(Test-Path -LiteralPath (Join-Path $list $product))"
+    $key = Join-Path $list $product
+    Write-Host "  $list has the suite: $(Test-Path -LiteralPath $key)"
+    if (Test-Path -LiteralPath $key) {
+      # what that line of the list holds: "WindowsInstaller 1" is an entry Windows shows through the Installer
+      $values = Get-ItemProperty -LiteralPath $key
+      foreach ($name in 'DisplayName', 'DisplayVersion', 'WindowsInstaller', 'SystemComponent', 'UninstallString', 'InstallLocation', 'InstallSource') {
+        $value = $values.PSObject.Properties[$name]
+        if ($null -ne $value) { Write-Host "  key: $name = $(Clean ([string]$value.Value))" }
+      }
+    }
   }
+  # the keys Windows Installer keeps of a product: under the number of the account for an installation of one
+  # account, under S-1-5-18 for one of the whole machine
+  $kept = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Installer\UserData'
+  $packed = Get-Packed $product
+  Write-Host "  the Windows Installer keeps the product under the number of the pilot: $(Test-Path -LiteralPath (Join-Path $kept "$script:sid\Products\$packed")); under the machine (S-1-5-18): $(Test-Path -LiteralPath (Join-Path $kept "S-1-5-18\Products\$packed"))"
   if (Test-Path -LiteralPath $log) {
     $lines = @(Get-Content -LiteralPath $log | Where-Object { $_ -match 'ALLUSERS|MSIINSTALLPERUSER|per-user|per-machine|Assignment=' })
     Write-Host "  $($lines.Count) line(s) of the log of msiexec on the account or the machine (30 at most are shown):"
@@ -340,15 +385,19 @@ if ($Step -eq 'install') {
     Write-Host "in the list of the applications of the pilot: $(Clean $listed.name), version $(Clean $listed.version)"
     if ($listed.name -ne 'SOG Suite' -or $listed.version -ne $facts.product_version) { Fault 'the name or the version Windows registered is not the one of the build' }
   }
-  else { Fault 'Windows did not register the suite for this account' }
+  else {
+    Read-Pilot 'listed' | Select-Object -First 3 | ForEach-Object { Write-Host "  reg: $(Clean $_)" }
+    Fault 'Windows did not register the suite for this account'
+  }
   foreach ($machine in 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') {
     if (Test-Path -LiteralPath (Join-Path $machine $product)) { Fault 'the suite is registered for the whole machine' }
   }
   $his = Get-State $true
   $other = Get-State $false
-  Write-Host "the Windows Installer says of the suite, to the pilot: $his; to the account of the machine, which is another account: $other (5: installed, -1: not known)"
+  Write-Host "the Windows Installer says of the suite, to the pilot: $his; to the account of the machine, which is another account: $other (5: installed for the account that asks; 2: installed for another account; -1: not known)"
   if ($his -ne 5) { Fault 'the Windows Installer does not hold the suite as installed for the pilot' }
-  if ($other -ne -1) { Fault 'another account of this machine has the suite, or the Windows Installer did not answer' }
+  # 2 is the answer of an installation of ONE account, seen from another (run 52505828721); 5 would be the whole machine
+  if ($other -ne 2 -and $other -ne -1) { Fault 'another account of this machine has the suite, or the Windows Installer did not answer' }
 
   Say 'The installed files, against the list of the build'
   $tree = Show-Tree 'after the installation'
@@ -357,14 +406,14 @@ if ($Step -eq 'install') {
   if (-not (Test-Path -LiteralPath $marker) -or [IO.File]::ReadAllText($marker) -ne "windows`n") { Fault 'installed.txt does not say windows' } else { Write-Host 'installed.txt says: windows' }
 
   Say 'The entries of the Start menu of the pilot (the names of a system in English)'
-  $shell = New-Object -ComObject WScript.Shell
+  $links = Get-Links
   foreach ($entry in $layout.entries) {
     $path = Join-Path $script:menu ($entry.name.en + '.lnk')
-    if (-not (Test-Path -LiteralPath $path)) { Fault "no entry named $($entry.name.en)"; continue }
-    $link = $shell.CreateShortcut($path)
+    $link = $links[$entry.name.en]
+    if (-not (Test-Path -LiteralPath $path) -or $null -eq $link) { Fault "no entry named $($entry.name.en)"; continue }
     $arguments = (@($entry.args) | ForEach-Object { "`"$_`"" }) -join ' '
-    Write-Host "$($entry.name.en): $(Clean $link.TargetPath) $(Clean $link.Arguments)"
-    if ($link.TargetPath -ne (Join-Path $script:root 'lancer.cmd') -or $link.Arguments -ne $arguments -or $link.WorkingDirectory.TrimEnd('\') -ne $script:root) {
+    Write-Host "$($entry.name.en): $(Clean $link.target) $(Clean $link.arguments)"
+    if ($link.target -ne (Join-Path $script:root 'lancer.cmd') -or $link.arguments -ne $arguments -or $link.folder.TrimEnd('\') -ne $script:root) {
       Fault "the entry $($entry.name.en) does not start lancer.cmd of the installed suite with its own page"
     }
   }
