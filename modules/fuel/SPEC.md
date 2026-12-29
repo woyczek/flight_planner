@@ -1124,7 +1124,8 @@ aviationweather's JSON without the fields is read from its raw text) and sets `t
 - **Lines**, muted, under the raw METAR and before the TAF, in the order of the message: one per RVR (« RVR piste 27 : 800 m, en hausse », « de 600 à 1 000 m », « moins de 50 m »,
   « plus de 2 000 m » ; the unit of the entry, m or ft, never converted; no tendency word when the publisher wrote none; a missing sensor: no line), then one per TEMPO / BECMG group
   (« Tendance : par moments de 15:00 à 16:00 Z — visibilité 3,0 km, RA, plafond 800 ft » ; « devenant » for BECMG; FM, TL, AT alone in words; no hours written, none said). The wind is
-  figures (« 270°/15G25 kt »), the present weather stays in code (no lexicon of phenomena in this lot), visibility and ceiling take the words and formatters of the category point. A group read
+  figures in the format of the brief's mean wind (« 270° / 15G25 kt »). The CODES of the group stay codes — the present weather (RA, BR; no lexicon of phenomena in this lot), CAVOK, NSW, NSC and a
+  layer that is no ceiling (« FEW040 ») ; only a visibility and a ceiling in figures take the words and formatters of the category point: never « plafond aucun » in a trend. A group read
   in part ends with « · non lu : » and the raw rest. The same lines go into « Copier ».
 - **The point**, amber, ONE rule by the hour: a TEMPO or BECMG group that gives IFR or LIFR (the thresholds of `category`; what the group does not say — ceiling or visibility — stays the
   METAR's; a group of wind alone changes nothing) makes a point for an aerodrome when the hour the aircraft is there (`when` of the station: the block for the departure, the estimated arrival

@@ -4,7 +4,7 @@
 // brut, montré juste au-dessus, le dit déjà : une ligne qui n'apprend rien ne s'affiche pas).
 //
 //   rvrLines(s, h, TX) → ['RVR piste 27 : 800 m, en hausse', …] : une par piste mesurée (capteur absent : rien), l'unité de l'éditeur, jamais convertie.
-//   trendLines(s, h, W) → ['Tendance : par moments de 15:00 à 16:00 Z — 270°/15 kt, visibilité 3,0 km, RA, plafond 800 ft', …] : une par groupe, dans
+//   trendLines(s, h, W) → ['Tendance : par moments de 15:00 à 16:00 Z — 270° / 15 kt, visibilité 3,0 km, RA, plafond 800 ft', …] : une par groupe, dans
 //     l'ordre du message ; un groupe lu en partie finit par « · non lu : <reste brut> ». W : { TX, ceilWords, visWords } (les mots du brief).
 //   trendBad(s) → le premier groupe qui donne IFR ou LIFR à l'heure où l'aéronef est sur le terrain (s.when), { type, cat, ceil, vis } ; null sinon.
 //   unreadNames(stations) → [] | ['trend'] | ['rvr'] | ['trendRvr'] : un seul nom, quel que soit le nombre de terrains.
@@ -64,18 +64,29 @@ function hoursTxt(g, h, TX) {
   }) : '';
 }
 
-/** Ce que le groupe dit, dans l'ordre du message : vent (« 270°/15 kt », rafales « 270°/15G25 kt »), visibilité, temps présent (en code), plafond. */
+/** Ce que le groupe dit, dans l'ordre du message : vent (« 270° / 15 kt », rafales « 270° / 15G25 kt » : le format du vent moyen du brief), visibilité, temps
+ *  présent, nuages. Les CODES restent des codes (l'ergonome, 29/12) : RA, BR, mais aussi CAVOK, NSW, NSC et une couche sans plafond (« FEW040 ») ; seuls
+ *  une visibilité et un plafond chiffrés reçoivent un mot. CAVOK se reconnaît à ce que le décodeur en rend : visibilité « 6+ », aucun nuage, aucun temps. */
 function saidTxt(g, h, W) {
-  const out = [];
-  if (isNum(g.wspd)) out.push(`${g.wdir === 'VRB' ? 'VRB' : isNum(g.wdir) ? `${String(Math.round(+g.wdir) % 360 || 360).padStart(3, '0')}°` : '—'}/${Math.round(+g.wspd)}${isNum(g.wgst) ? `G${Math.round(+g.wgst)}` : ''} kt`);
-  if (g.visib != null) out.push(h.tt(W.TX.trVis, {
-    v: W.visWords(h, visibility(g.visib))
-  }));
-  if (g.wxString) out.push(String(g.wxString));
-  if (Array.isArray(g.clouds) || isNum(g.vertVis)) out.push(h.tt(W.TX.trCeil, {
-    c: W.ceilWords(h, ceiling(g.clouds || [], g.vertVis ?? null))
-  }));
-  return out.join(', ');
+  const out = [],
+    noCloud = Array.isArray(g.clouds) && !g.clouds.length && !isNum(g.vertVis),
+    cavok = g.visib === '6+' && noCloud && g.wxString === '';
+  if (isNum(g.wspd)) out.push(`${g.wdir === 'VRB' ? 'VRB' : isNum(g.wdir) ? `${String(Math.round(+g.wdir) % 360 || 360).padStart(3, '0')}°` : '—'} / ${Math.round(+g.wspd)}${isNum(g.wgst) ? `G${Math.round(+g.wgst)}` : ''} kt`);
+  if (cavok) out.push('CAVOK');
+  else {
+    if (g.visib != null) out.push(h.tt(W.TX.trVis, {
+      v: W.visWords(h, visibility(g.visib))
+    }));
+    if (g.wxString) out.push(String(g.wxString));
+    else if (g.wxString === '') out.push('NSW');
+    const ceil = Array.isArray(g.clouds) || isNum(g.vertVis) ? ceiling(g.clouds || [], g.vertVis ?? null) : undefined;
+    if (isNum(ceil)) out.push(h.tt(W.TX.trCeil, {
+      c: W.ceilWords(h, ceil)
+    }));
+    else if (noCloud) out.push('NSC');
+    else if (Array.isArray(g.clouds)) out.push(g.clouds.map(c => `${c?.cover || ''}${isNum(c?.base) ? String(Math.round(+c.base / 100)).padStart(3, '0') : ''}${c?.type || ''}`).filter(Boolean).join(' '));
+  }
+  return out.filter(Boolean).join(', ');
 }
 
 export function trendLines(s, h, W) {

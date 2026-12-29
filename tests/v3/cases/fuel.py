@@ -22407,6 +22407,7 @@ def f514(c):
         partial: says(st('arr', { ...p, trend: [{ ...M.trendOf(p)[0], partial: true, rest: 'ZZ99 QQ' }] }, at(15, 0))),
         none: [says(st('arr', dec('LFXD 291430Z 24008KT 9999 BKN030 12/08 Q1015 NOSIG'), at(15, 0))), says(st('arr', dec('LFXD 291430Z 24008KT 9999 BKN030 12/08 Q1015'), at(15, 0))),
           says(st('arr', m, at(15, 0), { trend: undefined, rvr: undefined })), says(st('arr', m, at(15, 0), { rvr: [{ rwy: '27', min: null, max: null, unit: 'm' }], trend: [] }))],
+        codes: ['TEMPO 4000 NSW FEW040', 'BECMG 9999 NSC', 'TEMPO VRB03KT 0800 FG VV002'].map(t => says(st('dep', dec('LFXC 291430Z 24008KT 5000 RA BKN030 12/08 Q1015 ' + t), at(15, 0)))[0]),
         dep: [pts([st('dep', m, at(15, 10))]), pts([st('dep', m, at(14, 45))]), pts([st('dep', m, at(16, 10))]), pts([st('dep', m, null)]).length],
         nohours: [pts([st('dep', dec('LFXC 291430Z 24008KT 9999 BKN030 12/08 Q1015 TEMPO 3000 RA BKN008'), at(16, 30))]).length, pts([st('dep', dec('LFXC 291430Z 24008KT 9999 BKN030 12/08 Q1015 TEMPO 3000 RA BKN008'), at(16, 31))]).length],
         becmg: [1, 2, 3].map(li => pts([st('dep', b, at(14, 40))], li)), wind: pts([st('dep', dec('LFXC 291430Z 24008KT 9999 BKN030 12/08 Q1015 TEMPO 27025G40KT'), at(15, 0))]),
@@ -22417,15 +22418,17 @@ def f514(c):
           n(un([st('dep', m, 0, { rvr: undefined, trend: undefined })]).text)] } }""")
     c.eq(got['lines'], [
         ['RVR piste 27 : 800 m, en hausse', 'RVR piste 09 : de 600 à 1 000 m, en baisse', 'RVR piste 27L : moins de 50 m', 'RVR piste 04 : plus de 2 000 m, sans changement',
-         'Tendance : par moments de 15:00 à 16:00 Z — visibilité 3,0 km, RA, plafond 800 ft', 'Tendance : devenant à 15:30 Z — 270°/15G25 kt, visibilité ≥ 10 km, plafond aucun'],
+         'Tendance : par moments de 15:00 à 16:00 Z — visibilité 3,0 km, RA, plafond 800 ft', 'Tendance : devenant à 15:30 Z — 270° / 15G25 kt, CAVOK'],
         ['RVR runway 27: 800 m, increasing', 'RVR runway 09: 600 to 1,000 m, decreasing', 'RVR runway 27L: less than 50 m', 'RVR runway 04: more than 2,000 m, no change',
-         'Trend: at times 15:00 to 16:00 Z — visibility 3.0 km, RA, ceiling 800 ft', 'Trend: becoming at 15:30 Z — 270°/15G25 kt, visibility ≥ 10 km, ceiling none'],
+         'Trend: at times 15:00 to 16:00 Z — visibility 3.0 km, RA, ceiling 800 ft', 'Trend: becoming at 15:30 Z — 270° / 15G25 kt, CAVOK'],
         ['RVR Piste 27: 800 m, zunehmend', 'RVR Piste 09: 600 bis 1.000 m, abnehmend', 'RVR Piste 27L: weniger als 50 m', 'RVR Piste 04: mehr als 2.000 m, gleichbleibend',
-         'Trend: zeitweise 15:00 bis 16:00 Z — Sicht 3,0 km, RA, Wolkenuntergrenze 800 ft', 'Trend: Änderung um 15:30 Z — 270°/15G25 kt, Sicht ≥ 10 km, Wolkenuntergrenze keine'],
+         'Trend: zeitweise 15:00 bis 16:00 Z — Sicht 3,0 km, RA, Wolkenuntergrenze 800 ft', 'Trend: Änderung um 15:30 Z — 270° / 15G25 kt, CAVOK'],
         ['RVR pista 27: 800 m, en aumento', 'RVR pista 09: de 600 a 1000 m, en disminución', 'RVR pista 27L: menos de 50 m', 'RVR pista 04: más de 2000 m, sin cambios',
-         'Tendencia: por momentos de 15:00 a 16:00 Z — visibilidad 3,0 km, RA, techo 800 ft', 'Tendencia: cambiando a las 15:30 Z — 270°/15G25 kt, visibilidad ≥ 10 km, techo ninguno']],
+         'Tendencia: por momentos de 15:00 a 16:00 Z — visibilidad 3,0 km, RA, techo 800 ft', 'Tendencia: cambiando a las 15:30 Z — 270° / 15G25 kt, CAVOK']],
         'one line per RVR then per group, in the order of the message, in four languages; the unit of the publisher, never converted', what='lines')
     c.eq(got['partial'], ['Tendance : par moments — visibilité 3,0 km, RA, plafond 800 ft · non lu : ZZ99 QQ'], 'a group read in part: its line, then the raw rest; no hours written, none said', what='partial')
+    c.eq(got['codes'], ['Tendance : par moments — visibilité 4,0 km, NSW, FEW040', 'Tendance : devenant — visibilité ≥ 10 km, NSC', 'Tendance : par moments — VRB / 3 kt, visibilité 0,8 km, FG, plafond 200 ft'],
+         'the codes stay codes (CAVOK, NSW, NSC, a layer that is no ceiling); only a visibility and a ceiling in figures get a word: never « plafond aucun » in a trend', what='codes')
     c.eq(got['none'], [[], [], [], []], 'NOSIG, a METAR without trend, both fields unread, an RVR whose sensor is missing: no line', what='no line')
     one = [['amber', 'LFXC au départ : IFR par moments (plafond 800 ft, visibilité 3,0 km).', 'METAR 14:30Z · TEMPO']]
     c.eq(got['dep'], [one, [], [], 1], 'the departure: block at 15:10 inside TEMPO 15:00–16:00 = the point; 14:45 before it and 16:10 after it = none; no flight date = said (prudent)', what='departure by the hour')
