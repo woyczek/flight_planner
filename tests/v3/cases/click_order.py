@@ -166,7 +166,7 @@ def k2520(c):
 # ------------------------------------------------------------------------------------------------------------------- K3363 : la file du RAD derrière la paire
 @case('K3363', 'The pair of the click and the RAD of a flight (tools/regen_jobs.py, 29 Dec 2026): while the job of the pair stays ALONE on the place beside, an `auto` '
       'route/rad-take enters the resume queue as it does behind any running job (regen_auto.queue_busy), never a 409; a gesture of the same verb, and any other operation, '
-      'keep the 409 naming the job of the pair',
+      'keep the 409 naming the job of the pair; the entry leaves the queue only once the job of the pair has ended (Jobs.resume_tick)',
       'K', static=True, tags=('launcher',), rule=RULE + ' ; BUGS (RAD au besoin d\'un vol) : « la file de reprise, jamais un 409 »')
 def k3363(c):
     _tools()
@@ -188,7 +188,7 @@ def k3363(c):
     saved = regen_auto.claim_early
     regen_auto.claim_early = lambda *a, **k: None      # the RAD's own judgement (a workbook held, the cycle) is not this case's: only the place
     try:
-        jobs = J.Jobs(reg, {'data': str(td / 'data'), 'secrets': str(td / 's')}, min_gap={})
+        jobs = J.Jobs(reg, {'data': str(td / 'data'), 'secrets': str(td / 's')}, min_gap={}, resume_quiet_s={('route', 'rad-take'): 0}, auto_resume=False)
         a = jobs.start('proc', 'eaip-fetch', {'icao': 'LFXC'}, author='TST')
         b = jobs.start('ground', 'fetch', {'icao': 'LFXD'}, author='TST')
         gates['proc'].set()
@@ -199,13 +199,20 @@ def k3363(c):
         auto = jobs.start('route', 'rad-take', flight, author='TST', page_auto=True)
         gesture = jobs.start('route', 'rad-take', flight, author='TST')
         queue = [(e['key'], e['args']) for e in jobs.queue]
+        early = jobs.resume_tick()      # the ground still runs beside: nothing leaves the queue
         gates['ground'].set()
+        end = time.time() + 5
+        while time.time() < end and (jobs.view(b['job']) or {}).get('state') == 'running':
+            time.sleep(0.02)
+        resumed = jobs.resume_tick()
+        replay = ((jobs.view(resumed) or {}).get('verb') if resumed else None, len(jobs.queue))
         gates['rad'].set()
     finally:
         regen_auto.claim_early = saved
     c.eq(((auto.get('ok'), auto.get('state'), auto.get('status')), (gesture.get('status'), gesture.get('job') == b['job']), queue),
          ((True, 'queued', None), (409, True), [(('route', 'rad-take'), flight)]),
          'the job of the pair alone beside: the `auto` RAD is queued (one entry), the gesture keeps the 409 naming the ground job')
+    c.eq((early, replay), (None, ('rad-take', 0)), 'the queued RAD stays while the ground runs, and starts once it has ended', what='replay')
 
 # ------------------------------------------------------------------------------------------------------------------- K2521 : le verrou des commits
 @case('K2521', 'commit_outputs commits one at a time (tools/regen_jobs.py): two jobs that end together (the pair of the click) never run git in the folder of the data at '
