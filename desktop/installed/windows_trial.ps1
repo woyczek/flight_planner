@@ -1,7 +1,8 @@
 # The trial of the Windows installer on a machine of the farm, thrown away with the run (docs/technique/BUILD_FARM.md,
 # section 13). The installer is for ONE account and asks no administrator right, so the trial plays it as a pilot
 # would: under a STANDARD account it makes for itself ("sogpilot", member of Users only), never under the account of
-# the machine, which is an administrator. Three steps, each one a call of this script by the job:
+# the machine, which is an administrator. Three steps, each one a call of this script by the job, and a fourth one in
+# the job of the upgrade:
 #   install: the account made (its name read absent first); msiexec /i, silent, AS THE PILOT; then what Windows
 #            registered, the files against the list of the build, the entries
 #   start:   the suite started ONCE as the pilot, the machine cut from every network first (read, never tried)
@@ -10,16 +11,26 @@
 #            applications, and asks for a removal that Windows must refuse. Then msiexec /x, silent, as the pilot;
 #            nothing of the package may be left, what the suite kept stays; then the programs of the account are
 #            stopped by its number and the account is taken away
+#   upgrade: (the job of the upgrade only, between two starts) -Package is the SAME suite under the number that
+#            follows, built for this trial only, -Older the package of this commit, which the pilot installed and
+#            started. A file of the pilot is written in what the suite keeps; the following version is installed over
+#            the older one, as the pilot; then ONE line of the list of the applications, the following version, the
+#            files against its list, the file of the pilot and the state untouched, the entries. Then the older
+#            installer over the following version: Windows must refuse it with the sentence of the package, and
+#            nothing may have changed
 # This script runs as the account of the machine: it makes the account, cuts the network, and READS what the pilot
 # got. Every program of the suite and of Windows Installer is started as the pilot (windows_as_pilot.ps1).
 # The password of the account is 32 random bytes, set again at each step, kept in this process only: never printed,
 # never written. The script downloads nothing and reaches no site. It fails on a fault of the suite and never works
 # around one.
 param(
-  [Parameter(Mandatory = $true)][ValidateSet('install', 'start', 'remove')][string]$Step,
+  [Parameter(Mandatory = $true)][ValidateSet('install', 'start', 'upgrade', 'remove')][string]$Step,
   [Parameter(Mandatory = $true)][string]$Package,
   [Parameter(Mandatory = $true)][string]$Files,
-  [Parameter(Mandatory = $true)][string]$Scratch
+  [Parameter(Mandatory = $true)][string]$Scratch,
+  # the step of the upgrade only: the package the account holds before it, and the list of its build
+  [string]$Older = '',
+  [string]$OlderFiles = ''
 )
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
@@ -30,6 +41,8 @@ $facts = Get-Content -Raw -LiteralPath $Files -Encoding UTF8 | ConvertFrom-Json
 $layout = Get-Content -Raw -LiteralPath (Join-Path $here 'layout.json') -Encoding UTF8 | ConvertFrom-Json
 $PILOT = 'sogpilot'
 $NEIGHBOUR = 'sogneighbour'
+# what the file of the pilot says, in the step of the upgrade
+$WITNESS = 'a file of the pilot, written before the upgrade'
 $system = Join-Path $env:SystemRoot 'System32'
 # written by the installation step once it made the account, with the number of the account: the two other steps
 # touch that account and no other. Beside the folder of the trial, not in it; a mark someone changed is refused all
@@ -76,11 +89,11 @@ function Show-Log([string]$log) {
   foreach ($line in ($lines | Select-Object -Last 40)) { Write-Host "  log: $(Clean $line)" }
 }
 
-function Get-ProductCode {
-  # the identifier Windows knows the package by, read in the package itself
+function Get-ProductCode([string]$path = $Package) {
+  # the identifier Windows knows a package by, read in the package itself
   $flags = [Reflection.BindingFlags]
   $installer = New-Object -ComObject WindowsInstaller.Installer
-  $database = $installer.GetType().InvokeMember('OpenDatabase', $flags::InvokeMethod, $null, $installer, ([object[]]@(([string]$Package), 0)))
+  $database = $installer.GetType().InvokeMember('OpenDatabase', $flags::InvokeMethod, $null, $installer, ([object[]]@(([string]$path), 0)))
   $view = $database.GetType().InvokeMember('OpenView', $flags::InvokeMethod, $null, $database, ([object[]]@("SELECT ``Value`` FROM ``Property`` WHERE ``Property`` = 'ProductCode'")))
   [void]$view.GetType().InvokeMember('Execute', $flags::InvokeMethod, $null, $view, $null)
   $record = $view.GetType().InvokeMember('Fetch', $flags::InvokeMethod, $null, $view, $null)
@@ -260,9 +273,9 @@ function Stop-Programs([string]$number, [string]$whose) {
   }
 }
 
-function Get-Listed {
+function Get-Listed([string]$of = $product) {
   # the line of the list of the applications of the pilot, read by him in his own part of the registry
-  $code = Invoke-Pilot (Join-Path $system 'reg.exe') "query HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\$product" 'listed'
+  $code = Invoke-Pilot (Join-Path $system 'reg.exe') "query HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\$of" 'listed'
   $entry = @{ there = ($code -eq 0); name = ''; version = '' }
   foreach ($line in (Read-Pilot 'listed')) {
     if ($line -match '^\s+DisplayName\s+REG_SZ\s+(.*)$') { $entry.name = $matches[1].Trim() }
@@ -301,18 +314,18 @@ function Get-Packed([string]$code) {
   $out
 }
 
-function Get-State($login, [string]$name = 'state') {
+function Get-State($login, [string]$name = 'state', [string]$of = $product) {
   # what the Windows Installer answers of the suite to one account: 5 installed for it, 2 installed for another
   # account, -1 not known to it. Asked as the account whose login is given; without one, as the account of the machine
   if ($null -ne $login) {
-    $code = Invoke-Pilot (Join-Path $system 'WindowsPowerShell\v1.0\powershell.exe') "-NoProfile -NonInteractive -Command `"(New-Object -ComObject WindowsInstaller.Installer).ProductState('$product')`"" $name 120 $Scratch $login
+    $code = Invoke-Pilot (Join-Path $system 'WindowsPowerShell\v1.0\powershell.exe') "-NoProfile -NonInteractive -Command `"(New-Object -ComObject WindowsInstaller.Installer).ProductState('$of')`"" $name 120 $Scratch $login
     $said = Read-Pilot $name
     $lines = @($said | Where-Object { $_ -match '^-?[0-9]+$' })
     if ($code -eq 0 -and $lines.Count -eq 1) { return [int]$lines[0] }
     return $null
   }
   $installer = New-Object -ComObject WindowsInstaller.Installer
-  try { [int]$installer.GetType().InvokeMember('ProductState', [Reflection.BindingFlags]::GetProperty, $null, $installer, ([object[]]@(([string]$product)))) } catch { $null }
+  try { [int]$installer.GetType().InvokeMember('ProductState', [Reflection.BindingFlags]::GetProperty, $null, $installer, ([object[]]@(([string]$of)))) } catch { $null }
 }
 
 function Show-Registration([string]$log) {
@@ -423,6 +436,123 @@ function Test-Neighbour {
   $his = Get-State $script:login
   Write-Host "the Windows Installer says of the suite, to the pilot, after it: $his (5: installed for the account that asks)"
   if ($his -ne 5) { Fault 'after the removal asked by another account, the suite is no longer installed for the pilot' }
+}
+
+function Test-Entries {
+  # the entries of the Start menu of the pilot, against layout.json: each one starts lancer.cmd of the installed suite
+  $links = Get-Links
+  foreach ($entry in $layout.entries) {
+    $path = Join-Path $script:menu ($entry.name.en + '.lnk')
+    $link = $links[$entry.name.en]
+    if (-not (Test-Path -LiteralPath $path) -or $null -eq $link) { Fault "no entry named $($entry.name.en)"; continue }
+    $arguments = (@($entry.args) | ForEach-Object { "`"$_`"" }) -join ' '
+    Write-Host "$($entry.name.en): $(Clean $link.target) $(Clean $link.arguments)"
+    if ($link.target -ne (Join-Path $script:root 'lancer.cmd') -or $link.arguments -ne $arguments -or $link.folder.TrimEnd('\') -ne $script:root) {
+      Fault "the entry $($entry.name.en) does not start lancer.cmd of the installed suite with its own page"
+    }
+  }
+}
+
+function Get-Lines {
+  # every line named as the suite in the two lists of the applications on the side of the machine: the product and
+  # the version each one gives
+  $rows = @()
+  foreach ($list in 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') {
+    if (-not (Test-Path -LiteralPath $list)) { continue }
+    foreach ($key in @(Get-ChildItem -LiteralPath $list)) {
+      if ([string]$key.GetValue('DisplayName') -eq 'SOG Suite') { $rows += @{ product = [string]$key.PSChildName; version = [string]$key.GetValue('DisplayVersion') } }
+    }
+  }
+  , $rows
+}
+
+function Get-Kept {
+  # what the suite keeps in the account of the pilot, path by path: a folder, or the size, the time of the last
+  # writing and the sha256 of a file (a file that cannot be read is known by its size and its time)
+  $paths = @{}
+  if (Test-Path -LiteralPath $script:keep) {
+    foreach ($item in @(Get-ChildItem -LiteralPath $script:keep -Recurse -Force)) {
+      $rel = $item.FullName.Substring($script:keep.Length + 1)
+      if ($item.PSIsContainer) { $paths[$rel] = 'folder' }
+      else {
+        $hash = try { (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash } catch { 'not read' }
+        $paths[$rel] = "$($item.Length) $($item.LastWriteTimeUtc.Ticks) $hash"
+      }
+    }
+  }
+  $paths
+}
+
+function Set-Witness {
+  # one file in the folder of what the suite keeps, written BY THE PILOT: a fixed text, in a path Windows gave him
+  $path = Join-Path $script:keep 'upgrade-witness.txt'
+  $text = "[IO.File]::WriteAllText('$($path.Replace("'", "''"))', '$WITNESS')"
+  $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($text))
+  $code = Invoke-Pilot (Join-Path $system 'WindowsPowerShell\v1.0\powershell.exe') "-NoProfile -NonInteractive -EncodedCommand $encoded" 'witness'
+  ($code -eq 0)
+}
+
+function Test-Witness {
+  $path = Join-Path $script:keep 'upgrade-witness.txt'
+  ((Test-Path -LiteralPath $path) -and [IO.File]::ReadAllText($path) -ceq $WITNESS)
+}
+
+function Show-Related([string]$log) {
+  # what the log of msiexec says of another version of the suite it found, and of what it did about it
+  if (-not (Test-Path -LiteralPath $log)) { Write-Host '  msiexec wrote no log'; return }
+  $lines = @(Get-Content -LiteralPath $log | Where-Object { $_ -match 'OLDERFOUND|NEWERFOUND|FindRelatedProducts|RemoveExistingProducts|LaunchConditions' })
+  Write-Host "  $($lines.Count) line(s) of the log of msiexec on another version of the suite (30 at most are shown):"
+  foreach ($line in ($lines | Select-Object -First 30)) { Write-Host "  log: $(Clean $line)" }
+}
+
+function Test-Upgraded([string]$when, [string]$gone, $kept) {
+  # what must hold once the following version is installed over the older one ($gone), and still hold after the
+  # older installer was refused: ONE line of the list of the applications, of the following version; the Windows
+  # Installer knows that version for the pilot and no longer the older one; the files of its list; the entries; the
+  # file of the pilot and every path of the state, as they were before the upgrade ($kept)
+  $all = @()
+  $rows = Get-Lines
+  foreach ($row in $rows) { $all += $row }
+  foreach ($one in $gone, $product) {
+    $listed = Get-Listed $one
+    if ($listed.there) { $all += @{ product = $one; version = $listed.version } }
+  }
+  foreach ($row in $all) { Write-Host "  a line of the list of the applications named as the suite: product $(Clean $row['product']), version $(Clean $row['version'])" }
+  Write-Host "${when}: $($all.Count) line(s) of the suite in the list of the applications ($($rows.Count) on the side of the machine); the version of the build of the following package: $(Clean ([string]$facts.product_version))"
+  if ($all.Count -ne 1) { Fault "${when}: the list of the applications has not ONE line of the suite" }
+  elseif ($all[0]['product'] -ne $product -or $all[0]['version'] -ne $facts.product_version) { Fault "${when}: the line of the suite is not the one of the following version" }
+  $his = Get-State $script:login
+  $old = Get-State $script:login 'state-older' $gone
+  $base = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Installer\UserData'
+  $holds = Test-Path -LiteralPath (Join-Path $base "$script:sid\Products\$(Get-Packed $product)")
+  $held = Test-Path -LiteralPath (Join-Path $base "$script:sid\Products\$(Get-Packed $gone)")
+  Write-Host "${when}: the Windows Installer says to the pilot, of the following version: $his (5: installed for him), of the older one: $old (-1: not known); it keeps the following version under his number: $holds, the older one: $held"
+  if ($his -ne 5 -or -not $holds) { Fault "${when}: the Windows Installer does not hold the following version as installed for the pilot" }
+  if ($old -ne -1 -or $held) { Fault "${when}: the Windows Installer still knows the older version for the pilot" }
+  $tree = Show-Tree $when
+  if ($tree.missing.Count -or $tree.changed.Count -or $tree.extra.Count) { Fault "${when}: the installed files are not the files of the following version" }
+  Test-Entries
+  $whole = Test-Witness
+  $now = Get-Kept
+  $moved = @(@($kept.PSBase.Keys) + @($now.PSBase.Keys) | Sort-Object -Unique | Where-Object { $kept[$_] -cne $now[$_] })
+  Write-Host "${when}: the file of the pilot says what he wrote: $whole; $($now.PSBase.Count) path(s) of the state of the account ($($kept.PSBase.Count) before the upgrade), not the same as before: $($moved.Count)"
+  foreach ($rel in ($moved | Select-Object -First 20)) { Write-Host "  not the same: $(Clean $rel)" }
+  if (-not $whole) { Fault "${when}: the file of the pilot is gone or changed" }
+  if ($moved.Count) { Fault "${when}: what the suite kept in the account changed" }
+}
+
+function Test-Refused([string]$copy, [string]$name, [string]$more) {
+  # the older installer, started by the pilot over the following version: how msiexec ended, and the languages whose
+  # sentence of the package ("a more recent version is already installed") stands in its log
+  $log = Join-Path $Scratch "$name.log"
+  Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
+  $ended = Invoke-Pilot (Join-Path $system 'msiexec.exe') "/i `"$copy`" /qn /norestart $more/l*v `"$log`"" $name 900
+  $spoken = @()
+  if (Test-Path -LiteralPath $log) {
+    $lines = @(Get-Content -LiteralPath $log | ForEach-Object { $_.Replace([string][char]0xA0, ' ') })
+    foreach ($lang in @($sentences.Keys)) { if (@($lines | Where-Object { $_.Contains($sentences[$lang]) }).Count) { $spoken += $lang } }
+  }
+  @{ ended = $ended; spoken = $spoken; log = $log }
 }
 
 function Compare-Tree {
@@ -537,17 +667,76 @@ if ($Step -eq 'install') {
   if (-not (Test-Path -LiteralPath $marker) -or [IO.File]::ReadAllText($marker) -ne "windows`n") { Fault 'installed.txt does not say windows' } else { Write-Host 'installed.txt says: windows' }
 
   Say 'The entries of the Start menu of the pilot (the names of a system in English)'
-  $links = Get-Links
-  foreach ($entry in $layout.entries) {
-    $path = Join-Path $script:menu ($entry.name.en + '.lnk')
-    $link = $links[$entry.name.en]
-    if (-not (Test-Path -LiteralPath $path) -or $null -eq $link) { Fault "no entry named $($entry.name.en)"; continue }
-    $arguments = (@($entry.args) | ForEach-Object { "`"$_`"" }) -join ' '
-    Write-Host "$($entry.name.en): $(Clean $link.target) $(Clean $link.arguments)"
-    if ($link.target -ne (Join-Path $script:root 'lancer.cmd') -or $link.arguments -ne $arguments -or $link.folder.TrimEnd('\') -ne $script:root) {
-      Fault "the entry $($entry.name.en) does not start lancer.cmd of the installed suite with its own page"
-    }
+  Test-Entries
+}
+
+if ($Step -eq 'upgrade') {
+  # -Package and -Files: the following version, built for this trial only; -Older and -OlderFiles: the version of this
+  # commit, which the steps before installed and started
+  Say 'The pilot, and the two versions'
+  if (-not $Older -or -not $OlderFiles) { Fault 'the step of the upgrade needs the older package and the list of its build'; exit 1 }
+  if (-not (Use-Pilot)) { Fault 'the trial made no account: nothing is upgraded'; exit 1 }
+  if (-not (Read-PilotFolders)) { exit 1 }
+  $first = Get-ProductCode $Older
+  $firstFacts = Get-Content -Raw -LiteralPath $OlderFiles -Encoding UTF8 | ConvertFrom-Json
+  $follows = $facts.PSObject.Properties['trial_of']
+  Write-Host "the older version: $(Clean ([string]$firstFacts.version)) (for Windows: $(Clean ([string]$firstFacts.product_version))); the following one, built for this trial only: $(Clean ([string]$facts.version)) (for Windows: $(Clean ([string]$facts.product_version)))"
+  if ($first -eq $product -or $null -eq $follows -or [string]$follows.Value -cne [string]$firstFacts.version -or ([version]$facts.product_version) -le ([version]$firstFacts.product_version)) {
+    Fault 'the two packages are not a version and the one built to follow it: nothing is upgraded'
+    exit 1
   }
+  $before = Get-State $script:login 'state-older' $first
+  if ($before -ne 5) { Fault "the older version is not installed for the pilot (the Windows Installer says $before): nothing is upgraded"; exit 1 }
+  if (-not (Test-Path -LiteralPath $script:keep)) { Fault 'the older version never started: the account has no folder of state to keep'; exit 1 }
+
+  Say 'A file of the pilot in what the suite keeps, written by him'
+  if (-not (Set-Witness) -or -not (Test-Witness)) { Fault 'the pilot could not write his file in the folder of what the suite keeps: nothing is upgraded'; exit 1 }
+  $kept = Get-Kept
+  Write-Host "$($kept.PSBase.Count) path(s) of the state of the account before the upgrade, the file of the pilot among them"
+
+  Say 'msiexec /i of the following version, silent, as the pilot, over the older one'
+  $copy = Join-Path $Scratch 'following.msi'
+  Copy-Item -LiteralPath $Package -Destination $copy -Force
+  $log = Join-Path $Scratch 'upgrade.log'
+  $ended = Invoke-Pilot (Join-Path $system 'msiexec.exe') "/i `"$copy`" /qn /norestart /l*v `"$log`"" 'upgrade' 900
+  Write-Host "msiexec ended with $ended"
+  Show-Related $log
+  if ($ended -ne 0) {
+    Show-Log $log
+    Fault 'the upgrade failed'
+    exit 1
+  }
+
+  Say 'What the account holds after the upgrade'
+  Test-Upgraded 'after the upgrade' $first $kept
+
+  Say 'msiexec /i of the OLDER version over the following one: Windows must refuse it, and change nothing'
+  # the sentence of the package in its four languages, as installer_texts.json writes it (French typography apart:
+  # a no-break space is read as a space, in the sentence and in the log)
+  $texts = (Get-Content -Raw -LiteralPath (Join-Path $here 'installer_texts.json') -Encoding UTF8 | ConvertFrom-Json).windows.cond_newer
+  $sentences = [ordered]@{}
+  foreach ($item in $texts.PSObject.Properties) { $sentences[[string]$item.Name] = ([string]$item.Value).Replace('[ProductName]', 'SOG Suite').Replace([string][char]0xA0, ' ') }
+  $copy = Join-Path $Scratch 'older.msi'
+  Copy-Item -LiteralPath $Older -Destination $copy -Force
+  $refused = Test-Refused $copy 'refused' ''
+  $spoken = if ($refused['spoken'].Count) { $refused['spoken'] -join ', ' } else { 'none' }
+  Write-Host "msiexec /i of the older version ended with $($refused['ended']) (1603: the installation did not take place); the sentence of the package in its log, in the language Windows chose for the account: $spoken"
+  Show-Related $refused['log']
+  if ($refused['ended'] -ne 1603 -or -not $refused['spoken'].Count) { Show-Log $refused['log'] }
+  if ($refused['ended'] -ne 1603) { Fault 'the older installer was not refused with 1603' }
+  if (-not $refused['spoken'].Count) { Fault 'the log of the refusal does not carry the sentence of the package on a more recent version' }
+  # the same refusal in each other language of the package, asked by its number. PRINTED, NOT JUDGED: asking a
+  # language that way was never played before this run; what is judged below is that nothing changed
+  foreach ($item in @($firstFacts.languages.PSObject.Properties | Select-Object -Skip 1)) {
+    $lang = [string]$item.Name
+    if ($lang -notmatch '^[a-z]{2}$' -or "$($item.Value)" -notmatch '^[0-9]{4,5}$' -or -not $sentences.Contains($lang)) { Fault 'a language of the list of the build is not a language of the texts of the package'; continue }
+    $forced = Test-Refused $copy "refused-$lang" "TRANSFORMS=:$([int]$item.Value) "
+    Write-Host "printed, not judged: asked in $lang (TRANSFORMS=:$([int]$item.Value)), msiexec ended with $($forced['ended']); the sentence of that language in its log: $($forced['spoken'] -contains $lang)"
+    if ($forced['ended'] -ne 1603 -or -not ($forced['spoken'] -contains $lang)) { Show-Log $forced['log'] }
+  }
+
+  Say 'What the account holds after the refusals: the same'
+  Test-Upgraded 'after the older installer was refused' $first $kept
 }
 
 if ($Step -eq 'start') {

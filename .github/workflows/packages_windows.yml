@@ -22,7 +22,14 @@
 #    still sees of a network is READ in its tables (no address, no route out of the loopback) before anything is
 #    started; if it sees anything, the step fails and nothing is started. The adapters are switched on again in
 #    every case. Then msiexec /x, and what is left;
-#  - NO SITE is contacted by the jobs « msi » and « trial » beyond what GitHub's own actions ask of GitHub: the
+#  - THE UPGRADE (job « upgrade », on a machine of its own, same account rules): the job « msi » builds a SECOND
+#    package, the same suite under the number that follows its own (build_windows.py stage-next), FOR THIS TRIAL
+#    ONLY: no version of the suite has that number, the file is named « trial-only- » and goes in an artifact of its
+#    own. The pilot installs and starts the package of the commit, writes a file in what the suite keeps, installs the
+#    following one over it (one line of the list of the applications, the following version, its files, the file and
+#    the state untouched, the entries), is refused the older installer over it (the sentence of the package, nothing
+#    changed), starts the suite again, and removes it;
+#  - NO SITE is contacted by the jobs « msi », « trial » and « upgrade » beyond what GitHub's own actions ask of GitHub: the
 #    repository and the artifacts of the run. Their Python is the one the image of the machine carries: none is
 #    installed and no action sets one up. Each job says the version it found and fails, before anything is built
 #    or installed, when it is under 3.11, the floor of the suite (desktop/installed/image_python.sh). The job
@@ -119,10 +126,31 @@ jobs:
             echo '```'
             echo "Built with makecab and the Windows Installer of the machine; read again, unpacked and compared with the staged files. The job « trial » says what it did with it."
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: The same suite under the number that follows, for the trial of the upgrade ONLY (no version of the suite)
+        run: |
+          temp=$(cygpath -u "$RUNNER_TEMP")
+          python desktop/installed/build_windows.py stage-next "$temp"/dist/*.zip "$temp/next"
+          python desktop/installed/build_windows.py msi "$temp/next" next
+          python desktop/installed/build_windows.py check "$temp/next" next/*.msi
+          cp "$temp/next/stage.json" next/trial-only-next-files.json
+          (cd next && sha256sum -- * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt . && ls -l)
+          {
+            echo "### NOT a version of the suite: the same files under the following number, for the job « upgrade » only"
+            echo '```'
+            cat next/SHA256SUMS.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sog-suite-windows-installer
           path: out/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trial-only-next-number-not-a-version
+          path: next/
           retention-days: 7
           compression-level: 0
           if-no-files-found: error
@@ -180,4 +208,71 @@ jobs:
         run: |
           $package = (Get-Item out\*.msi).FullName
           & desktop\installed\windows_trial.ps1 -Step remove -Package $package -Files (Resolve-Path out\sog-suite-windows-files.json) -Scratch "$env:RUNNER_TEMP\trial"
+          exit $LASTEXITCODE
+  upgrade:
+    name: msi, the following number over this one, then this one refused
+    needs: msi
+    # the same image as the job « trial », for the same reason; a machine of its own, thrown away with the run
+    runs-on: windows-11-arm
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /desktop/installed/
+          sparse-checkout-cone-mode: false
+      - name: The Python of this image (none is installed; under 3.11, nothing is installed)
+        shell: bash
+        run: |
+          sh desktop/installed/image_python.sh --first "py -3" python python3
+          sh desktop/installed/image_python.sh python
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sog-suite-windows-installer
+          path: out
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: trial-only-next-number-not-a-version
+          path: next
+      - name: The two installers of this run
+        shell: bash
+        run: |
+          (cd out && sha256sum -c SHA256SUMS.txt)
+          (cd next && sha256sum -c SHA256SUMS.txt)
+          mkdir -p "$(cygpath -u "$RUNNER_TEMP")/trial"
+      - name: msiexec /i of the package of this commit, for this account
+        run: |
+          $package = (Get-Item out\*.msi).FullName
+          & desktop\installed\windows_trial.ps1 -Step install -Package $package -Files (Resolve-Path out\sog-suite-windows-files.json) -Scratch "$env:RUNNER_TEMP\trial"
+          exit $LASTEXITCODE
+      - name: The suite of this commit started once (network adapters off), so that the account has a state to keep
+        if: ${{ !cancelled() }}
+        run: |
+          $package = (Get-Item out\*.msi).FullName
+          & desktop\installed\windows_trial.ps1 -Step start -Package $package -Files (Resolve-Path out\sog-suite-windows-files.json) -Scratch "$env:RUNNER_TEMP\trial"
+          exit $LASTEXITCODE
+      - name: The following number over it, then the installer of this commit refused over the following one
+        # the script itself upgrades nothing unless the package of this commit is the one installed for the pilot
+        if: ${{ !cancelled() }}
+        run: |
+          $package = (Get-Item next\*.msi).FullName
+          $older = (Get-Item out\*.msi).FullName
+          & desktop\installed\windows_trial.ps1 -Step upgrade -Package $package -Files (Resolve-Path next\trial-only-next-files.json) -Older $older -OlderFiles (Resolve-Path out\sog-suite-windows-files.json) -Scratch "$env:RUNNER_TEMP\trial"
+          exit $LASTEXITCODE
+      - name: The upgraded suite started once (network adapters off), on the state the older one left
+        # the script starts nothing unless the installed files are the ones of the following package
+        if: ${{ !cancelled() }}
+        run: |
+          $package = (Get-Item next\*.msi).FullName
+          & desktop\installed\windows_trial.ps1 -Step start -Package $package -Files (Resolve-Path next\trial-only-next-files.json) -Scratch "$env:RUNNER_TEMP\trial"
+          exit $LASTEXITCODE
+      - name: msiexec /x of the upgraded suite, and what is left
+        if: always()
+        run: |
+          $package = (Get-Item next\*.msi).FullName
+          & desktop\installed\windows_trial.ps1 -Step remove -Package $package -Files (Resolve-Path next\trial-only-next-files.json) -Scratch "$env:RUNNER_TEMP\trial"
           exit $LASTEXITCODE
