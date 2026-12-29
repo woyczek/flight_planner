@@ -5702,3 +5702,62 @@ GEN datum qualification, common budgets and output shape are unchanged. The one
 reading epoch belongs to annex_package.READING. Default declarations retain their
 previous grammar. A candidate in documentation does not register or acquire a
 country, certify current publication or establish the distributor's authority.
+
+
+### Merged inline-coordinate eleven-column procedure facts
+
+`proc_inline_native_grid.read(pages, sha256=..., profile=..., reference=None)`
+is a pure author SID/STAR reader. Only supplied guarded native page grids, the
+original raw-byte hash, a country/publisher/chartCountry declaration and optional
+original GEN 0.1/2.1 bytes are inputs. It uses public grid validation, numeric,
+coordinate, result-budget and geometry kernels; no IO, clock, base, preceding
+product or national dispatch. It is not a registered AeroDB layout.
+
+The exact eleven physical columns have merged headings: Path Terminator;
+Waypoint (Identifier, Flyover, Coordinates); Course/Track M(T); Dist (NM);
+Turn Direction; Constraints (Altitude FT, Speed kt IAS); Navigation Specification;
+Remarks. A Procedure Coding Table title and two complete heading rows qualify
+the lattice. Route titles span eleven cells. Navigation and remarks may span
+rows only within their own route; the first nine data columns must be ordinary
+owned cells. Unknown title damage refuses the preceding route, never its prefix.
+Other grids and unknown titles retain raw unread evidence. Duplicate route names
+refuse; an unsupported path or broken physical coding refuses the named route.
+
+The chart must print a matching AD/ICAO, declared chart country, SID/STAR kind,
+runway list and exactly one valid full date. Supplied coding pages agree on kind
+and AD. Chart runway lists remain source observations, not proof of each route's
+runway applicability. IF/CF may start; TF/DF may continue. Initial path geometry
+and DF remain unresolved; no runway connector is invented. Every cell retains
+its actual owner text, box, sha256, physical page, table, row and column, including
+row-spanned cells. Inline compact-DMS positions are observations. Invalid or
+conflicting occurrences invalidate that point throughout the supplied reading.
+
+Optional reference inputs have exactly gen/datum original byte roles. The GEN
+prints declared country and publisher, its date is not before the coding chart,
+and the common paired-GEN authority, datum declaration and contradiction checks
+qualify WGS84. Without that proof coordinates remain observations with null
+lat/lon. Printed ED50/Pulkovo/Potsdam or an unsupported Datum label on the chart
+refuses; an explicit supported label is Datum: WGS84. GEN never overrides it.
+Reference hashes identify their own originals; HTML receives no PDF page.
+Later GEN revisions do not establish chart currentness. The declaration, originals
+and parameters are explicit inputs, never a lookup in another reader's product.
+
+Signed prefix altitudes +/@/- mean minimum/exact/maximum, in the printed FT
+column, or hundreds of feet for FL. Unsigned/unsupported nonempty altitudes stay
+unknown and warn. Only an explicit -NNN speed populates the knots maximum; all
+other nonempty unsupported speeds warn and stay unknown. Paired M(T) courses,
+own-column NM, L/R turns, Y/N flyover, RNAV 1/RNP 1 and raw remarks remain separate
+facts. Raw remarks never grant operational availability or aircraft eligibility.
+
+Limits: eight coding pages, physical numbers 1..2000, 64 grids, 4096 rows, 32768
+cells, 4000 characters per cell/context word, 10000 context entries/page,
+4,000,000 serialized input characters, 128 routes, 256 legs/route,
+2,000,000 bytes/reference and 8,000,000 serialized output characters. The shared
+nine-column public kernel owns common budgets; this module owns MAX_ROUTES and
+its unique reader version. Bounds refuse the collection instead of truncating.
+Output is the common kind/tables/warnings envelope plus source evidence and
+refused names when needed. Every table remains doubt (unread or geometry), with
+explicit operational, initial-path and route/runway applicability gaps. The
+single geometry kernel's 0.25-degree/0.2-NM checks remain unchanged. Invented
+SID/STAR sources prove positions in both senses, exact bounds and one beyond,
+physical ownership and byte-identical replay independent of products/base.

@@ -1,5 +1,22 @@
 # eAIP reader roadmap and session handoff
 
+## Current extension: Moldova shared AWY and SID/STAR
+
+| Country | AWY | Points | SID | STAR | APP | Follow-up / watch |
+| --- | --- | --- | --- | --- | --- | --- |
+| Moldova retained public distributor | 1-I | 1-I | 1-I | 1-I | 0 assessed | 42 segments/22 route labels/51 points, all direction/bands read; 76 coding-table occurrences/164 legs/157 positions, all doubt. Seven unresolved positions and four geometry discrepancies. Official distributor relationship/current edition and normal acquisition remain gates. |
+
+[Declarations, original proofs and limits](EAIP_MOLDOVA_SHARED_REUSE.md).
+`I` means author reading, integration pending. AWY retains priority. Reuse shared
+families by declaration; new physical procedure adapter reuses public kernels.
+No national parser copy, active registry, AeroDB install, noreg, browser or push.
+Read current origin/v3 SPEC before writing; local-first originals, invented tests,
+pure source inputs; rebase before delivery and commits only at close-out. Next:
+qualify acquisition/currentness and extend compatible HTML declarations, then
+SID/STAR/APP. LFSB stays technical debt; VAC reference panel was not replayed
+because VAC/VACH runtime is unchanged.
+
+
 ## Latest extension: Qatar AWY and tabular SID/STAR
 
 | Source | AWY / points | SID / STAR / APP | Follow-up / watch |

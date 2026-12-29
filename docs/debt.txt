@@ -83,3 +83,5 @@ documentation | frame/aerodb/SPEC.md | changed | Voies HTML neuf colonnes, ident
 documentation | docs/technique/EAIP_QATAR_TABULAR_EXTENSION.md | new | Adaptateur SID/STAR partagé, preuves et doutes géométriques conservés | eAIP
 
 documentation | frame/aerodb/SPEC.md | changed | Déclaration Moldavie AWY, identité AIRAC et provenance du distributeur à qualifier | eAIP
+
+documentation | docs/technique/EAIP_MOLDOVA_SHARED_REUSE.md | new | Grille SID/STAR partagée onze colonnes, état pays et preuves originales, réserves préservées | eAIP

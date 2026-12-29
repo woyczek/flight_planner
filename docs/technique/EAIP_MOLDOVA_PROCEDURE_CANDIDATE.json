@@ -1,0 +1,36 @@
+{
+  "reader": "proc_inline_native_grid",
+  "country": "REPUBLIC OF MOLDOVA",
+  "publisher": "MOLDATSA",
+  "chartCountry": "MOLDOVA",
+  "layout": {
+    "parts": [
+      "3.2"
+    ],
+    "bounds": [
+      43,
+      49,
+      26,
+      32
+    ],
+    "headingRow": 1,
+    "routeLayout": "published-columns",
+    "datumOwner": "authority",
+    "sourceAuthority": "LU",
+    "publishedColumns": [
+      7
+    ],
+    "pointSpans": [
+      1,
+      1,
+      1,
+      4,
+      4
+    ],
+    "coverStyle": "airac-full-year",
+    "headerStyle": "icao-nm",
+    "pointLayout": "declared",
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1"
+  }
+}

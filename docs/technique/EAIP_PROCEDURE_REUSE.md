@@ -271,3 +271,15 @@ columns including VPA/TCH and initial VA/DF legs, not the existing eleven-column
 serial family's full grammar. Native grid capture returns no table. Faithful
 OCR and explicit coordinate-original provenance come before any declaration.
 No country procedure copy, parser rename or reader registration is introduced.
+
+
+## Merged inline-coordinate coding family
+
+| Reader | Recognized form | Declaration settings | Not read or not established |
+| --- | --- | --- | --- |
+| proc_inline_native_grid | Exact eleven-column native SID/STAR lattice with inline DMS, route titles, and nav/remarks rowspans scoped to their route. | country, publisher, chartCountry and explicit GEN datum reference layout; original GEN bytes supplied separately. | IAC twelve-column coding; initial/DF geometry, route-specific runway applicability, currentness, operational clearance and unsupported cells. All accepted tables remain doubt. |
+
+[Candidate and source proofs](EAIP_MOLDOVA_SHARED_REUSE.md). Consumers derive from
+live declarations, not a manually maintained country list. This author candidate
+has no active registration. A different country with the same physical grammar
+requires its own declaration and invented tests, not a copy or country branch.
