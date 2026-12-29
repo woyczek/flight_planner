@@ -97,3 +97,4 @@ documentation | frame/aerodb/SPEC.md | changed | Variantes HTML Annex partagées
 documentation | docs/technique/EAIP_SINGAPORE_HONGKONG_REUSE.md | new | Couverture candidate Singapour/Hong Kong, preuves et limites, suite procédures neuf colonnes | eAIP
 
 documentation | frame/aerodb/SPEC.md | changed | Voies HTML neuf colonnes, identité publiée et déclaration Qatar avec limites explicites | eAIP
+documentation | docs/technique/EAIP_QATAR_TABULAR_EXTENSION.md | new | Adaptateur SID/STAR partagé, preuves et doutes géométriques conservés | eAIP

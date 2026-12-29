@@ -5620,3 +5620,59 @@ A candidate profile in documentation is not an active intake declaration.
 Its finite per-route member inventory must be rebuilt and checked against
 the chosen edition before refresh integration; it never proves current
 national coverage or permits reuse of a different edition's facts.
+
+### Nine-column tabular procedure source facts
+
+`proc_tabular_coding_grid.read(pages, sha256=..., reference=None, profile=None)`
+is a pure author reader, not a registered AeroDB layout. It returns exactly the
+common `kind`, `tables`, `warnings` envelope, source evidence in `source`, and
+`refused` names when necessary. It uses the public native-grid validation,
+coordinate and geometry kernels and the common exact JSON result budget. It
+never opens a file, consumes a base/product, installs facts or uses the clock.
+
+One complete nine-column header qualifies Path Term / Waypoint Name / Fly-Over /
+Course M(T) / Distance (NM) / Turn Direction / Altitude / Speed Limit / Navigation
+Spec. One coding table and one complete named SID/STAR, runway-list, ICAO and
+physical-page identity are required per coding page, in the first 100 PDF points
+of its header. Supplied pages must agree
+on kind and AD. Dates are read from the chart; absence remains unknown without
+references. Unknown/other grids retain their raw rows as unread evidence.
+Duplicate route names, structural coding damage and conflicting formal/coded
+fly-over flags refuse the route rather than return a prefix.
+
+IF/CF may start a route; TF/DF may continue it. An initial VA is retained with
+no point/position and an explicit path gap. DF also keeps an unresolved path;
+neither constructs a runway connector, heading termination or direct-line
+permission. Every coding cell retains original sha256, one-based physical page,
+physical table/row/column, text and box. A same-page four-column formal table
+may establish fly-over and an A-coded altitude only for the same row/point.
+
+A signed-suffix `FLnnn+/-` is a minimum/maximum in hundreds of feet. A signed
+A-coded altitude additionally requires a complete matching formal sentence
+that prints the same point, relation and feet value. Negated/qualified prose,
+other points and unsigned/unsupported forms leave altitude unknown with a
+warning. K-prefixed speeds retain a typed knots observation, with unknown
+relation; they do not populate `kt` as a maximum. Unread nonempty fields are
+warned and flagged. Source navigation requirements never establish eligibility.
+
+Optional reference inputs are the original GEN 0.1, GEN 2.1 and AD HTML bytes,
+not another reader's product. Their country, authority metadata and dated
+identity must agree; the published GEN datum must qualify WGS84 and the AD must
+identify the same ICAO. Only a source-qualified SID/STAR coordinate table with
+its WGS84 caption is read. Bad/conflicting point occurrences stay invalid, even
+if a later row is valid. Reference sources use their own byte SHA-256 and HTML
+locations, never an invented PDF page. Later reference revisions do not certify
+chart currentness or repair a geometry discrepancy. Without qualified references,
+positions remain unknown.
+
+Bounds: eight pages (physical numbers 1..2000), 64 grids, 4096 grid rows, 32768
+cells, 4000 characters per cell/context word, 10000 context entries per page,
+4,000,000 serialized input characters, 256 legs per route, 2,000,000 bytes per
+reference, 4095 coordinate records (the common HTML row budget also counts the
+header), and 8,000,000 serialized output characters. Collections are checked
+before traversal; exceeding a bound refuses, never yields a successful prefix.
+All tables remain `doubt`, with closed `unread` or `geometry` reason and explicit
+partial scope. The unique geometry kernel retains its 0.25-degree / 0.2-NM
+checks. Consistent checked legs do not validate the whole procedure. Invented
+SID/STAR sources prove both senses/positions, bounds and one over, typed/unread
+fields, and identical replay with/without preceding products or an AeroDB tree.

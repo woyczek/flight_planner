@@ -1,5 +1,28 @@
 # Reader completion ledger by country
 
+## Latest extension: Qatar AWY and tabular SID/STAR
+
+| Source | AWY / points | SID / STAR / APP | Follow-up / watch |
+| --- | --- | --- | --- |
+| Qatar retained edition, effective 14 May 2026 | 1-I / 1-I | unchanged | 35 joined routes, 128 segments with direction and both limits, 193 points. 35 unread events and 22 distance rejects remain. This is a retained edition, not certified current. |
+| Singapore WSSS tabular coding | existing AWY 1-I | 1-I / 1-I / 0 for this assessed layout | 22 tables, 146 legs, 142 positions from retained sources; every table remains doubt. 102 of 117 checked TF legs exceed the unchanged geometry tolerances. One source has a formal/coded fly-over conflict; another lacks the qualified NM header. |
+
+[Declarations, source proof, limits and next work](EAIP_QATAR_TABULAR_EXTENSION.md).
+`I` means author reading, integration pending. The Qatar declaration reuses
+Annex HTML; the new physical procedure adapter reuses public grid, coordinate,
+result-budget and geometry kernels. There is no national parser copy, active
+registration or base installation. APP is not inferred from SID/STAR support.
+
+Next: qualify further AWY declarations and a current Qatar edition, then match
+other publishers to the nine-column procedure grammar. Review source revisions
+and the reported geometry differences; do not loosen tolerances to declare
+procedures valid. Keep speed relations and VA/DF paths unknown where not printed.
+LFSB stays technical debt; VAC runtime is unchanged. Read current origin/v3 SPEC
+before writing, retain originals local-first, invented tests, pure source inputs,
+no noreg/browser/push, final rebase and commits only at close-out. Registration
+and v3 case allocation stay with the integration owner.
+
+
 ## Latest extension: two shared Annex HTML declarations
 
 | Country/source | AWY | Points | SID / STAR / APP | Follow-up / watch |
