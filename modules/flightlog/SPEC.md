@@ -95,8 +95,9 @@ for this pilot (V2 `defa_log.js` record fields). The website module writes it wh
   density this screen does not have: nothing said).
 - **The welcome card** of the frame (« Première fois ? … ») belongs to the list: the debriefing removes the one placed right after the
   module (`moduleHelp`, `el.after`), already marked seen.
-- **Not yet**: the link « Phases et carburant du vol » (until the SOG-0869 view is on v3); the line « Débriefing de ce vol » at the end of a sent report and
-  from mission tracking (SOG-0921: the report's address first).
+- **Not yet**: the link « Phases et carburant du vol » (until the SOG-0869 view is on v3); from mission tracking (SOG-0921: modules/missions, its owner's). The line at the end of a saved report is DONE (29 Dec 2026, case
+  K3335): « Débriefing du vol » under the kept aggregate of a saved report, the address `#flightlog?debrief=<key>`, its key made by `fromReport` and `keyOf` of
+  model.js.
 
 ## 5. Hand-over to report
 

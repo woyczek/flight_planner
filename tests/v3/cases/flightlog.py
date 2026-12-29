@@ -208,6 +208,44 @@ def g25(c):
          'not 0) and 1 min unknown (30 s rounded up)', what='[fuelKg, fuelUnknownMin, CRUISE kg, CRUISE unknown, DESCENT kg, DESCENT unknown]')
 
 
+
+@case('K3335', 'Report, SOG-0921: a SAVED report that keeps a measured flight shows « Débriefing du vol » (the words of the entry of Mes vols) under the kept '
+      'aggregate; the link is the address #flightlog?debrief=<key> of Mes vols, its key made by its own functions; a touch opens the debriefing of that flight', 'K',
+      tags=('report', 'flightlog'), screens=True, designs=('standard',), langs4=False,
+      rule='The ergonomist, 29 Dec 2026 (night, choice 3): « Débriefing de ce vol » in Mes vols, the report\'s address first — modules/flightlog/SPEC.md « Not yet »: '
+           'the line at the end of a sent report. An invented journal (F-TEST, FPM-7), never a file of the user')
+def k3335(c):
+    import tempfile
+    from pathlib import Path
+    rows = [_g25_row(i, 'CRUISE', 0.5) for i in range(4)]
+    c.open('report')
+    c.until("document.querySelectorAll('[data-module=report] .f-steps button').length === 3", what='the report is drawn')
+    for path, v in (('aircraft.0.registration', 'F-TEST'), ('metadata.date', '2026-11-09'), ('timeline.takeoff', '08:00'), ('timeline.landing', '08:20')):
+        c.page.fill(f'[data-module="report"] [data-path="{path}"]', v)
+        c.page.locator(f'[data-module="report"] [data-path="{path}"]').blur()
+    c.tap('[data-module="report"] .f-steps button[data-step="2"]')
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / 'FuelPhaseMonitor_test.csv'
+        f.write_text('\n'.join(','.join(str(x) for x in r) for r in [_G25_HEAD] + rows), encoding='utf-8')
+        c.page.set_input_files('[data-module="report"] input[data-measfile]', str(f))
+        c.until("!!document.querySelector('[data-module=report] [data-measflight]')", what='the flight proposed')
+    c.tap('[data-module="report"] [data-do="measkeep"][data-id="FPM-7"]')
+    c.until("!!document.querySelector('[data-module=report] [data-measured]')", what='the kept aggregate said')
+    c.eq(c.js("!!document.querySelector('[data-module=report] [data-debrieflink]')"), False, 'not saved yet: no link (the flight is not in Mes vols)', what='before saving')
+    c.tap('[data-module="report"] [data-do="save"]')
+    c.until("!!document.querySelector('[data-module=report] [data-debrieflink] a')", timeout=8000, what='the saved report shows the link (red before: none)')
+    a = c.js("(() => { const a = document.querySelector('[data-module=report] [data-debrieflink] a'); return [a.textContent.trim(), a.getAttribute('href')] })()")
+    c.eq(a, ['Débriefing du vol', '#flightlog?debrief=' + '2026-11-09%7C%7CFTEST%7C08%3A00'], 'the words of Mes vols, the address with the key of Mes vols', what='link')
+    if c.width == 390:
+        c.js("document.querySelector('[data-module=report] [data-debrieflink]').scrollIntoView({ block: 'center' })")
+        c.wait(300)
+        c.shot('K3335_report_debrief_390.png')
+    c.tap('[data-module="report"] [data-debrieflink] a')
+    c.until("location.hash.startsWith('#flightlog') && !!document.querySelector('[data-module=flightlog] [data-debrief]')", timeout=10000,
+            what='the touch opens the debriefing of that flight in Mes vols')
+    c.check_errors()
+
+
 # G4: what the screen of a prefilled report measures (one round trip).  Fields are the inputs and selects of the grids of the
 # visible step; a "card" is the `.f-card` that holds them; the grid's font sizes are those of its labels and its controls.
 _G4_JS = r"""() => {

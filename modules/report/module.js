@@ -25,6 +25,10 @@ import * as Site from '../../frame/lib/website.js';
 import {
   createAdField
 } from '../../frame/lib/ad_field.js'; // l'alpha 7 (l'ergonome, 21 déc. 2026) : le champ de terrain commun de la suite, ses six champs de terrain
+import * as FL from '../flightlog/model.js'; // SOG-0921 : la clé de « Mes vols » (fromReport, keyOf) du lien « Débriefing du vol »
+import {
+  DX as FLDX
+} from '../flightlog/debrief.js'; // ses mots, ceux de l'entrée de Mes vols
 import * as PH from '../stats/phases.js'; // l'agrégat par vol des journaux Fuel Phase Monitor (§ 10.37 A étape 3)
 import * as J from '../stats/journals.js'; // la lecture des journaux : fichier choisi, ou dossier Output par le lanceur
 import {
@@ -1091,11 +1095,15 @@ function measuresHtml() {
     gapHtml = t => t.gap ? `<small class="f-muted" data-measgap>${esc(t.gap)}</small>` : '',
     out = S.output?.exists ? ` <button type="button" data-do="measoutput">${esc(tt(TX.measOutput))}</button>` : '';
   return `<details class="f-card" data-measures${m || S.meas ? ' open' : ''}><summary>${esc(tt(TX.measures))}</summary>
-    ${m ? `<p data-measured>${esc(tt(TX.measKept, { f: fk(m).kg, t: hm(+m.minutes || 0), id: m.flightId }))}${gapHtml(fk(m))} <button type="button" data-do="measdrop">${esc(tt(TX.measDrop))}</button></p>` : `<p class="f-muted">${esc(tt(TX.measIntro))}</p>
+    ${m ? `<p data-measured>${esc(tt(TX.measKept, { f: fk(m).kg, t: hm(+m.minutes || 0), id: m.flightId }))}${gapHtml(fk(m))} <button type="button" data-do="measdrop">${esc(tt(TX.measDrop))}</button></p>${debriefLink()}` : `<p class="f-muted">${esc(tt(TX.measIntro))}</p>
     <div class="f-row"><button type="button" data-do="measfile">${esc(tt(TX.measFiles))}</button>${out}<input type="file" data-measfile accept=".csv,.gz,.txt" multiple hidden></div>
     ${got ? got.length ? `<div class="f-list" data-measflights>${got.map(f => `<div class="f-item" data-measflight="${esc(f.flightId)}"><span>${esc([f.registration, when(f), f.fuelKg !== null ? fk(f).kg : '', hm(f.minutes)].filter(Boolean).join(' · '))}${gapHtml(fk(f))}</span><button type="button" data-do="measkeep" data-id="${esc(f.flightId)}">${esc(tt(TX.measKeep))}</button></div>`).join('')}</div>` : `<p class="f-muted" data-measnone>${esc(tt(TX.measNone, { n: S.meas.length }))}</p>` : ''}`}
   </details>`;
 }
+/** SOG-0921 : un CR enregistré (rien de changé depuis) qui garde un vol mesuré mène à son débriefing dans Mes vols, par l'adresse
+ *  #flightlog?debrief=<clé> (la clé de Mes vols, faite par ses fonctions : fromReport puis keyOf), avec les mots de son entrée. */
+const debriefLink = () => S.path && !S.dirty ? `<p data-debrieflink><a href="#flightlog?debrief=${encodeURIComponent(FL.keyOf(FL.fromReport(S.m)))}">${esc(tt(FLDX
+  .entry))}</a></p>` : '';
 /** Lit des journaux (chacun { name, text() }), en fait les vols (PH.flights) et redessine le pli ; un fichier illisible est dit. */
 async function measureTexts(list) {
   const rows = [];
