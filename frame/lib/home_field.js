@@ -255,7 +255,7 @@ export function mountHome(root, o) {
       waits = ['busy', 'auto-running'].includes(state),
       // le même code de refus dit la même cause partout (need_say.js, l'ergonome 29 déc. 2026) : le plafond des demandes automatiques sa phrase, le refus d'office « n'a pas démarré » ; ni bouton ni note (un geste serait refusé aussitôt)
       limited = state === 'auto-limit',
-      // les autres mots fermés du lanceur (AeroDB, 29 déc. 2026) : `auto-nothing` rien à prendre (ce n'est pas un refus : rien n'est dit) ; `auto-gave-up` « n'a pas démarré » SANS bouton ici (`reference.add` n'a pas le geste : un bouton serait refusé de nouveau) ;
+      // les autres mots fermés du lanceur (AeroDB, 29 déc. 2026) : `auto-nothing` rien à prendre (ce n'est pas un refus : rien n'est dit) ; `auto-gave-up` « n'a pas démarré » SANS bouton ici (`reference.add` EST déjà un geste : le lanceur ne juge que les demandes d'office, ce mot ne sort pas de `add` ; branche neutre si jamais) ;
       // `auto-invalid` la phrase d'échec des travaux, sans bouton ; `auto-refused` : l'ancien mot, le neutre
       nothing = state === 'auto-nothing',
       refused = ['auto-gave-up', 'auto-refused'].includes(state),
