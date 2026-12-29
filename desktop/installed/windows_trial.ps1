@@ -16,8 +16,9 @@
 #            started. A file of the pilot is written in what the suite keeps; the following version is installed over
 #            the older one, as the pilot; then ONE line of the list of the applications, the following version, the
 #            files against its list, the file of the pilot and the state untouched, the entries. Then the older
-#            installer over the following version: Windows must refuse it with the sentence of the package, and
-#            nothing may have changed
+#            installer over the following version: Windows must refuse it with the sentence of the package, in the
+#            language it chose for the account and in each other language asked by its number, and nothing may
+#            have changed
 # This script runs as the account of the machine: it makes the account, cuts the network, and READS what the pilot
 # got. Every program of the suite and of Windows Installer is started as the pilot (windows_as_pilot.ps1).
 # The password of the account is 32 random bytes, set again at each step, kept in this process only: never printed,
@@ -468,12 +469,20 @@ function Get-Lines {
 
 function Get-Kept {
   # what the suite keeps in the account of the pilot, path by path: a folder, or the size, the time of the last
-  # writing and the sha256 of a file (a file that cannot be read is known by its size and its time)
+  # writing and the sha256 of a file (a file that cannot be read is known by its size and its time). Walked folder by
+  # folder: a link (a junction, a symbolic link) is noted as a link, never entered and never read, so that nothing
+  # the suite could leave there makes this script read elsewhere or turn in a circle
   $paths = @{}
-  if (Test-Path -LiteralPath $script:keep) {
-    foreach ($item in @(Get-ChildItem -LiteralPath $script:keep -Recurse -Force)) {
+  $queue = New-Object Collections.Queue
+  if (Test-Path -LiteralPath $script:keep) { $queue.Enqueue($script:keep) }
+  while ($queue.Count) {
+    foreach ($item in @(Get-ChildItem -LiteralPath $queue.Dequeue() -Force)) {
       $rel = $item.FullName.Substring($script:keep.Length + 1)
-      if ($item.PSIsContainer) { $paths[$rel] = 'folder' }
+      if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { $paths[$rel] = 'link' }
+      elseif ($item.PSIsContainer) {
+        $paths[$rel] = 'folder'
+        $queue.Enqueue($item.FullName)
+      }
       else {
         $hash = try { (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash } catch { 'not read' }
         $paths[$rel] = "$($item.Length) $($item.LastWriteTimeUtc.Ticks) $hash"
@@ -725,14 +734,17 @@ if ($Step -eq 'upgrade') {
   if ($refused['ended'] -ne 1603 -or -not $refused['spoken'].Count) { Show-Log $refused['log'] }
   if ($refused['ended'] -ne 1603) { Fault 'the older installer was not refused with 1603' }
   if (-not $refused['spoken'].Count) { Fault 'the log of the refusal does not carry the sentence of the package on a more recent version' }
-  # the same refusal in each other language of the package, asked by its number. PRINTED, NOT JUDGED: asking a
-  # language that way was never played before this run; what is judged below is that nothing changed
+  # the same refusal in each other language of the package, asked by its number: 1603 again, and the sentence of
+  # that language as installer_texts.json writes it (read True in the three languages in run 52528654821, judged since)
   foreach ($item in @($firstFacts.languages.PSObject.Properties | Select-Object -Skip 1)) {
     $lang = [string]$item.Name
     if ($lang -notmatch '^[a-z]{2}$' -or "$($item.Value)" -notmatch '^[0-9]{4,5}$' -or -not $sentences.Contains($lang)) { Fault 'a language of the list of the build is not a language of the texts of the package'; continue }
     $forced = Test-Refused $copy "refused-$lang" "TRANSFORMS=:$([int]$item.Value) "
-    Write-Host "printed, not judged: asked in $lang (TRANSFORMS=:$([int]$item.Value)), msiexec ended with $($forced['ended']); the sentence of that language in its log: $($forced['spoken'] -contains $lang)"
-    if ($forced['ended'] -ne 1603 -or -not ($forced['spoken'] -contains $lang)) { Show-Log $forced['log'] }
+    Write-Host "asked in $lang (TRANSFORMS=:$([int]$item.Value)), msiexec ended with $($forced['ended']); the sentence of that language in its log: $($forced['spoken'] -contains $lang)"
+    if ($forced['ended'] -ne 1603 -or -not ($forced['spoken'] -contains $lang)) {
+      Show-Log $forced['log']
+      Fault "asked in $lang, the older installer was not refused with 1603 and the sentence of the package in that language"
+    }
   }
 
   Say 'What the account holds after the refusals: the same'

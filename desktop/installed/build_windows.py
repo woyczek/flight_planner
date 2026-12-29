@@ -57,6 +57,8 @@ TABLES = ('ActionText', 'AdminExecuteSequence', 'AdminUISequence', 'AdvtExecuteS
           'ControlEvent', 'Dialog', 'Directory', 'EventMapping', 'Feature', 'FeatureComponents', 'File', 'InstallExecuteSequence',
           'InstallUISequence', 'LaunchCondition', 'Media', 'Property', 'RegLocator', 'RemoveFile', 'Shortcut', 'Signature', 'TextStyle',
           'Upgrade')
+# what the package built by stage-next says of itself in its summary, where Windows shows it (the properties of the file)
+TRIAL_ONLY = ' TRIAL ONLY, not a version of the suite: the same files under the number that follows, for the trial of the upgrade.'
 SUMMARY_WORDS = 10                                         # 2: the files are in a cabinet; 8: no administrator right is needed
 
 
@@ -440,7 +442,8 @@ def tables(lay, st, lang, langid):
     digest = hashlib.sha256(json.dumps([st['version'], st['commit'], st['files']], sort_keys=True).encode('utf-8')).hexdigest()
     when = '{}/{}/{} 00:00:00'.format(*st['date'].split('-'))
     summary = [(1, CODEPAGE), (2, 'Installation Database'), (3, PRODUCT), (4, MANUFACTURER), (5, 'Installer'),
-               (6, f'{PRODUCT} {st["version"]}, commit {st["commit"]}. Not signed.'), (7, 'Intel;' + ','.join(str(i) for _, i in LANGS)),
+               (6, f'{PRODUCT} {st["version"]}, commit {st["commit"]}. Not signed.' + (TRIAL_ONLY if st.get('trial_of') else '')),
+               (7, 'Intel;' + ','.join(str(i) for _, i in LANGS)),
                (9, guid('package', digest)), (12, when), (13, when), (14, 500), (15, SUMMARY_WORDS), (18, 'desktop/installed/build_windows.py'), (19, 2)]
     return t, summary
 
@@ -568,6 +571,8 @@ def check(work, package):
     summary = info['summary']
     if summary.get(15) != str(SUMMARY_WORDS) or summary.get(7) != 'Intel;' + ','.join(str(i) for _, i in LANGS):
         fail(f'{package}: its summary says {summary.get(15)!r} and {summary.get(7)!r}')
+    if (TRIAL_ONLY.strip() in summary.get(6, '')) != bool(st.get('trial_of')):
+        fail(f'{package}: its summary does not say, or says wrongly, that it is a package of the trial of the upgrade only')
     rows = {name: read_idt(os.path.join(look, 'dump', f'{name}.idt')) for name in TABLES}
     wanted, _summary = tables(lay, st, *LANGS[0])
     for name in TABLES:

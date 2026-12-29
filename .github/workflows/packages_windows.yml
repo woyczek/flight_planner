@@ -151,7 +151,9 @@ jobs:
         with:
           name: trial-only-next-number-not-a-version
           path: next/
-          retention-days: 7
+          # it only goes from one job of the run to another: an installer under the number of a version that does not
+          # exist has no reason to stay a week (the ergonomist, 29 Dec 2026)
+          retention-days: 1
           compression-level: 0
           if-no-files-found: error
   trial:
