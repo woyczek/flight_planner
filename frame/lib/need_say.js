@@ -87,10 +87,11 @@ export function needSay({
       taken
     });
     // pas partie, sans échec (le poste est occupé, un plafond) : elle le dit, sans bouton (le besoin n'est plus tenu : il repart avec le prochain démarrage)
-    const waits = taken && (taken.waiting?.length || (Array.isArray(taken.skipped) ? taken.skipped : []).some(s => ['busy', 'auto-limit',
-      'auto-refused'
-    ].includes(s?.why)));
-    say(H, zone, waits ? H.waiting : H.notStarted, waits ? 'info' : 'warn', `need-failed-${zone}`, taken ? null : {
+    // chaque refus dit SA cause : le poste occupé (`busy`, ou en attente) « Un autre travail… », le plafond des demandes automatiques (`auto-limit`) HOME_TX.limited ; les autres (`tried`, `auto-refused`) : « n'a pas démarré »
+    const why = (Array.isArray(taken?.skipped) ? taken.skipped : []).map(s => s?.why),
+      waits = taken && (taken.waiting?.length || why.includes('busy')),
+      limited = taken && !waits && why.includes('auto-limit');
+    say(H, zone, waits ? H.waiting : limited ? H.limited : H.notStarted, waits || limited ? 'info' : 'warn', `need-failed-${zone}`, taken ? null : {
       label: t(H.retry),
       run: () => retry(H, zone)
     });

@@ -25911,7 +25911,7 @@ def k3074(c):
         // « Réessayer » replays EXACTLY what failed in that country (the same needs), nothing more
         const retry = async ans => { notes.length = 0; await say({ taken: { skipped: [{ zone: 'xa', why: 'failed' }] } }); const act = notes[0].action; answer = ans; takes.length = 0; notes.length = 0; await act.run(); return [takes.map(n => n.map(x => (x.zone || x.icao) + '/' + x.layer)), notes.map(n => [n.kind, n.key, !!n.action]), notes[0]?.text] };
         const ids = async () => ((await memory.read()).failed?.needs ?? []).map(x => (x.zone || x.icao) + '/' + x.layer).sort();
-        o.expectNotStarted = HX.notStarted[i].replace('{c}', X); o.expectWaiting = HX.waiting[i].replace('{c}', X);
+        o.expectNotStarted = HX.notStarted[i].replace('{c}', X); o.expectWaiting = HX.waiting[i].replace('{c}', X); o.expectLimited = HX.limited[i];
         o.before = await ids();
         o.rNull = await retry(null); o.afterNull = await ids();
         o.rBusy = await retry({ started: [], waiting: [], skipped: [{ zone: 'xa', layer: 'spaces', why: 'busy' }] }); o.afterBusy = await ids();
@@ -25923,6 +25923,7 @@ def k3074(c):
         const again = [{ zone: 'xa', layer: 'spaces' }, { zone: 'xa', layer: 'airways' }];
         await memory.fail('k', again); o.rTried = await retry({ started: [], waiting: [], skipped: [{ zone: 'xa', layer: 'spaces', why: 'tried' }, { zone: 'xa', layer: 'airways', why: 'tried' }] }); o.triedText = notes[0]?.text;
         await memory.fail('k', again); o.rRefused = await retry({ started: [], waiting: [], skipped: [{ zone: 'xa', layer: 'spaces', why: 'auto-refused' }] }); o.refusedText = notes[0]?.text;
+        await memory.fail('k', again); o.rBusyT = await retry({ started: [], waiting: [], skipped: [{ zone: 'xa', layer: 'spaces', why: 'busy' }] }); o.busyText = notes[0]?.text;
         await memory.fail('k', again); o.rLimit = await retry({ started: [], waiting: [], skipped: [{ zone: 'xa', layer: 'spaces', why: 'auto-limit' }] }); o.limitText = notes[0]?.text;
         // a job that STARTED and failed at the publisher: the sentence of the jobs (FrameJobsView.T.endFailed, read at its source), the name of the job, the same « Réessayer » when the needs are kept; ‘err’
         notes.length = 0; await memory.fail('k', [{ zone: 'xa', layer: 'spaces', job: true }]); await say.jobFailed({ zone: 'xa', name: 'Base · Mettre à jour' });
@@ -25950,7 +25951,8 @@ def k3074(c):
         c.eq([o['rFailAgain'][0], o['rFailAgain'][1], o['afterFailAgain']], [[['xa/spaces', 'xa/airways', 'LFXC/procedures']], [['warn', 'need-failed-xa', True]], ['xa/airways', 'xb/spaces']], f"[{i}] failed again on ONE slice: only that one stays held, the others are freed; the note has its button", what=f'retry again {i}')
         c.eq([o['rThrow'][0], o['rThrow'][1], o['afterThrow']], [[['xa/airways']], [['warn', 'need-failed-xa', True]], ['xa/airways', 'xb/spaces']], f"[{i}] the second gesture replays ONLY the slice that failed (xa/airways); a launcher that throws: said again, nothing changed", what=f'retry slice {i}')
         c.eq([o['rTried'][1], o['triedText'] == o['expectNotStarted']], [[['warn', 'need-failed-xa', False]], True], f"[{i}] « Réessayer » refused by the memory of the session (`tried`): the pilot reads « n'a pas démarré », never silence (no button: it would do nothing more)", what=f'retry tried {i}')
-        c.eq([o['rRefused'][1], o['refusedText'] == o['expectWaiting'], o['rLimit'][1], o['limitText'] == o['expectWaiting']], [[['info', 'need-failed-xa', False]], True, [['info', 'need-failed-xa', False]], True], f"[{i}] refused by the guard of the launcher (`auto-refused`, `auto-limit`): the pilot reads « Un autre travail est en cours… », never silence", what=f'retry guard {i}')
+        c.eq([o['rBusyT'][1], o['busyText'] == o['expectWaiting'], o['rLimit'][1], o['limitText'] == o['expectLimited'], o['limitText'] != o['expectWaiting']], [[['info', 'need-failed-xa', False]], True, [['info', 'need-failed-xa', False]], True, True], f"[{i}] each refusal says ITS cause: the workstation busy → « Un autre travail est en cours… »; the ceiling of the automatic requests (`auto-limit`) → « Trop de téléchargements demandés… » (HOME_TX.limited), no button while it holds, never the sentence of another job", what=f'retry causes {i}')
+        c.eq([o['rRefused'][1], o['refusedText'] == o['expectNotStarted']], [[['warn', 'need-failed-xa', False]], True], f"[{i}] refused by the guard of the launcher for the pilot's earlier failure (`auto-refused`): « n'a pas démarré », never the sentence of another job", what=f'retry refused {i}')
         c.eq([o['rOk'][0], o['rOk'][1], o['afterOk']], [[['xa/airways']], [['info', 'need-building-xa', False]], ['xb/spaces']], f"[{i}] it starts: the download is said, the need is freed, the other country is untouched", what=f'retry ok {i}')
         c.eq([o['job'][0], o['job'][1] == o['job'][2]], [[['err', 'need-failed-xa', True]], True], f"[{i}] a job that started and failed at the publisher: the sentence of the jobs with the name of the job, the same button", what=f'job failed {i}')
         c.eq([o['jobRestart'], o['jobBad']], [[[['err', 'need-failed-xa']], True], 0], f"[{i}] at the next start the same sentence comes back (never « did not start »); a bad zone says nothing", what=f'job restart {i}')

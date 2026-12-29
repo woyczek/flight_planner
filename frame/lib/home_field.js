@@ -56,6 +56,12 @@ export const HOME_TX = {
     'Auf diesem Rechner läuft ein anderer Auftrag. Die Daten von {c} werden danach vorbereitet.',
     'Hay otro trabajo en curso en este equipo. Los datos de {c} se prepararán después.'
   ],
+  // le plafond des demandes automatiques (`auto-limit`, le lanceur) : ce n'est pas un autre travail, c'est SA cause (l'ergonome, 29 déc. 2026) ; sans bouton tant que le plafond tient
+  limited: ['Trop de téléchargements demandés pour l’instant : réessayez plus tard.',
+    'Too many downloads requested for now: try again later.',
+    'Im Moment wurden zu viele Downloads angefordert: Versuchen Sie es später erneut.',
+    'Demasiadas descargas solicitadas por ahora: inténtelo más tarde.'
+  ],
   retry: ['Réessayer', 'Retry', 'Wiederholen', 'Reintentar'],
   // la demande n'est pas partie (erreur) : UNE note flottante avec « Réessayer », et dans le bloc la ligne neutre, sans cause, sans chemin, sans texte du lanceur
   notStarted: ['La préparation des données de {c} n’a pas démarré.', 'The preparation of the data of {c} has not started.',
