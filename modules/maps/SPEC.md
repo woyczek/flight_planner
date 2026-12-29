@@ -712,7 +712,8 @@ written once, `frame/lib/chart_notes.js` (`chartNote`), read by Fuel's source li
   back; a tap chooses and leaves the row highlighted; hovering a trace highlights its row (unfolded and scrolled into view).
   Runway rows: the wind **in words** (`windWords`: « face 12 kt · travers 6 kt », « arrière 12 kt » underlined; the arrows of `wind.label` stay in the tooltip, SOG-0306), the best-oriented runway first
   (`bestFirst`: the most head wind, then the least cross wind, a tail wind last; the model's order without a wind), coloured by
-  `wind.severity` (ok, warn, alert: the design's green, orange, red), the reason in the row's title. The summary at the top is
+  `wind.severity` (ok, warn, alert: the design's green, orange, red) — the cross wind against the limit of the SHEET of the flight's aircraft when it has one
+  (`maxCrosswindKt` through `wind.sheetCrossLimit`, the input `crossLimit` of `pane_model.js`, the rule of Fuel; 29 Dec 2026, case K3392), else the default —, the reason in the row's title. The summary at the top is
   the pane's table of contents: three lines always ("—" when not chosen), a tap on a family's label scrolls to its group and
   unfolds it, ✕ (chosen families only) clears.
 - **Approaches** (§ 10.30 fourth reading): the rows are the finals (`appChoices(apps).list`) by `labelOf(app, list)` ("ILS 06",

@@ -17826,6 +17826,50 @@ def k3336(c):
     c.check_errors()
 
 
+# K3392: the invented LFXD, two runways (31 and 13, true 310° and 130°), one STAR; a METAR of 220° 15 kt (15 kt of cross wind on both); the sheet of the
+# flight's aircraft (XTST) has a cross-wind limit of 12 kt
+_K3392_RWY = [{'id': '31', 'lat': 45.59, 'lon': 0.62, 'elev': 300, 'qfu': 310, 'true': 310, 'displaced': 0, 'length': 2000},
+              {'id': '13', 'lat': 45.61, 'lon': 0.58, 'elev': 300, 'qfu': 130, 'true': 130, 'displaced': 0, 'length': 2000}]
+_K3392_FILE = {'schema': 1, 'icao': 'LFXD', 'cycle': AERO_CYCLE, 'updated_at': '2025-01-02T00:00:00Z', 'runways': _K3392_RWY,
+               'procedures': [_proc('LFXD', 'STAR', 'XD1A', '31', [_pp(1, 'XDEN1', 45.9, 0.2), _pp(2, 'XDMD1', 45.7, 0.5)], cycle=AERO_CYCLE)]}
+_K3392_METAR = ['cache/weather/metar/LFXD.json', {'at': 4102444800000, 'source': 'launcher', 'data': {'icaoId': 'LFXD', 'wdir': 220, 'wspd': 15}}, 'cache']
+
+
+@case('K3392', 'Map, choosing the arrival runway: the cross wind is judged against the limit of the SHEET of the flight\'s aircraft (maxCrosswindKt), as in Fuel — 15 kt '
+      'of cross wind with a limit of 12 kt is an alert (red), not a remark; without a limit on the sheet, the rule of before (a remark between 10 and 20 kt)', 'D',
+      tags=('maps', 'fuel'), screens=True, designs=('standard',), night=False, langs4=False,
+      rule='The ergonomist, 29 Dec 2026 (night, choice 1); Frame\'s written agreement (frame/lib/wind.js sheetCrossLimit, pane_model.js windOf crossLimit): one rule '
+           'for Fuel and the Map; invented LFXC → LFXD, an invented sheet XTST')
+def k3392(c):
+    def run(limit):
+        f = flight()
+        f['route'] = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.60}],
+                      'distanceNm': 75, 'trackDeg': 132, 'procedures': {'dep': {}, 'arr': {}, 'by': 'fuel', 'at': '2026-10-29T10:00:00Z'}}
+        f['aircraft'] = {**(f.get('aircraft') or {}), 'sheetId': 'XTST', 'type': 'XTST'}
+        sheet = {'id': 'XTST', 'name': 'XTST essai', 'icao': 'XTST', 'type': 'XTST', **({'maxCrosswindKt': limit} if limit is not None else {})}
+        docs = [['proc/manual/LFXD.json', _K3392_FILE, 'reference'], _K3392_METAR, ['aircraft/sheets/XTST.json', sheet, 'document']]
+        c.open('maps?choose=arr&icao=LFXD', docs=fdocs(f) + docs, flight=False, airfields=True, wait=False)
+        c.ready('maps', sheet=True)
+        c.js(_STATE_JS)
+        c.until("() => !!(window.__mp.S && window.__mp.S.choose && window.__mp.S.choose.ready)", timeout=12000, what='the choose mode is ready')
+        c.until("() => document.querySelectorAll('.mp-ch-grp[data-fam=rwy] .mp-ch-wind').length >= 2", timeout=12000, what='the wind on the runways')
+        return {x['id']: [x['text'], x['sev']] for x in c.js("""() => [...document.querySelectorAll('.mp-ch-grp[data-fam=rwy] .mp-ch-row')].filter(b => b.dataset.id !== 'none')
+          .map(b => { const w = b.querySelector('.mp-ch-wind'); return { id: b.dataset.id, text: w ? w.textContent.trim() : null, sev: w ? w.dataset.sev : null } })""")}
+    without = run(None)
+    c.eq([without['31'][1], without['13'][1]], ['warn', 'warn'], 'no limit on the sheet: 15 kt of cross wind is a remark (the rule of before, 10 to 20 kt)', what='without')
+    got = run(12)
+    c.eq([got['31'][1], got['13'][1]], ['alert', 'alert'], 'the sheet says 12 kt: 15 kt of cross wind is an ALERT on both runways (red before: a remark, the limit not read)',
+         what='with the limit of the sheet')
+    c.eq([got['31'][0], got['13'][0]], [without['31'][0], without['13'][0]], 'the words of the wind do not change, only its severity', what='words')
+    if c.width == 390:
+        c.js("""() => { const r = document.querySelector('.mp-ch-grp[data-fam=rwy] .mp-ch-row[data-id="13"]'); let p = r.parentElement;
+          while (p && !(p.scrollHeight > p.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(p).overflowY))) p = p.parentElement;
+          if (p) p.scrollTop += r.getBoundingClientRect().bottom - p.getBoundingClientRect().bottom + 90; return !!p }""")
+        c.wait(300)
+        c.shot('K3392_travers_fiche_390.png')
+    c.check_errors()
+
+
 _D416_CHIPS = """() => [...document.querySelectorAll('[data-module="maps"] .mp-chip[data-view]')].map(b => [b.dataset.view, b.getAttribute('aria-disabled') === 'true', b.title, b.getAttribute('aria-label')])"""
 
 

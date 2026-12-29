@@ -8910,7 +8910,8 @@ export async function mount(el, ctx) {
       } : null;
     },
     // la limite de vent de travers de la fiche de l'appareil (maxCrosswindKt), 0 sans fiche ou sans limite
-    crossLimit: () => +self.sheets?.find(p => p.id === self.flight.aircraft?.sheetId)?.maxCrosswindKt || 0
+    crossLimit: () => WIND.sheetCrossLimit(self.sheets?.find(p => p.id === self.flight.aircraft
+      ?.sheetId)) // la règle commune (frame/lib/wind.js)
   });
   // les noms de terrain et la complétion des champs de l'étape Vol (modules/fuel/adnames.js)
   S.AD = createAdNames({

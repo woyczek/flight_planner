@@ -37,7 +37,8 @@ import {
 } from './texts.js';
 import * as PR from '../../frame/lib/procedures.js';
 import {
-  label as windLabel
+  label as windLabel,
+  sheetCrossLimit
 } from '../../frame/lib/wind.js';
 import {
   paneModel,
@@ -286,14 +287,18 @@ export async function chooseLoad() {
     r = S.route.flight?.route || {},
     ask = make => Promise.resolve().then(make).then(v => v || [], () => []);
   C.icao ||= String((C.side === 'dep' ? r.dep : r.arr) || '').trim().toUpperCase();
-  const [recs, known, ad, at, wx] = await Promise.all([ask(() => A?.procedures?.(C.icao)), ask(() => A?.runways?.(C.icao)), ask(() => A
+  // la fiche de l'appareil du vol (aerodb, son registre) : sa limite de vent de travers juge le vent sur les pistes, comme dans Carburant (l'ergonome, 29 déc. 2026)
+  const sheetId = C.consult ? '' : S.route.flight?.aircraft?.sheetId,
+    sheet = sheetId ? Promise.resolve().then(() => A?.aircraft?.()).then(ac => ac?.sheets?.get?.(sheetId)).catch(() => null) : null;
+  const [recs, known, ad, at, wx, sh] = await Promise.all([ask(() => A?.procedures?.(C.icao)), ask(() => A?.runways?.(C.icao)), ask(() =>
+    A
     ?.aerodromes?.({
       icao: C.icao
     })), Promise.resolve().then(() => A?.coords?.(C.icao)).catch(() => null), Promise.resolve().then(() => S.ctx.weather?.metar?.([C
     .icao
   ], {
     cacheOnly: true
-  })).catch(() => null)]);
+  })).catch(() => null), sheet]);
   if (!S) return;
   const m = wx?.items?.[C.icao];
   C.input = {
@@ -322,7 +327,8 @@ export async function chooseLoad() {
     wind: m && num(m.wdir) && num(m.wspd) ? {
       dir: +m.wdir,
       kt: +m.wspd
-    } : null
+    } : null,
+    crossLimit: sheetCrossLimit(sh) // 0 sans fiche ou sans limite : la règle d'avant
   };
   C.model = paneModel(C.input, C.state);
   if (C.model.empty) {
