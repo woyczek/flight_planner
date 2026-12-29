@@ -39,7 +39,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: ['claude/ferme-builds-v3-b817']
+    branches: ['claude/ferme-builds-v3-31f9']
     paths:
       - 'desktop/installed/build_macos.py'
       - 'desktop/installed/build_windows.py'
