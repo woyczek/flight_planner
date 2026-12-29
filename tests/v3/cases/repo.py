@@ -10546,3 +10546,45 @@ def k3230(c):
         shutil.rmtree(tmp, ignore_errors=True)
     c.eq(seen, {'settled, main stays': (True, True), 'sync, after DONE': (True, []), 'sync, disarmed': (True, []), 'never settled': True, 'empty root': (False, False, True)},
          'the forced exit stays armed after DONE (main() may not return), a case disarms what it armed, a settlement that never returns is forced out, an empty root writes and removes nothing', what='forced exit kept')
+
+
+@case('K3232', 'The HTTP servers of the suite open WITHOUT a name lookup: `http.server.HTTPServer.server_bind` asks `socket.getfqdn(host)`, a reverse lookup that stayed about 70 s on the macOS runner of the farm before « Suite servie sur »; the launcher server (Server, Server6) and the waiting server (Wait) share the mixin suite_stop_wait.NoLookup and bind like TCPServer and set server_name to the bound address; getfqdn and gethostbyaddr raise if called, the servers open all the same; nothing reads server_name', 'K', static=True,
+      rule='the farm (29 Dec 2026, macOS: the launcher stays ~70 s in gethostbyaddr (mdns) before « Suite servie sur », the test concludes « le lanceur ne répond pas en 60 s »), relayed by Sécurisation and the relay: the lookup is useless, nobody reads the name',
+      tags=('launcher',))
+def k3232(c):
+    import http.server
+    import importlib
+    import socket
+    from unittest import mock
+    sys.path.insert(0, str(c.root / 'tools'))
+    L = importlib.import_module('launch')
+    W = importlib.import_module('suite_stop_wait')
+
+    def refuse(*a, **k):
+        raise AssertionError('a name lookup was made')
+    seen = {}
+    with mock.patch.object(socket, 'getfqdn', refuse), mock.patch.object(socket, 'gethostbyaddr', refuse), mock.patch.object(socket, 'getnameinfo', refuse):
+        try:      # RED: the standard class does look the name up (this is what the runner of macOS waited for)
+            plain = http.server.ThreadingHTTPServer(('127.0.0.1', 0), http.server.BaseHTTPRequestHandler)
+            plain.server_close()
+            seen['plain'] = 'no lookup'
+        except AssertionError:
+            seen['plain'] = 'lookup'
+        for label, cls, addr in (('Server', L.Server, ('127.0.0.1', 0)), ('Wait', W.Wait, ('127.0.0.1', 0)), ('Server6', L.Server6, ('::1', 0))):
+            try:
+                srv = cls(addr, http.server.BaseHTTPRequestHandler)
+            except AssertionError:
+                seen[label] = 'lookup'
+                continue
+            except OSError:      # no IPv6 loopback on this computer: nothing to prove there
+                seen[label] = 'no ipv6' if label == 'Server6' else 'refused'
+                continue
+            try:
+                seen[label] = (srv.server_name == addr[0], srv.server_port == srv.server_address[1] and srv.server_port > 0)
+            finally:
+                srv.server_close()
+    lines = [(p.name, n) for p in sorted((c.root / 'tools').rglob('*.py')) if True
+             for n, ln in enumerate(p.read_text(encoding='utf-8', errors='replace').split('\n'), 1) if re.search(r'\.server_name\b(?!\s*=)', ln) and not ln.lstrip().startswith('#')]
+    seen['readers'] = [f'{p}:{n}' for p, n in lines]
+    want = {'plain': 'lookup', 'Server': (True, True), 'Wait': (True, True), 'Server6': (True, True) if seen['Server6'] != 'no ipv6' else 'no ipv6', 'readers': []}
+    c.eq(seen, want, 'the standard server looks the name up (RED), ours do not (the bound address as server_name and the port set), and nothing in tools/ reads server_name', what='no name lookup')

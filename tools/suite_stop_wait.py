@@ -63,7 +63,20 @@ def page(lang, kind, n):
             f'<body style="font:17px system-ui,sans-serif;margin:0;padding:24px 16px;max-width:32em"><h1 style="font-size:1.3em">{title}</h1><p>{body}</p></body></html>').encode('utf-8')
 
 
-class Wait(http.server.ThreadingHTTPServer):
+class NoLookup:
+    """Le démarrage d'un serveur HTTP de la suite SANS recherche de nom (BUGS, 29 déc. 2026, la Ferme : macOS restait ~70 s avant « Suite servie sur »). `http.server.HTTPServer.server_bind` (Python 3.14) appelle
+    `socket.getfqdn(host)` : une recherche INVERSE de l'adresse liée par le résolveur du système (mdns, jusqu'au réseau local) pour un nom que personne ne lit (`server_name` ne sert qu'aux gestionnaires CGI,
+    que la suite n'a pas). Ce mixin lie la socket comme `socketserver.TCPServer` (le parent de HTTPServer) et pose `server_name` à l'adresse liée et `server_port` : aucune recherche. À placer AVANT la classe de
+    serveur : `class Server(NoLookup, http.server.ThreadingHTTPServer)` (le lanceur l'emploie aussi, sur 127.0.0.1 et ::1)."""
+
+    def server_bind(self):
+        super(http.server.HTTPServer, self).server_bind()
+        host, port = self.server_address[:2]
+        self.server_name = host if isinstance(host, str) else ''      # l'adresse liée, jamais un nom cherché
+        self.server_port = port
+
+
+class Wait(NoLookup, http.server.ThreadingHTTPServer):
     """Le serveur d'attente : `state` (l'identité du dossier d'état, en-tête X-SOG-State), `remaining()` (secondes, entier) et `kind()` (une des KINDS) sont donnés par l'appelant."""
     daemon_threads = True
     allow_reuse_address = sys.platform != 'win32'      # sous Windows, SO_REUSEADDR permettrait DEUX écoutes sur le même port : refusé ; ailleurs il ne permet que de se lier malgré les connexions en TIME_WAIT de l'ancien lanceur (sans lui, la liaison échouerait ≈ 60 s, pile pendant l'attente) et le noyau refuse toujours deux écoutes

@@ -61,6 +61,7 @@ import regen_answer, regen_jobs  # travaux longs du module Données (régénéra
 import jobs_view, lock_watch  # SOG-0916 : la liste des « Travaux du lanceur » et les verrous qui disent qui attend
 import weather_keep  # SOG-0525 (3) : le synoptique monde (GFS) tenu à jour par le lanceur (un fil, plancher et attente gardés dans data/local)
 import launcher_sites  # les sites que le LANCEUR lit lui-même, dérivés des tables fermées (groupe `launcher` de la vue des sites)
+import suite_stop_wait  # la page d'attente d'un arrêt, et NoLookup : le démarrage du serveur sans recherche de nom (le résolveur inverse de getfqdn : ~70 s sur macOS)
 from fpl_text import clean as _fpl_clean, text as _fpl_text  # le plan de vol OACI « (FPL-…) » du dernier vol IVAO / VATSIM (pur, sorti du lanceur pour son plafond)
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -2331,7 +2332,7 @@ def sia_zip():
     return max(found, key=os.path.getmtime) if found else None
 
 
-class Server(http.server.ThreadingHTTPServer):
+class Server(suite_stop_wait.NoLookup, http.server.ThreadingHTTPServer):
     """Serveur de la suite : une connexion coupée par le navigateur (page quittée, image ou téléchargement annulé) n'est
     pas une erreur, elle ne s'affiche pas ; les autres gardent leur trace."""
 
