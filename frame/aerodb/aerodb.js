@@ -2877,7 +2877,7 @@
           why: 'bad-flights'
         })),
         /** L'EXÉCUTEUR de ce dont un vol a besoin (base_absent.js `take`, après la décision de `need`) : les codes du vol dans l'ordre, UN travail d'office à la fois → { started, waiting, skipped: [{ icao, why }] }, jamais d'exception. */
-        take: icaos => homeOf('take', icaos).then(r => r || {
+        take: (icaos, opts) => homeOf('take', icaos, opts).then(r => r || {
           started: [],
           waiting: [],
           skipped: []
@@ -3668,8 +3668,8 @@
     const ERROR = Object.freeze({
         state: 'error'
       }),
-      homeOf = (verb, icao) => loadOwn('base_absent.js', 'AeroDBBaseAbsent').then(() => window.AeroDBBaseAbsent[verb](api, launcher,
-        reader, icao)).catch(() => null); // le terrain habituel (base_absent.js)
+      homeOf = (verb, icao, opts) => loadOwn('base_absent.js', 'AeroDBBaseAbsent').then(() => window.AeroDBBaseAbsent[verb](api, launcher,
+        reader, icao, opts)).catch(() => null); // le terrain habituel (base_absent.js)
     const refInit = () => refP ||= loadOwn('airports.js', 'AeroDBAirports').then(A => ref = A.reference({
       url: new URL('airports_extract.json', HERE).href,
       raw: airports,

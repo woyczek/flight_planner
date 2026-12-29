@@ -40070,7 +40070,7 @@ const mk = (files0, o = {}) => {
 };
 const ok = { state: 'done', ok: true, result: { ok: true } }, bad = { ok: false, status: 500, message: 'boom' };
 const fin = (m, i, v) => { if (m.calls[i]) m.calls[i].end(v); };
-const need = async (m, list) => { try { return await m.db.reference.take(list); } catch (e) { return { threw: String(e && e.message || e) }; } };
+const need = async (m, list, opts) => { try { return await m.db.reference.take(list, opts); } catch (e) { return { threw: String(e && e.message || e) }; } };
 const out = {};
 setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process.exit(0); }, 8000);
 (async () => {
@@ -40113,6 +40113,19 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
   m = mk({}); out.layHome = [await need(m, [{ zone: 'fr', role: 'home', icao: 'LFXC' }, L('be', 'airways')]), m.view(), m.more()];
   m = mk({}, { none: true }); out.layNone = [await need(m, [L('fr', 'airways'), L('fr', 'spaces')]), m.view()];
   m = mk({}, { cur: { id: 'j1', state: 'running' } }); out.layBusy = [await need(m, [L('fr', 'spaces')]), m.view()];
+  // 11. THE GESTURE of the pilot (« Réessayer », 29 Dec 2026): `take(needs, { gesture: true })` is `take` without the memory of the session and without `auto`
+  m = mk({}); await need(m, [L('fr', 'airways'), L('fr', 'spaces')]); await tick(40); fin(m, 0, bad); await tick(60);
+  const plain = await need(m, [L('fr', 'airways'), L('fr', 'spaces')]); const plainCalls = m.view().length;
+  const gest = await need(m, [L('fr', 'airways'), L('fr', 'spaces')], { gesture: true }); await tick(40);
+  out.gesture = [plain, plainCalls, gest, m.view(), m.more()];
+  fin(m, 1, ok); await tick(60);
+  out.gestureThen = [await need(m, [L('fr', 'airways'), L('fr', 'spaces')]), m.view().length];
+  m = mk({}); out.gest2 = await need(m, [L('fr', 'airways'), L('be', 'spaces')], { gesture: true }); await tick(60); fin(m, 0, ok); await until(() => m.calls.length > 1); out.gest2Calls = [m.view(), m.more()];
+  m = mk({}, { cur: { id: 'j1', state: 'running' } }); out.gestBusy = [await need(m, [L('fr', 'spaces')], { gesture: true }), m.view()];
+  m = mk({}, { none: true }); out.gestNone = await need(m, [L('fr', 'spaces')], { gesture: true });
+  m = mk({}); await need(m, [L('fr', 'airways')]); await tick(40); fin(m, 0, bad); await tick(60);
+  out.gestLoose = [(await need(m, [L('fr', 'airways')], { gesture: 1 })).skipped, (await need(m, [L('fr', 'airways')], 'yes')).skipped, (await need(m, [L('fr', 'airways')], null)).skipped, m.view().length];
+  m = mk({}); out.gestHome = await need(m, ['LFXC']); await tick(40); fin(m, 0, bad); await tick(60); out.gestHome2 = [(await need(m, ['LFXC'])).skipped, (await need(m, ['LFXC'], { gesture: true })).started, m.view().length, m.more()];
   // 10. a FAILED request says WHY in the closed list of the launcher (never its text): `code` on the entry, only for a code of the list
   const nope = c => Object.assign(new Error('secret text'), { code: c });
   out.faults = [];
@@ -40146,6 +40159,15 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     c.eq(o.get('layNone'), [{'started': [], 'waiting': [], 'skipped': [{'zone': 'fr', 'layer': 'spaces', 'why': 'launcher'}, {'zone': 'fr', 'layer': 'airways', 'why': 'launcher'}], 'left': []}, []], 'no launcher: each layer is told `launcher`, nothing asked', what='layers no launcher')
     c.eq(o.get('layBusy'), [{'started': [], 'waiting': [], 'skipped': [{'zone': 'fr', 'layer': 'spaces', 'why': 'busy'}], 'left': []}, []], 'a job running: the layer is told `busy` and is not remembered', what='layers busy')
     c.eq((o.get('order'), o.get('orderCalls')), ({'started': ['be'], 'waiting': ['fr'], 'skipped': [], 'left': []}, [be]), 'the order is the order of the flight: the first code first', what='order')
+    sl = lambda *ls: {'started': [{'zone': 'fr', 'layer': y} for y in ls], 'waiting': [], 'skipped': [], 'left': []}
+    c.eq(o.get('gesture')[:2], [{'started': [], 'waiting': [], 'skipped': [{'zone': 'fr', 'layer': 'spaces', 'why': 'tried'}, {'zone': 'fr', 'layer': 'airways', 'why': 'tried'}], 'left': []}, 1], 'after a request that failed, `take(needs)` says `tried` and asks nothing (the memory of the session)', what='plain tried')
+    c.eq((o['gesture'][2], o['gesture'][3], o['gesture'][4]), (sl('spaces', 'airways'), [fr, fr], [[['spaces', 'airways'], False, True], [['spaces', 'airways'], False, False]]), 'the GESTURE of the pilot asks the same layers again (`slices` in the order of the closed list), with `auto` ABSENT (it passes the guard of the automatic jobs of the launcher), whatever the memory of the session says', what='gesture asks')
+    c.eq(o.get('gestureThen'), [{'started': [], 'waiting': [], 'skipped': [{'zone': 'fr', 'layer': 'spaces', 'why': 'tried'}, {'zone': 'fr', 'layer': 'airways', 'why': 'tried'}], 'left': []}, 2], 'what the gesture just relaunched is remembered: the next flight does not ask it again (`tried`)', what='renewed')
+    c.eq((o.get('gest2'), o.get('gest2Calls')), ({'started': [{'zone': 'fr', 'layer': 'airways'}], 'waiting': [{'zone': 'be', 'layer': 'spaces'}], 'skipped': [], 'left': []}, [[fr, be], [[['airways'], False, False], [['spaces'], False, False]]]), 'ONE job at a time as `take` does (the second country waits for the end of the first) and the one that waits is asked WITHOUT `auto` too', what='gesture one at a time')
+    c.eq(o.get('gestBusy'), [{'started': [], 'waiting': [], 'skipped': [{'zone': 'fr', 'layer': 'spaces', 'why': 'busy'}], 'left': []}, []], 'a job running: `busy`, nothing asked (the launcher is the one that is busy, not the memory)', what='gesture busy')
+    c.eq(o.get('gestNone'), {'started': [], 'waiting': [], 'skipped': [{'zone': 'fr', 'layer': 'spaces', 'why': 'launcher'}], 'left': []}, 'no launcher: `launcher`, as `take`', what='gesture none')
+    c.eq(o.get('gestLoose'), [[{'zone': 'fr', 'layer': 'airways', 'why': 'tried'}]] * 3 + [1], 'only `{ gesture: true }` is a gesture: `1`, a text, null change nothing', what='gesture strict')
+    c.eq(o.get('gestHome2'), [[{'icao': 'LFXC', 'why': 'tried'}], ['fr'], 2, [[None, False, True], [None, False, False]]], 'a code of aerodrome (the usual one) too: `tried` for the flight, asked again with the gesture, without `auto`', what='gesture home')
     w = lambda **k: {'icao': 'LFXC', 'why': 'failed', **k}
     c.eq(o.get('faults'), [[w(code='network')], [w(code='denied')], [w()], [w()], [w(code='missing')], [w()], [w()]], 'a request that FAILED at once says the cause the launcher gave, in the closed list (denied, missing, network, invalid, failed) as `code`, never its text; a code outside the list, a text alone, an exception without code: `failed` alone', what='fault code')
     c.eq(o.get('faultsLay'), [{'zone': 'fr', 'layer': 'spaces', 'why': 'failed', 'code': 'invalid'}, {'zone': 'fr', 'layer': 'airways', 'why': 'failed', 'code': 'invalid'}], 'by layer, each skipped layer carries the same `code`', what='fault layers')

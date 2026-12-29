@@ -940,7 +940,7 @@
    *  dans `left`, rien n'est lancé pour elles ici. UN travail d'office à la fois : le premier part, les autres attendent la fin du précédent, réussie ou non. Une zone et ses couches déjà demandées dans la session ne sont pas redemandées
    *  (le lanceur tient sa propre mémoire : l'échec ne se retente pas avant sa session suivante). Rien ne part sans lanceur, ou quand un travail tourne (non retenu : le vol suivant redemande).
    *  → { started, waiting: [{ zone, layer }] (un code de terrain : la zone seule), skipped: [{ zone?, icao?, layer?, why, code? }] (`code` : avec `why: 'failed'` seulement, la cause du lanceur dans sa liste fermée denied, missing, network, invalid, failed), left: [{ zone?, layer, icao? }] } avec why ∈ unknown, already, launcher, busy, tried, auto-limit, auto-refused, failed ; jamais d'exception. */
-  window.AeroDBBaseAbsent.take = async (api, launcher, reader, needs) => {
+  window.AeroDBBaseAbsent.take = async (api, launcher, reader, needs, opts) => {
     const out = {
       started: [],
       waiting: [],
@@ -954,6 +954,9 @@
           running: false
         }).get(api),
         list = Array.isArray(needs) ? needs : [],
+        // LE GESTE du pilote (« Réessayer », 29 déc. 2026 : un geste n'est jamais refusé) : `{ gesture: true }` ne consulte pas la mémoire de la session (`tried`) et n'envoie pas `auto` (il passe la garde d'office du lanceur) ;
+        // le reste est `take` : mêmes tranches, UN travail à la fois, `busy` quand un travail tourne ; ce que le geste relance est retenu (le vol suivant ne le redemande pas)
+        auto = opts?.gesture !== true,
         // le pays ENTIER d'un code de terrain (le terrain habituel : une ligne de `need` au rôle `home` { zone, role, icao } ; l'ancien transport : un code seul)
         codes = [...new Set(list.map(x => typeof x === 'string' ? x : x?.role === 'home' ? x.icao : '').filter(x => typeof x ===
           'string' && x.trim()).map(x => x.trim().toUpperCase()))].slice(0, 12),
@@ -976,14 +979,15 @@
             icao: code,
             why: h.state === 'already' ? 'already' : 'launcher'
           });
-          else if (mem.asked.has(h.zone) || mem.queue.some(q => q.key === h.zone)) out.skipped.push({
+          else if (auto && (mem.asked.has(h.zone) || mem.queue.some(q => q.key === h.zone))) out.skipped.push({
             icao: code,
             why: 'tried'
           });
           else todo.push({
             zone: h.zone,
             icao: code,
-            key: h.zone
+            key: h.zone,
+            auto
           });
         }
       }
@@ -1016,7 +1020,7 @@
             layer,
             why: 'launcher'
           })));
-          else if (mem.asked.has(key) || mem.queue.some(q => q.key === key)) out.skipped.push(...slices.map(layer => ({
+          else if (auto && (mem.asked.has(key) || mem.queue.some(q => q.key === key))) out.skipped.push(...slices.map(layer => ({
             zone,
             layer,
             why: 'tried'
@@ -1024,11 +1028,15 @@
           else todo.push({
             zone,
             slices,
-            key
+            key,
+            auto
           });
         }
       }
       if (!todo.length) return out;
+      if (!auto) // le geste relance ce que la file d'attente tenait déjà : une seule fois
+        for (let i = mem.queue.length - 1; i >= 0; i--)
+          if (todo.some(t => t.key === mem.queue[i].key)) mem.queue.splice(i, 1);
       if (mem.running) { // le vol d'avant a encore des demandes à la suite : celles-ci se mettent derrière
         mem.queue.push(...todo);
         out.waiting.push(...todo.flatMap(said));
@@ -1036,7 +1044,7 @@
       }
       const first = todo.shift();
       mem.running = true;
-      const r = await launch(api, launcher, reader, first.zone, true, first.slices).catch(() => ({
+      const r = await launch(api, launcher, reader, first.zone, first.auto, first.slices).catch(() => ({
         state: 'error'
       }));
       if (r.state === 'started' || r.state === 'error') mem.asked.add(first
@@ -1072,7 +1080,7 @@
           if (r.end) await r.end;
           while (mem.queue.length) {
             const x = mem.queue.shift(),
-              n = await launch(api, launcher, reader, x.zone, true, x.slices).catch(() => ({
+              n = await launch(api, launcher, reader, x.zone, x.auto, x.slices).catch(() => ({
                 state: 'error'
               }));
             if (n.state === 'started' || n.state === 'error') mem.asked.add(x.key);
