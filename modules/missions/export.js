@@ -23,7 +23,8 @@
 //   stemOf(doc) → le nom de base sûr (jamais vide : « mission »), 90 signes au plus.
 //   yamlOf(doc, Y) → le texte YAML (Y : js-yaml, passé par l'appelant).
 //   markdownOf(doc, Y, tt) → le Markdown (tt : (rangée de quatre mots) → le mot de la langue de l'écran, ctx.t).
-//   filesOf(doc, Y, tt) → { yaml: { name, text, type }, md: { name, text, type } }.
+//   filesOf(doc, Y, tt) → { yaml: { name, text, type }, md: { name, text, type } } ; null quand inFlightOf(doc) trouve un champ : le refus
+//     est ici, pas dans l'écran seul (Sécurisation, 29/12) — un appelant futur n'exporte pas une mission à tiroirs par oubli.
 //   TX : les mots de l'écran et les titres de section, quatre langues (fr, en, de, es).
 
 import {
@@ -91,10 +92,13 @@ export function inFlightOf(doc) {
 const txt = v => String(v ?? '').trim();
 const arr = v => Array.isArray(v) ? v : v ? [v] : [];
 const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+/** Un texte sur UNE ligne : un saut de ligne dans un titre ou un nom fabriquerait un faux « ## » dans le Markdown (Sécurisation, 29/12). */
+const flat = v => txt(v).replace(/\s+/g, ' ');
 /** Une cellule de tableau Markdown : ni « | » ni saut de ligne. */
-const cell = v => txt(v).replace(/\|/g, '/').replace(/\n+/g, ' ');
-/** Les paragraphes du texte, chacun remis sur une ligne. */
-const para = v => txt(v).split(/\n\s*\n/).map(s => s.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean).join('\n\n');
+const cell = v => flat(v).replace(/\|/g, '/');
+/** Les paragraphes du texte, chacun remis sur une ligne ; un « # » en tête y reste un signe, jamais un titre. */
+const para = v => txt(v).split('\n').map(l => l.trim()).join('\n').split(/\n{2,}/).map(s => s.replace(/\n/g, ' ').replace(/^#/, '\\#'))
+  .filter(Boolean).join('\n\n');
 const num = v => Number.isFinite(+v) && v !== null && v !== '' ? (+v).toFixed(6) : '';
 /** Un texte sans accents, tout signe remplacé par « _ » (bords rognés). */
 const slug = v => String(v ?? '').replace(/œ/g, 'oe').replace(/Œ/g, 'OE').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(
@@ -134,12 +138,12 @@ export function markdownOf(doc, Y, tt) {
     y = obj(doc),
     m = obj(y.mission),
     ac = obj(arr(y.aircraft)[0]),
-    out = [`# ${[txt(m.id), txt(ac.callsign), y.title ? `« ${txt(y.title)} »` : ''].filter(Boolean).join(' — ') || 'Mission'}`],
+    out = [`# ${[flat(m.id), flat(ac.callsign), y.title ? `« ${flat(y.title)} »` : ''].filter(Boolean).join(' — ') || 'Mission'}`],
     sec = (key, body) => {
       if (txt(body)) out.push(`## ${w(key)}\n\n${txt(body)}`);
     },
     at = p => p && Number.isFinite(+p.lat) ? ` — ${num(p.lat)}, ${num(p.lon)}` : '',
-    line = (k, v) => txt(v) ? `${w(k)} : ${txt(v)}` : '';
+    line = (k, v) => txt(v) ? `${w(k)} : ${flat(v)}` : '';
   sec('secIntro', [line('lType', m.type), line('lSub', m.subtype), line('lAircraft', ac.type), line('lCallsign', ac.callsign),
     line('lFrom', txt(obj(y.origin).name) + at(obj(y.origin))), line('lTo', txt(obj(y.destination).name) + at(obj(y.destination)))
   ].filter(Boolean).join('\n'));
@@ -149,15 +153,15 @@ export function markdownOf(doc, Y, tt) {
   if (teams.length) sec('secTeams', [`| ${w('colName')} | ${w('colService')} | ${w('colRole')} |`, '|---|---|---|',
     ...teams.map(t => `| ${cell(t.name)} | ${cell(t.service)} | ${cell(t.role)} |`)
   ].join('\n'));
-  sec('secMain', txt(obj(y.objectives).primary));
-  sec('secSecond', arr(obj(y.objectives).secondary).map(o => `- ${txt(o)}`).join('\n'));
+  sec('secMain', para(obj(y.objectives).primary));
+  sec('secSecond', arr(obj(y.objectives).secondary).map(o => `- ${flat(o)}`).join('\n'));
   const pts = arr(y.turning_points).filter(p => p && typeof p === 'object');
   if (pts.length) sec('secPoints', [`| ID | ${w('colName')} | ${w('colLat')} | ${w('colLon')} | ${w('colRole')} |`, '|---|---|---:|---:|---|',
     ...pts.map(p => `| ${cell(p.id)} | ${cell(p.name)} | ${num(p.lat)} | ${num(p.lon)} | ${cell(p.role)} |`)
   ].join('\n'));
-  sec('secRdv', arr(y.rendezvous).filter(r => r && typeof r === 'object').map(r => `- **${txt(r.id)} — ${txt(r.name)}** — ${num(r.lat)}, ${num(r.lon)}${r.role ? ` — ${txt(r.role)}` : ''}`).join('\n'));
-  sec('secRisks', arr(y.risks).map(r => r && typeof r === 'object' ? `- **${txt(r.hazard)}**${r.level ? ` — ${w('hazard')} : ${txt(r.level)}` : ''}${r.mitigation ? ` — ${w('mitigation')} : ${txt(r.mitigation)}` : ''}` : `- ${txt(r)}`).join('\n'));
-  sec('secNotes', arr(y.notes).map(n => `- ${txt(n)}`).join('\n'));
+  sec('secRdv', arr(y.rendezvous).filter(r => r && typeof r === 'object').map(r => `- **${flat(r.id)} — ${flat(r.name)}** — ${num(r.lat)}, ${num(r.lon)}${r.role ? ` — ${flat(r.role)}` : ''}`).join('\n'));
+  sec('secRisks', arr(y.risks).map(r => r && typeof r === 'object' ? `- **${flat(r.hazard)}**${r.level ? ` — ${w('hazard')} : ${flat(r.level)}` : ''}${r.mitigation ? ` — ${w('mitigation')} : ${flat(r.mitigation)}` : ''}` : `- ${flat(r)}`).join('\n'));
+  sec('secNotes', arr(y.notes).map(n => `- ${flat(n)}`).join('\n'));
   const yaml = yamlOf(doc, Y),
     runs = yaml.match(/`+/g) || [],
     fence = '`'.repeat(Math.max(3, ...runs.map(r => r.length + 1)));
@@ -165,8 +169,9 @@ export function markdownOf(doc, Y, tt) {
   return out.join('\n\n') + '\n';
 }
 
-/** Les deux fichiers à télécharger. */
+/** Les deux fichiers à télécharger ; null pour une mission qui porte un champ découvert en vol (voir l'en-tête). */
 export function filesOf(doc, Y, tt) {
+  if (inFlightOf(doc).length) return null;
   const stem = stemOf(doc);
   return {
     yaml: {

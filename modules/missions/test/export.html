@@ -216,6 +216,65 @@
   ck('les deux fichiers : types texte, UTF-8', /^text\/yaml;charset=utf-8$/.test(f.yaml.type) && /^text\/markdown;charset=utf-8$/.test(f.md
     .type));
 
+  ck('filesOf : null pour une mission à tiroirs, ou qui ne se lit pas', X.filesOf({
+    ...doc,
+    phases: [{
+      title: 'Suite'
+    }]
+  }, Y, tt(0)) === null && X.filesOf(null, Y, tt(0)) === null);
+  const fake = X.markdownOf({
+    ...doc,
+    title: 'Un\n## Faux titre',
+    summary: 'Un\n\n## Faux résumé',
+    notes: ['Une\n## Fausse note'],
+    risks: ['Un\n## Faux risque']
+  }, Y, tt(0)).split('```')[0];
+  ck('le Markdown : un saut de ligne dans un titre, une note, un risque ou un résumé ne fabrique pas de faux « ## »', !/^## Fau/m.test(
+      fake) &&
+    fake.startsWith('# X-901A') && fake.split('\n')[0].includes('Un ## Faux titre'), fake.slice(0, 200));
+  // l'écran revérifie au clic : un tiroir arrivé après le dessin des boutons
+  {
+    const sheet = document.createElement('div'),
+      said = [],
+      late = {
+        ...doc
+      },
+      V = await import('../export_view.js?v=0');
+    let saved = 0;
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = () => {
+      saved++;
+    };
+    sheet.className = 'ms-sheet';
+    sheet.innerHTML = '<div class="ms-actions"><span data-actslot></span></div><div data-host></div>';
+    document.body.append(sheet);
+    V.show(sheet.querySelector('[data-host]'), {
+      ctx: {
+        level: 3,
+        t: r => r[0],
+        notify: m => said.push(m)
+      },
+      id: 'X-901A',
+      mission: MS.readMission(doc),
+      doc: late
+    });
+    const press = async () => {
+      sheet.querySelector('[data-ex-yaml]').click();
+      await new Promise(r => setTimeout(r, 100));
+    };
+    await press();
+    late.phases = [{
+      title: 'Suite'
+    }];
+    await press();
+    HTMLAnchorElement.prototype.click = click;
+    ck('l\'écran : un tiroir arrivé après le dessin arrête l\'export, et c\'est dit', saved === 1 && said.length === 2 && said[1] === X.TX
+      .filesRefused[
+        0], [saved, said]);
+    V.stop();
+    sheet.remove();
+  }
+
   // 5 la fiche en PDF : bâtie depuis LA VUE de la fiche (le lecteur, puis pilotView), jamais le document (l'ergonome, 23/12)
   const view = d => MS.pilotView(MS.readMission(d), []),
     pdf = PD.pdfOf(globalThis.jspdf.jsPDF, view(doc), tt(0), {

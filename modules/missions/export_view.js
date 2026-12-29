@@ -66,7 +66,12 @@ async function onClick(kind) {
         text: pdf.output('blob'),
         type: 'application/pdf'
       });
-    } else save(X.filesOf(w.doc, globalThis.jsyaml, tt)[kind]);
+    } else {
+      // revérifié au clic : la mission a pu recevoir un tiroir depuis le dessin des boutons
+      const f = inFlight(w.doc) ? null : X.filesOf(w.doc, globalThis.jsyaml, tt);
+      if (!f) return w.ctx.notify?.(tt(X.TX.filesRefused), 'warn');
+      save(f[kind]);
+    }
     w.ctx.notify?.(tt(kind === 'yaml' ? X.TX.yamlDone : kind === 'pdf' ? PDF.TX.pdfDone : X.TX.mdDone), 'ok');
   } catch (e) {
     // le texte de l'exception ne va jamais à l'écran (l'audit de Sécurisation, 23/12) : à la console seulement

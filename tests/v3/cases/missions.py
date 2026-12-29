@@ -20629,6 +20629,20 @@ def n383(c):
 _IN_FLIGHT_WITNESS = {'phases': 'N385'}
 
 
+@case('N397', 'Missions › the export refuses a mission with drawers in the pure part too (filesOf: null) and once more at the press; a line break in a title, a note, '
+      'a risk or a summary makes no false « ## » in the Markdown (the bench of export.js, export_view.js and export_pdf.js)',
+      'N', tags=('missions', 'security'), designs=('standard',), screens=False, langs4=False,
+      rule='Sécurisation, 29 Dec 2026: the refusal was in the screen only, a later caller would have exported the whole file; modules/missions/test/export.html, run by no case before')
+def n397(c):
+    path = 'modules/missions/test/export.html'
+    c.page.goto(f'{c.base}/{path}', wait_until='load')
+    c.page.wait_for_function('window.__bench && window.__bench.done', timeout=60000)
+    r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
+    c.ok(r['fail'] == 0 and r['pass'] >= 41, f"{path}: {r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:4]}",
+         'every check of the bench passes (41 at least)')
+    c.check_errors()
+
+
 @case('N384', 'Missions › the closed list of the fields discovered in flight (export.js IN_FLIGHT) has one witness case per field, and the sheet\'s export '
       'refuses through it', 'N', tags=('missions', 'security'), static=True,
       rule='the ergonomist, 23/12: a mission with one field of the list is never exported as a file outside the workshop; the list is CLOSED, held by '
