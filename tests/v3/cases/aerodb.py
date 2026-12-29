@@ -40159,6 +40159,9 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
   { const realST = ctx.setTimeout; ctx.setTimeout = (f, ms, ...a) => realST(f, ms === 4000 ? 40 : ms, ...a);
     m = mk({}, { rvHang: true }); await need(m, ['LFXC', 'EBXA']); await tick(40); fin(m, 0, ok); await until(() => m.calls.length > 1); out.hangNext = m.calls.length; out.hangSeq = JSON.stringify(m.seq);
     ctx.setTimeout = realST; }
+  // a job that the launcher ends `done` with `result.ok: false` (a site failed: the real shape, `ok: true` at the top because the job ended) is a FAILURE: no reread, the copy is not held
+  m = mk({}); await m.db.reference.add('LFXC'); fin(m, 0, { state: 'done', ok: true, result: { ok: false } }); await tick(80);
+  out.softFail = [m.seq.length, (await m.db.reference.add('LFXC')).state, m.view().length];
   // 14. THE BOUND OF `reference.add` (the ergonomist, 29 Dec 2026): nothing is refused below three tries; four rules, one per branch
   // (1) the job of the country runs: the request JOINS it, no call more, whatever the aerodrome of the country
   m = mk({}); out.joinA = await m.db.reference.add('LFXC'); out.joinB = await m.db.reference.add('LFXD'); out.joinC = await m.db.reference.add('LFXC'); out.joinCalls = m.view().length;
@@ -40237,6 +40240,7 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     c.eq(o.get('rrSeqAt'), 2, 'the reread is done BEFORE the end of the job is told: when the next country is launched (it waited for that end) the pair is already written', what='reread before end')
     c.eq((o.get('rrFail'), o.get('rrStop'), o.get('rrNone')), (0, 0, 0), 'a failed job, a stopped one, a station without launcher: nothing is reread', what='reread none')
     c.eq(o.get('rrAdd'), '[["revalidate",["sia/base/index.json"]],["refreshed"]]', 'the usual aerodrome (`reference.add`) goes through the same end: one reread', what='reread add')
+    c.eq(o.get('softFail'), [0, 'started', 2], 'a job ended `done` with `result.ok: false` is a failure: nothing is reread, the copy is not held (the next request starts for real)', what='soft failure')
     c.eq((o.get('joinA'), o.get('joinB'), o.get('joinC'), o.get('joinCalls')), ({'state': 'started'},) * 3 + (1,), 'the job of the country runs: the request joins it, no call more (LFXC and LFXD are both France)', what='add joins')
     c.eq((o.get('heldA'), o.get('heldCalls'), o.get('heldB'), o.get('heldCalls2')), ({'state': 'already'}, 1, {'state': 'started'}, 2), 'less than a minute after a success the copy is held (`already`), nothing is asked again; a minute later it is asked again', what='add held')
     c.eq(o.get('cancelled'), ['started', 2], 'a job cancelled (by the pilot, or given way to a gesture) is no success: it does not hold the copy for the minute (`already` would be a refusal in disguise), the next request starts for real', what='add cancelled')
@@ -41213,7 +41217,7 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
   const reread = await db.baseAbsent({ home: 'LFXC' }); out.rereadWhole = { retry: reread.label === ctx.AeroDBBaseAbsent.W.retry, cause: /pas de réseau/.test(tt(reread.text)) };
   out.openSlices = await lastOf({ zones: ['fr'], fetch: true, ead: false, slices: ['spaces', 'airways'] });
   const reread2 = await db.baseAbsent({ home: 'LFXC' }); out.rereadSlices = { retry: reread2.label === ctx.AeroDBBaseAbsent.W.retry, cause: /pas de réseau/.test(tt(reread2.text)) };
-  out.openOther = await lastOf({ zones: ['be'], fetch: true, ead: false });
+  out.openOther = await lastOf({ zones: ['fr'], fetch: true, ead: false }, 'EBXA'); // the last job is of ANOTHER country than the block's (Belgium): it says nothing of this block
   out.openHomeless = await lastOf({ zones: ['fr'], fetch: true, ead: false }, '');
   // 8. the block shows the cause AND its « Réessayer » (the page opened after a whole-country failure), the frame's note shows its own: a touch of the BLOCK's « Réessayer » starts the job and the block passes to « en construction… » (the note closing on the end of the failure is the frame's, not played here)
   view = job({ id: 'j10', ...fails, args: { zones: ['fr'], fetch: true, ead: false } }); x = await draw('LFXC'); await tick(80); view = null;
@@ -41224,6 +41228,22 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
   ownJob = null; view = job({ id: 'j11', ...fails, args: { zones: ['fr'], fetch: true, ead: false } }); x = await draw('LFXC'); await tick(80);
   view = job({ id: 'j12' }); (L['aerodb:building'] || []).slice().forEach(f => f()); await tick(80);
   out.viaNote = { building: count(x.box.innerHTML, /data-state="building"/g), text: text(x.box.innerHTML), update: count(x.box.innerHTML, /data-update/g), stop: count(x.box.innerHTML, /data-stop/g) };
+  // 10. THE LAST JOB OF THE BASE IS NOT ALWAYS THE ONE OF THE BLOCK (Features, 29 Dec 2026): the read of the NAT routes made when a screen opens is a real `base/update`, so it becomes the last job and hid the failure of the flight's country (the block went back to « pas encore construite » without the cause). The block finds the last job that CONCERNS it: the last job of the launcher when it is an update of one of its countries, else the failure this page kept for them (a job of the flight's need or of `add` that failed, in the real shape of the launcher: `state: 'done'` and `result.ok: false` is a FAILURE)
+  const realFail = { state: 'done', ok: true, result: { ok: false, fetched: { ok: false, failed: [{ zone: 'fr', source: 'sia', error: 'offline' }] } } };
+  const natLast = () => { view = job({ id: 'jnat', state: 'done', result: { ok: true }, args: { zones: ['nat'] } }); };
+  ownJob = realFail; out.takeFail = await db.reference.take(['LFXC']); await tick(150); ownJob = null; natLast();
+  x = await draw('LFXC'); await tick(80);
+  out.natAfterFail = { failed: count(x.box.innerHTML, /data-state="failed"/g), cause: /pas de réseau/.test(text(x.box.innerHTML)), update: count(x.box.innerHTML, /data-update/g) };
+  // the same page, the country is built later (a job of the block's country that ENDS WELL): the failure kept is forgotten
+  ownJob = { state: 'done', ok: true, result: { ok: true } }; await db.reference.add('LFXC'); await tick(150); ownJob = null; natLast();
+  x = await draw('LFXC'); await tick(80); out.natAfterOk = { failed: count(x.box.innerHTML, /data-state="failed"/g) };
+  // a job of the flight's need by SLICES that failed: the cause alone, no button (the button does not replay slices)
+  ownJob = realFail; await db.reference.take([{ zone: 'be', layer: 'airways' }, { zone: 'be', layer: 'spaces' }]); await tick(150); ownJob = null; natLast();
+  x = await draw('EBXA'); await tick(80);
+  out.natAfterSlices = { failed: count(x.box.innerHTML, /data-state="failed"/g), cause: /pas de réseau/.test(text(x.box.innerHTML)), update: count(x.box.innerHTML, /data-update/g) };
+  // a station without a usual aerodrome: the same (the cause of the last failure of any country the page asked)
+  x = await draw(''); await tick(80);
+  out.natHomeless = { failed: count(x.box.innerHTML, /data-state="failed"/g), cause: /pas de réseau/.test(text(x.box.innerHTML)), update: count(x.box.innerHTML, /data-update/g) };
   console.log(JSON.stringify(out)); process.exit(0);
 })().catch(e => { console.log('ERR ' + (e && e.stack || e)); process.exit(1); });
 """
@@ -41239,13 +41259,18 @@ const fails = { state: 'error', result: { ok: false, fetched: { ok: false, faile
     c.eq((o['homeBefore']['update'], o['homeRunning'], o['homeFailed']['same'], o['homeFailed']['failed']), (1, 'Base aéronautique en construction… Arrêter', True, 0), 'with a usual aerodrome: the same (the drawing before has its button, it comes back whole after the failure)', what='home back')
     c.eq(o['homeFailed']['update'], o['homeBefore']['update'], 'the button after the failure is the one of before (« Construire… », never « Réessayer »)', what='no retry')
     w = o['own']
+    c.eq(o['natAfterFail'], {'failed': 1, 'cause': True, 'update': 1}, 'the last job of the launcher is the read of the NAT routes (not of the block): the failure of the flight\'s country (whole country) is still said, with its cause and « Réessayer »', what='NAT hides nothing')
+    c.eq(o['natAfterOk'], {'failed': 0}, 'the country was built afterwards (a job that ended well): the failure kept is forgotten, nothing of a failure', what='forgotten')
+    c.eq(o['natAfterSlices'], {'failed': 1, 'cause': True, 'update': 0}, 'the failed job was a flight\'s need by slices: the cause alone, no button', what='slices')
+    c.eq(o['natHomeless'], {'failed': 1, 'cause': True, 'update': 0}, 'a station without a usual aerodrome: the cause of the last failure the page kept, no button (it has none)', what='homeless')
     c.eq(o['touch'], {'retryBefore': 1, 'started': 1, 'building': 1, 'text': 'Base aéronautique en construction… Arrêter', 'update': 0, 'stop': 1}, 'the block shows « Réessayer » (cause + button); a touch of it starts ONE job and the block passes to « en construction… » with « Arrêter » (the note of the frame, shown with it, closes by its own end of failure: not played here)', what='touch the block retry')
     c.eq(o['viaNote'], {'building': 1, 'text': 'Base aéronautique en construction… Arrêter', 'update': 0, 'stop': 1}, 'a job started elsewhere (the note\'s « Réessayer ») while the block shows its cause and its button: the block follows it on the event, button gone', what='retry via the note')
     cause = 'pas de réseau'
-    for k in ('openWhole', 'openSlices', 'openOther', 'openHomeless'):
+    for k in ('openWhole', 'openSlices', 'openHomeless'):
         c.eq((o[k]['failed'], cause in o[k]['text']), (1, True), f'{k}: a page opened after a failed job always draws the CAUSE (the only durable place that says it)', what=f'{k} cause')
     c.eq(o['openWhole']['update'], 1, 'the failed job is the whole country of the block: « Réessayer » replays exactly it, it is drawn (K2438)', what='open whole')
-    c.eq((o['openSlices']['update'], o['openOther']['update'], o['openHomeless']['update']), (0, 0, 0), 'the failed job was a flight\'s need (slices), or another country, or the block has no button: the button would NOT replay that job: the cause alone, no « Réessayer »', what='open without retry')
+    c.eq((o['openSlices']['update'], o['openHomeless']['update']), (0, 0), 'the failed job was a flight\'s need (slices), or the block has no button: the button would NOT replay that job: the cause alone, no « Réessayer »', what='open without retry')
+    c.eq(o['openOther']['failed'], 0, 'the last job of the launcher failed but is of ANOTHER country than the block\'s: it says nothing of this block (no failure drawn)', what='another country')
     c.eq((o['rereadWhole'], o['rereadSlices']), ({'retry': True, 'cause': True}, {'retry': False, 'cause': True}), 'the block read again by another screen (Fuel, the Map) says the same: the cause always, « Réessayer » only after a job it replays', what='read again')
     c.ok(w['started'] == 1 and w['failed'] == 1 and w['update'] == 1 and 'Réessayer' in w['text'], w, 'a job the block STARTS itself that fails keeps its behaviour: the cause and « Réessayer »', what='own job')
 

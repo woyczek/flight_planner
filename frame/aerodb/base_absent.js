@@ -591,7 +591,20 @@
       if (end?.cancelled || end?.state === 'cancelled')
         return view(); // arrêté par le pilote : rien n'est dit, le bloc retombe sur l'état d'avant
       // un travail que le bloc n'a PAS lancé (le besoin d'un vol, le terrain habituel) qui échoue : le bloc revient au dessin d'avant, sans « Réessayer » : la note du cadre dit l'échec et porte le seul (l'ergonome, 29 déc. 2026, Q3)
-      if (end?.state !== 'done' || end.result?.ok === false) return adopted ? (view || idle)() : failed(end);
+      if (end?.state !== 'done' || end.result?.ok === false) {
+        if (!adopted)
+          for (const z of Array.isArray(a.ids) ? a.ids.slice(0, 60) : []) keep(z, {
+            verb: 'update',
+            state: 'error',
+            result: end?.result,
+            reason: end?.reason,
+            args: {
+              zones: a.ids
+            }
+          });
+        return adopted ? (view || idle)() : failed(end);
+      }
+      for (const z of Array.isArray(a.ids) ? a.ids.slice(0, 60) : []) keep(z, null);
       lastFail = null;
       routes = ((x, int) => int(x?.read) && int(x?.unjoined) ? {
         read: x.read,
@@ -639,13 +652,22 @@
     const adopt = async () => {
       if (following || ctl || !alive()) return;
       let j = await current();
-      if (!j || !alive() || following || ctl) return;
+      if (!alive() || following || ctl) return;
       // le DERNIER travail de la base a échoué (la page s'est ouverte après sa fin) : la même phrase, avec sa cause, que si le bloc l'avait lancé ; la mise à jour d'après (« Réessayer ») la remplace
       // « Réessayer » seulement s'il rejoue ce travail même : le pays entier du bouton (aucune tranche : le besoin d'un vol ne se rejoue pas par ce bouton, il ne sait relancer que le pays entier) et le même pays
       const replays = x => !!a.canUpdate && !(Array.isArray(x.args?.slices) && x.args.slices.length) && Array.isArray(x.args
         ?.zones) && Array.isArray(a.ids) && x.args.zones.length === a.ids.length && x.args.zones.every(z => a.ids.includes(z));
-      if (j.state !== 'running') return j.verb === 'update' && (j.state === 'error' || j.state === 'done' && j.result?.ok ===
-        false) ? failed(j, replays(j)) : undefined;
+      // le dernier travail du lanceur n'est pas toujours celui de CE bloc : une mise à jour qui ne porte aucun de ses pays (la lecture des routes NAT) n'en dit rien ; le dernier échec que la page a gardé pour ses pays le dit alors
+      const concerns = x => x?.verb === 'update' && Array.isArray(x.args?.zones) && x.args.zones.some(z => z !== 'nat' && (!a.ids
+          ?.length || a.ids.includes(z))),
+        kept = () => [...KEPT.entries()].filter(([z]) => !a.ids?.length || a.ids.includes(z)).map(([, v]) => v).sort((p, q) => q
+          .at - p.at)[0]?.job;
+      if (j?.state !== 'running') {
+        const last = j && concerns(j) ? j : kept();
+        return last && last.verb === 'update' && (last.state === 'error' || last.state === 'done' && last.result?.ok === false) ?
+          failed(last, replays(last)) : undefined;
+      }
+      if (!j) return;
       following = true;
       let end = null;
       try {
@@ -861,6 +883,17 @@
    *  jour ma base » (base/update, `fetch: true`), pour ce pays SEUL, `ead: false` (jamais l'EAD sans compte). → { state: 'started' | 'already' | 'busy' | 'auto-running' | 'auto-nothing' | 'auto-gave-up' | 'auto-invalid' | 'auto-limit' | 'launcher' | 'error' } : 'started' : le travail est
    *  parti (son avancement : la pastille des travaux, le bloc complet), rien n'est attendu jusqu'à sa fin ; 'already' : la zone est publiée, aucune demande ; 'busy' : un travail tourne, aucune demande ; 'auto-running' (un travail d'office tourne déjà), 'auto-nothing' (tout est déjà pris pour ce cycle), 'auto-gave-up' (l'office a échoué deux fois ou a été interrompu deux fois : abandon), 'auto-invalid' (demande non admise ou catalogue illisible), 'auto-limit' (le plafond de requêtes) : les cinq mots, UNE cause chacun, que le lanceur refuse d'office, passés TELS QUELS (jamais « busy » : la page dirait qu'un autre travail est en cours d'une demande automatique arrêtée) ; 'launcher' :
    *  rien à lancer sur cet appareil. Ajoute le pays à la couverture du poste (cache/data/coverage.json, le format de Données : { zones, updated_at }) AVANT de lancer. */
+  /** Le dernier échec de CHAQUE pays que cette page a demandé (le dernier travail du lanceur n'est pas toujours celui du bloc : la lecture des routes NAT à l'ouverture d'un écran est un vrai `base/update` qui le devient, 29 déc. 2026) :
+   *  pays → { at, job } (un travail à la forme du lanceur : verbe, état, résultat, arguments), oublié à la réussite suivante de ce pays. Au plus 80 pays (le catalogue en compte moins) ; la page vivante seulement. */
+  const KEPT = new Map();
+  const keep = (zone, job) => {
+    if (job) KEPT.set(zone, {
+      at: Date.now(),
+      job
+    });
+    else KEPT.delete(zone);
+    while (KEPT.size > 80) KEPT.delete(KEPT.keys().next().value);
+  };
   const REREAD_MS =
     4000; // la relecture de l'arbre n'est attendue que ce temps : un réseau qui décroche ne retient ni la fin du travail (la file de `take`, le `add` du même pays qui le rejoint) ni `refresh()` (Sécurisation, 29 déc. 2026)
   /** LA base relit MAINTENANT (l'ergonome, 29 déc. 2026 : le travail fini, la base du pays répond sans attendre la synchronisation de fond, dix minutes plus tard ; le vol demande ses données, la route se calcule, sans terrain habituel) : appelée UNE fois par travail
@@ -920,8 +953,20 @@
         })).then(e => {
           code = faultOf(e);
           res(stateOf(e));
-          const ok = stateOf(e) === 'started' && e?.cancelled !==
-            true; // un travail ANNULÉ n'est pas une réussite (Sécurisation, R1 : sinon la copie serait « tenue » une minute)
+          // un travail ANNULÉ n'est pas une réussite (Sécurisation, R1 : sinon la copie serait « tenue » une minute) ; ni un travail fini (`state: 'done'`, donc `ok: true` en haut) dont le RÉSULTAT dit `ok: false` (un site a échoué : la forme réelle du lanceur)
+          const ok = stateOf(e) === 'started' && e?.cancelled !== true && e?.result?.ok !== false;
+          if (stateOf(e) !== 'busy' && !e?.cancelled) keep(zone, ok ? null : {
+            verb: 'update',
+            state: 'error',
+            result: e?.result,
+            reason: e?.reason,
+            args: {
+              zones: [zone],
+              ...(Array.isArray(slices) && slices.length ? {
+                slices
+              } : {})
+            }
+          });
           (ok ? reread(api, reader) : Promise.resolve()).then(() => over({
             ok
           }));
