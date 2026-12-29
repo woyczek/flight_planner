@@ -1092,7 +1092,11 @@ Autonomie line: `autonomy.js` compares quantities and gives no duration »; the 
 - **Attention point (amber).** A flight level under that MORA: « Niveau du vol sous la MORA de la route : FL055, MORA 8 350 ft. »
   (« MORA ≥ … » when read in part), source « Carte : cases MORA ». « Sous la MORA », never « sous le relief »: under the MORA one is under
   the margin, not under the ground. Said, never refused — the rule of « Minimum : FL… » under the Level field. Cases F509, F510, F511.
-- **Not done.** Minimum altitudes PER LEG in the navigation plan, MEA / MSA, the cold correction (W32): still open in R1.
+- **Per leg, in the navigation plan of the brief** (case F512): a last column « MORA ft », the highest cell of each leg, read with the
+  same `routeMoraFt` pair of points by pair (`d.terrain.legs`, `navMora` of `brief.js`). A row finds its point by its name in the order
+  of the path; a TOC or a TOD takes the value of the WHOLE leg it cuts (prudent: the cut part may not cross the highest cell); a leg read
+  in part: « ≥ 8 350 »; nothing read: « — ». The copied text carries the column. The Map's own navigation plan is not changed.
+- **Not done.** MEA / MSA, the cold correction (W32), the level of each row checked against its own leg: still open in R1.
 
 ## 10. Aerodrome weather (`modules/fuel/weather.js`)
 

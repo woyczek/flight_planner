@@ -77,11 +77,18 @@ export function createBriefCtl(api) {
       terrain.key = k;
       terrain.v = null;
       const db = S()?.ctx?.aerodb;
-      if (pts.length >= 2 && db?.mora) routeMoraFt(pts, (lat, lon) => db.mora(lat, lon)).then(v => {
-        if (terrain.key !== k) return;
-        terrain.v = v;
-        if (S()?.brief) draw();
-      }, e => console.warn('fuel: the terrain of the route could not be read', e));
+      // la route entière, puis chaque tronçon (la colonne « MORA » du plan de navigation) : la même lecture, les cases déjà en mémoire
+      const mora = (lat, lon) => db.mora(lat, lon);
+      if (pts.length >= 2 && db?.mora) Promise.all([routeMoraFt(pts, mora), ...pts.slice(1).map((b, i) => routeMoraFt([pts[i], b], mora))])
+        .then(([v, ...legs]) => {
+          if (terrain.key !== k) return;
+          terrain.v = {
+            ...v,
+            ids: pts.map(p => String(p.id || '')),
+            legs
+          };
+          if (S()?.brief) draw();
+        }, e => console.warn('fuel: the terrain of the route could not be read', e));
     }
     return terrain.v;
   }

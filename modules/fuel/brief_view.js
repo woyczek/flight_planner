@@ -172,7 +172,10 @@ export const TX = {
     ['NM', 'NM', 'NM', 'NM'],
     ['Heure', 'Time', 'Zeit', 'Hora'],
     ['Carb.', 'Fuel', 'Kraftst.', 'Comb.'],
-    ['À bord', 'On board', 'An Bord', 'A bordo']
+    ['À bord', 'On board', 'An Bord', 'A bordo'],
+    ['MORA ft', 'MORA ft', 'MORA ft',
+      'MORA ft'
+    ] // l'altitude minimale du tronçon (R1) : la plus haute case traversée, « ≥ » lue en partie
   ],
   // cartes et aides
   charts: ['Cartes et aides', 'Charts and aids', 'Karten und Hilfen', 'Cartas y ayudas'],

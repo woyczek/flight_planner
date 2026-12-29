@@ -702,18 +702,42 @@ export function hoursOf(d, h) {
 }
 
 /** Le plan de navigation : les lignes de nav_plan.js (point, route magnétique, NM, heure, carburant, à bord) ; absent sans lignes. */
+/** La MORA de chaque ligne du plan (d.terrain.legs : un tronçon par paire de points du chemin, d.terrain.ids leurs noms) : une ligne « point »
+ *  prend le plus haut des tronçons depuis le point précédent du plan jusqu'au sien, retrouvé par son nom dans l'ordre du chemin ; un TOC ou
+ *  un TOD prend celle du tronçon qui le contient (la ligne « point » suivante). Un tronçon lu en partie : « ≥ » ; rien de lu : null (« — »), jamais une valeur supposée. Un nom
+ *  qu'on ne retrouve pas est entre le dernier point retrouvé et le suivant : il prend le plus haut des tronçons entre eux (la valeur prudente). */
+export function navMora(rows, T, h) {
+  const out = rows.map(() => null);
+  if (!T || !Array.isArray(T.legs) || !Array.isArray(T.ids)) return out;
+  let at = 0,
+    from = 0;
+  rows.forEach((r, i) => {
+    if (r.kind && r.kind !== 'point') return;
+    const j = T.ids.indexOf(String(r.to || ''), at + 1);
+    if (j < 0) return;
+    const legs = T.legs.slice(at, j),
+      ft = Math.max(0, ...legs.map(l => +l?.ft || 0)),
+      txt = ft > 0 ? `${legs.some(l => !l || l.unknown > 0) ? '≥ ' : ''}${ftNum(ft, h)}` : null;
+    for (let k = from; k <= i; k++) out[k] = txt;
+    at = j;
+    from = i + 1;
+  });
+  return out;
+}
+
 function navOf(d, h) {
   const rows = d.nav?.rows;
   if (!Array.isArray(rows) || !rows.length || !d.clock) return null;
   const u = d.unit,
-    t0 = d.clock.takeoff;
+    t0 = d.clock.takeoff,
+    mora = navMora(rows, d.terrain, h);
   return {
-    rows: rows.map(r => ({
+    rows: rows.map((r, i) => ({
       to: r.to,
       cells: [isNum(r.magDeg) ? `${String(Math.round(r.magDeg) % 360).padStart(3, '0')}°` : '—', isNum(r.legNm) ? h.distNum(r.legNm) : '—',
         isNum(r.cum) ? h.hhmmZ(t0 + r.cum * 60).replace('Z', '') : '—', isNum(r.fuel) ? h.fuelNum(r.fuel, u) : '—', isNum(r
           .remaining) ? h.fuelNum(r.remaining,
-          u) : '—'
+          u) : '—', mora[i] ?? '—'
       ]
     }))
   };

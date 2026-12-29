@@ -22298,6 +22298,42 @@ def f511(c):
     c.check_errors()
 
 
+@case('F512', 'Flight brief, navigation plan: a last column « MORA ft » — the highest cell of each leg; a TOC or a TOD takes the value of the leg it cuts; a leg read in part says « ≥ », a leg not read « — »', 'F',
+      tags=('fuel', 'brief'), designs=('standard',), screens=True,
+      rule='modules/fuel SPEC 9.13 (gap R1, per leg; `navMora` of brief.js, pure, then the page): the legs are read with `routeMoraFt` pair of points by pair; a row of the plan finds its '
+      'point by its name in the order of the path. Hand figures: path A B C D, legs 2 500 / 8 350 (one cell unknown) / nothing read; rows TOC, B, C, TOD, D → 2 500, 2 500, ≥ 8 350, —, —; '
+      'a plan row that skips a point (A → C) takes the highest of both legs, « ≥ 8 350 ». A name the path does not have takes the highest of the legs around it; nothing read: « — », never a supposed value. Red before: no column')
+def f512(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { const BR = await import('/modules/fuel/brief.js?v=0'); if (!BR.navMora) return { missing: true };
+      const h = { lang: 'fr' }, n = a => a.map(x => x == null ? null : x.replace(/[\\u00a0\\u202f]/g, ' ')),
+        T = { ids: ['A', 'B', 'C', 'D'], legs: [{ ft: 2500, cells: 1, unknown: 0 }, { ft: 8350, cells: 2, unknown: 1 }, { ft: 0, cells: 1, unknown: 1 }] },
+        R = (...a) => a.map(([to, kind]) => ({ to, kind }));
+      return { plan: n(BR.navMora(R(['TOC', 'toc'], ['B', 'point'], ['C', 'point'], ['TOD', 'tod'], ['D', 'point']), T, h)), skip: n(BR.navMora(R(['C', 'point'], ['D', 'point']), T, h)),
+        lost: n(BR.navMora(R(['B', 'point'], ['ZZ', 'point'], ['D', 'point']), T, h)), none: [BR.navMora(R(['B', 'point']), null, h), BR.navMora(R(['B', 'point']), { ft: 5 }, h)] } }""")
+    c.ok(not got.get('missing'), got, 'navMora is exported by brief.js', what='the function')
+    c.eq(got['plan'], ['2 500', '2 500', '≥ 8 350', None, None], 'each row its leg; the TOC the leg it cuts; read in part « ≥ »; nothing read: nothing', what='plan')
+    c.eq(got['skip'], ['≥ 8 350', None], 'a row that skips a point of the path takes the highest of the legs it covers', what='skipped point')
+    c.eq(got['lost'], ['2 500', '≥ 8 350', '≥ 8 350'], 'a name the path does not have lies between the last point found and the next one: it takes the highest of the legs between them (the prudent value)', what='unknown name')
+    c.eq(got['none'], [[None], [None]], 'no reading, or a reading without legs: no value', what='not read')
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    _br_open(c, mora=[{'lat': 47, 'lon': -2, 'moraFt': 2500}, {'lat': 45, 'lon': 1, 'moraFt': 8350}])
+    c.tap(_BR_BTN)
+    c.until(f"!!document.querySelector('{_BR_PANEL} [data-brnav]')", timeout=8000, what='the navigation plan of the brief')
+    c.tap(f'{_BR_PANEL} [data-brnav] summary')
+    tab = f"""() => {{ const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), t = document.querySelector('{_BR_PANEL} [data-brnav] table'), rs = [...t.querySelectorAll('tr')].map(r => [...r.children].map(x => n(x.textContent)));
+      return {{ head: rs[0], last: rs.slice(1).map(r => [r[0], r.at(-1)]), page: document.querySelector('{_BR_PANEL}').scrollWidth - document.querySelector('{_BR_PANEL}').clientWidth }} }}"""
+    c.until(f"({tab})().last.some(r => /\\d/.test(r[1]))", timeout=10000, what='the MORA of the legs')
+    t = c.js(tab)
+    c.eq([t['head'][0], t['head'][-1], len(t['head'])], ['Point', 'MORA ft', 7], 'the column is the LAST one, after the fuel on board', what='header')
+    c.ok(all(re.fullmatch(r'(≥ )?[\d ]+|—', r[1]) for r in t['last']) and t['last'][0][1] == '≥ 2 500' and any(r[1] == '≥ 8 350' for r in t['last']), t['last'],
+         'every row has its MORA or « — »; the first leg leaves the cell of 2 500 ft into cells the base does not have (« ≥ »), a later leg crosses the cell of 8 350 ft', what='rows')
+    c.ok(t['page'] <= 1, t, 'the panel does not scroll sideways: the table scrolls in its own frame', what='no sideways scroll')
+    c.js(f"document.querySelector('{_BR_PANEL} [data-brnav]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'F512_{c.design}_{c.width}_{c.lang}_nav_mora.png')
+    c.check_errors()
+
+
 @case('F484', 'Flight brief, a phone: the navigation plan is folded under « Voir les n lignes » (n = the rows of the flight\'s plan), opens by a tap, and nothing scrolls sideways at 375 px', 'F',
       tags=('fuel',), designs=('standard',), screens=True, langs4=False,
       rule='The mock-up: the long parts are folded on a phone (a <details>, « Voir les n lignes »), open in print; the page never scrolls sideways at 375 px (the table scrolls inside its own box). '
