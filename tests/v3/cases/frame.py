@@ -7929,17 +7929,16 @@ def a129(c):
     c.eq([[norm(n[0]), norm(n[1] or '')] for n in notes if norm(n[0]) == norm(words)], [[norm(words), norm(SITE_WORDS['open'][c.lang])]], 'one note, the sentence of the frame in the language of the page (never the text of the launcher), with the button that opens the screen, said once for two refusals', what='unconfirmed note')
     got = c.js('() => window.__ctx.needSiteConfirm()')
     c.eq({'text': norm(got['text']), 'here': got['here']}, {'text': norm(full), 'here': True}, 'ctx.needSiteConfirm() gives the same sentence with its path, here = true on this workstation', what='site confirm')
-    # the labels the sentence quotes are the ones of the screens: the menu entry (this file), the screen and the button (the module of the website, when it is in the train)
+    # the labels the sentence quotes are the ones of the screens: the menu entry (this file), the screen and the button (the module of the website)
     menu = {'fr': 'Site', 'en': 'Website', 'de': 'Website', 'es': 'Sitio'}[c.lang]
     app_js = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
     c.ok(re.search(r"id: 'website',\s*label: \[[^\]]*'%s'" % re.escape(menu), app_js) is not None, menu, 'the menu entry « %s » exists in the frame' % menu)
-    site = ROOT / 'modules' / 'website' / 'module.js'
-    if site.exists() and 'company-site' in site.read_text(encoding='utf-8'):  # the screen of the confirmation (verb company-site): checked once the module of the website carries it
-        src = site.read_text(encoding='utf-8')
-        confirm = {'fr': 'Enregistrer et confirmer le site', 'en': 'Save and confirm the website', 'de': 'Speichern und Website bestätigen', 'es': 'Guardar y confirmar el sitio'}[c.lang]
-        c.ok(confirm in src, confirm, 'the button the sentence quotes (while the site is not confirmed) is the one of the module of the website')
-        title = {'fr': 'Site de la compagnie', 'en': 'Airline website', 'de': 'Website der Fluggesellschaft', 'es': 'Sitio de la aerolínea'}[c.lang]
-        c.ok(title in src, title, 'and the title of the screen it names is the one of the module of the website')
+    src = (ROOT / 'modules' / 'website' / 'module.js').read_text(encoding='utf-8')   # the screen of the confirmation (verb company-site), always checked
+    c.ok('company-site' in src, 'company-site', 'the module of the website writes the site by the verb company-site')
+    confirm = {'fr': 'Enregistrer et confirmer le site', 'en': 'Save and confirm the website', 'de': 'Speichern und Website bestätigen', 'es': 'Guardar y confirmar el sitio'}[c.lang]
+    c.ok(confirm in src, confirm, 'the button the sentence quotes (while the site is not confirmed) is the one of the module of the website')
+    title = {'fr': 'Site de la compagnie', 'en': 'Airline website', 'de': 'Website der Fluggesellschaft', 'es': 'Sitio de la aerolínea'}[c.lang]
+    c.ok(title in src, title, 'and the title of the screen it names is the one of the module of the website')
     c.check_errors()
 
 
