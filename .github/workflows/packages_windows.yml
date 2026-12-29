@@ -160,6 +160,9 @@ jobs:
           & desktop\installed\windows_trial.ps1 -Step install -Package $package -Files (Resolve-Path out\sog-suite-windows-files.json) -Scratch "$env:RUNNER_TEMP\trial"
           exit $LASTEXITCODE
       - name: The suite started once, every network adapter of the machine switched off first
+        # played after a fault of the installation step too: the script starts nothing unless the installed files are
+        # the ones of the build, and the fault keeps the job red
+        if: ${{ !cancelled() }}
         run: |
           $package = (Get-Item out\*.msi).FullName
           & desktop\installed\windows_trial.ps1 -Step start -Package $package -Files (Resolve-Path out\sog-suite-windows-files.json) -Scratch "$env:RUNNER_TEMP\trial"
