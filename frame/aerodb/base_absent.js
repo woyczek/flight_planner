@@ -1252,13 +1252,19 @@
           date: radLine.date
         } : null,
         radKey = radFacts ? 'rad|' + JSON.stringify(radFacts) : '',
+        // sans lanceur de ce poste (aucun, appairé : `lan`), rien n'est demandé et AUCUNE attente n'est promise : `skipped` le dit
+        radUsable = !!launcher?.info?.() && !launcher.info().lan && typeof launcher.job === 'function',
         // un travail à la fois : les routes NAT d'abord, puis la prise du RAD (le lanceur ne fait qu'une opération à la fois)
         tail = (n, r) => Promise.resolve(n ? api.natEnsure({
           why: 'flight-plan'
         }) : null).catch(() => null).then(() => r ? api.radEnsure(r) : null).catch(() => null),
         askNat = () => {
           if (wantNat) out.nat = 'asked';
-          if (radFacts && !(auto && mem.asked.has(radKey))) {
+          if (radFacts && !radUsable) out.skipped.push({
+            layer: 'fra-rad',
+            why: 'launcher'
+          });
+          else if (radFacts && !(auto && mem.asked.has(radKey))) {
             mem.asked.add(radKey);
             out.rad = {
               asked: true,

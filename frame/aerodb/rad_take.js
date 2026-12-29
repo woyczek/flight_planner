@@ -124,7 +124,6 @@
             };
             return cleaned(r.result);
           })();
-          say();
           if (res.state === 'queued' || res.state === 'running') follow(launcher, say);
           return res;
         })();
@@ -139,6 +138,9 @@
           state: 'failed',
           reason: 'child'
         };
+      } finally {
+        // la fin est TOUJOURS dite (prise, refusée, éteinte, en échec, sans lanceur, sans réponse) : l'écran qui attend n'est jamais sans signal
+        say();
       }
     },
     /** L'état de la prise, lu au lanceur (verbe `route/rad-state`, lecture seule, aucun réseau) : même forme que `ensure`. Sans lanceur de ce poste : `not-needed`. Jamais d'exception. */

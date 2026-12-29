@@ -40065,7 +40065,7 @@ const mk = (files0, o = {}) => {
     current: async () => o.cur || null,
     job: (route, body, opt = {}) => {
       if (body.verb === 'rad-state') return Promise.resolve({ state: 'done', result: { state: (o.radStates || ['held']).shift() || 'held' } }); // the state the launcher says, in turn
-      if (body.verb === 'rad-take') { rads.push({ set: body.set, verb: body.verb, auto: body.auto, why: body.why, args: body.args }); return Promise.resolve(o.radBusy ? { status: 409, reason: 'busy' } : { state: 'done', result: { state: 'read' } }); }
+      if (body.verb === 'rad-take') { rads.push({ set: body.set, verb: body.verb, auto: body.auto, why: body.why, args: body.args }); if (o.radMode === 'throw') return Promise.reject(new Error('boom')); if (o.radMode === 'null') return Promise.resolve(null); return Promise.resolve(o.radBusy ? { status: 409, reason: 'busy' } : o.radMode === 'refused' ? { status: 403 } : o.radMode === 'off' ? { state: 'done', result: { state: 'off' } } : o.radMode === 'failed' ? { state: 'done', result: { state: 'failed', reason: 'network' } } : { state: 'done', result: { state: 'read' } }); }
       if (body.verb !== 'update') return Promise.resolve({ state: 'done', result: { hosts: [] } });
       if (o.autoRefuse && body.auto === true) return new Promise(res => setTimeout(() => res({ status: 409, reason: 'auto-limit' }), o.autoRefuse)); // the launcher refuses the AUTOMATIC request after a while (its guard); a gesture is never refused by it
       if ('failNow' in o) return o.failNow instanceof Error ? Promise.reject(o.failNow) : Promise.resolve(o.failNow); // the launcher answers at once with a failure (no progress)
@@ -40223,6 +40223,12 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
   m = mk({}, { radBusy: true, radStates: ['queued', 'running', 'read'] }); { let rs = 0; m.db.on('rad', () => { rs++; }); await need(m, [rl]); await tick(10); const early = rs; await tick(300); const done = rs; await tick(200); out.radFollow = [early, done, rs]; }
   m = mk({}, { radBusy: true, radStates: ['running', 'running', 'running', 'running', 'running', 'running', 'running', 'running'] }); { let rs = 0; m.db.on('rad', () => { rs++; }); await need(m, [rl]); await tick(500); const bound = rs; await tick(200); out.radBound = [bound, rs]; }
   m = mk({}, { radBusy: true, radStates: ['queued', 'running', 'read'] }); { let rs = 0; m.db.on('rad', () => { rs++; }); await need(m, [rl]); await need(m, [{ ...rl, fl: 110 }]); await tick(500); out.radOneFollow = [rs, m.rads.length]; }
+  // 22. THE WAIT ALWAYS ENDS (the relay, 29 Dec 2026): a take that is refused, off, failed, without an answer, or a launcher that is not there: `take` never promises a wait it cannot keep, and the signal `rad` goes in every case (the request's start and its end; the end alone without a launcher)
+  out.radEnds = [];
+  for (const mode of ['refused', 'off', 'failed', 'null', 'throw']) { m = mk({}, { radMode: mode }); let rs = 0; m.db.on('rad', () => { rs++; }); const r = await need(m, [{ ...rl, wait: true }]); await tick(80); out.radEnds.push([mode, r.rad, m.rads.length, rs, ctx.AeroDBRadTake.STATES.includes((await m.db.radState()).state)]); }
+  m = mk({}, { none: true }); { let rs = 0; m.db.on('rad', () => { rs++; }); const r = await need(m, [{ ...rl, wait: true }]); const d = await m.db.radEnsure({ dep: 'LFXC', arr: 'LFXD', fl: 100, rules: 'I', date: '2026-12-30' }); await tick(60); out.radNoLauncher = [r.rad === undefined ? null : r.rad, r.skipped, r.left, m.rads.length, d.state, rs]; }
+  // a failure for one day does not hold the flight of the next cycle: the facts carry the day (the memory of the session is by facts)
+  m = mk({}, { radMode: 'failed' }); { await need(m, [rl]); await tick(40); await need(m, [{ ...rl, date: '2027-01-30' }]); await tick(40); await need(m, [{ ...rl, date: '2027-01-30' }]); await tick(40); out.radDays = m.rads.map(x => x.args.date); }
   console.log(JSON.stringify(out)); process.exit(0);
 })().catch(e => { console.log('ERR ' + (e && e.stack || e)); process.exit(1); });
 """
@@ -40284,6 +40290,9 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     c.eq(o.get('jnGesture'), [1, 'started', 1], 'a GESTURE (`add`) that joins an automatic request which the launcher then REFUSES (`auto-limit`) is not refused with it: it starts for itself (the automatic one is told skipped, the gesture starts one real call)', what='gesture not refused')
     c.eq(o.get('radEvent'), [2, 2, 0], 'a take that ended well says `rad` twice (the request started, the request ended), no `change`; a listener that fails stops nobody', what='rad event')
     c.eq(o.get('radFollow'), [2, 5, 5], 'a take the launcher QUEUES: said at the start and at the end of the call (2), then the follow reads `radState()` and says every CHANGE (queued, running, read), once the state is final it stops', what='rad follow')
+    c.eq(o.get('radEnds'), [[m, {'asked': True, 'wait': True}, 1, 2, True] for m in ('refused', 'off', 'failed', 'null', 'throw')], 'refused, off, failed, no answer, a call that throws: ONE request, the signal `rad` goes twice (start, end) and `radState()` answers a closed state: the screen that waits is always freed', what='wait ends')
+    c.eq(o.get('radNoLauncher'), [None, [{'layer': 'fra-rad', 'why': 'launcher'}], [], 0, 'not-needed', 1], 'no launcher of this computer: `take` asks nothing and promises NO wait (`skipped: launcher`, nothing in `left`); `radEnsure` answers `not-needed` and says the end once', what='no launcher')
+    c.eq(o.get('radDays'), ['2026-12-30', '2027-01-30'], 'a take that failed for one day is not asked again for the same facts, but the flight of the next cycle (another day) is asked: the facts carry the day', what='days')
     c.eq(o.get('radOneFollow'), [7, 2], 'two takes queued at once: ONE follow only (two requests = four sayings, the follow three changes)', what='rad one follow')
     c.eq(o.get('radBound'), [3, 3], 'a state that never becomes final: the follow is BOUNDED (`W.polls` reads), it says the start, the end, the first reading, then the changes only (none)', what='rad bound')
     c.eq(o.get('radLow'), [{'asked': True, 'wait': False}, [], [{'set': 'route', 'verb': 'rad-take', 'auto': True, 'why': 'flight-plan', 'args': {'dep': 'LFXC', 'arr': 'LFXD', 'fl': 100, 'rules': 'I', 'date': '2026-12-30'}}], None, [{'layer': 'fra-rad', 'why': 'tried'}], 1], 'a `fra-rad` line with its five facts: handed to `radEnsure` (NOT left), ONE automatic `route/rad-take` with the five facts and its cause `flight-plan`, `take` says `wait` and does not wait; asked again with the same facts: not sent again (`tried`)', what='rad low')
@@ -40565,6 +40574,8 @@ const skip = n => n.skipped.map(x => [x.zone || '', x.layer, x.why].filter(Boole
   R.radNoFacts = [await radOf({ ...rf, fl: undefined }), await radOf({ ...rf, date: undefined }), await radOf({ ...rf, fl: 'x' }), await radOf({ ...rf, fl: 12.5 })];
   R.radNone = [await radOf({ ...rf, rules: 'VFR' }), await radOf({ ...rf, rules: undefined }), await radOf({ ...rf, band: null }), await radOf(rf, { radHeld: true }), await radOf(rf, { can: false }), await radOf({ ...rf, example: true })];
   R.radOnce = (await radOf(rf)).length;
+  // the usual aerodrome alone (`need({ home })`, Frame gives `date` and `fl` with it): no route, no rule, no band: nothing for the RAD
+  R.radHome = [await radOf({ home: 'LFXC', date: '2026-12-30', fl: 100 }), await radOf({ home: 'LFXC', rules: 'IFR', band: 'low', date: '2026-12-30', fl: 100 })];
   R.radHeld = [await cx(['a.json']), await cx([]), await cx(undefined)];
   console.log(JSON.stringify(R));
 })();
@@ -40583,6 +40594,8 @@ const skip = n => n.skipped.map(x => [x.zone || '', x.layer, x.why].filter(Boole
     c.eq(out['radNoFacts'], [[{'layer': 'fra-rad', 'wait': False}]] * 4, 'a level or a date that the flight does not give (or a level that is not a whole number): the line stays, WITHOUT the facts: `take` does not launch what it cannot say', what='rad no facts')
     c.eq(out['radNone'], [[]] * 6, 'VFR, no rule said, no band, held (`radHeld`), no launcher, the example flight: no fra-rad', what='rad none')
     c.eq(out['radOnce'], 1, 'one line only', what='rad once')
+    c.eq(out['radHome'][0], [], 'the usual aerodrome alone, with a date and a level: no line for the RAD (no route, no rule, no band)', what='rad home')
+    c.eq(out['radHome'][1], [{'layer': 'fra-rad', 'wait': False}], 'a home with a rule and a band but no departure or arrival: the line has NO facts, so nothing is sent', what='rad home no facts')
     c.eq(out['zones'], ['xa', 'xc', 'xb', 'xd'], 'the countries of the flight, in its order: departure, arrival, alternate, then the one only the route crosses', what='zones')
     c.eq(out['high'], ifr + ['fra-rad'], 'IFR at a high level: spaces and airways of EVERY country of the route (the one only crossed too), procedures of the three aerodromes, then fra-rad', what='high')
     c.eq(out['highSkipped'], [], 'nothing is skipped when nothing waits for the user', what='nothing skipped')
