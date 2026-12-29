@@ -896,7 +896,8 @@
           code = faultOf(e);
           res(stateOf(e));
           over({
-            ok: stateOf(e) === 'started'
+            ok: stateOf(e) === 'started' && e?.cancelled !==
+              true // un travail ANNULÉ n'est pas une réussite (Sécurisation, R1 : sinon la copie serait « tenue » une minute)
           });
         }, x => {
           code = faultOf(x);

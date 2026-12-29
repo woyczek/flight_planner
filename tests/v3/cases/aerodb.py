@@ -40151,6 +40151,9 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
   fin(m, 0, ok); await tick(50); clock += 30000;
   out.heldA = await m.db.reference.add('LFXC'); out.heldCalls = m.view().length;
   clock += 31000; out.heldB = await m.db.reference.add('LFXC'); out.heldCalls2 = m.view().length;
+  // a job CANCELLED (by the pilot, or given way to a gesture) is no success: the copy is NOT held, the next request starts for real
+  m = mk({}); await m.db.reference.add('LFXC'); fin(m, 0, { ok: false, cancelled: true }); await tick(50);
+  out.cancelled = [(await m.db.reference.add('LFXC')).state, m.view().length];
   // (3) less than a minute after a FAILURE it starts for real, again and again below three tries (never a refusal in disguise); (4) beyond three real tries of the same country in the minute: `auto-limit`, nothing asked; another country is not bound; after the minute it starts again
   m = mk({}); out.fails = [];
   for (let i = 0; i < 3; i++) { out.fails.push(await m.db.reference.add('LFXC')); await fail(m, i); clock += 5000; }
@@ -40213,6 +40216,7 @@ setTimeout(() => { out.timeout = true; console.log(JSON.stringify(out)); process
     c.eq((o.get('addA'), o.get('addB'), o.get('addC'), o.get('addD'), o.get('addCalls')), ({'state': 'started'},) * 3 + ({'state': 'auto-limit'}, [[[['fr'], True, False]] * 3, [[None, False, False]] * 3]), '`reference.add` after a failure asks again, with `{ gesture: true }` or without, and never sends `auto` (a gesture: the guard of the automatic jobs of the launcher does not judge it, `auto-gave-up` cannot reach it), nor `slices` (the whole country, as « Mettre à jour ma base »); only the FOURTH try of the minute is `auto-limit` (below)', what='add is a gesture')
     c.eq((o.get('joinA'), o.get('joinB'), o.get('joinC'), o.get('joinCalls')), ({'state': 'started'},) * 3 + (1,), 'the job of the country runs: the request joins it, no call more (LFXC and LFXD are both France)', what='add joins')
     c.eq((o.get('heldA'), o.get('heldCalls'), o.get('heldB'), o.get('heldCalls2')), ({'state': 'already'}, 1, {'state': 'started'}, 2), 'less than a minute after a success the copy is held (`already`), nothing is asked again; a minute later it is asked again', what='add held')
+    c.eq(o.get('cancelled'), ['started', 2], 'a job cancelled (by the pilot, or given way to a gesture) is no success: it does not hold the copy for the minute (`already` would be a refusal in disguise), the next request starts for real', what='add cancelled')
     c.eq((o.get('fails'), o.get('addFailCalls')), ([{'state': 'started'}] * 3 + [{'state': 'auto-limit'}] * 2, 3), 'less than a minute after a failure the request starts for real each time (three tries, no refusal in disguise); the fourth and fifth, whatever the aerodrome of the country, are `auto-limit` and ask nothing', what='add tries')
     c.eq((o.get('otherCountry'), o.get('otherCalls'), o.get('afterMinute'), o.get('afterCalls')), ({'state': 'started'}, 4, {'state': 'started'}, 5), 'another country is not bound; after the minute the country starts again', what='add per country')
     c.eq((o.get('busyTries'), o.get('nobusy')), (['busy'] * 5, 'started'), 'a launcher that says `busy` is not a try: never `auto-limit` for it', what='add busy')
