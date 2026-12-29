@@ -31,8 +31,9 @@ PILOT_PATH=/opt/homebrew/bin:/usr/local/bin:/Library/Frameworks/Python.framework
 mkdir -p "$KEEP"
 
 say() { printf '\n== %s\n' "$*"; }
-# lines that come from the machine or from the suite: printable characters only, cut, behind two spaces
-clean() { tr -cd '[:print:]\n' | cut -c1-200 | sed 's/^/  /'; }
+# lines that come from the machine or from the suite: printable characters only, cut, behind a fixed mark, so that
+# none of them can start as an order to the job (« ::error:: », « ::add-mask:: »)
+clean() { tr -cd '[:print:]\n' | cut -c1-200 | sed 's/^/  | /'; }
 
 # a command run as the pilot: the environment of a window of Terminal and nothing of this job. The last variable is
 # the one macOS sets in every session of a pilot; without it the first program that asks macOS its text encoding
@@ -202,6 +203,32 @@ trial_start() {
   as_pilot /bin/sh "$SUITE/lancer.command" --no-browser < /dev/null > "$KEEP/launcher.log" 2>&1 &
   code=0
   "$PYTHON" "$HERE/trial_probe.py" macos || code=$?
+  if [ "$code" != 0 ]; then
+    # the verdict is given and stays: the launcher did not answer in time. What follows only says WHERE it stands,
+    # read before it is stopped: its listening sockets, and what its program is doing as macOS samples it for two
+    # seconds (the functions at the top of each thread; a Python program shows there the system call it waits in)
+    say "The launcher did not answer: where its program stands (read only)"
+    pgrep -u "$PILOT_ID" > "$KEEP/pilot-programs.txt" 2> /dev/null || true
+    echo "programs of the pilot still running: $(wc -l < "$KEEP/pilot-programs.txt" | tr -d ' ')"
+    while IFS= read -r pid; do
+      case "$pid" in ''|*[!0-9]*) continue ;; esac
+      ps -o pid=,etime=,command= -p "$pid" < /dev/null 2>&1 | clean
+      sudo lsof -nP -a -p "$pid" -iTCP -sTCP:LISTEN < /dev/null 2>&1 | tail -n +2 | head -6 | clean
+      sudo /usr/bin/sample "$pid" 2 -mayDie -file "$KEEP/sample.$pid.txt" < /dev/null > /dev/null 2>&1 || true
+      if [ -s "$KEEP/sample.$pid.txt" ]; then
+        grep -E '_socket|getaddrinfo|gethostby|getnameinfo|mdns|dns_|si_|bind|listen|connect|recv|select|poll|kevent|flock|fcntl|read|write|open|sleep|wait|lock' "$KEEP/sample.$pid.txt" | head -40 | clean
+        sed -n '/Sort by top of stack/,/Binary Images/p' "$KEEP/sample.$pid.txt" | head -25 | clean
+      else
+        echo "  no sample of the program $pid"
+      fi
+    done < "$KEEP/pilot-programs.txt"
+    # one more minute, to tell a slow start from one that never ends; it changes nothing in the verdict
+    if "$PYTHON" "$HERE/trial_probe.py" macos > "$KEEP/second-wait.txt" 2>&1; then
+      echo "the launcher answered in its second minute: a slow start, not a dead one. The verdict stays: no answer in 60 s"
+    else
+      echo "the launcher did not answer in its second minute either"
+    fi
+  fi
   # the network is read again with the suite running: still none
   if ! alone; then
     echo "::error::a network came back while the suite was running"
