@@ -616,14 +616,14 @@ def k60(c):
             # the next pass of the same cycle asks only for what exists
             with _Net(AF, dict(routes)) as net:
                 view, res = _run(RJ, BS, 'fetch', {'zones': ['kh', 'iq']}, ctx)
-            c.eq(sorted(u.rsplit('/', 1)[-1] for u, _ in net.calls), ['kh_apt.geojson'], 'same cycle: the absent layers are not asked again', what='second pass')
+            c.eq(sorted(u.rsplit('/', 1)[-1] for u, _ in net.calls), [], 'same cycle: the absent layers are not asked again, and the layer asked a minute ago (kh_apt, its file here) is not asked before 24 h (29 Dec 2026, K3411)', what='second pass')
             c.eq((res['absent'], view['zones']['iq']['sources']['openaip']), (['iq_apt', 'iq_asp', 'iq_nav', 'iq_rpp', 'kh_asp', 'kh_nav', 'kh_rpp'], {'state': 'skipped', 'error': 'absent'}),
                  'still said absent', what='second result')
             # another cycle: asked again; a 5xx stays a failure, said per file
             (Path(td) / 'cache' / BS.ABSENT_FILE).write_text(json.dumps({'cycle': '2000-01-01', 'absent': ['kh_asp', 'kh_nav', 'kh_rpp']}), encoding='utf-8')
             with _Net(AF, {**routes, 'kh_asp': ('http', 503)}) as net:
                 view, res = _run(RJ, BS, 'fetch', {'zones': ['kh']}, ctx)
-            c.eq(sorted(u.rsplit('/', 1)[-1] for u, _ in net.calls), ['kh_apt.geojson', 'kh_asp.geojson', 'kh_nav.geojson', 'kh_rpp.geojson'], 'another cycle: asked again', what='new cycle')
+            c.eq(sorted(u.rsplit('/', 1)[-1] for u, _ in net.calls), ['kh_asp.geojson', 'kh_nav.geojson', 'kh_rpp.geojson'], 'another cycle: the layers that were absent are asked again (kh_apt, asked a minute ago with its file here, is not: 24 h, K3411)', what='new cycle')
             c.eq((res['failed'], view['zones']['kh']['state'], res['absent']), ([{'zone': 'kh', 'source': 'openaip', 'error': 'http', 'status': 503, 'message': 'kh_asp : HTTP 503'}], 'failed', ['kh_nav', 'kh_rpp']),
                  'a 503 is a failure (http 503); the 404s still absent', what='5xx')
             c.ok(any('kh: openaip échec (http 503)' in x for x in view['log']), str(view['log']), 'the failure is said in the job log, per file')

@@ -547,11 +547,21 @@ def _fetch_source(job, data, zone, source, absent=None, known=frozenset(), downl
         # aucun export, ou une zone sans code de pays (cyn, kas, sol…), donne la source « skipped », error 'absent'
         gone = []
         if re.fullmatch(r'[a-z]{2}', zone):
+            memory = os.path.dirname(_absent_path(ctx or {}))      # 29 déc. 2026 (l'ergonome, BUGS accord écrit) : la MÊME couche du MÊME pays n'est pas redemandée avant 24 h hors geste du pilote (le plus gros poste de requêtes)
+            asked = edition_gate.asked_load(memory)
             for layer in (l for l in aero_fetch.OPENAIP_LAYERS if layers is None or l in layers):
                 if job.cancelled():
                     cancelled = True
                     break
+                kept = None if gesture else edition_gate.layer_held(data, asked, zone, layer)      # un geste garde le GET conditionnel, sans lire la mémoire
+                if kept:
+                    files.append(kept)
+                    continue
+                before = (len(files), len(errors))
                 call(aero_fetch.openaip, data, [zone], layers=(layer,), absent=gone, known=known)
+                if len(errors) == before[1] and not stopped and any(f.get('name') == f'{zone}_{layer}.geojson' for f in files[before[0]:]):      # une réponse sans erreur (200 ou 304) : mémorisée, aussi après un geste ; jamais après une erreur
+                    asked[f'{zone}_{layer}'] = time.time()
+                    edition_gate.asked_save(memory, asked)
         if absent is not None:
             absent.extend(gone)
         if not files and not errors and not cancelled:

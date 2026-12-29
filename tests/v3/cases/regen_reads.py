@@ -9793,3 +9793,102 @@ def k3403(c):
          'a held, verified set: no call and the entry of the real unchanged path; a gesture, or a set that is missing, truncated, without its marks or of another cycle: the provider is called as before', what='gate')
     src = (c.root / 'tools' / 'regen' / 'base_sources.py').read_text(encoding='utf-8')
     c.ok('edition_gate.held(data, source)' in src and 'if gesture else' in src, src[src.index('def _fetch_source'):][:300], 'the gate is asked at the head of _fetch_source and never on a gesture')
+
+
+@case('K3411', "openAIP: the SAME layer of the SAME country is not asked again before 24 h outside a gesture (the ergonomist, 29 Dec 2026, BUGS accord): a layer asked less than 24 h ago whose file is there and verified → the provider is NOT called (a transport that raises proves it), the entry is the one of the « not modified » answer; the window is CLOSED (23 h 59 min 59 s held, 24 h 00 min 00 s not; a value in the future, a boolean, a text, NaN: not held); a memory file corrupt, huge or of another shape: the layer is asked and the file is rewritten whole; a gesture of the pilot asks (conditionally) and its answer updates the memory; a failure remembers nothing; a memory that cannot be written is kept in the process",
+      'K', static=True, tags=('launcher',),
+      rule="the ergonomist (29 Dec 2026): « openAIP : pas de GET avant 24 h sur la même couche du même pays, hors geste » ; BUGS (written accord): a CLOSED window, a memory file read as untrusted (bounded, safe_json, closed names), a verified file, the gesture neither reads nor trusts the memory but its OK answer writes it")
+def k3411(c):
+    import importlib
+    import tempfile
+    import time
+    J, AF = _imports()
+    J.load_verbs()
+    BS = importlib.import_module('regen.base_sources')
+    import edition_gate as EG
+    calls = []
+    kept = AF.openaip
+    good = json.dumps({'type': 'FeatureCollection', 'features': [{'type': 'Feature', 'geometry': None, 'properties': {}}]})
+
+    def provider(data, countries, layers=(), absent=None, known=(), **k):
+        calls.append((tuple(countries), tuple(layers)))
+        n = f'{countries[0]}_{layers[0]}.geojson'
+        return [{'name': n, 'bytes': os.path.getsize(os.path.join(data, 'sia', 'openaip', n)), 'unchanged': True}], []
+
+    def failing(data, countries, layers=(), absent=None, known=(), **k):
+        calls.append(1)
+        return [{'name': 'gb_asp.geojson', 'bytes': 1, 'unchanged': True}], [OSError('HTTP 503')]      # a file the server gave AND an error: nothing is remembered
+    seen = {}
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            os.makedirs(os.path.join(td, 'sia', 'openaip'))
+            path = os.path.join(td, 'sia', 'openaip', 'gb_asp.geojson')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(good)
+            cache = os.path.join(td, 'cache')
+            mem = os.path.join(cache, EG.ASKED_FILE)
+            ctx = {'cache': cache}
+
+            def run(**k):
+                calls.clear()
+                out = BS._fetch_source(J.Job('base', 'fetch', {}), td, 'gb', 'openaip', layers=('asp',), ctx=ctx, **k)
+                return out, len(calls)
+
+            def put(text):
+                EG._MEM.clear()      # a new process: only the file is left
+                os.makedirs(cache, exist_ok=True)
+                with open(mem, 'w', encoding='utf-8') as f:
+                    f.write(text)
+            AF.openaip = provider
+            (entry, files, errors, mods, cancelled), n = run()
+            seen['first'] = (n, files[0].get('unchanged'), sorted(json.load(open(mem))['asked']))
+            AF.openaip = lambda *a, **k: (_ for _ in ()).throw(AssertionError('openAIP was asked'))
+            (entry2, files2, errors2, mods2, cancelled2), n = run()
+            seen['held'] = (n, files2, errors2, mods2, cancelled2, [sorted(f) for f in files2] == [sorted(f) for f in files])
+            AF.openaip = provider
+            seen['gesture'] = run(gesture=True)[1]
+            now = time.time()
+            for label, when, expect in (('23:59:59', now - 86399, 0), ('24:00:00', now - 86400, 1), ('future', now + 1000, 1), ('negative', -5, 1), ('bool', True, 1), ('text', 'x', 1), ('NaN', float('nan'), 1)):
+                put(json.dumps({'asked': {'gb_asp': when}}) if label != 'NaN' else '{"asked": {"gb_asp": NaN}}')
+                seen[label] = run()[1]
+            for label, text in (('corrupt', '{"asked": {'), ('list', '[1, 2]'), ('shape', '{"asked": [1]}'), ('open name', json.dumps({'asked': {'../x': time.time(), 'gb_xyz': time.time()}})), ('huge', '{"asked": {"gb_asp": 1}, "pad": "' + 'x' * (300 * 1024) + '"}')):
+                put(text)
+                seen[label] = run()[1]
+            seen['rewritten'] = (sorted(json.load(open(mem))['asked']), json.load(open(mem))['asked']['gb_asp'] > now - 5)
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('{"features": [{"ty')
+            seen['truncated file'] = run()[1]
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(good)
+            os.remove(mem)
+            EG._MEM.clear()
+            AF.openaip = failing
+            seen['failure'] = (run()[1], os.path.exists(mem))
+            AF.openaip = provider
+            EG._MEM.clear()
+            put(json.dumps({'asked': {'gb_asp': time.time() - 100}}))
+            EG._MEM.clear()
+            seen['gesture then auto'] = (run(gesture=True)[1], json.load(open(mem))['asked']['gb_asp'] > time.time() - 5)
+            # a memory that cannot be written (a file in place of the folder): the process keeps it
+            blocker = os.path.join(td, 'blocker')
+            with open(blocker, 'w') as f:
+                f.write('x')
+            ctx = {'cache': os.path.join(blocker, 'sub')}
+            EG._MEM.clear()
+            seen['unwritable'] = (run()[1], os.path.exists(os.path.join(blocker, 'sub')))
+            AF.openaip = lambda *a, **k: (_ for _ in ()).throw(AssertionError('openAIP was asked'))
+            seen['unwritable held'] = run()[1]
+            # the layer a fresh clock gives, to the second
+            EG._MEM.clear()
+            asked = {'gb_asp': 1000.0}
+            seen['edge'] = (EG.layer_held(td, asked, 'gb', 'asp', now=1000.0 + 86399.999) is not None, EG.layer_held(td, asked, 'gb', 'asp', now=1000.0 + 86400.0) is None, EG.layer_held(td, asked, 'gb', 'asp', now=999.0) is None)
+    finally:
+        AF.openaip = kept
+        EG._MEM.clear()
+    c.eq(seen, {'first': (1, True, ['gb_asp']), 'held': (0, [{'name': 'gb_asp.geojson', 'bytes': len(good), 'unchanged': True}], [], [], False, True), 'gesture': 1,
+                '23:59:59': 0, '24:00:00': 1, 'future': 1, 'negative': 1, 'bool': 1, 'text': 1, 'NaN': 1, 'corrupt': 1, 'list': 1, 'shape': 1, 'open name': 1, 'huge': 1,
+                'rewritten': (['gb_asp'], True), 'truncated file': 1, 'failure': (1, False), 'gesture then auto': (1, True), 'unwritable': (1, False), 'unwritable held': 0, 'edge': (True, True, True)},
+         'a layer asked less than 24 h ago: the provider is not called and the entry has the shape of the « not modified » answer; the window is closed; an untrusted memory is read as nothing and rewritten; a gesture asks and writes; a failure writes nothing; an unwritable memory is kept in the process', what='openaip hold')
+    import re as _re
+    c.eq(sorted(l for l in ('apt', 'asp', 'nav', 'rpp', 'xyz', 'ap', 'aspx') if EG.LAYER.fullmatch(f'gb_{l}')), sorted(AF.OPENAIP_LAYERS), 'the closed names of the layers are those of aero_fetch (OPENAIP_LAYERS)', what='names')
+    c.ok(not _re.search(r'\bimport (urllib|socket|http)', (c.root / 'tools' / 'edition_gate.py').read_text(encoding='utf-8')), 'edition_gate.py', 'the gate has no import of the network (K2414)')
