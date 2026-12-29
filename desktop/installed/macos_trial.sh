@@ -133,6 +133,44 @@ trial_install() {
   echo "The applications are NOT opened here: that a window of Terminal opens on a click is not proved by this trial."
 }
 
+# The script of the optional libraries of the installed suite (installer_bibliotheques.command, what the pilot opens),
+# as the pilot, asked what it would do: « --dry-run --lang en » prints its Python and the pip command, and runs
+# nothing. What it printed is read and judged by libs_asked.py, the same file on every system: the Python it names,
+# what that Python says of itself AS THE PILOT (marked « managed by another tool » or not, pip, its folder for the
+# account), and where the command would put the libraries: never in the installation folder. Nothing is installed;
+# every network service is off. $1: the list of the build
+libs_asked() {
+  say "The script of the optional libraries, asked what it would do (« --dry-run »: nothing is installed)"
+  ended=0
+  as_pilot /bin/sh "$SUITE/installer_bibliotheques.command" --dry-run --lang en < /dev/null > "$KEEP/libs-dry.txt" 2>&1 || ended=$?
+  head -60 "$KEEP/libs-dry.txt" | clean
+  echo "the script ended with $ended"
+  if [ "$ended" != 0 ]; then
+    echo "::error::the script of the libraries, asked what it would do, did not end well"
+    return 1
+  fi
+  named=$("$PYTHON" "$HERE/libs_asked.py" python "$KEEP/libs-dry.txt" | tr -cd '[:print:]' | cut -c1-400) || named=""
+  # the Python the script names is started AS THE PILOT only
+  if [ -z "$named" ] || ! as_pilot /bin/test -x "$named"; then
+    echo "::error::the script of the libraries did not name the Python it takes"
+    return 1
+  fi
+  as_pilot "$named" -P - facts < "$HERE/libs_asked.py" > "$KEEP/libs-facts.txt" 2> /dev/null || true
+  asked=0
+  "$PYTHON" "$HERE/libs_asked.py" judge "$KEEP/libs-dry.txt" "$KEEP/libs-facts.txt" "$PLACE" "$STATE" || asked=1
+  # what asking wrote: nothing of the account out of the two folders of the suite, nothing in the installation folder
+  sudo find "$HOME_OF" -mindepth 1 | sort > "$KEEP/libs-written.txt"
+  strays "$KEEP/libs-written.txt" "$STATE" "$CACHE" > "$KEEP/libs-strays.txt"
+  echo "paths in the account of the pilot after the question: $(wc -l < "$KEEP/libs-written.txt" | tr -d ' ')"
+  if [ -s "$KEEP/libs-strays.txt" ]; then
+    head -50 "$KEEP/libs-strays.txt" | clean
+    echo "::error::asking the script of the libraries wrote in the account out of the two folders of the suite"
+    asked=1
+  fi
+  compare "$1" || asked=1
+  return "$asked"
+}
+
 trial_start() {
   files=$1
   say "The pilot: an ordinary account, made for this trial, with a folder of its own, empty"
@@ -199,6 +237,8 @@ trial_start() {
     echo "::error::the help of the launcher does not name --page (the launcher ended with $code)"
     return 1
   fi
+  libs=0
+  libs_asked "$files" || libs=1
   say "The suite, started once: what the entry SOG Pilot starts, without opening a browser"
   as_pilot /bin/sh "$SUITE/lancer.command" --no-browser < /dev/null > "$KEEP/launcher.log" 2>&1 &
   code=0
@@ -273,6 +313,10 @@ trial_start() {
   fi
   say "What the start left in the installation folder"
   compare "$files" || code=1
+  if [ "$libs" != 0 ]; then
+    echo "::error::the script of the libraries, asked what it would do before the start, is not judged good (above)"
+    code=1
+  fi
   return "$code"
 }
 

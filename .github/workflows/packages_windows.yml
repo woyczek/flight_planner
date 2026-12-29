@@ -45,12 +45,13 @@ on:
         type: boolean
         default: false
   push:
-    branches: ['claude/ferme-builds-v3-31f9']
+    branches: ['claude/ferme-builds-v3-ce99']
     paths:
       - 'desktop/installed/build_windows.py'
       - 'desktop/installed/build_linux.py'
       - 'desktop/installed/msi_pack.ps1'
       - 'desktop/installed/windows_trial.ps1'
+      - 'desktop/installed/libs_asked.py'
       - 'desktop/installed/windows_as_pilot.ps1'
       - 'desktop/installed/trial_probe.py'
       - 'desktop/installed/image_python.sh'
