@@ -139,7 +139,7 @@
       lvl,
       focus
     } = env;
-    if (!exchange || lvl > 2 || focus === 'backup') return `<div class="f-card" data-card="backup"><h2>${esc(t(T.backup))}</h2><p class="f-muted">${esc(t(exchange ? T.backupHintShared : T.backupHint))}</p>
+    if (!exchange || lvl > 2 || focus === 'backup') return `<div class="f-card" data-card="backup"><h2>${esc(t(T.backup))}</h2><p class="f-muted">${esc(t(exchange ? T.backupHintShared : T.backupHint))}</p>${window.SogSettingsParts.backup.statusHtml(env)}
       <div class="f-row"><button type="button" class="primary" data-act="export">${esc(t(T.export))}</button><button type="button" data-act="import">${esc(t(T.import))}</button>${lvl > 1 ? `<button type="button" data-act="replace">${esc(t(T.replace))}</button>` : ''}<input type="file" accept="application/json,.json" data-file hidden></div>${archivesList(env)}</div>`;
     return '';
   };

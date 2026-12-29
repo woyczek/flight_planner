@@ -102,6 +102,8 @@
     } catch {
       /* illisible */
     }
+    if (window.SogBackup.kindOf(d) === 'device') return c.notify(c.t(T.bkUseTake),
+      'err'); // le fichier de « Sauvegarder » : « Remplacer » n'écrit rien et dit où il va
     if (!d || !Array.isArray(d.docs)) return c.notify(c.t(T.badFile), 'err');
     const day = d.at ? P.cards.dayOf(d.at, c.t) :
       '?'; // « 02/12/2026 », l'écriture de la langue (comme la note de fin), plus la date ISO
@@ -252,7 +254,7 @@
       c.notify(t(T.saved), 'ok');
       return again();
     }
-    if (act === 'export') return exportDevice(env);
+    if (act === 'export') return P.backup.save(env);
     // SOG-0884 : l'export d'un état gardé avant un remplacement (la liste de la carte Sauvegarde) ; le chemin vient du bouton, jamais d'ailleurs que du dossier des archives
     if (act === 'archiveExport') return /^device\/archive\/[\w-]+\.json$/.test(b.dataset.path || '') ? exportArchive(c, b.dataset
       .path) : undefined;
@@ -455,7 +457,7 @@
     view.querySelector('[data-file]')?.addEventListener('change', async e => {
       const f = e.target.files?.[0];
       e.target.value = '';
-      if (f) await importDevice(c, f, e.target.dataset.mode);
+      if (f) await (e.target.dataset.mode === 'replace' ? importDevice(c, f, 'replace') : P.backup.restore(env, f));
       again();
     });
   }
