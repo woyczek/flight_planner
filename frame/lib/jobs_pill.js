@@ -76,24 +76,34 @@
     }
   };
   /** La note rouge d'un échec : la phrase du module (meta.jobFail['set/verbe'] : quatre langues, ou { '': …, cause: … } choisi par result.cause, liste close
-   *  du module), sinon « {travail} : échec. Signalez-le. » ; des phrases entières, rien n'est composé ; jamais le texte de l'exception. */
-  async function sayFail(id, name, key, res) {
+   *  du module), sinon « {travail} : échec. Signalez-le. » ; des phrases entières, rien n'est composé ; jamais le texte de l'exception.
+   *  La CAUSE que le lanceur pose à la fin du travail (`closed`, un des six mots de frame/lib/job_cause_words.js) règle l'ORDRE (l'ergonome, 29 déc. 2026) : 1) la phrase du module POUR CETTE CAUSE, 2) la phrase commune de la cause
+   *  (offline, unreachable, refused, unreadable), 3) la phrase du module sans cause, 4) la phrase générique ; pour `internal` ou une cause absente, 2) n'existe pas ; `input` : seulement le module, sans phrase de lui, rien. */
+  async function sayFail(id, name, key, res, closed = '') {
     const cause = [res?.cause, res?.reason].find(c => typeof c === 'string' && c), // la cause (liste close du module), sinon la raison
       e = await import(new URL(`modules/${FAIL_SAID[key]}/meta.js`, ROOT).href).then(x => x.meta?.jobFail?.[key.replace('|', '/')], () => null),
       table = e && typeof e === 'object' && !Array.isArray(e),
       pick = c => Array.isArray(e) ? e : table ? e[typeof c === 'string' && Object.hasOwn(e, c) ? c : ''] : null,
       ok = x => Array.isArray(x) && x.length === 4 && x.every(s => typeof s === 'string' && s),
-      n = Number.isSafeInteger(res?.limit) && res.limit > 0 && res.limit < 1e6 ? res.limit : 0;
+      n = Number.isSafeInteger(res?.limit) && res.limit > 0 && res.limit < 1e6 ? res.limit : 0,
+      fs = V().failSay(closed),
+      own = c => table && c && Object.hasOwn(e, c) && ok(e[c]) ? e[c] :
+      null; // la phrase du module pour CETTE cause (une table { cause: phrase }), sinon null
     // « {n} » (« refusé {n} fois de suite ») : le nombre que le lanceur donne ; sans nombre lisible, la phrase générale (jamais « {n} » à l'écran)
-    let r = pick(cause);
+    let r = own(fs.cause);
+    const common = !r && fs
+      .common; // la phrase commune de la cause : l'action « Signaler » du module (fichier refusé trop de fois) ne va pas avec elle
+    r ||= (common ? fs.row : null) || pick(cause);
     if (ok(r) && r.some(s => s.includes('{n}')) && !n) r = pick('');
+    if (!ok(r) && fs.silent) return; // `input` : le module qui a reçu le geste le dit, le cadre n'a rien à dire
     deps.notify(ok(r) ? deps.t(r, {
-      n
+      n,
+      name
     }) : deps.t(V().T.endFailed, {
       name
     }), 'err', {
       key: `job-fail-${id}`,
-      ...(cause === 'aside-full' ? {
+      ...(cause === 'aside-full' && !common ? {
         action: {
           label: deps.t(T.report),
           run: () => {
@@ -130,11 +140,13 @@
           typeof z === 'string' && /^[A-Za-z0-9_-]{1,12}$/
           .test(z)).slice(0, 12).map(z => z.toLowerCase()),
         ok: v.state === 'done' && v.result?.ok !== false,
+        cause: v.state === 'done' && v.result?.ok !== false ? '' : V().failCause(v
+          .cause), // la CAUSE de l'échec (liste fermée de six, lanceur), '' sans échec ou sans cause lisible
         name
       }
     }));
     if (FAIL_SAID[key] && (v.state === 'error' || (v.state === 'done' && v.result?.ok === false))) await sayFail(id, name, key, v
-      .result);
+      .result, V().failCause(v.cause));
     else if (v.state === 'done') await sayAside(id, key, v.result);
     if (v.state === 'error') {
       fail = {

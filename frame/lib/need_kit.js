@@ -64,10 +64,12 @@ export function needKit({
       else {
         await memory.fail(mine.key, mine.needs.map(x => ({
           ...x,
-          job: true
+          job: true,
+          cause: d.cause
         })));
         await said.jobFailed({
           zone,
+          cause: d.cause,
           name: typeof d.name === 'string' ? d.name.slice(0, 120) : ''
         });
       }

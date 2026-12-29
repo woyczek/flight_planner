@@ -27,7 +27,11 @@ export const cleanNeed = x => plain(x) && typeof x.layer === 'string' && LAYER.t
     icao: x.icao
   } : {}),
   ...(x.job === true ? {
-    job: true
+    job: true,
+    ...(window.FrameJobsView?.failCause?.(x.cause) ? {
+      cause: x.cause
+    } :
+    {}) // la CAUSE que le lanceur a posée à la fin du travail (liste fermée de six) : au démarrage suivant, la note dit la même phrase
   } : {}) // le besoin a échoué APRÈS son départ, dans le travail du lanceur (et non à la demande) : la phrase n'est pas la même
 } : null;
 
@@ -160,6 +164,7 @@ export function failedNeeds(todo, taken, zoneOfCode) {
   })).filter(s => s.zone);
   return (Array.isArray(todo) ? todo : []).map(cleanNeed).filter(Boolean).map(({
     job,
+    cause,
     ...x
   }) => x).filter(x => bad.some(s => s.zone === zoneOfNeed(x, zoneOfCode) &&
     (!s.layer || s.layer === x.layer)));

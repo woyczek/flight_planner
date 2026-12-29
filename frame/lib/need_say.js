@@ -63,7 +63,8 @@ export function needSay({
         };
       if (mine.some(x => x.job)) { // un travail parti qui a échoué chez l'éditeur : la phrase des travaux, jamais « n'a pas démarré »
         await said.jobFailed({
-          zone
+          zone,
+          cause: mine.find(x => x.job)?.cause
         });
         continue;
       }
@@ -121,16 +122,20 @@ export function needSay({
     say(H, zone, H.notStarted, 'warn', `need-failed-${zone}`, taken ? null : button);
   }
   // un travail ACCEPTÉ (`started`) qui échoue ensuite chez l'éditeur (refus du site, 429, source en panne) : la fin est celle que la pastille des travaux a lue (frame/lib/need_kit.js l'écoute) ; la phrase est celle des travaux
-  // (FrameJobsView.T.endFailed, lue à sa source : « {travail} : échec. », le nom du travail tel que la pastille le dit), le bouton le même « Réessayer » : il rejoue exactement les besoins de ce pays
+  // (celle de la CAUSE que le lanceur a posée, frame/lib/job_cause_words.js lue par FrameJobsView.failSay ; sans cause ou `internal` : FrameJobsView.T.endFailed, « {travail} : échec. Signalez-le. », le nom du travail tel que la pastille le dit),
+  // le bouton le même « Réessayer » (sauf pour `unreadable`, et `input` ne dit rien) : il rejoue exactement les besoins de ce pays
   said.jobFailed = async ({
     zone,
     name,
+    cause,
     retry: again = true
   } = {}) => {
     const H = await words(),
       V = window.FrameJobsView,
-      row = V?.T?.endFailed;
-    if (!H || !Array.isArray(row) || !zonesOf([zone]).length) return;
+      fs = V?.failSay?.(cause), // la phrase de la CAUSE (frame/lib/job_cause_words.js) ; `internal` ou sans cause : la phrase d'avant
+      row = fs?.row ?? V?.T?.endFailed;
+    if (!H || !Array.isArray(row) || fs?.silent || !zonesOf([zone]).length)
+      return; // `input` : le module qui a reçu le geste le dit déjà
     // le nom du travail : celui de la pastille quand elle l'a dit ; au redémarrage, le même nom composé par la vue des travaux
     name ||= V.nameOf?.({
       set: 'base',
@@ -144,6 +149,8 @@ export function needSay({
     }, {
       t
     }) ?? '';
+    again &&= fs?.again !==
+      false; // « Réessayer » suit la cause : pas pour `unreadable` (le même fichier ne change rien et charge le site)
     const snap = again ? await snapOf(zone) : null;
     notify(t(row, {
       name

@@ -25940,6 +25940,16 @@ def k3074(c):
         o.job = [notes.map(n => [n.kind, n.key, !!n.action]), notes[0]?.text, window.FrameJobsView.T.endFailed[i].replace('{name}', 'Base · Mettre à jour')];
         notes.length = 0; await say({ taken: { skipped: [{ zone: 'xa', layer: 'spaces', why: 'failed' }] } }); o.jobRestart = [notes.map(n => [n.kind, n.key]), /Mettre|Update|aktualis|Actualiz/i.test(notes[0]?.text) && !notes[0]?.text.includes(HX.notStarted[i].slice(0, 12))];
         notes.length = 0; await say.jobFailed({ zone: '../x', name: 'x' }); o.jobBad = notes.length;
+        // the CAUSE of the job (the launcher: one word of six, frame/lib/job_cause_words.js): the sentence of the cause now AND at the next start (the memory keeps the word), « Réessayer » follows the cause, `input` says nothing, a text that is no word is no cause
+        o.cz = {};
+        for (const cz of ['offline', 'unreachable', 'refused', 'unreadable', 'internal', 'input', '', 'EVIL']) {
+          notes.length = 0; await memory.fail('k', [{ zone: 'xa', layer: 'spaces', job: true, cause: cz }]);
+          await say.jobFailed({ zone: 'xa', name: 'Base · Mettre à jour', cause: cz });
+          const now = notes.map(n => [n.kind, !!n.action, n.text]);
+          notes.length = 0; await say({ taken: { skipped: [{ zone: 'xa', layer: 'spaces', why: 'failed' }] } });
+          o.cz[cz] = [now, notes.map(n => [n.kind, !!n.action, n.text]), ((await memory.read()).failed?.needs ?? []).find(x => x.zone === 'xa' && x.layer === 'spaces')?.cause ?? null];
+        }
+        o.czWords = Object.fromEntries(['internal', 'unreadable', 'refused', 'unreachable', 'offline', 'input'].map(k => [k, window.JobCauseWords.row(k)]));
         o.opts = opts.map(x => JSON.stringify(x));      // every replay of the button is a GESTURE of the pilot: `take(needs, { gesture: true })`
         o.silent = [];
         for (const why of ['busy', 'auto-limit', 'auto-refused', 'launcher', 'tried', 'already', 'unknown'])
@@ -25971,6 +25981,17 @@ def k3074(c):
         c.eq([o['rOk'][0], o['rOk'][1], o['afterOk']], [[['xa/airways']], [['info', 'need-building-xa', False]], ['xb/spaces']], f"[{i}] it starts: the download is said, the need is freed, the other country is untouched", what=f'retry ok {i}')
         c.eq([o['job'][0], o['job'][1] == o['job'][2]], [[['err', 'need-failed-xa', True]], True], f"[{i}] a job that started and failed at the publisher: the sentence of the jobs with the name of the job, the same button", what=f'job failed {i}')
         c.eq([o['jobRestart'], o['jobBad']], [[[['err', 'need-failed-xa']], True], 0], f"[{i}] at the next start the same sentence comes back (never « did not start »); a bad zone says nothing", what=f'job restart {i}')
+        Wc = o['czWords']
+        for cz, (now, restart, kept) in o['cz'].items():
+            one = cz if cz in Wc and cz != 'input' else 'internal'
+            text = Wc[one][i].replace('{name}', 'Base · Mettre à jour')
+            if cz == 'input':
+                c.eq([now, restart, kept], [[], [], 'input'], f"[{i}] cause `input`: the frame says NOTHING (the module that received the gesture says it), now and at the next start; the word is kept", what=f'cause input {i}')
+                continue
+            again = cz != 'unreadable'
+            c.eq([now, [(r[0], r[1]) for r in restart], len(restart), kept], [[['err', again, text]], [('err', again)], 1, cz if cz in Wc else None], f"[{i}] cause {cz!r}: the sentence of the cause, « Réessayer » {'offered' if again else 'NOT offered (the same file changes nothing and loads the site)'}; at the next start the same note; a text that is no word is no cause", what=f'cause {cz or "none"} {i}')
+            c.ok(norm(Wc[one][i].split('{name}')[1].strip(' :')) in norm(restart[0][2]), restart[0][2], f"[{i}] cause {cz!r}: the note of the next start says the same sentence", what=f'cause restart {cz or "none"} {i}')
+        c.eq(Wc, _CAUSE_SAY, f"[{i}] the sentence of each cause is composed from its fragment (« {{name}} : {{fragment}}. », « Signalez-le. » only for `internal` and `unreadable`)", what=f'composed words {i}')
         c.eq(o['opts'], ['{"gesture":true}'] * len(o['opts']) if o['opts'] else None, f"[{i}] « Réessayer » is a GESTURE of the pilot: every replay is `take(needs, {{ gesture: true }})` (never refused by the memory of the session or the guard of the launcher)", what=f'gesture {i}')
         c.ok(len(o['opts']) >= 5, str(o['opts']), f"[{i}] the replays were played", what=f'replays {i}')
         c.eq(o['silent'], [[]] * 7, f"[{i}] busy, ceiling, refusal, no launcher, already asked, already here, unknown: NOTHING is said, nothing is refused", what=f'silent {i}')
@@ -26163,21 +26184,128 @@ def k3051(c):
     c.js("() => { window.__ends = []; window.addEventListener('sog-job-end', e => window.__ends.push(e.detail)) }")
     c.wait(800)
 
-    def run(jid, state, result=None, verb='update'):
+    def run(jid, state, result=None, verb='update', cause=None):
         st['list']['place'] = job(jid, verb)
         c.until("document.getElementById('fSync')?.dataset.state === 'work' || document.getElementById('fLimit')?.hasAttribute('data-work')", timeout=15000, what=f'the job {jid} runs')
-        st['view'] = {'ok': True, 'id': jid, 'state': state, 'step': '', 'done': 3, 'total': 3, 'unit': 'zones', 'result': result or {'ok': True}}
+        st['view'] = {'ok': True, 'id': jid, 'state': state, 'step': '', 'done': 3, 'total': 3, 'unit': 'zones', 'result': result or {'ok': True}, **({} if cause is None else {'cause': cause})}
         st['list']['place'] = None
         c.wait(3500)
     n0 = lambda: len(c.js('() => window.__ends'))
-    run('e2', 'done', {'ok': False, 'cause': 'network'})
-    run('e3', 'done', {'ok': True})
+    run('e2', 'done', {'ok': False, 'cause': 'network'}, cause='refused')
+    run('e3', 'done', {'ok': True}, cause='offline')
     run('e4', 'cancelled')
     run('e5', 'done', {'ok': True}, verb='build')
-    run('e1', 'error', {'ok': False})
+    run('e1', 'done', {'ok': False}, cause='<b>EVIL</b>')
+    run('e6', 'done', {'ok': False}, cause='unreadable')
+    run('e7', 'error', {'ok': False})      # an error leaves the pill in its red state: the last one
     ends = c.js('() => window.__ends')
-    c.eq([(e['ok'], e['set'], e['verb'], e['why'], e['zones']) for e in ends], [(False, 'base', 'update', 'update-data', ['xa', 'fr']), (True, 'base', 'update', 'update-data', ['xa', 'fr']), (False, 'base', 'update', 'update-data', ['xa', 'fr'])], 'an error, a done with ok false, a done well: three ends, the zones of the request revalidated (a bad one dropped, lower-case); a cancelled job and another verb: none', what='ends')
+    c.eq([(e['ok'], e['set'], e['verb'], e['why'], e['zones'], e['cause']) for e in ends], [(False, 'base', 'update', 'update-data', ['xa', 'fr'], 'refused'), (True, 'base', 'update', 'update-data', ['xa', 'fr'], ''), (False, 'base', 'update', 'update-data', ['xa', 'fr'], ''), (False, 'base', 'update', 'update-data', ['xa', 'fr'], 'unreadable'), (False, 'base', 'update', 'update-data', ['xa', 'fr'], '')], 'an error, a done with ok false, a done well: the ends, the zones of the request revalidated (a bad one dropped, lower-case); a cancelled job and another verb: none; the CAUSE the launcher puts at the top of the job view is carried when the job failed and is one of the six words (a done well, a text that is no word, an absent cause: empty)', what='ends')
     c.ok(all(isinstance(e['name'], str) and e['name'] for e in ends), str(ends), 'the end carries the name of the job as the pill says it', what='name')
+    c.check_errors()
+
+
+# the sentence of each cause, composed « {name} : {fragment}. » (+ the frame's « Signalez-le. » for unreadable and internal), as it must be said in the four languages [fr, en, de, es]
+_CAUSE_SAY = {
+    'internal': ['{name} : échec. Signalez-le.', '{name}: failed. Please report it.', '{name}: fehlgeschlagen. Bitte melden Sie es.', '{name}: ha fallado. Notifíquelo.'],
+    'unreadable': ['{name} : fichier illisible. Signalez-le.', '{name}: unreadable file. Please report it.', '{name}: Datei nicht lesbar. Bitte melden Sie es.', '{name}: archivo ilegible. Notifíquelo.'],
+    'refused': ['{name} : téléchargement refusé.', '{name}: download refused.', '{name}: Download abgelehnt.', '{name}: descarga rechazada.'],
+    'unreachable': ['{name} : le site ne répond pas.', '{name}: the site does not answer.', '{name}: die Website antwortet nicht.', '{name}: el sitio no responde.'],
+    'offline': ['{name} : pas de réseau.', '{name}: no network.', '{name}: kein Netzwerk.', '{name}: sin red.'],
+    'input': None,
+}
+_CAUSE_ROWS_JS = "() => Object.fromEntries(['internal', 'unreadable', 'refused', 'unreachable', 'offline', 'input'].map(k => [k, window.JobCauseWords.row(k)]))"
+_K3075 = {
+    'plain': ['La lecture des cartes a échoué (phrase du module sans cause).', 'Reading the charts failed (module sentence with no cause).', 'Das Lesen der Karten ist fehlgeschlagen (Modul, ohne Ursache).', 'La lectura de las cartas ha fallado (módulo, sin causa).'],
+    'full': ['Lecture arrêtée : fichier refusé {n} fois de suite (phrase du module).', 'Reading stopped: file refused {n} times in a row (module sentence).', 'Lesen angehalten: Datei {n}-mal in Folge abgelehnt (Modul).', 'Lectura detenida: archivo rechazado {n} veces seguidas (módulo).'],
+    'refused': ['La lecture des cartes : refus constaté (phrase du module POUR CETTE cause).', 'Reading the charts: refusal seen (module sentence FOR THIS cause).', 'Das Lesen der Karten: Verweigerung (Modul, FÜR DIESE Ursache).', 'La lectura de las cartas: rechazo (módulo, PARA ESTA causa).'],
+}
+
+
+@case('K3075', 'The note of a failed job says its CAUSE, in the order of the ergonomist (frame/lib/jobs_pill.js sayFail, the six words of the launcher in frame/lib/job_cause_words.js): 1) the sentence of the module FOR THIS cause, 2) the common sentence of the cause (offline, unreachable, refused, unreadable), 3) the sentence of the module with no cause, 4) the general sentence; `internal` or no cause: the module first, as before; `input`: the module only, and nothing when it has no sentence; a cause that is no word of the list is no cause', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True, tags=('frame', 'launcher'),
+      rule="The ergonomist (29 Dec 2026, « la cause d'un travail échoué »): « (1) la phrase du module POUR CETTE CAUSE, si le module en a une ; (2) la phrase commune de la cause (offline, unreachable, refused, unreadable) ; (3) la phrase du module sans cause ; (4) ton générique. Une phrase de module qui ne sait pas la cause ne passe donc pas devant « le site ne répond pas » : c'est la cause qui dit au pilote quoi faire. Pour `internal` ou une cause absente, (2) n'existe pas : le module d'abord, comme aujourd'hui. » The cause is read at the top of the view of the job (`cause`, BUGS tools/job_cause.py), never from the result of the module (`result.cause`, its own words)")
+def k3075(c):
+    lang, w = c.lang, _K3075
+    i = ['fr', 'en', 'de', 'es'].index(lang)
+    st = {'list': {'ok': True, 'place': None, 'side': None, 'reads': [], 'queue': [], 'locks': []}, 'view': {}, 'bare': False}
+    job = lambda jid: {'id': jid, 'set': 'base', 'verb': 'charts-build', 'args': {}, 'age': 40, 'alive': 'alive', 'cancelling': False, 'author': 'ABC', 'screen': '', 'why': 'keep-fresh', 'stop': 'clean',
+                       'effect': 'done-stays', 'also': '', 'tries': 0, 'step': 'LFXA', 'done': 120, 'total': 420, 'unit': 'charts', 'background': True, 'phase': 'charts', 'rank': 2, 'ranks': 3}
+
+    def handler(route):
+        u = urllib.parse.urlparse(route.request.url)
+        body = {}
+        if u.path.endswith('/__setup/status'):
+            body = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+        elif u.path.endswith('/__setup/sync-status'):
+            body = {'ok': True, 'repo': True, 'upstream': 'origin/main', 'remote': 'origin', 'ahead': 0, 'behind': 0, 'changedTotal': 0}
+        elif u.path.endswith('/__setup/changes'):
+            body = {'head': 'h1', 'tree': {}}
+        elif u.path.endswith('/__setup/regen/list'):
+            body = st['list']
+        elif u.path.endswith('/__setup/regen/job'):
+            body = st['view']
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+
+    def meta(route):      # the sentences of the module as BUGS writes them (meta.jobFail): with a sentence with no cause, then (st['bare']) with none
+        r = route.fetch()
+        table = {'aside-full': w['full'], 'refused': w['refused']}
+        if not st['bare']:
+            table[''] = w['plain']
+        route.fulfill(response=r, body=r.text() + f"\nmeta.jobFail = {{ 'base/charts-build': {json.dumps(table)} }};")
+    c.context.route(re.compile(r'/__setup/'), handler)
+    c.context.route(re.compile(r'/modules/data/meta\.js'), meta)
+    notes = "[...document.querySelectorAll('.f-note')].map(n => ({ text: n.textContent.replace(/[\\s\u00a0\u202f]+/g, ' ').trim(), kind: n.dataset.kind, act: n.querySelector('[data-act]')?.textContent || null }))"
+    c.open('help', docs=LEVEL3, wait=False, trigram='ABC')
+    c.until("!!(window.FrameJobsPill && document.getElementById('fSync'))", timeout=20000, what='the frame and the pill')
+    c.wait(800)
+    W = c.js(_CAUSE_ROWS_JS)
+    c.eq(sorted(c.js("() => Object.keys(window.JobCauseWords.reason)")), ['input', 'internal', 'offline', 'refused', 'unreachable', 'unreadable'], 'the six words of the launcher, one fragment each (`reason`, the one Données reads)', what='six words')
+    c.eq(W, _CAUSE_SAY, 'the sentence of each cause is COMPOSED from its fragment: « {name} : {fragment}. » (« {name}: » in the other languages), « Signalez-le. » only for `internal` and `unreadable`, `input` says nothing (the module that received the gesture says it)', what='composed')
+
+    def run(jid, result, cause=None, state='done'):
+        st['list']['place'] = job(jid)
+        c.until("document.getElementById('fSync')?.dataset.state === 'work' || document.getElementById('fLimit')?.hasAttribute('data-work')", timeout=15000, what=f'the job {jid} runs')
+        c.js("() => document.querySelectorAll('.f-note').forEach(n => n.remove())")
+        st['view'] = {'ok': True, 'id': jid, 'state': state, 'step': '', 'done': 120, 'total': 420, 'unit': 'charts', 'result': result, **({} if cause is None else {'cause': cause})}
+        st['list']['place'] = None
+        c.wait(3500)
+        return [n for n in c.js(notes) if n['kind'] == 'err']
+    tail = lambda row: norm(row.split('{name}')[1].strip(' :')) if '{name}' in row else norm(row)
+    has = lambda got, row: [n for n in got if tail(row) in norm(n['text'])]
+    # 1. the module has a sentence FOR this cause: it comes first
+    got = run('s1', {'ok': False, 'reason': 'chart-file-kept'}, cause='refused')
+    c.eq((len(got), len(has(got, w['refused'][i])), len(has(got, W['refused'][i]))), (1, 1, 0), '`refused` and the module has a sentence for `refused`: the module one, not the common one', what='1 module for the cause')
+    # 2. the module has none for this cause: the COMMON sentence, before the module sentence of its own reasons
+    for k, jid in (('offline', 's2a'), ('unreachable', 's2b'), ('unreadable', 's2d')):
+        got = run(jid, {'ok': False, 'reason': 'aside-full', 'cause': 'aside-full', 'limit': 3}, cause=k)
+        c.eq((len(got), len(has(got, W[k][i])), len(has(got, w['full'][i].replace('{n}', '3')))), (1, 1, 0), f'`{k}`: the common sentence of the cause comes BEFORE the sentence of the module for its own reason (aside-full)', what=f'2 common {k}')
+        c.eq([n['act'] for n in got], [None], f'`{k}`: no « Report » action here (the pill has none for a failed job, only for aside-full)', what=f'no action {k}')
+    # 3. internal or no cause: the module first, as before (its sentence for its own cause)
+    for k, jid in (('internal', 's3a'), (None, 's3b'), ('', 's3c'), ('EVIL <b>x</b>', 's3d')):
+        got = run(jid, {'ok': False, 'reason': 'aside-full', 'cause': 'aside-full', 'limit': 3}, cause=k)
+        c.eq((len(got), len(has(got, w['full'][i].replace('{n}', '3'))), any(tail(W[x][i]) in norm(n['text']) for n in got for x in ('offline', 'unreachable', 'unreadable'))), (1, 1, False), f'cause {k!r}: the module sentence first, no common sentence', what=f'3 module first {k}')
+    # 4. the module sentence with no cause comes after the common one, and before the general one
+    got = run('s4', {'ok': False, 'reason': 'chart-file-kept'}, cause='unreachable')
+    c.eq((len(has(got, W['unreachable'][i])), len(has(got, w['plain'][i]))), (1, 0), '`unreachable`, a reason the module does not know: the common sentence, not the sentence of the module with no cause', what='4 common before plain')
+    got = run('s4b', {'ok': False, 'reason': 'chart-file-kept'}, cause='internal')
+    c.eq((len(has(got, w['plain'][i])), len(has(got, W['internal'][i]))), (1, 0), '`internal` with a module sentence with no cause: the module one (the general one only without it)', what='4 plain for internal')
+    # 5. input: the module only, its sentence with no cause when it has one
+    got = run('s5', {'ok': False, 'reason': 'chart-file-kept'}, cause='input')
+    c.eq((len(has(got, w['plain'][i])), len(got)), (1, 1), '`input`: only the sentence of the module (the frame says nothing of its own)', what='5 input module')
+    # the result of the module is never a cause of the launcher: result.cause = « refused » without the word of the launcher says nothing of it
+    got = run('s6', {'ok': False, 'cause': 'refused'}, cause=None)
+    c.eq((len(has(got, W['refused'][i])), len(has(got, w['refused'][i]))), (0, 1), '`result.cause` is the module\'s own word: only the `cause` of the view of the job (the launcher) gives the common sentence', what='6 own word')
+    # 7. a module without a sentence with no cause: the general sentence (cause absent), nothing for `input`
+    st['bare'] = True
+    c.js("() => location.reload()")
+    c.until("!!(window.FrameJobsPill && document.getElementById('fSync'))", timeout=20000, what='the frame again')
+    c.wait(800)
+    got = run('s7a', {'ok': False, 'reason': 'chart-file-kept'}, cause=None)
+    c.eq((len(got), len(has(got, W['internal'][i]))), (1, 1), 'no cause and no sentence of the module: the general sentence of the jobs (`internal`)', what='7 general')
+    got = run('s7b', {'ok': False, 'reason': 'chart-file-kept'}, cause='input')
+    c.eq(len(got), 0, '`input` and no sentence of the module: NOTHING is said by the frame', what='7 input silent')
+    got = run('s7c', {'ok': False, 'reason': 'chart-file-kept'}, cause='unreadable')
+    c.eq((len(got), len(has(got, W['unreadable'][i]))), (1, 1), '`unreadable`: « fichier reçu illisible. Signalez-le. » whatever the module says', what='7 unreadable')
     c.check_errors()
 
 

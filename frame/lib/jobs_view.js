@@ -130,8 +130,9 @@
     stop: row('Arrêter', 'Stop', 'Anhalten', 'Detener'),
     endDone: row('{name} : terminé — {c}.', '{name}: finished — {c}.', '{name}: beendet — {c}.', '{name}: terminado — {c}.'),
     endRead: [row('{n} lue', '{n} read', '{n} gelesen', '{n} leída'), row('{n} lues', '{n} read', '{n} gelesen', '{n} leídas')],
-    endFailed: row('{name} : échec. Signalez-le.', '{name}: failed. Please report it.', '{name}: fehlgeschlagen. Bitte melden Sie es.',
-      '{name}: ha fallado. Notifíquelo.'),
+    endFailed: window.JobCauseWords?.row(
+      'internal'
+    ), // la phrase d'avant, `internal`, composée du fragment : UNE copie, frame/lib/job_cause_words.js (chargé avant ce fichier)
     endUnread: [row('{n} non lue', '{n} unread', '{n} nicht gelesen', '{n} sin leer'), row('{n} non lues', '{n} unread',
       '{n} nicht gelesen', '{n} sin leer')],
     // les pages d'une carte que la lecture a laissées de côté (`result.unreadPages` de base/charts-build { kept: true }) :
@@ -679,6 +680,24 @@
   }
   /** La phrase d'un refus 409 `forbidden` (la cause) ; '' si la cause n'est pas dans la liste. */
   const refusal = (cause, o) => has(CAUSE, cause) ? causeLine(cause, o) : '';
+  /** La CAUSE d'un échec que le lanceur pose à la fin du travail (tools/job_cause.py, `view().cause` : UN mot d'une liste fermée de six, '' quand le travail n'a pas échoué) : le mot, ou '' (tout autre texte). */
+  const FAIL_CAUSES = ['internal', 'unreadable', 'refused', 'unreachable', 'offline', 'input'],
+    failCause = c => typeof c === 'string' && FAIL_CAUSES.includes(c) ? c : '';
+  /** Ce que le cadre dit d'un travail échoué, par cause (les mots : frame/lib/job_cause_words.js) : { cause, row, common, again, silent }. `row` : la phrase (quatre langues, `{name}`), null quand le cadre n'a rien à dire ;
+   *  `common` : la cause a sa phrase commune (hors `internal`, hors cause absente) ; `again` : « Réessayer » a un sens (pas pour `unreadable`, reprendre le même fichier ne change rien et charge le site) ; `silent` : `input`,
+   *  le module qui a reçu le geste le dit déjà. `internal` et une cause absente gardent la phrase d'avant, avec « Réessayer ». */
+  function failSay(cause) {
+    const c = failCause(cause),
+      W = window.JobCauseWords,
+      row = c === 'input' ? null : W?.row?.(c || 'internal') ?? null;
+    return {
+      cause: c,
+      row,
+      common: !!row && c !== '' && c !== 'internal',
+      again: c !== 'unreadable' && c !== 'input',
+      silent: c === 'input'
+    };
+  }
   /** Les entrées du rail de Maintenance ajoutées au démarrage (APPS.maintenance.links, dans cet ordre). La carte « Travaux du lanceur » des Réglages, avec le lanceur du poste seulement (« Cartes » n'est plus ici : c'est une entrée du module Données, rangée contre lui, 21 déc. 2026). */
   const navLink = Object.freeze({
     id: 'jobs',
@@ -698,6 +717,8 @@
     endSay,
     lineHtml,
     nameOf,
+    failCause,
+    failSay,
     zoneWords,
     dur,
     lower,
