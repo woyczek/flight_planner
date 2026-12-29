@@ -9975,15 +9975,15 @@ def a149(c):
         c.js("() => { window.__shown.length = 0; const n = window.SogFrame.notify; n('with action', 'info', { key: 'a1', action: { label: 'Go', run() {} } }) }")
         c.eq(c.js(texts), ['with action'], 'the action note is shown', what='action shown')
         c.js("() => { const n = window.SogFrame.notify; n('later info', 'info', { key: 'i2' }); n('later alert', 'warn', { key: 'w2' }) }")
-        c.eq(c.js(texts), ['with action'], 'an information (and an alert) asked behind an action note WAIT: nothing shown is moved (N271, the ergonomist 24 Dec 2026)', what='info behind')
+        c.eq(c.js(texts), ['later alert'], 'an ALERT asked behind an action note goes in front of it, the information waits (the ergonomist, 29 Dec 2026: error, alert, action note, information)', what='alert in front')
         c.shot(f'A151_action_{c.width}_delivered.png')
         c.js(close)
-        c.eq(c.js(texts), ['later info'], 'the cross of the action note: what waited is shown next, in the order of arrival', what='info next')
+        c.eq(c.js(texts), ['later info'], 'the alert closed: the waiting notes come back, the information before the action note (arrival order, an action note waits)', what='info next')
         c.js(close)
-        c.eq(c.js(texts), ['later alert'], 'then the alert', what='alert')
+        c.eq(c.js(texts), ['with action'], 'then the action note, which was not thrown', what='action back')
         c.js(close)
         c.eq(c.js(texts), [], 'nothing left, nothing stuck (the action note went with its cross)', what='action closed')
-        c.eq(c.js('() => window.__shown'), ['with action', 'later info', 'later alert'], 'the three were SHOWN in turn (not only asked)', what='shown list')
+        c.eq(c.js('() => window.__shown'), ['with action', 'later alert', 'later info', 'with action'], 'all were SHOWN in turn (not only asked)', what='shown list')
         # the cap of eight drops information first, never an alert or an action
         c.js("() => { window.__shown.length = 0; const n = window.SogFrame.notify; n('first', 'info', { key: 'f0' }); n('keep me', 'warn', { key: 'w0' }); for (let i = 1; i <= 8; i++) n('i' + i, 'info', { key: 'q' + i }) }")
         seen = []
@@ -27397,6 +27397,13 @@ def k3070(c):
       document.querySelector('#fNotes .f-note [data-x]').click(); await wait(500); out.s4b = [tap, t2, t3, [shown(), chip()]];
       // 5. information notes alone: no chip on a standing phone (A504)
       await clear(); for (let i = 1; i <= 4; i++) N('Info ' + i, 'info', { key: 'x' + i }); await wait(500); out.s5 = [shown().length, chip()];
+      // 6. an ALERT in front of an action note of information or success (the ergonomist, 29 Dec 2026: error, alert, action note, information): the action note waits, counted; the cross brings it back;
+      //    an alert never in front of an error nor of another alert; an error in front of an alert; the information waits behind an alert
+      await clear(); N('Action six', 'ok', { key: 'a6', action: { label: 'Faire', run() {} } }); await wait(500); N('Alerte six', 'warn', { key: 'w6' }); await wait(500); out.s6 = [shown(), chip()];
+      N('Autre alerte', 'warn', { key: 'w6b' }); await wait(500); out.s6b = [shown(), chip()];
+      N('Erreur six', 'err', { key: 'e6' }); await wait(500); out.s6c = [shown(), chip()];
+      N('Alerte apres erreur', 'warn', { key: 'w6c' }); await wait(500); out.s6d = [shown(), chip()];
+      await clear(); N('Alerte sept', 'warn', { key: 'w7', action: { label: 'Faire', run() {} } }); await wait(500); N('Alerte huit', 'warn', { key: 'w8' }); await wait(500); out.s6e = [shown(), chip()];
       await clear(); return out }""")
     c.eq(r['s1'], [['a1'], '+1'], 'an information note yields to an action note: the action is shown, the information waits and the chip counts it', what='info yields')
     c.eq(r['s1b'], [['i1'], None], 'the action closed, the information waiting comes back (it was not thrown)', what='info read again')
@@ -27407,6 +27414,11 @@ def k3070(c):
     c.eq(r['s4b'], [[['c1'], '+2', [many, many, 'none']], [['c2'], '+1', [one, one, 'none']], [['c3'], None, None], [[], None]],
          'three action notes: « +2 », and its read name says « 2 autres notes » (the chip takes no touch: pointer-events none); the cross of the shown note makes the next one appear and the chip counts down (« +1 », « 1 autre note »), then leaves with the last', what='chip counts down')
     c.eq(r['s5'], [1, None], 'information notes alone: one shown, no chip on a standing phone', what='info alone')
+    c.eq(r['s6'], [['w6'], '+1'], 'an alert goes in front of an action note of success: the alert is shown, the action note waits and the chip counts it', what='alert in front')
+    c.eq(r['s6b'], [['w6'], '+2'], 'another alert never goes in front of an alert: it waits behind (counted)', what='alert behind alert')
+    c.eq(r['s6c'], [['e6'], '+3'], 'an error goes in front of an alert', what='error in front')
+    c.eq(r['s6d'], [['e6'], '+4'], 'an alert never goes in front of an error', what='alert behind error')
+    c.eq(r['s6e'], [['w7'], '+1'], 'an action note of the alert kind is not moved by another alert', what='alert action kept')
     c.check_errors()
 
 

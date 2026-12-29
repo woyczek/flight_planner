@@ -135,6 +135,9 @@
   const yields = (shown, kind, o) => shown.find(s => {
     if (o.at === 'gesture') return s.dataset.kind !== 'err'; // la réponse à un geste passe devant tout, sauf une erreur
     if (kind === 'err' && s.dataset.kind !== 'err') return true;
+    // une ALERTE passe devant une note à action de réussite ou d'information, comme une erreur (l'ergonome, 29 déc. 2026 ; ordre : erreur, alerte, note à action, information) : jamais devant une erreur ni une autre alerte ;
+    // la note à action qui cède retourne en tête de la file, comptée par « +n »
+    if (kind === 'warn' && !s.dataset.at && s._note.o.action && !['err', 'warn'].includes(s.dataset.kind)) return true;
     // une information montrée cède devant une note à ACTION (l'ergonome, 24 déc. 2026 : l'action porte ce que le pilote doit faire, l'information s'efface seule) ; jamais l'inverse (une information
     // ne prend pas la place d'une action), jamais une erreur ni la note d'un geste
     return !!o.action && !s._note.o.action && s.dataset.kind !== 'err' && !s.dataset.at;
