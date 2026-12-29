@@ -23,7 +23,9 @@
 // La ligne « Position » (SOG-0617, e), première ligne de la section pour MA mission pendant que son vol est démarré, avec ou sans tiroir :
 // « Position : X-Plane, reçue il y a n s » ou « Pas de position : … » ; seule, elle montre la section SANS titre et sans `data-mine`.
 //
-// API : show(host, { ctx, id, mission, changed, askSlot, readerHost, pollMs, restMs }) — pose la section dans `host` (l'élément
+// `said()` (facultatif) → { mission, noteOf } : la mission dans la langue de l'écran et la phrase de ses traductions (sheet_lang.js, passé par
+//   module.js : Carburant charge aussi ce fichier), ou null : la liseuse et l'ordre les montrent.
+// API : show(host, { ctx, id, mission, said, changed, askSlot, readerHost, pollMs, restMs }) — pose la section dans `host` (l'élément
 //   [data-drawers] de la fiche, redessiné avec elle : rappeler show à chaque dessin) ; askSlot : l'élément où va « Demander la suite » (par
 //   défaut [data-actslot] de la fiche) ; readerHost : où s'accrochent l'enveloppe et la liseuse (par défaut la fiche ; `null` : pas de liseuse,
 //   le volet du pilote est déjà le Brief) ; restMs : le repos de « Demander la suite » (une minute ; un banc le raccourcit) ;
@@ -464,6 +466,7 @@ function showDrawers(host, {
   ctx,
   id,
   mission,
+  said,
   changed,
   pollMs,
   restMs,
@@ -480,6 +483,7 @@ function showDrawers(host, {
   if (W && W.id === id && W.ctx === ctx) { // la fiche redessinée : la même vue, un nouvel élément
     Object.assign(W, {
       host,
+      said,
       onChanged: changed,
       askSlot,
       readerHost
@@ -499,6 +503,7 @@ function showDrawers(host, {
     id,
     ctx,
     host,
+    said, // les textes de la mission dans la langue de l'écran, lus à chaque dessin
     onChanged: changed, // la fiche à redessiner quand un tiroir s'ouvre (SOG-0448 : ses lieux apparaissent)
     askSlot, // où va « Demander la suite » (undefined : la place de la rangée des actions de la fiche ; null : nulle part)
     readerHost, // où s'accrochent l'enveloppe et la liseuse (undefined : la fiche ; null : pas de liseuse)
@@ -708,7 +713,7 @@ function paintFlight(w, c) {
   // (2) ce qui vient d'arriver : une enveloppe par message pas encore lu ; rien de son texte avant le geste
   const arrived = unread.length ? `<section data-dw-arrived><p class="dw-kick">${esc(w.tt(TX.kArrived))}</p>${unread.map(s => `<div class="dw-env" data-dw-env="${esc(s.id)}"><div class="dw-shape" role="img" aria-label="${esc(w.tt(RD.TX.envelope))}"><span></span></div><div class="dw-what"><b>${esc(w.tt(TX.envMsg))}</b><span class="f-muted">${esc(w.tt(TX.envAt, { t: hhmm(s.at) }))}</span></div><button type="button" class="primary" data-dw-open="${esc(s.id)}">${esc(w.tt(RD.TX.envOpen))}</button></div>`).join('')}</section>` : '';
   // (3) maintenant : le dernier message lu, entier ; sans message lu, l'ordre de mission
-  const view = pilotView(c.mission, read.map(s => s.id), {
+  const view = pilotView(w.said?.()?.mission || c.mission, read.map(s => s.id), {
       mine: true
     }),
     book = D.bookFor(D.readBook(c.doc, w.id), c.seance),
@@ -806,7 +811,8 @@ function reader(w, c, full) {
       open: false
     } : s) : c.states,
     opened = states?.filter?.(s => s.open).map(s => s.id) || [],
-    view = pilotView(c.mission, opened, {
+    say = w.said?.() || null,
+    view = pilotView(say?.mission || c.mission, opened, {
       mine: true
     }),
     flight = !!c.flying,
@@ -815,6 +821,7 @@ function reader(w, c, full) {
     ctx: w.ctx,
     id: w.id,
     view,
+    noteOf: say?.noteOf, // la phrase d'une traduction, sur la page qui la montre
     states,
     // les deux gestes et le compte des nouveaux messages, dans le pied fixe de la liseuse (en vol seulement)
     foot: flight ? {

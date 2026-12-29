@@ -14,6 +14,7 @@ export const meta = {
     'editor_drawers.js', 'catalog.js', 'catalog.yaml', 'editor_trial.js', 'editor_trial_view.js', 'editor_todo_view.js',
     'editor_thumb.js', 'editor_ident.js', 'editor_itin_move.js', 'editor_ends.js', 'editor_check.js', 'editor_map.js',
     'ask.js',
+    'sheet_lang.js', // la fiche dans la langue de l'écran ; importé par module.js et editor_check.js (I26)
     'mission_prompt.js', // « Demander des missions à un assistant » ; mission_prompt.js est construit (tools/build_mission_prompt.py)
     'assigned.js',
     'assigned_view.js',

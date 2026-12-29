@@ -515,6 +515,16 @@ An optional value out of its bounds is simply not read (`null`): `ceiling_ft` an
 replaced. « Tout est vérifié » in the workshop, then « Enregistrer », removes the key. Absent, or any other value: nothing is waiting.
 The pilot's screens do not read it.
 
+## 5 ter. The translations and the French they come from — `i18n`, `translated_from` (30 Dec 2026)
+
+`i18n: { en | de | es: { title, summary, detailed_description, objectives, notes, risks, maps, events, tracks } }` holds the same texts in
+another language, lists in the order of the French ones, `maps` and `events` by id (the request `PROMPT_GENERATEUR_MISSIONS.md` asks for them).
+
+`translated_from: { <language>: { <text>: "<French>-<translation>" } }`, at the top level: the fingerprints of the French text each
+translation comes from and of the translation itself (`modules/missions/sheet_lang.js`; not events nor tracks, which the sheet does not show). Written by « Ajouter des missions », never
+by an author or an assistant. Added again, a file keeps the value of a translation that has not changed (it may be late); a translation
+written again gets a new one. A fingerprint says that a text changed; it protects nothing.
+
 ## 6. Open points
 
 - **Ceiling and heights**: `ceiling_ft` is an altitude above sea level; `detection_height_ft` is a vertical distance to

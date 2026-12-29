@@ -42,6 +42,7 @@ import {
 import * as FL from './follow.js'; // SOG-0897 : le suivi d'une mission (mes CR, mes notes, mon abandon, la V2 lue) — le calcul pur
 import *
 as RF from './regfilters.js'; // les filtres de la liste (statut, théâtre, rendez-vous, ravitaillement, équipes), l'export CSV, les pastilles
+import * as LG from './sheet_lang.js'; // la fiche dans la langue de l'écran, sans jamais taire une traduction périmée
 import * as BM from './brief_map.js'; // SOG-0457 : « Théâtre », la carte de la mission dans le Brief
 import * as AS from './assigned.js'; // « Mes missions affectées » (SOG-0114 (A)) : le calcul pur
 import * as AV from './assigned_view.js'; // « Mes missions affectées » : lues et peintes (N315, sorti de ce fichier)
@@ -1308,7 +1309,7 @@ function draw(s) {
   if (was && was.dataset.id === s.open.row?.id) s.open.secs = new Set([...was.querySelectorAll('details.ms-sec[data-sec]')].filter(d => d
     .open).map(d => d.dataset.sec));
   const keep = edScrollKeep(s); // lot 6 : la page garde sa place d'un dessin de l'atelier à l'autre
-  s.el.innerHTML = `<style>${STYLE}</style>${s.ed ? '' : `<h1>${esc(s.tt(meta.title))}</h1>`}${s.ed ? edHtml(s) : s.open ? missionHtml(s) : s.add ? addHtml(s) : s.move ? moveHtml(s) : s.reg ? regHtml(s) : listHtml(s)}`;
+  s.el.innerHTML = `<style>${STYLE}${LG.STYLE}</style>${s.ed ? '' : `<h1>${esc(s.tt(meta.title))}</h1>`}${s.ed ? edHtml(s) : s.open ? missionHtml(s) : s.add ? addHtml(s) : s.move ? moveHtml(s) : s.reg ? regHtml(s) : listHtml(s)}`;
   if (s.open?.mission && !s.open.mission.hasCoords) legacyPngs(s);
   // SOG-0441 : la section « Tiroirs » de la fiche ouverte (repeinte dans l'élément neuf à chaque dessin), arrêtée hors de la fiche
   const dw = !s.ed && s.open?.mission ? s.el.querySelector('[data-drawers]') : null;
@@ -1316,6 +1317,7 @@ function draw(s) {
     ctx: s.ctx,
     id: s.open.row.id,
     mission: s.open.mission,
+    said: () => LG.readerOf(s), // la liseuse et l'ordre de mission dans la langue de la fiche
     doc: s.open.doc, // couloir C : « Exporter » (export_view.js) donne le document tel que lu
     changed: () => S === s && draw(s), // SOG-0448 : un tiroir s'ouvre — la fiche et le Détail montrent ses lieux (drawers_view.js sees)
     passage: p => MS.passageMin?.(s.open?.mission, p),
@@ -1557,12 +1559,14 @@ function missionHtml(s) {
     mission: whole,
     drawn
   } = s.open,
+    say = LG.sayOf(s.open, s.ctx.lang?.() || 'fr', CHECK.pending(s.open.doc)), // les textes dans la langue de l'écran ; null en français
     m = DW.sees(r.id,
-      whole), // SOG-0448 : ce que le pilote peut voir (pilotView du lecteur) — rien d'un tiroir fermé, ni dans la fiche ni dans le Détail
+      say?.mission || whole
+    ), // SOG-0448 : ce que le pilote peut voir (pilotView du lecteur) — rien d'un tiroir fermé, ni dans la fiche ni dans le Détail
     why = s.open.why ? `<p class="f-muted" data-why="${esc(s.open.why)}">${esc(s.open.why === 'late' ? s.tt(TX.late) : s.open.why === 'missing' ? s.tt(TX.missing, { id: r.id, t: r.title || '', p: `missions/${r.folder}/${r.file}` }) : s.tt(TX.unreadable, { e: s.open.err || s.tt(TX.noIdType) }))}</p>` : '';
   return `<div class="f-card ms-sheet" data-pane="mission" data-id="${esc(r.id)}"${s.open.detail ? ' data-detail' : ''}>
-    <section class="ms-first" data-first>${firstHtml(s, r, m, drawn, why)}</section>
-    <section class="ms-detail" data-detailpane>${m ? BM.slotHtml('wide', esc(s.tt(TX.regSheetTheatre))) + detailHtml(s, r, m) : ''}</section></div>`;
+    <section class="ms-first" data-first>${firstHtml(s, r, m, drawn, why, say)}</section>
+    <section class="ms-detail" data-detailpane>${m ? BM.slotHtml('wide', esc(s.tt(TX.regSheetTheatre))) + detailHtml(s, r, m, say) : ''}</section></div>`;
 }
 /** Sept lignes au plus, puis « N autres » replié (la règle 13 dans une section). */
 function seven(s, items) {
@@ -1630,8 +1634,8 @@ function sumCut(t) {
     sp = head.lastIndexOf(' ');
   return `${(sp > SUM_MAX * 0.8 ? head.slice(0, sp) : head).trimEnd()}…`;
 }
-/** La première page (voir missionHtml). */
-function firstHtml(s, r, m, drawn, why) {
+/** La première page (voir missionHtml) ; say : ses textes dans la langue de l'écran (sheet_lang.js). */
+function firstHtml(s, r, m, drawn, why, say) {
   const lang = s.ctx.lang?.() || 'fr',
     cat = m?.category || r.category,
     mig = MT.fromCategory(cat), // SOG-0202 T2 : une ancienne catégorie dite par son thème et sa série (« fret » → CAT · Fret)
@@ -1666,10 +1670,10 @@ function firstHtml(s, r, m, drawn, why) {
       const ch = m ? choiceHtml(s, MS.pilotView(m, [], { mine: false }) || m) : '',
         cat = kindLine.length || flownBadge ? `<span class="f-muted">${esc(kindLine.join(' · '))}${kindLine.length && flownBadge ? ' ' : ''}${flownBadge}</span>` : '';
       return cat || ch ? `<div class="ms-catline" data-cat>${cat}${ch}</div>` : '';
-    })()}
+    })()}${LG.noteHtml(s, say, [], 'sheet')}${LG.noteHtml(s, say, ['title'])}
     ${s.co?.filter ? coHtml(s, r) : ''}
-    ${m?.summary ? `<div class="ms-summary" data-summary><h3>${esc(s.tt(TX.sumTitle))}</h3><p data-sumtext>${esc(sumCut(m.summary))}</p>${m.summary.length > SUM_MAX ? `<button type="button" class="f-linkbtn" data-do="detail" data-readmore>${esc(s.tt(TX.readMore))}</button>` : ''}</div>` : ''}
-    ${m ? risks.length ? `<div data-risks><h3>${esc(s.tt(TX.risks))}</h3><ul class="ms-lines">${risks.slice(0, 3).map(x => `<li data-risk>${esc(x.hazard)}${x.mitigation ? ` → ${esc(x.mitigation)}` : ''}</li>`).join('')}</ul>${risks.length > 3 ? `<details class="ms-more" data-riskmore><summary class="f-muted">${esc(s.tt(TX.more, { n: risks.length - 3 }))}</summary><ul class="ms-lines">${risks.slice(3).map(x => `<li data-risk>${esc(x.hazard)}${x.mitigation ? ` → ${esc(x.mitigation)}` : ''}</li>`).join('')}</ul></details>` : ''}</div>` :
+    ${m?.summary ? `<div class="ms-summary" data-summary><h3>${esc(s.tt(TX.sumTitle))}</h3><p data-sumtext>${esc(sumCut(m.summary))}</p>${m.summary.length > SUM_MAX ? `<button type="button" class="f-linkbtn" data-do="detail" data-readmore>${esc(s.tt(TX.readMore))}</button>` : ''}${LG.noteHtml(s, say, ['summary'])}</div>` : ''}
+    ${m ? risks.length ? `<div data-risks><h3>${esc(s.tt(TX.risks))}</h3><ul class="ms-lines">${risks.slice(0, 3).map(x => `<li data-risk>${esc(x.hazard)}${x.mitigation ? ` → ${esc(x.mitigation)}` : ''}</li>`).join('')}</ul>${risks.length > 3 ? `<details class="ms-more" data-riskmore><summary class="f-muted">${esc(s.tt(TX.more, { n: risks.length - 3 }))}</summary><ul class="ms-lines">${risks.slice(3).map(x => `<li data-risk>${esc(x.hazard)}${x.mitigation ? ` → ${esc(x.mitigation)}` : ''}</li>`).join('')}</ul></details>` : ''}${LG.noteHtml(s, say, ['risks'])}</div>` :
     `<div data-risks><p class="f-muted" data-norisk>${esc(s.tt(TX.noRisk))}</p></div>` : ''}
     ${m ? BM.slotHtml('phone', esc(s.tt(TX.regSheetTheatre))) : '' /* SOG-0457 : au téléphone, Résumé, risques, Théâtre, Équipes */}${teams.length ? `<div data-teams><h3>${esc(s.tt(TX.teams))}</h3><ul class="ms-lines">${seven(s, teams.map(t => `<li data-team>${esc(t.name)}${t.role ? ` <span class="f-muted">${esc(t.role)}</span>` : ''}</li>`))}</ul></div>` : ''}
     ${zones.length ? `<p data-zones>${esc(s.tt(TX.zonesCount, { n: zones.length }))} : ${esc(zones.slice(0, 7).map(z => [z.id, z.name].filter(Boolean).join(' ')).join(', '))}${zones.length > 7 ? '…' : ''}</p>` : ''}
@@ -1681,7 +1685,7 @@ function firstHtml(s, r, m, drawn, why) {
 const mapHref = (r, extra) => `?app=pilot#maps?mission=${encodeURIComponent(r.id)}${Object.entries(extra).filter(([, v]) => v).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('')}`;
 /** Le détail (voir missionHtml) : description, objectifs, zones à activer, rendez-vous, route fournie, cartes fournies, charge et
  *  appareils ; une section vide n'est pas montrée. */
-function detailHtml(s, r, m) {
+function detailHtml(s, r, m, say) {
   const kept = s.open?.secs, // l'état laissé par le pilote (voir draw) ; sans lui, l'ouverture par défaut de chaque section
     sec = (id, title, body, open = false) => body ? `<details class="ms-sec" data-sec="${id}"${(kept ? kept.has(id) : open) ? ' open' : ''}><summary>${esc(s.tt(title))}</summary>${body}</details>` : '',
     km = v => `${Math.round(v * 10) / 10} km`,
@@ -1692,6 +1696,7 @@ function detailHtml(s, r, m) {
   // « Description » ne porte que la description détaillée (SOG-0291) ; le résumé n'a sa section ici que s'il est coupé sur la première page
   const sum = m.summary && m.summary.length > SUM_MAX ? `<p data-sumfull>${esc(m.summary)}</p>` : '',
     desc = [...m.details.map(p => `<p>${esc(p)}</p>`), m.notes?.length ? `<ul class="ms-lines">${m.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''].filter(Boolean),
+    said = (html, ...keys) => html ? html + LG.noteHtml(s, say, keys) : '', // la phrase d'une traduction, sous les textes de la section
     obj = [m.objectives.primary ? `<p><b>${esc(s.tt(TX.objPrimary))}</b> ${esc(m.objectives.primary)}</p>` : '', lines(m.objectives.secondary.map(x => `<li>${esc(x)}</li>`))].join(''),
     zones = lines(m.zones.map(z => `<li data-zone="${esc(z.id)}"><b>${esc(z.name || z.id)}</b> <span class="f-muted">${esc([z.kind, z.radiusKm !== null ? km(z.radiusKm) : z.polygon ? s.tt(TX.polygon) : '', z.role, z.timeMin !== null ? s.tt(TX.minutes, { n: z.timeMin }) : ''].filter(Boolean).join(' · '))}</span>${z.lat !== null && z.lon !== null ? ` <a class="f-linkbtn" data-zonemap href="${esc(mapHref(r, { map: zoneMap(z), zone: z.id }))}">${esc(s.tt(TX.onMap))}</a>` : ''}</li>`)),
     rdv = lines(m.rendezvous.map(p => `<li data-rdv><b>${esc(p.name || p.id)}</b> <span class="f-muted">${esc([p.participants.join(', '), p.role].filter(Boolean).join(' · '))}</span></li>`)),
@@ -1705,7 +1710,7 @@ function detailHtml(s, r, m) {
     load = `<dl class="f-dl">${dl(TX.operation, r.operation)}${dl(TX.route, [dep, arr].filter(Boolean).join(' → '))}${dl(TX.aircraft, ac)}${dl(TX.block, hmm(m.estimate?.blockMin || r.blockMin))}${dl(TX.payload, m.payload.description)}${dl(TX.massKg, m.payload.massKg !== null ? String(m.payload.massKg) : '')}${dl(TX.pax, m.payload.passengers !== null ? String(m.payload.passengers) : '')}</dl>${m.constraints?.length ? `<ul class="ms-lines">${m.constraints.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`;
   // la place du bouton documentation (SOG-0084, § 10.46) et l'historique des affectations (lot 5) viendront après la charge
   return `<button type="button" class="ms-tofirst" data-do="first">${esc(s.tt(TX.back))}</button>
-    ${sec('sum', TX.sumTitle, sum, true)}${sec('desc', TX.secDesc, desc.join(''), true)}${sec('obj', TX.secObj, obj)}${sec('zones', TX.secZones, zones)}${sec('rdv', TX.secRdv, rdv)}${sec('route', TX.secRoute, route)}${sec('maps', TX.secMaps, maps)}${sec('payload', TX.secPayload, load)}${sec('suivi', TX.svTitle, FL.suiviHtml(s, r, { TX, esc, day }) + RF.chosenHtml(s, r, { esc }), true)}`;
+    ${sec('sum', TX.sumTitle, sum, true)}${sec('desc', TX.secDesc, said(desc.join(''), 'detailed_description', 'notes'), true)}${sec('obj', TX.secObj, said(obj, 'objectives'))}${sec('zones', TX.secZones, zones)}${sec('rdv', TX.secRdv, rdv)}${sec('route', TX.secRoute, route)}${sec('maps', TX.secMaps, said(maps, 'maps'))}${sec('payload', TX.secPayload, load)}${sec('suivi', TX.svTitle, FL.suiviHtml(s, r, { TX, esc, day }) + RF.chosenHtml(s, r, { esc }), true)}`;
 }
 /** Les images héritées d'une mission sans coordonnées (le dossier de la mission, un nom de fichier vérifié par le lecteur) : lues en
  *  octets, montrées si ce sont des PNG ; rien sinon. */
@@ -2129,6 +2134,9 @@ function onClick(s, e) {
       });
     case 'first':
       return history.back();
+    case 'mslang': // la traduction ou le français, pour cette ouverture de la fiche seulement
+      LG.toggle(s.open, b.dataset.state);
+      return draw(s);
     case 'regopen':
       s.ctx.view?.('registry'); // le rail marque « Registre » comme après un clic dans le rail (SOG-0338)
       return regOpen(s);

@@ -21627,3 +21627,207 @@ def n402(c):
     c.eq(c.js(f"[...document.querySelectorAll('{R} [data-reglist] [data-rcheck]')].map(b => b.closest('[data-rowid]').dataset.rowid)"), ['X-960A'],
          'and the registry says « à vérifier » on its line', what='registry')
     c.js(_REG_CLEAR)
+
+
+def _lang_doc(mid, title='Relève au phare', summary='Le gardien attend.', notes=('Première note.', 'Seconde note.'), i18n=True, extra=''):
+    """An invented mission written in French, with the same texts in the three other languages (each said by its code: « en titre »)."""
+    langs = ''.join(f"""  {k}:
+    title: "{k} titre"
+    summary: "{k} résumé"
+    detailed_description: "{k} description"
+    objectives: {{ primary: "{k} objectif", secondary: ["{k} second objectif"] }}
+    notes: ["{k} note un", "{k} note deux"]
+    risks: [{{ hazard: "{k} danger", mitigation: "{k} parade" }}]
+    maps: {{ general: "{k} légende" }}
+""" for k in ('en', 'de', 'es'))
+    return f"""schema: helo-xp-mission
+schema_version: '2.0'
+mission: {{ id: {mid}, type: REG }}
+title: "{title}"
+summary: "{summary}"
+detailed_description: "La houle bat l'îlot."
+objectives: {{ primary: "Relever le gardien.", secondary: ["Rentrer avant la nuit."] }}
+origin: {{ name: "Base Test (XTST)", lat: 45, lon: 1 }}
+destination: {{ name: "Base Test Sud (XTSU)", lat: 44, lon: 2 }}
+turning_points:
+  - {{ id: PT1, name: Repère inventé, lat: 44.5, lon: 1.5 }}
+aircraft: [{{ type: EC45 H145 }}]
+risks: [{{ hazard: "Rafales", mitigation: "Face au vent" }}]
+notes: {list(notes)!r}
+maps: [{{ id: general, type: general, filename: carte.png, description: "Vue générale" }}]
+{extra}""" + (f'i18n:\n{langs}' if i18n else '')
+
+
+# the fingerprints written as « Ajouter des missions » writes them, the mark lifted as « Tout est vérifié » does; `now`: the French of today
+_LANG_STAMPED = """async ([was, now]) => { const C = await import('/modules/missions/editor_check.js'); if (!window.jsyaml) await import('/frame/lib/js-yaml.min.js');
+  const from = window.jsyaml.load(C.withMark(was, window.jsyaml)).translated_from; return now + 'translated_from: ' + JSON.stringify(from) + '\\n' }"""
+_LANG_PURE = """async (docs) => { const L = await import('/modules/missions/sheet_lang.js'), C = await import('/modules/missions/editor_check.js');
+  if (!window.jsyaml) await import('/frame/lib/js-yaml.min.js'); const Y = window.jsyaml, load = t => Y.load(t, { schema: Y.CORE_SCHEMA });
+  const base = load(docs.base), marked = load(C.withMark(docs.base, Y)), checked = C.bare(marked), of = (d, w) => L.statesOf(d, 'en', w);
+  const more = structuredClone(checked); more.risks.push({ hazard: 'Nuit' });
+  const old = structuredClone(checked); old.title = 'Autre titre'; const again = load(C.withMark(Y.dump(old), Y));
+  old.i18n.en.title = 'Another title'; const redone = C.bare(load(C.withMark(Y.dump(old), Y))), hand = structuredClone(checked); hand.i18n.en.title = 'By hand';
+  const same = structuredClone(base); same.i18n.en.title = same.title;
+  const odd = JSON.parse('{"title":"T","notes":["a"],"translated_from":{"en":"x","__proto__":{"title":"y"}},"i18n":{"en":{"title":{"a":1},"notes":"b","risks":7,"maps":[1],"objectives":null},"fr":3,"__proto__":{"title":"z"}}}');
+  return { none: of(base), pending: of(marked, C.pending(marked)), ok: of(checked), more: of(more).risks, kept: [again.translated_from.en.title === marked.translated_from.en.title, of(again, true).title, of(again, true).notes],
+    redone: [of(redone).title, L.statesOf(redone, 'de').title, of(hand).title], same: of(same).title, odd: [of(odd), !!L.stamps(odd), L.translated(odd, 'en', L.KEYS).title],
+    hole: L.translated({ maps: [null, 'carte.png', { id: 'a', description: 'Vue' }], i18n: { en: { maps: { '': 'x', a: 'View' } } } }, 'en', L.KEYS).maps, untouched: JSON.stringify(base) === JSON.stringify(load(docs.base)),
+    comment: C.withMark('# un commentaire\\n' + docs.base, Y).startsWith('# un commentaire') } }"""
+
+
+@case('N400', 'Missions › the sheet in the language of the screen, one mission per state: a translation up to date is shown without a word; French changed '
+      'since: the French text first, « This text is newer than its translation. » and the link to it; never compared: the translation, the sentence and the '
+      'link to the French text; no translation: French without a word; one text changed alone: said under that text; the choice lasts for this opening only',
+      'N', tags=('missions',), designs=('standard',), screens=True, langs4=True,
+      rule='the ergonomist, 30 Dec 2026 (mock-up fiche_langue_390_b, b2, c): « jamais une traduction périmée servie en silence »; the choice is written nowhere; '
+           'the ink is the one of the existing warnings; invented missions')
+def n400(c):
+    import datetime
+    import json
+    say = lambda k: norm(tx('modules/missions/sheet_lang.js', k, c.lang))
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    base = _lang_doc('X-970A')
+    r = c.js(_LANG_PURE, {'base': base})
+    keys = ('title', 'summary', 'detailed_description', 'objectives', 'notes', 'risks', 'maps')
+    c.eq([r['none'], r['pending'], r['ok']], [dict.fromkeys(keys, 'unknown'), dict.fromkeys(keys, 'unknown'), dict.fromkeys(keys, 'ok')],
+         'no fingerprint: never compared; waiting for its author: the same; checked: up to date', what='states')
+    c.eq([r['more'], r['kept'], r['same']], ['late', [True, 'late', 'unknown'], ''],
+         'a risk more than its translation is late; a file that comes back keeps its fingerprints; the same text in both languages says nothing', what='states 2')
+    c.eq(r['redone'], ['ok', 'late', 'unknown'], 'a translation written again and added again is up to date, the German one left as it was is late; one changed by hand is compared to nothing',
+         what='written again')
+    c.eq(r['hole'], [None, 'carte.png', {'id': 'a', 'description': 'View'}], 'an empty line of the list of maps stays as it is (Sécurisation, C1)', what='empty map')
+    c.ok(r['untouched'] and r['comment'] and isinstance(r['odd'][2], str), r, 'the document read is not changed, its comments stay, odd values never raise')
+    new = dict(title='Relève avancée', summary='Le gardien part plus tôt.', notes=('Une.', 'Deux.'))
+    late = _lang_doc('X-972A', **new).replace("La houle bat l'îlot.", 'La mer est calme.').replace('Relever le gardien.', 'Partir tôt.') \
+        .replace('Rafales', 'Brume').replace('Vue générale', 'Vue neuve')
+    st = lambda was, now: c.js(_LANG_STAMPED, [was, now])
+    docs = {'X-971A': st(_lang_doc('X-971A'), _lang_doc('X-971A')), 'X-972A': st(_lang_doc('X-972A'), late), 'X-973A': _lang_doc('X-973A'),
+            'X-974A': _lang_doc('X-974A', i18n=False), 'X-975A': st(_lang_doc('X-975A'), _lang_doc('X-975A', summary='Le gardien part plus tôt.'))}
+    off = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=20)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    idx = {'updatedAt': off, 'assignments': [{'mission': 'X-972A', 'title': 'Relève', 'pilot': 'ABC', 'callsign': 'TEST31', 'takeoff': off,
+                                              'status': 'affectée', 'role': 'mission'}]}
+    reg = 'missions:\n' + ''.join(f'  - {{ id: {k}, family: REG, title: Ligne {k}, folder: X_REG/{k}, files: [mission{k}.yaml] }}\n' for k in docs)
+    other = c.lang != 'fr'
+    F, D = f'{M} [data-first]', f'{M} [data-detailpane]'
+    notes = lambda root=F: c.js(f"[...document.querySelectorAll('{root} .ms-lang')].map(p => [p.dataset.langState, p.parentElement.closest('[data-first]') && "
+                                "(p.closest('[data-summary]') ? 'summary' : 'top'), p.innerText.replace(/\\s+/g, ' ').trim()])")
+    seen = lambda: [norm(c.js(f"document.querySelector('{F} h2').childNodes[1].textContent.trim()")), norm(c.text(f'{F} [data-sumtext]'))]
+    line = lambda a, b: f'{say(a)} {say(b)}'
+    tr = [f'{c.lang} titre', f'{c.lang} résumé']
+    for w in (390, 1280):
+        c.page.set_viewport_size({'width': w, 'height': c.height})
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        c.js(_DW_CLEAR)
+        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', reg], ['missions/affectations.json', json.dumps(idx)]] +
+             [[f'missions/X_REG/{k}/mission{k}.yaml', v] for k, v in docs.items()])
+        c.open('missions', wait=False, app='company')
+        c.until(f"!!document.querySelector('{M} [data-list] [data-id=\"X-971A\"]')", timeout=20000, what='the list')
+
+        def sheet(mid):
+            if c.count(f'{M} [data-pane=mission]'):
+                c.tap(f'{M} [data-do="back"]')
+                c.until(f"!!document.querySelector('{M} [data-pane=list]')", timeout=8000, what='back to the list')
+            c.tap(f'{M} [data-list] [data-id="{mid}"]')
+            c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === '{mid}' && !!document.querySelector('{F} [data-sumtext]')", timeout=10000, what=mid)
+
+        sheet('X-971A')
+        c.eq([seen(), notes()], [tr if other else ['Relève au phare', 'Le gardien attend.'], []], f'{w} px: up to date, the translation without a word', what='ok')
+        body = c.js(f"document.querySelector('{M} .ms-sheet').textContent")
+        for word in ('description', 'objectif', 'second objectif', 'note un', 'note deux', 'danger', 'parade', 'légende'):
+            c.eq(f'{c.lang} {word}' in body, other, f'{w} px: {word}, in the language of the screen', what=word)
+        sheet('X-974A')
+        c.eq([seen(), notes()], [['Relève au phare', 'Le gardien attend.'], []], f'{w} px: no translation, French without a word', what='none')
+        sheet('X-972A')
+        fr = [new['title'], new['summary']]
+        c.eq([seen(), notes()], [fr, [['late', 'top', line('late', 'toLang')]] if other else []], f'{w} px: late, French first, said once under the title', what='late')
+        c.shot(f'N400_{c.design}_{w}_{c.lang}_late.png')
+        if other:
+            c.eq(notes(D), [], f'{w} px: one sentence for the whole sheet', what='detail')
+            ink = c.js(f"""(() => {{ const e = document.querySelector('{F} .ms-lang .f-warn'), p = document.createElement('i'); p.style.color = 'var(--sog-warn)'; e.after(p);
+              const r = [getComputedStyle(e).color, getComputedStyle(p).color]; p.remove(); const b = document.querySelector('{F} .ms-lang button'), q = b.closest('p'), g = document.createRange();
+              g.selectNodeContents(b); const x = g.getBoundingClientRect(), y = e.getBoundingClientRect(), z = q.getBoundingClientRect();
+              return [r[0] === r[1], x.top >= y.bottom - 1 ? Math.round(x.left - z.left) : 0, b.getBoundingClientRect().height] }})()""")
+            c.ok(ink[0] and ink[1] == 0 and (w > 390 or ink[2] >= 44), ink, f'{w} px: the ink of the warnings, the link on the edge of the sentence, a finger high')
+            c.tap(f'{F} [data-do=mslang]')
+            c.eq([seen(), notes()], [tr, [['late', 'top', line('lateShown', 'toFrench')]]], f'{w} px: touched, the translation said older', what='late shown')
+            c.tap(f'{F} [data-do=mslang]')
+            c.eq(seen(), fr, f'{w} px: and back to French', what='back')
+            c.tap(f'{F} [data-do=mslang]')
+            sheet('X-971A')
+            sheet('X-972A')
+            c.eq(seen(), fr, f'{w} px: opened again, the choice is forgotten', what='forgotten')
+        # the page by page reader of MY mission says it on the page that shows these texts
+        c.until(f"!!document.querySelector('{M} .ms-actions [data-rd-read]')", timeout=10000, what='« Lire la mission »')
+        c.tap(f'{M} [data-rd-read]')
+        c.until(f"!!document.querySelector('{M} [data-reader] [data-rd-open]')", timeout=6000, what='the envelope')
+        c.tap(f'{M} [data-rd-open]')
+        page = f'{M} [data-rd-page=order]'
+        c.until(f"!!document.querySelector('{page}')", timeout=6000, what='the order')
+        c.eq([norm(c.text(f'{page} h3')), [n[2] for n in notes(page)]], [fr[0], [line('late', 'toLang')] if other else []], f'{w} px: the reader says it too', what='reader')
+        c.shot(f'N400_{c.design}_{w}_{c.lang}_reader.png')
+        if other:
+            c.tap(f'{page} [data-do=mslang]')
+            c.until(f"document.querySelector('{page} h3')?.textContent === '{tr[0]}'", timeout=5000, what='the translation on the same page')
+        c.tap(f'{M} [data-rd-back]')
+        sheet('X-973A')
+        c.eq([seen(), notes()], [tr, [['unknown', 'top', line('unknown', 'toFrench')]]] if other else [['Relève au phare', 'Le gardien attend.'], []],
+             f'{w} px: never compared, the translation with the sentence', what='unknown')
+        c.shot(f'N400_{c.design}_{w}_{c.lang}_unknown.png')
+        if other:
+            c.tap(f'{F} [data-do=mslang]')
+            c.eq([seen(), notes()], [['Relève au phare', 'Le gardien attend.'], [['unknown', 'top', line('unknown', 'toLang')]]], f'{w} px: the French text', what='unknown French')
+        sheet('X-975A')
+        c.eq([seen(), notes()], [[tr[0], 'Le gardien part plus tôt.'], [['late', 'summary', line('late', 'toLang')]]] if other else
+             [['Relève au phare', 'Le gardien part plus tôt.'], []], f'{w} px: the summary changed alone: said under it, the rest translated', what='one text')
+        c.shot(f'N400_{c.design}_{w}_{c.lang}_one.png')
+        c.ok(c.js('document.documentElement.scrollWidth <= innerWidth'), 'wider', f'{w} px: no horizontal scroll')
+        c.eq([c.js(_TEXT_OF, f'missions/X_REG/{k}/mission{k}.yaml') == v for k, v in docs.items()], [True] * 5, f'{w} px: nothing written in the missions', what='files')
+    c.js(_DW_CLEAR)
+
+
+@case('N401', 'Missions › a translated mission from « Ajouter des missions » to a retouch in the workshop: the fingerprints of its French texts are in the file; '
+      'the title changed and saved, they stay, and the translation of the title alone is late',
+      'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='the ergonomist, 30 Dec 2026: a French text retouched after its translation is never served translated in silence; invented mission')
+def n401(c):
+    path = 'missions/X_REG/X-976A/missionX-976A.yaml'
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_REG_CLEAR)
+    c.js(_TEXTS_JS, _LC_TEXTS)
+    c.open('missions', wait=False, app='company')
+    c.until(f"!!document.querySelector('{M} [data-do=add]')", timeout=15000, what='« Ajouter des missions »')
+    c.tap(f'{M} [data-do="add"]')
+    c.page.fill(f'{M} [data-pane=add] textarea[data-k=addtext]', _lang_doc('X-976A'))
+    c.tap(f'{M} [data-do="addread"]')
+    c.until(f"!!document.querySelector('{M} [data-do=addwrite]:not([disabled])')", timeout=8000, what='the file read')
+    c.tap(f'{M} [data-do="addwrite"]')
+    reg_wait_text(c, lambda t: 'X-976A' in t)
+    states = """async (t) => { const L = await import('/modules/missions/sheet_lang.js'), Y = window.jsyaml, d = Y.load(t, { schema: Y.CORE_SCHEMA });
+      return [L.statesOf(d, 'de', d.author_check === 'pending'), Object.keys(d.translated_from || {})] }"""
+    first = c.js(_TEXT_OF, path) or ''
+    got = c.js(states, first)
+    c.eq([set(got[0].values()), got[1]], [{'unknown'}, ['en', 'de', 'es']], 'added: the fingerprints are there, nothing is compared before its author', what='added')
+    c.tap(f'{M} [data-do="regopen"]')
+    c.until(_REG_READ, timeout=20000, what='the registry read')
+    c.tap(f'{R} [data-rowid="X-976A"]')
+    c.until(f"!!document.querySelector('{R} [data-regsheet] [data-do=edmodify]')", timeout=8000, what='its sheet')
+    c.tap(f'{R} [data-regsheet] [data-do="edmodify"]')
+    ed_reveal(c)
+    c.tap(f'{E} [data-edcheck] [data-do=edchecked]')
+    _tab(c, 'mission')
+    if not c.count(f'{E} input[data-k=edtitle]'):
+        c.tap(f'{E} [data-steps] [data-step="cadre"]')
+        _tab(c, 'mission')
+    c.until(f"!!document.querySelector('{E} input[data-k=edtitle]')", timeout=8000, what='the title')
+    c.page.fill(f'{E} input[data-k=edtitle]', 'Titre retouché')
+    c.page.keyboard.press('Tab')
+    c.tap(f'{E} [data-do="edsave"]')
+    for _ in range(40):
+        text = c.js(_TEXT_OF, path) or ''
+        if 'Titre retouché' in text:
+            break
+        c.wait(250)
+    c.ok('Titre retouché' in text and 'author_check' not in text, text[:400], 'saved, the mark lifted')
+    got = c.js(states, text)
+    c.eq([got[0].pop('title'), set(got[0].values())], ['late', {'ok'}], 'the title alone is late, the other texts are up to date', what='after')
+    c.js(_REG_CLEAR)

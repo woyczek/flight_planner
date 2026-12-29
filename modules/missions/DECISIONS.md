@@ -477,3 +477,12 @@
     the line, or the author of ten missions could not tell which ones remain.
   - The series asked for is read in the facts of the registry (`regfilters.js` `factsOf`): the rows of the list do not carry it, and the
     request said « série 1 » for a family already at its second (N398 caught it).
+- **30 Dec 2026 — the sheet in the language of the screen; a late translation is never shown in silence** (the ergonomist, on a mock-up of
+  the real screen). French first when it is newer: it is the right text; the translation is one touch away.
+  - The fingerprint is taken when the mission is READ, not at « Tout est vérifié »: the French may be retouched in the workshop between the
+    two, and a fingerprint taken then would have declared an old translation up to date. It counts only once the author has checked.
+  - The translation has its fingerprint too: a file exported, translated again and added again is up to date once checked, and the same file
+    added again without a new translation stays late.
+  - A list with a line more or less than its translation is late even without a fingerprint: line by line, a hazard would be shown with the
+    mitigation of another. The translation of such a list is shown alone, never mixed with French lines.
+  - Known: a risk removed in the workshop leaves its translations too, and yet the risks are said late (the French did change).

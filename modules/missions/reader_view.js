@@ -18,6 +18,7 @@
 //   lus : « 1 nouvelle »), onSeen, onAsk, onYes, onNo } — le PIED FIXE sous les pages : le pager, le compte des nouveaux (sans tourner la page), la réponse
 //   d'un geste et les deux gestes « Objet en vue » et « Demander la suite » (les mêmes entrées du juge que le bloc). openReader() ouvre la liseuse (le lien
 //   « Lire l'ordre de mission » du bloc).
+//   noteOf(textes) → la phrase d'une traduction et son lien (sheet_lang.js), déjà échappés : dits sur la page qui montre ces textes.
 //   SOG-0442 : `changed` (vrai quand l'ordre a été modifié après ma lecture : l'enveloppe refermée dit « Ordre modifié depuis votre lecture. »),
 //   `hrefs` = { mission, ferry } (les adresses de « Préparer ce vol » et de « Préparer ce convoyage », assigned.js prepareHref ; ferry '' sans
 //   convoyage à voler avant la mission) ; `line` porte aussi standby, ferryLeg et mates (assigned.js lineOf, matesOf).
@@ -264,11 +265,11 @@ const num = n => {
 function bodyHtml(p) {
   if (p.kind === 'order') return `<span class="rd-kick">${esc(tt(TX.kOrder))}</span><h3>${esc(p.title)}</h3>
     <dl>${dl(TX.mission, p.mission.join(' · '))}${dl(TX.pilot, p.pilot.join(' · '))}${dl(TX.callsign, p.callsign)}${dlh(TX.aircraft, p.registration ? `<span class="rd-nobr">${esc(p.registration)}</span>${p.assignedType || p.aircraft.length ? ` · ${esc(p.assignedType || p.aircraft.join(', '))}` : ''}` : esc(p.aircraft.join(', ')))}${p.standby ? `<dt>${esc(tt(TX.standby))}</dt><dd data-rd-standby>${esc(standbyText(p.standby, p.takeoff ? '' : p.assignedFrom || p.departure))}</dd>` : ''}${p.ferryLeg ? `<dt>${esc(tt(TX.ferryLeg))}</dt><dd data-rd-ferry>${ferryHtml(p.ferryLeg)}</dd>${ferryBtn()}` : ''}${p.takeoff ? dl(TX.takeoff, [fmtDayZ(p.takeoff), p.departure].filter(Boolean).join(', ')) : dl(TX.departure, p.departure)}${dl(TX.arrival, p.arrival)}${dlh(TX.mates, matesHtml(p.mates))}</dl>
-    ${p.summary ? `<p data-rd-summary>${esc(p.summary)}</p>` : ''}`;
+    ${p.summary ? `<p data-rd-summary>${esc(p.summary)}</p>` : ''}${A.o.noteOf?.(['title', 'summary']) || ''}`;
   if (p.kind === 'brief') return `<span class="rd-kick">${esc(tt(TX.kBrief))}</span>
     ${p.details.map(x => `<p>${esc(x)}</p>`).join('')}${p.notes.length ? `<ul>${p.notes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     ${p.primary ? `<p><b>${esc(tt(TX.objPrimary))}</b><br>${esc(p.primary)}</p>` : ''}
-    ${p.secondary.length ? `<p><b>${esc(tt(TX.objSecondary))}</b></p><ul>${p.secondary.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`;
+    ${p.secondary.length ? `<p><b>${esc(tt(TX.objSecondary))}</b></p><ul>${p.secondary.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${A.o.noteOf?.(['detailed_description', 'notes', 'objectives']) || ''}`;
   if (p.kind === 'route') return `<span class="rd-kick">${esc(tt(TX.kRoute))}</span><h3>${esc([p.departure, p.arrival].filter(Boolean).join(' → '))}</h3>
     <dl>${dl(TX.departure, p.departure)}${dl(TX.arrival, p.arrival)}${dl(TX.level, p.levelFt ? `${num(p.levelFt)} ft` : '')}${dl(TX.speed, p.speedKt ? `${num(p.speedKt)} kt` : '')}${dl(TX.distance, p.nm ? `${num(Math.round(p.nm))} NM` : '')}</dl>
     ${p.turns.length ? `<p><b>${esc(tt(TX.points))}</b></p><ol data-rd-turns>${p.turns.map(x => `<li>${esc([x.id, x.name].filter(Boolean).join(' · '))}</li>`).join('')}</ol>` : ''}

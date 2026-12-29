@@ -8,6 +8,7 @@
 //   pending(doc) → la mission attend son auteur ; bare(doc) → le document sans la marque ;
 //   withMark(text, Y, doc) → le texte YAML avec la marque, ses commentaires et sa mise en page gardés (la forme de move.js) ; doc : la mission
 //     déjà lue, dont le fichier est réécrit quand ce texte n'est pas UN document YAML — une mission ajoutée n'est jamais écrite sans la marque ;
+//     une mission traduite reçoit aussi l'empreinte du français de chaque traduction (`translated_from`, sheet_lang.js) ;
 //   settled(e, doc) → le document de la séance, sans la marque une fois levée ;
 //   barHtml(s, doc) → l'encadré sous le titre ; rowHtml(doc, placed) → « position à vérifier » sur la ligne d'un lieu ;
 //   badgeHtml(s) → la pastille « à vérifier » de la ligne et de la fiche du registre ;
@@ -21,6 +22,10 @@ import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (Fra
 import {
   plain
 } from '../../frame/lib/untrusted.js'; // un objet simple : la règle du cadre
+import {
+  STAMPS,
+  stamps
+} from './sheet_lang.js'; // l'empreinte du français dont vient chaque traduction
 
 const esc = globalThis.FrameEsc,
   MARK = 'author_check',
@@ -73,12 +78,22 @@ export function withMark(text, Y, known = null) {
   }
   if (!plain(doc)) doc = plain(known);
   if (!doc) return null;
-  const want = {
-    ...bare(doc),
-    [MARK]: PENDING
-  };
-  const lines = src.replace(/\r\n/g, '\n').split('\n').filter(l => !l.startsWith(`${MARK}:`)),
-    out = `${lines.join('\n').replace(/\n*$/, '\n')}${MARK}: ${PENDING}\n`;
+  // l'empreinte se prend à la lecture, quand le français et ses traductions viennent d'arriver ensemble : une retouche du français dans
+  // l'atelier, avant ou après « Tout est vérifié », se voit donc toujours
+  const {
+    [STAMPS]: had, ...rest
+  } = bare(doc),
+    from = stamps(doc),
+    want = {
+      ...rest,
+      ...(from ? {
+        [STAMPS]: from
+      } : {}),
+      [MARK]: PENDING
+    },
+    ours = l => l.startsWith(`${MARK}:`) || l.startsWith(`${STAMPS}:`),
+    lines = src.replace(/\r\n/g, '\n').split('\n').filter(l => !ours(l)),
+    out = `${lines.join('\n').replace(/\n*$/, '\n')}${from ? `${STAMPS}: ${JSON.stringify(from)}\n` : ''}${MARK}: ${PENDING}\n`;
   try {
     if (JSON.stringify(read(out)) === JSON.stringify(want)) return out.replace(/\n/g, nl);
   } catch {
