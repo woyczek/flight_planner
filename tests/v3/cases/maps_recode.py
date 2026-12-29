@@ -26405,6 +26405,26 @@ def k3316(c):
     c.check_errors()
 
 
+# A SIGMET whose zone passes the antimeridian (Sécurisation, 29 Dec 2026): the view's projection takes each longitude to its copy of the world nearest the centre,
+# so a ring 175° E → 175° W drawn vertex by vertex had a side across the whole map. A projection of 2 px per degree centred on 0° (x = 2 × the copy nearest 0°):
+# the ring (10° N 175° E, 10° N 175° W, 0° 175° W, 0° 175° E) comes out in one piece, at x 350 then 370 — never −350.
+_K3317_RING = """async () => { const m = await import('/modules/maps/sigmet_coupe.js?v=0'), near = (o, c) => o + 360 * Math.round((c - o) / 360),
+  toC = (a, o) => ({ x: 2 * near(o, 0), y: -2 * a }),
+  ring = [{ lat: 10, lon: 175 }, { lat: 10, lon: -175 }, { lat: 0, lon: -175 }, { lat: 0, lon: 175 }];
+  return { one: m.ringPx(ring, toC).map(q => [q.x, q.y]), alone: m.ringPx([{ lat: 46, lon: -0.5 }, { lat: 46, lon: 0.5 }], toC).map(q => [q.x, q.y]) } }"""
+
+
+@case('K3317', 'A SIGMET zone that passes the antimeridian is drawn in one piece on the Map: its vertices in pixels never jump across the map', 'D',
+      tags=('maps', 'weather'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='Sécurisation (29 Dec 2026), on drawSigmetPlan: a ring that passes the antimeridian was drawn as it came, a line across the map, while contains '
+      'handles it. Red before: no ringPx (the side 175° E → 175° W went from x 350 to x −350)')
+def k3317(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js(_K3317_RING)
+    c.eq(got['one'], [[350, -20], [370, -20], [370, 0], [350, 0]], 'the ring 175° E → 175° W in one piece: x 350, 370, 370, 350 (never −350)', what='antimeridian')
+    c.eq(got['alone'], [[-1, -92], [1, -92]], 'a ring far from the antimeridian keeps the projection as it is', what='ordinary ring')
+
+
 # ---- « Notes de la Carte » (lot 3 of beta 1, the ergonomist 24 Dec 2026): « un contenu qui ne s'atteint que par un glisser que rien n'annonce n'est pas atteignable »
 # what the sheet says of its notes: the Notes button (shown, name, pressed, its icon and dot), the notes (count, box), the position and the heights
 _K33_JS = """() => { const S = window.__mp.S, b = document.querySelector('[data-module=maps] .mp-chip[data-notes]'), n = S.notesEl, r = e => e.getBoundingClientRect(),
