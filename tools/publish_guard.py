@@ -108,9 +108,29 @@ def _verdict(data, keys):
     held = {k: s for k in sorted((k for k in keys if _zone_ok(k[0])), key=lambda k: (k[0], k[1] or '')) if (s := sources_of(data, *k))}
     if not held:
         return {}
+    return _uncovered(data, held)
+
+
+def _uncovered(data, held):
+    """{ clé : [sources que la coche du lanceur ne couvre pas] } pour { clé : [sources] }, la coche relue ici ; les clés sans source non couverte sont omises."""
     tick = personal_use.read(data) if data else {'certified': False}
     covered = tick.get('sources') if tick.get('certified') else []
     return {k: miss for k, srcs in held.items() if (miss := [x for x in srcs if covered is not None and (x == ALL or x not in covered)])}
+
+
+def doubt(data, paths):
+    """{ zone: [sources non couvertes] } pour des chemins de sia/base/ dont les octets ne sont plus ceux de l'arbre (un commit pas encore envoyé les porte encore : tools/sync_unsent.superseded) : l'enregistrement
+    d'aujourd'hui ne dit rien de ce qu'une ANCIENNE construction a lu ; on juge donc sur le CATALOGUE (les sources sous licence de son pays ; `*` sans catalogue), la coche relue ici. Un pays sans source sous
+    licence au catalogue ne peut rien avoir lu de tel : jamais gardé. cities_major.json écrasé : toutes les zones du poste (il peut porter ce que n'importe laquelle a lu)."""
+    zones = {k[0] for p in paths if (k := _key(p)) and _zone_ok(k[0])}
+    if MAJOR in paths:
+        zones |= zones_of(data, ())
+    held = {}
+    for z in sorted(zones):
+        cat = catalogue(z)
+        if cat is None or cat:
+            held[z] = [ALL] if cat is None else cat
+    return _uncovered(data, held) if held else {}
 
 
 def guarded(data, changes=(), exclude=()):
@@ -303,8 +323,12 @@ def put_back(data, merged, before_index=None):
                 continue
         elif merged and now is not None and p == MAJOR:
             raw = None      # celui du dépôt
-            if held != now:      # le dépôt l'a changé : la copie du poste n'est PAS supprimée (une donnée compilée n'est jamais purgée), elle reste dans data/local/held/ (la dernière seulement)
-                os.replace(_aside(data, p), _aside(data, p) + REPLACED)
+            if held != now:      # le dépôt l'a changé : la copie du poste n'est PAS supprimée (une donnée compilée n'est jamais purgée), elle reste dans data/local/held/ sous un nom libre (`.replaced`, `.replaced2`, … : une copie plus ancienne n'est jamais écrasée)
+                spare, n = _aside(data, p) + REPLACED, 1
+                while os.path.lexists(spare):
+                    n += 1
+                    spare = f'{_aside(data, p)}{REPLACED}{n}'
+                os.replace(_aside(data, p), spare)
         if raw is not None and raw != now:
             _write(target, raw)
             if _read(target) != raw:

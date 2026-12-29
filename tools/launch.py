@@ -27,6 +27,7 @@ import state_roots  # où le lanceur garde son état : à côté de lui (zip) ou
 if __name__ == '__main__':
     state_roots.gate(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # installé : dossiers d'état faits (0700) AVANT les modules qui les lisent ; repère illisible : la phrase et la sortie 1
 import code_stamp  # SOG-0833 : l'empreinte du code chargé, prise AVANT le reste ; regen_jobs refuse un travail de construction ou de lecture si le disque a changé depuis
+import sync_unsent  # le geste qui retire la base sous licence des commits pas encore envoyés (A1d)
 import data_sync  # synchronisation git du pool de données (bouton « Synchroniser ») ; git durci (data_sync.git_cmd)
 import data_guard  # .js de data/ : servis seulement s'ils suivent le format des fichiers de données
 import data_inventory  # inventaire en lecture seule de ce que « data » recouvre sur ce poste (SOG-0010, lot E2)
@@ -1363,6 +1364,22 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             with INDEX_LOCK:
                 index_availability()
                 index_users()
+        return self._json(r)
+
+    @route('GET', '/__setup/sync-unsent', public='poste')
+    def _get_sync_unsent(self, path):
+        # A1d : « Retirer la base de ce qui doit partir » : le plan, sans rien changer ni aucun réseau (tools/sync_unsent.py) ; ce poste seulement
+        if not self._allowed() or self._lan():
+            return self._json({'error': 'refusé'}, 403)
+        return self._json(sync_unsent.route(DATA, SYNC_LOCK))
+
+    @route('POST', '/__setup/sync-unsent', public='poste')
+    def _post_sync_unsent(self, path, body):
+        # le geste, sur l'empreinte du plan que l'utilisateur a vu ({ confirm, author }) ; refusé pendant une fusion, un rebase ou une autre synchronisation
+        if not self._allowed() or self._lan():
+            return self._json({'error': 'refusé'}, 403)
+        r = sync_unsent.route(DATA, SYNC_LOCK, body or b'{}')
+        sync_status_reset()
         return self._json(r)
 
     @route('GET', '/__setup/sync-rewritten', public='poste')

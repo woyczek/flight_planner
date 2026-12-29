@@ -11096,3 +11096,213 @@ def k3231(c):
                 'stopped': (False, True, False, []),
                 'record': (True, ([], 'c'), True, True, 'c', {'a': 1}, (None, None), True)},
          'a commit already made with a guarded zone is not sent (code guard-unpushed, the zone, nothing undone; the tick read again), the same commit goes when the tick covers it, a stop in the preparation of the merge puts the files back, and the record loses `licensed` before install', what='already committed')
+
+
+def _unsent_world(tmp, n, zone='no', seed=False):
+    """A bare remote, a first clone A (the first pass), and a second clone B with a build record naming `licensed`: (remote, A, B, helpers). The paths are those of a zone `zone` (a country with a licence source in the catalogue: `no`, `fr` has none)."""
+    import json
+    import types
+    base = Path(tmp, str(n))
+    remote, a, b = (str(base / x) for x in ('remote.git', 'A', 'B'))
+    base.mkdir()
+    sh = lambda *args, cwd=str(base): subprocess.run(['git', *args], cwd=cwd, check=True, capture_output=True)
+
+    def put(root, rel, obj):
+        p = Path(root, *rel.split('/'))
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(obj, separators=(',', ':')), encoding='utf-8')
+    sh('init', '--bare', '-b', 'main', remote)
+    sh('clone', '-q', remote, a)
+    import data_sync as DS
+    put(a, 'disponibilites/AAA/w.json', {'x': 1})
+    put(a, 'sia/base/index.json', {'zones': {'de': {'cycle': 'c', 'v': 1}}})
+    assert DS.run(a, 'AAA', gesture=True)['ok']
+    zf = f'sia/base/{zone}/c/airports.json'
+    if seed:      # the zone file is ALREADY on the remote (sent by A, whose tick covers the sources)
+        import personal_use
+        personal_use.write(a, True, False)
+        put(a, zf, [0])
+        assert DS.run(a, 'AAA', gesture=True)['pushed']
+    sh('clone', '-q', remote, b)
+    for x in (a, b):
+        sh('config', 'user.name', 'essai', cwd=x)
+        sh('config', 'user.email', 'essai@example.invalid', cwd=x)
+    record = lambda licensed: put(b, f'local/build/{zone}.json', {'zone': zone, 'cycle': 'c', 'personal': ['x'], 'licensed': licensed})
+    commit = lambda msg, *paths: (sh('add', '-f', *paths, cwd=b), sh('commit', '-q', '-m', msg, cwd=b))
+    has = lambda repo, rel, rev='main': subprocess.run(['git', '-C', repo, 'cat-file', '-e', f'{rev}:{rel}'], capture_output=True).returncode == 0
+    return remote, a, b, types.SimpleNamespace(put=put, zf=zf, record=record, commit=commit, has=has, sh=sh)
+
+
+@case('K3234', 'Publication guard, EVERY pending commit is judged, not only the net state (the ergonomist, 29 Dec 2026): `git push` sends the whole unsent history, so a commit that carries bytes the tree no longer has (rewritten or removed since) is blocked when the country has a licence source in the catalogue and the tick does not cover it (guard-unpushed), the first sending without an upstream included; a country with no licence source, or a commit whose bytes are the tree\'s, is not', 'K', static=True,
+      rule='the ergonomist (29 Dec 2026), A1d: an old commit with licensed bytes would leave after a rebuild without that source; blocked when in doubt, on the catalogue (never on today\'s record)',
+      tags=('launcher',))
+def k3234(c):
+    import types
+    sys.path.insert(0, str(c.root / 'tools'))
+    import data_sync as DS
+    import personal_use as PU
+    import sync_unsent as SU
+    tmp = tempfile.mkdtemp(prefix='sog-history-')
+    seen = {}
+    try:
+        # 1. C1 carries licensed bytes, then the zone is rebuilt without the source (record: free) and C2 rewrites the file: the net state is free, the history is not
+        remote, a, b, w = _unsent_world(tmp, 1)
+        w.record(['avinor'])
+        w.put(b, w.zf, [1])
+        w.commit('old build', w.zf)
+        w.record([])
+        w.put(b, w.zf, [2])
+        w.commit('rebuilt free', w.zf)
+        seen['superseded'] = SU.superseded(b, 'origin/main')
+        r = DS.run(b, 'BBB', gesture=True)
+        seen['history'] = (r.get('ok'), r.get('pushed'), r.get('code'), r.get('zones'), w.has(remote, w.zf))
+        # 2. the tick covers the source: the whole history goes (the tick read again at this pass)
+        PU.write(b, True, False, sources=['avinor'])
+        r = DS.run(b, 'BBB', gesture=True)
+        seen['covered'] = (r.get('ok'), r.get('pushed'), w.has(remote, w.zf))
+        # 3. a country with no licence source in the catalogue: the same two commits go (nothing it read can be licensed)
+        remote2, a2, b2, w2 = _unsent_world(tmp, 2, 'fr')
+        w2.record([])
+        w2.put(b2, w2.zf, [1])
+        w2.commit('first build', w2.zf)
+        w2.put(b2, w2.zf, [2])
+        w2.commit('second build', w2.zf)
+        r = DS.run(b2, 'BBB', gesture=True)
+        seen['free-country'] = (r.get('ok'), r.get('pushed'), r.get('code'), w2.has(remote2, w2.zf))
+        # 4. ONE commit whose bytes are the tree's, the record free: judged on the net state as before (it goes)
+        remote3, a3, b3, w3 = _unsent_world(tmp, 3)
+        w3.record([])
+        w3.put(b3, w3.zf, [1])
+        w3.commit('built free', w3.zf)
+        seen['same-bytes'] = (SU.superseded(b3, 'origin/main'), DS.run(b3, 'BBB', gesture=True).get('pushed'), w3.has(remote3, w3.zf))
+        # 5. the first sending, with no branch on the remote yet: the whole history is judged
+        base = Path(tmp, '5')
+        base.mkdir()
+        remote4, b4 = str(base / 'remote.git'), str(base / 'B')
+        subprocess.run(['git', 'init', '--bare', '-b', 'main', remote4], check=True, capture_output=True)
+        subprocess.run(['git', 'clone', '-q', remote4, b4], check=True, capture_output=True, cwd=str(base))
+        for k, v in (('user.name', 'essai'), ('user.email', 'essai@example.invalid')):
+            subprocess.run(['git', 'config', k, v], cwd=b4, check=True, capture_output=True)
+        w4 = types.SimpleNamespace(**{**vars(w), 'sh': lambda *args, cwd=b4: subprocess.run(['git', *args], cwd=cwd, check=True, capture_output=True)})
+        for rel, val in ((w.zf, [1]), (w.zf, [2])):
+            w.put(b4, rel, val)
+            w4.sh('add', '-f', rel)
+            w4.sh('commit', '-q', '-m', 'build')
+        w.put(b4, 'local/build/no.json', {'zone': 'no', 'cycle': 'c', 'personal': ['x'], 'licensed': []})
+        r = DS.run(b4, 'BBB', gesture=True)
+        seen['first-send'] = (r.get('ok'), r.get('pushed'), r.get('code'), r.get('zones'), w.has(remote4, w.zf))
+        # 6. a DELETION of a file of a guarded zone, not sent: it sends no byte, it goes
+        remote5, a5, b5, w5 = _unsent_world(tmp, 6, seed=True)
+        w5.record(['avinor'])
+        os.remove(Path(b5, *w5.zf.split('/')))
+        w5.sh('add', '-A', w5.zf, cwd=b5)
+        w5.sh('commit', '-q', '-m', 'the zone file is removed', cwd=b5)
+        seen['deletion'] = (w5.has(remote5, w5.zf), (lambda r: (r.get('ok'), r.get('pushed'), r.get('code')))(DS.run(b5, 'BBB', gesture=True)), w5.has(remote5, w5.zf))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    c.eq(seen, {'superseded': ['sia/base/no/c/airports.json'],
+                'history': (False, False, 'guard-unpushed', ['no'], False),
+                'covered': (True, True, True),
+                'free-country': (True, True, None, True),
+                'same-bytes': ([], True, True),
+                'first-send': (False, False, 'guard-unpushed', ['no'], False),
+                'deletion': (True, (True, True, None), False)},
+         'an old commit with bytes the tree no longer has is blocked (the zone has a licence source in the catalogue, no tick), the tick lets the whole history go, a country without licence source goes, one commit with the tree\'s bytes goes as before, and the first sending without an upstream is judged on its whole history', what='history')
+
+
+@case('K3235', 'Publication guard, the GESTURE OF EXIT (the ergonomist, 29 Dec 2026): `tools/sync_unsent.py` removes from the commits not yet sent what touches sia/base/, the files staying on this computer byte for byte; only the unsent commits are touched, what was not the base goes at the next sending, the guard then holds the files by its normal way and the sending succeeds; refused without changing anything during a merge, a rebase or another synchronisation, on a stale list, or when nothing is to be removed; a failure in the middle leaves the repository as before', 'K', static=True,
+      rule='the ergonomist (29 Dec 2026), A1d: a way out of guard-unpushed that never happens by itself, on the list the user saw, with nothing lost',
+      tags=('launcher',))
+def k3235(c):
+    import hashlib
+    import threading
+    from unittest import mock
+    sys.path.insert(0, str(c.root / 'tools'))
+    import data_sync as DS
+    import personal_use as PU
+    import sync_unsent as SU
+    tmp = tempfile.mkdtemp(prefix='sog-unsent-')
+    seen = {}
+    rev = lambda repo, what='HEAD': subprocess.run(['git', '-C', repo, 'rev-parse', what], capture_output=True, text=True).stdout.strip()
+    status = lambda repo: subprocess.run(['git', '-C', repo, 'status', '--porcelain', '-uall'], capture_output=True, text=True).stdout
+    digest = lambda repo, rel: hashlib.sha256(Path(repo, *rel.split('/')).read_bytes()).hexdigest()
+    try:
+        remote, a, b, w = _unsent_world(tmp, 1)
+        w.record(['avinor'])
+        w.put(b, w.zf, [1])
+        w.put(b, 'disponibilites/BBB/w.json', {'mine': 1})
+        w.commit('build and a sheet', w.zf, 'disponibilites/BBB/w.json')
+        w.put(b, w.zf, [2])
+        w.commit('rebuilt', w.zf)
+        sent = rev(b, 'origin/main')
+        r = DS.run(b, 'BBB', gesture=True)
+        seen['blocked'] = (r.get('ok'), r.get('code'), r.get('zones'), w.has(remote, w.zf))
+        p = SU.plan(b)
+        seen['plan'] = (p['ok'], p['commits'], p['files'], p['zones'], p['kept'] >= 1, p['target'] == sent, bool(p['fingerprint']))
+        before, head0, st0 = digest(b, w.zf), rev(b), status(b)
+        # refusals that change nothing: a stale list, a merge, a rebase, another synchronisation
+        refused = {}
+        refused['stale'] = (lambda x: (x['ok'], x['code']))(SU.apply(b, 'not-the-list', 'BBB'))
+        for name, mark in (('merging', ('.git', 'MERGE_HEAD')), ('rebasing', ('.git', 'rebase-merge'))):
+            m = Path(b, *mark)
+            (m.mkdir() if name == 'rebasing' else m.write_text(head0 + '\n'))
+            x = SU.apply(b, p['fingerprint'], 'BBB')
+            refused[name] = (x['ok'], x['code'], rev(b) == head0)
+            (m.rmdir() if name == 'rebasing' else m.unlink())
+        held = threading.Lock()
+        held.acquire()
+        x = SU.route(b, held)
+        refused['busy'] = (x['ok'], x['code'], SU.route(b, held, b'{}')['code'], rev(b) == head0)
+        held.release()
+        refused['same'] = (rev(b) == head0, status(b) == st0, digest(b, w.zf) == before)
+        seen['refused'] = refused
+        # a failure in the middle (the move of the branch done, the index not reset; and before it): everything as before
+        failed = {}
+        real = DS.git
+        for where in ('reset', 'write-tree'):
+            def failing(data, *args, _where=where, **kw):
+                if args[:1] == (_where,):
+                    raise RuntimeError('a stop in the middle')
+                return real(data, *args, **kw)
+            with mock.patch.object(DS, 'git', failing):
+                x = SU.apply(b, p['fingerprint'], 'BBB')
+            failed[where] = (x['ok'], x['code'], rev(b) == head0, status(b) == st0, digest(b, w.zf) == before,
+                             subprocess.run(['git', '-C', b, 'for-each-ref', 'refs/sog/'], capture_output=True, text=True).stdout == '', not Path(b, '.git', 'sog-unsent.index').exists())
+        seen['failed'] = failed
+        # the gesture
+        x = SU.apply(b, p['fingerprint'], 'BBB')
+        new = rev(b)
+        seen['apply'] = (x['ok'], x['retired'], rev(b, 'HEAD~1') == sent, rev(b, 'HEAD^{tree}') != rev(b, f'{sent}^{{tree}}'), w.has(b, w.zf, 'HEAD'), w.has(b, 'disponibilites/BBB/w.json', 'HEAD'),
+                         rev(b, x['ref']) == head0, digest(b, w.zf) == before, Path(b, *w.zf.split('/')).is_file())
+        seen['plan-after'] = SU.plan(b)['code']
+        # the guard holds the files by its normal way, the sending succeeds, what was not the base goes
+        r = DS.run(b, 'BBB', gesture=True)
+        seen['after'] = (r.get('ok'), r.get('pushed'), w.has(remote, w.zf), w.has(remote, 'disponibilites/BBB/w.json'), digest(b, w.zf) == before, w.has(b, w.zf, 'HEAD'))
+        # the tick covers the source: the same files are committed by the normal way and go
+        PU.write(b, True, False, sources=['avinor'])
+        r = DS.run(b, 'BBB', gesture=True)
+        seen['covered'] = (r.get('ok'), w.has(remote, w.zf))
+        # nothing to remove: nothing changes
+        seen['nothing'] = SU.plan(b)['code']
+        # the two routes: this computer only (a paired device, the relay and the LAN are refused), no relay flag, the lock taken without waiting
+        src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
+        routes = []
+        for verb in ('GET', 'POST'):
+            i = src.index(f"@route('{verb}', '/__setup/sync-unsent'")
+            head, body = src[i:src.index('\n', i)], src[src.index('\n', i):src.index('@route(', i + 10)]
+            routes.append(("public='poste'" in head, 'relay=True' in head, 'if not self._allowed() or self._lan():' in body and "'refusé'" in body, 'sync_unsent.route(DATA, SYNC_LOCK' in body))
+        seen['routes'] = routes
+        seen['lock'] = 'lock.acquire(blocking=False)' in (c.root / 'tools' / 'sync_unsent.py').read_text(encoding='utf-8')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    c.eq(seen, {'blocked': (False, 'guard-unpushed', ['no'], False),
+                'plan': (True, 2, ['sia/base/no/c/airports.json'], ['no'], True, True, True),
+                'refused': {'stale': (False, 'stale'), 'merging': (False, 'merging', True), 'rebasing': (False, 'rebasing', True), 'busy': (False, 'busy', 'busy', True), 'same': (True, True, True)},
+                'failed': {'reset': (False, 'failed', True, True, True, True, True), 'write-tree': (False, 'failed', True, True, True, True, True)},
+                'apply': (True, 1, True, True, False, True, True, True, True),
+                'plan-after': 'nothing',
+                'after': (True, True, False, True, True, False),
+                'covered': (True, True),
+                'nothing': 'nothing',
+                'routes': [(True, False, True, True)] * 2, 'lock': True},
+         'the exit gesture retires the base from the unsent commits only (the files stay, byte for byte; a sheet that was not the base stays committed and goes), refuses without changing anything (stale list, merge, rebase, another synchronisation), a failure leaves the repository as before, and the guard then holds the files by its normal way', what='exit gesture')

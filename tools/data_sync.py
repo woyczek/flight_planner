@@ -21,6 +21,7 @@ import contextlib, datetime, functools, hashlib, json, os, re, shutil, subproces
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import console_log  # la console du lanceur : le détail d'un échec (journal_failure)
 import data_guard  # .js du pool : format des fichiers de données seulement (jamais de code commité)
+import sync_unsent  # les commits pas encore envoyés : jugés un à un (A1d), et le geste qui en retire la base sous licence
 import publish_guard  # une zone construite avec une source sous licence personnelle ne part que si la coche la couvre
 
 # chemins synchronisés (relatifs à data/) ; index régénérés et repère du lanceur exclus ; sia/base : base aéronautique
@@ -1526,20 +1527,23 @@ def _guarded_unpushed(data, target):
     n'existe pas encore) ; {} s'il n'y en a pas. Jugé par publish_guard.split, la coche relue ICI : la garde de l'arbre de travail ne voit pas ce qui est déjà commité (une ancienne construction non envoyée, un envoi échoué
     puis la coche retirée). cities_major.json commité tant qu'une zone est gardée compte aussi (il peut porter ce qu'elle a lu) ; le manifeste, publié filtré, jamais. Une lecture git qui échoue lève : jamais un envoi sans jugement."""
     if git(data, 'rev-parse', '--verify', '--quiet', target)[0] == 0:
-        code, out = git(data, 'diff', '--name-only', '-z', f'{target}..HEAD', '--', publish_guard.BASE)
+        code, out = git(data, 'diff', '--name-only', '--diff-filter=d', '-z', f'{target}..HEAD', '--', publish_guard.BASE)      # sans les fichiers retirés : une suppression n'envoie aucun octet
     else:
         code, out = git(data, 'ls-tree', '-r', '--name-only', '-z', 'HEAD', '--', publish_guard.BASE)
     if code:
         raise RuntimeError('Lecture des commits de ce poste impossible : rien n\'a été envoyé.')
     paths = [x for x in out.split('\0') if x]
-    if not paths:
-        return {}
-    kept, held = publish_guard.split(data, paths)
-    stay = [x for x in paths if x not in kept and x != publish_guard.INDEX]
-    zones = {k[0] for x in stay if (k := publish_guard._key(x))}
-    if publish_guard.MAJOR in stay:
-        zones |= set(held)
-    return {z: held[z] for z in sorted(zones) if z in held}
+    found = {}
+    if paths:
+        kept, held = publish_guard.split(data, paths)
+        stay = [x for x in paths if x not in kept and x != publish_guard.INDEX]
+        zones = {k[0] for x in stay if (k := publish_guard._key(x))}
+        if publish_guard.MAJOR in stay:
+            zones |= set(held)
+        found = {z: held[z] for z in sorted(zones) if z in held}
+    for z, miss in publish_guard.doubt(data, sync_unsent.superseded(data, target)).items():      # l'HISTOIRE : chaque commit pas encore envoyé, pas seulement l'état net (git push envoie tout) ; dans le doute, bloqué
+        found[z] = sorted({*found.get(z, ()), *miss})
+    return dict(sorted(found.items()))
 
 
 def _unsent_bytes(data, remote, br):
