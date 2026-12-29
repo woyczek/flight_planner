@@ -2130,7 +2130,129 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
       Object.assign(FD.guard, was);
       check('every write of a user who touches the screen is announced (10 of 10), none held as a series', events.length === 10 && !(
         await FD.diagnostic()).serialWrites.some(x => x.path === p), [events.length, (await FD.diagnostic()).serialWrites]);
-    }
+    },
+    // ---- l'écriture conditionnelle (put avec { expect }) et frame/lib/current_flight.js rewrite : le vol courant lu, calculé, puis écrit par un écrivain qui n'a pas vu
+    // l'écriture de l'autre entre-temps ne l'écrase plus (D184 : la mission quittée revenait, le get de l'un tombait dans le put de l'autre)
+    async 'conditional write: put with { expect } writes only over the record the caller read; rewrite reads again and tries three times at most'
+      () {
+        const p = 'pilot/TST/current_flight.json',
+          T0 = '2026-12-29T21:44:00.000Z',
+          first = {
+            schema: 1,
+            mission: 'ESSAI1',
+            by: 'fuel',
+            updated_at: T0
+          };
+        const d = await fresh({
+          [p]: JSON.stringify(first)
+        });
+        const v = FD.adapter({
+          id: 'vol',
+          reads: ['pilot/'],
+          writes: [{
+            prefix: 'pilot/',
+            merge: 'record'
+          }]
+        });
+        await v.sync();
+        const stamp = r => r?.updated_at || '',
+          kept = async () => await v.get(p);
+        // sans `expect`, rien ne change pour personne : la dernière écriture gagne, put ne rend rien
+        const plain = await v.put(p, {
+          ...first,
+          level: 1,
+          updated_at: '2026-12-29T21:44:01.000Z'
+        });
+        check('without expect, put is as before: it writes, it returns nothing', plain === undefined && (await kept()).level === 1,
+          plain);
+        // deux écrivains lisent le même vol, le premier écrit, le second écrit sur ce qu'il avait lu : refusé, le fichier reste celui du premier
+        const a = await kept(),
+          b = await kept();
+        const okA = await v.put(p, {
+          ...a,
+          mission: null,
+          by: 'maps',
+          updated_at: '2026-12-29T21:45:18.000Z'
+        }, {
+          expect: stamp(a)
+        });
+        const koB = await v.put(p, {
+          ...b,
+          mission: 'ESSAI1',
+          by: 'fuel',
+          updated_at: '2026-12-29T21:44:19.391Z'
+        }, {
+          expect: stamp(b)
+        });
+        const now = await kept();
+        check('the first writer is written ({ stale: false }), the second, which read the record before it, is refused ({ stale: true })',
+          okA?.stale === false && koB?.stale === true,
+          [okA, koB]);
+        check('the refused write left the record of the first writer (the mission does not come back)', now.mission === null && now.by ===
+          'maps', now);
+        // un fichier absent : expect '' écrit, puis refuse celui qui croyait encore le fichier absent
+        const q = 'pilot/TST/other.json',
+          w1 = await v.put(q, {
+            n: 1,
+            updated_at: T0
+          }, {
+            expect: ''
+          }),
+          w2 = await v.put(q, {
+            n: 2,
+            updated_at: T0
+          }, {
+            expect: ''
+          });
+        check('an absent file: expect "" writes the first, refuses the second', w1?.stale === false && w2?.stale === true && (await v.get(
+          q)).n === 1, [w1, w2]);
+        // rewrite : le get du second tombe avant le put du premier (le vol lu est l'ancien) ; il relit, recalcule et les deux changements sont là
+        const {
+          rewrite
+        } = await import(`${location.origin}/frame/lib/current_flight.js`);
+        check('frame/lib/current_flight.js exports rewrite', typeof rewrite === 'function');
+        if (typeof rewrite !== 'function') return;
+        const old = await kept();
+        let first1 = true;
+        const lagging = {
+          get: path => first1 ? (first1 = false, Promise.resolve(old)) : v.get(path),
+          put: (path, value, opts) => v.put(path, value, opts)
+        };
+        await v.put(p, {
+          ...old,
+          level: 3,
+          by: 'maps',
+          updated_at: '2026-12-29T21:46:00.000Z'
+        }, {
+          expect: stamp(old)
+        });
+        let calls = 0;
+        const out = await rewrite(lagging, p, cur => (calls++, {
+          ...cur,
+          mission: 'ESSAI2',
+          by: 'fuel',
+          updated_at: '2026-12-29T21:46:30.000Z'
+        }));
+        const end = await kept();
+        check('rewrite: the lagging read is refused, read again, recomputed on the new record: both changes are there', out?.ok ===
+          true && calls === 2 && end.level === 3 && end.mission === 'ESSAI2',
+          [out, calls, end]);
+        // trois refus : elle le dit, n'écrit rien de force
+        const stuck = {
+          get: () => Promise.resolve(old),
+          put: (path, value, opts) => v.put(path, value, opts)
+        };
+        let tries = 0;
+        const before = JSON.stringify(await kept()),
+          none = await rewrite(stuck, p, cur => (tries++, {
+            ...cur,
+            mission: 'FORCED',
+            updated_at: '2026-12-29T21:47:00.000Z'
+          }));
+        check('rewrite: three refusals at most, then it says so ({ ok: false, stale: true }) and writes nothing by force', none?.ok ===
+          false && none.stale === true && tries === 3 && JSON
+          .stringify(await kept()) === before, [none, tries]);
+      }
   };
   async function runAll() {
     results.length = 0;
