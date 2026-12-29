@@ -4047,16 +4047,6 @@ function oceanCrossing(r) {
   if (p.length < 2 || !Number.isFinite(a) || !Number.isFinite(b)) return false;
   return a < -35 && b > -15 || b < -35 && a > -15;
 }
-/** SOG-0413 : à l'ouverture et au retour au premier plan, sur un poste avec lanceur, aerodb.natEnsure() — qui relit les routes NAT
- *  périmées ou lues il y a plus d'une heure, et rien sinon ; la ligne est redessinée si elles l'ont été. Silencieux : jamais pendant une
- *  lecture demandée, une demande à la fois. */
-async function natAuto(s) {
-  if (!s || gone(s) || s.natBusy || s.natAutoP || !natHere() || typeof s.ctx.aerodb?.natEnsure !== 'function') return;
-  s.natAutoP = Promise.resolve().then(() => s.ctx.aerodb.natEnsure()).catch(() => null);
-  const r = await s.natAutoP;
-  s.natAutoP = null;
-  if (!gone(s) && r?.refreshed) natLine();
-}
 /** SOG-0413 : les routes NAT détenues, par sens — { w: { n, from, to }, e: { n, from, to } } (une route offre des niveaux vers l'ouest ou
  *  vers l'est : `west` / `east` du message lu ; la fenêtre, le plus tôt et le plus tard de ses routes) ; null sans message lisible. */
 async function natDirsNow(s) {
@@ -9236,11 +9226,9 @@ export async function mount(el, ctx) {
   // les Fiches s'ouvrent par leur onglet ou par l'adresse #fuel?view=sheets (le dernier écran n'est plus gardé)
   show(S.focus !== 'route' && S.focus !== 'arr' && ctx.query?.view === 'sheets' ? 'sheets' : 'plan');
   if (!S.flightPending) flightReady();
-  // SOG-0413 : les routes NAT relues quand l'écran s'ouvre ou revient au premier plan (la règle d'âge est celle d'aerodb.natEnsure :
-  // plus d'une heure, périmées) ; aucune minuterie
-  // SOG-0873 : au retour au premier plan, les fiches relues aussi (une fiche complétée dans Maintenance, un autre onglet), l'écran redessiné
-  const onVis = () => S === self && document.visibilityState === 'visible' && (natAuto(self), readSheets().then(() => !gone(self) &&
-    refresh()));
+  // SOG-0873 : au retour au premier plan, les fiches relues (une fiche complétée dans Maintenance, un autre onglet), l'écran redessiné. Les routes NAT
+  // ne se lisent plus ici (l'ergonome, 29 déc. 2026) : elles sont un besoin du VOL, que le cadre demande quand la route traverse 30° ouest (AeroDB, need)
+  const onVis = () => S === self && document.visibilityState === 'visible' && readSheets().then(() => !gone(self) && refresh());
   document.addEventListener('visibilitychange', onVis);
   S.stops.push(() => document.removeEventListener('visibilitychange', onVis));
   mtMark('mount'); // SOG-0400 : le premier dessin fait
@@ -9830,7 +9818,6 @@ async function completeMount(self) {
   else keepScroll(S.body, renderSheets);
   // le vol encore attendu (flightArrives) : il reprendra le vol à son arrivée ; sinon la reprise, devis compris
   if (!S.flightPending) resumeFlight();
-  natAuto(self); // SOG-0413 : la règle d'âge des routes NAT, à l'ouverture
 }
 
 export function unmount() {
