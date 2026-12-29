@@ -22322,13 +22322,15 @@ def f512(c):
     c.until(f"!!document.querySelector('{_BR_PANEL} [data-brnav]')", timeout=8000, what='the navigation plan of the brief')
     c.tap(f'{_BR_PANEL} [data-brnav] summary')
     tab = f"""() => {{ const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), t = document.querySelector('{_BR_PANEL} [data-brnav] table'), rs = [...t.querySelectorAll('tr')].map(r => [...r.children].map(x => n(x.textContent)));
-      return {{ head: rs[0], last: rs.slice(1).map(r => [r[0], r.at(-1)]), page: document.querySelector('{_BR_PANEL}').scrollWidth - document.querySelector('{_BR_PANEL}').clientWidth }} }}"""
+      return {{ head: rs[0], last: rs.slice(1).map(r => [r[0], r.at(-1)]), page: document.querySelector('{_BR_PANEL}').scrollWidth - document.querySelector('{_BR_PANEL}').clientWidth, own: t.parentElement.scrollWidth - t.parentElement.clientWidth,
+        lastIn: t.querySelector('tr').lastElementChild.getBoundingClientRect().right <= t.parentElement.getBoundingClientRect().right + 1 }} }}"""
     c.until(f"({tab})().last.some(r => /\\d/.test(r[1]))", timeout=10000, what='the MORA of the legs')
     t = c.js(tab)
     c.eq([t['head'][0], t['head'][-1], len(t['head'])], ['Point', 'MORA ft', 7], 'the column is the LAST one, after the fuel on board', what='header')
     c.ok(all(re.fullmatch(r'(≥ )?[\d ]+|—', r[1]) for r in t['last']) and t['last'][0][1] == '≥ 2 500' and any(r[1] == '≥ 8 350' for r in t['last']), t['last'],
          'every row has its MORA or « — »; the first leg leaves the cell of 2 500 ft into cells the base does not have (« ≥ »), a later leg crosses the cell of 8 350 ft', what='rows')
-    c.ok(t['page'] <= 1, t, 'the panel does not scroll sideways: the table scrolls in its own frame', what='no sideways scroll')
+    c.ok(t['page'] <= 1 and t['own'] <= 1 and t['lastIn'], t, 'at 390 neither the panel nor the table scrolls sideways: the MORA column, the last one, is on the screen (ergonomist, 29 Dec 2026: '
+         'the safety value must never be the one hidden)', what='no sideways scroll')
     c.js(f"document.querySelector('{_BR_PANEL} [data-brnav]').scrollIntoView({{block: 'center'}})")
     c.shot(f'F512_{c.design}_{c.width}_{c.lang}_nav_mora.png')
     c.check_errors()
