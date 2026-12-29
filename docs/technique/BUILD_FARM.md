@@ -630,13 +630,27 @@ delivered from it. Then, as the pilot:
 3. same step, the reverse: the installer of the commit is started over the following version. `msiexec` must end
    with 1603 and its log must carry the sentence of the package (`cond_newer` of `installer_texts.json`, « A more
    recent version of SOG Suite is already installed for this account. Nothing is changed. »), in the language Windows
-   chose for the account; everything of point 2 is read again and must be the same. The refusal is then asked in
-   each other language of the package by its number (`TRANSFORMS=:1036`…): **printed, not judged**, as long as no
-   run was read;
+   chose for the account; the refusal is then asked in each other language of the package by its number
+   (`TRANSFORMS=:1036`…) and must end the same way with the sentence of that language; everything of point 2 is
+   read again and must be the same;
 4. the upgraded suite is started once on the state the older one left (step `start`, with the list of the following
    package), then removed (step `remove`, the second account included).
 
-Played on stand-ins only at this commit (20 cases); the job itself was never run.
+First run: 52528654821 (29 Dec 2026, on `87c509c9bb`), green. `6.0.0-alpha.9` (for Windows 6.0.9) over
+`6.0.0-alpha.8` (6.0.8): `msiexec` ended with 0, its log names the older product (`OLDERFOUND`) and removes it
+(`RemoveExistingProducts`); one line of the suite, version 6.0.9; states 5 and -1; 1940 files, none missing, changed
+or foreign; the three entries; the file of the pilot and the 119 paths of the state as before. The older installer:
+1603, the sentence in English (the language Windows chose for the account), then in French, German and Spanish
+when asked by number (printed only at that run, judged since); nothing changed. The upgraded suite answered on the
+state the older one left, its console without a fault; the second account was refused its removal with 1605; the
+removal left the 119 paths of the state. What this does not prove: the windows of the installer (the trial is
+silent: the sentence is read in the log of `msiexec`, not on a screen), an upgrade between two real versions whose
+files differ by more than one, and a Windows on an Intel or AMD machine.
+
+Three things follow the remarks on that commit: the artifact of the following package is kept one day, not seven
+(it only goes from a job to another); that package says « TRIAL ONLY, not a version of the suite » in its own
+summary, which the check of the build reads back; and the walk of the state never enters a link (a junction is
+noted as a link, not read).
 
 **What it does not prove, and what waits.**
 
@@ -671,7 +685,8 @@ Played on stand-ins only at this commit (20 cases); the job itself was never run
   Windows 11 on an Intel or AMD machine is not tried.
   The environment of the pilot's programs is built by the trial, not by a session opened at a screen.
 - The windows of the installer are never clicked (the trial is silent), and the choice of the language by Windows
-  is not proved. The package is not signed: Windows says « unknown publisher » to a pilot who opens it.
+  is not proved (the job `upgrade` reads the sentence of a refusal in each language asked by its number: that
+  proves the texts the package carries, not which one Windows picks for a pilot). The package is not signed: Windows says « unknown publisher » to a pilot who opens it.
   The name it carries as its manufacturer, « ASR – Aeronautics Software Resources », is what the list of the
   applications shows in its column of publishers; it proves nothing, and « built by the build farm of the
   project, not signed » stays in the comments of that line. Nothing else follows that name: neither the code
