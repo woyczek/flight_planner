@@ -85,6 +85,10 @@ input[type="radio"] {
   height: 20px;
   accent-color: var(--sog-accent)
 }
+/* un curseur (les Couches de la Carte) prend l'accent du design comme les cases : jamais le bleu du navigateur */
+input[type="range"] {
+  accent-color: var(--sog-accent)
+}
 /* ---- un champ éteint (disabled) et un champ en lecture seule (readonly), la règle commune (l'ergonome, 24 déc. 2026) : aucune couleur, aucun jeton de plus,
    chaque design garde SON fond de champ.
    disabled : on ne peut pas agir, comme un bouton éteint (le même .55) ; UNE seule atténuation, l'encre reste l'encre ordinaire (jamais le gris du navigateur en plus) ;

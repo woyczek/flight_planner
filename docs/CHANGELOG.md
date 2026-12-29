@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Design: a slider (`input[type=range]`, the Layers of the Map) takes the accent of the design like the tick boxes — it kept the blue of the browser in every design (standard, cabinet, aqua: `--sog-accent`; metro: `--sog-module`); case K3052 checks the four designs.
 - Map, Layers: under « Terrains · toujours affichés », a line says that closed airfields are not drawn and that the search finds them (four languages, case K3336).
 - Report: a saved report that keeps a measured flight shows « Débriefing du vol » under the kept aggregate; it opens the debriefing of that flight in Mes vols (`#flightlog?debrief=<key>`, the key of Mes vols) (case K3335).
 - Data layer (security review): the star of a declared pattern (`airline/*/settings.json`) now also refuses a segment made of dots only (`...`) or holding a backslash; the folder of « Personnel » takes the trigram only in its form (2 to 5 capitals or digits), else `ANON`, so an identifier read from a file never becomes a piece of path (bench A53).

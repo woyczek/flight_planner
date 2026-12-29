@@ -26034,6 +26034,13 @@ def k3052(c):
         c.ok(r['off']['label'] != r['off']['color'], r['off']['label'], f'{tag}: the label of a disabled field is in muted ink, its value is not', what=tag)
         c.eq([r['readonly']['op'], r['readonly']['border'], r['readonly']['font'] == r['active']['font'], r['readonly']['color'] == r['active']['color']], [1, 'dashed', True, True], f'{tag}: a read-only field is flattened (dashed border) and keeps its ink, its opacity and its font', what=tag)
         c.eq(r['active']['border'], 'solid', f'{tag}: an active field keeps its solid border', what=tag)
+    # a slider (the Layers of the Map) takes the accent of the design like the tick boxes: never the blue of the browser (the design session, 29 Dec 2026)
+    c.js("() => { document.body.insertAdjacentHTML('afterbegin', '<input type=range id=zr><input type=checkbox id=zc>') }")
+    for design in ('standard', 'cabinet', 'metro', 'aqua'):
+        c.js("() => { document.documentElement.dataset.design = %s }" % json.dumps(design))
+        c.wait(200)
+        a = c.js("() => [getComputedStyle(document.getElementById('zr')).accentColor, getComputedStyle(document.getElementById('zc')).accentColor]")
+        c.ok(a[0] != 'auto' and a[0] == a[1], a, f'{design}: the slider has the accent of the tick boxes of the design (never « auto », the blue of the browser)', what=f'slider accent {design}')
     c.check_errors()
 
 

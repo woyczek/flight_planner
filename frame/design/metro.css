@@ -163,7 +163,8 @@
     border-bottom-color: var(--sog-module)
   }
   [data-design="metro"] input[type="checkbox"],
-  [data-design="metro"] input[type="radio"] {
+  [data-design="metro"] input[type="radio"],
+  [data-design="metro"] input[type="range"] {
     accent-color: var(--sog-module)
   }
   [data-design="metro"] .f-field {
