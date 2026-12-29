@@ -12,7 +12,7 @@ import * as BR from './brief.js';
 import * as BV from './brief_view.js';
 import * as BT from './brief_text.js'; // « Copier » : le même brief en texte
 import {
-  copyAndTell
+  copyText
 } from '../../frame/lib/clipboard.js';
 import * as DL from './daylight.js'; // le jour et la nuit du vol : calculés, aucune source
 import * as WIND from '../../frame/lib/wind.js'; // la composante du vent sur la route : la règle du cadre, celle de la Carte
@@ -207,19 +207,25 @@ export function createBriefCtl(api) {
     s.brief.rebuilt = (s.brief.rebuilt || 0) + 1;
   }
 
-  /** « Copier » : le brief dessiné, en texte (brief_text.js), dans le presse-papiers ; « copié » seulement s'il l'est — le texte seulement
-   *  montré (une tablette en http) le dit avec la phrase du module (copyManual). Copié DANS le geste : rien n'est attendu avant. */
-  function copy(btn) {
+  /** « Copier » : le brief dessiné, en texte (brief_text.js), dans le presse-papiers. Copié DANS le geste : rien n'est attendu avant. L'écran
+   *  dit UNE chose, la vraie (l'ergonome, 29/12) : copié → la note « Brief copié. » (une information qui s'efface seule) et aucun champ à
+   *  l'écran ; refusé (une tablette en http) → le texte montré, sélectionné, dans le champ sous la barre, et la phrase du module (copyManual).
+   *  Les deux notes ont UNE clé : celle d'un geste remplace celle du geste d'avant, jamais « copié » à côté du champ d'un refus. Le champ
+   *  s'en va seul : à la copie réussie suivante, au redessin, à la croix (close vide le panneau). */
+  function copy() {
     const s = S(),
-      m = s?.brief?.model;
+      m = s?.brief?.model,
+      box = panelOf()?.querySelector('[data-brcopybox]') || null;
     if (!m) return;
-    const box = panelOf()?.querySelector('[data-brcopybox]') ||
-      null; // le texte seulement montré : un champ de plusieurs lignes, sous la barre
-    void copyAndTell(s.ctx, BT.textOf(m, api.tt), {
-      ok: api.tt(BV.TX.copied),
-      manual: api.tt(api.TX.copyManual),
+    void copyText(BT.textOf(m, api.tt), {
       box
-    }).then(how => how !== 'shown' && box && (box.hidden = true)); // copié : le champ d'une copie refusée plus tôt se referme
+    }).then(how => {
+      const shown = how === 'shown';
+      if (!shown && box) box.hidden = true;
+      s.ctx?.notify?.(api.tt(shown ? api.TX.copyManual : BV.TX.copied), shown ? 'warn' : 'ok', {
+        key: 'fuel-brief-copy'
+      });
+    }, e => console.warn('fuel: the brief could not be copied', e));
   }
 
   /** Ouvre le brief : le panneau pris sur le Plan, le focus sur sa croix ; fermer rend le focus au bouton qui l'a ouvert. */
@@ -240,7 +246,7 @@ export function createBriefCtl(api) {
         const b = e.target.closest('[data-do]');
         if (b?.dataset.do === 'brclose') close(true);
         else if (b?.dataset.do === 'brprint') window.print();
-        else if (b?.dataset.do === 'brcopy') copy(b);
+        else if (b?.dataset.do === 'brcopy') copy();
       };
       s.el.append(panel);
     }

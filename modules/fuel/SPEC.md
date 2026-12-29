@@ -1042,9 +1042,13 @@ The inventory's O5 (`PREFLIGHT_GAPS.md`): a brief is pasted elsewhere — a mess
   one fact a line, « label : value », a note in brackets after the label; a point of attention is « - À corriger : … (source) »; the
   navigation plan one row a line, cells separated by « | ». No column aligned with spaces: the text is pasted into proportional fonts. A
   line already in safe HTML (the ILS) keeps its words only. The chart links are left out (addresses of this device); the aids are kept.
-- **Said only when true** (SOG-0468, `copyAndTell` of the frame): « Brief copié. » when the clipboard took it; when it refuses (a tablet
-  served in http), the module's « Copie impossible ici … » and the text shown selected in a multi-line field under the bar, hidden again by
-  the next successful copy. Copied IN the gesture: nothing is awaited first. The field and the buttons are not printed.
+- **The screen says ONE thing, the true one** (SOG-0468; ergonomist, 29 Dec 2026; `copyText` of the frame). Copied: the note « Brief copié. »
+  — an information that goes by itself, never a note with an action — and NO field on the screen. Refused (a tablet served in http): the
+  text shown selected in a multi-line field under the bar and the module's « Copie impossible ici : le texte est affiché, copiez-le à la
+  main. », never « Brief copié. ». Both notes share ONE key (`fuel-brief-copy`): the note of a gesture replaces the note of the gesture
+  before. In each language the note uses the word of the bar's title (« Flugbriefing kopiert. »).
+- **The fallback field goes by itself**: at the next successful copy, at a redraw, at the cross of the brief. It is named (the bar's
+  title), cannot be resized by hand, and is not printed (nor are the buttons). Copied IN the gesture: nothing is awaited first.
 
 ## 10. Aerodrome weather (`modules/fuel/weather.js`)
 

@@ -23,7 +23,9 @@ export const TX = {
   openLink: ['Voir le brief du vol', 'See the flight brief', 'Flugbriefing ansehen', 'Ver el brief del vuelo'],
   print: ['Imprimer', 'Print', 'Drucken', 'Imprimir'],
   copy: ['Copier', 'Copy', 'Kopieren', 'Copiar'], // le brief en texte (brief_text.js)
-  copied: ['Brief copié.', 'Brief copied.', 'Briefing kopiert.', 'Brief copiado.'],
+  copied: ['Brief copié.', 'Brief copied.', 'Flugbriefing kopiert.',
+    'Briefing copiado.'
+  ], // dans chaque langue, le mot du titre de la barre
   close: ['Fermer le brief', 'Close the brief', 'Briefing schließen', 'Cerrar el brief'],
   // ce que le brief ne lit pas : dit en tête, jamais passé sous silence (liste fermée)
   unread: [`Non lus pour ce vol${NN}: {l}. À vérifier ailleurs avant de partir.`, 'Not read for this flight: {l}. Check elsewhere before leaving.',
@@ -180,7 +182,7 @@ export const TX = {
 export const CSS = `
 [data-module="fuel"] .fu-brief{background:var(--sog-bg,var(--sog-surface));padding:0 0 16px;margin:0;border:0;border-radius:0}
 [data-module="fuel"] .fu-brief[hidden]{display:none}
-[data-module="fuel"] .fu-brief textarea[data-brcopybox]{display:block;width:100%;box-sizing:border-box;margin:6px 0;font:inherit;font-size:var(--sog-size-s)} /* le brief en texte, montré quand la copie est refusée */
+[data-module="fuel"] .fu-brief textarea[data-brcopybox]{display:block;width:100%;box-sizing:border-box;margin:6px 0;font:inherit;font-size:var(--sog-size-s);resize:none} /* le brief en texte, montré quand la copie est refusée */
 [data-module="fuel"] .fu-brief textarea[data-brcopybox][hidden]{display:none}
 /* ouvert, le brief prend la place du Plan dans la colonne du module : le Plan garde sa largeur (ses dessins se mesurent) mais n'a plus de hauteur ni de focus */
 [data-module="fuel"]:has(> .fu-brief:not([hidden])) > :not(.fu-brief):not(style){visibility:hidden;height:0;overflow:hidden;margin:0;padding:0;border:0}

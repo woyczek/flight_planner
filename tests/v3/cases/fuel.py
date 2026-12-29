@@ -22025,48 +22025,98 @@ def f503(c):
          'a part with nothing to say is absent; no point: its one sentence', what='absent parts')
 
 
-@case('F504', 'Flight brief, « Copier »: the brief on the screen goes to the clipboard as text and a note says « Brief copié. » — only when it is copied; refused, the text is shown to copy by hand', 'F',
-      tags=('fuel', 'brief'), designs=('standard',), screens=True,
-      rule='modules/fuel SPEC 9.11: « Copier » sits before « Imprimer » in the bar of the brief (44 px targets, nothing scrolls sideways at 390); `copyAndTell` of the frame: '
-      '« Brief copié. » when copied, the module\'s « Copie impossible ici … » when the text is only shown (SOG-0468). Hidden in print like every button. Invented LFXC, LFXD')
-def f504(c):
+_F504_CLIP = """(() => { window.__clipOk = %s; window.__clip = [];
+  const w = async t => { if (!window.__clipOk) throw new DOMException('no', 'NotAllowedError'); window.__clip.push(t) };
+  try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: w } }) } catch (e) {}
+  document.execCommand = () => { if (!window.__clipOk) throw new Error('no'); return true } })()"""
+_F504_NOTES = "(window.__notes || []).map(n => n.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())"
+_F504_LIVE = "[...document.querySelectorAll('#fNotes .f-note')].map(n => (n.querySelector('span')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())"
+_F504_BOX = f"document.querySelector('{_BR_PANEL} textarea[data-brcopybox]')"
+
+
+def _f504_open(c, ok):
+    """The brief open at 390 with a clipboard the case holds: it takes the text (`ok`) or refuses it, as a tablet served in http does."""
     c.page.set_viewport_size({'width': 390, 'height': 844})
-    c.page.add_init_script("""(() => { window.__clipOk = true; window.__clip = [];
-      const w = async t => { if (!window.__clipOk) throw new DOMException('no', 'NotAllowedError'); window.__clip.push(t) };
-      try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: w } }) } catch (e) {}
-      document.execCommand = () => { if (!window.__clipOk) throw new Error('no'); return true } })()""")
+    c.page.add_init_script(_F504_CLIP % ('true' if ok else 'false'))
     _br_open(c)
     c.tap(_BR_BTN)
-    COPY = f'{_BR_PANEL} [data-do="brcopy"]'
-    c.until(f"!!document.querySelector('{COPY}')", timeout=8000, what='« Copier » in the bar of the brief')
-    bar = c.js(f"""() => {{ const b = document.querySelector('{_BR_PANEL} .fu-brbar'); return {{ wide: b.scrollWidth - b.clientWidth,
-      btns: [...b.querySelectorAll('button')].map(x => {{ const r = x.getBoundingClientRect(); return [x.textContent.trim(), Math.round(r.height) >= 44 && Math.round(r.width) >= 42, Math.round(r.top)] }}) }} }}""")
-    c.eq([x[0] for x in bar['btns']], ['Copier', 'Imprimer', '✕'], '« Copier », « Imprimer », then the cross', what='order')
-    c.eq(c.js(f"document.querySelector('{_BR_PANEL} textarea[data-brcopybox]').getBoundingClientRect().height"), 0, 'the text field is not shown before a refused copy', what='field hidden')
-    c.ok(bar['wide'] <= 1 and all(x[1] for x in bar['btns']) and len({x[2] for x in bar['btns']}) == 1, bar, 'the three targets on one row, 44 px high, nothing scrolls sideways', what='bar at 390')
-    NOTES = "(window.__notes || []).map(n => n.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())"
+    c.until(f"!!document.querySelector('{_BR_PANEL} [data-do=\"brcopy\"]')", timeout=8000, what='« Copier » in the bar of the brief')
     c.js("() => { (window.__notes || []).length = 0 }")
+    return f'{_BR_PANEL} [data-do="brcopy"]'
+
+
+@case('F504', 'Flight brief, « Copier », the copy SUCCEEDS: the brief on the screen is on the clipboard as text, the note says « Brief copié. » and no field is on the screen', 'F',
+      tags=('fuel', 'brief'), designs=('standard',), screens=True,
+      rule='modules/fuel SPEC 9.11 (ergonomist, 29 Dec 2026: the screen says ONE thing, the true one): « Copier » sits before « Imprimer » in the bar (44 px targets, one row, '
+      'nothing scrolls sideways at 390, in the longest language too); copied → « Brief copié. », an information without an action, and the fallback field hidden. '
+      'Invented LFXC, LFXD. Red before: no « Copier »')
+def f504(c):
+    COPY = _f504_open(c, True)
+    words = {'fr': ('Copier', 'Imprimer', 'Brief copié.'), 'en': ('Copy', 'Print', 'Brief copied.'), 'de': ('Kopieren', 'Drucken', 'Flugbriefing kopiert.'),
+             'es': ('Copiar', 'Imprimir', 'Briefing copiado.')}[c.lang]
+    bar = c.js(f"""() => {{ const b = document.querySelector('{_BR_PANEL} .fu-brbar'), n = s => s.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(); return {{ wide: b.scrollWidth - b.clientWidth, title: n(b.querySelector('b').textContent),
+      lines: new Set([...b.children].map(x => Math.round(x.getBoundingClientRect().top + x.getBoundingClientRect().height / 2))).size,
+      btns: [...b.querySelectorAll('button')].map(x => {{ const r = x.getBoundingClientRect(); return [x.textContent.trim(), Math.round(r.height) >= 44 && Math.round(r.width) >= 42, Math.round(r.top), r.right <= innerWidth] }}) }} }}""")
+    c.eq([x[0] for x in bar['btns']], [words[0], words[1], '✕'], '« Copier », « Imprimer », then the cross', what='order')
+    c.ok(bar['wide'] <= 1 and bar['lines'] == 1 and all(x[1] and x[3] for x in bar['btns']) and len({x[2] for x in bar['btns']}) == 1, bar,
+         'the title and the three targets on ONE row, 44 px high, inside the screen, nothing scrolls sideways', what='bar at 390')
+    c.eq(c.js(f"{_F504_BOX}.getBoundingClientRect().height"), 0, 'the text field is not shown before a refused copy', what='field hidden')
+    c.shot(f'F504_{c.design}_{c.width}_{c.lang}_bar.png')
     c.tap(COPY)
     c.until('window.__clip.length === 1', what='the brief copied')
-    c.until(f"{NOTES}.includes('Brief copié.')", what='the note « Brief copié. »')
+    c.until(f"{_F504_LIVE}.includes({json.dumps(words[2])})", what='the note « Brief copié. » on the screen')
     text = c.js('window.__clip[0]')
     shown = c.js(f"""() => {{ const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), P = document.querySelector('{_BR_PANEL}');
-      return {{ head: n(P.querySelector('.fu-brhead h2').textContent), quote: n(P.querySelector('[data-brpart="fuel"] tr.tot td.n').textContent), sun: n(P.querySelector('[data-brpart="hours"] dt.fu-brhalfk').textContent) }} }}""")
+      return {{ head: n(P.querySelector('.fu-brhead h2').textContent), quote: n(P.querySelector('[data-brpart="fuel"] tr.tot td.n').textContent), sun: n(P.querySelector('[data-brpart="hours"] dt.fu-brhalfk').textContent),
+        unread: n(P.querySelector('[data-brpart="unread"]').textContent), titles: [...P.querySelectorAll('.fu-brsec h3 > span:first-child')].map(x => n(x.textContent).toUpperCase()) }} }}""")
     norm_t = re.sub(r'[\s\u00a0\u202f]+', ' ', text)
-    c.ok(text.startswith('BRIEF DU VOL — ' + shown['head']) and shown['quote'] in norm_t and (shown['sun'] + ' : aube ') in norm_t, [text[:200], shown],
-         'the text is the brief on the screen: its head, the quote\'s figure, the sun row', what='same brief')
-    c.ok(all(t in text for t in ('\n\nPOINTS D’ATTENTION\n', '\n\nCARBURANT (', '\n\nMÉTÉO', '\n\nROUTE (', '\n\nHEURES (UTC)\n', '\n\nPLAN DE NAVIGATION\n')) and '<' not in text, text,
-         'every part of the panel with its title, no markup', what='parts')
-    c.eq(c.js(f"{NOTES}.filter(n => n.startsWith('Copie impossible')).length"), 0, 'copied: no warning', what='no warning')
-    c.eq(c.js(f"document.querySelector('{_BR_PANEL} textarea[data-brcopybox]').getBoundingClientRect().height"), 0, 'copied: the text field stays hidden', what='field hidden after a copy')
-    # the clipboard refused: never « copied », the text shown selected
-    c.js("() => { window.__clipOk = false; window.__notes.length = 0 }")
+    c.ok(norm_t.startswith(bar['title'].upper() + ' — ' + shown['head']) and shown['quote'] in norm_t and (shown['sun'] + ' : ') in norm_t, [text[:200], shown],
+         'the text is the brief on the screen: the bar\'s title and the head, the quote\'s figure, the sun row', what='same brief')
+    c.ok(shown['unread'] in norm_t.split(shown['titles'][0])[0], [norm_t[:400], shown['unread']], '« Non lus pour ce vol » is at the head of the text, before the first part: it is never lost on the way', what='unread first')
+    lines = text.split('\n')
+    c.eq([t for t in shown['titles'] if not any(ln == t or ln.startswith(t + ' (') for ln in lines)], [x for x in shown['titles'] if x == shown['titles'][-1] and not c.js(f"!!document.querySelector('{_BR_PANEL} [data-braids]')")],
+         'every part of the panel has its title in the text (« Cartes et aides » only with aids: its links are not copied)', what='parts')
+    c.ok('<' not in text, text, 'no markup', what='no markup')
+    note = c.js("(() => { const n = [...document.querySelectorAll('#fNotes .f-note')].at(-1); return n ? [n.dataset.kind || n.className, !!n.querySelector('button[data-act], .f-note-act')] : null })()")
+    c.ok(note and 'ok' in note[0] and not note[1], note, 'an information that goes by itself: kind ok, no action button', what='note kind')
+    c.eq(c.js(f"{_F504_NOTES}.filter(n => n.startsWith('Copie impossible')).length"), 0, 'copied: no warning', what='no warning')
+    c.eq(c.js(f"{_F504_BOX}.getBoundingClientRect().height"), 0, 'copied: NO field on the screen', what='no field')
+    c.check_errors()
+
+
+@case('F505', 'Flight brief, « Copier », the copy is REFUSED: the text is shown selected in a named field under the bar with « Copie impossible ici … » — never « Brief copié. »; '
+      'the field goes by itself at the next successful copy and at the cross', 'F',
+      tags=('fuel', 'brief'), designs=('standard',), screens=True, langs4=False,
+      rule='modules/fuel SPEC 9.11 (ergonomist, 29 Dec 2026): the clipboard is TAKEN from the page (writeText and execCommand both refuse), not supposed. Refused → the field '
+      '(named by the bar\'s title, no manual resize) and the module\'s existing sentence, as a warning; ONE key for both notes: a copy that then succeeds REPLACES the warning by '
+      '« Brief copié. » and hides the field — never « copié » beside the field of a refusal. Invented LFXC, LFXD. Red before: no « Copier »')
+def f505(c):
+    COPY = _f504_open(c, False)
     c.tap(COPY)
-    c.until(f"{NOTES}.some(n => n.startsWith('Copie impossible ici'))", what='the warning « copy it by hand »')
-    c.eq(c.js(f"{NOTES}.filter(n => n === 'Brief copié.').length"), 0, 'refused: « Brief copié. » is never said', what='no « copied »')
-    c.ok(c.js(f"(() => {{ const f = document.querySelector('{_BR_PANEL} textarea[readonly]'); return !!f && f.value.startsWith('BRIEF DU VOL') && f.getBoundingClientRect().height > 0 }})()"), None,
-         'the text is shown under the bar, to copy by hand', what='shown')
-    c.shot(f'F504_{c.design}_{c.width}_{c.lang}_copy.png')
+    c.until(f"{_F504_LIVE}.some(n => n.startsWith('Copie impossible ici'))", what='the warning « copy it by hand » on the screen')
+    box = c.js(f"""(() => {{ const f = {_F504_BOX}, r = f.getBoundingClientRect(), bar = document.querySelector('{_BR_PANEL} .fu-brbar').getBoundingClientRect();
+      return {{ shown: !f.hidden && r.height > 40, under: r.top >= bar.bottom - 1, start: f.value.slice(0, 12), all: f.selectionEnd - f.selectionStart === f.value.length && f.value.length > 200,
+        name: f.getAttribute('aria-label'), title: document.querySelector('{_BR_PANEL} .fu-brbar b').textContent.trim(), resize: getComputedStyle(f).resize, ro: f.readOnly, inside: r.right <= innerWidth }} }})()""")
+    c.ok(box['shown'] and box['under'] and box['inside'] and box['start'] == 'BRIEF DU VOL' and box['all'] and box['ro'], box, 'the whole text is shown selected in a read-only field under the bar', what='shown')
+    c.eq([box['name'], box['resize']], [box['title'], 'none'], 'the field is named by the bar\'s title and is not resized by hand', what='named, fixed')
+    c.eq(c.js(f"[{_F504_NOTES}.filter(n => n === 'Brief copié.').length, {_F504_LIVE}.filter(n => n === 'Brief copié.').length, window.__clip.length]"), [0, 0, 0],
+         'refused: « Brief copié. » is neither asked nor on the screen, nothing is on the clipboard', what='never « copied »')
+    c.shot(f'F505_{c.design}_{c.width}_{c.lang}_refused.png')
+    # the clipboard comes back: the copy succeeds, the note of this gesture replaces the warning, the field goes
+    c.js("() => { window.__clipOk = true }")
+    c.tap(COPY)
+    c.until(f"window.__clip.length === 1 && {_F504_LIVE}.includes('Brief copié.')", what='« Brief copié. » on the screen')
+    c.eq(c.js(f"[{_F504_LIVE}.filter(n => n.startsWith('Copie impossible')).length, {_F504_BOX}.getBoundingClientRect().height]"), [0, 0],
+         'copied: the warning of the gesture before is gone and NO field is left on the screen', what='one truth')
+    # refused again, then the cross: the field goes with the brief
+    c.js("() => { window.__clipOk = false }")
+    c.tap(COPY)
+    c.until(f"!{_F504_BOX}.hidden", what='the field shown again')
+    c.tap(f'{_BR_PANEL} [data-do="brclose"]')
+    c.until(f"!document.querySelector('{FUEL} textarea[data-brcopybox]')", what='the field gone with the brief')
+    c.tap(_BR_BTN)
+    c.until(f"!!{_F504_BOX}", timeout=8000, what='the brief opened again')
+    c.eq(c.js(f"{_F504_BOX}.getBoundingClientRect().height"), 0, 'opened again: no field', what='reopened')
     c.check_errors()
 
 
