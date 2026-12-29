@@ -21277,3 +21277,28 @@ def n363(c):
         c.until("location.hash.startsWith('#help')", what='the help screen opens')
         c.eq(c.hash(), f'#help?m=cpco&a=cpco-{view}', 'the « ? » asks the chapter at the paragraph of the tab shown', what=f'{view} help address')
     c.check_errors()
+
+
+@case('N364', 'Coordination › Mes disponibilités: under the title, before anything can be written, one line says who reads it (« Vos disponibilités sont '
+      'lues par tous les pilotes de la compagnie. »), in the four languages, on an empty week as on a full one, without a trigram too, above every '
+      'button that writes', 'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=True,
+      rule='the ergonomist, 29 Dec 2026: the availability is personal data in a file every pilot of the airline reads; the pilot reads it ON THE '
+           'SCREEN before writing, not only in the help')
+def n364(c):
+    said = {'fr': 'Vos disponibilités sont lues par tous les pilotes de la compagnie.', 'en': 'Your availability can be read by every pilot of the airline.',
+            'de': 'Ihre Verfügbarkeiten können alle Piloten der Gesellschaft lesen.', 'es': 'Todos los pilotos de la compañía pueden leer su disponibilidad.'}
+    mine = ['disponibilites/ABC/2026-W52.json', {'schema': 3, 'pilot': 'ABC', 'week': '2026-W52', 'tz': 'UTC', 'updated_at': '2026-12-20T10:00:00Z', 'by': 'ABC',
+            'ranges': [{'start': '2026-12-21T19:00', 'end': '2026-12-21T22:00', 'cat': 'tout'}]}, 'document']
+    c.page.clock.set_fixed_time('2026-12-23T10:00:00Z')
+    _cpco_entry(c)
+    for name, tri, docs in (('empty', 'ABC', []), ('full', 'ABC', [mine]), ('no trigram', '', [])):
+        c.open('cpco?view=dispos', wait=False, app='company', trigram=tri, docs=docs)
+        c.until(f"!!document.querySelector('{CP} [data-view=dispos] [data-week=\"2026-W52\"]')", timeout=30000, what=f'the week ({name})')
+        c.settle()
+        c.eq(norm(c.text(f'{CP} [data-said]')), norm(said[c.lang]), f'the line under the title ({name})', what=name)
+        over = c.js(f"""() => {{ const b = document.querySelector('{CP} [data-said]').getBoundingClientRect().bottom;
+          return [...document.querySelectorAll('{CP} [data-do=add], {CP} [data-do=copy], {CP} [data-do=item]')].filter(e => {{ const r = e.getBoundingClientRect();
+            return r.width > 0 && r.top < b - 1 }}).length }}""")
+        c.eq(over, 0, 'no button that writes stands above the line', what=f'{name}: read before writing')
+    c.shot(f'N364_{c.design}_{c.width}_{c.lang}.png')
+    c.check_errors()
