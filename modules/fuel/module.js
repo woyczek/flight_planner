@@ -137,6 +137,7 @@ const {
 } = PL;
 import * as AW from './auto_words.js'; // les phrases d'« Auto » sur la ligne du niveau (extrait, I65)
 import * as UN from './unread.js'; // les noms sans position et la base non lue
+import * as WAIT from './auto_wait.js'; // « Auto » touché sans base : il attend les données du pays (l'ergonome, 29 déc. 2026, Q2)
 import * as RTX from './route_texts.js'; // les phrases de la route, des routes NAT, du plan de vol et du dégagement (extrait de TX, I65)
 import * as WTX from './weather_texts.js'; // les phrases de l'étape Météo (extrait de TX, I65)
 import * as RF from './route_refused.js'; // SOG-0658 : la ligne d'un calcul de route refusé (extrait)
@@ -1994,7 +1995,7 @@ function renderPlanBody() {
     </div>`)}
   ${sec(1, `<div class="f-card" data-block="route"><h2>${esc(tt(TX.route))}</h2>
       <div class="fu-rrow"><label class="f-field">${esc(tt(TX.routeText))}<textarea data-k="rtext" rows="3" autocapitalize="characters" spellcheck="false" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-rtsug">${esc(r.text || '')}</textarea><div class="fu-sug" id="fu-rtsug" data-rtsug role="listbox" aria-label="${esc(tt(S.RC.texts.listLabel))}" hidden></div></label><button type="button" data-do="rauto" title="${esc(tt(TX.rautoHint))}" aria-label="${esc(tt(TX.rautoHint))}">${esc(tt(TX.rauto))}</button></div>
-      <p class="f-muted" data-nobaseline hidden></p>
+      <p class="f-muted" data-nobaseline hidden></p><p class="f-muted" data-autowait id="fu-autowait" hidden></p>
       <div class="f-row fu-reng" data-reng${S.routeEngine ? '' : ' hidden'}><button type="button" data-do="rcompute">${esc(tt(TX.rCompute))}</button><button type="button" data-do="rcheck">${esc(tt(TX.rCheck))}</button></div><p class="f-muted" data-rengnone${S.routeEngine === false ? '' : ' hidden'}>${esc(tt(TX.rNeedLauncher))}</p><div class="fu-rbound" data-rbound hidden></div><div class="fu-rnoproc" data-rnoproc hidden></div>
       <div data-routealts></div>
       <div data-lines-box="route"></div>
@@ -2051,7 +2052,10 @@ function renderPlanBody() {
   import('./no_base.js').then(m => S && (S.NB = m, m.home(S.body, S.step), m.card(S.ctx, S.body, tt, esc))).then(a => a && S && (S.noBase =
     true, refresh())); // S nul : quitté
   // la base construite depuis le bloc : relue à la fin du travail (watch), « pas de base » lâché sans quitter l'écran (K2249)
-  import('./no_base.js').then(m => S && S.stops.push(m.watch(S.ctx, a => S && !!a !== !!S.noBase && (S.noBase = !!a, refresh()),
+  // les données arrivées, le geste « Auto » qui les attendait part de lui-même (auto_wait.js)
+  import('./no_base.js').then(m => S && S.stops.push(m.watch(S.ctx, a => S && !!a !== !!S.noBase && (S.noBase = !!a, refresh(), a || WAIT
+      .arrived(S, k =>
+        k === 'rcompute' ? routeAsk('compute') : autoAirways(), tt)),
     baseAgain)));
   // SOG-0750 : un geste n'attend jamais ; une frappe dans un champ de ON_LEAVE ne va qu'à keystroke (ni geste, ni écriture, ni calcul)
   S.body.oninput = S.body.onchange = e => (e.isTrusted && S.batch?.end(), keystroke(e) || (pilotGesture(e), onPlanInput(e)));
@@ -2369,6 +2373,7 @@ function setAd(k, code) {
     r = f.route ||= emptyFlight().route,
     was = r[k];
   r[k] = code;
+  if (k !== 'altn' && r[k] !== was) WAIT.drop(S, tt); // un autre départ ou une autre arrivée : le geste qui attendait les données tombe
   // vol démarré : un autre départ, c'est un autre vol ; une autre arrivée, un déroutement (gardé et noté)
   if (f.started?.at && was && r[k] !== was) {
     if (k === 'dep') f.started = null; // null et non delete : l'écriture fusionne avec le vol gardé
@@ -2409,6 +2414,7 @@ function swapAds() {
     dep = r.dep || '',
     arr = r.arr || '';
   if (!dep && !arr) return;
+  WAIT.drop(S, tt); // les deux bouts changent : le geste qui attendait les données tombe
   if (f.started?.at) f.started = null; // un autre départ : un autre vol (null et non delete, comme setAd)
   r.dep = arr;
   r.arr = dep;
@@ -2495,6 +2501,7 @@ async function newFlight() {
   if ((started || r.text || r.dep || r.arr || r.points?.length || f.level?.ft || f.mission) && !(await S.ctx.ask(tt(started ? TX
       .newFlightStarted : TX.newFlightAsk)))) return;
   if (gone(s)) return;
+  WAIT.drop(S, tt); // un nouveau vol : le geste qui attendait les données tombe
   S.flight = {
     ...f,
     ...emptyFlight(),
@@ -2565,7 +2572,9 @@ function revertAd(el, hits = 0) {
 /** Clic dans Devis : SimBrief, niveau pris sur la courbe ou par un bouton. */
 function onPlanClick(e) {
   if (e.target.closest('[data-do="ldback"]')) return LOAD.back(); // « Revenir au devis » : l'emport suit de nouveau le calcul
-  if (e.target.closest('[data-nboff]')) return; // « Auto » et « Calculer » éteints sans base : le bloc de la base dit pourquoi
+  // « Auto » et « Calculer » éteints sans base (le bloc de la base dit pourquoi) : le geste n'est ni refusé ni perdu, il attend les données (auto_wait.js)
+  const nb = e.target.closest('[data-nboff]');
+  if (nb) return ['rauto', 'rcompute'].includes(nb.dataset.do) ? WAIT.touch(S, nb.dataset.do, tt) : undefined;
   const st = e.target.closest('[data-step]');
   if (st) return goStep(+st.dataset.step);
   if (e.target.closest('[data-do="showmap"]')) return showMap();
@@ -6715,6 +6724,7 @@ function renderRinfo() {
   }));
   S.body.querySelector('[data-rmanual]')?.classList.toggle('fu-hide', !open);
   S.NB?.draw(S, tt, distOk); // la ligne « sans base » suit la distance
+  WAIT.paint(S, tt); // et la ligne du geste qui attend les données (auto_wait.js)
 }
 /** Liste des points (ordre, niveau facultatif, monter, descendre, retirer) ; le niveau ne se règle pas au départ ni à
  *  l'arrivée. L'indication d'un point sans niveau est celui qu'il continue. */
@@ -9104,6 +9114,7 @@ export async function mount(el, ctx) {
     e))); // suspendue : rejoués (keep.js)
   self.onBase = () => UN.baseBack(S, resolveRoute, refresh);
   S.stops.push(ctx.aerodb?.on?.('change', () => S === self && self.onBase())); // suspendue : rejoué au retour (keep.js)
+  S.stops.push(WAIT.listen(S, tt)); // les données en échec : le geste « Auto » qui les attendait tombe
   S.stops.push(ctx.aerodb?.on?.('change', self.onAeroAc = async e => {
     if (!e?.aircraft || gone(self) || !S.body) return;
     const A = await ctx.aerodb.aircraft().catch(() => S.A);
@@ -9854,6 +9865,7 @@ const KA = [resolveRoute, wxFetch, refresh, autoStop, sendDraw, unmount, mount];
  *  sa note part, et les lignes qui promettent « Votre demande partira… » partent avec elle : la promesse ne s'avère jamais fausse au retour. */
 const dropWaiting = s => {
   s.ctx?.launcher?.busy?.cancel?.();
+  WAIT.drop(s, tt); // le geste « Auto » qui attendait les données tombe aussi : rien n'est rejoué au retour
   s.body?.querySelectorAll('[data-rwait], [data-natfail=busy]').forEach(e => e.remove());
 };
 export const suspend = () => void(S && (dropWaiting(S), [KEPT, S] = [KP.suspend(S, KA), null])),

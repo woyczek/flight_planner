@@ -29,6 +29,12 @@ export const TEXTS = {
   ],
   rmanual: ['Saisir à la main', 'Type them by hand', 'Von Hand eingeben', 'Introducir a mano'],
   rauto: ['Auto', 'Auto', 'Auto', 'Auto'],
+  // « Auto » (ou « Calculer A → B ») touché pendant que les données du pays manquent : la cause écrite contre le bouton éteint, dans l'étape Route (les mots de l'ergonome, 29 déc. 2026 ; auto_wait.js)
+  autoWait: ['La route se calculera dès que les données de {c} seront sur ce poste.',
+    'The route will be computed as soon as the data of {c} are on this computer.',
+    'Die Route wird berechnet, sobald die Daten von {c} auf diesem Rechner sind.',
+    'La ruta se calculará en cuanto los datos de {c} estén en este equipo.'
+  ],
   // le moteur de route du lanceur (SOG-0080) : calculer la route d'un terrain à l'autre (les points saisis imposés), contrôler la saisie
   rCompute: ['Calculer A → B', 'Compute A → B', 'A → B berechnen', 'Calcular A → B'],
   rCheck: ['Contrôler', 'Check', 'Prüfen', 'Comprobar'],
