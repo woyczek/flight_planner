@@ -68,13 +68,16 @@ export function needSay({
       } : null);
     }
   }
-  // le geste du pilote : exactement ce qui a échoué dans ce pays (les mêmes besoins, la même demande), rien de plus ; il dit toujours ce qui s'est passé
+  // le geste du pilote : exactement ce qui a échoué dans ce pays (les mêmes besoins, la même demande), rien de plus ; il dit toujours ce qui s'est passé. Il part COMME UN GESTE (`take(besoins, { gesture: true })` : ni la
+  // mémoire de session d'AeroDB (`tried`), ni la garde d'office du lanceur : un geste n'est jamais refusé)
   async function retry(H, zone) {
     const doc = await memory.read(),
       key = doc.failed?.key ?? '',
       mine = (doc.failed?.needs ?? []).filter(x => zoneOfNeed(x, zoneOf) === zone);
     if (!mine.length) return;
-    const taken = await Promise.resolve(aerodb()?.reference?.take?.(mine)).catch(() => null);
+    const taken = await Promise.resolve(aerodb()?.reference?.take?.(mine, {
+      gesture: true
+    })).catch(() => null);
     if (taken) await settle(memory, key, mine, taken, zoneOf);
     if (taken) sent?.note(key, mine, taken, zoneOf);
     if (taken && zonesOf(taken.started).includes(zone)) return said({
