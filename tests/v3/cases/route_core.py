@@ -994,7 +994,7 @@ CACHES = {
     '_fra_recovery_horizons': 'the horizons of the regional graphs', '_clock_memo': REPLAYED, '_CONTEXTS': REPLAYED,
     '_match': 'the aerodrome groups of the RAD: ' + NO_TIME, '_blk': 'the all-day prohibitions: ' + DAY,
     '_turn_cache': 'the geometry of the turns: ' + NO_TIME, '_portions': 'the portions of airways: ' + NO_TIME, '_way_adj': 'the neighbours along an airway: ' + NO_TIME,
-    'date_in': 'a date written as text: ' + NO_TIME, '_tokens': 'the words of a rule text: ' + NO_TIME, '_dir_routes': 'the direction of the airways: ' + NO_TIME,
+    'date_in': 'a date written as text: ' + NO_TIME, '_tokens': 'the words of a rule text: ' + NO_TIME, '_dir_routes': 'the direction of the airways: ' + NO_TIME, '_whole_graph_cache': 'the whole directed network (Nav.whole_graph), no level: ' + NO_TIME,
     '_high_by_lat': 'the high points by latitude: ' + NO_TIME, '_rad_chain_cache': 'the path of an airway between two points: ' + NO_TIME,
     '_fra_discards': 'the gates set aside for their level only, kept with the free-route graph (replayed)', '_routing_costed': 'the cost of the edges: ' + NO_TIME,
     '_CACHE': 'the table of levels of the cycle (a file): ' + NO_TIME, '_last': 'nat_refresh: the time of the last try of the launcher, outside a computation',
@@ -3086,3 +3086,73 @@ def k2739(c):
          'no text of the workbooks in the answer nor in the detail (the child tells a code only; the detail of each of the three refusals goes to the console), a plan writes nothing under data/, the files of Downloads are intact', what='quiet')
     c.eq(got['take bomb'], ('failed', [], []), 'a take that names only the refused workbook takes nothing and writes nothing', what='take')
     c.eq(tuple(sorted(xlsx.CODES)), ('encoding', 'invalid', 'refused', 'too-large', 'unreadable'), 'the five closed codes of the reader, the ones the job says', what='codes')
+
+
+@case('K2689', 'Route engine, the WHOLE directed graph (Nav.graph with no level, no airway, both senses allowed) is made once per list of segments and '
+      'handed out as NEW lists each time: the same arcs in the same order as the graph made the old way (one-way segments, segments with no sense, '
+      'published permissions oriented by sense, a refused segment), every segment oriented once however many graphs are asked; changing a list of '
+      'one graph changes no other; a segment added to the list, or a list replaced (official.freeze), is in the next graph; release_graph_caches '
+      'forgets it; a graph at a level or of one airway is made as before', 'K', static=True, tags=('route-core',),
+      rule='Optimisation, 29 Dec 2026: every graph with steps or at a constant level (the default) starts from this graph; each level tried (the '
+      'fallback levels of a refused plan, the « Auto » search) made it again, 60 to 90 ms a level on a base of Europe, for the same result')
+def k2689(c):
+    import collections
+    engine, _rc = _engine()
+    from route_engine import airway_permissions as AP
+
+    def edge(a, b, route, **more):
+        return dict(a=a, b=b, route=route, lower=5000, upper=46000, nm=30.0, zone='LF', source_cycle='2613', **more)
+
+    def nav_of(edges):
+        nav = engine.Nav.__new__(engine.Nav)
+        nav.edges = edges
+        return nav
+
+    def old_way(nav):
+        g = collections.defaultdict(list)
+        for e in nav.edges:
+            for u, v, x in AP.directed(e, True, lambda x: True):
+                g[u].append((v, x))
+        return {u: list(arcs) for u, arcs in g.items()}
+
+    edges = [edge('A', 'B', 'UN1'), edge('B', 'C', 'UN1', dir='F'), edge('C', 'D', 'UM2', dir='B'), edge('D', 'E', 'UM2', dir='FB'),
+             edge('E', 'F', 'UL3', levelDirections={'F': ['odd'], 'B': ['even']}), edge('F', 'G', 'UL3', permission_error=True),
+             edge('A', 'G', 'UZ4', directionFloors={'F': 9500})]
+    nav = nav_of(list(edges))
+    calls = []
+    saved = AP.directed
+    AP.directed = lambda *a: (calls.append(1), saved(*a))[1]
+    try:
+        first = nav.graph(None)
+        once = len(calls)
+        second, third = nav.graph(None), nav.graph()
+        again = len(calls) - once
+    finally:
+        AP.directed = saved
+    got = {}
+    got['same arcs as before'] = (dict(first) == old_way(nav), dict(second) == old_way(nav), isinstance(first, collections.defaultdict))
+    got['oriented once'] = (once, again)
+    first['A'].append(('Z', {}))
+    del first['B']
+    first['NEW'].append(('A', {}))
+    got['new lists'] = (dict(second) == old_way(nav), dict(nav.graph(None)) == old_way(nav), first['C'] is not second['C'])
+    got['shared segment'] = any(x is y for (_, x), (_, y) in zip(second['E'], third['E']))
+    nav.edges.append(edge('G', 'H', 'UY5'))
+    grown = nav.graph(None)
+    got['segment added'] = ('H' in [v for v, _ in grown.get('G', [])], dict(grown) == old_way(nav))
+    nav.edges = [edges[0]]
+    got['list replaced'] = dict(nav.graph(None)) == old_way(nav) == {'A': [('B', edges[0])], 'B': [('A', edges[0])]}
+    nav.release_graph_caches()
+    got['released'] = nav.__dict__.get('_whole_graph_cache') == {}
+    level = nav_of(list(edges))
+    by_level = level.graph(330)
+    want = collections.defaultdict(list)
+    for e in level.edges:
+        for u, v, x in AP.directed(e, True, lambda x: engine.Nav.level(x, 330)):
+            want[u].append((v, x))
+    got['at a level, of an airway'] = (dict(by_level) == dict(want), '_whole_graph_cache' in level.__dict__,
+                                        sorted(level.graph(None, 'UM2')) == ['D', 'E'], '_whole_graph_cache' in level.__dict__)
+    c.eq(got, {'same arcs as before': (True, True, True), 'oriented once': (len(edges), 0), 'new lists': (True, True, True), 'shared segment': True,
+               'segment added': (True, True), 'list replaced': True, 'released': True, 'at a level, of an airway': (True, False, True, False)},
+         'the whole graph is made once per list of segments, the same arcs as before, handed out in new lists; a level or an airway is made as before',
+         what='whole graph')

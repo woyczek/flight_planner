@@ -336,7 +336,7 @@ class Nav:
         return key in incident
 
     def release_graph_caches(self):
-        for name in ['_fra_graph_cache','_fra_discards','_routing_cache','_routing_base','_routing_costed','_fra_recovery_graph_cache','_turn_cache','_fra_graph_horizons','_base_horizons','_routing_horizons','_fra_recovery_horizons']:
+        for name in ['_fra_graph_cache','_fra_discards','_routing_cache','_routing_base','_routing_costed','_fra_recovery_graph_cache','_turn_cache','_fra_graph_horizons','_base_horizons','_routing_horizons','_fra_recovery_horizons','_whole_graph_cache']:
             cache=getattr(self,name,None)
             if cache is not None:cache.clear()
         if getattr(self,'fra',None):self.fra.release()      # SOG-0587 : les voisins de route libre du clic
@@ -470,12 +470,29 @@ class Nav:
         return result
 
     def graph(self,fl=None,airway=None,directed=True,preferred_fl=None):
+        if fl is None and airway is None and directed and preferred_fl is None:return self.whole_graph()      # le réseau entier, sans niveau : le même d'un graphe à l'autre
         g=collections.defaultdict(list)
         for e in self.edges:
             if airway and e['route']!=airway: continue
             # SOG-0078 : un segment à sens unique (dir 'F' ou 'B', lu dans la source) ne se parcourt que dans son sens ; sans `dir` (source muette), les deux sens restent une hypothèse de simulation.
             for u,v,x in airway_permissions.directed(e,directed,lambda x:fl is None or self.level(x,fl)):g[u].append((v,x))
         return airway_permissions.prefer(g,preferred_fl)
+
+    def whole_graph(self):
+        """graph() sans niveau ni voie : chaque tronçon dans ses sens publiés, orienté par ses permissions (airway_permissions.directed). Toute construction
+        à paliers (allow_steps) ou à niveau constant (_level_lock, le défaut) part de lui : chaque niveau essayé (les replis de plan, « Auto ») le refaisait
+        (60 à 90 ms par niveau sur une base d'Europe). Il est fait UNE fois par liste de tronçons (son identité et sa longueur : official.freeze la remplace,
+        nat_layer et official.restore l'allongent) et rendu en listes NEUVES à chaque appel : _build et fra.graph refont ou complètent les listes sans
+        toucher aux arêtes, qui restent partagées comme celles sans permission l'étaient déjà. Vidé avec les autres caches (release_graph_caches)."""
+        key=(id(self.edges),len(self.edges));kept=self.__dict__.setdefault('_whole_graph_cache',{})
+        if key not in kept:
+            g=collections.defaultdict(list)
+            for e in self.edges:
+                for u,v,x in airway_permissions.directed(e,True,lambda x:True):g[u].append((v,x))
+            kept.clear();kept[key]={u:tuple(arcs) for u,arcs in g.items()}
+        out=collections.defaultdict(list)
+        for u,arcs in kept[key].items():out[u]=list(arcs)
+        return out
 
     @staticmethod
     def level(e,fl):
