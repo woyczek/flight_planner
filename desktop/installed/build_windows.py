@@ -54,7 +54,8 @@ PRERELEASE = {'alpha': 0, 'beta': 1000, 'rc': 2000}
 FINAL = 9000
 TABLES = ('ActionText', 'AdminExecuteSequence', 'AdminUISequence', 'AdvtExecuteSequence', 'AppSearch', 'Component', 'Control', 'ControlCondition',
           'ControlEvent', 'Dialog', 'Directory', 'EventMapping', 'Feature', 'FeatureComponents', 'File', 'InstallExecuteSequence',
-          'InstallUISequence', 'LaunchCondition', 'Media', 'Property', 'RegLocator', 'RemoveFile', 'Shortcut', 'TextStyle', 'Upgrade')
+          'InstallUISequence', 'LaunchCondition', 'Media', 'Property', 'RegLocator', 'RemoveFile', 'Shortcut', 'Signature', 'TextStyle',
+          'Upgrade')
 SUMMARY_WORDS = 10                                         # 2: the files are in a cabinet; 8: no administrator right is needed
 
 
@@ -359,6 +360,10 @@ def tables(lay, st, lang, langid):
     t['RegLocator'] = (('Signature_', 'Root', 'Key', 'Name', 'Type'), 's72\ti2\ts255\tS255\tI2', 1,
                        [(name, 1 if name.endswith('U') else 2, f'Software\\Python\\PythonCore\\3.{name[3:-1]}\\InstallPath', None, 2 | 16)
                         for name in registered])
+    # no row: the search reads values of the registry, never a file. Windows asks this table at every search all the same, and
+    # stops the installation when the package has none (error 2228 at AppSearch, run 52490322156)
+    t['Signature'] = (('Signature', 'FileName', 'MinVersion', 'MaxVersion', 'MinSize', 'MaxSize', 'MinDate', 'MaxDate', 'Languages'),
+                      's72\ts255\tS20\tS20\tI4\tI4\tI4\tI4\tS255', 1, [])
     run = ('Action', 'Condition', 'Sequence'), 's72\tS255\tI2', 1
     t['InstallExecuteSequence'] = run + ([('FindRelatedProducts', None, 25), ('AppSearch', None, 50), ('LaunchConditions', None, 100),
                                           ('ValidateProductID', None, 700), ('CostInitialize', None, 800), ('FileCost', None, 900),
