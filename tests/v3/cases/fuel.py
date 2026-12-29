@@ -2628,6 +2628,47 @@ def f518(c):
     c.until(f"({chip})() === ''", timeout=5000, what='the chip of Fuel is gone')
     c.check_errors()
 
+@case('F519', 'Two writers of the current flight, the order FORCED on the page: Fuel has just read the record when another writer removes the mission; the write of Fuel that follows '
+      'never puts the mission back', 'F',
+      tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='D184, second cause (the relay, 29 Dec 2026, seen on an instrumented red): the put of the other writer takes about a hundred ms; meanwhile `writeFlight` reads the record and '
+      'still gets the flight of before — its base and the record it read agree, both stale, and its put, landing a few ms after the removal, puts the mission back. F518 cannot see it. '
+      'The order is forced here: the read of the current flight by Fuel\'s own adapter is held until another writer has written the removal (a trap on `FrameData.adapter`, set before '
+      'the page loads; one read only). Expected: the write of Fuel is refused or redone on the record as it now is — the record keeps the level typed in Fuel AND no mission, and the chip '
+      'of Fuel goes. Red before the conditional write (`put(…, { expect })`, `CF.rewrite`): the mission comes back')
+def f519(c):
+    # the read of pilot/…/current_flight.json by the adapter of Fuel waits, ONCE, for window.__afterRead (set by the case) before it gives its — now stale — answer
+    c.page.add_init_script("""(() => { let real; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => real, set: v => { real = v;
+      if (!v || v.__trapped || typeof v.adapter !== 'function') return;
+      const make = v.adapter;
+      v.__trapped = true;
+      v.adapter = decl => { const a = make(decl);
+        if (decl?.id !== 'fuel') return a;
+        const get = a.get;
+        return { ...a, get: async (path, ...r) => { const x = await get(path, ...r), f = window.__afterRead;
+          if (f && /current_flight\\.json$/.test(path)) { window.__afterRead = null; window.__staleReads = (window.__staleReads || 0) + 1; await f() }
+          return x } } } } }) })()""")
+    c.open('fuel', flight=True, airfields=True)
+    to_step(c, 0)
+    path = 'pilot/ABC/current_flight.json'
+    chip = "() => (document.querySelector('[data-mchip]')?.textContent || '').replace(/\\s+/g, ' ').trim()"
+    c.js(_MISSION_WRITER, [path, 'ESSAI1'])
+    c.until(f"({chip})().includes('ESSAI1')", timeout=8000, what='the chip of the mission another writer set')
+    c.wait(800)                                       # nothing of Fuel is waiting any more
+    c.js("""([path]) => { window.__staleReads = 0; window.__afterRead = async () => { const d = FrameData.adapter({ id: 'maps', reads: ['pilot/'], writes: [{ prefix: 'pilot/', merge: 'record' }] });
+      const cur = (await d.get(path)) || {};
+      await d.put(path, { ...cur, mission: null, missionAs: null, missionCategory: null, by: 'maps', updated_at: new Date().toISOString() }) } }""", [path])
+    c.page.fill(f'{FUEL} [data-k="fl"]', '310')
+    c.page.press(f'{FUEL} [data-k="fl"]', 'Tab')
+    c.until("window.__staleReads === 1", timeout=8000, what='the write of Fuel read the record, then the other writer removed the mission')
+    c.until_doc(path, lambda d: d and (d.get('level') or {}).get('ft') == 31000, 'the level typed in Fuel is written', timeout=8000)
+    c.wait(800)
+    d = c.doc(path)
+    c.eq([d.get('mission'), d.get('missionAs'), (d.get('level') or {}).get('ft')], [None, None, 31000],
+         'the record: the removal of the other writer stays (the mission did not come back) and the level of Fuel is there — the pilot\'s entry is not lost', what='record')
+    c.until(f"({chip})() === ''", timeout=5000, what='the chip of Fuel is gone')
+    c.check_errors()
+
 @case('F89', 'Side by side: a point level changed in Fuel is read again by the Map at once', 'F', tags=('fuel', 'maps'), designs=('standard',),
       screens=True, phone=False,
       rule='SOG-0004: in Fuel beside the Map, a level typed on a point of the step Route is written to the record and the Map reads the record '
