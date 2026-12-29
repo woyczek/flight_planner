@@ -243,7 +243,7 @@
   });
   await wait(50);
   ck('fermé : la ligne sous le champ le dit (« · fermé »), l’état le porte', input.value === 'XFRM' && /XFRM/.test(line.textContent) &&
-    / · fermé$/.test(line.textContent) && line.dataset.nature ===
+    / ·\u00a0fermé$/.test(line.textContent) && line.dataset.nature ===
     'ferme' && line.dataset.state === 'found', JSON.stringify([input.value, line.textContent, line.dataset.nature]));
   input.value = 'XTST';
   F.onInput({
@@ -265,7 +265,8 @@
   input.value = 'XFRM';
   F.paint();
   await wait(50);
-  ck('fermé : le nom seul d’un [data-adtext] dit « Nom · fermé » et porte l’état', /Terrain Ferme/i.test(adt.textContent) && / · fermé$/
+  ck('fermé : le nom seul d’un [data-adtext] dit « Nom · fermé » et porte l’état', /Terrain Ferme/i.test(adt.textContent) &&
+    / ·\u00a0fermé$/
     .test(adt.textContent) && adt.dataset.nature === 'ferme', JSON.stringify([adt.textContent, adt.dataset.nature]));
   adt.dataset.code = 'xtst';
   F.paint();

@@ -98,6 +98,8 @@ const DOWN = Symbol('unavailable');
 const UNBUILT = Symbol('unbuilt');
 /** La raison que aerodb.lookup donne à { state: 'unavailable', why } quand le pays du code n'est pas construit (held.js, SOG-0983). */
 export const WHY_UNBUILT = 'zone-not-built';
+/** Ce qui sépare le nom du mot « fermé » : le point et le mot restent ensemble quand la ligne passe à la suivante (espace insécable). */
+const CLOSED_SEP = ' ·\u00a0';
 /** Longueur minimale du texte pour proposer. */
 const MIN_CHARS = 2;
 /** La forme d'un code de terrain (isCode, isIcao, isIcaoAlpha) : définie dans adnames.js (calcul pur, lu aussi sans écran), réexportée
@@ -263,7 +265,7 @@ export function createAdField(host) {
         adLine({
           name: n
         }, code), shut.has(code) ? tt(shut.get(code)) : ''
-      ].filter(Boolean).join(' · ');
+      ].filter(Boolean).join(CLOSED_SEP);
       if (el.textContent !== text) el.textContent = text;
       if (el.title !== text) el.title = text;
       const state = !code ? 'empty' : n === DOWN || n === UNBUILT ? 'unavailable' : n === null ? 'unknown' : 'found';
@@ -281,7 +283,7 @@ export function createAdField(host) {
         got = nameOf(code),
         closed = typeof got === 'string' && got && shut.has(
           code), // « Nom · fermé » : le même mot que sous le champ, sans exception (ergonome, K2894)
-        n = typeof got === 'string' ? closed ? `${got} · ${tt(shut.get(code))}` : got : '';
+        n = typeof got === 'string' ? closed ? `${got}${CLOSED_SEP}${tt(shut.get(code))}` : got : '';
       if (el.textContent !== n) el.textContent = n;
       if ((el.dataset.nature || '') !== (closed ? 'ferme' : '')) closed ? el.dataset.nature = 'ferme' : delete el.dataset.nature;
     }
