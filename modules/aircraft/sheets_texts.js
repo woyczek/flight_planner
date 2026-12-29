@@ -201,10 +201,12 @@ export const TX = {
   measAsideOther1: ['1 fenêtre d’un autre type ({types})', '1 window of another type ({types})', '1 Fenster eines anderen Typs ({types})',
     '1 ventana de otro tipo ({types})'
   ],
-  measAsideOther: ['{n} fenêtres d’un autre type ({types})', '{n} windows of another type ({types})', '{n} Fenster eines anderen Typs ({types})',
+  measAsideOther: ['{n} fenêtres d’un autre type ({types})', '{n} windows of another type ({types})',
+    '{n} Fenster eines anderen Typs ({types})',
     '{n} ventanas de otro tipo ({types})'
   ],
-  measAsideOthers: ['{n} fenêtres d’autres types ({types})', '{n} windows of other types ({types})', '{n} Fenster anderer Typen ({types})',
+  measAsideOthers: ['{n} fenêtres d’autres types ({types})', '{n} windows of other types ({types})',
+    '{n} Fenster anderer Typen ({types})',
     '{n} ventanas de otros tipos ({types})'
   ],
   measBad: ['{f} : {e}', '{f}: {e}', '{f}: {e}', '{f}: {e}'],
