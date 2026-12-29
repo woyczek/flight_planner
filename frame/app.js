@@ -91,12 +91,7 @@
   })).catch(e => console.warn('theme', e));
   // SOG-0430 : la surveillance des tâches longues et le profil de la page (frame/lib/long_tasks.js) ; les observateurs partent dès qu'il est chargé (la liste des tâches est « buffered » : rien n'est perdu)
   let LT = null;
-  // l'état du profil tant que le module n'est pas chargé : jamais `undefined` (un lecteur qui lit `.state` ne plante pas ; le test A284 attendait « running » et se terminait en erreur)
-  const PROFILER_WAIT = Object.freeze({
-    state: 'idle',
-    everyMs: 0,
-    list: Object.freeze([])
-  });
+  // l'état du profil tant que le module n'est pas chargé : frame/lib/profiler_wait.js (jamais `undefined`)
   import(new URL('lib/long_tasks.js?v=0', document.currentScript.src).href).then(m => {
     LT = m.longTasksOf(() => routeLog);
     LT.watchLongTasks();
@@ -4338,7 +4333,7 @@
       checkUpdate,
       reloadNewVersion, // « Recharger » (nouvelle version prête) et « Recharger l'application » (niveau 3) : relit tous les fichiers, les données ne sont pas touchées
       // SOG-0430 (A2) : le profil de la page pendant un gel — son état et son interrupteur (Réglages › À propos › Diagnostic)
-      profiler: () => LT?.profilerState() ?? PROFILER_WAIT,
+      profiler: () => LT?.profilerState() ?? window.FrameProfilerWait,
       setProfiler: on => LT?.setProfiler(on),
       // SOG-0828 : les lectures en échec, pour les Réglages seuls (peintes au diagnostic, prises par « Copier ») ; elles ne sont pas dans diagnostic()
       readFailures: () => readFails.map(f => ({
@@ -5592,7 +5587,7 @@
     },
     unsaved: unsavedNow, // SOG-0458 (diagnostic, tests)
     longTasks: () => LT?.longState(),
-    profiler: () => LT?.profilerState() ?? PROFILER_WAIT,
+    profiler: () => LT?.profilerState() ?? window.FrameProfilerWait,
     setProfiler: on => LT?.setProfiler(on),
     airline: () => airline,
     cutAccess,

@@ -57,6 +57,7 @@ const TEST_CACHE = /^sog-frame-test-v\d+$/.test(self.SOG_FRAME_CACHE) ? self.SOG
     'lib/launcher_note.js',
     'lib/publish_files.js',
     'lib/overlay.js',
+    'lib/profiler_wait.js',
     'lib/kept_pages.js',
     'lib/side_pane.js',
     'lib/frame_screens.js',

@@ -410,6 +410,7 @@ RULES = [
     ('frame/lib/fms.js', ['F', 'I'], "flight plan writers for the simulators (X-Plane .fms, MSFS .pln): fuel's export buttons"),
     ('frame/lib/test/fms.html', ['F', 'I'], 'flight plan writers bench (F60)'),
     ('frame/lib/test/launcher.html', ['A29', 'I'], 'launcher client bench'),
+    ('frame/lib/profiler_wait.js', ['K3383', 'A284'], 'the state of the page profile before the long-tasks module is loaded: never undefined'),
     ('frame/lib/kept_pages.js', ['K3340', 'K3341', 'K3342', 'K3343', 'K3344', 'K3345', 'A475', 'A476', 'A480', 'A481', 'A482', 'A206', 'A11', 'K2718', 'A54'], 'the pages kept in memory (suspend, resume, the bound, the notices held), moved out of frame/app.js with no change of behaviour'),
     ('frame/lib/side_pane.js', ['K3340', 'K3342', 'K3343', 'K3345', 'A476', 'A54', 'A475', 'K2718', 'B10', 'N358'], 'the side pane (open, close, suspend, the button, the toggle, device/layout.json), moved out of frame/app.js with no change of behaviour'),
     ('frame/lib/frame_screens.js', ['K3340', 'K3341', 'K3342', 'K3343', 'K3344', 'K3345', 'A11', 'A283', 'A206', 'A430', 'A264', 'A390', 'D16', 'N119', 'A475', 'A476'], 'the frame screens over a module (open, close, leave; the settings that changed remount the module), moved out of frame/app.js with no change of behaviour'),
