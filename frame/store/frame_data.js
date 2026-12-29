@@ -1114,29 +1114,78 @@
     for (const p of await idbKeys('docs.policy', 'cache')) set.add(p); // documents du cache de l'appareil, par l'index
     return [...set].filter(p => under(p, prefix)).sort();
   }
+  /** Écriture CONDITIONNELLE (opts.expect de put) : dans UNE transaction sur la file et le cache, relit la copie gardée (la file d'abord, sinon le cache),
+   *  compare son updated_at à `expect` ('' pour un fichier absent) et n'écrit que s'ils sont égaux. Rend { stale } : vrai, rien n'a été écrit. Un autre onglet
+   *  écrit par les mêmes transactions : la comparaison vaut aussi contre lui. */
+  async function putFresh(store, rec, expect) {
+    const path = rec.path,
+      tx = await begin(['pending', 'docs'], 'readwrite');
+    if (store === 'pending') pendKeys.add(path);
+    docForget(path);
+    try {
+      return await new Promise((res, rej) => {
+        let stale = false;
+        const P = tx.objectStore('pending'),
+          D = tx.objectStore('docs'),
+          rp = P.get(path);
+        rp.onerror = () => rej(rp.error);
+        rp.onsuccess = () => {
+          const rd = D.get(path);
+          rd.onerror = () => rej(rd.error);
+          rd.onsuccess = () => {
+            const p = rp.result,
+              kept = p ? p.text === null ? null : p : rd.result;
+            stale = stampOf(kept?.text == null ? null : valueOf(path, kept.text)) !== expect;
+            if (!stale)(store === 'pending' ? P : D).put(rec);
+          };
+        };
+        tx.oncomplete = () => res({
+          stale
+        });
+        tx.onabort = () => rej(tx.error);
+      });
+    } finally {
+      docForget(path);
+      docMemBC?.postMessage({
+        k: path,
+        s: store
+      });
+    }
+  }
   /** Écrit un fichier : cache et file d'attente seulement (envoyé à la prochaine synchronisation) ; politique « cache »
-   *  (préfixe déclaré ainsi, ou opts.policy) : document local de l'appareil, jamais en file ni envoyé. */
+   *  (préfixe déclaré ainsi, ou opts.policy) : document local de l'appareil, jamais en file ni envoyé.
+   *  opts.expect (le updated_at de la fiche que l'appelant a lue, '' pour un fichier absent) : l'écriture est CONDITIONNELLE — si la copie gardée a changé
+   *  depuis (un autre écrivain a écrit entre le get et le put), rien n'est écrit et put rend { stale: true } (sinon { stale: false }). Sans `expect`,
+   *  put ne change pas : la dernière écriture gagne, il ne rend rien. */
   async function put(path, value, opts = {}) {
     if (launcherMark(path)) return;
     // SOG-0282 (voie A) : une écriture de RECALCUL (opts.recalc : profil, vents, route relue à l'ouverture, niveau « Auto ») est écrite et lue comme les autres, mais ne compte ni dans « à envoyer » ni sur la puce,
     // et n'arme aucun envoi ; seuls les gestes du pilote le font. Une écriture SANS recalc déjà en attente sur ce chemin garde la main : elle reste une modification à envoyer.
     const recalc = opts.recalc === true && !(await idb('pending', 'get', path).then(p => p && p.recalc !== true, () => false));
-    const text = textOf(path, value);
+    const text = textOf(path, value),
+      expect = opts.expect === undefined ? null : String(opts.expect ?? ''),
+      done = expect === null ? undefined : {
+        stale: false
+      };
     // un document dont le contenu est celui déjà gardé n'est pas écrit : ni file, ni événement, ni synchronisation (SOG-0209) ; opts.force l'écrit quand même
-    if (!opts.force && await sameAsKept(path, text, value, opts)) return;
+    if (!opts.force && await sameAsKept(path, text, value, opts)) return done;
     if (opts.policy === 'cache' || isCache(path)) {
-      await idb('docs', 'put', {
+      const doc = {
         path,
         text,
         base: text,
         rev: '',
         at: Date.now(),
         policy: 'cache'
-      });
+      };
+      if (expect === null) await idb('docs', 'put', doc);
+      else if ((await putFresh('docs', doc, expect)).stale) return {
+        stale: true
+      };
       changed([path]);
-      return;
+      return done;
     }
-    await idb('pending', 'put', {
+    const entry = {
       path,
       text,
       at: new Date().toISOString(),
@@ -1145,12 +1194,17 @@
       ...(recalc ? {
         recalc: true
       } : {})
-    });
+    };
+    if (expect === null) await idb('pending', 'put', entry);
+    else if ((await putFresh('pending', entry, expect)).stale) return {
+      stale: true
+    };
     // écritures en série du même chemin (deux modules qui se répondent) : la dernière est gardée, l'événement et la synchronisation viennent une fois par fenêtre
-    if (!opts.quiet && holdSerial(path, value, opts.module || '')) return;
+    if (!opts.quiet && holdSerial(path, value, opts.module || '')) return done;
     changed([path]);
     emitStatus();
     if (!opts.quiet && !recalc) soon(path);
+    return done;
   }
   // ---- garde des écritures (SOG-0209 : pilot/…/current_flight.json réécrit toutes les 4 à 6 s, deux modules qui se répondent, une synchronisation à chaque fois)
   //   1. sameAsKept : un `put` dont le contenu — hors updated_at / updatedAt de premier niveau — est celui qui est gardé ne fait rien ;

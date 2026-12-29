@@ -10,6 +10,7 @@
 //   arrInfoOf(f) : les données d'arrivée gardées par Carburant (SOG-0325), relues bornées (le suivi du vol, le compte rendu).
 //   MISSION_AS, missionAsOf(f) : à quel titre le vol suit sa mission (SOG-0442), liste fermée ; écrit par Carburant seul.
 //   flightIcaos(f) : les terrains d'un vol, dans l'ordre [départ, arrivée, dégagement], en majuscules, sans doublon : la liste dont la veille du cadre (need_watch.js) demande le pays à aerodb ;
+//   rewrite(data, path, fn, { tries }) : lire, calculer, écrire SANS écraser l'écriture d'un autre entre-temps (put conditionnel, relu si refusé) ;
 //   routeBase(rec), changesOf(base, mine), applyChanges(stored, ch), setRoute(data, path, ch, { by }) : un seul écrivain de la route et
 //     du niveau (R-F4, voir plus bas) ; Carburant ne passe plus route ni level par merge.
 //   merge(stored, mine, { fields, progressKeys, by }) → l'enregistrement à écrire : stored (relu juste avant), avec les
@@ -123,19 +124,57 @@ export function applyChanges(stored, ch) {
   if ('level' in ch) out.level = jclone(ch.level);
   return out;
 }
-/** Le seul écrivain de la route et du niveau : relit l'enregistrement (data.get), applique les changements (changesOf ou
- *  { route, removed, level }), pose by et updated_at, écrit (data.put) ; rend l'enregistrement écrit. La Carte s'en sert pour ses
- *  gestes, Carburant pour sa sauvegarde. */
+/** La date d'une fiche lue (updated_at, updatedAt) : ce que put attend en `expect` ('' pour un fichier absent ; la même règle que frame_data.js). */
+const stampOf = rec => rec && typeof rec === 'object' ? String(rec.updated_at || rec.updatedAt || '') : '';
+/** Lire, calculer, écrire un fichier que d'autres écrivent aussi (le vol en cours : la Carte, Carburant, Pré-vol, Missions) sans écraser ce qu'ils ont écrit
+ *  entre-temps : get, fn(cur) (cur : l'enregistrement lu, null s'il est absent ; fn rend le nouvel enregistrement, ou null pour ne rien écrire), puis put
+ *  CONDITIONNEL (`expect` : la date de ce qui a été lu). Refusé (un autre a écrit entre-temps), elle relit et recalcule, `tries` fois au plus (trois) ;
+ *  après le dernier refus elle le dit, jamais d'écriture forcée. Rend { ok: true, value } (value : l'enregistrement écrit, null si fn n'a rien voulu écrire)
+ *  ou { ok: false, stale: true, tries }. Une couche de données qui ignore `expect` écrit comme avant (put ne rend alors pas { stale: true }). */
+export async function rewrite(data, path, fn, {
+  tries = 3,
+  ...opts
+} = {}) {
+  for (let i = 0; i < tries; i++) {
+    const cur = (await data.get(path)) ?? null,
+      next = await fn(cur);
+    if (next === null || next === undefined) return {
+      ok: true,
+      value: null
+    };
+    const r = await data.put(path, next, {
+      ...opts,
+      expect: stampOf(cur)
+    });
+    if (!r?.stale) return {
+      ok: true,
+      value: next
+    };
+  }
+  return {
+    ok: false,
+    stale: true,
+    tries
+  };
+}
+/** Le seul écrivain de la route et du niveau : relit l'enregistrement (rewrite : data.get, puis data.put conditionnel, relu si un autre a écrit entre-temps),
+ *  applique les changements (changesOf ou { route, removed, level }), pose by et updated_at ; rend l'enregistrement écrit. La Carte s'en sert pour ses
+ *  gestes, Carburant pour sa sauvegarde. Refusé trois fois de suite (un autre écrit sans cesse), elle lève une erreur `stale: true` : l'appelant garde son
+ *  édition, comme pour une écriture refusée par le stockage. */
 export async function setRoute(data, path, ch, {
   by = ''
 } = {}) {
-  const cur = (await data.get(path)) || {},
-    next = applyChanges(cur, ch);
-  next.schema = 1;
-  if (by) next.by = by;
-  next.updated_at = new Date().toISOString();
-  await data.put(path, next);
-  return next;
+  const r = await rewrite(data, path, cur => {
+    const next = applyChanges(cur || {}, ch);
+    next.schema = 1;
+    if (by) next.by = by;
+    next.updated_at = new Date().toISOString();
+    return next;
+  });
+  if (!r.ok) throw Object.assign(new Error('the current flight changed under the write, three times'), {
+    stale: true
+  });
+  return r.value;
 }
 
 // le vol dans le temps et la route et ses procédures : deux fichiers (§ 10.29 b), ré-exportés ici pendant la transition

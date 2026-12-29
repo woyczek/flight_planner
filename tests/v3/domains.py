@@ -651,6 +651,8 @@ RULES = [
     ('frame/app.js', ['K3383'], 'SogFrame.profiler() is never undefined while the module of the long tasks loads'),
     ('frame/lib/guard_words.js', ['K3371', 'K3372', 'I'], 'what the publication guard stopped, said in the words of the screen: the stopped send (guard-unpushed), the button that removes the base from the pending changes and its box, the refusal of the shelf'),
     ('frame/settings/sync_unsent.js', ['K3372', 'I'], 'the gesture that removes the base from the pending changes when the guard stopped the send: plan, common box with the zones, confirmation with the fingerprint'),
+    ('frame/store/frame_data.js', ['A53', 'D109', 'D154', 'D320'], 'put with { expect }: a conditional write in one transaction, refused with { stale: true } when another writer wrote in between (the current flight)'),
+    ('frame/lib/current_flight.js', ['A53', 'D109', 'D154', 'D320'], 'rewrite: get, compute, conditional put, read again up to three times; setRoute goes through it'),
     ('frame/store/frame_data.js', ['K3370', 'K3371', 'K3372'], 'status().guarded and guardedHeld: what the publication guard holds, read from sync-status before the gesture'),
     ('frame/app.js', ['K3382'], 'trigramServes: the example flight under pilot/ANON/ does not make the trigram serve'),
     ('frame/store/frame_data.js', ['K1713'], 'read(kept, cached, awaited): the kept reference copy served at once, status().newer'),
