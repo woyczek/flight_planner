@@ -513,7 +513,7 @@ export function layersHtml(ctx) {
 <div class="mp-layer-set">
 <span class="mp-ad-row">${esc(ctx.t(TX.adLayer))} · ${esc(ctx.t(TX.adAlways))}</span><small class="f-muted mp-ad-shut" data-ad-shut>${esc(ctx.t(TX.adShutNote))}</small><ul class="mp-ad-lg" data-ad-lg hidden></ul>
 ${LAYER_KEYS.filter(k => k !== 'corridor' && (k !== 'cov' || covAvail())).map(k => `<label${k === 'circ' ? ' class="mp-circ-row"' : ''}><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>${k === 'circ' ? '<ul class="mp-circ-lg" data-circ-lg hidden></ul>' : k === 'vrp' ? '<ul class="mp-circ-lg" data-vrp-lg hidden></ul>' : ''}${ZOOM_UNDER[k] ? `<small class="mp-l-under" id="mp-under-${k}" data-under="${k}" hidden></small>` : ''}`).join('')}
-<small class="f-muted mp-xp-lg" data-xp-lg hidden>${esc(ctx.t(TX.xpSource))}</small>
+<small class="f-muted mp-xp-lg" data-xp-lg hidden><svg class="mp-xp-sign" viewBox="0 0 22 6" width="22" height="6" aria-hidden="true"><line x1="1" y1="3" x2="21" y2="3" stroke="currentColor" stroke-width="1.5" stroke-dasharray="1.5 3"/></svg><span>${esc(ctx.t(TX.xpSource))}</span></small>
 <div class="mp-layer-mission" role="group" aria-labelledby="mp-lm-title" hidden><span id="mp-lm-title" class="mp-lm-title">${esc(ctx.t(TX.byMission))}</span>
 ${MISSION_KEYS.map(k => `<label data-lm="${k}" hidden><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(MISSION_NAMES[k] || TX.layerNames[k]))}</label>`).join('')}</div>
 <button type="button" class="f-btn" data-layers-reset>${esc(ctx.t(TX.layersReset))}</button></div></div>`;

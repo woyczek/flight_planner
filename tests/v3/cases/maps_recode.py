@@ -18010,6 +18010,10 @@ def k3337(c):
         route.fulfill(status=404, content_type='application/json', body='{}')
     c.context.unroute(re.compile(r'/__setup/'))
     c.context.route(re.compile(r'/__setup/'), launcher)
+    # every name XQV written on a canvas (the map, the cut), with the ink it is written in
+    c.page.add_init_script("""(() => { const P = CanvasRenderingContext2D.prototype, o = P.fillText;
+      P.fillText = function (t, ...a) { if (t === 'XQV') (window.__xqv = window.__xqv || []).push([this.canvas?.closest?.('[data-module=maps] .mp-prof, .mp-pc, [data-prof]') ? 'cut' : 'other', this.fillStyle]);
+        return o.call(this, t, ...a) } })()""")
     f = flight()   # invented LFXC → LFXD (the rule of new cases)
     f['route'] = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.60}],
                   'distanceNm': 75, 'trackDeg': 132}
@@ -18033,6 +18037,9 @@ def k3337(c):
     c.eq([asked.count(''), asked.count('zone=xq')], [1, 1], 'the list asked once, the zone once in the visit (the toggles of the layers ask nothing more)', what='asked')
     lg = c.js("(e => e && [window.__t.shown(e), e.textContent.trim()])(document.querySelector('.mp-dbody [data-xp-lg]'))")
     c.eq(lg, [True, 'X-Plane · non officiel, à vérifier'], 'Layers: the legend line, the same words, while the zone is on the screen', what='legend')
+    sign = c.js("""(e => { const l = e?.querySelector('.mp-xp-sign line'), b = e?.querySelector('.mp-xp-sign')?.getBoundingClientRect(), t = e?.querySelector('span')?.getBoundingClientRect();
+      return l ? [l.getAttribute('stroke-dasharray'), getComputedStyle(l).stroke === getComputedStyle(e).color, b.right <= t.left + 1] : null })(document.querySelector('.mp-dbody [data-xp-lg]'))""")
+    c.eq(sign, ['1.5 3', True, True], 'the line has its sign before the words: a short dotted stroke in the muted ink (the ergonomist, 30 Dec 2026)', what='legend sign')
     c.js("() => { document.querySelector('.mp-dbody [data-xp-lg]').scrollIntoView({ block: 'center' }); return true }")
     c.wait(300)
     c.shot(f'K3337_xplane_couches_{c.width}.png')
@@ -18044,6 +18051,11 @@ def k3337(c):
     said = c.js("document.querySelector('[data-xp-src]').textContent.trim()")
     c.eq(said, 'X-Plane · non officiel, à vérifier', 'the sheet of the VOR touched says where it comes from', what='sheet')
     c.shot(f'K3337_xplane_fiche_{c.width}.png')
+    # one rule: unofficial = muted, wherever it is drawn — the map and the cut (the ergonomist, 30 Dec 2026)
+    inks = c.js("""() => { const x = document.createElement('canvas').getContext('2d');
+      x.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--sog-muted').trim(); const m = x.fillStyle;
+      return { n: (window.__xqv || []).length, other: (window.__xqv || []).filter(([, s]) => s !== m), cutTaken: (window.__mp.S.profFixes?.list || []).filter(e => e.id === 'XQV').map(e => e.xp) } }""")
+    c.ok(inks['n'] > 0 and not inks['other'], inks, 'every XQV written on a canvas is in the muted ink (red before: the cut wrote it in the ordinary ink)', what='inks of XQV')
     c.check_errors()
 
 

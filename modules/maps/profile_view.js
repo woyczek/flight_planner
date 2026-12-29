@@ -330,7 +330,8 @@ function routeFixes() {
     const pr = MapsProfile.project(S.prof, e.lat, e.lon);
     if (pr.s != null && pr.offNm <= 3) list.push({
       id: e.id,
-      s: pr.s
+      s: pr.s,
+      xp: !!e.xp // un point du réseau X-Plane (non officiel) : l'encre atténuée, comme sur la carte (l'ergonome, 30 déc. 2026)
     });
   }
   S.profFixes = {
@@ -424,7 +425,8 @@ function paintProfile(ctx, pl, W, H) {
   for (const e of g.H - g.padT - g.padB < 90 ? [] : routeFixes())
     if (inX(MapsProfile.xOf(g, e.s))) marks.push({
       id: e.id,
-      x: MapsProfile.xOf(g, e.s)
+      x: MapsProfile.xOf(g, e.s),
+      xp: e.xp
     });
   marks.sort((a, b) => a.x - b.x);
   ctx.fillStyle = S.theme.fg;
@@ -452,6 +454,8 @@ function paintProfile(ctx, pl, W, H) {
     ctx.lineTo(m.x + 3.5, y + 2);
     ctx.lineTo(m.x - 3.5, y + 2);
     ctx.closePath();
+    // une seule règle : non officiel = atténué, partout où il est dessiné (X-Plane, xplane.js)
+    ctx.fillStyle = ctx.strokeStyle = m.xp ? S.theme.muted : S.theme.fg;
     ctx.stroke();
     ctx.fillText(m.id, m.x, y - 5);
   }
