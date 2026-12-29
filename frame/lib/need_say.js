@@ -53,9 +53,14 @@ export function needSay({
       say(H, zone, H.building, 'info', `need-building-${zone}`);
     }
     // un échec : par pays, la phrase « n'a pas démarré » ; « Réessayer » seulement quand les besoins qui ont échoué sont gardés
-    const kept = (await memory?.read())?.failed?.needs ?? [];
+    const doc = await memory?.read(),
+      kept = doc?.failed?.needs ?? [];
     for (const zone of failedZones(taken, zoneOf)) {
-      const mine = kept.filter(x => zoneOfNeed(x, zoneOf) === zone);
+      const mine = kept.filter(x => zoneOfNeed(x, zoneOf) === zone),
+        snap = {
+          key: doc?.failed?.key ?? '',
+          mine
+        };
       if (mine.some(x => x.job)) { // un travail parti qui a échoué chez l'éditeur : la phrase des travaux, jamais « n'a pas démarré »
         await said.jobFailed({
           zone
@@ -64,16 +69,25 @@ export function needSay({
       }
       say(H, zone, H.notStarted, 'warn', `need-failed-${zone}`, mine.length && typeof aerodb()?.reference?.take === 'function' ? {
         label: t(H.retry),
-        run: () => retry(H, zone)
+        run: () => retry(H, zone, snap)
       } : null);
     }
   }
   // le geste du pilote : exactement ce qui a échoué dans ce pays (les mêmes besoins, la même demande), rien de plus ; il dit toujours ce qui s'est passé. Il part COMME UN GESTE (`take(besoins, { gesture: true })` : ni la
   // mémoire de session d'AeroDB (`tried`), ni la garde d'office du lanceur : un geste n'est jamais refusé)
-  async function retry(H, zone) {
-    const doc = await memory.read(),
-      key = doc.failed?.key ?? '',
-      mine = (doc.failed?.needs ?? []).filter(x => zoneOfNeed(x, zoneOf) === zone);
+  // `snap` : les besoins lus QUAND LA NOTE EST DESSINÉE (le clic appelle `take` sans attendre : l'activation transitoire du navigateur dure de une à quelques secondes, et `memory.read()` attend la file des écritures)
+  const snapOf = async zone => {
+    const doc = await memory?.read();
+    return {
+      key: doc?.failed?.key ?? '',
+      mine: (doc?.failed?.needs ?? []).filter(x => zoneOfNeed(x, zoneOf) === zone)
+    };
+  };
+  async function retry(H, zone, snap) {
+    const {
+      key,
+      mine
+    } = snap || await snapOf(zone);
     if (!mine.length) return;
     const taken = await Promise.resolve(aerodb()?.reference?.take?.(mine, {
       gesture: true
@@ -91,9 +105,10 @@ export function needSay({
     // (le geste passe la garde) ; « demande non admise » : la phrase d'échec des travaux, sans bouton ; tout autre mot (`tried`, un mot inconnu) : « n'a pas démarré », sans bouton
     const why = (Array.isArray(taken?.skipped) ? taken.skipped : []).map(s => s?.why),
       has = w => why.includes(w),
+      again = await snapOf(zone),
       button = {
         label: t(H.retry),
-        run: () => retry(H, zone)
+        run: () => retry(H, zone, again)
       };
     if (taken && (taken.waiting?.length || has('busy'))) return say(H, zone, H.waiting, 'info', `need-failed-${zone}`);
     if (taken && has('auto-limit')) return say(H, zone, H.limited, 'info', `need-failed-${zone}`);
@@ -129,6 +144,7 @@ export function needSay({
     }, {
       t
     }) ?? '';
+    const snap = again ? await snapOf(zone) : null;
     notify(t(row, {
       name
     }), 'err', {
@@ -136,7 +152,7 @@ export function needSay({
       ...(again ? {
         action: {
           label: t(H.retry),
-          run: () => retry(H, zone)
+          run: () => retry(H, zone, snap)
         }
       } : {})
     });
