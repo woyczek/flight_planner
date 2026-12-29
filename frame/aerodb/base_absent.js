@@ -953,10 +953,12 @@
   function launch(api, launcher, reader, zone, auto, slices) {
     const book = FLYING.get(api) || FLYING.set(api, new Map()).get(api),
       live = book.get(zone);
-    if (live?.whole) return live.p.then(r => ({
+    // un GESTE (sans `auto`) ne reçoit jamais le refus d'office qu'une demande AUTOMATIQUE rejointe vient d'essuyer (`auto-limit`, `auto-gave-up`… : la garde du lanceur ne juge pas le geste) : il part pour lui-même
+    if (live?.whole) return live.p.then(r => auto !== true && /^auto-/.test(r?.state || '') ? startJob(api, launcher, reader, zone, auto,
+      slices) : {
       ...r,
       joined: true
-    }));
+    });
     const p = startJob(api, launcher, reader, zone, auto, slices);
     if (!live) {
       const mine = {
