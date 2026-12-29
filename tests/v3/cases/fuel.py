@@ -13143,7 +13143,7 @@ _CODE_CHANGED = 'Le lanceur de ce poste est plus ancien que ses fichiers sur le 
 
 @case('F416', '« Lire les routes NAT du jour » refused by a launcher older than its files (409 « code-changed »): the sentence of Données, '
       '« Le lanceur de ce poste est plus ancien que ses fichiers sur le disque : relancez-le, puis recommencez. », never « En attente… », '
-      'never asked again; the automatic reading at the opening says nothing', 'F', tags=('fuel', 'aerodb'), designs=('standard',),
+      'never asked again; no automatic reading at the opening (the NAT tracks are a need of the flight)', 'F', tags=('fuel', 'aerodb'), designs=('standard',),
       screens=False, langs4=False,
       rule='SOG-0833 (the relay, 9 Dec: the launcher refuses a build when its files changed since it started, 409 `code-changed`; AeroDB '
       '429ec5a73 passes `reason` in the answer of natEnsure, `{ busy: true, reason: \'code-changed\' }`; a 409 « another operation runs » '
@@ -13157,12 +13157,9 @@ def f416(c):
     L = f'{FUEL} [data-natline]'
     c.until(f"!!document.querySelector('{L}:not([hidden]) [data-do=natread]')", timeout=15000, what='the NAT line with its gesture')
     norm_js = "(t) => (t || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()"
-    # the automatic reading of the opening (natAuto) answered « code-changed »: nothing said
-    c.until("window.__nat.go !== null", timeout=8000, what='the automatic reading asked at the opening')
-    c.js("() => window.__nat.go({ ...window.__nat.st, refreshed: false, busy: true, reason: 'code-changed' })")
-    c.wait(800)
-    c.eq([c.count(f'{L} [data-natfail]'), _CODE_CHANGED in c.js(f"() => ({norm_js})(document.querySelector('{L}').textContent)")], [0, False],
-         'the automatic reading refused: the line says nothing of it', what='auto silent')
+    # no automatic reading at the opening any more (the ergonomist, 29 Dec 2026: the NAT tracks are a need of the flight, asked by the frame; K3322)
+    c.wait(1500)
+    c.eq([c.js('window.__nat.asks'), c.count(f'{L} [data-natfail]')], [0, 0], 'Fuel opened: natEnsure not asked, nothing said', what='no automatic reading')
     # the pilot's gesture refused « code-changed »: the sentence, no « En attente », never asked again even once the station is free
     st['busy'] = True
     c.tap(f'{L} [data-do="natread"]')
@@ -19592,6 +19589,25 @@ def k3306(c):
     c.eq([p.get('why') for p in st['posts'][n1:] if p.get('verb') == 'update' and (p.get('args') or {}).get('zones') == ['fr']], [], 'no new base/update of the country when the page opens again', what='requests')
     c.check_errors()
 
+
+@case('K3322', 'Fuel opened on a flight that does not cross the North Atlantic (LFXC → LFXD): no NAT request, neither when the screen opens nor when it comes back to '
+      'the foreground — the NAT tracks are a need of the flight, asked by the frame only when the route crosses 30° W', 'F',
+      tags=('fuel', 'aerodb'), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The ergonomist (29 Dec 2026): the NAT tracks become a need of the flight (AeroDB 490af286a9: `need` asks them when the route crosses 30° W, `take` reads '
+      'them after the flight\'s countries); Fuel no longer calls aerodb.natEnsure() when it opens or comes back (SOG-0413\'s hour rule stays aerodb\'s); the Map keeps '
+      'its own when its NAT layer is shown (a gesture). Red before: Fuel\'s natAuto posted a base/update of the nat zone at the opening')
+def k3322(c):
+    st = _k3305_bench(c)
+    _k3305_open(c, st)
+    _k3305_type(c)
+    jobs = _k3305_flight_job(st, c, 'the flight asks its country')
+    _k3305_end(c, st, jobs[0][0], 'done')
+    c.wait(2500)
+    c.js("() => { document.dispatchEvent(new Event('visibilitychange')); return true }")   # the screen comes back to the foreground (visibilityState stays 'visible')
+    c.wait(2500)
+    nat = [(p.get('verb'), p.get('why'), bool(p.get('auto'))) for p in st['posts'] if 'nat' in ((p.get('args') or {}).get('zones') or [])]
+    c.eq(nat, [], 'LFXC → LFXD: no request of the NAT tracks, at the opening nor at the return to the foreground', what='NAT requests')
+    c.check_errors()
 
 @case('K3307', 'The control of K3305: the same, WITH a usual aerodrome in the country (LFXC) — its country is built at the start, the block follows that job (it started it), '
       'and when the job ends the quote leaves the straight line and the Map shows the airspace of the zone', 'F',
