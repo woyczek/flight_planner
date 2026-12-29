@@ -17981,11 +17981,11 @@ def k3398(c):
 _K3337_ZONES = {'ok': True, 'zones': [{'zone': 'xq', 'boxes': [[-2.0, 45.0, 2.0, 47.0]]}]}
 _K3337_NET = {'ok': True, 'zone': 'xq', 'cycle': '2613', 'source': 'xplane', 'official': False, 'boxes': [[-2.0, 45.0, 2.0, 47.0]],
               'points': [['XQV', 'VOR', 46.05, -0.05], ['XQN', 'NDB', 45.85, -0.95], ['XQFIX', 'FIX', 46.25, 0.35], ['XQFAR', 'FIX', 46.6, 0.9]],
-              'airways': [['Q901', 'XQFIX', 46.25, 0.35, 'XQV', 46.05, -0.05, 50, 195, 'FB'], ['Q902', 'XQV', 46.05, -0.05, 'XQFAR', 46.6, 0.9, 50, 195, 'FB']]}
+              'airways': [['Q901', 'XQFIX', 46.25, 0.35, 'XQV', 46.05, -0.05, 5000, 19500, 'FB'], ['Q902', 'XQV', 46.05, -0.05, 'XQFAR', 46.6, 0.9, 5000, 19500, 'FB']]}
 _K3337_JS = """() => { const S = window.__mp.S, b = S.box.getBoundingClientRect(), d = S.data?.data || {},
   muted = getComputedStyle(document.documentElement).getPropertyValue('--sog-muted').trim(),
   v = (S.navHits || []).find(h => h.n.id === 'XQV');
-  return { nav: (d.navaids || []).filter(n => n.xp).map(n => n.id + ':' + n.kind).sort(), aw: (d.airways || []).filter(g => g.xp).map(g => g.route).sort(),
+  return { nav: (d.navaids || []).filter(n => n.xp).map(n => n.id + ':' + n.kind).sort(), aw: (d.airways || []).filter(g => g.xp).map(g => g.route).sort(), q901: ((d.airways || []).find(g => g.xp && g.route === 'Q901') || {}),
     zones: d.xpZones || [], ink: v ? v.n.ink === muted : null, at: v ? [b.left + v.x, b.top + v.y] : null } }"""
 
 
@@ -18027,6 +18027,8 @@ def k3337(c):
     g = c.js(_K3337_JS)
     c.eq([g['nav'], g['aw'], g['zones']], [['XQN:NDB', 'XQV:VOR'], ['Q901', 'Q902'], ['xq']],
          'the VOR and the NDB as beacons, the two airways, the zone « xq » read', what='[beacons, airways, zones]')
+    c.eq([g['q901'].get('lower'), g['q901'].get('upper')], [5000, 19500], 'the limits of an airway are read in feet as given (AeroDB writes feet, 29 Dec 2026)',
+         what='Q901 [lower, upper]')
     c.eq(g['ink'], True, 'the VOR of X-Plane drawn in the muted ink of the design (--sog-muted), not the blue of the official legend', what='ink')
     c.eq([asked.count(''), asked.count('zone=xq')], [1, 1], 'the list asked once, the zone once in the visit (the toggles of the layers ask nothing more)', what='asked')
     lg = c.js("(e => e && [window.__t.shown(e), e.textContent.trim()])(document.querySelector('.mp-dbody [data-xp-lg]'))")

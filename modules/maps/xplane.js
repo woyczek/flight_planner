@@ -1,6 +1,6 @@
 // V3 maps — les points et les voies lus dans X-Plane pour une zone SANS réseau officiel (l'ergonome, 29 déc. 2026 ; AeroDB 1ae076d89b et 20020c030c :
 // `GET /__setup/xplane/net` → { ok, zones: [{ zone, boxes }] } ; `GET /__setup/xplane/net?zone=aa` → { ok, zone, points: [[id, type, lat, lon]], airways:
-// [[route, de, lat, lon, vers, lat, lon, bas, haut (centaines de pieds), sens]], truncated? } ou { ok: false, reason }). Le poste seulement : `ctx.launcher`
+// [[route, de, lat, lon, vers, lat, lon, bas, haut (en pieds), sens]], truncated? } ou { ok: false, reason }). Le poste seulement : `ctx.launcher`
 // est nul sur un appareil du réseau local (frame/INTEGRATION.md § 15.1), rien n'y est demandé. La liste une fois par visite, chaque zone utile une fois par
 // visite ; gardé en mémoire seulement, jamais écrit, exporté ni publié. Un point garde `xp: true` : la Carte le dessine dans l'encre atténuée (render.js,
 // render_airspace.js) et sa fiche le dit (tips.js, TX.xpSource).
@@ -53,8 +53,9 @@ function shaped(body) {
         lon: w[6],
         xp: true
       },
-      lower: num(w[7]) ? w[7] * 100 : null,
-      upper: num(w[8]) ? w[8] * 100 : null,
+      lower: num(w[7]) ? +w[7] :
+      null, // déjà en pieds (tools/xplane_net.py multiplie les centaines de pieds de earth_awy.dat, comme les voies d'AeroDB)
+      upper: num(w[8]) ? +w[8] : null,
       dir: w[9],
       xp: true
     });
