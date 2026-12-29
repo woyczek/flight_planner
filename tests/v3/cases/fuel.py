@@ -19663,6 +19663,86 @@ def k3322(c):
     c.eq(nat, [], 'LFXC → LFXD: no request of the NAT tracks, at the opening nor at the return to the foreground', what='NAT requests')
     c.check_errors()
 
+_K3323_STUB = """(() => { window.__nat = { st: { present: true, count: 1, from: '2026-11-14T11:30:00.000Z', validUntil: '2026-11-14T19:00:00.000Z', expired: true, current: 0 }, asks: [] };
+  let real; Object.defineProperty(window, 'AeroDB', { configurable: true, get: () => real, set: v => {
+    real = v && { ...v, create: (...a) => { const db = v.create(...a);
+      try { const ensure = db.natEnsure.bind(db); db.natState = async () => window.__nat.st; db.nat = async () => null;
+        db.natEnsure = o => { window.__nat.asks.push(o || null); return ensure(o); }; } catch (e) {}
+      return db } } } }) })()"""
+
+
+def _k3323_bench(c):
+    """The bench of K3323 and K3324: the NAT state held stale by the case, a slow fake launcher that can build; (st, L, nat, today, opened, said)."""
+    c.page.add_init_script(_K3323_STUB)
+    L = f'{FUEL} [data-natline]'
+    T = 'modules/fuel/module.js'
+    st = _route_launcher(c, ['route/compute', 'base/update'])   # base/update: the launcher can build, so `need` may ask the NAT tracks (ctx.can)
+    st['delay'] = 2   # each job says « running » 2 s after its request: the message of the day is put in place before the read ends
+    nat = lambda: [p for p in st['posts'] if (p.get('args') or {}).get('zones') == ['nat']]
+    today = "() => { window.__nat.st = { present: true, count: 1, from: '2026-11-16T11:30:00.000Z', validUntil: '2026-11-16T19:00:00.000Z', expired: false, current: 1 }; return 1 }"
+    valid = norm(tx(T, 'natValid', c.lang).replace('{d}', '16/11').replace('{t}', '19:00Z'))
+
+    def opened(scene):
+        c.open('fuel', docs=_nat_flight(), airfields=True)
+        to_step(c, 1)
+        c.until(f"!!document.querySelector('{L}:not([hidden]) [data-do=natread]')", timeout=15000, what='the NAT line with its gesture')
+        c.ok(norm(tx(T, 'natStale', c.lang).replace('{d}', '14/11')) in norm(c.text(L)), c.text(L), 'before: the tracks of 14/11, stale')
+        n0 = len(nat())
+        for _ in range(100):
+            if len(nat()) > n0:
+                break
+            c.wait(100)
+        c.eq([(p.get('why'), bool(p.get('auto'))) for p in nat()[n0:]], [('flight-plan', True)], f'{scene}: ONE read of the NAT tracks, for the flight plan, without a gesture',
+             what='the read of the flight')
+        return n0
+
+    def said(what):
+        for _ in range(40):
+            if c.count(f'{L} [data-natstate=ok]'):
+                break
+            c.wait(200)
+        c.ok(valid in norm(c.text(L)), c.text(L), f'{what}: « Routes NAT du 16/11, valides jusqu’à 19:00Z », no gesture (red before: « Routes NAT du 14/11 : périmées » '
+             'and « Lire les routes NAT du jour » kept)')
+        c.eq(c.count(f'{L} [data-do=natread]'), 0, f'{what}: the gesture goes', what='no gesture')
+    return st, L, nat, today, opened, said
+
+
+@case('K3323', 'A flight across 30° W (EINN → CYYT), the NAT tracks held stale: the frame asks them ONCE for the flight, and the NAT line of the Route step says the tracks of '
+      'the day as soon as they are read — no gesture, no reload; « Lire les routes NAT du jour » goes', 'F', tags=('fuel', 'aerodb'), designs=('standard',), night=False,
+      screens=False, langs4=False,
+      rule='The Relay, 29 Dec 2026 (read, not played): Fuel\'s natAuto drew the line again after its read (`if (r?.refreshed) natLine()`); the read is now the frame\'s '
+      '(AeroDB 490af286a9: `need` gives { layer: \'nat\' } for a route across 30° W, `take` hands it to natEnsure with why \'flight-plan\'), and nothing told Fuel. The '
+      'inverse scene of K3322, on screen. The REAL natEnsure and its launcher job (a fake launcher, slow: 2 s), only natState held by the case; the message read is the case\'s')
+def k3323(c):
+    st, L, nat, today, opened, said = _k3323_bench(c)
+    # (a) Fuel on screen: the line follows the read of the flight
+    n0 = opened('on screen')
+    c.js(today)
+    said('Fuel on screen')
+    c.eq(len(nat()) - n0, 1, 'nothing asked again', what='one read')
+    c.check_errors()
+
+
+@case('K3324', 'K3323 on a KEPT page: Fuel left while the frame reads the NAT tracks of the flight, the read ends away; Fuel shown again, its NAT line says the tracks of '
+      'the day — no gesture, no reload; « Lire les routes NAT du jour » goes', 'F', tags=('fuel', 'aerodb'), designs=('standard',), night=False,
+      screens=False, langs4=False,
+      rule='The Relay, 29 Dec 2026 (read, not played): Fuel\'s natAuto drew the line again after its read (`if (r?.refreshed) natLine()`); the read is now the frame\'s '
+      '(AeroDB 490af286a9: `need` gives { layer: \'nat\' } for a route across 30° W, `take` hands it to natEnsure with why \'flight-plan\'), and nothing told Fuel. The '
+      'inverse scene of K3322, the page kept (the Relay: « une page gardée en mémoire doit aussi montrer la ligne à jour »). The REAL natEnsure and its launcher job (a fake launcher, slow: 2 s), only natState held by the case; the message read is the case\'s')
+def k3324(c):
+    st, L, nat, today, opened, said = _k3323_bench(c)
+    # (b) the page KEPT: Fuel left while the read runs, the read ends away, Fuel shown again — the line is up to date when it comes back
+    n0 = opened('kept')
+    c.go('maps')
+    c.js(today)
+    c.wait(3500)   # the read (2 s) ends while Fuel is kept
+    c.go('fuel')
+    c.ready('fuel')
+    said('the kept page shown again')
+    c.eq(len(nat()) - n0, 1, 'nothing asked again', what='one read')
+    c.check_errors()
+
+
 @case('K3307', 'The control of K3305: the same, WITH a usual aerodrome in the country (LFXC) — its country is built at the start, the block follows that job (it started it), '
       'and when the job ends the quote leaves the straight line and the Map shows the airspace of the zone', 'F',
       tags=('fuel', 'aerodb', 'maps'), designs=('standard',), night=False, screens=False, langs4=False, rule=_K3305_RULE)
