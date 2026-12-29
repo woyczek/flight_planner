@@ -84,17 +84,17 @@ documentation | tools/pdf_vac_child.py | changed | Catégories VAC conservées j
 
 documentation | tools/vac_vertical_control.py | new | Readers: document structured VAC/VACH vertical observations and independent source-control audit (VAC_VERTICAL_CONTROLS.md); exact origin/datum/precision bindings remain incomplete; ENR VFR source-fragment prototype is not geographic coverage.
 
-VAC: document entry-sign details, category uncertainty and source-symbol interruption proofs in four-language manuals before the next alpha.
+documentation | tools/report-vfr/vfr_core.py | changed | VAC: document entry-sign details, category uncertainty and source-symbol interruption proofs in four-language manuals before the next alpha.
 
-VACH: document combined source provenance, same-cycle reconstruction and partial interpretation scope in the four-language manuals.
+documentation | tools/vfr_import.py | changed | VACH: document combined source provenance, same-cycle reconstruction and partial interpretation scope in the four-language manuals.
 
-VAC: document explicit source-font degree recovery and the automatic calibration review state.
+documentation | tools/report-vfr/vac_font_labels.py | changed | VAC: document explicit source-font degree recovery and the automatic calibration review state.
 
-AWY: document the shared subsection-inline declaration, original-member provenance and Polish candidate scope before active intake.
+documentation | tools/aip/readers/annex_package.py | changed | AWY: document the shared subsection-inline declaration, original-member provenance and Polish candidate scope before active intake.
 
-documentation | frame/aerodb/SPEC.md | changed | Variantes HTML Annex partagées, registre publié et portée de datum explicite | eAIP
+documentation | frame/aerodb/SPEC.md | changed | Variantes HTML Annex partagées, registre publié et portée de datum explicite (eAIP)
 
-documentation | docs/technique/EAIP_SINGAPORE_HONGKONG_REUSE.md | new | Couverture candidate Singapour/Hong Kong, preuves et limites, suite procédures neuf colonnes | eAIP
+documentation | docs/technique/EAIP_SINGAPORE_HONGKONG_REUSE.md | new | Couverture candidate Singapour/Hong Kong, preuves et limites, suite procédures neuf colonnes (eAIP)
 
-documentation | frame/aerodb/SPEC.md | changed | Voies HTML neuf colonnes, identité publiée et déclaration Qatar avec limites explicites | eAIP
-documentation | docs/technique/EAIP_QATAR_TABULAR_EXTENSION.md | new | Adaptateur SID/STAR partagé, preuves et doutes géométriques conservés | eAIP
+documentation | frame/aerodb/SPEC.md | changed | Voies HTML neuf colonnes, identité publiée et déclaration Qatar avec limites explicites (eAIP)
+documentation | docs/technique/EAIP_QATAR_TABULAR_EXTENSION.md | new | Adaptateur SID/STAR partagé, preuves et doutes géométriques conservés (eAIP)

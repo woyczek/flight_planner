@@ -2787,6 +2787,33 @@ def _circuit_row(runway='05', hand='MG', page=2, digest=None, **over):
     return row
 
 
+@case('K3389', "Circuit rows of a VAC, the child, the entries of the Codex lot (29 Dec 2026): `circuits_of` carries the entry details (aircraft types, basis, altitude, height) of a row only from a well-formed entry, at most 8 per row, and a MALFORMED entry or indication never gives a false value: the page is read as a whole (an exception, so « not read » upstream) or the row keeps none of it, never a row with an invented detail; more than 8 different details on one row: the page is said unread",
+      'K', tags=('chart-pages', 'vfr-circuits'), static=True,
+      rule="Sécurisation (29 Dec 2026, reading of codex-vac-2912): « dans pdf_vac_child.circuits_of, une entrée mal formée ferait échouer la lecture de la carte (non lu), jamais une valeur fausse »")
+def k3389(c):
+    V = _vac_child()
+    entry = lambda **m: {'metadata': {'aircraftTypes': ['glider'], 'aircraftBasis': 'trace', 'altitudes': [], **m}}
+    good = V.circuits_of({'circuits': [_circuit_row(entry=entry())]}, 1)['rows'][0]
+    c.eq(good.get('details'), [{'aircraftTypes': ['glider'], 'aircraftBasis': 'trace', 'altitudeFt': None, 'heightFt': None}], 'a well-formed entry gives ONE closed detail on its row', what='detail')
+    twice = V.circuits_of({'circuits': [_circuit_row(entry=entry()), _circuit_row(entry=entry())]}, 1)['rows'][0]
+    c.eq(len(twice['details']), 1, 'the same detail twice on the same row: once', what='same detail')
+    many = [_circuit_row(entry=entry(aircraftTypes=[t])) for t in ('glider', 'helicopter', 'jet', 'powered-aircraft', 'towing', 'turboprop', 'ultralight', 'all')]
+    c.eq(len(V.circuits_of({'circuits': many}, 1)['rows'][0]['details']), 8, 'eight different details on a row are all kept', what='eight')
+    c.eq(V.circuits_of({'circuits': many + [_circuit_row(entry=entry(aircraftTypes=['glider', 'jet']))]}, 1), {'reading': 1, 'rows': [], 'unread': ['circuit-unread']}, 'a ninth different detail: the page is said unread, never cut to eight', what='nine')
+    outcomes = {}
+    for what, page in (('entry text', {'circuits': [_circuit_row(entry='x')]}), ('indication text', {'circuits': [_circuit_row()], 'traceModel': {'entryIndications': ['x']}}),
+                       ('trace model text', {'circuits': [_circuit_row()], 'traceModel': 'x'})):
+        try:
+            got = V.circuits_of(page, 1)
+            outcomes[what] = 'value' if got and any('details' in r for r in got['rows']) else 'no detail'
+        except (TypeError, AttributeError, KeyError, ValueError):
+            outcomes[what] = 'raised'
+    c.eq(outcomes, {'entry text': 'raised', 'indication text': 'raised', 'trace model text': 'raised'},
+         'an entry, an indication or a trace model that is not what it must be makes the read of the page fail (an exception: the page is « not read »), it never gives a row with an invented detail', what='malformed')
+    unknown = V.circuits_of({'circuits': [_circuit_row()], 'pdfPage': 2, 'traceModel': {'entryIndications': [{'hand': 'MD', 'runways': ['23'], 'metadata': {}, 'source': {'sha256': 'a' * 64}}]}}, 1)
+    c.eq([(r['runway'], r['hand']) for r in unknown['rows']], [('05', 'MG')], 'an indication for a (runway, hand) that is not a classified circuit of the page cannot manufacture a row (here 23 MD: only the classified 05 MG stays)', what='unclassified')
+
+
 @case('K1574', "Circuit rows of a VAC, the child: the rows that the author's tool reads per page (runway, hand) leave the child in one reduced closed form — id, runway, hand, page, sha256, handMethod, status — with the unread reasons mapped to a closed list; the source (PDF coordinates, references, paths) is dropped, a row of another method or status or a hostile shape is dropped, at most 32 rows, a tool without circuit reading gives none",
       'K', tags=('chart-pages', 'vfr-circuits'), static=True,
       rule="SOG-0855 route (B) (a) (the relay, 9 Dec 2026): pdf_vac_child returns reduced rows, dropping `source`, the PDF coordinates and the paths; the answer of the child is untrusted and revalidated by the parent")
@@ -2802,7 +2829,8 @@ def k1574(c):
     c.eq(V.circuits_of({'circuits': [_circuit_row()]}, None), None, 'a tool without circuit reading (an older one): no circuits at all', what='old tool')
     bad = [_circuit_row(handMethod='guess'), _circuit_row(status='ok'), _circuit_row('40'), _circuit_row('05', 'MX'), _circuit_row(page='2'), _circuit_row(digest='zz'), _circuit_row(id=7), 'x', None, {'runway': '05'}]
     c.eq(V.circuits_of({'circuits': bad}, 1)['rows'], [], 'refused one by one: another method, a status that is not check, a runway out of 01-36, another hand, a page that is not a number, a bad hash, a bad id, not a row', what='hostile')
-    c.eq(len(V.circuits_of({'circuits': [_circuit_row(f'{n:02d}', 'MG') for n in range(1, 37)]}, 1)['rows']), V.MAX_ROWS, 'at most 32 rows per page', what='bound')
+    c.eq(len(V.circuits_of({'circuits': [_circuit_row(f'{n:02d}', 'MG') for n in range(1, 33)]}, 1)['rows']), V.MAX_ROWS, 'at most 32 rows per page: 32 distinct ones are all kept', what='bound')
+    c.eq(V.circuits_of({'circuits': [_circuit_row(f'{n:02d}', 'MG') for n in range(1, 37)]}, 1), {'reading': 1, 'rows': [], 'unread': ['circuit-unread']}, 'more than 32 distinct rows on one page (Codex, 29 Dec 2026, the entries): the page is said unread, never cut to the first 32 (a partial list would pass for the whole page)', what='over bound')
     c.eq(len(V.circuits_of({'circuits': [_circuit_row('05', 'MG')] * 3}, 1)['rows']), 1, 'the same runway and hand twice: once', what='duplicate')
     page = json.loads(V.page_text({'widthPt': 420, 'heightPt': 595, 'calibration': None, 'circuits': [_circuit_row()]}, 1))
     c.eq((page['size'], page['cal'], len(page['circuits']['rows'])), ([420, 595], None, 1), 'the page of the child keeps the calage and adds the circuits', what='page')
@@ -3109,7 +3137,7 @@ def k1583(c):
          (2, 2, False, True, (1, 1), {'ok': False, 'reason': 'newer-reader'}),
          'an epoch this build does not understand: stamped AS the child returned it (2, not this build\'s 1), the calage kept, the page marked, no read again and no loop; the circuits are « newer-reader », never an absence', what='other epoch')
     # three states of an epoch, through circuits() (14 Dec 2026): validated = hands without a reserve, readable = hands with `validated: false`, unknown = `newer-reader`
-    c.eq((L.CIRCUIT_VALIDATED, L.CIRCUIT_READABLE), ((1, 8, 9), (16, 18, 19, 20, 26, 33, 38, 43, 44, 45, 46, 47, 48, 49, 50)), 'the validated epochs and the readable, not validated, ones (48 and 49: the Codex readings of the track pairs and of the track sources)', what='lists')
+    c.eq((L.CIRCUIT_VALIDATED, L.CIRCUIT_READABLE), ((1, 8, 9), (16, 18, 19, 20, 26, 33, 38, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54)), 'the validated epochs and the readable, not validated, ones (48 and 49: the Codex readings of the track pairs and of the track sources; 51 to 54, 29 Dec 2026: the Codex lot of the VAC and VACH carried to the chart, the entries, the masked tracks, the parallel runways, the calibration of LFRD page 1)', what='lists')
     c.eq((run('understood8')[2].get('validated'), run('understood')[2].get('validated')), (True, True), 'a validated epoch serves its hands without a reserve', what='validated')
     for epoch in L.CIRCUIT_READABLE:
         st, ncalls, circ = run(f'epoch{epoch}')

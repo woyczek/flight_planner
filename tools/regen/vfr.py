@@ -19,6 +19,7 @@ failed: [{ item, error }], remaining (les cartes encore à prendre), reason? }, 
 warnings, reason? }."""
 import json
 import os
+import pathlib
 import re
 import shutil
 import subprocess
@@ -274,7 +275,7 @@ def file_stamp(data, cycle, icao):
             if not os.path.exists(path):continue
             if os.path.islink(path) or not os.path.isfile(path):return None
             st=os.stat(path);key=(path,st.st_size,st.st_mtime_ns,st.st_ctime_ns)
-            if key not in _SOURCE_HASHES:_SOURCE_HASHES[key]=vfr_core.digest(__import__('pathlib').Path(path))
+            if key not in _SOURCE_HASHES:_SOURCE_HASHES[key]=vfr_core.digest(pathlib.Path(path))
             pairs.append((kind,_SOURCE_HASHES[key]))
     except (OSError,ValueError):return None
     return (vfr_core.PARSER_VERSION,tuple(sorted(pairs))) if pairs else None
