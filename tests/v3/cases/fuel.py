@@ -19533,7 +19533,7 @@ def k3305(c):
 
 @case('K3306', 'The same flight, the site FAILS: the frame\'s note says the failure with ONE « Réessayer » (none in the block of Fuel), the block that saw the job goes back to its '
       'state before it, no second automatic base/update (no loop), the quote still states the straight line ; « Réessayer » of the note touched: ONE new base/update, a gesture '
-      '(not automatic), the block follows it (« en construction… », « Arrêter »), the note closes ; that job fails too and the page is opened again: the block states the cause, '
+      '(not automatic), the block follows it (« en construction… », « Arrêter »), the note closes ; that job fails too, Fuel is left and opened again in the same page: the block states the cause, '
       'without « Réessayer » (it would replay the whole country, not the need of the flight)', 'F',
       tags=('fuel', 'aerodb'), designs=('standard',), night=False, screens=False, langs4=False, rule=_K3305_RULE)
 def k3306(c):
@@ -19569,19 +19569,21 @@ def k3306(c):
     s3 = c.js(_K3305_SEE)
     c.eq([s3['state'], s3['stop'], s3['retry']], ['building', _K3305_STOP, 0], f'after « Réessayer »: « {_K3305_BUILDING} » with « {_K3305_STOP} », no « Réessayer » left',
          what=f'the block: {s3["block"]!r} ; notes {s3["notes"]}')
-    # that job fails too, then the page is opened again (the frame's note belonged to the page that closed): the block states the cause found on the launcher
+    # that job fails too, then the pilot leaves Fuel and comes back in the SAME page (AeroDB 452ce9d925: the block finds the last failure the page kept for its
+    # country; a reload loses it, a known limit): the block states the cause found on the launcher
     _k3305_end(c, st, again[0][0], 'site')
     c.until(_K3306_FAILNOTE, timeout=10000, what='the note of the second failure')
     n1 = len(st['posts'])
-    c.page.reload()
-    c.ready('fuel')
+    c.go('maps')
+    c.wait(800)
+    c.go('fuel')
     try:
         c.until("document.querySelector('[data-module=fuel] [data-nobase] [data-state]')?.dataset.state === 'failed'", timeout=12000)
     except Fail:
         nat = [p.get('why') for p in st['posts'][n1:] if (p.get('args') or {}).get('zones') == ['nat']]
-        c.ok(False, f'{c.js(_K3305_SEE)["block"]!r} ; posted since the page opened again: NAT read {nat}', f'opened after the failure: the block states the cause « {_K3306_CAUSE} »',
+        c.ok(False, f'{c.js(_K3305_SEE)["block"]!r} ; posted since Fuel opened again: NAT read {nat}', f'opened after the failure: the block states the cause « {_K3306_CAUSE} »',
              'frame/aerodb/base_absent.js `adopt` reads the LAST job of the base (regen/job without id): the NAT read that the screen posts when it opens (a base/update, '
-             'automatic) is that last job, and hides the failed one', what='the block of the page opened after the failure')
+             'automatic) is that last job, and hides the failed one', what='the block of Fuel opened again after the failure')
     c.wait(1500)
     s4 = c.js(_K3305_SEE)
     c.eq([s4['block'].startswith(_K3306_CAUSE), c.js("() => [...document.querySelectorAll('[data-module=fuel] [data-nobase] button')].map(b => b.textContent.trim())")],
