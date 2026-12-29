@@ -13,6 +13,8 @@
 //   runwayAxis(rw, { list, magVar }) → relèvement vrai d'une piste (une règle pour Carburant et la Carte, refonte § 10.33 R-F1) :
 //     `true` de la fiche, sinon seuil → seuil opposé (list : les pistes du terrain), sinon QFU + déclinaison, sinon numéro × 10 +
 //     déclinaison ; null sans rien.
+//   sheetCrossLimit(sheet) → nombre : la limite de travers de la fiche de l'appareil (maxCrosswindKt), 0 quand elle est inconnue (fiche absente,
+//     champ absent ou non numérique) ; 0 veut dire « pas de limite connue » : severity garde alors sa valeur de LIMITS. Une lecture, pour Carburant et la Carte.
 //   oppositeRunway(id) : « 24 » → « 06 », « 27L » → « 09R » ; '' pour un autre identifiant.
 //   bestRunwayEnd(bearing, magVar, windDir, windKt) → { trueDeg, ident, head, cross, side } : le bout de l'axe principal le plus face
 //     au vent (la carte météo de Carburant, sans fiches de pistes) ; null sans axe ou sans vent dirigé.
@@ -65,6 +67,11 @@ export function severity(c, limits = {}) {
     t = tail === 0 ? 0 : tail <= lim('tail') ? 1 : 2,
     x = c.cross <= lim('crossWarn') ? 0 : c.cross <= lim('cross') ? 1 : 2;
   return ['ok', 'warn', 'alert'][Math.max(t, x)];
+}
+
+/** La limite de vent de travers d'une fiche de performances (`maxCrosswindKt`), en nombre ; 0 quand elle est inconnue. */
+export function sheetCrossLimit(sheet) {
+  return +sheet?.maxCrosswindKt || 0;
 }
 
 /** Numéro de la piste opposée (« 24 » → « 06 », « 27L » → « 09R ») ; '' pour un identifiant qui n'est pas une piste. */

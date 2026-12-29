@@ -36,6 +36,9 @@
     paneReturn,
     MAX_ROWS
   } from '../pane_model.js?v=0';
+  import {
+    sheetCrossLimit
+  } from '../wind.js?v=0';
   const rows = [],
     out = document.getElementById('out');
   const ck = (name, ok, detail = '') => {
@@ -264,6 +267,27 @@
     return a && a.k.head >= 10 && a.sev === 'ok' && b && b.k.head <= -10 && b.sev !== 'ok';
   })(), JSON.stringify(m.groups.rwy.rows.map(r => [r.id, r.wind])));
   ck('sans METAR, pas de vent', paneModel(I1, S0()).groups.rwy.rows.every(r => r.wind === null));
+  // la limite de travers de la fiche de l'appareil (crossLimit) : 28 kt de travers (vent de face) sur la 13, limite 20 par défaut
+  const sevOf = lim => paneModel(input([STARS[0]], {
+    wind: {
+      dir: 40,
+      kt: 30
+    },
+    ...(lim === undefined ? {} : {
+      crossLimit: lim
+    })
+  }), S0()).groups.rwy.rows.find(r => r.id === '13').wind.sev;
+  ck('travers de 28 kt : sans limite, rouge (la limite de LIMITS, 20) ; 0, texte ou rien : pareil', sevOf() === 'alert' && sevOf(0) ===
+    'alert' && sevOf('x') === 'alert', JSON.stringify([sevOf(), sevOf(0), sevOf('x')]));
+  ck('avec la limite de la fiche (35 kt) : orange, plus rouge ; 25 kt : rouge', sevOf(35) === 'warn' && sevOf(25) === 'alert', JSON
+    .stringify([sevOf(35), sevOf(25)]));
+  ck('sheetCrossLimit : nombre, 0 si inconnu', [sheetCrossLimit({
+    maxCrosswindKt: 35
+  }), sheetCrossLimit({
+    maxCrosswindKt: '28'
+  }), sheetCrossLimit({}), sheetCrossLimit(null), sheetCrossLimit({
+    maxCrosswindKt: 'x'
+  })].join() === '35,28,0,0,0');
   // cadre
   m = paneModel(I1, S0());
   ck('le cadre : le terrain, ses pistes, les points proches ; pas les entrées lointaines (> 40 NM)', m.frame.some(p => p.lat === 43.4367) &&

@@ -8,9 +8,9 @@
 //   panePick(input, state, fam, id) → l'état après une tape (une ligne, « Aucune », ✕ du résumé, la correction)
 //   paneFold(input, state, fam) / paneGoto(input, state, fam) / paneHl(input, state, id, fromMap) → l'état après le geste
 //   FAMS, KEY, MAX_ROWS, TOWARD_DEG, FRAME_NM
-// input : { side, icao, records, runways, ad, at, cur, route, wind } — lu une fois à l'ouverture (fiches de procédures sans les
+// input : { side, icao, records, runways, ad, at, cur, route, wind, crossLimit } — lu une fois à l'ouverture (fiches de procédures sans les
 //   douteuses, fiches de pistes, fiche du terrain, sa position, le choix du vol pour ce côté, { points, dep, arr } du vol, vent
-//   { dir, kt } ou null) ; state : { sel, pend, open: { focus, last, more }, hl }.
+//   { dir, kt } ou null ; crossLimit : la limite de travers de la fiche de l'appareil en nœuds (frame/lib/wind.js sheetCrossLimit), 0 ou absente : la valeur de LIMITS) ; state : { sel, pend, open: { focus, last, more }, hl }.
 
 import * as PR from './procedures.js';
 import {
@@ -137,7 +137,9 @@ function windOf(input, rec) {
     k = brg === null ? null : components(brg, w.dir, w.kt);
   return k ? {
     k,
-    sev: severity(k)
+    sev: severity(k, +input.crossLimit > 0 ? {
+      cross: +input.crossLimit
+    } : {}) // la limite de la fiche de l'appareil (sheetCrossLimit) ; 0 ou rien : celle de LIMITS
   } : null;
 }
 /** Une piste qui ne convient pas au choix en vigueur : les procédures choisies qui ne la desservent pas, { kind: 'rwyNotServed', p }. */
