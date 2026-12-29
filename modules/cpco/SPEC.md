@@ -15,6 +15,7 @@ fonctionnalités d'affectation de mission »), the fact and the mock-up v3 of SO
 
 ## 2. « Mes disponibilités » (`#cpco?view=dispos`, the default view)
 
+- Under the title, before any button that writes: « Vos disponibilités sont lues par tous les pilotes de la compagnie. » (N364).
 - The week in UTC: « ‹ », « Semaine 52 / du lun. 21 au dim. 27 déc. (UTC) », « › », and « Cette semaine » when another week is shown.
 - The slots by day: hours in UTC (« 19:00–22:00Z »), then the category; the colour of its group on the left (a token of the design per
   group, never a colour of a file). A slot that passes midnight is said once, on the day it starts, with the day of its end

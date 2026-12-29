@@ -33,6 +33,11 @@ const DAY = 864e5,
 /** Les textes de l'écran, [fr, en, de, es]. */
 export const TX = {
   heading: ['Mes disponibilités', 'My availability', 'Meine Verfügbarkeit', 'Mi disponibilidad'],
+  said: ['Vos disponibilités sont lues par tous les pilotes de la compagnie.',
+    'Your availability can be read by every pilot of the airline.',
+    'Ihre Verfügbarkeiten können alle Piloten der Gesellschaft lesen.',
+    'Todos los pilotos de la compañía pueden leer su disponibilidad.'
+  ],
   weekTitle: ['Semaine {n}', 'Week {n}', 'Woche {n}', 'Semana {n}'],
   weekSpan: ['du {a} au {b} (UTC)', 'from {a} to {b} (UTC)', 'vom {a} bis {b} (UTC)', 'del {a} al {b} (UTC)'],
   prevWeek: ['Semaine précédente', 'Previous week', 'Vorige Woche', 'Semana anterior'],
@@ -161,6 +166,7 @@ const STYLE = `
  .cp-week{width:420px}
  .cp-acts{flex-direction:row;order:2}
  .cp-msg{order:3}
+ .cp-msg[data-said]{order:0}
  .cp-days{flex-basis:100%;order:4}
  .cp[data-empty] .cp-days{display:grid}
  .cp-days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;background:none;border:0}
@@ -308,7 +314,8 @@ export function createDisposView(el, ctx, {
       <button type="button" class="cp-addday" data-do="add" data-day="${i}" aria-label="${esc(t(TX.addOn, { d: dayText(d.day, true) }))}">${esc(t(TX.addDay))}</button></div>`).join('')}</div>`;
   }
 
-  /** L'écran entier : le titre, la semaine, la phrase et les gestes, les jours, la feuille ouverte. */
+  /** L'écran entier : le titre, qui lit ces disponibilités (dit avant tout geste qui écrit), la semaine, la phrase et les gestes, les
+   *  jours, la feuille ouverte. */
   function html() {
     const m = model(s.week),
       empty = !m.ranges.length,
@@ -322,6 +329,7 @@ export function createDisposView(el, ctx, {
     // côté de la semaine (order, la maquette 1280)
     return `<style>${STYLE}</style><h1${ctx.titled ? ' class="f-sr"' : ''}>${esc(t(title))}</h1>
       <section class="cp"${empty ? ' data-empty' : ''} data-view="dispos"><div class="cp-in"><h2>${esc(t(TX.heading))}</h2>
+      <p class="cp-msg" data-said>${esc(t(TX.said))}</p>
       <div class="cp-top">${weekHtml()}${s.week !== s.today ? `<button type="button" class="cp-today" data-do="today">${esc(t(TX.thisWeek))}</button>` : ''}</div>
       ${empty ? `<p class="cp-msg" data-empty-msg>${esc(t(TX.empty))}</p>` : ''}${daysHtml(m)}${acts}</div></section>${s.sheet ? sheetHtml() : ''}`;
   }
