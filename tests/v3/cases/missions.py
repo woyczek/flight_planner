@@ -7160,6 +7160,7 @@ def n95(c):
     c.ok(c.js(_EDTOOL_STATE)[5][2] is False, c.js(_EDTOOL_STATE)[5], 'the poses can be undone')
     _tab(c, 'itin')
     c.page.fill(f'{E} [data-edplaces] [data-k=edplace][data-i="9"][data-f=name]', 'Balise')
+    c.page.keyboard.press('Tab')  # the workshop takes the typing when the field is left
     c.until(f"({_EDTOOL_STATE})[5][2] === true", what='nothing to undo after a typing')
     # saved: the file carries what was posed
     c.tap(f'{E} [data-do="edsave"]')
