@@ -1077,17 +1077,21 @@ Autonomie line: `autonomy.js` compares quantities and gives no duration »; the 
 - **A fuel carried that does not cover the flight** still says the truth: a duration shorter than the flight and an hour BEFORE the landing
   (F506: 1 h 08, until 17:08 for a landing at 17:38), never a negative holding, never an empty row. The red point « Sous le devis » does the rest.
 
-### 9.13 Terrain along the route (gap R1; 29 Dec 2026, cases F509, F510)
+### 9.13 Terrain along the route (gap R1; 29 Dec 2026, cases F509, F510, F511)
 
 - **Need.** The brief said nothing of the terrain: the grid MORA was on the map and was the floor of « Auto » only.
 - **Rule.** The highest MORA of the one-degree cells the route crosses — `routeMoraFt` of `auto_limits.js`, the SAME reading as the floor of
   « Auto », never a second one — read ONCE per route from the local base (`aerodb.mora`, no network) by `brief_ctl.js`; the open brief
-  redraws when it arrives. A row of « Route », « Relief de la route »: « MORA 8 350 ft »; some cells unknown to the base: a second half
-  « lue en partie »; no cell known: « MORA non lue » (never a row silently missing); not read yet: no row. The row is cut like the sun
-  rows (label above, unbreakable halves): beside its long label it widened the label column and squeezed every value of « Route » at 1280.
-- **Attention point (amber).** A flight level under that MORA: « Niveau du vol sous le relief de la route : FL055 pour une MORA de
-  8 350 ft. », source « Carte : cases MORA ». Said, never refused — the rule of « Minimum : FL… » under the Level field. A MORA read in
-  part compares what is read.
+  redraws by itself when it arrives. A row of « Route », « Relief de la route »: « MORA 8 350 ft »; some cells unknown to the base:
+  « MORA ≥ 8 350 ft · lue en partie » — a partial reading is a KNOWN MINIMUM, the cells not read may be higher, it is never written as a
+  complete value (ergonomist, 29 Dec 2026); no cell known: « MORA non lue ». The row is cut like the sun rows (label above, unbreakable
+  halves): beside its long label it widened the label column and squeezed every value of « Route » at 1280.
+- **What is not read is said at the head**, by the existing banner « Non lus pour ce vol : … », no second one: not read — not yet, or no
+  cell known — « relief de la route »; read in part: « relief d’une partie de la route ». A brief copied or printed before the reading
+  arrives is therefore never silent about the terrain; the copied text carries the banner.
+- **Attention point (amber).** A flight level under that MORA: « Niveau du vol sous la MORA de la route : FL055, MORA 8 350 ft. »
+  (« MORA ≥ … » when read in part), source « Carte : cases MORA ». « Sous la MORA », never « sous le relief »: under the MORA one is under
+  the margin, not under the ground. Said, never refused — the rule of « Minimum : FL… » under the Level field. Cases F509, F510, F511.
 - **Not done.** Minimum altitudes PER LEG in the navigation plan, MEA / MSA, the cold correction (W32): still open in R1.
 
 ## 10. Aerodrome weather (`modules/fuel/weather.js`)

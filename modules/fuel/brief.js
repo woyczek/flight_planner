@@ -94,6 +94,12 @@ const RED = 'red',
 /** Des pieds en nombre de la langue (« 4 300 »). */
 const ftNum = (ft, h) => Math.round(+ft).toLocaleString(h.lang);
 
+/** « MORA 8 350 ft », ou « MORA ≥ 8 350 ft » quand des cases de la route ne sont pas lues (l'ergonome, 29/12 : une lecture partielle est un
+ *  minimum connu, les cases non lues peuvent être plus hautes — elle ne s'écrit pas comme une valeur complète). */
+const moraTxt = (t, h) => h.tt(t.unknown > 0 ? TX.moraMin : TX.moraVal, {
+  n: ftNum(t.ft, h)
+});
+
 /** « 800 ft » ou « aucun » : le plafond d'un groupe météo. */
 const ceilWords = (h, ft) => isNum(ft) ? h.tt(TX.ceilFt, {
   n: Math.round(+ft).toLocaleString(h.lang)
@@ -261,14 +267,14 @@ const rulePast = d => d.pastDate ? [pt(AMBER, d.pastDate, '')] : [];
 const ruleNoWx = (d, h) => (d.wx?.stations || []).some(s => s.st) ? [] : [pt(AMBER, h.tt(TX.ptNoWx), '')];
 
 /** ORANGE : le niveau du vol sous le relief de la route (d.terrain : la plus haute MORA des cases d'un degré traversées, lue de la base
- *  locale). Dit, jamais refusé — la même règle que « Minimum : FL… » sous le champ Niveau (auto_limits.js floorLine) : un vol à vue dans une
+ *  locale). Sous la MORA on n'est pas sous le relief mais sous la marge : le point dit « sous la MORA ». Dit, jamais refusé — la même règle que « Minimum : FL… » sous le champ Niveau (auto_limits.js floorLine) : un vol à vue dans une
  *  vallée est le choix du pilote. Une MORA lue sur une partie de la route seulement compare ce qui est lu. */
 const ruleUnderTerrain = (d, h) => {
   const t = d.terrain,
     lv = +d.flight?.levelFt;
   return t && t.ft > 0 && lv > 0 && lv < t.ft ? [pt(AMBER, h.tt(TX.ptUnderTerrain, {
     fl: h.flTxt(lv),
-    n: ftNum(t.ft, h)
+    m: moraTxt(t, h)
   }), h.tt(TX.srcMora))] : [];
 };
 
@@ -294,9 +300,14 @@ export function pointsOf(d, h) {
 // ---------------------------------------------------------------- les parties
 
 /** La liste « Non lus pour ce vol » : NOTAM, SIGMET (tant que sa source n'a pas lu), activité réelle des zones. */
-function unreadOf(d, h) {
+export function unreadOf(d, h) {
   const sg = sigmetOf(d),
-    names = ['notam', ...(sg.read || sg.later ? [] : ['sigmet']), 'zones'];
+    T = d.terrain,
+    // le relief (l'ergonome, 29/12) : non lu — pas encore, ou aucune case connue — ou lu en partie, il est dit ICI, par ce bandeau ; « Copier »
+    // ou « Imprimer » pressés avant l'arrivée de la lecture ne sortent donc jamais un brief muet sur le relief
+    names = ['notam', ...(sg.read || sg.later ? [] : ['sigmet']), 'zones', ...(!T || !(T.ft > 0) ? ['terrain'] : T.unknown > 0 ? [
+      'terrainPart'
+    ] : [])];
   return {
     names,
     later: sg.later || null,
@@ -600,9 +611,7 @@ export function routeOf(d, h) {
   // En moitiés insécables sous son libellé, comme le soleil : à côté de lui, ce libellé long élargissait la colonne et serrait toutes les
   // valeurs de « Route » (vu sur capture à 1280).
   if (T && T.cells > 0) {
-    const halves = T.ft > 0 ? [h.tt(TX.moraVal, {
-      n: ftNum(T.ft, h)
-    }), T.unknown > 0 ? h.tt(TX.moraPart) : ''].filter(Boolean) : [h.tt(TX.moraNone)];
+    const halves = T.ft > 0 ? [moraTxt(T, h), T.unknown > 0 ? h.tt(TX.moraPart) : ''].filter(Boolean) : [h.tt(TX.moraNone)];
     rows.push({
       k: h.tt(TX.terrain),
       v: halves.join(' · '),

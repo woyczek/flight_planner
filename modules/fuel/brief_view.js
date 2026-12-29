@@ -35,7 +35,11 @@ export const TX = {
   unreadNames: {
     notam: ['NOTAM', 'NOTAM', 'NOTAM', 'NOTAM'],
     sigmet: ['SIGMET', 'SIGMET', 'SIGMET', 'SIGMET'],
-    zones: ['activité réelle des zones', 'real activity of the zones', 'tatsächliche Aktivität der Zonen', 'actividad real de las zonas']
+    zones: ['activité réelle des zones', 'real activity of the zones', 'tatsächliche Aktivität der Zonen', 'actividad real de las zonas'],
+    terrain: ['relief de la route', 'terrain along the route', 'Gelände der Route', 'relieve de la ruta'],
+    terrainPart: ['relief d’une partie de la route', 'terrain along part of the route', 'Gelände eines Teils der Route',
+      'relieve de una parte de la ruta'
+    ]
   },
   // la tête
   noDate: ['départ maintenant', 'leaving now', 'Abflug jetzt', 'salida ahora'],
@@ -121,14 +125,13 @@ export const TX = {
   // le relief de la route (R1 de PREFLIGHT_GAPS.md) : les mots de « Relief de la route (MORA … ft) » d'auto_limits.js
   terrain: ['Relief de la route', 'Terrain along the route', 'Gelände der Route', 'Relieve de la ruta'],
   moraVal: ['MORA {n} ft', 'MORA {n} ft', 'MORA {n} ft', 'MORA {n} ft'],
+  moraMin: ['MORA ≥ {n} ft', 'MORA ≥ {n} ft', 'MORA ≥ {n} ft', 'MORA ≥ {n} ft'], // lue en partie : un minimum connu
   moraPart: ['lue en partie', 'read in part', 'teilweise gelesen',
     'leída en parte'
   ], // court : une moitié insécable doit tenir dans la cellule de 210 px à 1280
   moraNone: ['MORA non lue', 'MORA not read', 'MORA nicht gelesen', 'MORA no leída'],
-  ptUnderTerrain: ['Niveau du vol sous le relief de la route : {fl} pour une MORA de {n} ft.',
-    'Flight level under the terrain along the route: {fl} for a MORA of {n} ft.',
-    'Flugfläche unter dem Gelände der Route: {fl} bei einer MORA von {n} ft.',
-    'Nivel de vuelo por debajo del relieve de la ruta: {fl} para una MORA de {n} ft.'
+  ptUnderTerrain: ['Niveau du vol sous la MORA de la route : {fl}, {m}.', 'Flight level below the route MORA: {fl}, {m}.',
+    'Flugfläche unter der MORA der Route: {fl}, {m}.', 'Nivel de vuelo por debajo de la MORA de la ruta: {fl}, {m}.'
   ],
   srcMora: ['Carte : cases MORA', 'Map: MORA cells', 'Karte: MORA-Felder', 'Mapa: casillas MORA'],
   noProc: ['aucune procédure choisie', 'no procedure chosen', 'keine Verfahren gewählt', 'ningún procedimiento elegido'],

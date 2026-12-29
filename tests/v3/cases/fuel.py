@@ -22227,21 +22227,32 @@ def f509(c):
           flTxt: ft => 'FL' + String(Math.round(ft / 100)).padStart(3, '0') }),
         row = (t, lang = 0) => BR.routeOf({ flight: {}, q: {}, terrain: t }, H(lang)).rows.slice(2).map(r => n(r.k + ' : ' + r.v)),
         pts = (t, levelFt, lang = 0) => BR.pointsOf({ flight: { levelFt }, terrain: t, wx: { stations: [{ st: {} }] } }, H(lang)).map(p => [p.level, n(p.text), p.source]),
-        T = { ft: 8350, cells: 7, unknown: 0 };
-      return { rows: [row(T), row({ ...T, unknown: 2 }), row({ ft: 0, cells: 7, unknown: 7 }), row(null), row({ ft: 0, cells: 0, unknown: 0 })], langs: [1, 2, 3].map(l => row({ ...T, unknown: 2 }, l)[0]),
+        T = { ft: 8350, cells: 7, unknown: 0 }, un = (t, lang = 0) => BR.unreadOf({ terrain: t }, H(lang)).names.slice(3).concat(n(BR.unreadOf({ terrain: t }, H(lang)).text));
+      return { unread: [un(T), un({ ...T, unknown: 2 }), un({ ft: 0, cells: 7, unknown: 7 }), un(null)], unLangs: [1, 2, 3].map(l => [un(null, l)[1], un({ ...T, unknown: 2 }, l)[1]]), part: pts({ ...T, unknown: 2 }, 5500), rows: [row(T), row({ ...T, unknown: 2 }), row({ ft: 0, cells: 7, unknown: 7 }), row(null), row({ ft: 0, cells: 0, unknown: 0 })], langs: [1, 2, 3].map(l => row({ ...T, unknown: 2 }, l)[0]),
         under: pts(T, 5500), at: pts(T, 8350), above: pts(T, 27000), unread: pts(null, 5500), none: pts({ ft: 0, cells: 7, unknown: 7 }, 5500), ptLangs: [1, 2, 3].map(l => pts(T, 5500, l)[0]) } }""")
     c.ok(not got.get('missing'), got, 'routeOf is exported by brief.js', what='the function')
     c.eq(got['rows'][0], ['Relief de la route : MORA 8 350 ft'], 'every cell read: the highest MORA, in feet', what='row')
-    c.eq(got['rows'][1], ['Relief de la route : MORA 8 350 ft · lue en partie'], 'some cells unknown: the figure read, and what is missing is said', what='partial')
+    c.eq(got['rows'][1], ['Relief de la route : MORA ≥ 8 350 ft · lue en partie'],
+         'some cells unknown: a KNOWN MINIMUM, written « ≥ » (the cells not read may be higher), never as a complete value', what='partial')
     c.eq(got['rows'][2], ['Relief de la route : MORA non lue'], 'no cell known: said, never a row that is silently missing', what='none known')
     c.eq([got['rows'][3], got['rows'][4]], [[], []], 'not read yet, or a route with no cell: no row', what='not read')
-    c.eq(got['langs'], ['Terrain along the route : MORA 8,350 ft · read in part', 'Gelände der Route : MORA 8.350 ft · teilweise gelesen',
-                        'Relieve de la ruta : MORA 8350 ft · leída en parte'], 'the row in English, German and Spanish, the number in each language', what='languages')
-    c.eq(got['under'], [['amber', 'Niveau du vol sous le relief de la route : FL055 pour une MORA de 8 350 ft.', 'Carte : cases MORA']],
-         'a level under the MORA: one amber point, with its source', what='under')
+    c.eq(got['langs'], ['Terrain along the route : MORA ≥ 8,350 ft · read in part', 'Gelände der Route : MORA ≥ 8.350 ft · teilweise gelesen',
+                        'Relieve de la ruta : MORA ≥ 8350 ft · leída en parte'], 'the row in English, German and Spanish, the number in each language', what='languages')
+    c.eq(got['under'], [['amber', 'Niveau du vol sous la MORA de la route : FL055, MORA 8 350 ft.', 'Carte : cases MORA']],
+         'a level under the MORA: one amber point, with its source — « sous la MORA », not « sous le relief »: under the MORA one is under the margin', what='under')
+    c.eq(got['part'], [['amber', 'Niveau du vol sous la MORA de la route : FL055, MORA ≥ 8 350 ft.', 'Carte : cases MORA']], 'read in part: the point says « ≥ » like the row', what='under, partial')
+    c.eq(got['unread'], [['Non lus pour ce vol : NOTAM, SIGMET, activité réelle des zones. À vérifier ailleurs avant de partir.'],
+                         ['terrainPart', 'Non lus pour ce vol : NOTAM, SIGMET, activité réelle des zones, relief d’une partie de la route. À vérifier ailleurs avant de partir.'],
+                         ['terrain', 'Non lus pour ce vol : NOTAM, SIGMET, activité réelle des zones, relief de la route. À vérifier ailleurs avant de partir.'],
+                         ['terrain', 'Non lus pour ce vol : NOTAM, SIGMET, activité réelle des zones, relief de la route. À vérifier ailleurs avant de partir.']],
+         'the banner at the head: nothing more when every cell is read; read in part, not read, or NOT READ YET: said there, by the existing banner (a brief copied or printed before '
+         'the reading arrives is never silent about the terrain)', what='banner')
+    c.ok(all('terrain along the route' in a and 'terrain along part of the route' in b for a, b in got['unLangs'][:1]) and 'Gelände der Route' in got['unLangs'][1][0]
+         and 'Gelände eines Teils der Route' in got['unLangs'][1][1] and 'relieve de la ruta' in got['unLangs'][2][0] and 'relieve de una parte de la ruta' in got['unLangs'][2][1],
+         got['unLangs'], 'the banner\'s words in English, German and Spanish', what='banner, languages')
     c.eq([got['at'], got['above'], got['unread'], got['none']], [[], [], [], []], 'a level at or above the MORA, a MORA not read or unknown: no point', what='no point')
-    c.eq([p[1] for p in got['ptLangs']], ['Flight level under the terrain along the route: FL055 for a MORA of 8,350 ft.', 'Flugfläche unter dem Gelände der Route: FL055 bei einer MORA von 8.350 ft.',
-                                          'Nivel de vuelo por debajo del relieve de la ruta: FL055 para una MORA de 8350 ft.'], 'the point in English, German and Spanish', what='point, languages')
+    c.eq([p[1] for p in got['ptLangs']], ['Flight level below the route MORA: FL055, MORA 8,350 ft.', 'Flugfläche unter der MORA der Route: FL055, MORA 8.350 ft.',
+                                          'Nivel de vuelo por debajo de la MORA de la ruta: FL055, MORA 8350 ft.'], 'the point in English, German and Spanish', what='point, languages')
 
 
 @case('F510', 'Flight brief on a phone, « Route »: the row « Relief de la route » reads the MORA cells of the local base under the route — the highest one', 'F',
@@ -22257,12 +22268,33 @@ def f510(c):
       dt = dts.find(x => n(x.textContent) === 'Relief de la route'), dd = dt?.nextElementSibling; if (!dt) return null; const box = dd.getBoundingClientRect(), r = [...dd.querySelectorAll('span > span')].map(x => x.getBoundingClientRect());
       return [[...dd.querySelectorAll('span > span')].map(x => n(x.textContent)), r.every(x => x.right <= box.right + 1 && x.left >= box.left - 1), new Set(r.map(x => Math.round(x.top))).size <= 2] }}"""
     c.until(f"!!({row})()", timeout=10000, what='the row « Relief de la route »')
-    c.eq(c.js(row), [['MORA 8 350 ft', 'lue en partie'], True, True],
+    c.eq(c.js(row), [['MORA ≥ 8 350 ft', 'lue en partie'], True, True],
          'the highest cell read under the route, and the cells the base does not have are said — two halves under the label, each whole inside the cell, on one line or two', what='row')
     pts = c.js(f"""() => [...document.querySelectorAll('{_BR_PANEL} [data-brpart="points"] li')].map(x => x.textContent).filter(t => /relief/i.test(t))""")
-    c.eq(pts, [], 'FL270 is above the terrain: no attention point', what='no point')
+    c.eq(pts, [], 'FL270 is above the MORA: no attention point', what='no point')
+    c.ok('relief d’une partie de la route' in c.js(_BR_TEXT, f'{_BR_PANEL} [data-brpart="unread"]'), c.js(_BR_TEXT, f'{_BR_PANEL} [data-brpart="unread"]'),
+         'read in part: the banner at the head says so', what='banner')
     c.js(f"document.querySelector('{_BR_PANEL} [data-brpart=\"route\"]').scrollIntoView({{block: 'center'}})")
     c.shot(f'F510_{c.design}_{c.width}_{c.lang}_relief.png')
+    c.check_errors()
+
+
+@case('F511', 'Flight brief on a phone, a flight under the MORA of its route: ONE amber point « Niveau du vol sous la MORA de la route » with its source, and the banner at the head says the terrain is read in part', 'F',
+      tags=('fuel', 'brief'), designs=('standard',), screens=True,
+      rule='modules/fuel SPEC 9.13 (ergonomist, 29 Dec 2026): invented LFXC → LFXD at FL270 with an invented cell of 28 500 ft on the route, the other cells absent — the point says '
+      '« FL270, MORA ≥ 28 500 ft » (read in part: a known minimum), never a refusal: the quote and the level stay. Without any cell (the bench): the banner says « relief de la '
+      'route » and there is no point. Red before: no point')
+def f511(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    _br_open(c, mora=[{'lat': 45, 'lon': 1, 'moraFt': 28500}])
+    c.tap(_BR_BTN)
+    pts = f"""() => [...document.querySelectorAll('{_BR_PANEL} [data-brpart="points"] li')].map(x => x.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()).filter(t => /MORA/.test(t))"""
+    c.until(f"({pts})().length > 0", timeout=10000, what='the point of the MORA')
+    got = c.js(pts)
+    c.ok(len(got) == 1 and 'Niveau du vol sous la MORA de la route : FL270, MORA ≥ 28 500 ft.' in got[0] and 'Carte : cases MORA' in got[0], got, 'one point, its level, the known minimum, its source', what='point')
+    c.ok('relief d’une partie de la route' in c.js(_BR_TEXT, f'{_BR_PANEL} [data-brpart="unread"]'), c.js(_BR_TEXT, f'{_BR_PANEL} [data-brpart="unread"]'), 'the banner says the terrain is read in part', what='banner')
+    c.ok('FL270' in c.js(_BR_TEXT, f'{_BR_PANEL} [data-brpart="head"]'), c.js(_BR_TEXT, f'{_BR_PANEL} [data-brpart="head"]'), 'said, never refused: the level of the flight stays', what='level kept')
+    c.shot(f'F511_{c.design}_{c.width}_{c.lang}_sous_mora.png')
     c.check_errors()
 
 
