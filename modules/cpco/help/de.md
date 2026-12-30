@@ -8,7 +8,7 @@ Die Verfügbarkeit der Piloten und die Zuweisungen der Gesellschaft, in der Anwe
 
 <a id="cpco-week"></a>**Woche.** Wer verfügbar ist und was schon zugewiesen ist: auf dem Telefon die Liste eines Tages, auf einem breiten Bildschirm die Woche als Tabelle. Ein Pilot ist „frei“, wenn ein angegebenes Zeitfenster „Verfügbar“ oder „Übung“ mindestens zwei Stunden ohne Mission lässt. „Nur freie“ behält nur diese. Es erscheinen nur Piloten, die ein Zeitfenster angegeben oder in dieser Woche eine Mission haben. Tippen Sie auf einen Piloten, um die Einzelheiten seines Tages zu lesen; die Marke einer Mission öffnet ihr Blatt.
 
-<a id="cpco-assign"></a>**Aus der Woche zuweisen.** In den Einzelheiten eines Piloten bietet „Einer Mission zuweisen…“ die Missionen des Registers mit einer Suche an. Die gewählte Mission öffnet sich in Missionen, das Formular „Diese Mission zuweisen“ schon mit dem Piloten, dem Tag und, wenn ein Zeitfenster sie angibt, der Uhrzeit ausgefüllt. Geschrieben wird erst, wenn Sie auf „Zuweisen“ tippen.
+<a id="cpco-assign"></a>**Aus der Woche zuweisen.** In den Einzelheiten eines Piloten bietet „Einer Mission zuweisen…“ die Missionen des Registers mit einer Suche an: zuerst die ohne Piloten, dann die anderen mit dem Piloten, dem sie bereits zugewiesen sind. Die gewählte Mission öffnet sich in Missionen, das Formular „Diese Mission zuweisen“ schon mit dem Piloten, dem Tag und, wenn ein Zeitfenster sie angibt, der Uhrzeit ausgefüllt. Geschrieben wird erst, wenn Sie auf „Zuweisen“ tippen.
 
 <a id="cpco-todo"></a>**Zuzuweisen.** Die Missionen des Registers, denen kein Pilot zugewiesen ist. Eine Mission, deren Pilot entfernt wurde, steht zuerst, mit dem, der ihn entfernt hat, und dem geplanten Start. „Zuweisen…“ öffnet das Blatt der Mission mit dem Formular „Diese Mission zuweisen“, zu diesem Start, wenn er noch bevorsteht; sobald ein Pilot zugewiesen ist, verlässt die Mission die Liste. Eine zugewiesene Mission, deren Start vorbei ist, kommt nicht zurück.
 
@@ -21,4 +21,4 @@ Die Verfügbarkeit der Piloten und die Zuweisungen der Gesellschaft, in der Anwe
 - Ein als nicht verfügbar angegebener Pilot kann trotzdem zugewiesen werden: Das Formular sagt es, es verhindert nichts.
 - Eine Aktion wird mit dem Trigramm unterzeichnet, das das Gerät angibt (Einstellungen, Mein Profil): Nichts prüft es. Dasselbe gilt für „Meine Verfügbarkeit“.
 
-<!-- fr: 7addba25a150 -->
+<!-- fr: 630873fac176 -->

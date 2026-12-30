@@ -51,11 +51,10 @@
 // mission du registre ; Missions ouvre « Affecter cette mission » avec le pilote et le jour (ou l'heure) pré-remplis.
 //   registerRows(doc)             → les lignes de readRegistry (frame/lib/mission.js) qu'on peut affecter : sans les missions
 //                                   d'organisation, un identifiant de la forme MISSION_ID, chacun une fois ; lève sur un registre cassé.
-//   missionChoices(doc, query, max) → { list: [{ id, title }], more, total } : les missions du registre lues comme Missions les lit
-//                                   (frame/lib/mission.js readRegistry, sans les missions d'organisation, les séries récentes d'abord),
-//                                   seulement celles dont l'identifiant suit MISSION_ID ; query : un bout d'identifiant ou de titre
-//                                   (casse ignorée, 40 signes au plus) ; max (CHOICES_MAX, 8) au plus ; more : celles qui ne sont pas
-//                                   dites (jamais une coupe muette) ; total : toutes celles qu'on peut choisir.
+//   missionChoices(rows, query, max) → { list, more, total } : ce que la liste montre des missions déjà rangées (todo.js orderedMissions),
+//                                   dans leur ordre ; query : un bout d'identifiant ou de titre (casse ignorée, 40 signes au plus) ;
+//                                   max (CHOICES_MAX, 8) au plus ; more : celles qui ne sont pas dites (jamais une coupe muette) ;
+//                                   total : toutes celles qu'on peut choisir.
 //   assignHref(id, tri, day, at)  → « #missions?open=<id>&assign=<TRI>&at=<AAAA-MM-JJ> », ou « …&at=<AAAA-MM-JJTHH:MM:SSZ> » (l'ISO UTC complet) quand at est
 //                                   un instant du jour day ; chaque valeur par encodeURIComponent ; '' pour un identifiant hors
 //                                   MISSION_ID, un trigramme qui n'en est pas un, un jour illisible.
@@ -275,26 +274,16 @@ export function registerRows(doc) {
   return rows.filter(r => !r.organisation && MISSION_ID.test(r.id) && !seen.has(r.id) && seen.add(r.id));
 }
 
-/** Les missions du registre qu'on peut choisir (voir l'en-tête). */
-export function missionChoices(doc, query = '', max = CHOICES_MAX) {
-  let rows = [];
-  try {
-    rows = registerRows(doc);
-  } catch {
-    rows = [];
-  }
-  const ok = rows.sort((a, b) => b.id.localeCompare(a.id)),
-    q = typeof query === 'string' ? query.replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 40) : '',
-    hit = q ? ok.filter(r => r.id.toLowerCase().includes(q) || r.title.toLowerCase().includes(q)) : ok,
+/** Les missions montrées parmi celles qu'on peut choisir (voir l'en-tête). */
+export function missionChoices(rows, query = '', max = CHOICES_MAX) {
+  const q = typeof query === 'string' ? query.replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 40) : '',
+    hit = q ? rows.filter(r => r.id.toLowerCase().includes(q) || r.title.toLowerCase().includes(q)) : rows,
     n = Number.isInteger(max) && max > 0 ? Math.min(max, 50) : CHOICES_MAX,
-    list = hit.slice(0, n).map(r => ({
-      id: r.id,
-      title: r.title
-    }));
+    list = hit.slice(0, n);
   return {
     list,
     more: hit.length - list.length,
-    total: ok.length
+    total: rows.length
   };
 }
 

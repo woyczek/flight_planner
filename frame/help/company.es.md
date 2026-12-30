@@ -108,7 +108,7 @@ La disponibilidad de los pilotos y las asignaciones de la compañía, en la apli
 
 <a id="cpco-week"></a>**Semana.** Quién está disponible y qué está ya asignado: la lista de un día en un teléfono, la semana en tabla en una pantalla ancha. Un piloto está «libre» cuando una franja «Disponible» o «Ejercicio» que ha declarado deja al menos dos horas sin misión. «Solo libres» conserva solo esos. Solo aparecen los pilotos que han declarado una franja o tienen una misión esta semana. Toque un piloto para leer el detalle de su día; la etiqueta de una misión abre su ficha.
 
-<a id="cpco-assign"></a>**Asignar desde la semana.** En el detalle de un piloto, «Asignar a una misión…» propone las misiones del registro, con una búsqueda. La misión elegida se abre en Misiones, con el formulario «Asignar esta misión» ya rellenado con el piloto, el día y, si una franja la da, la hora. No se escribe nada hasta que toque «Asignar».
+<a id="cpco-assign"></a>**Asignar desde la semana.** En el detalle de un piloto, «Asignar a una misión…» propone las misiones del registro, con una búsqueda: primero las que no tienen piloto, luego las demás, con el piloto que ya las tiene. La misión elegida se abre en Misiones, con el formulario «Asignar esta misión» ya rellenado con el piloto, el día y, si una franja la da, la hora. No se escribe nada hasta que toque «Asignar».
 
 <a id="cpco-todo"></a>**Por asignar.** Las misiones del registro sin ningún piloto asignado. Una misión cuyo piloto fue retirado aparece primero, con quién lo retiró y el despegue previsto. «Asignar…» abre la ficha de la misión en el formulario «Asignar esta misión», con ese despegue si aún está por venir; en cuanto se asigna un piloto, la misión sale de la lista. Una misión asignada cuyo despegue ya ha pasado no vuelve a ella.
 
@@ -121,7 +121,7 @@ La disponibilidad de los pilotos y las asignaciones de la compañía, en la apli
 - Un piloto declarado no disponible puede ser asignado de todos modos: el formulario lo dice, no impide nada.
 - Una acción se firma con el trigrama que declara el dispositivo (Ajustes, Mi perfil): nada lo comprueba. Lo mismo ocurre con «Mi disponibilidad».
 
-<!-- fr: 7addba25a150 -->
+<!-- fr: 630873fac176 -->
 
 <!-- chapter: settings -->
 # Ajustes

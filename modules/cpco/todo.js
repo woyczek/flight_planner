@@ -9,6 +9,10 @@
 //     · withdrawn : la dernière ligne RETIRÉE de la mission (une entrée de journal.js journalOf), null si elle n'a jamais été affectée.
 //     · l'ordre : les retirées d'abord — à venir, la plus proche en tête ; passées, la plus récente ; sans heure —, puis les autres par
 //       identifiant.
+//   orderedMissions(register, index, now) → [{ id, title, pilots }] : TOUTES les missions du registre qu'on peut affecter, pour la liste
+//     de la Semaine (E3, l'ergonome, 23/12 : un tri, jamais une coupe — une mission peut recevoir un second pilote). D'abord celles
+//     d'unassignedOf, dans son ordre (pilots []), puis les autres par identifiant, pilots : les trigrammes affectés, le dernier d'abord.
+//     Un index illisible : toutes par identifiant, pilots [] ; un registre cassé : [].
 //   assignFormHref(m, now) → l'adresse du formulaire de Missions pour une ligne de cette liste, sans pilote : « #missions?open=<id>&assign= »
 //     (ses champs habituels), et « &at=<AAAA-MM-JJTHH:MM:SSZ> », le décollage d'alors, pour une mission retirée qui devait encore décoller.
 //
@@ -41,16 +45,30 @@ function rankOf(row, now) {
   return !row.withdrawn ? [3, 0] : at === null ? [2, 0] : at >= now ? [0, at - now] : [1, now - at];
 }
 
-/** Les missions à affecter (voir l'en-tête). */
-export function unassignedOf(register, index, now = Date.now()) {
-  if (!readable(index)) return null;
-  const taken = new Set(),
+/** Ce que l'index dit des missions : taken, mission → les trigrammes affectés ; withdrawn, mission → sa dernière ligne retirée. */
+function stateOf(index) {
+  const taken = new Map(),
     withdrawn = new Map();
   for (const e of journalOf(index)) {
     if (e.role !== 'mission') continue;
-    if (e.action === 'assigned') taken.add(e.mission);
-    else if (!withdrawn.has(e.mission)) withdrawn.set(e.mission, e);
+    if (e.action !== 'assigned') {
+      if (!withdrawn.has(e.mission)) withdrawn.set(e.mission, e);
+    } else if (!taken.has(e.mission)) taken.set(e.mission, [e.pilot]);
+    else if (!taken.get(e.mission).includes(e.pilot)) taken.get(e.mission).push(e.pilot);
   }
+  return {
+    taken,
+    withdrawn
+  };
+}
+
+/** Les missions à affecter (voir l'en-tête). */
+export function unassignedOf(register, index, now = Date.now()) {
+  if (!readable(index)) return null;
+  const {
+    taken,
+    withdrawn
+  } = stateOf(index);
   return registerRows(register).filter(r => !taken.has(r.id)).map(r => {
     const from = r.originIcao || '',
       to = r.destinationIcao || '';
@@ -67,6 +85,23 @@ export function unassignedOf(register, index, now = Date.now()) {
       y = rankOf(b, now);
     return x[0] - y[0] || x[1] - y[1] || a.id.localeCompare(b.id);
   });
+}
+
+/** Toutes les missions du registre, celles à affecter d'abord (voir l'en-tête). */
+export function orderedMissions(register, index, now = Date.now()) {
+  try {
+    const free = unassignedOf(register, index, now) || [],
+      first = new Set(free.map(r => r.id)),
+      taken = readable(index) ? stateOf(index).taken : new Map(),
+      rest = registerRows(register).filter(r => !first.has(r.id)).sort((a, b) => a.id.localeCompare(b.id));
+    return [...free, ...rest].map(r => ({
+      id: r.id,
+      title: r.title,
+      pilots: taken.get(r.id) || []
+    }));
+  } catch {
+    return [];
+  }
 }
 
 /** L'adresse du formulaire pour une mission de la liste (voir l'en-tête) : le contrat de Missions (assign.js askedOf). */

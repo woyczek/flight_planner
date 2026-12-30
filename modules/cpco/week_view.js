@@ -17,7 +17,8 @@
 //
 // L4b (« Affecter depuis la Semaine », le geste du planning de la V2) : TOUT pilote de la journée (libre, occupé, indisponible, rien de
 // déclaré : point 3, l'ergonome, 24/12) a « Affecter à une mission… » dans sa ligne ouverte (téléphone) et dans le volet (tableau) ; le
-// bouton ouvre dessous une courte liste des missions du registre (un champ pour chercher, huit au plus, les autres dites) ; toucher une
+// bouton ouvre dessous une courte liste des missions du registre (un champ pour chercher, huit au plus, les autres dites), celles sans
+// pilote d'abord, puis les autres avec « déjà affectée à {TRI} » (todo.js orderedMissions, E3) ; toucher une
 // mission mène à « Affecter cette mission » de Missions, le pilote et le jour pré-remplis — l'heure aussi quand un morceau libre la fixe
 // (week.js assignHref, free.js freePiecesOn ; plusieurs : au choix ; aucun : le jour seul). Rien sous la ligne du jour : ce qui occupe
 // le pilote, la Semaine le montre déjà au-dessus (un fait, une place ; ses phrases d'état sont dites dans la fiche de Missions).
@@ -43,6 +44,9 @@ import {
   REGISTRY,
   loadRegister
 } from './register.js'; // le registre des missions, lu comme Missions le lit (L4b)
+import {
+  orderedMissions
+} from './todo.js'; // les missions du registre, celles sans pilote d'abord : l'ordre de « À affecter » (E3)
 
 /** Échappe un texte pour du HTML. */
 const esc = globalThis.FrameEsc;
@@ -106,6 +110,8 @@ export const TX = {
     'Das Missionsregister ist nicht lesbar: Missionen öffnen, um es zu sehen.',
     'El registro de misiones no se puede leer: abra Misiones para verlo.'
   ],
+  // E3 : la mention d'une mission qui a déjà un pilote (ou plusieurs)
+  taken: ['déjà affectée à {p}', 'already assigned to {p}', 'bereits {p} zugewiesen', 'ya asignada a {p}'],
   assignTo: ['Affecter {p} à {m}', 'Assign {p} to {m}', '{p} {m} zuweisen', 'Asignar {p} a {m}'],
   takeoff: ['décollage {h}', 'take-off {h}', 'Start {h}', 'despegue {h}'],
   // L4 : le mot d'une pastille d'occupation, puis l'occupation en mots dans la ligne ouverte et le volet
@@ -252,6 +258,7 @@ ${PILL_STYLE}
 .cw-asl li+li{border-top:1px solid var(--sog-border)}
 .cw-asl a{display:block;min-height:44px;box-sizing:border-box;padding:8px 10px;color:inherit;text-decoration:none}
 .cw-asl a b{margin-right:6px}
+.cw-ast{display:block;font-size:.85em}
 .cw-ash{margin:0;font-size:.85em;color:var(--sog-muted)}
 .cw-asp{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .cw-asp>span{flex-basis:100%}
@@ -275,6 +282,8 @@ export function createWeekView(el, ctx, {
       cats: D.DEFAULT_CATEGORIES,
       rows: [], // les lignes de la semaine (week.js weekRows)
       missions: [], // les affectations de la semaine (week.js missionsOfWeek)
+      index: null, // le document des affectations, tel que lu : la liste de L4b dit qui a déjà chaque mission
+      ordered: null, // les missions du registre dans l'ordre de la liste (todo.js orderedMissions) ; null : à refaire au prochain dessin
       occupied: {}, // les occupations de la semaine (week.js occupationsOfWeek, L4)
       pick: null, // L4b : la liste des missions ouverte sous « Affecter à une mission… » : { p, d, k } (d : le jour, minuit UTC en ms ;
       // k : le morceau libre choisi, le premier d'office)
@@ -316,6 +325,8 @@ export function createWeekView(el, ctx, {
     })]));
     s.cats = cats;
     s.missions = K.missionsOfWeek(assignments, week);
+    s.index = assignments;
+    s.ordered = null;
     s.occupied = K.occupationsOfWeek(assignments, week);
     s.rows = K.weekRows({
       week,
@@ -348,6 +359,7 @@ export function createWeekView(el, ctx, {
       got = null;
     }
     if (!s.alive) return;
+    s.ordered = null;
     s.reg = got || {
       state: 'idle'
     };
@@ -500,7 +512,7 @@ export function createWeekView(el, ctx, {
       const slots = info.slots || [],
         k = Math.min(Math.max(0, s.pick.k | 0), Math.max(0, slots.length - 1)),
         at = slots.length ? slots[k].at : info.at,
-        all = K.missionChoices(s.reg.doc, s.q),
+        all = K.missionChoices(s.ordered ??= orderedMissions(s.reg.doc, s.index), s.q),
         words = {
           p: info.p,
           d: dayText(d, true)
@@ -508,7 +520,7 @@ export function createWeekView(el, ctx, {
         when = slots.length > 1 ? `<div class="cw-ash cw-asp" data-assign-when role="group"><span>${esc(t(TX.assignPick, words))}</span>${slots.map((x, i) => `<button type="button" data-do="slot" data-slot="${i}" data-k="aw-slot-${i}" data-i="${where}" aria-pressed="${i === k}">${esc(x.hours)}</button>`).join('')}</div>` : `<p class="cw-ash" data-assign-when>${esc(at !== null ? t(TX.assignAt, { ...words, h: fmtZ(at) }) : t(TX.assignDay, words))}</p>`;
       body = !all.total ? `<p class="cw-msg" data-reg-none>${esc(t(TX.regNone))}</p>` : `${when}
         <input type="search" class="cw-asq" data-do="q" data-k="aw-q" data-i="${where}" value="${esc(s.q)}" placeholder="${esc(t(TX.findMission))}" aria-label="${esc(t(TX.findMission))}" maxlength="40">
-        ${all.list.length ? `<ul class="cw-asl" data-missions>${all.list.map(m => `<li><a href="${esc(K.assignHref(m.id, info.p, d, at))}" data-mission="${esc(m.id)}" title="${esc(t(TX.assignTo, { p: info.p, m: m.id }))}"><b>${esc(m.id)}</b>${esc(m.title)}</a></li>`).join('')}</ul>` : `<p class="cw-msg" data-reg-nomatch>${esc(t(TX.regNoMatch))}</p>`}
+        ${all.list.length ? `<ul class="cw-asl" data-missions>${all.list.map(m => `<li><a href="${esc(K.assignHref(m.id, info.p, d, at))}" data-mission="${esc(m.id)}" title="${esc(t(TX.assignTo, { p: info.p, m: m.id }))}"><b>${esc(m.id)}</b>${esc(m.title)}${m.pilots.length ? `<span class="cw-ast" data-taken>${esc(t(TX.taken, { p: m.pilots.join(', ') }))}</span>` : ''}</a></li>`).join('')}</ul>` : `<p class="cw-msg" data-reg-nomatch>${esc(t(TX.regNoMatch))}</p>`}
         ${all.more ? `<p class="cw-msg" data-reg-more>${esc(t(TX.regMore, { n: all.more }))}</p>` : ''}`;
     }
     return `<div class="cw-asw" data-assign="${esc(info.p)}">${btn}${body}</div>`;
@@ -657,6 +669,7 @@ export function createWeekView(el, ctx, {
         k: 0
       };
       s.q = '';
+      s.ordered = null; // l'ordre dépend de l'heure : une retirée à venir devient passée
       s.wantFocus = !!s.pick; // le champ prendra le focus dès qu'il paraît (draw), le registre lu
       draw();
       if (s.pick) void readRegistry();

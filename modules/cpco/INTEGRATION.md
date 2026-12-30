@@ -16,7 +16,7 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `week.js` | the pure part of the « Semaine »: files of a week, assignments of the week, day, rank, free, pieces of a day, hours, chips; L4b: `missionChoices`, `assignHref` |
 | `week_view.js` | the view « Semaine » (read only) |
 | `register.js` | the register of the missions read once for the « Semaine » and « À affecter »: `REGISTRY`, `loadRegister(data)` |
-| `todo.js` | the pure part of « À affecter »: `unassignedOf(register, index, now)`, null when the index cannot be read; `assignFormHref(m, now)` |
+| `todo.js` | the pure part of « À affecter »: `unassignedOf(register, index, now)`, null when the index cannot be read; `assignFormHref(m, now)`; `orderedMissions(register, index, now)`, the whole register in the order of the list of the « Semaine » |
 | `todo_view.js` | the view « À affecter » (read only) |
 | `journal.js` | the pure part of the « Journal »: `journalOf(doc)`, the last action of each line of `missions/affectations.json`, the most recent first; `PAGE` |
 | `journal_view.js` | the view « Journal » (read only); its list (`STYLE`) and the words of a date (`dateWords`) serve « À affecter » too |
@@ -118,7 +118,8 @@ Coordination). The rule of « libre » exists once there; `week.js` uses it.
 ## 6. « Affecter depuis la Semaine » (lot L4b): the address for Missions
 
 A pilot FREE on a day has « Affecter à une mission… » in his opened line (phone) and in the side panel (table). The button opens a short
-list of the missions of the register (eight at most, a search field, the others counted); a touched mission is a link to:
+list of the missions of the register (eight at most, a search field, the others counted), those without a pilot first
+(`todo.js` orderedMissions), the others with « déjà affectée à {TRI} »; a touched mission is a link to:
 
     #missions?open=<id>&assign=<TRI>&at=<YYYY-MM-DD>            the day only
     #missions?open=<id>&assign=<TRI>&at=<YYYY-MM-DDTHH:MM:SSZ>  the hour a slot fixes (full ISO UTC)

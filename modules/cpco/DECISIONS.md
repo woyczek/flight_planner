@@ -110,3 +110,7 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   the withdrawn: to come first, so that the flight of tonight is at the top, then the past ones, the latest first. An index that
   cannot be read gives no list: « nobody is assigned » would be false. The register is read in one place, `register.js`; `week.js`
   registerRows says which missions can be assigned, for the list of the « Semaine » and this one.
+- **30 Dec 2026 — the list of « Affecter à une mission… » in the order of « À affecter » (E3)** (the ergonomist, 23 Dec: a sort, never a
+  cut, since a mission may take a second pilot). It replaces « recent series first » above: the missions without a pilot, in the order of
+  the tab, then the others by identifier with « déjà affectée à {TRI} » in ordinary ink. One function, `todo.js` orderedMissions.
+  Mine: every pilot of the mission is named, the last assigned first; an unreadable index gives the register by identifier, no mention.
