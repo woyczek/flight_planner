@@ -113,7 +113,6 @@ const PERIODS = [
   ['all', 'all']
 ];
 const TAP = 14; // px around a finger
-const WIDE = '(min-width: 980px)'; // the breakpoint of My flights (flightlog/module.js)
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -571,9 +570,9 @@ export function createTracks(ctx, {
   const count = (n, one, many) => n === 1 ? t(one) : t(many, {
     n
   });
-  const lineOf = tr => [nameOf(tr), dayText(String(tr.startUtc || '').slice(0, 10), matchMedia(WIDE).matches), fmtDur(tr.minutes), alt(tr
-    .topFt)].filter(
-    Boolean);
+  const lineOf = tr => [nameOf(tr), dayText(String(tr.startUtc || '').slice(0, 10), row => t(row)), fmtDur(tr.minutes), alt(tr.topFt)]
+    .filter(
+      Boolean); // the day as My flights writes it
 
   async function drawCoupe(canvas, tr) {
     const c = coupeOf(tr),
