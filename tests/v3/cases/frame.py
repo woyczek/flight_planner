@@ -29898,7 +29898,7 @@ def k3435(c):
     none = 'Sauvegarde reprise : rien de nouveau dans ce fichier.'
     c.eq([got['zero'], got['keptOnly'], got['noFrame']], [[none, False, False]] * 3, 'nothing is new, whatever is kept: « rien de nouveau dans ce fichier », no warning', what='nothing new')
     c.eq(got['addedOnly'], ['Sauvegarde reprise : 1 élément(s) ajouté(s).', False, True], 'the only count: « 1 élément ajouté »', what='added only')
-    c.eq(got['mixed'], ['Sauvegarde reprise : 1 élément(s) ajouté(s), 2 mis à jour, 1 gardé(s) tel(s) quel(s), 1 conflit(s) passé(s).', False, True], 'the first count takes the name, the zeros are left out, the others follow', what='mixed')
+    c.eq([got['mixed'][0].replace('\u00a0', ' ')] + got['mixed'][1:], ['Sauvegarde reprise : 1 élément(s) ajouté(s), 2 mis à jour, 1 gardé(s) tel(s) quel(s), 1 conflit(s) passé(s).', False, True], 'the first count takes the name, the zeros are left out, the others follow', what='mixed')
     c.eq(got['updatedFirst'], ['Sauvegarde reprise : 2 mis à jour, 4 gardé(s) tel(s) quel(s).', False, True], 'no addition: the first count is the update', what='updated first')
     c.eq([got[k][2] for k in ('zero', 'keptOnly', 'failed', 'skipped', 'absent', 'refused', 'reports', 'noFrame')], [False] * 8, '« Recharger » is offered ONLY when the take-back changed something here (an addition, an update, a conflict): « rien de nouveau », a failure alone, an item set aside, a base that is absent or refused with nothing taken, the reports: nothing to reload', what='no reload')
     c.eq([got[k][2] for k in ('addedOnly', 'mixed', 'updatedFirst', 'absentAdded', 'refusedAdded')], [True] * 5, 'a take-back that changed something offers « Recharger »', what='reload')
@@ -29920,11 +29920,18 @@ def k3436(c):
       const S = win.SogSettingsParts.backup;
       const t = (row, v) => String(row[0]).replace(/\{(\w+)\}/g, (m, k) => v && k in v ? v[k] : m);
       const say = win.SogSettingsKit.agreeT(t);
-      const L = (...a) => S.askLine(say, ...a);
-      return { lines: [L(1, 1, 2), L(0, 1, 3), L(1, 0, 0), L(0, 0, 2), L(2, 0, 3), L(0, 2, 0), L(0, 0, 0)], many: L(1, 2, 3), all: L(1, 2, 3, 4), noneConfl: L(0, 0, 2, 1), onlyConfl: L(0, 0, 0, 2), updConfl: L(0, 1, 0, 1) };
+      const L = (...a) => S.askLine(say, ...a).replace(/\u00a0/g, ' '), raw = S.askLine(say, 1, 2, 3, 4), rawNone = S.askLine(say, 0, 0, 2, 1);
+      return { lines: [L(1, 1, 2), L(0, 1, 3), L(1, 0, 0), L(0, 0, 2), L(2, 0, 3), L(0, 2, 0), L(0, 0, 0)], many: L(1, 2, 3), all: L(1, 2, 3, 4), noneConfl: L(0, 0, 2, 1), onlyConfl: L(0, 0, 0, 2), updConfl: L(0, 1, 0, 1), raw, rawNone };
     """, screen=True)
     c.eq(got['lines'], ['1 élément(s) à ajouter, 1 à mettre à jour, 2 gardé(s) tel(s) quel(s).', '1 élément(s) à mettre à jour, 3 gardé(s) tel(s) quel(s).', '1 élément(s) à ajouter.', 'Rien à ajouter ni à mettre à jour : 2 gardé(s) tel(s) quel(s).', '2 élément(s) à ajouter, 3 gardé(s) tel(s) quel(s).', '2 élément(s) à mettre à jour.', ''], 'the zeros are left out, the first count takes the word « élément », nothing to add and nothing to update says « Rien à ajouter ni à mettre à jour », nothing at all says nothing', what='lines')
     c.eq(got['many'], '1 élément(s) à ajouter, 2 à mettre à jour, 3 gardé(s) tel(s) quel(s).', 'the three counts, the word « élément » on the first only', what='many')
+    nbsp = lambda x: re.findall('\\d\u00a0\\S', x)
+    plain = lambda x: re.findall('\\d [^\\s]', x)
+    c.eq([len(nbsp(got['raw'])), len(plain(got['raw'])), len(nbsp(got['rawNone'])), len(plain(got['rawNone']))], [4, 0, 2, 0], 'a NON-BREAKING space between each number and the word that follows (a number alone at the end of a line, cut from its word, was seen in German), in every language of the line (the words are the same rows)', what='no-break space')
+    src = (ROOT / 'frame' / 'settings' / 'backup_screen.js').read_text(encoding='utf-8')
+    rows = ['bkAskAdd', 'bkAskDiff', 'bkAskKept', 'bkAskDiffS', 'bkAskKeptS', 'bkAskNone', 'bkAskRepo', 'bkAskRepoMax', 'bkSumConflicts']
+    loose = [k for k in rows if re.search(r'\{[ndk]\} ', src[src.index(f'    {k}: ['):src.index('],', src.index(f'    {k}: ['))])]
+    c.eq(loose, [], 'in the four languages of each row of that line, a number is followed by a no-break space (\\u00a0), never a plain one', what='rows')
     c.eq([got['all'], got['noneConfl'], got['onlyConfl'], got['updConfl']], ['1 élément(s) à ajouter, 2 à mettre à jour, 3 gardé(s) tel(s) quel(s), 4 conflit(s) passé(s).', 'Rien à ajouter ni à mettre à jour : 2 gardé(s) tel(s) quel(s), 1 conflit(s) passé(s).', '2 conflit(s) passé(s).', '1 élément(s) à mettre à jour, 1 conflit(s) passé(s).'], 'the conflicts come LAST with the word of the note of the end, after the sentence of « Rien à ajouter » too, alone when nothing else is counted', what='conflicts')
 
 
@@ -29967,6 +29974,7 @@ def k3437(c):
         unread: await play('XYZ', 'throw')
       };
     """, screen=True)
+    N = lambda k: [x.replace('\u00a0', ' ') for x in got[k][0]]
     def question(x):
         return x[0]
     warn = 'Cette sauvegarde a été faite par XYZ, pas par vous.'
@@ -29974,11 +29982,11 @@ def k3437(c):
     c.eq([got['other'][1], got['same'][1], got['noFileTri'][1], got['noMyTri'][1], got['unread'][1]], [True, False, False, False, False], '« Annuler » is the filled button only for the file of another pilot', what='danger')
     c.ok(all(warn not in ' '.join(got[k][0]) for k in ('same', 'noFileTri', 'noMyTri', 'unread')), got, 'nothing is said when it is the same pilot, when a trigram is unknown, or when the device cannot be read')
     c.ok(got['same'][0][0].startswith('Reprendre la sauvegarde du'), got['same'][0], 'without the warning the question comes first')
-    c.ok(any('Jusqu’à 3 élément(s)' in x for x in got['same'][0]), got['same'][0], 'an empty device: everything goes, up to 3 items')
-    c.ok(any('3 élément(s) à ajouter' in x for x in got['same'][0]), got['same'][0], 'and the line of counts says 3 to add')
-    c.ok(any('Jusqu’à 2 élément(s)' in x for x in got['mixed'][0]) and any('1 élément(s) à ajouter, 1 à mettre à jour, 1 gardé(s) tel(s) quel(s)' in x for x in got['mixed'][0]), got['mixed'][0], 'one to add, one different, one already here: « Jusqu’à 2 éléments »')
-    c.ok(not any('Jusqu’à' in x for x in got['allSame'][0]) and any('Rien à ajouter ni à mettre à jour : 3 gardé(s) tel(s) quel(s)' in x for x in got['allSame'][0]), got['allSame'][0], 'every text the same: nothing goes, « Rien à ajouter »')
-    c.ok(any('Jusqu’à 3 élément(s)' in x for x in got['unread'][0]) and not any('à ajouter' in x for x in got['unread'][0]), got['unread'][0], 'a rehearsal that fails: the total, and no count that could be false')
+    c.ok(any('3 élément(s) à renvoyer au dépôt' in x for x in N('same')) and not any('Jusqu’à' in x for x in N('same')), got['same'][0], 'an empty device: the rehearsal queues 3 writes, said as they are (no « Jusqu’à »: the number is exact)')
+    c.ok(any('3 élément(s) à ajouter' in x for x in N('same')), got['same'][0], 'and the line of counts says 3 to add')
+    c.ok(any('2 élément(s) à renvoyer au dépôt' in x for x in N('mixed')) and any('1 élément(s) à ajouter, 1 à mettre à jour, 1 gardé(s) tel(s) quel(s)' in x for x in N('mixed')), got['mixed'][0], 'one to add, one different, one already here: 2 writes to send, said as they are')
+    c.ok(not any('Jusqu’à' in x for x in N('allSame')) and any('Rien à ajouter ni à mettre à jour : 3 gardé(s) tel(s) quel(s)' in x for x in N('allSame')), got['allSame'][0], 'every text the same: nothing goes, « Rien à ajouter »')
+    c.ok(any('Jusqu’à 3 élément(s)' in x for x in N('unread')) and not any('à ajouter' in x for x in N('unread')), got['unread'][0], 'a rehearsal that fails: the total as a ceiling (« Jusqu’à 3 »), and no count that could be false')
     c.ok(all(all(ld[0] for ld in got[k][2]) for k in ('other', 'same', 'noFileTri', 'noMyTri', 'mixed', 'allSame', 'unread')), [got[k][2] for k in got], 'the question only ever REHEARSES (every call of `load` carries dry): nothing is taken back before the pilot says yes')
 
 
