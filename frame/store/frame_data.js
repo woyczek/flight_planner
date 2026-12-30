@@ -19,7 +19,7 @@
   //     viennent d'une source en lecture seule (configure({ references }) : le lanceur qui sert la page, ou le dépôt
   //     GitHub réglé), lus à la demande et revalidés à la synchronisation ; rien n'y est jamais écrit ;
   // API (window.FrameData) : configure({ transport, references, identity, every }), start(), adapter(déclaration) → data (get,
-  //   read, list, cached, evict, abandon, revalidate, put, remove, watch, status, sync, onStatus), sync(), status(), conflicts(),
+  //   read, list, heldPaths, cached, evict, abandon, revalidate, put, remove, watch, status, sync, onStatus), sync(), status(), conflicts(),
   //   conflictSeen(id), restore(id), cached(préfixe), evict(chemin), revalidate(chemins), dump() et load(sauvegarde, { mode })
   //   (sauvegarde de l’appareil),
   //   gitSha(texte), merge, transports.local().
@@ -969,9 +969,9 @@
   } = {}) {
     let e = await local(path);
     if (e?.deleted) return null;
-    // `cached` (14 déc. 2026, avec `kept`) : ce que l'appareil TIENT, sinon null — jamais un accès au dépôt
+    // `cached` (14 déc. 2026, avec `kept` ; documents compris le 30 déc. 2026, SOG-0992) : ce que l'appareil TIENT (une écriture en attente ou la copie gardée, même plus ancienne que l'arbre), sinon null — jamais un accès au dépôt
     if (cached) {
-      if (!e || policy !== 'reference') return null;
+      if (!e) return null;
       const {
         policy: _p,
         ...env
@@ -1113,6 +1113,15 @@
     for (const p of pend) p.text === null ? set.delete(p.path) : set.add(p.path);
     for (const p of await idbKeys('docs.policy', 'cache')) set.add(p); // documents du cache de l'appareil, par l'index
     return [...set].filter(p => under(p, prefix)).sort();
+  }
+  /** Les chemins que CET appareil tient sous un préfixe (30 déc. 2026, SOG-0992) : les clés du cache et les écritures en attente (une suppression en attente retire le chemin), sans lire un texte ni
+   *  le dépôt. `list` rend l'ARBRE du dépôt (aussi des fichiers que l'appareil ne tient pas) : ceci est le tenu, pour lire par `read(chemin, { cached: true })` ce qui est là sans rien faire descendre. */
+  async function heldPaths(prefix = '') {
+    const [keys, pend] = await Promise.all([idbKeys('docs', rangeOf(prefix)), idb('pending', 'getAll')]),
+      set = new Set(keys);
+    for (const p of pend)
+      if (under(p.path, prefix)) p.text === null ? set.delete(p.path) : set.add(p.path);
+    return [...set].sort();
   }
   /** Écriture CONDITIONNELLE (opts.expect de put) : dans UNE transaction sur la file et le cache, relit la copie gardée (la file d'abord, sinon le cache),
    *  compare son updated_at à `expect` ('' pour un fichier absent) et n'écrit que s'ils sont égaux. Rend { stale } : vrai, rien n'a été écrit. Un autre onglet
@@ -3045,6 +3054,7 @@
       get,
       read,
       list,
+      heldPaths,
       cached,
       evict,
       abandon,
@@ -3272,6 +3282,7 @@
     pendingList,
     lastPushed,
     readBytes,
+    heldPaths,
     cached,
     evict,
     revalidate,
