@@ -1761,6 +1761,8 @@ _K281_SETTINGS = {'schema': 1, 'name': 'Compagnie inventée', 'site': _K281_OLD,
 _K281_SAVED = 'Compagnie enregistrée : elle partira à la prochaine synchronisation.'
 # faultWords (frame/lib/fault_text.js) with the action of the screen, written here by hand
 _K281_FAILED = 'L’enregistrement du site de la compagnie n’a pas abouti : erreur du lanceur. Le détail est dans la fenêtre noire du lanceur.'
+# the code `invalid` (a refusal, not a breakdown: the ergonomist, 42d855d4bd): its sentence says the cause, then the way out
+_K281_INVALID = 'L’enregistrement du site de la compagnie n’a pas abouti : une valeur saisie n’est pas acceptée. Vérifiez la saisie.'
 # no answer at all: the launcher is gone, said by the frame's own note (ctx.sayLauncher), with its « Réessayer »
 _K281_GONE = 'Le lanceur du poste ne répond pas : relancez-le, puis réessayez.Réessayer'
 
@@ -1845,7 +1847,7 @@ def k2812(c):
     w = c.width
     calls = _k281_open(c, [(400, {'ok': False, 'code': 'invalid', 'message': 'Invalid request'}), (200, {'ok': False}), 'abort'])
     said = _k281_save(c, site='https://nouveau.example.test')
-    c.eq(said, [norm(_K281_FAILED)], 'HTTP 400 `invalid`: the sentence of faultWords alone, no « Compagnie enregistrée » (red before: the save said)', what='400')
+    c.eq(said, [norm(_K281_INVALID)], 'HTTP 400 `invalid`: the sentence of faultWords for a refused value, alone, no « Compagnie enregistrée » (red before: the save said)', what='400')
     if w == 390:
         c.page.set_viewport_size({'width': 390, 'height': 844})
         c.wait(400)
@@ -1854,7 +1856,7 @@ def k2812(c):
         c.until("!!document.querySelector('[data-a=\"site\"]')", timeout=10000, what='the form again')
     c.eq(c.js("document.querySelector('[data-a=\"site\"]').value"), 'https://nouveau.example.test', 'the typed site stays in its field', what='field')
     said = _k281_save(c)
-    c.eq(said, [norm(_K281_FAILED)], '200 with `ok: false`: the same sentence', what='ok false')
+    c.eq(said, [norm(_K281_FAILED)], '200 with `ok: false` and no code: the sentence of a launcher error', what='ok false')
     said = _k281_save(c)
     c.eq(said, [norm(_K281_GONE)], 'no answer: the frame\'s note of a launcher gone, once; no « Compagnie enregistrée »', what='no answer')
     c.eq(len(calls), 3, 'each « Enregistrer » tried the site again (it was never written)', what='calls')

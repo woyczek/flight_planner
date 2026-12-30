@@ -13189,6 +13189,10 @@ _NF_JS = """() => { const S = window.__mp.S, e = document.querySelector('[data-m
     soft: (S.softHtml || '').replace(/<button[^>]*data-go="([^"]*)"[^>]*>[^<]*<\\/button>/g, '[go:$1]').replace(/<[^>]+>/g, '').replace(/&#(\\d+);/g, (m, d) => String.fromCharCode(+d)).replace(/[ \\t\\n]+/g, ' ').trim(),
     goLinks: [...(S.softHtml || '').matchAll(/data-go="([^"]*)"/g)].map(m => m[1]), prof: !!S.prof, plan: S.prof?.planSource || null } }"""
 
+# the first line of the empty card: its sentence (the text outside the button) and its button, apart
+_NF_FIRST = """() => { const p = document.querySelector('[data-module=maps] .mp-empty > p');
+  return [[...p.childNodes].filter(n => !(n.nodeType === 1 && n.matches('button'))).map(n => n.textContent).join(''), p.querySelector('button[data-go]')?.textContent || ''] }"""
+
 
 @case('K2817', 'Fuel with the Map in the pane (double view): a complete flight, its points written by Fuel — the Map shows the route, never « No planned flight »', 'D',
       tags=('maps',), designs=('standard',), night=False, phone=False, screens=True, langs4=False,
@@ -13219,8 +13223,9 @@ def k2818(c):
     c.until("() => (e => !!e && e.getBoundingClientRect().width > 0 && !!e.textContent.trim())(document.querySelector('[data-module=maps] .mp-empty'))", timeout=20000, what='the empty card')
     r = c.js(_NF_JS)
     # its first line as before; since K3012 (the ergonomist, 24 Dec 2026) the same card says the state of the base under it (here the online version: no launcher)
-    first = c.js("() => document.querySelector('[data-module=maps] .mp-empty > p').textContent")
-    c.eq(norm_(first), 'Aucun vol prévu : préparez-le dans Carburant. Ouvrir Carburant', 'no flight: the first line of the card as before', what=str(r))
+    # the sentence and its button read apart: since f2bdb1ff85 the button sits on its own line under the sentence (no space between them in the text)
+    first = c.js(_NF_FIRST)
+    c.eq([norm_(x) for x in first], ['Aucun vol prévu : préparez-le dans Carburant.', 'Ouvrir Carburant'], 'no flight: the first line of the card as before, and its button', what=str(r))
     # (2) a distance alone: no arrival
     c.open('maps', docs=fdocs(_nf_flight(arr='')), flight=False, wait=False, aero_extra=_NF_AERO)
     c.ready('maps', sheet=True)
@@ -13228,7 +13233,8 @@ def k2818(c):
     c.until("() => (e => !!e && e.getBoundingClientRect().width > 0 && !!e.textContent.trim())(document.querySelector('[data-module=maps] .mp-empty'))", timeout=20000, what='the empty card')
     c.wait(600)
     r = c.js(_NF_JS)
-    c.eq([norm_(r['empty']), r['emptyGo'], r['pts']], ['Départ ou arrivée manquant : indiquez-les dans Carburant. Ouvrir Carburant', ['fuel'], 0], 'no arrival: the card says what is missing, with the button to Fuel', what=str(r))
+    c.eq([[norm_(x) for x in c.js(_NF_FIRST)], r['emptyGo'], r['pts']], [['Départ ou arrivée manquant : indiquez-les dans Carburant.', 'Ouvrir Carburant'], ['fuel'], 0],
+         'no arrival: the card says what is missing, with the button to Fuel', what=str(r))
     c.shot(f'K2818_no_arrival_{c.width}.png')
     # (1) departure and arrival, no points, a launcher (the route can be computed)
     c.open('maps', docs=fdocs(_nf_flight()), flight=False, wait=False, aero_extra=_NF_AERO)
@@ -16100,10 +16106,10 @@ _D377_ROWS = r"""() => [...document.querySelectorAll('.mp-layers label')].filter
     t = [...l.childNodes].filter(n => n.nodeType === 3 || n.tagName === 'SPAN').map(n => n.textContent).join('').replace(/\s+/g, ' ').trim(),
     tops = [...l.childNodes].filter(n => (n.nodeType === 3 && n.textContent.trim()) || n.tagName === 'SPAN').flatMap(n => { const rg = document.createRange(); rg.selectNodeContents(n); return [...rg.getClientRects()].filter(q => q.width > 1).map(q => Math.round(q.top / 4)) }), lines = new Set(tops).size;
     return { k: l.querySelector('input').dataset.layer || t.slice(0, 18), box: [Math.round(i.width * 10) / 10, Math.round(i.height * 10) / 10], h: Math.round(r.height * 10) / 10,
-      top: Math.round(r.top), left: Math.round(r.left), w: Math.round(r.width), lines: lines > 2 ? 2 : lines, grp: !!l.closest('.mp-layer-mission'),
+      top: Math.round(r.top), tf: Math.round(r.top * 100) / 100, left: Math.round(r.left), w: Math.round(r.width), lines: lines > 2 ? 2 : lines, grp: !!l.closest('.mp-layer-mission'),
       // the lines that a row carries under it, across the panel (the legend of « Tours de piste VFR », the line of a layer the zoom hides, 139b24193c): not rows of boxes
       gap: (() => { let n = l.nextElementSibling, h = 0; for (; n && n.tagName !== 'LABEL'; n = n.nextElementSibling) if (n.matches('.mp-l-under, .mp-circ-lg') && n.offsetParent) {
-        const cs = getComputedStyle(n); h += n.getBoundingClientRect().height + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom) } return Math.round(h) })() } })"""
+        const cs = getComputedStyle(n); h += n.getBoundingClientRect().height + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom) } return Math.round(h * 100) / 100 })() } })"""
 
 
 @case('D377', 'Layers of the Map on a phone: a row every 36 px, a box of 18 px, the whole row (box and words) is the target, and words on two lines do not shift their row', 'D',
@@ -16123,9 +16129,11 @@ def d377(c):
     c.eq(sorted({x['h'] for x in g}), [36], f'every row is 36 px high, a two-line label included (44 px before, more for two lines) — {g}', what='row heights')
     c.ok(any(x['lines'] == 2 for x in g), str([(x['k'], x['lines']) for x in g]), 'at least one label runs on two lines (the case looks at it)')
     # within a block of boxes (the grid, then the group « Selon le vol » under its title): its title is not a row of boxes
-    tops = {k: sorted({x['top'] for x in g if x['grp'] == k}) for k in (False, True)}
-    gaps = {t: max(x['gap'] for x in g if x['top'] == t) for t in {x['top'] for x in g}}   # a line under a row (legend, « masquées à ce zoom ») is not a row of boxes
-    steps = sorted({b - a - gaps[a] for t in tops.values() for a, b in zip(t, t[1:])})
+    # the step from the positions as laid out (to the hundredth), rounded once: a line under a row of 15.41 px put the next rows 0.41 px off the
+    # pixel, and two roundings (each top, the line) read 37 where the rows are 36 apart (the relay, 30 Dec, D377 after 436e650070)
+    tops = {k: sorted({x['tf'] for x in g if x['grp'] == k}) for k in (False, True)}
+    gaps = {t: max(x['gap'] for x in g if x['tf'] == t) for t in {x['tf'] for x in g}}   # a line under a row (legend, « masquées à ce zoom ») is not a row of boxes
+    steps = sorted({round(b - a - gaps[a]) for t in tops.values() for a, b in zip(t, t[1:])})
     c.eq(steps, [36], f'the rows follow each other every 36 px in each block, two-line labels included, a line under a row left out — tops {tops}, lines under {gaps}', what='row steps')
     cells = c.js("""() => [...document.querySelectorAll('.mp-layers label')].filter(l => l.offsetParent && l.querySelector('input[type=checkbox]') && !l.matches('.mp-l-main, .mp-l-detail'))
       .map(l => { const r = l.getBoundingClientRect(), g = l.closest('.mp-layers').getBoundingClientRect(), cols = getComputedStyle(l.closest('.mp-layers')).gridTemplateColumns.split(' ').length;
