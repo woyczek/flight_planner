@@ -168,6 +168,14 @@
   ck('un aller-retour : le terrain une fois', same.from === 'LFXC' && same.to === '', same);
   ck('rien au registre : rien d\'inventé', bare.types.length === 0 && bare.from === '' && bare.to === '', bare);
 
+  // ---- « Affecter… » : le formulaire de la mission, au décollage de la ligne retirée quand il est encore à venir
+  const href = (m, now = NOW) => typeof T.assignFormHref === 'function' ? T.assignFormHref(m, now) : 'absent';
+  ck('retirée, décollage à venir : le formulaire s\'ouvre à ce décollage', href(wd[0]) ===
+    '#missions?open=X-902A&assign=&at=2026-12-23T19%3A00%3A00Z', href(wd[0]));
+  ck('retirée, décollage passé : les champs habituels', href(wd[2]) === '#missions?open=X-904A&assign=', href(wd[2]));
+  ck('jamais affectée : les champs habituels', href(wd[3]) === '#missions?open=X-901A&assign=', href(wd[3]));
+  ck('une astreinte retirée, sans décollage : les champs habituels', href(alert[0]) === '#missions?open=X-903A&assign=', href(alert[0]));
+
   // ---- l'index illisible : on ne sait pas, donc on ne dit pas « personne »
   for (const [n, d] of [
       ['un texte', 'abc'],

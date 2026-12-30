@@ -21319,7 +21319,8 @@ def _ct_open(c, index, registry=_CT_REGISTRY):
     c.page.goto(c.base + '/frame/manifest.webmanifest')
     c.js(_DW_CLEAR)
     if registry is not None:
-        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', registry], ['missions/X_CO/X-906A/missionX-906A.yaml', _CT_MISSION]])
+        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', registry], ['missions/X_CO/X-906A/missionX-906A.yaml', _CT_MISSION],
+                         ['missions/X_CO/X-908A/missionX-908A.yaml', _CT_MISSION.replace('X-906A', 'X-908A')]])
     c.open('cpco?view=todo', wait=False, app='company', docs=[['device/level.json', {'level': 2}, 'cache']] + ([] if index is None else [[_CT_INDEX, index, 'document']]))
     c.until(f"!!document.querySelector('{CP} [data-view=todo][data-loaded]')", timeout=30000, what='« À affecter » read')
     c.settle()
@@ -21366,8 +21367,8 @@ def n373(c):
     c.eq([r['d'] for r in rows], [['ZZZC · LFXD → LFXC', gone[0]], ['ZZZC · LFXD', gone[1]], ['ZZZC · LFXC → LFXD'], [], ['ZZZC · LFXC']],
          'the type and the route the register gives, then the sentence of the Journal for a withdrawn one', what='detail')
     c.eq(rows[3]['title'], '<b>Titre</b> piégé', 'a title of the register is text, never markup', what='escaped')
-    c.eq([[r['sheet'], r['go'], r['href']] for r in rows[:1]], [['#missions?open=X-908A', go, '#missions?open=X-908A&assign=']],
-         'two targets: the chip to the sheet, « Affecter… » to the sheet with its form open', what='targets')
+    c.eq([[r['sheet'], r['go'], r['href']] for r in rows[:2]], [['#missions?open=X-908A', go, '#missions?open=X-908A&assign=&at=2026-12-23T21%3A00%3A00Z'], ['#missions?open=X-906A', go, '#missions?open=X-906A&assign=']],
+         'two targets: the chip to the sheet, « Affecter… » to the form — at the take-off of then when it is still to come (X-908A), its usual fields when it is past (X-906A)', what='targets')
     c.eq(c.js(f"[...document.querySelectorAll('{CP} [data-view=todo] [data-assign]')].filter(b => b.getBoundingClientRect().height < 44).length"), 0, '« Affecter… » is 44 px high at least', what='44 px')
     if c.width < 760:
         c.eq(c.js(f"[...document.querySelectorAll('{CP} *')].filter(e => {{ const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1) }}).map(e => e.tagName + '.' + e.className).slice(0, 5)"),
@@ -21400,6 +21401,11 @@ def n376(c):
         val = lambda k: c.js(f"document.querySelector('{_AS_BOX} [data-as=\"{k}\"]')?.value ?? null")
         c.eq([val('pilot'), val('date'), val('time')], ['', '2026-12-23', '17:00'], 'no pilot chosen, the usual take-off of the form (today, the next round hour)', what='form')
         c.eq(len(c.note_log()), 0, 'nothing is written: no notification', what='notes')
+        # the flight of tonight, its pilot withdrawn: the form keeps its take-off (the ergonomist, 30 Dec 2026)
+        _ct_open(c, _ct_index())
+        c.tap(f'{CP} [data-view=todo] [data-mission="X-908A"] [data-assign]')
+        c.until(f"!!document.querySelector('{_AS_BOX}')", timeout=20000, what='« Affecter cette mission » of X-908A open')
+        c.eq([val('pilot'), val('date'), val('time')], ['', '2026-12-23', '21:00'], 'no pilot, the take-off X-908A had: nothing to type again', what='tonight')
         # nothing left to assign, then no register at all: a sentence and the way out
         _ct_open(c, _ct_index(*[line(m) for m in ('X-902A', 'X-903A', 'X-904A', 'X-906A', 'X-908A')]))
         c.eq([ids(), norm(c.text(f'{CP} [data-view=todo] [data-empty-msg]'))], [[], 'Aucune mission à affecter.'], 'everybody assigned', what='empty')
@@ -21410,6 +21416,8 @@ def n376(c):
         _ct_open(c, {'assignments': 'x'})
         c.eq(ids(), [], 'an unreadable index lists nothing: nobody knows who is assigned', what='unreadable index')
         c.eq([norm(n) for n in c.note_log()], ['Le fichier des affectations est illisible.'], 'said once, in a floating notification', what='unreadable said')
+        c.eq(norm(c.text(f'{CP} [data-view=todo] [data-unread]')), 'Affectations illisibles : la liste ne peut pas être établie.',
+             'the notification closed, a neutral line still says why the tab is empty', what='unreadable line')
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)
