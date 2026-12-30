@@ -2792,11 +2792,12 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
         await gd.ready;
         await v.remove(gp);
         await wait(80);
-        check('the document deleted elsewhere while typing: a warning says deleted (not changed), with « Recharger », once', notes
+        check(
+          'the document deleted elsewhere while typing: a warning says deleted (not changed), once, WITHOUT « Recharger » (nothing to reload: it would lose the input to show nothing)',
+          notes
           .length === 1 &&
-          notes[0].kind === 'warn' && /Supprimé sur un autre appareil pendant votre saisie/.test(notes[0].text) && notes[0].o.action
-          .label ===
-          'Recharger', notes.map(n => n.text));
+          notes[0].kind === 'warn' && /Supprimé sur un autre appareil pendant votre saisie/.test(notes[0].text) && !notes[0].o.action,
+          notes.map(n => [n.text, n.o?.action?.label]));
         gd.stop();
         isDirty = false;
         // l'écriture dit QUEL module écrit (la liste des écritures en attente du cadre l'affiche) : les trois écritures de heldDoc passent par l'adaptateur du module
