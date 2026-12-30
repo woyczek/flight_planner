@@ -172,10 +172,10 @@
     costsJet: ['Kérosène (Jet A-1)', 'Jet fuel (Jet A-1)', 'Kerosin (Jet A-1)', 'Queroseno (Jet A-1)'],
     costsAvgas: ['Essence avion (100LL)', 'Avgas (100LL)', 'Flugbenzin (100LL)', 'Gasolina de aviación (100LL)'],
     costsDensityNote: [
-      'Champ vide : la valeur grisée, celle du cadre, est utilisée.',
-      'Empty field: the greyed value, the frame’s own, is used.',
-      'Leeres Feld: Der graue Wert, der des Rahmens, wird verwendet.',
-      'Campo vacío: se usa el valor en gris, el del marco.'
+      'Champ vide : la valeur grisée est utilisée.',
+      'Empty field: the greyed value is used.',
+      'Leeres Feld: Der graue Wert wird verwendet.',
+      'Campo vacío: se usa el valor en gris.'
     ],
     costsRule: [
       'Révisions et coûts : un champ vide n’a pas de valeur par défaut. Chaque valeur s’enregistre en quittant son champ, pour toute la compagnie.',
@@ -318,6 +318,17 @@
     }
   };
   let costsA = null;
+  // l'état du volet qui survit à un redessin de la page (le HTML est refait, le nœud remplacé) : le volet est ouvert, et la monnaie qu'une autre a remplacée (la phrase « ne convertit rien » reste dite tant que l'ancienne n'est pas rechoisie) ;
+  // il s'efface quand le volet se replie ou que l'adresse change ; costsPath : le fichier du volet tel qu'il a été dessiné (la compagnie qui change entre-temps ne détourne pas une valeur tapée)
+  const costsUi = {
+    open: false,
+    from: '',
+    path: ''
+  };
+  addEventListener('hashchange', () => Object.assign(costsUi, {
+    open: false,
+    from: ''
+  }));
   /** Adaptateur (créé une fois) des réglages de la compagnie : les seuls fichiers que le volet écrit, jamais un dossier (le garde du cadre). */
   const costsOf = c => costsA ||= c.FD.adapter({
     id: 'settings-costs',
@@ -358,9 +369,8 @@
   }
   /** Le fichier des réglages de la compagnie courante : { path, doc } (doc : l'objet lu, null s'il manque). Lu par l'adaptateur (le cadre rend `{}` quand le fichier manque : un fichier absent est un `null`
    *  ici, jamais un objet vide qu'on écrirait pour le créer) */
-  async function costsFile(c) {
-    const a = await c.FD.airline();
-    const path = `${a?.root || 'airline/'}settings.json`;
+  async function costsFile(c, at = '') {
+    const path = at || `${(await c.FD.airline())?.root || 'airline/'}settings.json`;
     const doc = await costsOf(c).get(path, {
       wait: true
     }).catch(() => null);
@@ -386,11 +396,14 @@
     } = env;
     const lang = t(['fr', 'en', 'de', 'es']),
       [{
+        path,
         doc
       }, FU] = await Promise.all([costsFile(c).catch(() => ({
+        path: '',
         doc: null
       })), fuelUnits()]);
     if (!doc) return `<p class="f-msg" data-kind="warn">${esc(t(T.costsNoFile))}</p>`;
+    costsUi.path = path;
     const num = key => {
         const v = costsGet(doc, COSTS_FIELDS[key].path);
         return typeof v === 'number' && Number.isFinite(v) && (COSTS_FIELDS[key].zero ? v >= 0 : v > 0) && v <= COSTS_FIELDS[key].max ?
@@ -410,7 +423,7 @@
       <div class="f-grid">${field('check', T.costsCheck)}${field('overhaul', T.costsOverhaul)}</div>
       <h3>${esc(t(T.costsHead))}</h3>
       <label class="f-field">${esc(t(T.costsCurrency))}<select data-cost="currency" data-was="${esc(cur)}"><option value="">—</option>${list.map(k => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
-      <p class="f-muted" data-cost-currency-note hidden>${esc(t(T.costsCurrencyNote))}</p>
+      <p class="f-muted" data-cost-currency-note${costsUi.from && cur && cur !== costsUi.from ? '' : ' hidden'}>${esc(t(T.costsCurrencyNote))}</p>
       ${field('hourly', T.costsHourly)}
       <div class="f-field" role="group" aria-label="${esc(t(T.costsPrice))}"><span>${esc(t(T.costsPrice))}</span>
         <div class="f-grid" style="--f-min:8rem"><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="${esc(t(T.costsPrice))}" data-cost="price" value="${num('price') === null ? '' : esc(costsShow(num('price'), lang))}">
@@ -473,17 +486,17 @@
   let costsQueue = Promise.resolve();
   /** Écrit les `edits` dans les réglages de la compagnie courante, le reste du fichier intact (relu à l'instant) ; vrai s'il a fallu écrire, faux si le fichier disait déjà cela ;
    *  lève sans fichier de réglages, ou si l'écriture est refusée. `who` : le trigramme de l'écrivain. Une écriture à la fois. */
-  const costsSave = (c, t, edits, who) => {
+  const costsSave = (c, t, edits, who, at = '') => {
     // une écriture à la fois : deux champs quittés de suite partent chacun du fichier relu après la précédente (jamais du même document)
-    const run = costsQueue.then(() => costsWrite(c, t, edits, who));
+    const run = costsQueue.then(() => costsWrite(c, t, edits, who, at));
     costsQueue = run.catch(() => {});
     return run;
   };
-  async function costsWrite(c, t, edits, who) {
+  async function costsWrite(c, t, edits, who, at) {
     const {
       path,
       doc
-    } = await costsFile(c);
+    } = await costsFile(c, at);
     if (!doc) throw new Error(t(T.costsNoFile));
     const next = structuredClone(doc);
     for (const [p, x] of edits) costsSet(next, p, x);
@@ -530,14 +543,14 @@
     say('', input(key === 'per' ? 'price' : key) || el);
     if (r.skip) return;
     if (r.shown !== undefined) input(key === 'per' ? 'price' : key).value = r.shown;
-    // la monnaie remplacée par une autre : la phrase dit que rien n'est converti (une fois dite, elle reste tant que le volet est ouvert, même si l'on rechoisit l'ancienne monnaie)
+    // la monnaie remplacée par une autre : la phrase dit que rien n'est converti ; elle reste, redessins compris, tant que le volet est ouvert et que l'ancienne monnaie n'est pas rechoisie
     if (key === 'currency') {
+      if (!costsUi.from && el.dataset.was) costsUi.from = el.dataset.was;
       const note = root.querySelector('[data-cost-currency-note]');
-      if (note && el.dataset.was && el.value && el.dataset.was !== el.value) note.hidden =
-        false; // une fois dite, elle reste avec la confirmation tant que le volet est ouvert
+      if (note) note.hidden = !(costsUi.from && el.value && el.value !== costsUi.from);
     }
     try {
-      if (await costsSave(c, t, r.edits, env.id?.trigram)) c.notify(t(T.saved), 'ok');
+      if (await costsSave(c, t, r.edits, env.id?.trigram, costsUi.path)) c.notify(t(T.saved), 'ok');
       if (key === 'currency') el.dataset.was = el.value;
     } catch (err) {
       if (key === 'currency') el.value = el.dataset.was || '';
@@ -557,7 +570,7 @@
     const links = (window.SogAdminLinks || []).filter(x => only !== 'upkeep' || x.upkeep);
     if (!links.length) return '';
     /** Panneau replié d'une ligne d'administration (edge : bord de publication, cfg : configuration). */
-    const panel = x => `<div class="f-adminpanel" data-adminpanel="${esc(x.panel)}" hidden>${x.panel === 'edge' ? `<label class="f-check"><input type="checkbox" data-edge ${panels.edge ? 'checked' : ''}>${esc(t(T.edgeShow))}</label>
+    const panel = x => `<div class="f-adminpanel" data-adminpanel="${esc(x.panel)}"${x.panel === 'costs' && costsUi.open ? '' : ' hidden'}>${x.panel === 'edge' ? `<label class="f-check"><input type="checkbox" data-edge ${panels.edge ? 'checked' : ''}>${esc(t(T.edgeShow))}</label>
       <p class="f-muted">${esc(t(T.edgeHint))}</p><p class="f-msg" data-msg></p>` : x.panel === 'runway' ? `<label>${esc(t(T.runwayZoom))} <select data-runway-zoom>
       ${Array.from({ length: RUNWAY_MAX - RUNWAY_MIN + 1 }, (_, i) => RUNWAY_MIN + i).map(z => `<option value="${z}"${z === panels.runway ? ' selected' : ''}>${z}${z === RUNWAY_DEFAULT ? ` (${esc(t(T.byDefault))})` : ''}</option>`).join('')}</select></label>
       <p class="f-muted">${esc(t(T.runwayHint))}</p><p class="f-msg" data-msg></p>` : panels[x.panel] || ''}</div>`;
@@ -578,7 +591,7 @@
         off = isOff(x), // la ligne est éteinte : sa raison est écrite contre elle (SOG-0984)
         out = !cross && x.href && !x.href.startsWith('#'),
         cls = `f-btn${x.primary ? ' primary' : ''}`;
-      const btn = off ? `<button type="button" class="${cls}" disabled>${label}</button>` : x.panel ? `<button type="button" class="${cls}" data-act="adminPanel" data-panel="${esc(x.panel)}" aria-expanded="false">${label}</button>` : x.act ?
+      const btn = off ? `<button type="button" class="${cls}" disabled>${label}</button>` : x.panel ? `<button type="button" class="${cls}" data-act="adminPanel" data-panel="${esc(x.panel)}" aria-expanded="${x.panel === 'costs' && costsUi.open}">${label}</button>` : x.act ?
         `<button type="button" class="${cls}" data-act="${esc(x.act)}">${label}</button>` : x.where === 'bench' && !L ? `<button type="button" class="${cls}" disabled>${label}</button>` :
         `<a class="${cls}" href="${esc(cross ? crossUrl : out ? new URL(x.href, ROOT).href : x.href)}"${out && !x.same ? ' target="_blank" rel="noopener"' : ''}>${label}</a>`;
       // `copyLink` : sous le lien, l'adresse absolue de la page, construite depuis location (publiée sur GitHub Pages ou locale), à
@@ -859,6 +872,15 @@
       if (!p) return;
       p.hidden = !p.hidden;
       b.setAttribute('aria-expanded', String(!p.hidden));
+      if (b.dataset.panel ===
+        'costs') { // le volet des coûts : ouvert ou replié, il le reste au redessin ; replié, il oublie la monnaie remplacée
+        costsUi.open = !p.hidden;
+        if (p.hidden) {
+          costsUi.from = '';
+          const note = p.querySelector('[data-cost-currency-note]');
+          if (note) note.hidden = true;
+        }
+      }
       return;
     }
     if (act === 'pilotMake') {
@@ -900,6 +922,7 @@
     costsHtml,
     costsEdits,
     costsSave,
+    costsUi,
     PROFILE_DEFAULTS,
     adminCard,
     exportSource,
