@@ -610,7 +610,9 @@ function showAdCard(icao) {
   // terrain) reste (la règle de ground.js ; D113, D115, D374)
   circuitLine(icao,
     v); // la ligne du tour de piste demande ses lectures dès l'épingle : la fiche les attend avec la section (circuitWaiting)
-  const late = () => S.dkey === `ad:${icao}` && refreshAdCard(),
+  // la Carte quittée (S nul) ou remontée (un autre S) pendant l'attente : la réponse tardive ne touche à rien (D43, le relais, 30 déc. 2026)
+  const mine = S,
+    late = () => S === mine && S.dkey === `ad:${icao}` && refreshAdCard(),
     charts = adChartsHtml(icao, late),
     cov = covCard(icao),
     left = adWaitLeft(),

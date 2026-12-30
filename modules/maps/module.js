@@ -516,6 +516,8 @@ export function unmount() {
     clearTimeout(S.edit.saveT);
     S.edit.flush?.(); // le dernier geste du mode Édition est écrit tout de suite
   }
+  clearTimeout(S.adHoldT); // l'attente de la fiche d'un terrain (vfr.js) : la Carte quittée, plus rien à refaire
+  clearTimeout(S.circSlotT);
   cancelDraw();
   cancelProfile();
   for (const c of [S.canvas, S.frame?.bmp, S.pc, S.pcur, S.under, S.chartCv, S.frame?.bmpU])

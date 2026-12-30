@@ -27862,3 +27862,30 @@ def k3490(c):
     else:
         c.ok(empty[1] == 0 and said[1] > 0 and said[2] >= said[0] - 2, f'{empty} {said}', 'wide: its own band under the profile')
     c.check_errors()
+
+
+
+@case('K3493', 'The Map left WHILE the card of an aerodrome waits for its section (the relay, 30 Dec 2026: D43 red, « Cannot read properties of null (reading \'dkey\') », '
+      'vfr.js `late`): the late answer and the timer of the wait touch nothing once the Map is gone; left and opened again at once, the late answer of the first card '
+      'never repaints the second Map', 'D', tags=('maps',), screens=False, designs=('standard',), night=False, langs4=False)
+def k3493(c):
+    if c.lang != 'fr':
+        return
+    c.page.add_init_script(_MLMAP_HOOK)
+    f = _proc_flight()
+    docs = fdocs(f) + [list(d) for d in _PROC_DOCS] + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']]
+    aero = {'aerodromes': [{'icao': 'LFML', 'name': 'MARSEILLE PROVENCE', 'lat': 43.4367, 'lon': 5.215, 'elev': 21, 'hardLen': 3500, 'public': True}],
+            'cells': {'43': [[0, 6]], '44': [[0, 6]]}}
+    for back in (False, True):
+        c.open('maps?view=4.7,43.2,5.7,43.8', docs=docs, flight=False, airfields=True, aero_extra=aero)
+        c.until("() => !!window.__mlMap", timeout=20000, what='the map instance is seen')
+        c.settle()
+        c.wait(1500)
+        xyz = c.js("""() => { const m = window.__mlMap, p = m.project([5.215, 43.4367]), r = m.getCanvas().getBoundingClientRect(); return [r.left + p.x, r.top + p.y] }""")
+        c.page.mouse.click(xyz[0], xyz[1])
+        c.js("() => { location.hash = '#fuel' }")  # left at once: the card may still wait for its section (at most 1 s)
+        if back:
+            c.wait(50)
+            c.js("() => { location.hash = '#maps' }")
+        c.wait(2500)
+        c.check_errors()

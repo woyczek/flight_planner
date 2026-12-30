@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 - Map: on a phone in portrait, the cursor line lies on the top of the vertical profile instead of shrinking it when a finger touches it.
 - Fuel: a route computation refused because the level is below the airways now says so, with the floor of the airways (« niveau sous les voies, leur plancher est au FL095 »), instead of « no itinerary along the airways ».
+- Map: leaving the Map while an aerodrome card waits for its charts section no longer raises an error.
 
 - Aircraft status: an unreadable report is said — the line of its aircraft marked « an unreadable report: state may be out of date », or one sentence under the list when its aircraft is not known; Fuel then shows no state for the aircraft concerned.
 - Offline: the service worker keeps `settings/sync_summary.js` and `settings/sync_unsent.js` in its shell (the Settings screen loads them when it opens: after an update, a start without network could not draw the Synchronisation card or the gesture of the unsent changes); case K3253 now also checks every file of the lazy lists of the frame.
