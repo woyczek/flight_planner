@@ -510,11 +510,19 @@ took away the package and nothing else (83.9 MB freed); `python3`, `git`, `git-l
 `python3-pip` and `build-essential` were still installed after it. The fault: `apt autoremove` was « asked and
 answered no » with `--assume-no`, and on the image of GitHub apt asked nothing and REMOVED: three packages
 before the suite (`python3-wheel` among them, which the installation then brought back), two after it (7 MB;
-their names were not printed). The guard that counts the installed packages stopped the job. Why apt asks
-nothing there is not read in a run (the image is said to set apt to answer yes by itself: from memory); the
-job now prints that setting, and the simulation does not depend on it: **written, not played yet**. Nothing of
-the kind happened in the job `weight` (`--download-only`, guard read) nor in the bare system, which is not set
-that way. On Fedora the removal is read:
+their names were not printed). The guard that counts the installed packages stopped the job. Nothing of the
+kind happened in the job `weight` (`--download-only`, guard read) nor in the bare system, which is not set
+that way.
+
+Run 52748121451, green, the simulation in place. The cause is read: the image of GitHub sets
+`APT::Get::Assume-Yes "true"`, so apt asks nothing there. `apt remove sog-suite` takes away the package and
+nothing else; `python3`, `git`, `git-lfs`, `xdg-utils`, `python3-pip` and `build-essential` stay installed.
+`apt autoremove` would then take four packages: `python3-pip`, `python3-wheel` and two libraries of the image
+(`liblldb-16t64`, `liblldb-17t64`); three of them it would already have taken before the suite, the trial
+having removed `python3-pip` first. **What it would take because of the suite is `python3-pip`, alone**;
+`build-essential`, which came with it, is not proposed on this image (why is not read). So, on Ubuntu, what
+the installation brought stays after `apt remove` until the pilot asks `apt autoremove`. On Fedora the removal
+is read:
 `dnf remove` of the suite takes away, as « unused dependencies », everything the installation had brought to
 the bare container, `python3` and `git` included (97 packages, run 52741490530).
 
