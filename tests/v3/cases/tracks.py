@@ -6,6 +6,8 @@ Rules covered
     more than 2 NM splits the line, the longitude is continuous across 180, the selector (aircraft, period, frame) and the path of
     the vertical profile.
   * K3521 every bound is met by its own input: flights, points, windows, jumps, files; hostile cells do not get through.
+  * K3522 the track kept with a mission report: 100 points, pieces, merged with the journal's.
+  * K3523 the screen: Mes vols, with the journals of a FAKE launcher, with chosen files and without any journal; nothing in Flotte.
 """
 import json
 import shutil
@@ -13,7 +15,9 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from lib import case
+from cases.aircraft import _FS_AERO, _FS_TODAY, _fs_docs, _fs_marks, no_examples
+from cases.flightlog import _db_launcher
+from lib import case, norm, tx
 
 HEAD = r"""
 const COLS = ['flight_id', 'phase', 'aircraft_icao', 'registration', 'start_utc', 'end_utc', 'duration_sec', 'fuel_kg',
@@ -206,3 +210,139 @@ def k3522(c):
          'the same flight once: the line of the journal with the registration of the report; a report met twice counts once', what='merge')
     c.eq(g['alone'], ['F-XQ12', 2, 0], 'without reports the journal is unchanged; without journal the reports alone', what='alone')
     c.eq(g['coupe'], [100, 200], 'the profile of a kept track', what='profile')
+
+
+def _journal(flights):
+    """An invented journal: for each (flight id, registration, first instant, [(lat, lon, alt ft), ...]) one 15 s window per leg."""
+    import datetime as dt
+    cols = ['flight_id', 'phase', 'aircraft_icao', 'registration', 'start_utc', 'end_utc', 'duration_sec', 'fuel_kg',
+            'start_altitude_msl_ft', 'end_altitude_msl_ft', 'start_lat', 'start_lon', 'end_lat', 'end_lon']
+    out = [','.join(cols)]
+    for fid, reg, start, pts in flights:
+        t = dt.datetime.fromisoformat(start)
+        for i, (a, b) in enumerate(zip(pts, pts[1:])):
+            u, v = (t + dt.timedelta(seconds=15 * (i + k)) for k in (0, 1))
+            out.append(','.join(str(x) for x in (fid, 'CRUISE', 'BE20', reg, u.strftime('%Y-%m-%dT%H:%M:%SZ'), v.strftime('%Y-%m-%dT%H:%M:%SZ'), 15, 2,
+                                                 a[2], b[2], round(a[0], 6), round(a[1], 6), round(b[0], 6), round(b[1], 6))))
+    return '\n'.join(out) + '\n'
+
+
+def _legs(a, b, n, alts):
+    """n windows from a to b, the altitude following `alts` (climb, level, descent)."""
+    def at(x):
+        i = min(int(x * (len(alts) - 1)), len(alts) - 2)
+        k = x * (len(alts) - 1) - i
+        return round(alts[i] + (alts[i + 1] - alts[i]) * k)
+    return [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, at(i / n)) for i in range(n + 1)]
+
+
+# LFXC → LFXD (F-XQ12, of the fleet), a local flight of an aircraft that is not of the fleet, and an older one in March
+_TR_JUNE = [('J1', 'F-XQ12', '2031-06-12T08:10:00', _legs((46.40, -0.70), (45.60, 0.60), 48, [500, 9000, 12000, 9000, 300]))]
+_TR_MAY = [('M1', 'N123XP', '2031-05-28T14:00:00', _legs((46.40, -0.70), (46.75, -0.20), 30, [400, 2500, 2500])
+            + _legs((46.75, -0.20), (46.40, -0.70), 30, [2500, 2500, 400])[1:])]
+_TR_MARCH = [('R1', 'F-XQ34', '2031-03-02T10:00:00', _legs((45.60, 0.60), (45.20, 0.20), 24, [300, 4000, 300]))]
+_TR_FILES = {'FuelPhaseMonitor_v0.4_2031-06.csv': _journal(_TR_JUNE), 'FuelPhaseMonitor_v0.4_2031-05.csv': _journal(_TR_MAY),
+             'FuelPhaseMonitor_v0.4_2031-03.csv': _journal(_TR_MARCH)}
+_TR_VIEW = 'modules/flightlog/tracks_view.js'
+_TR_FL = '[data-module=flightlog] [data-fleet-block]'
+_TR_SAY = f"""() => [...document.querySelectorAll('{_TR_FL} .trk > p.trk-say')].map(p => p.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())"""
+
+
+def _tr_open(c):
+    c.open('flightlog', docs=_fs_docs(), aero_extra=_FS_AERO)
+    c.until("!!document.querySelector('[data-module=flightlog] details[data-fleet-block]')", timeout=20000, what='the block of the state of the aircraft')
+
+
+def _tr_unfold(c):
+    c.js("() => { document.querySelector('[data-fleet-block] > summary').click() }")
+    _fs_marks(c)
+
+
+def _tr_said(c, words, what):
+    """The first sentence under the map is `words`."""
+    c.until(f"w => (({_TR_SAY})()[0] || '') === w", arg=norm(words), timeout=20000, what=what)
+
+
+def _tr_fits(c, what):
+    """Nothing of the column of the map leaves it, no horizontal scroll, and (other than French) no French word of the view left."""
+    r = c.js(f"""() => {{ const col = document.querySelector('{_TR_FL} .trk-col'), m = col.getBoundingClientRect();
+      const out = [...col.querySelectorAll('.trk-bar > *, .trk-legend span, .trk p, .trk-list button span, canvas.trk-coupe')].filter(e => {{ const b = e.getBoundingClientRect();
+        return b.width && (b.right > m.right + 1 || b.left < m.left - 1) }}).map(e => e.className || e.tagName);
+      return [out, document.documentElement.scrollWidth > innerWidth, col.textContent] }}""")
+    c.eq(r[:2], [[], False], f'nothing overflows the column nor the screen ({what})', what=f'fit {what} ({c.lang})')
+    if c.lang != 'fr':
+        french = [w for w in ('vols', 'mesurés', 'aéronef', 'journaux', 'Cette année', 'hors flotte', 'Profil', 'cadre') if w in r[2]]
+        c.eq(french, [], f'nothing left in French ({what}): {norm(r[2])[:300]}', what=f'French left ({c.lang})')
+
+
+@case('K3523', 'SOG-0993 Mes vols: the tracks of the measured flights on the map of the state of the aircraft — nothing read while the block is folded; with the journals of the '
+      'Output folder the selector (aircraft, period), the legend, one sentence, the list folded, the flight chosen with its profile; without any journal one sentence and '
+      '« Choisir des journaux »; nothing in Compagnie › Flotte; four languages, nothing overflowing at 390',
+      'K', tags=('flightlog', 'aircraft'), designs=('standard',), screens=True, langs4=True, night=False,
+      rule='the user, 30 Dec 2026 (tracks with a selector: aircraft, period, zone); the ergonomist: My flights only in lot 1; at rest the map, the legend and the sentence, the '
+      'list folded, the profile only for the chosen flight; journals read only when the map is on screen; out-of-fleet flights « (hors flotte) »')
+def k3523(c):
+    import tempfile
+    c.page.clock.install(time=_FS_TODAY)
+    no_examples(c)
+    T = lambda key: tx(_TR_VIEW, key, c.lang)
+    # 1. a device without any journal: one sentence and the button, no selector; then journals chosen by hand
+    _tr_open(c)
+    _tr_unfold(c)
+    _tr_said(c, T('none'), 'without a journal: the sentence')
+    c.eq(c.js(f"""() => {{ const col = document.querySelector('{_TR_FL} .trk-col');
+      return [col.querySelector('.trk-bar').hidden, !!col.querySelector('.trk-legend, .trk-list'), col.querySelector('.trk > button')?.textContent] }}"""),
+         [True, False, T('files')], 'no selector, no legend, no list; the button says what the report says', what='no journal')
+    _tr_fits(c, 'no journal')
+    c.shot(f'K3523_sans_journal_{c.width}_{c.lang}.png')
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / 'FuelPhaseMonitor_v0.4_2031-03.csv'
+        f.write_text(_journal(_TR_MARCH), encoding='utf-8')
+        c.page.set_input_files(f'{_TR_FL} .trk input[data-trk=file]', str(f))
+        _tr_said(c, f"{T('chosen')} {T('framed1')}", 'a chosen journal is shown whole, whatever its month')
+    c.eq(c.js(f"() => document.querySelector('{_TR_FL} .trk-bar').hidden"), False, 'the selector with a journal', what='bar')
+    c.check_errors()
+    # 2. the workstation: its Output folder, read by the launcher, only once the map is on screen
+    st = _db_launcher(c, list(_TR_FILES), _TR_FILES)
+    reads = lambda: [p['args'].get('name') for p in st['posts'] if p.get('verb') == 'output' and p['args'].get('action') == 'read']
+    _tr_open(c)
+    c.wait(1500)
+    c.eq([p for p in st['posts'] if p.get('verb') == 'output'], [], 'the block folded: nothing asked, no journal read', what='folded')
+    _tr_unfold(c)
+    _tr_said(c, f"{T('here')} {T('framedN').replace('{n}', '2')}", '30 days: two flights within the frame')
+    c.eq(reads(), ['FuelPhaseMonitor_v0.4_2031-06.csv', 'FuelPhaseMonitor_v0.4_2031-05.csv'], 'only the months of the period, the newest first', what='reads')
+    c.eq(c.js(f"""() => {{ const col = document.querySelector('{_TR_FL} .trk-col'), d = col.querySelector('.trk-fold');
+      return [col.querySelectorAll('.trk-legend span').length, d.open, !!col.querySelector('canvas.trk-coupe'), col.querySelector('.trk-pick').getAttribute('aria-label'),
+        [...col.querySelectorAll('.trk-bar select')].map(s => s.value)] }}"""),
+         [4, False, False, T('files'), ['*', '30d']], 'at rest: the legend, the list folded, no profile; 30 days, every aircraft', what='rest')
+    _tr_fits(c, 'rest')
+    c.shot(f'K3523_repos_{c.width}_{c.lang}.png')
+    c.js(f"() => {{ document.querySelector('{_TR_FL} .trk-fold > summary').click() }}")
+    lines = c.js(f"() => [...document.querySelectorAll('{_TR_FL} .trk-list button')].map(b => [...b.children].map(s => s.textContent))")
+    c.eq([ln[0] for ln in lines], ['F-XQ12', T('outFleet').replace('{r}', 'N123XP')], 'the most recent first; out of the fleet said', what='list')
+    if c.lang == 'fr':
+        c.eq([norm(ln[1]) for ln in lines], ['12 juin', '28 mai'], 'the day as Mes vols writes it', what='days')
+    c.page.click(f'{_TR_FL} .trk-list li:first-child button')
+    c.until(f"!!document.querySelector('{_TR_FL} canvas.trk-coupe')", what='the profile of the chosen flight')
+    c.until(f"""() => {{ const k = document.querySelector('{_TR_FL} canvas.trk-coupe'); if (!k || !k.width || !k.height) return false;
+      const d = k.getContext('2d').getImageData(0, 0, k.width, k.height).data; return d.some((v, i) => i % 4 === 3 && v > 0) }}""", timeout=20000, what='the profile is drawn')
+    c.ok(norm(c.text(f'{_TR_FL} .trk-head')).startswith(norm(T('profile')) + ' · F-XQ12 · '), norm(c.text(f'{_TR_FL} .trk-head')), 'the title of the profile', what='head')
+    c.eq(c.attr(f'{_TR_FL} .trk-list li:first-child button', 'aria-pressed'), 'true', 'the chosen line says it', what='pressed')
+    _tr_fits(c, 'chosen')
+    c.shot(f'K3523_vol_{c.width}_{c.lang}.png')
+    c.page.click(f'{_TR_FL} .trk-list li:first-child button')
+    c.until(f"!document.querySelector('{_TR_FL} canvas.trk-coupe')", what='a second tap: no profile')
+    # the selector: an aircraft, then the year (which reads March)
+    c.page.select_option(f'{_TR_FL} .trk-bar select:first-of-type', '=N123XP')
+    _tr_said(c, f"{T('here')} {T('framed1')}", 'one aircraft')
+    c.page.select_option(f'{_TR_FL} .trk-bar select:first-of-type', '*')
+    c.page.select_option(f'{_TR_FL} .trk-bar select:nth-of-type(2)', 'year')
+    _tr_said(c, f"{T('here')} {T('framedN').replace('{n}', '3')}", 'this year: three flights')
+    c.eq(reads()[-1], 'FuelPhaseMonitor_v0.4_2031-03.csv', 'March is read when the period asks for it, the others are not read again', what='read once')
+    c.eq(len(reads()), 3, 'each journal once', what='reads')
+    c.check_errors()
+    # 3. lot 1 is My flights only: nothing of it in Compagnie › Flotte
+    c.open('aircraft?view=fleet', docs=_fs_docs(), wait=False, app='company', aero_extra=_FS_AERO)
+    _fs_marks(c)
+    c.eq(c.count('.trk-col, .trk-bar, .trk'), 0, 'Flotte keeps its map alone', what='fleet')
+    c.check_errors()
