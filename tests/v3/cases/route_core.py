@@ -3690,3 +3690,24 @@ console.log(JSON.stringify(cases.map(([k,page,u])=>[k,run(page==='file'?file:web
         'empty': home, 'none': home, 'number': home, 'object': home,
         'file page, web address': home, 'file page, file address': home,
     }, 'only an http(s) page of the same site is a return address; everything else is the reporting page', what='where « Retour au reporting » goes')
+
+
+@case('K3265', 'The credit written into the README of the dispos package (tools/publish_dist.py MODULES) names the suite as LICENSE.md does — « X-Plane Web Suite (SOG Virtual) », edited by ASR, same repository address — and no longer says « DEFA Virtual »',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS, 30 Dec 2026 (the Relais, user word: « defa virtual disparaît partout », except the company site contact): the credit line was the only line of the purge that leaves a station, and it did not agree with the attribution validated in LICENSE.md')
+def k3265(c):
+    import importlib
+    sys.path.insert(0, str(ROOT / 'tools'))
+    try:
+        P = importlib.import_module('publish_dist')
+    finally:
+        sys.path.pop(0)
+    readme = ' '.join(P.MODULES['dispos']['readme'].split())
+    lic = ' '.join((ROOT / 'LICENSE.md').read_text(encoding='utf-8').split())
+    name, who, url = 'X-Plane Web Suite (SOG Virtual)', 'ASR', 'https://framagit.org/asr/flight_planner'
+    c.eq({
+        'readme credit': f'From {name}, edited by {who}, <{url}>.' in readme,
+        'no company name': 'DEFA' not in readme,
+        'licence names the same': all(x in lic for x in (name, who, url)),
+    }, {'readme credit': True, 'no company name': True, 'licence names the same': True},
+        'the package credit agrees with the attribution of LICENSE.md', what='the credit of the dispos package')

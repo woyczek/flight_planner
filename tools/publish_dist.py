@@ -302,8 +302,9 @@ availability rectangles on top, one state per minute.
 - `DISPOS_TIMELINE_SPEC.md` — the complete description of the component (data, rules, gestures, API), enough to
   regenerate it without the code.
 
-From X-Plane Web Suite (DEFA Virtual), <https://framagit.org/asr/flight_planner>. Code: Mozilla Public License 2.0
-(`LICENSE`). Documents: CC BY-SA 4.0 (`LICENSE-docs-CC-BY-SA-4.0.txt`), © Gaétan Ryckeboer (RBR) and contributors.
+From X-Plane Web Suite (SOG Virtual), edited by ASR, <https://framagit.org/asr/flight_planner>. Code: Mozilla Public
+License 2.0 (`LICENSE`). Documents: CC BY-SA 4.0 (`LICENSE-docs-CC-BY-SA-4.0.txt`), © Gaétan Ryckeboer (RBR) and
+contributors.
 ''',
     },
 }
