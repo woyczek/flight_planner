@@ -30218,13 +30218,16 @@ def k3505(c):
       current = { code: 'sog', root: 'airline/sog/' }; files.set('airline/sog/settings.json', { name: 'B' });
       await A.costsSave(cx().c, t, A.costsEdits({ key: 'hourly', raw: '90' }, FU, 'fr').edits, 'ABC', A.costsUi.path);
       out.atDraw = [files.get('airline/settings.json').hourlyCost ?? null, files.get('airline/sog/settings.json').hourlyCost ?? null];
+      A.costsUi.from = 'EUR'; files.get('airline/sog/settings.json').currency = 'USD';
+      out.otherCompany = note(await A.costsHtml(cx()));   // the airline of the device changed: the currency replaced was the other one's
       return out;
     """)
     c.eq([got['first'], got['replaced'], got['replacedAgain'], got['rechosen'], got['folded']], [False, True, True, False, False], 'the sentence: not at the first choice, said when a saved currency is replaced (again when replaced a second time), gone when the old one is chosen again, gone when the panel is folded', what='currency sentence')
     c.eq([got['open'], got['folded2'], got['others']], [[True, True], [True, True], 2], 'the panel is drawn open (and its button says so) after a redraw while it is open, folded otherwise; the other panels stay folded', what='panel state')
     c.eq(got['atDraw'], [90, None], 'a value goes to the file the panel was drawn for, not to the company that is current at the write', what='file at the drawing')
     src = (ROOT / 'frame' / 'settings' / 'admin.js').read_text(encoding='utf-8')
-    c.ok('costsSave(c, t, r.edits, env.id?.trigram, costsUi.path)' in src, '', 'the field handler passes the file of the drawing to the write')
+    c.eq(got['otherCompany'], False, 'the company that is current changes without the address changing: the sentence of the other company\'s currency is not said for this one', what='sentence and company')
+    c.ok("costsSave(c, t, r.edits, env.id?.trigram, costsNodes.get(root) || '')" in src and 'costsNodes.set(costsBox, costsUi.path)' in src, '', 'the field handler passes the file that its OWN panel was drawn for (carried by the node, not by the last drawing) to the write')
 
 
 @case('K3504', 'Settings › Administration › « Coûts et maintenance » on the real screen (Full level): one button opens the panel; the two inspection intervals sit side by side, the price and its unit on ONE line under the one label « Prix du carburant », the two densities side by side, a number never takes the whole card at 1280; nothing is written while one types — a value is written when its field is left, the rest of the company file intact; an unacceptable value is refused under its field and nothing is written; the currency replaced by another says that nothing is converted, a currency chosen for the first time says nothing; no name of a file on screen',

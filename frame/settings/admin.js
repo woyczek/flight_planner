@@ -325,6 +325,7 @@
     from: '',
     path: ''
   };
+  const costsNodes = new WeakMap(); // le volet dessiné → le fichier pour lequel il l'a été (posé quand il est câblé, par live)
   addEventListener('hashchange', () => Object.assign(costsUi, {
     open: false,
     from: ''
@@ -403,6 +404,7 @@
         doc: null
       })), fuelUnits()]);
     if (!doc) return `<p class="f-msg" data-kind="warn">${esc(t(T.costsNoFile))}</p>`;
+    if (costsUi.path && costsUi.path !== path) costsUi.from = ''; // une autre compagnie : la monnaie remplacée n'est plus la sienne
     costsUi.path = path;
     const num = key => {
         const v = costsGet(doc, COSTS_FIELDS[key].path);
@@ -550,7 +552,7 @@
       if (note) note.hidden = !(costsUi.from && el.value && el.value !== costsUi.from);
     }
     try {
-      if (await costsSave(c, t, r.edits, env.id?.trigram, costsUi.path)) c.notify(t(T.saved), 'ok');
+      if (await costsSave(c, t, r.edits, env.id?.trigram, costsNodes.get(root) || '')) c.notify(t(T.saved), 'ok');
       if (key === 'currency') el.dataset.was = el.value;
     } catch (err) {
       if (key === 'currency') el.value = el.dataset.was || '';
@@ -828,7 +830,11 @@
       sel.disabled = false;
     });
     // « Coûts et maintenance » : un champ quitté s'enregistre, pour la compagnie (costsChange)
-    view.querySelector('[data-costs]')?.addEventListener('change', e => costsChange(env, e.target));
+    const costsBox = view.querySelector('[data-costs]');
+    if (costsBox) {
+      costsNodes.set(costsBox, costsUi.path);
+      costsBox.addEventListener('change', e => costsChange(env, e.target));
+    }
     // « Ajouter un pilote » : la langue ou le nom change, le message est refait (sans rien refaire d'autre)
     for (const [sel, ev] of [
         ['[data-addpilot] [data-f="apLang"]', 'change'],
