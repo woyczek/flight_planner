@@ -1183,8 +1183,15 @@ board; silent — never a guessed number — when the fuel on board is unknown o
 with the kind of fuel unknown: the density is the COMMON rule, `density()` of `frame/lib/fuel_units.js` — the sheet, else the airline's
 settings, else the suite's value for the kind —, called there, chosen in ONE place here, `densityOf`), and when the aircraft is not at the departure. **Elsewhere**: « F-XQ34 est à LFXD, pas à LFXC,
 le départ du vol. », one line, never a blocking. Known limits, said: the fuel on board is the end of the last report (no refuelling is
-recorded anywhere) and there is no age limit — hence the day, always beside the number. The reading of the reports and the lines on the
-screen come in the next commit of the lot (after the split of the loader in modules/aircraft).
+recorded anywhere) and there is no age limit — hence the day, always beside the number. **On the screen** (`aircraft_state_ctl.js`, mounted by `load_ctl.js`; case K3511): under the line of the aircraft, the line of state of
+`modules/aircraft/fleet_state_read.js` (`sayHtml`, its words, parts `at`, `fuel`, `due` — no hours flown; « révision dépassée de n h » in
+orange is its last part, aircraft SPEC § 3 bis), then the « elsewhere » line; under the slider « Emport », « à ajouter », redrawn with the
+block, so it follows the slider during the gesture. **The reading** is `stateOf`: the fleet first, the reports (`cr/`) only when the
+registration is in the current airline's fleet; it leaves only when the flight has a registration, AFTER the quote is drawn, once per
+opening of the screen and per registration; out of the fleet, unread, failed: no line, no message. Fuel declares two more readings for it,
+`cr/` and `airline/` (read, never written). Known limit, open with Frame: with a distant repository the data layer lists the reports of
+the repository tree and reads the ones the device does not hold yet — a read that serves only what the device holds does not exist yet for
+documents.
 
 ## 10. Aerodrome weather (`modules/fuel/weather.js`)
 

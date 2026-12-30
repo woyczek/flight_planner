@@ -24118,3 +24118,86 @@ def k3510(c):
          'the three sentences in the four languages; the quantity on board and its day are always in the sentence', what='sentences')
     c.eq(got['empty'], ['', ''], 'nothing to say: no sentence', what='empty')
     c.eq(norm(got['litres']), norm('à ajouter : 2 046 kg (800 L à bord au 06-10)'), 'the quantity on board stays in the unit of the report', what='unit of the report')
+
+
+def _k3511_docs(reg, fleet, last_arr='LFXC', fuel=None):
+    """The invented flight LFXC → LFXD of `reg`, a fleet of the current airline and three invented reports of F-XQ34 (the last one lands at `last_arr`)."""
+    docs = k8_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['aircraft']['registration'] = reg
+    for i, (day, dep, arr) in enumerate((('2027-06-10', 'LFXD', last_arr), ('2027-06-08', 'LFXC', 'LFXD'), ('2027-06-05', 'LFXD', 'LFXC'))):
+        cid = f'AIRLIFT-2027-{i + 1:03d}'
+        docs.append([f'cr/reports/2027/{cid}.json', {'schema': 'sog-report/1', 'family': 'AIRLIFT', 'by': 'ABC', 'updated_at': '2027-06-10T18:00:00Z',
+                     'metadata': {'date': day, 'missionId': cid, 'reportedBy': 'ABC'}, 'aircraft': [{'callsign': f'TEST {i}', 'type': 'C30J', 'registration': 'F-XQ34'}],
+                     'navigation': {'dep': dep, 'arr': arr}, 'timeline': {'takeoff': '09:00', 'landing': '10:30', 'tz': 'Z'},
+                     'fuel': fuel if fuel is not None and i == 0 else {'start': 3000, 'block': 640, 'unit': 'kg'}, 'statistics': {'blockMinutes': 90}}, 'document'])
+    return docs + [['airline/fleet.json', {'schema': 1, 'aircraft': [{'registration': r, 'type': 'C30J'} for r in fleet]}, 'document']]
+
+
+_K3511_READ = """() => { const M = document.querySelector('[data-module=fuel]'), n = e => e && window.__t.shown(e) ? e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() : null;
+  return [[...(M.querySelector('[data-acstate]')?.querySelectorAll('.fs-say > span') || [])].map(n), n(M.querySelector('[data-acaway]')), n(M.querySelector('[data-acadd]'))] }"""
+# the reads of cr/ by the adapter of Fuel, counted (a trap on FrameData.adapter, set before the page loads)
+_K3511_TRAP = """(() => { let real; window.__crReads = 0; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => real, set: v => { real = v;
+  if (!v || v.__trapped || typeof v.adapter !== 'function') return;
+  const make = v.adapter;
+  v.__trapped = true;
+  v.adapter = decl => { const a = make(decl);
+    if (decl?.id !== 'fuel') return a;
+    return { ...a, get: (p, ...r) => (/^cr\\//.test(p) && window.__crReads++, a.get(p, ...r)), list: (p, ...r) => (/^cr\\//.test(p) && window.__crReads++, a.list(p, ...r)) } } } }) })()"""
+
+
+@case('K3511', 'Fuel, step Flight: under the aircraft of the fleet, where it is and what it has on board (the line of Flotte, without the hours); under the slider « Emport », '
+      '« à ajouter : 2 046 kg (640 kg à bord au …) », which follows the slider; the aircraft elsewhere than the departure: one line, no « à ajouter », nothing blocked; an aircraft '
+      'out of the fleet: no line and NO reading of the reports', 'K',
+      tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0992 (the ergonomist, 30 Dec 2026, mock-up « BON »; the user: « la position des aéronefs, et la quantité de carburant à bord »): ONE computation, '
+      'modules/aircraft/fleet_state.js through `stateOf` of fleet_state_read.js; the reading leaves AFTER the quote, once per opening and per registration, only for a registration '
+      'of the current fleet; fuel on board unknown: said by the line, no « à ajouter ». Invented F-XQ34, F-XQ99, LFXC, LFXD, clock on 12 June 2027. Red before: no line')
+def k3511(c):
+    fu_clock(c)
+    c.page.add_init_script(_K3511_TRAP)
+    c.open('fuel', docs=_k3511_docs('F-XQ34', ['F-XQ34', 'F-XQ35']), airfields=True, aero_extra={'aerodromes': _K8_ADS})
+    wait_quote(c)
+    to_step(c, 0)
+    c.until("() => !!document.querySelector('[data-module=fuel] [data-acstate]')", timeout=10000, what='the line of state under the aircraft')
+    day = c.js("async () => (await import('/modules/aircraft/fleet_state_read.js')).dayOf('2027-06-10', window.innerWidth >= 700)")
+    carried = c.js("() => +String(document.querySelector('[data-module=fuel] [data-k=ldfueln]').value).replace(/[^0-9]/g, '')")
+    add = lambda n: norm(f'à ajouter : {n:,} kg (640 kg à bord au {day})'.replace(',', ' '))
+    c.eq(c.js(_K3511_READ), [[norm(f'LFXC, {day}'), '640 kg à bord'], None, add(carried - 640)],
+         'at the departure: where it is and its day, the fuel on board (no hours flown), no « elsewhere » line, and to add = the slider\'s value − 640 kg', what='at the departure')
+    c.eq(c.js("() => { const s = document.querySelector('[data-module=fuel] [data-acstate]'), l = document.querySelector('[data-module=fuel] [data-acline]'), a = document.querySelector('[data-module=fuel] [data-acadd]');"
+              " return [s.previousElementSibling === l, !!a.closest('#fu-ldfuelsay')] }"), [True, True], 'the line stands under the line of the aircraft, « à ajouter » under the slider', what='places')
+    reads = c.js("window.__crReads")
+    c.ok(reads >= 4, reads, 'the reports were read (the list and the three reports)')
+    # the slider moved: the sentence follows on the spot, and never goes under zero
+    c.js("() => { const i = document.querySelector('[data-module=fuel] [data-k=ldfuel]'); i.value = 1000; i.dispatchEvent(new Event('input', { bubbles: true })) }")
+    c.wait(400)
+    c.eq(c.js(_K3511_READ)[2], add(1000 - 640), 'the slider at 1 000 kg: 360 kg to add, during the gesture', what='during the gesture')
+    c.js("() => { const i = document.querySelector('[data-module=fuel] [data-k=ldfuel]'); i.value = 600; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })) }")
+    c.wait(1200)
+    c.eq(c.js(_K3511_READ)[2], norm(f'rien à ajouter (640 kg à bord au {day})'), 'less carried than on board: « rien à ajouter », never a negative number', what='nothing to add')
+    c.eq(c.js("window.__crReads"), reads, 'ONE reading per opening: the gestures read nothing again', what='reads after the gestures')
+    c.eq(c.js("() => { const d = document.documentElement; return d.scrollWidth <= d.clientWidth + 1 }"), True, 'no sideways scroll', what='scroll')
+    # elsewhere than the departure: one line, no « à ajouter », the quote stays
+    c.open('fuel', docs=_k3511_docs('F-XQ34', ['F-XQ34'], last_arr='LFXD'), airfields=True, aero_extra={'aerodromes': _K8_ADS})
+    wait_quote(c)
+    to_step(c, 0)
+    c.until("() => !!document.querySelector('[data-module=fuel] [data-acaway]')", timeout=10000, what='the line « elsewhere »')
+    c.eq(c.js(_K3511_READ), [[norm(f'LFXD, {day}'), '640 kg à bord'], 'F-XQ34 est à LFXD, pas à LFXC, le départ du vol.', None],
+         'the aircraft is at LFXD, the flight leaves LFXC: the line says it, « à ajouter » is silent', what='elsewhere')
+    c.ok(c.js("() => document.querySelectorAll('[data-module=fuel] .fu-result .f-tiles b').length > 0"), '', 'and the quote is there: nothing is blocked')
+    # fuel on board unknown in the last report: said, quiet, and no « à ajouter »
+    c.open('fuel', docs=_k3511_docs('F-XQ34', ['F-XQ34'], fuel={}), airfields=True, aero_extra={'aerodromes': _K8_ADS})
+    wait_quote(c)
+    to_step(c, 0)
+    c.until("() => !!document.querySelector('[data-module=fuel] [data-acstate]')", timeout=10000, what='the line of state, fuel unknown')
+    c.eq(c.js(_K3511_READ), [[norm(f'LFXC, {day}'), 'carburant inconnu'], None, None], 'fuel on board unknown: said by the line, never a zero, no « à ajouter »', what='fuel unknown')
+    # an aircraft out of the fleet: no line, and the reports are not read
+    c.js("window.__crReads = 0")
+    c.open('fuel', docs=_k3511_docs('F-XQ99', ['F-XQ34']), airfields=True, aero_extra={'aerodromes': _K8_ADS})
+    wait_quote(c)
+    to_step(c, 0)
+    c.wait(2000)
+    c.eq([c.js(_K3511_READ), c.js("window.__crReads")], [[[], None, None], 0], 'F-XQ99 is not in the fleet: no line, no sentence, and no reading of cr/', what='out of the fleet')
+    c.check_errors()

@@ -14,6 +14,10 @@
 // la fine insécable avant « : » (typographie française, cadre du dépôt)
 const NN = '\u202f';
 
+import {
+  CSS as ACS_CSS
+} from './aircraft_state_ctl.js'; // les lignes de l'état de l'aéronef, posées dans ce bloc et sous l'aéronef (SOG-0992)
+
 export const TX = {
   title: ['Chargement', 'Load', 'Beladung', 'Carga'],
   pax: ['Passagers', 'Passengers', 'Passagiere', 'Pasajeros'],
@@ -69,7 +73,7 @@ export const TX = {
 
 /** Le style du bloc (jetons du cadre : --sog-accent, --sog-err, --sog-border…). Le bloc est son propre conteneur : sa largeur décide de la
  *  disposition (téléphone : étiquette et case, piste, phrase ; à partir de 440 px : UNE rangée par curseur, la phrase dessous). */
-export const CSS = `
+export const CSS = `${ACS_CSS}
 [data-module="fuel"] .fu-load{container-type:inline-size;margin:0 0 8px}
 [data-module="fuel"] .fu-loadhead{margin:0 0 4px;font-size:var(--sog-size-xs);letter-spacing:.06em;text-transform:uppercase;color:var(--sog-muted);font-weight:600}
 [data-module="fuel"] .fu-sl{margin-bottom:6px}

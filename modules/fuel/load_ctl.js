@@ -11,12 +11,19 @@
 // La case se valide à `change` aussi, jamais à chaque frappe.
 
 import * as LV from './load_view.js';
+import {
+  createAcStateCtl
+} from './aircraft_state_ctl.js'; // SOG-0992 : l'état de l'aéronef sous l'aéronef, « à ajouter » sous l'emport
 
 /** api = { S: () => la page, tt, esc, FU (frame/lib/fuel_units), unitOf(sheetUnit) → l'unité affichée, kgTxt(sheet) → (kg → texte),
- *  refresh(), saveSettings() }. */
+ *  refresh(), saveSettings() }. Après chaque dessin du bloc — après un devis, et
+ *  pendant un glissement — l'état de l'aéronef est redit (aircraft_state_ctl.js : « à ajouter » suit le curseur). */
 export function createLoadCtl(api) {
   const FL = () => window.FuelLoad,
-    st = () => FL().clean(api.S().settings.load);
+    st = () => FL().clean(api.S().settings.load),
+    ACS = createAcStateCtl({
+      S: api.S
+    });
 
   /** Ce que le bloc sait de la fiche et des limites : l'unité affichée, les conversions, la capacité et les limites de la piste des passagers. */
   function ctxOf(C) {
@@ -47,6 +54,7 @@ export function createLoadCtl(api) {
     if (!root || !FL()) return null;
     if (!C?.sheet) {
       root.hidden = true;
+      ACS.after(null); // sans fiche : la ligne d'état sous l'aéronef seule
       return null;
     }
     root.hidden = false;
@@ -73,10 +81,12 @@ export function createLoadCtl(api) {
         paxKg: x.paxKg
       };
     LV.draw(root, h, v, force);
-    return {
+    const r = {
       v,
       h
     };
+    ACS.after(r);
+    return r;
   }
 
   /** Garde un morceau de l'état : un null retire la clé (le point de départ, ou « suit le devis »). */

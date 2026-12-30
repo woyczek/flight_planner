@@ -26,7 +26,8 @@ export const meta = {
   // missions/ : « Préparer ce vol » du module Missions (#fuel?mission=<id>) ; cache/data/personal.json : la coche « usage personnel »
   // de ce poste (module Données), lue seulement avant « Lire depuis Little Navmap » (SOG-0210) ; cache/data/status-last.json : le
   // dernier état par zone gardé par Données, lu par zone_gap.js (SOG-0739 : « à reconstruire » seulement si Données le dit)
-  reads: ['pilot/', 'cache/fuel/', 'missions/', 'cache/data/personal.json', 'cache/data/status-last.json'],
+  // cr/ et airline/ (SOG-0992) : l'état de l'aéronef du vol — la flotte et les réglages de la compagnie courante, les comptes rendus ; lus, jamais écrits
+  reads: ['pilot/', 'cache/fuel/', 'missions/', 'cache/data/personal.json', 'cache/data/status-last.json', 'cr/', 'airline/'],
   // « Calculer A → B » et « Contrôler » (SOG-0080) : le travail route/compute du lanceur (AeroDB, RouteSim), détecté par regen/verbs
   launcher: {
     routes: ['regen/job', 'regen/job/cancel', 'regen/verbs', 'folders'],
@@ -51,14 +52,16 @@ export const meta = {
     'procedures_texts.js', 'atis.js', 'direct.js', '../data/model_sets.js', '../data/model_kit.js', 'adnames.js',
     '../../frame/lib/home_field.js', 'routecomplete.js',
     'suggest.js', 'keep.js',
-    '../../frame/lib/weather_store.js', '../../frame/lib/fuel_units.js', 'route_engine.js', 'route_none.js', 'route_wait.js',
+    '../../frame/lib/weather_store.js', '../../frame/lib/fuel_units.js', '../aircraft/fleet_state_read.js',
+    '../aircraft/fleet_state.js', '../aircraft/registry_read.js',
+    '../flightlog/model.js', '../flightlog/reports.js', 'route_engine.js', 'route_none.js', 'route_wait.js',
     'route_reasons.js',
     'zone_gap.js', 'in_place.js', 'fpl.js', 'fpl_sts.js',
     '../../frame/lib/esc.js', // SOG-0927 : l'échappement HTML du cadre, importé par fold, icons, sortlist, reorder, suggest_list et typed_lines (I26)
     'altn_check.js', 'altn_nolen.js', 'sheet_gaps.js', '../aircraft/sheets_texts.js', 'mission_chip.js', 'proc_text.js',
     'route_lines.js', 'unread.js', 'plan_lines.js', 'autonomy.js',
     'copy_said.js', 'route_texts.js', 'weather_texts.js', 'wx_hours.js', 'mass.js', 'mass_view.js', 'load.js', 'load_view.js',
-    'load_ctl.js', 'aircraft_state.js', // les masses et le chargement du devis (SPEC § 3.1)
+    'load_ctl.js', 'aircraft_state.js', 'aircraft_state_ctl.js', // les masses et le chargement du devis (SPEC § 3.1)
     'brief.js', 'brief_view.js', 'brief_ctl.js', 'brief_text.js', 'brief_trend.js', 'daylight.js', 'flight_write.js', 'endurance.js',
     'sigmet_route.js', 'sigmet_ctl.js',
     '../../frame/lib/sigmet.js', // les SIGMET du vol (SPEC § 11 bis) ; sigmet.js : crossings, importé par sigmet_route.js
