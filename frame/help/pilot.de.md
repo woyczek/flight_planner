@@ -768,6 +768,14 @@ Kraftstoff mal seinem Preis, berechnet wie auf dem Blatt des Luftfahrzeugs (ohne
 „mindestens“ sagt, dass ein Teil fehlt, und warum. Für einen persönlichen Flug oder einen einer anderen Fluggesellschaft wird nichts
 genannt, ebenso wenig, wenn die Fluggesellschaft weder Stundenkosten noch Kraftstoffpreis eingestellt hat.
 
+<a id="flightlog-debrief"></a>**Die Flugnachbesprechung.** Ein Flug, dessen Bericht die Messungen des Fuel Phase Monitor behalten
+hat, bietet in seinem Detail „Flugnachbesprechung“: die in den Landedateien gefundene Landung und den verbrauchten Kraftstoff. Unter dem
+Kraftstoff „Phasen und Kraftstoff“: ein Feld je Flugphase (Rollen, Start, Steigflug, Reiseflug, Sinkflug, Anflug, Landung) mit ihrer
+Dauer, dann die Aufstellung nach Phase, Dauer und Kraftstoff, auf dem Telefon eingeklappt. „mindestens“ kennzeichnet eine Phase, für die
+ein Teil keinen bekannten Durchfluss hat; „Andere Phasen“ trägt den Kraftstoff außerhalb dieser sieben, damit die Tabelle die Summe
+ergibt. Zuletzt die Höhe entlang der Strecke, wenn der Bericht die Strecke behalten hat. Ein vor den Phasen behaltener Bericht hat
+diesen Teil nicht.
+
 <a id="flightlog-report"></a>**Den Bericht schreiben oder öffnen.** Bei einem Flug ohne Bericht öffnet „Bericht schreiben“ einen neuen Bericht,
 bereits mit diesem Flug ausgefüllt — Datum, Luftfahrzeug, Rufzeichen, Flugplätze — und mit einer vorgeschlagenen
 Einsatzart. Bei einem Flug mit Bericht öffnet „Bericht öffnen“ ihn erneut zum Bearbeiten.

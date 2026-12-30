@@ -730,6 +730,13 @@ son coût : les heures de bloc fois le coût horaire, plus le carburant consomm�
 (sans la maintenance, qui appartient à l’aéronef). « au moins » dit qu’une part manque, et pourquoi. Rien n’est dit d’un vol perso ou
 d’une autre compagnie, ni quand la compagnie n’a réglé ni coût horaire ni prix du carburant.
 
+<a id="flightlog-debrief"></a>**Le débriefing du vol.** Un vol dont le compte rendu a gardé les mesures du Fuel Phase Monitor offre
+« Débriefing du vol » dans son détail : l’atterrissage retrouvé dans les fichiers d’atterrissage, et le carburant brûlé. Sous le
+carburant, « Phases et carburant » : une case par phase du vol (roulage, décollage, montée, croisière, descente, approche, atterrissage)
+avec sa durée, puis le détail par phase, durée et carburant, replié sur un téléphone. « au moins » marque une phase dont une partie n’a
+pas de débit connu ; « Autres phases » porte le carburant hors de ces sept, pour que le tableau fasse le total. En dernier, l’altitude
+le long du trajet, quand le compte rendu a gardé le trajet. Un compte rendu gardé avant les phases n’a pas cette partie.
+
 <a id="flightlog-report"></a>**Écrire ou ouvrir le compte rendu.** Sur un vol qui n’en a pas, « Écrire le CR » ouvre un compte rendu neuf, déjà
 rempli avec ce vol — date, aéronef, indicatif, terrains — et une famille de mission proposée. Sur un vol qui en a un,
 « Ouvrir le CR » le rouvre pour le modifier.

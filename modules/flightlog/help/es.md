@@ -30,6 +30,14 @@ también su coste: las horas de calzos por el coste por hora, más el combustibl
 de la aeronave (sin el mantenimiento, que pertenece a la aeronave). «al menos» dice que falta una parte, y por qué. No se da nada para
 un vuelo personal o de otra aerolínea, ni cuando la aerolínea no ha ajustado ni coste por hora ni precio del combustible.
 
+<a id="flightlog-debrief"></a>**El análisis del vuelo.** Un vuelo cuyo informe guardó las mediciones del Fuel Phase Monitor ofrece
+«Análisis del vuelo» en su detalle: el aterrizaje encontrado en los archivos de aterrizaje y el combustible consumido. Bajo el
+combustible, «Fases y combustible»: una casilla por fase del vuelo (rodaje, despegue, ascenso, crucero, descenso, aproximación,
+aterrizaje) con su duración, y luego el detalle por fase, duración y combustible, plegado en un teléfono. «al menos» marca una fase
+de la que una parte no tiene flujo conocido; «Otras fases» lleva el combustible fuera de estas siete, para que la tabla dé el total.
+Por último, la altitud a lo largo de la trayectoria, cuando el informe guardó la trayectoria. Un informe guardado antes de las fases
+no tiene esta parte.
+
 <a id="flightlog-report"></a>**Escribir o abrir el informe.** En un vuelo que no lo tiene, «Escribir el informe» abre un informe nuevo, ya rellenado
 con este vuelo — fecha, aeronave, indicativo, aeródromos — y una familia de misión propuesta. En un vuelo que lo tiene,
 «Abrir el informe» lo vuelve a abrir para modificarlo.

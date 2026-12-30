@@ -78,6 +78,29 @@ export function keptTrackOf(v) {
 /** SOG-0894 L2 : le carburant mesuré qu'un CR a gardé (« Garder ce vol », measured, écrit par report) — une entrée non fiable : un
  *  objet, des nombres finis bornés, des heures lisibles ; null sinon. Rien d'autre du CR n'en sort. SOG-0994 : aussi le vol des
  *  journaux (flightId, un texte court) et son trajet (keptTrackOf ; null sans trajet ou sur une valeur fausse). */
+/** Les phases du Fuel Phase Monitor qu'un compte rendu garde et que le débriefing dit, dans l'ordre du vol (les clés que le module du
+ *  simulateur écrit ; stats/phases.js flights() les additionne, jamais redevinées ici). */
+export const PHASE_KEYS = Object.freeze(['TAXI', 'TAKEOFF', 'CLIMB', 'CRUISE', 'DESCENT', 'APPROACH', 'LANDING']);
+/** Les phases gardées (measured.phases), lecteur FERMÉ : les seules clés de PHASE_KEYS, une phase de zéro minute n'en est pas une ;
+ *  { minutes, fuelKg (null : aucun débit connu), unknownMin } bornés ; null sans aucune (un compte rendu gardé avant SOG-0869). */
+function phasesOf(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const n = (x, max) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= max ? x : null,
+    out = {};
+  for (const k of PHASE_KEYS) {
+    const p = Object.prototype.hasOwnProperty.call(v, k) ? v[k] : null;
+    if (!p || typeof p !== 'object' || Array.isArray(p)) continue;
+    const minutes = n(p.minutes, 1e4);
+    if (!minutes) continue;
+    out[k] = {
+      minutes,
+      fuelKg: n(p.fuelKg, 1e5),
+      unknownMin: n(p.unknownMin, 1e4) ?? 0
+    };
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 function measuredOf(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const n = (x, max) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= max ? x : null,
@@ -89,6 +112,7 @@ function measuredOf(v) {
     fuelKg,
     flightId: typeof v.flightId === 'string' && v.flightId.length <= 80 && !/[\u0000-\u001f\u007f]/.test(v.flightId) ? v.flightId : '',
     track: keptTrackOf(v.track),
+    phases: phasesOf(v.phases), // SOG-0869 : la section « Phases et carburant » du débriefing
     fuelUnknownMin: n(v.fuelUnknownMin, 1e4) ?? 0,
     startUtc: t(v.startUtc),
     endUtc: t(v.endUtc),

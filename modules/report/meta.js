@@ -32,6 +32,7 @@ export const meta = {
   files: ['meta.js', 'vocab.js', 'erase.js', 'model.js', 'fpl.js', 'text_import.js', '../stats/phases.js', '../stats/journals.js',
     '../stats/tracks.js', '../aircraft/registry_read.js',
     '../stats/fuel_text.js', '../flightlog/model.js', '../flightlog/debrief.js',
+    '../../frame/lib/fold.js', // le pli des phases du débriefing (SOG-0869)
     '../stats/landings.js', // SOG-0921 : le lien « Débriefing du vol »
     '../../frame/lib/csv.js',
     '../../frame/lib/held_doc.js', // le CR rouvert, document tenu ouvert

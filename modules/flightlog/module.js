@@ -12,8 +12,12 @@ import * as RP from './reports.js'; // SOG-0988 : les comptes rendus du dépôt,
 import * as FSV from '../aircraft/fleet_state_view.js'; // SOG-0988 : l'état des aéronefs, la vue commune à Flotte et à Mes vols
 import {
   createTracks,
+  drawTrackProfile,
   TRK_STYLE
-} from './tracks_view.js'; // SOG-0993 : les trajets des vols mesurés, sur la carte du bloc (Mes vols seul)
+} from './tracks_view.js';
+import {
+  keptTracks
+} from '../stats/tracks.js'; // SOG-0869 : le trajet gardé d'un CR, sous la forme des trajets, pour le profil du débriefing // SOG-0993 : les trajets des vols mesurés, sur la carte du bloc (Mes vols seul)
 import * as LF from '../../frame/lib/last_flight.js';
 import {
   keepScroll
@@ -380,6 +384,22 @@ const STYLE = `
 [data-module="flightlog"] .fl-dbopen .f-dl{margin:0 0 4px 1em}
 [data-module="flightlog"] .fl-dbhow{margin:6px 0 0;font-size:var(--sog-size-s)}
 [data-module="flightlog"] .fl-dbnone{margin:0}
+[data-module="flightlog"] .fl-dbphases{margin-top:10px;--ph-TAXI:#c3a6f5;--ph-TAKEOFF:#ffd078;--ph-CLIMB:#63dfc2;--ph-CRUISE:#81b8ff;--ph-DESCENT:#efad7c;--ph-APPROACH:#ed95c0;--ph-LANDING:#ff9292}
+[data-module="flightlog"] .fl-dbphases h3{margin:0 0 6px}
+[data-module="flightlog"] .fl-dbband{display:flex;gap:2px;margin:4px 0}
+[data-module="flightlog"] .fl-dbband>span{flex:1 1 44px;min-width:44px;min-height:44px;padding:2px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center;color:#111;font-size:13px;line-height:1.1;overflow:hidden}
+[data-module="flightlog"] .fl-dbband small{font-size:11px}
+[data-module="flightlog"] .fl-dbprof{margin:6px 0 0} /* sa taille : .trk-coupe (TRK_STYLE), celle des trajets */
+[data-module="flightlog"] .fl-dbprofbox{margin-top:10px}
+@media (min-width:980px){[data-module="flightlog"] .fl-dbph{width:auto;min-width:22em}} /* grand écran : le tableau ne s'étire pas (l'ergonome) */
+[data-module="flightlog"] .fl-dbph td:first-child i{display:inline-block;width:.8em;height:.8em;margin-right:.4em;vertical-align:-.05em}
+[data-module="flightlog"] [data-ph="TAXI"]:is(span),[data-module="flightlog"] .fl-dbph [data-ph="TAXI"] i{background:var(--ph-TAXI)}
+[data-module="flightlog"] [data-ph="TAKEOFF"]:is(span),[data-module="flightlog"] .fl-dbph [data-ph="TAKEOFF"] i{background:var(--ph-TAKEOFF)}
+[data-module="flightlog"] [data-ph="CLIMB"]:is(span),[data-module="flightlog"] .fl-dbph [data-ph="CLIMB"] i{background:var(--ph-CLIMB)}
+[data-module="flightlog"] [data-ph="CRUISE"]:is(span),[data-module="flightlog"] .fl-dbph [data-ph="CRUISE"] i{background:var(--ph-CRUISE)}
+[data-module="flightlog"] [data-ph="DESCENT"]:is(span),[data-module="flightlog"] .fl-dbph [data-ph="DESCENT"] i{background:var(--ph-DESCENT)}
+[data-module="flightlog"] [data-ph="APPROACH"]:is(span),[data-module="flightlog"] .fl-dbph [data-ph="APPROACH"] i{background:var(--ph-APPROACH)}
+[data-module="flightlog"] [data-ph="LANDING"]:is(span),[data-module="flightlog"] .fl-dbph [data-ph="LANDING"] i{background:var(--ph-LANDING)}
 [data-module="flightlog"] .fl-file input{position:absolute;opacity:0;width:1px;height:1px}
 @container (min-width: 850px){ /* SOG-0331 : 850 comme .f-cols du cadre, gardé quand la barre de gauche s'élargit à 1 100 px ; largeur du module (volet de la vue double compris), pas de la fenêtre */
   [data-module="flightlog"] .f-list .f-item{grid-template-columns:8.5em 9em 10em minmax(0,1fr) 5em minmax(0,1fr)}
@@ -425,9 +445,31 @@ function renderBody() {
       lang: S.ctx.lang?.() || 'fr',
       fuelText,
       open: S.dbOpen,
-      sheetKgH: S.sheetKgH.get(regKey(db)) || null
+      sheetKgH: S.sheetKgH.get(regKey(db)) || null,
+      wide: matchMedia('(min-width: 980px)').matches,
+      phasesOpen: !!S.dbPhOpen
     });
     sheetFlowOf(db);
+    // SOG-0869 : le profil d'altitude du trajet gardé, par le dessin des trajets de Mes vols (absent sans trajet : pas de canvas)
+    const cv = S.body.querySelector('[data-dbprof]'),
+      m = db.measured;
+    if (cv && m?.track) {
+      const tr = keptTracks([{
+        flightId: m.flightId,
+        registration: db.reg,
+        icao: db.type,
+        startUtc: m.startUtc,
+        endUtc: m.endUtc,
+        minutes: db.block,
+        track: m.track
+      }])[0];
+      const s = S;
+      // l'étiquette ne reste jamais seule : le dessin retire son canvas quand le profil est impossible, la boîte part avec lui
+      const box = cv.closest('[data-dbprofbox]'),
+        gone = () => cv.isConnected || box?.remove();
+      if (tr) drawTrackProfile(cv, tr, () => S === s && S.body?.contains(cv)).then(gone, () => box?.remove());
+      else box?.remove();
+    }
     // la carte d'accueil du cadre (« Première fois ? … », frame/help/help.js) appartient à la liste : elle reste « jusqu'à ce que
     // l'écran change », et le débriefing en est un autre (l'ergonome, 11/12) ; déjà notée vue par le cadre, elle ne revient pas. Le
     // cadre la pose juste après l'élément du module (frame/app.js moduleHelp, el.after) : seule celle-là est retirée
@@ -849,6 +891,7 @@ export async function mount(el, ctx) {
   // le bloc « Activité » garde son état replié ou déplié d'un dessin à l'autre (le pli retenu du cadre)
   wireFolds(S.body, (key, open) => {
     if (key === 'activity') S.actOpen = open;
+    if (key === 'dbphases') S.dbPhOpen = open; // SOG-0869 : le tableau des phases du débriefing
     if (key === 'more') S.moreOpen = open; // « Plus » ouvert le reste quand l'état des aéronefs arrive (SOG-0988)
     if (key === 'fleet') S.fsOpen = open;
     if (key === 'fs-map') S.fsMapOpen = open;

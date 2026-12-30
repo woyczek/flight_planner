@@ -30,6 +30,13 @@ cost: the block hours times the hourly cost, plus the fuel used times its price,
 maintenance, which belongs to the aircraft). "at least" says that a part is missing, and why. Nothing is given for a personal flight
 or one of another airline, nor when the airline has set neither an hourly cost nor a fuel price.
 
+<a id="flightlog-debrief"></a>**The flight debriefing.** A flight whose report kept the Fuel Phase Monitor measures offers
+“Flight debriefing” in its detail: the landing found in the landing files, and the fuel burnt. Under the fuel, “Phases and fuel”: one
+box per phase of the flight (taxi, take-off, climb, cruise, descent, approach, landing) with its time, then the detail by phase, time
+and fuel, folded on a phone. “at least” marks a phase part of which has no known flow; “Other phases” carries the fuel outside these
+seven, so that the table makes the total. Last, the altitude along the track, when the report kept the track. A report kept before
+the phases has no such part.
+
 <a id="flightlog-report"></a>**Writing or opening the report.** On a flight without one, “Write the report” opens a new report, already filled in
 with this flight — date, aircraft, callsign, airfields — and a suggested mission family. On a flight that has one,
 “Open the report” opens it again for editing.

@@ -16,9 +16,17 @@
 //     valeur absolue), les cinq classes de taux de la V2 (Landing Rate for Lua, sourceLandingRating).
 //   verdictOf(ex) → { rating, flare, aggressive, complete } | null : le verdict du toucher jugé (le complet d'un exercice, le
 //     toucher seul sinon) ; null sans toucher, toucher suspect ou taux inconnu.
-//   debriefHtml(f, d, { tt, esc, lang, fuelText, open }) → le HTML de l'écran (open : l'index du toucher déplié, -1 aucun).
+//   debriefHtml(f, d, { tt, esc, lang, fuelText, open, wide, phasesOpen }) → le HTML de l'écran (open : l'index du toucher déplié, -1 aucun ;
+//     wide : grand écran, le tableau des phases n'y est pas plié ; phasesOpen : son pli ouvert au téléphone). Le canvas [data-dbprof] du
+//     profil est dessiné par l'hôte (le dessin des trajets de Mes vols).
 
 import * as LD from '../stats/landings.js';
+import {
+  PHASE_KEYS
+} from './model.js';
+import {
+  fold
+} from '../../frame/lib/fold.js';
 
 /** Les mots du débriefing [fr, en, de, es]. */
 export const DX = {
@@ -66,6 +74,38 @@ export const DX = {
   fuel: ['Carburant', 'Fuel', 'Kraftstoff', 'Combustible'],
   burnt: ['Brûlé', 'Burnt', 'Verbraucht', 'Consumido'],
   cruise: ['Croisière', 'Cruise', 'Reiseflug', 'Crucero'],
+  // SOG-0869 : la section « Phases et carburant » (la maquette de l'ergonome, modules/stats/maquette/mesuresb_vol_*)
+  phases: ['Phases et carburant', 'Phases and fuel', 'Phasen und Kraftstoff', 'Fases y combustible'],
+  phTable: ['Détail par phase', 'By phase', 'Nach Phase', 'Por fase'],
+  phOther: ['Autres phases', 'Other phases', 'Andere Phasen', 'Otras fases'],
+  phProfile: ['Altitude le long du trajet', 'Altitude along the track', 'Höhe entlang der Strecke',
+    'Altitud a lo largo de la trayectoria'
+  ],
+  phase: ['Phase', 'Phase', 'Phase', 'Fase'],
+  phTime: ['Durée', 'Time', 'Dauer', 'Duración'],
+  phFuel: ['Carburant', 'Fuel', 'Kraftstoff', 'Combustible'],
+  phMin: ['{m} min', '{m} min', '{m} min', '{m} min'],
+  phSource: ['Phases\u202f: celles du fichier de mesures.', 'Phases: those of the measurement file.', 'Phasen: die der Messdatei.',
+    'Fases: las del archivo de mediciones.'
+  ],
+  phNames: {
+    TAXI: ['Roulage', 'Taxi', 'Rollen', 'Rodaje'],
+    TAKEOFF: ['Décollage', 'Take-off', 'Start', 'Despegue'],
+    CLIMB: ['Montée', 'Climb', 'Steigflug', 'Ascenso'],
+    CRUISE: ['Croisière', 'Cruise', 'Reiseflug', 'Crucero'],
+    DESCENT: ['Descente', 'Descent', 'Sinkflug', 'Descenso'],
+    APPROACH: ['Approche', 'Approach', 'Anflug', 'Aproximación'],
+    LANDING: ['Atterrissage', 'Landing', 'Landung', 'Aterrizaje']
+  },
+  phShort: {
+    TAXI: ['Roul.', 'Taxi', 'Roll.', 'Rod.'],
+    TAKEOFF: ['Déc.', 'T/O', 'Start', 'Desp.'],
+    CLIMB: ['Mont.', 'Clb', 'Steig.', 'Asc.'],
+    CRUISE: ['Croi.', 'Crz', 'Reise', 'Cruc.'],
+    DESCENT: ['Desc.', 'Desc', 'Sink.', 'Desc.'],
+    APPROACH: ['Appr.', 'App', 'Anfl.', 'Aprox.'],
+    LANDING: ['Att.', 'Ldg', 'Land.', 'Ater.']
+  },
   // le débit de croisière de la fiche de l'appareil, à côté du mesuré (maquette v6)
   // espaces insécables (U+00A0) : la parenthèse ne se coupe pas en fin de ligne
   sheetFlow: ['(fiche : {v} kg/h)', '(sheet: {v} kg/h)', '(Datenblatt: {v} kg/h)', '(ficha: {v} kg/h)'],
@@ -234,6 +274,47 @@ function curveSvg(rates, label, esc) {
     `<text x="${w / 2}" y="${h - 1}" text-anchor="middle">ft/min</text></svg>`;
 }
 
+/** La section « Phases et carburant » (SOG-0869, l'ergonome, 30 déc. 2026) sous la ligne de carburant : la bande des phases (leurs
+ *  durées) et sa phrase, le tableau, puis EN DERNIER le profil d'altitude du trajet gardé sous son étiquette (son canvas, dessiné par
+ *  l'hôte : celui des trajets de Mes vols ; absent sans trajet, et retiré avec son étiquette s'il ne peut se dessiner),
+ *  puis le tableau Phase · Durée · Carburant, plié au téléphone au-delà de quatre lignes ; « au moins » sur une phase qui a des minutes
+ *  sans débit (la cause est dite une fois, par la ligne « Brûlé ») ; « Autres phases » quand le total en garde hors des sept. '' sans
+ *  phases gardées (un compte rendu gardé avant ce lot). */
+function phasesHtml(m, {
+  tt,
+  esc,
+  lang,
+  fuelText,
+  wide,
+  open,
+  track
+}) {
+  const ph = m?.phases;
+  if (!ph) return '';
+  const rows = PHASE_KEYS.filter(k => ph[k]),
+    mins = v => tt(DX.phMin, {
+      m: num(v, 0, lang)
+    }),
+    kg = p => p.fuelKg === null ? '—' : fuelText(p.fuelKg, p.unknownMin || 0, lang).kg,
+    // le tableau fait le total : le carburant des phases hors des sept (ou que le lecteur n'a pas prises) en « Autres phases », jamais
+    // une perte muette ; arrondi au dixième comme fuel_text, rien sous 0,05 kg
+    known = rows.reduce((a, k) => a + (ph[k].fuelKg || 0), 0),
+    other = Math.round((+m.fuelKg - known) * 10) / 10,
+    band = `<div class="fl-dbband" data-dbband>${rows.map(k => `<span data-ph="${k}"><b>${esc(tt(DX.phShort[k]))}</b><small>${esc(mins(ph[k].minutes))}` +
+      `</small></span>`).join('')}</div>`,
+    line = (k, name, time, fuel) => `<tr data-ph="${k}"><td>${k ? '<i aria-hidden="true"></i>' : ''}${esc(name)}</td><td>${esc(time)}</td><td>${esc(fuel)}</td></tr>`,
+    table = `<table class="f-table fl-dbtable fl-dbph" data-dbphtable><thead><tr><th>${esc(tt(DX.phase))}</th><th>${esc(tt(DX.phTime))}</th>` +
+    `<th>${esc(tt(DX.phFuel))}</th></tr></thead><tbody>${rows.map(k => line(k, tt(DX.phNames[k]), mins(ph[k].minutes), kg(ph[k]))).join('')}` +
+    `${other > 0.05 ? line('', tt(DX.phOther), '', fuelText(other, 0, lang).kg) : ''}</tbody></table>`;
+  // l'ordre de l'ergonome : la bande, sa phrase, le tableau, et le profil EN DERNIER sous son étiquette (la bande n'est pas son axe)
+  return `<div class="fl-dbphases" data-dbphases><h3>${esc(tt(DX.phases))}</h3>${band}<p class="f-muted fl-dbhow">${esc(tt(DX.phSource))}</p>` +
+    `${rows.length > 4 && !wide ? fold({ key: 'dbphases', open, title: tt(DX.phTable), body: table }) : table}` +
+    `${track ? `<div class="fl-dbprofbox" data-dbprofbox><p class="f-muted fl-dbhow">${esc(tt(DX.phProfile))}</p>` +
+      '<canvas class="trk-coupe fl-dbprof" data-dbprof aria-hidden="true"></canvas></div>' : ''}</div>`;
+}
+/** La première lettre en capitale (une phrase de fuel_text.js posée seule). */
+const cap = t => t ? t[0].toUpperCase() + t.slice(1) : t;
+
 /** Le HTML du débriefing (voir l'en-tête). */
 export function debriefHtml(f, d, {
   tt,
@@ -241,7 +322,9 @@ export function debriefHtml(f, d, {
   lang,
   fuelText,
   open = -1,
-  sheetKgH = null
+  sheetKgH = null,
+  wide = false,
+  phasesOpen = false
 }) {
   const ex = d.ex,
     est = (x, k) => x.estimated?.includes(k) ? ' ◇' : '',
@@ -303,7 +386,8 @@ export function debriefHtml(f, d, {
   const how = ex && m ? DX.how : ex ? DX.howTouch : m ? DX.howFuel : null;
   const fuel = m ? `<section class="f-card" data-dbfuel><h2>${esc(tt(DX.fuel))}</h2><dl class="f-dl">
     <dt>${esc(tt(DX.burnt))}</dt><dd data-dbkg>${esc(fk.gap ? `${fk.kg} — ${fk.gap}` : fk.kg)}</dd>
-    ${cruise ? `<dt>${esc(tt(DX.cruise))}</dt><dd>${esc(cruise)}</dd>` : ''}</dl></section>` :
+    ${cruise ? `<dt>${esc(tt(DX.cruise))}</dt><dd>${esc(cruise)}</dd>` : ''}</dl>${phasesHtml(m, { tt, esc, lang, fuelText, wide, open: phasesOpen,
+      track: !!m.track })}</section>` :
     `<section class="f-card" data-dbfuel><h2>${esc(tt(DX.fuel))}</h2><p class="fl-dbnone">${esc(tt(DX.noFuel))}</p></section>`;
   const cr = f.source === 'cr' && f.path ? `<p><button type="button" class="fl-dblink" data-do="open">${esc(f.crId ? tt(DX.report, { id: f.crId, d: dateTxt(f.date, lang) }) : tt(DX.reportNoId, { d: dateTxt(f.date, lang) }))}</button></p>` : '';
   return `<div class="fl-db" data-debrief>

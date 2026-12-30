@@ -2557,3 +2557,98 @@ def k3468(c):
     c.eq([r[0] for r in st['rows'] if not r[0].startswith('a:')], ['m:2031-04'], '1 year: the months with a flight only', what='months')
     c.check_errors()
 
+
+
+
+# ---------------------------------------------------------------- SOG-0869: « Phases et carburant » in the debriefing (invented flight LFXC → LFXD)
+def _ph_track():
+    """A kept track (measured.track, stats/tracks.js keepTrack's shape): LFXC → LFXD, a climb to 9 500 ft, a cruise, a descent."""
+    pts, n = [], 40
+    for i in range(n):
+        x = i / (n - 1)
+        alt = 400 + int(9100 * min(1, x / 0.2, (1 - x) / 0.25))
+        pts.append([round(46.40 + 0.95 * x, 4), round(-0.70 + 1.10 * x, 4), alt])
+    return [pts]
+
+
+_PH_MEASURED = {'source': 'fpm', 'flightId': 'ph1', 'registration': 'F-XQPH', 'startUtc': '2031-06-10T08:00:00Z', 'endUtc': '2031-06-10T09:47:00Z',
+                'fuelKg': 298.0, 'fuelUnknownMin': 3, 'minutes': 107, 'cruise': {'rpm': 1700, 'altFt': 9500, 'flowKgH': 178.0},
+                'phases': {'TAXI': {'minutes': 6, 'fuelKg': 7.0, 'unknownMin': 0}, 'TAKEOFF': {'minutes': 1, 'fuelKg': 3.0, 'unknownMin': 0},
+                           'CLIMB': {'minutes': 14, 'fuelKg': 48.0, 'unknownMin': 0}, 'CRUISE': {'minutes': 58, 'fuelKg': 172.0, 'unknownMin': 3},
+                           'DESCENT': {'minutes': 17, 'fuelKg': 38.0, 'unknownMin': 0}, 'APPROACH': {'minutes': 9, 'fuelKg': 24.0, 'unknownMin': 0},
+                           'LANDING': {'minutes': 2, 'fuelKg': 4.0, 'unknownMin': 0}, 'PARKED': {'minutes': 4, 'fuelKg': 2.0},
+                           'GROUND': {'minutes': 0, 'fuelKg': 0.0}},
+                'track': _ph_track()}
+
+
+def _ph_report(mid, measured):
+    return {'schema': 1, 'metadata': {'date': '2031-06-10', 'missionId': mid}, 'family': 'TRAINING',
+            'aircraft': [{'callsign': mid, 'type': 'PC12', 'registration': 'F-XQPH'}], 'timeline': {'tz': 'Z', 'offBlock': '08:00', 'onBlock': '09:47'},
+            'navigation': {'dep': 'LFXC', 'arr': 'LFXD'}, 'measured': measured}
+
+
+_PH_READ = r"""() => { const s = document.querySelector('[data-module=flightlog] [data-dbphases]'), t = e => (e?.textContent || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim();
+  if (!s) return null;
+  const fold = s.querySelector('details[data-fold=dbphases]');
+  return { title: t(s.querySelector('h3')), band: [...s.querySelectorAll('[data-dbband] > span')].map(t),
+    rows: [...s.querySelectorAll('[data-dbphtable] tbody tr')].map(r => [...r.cells].map(t)), gap: t(s.querySelector('[data-dbphgap]')),
+    folded: fold ? !fold.open : null, prof: !!s.querySelector('[data-dbprof]'),
+    order: [...s.children].map(e => e.matches('h3') ? 'title' : e.matches('[data-dbband]') ? 'band' : e.matches('details,table') ? 'table'
+      : e.matches('[data-dbprofbox]') ? 'profile:' + t(e.querySelector('p')) : e.matches('p') ? 'say:' + t(e) : e.tagName),
+    tableW: Math.round(s.querySelector('[data-dbphtable]').getBoundingClientRect().width), boxW: Math.round(s.getBoundingClientRect().width),
+    under: !!s.closest('[data-dbfuel]') && s.previousElementSibling?.matches('dl') } }"""
+
+
+def _ph_open(c, cs):
+    view = c.js(f"() => document.querySelector('{_FL} select[data-k=days]').value")
+    if view != '0':
+        c.js(f"() => {{ const s = document.querySelector('{_FL} select[data-k=days]'); s.value = '0'; s.dispatchEvent(new Event('change', {{bubbles: true}})) }}")
+    _db_open_row(c, cs)
+    c.tap(f'{_FL} .fl-detail [data-do=debrief]')
+    c.until(f"!!document.querySelector('{_FL} [data-debrief]')", timeout=8000, what='the debriefing')
+
+
+@case('K3550', 'Mes vols, SOG-0869 (the ergonomist, 30 Dec 2026; mock-up on the real screen): in the Debriefing of a flight, under its fuel line, a '
+      'section « Phases et carburant » from the report\'s kept measures alone — the band of the phases (their times), the altitude profile of the kept '
+      'track (the drawing of the tracks of Mes vols), the table Phase · Durée · Carburant folded on a phone beyond four lines, « au moins » on a phase with '
+      'minutes without a flow and the cause said by « Brûlé » alone; « Autres phases » when the total keeps fuel outside the seven; the profile LAST under its label; a phase of zero minute is no line; a report kept before '
+      'this lot (no phases): no section', 'K', tags=('flightlog',), designs=('standard',), screens=True, night=False,
+      rule='invented report LFXC → LFXD, PC12 F-XQPH; nothing of the workstation')
+def k3550(c):
+    if c.lang != 'fr':
+        return
+    old = {k: v for k, v in _PH_MEASURED.items() if k not in ('phases', 'track')}
+    docs = [['cr/reports/2031/2031-06-10_XQPH1.json', _ph_report('XQPH1', _PH_MEASURED), 'document'],
+            ['cr/reports/2031/2031-06-09_XQPH0.json', dict(_ph_report('XQPH0', old), metadata={'date': '2031-06-09', 'missionId': 'XQPH0'}), 'document']]
+    c.open('flightlog', docs=docs)
+    _ph_open(c, 'XQPH1')
+    c.until(f"!!document.querySelector('{_FL} [data-dbphases]')", what='the section « Phases et carburant »')
+    c.wait(1200)
+    r = c.js(_PH_READ)
+    rows = [['Roulage', '6 min', '7 kg'], ['Décollage', '1 min', '3 kg'], ['Montée', '14 min', '48 kg'], ['Croisière', '58 min', 'au moins 172 kg'],
+            ['Descente', '17 min', '38 kg'], ['Approche', '9 min', '24 kg'], ['Atterrissage', '2 min', '4 kg'], ['Autres phases', '', '2 kg']]
+    c.eq([r['title'], r['band'], r['rows'], r['gap'], r['under'], r['order']],
+         ['Phases et carburant', ['Roul.6 min', 'Déc.1 min', 'Mont.14 min', 'Croi.58 min', 'Desc.17 min', 'Appr.9 min', 'Att.2 min'], rows, '', True,
+          ['title', 'band', 'say:Phases : celles du fichier de mesures.', 'table', 'profile:Altitude le long du trajet']],
+         'the seven phases in the order of the flight (GROUND at 0 min: no line, no box); the 2 kg of PARKED in « Autres phases », the table makes the '
+         'total (298 kg); « au moins » on the cruise alone, the cause said by « Brûlé » only; the profile LAST under its label (the ergonomist)', what='section')
+    burnt = c.js(f"() => document.querySelector('{_FL} [data-dbkg]')?.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()")
+    c.ok('3 min sans débit connu' in (burnt or ''), burnt, 'the cause in the line « Brûlé »')
+    c.ok(r['prof'], r, 'the profile drawn (the canvas kept)')
+    if c.width >= 980:
+        c.ok(r['tableW'] < r['boxW'] * 0.75, r, 'wide screen: the table does not stretch over the whole card')
+    c.eq(r['folded'], True if c.width < 980 else None, 'seven lines: folded on a phone, no fold on a wide screen (the table shown)', what='fold')
+    if c.width in (390, 1280):
+        c.page.locator(f'{_FL} [data-dbfuel]').scroll_into_view_if_needed()
+        c.shot(f'K3550_phases_{c.width}.png')
+        if c.width == 390:
+            c.tap(f'{_FL} details[data-fold=dbphases] > summary')
+            c.wait(300)
+            c.page.locator(f'{_FL} [data-dbprofbox]').scroll_into_view_if_needed()
+            c.shot('K3550_phases_tableau_390.png')
+    c.check_errors()
+    # a report kept before this lot: its fuel says what it said, no section
+    c.tap(f'{_FL} [data-do=dbback]')
+    _ph_open(c, 'XQPH0')
+    c.eq(c.count(f'{_FL} [data-dbphases]'), 0, 'no phases kept: no section, nothing empty', what='old report')
+    c.check_errors()

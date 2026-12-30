@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 - Missions, workshop: the question before a mission (or one of my models) is replaced says which mission is lost, its button says « Replace » and it starts on « Cancel » (cases N412, N142).
+- My flights: the flight debriefing shows « Phases and fuel » (time and fuel by phase, the altitude along the kept track).
 - Missions: the registry, my notes and my record of a mission are never written again over a file that could not be read; the reason is said. A new mission asks before it replaces a file of the same name (cases N408 to N413).
 - My flights: the details of a flight made on an aircraft of the airline's fleet give its cost (hours and fuel, « at least » with what is missing) (SOG-0990).
 - Fleet: the sheet of an aircraft gives its costs over a period — its flights (hours × hourly cost, fuel used × price, « at least » when a part is missing, what is missing said) plus its maintenance of the period (SOG-0990).

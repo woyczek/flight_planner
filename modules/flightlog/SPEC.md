@@ -115,7 +115,15 @@ for this pilot (V2 `defa_log.js` record fields). The website module writes it wh
   density this screen does not have: nothing said).
 - **The welcome card** of the frame (« Première fois ? … ») belongs to the list: the debriefing removes the one placed right after the
   module (`moduleHelp`, `el.after`), already marked seen.
-- **Not yet**: the link « Phases et carburant du vol » (until the SOG-0869 view is on v3). From mission tracking it is DONE (SOG-0921,
+- **Phases et carburant** (SOG-0869, the ergonomist, 30 Dec 2026, case K3550): a section of the debriefing, under its fuel line, from the
+  report's kept measures alone (`measured.phases`, read by the closed reader `phasesOf` of model.js: the seven keys `PHASE_KEYS` only,
+  bounded numbers, a phase of 0 min is none): the band of the phases (short word and time; not buttons), its sentence « Phases : celles du
+  fichier de mesures. », the table Phase · Durée · Carburant (folded under « Détail par phase » below 980 px beyond four lines; not
+  stretched on a wide screen), « au moins » on a phase with minutes without a flow (the cause said once, by « Brûlé »), « Autres phases »
+  when the total keeps fuel outside the seven (the table makes the total), then LAST « Altitude le long du trajet », the profile of the
+  kept track drawn by `drawTrackProfile` of tracks_view.js (the tracks' drawing; label and canvas gone together when it cannot draw). No
+  phases kept (a report kept before this lot): no section. Not drawn here: the flow over time, the « Fiche » column.
+- **Mission tracking**: DONE (SOG-0921,
   Création, a909b30519, case N406; modules/missions/follow.js, its owner's): the line of a report that keeps a measured flight leads to
   its « Débriefing du vol », the same words and address, for the flights Mes vols shows me. The line at the end of a saved report is DONE (29 Dec 2026, case
   K3335): « Débriefing du vol » under the kept aggregate of a saved report, the address `#flightlog?debrief=<key>`, its key made by `fromReport` and `keyOf` of
