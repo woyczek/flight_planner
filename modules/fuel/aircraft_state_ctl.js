@@ -12,7 +12,7 @@
 // TOUS les comptes rendus du dépôt, à la révision de son arbre (cr/reports/ et le registre V2 cr/missions.yaml, ce que lit crFlights) ? Non (un
 // compte rendu jamais descendu, une copie plus ancienne, aucun arbre lu) : rien, ni lecture, ni ligne, ni « à ajouter », ni phrase. Oui : `stateOf`
 // reçoit une couche de données réduite (heldCtx) dont la liste est `heldPaths` et la lecture `read(…, { cached: true })` — jamais un accès au
-// dépôt (V3 Frame : c6e149a1d1, a52b19633c). Choisir un aéronef ne fait donc descendre aucun compte rendu, et Carburant ne DÉCLARE ni cr/ ni
+// dépôt (V3 Frame : frame/INTEGRATION.md, sous `data.cached`). Choisir un aéronef ne fait donc descendre aucun compte rendu, et Carburant ne DÉCLARE ni cr/ ni
 // airline/ dans ses lectures (meta.js) : un préfixe déclaré est descendu en entier par la passe de synchronisation. Ce que le poste tient vient
 // des écrans qui les déclarent (Mes vols, Compte rendu, Flotte). Une couche de données sans ces trois appels : aucune lecture, pas de ligne.
 // Limite dite : la FLOTTE (son fichier, les réglages de la compagnie) est lue telle que le poste la tient, sans cette question.
