@@ -1117,7 +1117,7 @@
   /** Écriture CONDITIONNELLE (opts.expect de put) : dans UNE transaction sur la file et le cache, relit la copie gardée (la file d'abord, sinon le cache),
    *  compare son updated_at à `expect` ('' pour un fichier absent) et n'écrit que s'ils sont égaux. Rend { stale } : vrai, rien n'a été écrit. Un autre onglet
    *  écrit par les mêmes transactions : la comparaison vaut aussi contre lui. */
-  async function putFresh(store, rec, expect) {
+  async function putFresh(store, rec, expect, same) {
     const path = rec.path,
       tx = await begin(['pending', 'docs'], 'readwrite');
     if (store === 'pending') pendKeys.add(path);
@@ -1125,6 +1125,7 @@
     try {
       return await new Promise((res, rej) => {
         let stale = false,
+          unchanged = false,
           last =
           null; // la dernière erreur d'une requête : l'abandon de la transaction la garde (comme idbRun : tx.error || q.error)
         // une exception levée tout de suite par une requête (disque plein : put lève QuotaExceededError) sortirait du gestionnaire en erreur de page : elle est prise, la
@@ -1147,8 +1148,10 @@
               try {
                 const p = rp.result,
                   kept = p ? p.text === null ? null : p : rd.result;
-                stale = stampOf(kept?.text == null ? null : valueOf(path, kept.text)) !== expect;
-                if (!stale) {
+                // la même chose que ce qui est gardé : rien n'est écrit (la garde de put, faite ICI sur la fiche déjà lue : une lecture de moins par écriture conditionnelle)
+                if (same?.(kept)) unchanged = true;
+                else stale = stampOf(kept?.text == null ? null : valueOf(path, kept.text)) !== expect;
+                if (!unchanged && !stale) {
                   const w = (store === 'pending' ? P : D).put(rec);
                   w.onerror = () => last = w.error;
                 }
@@ -1161,7 +1164,8 @@
           }
         };
         tx.oncomplete = () => res({
-          stale
+          stale,
+          unchanged
         });
         tx.onabort = () => rej(tx.error || last);
       });
@@ -1189,7 +1193,9 @@
         stale: false
       };
     // un document dont le contenu est celui déjà gardé n'est pas écrit : ni file, ni événement, ni synchronisation (SOG-0209) ; opts.force l'écrit quand même
-    if (!opts.force && await sameAsKept(path, text, value, opts)) return done;
+    // sans `expect`, la lecture de la fiche gardée se fait ici ; avec `expect`, la transaction conditionnelle la lit déjà (putFresh : même comparaison, une lecture de moins)
+    const same = opts.force ? null : kept => sameKept(path, kept, text, value);
+    if (same && expect === null && await sameAsKept(path, text, value, opts)) return done;
     if (opts.policy === 'cache' || isCache(path)) {
       const doc = {
         path,
@@ -1200,9 +1206,13 @@
         policy: 'cache'
       };
       if (expect === null) await idb('docs', 'put', doc);
-      else if ((await putFresh('docs', doc, expect)).stale) return {
-        stale: true
-      };
+      else {
+        const w = await putFresh('docs', doc, expect, same);
+        if (w.unchanged) return done;
+        if (w.stale) return {
+          stale: true
+        };
+      }
       changed([path]);
       return done;
     }
@@ -1217,9 +1227,13 @@
       } : {})
     };
     if (expect === null) await idb('pending', 'put', entry);
-    else if ((await putFresh('pending', entry, expect)).stale) return {
-      stale: true
-    };
+    else {
+      const w = await putFresh('pending', entry, expect, same);
+      if (w.unchanged) return done;
+      if (w.stale) return {
+        stale: true
+      };
+    }
     // écritures en série du même chemin (deux modules qui se répondent) : la dernière est gardée, l'événement et la synchronisation viennent une fois par fenêtre
     if (!opts.quiet && holdSerial(path, value, opts.module || '')) return done;
     changed([path]);
@@ -1271,8 +1285,12 @@
   };
   /** Le texte écrit dit la même chose que ce qui est gardé pour ce chemin (la file d'abord, puis le document) ? */
   async function sameAsKept(path, text, value, opts) {
-    const cache = opts.policy === 'cache' || isCache(path),
-      kept = cache ? await idb('docs', 'get', path) : (await idb('pending', 'get', path)) || await idb('docs', 'get', path);
+    const cache = opts.policy === 'cache' || isCache(path);
+    return sameKept(path, cache ? await idb('docs', 'get', path) : (await idb('pending', 'get', path)) || await idb('docs', 'get',
+      path), text, value);
+  }
+  /** La fiche gardée `kept` dit la même chose que le texte écrit (la comparaison de sameAsKept, sans lire) ? */
+  function sameKept(path, kept, text, value) {
     if (!kept || kept.text == null) return false;
     if (kept.text === text) return true;
     if (!/\.json$/i.test(path)) return false;

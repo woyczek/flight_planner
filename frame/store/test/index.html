@@ -2249,6 +2249,23 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
           [okA, koB]);
         check('the refused write left the record of the first writer (the mission does not come back)', now.mission === null && now.by ===
           'maps', now);
+        // le même contenu que ce qui est gardé : rien n'est écrit, avec ou sans la bonne date attendue (la garde de put, faite dans la transaction conditionnelle)
+        const atOf = async () => JSON.parse((await FD.dump()).text).pending.find(e => e.path === p)?.at;
+        const at0 = await atOf();
+        const sameOk = await v.put(p, {
+          ...now
+        }, {
+          expect: stamp(now)
+        });
+        const sameOld = await v.put(p, {
+          ...now
+        }, {
+          expect: stamp(a)
+        });
+        check(
+          'the same data as the kept copy: { stale: false } with the right expectation AND with an old one, nothing is written (the pending write keeps its time)',
+          sameOk
+          ?.stale === false && sameOld?.stale === false && await atOf() === at0, [sameOk, sameOld, at0, await atOf()]);
         // un fichier absent : expect '' écrit, puis refuse celui qui croyait encore le fichier absent
         const q = 'pilot/TST/other.json',
           w1 = await v.put(q, {
