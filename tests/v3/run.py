@@ -789,6 +789,9 @@ def main():
     if n['noresp']:
         print('NO ANSWER of a worker (neither FAIL nor PASS): replay each ALONE before any verdict; green alone it does not hold the train, red or without answer again it does: '
               'python tests/v3/run.py --grep ' + ','.join(r['id'] for r in results if r['status'] == 'NORESP') + ' --jobs 1')
+    notplayed = sorted({r['id'] for r in results if r['status'] == 'SKIP' and r['id'] in lib.DATA_READERS})
+    if notplayed:      # NOT in the known skips: these cases read the real base of the workstation, so what they prove is NOT verified in this pass (30 Dec 2026, the relay)
+        print(f"NOT PLAYED, they read the real base of the workstation (data guard refuse, lib.DATA_READERS): {len(notplayed)} case(s): {', '.join(notplayed)}")
     seen = sorted(r['id'] for r in results if r.get('data_touched'))
     imp = sorted({tuple(t) for r in results for t in r.get('data_import', [])})
     if seen or imp:      # the guard sees THIS process only (not the subprocesses, not stat/exists): « at least », never « the cases that read data/ »; the paths are in report.json, meta.data_guard
