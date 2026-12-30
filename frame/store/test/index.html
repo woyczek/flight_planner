@@ -1431,6 +1431,68 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
           on: false
         });
       },
+    async 'backup taken up, dry run (merge): the counts of a rehearsal are the counts of the real take, and the rehearsal writes and queues nothing'
+      () {
+        const A = 'disponibilites/TST/2026-W44.json',
+          B = 'disponibilites/TST/2026-W45.json',
+          C = 'disponibilites/TST/2026-W46.json',
+          D = 'disponibilites/TST/2026-W47.json';
+        const old = rec('TST', '2026-10-02T00:00:00Z', {
+            note: 'old'
+          }),
+          newer = rec('TST', '2026-10-05T00:00:00Z', {
+            note: 'newer'
+          });
+        // la sauvegarde : A (copie + écriture en attente plus récente), B (copie seule), C (une suppression en attente), D (déjà ici, identique)
+        const src = await fresh({
+          [A]: JSON.stringify(old),
+          [B]: JSON.stringify(old),
+          [D]: JSON.stringify(old)
+        });
+        await src.sync();
+        await T('offline', {
+          on: true
+        });
+        await src.put(A, newer);
+        await src.remove(C).catch(() => {});
+        const x = await FD.dump();
+        await T('offline', {
+          on: false
+        });
+        // un appareil qui a D, et une copie PLUS récente de B (la sauvegarde ne doit pas la remplacer)
+        const e = await fresh({
+          [D]: JSON.stringify(old),
+          [B]: JSON.stringify(rec('TST', '2026-10-09T00:00:00Z', {
+            note: 'mine'
+          }))
+        });
+        await e.sync();
+        const before = JSON.stringify(await FD.dump().then(d => JSON.parse(d.text)));
+        const dry = await FD.load(x.text, {
+          dry: true
+        });
+        check('dry run: nothing written, nothing queued, no event', JSON.stringify(await FD.dump().then(d => JSON.parse(d.text))) ===
+          before && (await e.status()).pending === 0, [dry, await e
+            .status()
+          ]);
+        check('dry run says so', dry.dry === true, dry);
+        const real = await FD.load(x.text);
+        const {
+          dry: _,
+          ...counts
+        } = dry;
+        check('the rehearsal and the real take give the same counts', JSON.stringify(counts) === JSON.stringify(real), [dry, real]);
+        let refused = false;
+        try {
+          await FD.load(x.text, {
+            mode: 'replace',
+            dry: true
+          });
+        } catch {
+          refused = true;
+        }
+        check('a dry run of the replace mode is refused (it is the merge that can be rehearsed)', refused, null);
+      },
     async 'a reference pushed later is signalled at the pull, listed and counted by the diagnostic'() {
       const ref = 'sia/base/fr/2026-10-01.json',
         d = await fresh({
