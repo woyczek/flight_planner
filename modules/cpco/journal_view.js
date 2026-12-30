@@ -24,7 +24,8 @@ import {
 } from './week_view.js'; // les mots déjà écrits pour la « Semaine » : le jour en toutes lettres, décollage, astreinte, la fiche
 import {
   ASSIGNMENTS,
-  loadIndex
+  loadIndex,
+  TX as RTX
 } from './register.js'; // l'index des affectations : lu, absent ou illisible
 import {
   fmtZ
@@ -53,13 +54,6 @@ export const TX = {
   assignedBy: ['(affecté par {a})', '(assigned by {a})', '(zugewiesen von {a})', '(asignado por {a})'],
   forPilot: ['pour {p}', 'for {p}', 'für {p}', 'para {p}'], // le mot de la V2 (logText, « pour {x} »)
   noDate: ['Sans date', 'No date', 'Ohne Datum', 'Sin fecha'],
-  // l'index ne se lit pas : une notification, puis la même chose, qui reste à l'écran la notification fermée (l'ergonome, 30/12)
-  badIndex: ['Le fichier des affectations est illisible.', 'The assignments file is unreadable.', 'Die Zuweisungsdatei ist unlesbar.',
-    'El archivo de asignaciones es ilegible.'
-  ],
-  noList: ['Affectations illisibles : la liste ne peut pas être établie.', 'Assignments unreadable: the list cannot be built.',
-    'Zuweisungen unlesbar: Die Liste kann nicht erstellt werden.', 'Asignaciones ilegibles: no se puede establecer la lista.'
-  ],
   empty: ['Aucune affectation enregistrée.', 'No assignment recorded.', 'Keine Zuweisung erfasst.', 'Ninguna asignación registrada.'],
   // la coupe, dite en une ligne d'état : missions/affectations.json garde l'état courant de chaque ligne, pas son historique
   cut: ['Seule la dernière action de chaque affectation paraît.', 'Only the latest action of each assignment is shown.',
@@ -134,7 +128,7 @@ export function createJournalView(el, ctx, {
       index = await loadIndex(ctx.data);
     if (!s.alive || seq !== s.seq) return false;
     s.bad = !index;
-    if (s.bad) ctx.notify(t(TX.badIndex), 'err');
+    if (s.bad) ctx.notify(t(RTX.badIndex), 'err');
     s.list = J.journalOf(index?.doc);
     s.loaded = true;
     return true;
@@ -235,7 +229,7 @@ export function createJournalView(el, ctx, {
 
   /** L'écran entier : le titre, la ligne de la coupe, le journal (ou sa phrase vide). */
   function html() {
-    const body = !s.loaded ? '' : s.bad ? `<p class="cj-msg cj-cut" data-unread>${esc(t(TX.noList))}</p>` : s.list.length ? listHtml() : `<p class="cj-msg" data-empty-msg>${esc(t(TX.empty))}</p>`;
+    const body = !s.loaded ? '' : s.bad ? `<p class="cj-msg cj-cut" data-unread>${esc(t(RTX.noList))}</p>` : s.list.length ? listHtml() : `<p class="cj-msg" data-empty-msg>${esc(t(TX.empty))}</p>`;
     return `<style>${STYLE}</style><h1${ctx.titled ? ' class="f-sr"' : ''}>${esc(t(title))}</h1>
       <section class="cj" data-view="journal"${s.loaded ? ' data-loaded' : ''}><h2 class="f-sr">${esc(t(TX.tab))}</h2>
       ${s.loaded && !s.bad ? `<p class="cj-msg cj-cut" data-cut>${esc(t(TX.cut))}</p>` : ''}${body}</section>`; // rien avant la première lecture

@@ -21,6 +21,17 @@ export const REGISTRY = 'missions/mission_registry.yaml';
 /** L'index des affectations de Missions. */
 export const ASSIGNMENTS = 'missions/affectations.json';
 
+/** Les mots d'un index illisible, [fr, en, de, es], les mêmes dans la Semaine, « À affecter » et le Journal (l'ergonome, 30/12) : la
+ *  notification, puis la même chose, qui reste à l'écran la notification fermée. */
+export const TX = {
+  badIndex: ['Le fichier des affectations est illisible.', 'The assignments file is unreadable.', 'Die Zuweisungsdatei ist unlesbar.',
+    'El archivo de asignaciones es ilegible.'
+  ],
+  noList: ['Affectations illisibles : la liste ne peut pas être établie.', 'Assignments unreadable: the list cannot be built.',
+    'Zuweisungen unlesbar: Die Liste kann nicht erstellt werden.', 'Asignaciones ilegibles: no se puede establecer la lista.'
+  ]
+};
+
 /** Un .json dont le texte est là et ne se lit pas (voir l'en-tête). */
 export const isBroken = env => !!env && (env.value ?? null) === null && typeof env.text === 'string' && !!env.text.trim();
 

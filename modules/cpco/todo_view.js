@@ -15,7 +15,8 @@ import {
   REGISTRY,
   ASSIGNMENTS,
   loadRegister,
-  loadIndex
+  loadIndex,
+  TX as RTX
 } from './register.js'; // le registre des missions, lu comme Missions le lit, et l'index : lu, absent ou illisible
 import {
   PAGE
@@ -111,7 +112,7 @@ export function createTodoView(el, ctx, {
     } catch {
       return bad(WTX.regUnreadable), true; // un registre dont une ligne casse le lecteur
     }
-    if (!list) return bad(JTX.badIndex, JTX.noList), true;
+    if (!list) return bad(RTX.badIndex, RTX.noList), true;
     s.list = list;
     s.why = null;
     return true;

@@ -117,4 +117,5 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
 - **30 Dec 2026 — a file that cannot be read is never an absent file** (the ergonomist). `data.get` gives null for both a missing `.json`
   and one whose text is not JSON (cut short, merge marks). `register.js` loadIndex and isBroken tell them apart: « À affecter » and the
   Journal say it and list nothing; a gesture of « Mes disponibilités » is refused, « Le fichier de cette semaine est illisible : rien n’a
-  été écrit. ». Rejected: writing over it, since the synchronisation then keeps the new text without a conflict.
+  été écrit. ». Rejected: writing over it, since the synchronisation then keeps the new text without a conflict. The « Semaine » too: the
+  slots stay, but nobody is said « libre », « Libres seulement » and « Aucune mission ce jour. » go, and an assignment gets the day only.

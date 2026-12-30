@@ -187,14 +187,14 @@ function occOfDay(occupied, p, day) {
     .sort((x, y) => x.from - y.from || KINDS.indexOf(x.kind) - KINDS.indexOf(y.kind));
 }
 
-/** Un pilote un jour (voir l'en-tête). */
-export function dayOf(p, model, missions, day, cats, occupied) {
+/** Un pilote un jour (voir l'en-tête). known faux : les affectations ne se lisent pas, on ne sait pas s'il est pris — jamais « libre ». */
+export function dayOf(p, model, missions, day, cats, occupied, known = true) {
   const pieces = piecesOfDay(model, day),
     mine = (missions || []).filter(m => m.pilot === p && m.role !== 'convoyage' && m.at >= day && m.at < day + DAY),
     occ = occOfDay(occupied, p, day),
     spans = spansOf(occupied, p),
     // L4 : deux heures découvertes dans les plages du jour (free.js) ; L4b : chacun de ces morceaux, son heure et ses mots
-    slots = freePiecesOn(pieces, spans, cats).map(g => ({
+    slots = !known ? [] : freePiecesOn(pieces, spans, cats).map(g => ({
       ...g,
       hours: hoursOf(g, day)
     })),
@@ -211,13 +211,15 @@ export function dayOf(p, model, missions, day, cats, occupied) {
   };
 }
 
-/** Les lignes de la semaine (voir l'en-tête). models : Map trigramme → semaine relue (readWeek) ou null. */
+/** Les lignes de la semaine (voir l'en-tête). models : Map trigramme → semaine relue (readWeek) ou null ;
+ *  known faux : les affectations ne se lisent pas, personne n'est dit libre. */
 export function weekRows({
   week,
   models,
   missions,
   occupied,
-  cats
+  cats,
+  known = true
 } = {}) {
   const mon = D.weekStart(week);
   if (!Number.isFinite(mon)) return [];
@@ -234,7 +236,7 @@ export function weekRows({
   return [...pilots].map(p => {
     const days = Array.from({
       length: 7
-    }, (_, k) => dayOf(p, get(p), missions, mon + k * DAY, cats, occupied));
+    }, (_, k) => dayOf(p, get(p), missions, mon + k * DAY, cats, occupied, known));
     const none = !days.some(i => i.pieces.length);
     for (const i of days) i.weekNone =
       none; // « rien de déclaré » est un état de la SEMAINE : chaque jour le porte (une place à l'écran)
