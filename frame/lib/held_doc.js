@@ -84,10 +84,11 @@ export function heldDoc(ctx, path, {
     }),
     // la version a et la version b sont la même : le même texte, ou la même date quand les deux en ont une (une mise en forme différente n'est pas un changement)
     same = (a, b) => a.text === b.text || !!(a.stamp && a.stamp === b.stamp),
-    // le même CONTENU, la date mise à part (updated_at / updatedAt) : une autre date sur les mêmes données n'est pas un changement qui vaille une question
-    plain = v => JSON.stringify(v, (k, x) => k === 'updated_at' || k === 'updatedAt' ? undefined : x && typeof x === 'object' && !Array
-      .isArray(x) ? Object.fromEntries(
-        Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x),
+    // le même CONTENU, la date du document mise à part (updated_at / updatedAt de la racine) : une autre date sur les mêmes données n'est pas un changement qui vaille une question
+    plain = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).filter((
+          [n]) => k !== '' || n !==
+        'updated_at' && n !== 'updatedAt').sort(([a], [b]) => a < b ? -1 : 1)) :
+      x), // la date du DOCUMENT (la racine) mise à part ; le tampon d'une ligne imbriquée est une donnée (une règle de fusion s'en sert)
     sameContent = (a, b) => a.text !== null && b.text !== null && (a.text === b.text || !text && a.value !== null && b.value !== null &&
       plain(a.value) === plain(b.value)),
     // la question de l'enregistrement sur une autre version : le document a-t-il été SUPPRIMÉ ailleurs (« Enregistrer le recrée ») ou changé (« remplace l'autre version »)
