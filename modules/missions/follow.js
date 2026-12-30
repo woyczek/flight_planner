@@ -8,7 +8,8 @@
 //     point de départ seulement (Q2 de l'ergonome, 11 déc.).
 //
 //   crMission(report) → l'identifiant de mission d'un CR ('' sinon) : la partie mission de son numéro (« CRX-003B-1 »), sinon missionNumber.
-//   crLine(report, path) → { mission, crId, date, by, authored, path } | null : une ligne du suivi, bornée.
+//   crLine(report, path) → { mission, crId, date, by, authored, path, debrief } | null : une ligne du suivi, bornée.
+//   debriefOf(report) → { key, by } | null : le vol mesuré qu'un CR a gardé, tel que Mes vols le nomme (SOG-0921) ; key prête pour l'adresse.
 //   linesByMission(lines) → Map id → lignes, la plus récente d'abord.
 //   flownMine(lines, me) → Map id → { date, n } : MES vols d'une mission ; la date du dernier.
 //   minePath(tri, id) → 'pilot/<TRI>/suivi/<ID>.json' | null.
@@ -35,6 +36,14 @@ import {
   TRI,
   MISSION_ID as MID
 } from '../../frame/lib/mission.js'; // LA forme du trigramme et de l'identifiant de mission, écrite une fois (SOG-0468, N253)
+// SOG-0921 : le lien « Débriefing du vol » — la clé (fromReport, keyOf), la règle d'auteur (byMe) et les mots de Mes vols, jamais recopiés
+import * as MF from '../flightlog/model.js';
+import {
+  byMe
+} from '../flightlog/reports.js';
+import {
+  DX
+} from '../flightlog/debrief.js';
 
 export const SCHEMA = 1;
 export const NOTES_MAX = 500; // signes de « Mes notes » (une ligne, comme la V2)
@@ -77,8 +86,27 @@ export function crLine(m, path = '') {
     date: dayOf(own(md, 'date')),
     by: TRI.test(by) ? by : '',
     authored: !!by, // un auteur écrit, même hors forme : le CR n'est pas « sans auteur »
-    path: typeof path === 'string' ? path.slice(0, 200) : ''
+    path: typeof path === 'string' ? path.slice(0, 200) : '',
+    debrief: debriefOf(m)
   };
+}
+
+const KEY_MAX = 120; // la clé que Mes vols lit dans son adresse (?debrief=) ; plus longue, elle y serait coupée et n'ouvrirait rien
+
+/** SOG-0921 : le vol mesuré qu'un compte rendu a gardé (« Garder ce vol »), tel que Mes vols le nomme : { key (encodée pour l'adresse), by }, ou
+ *  null sans mesure lisible. Un compte rendu qui ne se lit pas comme un vol (un objet à la place d'un texte, un demi-caractère que
+ *  l'adresse refuse) garde sa ligne, sans ce lien : rien ne lève pendant le dessin. */
+export function debriefOf(m) {
+  try {
+    const f = MF.fromReport(m),
+      key = f.measured ? MF.keyOf(f) : '';
+    return key && key.length <= KEY_MAX ? {
+      key: encodeURIComponent(key),
+      by: f.by
+    } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** SOG-0921 : le chemin d'un compte rendu publié qu'une ligne peut ouvrir (cr/reports/…/<nom>.json, sans « .. »), '' sinon. */
@@ -346,9 +374,13 @@ export function suiviHtml(s, r, h) {
   const fo = followOf(s, r),
     canWrite = !!minePath(s.ctx.identity?.trigram, r.id),
     // SOG-0921 : une ligne ouvre CE compte rendu (module.js « svcr » : la passation de Mes vols) ; un chemin hors forme reste du texte
+    // et, quand ce CR garde un vol mesuré que MES vols montrent, à son débriefing (la même adresse que le compte rendu enregistré)
+    me = String(s.ctx.identity?.trigram || '').toUpperCase(),
+    debrief = l => l.debrief && byMe([l.debrief], me).length ?
+    ` <a class="f-linkbtn" data-debrieflink href="?app=pilot#flightlog?debrief=${esc(l.debrief.key)}">${esc(s.tt(DX.entry))}</a>` : '',
     line = l => {
       const t = esc([l.crId ? `CR ${l.crId.slice(2)}` : s.tt(TX.svNoNumber), l.date ? day(l.date) : '', l.by].filter(Boolean).join(' · '));
-      return `<li data-cr>${crPath(l.path) ? `<button type="button" class="f-linkbtn" data-do="svcr" data-path="${esc(l.path)}">${t}</button>` : t}</li>`;
+      return `<li data-cr>${crPath(l.path) ? `<button type="button" class="f-linkbtn" data-do="svcr" data-path="${esc(l.path)}">${t}</button>` : t}${debrief(l)}</li>`;
     },
     state = fo.flown ? '' : fo.ownFlownAt ? `<p data-svstate="own">${esc(s.tt(TX.flownOn, { d: day(fo.ownFlownAt) }))}</p>` : fo.v2FlownAt ? `<p data-svstate="v2">${esc(s.tt(TX.flownOn, { d: day(fo.v2FlownAt) }))} <span class="f-muted">· ${esc(s.tt(TX.svByV2NoCr))}</span></p>` :
     `<p data-svstate="none">${esc(s.tt(fo.lines.length ? TX.svNotFlownMe : TX.svNotFlown))}</p>`,

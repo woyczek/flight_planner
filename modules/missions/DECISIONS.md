@@ -494,3 +494,9 @@
     question of the tool says that saving creates it again.
   - The line of the registry is written after the mission only: a refused replacement leaves both files as they are.
   - The registry itself is not held: its lines are changed one by one on the version read just before the write.
+- **30 Dec 2026 — « Débriefing du vol » in the follow-up of a mission** (SOG-0921, the ergonomist's choice of 29 Dec; case N406).
+  - The key, the rule of authorship and the words come from Mes vols (`fromReport`, `keyOf`, `byMe`, `DX.entry`): nothing is copied, so a link never names a flight
+    in a way Mes vols does not.
+  - Another pilot's line has no such link: Mes vols does not show that flight, and the link would open an empty list.
+  - « Volée le » and this link differ for a report without author: it counts for nobody in the follow-up, and Mes vols shows it.
+  - The link is made ready when the reports are read, not while the sheet is drawn: a malformed report loses its link, never the sheet.

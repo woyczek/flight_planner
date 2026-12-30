@@ -96,6 +96,8 @@ const STYLE = `[data-module="missions"] .ms-detail{display:none}
 [data-module="missions"] .ms-summary>h3{margin:0 0 .15em}
 [data-module="missions"] .ms-summary>p{margin:0}
 [data-module="missions"] .ms-lines li{margin:.15em 0}
+[data-module="missions"] .ms-lines a[data-debrieflink]{display:inline-flex;align-items:center} /* SOG-0921 : 44 px à toucher, comme le bouton de la même ligne */
+[data-module="missions"] .ms-lines [data-do=svcr]{margin-right:.7em} /* un blanc entre les deux liens : un « · » restait seul en fin de ligne à 390 */
 [data-module="missions"] .ms-rrow{display:block;border-top:1px solid var(--sog-border)} /* une ligne du registre : une mission, repliée (le modèle de la V2, SOG-0286) */
 /* SOG-0487 : le registre en tableau triable (maquette tri_registre) : la fiche à droite sur un écran large, en plein écran sur un étroit */
 [data-module="missions"] .ms-regwrap{display:block}

@@ -22150,3 +22150,62 @@ def n405(c):
         return [d.print ?? null, DF.readDraft({ ...d, print }, globalThis.jsyaml).print ?? null] }) }""")
     c.eq(got, [[None, None], [None, None], [None, None], ['abcdef01', 'abcdef01']], 'a print is 8 hexadecimal signs, or nothing', what='forged print')
     c.js(_REG_CLEAR)
+
+
+def _dbr_report(i, mission, by, measured, **aircraft):
+    """`report` with the aircraft, the times and what « Garder ce vol » keeps (measured), as modules/report writes them; invented values."""
+    path, doc, policy = report(i, mission, by or 'ABC')
+    if not by:
+        doc.pop('by')
+        doc['metadata'].pop('reportedBy')
+    doc.update({'aircraft': [{'type': 'C172', 'registration': 'F-TEST', 'callsign': 'TEST12', **aircraft}],
+                'timeline': {'tz': 'Z', 'offBlock': f'0{i}:00', 'onBlock': f'0{i}:40'}, 'measured': measured})
+    return [path, doc, policy]
+
+
+_DBR_KEPT = {'flightId': 'FPM-7', 'fuelKg': 12.5, 'fuelUnknownMin': 0, 'minutes': 40, 'startUtc': '2026-10-23T03:00:00Z', 'endUtc': '2026-10-23T03:40:00Z'}
+_DBR_LINKS = f"""[...document.querySelectorAll('{SV} [data-crlines] li')].map(l => {{ const a = l.querySelector('[data-debrieflink]');
+  return [l.querySelector('[data-do=svcr]')?.dataset.path.replace(/^.*\\/|\\.json$/g, '') || '', a ? a.getAttribute('href') : null] }})"""
+
+
+@case('N406', 'Missions › Suivi: a report line that keeps a measured flight also leads to « Débriefing du vol » of Mes vols, for the flights Mes vols shows me only: '
+      'mine, one without author, every one without a trigram; never another pilot\'s, never a report without a measure', 'N',
+      tags=('missions', 'flightlog'), designs=('standard',), screens=True, langs4=True,
+      rule='SOG-0921 (the ergonomist, 29 Dec 2026): the link of the saved report (K3335), in the follow-up of the mission: the same words, the same address '
+      '#flightlog?debrief=<key>, its key made by the functions of Mes vols; a report is an untrusted file: one that cannot be read as a flight keeps its line, '
+      'without the link, and hides no other line; invented reports')
+def n406(c):
+    href = lambda i: f'?app=pilot#flightlog?debrief=2026-10-2{i}%7CTEST12%7CFTEST%7C0{i}%3A00'
+    docs = [_dbr_report(3, 'X-003B', 'ABC', _DBR_KEPT), _dbr_report(2, 'X-003B', 'XYZ', _DBR_KEPT), _dbr_report(1, 'X-003B', None, _DBR_KEPT),
+            _dbr_report(4, 'X-003B', 'ABC', {'fuelKg': 'beaucoup'}), report(6, 'X-003B', 'ABC')]
+    if c.lang == 'fr':
+        # first, on a fresh page (the bench keeps the trigram of the page before): without a trigram Mes vols shows every report of the device: the link too
+        sv_mount(c, docs, trigram='')
+        sv_open(c, 'X-003B')
+        sv_detail(c)
+        c.eq([bool(x[1]) for x in c.js(_DBR_LINKS)], [False, False, True, True, True], 'a device without a trigram: every measured flight', what='no trigram')
+        c.check_errors()
+    sv_mount(c, docs)
+    sv_open(c, 'X-003B')
+    sv_detail(c)
+    c.eq(c.js(_DBR_LINKS), [['CRX-003B-6', None], ['CRX-003B-4', None], ['CRX-003B-3', href(3)], ['CRX-003B-2', None], ['CRX-003B-1', href(1)]],
+         'the five lines; the link on mine and on the one without author, with the key of Mes vols', what='links')
+    c.eq(c.js("""async () => { const F = await import('/modules/missions/follow.js'), m = { fuelKg: 1 };
+      return [{ measured: m, metadata: { date: '\\ud800' } }, { measured: m, metadata: { date: 'x'.repeat(200) } }, { measured: m, aircraft: 5, timeline: 'x' }, null, 5]
+        .map(r => { try { return F.debriefOf(r)?.key ?? null } catch (e) { return String(e) } }) }"""), [None, None, '%7C%7C%7C', None, None],
+         'half a character, a key Mes vols would cut, a file that is no report: no link, and nothing throws while the sheet is drawn', what='hostile files')
+    bad = _dbr_report(5, 'X-003B', 'ABC', _DBR_KEPT, callsign={'toString': 1, 'valueOf': 1})[1]
+    c.eq(c.js("async (m) => { const l = (await import('/modules/missions/follow.js')).crLine(m, ''); return [l.crId, l.by, l.debrief] }", bad), ['CRX-003B-5', 'ABC', None],
+         'a report that cannot be read as a flight keeps its line, without the link', what='unreadable flight')
+    a = c.js(f"""(() => {{ const a = document.querySelector('{SV} [data-debrieflink]'), r = a.getBoundingClientRect(), b = a.closest('li').getBoundingClientRect();
+      return [a.textContent.trim(), Math.round(r.height) >= 44, r.right <= innerWidth && b.right <= innerWidth] }})()""")
+    c.eq(a, [c.js(f"async () => (await import('/modules/flightlog/debrief.js')).DX.entry[{['fr', 'en', 'de', 'es'].index(c.lang)}]"), True, True],
+         'the words of Mes vols, a line of 44 px to touch, inside the screen', what='link')
+    c.js(f"document.querySelector('{SV} [data-crlines]').scrollIntoView({{ block: 'center' }})")
+    c.settle()
+    c.shot(f'N406_{c.width}_{c.lang}_suivi.png')
+    c.tap(f'{SV} [data-debrieflink]')
+    c.until("location.search.includes('app=pilot') && !!document.querySelector('[data-module=flightlog] [data-debrief]')", timeout=15000,
+            what='the touch opens the debriefing of that flight in Mes vols')
+    c.ok('CRX-003B-3' in (c.text('[data-module=flightlog] [data-debrief]') or ''), c.text('[data-module=flightlog] [data-debrief]'), 'the flight of the line touched')
+    c.check_errors()
