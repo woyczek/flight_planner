@@ -692,7 +692,6 @@ ${SV.STYLE}
 [data-module="missions"] .ms-adsug .fu-sugitem span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-module="missions"] .ms-atbody textarea{width:100%;box-sizing:border-box;resize:vertical;font:inherit}
 [data-module="missions"] .ms-plcheck{display:flex;gap:8px;align-items:center;min-height:var(--sog-touch, 44px);margin:4px 0}
-[data-module="missions"] .ms-plform input[readonly]{background:var(--sog-surface-2,#eef);color:var(--sog-muted,#555);border-style:dashed} /* SOG-0506 : la position verrouillée par la base */
 [data-module="missions"] .ms-plsrc{margin:4px 0 8px}
 [data-module="missions"] .ms-atbody .ms-plbody>.f-muted{white-space:normal;overflow:visible} /* le détail d'un lieu n'est jamais coupé */
 [data-module="missions"] .ms-plcheck>input{flex:0 0 auto;width:20px;height:20px}

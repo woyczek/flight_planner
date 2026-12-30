@@ -12999,15 +12999,15 @@ _LK_STATE = f"""() => {{ const f = document.querySelector('{E} [data-plform]'), 
   return [['lat', 'lon'].map(k => f?.querySelector('input[data-f=' + k + ']')?.readOnly === true), src && !src.hidden ? src.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() : ''] }}"""
 
 
-def _lk_open(c, width, base=None):
+def _lk_open(c, width, base=None, tone=None):
     """Opens the WHOLE workshop of the trial mission without target on the invented base of SOG-0506 (`base`: another one, N168), the Lieux shown, the map of the
-    workshop there, at `width`."""
+    workshop there, at `width` (`tone`: day or night over the run's, N391)."""
     c.page.add_init_script(_EDMAP_HOOK)
     c.page.set_viewport_size({'width': 1280, 'height': c.height})
     c.page.goto(c.base + '/frame/manifest.webmanifest')
     c.js(_REG_CLEAR)
     c.js(_TEXTS_JS, _PB_TEXTS)
-    c.open('missions', wait=False, app='company', aero_extra=base or _LK_BASE)
+    c.open('missions', wait=False, app='company', aero_extra=base or _LK_BASE, tone=tone)
     c.until(f"!!document.querySelector('{M} [data-do=regopen]')", timeout=15000, what='the Registry button')
     c.tap(f'{M} [data-do="regopen"]')
     c.until(_REG_READ, timeout=20000, what='the registry read, every file read')
@@ -13107,6 +13107,53 @@ def n163(c):
     c.ok(not near(val(5, 'lat'), _LK_AT[0]), val(5, 'lat'), 'the freed point is moved by the map')
     ed_leave(c)
     c.js(_REG_CLEAR)
+
+
+# the look of a locked position field (the latitude of the open sheet): its own opacity, the product of its ancestors' opacities, its ink against the ordinary ink
+# (--sog-fg resolved by a probe in the same parent), its border, its inset tint, and the contrast of the ink as painted (blended at the opacity over the effective background)
+_RO_LOOK = f"""() => {{ const x = document.querySelector('{E} [data-plform] input[data-f=lat]'); if (!x || !x.readOnly) return null;
+  const parse = s => {{ const m = /rgba?\\(([^)]+)\\)/.exec(s); if (!m) return null; const p = m[1].split(/[,\\s\\/]+/).filter(Boolean).map(Number); return {{ r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }} }};
+  const lum = c => {{ const f = v => {{ v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }}; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b) }};
+  const layers = []; for (let e = x; e; e = e.parentElement) {{ const c = parse(getComputedStyle(e).backgroundColor); if (c && c.a > 0) {{ layers.push(c); if (c.a >= 1) break }} }}
+  let bg = {{ r: 255, g: 255, b: 255 }}; for (const c of layers.reverse()) bg = {{ r: c.r * c.a + bg.r * (1 - c.a), g: c.g * c.a + bg.g * (1 - c.a), b: c.b * c.a + bg.b * (1 - c.a) }};
+  let up = 1; for (let e = x.parentElement; e; e = e.parentElement) up *= +getComputedStyle(e).opacity;
+  const probe = document.createElement('span'); probe.style.color = 'var(--sog-fg)'; x.parentElement.appendChild(probe); const ink = getComputedStyle(probe).color; probe.remove();
+  const cs = getComputedStyle(x), own = +cs.opacity, fg = parse(cs.color), k = own * up * fg.a, paint = {{ r: fg.r * k + bg.r * (1 - k), g: fg.g * k + bg.g * (1 - k), b: fg.b * k + bg.b * (1 - k) }};
+  const L1 = lum(paint), L2 = lum(bg);
+  return {{ own, up: +up.toFixed(3), color: cs.color, ink, border: cs.borderTopStyle, tint: /inset/.test(cs.boxShadow), ratio: +((Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05)).toFixed(2) }} }}"""
+
+
+@case('N391', 'Missions › the workshop, a position locked by the base follows the common rule of the read-only fields (the frame, K3052): in the sheet of a turning '
+      'point given by the base (XTSL), its latitude is read only and keeps the ordinary ink of the page at full opacity (no muted ink of Missions, no attenuation, no faded '
+      'ancestor), flattened by the frame: a dashed border and an inset tint of ink on its own background; the ink reads on its field at 3:1 at least, day and night', 'N',
+      tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='the frame\'s common rule of the switched-off and read-only fields (frame/design/primitives.css, validated by the ergonomist on 24 Dec: disabled = ordinary ink + '
+      '.55; readonly = ink and background kept, dashed border and a light tint; K3052); its twin in Missions, `.ms-plform input[readonly]` of '
+      'modules/missions/editor_view.js (SOG-0506: muted ink, a background of its own, dashed), is removed')
+def n391(c):
+    w = c.page.viewport_size['width'] if c.page.viewport_size else 1280
+    name = f'{E} [data-plform] input[data-k=edplname]'
+    for tone in ('day', 'night'):
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        _lk_open(c, w, tone=tone)
+        _plus_add(c, 'pt')
+        c.until(f"!!document.querySelector('{name}')", what=f'{tone}: the Name of the new turning point')
+        c.js(f"document.querySelector('{E} [data-plform]').scrollIntoView({{block: 'center'}})")
+        c.page.locator(name).press_sequentially('xtsl', delay=40)
+        c.until(f"({_AD_SUG}).includes('XTSL')", timeout=8000, what=f'{tone}: the aerodrome XTSL proposed for « xtsl »')
+        for _ in range(c.quiet(_AD_SUG).index('XTSL') + 1):
+            c.key('ArrowDown')
+        c.key('Enter')
+        c.until(f"({_LK_STATE})()[0].every(x => x)", timeout=8000, what=f'{tone}: the position of XTSL locked')
+        c.settle()
+        r = c.js(_RO_LOOK)
+        c.ok(r and r['own'] == 1 and r['up'] == 1, r, f'{w} px, {tone}: a read-only field is not attenuated (opacity 1, no faded ancestor)', what=f'{tone}: opacity')
+        c.ok(r and r['color'] == r['ink'], r, f'{w} px, {tone}: the ordinary ink of the page (--sog-fg), never the muted ink of Missions', what=f'{tone}: ink')
+        c.ok(r and r['border'] == 'dashed' and r['tint'], r, f'{w} px, {tone}: flattened by the frame: dashed border and inset tint', what=f'{tone}: flattened')
+        c.shot(f'N391_{w}_{tone}.png')
+        c.ge(r['ratio'] if r else 0, 3, f'{w} px, {tone}: the ink over the field', what=f'{tone}: contrast (3:1 at least)')
+        ed_leave(c)
+        c.js(_REG_CLEAR)
 
 
 @case('N164', 'Missions › the workshop, a departure typed in the Cadre takes its position from the base (SOG-0506): in a new mission, « xtsl » typed in DÉPART: its line '
