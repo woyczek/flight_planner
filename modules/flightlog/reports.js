@@ -13,8 +13,13 @@ export async function crFlights(ctx, alive = () => true) {
       v3,
       v2
     };
-    const r = await ctx.data.get(p);
-    if (r?.metadata) v3.push(F.fromReport(r, p));
+    // un compte rendu à la fois : un fichier mal formé (posé par n'importe quel pilote du dépôt partagé) est passé seul, les autres restent
+    try {
+      const r = await ctx.data.get(p);
+      if (r?.metadata) v3.push(F.fromReport(r, p));
+    } catch {
+      // ce compte rendu manque, rien d'autre
+    }
   }
   if (!alive()) return {
     v3,
@@ -25,8 +30,13 @@ export async function crFlights(ctx, alive = () => true) {
     try {
       if (!globalThis.jsyaml) await import(new URL('../../frame/lib/js-yaml.min.js', import.meta.url).href);
       const doc = globalThis.jsyaml.load(text);
-      for (const m of Array.isArray(doc?.missions) ? doc.missions : [])
-        if (m && typeof m === 'object') v2.push(F.fromReport(m));
+      for (const m of Array.isArray(doc?.missions) ? doc.missions : []) {
+        try {
+          if (m && typeof m === 'object') v2.push(F.fromReport(m));
+        } catch {
+          // cette ligne du registre manque, les suivantes restent
+        }
+      }
     } catch {
       // registre V2 illisible : ses vols manquent, rien d'autre
     }

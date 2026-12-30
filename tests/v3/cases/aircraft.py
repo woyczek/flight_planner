@@ -3277,3 +3277,22 @@ def k3478(c):
     c.eq(r['stop'], 1, 'stop() stops the host', what='stop')
     c.eq(r['broken'], True, 'a host that throws: the map and its mark are there', what='broken host')
     c.check_errors()
+
+
+@case('K3483', 'Mes vols and Flotte with ONE malformed report among the others (its callsign an object whose conversion to text fails — any pilot of the shared repository '
+      'can pose such a file): both screens open, the other flights are listed and counted, the malformed one alone is passed, no error (the relay of Création de '
+      'missions, 30 Dec 2026: « Module « flightlog » impossible à charger »)', 'K', tags=('flightlog', 'aircraft'), designs=('standard',), screens=False, night=False)
+def k3483(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    c.page.clock.install(time=_FS_TODAY)
+    bad = _fs_report('X-999A', '2031-06-13', '10:00', 'F-XQ12', 'BE20', 60, 'LFXC', None, '')
+    bad[1]['aircraft'][0]['callsign'] = {'toString': 1, 'valueOf': 1}
+    docs = _fs_docs() + [bad]
+    c.open('flightlog', docs=docs, wait=False)
+    c.until("document.querySelectorAll('[data-module=flightlog] .f-list .fl-day').length > 0", timeout=20000, what='the list of the flights')
+    c.ok('impossible à charger' not in norm(c.text('body')), norm(c.text('body'))[:300], 'Mes vols opens')
+    c.check_errors()
+    c.open('aircraft?view=fleet', docs=docs, wait=False, app='company', aero_extra=_FS_AERO)
+    c.until("!!document.querySelector('[data-pane=fleet] .ac-row [data-due]')", timeout=20000, what='the state of the aircraft is drawn in the list')
+    c.check_errors()
