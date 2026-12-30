@@ -21524,7 +21524,7 @@ def n378(c):
     try:
         _aw_open(c, broken=True)
         c.eq([c.count(f'{CP} .cw-tag'), c.count(f'{CP} .cw-lib'), c.count(f'{CP} [data-do=free]')], [0, 0, 0], 'nobody is said free, no filter of the free ones', what='free')
-        c.eq(norm(c.text(f'{CP} [data-view=week] [data-unread]')), 'Affectations illisibles : la liste ne peut pas être établie.', 'the line that stays', what='line')
+        c.eq(norm(c.text(f'{CP} [data-view=week] [data-unread]')), 'Affectations illisibles : on ne peut pas dire qui est libre.', 'the line that stays', what='line')
         c.eq([norm(n) for n in c.note_log()], ['Le fichier des affectations est illisible.'], 'said once', what='note')
         det = _aw_det(c, 'ABC')
         c.ok('Pour tout' in c.text(root), c.text(root)[:300], 'the slots of ABC are still there', what='slots')

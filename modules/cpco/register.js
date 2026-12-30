@@ -27,8 +27,8 @@ export const NOTE_BAD = {
   key: 'cpco-file'
 };
 
-/** Les mots d'un index illisible, [fr, en, de, es], les mêmes dans la Semaine, « À affecter » et le Journal (l'ergonome, 30/12) : la
- *  notification, puis la même chose, qui reste à l'écran la notification fermée. */
+/** Les mots d'un index illisible, [fr, en, de, es], les mêmes partout (l'ergonome, 30/12) : la notification ; puis la même
+ *  chose, qui reste à l'écran la notification fermée, dans « À affecter » et le Journal (la Semaine dit ce qu'elle ne sait plus). */
 export const TX = {
   badIndex: ['Le fichier des affectations est illisible.', 'The assignments file is unreadable.', 'Die Zuweisungsdatei ist unlesbar.',
     'El archivo de asignaciones es ilegible.'

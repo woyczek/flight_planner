@@ -93,6 +93,10 @@ export const TX = {
   nothingDay: ['Rien de déclaré ce jour.', 'Nothing declared on this day.', 'An diesem Tag nichts angegeben.',
     'Nada declarado este día.'
   ],
+  // les affectations ne se lisent pas : au-dessus de la grille, ce que l'on ne sait plus dire (l'ergonome, 30/12)
+  noFree: ['Affectations illisibles : on ne peut pas dire qui est libre.', 'Assignments unreadable: we cannot tell who is free.',
+    'Zuweisungen unlesbar: Es lässt sich nicht sagen, wer frei ist.', 'Asignaciones ilegibles: no se puede decir quién está libre.'
+  ],
   noMissionDay: ['Aucune mission ce jour.', 'No mission on this day.', 'Keine Mission an diesem Tag.', 'Ninguna misión este día.'],
   // L4b : « Affecter depuis la Semaine »
   assign: ['Affecter à une mission…', 'Assign to a mission…', 'Einer Mission zuweisen…', 'Asignar a una misión…'],
@@ -615,7 +619,7 @@ export function createWeekView(el, ctx, {
       <section class="cw" data-view="week"${empty ? ' data-empty' : ''}${s.loaded ? ' data-loaded' : ''}><div class="cw-in"><h2 class="f-sr">${esc(t(TX.tab))}</h2>
       <div class="cw-top">${weekHtml()}${s.week !== s.today ? `<button type="button" data-do="today">${esc(t(DTX.thisWeek))}</button>` : ''}
       ${empty || !s.loaded || s.bad ? '' : `<label class="cw-chk"><input type="checkbox" data-do="free"${s.freeOnly ? ' checked' : ''}> ${esc(t(TX.freeOnly))}</label>`}</div>
-      ${s.loaded && s.bad ? `<p class="cw-msg" data-unread>${esc(t(RTX.noList))}</p>` : ''}
+      ${s.loaded && s.bad ? `<p class="cw-msg" data-unread>${esc(t(TX.noFree))}</p>` : ''}
       ${!s.loaded ? '' : empty ? emptyHtml() : phoneHtml() + deskHtml()}</div></section>`; // rien avant la première lecture : jamais « personne » à tort
   }
 
