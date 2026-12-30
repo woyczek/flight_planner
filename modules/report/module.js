@@ -1621,10 +1621,12 @@ async function askNetwork(net) {
 }
 /** Proposition du dernier vol au montage : réseau de l'identité (IVAO d'abord), sans message en cas d'échec. */
 async function propose() {
+  const s = S;
   for (const net of ['ivao', 'vatsim']) {
+    if (S !== s || !S?.body) return;
     if (!NETS[net].id() || !S.ctx.net?.online?.()) continue;
     const list = await flightsOf(net, true);
-    if (!S?.body) return;
+    if (S !== s || !S?.body) return; // l'écran quitté ou rouvert : la proposition n'est pas pour cette instance
     if (list?.flights?.length) {
       S.proposal = {
         net,
@@ -1642,14 +1644,17 @@ const crOpenPath = ER.crPath; // la règle, une seule fois (erase.js)
 /** Passage d'un autre module (#report?from=…) : pilot/handoff.json destiné à report, repris puis effacé (lu à chaque
  *  montage : l'adresse seule ne suffit pas, le cadre peut ouvrir le module sans elle). */
 async function takeHandoff() {
-  const h = await S.ctx.data.get(HANDOFF);
-  if (!h || h.to !== 'report') return;
-  await S.ctx.data.remove(HANDOFF).catch(() => {});
+  // l'écran quitté (ou rouvert) pendant une attente : rien n'est pris ni appliqué ; le passage reste à l'ouverture suivante tant qu'il n'est pas effacé
+  const s = S,
+    h = await s.ctx.data.get(HANDOFF);
+  if (S !== s || !h || h.to !== 'report') return;
+  await s.ctx.data.remove(HANDOFF).catch(() => {});
+  if (S !== s) return;
   // { open: chemin } : rouvrir ce CR ; { fresh: true } : nouveau CR (dans la famille proposée), puis les valeurs
   // un `open` hors de cr/reports/ est refusé : le passage est effacé quand même, l'écran n'en montre rien de plus
-  if (h.open) return crOpenPath(h.open) && await discardOk() ? openReport(crOpenPath(h.open)) : undefined;
+  if (h.open) return crOpenPath(h.open) && await discardOk() && S === s ? openReport(crOpenPath(h.open)) : undefined;
   if (h.fresh) {
-    if (!await discardOk()) return;
+    if (!await discardOk() || S !== s) return;
     S.dirty = false;
     S.m = freshMission(FAMILIES[h.family] ? h.family : S.m.family);
     S.missionSeen = false;
@@ -2046,7 +2051,11 @@ export async function mount(el, ctx) {
   S.body = el.querySelector('[data-body]');
   // « ? » de l'en-tête : le chapitre au paragraphe du pas affiché (les trois pas côte à côte sur un module large : « Trois pas »)
   ctx.helpAnchor?.(() => S?.body?.querySelector('.f-steps')?.offsetParent ? `report-step-${S.step + 1}` : 'report-steps');
+  // l'écran quitté pendant l'ouverture (unmount : S nul) ou rouvert (S est l'instance suivante) : après CHAQUE attente, cette ouverture s'arrête
+  const me = S,
+    gone = () => S !== me;
   const d = await ctx.data.get(DRAFT);
+  if (gone()) return;
   if (d?.mission?.family && FAMILIES[d.mission.family]) {
     S.m = precClean(toZ(M.fillDefaults(d.mission, M.emptyMission(d.mission.family)))); // SOG-0516 : ses posés relus bornés
     S.missionSeen = d.missionSeen !== false; // brouillon d'avant ce repère : tenu pour vu
@@ -2056,9 +2065,8 @@ export async function mount(el, ctx) {
     S.sources = d.sources || {};
     S.dirty = true; // un brouillon repris est de la saisie non enregistrée
     if (S.path) { // le brouillon d'un CR enregistré : ce CR tenu ouvert dès maintenant, et son auteur (un autre pilote ne le réécrit pas)
-      const s0 = S,
-        doc = await holdReport(S.path, typeof d.print === 'string' ? d.print : undefined);
-      if (S !== s0) return doc.stop();
+      const doc = await holdReport(S.path, typeof d.print === 'string' ? d.print : undefined);
+      if (gone()) return doc.stop();
       S.held = doc.value ? doc : (doc.stop(), null);
       S.by = String((typeof doc.value?.by === 'string' && doc.value.by) || (typeof doc.value?.metadata?.reportedBy === 'string' && doc
         .value.metadata
@@ -2072,7 +2080,9 @@ export async function mount(el, ctx) {
     // le recréerait sans que personne l'ait choisi ; la saisie reste, sans chemin
     if (crOpenPath(d.path) && !S.path) ctx.notify(tt(TX.gone), 'warn');
   } else {
-    S.m = freshMission(FAMILIES[(await ctx.data.get(PREFS))?.family] ? (await ctx.data.get(PREFS)).family : 'HEMS');
+    const fam = (await ctx.data.get(PREFS))?.family;
+    if (gone()) return;
+    S.m = freshMission(FAMILIES[fam] ? fam : 'HEMS');
     S.missionSeen = false;
   }
   // le champ de terrain commun (frame/lib/ad_field.js) sur les six champs ; la valeur d'un champ qui n'est pas à l'écran : le compte rendu
@@ -2100,11 +2110,17 @@ export async function mount(el, ctx) {
   S.onAirline = () => S?.body && loadCategories().then(() => S?.body && (render(), airlineLine()));
   window.addEventListener('frame-airline', S.onAirline);
   measureStatus(S); // « Mesures » : le dossier Output du poste, s'il est réglé (§ 10.37 A étape 3)
-  if (S.path) S.saved = savedOf(await ctx.data.get(S.path).catch(() => null)); // un brouillon d'un CR enregistré : sa compagnie
+  if (S.path) {
+    const saved = savedOf(await ctx.data.get(S.path).catch(() => null)); // un brouillon d'un CR enregistré : sa compagnie
+    if (gone()) return;
+    S.saved = saved;
+  }
   await loadCategories(); // les catégories de la compagnie que dit l'en-tête (la charge, SOG-0041)
+  if (gone()) return;
   airlineLine();
   // plan de vol : appels par ctx.net ; types d'appareil par aerodb (modèle, voilure tournante)
   const ac = ctx.aerodb?.aircraft ? await ctx.aerodb.aircraft().catch(() => null) : null;
+  if (gone()) return;
   Fpl.configure({
     getJson,
     aircraft: {
@@ -2124,6 +2140,7 @@ export async function mount(el, ctx) {
   render();
   gateCheck(); // le brouillon repris d'un CR enregistré
   await takeHandoff();
+  if (gone()) return;
   propose();
 }
 

@@ -725,3 +725,44 @@ def k3540(c):
     c.eq(['measured' in d, d.get('futureField')], [False, {'kept': True}], 'the measured flight removed leaves the file; a field the screen does not know stays',
          what='removed')
     c.check_errors()
+
+
+_K3484_SLOW = r"""(() => { let v; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => v, set: x => { v = x;
+  if (!v || v.__slow || typeof v.adapter !== 'function') return;
+  const make = v.adapter;
+  v.__slow = true;
+  v.adapter = decl => { const a = make(decl);
+    if (decl?.id !== 'report') return a;
+    const get = a.get;
+    // la lecture du brouillon du compte rendu prend 700 ms : l'ouverture de l'écran attend, le temps d'en partir
+    return { ...a, get: async (path, ...r) => { if (/draft\.json$/.test(path)) { window.__opens = (window.__opens || 0) + 1; await new Promise(f => setTimeout(f, 700)) }
+      return get(path, ...r) } } } } }) })()"""
+
+
+@case('K3484', 'Report left WHILE it opens (the relay, 30 Dec 2026: « Cannot read properties of null (reading \'body\') at render / mount », seen by Essais on A175): '
+      'the opening stops after each wait when the screen is no longer its own — left (nothing drawn, no error) or left and opened again at once (the second opening '
+      'alone draws the screen and takes the handoff: the fields of the handoff filled ONCE)', 'K', tags=('report',), designs=('standard',), screens=False, night=False)
+def k3484(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    c.page.add_init_script(_K3484_SLOW)
+    c.open('flightlog', docs=_flight() + [['pilot/handoff.json', {'to': 'report', 'fresh': True, 'from': 'Essai', 'values': {'aircraft.0.callsign': 'TEST 7'}}, 'document']])
+    c.until("!!document.querySelector('[data-module=flightlog]')", timeout=12000, what='Mes vols')
+    # partir pendant l'ouverture : rien ne doit casser
+    c.js("() => { location.hash = '#report' }")
+    c.until("window.__opens === 1", what='the report opening waits on its draft')
+    c.js("() => { location.hash = '#flightlog' }")
+    c.wait(1500)
+    c.check_errors()
+    c.eq(c.count(f'{R} .f-steps'), 0, 'left during the opening: nothing of the report drawn', what='left')
+    # partir puis revenir aussitôt : la seconde ouverture seule dessine et prend le passage
+    c.js("() => { location.hash = '#report' }")
+    c.until("window.__opens === 2", what='the second opening')
+    c.js("() => { location.hash = '#flightlog' }")
+    c.wait(100)
+    c.js("() => { location.hash = '#report' }")
+    _drawn(c)
+    c.wait(1500)
+    c.check_errors()
+    c.eq([c.count(f'{R} .f-steps'), _val(c, 'aircraft.0.callsign'), len([n for n in c.note_log() if 'rempli' in n])], [1, 'TEST 7', 1],
+         'one screen, the handoff taken once by the opening that stayed', what='reopened')

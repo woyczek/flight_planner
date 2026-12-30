@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Report: leaving the report while it opens (or leaving and coming back at once) no longer breaks the screen; only the opening that stayed draws it and takes what another screen handed over.
 - My flights and the aircraft status: one malformed report in the shared repository no longer keeps the screen from opening; that report alone is skipped, the other flights are listed.
 - Data layer: `heldDocs(prefix)` gives, in ONE pass over the folder, the values of every document the device holds under a prefix when `holdsAll` would say yes (null otherwise): for a screen that shows a state from complete and current copies (Fuel, Fleet, My flights), three to five times cheaper than reading each report from the cache. The frame keeps only path → revision. Nothing changes on screen.
 - Data layer: `holdsAll(prefix)` answers yes or no to « does this device hold every document of this folder, at the revision of the repository tree? » (a state is then shown only from complete and current copies): nothing downloaded, the kept tree, the revisions of the copies read once per page load for the folder (kept in memory, forgotten at any write under it) and the queue. A copy older than the tree, a file of the tree that is not held, or no tree yet: no. No schema change: the local database stays at version 2. Nothing changes on screen.
