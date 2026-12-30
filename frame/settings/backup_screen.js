@@ -128,17 +128,14 @@
       last = prefs?.lastBackup;
 
     if (!last || typeof last.at !== 'string') return `<div data-backup-status><p data-backup-last>${esc(c.t(T.bkNever))}</p></div>`;
-    const p = pending(),
-      since = !p ? T.bkSinceNone : p.n === null ? T.bkSinceUnknown : T.bkSince;
+    // PAS de ligne « depuis » (l'ergonome, 30 déc.) : le compteur n'est écrit que par les anciennes pages, « Rien de nouveau depuis » serait faux pour un pilote qui écrit en V3 ; elle reviendra en comptant les vrais changements de la V3
     const n = Number.isInteger(last.missions) && last.missions >= 0 ? last.missions : 0,
       m = Number.isInteger(last.drafts) && last.drafts >= 0 ? last.drafts : 0;
 
     // les missions étaient HORS du fichier (`missions: null`) : jamais « 0 missions » à leur place
     return `<div data-backup-status><p data-backup-last>${esc(say(T.bkLast, {
       w: [window.FrameDayText.moment(last.at, c.t), counts(say, last.missions === null ? 0 : n, m)].filter(Boolean).join(' · ')
-    }) + (last.missions === null ? ` ${c.t(T.bkMissionsOut)}` : ''))}</p><p data-backup-since>${esc(say(since, {
-      k: p?.n ?? 0
-    }))}</p></div>`;
+    }) + (last.missions === null ? ` ${c.t(T.bkMissionsOut)}` : ''))}</p></div>`;
   }
 
   /** « Sauvegarder » : le fichier est construit (le cadre puis le navigateur) et téléchargé ; `lastBackup` et le compteur ne bougent qu'après. Rien n'est écrit si le fichier n'a pas pu se construire. */

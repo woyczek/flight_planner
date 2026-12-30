@@ -29058,12 +29058,10 @@ def k3395(c):
     c.eq(got['mine'], got['theirs'], 'the counter is read like the reset reads it, on every kind of value', what='strict reading')
     c.eq(got['mine'], [None, None, {'n': 7}, {'n': 1000000}, {'n': None}, {'n': None}, {'n': None}, {'n': None}, {'n': None}, {'n': None}, {'n': None}], 'absent and « 0 » say nothing new; an integer from 1 to 1 000 000 is a number; anything else says the generic sentence (never silence)', what='values')
     c.eq(got['never'], [['backup-last', 'Jamais sauvegardé. Vos missions et brouillons ne sont gardés que sur cet appareil.']], 'never backed up: ONE line, the one of the SPEC', what='never')
-    c.eq(got['last'], [['backup-last', 'Dernière sauvegarde : M 2026-12-24 · 2 mission(s), 1 brouillon(s).'], ['backup-since', 'Rien de nouveau depuis.']], 'the last backup: the date, the numbers of this browser, and nothing new since', what='last')
-    c.eq(got['out'], [['backup-last', 'Dernière sauvegarde : M 2026-12-24 · 1 brouillon(s). Les missions de cet appareil ne sont pas dans ce fichier.'], ['backup-since', 'Rien de nouveau depuis.']], 'the missions were NOT in the file (`missions: null`): the line says so, in place of the number, never « 0 missions »', what='missions out')
+    c.eq(got['last'], [['backup-last', 'Dernière sauvegarde : M 2026-12-24 · 2 mission(s), 1 brouillon(s).']], 'the last backup: the date, the numbers of this browser, and nothing new since', what='last')
+    c.eq(got['out'], [['backup-last', 'Dernière sauvegarde : M 2026-12-24 · 1 brouillon(s). Les missions de cet appareil ne sont pas dans ce fichier.']], 'the missions were NOT in the file (`missions: null`): the line says so, in place of the number, never « 0 missions »', what='missions out')
     c.eq([got['outNone'][0][1], got['onlyM'][0][1], got['onlyD'][0][1]], ['Dernière sauvegarde : M 2026-12-24. Les missions de cet appareil ne sont pas dans ce fichier.', 'Dernière sauvegarde : M 2026-12-24 · 2 mission(s).', 'Dernière sauvegarde : M 2026-12-24 · 1 brouillon(s).'], 'a zero is never said (the ergonomist, 29 Dec): no « 0 brouillon », no « 0 mission »; with the missions out, the sentence that says so and nothing before it', what='zero is silent')
-    c.eq(got['since'][1], ['backup-since', '7 modification(s) depuis.'], 'seven changes since', what='since')
-    c.eq(got['unknown'][1], ['backup-since', 'Des modifications ont eu lieu depuis.'], 'a counter that is not a number says the generic sentence', what='unknown')
-    c.eq(got['zero'][1], ['backup-since', 'Rien de nouveau depuis.'], '« 0 »: nothing new', what='zero')
+    c.eq([len(got['since']), len(got['unknown']), len(got['zero']), len(got['last'])], [1, 1, 1, 1], 'NO line about what changed since, whatever the counter says (seven, not a number, zero, nothing): the counter is written by the OLD pages only, « Rien de nouveau depuis » would be false for a pilot who writes in V3 (the ergonomist, 30 Dec 2026)', what='no since line')
     c.eq(got['bad'][0], ['backup-last', 'Dernière sauvegarde : M 2026-12-24.'], 'a count that is not a whole number of zero or more is taken for zero, which is not said, never shown as it is written', what='bad counts')
     c.ok('<img' not in got['hostile'], got['hostile'], 'the line draws text, never markup')
     bad = [k for k, rows in got['words'].items() if len(rows) != 4 or any(r[0] != 'string' for r in rows) or len({r[1] for r in rows}) != 1]
@@ -29142,7 +29140,6 @@ def k3397(c):
         'never': {'fr': 'Jamais sauvegardé. Vos missions et brouillons ne sont gardés que sur cet appareil.', 'en': 'Never backed up. Your missions and drafts are kept only on this device.',
                   'de': 'Noch nie gesichert. Ihre Missionen und Entwürfe werden nur auf diesem Gerät aufbewahrt.', 'es': 'Nunca se ha guardado una copia. Sus misiones y borradores solo se conservan en este dispositivo.'},
         'last': {'fr': r'^Dernière sauvegarde : .+ · 2 missions, 1 brouillon\.$', 'en': r'^Last backup: .+ · 2 missions, 1 draft\.$', 'de': r'^Letzte Sicherung: .+ · Missionen: 2, Entwürfe: 1\.$', 'es': r'^Última copia: .+ · misiones: 2, borradores: 1\.$'},
-        'since': {'fr': 'Rien de nouveau depuis.', 'en': 'Nothing new since.', 'de': 'Seitdem nichts Neues.', 'es': 'Nada nuevo desde entonces.'},
         'hash': {'fr': 'Ce fichier est abîmé : rien n’a été repris.', 'en': 'This file is damaged: nothing was taken.', 'de': 'Diese Datei ist beschädigt: Es wurde nichts übernommen.', 'es': 'Este fichero está dañado: no se ha recuperado nada.'},
         'newer': {'fr': 'Ce fichier vient d’une version plus récente de la suite : mettez-la à jour, puis reprenez-le. Rien n’a été repris.',
                   'en': 'This file comes from a newer version of the suite: update it, then restore it. Nothing was taken.',
@@ -29180,7 +29177,11 @@ def k3397(c):
     c.ok('returnUrl' not in json.loads(f['local']['missionEditDraft:v1']) and 'k-0123456789abcdef' not in text, '', 'no return address in the draft, no token anywhere in the file')
     c.until("/%s/.test(document.querySelector('[data-card=backup] [data-backup-last]')?.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' '))" % words['last'][c.lang].replace('/', '\\/'), timeout=10000, what='the last backup is said')
     c.ok(re.search(w('last'), line('last')), line('last'), 'the card says the last backup with the numbers of this browser')
-    c.eq(line('since'), w('since'), 'and nothing new since (the counter went back to zero)', what='since')
+    c.eq(c.count('[data-card=backup] [data-backup-since]'), 0, 'and NO line about what changed since, whatever the counter says', what='since absent')
+    # a document of the V3 written AFTER the backup: the screen still does not say « nothing new since »
+    c.js(_SEED_JS, [['cr/reports/2026/R-APRES.json', {'id': 'R-APRES', 'text': 'after the backup'}, 'record']])
+    c.page.wait_for_timeout(500)
+    c.ok(not re.search(r'Rien de nouveau|Nothing new|nichts Neues|Nada nuevo', norm(c.text('[data-card=backup]'))), norm(c.text('[data-card=backup]')), 'a report of the V3 written after the backup: the card never says « nothing new since »')
     c.eq(c.js("() => localStorage.getItem('defaLocalStore:pending')"), '0', 'the counter is at « 0 »', what='counter')
     last = c.doc('device/settings.json')['lastBackup']
     c.eq([sorted(last), last['missions'], last['drafts']], [['at', 'drafts', 'missions'], 2, 1], '`lastBackup` holds the date and the two numbers, nothing else', what='lastBackup')
