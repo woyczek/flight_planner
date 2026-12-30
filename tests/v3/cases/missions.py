@@ -21576,6 +21576,8 @@ def n379(c):
         c.tap('.f-modal [data-ok]')
         c.until(f"!document.querySelector('{view} [data-unread]') && !!document.querySelector('{view} [data-empty-msg]')", timeout=8000, what='the week is empty and reads')
         c.eq(json.loads(c.js(stored, W52))['ranges'], [], 'the file: my week, no slot', what='written')
+        kept = c.doc('device/availability/ABC/2026-W52.unreadable.json') or {}
+        c.eq([kept.get('path'), kept.get('text')], [W52, week], 'a device alone has no history: the unreadable text is kept on it, to the letter', what='copy kept')
         c.eq(c.js(f"document.querySelectorAll('{view} .cp-day [data-do=add], {view} .cp-acts [data-do=add]').length"), 8, 'the week reads again: « Ajouter une plage » and « + plage » are back',
              what='add back')
         c.tap(f'{CP} .cp-acts [data-do=add]')

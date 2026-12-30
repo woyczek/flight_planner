@@ -210,6 +210,9 @@
   ck('recommencer à vide : une semaine sans plage, lisible, et plus de motif sur l\'appareil', g.ok === true && d.see(PATH)?.pilot ===
     'ABC' && d
     .see(PATH).week === W && d.see(PATH).ranges.length === 0 && d.see(WHY) === null, [g, d.log]);
+  const COPY = 'device/availability/ABC/2026-W52.unreadable.json';
+  ck('le texte illisible et les motifs effacés sont gardés à côté, sur l\'appareil', d.see(COPY)?.text === BROKEN && d.see(COPY).path ===
+    PATH && JSON.stringify(d.see(COPY).reasons) === JSON.stringify(SICK), d.see(COPY));
   g = await writeGesture(d, OPS, add(WED));
   ck('après quoi un geste s\'écrit de nouveau', g.ok && say(d.see(PATH)) === '23:tout', g);
   d = store({
@@ -217,11 +220,34 @@
     [WHY]: SICK
   });
   g = await restartWeek(d, OPS, BROKEN);
+  ck('le fichier a changé depuis la question : aucune copie n\'est laissée', d.see(COPY) === null, d.see(COPY));
   ck('le fichier a changé depuis la question : rien n\'est écrit, les motifs restent', g.changed === true && say(d.see(PATH)) ===
     '21:tout' &&
     JSON.stringify(d.see(WHY)) === JSON.stringify(SICK), [g, d.log]);
   g = await restartWeek(d, OPS, d.raw(PATH));
   ck('un fichier qui se lit n\'est jamais vidé par ce geste', !g.ok && say(d.see(PATH)) === '21:tout', g);
+  d = store({
+    [COPY]: {
+      text: 'avant'
+    }
+  });
+  d.raw(PATH, BROKEN);
+  const put = d.put;
+  d.put = async (p, v, o) => {
+    if (p === COPY) throw new Error('plus de place');
+    return put(p, v, o);
+  };
+  g = await restartWeek(d, OPS, BROKEN);
+  ck('la copie ne s\'écrit pas : la semaine reste telle quelle', !g.ok && g.error instanceof Error && d.raw(PATH) === BROKEN, [g, d.log]);
+  d.put = async (p, v, o) => p === PATH ? {
+    stale: true
+  } : put(p, v, o);
+  g = await restartWeek(d, OPS, BROKEN);
+  ck('le fichier change au moment d\'écrire : la copie d\'avant est remise', g.changed === true && d.see(COPY)?.text === 'avant', [g, d.see(
+    COPY)]);
+  d.put = put;
+  g = await restartWeek(d, OPS, BROKEN);
+  ck('le geste refait sur la même semaine : une seule copie, la dernière', g.ok && d.see(COPY)?.text === BROKEN, [g, d.see(COPY)]);
 
   window.__bench = {
     done: true,
