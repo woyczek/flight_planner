@@ -890,8 +890,9 @@ script of the suite (`installer_bibliotheques.sh`, `.command`, `.cmd`; `tools/in
 wheels only, from PyPI. On an installed suite the question is where they go: the installation folder belongs to
 the package (root's on Linux, checked byte for byte by every trial here) and must not receive them.
 
-**Status: written, never played on a machine.** Every verdict below is a verdict of stand-in cases on a
-workstation; the first run will say the rest.
+**Status: played once, green** (30 Dec 2026, on `f761236127`, base `ce99b14ac6` of `v3`): Linux run
+52737982309, Windows 52737982395, macOS 52737982291. One run on one image of each system; what it read is
+written below as a fact of that run.
 
 **What the trial needs of the launcher, on `v3` since 30 Dec 2026.** Two commits of the owner of the launcher:
 `e63400a770` (the folder of the launcher is computed in `tools/state_home.py`) then `1f048cb954` (on an
@@ -916,11 +917,21 @@ run then prints, and judges:
   the build; Linux: no path of `/opt/sog-suite` is newer than the question, and in the job `deb` the digests of
   step 6 below).
 
-Which system is which is **read by the run**, not supposed. From memory only, before any run: the Python of
-Ubuntu 24.04 carries the mark; the Python of Windows does not; Fedora and the Python a Mac has are not known.
-In the container of Fedora the trial has seen no pip (`python3-pip` is not a dependency of the package): the
-question says « pip: ABSENT » there and installs nothing. A pilot on Fedora has to install pip first; the
-tutorial of the Linux page is to say so once a run has shown it.
+Which system is which is **read by the run**, not supposed. Read on 30 Dec 2026:
+
+| system of the run | Python the script takes | mark | pip | where the libraries would go |
+|---|---|---|---|---|
+| Ubuntu 24.04 (`deb`) | `/usr/bin/python3.12`, 3.12.3 | yes | present | `--target`, `~/.local/share/sog-suite/launcher/pylibs/py312` |
+| Fedora 44 (`rpm`) | `/usr/bin/python3.14`, 3.14.11 | no | **ABSENT** | `--user`, `~/.local/lib/python3.14/site-packages` |
+| Windows 11 Arm | the `python.exe` of `py -3`, 3.15.3 | no | present | `--user`, the account's `AppData\Roaming\Python` |
+| macOS 15 Intel | `/usr/local/bin/python3.12`, 3.12.10 | no | present | `--user`, `~/Library/Python/3.12` |
+
+So **Ubuntu is the only system of the farm that plays `--target`**; the three others say « the `--target` case
+is NOT played on this system ». On each, asking changed nothing in the installation folder. On Fedora the
+package does not bring pip (`python3-pip` is not a dependency): the script would fail there until the pilot
+installs pip, which the Linux page of the tutorial has to say. On Windows the image gives 3.15.3 to `py -3`,
+above the range the suite names: the launcher says so on its console and starts; the script does not offer the
+OCR group there.
 
 **Installed for good in the job `deb` only** (Ubuntu 24.04, the one system known to play `--target`). Decided by
 the ergonomist on 29 Dec 2026, on the owner's word of the same day (« the farm has a free hand on the servers of
@@ -930,17 +941,21 @@ review and him; the launcher itself still never contacts a site from there). The
 1. lists the installed suite: every path, the sha256 of every file;
 2. sets **a guard before pip runs**: `pypi.org` and `files.pythonhosted.org` (the closed table
    `tools/net_hosts.py` › `PYTHON_LIBS`) are each resolved once and written in `/etc/hosts`; the account of the
-   pilot may open port 443 of those two addresses and nothing else (not the resolver, not the loopback, no IPv6:
-   `iptables` and `ip6tables`, rules by owner). The guard is proved first: the pilot asks port 80 of the first
-   address and must be refused, and the counter of refusals must move;
+   pilot may open port 443 of those **two addresses** and no other address or port (no IPv6: `iptables` and
+   `ip6tables`, rules by owner). Two addresses, not two names: they belong to a shared delivery network, and
+   another site served from the same address would pass on port 443 (remark of the security review). The guard is
+   proved first: the pilot asks port 80 of the first address and must be refused, and the counter of refusals
+   must move. In the run: `pypi.org` at 151.101.64.223, `files.pythonhosted.org` at 151.101.0.223; one packet
+   refused by the proof, none while the script ran;
 3. runs the script as the pilot, with the network of the machine for this step alone: the question first, then
    for good, « y » to the PDF group and « n » to what follows (the OCR group);
 4. judges: the new paths are in the folder announced (`--target`) and nothing is written in the home of the
    pilot out of the state of the account, but the cache pip keeps for the account (`~/.cache/pip`, counted and
    told); the folder holds the five libraries of the group (`pypdf`, `pdfplumber`, `Pillow`, `pdfminer.six`,
    `pypdfium2`) and, of anything else, only what they are known to bring (`charset-normalizer`, `cryptography`,
-   `cffi`, `pycparser`: a list **from memory**, which the first run may prove short; a name out of it fails the
-   step); the reader of the launcher (`tools/pdf_guard.py`, run from the installed suite) says the group ready;
+   `cffi`, `pycparser`: written from memory, and exactly what pip brought in the run; a name out of that list
+   fails the step, so a new dependency of one of the five turns the job red until it is read and added); the
+   reader of the launcher (`tools/pdf_guard.py`, run from the installed suite) says the group ready;
 5. reads the guard again: one packet refused to the account while the script ran fails the step;
 6. compares the installed suite with its list of step 1, and asks `dpkg --verify`: byte for byte, or the step
    fails;
@@ -955,6 +970,8 @@ review and him; the launcher itself still never contacts a site from there). The
 - The libraries are installed on the suite as the trial of the upgrade left it: the package under the following
   number (the same files but `version.json`).
 - The guard pins one address a name; a site that answers from another address during the step is refused, and the
-  step fails without a verdict on the libraries.
+  step fails without a verdict on the libraries. Names are read in `/etc/hosts`; a question to the resolver of
+  the machine that would not leave as a packet of the pilot's account is not seen by the rules, and is not tried
+  (no packet of his was refused in the run).
 - The OCR group is refused, never installed. `--user` is never played for good.
 - Nothing is kept: the libraries are in the home of an account of the machine of the run, which GitHub destroys.
