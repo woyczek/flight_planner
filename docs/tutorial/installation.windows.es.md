@@ -39,14 +39,14 @@ está.
 - Un ordenador con **Windows 11**. Solo se ha probado Windows 11; en Windows 10, no hay nada probado.
 - **Ninguna contraseña de administrador**: el instalador no la pide.
 - Un **navegador**: el programa que sirve para visitar sitios web. La suite se abre en él. Probado con Chrome y Edge.
-- Una **conexión a Internet** para tomar el archivo, para instalar Python si falta, y después para los datos que la
+- Una **conexión a Internet** para obtener el archivo, para instalar Python si falta, y después para los datos que la
   suite descarga a medida que usted vuela. La suite misma arranca sin conexión.
 - Ninguna cuenta, ninguna contraseña para la suite misma.
 
-## Paso 1. Tomar el archivo y dejarlo en una carpeta suya
+## Paso 1. Obtener el archivo y dejarlo en una carpeta suya
 
-El día en que la página de descarga del proyecto ofrezca el instalador, tómelo allí: su nombre empieza por `sog-suite`
-y termina en `-windows.msi`. No lo tome en ningún otro sitio.
+El día en que la página de descarga del proyecto ofrezca el instalador, obténgalo allí: su nombre empieza por `sog-suite`
+y termina en `-windows.msi`. No lo obtenga en ningún otro sitio.
 
 Windows anota la ruta de la carpeta desde la que se abre el instalador, y las otras cuentas de este ordenador pueden
 leer esa anotación (véase más arriba). Esa ruta contiene a menudo el nombre de su cuenta de Windows: es el caso de la
@@ -62,10 +62,10 @@ instalador no está firmado, y otra persona podría reemplazar allí el archivo 
 
 Haga **doble clic** en el archivo (dos clics rápidos con el botón izquierdo).
 
-**El instalador no está firmado.** Una firma probaría quién hizo el archivo; aquí, nada lo prueba en su lugar. Por eso
+**El instalador no está firmado.** Una firma probaría quién hizo el archivo; aquí no hay nada que se lo demuestre. Por eso
 Windows puede mostrar una advertencia que dice que el **editor es desconocido**, y preguntarle si quiere continuar. Esa
-advertencia es correcta: es Windows quien vela por usted, y es usted quien decide. Continúe solo si tomó el archivo en
-la página de descarga del proyecto; a la menor duda, rechace y vuelva a tomar el archivo en esa página.
+advertencia es correcta: es Windows quien vela por usted, y es usted quien decide. Continúe solo si obtuvo el archivo en
+la página de descarga del proyecto; a la menor duda, rechace y vuelva a obtener el archivo en esa página.
 
 El nombre de editor que lleva el instalador, «ASR – Aeronautics Software Resources», tampoco es una prueba: cualquier
 archivo puede llevar ese nombre.
@@ -119,17 +119,17 @@ está instalada.»: no ha quedado nada en el ordenador. Díganos qué vio.
 
 Abra el menú Inicio, escriba «SOG» y haga clic en **SOG Piloto**.
 
-Se abre una ventana negra con texto blanco: el **lanzador**, el pequeño programa que inicia la suite en su lugar,
+Se abre una ventana negra con texto blanco: el **lanzador**, el pequeño programa que inicia la suite por usted,
 escribe en ella lo que hace (en francés). **Cerrar esta ventana detiene la suite.** Puede minimizarla. Otra forma de
 detenerla, sin tocar esta ventana: en la suite, abra **Ajustes**, luego **Administración**, luego **Detener la suite**;
 haga clic en el botón **Detener la suite** y confirme.
 
-**Si la ventana negra hace una pregunta**, no hace nada sin su acuerdo. Se le responde con el teclado: la **letra del
+**Si la ventana negra hace una pregunta**, no hace nada sin su consentimiento. Se le responde con el teclado: la **letra del
 sí** (**s** en español) y luego la tecla **Intro**. Cualquier otra respuesta, o ninguna respuesta, significa no.
 
 - **Falta Python**: la ventana escribe «Python no esta instalado en este equipo. La suite lo necesita.», y luego
   «Instalarlo ahora con winget, la herramienta de Windows (fuente: Microsoft)?». Si responde **s**, Windows instala
-  Python por usted. Si responde no, la ventana escribe «No se instalo nada.» y dice dónde tomar Python usted mismo
+  Python por usted. Si responde no, la ventana escribe «No se instalo nada.» y dice dónde obtener Python usted mismo
   (python.org; marque la casilla «Add python.exe to PATH» en su instalador); después repita este paso.
 - **Lectura de los PDF**: el paso 5 de la [página de Windows](installation.es.md) dice lo que propone la pregunta y qué
   responder.
@@ -139,30 +139,30 @@ misma, en francés: «n'est pas encore pris en charge : la suite démarre, mais 
 installe pas», después del número de su versión (esta versión aún no es compatible: la suite arranca, pero el OCR no
 se instala en ella). El OCR es la lectura del texto en una imagen; el resto de la suite funciona.
 
-**Debe ver**, al final de las líneas, «Suite servie sur http://127.0.0.1:8000/» y luego «Laissez cette fenêtre ouverte
+**Debe ver**, en las últimas líneas, «Suite servie sur http://127.0.0.1:8000/» y luego «Laissez cette fenêtre ouverte
 pendant l’utilisation». Su navegador se abre solo en una página de su propio ordenador.
 
 Las otras dos entradas del menú abren la misma suite en otra aplicación: **SOG Compañía** (las misiones, el registro,
-la flota) y **SOG Mantenimiento** (los datos, las bases y los ajustes de la suite en este equipo).
+la flota) y **SOG Mantenimiento** (los datos, las bases de datos y los ajustes de la suite en este equipo).
 
-*Imagen pendiente: la ventana negra del lanzador, al final de sus líneas.*
+*Imagen pendiente: la ventana negra del lanzador, con sus últimas líneas.*
 
 ## El resto
 
 Continúe con el **paso 7** de la [página de Windows](installation.es.md): de la primera página de la suite a su primer
-vuelo, es igual. La segunda parte de esa página (ver sus cartas de aeródromos, que pide instalar bibliotecas) aún no
+vuelo, es igual. La segunda parte de esa página (ver sus cartas de aeródromos, que requiere instalar bibliotecas) aún no
 está descrita para una suite instalada por el instalador: pregúntenos (cómo decírnoslo: al principio de esta página).
 
 ## Actualizar
 
-Cuando se ofrezca un instalador más reciente: detenga la suite (paso 5), tome el archivo nuevo y repita los pasos 1
+Cuando se ofrezca un instalador más reciente: detenga la suite (paso 5), obtenga el archivo nuevo y repita los pasos 1
 a 4. El instalador nuevo reemplaza la versión antigua por la nueva. Lo que es suyo no se toca: está en la otra carpeta
 de su cuenta, no en la de la suite.
 
 Para comprobarlo, inicie la suite, abra **Ajustes** y luego el grupo **Acerca de**. **Debe ver** una línea que dice
 **Versión**, seguida del número de la versión nueva y de su fecha.
 
-**Si abre por error un instalador más antiguo** que la suite ya instalada, se niega y no cambia nada: el paso 3 dice la
+**Si abre por error un instalador más antiguo** que la suite ya instalada, se niega a instalarse y no cambia nada: el paso 3 dice la
 frase que muestra.
 
 *Probado por la máquina de pruebas, sin nadie delante de la pantalla: un instalador más reciente reemplazó al antiguo, lo
@@ -172,7 +172,7 @@ Windows muestra durante el reemplazo, y la del rechazo, todavía no las ha visto
 ## Quitar la suite
 
 Detenga la suite (paso 5). Abra la **Configuración** de Windows, luego **Aplicaciones**, luego **Aplicaciones
-instaladas**. Busque **SOG Suite**, abra el menú «…» de su línea y elija **Desinstalar**.
+instaladas**. Busque **SOG Suite**, abra el menú «…» de su fila y elija **Desinstalar**.
 
 **Debe ver** las tres entradas «SOG» desaparecer del menú Inicio, y desaparecer la carpeta de la suite. Python, si se
 instaló para la suite, se queda: otros programas pueden usarlo.

@@ -7,17 +7,17 @@
 > Windows, follow the page [Install the suite on Windows, step by step](installation.en.md).
 
 > **Not confirmed.** The installer has been installed, started and removed by a test machine, with nobody in front of
-> the screen: a Windows 11 on an Arm processor, at GitHub. No tester has followed this page on their own computer yet,
+> the screen: a Windows 11 machine with an Arm processor, hosted by GitHub. No tester has followed this page on their own computer yet,
 > nobody has clicked in the windows of the installer yet, and a Windows 11 on an Intel or AMD processor has not been
 > tried. If something differs from what is written here, tell us what you see. To tell us: in the suite, open **Settings**, group **About**, “Report a problem”; if the suite does not start, go to the page of the project on GitHub (the one of the download page), open the **Issues** tab, then click **New issue**: this needs a GitHub account. What you write there is public: put no password, no key and no path of your personal folder in it.
 
 An **installer** is a file that Windows knows how to install by itself, as it installs its other programs. You unzip
-nothing and you type no command: you open the file, you read one window, you click one button, then the suite appears
+nothing and you type no command: you open the file, you read what one window says, you click one button, then the suite appears
 in the Start menu.
 
 ## What the installer installs, and where
 
-- The suite, **for your account only**, without any administrator right, in the folder
+- The suite, **for your account only**, without any administrator rights, in the folder
   `AppData\Local\Programs\SOG Suite` of your account. You have nothing to do there: the suite never writes in it.
 - Three entries in the Start menu: **SOG Pilot**, **SOG Company** and **SOG Maintenance**.
 - **What is yours** (your data, your settings, your keys) is not in that folder: the suite puts it in another folder
@@ -28,7 +28,7 @@ in the Start menu.
 
 **One account at a time.** The application is made for a computer where only one account at a time runs the suite: while it runs, any other account of the machine can reach its local address (127.0.0.1) and read or change what it serves. It is not a separation between accounts.
 
-**If other people have an account on this computer.** During the trial, another ordinary account could not remove the suite installed for yours. We have not looked at what the “Installed apps” screen shows to another account, nor tried an administrator account. Besides, Windows itself notes the path of the folder you opened the installer from, and the other accounts of the computer can read that note; this path often contains the name of your Windows account. Open the installer from a folder of your own account, never from a folder that other accounts can change (step 1).
+**If other people have an account on this computer.** During the trial, another ordinary account could not remove the suite installed for yours. We have not looked at what the “Installed apps” screen shows to another account, nor tried an administrator account. Besides, Windows itself records the path of the folder you opened the installer from, and the other accounts of the computer can read that record; this path often contains the name of your Windows account. Open the installer from a folder of your own account, never from a folder that other accounts can change (step 1).
 
 **Were you already using the suite from a `.zip` file?** The suite installed by the installer starts empty, as at a
 first installation: it takes nothing from your unzipped folder, and it does not touch it. Your folder stays usable as
@@ -39,17 +39,17 @@ it is.
 - A computer running **Windows 11**. Only Windows 11 has been tried; on Windows 10, nothing is proven.
 - **No administrator password**: the installer does not ask for one.
 - A **browser**: the program you use to visit websites. The suite opens in it. Tested with Chrome and Edge.
-- An **Internet connection** to take the file, to install Python if it is missing, and afterwards for the data the
+- An **Internet connection** to get the file, to install Python if it is missing, and afterwards for the data the
   suite downloads as you fly. The suite itself starts without a connection.
 - No account, no password for the suite itself.
 
-## Step 1. Take the file, and keep it in a folder of your own
+## Step 1. Get the file, and keep it in a folder of your own
 
-The day the download page of the project offers the installer, take it there: its name starts with `sog-suite` and
-ends with `-windows.msi`. Do not take it anywhere else.
+The day the download page of the project offers the installer, get it there: its name starts with `sog-suite` and
+ends with `-windows.msi`. Do not get it anywhere else.
 
-Windows notes the path of the folder the installer is opened from, and the other accounts of this computer can read
-that note (see above). This path often contains the name of your Windows account: the **Downloads** folder is such a
+Windows records the path of the folder the installer is opened from, and the other accounts of this computer can read
+that record (see above). This path often contains the name of your Windows account: the **Downloads** folder is such a
 folder. Open the installer from a folder of your own account, like that one. Do not put it in a folder that other
 accounts can change (the **Public** folder, the root of a disk, a shared folder): the installer is not signed, and
 someone else could replace the file there before you open it.
@@ -64,8 +64,8 @@ someone else could replace the file there before you open it.
 
 **The installer is not signed.** A signature would prove who made the file; here, nothing proves it for you. So
 Windows may show a warning that says the **publisher is unknown**, and ask whether you want to go on. That warning is
-right: Windows is watching over you, and you are the one who decides. Go on only if you took the file from the download
-page of the project; at the slightest doubt, refuse and take the file again from that page.
+right: Windows is watching over you, and you are the one who decides. Go on only if you got the file from the download
+page of the project; at the slightest doubt, refuse and get the file again from that page.
 
 The publisher name the installer carries, “ASR – Aeronautics Software Resources”, is no proof either: any file can
 carry that name.
@@ -104,7 +104,7 @@ changed.”: you already have a suite more recent than this file. There is nothi
 
 ## Step 4. Click “Finish”
 
-The final window says “The suite is installed.”, recalls the three entries of the Start menu, how to stop the suite
+The final window says “The suite is installed.”, lists the three Start menu entries again, and says how to stop the suite
 and how to remove it. Click **Finish**.
 
 **You should see**, in the Start menu, when you type “SOG”, the three entries **SOG Pilot**, **SOG Company** and
@@ -129,7 +129,7 @@ the **Stop the suite** button, then confirm.
 
 - **Python is missing**: the window writes “Python is not installed on this computer. The suite needs it.”, then
   “Install it now with winget, the Windows tool (source: Microsoft)?”. If you answer **y**, Windows installs Python
-  for you. If you answer no, the window writes “Nothing was installed.” and says where to take Python yourself
+  for you. If you answer no, the window writes “Nothing was installed.” and says where to get Python yourself
   (python.org; tick the box “Add python.exe to PATH” in its installer), then do this step again.
 - **Reading PDF files**: step 5 of the [Windows page](installation.en.md) says what the question offers and what to
   answer.
@@ -139,40 +139,40 @@ itself, in French: “n'est pas encore pris en charge : la suite démarre, mais 
 installe pas”, after the number of your version (this version is not supported yet: the suite starts, but the OCR
 does not install on it). OCR is the reading of text in a picture; the rest of the suite works.
 
-**You should see**, at the end of the lines, “Suite servie sur http://127.0.0.1:8000/” then “Laissez cette fenêtre
+**You should see**, in the last lines, “Suite servie sur http://127.0.0.1:8000/” then “Laissez cette fenêtre
 ouverte pendant l’utilisation”. Your browser opens by itself on a page of your own computer.
 
-The two other entries of the menu open the same suite on another application: **SOG Company** (the missions, the
-register, the fleet) and **SOG Maintenance** (the data, the databases and the settings of the suite on this computer).
+The two other entries of the menu open the same suite in a different application: **SOG Company** (the missions, the
+registry, the fleet) and **SOG Maintenance** (the data, the databases and the settings of the suite on this computer).
 
-*Picture to come: the black window of the launcher, at the end of its lines.*
+*Picture to come: the black window of the launcher, showing its last lines.*
 
 ## The rest
 
 Go on with **step 7** of the [Windows page](installation.en.md): from the first page of the suite to your first
-flight, it is the same. The second part of that page (seeing your airfield charts, which asks to install libraries) is
+flight, it is the same. The second part of that page (seeing your airfield charts, which requires installing libraries) is
 not yet described for a suite installed by the installer: ask us (how to tell us: at the top of this page).
 
 ## Update
 
-When a newer installer is offered: stop the suite (step 5), take the new file, then do steps 1 to 4 again. The new
+When a newer installer is offered: stop the suite (step 5), get the new file, then do steps 1 to 4 again. The new
 installer replaces the old version with the new one. What is yours is not touched: it is in the other folder of your
 account, not in the folder of the suite.
 
 To check, start the suite, open **Settings**, then the group **About**. **You should see** a line that says
 **Version**, followed by the number of the new version and its date.
 
-**If you open by mistake an installer older** than the suite already installed, it refuses and changes nothing: step 3
+**If you open by mistake an installer older** than the suite already installed, it refuses to install and changes nothing: step 3
 says the sentence it shows.
 
 *Tried by the test machine, with nobody in front of the screen: a newer installer replaced the old one, what is yours
 stayed unchanged and the suite started again; an older installer was refused. The window Windows shows during the
-replacement, and the one of the refusal, have not been seen by anyone yet.*
+replacement, and the refusal window, have not been seen by anyone yet.*
 
 ## Remove the suite
 
-Stop the suite (step 5). Open the **Settings** of Windows, then **Apps**, then **Installed apps**. Look for
-**SOG Suite**, open the “…” menu of its line, then choose **Uninstall**.
+Stop the suite (step 5). Open Windows **Settings**, then **Apps**, then **Installed apps**. Look for
+**SOG Suite**, open the “…” menu on its row, then choose **Uninstall**.
 
 **You should see** the three “SOG” entries disappear from the Start menu, and the folder of the suite disappear.
 Python, if it was installed for the suite, stays: other programs may use it.

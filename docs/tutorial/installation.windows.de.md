@@ -13,7 +13,7 @@
 > etwas von dem abweicht, was hier steht, sagen Sie uns, was Sie sehen. So sagen Sie es uns: Öffnen Sie in der Suite **Einstellungen**, Gruppe **Über**, „Ein Problem melden“; startet die Suite nicht, gehen Sie auf die Seite des Projekts bei GitHub (die der Download-Seite), öffnen Sie den Reiter **Issues** und klicken Sie auf **New issue**: Dafür brauchen Sie ein GitHub-Konto. Was Sie dort schreiben, ist öffentlich: Schreiben Sie weder ein Passwort noch einen Schlüssel noch einen Pfad Ihres persönlichen Ordners hinein.
 
 Ein **Installationsprogramm** ist eine Datei, die Windows selbst installieren kann, so wie es seine anderen Programme
-installiert. Sie entpacken nichts und tippen keinen Befehl: Sie öffnen die Datei, lesen ein Fenster, klicken auf eine
+installiert. Sie entpacken nichts und tippen keinen Befehl: Sie öffnen die Datei, lesen, was in einem Fenster steht, klicken auf eine
 Schaltfläche, dann erscheint die Suite im Startmenü.
 
 ## Was das Installationsprogramm installiert, und wo
@@ -41,14 +41,14 @@ Ordner bleibt so benutzbar, wie er ist.
 - **Kein Administratorkennwort**: Das Installationsprogramm verlangt keines.
 - Einen **Browser**: das Programm, mit dem man Websites besucht. Die Suite öffnet sich darin. Getestet mit Chrome und
   Edge.
-- Eine **Internetverbindung**, um die Datei zu nehmen, um Python zu installieren, falls es fehlt, und danach für die
+- Eine **Internetverbindung**, um die Datei zu holen, um Python zu installieren, falls es fehlt, und danach für die
   Daten, die die Suite im Lauf Ihrer Flüge herunterlädt. Die Suite selbst startet ohne Verbindung.
 - Kein Konto, kein Passwort für die Suite selbst.
 
-## Schritt 1. Die Datei nehmen und in einem eigenen Ordner behalten
+## Schritt 1. Die Datei holen und in einem eigenen Ordner behalten
 
-An dem Tag, an dem die Download-Seite des Projekts das Installationsprogramm anbietet, nehmen Sie es dort: Sein Name
-beginnt mit `sog-suite` und endet auf `-windows.msi`. Nehmen Sie es nirgendwo anders.
+An dem Tag, an dem die Download-Seite des Projekts das Installationsprogramm anbietet, holen Sie es dort: Sein Name
+beginnt mit `sog-suite` und endet auf `-windows.msi`. Holen Sie es nirgendwo anders her.
 
 Windows notiert den Pfad des Ordners, aus dem das Installationsprogramm geöffnet wird, und die anderen Konten dieses
 Computers können diese Notiz lesen (siehe oben). Dieser Pfad enthält oft den Namen Ihres Windows-Kontos: Der Ordner
@@ -66,10 +66,10 @@ anderes könnte die Datei dort ersetzen, bevor Sie sie öffnen.
 **Doppelklicken** Sie auf die Datei (zwei schnelle Klicks mit der linken Taste).
 
 **Das Installationsprogramm ist nicht signiert.** Eine Signatur würde beweisen, wer die Datei gemacht hat; hier
-beweist es nichts an Ihrer Stelle. Windows kann deshalb eine Warnung zeigen, die sagt, dass der **Herausgeber
+gibt es für Sie keinen solchen Beweis. Windows kann deshalb eine Warnung zeigen, die sagt, dass der **Herausgeber
 unbekannt** ist, und fragen, ob Sie fortfahren wollen. Diese Warnung ist richtig: Windows wacht über Sie, und Sie
-entscheiden. Fahren Sie nur fort, wenn Sie die Datei von der Download-Seite des Projekts genommen haben; beim
-geringsten Zweifel lehnen Sie ab und nehmen die Datei erneut von dieser Seite.
+entscheiden. Fahren Sie nur fort, wenn Sie die Datei von der Download-Seite des Projekts haben; beim
+geringsten Zweifel lehnen Sie ab und holen die Datei erneut von dieser Seite.
 
 Der Herausgebername, den das Installationsprogramm trägt, „ASR – Aeronautics Software Resources“, ist ebenfalls kein
 Beweis: Jede Datei kann diesen Namen tragen.
@@ -127,19 +127,19 @@ haben.
 
 Öffnen Sie das Startmenü, tippen Sie „SOG“ und klicken Sie auf **SOG Pilot**.
 
-Ein schwarzes Fenster mit weißem Text öffnet sich: Der **Starter**, das kleine Programm, das die Suite an Ihrer Stelle
+Ein schwarzes Fenster mit weißem Text öffnet sich: Der **Starter**, das kleine Programm, das die Suite für Sie
 startet, schreibt dort, was er tut (auf Französisch). **Dieses Fenster zu schließen beendet die Suite.** Sie können es
 minimieren. Eine andere Art, sie zu beenden, ohne dieses Fenster anzufassen: Öffnen Sie in der Suite **Einstellungen**,
 dann **Verwaltung**, dann **Suite beenden**; klicken Sie auf die Schaltfläche **Suite beenden** und bestätigen Sie.
 
-**Wenn das schwarze Fenster eine Frage stellt**, tut es nichts ohne Ihre Zustimmung. Man antwortet ihm mit der
+**Wenn das schwarze Fenster eine Frage stellt**, tut es nichts ohne Ihre Zustimmung. Sie antworten ihm mit der
 Tastatur: der **Buchstabe für Ja** (**j** auf Deutsch), dann die **Eingabetaste**. Jede andere Antwort, oder keine
 Antwort, heißt nein.
 
 - **Python fehlt**: Das Fenster schreibt „Python ist auf diesem Rechner nicht installiert. Die Suite braucht es.“, dann
   „Jetzt mit winget installieren, dem Windows-Werkzeug (Quelle: Microsoft)?“. Antworten Sie **j**, installiert Windows
   Python für Sie. Antworten Sie nein, schreibt das Fenster „Es wurde nichts installiert.“ und sagt, wo Sie Python
-  selbst nehmen können (python.org; kreuzen Sie in dessen Installationsprogramm das Kästchen „Add python.exe to PATH“
+  selbst holen können (python.org; kreuzen Sie in dessen Installationsprogramm das Kästchen „Add python.exe to PATH“
   an), dann wiederholen Sie diesen Schritt.
 - **PDF-Dateien lesen**: Schritt 5 der [Windows-Seite](installation.de.md) sagt, was die Frage anbietet und was Sie
   antworten.
@@ -149,32 +149,32 @@ Französisch: „n'est pas encore pris en charge : la suite démarre, mais l'OCR
 pas“, nach der Nummer Ihrer Version (diese Version wird noch nicht unterstützt: Die Suite startet, aber die OCR lässt
 sich darauf nicht installieren). OCR ist das Lesen von Text in einem Bild; der Rest der Suite funktioniert.
 
-**Sie sollten** am Ende der Zeilen „Suite servie sur http://127.0.0.1:8000/“ und dann „Laissez cette fenêtre ouverte
+**Sie sollten** in den letzten Zeilen „Suite servie sur http://127.0.0.1:8000/“ und dann „Laissez cette fenêtre ouverte
 pendant l’utilisation“ sehen. Ihr Browser öffnet sich von selbst auf einer Seite Ihres eigenen Computers.
 
 Die beiden anderen Einträge des Menüs öffnen dieselbe Suite in einer anderen Anwendung: **SOG Gesellschaft** (die
 Missionen, das Register, die Flotte) und **SOG Wartung** (die Daten, die Datenbanken und die Einstellungen der Suite
 auf diesem Rechner).
 
-*Bild folgt: das schwarze Fenster des Starters am Ende seiner Zeilen.*
+*Bild folgt: das schwarze Fenster des Starters mit seinen letzten Zeilen.*
 
 ## Der Rest
 
 Machen Sie mit **Schritt 7** der [Windows-Seite](installation.de.md) weiter: Von der ersten Seite der Suite bis zu Ihrem
-ersten Flug ist alles gleich. Der zweite Teil dieser Seite (Ihre Flugplatzkarten sehen, was das Installieren von
+ersten Flug ist alles gleich. Der zweite Teil jener Seite (Ihre Flugplatzkarten sehen, was das Installieren von
 Bibliotheken verlangt) ist für eine mit dem Installationsprogramm installierte Suite noch nicht beschrieben: Fragen Sie
 uns (wie Sie es uns sagen: oben auf dieser Seite).
 
 ## Aktualisieren
 
-Wenn ein neueres Installationsprogramm angeboten wird: Beenden Sie die Suite (Schritt 5), nehmen Sie die neue Datei,
+Wenn ein neueres Installationsprogramm angeboten wird: Beenden Sie die Suite (Schritt 5), holen Sie die neue Datei,
 dann wiederholen Sie die Schritte 1 bis 4. Das neue Installationsprogramm ersetzt die alte Version durch die neue. Was
 Ihnen gehört, wird nicht berührt: Es liegt im anderen Ordner Ihres Kontos, nicht im Ordner der Suite.
 
 Zur Prüfung starten Sie die Suite, öffnen **Einstellungen**, dann die Gruppe **Über**. **Sie sollten** eine Zeile sehen,
 die **Version** sagt, gefolgt von der Nummer der neuen Version und ihrem Datum.
 
-**Öffnen Sie versehentlich ein älteres Installationsprogramm** als die schon installierte Suite, lehnt es ab und ändert
+**Öffnen Sie versehentlich ein Installationsprogramm, das älter ist** als die schon installierte Suite, verweigert es die Installation und ändert
 nichts: Schritt 3 nennt den Satz, den es zeigt.
 
 *Von der Testmaschine ausprobiert, ohne dass jemand vor dem Bildschirm saß: Ein neueres Installationsprogramm hat das
@@ -183,8 +183,8 @@ wurde abgelehnt. Das Fenster, das Windows während des Ersetzens zeigt, und das 
 
 ## Die Suite entfernen
 
-Beenden Sie die Suite (Schritt 5). Öffnen Sie die **Einstellungen** von Windows, dann **Apps**, dann **Installierte
-Apps**. Suchen Sie **SOG Suite**, öffnen Sie das Menü „…“ ihrer Zeile und wählen Sie **Deinstallieren**.
+Beenden Sie die Suite (Schritt 5). Öffnen Sie die Windows-**Einstellungen**, dann **Apps**, dann **Installierte
+Apps**. Suchen Sie **SOG Suite**, öffnen Sie das Menü „…“ in ihrer Zeile und wählen Sie **Deinstallieren**.
 
 **Sie sollten** die drei „SOG“-Einträge aus dem Startmenü verschwinden sehen, und den Ordner der Suite ebenfalls.
 Python bleibt, falls es für die Suite installiert wurde: Andere Programme können es benutzen.
