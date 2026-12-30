@@ -18829,8 +18829,15 @@ def _k2476_open(c, answer, ft=5000, level=None):
 
 
 def _k2476_compute(c, st):
+    # the relay, 30 Dec 2026 (K3491 red once under load, the sentence of the previous answer read): the fake launcher must have RECEIVED one more request
+    # before the end of the work is awaited — a fixed 300 ms let a page that had not reacted yet pass the wait at once
+    n = len(st['posts'])
     c.tap(f'{FUEL} [data-do="rcompute"]')
-    c.wait(300)
+    for _ in range(100):
+        if len(st['posts']) > n:
+            break
+        c.wait(100)
+    c.ok(len(st['posts']) > n, str(len(st['posts'])), '« Calculer » sent its request', what='sent')
     c.until(f"!document.querySelector('{FUEL} [data-rbusy]')", timeout=10000, what='the computation answered')
     c.wait(600)
     return c.js(_K2476_READ)
