@@ -19817,7 +19817,8 @@ _AW_REGISTRY = """missions:
   - { id: X-911A, family: TESTSEM, title: Organisation, folder: X_SEM/X-911A, files: [missionX-911A.yaml], organisation: true }
   - { id: "71", family: TESTSEM, title: Ancien numéro, folder: X_SEM/71, files: [mission71.yaml] }
 """
-_AW_IDS8 = ['X-910A', 'X-909A', 'X-908A', 'X-907A', 'X-906A', 'X-905A', 'X-904A', 'X-903A']
+# E3 (the ergonomist, 23 Dec 2026): the missions no pilot is assigned to first, by identifier, then the assigned ones with their pilots
+_AW_IDS8 = ['X-902A', 'X-903A', 'X-904A', 'X-906A', 'X-908A', 'X-910A', 'X-901A déjà affectée à GHI', 'X-905A déjà affectée à STU']
 
 
 def _aw_open(c, registry=_AW_REGISTRY):
@@ -19846,7 +19847,7 @@ def _aw_det(c, p):
 
 @case('N370', 'Coordination bench: « Affecter depuis la Semaine » (SOG-0826 L4b) — the address of « Affecter cette mission » (week.js assignHref: '
       'the rule MISSION_ID of Missions, the trigram, the day or the hour, encodeURIComponent; « ../x », lower case, « X-901A&assign=ZZZ », '
-      'crazy days: nothing), the missions offered (missionChoices: the register read by readRegistry, no organisation, recent series first, '
+      'crazy days: nothing), the missions offered (missionChoices: the register read by readRegistry, no organisation, those of « À affecter » first in its order, then the assigned ones with their pilots, '
       'eight at most and the others counted, the search, a hostile register, 3 000 missions), the hour a slot fixes (free.js firstFreeAt, '
       'dayOf at: a whole day fixes none), the words in four languages', 'N', tags=('missions',), designs=('standard',), screens=False,
       rule='SOG-0826 L4b (coordinator, 24/12): the gesture of the V2 planning (apps/cpco/odv_assign.js); the mission id in the address only after '
@@ -19858,13 +19859,13 @@ def n370(c):
     except Exception:
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/week_assign.html') from None
     r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
-    c.ok(r['fail'] == 0 and r['pass'] >= 16, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
-         'every check of the bench passes (16 at least)')
+    c.ok(r['fail'] == 0 and r['pass'] >= 25, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
+         'every check of the bench passes (25 at least)')
 
 
 @case('N371', 'Coordination › Semaine › « Affecter à une mission… » (SOG-0826 L4b): EVERY pilot of the day has the button in his opened line at '
       '390 and in the side panel at 1280 (point 3); the button opens below the missions of the register (eight, '
-      'recent first, « Et 2 autres : précisez la recherche. »), the line « Pour ABC, lun. 21 déc. à 18:00Z », a title escaped; the search '
+      'those without a pilot first, the others with « déjà affectée à GHI » (E3), « Et 2 autres : précisez la recherche. »), the line « Pour ABC, lun. 21 déc. à 18:00Z », a title escaped; the search '
       'narrows it (« patrouille » → X-907A; « zzz » → « Aucune mission ne correspond. »); a mission leads to '
       '#missions?open=X-907A&assign=ABC&at=2026-12-21T18%3A00%3A00Z; STU, occupied until 21:00Z, at 21:00Z; PQR, two free pieces '
       '(8–12Z, 18–22Z): « Pour PQR, lun. 21 déc. : » and one button per piece, the first taken, the other moves the links to 18:00Z; '
@@ -19887,8 +19888,8 @@ def n371(c):
     c.until(f"!document.querySelector('{det} [data-missions]')", what='closed')
     c.tap(f'{det} [data-do=assign]')
     c.until(focused, what='the search field has the focus again (next opening)')
-    c.eq(c.js(f"[...document.querySelectorAll('{det} [data-missions] a')].map(a => a.dataset.mission)"), _AW_IDS8,
-         'eight missions, recent series first; no organisation, no id outside MISSION_ID', what='list')
+    c.eq(c.js(f"[...document.querySelectorAll('{det} [data-missions] a')].map(a => [a.dataset.mission, a.querySelector('[data-taken]')?.textContent].filter(Boolean).join(' '))"),
+         _AW_IDS8, 'eight missions, those without a pilot first, the others with who has them; no organisation, no id outside MISSION_ID', what='list')
     c.eq(norm(c.text(f'{det} [data-reg-more]')), 'Et 2 autres : précisez la recherche.', 'the two others are said', what='more')
     c.eq(norm(c.text(f'{det} [data-assign-when]')), 'Pour ABC, lun. 21 déc. à 18:00Z', 'the pilot, the day and the hour his slot fixes',
          what='when')
@@ -19939,9 +19940,9 @@ def n371(c):
              [f'Pour {p}, lun. 21 déc.', 0, f'#missions?open=X-910A&assign={p}&at=2026-12-21'], f'{p}: no free piece, the day only',
              what=f'{p} day')
         # under the button, only the title of the list, the search and the missions: no sentence of pilotStateOn (« a déclaré »,
-        # « en astreinte », « déjà affecté », « en convoyage »)
+        # « en astreinte », « est déjà affecté à », « en convoyage »)
         under = norm(c.text(f'{d} .cw-asw'))
-        c.eq([c.count(f'{d} .cw-asw [data-pilot-state]'), [w for w in ('a déclaré', 'en astreinte', 'déjà affecté', 'en convoyage') if w in under]],
+        c.eq([c.count(f'{d} .cw-asw [data-pilot-state]'), [w for w in ('a déclaré', 'en astreinte', 'est déjà affecté', 'en convoyage') if w in under]],
              [0, []], f'{p}: no state line under the button (b)', what=f'{p} no state')
     # L4b point 2 (coordinator, 24/12): PQR has TWO free pieces on Monday (8–12Z, 18–22Z) — the line becomes the choice, one button per
     # piece in the short hours of the Week, the first taken (aria-pressed); touching another changes the `at` of the mission links
@@ -21367,7 +21368,7 @@ def _ct_open(c, index, registry=_CT_REGISTRY):
     c.js(_DW_CLEAR)
     if registry is not None:
         c.js(_TEXTS_JS, [['missions/mission_registry.yaml', registry], ['missions/X_CO/X-906A/missionX-906A.yaml', _CT_MISSION],
-                         ['missions/X_CO/X-908A/missionX-908A.yaml', _CT_MISSION.replace('X-906A', 'X-908A')]])
+                         ['missions/X_CO/X-908A/missionX-908A.yaml', _CT_MISSION.replace('X-906A', 'X-908A').replace('Recherche en mer', 'Transport de fret')]])
     c.open('cpco?view=todo', wait=False, app='company', docs=[['device/level.json', {'level': 2}, 'cache']] + ([] if index is None else [[_CT_INDEX, index, 'document']]))
     c.until(f"!!document.querySelector('{CP} [data-view=todo][data-loaded]')", timeout=30000, what='« À affecter » read')
     c.settle()

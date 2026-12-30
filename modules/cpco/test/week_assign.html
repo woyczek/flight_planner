@@ -1,8 +1,8 @@
 <!doctype html>
 <!-- Banc de « Affecter depuis la Semaine » (SOG-0826, lot L4b) : l'adresse de « Affecter cette mission » de Missions (week.js
      assignHref : la règle MISSION_ID de Missions, le trigramme, le jour ou l'heure, encodeURIComponent), les missions proposées
-     (week.js missionChoices : le registre lu par readRegistry, sans organisation, les séries récentes d'abord, huit au plus, les autres
-     comptées, la recherche), l'heure qu'une plage fixe (free.js firstFreeAt, dayOf at), les mots dans les quatre langues, les entrées
+     (todo.js orderedMissions : le registre lu par readRegistry, sans organisation, celles à affecter d'abord, puis les autres avec leurs
+     pilotes ; week.js missionChoices : huit au plus, les autres comptées, la recherche), l'heure qu'une plage fixe (free.js firstFreeAt, dayOf at), les mots dans les quatre langues, les entrées
      hostiles. Missions et pilotes inventés. Fonctions pures ; page nue ; window.__bench = { done, pass, fail, rows }. -->
 <html lang="fr">
 <head>
@@ -28,6 +28,7 @@
 <script type="module">
   import * as K from '../week.js?v=0';
   import * as F from '../free.js?v=0';
+  import * as T from '../todo.js?v=0';
   import * as D from '../dispos.js?v=0';
   import {
     TX
@@ -113,33 +114,36 @@
       files: ['mission71.yaml']
     }, m('X-901A', 'Doublon'), null, 7, 'texte']
   };
-  const all = K.missionChoices(reg);
-  ck('missionChoices : les séries récentes d\'abord, huit au plus, les autres comptées ; sans organisation (organisation: true, un identifiant en Z), sans identifiant hors MISSION_ID (« 71 »), un doublon une fois',
-    JSON.stringify(all.list.map(x => x.id)) === JSON.stringify(['X-910A', 'X-909A', 'X-908A', 'X-907A', 'X-906A', 'X-905A', 'X-904A',
-      'X-903A'
+  // la liste de l'écran : l'ordre (todo.js), puis la recherche et la coupe dite (week.js)
+  const NOW = MON + 10 * H,
+    ch = (doc, q, max, index = null) => K.missionChoices(T.orderedMissions(doc, index, NOW), q, max);
+  const all = ch(reg);
+  ck('missionChoices : personne d\'affecté, par identifiant ; huit au plus, les autres comptées ; sans organisation (organisation: true, un identifiant en Z), sans identifiant hors MISSION_ID (« 71 »), un doublon une fois',
+    JSON.stringify(all.list.map(x => x.id)) === JSON.stringify(['X-901A', 'X-902A', 'X-903A', 'X-904A', 'X-905A', 'X-906A', 'X-907A',
+      'X-908A'
     ]) && all.more === 2 && all.total === 10, all);
-  ck('missionChoices : la forme exacte { list: [{ id, title }], more, total }, le titre tel que lu (l\'écran l\'échappe)', JSON.stringify(
-      Object.keys(all)) === '["list","more","total"]' && all.list.every(x => JSON.stringify(Object.keys(x)) === '["id","title"]') && all
+  ck('missionChoices : la forme exacte { list: [{ id, title, pilots }], more, total }, le titre tel que lu (l\'écran l\'échappe)', JSON
+    .stringify(
+      Object.keys(all)) === '["list","more","total"]' && all.list.every(x => JSON.stringify(Object.keys(x)) ===
+      '["id","title","pilots"]') && all
     .list.find(x => x.id === 'X-904A').title === '<b>Titre</b> piégé', all.list);
-  const q1 = K.missionChoices(reg, '  PATROUILLE '),
-    q2 = K.missionChoices(reg, 'x-90'),
-    q3 = K.missionChoices(reg, 'zzz'),
-    q4 = K.missionChoices(reg, 'recherche', 1);
+  const q1 = ch(reg, '  PATROUILLE '),
+    q2 = ch(reg, 'x-90'),
+    q3 = ch(reg, 'zzz'),
+    q4 = ch(reg, 'recherche', 1);
   ck('missionChoices : la recherche dans l\'identifiant ou le titre, casse et blancs ignorés ; « x-90 » : huit et une comptée (X-910A n\'en est pas) ; rien : liste vide ; max 1 : une, l\'autre comptée',
     q1.list.map(x => x.id).join() === 'X-907A' && q1.more === 0 && q2.list.length === 8 && q2.more === 1 && q3.list.length === 0 && q3
-    .more === 0 && q3.total === 10 && q4.list.map(x => x.id).join() === 'X-905A' && q4.more === 1, [q1, q3, q4]);
+    .more === 0 && q3.total === 10 && q4.list.map(x => x.id).join() === 'X-901A' && q4.more === 1, [q1, q3, q4]);
   const hostile = safe(() => [null, 'texte', [], 42, {
     missions: 'x'
   }, {
     missions: [null, 1, {
       id: {}
     }]
-  }, JSON.parse('{"__proto__":{"missions":[{"id":"X-901A"}]}}')].map(d => K.missionChoices(d)));
+  }, JSON.parse('{"__proto__":{"missions":[{"id":"X-901A"}]}}')].map(d => ch(d)));
   ck('missionChoices : un registre hostile (null, un texte, une liste, un nombre, missions non liste, lignes illisibles, « __proto__ ») : rien, jamais une exception',
     hostile.ok && hostile.v.every(r => r.total === 0 && r.list.length === 0 && r.more === 0), hostile);
-  const oddQ = safe(() => [K.missionChoices(reg, {}), K.missionChoices(reg, 'x'.repeat(1000)), K.missionChoices(reg, '', 0), K
-    .missionChoices(reg, '', 1e9)
-  ]);
+  const oddQ = safe(() => [ch(reg, {}), ch(reg, 'x'.repeat(1000)), ch(reg, '', 0), ch(reg, '', 1e9)]);
   ck('missionChoices : une recherche qui n\'est pas un texte vaut rien ; 1000 signes bornés à 40 ; un max illisible vaut huit, cinquante au plus',
     oddQ.ok && oddQ.v[0].list.length === 8 && oddQ.v[1].list.length === 0 && oddQ.v[2].list.length === 8 && oddQ.v[3].list.length === 10,
     oddQ);
@@ -148,9 +152,56 @@
       length: 3000
     }, (_, k) => m(`X-${String(k % 1000).padStart(3, '0')}${'ABC'[Math.floor(k / 1000)]}`, `M ${k}`))
   };
-  const big = safe(() => K.missionChoices(many));
+  const big = safe(() => ch(many));
   ck('missionChoices : 3 000 missions — huit dites, les 2 992 autres comptées', big.ok && big.v.list.length === 8 && big.v.more === 2992 &&
-    big.v.list[0].id === 'X-999C', big.ok ? [big.v.list[0], big.v.more] : big);
+    big.v.list[0].id === 'X-000A', big.ok ? [big.v.list[0], big.v.more] : big);
+
+  // ---- l'ordre (E3, l'ergonome, 23/12) : celles à affecter comme l'onglet « À affecter », puis les autres avec leurs pilotes
+  const ln = (mission, pilot, more = {}) => ({
+      mission,
+      pilot,
+      role: 'mission',
+      status: 'affectée',
+      takeoff: '2026-12-21T19:00:00Z',
+      updated_at: '2026-12-20T10:00:00Z',
+      by: 'GHI',
+      ...more
+    }),
+    index = {
+      assignments: [ln('X-901A', 'GHI'), ln('X-901A', 'DEF', {
+        updated_at: '2026-12-20T11:00:00Z'
+      }), ln('X-901A', 'JKL', {
+        status: 'annulée'
+      }), ln('X-902A', 'STU', {
+        role: 'convoyage',
+        for_pilot: 'GHI'
+      }), ln('X-904A', 'MNO', {
+        takeoff: '2026-11-02T19:00:00Z'
+      }), ln('X-908A', 'JKL', {
+        status: 'annulée',
+        takeoff: '2026-12-20T19:00:00Z'
+      }), ln('X-909A', 'JKL', {
+        status: 'annulée'
+      }), ln('<img>', 'ABC'), null, 'texte']
+    },
+    o = safe(() => T.orderedMissions(reg, index, NOW)),
+    said = l => l.map(x => `${x.id}:${x.pilots.join('+')}`).join(' ');
+  ck('orderedMissions : la retirée à venir, la retirée passée, les autres sans pilote par identifiant (un convoyage seul ne compte pas), puis les affectées par identifiant avec leurs pilotes, retirés exclus, la plus récente d\'abord',
+    o.ok && said(o.v) ===
+    'X-909A: X-908A: X-902A: X-903A: X-905A: X-906A: X-907A: X-910A: X-901A:DEF+GHI X-904A:MNO', o.ok ? said(o.v) : o);
+  ck('orderedMissions : un tri, jamais une coupe — les dix missions du registre y sont ; les premières sont celles de l\'onglet, dans son ordre',
+    o.ok && o.v.length === 10 && JSON.stringify(o.v.slice(0, 8).map(x => x.id)) === JSON.stringify(T.unassignedOf(reg, index, NOW).map(
+      x => x.id)), o);
+  const found = safe(() => ch(reg, 'recherche', 8, index));
+  ck('missionChoices : la recherche garde l\'ordre et la mention (X-905A sans pilote, puis X-901A affectée)', found.ok && said(found.v
+    .list) === 'X-905A: X-901A:DEF+GHI', found);
+  const lost = safe(() => T.orderedMissions(reg, {
+    assignments: 'x'
+  }, NOW));
+  ck('orderedMissions : un index illisible — toutes les missions par identifiant, aucune mention', lost.ok && lost.v.length === 10 && lost.v
+    .every(x => x.pilots.length === 0) && lost.v[0].id === 'X-901A', lost);
+  ck('« déjà affectée à {p} » dans les quatre langues', Array.isArray(TX.taken) && TX.taken[0] === 'déjà affectée à {p}' && TX.taken
+    .length === 4 && TX.taken.every(x => x.includes('{p}')), TX.taken);
 
   // ---- l'heure qu'une plage fixe : free.js firstFreeAt, week.js dayOf at
   const piece = (a, b, cat = 'tout', whole = false) => ({
