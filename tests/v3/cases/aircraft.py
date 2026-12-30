@@ -3548,11 +3548,12 @@ def _hist_open(c, reg):
 
 _HIST_READ = r"""() => { const g = document.querySelector('[data-module=aircraft] [data-hist]'), t = e => (e?.textContent || '').replace(/\s+/g, ' ').trim();
   return { legend: t(g.querySelector('legend')), items: [...g.querySelectorAll('.ac-hist > li')].map(li => [li.dataset.ev ? 'ev' : li.hasAttribute('data-hard') ? 'hard' : 'derog:' + li.dataset.derog,
-      t(li.querySelector('span')), t(li.querySelector('small')), li.querySelector('button') ? [t(li.querySelector('button')), li.querySelector('button').getAttribute('aria-label')] : null]),
+      li.querySelector('.ac-hline') ? [...li.querySelectorAll('.ac-hline > span')].map(t).join(' | ') : t(li.querySelector('span')), t(li.querySelector('small')), li.querySelector('button') ? [t(li.querySelector('button')), li.querySelector('button').getAttribute('aria-label')] : null]),
     late: !!g.querySelector('.ac-hlate') && getComputedStyle(g.querySelector('.ac-hlate')).color !== getComputedStyle(g).color,
     changes: t(document.querySelector('[data-module=aircraft] [data-changes]')),
     primary: [...document.querySelectorAll('[data-module=aircraft] button.primary')].map(t),
-    wraps: [...g.querySelectorAll('.ac-hist > li > span')].filter(s => s.getClientRects().length > 1).map(t), scroll: document.documentElement.scrollWidth > innerWidth } }"""
+    rows: [...g.querySelectorAll('.ac-hline')].map(l => { const p = [...l.children]; return p.length < 2 ? 1 : p[1].getBoundingClientRect().top > p[0].getBoundingClientRect().top + 2 ? 2 : 1 }),
+    cut: [...g.querySelectorAll('.ac-hline > span')].filter(s => s.getClientRects().length > 1 || s.scrollWidth > s.clientWidth + 1).map(t), scroll: document.documentElement.scrollWidth > innerWidth } }"""
 
 
 @case('K3481', 'SOG-0989 lot 2, the group « Historique » of the editor of an aircraft (the mockup looked at by the ergonomist, 30 Dec 2026): the events, newest first, '
@@ -3581,9 +3582,10 @@ def k3481(c):
              what='French left')
         return c.check_errors()
     c.eq(r['items'], [['derog:open', '3 vols au-delà de la révision depuis le 21 mai', '', None],
-                      ['ev', '1er mai · Révision rapide · 1 100 h · 350 EUR', 'Filtre changé', ['', 'Supprimer cet évènement']],
-                      ['ev', '1er mai · Acquisition · 1 100 h', '', ['', 'Supprimer cet évènement']]], 'what the group says', what='items')
-    c.eq(r['primary'], ['Enregistrer'], '« Enregistrer » the only filled button', what='layout')
+                      ['ev', '1er mai · Révision rapide | 1 100 h · 350 EUR', 'Filtre changé', ['', 'Supprimer cet évènement']],
+                      ['ev', '1er mai · Acquisition | 1 100 h', '', ['', 'Supprimer cet évènement']]], 'what the group says', what='items')
+    c.eq([r['primary'], r['cut'], r['rows'][0]], [['Enregistrer'], [], 2 if c.width < 1000 else 1],
+         '« Enregistrer » the only filled button; no piece cut in its middle; at 390 the counter and cost under the day and kind, on one line wide', what='layout')
     c.js("() => document.querySelector('[data-module=aircraft] [data-hist]').scrollIntoView({ block: 'start' })")
     c.wait(300)
     c.shot(f'K3481_historique_{c.width}.png')
@@ -3600,10 +3602,13 @@ def k3481(c):
     c.tap('[data-module=aircraft] [data-do="hist-push"]')
     c.until("/Prochaine échéance/.test(document.querySelector('[data-module=aircraft] [data-changes]').textContent)", what='the next due said')
     r = c.js(_HIST_READ)
-    c.eq([[x[0] for x in r['items']], r['items'][0][1]], [['ev', 'derog:past', 'ev', 'ev'], '14 juin · Révision rapide · 1 154,1 h · 120 EUR'],
+    c.eq([[x[0] for x in r['items']], r['items'][0][1]], [['ev', 'derog:past', 'ev', 'ev'], '14 juin · Révision rapide | 1 154,1 h · 120 EUR'],
          'the new check at the head; the flights beyond the check at their date, quiet', what='after add')
     c.ok(r['changes'].startswith('1 évènement à enregistrer. Prochaine échéance : révision dans 50 h') and 'après' not in r['changes'], r['changes'],
          'the line of changes says what will be saved and the next due, before « Enregistrer »')
+    c.js("() => document.querySelector('[data-module=aircraft] [data-hist]').scrollIntoView({ block: 'start' })")
+    c.wait(300)
+    c.shot(f'K3481_apres_ajout_{c.width}.png')
     c.tap('[data-module=aircraft] [data-do="save"]')
     d = c.until_doc('airline/fleet.json', lambda d: len(((d or {}).get('aircraft') or [{}])[0].get('events') or []) == 3, 'the event written in the fleet file')
     c.eq(d['aircraft'][0]['events'][-1], {'kind': 'check', 'date': '2031-06-14', 'hours': 1154.1, 'cost': 120, 'note': 'Visite'}, 'the event as entered', what='written')

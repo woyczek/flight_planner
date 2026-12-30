@@ -128,11 +128,14 @@ export function pendingText(ctx, hist, due) {
   return parts.join(' ');
 }
 
-/** Le texte d'un évènement : « Révision rapide · 1 204 h · 350 EUR » (le coût sans monnaie si la compagnie n'en a pas choisi). */
-function eventText(ctx, e, currency) {
-  const kind = e.kind === 'state' ? ctx.t(e.state === 'maintenance' ? TX.maintenance : TX.service) : ctx.t(TX[e.kind]);
-  return [kind, `${qty(ctx, e.hours)}${NB}h`, e.cost !== undefined ? `${qty(ctx, e.cost)}${currency ? `${NB}${currency}` : ''}` : '']
-    .filter(Boolean).join(' · ');
+/** Les deux morceaux d'un évènement (l'ergonome, 30 déc. 2026 : jamais coupés en leur milieu, côte à côte comme la ligne d'état de la flotte,
+ *  sans « · » entre eux ; le second passe dessous quand la ligne est étroite) : « 1er mai · Révision rapide » et « 1 204 h · 350 EUR » (le coût
+ *  sans monnaie si la compagnie n'en a pas choisi). */
+function eventHtml(ctx, e, currency) {
+  const kind = e.kind === 'state' ? ctx.t(e.state === 'maintenance' ? TX.maintenance : TX.service) : ctx.t(TX[e.kind]),
+    nums = [`${qty(ctx, e.hours)}${NB}h`, e.cost !== undefined ? `${qty(ctx, e.cost)}${currency ? `${NB}${currency}` : ''}` : ''].filter(Boolean)
+    .join(' · ');
+  return `<span class="ac-hline"><span><b>${esc(dayOf(ctx, e.date))}</b> · ${esc(kind)}</span><span>${esc(nums)}</span></span>`;
 }
 
 /** Le groupe « Historique ». hist : { base, added, removed } ; row : la ligne d'état de l'aéronef (hards, derog) ou null ; open : la ligne
@@ -149,10 +152,10 @@ export function historyHtml(ctx, {
     items = listOf(hist),
     entries = [...items.map(x => ({
       date: x.e.date,
-      html: `<li data-ev="${esc(x.key)}"><span><b>${esc(dayOf(ctx, x.e.date))}</b> · ${esc(eventText(ctx, x.e, currency))}</span><button type="button" class="ac-hdel" data-do="hist-del" data-ev="${esc(x.key)}" aria-label="${esc(t(TX.del))}" title="${esc(t(TX.del))}">${svg('trash', { size: 18 })}</button>${x.e.note ? `<small>${esc(x.e.note)}</small>` : ''}</li>`
+      html: `<li data-ev="${esc(x.key)}">${eventHtml(ctx, x.e, currency)}<button type="button" class="ac-hdel" data-do="hist-del" data-ev="${esc(x.key)}" aria-label="${esc(t(TX.del))}" title="${esc(t(TX.del))}">${svg('trash', { size: 18 })}</button>${x.e.note ? `<small>${esc(x.e.note)}</small>` : ''}</li>`
     })), ...(row?.hards || []).map(h => ({
       date: h.date,
-      html: `<li class="ac-hquiet" data-hard><span><b>${esc(dayOf(ctx, h.date))}</b> · ${esc(t(TX.hard))}</span>${h.note ? `<small>« ${esc(h.note)} »</small>` : ''}</li>`
+      html: `<li class="ac-hquiet" data-hard><span class="ac-hline"><span><b>${esc(dayOf(ctx, h.date))}</b> · ${esc(t(TX.hard))}</span></span>${h.note ? `<small>« ${esc(h.note)} »</small>` : ''}</li>`
     }))];
   // les vols au-delà de la révision : une alerte tant qu'aucune révision ne les a suivis ; après une révision, un fait passé à sa date
   const d = row?.derog;
@@ -194,6 +197,8 @@ export const HIST_STYLE = `[data-module="aircraft"] .ac-hist{list-style:none;mar
 [data-module="aircraft"] .ac-hist>li:first-child{border-top:0}
 [data-module="aircraft"] .ac-hist b{font-weight:600}
 [data-module="aircraft"] .ac-hist small{grid-column:1;color:var(--sog-muted)}
+[data-module="aircraft"] .ac-hline{display:flex;flex-wrap:wrap;gap:0 1em}
+[data-module="aircraft"] .ac-hline>span{white-space:nowrap}
 [data-module="aircraft"] .ac-hist .ac-hquiet{color:var(--sog-muted)}
 [data-module="aircraft"] .ac-hist .ac-hlate{color:var(--sog-warn)}
 [data-module="aircraft"] .ac-hdel{min-width:var(--sog-touch);min-height:var(--sog-touch);padding:0;display:inline-flex;align-items:center;justify-content:center}
