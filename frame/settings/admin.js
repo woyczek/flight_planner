@@ -356,13 +356,14 @@
     else chain[chain.length - 1][last] = value;
     for (let i = chain.length - 1; i > 0 && !Object.keys(chain[i]).length; i--) delete chain[i - 1][path[i - 1]];
   }
-  /** Le fichier des réglages de la compagnie courante : { path, doc } (doc : l'objet lu, null s'il manque). */
-  async function costsFile(c, fresh) {
+  /** Le fichier des réglages de la compagnie courante : { path, doc } (doc : l'objet lu, null s'il manque). Lu par l'adaptateur (le cadre rend `{}` quand le fichier manque : un fichier absent est un `null`
+   *  ici, jamais un objet vide qu'on écrirait pour le créer) */
+  async function costsFile(c) {
     const a = await c.FD.airline();
     const path = `${a?.root || 'airline/'}settings.json`;
-    const doc = fresh ? await costsOf(c).get(path, {
+    const doc = await costsOf(c).get(path, {
       wait: true
-    }).catch(() => null) : a?.settings;
+    }).catch(() => null);
     return {
       path,
       doc: doc && typeof doc === 'object' && !Array.isArray(doc) ? doc : null
@@ -386,7 +387,7 @@
     const lang = t(['fr', 'en', 'de', 'es']),
       [{
         doc
-      }, FU] = await Promise.all([costsFile(c, false).catch(() => ({
+      }, FU] = await Promise.all([costsFile(c).catch(() => ({
         doc: null
       })), fuelUnits()]);
     if (!doc) return `<p class="f-msg" data-kind="warn">${esc(t(T.costsNoFile))}</p>`;
@@ -408,7 +409,7 @@
       <h3>${esc(t(T.costsInspect))}</h3>
       <div class="f-grid">${field('check', T.costsCheck)}${field('overhaul', T.costsOverhaul)}</div>
       <h3>${esc(t(T.costsHead))}</h3>
-      <label class="f-field">${esc(t(T.costsCurrency))}<select data-cost="currency" data-was="${esc(cur)}"><option value="">—</option>${list.map(k => `<option value="${k}"${k === cur ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
+      <label class="f-field">${esc(t(T.costsCurrency))}<select data-cost="currency" data-was="${esc(cur)}"><option value="">—</option>${list.map(k => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
       <p class="f-muted" data-cost-currency-note hidden>${esc(t(T.costsCurrencyNote))}</p>
       ${field('hourly', T.costsHourly)}
       <div class="f-field" role="group" aria-label="${esc(t(T.costsPrice))}"><span>${esc(t(T.costsPrice))}</span>
@@ -469,13 +470,20 @@
       shown
     };
   }
+  let costsQueue = Promise.resolve();
   /** Écrit les `edits` dans les réglages de la compagnie courante, le reste du fichier intact (relu à l'instant) ; vrai s'il a fallu écrire, faux si le fichier disait déjà cela ;
-   *  lève sans fichier de réglages, ou si l'écriture est refusée. `who` : le trigramme de l'écrivain. */
-  async function costsSave(c, t, edits, who) {
+   *  lève sans fichier de réglages, ou si l'écriture est refusée. `who` : le trigramme de l'écrivain. Une écriture à la fois. */
+  const costsSave = (c, t, edits, who) => {
+    // une écriture à la fois : deux champs quittés de suite partent chacun du fichier relu après la précédente (jamais du même document)
+    const run = costsQueue.then(() => costsWrite(c, t, edits, who));
+    costsQueue = run.catch(() => {});
+    return run;
+  };
+  async function costsWrite(c, t, edits, who) {
     const {
       path,
       doc
-    } = await costsFile(c, true);
+    } = await costsFile(c);
     if (!doc) throw new Error(t(T.costsNoFile));
     const next = structuredClone(doc);
     for (const [p, x] of edits) costsSet(next, p, x);

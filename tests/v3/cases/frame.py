@@ -30029,7 +30029,7 @@ vm.runInContext(fs.readFileSync(root+'frame/settings/admin.js','utf8'),ctx,{file
 const A=win.SogSettingsParts.admin,T=win.SogSettingsKit.T;
 const tt=lang=>{const i=['fr','en','de','es'].indexOf(lang);return (row,v)=>{if(!Array.isArray(row))return row;if(row.length===4&&row.every(x=>['fr','en','de','es'].includes(x)))return lang;let s=row[i]??row[0];if(v)s=s.replace(/\{(\w+)\}/g,(m,k)=>v[k]??m);return s}};
 const files=new Map(),puts=[];let current={code:'default',root:'airline/'};
-const cx=(lang='fr')=>({c:{FD:{airline:async()=>({root:current.root,code:current.code,settings:files.get(current.root+'settings.json')??null}),adapter:d=>({get:async p=>files.get(p)??null,put:async(p,v)=>{puts.push(p);files.set(p,JSON.parse(JSON.stringify(v)))}})},notify(){}},t:tt(lang),id:{trigram:'ABC'}});
+const cx=(lang='fr')=>({c:{FD:{airline:async()=>({root:current.root,code:current.code,settings:files.get(current.root+'settings.json')??{}}),adapter:d=>({get:async p=>files.get(p)??null,put:async(p,v)=>{puts.push(p);files.set(p,JSON.parse(JSON.stringify(v)))}})},notify(){}},t:tt(lang),id:{trigram:'ABC'}});
 (async()=>{const FU=await import(pathToFileURL(root+'frame/lib/fuel_units.js').href);
 """ + body + r"""
 })().then(r=>process.stdout.write(JSON.stringify(r)),e=>{console.error(String(e&&e.stack||e));process.exit(3)})
@@ -30071,7 +30071,7 @@ def k3500(c):
                                            fuel: { price: { value: 0, per: 'gal' }, density: { jet: 2.5, avgas: 0.3 } } });
       out.odd = await A.costsHtml(cx('fr'));
       files.delete('airline/settings.json');
-      out.none = await A.costsHtml(cx('fr'));
+      out.none = await A.costsHtml(cx('fr'));   // le cadre rend `{}` d'un fichier absent (airline().settings) : le volet lit le fichier lui-même
       out.jetDefault = FU.density('jet'); out.avgasDefault = FU.density('avgas');
       return out;
     """)
@@ -30140,6 +30140,8 @@ def k3502(c):
       for (const [k, x] of [['check', ''], ['overhaul', ''], ['price', ''], ['jet', '']]) await save(k, k === 'price' ? { price: '', per: 'L' } : { raw: x });
       out.afterClears = JSON.parse(JSON.stringify(files.get('airline/settings.json')));
       current = { code: 'sog', root: 'airline/sog/' }; files.set('airline/sog/settings.json', { name: 'Autre', currency: 'USD' });
+      await Promise.all([save('check', { raw: '50' }), save('overhaul', { raw: '500' }), save('jet', { raw: '0,8' })]); out.queued = JSON.parse(JSON.stringify(files.get('airline/sog/settings.json')));
+      files.set('airline/sog/settings.json', { name: 'Autre', currency: 'USD' });
       await save('hourly', { raw: '400' }); out.sog = files.get('airline/sog/settings.json'); out.defaultUntouched = files.get('airline/settings.json').hourlyCost ?? null;
       current = { code: 'perso', root: 'pilot/ABC/airline/perso/' }; files.set('pilot/ABC/airline/perso/settings.json', { name: 'Personnel' });
       await save('hourly', { raw: '90' }); out.perso = files.get('pilot/ABC/airline/perso/settings.json');
@@ -30155,6 +30157,7 @@ def k3502(c):
          'the file keeps the name, the kind, the pages, the networks and the currency it held; the new keys sit at the paths of the specification; the writer and the instant are noted', what='file after the writes')
     c.eq([got['same'], got['putsAfterSame']], [False, 4], 'a value that changes nothing writes nothing', what='no change')
     c.eq(got['afterClears'], {**base, 'updated_at': '2026-12-30T10:00:00.000Z', 'by': 'ABC'}, 'removing every key leaves no empty « maintenance », « defaults », « fuel » nor « price » behind', what='file after the clears')
+    c.eq([(got['queued'].get('maintenance') or {}).get('defaults'), (got['queued'].get('fuel') or {}).get('density')], [{'checkEveryH': 50, 'overhaulEveryH': 500}, {'jet': 0.8}], 'three fields left one after the other, the writes in flight together, are all in the file: one write at a time, each from the file read after the one before', what='queued writes')
     c.eq([got['sog'].get('hourlyCost'), got['sog'].get('currency'), got['defaultUntouched'], got['perso'].get('hourlyCost')], [400, 'USD', None, 90], 'the file written is the one of the company that is current (a named company, the personal one), the other untouched', what='current company')
     c.ok(got['throws'] is not None, got['throws'], 'a company with no settings file throws (the sentence of the panel) instead of creating one')
     c.eq(sorted(got['putPaths']), ['airline/settings.json', 'airline/sog/settings.json', 'pilot/ABC/airline/perso/settings.json'], 'the paths written are the airline\'s, a company\'s and the personal one', what='written paths')
