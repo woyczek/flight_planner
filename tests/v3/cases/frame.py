@@ -30231,22 +30231,35 @@ def k3505(c):
 
 
 @case('K3504', 'Settings › Administration › « Coûts et maintenance » on the real screen (Full level): one button opens the panel; the two inspection intervals sit side by side, the price and its unit on ONE line under the one label « Prix du carburant », the two densities side by side, a number never takes the whole card at 1280; nothing is written while one types — a value is written when its field is left, the rest of the company file intact; an unacceptable value is refused under its field and nothing is written; the currency replaced by another says that nothing is converted, a currency chosen for the first time says nothing; no name of a file on screen',
-      'K', langs4=False, designs=('standard',), screens=True, night=False, tags=('settings', 'costs'),
+      'K', langs4=True, designs=('standard',), screens=True, night=False, tags=('settings', 'costs'),
       rule='SOG-0991 (the ergonomist, 30 Dec 2026): the fields go two by two on the frame\'s grid; the price and its unit on one line; never anything while typing, on leaving the field; the currency sentence only when a saved currency is replaced; no name of a file')
 def k3504(c):
     doc = {'schema': 1, 'name': 'Compagnie inventée', 'kind': 'va', 'pages': {'fleet': 'https://example.test/f'}, 'currency': 'EUR', 'hourlyCost': 320,
            'maintenance': {'defaults': {'checkEveryH': 100}}, 'fuel': {'price': {'value': 1.85, 'per': 'L'}}}
     c.open('settings?card=admin', docs=[['device/level.json', {'level': 3}, 'cache'], ['airline/settings.json', doc, 'document']])
     c.until("!!document.querySelector('[data-admin=\"costs\"]')", what='the « Coûts et maintenance » line is in the Administration card at the Full level')
-    c.eq(norm(c.js("document.querySelector('[data-admin=\"costs\"] > button').textContent")), 'Coûts et maintenance', 'the button is worded in the language of the run', what='button')
+    W = lambda key: tx('frame/settings/admin.js', key, c.lang)
+    c.eq(norm(c.js("document.querySelector('[data-admin=\"costs\"] > button').textContent")), norm(tx('frame/settings/admin_links.js', 'title', c.lang, after="id: 'costs'")), 'the button is worded in the language of the run', what='button')
     c.ok(not c.shown('[data-adminpanel="costs"]'), 'open before the tap', 'the panel is folded before the tap')
     c.tap('[data-admin="costs"] > button')
     c.until("window.__t.shown(document.querySelector('[data-adminpanel=\"costs\"]'))", what='the panel opens')
     vals = lambda: c.js("Object.fromEntries([...document.querySelectorAll('[data-costs] [data-cost]')].map(e => [e.dataset.cost, e.value]))")
-    c.eq(vals(), {'check': '100', 'overhaul': '', 'currency': 'EUR', 'hourly': '320', 'price': '1,85', 'per': 'L', 'jet': '', 'avgas': ''}, 'the panel shows the file: the empty fields are empty (never a zero), the numbers in the French form', what='values')
-    pos = c.js("""() => { const r = k => { const e = document.querySelector('[data-costs] [data-cost="' + k + '"]'); const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.left), Math.round(b.width)] };
+    dec = '.' if c.lang == 'en' else ','   # the number form follows the language of the screen
+    c.eq(vals(), {'check': '100', 'overhaul': '', 'currency': 'EUR', 'hourly': '320', 'price': '1' + dec + '85', 'per': 'L', 'jet': '', 'avgas': ''}, 'the panel shows the file: the empty fields are empty (never a zero), the numbers in the form of the language of the screen', what='values')
+    # the words: every label and sentence of the panel is there in the language of the run, none empty, none left in French
+    text = norm(c.js("document.querySelector('[data-adminpanel=\"costs\"]').textContent"))
+    words = ['costsInspect', 'costsCheck', 'costsOverhaul', 'costsHead', 'costsCurrency', 'costsHourly', 'costsPrice', 'costsDensity', 'costsJet', 'costsAvgas', 'costsDensityNote', 'costsRule']
+    c.eq([k for k in words if not W(k).strip() or norm(W(k)) not in text], [], 'every label and sentence of the panel is drawn, in the language of the run', what='missing words')
+    if c.lang != 'fr':
+        c.eq([k for k in words + ['costsCurrencyNote'] if norm(tx('frame/settings/admin.js', k, 'fr')) in text], [], 'no sentence of the panel is left in French', what='French left')
+    sel_txt = c.js("[...document.querySelectorAll('[data-costs] select[data-cost=\"per\"] option')].map(o => o.textContent.trim())")
+    c.eq(sel_txt, [W('costsPerL'), W('costsPerKg')], 'the unit of the price is said in the language of the run', what='unit words')
+    over = c.js("""() => { const card = document.querySelector('[data-card="admin"]').getBoundingClientRect(); const bad = [...document.querySelectorAll('[data-adminpanel="costs"] *')].filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > card.right + 1 || b.left < card.left - 1) }).map(e => e.tagName + (e.dataset.cost ? '[' + e.dataset.cost + ']' : '')); return { bad, w: document.documentElement.scrollWidth, v: innerWidth } }""")
+    c.eq(over['bad'], [], 'nothing of the panel goes out of the card, at the width of the run', what='overflow')
+    c.le(over['w'], over['v'], 'no horizontal scroll', what='page width')
+    pos = c.js("""(price) => { const r = k => { const e = document.querySelector('[data-costs] [data-cost="' + k + '"]'); const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.left), Math.round(b.width)] };
                    return { check: r('check'), overhaul: r('overhaul'), price: r('price'), per: r('per'), jet: r('jet'), avgas: r('avgas'), card: Math.round(document.querySelector('[data-card=\"admin\"]').getBoundingClientRect().width),
-                            labels: [...document.querySelectorAll('[data-costs] *')].filter(e => e.children.length === 0 && /Prix du carburant/.test(e.textContent) && !e.closest('select, option')).length } }""")
+                            labels: [...document.querySelectorAll('[data-costs] *')].filter(e => e.children.length === 0 && e.textContent.trim() === price && !e.closest('select, option')).length } }""", W('costsPrice'))
     c.eq([pos['check'][0], pos['jet'][0], pos['price'][0]], [pos['overhaul'][0], pos['avgas'][0], pos['per'][0]], 'the two intervals, the two densities and the price with its unit each sit on one line', what='pairs')
     c.ok(pos['check'][1] < pos['overhaul'][1] and pos['jet'][1] < pos['avgas'][1] and pos['price'][1] < pos['per'][1], pos, 'side by side, in the order of the sentence')
     c.eq(pos['labels'], 1, 'the label « Prix du carburant » is said once (the unit has no label of its own)', what='price label')
@@ -30280,6 +30293,7 @@ def k3504(c):
     c.page.select_option('[data-cost="currency"]', 'USD')
     d = c.until_doc('airline/settings.json', lambda d: d and d.get('currency') == 'USD', what='the currency is written')
     c.ok(c.shown('[data-cost-currency-note]'), 'hidden', 'a saved currency replaced by another says that nothing is converted')
+    c.eq(norm(c.js("document.querySelector('[data-cost-currency-note]').textContent")), norm(W('costsCurrencyNote')), 'the sentence is the one of the language of the run', what='currency sentence')
     c.eq([d.get('hourlyCost'), d['fuel']['price']['value']], [320, 2.4], 'changing the currency converts nothing', what='numbers kept')
     # a density outside the bounds of the frame is refused; an empty field leaves no key
     c.page.fill('[data-cost="jet"]', '2')
