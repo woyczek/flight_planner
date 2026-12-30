@@ -1,7 +1,7 @@
 // V3 aircraft — le groupe « Coûts » de la fiche d'un aéronef dans Flotte (SOG-0990, lot 3 ; SPEC § 3 bis L7 ; direction de l'ergonome,
 // 30 déc. 2026) : sur la période choisie (le sélecteur du bloc « État des aéronefs » de Mes vols : ses valeurs et ses mots), les vols comptés,
-// leurs heures de vol et leur coût (heures, carburant), puis À PART la maintenance tapée sur les évènements — jamais additionnées : un
-// coût horaire porte souvent déjà une provision de maintenance — ; ce qui manque, une ligne par cause (trois au plus), et une fois le
+// leurs heures de vol et leur coût : heures, carburant, et la maintenance tapée sur les évènements de la période, AJOUTÉE au total
+// (l'utilisateur, 30 déc. 2026 : « il faut ajouter les coûts de maintenance ») ; ce qui manque, une ligne par cause (trois au plus), et une fois le
 // chemin vers Réglages › Administration › « Coûts et maintenance » quand une cause est un réglage absent. Le calcul est fleet_costs.js ;
 // les mots, ici seulement. Rien n'est écrit.
 //   TX ; PERIODS ; costsHtml(ctx, { costs, period }) → le groupe ; COSTS_STYLE : son style, posé par l'hôte
@@ -31,11 +31,10 @@ export const TX = {
   atLeast: ['au moins {c}', 'at least {c}', 'mindestens {c}', 'al menos {c}'],
   hours: ['heures {c}', 'hours {c}', 'Stunden {c}', 'horas {c}'],
   fuel: ['carburant {c}', 'fuel {c}', 'Kraftstoff {c}', 'combustible {c}'],
-  maint1: ['Maintenance\u202f: {c} · 1 évènement', 'Maintenance: {c} · 1 event', 'Wartung: {c} · 1 Ereignis',
-    'Mantenimiento: {c} · 1 evento'
-  ],
-  maintN: ['Maintenance\u202f: {c} · {n} évènements', 'Maintenance: {c} · {n} events', 'Wartung: {c} · {n} Ereignisse',
-    'Mantenimiento: {c} · {n} eventos'
+  // la maintenance de la période, troisième part du total (l'utilisateur, 30 déc. 2026), son nombre d'évènements entre parenthèses
+  maint1: ['maintenance {c} (1 évènement)', 'maintenance {c} (1 event)', 'Wartung {c} (1 Ereignis)', 'mantenimiento {c} (1 evento)'],
+  maintN: ['maintenance {c} ({n} évènements)', 'maintenance {c} ({n} events)', 'Wartung {c} ({n} Ereignisse)',
+    'mantenimiento {c} ({n} eventos)'
   ],
   // ce qui manque, par cause (le nombre de vols) ; la cause d'un réglage absent mène une fois à « Coûts et maintenance »
   hourly1: ['1 vol sans coût des heures\u202f: coût horaire non réglé', '1 flight without an hours cost: no hourly cost set',
@@ -111,9 +110,16 @@ export function costsHtml(ctx, {
     opts = PERIODS.map(p => `<option value="${p}"${p === period ? ' selected' : ''}>${esc(t(TX[WORD[p]]))}</option>`).join(''),
     head = `<div class="ac-chead"><h3>${esc(t(TX.legend))}</h3><select data-k="acperiod" aria-label="${esc(t(TX.period))}">${opts}</select></div>`;
   const lines = [];
-  if (!c.count) lines.push(`<p class="f-muted" data-cost-none>${esc(t(TX.noFlight))}</p>`);
-  else {
-    const sum = c.hours + c.fuel,
+  // la maintenance de la période, une part du total ; un zéro se tait
+  const maint = c.maintenanceCount && c.maintenance ? t(c.maintenanceCount === 1 ? TX.maint1 : TX.maintN, {
+    c: money(ctx, c.maintenance, cur),
+    n: c.maintenanceCount
+  }) : '';
+  if (!c.count) {
+    lines.push(`<p class="f-muted" data-cost-none>${esc(t(TX.noFlight))}</p>`);
+    if (maint) lines.push(`<p class="ac-cline f-muted" data-cost-parts><span>${esc(maint)}</span></p>`);
+  } else {
+    const sum = c.total,
       total = sum || c.partial ? money(ctx, sum, cur) : '',
       // morceaux insécables ; un zéro se tait, sauf quand il est l'information (rien de compté : le total ne se dit pas du tout)
       bits = [t(c.count === 1 ? TX.flight1 : TX.flightN, {
@@ -127,7 +133,7 @@ export function costsHtml(ctx, {
         c: money(ctx, c.hours, cur)
       }) : '', c.fuel ? t(TX.fuel, {
         c: money(ctx, c.fuel, cur)
-      }) : ''].filter(Boolean);
+      }) : '', maint].filter(Boolean);
     lines.push(`<p class="ac-cline" data-cost-flights>${bits.map(b => `<span>${esc(b)}</span>`).join('')}</p>`);
     if (parts.length) lines.push(`<p class="ac-cline f-muted" data-cost-parts>${parts.map(b => `<span>${esc(b)}</span>`).join('')}</p>`);
   }
@@ -137,11 +143,6 @@ export function costsHtml(ctx, {
     lines.push(`<ul class="ac-cmiss" data-cost-missing>${causes.map(([k, n]) => `<li data-cause="${esc(k)}">${esc(t(TX[`${k}${n === 1 ? 1 : 'N'}`], { n }))}</li>`).join('')}</ul>`);
     if (causes.some(([k]) => SETTING.has(k))) lines.push(`<p class="ac-cline" data-cost-settings><a href="${SETTINGS_HREF}">→ ${esc(t(TX.settings))}</a></p>`);
   }
-  // la maintenance en dernier (l'ergonome, 30 déc. 2026) : les causes expliquent « au moins » et parlent des vols, elles viennent sous eux
-  if (c.maintenanceCount) lines.push(`<p class="ac-cline" data-cost-maint><span>${esc(t(c.maintenanceCount === 1 ? TX.maint1 : TX.maintN, {
-    c: money(ctx, c.maintenance, cur),
-    n: c.maintenanceCount
-  }))}</span></p>`);
   return `<section class="ac-costs" data-costs>${head}${lines.join('')}</section>`;
 }
 

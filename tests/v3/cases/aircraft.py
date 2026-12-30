@@ -3785,11 +3785,11 @@ def k3497(c):
          'the rates: the sheet first; a currency of three capitals; a price per L or kg, with its unit; never a negative', what='ratesOf')
     t = r['tot']
     c.eq([t['count'], t['minutes'], t['hours'], t['fuel'], t['total'], t['maintenance'], t['maintenanceCount'], t['partial'], t['missing'], t['currency']],
-         [2, 180, 1800, 200, 2000, 350, 1, True, {'fuel': 1}, 'EUR'],
+         [2, 180, 1800, 200, 2350, 350, 1, True, {'fuel': 1}, 'EUR'],
          'F-XQ12 over the period: 2 flights (the one met twice once; before its acquisition, before the period, of another airline, of another aircraft: '
-         'not), 3 h, the check of the period; one flight without its fuel said', what='aircraftCosts')
-    c.eq(r['all'], [3, 1349, 2800], 'over all time: the flight of March and the check of February too, never the acquisition; the total is the flights\' '
-         '(the maintenance said apart, never added)', what='all')
+         'not), 3 h, the check of the period ADDED to the total (the user, 30 Dec 2026); one flight without its fuel said', what='aircraftCosts')
+    c.eq(r['all'], [3, 1349, 4149], 'over all time: the flight of March and the check of February too, never the acquisition; the total is the flights\' '
+         '2 800 plus the maintenance 1 349', what='all')
     c.eq(r['since'], ['2031-04-20', '2031-05-13', '2031-01-01', ''], 'the periods, the bounds of the tracks of Mes vols', what='periodSince')
     c.check_errors()
 
@@ -3799,7 +3799,7 @@ _K3498_READ = r"""() => { const g = document.querySelector('[data-module=aircraf
   if (!g) return null;
   const sp = sel => [...g.querySelectorAll(sel + ' > span')].map(t);
   return { legend: t(g.querySelector('h3')), period: g.querySelector('[data-k=acperiod]').value, options: [...g.querySelectorAll('option')].map(t),
-    flights: sp('[data-cost-flights]'), parts: sp('[data-cost-parts]'), maint: t(g.querySelector('[data-cost-maint]')),
+    flights: sp('[data-cost-flights]'), parts: sp('[data-cost-parts]'), maint: g.querySelectorAll('[data-cost-maint]').length,
     missing: [...g.querySelectorAll('[data-cost-missing] li')].map(t), link: g.querySelector('[data-cost-settings] a')?.getAttribute('href') || '',
     after: !!g.closest('[data-pane=sheet]') && g.nextElementSibling?.querySelector('[data-do=modify]') ? true : false,
     wraps: [...g.querySelectorAll('.ac-cline > span')].every(e => getComputedStyle(e).whiteSpace === 'nowrap'),
@@ -3808,7 +3808,7 @@ _K3498_READ = r"""() => { const g = document.querySelector('[data-module=aircraf
 
 @case('K3498', 'SOG-0990 lot 3, the group « Coûts » of the sheet of an aircraft in Compagnie › Flotte (the ergonomist, 30 Dec 2026): on the period of the '
       'selector of Mes vols\' tracks (30 jours first), the flights of THIS registration in the airline\'s reports, their hours flown and their cost (hours, fuel; '
-      '« au moins » when a part is missing), the maintenance typed on its events APART, never added; what is missing, one line per cause, three at most, and '
+      '« au moins » when a part of a flight is missing), plus the maintenance typed on its events of the period, a third part ADDED to the total (the user, 30 Dec 2026); what is missing, one line per cause, three at most, and '
       'once the way to Réglages › « Coûts et maintenance » when a cause is a setting', 'K', tags=('aircraft',), designs=('standard',), screens=True, night=False,
       rule='invented fleet, reports and settings: the hourly cost and the fuel price of the airline (no hourly cost on the sheet)')
 def k3498(c):
@@ -3827,8 +3827,8 @@ def k3498(c):
     # 30 jours (since 15 May): X-900A (and its double X-900B, once) 95 min, 400 kg used; X-901A 80 min and X-903A 75 min, no fuel noted
     c.eq([r['legend'], r['period'], r['options'], r['flights'], r['parts'], r['maint'], r['missing'], r['link'], r['after'], r['wraps']],
          ['Coûts', '30d', ['30 jours', '7 jours', 'Cette année', 'Tout'], ['3 vols', '4 h 10 de vol', 'au moins 3 220 EUR'],
-          ['heures 2 500 EUR', 'carburant 720 EUR'], '', ['2 vols sans carburant noté dans leur compte rendu'], '', True, True],
-         '30 days: 3 flights, 4 h 10 × 600 = 2 500, 400 kg × 1.8 = 720, « au moins » with 2 flights without fuel; no maintenance in the period; no setting missing',
+          ['heures 2 500 EUR', 'carburant 720 EUR'], 0, ['2 vols sans carburant noté dans leur compte rendu'], '', True, True],
+         '30 days: 3 flights, 4 h 10 × 600 = 2 500, 400 kg × 1.8 = 720, « au moins » with 2 flights without fuel; no maintenance in the period (no part, no zero); no setting missing',
          what='30 days')
     if c.width in (390, 1280):
         c.page.locator('[data-module=aircraft] [data-pane=sheet] [data-costs]').scroll_into_view_if_needed()
@@ -3838,10 +3838,10 @@ def k3498(c):
             "/54/.test(document.querySelector('[data-module=aircraft] [data-cost-flights]').textContent)", what='this year')
     r = c.js(_K3498_READ)
     c.eq([r['flights'], r['parts'], r['maint'], r['missing']],
-         [['4 vols', '54 h 10 de vol', 'au moins 33 220 EUR'], ['heures 32 500 EUR', 'carburant 720 EUR'], 'Maintenance : 350 EUR · 1 évènement',
+         [['4 vols', '54 h 10 de vol', 'au moins 33 570 EUR'], ['heures 32 500 EUR', 'carburant 720 EUR', 'maintenance 350 EUR (1 évènement)'], 0,
           ['3 vols sans carburant noté dans leur compte rendu']],
-         'this year: X-908A too (50 h); the check of 1 May said APART (350), never added to the flights', what='year')
-    c.eq(r['order'], ['ac-chead', 'costFlights', 'costParts', 'costMissing', 'costMaint'], 'the causes under the flights they explain, the maintenance last',
+         'this year: X-908A too (50 h); the check of 1 May (350) a third part, ADDED to the total: 32 500 + 720 + 350', what='year')
+    c.eq(r['order'], ['ac-chead', 'costFlights', 'costParts', 'costMissing'], 'the causes under the flights they explain; no line of maintenance apart (the same number twice)',
          what='order')
     if c.width in (390, 1280):
         c.page.locator('[data-module=aircraft] [data-pane=sheet] [data-costs]').scroll_into_view_if_needed()

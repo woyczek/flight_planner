@@ -8,7 +8,7 @@
 //     connues (null sans aucune) ; causes : 'block' (pas d'heures de bloc), 'hourly' (pas de coût horaire), 'fuel' (pas de carburant noté),
 //     'price' (pas de prix du carburant), 'density' (unité du compte rendu et du prix, l'une en masse, l'autre en volume, sans densité connue)
 //   aircraftCosts({ aircraft, flights, sheet, settings, since, airline, personal, me }) → { count, minutes, hours, fuel, total (les VOLS :
-//     heures + carburant), maintenance, maintenanceCount (à part, jamais ajoutée au total : un coût horaire porte souvent déjà sa provision),
+//     heures + carburant + maintenance : l'utilisateur, 30 déc. 2026), maintenance, maintenanceCount (les coûts tapés sur ses évènements),
 //     partial, missing: { cause: nombre de vols }, currency } pour UN aéronef ; since 'AAAA-MM-JJ' ('' : tout)
 //   periodSince(period, now) → 'AAAA-MM-JJ' | '' : le premier jour de '7d', '30d' (maintenant moins 7 ou 30 jours), 'year' ; '' pour
 //     'all' — les bornes du sélecteur des trajets de Mes vols (stats/tracks.js periodStart)
@@ -136,7 +136,8 @@ export function aircraftCosts({
   out.hours = cents(out.hours);
   out.fuel = cents(out.fuel);
   out.maintenance = cents(out.maintenance);
-  out.total = cents(out.hours + out.fuel); // les vols seuls : la maintenance se dit à part
+  out.total = cents(out.hours + out.fuel + out
+    .maintenance); // la maintenance AJOUTÉE (l'utilisateur, 30 déc. 2026 : « il faut ajouter les coûts de maintenance »)
   out.minutes = Math.round(out.minutes);
   return out;
 }
