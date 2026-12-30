@@ -3452,3 +3452,72 @@ def k3261(c):
         'note F': (True, [], True),
         'big': (None, True, {}),
     }, 'the deleted record takes its entry out, once and only that one; nothing else moves', what='the registry after a deletion')
+
+
+@case('K3262', 'Report bridge: the track of a flight (`measured.track`, points [lat, lon, alt] written by « Garder ce vol ») never enters the registry cr/missions.yaml (tools/report_bridge.py `entry_of`, NEVER) — the rest of `measured` is copied as before; a track alone leaves no empty `measured`; a changed track alone does not rewrite the registry; a deletion still takes the entry out; the record itself keeps its track; a `measured` that is not a table is left alone',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS, 30 Dec 2026 (the Ergonomist, accepted condition of Sécurisation): the bridge copies a whole record but schema, updated_at and by — the track would be doubled in the registry and could stay there after « Retirer » or after the record is deleted')
+def k3262(c):
+    import json
+    import tempfile
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import report_bridge as RB
+
+    track = [[43.0 + i / 1000, 5.0 + i / 1000, 1000 + 10 * i] for i in range(100)]
+
+    def fiche(n, **extra):
+        return {'schema': 'sog-report/1', 'updated_at': '2026-10-22T08:00:00.000Z', 'by': 'TST', 'schemaVersion': 2, 'family': 'HEMS',
+                'metadata': {'missionId': f'CRM-A{n:02d}-0', 'date': '2026-09-23', 'reportedBy': 'RBR'}, 'remarks': {'observations': f'fiche {n}'}, **extra}
+
+    def put(d, rel, v):
+        full = os.path.join(d, *rel.split('/'))
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        open(full, 'w', encoding='utf-8', newline='').write(json.dumps(v))
+        return full
+
+    def registry(d):
+        return RB.load(open(os.path.join(d, 'cr', 'missions.yaml'), encoding='utf-8').read())['missions']
+
+    got = {}
+    with tempfile.TemporaryDirectory() as d:
+        put(d, 'cr/reports/2026/CRM-A01-0.json', fiche(1, measured={'fuelKg': 34.5, 'from': '2026-09-23T08:00:00Z', 'track': track}))
+        put(d, 'cr/reports/2026/CRM-A02-0.json', fiche(2, measured={'track': track}))
+        put(d, 'cr/reports/2026/CRM-A03-0.json', fiche(3, measured='texte'))
+        put(d, 'cr/reports/2026/CRM-A04-0.json', fiche(4, measured={'fuelKg': 10.0}))
+        r = RB.bridge(d)
+        reg = os.path.join(d, 'cr', 'missions.yaml')
+        text = open(reg, encoding='utf-8', newline='').read()
+        by = {m['metadata']['missionId']: m for m in registry(d)}
+        got['added'] = (len(r['added']), r.get('error'))
+        got['measured kept without the track'] = by['CRM-A01-0'].get('measured')
+        got['track alone'] = ('measured' in by['CRM-A02-0'], by['CRM-A02-0'].get('remarks'))
+        got['not a table'] = by['CRM-A03-0'].get('measured')
+        got['no track'] = by['CRM-A04-0'].get('measured')
+        got['registry text'] = ('track' in text, '43.0' in text, len(text) < 4000)
+        got['record keeps its track'] = json.load(open(os.path.join(d, 'cr', 'reports', '2026', 'CRM-A01-0.json')))['measured']['track'] == track
+        got['again'] = RB.bridge(d)
+        # the track changes, the rest does not: the registry is not rewritten
+        before = open(reg, encoding='utf-8', newline='').read()
+        put(d, 'cr/reports/2026/CRM-A01-0.json', fiche(1, measured={'fuelKg': 34.5, 'from': '2026-09-23T08:00:00Z', 'track': track[:50]}))
+        r = RB.bridge(d)
+        got['track changed'] = (r.get('changed'), r.get('added'), open(reg, encoding='utf-8', newline='').read() == before)
+        # a deletion takes the entry out, as before
+        rel = 'cr/reports/2026/CRM-A01-0.json'
+        RB.remove(d, rel, os.path.join(d, *rel.split('/')))
+        r = RB.bridge(d)
+        got['deleted'] = (r.get('removed'), r.get('note'), sorted(m['metadata']['missionId'] for m in registry(d)))
+    key = lambda n: f'HEMS|CRM-A{n:02d}-0|2026-09-23'
+    c.eq(got, {
+        'added': (4, None),
+        'measured kept without the track': {'fuelKg': 34.5, 'from': '2026-09-23T08:00:00Z'},
+        'track alone': (False, {'observations': 'fiche 2'}),
+        'not a table': 'texte',
+        'no track': {'fuelKg': 10.0},
+        'registry text': (False, False, True),
+        'record keeps its track': True,
+        'again': {'changed': [], 'added': []},
+        'track changed': ([], [], True),
+        'deleted': ([key(1)], None, ['CRM-A02-0', 'CRM-A03-0', 'CRM-A04-0']),
+    }, 'the track stays in the record: the registry keeps the rest of the record and nothing of the track', what='the registry after a record with a track')

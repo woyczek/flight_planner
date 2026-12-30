@@ -279,8 +279,21 @@ def covers(have, want):
     return have == want
 
 
+# Parties d'une fiche qui n'entrent JAMAIS dans le registre : le trajet d'un vol (morceaux de points [lat, lon, alt]) se lit dans la fiche
+# cr/reports, lisible de toute la compagnie ; le copier ici le mettrait en double, et il y resterait après « Retirer » ou après la suppression.
+NEVER = (('measured', 'track'),)
+
+
 def entry_of(record):
-    return {k: v for k, v in record.items() if k not in DROP}
+    e = {k: v for k, v in record.items() if k not in DROP}
+    for head, leaf in NEVER:
+        if isinstance(e.get(head), dict) and leaf in e[head]:
+            rest = {k: v for k, v in e[head].items() if k != leaf}
+            if rest:
+                e[head] = rest
+            else:
+                del e[head]      # le trajet seul : pas de `measured: {}` vide dans le registre
+    return e
 
 
 def read_record(path, limit=RECORD_MAX):
