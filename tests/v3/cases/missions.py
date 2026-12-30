@@ -21505,6 +21505,8 @@ def n377(c):
         c.until(f'window.__notes.length > {n0}', timeout=8000, what='the refusal said')
         c.ok(any('Le fichier de cette semaine est illisible : rien n’a été écrit.' in norm(x) for x in c.note_log()[n0:]), c.note_log()[n0:], 'the refusal says why',
              what='refusal')
+        c.eq([norm(x) for x in c.js("[...document.querySelectorAll('#fNotes .f-note > span')].map(n => n.textContent)")], ['Le fichier de cette semaine est illisible : rien n’a été écrit.'],
+             'the reason of THIS gesture is the one on the screen: it takes the place of the note of the assignments', what='note shown')
         c.eq(c.js(stored, W52), week, 'the file of the week stays to the letter', what='file kept')
         c.shot(f'N377_{c.design}_{c.width}_fr_dispos.png')
         c.check_errors()
