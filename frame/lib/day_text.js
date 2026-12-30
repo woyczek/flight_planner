@@ -10,9 +10,12 @@
   'use strict';
   const langOf = t => String((typeof t === 'function' ? t(['fr', 'en', 'de', 'es']) : document.documentElement.lang) || 'fr').slice(0, 2),
     two = n => String(n).padStart(2, '0');
+  // AAAA-MM-JJ qui EXISTE au calendrier (mois 1 à 12, jour de 1 au dernier du mois, février bissextile compris) : sinon la valeur est rendue telle qu'écrite, comme une valeur mal formée
+  const DATE = /^(\d{4})-(\d{2})-(\d{2})/,
+    real = m => !!m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= new Date(Date.UTC(+m[1], +m[2], 0)).getUTCDate();
   const day = (v, t) => {
-    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(typeof v === 'string' ? v : '');
-    if (!m) return String(v ?? '');
+    const m = DATE.exec(typeof v === 'string' ? v : '');
+    if (!real(m)) return String(v ?? '');
     return langOf(t) === 'de' ? `${m[3]}.${m[2]}.${m[1]}` : `${m[3]}/${m[2]}/${m[1]}`;
   };
   day.time = (v, t, o) => {
@@ -27,7 +30,8 @@
   // le jour d'un instant, à l'heure de l'APPAREIL ; short : sans l'année (« 14/11 », « 14.11. »)
   day.date = (v, t, o) => {
     const d = v instanceof Date ? v : new Date(v);
-    if (Number.isNaN(d.getTime())) return '';
+    if (Number.isNaN(d.getTime()) || typeof v === 'string' && DATE.test(v) && !real(DATE.exec(v)))
+      return ''; // « 2031-02-29 » : Date le lit comme le 1er mars ; ici une date qui n'existe pas n'est pas un instant
     const de = langOf(t) === 'de',
       s = de ? `${two(d.getDate())}.${two(d.getMonth() + 1)}.` : `${two(d.getDate())}/${two(d.getMonth() + 1)}`;
     return o?.short ? s : de ? `${s}${d.getFullYear()}` : `${s}/${d.getFullYear()}`;
@@ -72,8 +76,8 @@
     es: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
   };
   day.long = (v, t, now = Date.now()) => {
-    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(typeof v === 'string' ? v : '');
-    if (!m) return String(v ?? '');
+    const m = DATE.exec(typeof v === 'string' ? v : '');
+    if (!real(m)) return String(v ?? '');
     const lang = langOf(t),
       [y, mo, d] = [+m[1], +m[2], +m[3]],
       name = (MONTHS[lang] || MONTHS.fr)[mo - 1],
