@@ -19,7 +19,7 @@
   //     viennent d'une source en lecture seule (configure({ references }) : le lanceur qui sert la page, ou le dépôt
   //     GitHub réglé), lus à la demande et revalidés à la synchronisation ; rien n'y est jamais écrit ;
   // API (window.FrameData) : configure({ transport, references, identity, every }), start(), adapter(déclaration) → data (get,
-  //   read, list, heldPaths, holdsAll, cached, evict, abandon, revalidate, put, remove, watch, status, sync, onStatus), sync(), status(), conflicts(),
+  //   read, list, heldPaths, holdsAll, heldDocs, cached, evict, abandon, revalidate, put, remove, watch, status, sync, onStatus), sync(), status(), conflicts(),
   //   conflictSeen(id), restore(id), cached(préfixe), evict(chemin), revalidate(chemins), dump() et load(sauvegarde, { mode })
   //   (sauvegarde de l’appareil),
   //   gitSha(texte), merge, transports.local().
@@ -1131,33 +1131,35 @@
       if (under(p.path, prefix)) p.text === null ? set.delete(p.path) : set.add(p.path);
     return [...set].sort();
   }
-  /** Les révisions tenues sous un préfixe : Map chemin → révision. Sans index (la base garde son schéma : une page plus ancienne l'ouvre encore) : un curseur borné au dossier lit ses enregistrements
-   *  UNE fois pour la vie de la page — le moteur lit les textes, rien n'est analysé, gardé ni envoyé : seules les révisions restent en mémoire — puis `revMem` répond jusqu'à la prochaine écriture du dossier. */
-  async function revsOf(prefix) {
-    const hit = revMem.get(prefix);
-    if (hit) return hit;
+  /** UNE passe sur un dossier : un curseur borné lit ses enregistrements (le moteur lit les textes) ; les révisions (chemin → révision) sont rangées dans `revMem` pour la vie de la page, et, si `values`,
+   *  les enregistrements sont rendus À L'APPELANT SEUL (jamais rangés par le cadre). Sans index : la base garde son schéma, une page plus ancienne l'ouvre encore. */
+  async function scanFolder(prefix, values) {
     const gen = revGen,
       tx = await begin('docs', 'readonly'),
       out = await new Promise((res, rej) => {
-        const m = new Map(),
+        const revs = new Map(),
+          recs = values ? new Map() : null,
           q = tx.objectStore('docs').openCursor(rangeOf(prefix));
         q.onsuccess = () => {
           const c = q.result;
-          if (!c) return res(m);
-          if (under(c.primaryKey, prefix)) m.set(c.primaryKey, c.value.rev);
+          if (!c) return res({
+            revs,
+            recs
+          });
+          if (under(c.primaryKey, prefix)) {
+            revs.set(c.primaryKey, c.value.rev);
+            recs?.set(c.primaryKey, c.value);
+          }
           c.continue();
         };
         q.onerror = () => rej(q.error);
       });
-    if (gen === revGen) revMem.set(prefix, out); // une écriture pendant la lecture : le résultat sert cette réponse, pas la suivante
+    if (gen === revGen) revMem.set(prefix, out
+      .revs); // une écriture pendant la lecture : le résultat sert cette réponse, pas la suivante
     return out;
   }
-  /** L'appareil tient-il TOUS les documents de ce dossier, à la révision de l'arbre du dépôt ? Oui ou non (30 déc. 2026, ergonome, Carburant : un état ne s'écrit que depuis des copies complètes ET à jour,
-   *  jamais « périmé avec l'air du vrai »). Rien descendu, aucun texte analysé : l'arbre gardé (celui de `list`, sa tête vérifiée en fond une fois par chargement), les révisions des copies (revsOf : une lecture
-   *  du dossier par chargement de page, en mémoire ensuite) et la file. Non : aucun arbre jamais lu (hors ligne dès le premier jour), un document de l'arbre que l'appareil n'a pas (une référence non lue, un
-   *  fichier trop gros, un préfixe que personne n'a déclaré), ou une copie dont la révision n'est pas celle de l'arbre (plus ancienne). Une écriture en attente compte pour tenue (la version de l'appareil) ;
-   *  une suppression en attente n'est plus demandée. Un dossier sans rien dans l'arbre : oui. Transport local (pas d'arbre) : oui quand tout ce que `list` nomme est dans le cache. */
-  async function holdsAll(prefix = '') {
+  /** Le dossier est-il tenu EN ENTIER ? `revs` : chemin → révision tenue ; `queued` : les chemins de la file. Un fichier de l'arbre du dépôt doit être en file (la version de l'appareil) ou tenu à SA révision. */
+  async function completeOf(prefix, revs, queued) {
     if (cfg.transport?.kind === 'local') {
       const paths = await list(prefix),
         have = new Set(await heldPaths(prefix));
@@ -1166,11 +1168,47 @@
     const remote = await getMeta('remote');
     if (!remote?.tree || !cfg.transport) return false;
     if (!treeChecked && !peek) liveTree(cfg.transport, remote).catch(() => {});
-    const [revs, pend] = await Promise.all([revsOf(prefix), idb('pending', 'getAll')]),
-      queued = new Set(pend.map(p => p.path));
     for (const [path, rev] of Object.entries(peek?.tree || remote.tree))
       if (under(path, prefix) && !queued.has(path) && revs.get(path) !== rev) return false;
     return true;
+  }
+  /** L'appareil tient-il TOUS les documents de ce dossier, à la révision de l'arbre du dépôt ? Oui ou non (30 déc. 2026, ergonome, Carburant : un état ne s'écrit que depuis des copies complètes ET à jour,
+   *  jamais « périmé avec l'air du vrai »). Rien descendu, aucun texte analysé : l'arbre gardé (celui de `list`, sa tête vérifiée en fond une fois par chargement), les révisions des copies (une lecture
+   *  du dossier par chargement de page, en mémoire ensuite) et la file. Non : aucun arbre jamais lu (hors ligne dès le premier jour), un document de l'arbre que l'appareil n'a pas (une référence non lue, un
+   *  fichier trop gros, un préfixe que personne n'a déclaré), ou une copie dont la révision n'est pas celle de l'arbre (plus ancienne). Une écriture en attente compte pour tenue (la version de l'appareil) ;
+   *  une suppression en attente n'est plus demandée. Un dossier sans rien dans l'arbre : oui. Transport local (pas d'arbre) : oui quand tout ce que `list` nomme est dans le cache. */
+  async function holdsAll(prefix = '') {
+    const [revs, pend] = await Promise.all([revMem.get(prefix) || scanFolder(prefix, false).then(s => s.revs), idb('pending',
+      'getAll')]);
+    return completeOf(prefix, revs, new Set(pend.map(p => p.path)));
+  }
+  /** Les valeurs du dossier, EN UNE PASSE (30 déc. 2026, ergonome : Carburant, Flotte, Mes vols — le calcul d'un état lit les mêmes comptes rendus) : la Map chemin → valeur analysée de chaque document tenu
+   *  sous le préfixe quand `holdsAll` dirait oui, null sinon. Les enregistrements lus par la passe ne servent qu'à cet appel : le cadre ne garde que chemin → révision ; la Map est à l'appelant (rien n'en est
+   *  mémorisé, deux appels donnent deux Maps). Une écriture en attente est la version tenue (un fichier neuf compris), une suppression en attente retire le chemin ; même lecture que `read(…, { cached: true })`
+   *  pour chacun, sans les n accès. À froid, une seule passe sert la réponse « tenu ? » et les valeurs ; à chaud et incomplet, null sans relire. */
+  async function heldDocs(prefix = '') {
+    if (revMem.has(prefix) && !(await holdsAll(prefix))) return null;
+    const [{
+      revs,
+      recs
+    }, pend] = await Promise.all([scanFolder(prefix, true), idb('pending', 'getAll')]);
+    if (!(await completeOf(prefix, revs, new Set(pend.map(p => p.path))))) return null;
+    const out = new Map();
+    for (const [path, r] of recs) out.set(path, valueFor(path, {
+      text: r.text,
+      rev: r.rev,
+      policy: r.policy,
+      pending: false
+    }));
+    for (const p of pend)
+      if (under(p.path, prefix)) {
+        if (p.text === null) out.delete(p.path);
+        else out.set(p.path, valueFor(p.path, {
+          text: p.text,
+          pending: true
+        }));
+      }
+    return out;
   }
   /** Écriture CONDITIONNELLE (opts.expect de put) : dans UNE transaction sur la file et le cache, relit la copie gardée (la file d'abord, sinon le cache),
    *  compare son updated_at à `expect` ('' pour un fichier absent) et n'écrit que s'ils sont égaux. Rend { stale } : vrai, rien n'a été écrit. Un autre onglet
@@ -3118,6 +3156,7 @@
       list,
       heldPaths,
       holdsAll,
+      heldDocs,
       cached,
       evict,
       abandon,
@@ -3347,6 +3386,7 @@
     readBytes,
     heldPaths,
     holdsAll,
+    heldDocs,
     cached,
     evict,
     revalidate,
