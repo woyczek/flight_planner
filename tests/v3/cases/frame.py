@@ -29811,11 +29811,11 @@ def k3432(c):
     c.eq(got['never'], True, 'a card that never comes: the waiting is bounded (40 looks at most), nothing thrown', what='never')
 
 
-@case('K3434', 'Settings › Backup, the zeros are not said: a file taken back on the device that already has everything asks « Rien à ajouter : N éléments déjà ici. » (never « 0 élément à ajouter ») and ends with ONE list without a zero — what is kept, nothing else',
+@case('K3434', 'Settings › Backup, the zeros are not said: a file taken back on the device that already has everything asks « Rien à ajouter ni à mettre à jour : N gardés tels quels. » (never « 0 élément à ajouter ») and ends with ONE list without a zero — what is kept, nothing else',
       'K', designs=('standard',), screens=False, phone=True, night=False, langs4=True, tags=('backup',),
-      rule='the ergonomist, 30 Dec 2026: « un zéro se tait, ici aussi » : « Rien à ajouter : 2 éléments déjà ici. » ; « Sauvegarde reprise : 1 élément ajouté. » ; tout à zéro : « rien de nouveau dans ce fichier »')
+      rule='the ergonomist, 30 Dec 2026: « un zéro se tait, ici aussi » : « Rien à ajouter ni à mettre à jour : 2 gardés tels quels. » ; « Sauvegarde reprise : 1 élément ajouté. » ; tout à zéro : « rien de nouveau dans ce fichier »')
 def k3434(c):
-    none = {'fr': r'^Rien à ajouter : \d+ éléments? déjà ici\.$', 'en': r'^Nothing to add: \d+ items? already here\.$', 'de': r'^Nichts hinzuzufügen: \d+ Elemente? schon hier\.$', 'es': r'^Nada que añadir: \d+ elementos? ya aquí\.$'}[c.lang]
+    none = {'fr': r'^Rien à ajouter ni à mettre à jour : \d+ gardés? tels? quels?\.$', 'en': r'^Nothing to add or update: \d+ kept as they are\.$', 'de': r'^Nichts hinzuzufügen oder zu aktualisieren: \d+ unverändert behalten\.$', 'es': r'^Nada que añadir ni actualizar: \d+ conservados? tal cual\.$'}[c.lang]
     c.page.clock.set_fixed_time('2026-12-24T10:00:00Z')
     c.open('settings?card=backup', docs=LEVEL3 + [['cr/reports/2026/C-1.json', {'id': 'C-1', 'text': 'REPORT'}, 'record']])
     c.until("!!document.querySelector('[data-card=backup] [data-backup-last]') && !!window.FrameData", timeout=20000, what='the Backup card')
@@ -29840,6 +29840,30 @@ def k3434(c):
     c.ok(re.search({'fr': r'^Sauvegarde reprise : rien de nouveau dans ce fichier\.', 'en': r'^Backup restored: nothing new in this file\.', 'de': r'^Sicherung übernommen: Nichts Neues in dieser Datei\.', 'es': r'^Copia recuperada: nada nuevo en este archivo\.'}[c.lang], notes), notes, 'what is only KEPT is not news: « nothing new in this file », whatever the number kept')
     c.shot(f'K3434_{c.width}_{c.lang}_note_reprise.png')
     c.check_errors()
+
+
+@case('K3440', 'Settings › Backup, the question of the take-back says the FOUR counts that the rehearsal of the frame gives, in the words of the note of the end — « 1 élément à ajouter, 1 à mettre à jour, N gardés tels quels, 1 conflit. » (a document the file has and this device has not, one that the file has NEWER, one that is the same, one conflict record) — and the rehearsal wrote NOTHING (no write waiting, no conflict here) when the question is on the screen',
+      'K', langs4=True, designs=('standard',), screens=False, phone=True, night=False, tags=('backup',),
+      rule='the ergonomist, 30 Dec 2026: la question annonce ce que la note de fin dira, conflits compris ; Frame: load(…, { dry: true }) n\'écrit ni ne met en file')
+def k3440(c):
+    pat = {'fr': r'^1 élément à ajouter, 1 à mettre à jour, \d+ gardés? tels? quels?, 1 conflit\.$', 'en': r'^1 item to add, 1 to update, \d+ kept as they are, 1 conflict\.$', 'de': r'^1 Element hinzuzufügen, 1 zu aktualisieren, \d+ unverändert behalten, 1 Konflikt\.$', 'es': r'^1 elemento por añadir, 1 por actualizar, \d+ conservados? tal cual, 1 conflicto\.$'}[c.lang]
+    c.page.clock.set_fixed_time('2026-12-24T10:00:00Z')
+    c.open('settings?card=backup', docs=LEVEL3 + [['cr/reports/2026/K-1.json', {'id': 'K-1', 'text': 'same', 'updated_at': '2026-12-10T10:00:00Z'}, 'record'], ['cr/reports/2026/U-1.json', {'id': 'U-1', 'text': 'old', 'updated_at': '2026-12-01T10:00:00Z'}, 'record']])
+    c.until("!!document.querySelector('[data-card=backup] [data-backup-last]') && !!window.FrameData && !!window.SogBackup", timeout=20000, what='the Backup card')
+    text = c.js("""async () => {
+      const doc = (path, o) => ({ path, text: JSON.stringify(o), base: JSON.stringify(o), rev: 'r1', at: 1, policy: 'document' });
+      const frame = { format: 'sog-frame-export/1', at: '2026-12-24T09:00:00.000Z', trigram: '', pending: [],
+        docs: [doc('cr/reports/2026/K-1.json', { id: 'K-1', text: 'same', updated_at: '2026-12-10T10:00:00Z' }), doc('cr/reports/2026/U-1.json', { id: 'U-1', text: 'new', updated_at: '2026-12-20T10:00:00Z' }), doc('cr/reports/2026/N-1.json', { id: 'N-1', text: 'added', updated_at: '2026-12-15T10:00:00Z' })],
+        conflicts: [{ path: 'cr/reports/2026/K-1.json', kept: '{"id":"K-1"}', lost: '{"id":"K-1","x":1}', side: 'external', at: '2026-12-20T10:00:00.000Z' }] };
+      return (await window.SogBackup.build({ storage: window.localStorage, databases: {}, release: '', originClass: 'exclusive', hostName: 'h', frame })).text;
+    }""")
+    c.js("() => { document.querySelector('[data-file]').dataset.mode = 'merge' }")
+    c.page.set_input_files('[data-file]', {'name': 'backup.json', 'mimeType': 'application/json', 'buffer': text.encode()})
+    c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=15000, what='the question')
+    paras = c.js("() => [...document.querySelectorAll('.f-modal p')].map(p => p.textContent.trim().replace(/[\\s\\u00a0\\u202f]+/g, ' '))")
+    c.ok(any(re.search(pat, x) for x in paras), paras, 'the question says the four counts, the conflict last, in the words of the note of the end')
+    c.eq(c.js("async () => { const s = await window.FrameData.status(); return [s.pending, s.conflicts] }"), [0, 0], 'the rehearsal wrote nothing: no write waiting, no conflict here', what='nothing written')
+    c.shot(f'K3440_{c.width}_{c.lang}_question_quatre_comptes.png')
 
 
 @case('K3435', 'Settings › Backup, the note of the take-back, in node: ONE list of the NEWS (added, updated, conflicts) with the zeros left out and the first count named — « 1 élément ajouté, 2 mis à jour » —, what is only kept is not news, and « rien de nouveau dans ce fichier » is said ONLY when nothing is new AND nothing failed, nothing was set aside, nothing is missing (the missions of the old pages, their reports); otherwise only the sentence of what is not taken, alone or behind the list',
@@ -29888,18 +29912,20 @@ def k3435(c):
     c.eq(got['refusedAdded'], ['Sauvegarde reprise : 1 élément(s) ajouté(s), sauf les missions des anciennes pages : cet appareil n’a pas pu les enregistrer. Reprenez ce fichier une seconde fois.', True, True], 'with news: the list in front of the « sauf »', what='refused with news')
 
 
-@case('K3436', 'Settings › Backup, the line of counts that the question says, in node: the zeros are left out and the first count takes the word (« 1 élément à ajouter, 1 différent d’ici, 2 déjà ici. »), « Rien à ajouter : 2 éléments déjà ici. » when nothing is to add NOR different, nothing at all says nothing (the counts themselves come from the rehearsal of the frame, K3439)',
+@case('K3436', 'Settings › Backup, the line of counts that the question says, in node: it ANNOUNCES what the note of the end will say — « 1 élément à ajouter, 2 à mettre à jour, 3 gardés tels quels, 1 conflit. » —, the zeros are left out, the first count takes the word « élément » and the conflict keeps the word of the note of the end; nothing to add NOR to update says « Rien à ajouter ni à mettre à jour : 2 gardés tels quels. » (the conflicts follow), nothing at all says nothing (the counts themselves come from the rehearsal of the frame, K3439)',
       'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup',),
-      rule='the ergonomist and the relay, 30 Dec 2026: un zéro se tait ; Security: what goes to the repository is said before the pilot accepts')
+      rule='the ergonomist, 30 Dec 2026 (it replaces « compare the texts »: the question now KNOWS what the take-back will do, so it says it, in the future, with the words of the note of the end, conflicts included); Security: what goes to the repository is said before the pilot accepts')
 def k3436(c):
     got = _backup_node(c, r"""
       const S = win.SogSettingsParts.backup;
       const t = (row, v) => String(row[0]).replace(/\{(\w+)\}/g, (m, k) => v && k in v ? v[k] : m);
       const say = win.SogSettingsKit.agreeT(t);
-      return { lines: [S.askLine(say, 1, 1, 2), S.askLine(say, 0, 1, 3), S.askLine(say, 1, 0, 0), S.askLine(say, 0, 0, 2), S.askLine(say, 2, 0, 3), S.askLine(say, 0, 2, 0), S.askLine(say, 0, 0, 0)], many: S.askLine(say, 1, 2, 3) };
+      const L = (...a) => S.askLine(say, ...a);
+      return { lines: [L(1, 1, 2), L(0, 1, 3), L(1, 0, 0), L(0, 0, 2), L(2, 0, 3), L(0, 2, 0), L(0, 0, 0)], many: L(1, 2, 3), all: L(1, 2, 3, 4), noneConfl: L(0, 0, 2, 1), onlyConfl: L(0, 0, 0, 2), updConfl: L(0, 1, 0, 1) };
     """, screen=True)
-    c.eq(got['lines'], ['1 élément(s) à ajouter, 1 différent(s) d’ici, 2 déjà ici.', '1 élément(s) différent(s) d’ici, 3 déjà ici.', '1 élément(s) à ajouter.', 'Rien à ajouter : 2 élément(s) déjà ici.', '2 élément(s) à ajouter, 3 déjà ici.', '2 élément(s) différent(s) d’ici.', ''], 'the zeros are left out, the first count takes the word « élément », nothing to add and nothing different says « Rien à ajouter », nothing at all says nothing', what='lines')
-    c.eq(got['many'], '1 élément(s) à ajouter, 2 différent(s) d’ici, 3 déjà ici.', 'the plural of « différent » (the Spanish form changes: « distintos de los de aquí »)', what='many')
+    c.eq(got['lines'], ['1 élément(s) à ajouter, 1 à mettre à jour, 2 gardé(s) tel(s) quel(s).', '1 élément(s) à mettre à jour, 3 gardé(s) tel(s) quel(s).', '1 élément(s) à ajouter.', 'Rien à ajouter ni à mettre à jour : 2 gardé(s) tel(s) quel(s).', '2 élément(s) à ajouter, 3 gardé(s) tel(s) quel(s).', '2 élément(s) à mettre à jour.', ''], 'the zeros are left out, the first count takes the word « élément », nothing to add and nothing to update says « Rien à ajouter ni à mettre à jour », nothing at all says nothing', what='lines')
+    c.eq(got['many'], '1 élément(s) à ajouter, 2 à mettre à jour, 3 gardé(s) tel(s) quel(s).', 'the three counts, the word « élément » on the first only', what='many')
+    c.eq([got['all'], got['noneConfl'], got['onlyConfl'], got['updConfl']], ['1 élément(s) à ajouter, 2 à mettre à jour, 3 gardé(s) tel(s) quel(s), 4 conflit(s).', 'Rien à ajouter ni à mettre à jour : 2 gardé(s) tel(s) quel(s), 1 conflit(s).', '2 conflit(s).', '1 élément(s) à mettre à jour, 1 conflit(s).'], 'the conflicts come LAST with the word of the note of the end, after the sentence of « Rien à ajouter » too, alone when nothing else is counted', what='conflicts')
 
 
 @case('K3437', 'Settings › Backup, the question of the take-back played in node (`restore` with a stub of the screen): a file made by ANOTHER pilot (both trigrams known and different) says it FIRST, as a warning, and « Annuler » is the filled button (`danger`); the same pilot, an unknown trigram on either side, or an unreadable device say nothing and keep « Reprendre » forward; the paragraph of the repository counts what is to add AND what is different (« Jusqu’à 2 éléments »), the total when the device cannot be read, nothing when every text is the same',
@@ -29922,7 +29948,7 @@ def k3437(c):
           seen.loads.push([!!o.dry, o.mode]);
           if (!o.dry) return { added: 99 };                     // the old frame: no rehearsal, the take-back is REAL
           if (mine === 'throw') throw new Error('x');
-          const r = { dry: true, added: 0, updated: 0, kept: 0, pending: 0, conflicts: 0 }, here = new Map(mine.docs);
+          const r = { dry: true, added: 0, updated: 0, kept: 0, pending: 0, conflicts: mine.conflicts || 0 }, here = new Map(mine.docs);
           for (const d of frame.docs) { if (!here.has(d.path)) { r.added++; r.pending++; } else if (here.get(d.path) === d.text) r.kept++; else { r.updated++; r.pending++; } }
           return r; } } };
         await S.restore({ c, again: () => {}, id: { trigram: mine === 'throw' ? '' : mine.trigram } }, await mk(fileTri));
@@ -29950,8 +29976,8 @@ def k3437(c):
     c.ok(got['same'][0][0].startswith('Reprendre la sauvegarde du'), got['same'][0], 'without the warning the question comes first')
     c.ok(any('Jusqu’à 3 élément(s)' in x for x in got['same'][0]), got['same'][0], 'an empty device: everything goes, up to 3 items')
     c.ok(any('3 élément(s) à ajouter' in x for x in got['same'][0]), got['same'][0], 'and the line of counts says 3 to add')
-    c.ok(any('Jusqu’à 2 élément(s)' in x for x in got['mixed'][0]) and any('1 élément(s) à ajouter, 1 différent(s) d’ici, 1 déjà ici' in x for x in got['mixed'][0]), got['mixed'][0], 'one to add, one different, one already here: « Jusqu’à 2 éléments »')
-    c.ok(not any('Jusqu’à' in x for x in got['allSame'][0]) and any('Rien à ajouter : 3 élément(s) déjà ici' in x for x in got['allSame'][0]), got['allSame'][0], 'every text the same: nothing goes, « Rien à ajouter »')
+    c.ok(any('Jusqu’à 2 élément(s)' in x for x in got['mixed'][0]) and any('1 élément(s) à ajouter, 1 à mettre à jour, 1 gardé(s) tel(s) quel(s)' in x for x in got['mixed'][0]), got['mixed'][0], 'one to add, one different, one already here: « Jusqu’à 2 éléments »')
+    c.ok(not any('Jusqu’à' in x for x in got['allSame'][0]) and any('Rien à ajouter ni à mettre à jour : 3 gardé(s) tel(s) quel(s)' in x for x in got['allSame'][0]), got['allSame'][0], 'every text the same: nothing goes, « Rien à ajouter »')
     c.ok(any('Jusqu’à 3 élément(s)' in x for x in got['unread'][0]) and not any('à ajouter' in x for x in got['unread'][0]), got['unread'][0], 'a rehearsal that fails: the total, and no count that could be false')
     c.ok(all(all(ld[0] for ld in got[k][2]) for k in ('other', 'same', 'noFileTri', 'noMyTri', 'mixed', 'allSame', 'unread')), [got[k][2] for k in got], 'the question only ever REHEARSES (every call of `load` carries dry): nothing is taken back before the pilot says yes')
 
@@ -29975,11 +30001,11 @@ def k3439(c):
       };
     """, screen=True)
     probe = [0, 'merge', True]
-    c.eq(got['ok']['r'], {'added': 2, 'updated': 1, 'kept': 3, 'pending': 3}, 'the four counts of the rehearsal, nothing else (no conflict, no skipped: the question has no word for them)', what='counts')
+    c.eq(got['ok']['r'], {'added': 2, 'updated': 1, 'kept': 3, 'pending': 3, 'conflicts': 5}, 'the five counts of the rehearsal (added, updated, kept, to send, conflicts), nothing else (the items set aside have no word in the question)', what='counts')
     c.eq(got['ok']['calls'], [probe, [1, 'merge', True]], 'the probe (an empty file) first, then the real file: both in merge mode, both with dry', what='calls')
     c.eq([got['old']['r'], got['old']['calls']], [None, [probe]], 'a frame that does not answer `dry: true` gets the empty probe ONLY: the real file is never handed to it, no count', what='old frame')
     c.eq([got['late']['r'], got['refused']['r'], got['lost']['r']], [None, None, None], 'a frame that is not ready, a refused file, an answer that is not a rehearsal: no count', what='no count')
-    c.eq(got['odd']['r'], {'added': 0, 'updated': 0, 'kept': 0, 'pending': 0}, 'a count that is not a whole number above zero counts for nothing', what='odd counts')
+    c.eq(got['odd']['r'], {'added': 0, 'updated': 0, 'kept': 0, 'pending': 0, 'conflicts': 0}, 'a count that is not a whole number above zero counts for nothing', what='odd counts')
     src = (ROOT / 'frame' / 'settings' / 'backup_screen.js').read_text(encoding='utf-8')
     c.ok('frameDelta' not in src and '.dump()' not in src.split('async function restore')[1], '', 'the question no longer redoes the comparison itself nor reads the dump of the device')
 
