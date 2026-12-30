@@ -604,6 +604,7 @@ async function save() {
     id: m.metadata.missionId
   }), 'ok');
   render();
+  gateCheck();
 }
 
 // ---------------------------------------------------------------- champs
@@ -767,6 +768,7 @@ const crewCol = () => ({
 // la fois sur téléphone et les trois côte à côte sur écran (barre des pas et « Suivant » alors masqués), ligne d'une
 // collection, boutons de la barre, carte de préremplissage
 const STYLE = `
+[data-module="report"] [data-erase]{-webkit-tap-highlight-color:transparent} /* le surlignage du toucher restait peint au-dessus de la question qu'il ouvre (comme SOG-0950) */
 [data-module="report"] [data-measgap]{display:block;font-size:var(--sog-size-s)} /* « mesures de carburant incomplètes … » sous le total (SOG-0896) */
 [data-module="report"] .rp-code{text-transform:uppercase}
 [data-module="report"] .rp-adstep{position:relative} /* la liste des terrains proposés s'y pose (ad_field.js), sous son champ, dans l'une ou l'autre carte */
@@ -1246,7 +1248,7 @@ function renderBody() {
           ${grid(timeFields, false)}</div>
         <details class="f-card"><summary>${esc(tt(TX.more))}</summary>${grid([FIELDS.callsignPrefix, FIELDS.callsignNumber, FIELDS.callsignFpl, FIELDS.baseDeparture, FIELDS.baseReturn, FIELDS.landingAd, FIELDS.altn])}</details>
         <details class="f-card" data-recent><summary>${esc(tt(TX.recent))}</summary><div class="f-list" data-recentlist></div></details>
-        ${ER.cardHtml({ path: S.path, by: S.by, tri: S.ctx.identity.trigram, tt, esc })}
+        ${ER.cardHtml({ path: S.path, by: S.by, tri: S.ctx.identity.trigram, atLauncher: S.gate?.path === S.path && S.gate.on, tt, esc })}
         <div class="f-row rp-next"><button type="button" data-step="1">${esc(tt(TX.next))}</button></div>
         <div class="rp-adsug" id="rp-adsug" data-adsug role="listbox" aria-label="${esc(tt(S.AD.texts.listLabel))}" hidden></div>
       </section>
@@ -1734,6 +1736,30 @@ async function showReport(path, r) {
   S.sources = {};
   S.step = 0;
   render();
+  gateCheck();
+}
+/** La carte « Ce compte rendu » : ce CR se supprime-t-il depuis le poste du lanceur (erase.js gate) ? Lu après l'ouverture ou
+ *  l'enregistrement ; changé, la carte seule est redessinée (jamais le formulaire : un champ en cours de frappe garde son focus). */
+async function gateCheck() {
+  const s = S,
+    path = S?.path;
+  if (!path) return;
+  const on = await ER.gate(S.ctx, S.m?.metadata?.missionId).catch(() => false);
+  if (S !== s || S.path !== path) return;
+  const was = S.gate?.path === path && S.gate.on;
+  S.gate = {
+    path,
+    on
+  };
+  const card = S.body?.querySelector('[data-erasecard]');
+  if (on !== was && card) card.outerHTML = ER.cardHtml({
+    path,
+    by: S.by,
+    tri: S.ctx.identity.trigram,
+    atLauncher: on,
+    tt,
+    esc
+  });
 }
 /** Remplit les champs vides depuis des valeurs { chemin: valeur } ; source notée par champ ; nombre de champs remplis. */
 function fill(values, source, by = {}) {
@@ -1906,6 +1932,8 @@ async function onClick(e) {
         by: S.by,
         m: S.m,
         dateText: d ? (fmtDateZ(`${d}T00:00:00Z`, S.ctx.lang()) || '').split(' ')[0] : '',
+        site: !!Site.recordPage(S.ctx.airline ||
+        {}), // une adresse de site réglée : la phrase de l'inscription, qui n'est pas retirée
         reset: freshForm,
         alive: () => S === s
       });
@@ -2091,6 +2119,7 @@ export async function mount(el, ctx) {
     }
   });
   render();
+  gateCheck(); // le brouillon repris d'un CR enregistré
   await takeHandoff();
   propose();
 }

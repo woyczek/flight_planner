@@ -337,4 +337,12 @@ Memory of the V3 report module: every choice, dated, with its reason. Chat histo
   than `local` / `none`) and a copy received or sent (no waiting write, or a revision); without a repository a report never leaves the
   device. K3418, red before (no gesture). Not posed before the V2 bridge (`tools/report_bridge.py`) retires the entry of a deleted
   report from `cr/missions.yaml` — Mes vols reads that register too — and Sécurisation's review.
+- **30 Dec 2026 — the deletion: the website sentence, the launcher rule, the plain question** (the ergonomist, 30 Dec, report.8 B1-B4).
+  With a website address set, the question adds « If it was entered on the company website, that entry is not removed. ». « Already
+  sent » no longer says « remove it from the repository ». On GitHub or GitLab without a launcher, the button is off with « This report
+  is deleted from the workstation where the launcher runs. » only when cr/missions.yaml holds the report's number (a launcher made the
+  copy, tools/report_bridge.py removes it): a phone-and-repository pilot without that entry keeps the deletion (my first choice, off
+  for every GitHub device, was a dead end). The number is searched exactly, not by the `CRx-` pattern of knownIds. The touch highlight
+  of the button stayed painted over the question at 390 (as SOG-0950): removed on that button. `otherAuthor` is now erase.js's only.
+  K3463 red before.
 

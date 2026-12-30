@@ -576,6 +576,7 @@ def k3418(c):
     c.until("!!document.querySelector('.f-modal [data-ok]')", what='the frame asks first')
     ask = norm(c.text('.f-modal'))
     c.ok('X-901A' in ask and w('sent') in ask and w('flight') in ask, ask, 'the question names the report, says it leaves the repository for everyone and that the flight stays')
+    c.ok('site' not in ask.lower() and 'sitio' not in ask.lower() and 'website' not in ask.lower(), ask, 'no website address set: no sentence about the website')
     c.page.mouse.move(2, 2)   # the pointer of the tap off the question
     c.shot(f'K3418_{c.design}_{c.width}_{lang}_question_envoye.png')
     c.tap('.f-modal [data-no]')
@@ -615,5 +616,76 @@ def k3418(c):
     c.ok(w('other') in why, why, 'its reason below, tied to the button')
     c.js(f"document.querySelector('{R} [data-erasecard]').scrollIntoView({{ block: 'center' }})")
     c.shot(f'K3418_{c.design}_{c.width}_{lang}_autre_pilote.png')
+    c.check_errors()
+
+
+def _k3463_reopen(c, transport, ledger, site=False):
+    """X-901A of ABC, saved and sent, reopened by a hand-over after the transport `transport` (its id, the launcher's routes played by the case) and the V2
+    registry `ledger` (its text, or None) are set; `site`: a company website address is set."""
+    path = 'cr/reports/2031/X-901A.json'
+    docs = [[path, _k3418_saved(), 'document']]
+    if site:
+        docs.append(['airline/settings.json', {'schema': 1, 'name': 'Compagnie inventée', 'site': 'https://site.example.test', 'pages': {'recordFlight': '/vol.php'}}, 'document'])
+    c.open('report', docs=docs)
+    c.until("!!(window.FrameData && FrameData.launcher)", timeout=20000, what='the frame')
+    c.js(f"() => {{ FrameData.configure({{ transport: {{ ...FrameData.launcher({{}}), id: '{transport}', quick: true }}, identity: {{ trigram: 'ABC' }} }}) }}")
+    c.wait(1500)
+    if ledger is not None:
+        c.js(f"() => FrameData.adapter({{ id: 'k3463', writes: [{{ prefix: 'cr/missions.yaml' }}] }}).put('cr/missions.yaml', {json.dumps(ledger)})")
+    c.js("() => { location.hash = '#flightlog' }")
+    c.wait(800)
+    c.js(f"() => FrameData.adapter({{ id: 'k3463b', writes: [{{ prefix: 'pilot/handoff.json', policy: 'cache' }}] }}).put('pilot/handoff.json', "
+         f"{{ to: 'report', from: 'missions', at: '2031-06-14T08:00:00Z', open: '{path}' }})")
+    c.js("() => { location.hash = '#report' }")
+    c.until(f"document.querySelector('{R} [data-path=\"aircraft.0.registration\"]')?.value === 'F-GAAA'", what='the saved report is open', timeout=12000)
+    c.until(f"!!document.querySelector('{R} [data-erase]')", what='the card', timeout=6000)
+    c.wait(800)
+    return path
+
+
+@case('K3463', 'Report: « Supprimer ce CR » on a device that reaches the repository without a launcher — off, with its reason, only when the V2 registry already '
+      'holds the report (a launcher made the copy); offered otherwise; with a website address set, the question says the website entry is not removed',
+      'G', tags=('report',), designs=('standard',), screens=True, langs4=True,
+      rule='the ergonomist, 30 Dec (report.8, B1-B3): a pilot with only a phone and a repository has no workstation, « from the workstation » would send '
+           'them nowhere: the button is off only when cr/missions.yaml holds the entry (then a launcher exists, and only its batch removes that copy, '
+           'tools/report_bridge.py); the website sentence only with an address; invented report X-901A LFXC -> LFXD, the pilot ABC, site.example.test')
+def k3463(c):
+    W = {'launcher': {'fr': 'depuis le poste où tourne le lanceur', 'en': 'from the workstation where the launcher runs',
+                      'de': 'auf dem der Starter läuft', 'es': 'desde el puesto donde funciona el lanzador'},
+         'site': {'fr': 'cette inscription n’est pas retirée', 'en': 'that entry is not removed', 'de': 'bleibt dieser Eintrag bestehen',
+                  'es': 'ese registro no se retira'},
+         'sent': {'fr': 'à la prochaine synchronisation, pour tous', 'en': 'at the next synchronisation, for everyone',
+                  'de': 'bei der nächsten Synchronisation hinaus, für alle', 'es': 'en la próxima sincronización, para todos'}}
+    lang = c.lang
+    w = lambda k: norm(W[k][lang])
+    c.page.clock.install(time=_K3418_DAY)
+    c.context.route(re.compile(r'/__setup/changes'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({'head': 'h1', 'tree': {}})))
+    c.context.route(re.compile(r'/__setup/batch'), lambda r: r.fulfill(status=503, content_type='application/json', body=json.dumps({'error': 'unavailable'})))
+    ledger = 'missions:\n  - family: HEMS\n    metadata:\n      missionId: "X-901A"\n      date: "2031-06-12"\n'
+    # 1. GitHub, the registry holds X-901A: off, its reason tied to it; a forced click asks nothing
+    path = _k3463_reopen(c, 'github', ledger)
+    c.until(f"document.querySelector('{R} [data-erase]')?.disabled === true", what='the button is off: a launcher made the copy', timeout=6000)
+    why = norm(c.text(f'{R} #rpEraseWhy'))
+    c.ok(w('launcher') in why, why, 'its reason says where the report is deleted')
+    c.eq(c.js(f"document.querySelector('{R} [data-erase]').getAttribute('aria-describedby')"), 'rpEraseWhy', 'the reason is tied to the button', what='tied')
+    c.js(f"document.querySelector('{R} [data-erasecard]').scrollIntoView({{ block: 'center' }})")
+    c.shot(f'K3463_{c.design}_{c.width}_{lang}_lanceur.png')
+    c.js(f"() => {{ const b = document.querySelector('{R} [data-erase]'); b.disabled = false; b.click(); }}")
+    c.wait(800)
+    c.eq(c.count('.f-modal'), 0, 'a forced click asks nothing', what='forced')
+    c.ok(c.doc(path) is not None, None, 'the report stays')
+    # 2. GitHub, the registry without X-901A: offered, as on a device with no repository; a website set: its sentence
+    path = _k3463_reopen(c, 'github', ledger.replace('X-901A', 'X-777Z'), site=True)
+    c.eq(c.js(f"document.querySelector('{R} [data-erase]').disabled"), False, 'no copy in the registry: the deletion is offered', what='offered')
+    c.tap(f'{R} [data-erase]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='the frame asks first')
+    ask = norm(c.text('.f-modal'))
+    c.ok(w('sent') in ask and w('site') in ask, ask, 'the question: the deletion leaves for everyone; the website entry is not removed')
+    c.page.mouse.move(2, 2)
+    c.shot(f'K3463_{c.design}_{c.width}_{lang}_question_site.png')
+    c.tap('.f-modal [data-no]')
+    # 3. the launcher, the registry holding X-901A: offered (the launcher's batch removes the copy with the file)
+    _k3463_reopen(c, 'launcher', ledger)
+    c.eq(c.js(f"document.querySelector('{R} [data-erase]').disabled"), False, 'with the launcher: offered', what='launcher')
     c.check_errors()
 

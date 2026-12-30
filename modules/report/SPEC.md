@@ -163,9 +163,9 @@ what is missing is said in the Result step, never blocking.
   unsaved form has no card. Code: `modules/report/erase.js`.
 - The gesture asks first (the frame's question, `danger`: « Cancel » is the button put forward): the report's number and date; then,
   with a repository (any transport but `local` or `none`) and a copy received or sent (no waiting write, or the revision of a version
-  already gone), « It has already been sent: its deletion will leave at the next synchronisation and remove it from the repository,
-  for everyone. », otherwise « It has not left this device yet. »; then « The flight dep → arr stays in My flights, “without report”
-  again. »
+  already gone), « It has already been sent: its deletion will leave at the next synchronisation, for everyone. », otherwise « It has
+  not left this device yet. »; then « The flight dep → arr stays in My flights, “without report” again. »; then, only when a website
+  address is set, « If it was entered on the company website, that entry is not removed. »
 - Deleted: the file is removed through the data layer (`ctx.data.remove`, a deletion that waits like any write), the draft goes, the
   form is a new one (the same as « New report »). The flight stays in Mes vols: its report line goes with the file, the flight counts
   again among those without a report. There is no « report deleted » state and no bin.
@@ -174,6 +174,13 @@ what is missing is said in the Result step, never blocking.
 - Another pilot's report (its `by` is not my trigram): the button is off, its reason below and tied to it (« Report by XYZ: only its
   author deletes it. »). **The trigram is a guard against a mistake, not a protection**: anyone sets their own trigram on their
   device; the repository's access rules are the protection.
+- **On a device that reaches the repository without a launcher** (GitHub, GitLab transports): the button is off, its reason below
+  (« This report is deleted from the workstation where the launcher runs. »), only when the V2 registry `cr/missions.yaml` already
+  holds this report's number: a launcher made that copy (tools/report_bridge.py) and only a launcher's batch removes it with the file.
+  Without that entry the deletion is offered, as on a device with no repository (the ergonomist, 30 Dec: a pilot with only a phone and
+  a repository has no workstation; « from the workstation » would send them nowhere). A forced click does nothing either. **Limit,
+  not coded**: a registry the device has not read again yet (a copy made after its last synchronisation) leaves an orphan entry in
+  the registry; « This report no longer exists. » covers a hand-over to it.
 
 ## 3 bis. Recording the flight on the airline website
 
