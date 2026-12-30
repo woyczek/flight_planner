@@ -49,11 +49,10 @@
       'The missions of the old pages are not in this file.',
       'Die Missionen der alten Seiten sind nicht in dieser Datei.', 'Las misiones de las páginas antiguas no están en este archivo.'
     ],
-    // ce qui a changé depuis la sauvegarde : les documents de la V3 comparés à leur empreinte d'alors ; « Rien de nouveau » seulement si c'est prouvé, la ligne se tait quand la comparaison n'est pas possible
+    // ce qui a changé depuis la sauvegarde : les missions, comptes rendus et brouillons de la V3 comparés à leur empreinte d'alors ; la ligne se TAIT quand elle ne voit rien (jamais « rien de nouveau » : la sauvegarde porte aussi d'autres documents que ces trois genres) ou ne peut pas comparer
     bkSinceTodo: ['Depuis : {w} à sauvegarder.', 'Since then: {w} to back up.', 'Seitdem zu sichern – {w}.',
       'Por guardar desde entonces — {w}.'
     ],
-    bkSinceNone: ['Rien de nouveau depuis.', 'Nothing new since.', 'Seitdem nichts Neues.', 'Nada nuevo desde entonces.'],
     bkSaved: ['Sauvegardé : {w}.', 'Backed up: {w}.', 'Gesichert: {w}.', 'Copia hecha: {w}.'],
     bkWithheld: ['{x} élément(s) n’ont pas été mis dans le fichier (secrets, chemins).',
       '{x} item(s) were left out of the file (secrets, paths).',
@@ -197,29 +196,31 @@
 
     return `<div data-backup-status><p data-backup-last>${esc(line)}</p>${last.seen && typeof last.seen === 'object' ? '<p data-backup-since></p>' : ''}</div>`;
   }
-  /** La ligne « depuis » : les documents de la V3 d'aujourd'hui (les copies du cadre) comparés à l'empreinte de la dernière sauvegarde. « Rien de nouveau depuis. » seulement si c'est prouvé ; sinon « Depuis : 1 compte rendu, 2 missions à sauvegarder. » (un zéro se tait) ; la ligne reste vide si la comparaison n'est pas possible. */
+  /** La ligne « depuis » : les missions, comptes rendus et brouillons de la V3 d'aujourd'hui (les copies du cadre) comparés à l'empreinte de la dernière sauvegarde. « Depuis : 1 compte rendu, 2 missions à sauvegarder. » (un zéro se tait) ; la ligne reste VIDE quand elle ne voit rien dans ces trois genres ou ne peut pas comparer : aucune phrase de « rien », la sauvegarde porte aussi d'autres documents (fiches, flotte…) qu'elle ne compare pas encore. `data-done` dit que le calcul est fini. */
   async function fillSince(env, seen) {
     if (typeof document === 'undefined' || typeof window.FrameData?.cached !== 'function') return;
     const el = document.querySelector('[data-card=backup] [data-backup-since]');
 
     if (!el) return;
     let rows;
+    const done = () => {
+      el.dataset.done = '1';
+    };
 
     try {
       // trois lectures par préfixe (jamais toute la base à chaque dessin de la carte)
       rows = (await Promise.all(['missions/', 'cr/reports/', 'cache/missions/'].map(p => window.FrameData.cached(p)))).flat();
     } catch {
-      return;
+      return done();
     }
     const n = window.SogBackup.sinceCounts(seen, rows),
-      say = window.SogSettingsKit.agreeT(env.c.t);
+      say = window.SogSettingsKit.agreeT(env.c.t),
+      w = n ? counts(say, n.missions, n.reports, n.drafts) : '';
 
-    if (!n) return;
-    const w = counts(say, n.missions, n.reports, n.drafts);
-
-    el.textContent = w ? say(T.bkSinceTodo, {
+    if (w) el.textContent = say(T.bkSinceTodo, {
       w
-    }) : env.c.t(T.bkSinceNone);
+    });
+    done();
   }
 
   /** « Sauvegarder » : le fichier est construit (le cadre puis le navigateur) et téléchargé ; `lastBackup` et le compteur ne bougent qu'après. Rien n'est écrit si le fichier n'a pas pu se construire. */

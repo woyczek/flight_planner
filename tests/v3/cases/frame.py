@@ -29197,7 +29197,6 @@ def k3397(c):
                   'de': 'Noch nie gesichert. Ihre Missionen und Entwürfe werden nur auf diesem Gerät aufbewahrt.', 'es': 'Nunca se ha guardado una copia. Sus misiones y borradores solo se conservan en este dispositivo.'},
         'last': {'fr': r'^Dernière sauvegarde : .+\. Des anciennes pages : 2 missions, 1 brouillon\.$', 'en': r'^Last backup: .+\. From the old pages: 2 missions, 1 draft\.$', 'de': r'^Letzte Sicherung: .+\. Aus den alten Seiten: Missionen: 2, Entwürfe: 1\.$', 'es': r'^Última copia: .+\. De las páginas antiguas: misiones: 2, borradores: 1\.$'},
         'todo': {'fr': r'^Depuis : 1 compte rendu à sauvegarder\.$', 'en': r'^Since then: 1 report to back up\.$', 'de': r'^Seitdem zu sichern – Berichte: 1\.$', 'es': r'^Por guardar desde entonces — informes: 1\.$'},
-        'since': {'fr': 'Rien de nouveau depuis.', 'en': 'Nothing new since.', 'de': 'Seitdem nichts Neues.', 'es': 'Nada nuevo desde entonces.'},
         'hash': {'fr': 'Ce fichier est abîmé : rien n’a été repris.', 'en': 'This file is damaged: nothing was taken.', 'de': 'Diese Datei ist beschädigt: Es wurde nichts übernommen.', 'es': 'Este fichero está dañado: no se ha recuperado nada.'},
         'newer': {'fr': 'Ce fichier vient d’une version plus récente de la suite : mettez-la à jour, puis reprenez-le. Rien n’a été repris.',
                   'en': 'This file comes from a newer version of the suite: update it, then restore it. Nothing was taken.',
@@ -29235,9 +29234,17 @@ def k3397(c):
     c.ok('returnUrl' not in json.loads(f['local']['missionEditDraft:v1']) and 'k-0123456789abcdef' not in text, '', 'no return address in the draft, no token anywhere in the file')
     c.until("/%s/.test(document.querySelector('[data-card=backup] [data-backup-last]')?.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' '))" % words['last'][c.lang].replace('/', '\\/'), timeout=10000, what='the last backup is said')
     c.ok(re.search(w('last'), line('last')), line('last'), 'the card says the last backup with the numbers of this browser')
-    c.until("/%s/.test(document.querySelector('[data-card=backup] [data-backup-since]')?.textContent.trim())" % words['since'][c.lang].replace('.', '\\.'), timeout=10000, what='the line « since » is filled apart, once the card is drawn')
-    c.eq(line('since'), w('since'), 'and nothing new since: PROVEN by the documents of the V3 compared to the fingerprint of the backup (not by the counter of the old pages)', what='since')
-    # a report of the V3 written AFTER the backup: the line says what is to be backed up, never « nothing new »
+    # the line « since »: right after the backup the three kinds are at zero: the line SAYS NOTHING (never « nothing new »: the file carries other documents too)
+    done = "document.querySelector('[data-card=backup] [data-backup-since]')?.dataset.done === '1'"
+    never = re.compile('Rien de nouveau|Aucun|Nothing new|No new|nichts Neues|Keine|Nada nuevo|Ningun', re.I)
+    c.until(done, timeout=15000, what='the line « since » is computed once the card is drawn')
+    c.eq(line('since'), '', 'right after the backup the line is EMPTY (nothing seen in the three kinds: no sentence of « nothing »)', what='since silent')
+    # an aircraft sheet written AFTER the backup (not one of the three kinds): the line still says nothing, never « nothing new »
+    c.js(_SEED_JS, [['aircraft/F-APRES.json', {'id': 'F-APRES', 'type': 'after the backup'}, 'record']])
+    c.page.reload()
+    c.until(done, timeout=20000, what='the line « since » after the aircraft sheet')
+    c.ok(not never.search(line('since')), line('since'), 'an aircraft sheet written after the backup: the screen says neither « nothing new » nor « none… »')
+    # a report of the V3 written AFTER the backup: the line says what is to be backed up
     c.js(_SEED_JS, [['cr/reports/2026/R-APRES.json', {'id': 'R-APRES', 'text': 'after the backup'}, 'record']])
     c.page.reload()
     c.until("!!document.querySelector('[data-card=backup] [data-backup-since]')?.textContent.trim()", timeout=20000, what='the line « since » after the report')
