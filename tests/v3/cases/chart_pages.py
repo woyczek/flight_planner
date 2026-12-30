@@ -9212,6 +9212,12 @@ def k1974(c):
         got = L.on_track(d.root, s)
         c.eq(got, [{'runway': '07', 'hand': 'MD', 'id': 'LFZZ:VAC:auto-p1-C4', 'page': 2}, {'runway': '07', 'hand': 'MG', 'id': 'LFZZ:VAC:auto-p1-C1', 'page': 2}, {'runway': '25', 'hand': 'MG', 'id': 'LFZZ:VAC:auto-p1-C1', 'page': 2}],
              'the tracks with ONE hand, per runway; the track with two hands and the one with none are not there; sorted', what='on_track')
+        # a track of a reference (VAC/VACH) has FOUR elements, the fourth is its link: it is read like the others (it never stops the answer of the circuits), the link is not part of the answer
+        s4 = sha('maps16-circuits-link')
+        link = {'target': 'AB', 'position': [1.0, 45.0], 'sources': [{'sha256': s4, 'page': 2}], 'datum': None, 'requiresReview': True}
+        L.write_tracks(d.root, s4, [{'page': 2, 'size': [400.0, 600.0]}], {2: [rows[0], ['LFZZ:VAC:auto-p1-C5', [[[10.0, 20.0], [30.0, 40.0]]], {**_MAPS16_META, 'hands': ['MD'], 'runways': ['13']}, link]]})
+        c.eq(L.on_track(d.root, s4), [{'runway': '07', 'hand': 'MG', 'id': 'LFZZ:VAC:auto-p1-C1', 'page': 2}, {'runway': '13', 'hand': 'MD', 'id': 'LFZZ:VAC:auto-p1-C5', 'page': 2}, {'runway': '25', 'hand': 'MG', 'id': 'LFZZ:VAC:auto-p1-C1', 'page': 2}],
+             'a page that holds a track of four elements (a reference) is read all the same, the track with one hand included', what='four')
     finally:
         d.close()
     if not node:

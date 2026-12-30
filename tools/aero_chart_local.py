@@ -1127,7 +1127,7 @@ def on_track(data, sha):
     gave it, sorted by runway, hand and id, at most MAX_ON_TRACK. A track with two hands, or none, is not there (never a choice between two); no file, or a file that is refused: []. Nothing is read from a PDF."""
     out = []
     for page, kept in sorted(read_tracks(data, sha).items()):
-        for tid, _segments, meta in kept['tracks']:
+        for tid, _segments, meta, *_link in kept['tracks']:      # a track of a reference (VAC/VACH) has a fourth element, its link: not needed here
             if len(meta['hands']) == 1:
                 out += [{'runway': r, 'hand': meta['hands'][0], 'id': tid, 'page': page} for r in meta['runways']]
     return sorted(out, key=lambda x: (x['runway'], x['hand'], x['id'], x['page']))[:MAX_ON_TRACK]
