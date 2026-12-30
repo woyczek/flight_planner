@@ -303,16 +303,16 @@ def _rule_bank(*rules):
 
 _OCEAN_POINTS = {'LFXD': (53.4, -6.3), 'LFXC': (42.0, -71.0), 'LFXE': (34.0, -118.4), 'DA1': (53.6, -7.2), 'NE1': (54.2, -9.5), 'SW1': (49.0, -12.0), 'ENA': (55.0, -16.0), 'ENB': (59.0, -16.0), 'XWA': (47.0, -60.0), 'XWB': (46.0, -61.0),
                  'WA1': (45.5, -64.0), 'WA2': (43.5, -68.0), 'WA3': (42.0, -70.5),
-                 'LFXF': (38.8, -9.1), 'LFXG': (25.8, -79.9), 'ES1': (38.4, -13.0), 'ES2': (38.6, -11.0), 'ES3': (38.7, -9.9), 'WS1': (33.0, -52.0), 'WS2': (30.0, -62.0), 'WS3': (27.5, -72.0), 'WS4': (25.8, -79.2),
+                 'LFXF': (38.8, -9.1), 'EXS': (54.0, -16.5), 'LFXG': (25.8, -79.9), 'ES1': (38.4, -13.0), 'ES2': (38.6, -11.0), 'ES3': (38.7, -9.9), 'WS1': (33.0, -52.0), 'WS2': (30.0, -62.0), 'WS3': (27.5, -72.0), 'WS4': (25.8, -79.2),
                  'LFXH': (59.4, 17.9), 'LFXJ': (37.2, -6.1), 'NRD1': (59.2, 17.5), 'NRD2': (54.0, 11.0), 'NRD3': (49.0, 6.0), 'NRD4': (44.0, 0.5), 'NRD5': (40.0, -3.0), 'NRD6': (37.5, -5.7)}
-_OCEAN_AIRWAYS = (('UL1', ['DA1', 'SW1', 'ENA']), ('UL2', ['DA1', 'NE1', 'ENB']), ('UL20', ['XWA', 'WA1', 'WA2', 'WA3']), ('UL21', ['XWB', 'WA1']), ('UL30', ['ES1', 'ES2', 'ES3']), ('UL31', ['WS1', 'WS2', 'WS3', 'WS4']), ('T424', ['NRD1', 'NRD2']), ('N857', ['NRD2', 'NRD3']), ('N10', ['NRD3', 'NRD4']), ('N857', ['NRD4', 'NRD5']), ('N10', ['NRD5', 'NRD6']))
+_OCEAN_AIRWAYS = (('UL1', ['DA1', 'SW1', 'ENA']), ('UL2', ['DA1', 'NE1', 'ENB']), ('UL20', ['XWA', 'WA1', 'WA2', 'WA3']), ('UL21', ['XWB', 'WA1']), ('UL30', ['ES1', 'ES2', 'ES3']), ('UL31', ['WS1', 'WS2', 'WS3', 'WS4']), ('UL3', ['EXS', 'DA1']), ('T424', ['NRD1', 'NRD2']), ('N857', ['NRD2', 'NRD3']), ('N10', ['NRD3', 'NRD4']), ('N857', ['NRD4', 'NRD5']), ('N10', ['NRD5', 'NRD6']))
 _OCEANS = {}
 
 
 def _ocean_bank(tracks=('A', 'B'), levels=('350', '360', '370'), east=False):
     """SOG-0354 (30 Dec 2026: the bench refuses the real data folder, the cases of the Atlantic no longer read it): an INVENTED data folder (a path, in a temporary folder removed at the end of the process) for a flight across the ocean, whatever the real base is.
     LFXD (east) and LFXC (west), invented; a high network on each side (UL1, UL2 east, UL20, UL21 west) joined by TWO westbound NAT routes of the dated test message, A (entry ENA, exit XWA: the shorter track, but UL1 reaches ENA by a dogleg through SW1) and B (entry ENB, exit XWB: a longer track, reached by the straight UL2) — so the best route is B and the lower bound alone would take A first; LFXE, far west, has no airway (a flight to it has no route); no RAD rule, no SID, no STAR.
-    `tracks`: the routes of the message that the case keeps (none: a message with no route, the free route); `levels`: the levels they offer (without 370 no track takes a flight at FL370: the free route); `east`: adds the eastbound night route R (A reversed, 01:00-08:00Z, message CZQX: a departure at 13:40 is outside its window)."""
+    `tracks`: the routes of the message that the case keeps (none: a message with no route, the free route); `levels`: the levels they offer (without 370 no track takes a flight at FL370: the free route); `east`: adds the eastbound night routes R (A reversed) and S (straight, the cheapest, exit EXS), 01:00-08:00Z, message CZQX: a departure at 13:40 is outside their window."""
     import atexit
     import json
     import os
@@ -337,11 +337,12 @@ def _ocean_bank(tracks=('A', 'B'), levels=('350', '360', '370'), east=False):
     for k, v in files.items():
         with open(os.path.join(folder, k + '.json'), 'w', encoding='utf-8') as f:
             json.dump({'schema': 2, 'zone': 'xx', 'cycle': '2026-10-29', 'kind': k, 'data': v}, f)
-    every = {'A': ['ENA', '55/20', '55/30', '53/40', '50/50', 'XWA'], 'B': ['ENB', '59/20', '58/30', '55/40', '51/50', 'XWB']}
+    every = {'A': ['ENA', '55/20', '55/30', '53/40', '50/50', 'XWA'], 'B': ['ENB', '59/20', '58/30', '55/40', '51/50', 'XWB'], 'S': ['XWA', '49/50', '52/40', '54/30', '54/20', 'EXS']}
     doc = {'tracks': [{'id': i, 'route': every[i], 'east': [], 'west': list(levels), 'nar': [], 'by': 'EGGX', 'from': '2026-11-17T11:30:00Z', 'to': '2026-11-17T19:00:00Z'} for i in tracks],
            'messages': [{'by': 'EGGX', 'id': 'EGGX1117/26', 'part': 1, 'from': '2026-11-17T11:30:00Z', 'to': '2026-11-17T19:00:00Z'}]}
     if east:
         doc['tracks'].append({'id': 'R', 'route': list(reversed(every['A'])), 'east': list(levels), 'west': [], 'nar': [], 'by': 'CZQX', 'from': '2026-11-17T01:00:00Z', 'to': '2026-11-17T08:00:00Z'})
+        doc['tracks'].append({'id': 'S', 'route': every['S'], 'east': list(levels), 'west': [], 'nar': [], 'by': 'CZQX', 'from': '2026-11-17T01:00:00Z', 'to': '2026-11-17T08:00:00Z'})
         doc['messages'].append({'by': 'CZQX', 'id': 'CZQX1117/26', 'part': 1, 'from': '2026-11-17T01:00:00Z', 'to': '2026-11-17T08:00:00Z'})
     os.makedirs(os.path.join(data, 'sia', 'zones', 'nat'))
     with open(os.path.join(data, 'sia', 'zones', 'nat', 'nat_tracks.json'), 'w', encoding='utf-8') as f:
@@ -14814,8 +14815,8 @@ def k302(c):
     try:
         args = {'action': 'compute', 'adep': 'LFXC', 'adest': 'LFXD', 'fl': 370, 'date': '2026-11-17T13:40', 'alternatives': False, 'proposals': True}
         res = P.compute(view.to_request(args), bank, bank + '/route/rad.json.gz', None)
-        free = (res.get('sections') or {}).get('free') or {}
-        c.ok(bool(res['primary'].get('ok')) and free.get('ok') and free.get('tried', 0) >= 1 and (res['sections'].get('taken') or {}).get('track') != 'R', str((res['primary'].get('error'), res['sections'].get('taken'), free.get('tried'), free.get('stopped'))), 'LFXC → LFXD on the invented base, a departure outside the window of the east route R (01:00-08:00Z): a route by a free route, not by R')
+        taken = res['sections'].get('taken') or {}
+        c.ok(bool(res['primary'].get('ok')) and taken.get('window') == 'out' and taken.get('track') == 'S' and res['sections'].get('chosen') == 'S', str((res['primary'].get('error'), taken.get('track'), taken.get('window'), res['sections'].get('chosen'))), 'LFXC → LFXD on the invented base, a departure outside the window of the east system (01:00-08:00Z): the route is taken OUT of its window and the answer says so (SOG-0403 R2: the previous system; S is the straight one, it costs less than R and than the free route)')
     finally:
         results_cache.ENABLED = True
         engine.DEADLINE = engine.DATA_DIR = engine.RAD_FILE = None
@@ -16606,7 +16607,22 @@ def k327(c):
     finally:
         results_cache.ENABLED = True
         engine.DEADLINE = engine.DATA_DIR = engine.RAD_FILE = None
+    # the NAMED points near the line of 15°W (the entry of the Gulf of Biscay): a gate only when the point is on the high network AND on a lane that carries the level of the flight (the Relay, 31 Dec 2026: the invented base has no EKROL; GOODX and BISK are invented)
+    from route_engine import free_route as F
 
+    class Nav:
+        def __init__(self):
+            self.nodes = {k: {'id': k, 'lat': la, 'lon': lo} for k, la, lo in (('GOODX', 54.2, -15.2), ('BISK', 53.8, -14.8), ('FAR1', 56.0, -30.0), ('FAR2', 54.0, -25.0))}
+            self.edges = [{'a': 'GOODX', 'b': 'FAR1', 'route': 'UL1', 'lower': 6500, 'upper': 66000}, {'a': 'BISK', 'b': 'FAR2', 'route': 'L1', 'lower': 6500, 'upper': 25500}]
+
+        def add(self, p):
+            key = f'{p["id"]}@{p["lat"]},{p["lon"]}'
+            self.nodes.setdefault(key, {'id': p['id'], 'lat': p['lat'], 'lon': p['lon']})
+            return key
+    nav = Nav()
+    got = F.gates(nav, set(nav.nodes), 37000, {'lat': 42.0, 'lon': -71.0}, {'lat': 53.4, 'lon': -6.3})
+    named = {nav.nodes[k]['id']: kind for k, kind in got if kind == 'point'}
+    c.eq(named, {'GOODX': 'point'}, 'a named point near 15°W is a gate when a lane that carries FL370 touches it (GOODX), not when it is on the high network only by a lane that stops at FL255 (BISK)', what='named point')
 
 @case('K329', 'Route engine, SOG-0417 (b): the permanent gates of the free route are kept by their NEARNESS to the great circle of the flight (twenty each side of the ocean), the exits at 50°W go down to 34°N and the gates at 15°W to 38°N, and a point that the source says is on the limit of a FIR (`lim: \'fir\'`, an UNTRUSTED flag) is a gate only inside the oceanic band east (20-62°N, 35-8°W), at most 120 of them examined; invented base, no message: LFXF → LFXG leaves under 40°N and is at most 3 % over the great circle (6.0 % before), LFXC → LFXF 3 % (36.5 % before on the real base)',
       'K', static=True,
