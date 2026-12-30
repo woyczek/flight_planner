@@ -61,9 +61,11 @@
 #    « deb » is installed by root with « apt install » and the network of the machine, from the sources the
 #    image is set up with (every site apt names is printed). The job fails unless the installation brought pip;
 #  - what that recommendation WEIGHS is measured, nothing installed: the job « weight » makes the smallest Ubuntu
-#    24.04 in a folder (debootstrap, from the archive of Ubuntu the image already asks: no image of a container, no
+#    24.04 in a folder (debootstrap, signatures checked, from an archive of Ubuntu: no image of a container, no
 #    other registry) and asks « apt install » of the .deb there, answered no, with the recommended packages and
-#    without; the container of Fedora asks dnf the same way before it installs.
+#    without; the same is asked to the image as it is; the container of Fedora asks dnf before it installs;
+#  - « deb » removes the suite the way a pilot does, « apt remove », reads what apt took away (the package, alone),
+#    then what « apt autoremove » would take, asked and answered no, compared with the same question before.
 #    The container gets no secret, no token and nothing of the repository but the script of the trial.
 # Runs on demand (Actions > Paquets Linux > Run workflow) and on a push to the farm's own branch that touches these
 # files (claude/ferme-builds-v3-ce99: the farm's commits on a newer base of v3; a branch is never pushed by force,
@@ -421,8 +423,14 @@ jobs:
           # asks and recommends from the sources this image is set up with. Root does this; the suite is not started
           apt-config dump | grep -iE 'Install-(Recommends|Suggests)' | said apt-config || true
           sudo DEBIAN_FRONTEND=noninteractive apt-get update > update.log 2>&1 || { tail -20 update.log | said update; exit 1; }
+          # what « apt autoremove » would ALREADY take away on this image, before the suite (asked, answered no): the
+          # removal step compares with it, so that only what came with the suite is told as the suite's
+          proposed() { awk '/^The following packages will be REMOVED:/ { on = 1; next } on && /^  / { print; next } on { exit }' "$1" | tr -s ' ' '\n' | tr -cd 'a-z0-9+.:\n-' | sed '/^$/d' | sort -u; }
+          sudo apt-get autoremove --assume-no > autoremove-before.log 2>&1 || true
+          proposed autoremove-before.log > "$RUNNER_TEMP/proposed-before.txt"
+          echo "« apt autoremove » would already take $(wc -l < "$RUNNER_TEMP/proposed-before.txt") package(s) away on this image, before the suite"
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ./out/*.deb > apt.log 2>&1 || { tail -40 apt.log | said apt; exit 1; }
-          grep -E '^(The following|  |Get:|Setting up (sog-suite|python3-pip))' apt.log | sed -n '1,80p' | said apt
+          grep -E '^(The following|  |Get:|[0-9]+ upgraded|Need to get|After this operation|Setting up (sog-suite|python3-pip))' apt.log | sed -n '1,80p' | said apt
           # every site the tool of the system named while it did so: told, each with the number of lines
           grep -hoE 'https?://[A-Za-z0-9.-]+' update.log apt.log | sort | uniq -c | said site || true
           if ! /usr/bin/python3 -I -m pip --version > /dev/null 2>&1; then
@@ -624,9 +632,39 @@ jobs:
             grep '^verdict: ' libs.log | cut -c1-700 | sed 's/^verdict: /- /'
             echo "- the guard refused nothing to the account of the pilot; the installed suite is byte for byte what it was; the suite started again in an empty network."
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: dpkg -r, and what is left
+      - name: apt remove, what « apt autoremove » would then take, and what is left
         run: |
-          sudo dpkg -r sog-suite
+          said() { tr -cd '[:print:]\n' | cut -c1-200 | sed "s/^/  $1: /"; }
+          proposed() { awk '/^The following packages will be REMOVED:/ { on = 1; next } on && /^  / { print; next } on { exit }' "$1" | tr -s ' ' '\n' | tr -cd 'a-z0-9+.:\n-' | sed '/^$/d' | sort -u; }
+          # THE WAY OF A PILOT (ergonomist, 30 Dec 2026): « apt remove », the tool of the system, not « dpkg -r ».
+          # Nothing is downloaded to remove. What apt takes away is read in its own list: the package, alone
+          sudo DEBIAN_FRONTEND=noninteractive apt-get remove -y sog-suite > gone.log 2>&1 || { tail -30 gone.log | said "apt remove"; exit 1; }
+          grep -E '^(The following|  |Use |[0-9]+ upgraded|After this operation|Removing )' gone.log | sed -n '1,60p' | said "apt remove"
+          proposed gone.log > gone.txt
+          echo "« apt remove sog-suite » took away: $(tr '\n' ' ' < gone.txt)"
+          if [ "$(cat gone.txt)" != sog-suite ]; then
+            echo "::error::« apt remove sog-suite » did not take away the package and nothing else"
+            exit 1
+          fi
+          # what came with the suite, or was asked by it, after its removal: read, each by its name
+          for name in python3 git git-lfs xdg-utils python3-pip build-essential; do
+            printf '  after « apt remove »: %s: %s\n' "$name" "$(dpkg-query -W -f='${Status}' "$name" 2> /dev/null || echo 'not a package of this machine')"
+          done
+          # what « apt autoremove » WOULD take away now: asked, answered no; and what it would not have taken before
+          # the suite (the list kept by the first step). On this image python3 and git were there before the suite:
+          # the run reads the fate of what the installation brought here, python3-pip and what it recommends
+          packages_before=$(dpkg-query -W -f='x\n' | wc -l)
+          sudo apt-get autoremove --assume-no > autoremove-after.log 2>&1 || true
+          proposed autoremove-after.log > proposed-after.txt
+          grep -E '^([0-9]+ upgraded|After this operation)' autoremove-after.log | said "apt autoremove" || true
+          new=$(comm -13 "$RUNNER_TEMP/proposed-before.txt" proposed-after.txt | tr '\n' ' ')
+          if [ "$(dpkg-query -W -f='x\n' | wc -l)" != "$packages_before" ]; then
+            echo "::error::« apt autoremove », asked and answered no, removed something"
+            exit 1
+          fi
+          line="« apt remove » takes the package away and nothing else; « apt autoremove » would then take $(wc -l < proposed-after.txt) package(s), of which it would not have taken before the suite: ${new:-none}"
+          echo "verdict: $line"
+          echo "- $line" >> "$GITHUB_STEP_SUMMARY"
           if dpkg -s sog-suite 2> /dev/null | grep -q '^Status: install ok installed'; then
             echo "::error::the package is still installed"
             exit 1
@@ -650,19 +688,20 @@ jobs:
           echo "$(sudo find /home/pilot/.local/share/sog-suite /home/pilot/.cache/sog-suite 2> /dev/null | wc -l) paths of the state of the account stay in its home folder"
           echo "The .deb was removed and none of its paths is left." >> "$GITHUB_STEP_SUMMARY"
   weight:
-    name: the weight of the dependencies on a bare Ubuntu (measured, nothing installed)
+    name: the weight of the dependencies, on this image and on a bare Ubuntu (measured, nothing installed)
     needs: packages
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      # the archive of Ubuntu the image of this machine already asks: written here, never read from a file or an input
+      # an archive of Ubuntu, one of the mirrors the images of GitHub are set up with (the image picks its own, seen
+      # in the runs: this one or another of *.archive.ubuntu.com): written here, never read from a file or an input
       UBUNTU_ARCHIVE: http://azure.archive.ubuntu.com/ubuntu
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: sog-suite-linux-packages
           path: out
-      - name: A bare Ubuntu 24.04 in a folder, and what « apt install » of the package would bring there
+      - name: What « apt install » of the package would bring, on this image, then on a bare Ubuntu 24.04 in a folder
         run: |
           (cd out && sha256sum -c SHA256SUMS.txt)
           test "$(ls out/*.deb | wc -l)" = 1
@@ -674,42 +713,69 @@ jobs:
           # barer than a pilot's Ubuntu, so the numbers are the most the package can bring. apt is asked and
           # answered no (« --assume-no »): nothing of the suite is installed, in the folder or on the machine
           sudo DEBIAN_FRONTEND=noninteractive apt-get update > update.log 2>&1 || { tail -20 update.log | said update; exit 1; }
+          echo "### The weight of the .deb: what « apt install » would bring, measured, nothing installed" >> "$GITHUB_STEP_SUMMARY"
+          # weigh <words> <log> <must: yes or no> <the question to apt, answered no…>: the number of packages apt
+          # would install, what it would download, the disk space it announces, and the names of compilers in ITS LIST
+          # of new packages (not in the lists of what it only suggests or recommends)
+          weigh() {
+            words="$1"
+            log="$2"
+            must="$3"
+            shift 3
+            "$@" > "$log" 2>&1 || true
+            count=$(grep -oE '[0-9]+ newly installed' "$log" | head -1 | grep -oE '^[0-9]+' || true)
+            get=$(grep -oE 'Need to get [0-9.,]+ ?[kMG]?B(/[0-9.,]+ ?[kMG]?B)? of archives' "$log" | head -1 || true)
+            disk=$(grep -oE 'After this operation, [0-9.,]+ ?[kMG]?B of additional disk space' "$log" | head -1 || true)
+            if [ -z "$count" ] || [ -z "$disk" ]; then
+              tail -30 "$log" | said apt
+              if [ "$must" = yes ]; then
+                echo "::error::apt did not say what it would install ($words)"
+                exit 1
+              fi
+              echo "weight: $words: apt did not say what it would install; this question is not read"
+              return 0
+            fi
+            compilers=$(awk '/^The following NEW packages will be installed:/ { on = 1; next } on && /^  / { print; next } on { exit }' "$log" \
+              | tr -s ' ' '\n' | grep -xE '(build-essential|gcc(-[0-9]+)?|g\+\+(-[0-9]+)?|cpp(-[0-9]+)?|python3-dev|make|dpkg-dev)' | sort -u | tr '\n' ' ' || true)
+            line="$words: $count package(s) newly installed; $get; $disk; compilers among the new packages: ${compilers:-none}"
+            echo "weight: $line"
+            echo "- $line" >> "$GITHUB_STEP_SUMMARY"
+          }
+          # FIRST the image of GitHub as it is (ergonomist, 30 Dec 2026): nearer to a computer with a desktop than
+          # the bare system below, but it already carries pip and compilers, which a pilot's Ubuntu does not
+          for name in python3 git python3-pip gcc build-essential; do
+            printf '  on this image: %s: %s\n' "$name" "$(dpkg-query -W -f='${Status}' "$name" 2> /dev/null || echo 'not a package of this machine')"
+          done
+          echo "this image: $(dpkg-query -W -f='x\n' | wc -l) packages before anything is asked"
+          here="$PWD/$(ls out/*.deb)"
+          weigh "the image of GitHub as it is, with the recommended packages" host-with.log yes sudo apt-get install --assume-no "$here"
+          weigh "the image of GitHub as it is, without them" host-without.log yes sudo apt-get install --assume-no --no-install-recommends "$here"
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y debootstrap > tool.log 2>&1 || { tail -20 tool.log | said tool; exit 1; }
           root="$RUNNER_TEMP/bare"
-          sudo debootstrap --variant=minbase noble "$root" "$UBUNTU_ARCHIVE" > boot.log 2>&1 || { tail -30 boot.log | said debootstrap; exit 1; }
+          # « --force-check-gpg » (Sécurisation, 30 Dec 2026): the archive is read over http; without the keyring
+          # debootstrap would warn and go on unchecked, with the option it stops
+          sudo debootstrap --force-check-gpg --variant=minbase noble "$root" "$UBUNTU_ARCHIVE" > boot.log 2>&1 || { tail -30 boot.log | said debootstrap; exit 1; }
           # the pockets a new Ubuntu reads: the release, its updates, its security updates; main and universe
           printf 'deb %s noble main universe\ndeb %s noble-updates main universe\ndeb %s noble-security main universe\n' \
             "$UBUNTU_ARCHIVE" "$UBUNTU_ARCHIVE" "$UBUNTU_ARCHIVE" | sudo tee "$root/etc/apt/sources.list" > /dev/null
           sudo chroot "$root" apt-get update > inner.log 2>&1 || { tail -20 inner.log | said inner; exit 1; }
           echo "the bare system: $(sudo chroot "$root" dpkg-query -W -f='x\n' | wc -l) packages before anything is asked"
           sudo cp out/*.deb "$root/tmp/suite.deb"
-          {
-            echo "### The weight of the .deb on a bare Ubuntu 24.04 (debootstrap, the smallest): measured, nothing installed"
-          } >> "$GITHUB_STEP_SUMMARY"
-          for how in with without; do
-            option=""
-            if [ "$how" = without ]; then option="--no-install-recommends"; fi
-            # shellcheck disable=SC2086
-            sudo chroot "$root" apt-get install --assume-no $option /tmp/suite.deb > "weight-$how.log" 2>&1 || true
-            count=$(grep -oE '[0-9]+ newly installed' "weight-$how.log" | head -1 | grep -oE '^[0-9]+' || true)
-            get=$(grep -oE 'Need to get [0-9.,]+ ?[kMG]?B(/[0-9.,]+ ?[kMG]?B)? of archives' "weight-$how.log" | head -1 || true)
-            disk=$(grep -oE 'After this operation, [0-9.,]+ ?[kMG]?B of additional disk space' "weight-$how.log" | head -1 || true)
-            if [ -z "$count" ] || [ -z "$disk" ]; then
-              tail -30 "weight-$how.log" | said "apt $how"
-              echo "::error::apt did not say what it would install $how the recommended packages"
-              exit 1
-            fi
-            compilers=$(grep -oE '\b(build-essential|gcc-[0-9]+|g\+\+-[0-9]+|python3-dev|make|dpkg-dev)\b' "weight-$how.log" | sort -u | tr '\n' ' ' || true)
-            line="$how the recommended packages: $count package(s) newly installed; $get; $disk; names of compilers among them: ${compilers:-none}"
-            echo "weight: $line"
-            echo "- $line" >> "$GITHUB_STEP_SUMMARY"
-          done
+          # the bare system is the UPPER BOUND: nothing is there, so everything the package asks or recommends, and
+          # everything those ask or recommend in turn, is new. Two more questions say what python3-pip alone weighs:
+          # the same installation with python3-pip refused (« python3-pip- »: what the package would bring if it did
+          # not recommend it), and python3-pip asked alone on top of the installation without recommended packages
+          bare() { sudo chroot "$root" apt-get install --assume-no "$@"; }
+          weigh "a bare Ubuntu 24.04 (the upper bound), with the recommended packages" bare-with.log yes bare /tmp/suite.deb
+          weigh "a bare Ubuntu 24.04, with the recommended packages but python3-pip refused" bare-with-no-pip.log no bare /tmp/suite.deb python3-pip-
+          weigh "a bare Ubuntu 24.04, without the recommended packages" bare-without.log yes bare --no-install-recommends /tmp/suite.deb
+          weigh "a bare Ubuntu 24.04, without the recommended packages, python3-pip asked alone" bare-without-pip.log no bare --no-install-recommends /tmp/suite.deb python3-pip
           if sudo chroot "$root" dpkg-query -W sog-suite > /dev/null 2>&1 || [ -e /opt/sog-suite ]; then
             echo "::error::the measure installed the package: « --assume-no » did not hold"
             exit 1
           fi
           # every site the tools named: told, each with the number of lines
-          grep -hoE 'https?://[A-Za-z0-9.-]+' update.log tool.log boot.log inner.log weight-with.log weight-without.log | sort | uniq -c | said site || true
+          grep -hoE 'https?://[A-Za-z0-9.-]+' update.log tool.log boot.log inner.log host-*.log bare-*.log | sort | uniq -c | said site || true
   floor:
     name: not configured under the Python floor
     needs: packages

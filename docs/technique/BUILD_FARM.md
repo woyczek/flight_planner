@@ -412,8 +412,30 @@ registry), and asks `apt install ./<file>.deb` there twice, answered no: with th
 announces, and which names of compilers are among them. Fedora: the trial asks `dnf install` twice in its bare
 container, answered no, with and without the weak dependencies, and prints the number of packages and the sum
 of dnf's own column of sizes. Both systems are barer than a pilot's: the numbers are the most the package can
-bring. **Written, not played yet**; the one number already read is Fedora with the weak dependencies, in run
-52741490530: 97 packages, 249 MiB once installed, the suite included.
+bring, an upper bound.
+
+Played on 30 Dec 2026, run 52744116466, green; the suite itself is in every number (one package: its `.deb`
+is 46 MB, and dnf counts it 80 MiB once installed).
+
+| Bare system | Packages | To download | Once installed |
+|---|---|---|---|
+| Ubuntu 24.04 (90 packages before), with the recommended packages | 277 | 214 MB | 901 MB |
+| Ubuntu 24.04, `--no-install-recommends` | 38 | 24.9 MB | 194 MB |
+| Fedora 44, with the weak dependencies | 97 | 45 MiB | 249 MiB |
+| Fedora 44, without them | 80 | 32 MiB | 211 MiB |
+
+On Ubuntu the first line is not the weight of `python3-pip` alone: with the recommended packages apt takes
+what EVERY new package recommends in turn (those of `git` and of Python too). The names of compilers that run
+printed were read in the whole answer of apt, the lists of what it only suggests included: not a fact. Two more
+questions now separate the part of `python3-pip` (the same installation with `python3-pip` refused; and
+`python3-pip` asked alone without recommended packages), the compilers are read in apt's list of new packages
+only, and the same two questions are asked to the image of GitHub as it is, which is nearer to a computer with
+a desktop but already carries pip and compilers: **written, not played yet**. On Fedora no compiler is among
+the 97 packages (read in dnf's table of run 52741490530, where ten are « weak dependencies », `python3-pip`,
+`git-lfs` and `xdg-utils` among them); 17 packages and 38 MiB separate the two lines. `debootstrap` runs with
+`--force-check-gpg` (Sécurisation): the archive is read over http, an unchecked start must stop.
+The site apt named in the trial of the `.deb` was another mirror of Ubuntu in that run
+(`us-west-2.ec2.archive.ubuntu.com`): the image picks it, the workflow does not.
 
 **Without the recommended packages** (`apt install --no-install-recommends`, or a `dnf` set not to install
 weak dependencies) a pilot has no pip. Read in `tools/install_libs.py`, not played: the script of the optional
@@ -461,8 +483,19 @@ anything, the script **reads** the network it sees (`/proc/net/dev`: the loopbac
 route) and stops if it is anything else; no connection is tried to prove it. If the empty network cannot be made,
 the step fails: there is no second try with the network of the machine, no other container, no other site. The
 start is the one of the `.rpm` (`rpm_trial.sh start deb`), with the same proofs; the files of the package are read
-again by the job, as root, after it; then `dpkg -r`, and none of the package's paths may be left (the state of the
-account stays, as on a pilot's computer).
+again by the job, as root, after it; then the removal, and none of the package's paths may be left (the state of
+the account stays, as on a pilot's computer).
+
+**The removal is the one of a pilot: `apt remove`** (ergonomist, 30 Dec 2026; `dpkg -r` until run 52744116466).
+The job reads in apt's own list what it takes away, and fails unless it is the package and nothing else; it
+prints the state of `python3`, `git`, `git-lfs`, `xdg-utils`, `python3-pip` and `build-essential` after it;
+then it asks `apt autoremove`, answered no, and tells which packages apt would take that it would not have
+taken before the suite (the same question is asked before the installation, and the two lists compared).
+Nothing is downloaded for it. The limit: on the image of GitHub `python3` and `git` are there before the
+suite, so the run reads the fate of what the installation brought there (`python3-pip` and what it recommends),
+not the fate of a Python the suite would have brought. **Written, not played yet.** On Fedora it is read:
+`dnf remove` of the suite takes away, as « unused dependencies », everything the installation had brought to
+the bare container, `python3` and `git` included (97 packages, run 52741490530).
 
 **The `.rpm` and a container of Fedora.** No machine of the farm has `dnf`, so the job `rpm` takes an image of
 Fedora and runs `desktop/installed/rpm_trial.sh` in a container of it. **Two values in the workflow say how far the
