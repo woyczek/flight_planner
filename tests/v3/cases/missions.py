@@ -20273,8 +20273,9 @@ def n395(c):
         c.js('window.__arm = true')
         c.tap(f'{_AS_BOX} [data-as-go]')
         c.until(f"window.__notes.length > {n0}", timeout=6000, what='the answer of « Affecter »')
-        # any note is not enough (red once in eight, 30 Dec 2026: the form was left before the write): the second read has really begun
-        c.until("window.__held > 0", timeout=6000, what='the assignment written, its file being read again')
+        # any note is not enough (red once in eight, 30 Dec 2026): the second read has really begun, else the words of the note say why
+        said = c.note_log()[n0:]
+        c.until("window.__held > 0", timeout=6000, what=f'the assignment written, its file being read again (« Affecter » said: {said})')
         c.tap(f'{_AS_BOX} [data-as-back]')
         c.until(f"!!document.querySelector('{M} .ms-sheet [data-do=back]')", timeout=6000, what='the sheet again')
         c.tap(f'{M} .ms-sheet [data-do=back]')
@@ -23073,5 +23074,60 @@ def n415(c):
     _af_open(c, _af_docs([{'registration': 'F-XQ50', 'type': 'C30J'}]))
     c.wait(2500)
     c.eq([c.js(_AF_READ, _AF), c.count(f'{_AF} [data-as-ac]')], [None, 0], 'no aircraft of the type of the mission: nothing under Aéronef', what='other type')
+    c.check_errors()
+    c.js(_DW_CLEAR)
+
+
+# window.__armRead: the next read of the assignments by Missions waits for window.__letRead() (a slow launcher or network, at a chosen moment);
+# n416draw (sessionStorage): the list of the drafts of notes, the last read before the sheet opened by the address is drawn again, waits for window.__letDraw()
+_AF_SLOW = """(() => { let fd; const P = 'missions/affectations.json'; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => fd, set: v => { fd = v;
+  if (!v || v.__slowed || typeof v.adapter !== 'function') return;
+  const make = v.adapter;
+  v.__slowed = true;
+  v.adapter = decl => { const a = make(decl), get = a.get;
+    if (decl?.id !== 'missions') return a;
+    return { ...a, get: async function (p) { if (p === P && window.__armRead) { window.__armRead = false; await new Promise(r => { window.__letRead = r }) } return get.apply(a, arguments) },
+      list: async function (p) { if (p === 'cache/missions/' && sessionStorage.getItem('n416draw')) { sessionStorage.removeItem('n416draw'); await new Promise(r => { window.__letDraw = r }) } return a.list.apply(a, arguments) } } } } }) })()"""
+
+
+@case('N416', 'Missions › « Affecter cette mission »: the assignments that finish to be read while the callsign is being typed do not take the cursor away: what is typed next goes on in the '
+      'field, at its place', 'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='found through N395 (red twice in twenty, 30 Dec 2026: « Indicatif : de 2 à 12 lettres » although the callsign had been typed): the form is drawn again when the read ends and '
+           'the field that had the cursor was replaced; paint of assign_view.js')
+def n416(c):
+    c.page.add_init_script(_AF_SLOW)
+    _af_open(c, _af_docs())
+    c.tap(f'{_AS_BOX} [data-as-back]')
+    c.until(f"!document.querySelector('{_AS_BOX}')", timeout=6000, what='the sheet again')
+    field = f'{_AS_BOX} [data-as="callsign"]'
+
+    def through(let, what):
+        """Types « BEA01 », goes back before « A01 », lets the read `let` end, which draws the form again, then types « T »."""
+        c.page.click(field)
+        c.page.keyboard.type('BEA01')
+        for _ in range(3):
+            c.page.keyboard.press('ArrowLeft')
+        c.js(f"window.__oldBox = document.querySelector('{_AS_BOX}')")
+        c.js(f'window.{let}()')
+        c.until('!window.__oldBox.isConnected', timeout=6000, what=what)
+        c.page.keyboard.type('T')
+        c.eq([c.js("document.activeElement?.dataset?.as || ''"), c.js(_AF_VAL, 'callsign')], ['callsign', 'BETA01'], f'{what}: the cursor is still in the field, at the place where it was', what=what)
+
+    c.js('window.__armRead = true')
+    c.tap(_AS_OPEN)
+    c.until('!!window.__letRead', timeout=6000, what='the read of the assignments, held')
+    through('__letRead', 'the form drawn again, the assignments read')
+    # the field left by the person: a later drawing does not call the cursor back
+    c.js("document.activeElement.blur()")
+    c.wait(100)
+    c.js(f"window.__oldBox = document.querySelector('{_AS_BOX}')")
+    c.tap(f'{_AS_BOX} [data-as="standby"]')
+    c.eq(c.js("document.activeElement?.dataset?.as || ''") == 'callsign', False, 'a field left by the person does not get the cursor back', what='left')
+    # the form asked by the address (Coordination): the whole sheet is drawn again when the last reads of the opening end
+    c.js("sessionStorage.setItem('n416draw', '1')")
+    c.open('missions?open=X-905A&assign=ABC&at=2031-06-12T10:00:00Z', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.until(f"!!window.__letDraw && document.querySelector('{_AS_BOX} [data-as=\"pilot\"]')?.value === 'ABC'", timeout=20000, what='the form asked by the address, the last read held')
+    c.settle()
+    through('__letDraw', 'the whole sheet drawn again')
     c.check_errors()
     c.js(_DW_CLEAR)

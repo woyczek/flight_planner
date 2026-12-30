@@ -324,6 +324,7 @@ export function show(host, {
       busy: false,
       idx: null, // le fichier des affectations tel que lu en dernier : qui est déjà pris ce jour-là
       fleet: null, // la flotte et l'état de ses aéronefs (assign_fleet.js load), relus à chaque ouverture ; null tant qu'ils se lisent
+      at: null, // le champ qui a le curseur : rendu au même champ du formulaire redessiné
       ferryAuto: '', // le départ du convoyage rempli d'après l'aéronef choisi : remplacé avec lui, jamais ce qui a été tapé
       free: null // { week, weeks: { TRI: document } | null tant qu'elle se lit, cfg } : les disponibilités de la semaine du décollage
     };
@@ -847,17 +848,25 @@ function formHtml(w) {
     <div class="f-row ms-asacts"><button type="button" class="primary" data-as-go>${esc(tt(TX.go))}</button></div>`;
 }
 
-/** Pose (ou repose) le formulaire dans la fiche ; `keep` : les valeurs tapées sont relues avant (un dessin ne les efface pas). */
+/** Pose (ou repose) le formulaire dans la fiche ; `keep` : les valeurs tapées sont relues avant (un dessin ne les efface pas) et le
+ *  curseur reste dans son champ, à sa place (N416 : une lecture qui finit pendant la frappe en perdait la suite). */
 function paint(keep) {
   const w = W;
   if (!w?.open || !w.sheet) return;
   if (keep && w.box) w.vals = readForm(w.box);
+  // le champ qui avait le curseur (w.at), même si la fiche redessinée a déjà emporté l'ancien formulaire
+  const at = keep && w.box?.contains(w.at) ? w.at : null,
+    caret = at ? [at.dataset.as, at.selectionStart, at.selectionEnd] : null;
+  w.at = null;
   const box = document.createElement('section');
   box.className = 'ms-assign';
   box.setAttribute('data-assign', '');
   box.innerHTML = formHtml(w);
   box.addEventListener('click', onClick);
   box.addEventListener('input', onInput);
+  box.addEventListener('focusin', ev => w.at = ev.target?.dataset?.as ? ev.target : null);
+  // quitté par la personne : oublié ; quitté parce qu'un dessin le remplace (w.box a changé d'ici là) : c'est ce dessin qui s'en sert
+  box.addEventListener('focusout', () => setTimeout(() => w.box === box && !box.contains(document.activeElement) && (w.at = null)));
   // une immatriculation tapée : jugée à la sortie du champ, jamais à la touche
   box.addEventListener('change', ev => ev.target?.dataset?.as === 'registration' && W === w && w.box === box && syncFleet(w));
   // le champ de terrain commun du convoyage : ses touches (↑ ↓ Entrée Échap), sa sortie, son toucher d'une proposition
@@ -872,6 +881,13 @@ function paint(keep) {
   w.sheet.append(box);
   w.sheet.setAttribute('data-assigning', '');
   mountAd(w);
+  if (caret) {
+    const f = box.querySelector(`[data-as="${caret[0]}"]`);
+    f?.focus({
+      preventScroll: true
+    });
+    if (Number.isInteger(caret[1])) f?.setSelectionRange?.(caret[1], caret[2]); // null : un champ sans curseur (date, liste)
+  }
   ensureWeek(w, w.vals);
 }
 
