@@ -73,14 +73,18 @@
       'Das fügt hinzu, was hier fehlt, und ersetzt nur, was hier älter ist.',
       'Esto añade lo que falta aquí y solo reemplaza lo que aquí es más antiguo.'
     ],
-    // la ligne des comptes de la question : « 2 éléments à ajouter, 1 à mettre à jour, 3 déjà ici. » (les zéros tus, le premier compte non nul prend le mot « élément »)
+    // la ligne des comptes de la question : « 1 élément à ajouter, 1 différent d’ici, 2 déjà ici. » (les zéros tus, le premier compte non nul prend le mot « élément » ; « déjà ici » = le MÊME texte, « différent » = un texte autre des deux côtés : seul `load` du cadre sait lequel des deux est le plus récent)
     bkAskAdd: ['{n} élément(s) à ajouter', '{n} item(s) to add', '{n} Element(e) hinzuzufügen', '{n} elemento(s) por añadir'],
-    bkAskUpd: ['{n} élément(s) à mettre à jour', '{n} item(s) to update', '{n} Element(e) zu aktualisieren',
-      '{n} elemento(s) por actualizar'
+    bkAskDiff: ['{n} élément(s) différent(s) d’ici', '{n} item(s) different from here', '{n} Element(e) anders als hier',
+      '{n} elemento(s) distinto(s) del de aquí'
     ],
     bkAskKept: ['{n} élément(s) déjà ici', '{n} item(s) already here', '{n} Element(e) schon hier', '{n} elemento(s) ya aquí'],
-    bkAskUpdS: ['{n} à mettre à jour', '{n} to update', '{n} zu aktualisieren', '{n} por actualizar'],
+    bkAskDiffS: ['{n} différent(s) d’ici', '{n} different from here', '{n} anders als hier', '{n} distinto(s) del de aquí'],
     bkAskKeptS: ['{n} déjà ici', '{n} already here', '{n} schon hier', '{n} ya aquí'],
+    // le fichier vient d'un AUTRE pilote : dit en tête, et « Annuler » est le bouton plein (la reprise met en file des écritures vers les fichiers communs de la compagnie)
+    bkAskOther: ['Cette sauvegarde a été faite par {w}, pas par vous.', 'This backup was made by {w}, not by you.',
+      'Diese Sicherung wurde von {w} erstellt, nicht von Ihnen.', 'Esta copia la hizo {w}, no usted.'
+    ],
     // une conséquence que le pilote lit AVANT d'accepter : les documents du cadre que le fichier porte partent au dépôt à la prochaine synchronisation (le nombre est un plafond : ceux que l'appareil a déjà ne repartent pas)
     bkAskRepo: ['Jusqu’à {d} élément(s) à renvoyer au dépôt de données à la prochaine synchronisation.',
       'Up to {d} item(s) will be sent to the data repository at the next synchronisation.',
@@ -344,48 +348,39 @@
     newer: 'bkNewer'
   };
 
-  /** Ce que la reprise ferait des documents du cadre du fichier (`entries` : Map chemin → texte) sur cet appareil (`mine` : le `dump()` d'ici) : { fresh, upd, same } — absent ici : à ajouter ; ici avec le même texte, ou une écriture qui attend ici : déjà ici ; ici avec une copie du fichier plus récente (`isNewer` du cadre, sur la valeur : le JSON lu, un autre fichier tel quel) : à mettre à jour ; sinon déjà ici. La même règle que `load` du cadre (frame/store/frame_data.js). */
-  function frameDelta(entries, mine, isNewer) {
-    const docs = new Map((mine.docs || []).map(d => [d.path, d.text])),
-      waits = new Set((mine.pending || []).map(p => p.path)),
-      val = (p, t) => {
-        if (t === null || t === undefined) return null;
-        if (!/\.json$/i.test(p)) return t;
-        try {
-          return JSON.parse(t);
-        } catch {
-          return null;
-        }
-      },
+  /** Ce que la reprise ferait des documents du cadre du fichier (`entries` : Map chemin → texte, l'écriture en attente l'emportant sur la copie) sur cet appareil (`mine` : le `dump()` d'ici, pris de la même façon) : { fresh, diff, same } — absent ici : à ajouter ; le MÊME texte : déjà ici ; un texte AUTRE : différent d'ici (il peut être remplacé ET renvoyé au dépôt ; lequel est le plus récent, seul `load` du cadre le sait : on ne le dit pas). */
+  function frameDelta(entries, mine) {
+    const here = new Map([...(mine.docs || []).map(d => [d.path, d.text]), ...(mine.pending || []).filter(p => typeof p.text === 'string')
+        .map(p => [p.path, p.text])
+      ]),
       out = {
         fresh: 0,
-        upd: 0,
+        diff: 0,
         same: 0
       };
 
     for (const [p, text] of entries) {
-      if (waits.has(p) || docs.get(p) === text) out.same++;
-      else if (!docs.has(p)) out.fresh++;
-      else if (isNewer(val(p, text), val(p, docs.get(p)))) out.upd++;
-      else out.same++;
+      if (!here.has(p)) out.fresh++;
+      else if (here.get(p) === text) out.same++;
+      else out.diff++;
     }
     return out;
   }
-  /** La ligne des comptes de la question : « 2 éléments à ajouter, 1 à mettre à jour, 3 déjà ici. », les zéros tus, le premier compte non nul prend le mot « élément » ; rien à ajouter ni à mettre à jour : « Rien à ajouter : 3 éléments déjà ici. ». */
-  function askLine(say, a, u, k) {
-    if (!a && !u) return say(T.bkAskNone, {
+  /** La ligne des comptes de la question : « 1 élément à ajouter, 1 différent d’ici, 2 déjà ici. », les zéros tus, le premier compte non nul prend le mot « élément » ; ni à ajouter ni différent : « Rien à ajouter : 2 éléments déjà ici. » ; rien du tout : pas de ligne. */
+  function askLine(say, a, d, k) {
+    if (!a && !d && !k) return '';
+    if (!a && !d) return say(T.bkAskNone, {
       k
     });
     const items = [
       [a, T.bkAskAdd, T.bkAskAdd],
-      [u, T.bkAskUpd, T.bkAskUpdS],
+      [d, T.bkAskDiff, T.bkAskDiffS],
       [k, T.bkAskKept, T.bkAskKeptS]
     ].filter(x => x[0]);
-    const w = items.map((x, i) => say(i ? x[2] : x[1], {
-      n: x[0]
-    })).join(', ');
 
-    return `${w}.`;
+    return `${items.map((x, i) => say(i ? x[2] : x[1], {
+      n: x[0]
+    })).join(', ')}.`;
   }
 
   /** La note de la reprise : UNE liste des comptes qui sont des NOUVELLES (ajouté, mis à jour, conflit ; « gardé tel quel » n'en est pas une, il suit seulement), les zéros tus, le premier compte non nul prend le nom (« 1 élément ajouté, 2 mis à jour ») ; « rien de nouveau dans ce fichier » SEULEMENT quand rien n'est nouveau ET que rien n'a échoué, rien n'a été écarté, rien ne manque (base des missions absente, comptes rendus des anciennes pages) ; sinon la phrase de ce qui n'est pas repris, seule ou derrière la liste. Rend { text, warn }. */
@@ -457,35 +452,45 @@
 
     if (r.legacy) lines.push(say(T.bkAskOld));
     const repo = repoPaths(r.frame);
-    let upd = 0,
-      showRepo = false;
+    let diff = 0,
+      toSend = repo.size,
+      mineTri = '';
 
-    if (repo.size && !r.legacy) {
-      // les documents du cadre comptent aussi : ceux que cet appareil n'a pas sont à AJOUTER, ceux dont la copie du fichier est plus récente à METTRE À JOUR (les deux partent au dépôt) ; sans eux « Rien à ajouter » serait faux
+    if (repo.size || r.origin) {
+      // les documents du cadre comptent aussi : ceux que cet appareil n'a pas sont à AJOUTER, ceux d'un autre texte sont DIFFÉRENTS d'ici (les deux partent au dépôt), les autres sont déjà ici ; sans eux « Rien à ajouter » serait faux. Lu une fois, en local, rien d'écrit.
       try {
         const mine = JSON.parse((await c.FD.dump()).text),
-          d = frameDelta(repo, mine, c.FD.isNewer);
+          d = frameDelta(repo, mine);
 
-        added += d.fresh;
-        upd = d.upd;
-        kept += d.same;
-        showRepo = d.fresh + d.upd > 0;
+        mineTri = typeof mine.trigram === 'string' ? mine.trigram : '';
+        if (!r.legacy) {
+          added += d.fresh;
+          diff = d.diff;
+          kept += d.same;
+        }
+        toSend = d.fresh + d.diff;
       } catch {
-        showRepo =
-          true; // illisible : on ne dit rien de faux, le plafond du dépôt est dit tel quel et le compte du cadre n'est pas ajouté
+        // illisible : on ne dit rien de faux, le plafond du dépôt est dit avec le total et le compte du cadre n'est pas ajouté
       }
     }
-    // l'envoi au dépôt, dit AVANT : « Jusqu’à N éléments » (un plafond : ceux que l'appareil a déjà ne repartent pas)
-    if (showRepo) lines.push(say(T.bkAskRepo, {
-      d: repo.size
+    // l'envoi au dépôt, dit AVANT : « Jusqu’à N éléments » (un plafond : ceux qui ont le même texte ici ne repartent pas)
+    if (toSend) lines.push(say(T.bkAskRepo, {
+      d: toSend
     }));
     // le compte vient APRÈS celui du cadre, juste sous la phrase du geste ; rien du tout : pas de ligne
-    if (!r.legacy && (added || upd || kept)) lines.splice(countAt, 0, askLine(say, added, upd, kept));
+    if (!r.legacy && (added || diff || kept)) lines.splice(countAt, 0, askLine(say, added, diff, kept));
+    // le fichier d'un AUTRE pilote : dit EN TÊTE ; les deux trigrammes doivent être renseignés et différer
+    const other = !!(r.origin && mineTri && r.origin !== mineTri);
+
+    if (other) lines.unshift(say(T.bkAskOther, {
+      w: r.origin
+    }));
     if (r.databases?.defaIndex?.missions?.length && r.index?.state === 'absent') lines.push(c.t(T
       .bkAskNoIdx)); // la base n'existe pas : dit AVANT, et ces missions ne sont pas comptées
     if (r.reports) lines.push(c.t(T.bkAskReports)); // les comptes rendus des anciennes pages : dit AVANT
     if (!await c.ask(lines, {
-        ok: c.t(T.bkGo)
+        ok: c.t(T.bkGo),
+        danger: other // le fichier d'un autre pilote : « Annuler » est le bouton plein et le départ du clavier
       })) return;
     let got;
 

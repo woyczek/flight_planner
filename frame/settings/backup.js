@@ -427,6 +427,7 @@
         local: {},
         databases: {},
         frame: dropTrigram(o),
+        origin: originOf(o),
         dropped: {}
       };
     }
@@ -491,12 +492,15 @@
       local,
       databases: d.databases,
       frame: isObj(o.frame) ? dropTrigram(o.frame) : null,
+      origin: isObj(o.frame) ? originOf(o.frame) : '',
       dropped: {
         ...dropped,
         databases: d.dropped
       }
     };
   }
+  /** Le trigramme de CELUI QUI A FAIT le fichier, pour le DIRE seulement (jamais repris : voir `dropTrigram`) : le texte s'il a la forme d'un trigramme du cadre, sinon vide. */
+  const originOf = frame => typeof frame?.trigram === 'string' && /^[\w.-]{1,16}$/.test(frame.trigram) ? frame.trigram : '';
   /** Le trigramme n'est jamais repris d'un fichier (il est celui de CET appareil) : la copie de la section, sans lui. */
   function dropTrigram(frame) {
     const f = plain(frame);

@@ -29296,8 +29296,8 @@ def k3397(c):
     paras = c.js("() => [...document.querySelectorAll('.f-modal p')].map(p => p.textContent.trim().replace(/[\\s\\u00a0\\u202f]+/g, ' '))")
     fr = json.loads(text)['frame']      # the text kept right after the backup (the page was reloaded since: `window.__dlText` is gone)
     sent = len({d['path'] for d in fr.get('docs', []) if isinstance(d.get('text'), str) and not d['path'].startswith('device/') and d.get('policy') not in ('cache', 'reference')} | {p['path'] for p in fr.get('pending', []) if isinstance(p.get('text'), str) and not p['path'].startswith('device/')})
-    c.ok(len(paras) in ((3, 4) if sent else (3,)), paras, 'paragraphs of the question (a fourth one only when the file carries documents that this device does not have yet: they go to the repository)')
-    c.ok(len(paras) == 3 or str(sent) in paras[3], paras, 'that fourth paragraph says how many items go to the repository at the next synchronisation')
+    c.ok(len(paras) in ((3, 4) if sent else (3,)), paras, 'paragraphs of the question (a fourth one only when some documents of the file are absent here or differ from the ones here: they go to the repository)')
+    c.ok(len(paras) == 3 or 1 <= int(re.search(r'\d+', paras[3]).group()) <= sent, paras, 'that fourth paragraph says how many items go to the repository at the next synchronisation: at most the documents of the file')
     c.eq(norm(c.text('.f-modal [data-ok]')), w('go'), 'the button says the gesture, not « OK »', what='button')
     c.ok(paras[0].rstrip().endswith('?') and not any('?' in x for x in paras[1:]), paras, 'the first paragraph asks, the others say what happens')
     c.shot(f'K3397_{c.width}_{c.lang}_question_reprise.png')
@@ -29873,23 +29873,68 @@ def k3435(c):
     c.eq(got['refusedAdded'], ['Sauvegarde reprise : 1 élément(s) ajouté(s), sauf les missions des anciennes pages : cet appareil n’a pas pu les enregistrer. Reprenez ce fichier une seconde fois.', True], 'with news: the list in front of the « sauf »', what='refused with news')
 
 
-@case('K3436', 'Settings › Backup, what the question says the take-back will do with the documents of the frame, in node: absent here = to add, the same text or a write that waits here = already here, a copy of the file that is NEWER than the one here = to UPDATE (it replaces it, and goes to the repository), an older or undated one = already here; the line of counts leaves the zeros out and names the first count (« 2 éléments à ajouter, 1 à mettre à jour, 3 déjà ici. »), or says « Rien à ajouter : 3 éléments déjà ici. »',
+@case('K3436', 'Settings › Backup, what the question says the take-back will do with the documents of the frame, in node: the TEXTS are compared (the latest version of each side: a write that waits wins over the copy) — absent here = to add, the same text = already here, another text = DIFFERENT from here (it may be replaced and sent to the repository; which one is newer, only `load` of the frame knows, so it is not said); the line of counts leaves the zeros out and names the first count (« 1 élément à ajouter, 1 différent d’ici, 2 déjà ici. »), or says « Rien à ajouter : 2 éléments déjà ici. » when nothing is to add NOR different',
       'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup',),
-      rule='the ergonomist, 30 Dec 2026: « « rien n\'est écrasé » est faux » ; Security: what goes to the repository must be said before the pilot accepts')
+      rule='the ergonomist and the relay, 30 Dec 2026: compare the TEXTS (a fact), never say « plus récent » ; Security: what goes to the repository is said before the pilot accepts')
 def k3436(c):
     got = _backup_node(c, r"""
       const S = win.SogSettingsParts.backup;
       const t = (row, v) => String(row[0]).replace(/\{(\w+)\}/g, (m, k) => v && k in v ? v[k] : m);
       const say = win.SogSettingsKit.agreeT(t);
-      const st = n => JSON.stringify({ id: 'x', updated_at: n });
-      const newer = (a, b) => Date.parse(a?.updated_at || 0) > Date.parse(b?.updated_at || 0);
-      const entries = new Map([['a/new.json', st('2026-12-20')], ['a/same.json', st('2026-12-10')], ['a/newer.json', st('2026-12-25')], ['a/older.json', st('2026-12-01')], ['a/waits.json', st('2026-12-30')], ['a/notjson.yaml', 'file'], ['a/undated.json', '{"id":"u"}']]);
-      const mine = { docs: [{ path: 'a/same.json', text: st('2026-12-10') }, { path: 'a/newer.json', text: st('2026-12-15') }, { path: 'a/older.json', text: st('2026-12-10') }, { path: 'a/notjson.yaml', text: 'here' }, { path: 'a/undated.json', text: '{"id":"v"}' }], pending: [{ path: 'a/waits.json', text: 'w' }] };
-      return { delta: S.frameDelta(entries, mine, newer), empty: S.frameDelta(new Map(), { docs: [], pending: [] }, newer), lines: [S.askLine(say, 2, 1, 3), S.askLine(say, 0, 1, 3), S.askLine(say, 1, 0, 0), S.askLine(say, 0, 0, 3), S.askLine(say, 2, 0, 3), S.askLine(say, 0, 2, 0)] };
+      const entries = new Map([['a/new.json', 'N'], ['a/same.json', 'S'], ['a/other.json', 'O-file'], ['a/waits-same.json', 'W'], ['a/waits-other.json', 'W-file'], ['a/pend-here.yaml', 'P']]);
+      const mine = { docs: [{ path: 'a/same.json', text: 'S' }, { path: 'a/other.json', text: 'O-here' }, { path: 'a/waits-same.json', text: 'old' }, { path: 'a/waits-other.json', text: 'old' }], pending: [{ path: 'a/waits-same.json', text: 'W' }, { path: 'a/waits-other.json', text: 'W-here' }, { path: 'a/pend-here.yaml', text: 'P' }, { path: 'a/del.json', text: null }] };
+      return { delta: S.frameDelta(entries, mine), empty: S.frameDelta(new Map(), { docs: [], pending: [] }), vide: S.frameDelta(entries, { docs: [], pending: [] }), lines: [S.askLine(say, 1, 1, 2), S.askLine(say, 0, 1, 3), S.askLine(say, 1, 0, 0), S.askLine(say, 0, 0, 2), S.askLine(say, 2, 0, 3), S.askLine(say, 0, 2, 0), S.askLine(say, 0, 0, 0)] };
     """, screen=True)
-    c.eq(got['delta'], {'fresh': 1, 'upd': 1, 'same': 5}, 'one document to add (absent here), one to update (the file\'s copy is newer); the same text, the write that waits here, the older copy, the file that is not JSON and the one with no date are « already here »', what='delta')
-    c.eq(got['empty'], {'fresh': 0, 'upd': 0, 'same': 0}, 'nothing in the file: nothing counted', what='empty')
-    c.eq(got['lines'], ['2 élément(s) à ajouter, 1 à mettre à jour, 3 déjà ici.', '1 élément(s) à mettre à jour, 3 déjà ici.', '1 élément(s) à ajouter.', 'Rien à ajouter : 3 élément(s) déjà ici.', '2 élément(s) à ajouter, 3 déjà ici.', '2 élément(s) à mettre à jour.'], 'the zeros are left out, the first count takes the word « élément », nothing to add or update says « Rien à ajouter »', what='lines')
+    c.eq(got['delta'], {'fresh': 1, 'diff': 2, 'same': 3}, 'one to add (absent here); two DIFFERENT (another text, and a waiting write that differs); three already here (the same text, a waiting write equal to the file\'s, and a waiting write equal to the file\'s alone)', what='delta')
+    c.eq(got['empty'], {'fresh': 0, 'diff': 0, 'same': 0}, 'nothing in the file: nothing counted', what='empty')
+    c.eq(got['vide'], {'fresh': 6, 'diff': 0, 'same': 0}, 'an empty device: everything is to add', what='empty device')
+    c.eq(got['lines'], ['1 élément(s) à ajouter, 1 différent(s) d’ici, 2 déjà ici.', '1 élément(s) différent(s) d’ici, 3 déjà ici.', '1 élément(s) à ajouter.', 'Rien à ajouter : 2 élément(s) déjà ici.', '2 élément(s) à ajouter, 3 déjà ici.', '2 élément(s) différent(s) d’ici.', ''], 'the zeros are left out, the first count takes the word « élément », nothing to add and nothing different says « Rien à ajouter », nothing at all says nothing', what='lines')
+
+
+@case('K3437', 'Settings › Backup, the question of the take-back played in node (`restore` with a stub of the screen): a file made by ANOTHER pilot (both trigrams known and different) says it FIRST, as a warning, and « Annuler » is the filled button (`danger`); the same pilot, an unknown trigram on either side, or an unreadable device say nothing and keep « Reprendre » forward; the paragraph of the repository counts what is to add AND what is different (« Jusqu’à 2 éléments »), the total when the device cannot be read, nothing when every text is the same',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup', 'security'),
+      rule='the ergonomist, 30 Dec 2026: « Cette sauvegarde a été faite par XYZ, pas par vous. » en tête, en avertissement ; Security: a file of another pilot could change the common files of the company, said before the pilot accepts')
+def k3437(c):
+    got = _backup_node(c, r"""
+      const S = win.SogSettingsParts.backup, B = win.SogBackup;
+      win.localStorage = store({});
+      const t = (row, v) => String(row[0]).replace(/\{(\w+)\}/g, (m, k) => v && k in v ? v[k] : m);
+      const mk = async (tri) => {
+        const frame = { format: 'sog-frame-export/1', at: '2026-12-24T09:00:00.000Z', trigram: tri,
+          docs: [{ path: 'cr/reports/2026/A.json', text: '{"id":"A"}', base: '{"id":"A"}', rev: 'r1', at: 1, policy: 'document' }, { path: 'cr/reports/2026/B.json', text: '{"id":"B","v":2}', base: '{"id":"B","v":2}', rev: 'r1', at: 1, policy: 'document' }, { path: 'cr/reports/2026/C.json', text: '{"id":"C"}', base: '{"id":"C"}', rev: 'r1', at: 1, policy: 'document' }], pending: [], conflicts: [] };
+        const r = await B.build({ storage: win.localStorage, databases: {}, release: '', originClass: 'exclusive', hostName: 'h', frame });
+        return { size: r.text.length, text: async () => r.text };
+      };
+      const play = async (fileTri, mine) => {
+        const seen = { asks: [] };
+        const c = { t, ask: async (lines, o) => { seen.asks.push([lines.slice(), !!o.danger]); return false; }, notify: () => {}, FD: { dump: async () => { if (mine === 'throw') throw new Error('x'); return { text: JSON.stringify(mine) }; } } };
+        await S.restore({ c, again: () => {} }, await mk(fileTri));
+        return seen.asks[0] || null;
+      };
+      const dev = (tri, docs) => ({ trigram: tri, docs: docs.map(([p, x]) => ({ path: p, text: x })), pending: [] });
+      const A = ['cr/reports/2026/A.json', '{"id":"A"}'], B2 = ['cr/reports/2026/B.json', '{"id":"B","v":1}'], C = ['cr/reports/2026/C.json', '{"id":"C"}'];
+      return {
+        other: await play('XYZ', dev('ABC', [])),
+        same: await play('ABC', dev('ABC', [])),
+        noFileTri: await play('', dev('ABC', [])),
+        noMyTri: await play('XYZ', dev('', [])),
+        mixed: await play('ABC', dev('ABC', [A, B2])),
+        allSame: await play('ABC', dev('ABC', [A, ['cr/reports/2026/B.json', '{"id":"B","v":2}'], C])),
+        unread: await play('XYZ', 'throw')
+      };
+    """, screen=True)
+    def question(x):
+        return x[0]
+    warn = 'Cette sauvegarde a été faite par XYZ, pas par vous.'
+    c.eq(got['other'][0][0], warn, 'another pilot: the warning is the FIRST paragraph', what='warning first')
+    c.eq([got['other'][1], got['same'][1], got['noFileTri'][1], got['noMyTri'][1], got['unread'][1]], [True, False, False, False, False], '« Annuler » is the filled button only for the file of another pilot', what='danger')
+    c.ok(all(warn not in ' '.join(got[k][0]) for k in ('same', 'noFileTri', 'noMyTri', 'unread')), got, 'nothing is said when it is the same pilot, when a trigram is unknown, or when the device cannot be read')
+    c.ok(got['same'][0][0].startswith('Reprendre la sauvegarde du'), got['same'][0], 'without the warning the question comes first')
+    c.ok(any('Jusqu’à 3 élément(s)' in x for x in got['same'][0]), got['same'][0], 'an empty device: everything goes, up to 3 items')
+    c.ok(any('3 élément(s) à ajouter' in x for x in got['same'][0]), got['same'][0], 'and the line of counts says 3 to add')
+    c.ok(any('Jusqu’à 2 élément(s)' in x for x in got['mixed'][0]) and any('1 élément(s) à ajouter, 1 différent(s) d’ici, 1 déjà ici' in x for x in got['mixed'][0]), got['mixed'][0], 'one to add, one different, one already here: « Jusqu’à 2 éléments »')
+    c.ok(not any('Jusqu’à' in x for x in got['allSame'][0]) and any('Rien à ajouter : 3 élément(s) déjà ici' in x for x in got['allSame'][0]), got['allSame'][0], 'every text the same: nothing goes, « Rien à ajouter »')
+    c.ok(any('Jusqu’à 3 élément(s)' in x for x in got['unread'][0]) and not any('à ajouter' in x for x in got['unread'][0]), got['unread'][0], 'a device that cannot be read: the total, and no count that could be false')
 
 
 @case('K3429', 'Settings › Backup, a base of the old pages that makes the file go over its bound, in node: the store that does it is left out ALONE (the reports first, then the missions) and flagged `big`, the rest of the work is kept and the backup is NOT refused; when the cause is elsewhere (a value of the browser too big) nothing is left out for nothing and no file is written',
