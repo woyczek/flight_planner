@@ -4,6 +4,7 @@
 // journals.js, the profile is the Carte's (maps/lib/profile_embed.js). Nothing is written, and a journal is read only when the map
 // of the block is on screen. Every value of a journal reaches the screen as TEXT (textContent), never as markup.
 //   createTracks(ctx, { alive }) → { overlay, attach(root, st), stop() }
+//   drawTrackProfile(canvas, track, live) → le profil d'altitude d'un trajet, le dessin de la vue (partagé avec le débriefing, SOG-0869)
 //     overlay: what the map of fleet_state_view.js draws over its base: { bounds(), plain(g, toC, size), tiles(map), stop() } ;
 //     attach(root, st): after each drawing of the screen, puts the selector before the map of root and the rest after it (st: the
 //       state of the aircraft, for the registrations of the fleet).
@@ -810,38 +811,7 @@ export function createTracks(ctx, {
     .filter(
       Boolean); // the day as My flights writes it
 
-  async function drawCoupe(canvas, tr) {
-    const c = coupeOf(tr),
-      L = c && await loadProfile();
-    if (!L) return canvas.remove();
-    let data;
-    try {
-      data = await L.MapsProfile.build(c.points.map((p, i) => ({
-        lat: p.lat,
-        lon: p.lon,
-        noMark: i > 0 && i < c.points.length - 1
-      })), {
-        path: c.path,
-        altAt: verticalAt
-      });
-    } catch {
-      return canvas.remove();
-    }
-    if (!live() || !canvas.isConnected) return;
-    const W = canvas.clientWidth,
-      H = canvas.clientHeight,
-      dpr = Math.min(3, window.devicePixelRatio || 1);
-    if (!W || !H) return;
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
-    const g = canvas.getContext('2d');
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    L.MapsProfile.draw(g, data, {
-      W,
-      H,
-      scale: .8
-    });
-  }
+  const drawCoupe = (canvas, tr) => drawTrackProfile(canvas, tr, live);
 
   function renderUnder() {
     const parts = [];
@@ -966,6 +936,43 @@ export function createTracks(ctx, {
 }
 
 /** The style of the view, added by the host to its <style> (tokens of the frame). */
+/** Le profil d'altitude mesuré d'un trajet le long de sa distance, dans `canvas` : le dessin des trajets de Mes vols, partagé avec le
+ *  débriefing d'un vol (SOG-0869 ; accord de Trajets, 30 déc. 2026) ; live() faux (l'écran quitté) : rien n'est posé. Le canvas s'en va
+ *  si le profil ne peut se dessiner (moins de deux points, une altitude inconnue, profil non chargé) ; il doit être visible et dimensionné
+ *  à l'appel (.trk-coupe). */
+export async function drawTrackProfile(canvas, tr, live = () => true) {
+  const c = coupeOf(tr),
+    L = c && await loadProfile();
+  if (!L) return canvas.remove();
+  let data;
+  try {
+    data = await L.MapsProfile.build(c.points.map((p, i) => ({
+      lat: p.lat,
+      lon: p.lon,
+      noMark: i > 0 && i < c.points.length - 1
+    })), {
+      path: c.path,
+      altAt: verticalAt
+    });
+  } catch {
+    return canvas.remove();
+  }
+  if (!live() || !canvas.isConnected) return;
+  const W = canvas.clientWidth,
+    H = canvas.clientHeight,
+    dpr = Math.min(3, window.devicePixelRatio || 1);
+  if (!W || !H) return;
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  const g = canvas.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  L.MapsProfile.draw(g, data, {
+    W,
+    H,
+    scale: .8
+  });
+}
+
 export const TRK_STYLE = `.trk-col{min-width:0}
 .trk-bar{display:flex;gap:6px;align-items:center;margin:0 0 6px}
 .trk-bar[hidden]{display:none}
