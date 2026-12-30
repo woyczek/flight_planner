@@ -4070,6 +4070,7 @@ def k3267(c):
                 XP.DIFF_ZONE_LINES = sizes[0]
                 XP.DIFF_BYTES = 150
                 small = XP.diff(job, {'zones': ['aa']}, ctx)
+                both = XP.diff(job, {'zones': ['aa', 'cc']}, ctx)      # the file is full after the first zone: the second is still COUNTED
             finally:
                 XP.DIFF_ZONE_LINES, XP.DIFF_LINES, XP.DIFF_BYTES = sizes
             lay(data, 'dd', [seg('L1', pt('GIANT', 10 ** 400, 17.0), pt('BBBBB', 43.6, 17.5), lower=100, upper=460)])
@@ -4077,13 +4078,18 @@ def k3267(c):
             net['zones']['dd'] = {'points': [], 'airways': [seg('L1', pt('GIANT', 43.5, 17.0), pt('BBBBB', 43.6, 17.5), dir='F', lower=100, upper=460)]}
             (data / 'local' / 'xplane' / 'net_2610.json').write_text(json.dumps(net), encoding='utf-8')
             got['giant'] = (XP.diff(job, {'zones': ['dd']}, ctx), (data / 'local' / 'xplane' / 'differential_2610.txt').is_file())
+            lay(data, 'ee', [])
+            net = X.net_of(str(data))
+            net['zones']['ee'] = {'points': [], 'airways': [seg('L1', pt('XXXXX', 43.5, 17.0), pt('YYYYY', 43.6, 17.5), dir='F', lower=100, upper=460)]}
+            (data / 'local' / 'xplane' / 'net_2610.json').write_text(json.dumps(net), encoding='utf-8')
+            got['no legs'] = (XP.diff(job, {'zones': ['ee']}, ctx), (data / 'local' / 'xplane' / 'differential_2610.txt').read_text(encoding='utf-8').count('zone dd'))
             real = XP.xplane_fill.differential
             try:
                 XP.xplane_fill.differential = lambda *a, **k: (_ for _ in ()).throw(OverflowError('too big'))      # a form the reading cannot take: the verb says so, writes nothing
                 got['unreadable'] = XP.diff(job, {'zones': ['aa']}, ctx)
             finally:
                 XP.xplane_fill.differential = real
-            got['bounded'] = (two['lines'], two['truncated'], small['lines'] < ok['lines'], small['truncated'], (data / 'local' / 'xplane' / small['file']).stat().st_size < 3000)
+            got['bounded'] = (two['lines'], two['truncated'], small['lines'] < ok['lines'], small['truncated'], (data / 'local' / 'xplane' / small['file']).stat().st_size < 3000, small['counts'] == ok['counts'] and small['countries'] == ['aa'], both['countries'], both['counts'], both['truncated'])
             got['args'] = (check({}), check({'zones': ['aa']}), check({'zones': []}), check({'zones': ['AA']}), check({'x': 1}), RJ.REGISTRY[('xplane', 'build')][1]({'zones': ['aa']}))
     finally:
         X.build = keep
@@ -4092,18 +4098,19 @@ def k3267(c):
         'not configured': {'ok': False, 'reason': 'not-configured'},
         'no network': {'ok': False, 'reason': 'no-network'},
         'no base zone': {'ok': False, 'reason': 'no-zones'},
-        'answer': {'ok': True, 'zones': 1, 'lines': 4, 'counts': {'direction-missing': 1, 'direction-conflict': 2, 'limits-conflict': 1}, 'truncated': False, 'ignored': 0, 'cycle': '2610', 'file': 'differential_2610.txt'},
+        'answer': {'ok': True, 'zones': 1, 'lines': 4, 'counts': {'direction-missing': 1, 'direction-conflict': 2, 'limits-conflict': 1}, 'truncated': False, 'ignored': 0, 'legs': 4, 'countries': ['aa'], 'cycle': '2610', 'file': 'differential_2610.txt'},
         'file': ['# X-Plane differential of the airways: what the official reading did not give or contradicts, and X-Plane knows. Personal, local, never published.', '# X-Plane cycle: 2610',
-                 '# zones: 1   lines: 4   truncated: no   set aside: 0', '# counts: direction-missing=1, direction-conflict=2, limits-conflict=1', '# zone aa: official cycle 2026-10-29, legs 4, set aside 0, without direction 2, found in X-Plane 3',
+                 '# zones: 1   lines: 4   truncated: no   set aside: 0   legs: 4', '# counts: direction-missing=1, direction-conflict=2, limits-conflict=1', '# zone aa: official cycle 2026-10-29, legs 4, set aside 0, without direction 2, found in X-Plane 3',
                  '# columns: zone, route, from, to, code, official, x-plane', 'aa\tL1\tAAAAA\tBBBBB\tdirection-missing\tdir=-\tdir=F', 'aa\tL1\tBBBBB\tCCCCC\tdirection-conflict\tdir=F\tdir=B',
                  'aa\tL2\tDDDDD\tEEEEE\tdirection-conflict\tdir=F\tdir=B', 'aa\tL2\tDDDDD\tEEEEE\tlimits-conflict\tlower=100 upper=460\tlower=100 upper=300', ''],
         'written': ['local/xplane/differential_2609.txt', 'local/xplane/differential_2610.txt'],
         'no path': [],
         'same again': True,
         'hostile': (1, 1, [7], True, False),
-        'giant': ({'ok': True, 'zones': 1, 'lines': 0, 'counts': {}, 'truncated': False, 'ignored': 1, 'cycle': '2610', 'file': 'differential_2610.txt'}, True),      # the official leg with a giant number is set aside AND counted: a damaged file never passes for « no gap »
+        'giant': ({'ok': True, 'zones': 1, 'lines': 0, 'counts': {}, 'truncated': False, 'ignored': 1, 'legs': 0, 'countries': [], 'cycle': '2610', 'file': 'differential_2610.txt'}, True),      # the official leg with a giant number is set aside AND counted: a damaged file never passes for « no gap »
+        'no legs': ({'ok': False, 'reason': 'no-legs'}, 1),      # nothing official was read: nothing to compare, nothing written (the file of the earlier run stays as it was)
         'unreadable': {'ok': False, 'reason': 'unreadable'},      # a form the reading cannot take: said, nothing written
-        'bounded': (2, True, True, True, True),
+        'bounded': (2, True, True, True, True, True, ['aa', 'cc'], {'direction-missing': 2, 'direction-conflict': 2, 'limits-conflict': 1}, True),      # the second zone is COUNTED though the file is full      # the counts stay the TOTALS found beyond the bound of the file
         'args': ({}, {'zones': ['aa']}, None, None, None, {'zones': ['aa']}),
     }
     for key in want:      # one comparison per key: a red case says WHICH part moved
@@ -4132,6 +4139,7 @@ const mkS = (level, data, certified = true, known = ['xplane/diff']) => ({
 });
 const OK = { configured: true, state: 'ok', built: '2610' };
 const view = html => /data-xd-state="([\w-]+)"/.exec(html)?.[1] ?? null;
+const GOOD_ANSWER = { ok: true, zones: 2, lines: 7, counts: { 'direction-missing': 3, 'direction-conflict': 1, 'limits-missing': 2, 'limits-conflict': 1 }, truncated: false, ignored: 0, legs: 40, countries: ['aa', 'bb'], cycle: '2610', file: 'differential_2610.txt' };
 const btn = html => [...html.matchAll(/<button[^>]*data-act="(xpdiff-[a-z]+)"([^>]*)>/g)].map(m => [m[1], / disabled/.test(m[2])]);
 const out = {};
 // 1. the states: a written reason for each greyed button
@@ -4143,6 +4151,7 @@ for (const [name, [data, cert]] of Object.entries(states)) {
   out.states[name] = { view: view(html), buttons: btn(html), why: /data-xd-why/.test(html), leak: /[{}\\]|[A-Za-z]:[\\/]/.test(html) };
 }
 ST.setState(mkS(3, OK)); out.busy = btn(M.xpdiffHtml(true));
+const closed = M.xpdiffHtml(false); out.fold = [/^<details[^>]*data-fold="xpdiff"/.test(closed), /\sopen(\s|$)/.test(closed.split('>')[0])]; M.xpdiffOpen(true); out.foldOpen = /\sopen(\s|$)/.test(M.xpdiffHtml(false).split('>')[0]); M.xpdiffOpen(false);
 ST.setState(mkS(3, OK, true, [])); out.noVerb = M.xpdiffHtml(false);
 ST.setState(mkS(3, null)); out.noData = M.xpdiffHtml(false);
 // 2. four languages, the reasons
@@ -4155,23 +4164,36 @@ await M.xpdiffGesture('xpdiff-write', true);   // nothing is shown yet: the stat
 M.xpdiffHtml(false);
 await M.xpdiffGesture('xpdiff-write', false);
 out.untrusted = calls.length;
-answer = { state: 'done', result: { ok: true, zones: 2, lines: 7, counts: { 'direction-missing': 3, 'direction-conflict': 1, 'limits-missing': 2, 'limits-conflict': 1 }, truncated: false, ignored: 2, cycle: '2610', file: 'differential_2610.txt' } };
-await M.xpdiffGesture('xpdiff-write', true);
+answer = { state: 'done', result: { ...GOOD_ANSWER, ignored: 2 } };
+calls.length = 0;
+await Promise.all([M.xpdiffGesture('xpdiff-write', true), M.xpdiffGesture('xpdiff-write', true)]);      // two touches = ONE job
 out.sent = calls.map(x => [x[0], x[1].set, x[1].verb, x[1].args]);
 const html = M.xpdiffHtml(false);
 out.result = { has: /data-xd-result/.test(html), n7: html.includes('7 ligne'), file: html.includes('differential_2610.txt'), counts: html.includes('Sens absent : 3') && html.includes('niveaux contraires : 1'), ignored: html.includes('2 tronçons officiels illisibles écartés'), open: btn(html).map(b => b[0]),
   leak: /[A-Za-z]:[\\/]|\\\\/.test(html) };
+// the other results: stopped at the bound (totals kept), fourteen countries, nothing to say, nothing to say but set aside, hostile countries
+const shown = async a => { answer = { state: 'done', result: a }; await M.xpdiffGesture('xpdiff-write', true); return M.xpdiffHtml(false); };
+const z14 = 'abcdefghijklmn'.split('').map(x => 'a' + x);
+const stop = await shown({ ...GOOD_ANSWER, lines: 5, truncated: true, countries: z14 });
+out.stop = { line: stop.includes('Le fichier s’arrête à 5 lignes sur 7 écarts.'), warn: /f-warn" data-xd-stops/.test(stop), countries: stop.includes('14 pays : AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL et 2 autres'), words: /born/i.test(stop) };
+const none = await shown({ ...GOOD_ANSWER, lines: 0, counts: {}, countries: [] });
+out.none = [none.includes('Aucun écart entre la base et X-Plane : le fichier « differential_2610.txt » ne porte que ses totaux par pays.'), none.includes('Écrit :'), /data-act="xpdiff-open"/.test(none)];
+const aside = await shown({ ...GOOD_ANSWER, lines: 0, counts: {}, countries: [], ignored: 3 });
+out.aside = [aside.includes('Aucun écart'), aside.includes('Écrit : 0 ligne'), aside.includes('3 tronçons officiels illisibles écartés')];
+const hostile = await shown({ ...GOOD_ANSWER, countries: ['C:\\x', '<b>', 'aa', 'AA', 'z9', 'zz'] });
+out.hostileCountries = [hostile.includes('2 pays : AA, ZZ'), hostile.includes('<b>')];
+await shown(GOOD_ANSWER);
 await M.xpdiffGesture('xpdiff-open', true);
 out.opened = opened.slice();
 openAnswer = null; await M.xpdiffGesture('xpdiff-open', true);
 out.noteOpen = notes.at(-1);
 // 4. a refusal is the closed sentence of its code; an unknown code or no answer is « refused »; nothing of the launcher's text is shown
-for (const [k, a] of Object.entries({ net: { ok: false, reason: 'no-network' }, hostile: { ok: false, reason: 'C:\\Users\\x\\secret <b>' }, none: null, giant: { ok: true, lines: 1e99, file: 'C:\\x\\y.txt', counts: { 'direction-missing': -4 } } })) {
+for (const [k, a] of Object.entries({ net: { ok: false, reason: 'no-network' }, nolegs: { ok: false, reason: 'no-legs' }, hostile: { ok: false, reason: 'C:\\Users\\x\\secret <b>' }, none: null, giant: { ok: true, lines: 1e99, file: 'C:\\x\\y.txt', counts: { 'direction-missing': -4 } } })) {
   answer = a ? { state: 'done', result: a } : null; notes.length = 0;
   await M.xpdiffGesture('xpdiff-write', true);
   out['note_' + k] = notes.at(-1) ?? null;
 }
-out.exp = { net: TXD.reason['no-network'][0], refused: TXD.reason.refused[0] };
+out.exp = { net: TXD.reason['no-network'][0], nolegs: TXD.reason['no-legs'][0], refused: TXD.reason.refused[0] };
 // 5. level 2: not drawn, not sent
 ST.setState(mkS(2, OK)); calls.length = 0;
 M.xpdiffHtml(false);
@@ -4185,18 +4207,22 @@ console.log(JSON.stringify(out));
     out = json.loads(r.stdout.strip().splitlines()[-1])
     st = out['states']
     c.eq({k: (v['view'], v['buttons'], v['why'], v['leak']) for k, v in st.items()},
-         {'folder': ('folder', [['xpdiff-write', True]], True, False), 'bad': ('folder', [['xpdiff-write', True]], True, False), 'tick': ('tick', [['xpdiff-write', True]], True, False),
+         {'folder': ('folder', [['xpdiff-write', True]], True, False), 'bad': ('bad', [['xpdiff-write', True]], True, False), 'tick': ('tick', [['xpdiff-write', True]], True, False),
           'net': ('net', [['xpdiff-write', True]], True, False), 'ready': ('ready', [['xpdiff-write', False]], False, False)},
-         'each state draws its own block: the button is greyed with a written reason (folder, tick, network not read) and open only when all three are met', what='states')
+         'each state draws its own block: the button is greyed with ONE written reason (no folder saved, a saved folder that cannot be used, tick, network not read) and open only when all are met', what='states')
+    c.eq([out['fold'], out['foldOpen']], [[True, False], True], 'the whole block is a FOLD, closed to begin with (a rare gesture: the card does not grow), and an opening by hand is kept from one drawing to the next', what='fold')
     c.eq([out['busy'], out['noVerb'], out['noData']], [[['xpdiff-write', True]], '', ''], 'greyed during an operation; no block without the verb or without the folder read', what='busy')
-    c.eq([out['langs'], out['reasons']], [[], sorted(['not-personal', 'not-configured', 'missing', 'not-xplane', 'refused', 'no-network', 'no-zones', 'unreadable', 'write-failed'])],
+    c.eq([out['langs'], out['reasons']], [[], sorted(['not-personal', 'not-configured', 'missing', 'not-xplane', 'refused', 'no-network', 'no-zones', 'no-legs', 'unreadable', 'write-failed'])],
          'every text is [fr, en, de, es] and the reasons are exactly the closed codes of the verb', what='four languages')
-    c.eq([out['untrusted'], out['sent']], [0, [['regen/job', 'xplane', 'diff', {}]]], 'a click that is not a real one sends nothing; the page sends the verb xplane/diff with `{}` and nothing else', what='gesture')
+    c.eq([out['untrusted'], out['sent']], [0, [['regen/job', 'xplane', 'diff', {}]]], 'a click that is not a real one sends nothing; two touches are ONE job; the page sends the verb xplane/diff with `{}` and nothing else', what='gesture')
+    c.eq([out['stop'], out['none'], out['aside'], out['hostileCountries']],
+         [{'line': True, 'warn': True, 'countries': True, 'words': False}, [True, False, True], [False, True, True], [True, False]],
+         'stopped at the bound: its own warning line with the numbers (« s\'arrête à 5 lignes sur 7 écarts », the counts stay the totals), twelve countries then « et n autres »; no gap: said, with the file; legs set aside: never « aucun écart »; a country code that is not two letters is dropped', what='results')
     c.eq(out['result'], {'has': True, 'n7': True, 'file': True, 'counts': True, 'ignored': True, 'open': ['xpdiff-write', 'xpdiff-open'], 'leak': False},
          'after a success: the number of lines, the NAME of the file, the four counts, the legs set aside (a warning line), and « Ouvrir le dossier des données »; no path', what='result')
     c.eq([out['opened'], out['noteOpen'][1]], [[['folders/open', {'id': 'data'}]], 'err'], 'the open gesture sends the folder id alone (the gesture of Réglages); a failure is a notification', what='open')
-    c.eq([out['note_net'], out['note_hostile'], out['note_none'], out['note_giant']],
-         [[out['exp']['net'], 'err'], [out['exp']['refused'], 'err'], [out['exp']['refused'], 'err'], [out['exp']['refused'], 'err']],
+    c.eq([out['note_net'], out['note_nolegs'], out['note_hostile'], out['note_none'], out['note_giant']],
+         [[out['exp']['net'], 'err'], [out['exp']['nolegs'], 'err'], [out['exp']['refused'], 'err'], [out['exp']['refused'], 'err'], [out['exp']['refused'], 'err']],
          'a refusal is the closed sentence of its code; an unknown code, no answer, or an answer whose file name has not the closed form is « refused », never the launcher\'s text', what='refusals')
     c.eq([out['level2'], out['level2calls']], [[False, ''], 0], 'below its level (the chapter is at 3) nothing is drawn and the gesture sends nothing', what='level')
     src = (ROOT / 'modules' / 'data' / 'xpdiff.js').read_text(encoding='utf-8')

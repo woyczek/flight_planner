@@ -1,7 +1,7 @@
 // V3 data — le bloc « Différentiel avec X-Plane » de la carte X-Plane (30 déc. 2026, l'ergonome ; AeroDB) : UN bouton qui écrit, sur ce poste, le fichier texte du différentiel des voies (ce que l'AIP lu n'a pas donné ou
 // contredit, et qu'X-Plane connaît) par le verbe `xplane/diff` du lanceur. Il ne part que d'un clic RÉEL (`isTrusted`) ; il lit la base et le réseau déjà construits, jamais le dossier d'X-Plane. La page ne donne au lanceur
 // que `{}` ; ses réponses sont lues comme une entrée non fiable (comptes bornés, nom de fichier de forme fermée, code de refus de la liste), jamais un texte de lui ni un chemin : le fichier est nommé, son dossier est dit par
-// son nom relatif aux données, et « Ouvrir le dossier des données » envoie l'identifiant seul (`folders/open { id: 'data' }`, le geste de Réglages). État : S.xd = { working, result (null | { n, f, counts, truncated, ignored }) }.
+// son nom relatif aux données, et « Ouvrir le dossier des données » envoie l'identifiant seul (`folders/open { id: 'data' }`, le geste de Réglages). Le bloc est un PLI fermé au bas de la carte (un geste rare : la carte ne grandit pas pour qui ne s'en sert pas). État : S.xd = { open, working, result (null | { n, f, counts, truncated, ignored, legs, countries }) }.
 import {
   busyNow,
   certifiedFor,
@@ -12,6 +12,9 @@ import {
   serial,
   tt
 } from './state.js';
+import {
+  fold
+} from '../../frame/lib/fold.js';
 import {
   chap,
   pageLevel
@@ -31,12 +34,18 @@ const CODES = ['direction-missing', 'direction-conflict', 'limits-missing', 'lim
 const REASONS = Object.keys(TXD.reason);
 /** Le lanceur connaît-il le verbe ? Sans lui (lanceur plus ancien, page sans lanceur) le bloc n'est pas dessiné. */
 const known = () => !!S?.ctx?.launcher && Array.isArray(S.known) && S.known.includes(VERB);
+const MAX_SHOWN = 12; // les pays dits d'un coup ; « et n autres » ensuite
 const xd = () => S.xd ||= {
+  open: false,
   working: false,
   result: null
 };
 const count = v => Number.isInteger(v) && v >= 0 && v <= 1e7 ? v : 0;
-/** Ce que le lanceur répond, borné : { n, f, counts [4], truncated, ignored } ; null sans réponse lisible (le nom du fichier a la forme fermée du verbe). */
+/** Le pli s'ouvre ou se ferme (module.js : FOLD_EFFECT) : l'état d'ouverture est gardé d'un dessin à l'autre. */
+export function xpdiffOpen(open) {
+  if (S) xd().open = !!open;
+}
+/** Ce que le lanceur répond, borné : { n, f, counts [4], truncated, ignored, legs, countries (codes de deux lettres, 100 au plus) } ; null sans réponse lisible (le nom du fichier a la forme fermée du verbe). */
 function resultOf(r) {
   if (!r || typeof r !== 'object' || r.ok !== true) return null;
   const c = r.counts && typeof r.counts === 'object' ? r.counts : {};
@@ -45,36 +54,49 @@ function resultOf(r) {
     f: typeof r.file === 'string' && /^differential_(\d{4}|xxxx)\.txt$/.test(r.file) ? r.file : '',
     counts: CODES.map(k => count(c[k])),
     truncated: r.truncated === true,
-    ignored: count(r.ignored)
+    ignored: count(r.ignored),
+    legs: count(r.legs),
+    countries: [...new Set((Array.isArray(r.countries) ? r.countries : []).filter(z => typeof z === 'string' && /^[a-z]{2}$/.test(z)).map(
+      z => z.toUpperCase()))].sort().slice(0, 100)
   };
 }
-/** Pourquoi le geste n'est pas offert (la clé du texte), ou '' quand il l'est : dossier d'X-Plane réglé et lisible, coche d'usage personnel, réseau déjà lu (le lanceur le dit aussi : `no-network`). */
+/** Pourquoi le geste n'est pas offert (la clé du texte), ou '' quand il l'est : aucun dossier d'X-Plane enregistré, un dossier enregistré qui n'est pas utilisable, la coche d'usage personnel, le réseau pas encore lu
+ *  (le lanceur le dit aussi : `no-network`). Une cause par état, dite une fois, avec son chemin. */
 function blockedBy(d) {
-  if (!d.configured || d.state !== 'ok') return 'folder';
+  if (!d.configured) return 'folder';
+  if (d.state !== 'ok') return 'bad';
   if (!certifiedFor('xplane')) return 'tick';
   return d.built ? '' : 'net';
 }
-/** Le bloc : '' sans le verbe, sans la lecture du dossier ou au-dessous de son niveau ; sinon son titre, sa phrase, le bouton (grisé avec la raison écrite à côté, ou pendant une opération) et, après un geste réussi,
- *  la phrase du résultat avec « Ouvrir le dossier des données ». `busy` : une opération tourne (la carte l'a). */
+/** Le résultat d'un geste réussi : « Écrit : n lignes… » avec ses quatre comptes (les TOTAUX trouvés, au-delà de la borne du fichier), puis, chacune sur sa ligne, « le fichier s'arrête à n lignes sur m écarts » (avertissement),
+ *  les pays où il y a un écart (douze au plus, puis « et n autres ») et « n tronçons officiels écartés » (avertissement) ; « Aucun écart » quand rien n'est à dire et que rien n'a été écarté. */
+function resultHtml(r) {
+  const gaps = r.counts.reduce((a, b) => a + b, 0),
+    line = (cls, text, attr = '') => `<p class="${cls}"${attr}>${esc(text)}</p>`,
+    open = `<p class="d-verbs"><button type="button" data-act="xpdiff-open">${esc(tt(TXD.open))}</button></p>`;
+  if (!r.n && !r.ignored) return `${line('f-muted f-ok', tt(TXD.none, { f: r.f }), ' data-xd-result role="status"')}${open}`;
+  const shown = r.countries.slice(0, MAX_SHOWN).join(', ') + (r.countries.length > MAX_SHOWN ? ` ${tt(TXD.more, { n: r.countries.length - MAX_SHOWN })}` : '');
+  return `${line('f-muted f-ok', tt(TXD.done, { n: r.n, f: r.f }), ' data-xd-result role="status"')}${line('f-muted', tt(TXD.counts, { a: r.counts[0], b: r.counts[1], c: r.counts[2], d: r.counts[3] }))}${r.truncated ? line('f-muted f-warn', tt(TXD.stops, { a: r.n, b: gaps }), ' data-xd-stops') : ''}${r.countries.length ? line('f-muted', tt(TXD.countries, { k: r.countries.length, l: shown }), ' data-xd-countries') : ''}${r.ignored ? line('f-muted f-warn', tt(TXD.ignored, { k: r.ignored }), ' data-xd-ignored') : ''}${open}`;
+}
+/** Le bloc, dans un pli fermé au bas de la carte : '' sans le verbe ou sans la lecture du dossier ; sinon son titre, sa phrase, le bouton (grisé avec la raison écrite à côté, ou pendant une opération) et, après un
+ *  geste réussi, le résultat avec « Ouvrir le dossier des données ». `busy` : une opération tourne (la carte l'a). */
 export function xpdiffHtml(busy) {
   const d = S?.xp?.data;
   if (!d || !known()) return '';
   const m = xd(),
     why = blockedBy(d),
-    off = why || busy || m.working || frozen() ? ' disabled' : '',
-    r = m.result;
-  return `<div class="d-xpdiff" data-xpdiff data-xd-state="${why || 'ready'}"><p class="d-xp-title"><b>${esc(tt(TXD.title))}</b></p><p class="f-muted">${esc(tt(TXD.what))}</p>
-    <p class="d-verbs"><button type="button" class="primary" data-act="xpdiff-write"${off}>${esc(tt(TXD.write))}</button></p>${why ? `<p class="f-muted" data-xd-why>${esc(tt(TXD.blocked[why]))}</p>` : ''}${m.working ? `<p class="f-muted" role="status">${esc(tt(TXD.running))}</p>` : ''}${r ? `<p class="f-muted f-ok" data-xd-result role="status">${esc(tt(TXD.done, {
-    n: r.n,
-    f: r.f
-  }))}</p><p class="f-muted">${esc(tt(TXD.counts, {
-    a: r.counts[0],
-    b: r.counts[1],
-    c: r.counts[2],
-    d: r.counts[3]
-  }))}${r.truncated ? ` ${esc(tt(TXD.truncated))}` : ''}</p>${r.ignored ? `<p class="f-muted f-warn" data-xd-ignored>${esc(tt(TXD.ignored, {
-    k: r.ignored
-  }))}</p>` : ''}<p class="d-verbs"><button type="button" data-act="xpdiff-open">${esc(tt(TXD.open))}</button></p>` : ''}</div>`;
+    off = why || busy || m.working || frozen() ? ' disabled' : '';
+  return fold({
+    cls: 'd-xpdiff',
+    attrs: {
+      'data-xpdiff': true,
+      'data-xd-state': why || 'ready'
+    },
+    key: 'xpdiff',
+    open: m.open,
+    title: tt(TXD.title),
+    body: `<p class="f-muted">${esc(tt(TXD.what))}</p><p class="d-verbs"><button type="button" class="primary" data-act="xpdiff-write"${off}>${esc(tt(TXD.write))}</button></p>${why ? `<p class="f-muted" data-xd-why>${esc(tt(TXD.blocked[why]))}</p>` : ''}${m.working ? `<p class="f-muted" role="status">${esc(tt(TXD.running))}</p>` : ''}${m.result ? resultHtml(m.result) : ''}`
+  });
 }
 /** Le bloc du chapitre `xplane-diff` (niveau de la table de meta.js) : rien au-dessous de ce niveau. */
 export const xpdiffChapter = busy => chap('xplane-diff', xpdiffHtml(busy));

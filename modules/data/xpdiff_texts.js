@@ -15,18 +15,31 @@ export const TXD = {
   running: ['Écriture du différentiel…', 'Writing the differential…', 'Unterschied wird geschrieben…', 'Escribiendo el diferencial…'],
   // pourquoi le bouton est grisé : une phrase écrite à côté (« griser = toujours une raison écrite »)
   blocked: {
-    folder: ['Indiquez d’abord le dossier d’X-Plane ci-dessus.', 'Set the X-Plane folder above first.',
-      'Legen Sie zuerst oben den X-Plane-Ordner fest.',
-      'Indique primero arriba la carpeta de X-Plane.'
+    folder: ['Enregistrez d’abord le dossier d’X-Plane.', 'Save the X-Plane folder first.', 'Speichern Sie zuerst den X-Plane-Ordner.',
+      'Guarde primero la carpeta de X-Plane.'
+    ],
+    bad: ['Le dossier d’X-Plane enregistré n’est pas utilisable : corrigez-le ci-dessus.',
+      'The saved X-Plane folder cannot be used: fix it above.',
+      'Der gespeicherte X-Plane-Ordner ist nicht verwendbar: Korrigieren Sie ihn oben.',
+      'La carpeta de X-Plane guardada no se puede usar: corríjala arriba.'
     ],
     tick: ['Cochez d’abord l’usage personnel d’X-Plane.', 'Tick personal use of X-Plane first.',
       'Kreuzen Sie zuerst die persönliche Nutzung von X-Plane an.',
       'Marque primero el uso personal de X-Plane.'
     ],
-    net: ['Le réseau X-Plane n’est pas encore lu : « Enregistrer » le lit.', 'The X-Plane network is not read yet: “Save” reads it.',
-      'Das X-Plane-Netz ist noch nicht gelesen: „Speichern“ liest es.', 'La red de X-Plane aún no se ha leído: «Guardar» la lee.'
+    net: ['Le réseau d’X-Plane n’est pas lu : « Enregistrer » le relit.', 'The X-Plane network is not read: “Save” reads it again.',
+      'Das X-Plane-Netz ist nicht gelesen: „Speichern“ liest es erneut.',
+      'La red de X-Plane no se ha leído: «Guardar» la vuelve a leer.'
     ]
   },
+  // rien à signaler : le fichier ne porte que ses totaux par pays ; ou rien de lu dans la base, rien d'écrit (le refus `no-legs`)
+  none: ['Aucun écart entre la base et X-Plane : le fichier « {f} » ne porte que ses totaux par pays.',
+    'No gap between the base and X-Plane: the file “{f}” holds only its totals per country.',
+    'Keine Abweichung zwischen der Basis und X-Plane: Die Datei „{f}“ enthält nur ihre Summen je Land.',
+    'Ninguna diferencia entre la base y X-Plane: el archivo «{f}» solo lleva sus totales por país.'
+  ],
+  countries: ['{k} pays : {l}', 'Countries ({k}): {l}', 'Länder ({k}): {l}', 'Países ({k}): {l}'],
+  more: ['et {n} autres', 'and {n} more', 'und {n} weitere', 'y {n} más'],
   done: ['Écrit : {n} ligne(s) dans « {f} », dossier « local/xplane » des données du poste.',
     'Written: {n} line(s) in “{f}”, folder “local/xplane” of the workstation data.',
     'Geschrieben: {n} Zeile(n) in „{f}“, Ordner „local/xplane“ der Daten dieses Rechners.',
@@ -37,8 +50,9 @@ export const TXD = {
     'Richtung fehlt: {a} · Richtung widersprüchlich: {b} · Höhen fehlen: {c} · Höhen widersprüchlich: {d}',
     'Sentido ausente: {a} · sentido contrario: {b} · niveles ausentes: {c} · niveles contrarios: {d}'
   ],
-  truncated: ['Le fichier est borné : toutes les lignes n’y sont pas.', 'The file is bounded: not every line is in it.',
-    'Die Datei ist begrenzt: nicht alle Zeilen sind darin.', 'El archivo está acotado: no están todas las líneas.'
+  stops: ['Le fichier s’arrête à {a} lignes sur {b} écarts.', 'The file stops at {a} lines out of {b} gaps.',
+    'Die Datei endet bei {a} Zeilen von {b} Abweichungen.',
+    'El archivo se detiene en {a} líneas de {b} diferencias.'
   ],
   ignored: ['{k} tronçon(s) officiel(s) illisible(s) écarté(s) : le fichier est incomplet, ce n’est pas « aucun écart ».',
     '{k} official leg(s) set aside as unreadable: the file is incomplete, this is not “no gap”.',
@@ -60,6 +74,10 @@ export const TXD = {
     refused: why('demande refusée', 'request refused', 'Anfrage abgelehnt', 'solicitud rechazada'),
     'no-network': why('le réseau X-Plane n’est pas lu : « Enregistrer » le lit', 'the X-Plane network is not read: “Save” reads it',
       'das X-Plane-Netz ist nicht gelesen: „Speichern“ liest es', 'la red de X-Plane no se ha leído: «Guardar» la lee'),
+    'no-legs': why('aucune voie officielle lue dans la base pour ces pays : rien à comparer',
+      'no official airway read in the base for these countries: nothing to compare',
+      'keine amtliche Luftstraße der Basis für diese Länder gelesen: nichts zu vergleichen',
+      'ninguna aerovía oficial leída en la base para estos países: nada que comparar'),
     'no-zones': why('aucune zone de la base à comparer', 'no zone of the base to compare', 'keine Zone der Basis zum Vergleichen',
       'ninguna zona de la base que comparar'),
     unreadable: why('un fichier de la base ou du réseau n’a pas la forme attendue',

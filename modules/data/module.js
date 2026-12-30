@@ -56,7 +56,8 @@ import {
   monitorGesture
 } from './monitor.js'; // l'enregistreur de consommation (bloc de la carte X-Plane)
 import {
-  xpdiffGesture
+  xpdiffGesture,
+  xpdiffOpen
 } from './xpdiff.js'; // le différentiel avec X-Plane (bloc de la carte X-Plane)
 import {
   addZone,
@@ -661,6 +662,8 @@ const FOLD_EFFECT = {
     if (open) openCovTable(); // le tableau se lit à l'ouverture, une fois (SOG-0174)
     else closeCovTable(); // fermé : la prochaine ouverture relit
   },
+  xpdiff: (id, open) => xpdiffOpen(
+    open), // le pli « Différentiel avec X-Plane » de la carte X-Plane : replié d'origine, l'ouverture à la main est gardée
   corr: (id, open) => corrToggle(open), // le pli « Corrections (n) » (SOG-0882) : relu à l'ouverture
   inventory: (id, open) => {
     if (open) openInventory(); // l'inventaire se lit à l'ouverture, une fois

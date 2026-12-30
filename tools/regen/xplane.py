@@ -175,8 +175,8 @@ def diff(job, args, ctx):
     """Verbe xplane/diff (30 déc. 2026, l'ergonome ; « je préfère que tu n'utilises la base xplane qu'en secours ») : le DIFFÉRENTIEL des voies, ce que l'AIP lu n'a pas donné (sens, niveaux) ou contredit, et qu'X-Plane connaît.
     Il ne lit que la base DÉJÀ construite (data/sia/base/<zone>/<dernier cycle>/airways.json) et le réseau DÉJÀ construit par `xplane/build` (data/local/xplane/net_<cycle>.json) ; jamais le dossier d'X-Plane, aucun réseau.
     Il écrit UN fichier texte UTF-8, data/local/xplane/differential_<cycle>.txt (temporaire puis remplacement ; jamais publié ni synchronisé ; borné) : un en-tête (comptes par zone et par code) puis une ligne par écart,
-    colonnes séparées par une tabulation. { ok, zones, lines, counts, truncated, ignored (les tronçons officiels écartés faute de forme lisible), cycle, file } où `file` est le NOM du fichier, jamais un chemin ; ou { ok: False, reason } : not-personal, not-configured, missing, not-xplane,
-    refused (la garde de xplane/build), unreadable (un fichier de zone a une forme que le différentiel ne lit pas), no-network (le réseau n'est pas construit : « Enregistrer » le construit), no-zones, write-failed."""
+    colonnes séparées par une tabulation. { ok, zones, lines, counts (les TOTAUX trouvés, au-delà de la borne du fichier), truncated, legs (les tronçons officiels lus), countries (les zones où il y a un écart), ignored (les tronçons officiels écartés faute de forme lisible), cycle, file } où `file` est le NOM du fichier, jamais un chemin ; ou { ok: False, reason } : not-personal, not-configured, missing, not-xplane,
+    refused (la garde de xplane/build), unreadable (un fichier de zone a une forme que le différentiel ne lit pas), no-legs (aucune voie officielle lue dans ces zones : rien à comparer, rien n'écrit), no-network (le réseau n'est pas construit : « Enregistrer » le construit), no-zones, write-failed."""
     data = ctx['data']
     bad = _guard(data)
     if bad:
@@ -191,7 +191,7 @@ def diff(job, args, ctx):
                    and (asked is None or z in asked) and os.path.isdir(os.path.join(base, z)))
     if not zones:
         return {'ok': False, 'reason': 'no-zones'}
-    heads, rows, counts, truncated, size, ignored = [], [], {}, False, 0, 0
+    heads, rows, counts, truncated, size, ignored, legs, countries, full = [], [], {}, False, 0, 0, 0, [], False
     for i, z in enumerate(zones):
         job.step('comparaison', i, len(zones), 'zones')
         official_cycle, official_ways = last_airways(base, z)
@@ -203,21 +203,24 @@ def diff(job, args, ctx):
         truncated = truncated or bool(got.get('truncated'))
         aside = max(0, len(official_ways) - int(got['total']))      # les tronçons officiels que la lecture a écartés (une forme ou une coordonnée qui n'en est pas) : un fichier abîmé ne passe pas pour « aucun écart »
         ignored += aside
+        legs += int(got['total'])
+        if sum(got['counts'].values()):
+            countries.append(z)      # les pays où le défaut existe : la page les dit (les comptes restent les TOTAUX trouvés, au-delà de la borne du fichier)
         for code in DIFF_CODES:
             if got['counts'].get(code):
                 counts[code] = counts.get(code, 0) + got['counts'][code]
         heads.append(f"# zone {z}: official cycle {_cell(official_cycle) or '-'}, legs {int(got['total'])}, set aside {aside}, without direction {int(got['noDirection'])}, found in X-Plane {int(got['matched'])}")
         for ln in got['lines']:
             row = '\t'.join([z, *[_cell(x) for x in ln]])
-            size += len(row.encode('utf-8')) + 1
-            if size > DIFF_BYTES:
-                truncated = True
+            if full or size + len(row.encode('utf-8')) + 1 > DIFF_BYTES:
+                full = truncated = True      # le fichier s'arrête là ; les zones suivantes sont encore comptées
                 break
+            size += len(row.encode('utf-8')) + 1
             rows.append(row)
-        if size > DIFF_BYTES:
-            break
+    if not legs and not ignored:
+        return {'ok': False, 'reason': 'no-legs'}      # aucune voie officielle lue : rien à comparer, rien n'est écrit
     head = ['# X-Plane differential of the airways: what the official reading did not give or contradicts, and X-Plane knows. Personal, local, never published.',
-            f"# X-Plane cycle: {cycle or '-'}", f"# zones: {len(zones)}   lines: {len(rows)}   truncated: {'yes' if truncated else 'no'}   set aside: {ignored}",
+            f"# X-Plane cycle: {cycle or '-'}", f"# zones: {len(zones)}   lines: {len(rows)}   truncated: {'yes' if truncated else 'no'}   set aside: {ignored}   legs: {legs}",
             '# counts: ' + (', '.join(f'{c}={counts[c]}' for c in DIFF_CODES if c in counts) or 'none'), *heads, '# columns: zone, route, from, to, code, official, x-plane']
     name = f"differential_{cycle or 'xxxx'}.txt"
     folder = os.path.join(data, 'local', 'xplane')
@@ -232,7 +235,7 @@ def diff(job, args, ctx):
                 os.remove(os.path.join(folder, old))
     except OSError:
         return {'ok': False, 'reason': 'write-failed'}
-    return {'ok': True, 'zones': len(zones), 'lines': len(rows), 'counts': counts, 'truncated': truncated, 'ignored': ignored, 'cycle': cycle or None, 'file': name}
+    return {'ok': True, 'zones': len(zones), 'lines': len(rows), 'counts': counts, 'truncated': truncated, 'ignored': ignored, 'legs': legs, 'countries': countries, 'cycle': cycle or None, 'file': name}
 
 
 VERBS = {

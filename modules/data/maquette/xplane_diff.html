@@ -94,40 +94,59 @@ button:disabled {
 </style>
 </head>
 <body>
-<h1>Carte X-Plane › « Différentiel avec X-Plane »</h1>
-<p class="f-muted">Sous le bloc « Enregistreur de consommation ». Niveau 3 (diagnostic). Le bouton ne part que d'un clic réel ; griser = toujours une raison écrite à côté ; aucun chemin à l'écran.</p>
+<h1>Carte X-Plane › pli « Différentiel avec X-Plane »</h1>
+<p class="f-muted">Au bas de la carte X-Plane, sous l'enregistreur. Un geste rare (niveau 3) : le bloc entier est un pli fermé, la carte ne grandit pas pour qui ne s'en sert pas. Le bouton ne part que d'un clic réel ; griser = une cause écrite, une fois, avec son chemin ; aucun chemin à l'écran.</p>
 
-<h2>A. Prêt (dossier réglé, coche posée, réseau lu)</h2>
-<div class="d-xpdiff"><p class="d-xp-title"><b>Différentiel avec X-Plane</b></p>
+<h2>A. Fermé (l'état d'origine)</h2>
+<details class="d-xpdiff"><summary><b>Différentiel avec X-Plane</b></summary></details>
+
+<h2>B. Ouvert, prêt</h2>
+<details class="d-xpdiff" open><summary><b>Différentiel avec X-Plane</b></summary>
 <p class="f-muted">Compare les voies de la base officielle avec le réseau X-Plane déjà lu : sens ou niveaux absents de la base, contradictions. Écrit un fichier texte sur ce poste, rien n’est envoyé.</p>
-<p class="d-verbs"><button class="primary">Écrire le différentiel</button></p></div>
+<p class="d-verbs"><button class="primary">Écrire le différentiel</button></p></details>
 
-<h2>B. Après l'écriture</h2>
-<div class="d-xpdiff"><p class="d-xp-title"><b>Différentiel avec X-Plane</b></p>
-<p class="f-muted">Compare les voies … rien n’est envoyé.</p>
+<h2>C. Écrit, arrêté à la borne, avec les pays</h2>
+<details class="d-xpdiff" open><summary><b>Différentiel avec X-Plane</b></summary>
 <p class="d-verbs"><button class="primary">Écrire le différentiel</button></p>
+<p class="f-muted f-ok">Écrit : 1 000 lignes dans « differential_2610.txt », dossier « local/xplane » des données du poste.</p>
+<p class="f-muted">Sens absent : 640 · sens contraire : 18 · niveaux absents : 410 · niveaux contraires : 172</p>
+<p class="f-muted f-warn">Le fichier s’arrête à 1 000 lignes sur 1 240 écarts.</p>
+<p class="f-muted">4 pays : ED, EG, LF, LS</p>
+<p class="d-verbs"><button>Ouvrir le dossier des données</button></p></details>
+
+<h2>D. Écrit, plus de douze pays</h2>
+<details class="d-xpdiff" open><summary><b>Différentiel avec X-Plane</b></summary>
 <p class="f-muted f-ok">Écrit : 412 lignes dans « differential_2610.txt », dossier « local/xplane » des données du poste.</p>
 <p class="f-muted">Sens absent : 301 · sens contraire : 9 · niveaux absents : 88 · niveaux contraires : 14</p>
-<p class="d-verbs"><button>Ouvrir le dossier des données</button></p></div>
+<p class="f-muted">14 pays : AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL et 2 autres</p>
+<p class="d-verbs"><button>Ouvrir le dossier des données</button></p></details>
 
-<h2>C. Tronçons écartés (fichier abîmé)</h2>
-<div class="d-xpdiff"><p class="d-xp-title"><b>Différentiel avec X-Plane</b></p>
-<p class="d-verbs"><button class="primary">Écrire le différentiel</button></p>
+<h2>E. Aucun écart</h2>
+<details class="d-xpdiff" open><summary><b>Différentiel avec X-Plane</b></summary>
+<p class="f-muted f-ok">Aucun écart entre la base et X-Plane : le fichier « differential_2610.txt » ne porte que ses totaux par pays.</p>
+<p class="d-verbs"><button>Ouvrir le dossier des données</button></p></details>
+
+<h2>F. Tronçons écartés (fichier abîmé : jamais « aucun écart »)</h2>
+<details class="d-xpdiff" open><summary><b>Différentiel avec X-Plane</b></summary>
 <p class="f-muted f-ok">Écrit : 0 ligne dans « differential_2610.txt », dossier « local/xplane » des données du poste.</p>
 <p class="f-muted">Sens absent : 0 · sens contraire : 0 · niveaux absents : 0 · niveaux contraires : 0</p>
 <p class="f-muted f-warn">1 tronçon officiel illisible écarté : le fichier est incomplet, ce n’est pas « aucun écart ».</p>
-<p class="d-verbs"><button>Ouvrir le dossier des données</button></p></div>
+<p class="d-verbs"><button>Ouvrir le dossier des données</button></p></details>
 
-<h2>D. Grisé, avec la raison (trois cas)</h2>
-<div class="d-xpdiff"><p class="d-xp-title"><b>Différentiel avec X-Plane</b></p>
-<p class="d-verbs"><button class="primary" disabled>Écrire le différentiel</button></p>
-<p class="f-muted">Indiquez d’abord le dossier d’X-Plane ci-dessus.</p></div>
-<div class="d-xpdiff" style="margin-top:8px"><p class="d-verbs"><button class="primary" disabled>Écrire le différentiel</button></p>
-<p class="f-muted">Cochez d’abord l’usage personnel d’X-Plane.</p></div>
-<div class="d-xpdiff" style="margin-top:8px"><p class="d-verbs"><button class="primary" disabled>Écrire le différentiel</button></p>
-<p class="f-muted">Le réseau X-Plane n’est pas encore lu : « Enregistrer » le lit.</p></div>
+<h2>G. Grisé : une cause par état (quatre états réels)</h2>
+<details class="d-xpdiff" open><summary><b>Différentiel avec X-Plane</b></summary><p class="d-verbs"><button class="primary" disabled>Écrire le différentiel</button></p>
+<p class="f-muted">Enregistrez d’abord le dossier d’X-Plane.</p></details>
+<details class="d-xpdiff" open style="margin-top:8px"><summary><b>Différentiel avec X-Plane</b></summary><p class="d-verbs"><button class="primary" disabled>Écrire le différentiel</button></p>
+<p class="f-muted">Le dossier d’X-Plane enregistré n’est pas utilisable : corrigez-le ci-dessus.</p></details>
+<details class="d-xpdiff" open style="margin-top:8px"><summary><b>Différentiel avec X-Plane</b></summary><p class="d-verbs"><button class="primary" disabled>Écrire le différentiel</button></p>
+<p class="f-muted">Cochez d’abord l’usage personnel d’X-Plane.</p></details>
+<details class="d-xpdiff" open style="margin-top:8px"><summary><b>Différentiel avec X-Plane</b></summary><p class="d-verbs"><button class="primary" disabled>Écrire le différentiel</button></p>
+<p class="f-muted">Le réseau d’X-Plane n’est pas lu : « Enregistrer » le relit.</p></details>
+
+<h2>H. Rien à comparer (refus du verbe, notification flottante)</h2>
+<p class="f-muted">« Différentiel non écrit — aucune voie officielle lue dans la base pour ces pays : rien à comparer » ; rien n'est écrit.</p>
 
 <h2>Décisions proposées</h2>
-<p class="f-muted">1. Niveau 3 : c'est un outil de diagnostic (le fichier se transmet à AeroDB), pas un geste courant. 2. Pas de chemin : le fichier est nommé, son dossier est dit « local/xplane » des données du poste, « Ouvrir le dossier des données » reprend le geste de Réglages (l'identifiant seul). 3. Un échec est une notification à phrase fermée par code, jamais le texte du lanceur.</p>
+<p class="f-muted">1. Un pli fermé : geste rare. 2. Les quatre comptes sont les TOTAUX trouvés, même au-delà de la borne du fichier ; la ligne d'avertissement dit « n lignes sur m écarts » (le mot « borné » n'est plus écrit). 3. Pas de chemin : le fichier est nommé, son dossier est dit « local/xplane » des données du poste, « Ouvrir le dossier des données » reprend le geste de Réglages. 4. Un échec est une notification à phrase fermée par code.</p>
 </body>
 </html>
