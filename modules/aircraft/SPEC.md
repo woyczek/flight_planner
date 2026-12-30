@@ -100,10 +100,10 @@ opens its editor (a type without a sheet: its creation), the whole line does too
 - **Costs on the sheet** (L7, lot 3, `costs_view.js`; the ergonomist's direction, 30 Dec 2026, K3498): a group « Coûts » in the READ sheet of
   an aircraft in Flotte (a tap on its row), before « Modifier · Retour »; nothing in the list, no sum of the airline. The period is the
   selector of the tracks of Mes vols (« 30 jours · 7 jours · Cette année · Tout », 30 days first, its bounds); the flights line
-  « 3 vols · 4 h 10 de vol · 3 220 EUR » (« au moins » when a part is missing), under it « heures … · carburant … »; the maintenance
-  APART, « Maintenance : 350 EUR · 1 évènement », never added (an hourly cost often holds its provision already); what is missing, one
-  line per cause, three at most, the most frequent first; once, when a cause is a setting, « → Coûts et maintenance »
-  (`#settings?card=admin&panel=costs`). Unbreakable pieces, the currency as its code, the number alone without one, a zero silent.
+  « 3 vols · 4 h 10 de vol · 3 220 EUR » (« au moins » when a part is missing), under it « heures … · carburant … »; then what is
+  missing, one line per cause, three at most, the most frequent first, and once, when a cause is a setting, « → Coûts et maintenance »
+  (`#settings?card=admin&panel=costs`); LAST, apart, « Maintenance : 350 EUR · 1 évènement », never added (an hourly cost often holds
+  its provision already). Unbreakable pieces, the currency as its code, the number alone without one, a zero silent.
 - **History in the editor** (L6, lot 2, `history_view.js`; the ergonomist's mockup, 30 Dec 2026): a group « Historique » after the
   fields, the events newest first (« 12 juin · Révision rapide · 1 204 h · 350 EUR », the note under it; the cost with the airline's
   currency, the number alone without one) with a trash button, no text, named « Supprimer cet évènement » (« Retirer » stays the

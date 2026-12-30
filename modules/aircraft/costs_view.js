@@ -131,16 +131,17 @@ export function costsHtml(ctx, {
     lines.push(`<p class="ac-cline" data-cost-flights>${bits.map(b => `<span>${esc(b)}</span>`).join('')}</p>`);
     if (parts.length) lines.push(`<p class="ac-cline f-muted" data-cost-parts>${parts.map(b => `<span>${esc(b)}</span>`).join('')}</p>`);
   }
-  if (c.maintenanceCount) lines.push(`<p class="ac-cline" data-cost-maint><span>${esc(t(c.maintenanceCount === 1 ? TX.maint1 : TX.maintN, {
-    c: money(ctx, c.maintenance, cur),
-    n: c.maintenanceCount
-  }))}</span></p>`);
   // ce qui manque : les causes les plus fréquentes d'abord, trois au plus ; le chemin vers Réglages une fois, sous elles
   const causes = Object.entries(c.missing || {}).sort((x, y) => y[1] - x[1]).slice(0, 3);
   if (causes.length) {
     lines.push(`<ul class="ac-cmiss" data-cost-missing>${causes.map(([k, n]) => `<li data-cause="${esc(k)}">${esc(t(TX[`${k}${n === 1 ? 1 : 'N'}`], { n }))}</li>`).join('')}</ul>`);
     if (causes.some(([k]) => SETTING.has(k))) lines.push(`<p class="ac-cline" data-cost-settings><a href="${SETTINGS_HREF}">→ ${esc(t(TX.settings))}</a></p>`);
   }
+  // la maintenance en dernier (l'ergonome, 30 déc. 2026) : les causes expliquent « au moins » et parlent des vols, elles viennent sous eux
+  if (c.maintenanceCount) lines.push(`<p class="ac-cline" data-cost-maint><span>${esc(t(c.maintenanceCount === 1 ? TX.maint1 : TX.maintN, {
+    c: money(ctx, c.maintenance, cur),
+    n: c.maintenanceCount
+  }))}</span></p>`);
   return `<section class="ac-costs" data-costs>${head}${lines.join('')}</section>`;
 }
 

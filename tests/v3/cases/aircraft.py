@@ -3802,7 +3802,8 @@ _K3498_READ = r"""() => { const g = document.querySelector('[data-module=aircraf
     flights: sp('[data-cost-flights]'), parts: sp('[data-cost-parts]'), maint: t(g.querySelector('[data-cost-maint]')),
     missing: [...g.querySelectorAll('[data-cost-missing] li')].map(t), link: g.querySelector('[data-cost-settings] a')?.getAttribute('href') || '',
     after: !!g.closest('[data-pane=sheet]') && g.nextElementSibling?.querySelector('[data-do=modify]') ? true : false,
-    wraps: [...g.querySelectorAll('.ac-cline > span')].every(e => getComputedStyle(e).whiteSpace === 'nowrap') } }"""
+    wraps: [...g.querySelectorAll('.ac-cline > span')].every(e => getComputedStyle(e).whiteSpace === 'nowrap'),
+    order: [...g.children].map(e => Object.keys(e.dataset).find(k => k.startsWith('cost')) || e.className) } }"""
 
 
 @case('K3498', 'SOG-0990 lot 3, the group « Coûts » of the sheet of an aircraft in Compagnie › Flotte (the ergonomist, 30 Dec 2026): on the period of the '
@@ -3840,6 +3841,8 @@ def k3498(c):
          [['4 vols', '54 h 10 de vol', 'au moins 33 220 EUR'], ['heures 32 500 EUR', 'carburant 720 EUR'], 'Maintenance : 350 EUR · 1 évènement',
           ['3 vols sans carburant noté dans leur compte rendu']],
          'this year: X-908A too (50 h); the check of 1 May said APART (350), never added to the flights', what='year')
+    c.eq(r['order'], ['ac-chead', 'costFlights', 'costParts', 'costMissing', 'costMaint'], 'the causes under the flights they explain, the maintenance last',
+         what='order')
     if c.width in (390, 1280):
         c.page.locator('[data-module=aircraft] [data-pane=sheet] [data-costs]').scroll_into_view_if_needed()
         c.shot(f'K3498_couts_annee_{c.width}.png')
