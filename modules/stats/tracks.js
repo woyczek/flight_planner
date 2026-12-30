@@ -425,6 +425,128 @@ export function selectTracks(tracks, {
 
 export const bandOf = ft => ft === null || ft === undefined ? -1 : ALTITUDE_BANDS.filter(b => ft >= b).length;
 
+/** The pieces of the segment a-b, cut where the altitude crosses a band: [{ band, a, b }] ; an unknown end: one piece. */
+export function bandPieces(a, b) {
+  if (a.alt === null || b.alt === null) return [{
+    band: bandOf(a.alt ?? b.alt),
+    a,
+    b
+  }];
+  const at = k => ({
+      lat: a.lat + (b.lat - a.lat) * k,
+      lon: a.lon + (b.lon - a.lon) * k,
+      alt: a.alt + (b.alt - a.alt) * k
+    }),
+    cuts = ALTITUDE_BANDS.filter(ft => ft > Math.min(a.alt, b.alt) && ft < Math.max(a.alt, b.alt)).map(ft => (ft - a.alt) / (b.alt - a.alt))
+    .sort((x, y) => x - y),
+    pts = [a, ...cuts.map(at), b];
+  return pts.slice(1).map((q, i) => ({
+    band: bandOf((pts[i].alt + q.alt) / 2),
+    a: pts[i],
+    b: q
+  }));
+}
+
+// The tilted view: a fixed camera (no perspective, straight lines stay straight), the heights magnified by a WHOLE factor of this list.
+export const TILT = Object.freeze({
+  pitch: 60, // degrees from the vertical
+  rise: .33, // the share of the map height the highest point of the listed flights may rise
+  floorFt: 1000, // a flight on the ground is not magnified without end
+  factors: Object.freeze([1, 2, 3, 5, 8, 10, 15, 20, 30, 50, 80, 100])
+});
+const RAD = Math.PI / 180;
+/** The compass bearing the tilted view looks to: across the longest track (a curtain seen end on is invisible), as near north up as
+ *  that allows. */
+export function tiltBearing(tracks) {
+  let best = 0,
+    az = 0;
+  for (const t of tracks || [])
+    for (const seg of t.segments)
+      for (const p of seg) {
+        const a = seg[0],
+          dx = (p.lon - a.lon) * Math.cos(a.lat * RAD),
+          dy = p.lat - a.lat,
+          d = dx * dx + dy * dy;
+        if (d > best) {
+          best = d;
+          az = Math.atan2(dx, dy) / RAD;
+        }
+      }
+  const turn = a => ((a + 540) % 360) - 180;
+  return [turn(az - 60), turn(az + 60), turn(az - 120), turn(az + 120)].sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+}
+
+/** The geometry of the tilted view of `tracks` in a W × H frame. `plane(lat, lon)` is a north-up Mercator ({ x, y }, y down). It depends
+ *  on the listed flights and on the frame, never on the chosen one (a tap does not move the view).
+ *  → { bearing, times (whole), xy(lat, lon, ft) → { x, y, depth (the smaller, the farther) }, north: [x, y] unit } or null. */
+export function tiltView(tracks, {
+  W,
+  H,
+  plane,
+  pad = {
+    top: 56,
+    bottom: 30,
+    side: 34
+  }
+}) {
+  const pts = (tracks || []).flatMap(t => t.segments.flat());
+  if (!pts.length || !(W > 2 * pad.side) || !(H > pad.top + pad.bottom)) return null;
+  const bearing = tiltBearing(tracks),
+    cos = Math.cos(-bearing * RAD),
+    sin = Math.sin(-bearing * RAD),
+    flat = Math.cos(TILT.pitch * RAD),
+    rise = Math.sin(TILT.pitch * RAD),
+    lat0 = pts[0].lat,
+    perM = Math.abs(plane(lat0 - .5, pts[0].lon).y - plane(lat0 + .5, pts[0].lon).y) / 111320,
+    ftM = .3048;
+  let times = 0;
+  const turned = (lat, lon, ft) => {
+      const p = plane(lat, lon),
+        depth = p.x * sin + p.y * cos;
+      return {
+        x: p.x * cos - p.y * sin,
+        y: depth * flat - Math.max(0, ft || 0) * ftM * times * perM * rise,
+        depth
+      };
+    },
+    fit = () => {
+      const b = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const p of pts)
+        for (const v of times ? [turned(p.lat, p.lon, 0), turned(p.lat, p.lon, p.alt)] : [turned(p.lat, p.lon, 0)]) {
+          b[0] = Math.min(b[0], v.x);
+          b[1] = Math.min(b[1], v.y);
+          b[2] = Math.max(b[2], v.x);
+          b[3] = Math.max(b[3], v.y);
+        }
+      const km = 1000 * perM; // never closer than about a kilometre
+      return {
+        b,
+        k: Math.min((W - 2 * pad.side) / Math.max(km, b[2] - b[0]), (H - pad.top - pad.bottom) / Math.max(km, b[3] - b[1]))
+      };
+    },
+    top = Math.max(TILT.floorFt, ...tracks.map(t => t.topFt || 0)) * ftM,
+    wanted = TILT.rise * H / (top * perM * rise * fit().k);
+  times = TILT.factors.reduce((a, f) => f <= wanted ? f : a, 1);
+  const {
+    b,
+    k
+  } = fit(), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, midY = (pad.top + H - pad.bottom) / 2, north = [sin, -cos * flat],
+    len = Math.hypot(...north);
+  return {
+    bearing,
+    times,
+    north: [north[0] / len, north[1] / len],
+    xy(lat, lon, ft = 0) {
+      const v = turned(lat, lon, ft);
+      return {
+        x: (v.x - cx) * k + W / 2,
+        y: (v.y - cy) * k + midY,
+        depth: v.depth
+      };
+    }
+  };
+}
+
 export function coupeOf(track) {
   const pts = (track?.segments || []).flat();
   if (pts.length < 2 || pts.some(p => p.alt === null)) return null;

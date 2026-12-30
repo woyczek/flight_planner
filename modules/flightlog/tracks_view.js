@@ -1,5 +1,5 @@
-// V3 flightlog — the VIEW of the tracks of the measured flights (SOG-0993, lot 1: My flights only): the tracks on the map of « État
-// des aéronefs », coloured by altitude, the selector (aircraft, period; the zone is the frame of the map), the list folded and the
+// V3 flightlog — the VIEW of the tracks of the measured flights (SOG-0993: My flights only): the tracks on the map of « État
+// des aéronefs », in plan or in a tilted view (curtains from the ground, a fixed camera), coloured by altitude, the selector (aircraft, period; the zone is the frame of the map), the list folded and the
 // vertical profile of the chosen flight. The computation is modules/stats/tracks.js, the journals are read by phases.js and
 // journals.js, the profile is the Carte's (maps/lib/profile_embed.js). Nothing is written, and a journal is read only when the map
 // of the block is on screen. Every value of a journal reaches the screen as TEXT (textContent), never as markup.
@@ -23,9 +23,16 @@ import {
   periodStart,
   aircraftOf,
   selectTracks,
-  bandOf,
+  bandPieces,
+  tiltView,
   coupeOf
 } from '../stats/tracks.js';
+import {
+  loadRender,
+  loadOutlines,
+  plainView,
+  drawPlain
+} from '../maps/lib/map_base.js';
 import {
   loadProfile
 } from '../maps/lib/profile_embed.js';
@@ -92,6 +99,14 @@ export const TX = {
   max: ['max {a}', 'max {a}', 'max. {a}', 'máx. {a}'],
   below: ['sous {a}', 'below {a}', 'unter {a}', 'por debajo de {a}'],
   above: ['au-dessus de {a}', 'above {a}', 'über {a}', 'por encima de {a}'],
+  tilted: ['Vue inclinée', 'Tilted view', 'Schräge Ansicht', 'Vista inclinada'],
+  flat: ['Vue en plan', 'Plan view', 'Draufsicht', 'Vista en planta'],
+  times: ['Vue inclinée\u202f: hauteurs grossies {n} fois.', 'Tilted view: heights magnified {n} times.',
+    'Schräge Ansicht: Höhen {n}-fach überhöht.', 'Vista inclinada: alturas ampliadas {n} veces.'
+  ],
+  scale: ['Vue inclinée\u202f: hauteurs à l’échelle.', 'Tilted view: heights to scale.', 'Schräge Ansicht: Höhen maßstabsgetreu.',
+    'Vista inclinada: alturas a escala.'
+  ],
   cut: ['Trajet incomplet\u202f: trop de sauts.', 'Incomplete track: too many jumps.', 'Unvollständige Strecke: zu viele Sprünge.',
     'Trayecto incompleto: demasiados saltos.'
   ],
@@ -140,7 +155,10 @@ function ramp(host) {
   return {
     band: [mix(accent, surface, .45), mix(accent, surface, .7), mix(accent, surface, 1), mix(accent, text, .5)],
     casing: mix(text, surface, .3),
-    none: mix(text, surface, .5)
+    none: mix(text, surface, .5),
+    surface: mix(surface, surface, 1),
+    text: mix(text, text, 1),
+    edge: mix(text, surface, .2)
   };
 }
 
@@ -162,6 +180,13 @@ export function createTracks(ctx, {
       label: '',
       notes: [],
       zone: null, // the frame of the map, after a gesture of the pilot on the tiles
+      tilt: false, // the tilted view: the pilot's choice, not kept
+      view: null, // its geometry while it is drawn
+      layer: null, // its canvas and marks, over the map
+      btn: null,
+      sizes: null, // the frame followed: a tilted view is drawn again when it changes size
+      size: '',
+      outlines: false,
       st: null,
       box: null,
       toC: null,
@@ -306,10 +331,8 @@ export function createTracks(ctx, {
     render();
   }
 
-  /** The two longitudes of a box around every drawn track, or null. */
-  function bounds() {
-    const list = drawn();
-    if (!list.length) return null;
+  /** The box around some tracks. */
+  function extentOf(list) {
     return list.reduce((b, tr) => ({
       s: Math.min(b.s, tr.box.s),
       n: Math.max(b.n, tr.box.n),
@@ -323,23 +346,32 @@ export function createTracks(ctx, {
     });
   }
 
+  /** The box around every drawn track, or null. */
+  function bounds() {
+    const list = drawn();
+    return list.length ? extentOf(list) : null;
+  }
+
   /** The pieces of one colour of the drawn tracks: [{ band, chosen, pts }], the chosen flight last. */
   function pieces() {
     const out = [];
     for (const tr of [...drawn()].sort((a, b) => (a.id === S.chosen) - (b.id === S.chosen))) {
       for (const seg of tr.segments) {
         let cur = null;
-        for (let i = 1; i < seg.length; i++) {
-          const a = seg[i - 1],
-            b = seg[i],
-            band = bandOf(a.alt === null || b.alt === null ? a.alt ?? b.alt : (a.alt + b.alt) / 2);
-          if (!cur || cur.band !== band) out.push(cur = {
-            band,
-            chosen: tr.id === S.chosen,
-            pts: [a]
-          });
-          cur.pts.push(b);
-        }
+        for (let i = 1; i < seg.length; i++)
+          for (const {
+              band,
+              a,
+              b
+            }
+            of bandPieces(seg[i - 1], seg[i])) {
+            if (!cur || cur.band !== band) out.push(cur = {
+              band,
+              chosen: tr.id === S.chosen,
+              pts: [a]
+            });
+            cur.pts.push(b);
+          }
       }
     }
     return out;
@@ -454,28 +486,232 @@ export function createTracks(ctx, {
     }
   };
 
+  // ---------------------------------------------------------------- the tilted view
+  /** The flights of the tilted view: those of the list (the frame chosen in the plan view), none before the journals are read. */
+  const tiltable = () => S.mode === 'output' || S.mode === 'files' ? listed() : [];
+
+  function tiltOff() {
+    S.view = null;
+    S.box?.classList.remove('trk-tilted');
+    S.layer?.remove();
+  }
+
+  function tiltButton(box) {
+    if (!S.btn) {
+      S.btn = el('button', 'trk-3d');
+      S.btn.type = 'button';
+      S.btn.addEventListener('click', () => {
+        S.tilt = !S.tilt;
+        render();
+      });
+    }
+    const text = S.tilt ? '2D' : '3D',
+      label = t(S.tilt ? TX.flat : TX.tilted);
+    if (S.btn.textContent !== text) S.btn.textContent = text;
+    if (S.btn.title !== label) {
+      S.btn.title = label;
+      S.btn.setAttribute('aria-label', label);
+    }
+    if (S.btn.parentNode !== box) box.append(S.btn);
+  }
+
+  /** Where north is: a thin needle with its « N » at the tip. */
+  function needle(g, [ux, uy], c) {
+    const x = 28,
+      y = 30,
+      at = (d, side = 0) => [x + ux * d - uy * side, y + uy * d + ux * side];
+    g.save();
+    g.fillStyle = c.surface;
+    g.strokeStyle = c.edge;
+    g.lineWidth = 1;
+    g.beginPath();
+    g.arc(x, y, 21, 0, 2 * Math.PI);
+    g.fill();
+    g.stroke();
+    g.strokeStyle = g.fillStyle = c.text;
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(...at(-17));
+    g.lineTo(...at(2));
+    g.stroke();
+    g.beginPath();
+    g.moveTo(...at(7));
+    g.lineTo(...at(-3, 3.5));
+    g.lineTo(...at(-3, -3.5));
+    g.closePath();
+    g.fill();
+    g.font = '700 11px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('N', ...at(14));
+    g.restore();
+  }
+
+  /** The curtains of some flights (from the ground to the altitude), far ones first, on a layer of their own laid with one
+   *  transparency: what stands in front never adds up. */
+  function curtains(g, canvas, dpr, view, tracks, colour, alpha) {
+    const layer = document.createElement('canvas');
+    layer.width = canvas.width;
+    layer.height = canvas.height;
+    const c = layer.getContext('2d'),
+      quads = [];
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const tr of tracks)
+      for (const seg of tr.segments)
+        for (let i = 1; i < seg.length; i++)
+          for (const {
+              band,
+              a,
+              b
+            }
+            of bandPieces(seg[i - 1], seg[i])) {
+            if (a.alt === null || b.alt === null) continue;
+            const p = view.xy(a.lat, a.lon),
+              q = view.xy(b.lat, b.lon);
+            quads.push({
+              depth: p.depth + q.depth,
+              colour: colour(band),
+              pts: [p, q, view.xy(b.lat, b.lon, b.alt), view.xy(a.lat, a.lon, a.alt)]
+            });
+          }
+    for (const quad of quads.sort((a, b) => a.depth - b.depth)) {
+      c.fillStyle = c.strokeStyle = quad.colour;
+      c.lineWidth = .6;
+      c.beginPath();
+      quad.pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y));
+      c.closePath();
+      c.fill();
+      c.stroke();
+    }
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = alpha;
+    g.drawImage(layer, 0, 0);
+    g.restore();
+  }
+
+  /** The lines of some flights, at their altitude (high) or on the ground, in the colours of the legend. */
+  function paths(g, view, tracks, high, colour, width, alpha) {
+    g.save();
+    g.globalAlpha = alpha;
+    g.lineCap = g.lineJoin = 'round';
+    g.lineWidth = width;
+    for (const tr of tracks)
+      for (const seg of tr.segments)
+        for (let i = 1; i < seg.length; i++)
+          for (const {
+              band,
+              a,
+              b
+            }
+            of bandPieces(seg[i - 1], seg[i])) {
+            const p = view.xy(a.lat, a.lon, high ? a.alt : 0),
+              q = view.xy(b.lat, b.lon, high ? b.alt : 0);
+            g.strokeStyle = colour(band);
+            g.beginPath();
+            g.moveTo(p.x, p.y);
+            g.lineTo(q.x, q.y);
+            g.stroke();
+          }
+    g.restore();
+  }
+
+  /** The tilted view over the map and its button: our own drawing on the outlines of the countries, the same with or without the
+   *  tiles. It takes no gesture (a finger on it scrolls the page); the map under it is hidden, not removed. */
+  function drawTilt() {
+    const box = S.box;
+    if (!box || !live()) return;
+    const list = tiltable();
+    if (!list.length) {
+      S.btn?.remove();
+      return tiltOff();
+    }
+    tiltButton(box);
+    if (!S.tilt) return tiltOff();
+    if (!window.MapsRender) return loadRender().then(drawTilt, () => {});
+    if (!window.MAPS_OUTLINES && !S.outlines) {
+      S.outlines = true; // asked once: the view is drawn without them meanwhile
+      loadOutlines(ctx.aerodb).then(drawTilt, () => {});
+    }
+    const W = box.clientWidth,
+      H = box.clientHeight,
+      dpr = Math.min(3, window.devicePixelRatio || 1),
+      extent = extentOf(list),
+      view = W && H ? tiltView(list, {
+        W,
+        H,
+        plane: plainView(extent, 1000, 1000, 0).toC
+      }) : null;
+    if (!view) return tiltOff();
+    S.view = view;
+    if (!S.layer) {
+      S.layer = el('div', 'trk-tilt');
+      S.layer.append(el('canvas'), el('div', 'fs-marks'));
+    }
+    const [canvas, marks] = S.layer.children;
+    if (S.layer.parentNode !== box) box.append(S.layer);
+    box.classList.add('trk-tilted');
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    const g = canvas.getContext('2d'),
+      c = ramp(box),
+      colour = band => band < 0 ? c.none : c.band[band],
+      mid = (extent.s + extent.n) / 2;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // render.js measures the width of one degree on the equator (0,0 → 0,1) to repeat the world across the date line: the view
+    // being turned, those two points are answered at the latitude drawn
+    drawPlain(g, (lat, lon) => view.xy(lat === 0 && (lon === 0 || lon === 1) ? mid : lat, lon), W, H);
+    const chosen = list.find(x => x.id === S.chosen),
+      shown = chosen ? [chosen] : list;
+    if (chosen) curtains(g, canvas, dpr, view, list.filter(x => x !== chosen), colour, .2);
+    curtains(g, canvas, dpr, view, shown, colour, chosen ? .7 : .45);
+    paths(g, view, shown, true, colour, chosen ? 3 : 2, 1);
+    paths(g, view, list, false, colour, 2, chosen ? .7 : 1); // on the ground, over every curtain: no flight is ever hidden
+    needle(g, view.north, c);
+    // the aerodromes: a copy of each mark of the map, at its place in this view (a tap picks it as on the map)
+    marks.replaceChildren();
+    for (const m of box.querySelectorAll('.fs-mark')) {
+      const at = !m.closest('.trk-tilt') && S.st?.coords?.get(m.dataset.fsPick),
+        p = at && view.xy(at.lat, at.lon);
+      if (!p || p.x < 0 || p.x > W || p.y < 0 || p.y > H) continue;
+      const copy = m.cloneNode(true);
+      copy.className = 'fs-mark';
+      copy.style.cssText = `left:${p.x}px;top:${p.y}px`;
+      marks.append(copy);
+    }
+    const say = S.under.querySelector('.trk-times'),
+      words = view.times > 1 ? t(TX.times, {
+        n: view.times
+      }) : t(TX.scale);
+    if (say && say.textContent !== words) say.textContent = words;
+    S.size = `${W}x${H}`;
+  }
+
   /** The flight under a tap: the nearest line within TAP px, '' none. */
   function hit(x, y) {
-    const project = S.map ? q => S.map.project([q.lon, q.lat]) : S.toC ? q => S.toC(q.lat, q.lon) : null;
-    if (!project) return '';
+    // tilted: the path at its height and its line on the ground
+    const view = S.tilt && S.view,
+      projects = view ? [q => view.xy(q.lat, q.lon, q.alt), q => view.xy(q.lat, q.lon)] : S.map ? [q => S.map.project([q.lon, q.lat])] : S
+      .toC ? [q => S.toC(q.lat, q.lon)] : [];
     let best = '',
       d = TAP;
-    for (const tr of drawn())
-      for (const seg of tr.segments) {
-        let a = project(seg[0]);
-        for (let i = 1; i < seg.length; i++) {
-          const b = project(seg[i]),
-            dx = b.x - a.x,
-            dy = b.y - a.y,
-            k = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))),
-            e = Math.hypot(x - a.x - k * dx, y - a.y - k * dy);
-          if (e < d) {
-            d = e;
-            best = tr.id;
+    for (const project of projects)
+      for (const tr of view ? tiltable() : drawn())
+        for (const seg of tr.segments) {
+          let a = project(seg[0]);
+          for (let i = 1; i < seg.length; i++) {
+            const b = project(seg[i]),
+              dx = b.x - a.x,
+              dy = b.y - a.y,
+              k = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))),
+              e = Math.hypot(x - a.x - k * dx, y - a.y - k * dy);
+            if (e < d) {
+              d = e;
+              best = tr.id;
+            }
+            a = b;
           }
-          a = b;
         }
-      }
     return best;
   }
   let down = null;
@@ -631,7 +867,9 @@ export function createTracks(ctx, {
         said = !drawn().length ? t(TX.noFlight) : !list.length ? t(TX.noFramed) : [t(S.mode === 'files' ? TX.chosen : TX.here), framed ?
           count(list.length, TX.framed1, TX.framedN) : ''
         ].filter(Boolean).join(' ');
-      parts.push(legend(), el('p', 'trk-say', said));
+      parts.push(legend());
+      if (S.tilt && list.length) parts.push(el('p', 'trk-say trk-times'));
+      parts.push(el('p', 'trk-say', said));
       if (list.length) {
         const holder = el('div');
         holder.innerHTML = fold({
@@ -676,6 +914,7 @@ export function createTracks(ctx, {
     renderBar();
     renderUnder();
     if (fit) S.box?._fs?.redraw?.();
+    drawTilt();
     if (fit || paint) {
       if (S.map) paintTiles();
       else if (!fit) S.box?._fs?.redraw?.();
@@ -696,7 +935,13 @@ export function createTracks(ctx, {
       if (box !== S.box) {
         S.box?.removeEventListener('pointerdown', onDown);
         S.box?.removeEventListener('click', onClick);
+        tiltOff();
+        S.sizes?.disconnect();
         S.box = box;
+        S.sizes = new ResizeObserver(() => {
+          if (S.view && S.size !== `${box.clientWidth}x${box.clientHeight}`) drawTilt();
+        });
+        S.sizes.observe(box);
         box.addEventListener('pointerdown', onDown);
         box.addEventListener('click', onClick);
       }
@@ -713,6 +958,7 @@ export function createTracks(ctx, {
     },
     stop() {
       S.stopped = true;
+      S.sizes?.disconnect();
       S.box?.removeEventListener('pointerdown', onDown);
       S.box?.removeEventListener('click', onClick);
     }
@@ -726,6 +972,11 @@ export const TRK_STYLE = `.trk-col{min-width:0}
 .trk-bar select{min-width:0;min-height:40px;flex:2}
 .trk-bar select:first-child{flex:3}
 .trk-bar .trk-pick{flex:none;min-width:44px;min-height:40px;padding:0;display:grid;place-items:center}
+.trk-col .fs-map.trk-tilted>.fs-gl,.trk-col .fs-map.trk-tilted>.fs-marks{visibility:hidden}
+.trk-tilt{position:absolute;inset:0;z-index:4}
+.trk-tilt canvas{position:absolute;inset:0;width:100%;height:100%}
+.trk-tilt .fs-marks{z-index:1}
+.trk-3d{position:absolute;top:8px;right:8px;z-index:5;width:44px;height:44px;min-height:44px;margin:0;padding:0;border:1px solid var(--sog-border);border-radius:var(--sog-radius,8px);background:var(--sog-surface);color:var(--sog-text);font:inherit;font-weight:700;cursor:pointer}
 .trk-say{font-size:var(--sog-size-s);color:var(--sog-muted);margin:6px 0 0}
 .trk-legend{display:flex;flex-wrap:wrap;gap:0 10px;margin-top:6px;font-size:11px;color:var(--sog-muted)}
 .trk-legend span{white-space:nowrap}

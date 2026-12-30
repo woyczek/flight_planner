@@ -8,8 +8,12 @@ Rules covered
   * K3521 every bound is met by its own input: flights, points, windows, jumps, files; hostile cells do not get through.
   * K3522 the track kept with a mission report: 100 points, pieces, merged with the journal's.
   * K3523 the screen: Mes vols, with the journals of a FAKE launcher, with chosen files and without any journal; nothing in Flotte.
+  * K3524 the geometry of the tilted view: whole factor of a fixed list, everything inside the frame, orientation, colour pieces cut
+    at the bands.
+  * K3525 the screen of the tilted view: a toggle, our own drawing with or without the tiles, no gesture, out-and-back and circuit.
 """
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -135,6 +139,36 @@ const m = T.mergeTracks(journal, kept);
 o.merge = m.tracks.map(x => [x.id, x.reg, !!x.kept, x.segments[0][0].lat]);
 o.alone = [T.mergeTracks(journal, []).tracks[0].reg, T.mergeTracks(null, kept).tracks.length, T.keptTracks(null).length];
 o.coupe = T.coupeOf(dl).path.map(p => p.ft);
+process.stdout.write(JSON.stringify(o));
+"""
+
+
+TILTS = HEAD + r"""
+const [T, P] = await Promise.all([import(process.argv[2]), import(process.argv[3])]);
+const o = {};
+const tracks = rows => T.tracksOf(P.parseWindows(csv(rows)).rows).tracks;
+const p = (lat, lon, alt) => ({ lat, lon, alt });
+o.pieces = T.bandPieces(p(46, 0, 500), p(46, 1, 12000)).map(x => [x.band, Math.round(x.a.alt), Math.round(x.b.alt)]);
+o.down = T.bandPieces(p(46, 0, 12000), p(46, 1, 500)).map(x => x.band);
+o.same = [T.bandPieces(p(46, 0, 3000), p(46, 1, 3000)).length, T.bandPieces(p(46, 0, null), p(46, 1, 4000)).map(x => x.band),
+  T.bandPieces(p(46, 0, null), p(46, 1, null)).map(x => x.band)];
+o.joined = T.bandPieces(p(46, 0, 500), p(47, 1, 25000)).every((x, i, l) => !i || (l[i - 1].b.lat === x.a.lat && l[i - 1].b.lon === x.a.lon));
+// a north-up Mercator, y down
+const plane = (lat, lon) => ({ x: lon * Math.PI / 180 * 1000, y: -Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 1000 });
+const east = tracks(line('A', 60, [46, 0], [46, 1], 12000, {}));
+const small = tracks(line('B', 8, [46, 0], [46, 0.05], 12000, {}));
+const low = tracks(line('C', 60, [46, 0], [46, 1], 0, {}));
+const view = (l, W = 336, H = 278) => T.tiltView(l, { W, H, plane });
+const v = view(east);
+const all = east.flatMap(t => t.segments.flat()).flatMap(q => [v.xy(q.lat, q.lon), v.xy(q.lat, q.lon, q.alt)]);
+o.inside = all.every(q => q.x >= 0 && q.x <= 336 && q.y >= 0 && q.y <= 278);
+o.rise = (v.xy(46, 0).y - v.xy(46, 0, 12000).y) / 278;
+o.factors = [v.times, view(small).times, view(low).times, view(east, 900, 300).times, T.TILT.factors];
+o.whole = [v.times, view(small).times, view(low).times].every(n => Number.isInteger(n) && T.TILT.factors.includes(n));
+o.bearing = [T.tiltBearing(east), T.tiltBearing([]), v.bearing];
+o.north = [Math.round(Math.hypot(...v.north) * 1000), v.north[1] < 0];
+o.depth = v.xy(46.5, 0).depth < v.xy(45.5, 0).depth;
+o.none = [view([]), view(east, 40, 278), view(east, 336, 60), T.tiltView(null, { W: 336, H: 278, plane })];
 process.stdout.write(JSON.stringify(o));
 """
 
@@ -370,3 +404,110 @@ def k3523(c):
     _fs_marks(c)
     c.eq(c.count('.trk-col, .trk-bar, .trk'), 0, 'Flotte keeps its map alone', what='fleet')
     c.check_errors()
+
+
+@case('K3524', 'SOG-0993 the geometry of the tilted view (modules/stats/tracks.js): a whole factor of a fixed list, the listed flights inside the frame, the highest point under a third of the '
+      'map, north up as near as can be, the colour pieces cut at the altitude bands', 'K', tags=('aircraft',), static=True,
+      rule='the user, 30 Dec 2026 (tracks 2D, 3D); the ergonomist: a toggle with a fixed view, the same colours as in plan, the factor a whole number')
+def k3524(c):
+    g = _node(c, TILTS)
+    c.eq(g['pieces'], [[0, 500, 3000], [1, 3000, 10000], [2, 10000, 12000]], 'a climb is cut where it crosses 3000 ft and 10000 ft', what='climb')
+    c.eq([g['down'], g['same'], g['joined']], [[2, 1, 0], [1, [1], [-1]], True], 'a descent the other way round; a level piece whole; unknown altitude; no gap between pieces', what='pieces')
+    c.ok(g['inside'], 'every point, on the ground and at its altitude, is inside the frame', 'inside', what='frame')
+    c.ok(0 < g['rise'] <= .34, g['rise'], 'the highest point rises a third of the map at most', what='rise')
+    factors = g['factors'][4]
+    c.ok(g['whole'] and factors == [1, 2, 3, 5, 8, 10, 15, 20, 30, 50, 80, 100], g['factors'], 'whole factors of the list, never a decimal', what='factor')
+    c.ok(g['factors'][0] > g['factors'][1], g['factors'][:2], 'a wide extent is magnified more than a small one', what='extent')
+    c.eq(g['bearing'], [30, -60, 30], 'across the longest track, as near north up as can be', what='bearing')
+    c.eq([g['north'], g['depth']], [[1000, True], True], 'a unit needle towards the top; the north is farther than the south', what='north')
+    c.eq(g['none'], [None] * 4, 'nothing to draw: no track, a frame too small', what='none')
+
+
+def _tr_pattern(points, n=8):
+    """A flight through `points` [(lat, lon, alt ft), ...], `n` windows per leg."""
+    out = [points[0]]
+    for a, b in zip(points, points[1:]):
+        out += [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, round(a[2] + (b[2] - a[2]) * i / n)) for i in range(1, n + 1)]
+    return out
+
+
+# invented winding flights at LFXC: an out-and-back on the same ground line (the worst fold of a curtain) and a circuit
+_TR_BACK = _tr_pattern([(46.40, -0.70, 400), (46.25, -0.45, 8000), (46.10, -0.20, 9000), (46.25, -0.45, 5000), (46.40, -0.70, 400)], 14)
+_TR_CIRCUIT = _tr_pattern([(46.40, -0.70, 300), (46.45, -0.70, 1500), (46.45, -0.62, 1500), (46.36, -0.62, 1500), (46.36, -0.70, 1000), (46.40, -0.70, 300)])
+_TR_WIND = {'FuelPhaseMonitor_v0.4_2031-06.csv': _journal(_TR_JUNE + [('W1', 'F-XQ56', '2031-06-13T09:00:00', _TR_BACK),
+                                                                   ('W2', 'F-XQ78', '2031-06-14T09:00:00', _TR_CIRCUIT)])}
+_TR_TILT = f"""() => {{ const col = document.querySelector('{_TR_FL} .trk-col'), box = col.querySelector('[data-fs-map]'), k = box.querySelector('.trk-tilt canvas'),
+  gl = box.querySelector(':scope > .fs-gl'), b = box.querySelector('.trk-3d');
+  return {{ tilted: box.classList.contains('trk-tilted') && !!k, button: b && [b.textContent, b.getAttribute('aria-label')], touch: k && getComputedStyle(k).touchAction,
+    under: gl && getComputedStyle(gl).visibility, marks: [...box.querySelectorAll('.trk-tilt [data-fs-pick]')].map(m => m.dataset.fsPick).sort(),
+    say: col.querySelector('.trk-times')?.textContent ?? null }} }}"""
+
+
+def _tr_tilt(c, what):
+    """A tap on « 3D »: the tilted view is drawn and its factor written."""
+    c.page.click(f'{_TR_FL} .trk-3d')
+    c.until(f"""() => !!document.querySelector('{_TR_FL} .trk-tilt canvas') && !!document.querySelector('{_TR_FL} .trk-times')?.textContent""",
+            timeout=20000, what=f'the tilted view ({what})')
+    _tr_lines(c, what)
+
+
+def _tr_factor(c, say, T):
+    """The sentence of the factor, whole."""
+    for n in (1, 2, 3, 5, 8, 10, 15, 20, 30, 50, 80, 100):
+        if norm(say) == norm(T('scale') if n == 1 else T('times').replace('{n}', str(n))):
+            return n
+    c.ok(False, repr(say), 'the sentence of the factor, with a whole number', what='factor')
+
+
+@case('K3525', 'SOG-0993 Mes vols, the tilted view of the tracks: « 3D » draws curtains from the ground on our own canvas (with or without the tiles), takes no gesture, keeps the '
+      'aerodrome marks and writes the whole factor of the heights; « 2D » gives the map back; an out-and-back and a circuit stay drawn', 'K', tags=('flightlog', 'aircraft'),
+      designs=('standard',), screens=True, langs4=True, night=False,
+      rule='the user, 30 Dec 2026 (tracks 2D, 3D); the ergonomist: a toggle, not a free camera; a gesture never takes the scroll of the page; offline the same view, never a silent absence; '
+      'the factor a whole number; a winding flight seen at 390 before the lot leaves')
+def k3525(c):
+    c.page.clock.install(time=_FS_TODAY)
+    no_examples(c)
+    T = lambda key: tx(_TR_VIEW, key, c.lang)
+    _db_launcher(c, list(_TR_WIND), _TR_WIND)
+    _tr_open(c)
+    _tr_unfold(c)
+    _tr_said(c, f"{T('here')} {T('framedN').replace('{n}', '3')}", 'three flights')
+    _tr_lines(c, 'in plan')
+    c.eq(c.js(_TR_TILT)['button'], ['3D', T('tilted')], 'the toggle on the map, saying the tilted view', what='button')
+    _tr_tilt(c, 'at rest')
+    r = c.js(_TR_TILT)
+    c.eq([r['tilted'], r['button'], r['touch']], [True, ['2D', T('flat')], 'auto'], 'tilted; the button goes back to the plan; a finger on the drawing scrolls the page', what='tilted')
+    c.ok(r['under'] in (None, 'hidden'), r['under'], 'the map under the drawing is hidden', what='under')
+    c.ok(set(r['marks']) >= {'LFXC'}, r['marks'], 'the aerodrome marks are there, at their place', what='marks')
+    at_rest = _tr_factor(c, r['say'], T)
+    _tr_fits(c, 'tilted')
+    c.shot(f'K3525_inclinee_{c.width}_{c.lang}.png')
+    c.js(f"() => {{ document.querySelector('{_TR_FL} .trk-fold > summary').click() }}")
+    c.page.click(f'{_TR_FL} .trk-list li:first-child button')
+    c.until(f"!!document.querySelector('{_TR_FL} canvas.trk-coupe')", what='the profile of the chosen flight')
+    c.eq(_tr_factor(c, c.js(_TR_TILT)['say'], T), at_rest, 'choosing a flight does not move the view nor its factor', what='chosen')
+    c.page.click(f'{_TR_FL} .trk-list li:first-child button')
+    c.page.click(f'{_TR_FL} .trk-3d')
+    r = c.js(_TR_TILT)
+    c.eq([r['tilted'], r['button'], r['say']], [False, ['3D', T('tilted')], None], '« 2D » gives the map back', what='back')
+    _tr_lines(c, 'back in plan')
+    # the winding flights, each alone: framed on itself
+    for reg, name in (('F-XQ78', 'tour'), ('F-XQ56', 'allerretour')):
+        c.page.select_option(f'{_TR_FL} .trk-bar select:first-of-type', '=' + reg.replace('-', ''))
+        _tr_said(c, f"{T('here')} {T('framed1')}", reg)
+        if not c.js(_TR_TILT)['tilted']:
+            _tr_tilt(c, name)
+        _tr_factor(c, c.js(_TR_TILT)['say'], T)
+        _tr_show(c)
+        c.wait(500)
+        c.shot(f'K3525_{name}_{c.width}_{c.lang}.png')
+    c.check_errors()
+    # without the tiles: the same view, never a silent absence
+    c.page.route(re.compile(r'^https://tiles\.openfreemap\.org/'), lambda route: route.abort())
+    _tr_open(c)
+    _tr_unfold(c)
+    _tr_said(c, T('here'), 'without the tiles: no frame to count in')
+    _tr_tilt(c, 'without the tiles')
+    r = c.js(_TR_TILT)
+    c.eq([r['tilted'], r['marks'][:1]], [True, ['LFXC']], 'the tilted view and its marks on the plain background', what='offline')
+    c.shot(f'K3525_horsligne_{c.width}_{c.lang}.png')

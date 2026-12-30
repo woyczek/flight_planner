@@ -11,6 +11,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Missions: the registry, my notes and my record of a mission are never written again over a file that could not be read; the reason is said. A new mission asks before it replaces a file of the same name (cases N408 to N413).
 - My flights: the details of a flight made on an aircraft of the airline's fleet give its cost (hours and fuel, « at least » with what is missing) (SOG-0990).
 - Fleet: the sheet of an aircraft gives its costs over a period — its flights (hours × hourly cost, fuel used × price, « at least » when a part is missing, what is missing said) plus its maintenance of the period (SOG-0990).
+- My flights: a « 3D » button on the aircraft-status map shows the measured tracks in a tilted view — curtains from the ground to the altitude, heights magnified by a whole factor said on screen, same colours and legend, a north needle, the same with or without the map tiles; « 2D » gives the map back (SOG-0993).
 - Missions: assigning a pilot no longer replaces an assignments file that cannot be read (cut short, merge markers); « Affecter », « Retirer » and « Annuler » say so and write nothing (case N407).
 - Map: on a phone in portrait, the cursor line lies on the top of the vertical profile instead of shrinking it when a finger touches it.
 - Fuel: a route computation refused because the level is below the airways now says so, with the floor of the airways (« niveau sous les voies, leur plancher est au FL095 »), instead of « no itinerary along the airways ».
