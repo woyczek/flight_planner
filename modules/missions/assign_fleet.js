@@ -9,7 +9,7 @@
 // La flotte est une entrée non fiable (n'importe quel pilote écrit le dépôt) : une immatriculation que « Affecter » refuserait n'est pas proposée.
 //
 // API :
-//   load(ctx, alive) → { known, rows, mods } ou null (aucune flotte, écran quitté) ; les fichiers de l'état ne se chargent qu'ici, à
+//   load(ctx, alive) → { known, why, rows, mods } ou null (aucune flotte, écran quitté) ; les fichiers de l'état ne se chargent qu'ici, à
 //     l'ouverture du formulaire. rows : les lignes de fleetState dont l'immatriculation est acceptée.
 //   listOf(fleet, types, departure) → { here, away } : au terrain de départ, puis les autres ; sans état ou sans départ : tout dans `away`.
 //   html(w, reg) → le bloc sous Aéronef (toujours posé, caché quand il n'y a rien) ; w : le formulaire (fleet, mission, ctx, tt)
@@ -19,11 +19,25 @@
 import {
   REG
 } from './assigned.js';
+import {
+  fold
+} from '../../frame/lib/fold.js'; // le pli de la suite (I66)
 import '../../frame/lib/esc.js'; // l'échappement HTML du cadre (FrameEsc)
 
 export const TX = {
   here: ['À {a}, le départ', 'At {a}, the departure', 'In {a}, dem Abflugort', 'En {a}, la salida'],
   elsewhere: ['Ailleurs', 'Elsewhere', 'Anderswo', 'En otro lugar'],
+  fold: ['{h} · {n}', '{h} · {n}', '{h} · {n}', '{h} · {n}'], // « Ailleurs · 12 aéronefs » (le compte : ac1, acN de l'état des aéronefs)
+  noPlace: ['position inconnue', 'position unknown', 'Position unbekannt', 'posición desconocida'],
+  // l'état ne se montre pas : pourquoi, une fois, au-dessus de la liste (l'ergonome, 30 déc. 2026 : jamais une perte muette)
+  notHere: ['La position des aéronefs n’est pas encore sur ce poste.', 'The position of the aircraft is not yet on this workstation.',
+    'Die Position der Luftfahrzeuge ist noch nicht auf diesem Rechner.', 'La posición de las aeronaves aún no está en este equipo.'
+  ],
+  notSure: ['Un compte rendu est illisible\u202f: la position des aéronefs n’est pas sûre.',
+    'A report is unreadable: the position of the aircraft is not certain.',
+    'Ein Bericht ist unlesbar: die Position der Luftfahrzeuge ist nicht sicher.',
+    'Un informe es ilegible: la posición de las aeronaves no es segura.'
+  ],
   more: ['{n} autres', '{n} more', '{n} weitere', '{n} más']
 };
 
@@ -36,6 +50,7 @@ const esc = globalThis.FrameEsc,
 export const STYLE = `[data-module="missions"] .ms-asfleet{grid-column:1/-1}
 [data-module="missions"] .ms-asfleet .ms-asac{display:block;text-align:left}
 [data-module="missions"] .ms-asac .fs-say{margin-top:2px}
+[data-module="missions"] .ms-asfleet [data-as-why]{margin:4px 0}
 [data-module="missions"] .ms-asac .ms-asout{color:var(--sog-warn)}`;
 
 const bare = v => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -59,6 +74,7 @@ export async function load(ctx, alive = () => true) {
     if (!st || !alive()) return null;
     return {
       known: !!cr && !st.staleUnknown,
+      why: cr ? TX.notSure : TX.notHere, // dit quand l'état ne se montre pas
       rows: st.rows.filter(r => REG.test(up(r.reg))).slice(0, MOST),
       mods: {
         S,
@@ -76,7 +92,8 @@ export function listOf(fleet, types, departure) {
     here = r => !!fleet.known && !!departure && r.at?.ad === up(departure);
   return {
     here: mine.filter(here),
-    away: mine.filter(r => !here(r))
+    // ailleurs : ceux dont le terrain est connu d'abord
+    away: mine.filter(r => !here(r)).sort((a, b) => fleet.known ? Number(!a.at) - Number(!b.at) : 0)
   };
 }
 
@@ -87,20 +104,51 @@ function rowHtml(w, r, reg, parts) {
   } = w.fleet.mods,
     type = w.mission.types.length === 1 ? '' : r.type,
     out = r.out ? w.tt(S.TX.out) : '',
+    // sayHtml tait un terrain inconnu : dit ici, en tête de sa ligne (l'ergonome, 30 déc. 2026), sinon « Ailleurs » affirmerait une place
+    lost = parts.includes('at') && !r.at ? `<span class="f-muted fs-quiet">${esc(w.tt(TX.noPlace))}</span>` : '',
     say = w.fleet.known ? S.sayHtml(w.ctx, r, {
       parts
-    }) : '',
+    }).replace('>', () => `>${lost}`) : '',
     // le même texte pour un lecteur d'écran, ses morceaux séparés (déjà échappé par sayHtml)
     said = say.replace(/<\/span>/g, ', ').replace(/<[^>]*>/g, '').replace(/(, )+/g, ', ').replace(/, $/, '');
   return `<button type="button" class="f-item ms-asfp ms-asac" data-as-ac="${esc(r.reg)}" aria-pressed="${same(r.reg, reg)}" aria-label="${[r.reg, type, out].filter(Boolean).map(esc).concat(said || []).join(', ')}"><b>${esc(r.reg)}</b>${type ? ` ${esc(type)}` : ''}${out ? ` <span class="ms-asout">${esc(out)}</span>` : ''}${say}</button>`;
 }
 
-/** Un groupe : son titre (facultatif), sept lignes, le reste sous « {n} autres ». */
-function groupHtml(w, head, list, reg, parts, quiet) {
+/** Un pli de la liste (le pli de la suite, fold.js), ouvert au dessin quand l'aéronef choisi y est. */
+const foldRows = (title, list, rows, reg, cls = '', attrs) => fold({
+  cls: `ms-more${cls}`,
+  attrs,
+  open: list.some(r => same(r.reg, reg)),
+  title,
+  sumCls: 'f-muted',
+  body: `<div class="f-list">${rows.join('')}</div>`
+});
+
+/** Un groupe : son titre (facultatif), sept lignes, le reste sous « {n} autres ». Un pli s'ouvre quand l'aéronef choisi y est. */
+function groupHtml(w, head, list, reg, parts) {
   if (!list.length) return '';
   const rows = list.map(r => rowHtml(w, r, reg, parts)),
-    more = rows.length > SEVEN ? `<details class="ms-more"><summary class="f-muted">${esc(w.tt(TX.more, { n: rows.length - SEVEN }))}</summary><div class="f-list">${rows.slice(SEVEN).join('')}</div></details>` : '';
-  return `<div class="ms-asfgroup"${quiet ? ' data-quiet' : ''}>${head ? `<h3>${esc(head)}</h3>` : ''}<div class="f-list">${rows.slice(0, SEVEN).join('')}</div>${more}</div>`;
+    more = rows.length > SEVEN ? foldRows(w.tt(TX.more, {
+      n: rows.length - SEVEN
+    }), list.slice(SEVEN), rows.slice(SEVEN), reg) : '';
+  return `<div class="ms-asfgroup">${head ? `<h3>${esc(head)}</h3>` : ''}<div class="f-list">${rows.slice(0, SEVEN).join('')}</div>${more}</div>`;
+}
+
+/** « Ailleurs » : un pli fermé qui dit son compte ; une grande flotte n'allonge pas le formulaire (l'ergonome, 30 déc. 2026). */
+function foldHtml(w, list, reg) {
+  if (!list.length) return '';
+  const {
+    ac1,
+    acN
+  } = w.fleet.mods.S.TX, n = w.tt(list.length === 1 ? ac1 : acN, {
+    n: list.length
+  });
+  return foldRows(w.tt(TX.fold, {
+    h: w.tt(TX.elsewhere),
+    n
+  }), list, list.map(r => rowHtml(w, r, reg, ['at', 'fuel', 'due'])), reg, ' ms-asfgroup', {
+    'data-as-else': true
+  });
 }
 
 export function html(w, reg) {
@@ -112,10 +160,11 @@ export function html(w, reg) {
       here: [],
       away: []
     },
-    split = !!w.fleet?.known && !!dep; // sans état ou sans terrain de départ : une seule liste, sans titre
-  return `<div class="ms-asfree ms-asfleet" data-as-fleet${here.length + away.length ? '' : ' hidden'}><div data-as-away>${awayHtml(w, reg)}</div>${
-    groupHtml(w, w.tt(TX.here, { a: dep }), here, reg, ['fuel', 'due'], false)}${
-    groupHtml(w, split ? w.tt(TX.elsewhere) : '', away, reg, ['at', 'fuel', 'due'], split)}</div>`;
+    split = !!w.fleet?.known && !!dep, // sans état ou sans terrain de départ : une seule liste, sans titre
+    why = w.fleet && !w.fleet.known ? `<p class="f-muted" data-as-why>${esc(w.tt(w.fleet.why))}</p>` : '';
+  return `<div class="ms-asfree ms-asfleet" data-as-fleet${here.length + away.length ? '' : ' hidden'}><div data-as-away>${awayHtml(w, reg)}</div>${why}${
+    groupHtml(w, w.tt(TX.here, { a: dep }), here, reg, ['fuel', 'due'])}${
+    split ? foldHtml(w, away, reg) : groupHtml(w, '', away, reg, ['at', 'fuel', 'due'])}</div>`;
 }
 
 /** L'aéronef de la flotte qui a cette immatriculation, quand son état est sûr (un compte rendu illisible de lui : non). */

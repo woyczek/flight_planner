@@ -520,5 +520,7 @@
 - **30 Dec 2026 — the fleet in « Affecter cette mission »** (the ergonomist; mock-up accepted by the user the same day; cases N414, N415; `assign_fleet.js`).
   - The aircraft of the fleet of the mission's type, those at the departure first, each with the line of state of « État des aéronefs »: read there, never computed here.
   - All or nothing, the rule of Fuel (`heldCtx`): when the device does not hold every report, or when one cannot be read and names no aircraft, the registrations alone.
+  - The unknown is said, never a mute loss: one line above the bare registrations says why no place is shown; an aircraft whose place is unknown says it.
+  - « Elsewhere » is a closed fold that says its count, open only when the chosen aircraft is in it: a large fleet does not lengthen the form.
   - Nothing is required and nothing blocks: no aircraft, one typed by hand, one elsewhere or with an overdue check can be assigned.
   - The ferry flight ticked leaves from where the chosen aircraft is, when that is not the departure; a departure typed by hand is never replaced.

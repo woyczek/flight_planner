@@ -469,7 +469,11 @@ function syncFleet(w) {
   const reg = readForm(w.box).registration,
     away = w.box?.querySelector('[data-as-away]'),
     from = w.box?.querySelector('[data-as="ferryFrom"]');
-  for (const b of w.box?.querySelectorAll('[data-as-ac]') || []) b.setAttribute('aria-pressed', String(FL.same(b.dataset.asAc, reg)));
+  for (const b of w.box?.querySelectorAll('[data-as-ac]') || []) {
+    const on = FL.same(b.dataset.asAc, reg);
+    b.setAttribute('aria-pressed', String(on));
+    if (on && b.closest('details')) b.closest('details').open = true; // l'aéronef choisi se voit ; un pli ouvert ne se referme pas seul
+  }
   if (away) away.innerHTML = FL.awayHtml(w, reg);
   if (!from || (from.value && from.value !== w.ferryAuto)) return;
   const place = FL.placeOf(w, reg);

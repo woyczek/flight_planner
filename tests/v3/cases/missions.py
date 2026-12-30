@@ -22936,7 +22936,7 @@ _AF_TRAP = """(() => { let real; Object.defineProperty(window, 'FrameData', { co
     if (decl?.id !== 'missions') return a;
     return { ...a, holdsAll: async p => no(p) ? false : a.holdsAll(p), heldDocs: async p => no(p) ? null : a.heldDocs(p) } } } }) })()"""
 _AF_READ = """s => { const B = document.querySelector(s), n = e => e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').replace(/(\\d)[ .,](?=\\d{3}\\b)/g, '$1').trim();
-  return B.hidden ? null : [...B.querySelectorAll('.ms-asfgroup')].map(g => [g.querySelector('h3') ? n(g.querySelector('h3')) : '', [...g.querySelectorAll('[data-as-ac]')].map(b => [b.dataset.asAc, ...[...b.querySelectorAll('.fs-say > span')].map(n)])]) }"""
+  return B.hidden ? null : [...B.querySelectorAll('.ms-asfgroup')].map(g => [g.querySelector('h3, summary') ? n(g.querySelector('h3, summary')) : '', [...g.querySelectorAll('[data-as-ac]')].map(b => [b.dataset.asAc, ...[...b.querySelectorAll('.fs-say > span')].map(n)])]) }"""
 
 
 def _af_docs(aircraft=None):
@@ -22985,12 +22985,24 @@ def n414(c):
     c.settle()
     got = c.js(_AF_READ, _AF)
     words = lambda f, k, **v: norm(re.sub(r'\{(\w+)\}', lambda m: v.get(m.group(1), ''), tx(f, k, c.lang)))
-    c.eq([[norm(h), [r[0] for r in rows]] for h, rows in got], [[words(AFL, 'here', a='XTST'), ['F-XQ34']], [words(AFL, 'elsewhere'), ['F-XQ12', 'F-XQ56']]],
+    two = words(AFL, 'fold', h=words(AFL, 'elsewhere'), n=words(FST, 'acN', n='2'))
+    c.eq([[norm(h), [r[0] for r in rows]] for h, rows in got], [[words(AFL, 'here', a='XTST'), ['F-XQ34']], [two, ['F-XQ12', 'F-XQ56']]],
          'at the departure first, then elsewhere; neither another type, nor a retired aircraft, nor a registration the form refuses', what='groups')
     r12, r56 = got[1][1]
     c.ok(norm(got[0][1][0][1]) == words(FST, 'onboard', q='640 kg') and r12[1].startswith('LFXD, ') and norm(r12[2]) == words(FST, 'onboard', q='1200 kg')
-         and norm(r56[1]) == words(FST, 'fuelUnknown'), got, 'the state in the words of the fleet; what is unknown is said')
+         and [norm(x) for x in r56[1:]] == [words(AFL, 'noPlace'), words(FST, 'fuelUnknown')], got, 'the state in the words of the fleet; what is unknown is said, the place too')
+    fold = f'{_AF} [data-as-else]'
+    is_open = lambda: c.js(f"document.querySelector('{fold}').open")
+    c.eq(is_open(), False, '« Ailleurs » is a closed fold that says its count: a large fleet does not lengthen the form', what='fold')
+    c.js(f"document.querySelector('{_AF}').scrollIntoView({{ block: 'center' }})")
     c.shot(f'N414_{c.design}_{c.width}_{c.lang}_liste.png')
+    # typed by hand, an aircraft of the fold: it opens on leaving the field
+    c.page.fill(f'{_AS_BOX} [data-as="registration"]', 'F-XQ34')
+    c.page.press(f'{_AS_BOX} [data-as="registration"]', 'Tab')
+    c.eq(is_open(), False, 'the chosen aircraft is at the departure: the fold stays closed', what='fold')
+    c.page.fill(f'{_AS_BOX} [data-as="registration"]', 'F-XQ56')
+    c.page.press(f'{_AS_BOX} [data-as="registration"]', 'Tab')
+    c.eq([is_open(), _af_pressed(c), norm(c.text(f'{_AF} [data-as-away]'))], [True, ['F-XQ56'], ''], 'the chosen aircraft is in the fold: open; its place unknown, no « elsewhere » is claimed', what='fold')
     line = lambda r: f'{_AF} [data-as-ac="{r}"]'
     c.tap(line('F-XQ12'))
     said = norm(tx(FAW, 'away', c.lang).replace('{r}', 'F-XQ12').replace('{a}', 'LFXD').replace('{dep}', 'XTST'))
@@ -23026,7 +23038,7 @@ def n414(c):
 
 
 @case('N415', 'Missions › « Affecter cette mission », the fleet when its state is not sure: a device that does not hold every report, or a report nobody can read — the registrations alone, '
-      'neither a place nor a quantity; no aircraft of the type: the form of before', 'N', tags=('missions', 'data'), designs=('standard',), screens=True, langs4=False,
+      'neither a place nor a quantity, and one line that says why; no aircraft of the type: the form of before', 'N', tags=('missions', 'data'), designs=('standard',), screens=True, langs4=True,
       rule='the ergonomist, 30 Dec 2026 (« un état calculé sur une partie des comptes rendus donnerait un carburant et un terrain périmés avec l\'air du vrai »), the rule of Fuel (heldCtx); assign_fleet.js')
 def n415(c):
     c.page.add_init_script(_AF_TRAP)
@@ -23037,6 +23049,8 @@ def n415(c):
     _af_open(c, _af_docs())
     c.until(f"!document.querySelector('{_AF}').hidden", timeout=10000, what='the fleet')
     c.eq(c.js(_AF_READ, _AF), alone, 'the reports are not all on the device: the registrations alone, in one list', what='not held')
+    why = f'{_AF} [data-as-why]'
+    c.eq(norm(c.text(why)), norm(tx(AFL, 'notHere', c.lang)), 'and one line says why no place is shown, never a mute loss', what='why')
     c.tap(f'{_AF} [data-as-ac="F-XQ12"]')
     c.tap(f'{_AS_BOX} [data-as="ferry"]')
     c.eq([c.js(_AF_VAL, 'registration'), norm(c.text(f'{_AF} [data-as-away]')), c.js(_AF_VAL, 'ferryFrom')], ['F-XQ12', '', ''], 'chosen, and nothing said nor proposed of its place', what='chosen')
@@ -23047,14 +23061,15 @@ def n415(c):
                         'aircraft': [{'callsign': {'toString': 1, 'valueOf': 1}, 'type': 'EC25', 'registration': reg}], 'navigation': {'dep': 'LFXD', 'arr': 'LFXE'}}, 'document']]
     _af_open(c, _af_docs() + bad('F-XQ12'))
     c.until(f"!document.querySelector('{_AF}').hidden", timeout=10000, what='the fleet')
+    c.js(f"document.querySelector('{_AF} [data-as-else]').open = true")
     got = {r[0]: r[1:] for _, rows in c.js(_AF_READ, _AF) for r in rows}
-    c.ok(norm(got['F-XQ12'][-1]) == norm(tx(FST, 'stale', c.lang)) and [norm(x) for x in got['F-XQ34']] == ['640 kg à bord'], got, 'its aircraft alone says that its state may be old')
+    c.ok(norm(got['F-XQ12'][-1]) == norm(tx(FST, 'stale', c.lang)) and [norm(x) for x in got['F-XQ34']] == [norm(tx(FST, 'onboard', c.lang).replace('{q}', '640 kg'))], got, 'its aircraft alone says that its state may be old')
     c.tap(f'{_AF} [data-as-ac="F-XQ12"]')
     c.tap(f'{_AS_BOX} [data-as="ferry"]')
     c.eq([norm(c.text(f'{_AF} [data-as-away]')), c.js(_AF_VAL, 'ferryFrom')], ['', ''], 'and no sentence nor departure is drawn from a place that may be old', what='stale')
     _af_open(c, _af_docs() + bad({'toString': 1, 'valueOf': 1}))
     c.until(f"!document.querySelector('{_AF}').hidden", timeout=10000, what='the fleet')
-    c.eq(c.js(_AF_READ, _AF), alone, 'a report that names no aircraft cannot be read: it could be of any of them', what='unreadable')
+    c.eq([c.js(_AF_READ, _AF), norm(c.text(why))], [alone, norm(tx(AFL, 'notSure', c.lang))], 'a report that names no aircraft cannot be read: it could be of any of them, and it is said', what='unreadable')
     _af_open(c, _af_docs([{'registration': 'F-XQ50', 'type': 'C30J'}]))
     c.wait(2500)
     c.eq([c.js(_AF_READ, _AF), c.count(f'{_AF} [data-as-ac]')], [None, 0], 'no aircraft of the type of the mission: nothing under Aéronef', what='other type')
