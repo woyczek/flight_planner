@@ -114,7 +114,7 @@ def read(body,*,kind,profile,reference):
    if len(pool)>20000:raise ValueError('HTML source position bound')
  result.value['source']={'sha256':sha,'cycle':cycle,'reader':dict(READER),'references':[{'role':k,'sha256':hashes[k]}for k in sorted(hashes)],'coordinateTables':coordinate_tables,'coordinateUnread':unread_coordinates,'coordinateConflicts':len(bad),'unreadTables':[]};result.sync()
  if coordinate_tables==0:result.warn('coordinate-tables-unread')
- paras=raw['paragraphs'];positions=[p['at']for p in paras];headings=raw['headings'];heading_positions=[h['at']for h in headings];used=set();groups=[];candidates=0
+ paras=sorted(raw['paragraphs'],key=lambda x:tuple(x['at']));positions=[p['at']for p in paras];headings=raw['headings'];heading_positions=[h['at']for h in headings];used=set();groups=[];candidates=0
  for table in raw['tables']:
   first=table['rows'][0]if table['rows']else[]
   if not first or flat(first[0]['text'])!='WAYPOINTID':continue

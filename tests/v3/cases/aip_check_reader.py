@@ -239,3 +239,24 @@ def k1682(c):
         build(tmp, good(), family='zz_newcomer')
         got = {x['point']: x for x in CR.check('zz_newcomer', tmp, base='HEAD')}
         c.ok(got['E4']['status'] in ('human', 'held'), str(got['E4']), 'a folder that is not the base: the base cannot be read here, said (human), never guessed broken')
+
+
+@case('K3469', 'check_reader: a reader that reaches the standard library `zipfile` (as every HTML reader does, through aip/package.py) is not broken at G1 on Windows, and a reader that reaches `_winapi` itself still is',
+      'K', tags=('aerodb',), static=True,
+      rule='The guard must stay red for a NEW dynamic-code, so it must not stay red for the old one: on Windows `zipfile` imports `shutil`, which imports `_winapi`, and the hook of the child took that '
+      'trusted import of the standard library for the reader\'s own dynamic code (G1, then G3, G4, E1 and E2 not run); the library is read before the hook, the names of the blocked modules stay refused')
+def k3469(c):
+    g = good()
+    PKG = 'from aip.package import text_of  # noqa: F401  (the package reader of the HTML families: it imports zipfile, which imports shutil, which imports _winapi on Windows)\n'
+    # (a) the standard library zipfile reached the way every HTML reader reaches it, through aip/package.py (a plain `import zipfile` is a file for the text scan: not the case here): nothing is broken
+    got = play(g.replace('import math\n', 'import math\n' + PKG, 1))
+    c.eq(broken(got), {}, 'a reader that reaches `zipfile` through aip.package is not broken: G1, G3, G4, E1 and E2 are held', what=str(got))
+    c.eq([got[p][0] for p in ('G1', 'G3', 'G4', 'E1', 'E2')], ['held'] * 5, 'and the child ran to the end (nothing « not-run »)', what=str(got))
+    # (b) the other way: the low-level API of Windows reached by a computed name is still dynamic code, zipfile or not
+    for label, body in (('`_winapi`', "_w = __builtins__['__imp' + 'ort__']('_win' + 'api')\n"), ('`ctypes`', "_w = __builtins__['__imp' + 'ort__']('ct' + 'ypes')\n"),
+                        ('`msvcrt`', "_w = __builtins__['__imp' + 'ort__']('msv' + 'crt')\n")):
+        got = play(g.replace('import math\n', 'import math\n' + PKG + body, 1))
+        c.eq(got['G1'], ('broken', 'dynamic-code'), f'{label} reached by a computed name stays dynamic code, with `zipfile` loaded beside it', what=str(got))
+    # (c) a name the reader writes in plain text is still read by the text scan, before anything runs
+    got = play(g.replace('import math\n', 'import math\nimport _winapi\n', 1))
+    c.eq(got['G1'][0], 'broken', 'a plain `import _winapi` is broken', what=str(got))

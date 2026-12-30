@@ -199,6 +199,7 @@ def _run():
     spec, _why = safe_json.loads(sys.stdin.read())
     if _why:
         sys.exit(2)
+    import zipfile      # trusted standard library, read BEFORE the hook, as aip.common is: the readers reach it through aip/package.py, and on Windows its shutil imports _winapi, which the hook would take for the reader's own
     tmp = os.path.realpath(os.getcwd())
     h, V = make(tmp)
     sys.addaudithook(h)
