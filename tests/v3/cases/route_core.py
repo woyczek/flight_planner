@@ -4176,6 +4176,8 @@ const shown = async a => { answer = { state: 'done', result: a }; await M.xpdiff
 const z14 = 'abcdefghijklmn'.split('').map(x => 'a' + x);
 const stop = await shown({ ...GOOD_ANSWER, lines: 5, truncated: true, countries: z14 });
 out.stop = { line: stop.includes('Le fichier s’arrête à 5 lignes sur 7 écarts.'), warn: /f-warn" data-xd-stops/.test(stop), countries: stop.includes('14 pays : AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL et 2 autres'), words: /born/i.test(stop) };
+const big = await shown({ ...GOOD_ANSWER, lines: 1000, truncated: true, counts: { 'direction-missing': 640, 'direction-conflict': 18, 'limits-missing': 410, 'limits-conflict': 132 }, ignored: 1234 });
+out.big = [big.includes('Le fichier s’arrête à 1\u202f000 lignes sur 1\u202f200 écarts.'), big.includes('Écrit : 1\u202f000 lignes'), big.includes('Sens absent : 640'), big.includes('1\u202f234 tronçons officiels illisibles n’ont pas été comparés'), /\d{4}/.test(big.replace(/differential_\d{4}/, '').replace(/data-[a-z-]*="[^"]*"/g, ''))];
 const none = await shown({ ...GOOD_ANSWER, lines: 0, counts: {}, countries: [] });
 out.none = [none.includes('Aucun écart entre la base et X-Plane : le fichier « differential_2610.txt » ne porte que ses totaux par pays.'), none.includes('Écrit :'), /data-act="xpdiff-open"/.test(none)];
 const aside = await shown({ ...GOOD_ANSWER, lines: 0, counts: {}, countries: [], ignored: 3 });
@@ -4218,6 +4220,7 @@ console.log(JSON.stringify(out));
     c.eq([out['langs'], out['reasons']], [[], sorted(['not-personal', 'not-configured', 'missing', 'not-xplane', 'refused', 'no-network', 'no-zones', 'no-legs', 'unreadable', 'write-failed'])],
          'every text is [fr, en, de, es] and the reasons are exactly the closed codes of the verb', what='four languages')
     c.eq([out['untrusted'], out['sent']], [0, [['regen/job', 'xplane', 'diff', {}]]], 'a click that is not a real one sends nothing; two touches are ONE job; the page sends the verb xplane/diff with `{}` and nothing else', what='gesture')
+    c.eq(out['big'], [True, True, True, True, False], 'the numbers are in the format of the suite (« 1 000 lignes sur 1 200 écarts », never 1000), in the lines, the counts, the gaps and the legs not compared', what='numbers')
     c.eq(out['primary'], False, '« Écrire le différentiel » is a SECONDARY button: « Enregistrer » stays the only main action of the card', what='secondary')
     c.eq([out['stop'], out['none'], out['aside'], out['hostileCountries']],
          [{'line': True, 'warn': True, 'countries': True, 'words': False}, [True, False, True], [False, True, True, True, True], [True, False]],

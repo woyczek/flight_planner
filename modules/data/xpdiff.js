@@ -7,6 +7,7 @@ import {
   certifiedFor,
   esc,
   frozen,
+  lang,
   ROUTE,
   S,
   serial,
@@ -71,12 +72,13 @@ function blockedBy(d) {
 /** Le résultat d'un geste réussi : « Écrit : n lignes… » avec ses quatre comptes (les TOTAUX trouvés, au-delà de la borne du fichier), puis, chacune sur sa ligne, « le fichier s'arrête à n lignes sur m écarts » (avertissement),
  *  les pays où il y a un écart (douze au plus, puis « et n autres ») et « n tronçons officiels écartés » (avertissement) ; « Aucun écart » quand rien n'est à dire et que rien n'a été écarté. */
 function resultHtml(r) {
-  const gaps = r.counts.reduce((a, b) => a + b, 0),
+  const num = n => n.toLocaleString(lang()), // les nombres au format de la suite (« 1 000 »), comme ailleurs dans Données
+    gaps = r.counts.reduce((a, b) => a + b, 0),
     line = (cls, text, attr = '') => `<p class="${cls}"${attr}>${esc(text)}</p>`,
     open = `<p class="d-verbs"><button type="button" data-act="xpdiff-open">${esc(tt(TXD.open))}</button></p>`;
   if (!r.n && !r.ignored) return `${line('f-muted f-ok', tt(TXD.none, { f: r.f }), ' data-xd-result role="status"')}${open}`;
   const shown = r.countries.slice(0, MAX_SHOWN).join(', ') + (r.countries.length > MAX_SHOWN ? ` ${tt(TXD.more, { n: r.countries.length - MAX_SHOWN })}` : '');
-  return `${line('f-muted f-ok', tt(TXD.done, { n: r.n, f: r.f }), ' data-xd-result role="status"')}${line('f-muted', tt(TXD.counts, { a: r.counts[0], b: r.counts[1], c: r.counts[2], d: r.counts[3] }))}${r.truncated ? line('f-muted f-warn', tt(TXD.stops, { a: r.n, b: gaps }), ' data-xd-stops') : ''}${r.countries.length ? line('f-muted', tt(TXD.countries, { k: r.countries.length, l: shown }), ' data-xd-countries') : ''}${r.ignored ? line('f-muted f-warn', r.ignored === 1 ? tt(TXD.ignoredOne) : tt(TXD.ignoredMany, { k: r.ignored }), ' data-xd-ignored') : ''}${open}`;
+  return `${line('f-muted f-ok', tt(TXD.done, { n: num(r.n), f: r.f }), ' data-xd-result role="status"')}${line('f-muted', tt(TXD.counts, { a: num(r.counts[0]), b: num(r.counts[1]), c: num(r.counts[2]), d: num(r.counts[3]) }))}${r.truncated ? line('f-muted f-warn', tt(TXD.stops, { a: num(r.n), b: num(gaps) }), ' data-xd-stops') : ''}${r.countries.length ? line('f-muted', tt(TXD.countries, { k: r.countries.length, l: shown }), ' data-xd-countries') : ''}${r.ignored ? line('f-muted f-warn', r.ignored === 1 ? tt(TXD.ignoredOne) : tt(TXD.ignoredMany, { k: num(r.ignored) }), ' data-xd-ignored') : ''}${open}`;
 }
 /** Le bloc, dans un pli fermé au bas de la carte : '' sans le verbe ou sans la lecture du dossier ; sinon son titre, sa phrase, le bouton (grisé avec la raison écrite à côté, ou pendant une opération) et, après un
  *  geste réussi, le résultat avec « Ouvrir le dossier des données ». `busy` : une opération tourne (la carte l'a). */
