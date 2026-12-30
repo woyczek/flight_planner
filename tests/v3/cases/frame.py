@@ -30005,3 +30005,245 @@ def k3430(c):
     c.eq(got['changed'], {'missions': 0, 'reports': 1, 'drafts': 1}, 'a document written again (its instant) or longer (its bytes) is counted', what='changed')
     c.eq(got['noSeen'], [None, None, None], 'no fingerprint (a backup of before, or none): NO comparison, null, the line stays silent', what='no seen')
     c.eq([got['many'], got['none'], got['junk']], [None, [{}, {}, {}], {'missions': 0, 'reports': 1, 'drafts': 0}], 'over 5 000 documents: no fingerprint (never a false « nothing new »); nonsense is ignored', what='bounds')
+
+
+# ------------------------------------------------------------------------------------------------------ K3500 .. K3504 (SOG-0991)
+def _costs_node(c, body):
+    """Plays frame/settings/admin.js (the panel « Coûts et maintenance ») in node with the real frame/lib/fuel_units.js: a stub of the settings kit, a company file held in a map (`files`),
+    a stub frame data (`c`: the current company, an adapter that gets and puts in the map and records the paths written in `puts`) and the French of `t`; `body` is JS that ends by `return` of a JSON value;
+    it has `A` (the parts of the screen), `FU` (fuel_units.js), `T` (the words), `files`, `puts`, `cx` (the context of the panel), `tt(lang)` (a `t` of that language)."""
+    import shutil
+    import subprocess
+    import tempfile
+    node = shutil.which('node')
+    if not node:
+        c.ok(False, 'no node', 'node is here (these cases need it)')
+    script = r"""
+const fs=require('fs'),vm=require('vm'),{pathToFileURL}=require('url');
+const root=process.argv[2];const win={};
+const ctx={window:win,JSON,Object,Array,Math,Date,String,Number,Promise,RegExp,URL,structuredClone,console,setTimeout};
+win.SogSettingsKit={T:{saved:['Enregistré.']},ROOT:pathToFileURL(root).href,esc:s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])),now:()=>'2026-12-30T10:00:00.000Z'};
+ctx.location={href:'file:///x'};ctx.localStorage={};
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(root+'frame/settings/admin.js','utf8'),ctx,{filename:'admin.js',importModuleDynamically:vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER});
+const A=win.SogSettingsParts.admin,T=win.SogSettingsKit.T;
+const tt=lang=>{const i=['fr','en','de','es'].indexOf(lang);return (row,v)=>{if(!Array.isArray(row))return row;if(row.length===4&&row.every(x=>['fr','en','de','es'].includes(x)))return lang;let s=row[i]??row[0];if(v)s=s.replace(/\{(\w+)\}/g,(m,k)=>v[k]??m);return s}};
+const files=new Map(),puts=[];let current={code:'default',root:'airline/'};
+const cx=(lang='fr')=>({c:{FD:{airline:async()=>({root:current.root,code:current.code,settings:files.get(current.root+'settings.json')??null}),adapter:d=>({get:async p=>files.get(p)??null,put:async(p,v)=>{puts.push(p);files.set(p,JSON.parse(JSON.stringify(v)))}})},notify(){}},t:tt(lang),id:{trigram:'ABC'}});
+(async()=>{const FU=await import(pathToFileURL(root+'frame/lib/fuel_units.js').href);
+""" + body + r"""
+})().then(r=>process.stdout.write(JSON.stringify(r)),e=>{console.error(String(e&&e.stack||e));process.exit(3)})
+"""
+    with tempfile.TemporaryDirectory() as td:
+        js = Path(td) / 'run.js'
+        js.write_text(script, encoding='utf-8')
+        out = subprocess.run([node, '--no-warnings', str(js), str(ROOT).replace(chr(92), '/') + '/'], capture_output=True, encoding='utf-8', timeout=60)
+    c.ok(out.returncode == 0, out.stderr[:800], 'the panel runs in node', what='node')
+    return json.loads(out.stdout)
+
+
+def _costs_inputs(html):
+    """{ data-cost: { value, placeholder } } of the text inputs of the panel, and { data-cost: selected value } of its lists."""
+    inputs, lists = {}, {}
+    for tag in re.findall(r'<input\b[^>]*data-cost="(\w+)"[^>]*>', html, flags=re.S):
+        pass
+    for m in re.finditer(r'<input\b([^>]*)>', html):
+        a = m.group(1)
+        k = re.search(r'data-cost="(\w+)"', a)
+        if k:
+            inputs[k.group(1)] = {'value': (re.search(r' value="([^"]*)"', a) or [None, None])[1], 'placeholder': (re.search(r'placeholder="([^"]*)"', a) or [None, None])[1]}
+    for m in re.finditer(r'<select\b[^>]*data-cost="(\w+)"[^>]*>(.*?)</select>', html, flags=re.S):
+        sel = re.search(r'<option value="([^"]*)" selected', m.group(2))
+        lists[m.group(1)] = {'selected': sel.group(1) if sel else None, 'options': re.findall(r'<option value="([^"]*)"', m.group(2))}
+    return inputs, lists
+
+
+@case('K3500', 'Settings › Administration › « Coûts et maintenance »: the panel draws the values of the company file, in the number form of the language of the screen (a comma in French, German and Spanish, a point in English); an absent or unacceptable value is an EMPTY field, never a zero; a density left empty shows greyed the constant that the frame reads (fuel_units.js), nothing recopied; the currency is a list of twelve codes and a code of the file that is not among them is kept and shown; a company without settings says so; no name of a file is under the eyes of a coordinator',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('settings', 'costs'),
+      rule='SOG-0991 (the ergonomist, 30 Dec 2026: the card, one currency, the density in the same card, an empty field is no default, the numbers of the frame\'s own fields, no file name); frame/settings/SPEC.md § 6')
+def k3500(c):
+    got = _costs_node(c, r"""
+      const doc = { name: 'Compagnie inventée', currency: 'EUR', hourlyCost: 320, maintenance: { defaults: { checkEveryH: 100 } },
+                    fuel: { price: { value: 1.85, per: 'kg' }, density: { jet: 0.81 } } };
+      files.set('airline/settings.json', doc);
+      const out = { fr: await A.costsHtml(cx('fr')), en: await A.costsHtml(cx('en')), de: await A.costsHtml(cx('de')) };
+      files.set('airline/settings.json', { name: 'X', currency: 'BRL', hourlyCost: -3, maintenance: { defaults: { checkEveryH: 0, overhaulEveryH: 'abc' } },
+                                           fuel: { price: { value: 0, per: 'gal' }, density: { jet: 2.5, avgas: 0.3 } } });
+      out.odd = await A.costsHtml(cx('fr'));
+      files.delete('airline/settings.json');
+      out.none = await A.costsHtml(cx('fr'));
+      out.jetDefault = FU.density('jet'); out.avgasDefault = FU.density('avgas');
+      return out;
+    """)
+    fr_in, fr_li = _costs_inputs(got['fr'])
+    c.eq({k: fr_in[k]['value'] for k in ('check', 'overhaul', 'hourly', 'price', 'jet', 'avgas')},
+         {'check': '100', 'overhaul': '', 'hourly': '320', 'price': '1,85', 'jet': '0,81', 'avgas': ''}, 'the values of the file, a comma in French; the value that the file does not carry is an empty field', what='French values')
+    c.eq([fr_li['currency']['selected'], fr_li['per']['selected']], ['EUR', 'kg'], 'the currency and the unit of the price are those of the file', what='lists')
+    c.eq(fr_li['currency']['options'], ['', 'EUR', 'USD', 'GBP', 'CHF', 'CAD', 'AUD', 'NZD', 'JPY', 'SEK', 'NOK', 'DKK', 'PLN'], 'the currency is chosen in a list of twelve codes and « — » (no currency)', what='currency options')
+    c.eq(fr_in['jet']['placeholder'] is not None and fr_in['avgas']['placeholder'], '0,72', 'an empty density shows greyed the constant of the frame (0,72 for avgas: read from fuel_units.js, French form)', what='avgas placeholder')
+    c.eq(float(fr_in['jet']['placeholder'].replace(',', '.')), got['jetDefault'], 'the greyed jet value is the constant that fuel_units.js gives', what='jet placeholder')
+    c.eq(float(fr_in['avgas']['placeholder'].replace(',', '.')), got['avgasDefault'], 'the greyed avgas value is the constant that fuel_units.js gives', what='avgas constant')
+    en_in, _ = _costs_inputs(got['en'])
+    de_in, _ = _costs_inputs(got['de'])
+    c.eq([en_in['price']['value'], en_in['jet']['value'], de_in['price']['value'], de_in['jet']['value']], ['1.85', '0.81', '1,85', '0,81'], 'the number form follows the language of the screen: a point in English, a comma in German', what='number forms')
+    odd_in, odd_li = _costs_inputs(got['odd'])
+    c.eq({k: v['value'] for k, v in odd_in.items() if k in ('check', 'overhaul', 'hourly', 'price', 'jet', 'avgas')}, {'check': '', 'overhaul': '', 'hourly': '', 'price': '', 'jet': '', 'avgas': ''},
+         'a zero where a zero means nothing, a negative number, a text, a density out of the bounds of the frame: EMPTY fields, never a zero', what='unacceptable values')
+    c.eq([odd_li['currency']['selected'], odd_li['currency']['options'][-1], odd_li['per']['selected']], ['BRL', 'BRL', 'L'], 'a code of the file outside the list is kept, shown and selected; a unit that is not L nor kg is litre', what='odd lists')
+    c.ok('data-cost="check"' not in got['none'] and 'costs' not in got['none'].lower().replace('data-cost', '') and got['none'].count('<input') == 0, 'inputs' if '<input' in got['none'] else got['none'][:200], 'a company without settings draws no field, only its sentence')
+    c.ok(all(x not in got[k] for k in ('fr', 'en', 'de', 'odd', 'none') for x in ('settings.json', '.json', 'airline/')), '', 'no name of a file is under the eyes of the coordinator')
+    c.ok(all('value="0"' not in got[k] for k in ('fr', 'odd')), '', 'no field carries a zero that nobody typed')
+
+
+@case('K3501', 'Settings › Administration › « Coûts et maintenance »: what a field that is left asks for — the point and the comma are both accepted, one separator, digits only; an empty field removes the key (no default); 0 is refused for hours, the price and a density, accepted for an hourly cost; a density is acceptable when the frame\'s own function (fuel_units.js) returns it as it is, so its bounds are read there; a unit without a price writes nothing; a price writes its value and its unit together, and an empty price removes both',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('settings', 'costs'),
+      rule='SOG-0991 (the ergonomist, 30 Dec 2026: « un champ vide = pas de défaut, jamais un zéro »; the bounds of the density are read at the frame, not copied; one behaviour of the numbers: a comma or a point)')
+def k3501(c):
+    got = _costs_node(c, r"""
+      const e = (key, raw, extra = {}) => A.costsEdits({ key, raw, ...extra }, FU, 'fr');
+      const out = {};
+      out.comma = e('check', '100,5'); out.dot = e('check', '100.5'); out.spaces = e('check', ' 1 000 ');
+      out.bad = ['abc', '1,2,3', '-5', '1e3', '0', '100001', '12h'].map(x => e('check', x).bad || 'accepted');
+      out.zeroHourly = e('hourly', '0'); out.hourlyMax = e('hourly', '10000001').bad;
+      out.empty = ['check', 'overhaul', 'hourly', 'jet', 'avgas'].map(k => e(k, '   '));
+      out.densities = [0.3, 0.49, 0.5, 0.72, 0.8, 1, 1.01, 2].map(v => [v, !e('jet', String(v)).bad, FU.density('jet', { sheet: { fuelDensityKgPerL: v } }) === v]);
+      out.priceOk = e('price', '1,85', { price: '1,85', per: 'kg' }); out.priceEmpty = e('price', '', { price: '', per: 'kg' });
+      out.perOnly = e('per', '', { price: '', per: 'kg' }); out.perWithPrice = e('per', '', { price: '2', per: 'kg' });
+      out.perBad = e('per', '', { price: 'x', per: 'kg' }); out.cur = e('currency', '', { currency: 'USD' }); out.curNone = e('currency', '', { currency: '' });
+      return out;
+    """)
+    c.eq([got['comma']['edits'][0][1], got['dot']['edits'][0][1], got['comma']['shown']], [100.5, 100.5, '100,5'], 'a comma and a point are the same number; it is written back in the form of the language', what='separators')
+    c.eq(got['spaces']['edits'][0][1], 1000, 'blanks inside a number are ignored', what='blanks')
+    c.eq(got['bad'], ['number'] * 7, 'a text, two separators, a minus sign, an exponent, zero, a number over the bound, a unit left in the text: all refused for an interval of hours', what='refusals')
+    c.eq([got['zeroHourly']['edits'], got['hourlyMax']], [[[['hourlyCost'], 0]], 'number'], 'an hourly cost may be 0 (a free aircraft) but not over its bound', what='hourly cost')
+    c.eq([x['edits'] for x in got['empty']], [[[['maintenance', 'defaults', 'checkEveryH'], None]], [[['maintenance', 'defaults', 'overhaulEveryH'], None]], [[['hourlyCost'], None]], [[['fuel', 'density', 'jet'], None]], [[['fuel', 'density', 'avgas'], None]]],
+         'an empty field removes its key: no default, never a zero', what='empty fields')
+    c.ok(all(a == b for _, a, b in got['densities']) and any(a for _, a, _b in got['densities']) and any(not a for _, a, _b in got['densities']), got['densities'], 'a density is acceptable exactly when the frame\'s function returns it as it is (its bounds are the frame\'s)')
+    c.eq(got['priceOk']['edits'], [[['fuel', 'price', 'value'], 1.85], [['fuel', 'price', 'per'], 'kg']], 'a price writes its value and its unit together', what='price')
+    c.eq(got['priceEmpty']['edits'], [[['fuel', 'price', 'value'], None], [['fuel', 'price', 'per'], None]], 'an empty price removes its value and its unit', what='empty price')
+    c.eq([got['perOnly'], got['perWithPrice']['edits'], got['perBad']['bad']], [{'skip': True}, [[['fuel', 'price', 'value'], 2], [['fuel', 'price', 'per'], 'kg']], 'number'], 'a unit chosen with no price writes nothing; with a price it rewrites the pair; with a refused price it says so under the price', what='unit')
+    c.eq([got['cur']['edits'], got['curNone']['edits']], [[[['currency'], 'USD']], [[['currency'], None]]], 'the currency is written as chosen, « — » removes it', what='currency')
+
+
+@case('K3502', 'Settings › Administration › « Coûts et maintenance »: the write — the file of the company that is current is read again at once and written back with everything else it holds intact (name, kind, pages, other keys), the keys removed leave no empty object behind, the writer and the instant are noted, a value that changes nothing writes nothing, a company without settings throws instead of creating a file, and only the three files that the panel declares (the airline\'s, a named company\'s, the personal one) are ever written',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('settings', 'costs', 'security'),
+      rule='SOG-0991; Security: the least privilege (only the files the module writes, never a folder: Sécurisation, 24 Dec 2026); the same read-modify-write as the kind of a company (frame/settings/access.js writeKind)')
+def k3502(c):
+    got = _costs_node(c, r"""
+      const t = tt('fr'), out = { throws: null };
+      const save = (key, extra) => A.costsSave(cx().c, t, A.costsEdits({ key, ...extra }, FU, 'fr').edits, 'ABC');
+      files.set('airline/settings.json', { schema: 1, name: 'Compagnie inventée', kind: 'va', pages: { fleet: 'https://example.test/f' }, networks: { ivao: true }, currency: 'EUR' });
+      out.w1 = await save('check', { raw: '100' }); out.w2 = await save('overhaul', { raw: '1000' }); out.w3 = await save('price', { price: '1,85', per: 'L' });
+      out.w4 = await save('jet', { raw: '0,81' });
+      out.afterWrites = JSON.parse(JSON.stringify(files.get('airline/settings.json')));
+      out.same = await save('check', { raw: '100' }); out.putsAfterSame = puts.length;
+      for (const [k, x] of [['check', ''], ['overhaul', ''], ['price', ''], ['jet', '']]) await save(k, k === 'price' ? { price: '', per: 'L' } : { raw: x });
+      out.afterClears = JSON.parse(JSON.stringify(files.get('airline/settings.json')));
+      current = { code: 'sog', root: 'airline/sog/' }; files.set('airline/sog/settings.json', { name: 'Autre', currency: 'USD' });
+      await save('hourly', { raw: '400' }); out.sog = files.get('airline/sog/settings.json'); out.defaultUntouched = files.get('airline/settings.json').hourlyCost ?? null;
+      current = { code: 'perso', root: 'pilot/ABC/airline/perso/' }; files.set('pilot/ABC/airline/perso/settings.json', { name: 'Personnel' });
+      await save('hourly', { raw: '90' }); out.perso = files.get('pilot/ABC/airline/perso/settings.json');
+      current = { code: 'new', root: 'airline/new/' };
+      try { await save('check', { raw: '10' }); } catch (e) { out.throws = String(e.message); }
+      out.putPaths = [...new Set(puts)];
+      const ad = cx().c.FD.adapter({});
+      return out;
+    """)
+    base = {'schema': 1, 'name': 'Compagnie inventée', 'kind': 'va', 'pages': {'fleet': 'https://example.test/f'}, 'networks': {'ivao': True}, 'currency': 'EUR'}
+    c.eq([got['w1'], got['w2'], got['w3'], got['w4']], [True] * 4, 'a new value is written', what='writes')
+    c.eq(got['afterWrites'], {**base, 'maintenance': {'defaults': {'checkEveryH': 100, 'overhaulEveryH': 1000}}, 'fuel': {'price': {'value': 1.85, 'per': 'L'}, 'density': {'jet': 0.81}}, 'updated_at': '2026-12-30T10:00:00.000Z', 'by': 'ABC'},
+         'the file keeps the name, the kind, the pages, the networks and the currency it held; the new keys sit at the paths of the specification; the writer and the instant are noted', what='file after the writes')
+    c.eq([got['same'], got['putsAfterSame']], [False, 4], 'a value that changes nothing writes nothing', what='no change')
+    c.eq(got['afterClears'], {**base, 'updated_at': '2026-12-30T10:00:00.000Z', 'by': 'ABC'}, 'removing every key leaves no empty « maintenance », « defaults », « fuel » nor « price » behind', what='file after the clears')
+    c.eq([got['sog'].get('hourlyCost'), got['sog'].get('currency'), got['defaultUntouched'], got['perso'].get('hourlyCost')], [400, 'USD', None, 90], 'the file written is the one of the company that is current (a named company, the personal one), the other untouched', what='current company')
+    c.ok(got['throws'] is not None, got['throws'], 'a company with no settings file throws (the sentence of the panel) instead of creating one')
+    c.eq(sorted(got['putPaths']), ['airline/settings.json', 'airline/sog/settings.json', 'pilot/ABC/airline/perso/settings.json'], 'the paths written are the airline\'s, a company\'s and the personal one', what='written paths')
+    src = (ROOT / 'frame' / 'settings' / 'admin.js').read_text(encoding='utf-8')
+    block = src[src.index('const costsOf'):src.index('/** Nombre écrit à la main')]
+    c.eq(sorted(re.findall(r"writes: \[([^\]]*)\]", block)[0].replace(' ', '').replace("'", '').split(',')), sorted(['airline/settings.json', 'airline/*/settings.json', 'pilot/*/airline/perso/settings.json']), 'the adapter declares exactly those three files, no folder', what='declared writes')
+
+
+@case('K3503', 'Settings › Administration › « Coûts et maintenance »: the words — every word of the panel is in the four languages, the labels are the words of the sheets of the types (modules/aircraft/sheets_texts.js) said once, the sentence of the currency and the sentence of the foot are those of the ergonomist, the foot speaks only of the inspections and the costs (the density has its own line), the entry of the Administration card is worded in four languages and opens the panel « costs », and no word carries the name of a file',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('settings', 'costs'),
+      rule='SOG-0991 (the ergonomist, 30 Dec 2026: the words of the fields are good; the foot sentence; the currency sentence; no file name); « mots d\'écran : l\'existant d\'abord »')
+def k3503(c):
+    got = _costs_node(c, r"""
+      const rows = Object.fromEntries(Object.entries(T).filter(([k]) => k.startsWith('costs')));
+      const links = [];
+      const kitless = fs.readFileSync(root + 'frame/settings/admin_links.js', 'utf8');
+      const w2 = { SogAdminLinks: null }; const vm2 = vm.createContext({ window: w2, Object, document: { querySelector: () => null } }); vm.runInContext(kitless, vm2);
+      const entry = w2.SogAdminLinks.find(x => x.id === 'costs');
+      const sheets = fs.readFileSync(root + 'modules/aircraft/sheets_texts.js', 'utf8');
+      return { rows, entry: entry && { panel: entry.panel, where: entry.where, title: entry.title, text: entry.text }, sheets: ['Révision rapide tous les (h)', 'Grande révision tous les (h)', 'Coût horaire (par heure bloc)', 'Densité du carburant (kg/L)'].map(k => { const i = sheets.indexOf("'" + k + "': ["); return sheets.slice(i, sheets.indexOf('],', i) + 1); }) };
+    """)
+    rows = got['rows']
+    c.ok(len(rows) >= 18, len(rows), 'the panel has its words (a row per word)')
+    c.eq([k for k, r in rows.items() if not (isinstance(r, list) and len(r) == 4 and all(isinstance(x, str) and x.strip() for x in r))], [], 'every word of the panel is a row of four languages, none empty', what='incomplete rows')
+    sheets_rows = {'costsCheck': 0, 'costsOverhaul': 1, 'costsHourly': 2, 'costsDensity': 3}
+    for key, i in sheets_rows.items():
+        for lang_i, word in enumerate(rows[key]):
+            c.ok(f"'{word}'" in got['sheets'][i], f'{key}[{lang_i}] = {word} / sheet: {got["sheets"][i][:200]}', f'« {key} » is the word of the sheets of the types, in the language {lang_i}')
+    c.eq(rows['costsCurrencyNote'][0], 'Changer la monnaie ne convertit rien : le coût horaire, le prix du carburant et les coûts déjà saisis gardent leurs nombres.', 'the sentence of the currency, as the ergonomist wrote it', what='currency sentence')
+    c.eq(rows['costsRule'][0], 'Révisions et coûts : un champ vide n’a pas de valeur par défaut. Chaque valeur s’enregistre en quittant son champ, pour toute la compagnie.', 'the sentence of the foot, as the ergonomist wrote it: the inspections and the costs only', what='foot sentence')
+    c.ok('densité' not in rows['costsRule'][0].lower(), '', 'the foot sentence does not speak of the density (it has its own line)')
+    c.ok(all(x not in ' '.join(sum(rows.values(), [])) for x in ('.json', 'settings.json', 'airline/')), '', 'no word of the panel carries the name of a file')
+    c.ok(got['entry'] is not None and got['entry']['panel'] == 'costs' and got['entry']['where'] == 'app' and len(got['entry']['title']) == 4 and len(got['entry']['text']) == 4 and all(got['entry']['title']) and all(got['entry']['text']), got['entry'], 'the entry of the Administration card opens the panel « costs », worded in the four languages')
+    c.eq(got['entry']['title'][0], rows['costsInspect'][0] and 'Coûts et maintenance', 'the entry is « Coûts et maintenance »', what='entry title')
+
+
+@case('K3504', 'Settings › Administration › « Coûts et maintenance » on the real screen (Full level): one button opens the panel; the two inspection intervals sit side by side, the price and its unit on ONE line under the one label « Prix du carburant », the two densities side by side, a number never takes the whole card at 1280; nothing is written while one types — a value is written when its field is left, the rest of the company file intact; an unacceptable value is refused under its field and nothing is written; the currency replaced by another says that nothing is converted, a currency chosen for the first time says nothing; no name of a file on screen',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, tags=('settings', 'costs'),
+      rule='SOG-0991 (the ergonomist, 30 Dec 2026): the fields go two by two on the frame\'s grid; the price and its unit on one line; never anything while typing, on leaving the field; the currency sentence only when a saved currency is replaced; no name of a file')
+def k3504(c):
+    doc = {'schema': 1, 'name': 'Compagnie inventée', 'kind': 'va', 'pages': {'fleet': 'https://example.test/f'}, 'currency': 'EUR', 'hourlyCost': 320,
+           'maintenance': {'defaults': {'checkEveryH': 100}}, 'fuel': {'price': {'value': 1.85, 'per': 'L'}}}
+    c.open('settings?card=admin', docs=[['device/level.json', {'level': 3}, 'cache'], ['airline/settings.json', doc, 'document']])
+    c.until("!!document.querySelector('[data-admin=\"costs\"]')", what='the « Coûts et maintenance » line is in the Administration card at the Full level')
+    c.eq(norm(c.js("document.querySelector('[data-admin=\"costs\"] > button').textContent")), 'Coûts et maintenance', 'the button is worded in the language of the run', what='button')
+    c.ok(not c.shown('[data-adminpanel="costs"]'), 'open before the tap', 'the panel is folded before the tap')
+    c.tap('[data-admin="costs"] > button')
+    c.until("window.__t.shown(document.querySelector('[data-adminpanel=\"costs\"]'))", what='the panel opens')
+    vals = lambda: c.js("Object.fromEntries([...document.querySelectorAll('[data-costs] [data-cost]')].map(e => [e.dataset.cost, e.value]))")
+    c.eq(vals(), {'check': '100', 'overhaul': '', 'currency': 'EUR', 'hourly': '320', 'price': '1,85', 'per': 'L', 'jet': '', 'avgas': ''}, 'the panel shows the file: the empty fields are empty (never a zero), the numbers in the French form', what='values')
+    pos = c.js("""() => { const r = k => { const e = document.querySelector('[data-costs] [data-cost="' + k + '"]'); const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.left), Math.round(b.width)] };
+                   return { check: r('check'), overhaul: r('overhaul'), price: r('price'), per: r('per'), jet: r('jet'), avgas: r('avgas'), card: Math.round(document.querySelector('[data-card=\"admin\"]').getBoundingClientRect().width),
+                            labels: [...document.querySelectorAll('[data-costs] *')].filter(e => e.children.length === 0 && /Prix du carburant/.test(e.textContent) && !e.closest('select, option')).length } }""")
+    c.eq([pos['check'][0], pos['jet'][0], pos['price'][0]], [pos['overhaul'][0], pos['avgas'][0], pos['per'][0]], 'the two intervals, the two densities and the price with its unit each sit on one line', what='pairs')
+    c.ok(pos['check'][1] < pos['overhaul'][1] and pos['jet'][1] < pos['avgas'][1] and pos['price'][1] < pos['per'][1], pos, 'side by side, in the order of the sentence')
+    c.eq(pos['labels'], 1, 'the label « Prix du carburant » is said once (the unit has no label of its own)', what='price label')
+    c.le(max(pos['check'][2], pos['price'][2], pos['jet'][2]), 480 if c.width >= 760 else c.width, 'a number does not take the whole card at 1280', what='field width')
+    c.ok('settings.json' not in c.js("document.querySelector('[data-adminpanel=\"costs\"]').textContent") and '.json' not in c.js("document.querySelector('[data-adminpanel=\"costs\"]').textContent"), '', 'no name of a file in the panel')
+    c.ok(not c.shown('[data-cost-currency-note]'), 'note shown at the opening', 'the currency sentence is not drawn when nothing was replaced')
+    # nothing while typing
+    c.page.fill('[data-cost="check"]', '150')
+    c.wait(1200)
+    c.eq((c.doc('airline/settings.json') or {}).get('maintenance'), {'defaults': {'checkEveryH': 100}}, 'nothing is written while one types (the field still holds the old value in the file)', what='no write while typing')
+    c.page.press('[data-cost="check"]', 'Tab')
+    d = c.until_doc('airline/settings.json', lambda d: d and ((d.get('maintenance') or {}).get('defaults') or {}).get('checkEveryH') == 150, what='the interval is written when the field is left')
+    c.eq({k: d.get(k) for k in ('name', 'kind', 'pages', 'currency', 'hourlyCost', 'fuel')}, {k: doc[k] for k in ('name', 'kind', 'pages', 'currency', 'hourlyCost', 'fuel')}, 'the rest of the company file is as it was', what='rest of the file')
+    # an unacceptable value: refused under its field, nothing written
+    c.page.fill('[data-cost="overhaul"]', 'abc')
+    c.page.press('[data-cost="overhaul"]', 'Tab')
+    c.until("document.querySelector('[data-cost=\"overhaul\"]').getAttribute('aria-invalid') === 'true'", what='the field is marked refused')
+    c.ok(c.js("[...document.querySelectorAll('[data-costs] [data-cost-say]')].some(e => !e.hidden && e.textContent.trim().length > 10)"), '', 'a sentence under the field says why')
+    c.wait(600)
+    c.eq(((c.doc('airline/settings.json') or {}).get('maintenance') or {}).get('defaults'), {'checkEveryH': 150}, 'nothing is written for a refused value', what='refused value')
+    c.page.fill('[data-cost="overhaul"]', '')
+    c.page.press('[data-cost="overhaul"]', 'Tab')
+    c.until("!document.querySelector('[data-cost=\"overhaul\"]').hasAttribute('aria-invalid')", what='an empty field is no longer refused (no default)')
+    # the price: a comma, written with its unit; the unit alone rewrites the pair
+    c.page.fill('[data-cost="price"]', '2,40')
+    c.page.press('[data-cost="price"]', 'Tab')
+    c.until_doc('airline/settings.json', lambda d: d and (d.get('fuel') or {}).get('price') == {'value': 2.4, 'per': 'L'}, what='the price is written with its unit (the comma is a decimal point)')
+    c.page.select_option('[data-cost="per"]', 'kg')
+    c.until_doc('airline/settings.json', lambda d: d and (d.get('fuel') or {}).get('price') == {'value': 2.4, 'per': 'kg'}, what='the unit alone rewrites the pair')
+    # the currency replaced: the sentence, and the numbers kept
+    c.page.select_option('[data-cost="currency"]', 'USD')
+    d = c.until_doc('airline/settings.json', lambda d: d and d.get('currency') == 'USD', what='the currency is written')
+    c.ok(c.shown('[data-cost-currency-note]'), 'hidden', 'a saved currency replaced by another says that nothing is converted')
+    c.eq([d.get('hourlyCost'), d['fuel']['price']['value']], [320, 2.4], 'changing the currency converts nothing', what='numbers kept')
+    # a density outside the bounds of the frame is refused; an empty field leaves no key
+    c.page.fill('[data-cost="jet"]', '2')
+    c.page.press('[data-cost="jet"]', 'Tab')
+    c.until("document.querySelector('[data-cost=\"jet\"]').getAttribute('aria-invalid') === 'true'", what='a density out of the bounds is refused')
+    c.eq(((c.doc('airline/settings.json') or {}).get('fuel') or {}).get('density'), None, 'no density is written', what='refused density')
