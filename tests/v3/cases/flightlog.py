@@ -1241,7 +1241,12 @@ _G24_HOLD = """() => { const d = window.FrameData, ad = d.adapter, airlines = d.
   d.adapter = decl => { const a = ad(decl); if (decl?.id !== 'flightlog') return a
     return { ...a,
       get: (p, o) => { window.__calls?.push('get ' + p); return window.__hold && p.includes(window.__hold) ? held(() => a.get(p, o)) : a.get(p, o) },
-      put: (p, v, o) => { window.__calls?.push('put ' + p); return a.put(p, v, o) } } }
+      put: (p, v, o) => { window.__calls?.push('put ' + p); return a.put(p, v, o) },
+      // ac45c5454f: the reports are read in ONE pass of the frame (heldDocs, heldPaths): held like get, or the case would hold nothing for 'cr/reports/'
+      ...(typeof a.heldDocs === 'function' ? { heldDocs: (p, o) => { window.__calls?.push('heldDocs ' + p)
+        return window.__hold && p.includes(window.__hold) ? held(() => a.heldDocs(p, o)) : a.heldDocs(p, o) } } : {}),
+      ...(typeof a.heldPaths === 'function' ? { heldPaths: (p, o) => { window.__calls?.push('heldPaths ' + p)
+        return window.__hold && p.includes(window.__hold) ? held(() => a.heldPaths(p, o)) : a.heldPaths(p, o) } } : {}) } }
   d.airlines = () => window.__hold === '@airlines'
     ? held(() => [{ code: 'AAA', name: 'Alpha Air', kind: '' }, { code: 'BBB', name: 'Beta Air', kind: '' }]) : airlines.call(d) }"""
 _G24_PUT = """async () => { await window.FrameData.adapter({ id: 'case-pilot', reads: ['pilot/'], writes: [{ prefix: 'pilot/', policy: 'document' }] })
