@@ -323,8 +323,10 @@
   const costsUi = {
     open: false,
     from: '',
-    path: ''
+    path: '',
+    seq: 0
   };
+  addEventListener('frame-data-airline', () => costsCompanyChanged());
   const costsNodes = new WeakMap(); // le volet dessiné → le fichier pour lequel il l'a été (posé quand il est câblé, par live)
   addEventListener('hashchange', () => Object.assign(costsUi, {
     open: false,
@@ -377,11 +379,14 @@
     }).catch(() => null);
     return {
       path,
-      doc: doc && typeof doc === 'object' && !Array.isArray(doc) ? doc : null
+      doc: (await untrusted())?.plain(doc) ??
+        null // « un objet simple » : la garde du cadre (frame/lib/untrusted.js, SOG-0468 (c)), une seule définition
     };
   }
   /** Les bornes de densité et la valeur type sont celles du cadre (frame/lib/fuel_units.js), lues là et jamais recopiées : une densité est plausible quand la fonction du
    *  cadre la rend telle quelle pour une fiche qui la porte. null si le module ne se charge pas (les champs de densité ne sont alors pas dessinés). */
+  let UTP = null;
+  const untrusted = () => UTP ||= import(new URL('frame/lib/untrusted.js', ROOT).href).catch(() => null);
   let FUP = null;
   const fuelUnits = () => FUP ||= import(new URL('frame/lib/fuel_units.js', ROOT).href).catch(() => null);
   const densityOk = (FU, kind, v) => FU.density(kind, {
@@ -390,7 +395,7 @@
     }
   }) === v;
   /** Le volet : sa lecture (le fichier de la compagnie courante, déjà gardé par le cadre) et son HTML ; '' ne se produit pas (sans fichier, il le dit). */
-  async function costsHtml(env) {
+  async function costsHtml(env, out = {}) {
     const {
       c,
       t
@@ -405,7 +410,8 @@
       })), fuelUnits()]);
     if (!doc) return `<p class="f-msg" data-kind="warn">${esc(t(T.costsNoFile))}</p>`;
     if (costsUi.path && costsUi.path !== path) costsUi.from = ''; // une autre compagnie : la monnaie remplacée n'est plus la sienne
-    costsUi.path = path;
+    costsUi.path = out.path =
+      path; // out : le fichier de CE dessin, pour celui qui l'a demandé (deux remplissages qui se croisent ne se le prennent pas)
     const num = key => {
         const v = costsGet(doc, COSTS_FIELDS[key].path);
         return typeof v === 'number' && Number.isFinite(v) && (COSTS_FIELDS[key].zero ? v >= 0 : v > 0) && v <= COSTS_FIELDS[key].max ?
@@ -517,12 +523,35 @@
     const slot = panel?.querySelector('[data-costs-slot]');
 
     if (!slot) return;
-    const html = await costsHtml(env).catch(() => '');
+    costsEnv = env;
+    const mine = ++costsUi.seq,
+      out = {};
 
+    slot.innerHTML = ''; // vide d'abord : le volet de la compagnie précédente ne reste pas pendant la lecture, et on n'y tape rien
+    const html = await costsHtml(env, out).catch(() => '');
+
+    if (mine !== costsUi.seq) return; // un remplissage plus récent a pris la suite : celui-ci, plus lent, ne l'écrase pas
     slot.innerHTML = html;
     const box = slot.querySelector('[data-costs]');
 
-    if (box) costsNodes.set(box, costsUi.path);
+    if (box) costsNodes.set(box, out.path || costsUi.path);
+  }
+  /** Le volet se replie : il se vide (rien de l'ancienne compagnie ne reste), un remplissage en cours est annulé, la monnaie remplacée est oubliée. */
+  function costsFold(panel) {
+    costsUi.seq++;
+    costsUi.from = '';
+    const slot = panel?.querySelector('[data-costs-slot]');
+
+    if (slot) slot.innerHTML = '';
+  }
+  /** La compagnie de l'appareil change (« frame-data-airline ») : la monnaie remplacée n'était pas celle de la nouvelle ; le volet ouvert se vide et se remplit de la nouvelle compagnie (ce qu'on y tape va dans SON fichier). */
+  function costsCompanyChanged() {
+    costsUi.from = '';
+    const view = costsEnv?.view,
+      panel = view?.isConnected === false ? null : view?.querySelector('[data-adminpanel="costs"]');
+
+    if (panel && !panel.hidden) costsFill(costsEnv, panel);
+    else costsUi.seq++;
   }
   /** Après un dessin : un champ du volet quitté s'enregistre (un seul écouteur par emplacement, sur le dernier contexte), et le volet qui était OUVERT et dont la carte a été remplacée est rouvert et rempli. */
   function costsLive(env) {
@@ -911,12 +940,8 @@
       if (b.dataset.panel ===
         'costs') { // le volet des coûts : ouvert ou replié, il le reste au redessin ; replié, il oublie la monnaie remplacée
         costsUi.open = !p.hidden;
-        if (!p.hidden) costsFill(env, p);
-        if (p.hidden) {
-          costsUi.from = '';
-          const note = p.querySelector('[data-cost-currency-note]');
-          if (note) note.hidden = true;
-        }
+        if (p.hidden) costsFold(p);
+        else costsFill(env, p);
       }
       return;
     }
@@ -959,7 +984,10 @@
     costsHtml,
     costsSlot,
     costsFill,
+    costsFold,
+    costsCompanyChanged,
     costsLive,
+    costsPathOf: box => costsNodes.get(box),
     costsEdits,
     costsSave,
     costsUi,
