@@ -847,7 +847,7 @@ function fsLine(s, a) {
 function fsPick(s, ad) {
   s.fsPick = s.fsPick === ad ? '' : ad;
   draw(s);
-  if (s.fsPick) FSV.pick(s.el, ad);
+  FSV.pick(s.el, s.fsPick); // la marque et les lignes du terrain choisi surlignées ; rien de choisi : tout démarqué
 }
 /** L'état des aéronefs relu (comptes rendus du dépôt, flotte de la compagnie courante, fiches) ; la liste redessinée quand elle est là. */
 async function stateLoad(s) {
@@ -877,7 +877,7 @@ function listHtml(s) {
     // les types qui répondent, après les aéronefs ; « Créer <immatriculation> » seulement quand rien ne répond
     typeRows = s.q.trim() ? tq.map(t => `<button type="button" class="f-item ac-typerow" data-do="addtype" data-type="${esc(t.code)}"><span>${esc(s.tt(TX.addType, { label: t.label, code: t.code }))}</span></button>`).join('') : '',
     fsAd = a => s.fs?.rows.find(x => x.key === RR.normReg(a.registration))?.at?.ad || '',
-    row = a => `<button type="button" class="f-item ac-row" data-reg="${esc(a.registration)}"${fsAd(a) ? ` data-fs-ad="${esc(fsAd(a))}"` : ''}><span>${titleHtml(s, a)}${a.variant ? ` <span class="f-muted">${esc(a.variant)}</span>` : ''}</span><span class="f-muted">${esc([(a.callsigns || []).join(' '), a.base].filter(Boolean).join(' · '))}${isOut(a) ? ` <span class="f-badge" data-kind="warn">${esc(s.tt(TX.out))}</span>` : ''}</span>${fsLine(s, a)}</button>`;
+    row = a => `<button type="button" class="f-item ac-row" data-reg="${esc(a.registration)}"${fsAd(a) ? ` data-fs-ad="${esc(fsAd(a))}"${s.fsPick && fsAd(a) === s.fsPick ? ' data-fs-hit' : ''}` : ''}><span>${titleHtml(s, a)}${a.variant ? ` <span class="f-muted">${esc(a.variant)}</span>` : ''}</span><span class="f-muted">${esc([(a.callsigns || []).join(' '), a.base].filter(Boolean).join(' · '))}${isOut(a) ? ` <span class="f-badge" data-kind="warn">${esc(s.tt(TX.out))}</span>` : ''}</span>${fsLine(s, a)}</button>`;
   return `${stateCard(s)}<div class="f-card" data-pane="fleet"><div class="f-row ac-head"><b data-fleetof>${esc(s.co ? s.tt(TX.fleetOf, { a: s.co }) : s.tt(TX.fleet))}</b> <span class="f-muted" data-count>${esc(countText(s, all.length))}</span><button type="button" class="primary" data-do="add">${esc(s.tt(TX.add))}</button></div>
     ${needSheetHtml(s)}
     <label class="f-field"><span class="f-sr">${esc(s.tt(TX.search))}</span><input type="search" data-k="q" value="${esc(s.q)}" placeholder="${esc(s.tt(TX.search))}" autocomplete="off"></label>

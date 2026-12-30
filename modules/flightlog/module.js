@@ -538,8 +538,14 @@ function fleetMap(held = null) {
   if (!s?.body) return;
   FSV.syncMap(s.body, s.ctx, s.fs, {
     held,
-    alive: () => S === s
+    alive: () => S === s,
+    onPick: ad => {
+      s.fsPick = FSV.pick(s.body, ad, {
+        toggle: true
+      }); // un second toucher de la même marque rend tout à sa place
+    }
   });
+  if (s.fsPick) FSV.pick(s.body, s.fsPick); // un redessin garde la marque et les lignes du terrain choisi surlignées
 }
 /** L'état des aéronefs relu (comptes rendus lus par load, flotte de la compagnie courante, fiches) ; redessiné s'il change. */
 async function fleetLoad() {

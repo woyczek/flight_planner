@@ -2864,14 +2864,39 @@ def _fs_marks(c):
       .sort((a, b) => a[0].localeCompare(b[0]))""")
 
 
+# les phrases de la vue dans chaque langue (les mots de fleet_state_view.js TX) : carte, heures, sans intervalle, l'inconnu discret, la phrase repliée
+_FS_WORDS = {'fr': ['Carte · 2 terrains', 'Heures comptées sur les comptes rendus seuls.', 'Sans intervalle de révision : F-XQ78.',
+                    ['aucune révision enregistrée', 'carburant inconnu'], '4 aéronefs sur 2 terrains'],
+             'en': ['Map · 2 aerodromes', 'Hours counted from reports only.', 'No check interval: F-XQ78.', ['no check recorded', 'fuel unknown'],
+                    '4 aircraft at 2 aerodromes'],
+             'de': ['Karte · 2 Flugplätze', 'Stunden nur aus den Berichten gezählt.', 'Ohne Wartungsintervall: F-XQ78.', ['keine Wartung erfasst', 'Kraftstoff unbekannt'],
+                    '4 Luftfahrzeuge auf 2 Flugplätzen'],
+             'es': ['Mapa · 2 aeródromos', 'Horas contadas solo a partir de los informes.', 'Sin intervalo de revisión: F-XQ78.',
+                    ['ninguna revisión registrada', 'combustible desconocido'], '4 aeronaves en 2 aeródromos']}
+_FS_FRENCH = ('à bord', 'de vol', 'révision', 'aucun', 'inconnu', 'terrain', 'comptées', 'Sans intervalle')
+
+
+def _fs_langs(c, scope):
+    """Dans chaque langue : aucun morceau vide, rien resté en français (hors fr), rien qui déborde de sa ligne ni de l'écran."""
+    r = c.js("""sc => { const root = document.querySelector(sc), say = [...root.querySelectorAll('.fs-say > span, .fs-how')];
+      const out = [...root.querySelectorAll('.fs-say > span')].filter(e => { const b = e.getBoundingClientRect(), p = (e.closest('li, .ac-row')).getBoundingClientRect();
+        return b.right > p.right + 1 || b.left < p.left - 1 }).map(e => e.textContent);
+      return [say.filter(e => !e.textContent.trim()).length, say.map(e => e.textContent).join(' | '), out, document.documentElement.scrollWidth > innerWidth] }""", scope)
+    c.eq(r[0], 0, 'no empty piece of a line or sentence', what=f'empty ({c.lang})')
+    if c.lang != 'fr':
+        c.eq([w for w in _FS_FRENCH if w in r[1]], [], f'nothing left in French: {r[1][:300]}', what=f'French left ({c.lang})')
+    c.eq([r[2], r[3]], [[], False], 'nothing overflows its line nor the screen', what=f'overflow ({c.lang})')
+
+
 @case('K3471', 'SOG-0988 Compagnie › Flotte, ONE list (the ergonomist, 30 Dec 2026): the line of state of each aircraft enters its line of the list, under its callsign '
       'and base — its aerodrome and the day as Mes vols writes it (« (site) » when the website placed it), the fuel on board with its unit, the hours flown, the next check '
       '(« révision dans 46 h », « aucune révision enregistrée » quiet, nothing without a threshold); « Heures comptées sur les comptes rendus seuls. » once, under the '
       'list, with « Sans intervalle de révision : F-XQ78. » (no sheet, no default: nothing on its line); the fuel unknown said « carburant inconnu », quiet; the card « État '
       'des aéronefs » above the list keeps only the map, OPEN at both widths (at 390 foldable under « Carte · 2 terrains », the fold kept on the device): the plain background of the Map '
       'at once, the tiles only when shown, one mark per aerodrome — one family: its sign (one aircraft: the sign without « 1 »); families mixed: the count alone, no sign; '
-      'a tap on a mark highlights the lines of that aerodrome and brings them to the head of the list, even out of the search; a second tap gives them back their place',
-      'K', tags=('aircraft',), designs=('standard',), screens=False, night=False)
+      'a tap on a mark highlights the mark and the lines of that aerodrome (the same highlight) and brings them to the head of the list, even out of the search; a '
+      'second tap gives them back their place and unmarks the mark. In the four languages: no empty piece, nothing left in French, nothing overflowing at 390',
+      'K', tags=('aircraft',), designs=('standard',), screens=True, langs4=True, night=False)
 def k3471(c):
     c.page.clock.install(time=_FS_TODAY)
     no_examples(c)
@@ -2883,8 +2908,11 @@ def k3471(c):
         c.eq(norm(c.text('[data-pane=fleet] .fs-how')), 'Heures comptées sur les comptes rendus seuls.', 'once, under the list', what='hours sentence')
         c.eq(norm(c.text('[data-pane=fleet] [data-fs-nointerval]')), 'Sans intervalle de révision : F-XQ78.', 'one line under the list for the aircraft without interval',
              what='no interval')
-        c.eq(c.js("() => [...document.querySelectorAll('[data-pane=fleet] .fs-say .fs-quiet')].map(e => e.textContent)"), ['aucune révision enregistrée', 'carburant inconnu'],
-             'the unknown said in quiet text', what='quiet')
+    W = _FS_WORDS[c.lang]
+    c.eq([norm(c.text('[data-pane=fleet] .fs-how')), norm(c.text('[data-pane=fleet] [data-fs-nointerval]')),
+          c.js("() => [...document.querySelectorAll('[data-pane=fleet] .fs-say .fs-quiet')].map(e => e.textContent)")], [W[1], W[2], W[3]],
+         'the sentences under the list and the unknown said quietly, in the language of the screen', what='words')
+    _fs_langs(c, '[data-module=aircraft] [data-pane=fleet]')
     pos = c.js("""() => { const b = document.querySelector('[data-fleet-block]'), l = document.querySelector('[data-module=aircraft] [data-pane=fleet]');
       return [!!b && !!l && b.getBoundingClientRect().bottom <= l.getBoundingClientRect().top + 1, !!b && !b.querySelector('.fs-list'), document.documentElement.scrollWidth > innerWidth] }""")
     c.eq(pos, [True, True, False], 'the map card above the list, no second list of the aircraft, no horizontal scroll', what='place')
@@ -2892,8 +2920,7 @@ def k3471(c):
     if c.width < 1000:
         c.eq(c.js("() => { const m = document.querySelector('[data-fleet-state] [data-fs-map]').getBoundingClientRect().height; return [!!document.querySelector('[data-fleet-state] details.fs-mapfold[open]'), m > 100 && m <= innerHeight * 0.36] }"),
              [True, True], 'at 390 the map is open at once, about a third of the screen high', what='open')
-        if c.lang == 'fr':
-            c.eq(norm(c.text('[data-fleet-state] details.fs-mapfold > summary')), 'Carte · 2 terrains', 'its line', what='map line')
+        c.eq(norm(c.text('[data-fleet-state] details.fs-mapfold > summary')), W[0], 'its line', what='map line')
     c.eq(marks, [['LFXC', '', 'ac-plane', True], ['LFXD', '3', '', True]], 'one aircraft: its sign without « 1 »; planes and a helicopter: the count alone',
          what='marks')
     c.shot(f'K3471_flotte_{c.width}_{c.lang}.png')
@@ -2906,10 +2933,13 @@ def k3471(c):
     c.eq(c.js("() => [...document.querySelectorAll('[data-pane=fleet] .ac-row[data-reg]')].map(b => [b.dataset.reg, b.hasAttribute('data-fs-hit')])"),
          [['F-XQ12', True], ['F-XQ34', True], ['F-XQ78', True], ['F-XQ56', False]], 'the lines of the aerodrome brought to the head, highlighted, the search kept below',
          what='pick')
+    hl = "() => [...document.querySelectorAll('[data-fleet-state] .fs-mark')].map(b => [b.dataset.fsPick, b.hasAttribute('data-fs-hit'), getComputedStyle(b).backgroundColor === getComputedStyle(document.querySelector('[data-pane=fleet] .ac-row[data-fs-hit]') || b).backgroundColor]).sort()"
+    c.eq(c.js(hl), [['LFXC', False, False], ['LFXD', True, True]], 'the chosen mark takes the highlight of its lines (the map says why they are marked)', what='chosen mark')
     c.shot(f'K3471_toucher_{c.width}_{c.lang}.png')
     c.page.click('[data-fleet-state] .fs-mark[data-fs-pick=LFXD]')
     c.until("!document.querySelector('[data-pane=fleet] .ac-row[data-fs-hit]')", what='the second tap')
-    c.eq(c.count('[data-pane=fleet] .ac-row[data-reg]'), 1, 'a second tap gives the lines back their place (the search alone)', what='unpick')
+    c.eq([c.count('[data-pane=fleet] .ac-row[data-reg]'), c.count('[data-fleet-state] .fs-mark[data-fs-hit]')], [1, 0],
+         'a second tap gives the lines back their place (the search alone) and unmarks the mark', what='unpick')
     if c.width < 1000:
         # replier : retenu sur l'appareil, et une visite qui le trouve replié ne monte pas la carte (aucune tuile)
         c.js("() => { document.querySelector('[data-fleet-state] details.fs-mapfold > summary').click() }")
@@ -2926,8 +2956,9 @@ def k3471(c):
 
 
 @case('K3472', 'SOG-0988 Mes vols: the same view, folded under « Activité », after the list of flights is read (never before it): its sentence « 4 aéronefs sur 2 '
-      'terrains »; opened, the same lines as Flotte; folded and opened again it keeps its state; a fleet without aircraft: no block',
-      'K', tags=('flightlog',), designs=('standard',), screens=False, night=False)
+      'terrains »; opened, the same lines as Flotte, its map open; a tap on a mark highlights it and its lines, a second tap unmarks both; folded and opened again it '
+      'keeps its state; a fleet without aircraft: no block. In the four languages: no empty piece, nothing left in French, nothing overflowing at 390',
+      'K', tags=('flightlog',), designs=('standard',), screens=True, langs4=True, night=False)
 def k3472(c):
     c.page.clock.install(time=_FS_TODAY)
     no_examples(c)
@@ -2936,8 +2967,8 @@ def k3472(c):
     order = c.js("""() => { const a = document.querySelector('[data-activity]'), b = document.querySelector('[data-fleet-block]');
       return [!!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING), b.open] }""")
     c.eq(order, [True, False], 'after « Activité », folded', what='place')
-    if c.lang == 'fr':
-        c.eq(norm(c.text('[data-fleet-block] .fl-act-say')), '4 aéronefs sur 2 terrains', 'its sentence, read folded: nothing to report, nothing more', what='sentence')
+    W = _FS_WORDS[c.lang]
+    c.eq(norm(c.text('[data-fleet-block] .fl-act-say')), W[4], 'its sentence, read folded: nothing to report, nothing more', what='sentence')
     c.shot(f'K3472_replie_{c.width}_{c.lang}.png')
     c.js("() => { document.querySelector('[data-fleet-block] > summary').click() }")
     c.until("document.querySelectorAll('[data-fleet-block] .fs-list > li').length === 4", what='opened')
@@ -2946,10 +2977,17 @@ def k3472(c):
         c.eq(c.js(_FS_ROWS, _FS_BLOCK), [e['F-XQ56'], e['F-XQ12'], e['F-XQ34'], e['F-XQ78']],
              'the same line of state as Flotte (one rendering), by aerodrome then registration (the map and the lines answer each other)', what='lines')
     _fs_marks(c)  # déplié, la carte y est ouverte aussi (aux deux largeurs)
-    if c.lang == 'fr':
-        c.eq(norm(c.text('[data-fleet-block] [data-fs-nointerval]')), 'Sans intervalle de révision : F-XQ78.', 'the same line under the lines', what='no interval')
+    c.eq(norm(c.text('[data-fleet-block] [data-fs-nointerval]')), W[2], 'the same line under the lines', what='no interval')
+    _fs_langs(c, '[data-module=flightlog] [data-fleet-block]')
     c.wait(400)
     c.shot(f'K3472_deplie_{c.width}_{c.lang}.png')
+    # un toucher : la marque et ses lignes surlignées ; un second : tout démarqué
+    sel = "() => [[...document.querySelectorAll('[data-fleet-block] .fs-list > li[data-fs-hit]')].map(li => li.dataset.reg), [...document.querySelectorAll('[data-fleet-block] .fs-mark[data-fs-hit]')].map(b => b.dataset.fsPick)]"
+    c.page.click('[data-fleet-block] .fs-mark[data-fs-pick=LFXD]')
+    c.until("!!document.querySelector('[data-fleet-block] .fs-mark[data-fs-hit]')", what='the chosen mark')
+    c.eq(c.js(sel), [['F-XQ12', 'F-XQ34', 'F-XQ78'], ['LFXD']], 'the mark and its lines highlighted', what='pick')
+    c.page.click('[data-fleet-block] .fs-mark[data-fs-pick=LFXD]')
+    c.until("!document.querySelector('[data-fleet-block] [data-fs-hit]')", what='the second tap')
     # un redessin (la période change) garde le bloc ouvert
     c.page.select_option('[data-module=flightlog] [data-k=days]', '0')
     c.wait(300)
@@ -3010,7 +3048,7 @@ _FS_SLOW = """async () => { const orig = window.FrameData.airline.bind(window.Fr
 @case('K3474', 'SOG-0988 (Sécurisation, 30 Dec 2026) the map of Flotte stays mounted from one reading to the next: a new reading (the airline re-read, a report '
       'written) asks nothing more of the tile host and keeps the same map, only the marks move, and nothing is redrawn when they did not change; and a reading started '
       'BEFORE an airline change that ends AFTER the new one never replaces it (a number per reading): the screen shows the fleet of the current airline, never the previous one',
-      'K', tags=('aircraft',), designs=('standard',), screens=False, night=False)
+      'K', tags=('aircraft',), designs=('standard',), screens=True, night=False)
 def k3474(c):
     if c.lang != 'fr' or c.width < 1000:
         return

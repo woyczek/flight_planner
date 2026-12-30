@@ -278,18 +278,24 @@ export function summaryText(ctx, st) {
   });
 }
 
-/** Un terrain touché sur la carte : les lignes de ce terrain (`data-fs-ad`, dans Flotte comme dans Mes vols) marquées, la première ramenée
- *  à l'écran ; les autres démarquées. */
-export function pick(root, ad) {
+/** Un terrain touché sur la carte : sa marque et les lignes de ce terrain (`data-fs-ad`, dans Flotte comme dans Mes vols) prennent le même
+ *  surlignage, la première ligne ramenée à l'écran ; le reste démarqué. Avec toggle (Mes vols), la marque déjà choisie touchée de nouveau
+ *  rend tout à sa place ; '' : rien de choisi. */
+export function pick(root, ad, {
+  toggle = false
+} = {}) {
+  if (toggle && ad && root?.querySelector?.(`[data-fs-pick="${CSS.escape(ad)}"][data-fs-hit]`)) ad = '';
   let first = null;
   for (const el of root?.querySelectorAll?.('[data-fs-ad]') || []) {
-    const on = el.dataset.fsAd === ad;
+    const on = !!ad && el.dataset.fsAd === ad;
     el.toggleAttribute('data-fs-hit', on);
     if (on && !first) first = el;
   }
+  for (const b of root?.querySelectorAll?.('[data-fs-pick]') || []) b.toggleAttribute('data-fs-hit', !!ad && b.dataset.fsPick === ad);
   first?.scrollIntoView?.({
     block: 'nearest'
   });
+  return ad;
 }
 
 /** La marque d'un terrain : une seule famille, son signe (un seul aéronef : le signe sans « 1 ») ; familles mêlées ou famille inconnue : le
@@ -348,7 +354,9 @@ function isDark() {
  *  relecture à l'autre : update(st) ne déplace que les marques, et ne fait rien quand elles n'ont pas changé ; stop() retire la carte. */
 export function mountMap(root, ctx, st, {
   alive = () => true,
-  onPick = ad => pick(root, ad)
+  onPick = ad => pick(root, ad, {
+    toggle: true
+  })
 } = {}) {
   const box = root?.querySelector?.('[data-fs-map]');
   // à l'écran seulement : un pli fermé ne monte rien (aucune tuile demandée), même quand son contenu garde une boîte
@@ -551,4 +559,5 @@ export const FS_STYLE = `[data-fleet-state] .fs-list{list-style:none;margin:0;pa
 [data-fleet-state] .fs-map:not(.fs-tiles) .fs-gl{visibility:hidden}
 [data-fleet-state] .fs-mark{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;display:flex;align-items:center;gap:4px;min-height:32px;min-width:32px;padding:2px 6px;margin:0;background:var(--sog-surface);color:var(--sog-text);border:1px solid var(--sog-border);font:inherit;font-size:var(--sog-size-s);cursor:pointer}
 [data-fleet-state] .fs-mark .fs-n{font-weight:700}
+[data-fleet-state] .fs-mark[data-fs-hit]{background:color-mix(in srgb, var(--sog-accent) 12%, var(--sog-surface));border-color:var(--sog-accent);box-shadow:0 0 0 2px var(--sog-accent)}
 [data-fleet-state] .fs-mark .fs-ad{position:absolute;top:100%;left:50%;transform:translateX(-50%);font-size:11px;font-weight:400;color:var(--sog-muted);white-space:nowrap}`;
