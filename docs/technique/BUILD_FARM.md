@@ -422,7 +422,8 @@ will be given more). The sites apt named, by root, before any start of the suite
 and `packages.microsoft.com`, the sources the image of GitHub is set up with; told, not a closed list.
 
 **The weight of that choice is measured, not supposed** (asked by the ergonomist, 30 Dec 2026: `python3-pip`
-itself recommends compilers on Ubuntu, and the owner decides between smoothness and weight). Nothing is
+itself recommends compilers on Ubuntu, and the owner decides between smoothness and weight; decided since, see
+below). Nothing is
 installed for it. Ubuntu: a job of its own, `weight`, makes the smallest Ubuntu 24.04 in a folder with
 `debootstrap`, from the archive the image of the machine already asks (no image of a container, no other
 registry), and asks `apt install ./<file>.deb` there twice, answered no: with the recommended packages and with
@@ -464,6 +465,11 @@ to apt carries `--download-only` beside `--assume-no` (Sécurisation): where apt
 asked, as on the image of GitHub, it asks no question and would install; with the option dpkg is never run.
 The site apt named in the trial of the `.deb` was another mirror of Ubuntu in that run
 (`us-west-2.ec2.archive.ubuntu.com`): the image picks it, the workflow does not.
+
+**Decided** (the user's word, 30 Dec 2026, carried by the ergonomist: « oui, recommandé »):
+`python3-pip` stays in `Recommends` of the `.deb`, as in the `.rpm`, at the measured price of at most 91
+packages, 87 MB to download and 291 MB once installed on a bare Ubuntu; nothing changes in the package, and
+that word delivers none.
 
 **Without the recommended packages** (`apt install --no-install-recommends`, or a `dnf` set not to install
 weak dependencies) a pilot has no pip. Read in `tools/install_libs.py`, not played: the script of the optional
