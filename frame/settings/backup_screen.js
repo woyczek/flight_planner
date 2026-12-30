@@ -113,7 +113,10 @@
     bkSumAddedAlone: ['{n} élément(s) ajouté(s)', '{n} item(s) added', '{n} Element(e) hinzugefügt', '{n} elemento(s) añadido(s)'],
     bkSumUpdated: ['{n} mis à jour', '{n} updated', '{n} aktualisiert', '{n} actualizado(s)'],
     bkSumKept: ['{n} gardé(s) tel(s) quel(s)', '{n} kept as they were', '{n} unverändert behalten', '{n} conservado(s) tal cual'],
-    bkSumConflicts: ['{n} conflit(s)', '{n} conflict(s)', '{n} Konflikt(e)', '{n} conflicto(s)'],
+    // un conflit du fichier est l'enregistrement d'un conflit PASSÉ, ajouté à la liste : « 3 conflits » dans la question se lirait « la reprise va en créer trois » (l'ergonome, 30 déc.) ; le même mot dans la question et dans la note de fin ; l'allemand sans « frühere(r) » (la marque (r) n'existe pas dans frame/lib/plural.js : « 1 früherer », « 3 frühere »)
+    bkSumConflicts: ['{n} conflit(s) passé(s)', '{n} past conflict(s)', '{n} Konflikt(e) von früher',
+      '{n} conflicto(s) anterior(es)'
+    ],
     bkTakenFailed: ['{n} élément(s) n’ont pas pu être écrits : le navigateur manque de place.',
       '{n} item(s) could not be written: the browser is out of room.',
       '{n} Element(e) konnten nicht geschrieben werden: Dem Browser fehlt der Platz.',
