@@ -5,7 +5,7 @@
   // dans `device/settings.json` (de CET appareil, jamais synchronisé : les nombres de la ligne d'état sont ceux de CE navigateur et ne vont dans aucun fichier du dépôt).
   //   · « Sauvegarder » : le fichier `sog-appareil-<trigramme>-<date>.json` (le cadre par FrameData.dump(), le travail et les préférences du navigateur par le registre) est téléchargé ; une borne
   //     dépassée n'écrit AUCUN fichier et le dit ; un refus n'écrit rien, pas même `lastBackup`.
-  //   · « Reprendre une sauvegarde… » : le fichier est lu en entier et vérifié AVANT toute écriture ; une question dit ce que la reprise fait (elle AJOUTE ce qui manque, n'écrase rien) ; le compte
+  //   · « Reprendre une sauvegarde… » : le fichier est lu en entier et vérifié AVANT toute écriture ; une question dit ce que la reprise fait (elle AJOUTE ce qui manque, ne remplace que ce qui est plus ancien ici ; ses comptes sont ceux de l'essai à blanc du cadre, `load(…, { dry: true })`) ; le compte
   //     qui suit dit ce qui a été ajouté ; la page propose de recharger. L'ancien fichier du cadre seul est repris, pour ses seuls documents.
   const {
     esc,
@@ -353,23 +353,35 @@
     newer: 'bkNewer'
   };
 
-  /** Ce que la reprise ferait des documents du cadre du fichier (`entries` : Map chemin → texte, l'écriture en attente l'emportant sur la copie) sur cet appareil (`mine` : le `dump()` d'ici, pris de la même façon) : { fresh, diff, same } — absent ici : à ajouter ; le MÊME texte : déjà ici ; un texte AUTRE : différent d'ici (il peut être remplacé ET renvoyé au dépôt ; lequel est le plus récent, seul `load` du cadre le sait : on ne le dit pas). */
-  function frameDelta(entries, mine) {
-    const here = new Map([...(mine.docs || []).map(d => [d.path, d.text]), ...(mine.pending || []).filter(p => typeof p.text === 'string')
-        .map(p => [p.path, p.text])
-      ]),
-      out = {
-        fresh: 0,
-        diff: 0,
-        same: 0
-      };
+  /** L'essai à blanc de la reprise du cadre : `FrameData.load(frame, { mode: 'merge', dry: true })` rend les MÊMES comptes que la vraie reprise (ajoutés, mis à jour, gardés, à renvoyer) sans rien écrire ni mettre en file. Une SONDE d'abord, avec un fichier VIDE (sans effet même si le cadre ignorait `dry`) : sans `dry: true` en retour,
+   *  le cadre ne connaît pas l'essai et le vrai fichier ne lui est jamais donné (il serait repris pour de bon, avant la question). null : pas de compte (cadre pas prêt, fichier refusé, essai inconnu) ; sinon les quatre comptes, des entiers. */
+  async function rehearse(c, frame) {
+    const num = v => Number.isInteger(v) && v > 0 ? v : 0;
 
-    for (const [p, text] of entries) {
-      if (!here.has(p)) out.fresh++;
-      else if (here.get(p) === text) out.same++;
-      else out.diff++;
+    try {
+      if ((await c.FD.load({
+          format: 'sog-frame-export/1',
+          docs: [],
+          pending: [],
+          conflicts: []
+        }, {
+          mode: 'merge',
+          dry: true
+        }))?.dry !== true) return null;
+      const f = await c.FD.load(frame, {
+        mode: 'merge',
+        dry: true
+      });
+
+      return f?.dry === true ? {
+        added: num(f.added),
+        updated: num(f.updated),
+        kept: num(f.kept),
+        pending: num(f.pending)
+      } : null;
+    } catch {
+      return null;
     }
-    return out;
   }
   /** La ligne des comptes de la question : « 1 élément à ajouter, 1 différent d’ici, 2 déjà ici. », les zéros tus, le premier compte non nul prend le mot « élément » ; ni à ajouter ni différent : « Rien à ajouter : 2 éléments déjà ici. » ; rien du tout : pas de ligne. */
   function askLine(say, a, d, k) {
@@ -460,24 +472,20 @@
     if (r.legacy) lines.push(say(T.bkAskOld));
     const repo = repoPaths(r.frame);
     let diff = 0,
-      toSend = repo.size,
-      mineTri = '';
+      toSend = repo.size;
+    const mineTri = typeof env.id?.trigram === 'string' ? env.id.trigram : '';
 
-    if (repo.size || r.origin) {
-      // les documents du cadre comptent aussi : ceux que cet appareil n'a pas sont à AJOUTER, ceux d'un autre texte sont DIFFÉRENTS d'ici (les deux partent au dépôt), les autres sont déjà ici ; sans eux « Rien à ajouter » serait faux. Lu une fois, en local, rien d'écrit.
-      try {
-        const mine = JSON.parse((await c.FD.dump()).text),
-          d = frameDelta(repo, mine);
+    if (r.frame) {
+      // les documents du cadre comptent aussi, et par l'ESSAI À BLANC du cadre (`load(…, { dry: true })` : les mêmes décisions que la vraie reprise, donc les mêmes comptes que la note de fin, rien d'écrit) ; sans essai (cadre qui ne le connaît pas, pas prêt, fichier refusé) : on ne dit rien de faux, le plafond du dépôt est dit avec le total
+      const f = await rehearse(c, r.frame);
 
-        mineTri = typeof mine.trigram === 'string' ? mine.trigram : '';
+      if (f) {
         if (!r.legacy) {
-          added += d.fresh;
-          diff = d.diff;
-          kept += d.same;
+          added += f.added;
+          diff = f.updated;
+          kept += f.kept;
         }
-        toSend = d.fresh + d.diff;
-      } catch {
-        // illisible : on ne dit rien de faux, le plafond du dépôt est dit avec le total et le compte du cadre n'est pas ajouté
+        toSend = f.pending;
       }
     }
     // l'envoi au dépôt, dit AVANT : « Jusqu’à N éléments » (un plafond : ceux qui ont le même texte ici ne repartent pas)
@@ -526,7 +534,7 @@
     save,
     restore,
     endNote,
-    frameDelta,
+    rehearse,
     askLine,
     pending
   };
