@@ -495,12 +495,12 @@ def k3525(c):
     for reg, name in (('F-XQ78', 'tour'), ('F-XQ56', 'allerretour')):
         c.page.select_option(f'{_TR_FL} .trk-bar select:first-of-type', '=' + reg.replace('-', ''))
         _tr_said(c, f"{T('here')} {T('framed1')}", reg)
-        if not c.js(_TR_TILT)['tilted']:
-            _tr_tilt(c, name)
+        _tr_tilt(c, name)
         _tr_factor(c, c.js(_TR_TILT)['say'], T)
         _tr_show(c)
         c.wait(500)
         c.shot(f'K3525_{name}_{c.width}_{c.lang}.png')
+        c.page.click(f'{_TR_FL} .trk-3d')  # back in plan: the count sentence is the first under the map again
     c.check_errors()
     # without the tiles: the same view, never a silent absence
     c.page.route(re.compile(r'^https://tiles\.openfreemap\.org/'), lambda route: route.abort())
