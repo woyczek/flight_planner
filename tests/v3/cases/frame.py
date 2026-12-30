@@ -29251,7 +29251,7 @@ def k3397(c):
     c.ok(re.search(words['todo'][c.lang], line('since')), line('since'), 'a report of the V3 written after the backup: the line says what is to be backed up')
     c.eq(c.js("() => localStorage.getItem('defaLocalStore:pending')"), '0', 'the counter is at « 0 »', what='counter')
     last = c.doc('device/settings.json')['lastBackup']
-    c.eq([sorted(last), last['docs'], last['old']], [['at', 'docs', 'old'], {'missions': 0, 'reports': 0, 'drafts': 0}, {'missions': 2, 'drafts': 1}], '`lastBackup` holds the date, what the V3 wrote (documents: none here) and what the OLD pages held (the mirror and its draft), nothing else', what='lastBackup')
+    c.eq([sorted(last), last['docs'], last['old']], [['at', 'docs', 'old', 'seen'], {'missions': 0, 'reports': 0, 'drafts': 0}, {'missions': 2, 'drafts': 1}], '`lastBackup` holds the date, what the V3 wrote (documents: none here), what the OLD pages held (the mirror and its draft) and the fingerprint of the documents (`seen`, for the line « since »), nothing else', what='lastBackup')
     c.shot(f'K3397_{c.width}_{c.lang}_apres_sauvegarde.png')
     # a device that has lost its work: the file is taken back; the device keeps its own value of a key it has
     c.js("() => { localStorage.removeItem('missionRegistry:v1'); localStorage.removeItem('missionEditDraft:v1'); localStorage.setItem('fpClimbX', '9'); localStorage.removeItem('missionSendKey:v1') }")
@@ -29575,10 +29575,11 @@ def k3424(c):
       'K', designs=('standard',), screens=False, phone=True, night=False, langs4=True, tags=('backup',),
       rule='the ergonomist, 30 Dec 2026: a refusal says what is left to DO; « Les missions du fichier n\'ont pas été reprises : cet appareil n\'a pas pu les enregistrer. Le reste est repris ; vous pouvez reprendre ce fichier une seconde fois. »')
 def k3425(c):
-    refused = {'fr': 'Les missions du fichier n’ont pas été reprises : cet appareil n’a pas pu les enregistrer. Le reste est repris ; vous pouvez reprendre ce fichier une seconde fois.',
-               'en': 'The missions in the file were not restored: this device could not save them. The rest was restored; you can restore this file again.',
-               'de': 'Die Missionen der Datei wurden nicht übernommen: Dieses Gerät konnte sie nicht speichern. Der Rest wurde übernommen; Sie können diese Datei erneut übernehmen.',
-               'es': 'Las misiones del archivo no se recuperaron: este dispositivo no pudo guardarlas. El resto se recuperó; puede recuperar este archivo otra vez.'}[c.lang]
+    # « Sauvegarde reprise{w}, sauf les missions des anciennes pages : … » : le reste repris vient devant (ses comptes non nuls), ou rien
+    refused = {'fr': 'Sauvegarde reprise(?: : [^|]+?)?, sauf les missions des anciennes pages : cet appareil n’a pas pu les enregistrer\\. Reprenez ce fichier une seconde fois\\.',
+               'en': 'Backup restored(?: : [^|]+?)?, except the missions of the old pages: this device could not save them\\. Restore this file a second time\\.',
+               'de': 'Sicherung übernommen(?: : [^|]+?)?, außer den Missionen der alten Seiten: Dieses Gerät konnte sie nicht speichern\\. Übernehmen Sie diese Datei ein zweites Mal\\.',
+               'es': 'Copia recuperada(?: : [^|]+?)?, salvo las misiones de las páginas antiguas: este dispositivo no pudo guardarlas\\. Recupere este archivo una segunda vez\\.'}[c.lang]
     c.page.clock.set_fixed_time('2026-12-24T10:00:00Z')
     c.open('settings?card=backup', docs=LEVEL3)
     c.until("!!document.querySelector('[data-card=backup] [data-backup-last]') && !!window.FrameData", timeout=20000, what='the Backup card')
@@ -29601,7 +29602,8 @@ def k3425(c):
     c.tap('.f-modal [data-ok]')
     c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end')
     notes = norm(c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"))
-    c.ok(refused in notes, notes, 'the note says the missions were not restored, that the rest was, and that the file can be restored again')
+    c.ok(re.search(refused, notes), notes, 'the note says the rest was restored, then the missions of the old pages were not, and that the file can be restored a second time (no « 0 » anywhere)')
+    c.ok(not re.search(r'\b0 ', notes), notes, 'the zeros are not said')
     c.ok(c.js("() => !!document.querySelector('#fNotes .f-note[data-kind=warn]')"), '', 'it is a WARNING note')
     c.shot(f'K3425_{c.width}_{c.lang}_missions_refusees.png')
     c.check_errors()
@@ -29734,6 +29736,35 @@ def k3432(c):
         c.ok(got[k][0].startswith('Depuis : 1 compte') and got[k][1] == '1', str(got[k]), f'the line is filled and marked finished ({k}: the card is there at once or a few polls later)')
     c.ok(got['late'][2] >= 5, str(got['late']), 'the element was WAITED for (it was not there for the four first looks)')
     c.eq(got['never'], True, 'a card that never comes: the waiting is bounded (40 looks at most), nothing thrown', what='never')
+
+
+@case('K3434', 'Settings › Backup, the zeros are not said: a file taken back on the device that already has everything asks « Rien à ajouter : N éléments déjà ici. » (never « 0 élément à ajouter ») and ends with ONE list without a zero — what is kept, nothing else',
+      'K', designs=('standard',), screens=False, phone=True, night=False, langs4=True, tags=('backup',),
+      rule='the ergonomist, 30 Dec 2026: « un zéro se tait, ici aussi » : « Rien à ajouter : 2 éléments déjà ici. » ; « Sauvegarde reprise : 1 élément ajouté. » ; tout à zéro : « rien de nouveau dans ce fichier »')
+def k3434(c):
+    none = {'fr': r'^Rien à ajouter : \d+ éléments? déjà ici\.$', 'en': r'^Nothing to add: \d+ items? already here\.$', 'de': r'^Nichts hinzuzufügen: \d+ Elemente? schon hier\.$', 'es': r'^Nada que añadir: \d+ elementos? ya aquí\.$'}[c.lang]
+    c.page.clock.set_fixed_time('2026-12-24T10:00:00Z')
+    c.open('settings?card=backup', docs=LEVEL3 + [['cr/reports/2026/C-1.json', {'id': 'C-1', 'text': 'REPORT'}, 'record']])
+    c.until("!!document.querySelector('[data-card=backup] [data-backup-last]') && !!window.FrameData", timeout=20000, what='the Backup card')
+    c.js("""() => { window.__dl = []; window.__dlText = null; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () {
+      if (this.download) { window.__dl.push(this.download); fetch(this.href).then(r => r.text()).then(t => window.__dlText = t) } else click.call(this) } }""")
+    c.tap('[data-card=backup] [data-act=export]')
+    c.until("window.__dl.length === 1 && !!window.__dlText", timeout=20000, what='the file is given')
+    text = c.js("() => window.__dlText")
+    c.js("() => { document.querySelector('[data-file]').dataset.mode = 'merge' }")
+    c.page.set_input_files('[data-file]', {'name': 'backup.json', 'mimeType': 'application/json', 'buffer': text.encode()})
+    c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=15000, what='the question')
+    paras = c.js("() => [...document.querySelectorAll('.f-modal p')].map(p => p.textContent.trim().replace(/[\\s\\u00a0\\u202f]+/g, ' '))")
+    c.ok(any(re.search(none, x) for x in paras), paras, 'the question says there is nothing to add and how many are already here: no zero')
+    c.ok(not any(re.search(r'\b0 ', x) for x in paras), paras, 'no « 0 » anywhere in the question')
+    c.shot(f'K3434_{c.width}_{c.lang}_question_rien_a_ajouter.png')
+    c.tap('.f-modal [data-ok]')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end')
+    notes = norm(c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"))
+    c.ok(not re.search(r'\b0 ', notes), notes, 'the note of the end says no zero')
+    c.ok(re.search({'fr': r'Sauvegarde reprise : (rien de nouveau|\d+ gardés?)', 'en': r'Backup restored: (nothing new|\d+ kept)', 'de': r'Sicherung übernommen: (Nichts Neues|\d+ unverändert)', 'es': r'Copia recuperada: (nada nuevo|\d+ conservados?)'}[c.lang], notes), notes, 'ONE list: what is kept, or « nothing new in this file »')
+    c.shot(f'K3434_{c.width}_{c.lang}_note_reprise.png')
+    c.check_errors()
 
 
 @case('K3429', 'Settings › Backup, a base of the old pages that makes the file go over its bound, in node: the store that does it is left out ALONE (the reports first, then the missions) and flagged `big`, the rest of the work is kept and the backup is NOT refused; when the cause is elsewhere (a value of the browser too big) nothing is left out for nothing and no file is written',

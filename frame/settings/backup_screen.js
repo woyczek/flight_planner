@@ -87,10 +87,20 @@
       'Diese Datei ist eine alte Sicherung: Nur die Dokumente des Rahmens werden übernommen.',
       'Este fichero es una copia antigua: solo se recuperan los documentos del marco.'
     ],
-    bkTaken: ['{n} élément(s) ajouté(s).', '{n} item(s) added.', '{n} Element(e) hinzugefügt.', '{n} elemento(s) añadido(s).'],
-    bkTakenNone: ['Rien à ajouter : tout est déjà ici.', 'Nothing to add: everything is already here.',
-      'Nichts hinzuzufügen: Alles ist schon hier.', 'Nada que añadir: todo está ya aquí.'
+    // la question : un zéro se tait (« Rien à ajouter : 2 éléments déjà ici. »)
+    bkAskNone: ['Rien à ajouter : {k} élément(s) déjà ici.', 'Nothing to add: {k} item(s) already here.',
+      'Nichts hinzuzufügen: {k} Element(e) schon hier.', 'Nada que añadir: {k} elemento(s) ya aquí.'
     ],
+    // la note de fin : UNE liste, les zéros tus ; un seul compte non nul, l'ajout : « 1 élément ajouté » ; tout à zéro : « rien de nouveau »
+    bkDone: ['Sauvegarde reprise : {w}.', 'Backup restored: {w}.', 'Sicherung übernommen: {w}.', 'Copia recuperada: {w}.'],
+    bkDoneNone: ['Sauvegarde reprise : rien de nouveau dans ce fichier.', 'Backup restored: nothing new in this file.',
+      'Sicherung übernommen: Nichts Neues in dieser Datei.', 'Copia recuperada: nada nuevo en este archivo.'
+    ],
+    bkSumAddedAlone: ['{n} élément(s) ajouté(s)', '{n} item(s) added', '{n} Element(e) hinzugefügt', '{n} elemento(s) añadido(s)'],
+    bkSumAdded: ['{n} ajouté(s)', '{n} added', '{n} hinzugefügt', '{n} añadido(s)'],
+    bkSumUpdated: ['{n} mis à jour', '{n} updated', '{n} aktualisiert', '{n} actualizado(s)'],
+    bkSumKept: ['{n} gardé(s) tel(s) quel(s)', '{n} kept as they were', '{n} unverändert behalten', '{n} conservado(s) tal cual'],
+    bkSumConflicts: ['{n} conflit(s)', '{n} conflict(s)', '{n} Konflikt(e)', '{n} conflicto(s)'],
     bkTakenFailed: ['{n} élément(s) n’ont pas pu être écrits : le navigateur manque de place.',
       '{n} item(s) could not be written: the browser is out of room.',
       '{n} Element(e) konnten nicht geschrieben werden: Dem Browser fehlt der Platz.',
@@ -109,11 +119,12 @@
       'Die Missionen der alten Seiten wurden auf diesem Gerät nicht übernommen: Sie bleiben in dieser Datei.',
       'Las misiones de las páginas antiguas no se recuperaron en este dispositivo: siguen en este archivo.'
     ],
+    // l'écriture refusée : le reste est repris (ses comptes non nuls devant), les missions des anciennes pages non ; une seconde reprise peut réussir
     bkIdxRefused: [
-      'Les missions du fichier n’ont pas été reprises : cet appareil n’a pas pu les enregistrer. Le reste est repris ; vous pouvez reprendre ce fichier une seconde fois.',
-      'The missions in the file were not restored: this device could not save them. The rest was restored; you can restore this file again.',
-      'Die Missionen der Datei wurden nicht übernommen: Dieses Gerät konnte sie nicht speichern. Der Rest wurde übernommen; Sie können diese Datei erneut übernehmen.',
-      'Las misiones del archivo no se recuperaron: este dispositivo no pudo guardarlas. El resto se recuperó; puede recuperar este archivo otra vez.'
+      'Sauvegarde reprise{w}, sauf les missions des anciennes pages : cet appareil n’a pas pu les enregistrer. Reprenez ce fichier une seconde fois.',
+      'Backup restored{w}, except the missions of the old pages: this device could not save them. Restore this file a second time.',
+      'Sicherung übernommen{w}, außer den Missionen der alten Seiten: Dieses Gerät konnte sie nicht speichern. Übernehmen Sie diese Datei ein zweites Mal.',
+      'Copia recuperada{w}, salvo las misiones de las páginas antiguas: este dispositivo no pudo guardarlas. Recupere este archivo una segunda vez.'
     ],
     bkReload: ['Recharger', 'Reload', 'Neu laden', 'Recargar'],
     bkHash: ['Ce fichier est abîmé : rien n’a été repris.', 'This file is damaged: nothing was taken.',
@@ -344,8 +355,11 @@
       }), say(T.bkAskWhat)];
 
     if (r.legacy) lines.push(say(T.bkAskOld));
-    else lines.push(say(T.bkAskCount, {
+    else if (added) lines.push(say(T.bkAskCount, {
       a: added,
+      k: kept
+    }));
+    else if (kept) lines.push(say(T.bkAskNone, {
       k: kept
     }));
     const repo = toRepository(r.frame);
@@ -373,22 +387,38 @@
     const f = got.frame,
       parts = [];
 
-    if (f) parts.push(say(T.imported, {
-      a: f.added,
-      u: f.updated,
-      k: f.kept,
-      c: f.conflicts
-    }));
-    const total = got.keys.added + (got.index?.added || 0);
+    // UNE liste, les zéros tus : « Sauvegarde reprise : 1 élément ajouté. » ; d'autres comptes non nuls la suivent ; tout à zéro : « rien de nouveau »
+    const n = {
+        a: (f?.added || 0) + got.keys.added + (got.index?.added || 0),
+        u: f?.updated || 0,
+        k: f?.kept || 0,
+        c: f?.conflicts || 0
+      },
+      list = n.u || n.k || n.c ? [n.a ? say(T.bkSumAdded, {
+        n: n.a
+      }) : '', n.u ? say(T.bkSumUpdated, {
+        n: n.u
+      }) : '', n.k ? say(T.bkSumKept, {
+        n: n.k
+      }) : '', n.c ? say(T.bkSumConflicts, {
+        n: n.c
+      }) : ''].filter(Boolean).join(', ') : n.a ? say(T.bkSumAddedAlone, {
+        n: n.a
+      }) : '';
+    const idxRefused = got.index && got.index.state !== 'ok' && got.index.state !== 'absent';
 
-    if (total) parts.push(say(T.bkTaken, {
-      n: total
+    // l'écriture refusée porte sa propre phrase de reprise (« Sauvegarde reprise : …, sauf les missions des anciennes pages… »)
+    if (idxRefused) parts.push(say(T.bkIdxRefused, {
+      w: list ? ` : ${list}` : ''
     }));
-    else if (!f && !got.index) parts.push(c.t(T.bkTakenNone));
+    else parts.push(list ? say(T.bkDone, {
+      w: list
+    }) : got.keys.failed ? '' : c.t(T
+      .bkDoneNone)); // des éléments qui n'ont pas pu être écrits : la note dit l'échec, jamais « rien de nouveau »
     // les missions de la base : une cause dite, jamais le texte du navigateur
-    const idxFail = got.index && got.index.state !== 'ok' ? got.index.state === 'absent' ? T.bkIdxAbsent : T.bkIdxRefused : null;
+    const idxFail = idxRefused ? T.bkIdxRefused : got.index?.state === 'absent' ? T.bkIdxAbsent : null;
 
-    if (idxFail) parts.push(c.t(idxFail));
+    if (got.index?.state === 'absent') parts.push(c.t(T.bkIdxAbsent));
     if (r.reports) parts.push(c.t(T.bkAskReports)); // redit à la fin
     if (got.keys.failed) parts.push(say(T.bkTakenFailed, {
       n: got.keys.failed
