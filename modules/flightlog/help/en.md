@@ -10,6 +10,10 @@ report yet, for the chosen period. Just below, the three aircraft types you have
 
 <a id="flightlog-fleet"></a>**The aircraft status.** Folded under « Activity »: for each aircraft of your airline’s fleet, the aerodrome where it is (that of its last report, or that of the website when the website shows it elsewhere at a later date, marked « (website) »), the fuel on board noted in that report, its hours flown and the time before its next check when the sheet of the type gives the threshold. « No check recorded »: the threshold is passed, but no check is noted to count from. Opened, it shows the map of the aerodromes; what is not known is said (« fuel unknown », « no flight recorded »); tap a mark to highlight its aircraft; the rows are ordered by aerodrome. The map background comes from the Internet (OpenFreeMap), asked only when the map is on screen; offline, a plain background with the outlines of the countries.
 
+<a id="flightlog-tracks"></a>**The tracks of your measured flights.** The map of the aircraft status (on a phone, unfold its “Map” line) shows the tracks the Fuel Phase Monitor recorded in X-Plane, darker or brighter the higher the altitude. Choose an aircraft and a period above it (30 days, 7 days, this year, all). For an area, move or zoom the map background that comes from the Internet: the list keeps only the flights on screen. Unfold the list and tap a flight, or its track on the map: it stands out and its profile opens, the altitude along the route; tap it again to close it. An aircraft outside the fleet is marked “(not in the fleet)”.
+
+<a id="flightlog-tracks-journals"></a>**The journals.** The Fuel Phase Monitor is the suite’s script for X-Plane (FlyWithLua) that writes a journal of each flight: phases, fuel, position, altitude. These journals are on the simulator computer: with the launcher on that computer, the page reads them in the X-Plane Output folder. Elsewhere it says so, and “Choose journals” opens FuelPhaseMonitor files you have copied; the folder button next to the choices opens others. The tracks are neither saved nor sent.
+
 <a id="flightlog-filters"></a>**The filters.** Choose the period (7 days, 31 days, 1 year, all), search for a callsign, a type, a registration, an
 airfield, a mission or a report number, or tick “Without report” to see only the flights waiting for one. Your choices
 stay on the device: at the next visit a chip recalls them ("1 year · LFRS ✕") and removes them in one tap. A "—"
@@ -49,4 +53,4 @@ the report, which offers this flight first; once the report is saved, the line d
 - **No launcher**: IVAO and VATSIM can only be read again through the launcher of a computer.
 - **No trigram**: set it (⚙); it is what picks your reports and your rows of the log.
 
-<!-- fr: 54ba23611709 -->
+<!-- fr: 4599f8d8dbbc -->

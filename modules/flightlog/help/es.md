@@ -10,6 +10,10 @@ para el período elegido. Justo debajo, los tres tipos de aeronave que más ha v
 
 <a id="flightlog-fleet"></a>**El estado de las aeronaves.** Plegado bajo « Actividad »: para cada aeronave de la flota de su compañía, el aeródromo donde está (el de su último informe, o el del sitio cuando el sitio la muestra en otro lugar en una fecha posterior, marcado « (sitio) »), el combustible a bordo anotado en ese informe, sus horas de vuelo y el tiempo hasta su próxima revisión cuando la ficha del tipo da el umbral. « Ninguna revisión registrada »: el umbral se ha pasado, pero no hay ninguna revisión anotada desde la que contar. Desplegado, muestra el mapa de los aeródromos; lo que no se conoce se dice (« combustible desconocido », « ningún vuelo registrado »); toque una marca para resaltar sus aeronaves; las filas se ordenan por aeródromo. El fondo del mapa viene de Internet (OpenFreeMap), pedido solo cuando el mapa está en pantalla; sin conexión, un fondo liso con los contornos de los países.
 
+<a id="flightlog-tracks"></a>**Los trayectos de sus vuelos medidos.** El mapa del estado de las aeronaves (en el teléfono, despliegue su línea «Mapa») muestra los trayectos que el Fuel Phase Monitor ha registrado en X-Plane, más oscuros o vivos cuanto mayor es la altitud. Elija encima una aeronave y un periodo (30 días, 7 días, este año, todo). Para una zona, desplace o amplíe el fondo de mapa que viene de Internet: la lista conserva solo los vuelos en pantalla. Despliegue la lista y toque un vuelo, o su trayecto en el mapa: resalta y se abre su perfil, la altitud a lo largo de la ruta; tóquelo de nuevo para cerrarlo. Una aeronave ajena a la flota lleva «(fuera de la flota)».
+
+<a id="flightlog-tracks-journals"></a>**Los registros.** El Fuel Phase Monitor es el script de la suite para X-Plane (FlyWithLua) que escribe un registro de cada vuelo: fases, combustible, posición, altitud. Esos registros están en el equipo del simulador: con el lanzador en ese equipo, la página los lee en la carpeta Output de X-Plane. En otro equipo lo dice, y «Elegir registros» abre archivos FuelPhaseMonitor que usted haya copiado; el botón de carpeta, junto a las opciones, abre otros. Los trayectos no se guardan ni se envían.
+
 <a id="flightlog-filters"></a>**Los filtros.** Elija el período (7 días, 31 días, 1 año, todo), busque un indicativo, un tipo, una matrícula, un
 aeródromo, una misión o un número de informe, o marque «Sin informe» para ver solo los vuelos que esperan uno. Sus
 elecciones se quedan en el dispositivo: en la visita siguiente, una pastilla las recuerda («1 año · LFRS ✕») y las
@@ -50,4 +54,4 @@ VATSIM.
 - **Sin lanzador**: IVAO y VATSIM solo se releen a través del lanzador de un equipo.
 - **Sin trigrama**: configúrelo (⚙); es él quien elige sus informes y sus líneas del diario.
 
-<!-- fr: 54ba23611709 -->
+<!-- fr: 4599f8d8dbbc -->
