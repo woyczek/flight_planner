@@ -3863,6 +3863,21 @@ def k3498(c):
         c.shot('K3498_couts_manques_390.png')
     c.check_errors()
 
+    # an unreadable report of F-XQ12 (Sécurisation, 30 Dec 2026): its flights are missing, the total says « au moins » and the cause how many
+    bad = _fs_report('X-999A', '2031-06-13', '10:00', 'F-XQ12', 'BE20', 60, 'LFXC', None, '')
+    bad[1]['aircraft'][0]['callsign'] = {'toString': 1, 'valueOf': 1}
+    docs = [d for d in _hist_docs() if d[0] != 'airline/settings.json'] + [bad, ['airline/settings.json', {'currency': 'EUR', 'hourlyCost': 600,
+                                                                                                          'fuel': {'price': {'value': 1.8, 'per': 'kg'}}}, 'document']]
+    c.open('aircraft?view=fleet', docs=docs, wait=False, app='company', aero_extra=_FS_AERO)
+    c.until("!!document.querySelector('[data-pane=fleet] .ac-row [data-due]')", timeout=20000, what='Flotte with an unreadable report')
+    c.tap('[data-module=aircraft] [data-pane=fleet] .ac-row[data-reg="F-XQ12"]')
+    c.until("!!document.querySelector('[data-module=aircraft] [data-pane=sheet] [data-costs]')", what='the group « Coûts » of F-XQ12')
+    r = c.js(_K3498_READ)
+    c.eq([r['flights'], r['missing']], [['3 vols', '4 h 10 de vol', 'au moins 3 220 EUR'], ['2 vols sans carburant noté dans leur compte rendu',
+                                                                                          '1 compte rendu illisible : ses vols ne sont pas comptés']],
+         'its flights not counted, said under the others', what='unreadable report')
+    c.check_errors()
+
 
 
 _K3499_OPEN = r"""(day) => { const b = [...document.querySelectorAll('[data-module=flightlog] .f-list > [data-key] > button.f-item')]

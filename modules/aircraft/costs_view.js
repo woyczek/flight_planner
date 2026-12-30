@@ -88,6 +88,14 @@ export const TX = {
   one_block: ['Aucune heure de bloc dans le compte rendu.', 'No block times in the report.', 'Keine Blockzeiten im Bericht.',
     'Ninguna hora de calzos en el informe.'
   ],
+  // un compte rendu illisible : ses vols manquent au total (fleet_state_read.js)
+  unread1: ['1 compte rendu illisible\u202f: ses vols ne sont pas comptés', '1 unreadable report: its flights are not counted',
+    '1 unlesbarer Bericht: seine Flüge werden nicht gezählt', '1 informe ilegible: sus vuelos no se cuentan'
+  ],
+  unreadN: ['{n} comptes rendus illisibles\u202f: leurs vols ne sont pas comptés',
+    '{n} unreadable reports: their flights are not counted',
+    '{n} unlesbare Berichte: ihre Flüge werden nicht gezählt', '{n} informes ilegibles: sus vuelos no se cuentan'
+  ],
   // le titre de la carte de Réglages (frame/settings/admin_links.js), tel quel
   settings: ['Coûts et maintenance', 'Costs and maintenance', 'Kosten und Wartung', 'Costes y mantenimiento']
 };

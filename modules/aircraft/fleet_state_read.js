@@ -214,6 +214,22 @@ export async function loadFleetState(ctx, {
     st = base && await compute(ctx, base, base.fleet.aircraft, flights, alive);
   if (!st || !alive()) return null;
   markStale(st, bad);
+  // un compte rendu illisible de l'aéronef (ou dont l'immatriculation ne se lit pas) manque à ses coûts : le total dit « au moins »,
+  // la cause dit combien (Sécurisation, 30 déc. 2026), comme sa ligne d'état est marquée
+  const costOf = st.costOf,
+    badRegs = (Array.isArray(bad) ? bad : []).map(r => r ? normReg(r) : '');
+  st.costOf = (key, since) => {
+    const c = costOf(key, since),
+      n = badRegs.filter(r => !r || r === key).length;
+    if (c && n) {
+      c.partial = true;
+      c.missing = {
+        ...c.missing,
+        unread: n
+      };
+    }
+    return c;
+  };
   // la position de chaque terrain (index léger d'AeroDB) : un terrain inconnu de la base n'a pas de marque
   st.coords = new Map();
   await Promise.all(st.ads.map(async x => {

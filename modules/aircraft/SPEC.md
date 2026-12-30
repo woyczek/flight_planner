@@ -104,7 +104,9 @@ opens its editor (a type without a sheet: its creation), the whole line does too
   « 4 vols · 54 h 10 de vol · 33 570 EUR » (« au moins » when a flight's part is missing), under it its three parts « heures … ·
   carburant … · maintenance 350 EUR (1 évènement) » (the maintenance typed on the events of the period, absent without one); then
   what is missing, one line per cause, three at most, the most frequent first, and once, when a cause is a setting, « → Coûts et
-  maintenance » (`#settings?card=admin&panel=costs`). Unbreakable pieces, the currency as its code, the number alone without one, a zero silent.
+  maintenance » (`#settings?card=admin&panel=costs`). An unreadable report of the aircraft (or one whose registration does not read) is a cause too,
+  « 1 compte rendu illisible : ses vols ne sont pas comptés », and makes the total « au moins » (Sécurisation, 30 Dec 2026), as its
+  line of state is marked. Unbreakable pieces, the currency as its code, the number alone without one, a zero silent.
 - **History in the editor** (L6, lot 2, `history_view.js`; the ergonomist's mockup, 30 Dec 2026): a group « Historique » after the
   fields, the events newest first (« 12 juin · Révision rapide · 1 204 h · 350 EUR », the note under it; the cost with the airline's
   currency, the number alone without one) with a trash button, no text, named « Supprimer cet évènement » (« Retirer » stays the
