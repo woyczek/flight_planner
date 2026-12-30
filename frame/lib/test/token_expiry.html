@@ -250,6 +250,21 @@
     FrameDayText.long('2027-09-01', only(3), now) === '1 de septiembre de 2027' && FrameDayText.long('pas une date', only(0), now) ===
     'pas une date',
     [FrameDayText.long('2026-12-17', only(0), now), FrameDayText.long('2027-09-01', only(0), now)].join(' | '));
+  // une date qui n'existe pas (mois 13 ou 00, jour 45, 29 février d'une année ordinaire) se rend TELLE QU'ÉCRITE, comme une valeur mal formée — jamais « 5 undefined » ni « 45 juin »
+  const real = ['2031-13-05', '2031-00-05', '2031-06-45', '2031-06-00', '2031-02-29', '2031-04-31'];
+  ck('une date qui n’existe pas est rendue telle qu’écrite : long, et la forme courte (jour AAAA-MM-JJ)', real.every(s => [0, 1, 2, 3]
+    .every(n => FrameDayText.long(s,
+      only(n), now) === s && FrameDayText(s, only(n)) === s)), real.map(s => `${s} → ${FrameDayText.long(s, only(0), now)} | ${FrameDayText(s, only(0))}`).join(' ; '));
+  ck('et les vraies restent dites : le 29 février d’une année bissextile, le 31 décembre, le 1er janvier', FrameDayText.long('2028-02-29',
+      only(0), now) ===
+    '29 février 2028' && FrameDayText.long('2026-12-31', only(1), now) === '31 December' && FrameDayText('2028-02-29', only(0)) ===
+    '29/02/2028' && FrameDayText(
+      '2026-01-01', only(2)) === '01.01.2026', [FrameDayText.long('2028-02-29', only(0), now), FrameDayText('2028-02-29', only(0))].join(
+      ' | '));
+  ck('l’instant (date) : une date écrite qui n’existe pas donne \'\' (pas le jour d’après que Date lui prête)', FrameDayText.date(
+      '2031-02-29', only(0)) ===
+    '' && FrameDayText.date('2031-06-45', only(0)) === '' && FrameDayText.date('2028-02-29', only(0)) !== '', [FrameDayText.date(
+      '2031-02-29', only(0))]);
   const kinds = (kind, github) => texts(TE.lines({
     own: {
       expiresAt: '2026-11-16',
