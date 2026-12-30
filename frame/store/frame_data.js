@@ -19,7 +19,7 @@
   //     viennent d'une source en lecture seule (configure({ references }) : le lanceur qui sert la page, ou le dépôt
   //     GitHub réglé), lus à la demande et revalidés à la synchronisation ; rien n'y est jamais écrit ;
   // API (window.FrameData) : configure({ transport, references, identity, every }), start(), adapter(déclaration) → data (get,
-  //   read, list, heldPaths, cached, evict, abandon, revalidate, put, remove, watch, status, sync, onStatus), sync(), status(), conflicts(),
+  //   read, list, heldPaths, holdsAll, cached, evict, abandon, revalidate, put, remove, watch, status, sync, onStatus), sync(), status(), conflicts(),
   //   conflictSeen(id), restore(id), cached(préfixe), evict(chemin), revalidate(chemins), dump() et load(sauvegarde, { mode })
   //   (sauvegarde de l’appareil),
   //   gitSha(texte), merge, transports.local().
@@ -117,13 +117,21 @@
     docMem = new Map(),
     docMemBC = typeof BroadcastChannel === 'function' ? new BroadcastChannel(`sog-frame-docmem${OWN}`) : null;
   let docMemSize = 0;
+  // les révisions tenues d'un dossier (holdsAll) : préfixe → Map chemin → révision, lues UNE fois dans le magasin pour la vie de la page et oubliées à toute écriture d'un chemin qu'elles couvrent
+  // (le même goulot que la copie gardée : idb(), putFresh, les autres onglets par BroadcastChannel, reset) ; `revGen` compte ces oublis, pour qu'une lecture partie avant une écriture ne range pas son résultat
+  const revMem = new Map();
+  let revGen = 0;
   /** Oublie la copie gardée d'un chemin (sans chemin : toutes). */
   const docForget = path => {
+    revGen++;
     if (path === undefined) {
       docMem.clear();
       docMemSize = 0;
+      revMem.clear();
       return;
     }
+    for (const p of revMem.keys())
+      if (path.startsWith(p)) revMem.delete(p);
     const m = docMem.get(path);
     if (m) {
       docMemSize -= m.size;
@@ -1122,6 +1130,47 @@
     for (const p of pend)
       if (under(p.path, prefix)) p.text === null ? set.delete(p.path) : set.add(p.path);
     return [...set].sort();
+  }
+  /** Les révisions tenues sous un préfixe : Map chemin → révision. Sans index (la base garde son schéma : une page plus ancienne l'ouvre encore) : un curseur borné au dossier lit ses enregistrements
+   *  UNE fois pour la vie de la page — le moteur lit les textes, rien n'est analysé, gardé ni envoyé : seules les révisions restent en mémoire — puis `revMem` répond jusqu'à la prochaine écriture du dossier. */
+  async function revsOf(prefix) {
+    const hit = revMem.get(prefix);
+    if (hit) return hit;
+    const gen = revGen,
+      tx = await begin('docs', 'readonly'),
+      out = await new Promise((res, rej) => {
+        const m = new Map(),
+          q = tx.objectStore('docs').openCursor(rangeOf(prefix));
+        q.onsuccess = () => {
+          const c = q.result;
+          if (!c) return res(m);
+          if (under(c.primaryKey, prefix)) m.set(c.primaryKey, c.value.rev);
+          c.continue();
+        };
+        q.onerror = () => rej(q.error);
+      });
+    if (gen === revGen) revMem.set(prefix, out); // une écriture pendant la lecture : le résultat sert cette réponse, pas la suivante
+    return out;
+  }
+  /** L'appareil tient-il TOUS les documents de ce dossier, à la révision de l'arbre du dépôt ? Oui ou non (30 déc. 2026, ergonome, Carburant : un état ne s'écrit que depuis des copies complètes ET à jour,
+   *  jamais « périmé avec l'air du vrai »). Rien descendu, aucun texte analysé : l'arbre gardé (celui de `list`, sa tête vérifiée en fond une fois par chargement), les révisions des copies (revsOf : une lecture
+   *  du dossier par chargement de page, en mémoire ensuite) et la file. Non : aucun arbre jamais lu (hors ligne dès le premier jour), un document de l'arbre que l'appareil n'a pas (une référence non lue, un
+   *  fichier trop gros, un préfixe que personne n'a déclaré), ou une copie dont la révision n'est pas celle de l'arbre (plus ancienne). Une écriture en attente compte pour tenue (la version de l'appareil) ;
+   *  une suppression en attente n'est plus demandée. Un dossier sans rien dans l'arbre : oui. Transport local (pas d'arbre) : oui quand tout ce que `list` nomme est dans le cache. */
+  async function holdsAll(prefix = '') {
+    if (cfg.transport?.kind === 'local') {
+      const paths = await list(prefix),
+        have = new Set(await heldPaths(prefix));
+      return Array.isArray(paths) && paths.every(p => have.has(p));
+    }
+    const remote = await getMeta('remote');
+    if (!remote?.tree || !cfg.transport) return false;
+    if (!treeChecked && !peek) liveTree(cfg.transport, remote).catch(() => {});
+    const [revs, pend] = await Promise.all([revsOf(prefix), idb('pending', 'getAll')]),
+      queued = new Set(pend.map(p => p.path));
+    for (const [path, rev] of Object.entries(peek?.tree || remote.tree))
+      if (under(path, prefix) && !queued.has(path) && revs.get(path) !== rev) return false;
+    return true;
   }
   /** Écriture CONDITIONNELLE (opts.expect de put) : dans UNE transaction sur la file et le cache, relit la copie gardée (la file d'abord, sinon le cache),
    *  compare son updated_at à `expect` ('' pour un fichier absent) et n'écrit que s'ils sont égaux. Rend { stale } : vrai, rien n'a été écrit. Un autre onglet
@@ -3068,6 +3117,7 @@
       read,
       list,
       heldPaths,
+      holdsAll,
       cached,
       evict,
       abandon,
@@ -3296,6 +3346,7 @@
     lastPushed,
     readBytes,
     heldPaths,
+    holdsAll,
     cached,
     evict,
     revalidate,
