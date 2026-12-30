@@ -29888,21 +29888,16 @@ def k3435(c):
     c.eq(got['refusedAdded'], ['Sauvegarde reprise : 1 élément(s) ajouté(s), sauf les missions des anciennes pages : cet appareil n’a pas pu les enregistrer. Reprenez ce fichier une seconde fois.', True, True], 'with news: the list in front of the « sauf »', what='refused with news')
 
 
-@case('K3436', 'Settings › Backup, what the question says the take-back will do with the documents of the frame, in node: the TEXTS are compared (the latest version of each side: a write that waits wins over the copy) — absent here = to add, the same text = already here, another text = DIFFERENT from here (it may be replaced and sent to the repository; which one is newer, only `load` of the frame knows, so it is not said); the line of counts leaves the zeros out and names the first count (« 1 élément à ajouter, 1 différent d’ici, 2 déjà ici. »), or says « Rien à ajouter : 2 éléments déjà ici. » when nothing is to add NOR different',
+@case('K3436', 'Settings › Backup, the line of counts that the question says, in node: the zeros are left out and the first count takes the word (« 1 élément à ajouter, 1 différent d’ici, 2 déjà ici. »), « Rien à ajouter : 2 éléments déjà ici. » when nothing is to add NOR different, nothing at all says nothing (the counts themselves come from the rehearsal of the frame, K3439)',
       'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup',),
-      rule='the ergonomist and the relay, 30 Dec 2026: compare the TEXTS (a fact), never say « plus récent » ; Security: what goes to the repository is said before the pilot accepts')
+      rule='the ergonomist and the relay, 30 Dec 2026: un zéro se tait ; Security: what goes to the repository is said before the pilot accepts')
 def k3436(c):
     got = _backup_node(c, r"""
       const S = win.SogSettingsParts.backup;
       const t = (row, v) => String(row[0]).replace(/\{(\w+)\}/g, (m, k) => v && k in v ? v[k] : m);
       const say = win.SogSettingsKit.agreeT(t);
-      const entries = new Map([['a/new.json', 'N'], ['a/same.json', 'S'], ['a/other.json', 'O-file'], ['a/waits-same.json', 'W'], ['a/waits-other.json', 'W-file'], ['a/pend-here.yaml', 'P']]);
-      const mine = { docs: [{ path: 'a/same.json', text: 'S' }, { path: 'a/other.json', text: 'O-here' }, { path: 'a/waits-same.json', text: 'old' }, { path: 'a/waits-other.json', text: 'old' }], pending: [{ path: 'a/waits-same.json', text: 'W' }, { path: 'a/waits-other.json', text: 'W-here' }, { path: 'a/pend-here.yaml', text: 'P' }, { path: 'a/del.json', text: null }] };
-      return { delta: S.frameDelta(entries, mine), empty: S.frameDelta(new Map(), { docs: [], pending: [] }), vide: S.frameDelta(entries, { docs: [], pending: [] }), lines: [S.askLine(say, 1, 1, 2), S.askLine(say, 0, 1, 3), S.askLine(say, 1, 0, 0), S.askLine(say, 0, 0, 2), S.askLine(say, 2, 0, 3), S.askLine(say, 0, 2, 0), S.askLine(say, 0, 0, 0)], many: S.askLine(say, 1, 2, 3) };
+      return { lines: [S.askLine(say, 1, 1, 2), S.askLine(say, 0, 1, 3), S.askLine(say, 1, 0, 0), S.askLine(say, 0, 0, 2), S.askLine(say, 2, 0, 3), S.askLine(say, 0, 2, 0), S.askLine(say, 0, 0, 0)], many: S.askLine(say, 1, 2, 3) };
     """, screen=True)
-    c.eq(got['delta'], {'fresh': 1, 'diff': 2, 'same': 3}, 'one to add (absent here); two DIFFERENT (another text, and a waiting write that differs); three already here (the same text, a waiting write equal to the file\'s, and a waiting write equal to the file\'s alone)', what='delta')
-    c.eq(got['empty'], {'fresh': 0, 'diff': 0, 'same': 0}, 'nothing in the file: nothing counted', what='empty')
-    c.eq(got['vide'], {'fresh': 6, 'diff': 0, 'same': 0}, 'an empty device: everything is to add', what='empty device')
     c.eq(got['lines'], ['1 élément(s) à ajouter, 1 différent(s) d’ici, 2 déjà ici.', '1 élément(s) différent(s) d’ici, 3 déjà ici.', '1 élément(s) à ajouter.', 'Rien à ajouter : 2 élément(s) déjà ici.', '2 élément(s) à ajouter, 3 déjà ici.', '2 élément(s) différent(s) d’ici.', ''], 'the zeros are left out, the first count takes the word « élément », nothing to add and nothing different says « Rien à ajouter », nothing at all says nothing', what='lines')
     c.eq(got['many'], '1 élément(s) à ajouter, 2 différent(s) d’ici, 3 déjà ici.', 'the plural of « différent » (the Spanish form changes: « distintos de los de aquí »)', what='many')
 
@@ -29922,12 +29917,19 @@ def k3437(c):
         return { size: r.text.length, text: async () => r.text };
       };
       const play = async (fileTri, mine) => {
-        const seen = { asks: [] };
-        const c = { t, ask: async (lines, o) => { seen.asks.push([lines.slice(), !!o.danger]); return false; }, notify: () => {}, FD: { dump: async () => { if (mine === 'throw') throw new Error('x'); return { text: JSON.stringify(mine) }; } } };
-        await S.restore({ c, again: () => {} }, await mk(fileTri));
-        return seen.asks[0] || null;
+        const seen = { asks: [], loads: [] };
+        const c = { t, ask: async (lines, o) => { seen.asks.push([lines.slice(), !!o.danger]); return false; }, notify: () => {}, FD: { load: async (frame, o) => {
+          seen.loads.push([!!o.dry, o.mode]);
+          if (!o.dry) return { added: 99 };                     // the old frame: no rehearsal, the take-back is REAL
+          if (mine === 'throw') throw new Error('x');
+          const r = { dry: true, added: 0, updated: 0, kept: 0, pending: 0, conflicts: 0 }, here = new Map(mine.docs);
+          for (const d of frame.docs) { if (!here.has(d.path)) { r.added++; r.pending++; } else if (here.get(d.path) === d.text) r.kept++; else { r.updated++; r.pending++; } }
+          return r; } } };
+        await S.restore({ c, again: () => {}, id: { trigram: mine === 'throw' ? '' : mine.trigram } }, await mk(fileTri));
+        const q = seen.asks[0] || null;
+        return q && [q[0], q[1], seen.loads];
       };
-      const dev = (tri, docs) => ({ trigram: tri, docs: docs.map(([p, x]) => ({ path: p, text: x })), pending: [] });
+      const dev = (tri, docs) => ({ trigram: tri, docs: docs.map(([p, x]) => [p, x]), pending: [] });
       const A = ['cr/reports/2026/A.json', '{"id":"A"}'], B2 = ['cr/reports/2026/B.json', '{"id":"B","v":1}'], C = ['cr/reports/2026/C.json', '{"id":"C"}'];
       return {
         other: await play('XYZ', dev('ABC', [])),
@@ -29950,7 +29952,36 @@ def k3437(c):
     c.ok(any('3 élément(s) à ajouter' in x for x in got['same'][0]), got['same'][0], 'and the line of counts says 3 to add')
     c.ok(any('Jusqu’à 2 élément(s)' in x for x in got['mixed'][0]) and any('1 élément(s) à ajouter, 1 différent(s) d’ici, 1 déjà ici' in x for x in got['mixed'][0]), got['mixed'][0], 'one to add, one different, one already here: « Jusqu’à 2 éléments »')
     c.ok(not any('Jusqu’à' in x for x in got['allSame'][0]) and any('Rien à ajouter : 3 élément(s) déjà ici' in x for x in got['allSame'][0]), got['allSame'][0], 'every text the same: nothing goes, « Rien à ajouter »')
-    c.ok(any('Jusqu’à 3 élément(s)' in x for x in got['unread'][0]) and not any('à ajouter' in x for x in got['unread'][0]), got['unread'][0], 'a device that cannot be read: the total, and no count that could be false')
+    c.ok(any('Jusqu’à 3 élément(s)' in x for x in got['unread'][0]) and not any('à ajouter' in x for x in got['unread'][0]), got['unread'][0], 'a rehearsal that fails: the total, and no count that could be false')
+    c.ok(all(all(ld[0] for ld in got[k][2]) for k in ('other', 'same', 'noFileTri', 'noMyTri', 'mixed', 'allSame', 'unread')), [got[k][2] for k in got], 'the question only ever REHEARSES (every call of `load` carries dry): nothing is taken back before the pilot says yes')
+
+
+@case('K3439', 'Settings › Backup, the rehearsal of the take-back that the question uses (`rehearse`), in node: `load(frame, { mode: \'merge\', dry: true })` gives the counts (added, updated, kept, to send) that the end note will give; a PROBE with an EMPTY file comes first and the real file is never handed to a frame that does not answer `dry: true` (it would be taken back for real before the question); a frame that is not ready, a refused file or a throw give no count (null), and a count that is not a whole number counts for nothing',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup', 'security'),
+      rule='Frame, 30 Dec 2026 (load(…, { dry: true }), e9036d1fde and be97d3bc8f): the question says what the take-back will do without redoing the comparison; Security: nothing is written before the pilot answers')
+def k3439(c):
+    got = _backup_node(c, r"""
+      const S = win.SogSettingsParts.backup;
+      const calls = [], file = { format: 'sog-frame-export/1', docs: [{ path: 'a/x.json', text: 'X' }], pending: [], conflicts: [] };
+      const play = async load => { calls.length = 0; const r = await S.rehearse({ FD: { load: async (f, o) => { calls.push([f.docs.length, o.mode, !!o.dry]); return load(f, o); } } }, file); return { r, calls: calls.slice() }; };
+      const ok = (f, o) => ({ dry: true, added: f.docs.length ? 2 : 0, updated: 1, kept: 3, pending: f.docs.length ? 3 : 0, conflicts: 5, skipped: 7 });
+      return {
+        ok: await play(ok),
+        old: await play(() => ({ added: 99, updated: 99, kept: 99, pending: 99 })),   // a frame that ignores `dry`
+        late: await play(() => { throw new Error('frame/store: no write prefix is declared yet'); }),
+        refused: await play((f) => { if (f.docs.length) throw new Error('frame/store: not a device export'); return { dry: true }; }),
+        odd: await play((f) => ({ dry: true, added: '2', updated: -1, kept: 1.5, pending: NaN })),
+        lost: await play(() => ({ dry: false }))
+      };
+    """, screen=True)
+    probe = [0, 'merge', True]
+    c.eq(got['ok']['r'], {'added': 2, 'updated': 1, 'kept': 3, 'pending': 3}, 'the four counts of the rehearsal, nothing else (no conflict, no skipped: the question has no word for them)', what='counts')
+    c.eq(got['ok']['calls'], [probe, [1, 'merge', True]], 'the probe (an empty file) first, then the real file: both in merge mode, both with dry', what='calls')
+    c.eq([got['old']['r'], got['old']['calls']], [None, [probe]], 'a frame that does not answer `dry: true` gets the empty probe ONLY: the real file is never handed to it, no count', what='old frame')
+    c.eq([got['late']['r'], got['refused']['r'], got['lost']['r']], [None, None, None], 'a frame that is not ready, a refused file, an answer that is not a rehearsal: no count', what='no count')
+    c.eq(got['odd']['r'], {'added': 0, 'updated': 0, 'kept': 0, 'pending': 0}, 'a count that is not a whole number above zero counts for nothing', what='odd counts')
+    src = (ROOT / 'frame' / 'settings' / 'backup_screen.js').read_text(encoding='utf-8')
+    c.ok('frameDelta' not in src and '.dump()' not in src.split('async function restore')[1], '', 'the question no longer redoes the comparison itself nor reads the dump of the device')
 
 
 @case('K3429', 'Settings › Backup, a base of the old pages that makes the file go over its bound, in node: the store that does it is left out ALONE (the reports first, then the missions) and flagged `big`, the rest of the work is kept and the backup is NOT refused; when the cause is elsewhere (a value of the browser too big) nothing is left out for nothing and no file is written',
