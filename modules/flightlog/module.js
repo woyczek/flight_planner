@@ -62,6 +62,27 @@ const TX = {
   tFlights: ['vols', 'flights', 'Flüge', 'vuelos'],
   tBlock: ['heures de bloc', 'block hours', 'Blockstunden', 'horas bloque'],
   tNoCr: ['sans CR', 'without report', 'ohne Bericht', 'sin informe'],
+  // le bloc « Activité » (l'ergonome, 30 déc. 2026) : une conclusion que les tuiles ne disent pas, puis par mois (ou par année) et par aéronef
+  act: ['Activité', 'Activity', 'Aktivität', 'Actividad'],
+  actMost: ['Surtout sur {r}\u202f: {n} vols sur {t}.', 'Mostly on {r}: {n} flights out of {t}.', 'Meist auf {r}: {n} von {t} Flügen.',
+    'Sobre todo en {r}: {n} vuelos de {t}.'
+  ],
+  actOnly: ['Toujours sur {r}.', 'Always on {r}.', 'Immer auf {r}.', 'Siempre en {r}.'],
+  actMonths: ['Ce mois-ci\u202f: {a}\u202f; le mois dernier\u202f: {b}.', 'This month: {a}; last month: {b}.',
+    'Diesen Monat: {a}; letzten Monat: {b}.',
+    'Este mes: {a}; el mes pasado: {b}.'
+  ],
+  actNone: ['aucun vol', 'no flight', 'kein Flug', 'ningún vuelo'],
+  actLast: ['Dernier vol\u202f: {m}.', 'Last flight: {m}.', 'Letzter Flug: {m}.', 'Último vuelo: {m}.'],
+  actOne: ['1 vol', '1 flight', '1 Flug', '1 vuelo'],
+  actMany: ['{n} vols', '{n} flights', '{n} Flüge', '{n} vuelos'],
+  actByMonth: ['Par mois', 'By month', 'Nach Monat', 'Por mes'],
+  actByYear: ['Par année', 'By year', 'Nach Jahr', 'Por año'],
+  actByCraft: ['Par aéronef', 'By aircraft', 'Nach Luftfahrzeug', 'Por aeronave'],
+  actClear: ['Liste limitée à {l}\u202f: voir tous les vols', 'List limited to {l}: show all flights',
+    'Liste auf {l} begrenzt: alle Flüge zeigen',
+    'Lista limitada a {l}: ver todos los vuelos'
+  ],
   types: ['Types : {l}', 'Types: {l}', 'Muster: {l}', 'Tipos: {l}'],
   empty: ['Aucun vol sur cette période.', 'No flight in this period.', 'Kein Flug in diesem Zeitraum.', 'Ningún vuelo en este período.'],
   more: ['Plus', 'More', 'Mehr', 'Más'],
@@ -321,6 +342,15 @@ async function airlinesOf(v3) {
 // recherche qui prend la place, colonnes d'une ligne de vol (téléphone, puis écran large), détail sous sa ligne
 const STYLE = `
 [data-module="flightlog"] .f-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+[data-module="flightlog"] .fl-act summary{flex-wrap:wrap} /* « Activité » : sa conclusion sous son titre, lue replié */
+[data-module="flightlog"] .fl-act-say{flex-basis:100%;font-weight:400;margin-top:2px}
+[data-module="flightlog"] .fl-act h3{font-size:var(--sog-size-s);margin:12px 0 4px;color:var(--sog-muted)}
+[data-module="flightlog"] .fl-act ul{list-style:none;margin:0;padding:0}
+[data-module="flightlog"] .fl-act li+li{border-top:1px solid var(--sog-border)}
+[data-module="flightlog"] .fl-act-cols{display:grid;gap:0 32px}
+@media (min-width:980px){[data-module="flightlog"] .fl-act-cols{grid-template-columns:1fr 1fr}}
+[data-module="flightlog"] button.fl-act-row{display:grid;grid-template-columns:minmax(0,1fr) auto 3.5em;gap:12px;align-items:center;width:100%;min-height:var(--sog-touch);padding:0 4px;border:0;border-radius:0;background:none;box-shadow:none;text-align:left;font:inherit;color:inherit}
+[data-module="flightlog"] button.fl-act-row[aria-pressed=true]{background:color-mix(in srgb, var(--sog-accent) 12%, var(--sog-surface));font-weight:600}
 [data-module="flightlog"] .fl-chip{min-height:var(--sog-touch);border:1px solid var(--sog-accent);color:var(--sog-accent);background:transparent} /* filtres repris */
 [data-module="flightlog"] .f-tools input[type=search]{flex:1;min-width:8em}
 [data-module="flightlog"] .f-list .f-item{grid-template-columns:5.5em minmax(0,1fr) auto}
@@ -413,6 +443,10 @@ function renderBody() {
     tot = F.totals(list),
     wide = matchMedia('(min-width: 980px)').matches;
   S.shown = list;
+  // le filtre d'Activité ne limite QUE la liste des vols (les tuiles et le bloc suivent la période et la recherche seules) ; sa ligne
+  // disparue (période ou recherche changée, moins de deux vols), il s'en va
+  if (S.act && (tot.flights < 2 || !actGroups(tot).some(g => g.k === S.act))) S.act = '';
+  const rows = S.act ? list.filter(actMatch(S.act)) : list;
   const row = f => {
     const k = F.keyOf(f),
       open = S.open === k,
@@ -437,6 +471,7 @@ function renderBody() {
   S.body.innerHTML = `
     <div class="f-tiles"><div><b>${tot.flights}</b><span>${esc(tt(TX.tFlights))}</span></div><div><b>${F.hm(tot.blockMinutes)}</b><span>${esc(tt(TX.tBlock))}</span></div><div><b>${tot.noReport}</b><span>${esc(tt(TX.tNoCr))}</span></div></div>
     ${tot.types.length ? `<p class="f-muted">${esc(tt(TX.types, { l: tot.types.map(([k, n]) => `${k} ×${n}`).join(', ') }))}</p>` : ''}
+    ${activityHtml(tot, +v.days)}
     ${S.kept ? `<div class="f-row"><button type="button" class="fl-chip" data-do="clearfilters" aria-label="${esc(tt(TX.filtersKept, { l: keptFilters() }))}" title="${esc(tt(TX.filtersKept, { l: keptFilters() }))}">${esc(keptFilters())} ✕</button></div>` : ''}
     <div class="f-tools"><select data-k="days" aria-label="${esc(tt(TX.period))}">${[7, 31, 365, 0].map(d => `<option value="${d}"${+v.days === d ? ' selected' : ''}>${esc(tt(TX.periods[d]))}</option>`).join('')}</select>
       <input type="search" data-k="find" value="${esc(v.find)}" placeholder="${esc(tt(TX.find))}" aria-label="${esc(tt(TX.find))}">
@@ -444,7 +479,8 @@ function renderBody() {
     ${S.started ? `<div class="f-card f-accent fl-now"><div><b>${esc(tt(TX.startedNow, { t: fmtZLocal(S.started.at) }))}${S.started.diverted ? esc(tt(TX.diverted)) : ''}</b>
       <div class="f-muted">${esc([S.started.callsign, [S.started.type, S.started.reg].filter(Boolean).join(' '), [S.started.dep, S.started.arr].filter(Boolean).join(' → ')].filter(Boolean).join(' · '))}</div></div>
       <button type="button" class="primary" data-do="writeNow">${esc(tt(TX.write))}</button></div>` : ''}
-    <div class="f-list">${list.map(row).join('') || `<p class="f-card f-muted">${esc(tt(TX.empty))}</p>`}</div>
+    ${S.act ? `<div class="f-row" data-actchip><button type="button" class="fl-chip" data-do="actclear" aria-label="${esc(tt(TX.actClear, { l: actLabel(S.act) }))}" title="${esc(tt(TX.actClear, { l: actLabel(S.act) }))}">${esc(actLabel(S.act))} ✕</button></div>` : ''}
+    <div class="f-list">${rows.map(row).join('') || `<p class="f-card f-muted">${esc(tt(TX.empty))}</p>`}</div>
     <details class="f-card"><summary>${esc(tt(TX.more))}</summary><div class="f-row">
       <button type="button" data-do="csv">${esc(tt(TX.csv))}</button><button type="button" data-do="refresh">${esc(tt(TX.refresh))}</button>
       <label class="f-btn fl-file">${esc(tt(TX.landFile))}<input type="file" accept=".csv,text/csv" data-landfile></label></div></details>`;
@@ -454,6 +490,91 @@ function blockCell(f) {
   if (f.block != null) return `<span class="f-num">${F.hm(f.block)}</span>`;
   const t = f.source === 'cr' ? tt(TX.noTimes) : '';
   return `<span class="f-num"${t ? ` title="${esc(t)}" aria-label="${esc(t)}"` : ''}>—</span>`;
+}
+/** « mars 2031 » dans la langue de l'écran (un mois « AAAA-MM »). */
+const monthText = k => new Intl.DateTimeFormat(S.ctx.lang?.() || 'fr', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC'
+}).format(Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, 1));
+/** « 1 vol », « 5 vols ». */
+const nFlights = n => n === 1 ? tt(TX.actOne) : tt(TX.actMany, {
+  n
+});
+/** Les lignes du bloc, dans l'ordre : par mois (au plus 12 mois de calendrier couverts par les vols, sinon par année), puis par aéronef ;
+ *  chacune { k : 'm:AAAA-MM' | 'y:AAAA' | 'a:IMMAT', g : son groupe de F.totals }. Les mois sans vol ne sont pas listés. */
+const actGroups = tot => [...(tot.months > 12 ? tot.byYear.map(g => ({
+  k: `y:${g.year}`,
+  g
+})) : tot.byMonth.map(g => ({
+  k: `m:${g.month}`,
+  g
+}))), ...tot.byAircraft.map(g => ({
+  k: `a:${g.reg}`,
+  g
+}))];
+/** Le libellé d'une ligne (et de sa puce) : le mois, l'année ou l'immatriculation. */
+const actLabel = k => k.startsWith('m:') ? monthText(k.slice(2)) : k.slice(2);
+/** Un vol est-il de la ligne `k` ? */
+const actMatch = k => f => k.startsWith('a:') ? f.reg === k.slice(2) : String(f.date || '').startsWith(k.slice(2));
+/** Le bloc « Activité » sous les tuiles (l'ergonome, 30 déc. 2026) : caché sous deux vols (la liste dit déjà « un » ou « aucun ») ; replié,
+ *  sa conclusion se lit sous son titre : l'aéronef le plus volé, puis, sur « 1 an » et « Tout », ce mois-ci et le mois dernier (« aucun vol » :
+ *  le zéro est l'information ; les deux vides : le mois du dernier vol) ; déplié, une liste par mois (ou par année) et une par aéronef, une
+ *  ligne chacune, que le toucher pose en filtre de la liste des vols (un seul à la fois, un second toucher l'enlève). */
+function activityHtml(tot, days) {
+  if (tot.flights < 2) return '';
+  const top = tot.byAircraft[0],
+    say = [];
+  if (top) say.push(tot.byAircraft.length === 1 && top.flights === tot.flights ? tt(TX.actOnly, {
+    r: top.reg
+  }) : tt(TX.actMost, {
+    r: top.reg,
+    n: top.flights,
+    t: tot.flights
+  }));
+  if (days === 365 || days === 0) {
+    const now = new Date().toISOString().slice(0, 7),
+      d = new Date(Date.UTC(+now.slice(0, 4), +now.slice(5, 7) - 2, 1)).toISOString().slice(0, 7),
+      n = k => tot.byMonth.find(g => g.month === k)?.flights || 0,
+      a = n(now),
+      b = n(d);
+    say.push(a || b ? tt(TX.actMonths, {
+      a: a ? nFlights(a) : tt(TX.actNone),
+      b: b ? String(b) : tt(TX.actNone)
+    }) : tt(TX.actLast, {
+      m: monthText(tot.last.slice(0, 7))
+    }));
+  }
+  const line = ({
+      k,
+      g
+    }) => `<li><button type="button" class="fl-act-row" data-do="actpick" data-act="${esc(k)}" aria-pressed="${S.act === k}"><span>${esc(k.startsWith('a:') ? [g.reg, g.type].filter(Boolean).join(' · ') : actLabel(k))}</span><span class="f-num">${esc(nFlights(g.flights))}</span><span class="f-num">${F.hm(g.blockMinutes)}</span></button></li>`,
+    groups = actGroups(tot),
+    time = groups.filter(x => !x.k.startsWith('a:')),
+    craft = groups.filter(x => x.k.startsWith('a:'));
+  return `<details class="f-card fl-act" data-activity${S.actOpen ? ' open' : ''}><summary><span>${esc(tt(TX.act))}</span><span class="fl-act-say">${esc(say.join(' '))}</span></summary>
+    <div class="fl-act-cols"><div><h3>${esc(tt(tot.months > 12 ? TX.actByYear : TX.actByMonth))}</h3><ul>${time.map(line).join('')}</ul></div>
+    ${craft.length ? `<div><h3>${esc(tt(TX.actByCraft))}</h3><ul>${craft.map(line).join('')}</ul></div>` : ''}</div></details>`;
+}
+/** La puce du filtre d'Activité hors de la vue après le toucher : la page défile juste assez pour la montrer avec la première ligne de la
+ *  liste (le bas de la vue : la barre d'onglets du téléphone, s'il y en a une) ; déjà en vue, rien ne bouge. */
+function actReveal() {
+  const chip = S.body.querySelector('[data-actchip]'),
+    first = S.body.querySelector('.f-list > *');
+  if (!chip) return;
+  const top = chip.getBoundingClientRect().top,
+    bottom = (first || chip).getBoundingClientRect().bottom,
+    bar = document.querySelector('.f-tabbar')?.getBoundingClientRect(),
+    head = document.querySelector('.f-head, header')?.getBoundingClientRect(),
+    lo = bar && bar.height ? Math.min(innerHeight, bar.top) : innerHeight,
+    hi = head && head.height && head.top <= 0 + 1 ? head.bottom : 0;
+  let sc = chip.parentElement;
+  for (; sc && sc !== document.body; sc = sc.parentElement) {
+    const o = getComputedStyle(sc).overflowY;
+    if ((o === 'auto' || o === 'scroll') && sc.scrollHeight > sc.clientHeight) break;
+  }
+  const by = bottom > lo ? Math.min(bottom - lo + 8, top - hi - 8) : top < hi ? top - hi - 8 : 0;
+  if (by)(sc && sc !== document.body ? sc : document.scrollingElement).scrollBy(0, by);
 }
 /** Défauts des filtres (une visite neuve). */
 const VIEW_DEFAULT = {
@@ -500,6 +621,14 @@ async function onClick(e) {
       S.ctx.data.put(VIEW, S.view, {
         policy: 'cache'
       });
+      return render();
+    case 'actpick': // une ligne d'Activité : le filtre de la liste (un seul ; la même ligne touchée de nouveau l'enlève)
+      S.act = S.act === b.dataset.act ? '' : b.dataset.act;
+      render();
+      if (S.act) actReveal();
+      return;
+    case 'actclear': // sa puce : tous les vols de la période et de la recherche
+      S.act = '';
       return render();
     case 'writeNow': // le compte rendu propose d'abord le vol démarré (« Vol démarré à hh:mm »)
       location.hash = '#report?from=flightlog';
@@ -648,6 +777,10 @@ export async function mount(el, ctx) {
   S.body.addEventListener('input', onInput);
   S.body.addEventListener('change', onInput);
   S.body.addEventListener('click', onClick);
+  // le bloc « Activité » garde son état replié ou déplié d'un dessin à l'autre (toggle ne remonte pas : capture)
+  S.body.addEventListener('toggle', e => {
+    if (e.target.matches?.('[data-activity]')) S.actOpen = e.target.open;
+  }, true);
   // CR enregistrés ici ou reçus, journal du site réécrit par website : liste relue
   // le journal est sous le trigramme DE CE MOMENT : monté avant lui (les cartes de bienvenue d'un premier démarrage), l'écran écoutait pilot/ANON/ pour toujours ; le cadre dit le changement
   // (frame-owner) : l'abonnement repart sur le nouveau chemin et le journal est relu

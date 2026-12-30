@@ -10,6 +10,7 @@ Rules covered
 
 Cases: G1 G2 G3 G4.  Seeding: `lib.pending_doc()` (cache policy) through the frame's IndexedDB cache, no launcher.
 """
+import datetime
 import json
 import os
 import re
@@ -2399,3 +2400,141 @@ def k2995(c):
     c.eq({p: got.get(p) for p in _K2995_NOT}, {p: 'refused' for p in _K2995_NOT}, 'every other path is refused by the guard (red before: the whole of airline/ and pilot/)', what='not')
     c.eq({p: got.get(p) for p in _K2995_LONGER}, {p: 'refused' for p in _K2995_LONGER},
          'an exact path is that file only: a longer name or a path below it is refused (red before Frame 859876d809: a prefix by its letters)', what='longer')
+
+
+# ---------------------------------------------------------------- « Activité » (l'ergonome, 30 déc. 2026, maquette validée)
+# INVENTED flights only (reports of the pilot ABC, LFXC -> LFXD, F-XQ12, F-XQ34, F-XQ56), an invented day (14 Jun 2031); one calculation: F.totals
+_ACT_DAY = datetime.datetime(2031, 6, 14, 9, 0, tzinfo=datetime.timezone.utc)
+_ACT = [('2031-06-12', '08:10', 'F-XQ12', 'BE20', 95), ('2031-06-03', '14:20', 'F-XQ12', 'BE20', 80), ('2031-05-28', '09:00', 'F-XQ34', 'DHC6', 110),
+        ('2031-05-21', '07:45', 'F-XQ12', 'BE20', 75), ('2031-05-14', '10:30', 'F-XQ12', 'BE20', 90), ('2031-05-09', '13:05', 'F-XQ56', 'BE20', 85),
+        ('2031-05-02', '08:40', 'F-XQ12', 'BE20', 100), ('2031-04-25', '09:15', 'F-XQ34', 'DHC6', 120), ('2031-04-18', '15:00', 'F-XQ12', 'BE20', 70),
+        ('2031-04-11', '08:20', 'F-XQ12', 'BE20', 95), ('2031-04-04', '11:10', 'F-XQ34', 'DHC6', 105), ('2031-03-28', '09:30', 'F-XQ12', 'BE20', 90),
+        ('2031-03-21', '10:00', 'F-XQ12', 'BE20', 85), ('2031-03-17', '14:45', 'F-XQ56', 'BE20', 80)]
+_ACT_SAY = {'fr': 'Surtout sur F-XQ12\u202f: 9 vols sur 14. Ce mois-ci\u202f: 2 vols\u202f; le mois dernier\u202f: 5.',
+            'en': 'Mostly on F-XQ12: 9 flights out of 14. This month: 2 flights; last month: 5.',
+            'de': 'Meist auf F-XQ12: 9 von 14 Flügen. Diesen Monat: 2 Flüge; letzten Monat: 5.',
+            'es': 'Sobre todo en F-XQ12: 9 vuelos de 14. Este mes: 2 vuelos; el mes pasado: 5.'}
+
+
+def _act_open(c, flights=_ACT, days=365):
+    """Mes vols with the reports `flights` ((date, time, registration, type, block minutes)), the period `days`; returns nothing."""
+    docs = [['cache/flightlog/view.json', {'days': days, 'find': '', 'noReport': False}, 'cache']]
+    for i, (d, t, reg, typ, blk) in enumerate(flights):
+        n = f'X-{900 + i}A'
+        docs.append([f'cr/reports/{d[:4]}/{n}.json', {'schema': 1, 'updated_at': f'{d}T18:00:00Z', 'by': 'ABC', 'family': 'HEMS',
+                     'metadata': {'date': d, 'missionId': n}, 'aircraft': [{'registration': reg, 'type': typ, 'callsign': f'SAMU {31 + i}'}],
+                     'navigation': {'dep': 'LFXC', 'arr': 'LFXD'}, 'timeline': {'offBlock': t}, 'statistics': {'blockMinutes': blk}}, 'document'])
+    c.page.clock.install(time=_ACT_DAY)
+    c.open('flightlog', docs=docs)
+    c.until(f"document.querySelectorAll('{_FL} .f-list > [data-key]').length === {min(len(flights), 99)} || {len(flights)} < 2", timeout=15000, what='Mes vols and its flights')
+    c.wait(500)
+
+
+def _act_state(c):
+    return c.js(f"""() => {{ const b = document.querySelector('{_FL} [data-activity]'), n = s => (s || '').replace(/[\\s\\u202f\\u00a0]+/g, ' ').trim();
+      return {{ shown: !!b, open: !!b?.open, say: n(b?.querySelector('.fl-act-say')?.textContent), heads: [...(b?.querySelectorAll('h3') || [])].map(h => n(h.textContent)),
+        rows: [...(b?.querySelectorAll('.fl-act-row') || [])].map(r => [r.dataset.act, n([...r.children].map(x => x.textContent).join(' ')), r.getAttribute('aria-pressed')]),
+        tiles: [...document.querySelectorAll('{_FL} .f-tiles b')].map(x => n(x.textContent)), list: document.querySelectorAll('{_FL} .f-list > [data-key]').length,
+        chip: n(document.querySelector('{_FL} [data-actchip] .fl-chip')?.textContent), types: n(document.querySelector('{_FL} .f-tiles + p.f-muted')?.textContent) }} }}""")
+
+
+@case('K3466', 'Mes vols, « Activité »: under the tiles, folded, a conclusion the tiles do not say (the aircraft most flown; on 1 year and All, this month and '
+      'last month); unfolded, one line per month and per aircraft; hidden under two flights; « Toujours sur … » for a single aircraft', 'G',
+      tags=('flightlog',), designs=('standard',), screens=True, langs4=True,
+      rule='the ergonomist, 30 Dec 2026 (the mock-up « Activité », the capacities « summarise the flights by period and by fleet » and « follow my activity », '
+           'absent from V3; the user, 10 Dec: « qu\'est-ce qui peut aider un pilote à s\'améliorer ? »): one calculation, F.totals (byMonth, byAircraft); red '
+           'before: no block; invented reports only')
+def k3466(c):
+    lang = c.lang
+    _act_open(c)
+    st = _act_state(c)
+    c.eq([st['shown'], st['open'], st['say']], [True, False, norm(_ACT_SAY[lang])], 'folded, its conclusion under its title (red before: no block)', what='folded')
+    c.eq(st['tiles'][:2], ['14', '21:20'], 'the tiles do not change', what='tiles')
+    c.ok('BE20' in st['types'] and 'DHC6' in st['types'], st['types'], 'the line « Types » stays where it is')
+    c.page.mouse.move(2, 2)
+    c.shot(f'K3466_{c.design}_{c.width}_{lang}_replie.png')
+    c.tap(f'{_FL} [data-activity] summary')
+    c.wait(300)
+    st = _act_state(c)
+    c.eq([r[0] for r in st['rows']], ['m:2031-06', 'm:2031-05', 'm:2031-04', 'm:2031-03', 'a:F-XQ12', 'a:F-XQ34', 'a:F-XQ56'],
+         'by month (the most recent first), then by aircraft (the most flown first)', what='rows')
+    if lang == 'fr':
+        c.eq(st['heads'], ['Par mois', 'Par aéronef'], 'its two headings', what='heads')
+        c.eq([st['rows'][1][1], st['rows'][4][1]], ['mai 2031 5 vols 7:40', 'F-XQ12 · BE20 9 vols 13:00'], 'a line: the month or the aircraft, its flights, its hours (as the tiles)', what='line')
+    c.js("() => window.scrollTo(0, 0)")
+    c.page.mouse.move(2, 2)
+    c.shot(f'K3466_{c.design}_{c.width}_{lang}_deplie.png')
+    # 31 days: only the first sentence
+    c.page.select_option(f'{_FL} [data-k=days]', '31')
+    c.wait(500)
+    st = _act_state(c)
+    if lang == 'fr':
+        c.eq(st['say'], norm('Surtout sur F-XQ12\u202f: 4 vols sur 5.'), '31 days: the aircraft alone (this month and last month only on 1 year and All)', what='31 days')
+    c.ok(st['open'], st, 'the block keeps its unfolded state')
+    # 7 days: one flight, the block is hidden (the list says it)
+    c.page.select_option(f'{_FL} [data-k=days]', '7')
+    c.wait(500)
+    c.eq(_act_state(c)['shown'], False, 'under two flights the block is hidden', what='7 days')
+    # a single aircraft
+    c.page.select_option(f'{_FL} [data-k=days]', '365')
+    c.page.fill(f'{_FL} [data-k=find]', 'F-XQ12')
+    c.wait(600)
+    if lang == 'fr':
+        c.eq(_act_state(c)['say'], norm('Toujours sur F-XQ12. Ce mois-ci\u202f: 2 vols\u202f; le mois dernier\u202f: 3.'), 'one aircraft: « Toujours sur … »', what='only')
+    c.check_errors()
+
+
+@case('K3467', 'Mes vols, « Activité »: a tap on a line limits the list of flights below (its chip « F-XQ34 ✕ » above the list, the page scrolled just enough '
+      'to show it with the first flight); the tiles and the block keep following the period and the search; another line replaces it, the same line '
+      'or the chip removes it; the block never folds by itself', 'G', tags=('flightlog',), designs=('standard',), screens=True,
+      rule='the ergonomist, 30 Dec 2026 (the mock-up, points 3 and 4): one filter of the activity at a time, the list only; red before: no block; invented reports only')
+def k3467(c):
+    _act_open(c)
+    c.tap(f'{_FL} [data-activity] summary')
+    c.wait(300)
+    c.tap(f'{_FL} [data-act="a:F-XQ34"]')
+    c.wait(500)
+    st = _act_state(c)
+    c.eq([st['list'], st['chip'], st['tiles'][:2], st['open']], [3, 'F-XQ34 ✕', ['14', '21:20'], True],
+         'the list keeps the 3 flights of F-XQ34, its chip above it; the tiles and the block unchanged; the block stays unfolded (red before: no block)', what='aircraft')
+    c.ok(any(r[0] == 'a:F-XQ34' and r[2] == 'true' for r in st['rows']), st['rows'], 'its line is pressed')
+    seen = c.js(f"""() => {{ const ch = document.querySelector('{_FL} [data-actchip]').getBoundingClientRect(), f = document.querySelector('{_FL} .f-list > [data-key]').getBoundingClientRect(),
+      bar = document.querySelector('.f-tabbar')?.getBoundingClientRect(), lo = bar && bar.height ? Math.min(innerHeight, bar.top) : innerHeight;
+      return ch.top >= 0 && f.bottom <= lo + 1 }}""")
+    c.ok(seen, None, 'the chip and the first flight are in view after the tap')
+    c.page.mouse.move(2, 2)
+    c.shot(f'K3467_{c.design}_{c.width}_ligne.png')
+    c.tap(f'{_FL} [data-act="m:2031-05"]')
+    c.wait(500)
+    st = _act_state(c)
+    c.eq([st['list'], st['chip']], [5, 'mai 2031 ✕'], 'another line replaces the filter: the 5 flights of May', what='month')
+    c.tap(f'{_FL} [data-act="m:2031-05"]')
+    c.wait(400)
+    c.eq([_act_state(c)['list'], _act_state(c)['chip']], [14, ''], 'the same line again removes it', what='again')
+    c.tap(f'{_FL} [data-act="a:F-XQ56"]')
+    c.wait(400)
+    c.tap(f'{_FL} [data-actchip] .fl-chip')
+    c.wait(400)
+    c.eq([_act_state(c)['list'], _act_state(c)['chip']], [14, ''], 'the chip removes it', what='chip')
+    c.check_errors()
+
+
+@case('K3468', 'Mes vols, « Activité »: on All, flights over more than 12 months are listed by year; months without a flight are never listed; this month and last '
+      'month both empty: « Dernier vol : avril 2031. »', 'G', tags=('flightlog',), designs=('standard',), screens=False,
+      rule='the ergonomist, 30 Dec 2026 (the mock-up, points 1 and 6); red before: no block; invented reports only')
+def k3468(c):
+    old = [('2031-04-25', '09:15', 'F-XQ34', 'DHC6', 120), ('2031-04-11', '08:20', 'F-XQ12', 'BE20', 95), ('2030-02-10', '10:00', 'F-XQ12', 'BE20', 60),
+           ('2029-11-05', '11:00', 'F-XQ56', 'BE20', 70)]
+    _act_open(c, old, days=0)
+    c.tap(f'{_FL} [data-activity] summary')
+    c.wait(300)
+    st = _act_state(c)
+    c.eq([st['say'], st['heads'][0], [r[0] for r in st['rows'] if not r[0].startswith('a:')]],
+         [norm('Surtout sur F-XQ12\u202f: 2 vols sur 4. Dernier vol\u202f: avril 2031.'), 'Par année', ['y:2031', 'y:2030', 'y:2029']],
+         'All over 19 months: by year; the two months empty: the month of the last flight (red before: no block)', what='all')
+    c.page.select_option(f'{_FL} [data-k=days]', '365')
+    c.wait(500)
+    st = _act_state(c)
+    c.eq([r[0] for r in st['rows'] if not r[0].startswith('a:')], ['m:2031-04'], '1 year: the months with a flight only', what='months')
+    c.check_errors()
+
