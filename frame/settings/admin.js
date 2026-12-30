@@ -373,18 +373,22 @@
   /** Le fichier des réglages de la compagnie courante : { path, doc } (doc : l'objet lu, null s'il manque). Lu par l'adaptateur (le cadre rend `{}` quand le fichier manque : un fichier absent est un `null`
    *  ici, jamais un objet vide qu'on écrirait pour le créer) */
   async function costsFile(c, at = '') {
-    const path = at || `${(await c.FD.airline())?.root || 'airline/'}settings.json`;
+    const air = at ? null : await c.FD.airline(),
+      path = at || `${air?.root || 'airline/'}settings.json`;
     const doc = await costsOf(c).get(path, {
       wait: true
     }).catch(() => null);
     return {
       path,
+      air,
       doc: (await untrusted())?.plain(doc) ??
         null // « un objet simple » : la garde du cadre (frame/lib/untrusted.js, SOG-0468 (c)), une seule définition
     };
   }
   /** Les bornes de densité et la valeur type sont celles du cadre (frame/lib/fuel_units.js), lues là et jamais recopiées : une densité est plausible quand la fonction du
    *  cadre la rend telle quelle pour une fiche qui la porte. null si le module ne se charge pas (les champs de densité ne sont alors pas dessinés). */
+  let ALP = null;
+  const airlineMod = () => ALP ||= import(new URL('frame/lib/airline.js', ROOT).href).catch(() => null);
   let UTP = null;
   const untrusted = () => UTP ||= import(new URL('frame/lib/untrusted.js', ROOT).href).catch(() => null);
   let FUP = null;
@@ -403,11 +407,12 @@
     const lang = t(['fr', 'en', 'de', 'es']),
       [{
         path,
+        air,
         doc
-      }, FU] = await Promise.all([costsFile(c).catch(() => ({
+      }, FU, AL] = await Promise.all([costsFile(c).catch(() => ({
         path: '',
         doc: null
-      })), fuelUnits()]);
+      })), fuelUnits(), airlineMod()]);
     if (!doc) return `<p class="f-msg" data-kind="warn">${esc(t(T.costsNoFile))}</p>`;
     if (costsUi.path && costsUi.path !== path) costsUi.from = ''; // une autre compagnie : la monnaie remplacée n'est plus la sienne
     costsUi.path = out.path =
@@ -426,7 +431,14 @@
     const cur = typeof doc.currency === 'string' && /^[A-Z]{3}$/.test(doc.currency) ? doc.currency : '',
       per = doc.fuel?.price?.per === 'kg' ? 'kg' : 'L',
       list = cur && !COSTS_CURRENCIES.includes(cur) ? [...COSTS_CURRENCIES, cur] : COSTS_CURRENCIES;
+    // la compagnie pour laquelle le volet écrit, en gras, seule en première ligne (l'ergonome, 30 déc.) : son nom, à défaut un code qu'un pilote a choisi, jamais le code d'office (« default ») ; une seule fonction du cadre pour tous les écrans (frame/lib/airline.js, shownName) ; rien quand elle ne dit rien
+    const co = air && typeof AL?.shownName === 'function' ? AL.shownName({
+      code: air.code,
+      name: air.name
+    }, lang) : '';
+
     return `<div data-costs style="max-width:30rem">
+      ${co ? `<p data-cost-company><b>${esc(co)}</b></p>` : ''}
       <h3>${esc(t(T.costsInspect))}</h3>
       <div class="f-grid">${field('check', T.costsCheck)}${field('overhaul', T.costsOverhaul)}</div>
       <h3>${esc(t(T.costsHead))}</h3>
