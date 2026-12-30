@@ -113,3 +113,5 @@ documentation | docs/technique/EAIP_KOREA_UAE_SHARED_REUSE.md | new | AWY Corée
 documentation | docs/technique/EAIP_INDEXED_INLINE_REUSE.md | new | Voies partagées Arabie/Taipei, preuves et bornes ; fraîcheur membres, TRANSITION et procédures à qualifier | eAIP
 
 documentation | docs/technique/EAIP_VIETNAM_SHARED_REUSE.md | new | Voies Vietnam en colonnes métriques partagées, preuves et bornes ; rejets, NIL séparé et procédures à qualifier | eAIP
+
+documentation | docs/technique/EAIP_ALBANIA_SHARED_REUSE.md | new | Voies Albanie, références imprimées et preuves ; intégration, procédures et identité Maurice à qualifier | eAIP

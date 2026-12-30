@@ -341,3 +341,10 @@ headers. Declaration settings choose the closed directVariant and datumCapture;
 no country dispatch or parser copy. It does not read arbitrary grids, operational
 availability or procedure coding from an AWY declaration. Users are derived from
 declarations. [Retained source proof](EAIP_VIETNAM_SHARED_REUSE.md).
+
+
+Inline-reference checkpoint: Annex published columns can retain a typed-syntax
+VOR/DME reference suffix beside a point's own coordinates, by closed declaration.
+The suffix never determines position, track or permission. Source/header/spans
+remain positive and bounded; users derive from declarations. [Original replay
+and source limits](EAIP_ALBANIA_SHARED_REUSE.md).

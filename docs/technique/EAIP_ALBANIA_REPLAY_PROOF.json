@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "authorCandidate": true,
+  "identity": {
+    "latest": {
+      "date": "2026-10-01",
+      "amdt": "006/2026"
+    },
+    "pages": 2
+  },
+  "points": 35,
+  "segments": 37,
+  "joinedRoutes": 17,
+  "directions": 37,
+  "numericBands": 37,
+  "navSpecs": 37,
+  "stats": {
+    "headers": 68,
+    "unread": 0,
+    "distance_rejected": 0,
+    "rows": 193,
+    "published_gaps": 0,
+    "routes": 17,
+    "conflicting_points": 0,
+    "precision_reconciled": 0,
+    "unjoined": 0
+  },
+  "repeatIdentical": true,
+  "convertedSha256": "bb6d86f86485fdeaba6f0d44ed348f9e08cf9d595361465974d77d1918aa99ec",
+  "archiveSha256": "ce8fcae217f23778f4391f036366ef8c5f0fbb953d3b539c448aab328a079b80",
+  "sources": [
+    {
+      "url": "https://www.albcontrol.al/aip/",
+      "sha256": "82310c4f04059e6a1582247dbb49e1aad14478453d0b575ac9cf78c0e7f746be",
+      "bytes": 322850
+    },
+    {
+      "url": "https://www.albcontrol.al/al/aip/01-OCT-2026-A/2026-10-01-AIRAC/html/LA-cover-en-GB.html",
+      "sha256": "44347cd4da9a77d1b8ab4c1dfe53fd33b753e438ffcab0ddc03cd865f00de0af",
+      "bytes": 2941
+    },
+    {
+      "url": "https://www.albcontrol.al/al/aip/01-OCT-2026-A/2026-10-01-AIRAC/html/eAIP/LA-GEN-0.1-en-GB.html",
+      "sha256": "f083065ef331a1b164b26a70fd2509eb8e51d4b22266dabdc8f4f0b4df1f6f05",
+      "bytes": 108991
+    },
+    {
+      "url": "https://www.albcontrol.al/al/aip/01-OCT-2026-A/2026-10-01-AIRAC/html/eAIP/LA-GEN-2.1-en-GB.html",
+      "sha256": "5a9f3c1c8911fea6e62330f111c6f8a309d382fd93ebe422b85c5f7b82c2d173",
+      "bytes": 19004
+    },
+    {
+      "url": "https://www.albcontrol.al/al/aip/01-OCT-2026-A/2026-10-01-AIRAC/html/eAIP/LA-ENR-4.4-en-GB.html",
+      "sha256": "ff0171ab057fc51184ab71ca6939e67912085534a261713adddc48c9fa9d5eae",
+      "bytes": 20098
+    },
+    {
+      "url": "https://www.albcontrol.al/al/aip/01-OCT-2026-A/2026-10-01-AIRAC/html/eAIP/LA-ENR-3.2-en-GB.html",
+      "sha256": "01138e0ab5d07aa7009cfce36df1d7c79fea6a654b6e7556aa89cf6655f5220a",
+      "bytes": 128162
+    },
+    {
+      "url": "https://www.albcontrol.al/al/aip/01-OCT-2026-A/2026-10-01-AIRAC/html/eAIP/LA-AD-2.LATI-en-GB.html",
+      "sha256": "dcd273f3317d7ea50218e1bc4ede3fcb7ec94951a3eef2e96a0508799a175aa4",
+      "bytes": 193138
+    }
+  ],
+  "procedures": {
+    "sha256": "dcd273f3317d7ea50218e1bc4ede3fcb7ec94951a3eef2e96a0508799a175aa4",
+    "readings": {
+      "SID": {
+        "tables": 0,
+        "warnings": [
+          "coding-tables-unread"
+        ]
+      },
+      "STAR": {
+        "tables": 0,
+        "warnings": [
+          "coding-tables-unread"
+        ]
+      },
+      "IAC": {
+        "tables": 0,
+        "warnings": [
+          "coding-tables-unread"
+        ]
+      }
+    }
+  },
+  "installed": false,
+  "nilOriginalAssessments": [
+    {
+      "part": "3.1",
+      "state": "published-NIL-original-assessment",
+      "sha256": "795357b0ffa8bb0c95b7f78b16ca34315e3f428e261fcbced8d53546949716e8",
+      "inRouteDeclaration": false
+    },
+    {
+      "part": "3.3",
+      "state": "published-NIL-original-assessment",
+      "sha256": "3c72cb13c733ed80176a1051890a6e58400b3f4705f9ddac32ac0364f6242285",
+      "inRouteDeclaration": false
+    }
+  ]
+}

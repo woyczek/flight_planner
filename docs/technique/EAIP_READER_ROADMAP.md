@@ -1,5 +1,32 @@
 # eAIP reader roadmap and session handoff
 
+## Author branch rebase handoff
+
+The branch now follows origin/v3 2b2b8e128. The previous unintegrated author
+lots were rebased, not duplicated: indexed IndSub 5f6d84a22 becomes 6d80da21e;
+metric-column cefc5463a becomes da364d7e6. Their reader code is unchanged by
+the rebase. Do not integrate both old and rebased copies of either lot.
+
+## Current extension: Albania shared inline-reference AWY
+
+| Country / retained issue | AWY | Points | SID | STAR | APP | Measured reading / watch |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Albania, 1 October 2026, AMDT 006/2026 | 1-I | 1-I | 0 assessed | 0 assessed | 0 assessed | 37 legs, all 17 source routes joined, 35 points; directions, bands and navigation specifications on every leg. No unread/distance/conflict/gap event in retained ENR 3.2/4.4. ENR 3.1/3.3 NIL originals assessed separately. |
+| Mauritius, retained publication 23 July 2026 | 1-U | 1-U | 0 | 0 | 0 | Original index/menu/body pages retained; existing publication identity/date grammar refuses. No author country gain or active declaration. |
+
+[Declaration, proof, limits and next work](EAIP_ALBANIA_SHARED_REUSE.md).
+The Annex family reuses the source, datum, point, direction and geometry kernels;
+no national reader copy or active installation. 649 focused cases pass and 24
+prior full conversions remain identical with the owner stamp held equal. LATI
+SID/STAR/IAC replay finds no coding tables, so no procedure gain is claimed.
+Next: qualify compatible procedure originals and further declarations; Mauritius
+requires source binding evidence rather than invented metadata/date defaults.
+
+Read origin/v3 SPEC before each writing iteration. This remains the single
+journal; originals local-first in data/local, invented cases, pure bounded
+readers, no noreg/browser/active install/push, final rebase and final-only commits.
+E:/DEFA-new stays read-only. VAC panel not replayed; LFSB remains technical debt.
+
 ## Current extension: Viet Nam shared metric-column AWY
 
 | Country / retained issue | AWY | Points | SID | STAR | APP | Measured reading / watch |

@@ -6080,3 +6080,31 @@ source row/column evidence, schema and the single owner reading version; HTML
 has no guessed physical PDF page. Candidate declarations do not activate intake
 or qualify a new procedure kind. Every new State needs its own invented cases
 and actual original replay before integration.
+
+
+#### Declared inline beacon reference in a point coordinate cell
+
+The shared Annex published-column layout accepts pointReference inline-vor-dme
+as a closed opt-in. The complete additional six-cell navigation-accuracy /
+magnetic-bearing / geodesic-distance / upper-lower / direction / remarks
+header, its physical spans and two arrow columns must qualify. Existing
+headers and declarations retain their old interpretation. Each State supplies
+its own literal source identity, member roles, bounds and pointSpans; there
+is no State, host, filename or executable-pattern dispatch.
+
+The point's own validated latitude/longitude remain the sole position. After
+them, only an explicit two/three-character beacon identifier, three-digit degree
+bearing (up to two decimals, 0..360), positive bounded NM distance and integer
+FT elevation form the supported reference suffix, with an empty next cell.
+The reference is retained as raw source context, never converted into a point,
+track, datum, permission or coordinate correction. Unknown suffixes/units,
+extra coordinates, damaged positions or incompatible spans are counted unread
+and break adjacency. The common printed-distance concordance is unchanged.
+
+Source row/column and raw-byte sha256 evidence remain in the common output;
+HTML has no invented physical PDF page. The source-read cycle/schema and sole
+owner reading version are stamped by common conversion. The reader consumes
+only supplied original texts/parameters, never a base, previous output, file,
+network or clock. Existing byte, cell/row, object, JSON and work bounds continue
+to apply, with exact/over-bound invented counterproof. A candidate declaration
+is not an active intake or an operational/national completeness assertion.
