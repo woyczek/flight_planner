@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Données › carte X-Plane : le bloc « Différentiel avec X-Plane » (maquette 390, 30 déc. 2026)</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #fff;
+  --ink: #1b1f24;
+  --muted: #59636e;
+  --line: #d0d7de;
+  --soft: #f6f8fa;
+  --ok: #1a7f37;
+  --warn: #7d4e00;
+  --accent: #0b5cad;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14181d;
+    --ink: #e6e9ed;
+    --muted: #9aa5b1;
+    --line: #343c45;
+    --soft: #1b2128;
+    --ok: #56d364;
+    --warn: #e3b341;
+    --accent: #58a6ff;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.4 system-ui, sans-serif;
+  max-width: 390px;
+}
+h1 {
+  font-size: 1.05rem;
+  margin: 0 0 4px;
+}
+h2 {
+  font-size: .95rem;
+  margin: 18px 0 6px;
+  color: var(--muted);
+}
+p {
+  margin: 6px 0;
+}
+.f-muted {
+  color: var(--muted);
+}
+.f-ok {
+  color: var(--ok);
+}
+.f-warn {
+  color: var(--warn);
+}
+.d-xpdiff {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--line);
+  background: var(--soft);
+}
+.d-xp-title {
+  margin: 0 0 6px;
+}
+.d-verbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+button {
+  min-height: 44px;
+  padding: 6px 14px;
+  font: inherit;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+button:disabled {
+  opacity: .55;
+}
+</style>
+</head>
+<body>
+<h1>Carte X-Plane › « Différentiel avec X-Plane »</h1>
+<p class="f-muted">Sous le bloc « Enregistreur de consommation ». Niveau 3 (diagnostic). Le bouton ne part que d'un clic réel ; griser = toujours une raison écrite à côté ; aucun chemin à l'écran.</p>
+
+<h2>A. Prêt (dossier réglé, coche posée, réseau lu)</h2>
+<div class="d-xpdiff"><p class="d-xp-title"><b>Différentiel avec X-Plane</b></p>
+<p class="f-muted">Compare les voies de la base officielle avec le réseau X-Plane déjà lu : sens ou niveaux absents de la base, contradictions. Écrit un fichier texte sur ce poste, rien n’est envoyé.</p>
+<p class="d-verbs"><button class="primary">Écrire le différentiel</button></p></div>
+
+<h2>B. Après l'écriture</h2>
+<div class="d-xpdiff"><p class="d-xp-title"><b>Différentiel avec X-Plane</b></p>
+<p class="f-muted">Compare les voies … rien n’est envoyé.</p>
+<p class="d-verbs"><button class="primary">Écrire le différentiel</button></p>
+<p class="f-muted f-ok">Écrit : 412 lignes dans « differential_2610.txt », dossier « local/xplane » des données du poste.</p>
+<p class="f-muted">Sens absent : 301 · sens contraire : 9 · niveaux absents : 88 · niveaux contraires : 14</p>
+<p class="d-verbs"><button>Ouvrir le dossier des données</button></p></div>
+
+<h2>C. Tronçons écartés (fichier abîmé)</h2>
+<div class="d-xpdiff"><p class="d-xp-title"><b>Différentiel avec X-Plane</b></p>
+<p class="d-verbs"><button class="primary">Écrire le différentiel</button></p>
+<p class="f-muted f-ok">Écrit : 0 ligne dans « differential_2610.txt », dossier « local/xplane » des données du poste.</p>
+<p class="f-muted">Sens absent : 0 · sens contraire : 0 · niveaux absents : 0 · niveaux contraires : 0</p>
+<p class="f-muted f-warn">1 tronçon officiel illisible écarté : le fichier est incomplet, ce n’est pas « aucun écart ».</p>
+<p class="d-verbs"><button>Ouvrir le dossier des données</button></p></div>
+
+<h2>D. Grisé, avec la raison (trois cas)</h2>
+<div class="d-xpdiff"><p class="d-xp-title"><b>Différentiel avec X-Plane</b></p>
+<p class="d-verbs"><button class="primary" disabled>Écrire le différentiel</button></p>
+<p class="f-muted">Indiquez d’abord le dossier d’X-Plane ci-dessus.</p></div>
+<div class="d-xpdiff" style="margin-top:8px"><p class="d-verbs"><button class="primary" disabled>Écrire le différentiel</button></p>
+<p class="f-muted">Cochez d’abord l’usage personnel d’X-Plane.</p></div>
+<div class="d-xpdiff" style="margin-top:8px"><p class="d-verbs"><button class="primary" disabled>Écrire le différentiel</button></p>
+<p class="f-muted">Le réseau X-Plane n’est pas encore lu : « Enregistrer » le lit.</p></div>
+
+<h2>Décisions proposées</h2>
+<p class="f-muted">1. Niveau 3 : c'est un outil de diagnostic (le fichier se transmet à AeroDB), pas un geste courant. 2. Pas de chemin : le fichier est nommé, son dossier est dit « local/xplane » des données du poste, « Ouvrir le dossier des données » reprend le geste de Réglages (l'identifiant seul). 3. Un échec est une notification à phrase fermée par code, jamais le texte du lanceur.</p>
+</body>
+</html>

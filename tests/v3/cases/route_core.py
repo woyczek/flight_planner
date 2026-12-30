@@ -4108,3 +4108,96 @@ def k3267(c):
     }
     for key in want:      # one comparison per key: a red case says WHICH part moved
         c.eq(got[key], want[key], f'xplane/diff, {key}: the guard and its reasons, one file with its header and tab-separated lines, only that file written (the one of another cycle goes), the name and never a path, hostile cells made plain and short, the three bounds, the arguments of build', what=key)
+
+
+@case('K3268', 'Données › X-Plane card, the block « Différentiel avec X-Plane » (modules/data/xpdiff.js): a button that goes only on a real click, sends `{}` to the verb xplane/diff, is greyed with a written reason (folder, tick, network not read), says the result as counts and the NAME of the file (never a path), opens the data folder by its id alone, answers a refusal by the closed sentence of its code; every text is in four languages; an answer with values off the lists draws no markup',
+      'K', static=True, tags=('launcher', 'security'),
+      rule='the ergonomist, 30 Dec 2026 (the user: « tu peux vérifier avec xplane, et sortir un différentiel que je transmets à codex »): on his gesture only; reuse the gesture that exists to tell where a file is, without a path, no new mechanism; Sécurisation: the page gives the launcher nothing but `{}`')
+def k3268(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    c.ok(node is not None, 'node is needed', 'node found')
+    script = r"""
+const ST = await import('./modules/data/state.js');
+const M = await import('./modules/data/xpdiff.js');
+const { TXD } = await import('./modules/data/xpdiff_texts.js');
+const calls = [], opened = [], notes = [];
+let answer = null, openAnswer = { ok: true };
+const mkS = (level, data, certified = true, known = ['xplane/diff']) => ({
+  ctx: { launcher: { job: async (route, body) => { calls.push([route, body]); return answer; }, call: async (route, body) => { opened.push([route, body]); return openAnswer; } },
+    level, lang: () => 'fr', t: (row, v) => (Array.isArray(row) ? row[0] : String(row)).replace(/\{(\w+)\}/g, (m, k) => v ? (v[k] ?? '') : m), notify: (t, k) => notes.push([t, k]) },
+  known, certified, certSources: ['xplane'], xp: { data, build: { state: 'idle' } }, pub: {}, lane: null
+});
+const OK = { configured: true, state: 'ok', built: '2610' };
+const view = html => /data-xd-state="([\w-]+)"/.exec(html)?.[1] ?? null;
+const btn = html => [...html.matchAll(/<button[^>]*data-act="(xpdiff-[a-z]+)"([^>]*)>/g)].map(m => [m[1], / disabled/.test(m[2])]);
+const out = {};
+// 1. the states: a written reason for each greyed button
+const states = { folder: [{ configured: false, state: null }, true], bad: [{ configured: true, state: 'missing' }, true], tick: [OK, false], net: [{ configured: true, state: 'ok', built: null }, true], ready: [OK, true] };
+out.states = {};
+for (const [name, [data, cert]] of Object.entries(states)) {
+  ST.setState(mkS(3, data, cert));
+  const html = M.xpdiffHtml(false);
+  out.states[name] = { view: view(html), buttons: btn(html), why: /data-xd-why/.test(html), leak: /[{}\\]|[A-Za-z]:[\\/]/.test(html) };
+}
+ST.setState(mkS(3, OK)); out.busy = btn(M.xpdiffHtml(true));
+ST.setState(mkS(3, OK, true, [])); out.noVerb = M.xpdiffHtml(false);
+ST.setState(mkS(3, null)); out.noData = M.xpdiffHtml(false);
+// 2. four languages, the reasons
+const leaves = (o, path = '') => Array.isArray(o) && typeof o[0] === 'string' ? [[path, o]] : Object.entries(o).flatMap(([k, v]) => leaves(v, path + '/' + k));
+out.langs = leaves(TXD).filter(([, a]) => a.length !== 4 || a.some(x => typeof x !== 'string' || x.length < 2)).map(([p]) => p);
+out.reasons = Object.keys(TXD.reason).sort();
+// 3. the gestures
+ST.setState(mkS(3, OK)); calls.length = 0;
+await M.xpdiffGesture('xpdiff-write', true);   // nothing is shown yet: the state is not drawn, so S.xd does not exist
+M.xpdiffHtml(false);
+await M.xpdiffGesture('xpdiff-write', false);
+out.untrusted = calls.length;
+answer = { state: 'done', result: { ok: true, zones: 2, lines: 7, counts: { 'direction-missing': 3, 'direction-conflict': 1, 'limits-missing': 2, 'limits-conflict': 1 }, truncated: false, ignored: 2, cycle: '2610', file: 'differential_2610.txt' } };
+await M.xpdiffGesture('xpdiff-write', true);
+out.sent = calls.map(x => [x[0], x[1].set, x[1].verb, x[1].args]);
+const html = M.xpdiffHtml(false);
+out.result = { has: /data-xd-result/.test(html), n7: html.includes('7 ligne'), file: html.includes('differential_2610.txt'), counts: html.includes('Sens absent : 3') && html.includes('niveaux contraires : 1'), ignored: html.includes('2 tronçons officiels illisibles écartés'), open: btn(html).map(b => b[0]),
+  leak: /[A-Za-z]:[\\/]|\\\\/.test(html) };
+await M.xpdiffGesture('xpdiff-open', true);
+out.opened = opened.slice();
+openAnswer = null; await M.xpdiffGesture('xpdiff-open', true);
+out.noteOpen = notes.at(-1);
+// 4. a refusal is the closed sentence of its code; an unknown code or no answer is « refused »; nothing of the launcher's text is shown
+for (const [k, a] of Object.entries({ net: { ok: false, reason: 'no-network' }, hostile: { ok: false, reason: 'C:\\Users\\x\\secret <b>' }, none: null, giant: { ok: true, lines: 1e99, file: 'C:\\x\\y.txt', counts: { 'direction-missing': -4 } } })) {
+  answer = a ? { state: 'done', result: a } : null; notes.length = 0;
+  await M.xpdiffGesture('xpdiff-write', true);
+  out['note_' + k] = notes.at(-1) ?? null;
+}
+out.exp = { net: TXD.reason['no-network'][0], refused: TXD.reason.refused[0] };
+// 5. level 2: not drawn, not sent
+ST.setState(mkS(2, OK)); calls.length = 0;
+M.xpdiffHtml(false);
+out.level2 = [(await import('./modules/data/levels.js')).chapterShown(2, 'xplane-diff'), M.xpdiffChapter(false)];
+await M.xpdiffGesture('xpdiff-write', true);
+out.level2calls = calls.length;
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script], cwd=str(ROOT), capture_output=True, text=True, timeout=90)
+    c.ok(r.returncode == 0 and r.stdout.strip() != '', r.stderr[-600:], 'the block runs in node')
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    st = out['states']
+    c.eq({k: (v['view'], v['buttons'], v['why'], v['leak']) for k, v in st.items()},
+         {'folder': ('folder', [['xpdiff-write', True]], True, False), 'bad': ('folder', [['xpdiff-write', True]], True, False), 'tick': ('tick', [['xpdiff-write', True]], True, False),
+          'net': ('net', [['xpdiff-write', True]], True, False), 'ready': ('ready', [['xpdiff-write', False]], False, False)},
+         'each state draws its own block: the button is greyed with a written reason (folder, tick, network not read) and open only when all three are met', what='states')
+    c.eq([out['busy'], out['noVerb'], out['noData']], [[['xpdiff-write', True]], '', ''], 'greyed during an operation; no block without the verb or without the folder read', what='busy')
+    c.eq([out['langs'], out['reasons']], [[], sorted(['not-personal', 'not-configured', 'missing', 'not-xplane', 'refused', 'no-network', 'no-zones', 'unreadable', 'write-failed'])],
+         'every text is [fr, en, de, es] and the reasons are exactly the closed codes of the verb', what='four languages')
+    c.eq([out['untrusted'], out['sent']], [0, [['regen/job', 'xplane', 'diff', {}]]], 'a click that is not a real one sends nothing; the page sends the verb xplane/diff with `{}` and nothing else', what='gesture')
+    c.eq(out['result'], {'has': True, 'n7': True, 'file': True, 'counts': True, 'ignored': True, 'open': ['xpdiff-write', 'xpdiff-open'], 'leak': False},
+         'after a success: the number of lines, the NAME of the file, the four counts, the legs set aside (a warning line), and « Ouvrir le dossier des données »; no path', what='result')
+    c.eq([out['opened'], out['noteOpen'][1]], [[['folders/open', {'id': 'data'}]], 'err'], 'the open gesture sends the folder id alone (the gesture of Réglages); a failure is a notification', what='open')
+    c.eq([out['note_net'], out['note_hostile'], out['note_none'], out['note_giant']],
+         [[out['exp']['net'], 'err'], [out['exp']['refused'], 'err'], [out['exp']['refused'], 'err'], [out['exp']['refused'], 'err']],
+         'a refusal is the closed sentence of its code; an unknown code, no answer, or an answer whose file name has not the closed form is « refused », never the launcher\'s text', what='refusals')
+    c.eq([out['level2'], out['level2calls']], [[False, ''], 0], 'below its level (the chapter is at 3) nothing is drawn and the gesture sends nothing', what='level')
+    src = (ROOT / 'modules' / 'data' / 'xpdiff.js').read_text(encoding='utf-8')
+    c.eq([re.findall(r'\binnerHTML\b|\bpath\b\s*[:=]', src.split('\n', 4)[4])], [[]], 'xpdiff.js writes no innerHTML and handles no path', what='no path')
