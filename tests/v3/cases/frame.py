@@ -29739,31 +29739,24 @@ def k3431(c):
     c.check_errors()
 
 
-@case('K3433', 'Settings › Backup, the work that was SYNCHRONISED then changed offline: a report that the repository already has (the copy in `docs`) and that the pilot rewrote with no connection (the new version waits in `pending`) is twice in the file — the old version in `frame.docs`, the new one in `frame.pending` — and after the device lost it, the take-back brings back the CHANGED version, not the old one',
+@case('K3433', 'Settings › Backup, the work that was SYNCHRONISED then changed offline: a file that holds a report twice — the old version in `frame.docs` (the copy the repository gave), the changed one in `frame.pending` (written with no connection) — gives back the CHANGED version on a device that lost it, not the old one (the file is composed in the case: the bench has no repository to make a write wait)',
       'K', designs=('standard',), screens=False, phone=True, night=False, langs4=False, tags=('backup',),
       rule='the ergonomist and the relay, 30 Dec 2026: « un document DÉJÀ synchronisé puis modifié hors ligne … sur un appareil vide, la reprise remet l\'ancienne, puis écarte la nouvelle sans le dire » ; the twin of K3431')
 def k3433(c):
     path = 'cr/reports/2026/C-SYNC.json'
     c.page.clock.set_fixed_time('2026-12-24T10:00:00Z')
-    c.open('settings?card=backup', docs=LEVEL3 + [[path, {'id': 'C-SYNC', 'text': 'OLD-VERSION'}, 'record']])
-    c.until("!!document.querySelector('[data-card=backup] [data-backup-last]') && !!window.FrameData", timeout=20000, what='the Backup card')
-    where = """async (p) => { const db = await new Promise((res, rej) => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) });
-      const get = st => new Promise(res => { const q = db.transaction(st).objectStore(st).get(p); q.onsuccess = () => res(q.result ? JSON.parse(q.result.text) : null); q.onerror = () => res(null) });
-      const out = { docs: await get('docs'), pending: await get('pending') }; db.close(); return out }"""
-    # the pilot rewrites it with no connection, as a module does: the copy stays, the new version waits
-    c.js("""async (p) => { await window.FrameData.adapter({ id: 'case-report', reads: ['cr/'], writes: [{ prefix: 'cr/', policy: 'document' }] }).put(p, { id: 'C-SYNC', text: 'NEW-VERSION' }) }""", path)
-    c.eq(c.js(where, path), {'docs': {'id': 'C-SYNC', 'text': 'OLD-VERSION'}, 'pending': {'id': 'C-SYNC', 'text': 'NEW-VERSION'}}, 'premise: the old version is the copy, the changed one waits', what='premise')
-    c.js("""() => { window.__dl = []; window.__dlText = null; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () {
-      if (this.download) { window.__dl.push(this.download); fetch(this.href).then(r => r.text()).then(t => window.__dlText = t) } else click.call(this) } }""")
-    c.tap('[data-card=backup] [data-act=export]')
-    c.until("window.__dl.length === 1 && !!window.__dlText", timeout=20000, what='the file is given')
-    text = c.js("() => window.__dlText")
+    c.open('settings?card=backup', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-card=backup] [data-backup-last]') && !!window.FrameData && !!window.SogBackup", timeout=20000, what='the Backup card')
+    # the file is COMPOSED here, exactly what a device with a real waiting write holds: the old version in `frame.docs` (the copy the repository gave), the changed one in `frame.pending` (written with no connection, not sent yet): the bench has no repository to wait for, so a real write would be settled into `docs` before the export
+    text = c.js("""async (p) => { const r = await window.SogBackup.build({ storage: window.localStorage, databases: {}, release: '', originClass: 'exclusive', hostName: location.hostname,
+      frame: { format: 'sog-frame-export/1', at: '2026-12-24T09:00:00.000Z', trigram: '',
+        docs: [{ path: p, text: JSON.stringify({ id: 'C-SYNC', text: 'OLD-VERSION' }), base: JSON.stringify({ id: 'C-SYNC', text: 'OLD-VERSION' }), rev: 'r1', at: 1, policy: 'document' }],
+        pending: [{ path: p, text: JSON.stringify({ id: 'C-SYNC', text: 'NEW-VERSION' }), at: '2026-12-24T08:00:00.000Z', author: 'ABC', module: 'report' }], conflicts: [] } });
+      return r.ok ? r.text : '' }""", path)
+    c.ok(bool(text), '', 'the file is composed')
     f = json.loads(text)
-    c.eq([[json.loads(d['text']).get('text') for d in f['frame']['docs'] if d['path'] == path], [json.loads(d['text']).get('text') for d in f['frame']['pending'] if d['path'] == path]], [['OLD-VERSION'], ['NEW-VERSION']], 'the file holds both: the old version in `frame.docs`, the changed one in `frame.pending`', what='in the file')
-    # the device lost it, then takes the file back
-    c.js("""async (p) => { const db = await new Promise((res, rej) => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) });
-      await new Promise((res, rej) => { const tx = db.transaction(['docs', 'pending'], 'readwrite'); tx.objectStore('docs').delete(p); tx.objectStore('pending').delete(p); tx.oncomplete = res; tx.onerror = () => rej(tx.error) }); db.close() }""", path)
-    c.eq(c.js(where, path), {'docs': None, 'pending': None}, 'the device lost it', what='lost')
+    c.eq([[json.loads(d['text']).get('text') for d in f['frame']['docs'] if d['path'] == path], [json.loads(d['text']).get('text') for d in f['frame']['pending'] if d['path'] == path]], [['OLD-VERSION'], ['NEW-VERSION']], 'premise: the file holds both, the old version in `frame.docs`, the changed one in `frame.pending`', what='in the file')
+    c.eq(c.doc(path), None, 'the device has nothing at that path', what='empty device')
     c.js("() => { document.querySelector('[data-file]').dataset.mode = 'merge' }")
     c.page.set_input_files('[data-file]', {'name': 'backup.json', 'mimeType': 'application/json', 'buffer': text.encode()})
     c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=15000, what='the question')
@@ -29771,6 +29764,7 @@ def k3433(c):
     c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end')
     c.eq(c.doc(path), {'id': 'C-SYNC', 'text': 'NEW-VERSION'}, 'the CHANGED version is what comes back, not the old one the repository had', what='back')
     c.check_errors()
+
 
 
 @case('K3432', 'Settings › Backup, the line « since » when the card enters the page AFTER its drawing (`statusHtml` only returns text): the element is waited for, the line is then filled — « Depuis : 1 compte rendu à sauvegarder. » for a report written since — and marked finished (`data-since-done`); when the card never comes, nothing is thrown, nothing is written',
