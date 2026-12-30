@@ -177,3 +177,138 @@ def k3390(c):
     c.eq([d.get('started'), (d.get('level') or {}).get('ft')], [None, 13000],
          'the flight ended AND the level Fuel wrote in between kept (red before: the level of the read, 12 000 ft)', what='[started, level]')
     c.check_errors()
+
+
+def _reports_here(c):
+    """The numbers of « Mes derniers CR », read again from a fresh mounting of the report (the list is drawn at mounting)."""
+    c.js("() => { location.hash = '#flightlog' }")
+    c.until("!!document.querySelector('[data-module=flightlog]')", timeout=12000, what='Mes vols is mounted')
+    c.wait(1500)
+    log = norm(c.text('[data-module=flightlog]'))
+    c.js("() => { location.hash = '#report' }")
+    _drawn(c)
+    c.js(f"document.querySelector('{R} [data-recent]').open = true")
+    c.wait(400)
+    mine = c.js(f"[...document.querySelectorAll('{R} [data-open]')].map(b => b.dataset.open)")
+    return mine, log
+
+
+@case('K3417', 'Report: a report saved while the repository cannot take it survives the arrival of newer files from another device (still in « Mes derniers CR » and in '
+      'Mes vols, sent at the next synchronisation); the same report number written on both sides keeps the newest, the other one in the conflicts, and says so',
+      'G', tags=('report', 'data'), designs=('standard',), screens=True, phone=False, night=False,
+      rule='the ergonomist (30 Dec, the V2 register\'s silent loss checked on the V3 path): V3 writes one file per report through the data layer (docs + pending); '
+           'a pull never drops a waiting write, a report number written on both sides goes to the conflicts; invented reports LFXC -> LFXD, F-GXXX, F-GBBB')
+def k3417(c):
+    import json
+    import re
+    remote = {'head': 'h1', 'tree': {}, 'files': {}, 'n': 1, 'push': 'down'}
+    posts = []
+
+    def changes(r):
+        r.fulfill(status=200, content_type='application/json', body=json.dumps({'head': remote['head'], 'tree': remote['tree']}))
+
+    def batch(r):
+        if remote['push'] == 'down':
+            return r.fulfill(status=503, content_type='application/json', body=json.dumps({'error': 'unavailable'}))
+        body = json.loads(r.request.post_data or '{}')
+        if body.get('parent') != remote['head']:   # the launcher refuses a send from an older head (« data/ a changé »)
+            return r.fulfill(status=409, content_type='application/json', body=json.dumps({'error': 'data/ changed'}))
+        posts.append(body)
+        remote['n'] += 1
+        for ch in body.get('changes', []):
+            txt = ch.get('text', ch.get('content'))
+            if txt is None:
+                remote['tree'].pop(ch['path'], None)
+                continue
+            remote['files'][ch['path']] = txt
+            remote['tree'][ch['path']] = f"p{remote['n']}"
+        remote['head'] = f"h{remote['n']}"
+        r.fulfill(status=200, content_type='application/json', body=json.dumps({'head': remote['head']}))
+
+    def data_file(r):
+        path = re.sub(r'^.*?/data/', '', r.request.url.split('?')[0])
+        if path in remote['files']:
+            return r.fulfill(status=200, content_type='application/json', body=remote['files'][path])
+        r.fallback()
+
+    def arrive(path, value):
+        """Another device writes `path`: a new head, a new revision of it."""
+        remote['n'] += 1
+        remote['files'][path] = json.dumps(value)
+        remote['tree'][path] = f"x{remote['n']}"
+        remote['head'] = f"h{remote['n']}"
+
+    def sync():
+        c.wait(3300)   # the launcher transport keeps a head it read for 3 s (HEAD_FRESH)
+        return c.js("() => FrameData.sync().then(r => ({ conflicts: r.conflicts || 0, error: String(r.error || r.lastError || '') }), e => ({ error: String(e && e.message || e) }))")
+
+    def save_from_flight():
+        c.tap(f'{R} [data-do="current"]')
+        c.until(f"document.querySelector('{R} [data-path=\"aircraft.0.registration\"]').value === 'F-GXXX'", what='the flight prefills the form')
+        before = set(c.js("() => FrameData.pendingList ? FrameData.pendingList().then(l => l.map(p => p.path)) : []") or [])
+        c.tap(f'{R} [data-do="save"]')
+        c.until("/Modification de/.test(document.querySelector('[data-module=report] .rp-head')?.textContent || '')", timeout=8000, what='saved')
+        c.wait(400)
+        after = c.js("() => FrameData.pendingList().then(l => l.map(p => p.path))")
+        new = [x for x in after if x.startswith('cr/reports/') and x not in before]
+        c.eq(len(new), 1, 'one report waits in the queue of the device', what='pending')
+        return new[0]
+
+    c.context.route(re.compile(r'/__setup/changes'), changes)
+    c.context.route(re.compile(r'/__setup/batch'), batch)
+    c.context.route(re.compile(r'/data/(cr|pilot)/'), data_file)
+    c.open('report', docs=_flight(), wait=False)
+    c.until("!!(window.FrameData && FrameData.launcher)", timeout=20000, what='the frame')
+    _drawn(c)
+    c.js("() => { FrameData.configure({ transport: { ...FrameData.launcher({}), quick: true }, identity: { trigram: 'ABC' } }) }")
+    # 1. a report saved while the repository refuses the send (503): it waits on the device
+    mine = save_from_flight()
+    c.ok(sync().get('error', '') != '', None, 'the send is refused (the repository is down)')
+    c.ok(mine in c.js("() => FrameData.pendingList().then(l => l.map(p => p.path))"), mine, 'refused: the report still waits')
+    # newer files arrive from another device, without it
+    other = {'schema': 1, 'updated_at': '2026-12-31T08:00:00Z', 'by': 'ABC', 'family': 'HEMS', 'metadata': {'date': '2026-12-29', 'missionId': 'X-903B'},
+             'aircraft': [{'registration': 'F-GBBB', 'type': 'C30J', 'callsign': 'DISTANT 1'}], 'navigation': {'dep': 'LFXD', 'arr': 'LFXC'}}
+    arrive('cr/reports/2026/X-903B.json', other)
+    sync()
+    c.eq(c.doc('cr/reports/2026/X-903B.json') and c.doc('cr/reports/2026/X-903B.json')['aircraft'][0]['registration'], 'F-GBBB', 'the file of the other device is read', what='arrived')
+    c.ok(c.doc(mine) is not None, mine, 'the report of the device is still there after the pull')
+    listed, log = _reports_here(c)
+    c.ok(mine in listed and 'cr/reports/2026/X-903B.json' in listed, listed, '« Mes derniers CR » lists both reports')
+    c.ok('F-GXXX' in log and 'F-GBBB' in log, log[:400], 'Mes vols shows both flights')
+    # 2. the next synchronisation sends it
+    remote['push'] = 'up'
+    sync()
+    sent = [ch['path'] for b in posts for ch in b.get('changes', [])]
+    c.ok(mine in sent, sent, 'the report waiting on the device leaves at the next synchronisation')
+    c.ok(mine not in c.js("() => FrameData.pendingList().then(l => l.map(p => p.path))"), None, 'sent: the queue no longer holds it')
+    c.ok(mine in remote['tree'], sorted(remote['tree']), 'the repository has it')
+    # 3. the same report number written on both sides, never sent from here: the newest wins, the other is kept and said
+    c.tap(f'{R} [data-do="new"]')
+    c.wait(600)
+    if c.count('.f-modal [data-ok]'):
+        c.tap('.f-modal [data-ok]')
+    _drawn(c)
+    remote['push'] = 'down'
+    twin = save_from_flight()
+    c.ok(twin != mine, twin, 'a second report, another number')
+    theirs = {'schema': 1, 'updated_at': '2099-01-01T00:00:00Z', 'by': 'ABC', 'family': 'HEMS', 'metadata': {'date': twin.split('/')[2] + '-12-30', 'missionId': twin.split('/')[-1][:-5]},
+              'aircraft': [{'registration': 'F-GBBB', 'type': 'C30J', 'callsign': 'DISTANT 2'}], 'navigation': {'dep': 'LFXC', 'arr': 'LFXD'}}
+    arrive(twin, theirs)
+    remote['push'] = 'up'
+    c.js("document.querySelector('#fNotes')?.querySelectorAll('.f-note [data-x]').forEach(x => x.click())")
+    c.wait(3300)
+    c.tap('#fSync')   # « Synchroniser » of the frame: its note says the conflicts
+    c.until("FrameData.status().then(s => s.conflicts > 0)", timeout=12000, what='a conflict is counted')
+    c.wait(800)
+    got = c.doc(twin)
+    c.eq(got and got['aircraft'][0].get('callsign'), 'DISTANT 2', 'the newest version (the other device, later updated_at) is the one kept', what='kept')
+    lost = c.js(f"() => FrameData.conflicts().then(cs => cs.filter(x => x.path === '{twin}').map(x => JSON.parse(x.lost).aircraft[0].registration))")
+    c.eq(lost, ['F-GXXX'], 'the version of this device is kept in the conflicts', what='lost kept')
+    notes = [norm(x) for x in c.note_log()]
+    chip = norm(c.text('#fSync'))
+    # the words of the screen today: the frame's note of the conflicts and its chip (they name no report)
+    c.ok(any('1 fichier modifié ailleurs en même temps' in n and 'la version la plus récente est gardée' in n for n in notes), notes, 'the screen says it: the note of the conflicts')
+    c.eq(chip, '1 conflit', 'the chip of the frame counts it', what='chip')
+    c.shot(f'K3417_{c.width}_conflit.png')
+    c.check_errors()
+
