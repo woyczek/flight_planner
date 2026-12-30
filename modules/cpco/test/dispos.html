@@ -376,10 +376,21 @@
   ck('addRange sur le fichier d\'un autre pilote : le document de MON pilote, sans rien reprendre de l\'autre', other.pilot === 'ABC' &&
     other.ranges.length === 1 &&
     !('va' in other), other);
-  const rm = D.removeRange(base, CTX, 0);
-  ck('removeRange : la plage de cet index part, le reste demeure', rm.ranges.length === 1 && rm.ranges[0].cat === 'conges', rm.ranges);
-  ck('removeRange : un index hors de la liste, négatif ou non entier → null', [2, -1, 0.5, '0', null].every(i => D.removeRange(base, CTX,
-    i) === null));
+  const [held, off] = D.readWeek(base, MINE).ranges,
+    rm = D.removeRange(base, CTX, held);
+  ck('removeRange : la plage de ces heures et de cette catégorie part, le reste demeure', rm?.ranges.length === 1 && rm.ranges[0].cat ===
+    'conges', rm);
+  ck('removeRange : un numéro, une plage dont une heure ou la catégorie diffère, une plage illisible → null', [0, null, 'x', {}, {
+    ...held,
+    end: '2026-12-23T19:30'
+  }, {
+    ...held,
+    cat: 'tout'
+  }].every(x => D.removeRange(base, CTX, x) === null));
+  ck('removeRange : une indisponibilité est reconnue avec ou sans son motif (un autre appareil ne l\'écrit pas)', D.removeRange(base, CTX, {
+    ...off,
+    cat: 'indispo'
+  })?.ranges.length === 1);
   const prev = {
     schema: 3,
     pilot: 'ABC',
@@ -408,11 +419,25 @@
       ...prev,
       week: W
     }, CTX) === null);
-  const cl = D.clearWeek(base, CTX);
-  ck('clearWeek : la semaine vide, ses champs gardés restent', cl.ranges.length === 0 && cl.background.length === 0 && cl.va === 'SOG');
-  const back = D.withRanges(cl, CTX, D.readWeek(base, MINE).ranges);
-  ck('withRanges : remet une semaine telle qu\'elle était (« Annuler »)', JSON.stringify(back.ranges) === JSON.stringify(D.readWeek(base,
-    MINE).ranges));
+  const late = r('2026-12-22T18:00', '2026-12-22T20:00'),
+    placed = D.readWeek(cp, MINE).ranges,
+    onto = safe(() => D.copyPrevious(prev, CTX, doc([late, r('2026-12-21T20:00', '2026-12-21T21:00', 'defense')])));
+  ck('copyPrevious : posée SOUS ce que la semaine a reçu entre-temps, jamais par-dessus', onto.ok && onto.v?.ranges.map(x =>
+      `${x.start.slice(8)} ${x.cat}`).join() ===
+    '21T19:00 tout,21T20:00 defense,21T21:00 tout,22T18:00 tout,25T00:00 conges,27T22:00 tout', onto);
+  const again = safe(() => D.putBack(rm, CTX, [held]));
+  ck('putBack : « Annuler » d\'une suppression remet la plage', again.ok && JSON.stringify(again.v.ranges) === JSON.stringify(D.readWeek(
+    base,
+    MINE).ranges), again);
+  const under = safe(() => D.putBack(doc([r('2026-12-23T19:00', '2026-12-23T21:00', 'sol')]), CTX, [held]));
+  ck('putBack : seulement là où rien n\'est arrivé : ce que l\'autre appareil a déclaré reste entier', under.ok && under.v.ranges.map(x =>
+    `${x.start.slice(11)}-${x.end.slice(11)} ${x.cat}`).join() === '18:00-19:00 defense,19:00-21:00 sol', under);
+  const back = safe(() => D.takeBack(onto.v, CTX, placed));
+  ck('takeBack : « Annuler » de « Comme la semaine dernière » retire ce que ce geste a posé (même coupé), garde l\'arrivée', back.ok && back
+    .v
+    ?.ranges.map(x => `${x.start.slice(8)} ${x.cat}`).join() === '21T20:00 defense,22T18:00 tout', back);
+  ck('takeBack : une plage allongée depuis sur un autre appareil n\'est plus celle du geste : elle reste', safe(() => D.takeBack(doc([r(
+    '2026-12-21T19:00', '2026-12-21T23:30')]), CTX, placed)).v?.ranges.length === 1);
 
   // ---- le motif d'une indisponibilité (ergonome, 29/12) : jamais dans le fichier que tous lisent, jamais à l'écran d'un autre
   const cats4 = [r('2026-12-21T00:00', '2026-12-22T00:00', 'conges'), r('2026-12-22T09:00', '2026-12-22T12:00', 'recup'), r(
@@ -479,8 +504,9 @@
   ck('les opérations ne touchent pas le document donné (pures)', base.ranges.length === 2 && base.pirate === '<img src=x>' && prev.ranges[0]
     .start ===
     '2026-12-14T19:00');
-  const dGarbage = safe(() => [D.addRange('x', CTX, 'y'), D.removeRange(5, {}, 0), D.copyPrevious([], null), D.clearWeek(null, undefined), D
-    .withRanges(null,
+  const dGarbage = safe(() => [D.addRange('x', CTX, 'y'), D.removeRange(5, {}, 0), D.copyPrevious([], null), D.putBack(null, undefined, 5),
+    D
+    .takeBack(null,
       CTX, 'x'), D.overlapOf(null, null, null), D.spillOf(null, null)
   ]);
   ck('les opérations sur des entrées hostiles ne lèvent jamais', dGarbage.ok, dGarbage);

@@ -1,0 +1,183 @@
+<!doctype html>
+<!-- Banc du geste de « Mes disponibilités » (modules/cpco/gesture.js) : un geste ne touche que SA plage, sur la semaine telle qu'elle est au
+     moment d'écrire ; l'écriture conditionnelle refusée relit et repose le geste ; le motif d'une indisponibilité reste sur l'appareil. Le
+     magasin est un faux (deux documents en mémoire), trigramme et plages inventés (ABC). window.__bench = { done, pass, fail, rows }. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>gesture — bench</title>
+</head>
+<body>
+<h1 style="font-size:16px">gesture.js — bench</h1>
+<pre id="out"></pre>
+<script type="module">
+  import * as D from '../dispos.js?v=0';
+  import {
+    writeGesture
+  } from '../gesture.js?v=0';
+  const out = document.getElementById('out'),
+    rows = [];
+  /** Une vérification : nom, vrai ou faux, ce qu'on a mesuré. */
+  function ck(name, ok, got = '') {
+    rows.push({
+      name,
+      ok: !!ok,
+      detail: ok ? '' : typeof got === 'string' ? got : JSON.stringify(got)
+    });
+    const l = document.createElement('div');
+    l.textContent = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + rows[rows.length - 1].detail}`;
+    out.append(l);
+  }
+  const W = '2026-W52',
+    OPS = {
+      tri: 'ABC',
+      week: W,
+      now: Date.parse('2026-12-23T10:00:00Z'),
+      cats: D.DEFAULT_CATEGORIES
+    },
+    PATH = 'disponibilites/ABC/2026-W52.json',
+    WHY = 'device/availability/ABC/2026-W52.json',
+    r = (day, a, b, cat = 'tout') => ({
+      start: `2026-12-${day}T${a}`,
+      end: `2026-12-${day}T${b}`,
+      cat
+    }),
+    MON = r(21, '18:00', '20:00'),
+    WED = r(23, '18:00', '20:00'),
+    FRI = r(25, '18:00', '20:00', 'vol_hors'),
+    file = ranges => ({
+      schema: 3,
+      pilot: 'ABC',
+      week: W,
+      tz: 'UTC',
+      ranges
+    }),
+    say = v => (v?.ranges || []).map(x => `${x.start.slice(8, 10)}:${x.cat}`).join();
+
+  /** Un magasin en mémoire, à la forme de ctx.data : before(n) est appelé juste avant la n-ième écriture partagée (l'autre appareil arrive là). */
+  function store(docs, before = () => {}) {
+    const m = new Map(Object.entries(docs).map(([k, v]) => [k, JSON.stringify(v)])),
+      log = [];
+    let n = 0;
+    return {
+      log,
+      set: (p, v) => m.set(p, JSON.stringify(v)),
+      see: p => m.has(p) ? JSON.parse(m.get(p)) : null,
+      get: async p => m.has(p) ? JSON.parse(m.get(p)) : null,
+      read: async p => m.has(p) ? {
+        value: JSON.parse(m.get(p)),
+        text: m.get(p)
+      } : null,
+      remove: async p => {
+        log.push(`remove ${p}`);
+        m.delete(p);
+      },
+      async put(p, v, opts = {}) {
+        if (p === PATH) before(++n);
+        log.push(`put ${p}`);
+        if (opts.expect !== undefined && (m.get(p) ?? null) !== opts.expect.text) return {
+          stale: true
+        };
+        m.set(p, JSON.stringify(v));
+        return opts.expect === undefined ? undefined : {
+          stale: false
+        };
+      }
+    };
+  }
+  const same = doc => doc,
+    add = x => doc => D.addRange(doc, OPS, x);
+
+  let d = store({
+      [PATH]: file([MON, WED, FRI])
+    }),
+    g = await writeGesture(d, OPS, same, WED);
+  ck('supprimer : la plage tenue est retrouvée par ses heures et sa catégorie, quel que soit son rang', g.ok && say(d.see(PATH)) ===
+    '21:tout,25:vol_hors', d.see(PATH));
+
+  d = store({
+    [PATH]: file([MON, FRI])
+  });
+  g = await writeGesture(d, OPS, add(r(23, '19:00', '21:00')), WED);
+  ck('modifier : la plage tenue n\'existe plus → gone, rien n\'est écrit', g.gone === true && !g.ok && d.log.length === 0 && say(g.doc) ===
+    '21:tout,25:vol_hors', [g, d.log]);
+
+  let api = store({
+    [PATH]: file([WED])
+  }, n => n === 1 && api.set(PATH, file([MON, WED])));
+  g = await writeGesture(api, OPS, add(FRI));
+  ck('l\'écriture refusée (l\'autre appareil arrive entre la lecture et l\'écriture) relit et repose le geste : rien n\'est perdu', g.ok &&
+    say(
+      api.see(PATH)) === '21:tout,23:tout,25:vol_hors' && api.log.length === 2, [api.see(PATH), api.log]);
+
+  api = store({
+    [PATH]: file([WED])
+  }, n => n === 1 && api.set(PATH, file([MON])));
+  g = await writeGesture(api, OPS, same, WED);
+  ck('refusée, puis la plage tenue a disparu : gone, et le fichier de l\'autre appareil reste tel quel', g.gone === true && say(api.see(
+      PATH)) ===
+    '21:tout', [g, api.see(PATH)]);
+
+  const REC = r(24, '00:00', '12:00', 'recup'),
+    SICK = {
+      schema: 1,
+      pilot: 'ABC',
+      week: W,
+      ranges: [REC]
+    };
+  api = store({
+    [PATH]: file([{
+      ...REC,
+      cat: 'indispo'
+    }]),
+    [WHY]: SICK
+  }, n => n === 1 && api.set(PATH, file([MON, {
+    ...REC,
+    cat: 'indispo'
+  }])));
+  g = await writeGesture(api, OPS, add(r(22, '00:00', '12:00', 'conges')));
+  ck('le motif reste sur l\'appareil, d\'une reprise à l\'autre ; le fichier partagé n\'en porte aucun', g.ok && say(api.see(PATH)) ===
+    '21:tout,22:indispo,24:indispo' && say(api.see(WHY)) === '22:conges,24:recup' && say(g.doc) === '21:tout,22:conges,24:recup', [api
+      .see(
+        PATH), api.see(WHY)
+    ]);
+
+  api = store({
+    [PATH]: file([WED]),
+    [WHY]: SICK
+  }, () => {
+    throw new Error('refus');
+  });
+  g = await writeGesture(api, OPS, add(r(22, '00:00', '12:00', 'conges')));
+  ck('écriture en échec : ni ok ni gone, l\'erreur est rendue, les motifs d\'avant sont remis tels quels', !g.ok && !g.gone && g
+    .error instanceof Error &&
+    JSON.stringify(api.see(WHY)) === JSON.stringify(SICK) && say(api.see(PATH)) === '23:tout', [String(g.error), api.see(WHY)]);
+
+  let turn = 0;
+  api = store({
+    [PATH]: file([])
+  }, () => api.set(PATH, file([r(21, '18:00', `2${turn++ % 4}:00`)])));
+  g = await writeGesture(api, OPS, add(FRI));
+  ck('un fichier qui change sans fin : le geste s\'arrête (borné) et le dit, sans jamais écraser', !g.ok && g.error instanceof Error &&
+    turn <= 10 &&
+    !say(api.see(PATH)).includes('25'), [turn, String(g.error)]);
+
+  d = store({});
+  g = await writeGesture(d, OPS, add(WED));
+  ck('une semaine sans fichier : le geste la crée', g.ok && say(d.see(PATH)) === '23:tout', d.see(PATH));
+  d = store({});
+  g = await writeGesture(d, {
+    ...OPS,
+    tri: ''
+  }, add(WED));
+  ck('sans trigramme valide : rien n\'est écrit', !g.ok && d.log.length === 0, d.log);
+
+  window.__bench = {
+    done: true,
+    pass: rows.filter(x => x.ok).length,
+    fail: rows.filter(x => !x.ok).length,
+    rows: rows.filter(x => !x.ok)
+  };
+</script>
+</body>
+</html>

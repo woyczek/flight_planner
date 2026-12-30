@@ -21372,6 +21372,125 @@ def n374(c):
     c.check_errors()
 
 
+# what a synchronisation brings while the screen is open: my file as another device of mine wrote it, put in the store (the write that waited is gone, as after an exchange), then
+# said changed as the store of another tab says it (the memory of the page forgets the copy first: two channels, their order is not kept between them)
+def _dispos_arrive(c, path, doc):
+    from lib import _SEED_JS
+    c.page.evaluate(_SEED_JS, [[path, doc, 'document']])
+    c.js("(p) => { const b = new BroadcastChannel('sog-frame-docmem'); b.postMessage({ k: p }); return true }", path)
+    c.wait(300)
+    c.js("(p) => { new BroadcastChannel('sog-frame-data').postMessage({ paths: [p] }); return true }", path)
+
+
+_GONE_SLOT = {'fr': 'Cette plage n’existe plus : elle a été modifiée sur un autre appareil.', 'en': 'This slot no longer exists: it was changed on another device.',
+              'de': 'Dieses Zeitfenster existiert nicht mehr: Es wurde auf einem anderen Gerät geändert.',
+              'es': 'Esta franja ya no existe: se modificó en otro dispositivo.'}
+_D_MON, _D_WED, _D_FRI = (('2026-12-21T18:00', '2026-12-21T20:00', 'tout'), ('2026-12-23T18:00', '2026-12-23T20:00', 'tout'), ('2026-12-25T18:00', '2026-12-25T20:00', 'vol_hors'))
+
+
+def _dispos_open(c, docs):
+    c.page.clock.set_fixed_time('2026-12-23T10:00:00Z')
+    _cpco_entry(c)
+    c.open('cpco?view=dispos', wait=False, app='company', docs=docs)
+    c.until(f"!!document.querySelector('{CP} [data-view=dispos] [data-week=\"2026-W52\"]')", timeout=30000, what='Mes disponibilités, week 2026-W52')
+    c.settle()
+
+
+def _dispos_slots(n):
+    return f"document.querySelectorAll('{CP} .cp-rg').length === {n}"
+
+
+def _dispos_days(v):
+    return [r['start'][8:10] for r in (v or {}).get('ranges', [])]
+
+
+@case('N365', 'Coordination › Mes disponibilités, the same pilot on two devices: the sheet of my Wednesday slot is open when a Monday slot of my other device arrives; '
+      '« Supprimer » removes WEDNESDAY, « Annuler » puts it back, Monday untouched; the slot changed on the other device meanwhile: nothing is written, the note says '
+      'so (four languages) and what I typed stays in the sheet, as an addition', 'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=True,
+      rule='the ergonomist, 30 Dec 2026: a slot is known by its hours and its category, never by its number in the week; one that no longer exists writes nothing and says '
+           'so; a refusal never loses what the pilot typed (the security session)')
+def n365(c):
+    W52 = 'disponibilites/ABC/2026-W52.json'
+    _dispos_open(c, [[W52, _cw_week('ABC', [_D_WED, _D_FRI]), 'document']])
+    c.tap(f'{CP} .cp-rg[data-i="0"]')
+    c.until(f"!!document.querySelector('{CP} [data-sheet=edit] [data-do=remove]')", what='the sheet of Wednesday')
+    _dispos_arrive(c, W52, _cw_week('ABC', [_D_MON, _D_WED, _D_FRI]))
+    c.until(_dispos_slots(3), timeout=8000, what='Monday, of the other device, on the screen under the open sheet')
+    c.tap(f'{CP} [data-sheet] [data-do=remove]')
+    v = c.until_doc(W52, lambda v: len(_dispos_days(v)) == 2, what='one slot removed', timeout=10000)
+    c.eq(_dispos_days(v), ['21', '25'], '« Supprimer » removes the slot of the sheet, Wednesday, never the one that took its number', what='removed')
+    c.until("!!document.querySelector('#fNotes .f-note [data-act]')", timeout=8000, what='the note with « Annuler »')
+    c.tap('#fNotes .f-note [data-act]')
+    c.until_doc(W52, lambda v: _dispos_days(v) == ['21', '23', '25'], what='« Annuler » puts Wednesday back', timeout=10000)
+    # the slot of the sheet is changed on the other device: 18:00 becomes 17:00
+    c.until(_dispos_slots(3), what='the three slots')
+    c.tap(f'{CP} .cp-rg[data-i="1"]')
+    c.until(f"!!document.querySelector('{CP} [data-sheet=edit] [data-k=to]')", what='the sheet of Wednesday again')
+    c.page.select_option(f'{CP} [data-k=to]', '1260')
+    other = _cw_week('ABC', [_D_MON, ('2026-12-23T17:00', '2026-12-23T20:00', 'tout'), _D_FRI])
+    _dispos_arrive(c, W52, other)
+    c.until(f"[...document.querySelectorAll('{CP} .cp-rg')].some(b => b.textContent.includes('17:00–20:00Z'))", timeout=8000, what='Wednesday as the other device wrote it')
+    n0 = len(c.note_log())
+    c.tap(f'{CP} [data-sheet] [data-do=save]')
+    c.until(f'window.__notes.length > {n0}', timeout=8000, what='the note of the slot that no longer exists')
+    c.ok(any(norm(c.pick(_GONE_SLOT)) in norm(x) for x in c.note_log()[n0:]), c.note_log()[n0:], 'the note says the slot was changed on another device', what='note')
+    c.eq(c.doc(W52), other, 'nothing is written: the file of the other device as it is', what='file')
+    c.eq(c.js(f"document.querySelector('{CP} [data-sheet=add] [data-k=to]')?.value || ''"), '1260', 'the sheet stays with what I typed, now an addition', what='typed kept')
+    c.shot(f'N365_{c.design}_{c.width}_{c.lang}_plage_disparue.png')
+    c.check_errors()
+
+
+@case('N366', 'Coordination › Mes disponibilités, two devices: « Annuler » after a removal puts back MY slot only: the slot my other device added meanwhile stays',
+      'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='the ergonomist, 30 Dec 2026: « Annuler » undoes its own gesture, never the week')
+def n366(c):
+    W52 = 'disponibilites/ABC/2026-W52.json'
+    _dispos_open(c, [[W52, _cw_week('ABC', [_D_WED]), 'document']])
+    c.tap(f'{CP} .cp-rg[data-i="0"]')
+    c.until(f"!!document.querySelector('{CP} [data-sheet=edit] [data-do=remove]')", what='the sheet of Wednesday')
+    c.tap(f'{CP} [data-sheet] [data-do=remove]')
+    c.until_doc(W52, lambda v: _dispos_days(v) == [], what='Wednesday removed', timeout=10000)
+    c.until("!!document.querySelector('#fNotes .f-note [data-act]')", timeout=8000, what='the note with « Annuler »')
+    _dispos_arrive(c, W52, _cw_week('ABC', [_D_FRI]))
+    c.until(_dispos_slots(1), timeout=5000, what='Friday, of the other device')
+    c.tap('#fNotes .f-note [data-act]')
+    v = c.until_doc(W52, lambda v: '23' in _dispos_days(v), what='Wednesday back', timeout=10000)
+    c.eq(_dispos_days(v), ['23', '25'], 'Wednesday is back and Friday, arrived meanwhile, is still there', what='undo')
+    c.check_errors()
+
+
+@case('N367', 'Coordination › Mes disponibilités, two devices: « Annuler » after « Comme la semaine dernière » takes back the slots this gesture placed, not the week: the '
+      'slot my other device added meanwhile stays', 'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='the ergonomist, 30 Dec 2026: « Annuler » after « Comme la semaine dernière » removes what the gesture placed, never the week')
+def n367(c):
+    W52, W51 = 'disponibilites/ABC/2026-W52.json', 'disponibilites/ABC/2026-W51.json'
+    before = {**_cw_week('ABC', [('2026-12-14T18:00', '2026-12-14T20:00', 'tout'), ('2026-12-16T18:00', '2026-12-16T20:00', 'tout')]), 'week': '2026-W51'}
+    _dispos_open(c, [[W51, before, 'document']])
+    c.tap(f'{CP} [data-do=copy]')
+    c.until_doc(W52, lambda v: _dispos_days(v) == ['21', '23'], what='the two slots of last week', timeout=10000)
+    c.until("!!document.querySelector('#fNotes .f-note [data-act]')", timeout=8000, what='the note with « Annuler »')
+    _dispos_arrive(c, W52, _cw_week('ABC', [_D_MON, _D_WED, _D_FRI]))
+    c.until(_dispos_slots(3), timeout=5000, what='Friday, of the other device')
+    c.tap('#fNotes .f-note [data-act]')
+    v = c.until_doc(W52, lambda v: '21' not in _dispos_days(v), what='the gesture undone', timeout=10000)
+    c.eq(_dispos_days(v), ['25'], 'the two slots of the gesture are gone, Friday is still there', what='undo')
+    c.check_errors()
+
+
+@case('N368', 'Coordination bench: one gesture of « Mes disponibilités » (modules/cpco/gesture.js) — its slot only, on the week as it is when it is written; a refused '
+      'conditional write reads again and does the gesture again, bounded; the reasons stay on the device and come back after a failure', 'N', tags=('missions',),
+      designs=('standard',), screens=False,
+      rule='the ergonomist, 30 Dec 2026: put({ expect }) of the frame refused → read again, do the gesture again, no question to the pilot')
+def n368(c):
+    c.page.goto(f'{c.base}/modules/cpco/test/gesture.html', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__bench && window.__bench.done', timeout=30000)
+    except Exception:
+        raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/gesture.html') from None
+    r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
+    c.ok(r['fail'] == 0 and r['pass'] >= 9, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes (9 at least)')
+
+
 @case('N375', 'Coordination › Semaine and Missions › « Affecter »: the files of the OTHER pilots, written before with a reason (« Congés », « Récupération », '
       '« Activité réelle »), read « Indisponible »: no reason in the text, the titles nor the detail, on any day; the busy group stays as it is (« Vol hors cie », '
       '« DCS »); no file is written again by reading', 'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=False,
