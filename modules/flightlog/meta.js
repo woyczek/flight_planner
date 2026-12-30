@@ -24,7 +24,8 @@ export const meta = {
     'debrief.js', '../stats/landings.js', '../stats/fuel_text.js', '../../frame/lib/csv.js',
     '../../frame/lib/fuel_units.js', // SOG-0894 L2 : le débriefing d'un vol
     // SOG-0988 : les comptes rendus du dépôt (une lecture), l'état des aéronefs (calcul et vue d'aircraft), sa carte (socle de la Carte)
-    'reports.js', '../aircraft/fleet_state.js', '../aircraft/fleet_history.js', '../aircraft/fleet_state_view.js',
+    'reports.js', '../aircraft/fleet_state.js', '../aircraft/fleet_history.js', '../aircraft/fleet_costs.js',
+    '../aircraft/fleet_state_view.js',
     '../aircraft/fleet_state_read.js',
     '../aircraft/registry_read.js',
     '../../frame/lib/icons.js', '../../frame/lib/theme.js',

@@ -7,9 +7,11 @@
 //   flightCost(f, rates) → { hours, fuel, total, missing: [cause] } : une part null quand elle ne peut se calculer ; total = la somme des parts
 //     connues (null sans aucune) ; causes : 'block' (pas d'heures de bloc), 'hourly' (pas de coût horaire), 'fuel' (pas de carburant noté),
 //     'price' (pas de prix du carburant), 'density' (unité du compte rendu et du prix, l'une en masse, l'autre en volume, sans densité connue)
-//   aircraftCosts({ aircraft, flights, sheet, settings, since, airline, personal, me }) → { count, minutes, hours, fuel, maintenance, total,
+//   aircraftCosts({ aircraft, flights, sheet, settings, since, airline, personal, me }) → { count, minutes, hours, fuel, total (les VOLS :
+//     heures + carburant), maintenance, maintenanceCount (à part, jamais ajoutée au total : un coût horaire porte souvent déjà sa provision),
 //     partial, missing: { cause: nombre de vols }, currency } pour UN aéronef ; since 'AAAA-MM-JJ' ('' : tout)
-//   periodSince(period, now) → 'AAAA-MM-JJ' | '' : le premier jour de '30d', 'year' ; '' pour 'all'
+//   periodSince(period, now) → 'AAAA-MM-JJ' | '' : le premier jour de '7d', '30d' (maintenant moins 7 ou 30 jours), 'year' ; '' pour
+//     'all' — les bornes du sélecteur des trajets de Mes vols (stats/tracks.js periodStart)
 import {
   normReg
 } from './registry_read.js';
@@ -110,6 +112,7 @@ export function aircraftCosts({
       hours: 0,
       fuel: 0,
       maintenance: 0,
+      maintenanceCount: 0,
       total: 0,
       partial: false,
       missing: {},
@@ -125,12 +128,15 @@ export function aircraftCosts({
   }
   // les coûts tapés sur les évènements de la période (révisions, changements d'état) ; l'acquisition n'est pas un coût d'exploitation
   for (const e of ev)
-    if (e.kind !== 'acquisition' && e.cost !== undefined && inPeriod(e.date)) out.maintenance += e.cost;
+    if (e.kind !== 'acquisition' && e.cost !== undefined && inPeriod(e.date)) {
+      out.maintenance += e.cost;
+      out.maintenanceCount++;
+    }
   const cents = v => Math.round(v * 100) / 100;
   out.hours = cents(out.hours);
   out.fuel = cents(out.fuel);
   out.maintenance = cents(out.maintenance);
-  out.total = cents(out.hours + out.fuel + out.maintenance);
+  out.total = cents(out.hours + out.fuel); // les vols seuls : la maintenance se dit à part
   out.minutes = Math.round(out.minutes);
   return out;
 }
@@ -139,6 +145,10 @@ export function aircraftCosts({
 export function periodSince(period, now = new Date()) {
   const d = now instanceof Date && Number.isFinite(now.getTime()) ? now : new Date();
   if (period === 'year') return `${d.getUTCFullYear()}-01-01`;
-  if (period === '30d') return new Date(d.getTime() - 29 * 864e5).toISOString().slice(0, 10);
+  const days = {
+    '7d': 7,
+    '30d': 30
+  } [period];
+  if (days) return new Date(d.getTime() - days * 864e5).toISOString().slice(0, 10);
   return '';
 }

@@ -54,7 +54,7 @@ export const meta = {
     '../../frame/lib/home_field.js', 'routecomplete.js',
     'suggest.js', 'keep.js',
     '../../frame/lib/weather_store.js', '../../frame/lib/fuel_units.js', '../aircraft/fleet_state_read.js',
-    '../aircraft/fleet_history.js',
+    '../aircraft/fleet_history.js', '../aircraft/fleet_costs.js',
     '../aircraft/fleet_state.js', '../aircraft/registry_read.js',
     '../flightlog/model.js', '../flightlog/reports.js', 'route_engine.js', 'route_none.js', 'route_wait.js',
     'route_reasons.js',

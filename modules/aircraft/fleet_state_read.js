@@ -19,6 +19,9 @@ import {
   fleetRead
 } from './registry_read.js';
 import {
+  aircraftCosts
+} from './fleet_costs.js';
+import {
   fmtDur
 } from '../../frame/lib/time.js';
 import {
@@ -147,15 +150,30 @@ async function compute(ctx, base, list, flights, alive) {
     }
   }));
   if (!alive()) return null;
-  const st = fleetState({
-    aircraft: list,
-    flights,
-    sheetOf: x => sheets.get(x) || null,
-    defaults: settings?.maintenance?.defaults || null,
-    airline: typeof a?.code === 'string' ? a.code : '',
-    personal: kindOf(a) === 'perso' || a?.code === 'perso',
-    me: String(ctx.identity?.trigram || '')
-  });
+  const who = {
+      airline: typeof a?.code === 'string' ? a.code : '',
+      personal: kindOf(a) === 'perso' || a?.code === 'perso',
+      me: String(ctx.identity?.trigram || '')
+    },
+    st = fleetState({
+      aircraft: list,
+      flights,
+      sheetOf: x => sheets.get(x) || null,
+      defaults: settings?.maintenance?.defaults || null,
+      ...who
+    });
+  // SOG-0990 : les coûts d'un aéronef sur une période, sur les mêmes vols, la même fiche et les mêmes réglages que son état (fleet_costs.js)
+  st.costOf = (key, since) => {
+    const x = list.find(y => y && typeof y === 'object' && y.state !== 'retired' && normReg(y.registration) === key);
+    return x ? aircraftCosts({
+      aircraft: x,
+      flights,
+      sheet: sheets.get(x) || null,
+      settings,
+      since,
+      ...who
+    }) : null;
+  };
   const label = type => {
       const l = String(A?.label?.(type) ?? '').replace(/[\u0000-\u001f]/g, ' ').trim(),
         m = /^(.*\S)\s+\([A-Z0-9]{2,8}\)$/.exec(l);

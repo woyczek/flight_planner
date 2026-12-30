@@ -41,6 +41,10 @@ import {
 import * as FSV from './fleet_state_view.js'; // SOG-0988 : l'état des aéronefs (position, carburant, heures, révision) et sa carte
 import * as FH from './fleet_history.js'; // SOG-0989 : l'historique d'un aéronef (évènements, atterrissages durs, dérogations)
 import * as HV from './history_view.js'; // SOG-0989 : le groupe « Historique » de l'éditeur
+import * as CV from './costs_view.js'; // SOG-0990 : le groupe « Coûts » de la fiche
+import {
+  periodSince
+} from './fleet_costs.js';
 import {
   previewOf
 } from './fleet_state_read.js'; // SOG-0989 : la prochaine échéance avec les évènements à enregistrer
@@ -525,9 +529,14 @@ function sheetHtml(s) {
   return `<div class="f-card" data-pane="sheet" data-reg-sheet="${esc(a.registration)}"><h2 class="ac-title" data-actitle>${titleHtml(s, a)}</h2>${dup}
     <dl class="ac-dl">${row('registration', a.registration)}${row('type', [String(a.type || '').toUpperCase(), modelOf(s, a.type) || ''].filter(Boolean).join(' · '))}${row('variant', a.variant)}${row('operator', a.operator)}${row('callsigns', (a.callsigns || []).join(', '))}${row('base', a.base)}${row('tactical', a.tacticalNumber)}${row('operational', isOut(a) ? s.tt(TX.sheetOut) : s.tt(TX.operational))}</dl>
     ${a.location ? `<p class="f-muted">${esc(s.tt(TX.location, { l: a.location, d: a.locationAt ? String(a.locationAt).slice(0, 10) : '' }))}</p>` : ''}
-    <div class="f-row"><button type="button" class="primary" data-do="modify">${esc(s.tt(TX.modify))}</button><button type="button" data-do="sheetback">${esc(s.tt(TX.back))}</button></div></div>`;
+    ${costsOf(s, a)}<div class="f-row"><button type="button" class="primary" data-do="modify">${esc(s.tt(TX.modify))}</button><button type="button" data-do="sheetback">${esc(s.tt(TX.back))}</button></div></div>`;
 }
 
+/** SOG-0990 : le groupe « Coûts » de la fiche lue, sur la période choisie (30 jours d'abord) ; rien tant que l'état n'est pas lu. */
+const costsOf = (s, a) => CV.costsHtml(s.ctx, {
+  costs: s.fs?.costOf?.(RR.normReg(a.registration), periodSince(s.costPeriod || '30d')) || null,
+  period: s.costPeriod || '30d'
+});
 /** Dessine la vue en cours : les onglets, puis la liste ou l'éditeur de la flotte, ou les Fiches (dessinées par sheets.js). */
 function draw(s) {
   s.ctx.helpAnchor?.(() => s.view === 'sheets' ? s.sv.editing() ? 'aircraft-sheet-edit' : 'aircraft-sheets' : s.edit ? 'aircraft-edit' :
@@ -541,7 +550,7 @@ function draw(s) {
   const toField = s.view === 'sheets' && !!s.openField,
     render = () => {
       const held = FSV.heldMap(s.el); // la carte de l'état des aéronefs, gardée d'un dessin à l'autre (SOG-0988)
-      s.el.innerHTML = `<style>${STYLE}${SHEETS_STYLE}${FSV.FS_STYLE}${HV.HIST_STYLE}</style><h1>${esc(s.tt(title))}</h1>${tabs}${s.view === 'sheets' ? '<div data-sheets></div>' : s.edit ? editorHtml(s) : s.sheet ? sheetHtml(s) : listHtml(s)}`;
+      s.el.innerHTML = `<style>${STYLE}${SHEETS_STYLE}${FSV.FS_STYLE}${HV.HIST_STYLE}${CV.COSTS_STYLE}</style><h1>${esc(s.tt(title))}</h1>${tabs}${s.view === 'sheets' ? '<div data-sheets></div>' : s.edit ? editorHtml(s) : s.sheet ? sheetHtml(s) : listHtml(s)}`;
       if (s.view === 'sheets') {
         const id = s.openSheet,
           o = {
@@ -877,6 +886,14 @@ async function stateLoad(s) {
   s.fs = fs;
   s.fsFlights = flights; // SOG-0989 : la prochaine échéance de l'éditeur se recalcule sur les mêmes vols
   if (s.view === 'fleet' && !s.edit && !s.sheet) draw(s);
+  else if (s.view === 'fleet' && s.sheet) { // SOG-0990 : la fiche ouverte reçoit ses coûts, le reste tel quel
+    const box = s.el.querySelector('[data-pane="sheet"]'),
+      a = shownOf(s).find(x => x.registration === s.sheet.reg),
+      html = a ? costsOf(s, a) : '';
+    const old = box?.querySelector('[data-costs]');
+    if (old) old.outerHTML = html || '<section data-costs hidden></section>';
+    else if (box && html) box.querySelector(':scope > .f-row:last-child')?.insertAdjacentHTML('beforebegin', html);
+  }
 }
 
 function listHtml(s) {
@@ -1043,6 +1060,14 @@ async function refreshEditor(s) {
 
 /** Saisie : la recherche de la liste, ou un champ de l'éditeur (la ligne des changements suit). */
 function onInput(s, e) {
+  if (e.target.dataset.k === 'acperiod' && CV.PERIODS.includes(e.target.value)) { // SOG-0990 : la période des coûts, le groupe redessiné
+    s.costPeriod = e.target.value;
+    const box = s.el.querySelector('[data-pane="sheet"] [data-costs]'),
+      a = shownOf(s).find(x => x.registration === s.sheet?.reg);
+    if (box && a) box.outerHTML = costsOf(s, a);
+    s.el.querySelector('[data-pane="sheet"] [data-k="acperiod"]')?.focus();
+    return;
+  }
   if (e.target.dataset.k === 'q') {
     s.q = e.target.value;
     s.all = false;

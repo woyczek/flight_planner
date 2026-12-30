@@ -3747,18 +3747,19 @@ _K3497 = r"""async () => {
     { ...f(60, 100, 'kg'), date: '2031-05-15', airline: 'zzz' },       // another airline
     { ...f(60, 100, 'kg'), reg: 'F-XQ34', date: '2031-05-16' }         // another aircraft
   ];
-  const tot = C.aircraftCosts({ aircraft: ac, flights, settings: set, since: '2031-04-21', airline: 'sog' });
+  const tot = C.aircraftCosts({ aircraft: ac, flights, settings: set, since: '2031-04-20', airline: 'sog' });
   const all = C.aircraftCosts({ aircraft: ac, flights, settings: set, since: '', airline: 'sog' });
   return { one, rates, tot, all: [all.count, all.maintenance, all.total],
-    since: [C.periodSince('30d', new Date('2031-05-20T12:00:00Z')), C.periodSince('year', new Date('2031-05-20T12:00:00Z')), C.periodSince('all')] };
+    since: [C.periodSince('30d', new Date('2031-05-20T12:00:00Z')), C.periodSince('7d', new Date('2031-05-20T12:00:00Z')),
+      C.periodSince('year', new Date('2031-05-20T12:00:00Z')), C.periodSince('all')] };
 }"""
 
 
 @case('K3497', 'SOG-0990 lot 3, the pure computation of the costs (modules/aircraft/fleet_costs.js): a flight = block hours × hourly cost + fuel used × '
       'price — the type\'s sheet first, then the airline\'s settings (SOG-0991); the fuel converted only when the report\'s unit and the price\'s are one a mass, '
       'the other a volume, by the one density rule of frame/lib/fuel_units.js; a part that cannot be computed is not counted and its cause is given; the total '
-      'of ONE aircraft over a period, its flights counted by the rule of its hours (once, after its acquisition, of the current airline), the costs typed on its '
-      'events (not its acquisition)', 'K', tags=('aircraft',), designs=('standard',), screens=False, night=False,
+      'of the FLIGHTS of ONE aircraft over a period, its flights counted by the rule of its hours (once, after its acquisition, of the current airline), the costs typed on its '
+      'events apart (never added to it, never its acquisition)', 'K', tags=('aircraft',), designs=('standard',), screens=False, night=False,
       rule='SPEC § 3 bis L7; invented values')
 def k3497(c):
     if c.lang != 'fr' or c.width > 1000:
@@ -3783,10 +3784,78 @@ def k3497(c):
     c.eq(r['rates'], {'sheetFirst': 900, 'badCur': '', 'usg': None, 'alone': None, 'negative': None, 'text': 450},
          'the rates: the sheet first; a currency of three capitals; a price per L or kg, with its unit; never a negative', what='ratesOf')
     t = r['tot']
-    c.eq([t['count'], t['minutes'], t['hours'], t['fuel'], t['maintenance'], t['total'], t['partial'], t['missing'], t['currency']],
-         [2, 180, 1800, 200, 350, 2350, True, {'fuel': 1}, 'EUR'],
+    c.eq([t['count'], t['minutes'], t['hours'], t['fuel'], t['total'], t['maintenance'], t['maintenanceCount'], t['partial'], t['missing'], t['currency']],
+         [2, 180, 1800, 200, 2000, 350, 1, True, {'fuel': 1}, 'EUR'],
          'F-XQ12 over the period: 2 flights (the one met twice once; before its acquisition, before the period, of another airline, of another aircraft: '
          'not), 3 h, the check of the period; one flight without its fuel said', what='aircraftCosts')
-    c.eq(r['all'], [3, 1349, 4149], 'over all time: the flight of March and the check of February too, never the acquisition', what='all')
-    c.eq(r['since'], ['2031-04-21', '2031-01-01', ''], 'the periods', what='periodSince')
+    c.eq(r['all'], [3, 1349, 2800], 'over all time: the flight of March and the check of February too, never the acquisition; the total is the flights\' '
+         '(the maintenance said apart, never added)', what='all')
+    c.eq(r['since'], ['2031-04-20', '2031-05-13', '2031-01-01', ''], 'the periods, the bounds of the tracks of Mes vols', what='periodSince')
+    c.check_errors()
+
+
+
+_K3498_READ = r"""() => { const g = document.querySelector('[data-module=aircraft] [data-pane=sheet] [data-costs]'), t = e => (e?.textContent || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim();
+  if (!g) return null;
+  const sp = sel => [...g.querySelectorAll(sel + ' > span')].map(t);
+  return { legend: t(g.querySelector('h3')), period: g.querySelector('[data-k=acperiod]').value, options: [...g.querySelectorAll('option')].map(t),
+    flights: sp('[data-cost-flights]'), parts: sp('[data-cost-parts]'), maint: t(g.querySelector('[data-cost-maint]')),
+    missing: [...g.querySelectorAll('[data-cost-missing] li')].map(t), link: g.querySelector('[data-cost-settings] a')?.getAttribute('href') || '',
+    after: !!g.closest('[data-pane=sheet]') && g.nextElementSibling?.querySelector('[data-do=modify]') ? true : false,
+    wraps: [...g.querySelectorAll('.ac-cline > span')].every(e => getComputedStyle(e).whiteSpace === 'nowrap') } }"""
+
+
+@case('K3498', 'SOG-0990 lot 3, the group « Coûts » of the sheet of an aircraft in Compagnie › Flotte (the ergonomist, 30 Dec 2026): on the period of the '
+      'selector of Mes vols\' tracks (30 jours first), the flights of THIS registration in the airline\'s reports, their hours flown and their cost (hours, fuel; '
+      '« au moins » when a part is missing), the maintenance typed on its events APART, never added; what is missing, one line per cause, three at most, and '
+      'once the way to Réglages › « Coûts et maintenance » when a cause is a setting', 'K', tags=('aircraft',), designs=('standard',), screens=True, night=False,
+      rule='invented fleet, reports and settings: the hourly cost and the fuel price of the airline (no hourly cost on the sheet)')
+def k3498(c):
+    if c.lang != 'fr':
+        return
+    c.page.clock.install(time=_FS_TODAY)
+    no_examples(c)
+    docs = [d for d in _hist_docs() if d[0] != 'airline/settings.json'] + [['airline/settings.json', {'currency': 'EUR', 'hourlyCost': 600,
+                                                                                                        'fuel': {'price': {'value': 1.8, 'per': 'kg'}}}, 'document']]
+    c.open('aircraft?view=fleet', docs=docs, wait=False, app='company', aero_extra=_FS_AERO)
+    c.until("!!document.querySelector('[data-pane=fleet] .ac-row [data-due]')", timeout=20000, what='the state of the aircraft is drawn in the list')
+    c.eq(c.count('[data-pane=fleet] [data-costs]'), 0, 'nothing in the list of Flotte', what='list')
+    c.tap('[data-module=aircraft] [data-pane=fleet] .ac-row[data-reg="F-XQ12"]')
+    c.until("!!document.querySelector('[data-module=aircraft] [data-pane=sheet] [data-costs]')", what='the group « Coûts » of the sheet')
+    r = c.js(_K3498_READ)
+    # 30 jours (since 15 May): X-900A (and its double X-900B, once) 95 min, 400 kg used; X-901A 80 min and X-903A 75 min, no fuel noted
+    c.eq([r['legend'], r['period'], r['options'], r['flights'], r['parts'], r['maint'], r['missing'], r['link'], r['after'], r['wraps']],
+         ['Coûts', '30d', ['30 jours', '7 jours', 'Cette année', 'Tout'], ['3 vols', '4 h 10 de vol', 'au moins 3 220 EUR'],
+          ['heures 2 500 EUR', 'carburant 720 EUR'], '', ['2 vols sans carburant noté dans leur compte rendu'], '', True, True],
+         '30 days: 3 flights, 4 h 10 × 600 = 2 500, 400 kg × 1.8 = 720, « au moins » with 2 flights without fuel; no maintenance in the period; no setting missing',
+         what='30 days')
+    if c.width in (390, 1280):
+        c.page.locator('[data-module=aircraft] [data-pane=sheet] [data-costs]').scroll_into_view_if_needed()
+        c.shot(f'K3498_couts_30j_{c.width}.png')
+    c.page.select_option('[data-module=aircraft] [data-pane=sheet] [data-k=acperiod]', 'year')
+    c.until("document.querySelector('[data-module=aircraft] [data-pane=sheet] [data-k=acperiod]').value === 'year' && "
+            "/54/.test(document.querySelector('[data-module=aircraft] [data-cost-flights]').textContent)", what='this year')
+    r = c.js(_K3498_READ)
+    c.eq([r['flights'], r['parts'], r['maint'], r['missing']],
+         [['4 vols', '54 h 10 de vol', 'au moins 33 220 EUR'], ['heures 32 500 EUR', 'carburant 720 EUR'], 'Maintenance : 350 EUR · 1 évènement',
+          ['3 vols sans carburant noté dans leur compte rendu']],
+         'this year: X-908A too (50 h); the check of 1 May said APART (350), never added to the flights', what='year')
+    if c.width in (390, 1280):
+        c.page.locator('[data-module=aircraft] [data-pane=sheet] [data-costs]').scroll_into_view_if_needed()
+        c.shot(f'K3498_couts_annee_{c.width}.png')
+    c.check_errors()
+    # the airline has only its currency: nothing counted, the three causes, the way to the settings once
+    docs = [d for d in _hist_docs()]
+    c.open('aircraft?view=fleet', docs=docs, wait=False, app='company', aero_extra=_FS_AERO)
+    c.until("!!document.querySelector('[data-pane=fleet] .ac-row [data-due]')", timeout=20000, what='Flotte again')
+    c.tap('[data-module=aircraft] [data-pane=fleet] .ac-row[data-reg="F-XQ12"]')
+    c.until("!!document.querySelector('[data-module=aircraft] [data-pane=sheet] [data-costs]')", what='the group « Coûts »')
+    r = c.js(_K3498_READ)
+    c.eq([r['flights'], r['parts'], r['missing'], r['link']],
+         [['3 vols', '4 h 10 de vol'], [], ['3 vols sans coût des heures : coût horaire non réglé', '2 vols sans carburant noté dans leur compte rendu',
+                                               '1 vol sans coût du carburant : prix du carburant non réglé'], '#settings?card=admin&panel=costs'],
+         'nothing set: no amount at all (no zero), the causes most frequent first, the way to « Coûts et maintenance » once', what='nothing set')
+    if c.width == 390:
+        c.page.locator('[data-module=aircraft] [data-pane=sheet] [data-costs]').scroll_into_view_if_needed()
+        c.shot('K3498_couts_manques_390.png')
     c.check_errors()
