@@ -378,7 +378,8 @@ def j4(c):
     c.page.select_option('[data-module="flightlog"] select[data-k="days"]', '365')
 
     c.step(P, 4, 'export (CSV)')
-    c.tap('[data-module="flightlog"] details > summary')
+    # « Plus » par sa clé de pli, jamais par son rang : « Activité » et « État des aéronefs » sont des plis avant lui
+    c.tap('[data-module="flightlog"] details[data-fold="more"] > summary')
     c.until("window.__t.shown(document.querySelector('[data-module=flightlog] [data-do=csv]'))", what='"Plus" shows the export button')
     with c.page.expect_download(timeout=8000) as dl:
         c.tap('[data-module="flightlog"] [data-do="csv"]')
