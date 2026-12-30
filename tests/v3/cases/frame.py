@@ -30095,7 +30095,7 @@ vm.runInContext(fs.readFileSync(root+'frame/settings/admin.js','utf8'),ctx,{file
 const A=win.SogSettingsParts.admin,T=win.SogSettingsKit.T;
 const tt=lang=>{const i=['fr','en','de','es'].indexOf(lang);return (row,v)=>{if(!Array.isArray(row))return row;if(row.length===4&&row.every(x=>['fr','en','de','es'].includes(x)))return lang;let s=row[i]??row[0];if(v)s=s.replace(/\{(\w+)\}/g,(m,k)=>v[k]??m);return s}};
 const files=new Map(),puts=[];let current={code:'default',root:'airline/'};
-const cx=(lang='fr')=>({c:{FD:{airline:async()=>({root:current.root,code:current.code,settings:files.get(current.root+'settings.json')??{}}),adapter:d=>({get:async p=>files.get(p)??null,put:async(p,v)=>{puts.push(p);files.set(p,JSON.parse(JSON.stringify(v)))}})},notify(){}},t:tt(lang),id:{trigram:'ABC'}});
+const cx=(lang='fr')=>({c:{FD:{airline:async()=>({root:current.root,code:current.code,name:current.name,settings:files.get(current.root+'settings.json')??{}}),adapter:d=>({get:async p=>files.get(p)??null,put:async(p,v)=>{puts.push(p);files.set(p,JSON.parse(JSON.stringify(v)))}})},notify(){}},t:tt(lang),id:{trigram:'ABC'}});
 (async()=>{const FU=await import(pathToFileURL(root+'frame/lib/fuel_units.js').href);
 """ + body + r"""
 })().then(r=>process.stdout.write(JSON.stringify(r)),e=>{console.error(String(e&&e.stack||e));process.exit(3)})
@@ -30388,6 +30388,29 @@ def k3507(c):
     c.eq(got['folded'], ['', ''], 'folding the panel empties it, cancels a fill in progress, and forgets the replaced currency', what='fold')
     src = (ROOT / 'frame' / 'settings' / 'admin.js').read_text(encoding='utf-8')
     c.ok("addEventListener('frame-data-airline'" in src and 'untrusted()' in src and "typeof doc === 'object'" not in src, '', 'the panel listens to the change of company, and reads « a plain object » by the guard of the frame (frame/lib/untrusted.js), not by a copy of it')
+
+
+@case('K3508', 'Settings › Administration › « Coûts et maintenance »: the panel says for which company it writes — the NAME of the company in bold, alone, on its first line, no label (the one function of the frame, `shownName` of frame/lib/airline.js, that the header of the fleet uses too); a company without a name says the code a pilot chose, never the code the frame puts by itself (« default »), the personal company says « Personnel » in the language of the screen, and when nothing is to say the line is not drawn; a name is escaped',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('settings', 'costs'),
+      rule='the ergonomist, 30 Dec 2026: (a) le nom de la compagnie en gras, seul, en première ligne, jamais le code d\'office ; une seule fonction pour Flotte et Réglages (Features, shownName)')
+def k3508(c):
+    got = _costs_node(c, r"""
+      files.set('airline/settings.json', { name: 'x', currency: 'EUR' }); files.set('airline/sog/settings.json', { name: 'x' }); files.set('airline/perso/settings.json', { name: 'x' });
+      const line = async (code, root, name, lang = 'fr') => { current = { code, root, name }; const h = await A.costsHtml(cx(lang)); return [(h.match(/<p data-cost-company><b>([^<]*)<\/b><\/p>/) || [])[1] ?? null, h.indexOf('data-cost-company') >= 0 && h.indexOf('data-cost-company') < h.indexOf('<h3>')]; };
+      return {
+        named: await line('sog', 'airline/sog/', 'SO Group'),
+        chosen: await line('sog', 'airline/sog/', ''),
+        inner: await line('default', 'airline/', 'default'),
+        innerNamed: await line('default', 'airline/', 'Ma compagnie'),
+        perso: [await line('perso', 'airline/perso/', ''), await line('perso', 'airline/perso/', '', 'en'), await line('perso', 'airline/perso/', '', 'de')],
+        escaped: await line('sog', 'airline/sog/', 'A & <b>B</b>')
+      };
+    """)
+    c.eq(got['named'], ['SO Group', True], 'a company with a name: the name, in bold, alone, BEFORE the first heading', what='named')
+    c.eq(got['chosen'][0], 'sog', 'no name but a code that a pilot chose: that code', what='code chosen')
+    c.eq([got['inner'][0], got['innerNamed'][0]], [None, 'Ma compagnie'], 'the code the frame puts by itself (« default ») is never said, even as the name the frame gives such a company; a real name is', what='default')
+    c.eq([x[0] for x in got['perso']], ['Personnel', 'Personal', 'Persönlich'], 'the personal company: « Personnel » in the language of the screen', what='perso')
+    c.eq(got['escaped'][0], 'A &amp; &lt;b&gt;B&lt;/b&gt;', 'a name is escaped', what='escaped')
 
 
 @case('K3504', 'Settings › Administration › « Coûts et maintenance » on the real screen (Full level): one button opens the panel; the two inspection intervals sit side by side, the price and its unit on ONE line under the one label « Prix du carburant », the two densities side by side, a number never takes the whole card at 1280; nothing is written while one types — a value is written when its field is left, the rest of the company file intact; an unacceptable value is refused under its field and nothing is written; the currency replaced by another says that nothing is converted, a currency chosen for the first time says nothing; no name of a file on screen',
