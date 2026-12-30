@@ -19,10 +19,13 @@ const STATES = ['service', 'maintenance'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_H = 200000; // un compteur d'heures au-delà ne se croit pas (entrée non fiable)
 const MAX_EVENTS = 500; // un historique borné : le fichier de flotte reste lisible
-/** Un nombre fini, sinon null (jamais 0 par défaut). */
-const num = v => v === null || v === undefined || v === '' ? null : Number.isFinite(+v) ? +v : null;
-/** Un texte d'une ligne, sans caractère de contrôle, borné. */
-const line = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
+// Sécurisation, 30 déc. 2026 : fleet.json est une entrée non fiable — un objet n'est JAMAIS converti (un `toString` posé par un pilote du
+// dépôt levait, et l'état de toute la flotte avec) : un nombre ou un texte seulement, sinon l'évènement n'est pas lu.
+/** Un nombre fini (un nombre, ou un texte qui en est un), sinon null (jamais 0 par défaut). */
+const num = v => typeof v === 'number' ? Number.isFinite(v) ? v : null : typeof v === 'string' && v.trim() && Number.isFinite(+v) ? +v :
+  null;
+/** Un texte d'une ligne, sans caractère de contrôle, borné ; '' pour ce qui n'est pas un texte. */
+const line = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n) : '';
 /** Un seuil en heures : > 0, sinon null. */
 const every = v => {
   const n = num(v);
@@ -32,7 +35,7 @@ const every = v => {
 /** Un évènement borné : nature connue, jour AAAA-MM-JJ, compteur de 0 à 200 000 h (au dixième) ; note d'une ligne (200) ; coût ≥ 0
  *  facultatif ; l'état (service, maintenance) pour un évènement « état ». null quand une de ces conditions manque (rien de rogné). */
 export function cleanEvent(e) {
-  if (!e || typeof e !== 'object' || !KINDS.includes(e.kind) || !DAY.test(String(e.date || ''))) return null;
+  if (!e || typeof e !== 'object' || !KINDS.includes(e.kind) || typeof e.date !== 'string' || !DAY.test(e.date)) return null;
   const h = num(e.hours);
   if (h === null || h < 0 || h > MAX_H) return null;
   if (e.kind === 'state' && !STATES.includes(e.state)) return null;
@@ -45,6 +48,7 @@ export function cleanEvent(e) {
     cost = num(e.cost);
   if (e.kind === 'state') out.state = e.state;
   if (note) out.note = note;
+  if (e.note !== undefined && e.note !== null && typeof e.note !== 'string') return null; // une note qui n'est pas un texte : rien de rogné
   if (e.cost !== undefined && e.cost !== null && e.cost !== '') {
     if (cost === null || cost < 0 || cost > 1e9) return null;
     out.cost = Math.round(cost * 100) / 100;

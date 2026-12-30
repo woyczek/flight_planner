@@ -3633,3 +3633,22 @@ def k3481(c):
     c.eq([d['aircraft'][1].get('operational'), [(e['kind'], e.get('state'), e['date']) for e in d['aircraft'][1].get('events') or []]],
          [False, [('state', 'maintenance', '2031-06-14')]], 'both ways of the state, and the « state » event of the day', what='state')
     c.check_errors()
+
+
+
+@case('K3494', 'SOG-0989 (Sécurisation, 30 Dec 2026) an event of airline/fleet.json whose note, day, counter or cost is an OBJECT (a `toString` posed by any pilot of the '
+      'shared repository) is not read, alone: never converted, never thrown — the other events of the aircraft, and the state of the whole fleet, stay', 'K',
+      tags=('aircraft',), designs=('standard',), screens=False, night=False)
+def k3494(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    c.open('flightlog', docs=[['device/level.json', {'level': 3}, 'cache']])
+    r = c.js(r"""async () => {
+      const H = await import('/modules/aircraft/fleet_history.js'), bad = { toString: 1 }, hostile = { toString() { throw new Error('read') } }, ok = { kind: 'check', date: '2031-05-01', hours: 10 };
+      const evs = [ok, { ...ok, note: bad }, { ...ok, date: bad }, { ...ok, hours: hostile }, { ...ok, cost: bad }, { ...ok, note: 12 }, { kind: 'overhaul', date: '2031-06-01', hours: '20.5', note: 'Moteur' }];
+      try { return { list: H.eventsOf({ events: evs }), one: evs.map(e => H.cleanEvent(e)) } } catch (x) { return { thrown: String(x) } } }""")
+    c.eq(r.get('thrown'), None, 'never thrown', what='thrown')
+    c.eq(r.get('one'), [{'kind': 'check', 'date': '2031-05-01', 'hours': 10}, None, None, None, None, None, {'kind': 'overhaul', 'date': '2031-06-01', 'hours': 20.5, 'note': 'Moteur'}],
+         'an object (or a number as a note) is not read, the event alone', what='clean')
+    c.eq(len(r.get('list') or []), 2, 'the other events of the aircraft stay', what='kept')
+    c.check_errors()
