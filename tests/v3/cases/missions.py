@@ -11649,6 +11649,7 @@ def n142(c):
         c.tap(f'{E} [data-atmodel] [data-do=edmodelsave]')
         _md_name(c, 'Modèle d\'essai')
         c.until("!!document.querySelector('.f-modal [data-ok]') && /existe|exists/.test(document.querySelector('.f-modal p')?.textContent || '')", timeout=5000, what='the question again')
+        c.ok(c.js("document.activeElement?.hasAttribute('data-no')"), c.js('document.activeElement?.outerHTML'), f'{width}: the question starts on « Garder l’ancien », never on the loss')
         c.tap('.f-modal [data-ok]')
         _md_wait(c, lambda t: t.get(path, '').count('key:') == 3, 'the model replaced: three drawers')
         c.eq(sorted(c.js(_TEXTS_UNDER, 'pilot/ABC/modeles/')), [path], f'{width}: one file, replaced in place', what='the files of the models')
@@ -22838,8 +22839,8 @@ def n411(c):
         c.js(_DW_CLEAR)
 
 
-@case('N412', 'Missions › the workshop, a NEW mission whose file has arrived meanwhile under the same name: « Enregistrer » asks « existe déjà : remplacer ? » — « Annuler » leaves the '
-      'file and the registry as they are; a place that could not be read is refused; accepted, the mission is written', 'N',
+@case('N412', 'Missions › the workshop, a NEW mission whose file has arrived meanwhile under the same name: « Enregistrer » asks « existe déjà : remplacer ? » and says which mission is lost, the button named « Remplacer », '
+      'the focus on « Annuler » — « Annuler » leaves the file and the registry as they are; a place that could not be read is refused; accepted, the mission is written', 'N',
       tags=('missions', 'data'), designs=('standard',), screens=True, langs4=True,
       rule='the ergonomist, 30 Dec 2026 (the lot « un fichier qu\'on n\'a pas su lire n\'est jamais réécrit »); editor_file.js `mayWrite`; the words of « Ajouter des missions »')
 def n412(c):
@@ -22858,11 +22859,23 @@ def n412(c):
         save()
         c.until(asked, timeout=6000, what='the question')
         c.ok(norm(f"{mid} {row(c, 'exists')}") in norm(c.js('document.body.innerText')), mid, 'the question names the mission')
+        lost = norm(tx('modules/missions/editor_texts.js', 'replaceLost', c.lang).replace('{t}', "Celle d'un autre"))
+        c.ok(lost in norm(c.js('document.body.innerText')), lost, 'the question says what is lost, by its title')
+        c.eq(c.js("[document.querySelector('[data-ok]')?.textContent, document.activeElement?.hasAttribute('data-no'), document.querySelector('[data-ok]')?.classList.contains('primary')]"),
+             [tx('modules/missions/editor_texts.js', 'replaceOk', c.lang), True, False], 'the button carries its verb; the focus is on « Annuler », the full button', what='buttons')
         c.shot(f'N412_{c.design}_{c.width}_{c.lang}_ask.png')
         c.key('Escape')
         c.until(f'!({asked})', timeout=4000, what='« Annuler »')
         c.wait(400)
         c.ok(c.js(_TEXT_OF, P) == theirs and reg_text(c) == reg, [c.js(_TEXT_OF, P), reg_text(c)], '« Annuler »: the file and the registry as they were')
+        save()
+        c.until(asked, timeout=6000, what='the question again')
+        c.tap('[data-ok]')
+        c.until(f"document.querySelector('[data-ok]') === null", timeout=4000, what='« Remplacer »')
+        for _ in range(40):
+            if c.js(_TEXT_OF, P) != theirs: break
+            c.wait(150)
+        c.ok('Mission neuve' in (c.js(_TEXT_OF, P) or ''), c.js(_TEXT_OF, P), '« Remplacer » writes the new mission')
         c.check_errors()
     finally:
         c.js(_AS_FILE, [P, None])

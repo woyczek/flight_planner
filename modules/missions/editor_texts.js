@@ -345,6 +345,16 @@ export const EDTX = {
     'The model “{name}” already exists: replace it with this mission?',
     'Das Modell „{name}“ gibt es schon: durch diese Mission ersetzen?', 'El modelo «{name}» ya existe: ¿sustituirlo por esta misión?'
   ],
+  replaceLost: ['La mission déjà enregistrée sous cet identifiant, « {t} », sera perdue.',
+    'The mission already saved under this identifier, “{t}”, will be lost.',
+    'Die unter dieser Kennung bereits gespeicherte Mission „{t}“ geht verloren.',
+    'La misión ya guardada con este identificador, «{t}», se perderá.'
+  ],
+  replaceLostAny: ['La mission déjà enregistrée sous cet identifiant sera perdue.',
+    'The mission already saved under this identifier will be lost.',
+    'Die unter dieser Kennung bereits gespeicherte Mission geht verloren.', 'La misión ya guardada con este identificador se perderá.'
+  ],
+  replaceOk: ['Remplacer', 'Replace', 'Ersetzen', 'Reemplazar'],
   mdReplaceOk: ['Remplacer le modèle', 'Replace the model', 'Modell ersetzen', 'Sustituir el modelo'],
   mdReplaceKeep: ['Garder l’ancien', 'Keep the old one', 'Das alte behalten', 'Conservar el anterior'],
   mdSecret: ['Un modèle enregistré n’est pas secret : quiconque ouvre le dépôt des données de la compagnie peut le lire.',

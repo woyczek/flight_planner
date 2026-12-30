@@ -348,7 +348,8 @@ async function edModelSave(s) {
       name: title
     }), {
       ok: s.tt(EDTX.mdReplaceOk),
-      cancel: s.tt(EDTX.mdReplaceKeep)
+      cancel: s.tt(EDTX.mdReplaceKeep),
+      danger: true
     }))) return;
   if (state() !== s || s.ed !== e) return; // l'écran a changé pendant la question
   const srcDrawers = edDrawers(e),

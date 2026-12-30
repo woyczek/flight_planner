@@ -1332,7 +1332,7 @@ the model is visible near the title, and changes.
   participants of a rendezvous are not copied). Bounded as the reader bounds it (12 drawers, 20 places, texts cut, a tag refused) and RE-READ by `CAT.readCatalog` before
   it is written: what would not read back is not written.
 - **The same name**: the model is replaced after the question of the frame (« Le modèle « … » existe déjà : le remplacer par cette mission ? » — « Remplacer le modèle » /
-  « Garder l'ancien »); the history of the data repository keeps the former one. The name of a model of the suite (its identifier) is refused.
+  « Garder l'ancien », where the question starts); the history of the data repository keeps the former one. The name of a model of the suite (its identifier) is refused.
 - **Re-read**: at once among « Vos modèles » (`edMine`: the list of `pilot/<TRI>/modeles/`, twenty files at most, each read by the same `readCatalog`, one model per file
   whose identifier is the file's name). Choosing it poses its drawers and its places « to place », like a model of the catalogue.
 - **To be reviewed by Sécurisation before any push** (it writes files to the data repository; a personal model is read on every device of the pilot).

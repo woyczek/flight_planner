@@ -515,4 +515,5 @@
   - In flight, a finding (a zone crossed, a landing) refused because the record could not be read is kept in memory and tried again every ten seconds, with its own
     time (`owed`, case N413): the refusal must not lose a fact of the flight. Lost if the page closes first, unless the kept trail gives it back.
   - « Affecter »: offline, a limit and the queue still write (merge by line); a file too big or a failed read refuse (Sécurisation).
-  - A new mission whose place is taken meanwhile: « existe déjà : remplacer ? », never a silent write.
+  - A new mission whose place is taken meanwhile: « existe déjà : remplacer ? », never a silent write. The question names the mission that would be lost, its button says
+    « Remplacer » and it starts on « Annuler » (`danger` of the frame's question; the ergonomist, 30 Dec 2026, N412); the same for « Remplacer le modèle » (N142).

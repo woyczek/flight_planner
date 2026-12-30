@@ -22,6 +22,7 @@ import {
   EDTX
 } from './editor_texts.js';
 import {
+  parseYaml,
   sure,
   TX as READ_TX
 } from './sure_read.js';
@@ -169,7 +170,15 @@ export async function mayWrite(s, path, id) {
     s.ctx.notify(`${s.tt(EDTX.saveFailed)} : ${s.tt(READ_TX.unread)}`, 'err');
     return false;
   }
-  return !!(await s.ctx.ask(`${id} ${s.tt(TX.exists)}`));
+  // la question dit CE QUI est perdu, par son titre quand il se lit ; elle détruit : le départ sur « Annuler » (l'ergonome, 30 déc. 2026)
+  const t = (await parseYaml(s.ctx, there.value ?? there.text ?? null)).doc?.title,
+    title = typeof t === 'string' ? t.trim().slice(0, 80) : '';
+  return !!(await s.ctx.ask([`${id} ${s.tt(TX.exists)}`, title ? s.tt(EDTX.replaceLost, {
+    t: title
+  }) : s.tt(EDTX.replaceLostAny)], {
+    ok: s.tt(EDTX.replaceOk),
+    danger: true
+  }));
 }
 
 let FOLLOWED = null; // le document tenu par la séance à l'écran
