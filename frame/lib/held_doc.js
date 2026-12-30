@@ -17,6 +17,9 @@
 //   text     : le document est un TEXTE (un fichier YAML) : la comparaison porte sur le texte ; sinon sur le updated_at (updatedAt) du JSON quand il en a un, sinon sur
 //              le texte lu.
 //   ready    : promesse résolue quand la version d'ouverture est lue. value : la version tenue (la dernière lue ou écrite).
+//   since    : l'empreinte (doc.print) de la version sur laquelle une saisie reprise (un brouillon) a commencé ; si le document lu n'a plus cette empreinte, il a changé
+//              depuis : l'avertissement « … pendant votre saisie » s'affiche tout de suite et save() pose la question du remplacement. Sans `since`, rien ne change.
+//   print    : une empreinte courte (8 signes) de la version tenue — à ranger dans le brouillon, puis à redonner en `since` à la reprise.
 //   save(next, { override }) → { ok, replaced?, stale?, cancelled? } : écrit `next` si le document est encore celui que le formulaire tient ; sinon pose la question ;
 //     { override: true } saute la question (le module l'a déjà posée) et remplace. Un JSON dont la date n'a pas changé reçoit un updated_at neuf (sans lui, la
 //     comparaison suivante serait aveugle).
@@ -56,12 +59,15 @@ const typing = () => {
 export function heldDoc(ctx, path, {
   apply = () => {},
   dirty = () => false,
-  text = false
+  text = false,
+  since
 } = {}) {
   const key = `held:${path}`,
     tr = row => ctx.t(row);
   let held = null, // { value, text, stamp } : la version lue ou écrite en dernier
     warned = null, // le texte de la version dont l'avertissement est affiché
+    behind =
+    false, // une saisie reprise (since) commencée sur une version plus ancienne que celle tenue : l'enregistrement pose la question
     saving = false,
     again = false,
     waiting = null,
@@ -77,21 +83,15 @@ export function heldDoc(ctx, path, {
     expectOf = () => held.stamp ? held.stamp : {
       text: held.text
     },
-    read = async () => from(await ctx.data.read(path));
-
-  /** Le document a changé : relu, comparé à ce que le formulaire tient. */
-  async function check() {
-    if (stopped) return;
-    if (saving) {
-      again = true;
-      return;
-    }
-    const cur = await read().catch(() => null);
-    if (!cur || stopped || saving || same(cur, held)) return;
-    if (dirty()) { // une saisie en cours : rien n'est écrasé ; l'avertissement dit où est la version la plus récente
-      if (warned === cur.text) return;
-      warned = cur.text;
-      ctx.notify(tr(TX.typing), 'warn', {
+    read = async () => from(await ctx.data.read(path)),
+      // l'empreinte d'une version : sa date quand elle en a une, sinon son texte (la même règle que la comparaison) ; 8 signes hexadécimaux
+      printOf = v => {
+        let n = 5381;
+        for (const c of String(v.stamp || v.text || '')) n = (n * 33 ^ c.charCodeAt(0)) >>> 0;
+        return n.toString(16).padStart(8, '0');
+      },
+      /** L'avertissement « … pendant votre saisie. » avec « Recharger » (la question du cadre d'abord). */
+      warn = () => ctx.notify(tr(TX.typing), 'warn', {
         key,
         action: {
           label: tr(TX.reload),
@@ -106,11 +106,26 @@ export function heldDoc(ctx, path, {
           }
         }
       });
+
+  /** Le document a changé : relu, comparé à ce que le formulaire tient. */
+  async function check() {
+    if (stopped) return;
+    if (saving) {
+      again = true;
+      return;
+    }
+    const cur = await read().catch(() => null);
+    if (!cur || stopped || saving || same(cur, held)) return;
+    if (dirty()) { // une saisie en cours : rien n'est écrasé ; l'avertissement dit où est la version la plus récente
+      if (warned === cur.text) return;
+      warned = cur.text;
+      warn();
       return;
     }
     if (typing()) return wait(); // jamais pendant la frappe d'un champ : à sa sortie
     held = cur;
     warned = null;
+    behind = false;
     apply(cur.value);
     ctx.notify(tr(TX.shown), 'info', {
       key
@@ -132,6 +147,7 @@ export function heldDoc(ctx, path, {
   async function reload() {
     held = await read();
     warned = null;
+    behind = false;
     apply(held.value);
     return held.value;
   }
@@ -140,6 +156,12 @@ export function heldDoc(ctx, path, {
   });
   const ready = read().then(v => {
     held = v;
+    if (since !== undefined && since !== null && since !== printOf(
+        v)) { // le brouillon repris a été commencé sur une autre version : dit tout de suite
+      behind = true;
+      warned = v.text;
+      warn();
+    }
     return api;
   });
 
@@ -158,6 +180,19 @@ export function heldDoc(ctx, path, {
         ...next,
         updated_at: new Date().toISOString()
       } : next;
+      // une saisie reprise sur une version plus récente que celle où elle a commencé : la même question que pour un refus ; remplacer garde la version arrivée
+      if (behind && !override) {
+        if (!(await ctx.ask(tr(TX.stale), {
+            ok: tr(TX.mine),
+            cancel: tr(TX.cancel),
+            danger: true
+          }))) return {
+          ok: false,
+          stale: true,
+          cancelled: true
+        };
+        override = true;
+      }
       let r = await ctx.data.put(path, value, override ? {
         expect: expectOf(),
         override: true
@@ -185,6 +220,7 @@ export function heldDoc(ctx, path, {
       }
       held = await read();
       warned = null;
+      behind = false;
       ctx.dismissNote?.(key);
       return r?.replaced ? {
         ok: true,
@@ -204,6 +240,9 @@ export function heldDoc(ctx, path, {
     ready,
     get value() {
       return held ? held.value : null;
+    },
+    get print() {
+      return held ? printOf(held) : '';
     },
     save,
     reload,

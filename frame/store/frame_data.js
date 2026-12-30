@@ -1118,8 +1118,9 @@
    *  compare son updated_at à `expect` ('' pour un fichier absent) et n'écrit que s'ils sont égaux. Rend { stale } : vrai, rien n'a été écrit. Un autre onglet
    *  écrit par les mêmes transactions : la comparaison vaut aussi contre lui.
    *  `expect` est une chaîne (le updated_at) OU { text } (le texte gardé tel que l'appelant l'a lu, null pour un fichier absent : un document sans date, un
-   *  fichier texte). `override` : au lieu de refuser, la version remplacée est gardée comme version écartée (magasin des conflits, dans la MÊME transaction) et
-   *  l'écriture a lieu ; rend { stale: false, replaced: true }. Seule une écriture de la file (pas le cache de l'appareil) la garde.
+   *  fichier texte). `override` : l'écriture a lieu, que `expect` convienne ou non ; la version remplacée, quand il y en a une et qu'elle diffère du nouveau texte,
+   *  est gardée comme version écartée (magasin des conflits, dans la MÊME transaction) et put rend { replaced: true }. Seule une écriture de la file (pas le cache
+   *  de l'appareil) la garde.
    *  `same(kept)` : la garde « même contenu que le gardé » de put, faite ICI sur la fiche déjà lue (une lecture de moins) ; vraie : rien n'est écrit, { stale: false, unchanged: true } ;
    *  put la laisse nulle quand `override` : remplacer écrit toujours. */
   async function putFresh(store, rec, expect, override = false, same = null) {
@@ -1158,18 +1159,22 @@
                 if (same?.(kept)) unchanged = true;
                 else stale = typeof expect === 'object' ? (kept?.text ?? null) !== expect.text : stampOf(kept?.text == null ?
                   null : valueOf(path, kept.text)) !== expect;
-                if (stale && override && store === 'pending' && kept?.text != null && kept.text !== rec.text) {
-                  // la version remplacée reste consultable : « écartée, celle d'un autre appareil » de l'écran des conflits (side 'remote'), reprenable (restore)
-                  const c = tx.objectStore('conflicts').add({
-                    path,
-                    kept: rec.text,
-                    lost: kept.text,
-                    side: 'remote',
-                    at: new Date().toISOString()
-                  });
-                  c.onerror = () => last = c.error;
+                if (override && store === 'pending') {
+                  // « je remplace » : l'écriture a lieu, refusée ou non ; la version remplacée, quand il y en a une et qu'elle dit autre chose, reste consultable :
+                  // « écartée, celle d'un autre appareil » de l'écran des conflits (side 'remote'), reprenable (restore). Un document supprimé ailleurs (rien à garder)
+                  // ou le même texte (rien à verser) s'écrivent sans rien verser.
+                  if (kept?.text != null && kept.text !== rec.text) {
+                    const c = tx.objectStore('conflicts').add({
+                      path,
+                      kept: rec.text,
+                      lost: kept.text,
+                      side: 'remote',
+                      at: new Date().toISOString()
+                    });
+                    c.onerror = () => last = c.error;
+                    replaced = true;
+                  }
                   stale = false;
-                  replaced = true;
                 }
                 if (!unchanged && !stale) {
                   const w = (store === 'pending' ? P : D).put(rec);
@@ -1203,8 +1208,9 @@
    *  opts.expect (le updated_at de la fiche que l'appelant a lue, '' pour un fichier absent) : l'écriture est CONDITIONNELLE — si la copie gardée a changé
    *  depuis (un autre écrivain a écrit entre le get et le put), rien n'est écrit et put rend { stale: true } (sinon { stale: false }). Sans `expect`,
    *  put ne change pas : la dernière écriture gagne, il ne rend rien. `expect: { text }` : la même chose pour un document sans date (un fichier texte) : le
-   *  texte gardé doit être celui que l'appelant a lu (null : le fichier absent). `override: true` (avec expect) : un refus devient « je remplace » — la version
-   *  remplacée est gardée dans les conflits, consultable, et put rend { stale: false, replaced: true } (frame/lib/held_doc.js : « Enregistrer ma version »). */
+   *  texte gardé doit être celui que l'appelant a lu (null : le fichier absent). `override: true` (avec expect) : « je remplace » — l'écriture a lieu même si la
+   *  copie a changé ; la version remplacée, s'il y en a une qui diffère, est gardée dans les conflits, consultable, et put rend { stale: false, replaced: true }
+   *  (frame/lib/held_doc.js : « Enregistrer ma version »). Un document supprimé ailleurs, ou le même texte : écrit, rien de versé. */
   async function put(path, value, opts = {}) {
     if (launcherMark(path)) return;
     // SOG-0282 (voie A) : une écriture de RECALCUL (opts.recalc : profil, vents, route relue à l'ouverture, niveau « Auto ») est écrite et lue comme les autres, mais ne compte ni dans « à envoyer » ni sur la puce,
