@@ -2758,6 +2758,77 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
           }
         })).stale === false);
         t.stop();
+        // le document SUPPRIMÉ ailleurs, formulaire non modifié : il est redessiné à vide (apply(null)) sans dire « la version la plus récente est affichée » (il n'y en a pas)
+        const gp = 'pilot/TST/cr-gone.json';
+        await v.put(gp, {
+          n: 1,
+          updated_at: T(120)
+        });
+        isDirty = false;
+        notes.length = 0;
+        applied.length = 0;
+        const gc = heldDoc(ctx, gp, {
+          apply: x => applied.push(x),
+          dirty: () => isDirty
+        });
+        await gc.ready;
+        await v.remove(gp);
+        await wait(80);
+        check('the document deleted elsewhere, form untouched: redrawn empty, and no « latest version is shown » note', applied.length ===
+          1 &&
+          applied[0] === null && !notes.some(n => /la version la plus récente/.test(n.text)), [applied, notes.map(n => n.text)]);
+        gc.stop();
+        // formulaire MODIFIÉ : l'avertissement le dit (supprimé, pas « modifié »), avec « Recharger » ; une seule fois par version
+        await v.put(gp, {
+          n: 1,
+          updated_at: T(121)
+        });
+        isDirty = true;
+        notes.length = 0;
+        const gd = heldDoc(ctx, gp, {
+          apply: x => applied.push(x),
+          dirty: () => isDirty
+        });
+        await gd.ready;
+        await v.remove(gp);
+        await wait(80);
+        check('the document deleted elsewhere while typing: a warning says deleted (not changed), with « Recharger », once', notes
+          .length === 1 &&
+          notes[0].kind === 'warn' && /Supprimé sur un autre appareil pendant votre saisie/.test(notes[0].text) && notes[0].o.action
+          .label ===
+          'Recharger', notes.map(n => n.text));
+        gd.stop();
+        isDirty = false;
+        // l'écriture dit QUEL module écrit (la liste des écritures en attente du cadre l'affiche) : les trois écritures de heldDoc passent par l'adaptateur du module
+        const mp = 'pilot/TST/cr-module.json',
+          modOf = async () => (await FD.pendingList()).find(q => q.path === mp)?.module;
+        await v.put(mp, {
+          n: 1,
+          updated_at: T(130)
+        });
+        const gm = heldDoc(ctx, mp, {
+          apply: x => applied.push(x)
+        });
+        await gm.ready;
+        await gm.save({
+          n: 2,
+          updated_at: T(131)
+        });
+        check('heldDoc save: the pending write carries the module of the adapter (vol)', await modOf() === 'vol', [await modOf()]);
+        await v.put(mp, {
+          n: 3,
+          updated_at: T(132)
+        });
+        await wait(80);
+        answer = true;
+        const gm2 = await gm.save({
+          n: 4,
+          updated_at: T(133)
+        });
+        check('heldDoc save over a changed version (override): the module is still named', gm2.ok === true && await modOf() === 'vol', [
+          gm2, await modOf()
+        ]);
+        gm.stop();
       }
   };
   async function runAll() {
