@@ -3433,3 +3433,37 @@ _K3488 = r"""async () => {
   FD.airline = async () => ({ code: 'XQA', root: '', name: 'XQA', settings: null });
   try { return [(await R.stateOf(ctx, 'F-XQ34'))?.row?.reg ?? null, (await P.crFlights(ctx)).bad.length] } finally { FD.airline = was }
 }"""
+
+
+_K3489_SPY = r"""(() => { let v; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => v, set: x => { v = x;
+  if (!v || v.__spy || typeof v.adapter !== 'function') return;
+  const make = v.adapter;
+  v.__spy = true;
+  window.__k = { held: [], gets: 0 };
+  v.adapter = decl => { const a = make(decl);
+    if (decl?.id !== 'flightlog') return a;
+    return { ...a, get: async (p, ...r) => { if (p.startsWith('cr/reports/')) window.__k.gets += 1; return a.get(p, ...r) },
+      heldDocs: async p => { const m = window.__noPass ? null : await a.heldDocs(p); window.__k.held.push([p, m instanceof Map ? m.size : null]); return m } } } } }) })()"""
+
+
+@case('K3489', 'SOG-0988 Mes vols reads the reports in ONE pass of the frame (data.heldDocs, V3 Frame, 30 Dec 2026: « une fonction du cadre, pas une copie »): when the '
+      'device holds them all, no report is read one by one and the list and the state of the aircraft are the same; when the frame answers null (a report not yet '
+      'downloaded), the list and the reads as before, the same flights', 'K', tags=('flightlog', 'aircraft'), designs=('standard',), screens=False, night=False)
+def k3489(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    c.page.clock.install(time=_FS_TODAY)
+    c.page.add_init_script(_K3489_SPY)
+    no_examples(c)
+    seen = []
+    for no_pass in (False, True):
+        if no_pass:
+            c.page.add_init_script('window.__noPass = true')
+        c.open('flightlog', docs=_fs_docs(), aero_extra=_FS_AERO)
+        c.until("!!document.querySelector('[data-module=flightlog] details[data-fleet-block]')", timeout=20000, what='the block of the state of the aircraft')
+        k = c.js('window.__k')
+        seen.append([k['held'][:1], k['gets'] > 0, c.count('[data-module=flightlog] .f-list .fl-day'), norm(c.text('[data-fleet-block] .fl-act-say'))])
+        c.check_errors()
+    n = len(_FS_FLIGHTS)
+    c.eq(seen, [[[['cr/reports/', n]], False, 8, '4 aéronefs sur 2 terrains'], [[['cr/reports/', None]], True, 8, '4 aéronefs sur 2 terrains']],
+         'one pass: no report read one by one; no pass: read as before; the same list and state', what='pass')

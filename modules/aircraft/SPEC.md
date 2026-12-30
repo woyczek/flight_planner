@@ -110,6 +110,7 @@ One computation (`fleet_state.js`, pure), one reading and one rendering of the l
 under its callsign and base; the card « État des aéronefs » above the list keeps only the map; the hours sentence once, under the list.
 **Pilot › Mes vols**: the block « État des aéronefs », folded under « Activité », drawn after the list of flights, with its lines (there is no
 fleet list there) ordered by aerodrome then registration (the map and the lines answer each other; the aircraft without a position last).
+**The reading of the reports** (`crFlights`, modules/flightlog/reports.js; V3 Frame, 30 Dec 2026, K3489): ONE pass of the frame, `data.heldDocs('cr/reports/')`, when the device holds every report at the revision of the tree — each value from that Map, no read one by one, nothing of the Map kept after the reading; `null` (a report not yet downloaded, or a layer without heldDocs): the list and the reads as before.
 **An unreadable report** (`crFlights` passes it alone, `bad`; the ergonomist, 30 Dec 2026, all or nothing PER AIRCRAFT; never the file's name
 on the screen): its registration read, the line of that aircraft alone says, quiet, « un compte rendu illisible : état peut-être ancien » and
 `stateOf` gives nothing for it (Fuel: no line, no « à ajouter »); not read, once under the list of Flotte and of Mes vols « 1 compte rendu

@@ -22,7 +22,19 @@ export async function crFlights(ctx, alive = () => true) {
     v2 = [],
     bad = [],
     empty = []; // les .json listés dont la lecture ne rend rien (pas du JSON, lecture échouée) : jugés après la boucle
-  for (const p of ((await ctx.data.list('cr/reports/')) || []).filter(x => x.endsWith('.json'))) {
+  // UNE passe du cadre (data.heldDocs, frame/INTEGRATION.md sous `data.cached`) quand l'appareil tient TOUS les comptes rendus à la révision
+  // de l'arbre : chaque valeur vient de la Map, aucune lecture un à un ; rien de la Map n'est gardé au-delà de cette lecture. Sinon (null : un
+  // compte rendu pas encore descendu, ou une couche sans heldDocs) : la liste et les lectures, comme avant.
+  const docs = typeof ctx.data.heldDocs === 'function' ? await Promise.resolve().then(() => ctx.data.heldDocs('cr/reports/')).catch(() =>
+      null) : null,
+    pass = docs instanceof Map,
+    read = pass ? async p => docs.get(p) ?? null: p => ctx.data.get(p);
+  if (!alive()) return {
+    v3,
+    v2,
+    bad
+  };
+  for (const p of ((pass ? [...docs.keys()] : await ctx.data.list('cr/reports/')) || []).filter(x => x.endsWith('.json'))) {
     if (!alive()) return {
       v3,
       v2,
@@ -31,7 +43,7 @@ export async function crFlights(ctx, alive = () => true) {
     // un compte rendu à la fois : un fichier mal formé (posé par n'importe quel pilote du dépôt partagé) est passé seul, les autres restent
     let r = null;
     try {
-      r = await ctx.data.get(p);
+      r = await read(p);
       if (r === null || r === undefined || typeof r === 'string') empty.push(
         p); // un .json lisible qui n'est pas un compte rendu : passé, pas compté
       else if (r?.metadata) v3.push(F.fromReport(r, p));
@@ -46,9 +58,11 @@ export async function crFlights(ctx, alive = () => true) {
   };
   // Sécurisation, 30 déc. 2026 : un .json qui ne se lit pas compte comme un compte rendu illisible dont l'aéronef ne se lit pas — s'il est TENU
   // par l'appareil (heldPaths) : un fichier de l'arbre pas encore descendu, ou supprimé entre la liste et la lecture, n'est pas illisible.
-  // Sans heldPaths (la couche réduite de Carburant, qui ne sert que ce que l'appareil tient), tout rien lu compte.
+  // Sans heldPaths (la couche réduite de Carburant, qui ne sert que ce que l'appareil tient), ou servi par la passe (tout y est tenu), tout
+  // rien lu compte.
   if (empty.length) {
-    const held = typeof ctx.data.heldPaths === 'function' ? new Set(await Promise.resolve().then(() => ctx.data.heldPaths('cr/reports/'))
+    const held = !pass && typeof ctx.data.heldPaths === 'function' ? new Set(await Promise.resolve().then(() => ctx.data.heldPaths(
+        'cr/reports/'))
       .catch(() => [])) : null;
     if (!alive()) return {
       v3,
