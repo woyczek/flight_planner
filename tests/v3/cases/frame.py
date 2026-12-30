@@ -29704,6 +29704,41 @@ def k3428(c):
 
 
 
+@case('K3431', 'Settings › Backup, the work that WAITS: a report written like a module writes it (`FrameData.adapter().put`, a device with no repository) is in the file (`frame.pending` or `frame.docs`, once), counted on the line of the last backup, and comes back after the device lost it: the pilot without a repository, for whom the file is the only copy, loses nothing',
+      'K', designs=('standard',), screens=False, phone=True, night=False, langs4=False, tags=('backup',),
+      rule='the ergonomist, 30 Dec 2026: « le FICHIER de sauvegarde contient-il les écritures en attente ? … un document écrit hors ligne, sauvegarde, appareil vidé, reprise : il revient »')
+def k3431(c):
+    path = 'cr/reports/2026/C-OFF.json'
+    c.page.clock.set_fixed_time('2026-12-24T10:00:00Z')
+    c.open('settings?card=backup', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-card=backup] [data-backup-last]') && !!window.FrameData", timeout=20000, what='the Backup card')
+    where = """async (p) => { const db = await new Promise((res, rej) => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) });
+      const has = st => new Promise(res => { const q = db.transaction(st).objectStore(st).get(p); q.onsuccess = () => res(!!q.result); q.onerror = () => res(false) });
+      const out = { docs: await has('docs'), pending: await has('pending') }; db.close(); return out }"""
+    c.js("""async (p) => { await window.FrameData.adapter({ id: 'case-report', reads: ['cr/'], writes: [{ prefix: 'cr/', policy: 'document' }] }).put(p, { id: 'C-OFF', text: 'WRITTEN-OFFLINE' }) }""", path)
+    c.ok(any(c.js(where, path).values()), '', 'the module\'s write is kept by the device (in `pending` or in `docs`)')
+    c.js("""() => { window.__dl = []; window.__dlText = null; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () {
+      if (this.download) { window.__dl.push(this.download); fetch(this.href).then(r => r.text()).then(t => window.__dlText = t) } else click.call(this) } }""")
+    c.tap('[data-card=backup] [data-act=export]')
+    c.until("window.__dl.length === 1 && !!window.__dlText", timeout=20000, what='the file is given')
+    text = c.js("() => window.__dlText")
+    f = json.loads(text)
+    # `dump()` reads `docs` AND `pending`: the work is in the file once, wherever the device keeps it at that instant (a device with no repository may settle a waiting write into its copies)
+    c.eq([d['path'] for d in f['frame']['pending'] + f['frame']['docs']].count(path), 1, 'the report written by the module is IN the file, once', what='in the file')
+    c.until("/1 compte rendu/.test(document.querySelector('[data-card=backup] [data-backup-last]')?.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' '))", timeout=10000, what='the line counts the waiting report')
+    # the device loses it (the write that waits and any copy), then takes the file back
+    c.js("""async (p) => { const db = await new Promise((res, rej) => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) });
+      await new Promise((res, rej) => { const tx = db.transaction(['docs', 'pending'], 'readwrite'); tx.objectStore('docs').delete(p); tx.objectStore('pending').delete(p); tx.oncomplete = res; tx.onerror = () => rej(tx.error) }); db.close() }""", path)
+    c.eq(c.js(where, path), {'docs': False, 'pending': False}, 'the device lost it', what='lost')
+    c.js("() => { document.querySelector('[data-file]').dataset.mode = 'merge' }")
+    c.page.set_input_files('[data-file]', {'name': 'backup.json', 'mimeType': 'application/json', 'buffer': text.encode()})
+    c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=15000, what='the question')
+    c.tap('.f-modal [data-ok]')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end')
+    c.eq(c.doc(path), {'id': 'C-OFF', 'text': 'WRITTEN-OFFLINE'}, 'the report written while waiting is back, as it was', what='back')
+    c.check_errors()
+
+
 @case('K3432', 'Settings › Backup, the line « since » when the card enters the page AFTER its drawing (`statusHtml` only returns text): the element is waited for, the line is then filled — « Depuis : 1 compte rendu à sauvegarder. » for a report written since — and marked finished (`data-since-done`); when the card never comes, nothing is thrown, nothing is written',
       'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup',),
       rule='the relay, 30 Dec 2026: K3397 saw the line never come after a reload: the calculation ran before the card was in the page and gave up')
