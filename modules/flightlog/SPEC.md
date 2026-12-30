@@ -49,7 +49,7 @@ for this pilot (V2 `defa_log.js` record fields). The website module writes it wh
   keeps mine). Reads `airline/` (the fleet, its defaults, the sheets). No block when the fleet has no aircraft.
 - **Filters** in one row: period (7 days, 31 days, 1 year — default —, all), search (callsign, type, registration,
   aerodromes, mission, report number), "Without report"; kept on the device (`cache/flightlog/view.json`).
-- **List**: one line per flight — on a phone date (MM-DD), callsign · route, block, with a dot when there is no report;
+- **List**: one line per flight — on a phone the date in words (« 12 juin », `FrameDayText.long`, the year beyond six months — as on a wide screen; the ergonomist, 30 Dec 2026: the short « 12/06 » is ambiguous in English, the long form in no language; the CSV export keeps ISO), callsign · route, block, with a dot when there is no report;
   on a wide screen (980 px) date, callsign, aircraft, route, block, report or mission; **the airline of a report** (SOG-0181, G9),
   « SO Group · Escadrille SO » as the report recorded it, in small type on its line, only when more than one airline exists (besides
   « personnel ») or my reports carry more than one. A tap unfolds the details:

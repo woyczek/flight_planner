@@ -2849,8 +2849,8 @@ _FS_BLOCK, _FS_LIST = '[data-fleet-state] .fs-list > li', '[data-module=aircraft
 
 
 def _fs_expect(width):
-    """Les lignes attendues, dans l'ordre de la flotte ; le jour comme Mes vols l'écrit (« 06-12 » au téléphone, la date entière sur un grand écran)."""
-    d = (lambda x: x[5:]) if width < 1000 else (lambda x: x)
+    """Les lignes attendues, dans l'ordre de la flotte ; le jour comme Mes vols l'écrit, en toutes lettres à toutes les largeurs (« 12 juin »)."""
+    d = {'2031-06-12': '12 juin', '2031-05-28': '28 mai', '2031-06-02': '2 juin', '2031-06-10': '10 juin'}.get
     return [['F-XQ12', 'LFXD', [f'LFXD, {d("2031-06-12")}', '640 kg à bord', '4 h 10 de vol', 'révision dans 46 h'], 'in', False],
             ['F-XQ34', 'LFXD', [f'LFXD, {d("2031-05-28")}', '410 kg à bord', '3 h 50 de vol', 'aucune révision enregistrée'], 'none', False],
             ['F-XQ56', 'LFXC', [f'LFXC, {d("2031-06-02")} (site)', 'carburant inconnu', '1 h 25 de vol', 'révision dans 49 h'], 'in', False],
@@ -2955,6 +2955,17 @@ def k3471(c):
     c.check_errors()
 
 
+def _fl_long_day_fits(c):
+    """Le jour le plus long de la langue (septembre, avec l'année) tient dans sa colonne de la liste de Mes vols : il passe à la ligne, ne déborde
+    pas et ne chevauche pas la cellule voisine."""
+    c.until("!!document.querySelector('[data-module=flightlog] .f-list .fl-day')", what='the list of flights')
+    r = c.js("""lang => { const t = row => row[['fr', 'en', 'de', 'es'].indexOf(lang)], cell = document.querySelector('[data-module=flightlog] .f-list .fl-day');
+      if (!cell) return null; const was = cell.textContent; cell.textContent = FrameDayText.long('2030-09-28', t);
+      const a = cell.getBoundingClientRect(), b = cell.nextElementSibling.getBoundingClientRect(), out = [cell.textContent, cell.scrollWidth <= cell.clientWidth + 1, a.right <= b.left + 1];
+      cell.textContent = was; return out }""", c.lang)
+    c.ok(r and r[1] and r[2], f'{r}', 'the longest day of the language fits its column of the list of My flights', what='long day fits')
+
+
 @case('K3472', 'SOG-0988 Mes vols: the same view, folded under « Activité », after the list of flights is read (never before it): its sentence « 4 aéronefs sur 2 '
       'terrains »; opened, the same lines as Flotte, its map open; a tap on a mark highlights it and its lines, a second tap unmarks both; folded and opened again it '
       'keeps its state; a fleet without aircraft: no block. In the four languages: no empty piece, nothing left in French, nothing overflowing at 390',
@@ -2970,6 +2981,7 @@ def k3472(c):
     W = _FS_WORDS[c.lang]
     c.eq(norm(c.text('[data-fleet-block] .fl-act-say')), W[4], 'its sentence, read folded: nothing to report, nothing more', what='sentence')
     c.shot(f'K3472_replie_{c.width}_{c.lang}.png')
+    _fl_long_day_fits(c)
     c.js("() => { document.querySelector('[data-fleet-block] > summary').click() }")
     c.until("document.querySelectorAll('[data-fleet-block] .fs-list > li').length === 4", what='opened')
     if c.lang == 'fr':
@@ -3159,7 +3171,7 @@ _FS_READ = r"""async () => {
   const div = document.createElement('div');
   div.innerHTML = R.sayHtml(ctx, s.row, { parts: ['at', 'fuel', 'due'] });
   out.parts = [...div.querySelectorAll('.fs-say > span')].map(e => e.textContent.replace(/[\s\u00a0\u202f]+/g, ' '));
-  out.day = [R.dayOf('2031-06-12'), R.dayOf('2031-06-12', true)];
+  out.day = [R.dayOf(ctx, '2031-06-12'), R.dayOf(ctx, '2030-06-12')];
   } finally { FD.airline = was }
   return out;
 }"""
@@ -3172,6 +3184,7 @@ _FS_READ = r"""async () => {
 def k3477(c):
     if c.lang != 'fr':
         return
+    c.page.clock.install(time=_FS_TODAY)  # « 12 juin » sans année : le jour mesuré est à moins de six mois
     c.open('flightlog', docs=[['device/level.json', {'level': 3}, 'cache']])
     fleet = dict(_FS_FLEET)
     docs = {'airline/fleet.json': fleet, 'airline/settings.json': {'currency': 'EUR', 'maintenance': {'defaults': {'checkEveryH': 50}}},
@@ -3185,6 +3198,6 @@ def k3477(c):
     c.eq(r['inFleet'], [True, False, False], 'inFleet: the same registration written otherwise is in; retired and absent are not', what='inFleet')
     c.eq(r['member'], ['F-XQ12', 'LFXD', 640, 'King Air 200', True, 'EUR'], 'the row of the aircraft (the fleet read before cr/), with the settings of the airline',
          what='member')
-    c.eq(r['parts'], ['LFXD, 06-12', '640 kg à bord', 'révision dans 46 h'], 'only the parts asked: no hours flown', what='parts')
-    c.eq(r['day'], ['06-12', '2031-06-12'], 'the day as the line writes it', what='dayOf')
+    c.eq(r['parts'], ['LFXD, 12 juin', '640 kg à bord', 'révision dans 46 h'], 'only the parts asked: no hours flown', what='parts')
+    c.eq(r['day'], ['12 juin', '12 juin 2030'], 'the day as the line writes it, the year beyond six months', what='dayOf')
     c.check_errors()

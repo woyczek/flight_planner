@@ -6,7 +6,7 @@
 //   stateOf(ctx, reg, { alive }) → { row, settings } | null : l'état d'UN aéronef ; la flotte d'abord, les comptes rendus (cr/) SEULEMENT s'il
 //     est dans la flotte courante (un type seul, un aéronef hors flotte : null sans lire cr/) ; settings : les réglages de la compagnie courante
 //   sayHtml(ctx, r, { wide, parts }) → la ligne d'état ; parts : les morceaux dits, parmi 'at', 'fuel', 'flown', 'due' (tous par défaut)
-//   dayOf(date, wide) → le jour comme la ligne l'écrit (une seule forme à l'écran) ; dueText(ctx, due) → « révision dans 46 h »… ;
+//   dayOf(ctx, date) → le jour comme la ligne l'écrit (« 12 juin », une seule forme à l'écran) ; dueText(ctx, due) → « révision dans 46 h »… ;
 //   LINE_STYLE : le style de la ligne, à poser par l'hôte
 import '../../frame/lib/esc.js';
 import {
@@ -206,7 +206,7 @@ const qty = (ctx, v) => Number(v).toLocaleString({
   maximumFractionDigits: 0
 });
 /** Le jour d'une position, tel que la ligne l'écrit (la forme de Mes vols : une seule à l'écran). */
-export const dayOf = (date, wide = false) => dayText(date, wide);
+export const dayOf = (ctx, date) => dayText(date, row => ctx.t(row));
 
 /** La ligne d'état d'un aéronef (le même rendu dans Flotte et dans Mes vols) : terrain et jour (« (site) » quand le site l'a placé), carburant
  *  à bord, heures de vol, prochaine révision (parts : ceux que l'hôte demande) ; l'inconnu se dit, discret ; un zéro se tait. */
@@ -217,7 +217,7 @@ export function sayHtml(ctx, r, {
   const want = new Set(parts);
   const t = (row, v) => ctx.t(row, v),
     bits = [];
-  if (want.has('at') && r.at) bits.push(`${r.at.ad}, ${dayOf(r.at.date, wide)}${r.at.site ? ` ${t(TX.site)}` : ''}`);
+  if (want.has('at') && r.at) bits.push(`${r.at.ad}, ${dayOf(ctx, r.at.date)}${r.at.site ? ` ${t(TX.site)}` : ''}`);
   const quiet = []; // les morceaux dits en texte discret : l'inconnu
   if (want.has('fuel') && r.fuel) bits.push(t(TX.onboard, {
     q: `${qty(ctx, r.fuel.value)}${NB}${r.fuel.unit}`

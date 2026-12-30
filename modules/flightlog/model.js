@@ -11,9 +11,13 @@ import {
 const up = v => String(v ?? '').trim().toUpperCase();
 /** Une quantité de carburant notée : un nombre fini ≥ 0, sinon null (un champ vide n'est pas un zéro). */
 const fuelNum = v => v === null || v === undefined || v === '' || !Number.isFinite(+v) || +v < 0 ? null : +v;
-/** Le jour d'un vol tel que Mes vols l'écrit : « 06-12 » au téléphone, « 2031-06-12 » sur un grand écran (la même forme pour la position d'un
- *  aéronef, SOG-0988 : une seule forme de date à l'écran). */
-export const dayText = (date, wide) => wide ? String(date || '') : String(date || '').slice(5);
+/** Le jour d'un vol tel que Mes vols l'écrit, en toutes lettres dans la langue de l'écran (FrameDayText.long : « 12 juin », l'année au-delà
+ *  de six mois), au téléphone comme sur un grand écran ; la même forme pour la position d'un aéronef (SOG-0988 : une seule forme de date à
+ *  l'écran). L'ergonome, 30 déc. 2026 : le court « 12/06 » reste ambigu en anglais, le long ne l'est dans aucune langue. t : le t de
+ *  l'écran ; sans le formateur du cadre, la date telle quelle. */
+export const dayText = (date, t) => typeof globalThis.FrameDayText?.long === 'function' ? globalThis.FrameDayText.long(String(date || ''),
+    t) :
+  String(date || '');
 /** Lettres et chiffres seulement. */
 const bare = v => up(v).replace(/[^A-Z0-9]/g, '');
 /** Rang d'une source dans la fusion : le CR d'abord, puis le journal du site, puis le réseau. */

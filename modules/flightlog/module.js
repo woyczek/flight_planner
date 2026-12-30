@@ -347,7 +347,8 @@ const STYLE = `
 [data-module="flightlog"] button.fl-act-row[aria-pressed=true]{background:color-mix(in srgb, var(--sog-accent) 12%, var(--sog-surface));font-weight:600}
 [data-module="flightlog"] .fl-chip{min-height:var(--sog-touch);border:1px solid var(--sog-accent);color:var(--sog-accent);background:transparent} /* filtres repris */
 [data-module="flightlog"] .f-tools input[type=search]{flex:1;min-width:8em}
-[data-module="flightlog"] .f-list .f-item{grid-template-columns:5.5em minmax(0,1fr) auto}
+[data-module="flightlog"] .f-list .f-item{grid-template-columns:6.5em minmax(0,1fr) auto}
+[data-module="flightlog"] .fl-day{min-width:0;white-space:normal} /* le jour en toutes lettres : « 28 de septiembre de 2030 » passe à la ligne dans sa colonne */
 [data-module="flightlog"] .fl-mid{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-module="flightlog"] .fl-co{display:block;color:var(--sog-muted);font-size:var(--sog-size-s);overflow:hidden;text-overflow:ellipsis} /* la compagnie du CR (SOG-0181) */
 [data-module="flightlog"] .fl-detail{margin:0}
@@ -376,7 +377,7 @@ const STYLE = `
 [data-module="flightlog"] .fl-dbnone{margin:0}
 [data-module="flightlog"] .fl-file input{position:absolute;opacity:0;width:1px;height:1px}
 @container (min-width: 850px){ /* SOG-0331 : 850 comme .f-cols du cadre, gardé quand la barre de gauche s'élargit à 1 100 px ; largeur du module (volet de la vue double compris), pas de la fenêtre */
-  [data-module="flightlog"] .f-list .f-item{grid-template-columns:7em 9em 10em minmax(0,1fr) 5em minmax(0,1fr)}
+  [data-module="flightlog"] .f-list .f-item{grid-template-columns:8.5em 9em 10em minmax(0,1fr) 5em minmax(0,1fr)}
 }`;
 
 /** Dessine la liste sans bouger le défilement (relectures des CR, du journal et du réseau). */
@@ -452,7 +453,7 @@ function renderBody() {
       co = f.source === 'cr' && S.airlines?.get(f.path) || '',
       coHtml = co ? `<span class="fl-co" data-flairline>${esc(co)}</span>` : '';
     return `<div data-key="${esc(k)}">
-      <button type="button" class="f-item" aria-expanded="${open}">${wide ? `<span>${dot}${esc(F.dayText(f.date, true))}</span><span>${esc(f.callsign || '—')}</span><span>${esc([f.type, f.reg].filter(Boolean).join(' ') || '—')}</span><span class="fl-mid">${esc(route)}</span>${blockCell(f)}<span class="fl-mid">${coHtml}${esc(f.crId || f.mission || '')}</span>` : `<span>${dot}${esc(F.dayText(f.date, false))}</span><span class="fl-mid">${esc(f.callsign || '—')} · ${esc(route)}${coHtml}</span>${blockCell(f)}`}</button>
+      <button type="button" class="f-item" aria-expanded="${open}">${wide ? `<span class="fl-day">${dot}${esc(F.dayText(f.date, tt))}</span><span>${esc(f.callsign || '—')}</span><span>${esc([f.type, f.reg].filter(Boolean).join(' ') || '—')}</span><span class="fl-mid">${esc(route)}</span>${blockCell(f)}<span class="fl-mid">${coHtml}${esc(f.crId || f.mission || '')}</span>` : `<span class="fl-day">${dot}${esc(F.dayText(f.date, tt))}</span><span class="fl-mid">${esc(f.callsign || '—')} · ${esc(route)}${coHtml}</span>${blockCell(f)}`}</button>
       ${open ? `<div class="f-card fl-detail"><dl class="f-dl">
         <dt>${esc(tt(TX.source))}</dt><dd>${esc(tt(TX.sources[f.source], { n: f.network || '' }))}${f.open ? ` (${esc(tt(TX.inFlight))})` : ''}</dd>
         <dt>${esc(tt(TX.time))}</dt><dd>${esc(f.whenZ || `${f.date} ${f.time}`)}</dd>
