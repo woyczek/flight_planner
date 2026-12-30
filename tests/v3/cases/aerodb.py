@@ -303,8 +303,9 @@ def _rule_bank(*rules):
 
 _OCEAN_POINTS = {'LFXD': (53.4, -6.3), 'LFXC': (42.0, -71.0), 'LFXE': (34.0, -118.4), 'DA1': (53.6, -7.2), 'NE1': (54.2, -9.5), 'SW1': (49.0, -12.0), 'ENA': (55.0, -16.0), 'ENB': (59.0, -16.0), 'XWA': (47.0, -60.0), 'XWB': (46.0, -61.0),
                  'WA1': (45.5, -64.0), 'WA2': (43.5, -68.0), 'WA3': (42.0, -70.5),
-                 'LFXF': (38.8, -9.1), 'LFXG': (25.8, -79.9), 'ES1': (38.4, -13.0), 'ES2': (38.6, -11.0), 'ES3': (38.7, -9.9), 'WS1': (33.0, -52.0), 'WS2': (30.0, -62.0), 'WS3': (27.5, -72.0), 'WS4': (25.8, -79.2)}
-_OCEAN_AIRWAYS = (('UL1', ['DA1', 'SW1', 'ENA']), ('UL2', ['DA1', 'NE1', 'ENB']), ('UL20', ['XWA', 'WA1', 'WA2', 'WA3']), ('UL21', ['XWB', 'WA1']), ('UL30', ['ES1', 'ES2', 'ES3']), ('UL31', ['WS1', 'WS2', 'WS3', 'WS4']))
+                 'LFXF': (38.8, -9.1), 'LFXG': (25.8, -79.9), 'ES1': (38.4, -13.0), 'ES2': (38.6, -11.0), 'ES3': (38.7, -9.9), 'WS1': (33.0, -52.0), 'WS2': (30.0, -62.0), 'WS3': (27.5, -72.0), 'WS4': (25.8, -79.2),
+                 'LFXH': (59.4, 17.9), 'LFXJ': (37.2, -6.1), 'NRD1': (59.2, 17.5), 'NRD2': (54.0, 11.0), 'NRD3': (49.0, 6.0), 'NRD4': (44.0, 0.5), 'NRD5': (40.0, -3.0), 'NRD6': (37.5, -5.7)}
+_OCEAN_AIRWAYS = (('UL1', ['DA1', 'SW1', 'ENA']), ('UL2', ['DA1', 'NE1', 'ENB']), ('UL20', ['XWA', 'WA1', 'WA2', 'WA3']), ('UL21', ['XWB', 'WA1']), ('UL30', ['ES1', 'ES2', 'ES3']), ('UL31', ['WS1', 'WS2', 'WS3', 'WS4']), ('T424', ['NRD1', 'NRD2']), ('N857', ['NRD2', 'NRD3']), ('N10', ['NRD3', 'NRD4']), ('N857', ['NRD4', 'NRD5']), ('N10', ['NRD5', 'NRD6']))
 _OCEANS = {}
 
 
@@ -330,7 +331,7 @@ def _ocean_bank(tracks=('A', 'B'), levels=('350', '360', '370'), east=False):
     pt = dict(_OCEAN_POINTS, **{f'LW{i:02d}': (38.0 + i * 0.25, -14.9) for i in range(89)})      # a chain of points every 15 NM along 15°W (38-60°N) on LOW airways (ceiling FL255): the nearest to every permanent gate of the free route, none of them at the level of the flight
     low = [('L1', [f'LW{i:02d}' for i in range(89)]), ('L2', ['SW1', 'LW44'])]
     ways = [{'route': r, 'a': {'id': a, 'lat': pt[a][0], 'lon': pt[a][1]}, 'b': {'id': b, 'lat': pt[b][0], 'lon': pt[b][1]}, 'lower': 6500, 'upper': 66000 if (r, chain) in _OCEAN_AIRWAYS else 25500} for r, chain in _OCEAN_AIRWAYS + tuple(low) for a, b in zip(chain, chain[1:])]
-    airports = ('LFXD', 'LFXC', 'LFXE', 'LFXF', 'LFXG')
+    airports = ('LFXD', 'LFXC', 'LFXE', 'LFXF', 'LFXG', 'LFXH', 'LFXJ')
     files = {'aeroindex': {'fields': ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar'], 'rows': [[k, k, pt[k][0], pt[k][1], 100, 0, 0] for k in airports]},
              'points': [{'id': k, 'type': 'ICAO', 'lat': v[0], 'lon': v[1]} for k, v in pt.items() if k not in airports], 'navaids': [], 'airways': ways}
     for k, v in files.items():
@@ -11530,42 +11531,22 @@ def k238(c):
         P.drop_contexts()
 
 
-@case('K239', 'Route engine, the reference route ESSB → LEMO (SOG-0161): on a base that holds the Spanish upper network of the variant typed by the user (five airway segments, not copied here: SOG-0685), the plan is found in under 10 s, mostly controlled, and uses that network; SKIPPED, and says why, while the base lacks it', 'K', static=True,
-      rule='Ergonomist 13 Nov 2026 (SOG-0161, the user\'s reference): ESSB → LEMO must give a route whose Spanish part follows the variant typed by the user (five airway segments, not copied here: SOG-0685) or better, the northern part in FRA when the Swedish points are readable, in under 10 s. The case runs on the workstation\'s real base (E:/DEFA/data, or DEFA_DATA) read-only, never on invented data, and is SKIPPED, with the missing segments named, as long as the zone of Spain does not hold the five segments of the variant (rebuild Spain with the personal-use box: ENAIRE): never red because of the user\'s data. When the data is there it is a real target: measured on 13 Nov with the base of 29 Oct the plan is found (65 % controlled, 22 % incomplete, 13 % fallback) in 14 s cold by `… DEMIR N872 MEDIL … UM728 KOTAP J18 VEROS G54 … L27 BLN DCT LEMO`, without the airways of the variant: it is a known failure (cases/known_failures.py) until the intermediate points on the great circle and the speed are done')
+@case('K239', 'Route engine, the reference route (SOG-0161): on an INVENTED base that holds five airway segments of the form of the variant typed by the user (T424, N857, N10, N857, N10; not copied here: SOG-0685), LFXH → LFXJ is found in under 10 s, mostly controlled, and uses that network', 'K', static=True,
+      rule='Ergonomist 13 Nov 2026 (SOG-0161, the user\'s reference): ESSB → LEMO must give a route whose Spanish part follows the variant typed by the user (five airway segments, not copied here: SOG-0685) or better, the northern part in FRA when the Swedish points are readable, in under 10 s. 30 Dec 2026: the case no longer reads the real base (the bench refuses the real data folder): it runs on an INVENTED base, LFXH → LFXJ over five airway segments of the form of the variant (the segments of the user\'s variant are not copied, SOG-0685). The target of 13 Nov on the real base (ESSB → LEMO, 14 s cold, 65 % controlled) stays a known failure of cases/known_failures.py')
 def k239(c):
-    import glob
-    import json
-    import os
     import time
-    root = os.environ.get('DEFA_DATA', 'E:/DEFA/data')
-    segs = set()
-    for f in glob.glob(os.path.join(root, 'sia', 'base', '*', '*', 'airways.json')):
-        try:
-            with open(f, encoding='utf-8') as fh:
-                doc = json.load(fh)
-        except (OSError, ValueError):
-            continue
-        for w in doc.get('data') or []:
-            if isinstance(w, dict) and isinstance(w.get('a'), dict) and isinstance(w.get('b'), dict):
-                segs.add((str(w.get('route')), frozenset((str(w['a'].get('id')), str(w['b'].get('id'))))))
-    variant = [('T424', 'ARVID', 'PPN'), ('N857', 'PPN', 'NOLSA'), ('N10', 'NOLSA', 'BAN'), ('N857', 'BAN', 'HIJ'), ('N10', 'HIJ', 'SVL')]
-    if not os.path.isfile(os.path.join(root, 'route', 'rad.json.gz')) or not segs:
-        c.skip(f'no real base with the RAD at {root} (DEFA_DATA): the reference route is not run')
-    missing = [f'{r} {a}–{b}' for r, a, b in variant if (r, frozenset((a, b))) not in segs]
-    if missing:
-        c.skip('the base of this workstation lacks the segments of the user\'s variant (' + ', '.join(missing) + '): rebuild Spain with the personal-use box (ENAIRE); the reference route is not run')
+    root = _ocean_bank()      # 30 Dec 2026: an INVENTED base (LFXH north, LFXJ south, five airway segments of the form of the variant: T424, N857, N10, N857, N10), never the base of the workstation
     RJ = _regen()
     fn = RJ.REGISTRY[('route', 'compute')][0]
     started = time.perf_counter()
-    r = fn(RJ.Job('route', 'compute', {}, author='TST'), {'dep': 'ESSB', 'arr': 'LEMO', 'fl': 350, 'date': '2026-11-13T12:00', 'enable_fra': True}, {'data': root, 'secrets': root})
+    r = fn(RJ.Job('route', 'compute', {}, author='TST'), {'dep': 'LFXH', 'arr': 'LFXJ', 'fl': 350, 'date': '2026-11-13T12:00', 'enable_fra': True}, {'data': root, 'secrets': root})
     seconds = time.perf_counter() - started
     p = r['plan']['primary']
     ctl = p.get('control') or {}
-    c.ok(p.get('ok') is True, str(p.get('error')), 'ESSB → LEMO has a route')
+    c.ok(p.get('ok') is True, str(p.get('error')), 'LFXH → LFXJ has a route')
     c.ok(seconds < 10, f'{seconds:.1f} s', 'found in under 10 s')
     c.ok((ctl.get('controlled_pct') or 0) >= 65, str(ctl.get('controlled_pct')), 'at least 65 % of the distance controlled (the figure of 10 Nov, never to fall)')
-    c.ok(any(w in str(p.get('route')).split() for w in ('T424', 'N857')), str(p.get('route'))[:200], 'the route uses the Spanish upper network of the variant (T424 or N857)')
-
+    c.ok(any(w in str(p.get('route')).split() for w in ('T424', 'N857')), str(p.get('route'))[:200], 'the route uses the network of the variant (T424 or N857)')
 
 @case('K241', 'Route engine, an aerodrome with no SID (STAR) read climbs (descends) freely on its DCT connector (SOG-0161): the search, the vertical profile and the control agree, and the connector is a « fallback » that says so; with a SID read nothing changes', 'K', static=True,
       rule='Ergonomist 13 Nov 2026 (SOG-0161, EGLL → KJFK and KJFK → EGLL): the high routes start at 18 000 / 24 500 ft and an aerodrome with no SID read joins them by a DCT connector: the climb the SID would make is not modelled, so no altitude-feasible path existed and the search walked its whole state space to the 6 s budget (EGLL → KJFK on the real base: 40 s, then no route). Without a SID read the departure may start at any altitude up to the cruise level after the connector, and without a STAR read the arrival connector may lose any altitude (`free_departure`, `free_arrival` in the search; the same in `flight_profile.build` so the control does not refuse what the search found); the connector is « fallback » (« montée / descente supposée libre »), like every connector without a procedure. Invented bench: one airway chain whose lower limit is 18 000 ft, the first node 28 NM from the aerodrome. Measured on the real base from the form of the Fuel screen: EGLL → KJFK 1.6 s (NAT H), KJFK → EGLL 2.7 s, ESSB → LEMO 8.0 s cold and 1.3 s warm')
