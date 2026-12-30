@@ -79,6 +79,11 @@
       '{n} elemento(s) distinto(s) del de aquí'
     ],
     bkAskKept: ['{n} élément(s) déjà ici', '{n} item(s) already here', '{n} Element(e) schon hier', '{n} elemento(s) ya aquí'],
+    // au pluriel (plus d'un) : l'espagnol change de forme (« distintos de los de aquí »), les marques (s) ne le disent pas
+    bkAskDiffMany: ['{n} élément(s) différent(s) d’ici', '{n} item(s) different from here', '{n} Element(e) anders als hier',
+      '{n} elementos distintos de los de aquí'
+    ],
+    bkAskDiffSMany: ['{n} différent(s) d’ici', '{n} different from here', '{n} anders als hier', '{n} distintos de los de aquí'],
     bkAskDiffS: ['{n} différent(s) d’ici', '{n} different from here', '{n} anders als hier', '{n} distinto(s) del de aquí'],
     bkAskKeptS: ['{n} déjà ici', '{n} already here', '{n} schon hier', '{n} ya aquí'],
     // le fichier vient d'un AUTRE pilote : dit en tête, et « Annuler » est le bouton plein (la reprise met en file des écritures vers les fichiers communs de la compagnie)
@@ -374,7 +379,7 @@
     });
     const items = [
       [a, T.bkAskAdd, T.bkAskAdd],
-      [d, T.bkAskDiff, T.bkAskDiffS],
+      d === 1 ? [d, T.bkAskDiff, T.bkAskDiffS] : [d, T.bkAskDiffMany, T.bkAskDiffSMany],
       [k, T.bkAskKept, T.bkAskKeptS]
     ].filter(x => x[0]);
 
