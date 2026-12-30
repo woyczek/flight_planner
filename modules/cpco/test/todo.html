@@ -1,0 +1,215 @@
+<!doctype html>
+<!-- Banc de « À affecter » de la Coordination (modules/cpco/todo.js, SOG-0826, E4) : les missions du registre auxquelles aucun pilote n'est
+     affecté — la règle (une ligne de rôle « mission » non retirée suffit, même passée ; un convoyage ne compte pas), les retirées d'abord
+     avec la dernière action, leur ordre (à venir, la plus proche d'abord ; passées, la plus récente ; sans heure), les autres par
+     identifiant, un index illisible (null, jamais « personne n'est affecté »), les entrées hostiles. Trigrammes, missions et heures
+     inventés ; terrains LFXC et LFXD seulement. Fonctions pures ; page nue ; window.__bench = { done, pass, fail, rows }. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>todo — bench</title>
+<style>
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    margin: 12px
+  }
+  .FAIL {
+    color: #b00020;
+    font-weight: 700
+  }
+  .PASS {
+    color: #1b6e2a
+  }
+</style>
+</head>
+<body>
+<h1 style="font-size:16px">todo.js — bench</h1>
+<pre id="out"></pre>
+<script type="module">
+  import * as T from '../todo.js?v=0';
+  const out = document.getElementById('out'),
+    rows = [];
+  /** Une vérification : nom, vrai ou faux, ce qu'on a mesuré. */
+  function ck(name, ok, got = '') {
+    rows.push({
+      name,
+      ok: !!ok,
+      detail: ok ? '' : typeof got === 'string' ? got : JSON.stringify(got)
+    });
+    const l = document.createElement('div');
+    l.className = ok ? 'PASS' : 'FAIL';
+    l.textContent = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + rows[rows.length - 1].detail}`;
+    out.append(l);
+  }
+  /** Lance f sans laisser passer une exception : { ok, v } ou { ok: false, e }. */
+  const safe = f => {
+    try {
+      return {
+        ok: true,
+        v: f()
+      };
+    } catch (e) {
+      return {
+        ok: false,
+        e: String(e)
+      };
+    }
+  };
+  /** Une ligne d'affectation. */
+  const as = (mission, pilot, status, extra = {}) => ({
+    mission,
+    pilot,
+    role: 'mission',
+    status,
+    updated_at: '2026-12-23T10:00:00Z',
+    by: 'GHI',
+    ...extra
+  });
+  /** Une mission du registre. */
+  const ms = (id, extra = {}) => ({
+    id,
+    family: 'TESTCOORD',
+    title: `Mission ${id}`,
+    folder: `X_CO/${id}`,
+    files: [`mission${id}.yaml`],
+    ...extra
+  });
+  const NOW = Date.UTC(2026, 11, 23, 16),
+    of = (missions, assignments, now = NOW) => T.unassignedOf({
+      missions
+    }, assignments === undefined ? null : {
+      assignments
+    }, now),
+    ids = l => Array.isArray(l) ? l.map(x => x.id).join() : String(l),
+    REG = ['X-904A', 'X-902A', 'X-903A', 'X-901A'].map(id => ms(id));
+
+  // ---- la règle : aucun pilote affecté
+  ck('sans index (personne n\'a jamais été affecté) : toutes les missions, par identifiant', ids(of(REG)) ===
+    'X-901A,X-902A,X-903A,X-904A', ids(of(REG)));
+  ck('un index sans ligne : toutes', ids(of(REG, [])) === 'X-901A,X-902A,X-903A,X-904A', ids(of(REG, [])));
+  ck('une mission affectée n\'y est pas', ids(of(REG, [as('X-902A', 'ABC', 'affectée')])) === 'X-901A,X-903A,X-904A', ids(of(REG, [as(
+    'X-902A', 'ABC', 'affectée')])));
+  ck('affectée et décollée la semaine dernière : elle ne revient pas', ids(of(REG, [as('X-902A', 'ABC', 'affectée', {
+    takeoff: '2026-12-15T10:00:00Z'
+  })])) === 'X-901A,X-903A,X-904A');
+  ck('un convoyage seul ne donne pas de pilote à la mission', ids(of(REG, [as('X-902A', 'DEF', 'affectée', {
+    role: 'convoyage',
+    for_pilot: 'ABC'
+  })])) === 'X-901A,X-902A,X-903A,X-904A');
+  ck('un pilote retiré, un autre affecté : elle n\'y est pas', ids(of(REG, [as('X-902A', 'JKL', 'annulée'), as('X-902A', 'ABC',
+    'affectée')])) === 'X-901A,X-903A,X-904A');
+  ck('une mission de l\'index absente du registre n\'est pas inventée', ids(of(REG, [as('X-990A', 'JKL', 'annulée')])) ===
+    'X-901A,X-902A,X-903A,X-904A');
+  ck('les missions d\'organisation et un identifiant hors forme n\'y sont pas, un doublon une fois', ids(of([ms('X-901A'), ms('X-901A'),
+    ms('X-905Z'), ms('X-906A', {
+      organisation: true
+    }), ms('71')
+  ])) === 'X-901A');
+
+  // ---- les retirées d'abord
+  const wd = of(REG, [
+    as('X-904A', 'JKL', 'annulée', {
+      takeoff: '2026-12-21T19:00:00Z'
+    }), as('X-903A', 'MNO', 'annulée', {
+      takeoff: '2026-12-25T19:00:00Z'
+    }), as('X-902A', 'PQR', 'annulée', {
+      takeoff: '2026-12-23T19:00:00Z'
+    })
+  ]);
+  ck('les retirées d\'abord : à venir, la plus proche en tête, puis les passées ; puis les autres', ids(wd) ===
+    'X-902A,X-903A,X-904A,X-901A', ids(wd));
+  ck('une retirée dit qui a retiré qui, et le décollage d\'alors', wd?.[0]?.withdrawn?.by === 'GHI' && wd[0].withdrawn.pilot === 'PQR' && wd[
+    0].withdrawn.takeoff === Date.UTC(2026, 11, 23, 19), wd?.[0]);
+  ck('une mission jamais affectée : withdrawn null', wd?.[3]?.withdrawn === null, wd?.[3]);
+  const past = of(REG, [
+    as('X-901A', 'JKL', 'annulée', {
+      takeoff: '2026-12-01T19:00:00Z'
+    }), as('X-902A', 'JKL', 'annulée', {
+      takeoff: '2026-12-20T19:00:00Z'
+    }), as('X-903A', 'JKL', 'annulée')
+  ]);
+  ck('les passées : la plus récente d\'abord ; une retirée sans heure après elles', ids(past) === 'X-902A,X-901A,X-903A,X-904A', ids(past));
+  const two = of(REG, [
+    as('X-902A', 'JKL', 'annulée', {
+      updated_at: '2026-12-22T10:00:00Z'
+    }), as('X-902A', 'PQR', 'annulée', {
+      updated_at: '2026-12-23T09:00:00Z'
+    })
+  ]);
+  ck('deux pilotes retirés : la dernière action', two?.[0]?.withdrawn?.pilot === 'PQR', two?.[0]);
+  const alert = of(REG, [as('X-903A', 'JKL', 'annulée', {
+    alert: {
+      ready_at_utc: '2026-12-23T18:00:00Z',
+      window_end_utc: '2026-12-23T22:00:00Z'
+    }
+  }), as('X-902A', 'JKL', 'annulée', {
+    takeoff: '2026-12-23T19:00:00Z'
+  })]);
+  ck('une astreinte retirée se range à l\'heure où elle était prête', ids(alert) === 'X-903A,X-902A,X-901A,X-904A', ids(alert));
+
+  // ---- ce que la ligne montre
+  const det = of([ms('X-901A', {
+    title: 'Évacuation sanitaire',
+    aircraftTypes: ['ZZZC', 'ZZZD'],
+    origin: 'Terrain inventé (LFXC)',
+    destination: 'Terrain inventé (LFXD)'
+  }), ms('X-902A', {
+    origin: 'Terrain inventé (LFXC)',
+    destination: 'Terrain inventé (LFXC)'
+  }), ms('X-903A')])[0];
+  ck('le titre, les types, le départ et l\'arrivée', det.title === 'Évacuation sanitaire' && det.types.join() === 'ZZZC,ZZZD' && det
+    .from === 'LFXC' && det.to === 'LFXD', det);
+  const same = of([ms('X-902A', {
+      origin: 'Terrain inventé (LFXC)',
+      destination: 'Terrain inventé (LFXC)'
+    })])[0],
+    bare = of([ms('X-903A')])[0];
+  ck('un aller-retour : le terrain une fois', same.from === 'LFXC' && same.to === '', same);
+  ck('rien au registre : rien d\'inventé', bare.types.length === 0 && bare.from === '' && bare.to === '', bare);
+
+  // ---- l'index illisible : on ne sait pas, donc on ne dit pas « personne »
+  for (const [n, d] of [['un texte', 'abc'], ['une liste', []], ['assignments en texte', {
+      assignments: 'x'
+    }], ['trop de lignes', {
+      assignments: Array.from({
+        length: 5001
+      }, () => 0)
+    }]]) {
+    const r = safe(() => T.unassignedOf({
+      missions: REG
+    }, d, NOW));
+    ck(`index illisible (${n}) : null`, r.ok && r.v === null, r);
+  }
+
+  // ---- hostile
+  const bad = safe(() => ids(of([null, 5, 'x', ms('X-901A', {
+    aircraftTypes: [null, {}, '<img src=x>', ...Array(50).fill('ZZZC')]
+  }), JSON.parse('{"__proto__":{"id":"X-902A"}}')], [null, 'x', ['X-901A'], {
+    pilot: 'ABC',
+    status: 'annulée'
+  }, JSON.parse('{"__proto__":{"mission":"X-901A"},"pilot":"ABC"}')])));
+  ck('des lignes hostiles des deux fichiers : écartées, rien ne lève', bad.ok && bad.v === 'X-901A', bad);
+  const long = of([ms('X-901A', {
+    aircraftTypes: Array(50).fill('A'.repeat(500))
+  })])[0];
+  ck('des types bornés : quatre au plus, douze signes', long.types.length <= 4 && long.types.every(x => x.length <= 12), long.types.length);
+  const idx = {
+    assignments: [as('X-902A', 'JKL', 'annulée')]
+  };
+  T.unassignedOf({
+    missions: REG
+  }, idx, NOW);
+  ck('les documents lus ne sont pas modifiés', idx.assignments[0].status === 'annulée' && REG[0].id === 'X-904A');
+
+  window.__bench = {
+    done: true,
+    pass: rows.filter(r => r.ok).length,
+    fail: rows.filter(r => !r.ok).length,
+    rows: rows.filter(r => !r.ok)
+  };
+  const h = document.createElement('div');
+  h.textContent = `${window.__bench.pass} PASS · ${window.__bench.fail} FAIL`;
+  out.prepend(h);
+</script>
+</body>
+</html>

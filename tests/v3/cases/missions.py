@@ -19597,7 +19597,7 @@ def n319(c):
     c.until(f"!!document.querySelector('{CP} [data-view=week][data-loaded] [data-week=\"2026-W52\"]')", timeout=30000, what='Semaine, week 2026-W52 read')
     c.settle()
     c.eq([c.js(f"[...document.querySelectorAll('{CP} .cp-tabs [data-tab]')].map(b => b.dataset.tab + ':' + b.getAttribute('aria-pressed'))")],
-         [['dispos:false', 'week:true', 'journal:false']], 'the tabs: « Mes disponibilités » first, « Semaine » pressed, then « Journal » (L5)', what='tabs')
+         [['dispos:false', 'week:true', 'todo:false', 'journal:false']], 'the tabs: « Mes disponibilités » first, « Semaine » pressed, then « À affecter » (E4) and « Journal » (L5)', what='tabs')
     if c.width < 760:
         c.eq(c.count(f'{CP} .cw-dow button'), 7, 'the row of the seven days', what='.cw-dow')
         c.eq(c.js(f"document.querySelector('{CP} .cw-dow [aria-pressed=true]')?.dataset.d"), '0', 'today (Monday) is the day shown', what='day pressed')
@@ -21171,7 +21171,7 @@ def n360(c):
 def n361(c):
     _cj_open(c, _cj_docs())
     c.eq([c.js(f"[...document.querySelectorAll('{CP} .cp-tabs [data-tab]')].map(b => b.dataset.tab + ':' + b.getAttribute('aria-pressed'))")],
-         [['dispos:false', 'week:false', 'journal:true']], 'the tabs: « Mes disponibilités », « Semaine », then « Journal » pressed', what='tabs')
+         [['dispos:false', 'week:false', 'todo:false', 'journal:true']], 'the tabs: « Mes disponibilités », « Semaine », « À affecter », then « Journal » pressed', what='tabs')
     rows = c.js(_CJ_ROWS)
     c.eq([[r['day'], r['t'], r['s'], r['act']] for r in rows], [
         ['2026-12-23', '15:42Z', 'GHI a affecté STU à X-905A', 'assigned'],
@@ -21275,13 +21275,153 @@ def n362(c):
     c.check_errors()
 
 
-@case('N363', 'Coordination: the « ? » opens its help chapter at the paragraph of the tab shown (« Mes disponibilités », « Semaine », « Journal »), and '
+# ---- Coordination « À affecter » (E4 of the V2 → V3 gaps; mock-up validated by the ergonomist on 23 Dec 2026): the missions of the register no
+# pilot is assigned to, the withdrawn ones first. Invented missions X-9xxA, type ZZZC, airfields LFXC and LFXD only.
+_CT_REGISTRY = """missions:
+  - { id: X-904A, family: TESTCOORD, title: Patrouille de surveillance, folder: X_CO/X-904A, files: [missionX-904A.yaml], aircraftTypes: [ZZZC], origin: Terrain inventé (LFXC), destination: Terrain inventé (LFXC) }
+  - { id: X-901A, family: TESTCOORD, title: Recherche en mer, folder: X_CO/X-901A, files: [missionX-901A.yaml], aircraftTypes: [ZZZC], origin: Terrain inventé (LFXD) }
+  - { id: X-902A, family: TESTCOORD, title: Évacuation sanitaire, folder: X_CO/X-902A, files: [missionX-902A.yaml], aircraftTypes: [ZZZC], origin: Terrain inventé (LFXC), destination: Terrain inventé (LFXD) }
+  - { id: X-903A, family: TESTCOORD, title: "<b>Titre</b> piégé", folder: X_CO/X-903A, files: [missionX-903A.yaml] }
+  - { id: X-906A, family: TESTCOORD, title: Recherche en mer, folder: X_CO/X-906A, files: [missionX-906A.yaml], aircraftTypes: [ZZZC], origin: Terrain inventé (LFXD) }
+  - { id: X-908A, family: TESTCOORD, title: Transport de fret, folder: X_CO/X-908A, files: [missionX-908A.yaml], aircraftTypes: [ZZZC], origin: Terrain inventé (LFXD), destination: Terrain inventé (LFXC) }
+  - { id: X-911A, family: TESTCOORD, title: Organisation, folder: X_CO/X-911A, files: [missionX-911A.yaml], organisation: true }
+"""
+_CT_MISSION = """mission: { id: X-906A, type: SURVEILLANCE }
+title: Recherche en mer
+summary: Une recherche inventée.
+origin: { name: Terrain inventé (LFXD), icao: LFXD, lat: 45.0, lon: 1.0 }
+destination: { name: Terrain inventé (LFXD), icao: LFXD, lat: 45.0, lon: 1.0 }
+aircraft: [{ type: ZZZC, cruise_level: 1500 ft, cruise_speed_kt: 120 }]
+route_order: [ORIGIN, DESTINATION]
+"""
+_CT_INDEX = 'missions/affectations.json'
+
+
+def _ct_index(*more):
+    """X-901A assigned to ABC, X-906A withdrawn from JKL by GHI (its take-off passed, Monday 21), X-908A withdrawn too, tonight at 21:00Z."""
+    line = lambda m, p, st, off, by: {'mission': m, 'pilot': p, 'role': 'mission', 'status': st, 'takeoff': off, 'updated_at': '2026-12-23T10:00:00Z', 'by': by}
+    return {'updatedAt': '2026-12-23T10:00:00Z', 'assignments': [
+        line('X-901A', 'ABC', 'affectée', '2026-12-24T19:00:00Z', 'DEF'), line('X-906A', 'JKL', 'annulée', '2026-12-21T19:00:00Z', 'GHI'),
+        line('X-908A', 'PQR', 'annulée', '2026-12-23T21:00:00Z', 'GHI')] + list(more)}
+
+
+_CT_ROWS = """() => [...document.querySelectorAll('[data-module="cpco"] [data-view=todo] .ct-row')].map(r => {
+  const n = s => (s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim();
+  return { id: n(r.querySelector('a.cw-m')?.textContent), sheet: r.querySelector('a.cw-m')?.getAttribute('href') || '', title: n(r.querySelector('.cj-s')?.textContent),
+    d: [...r.querySelectorAll('.cj-d')].map(e => n(e.textContent)), go: n(r.querySelector('[data-assign]')?.textContent), href: r.querySelector('[data-assign]')?.getAttribute('href') || '' };
+})"""
+
+
+def _ct_open(c, index, registry=_CT_REGISTRY):
+    """Coordination › À affecter (clock: Wednesday 23 December 2026, 16:00Z), the register as a TEXT of the repository (None: no register)."""
+    c.page.clock.set_fixed_time('2026-12-23T16:00:00Z')
+    _cpco_entry(c)
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_DW_CLEAR)
+    if registry is not None:
+        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', registry], ['missions/X_CO/X-906A/missionX-906A.yaml', _CT_MISSION]])
+    c.open('cpco?view=todo', wait=False, app='company', docs=[['device/level.json', {'level': 2}, 'cache']] + ([] if index is None else [[_CT_INDEX, index, 'document']]))
+    c.until(f"!!document.querySelector('{CP} [data-view=todo][data-loaded]')", timeout=30000, what='« À affecter » read')
+    c.settle()
+
+
+@case('N369', 'Coordination bench: « À affecter » (modules/cpco/todo.js) — a mission of the register is there when no line of role « mission » that is not '
+      'withdrawn names it (a past one counts, a ferry does not); the withdrawn ones first (to come, the nearest first; past, the latest first; no hour), '
+      'with the last action; the others by identifier; an unreadable index gives null, never « nobody is assigned »; hostile lines of both files',
+      'N', tags=('missions',), designs=('standard',), screens=False,
+      rule='E4 (the ergonomist, 23 Dec 2026, points 3 and 5): the rule of the V2; a withdrawn mission comes back, one whose take-off is past does not')
+def n369(c):
+    c.page.goto(f'{c.base}/modules/cpco/test/todo.html', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__bench && window.__bench.done', timeout=30000)
+    except Exception:
+        raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/todo.html') from None
+    r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
+    c.ok(r['fail'] == 0 and r['pass'] >= 20, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
+         'every check of the bench passes (20 at least)')
+
+
+@case('N373', 'Coordination › À affecter: the third tab lists the missions of the register no pilot is assigned to — the withdrawn first (tonight, then the '
+      'past one) with « GHI a retiré PQR de X-908A · décollage … », then the others by identifier, their type and route; X-901A, assigned, and the '
+      'organisation are not there; the chip leads to the sheet, « Affecter… » to the sheet with its form; a title with markup is text; nothing sticks '
+      'out at 390, targets of 44 px', 'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=True,
+      rule='E4 (the ergonomist, 23 Dec 2026): the mock-up on the real screen and its eight answers')
+def n373(c):
+    L = c.lang
+    tab = {'fr': 'À affecter', 'en': 'To assign', 'de': 'Zuzuweisen', 'es': 'Por asignar'}[L]
+    cut = {'fr': 'Les missions du registre auxquelles aucun pilote n’est affecté.', 'en': 'The missions of the register no pilot is assigned to.',
+           'de': 'Die Missionen des Registers, denen kein Pilot zugewiesen ist.', 'es': 'Las misiones del registro sin ningún piloto asignado.'}[L]
+    go = {'fr': 'Affecter…', 'en': 'Assign…', 'de': 'Zuweisen…', 'es': 'Asignar…'}[L]
+    gone = {'fr': ['GHI a retiré PQR de X-908A · décollage mer. 23 déc. 21:00Z', 'GHI a retiré JKL de X-906A · décollage lun. 21 déc. 19:00Z'],
+            'en': ['GHI withdrew PQR from X-908A · take-off Wed 23 Dec 21:00Z', 'GHI withdrew JKL from X-906A · take-off Mon 21 Dec 19:00Z'],
+            'de': ['GHI hat PQR aus X-908A entfernt · Start Mi. 23. Dez. 21:00Z', 'GHI hat JKL aus X-906A entfernt · Start Mo. 21. Dez. 19:00Z'],
+            'es': ['GHI retiró a PQR de X-908A · despegue mié. 23 dic. 21:00Z', 'GHI retiró a JKL de X-906A · despegue lun. 21 dic. 19:00Z']}[L]
+    _ct_open(c, _ct_index())
+    c.eq(c.js(f"[...document.querySelectorAll('{CP} .cp-tabs [data-tab]')].map(b => b.dataset.tab + ':' + b.getAttribute('aria-pressed'))"),
+         ['dispos:false', 'week:false', 'todo:true', 'journal:false'], 'the tabs in the order of the ergonomist, « À affecter » pressed', what='tabs')
+    c.eq([norm(c.text(f'{CP} .cp-tabs [data-tab=todo]')), norm(c.text(f'{CP} [data-view=todo] [data-cut]'))], [tab, cut], 'the tab and the line that says what is listed', what='words')
+    rows = c.js(_CT_ROWS)
+    c.eq([r['id'] for r in rows], ['X-908A', 'X-906A', 'X-902A', 'X-903A', 'X-904A'],
+         'the withdrawn first (the one to come, then the past one), then by identifier; X-901A (assigned) and the organisation are not there', what='list')
+    c.eq([r['d'] for r in rows], [['ZZZC · LFXD → LFXC', gone[0]], ['ZZZC · LFXD', gone[1]], ['ZZZC · LFXC → LFXD'], [], ['ZZZC · LFXC']],
+         'the type and the route the register gives, then the sentence of the Journal for a withdrawn one', what='detail')
+    c.eq(rows[3]['title'], '<b>Titre</b> piégé', 'a title of the register is text, never markup', what='escaped')
+    c.eq([[r['sheet'], r['go'], r['href']] for r in rows[:1]], [['#missions?open=X-908A', go, '#missions?open=X-908A&assign=']],
+         'two targets: the chip to the sheet, « Affecter… » to the sheet with its form open', what='targets')
+    c.eq(c.js(f"[...document.querySelectorAll('{CP} [data-view=todo] [data-assign]')].filter(b => b.getBoundingClientRect().height < 44).length"), 0, '« Affecter… » is 44 px high at least', what='44 px')
+    if c.width < 760:
+        c.eq(c.js(f"[...document.querySelectorAll('{CP} *')].filter(e => {{ const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1) }}).map(e => e.tagName + '.' + e.className).slice(0, 5)"),
+             [], 'nothing of the tab sticks out of the screen at 390', what='390 bounds')
+    c.shot(f'N373_{c.design}_{c.width}_{L}_a_affecter.png')
+    c.check_errors()
+
+
+@case('N376', 'Coordination › À affecter, live: a pilot assigned on another device takes his mission off the list, withdrawn again it comes back first; '
+      '« Affecter… » opens the form of THAT mission, closed until then, with its usual take-off; everybody assigned says « Aucune mission à affecter. » '
+      'and leads to the register; no register says so; an unreadable index lists nothing and says it in a floating notification',
+      'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='E4 (the ergonomist, 23 Dec 2026, points 3 and 4): the list is the present state; « Affecter… » opens THE existing form, never a second one; an '
+           'index that cannot be read is never « nobody is assigned »')
+def n376(c):
+    ids = lambda: [r['id'] for r in c.js(_CT_ROWS)]
+    taken = {'mission': 'X-902A', 'pilot': 'STU', 'role': 'mission', 'status': 'affectée', 'takeoff': '2026-12-23T20:00:00Z', 'updated_at': '2026-12-23T15:59:00Z', 'by': 'DEF'}
+    line = lambda m: {**taken, 'mission': m}
+    exit_ = f'{CP} [data-view=todo] [data-register]'
+    try:
+        _ct_open(c, _ct_index())
+        _dispos_arrive(c, _CT_INDEX, _ct_index(taken))
+        c.until(f"!document.querySelector('{CP} [data-view=todo] [data-mission=\"X-902A\"]')", timeout=8000, what='X-902A, assigned elsewhere, leaves the list')
+        c.eq(ids(), ['X-908A', 'X-906A', 'X-903A', 'X-904A'], 'the others stay', what='assigned elsewhere')
+        _dispos_arrive(c, _CT_INDEX, _ct_index({**taken, 'status': 'annulée'}))
+        c.until(f"document.querySelector('{CP} [data-view=todo] .ct-row')?.dataset.mission === 'X-902A'", timeout=8000, what='withdrawn, X-902A (20:00Z) comes back first')
+        # the form: the gesture of the line opens the existing one, its usual fields (today, the next round hour, no pilot)
+        c.tap(f'{CP} [data-view=todo] [data-mission="X-906A"] [data-assign]')
+        c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-906A' && !!document.querySelector('{_AS_BOX}')", timeout=20000, what='« Affecter cette mission » of X-906A open')
+        val = lambda k: c.js(f"document.querySelector('{_AS_BOX} [data-as=\"{k}\"]')?.value ?? null")
+        c.eq([val('pilot'), val('date'), val('time')], ['', '2026-12-23', '17:00'], 'no pilot chosen, the usual take-off of the form (today, the next round hour)', what='form')
+        c.eq(len(c.note_log()), 0, 'nothing is written: no notification', what='notes')
+        # nothing left to assign, then no register at all: a sentence and the way out
+        _ct_open(c, _ct_index(*[line(m) for m in ('X-902A', 'X-903A', 'X-904A', 'X-906A', 'X-908A')]))
+        c.eq([ids(), norm(c.text(f'{CP} [data-view=todo] [data-empty-msg]'))], [[], 'Aucune mission à affecter.'], 'everybody assigned', what='empty')
+        c.eq([norm(c.text(exit_)), c.js(f"document.querySelector('{exit_}').getAttribute('href')")], ['Registre des missions', '#missions?view=registry'], 'the way out', what='exit')
+        _ct_open(c, _ct_index(), registry=None)
+        c.eq([ids(), norm(c.text(f'{CP} [data-view=todo] [data-empty-msg]'))], [[], 'Aucune mission dans le registre.'], 'no register: said, never « rien à affecter »', what='no register')
+        # an index that cannot be read: nothing listed, said once
+        _ct_open(c, {'assignments': 'x'})
+        c.eq(ids(), [], 'an unreadable index lists nothing: nobody knows who is assigned', what='unreadable index')
+        c.eq([norm(n) for n in c.note_log()], ['Le fichier des affectations est illisible.'], 'said once, in a floating notification', what='unreadable said')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N363', 'Coordination: the « ? » opens its help chapter at the paragraph of the tab shown (« Mes disponibilités », « Semaine », « À affecter », « Journal »), and '
       'the chapter exists in the four languages with the same paragraphs', 'N', tags=('missions',), designs=('standard',), screens=False, night=False,
       rule='the ergonomist, 29 Dec 2026: Coordination gets its entry in Compagnie only with its help page in four languages, and the help entry '
            'leads to it')
 def n363(c):
     from lib import ROOT
-    anchors = ['cpco-dispos', 'cpco-week', 'cpco-assign', 'cpco-journal']
+    anchors = ['cpco-dispos', 'cpco-week', 'cpco-assign', 'cpco-todo', 'cpco-journal']
     for lang in ('fr', 'en', 'de', 'es'):
         p = ROOT / 'modules' / 'cpco' / 'help' / f'{lang}.md'
         c.ok(p.is_file(), f'modules/cpco/help/{lang}.md is missing', f'the chapter in {lang}', what=f'{lang} chapter')
@@ -21289,7 +21429,7 @@ def n363(c):
              what=f'{lang} paragraphs')
     c.page.clock.set_fixed_time('2026-12-23T16:00:00Z')
     _cpco_entry(c)
-    for view in ('dispos', 'week', 'journal'):
+    for view in ('dispos', 'week', 'todo', 'journal'):
         c.open(f'cpco?view={view}', wait=False, app='company', trigram='ABC', docs=_cj_docs())
         c.until(f"document.querySelector('{CP} .cp-tabs [data-tab={view}]')?.getAttribute('aria-pressed') === 'true'", timeout=30000, what=f'the tab {view}')
         c.until("!!document.querySelector('.f-help')", timeout=10000, what='the card « Comment s’en servir »')
