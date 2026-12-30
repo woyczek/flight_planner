@@ -14,13 +14,17 @@
 //   unreadable : le fichier de la semaine a un texte qui n'est pas du JSON (tronqué, marqueurs de fusion) : rien n'est écrit par-dessus.
 // restartWeek(data, ops, text) → { ok, changed, doc, error } : « Recommencer cette semaine à vide » (l'ergonome, 30 déc. 2026 ; N379), le seul
 //   geste qui écrit par-dessus un fichier illisible, après la question de l'écran. text : le texte illisible que le pilote a vu ; un fichier qui
-//   a changé depuis, ou qui se lit, reste tel quel (changed). Les motifs de l'appareil partent après l'écriture, jamais avant.
+//   a changé depuis, ou qui se lit, reste tel quel (changed). Rien n'est perdu sur l'appareil : le texte et les motifs sont d'abord gardés à
+//   côté (dispos.js unreadablePath, une copie par semaine, la dernière) ; sans cette copie, rien n'est écrit. Aucun écran ne la montre : elle
+//   attend « Reprendre la dernière version lisible ». Les motifs partent après l'écriture, jamais avant.
 // Le motif d'une indisponibilité s'écrit d'abord, sur l'appareil seul (dispos.js splitReasons) ; un geste qui n'aboutit pas remet ceux d'avant.
 import * as D from './dispos.js';
 import {
   isBroken
 } from './register.js'; // un texte qui n'est pas du JSON n'est pas « pas de fichier »
 
+const TEXT_MAX = 8 * 1024 *
+  1024; // ce qu'une lecture d'un document accepte (frame/store/frame_data.js READ_CAP) : au-delà, pas de copie, donc pas d'écriture
 const TRIES = 5; // reprises au plus : un fichier qui change sans fin ne retient pas l'écran
 
 export async function writeGesture(data, ops, change, held = null) {
@@ -93,6 +97,7 @@ export async function writeGesture(data, ops, change, held = null) {
 export async function restartWeek(data, ops, text) {
   const path = D.weekPath(ops.tri, ops.week),
     why = D.reasonsPath(ops.tri, ops.week),
+    aside = D.unreadablePath(ops.tri, ops.week),
     doc = D.putBack(null, ops, []);
   if (!path || !why || !doc) return {
     ok: false
@@ -103,15 +108,27 @@ export async function restartWeek(data, ops, text) {
       ok: false,
       changed: true
     };
+    if (text.length > TEXT_MAX) throw new Error(`${path}: too large to be kept`);
+    const last = await data.get(aside);
+    await data.put(aside, {
+      schema: 1,
+      path,
+      text,
+      reasons: await data.get(why),
+      kept_at: new Date(ops.now).toISOString()
+    });
     const r = await data.put(path, doc, {
       expect: {
         text
       }
     });
-    if (r?.stale) return {
-      ok: false,
-      changed: true
-    };
+    if (r?.stale) {
+      await (last ? data.put(aside, last) : data.remove(aside)); // rien n'a été remplacé : la copie d'avant reste la dernière
+      return {
+        ok: false,
+        changed: true
+      };
+    }
   } catch (error) {
     return {
       ok: false,

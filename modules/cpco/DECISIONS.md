@@ -123,4 +123,6 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   pilot's own week, never for the assignments. Explicit, asked (`danger`, the loss is said), conditional on the unreadable text shown.
   Mine: the line and the button show as soon as the week is read, not only after a refusal, since « Rien de déclaré » would be false;
   no « Ajouter » until the week reads again, since it would be refused (the ergonomist).
+  The unreadable text is kept on the device first (the ergonomist and the security session: we delete nothing on a pilot's machine, and
+  a device without a repository has no history). Mine: the reasons are kept with it, they are nowhere else.
   Postponed by the ergonomist: taking back the last readable version, a function of the frame for every file of the airline.

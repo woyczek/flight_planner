@@ -30,6 +30,7 @@
 //   splitReasons(doc, ctx)       → { shared, reasons } : le document que tous lisent (aucun motif) et celui de l'appareil (les motifs), ou null.
 //   joinReasons(doc, reasons, ctx) → la semaine de l'auteur, ses motifs remis (doc et reasons lus, non fiables).
 //   reasonsPath(tri, week)       → 'device/availability/<TRI>/<semaine>.json', ou null.
+//   unreadablePath(tri, week)    → 'device/availability/<TRI>/<semaine>.unreadable.json', ou null.
 //   overlapOf(doc, ctx, range)   → les morceaux de plages existantes qu'une nouvelle plage remplacerait.
 //   spillOf(range, week)         → la part d'une plage après la fin de la semaine (dimanche minuit passé), ou null.
 //   addRange(doc, ctx, range), removeRange(doc, ctx, range), copyPrevious(prevDoc, ctx, doc), putBack(doc, ctx, ranges),
@@ -125,6 +126,12 @@ export function weekPath(tri, week) {
  *  de la sauvegarde de l'appareil (frame/store/frame_data.js). */
 export function reasonsPath(tri, week) {
   return weekPath(tri, week)?.replace(/^disponibilites\//, 'device/availability/') ?? null;
+}
+
+/** Le document de CET appareil qui garde le dernier texte illisible de cette semaine, avant « Recommencer cette semaine à vide » (gesture.js), ou
+ *  null : à côté des motifs, donc jamais synchronisé ni dans la sauvegarde. */
+export function unreadablePath(tri, week) {
+  return reasonsPath(tri, week)?.replace(/\.json$/, '.unreadable.json') ?? null;
 }
 
 // ---------------------------------------------------------------- catégories (shared/dispos.js DEFAULT de la V2, ses valeurs par défaut)

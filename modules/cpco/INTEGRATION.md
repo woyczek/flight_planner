@@ -47,6 +47,8 @@ How the other modules and the frame meet the Coordination module. The rules are 
 - Writes `disponibilites/<TRI>/<week>.json` of the device's trigram only, merge `record` (one file per pilot and per week, one writer).
 - Reads and writes `device/availability/<TRI>/<week>.json`, policy `cache`: the reasons of this pilot's unavailabilities (SPEC § 3). The
   frame leaves the prefix out of the device backup. No other module reads it.
+- Writes `device/availability/<TRI>/<week>.unreadable.json`, same policy: the unreadable text of a week, kept before « Recommencer cette
+  semaine à vide » (SPEC § 3).
 - `titleOf`: « Disponibilités ABC, semaine 2026-W52 » for a write waiting for the synchronisation.
 
 ## 3. The entry in Company

@@ -104,6 +104,16 @@ week worth nothing. The module writes only the file of the device's trigram; wit
   nothing: each pilot writes only his own file, at his next gesture.
 - The group `occupe` stays as it is: activities of simulation, useful to assign, not personal reasons.
 
+**My week cannot be read** (30 Dec 2026, `gesture.js` restartWeek, N368, N379): a text that is not JSON. The screen says « Le fichier de cette
+semaine est illisible. », offers no addition, and one gesture, « Recommencer cette semaine à vide », after a question that says the loss:
+
+- For the week of the device's pilot only, never for the assignments. Conditional on the unreadable text shown: a file that changed, or that
+  reads, stays as it is.
+- Before the write, the unreadable text and the reasons of the device are kept in `device/availability/<TRI>/<YYYY>-W<nn>.unreadable.json`,
+  `{ schema: 1, path, text, reasons, kept_at }`, policy `cache`: this device only, never synchronised, left out of the backup. One copy per
+  week, the last one, up to the 8 MiB a read accepts. No copy, no write.
+- No screen shows that copy yet: it waits for « Reprendre la dernière version lisible », a function of the frame for every file.
+
 **The same pilot on two devices** (30 Dec 2026, `gesture.js`, N365 to N368). The screen reads the week again as soon as the data layer
 changes it, and one gesture touches only ITS slots:
 
