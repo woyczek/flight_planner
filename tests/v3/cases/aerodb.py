@@ -28331,7 +28331,7 @@ def k745(c):
         ps, ways = chain('ZO', 25, 43.0, 5.0, 'O')
         kinds(data, 'zo', ways, ps)      # official: 25 legs by kinds
         ps, ways = chain('ZP', 5, 44.0, 5.0, 'P')
-        kinds(data, 'zp', ways, ps)      # 5 legs by kinds: not official
+        kinds(data, 'zp', ways, ps)      # 5 legs by kinds: official since ONE leg read is enough (X-Plane in reserve only, the user, 30 Dec 2026)
         net_ps, net_ways = chain('XF', 22, 40.0, 7.0, 'N')
         bad = [{'route': 'BAD', 'a': net_ps[0], 'b': net_ps[1], 'lower': 30000, 'upper': 5000}]      # lower > upper: not a valid leg
         net = {'cycle': '2610', 'zones': {'zf': {'points': [], 'airways': net_ways}, 'ze': {'points': [], 'airways': []}, 'zi': {'points': [], 'airways': bad},
@@ -28359,8 +28359,8 @@ def k745(c):
     c.eq({z: (len(by0.get(z, [])), names(by0, z)) for z in ('zf', 'ze', 'zi', 'zo', 'zp')}, {'zf': (25, ['F']), 'ze': (25, ['F']), 'zi': (25, ['F']), 'zo': (25, ['O']), 'zp': (5, ['P'])},
          'WITHOUT a built network: the legs of every zone are the ones of the base, the frozen sets included (nothing is taken out, no route changes)', what='without net')
     c.eq((cov(before, 'zf'), cov(before, 'zo'), cov(before, 'zp')), ([(0, False)], [(25, False)], [(5, False)]), 'the coverage says the legs of the LAST cycle by kinds (`fresh`): 0 for the frozen whole file, 25 and 5 for the kinds', what='fresh')
-    c.eq({z: (len(by1.get(z, [])), names(by1, z)) for z in ('zf', 'ze', 'zi', 'zo', 'zp')}, {'zf': (22, ['N']), 'ze': (25, ['F']), 'zi': (25, ['F']), 'zo': (25, ['O']), 'zp': (8, ['P', 'Q'])},
-         'WITH the network: it REPLACES the frozen set of the zone that is not official (zf: 22 legs of X-Plane instead of 25); an EMPTY network (ze) and one with no valid leg (zi) leave the frozen set; the official zone (zo) is not touched (its X-Plane legs are ignored); a zone with legs of its last cycle (zp) keeps them and takes the network besides, as before', what='with net')
+    c.eq({z: (len(by1.get(z, [])), names(by1, z)) for z in ('zf', 'ze', 'zi', 'zo', 'zp')}, {'zf': (22, ['N']), 'ze': (25, ['F']), 'zi': (25, ['F']), 'zo': (25, ['O']), 'zp': (5, ['P'])},
+         'WITH the network: it REPLACES the frozen set of the zone that is not official (zf: 22 legs of X-Plane instead of 25); an EMPTY network (ze) and one with no valid leg (zi) leave the frozen set; the official zone (zo) is not touched (its X-Plane legs are ignored); a zone with legs of its last cycle (zp, 5 legs read) keeps them and takes NOTHING from the network: X-Plane is in reserve only, one leg read is enough (it took the network besides, while the floor was 20 legs)', what='with net')
     c.eq(sorted(e['src'] for e in by1['zf']), ['xplane'] * 22, 'the legs of the network are marked `xplane`', what='marked')
     c.eq(({z: len(v) for z, v in after.frozen.items()}, [x.get('frozen') for x in after.coverage if x['zone'] == 'zf'], [x.get('frozen') for x in after.coverage if x['zone'] in ('ze', 'zi')]),
          ({'zf': 25}, [True, None], [None, None]), 'the frozen set of zf is KEPT (25 legs, never purged) and its line of coverage is marked `frozen`; the zones restored are not marked', what='frozen kept')
