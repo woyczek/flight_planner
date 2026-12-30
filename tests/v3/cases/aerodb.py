@@ -18569,6 +18569,9 @@ def k3561(c):
     many = XF.differential([leg('R5', 'A', 'B', None, 5000, 46000)] * 3, [leg('R5', 'A', 'B', 'F', 5000, 46000)], limit=2)
     c.eq((len(many['lines']), many['truncated'], many['counts']), (2, True, {'direction-missing': 3}), 'a bounded list says it is cut and keeps the full count', what='bound')
     c.eq(XF.differential('x', None)['total'], 0, 'a value that is not a list is no leg: no error', what='bad input')
+    odd = [{'route': 'R6', 'a': {'id': ['A'], 'lat': 50.0, 'lon': 2.0}, 'b': {'id': 'B', 'lat': 50.5, 'lon': 2.3}}, {'route': 'R6', 'a': {'id': 7, 'lat': 50.0, 'lon': 2.0}, 'b': {'id': 'B', 'lat': 50.5, 'lon': 2.3}}, leg('R6', 'A', 'B', None, 5000, 46000)]
+    bad = XF.differential(odd, [{'route': 'R6', 'a': {'id': {'x': 1}, 'lat': 50.0, 'lon': 2.0}, 'b': {'id': 'B', 'lat': 50.5, 'lon': 2.3}, 'dir': 'F'}, {'route': 'R6', 'a': {'id': 7, 'lat': 50.0, 'lon': 2.0}, 'b': {'id': 'B', 'lat': 50.5, 'lon': 2.3}, 'dir': 'F'}, leg('R6', 'A', 'B', 'F', 5000, 46000)])
+    c.eq((bad['total'], bad['matched'], [r[3] for r in bad['lines']]), (1, 1, ['direction-missing']), 'an id that is not a text (a list, an object, a number: the file is read from data/) is no leg, on either side: no error, and the sort never meets two kinds', what='ids')
 
 
 @case('K1611', 'X-Plane folder, ONE setting (SOG-0521 (1)): WITHOUT the personal-use tick the launcher opens `Output` only — never Custom Data nor Resources (the status says « unread », no cycle, nothing counted), the Output journals are listed, xplane/build refuses (not-personal) with the path saved; WITH the tick the folders are read; « use-root » drops an own Output setting only if the folder has an Output',

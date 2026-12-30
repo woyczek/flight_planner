@@ -17,7 +17,7 @@ def _index(airways):
     for w in airways if isinstance(airways, list) else []:
         try:
             a, b = w['a'], w['b']
-            if isinstance(w['route'], str) and a['id'] != b['id'] and all(isinstance(x, (int, float)) for x in (a['lat'], a['lon'], b['lat'], b['lon'])):
+            if isinstance(w['route'], str) and isinstance(a['id'], str) and isinstance(b['id'], str) and a['id'] != b['id'] and all(isinstance(x, (int, float)) for x in (a['lat'], a['lon'], b['lat'], b['lon'])):
                 out.setdefault((frozenset((a['id'], b['id'])), w['route']), []).append(w)
         except (KeyError, TypeError):
             continue
@@ -134,7 +134,7 @@ def differential(official, xplane, limit=MAX_LINES):
     for e in official:
         try:
             a, b = e['a'], e['b']
-            if not (isinstance(e['route'], str) and a['id'] != b['id'] and all(isinstance(x, (int, float)) for x in (a['lat'], a['lon'], b['lat'], b['lon']))):
+            if not (isinstance(e['route'], str) and isinstance(a['id'], str) and isinstance(b['id'], str) and a['id'] != b['id'] and all(isinstance(x, (int, float)) for x in (a['lat'], a['lon'], b['lat'], b['lon']))):
                 continue
         except (KeyError, TypeError):
             continue
