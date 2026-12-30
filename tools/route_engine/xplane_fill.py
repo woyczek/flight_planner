@@ -7,6 +7,11 @@ FLIP = {'F': 'B', 'B': 'F', 'FB': 'FB'}
 SENSES = ('F', 'B', 'FB')
 
 
+def _coords(*values):
+    """Vrai si chaque valeur est un nombre qui peut être une latitude ou une longitude (le fichier vient de data/ : ni booléen, ni NaN, ni entier géant qui ferait déborder la soustraction)."""
+    return all(isinstance(x, (int, float)) and not isinstance(x, bool) and -360 <= x <= 360 for x in values)
+
+
 def _near(p, q):
     return abs(p['lat'] - q['lat']) <= NEAR and abs(p['lon'] - q['lon']) <= NEAR
 
@@ -17,7 +22,7 @@ def _index(airways):
     for w in airways if isinstance(airways, list) else []:
         try:
             a, b = w['a'], w['b']
-            if isinstance(w['route'], str) and isinstance(a['id'], str) and isinstance(b['id'], str) and a['id'] != b['id'] and all(isinstance(x, (int, float)) for x in (a['lat'], a['lon'], b['lat'], b['lon'])):
+            if isinstance(w['route'], str) and isinstance(a['id'], str) and isinstance(b['id'], str) and a['id'] != b['id'] and _coords(a['lat'], a['lon'], b['lat'], b['lon']):
                 out.setdefault((frozenset((a['id'], b['id'])), w['route']), []).append(w)
         except (KeyError, TypeError):
             continue
@@ -134,7 +139,7 @@ def differential(official, xplane, limit=MAX_LINES):
     for e in official:
         try:
             a, b = e['a'], e['b']
-            if not (isinstance(e['route'], str) and isinstance(a['id'], str) and isinstance(b['id'], str) and a['id'] != b['id'] and all(isinstance(x, (int, float)) for x in (a['lat'], a['lon'], b['lat'], b['lon']))):
+            if not (isinstance(e['route'], str) and isinstance(a['id'], str) and isinstance(b['id'], str) and a['id'] != b['id'] and _coords(a['lat'], a['lon'], b['lat'], b['lon'])):
                 continue
         except (KeyError, TypeError):
             continue
