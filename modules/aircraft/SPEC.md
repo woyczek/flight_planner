@@ -89,9 +89,14 @@ opens its editor (a type without a sheet: its creation), the whole line does too
   the other); ONE currency for the airline, `currency` at the top of settings (ISO 4217, Réglages offers twelve codes; any code of three
   capitals of an older file is kept as it is: read `/^[A-Z]{3}$/`); densities `fuel.density.jet` and `fuel.density.avgas` (kg/L). A flight's cost = block hours × hourly cost + fuel × price, where the fuel
   is the report's (`fuelUsed` from `fuel.start` and `fuel.block` or `fuel.landing`, in the report's unit; when it is not the price's, the
-  sheet's `fuelDensityKgPerL` (aerodb L0 bis), else the company default for that fuel in settings, else no fuel cost, said, never guessed) or, for the flight under way or planned only, Fuel's trip fuel, shown as « estimation
-  (plan) ». The cost of a flight and the total per aircraft are lot 3 (SOG-0990); no balance of the airline is summed — the financial
-  balance is a later roadmap item.
+  density of the one rule of `frame/lib/fuel_units.js` — the sheet's `fuelDensityKgPerL` (aerodb L0 bis), else the company default for
+  that fuel in settings, else the typical value of the fuel the sheet names (`jetFuel`); a sheet that names no fuel takes its own density
+  only; else no fuel cost, said, never guessed) or, for the flight under way or planned only, Fuel's trip fuel, shown as « estimation
+  (plan) ». kg ↔ lb and L ↔ USG need no density. The cost of a flight and the total per aircraft are lot 3 (SOG-0990,
+  `fleet_costs.js`, pure; K3497): a part that cannot be computed is not counted and its cause is returned (`block`, `hourly`, `fuel`,
+  `price`, `density`); the total of ONE aircraft over a period counts its flights by the rule of its hours (`fleet_state.js`
+  `flightsByReg`, `ownFlights`: once per day and time, after its acquisition, of the current airline) and the costs typed on its events
+  of the period, never its acquisition. No balance of the airline is summed — the financial balance is a later roadmap item.
 - **History in the editor** (L6, lot 2, `history_view.js`; the ergonomist's mockup, 30 Dec 2026): a group « Historique » after the
   fields, the events newest first (« 12 juin · Révision rapide · 1 204 h · 350 EUR », the note under it; the cost with the airline's
   currency, the number alone without one) with a trash button, no text, named « Supprimer cet évènement » (« Retirer » stays the

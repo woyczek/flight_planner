@@ -11,6 +11,8 @@ import {
 const up = v => String(v ?? '').trim().toUpperCase();
 /** Une quantité de carburant notée : un nombre fini ≥ 0, sinon null (un champ vide n'est pas un zéro). */
 const fuelNum = v => v === null || v === undefined || v === '' || !Number.isFinite(+v) || +v < 0 ? null : +v;
+/** Le carburant consommé : départ moins fin, jamais négatif (une fin au-dessus du départ : un plein en route, pas une consommation). */
+const usedOf = (start, end) => start !== null && end !== null && start >= end ? start - end : null;
 /** Le jour d'un vol tel que Mes vols l'écrit, en toutes lettres dans la langue de l'écran (FrameDayText.long : « 12 juin », l'année au-delà
  *  de six mois), au téléphone comme sur un grand écran ; la même forme pour la position d'un aéronef (SOG-0988 : une seule forme de date à
  *  l'écran). L'ergonome, 30 déc. 2026 : le court « 12/06 » reste ambigu en anglais, le long ne l'est dans aucune langue. t : le t de
@@ -141,6 +143,8 @@ export function fromReport(m, path = '') {
     // SOG-0988 : le carburant à bord à la fin du vol (au bloc, sinon à l'atterrissage) et son unité, tels que le CR les a notés
     fuelLeft: fuelNum(m.fuel?.block) ?? fuelNum(m.fuel?.landing),
     fuelUnit: typeof m.fuel?.unit === 'string' ? m.fuel.unit.slice(0, 8) : '',
+    // SOG-0990 : le carburant consommé que le CR a noté (au départ, moins au bloc ou à l'atterrissage), dans son unité ; null sans les deux
+    fuelUsed: usedOf(fuelNum(m.fuel?.start), fuelNum(m.fuel?.block) ?? fuelNum(m.fuel?.landing)),
     // SOG-0989 : l'atterrissage dur déclaré par le pilote (une case et une note du compte rendu) ; null sans
     hard: tl.hardLanding === true ? {
       note: typeof tl.hardLandingNote === 'string' ? tl.hardLandingNote.slice(0, 200) : ''

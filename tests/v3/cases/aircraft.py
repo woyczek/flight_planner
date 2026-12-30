@@ -3710,3 +3710,83 @@ def k3496(c):
     c.open('flightlog', docs=_fs_docs(fleet), aero_extra=_FS_AERO)
     c.until("!!document.querySelector('[data-module=flightlog] details[data-fleet-block]')", timeout=20000, what='the block of the state of the aircraft in Mes vols')
     c.check_errors()
+
+
+
+_K3497 = r"""async () => {
+  const C = await import('/modules/aircraft/fleet_costs.js');
+  const set = { hourlyCost: 600, currency: 'EUR', fuel: { price: { value: 2, per: 'kg' } } };
+  const r = C.ratesOf(null, set);
+  const f = (block, fuelUsed, fuelUnit) => ({ reg: 'F-XQ12', date: '2031-05-20', time: '08:00', block, fuelUsed, fuelUnit });
+  const one = {
+    kg: C.flightCost(f(90, 100, 'kg'), r),
+    lFromSheet: C.flightCost(f(90, 100, 'L'), C.ratesOf({ fuelDensityKgPerL: 0.8 }, set)),
+    lJetDefault: C.flightCost(f(60, 100, 'L'), C.ratesOf({ jetFuel: true }, set)),
+    lNoKind: C.flightCost(f(60, 100, 'L'), C.ratesOf({}, set)),
+    lb: C.flightCost(f(60, 220.462262185, 'lb'), r),
+    perL: C.flightCost(f(60, 100, 'L'), C.ratesOf(null, { ...set, fuel: { price: { value: 1.5, per: 'L' } } })),
+    noHourly: C.flightCost(f(60, 100, 'kg'), C.ratesOf(null, { fuel: set.fuel })),
+    noPrice: C.flightCost(f(60, 100, 'kg'), C.ratesOf(null, { hourlyCost: 600 })),
+    noFuel: C.flightCost(f(60, null, 'kg'), r),
+    noBlock: C.flightCost(f(null, 100, 'kg'), r),
+    hostile: C.flightCost({ block: true, fuelUsed: { toString: 1 }, fuelUnit: 'kg' }, r)
+  };
+  const rates = {
+    sheetFirst: C.ratesOf({ hourlyCost: 900 }, set).hourly, badCur: C.ratesOf(null, { currency: 'eur' }).currency,
+    usg: C.ratesOf(null, { fuel: { price: { value: 1, per: 'USG' } } }).price, alone: C.ratesOf(null, { fuel: { price: { value: 1 } } }).price,
+    negative: C.ratesOf(null, { hourlyCost: -5 }).hourly, text: C.ratesOf(null, { hourlyCost: '450' }).hourly
+  };
+  const ac = { registration: 'F-XQ12', events: [{ kind: 'acquisition', date: '2031-01-10', hours: 1000, cost: 100000 },
+    { kind: 'check', date: '2031-05-02', hours: 1100, cost: 350 }, { kind: 'check', date: '2031-02-01', hours: 1050, cost: 999 }] };
+  const flights = [
+    { ...f(60, 100, 'kg'), date: '2031-05-10' },                       // counted
+    { ...f(60, 100, 'kg'), date: '2031-05-10' },                       // the same flight met twice: once
+    { ...f(120, null, 'kg'), date: '2031-05-12', time: '09:00' },      // counted, without its fuel
+    { ...f(60, 100, 'kg'), date: '2031-01-05' },                       // before the acquisition: not its own
+    { ...f(60, 100, 'kg'), date: '2031-03-01' },                       // before the period
+    { ...f(60, 100, 'kg'), date: '2031-05-15', airline: 'zzz' },       // another airline
+    { ...f(60, 100, 'kg'), reg: 'F-XQ34', date: '2031-05-16' }         // another aircraft
+  ];
+  const tot = C.aircraftCosts({ aircraft: ac, flights, settings: set, since: '2031-04-21', airline: 'sog' });
+  const all = C.aircraftCosts({ aircraft: ac, flights, settings: set, since: '', airline: 'sog' });
+  return { one, rates, tot, all: [all.count, all.maintenance, all.total],
+    since: [C.periodSince('30d', new Date('2031-05-20T12:00:00Z')), C.periodSince('year', new Date('2031-05-20T12:00:00Z')), C.periodSince('all')] };
+}"""
+
+
+@case('K3497', 'SOG-0990 lot 3, the pure computation of the costs (modules/aircraft/fleet_costs.js): a flight = block hours × hourly cost + fuel used × '
+      'price — the type\'s sheet first, then the airline\'s settings (SOG-0991); the fuel converted only when the report\'s unit and the price\'s are one a mass, '
+      'the other a volume, by the one density rule of frame/lib/fuel_units.js; a part that cannot be computed is not counted and its cause is given; the total '
+      'of ONE aircraft over a period, its flights counted by the rule of its hours (once, after its acquisition, of the current airline), the costs typed on its '
+      'events (not its acquisition)', 'K', tags=('aircraft',), designs=('standard',), screens=False, night=False,
+      rule='SPEC § 3 bis L7; invented values')
+def k3497(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    c.open('flightlog')
+    c.until("!!document.querySelector('[data-module=flightlog]')", timeout=12000, what='a page of the suite')
+    r = c.js(_K3497)
+    o = r['one']
+    pick = lambda x: [x['hours'], x['fuel'], x['total'], x['missing']]
+    c.eq({k: pick(v) for k, v in o.items()}, {
+        'kg': [900, 200, 1100, []],
+        'lFromSheet': [900, 160, 1060, []],
+        'lJetDefault': [600, 160, 760, []],
+        'lNoKind': [600, None, 600, ['density']],
+        'lb': [600, 200, 800, []],
+        'perL': [600, 150, 750, []],
+        'noHourly': [None, 200, 200, ['hourly']],
+        'noPrice': [600, None, 600, ['price']],
+        'noFuel': [600, None, 600, ['fuel']],
+        'noBlock': [None, 200, 200, ['block']],
+        'hostile': [None, None, None, ['block', 'fuel']]}, 'one flight: each part, or its cause', what='flightCost')
+    c.eq(r['rates'], {'sheetFirst': 900, 'badCur': '', 'usg': None, 'alone': None, 'negative': None, 'text': 450},
+         'the rates: the sheet first; a currency of three capitals; a price per L or kg, with its unit; never a negative', what='ratesOf')
+    t = r['tot']
+    c.eq([t['count'], t['minutes'], t['hours'], t['fuel'], t['maintenance'], t['total'], t['partial'], t['missing'], t['currency']],
+         [2, 180, 1800, 200, 350, 2350, True, {'fuel': 1}, 'EUR'],
+         'F-XQ12 over the period: 2 flights (the one met twice once; before its acquisition, before the period, of another airline, of another aircraft: '
+         'not), 3 h, the check of the period; one flight without its fuel said', what='aircraftCosts')
+    c.eq(r['all'], [3, 1349, 4149], 'over all time: the flight of March and the check of February too, never the acquisition', what='all')
+    c.eq(r['since'], ['2031-04-21', '2031-01-01', ''], 'the periods', what='periodSince')
+    c.check_errors()

@@ -6,6 +6,8 @@
 //   fleetState({ aircraft, flights, sheetOf, defaults, airline, personal, me })
 //     → { rows: [{ key, reg, out, type, at, fuel, minutes, counted, acquired, due, hard, derog }], ads: [{ ad, regs }], fromReportsOnly }
 //     hard : le dernier atterrissage dur sans grande révision depuis (la grande révision est due), derog : { n, since } (SOG-0989)
+//   flightsByReg(flights, { airline, personal, me }) → Map(clé d'immatriculation → [vol]) : les vols qui comptent, une fois par (jour, heure)
+//   ownFlights(list, acq) → les vols d'un aéronef d'après son acquisition (SOG-0990 : la même règle pour ses heures et ses coûts)
 import {
   normReg
 } from './registry_read.js';
@@ -56,11 +58,7 @@ const siteWhen = v => {
  * Révision (L6) : seuils de la fiche, sinon défauts de la compagnie ; le plus proche des deux. Un compteur de révision (événement check
  * ou overhaul) permet seul de dire « dépassée » ; sans lui, au-delà du seuil : { none: true } (« aucune révision enregistrée »).
  */
-export function fleetState({
-  aircraft = [],
-  flights = [],
-  sheetOf = () => null,
-  defaults = null,
+export function flightsByReg(flights, {
   airline = '',
   personal = false,
   me = ''
@@ -77,6 +75,25 @@ export function fleetState({
     if (!seen.has(key)) seen.set(key, f);
     byReg.set(reg, seen);
   }
+  return new Map([...byReg].map(([k, v]) => [k, [...v.values()]]));
+}
+/** Les vols d'un aéronef d'après son événement d'acquisition (tous sans lui). */
+export const ownFlights = (list, acq) => (list || []).filter(f => !acq || String(f.date) >= String(acq.date));
+
+export function fleetState({
+  aircraft = [],
+  flights = [],
+  sheetOf = () => null,
+  defaults = null,
+  airline = '',
+  personal = false,
+  me = ''
+} = {}) {
+  const byReg = flightsByReg(flights, {
+    airline,
+    personal,
+    me
+  });
   const rows = [];
   for (const a of Array.isArray(aircraft) ? aircraft : []) {
     if (!a || typeof a !== 'object' || a.state === 'retired') continue;
@@ -84,7 +101,7 @@ export function fleetState({
     if (!reg) continue;
     const ev = eventsOf(a),
       acq = ev.filter(e => e.kind === 'acquisition').pop() || null,
-      own = [...(byReg.get(reg)?.values() || [])].filter(f => !acq || String(f.date) >= String(acq.date)),
+      own = ownFlights(byReg.get(reg), acq),
       minutes = Math.round((acq ? num(acq.hours) * 60 : 0) + own.reduce((s, f) => s + (num(f.block) > 0 ? num(f.block) : 0), 0)),
       last = own.filter(f => AD.test(String(f.arr || '')) && whenOf(f)).sort((x, y) => whenOf(y).localeCompare(whenOf(x)))[0] || null,
       site = AD.test(String(a.location || '').toUpperCase()) ? {
