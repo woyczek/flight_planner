@@ -30227,7 +30227,7 @@ def k3505(c):
     c.eq(got['atDraw'], [90, None], 'a value goes to the file the panel was drawn for, not to the company that is current at the write', what='file at the drawing')
     src = (ROOT / 'frame' / 'settings' / 'admin.js').read_text(encoding='utf-8')
     c.eq(got['otherCompany'], False, 'the company that is current changes without the address changing: the sentence of the other company\'s currency is not said for this one', what='sentence and company')
-    c.ok("costsSave(c, t, r.edits, env.id?.trigram, costsNodes.get(root) || '')" in src and 'costsNodes.set(box, costsUi.path)' in src, '', 'the field handler passes the file that its OWN panel was drawn for (carried by the node, not by the last drawing) to the write')
+    c.ok("costsSave(c, t, r.edits, env.id?.trigram, costsNodes.get(root) || '')" in src and 'costsNodes.set(box, out.path || costsUi.path)' in src, '', 'the field handler passes the file that its OWN panel was drawn for (carried by the node, not by the last drawing) to the write')
 
 
 @case('K3506', 'Settings › Administration › « Coûts et maintenance »: the first drawing of the page waits for NOTHING of the panel — its place is empty and constant, no file of the company is read (neither the airline nor the adapter: the file may come from a slow repository), nothing is read after the drawing while the panel is folded, one listener per place; the file is read when the panel OPENS (the place is filled), and a panel that was open when a redraw replaced its card is opened again and filled',
@@ -30272,6 +30272,57 @@ def k3506(c):
     c.eq(got['kept'], [0, ''], 'a card the page kept (panel already open) is not read again nor refilled: what the pilot typed stays', what='kept')
     settings = (ROOT / 'frame' / 'settings' / 'settings.js').read_text(encoding='utf-8')
     c.ok('costsHtml' not in settings and 'P.admin' in settings and 'costsSlot' in settings, '', 'the page puts the place of the panel, never the panel (no costsHtml in settings.js)')
+
+
+@case('K3507', 'Settings › Administration › « Coûts et maintenance »: the company of the device changes while the panel is OPEN — the place is emptied at once (nothing of the previous company stays), filled with the NEW company (its values), the value typed afterwards goes to ITS file; two fills that cross leave the last one (a slow read never overwrites the next); folding the panel empties it and cancels a fill in progress; the replaced currency of the previous company is forgotten',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('settings', 'costs', 'security'),
+      rule='Security and the relay, 30 Dec 2026 (since the HTML of the card no longer changes with the company, the open panel stayed on the previous one: writing to the wrong company is a wrong datum)')
+def k3507(c):
+    got = _costs_node(c, r"""
+      const t = tt('fr'), e = cx();
+      files.set('airline/settings.json', { name: 'A', hourlyCost: 320 });
+      files.set('airline/sog/settings.json', { name: 'B', hourlyCost: 50 });
+      const fake = () => { const slot = { innerHTML: '', addEventListener() {}, querySelector: s => s === '[data-costs]' && slot.innerHTML.includes('data-costs') ? (slot.box ||= {}) : null };
+        const panel = { hidden: false, querySelector: s => s === '[data-costs-slot]' ? slot : null }; slot.closest = () => panel;
+        slot.relist = () => { slot.box = null; };
+        return { slot, panel, view: { isConnected: true, querySelector: s => s === '[data-costs-slot]' ? slot : s.includes('data-adminpanel') ? panel : null } }; };
+      const f = fake(), env = { ...e, view: f.view };
+      const val = html => (html.match(/data-cost="hourly"[^>]*value="([^"]*)"/) || html.match(/value="([^"]*)"[^>]*data-cost="hourly"/) || [])[1] ?? null;
+      A.costsUi.open = true;
+      await A.costsFill(env, f.panel);
+      const boxA = f.slot.box; const out = { a: [val(f.slot.innerHTML), A.costsPathOf(boxA)] };
+      A.costsUi.from = 'EUR';
+      current = { code: 'sog', root: 'airline/sog/' };
+      f.slot.box = null;
+      A.costsCompanyChanged();
+      out.emptied = f.slot.innerHTML === '';
+      await new Promise(r => setTimeout(r, 100));
+      out.b = [val(f.slot.innerHTML), A.costsPathOf(f.slot.box), A.costsUi.from];
+      await A.costsSave(e.c, t, A.costsEdits({ key: 'hourly', raw: '75' }, FU, 'fr').edits, 'ABC', A.costsPathOf(f.slot.box));
+      out.wrote = [files.get('airline/settings.json').hourlyCost, files.get('airline/sog/settings.json').hourlyCost];
+      // two fills that cross: the first is slow (company A), the second quick (company B): the last wins
+      const air = e.c.FD.airline; let n = 0;
+      e.c.FD.airline = async (...a) => { const mine = ++n; if (mine === 1) { await new Promise(r => setTimeout(r, 120)); current = { code: 'default', root: 'airline/' }; const r = await air(...a); current = { code: 'sog', root: 'airline/sog/' }; return r; } return air(...a); };
+      const g = fake(), envG = { ...e, view: g.view };
+      const slow = A.costsFill(envG, g.panel), quick = A.costsFill(envG, g.panel);
+      await Promise.all([slow, quick]);
+      out.cross = [val(g.slot.innerHTML), A.costsPathOf(g.slot.box)];
+      // folding: empties and cancels a fill in progress
+      const h = fake(), envH = { ...e, view: h.view };
+      const pending = A.costsFill(envH, h.panel);
+      A.costsFold(h.panel);
+      await pending;
+      out.folded = [h.slot.innerHTML, A.costsUi.from];
+      return out;
+    """)
+    c.eq(got['a'], ['320', 'airline/settings.json'], 'the open panel shows the company that is current, and its node carries that company\'s file', what='before')
+    c.ok(got['emptied'], got, 'the company changes: the place is emptied at once, nothing of the previous company stays while the new one is read')
+    c.eq(got['b'], ['50', 'airline/sog/settings.json', ''], 'then it shows the NEW company (its value, its file) and the currency replaced in the previous one is forgotten', what='after')
+    c.eq(got['wrote'], [320, 75], 'a value typed after the change goes to the file of the NEW company; the previous one is not touched', what='written')
+    c.eq(got['cross'], ['75', 'airline/sog/settings.json'], 'two fills that cross (the first slow, for the previous company): the last one stays, the slow one does not overwrite it', what='crossing fills')
+    c.eq(got['folded'], ['', ''], 'folding the panel empties it, cancels a fill in progress, and forgets the replaced currency', what='fold')
+    src = (ROOT / 'frame' / 'settings' / 'admin.js').read_text(encoding='utf-8')
+    c.ok("addEventListener('frame-data-airline'" in src and 'untrusted()' in src and "typeof doc === 'object'" not in src, '', 'the panel listens to the change of company, and reads « a plain object » by the guard of the frame (frame/lib/untrusted.js), not by a copy of it')
 
 
 @case('K3504', 'Settings › Administration › « Coûts et maintenance » on the real screen (Full level): one button opens the panel; the two inspection intervals sit side by side, the price and its unit on ONE line under the one label « Prix du carburant », the two densities side by side, a number never takes the whole card at 1280; nothing is written while one types — a value is written when its field is left, the rest of the company file intact; an unacceptable value is refused under its field and nothing is written; the currency replaced by another says that nothing is converted, a currency chosen for the first time says nothing; no name of a file on screen',
