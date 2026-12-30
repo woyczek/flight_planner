@@ -3296,3 +3296,140 @@ def k3483(c):
     c.open('aircraft?view=fleet', docs=docs, wait=False, app='company', aero_extra=_FS_AERO)
     c.until("!!document.querySelector('[data-pane=fleet] .ac-row [data-due]')", timeout=20000, what='the state of the aircraft is drawn in the list')
     c.check_errors()
+
+
+def _bad_docs(readable):
+    """Les comptes rendus de l'état des aéronefs plus UN illisible, le plus récent de F-XQ12 : son indicatif est un objet (lu : l'immatriculation se lit),
+    ou son immatriculation elle-même (pas lue)."""
+    bad = _fs_report('X-999A', '2031-06-13', '10:00', 'F-XQ12', 'BE20', 60, 'LFXC', None, '')
+    if readable:
+        bad[1]['aircraft'][0]['callsign'] = {'toString': 1, 'valueOf': 1}
+    else:
+        bad[1]['aircraft'][0]['registration'] = {'toString': 1, 'valueOf': 1}
+    return _fs_docs() + [bad]
+
+
+_BAD_ROWS = r"""sc => [...document.querySelectorAll(sc)].map(li => [li.dataset.reg || li.closest('[data-reg]')?.dataset.reg,
+  [...li.querySelectorAll('.fs-quiet')].map(e => e.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim()).filter(t => /illisible|unreadable|unlesbar|ilegible/.test(t))])"""
+_BAD_WORDS = {'fr': ['un compte rendu illisible : état peut-être ancien', "1 compte rendu illisible : l'état d'un aéronef peut être ancien."],
+              'en': ['an unreadable report: state may be out of date', '1 unreadable report: the state of an aircraft may be out of date.'],
+              'de': ['ein unlesbarer Bericht: Zustand vielleicht veraltet', '1 unlesbarer Bericht: der Zustand eines Luftfahrzeugs kann veraltet sein.'],
+              'es': ['un informe ilegible: estado quizá desactualizado', '1 informe ilegible: el estado de una aeronave puede estar desactualizado.']}
+
+
+def _bad_screens(c, readable):
+    """Flotte puis Mes vols (le bloc déplié) avec un compte rendu illisible : les lignes marquées et la phrase sous la liste."""
+    W = _BAD_WORDS[c.lang]
+    out = []
+    c.open('aircraft?view=fleet', docs=_bad_docs(readable), wait=False, app='company', aero_extra=_FS_AERO)
+    c.until("!!document.querySelector('[data-pane=fleet] .ac-row [data-due]')", timeout=20000, what='Flotte drawn')
+    rows = dict(c.js(_BAD_ROWS, '[data-pane=fleet] .ac-row[data-reg]'))
+    out.append([rows, norm(c.text('[data-pane=fleet] [data-fs-bad]')) if c.count('[data-pane=fleet] [data-fs-bad]') else ''])
+    c.ok('X-999A' not in norm(c.text('body')), '', 'never the name of the file on the screen')
+    c.shot(f"K{'3485' if readable else '3486'}_flotte_{c.width}_{c.lang}.png")
+    c.check_errors()
+    c.open('flightlog', docs=_bad_docs(readable), aero_extra=_FS_AERO)
+    c.until("!!document.querySelector('[data-module=flightlog] details[data-fleet-block]')", timeout=20000, what='the block of the state of the aircraft')
+    c.js("() => { document.querySelector('[data-fleet-block] > summary').click() }")
+    c.until("document.querySelectorAll('[data-fleet-block] .fs-list > li').length === 4", what='opened')
+    rows = dict(c.js(_BAD_ROWS, '[data-fleet-block] .fs-list > li'))
+    out.append([rows, norm(c.text('[data-fleet-block] [data-fs-bad]')) if c.count('[data-fleet-block] [data-fs-bad]') else ''])
+    c.ok('X-999A' not in norm(c.text('body')), '', 'never the name of the file on the screen (Mes vols)')
+    c.wait(400)
+    c.shot(f"K{'3485' if readable else '3486'}_mesvols_{c.width}_{c.lang}.png")
+    c.check_errors()
+    return W, out
+
+
+@case('K3485', 'SOG-0988, a report unreadable among those of the state of the aircraft, its REGISTRATION READ (the ergonomist, 30 Dec 2026, « tout ou rien » per aircraft): '
+      'in Flotte and in Mes vols the line of that aircraft alone is kept and says, quiet, « un compte rendu illisible : état peut-être ancien »; the other lines do not '
+      'change; no sentence under the list; never the name of the file. In the four languages', 'K', tags=('aircraft', 'flightlog'), designs=('standard',),
+      screens=True, langs4=True, night=False)
+def k3485(c):
+    c.page.clock.install(time=_FS_TODAY)
+    no_examples(c)
+    W, out = _bad_screens(c, True)
+    want = {'F-XQ12': [W[0]], 'F-XQ34': [], 'F-XQ56': [], 'F-XQ78': []}
+    c.eq(out, [[{**want, 'F-XQ90': []}, ''], [want, '']], 'F-XQ12 alone marked, quiet; no sentence under the list (Flotte, Mes vols)', what='marked')
+
+
+@case('K3486', 'SOG-0988, a report unreadable among those of the state of the aircraft, its registration NOT read (the ergonomist, 30 Dec 2026): no line is marked; '
+      'once, under the list of Flotte and of Mes vols, « 1 compte rendu illisible : l\'état d\'un aéronef peut être ancien. »; never the name of the file. In the four '
+      'languages', 'K', tags=('aircraft', 'flightlog'), designs=('standard',), screens=True, langs4=True, night=False)
+def k3486(c):
+    c.page.clock.install(time=_FS_TODAY)
+    no_examples(c)
+    W, out = _bad_screens(c, False)
+    want = {'F-XQ12': [], 'F-XQ34': [], 'F-XQ56': [], 'F-XQ78': []}
+    c.eq(out, [[{**want, 'F-XQ90': []}, W[1]], [want, W[1]]], 'no line marked; the sentence once under the list (Flotte, Mes vols)', what='sentence')
+
+
+@case('K3487', 'SOG-0992, Fuel and an unreadable report (the ergonomist, 30 Dec 2026, « tout ou rien » per aircraft): stateOf gives NOTHING for the aircraft of the '
+      'unreadable report (no line, no « à ajouter » in Fuel) and the row of the others as before; the registration of the unreadable report not read: nothing for any '
+      'aircraft (which one is touched is not known)', 'K', tags=('aircraft', 'fuel'), designs=('standard',), screens=False, night=False)
+def k3487(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    c.page.clock.install(time=_FS_TODAY)
+    c.open('flightlog', docs=[['device/level.json', {'level': 3}, 'cache']])
+    res = []
+    for readable in (True, False):
+        docs = {'airline/fleet.json': dict(_FS_FLEET), 'airline/settings.json': {'maintenance': {'defaults': {'checkEveryH': 50}}},
+                'aircraft/sheets/BE20.json': _FS_SHEETS[0][1]}
+        for p, r, _ in _bad_docs(readable)[3 + len(_FS_SHEETS):]:
+            docs[p] = r
+        res.append(c.js(_K3487.replace('__DOCS__', json.dumps(docs))))
+    c.eq(res, [[None, 'F-XQ34'], [None, None]], 'read: nothing for F-XQ12, the row of F-XQ34; not read: nothing for either', what='stateOf')
+    c.check_errors()
+
+
+_K3487 = r"""async () => {
+  const R = await import('/modules/aircraft/fleet_state_read.js');
+  const docs = __DOCS__;
+  const ctx = { identity: { trigram: 'ABC' }, lang: () => 'fr', t: (row, v) => String(row[0]).replace(/\{(\w+)\}/g, (m, k) => v?.[k] ?? m),
+    data: { get: async p => docs[p] ?? null, list: async p => Object.keys(docs).filter(k => k.startsWith(p)) },
+    aerodb: { aircraft: async () => ({ resolve: async reg => ({ sheetId: '' }), sheets: { get: async id => docs[`aircraft/sheets/${id}.json`] }, label: () => '',
+      classify: () => ({ family: 'L' }) }) } };
+  const FD = window.FrameData, was = FD.airline;
+  FD.airline = async () => ({ code: 'XQA', root: '', name: 'XQA', settings: null });
+  try { return [(await R.stateOf(ctx, 'F-XQ12'))?.row?.reg ?? null, (await R.stateOf(ctx, 'F-XQ34'))?.row?.reg ?? null] } finally { FD.airline = was }
+}"""
+
+
+@case('K3488', 'SOG-0988 (Sécurisation, 30 Dec 2026) a .json of cr/reports/ that reads as NOTHING (not JSON, a failed read: null, or a text) counts as an unreadable '
+      'report whose aircraft is not read — Fuel gives nothing for any aircraft, Flotte and Mes vols say the sentence — but only when the device HOLDS it '
+      '(heldPaths): a file of the tree not yet downloaded, or deleted between the list and the read, is not counted; a readable .json that is not a report is '
+      'not counted', 'K', tags=('aircraft', 'fuel'), designs=('standard',), screens=False, night=False)
+def k3488(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    c.page.clock.install(time=_FS_TODAY)
+    c.open('flightlog', docs=[['device/level.json', {'level': 3}, 'cache']])
+    base = {'airline/fleet.json': dict(_FS_FLEET), 'airline/settings.json': {'maintenance': {'defaults': {'checkEveryH': 50}}},
+            'aircraft/sheets/BE20.json': _FS_SHEETS[0][1]}
+    for f in _FS_FLIGHTS:
+        p, r, _ = _fs_report(*f)
+        base[p] = r
+    res = {}
+    for name, extra, held in (('null held', {'cr/reports/2031/X-998A.json': None}, None), ('text held', {'cr/reports/2031/X-998A.json': 'pas du json'}, None),
+                              ('null not held', {'cr/reports/2031/X-998A.json': None}, 'without'), ('not a report', {'cr/reports/2031/notes.json': {'hello': 1}}, None)):
+        docs = {**base, **extra}
+        res[name] = c.js(_K3488.replace('__DOCS__', json.dumps(docs)).replace('__HELD__', json.dumps(held)))
+    c.eq(res, {'null held': [None, 1], 'text held': [None, 1], 'null not held': ['F-XQ34', 0], 'not a report': ['F-XQ34', 0]},
+         'held and read as nothing: counted (Fuel silent, one in the sentence); not held, or a readable non-report: not counted', what='counted')
+    c.check_errors()
+
+
+_K3488 = r"""async () => {
+  const R = await import('/modules/aircraft/fleet_state_read.js'), P = await import('/modules/flightlog/reports.js');
+  const docs = __DOCS__, held = __HELD__;
+  const data = { get: async p => docs[p] ?? null, list: async p => Object.keys(docs).filter(k => k.startsWith(p)) };
+  // la couche du cadre : heldPaths dit ce que l'appareil tient ; « without » : le fichier vide est dans l'arbre seulement
+  data.heldPaths = async p => Object.keys(docs).filter(k => k.startsWith(p) && !(held === 'without' && docs[k] === null));
+  const ctx = { identity: { trigram: 'ABC' }, lang: () => 'fr', t: (row, v) => String(row[0]).replace(/\{(\w+)\}/g, (m, k) => v?.[k] ?? m), data,
+    aerodb: { aircraft: async () => ({ resolve: async reg => ({ sheetId: '' }), sheets: { get: async id => docs[`aircraft/sheets/${id}.json`] }, label: () => '',
+      classify: () => ({ family: 'L' }) }) } };
+  const FD = window.FrameData, was = FD.airline;
+  FD.airline = async () => ({ code: 'XQA', root: '', name: 'XQA', settings: null });
+  try { return [(await R.stateOf(ctx, 'F-XQ34'))?.row?.reg ?? null, (await P.crFlights(ctx)).bad.length] } finally { FD.airline = was }
+}"""

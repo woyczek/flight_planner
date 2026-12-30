@@ -110,6 +110,10 @@ One computation (`fleet_state.js`, pure), one reading and one rendering of the l
 under its callsign and base; the card « État des aéronefs » above the list keeps only the map; the hours sentence once, under the list.
 **Pilot › Mes vols**: the block « État des aéronefs », folded under « Activité », drawn after the list of flights, with its lines (there is no
 fleet list there) ordered by aerodrome then registration (the map and the lines answer each other; the aircraft without a position last).
+**An unreadable report** (`crFlights` passes it alone, `bad`; the ergonomist, 30 Dec 2026, all or nothing PER AIRCRAFT; never the file's name
+on the screen): its registration read, the line of that aircraft alone says, quiet, « un compte rendu illisible : état peut-être ancien » and
+`stateOf` gives nothing for it (Fuel: no line, no « à ajouter »); not read, once under the list of Flotte and of Mes vols « 1 compte rendu
+illisible : l'état d'un aéronef peut être ancien. » (« n comptes rendus illisibles … ») and `stateOf` gives nothing for any aircraft.
 Its folded sentence: « 4 aéronefs sur 2 terrains », followed by « · F-XQ34 : révision dépassée de 3 h » when one check is overdue (several:
 their number); nothing to report, nothing more. A retired aircraft is not there; an out-of-service one (`operational: false`, schema 2
 `state: 'maintenance'`) says « hors service », Flotte's word (Flotte's list now reads schema 2's state too). The day of a position is

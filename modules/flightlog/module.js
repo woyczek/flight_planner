@@ -565,6 +565,7 @@ async function fleetLoad() {
     alive = () => S === s && s.fsSeq === seq,
     fs = await FSV.loadFleetState(s.ctx, {
       flights: [...s.cr.v3, ...s.cr.v2],
+      bad: s.cr.bad,
       alive
     });
   if (!alive() || (!fs && !s.fs)) return; // rien avant, rien après : aucun redessin

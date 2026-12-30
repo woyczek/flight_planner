@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Aircraft status: an unreadable report is said — the line of its aircraft marked « an unreadable report: state may be out of date », or one sentence under the list when its aircraft is not known; Fuel then shows no state for the aircraft concerned.
 - Report: leaving the report while it opens (or leaving and coming back at once) no longer breaks the screen; only the opening that stayed draws it and takes what another screen handed over.
 - My flights and the aircraft status: one malformed report in the shared repository no longer keeps the screen from opening; that report alone is skipped, the other flights are listed.
 - Data layer: `heldDocs(prefix)` gives, in ONE pass over the folder, the values of every document the device holds under a prefix when `holdsAll` would say yes (null otherwise): for a screen that shows a state from complete and current copies (Fuel, Fleet, My flights), three to five times cheaper than reading each report from the cache. The frame keeps only path → revision. Nothing changes on screen.

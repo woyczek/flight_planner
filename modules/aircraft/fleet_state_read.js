@@ -54,6 +54,20 @@ export const TX = {
     'Sin intervalo de revisión: {list}.'
   ],
   site: ['(site)', '(website)', '(Website)', '(sitio)'],
+  // un compte rendu illisible (passé par crFlights) : tout ou rien PAR AÉRONEF (l'ergonome, 30 déc. 2026) ; jamais le nom du fichier
+  stale: ['un compte rendu illisible\u202f: état peut-être ancien', 'an unreadable report: state may be out of date',
+    'ein unlesbarer Bericht: Zustand vielleicht veraltet', 'un informe ilegible: estado quizá desactualizado'
+  ],
+  bad1: ['1 compte rendu illisible\u202f: l\'état d\'un aéronef peut être ancien.',
+    '1 unreadable report: the state of an aircraft may be out of date.',
+    '1 unlesbarer Bericht: der Zustand eines Luftfahrzeugs kann veraltet sein.',
+    '1 informe ilegible: el estado de una aeronave puede estar desactualizado.'
+  ],
+  badN: ['{n} comptes rendus illisibles\u202f: l\'état d\'un aéronef peut être ancien.',
+    '{n} unreadable reports: the state of an aircraft may be out of date.',
+    '{n} unlesbare Berichte: der Zustand eines Luftfahrzeugs kann veraltet sein.',
+    '{n} informes ilegibles: el estado de una aeronave puede estar desactualizado.'
+  ],
   fromReports: ['Heures comptées sur les comptes rendus seuls.', 'Hours counted from reports only.',
     'Stunden nur aus den Berichten gezählt.',
     'Horas contadas solo a partir de los informes.'
@@ -148,11 +162,13 @@ async function compute(ctx, base, list, flights, alive) {
  *  de tous les comptes rendus (flightlog/reports.js crFlights, v3 et v2 réunis). */
 export async function loadFleetState(ctx, {
   flights = [],
+  bad = [],
   alive = () => true
 } = {}) {
   const base = await readBase(ctx, alive),
     st = base && await compute(ctx, base, base.fleet.aircraft, flights, alive);
   if (!st || !alive()) return null;
+  markStale(st, bad);
   // la position de chaque terrain (index léger d'AeroDB) : un terrain inconnu de la base n'a pas de marque
   st.coords = new Map();
   await Promise.all(st.ads.map(async x => {
@@ -165,6 +181,14 @@ export async function loadFleetState(ctx, {
     });
   }));
   return alive() ? st : null;
+}
+
+/** Les comptes rendus illisibles `bad` (crFlights) sur l'état : la ligne d'un aéronef dont un compte rendu est illisible est marquée
+ *  (`stale`), les autres ne changent pas ; ceux dont l'immatriculation ne se lit pas sont comptés (`staleUnknown`). */
+function markStale(st, bad) {
+  const regs = new Set((Array.isArray(bad) ? bad : []).filter(Boolean).map(r => normReg(r)));
+  for (const r of st.rows) r.stale = regs.has(r.key);
+  st.staleUnknown = (Array.isArray(bad) ? bad : []).filter(r => !r).length;
 }
 
 /** L'aéronef de la flotte lue dont l'immatriculation est `reg` (même identité que la flotte : normReg), pas retiré ; null sinon. */
@@ -188,7 +212,8 @@ export async function stateOf(ctx, reg, {
     x = memberOf(base, reg);
   if (!x || !alive()) return null;
   const cr = await crFlights(ctx, alive);
-  if (!alive()) return null;
+  // un compte rendu illisible de CET aéronef, ou dont l'aéronef ne se lit pas : aucune ligne (Carburant n'écrit rien, ni « à ajouter »)
+  if (!alive() || cr.bad.some(r => !r || normReg(r) === normReg(reg))) return null;
   const st = await compute(ctx, base, [x], [...cr.v3, ...cr.v2], alive);
   return st?.rows[0] && alive() ? {
     row: st.rows[0],
@@ -240,6 +265,8 @@ export function sayHtml(ctx, r, {
     const late = r.due.inH < 0;
     due = `<span class="${late ? 'fs-late' : ''}" data-due="${late ? 'late' : 'in'}">${esc(dueText(ctx, r.due))}</span>`;
   }
+  if (r.stale) quiet[bits.push(t(TX.stale)) - 1] =
+    true; // un compte rendu illisible de cet aéronef : sa ligne reste, dite peut-être ancienne
   return `<span class="fs-say" data-fs-state>${bits.map((b, i) => quiet[i] ? `<span class="f-muted fs-quiet">${esc(b)}</span>` : `<span>${esc(b)}</span>`).join('')}${due}</span>`;
 }
 /** « révision dans 46 h », « révision dépassée de 3 h » (grande révision de même) ; les heures arrondies à l'heure du dessus, 1 au moins. */

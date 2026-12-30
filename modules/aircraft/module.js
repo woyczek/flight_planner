@@ -863,6 +863,7 @@ async function stateLoad(s) {
   if (!alive()) return;
   const fs = await FSV.loadFleetState(s.ctx, {
     flights: [...cr.v3, ...cr.v2],
+    bad: cr.bad,
     alive
   });
   if (!alive()) return;

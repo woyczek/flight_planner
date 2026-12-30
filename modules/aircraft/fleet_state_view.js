@@ -60,7 +60,9 @@ export function hoursNote(ctx, st) {
     list = none.length > 5 ? ctx.t(TX.acN, {
       n: none.length
     }) : none.join(', ');
-  return `${st.fromReportsOnly ? `<p class="f-muted fs-how">${esc(ctx.t(TX.fromReports))}</p>` : ''}${none.length ? `<p class="f-muted fs-how" data-fs-nointerval>${esc(ctx.t(TX.noInterval, { list }))}</p>` : ''}`;
+  const n = st.staleUnknown || 0,
+    bad = n ? `<p class="f-muted fs-how" data-fs-bad>${esc(n === 1 ? ctx.t(TX.bad1) : ctx.t(TX.badN, { n }))}</p>` : '';
+  return `${bad}${st.fromReportsOnly ? `<p class="f-muted fs-how">${esc(ctx.t(TX.fromReports))}</p>` : ''}${none.length ? `<p class="f-muted fs-how" data-fs-nointerval>${esc(ctx.t(TX.noInterval, { list }))}</p>` : ''}`;
 }
 const mapLine = (ctx, n) => n === 1 ? ctx.t(TX.map1) : ctx.t(TX.mapN, {
   n
