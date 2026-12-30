@@ -1175,6 +1175,16 @@ field (`aria-describedby`) — says what the quote keeps: « pas un niveau : le 
 No notification and no tooltip for the level: a sentence is said once. A valid level — typed, « Auto », the curve — takes mark, line and
 citation off. The wind fields keep their notification.
 
+**The state of the flight's aircraft** (the ergonomist, 30 Dec 2026; SOG-0992; `aircraft_state.js`, pure; case K3510; units by `frame/lib/fuel_units.js`). Fuel recomputes nothing of the
+state: it reads ONE row of `modules/aircraft/fleet_state.js` (position, fuel on board at the last report with its day, next check) and
+derives two things for the flight being prepared. **To add** = the fuel carried (the slider's value) − the fuel on board, said under the
+slider with the quantity on board and its day, « à ajouter : 2 046 kg (640 kg à bord au 06-10) », « rien à ajouter (…) » when more is on
+board; silent — never a guessed number — when the fuel on board is unknown or stale, when its unit does not convert (litres or US gallons
+without `fuelDensityKgPerL` of the sheet), and when the aircraft is not at the departure. **Elsewhere**: « F-XQ34 est à LFXD, pas à LFXC,
+le départ du vol. », one line, never a blocking. Known limits, said: the fuel on board is the end of the last report (no refuelling is
+recorded anywhere) and there is no age limit — hence the day, always beside the number. The reading of the reports and the lines on the
+screen come in the next commit of the lot (after the split of the loader in modules/aircraft).
+
 ## 10. Aerodrome weather (`modules/fuel/weather.js`)
 
 - **Source**: the frame's weather layer, `ctx.weather.metar(ids)` and `ctx.weather.taf(ids)` (frame INTEGRATION § 14), which keeps

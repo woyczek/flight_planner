@@ -24065,3 +24065,47 @@ def k2933(c):
         c.wait(300)
         c.shot(f'K2933_{c.design}_{c.width}_{c.lang}_axe.png')
     c.check_errors()
+
+@case('K3510', 'Fuel, the state of the flight\'s aircraft (pure): what is left to ADD for the fuel carried, from the fuel on board at the last report — never a guessed number — and the '
+      'line « F-XQ34 est à LFXD, pas à LFXC, le départ du vol. » when the aircraft is known elsewhere', 'F',
+      tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-0992; the ergonomist, 30 Dec 2026 (the user\'s words: « la position des aéronefs, et la quantité de carburant à bord »; mock-up « BON »): modules/fuel/aircraft_state.js reads ONE '
+      'row of modules/aircraft/fleet_state.js and recomputes nothing of it. To add = the carried fuel (the slider) − on board; silent when the fuel on board is unknown or stale (no '
+      '`fuel` on the row), when its unit cannot be converted (L, USG without the density of the sheet; an unknown unit), when the carried fuel is unknown, and when the aircraft is '
+      'not at the departure; never negative (« rien à ajouter »). No age limit: the sentence always carries the quantity on board and its day. Invented F-XQ34, LFXC, LFXD. '
+      'Red before: no aircraft_state.js')
+def k3510(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { const A = await import('/modules/fuel/aircraft_state.js?v=0');
+      const row = (ad, fuel) => ({ reg: 'F-XQ34', at: ad ? { ad, date: '2027-06-10', site: false } : null, fuel: fuel ? { ...fuel, date: '2027-06-10' } : null }),
+        kg = { value: 640, unit: 'kg' }, n = x => x === null ? null : Math.round(x * 10) / 10, add = o => { const a = A.addOf(o); return a && n(a.addKg) },
+        H = li => ({ tt: (r, v = {}) => String(r[li]).replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), kgTxt: x => Math.round(x).toLocaleString('fr-FR') + '\\u202fkg', qty: x => x.toLocaleString('fr-FR') });
+      return {
+        kgs: [[kg, null], [{ value: 1000, unit: 'lb' }, null], [{ value: 800, unit: 'L' }, 0.8], [{ value: 100, unit: 'USG' }, 0.8], [{ value: 800, unit: 'L' }, null], [{ value: 800, unit: 'L' }, 0],
+              [{ value: 5, unit: 'tons' }, 0.8], [{ value: -1, unit: 'kg' }, null], [{ value: '640', unit: 'kg' }, null], [null, 0.8]].map(([f, d]) => n(A.onboardKg(f, d))),
+        adds: [add({ row: row('LFXC', kg), dep: 'LFXC', carriedKg: 2686 }), add({ row: row('LFXC', kg), dep: 'lfxc ', carriedKg: 2686 }), add({ row: row('LFXC', kg), dep: 'LFXC', carriedKg: 500 }),
+               add({ row: row('LFXD', kg), dep: 'LFXC', carriedKg: 2686 }), add({ row: row('LFXC', null), dep: 'LFXC', carriedKg: 2686 }), add({ row: row('LFXC', kg), dep: 'LFXC', carriedKg: null }),
+               add({ row: row('LFXC', { value: 800, unit: 'L' }), dep: 'LFXC', carriedKg: 2686 }), add({ row: row('LFXC', { value: 800, unit: 'L' }), dep: 'LFXC', carriedKg: 2686, density: 0.8 }),
+               add({ row: row(null, kg), dep: 'LFXC', carriedKg: 2686 }), add({ row: row('LFXC', kg), dep: '', carriedKg: 2686 }), add({ row: null, dep: 'LFXC', carriedKg: 2686 })],
+        away: [A.awayOf(row('LFXD', kg), 'LFXC'), A.awayOf(row('LFXC', kg), 'lfxc'), A.awayOf(row(null, kg), 'LFXC'), A.awayOf(row('LFXD', kg), ''), A.awayOf(null, 'LFXC')],
+        said: [0, 1, 2, 3].map(li => [A.addSaid(H(li), A.addOf({ row: row('LFXC', kg), dep: 'LFXC', carriedKg: 2686 }), '06-10'), A.addSaid(H(li), A.addOf({ row: row('LFXC', kg), dep: 'LFXC', carriedKg: 500 }), '06-10'),
+                                        A.awaySaid(H(li), A.awayOf(row('LFXD', kg), 'LFXC'))]),
+        empty: [A.addSaid(H(0), null, '06-10'), A.awaySaid(H(0), null)],
+        litres: A.addSaid(H(0), A.addOf({ row: row('LFXC', { value: 800, unit: 'L' }), dep: 'LFXC', carriedKg: 2686, density: 0.8 }), '06-10') } }""")
+    # by hand: 1000 lb × 0.45359237 = 453.6 kg; 800 L × 0.8 = 640 kg; 100 USG × 3.785411784 × 0.8 = 302.8 kg
+    c.eq(got['kgs'], [640, 453.6, 640, 302.8, None, None, None, None, 640, None],
+         'on board in kg, by the frame\'s `toKg`: kg and lb convert; litres and US gallons need the density of the sheet; no density, an unknown unit or a negative: nothing; '
+         'a number written as a text is read', what='on board, kg')
+    # by hand: 2686 − 640 = 2046; 500 − 640 < 0 → 0; 800 L at 0.8 = 640 kg → 2046
+    c.eq(got['adds'], [2046, 2046, 0, None, None, None, None, 2046, None, None, None],
+         'to add: the carried fuel minus on board, 0 when more is on board; silent when the aircraft is not at the departure, the fuel on board unknown, the carried fuel unknown, '
+         'litres without a density, no position, no departure, no row', what='to add')
+    c.eq(got['away'], [{'reg': 'F-XQ34', 'ad': 'LFXD', 'dep': 'LFXC'}, None, None, None, None], 'elsewhere: only when a position AND a departure are known and differ', what='away')
+    c.eq([[norm(x) for x in r] for r in got['said']], [[norm(x) for x in r] for r in (
+        ('à ajouter : 2 046 kg (640 kg à bord au 06-10)', 'rien à ajouter (640 kg à bord au 06-10)', 'F-XQ34 est à LFXD, pas à LFXC, le départ du vol.'),
+        ('to add: 2 046 kg (640 kg on board on 06-10)', 'nothing to add (640 kg on board on 06-10)', 'F-XQ34 is at LFXD, not at LFXC, the departure of the flight.'),
+        ('nachzutanken: 2 046 kg (640 kg an Bord am 06-10)', 'nichts nachzutanken (640 kg an Bord am 06-10)', 'F-XQ34 steht in LFXD, nicht in LFXC, dem Abflugort des Fluges.'),
+        ('a añadir: 2 046 kg (640 kg a bordo el 06-10)', 'nada que añadir (640 kg a bordo el 06-10)', 'F-XQ34 está en LFXD, no en LFXC, la salida del vuelo.'))],
+         'the three sentences in the four languages; the quantity on board and its day are always in the sentence', what='sentences')
+    c.eq(got['empty'], ['', ''], 'nothing to say: no sentence', what='empty')
+    c.eq(norm(got['litres']), norm('à ajouter : 2 046 kg (800 L à bord au 06-10)'), 'the quantity on board stays in the unit of the report', what='unit of the report')
