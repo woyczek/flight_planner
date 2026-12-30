@@ -420,17 +420,25 @@ is 46 MB, and dnf counts it 80 MiB once installed).
 | Bare system | Packages | To download | Once installed |
 |---|---|---|---|
 | Ubuntu 24.04 (90 packages before), with the recommended packages | 277 | 214 MB | 901 MB |
+| the same, `python3-pip` refused (as if the package did not recommend it) | 186 | 127 MB | 610 MB |
 | Ubuntu 24.04, `--no-install-recommends` | 38 | 24.9 MB | 194 MB |
+| the same, `python3-pip` asked alone | 44 | 29.9 MB | 207 MB |
 | Fedora 44, with the weak dependencies | 97 | 45 MiB | 249 MiB |
 | Fedora 44, without them | 80 | 32 MiB | 211 MiB |
 
 On Ubuntu the first line is not the weight of `python3-pip` alone: with the recommended packages apt takes
-what EVERY new package recommends in turn (those of `git` and of Python too). The names of compilers that run
-printed were read in the whole answer of apt, the lists of what it only suggests included: not a fact. Two more
-questions now separate the part of `python3-pip` (the same installation with `python3-pip` refused; and
-`python3-pip` asked alone without recommended packages), the compilers are read in apt's list of new packages
-only, and the same two questions are asked to the image of GitHub as it is, which is nearer to a computer with
-a desktop but already carries pip and compilers: **written, not played yet**. On Fedora no compiler is among
+what EVERY new package recommends in turn (those of `git` and of Python too). The second and fourth lines
+(run 52745496467) separate its part. **With the settings of a new Ubuntu, recommending `python3-pip` weighs,
+on a bare system, 91 packages, 87 MB to download and 291 MB once installed**, the compilers among them
+(`build-essential`, `gcc`, `g++`, `make`, `dpkg-dev`, `python3-dev`, read in apt's list of new packages; with
+`python3-pip` refused only `cpp` is left of them). pip alone, without what it recommends, is 6 packages, 5 MB
+and 13 MB. The image of GitHub as it is (1213 packages, pip and `gcc` already there) says nothing of that
+weight: apt would install one package, the suite, 83.9 MB once installed, with or without the recommended
+packages; with `python3-pip` taken away first (the trial of the `.deb`, same run, `python3-wheel` gone too by
+the fault told below) apt adds three small packages, 1.4 MB to download and 7 MB, the compilers being there.
+A pilot's Ubuntu with a desktop is between that image and the bare system: not measured. The names of
+compilers printed by run 52744116466 were read in the whole answer of apt, the lists of what it only suggests
+included: not a fact, corrected since. On Fedora no compiler is among
 the 97 packages (read in dnf's table of run 52741490530, where ten are « weak dependencies », `python3-pip`,
 `git-lfs` and `xdg-utils` among them); 17 packages and 38 MiB separate the two lines. `debootstrap` runs with
 `--force-check-gpg` (Sécurisation): the archive is read over http, an unchecked start must stop. Every question
@@ -491,11 +499,22 @@ the account stays, as on a pilot's computer).
 **The removal is the one of a pilot: `apt remove`** (ergonomist, 30 Dec 2026; `dpkg -r` until run 52744116466).
 The job reads in apt's own list what it takes away, and fails unless it is the package and nothing else; it
 prints the state of `python3`, `git`, `git-lfs`, `xdg-utils`, `python3-pip` and `build-essential` after it;
-then it asks `apt autoremove`, answered no, and tells which packages apt would take that it would not have
-taken before the suite (the same question is asked before the installation, and the two lists compared).
-Nothing is downloaded for it. The limit: on the image of GitHub `python3` and `git` are there before the
-suite, so the run reads the fate of what the installation brought there (`python3-pip` and what it recommends),
-not the fate of a Python the suite would have brought. **Written, not played yet.** On Fedora it is read:
+then it SIMULATES `apt autoremove` (`apt-get -s`, by the ordinary account of the job, never by root), and tells
+which packages apt would take that it would not have taken before the suite (the same simulation is run
+before the installation, and the two lists compared). Nothing is downloaded for it. The limit: on the image
+of GitHub `python3` and `git` are there before the suite, so the run reads the fate of what the installation
+brought there (`python3-pip` and what it recommends), not the fate of a Python the suite would have brought.
+
+Run 52745496467, **red on this job, by a fault of the trial**. Read before the fault: `apt remove sog-suite`
+took away the package and nothing else (83.9 MB freed); `python3`, `git`, `git-lfs`, `xdg-utils`,
+`python3-pip` and `build-essential` were still installed after it. The fault: `apt autoremove` was « asked and
+answered no » with `--assume-no`, and on the image of GitHub apt asked nothing and REMOVED: three packages
+before the suite (`python3-wheel` among them, which the installation then brought back), two after it (7 MB;
+their names were not printed). The guard that counts the installed packages stopped the job. Why apt asks
+nothing there is not read in a run (the image is said to set apt to answer yes by itself: from memory); the
+job now prints that setting, and the simulation does not depend on it: **written, not played yet**. Nothing of
+the kind happened in the job `weight` (`--download-only`, guard read) nor in the bare system, which is not set
+that way. On Fedora the removal is read:
 `dnf remove` of the suite takes away, as « unused dependencies », everything the installation had brought to
 the bare container, `python3` and `git` included (97 packages, run 52741490530).
 
