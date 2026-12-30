@@ -1274,6 +1274,97 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
         .stringify(paths) === JSON.stringify([kept, queued]) && !(await d.heldPaths('')).includes(unseen), paths);
       check('none of this reads the repository', (await stats()).calls.length === calls, (await stats()).calls.slice(calls));
     },
+    async 'holdsAll(prefix): does this device hold EVERY document of a folder, at the revision of the repository tree — a yes or a no, no text read, no download'
+      () {
+        const a = 'disponibilites/ABC/w1.json',
+          b = 'disponibilites/ABC/w2.json',
+          ref = 'sia/base/fr/2026-10-01.json',
+          d = await fresh({
+            [a]: JSON.stringify(rec('ABC', '2026-10-01T00:00:00Z')),
+            [b]: JSON.stringify(rec('ABC', '2026-10-01T00:00:01Z')),
+            [ref]: JSON.stringify({
+              zone: 'fr'
+            })
+          }),
+          yes = async p => typeof d.holdsAll === 'function' ? await d.holdsAll(p) : undefined,
+            // un AUTRE onglet qui écrit un chemin le dit sur ce canal (le même que le cadre) : la révision tenue en mémoire est alors oubliée
+            other = new BroadcastChannel(`sog-frame-docmem:${FD.database}`),
+            tell = path => {
+              other.postMessage({
+                k: path,
+                s: 'docs'
+              });
+              return new Promise(r => setTimeout(r, 60));
+            },
+            // la copie gardée d'un document, sa révision changée directement dans le magasin (une copie plus ancienne que l'arbre, sans passage)
+            setRev = (path, rev) => new Promise((res, rej) => {
+              const r = indexedDB.open(FD.database);
+              r.onsuccess = () => {
+                const tx = r.result.transaction('docs', 'readwrite'),
+                  st = tx.objectStore('docs'),
+                  g = st.get(path);
+                g.onsuccess = () => {
+                  const old = g.result.rev;
+                  st.put({
+                    ...g.result,
+                    rev
+                  });
+                  tx.oncomplete = () => (r.result.close(), res(old));
+                };
+                tx.onerror = () => rej(tx.error);
+              };
+              r.onerror = () => rej(r.error);
+            });
+        check('before any pass no tree is known: not every document is held (no)', await yes('disponibilites/') === false, await yes(
+          'disponibilites/'));
+        await d.sync();
+        const calls = (await stats()).calls.length;
+        check('after the pass: every document of the folder is held at the tree revision (yes)', await yes('disponibilites/') === true,
+          await yes(
+            'disponibilites/'));
+        check(
+          'a reference of the tree that the device has not read is not held (no) — and a folder with nothing in the tree is held (yes)',
+          await yes(
+            'sia/base/') === false && await yes('nothing/here/') === true, [await yes('sia/base/'), await yes('nothing/here/')]);
+        const old = await setRev(a, 'older-revision');
+        check('the revision held is remembered for the page: a write the page did not see changes nothing yet', await yes(
+            'disponibilites/') ===
+          true);
+        await tell(a);
+        check('a copy older than the tree is not held at its revision (no) — the other folder is unaffected', await yes(
+            'disponibilites/') ===
+          false && await yes('sia/base/') === false, await yes('disponibilites/'));
+        await setRev(a, old);
+        await tell(a);
+        check('the revision back: yes again', await yes('disponibilites/') === true);
+        await d.read(ref, {
+          policy: 'reference',
+          wait: true
+        });
+        const calls2 = (await stats()).calls.length;
+        check('the reference read once: held (yes)', await yes('sia/base/') === true);
+        await d.put(b, rec('ABC', '2026-10-05T00:00:00Z'));
+        await d.remove(a);
+        check('a queued write counts as held, a queued deletion is no longer asked for', await yes('disponibilites/') === true, await yes(
+          'disponibilites/'));
+        check('holdsAll reads nothing of the repository', (await stats()).calls.length === calls2 && calls2 > calls, [(await stats())
+          .calls.slice(
+            calls2)
+        ]);
+        other.close();
+        const sch = await new Promise((res, rej) => {
+          const r = indexedDB.open(FD.database);
+          r.onsuccess = () => {
+            const out = [r.result.version, [...r.result.transaction('docs').objectStore('docs').indexNames]];
+            r.result.close();
+            res(out);
+          };
+          r.onerror = () => rej(r.error);
+        });
+        check('no schema change: the local database stays at version 2, with no index of the revisions (an older page can still open it)',
+          sch[0] ===
+          2 && !sch[1].includes('rev'), sch);
+      },
     async 'cached and evict: cache state without network, references dropped without sending'() {
       const ref = 'sia/base/fr/2026-10-01.json',
         doc = 'disponibilites/ABC/2026-W43.json',
