@@ -9,6 +9,8 @@
 //     · withdrawn : la dernière ligne RETIRÉE de la mission (une entrée de journal.js journalOf), null si elle n'a jamais été affectée.
 //     · l'ordre : les retirées d'abord — à venir, la plus proche en tête ; passées, la plus récente ; sans heure —, puis les autres par
 //       identifiant.
+//   assignFormHref(m, now) → l'adresse du formulaire de Missions pour une ligne de cette liste, sans pilote : « #missions?open=<id>&assign= »
+//     (ses champs habituels), et « &at=<AAAA-MM-JJTHH:MM:SSZ> », le décollage d'alors, pour une mission retirée qui devait encore décoller.
 //
 // Les deux documents sont écrits par n'importe quel pilote : des entrées NON FIABLES. Le registre passe par week.js registerRows (le
 // lecteur de Missions), chaque ligne de l'index par journalOf (lineOf de Missions, ses bornes).
@@ -65,4 +67,11 @@ export function unassignedOf(register, index, now = Date.now()) {
       y = rankOf(b, now);
     return x[0] - y[0] || x[1] - y[1] || a.id.localeCompare(b.id);
   });
+}
+
+/** L'adresse du formulaire pour une mission de la liste (voir l'en-tête) : le contrat de Missions (assign.js askedOf). */
+export function assignFormHref(m, now = Date.now()) {
+  const at = m.withdrawn?.takeoff ?? null,
+    base = `#missions?open=${encodeURIComponent(m.id)}&assign=`;
+  return at !== null && at >= now ? `${base}&at=${encodeURIComponent(`${new Date(at).toISOString().slice(0, 19)}Z`)}` : base;
 }

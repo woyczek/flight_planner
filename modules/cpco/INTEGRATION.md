@@ -16,7 +16,7 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `week.js` | the pure part of the « Semaine »: files of a week, assignments of the week, day, rank, free, pieces of a day, hours, chips; L4b: `missionChoices`, `assignHref` |
 | `week_view.js` | the view « Semaine » (read only) |
 | `register.js` | the register of the missions read once for the « Semaine » and « À affecter »: `REGISTRY`, `loadRegister(data)` |
-| `todo.js` | the pure part of « À affecter »: `unassignedOf(register, index, now)`, null when the index cannot be read |
+| `todo.js` | the pure part of « À affecter »: `unassignedOf(register, index, now)`, null when the index cannot be read; `assignFormHref(m, now)` |
 | `todo_view.js` | the view « À affecter » (read only) |
 | `journal.js` | the pure part of the « Journal »: `journalOf(doc)`, the last action of each line of `missions/affectations.json`, the most recent first; `PAGE` |
 | `journal_view.js` | the view « Journal » (read only); its list (`STYLE`) and the words of a date (`dateWords`) serve « À affecter » too |
@@ -138,7 +138,8 @@ list of the missions of the register (eight at most, a search field, the others 
   18–22Z » → `at=2026-12-21T18%3A00%3A00Z`; STU « Vol exercice 20–23:30Z » occupied by X-905A until 21:00Z →
   `at=2026-12-21T21%3A00%3A00Z`; PQR 8–12Z and 18–22Z → 08:00Z, or 18:00Z when « 18–22Z » is touched.
 
-« Affecter… » of « À affecter » (30 Dec 2026) asks no pilot and no hour: `#missions?open=<id>&assign=`. `assign` present and empty, without
+« Affecter… » of « À affecter » (30 Dec 2026) asks no pilot: `#missions?open=<id>&assign=`, and `&at=<the take-off of then>` for a withdrawn mission still to fly (`todo.js`
+assignFormHref). `assign` present and empty, without
 `at`: Missions opens the form with its usual fields (`assign.js` askedOf, N356; the whole path is N376).
 
 ## 7. The « Journal » (lot L5)

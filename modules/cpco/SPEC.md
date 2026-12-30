@@ -72,11 +72,12 @@ The mock-up E4 validated by the ergonomist on 23 Dec 2026, with its eight answer
   a flight is another need); a ferry alone does not. The organisation's missions are not there.
 - The withdrawn ones first, with the sentence of the Journal and the take-off of then, in ordinary ink: to come, the nearest first; past, the
   latest first; without an hour. Then the others by identifier. Fifty at a time, « Voir les {n} suivantes ».
-- « Affecter… » opens THE form of Missions on that mission: `#missions?open=<id>&assign=`, an empty pilot, its usual fields.
+- « Affecter… » opens THE form of Missions on that mission: `#missions?open=<id>&assign=`, an empty pilot, its usual fields; a withdrawn
+  mission whose take-off is still to come keeps it (`&at=`): tonight's flight is assigned again without typing its hour.
 - An assignment made here or on another device changes the list at once.
 - Nothing left: « Aucune mission à affecter. »; no register: « Aucune mission dans le registre. »; both with « Registre des missions ».
-- An index or a register that cannot be read (or an index longer than the lines read): a floating notification and no list, never « nobody is
-  assigned ».
+- An index or a register that cannot be read (or an index longer than the lines read): a floating notification, a neutral line that stays
+  (« Affectations illisibles : la liste ne peut pas être établie. ») and no list, never « nobody is assigned ».
 
 ## 3. The file
 

@@ -3,12 +3,13 @@
 //
 // L'écran, le même au téléphone et en large (760 px au plus, la liste du Journal) : une ligne qui dit ce qui paraît, puis une ligne par
 // mission — sa pastille (celle de la Semaine, qui mène à sa fiche), son titre, son type et sa route au registre, et « Affecter… », qui
-// ouvre LE formulaire de Missions sur cette mission (#missions?open=<id>&assign=, un pilote vide : ses champs habituels). Une mission
-// dont on a retiré le pilote vient d'abord, avec la phrase du Journal et son décollage d'alors, en encre ordinaire. PAGE lignes d'un
+// ouvre LE formulaire de Missions sur cette mission, sans pilote (todo.js assignFormHref). Une mission dont on a retiré le pilote vient
+// d'abord, avec la phrase du Journal et son décollage d'alors, en encre ordinaire ; s'il est encore à venir, le formulaire le garde. PAGE lignes d'un
 // coup, puis « Voir les {n} suivantes ». Rien à affecter, ou pas de registre : une phrase et « Registre des missions ».
 //
 // Lit : missions/mission_registry.yaml (register.js) et missions/affectations.json (journal.js). N'écrit rien : l'affectation s'écrit
-// dans Missions. Un fichier illisible : une notification, et rien n'est listé (on ne sait pas qui est affecté). Tout texte passe par esc.
+// dans Missions. Un fichier illisible : une notification, une ligne discrète qui reste, et rien n'est listé (on ne sait pas qui est
+// affecté). Tout texte passe par esc.
 import * as O from './todo.js'; // les missions à affecter et leur ordre
 import {
   REGISTRY,
@@ -51,6 +52,10 @@ export const TX = {
   empty: ['Aucune mission à affecter.', 'No mission to assign.', 'Keine Mission zuzuweisen.', 'Ninguna misión por asignar.'],
   assign: ['Affecter…', 'Assign…', 'Zuweisen…', 'Asignar…'], // le bouton de la fiche (modules/missions/assign_view.js)
   register: ['Registre des missions', 'Mission registry', 'Missionsregister', 'Registro de misiones'], // l'écran de Missions
+  // la même chose, qui reste à l'écran la notification fermée (l'ergonome, 30/12)
+  noList: ['Affectations illisibles : la liste ne peut pas être établie.', 'Assignments unreadable: the list cannot be built.',
+    'Zuweisungen unlesbar: Die Liste kann nicht erstellt werden.', 'Asignaciones ilegibles: no se puede establecer la lista.'
+  ],
   badIndex: ['Le fichier des affectations est illisible.', 'The assignments file is unreadable.', 'Die Zuweisungsdatei ist unlesbar.',
     'El archivo de asignaciones es ilegible.'
   ]
@@ -77,7 +82,7 @@ export function createTodoView(el, ctx, {
     reg: null, // le registre lu (register.js), null tant qu'il ne l'est pas ; gardé tant qu'il n'est pas réécrit
     list: [], // les missions à affecter (todo.js)
     shown: PAGE, // les lignes montrées
-    known: false, // les deux fichiers se lisent : la liste, même vide, dit vrai
+    why: null, // pourquoi il n'y a pas de liste (un des deux fichiers ne se lit pas) ; null : la liste, même vide, dit vrai
     loaded: false,
     seq: 0, // la lecture en cours : une lecture plus ancienne qui finit après ne dessine rien
     stops: []
@@ -94,8 +99,8 @@ export function createTodoView(el, ctx, {
   /** Lit le registre (une fois ; de nouveau après une écriture) et l'index des affectations ; un fichier illisible se dit. */
   async function load() {
     const seq = ++s.seq,
-      bad = tx => {
-        s.known = false;
+      bad = (tx, why = tx) => {
+        s.why = why;
         s.list = [];
         ctx.notify(t(tx), 'err');
       },
@@ -115,9 +120,9 @@ export function createTodoView(el, ctx, {
     } catch {
       return bad(WTX.regUnreadable), true; // un registre dont une ligne casse le lecteur
     }
-    if (!list) return bad(TX.badIndex), true;
+    if (!list) return bad(TX.badIndex, TX.noList), true;
     s.list = list;
-    s.known = true;
+    s.why = null;
     return true;
   }
 
@@ -150,7 +155,7 @@ export function createTodoView(el, ctx, {
       }),
       d = [m.types.join(', '), m.to ? `${m.from}\u00a0→\u00a0${m.to}` : m.from].filter(Boolean).join(' · '),
       go = t(TX.assign);
-    return `<li class="ct-row" data-mission="${esc(m.id)}" data-act="${m.withdrawn ? 'withdrawn' : 'todo'}"><a class="cw-m" href="${esc(c.href)}" title="${esc(t(WTX.openMission, { m: m.id }))}">${esc(m.id)}</a><div class="cj-b"><p class="cj-s">${esc(m.title)}</p>${d ? `<p class="cj-d">${esc(d)}</p>` : ''}${m.withdrawn ? `<p class="cj-d" data-gone>${esc(goneText(m.withdrawn)).replace(m.id, `<span class="ct-id">${m.id}</span>`)}</p>` : ''}</div><a class="f-btn" data-assign href="${esc(`${c.href}&assign=`)}" aria-label="${esc(`${go} ${m.id}`)}">${esc(go)}</a></li>`;
+    return `<li class="ct-row" data-mission="${esc(m.id)}" data-act="${m.withdrawn ? 'withdrawn' : 'todo'}"><a class="cw-m" href="${esc(c.href)}" title="${esc(t(WTX.openMission, { m: m.id }))}">${esc(m.id)}</a><div class="cj-b"><p class="cj-s">${esc(m.title)}</p>${d ? `<p class="cj-d">${esc(d)}</p>` : ''}${m.withdrawn ? `<p class="cj-d" data-gone>${esc(goneText(m.withdrawn)).replace(m.id, `<span class="ct-id">${m.id}</span>`)}</p>` : ''}</div><a class="f-btn" data-assign href="${esc(O.assignFormHref(m))}" aria-label="${esc(`${go} ${m.id}`)}">${esc(go)}</a></li>`;
   }
 
   /** Ce que la vue dit sous ses onglets : la liste, ou une phrase et la sortie vers le registre ; rien d'affirmé sans les deux fichiers. */
@@ -159,7 +164,7 @@ export function createTodoView(el, ctx, {
     const rest = s.list.length - s.shown,
       none = s.reg?.state === 'missing' ? WTX.regNone : TX.empty;
     if (s.list.length) return `<p class="cj-msg cj-cut" data-cut>${esc(t(TX.cut))}</p><ul class="cw-list">${s.list.slice(0, s.shown).map(rowHtml).join('')}</ul>${rest > 0 ? `<button type="button" class="cj-more" data-do="more">${esc(t(JTX.more, { n: Math.min(rest, PAGE) }))}</button>` : ''}`;
-    return `${s.known ? `<p class="cj-msg" data-empty-msg>${esc(t(none))}</p>` : ''}<a class="f-btn ct-exit" data-register href="#missions?view=registry">${esc(t(TX.register))}</a>`;
+    return `${s.why ? `<p class="cj-msg cj-cut" data-unread>${esc(t(s.why))}</p>` : `<p class="cj-msg" data-empty-msg>${esc(t(none))}</p>`}<a class="f-btn ct-exit" data-register href="#missions?view=registry">${esc(t(TX.register))}</a>`;
   }
 
   /** Dessine l'écran (défilement et champ en cours gardés). */
