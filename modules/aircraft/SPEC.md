@@ -171,6 +171,14 @@ both widths — on a phone about a third of the screen high, foldable under « C
 (`cache/aircraft/ui.json` `mapFolded`) —; in Mes vols the block stays folded under « Activité », and once opened its map is open too (beside the
 lines on a wide screen). No aerodrome placed: no map. Cases K3470–K3477. **A drawing of the host** (SOG-0993, `overlay` of `mountMap`/`syncMap`): `bounds()` joined to the aerodromes frames the map, `plain(g, toC, size)` draws on the plain background under the marks (called again at every plain redraw: no state), `tiles(map)` once per mount, `stop()` with the map; `redraw()` on the handle frames again; a host that throws never breaks the map (K3478).
 
+**The tracks kept with the reports** (SOG-0993, `fleet_tracks.js`; Flotte only). The block of My flights (`flightlog/tracks_view.js`, `kept` mode:
+selector aircraft and period, altitude legend only when a track is drawn, plan and tilted view, list, profile; no folder, no file) on the map of
+the card, fed by `st.reports` (the reports the state was computed from, and who they count for). Shown: the reports on an aircraft of the fleet of
+the OPEN airline, counted as the state counts them (never another airline's; in « Personnel » only mine), never a personal report in an airline;
+the track is the one of the closed reader (`fromReport`), and of two reports of one flight the one that holds a track. A report that cannot be
+read (of an aircraft of the fleet, or of one that cannot be told) is said with the sentence of the costs. Nothing kept in the period: « Aucun
+trajet gardé sur la période choisie. »; nothing kept at all: nothing is added to the map. Cases K3526–K3528.
+
 **For another screen (SOG-0992, Fuel).** `fleet_state_read.js` `stateOf(ctx, reg)` gives `{ row, settings }` for ONE aircraft: the fleet is read first, and the reports (`cr/`) only when the registration is in the current fleet (an aircraft out of it or retired: `null`, nothing read in `cr/`); `inFleet(ctx, reg)` answers from the fleet alone. `sayHtml(ctx, r, { parts })` says only the pieces asked (`at`, `fuel`, `flown`, `due`); `dayOf(date, wide)` writes the day as the line does. No cache: one reading per opening (K3477).
 
 ## 4. Adding an aircraft: choose, then fill
