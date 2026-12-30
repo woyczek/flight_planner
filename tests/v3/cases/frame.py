@@ -2526,7 +2526,25 @@ def a60(c):
 def a61(c):
     access_file = 'frame/settings/access.js'
     c.context.route(re.compile(r'/__setup/'), lambda r: r.abort())  # a phone: no launcher
-    c.context.route(re.compile(r'https://(framagit\.org|api\.github\.com)/'), lambda r: r.abort())  # nothing leaves in the case
+    c.context.route(re.compile(r'https://api\.github\.com/'), lambda r: r.abort())  # nothing leaves in the case
+
+    def gitlab(route):
+        # the repository ANSWERS (invented answers, nothing leaves): « Synchronise now » stays proven — since 29 Dec 2026 a repository that does not answer, or a token that only reads, withdraws the note « Saved » (A479 holds that path)
+        req = route.request
+        hdr = {'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Link, Retry-After', 'Content-Type': 'application/json'}
+        if req.method == 'OPTIONS':
+            return route.fulfill(status=204, headers={**hdr, 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*'})
+        path = req.url.split('?')[0].replace('https://framagit.org', '')
+        if path.endswith('/repository/branches/main'):
+            return route.fulfill(status=200, headers=hdr, body=json.dumps({'name': 'main', 'commit': {'id': 'c1'}}))
+        if re.fullmatch(r'/api/v4/projects/[^/]+', path):
+            return route.fulfill(status=200, headers=hdr, body=json.dumps({'permissions': {'project_access': {'access_level': 40}, 'group_access': None}}))
+        if path.endswith('/api/v4/user'):
+            return route.fulfill(status=200, headers=hdr, body=json.dumps({'bot': True, 'username': 'project_bot'}))
+        if path.endswith('/personal_access_tokens/self'):
+            return route.fulfill(status=200, headers=hdr, body=json.dumps({'scopes': ['api'], 'expires_at': '2027-01-01'}))
+        return route.fulfill(status=404, headers=hdr, body='{}')
+    c.context.route(re.compile(r'https://framagit\.org/'), gitlab)
     c.open('settings', docs=LEVEL3)
     c.until("!!window.SogConfig && !!document.querySelector('[data-card=access] [data-f=repo]')", timeout=15000, what='the Access card')
     c.js("document.querySelector('[data-card=access]').closest('details')?.setAttribute('open', '')")
