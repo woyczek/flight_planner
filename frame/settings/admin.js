@@ -415,7 +415,7 @@
         const f = COSTS_FIELDS[key],
           v = f.kind ? (FU && densityOk(FU, f.kind, costsGet(doc, f.path)) ? costsGet(doc, f.path) : null) : num(key),
           ph = f.kind && FU ? costsShow(FU.density(f.kind), lang, 2) : '';
-        return `<label class="f-field">${esc(t(label))}<input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-cost="${key}" value="${v === null ? '' : esc(costsShow(v, lang))}"${ph ? ` placeholder="${esc(ph)}"` : ''}><span class="f-field-say" data-cost-say hidden></span></label>`;
+        return `<label class="f-field" style="align-content:end">${esc(t(label))}<input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-cost="${key}" value="${v === null ? '' : esc(costsShow(v, lang))}"${ph ? ` placeholder="${esc(ph)}"` : ''}><span class="f-field-say" data-cost-say hidden></span></label>`;
       };
     const cur = typeof doc.currency === 'string' && /^[A-Z]{3}$/.test(doc.currency) ? doc.currency : '',
       per = doc.fuel?.price?.per === 'kg' ? 'kg' : 'L',
