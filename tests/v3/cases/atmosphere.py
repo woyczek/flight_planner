@@ -961,6 +961,28 @@ def e104(c):
     c.check_errors()
 
 
+
+@case('K3415', 'Details of the Météo, the climb row: with the REDUCED profile Fuel writes above the declared ceiling (profile.overCeil, no rate), the source '
+      'said is « taux par défaut », never « profil de Carburant » — the trajectory is the one of the default rates', 'E', tags=('atmosphere', 'fuel'),
+      screens=False, night=False, designs=('standard',),
+      rule='The relay, 30 Dec 2026, after 1c3505411a (the reduced profile): screen_details.js said « profil de Carburant » as soon as a profile existed; '
+           'the reduced one has no rate, the weather takes its defaults (K3391). Invented LFXC → LFXD')
+def k3415(c):
+    f = {'schema': 1, 'by': 'fuel', 'updated_at': '2026-10-24T10:00:00Z', 'aircraft': {'type': 'C172', 'registration': 'F-GXXX'},
+         'route': {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.40}],
+                   'distanceNm': 62, 'trackDeg': 136},
+         'level': {'ft': 16000},
+         'profile': {'overCeil': {'levelFt': 16000, 'type': 'C172'}, 'declaredCeilingFt': 14000, 'climbLimitFt': 12100}}
+    c.open('atmosphere?donnees=demo', docs=[['pilot/ABC/current_flight.json', f, 'document']])
+    c.wait(1500)
+    open_view(c, 'infoTitle')
+    c.until("!!document.querySelector('[data-at=dbody] dl')", what='the Details summary list is drawn', timeout=8000)
+    t = c.js("() => (document.querySelector('[data-at=dbody] dl')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ')")
+    c.ok('taux par défaut' in t, t, 'the climb row says « taux par défaut » (red before: « profil de Carburant »)', what='source of the climb')
+    c.ok('profil de Carburant' not in t, t, 'never « profil de Carburant » for a reduced profile', what='no Fuel profile')
+    c.check_errors()
+
+
 _E105_JS = """async () => { const [WD, A] = await Promise.all([import('/modules/fuel/winds.js'), import('/modules/atmosphere/atmo.js')]);
   const one = (ft, hPa, tC) => ({ levels: [{ hPa, ft, zFt: ft, tC, tdC: null, dir: 270, kt: 50 }] });
   const hi = one(40000, 187.5, -56.5), lo = one(30000, 300.9, -44.4);

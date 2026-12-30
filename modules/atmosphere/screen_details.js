@@ -78,7 +78,8 @@ function kpis(S, F) {
       l: fmtLvl(s.ft),
       id: s.id
     })).join(' · ') : T('noStep')],
-    [T('kClimb'), `${t.toc == null ? '—' : fmtNum(t.toc)} / ${t.tod == null ? '—' : fmtNum(t.total - t.tod)} NM`, S.flight.profile ? T('kProfile') : T('kDefRates')],
+    [T('kClimb'), `${t.toc == null ? '—' : fmtNum(t.toc)} / ${t.tod == null ? '—' : fmtNum(t.total - t.tod)} NM`, S.flight.profile && !S.flight.profile.overCeil ? T('kProfile') : T(
+      'kDefRates')] /* le profil réduit au-dessus du plafond (overCeil) n'a aucun taux : ceux par défaut, K3415 */ ,
     [T('kWind'), vx == null ? '—' : fmtWind((Math.atan2(vx, vy) / R + 360) % 360, Math.hypot(vx, vy)), head == null ? '' : T(head >=
       0 ? 'kHeadMean' : 'kTailMean', {
         kt: Math.abs(Math.round(head))
