@@ -6,7 +6,7 @@ et les sources déclarées, et lui donne des FAITS (les formes sont dites à `zo
 Quatre états d'une sorte : `read` (lue sur ce poste), `partial` (lue en partie), `reader-idle` (un lecteur existe, rien n'est lu sur ce poste), `none` (aucun lecteur). Le geste attendu de l'utilisateur est pris dans une liste close : `none`, `read-procedures`, `deposit-file`, `rebuild`, `tick-personal` — et seulement quand le LANCEUR sait le faire : une entrée du registre qui ne nomme AUCUNE zone est un outil du poste (« lu sur le poste, non câblé au lanceur ») : pour le pilote, c'est « aucun lecteur », sans geste.
 """
 
-MIN_OFFICIAL = 20       # le seuil du moteur (engine.XPLANE_MIN_OFFICIAL, regen/xplane.MIN_OFFICIAL) : un État dont la base a moins de tronçons de voie n'a pas de réseau officiel
+MIN_OFFICIAL = 20       # la DESCRIPTION de la couverture à l'écran (`read` dès 20 tronçons, `partial` en dessous) ; le moteur n'a plus de seuil de compte : un seul tronçon du dernier cycle fait un réseau officiel (route_engine/official.network_state)
 SORTS = ('airways', 'sid', 'star', 'approach', 'vfr', 'ground', 'airspace', 'prd')
 STATES = ('read', 'partial', 'reader-idle', 'none')
 GESTURES = ('none', 'read-procedures', 'deposit-file', 'rebuild', 'tick-personal', 'give-xplane-folder')      # SOG-0738 : `give-xplane-folder` : donner le dossier d'X-Plane (Données › X-Plane), seulement pour une zone de la RÉGION du repli dont les voies sont le jeu figé

@@ -3945,3 +3945,46 @@ def k3367(c):
         nodes = {'a': {'id': 'ZZAA'}, 'b': {'id': 'zzbb'}, 'c': {'id': 'ZZ'}, 'd': {'id': 'ABCDEFGHI'}, 'e': {'id': 7}, 'f': {'id': 'ZZ AA'}}
     c.eq([BA.ad_of(Nav, k) for k in 'abcdefg'], ['ZZAA', None, None, None, None, None, None], 'only 3 to 8 capitals and digits are said; anything else keeps the general sentence', what='code')
     c.eq(BA.NoRouteBelowAirways(30, 50, None).values, {'fl': 30, 'floor_fl': 50}, 'without a code, no `ad` key at all', what='no key')
+
+
+@case('K3266', 'X-Plane as a rescue only (30 Dec 2026): xplane/build takes the zones that the engine says have NO official network from the SAME fact (route_engine/official.network_state: a declared primary source with at least one leg by kinds at the last cycle, or a NIL proven), never from a count of legs: a State that publishes three airways has an official network of three (still listed for the SENSE, SOG-0748, until decision b); a zone read empty at the last cycle, a zone with no declared source, are listed; a NIL proven is not; the fact is asked once per zone with the count of its last cycle',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 30 Dec 2026: « X-Plane ne sert que là où l\'AIP n\'a pas pu être obtenu » (a fact of state, never a count of legs); one definition, the one of official.py, not a twin in xplane.py')
+def k3266(c):
+    import json
+    import tempfile
+    sys.path[:0] = [str(ROOT / 'tools')]
+    from regen import xplane as XB
+    from route_engine import official as O
+    box = {z: [[-5.0, 40.0, 5.0, 60.0]] for z in ('aa', 'bb', 'cc', 'dd', 'ee')}
+    way = lambda n, dir_='F': [{'route': f'A{i}', 'dir': dir_} for i in range(n)]
+    sizes = {'aa': 25, 'bb': 3, 'cc': 0, 'dd': 25, 'ee': 25}      # aa: official, sensed ; bb: three airways ; cc: nothing read ; dd: no declared source ; ee: NIL proven
+    got = {}
+    keep = O.FACTS, O.nil_zones, O.network_state
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        for z, n in sizes.items():
+            folder = os.path.join(data, 'sia', 'base', z, '2026-10-29')
+            os.makedirs(folder)
+            with open(os.path.join(folder, 'airways.json'), 'w', encoding='utf-8') as f:
+                json.dump({'schema': 2, 'zone': z, 'cycle': '2026-10-29', 'kind': 'airways', 'data': way(n)}, f)
+        O.FACTS = ({'ps': ('primary', 'airac', ('points', 'airways'))}, lambda z: () if z == 'dd' else ('ps',))
+        O.nil_zones = lambda d: {'ee'}
+        try:
+            got['real'] = XB.without_network(data, box)
+            seen = []
+            real = keep[2]
+
+            def spy(zone, fresh, data=None):
+                seen.append((zone, fresh))
+                return ('official', 'read') if zone == 'dd' else ('absent', 'x') if zone == 'aa' else real(zone, fresh, data)
+            O.network_state = spy
+            got['one definition'] = XB.without_network(data, box)
+            got['asked'] = sorted(seen)
+        finally:
+            O.FACTS, O.nil_zones, O.network_state = keep
+    c.eq(got, {
+        'real': ['bb', 'cc', 'dd'],
+        'one definition': ['aa', 'bb', 'cc'],
+        'asked': [('aa', 25), ('bb', 3), ('cc', 0), ('dd', 25)],
+    }, 'the zones to read come from official.network_state: aa (25 legs, sensed) and ee (NIL proven) are not read; bb (three airways: official, listed for the sense only), cc (read empty) and dd (no declared source) are; with the fact swapped the list follows it, and the count asked is the last cycle\'s', what='the zones of xplane/build')

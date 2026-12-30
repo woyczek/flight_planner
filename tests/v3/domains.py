@@ -744,7 +744,7 @@ RULES = [
     ('frame/aerodb/basulm.js', ['K3066', 'K1566', 'K3110'], 'the BASULM water areas: the answer carries no copyright nor url (the catalogue says them), the date of the export only'),
     ('frame/aerodb/scoop.js', ['K3067', 'K1601', 'K3110'], 'the scooping zones: published, then the workstation, then the list delivered next to aerodb.js, origin said'),
     ('frame/aerodb/base_absent.js', ['K3068', 'K2472'], 'the block of the base keeps the join line through its redraws'),
-    ('tools/regen/xplane.py', ['K3409', 'K3406', 'K356', 'K1611'], 'The X-Plane floor of a flight need: xplane/build { zones } and chain (29 Dec 2026)'),
+    ('tools/regen/xplane.py', ['K3409', 'K3406', 'K3266', 'K356', 'K1611'], 'The X-Plane floor of a flight need: xplane/build { zones } and chain (29 Dec 2026)'),
     ('tools/xplane_view.py', ['K3414'], 'GET /__setup/xplane/net?zone=aa: the X-Plane network of one zone for the Map of the workstation'),
     ('tools/xplane_net.py', ['K3410', 'K3406', 'K356', 'K1611'], 'save(merge), held_zones, build(partial): the file of the same cycle fused zone by zone'),
     ('tools/regen/base_state.py', ['K3409', 'K3406'], 'base/update chains the X-Plane floor for a job without gesture'),
