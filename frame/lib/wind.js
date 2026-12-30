@@ -93,7 +93,8 @@ export function crossOver(c, crossLimit, tr) {
   const n = num(crossLimit),
     lim = n !== null && n > 0 ? n : 0,
     max = lim || LIMITS.cross;
-  return c && c.cross > max ? String(tr(lim ? TX.limit : TX.over)).replace('{max}', String(max)) : '';
+  return c && c.cross > max && typeof tr === 'function' ? String(tr(lim ? TX.limit : TX.over)).replace('{max}', String(max)) :
+    ''; // sans `tr` : '' (createSheetLine)
 }
 
 /** Numéro de la piste opposée (« 24 » → « 06 », « 27L » → « 09R ») ; '' pour un identifiant qui n'est pas une piste. */
