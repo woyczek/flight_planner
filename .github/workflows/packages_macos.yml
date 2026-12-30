@@ -20,7 +20,7 @@
 #    GitHub. What the machine still sees of a network is READ in its tables before anything is started; if it sees
 #    anything, the step fails and nothing is started. The services are switched on again in every case. Then the
 #    folder is taken away, as the last page of the installer tells the pilot;
-#  - the Python that starts the suite in the trial is the one the image of the machine carries (Homebrew's): none is
+#  - the Python that starts the suite in the trial is the one the image of the machine carries: none is
 #    installed. If the image carries none from 3.11 to 3.14, the launcher says so and the step fails;
 #  - NO SITE is contacted by the jobs « pkg » and « trial » beyond what GitHub's own actions ask of GitHub: the
 #    repository and the artifacts of the run. The Python of their own scripts is the one the image of the machine

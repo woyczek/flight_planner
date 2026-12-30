@@ -769,6 +769,9 @@ never enters a link, where they used a recursive listing that follows a junction
   52503078324). No policy of a machine is ever changed to pass; a 1625 is said as it is and proves nothing. A
   Windows 11 on an Intel or AMD machine is not tried.
   The environment of the pilot's programs is built by the trial, not by a session opened at a screen.
+- No sentence of the installer names a menu of Windows that no run read: the last window said « Settings of
+  Windows, Apps »; it now says that Windows keeps the suite in its list of applications under its name, which is
+  what the trial reads (the line of the registry). Where a pilot finds that list on his screen is not written.
 - The windows of the installer are never clicked (the trial is silent), and the choice of the language by Windows
   is not proved (the job `upgrade` reads the sentence of a refusal in each language asked by its number: that
   proves the texts the package carries, not which one Windows picks for a pilot). The package is not signed: Windows says « unknown publisher » to a pilot who opens it.
@@ -806,8 +809,16 @@ postinstall, no script of its own pages.
   how to remove).
 - **What the suite keeps** is in the pilot's own account (`~/Library/Application Support/sog-suite`, its cache in
   `~/Library/Caches/sog-suite`), written by the launcher, never by the installer.
-- **Removing** is the pilot's gesture: the folder `SOG Suite` to the Trash. macOS has no removal for a package; the
-  line it keeps of the installation is harmless and stays.
+- **Removing** is the pilot's gesture, in two parts, and the last page tells both (the ergonomist's decision,
+  30 Dec 2026: the trial played the second one and the page did not say it): the folder `SOG Suite` to the Trash,
+  then, for the receipt macOS keeps of the package, `sudo pkgutil --forget org.sogvirtual.sog-suite` in Terminal.
+  macOS has no removal for a package, and a package without a script cannot offer a button: that line in a
+  Terminal is the one place where an installer of the suite asks a pilot for a console. A pilot who skips it keeps
+  the receipt; what a receipt left behind does to a later installation is **not tried**.
+- **No sentence of the installer names a menu of macOS.** The first page said that macOS « asks you to allow it
+  yourself in System Settings (Privacy & Security) »: written from memory, read on no screen, taken away. It now
+  says only that the installer is not signed. What macOS shows a pilot who opens the file is not written anywhere
+  in the package.
 
 **The check of the build** (`build_macos.py check`, job `pkg`): the built package is expanded with `pkgutil`; it
 must hold the description, the pages and one part, with no folder of scripts and no word of a script in either
@@ -836,6 +847,10 @@ folder is taken away and the state must stay.
   it, is **not proved by any job**; it needs a Mac and a hand.
 - The applications are never opened (no window of Terminal on a machine of the farm): the trial starts what the
   entry « SOG Pilot » starts. The pages of the installer are never shown.
+- The removal is played with `sudo rm -rf` on the folder, not with the Trash of the Finder; then the trial reads
+  that macOS still knows the package, runs the line of the last page, and reads that it no longer does (written
+  on 30 Dec 2026, **not played yet**). The folder is root's (checked at the installation): that an administrator
+  is needed is a fact of the run; the window in which macOS asks for the password is read by no job.
 - The Python of the trial is the one the image of the machine carries, given by a `PATH` written in the script
   (the folders of Homebrew and of python.org). This document said « Homebrew's »: that was a guess. Run
   52583188860 shows the launcher taking `python3.12` (3.12.10) at `/usr/local/bin`, and the bytecode it writes
