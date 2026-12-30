@@ -2541,8 +2541,8 @@ def a61(c):
             return route.fulfill(status=200, headers=hdr, body=json.dumps({'permissions': {'project_access': {'access_level': 40}, 'group_access': None}}))
         if path.endswith('/api/v4/user'):
             return route.fulfill(status=200, headers=hdr, body=json.dumps({'bot': True, 'username': 'project_bot'}))
-        if path.endswith('/personal_access_tokens/self'):
-            return route.fulfill(status=200, headers=hdr, body=json.dumps({'scopes': ['api'], 'expires_at': '2027-01-01'}))
+        if path.endswith('/personal_access_tokens/self'):   # an expiry far away: a token that expires within days would OPEN the token field (a warning), and the later « closed » check of the case would not hold
+            return route.fulfill(status=200, headers=hdr, body=json.dumps({'scopes': ['api'], 'expires_at': '2035-01-01'}))
         return route.fulfill(status=404, headers=hdr, body='{}')
     c.context.route(re.compile(r'https://framagit\.org/'), gitlab)
     c.open('settings', docs=LEVEL3)
