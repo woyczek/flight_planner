@@ -4878,3 +4878,59 @@ def _cold_start(c, verdicts):
       rule='the ergonomist, 21 Dec 2026, condition (c) of the verdict print: the cold measure with as many words as pages')
 def k2257(c):
     _cold_start(c, True)
+
+
+@case('K2388', 'A word of the tracks that no longer applies is said on the card ONLY with tracks to judge: when the reader finds none any more on the page, the card says neither `tracksWas` nor `tracksPrint` and the page takes it '
+      '(never a card dropped with its calage); the word stays in its file and is said again when tracks come back changed', 'K', tags=('data', 'planches'), static=True,
+      rule='AeroDB, 30 Dec 2026: chart_pages.js drops a card that says `tracksWas` without `tracksPrint`, and with it the whole page')
+def k2388(c):
+    import json
+    import tempfile
+    import shutil
+    import subprocess
+    from cases import chart_pages as CP
+    import charts_delivery as D
+    import charts_queue as Q
+    import charts_tracks as T
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    L = CP._local()
+    A = CP._mod()
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    d = CP.Data()
+    s = CP.sha('gone')
+    try:
+        os.makedirs(os.path.join(root, '.git'))
+        os.makedirs(os.path.dirname(D.suite_path()))
+        page = CP.entry(A, **{'sha256': s, 'page': 1, 'aerodrome': 'LFXC', 'genres': ['VAC'], 'title': 'VAC LFXC', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': dict(CP._AUTO_GEOREF), 'cycle': '2026-11-26', 'bytes': 100})
+        os.makedirs(d.path(*A.FOLDER), exist_ok=True)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(CP.raw(A, CP.document(A, [page])))
+        keep = lambda shift=0.0: L.write_tracks(d.root, s, [{'page': 1, 'size': [420.0, 595.0]}], {1: [['TDP 1', [[[10.0 + shift, 20.0], [30.0 + shift, 40.0]]], dict(CP._MAPS16_NONE)]]})
+        keep()
+        with open(T.suite_path(), 'wb') as f:
+            f.write(T.body_of({(s, 1): {'icao': 'LFXC', 'verdict': 'good', 'print': T.prints(d.root, s)[1]}}))
+        word = open(T.suite_path(), 'rb').read()
+        script = ("global.window={};require(process.argv[1]);const P=window.AeroDBChartPages;let t='';process.stdin.on('data',x=>t+=x).on('end',async()=>{"
+                  "const res=JSON.parse(t);const g=await P.queue(async()=>res,{});process.stdout.write(JSON.stringify([g.state,g.cardsDropped,(g.cards||[]).map(x=>[x.tracksFound===true,'tracksPrint' in x,x.tracksWas||null,x.tracksWhy||null])]));});")
+
+        def read():
+            res = dict(Q.queue(d.root), ok=True)
+            run = subprocess.run([node, '-e', script, str((c.root / 'frame' / 'aerodb' / 'chart_pages.js').resolve())], input=json.dumps(res), capture_output=True, text=True, encoding='utf-8', timeout=60)
+            c.ok(run.returncode == 0, run.stderr[-600:], 'the page reads the queue', what='node')
+            return json.loads(run.stdout)
+
+        c.eq(read(), ['ok', 0, [[True, True, None, None]]], 'the word applies: the card has its tracks and says no word', what='applies')
+        keep(3.0)
+        c.eq(read(), ['ok', 0, [[True, True, 'good', 'changed']]], 'other tracks: the card says the word, with the print of the tracks shown', what='changed')
+        os.remove(os.path.join(d.root, *A.FOLDER, 'tracks', s + '.json'))
+        c.eq(read(), ['ok', 0, [[False, False, None, None]]], 'no tracks any more: the card says nothing of the word and the page keeps it (it is not dropped)', what='gone')
+        c.eq(open(T.suite_path(), 'rb').read(), word, 'the word stays in its file, the same bytes', what='kept')
+        keep(3.0)
+        c.eq(read(), ['ok', 0, [[True, True, 'good', 'changed']]], 'tracks back, other than judged: the word is said again', what='back')
+    finally:
+        D.ROOT = saved
+        d.close()
+

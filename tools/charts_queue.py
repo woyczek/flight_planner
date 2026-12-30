@@ -150,7 +150,7 @@ def card(e, v=None, extra=None, ctx=None, boxes=None, read=None):
     if ctx is not None and 'drawing' not in e and e['genres'][0] in CT.VAC_GENRES and print_found(ctx, e['sha256'], e['page']):
         out['tracksFound'] = True      # the reader of this workstation found tracks on this page (SOG-0960): only when true, never false (a page without tracks, a plan sheet, a file the reader refuses say nothing; no bound cuts the queue)
         out['tracksPrint'] = print_found(ctx, e['sha256'], e['page'])      # THE tracks the screen shows (16 hex): the verdict it gives is tied to them, the launcher refuses it if they changed since
-    if ctx is not None and (e['sha256'], e['page']) in ctx.get('tracksJudged', {}):
+    if 'tracksPrint' in out and (e['sha256'], e['page']) in ctx.get('tracksJudged', {}):      # only with tracks to judge: without them (gone, being read, not a VAC page) the word stays in its file and is not said (the page refuses a card that says it without a print)
         said = ctx['tracksJudged'][(e['sha256'], e['page'])]
         out['tracksWas'], out['tracksWhy'] = said['verdict'], said['why']      # a word of the tracks that does NOT apply (`changed`: other tracks now; `old`: a word from before the print): the page says it and offers both gestures
     runway, name = file_words(e)

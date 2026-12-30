@@ -563,7 +563,7 @@ RULES = [
     ('tools/regen/base_charts.py', ['K1807'], 'SOG-0929 lot 4: the shield of the job and the points of resume given to the builder'),
     ('tools/regen/base_charts.py', ['K1776'], 'SOG-0903 lot 4: the progress of the readings of charts, rank of the kind read from one closed list, the count that never goes down'),
     ('frame/aerodb/chart_pages.js', ['K2269'], 'The reader of the frame keeps the print and the word that does not apply (`tracksPrint`, `tracksWas`, `tracksWhy`), and the gesture takes the print'),
-    ('tools/charts_queue.py', ['K2268'], 'The card carries the print and the word that does not apply, from the one memory shared with the words of the tracks, under the budget'),
+    ('tools/charts_queue.py', ['K2268', 'K2388'], 'The card carries the print and the word that does not apply, from the one memory shared with the words of the tracks, under the budget'),
     ('frame/aerodb/chart_pages.js', ['K2218'], 'acceptLocal carries the `failed` field of the launcher when well formed and ignores it otherwise, never refusing the answer'),
     ('frame/aerodb/registry.js', ['K2296'], 'the example sheets shipped with the suite (demo_sheets.json): read only, the pilot\'s sheet of the same type wins, put refused, copyExample'),
     ('tools/proc_local_corpus.py', ['K2973'], 'the Swedish archive of the user is opened by zip_guard.open_zip: the directory is checked before it is built.'),
