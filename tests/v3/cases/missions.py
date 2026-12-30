@@ -19959,9 +19959,9 @@ def n371(c):
     c.until(f"document.querySelector('{d} [data-assign-when] [data-slot=\"1\"]')?.getAttribute('aria-pressed') === 'true'", what='18–22Z chosen')
     c.eq([c.js(slots), c.js(href)], [['8–12Z:false', '18–22Z:true'], '#missions?open=X-910A&assign=PQR&at=2026-12-21T18%3A00%3A00Z'],
          'another piece touched: it is the one chosen, and the mission links take its hour (18:00Z)', what='PQR 18')
-    c.tap(f'{d} [data-mission="X-907A"]')
+    c.tap(f'{d} [data-mission="X-910A"]')
     c.until("location.hash.startsWith('#missions')", timeout=15000, what='Missions opened (PQR)')
-    c.eq(c.js('location.hash'), '#missions?open=X-907A&assign=PQR&at=2026-12-21T18%3A00%3A00Z', 'the mission leads to « Affecter cette mission » '
+    c.eq(c.js('location.hash'), '#missions?open=X-910A&assign=PQR&at=2026-12-21T18%3A00%3A00Z', 'the mission leads to « Affecter cette mission » '
          'at the hour chosen', what='PQR hash')
     if c.width >= 760:
         _aw_open(c)
