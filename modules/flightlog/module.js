@@ -31,6 +31,10 @@ import {
 import {
   readTextFile
 } from '../../frame/lib/csv.js';
+import {
+  fold,
+  wireFolds
+} from '../../frame/lib/fold.js'; // le pli de la suite (le bloc « Activité ») et son écouteur
 import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
 export {
@@ -557,9 +561,17 @@ function activityHtml(tot, days) {
     groups = actGroups(tot),
     time = groups.filter(x => !x.k.startsWith('a:')),
     craft = groups.filter(x => x.k.startsWith('a:'));
-  return `<details class="f-card fl-act" data-activity${S.actOpen ? ' open' : ''}><summary><span>${esc(tt(TX.act))}</span><span class="fl-act-say">${esc(say.join(' '))}</span></summary>
-    <div class="fl-act-cols"><div><h3>${esc(tt(tot.months > 12 ? TX.actByYear : TX.actByMonth))}</h3><ul>${time.map(line).join('')}</ul></div>
-    ${craft.length ? `<div><h3>${esc(tt(TX.actByCraft))}</h3><ul>${craft.map(line).join('')}</ul></div>` : ''}</div></details>`;
+  return fold({
+    cls: 'f-card fl-act',
+    attrs: {
+      'data-activity': true
+    },
+    key: 'activity',
+    open: S.actOpen,
+    head: `<span>${esc(tt(TX.act))}</span><span class="fl-act-say">${esc(say.join(' '))}</span>`,
+    body: `<div class="fl-act-cols"><div><h3>${esc(tt(tot.months > 12 ? TX.actByYear : TX.actByMonth))}</h3><ul>${time.map(line).join('')}</ul></div>
+    ${craft.length ? `<div><h3>${esc(tt(TX.actByCraft))}</h3><ul>${craft.map(line).join('')}</ul></div>` : ''}</div>`
+  });
 }
 /** La puce du filtre d'Activité hors de la vue après le toucher : la page défile juste assez pour la montrer avec la première ligne de la
  *  liste (le bas de la vue : la barre d'onglets du téléphone, s'il y en a une) ; déjà en vue, rien ne bouge. */
@@ -782,10 +794,10 @@ export async function mount(el, ctx) {
   S.body.addEventListener('input', onInput);
   S.body.addEventListener('change', onInput);
   S.body.addEventListener('click', onClick);
-  // le bloc « Activité » garde son état replié ou déplié d'un dessin à l'autre (toggle ne remonte pas : capture)
-  S.body.addEventListener('toggle', e => {
-    if (e.target.matches?.('[data-activity]')) S.actOpen = e.target.open;
-  }, true);
+  // le bloc « Activité » garde son état replié ou déplié d'un dessin à l'autre (le pli retenu du cadre)
+  wireFolds(S.body, (key, open) => {
+    if (key === 'activity') S.actOpen = open;
+  });
   // CR enregistrés ici ou reçus, journal du site réécrit par website : liste relue
   // le journal est sous le trigramme DE CE MOMENT : monté avant lui (les cartes de bienvenue d'un premier démarrage), l'écran écoutait pilot/ANON/ pour toujours ; le cadre dit le changement
   // (frame-owner) : l'abonnement repart sur le nouveau chemin et le journal est relu

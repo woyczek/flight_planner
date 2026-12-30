@@ -19,6 +19,7 @@ export const meta = {
     '../../frame/lib/esc.js', // SOG-0927 : l'échappement HTML du cadre (I26)
     '../../frame/lib/time.js', '../../frame/lib/mission_categories.js', '../../frame/lib/airline.js',
     '../../frame/lib/geo.js', // SOG-0468 (2) : importé par last_flight.js (gcNm ; cas I26)
+    '../../frame/lib/fold.js', // le pli du bloc « Activité » (I66)
     'debrief.js', '../stats/landings.js', '../stats/fuel_text.js', '../../frame/lib/csv.js',
     '../../frame/lib/fuel_units.js' // SOG-0894 L2 : le débriefing d'un vol
   ],
