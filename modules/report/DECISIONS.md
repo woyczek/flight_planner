@@ -320,4 +320,7 @@ Memory of the V3 report module: every choice, dated, with its reason. Chat histo
   well). K3460 (typing in progress: the question, « Cancel », « Save my version », the other version in the conflicts) and K3461
   (nothing typed: read again, the save on the latest version), red before. The draft keeps the print of its version and gives it back as
   `since` when restored (K3462).
+- **30 Dec 2026 — a restored draft whose report was deleted elsewhere says so** (the relay, on 26266c6ba1). The draft restore dropped
+  the path in silence: the pilot believed they edited the report and « Save » brought it back without anyone choosing it. It says
+  « This report no longer exists. » like the two other paths; the typing stays. K3464, red before.
 

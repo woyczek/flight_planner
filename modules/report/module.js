@@ -2018,6 +2018,9 @@ export async function mount(el, ctx) {
     ctx.notify(tt(TX.draft, {
       d: fmtDateZ(d.at, ctx.lang())
     }), 'info');
+    // le CR du brouillon supprimé ailleurs entre-temps : dit, comme les deux autres chemins (le relais, 30 déc.) — sans quoi « Enregistrer »
+    // le recréerait sans que personne l'ait choisi ; la saisie reste, sans chemin
+    if (d.path && !S.path) ctx.notify(tt(TX.gone), 'warn');
   } else {
     S.m = freshMission(FAMILIES[(await ctx.data.get(PREFS))?.family] ? (await ctx.data.get(PREFS)).family : 'HEMS');
     S.missionSeen = false;

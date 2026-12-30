@@ -149,6 +149,8 @@ what is missing is said in the Result step, never blocking.
   elsewhere: « This report no longer exists. », the form keeps what it shows without a path.
   A draft of a saved report keeps the print of the version its typing started on (`print`, read when the draft is written, never at
   each key); restored on a version that changed since, the warning shows at once and « Save » asks (`since`).
+  Restored after its report was deleted elsewhere: « This report no longer exists. » after the draft's note; the typing stays, without a
+  path (« Save » makes a new report, said beforehand).
 - A hand-over (or a line of « Mes derniers CR ») to a report that no longer exists says so in a note (« This report no longer
   exists. »), without guessing why; the form stays as it was.
 

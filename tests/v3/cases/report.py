@@ -463,3 +463,23 @@ def k3462(c):
     c.eq(c.doc(path)['aircraft'][0].get('callsign'), 'OTHER 2', '« Cancel »: the other version stays', what='kept')
     c.check_errors()
 
+
+@case('K3464', 'Report: a draft of a saved report, restored after the report was deleted elsewhere, says so (« This report no longer exists. ») — the typing stays, '
+      'without a path; never a silent new report', 'G', tags=('report', 'data'), designs=('standard',), screens=False, langs4=True,
+      rule='the relay, 30 Dec (on 26266c6ba1): the restored draft of a report deleted in between dropped its path in silence, the pilot believed they edited '
+           'it and « Save » made it come back; the two other paths said it (TX.gone); invented report X-901A LFXC -> LFXD, the pilot ABC')
+def k3464(c):
+    GONE = {'fr': 'Ce compte rendu n’existe plus.', 'en': 'This report no longer exists.', 'de': 'Dieser Bericht existiert nicht mehr.',
+            'es': 'Este informe ya no existe.'}
+    path, saved = _held_open(c)
+    _type(c, 'aircraft.0.callsign', 'MINE 1')
+    c.wait(1500)   # the draft is written
+    c.ok((c.doc('cache/report/draft.json') or {}).get('path') == path, c.doc('cache/report/draft.json'), 'the draft keeps the path of the report')
+    c.js(f"() => FrameData.adapter({{ id: 'elsewhere', writes: [{{ prefix: 'cr/reports/' }}] }}).remove('{path}')")
+    c.wait(600)
+    c.open('report', docs=[])   # the screen opened again: the draft is restored, its report gone
+    c.until(f"document.querySelector('{R} [data-path=\"aircraft.0.callsign\"]')?.value === 'MINE 1'", what='the draft is restored', timeout=12000)
+    c.until(f"(window.__notes || []).some(n => n.includes({json.dumps(GONE[c.lang])}))", what='the note says the report no longer exists', timeout=6000)
+    c.eq(norm(c.text(f'{R} .rp-head .f-muted')), 'X-901A', 'no path any more: the heading is the number alone, not « Editing… »', what='no path')
+    c.check_errors()
+
