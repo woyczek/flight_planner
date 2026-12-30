@@ -2387,6 +2387,7 @@ function setAd(k, code) {
     was = r[k];
   r[k] = code;
   if (k !== 'altn' && r[k] !== was) WAIT.drop(S, tt); // un autre départ ou une autre arrivée : le geste qui attendait les données tombe
+  if (k === 'dep') RE.warm(S.ctx.launcher, S.flight, S.warmed ||= new Set()); // route/warm : le départ quitté, le calcul à venir préparé
   // vol démarré : un autre départ, c'est un autre vol ; une autre arrivée, un déroutement (gardé et noté)
   if (f.started?.at && was && r[k] !== was) {
     if (k === 'dep') f.started = null; // null et non delete : l'écriture fusionne avec le vol gardé
@@ -3885,7 +3886,6 @@ const noneNow = () => S.rnone && S.rnone.fl === (routeFl() ?? null) ? S.rnone : 
 /** La demande du travail route/compute pour le vol courant (RE.request) : la première (sans variantes) ; `r`, `o` : la route et les
  *  procédures du vol. */
 function routeArgs(act, r = S.flight.route || {}, o = CF.proceduresOf(S.flight)) {
-  const when = Date.parse(S.flight.planned_at || '');
   return RE.request({
     action: act,
     dep: r.dep,
@@ -3893,7 +3893,7 @@ function routeArgs(act, r = S.flight.route || {}, o = CF.proceduresOf(S.flight))
     points: imposedPoints(r), // SOG-0517 : les passages tapés par le pilote et les verrous de la mission, jamais toute la route
     text: r.text,
     fl: routeFl(), // SOG-0517 : le niveau du vol, sinon celui du devis ; sans niveau du tout, le moteur prend le sien (écrit ensuite)
-    date: new Date(Number.isFinite(when) ? when : Date.now()).toISOString().slice(0, 16),
+    date: RE.dateOf(S.flight),
     depRunway: o.dep?.rwy,
     arrRunway: o.arr?.rwy,
     alternatives: false,
@@ -6202,6 +6202,8 @@ function levelAuto(C) {
     noRoute = !(C.nm > 0) || (f.route?.points || []).length < 2,
     gap = noSheet ? SG.say(C, 'level', tt, S, maintenanceLink, tt(TX.levelAutoNoSheet)) : null, // le champ manquant nommé
     why = noSheet ? TX.levelAutoNoSheet : noRoute ? TX.levelAutoNoRoute : null;
+  if (f.level?.auto && !noSheet && f.route?.dep && f.route?.arr) RE.warm(S.ctx.launcher, f, S.warmed ||=
+    new Set()); // route/warm : l'automatique partira
   if (b) b.disabled = !!why, b.title = gap?.main || tt(why || TX.levelAutoHint), b.setAttribute('aria-pressed', String(!!f.level?.auto)), b
     .removeAttribute(
       'aria-label');

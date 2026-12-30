@@ -5,6 +5,8 @@
 //
 // API :
 //   available(launcher) → Promise<boolean> : le lanceur connaît-il route/compute (regen/verbs) ; faux sans lanceur ou sans réponse.
+//   dateOf(flight) → la date d'un calcul de route ; warm(launcher, flight, seen) → la préparation du contexte de la route (route/warm),
+//   sans attendre, sans rien lire ; voir sa fonction.
 //   request({ action, dep, arr, points, text, fl, date, depRunway, arrRunway }) → la demande (champs du contrat seulement, jamais
 //     null) : compute = via, les points saisis entre les terrains (passages imposés, huit au plus) ; check = route, le texte saisi.
 //   run(launcher, args) → Promise<object | null> : le résultat du travail, null sans réponse.
@@ -332,6 +334,35 @@ export async function parity(launcher, args, {
  *  210, 230 … 390 au-dessus, puis 410, 450, 490 (le pas de 4 000 ft au-dessus du FL410) ; « even » : l'autre série. */
 export function oddSeries(fl) {
   return fl < 410 ? fl / 10 % 2 === 1 : (fl - 410) % 40 === 0;
+}
+export const WARM = 'route/warm';
+/** La date d'un calcul de route (route/compute, route/levels, route/warm) : celle du vol (planned_at), sinon maintenant, à la minute. */
+export function dateOf(flight) {
+  const when = Date.parse(flight?.planned_at || '');
+  return new Date(Number.isFinite(when) ? when : Date.now()).toISOString().slice(0, 16);
+}
+/** Optimisation, 30 déc. 2026 (branche v3w-route-warm, décision du relais) : le lanceur prépare le contexte d'un calcul de route (la base, les
+ *  voies, le RAD) du départ de `flight` (un code de quatre signes) pour sa date (dateOf), à côté de tout travail : jamais à la place d'un
+ *  geste, jamais un 409 ; un calcul qui arrive pendant la préparation l'attend et la réutilise. La page ne lit RIEN de la réponse et ne dit
+ *  rien : un échec se tait. Envoyée seulement à un lanceur qui annonce le verbe (regen/verbs, lu une fois par `seen`), une fois au plus par
+ *  (départ, date) pour la vie de l'écran (`seen`, un Set de l'appelant). Deux déclencheurs (module.js) : le champ départ QUITTÉ (setAd,
+ *  jamais à la frappe) ; le calcul automatique qui partira vraiment (levelAuto). Rend une promesse jamais rejetée, null sinon. */
+export function warm(launcher, flight, seen) {
+  const dep = String(flight?.route?.dep || ''),
+    date = dateOf(flight),
+    key = `${dep}|${date}`;
+  if (typeof launcher?.job !== 'function' || typeof launcher?.call !== 'function' || !(seen instanceof Set) || !/^[A-Z0-9]{4}$/.test(dep) ||
+    seen.has(key)) return null;
+  seen.add(key);
+  seen.verb ||= Promise.resolve().then(() => launcher.call('regen/verbs')).then(r => Array.isArray(r?.verbs) && r.verbs.includes(WARM),
+    () => false);
+  return seen.verb.then(ok => ok ? launcher.job('regen/job', {
+    set: 'route',
+    verb: 'warm',
+    args: {
+      date
+    }
+  }) : null).then(() => undefined, () => undefined);
 }
 /** Un appel de route/levels : le résultat BRUT ({ ok, … }), ou, sans résultat, { ok: false, reason } comme run ; null sans lanceur. */
 export async function levels(launcher, args, {

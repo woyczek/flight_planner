@@ -24263,3 +24263,56 @@ def k3491(c):
             c.ok(len(r['direct']) == 1 and r['direct'][0].startswith('Pas de route trouvée : aucun itinéraire par les voies de la base.') and '{' not in r['direct'][0],
                  r['direct'], f'a floor {bad!r} that does not read: the general cause', what=f'floor {bad!r}')
     c.check_errors()
+
+
+
+@case('K3492', 'Fuel, route/warm (Optimisation, 30 Dec 2026, the relay\'s decision): the launcher prepares the context of the route — sent when the departure field is LEFT on '
+      'a readable code, never while typing; and at the opening of a filled flight whose automatic level will compute (Auto, departure, arrival, sheet); once per departure '
+      'and date; {set: route, verb: warm, args: {date}} and nothing else; never to a launcher that does not announce route/warm; nothing said on screen', 'K',
+      tags=('fuel', 'aerodb'), designs=('standard',), night=False, langs4=False,
+      rule="Optimisation's contract of route/warm (branch v3w-route-warm): the page reads nothing of the answer; the user's rule « Jamais rien pendant la frappe » (24 Dec 2026)")
+def k3492(c):
+    if c.width > 1000:
+        return
+    warms = lambda st: [p for p in st['posts'] if p.get('verb') == 'warm']
+    docs = lambda flight: [['device/identity.json', {'trigram': 'ABC'}, 'cache'], ['pilot/ABC/current_flight.json', flight, 'document'], ['aircraft/sheets/ZZ01.json', _K245_FULL, 'document']]
+    base = {'schema': 1, 'by': 'fuel', 'updated_at': '2026-12-30T10:00:00Z', 'aircraft': {'type': 'ZZ01', 'sheetId': 'ZZ01'}, 'planned_at': '2026-12-31T08:00:00Z'}
+    # (a) a new flight: the departure typed, then left
+    st = _route_launcher(c, ['route/compute', 'route/levels', 'route/warm'])
+    c.open('fuel', docs=docs(dict(base, route={'text': '', 'dep': '', 'arr': '', 'altn': ''}, level={'ft': 5000})), aero_extra={'aerodromes': _K2476_AD})
+    to_step(c, 0)
+    dep = c.page.locator(f'{FUEL} input[data-k="dep"]')
+    dep.click()
+    dep.press_sequentially('LFXC', delay=60)
+    c.wait(800)
+    typing = len(warms(st))
+    dep.blur()
+    c.wait(1200)
+    left = [p.get('args') for p in warms(st)]
+    dep.click()
+    dep.blur()
+    c.wait(800)
+    c.eq([typing, left, len(warms(st)), [warms(st)[0].get('set'), warms(st)[0].get('verb')] if warms(st) else None], [0, [{'date': '2026-12-31T08:00'}], 1, ['route', 'warm']],
+         'nothing while typing; the field left: ONE warm with the date of the flight and nothing else; left again: not asked twice', what='departure left')
+    said = norm(c.js(f"document.querySelector('{FUEL}').innerText") or '')
+    c.ok('warm' not in said.lower() and 'prépar' not in said.lower(), said[:300], 'nothing said on screen', what='silent')
+    c.check_errors()
+    # (b) a filled flight with the automatic level
+    st = _route_launcher(c, ['route/compute', 'route/levels', 'route/warm'])
+    c.open('fuel', docs=docs(dict(base, route={'text': '', 'dep': 'LFXC', 'arr': 'LFXD', 'altn': ''}, level={'ft': 5000, 'auto': True})), aero_extra={'aerodromes': _K2476_AD})
+    for _ in range(40):
+        if warms(st):
+            break
+        c.wait(250)
+    c.wait(1500)
+    c.eq([p.get('args') for p in warms(st)], [{'date': '2026-12-31T08:00'}], 'the opening of a flight whose automatic level computes: ONE warm', what='opening')
+    # (c) the same flight, level not Auto: no warm at the opening; and a launcher without the verb: never
+    st = _route_launcher(c, ['route/compute', 'route/levels', 'route/warm'])
+    c.open('fuel', docs=docs(dict(base, route={'text': '', 'dep': 'LFXC', 'arr': 'LFXD', 'altn': ''}, level={'ft': 5000})), aero_extra={'aerodromes': _K2476_AD})
+    c.wait(2500)
+    manual = len(warms(st))
+    st = _route_launcher(c, ['route/compute', 'route/levels'])
+    c.open('fuel', docs=docs(dict(base, route={'text': '', 'dep': 'LFXC', 'arr': 'LFXD', 'altn': ''}, level={'ft': 5000, 'auto': True})), aero_extra={'aerodromes': _K2476_AD})
+    c.wait(2500)
+    c.eq([manual, len(warms(st))], [0, 0], 'a level typed by the pilot: no warm at the opening; a launcher that does not announce route/warm: never', what='not sent')
+    c.check_errors()
