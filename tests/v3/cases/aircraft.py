@@ -2869,7 +2869,7 @@ _FS_WORDS = {'fr': ['Carte · 2 terrains', 'Heures comptées sur les comptes ren
                     ['aucune révision enregistrée', 'carburant inconnu'], '4 aéronefs sur 2 terrains'],
              'en': ['Map · 2 aerodromes', 'Hours counted from reports only.', 'No check interval: F-XQ78.', ['no check recorded', 'fuel unknown'],
                     '4 aircraft at 2 aerodromes'],
-             'de': ['Karte · 2 Flugplätze', 'Stunden nur aus den Berichten gezählt.', 'Ohne Wartungsintervall: F-XQ78.', ['keine Wartung erfasst', 'Kraftstoff unbekannt'],
+             'de': ['Karte · 2 Flugplätze', 'Stunden nur aus den Berichten gezählt.', 'Ohne Inspektionsintervall: F-XQ78.', ['keine Inspektion erfasst', 'Kraftstoff unbekannt'],
                     '4 Luftfahrzeuge auf 2 Flugplätzen'],
              'es': ['Mapa · 2 aeródromos', 'Horas contadas solo a partir de los informes.', 'Sin intervalo de revisión: F-XQ78.',
                     ['ninguna revisión registrada', 'combustible desconocido'], '4 aeronaves en 2 aeródromos']}
@@ -3522,4 +3522,109 @@ def k3480(c):
     c.eq(r['noCounter'], {'n': 0, 'since': ''}, 'no counter of check: no derogation made up', what='no counter')
     c.eq(r['row'], [{'kind': 'overhaul', 'inH': 0, 'hard': '2031-05-03'}, '2031-05-03', {'n': 2, 'since': '2031-05-04'}],
          'the state: the overhaul due after the hard landing; the derogatory flights (the hard landing alone, no threshold)', what='state row')
+    c.check_errors()
+
+
+# SOG-0989 lot 2 : F-XQ12 avec son acquisition et une révision (coût, note), un vol long qui le mène au seuil ; F-XQ34 avec un atterrissage dur déclaré
+_HIST_EVENTS = [{'kind': 'acquisition', 'date': '2031-05-01', 'hours': 1100}, {'kind': 'check', 'date': '2031-05-01', 'hours': 1100, 'cost': 350, 'note': 'Filtre changé'}]
+
+
+def _hist_docs(currency='EUR'):
+    fleet = json.loads(json.dumps(_FS_FLEET))
+    fleet['aircraft'][0]['events'] = _HIST_EVENTS
+    docs = _fs_docs(fleet, _FS_FLIGHTS + [('X-908A', '2031-05-04', '08:00', 'F-XQ12', 'BE20', 3000, 'LFXC', None, '')])
+    for d in docs:
+        if d[0].endswith('/X-905A.json'):
+            d[1]['timeline'].update({'hardLanding': True, 'hardLandingNote': 'Rebond au toucher'})
+    return docs + ([['airline/settings.json', {'currency': currency}, 'document']] if currency else [])
+
+
+def _hist_open(c, reg):
+    """La fiche de `reg` ouverte, puis « Modifier » : l'éditeur et son groupe « Historique »."""
+    c.tap(f'[data-module=aircraft] [data-pane=fleet] .ac-row[data-reg="{reg}"]')
+    c.tap('[data-module=aircraft] [data-pane=sheet] [data-do="modify"]')
+    c.until("!!document.querySelector('[data-module=aircraft] [data-hist]')", what=f'the history group of {reg}')
+
+
+_HIST_READ = r"""() => { const g = document.querySelector('[data-module=aircraft] [data-hist]'), t = e => (e?.textContent || '').replace(/\s+/g, ' ').trim();
+  return { legend: t(g.querySelector('legend')), items: [...g.querySelectorAll('.ac-hist > li')].map(li => [li.dataset.ev ? 'ev' : li.hasAttribute('data-hard') ? 'hard' : 'derog:' + li.dataset.derog,
+      t(li.querySelector('span')), t(li.querySelector('small')), li.querySelector('button') ? [t(li.querySelector('button')), li.querySelector('button').getAttribute('aria-label')] : null]),
+    late: !!g.querySelector('.ac-hlate') && getComputedStyle(g.querySelector('.ac-hlate')).color !== getComputedStyle(g).color,
+    changes: t(document.querySelector('[data-module=aircraft] [data-changes]')),
+    primary: [...document.querySelectorAll('[data-module=aircraft] button.primary')].map(t),
+    wraps: [...g.querySelectorAll('.ac-hist > li > span')].filter(s => s.getClientRects().length > 1).map(t), scroll: document.documentElement.scrollWidth > innerWidth } }"""
+
+
+@case('K3481', 'SOG-0989 lot 2, the group « Historique » of the editor of an aircraft (the mockup looked at by the ergonomist, 30 Dec 2026): the events, newest first, '
+      'with their counter and cost (the currency of the airline, the number alone without one), a trash button without text named « Supprimer cet évènement »; the '
+      'flights beyond the check in orange at the head while no check followed them, then at their date, quiet; the hard landing of a report quiet, without a button; '
+      '« Ajouter » opens the entry (counter prefilled, ordinary button, « Enregistrer » the only filled one); the line of changes says « 1 évènement à enregistrer. '
+      'Prochaine échéance : … » BEFORE « Enregistrer »; saved, the event is in the fleet file; removed, it is gone; unchecking « En service » writes the state and a '
+      '« state » event; « Heures comptées sur les comptes rendus seuls » names the aircraft without an acquisition. In the four languages: nothing left in French',
+      'K', tags=('aircraft',), designs=('standard',), screens=True, langs4=True, night=False)
+def k3481(c):
+    c.page.clock.install(time=_FS_TODAY)
+    no_examples(c)
+    c.open('aircraft?view=fleet', docs=_hist_docs(), wait=False, app='company', aero_extra=_FS_AERO)
+    c.until("!!document.querySelector('[data-pane=fleet] .ac-row [data-due]')", timeout=20000, what='the state of the aircraft is drawn in the list')
+    W = {'fr': ['Historique', 'Supprimer cet évènement', 'Atterrissage dur (compte rendu)', 'Heures comptées sur les comptes rendus seuls : F-XQ34, F-XQ56, F-XQ78.'],
+         'en': ['History', 'Delete this event', 'Hard landing (report)', 'Hours counted from reports only: F-XQ34, F-XQ56, F-XQ78.'],
+         'de': ['Verlauf', 'Dieses Ereignis löschen', 'Harte Landung (Bericht)', 'Stunden nur aus den Berichten gezählt: F-XQ34, F-XQ56, F-XQ78.'],
+         'es': ['Historial', 'Eliminar este evento', 'Aterrizaje duro (informe)', 'Horas contadas solo a partir de los informes: F-XQ34, F-XQ56, F-XQ78.']}[c.lang]
+    c.eq(norm(c.text('[data-pane=fleet] [data-fs-how]')), W[3], 'one aircraft has an acquisition: the others are named', what='hours sentence')
+    _hist_open(c, 'F-XQ12')
+    r = c.js(_HIST_READ)
+    c.eq([r['legend'], [x[0] for x in r['items']], r['items'][1][3], r['late'], r['scroll']], [W[0], ['derog:open', 'ev', 'ev'], ['', W[1]], True, False],
+         'the flights beyond the check at the head, in orange; the two events with a trash button without text', what='list')
+    if c.lang != 'fr':
+        c.eq([w for w in ('vols au-delà', 'Révision', 'Ajouter', 'Supprimer') if w in json.dumps(r['items'], ensure_ascii=False)], [], f"nothing left in French: {r['items']}",
+             what='French left')
+        return c.check_errors()
+    c.eq(r['items'], [['derog:open', '3 vols au-delà de la révision depuis le 21 mai', '', None],
+                      ['ev', '1er mai · Révision rapide · 1 100 h · 350 EUR', 'Filtre changé', ['', 'Supprimer cet évènement']],
+                      ['ev', '1er mai · Acquisition · 1 100 h', '', ['', 'Supprimer cet évènement']]], 'what the group says', what='items')
+    c.eq(r['primary'], ['Enregistrer'], '« Enregistrer » the only filled button', what='layout')
+    c.js("() => document.querySelector('[data-module=aircraft] [data-hist]').scrollIntoView({ block: 'start' })")
+    c.wait(300)
+    c.shot(f'K3481_historique_{c.width}.png')
+    c.tap('[data-module=aircraft] [data-do="hist-open"]')
+    c.eq(c.js("() => ['date', 'hours'].map(k => document.querySelector(`[data-h=${k}]`).value)"), ['2031-06-14', '1\u202f154,1'], 'the day and the counter prefilled',
+         what='prefill')
+    c.page.fill('[data-module=aircraft] [data-h=cost]', '120')
+    c.page.fill('[data-module=aircraft] [data-h=note]', 'Visite')
+    c.eq(c.js(_HIST_READ)['primary'], ['Enregistrer'], '« Ajouter à l’historique » keeps the ordinary style', what='one filled button')
+    c.page.locator('[data-module=aircraft] [data-h=note]').blur()
+    c.js("() => document.querySelector('[data-module=aircraft] [data-hist]').scrollIntoView({ block: 'start' })")
+    c.wait(300)
+    c.shot(f'K3481_saisie_{c.width}.png')
+    c.tap('[data-module=aircraft] [data-do="hist-push"]')
+    c.until("/Prochaine échéance/.test(document.querySelector('[data-module=aircraft] [data-changes]').textContent)", what='the next due said')
+    r = c.js(_HIST_READ)
+    c.eq([[x[0] for x in r['items']], r['items'][0][1]], [['ev', 'derog:past', 'ev', 'ev'], '14 juin · Révision rapide · 1 154,1 h · 120 EUR'],
+         'the new check at the head; the flights beyond the check at their date, quiet', what='after add')
+    c.ok(r['changes'].startswith('1 évènement à enregistrer. Prochaine échéance : révision dans 50 h') and 'après' not in r['changes'], r['changes'],
+         'the line of changes says what will be saved and the next due, before « Enregistrer »')
+    c.tap('[data-module=aircraft] [data-do="save"]')
+    d = c.until_doc('airline/fleet.json', lambda d: len(((d or {}).get('aircraft') or [{}])[0].get('events') or []) == 3, 'the event written in the fleet file')
+    c.eq(d['aircraft'][0]['events'][-1], {'kind': 'check', 'date': '2031-06-14', 'hours': 1154.1, 'cost': 120, 'note': 'Visite'}, 'the event as entered', what='written')
+    c.eq(d['aircraft'][1].get('events'), None, 'the other aircraft untouched', what='others')
+    # enregistré : la fiche de l'aéronef, en lecture ; « Modifier » rouvre l'éditeur
+    c.tap('[data-module=aircraft] [data-pane=sheet] [data-do="modify"]')
+    c.until("!!document.querySelector('[data-module=aircraft] [data-hist]')", what='the editor again')
+    c.tap('[data-module=aircraft] [data-hist] li[data-ev="b2"] [data-do="hist-del"]')
+    c.until("/1 évènement à supprimer/.test(document.querySelector('[data-module=aircraft] [data-changes]').textContent)", what='the removal said')
+    c.tap('[data-module=aircraft] [data-do="save"]')
+    c.until_doc('airline/fleet.json', lambda d: len(d['aircraft'][0].get('events') or []) == 2, 'the event removed from the fleet file')
+    c.tap('[data-module=aircraft] [data-pane=sheet] [data-do="sheetback"]')
+    c.until("!!document.querySelector('[data-pane=fleet] .ac-row[data-reg=\"F-XQ34\"]')", what='back to the list')
+    _hist_open(c, 'F-XQ34')
+    r = c.js(_HIST_READ)
+    c.eq(r['items'], [['derog:open', '1 vol au-delà de la révision depuis le 28 mai', '', None], ['hard', '25 avril · Atterrissage dur (compte rendu)', '« Rebond au toucher »', None]],
+         'the hard landing of the report, quiet, no button; the flight after it, beyond (an open hard landing)',
+         what='hard')
+    c.js("() => { const b = document.querySelector('[data-module=aircraft] [data-f=operational]'); b.checked = false; b.dispatchEvent(new Event('change', { bubbles: true })) }")
+    c.tap('[data-module=aircraft] [data-do="save"]')
+    d = c.until_doc('airline/fleet.json', lambda d: d['aircraft'][1].get('state') == 'maintenance', 'the state written')
+    c.eq([d['aircraft'][1].get('operational'), [(e['kind'], e.get('state'), e['date']) for e in d['aircraft'][1].get('events') or []]],
+         [False, [('state', 'maintenance', '2031-06-14')]], 'both ways of the state, and the « state » event of the day', what='state')
     c.check_errors()

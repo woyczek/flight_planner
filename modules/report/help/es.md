@@ -25,6 +25,8 @@ SimBrief, o un texto pegado: un plan de vuelo OACI, la página de un vuelo del t
 se rellenan los campos vacíos; la línea «Rellenado desde: …» bajo el título de la tarjeta dice de dónde vienen. Si una fuente da otra cosa para campos ya rellenados, un
 botón propone sustituirlos.
 
+<a id="report-hard"></a>**Aterrizaje duro.** Bajo las horas, marque « Aterrizaje duro » tras un aterrizaje brusco y diga en una línea lo ocurrido. Mantenimiento lo lee: la revisión general de la aeronave pasa a ser debida. Sin marcar, nada se anota.
+
 <a id="report-step-2"></a>**La misión.** En el segundo paso: la familia, dicha por su sigla y luego su nombre («SAR · Recuperación de personal», propuesta según su último informe), la serie, el identificador de la
 misión si el vuelo sigue una, y después los bloques propios de la familia. Algunos bloques solo aparecen para una serie
 (por ejemplo VIP o traslado en las misiones especiales). Mientras no abra este paso, aparece «por ver» en lugar

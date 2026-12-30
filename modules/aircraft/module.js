@@ -39,6 +39,11 @@ import {
   fleetFileOf
 } from './fleet_state.js';
 import * as FSV from './fleet_state_view.js'; // SOG-0988 : l'état des aéronefs (position, carburant, heures, révision) et sa carte
+import * as FH from './fleet_history.js'; // SOG-0989 : l'historique d'un aéronef (évènements, atterrissages durs, dérogations)
+import * as HV from './history_view.js'; // SOG-0989 : le groupe « Historique » de l'éditeur
+import {
+  previewOf
+} from './fleet_state_read.js'; // SOG-0989 : la prochaine échéance avec les évènements à enregistrer
 import {
   wireFolds
 } from '../../frame/lib/fold.js'; // le pli « Carte » de l'état des aéronefs, retenu
@@ -535,7 +540,7 @@ function draw(s) {
   const toField = s.view === 'sheets' && !!s.openField,
     render = () => {
       const held = FSV.heldMap(s.el); // la carte de l'état des aéronefs, gardée d'un dessin à l'autre (SOG-0988)
-      s.el.innerHTML = `<style>${STYLE}${SHEETS_STYLE}${FSV.FS_STYLE}</style><h1>${esc(s.tt(title))}</h1>${tabs}${s.view === 'sheets' ? '<div data-sheets></div>' : s.edit ? editorHtml(s) : s.sheet ? sheetHtml(s) : listHtml(s)}`;
+      s.el.innerHTML = `<style>${STYLE}${SHEETS_STYLE}${FSV.FS_STYLE}${HV.HIST_STYLE}</style><h1>${esc(s.tt(title))}</h1>${tabs}${s.view === 'sheets' ? '<div data-sheets></div>' : s.edit ? editorHtml(s) : s.sheet ? sheetHtml(s) : listHtml(s)}`;
       if (s.view === 'sheets') {
         const id = s.openSheet,
           o = {
@@ -861,13 +866,15 @@ async function stateLoad(s) {
     alive = () => S === s && s.fsSeq === seq,
     cr = await crFlights(s.ctx, alive);
   if (!alive()) return;
-  const fs = await FSV.loadFleetState(s.ctx, {
-    flights: [...cr.v3, ...cr.v2],
-    bad: cr.bad,
-    alive
-  });
+  const flights = [...cr.v3, ...cr.v2],
+    fs = await FSV.loadFleetState(s.ctx, {
+      flights,
+      bad: cr.bad,
+      alive
+    });
   if (!alive()) return;
   s.fs = fs;
+  s.fsFlights = flights; // SOG-0989 : la prochaine échéance de l'éditeur se recalcule sur les mêmes vols
   if (s.view === 'fleet' && !s.edit && !s.sheet) draw(s);
 }
 
@@ -925,8 +932,48 @@ function editorHtml(s) {
       <div class="ac-sug" id="ac-adsug" data-adsug role="listbox" aria-label="${esc(s.tt(s.AD.texts.listLabel))}" hidden></div>${field('tacticalNumber', TX.tactical)}
       <label class="f-check"><input type="checkbox" data-f="operational"${d.operational === false ? '' : ' checked'}>${esc(s.tt(TX.operational))}</label>
       ${old?.location ? `<p class="f-muted">${esc(s.tt(TX.location, { l: old.location, d: old.locationAt ? String(old.locationAt).slice(0, 10) : '' }))}</p>` : ''}</fieldset>
-    <p class="f-muted" data-changes aria-live="polite"></p>
+    ${histHtml(s, old)}<p class="f-muted" data-changes aria-live="polite"></p>
     <div class="f-row"><button type="button" class="primary" data-do="save">${esc(s.tt(TX.save))}</button>${s.edit.was ? `<button type="button" data-do="retire">${esc(s.tt(TX.retire))}</button>` : ''}<button type="button" data-do="back">${esc(s.tt(TX.back))}</button></div></div>`;
+}
+
+/** L'aéronef tel que l'éditeur le lit : « En service » décoché pour un aéronef en maintenance (schéma 2 `state`, ou schéma 1
+ *  `operational: false`) — SOG-0989 : un schéma 2 en maintenance s'ouvrait « En service ». */
+const edOf = a => a ? {
+  ...a,
+  operational: !(a.state === 'maintenance' || a.operational === false)
+} : a;
+/** Le jour d'aujourd'hui, AAAA-MM-JJ (UTC, comme les dates des comptes rendus). */
+const today = () => new Date().toISOString().slice(0, 10);
+/** La ligne d'état de l'aéronef `a` (lot 1), ou null. */
+const rowOf = (s, a) => a ? s.fs?.rows.find(r => r.key === RR.normReg(a.registration)) || null : null;
+/** Les heures au compteur de l'aéronef `a`, au dixième PAR DÉFAUT (comme un horamètre : jamais plus que volé, une révision notée à ce
+ *  compteur ne repousse pas l'échéance), null sans ligne d'état. */
+const hoursOf = (s, a) => {
+  const r = rowOf(s, a);
+  return r ? Math.floor(r.minutes / 6) / 10 : null;
+};
+/** L'historique que l'éditeur tient : les évènements du fichier, les ajoutés et les supprimés en attente d'« Enregistrer ». */
+function histOf(s) {
+  if (!s.edit.hist) {
+    const old = s.edit.was ? listOf(s).find(a => a.registration === s.edit.was) : null;
+    s.edit.hist = {
+      base: FH.eventsOf(old),
+      added: [],
+      removed: []
+    };
+  }
+  return s.edit.hist;
+}
+/** Le groupe « Historique » de l'éditeur (SOG-0989). */
+function histHtml(s, old) {
+  return HV.historyHtml(s.ctx, {
+    hist: histOf(s),
+    row: rowOf(s, old),
+    open: !!s.edit.histOpen,
+    currency: s.fs?.currency || '',
+    now: today(),
+    hoursNow: hoursOf(s, old)
+  });
 }
 
 /** Les libellés des champs, pour la ligne des changements. */
@@ -955,13 +1002,30 @@ async function refreshEditor(s) {
   s.AD?.paint(); // SOG-0490 : le nom du terrain sous le champ Base
   const d = readForm(s),
     old = s.edit.was ? listOf(s).find(a => a.registration === s.edit.was) : {},
-    ch = FL.changed(old || {}, d),
+    ch = FL.changed(edOf(old) || {}, d),
     line = s.el.querySelector('[data-changes]'),
-    short = k => s.tt(LABELS[k]).replace(/\s*\(.*\)$/, '');
-  if (line) line.textContent = !ch.length ? s.tt(TX.noChange) : s.tt(ch.length === 1 ? TX.change1 : TX.changes, {
-    n: ch.length,
-    l: ch.map(short).join(', ')
-  });
+    short = k => s.tt(LABELS[k]).replace(/\s*\(.*\)$/, ''),
+    hist = histOf(s),
+    fields = !ch.length ? '' : s.tt(ch.length === 1 ? TX.change1 : TX.changes, {
+      n: ch.length,
+      l: ch.map(short).join(', ')
+    }),
+    say = due => [fields, HV.pendingText(s.ctx, hist, due)].filter(Boolean).join(' ') || s.tt(TX.noChange);
+  if (line) line.textContent = say(null);
+  // SOG-0989 : avec des évènements à enregistrer, la prochaine échéance telle qu'elle sera (avant « Enregistrer », jamais après)
+  if (line && (hist.added.length || hist.removed.length)) {
+    const ed = s.edit,
+      row = await previewOf(s.ctx, {
+        ...(old || {}),
+        ...d,
+        events: HV.listOf(hist).map(x => x.e)
+      }, {
+        flights: s.fsFlights || [],
+        alive: () => S === s && s.edit === ed
+      });
+    if (S !== s || s.edit !== ed) return;
+    line.textContent = say(row?.due || null);
+  }
   const info = s.el.querySelector('[data-typeinfo]');
   if (!info) return;
   if (!d.type) return info.textContent = '';
@@ -1117,12 +1181,40 @@ async function onClick(s, e) {
     case 'back': // l'éditeur se ferme : retour à la fiche quand on en venait, sinon à la liste
       s.edit = null;
       return draw(s);
+    case 'hist-open': // SOG-0989 : la ligne de saisie d'un évènement
+    case 'hist-cancel':
+      if (!s.edit) return;
+      s.edit.draft = readForm(s);
+      s.edit.histOpen = b.dataset.do === 'hist-open';
+      draw(s);
+      return s.el.querySelector(s.edit.histOpen ? '[data-h="kind"]' : '[data-do="hist-open"]')?.focus();
+    case 'hist-push': {
+      if (!s.edit) return;
+      const v = k => s.el.querySelector(`[data-h="${k}"]`)?.value ?? '',
+        r = HV.pushEvent(histOf(s), {
+          kind: v('kind'),
+          date: v('date'),
+          hours: v('hours'),
+          cost: v('cost'),
+          note: v('note')
+        });
+      if (r.refused) return s.ctx.notify(s.ctx.t(HV.TX[r.refused]), 'warn');
+      s.edit.draft = readForm(s);
+      s.edit.histOpen = false;
+      draw(s);
+      return s.el.querySelector('[data-do="hist-open"]')?.focus();
+    }
+    case 'hist-del':
+      if (!s.edit) return;
+      s.edit.draft = readForm(s);
+      HV.dropEvent(histOf(s), String(b.dataset.ev || ''));
+      return draw(s);
     case 'modify': { // SOG-0635 : « Modifier » de la fiche ouvre l'éditeur de l'appareil montré
       const a = listOf(s).find(x => x.registration === s.sheet?.reg) || null;
       if (!a) return;
       s.edit = {
         was: a.registration,
-        draft: FL.normalize(a)
+        draft: FL.normalize(edOf(a))
       };
       return draw(s);
     }
@@ -1152,10 +1244,11 @@ async function save(s) {
   if (taken) return s.ctx.notify(s.tt(TX.dupReg, {
     r: String(taken.registration).toUpperCase()
   }), 'warn');
-  const next = FL.upsert(file, d, {
-    was: s.edit.was,
-    by
-  });
+  const merged = FL.upsert(file, d, {
+      was: s.edit.was,
+      by
+    }),
+    next = withHistory(s, merged, file, d, by);
   await s.ctx.data.put(s.fleetPath, next);
   if (S !== s) return;
   s.fleet = next;
@@ -1170,6 +1263,40 @@ async function save(s) {
     r: d.registration
   }), 'ok');
   needSheet(s, d.type);
+}
+
+/** SOG-0989 : le fichier à écrire, après les champs de l'éditeur : l'état écrit des deux façons (schéma 2 `state`, schéma 1
+ *  `operational`) d'après « En service », l'évènement « état » d'un changement d'état (daté du jour, aux heures du moment ; aucun sans
+ *  heures connues), puis les évènements supprimés et ajoutés dans l'éditeur. Un aéronef retiré garde son état. */
+function withHistory(s, merged, file, d, by) {
+  const k = RR.normReg(d.registration),
+    was = String(s.edit.was || '').toUpperCase(),
+    old = was ? (file?.aircraft || []).find(a => String(a?.registration || '').toUpperCase() === was) || null : null;
+  let out = {
+    ...merged,
+    aircraft: (merged.aircraft || []).map(a => a && RR.normReg(a.registration) === k && a.state !== 'retired' ? {
+      ...a,
+      state: d.operational ? 'service' : 'maintenance',
+      operational: d.operational
+    } : a)
+  };
+  const now = new Date().toISOString(),
+    hours = hoursOf(s, old),
+    after = out.aircraft.find(a => a && RR.normReg(a.registration) === k),
+    st = hours === null ? null : FH.stateEvent(old, after, {
+      date: today(),
+      hours
+    }),
+    hist = histOf(s);
+  for (const key of hist.removed) out = FH.removeEvent(out, d.registration, hist.base[Number(key.slice(1))], {
+    by,
+    now
+  }) || out;
+  for (const e of [...hist.added, ...(st ? [st] : [])]) out = FH.addEvent(out, d.registration, e, {
+    by,
+    now
+  }).file || out;
+  return out;
 }
 
 /** Après l'enregistrement d'un appareil dont le type n'a pas de fiche de performances au registre (ni son code ni son type) : la ligne « Créer la

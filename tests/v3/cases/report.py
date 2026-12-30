@@ -766,3 +766,40 @@ def k3484(c):
     c.check_errors()
     c.eq([c.count(f'{R} .f-steps'), _val(c, 'aircraft.0.callsign'), len([n for n in c.note_log() if 'rempli' in n])], [1, 'TEST 7', 1],
          'one screen, the handoff taken once by the opening that stayed', what='reopened')
+
+
+@case('K3482', 'SOG-0989 lot 2, the box « Atterrissage dur » of the report, under the times (the ergonomist, 30 Dec 2026): unchecked at first, no note; checked, its note '
+      'appears and takes the focus; saved, the report carries timeline.hardLanding true and the note (what the maintenance reads); unchecked and saved again, neither '
+      'is left; never counted among the fields to fill; the read sheet says it. Invented flight LFXC -> LFXD, F-GXXX', 'K', tags=('report',), designs=('standard',),
+      screens=True, night=False)
+def k3482(c):
+    if c.lang != 'fr':
+        return
+    c.open('report', docs=_flight())
+    _drawn(c)
+    c.tap(f'{R} [data-do="current"]')
+    c.until(f"document.querySelector('{R} [data-path=\"aircraft.0.registration\"]').value === 'F-GXXX'", what='the flight prefills the form')
+    _type(c, 'aircraft.0.callsign', 'TEST 1')
+    need = lambda: c.js(f"document.querySelector('{R} .f-steps')?.outerHTML || ''")
+    was = need()
+    c.eq(c.js(f"() => [document.querySelector('{R} [data-hard]')?.checked, !!document.querySelector('{R} [data-hardnote]'), (document.querySelector('{R} .rp-hard')?.textContent || '').trim()]"),
+         [False, False, 'Atterrissage dur'], 'unchecked, no note', what='at first')
+    c.tap(f'{R} [data-hard]')
+    c.until(f"document.activeElement === document.querySelector('{R} [data-hardnote]')", what='the note appears and takes the focus')
+    c.page.fill(f'{R} [data-hardnote]', 'Rebond au toucher')
+    c.page.locator(f'{R} [data-hardnote]').blur()
+    c.eq(need(), was, 'the box counts nowhere among the fields to fill', what='not a field to fill')
+    c.shot(f'K3482_case_{c.width}.png')
+    before = set(c.doc_paths('cr/reports/'))
+    c.wait(900)
+    c.tap(f'{R} [data-do="save"]')
+    c.until("/Modification de/.test(document.querySelector('[data-module=report] .rp-head')?.textContent || '')", timeout=8000, what='saved')
+    path = sorted(set(c.doc_paths('cr/reports/')) - before)[0]
+    tl = c.doc(path)['timeline']
+    c.eq([tl.get('hardLanding'), tl.get('hardLandingNote')], [True, 'Rebond au toucher'], 'the report carries the hard landing and its note', what='written')
+    c.tap(f'{R} [data-hard]')
+    c.until(f"!document.querySelector('{R} [data-hardnote]')", what='the note goes with the box')
+    c.wait(900)
+    c.tap(f'{R} [data-do="save"]')
+    c.until_doc(path, lambda d: 'hardLanding' not in d['timeline'] and 'hardLandingNote' not in d['timeline'], 'unchecked: neither is left', timeout=8000)
+    c.check_errors()

@@ -53,17 +53,24 @@ const placed = st => st.ads.filter(x => st.coords?.has(x.ad));
 function rowHtml(ctx, r, wide) {
   return `<li data-reg="${esc(r.reg)}"${r.at ? ` data-fs-ad="${esc(r.at.ad)}"` : ''}><b>${esc(r.reg)}${r.label ? `<small>${esc(r.label)}</small>` : ''}${r.out ? ` <span class="f-badge" data-kind="warn">${esc(ctx.t(TX.out))}</span>` : ''}</b>${sayHtml(ctx, r, { wide })}</li>`;
 }
-/** Les phrases sous la liste, une fois chacune : les heures quand aucune acquisition n'est notée ; les aéronefs sans intervalle de révision
+/** Les phrases sous la liste, une fois chacune : les heures comptées sur les comptes rendus seuls (sans acquisition notée : la phrase
+ *  seule si aucun aéronef n'en a, les aéronefs nommés si certains en ont une) ; les aéronefs sans intervalle de révision
  *  (ni fiche du type, ni défaut de la compagnie : rien sur leur ligne), par immatriculation, au-delà de cinq leur nombre ; '' sinon. */
 export function hoursNote(ctx, st) {
   if (!st) return '';
-  const none = st.rows.filter(r => !r.due).map(r => r.reg),
-    list = none.length > 5 ? ctx.t(TX.acN, {
-      n: none.length
-    }) : none.join(', ');
+  const regs = l => l.length > 5 ? ctx.t(TX.acN, {
+      n: l.length
+    }) : l.join(', '),
+    none = st.rows.filter(r => !r.due).map(r => r.reg),
+    list = regs(none),
+    // les heures : aucune acquisition notée, la phrase seule ; certaines, les autres aéronefs nommés ; toutes, rien
+    bare = st.rows.filter(r => !r.acquired).map(r => r.reg),
+    how = !bare.length ? '' : bare.length === st.rows.length ? ctx.t(TX.fromReports) : ctx.t(TX.fromReportsSome, {
+      list: regs(bare)
+    });
   const n = st.staleUnknown || 0,
     bad = n ? `<p class="f-muted fs-how" data-fs-bad>${esc(n === 1 ? ctx.t(TX.bad1) : ctx.t(TX.badN, { n }))}</p>` : '';
-  return `${bad}${st.fromReportsOnly ? `<p class="f-muted fs-how">${esc(ctx.t(TX.fromReports))}</p>` : ''}${none.length ? `<p class="f-muted fs-how" data-fs-nointerval>${esc(ctx.t(TX.noInterval, { list }))}</p>` : ''}`;
+  return `${bad}${how ? `<p class="f-muted fs-how" data-fs-how>${esc(how)}</p>` : ''}${none.length ? `<p class="f-muted fs-how" data-fs-nointerval>${esc(ctx.t(TX.noInterval, { list }))}</p>` : ''}`;
 }
 const mapLine = (ctx, n) => n === 1 ? ctx.t(TX.map1) : ctx.t(TX.mapN, {
   n

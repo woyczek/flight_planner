@@ -92,8 +92,22 @@ opens its editor (a type without a sheet: its creation), the whole line does too
   sheet's `fuelDensityKgPerL` (aerodb L0 bis), else the company default for that fuel in settings, else no fuel cost, said, never guessed) or, for the flight under way or planned only, Fuel's trip fuel, shown as « estimation
   (plan) ». The cost of a flight and the total per aircraft are lot 3 (SOG-0990); no balance of the airline is summed — the financial
   balance is a later roadmap item.
+- **History in the editor** (L6, lot 2, `history_view.js`; the ergonomist's mockup, 30 Dec 2026): a group « Historique » after the
+  fields, the events newest first (« 12 juin · Révision rapide · 1 204 h · 350 EUR », the note under it; the cost with the airline's
+  currency, the number alone without one) with a trash button, no text, named « Supprimer cet évènement » (« Retirer » stays the
+  aircraft's word); the hard landings of the reports quiet, without a button; the derogatory flights (« 3 vols au-delà de la révision
+  depuis le 21 mai ») in orange at the head while no check / overhaul followed them, else at their date, quiet. « Ajouter » opens one
+  entry line (kind, date and counter prefilled, cost « facultatif », note « une ligne »; two columns at 390, one line wide), its button
+  in the ordinary style; one acquisition per aircraft. Nothing is written before « Enregistrer »: the line of changes says « 1 évènement
+  à enregistrer. Prochaine échéance : … » (or « à supprimer »), the due computed with the pending events. « Enregistrer » writes the
+  state both ways (`state`, `operational`) from « En service » and, on a change of state, a `state` event of the day at the current
+  counter (none without a known counter). The report form has the box « Atterrissage dur » under the times (unchecked; its note only once
+  checked; never a field to fill): `timeline.hardLanding: true`, `timeline.hardLandingNote` (200 characters), both removed when
+  unchecked. The words of the line of state in German and Spanish are those of the sheets (« Kleine Inspektion », « Revisión menor »,
+  « Grundüberholung », « Revisión general »). « Heures comptées sur les comptes rendus seuls » alone when no aircraft has an acquisition;
+  followed by the aircraft without one (their number beyond five) when some have one; none when all have one.
 - **Editor**: registration, the sheet (L2: chosen in a list, § 4), callsigns, base, operator, tactical number, state, maintenance, the
-  history (L6); today the type is free text with its line « type absent de la base » (M2), and « En service » a box (M3; becomes
+  history (L6, above); today the type is free text with its line « type absent de la base » (M2), and « En service » a box (M3; becomes
   the state, L1).
 - **Edit**: the changed fields are listed before the write (« 2 champs changés : … »); the fields the editor does not carry are kept;
   one aircraft changes, the others are untouched; « {r} enregistré… » once written (M3).

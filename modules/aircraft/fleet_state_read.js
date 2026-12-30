@@ -3,6 +3,7 @@
 // (TX) et le rendu de la ligne ne s'écrivent qu'ici. Le calcul est fleet_state.js ; rien n'est écrit.
 //   loadFleetState(ctx, { flights, alive }) → état de toute la flotte (fleetState + libellés, signes, positions des terrains) ; null sans aéronef
 //   inFleet(ctx, reg) → la compagnie courante a-t-elle cet aéronef (ni retiré, ni absent) ? Une lecture de la flotte, aucune de cr/
+//   currencyOf(settings) → la monnaie de la compagnie ou '' ; previewOf(ctx, aircraft, { flights }) → la ligne d'état d'un aéronef tel que l'éditeur le tient (SOG-0989)
 //   stateOf(ctx, reg, { alive }) → { row, settings } | null : l'état d'UN aéronef ; la flotte d'abord, les comptes rendus (cr/) SEULEMENT s'il
 //     est dans la flotte courante (un type seul, un aéronef hors flotte : null sans lire cr/) ; settings : les réglages de la compagnie courante
 //   sayHtml(ctx, r, { wide, parts }) → la ligne d'état ; parts : les morceaux dits, parmi 'at', 'fuel', 'flown', 'due' (tous par défaut)
@@ -36,26 +37,26 @@ export const TX = {
   title: ['État des aéronefs', 'Aircraft status', 'Zustand der Luftfahrzeuge', 'Estado de las aeronaves'],
   onboard: ['{q} à bord', '{q} on board', '{q} an Bord', '{q} a bordo'],
   flown: ['{h} de vol', '{h} flown', '{h} Flugzeit', '{h} de vuelo'],
-  checkIn: ['révision dans {n}\u00a0h', 'check due in {n}\u00a0h', 'Wartung in {n}\u00a0h', 'revisión en {n}\u00a0h'],
+  checkIn: ['révision dans {n}\u00a0h', 'check due in {n}\u00a0h', 'Kleine Inspektion in {n}\u00a0h', 'revisión menor en {n}\u00a0h'],
   overhaulIn: ['grande révision dans {n}\u00a0h', 'overhaul due in {n}\u00a0h', 'Grundüberholung in {n}\u00a0h',
-    'gran revisión en {n}\u00a0h'
+    'revisión general en {n}\u00a0h'
   ],
-  checkLate: ['révision dépassée de {n}\u00a0h', 'check overdue by {n}\u00a0h', 'Wartung {n}\u00a0h überfällig',
-    'revisión superada en {n}\u00a0h'
+  checkLate: ['révision dépassée de {n}\u00a0h', 'check overdue by {n}\u00a0h', 'Kleine Inspektion {n}\u00a0h überfällig',
+    'revisión menor superada en {n}\u00a0h'
   ],
   overhaulLate: ['grande révision dépassée de {n}\u00a0h', 'overhaul overdue by {n}\u00a0h', 'Grundüberholung {n}\u00a0h überfällig',
-    'gran revisión superada en {n}\u00a0h'
+    'revisión general superada en {n}\u00a0h'
   ],
   // SOG-0989 : après un atterrissage dur déclaré, sans grande révision depuis
   overhaulHard: ['grande révision due (atterrissage dur du {d})', 'overhaul due (hard landing on {d})',
     'Grundüberholung fällig (harte Landung am {d})',
-    'gran revisión pendiente (aterrizaje duro del {d})'
+    'revisión general pendiente (aterrizaje duro del {d})'
   ],
-  noCheck: ['aucune révision enregistrée', 'no check recorded', 'keine Wartung erfasst', 'ninguna revisión registrada'],
+  noCheck: ['aucune révision enregistrée', 'no check recorded', 'keine Inspektion erfasst', 'ninguna revisión registrada'],
   // ce qui est demandé et inconnu se DIT, discret (l'ergonome, 30 déc. 2026) ; un zéro, lui, se tait
   fuelUnknown: ['carburant inconnu', 'fuel unknown', 'Kraftstoff unbekannt', 'combustible desconocido'],
   noFlight: ['aucun vol enregistré', 'no flight recorded', 'kein Flug erfasst', 'ningún vuelo registrado'],
-  noInterval: ['Sans intervalle de révision\u202f: {list}.', 'No check interval: {list}.', 'Ohne Wartungsintervall: {list}.',
+  noInterval: ['Sans intervalle de révision\u202f: {list}.', 'No check interval: {list}.', 'Ohne Inspektionsintervall: {list}.',
     'Sin intervalo de revisión: {list}.'
   ],
   site: ['(site)', '(website)', '(Website)', '(sitio)'],
@@ -73,6 +74,10 @@ export const TX = {
     '{n} unlesbare Berichte: der Zustand eines Luftfahrzeugs kann veraltet sein.',
     '{n} informes ilegibles: el estado de una aeronave puede estar desactualizado.'
   ],
+  // SOG-0989 : certains aéronefs ont un compteur d'acquisition, d'autres non : ceux-ci nommés (l'ergonome, 30 déc. 2026)
+  fromReportsSome: ['Heures comptées sur les comptes rendus seuls\u202f: {list}.', 'Hours counted from reports only: {list}.',
+    'Stunden nur aus den Berichten gezählt: {list}.', 'Horas contadas solo a partir de los informes: {list}.'
+  ],
   fromReports: ['Heures comptées sur les comptes rendus seuls.', 'Hours counted from reports only.',
     'Stunden nur aus den Berichten gezählt.',
     'Horas contadas solo a partir de los informes.'
@@ -86,7 +91,7 @@ export const TX = {
   mark: ['{ad}\u202f: {a}', '{ad}: {a}', '{ad}: {a}', '{ad}: {a}'],
   out: ['hors service', 'out of service', 'außer Dienst', 'fuera de servicio'], // le mot de Flotte (sa ligne le porte aussi)
   lateOne: ['{a} · {r}\u202f: {d}', '{a} · {r}: {d}', '{a} · {r}: {d}', '{a} · {r}: {d}'],
-  lateN: ['{a} · {n}\u00a0révisions dépassées', '{a} · {n}\u00a0checks overdue', '{a} · {n}\u00a0Wartungen überfällig',
+  lateN: ['{a} · {n}\u00a0révisions dépassées', '{a} · {n}\u00a0checks overdue', '{a} · {n}\u00a0Inspektionen überfällig',
     '{a} · {n}\u00a0revisiones superadas'
   ],
   mentions: ['Mentions du fond de carte', 'Map background credits', 'Quellen der Hintergrundkarte', 'Créditos del fondo de mapa']
@@ -185,6 +190,7 @@ export async function loadFleetState(ctx, {
       lon: +ad.lon
     });
   }));
+  st.currency = currencyOf(base.settings);
   return alive() ? st : null;
 }
 
@@ -194,6 +200,21 @@ function markStale(st, bad) {
   const regs = new Set((Array.isArray(bad) ? bad : []).filter(Boolean).map(r => normReg(r)));
   for (const r of st.rows) r.stale = regs.has(r.key);
   st.staleUnknown = (Array.isArray(bad) ? bad : []).filter(r => !r).length;
+}
+
+/** Une monnaie choisie par la compagnie : trois capitales (ISO 4217), sinon '' (jamais une monnaie supposée). */
+export const currencyOf = settings => typeof settings?.currency === 'string' && /^[A-Z]{3}$/.test(settings.currency) ? settings.currency :
+  '';
+
+/** La ligne d'état d'un aéronef tel que l'éditeur le tient (SOG-0989 : ses évènements à enregistrer compris), d'après `flights` : la
+ *  prochaine échéance que la ligne des changements dit avant « Enregistrer ». null sans flotte lisible ou écran quitté. */
+export async function previewOf(ctx, aircraft, {
+  flights = [],
+  alive = () => true
+} = {}) {
+  const base = await readBase(ctx, alive),
+    st = base && await compute(ctx, base, [aircraft], flights, alive);
+  return st?.rows[0] && alive() ? st.rows[0] : null;
 }
 
 /** L'aéronef de la flotte lue dont l'immatriculation est `reg` (même identité que la flotte : normReg), pas retiré ; null sinon. */

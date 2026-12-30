@@ -127,6 +127,7 @@ export function fleetState({
       acquired: !!acq,
       due: dueOf(a, ev, minutes, sheet, defaults, hard),
       hard,
+      hards: hardOf(own),
       derog: derogations({
         ev,
         flights: own,

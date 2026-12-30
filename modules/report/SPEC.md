@@ -220,7 +220,7 @@ keys added. **To the V2 YAML entry**: drop `schema`, `updated_at`, `by`; every o
 | `environment` | object | `metar`, `taf`, `wind`, `temperature`, `qnh`, `visibility`, `ceiling`, `precipitation`, `turbulence`, `icing`, `seaState`, `illumination`, `sunrise`, `sunset`, `dayNight` | same |
 | `navigation` | object | `dep`, `arr`, `altn`, `route`, `waypoints`, `coordinates`, `altitude`, `minAltitude`, `speed`, `distanceNm`, `area`, `radiusNm`, `corridor`, `orbit` | same |
 | `capabilities[]` | list | capability codes | same |
-| `timeline` | object | `briefing`, `engineStart`, `offBlock`, `takeoff`, `zoneEntry`, `missionStart`, `missionEnd`, `zoneExit`, `landing`, `onBlock`, `shutdown` (HH:MM) | same |
+| `timeline` | object | `briefing`, `engineStart`, `offBlock`, `takeoff`, `zoneEntry`, `missionStart`, `missionEnd`, `zoneExit`, `landing`, `onBlock`, `shutdown` (HH:MM); `hardLanding: true` and `hardLandingNote` (200 characters) only when the box « Atterrissage dur » under the times is checked (SOG-0989: read by Maintenance, aircraft SPEC § 3 bis; never a field to fill) | same |
 | `fuel` | object | `unit` (kg, lb, L, USG), `start`, `taxi`, `takeoff`, `onTaskArrival`, `onStation`, `taskDeparture`, `landing`, `block`, `reserve`, `diversion` | same |
 | `legs[]`, `events[]` | list | legs (from, to, times, pax, cargo) and events (time, type, position…) | same |
 | `missionData.<family>` | object | the family's data; HEMS: `service`, `outcome`, `resources`, `incidentType`, `patientProfile`, `medicalization`, `patients`, `sceneLocation`, `coordinates`, `conditions`, `weatherRemarks`, `densityAltitude`, `medicalNotes`, `alert`, `patientContact`, `destinationArrival`, `destinations[]` { `name`, `arrival`, `departure`, `note` } | same |

@@ -155,6 +155,10 @@ const TX = {
   nothing: L('Rien à reprendre : les champs sont déjà remplis.', 'Nothing to take: the fields are already filled.',
     'Nichts zu übernehmen: die Felder sind schon ausgefüllt.', 'Nada que tomar: los campos ya están rellenados.'),
   more: L('Plus de champs', 'More fields', 'Weitere Felder', 'Más campos'),
+  // SOG-0989 : l'atterrissage dur déclaré au compte rendu (lu par la maintenance : la grande révision devient due)
+  hard: L('Atterrissage dur', 'Hard landing', 'Harte Landung', 'Aterrizaje duro'),
+  hardNote: L('Note de l’atterrissage dur', 'Hard landing note', 'Notiz zur harten Landung', 'Nota del aterrizaje duro'),
+  yes: L('Oui', 'Yes', 'Ja', 'Sí'),
   dep: L('Départ (OACI)', 'Departure (ICAO)', 'Abflug (ICAO)', 'Salida (OACI)'),
   arr: L('Arrivée (OACI)', 'Arrival (ICAO)', 'Ankunft (ICAO)', 'Llegada (OACI)'),
   family: L('Famille', 'Family', 'Familie', 'Familia'),
@@ -798,6 +802,7 @@ const STYLE = `
 }
 [data-module="report"] .f-steps>[data-todo]::after{content:" · " attr(data-todo);font-weight:400}
 [data-module="report"] .rp-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;margin-bottom:8px}
+[data-module="report"] .rp-hard{display:flex;gap:8px;align-items:center;min-height:var(--sog-touch);margin-top:4px}
 [data-module="report"] .rp-src{margin:0 0 6px;color:var(--sog-muted);font-size:var(--sog-size-xs);overflow-wrap:anywhere} /* provenance du préremplissage, une ligne muette */
 [data-module="report"] .rp-dock{position:sticky;bottom:var(--f-tab-space,0px);z-index:2;background:var(--sog-bg);padding-bottom:var(--sog-gap-s)} /* la barre et sa note restent ensemble en bas */
 [data-module="report"] .rp-dock>.f-bar{position:static;margin:0}
@@ -1252,7 +1257,7 @@ function renderBody() {
         <div class="f-card"><h2>${esc(tt(TX.steps[0]))}</h2>
           ${grid(flightFields, [...flightFields, ...timeFields])}
           <h3>${esc(lab(L('Heures', 'Times', 'Zeiten', 'Horas')))}</h3>
-          ${grid(timeFields, false)}</div>
+          ${grid(timeFields, false)}${hardHtml()}</div>
         <details class="f-card"><summary>${esc(tt(TX.more))}</summary>${grid([FIELDS.callsignPrefix, FIELDS.callsignNumber, FIELDS.callsignFpl, FIELDS.baseDeparture, FIELDS.baseReturn, FIELDS.landingAd, FIELDS.altn])}</details>
         <details class="f-card" data-recent><summary>${esc(tt(TX.recent))}</summary><div class="f-list" data-recentlist></div></details>
         ${ER.cardHtml({ path: S.path, by: S.by, tri: S.ctx.identity.trigram, atLauncher: S.gate?.path === S.path && S.gate.on, tt, esc })}
@@ -1357,7 +1362,10 @@ function sheetHtml() {
       FIELDS.callsignNumber, FIELDS.callsignFpl, FIELDS.baseDeparture, FIELDS.baseReturn, FIELDS.landingAd, FIELDS.altn
     ]) + sub(lab(L('Heures', 'Times', 'Zeiten', 'Horas')), sheetFields([FIELDS.engineStart, FIELDS.takeoff, FIELDS.landing,
       FIELDS.shutdown
-    ])),
+    ]) + (m.timeline?.hardLanding === true ? sheetPairs([
+      [tt(TX.hard), typeof m.timeline.hardLandingNote === 'string' && m.timeline.hardLandingNote ? m.timeline.hardLandingNote : tt(TX
+        .yes)]
+    ]) : '')),
     // la famille et la série côte à côte : une seule liste
     mission = sheetPairs([
       [tt(TX.family), famText(m.family)], ...fieldRows([FIELDS.series, FIELDS.missionNumber])
@@ -1824,6 +1832,32 @@ function fieldOf(path) {
     .map(b => b.collection).filter(Boolean).map(c => path.startsWith(`${c.path}.`) && c.fields.find(x => x.path === path.slice(c.path.length +
       1).replace(/^\d+\./, ''))).find(Boolean);
 }
+/** SOG-0989 : la case « Atterrissage dur » sous les heures, décochée d'office ; sa note seulement une fois cochée. Ni l'une ni l'autre ne
+ *  compte parmi les champs à remplir. */
+function hardHtml() {
+  const tl = S.m.timeline || {},
+    on = tl.hardLanding === true;
+  return `<label class="rp-hard"><input type="checkbox" data-hard${on ? ' checked' : ''}> ${esc(tt(TX.hard))}</label>${on ? `<div class="f-grid"><label class="f-field f-full"><span>${esc(tt(TX.hardNote))}</span><input data-hardnote maxlength="200" autocomplete="off" value="${esc(typeof tl.hardLandingNote === 'string' ? tl.hardLandingNote : '')}"></label></div>` : ''}`;
+}
+/** La case et sa note lues dans la mission : cochée, `timeline.hardLanding: true` (et la note si elle est écrite) ; décochée, ni l'une
+ *  ni l'autre (rien d'écrit pour un atterrissage ordinaire). */
+function hardInput(el) {
+  const tl = S.m.timeline ||= {};
+  if (el.dataset.hard !== undefined) {
+    if (el.checked) tl.hardLanding = true;
+    else {
+      delete tl.hardLanding;
+      delete tl.hardLandingNote;
+    }
+    saveDraft();
+    render();
+    return el.checked ? S.body.querySelector('[data-hardnote]')?.focus() : S.body.querySelector('[data-hard]')?.focus();
+  }
+  const t = el.value.replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (t) tl.hardLandingNote = t;
+  else delete tl.hardLandingNote;
+  saveDraft();
+}
 /** Valeur saisie d'un contrôle (nombre pour les champs numériques, majuscules pour les codes). */
 function readControl(el) {
   const path = el.dataset.path;
@@ -1851,6 +1885,8 @@ function onInput(e) {
     }
     return;
   }
+  if (el.dataset.hard !== undefined || el.dataset.hardnote !== undefined) return e.type === 'change' || el.dataset.hardnote !==
+    undefined ? hardInput(el) : undefined;
   if (el.dataset.load && loadNow()) {
     S.m.load ||= {};
     // la charge : un entier de 0 à 999 999, vide sinon (rien d'inventé)

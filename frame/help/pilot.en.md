@@ -630,6 +630,8 @@ pasted text: an ICAO flight plan, the page of a flight from the IVAO tracker or 
 are filled; the “Prefilled from: …” line under the card’s title says where they come from. If a source gives something else for fields already entered, a button offers
 to replace them.
 
+<a id="report-hard"></a>**Hard landing.** Under the times, check « Hard landing » after a rough landing and say in one line what happened. Maintenance reads it: the aircraft's overhaul becomes due. Unchecked, nothing is noted.
+
 <a id="report-step-2"></a>**The mission.** At the second step: the family, said by its acronym then its name ("SAR · Personnel recovery", suggested from your last report), the series, the mission identifier
 if the flight follows one, then the blocks specific to the family. Some blocks only appear for one series (for example
 VIP or ferry for special missions). Until you open this step it is marked "to check" instead of ✓: the family and
