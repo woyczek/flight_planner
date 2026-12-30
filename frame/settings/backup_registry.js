@@ -147,7 +147,7 @@
   const DATABASES = Object.freeze({
     sogFrame: 'secret', // `device/keys.json` y est : jamais lue directement, seulement par dump()
     sogGithubData: 'derived',
-    defaIndex: 'unsorted', // les registres des missions et des CR (MissionIndex, ReportIndex) : schéma fermé et bornes à écrire avant de la sauvegarder ; ses miroirs missionRegistry:v1 et missionCoreLedger:v2 sont sauvegardés (absents au-delà de 2 Mo)
+    defaIndex: 'work', // LOT 2 : SEULS ses magasins `missions`, `reports` et `meta` (les lignes « missions » et « reports ») entrent dans le fichier, par un schéma fermé (backup.js) ; la reprise n'écrit que `missions` (les CR : la fusion est celle du registre des CR) ; `availability` (le motif d'une indisponibilité), `assignments`, `files`, `readMarks` JAMAIS. Avant : // les registres des missions et des CR (MissionIndex, ReportIndex) : schéma fermé et bornes à écrire avant de la sauvegarder ; ses miroirs missionRegistry:v1 et missionCoreLedger:v2 sont sauvegardés (absents au-delà de 2 Mo)
     missionCore: 'place', // des poignées de dossiers du poste (non exportables), pas de contenu de mission
     'sia-map-parser': 'derived',
     FlightPerfCache: 'derived',

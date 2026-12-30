@@ -29097,21 +29097,27 @@ def k3395(c):
         return [...h.matchAll(/<p data-(backup-[a-z]+)>([^<]*)<\/p>/g)].map(m => [m[1], m[2]]); };
       const at = '2026-12-24T10:00:00.000Z';
       const out = { mine, theirs,
-        never: lines({}, undefined), last: lines({ lastBackup: { at, missions: 2, drafts: 1 } }, undefined),
-        since: lines({ lastBackup: { at, missions: 2, drafts: 1 } }, '7'), unknown: lines({ lastBackup: { at, missions: 2, drafts: 1 } }, 'abc'),
-        zero: lines({ lastBackup: { at, missions: 2, drafts: 1 } }, '0'), out: lines({ lastBackup: { at, missions: null, drafts: 1 } }, undefined),
-        outNone: lines({ lastBackup: { at, missions: null, drafts: 0 } }, undefined), onlyM: lines({ lastBackup: { at, missions: 2, drafts: 0 } }, undefined), onlyD: lines({ lastBackup: { at, missions: 0, drafts: 1 } }, undefined), bad: lines({ lastBackup: { at, missions: -3, drafts: '4' } }, undefined) };
+        never: lines({}, undefined), last: lines({ lastBackup: { at, docs: { missions: 2, reports: 3, drafts: 1 }, old: { missions: 5, drafts: 1 } } }, undefined),
+        since: lines({ lastBackup: { at, docs: { missions: 2, reports: 0, drafts: 1 }, old: { missions: 0, drafts: 0 } } }, '7'), unknown: lines({ lastBackup: { at, docs: { missions: 2, reports: 0, drafts: 1 } } }, 'abc'),
+        zero: lines({ lastBackup: { at, docs: { missions: 2, reports: 0, drafts: 1 } } }, '0'), out: lines({ lastBackup: { at, docs: { missions: 2, reports: 0, drafts: 0 }, old: { missions: null, drafts: 1 } } }, undefined),
+        outNone: lines({ lastBackup: { at, docs: { missions: 0, reports: 0, drafts: 0 }, old: { missions: null, drafts: 0 } } }, undefined),
+        big: lines({ lastBackup: { at, docs: { missions: 1, reports: 0, drafts: 0 }, old: { missions: null, drafts: 0 }, big: { missions: true, reports: true } } }, undefined),
+        bigReports: lines({ lastBackup: { at, docs: { missions: 1, reports: 0, drafts: 0 }, old: { missions: 4, drafts: 0 }, big: { reports: true } } }, undefined),
+        onlyM: lines({ lastBackup: { at, docs: { missions: 2 } } }, undefined), onlyD: lines({ lastBackup: { at, docs: { drafts: 1 } } }, undefined),
+        bad: lines({ lastBackup: { at, docs: { missions: -3, reports: 1.5, drafts: '4' }, old: { missions: 'x', drafts: -1 } } }, undefined), lot1: lines({ lastBackup: { at, missions: 2, drafts: 1 } }, undefined), seen: lines({ lastBackup: { at, seen: {} } }, undefined) };
       out.words = Object.fromEntries(Object.entries(T).filter(([k]) => k.startsWith('bk')).map(([k, row]) => [k, row.map(x => [typeof x, (x.match(/\{\w+\}/g) || []).sort().join(',')])]));
-      out.hostile = S.statusHtml({ c: { t }, prefs: { lastBackup: { at: '<img src=x onerror=1>', missions: 1, drafts: 0 } } });
+      out.hostile = S.statusHtml({ c: { t }, prefs: { lastBackup: { at: '<img src=x onerror=1>', docs: { missions: 1 } } } });
       return out;
     """.replace('__RESET__', json.dumps(reset)), screen=True)
     c.eq(got['mine'], got['theirs'], 'the counter is read like the reset reads it, on every kind of value', what='strict reading')
     c.eq(got['mine'], [None, None, {'n': 7}, {'n': 1000000}, {'n': None}, {'n': None}, {'n': None}, {'n': None}, {'n': None}, {'n': None}, {'n': None}], 'absent and « 0 » say nothing new; an integer from 1 to 1 000 000 is a number; anything else says the generic sentence (never silence)', what='values')
     c.eq(got['never'], [['backup-last', 'Jamais sauvegardé. Vos missions et brouillons ne sont gardés que sur cet appareil.']], 'never backed up: ONE line, the one of the SPEC', what='never')
-    c.eq(got['last'], [['backup-last', 'Dernière sauvegarde : M 2026-12-24 · 2 mission(s), 1 brouillon(s).']], 'the last backup: the date, the numbers of this browser, and nothing new since', what='last')
-    c.eq(got['out'], [['backup-last', 'Dernière sauvegarde : M 2026-12-24 · 1 brouillon(s). Les missions de cet appareil ne sont pas dans ce fichier.']], 'the missions were NOT in the file (`missions: null`): the line says so, in place of the number, never « 0 missions »', what='missions out')
-    c.eq([got['outNone'][0][1], got['onlyM'][0][1], got['onlyD'][0][1]], ['Dernière sauvegarde : M 2026-12-24. Les missions de cet appareil ne sont pas dans ce fichier.', 'Dernière sauvegarde : M 2026-12-24 · 2 mission(s).', 'Dernière sauvegarde : M 2026-12-24 · 1 brouillon(s).'], 'a zero is never said (the ergonomist, 29 Dec): no « 0 brouillon », no « 0 mission »; with the missions out, the sentence that says so and nothing before it', what='zero is silent')
-    c.eq([len(got['since']), len(got['unknown']), len(got['zero']), len(got['last'])], [1, 1, 1, 1], 'NO line about what changed since, whatever the counter says (seven, not a number, zero, nothing): the counter is written by the OLD pages only, « Rien de nouveau depuis » would be false for a pilot who writes in V3 (the ergonomist, 30 Dec 2026)', what='no since line')
+    c.eq(got['last'], [['backup-last', 'Dernière sauvegarde : M 2026-12-24 · 2 mission(s), 3 compte(s) rendu(s), 1 brouillon(s). Des anciennes pages : 5 mission(s), 1 brouillon(s).']], 'the last backup counts what the V3 WROTE (the documents missions/…, cr/reports/…, the drafts), then what the OLD pages held, in a sentence of its own, with no line « depuis » when the backup has no fingerprint of the documents', what='last')
+    c.eq(got['out'], [['backup-last', 'Dernière sauvegarde : M 2026-12-24 · 2 mission(s). Des anciennes pages : 1 brouillon(s). Les missions des anciennes pages ne sont pas dans ce fichier.']], 'the missions of the OLD pages were NOT in the file (`old.missions: null`): the line says so in their words, never « 0 missions », and the missions of the V3 are still counted', what='missions out')
+    c.eq([got['outNone'][0][1], got['onlyM'][0][1], got['onlyD'][0][1]], ['Dernière sauvegarde : M 2026-12-24. Les missions des anciennes pages ne sont pas dans ce fichier.', 'Dernière sauvegarde : M 2026-12-24 · 2 mission(s).', 'Dernière sauvegarde : M 2026-12-24 · 1 brouillon(s).'], 'a zero is never said (the ergonomist, 29 Dec): no « 0 brouillon », no « 0 mission »; with the missions of the old pages out, the sentence that says so and nothing before it', what='zero is silent')
+    c.eq([got['big'][0][1], got['bigReports'][0][1]], ['Dernière sauvegarde : M 2026-12-24 · 1 mission(s). Les missions des anciennes pages ne sont pas dans ce fichier : elles sont trop volumineuses. Les comptes rendus des anciennes pages ne sont pas dans ce fichier : ils sont trop volumineux.', 'Dernière sauvegarde : M 2026-12-24 · 1 mission(s). Des anciennes pages : 4 mission(s). Les comptes rendus des anciennes pages ne sont pas dans ce fichier : ils sont trop volumineux.'], 'a store of the old pages that is too big is left out ALONE and said (« trop volumineux/volumineuses »), instead of « not in this file » for the missions; the other store and the V3 stay counted', what='too many')
+    c.eq(got['lot1'][0][1], 'Dernière sauvegarde : M 2026-12-24.', 'the shape of the first lot (`missions`, `drafts` at the top) says nothing of the counts: the date only', what='lot 1 shape')
+    c.eq([len(got['since']), len(got['unknown']), len(got['zero']), got['seen']], [1, 1, 1, [['backup-last', 'Dernière sauvegarde : M 2026-12-24.'], ['backup-since', '']]], 'the counter of the old pages is NOT read any more: no line « depuis » without a fingerprint of the documents of the backup (`seen`); with one, the line is drawn EMPTY and filled apart, once the card is drawn (the frame\'s copies are read then)', what='since line')
     c.eq(got['bad'][0], ['backup-last', 'Dernière sauvegarde : M 2026-12-24.'], 'a count that is not a whole number of zero or more is taken for zero, which is not said, never shown as it is written', what='bad counts')
     c.ok('<img' not in got['hostile'], got['hostile'], 'the line draws text, never markup')
     bad = [k for k, rows in got['words'].items() if len(rows) != 4 or any(r[0] != 'string' for r in rows) or len({r[1] for r in rows}) != 1]
@@ -29189,7 +29195,9 @@ def k3397(c):
         'take': {'fr': 'Reprendre une sauvegarde…', 'en': 'Restore a backup…', 'de': 'Sicherung übernehmen…', 'es': 'Recuperar una copia…'},
         'never': {'fr': 'Jamais sauvegardé. Vos missions et brouillons ne sont gardés que sur cet appareil.', 'en': 'Never backed up. Your missions and drafts are kept only on this device.',
                   'de': 'Noch nie gesichert. Ihre Missionen und Entwürfe werden nur auf diesem Gerät aufbewahrt.', 'es': 'Nunca se ha guardado una copia. Sus misiones y borradores solo se conservan en este dispositivo.'},
-        'last': {'fr': r'^Dernière sauvegarde : .+ · 2 missions, 1 brouillon\.$', 'en': r'^Last backup: .+ · 2 missions, 1 draft\.$', 'de': r'^Letzte Sicherung: .+ · Missionen: 2, Entwürfe: 1\.$', 'es': r'^Última copia: .+ · misiones: 2, borradores: 1\.$'},
+        'last': {'fr': r'^Dernière sauvegarde : .+\. Des anciennes pages : 2 missions, 1 brouillon\.$', 'en': r'^Last backup: .+\. From the old pages: 2 missions, 1 draft\.$', 'de': r'^Letzte Sicherung: .+\. Aus den alten Seiten: Missionen: 2, Entwürfe: 1\.$', 'es': r'^Última copia: .+\. De las páginas antiguas: misiones: 2, borradores: 1\.$'},
+        'todo': {'fr': r'^Depuis : 1 compte rendu à sauvegarder\.$', 'en': r'^Since then: 1 report to back up\.$', 'de': r'^Seitdem zu sichern – Berichte: 1\.$', 'es': r'^Por guardar desde entonces — informes: 1\.$'},
+        'since': {'fr': 'Rien de nouveau depuis.', 'en': 'Nothing new since.', 'de': 'Seitdem nichts Neues.', 'es': 'Nada nuevo desde entonces.'},
         'hash': {'fr': 'Ce fichier est abîmé : rien n’a été repris.', 'en': 'This file is damaged: nothing was taken.', 'de': 'Diese Datei ist beschädigt: Es wurde nichts übernommen.', 'es': 'Este fichero está dañado: no se ha recuperado nada.'},
         'newer': {'fr': 'Ce fichier vient d’une version plus récente de la suite : mettez-la à jour, puis reprenez-le. Rien n’a été repris.',
                   'en': 'This file comes from a newer version of the suite: update it, then restore it. Nothing was taken.',
@@ -29227,14 +29235,16 @@ def k3397(c):
     c.ok('returnUrl' not in json.loads(f['local']['missionEditDraft:v1']) and 'k-0123456789abcdef' not in text, '', 'no return address in the draft, no token anywhere in the file')
     c.until("/%s/.test(document.querySelector('[data-card=backup] [data-backup-last]')?.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' '))" % words['last'][c.lang].replace('/', '\\/'), timeout=10000, what='the last backup is said')
     c.ok(re.search(w('last'), line('last')), line('last'), 'the card says the last backup with the numbers of this browser')
-    c.eq(c.count('[data-card=backup] [data-backup-since]'), 0, 'and NO line about what changed since, whatever the counter says', what='since absent')
-    # a document of the V3 written AFTER the backup: the screen still does not say « nothing new since »
+    c.until("/%s/.test(document.querySelector('[data-card=backup] [data-backup-since]')?.textContent.trim())" % words['since'][c.lang].replace('.', '\\.'), timeout=10000, what='the line « since » is filled apart, once the card is drawn')
+    c.eq(line('since'), w('since'), 'and nothing new since: PROVEN by the documents of the V3 compared to the fingerprint of the backup (not by the counter of the old pages)', what='since')
+    # a report of the V3 written AFTER the backup: the line says what is to be backed up, never « nothing new »
     c.js(_SEED_JS, [['cr/reports/2026/R-APRES.json', {'id': 'R-APRES', 'text': 'after the backup'}, 'record']])
-    c.page.wait_for_timeout(500)
-    c.ok(not re.search(r'Rien de nouveau|Nothing new|nichts Neues|Nada nuevo', norm(c.text('[data-card=backup]'))), norm(c.text('[data-card=backup]')), 'a report of the V3 written after the backup: the card never says « nothing new since »')
+    c.page.reload()
+    c.until("!!document.querySelector('[data-card=backup] [data-backup-since]')?.textContent.trim()", timeout=20000, what='the line « since » after the report')
+    c.ok(re.search(words['todo'][c.lang], line('since')), line('since'), 'a report of the V3 written after the backup: the line says what is to be backed up')
     c.eq(c.js("() => localStorage.getItem('defaLocalStore:pending')"), '0', 'the counter is at « 0 »', what='counter')
     last = c.doc('device/settings.json')['lastBackup']
-    c.eq([sorted(last), last['missions'], last['drafts']], [['at', 'drafts', 'missions'], 2, 1], '`lastBackup` holds the date and the two numbers, nothing else', what='lastBackup')
+    c.eq([sorted(last), last['docs'], last['old']], [['at', 'docs', 'old'], {'missions': 0, 'reports': 0, 'drafts': 0}, {'missions': 2, 'drafts': 1}], '`lastBackup` holds the date, what the V3 wrote (documents: none here) and what the OLD pages held (the mirror and its draft), nothing else', what='lastBackup')
     c.shot(f'K3397_{c.width}_{c.lang}_apres_sauvegarde.png')
     # a device that has lost its work: the file is taken back; the device keeps its own value of a key it has
     c.js("() => { localStorage.removeItem('missionRegistry:v1'); localStorage.removeItem('missionEditDraft:v1'); localStorage.setItem('fpClimbX', '9'); localStorage.removeItem('missionSendKey:v1') }")
@@ -29309,20 +29319,20 @@ def k3397(c):
       'K', designs=('standard',), screens=False, phone=True, night=False, langs4=True, tags=('backup',),
       rule='SPEC § 9 of frame/settings (the ergonomist, 29 Dec 2026): a backup that writes « 0 missions » when there are some is a silent loss; the line and the note say « Les missions de cet appareil ne sont pas dans ce fichier. » (the base of the missions comes with the lot 2)')
 def k3420(c):
-    out = {'fr': 'Les missions de cet appareil ne sont pas dans ce fichier.', 'en': 'The missions on this device are not in this file.', 'de': 'Die Missionen dieses Geräts sind nicht in dieser Datei.', 'es': 'Las misiones de este dispositivo no están en este archivo.'}[c.lang]
+    out = {'fr': 'Les missions des anciennes pages ne sont pas dans ce fichier.', 'en': 'The missions of the old pages are not in this file.', 'de': 'Die Missionen der alten Seiten sind nicht in dieser Datei.', 'es': 'Las misiones de las páginas antiguas no están en este archivo.'}[c.lang]
     c.page.clock.set_fixed_time('2026-12-24T10:00:00Z')
     c.open('settings?card=backup', docs=LEVEL3)
     c.until("!!document.querySelector('[data-card=backup] [data-backup-last]') && !!window.FrameData", timeout=20000, what='the Backup card')
-    # the base of the missions holds one mission, the copy of the index is not there (it was removed above 2 Mio)
+    # the base of the missions holds one mission whose folder climbs out (the closed schema of the lot 2 drops that row), the copy of the index is not there (it was removed above 2 Mio): the missions are still OUT of the file
     c.js("""async () => { localStorage.removeItem('missionRegistry:v1'); await new Promise((res, rej) => { const r = indexedDB.open('defaIndex', 2); r.onupgradeneeded = () => r.result.createObjectStore('missions', { keyPath: 'k' });
-      r.onerror = () => rej(r.error); r.onsuccess = () => { const tx = r.result.transaction('missions', 'readwrite'); tx.objectStore('missions').put({ k: 'M1', m: { id: 'M1' } }); tx.oncomplete = () => { r.result.close(); res() } } }) }""")
+      r.onerror = () => rej(r.error); r.onsuccess = () => { const tx = r.result.transaction('missions', 'readwrite'); tx.objectStore('missions').put({ k: 'M1', m: { id: 'M1', folder: '../x' } }); tx.oncomplete = () => { r.result.close(); res() } } }) }""")
     c.tap('[data-card=backup] [data-act=export]')
     c.until("!!document.querySelector('#fNotes .f-note[data-kind=warn]')", timeout=20000, what='the warning note')
     notes = norm(c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"))
     c.ok(out in notes and not re.search(r'\b0\b[^|]*(mission|Mission|misi)', notes), notes, 'the note warns that the missions are not in the file, and never says « 0 missions »')
     c.until("/%s/.test(document.querySelector('[data-card=backup] [data-backup-last]')?.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' '))" % out.replace('.', '\\.'), timeout=10000, what='the line says the same')
     c.ok(not re.search(r'\b0 (mission|Mission|misi)', norm(c.text('[data-card=backup] [data-backup-last]'))), norm(c.text('[data-card=backup] [data-backup-last]')), 'in place of the number of missions, the sentence: never « 0 missions »')
-    c.eq(c.doc('device/settings.json')['lastBackup']['missions'], None, '`lastBackup` keeps « null » for the missions, never a zero', what='lastBackup')
+    c.eq(c.doc('device/settings.json')['lastBackup']['old']['missions'], None, '`lastBackup` keeps « null » for the missions of the old pages, never a zero', what='lastBackup')
     c.shot(f'K3420_{c.width}_{c.lang}_missions_hors_fichier.png')
     c.check_errors()
 
@@ -29353,3 +29363,389 @@ def k3421(c):
     c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end')
     c.ok(not c.js("() => FrameData.cached('device/availability/').then(l => l.some(d => d.path === 'device/availability/ABC/2026-W52.json'))"), '', 'a take-back never writes a document of `device/` in merge mode')
     c.check_errors()
+
+
+_FAKE_IDB = r"""
+  const later = f => setTimeout(f, 0);
+  const fakeIdb = (init, opts = {}) => {
+    const d = init ? { missions: new Map(init.missions || []), meta: new Map(init.meta || []), availability: new Map(init.availability || []), ...(init.reports ? { reports: new Map(init.reports) } : {}) } : null;
+    const log = { opened: 0, aborted: 0, writes: [], closed: 0 };
+    const makeTx = (names, mode) => {
+      const tx = {}; let pend = 0, dead = false, adds = 0;
+      const snap = new Map(Object.entries(d).map(([k, m]) => [k, new Map(m)]));
+      const fail = () => { if (dead) return; dead = true; for (const [k, m] of snap) d[k] = m; later(() => tx.onabort && tx.onabort()); };
+      const req = fn => { const q = {}; pend++; later(() => { if (dead) return;
+        try { q.result = fn(); } catch (e) { q.error = e; let prevented = false; q.onerror && q.onerror({ target: { error: e }, preventDefault() { prevented = true; }, stopPropagation() {} }); if (!prevented) return fail(); }
+        if (!q.error && q.onsuccess) q.onsuccess(); pend--; if (!pend) later(() => { if (!dead) tx.oncomplete && tx.oncomplete(); }); }); return q; };
+      tx.objectStore = name => ({
+        add: row => { if (opts.throwOnAdd) throw new Error('TransactionInactiveError'); return req(() => { if (mode !== 'readwrite') throw new Error('readonly'); if (opts.quotaAfter != null && adds >= opts.quotaAfter) throw new Error('quota'); const key = row.k ?? row.key;
+          if (d[name].has(key)) throw { constraint: true, name: 'ConstraintError' }; d[name].set(key, row); adds++; log.writes.push(['add', name, key]); return key; }); },
+        put: row => req(() => { if (mode !== 'readwrite') throw new Error('readonly'); const key = row.k ?? row.key; d[name].set(key, row); log.writes.push(['put', name, key]); return key; }),
+        delete: k => req(() => { log.writes.push(['delete', name, k]); d[name].delete(k); }), clear: () => req(() => { log.writes.push(['clear', name]); d[name].clear(); }),
+        get: k => req(() => d[name].get(k)), getAll: () => req(() => [...d[name].values()]), getAllKeys: () => req(() => [...d[name].keys()].filter(k => !(opts.hide || []).includes(k))), count: () => req(() => opts.countOf?.[name] ?? opts.count ?? d[name].size)
+      });
+      return tx;
+    };
+    return { log, get data() { return d; },
+      databases: async () => d || opts.race ? [{ name: 'defaIndex' }] : [],
+      open: name => { const q = {}; log.opened++; later(() => {
+        if (!d) { q.result = {}; q.transaction = { abort() { log.aborted++; } }; q.onupgradeneeded && q.onupgradeneeded(); later(() => q.onerror && q.onerror()); return; }
+        q.result = { objectStoreNames: { contains: s => d[s] !== undefined && !(opts.missing || []).includes(s) }, close() { log.closed++; }, transaction: makeTx };
+        q.onsuccess && q.onsuccess(); }); return q; } };
+  };
+"""
+
+
+@case('K3422', 'Settings › Backup, the base of the missions in the file: the closed schema (lot 2) — only the stores `missions` and `meta`, a row that is out of schema is dropped and COUNTED, never corrected; the reason of an unavailability (`availability`) and every other store never enter, from the build or from a file with a right hash',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup', 'security'),
+      rule='Sécurisation, 30 Dec 2026, C1–C4 and C3: `k` and `m` closed, `k` coherent with `m.id`, no `__proto__`/`constructor`/`prototype` key at any level, a folder is a RELATIVE path, no secret or place in the other values; `availability` never (like K3421)')
+def k3422(c):
+    got = _backup_node(c, r"""
+      const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
+      const row = (k, m) => ({ k, m });
+      const proto = JSON.parse('{"id":"P1","__proto__":{"x":1}}'), nested = JSON.parse('{"id":"P2","a":{"b":[{"constructor":{"x":1}}]}}');
+      let deep = { id: 'D1' }; let cur = deep; for (let i = 0; i < 14; i++) { cur.n = {}; cur = cur.n; }
+      const good = [row('M1', { id: 'M1', title: 'A', folder: 'missions/2026/x' }), row('M1+', { id: 'M1', title: 'dup' }), row('~dossier|titre', { title: 'sans id', folder: '' }), row('M5', { id: 'M5', source: 'commande' })];
+      const bad = {
+        mismatch: row('M9', { id: 'M1' }), noTilde: row('X', { title: 'a' }), up: row('F1', { id: 'F1', folder: '../x' }), drive: row('F2', { id: 'F2', folder: 'C:\\x' }), abs: row('F3', { id: 'F3', folder: '/abs' }),
+        unc: row('F4', { id: 'F4', folder: '\\\\srv\\x' }), twice: row('F5', { id: 'F5', folder: 'a//b' }), mid: row('F6', { id: 'F6', folder: 'a/../b' }), long: row('F7', { id: 'F7', folder: 'a'.repeat(261) }),
+        proto: row('P1', proto), nested: row('P2', nested), deep: row('D1', deep), secret: row('S1', { id: 'S1', note: 'ghp_' + 'a'.repeat(36) }), place: row('L1', { id: 'L1', note: 'C:\\Users\\Jeanne\\x' }),
+        key513: row('K'.repeat(513), { id: 'K'.repeat(513) }), ctl: row('C\u0001', { id: 'C\u0001' }), extra: { k: 'E1', m: { id: 'E1' }, x: 1 }, huge: row('H1', { id: 'H1', t: 'x'.repeat(270000) }), numeric: row('N1', { id: 7 })
+      };
+      const meta = { key: 'missions', updatedAt: '2026-12-01T00:00:00.000Z', order: ['M1', 'M5'] };
+      const x = B.cleanIndex({ missions: [...good, ...Object.values(bad)], meta: [meta, { key: 'missions', order: [] }], availability: [{ pilot: 'ABC', week: '2026-W52', cat: 'conges' }], reports: [{ key: 'r' }], assignments: [], files: [], readMarks: [], inconnu: [] });
+      const metas = {
+        other: B.cleanIndex({ meta: [{ key: 'other', updatedAt: '', order: [] }] }), extra: B.cleanIndex({ meta: [{ key: 'missions', order: [], x: 1 }] }),
+        order: B.cleanIndex({ meta: [{ key: 'missions', order: [1] }] }), plain: B.cleanIndex({ meta: [{ key: 'missions' }] })
+      };
+      // from the build: the file holds the two stores only, and the reason of an unavailability is nowhere
+      const dbs = { defaIndex: { missions: good, meta: [meta], availability: [{ pilot: 'ABC', week: '2026-W52', cat: 'conges' }] } };
+      const b = await B.build({ reg: R, storage: store({}), databases: dbs, release: 'x', originClass: 'exclusive', frame: null });
+      const stores = Object.keys(b.file.databases.defaIndex);
+      // from a file with a right hash that carries an extra store: dropped on the read, nothing written
+      const f = JSON.parse(b.text); f.databases.defaIndex.availability = [{ pilot: 'ABC', week: '2026-W52', cat: 'conges' }]; f.databases.defaIndex.reports = [{ key: 'r' }]; f.databases.defaIndex.missions.push(bad.up);
+      f.manifest.sha256.databases = await sha(JSON.stringify(f.databases));
+      const p = await B.parse(JSON.stringify(f), { reg: R });
+      return { kept: x.stores.missions.map(r => r.k), meta: x.stores.meta, stores: Object.keys(x.stores), dropped: x.dropped, nBad: Object.keys(bad).length,
+        metas: Object.fromEntries(Object.entries(metas).map(([k, v]) => [k, [Object.keys(v.stores), v.dropped.rows]])), built: stores, builtText: b.text, parsed: p.ok && Object.keys(p.databases.defaIndex), parsedRows: p.ok && p.databases.defaIndex.missions.length, parsedDropped: p.dropped.databases ?? null };
+    """)
+    c.eq(got['kept'], ['M1', 'M1+', '~dossier|titre', 'M5'], 'the four good rows are kept, in order: an id, a doubled id with « + », a row without id (« ~ »), a row of an order', what='kept')
+    c.eq(got['dropped']['rows'], got['nBad'] + 2, 'every bad row is dropped and COUNTED (k and m incoherent, a folder that climbs out or is absolute or a UNC path, a prototype key, a depth, a secret, a place, a long key, a control character, an extra field, a huge sheet, a numeric id) the second meta row and the report row that is not a report', what='rows dropped')
+    c.eq([got['stores'], got['meta'][0]['order']], [['missions', 'meta'], ['M1', 'M5']], 'only the two stores come out; the first meta row is kept', what='stores')
+    c.eq(got['dropped']['class'], 5, 'availability, assignments, files, readMarks and an unknown store are dropped, counted, never read', what='stores dropped')
+    c.eq(got['metas'], {'other': [[], 1], 'extra': [[], 1], 'order': [[], 1], 'plain': [['meta'], 0]}, 'a meta of another key, with an extra field or an order that is not text is dropped; the row « missions » alone is kept', what='meta')
+    c.eq([got['built'], 'conges' in got['builtText'], 'availability' in got['builtText']], [['missions', 'meta'], False, False], 'the BUILD writes the two stores and the reason of an unavailability is nowhere in the file', what='build')
+    c.eq([got['parsed'], got['parsedRows'], got['parsedDropped']['class'], got['parsedDropped']['rows']], [['missions', 'meta'], 4, 1, 2], 'a file with a RIGHT hash that carries `availability`, a report that is not a report and a row that climbs out: the read drops them (1 store, 2 rows) and keeps the rest', what='parse')
+
+
+@case('K3423', 'Settings › Backup, the take-back of the missions in node, on a fake base: ADD ONLY into the existing base (a key that is there keeps ITS content, nothing is deleted or cleared), all or nothing (a quota refused writes nothing), `order` = the existing then the new, `updatedAt` = the time of the take-back (never the file\'s), a base that is absent or has no stores is never created',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup', 'security'),
+      rule='Sécurisation, 30 Dec 2026, the way (a\'): open `defaIndex` WITHOUT a version and abort on `upgradeneeded`; ONE readwrite transaction on `missions` and `meta`; `add`, never `put`; `meta` read inside it; C5 `updatedAt` of the file never taken; C6 a ceiling of added rows; a refusal writes nothing')
+def k3423(c):
+    got = _backup_node(c, _FAKE_IDB + r"""
+      const at = '2026-12-30T10:00:00.000Z', old = '2026-01-01T00:00:00.000Z';
+      const rows = [{ k: 'M1', m: { id: 'M1', title: 'FILE' } }, { k: 'M2', m: { id: 'M2', title: 'new' } }, { k: '~f|t', m: { title: 'no id' } }];
+      const mk = () => fakeIdb({ missions: [['M1', { k: 'M1', m: { id: 'M1', title: 'LOCAL' } }]], meta: [['missions', { key: 'missions', updatedAt: old, order: ['M1'] }]] });
+      const out = {};
+      // add only
+      let idb = mk(); out.add = await B.addMissions(rows, { idb, now: new Date(at) });
+      out.addData = { m1: idb.data.missions.get('M1').m.title, keys: [...idb.data.missions.keys()], meta: idb.data.meta.get('missions'), writes: idb.log.writes.map(w => w[0]), closed: idb.log.closed };
+      // a key that appeared between the question and the take-back (the keys read do not show it): `add` fails on it, the failure is IGNORED and counted, the rest goes on
+      const hd = fakeIdb({ missions: [['M1', { k: 'M1', m: { id: 'M1', title: 'LOCAL' } }]], meta: [['missions', { key: 'missions', updatedAt: old, order: ['M1'] }]] }, { hide: ['M1'] });
+      out.race = await B.addMissions(rows, { idb: hd, now: new Date(at) }); out.raceData = [hd.data.missions.get('M1').m.title, [...hd.data.missions.keys()]];
+      // nothing to add: the meta stays
+      idb = mk(); out.same = await B.addMissions([rows[0]], { idb, now: new Date(at) }); out.sameMeta = idb.data.meta.get('missions').updatedAt; out.sameWrites = idb.log.writes.map(w => w[0]);
+      // all or nothing: the quota refuses the second add
+      idb = mk(); out.quota = await B.addMissions(rows, { idb: Object.assign(idb, {}), now: new Date(at) });
+      const q = fakeIdb({ missions: [['M1', { k: 'M1', m: { id: 'M1', title: 'LOCAL' } }]], meta: [['missions', { key: 'missions', updatedAt: old, order: ['M1'] }]] }, { quotaAfter: 1 });
+      out.quota = await B.addMissions(rows, { idb: q, now: new Date(at) }); out.quotaData = { keys: [...q.data.missions.keys()], meta: q.data.meta.get('missions') };
+      // an `add` that THROWS in the callback (a transaction no longer active): no page error, 'refused', nothing written
+      const th = fakeIdb({ missions: [['M1', { k: 'M1', m: { id: 'M1', title: 'LOCAL' } }]], meta: [['missions', { key: 'missions', updatedAt: old, order: ['M1'] }]] }, { throwOnAdd: true });
+      out.thrown = await B.addMissions(rows, { idb: th, now: new Date(at) }); out.thrownKeys = [...th.data.missions.keys()];
+      // no meta: the existing keys, then the new ones
+      const nm = fakeIdb({ missions: [['A', { k: 'A', m: { id: 'A' } }]] }); out.noMeta = await B.addMissions([{ k: 'B', m: { id: 'B' } }], { idb: nm, now: new Date(at) }); out.noMetaRow = nm.data.meta.get('missions');
+      // absent base, race (listed, then upgrade), and a base with no `meta`: never created, nothing written
+      const ab = fakeIdb(null); out.absent = await B.addMissions(rows, { idb: ab }); out.absentLog = [ab.log.opened, ab.log.aborted];
+      const rc = fakeIdb(null, { race: true }); out.raceUp = await B.addMissions(rows, { idb: rc }); out.raceLog = [rc.log.opened, rc.log.aborted];
+      const ns = fakeIdb({ missions: [] }, { missing: ['meta'] }); out.noStore = await B.addMissions(rows, { idb: ns }); out.noStoreWrites = ns.log.writes.length;
+      // the ceiling of rows added in one take-back
+      const many = Array.from({ length: B.INDEX.add + 5 }, (_, i) => ({ k: 'Z' + i, m: { id: 'Z' + i } })); const big = fakeIdb({ missions: [] }); out.ceiling = await B.addMissions(many, { idb: big, now: new Date(at) });
+      // `take` with a file whose meta says 9999: the time of the take-back, never the file's
+      const t = fakeIdb({ missions: [], meta: [['missions', { key: 'missions', updatedAt: old, order: [] }]] });
+      const r = { local: {}, frame: null, databases: { defaIndex: { missions: rows, meta: [{ key: 'missions', updatedAt: '9999-12-31T00:00:00.000Z', order: ['M2'] }] } } };
+      out.take = await B.take(r, { storage: store({}), idb: t, now: new Date(at) }); out.takeMeta = t.data.meta.get('missions');
+      // the plan and the read
+      const pl = mk(); out.plan = await B.indexPlan(rows, pl); out.planNone = await B.indexPlan(rows, fakeIdb(null));
+      const rd = mk(); out.read = await B.readIndexed(rd); out.readNone = await B.readIndexed(fakeIdb(null)); out.readBound = await B.readIndexed(fakeIdb({ missions: [] }, { count: 50001 }));
+      out.readBigReports = await B.readIndexed(fakeIdb({ missions: [['M1', { k: 'M1', m: { id: 'M1' } }]], reports: [['r', { key: 'r' }]], meta: [['missions', { key: 'missions', updatedAt: '', order: ['M1'] }], ['reports', { key: 'reports', updatedAt: '' }]] }, { countOf: { reports: 50001 } }));
+      out.readWrites = rd.log.writes.length;
+      return out;
+    """)
+    c.eq([got['add']['state'], got['add']['added'], got['add']['present']], ['ok', 2, 1], 'two rows added, one already there', what='add')
+    c.eq([got['addData']['m1'], got['addData']['keys'], got['addData']['meta']['order'], got['addData']['meta']['updatedAt'], got['addData']['writes'], got['addData']['closed']], ['LOCAL', ['M1', 'M2', '~f|t'], ['M1', 'M2', '~f|t'], '2026-12-30T10:00:00.000Z', ['add', 'add', 'put'], 1],
+         'the key that is there keeps ITS content, `order` is the existing then the new, `updatedAt` is the time of the take-back, only `add` and one `put` of the meta (no delete, no clear), the base closed', what='add data')
+    c.eq([got['race']['state'], got['race']['added'], got['race']['present'], got['raceData']], ['ok', 2, 1, ['LOCAL', ['M1', 'M2', '~f|t']]], 'a key that appeared under us makes `add` fail: ignored and counted, the base keeps ITS row and the transaction goes on', what='race')
+    c.eq([got['same']['added'], got['same']['present'], got['sameMeta'], 'put' in got['sameWrites']], [0, 1, '2026-01-01T00:00:00.000Z', False], 'nothing added: the meta (and its date) stays as it was', what='nothing to add')
+    c.eq([got['thrown']['state'], got['thrown']['added'], got['thrownKeys']], ['refused', 0, ['M1']], 'an `add` that throws (a transaction no longer active) is caught: refused, nothing is written, no error out of the callback', what='thrown')
+    c.eq([got['quota']['state'], got['quota']['added'], got['quotaData']['keys'], got['quotaData']['meta']['updatedAt']], ['refused', 0, ['M1'], '2026-01-01T00:00:00.000Z'], 'a quota refused in the transaction: ALL or nothing, nothing is written, the base is as it was', what='quota')
+    c.eq(got['noMetaRow']['order'], ['A', 'B'], 'without a meta: the existing keys, then the new ones', what='no meta')
+    c.eq([got['absent']['state'], got['absentLog'], got['raceUp']['state'], got['raceLog'], got['noStore']['state'], got['noStoreWrites']], ['absent', [0, 0], 'absent', [1, 1], 'absent', 0], 'a base that does not exist is never opened (the list first), one that is created under us is aborted, one without its two stores is not written: nothing is created', what='absent')
+    c.eq([got['ceiling']['added'], got['ceiling']['left']], [20000, 5], 'a ceiling on the rows added by one take-back: the others are counted `left`, not written', what='ceiling')
+    c.eq([got['take']['index']['added'], got['takeMeta']['updatedAt'], got['takeMeta']['order']], [3, '2026-12-30T10:00:00.000Z', ['M1', 'M2', '~f|t']], '`take` writes the missions of the file after the keys; the date of the file (9999) and its `order` are never taken', what='take')
+    c.eq([got['plan'], got['planNone']['state'], got['read']['ok'], len(got['read']['databases']['defaIndex']['missions']), got['readNone']['state'], got['readWrites']], [{'state': 'ok', 'add': 2, 'present': 1}, 'absent', True, 1, 'absent', 0], 'the plan and the read are READ only: counts, one row read, an absent base says so, nothing written', what='plan and read')
+    c.eq([[got['readBound']['ok'], got['readBound']['big'], len(got['readBound']['databases']['defaIndex']['missions'])], [got['readBigReports']['big'], len(got['readBigReports']['databases']['defaIndex']['missions']), len(got['readBigReports']['databases']['defaIndex']['reports']), [m['key'] for m in got['readBigReports']['databases']['defaIndex']['meta']]]], [[True, {'missions': True, 'reports': False}, 0], [{'missions': False, 'reports': True}, 1, 0, ['missions']]], 'a store over the bound (50 000 rows) is left out ALONE with its meta row and flagged `big`, the other store is read; the read never refuses the whole', what='too many')
+
+
+@case('K3424', 'Settings › Backup, the base of the missions on a real browser: « Sauvegarder » puts the missions of `defaIndex` in the file (and NOT the reason of an unavailability that the base copies), « Reprendre une sauvegarde… » ADDS the missing ones to the existing base and keeps the others as they are, and on a device where the base does not exist it creates nothing and says so',
+      'K', designs=('standard',), screens=False, phone=True, night=False, langs4=True, tags=('backup',),
+      rule='Sécurisation, 30 Dec 2026 (lot 2): the base of the missions is saved by a closed schema, never `availability`; the take-back is add only into the existing base, `updatedAt` is the time of the take-back, and a base that is not there is not created by the frame')
+def k3424(c):
+    absent = {'fr': 'Les missions des anciennes pages n’ont pas été reprises sur cet appareil : elles restent dans ce fichier.',
+              'en': 'The missions of the old pages were not restored on this device: they stay in this file.',
+              'de': 'Die Missionen der alten Seiten wurden auf diesem Gerät nicht übernommen: Sie bleiben in dieser Datei.',
+              'es': 'Las misiones de las páginas antiguas no se recuperaron en este dispositivo: siguen en este archivo.'}[c.lang]
+    before = {'fr': 'Les missions des anciennes pages ne seront pas reprises sur cet appareil : gardez ce fichier, elles y restent.',
+              'en': 'The missions of the old pages will not be restored on this device: keep this file, they stay in it.',
+              'de': 'Die Missionen der alten Seiten werden auf diesem Gerät nicht übernommen: Bewahren Sie diese Datei auf, sie bleiben darin.',
+              'es': 'Las misiones de las páginas antiguas no se recuperarán en este dispositivo: conserve este archivo, siguen en él.'}[c.lang]
+    c.page.clock.set_fixed_time('2026-12-24T10:00:00Z')
+    c.open('settings?card=backup', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-card=backup] [data-backup-last]') && !!window.FrameData", timeout=20000, what='the Backup card')
+    # a base of the missions with two sheets, a meta, and a copy of an unavailability (its reason is private to the device); the copy of the index in the storage is not there
+    c.js("""async () => { localStorage.removeItem('missionRegistry:v1'); await new Promise((res, rej) => { const r = indexedDB.open('defaIndex', 2);
+      r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('missions', { keyPath: 'k' }); d.createObjectStore('meta', { keyPath: 'key' }); d.createObjectStore('availability', { keyPath: ['pilot', 'week'] }) };
+      r.onerror = () => rej(r.error); r.onsuccess = () => { const tx = r.result.transaction(['missions', 'meta', 'availability'], 'readwrite');
+        tx.objectStore('missions').put({ k: 'M1', m: { id: 'M1', title: 'SHEET-ONE' } }); tx.objectStore('missions').put({ k: 'M2', m: { id: 'M2', title: 'SHEET-TWO', folder: 'missions/2026/m2' } });
+        tx.objectStore('meta').put({ key: 'missions', updatedAt: '2026-12-20T10:00:00.000Z', order: ['M1', 'M2'] });
+        tx.objectStore('availability').put({ pilot: 'ABC', week: '2026-W52', cat: 'REASON-PRIVATE', ranges: [] });
+        tx.oncomplete = () => { r.result.close(); res() } } }) }""")
+    c.js("""() => { window.__dl = []; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () {
+      if (this.download) { window.__dl.push(this.download); fetch(this.href).then(r => r.text()).then(t => window.__dlText = t) } else click.call(this) } }""")
+    c.tap('[data-card=backup] [data-act=export]')
+    c.until("window.__dl.length === 1 && !!window.__dlText", timeout=20000, what='the file is given')
+    text = c.js("() => window.__dlText")
+    f = json.loads(text)
+    idx = f['databases']['defaIndex']
+    c.eq([sorted(f['databases']), sorted(idx), [r['k'] for r in idx['missions']], idx['meta'][0]['order']], [['defaIndex'], ['meta', 'missions'], ['M1', 'M2'], ['M1', 'M2']], 'the file holds the two stores of the base of the missions, whole', what='base in the file')
+    c.ok('REASON-PRIVATE' not in text and 'availability' not in json.dumps(f['databases']), [m for m in ('REASON-PRIVATE', 'availability') if m in text], 'the reason of an unavailability that the base copies is NOT in the file')
+    c.until("/2/.test(document.querySelector('[data-card=backup] [data-backup-last]')?.textContent)", timeout=10000, what='the line says 2 missions')
+    c.eq(c.doc('device/settings.json')['lastBackup']['old']['missions'], 2, 'the missions of the old pages are IN the file: `lastBackup` says 2, not « null »', what='lastBackup')
+    # the device changes its base: a sheet is gone, the other has changed
+    c.js("""async () => { await new Promise((res, rej) => { const r = indexedDB.open('defaIndex'); r.onerror = () => rej(r.error); r.onsuccess = () => { const tx = r.result.transaction(['missions'], 'readwrite');
+      tx.objectStore('missions').delete('M2'); tx.objectStore('missions').put({ k: 'M1', m: { id: 'M1', title: 'LOCAL-ONE' } }); tx.oncomplete = () => { r.result.close(); res() } } }) }""")
+    read = lambda: c.js("""async () => new Promise((res, rej) => { const r = indexedDB.open('defaIndex'); r.onerror = () => rej(r.error); r.onsuccess = () => { const tx = r.result.transaction(['missions', 'meta']), a = tx.objectStore('missions').getAll(), m = tx.objectStore('meta').get('missions');
+      tx.oncomplete = () => { r.result.close(); res({ rows: a.result.map(x => [x.k, x.m.title]), meta: m.result }) } } })""")
+    def give(buf):
+        c.js("() => { document.querySelector('[data-file]').dataset.mode = 'merge' }")
+        c.page.set_input_files('[data-file]', {'name': 'backup.json', 'mimeType': 'application/json', 'buffer': buf})
+    give(text.encode())
+    c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=15000, what='the question')
+    c.tap('.f-modal [data-ok]')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end')
+    got = read()
+    c.eq(sorted(got['rows']), [['M1', 'LOCAL-ONE'], ['M2', 'SHEET-TWO']], 'the missing sheet is back, the sheet that is there KEEPS its content (the file does not replace it)', what='added')
+    c.ok(got['meta']['updatedAt'].startswith('2026-12-24'), got['meta'], '`updatedAt` of the base is the time of the take-back, not the date of the file; `order` holds both', )
+    c.eq(got['meta']['order'], ['M1', 'M2'], '`order` is the existing then the new', what='order')
+    c.shot(f'K3424_{c.width}_{c.lang}_reprise_missions.png')
+    # a device WITHOUT the base: nothing is created, and the note says why
+    c.js("""async () => { await new Promise(res => { const r = indexedDB.deleteDatabase('defaIndex'); r.onsuccess = r.onerror = r.onblocked = () => res() }) }""")
+    c.js("() => { document.querySelectorAll('#fNotes .f-note [data-x]').forEach(b => b.click()) }")
+    give(text.encode())
+    c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=15000, what='the question, no base')
+    paras = c.js("() => [...document.querySelectorAll('.f-modal p')].map(p => p.textContent.trim().replace(/[\\s\\u00a0\\u202f]+/g, ' '))")
+    c.ok(norm(paras[-1]) == before, paras, 'what is known BEFORE is said BEFORE: the question says the missions of the file will not be restored on this device, and that they stay in the file, as its last paragraph')
+    c.shot(f'K3424_{c.width}_{c.lang}_question_sans_base.png')
+    c.tap('.f-modal [data-ok]')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end, no base')
+    c.ok(absent in norm(c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')")), '', 'the note of the end says it again in the past (and does not advise a second time: it would never work)')
+    c.ok(c.js("() => !!document.querySelector('#fNotes .f-note[data-kind=warn]')"), '', 'and it is a WARNING note (ocre), not the ordinary note')
+    c.shot(f'K3424_{c.width}_{c.lang}_note_sans_base.png')
+    c.ok(not c.js("async () => (await indexedDB.databases()).some(d => d.name === 'defaIndex')"), '', 'the frame created NO base')
+    c.check_errors()
+
+
+@case('K3425', 'Settings › Backup, the missions that the device could not write: the transaction is refused, nothing of the missions is written, the rest of the file is restored, and a WARNING note says it and that the file can be restored a second time',
+      'K', designs=('standard',), screens=False, phone=True, night=False, langs4=True, tags=('backup',),
+      rule='the ergonomist, 30 Dec 2026: a refusal says what is left to DO; « Les missions du fichier n\'ont pas été reprises : cet appareil n\'a pas pu les enregistrer. Le reste est repris ; vous pouvez reprendre ce fichier une seconde fois. »')
+def k3425(c):
+    refused = {'fr': 'Les missions du fichier n’ont pas été reprises : cet appareil n’a pas pu les enregistrer. Le reste est repris ; vous pouvez reprendre ce fichier une seconde fois.',
+               'en': 'The missions in the file were not restored: this device could not save them. The rest was restored; you can restore this file again.',
+               'de': 'Die Missionen der Datei wurden nicht übernommen: Dieses Gerät konnte sie nicht speichern. Der Rest wurde übernommen; Sie können diese Datei erneut übernehmen.',
+               'es': 'Las misiones del archivo no se recuperaron: este dispositivo no pudo guardarlas. El resto se recuperó; puede recuperar este archivo otra vez.'}[c.lang]
+    c.page.clock.set_fixed_time('2026-12-24T10:00:00Z')
+    c.open('settings?card=backup', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-card=backup] [data-backup-last]') && !!window.FrameData", timeout=20000, what='the Backup card')
+    c.js("""async () => { localStorage.removeItem('missionRegistry:v1'); await new Promise((res, rej) => { const r = indexedDB.open('defaIndex', 2);
+      r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('missions', { keyPath: 'k' }); d.createObjectStore('meta', { keyPath: 'key' }) };
+      r.onerror = () => rej(r.error); r.onsuccess = () => { const tx = r.result.transaction(['missions', 'meta'], 'readwrite');
+        tx.objectStore('missions').put({ k: 'M1', m: { id: 'M1', title: 'ONE' } }); tx.objectStore('missions').put({ k: 'M2', m: { id: 'M2', title: 'TWO' } });
+        tx.objectStore('meta').put({ key: 'missions', updatedAt: '2026-12-20T10:00:00.000Z', order: ['M1', 'M2'] }); tx.oncomplete = () => { r.result.close(); res() } } }) }""")
+    c.js("""() => { window.__dl = []; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () {
+      if (this.download) { window.__dl.push(this.download); fetch(this.href).then(r => r.text()).then(t => window.__dlText = t) } else click.call(this) } }""")
+    c.tap('[data-card=backup] [data-act=export]')
+    c.until("window.__dl.length === 1 && !!window.__dlText", timeout=20000, what='the file is given')
+    text = c.js("() => window.__dlText")
+    # the device loses one sheet, and its base then refuses every write (a quota, a closed base): the exception aborts the transaction
+    c.js("""async () => { await new Promise((res, rej) => { const r = indexedDB.open('defaIndex'); r.onerror = () => rej(r.error); r.onsuccess = () => { const tx = r.result.transaction(['missions'], 'readwrite');
+      tx.objectStore('missions').delete('M2'); tx.oncomplete = () => { r.result.close(); res() } } }); IDBObjectStore.prototype.add = function () { throw new DOMException('full', 'QuotaExceededError') } }""")
+    c.js("() => { document.querySelector('[data-file]').dataset.mode = 'merge' }")
+    c.page.set_input_files('[data-file]', {'name': 'backup.json', 'mimeType': 'application/json', 'buffer': text.encode()})
+    c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=15000, what='the question')
+    c.tap('.f-modal [data-ok]')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end')
+    notes = norm(c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"))
+    c.ok(refused in notes, notes, 'the note says the missions were not restored, that the rest was, and that the file can be restored again')
+    c.ok(c.js("() => !!document.querySelector('#fNotes .f-note[data-kind=warn]')"), '', 'it is a WARNING note')
+    c.shot(f'K3425_{c.width}_{c.lang}_missions_refusees.png')
+    c.check_errors()
+
+
+
+@case('K3426', 'Settings › Backup, the reports (comptes rendus) of the base in the file, in node: the store `reports` and its meta row enter the file by a closed schema (a report that does not agree with itself, a secret, a place, a prototype key, an extra field, a position that is not whole are dropped and COUNTED), the signatures `sig` are derived and never enter, the file CARRIES them but the take-back does not write them (the base is not touched), the question says it BEFORE, and the line of the last backup does not count them as the pilot\'s (they are the reports of the OLD pages)',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup', 'security'),
+      rule='the ergonomist, 30 Dec 2026 (second answer): `reports` of `defaIndex` is the store of the registry of the V2 (MissionLedger, old pages only); the reports of the V3 are documents `cr/reports/…` already in the file and taken back with the other documents; the file carries the old ones as they are, the take-back does not put them back, the question says « Les comptes rendus des anciennes pages ne sont pas repris : gardez ce fichier, ils y restent. » (no « encore »), and the line of the last backup does not count them')
+def k3426(c):
+    got = _backup_node(c, r"""
+      const rep = (key, pos, extra = {}) => ({ key, pos, family: 'ferry', year: '2026', missionId: 'M-1', mission: 'M-1', date: '2026-12-01', m: { family: 'ferry', metadata: { missionId: 'M-1', date: '2026-12-01' }, text: 'ok' }, ...extra });
+      const good = [rep('ferry|M-1|2026-12-01', 0), rep('ferry|M-1|2026-12-01#2', 1)];
+      const proto = JSON.parse('{"family":"ferry","metadata":{"missionId":"M-1","date":"2026-12-01"},"__proto__":{"x":1}}');
+      const bad = {
+        date: rep('a', 2, { date: '2026-12-02' }), year: rep('b', 3, { year: '2025' }), family: rep('c', 4, { family: 'convoyage' }), id: rep('d', 5, { missionId: 'M-2' }), pos: rep('e', 6, { pos: 1.5 }), neg: rep('f', 7, { pos: -1 }),
+        extra: rep('g', 8, { sig: 'x' }), secret: rep('h', 9, { m: { family: 'ferry', metadata: { missionId: 'M-1', date: '2026-12-01' }, text: 'ghp_' + 'a'.repeat(36) } }),
+        place: rep('i', 10, { m: { family: 'ferry', metadata: { missionId: 'M-1', date: '2026-12-01' }, text: 'C:\\Users\\Jeanne\\x' } }), proto: rep('j', 11, { m: proto }), noKey: rep('', 12), ctl: rep('k\u0001', 13), notObj: { key: 'l', pos: 14, m: 'x' },
+        huge: rep('n', 15, { m: { family: 'ferry', metadata: { missionId: 'M-1', date: '2026-12-01' }, text: 'x'.repeat(530000) } })
+      };
+      const metas = { missions: { key: 'missions', updatedAt: '2026-12-01T00:00:00.000Z', order: [] }, reports: { key: 'reports', updatedAt: '2026-12-02T00:00:00.000Z', legacyImported: { 'ferry|M-1|2026-12-01': true }, sig: 'DERIVED' } };
+      const x = B.cleanIndex({ missions: [], reports: [...good, ...Object.values(bad)], meta: [metas.missions, metas.reports, { key: 'reports', updatedAt: 'x' }] });
+      const meta2 = B.cleanIndex({ meta: [{ key: 'reports', legacyImported: [] }, { key: 'reports', legacyImported: JSON.parse('{"__proto__":{"a":1}}') }, { key: 'reports', legacyImported: { x: 'ghp_' + 'a'.repeat(36) } }, { key: 'reports', legacyImported: { x: 'C:\\Users\\Jeanne' } }] });
+      const dbs = { defaIndex: { missions: [], reports: good, meta: [metas.missions, metas.reports] } };
+      const b = await B.build({ reg: R, storage: store({}), databases: dbs, release: 'x', originClass: 'exclusive', frame: null });
+      const f = JSON.parse(b.text).databases.defaIndex;
+      const r = await B.read({ size: b.text.length, text: async () => b.text }, store({}), { reg: R, idb: { databases: async () => [] } });
+      const S = win.SogSettingsParts.backup, T = win.SogSettingsKit.T;
+      const t = (row, v) => String(row[0]).replace(/\{(\w+)\}/g, (m, k) => v && k in v ? v[k] : m);
+      win.localStorage = store({});
+      const line = lb => [...S.statusHtml({ c: { t }, prefs: { lastBackup: lb } }).matchAll(/<p data-(backup-[a-z]+)>([^<]*)<\/p>/g)].map(m => [m[1], m[2]])[0][1];
+      const at = '2026-12-24T10:00:00.000Z';
+      const counts = B.workCounts({ 'missionCoreLedger:v2': JSON.stringify({ missions: [{}, {}, {}] }), 'missionRegistry:v1': JSON.stringify({ missions: [{}] }) });
+      const ask = T.bkAskReports.map(x => x);
+      return { kept: x.stores.reports.map(r => r.key), nBad: Object.keys(bad).length, dropped: x.dropped, posKept: x.stores.reports.map(r => r.pos), meta: x.stores.meta, stores: Object.keys(x.stores), meta2: [Object.keys(meta2.stores), meta2.dropped.rows],
+        file: [Object.keys(f), f.reports.length, f.meta.map(m => m.key), JSON.stringify(f).includes('DERIVED')], readReports: r.ok ? [r.reports, r.index && r.index.state] : r,
+        counts, ask };
+    """, screen=True)
+    c.eq(got['kept'], ['ferry|M-1|2026-12-01', 'ferry|M-1|2026-12-01#2'], 'the two good reports are kept, in order (the key of the registry: family | number | date, « # » for a double)', what='kept')
+    c.eq(got['dropped']['rows'], got['nBad'] + 1, 'every bad report is dropped and COUNTED (a date, a year, a family or a number that the report itself does not say, a position that is not whole or is negative, an extra field, a secret, a place, a prototype key, no key, a control character, a report that is not an object, a huge one) and the second meta row of the same key', what='rows dropped')
+    c.eq([got['stores'], got['meta'][0]['key'], got['meta'][1]], [['reports', 'meta'], 'missions', {'key': 'reports', 'updatedAt': '2026-12-02T00:00:00.000Z', 'legacyImported': {'ferry|M-1|2026-12-01': True}}], 'the meta row « reports » keeps `updatedAt` and `legacyImported` and NOT `sig`, which is derived (it would mislead the replication)', what='meta reports')
+    c.eq(got['meta2'], [[], 4], 'a `legacyImported` that is an array, an object with a prototype key, with a secret or with a place of the computer, drops the whole meta row (counted), never corrected', what='meta2')
+    c.eq(got['file'], [['reports', 'meta'], 2, ['missions', 'reports'], False], 'the BUILD writes the reports and the two meta rows, and the signatures are nowhere in the file', what='build')
+    c.eq(got['readReports'], [2, 'absent'], 'the read counts the reports of the file; the take-back has nothing to write for them (A: the file carries them, the registry of the reports merges them later, lot B); the plan of the base concerns the missions only (here: the base is absent)', what='read')
+    c.eq(got['counts'], {'missions': 1, 'drafts': 0}, 'the numbers of the V2 of this browser (the mirror and its draft): no report is counted from the copy of the registry of the reports', what='counts')
+    c.eq(got['ask'], ['Les comptes rendus des anciennes pages ne sont pas repris : gardez ce fichier, ils y restent.', 'The reports of the old pages are not restored: keep this file, they stay in it.', 'Die Berichte der alten Seiten werden nicht übernommen: Bewahren Sie diese Datei auf, sie bleiben darin.', 'Los informes de las páginas antiguas no se recuperan: conserve este archivo, siguen en él.'], 'the sentence of the question, in four languages, without « encore »', what='words')
+
+
+
+@case('K3427', 'Settings › Backup, what the V3 wrote, in node: the line of the last backup counts the DOCUMENTS of the file — the mission files `missions/<folder>/<ID>/mission<ID>.yaml` (never the registry, the assignments or another file of `missions/`), the reports `cr/reports/…`, the drafts `cache/missions/draft_….json` — once per path, copies and writes that wait, never a write that deletes',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup',),
+      rule='the ergonomist, 30 Dec 2026: « la ligne compte ce que la V3 a écrit (missions/…, cr/reports/, brouillons), et tout ce qui vient de defaIndex se dit « des anciennes pages » »')
+def k3427(c):
+    got = _backup_node(c, r"""
+      const d = path => ({ path, text: '{}', policy: 'record', at: 1 });
+      const frame = {
+        docs: [d('missions/A_ferry/A-1/missionA-1.yaml'), d('missions/B_ferry/B-2/missionB-2.yaml'), d('missions/mission_registry.yaml'), d('missions/affectations.json'), d('missions/A_ferry/A-1/notes.md'),
+          d('cr/reports/2026/C-1.json'), d('cr/reports/2026/C-2.json'), d('cr/missions.yaml'), d('cache/missions/draft_new.json'), d('cache/missions/draft_A-1.json'), d('cache/missions/other.json'), d('pilot/ABC/site_log.json')],
+        pending: [d('cr/reports/2026/C-3.json'), d('cr/reports/2026/C-1.json'), { path: 'cr/reports/2026/C-9.json', text: null }, d('missions/C_ferry/C-3/missionC-3.yaml')]
+      };
+      return { counts: B.frameCounts(frame), none: [B.frameCounts(null), B.frameCounts({}), B.frameCounts({ docs: 'x', pending: [null, 3, { path: 7 }] })] };
+    """)
+    c.eq(got['counts'], {'missions': 3, 'reports': 3, 'drafts': 2}, 'three mission files (two copies and one write that waits; not the registry, the assignments or the notes), three reports (C-1 once although it is a copy AND a write that waits; the write that deletes C-9 is not counted; not `cr/missions.yaml`), two drafts', what='counts')
+    c.eq(got['none'], [{'missions': 0, 'reports': 0, 'drafts': 0}] * 3, 'no frame, an empty frame, a frame of nonsense: zeros, no error', what='none')
+
+
+@case('K3428', 'Settings › Backup, the proof of the lot: a mission `missions/…`, a report `cr/reports/…` and a draft `cache/missions/…` written by the V3 are in the file, counted on the line of the last backup (« 1 mission, 1 compte rendu, 1 brouillon »), and come back when the file is taken back on a device that lost them',
+      'K', designs=('standard',), screens=False, phone=True, night=False, langs4=False, tags=('backup',),
+      rule='the ergonomist, 30 Dec 2026: « un CR cr/reports/… et une mission missions/… de la V3 survivent à sauvegarde puis reprise sur un appareil vide. C\'est LA preuve du lot »')
+def k3428(c):
+    paths = ['missions/A_ferry/A-1/missionA-1.yaml', 'cr/reports/2026/C-1.json', 'cache/missions/draft_new.json']
+    c.page.clock.set_fixed_time('2026-12-24T10:00:00Z')
+    c.open('settings?card=backup', docs=LEVEL3 + [[paths[0], {'id': 'A-1', 'title': 'MISSION-V3'}, 'record'], [paths[1], {'id': 'C-1', 'text': 'REPORT-V3'}, 'record'], [paths[2], {'title': 'DRAFT-V3'}, 'cache']])
+    c.until("!!document.querySelector('[data-card=backup] [data-backup-last]') && !!window.FrameData", timeout=20000, what='the Backup card')
+    c.js("""() => { window.__dl = []; window.__dlText = null; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () {
+      if (this.download) { window.__dl.push(this.download); fetch(this.href).then(r => r.text()).then(t => window.__dlText = t) } else click.call(this) } }""")
+    c.tap('[data-card=backup] [data-act=export]')
+    c.until("window.__dl.length === 1 && !!window.__dlText", timeout=20000, what='the file is given')
+    text = c.js("() => window.__dlText")
+    f = json.loads(text)
+    in_file = sorted(d['path'] for d in f['frame']['docs'] if d['path'] in paths)
+    c.eq(in_file, sorted(paths), 'the three documents of the V3 are IN the file', what='in the file')
+    c.until("/1 mission, 1 compte rendu, 1 brouillon/.test(document.querySelector('[data-card=backup] [data-backup-last]')?.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' '))", timeout=10000, what='the line counts what the V3 wrote')
+    line = norm(c.text('[data-card=backup] [data-backup-last]'))
+    c.ok('anciennes pages' not in line, line, 'and says nothing of the old pages: this device never had them')
+    c.eq(c.doc('device/settings.json')['lastBackup']['docs'], {'missions': 1, 'reports': 1, 'drafts': 1}, '`lastBackup` holds the three numbers', what='lastBackup')
+    c.shot(f'K3428_{c.width}_{c.lang}_ligne_v3.png')
+    # the device loses them, then takes the file back
+    forget(c.page, paths)
+    c.open('settings?card=backup', docs=LEVEL3)
+    c.until("!!document.querySelector('[data-card=backup] [data-backup-last]') && !!window.FrameData", timeout=20000, what='the card again')
+    c.eq([c.doc(p) for p in paths], [None, None, None], 'the device lost the three documents', what='lost')
+    c.js("() => { document.querySelector('[data-file]').dataset.mode = 'merge' }")
+    c.page.set_input_files('[data-file]', {'name': 'backup.json', 'mimeType': 'application/json', 'buffer': text.encode()})
+    c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=15000, what='the question')
+    c.tap('.f-modal [data-ok]')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end')
+    c.eq([c.doc(p) for p in paths], [{'id': 'A-1', 'title': 'MISSION-V3'}, {'id': 'C-1', 'text': 'REPORT-V3'}, {'title': 'DRAFT-V3'}], 'the mission, the report and the draft of the V3 are back, as they were', what='back')
+    c.check_errors()
+
+
+
+@case('K3429', 'Settings › Backup, a base of the old pages that makes the file go over its bound, in node: the store that does it is left out ALONE (the reports first, then the missions) and flagged `big`, the rest of the work is kept and the backup is NOT refused; when the cause is elsewhere (a value of the browser too big) nothing is left out for nothing and no file is written',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup',),
+      rule='the ergonomist, 30 Dec 2026: « un magasin de la V2 trop gros (50 000 lignes ou ce qui ferait dépasser 32 Mio) est laissé de côté SEUL et dit, sans jamais refuser la sauvegarde entière » ; Sécurisation R1: only when the bound is the cause')
+def k3429(c):
+    got = _backup_node(c, r"""
+      const rep = (n, text) => ({ key: 'ferry|M-' + n + '|2026-12-01', pos: n, family: 'ferry', year: '2026', missionId: 'M-' + n, mission: 'M-' + n, date: '2026-12-01', m: { family: 'ferry', metadata: { missionId: 'M-' + n, date: '2026-12-01' }, text } });
+      const mis = n => ({ k: 'M' + n, m: { id: 'M' + n, title: 'T' + n } });
+      const big = 'x'.repeat(500000);
+      const reports = Array.from({ length: 70 }, (_, n) => rep(n, big));      // 35 Mio: over the 32 Mio of the file
+      const missions = [mis(1), mis(2)];
+      const meta = [{ key: 'missions', updatedAt: '', order: ['M1', 'M2'] }, { key: 'reports', updatedAt: '', legacyImported: {} }];
+      const args = { reg: R, storage: store({}), release: 'x', originClass: 'exclusive', frame: { docs: [{ path: 'cr/reports/2026/V3.json', text: '{}' }], pending: [] } };
+      const a = await B.buildFitting({ ...args, databases: { defaIndex: { missions, reports, meta } } });
+      // the missions alone over the bound (rows of 256 Kio, 140 of them): reports empty, the missions are what makes it go over: left out too
+      const rows = Array.from({ length: 140 }, (_, n) => ({ k: 'K' + n, m: { id: 'K' + n, t: 'y'.repeat(250000) } }));
+      const b = await B.buildFitting({ ...args, databases: { defaIndex: { missions: rows, reports: [], meta: [meta[0]] } } });
+      // a value of the browser that is too big: the cause is elsewhere
+      const c2 = await B.buildFitting({ ...args, storage: store({ 'missionRegistry:v1': JSON.stringify({ missions: [{ id: 'A', t: 'z'.repeat(9000000) }] }) }), databases: { defaIndex: { missions, reports: [rep(1, 'a')], meta } } });
+      const ok = await B.buildFitting({ ...args, databases: { defaIndex: { missions, reports: [rep(1, 'a')], meta } } });
+      const keys = r => Object.keys(r.built.file?.databases?.defaIndex || {});
+      return { a: [a.built.ok, a.big, keys(a), a.built.ok && a.built.file.databases.defaIndex.missions.length, a.built.ok && a.built.file.databases.defaIndex.meta.map(m => m.key), a.built.ok && a.built.file.frame.docs.length],
+        b: [b.built.ok, b.big, keys(b)], c2: [c2.built.ok, c2.big], ok: [ok.built.ok, ok.big, keys(ok)] };
+    """)
+    c.eq(got['a'], [True, {'reports': True}, ['missions', 'meta'], 2, ['missions'], 1], 'the reports that make the file go over 32 Mio are left out ALONE (their meta row too); the two missions, their meta row and the documents of the frame are kept; the backup is not refused', what='reports out')
+    c.eq(got['b'], [True, {'missions': True}, []], 'when the missions alone are over the bound, they are left out in their turn, flagged `missions` (no base of the old pages is left in the file); the backup is still not refused', what='missions out')
+    c.eq(got['c2'], [False, {}], 'a value of the browser that is too big makes the file refuse, and NOTHING is left out for it (no `big` for nothing)', what='cause elsewhere')
+    c.eq(got['ok'], [True, {}, ['missions', 'reports', 'meta']], 'a file that fits is built whole, nothing flagged', what='fits')
+
+
+
+@case('K3430', 'Settings › Backup, what changed since the last backup, in node: the documents of the V3 (mission files, reports, drafts) are compared to the fingerprint (`seen`: instant and bytes per path) that the backup took — a document added or written since is counted by kind, a document that is the same is not, the documents that are not the V3\'s never are; without a fingerprint (an old backup, over 5 000 documents) there is no comparison and NO sentence, never a « nothing new » that is not proven',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup',),
+      rule='the ergonomist, 30 Dec 2026: « Rien de nouveau depuis. seulement si c\'est prouvé, sinon « Depuis : 1 compte rendu, 2 missions à sauvegarder. » ; si la comparaison n\'est pas possible simplement, la ligne se tait »')
+def k3430(c):
+    got = _backup_node(c, r"""
+      const d = (path, at, text) => ({ path, text, at, policy: 'record' });
+      const docs = [d('missions/A_ferry/A-1/missionA-1.yaml', 10, 'abc'), d('cr/reports/2026/C-1.json', 20, '{"x":1}'), d('cache/missions/draft_new.json', 30, 'é'), d('pilot/ABC/site_log.json', 40, 'zzz'), d('missions/mission_registry.yaml', 50, 'r'), d('cr/reports/2026/NULL.json', 60, null)];
+      const seen = B.docStamps(docs);
+      const row = (path, at, text) => ({ path, rev: '', bytes: new TextEncoder().encode(text).length, at, policy: 'record' });
+      const same = docs.filter(x => x.text !== null).map(x => row(x.path, x.at, x.text));
+      const more = [...same, row('cr/reports/2026/C-2.json', 70, '{}'), row('missions/B_ferry/B-2/missionB-2.yaml', 71, 'y'), row('missions/C_ferry/C-3/missionC-3.yaml', 72, 'y')];
+      const changed = same.map(r => r.path === 'cr/reports/2026/C-1.json' ? { ...r, at: 99 } : r.path === 'cache/missions/draft_new.json' ? { ...r, bytes: r.bytes + 1 } : r);
+      const many = Array.from({ length: 5001 }, (_, n) => d('cr/reports/2026/R' + n + '.json', n, 'x'));
+      return { seen, same: B.sinceCounts(seen, same), more: B.sinceCounts(seen, more), changed: B.sinceCounts(seen, changed), gone: B.sinceCounts(seen, []), noSeen: [B.sinceCounts(null, same), B.sinceCounts(undefined, same), B.sinceCounts([], same)],
+        many: B.docStamps(many), none: [B.docStamps(null), B.docStamps('x'), B.docStamps([null, 3, { path: 7 }])], junk: B.sinceCounts({}, [null, 3, { path: 7 }, { path: 'cr/reports/2026/J.json' }]) };
+    """)
+    c.eq(got['seen'], {'missions/A_ferry/A-1/missionA-1.yaml': '10:3', 'cr/reports/2026/C-1.json': '20:7', 'cache/missions/draft_new.json': '30:2'}, 'the fingerprint is the instant and the BYTES (not the signs: « é » is two) of the documents of the V3 only (not the log of the pilot, not the registry, not a write that deletes)', what='seen')
+    c.eq([got['same'], got['gone']], [{'missions': 0, 'reports': 0, 'drafts': 0}] * 2, 'the same documents, or fewer: nothing to back up (the proof of « nothing new »; a document that is gone is not something to save)', what='same')
+    c.eq(got['more'], {'missions': 2, 'reports': 1, 'drafts': 0}, 'a report and two missions written since are counted by kind', what='more')
+    c.eq(got['changed'], {'missions': 0, 'reports': 1, 'drafts': 1}, 'a document written again (its instant) or longer (its bytes) is counted', what='changed')
+    c.eq(got['noSeen'], [None, None, None], 'no fingerprint (a backup of before, or none): NO comparison, null, the line stays silent', what='no seen')
+    c.eq([got['many'], got['none'], got['junk']], [None, [{}, {}, {}], {'missions': 0, 'reports': 1, 'drafts': 0}], 'over 5 000 documents: no fingerprint (never a false « nothing new »); nonsense is ignored', what='bounds')

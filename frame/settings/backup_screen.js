@@ -24,15 +24,36 @@
     // la phrase de la dernière sauvegarde et celle du résultat : {w} est la date et ce qui y était (voir `counts`), JAMAIS un « 0 » (le zéro se tait)
     bkLast: ['Dernière sauvegarde : {w}.', 'Last backup: {w}.', 'Letzte Sicherung: {w}.', 'Última copia: {w}.'],
     bkMis: ['{n} mission(s)', '{n} mission(s)', 'Missionen: {n}', 'misiones: {n}'],
+    bkRep: ['{n} compte(s) rendu(s)', '{n} report(s)', 'Berichte: {n}', 'informes: {n}'],
+    // ce que la V2 tient (le miroir `missionRegistry:v1`, `missionEditDraft:v1`, la base `defaIndex`) se dit « des anciennes pages » ; la ligne compte d'abord ce que la V3 a écrit (documents missions/…, cr/reports/…, brouillons)
+    bkOld: ['Des anciennes pages : {w}.', 'From the old pages: {w}.', 'Aus den alten Seiten: {w}.', 'De las páginas antiguas: {w}.'],
+    // un magasin des anciennes pages trop gros est laissé de côté SEUL et dit ; la sauvegarde n'est jamais refusée pour lui
+    bkMissionsBig: ['Les missions des anciennes pages ne sont pas dans ce fichier : elles sont trop volumineuses.',
+      'The missions of the old pages are not in this file: they are too large.',
+      'Die Missionen der alten Seiten sind nicht in dieser Datei: Sie sind zu groß.',
+      'Las misiones de las páginas antiguas no están en este archivo: son demasiado grandes.'
+    ],
+    bkReportsBig: ['Les comptes rendus des anciennes pages ne sont pas dans ce fichier : ils sont trop volumineux.',
+      'The reports of the old pages are not in this file: they are too large.',
+      'Die Berichte der alten Seiten sind nicht in dieser Datei: Sie sind zu groß.',
+      'Los informes de las páginas antiguas no están en este archivo: son demasiado grandes.'
+    ],
+    // les comptes rendus des anciennes pages (V2, magasin `reports` de defaIndex) : portés par le fichier, jamais repris (le Compte rendu de la V3 écrit des documents cr/reports/, déjà repris avec les autres) ; dits AVANT d'accepter, redits à la fin
+    bkAskReports: ['Les comptes rendus des anciennes pages ne sont pas repris : gardez ce fichier, ils y restent.',
+      'The reports of the old pages are not restored: keep this file, they stay in it.',
+      'Die Berichte der alten Seiten werden nicht übernommen: Bewahren Sie diese Datei auf, sie bleiben darin.',
+      'Los informes de las páginas antiguas no se recuperan: conserve este archivo, siguen en él.'
+    ],
     bkDra: ['{n} brouillon(s)', '{n} draft(s)', 'Entwürfe: {n}', 'borradores: {n}'],
-    bkMissionsOut: ['Les missions de cet appareil ne sont pas dans ce fichier.', 'The missions on this device are not in this file.',
-      'Die Missionen dieses Geräts sind nicht in dieser Datei.', 'Las misiones de este dispositivo no están en este archivo.'
+    bkMissionsOut: ['Les missions des anciennes pages ne sont pas dans ce fichier.',
+      'The missions of the old pages are not in this file.',
+      'Die Missionen der alten Seiten sind nicht in dieser Datei.', 'Las misiones de las páginas antiguas no están en este archivo.'
     ],
-    bkSince: ['{k} modification(s) depuis.', '{k} change(s) since.', '{k} Änderung(en) seitdem.', '{k} cambio(s) desde entonces.'],
+    // ce qui a changé depuis la sauvegarde : les documents de la V3 comparés à leur empreinte d'alors ; « Rien de nouveau » seulement si c'est prouvé, la ligne se tait quand la comparaison n'est pas possible
+    bkSinceTodo: ['Depuis : {w} à sauvegarder.', 'Since then: {w} to back up.', 'Seitdem zu sichern – {w}.',
+      'Por guardar desde entonces — {w}.'
+    ],
     bkSinceNone: ['Rien de nouveau depuis.', 'Nothing new since.', 'Seitdem nichts Neues.', 'Nada nuevo desde entonces.'],
-    bkSinceUnknown: ['Des modifications ont eu lieu depuis.', 'Changes have been made since.', 'Seitdem gab es Änderungen.',
-      'Ha habido cambios desde entonces.'
-    ],
     bkSaved: ['Sauvegardé : {w}.', 'Backed up: {w}.', 'Gesichert: {w}.', 'Copia hecha: {w}.'],
     bkWithheld: ['{x} élément(s) n’ont pas été mis dans le fichier (secrets, chemins).',
       '{x} item(s) were left out of the file (secrets, paths).',
@@ -47,11 +68,13 @@
     bkAsk: ['Reprendre la sauvegarde du {d} ?', 'Restore the backup of {d}?', 'Sicherung vom {d} übernehmen?',
       '¿Recuperar la copia del {d}?'
     ],
-    // la reprise AJOUTE ce qui manque ici et ne REMPLACE que ce qui est plus ancien ici (un document du cadre dont la copie du fichier est plus récente : `load` du cadre décide) ; PAS de ligne de comptes dans la question (sur un appareil vide elle disait « 0 à ajouter » alors que tout revient : le pilote aurait annulé)
-    bkAskWhat: ['Cela ajoute ce qui manque ici et ne remplace que ce qui est plus ancien ici.',
-      'This adds what is missing here and only replaces what is older here.',
-      'Das fügt hinzu, was hier fehlt, und ersetzt nur, was hier älter ist.',
-      'Esto añade lo que falta aquí y solo reemplaza lo que aquí es más antiguo.'
+    bkAskWhat: ['Cela ajoute ce qui manque ici et garde ce que cet appareil a déjà : rien n’est écrasé.',
+      'This adds what is missing here and keeps what this device already has: nothing is overwritten.',
+      'Das fügt hinzu, was hier fehlt, und behält, was dieses Gerät schon hat: Nichts wird überschrieben.',
+      'Esto añade lo que falta aquí y conserva lo que este dispositivo ya tiene: no se sobrescribe nada.'
+    ],
+    bkAskCount: ['{a} élément(s) à ajouter, {k} déjà ici.', '{a} item(s) to add, {k} already here.',
+      '{a} Element(e) hinzuzufügen, {k} schon hier.', '{a} elemento(s) por añadir, {k} ya aquí.'
     ],
     // une conséquence que le pilote lit AVANT d'accepter : les documents du cadre que le fichier porte partent au dépôt à la prochaine synchronisation (le nombre est un plafond : ceux que l'appareil a déjà ne repartent pas)
     bkAskRepo: ['Jusqu’à {d} document(s) à renvoyer au dépôt de données à la prochaine synchronisation.',
@@ -73,6 +96,25 @@
       '{n} item(s) could not be written: the browser is out of room.',
       '{n} Element(e) konnten nicht geschrieben werden: Dem Browser fehlt der Platz.',
       '{n} elemento(s) no se pudieron escribir: al navegador le falta espacio.'
+    ],
+    // la reprise des missions de la base : ajout seulement ; deux causes de refus, sans promesse et sans le texte du navigateur
+    // la base des missions absente : ce qu'on sait AVANT se dit AVANT (la question ne compte pas ces missions) ; la V3 ne crée jamais cette base (Création de missions) et la reprise ne demande aucun geste ; la note de fin redit la phrase de l'écriture refusée (une seule phrase pour les deux échecs)
+    bkAskNoIdx: ['Les missions des anciennes pages ne seront pas reprises sur cet appareil : gardez ce fichier, elles y restent.',
+      'The missions of the old pages will not be restored on this device: keep this file, they stay in it.',
+      'Die Missionen der alten Seiten werden auf diesem Gerät nicht übernommen: Bewahren Sie diese Datei auf, sie bleiben darin.',
+      'Las misiones de las páginas antiguas no se recuperarán en este dispositivo: conserve este archivo, siguen en él.'
+    ],
+    // la note de fin quand la base n'existe pas : « une seconde fois » n'y servirait à rien
+    bkIdxAbsent: ['Les missions des anciennes pages n’ont pas été reprises sur cet appareil : elles restent dans ce fichier.',
+      'The missions of the old pages were not restored on this device: they stay in this file.',
+      'Die Missionen der alten Seiten wurden auf diesem Gerät nicht übernommen: Sie bleiben in dieser Datei.',
+      'Las misiones de las páginas antiguas no se recuperaron en este dispositivo: siguen en este archivo.'
+    ],
+    bkIdxRefused: [
+      'Les missions du fichier n’ont pas été reprises : cet appareil n’a pas pu les enregistrer. Le reste est repris ; vous pouvez reprendre ce fichier une seconde fois.',
+      'The missions in the file were not restored: this device could not save them. The rest was restored; you can restore this file again.',
+      'Die Missionen der Datei wurden nicht übernommen: Dieses Gerät konnte sie nicht speichern. Der Rest wurde übernommen; Sie können diese Datei erneut übernehmen.',
+      'Las misiones del archivo no se recuperaron: este dispositivo no pudo guardarlas. El resto se recuperó; puede recuperar este archivo otra vez.'
     ],
     bkReload: ['Recharger', 'Reload', 'Neu laden', 'Recargar'],
     bkHash: ['Ce fichier est abîmé : rien n’a été repris.', 'This file is damaged: nothing was taken.',
@@ -110,11 +152,28 @@
   };
 
   /** Ce que la sauvegarde tenait, en une suite : « 2 missions, 1 brouillon » ; un zéro se tait (« 0 brouillon » ne dit rien d'utile), « » quand il n'y a rien. */
-  const counts = (say, missions, drafts) => [missions > 0 ? say(T.bkMis, {
+  const num = x => Number.isInteger(x) && x >= 0 ? x : 0;
+  const counts = (say, missions, reports, drafts) => [missions > 0 ? say(T.bkMis, {
     n: missions
+  }) : '', reports > 0 ? say(T.bkRep, {
+    n: reports
   }) : '', drafts > 0 ? say(T.bkDra, {
     n: drafts
   }) : ''].filter(Boolean).join(', ');
+
+  /** Ce que les anciennes pages tenaient : « Des anciennes pages : 5 missions, 1 brouillon. » (rien quand il n'y a rien). */
+  const oldCounts = (say, o) => {
+    const w = counts(say, num(o?.missions), 0, num(o?.drafts));
+
+    return w ? say(T.bkOld, {
+      w
+    }) : '';
+  };
+  /** Ce que les anciennes pages n'ont PAS mis dans le fichier, en phrases : un magasin trop gros (`big`) se dit « trop nombreux » ; des missions hors du fichier (`missions: null`) se disent sans nombre (jamais « 0 missions »). */
+  const oldWarnings = (c, o, big) => [big?.missions ? T.bkMissionsBig : o?.missions === null ? T.bkMissionsOut : null, big?.reports ? T
+      .bkReportsBig : null
+    ]
+    .filter(Boolean).map(w => c.t(w));
 
   /** Les lignes d'état de la carte (SPEC § 9), en encre ordinaire : jamais sauvegardé, ou la dernière sauvegarde (date de la langue, nombres de CE navigateur) et ce qui a changé depuis. */
   function statusHtml(env) {
@@ -126,14 +185,40 @@
       last = prefs?.lastBackup;
 
     if (!last || typeof last.at !== 'string') return `<div data-backup-status><p data-backup-last>${esc(c.t(T.bkNever))}</p></div>`;
-    // PAS de ligne « depuis » (l'ergonome, 30 déc.) : le compteur n'est écrit que par les anciennes pages, « Rien de nouveau depuis » serait faux pour un pilote qui écrit en V3 ; elle reviendra en comptant les vrais changements de la V3
-    const n = Number.isInteger(last.missions) && last.missions >= 0 ? last.missions : 0,
-      m = Number.isInteger(last.drafts) && last.drafts >= 0 ? last.drafts : 0;
+    const d = last.docs && typeof last.docs === 'object' ? last.docs : {},
+      o = last.old && typeof last.old === 'object' ? last.old : {},
+      line = [say(T.bkLast, {
+        w: [window.FrameDayText.moment(last.at, c.t), counts(say, num(d.missions), num(d.reports), num(d.drafts))].filter(Boolean)
+          .join(' · ')
+      }), oldCounts(say, o), ...oldWarnings(c, o, last.big)].filter(Boolean).join(' ');
 
-    // les missions étaient HORS du fichier (`missions: null`) : jamais « 0 missions » à leur place
-    return `<div data-backup-status><p data-backup-last>${esc(say(T.bkLast, {
-      w: [window.FrameDayText.moment(last.at, c.t), counts(say, last.missions === null ? 0 : n, m)].filter(Boolean).join(' · ')
-    }) + (last.missions === null ? ` ${c.t(T.bkMissionsOut)}` : ''))}</p></div>`;
+    if (last.seen && typeof last.seen === 'object') setTimeout(() => fillSince(env, last.seen),
+      0); // la ligne « depuis » : calculée à part, une fois la carte dessinée
+
+    return `<div data-backup-status><p data-backup-last>${esc(line)}</p>${last.seen && typeof last.seen === 'object' ? '<p data-backup-since></p>' : ''}</div>`;
+  }
+  /** La ligne « depuis » : les documents de la V3 d'aujourd'hui (les copies du cadre) comparés à l'empreinte de la dernière sauvegarde. « Rien de nouveau depuis. » seulement si c'est prouvé ; sinon « Depuis : 1 compte rendu, 2 missions à sauvegarder. » (un zéro se tait) ; la ligne reste vide si la comparaison n'est pas possible. */
+  async function fillSince(env, seen) {
+    if (typeof document === 'undefined' || typeof window.FrameData?.cached !== 'function') return;
+    const el = document.querySelector('[data-card=backup] [data-backup-since]');
+
+    if (!el) return;
+    let rows;
+
+    try {
+      rows = await window.FrameData.cached('');
+    } catch {
+      return;
+    }
+    const n = window.SogBackup.sinceCounts(seen, rows),
+      say = window.SogSettingsKit.agreeT(env.c.t);
+
+    if (!n) return;
+    const w = counts(say, n.missions, n.reports, n.drafts);
+
+    el.textContent = w ? say(T.bkSinceTodo, {
+      w
+    }) : env.c.t(T.bkSinceNone);
   }
 
   /** « Sauvegarder » : le fichier est construit (le cadre puis le navigateur) et téléchargé ; `lastBackup` et le compteur ne bougent qu'après. Rien n'est écrit si le fichier n'a pas pu se construire. */
@@ -147,13 +232,23 @@
       B = window.SogBackup;
     const dump = await c.FD.dump(),
       reset = await import(new URL('../lib/device_reset.js', SELF).href);
-    const built = await B.build({
-      storage: window.localStorage,
-      frame: JSON.parse(dump.text),
-      release: c.version?.()?.version || '',
-      originClass: reset.originClass(),
-      hostName: location.hostname
-    });
+    const idx = await B.readIndexed(), // la base des pages V2 (lue seulement) : dans le fichier, par son schéma fermé
+      // le fichier dépasserait sa borne à cause de la base des anciennes pages : le magasin qui le fait dépasser est laissé de côté SEUL (les comptes rendus d'abord, puis les missions), et dit ; jamais la sauvegarde entière refusée pour lui
+      fit = await B.buildFitting({
+        storage: window.localStorage,
+        databases: idx.ok ? idx.databases : {},
+        frame: JSON.parse(dump.text),
+        release: c.version?.()?.version || '',
+        originClass: reset.originClass(),
+        hostName: location.hostname
+      }),
+      {
+        built
+      } = fit,
+      big = {
+        ...idx.big,
+        ...fit.big
+      };
 
     if (!built.ok) return c.notify(c.t(T.bkBound), 'err');
     const link = Object.assign(document.createElement('a'), {
@@ -167,16 +262,31 @@
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 1e4);
-    const work = B.workCounts(built.file.local),
-      out = await B.missionsOut(built.file.local, window.localStorage),
+    const inIndex = built.file.databases?.defaIndex?.missions?.length || 0,
+      mirror = B.workCounts(built.file.local),
+      out = await B.missionsOut(built.file.local, window.localStorage, undefined, inIndex),
+      // ce que la V3 a écrit (les documents du fichier), et ce que les anciennes pages tenaient (le miroir et la base : la plus fournie dit le nombre ; `null` : hors du fichier)
+      docs = B.frameCounts(built.file.frame),
+      seen = B.docStamps(built.file.frame?.docs),
+      old = {
+        missions: out ? null : Math.max(mirror.missions, inIndex),
+        drafts: mirror.drafts
+      },
+      bigOnly = Object.fromEntries(Object.entries(big).filter(([, v]) => v)),
       prefs = (await c.own.get('device/settings.json')) || {};
 
     await c.own.put('device/settings.json', {
       ...prefs,
       lastBackup: {
         at: built.file.createdAt,
-        missions: out ? null : work.missions,
-        drafts: work.drafts
+        docs,
+        old,
+        ...(seen ? {
+          seen
+        } : {}),
+        ...(Object.keys(bigOnly).length ? {
+          big: bigOnly
+        } : {})
       },
       updated_at: now()
     });
@@ -185,12 +295,16 @@
     } catch {
       /* le navigateur refuse : la ligne dira que des modifications ont eu lieu depuis */
     }
-    const withheld = (built.dropped.secret || 0) + (built.dropped.place || 0) + (built.dropped.unreadable || 0);
+    const withheld = (built.dropped.secret || 0) + (built.dropped.place || 0) + (built.dropped.unreadable || 0) + (built.dropped
+      .databases?.rows || 0);
 
     c.notify(say(T.bkSaved, {
-      w: [counts(say, out ? 0 : work.missions, work.drafts), bytes(built.counts.bytes, c.t, c.lang)].filter(Boolean).join(', ')
-    }) + (withheld ? ` ${say(T.bkWithheld, { x: withheld })}` : ''), 'ok');
-    if (out) c.notify(c.t(T.bkMissionsOut), 'warn'); // une sauvegarde qui ne tient pas les missions ne se tait jamais
+      w: [counts(say, docs.missions, docs.reports, docs.drafts), bytes(built.counts.bytes, c.t, c.lang)].filter(Boolean)
+        .join(', ')
+    }) + [oldCounts(say, old), withheld ? say(T.bkWithheld, {
+      x: withheld
+    }) : ''].filter(Boolean).map(s => ` ${s}`).join(''), 'ok');
+    for (const w of oldWarnings(c, old, bigOnly)) c.notify(w, 'warn'); // une sauvegarde qui ne tient pas tout ne se tait jamais
     return again();
   }
 
@@ -217,16 +331,26 @@
     const r = await B.read(file, window.localStorage);
 
     if (!r.ok) return c.notify(c.t(Object.hasOwn(REFUSALS, r.reason) ? T[REFUSALS[r.reason]] : T.badFile), 'err');
-    const lines = [say(T.bkAsk, {
-      d: r.at ? window.FrameDayText.date(r.at, c.t) : '?'
-    }), say(T.bkAskWhat)];
+    const idxOk = r.index?.state === 'ok',
+      added = Object.keys(r.plan.add).length + (idxOk ? r.index.add : 0), // les missions de la base comptent avec les clés
+      kept = r.plan.kept.length + (idxOk ? r.index.present : 0),
+      lines = [say(T.bkAsk, {
+        d: r.at ? window.FrameDayText.date(r.at, c.t) : '?'
+      }), say(T.bkAskWhat)];
 
     if (r.legacy) lines.push(say(T.bkAskOld));
+    else lines.push(say(T.bkAskCount, {
+      a: added,
+      k: kept
+    }));
     const repo = toRepository(r.frame);
 
     if (repo) lines.push(say(T.bkAskRepo, {
       d: repo
     }));
+    if (r.databases?.defaIndex?.missions?.length && r.index?.state === 'absent') lines.push(c.t(T
+      .bkAskNoIdx)); // la base n'existe pas : dit AVANT, et ces missions ne sont pas comptées
+    if (r.reports) lines.push(c.t(T.bkAskReports)); // les comptes rendus des anciennes pages : dit AVANT
     if (!await c.ask(lines, {
         ok: c.t(T.bkGo)
       })) return;
@@ -250,17 +374,24 @@
       k: f.kept,
       c: f.conflicts
     }));
-    if (got.keys.added) parts.push(say(T.bkTaken, {
-      n: got.keys.added
+    const total = got.keys.added + (got.index?.added || 0);
+
+    if (total) parts.push(say(T.bkTaken, {
+      n: total
     }));
-    else if (!f) parts.push(c.t(T.bkTakenNone));
+    else if (!f && !got.index) parts.push(c.t(T.bkTakenNone));
+    // les missions de la base : une cause dite, jamais le texte du navigateur
+    const idxFail = got.index && got.index.state !== 'ok' ? got.index.state === 'absent' ? T.bkIdxAbsent : T.bkIdxRefused : null;
+
+    if (idxFail) parts.push(c.t(idxFail));
+    if (r.reports) parts.push(c.t(T.bkAskReports)); // redit à la fin
     if (got.keys.failed) parts.push(say(T.bkTakenFailed, {
       n: got.keys.failed
     }));
     if (f?.skipped > 0) parts.push(say(T.skipped, {
       n: f.skipped
     }));
-    c.notify(parts.filter(Boolean).join(' '), got.keys.failed ? 'warn' : 'ok', {
+    c.notify(parts.filter(Boolean).join(' '), got.keys.failed || idxFail || r.reports ? 'warn' : 'ok', {
       action: {
         label: c.t(T.bkReload),
         run: () => location.reload()
