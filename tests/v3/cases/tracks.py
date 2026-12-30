@@ -100,6 +100,44 @@ process.stdout.write(JSON.stringify(o));
 """
 
 
+KEPT = HEAD + r"""
+const [T, P] = await Promise.all([import(process.argv[2]), import(process.argv[3])]);
+const o = {};
+const tracks = rows => T.tracksOf(P.parseWindows(csv(rows)).rows).tracks;
+// a zigzag flight with one high point in the middle and a hole (a missing minute) after it
+const zig = Array.from({ length: 900 }, (_, i) => win('A', i, [46 + (i % 2) * .01, i * .002, i === 400 ? 30000 : 5000 + (i % 3) * 400],
+  [46 + ((i + 1) % 2) * .01, (i + 1) * .002, i === 399 ? 30000 : 5000 + ((i + 1) % 3) * 400])).filter((_, i) => i < 600 || i >= 640);
+const t = tracks(zig)[0];
+const k = T.keepTrack(t);
+const flat = k.lines.flat();
+o.kept = [flat.length <= 100, flat.length > 20, k.lines.length, k.cut, Math.max(...flat.map(p => p[2]))];
+o.ends = [flat[0], flat.at(-1)];
+o.round = JSON.stringify(T.readKept(JSON.parse(JSON.stringify(k)))) === JSON.stringify(k);
+o.size = JSON.stringify(k).length < 3500;
+const jumps = tracks(Array.from({ length: 200 }, (_, i) => win('J', i, [46, i * .1, i === 100 ? 9000 : 1000], [46, i * .1 + .001, 1000])))[0];
+const kj = T.keepTrack(jumps);
+o.pieces = [kj.lines.length, kj.lines.flat().length <= 100, kj.cut, Math.max(...kj.lines.flat().map(p => p[2])), kj.lines[0][0][1], kj.lines.at(-1)[0][1]];
+o.none = [T.keepTrack(null), T.keepTrack({ segments: [] })];
+const pt = [46, 1, 1000], ok = { lines: [[pt, pt]] };
+o.refused = [null, 5, {}, { lines: [] }, { lines: [[pt]] }, { lines: [[pt, [46, 1]]] }, { lines: [[pt, ['46', 1, 0]]] }, { lines: [[pt, [91, 1, 0]]] },
+  { lines: [[pt, [46, 181, 0]]] }, { lines: [[pt, [46, 1, 1e9]]] }, { lines: [[pt, [46, 1, 'x']]] }, { lines: [Array(101).fill(pt)] },
+  { lines: Array(50).fill([pt, pt]) }].map(T.readKept);
+o.accepted = [T.readKept(ok), T.readKept({ lines: [[[46, 1, null], pt]], cut: 'yes', more: 'x' })];
+const dl = T.keptTracks([{ flightId: 'F', registration: 'f-xq9', startUtc: '2031-03-01T09:00:00Z', minutes: 12,
+  track: { lines: [[[10, 179.9, 100], [10, -179.9, 200]]] } }])[0];
+o.dateline = [dl.segments[0].map(p => p.lon), dl.box.w, dl.box.e, dl.topFt, dl.reg, dl.key, dl.kept, T.keepTrack(dl).lines[0][1][1]];
+const journal = tracks([...line('B', 6, [45, 0], [45, 0.1], 4000, { day: '2031-06-11T09:00:00Z' })]);
+const entry = (id, reg, day) => ({ flightId: id, registration: reg, startUtc: day, track: ok });
+const kept = T.keptTracks([entry('B', 'F-XQ77', '2031-06-11T09:00:00Z'), entry('R', 'F-XQ78', '2031-06-12T09:00:00Z'),
+  entry('R', 'F-XQ78', '2031-06-12T09:00:00Z'), entry('', 'F-XQ79', ''), { flightId: 'X' }]);
+const m = T.mergeTracks(journal, kept);
+o.merge = m.tracks.map(x => [x.id, x.reg, !!x.kept, x.segments[0][0].lat]);
+o.alone = [T.mergeTracks(journal, []).tracks[0].reg, T.mergeTracks(null, kept).tracks.length, T.keptTracks(null).length];
+o.coupe = T.coupeOf(dl).path.map(p => p.ft);
+process.stdout.write(JSON.stringify(o));
+"""
+
+
 def _node(c, script):
     node = shutil.which('node')
     if not node:
@@ -150,7 +188,27 @@ def k3521(c):
     c.eq(g['stretched'], 0, 'a window that says it lasted a day does not stretch a line over 60 NM', what='stretched')
     c.eq(g['flights'], [200, 1, 'F200', 'F1'], '201 flights: the 200 most recent, one counted out', what='flights')
     c.eq(g['points'], [True, True, 0, 6], '6 000 zigzag windows: 500 points at most, both ends of the flight kept', what='points')
-    c.eq(g['jumps'], [True, 250, 500], 'too many jumps: the first 250 pieces, and the track says it is cut', what='jumps')
+    c.eq(g['jumps'], [True, 249, 498], 'too many jumps: the first 249 pieces, and the track says it is cut', what='jumps')
     c.eq(g['files'], [24, 6, 'FuelPhaseMonitor_v0.4_2031-06.csv'], '30 journals: the 24 newest, six counted out', what='files')
     c.eq(g['hostile'], [1, 'F-XQ12<IMG S', 'FXQ12IMGS'], 'the registration of a journal is cut at 12 signs (shown escaped by the screen)', what='hostile')
     c.eq(g['empty'], [0, 0, 0, 0], 'nothing read: nothing', what='empty')
+
+
+@case('K3522', 'SOG-0993 a track kept with a mission report: 100 points at most with the holes, the ends and the highest point, read back checked, merged with the journal\'s without a double',
+      'K', tags=('aircraft',), static=True,
+      rule='the user, 30 Dec 2026: the track of a flight kept with its report, read by the company, when the pilot chooses « Garder ce vol » (yes); the ergonomist: 100 points at most, the same flight once, the journal (finer) wins')
+def k3522(c):
+    g = _node(c, KEPT)
+    c.eq(g['kept'], [True, True, 2, False, 30000], '900 windows: 100 points at most, the hole still a hole, the highest point kept', what='kept')
+    c.eq(g['ends'], [[46, 0, 5000], [46, 1.8, 5000]], 'the two ends of the flight', what='ends')
+    c.eq([g['round'], g['size']], [True, True], 'read back as written, about 3 kB at most', what='round trip')
+    c.eq(g['pieces'], [49, True, True, 9000, 0, 19.9], 'more pieces than can be kept: 49, the first, the last and the highest among them, and it says it is cut', what='pieces')
+    c.eq(g['none'], [None, None], 'nothing to keep', what='none')
+    c.eq(g['refused'], [None] * 13, 'one wrong value and nothing is drawn: never a part given for the whole', what='refused')
+    c.eq(g['accepted'], [{'lines': [[[46, 1, 1000], [46, 1, 1000]]], 'cut': False}, {'lines': [[[46, 1, None], [46, 1, 1000]]], 'cut': False}],
+         'an altitude may be missing; nothing else than the lines and the cut comes out', what='accepted')
+    c.eq(g['dateline'], [[179.9, 180.1], 179.9, 180.1, 200, 'F-XQ9', 'FXQ9', True, -179.9], 'kept within ±180, continuous again once read', what='antimeridian')
+    c.eq(g['merge'], [['R', 'F-XQ78', True, 46], ['B', 'F-XQ77', False, 45]],
+         'the same flight once: the line of the journal with the registration of the report; a report met twice counts once', what='merge')
+    c.eq(g['alone'], ['F-XQ12', 2, 0], 'without reports the journal is unchanged; without journal the reports alone', what='alone')
+    c.eq(g['coupe'], [100, 200], 'the profile of a kept track', what='profile')

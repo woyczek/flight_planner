@@ -17,6 +17,13 @@
 //   bandOf(altFt) → 0..3 (ALTITUDE_BANDS), -1 without an altitude.
 //   coupeOf(track) → { points: [{ lat, lon }], path: [{ nm, ft }] } | null : what MapsProfile.build takes to draw the measured
 //     altitude along the flight (the jumps of a track are joined).
+//   A track kept with a mission report (measured.track), so that it is read on every device:
+//   keepTrack(track) → { lines: [[[lat, lon, altFt]]], cut } | null : TRACK_LIMITS.kept points at most, the holes, the two ends of
+//     the flight and its highest point kept. readKept(value) → the same shape checked, or null (a report is an untrusted input).
+//   keptTracks([{ flightId, registration, icao, startUtc, endUtc, minutes, track }]) → tracks of the same shape as tracksOf, with
+//     kept: true.
+//   mergeTracks(journal, kept) → { tracks, dropped } : one track per flight — the journal's, finer, wins; the registration the
+//     report names wins over the simulator's.
 import {
   flights
 } from './phases.js';
@@ -35,8 +42,9 @@ export const TRACK_LIMITS = Object.freeze({
   gapNm: 2, // two windows further apart than this are two segments, never one straight line
   maxKt: 2400, // inside one window the line holds up to this speed (the recorder itself cuts a flight at 1 200 m/s)...
   windowSec: 20, // ...over the duration of the window, this much at most (it writes 15 s ones)
-  tolNm: 0.1, // first tolerance of the simplification
-  ftPerNm: 2000 // altitude weighed against distance in the simplification (0.1 NM ~ 200 ft)
+  tolNm: 0.1, // a point closer than this to the line drawn so far adds nothing
+  ftPerNm: 2000, // altitude weighed against distance in the simplification (0.1 NM ~ 200 ft)
+  kept: 100 // points of one track kept with a mission report (about 3 kB), in 49 pieces at most
 });
 export const ALTITUDE_BANDS = Object.freeze([3000, 10000, 20000]);
 const AIRBORNE = new Set(['TAKEOFF', 'CLIMB', 'CRUISE', 'DESCENT', 'APPROACH']);
@@ -59,6 +67,9 @@ function posOf(lat, lon, alt) {
   };
 }
 
+/** A longitude continuous with the one before (it may pass 180), to 0.1 m. */
+const after = (last, lon) => Math.round((last + ((lon - last) % 360 + 540) % 360 - 180) * 1e6) / 1e6;
+
 /** The distance in NM between two positions whose longitudes are continuous (flat earth: enough for a gap of a few NM). */
 const nearNm = (a, b) => Math.hypot((b.lat - a.lat) * 60, (b.lon - a.lon) * 60 * Math.cos((a.lat + b.lat) / 2 * Math.PI / 180));
 
@@ -69,7 +80,7 @@ function segmentsOf(list) {
   let cur = null,
     last = null;
   const add = (p, reach) => {
-    if (last) p.lon = Math.round((last.lon + ((p.lon - last.lon) % 360 + 540) % 360 - 180) * 1e6) / 1e6; // continuous, to 0.1 m
+    if (last) p.lon = after(last.lon, p.lon);
     if (!last || nearNm(last, p) > reach) segs.push(cur = [p]);
     else if (p.lat !== last.lat || p.lon !== last.lon || p.alt !== last.alt) cur.push(p);
     last = p;
@@ -107,51 +118,85 @@ function fillAlt(segs) {
     }
 }
 
-/** Douglas-Peucker on one segment, in NM and weighed altitude, without recursion; the two ends are kept. */
-function thin(seg, tol) {
-  if (seg.length < 3) return seg;
-  const k = Math.cos(seg[0].lat * Math.PI / 180),
-    x = seg.map(p => [p.lon * 60 * k, p.lat * 60, (p.alt || 0) / TRACK_LIMITS.ftPerNm]),
-    keep = new Uint8Array(seg.length),
-    todo = [
-      [0, seg.length - 1]
-    ];
-  keep[0] = keep[seg.length - 1] = 1;
-  while (todo.length) {
-    const [a, b] = todo.pop(),
-      d = [x[b][0] - x[a][0], x[b][1] - x[a][1], x[b][2] - x[a][2]],
-      len = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
-    let far = -1,
-      best = tol * tol;
-    for (let i = a + 1; i < b; i++) {
-      const v = [x[i][0] - x[a][0], x[i][1] - x[a][1], x[i][2] - x[a][2]],
-        t = len ? Math.max(0, Math.min(1, (v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / len)) : 0,
-        e = (v[0] - t * d[0]) ** 2 + (v[1] - t * d[1]) ** 2 + (v[2] - t * d[2]) ** 2;
-      if (e > best) {
-        best = e;
-        far = i;
-      }
-    }
-    if (far < 0) continue;
-    keep[far] = 1;
-    todo.push([a, far], [far, b]);
-  }
-  return seg.filter((_, i) => keep[i]);
+/** A piece as (east, north, weighed altitude) in NM. */
+function cube(seg) {
+  const k = Math.cos(seg[0].lat * Math.PI / 180);
+  return seg.map(p => [p.lon * 60 * k, p.lat * 60, (p.alt || 0) / TRACK_LIMITS.ftPerNm]);
 }
 
-/** The segments brought under TRACK_LIMITS.points: the tolerance doubles until they fit; too many jumps are left out (cut). */
+/** Between a and b, the point farthest from the line a-b: [its index, the squared distance]. */
+function farthest(x, a, b) {
+  const d = [x[b][0] - x[a][0], x[b][1] - x[a][1], x[b][2] - x[a][2]],
+    len = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
+  let far = -1,
+    best = 0;
+  for (let i = a + 1; i < b; i++) {
+    const v = [x[i][0] - x[a][0], x[i][1] - x[a][1], x[i][2] - x[a][2]],
+      t = len ? Math.max(0, Math.min(1, (v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / len)) : 0,
+      e = (v[0] - t * d[0]) ** 2 + (v[1] - t * d[1]) ** 2 + (v[2] - t * d[2]) ** 2;
+    if (e > best) {
+      best = e;
+      far = i;
+    }
+  }
+  return [far, best];
+}
+
+/** As many pieces as `max` points can hold: two ends each, and the highest point. */
+const piecesFor = max => Math.floor((max - 1) / 2);
+
+/** The pieces brought to `max` points: the two ends of each and the highest point of all, then, one at a time, the point farthest
+ *  from the line drawn so far, while one is further than TRACK_LIMITS.tolNm. */
+function reduce(segs, max) {
+  const xs = segs.map(cube),
+    keep = segs.map(s => new Set([0, s.length - 1])),
+    open = [],
+    look = (j, a, b) => {
+      const [i, e] = farthest(xs[j], a, b);
+      if (e > TRACK_LIMITS.tolNm ** 2) open.push({
+        j,
+        a,
+        b,
+        i,
+        e
+      });
+    };
+  let top = null;
+  segs.forEach((s, j) => s.forEach((p, i) => {
+    if (p.alt !== null && (!top || p.alt > top.alt)) top = {
+      alt: p.alt,
+      j,
+      i
+    };
+  }));
+  if (top) keep[top.j].add(top.i);
+  keep.forEach((k, j) => {
+    const at = [...k].sort((a, b) => a - b);
+    at.slice(1).forEach((b, n) => look(j, at[n], b));
+  });
+  for (let count = keep.reduce((n, k) => n + k.size, 0); count < max && open.length; count++) {
+    let m = 0;
+    for (let n = 1; n < open.length; n++)
+      if (open[n].e > open[m].e) m = n;
+    const {
+      j,
+      a,
+      b,
+      i
+    } = open[m], last = open.pop();
+    if (m < open.length) open[m] = last;
+    keep[j].add(i);
+    look(j, a, i);
+    look(j, i, b);
+  }
+  return segs.map((s, j) => s.filter((_, i) => keep[j].has(i)));
+}
+
+/** The segments brought under TRACK_LIMITS.points; too many jumps are left out (cut). */
 function fit(segs) {
-  const max = Math.floor(TRACK_LIMITS.points / 2),
-    cut = segs.length > max,
-    base = cut ? segs.slice(0, max) : segs;
-  let out = base,
-    tol = TRACK_LIMITS.tolNm;
-  do {
-    out = base.map(s => thin(s, tol));
-    tol *= 2;
-  } while (out.reduce((n, s) => n + s.length, 0) > TRACK_LIMITS.points && tol < 1e4);
+  const cut = segs.length > piecesFor(TRACK_LIMITS.points);
   return {
-    segments: out,
+    segments: reduce(cut ? segs.slice(0, piecesFor(TRACK_LIMITS.points)) : segs, TRACK_LIMITS.points),
     cut
   };
 }
@@ -163,20 +208,6 @@ function trackOf(list) {
   const f = flights(list)[0];
   if (!f) return null;
   fillAlt(segs);
-  const all = segs.flat(),
-    alts = all.map(p => p.alt).filter(a => a !== null),
-    box = {
-      s: Infinity,
-      n: -Infinity,
-      w: Infinity,
-      e: -Infinity
-    };
-  for (const p of all) {
-    box.s = Math.min(box.s, p.lat);
-    box.n = Math.max(box.n, p.lat);
-    box.w = Math.min(box.w, p.lon);
-    box.e = Math.max(box.e, p.lon);
-  }
   return {
     id: f.flightId,
     reg: f.registration,
@@ -185,9 +216,135 @@ function trackOf(list) {
     startUtc: f.startUtc,
     endUtc: f.endUtc,
     minutes: f.minutes,
-    topFt: alts.length ? alts.reduce((a, b) => Math.max(a, b)) : null,
-    box,
+    ...figures(segs),
     ...fit(segs)
+  };
+}
+
+/** The highest altitude and the frame of a track's segments. */
+function figures(segs) {
+  let topFt = null;
+  const box = {
+    s: Infinity,
+    n: -Infinity,
+    w: Infinity,
+    e: -Infinity
+  };
+  for (const s of segs)
+    for (const p of s) {
+      if (p.alt !== null && (topFt === null || p.alt > topFt)) topFt = p.alt;
+      box.s = Math.min(box.s, p.lat);
+      box.n = Math.max(box.n, p.lat);
+      box.w = Math.min(box.w, p.lon);
+      box.e = Math.max(box.e, p.lon);
+    }
+  return {
+    topFt,
+    box
+  };
+}
+
+const lengthNm = seg => seg.reduce((n, p, i) => n + (i ? nearNm(seg[i - 1], p) : 0), 0);
+
+export function keepTrack(track) {
+  const all = track?.segments || [];
+  if (!all.length) return null;
+  const max = piecesFor(TRACK_LIMITS.kept);
+  let segs = all;
+  if (all.length > max) { // the first, the last, the highest, then the longest, in time order
+    const {
+      topFt
+    } = figures(all),
+      must = new Set([0, all.length - 1, all.findIndex(s => s.some(p => p.alt === topFt))].filter(i => i >= 0)),
+      rest = all.map((_, i) => i).filter(i => !must.has(i)).sort((a, b) => lengthNm(all[b]) - lengthNm(all[a])).slice(0, max - must.size);
+    segs = [...must, ...rest].sort((a, b) => a - b).map(i => all[i]);
+  }
+  const five = v => Math.round(v * 1e5) / 1e5;
+  return {
+    lines: reduce(segs, TRACK_LIMITS.kept).map(s => s.map(p => [five(p.lat), five((p.lon % 360 + 540) % 360 - 180), p.alt])),
+    cut: Boolean(track.cut) || segs.length < all.length
+  };
+}
+
+/** A kept track read back from a report: every bound checked, and nothing of it when one value is wrong (never a part of a track
+ *  given for the whole). */
+export function readKept(v) {
+  if (!v || !Array.isArray(v.lines) || !v.lines.length || v.lines.length > piecesFor(TRACK_LIMITS.kept)) return null;
+  const lines = [];
+  let total = 0;
+  for (const line of v.lines) {
+    if (!Array.isArray(line) || line.length < 2 || (total += line.length) > TRACK_LIMITS.kept) return null;
+    const out = [];
+    for (const p of line) {
+      if (!Array.isArray(p) || p.length !== 3) return null;
+      const [lat, lon, alt] = p;
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+      if (alt !== null && !(Number.isFinite(alt) && altOf(alt) !== null)) return null;
+      out.push([lat, lon, altOf(alt)]);
+    }
+    lines.push(out);
+  }
+  return {
+    lines,
+    cut: v.cut === true
+  };
+}
+
+export function keptTracks(entries) {
+  const text = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n) : '',
+    iso = v => typeof v === 'string' && v.length <= 40 && Number.isFinite(Date.parse(v)) ? new Date(Date.parse(v)).toISOString() : null,
+    seen = new Set(),
+    out = [];
+  for (const e of entries || []) {
+    const id = text(e?.flightId, 80),
+      kept = readKept(e?.track);
+    if (!id || !kept) continue;
+    const reg = text(e.registration, 12).toUpperCase(),
+      key = normReg(reg);
+    if (seen.has(`${id}|${key}`)) continue; // one report met twice
+    seen.add(`${id}|${key}`);
+    let last = null;
+    const segments = kept.lines.map(line => line.map(([lat, lon, alt]) => ({
+      lat,
+      lon: last = last === null ? lon : after(last, lon),
+      alt
+    })));
+    out.push({
+      id,
+      reg,
+      key,
+      icao: text(e.icao, 8).toUpperCase(),
+      startUtc: iso(e.startUtc),
+      endUtc: iso(e.endUtc),
+      minutes: Number.isFinite(e.minutes) && e.minutes >= 0 && e.minutes <= 1e5 ? Math.round(e.minutes) : 0,
+      ...figures(segments),
+      segments,
+      cut: kept.cut,
+      kept: true
+    });
+  }
+  return out;
+}
+
+const recentFirst = (a, b) => String(b.startUtc || '').localeCompare(String(a.startUtc || ''));
+
+export function mergeTracks(journal, kept) {
+  const mine = new Map((kept || []).map(t => [t.id, t])),
+    read = new Set((journal || []).map(t => t.id)),
+    all = [
+      ...(journal || []).map(t => {
+        const k = mine.get(t.id);
+        return k?.reg ? {
+          ...t,
+          reg: k.reg,
+          key: k.key
+        } : t;
+      }),
+      ...(kept || []).filter(t => !read.has(t.id))
+    ].sort(recentFirst);
+  return {
+    tracks: all.slice(0, TRACK_LIMITS.flights),
+    dropped: Math.max(0, all.length - TRACK_LIMITS.flights)
   };
 }
 
@@ -218,7 +375,7 @@ export function tracksOf(rows) {
     const t = trackOf(g.list);
     if (t) tracks.push(t);
   }
-  tracks.sort((a, b) => String(b.startUtc || '').localeCompare(String(a.startUtc || '')));
+  tracks.sort(recentFirst);
   return {
     tracks,
     dropped
