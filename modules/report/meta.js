@@ -33,6 +33,7 @@ export const meta = {
     '../stats/fuel_text.js', '../flightlog/model.js', '../flightlog/debrief.js',
     '../stats/landings.js', // SOG-0921 : le lien « Débriefing du vol »
     '../../frame/lib/csv.js',
+    '../../frame/lib/held_doc.js', // le CR rouvert, document tenu ouvert
     '../../frame/lib/esc.js', // SOG-0927 : l'échappement HTML du cadre (I26)
     '../../frame/lib/last_flight.js', '../../frame/lib/current_flight.js', '../../frame/lib/mission_categories.js',
     '../../frame/lib/mission_themes.js', '../../frame/lib/airline.js',

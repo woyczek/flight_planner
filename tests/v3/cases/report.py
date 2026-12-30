@@ -3,6 +3,7 @@ dropped by one tap.  Invented data only: LFXC -> LFXD, F-GXXX, the pilot ABC.
 
 Cases: K2720 K2721 K2722."""
 import datetime
+import json
 
 from lib import ROOT, case, norm
 
@@ -366,5 +367,99 @@ def k3419(c):
     notes = [norm(x) for x in c.note_log()]
     c.ok(norm(W['gone'][lang]) in notes, notes, 'the note says the report no longer exists')
     c.shot(f'K3419_{c.design}_{c.width}_{lang}_absent.png')
+    c.check_errors()
+
+
+def _held_open(c, extra=None):
+    """The saved report X-901A of ABC opened by the hand-over of Missions; its path."""
+    path = 'cr/reports/2026/X-901A.json'
+    saved = {'schema': 1, 'updated_at': '2026-12-20T10:00:00Z', 'by': 'ABC', 'family': 'HEMS', 'metadata': {'date': '2026-12-20', 'missionId': 'X-901A'},
+             'aircraft': [{'registration': 'F-GAAA', 'type': 'C30J'}], 'navigation': {'dep': 'LFXC', 'arr': 'LFXD'}}
+    c.page.clock.install(time=datetime.datetime(2031, 6, 14, 9, 0, tzinfo=datetime.timezone.utc))   # an invented day for the captures
+    c.open('report', docs=[[path, saved, 'document'],
+                           ['pilot/handoff.json', {'to': 'report', 'from': 'missions', 'at': '2026-12-23T12:00:00Z', 'open': path}, 'document']])
+    c.until(f"document.querySelector('{R} [data-path=\"aircraft.0.registration\"]')?.value === 'F-GAAA'", what='the saved report is open', timeout=12000)
+    c.wait(600)
+    return path, saved
+
+
+def _elsewhere(c, path, value):
+    """Another writer (a synchronisation, another tab) changes the report under the open form."""
+    c.js(f"() => FrameData.adapter({{ id: 'elsewhere', writes: [{{ prefix: 'cr/reports/', merge: 'record' }}] }}).put('{path}', {json.dumps(value)})")
+
+
+@case('K3460', 'Report: a report open with typing in progress, changed on another device, is never written over in silence — nothing moves on screen, a warning '
+      'note; « Save » asks the frame\'s question; « Cancel » writes nothing, « Save my version » replaces and keeps the other version in the conflicts',
+      'G', tags=('report', 'data'), designs=('standard',), screens=True, langs4=True,
+      rule='the ergonomist, 30 Dec (the half-silent loss found by the probe of K3417): the form kept the losing version and « Save » wrote it over the winner '
+           'without a question; now the report is held open by frame/lib/held_doc.js (V3 Frame: the conditional write, its words); invented reports '
+           'LFXC -> LFXD, F-GAAA, F-GBBB, the pilot ABC')
+def k3460(c):
+    MINE = {'fr': 'Enregistrer ma version', 'en': 'Save my version', 'de': 'Meine Version speichern', 'es': 'Guardar mi versión'}
+    lang = c.lang
+    path, saved = _held_open(c)
+    _type(c, 'aircraft.0.callsign', 'MINE 1')
+    c.wait(300)
+    other = dict(saved, updated_at='2026-12-29T10:00:00Z', aircraft=[{'registration': 'F-GBBB', 'type': 'C30J', 'callsign': 'OTHER 2'}])
+    _elsewhere(c, path, other)
+    c.wait(1200)
+    c.eq([_val(c, 'aircraft.0.registration'), _val(c, 'aircraft.0.callsign')], ['F-GAAA', 'MINE 1'], 'typing in progress: nothing moves on screen', what='kept')
+    c.tap(f'{R} [data-do="save"]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='« Save » asks first: the report changed elsewhere since it was opened', timeout=8000)
+    c.eq(norm(c.text('.f-modal [data-ok]')), norm(MINE[lang]), 'the button of the question', what='button')
+    c.page.mouse.move(2, 2)
+    c.shot(f'K3460_{c.design}_{c.width}_{lang}_question.png')
+    c.tap('.f-modal [data-no]')
+    c.wait(600)
+    c.eq(c.doc(path)['aircraft'][0].get('callsign'), 'OTHER 2', '« Cancel »: nothing is written, the other version stays', what='cancel')
+    c.eq(_val(c, 'aircraft.0.callsign'), 'MINE 1', '« Cancel »: the form stays as typed', what='form')
+    c.tap(f'{R} [data-do="save"]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='asked again')
+    c.tap('.f-modal [data-ok]')
+    c.until_doc(path, lambda d: bool(d) and d['aircraft'][0].get('callsign') == 'MINE 1', what='« Save my version » writes it')
+    lost = c.js(f"() => FrameData.conflicts().then(cs => cs.filter(x => x.path === '{path}').map(x => JSON.parse(x.lost).aircraft[0].callsign))")
+    c.ok('OTHER 2' in lost, lost, 'the replaced version is kept in the conflicts (the sentence of the question is true)')
+    c.check_errors()
+
+
+@case('K3461', 'Report: a report open with nothing typed, changed on another device, is read again — the form shows the latest version and the note says so; « Save » '
+      'then writes on that version, never the old one', 'G', tags=('report', 'data'), designs=('standard',), screens=True,
+      rule='the ergonomist, 30 Dec (the probe of K3417: after a conflict won by the other device, the open form still showed the losing version, and one tap '
+           'on « Save » wrote it back over the winner); frame/lib/held_doc.js reads it again when nothing is typed; invented reports LFXC -> LFXD, F-GAAA, F-GBBB')
+def k3461(c):
+    path, saved = _held_open(c)
+    other = dict(saved, updated_at='2026-12-29T10:00:00Z', aircraft=[{'registration': 'F-GBBB', 'type': 'C30J', 'callsign': 'OTHER 2'}])
+    _elsewhere(c, path, other)
+    c.until(f"document.querySelector('{R} [data-path=\"aircraft.0.registration\"]')?.value === 'F-GBBB'", what='the form shows the latest version', timeout=8000)
+    c.until("(window.__notes || []).some(n => n.includes('autre appareil'))", what='the note says it', timeout=4000)
+    c.shot(f'K3461_{c.design}_{c.width}_relu.png')
+    c.tap(f'{R} [data-do="save"]')
+    c.wait(1200)
+    c.eq(c.count('.f-modal'), 0, 'no question: the form holds the latest version', what='no question')
+    got = c.doc(path)
+    c.eq([got['aircraft'][0].get('registration'), got['aircraft'][0].get('callsign')], ['F-GBBB', 'OTHER 2'], 'the save writes on the latest version, never the old one back', what='saved')
+    c.check_errors()
+
+
+@case('K3462', 'Report: a draft of a saved report, restored after the report changed elsewhere, says so at once (the warning of typing in progress) and « Save » '
+      'asks before replacing the other version', 'G', tags=('report', 'data'), designs=('standard',), screens=False,
+      rule='V3 Frame, the corrected held_doc.js (since / print): the draft keeps the print of the version its typing started on; restored on a version that '
+           'changed since, the replacement is asked; invented reports LFXC -> LFXD, F-GAAA, F-GBBB')
+def k3462(c):
+    path, saved = _held_open(c)
+    _type(c, 'aircraft.0.callsign', 'MINE 1')
+    c.wait(1500)   # the draft is written (its quiet time)
+    c.ok(bool((c.doc('cache/report/draft.json') or {}).get('print')), c.doc('cache/report/draft.json'), 'the draft keeps the print of the version held')
+    other = dict(saved, updated_at='2026-12-29T10:00:00Z', aircraft=[{'registration': 'F-GBBB', 'type': 'C30J', 'callsign': 'OTHER 2'}])
+    _elsewhere(c, path, other)
+    c.wait(600)
+    c.open('report', docs=[])   # the screen opened again: the draft is restored over the changed report
+    c.until(f"document.querySelector('{R} [data-path=\"aircraft.0.callsign\"]')?.value === 'MINE 1'", what='the draft is restored', timeout=12000)
+    c.until("(window.__notes || []).some(n => n.includes('autre appareil'))", what='the warning at once', timeout=6000)
+    c.tap(f'{R} [data-do="save"]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='« Save » asks before replacing the other version', timeout=8000)
+    c.tap('.f-modal [data-no]')
+    c.wait(500)
+    c.eq(c.doc(path)['aircraft'][0].get('callsign'), 'OTHER 2', '« Cancel »: the other version stays', what='kept')
     c.check_errors()
 

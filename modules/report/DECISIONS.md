@@ -310,4 +310,14 @@ Memory of the V3 report module: every choice, dated, with its reason. Chat histo
   relay, on 5047633608). The heading said « Modification de X-901A » above buttons that were off: it says « CR X-901A de XYZ ». A
   report without `by` whose `metadata.reportedBy` names another pilot was still saved over under my name: the author is `by`, else
   `metadata.reportedBy`. K3419 extended, red before (the heading; the report without `by`).
+- **30 Dec 2026 — the report open is a held document** (the ergonomist, 30 Dec: « LE correctif de la nuit »; V3 Frame's tool
+  `frame/lib/held_doc.js`, the corrected 8ef8ce096e). The probe of K3417 showed it: after a conflict won by another device, the open form kept the
+  losing version, and one tap on « Save » wrote it back over the winner, the note only saying « saved ». The report now opens,
+  restores a draft of, and saves a report through `heldDoc` (apply: the form drawn again with the version read; dirty: `S.dirty`);
+  `save` goes through `held.save` for a report already saved (cancelled: nothing written, the form as typed; stale again: asked
+  again), a plain put for a new one, held from then on. No `watch` nor `expect` written in the module: one rule, the frame's, for
+  every screen. A restored draft of a saved report now reads its author too (the guard of another pilot's report held there as
+  well). K3460 (typing in progress: the question, « Cancel », « Save my version », the other version in the conflicts) and K3461
+  (nothing typed: read again, the save on the latest version), red before. The draft keeps the print of its version and gives it back as
+  `since` when restored (K3462).
 

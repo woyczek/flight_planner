@@ -140,6 +140,15 @@ what is missing is said in the Result step, never blocking.
   printed, never saved over — both « Save » buttons are off, the reason below and tied to them (« Report by XYZ: only its author
   changes it. »), and `save` writes nothing even on a forced click. **The trigram is a guard against a mistake, not a protection**:
   anyone sets their own trigram on their device; the repository's access rules are the protection.
+- **A saved report is held open** (`frame/lib/held_doc.js`, the frame's rule « A screen that stays open on a document »,
+  frame/INTEGRATION.md): from its opening (a line of « Mes derniers CR », a hand-over, a restored draft of a saved report, or its
+  first save) the form holds the version it read. Changed elsewhere (a synchronisation, another tab) with nothing typed, the form is
+  read again and the frame's note says so; with typing in progress nothing moves, a warning note offers « Reload »; « Save » writes
+  only on the version held — changed since, the frame's question (« Save my version » / « Cancel », « Cancel » put forward); « Save
+  my version » replaces and keeps the other version in the conflicts. The words are the tool's, none in the module. Deleted
+  elsewhere: « This report no longer exists. », the form keeps what it shows without a path.
+  A draft of a saved report keeps the print of the version its typing started on (`print`, read when the draft is written, never at
+  each key); restored on a version that changed since, the warning shows at once and « Save » asks (`since`).
 - A hand-over (or a line of « Mes derniers CR ») to a report that no longer exists says so in a note (« This report no longer
   exists. »), without guessing why; the form stays as it was.
 

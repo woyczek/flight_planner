@@ -23,6 +23,9 @@ import {
 } from '../../frame/lib/route_text.js';
 import * as Site from '../../frame/lib/website.js';
 import {
+  heldDoc
+} from '../../frame/lib/held_doc.js?v=0'; // le CR rouvert est un document tenu ouvert : relu quand il change ailleurs, enregistré sur la version lue
+import {
   createAdField
 } from '../../frame/lib/ad_field.js'; // l'alpha 7 (l'ergonome, 21 déc. 2026) : le champ de terrain commun de la suite, ses six champs de terrain
 import * as FL from '../flightlog/model.js'; // SOG-0921 : la clé de « Mes vols » (fromReport, keyOf) du lien « Débriefing du vol »
@@ -460,7 +463,12 @@ function saveDraft(edit = true) {
     path: s.path,
     mission: s.m,
     sources: s.sources,
-    missionSeen: !!s.missionSeen
+    missionSeen: !!s.missionSeen,
+    // l'empreinte de la version du CR sur laquelle la saisie a commencé (frame/lib/held_doc.js : lue ici, à l'écriture du brouillon,
+    // jamais à chaque frappe) ; redonnée en `since` à la reprise : changé depuis, l'outil le dit et « Enregistrer » pose la question
+    ...(s.held && s.path ? {
+      print: s.held.print
+    } : {})
   }, {
     policy: 'cache'
   })).catch(e => {
@@ -514,24 +522,38 @@ async function save() {
       airlineName: a?.name || '',
       airlineKind: a?.kind || ''
     }));
+  const record = {
+    ...prev,
+    ...structuredClone(m),
+    ...(airline ? {
+      airline,
+      ...snap
+    } : {}),
+    schema: SCHEMA,
+    updated_at: new Date().toISOString(),
+    by: tri || prev.by || ''
+  };
   try {
-    await S.ctx.data.put(path, {
-      ...prev,
-      ...structuredClone(m),
-      ...(airline ? {
-        airline,
-        ...snap
-      } : {}),
-      schema: SCHEMA,
-      updated_at: new Date().toISOString(),
-      by: tri || prev.by || ''
-    });
+    // un CR rouvert s'écrit sur la version que le formulaire tient : changé ailleurs depuis, l'outil pose la question (« Annuler » : rien
+    // n'est écrit, le formulaire reste tel quel) ; changé encore pendant la question, le même geste la repose
+    const held = S.held && S.path === path ? S.held : null;
+    if (held) {
+      const r = await held.save(record);
+      if (!S) return;
+      if (r.stale && !r.cancelled) return save();
+      if (!r.ok) return;
+    } else await S.ctx.data.put(path, record);
   } catch (e) {
     // SOG-0606 : écriture refusée (stockage plein…) : une note, la cause dite par le cadre ; le formulaire reste tel quel, le même geste refera l'essai
     if (!S) return;
     return S.ctx.notify(S.ctx.writeFailText?.(e, tt(TX.saveFailed), path) || tt(TX.saveFailed), 'err');
   }
   if (!S) return;
+  if (!S.held || S.path !== path) { // un CR neuf, désormais enregistré : tenu ouvert à son tour
+    S.held?.stop();
+    S.held = await holdReport(path);
+    if (!S) return;
+  }
   S.path = path;
   S.by = tri || prev.by || ''; // l'auteur écrit avec lui
   S.dirty = false;
@@ -1638,9 +1660,41 @@ async function takeHandoff() {
 }
 /** Rouvre un CR enregistré (chemin de cr/reports/) pour modification. */
 async function openReport(path) {
-  const r = await S.ctx.data.get(path);
-  if (!S) return;
-  if (!r) return S.ctx.notify(tt(TX.gone), 'warn'); // supprimé ailleurs, ou jamais arrivé : dit, plutôt qu'un écran qui ne bouge pas
+  const s = S,
+    doc = await holdReport(path);
+  if (S !== s) return doc.stop();
+  if (!doc.value) {
+    doc.stop();
+    return S.ctx.notify(tt(TX.gone), 'warn'); // supprimé ailleurs, ou jamais arrivé : dit, plutôt qu'un écran qui ne bouge pas
+  }
+  S.held?.stop();
+  S.held = doc;
+  return showReport(path, doc.value);
+}
+/** Le CR `path` tenu ouvert (frame/lib/held_doc.js, frame/INTEGRATION.md « A screen that stays open on a document ») : changé ailleurs
+ *  sans saisie en cours, il est relu dans le formulaire (l'outil le dit) ; avec une saisie, rien ne bouge et « Enregistrer » pose la
+ *  question de l'outil. Promesse de l'objet tenu, sa version lue prête. */
+async function holdReport(path, since) {
+  const s = S,
+    doc = heldDoc(S.ctx, path, {
+      apply: v => S === s && S.held === doc && (v ? showReport(path, v) : lostReport()),
+      dirty: () => S === s && !!S.dirty,
+      since // l'empreinte rangée dans un brouillon repris (undefined sinon)
+    });
+  await doc.ready;
+  return doc;
+}
+/** Le CR tenu n'existe plus (supprimé ailleurs) : dit ; le formulaire garde ce qu'il montre, sans chemin (« Enregistrer » en ferait un CR neuf). */
+function lostReport() {
+  S.held?.stop();
+  S.held = null;
+  S.path = null;
+  S.by = '';
+  S.ctx.notify(tt(TX.gone), 'warn');
+  render();
+}
+/** Le formulaire d'un CR enregistré, rempli de sa version `r`. */
+async function showReport(path, r) {
   const {
     schema,
     updated_at,
@@ -1826,6 +1880,8 @@ async function onClick(e) {
       S.dirty = false;
       S.m = freshMission(S.m.family);
       S.missionSeen = false;
+      S.held?.stop();
+      S.held = null;
       S.path = null;
       S.by = '';
       S.saved = null;
@@ -1949,6 +2005,16 @@ export async function mount(el, ctx) {
     S.path = d.path || null;
     S.sources = d.sources || {};
     S.dirty = true; // un brouillon repris est de la saisie non enregistrée
+    if (S.path) { // le brouillon d'un CR enregistré : ce CR tenu ouvert dès maintenant, et son auteur (un autre pilote ne le réécrit pas)
+      const s0 = S,
+        doc = await holdReport(S.path, typeof d.print === 'string' ? d.print : undefined);
+      if (S !== s0) return doc.stop();
+      S.held = doc.value ? doc : (doc.stop(), null);
+      S.by = String((typeof doc.value?.by === 'string' && doc.value.by) || (typeof doc.value?.metadata?.reportedBy === 'string' && doc
+        .value.metadata
+        .reportedBy) || '');
+      if (!doc.value) S.path = null;
+    }
     ctx.notify(tt(TX.draft, {
       d: fmtDateZ(d.at, ctx.lang())
     }), 'info');
@@ -2013,6 +2079,7 @@ export function unmount() {
   window.removeEventListener('frame-titled', S.srTitle);
   window.removeEventListener('frame-airline', S.onAirline);
   S.AD?.stop(); // le champ de terrain quitte l'abonnement à la base
+  S.held?.stop(); // le CR tenu ouvert n'est plus suivi
   // un brouillon en attente part quand même (son minuteur garde l'état)
   S.body = null;
   S = null;
