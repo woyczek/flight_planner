@@ -28907,6 +28907,25 @@ def _backup_node(c, body, screen=False):
     return json.loads(out.stdout)
 
 
+@case('K3438', 'Settings › Backup: every key that a take-back can WRITE (a class « work » or « preference » of the registry, frame/settings/backup_registry.js) is wiped by « Tout réinitialiser » — named in KEYS or under a PREFIX of frame/lib/device_reset.js — so a take-back never leaves on a device a key that a reset that says it is done would keep; this is the ground of the entry of frame/settings/backup.js in the DEBT of K2314 (its key is computed, from this closed registry)',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup', 'security'),
+      rule='Security, 21 Dec 2026 (K2314: « a key is declared by its name, or the file joins the debt only with the OK of Security »); the relay, 30 Dec 2026: « tout réinitialiser efface-t-il bien toutes les clés que la reprise peut écrire ? »')
+def k3438(c):
+    reg = (ROOT / 'frame' / 'settings' / 'backup_registry.js').read_text(encoding='utf-8')
+    rs = (ROOT / 'frame' / 'lib' / 'device_reset.js').read_text(encoding='utf-8')
+    keys_block = reg[reg.index('const KEYS'):reg.index('const STRIP')]
+    pref_block = reg[reg.index('const PREFIXES'):reg.index('\n  });', reg.index('const PREFIXES'))]
+    classes = dict(re.findall(r"'([^']+)':\s*'(\w+)'", keys_block))
+    saved = sorted(k for k, cl in classes.items() if cl in ('work', 'preference'))
+    prefix_saved = sorted(p for p, cl in re.findall(r"'([^']+)':\s*'(\w+)'", pref_block) if cl in ('work', 'preference'))
+    reset_keys = set(re.findall(r"'([^']+)'", rs[rs.index('export const KEYS'):rs.index('export const PREFIXES')]))
+    reset_prefixes = re.findall(r"'([^']+)'", rs[rs.index('export const PREFIXES'):rs.index('export const DATABASES')])
+    c.ok(len(saved) >= 50, len(saved), 'the registry saves its work and its preferences (the list was read)')
+    c.ok("const SAVED = Object.freeze(['work', 'preference'])" in reg, 'SAVED', 'only « work » and « preference » are saved: a key « unsorted » (or secret, place, session, derived) is never written by a take-back')
+    c.eq([k for k in saved if k not in reset_keys and not any(k.startswith(p) for p in reset_prefixes)], [], 'every key a take-back can write is wiped by the reset (KEYS or a PREFIX of device_reset.js)', what='saved but not wiped')
+    c.eq(prefix_saved, [], 'no prefix is saved as a whole: a take-back writes only the exact keys of the registry', what='saved prefixes')
+
+
 @case('K2532', 'Settings › Backup: no fabricated secret, path or computer name reaches the FULL backup file — only the work and the preferences of the registry are taken, a value that looks like a token or names a place is dropped and counted, a field the registry strips (returnUrl, trigram) is gone',
       'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup', 'security'),
       rule='SPEC § 9 of frame/settings (Q-0450) and Sécurisation, 23 Dec 2026: the default is never saved; the doubt is a secret or a place; no token, key, path or host name in the file')
