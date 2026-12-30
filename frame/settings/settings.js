@@ -696,8 +696,8 @@
       addPilot: addPilotOut,
       edge: edgeShow,
       runway: runwayZoom,
-      costs: only ? '' : await P.admin.costsHtml(env).catch(() =>
-        ''), // le volet « Coûts et maintenance » (SOG-0991) : le fichier de la compagnie, déjà gardé par le cadre
+      costs: only ? '' : P.admin
+        .costsSlot, // le volet « Coûts et maintenance » (SOG-0991) : son emplacement seulement ; le fichier de la compagnie est lu à l'ouverture du volet, jamais avant le premier dessin (SOG-0133)
       remote: L ? P.launcher.remoteHtml(env) : '',
       keys: L ? P.launcher.keysHtml(env) : '',
       folders: L ? P.launcher.foldersHtml(env) : '',

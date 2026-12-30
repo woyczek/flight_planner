@@ -508,6 +508,40 @@
     await costsOf(c).put(path, next);
     return true;
   }
+  /** L'EMPLACEMENT du volet dans le HTML construit de la carte : vide et constant. Le premier dessin de la page n'attend rien du volet (SOG-0133 : rien qui voyage n'est attendu avant le premier dessin ; le fichier de la compagnie peut venir du dépôt) ; le HTML construit ne change pas d'un dessin à l'autre, donc la carte garde son nœud (champs, valeur en cours de frappe, volet ouvert). */
+  const costsSlot = '<div data-costs-slot></div>';
+  let costsEnv = null;
+  const costsWired = new WeakSet();
+  /** Remplit l'emplacement du volet (à son ouverture, ou après un dessin qui l'a remplacé alors qu'il était ouvert) : le fichier de la compagnie est lu ICI, jamais au dessin de la page. */
+  async function costsFill(env, panel) {
+    const slot = panel?.querySelector('[data-costs-slot]');
+
+    if (!slot) return;
+    const html = await costsHtml(env).catch(() => '');
+
+    slot.innerHTML = html;
+    const box = slot.querySelector('[data-costs]');
+
+    if (box) costsNodes.set(box, costsUi.path);
+  }
+  /** Après un dessin : un champ du volet quitté s'enregistre (un seul écouteur par emplacement, sur le dernier contexte), et le volet qui était OUVERT et dont la carte a été remplacée est rouvert et rempli. */
+  function costsLive(env) {
+    costsEnv = env;
+    const slot = env.view.querySelector('[data-costs-slot]');
+
+    if (!slot) return;
+    if (!costsWired.has(slot)) {
+      costsWired.add(slot);
+      slot.addEventListener('change', e => costsChange(costsEnv, e.target));
+    }
+    const panel = slot.closest('[data-adminpanel]');
+
+    if (panel && costsUi.open && panel.hidden) {
+      panel.hidden = false;
+      env.view.querySelector('[data-act="adminPanel"][data-panel="costs"]')?.setAttribute('aria-expanded', 'true');
+      costsFill(env, panel);
+    }
+  }
   /** Un champ du volet quitté (l'événement `change` : jamais à la frappe) : refusé sous le champ s'il n'est pas acceptable, sinon enregistré (costsEdits, costsSave). */
   async function costsChange(env, el) {
     const {
@@ -572,7 +606,7 @@
     const links = (window.SogAdminLinks || []).filter(x => only !== 'upkeep' || x.upkeep);
     if (!links.length) return '';
     /** Panneau replié d'une ligne d'administration (edge : bord de publication, cfg : configuration). */
-    const panel = x => `<div class="f-adminpanel" data-adminpanel="${esc(x.panel)}"${x.panel === 'costs' && costsUi.open ? '' : ' hidden'}>${x.panel === 'edge' ? `<label class="f-check"><input type="checkbox" data-edge ${panels.edge ? 'checked' : ''}>${esc(t(T.edgeShow))}</label>
+    const panel = x => `<div class="f-adminpanel" data-adminpanel="${esc(x.panel)}" hidden>${x.panel === 'edge' ? `<label class="f-check"><input type="checkbox" data-edge ${panels.edge ? 'checked' : ''}>${esc(t(T.edgeShow))}</label>
       <p class="f-muted">${esc(t(T.edgeHint))}</p><p class="f-msg" data-msg></p>` : x.panel === 'runway' ? `<label>${esc(t(T.runwayZoom))} <select data-runway-zoom>
       ${Array.from({ length: RUNWAY_MAX - RUNWAY_MIN + 1 }, (_, i) => RUNWAY_MIN + i).map(z => `<option value="${z}"${z === panels.runway ? ' selected' : ''}>${z}${z === RUNWAY_DEFAULT ? ` (${esc(t(T.byDefault))})` : ''}</option>`).join('')}</select></label>
       <p class="f-muted">${esc(t(T.runwayHint))}</p><p class="f-msg" data-msg></p>` : panels[x.panel] || ''}</div>`;
@@ -593,7 +627,7 @@
         off = isOff(x), // la ligne est éteinte : sa raison est écrite contre elle (SOG-0984)
         out = !cross && x.href && !x.href.startsWith('#'),
         cls = `f-btn${x.primary ? ' primary' : ''}`;
-      const btn = off ? `<button type="button" class="${cls}" disabled>${label}</button>` : x.panel ? `<button type="button" class="${cls}" data-act="adminPanel" data-panel="${esc(x.panel)}" aria-expanded="${x.panel === 'costs' && costsUi.open}">${label}</button>` : x.act ?
+      const btn = off ? `<button type="button" class="${cls}" disabled>${label}</button>` : x.panel ? `<button type="button" class="${cls}" data-act="adminPanel" data-panel="${esc(x.panel)}" aria-expanded="false">${label}</button>` : x.act ?
         `<button type="button" class="${cls}" data-act="${esc(x.act)}">${label}</button>` : x.where === 'bench' && !L ? `<button type="button" class="${cls}" disabled>${label}</button>` :
         `<a class="${cls}" href="${esc(cross ? crossUrl : out ? new URL(x.href, ROOT).href : x.href)}"${out && !x.same ? ' target="_blank" rel="noopener"' : ''}>${label}</a>`;
       // `copyLink` : sous le lien, l'adresse absolue de la page, construite depuis location (publiée sur GitHub Pages ou locale), à
@@ -829,12 +863,8 @@
       }
       sel.disabled = false;
     });
-    // « Coûts et maintenance » : un champ quitté s'enregistre, pour la compagnie (costsChange)
-    const costsBox = view.querySelector('[data-costs]');
-    if (costsBox) {
-      costsNodes.set(costsBox, costsUi.path);
-      costsBox.addEventListener('change', e => costsChange(env, e.target));
-    }
+    // « Coûts et maintenance » : un champ quitté s'enregistre, pour la compagnie (costsChange) ; le volet est rempli à son ouverture (costsFill)
+    costsLive(env);
     // « Ajouter un pilote » : la langue ou le nom change, le message est refait (sans rien refaire d'autre)
     for (const [sel, ev] of [
         ['[data-addpilot] [data-f="apLang"]', 'change'],
@@ -881,6 +911,7 @@
       if (b.dataset.panel ===
         'costs') { // le volet des coûts : ouvert ou replié, il le reste au redessin ; replié, il oublie la monnaie remplacée
         costsUi.open = !p.hidden;
+        if (!p.hidden) costsFill(env, p);
         if (p.hidden) {
           costsUi.from = '';
           const note = p.querySelector('[data-cost-currency-note]');
@@ -926,6 +957,9 @@
     acts: ['adminCopy', 'adminPanel', 'cfgCopy', 'pilotMake', 'pilotCopyMsg'],
     readProfiles,
     costsHtml,
+    costsSlot,
+    costsFill,
+    costsLive,
     costsEdits,
     costsSave,
     costsUi,
