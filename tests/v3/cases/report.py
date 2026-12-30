@@ -340,6 +340,8 @@ def k3419(c):
     why = norm(c.js(f"document.getElementById(document.querySelector('{R} [data-do=save]').getAttribute('aria-describedby') || '')?.textContent || ''"))
     c.eq(why, norm(W['why'][lang]), 'the reason below, tied to the button', what='reason')
     c.eq(c.count(f'{R} [data-do="print"]:not([disabled])'), 1, 'printing stays', what='print')
+    HEAD = {'fr': 'CR X-901A de XYZ', 'en': 'Report X-901A by XYZ', 'de': 'Bericht X-901A von XYZ', 'es': 'Informe X-901A de XYZ'}
+    c.eq(norm(c.text(f'{R} .rp-head .f-muted')), norm(HEAD[lang]), 'the heading says whose report it is, not « Modification de… »', what='heading')
     _type(c, 'aircraft.0.callsign', 'TEST 1')
     c.wait(900)
     c.js(f"document.querySelector('{R} [data-do=save]').click()")   # a click forced on the button off: nothing is written
@@ -348,6 +350,14 @@ def k3419(c):
     c.eq([got.get('by'), got['metadata'].get('reportedBy'), got['aircraft'][0].get('callsign')], ['XYZ', 'XYZ', None], 'the file of XYZ is untouched', what='file')
     c.js(f"document.querySelector('{R} .rp-dock').scrollIntoView({{ block: 'end' }})")
     c.shot(f'K3419_{c.design}_{c.width}_{lang}_autre_pilote.png')
+    # 1 bis. a report with no `by` but reported by another pilot (`metadata.reportedBy`): the same guard
+    c.js("() => FrameData.adapter({ id: 'k3419', writes: [{ prefix: 'cache/report/', policy: 'cache' }] }).remove('cache/report/draft.json')")
+    lone = {k: v for k, v in saved.items() if k != 'by'}
+    c.open('report', docs=[[path, lone, 'document'], hand(path)])
+    c.until(f"document.querySelector('{R} [data-path=\"aircraft.0.registration\"]')?.value === 'F-GAAA'", what='the report reported by XYZ is open', timeout=12000)
+    c.wait(500)
+    c.eq(c.js(f"['save', 'savesite'].map(d => document.querySelector('{R} [data-do=' + d + ']')?.disabled)"), [True, True],
+         'no `by`, reported by XYZ: both « Save » buttons are off too', what='reportedBy')
     # 2. a hand-over to a report that no longer exists (on a form with nothing unsaved: the draft of step 1 goes first)
     c.js("() => FrameData.adapter({ id: 'k3419', writes: [{ prefix: 'cache/report/', policy: 'cache' }] }).remove('cache/report/draft.json')")
     c.open('report', docs=[hand('cr/reports/2026/X-999Z.json')])

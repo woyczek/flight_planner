@@ -306,4 +306,8 @@ Memory of the V3 report module: every choice, dated, with its reason. Chat histo
   and the site gesture return at once. The trigram is a guard against a mistake, not a protection (SPEC § 3). A hand-over to a
   missing report showed nothing (`openReport` returned in silence): a note says « Ce compte rendu n’existe plus. », without « deleted »
   (why it is missing is not known). K3419, red before (the buttons on, no note).
+- **30 Dec 2026 — another pilot's report: its heading, and `reportedBy` as its author when it has no `by`** (the ergonomist and the
+  relay, on 5047633608). The heading said « Modification de X-901A » above buttons that were off: it says « CR X-901A de XYZ ». A
+  report without `by` whose `metadata.reportedBy` names another pilot was still saved over under my name: the author is `by`, else
+  `metadata.reportedBy`. K3419 extended, red before (the heading; the report without `by`).
 

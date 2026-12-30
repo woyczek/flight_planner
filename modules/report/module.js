@@ -126,6 +126,7 @@ const TX = {
   recent: L('Mes derniers CR', 'My last reports', 'Meine letzten Berichte', 'Mis últimos informes'),
   noRecent: L('Aucun CR enregistré.', 'No report saved.', 'Kein Bericht gespeichert.', 'Ningún informe guardado.'),
   editing: L('Modification de {id}', 'Editing {id}', 'Bearbeitung von {id}', 'Edición de {id}'),
+  ofOther: L('CR {id} de {t}', 'Report {id} by {t}', 'Bericht {id} von {t}', 'Informe {id} de {t}'),
   draftWord: L('Brouillon', 'Draft', 'Entwurf', 'Borrador'), // l'en-tête de la feuille imprimée d'un CR sans numéro (SOG-0827)
   draft: L('Brouillon repris ({d}).', 'Draft restored ({d}).', 'Entwurf wiederhergestellt ({d}).', 'Borrador recuperado ({d}).'),
   current: L('Vol en cours (carburant / carte)', 'Current flight (fuel / maps)', 'Aktueller Flug (Kraftstoff / Karte)',
@@ -1203,11 +1204,13 @@ function renderBody() {
     stepBtn = (i, ok) => `<button type="button" data-step="${i}"${i === step ? ' aria-current="step"' : ''} ${ok ? ' data-done' : ''}${i === 1 && !S.missionSeen ? ` data-todo="${esc(tt(TX.toSee))}"` : ''}>${i + 1} ${esc(tt(TX.steps[i]))}</button>`,
     done = progress(),
     // la tête : « Modification de … » d'un CR enregistré, le numéro seul d'un CR qui en a un, rien sinon (pas de libellé vide)
-    head = S.path ? tt(TX.editing, {
-      id: m.metadata.missionId
+    other = otherAuthor(), // le CR d'un autre pilote : les deux « Enregistrer » éteints, la raison dessous
+    // celui d'un autre pilote se lit, il ne se modifie pas : « CR X-901A de XYZ », jamais « Modification de… » au-dessus de boutons éteints
+    head = S.path ? tt(other ? TX.ofOther : TX.editing, {
+      id: m.metadata.missionId,
+      t: String(S.by).trim().toUpperCase()
     }) : m.metadata.missionId || '',
     site = Site.recordPage(S.ctx.airline || {}),
-    other = otherAuthor(), // le CR d'un autre pilote : les deux « Enregistrer » éteints, la raison dessous
     flightFields = [FIELDS.date, FIELDS.registration, FIELDS.type, FIELDS.callsign, FIELDS.dep, FIELDS.arr],
     timeFields = [FIELDS.engineStart, FIELDS.takeoff, FIELDS.landing, FIELDS.shutdown];
   S.body.innerHTML = `
@@ -1647,7 +1650,9 @@ async function openReport(path) {
   S.m = precClean(toZ(M.fillDefaults(mission, M.emptyMission(mission.family)))); // SOG-0516 : ses posés relus bornés
   S.missionSeen = true; // CR déjà enregistré : sa mission a été choisie
   S.path = path;
-  S.by = typeof by === 'string' ? by : ''; // son auteur noté : un autre pilote le lit, ne le réécrit pas
+  // son auteur noté (`by`, à défaut celui qui l'a rapporté) : un autre pilote le lit, ne le réécrit pas
+  S.by = String((typeof by === 'string' && by) || (typeof mission.metadata?.reportedBy === 'string' && mission.metadata.reportedBy) ||
+    '');
   S.dirty = false;
   S.saved = savedOf(r); // sa compagnie, enregistrée avec lui (SOG-0181)
   S.flightCo = null; // le vol repris avant ne dit plus rien de ce compte rendu (remarque de l'audit 173)
