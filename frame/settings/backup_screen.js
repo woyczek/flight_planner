@@ -47,13 +47,11 @@
     bkAsk: ['Reprendre la sauvegarde du {d} ?', 'Restore the backup of {d}?', 'Sicherung vom {d} übernehmen?',
       '¿Recuperar la copia del {d}?'
     ],
-    bkAskWhat: ['Cela ajoute ce qui manque ici et garde ce que cet appareil a déjà : rien n’est écrasé.',
-      'This adds what is missing here and keeps what this device already has: nothing is overwritten.',
-      'Das fügt hinzu, was hier fehlt, und behält, was dieses Gerät schon hat: Nichts wird überschrieben.',
-      'Esto añade lo que falta aquí y conserva lo que este dispositivo ya tiene: no se sobrescribe nada.'
-    ],
-    bkAskCount: ['{a} élément(s) à ajouter, {k} déjà ici.', '{a} item(s) to add, {k} already here.',
-      '{a} Element(e) hinzuzufügen, {k} schon hier.', '{a} elemento(s) por añadir, {k} ya aquí.'
+    // la reprise AJOUTE ce qui manque ici et ne REMPLACE que ce qui est plus ancien ici (un document du cadre dont la copie du fichier est plus récente : `load` du cadre décide) ; PAS de ligne de comptes dans la question (sur un appareil vide elle disait « 0 à ajouter » alors que tout revient : le pilote aurait annulé)
+    bkAskWhat: ['Cela ajoute ce qui manque ici et ne remplace que ce qui est plus ancien ici.',
+      'This adds what is missing here and only replaces what is older here.',
+      'Das fügt hinzu, was hier fehlt, und ersetzt nur, was hier älter ist.',
+      'Esto añade lo que falta aquí y solo reemplaza lo que aquí es más antiguo.'
     ],
     // une conséquence que le pilote lit AVANT d'accepter : les documents du cadre que le fichier porte partent au dépôt à la prochaine synchronisation (le nombre est un plafond : ceux que l'appareil a déjà ne repartent pas)
     bkAskRepo: ['Jusqu’à {d} document(s) à renvoyer au dépôt de données à la prochaine synchronisation.',
@@ -219,16 +217,11 @@
     const r = await B.read(file, window.localStorage);
 
     if (!r.ok) return c.notify(c.t(Object.hasOwn(REFUSALS, r.reason) ? T[REFUSALS[r.reason]] : T.badFile), 'err');
-    const added = Object.keys(r.plan.add).length,
-      lines = [say(T.bkAsk, {
-        d: r.at ? window.FrameDayText.date(r.at, c.t) : '?'
-      }), say(T.bkAskWhat)];
+    const lines = [say(T.bkAsk, {
+      d: r.at ? window.FrameDayText.date(r.at, c.t) : '?'
+    }), say(T.bkAskWhat)];
 
     if (r.legacy) lines.push(say(T.bkAskOld));
-    else lines.push(say(T.bkAskCount, {
-      a: added,
-      k: r.plan.kept.length
-    }));
     const repo = toRepository(r.frame);
 
     if (repo) lines.push(say(T.bkAskRepo, {

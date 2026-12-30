@@ -29076,7 +29076,7 @@ def k3395(c):
     c.ok('<img' not in got['hostile'], got['hostile'], 'the line draws text, never markup')
     bad = [k for k, rows in got['words'].items() if len(rows) != 4 or any(r[0] != 'string' for r in rows) or len({r[1] for r in rows}) != 1]
     c.eq(bad, [], 'every word of the screen has its four languages and the same fields in each', what='words')
-    c.ok(len(got['words']) >= 24, len(got['words']), 'the words of the screen are in the table')
+    c.ok(len(got['words']) >= 23, len(got['words']), 'the words of the screen are in the table')
 
 
 @case('K3396', 'Settings › Backup, the read and the take-back, in node: a chosen file is read whole before anything is written (the size first), the file of the other button is named by its kind, a take-back adds the keys that are missing and keeps the others, the frame goes first (a frame that refuses leaves the browser untouched), a key the storage refuses is counted, and the numbers of work come out',
@@ -29237,12 +29237,14 @@ def k3397(c):
     give(text.encode())
     c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=15000, what='the question')
     paras = c.js("() => [...document.querySelectorAll('.f-modal p')].map(p => p.textContent.trim().replace(/[\\s\\u00a0\\u202f]+/g, ' '))")
-    sent = c.js("""() => { const f = JSON.parse(window.__dlText).frame; return (f.docs || []).filter(d => !d.path.startsWith('device/') && d.policy !== 'cache' && d.policy !== 'reference').length + (f.pending || []).filter(p => !p.path.startsWith('device/') && p.text != null).length }""")
-    c.eq(len(paras), 3 + (1 if sent else 0), paras, what='paragraphs of the question (a fourth one when the file carries documents that go to the repository)')
-    c.ok(not sent or str(sent) in paras[3], paras, 'that fourth paragraph says how many documents go to the repository at the next synchronisation')
+    fr = json.loads(text)['frame']      # the file as the backup wrote it, kept on the Python side (a page reloaded since has no `window.__dlText`)
+    sent = len({d['path'] for d in fr.get('docs', []) if isinstance(d.get('text'), str) and not d['path'].startswith('device/') and d.get('policy') not in ('cache', 'reference')} | {p['path'] for p in fr.get('pending', []) if isinstance(p.get('text'), str) and not p['path'].startswith('device/')})
+    c.eq(len(paras), 2 + (1 if sent else 0), paras, what='paragraphs of the question: the ask, what the take-back does, and a third when the file carries documents that go to the repository (NO line of counts: on an empty device it said « 0 à ajouter » when everything comes back)')
+    c.ok(not sent or str(sent) in paras[2], paras, 'that third paragraph says how many documents go to the repository at the next synchronisation')
+    c.ok(not any(re.search({'fr': 'à ajouter|déjà ici', 'en': 'to add|already here', 'de': 'hinzuzufügen|schon hier', 'es': 'por añadir|ya aquí'}[c.lang], x) for x in paras), paras, 'the question carries no line of counts')
+    c.ok(any(re.search({'fr': 'ne remplace que ce qui est plus ancien ici', 'en': 'only replaces what is older here', 'de': 'ersetzt nur, was hier älter ist', 'es': 'solo reemplaza lo que aquí es más antiguo'}[c.lang], x) for x in paras), paras, 'the second paragraph tells the truth: it adds what is missing and only replaces what is older here')
     c.eq(norm(c.text('.f-modal [data-ok]')), w('go'), 'the button says the gesture, not « OK »', what='button')
     c.ok(paras[0].rstrip().endswith('?') and not any('?' in x for x in paras[1:]), paras, 'the first paragraph asks, the others say what happens')
-    c.ok(re.search(r'\b2\b', paras[2]) and re.search(r'\b3\b', paras[2]), paras[2], 'the third gives what is added (the registry and the draft: 2) and what is already here (the key the device has, and its design and its language, which the frame wrote: 3)')
     c.shot(f'K3397_{c.width}_{c.lang}_question_reprise.png')
     c.tap('.f-modal [data-ok]')
     c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the note of the end, with its way to reload')
