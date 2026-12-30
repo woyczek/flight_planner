@@ -206,7 +206,8 @@
     let rows;
 
     try {
-      rows = await window.FrameData.cached('');
+      // trois lectures par préfixe (jamais toute la base à chaque dessin de la carte)
+      rows = (await Promise.all(['missions/', 'cr/reports/', 'cache/missions/'].map(p => window.FrameData.cached(p)))).flat();
     } catch {
       return;
     }
