@@ -13109,32 +13109,41 @@ def d296(c):
     c.ok(r['bars'] == 4, str(r), 'the four holds keep their red bar, named or not')
 
 
-@case('D297', 'SOG-0518 (captures, recette): EGLL, the holding points without the duplicate names, at the zoom of the holds — the delivered state at 390 and 1280', 'D',
+def _d297_ground():
+    """An INVENTED ground at LFXC (no file of the workstation's data/): 24 taxiways A1 to A24, each with a holding point of its own name at its end (a duplicate:
+    no label), and four holds B1 to B4 beside a taxiway B (labelled)."""
+    items = []
+    for n in range(24):
+        x, y = -0.7090 + (n % 6) * 0.0035, 46.3960 + (n // 6) * 0.0025
+        items.append({'id': f'w{n + 1}', 'kind': 'twy', 'name': f'A{n + 1}', 'line': [[x, y], [x + 0.0020, y]]})
+        items.append({'id': f'h{n + 1}', 'kind': 'hold', 'name': f'A{n + 1}', 'point': [x + 0.0020, y]})
+    items.append({'id': 'wb', 'kind': 'twy', 'name': 'B', 'line': [[-0.7090, 46.4022], [-0.6890, 46.4022]]})
+    items += [{'id': f'hb{k}', 'kind': 'hold', 'name': f'B{k}', 'point': [-0.7080 + k * 0.0040, 46.4022]} for k in range(1, 5)]
+    return {'icao': 'LFXC', 'cycle': '2026-11-16', 'source': 'osm', 'attribution': 'OpenStreetMap contributors, ODbL', 'items': items}
+
+
+@case('D297', 'SOG-0518 (captures, recette): the holding points without the duplicate names, at the zoom of the holds — the delivered state at 390 and 1280, on an invented ground at LFXC', 'D',
       tags=('maps',), designs=('standard',), night=False,
-      rule='SOG-0518 (recette KO, capture EGLL zoom 13): the delivered state, to be read by the ergonomist then the user, on the REAL ground file of EGLL (public OpenStreetMap data of the data repository, read at run time, not kept in the tests; the case is skipped without it): one label where a hold and its taxiway had the same name; the counts of the hold labels drawn are said')
+      rule='SOG-0518 (recette KO, capture EGLL zoom 13): the delivered state, to be read by the ergonomist then the user. It read the REAL ground file of EGLL in the data of the workstation; the bench refuses '
+           'that from 30 Dec 2026 (Essais 90bbd67b4a, the relay): the ground is now INVENTED at LFXC, 24 holds named as the taxiway they stand on, 4 that are not')
 def d297(c):
-    import subprocess
-    # the data repository lives in the main checkout (a worktree of the code has no data/): its path is the parent of the common git directory
-    com = subprocess.run(['git', 'rev-parse', '--git-common-dir'], capture_output=True, text=True, cwd=str(ROOT)).stdout.strip()
-    fx = (ROOT / com).resolve().parent / 'data' / 'proc' / 'ground' / 'EGLL.json'
-    if not fx.exists():
-        raise Skip('no ground file of EGLL in the data repository')
-    doc = json.loads(fx.read_text(encoding='utf-8'))
     f = flight()
-    f['route']['dep'] = 'EGLL'
-    f['route']['points'][0] = {'id': 'EGLL', 'lat': 51.4706, 'lon': -0.4619}
-    c.open('maps', docs=fdocs(f) + [['cache/maps/state.json', {}, 'cache']], flight=False, airfields=True, wait=False)
+    f['route']['dep'] = 'LFXC'
+    f['route']['points'][0] = {'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}
+    c.open('maps', docs=fdocs(f) + [['cache/maps/state.json', {}, 'cache']], flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXC', 'name': 'LFXC TEST', 'lat': 46.40, 'lon': -0.70, 'elev': 100}], 'cells': {'46': [[-1, 0]]}})
     c.ready('maps', sheet=True)
     c.js(_STATE_JS)
     hook_map(c)
-    c.js("([fx]) => { window.__mp.S.ctx.aerodb.ground = async icao => icao === 'EGLL' ? fx : null; return true }", [doc])
-    for z in (13, 14):
-        c.js("([z]) => { window.__mpMap.jumpTo({ center: [-0.4619, 51.4706], zoom: z }); return true }", [z])
+    c.js("([fx]) => { window.__mp.S.ctx.aerodb.ground = async icao => icao === 'LFXC' ? fx : null; return true }", [_d297_ground()])
+    for z in (14, 15):
+        c.js("([z]) => { window.__mpMap.jumpTo({ center: [-0.6995, 46.4010], zoom: z }); return true }", [z])
         c.wait(2500)
-        n = c.js("""() => { const g = window.__mp.S.ground, r = [...g.cache.values()].find(x => x.items); if (!r) return null; const H = new Set(r.items.filter(i => i.kind === 'hold').map(i => i.id));
-          return { labels: [...g.drawn].filter(([k, v]) => v && H.has(k)).length, dup: r.dup ? r.dup.size : -1 } }""")
-        c.ok(n is not None and n['dup'] > 20, f'z{z}: {n}', f'zoom {z}: the file is read, the duplicate holds are found')
-        c.shot(f'D297_egll_z{z}_{c.width}.png')
+        n = c.js("""() => { const g = window.__mp.S.ground, r = [...g.cache.values()].find(x => x.items); if (!r) return null; const D = r.dup || new Set(), H = new Set(r.items.filter(i => i.kind === 'hold').map(i => i.id));
+          return { dup: D.size, dupLabels: [...g.drawn].filter(([k, v]) => v && D.has(k)).length, labels: [...g.drawn].filter(([k, v]) => v && H.has(k) && !D.has(k)).length } }""")
+        c.eq(n and [n['dup'], n['dupLabels']], [24, 0], f'zoom {z}: the 24 holds named as their taxiway are found and carry no label ({n})', what=f'z{z}')
+        c.ok(n['labels'] >= 1, n, f'zoom {z}: a hold that is not named as its taxiway (B1 to B4 on B) keeps its label')
+        c.shot(f'D297_lfxc_z{z}_{c.width}.png')
 
 
 @case('K2718', 'The Map without a flight offers « Ouvrir Carburant » only when Fuel is not already on screen (Fuel beside the Map: no button; the Map alone: the button)', 'D',
