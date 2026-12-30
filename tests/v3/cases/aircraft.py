@@ -3047,7 +3047,8 @@ _FS_SLOW = """async () => { const orig = window.FrameData.airline.bind(window.Fr
 
 @case('K3474', 'SOG-0988 (Sécurisation, 30 Dec 2026) the map of Flotte stays mounted from one reading to the next: a new reading (the airline re-read, a report '
       'written) asks nothing more of the tile host and keeps the same map, only the marks move, and nothing is redrawn when they did not change; and a reading started '
-      'BEFORE an airline change that ends AFTER the new one never replaces it (a number per reading): the screen shows the fleet of the current airline, never the previous one',
+      'BEFORE an airline change that ends AFTER the new one never replaces it (a number per reading): the screen shows the fleet of the current airline, never the previous one; '
+      'a chosen aerodrome stays chosen when a reading remakes its marks',
       'K', tags=('aircraft',), designs=('standard',), screens=True, night=False)
 def k3474(c):
     if c.lang != 'fr' or c.width < 1000:
@@ -3068,6 +3069,9 @@ def k3474(c):
     c.wait(1500)
     c.eq([len(asked) - n, c.js("() => document.querySelector('[data-fs-map]') === window.__fsBox && !!document.querySelector('[data-fleet-state] .fs-map.fs-tiles')")],
          [0, True], 'a new reading keeps the same map and asks nothing more of the tile host', what='kept map')
+    # le terrain LFXD choisi : il le reste quand une relecture refait ses marques (la nouvelle compagnie n'y a qu'un aéronef)
+    c.page.click('[data-fleet-state] .fs-mark[data-fs-pick=LFXD]')
+    c.until("!!document.querySelector('[data-fleet-state] .fs-mark[data-fs-pick=LFXD][data-fs-hit]')", what='LFXD chosen')
     # une lecture lente commencée avant le changement de compagnie, finie après : elle ne remplace pas la neuve
     c.js(_FS_SLOW)
     c.js("() => window.dispatchEvent(new Event('frame-data-airline'))")
@@ -3080,4 +3084,26 @@ def k3474(c):
     got = c.js("""() => [[...document.querySelectorAll('[data-pane=fleet] .ac-row[data-reg]')].map(b => b.dataset.reg),
       [...document.querySelectorAll('[data-fleet-state] .fs-mark')].map(b => b.dataset.fsPick)]""")
     c.eq(got, [['F-XQ12'], ['LFXD']], 'the fleet and the map of the current airline, never those of the previous one', what='latest wins')
+    c.eq(c.js("() => [...document.querySelectorAll('[data-fleet-state] [data-fs-hit]')].map(e => [e.dataset.fsPick || e.dataset.reg, e.querySelector('.fs-n')?.textContent || ''])"),
+         [['LFXD', '']], 'the chosen aerodrome stays chosen when a reading remakes its marks (its mark now a single aircraft)', what='chosen kept')
+    c.check_errors()
+
+
+@case('K3475', 'SOG-0988 (Sécurisation, 30 Dec 2026) the background of the map of the state of the aircraft follows the frame\'s resolved theme (frame/lib/theme.js '
+      'themeOf): the night style on every design at night — among them the five whose chart background (#1c2127, #1c2230, #3f4632, #26242b, #1e262f) a reading of '
+      '--sog-chart-bg took for day —, the day style by day', 'K', tags=('aircraft',), designs=('standard',), screens=False, night=False)
+def k3475(c):
+    if c.lang != 'fr':
+        return
+    c.open('flightlog', docs=[['device/level.json', {'level': 3}, 'cache']])
+    r = c.js("""async () => { const V = await import('/modules/aircraft/fleet_state_view.js'), B = await import('/modules/maps/lib/map_base.js'), h = document.documentElement,
+      was = [h.dataset.design, h.dataset.tone], out = [];
+      for (const d of ['standard', 'cabinet', 'field', 'material', 'aqua']) for (const t of ['night', 'day']) {
+        h.dataset.design = d; h.dataset.tone = t;
+        out.push([d, t, getComputedStyle(h).getPropertyValue('--sog-chart-bg').trim(), V.mapStyle() === (t === 'night' ? B.STYLE_NIGHT : B.STYLE_DAY)]) }
+      [h.dataset.design, h.dataset.tone] = was; return out }""")
+    night = [[d, bg, ok] for d, t, bg, ok in r if t == 'night']
+    c.eq(night, [['standard', '#1c2127', True], ['cabinet', '#1c2230', True], ['field', '#3f4632', True], ['material', '#26242b', True], ['aqua', '#1e262f', True]],
+         'the five dark chart backgrounds: the night style', what='night')
+    c.eq([ok for d, t, bg, ok in r if t == 'day'], [True] * 5, 'by day: the day style', what='day')
     c.check_errors()

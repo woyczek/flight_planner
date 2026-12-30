@@ -337,10 +337,10 @@ export async function mount(el, ctx) {
     stateLoad(s); // les défauts de la compagnie ont pu changer avec elle
     const path = await fleetPathOf();
     if (!alive() || path === s.fleetPath) return;
+    const fleet = await ctx.data.get(path);
+    if (!alive()) return; // dépassée : la flotte, son chemin et son suivi restent ceux d'avant, ensemble
     s.unwatch?.();
     s.fleetPath = path;
-    const fleet = await ctx.data.get(path);
-    if (!alive()) return;
     s.fleet = fleet;
     s.edit = null;
     watchFleet(s);

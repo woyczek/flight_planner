@@ -22,7 +22,8 @@ export const meta = {
     '../../frame/lib/mission_categories.js', '../../frame/lib/airline.js',
     // SOG-0988 : l'état des aéronefs (calcul, vue, sa carte au socle de la Carte) et les comptes rendus lus comme Mes vols les lit
     'fleet_state.js', 'fleet_state_view.js', '../flightlog/reports.js', '../flightlog/model.js', '../../frame/lib/js-yaml.min.js',
-    '../../frame/lib/time.js', '../../frame/lib/fold.js', '../../frame/lib/icons.js', '../maps/lib/map_base.js?v=0',
+    '../../frame/lib/time.js', '../../frame/lib/fold.js', '../../frame/lib/icons.js', '../../frame/lib/theme.js',
+    '../maps/lib/map_base.js?v=0',
     '../maps/render.js?v=0'
   ],
   lazy: ['../maps/lib/maplibre-gl.js?v=0', '../maps/lib/maplibre-gl.css?v=0'],

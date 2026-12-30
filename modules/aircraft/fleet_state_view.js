@@ -27,6 +27,9 @@ import {
   kindOf
 } from '../../frame/lib/airline.js';
 import {
+  themeOf
+} from '../../frame/lib/theme.js'; // sombre ou clair : le thème résolu du cadre (design, ton, réglage de l'appareil), lu en un seul endroit
+import {
   dayText
 } from '../flightlog/model.js'; // le jour tel que Mes vols l'écrit : une seule forme de date à l'écran
 import {
@@ -342,12 +345,10 @@ function marksOf(st) {
     return [x.ad, st.coords.get(x.ad).lat, st.coords.get(x.ad).lon, rows.length, rows.map(r => r.sign || '-').join(',')];
   });
 }
-/** Le fond de nuit quand le design est sombre (le fond des graphiques du design, la lecture de la Météo et des Données). */
-function isDark() {
-  const v = getComputedStyle(document.documentElement).getPropertyValue('--sog-chart-bg'),
-    [r, g, b] = (v.match(/[\d.]+/g) || [255, 255, 255]).slice(0, 3).map(Number);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 110;
-}
+/** Le style du fond de la carte : celui de nuit quand le thème résolu du cadre est sombre (frame/lib/theme.js themeOf), sinon celui de jour. */
+export const mapStyle = () => styleFor({
+  dark: themeOf().dark
+});
 
 /** La carte du bloc, quand son cadre est à l'écran : le fond uni tout de suite (Mercator, contours des pays, aucun réseau), puis le fond à
  *  tuiles du socle s'il vient (UNE demande par montage) ; les marques sont des boutons (un toucher : onPick). La carte reste montée d'une
@@ -426,6 +427,8 @@ export function mountMap(root, ctx, st, {
         ...x,
         ...next.coords.get(x.ad)
       }));
+      const chosen = els.find(x => x.el.hasAttribute('data-fs-hit'))?.p.ad ||
+        ''; // le terrain choisi reste choisi quand les marques bougent
       for (const {
           el
         }
@@ -434,6 +437,7 @@ export function mountMap(root, ctx, st, {
         p,
         el: markEl(ctx, next, p)
       }));
+      for (const x of els) x.el.toggleAttribute('data-fs-hit', !!chosen && x.p.ad === chosen);
       const f = fitOf(pts),
         moved = !fit || ['s', 'n', 'w', 'e'].some(c => Math.abs(f[c] - fit[c]) > 1e-6);
       fit = f;
@@ -474,9 +478,7 @@ export function mountMap(root, ctx, st, {
   gl.className = 'fs-gl';
   box.append(gl);
   loadMapLibre().then(() => live() && startTiles(gl, {
-    style: styleFor({
-      dark: isDark()
-    }),
+    style: mapStyle(),
     bounds: [
       [fit.w, fit.s],
       [fit.e, fit.n]

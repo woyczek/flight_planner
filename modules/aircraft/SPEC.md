@@ -127,14 +127,14 @@ defaults the current airline's settings; a fleet without aircraft shows no block
 **Map**: the base of the Map (`maps/lib/map_base.js`): the plain background at once, the tiles (`tiles.openfreemap.org`, declared in `meta.net`) only when
 the map is on screen (never inside a closed fold; the plain background and its marks stay until the tiles are drawn), ONCE per mount: the map stays
 mounted from one reading to the next (cr/, airline/), only its marks move, and nothing is redrawn when they did not change; the night
-background when the design is dark (the background chosen on the Map is not followed yet); each reading carries a number, and an older one that
+background when the frame's resolved theme is dark (`frame/lib/theme.js` themeOf, case K3475) (the background chosen on the Map is not followed yet); each reading carries a number, and an older one that
 ends after a newer one replaces nothing (Sécurisation, 30 Dec 2026, case K3474); one mark per aerodrome: one family, its sign (`frame/lib/icons.js`; one aircraft: the sign
 without « 1 »); families mixed or a family unknown: the count alone, no sign (never the plane's sign for a helicopter). A tap on a mark
 highlights the lines of that aerodrome; in Flotte it also brings them to the head of the list, even out of the search or beyond the lines
 shown, and a second tap gives them back their place. The map is OPEN at once (« il faut qu'on voie une carte », the user's words): in Flotte at
 both widths — on a phone about a third of the screen high, foldable under « Carte · n terrains », the fold kept on the device
 (`cache/aircraft/ui.json` `mapFolded`) —; in Mes vols the block stays folded under « Activité », and once opened its map is open too (beside the
-lines on a wide screen). No aerodrome placed: no map. Cases K3470–K3474.
+lines on a wide screen). No aerodrome placed: no map. Cases K3470–K3475.
 
 ## 4. Adding an aircraft: choose, then fill
 
