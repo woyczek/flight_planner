@@ -48,6 +48,12 @@ export const TX = {
   failed: L('CR non supprimé', 'Report not deleted', 'Bericht nicht gelöscht', 'Informe no eliminado')
 };
 
+/** Le chemin d'un compte rendu, ou '' : cr/reports/, des segments ASCII, un nom .json, sans « .. », 200 signes au plus — la MÊME expression que
+ *  missions (follow.js crPath) ; le module rouvre et supprime par elle seule (un passage d'un autre module, un brouillon venu d'une sauvegarde :
+ *  des entrées non fiables, Sécurisation, 11 et 30 déc.). */
+export const crPath = p => typeof p === 'string' && p.length <= 200 && /^cr\/reports\/(?:[\w-]+\/)*[\w.-]+\.json$/.test(p) && !p.includes(
+  '..') ? p : '';
+
 const NOTE = 'report-erase'; // une seule note de suppression à la fois : la suivante remplace la précédente
 const up = v => String(v || '').trim().toUpperCase();
 
@@ -98,25 +104,28 @@ async function sentOf(ctx, path) {
 }
 
 /** « Supprimer ce CR » : la question, puis le fichier retiré par la couche de données, le formulaire neuf (`reset`) et la note
- *  « Annuler », qui réécrit le texte gardé. `alive()` : le module est toujours monté. */
+ *  « Annuler », qui réécrit le texte gardé. `alive()` : le module est toujours monté ; `dateOf(aaaa-mm-jj)` : la date dite à l'écran.
+ *  Le chemin passe par crPath quel que soit l'appelant ; la question nomme le CR d'après le FICHIER qui sera supprimé (son numéro, sa date,
+ *  son trajet, son auteur), jamais d'après le formulaire (Sécurisation, 30 déc.). */
 export async function erase({
   ctx,
   tt,
   path,
-  by,
-  m,
-  dateText,
+  dateOf,
   site,
   reset,
   alive
 }) {
-  if (!path || otherAuthor(by, ctx.identity?.trigram) || await gate(ctx, m?.metadata?.missionId))
-    return; // bouton éteint : un clic forcé ne fait rien
+  if (!crPath(path)) return;
   const kept = await ctx.data.get(path);
-  if (!kept || !alive()) return;
-  const n = String(m?.metadata?.missionId || path.split('/').pop().replace(/\.json$/, '')),
-    dep = up(m?.navigation?.dep),
-    arr = up(m?.navigation?.arr),
+  if (!kept || typeof kept !== 'object' || !alive()) return;
+  const md = kept.metadata && typeof kept.metadata === 'object' ? kept.metadata : {},
+    author = (typeof kept.by === 'string' && kept.by) || (typeof md.reportedBy === 'string' && md.reportedBy) || '',
+    n = String(md.missionId || path.split('/').pop().replace(/\.json$/, ''));
+  if (otherAuthor(author, ctx.identity?.trigram) || await gate(ctx, n) || !alive()) return; // bouton éteint : un clic forcé ne fait rien
+  const dep = up(kept.navigation?.dep),
+    arr = up(kept.navigation?.arr),
+    dateText = typeof md.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(md.date) ? dateOf(md.date) : '',
     sent = await sentOf(ctx, path);
   if (!alive()) return;
   const yes = await ctx.ask([dateText ? tt(TX.ask, {

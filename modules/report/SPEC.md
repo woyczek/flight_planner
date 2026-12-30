@@ -161,6 +161,9 @@ what is missing is said in the Result step, never blocking.
 - A saved report (one with a path) has, at the foot of its first step, below « Mes derniers CR » and far from « Save », a card
   « This report » with « Delete this report » (the frame's danger button) and the line « The flight stays in My flights ». A new,
   unsaved form has no card. Code: `modules/report/erase.js`.
+- The path to delete goes through `crPath` (erase.js; cr/reports/, ASCII segments, a .json name, no « .. ») whatever the caller, and
+  the question names the report from the **stored file** that will be deleted (its number, date, route and author), never from the
+  form (Sécurisation, 30 Dec: a draft from a backup could otherwise have the question name one mission and delete another file).
 - The gesture asks first (the frame's question, `danger`: « Cancel » is the button put forward): the report's number and date; then,
   with a repository (any transport but `local` or `none`) and a copy received or sent (no waiting write, or the revision of a version
   already gone), « It has already been sent: its deletion will leave at the next synchronisation, for everyone. », otherwise « It has

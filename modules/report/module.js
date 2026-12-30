@@ -1631,8 +1631,7 @@ async function propose() {
 /** Le chemin d'un compte rendu à rouvrir, ou '' : la MÊME expression que missions (follow.js crPath) — cr/reports/, des segments
  *  ASCII, un nom .json, sans « .. », 200 signes au plus. pilot/handoff.json est une entrée non fiable (un autre module, un
  *  appareil) : report ne rouvre que ce qu'il range lui-même (Sécurisation, 11/12). */
-const crOpenPath = p => typeof p === 'string' && p.length <= 200 && /^cr\/reports\/(?:[\w-]+\/)*[\w.-]+\.json$/.test(p) && !p.includes(
-  '..') ? p : '';
+const crOpenPath = ER.crPath; // la règle, une seule fois (erase.js)
 /** Passage d'un autre module (#report?from=…) : pilot/handoff.json destiné à report, repris puis effacé (lu à chaque
  *  montage : l'adresse seule ne suffit pas, le cadre peut ouvrir le module sans elle). */
 async function takeHandoff() {
@@ -1923,15 +1922,12 @@ async function onClick(e) {
       if (!await discardOk()) return;
       return freshForm();
     case 'erase': {
-      const s = S,
-        d = S.m.metadata?.date;
+      const s = S;
       return ER.erase({
         ctx: S.ctx,
         tt,
         path: S.path,
-        by: S.by,
-        m: S.m,
-        dateText: d ? (fmtDateZ(`${d}T00:00:00Z`, S.ctx.lang()) || '').split(' ')[0] : '',
+        dateOf: d => (fmtDateZ(`${d}T00:00:00Z`, S.ctx.lang()) || '').split(' ')[0],
         site: !!Site.recordPage(S.ctx.airline ||
         {}), // une adresse de site réglée : la phrase de l'inscription, qui n'est pas retirée
         reset: freshForm,

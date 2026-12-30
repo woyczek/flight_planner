@@ -345,4 +345,8 @@ Memory of the V3 report module: every choice, dated, with its reason. Chat histo
   for every GitHub device, was a dead end). The number is searched exactly, not by the `CRx-` pattern of knownIds. The touch highlight
   of the button stayed painted over the question at 390 (as SOG-0950): removed on that button. `otherAuthor` is now erase.js's only.
   K3463 red before.
+- **30 Dec 2026 — the deletion checks its path and names the stored file** (Sécurisation, its condition on the deletion stack).
+  `erase()` refuses any path that is not a report's (`crPath`, now erase.js's, the module's `crOpenPath` is it), whoever calls it; the
+  question takes the number, date, route and author from the file it deletes, not from the form (its words unchanged). K3463 part 4
+  (an arrival typed, the question still says the stored route), red before; K3465 (a draft aiming at pilot/: no card, nothing touched).
 

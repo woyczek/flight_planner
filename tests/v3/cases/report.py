@@ -687,5 +687,13 @@ def k3463(c):
     # 3. the launcher, the registry holding X-901A: offered (the launcher's batch removes the copy with the file)
     _k3463_reopen(c, 'launcher', ledger)
     c.eq(c.js(f"document.querySelector('{R} [data-erase]').disabled"), False, 'with the launcher: offered', what='launcher')
+    # 4. the question names the report from the FILE to be deleted, never from the form (Sécurisation, 30 Dec): an arrival typed, not saved
+    _type(c, 'navigation.arr', 'LFXZ')
+    c.wait(300)
+    c.tap(f'{R} [data-erase]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='the question')
+    ask = norm(c.text('.f-modal'))
+    c.ok('LFXC → LFXD' in ask and 'LFXZ' not in ask and 'X-901A' in ask, ask, 'the question says the stored report (X-901A, LFXC → LFXD), not what the form shows')
+    c.tap('.f-modal [data-no]')
     c.check_errors()
 
