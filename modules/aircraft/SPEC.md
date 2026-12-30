@@ -77,16 +77,21 @@ opens its editor (a type without a sheet: its creation), the whole line does too
   is derogatory when, at its off-block time, the hours since the last check (or overhaul) are at or above the sheet's threshold, or a hard
   landing came before it with no overhaul since. Shown in the history and in Flotte, never stored.
 - **Due** (L6): hours since the last check / overhaul = hours − the counter of the last event of that kind; thresholds on the **sheet**
-  (`maintenance: { checkEveryH, overhaulEveryH }`, aerodb L0 bis), company defaults in `airline/settings.json` (`maintenance.defaults`,
-  written by Réglages › Administration « Coûts et maintenance »; read here). A check is due at its threshold, an overhaul at its
+  (`maintenance: { checkEveryH, overhaulEveryH }`, aerodb L0 bis), company defaults in the CURRENT airline's settings
+  (`FrameData.airline().settings`: `airline/<code>/settings.json` or the personal one; `maintenance.defaults`, written by Réglages ›
+  Administration « Coûts et maintenance »; read here). A check is due at its threshold, an overhaul at its
   threshold or at once after a hard landing; only an overhaul clears a hard landing. Flying beyond is allowed and said: Flotte's row says
-  « révision dépassée de n h » (orange), Fuel's aircraft choice says it under the aircraft; no blocking, no right. A calendar due date is
+  « révision dépassée de n h » (orange) — only when a check / overhaul (or acquisition) event gives a counter; without one, « aucune
+  révision enregistrée », quiet (§ 3 ter, never an overdue made up) —, Fuel's aircraft choice says it under the aircraft; no blocking, no right. A calendar due date is
   shown when set; no calendar threshold is computed.
-- **Costs, data only** (L7): `cost` on an event; `hourlyCost` on the sheet (aerodb L0 bis; company default in settings); the fuel price
-  `fuel.price { value, per: 'L' | 'kg', currency }` in settings. A flight's cost = block hours × hourly cost + fuel × price, where the fuel
+- **Costs, data only** (L7): `cost` on an event; `hourlyCost` on the sheet (aerodb L0 bis; company default `hourlyCost` at the top of
+  settings); the fuel price `fuel.price { value, per: 'L' | 'kg' }` in settings (the unit always written with the value, never one without
+  the other); ONE currency for the airline, `currency` at the top of settings (ISO 4217, Réglages offers twelve codes; any code of three
+  capitals of an older file is kept as it is: read `/^[A-Z]{3}$/`); densities `fuel.density.jet` and `fuel.density.avgas` (kg/L). A flight's cost = block hours × hourly cost + fuel × price, where the fuel
   is the report's (`fuelUsed` from `fuel.start` and `fuel.block` or `fuel.landing`, in the report's unit; when it is not the price's, the
   sheet's `fuelDensityKgPerL` (aerodb L0 bis), else the company default for that fuel in settings, else no fuel cost, said, never guessed) or, for the flight under way or planned only, Fuel's trip fuel, shown as « estimation
-  (plan) ». Nothing is summed; the financial balance is a later roadmap item.
+  (plan) ». The cost of a flight and the total per aircraft are lot 3 (SOG-0990); no balance of the airline is summed — the financial
+  balance is a later roadmap item.
 - **Editor**: registration, the sheet (L2: chosen in a list, § 4), callsigns, base, operator, tactical number, state, maintenance, the
   history (L6); today the type is free text with its line « type absent de la base » (M2), and « En service » a box (M3; becomes
   the state, L1).
@@ -97,6 +102,36 @@ opens its editor (a type without a sheet: its creation), the whole line does too
   la flotte » (a typing error) asks, then takes it out of `aircraft[]`, and refuses an aircraft that has logged flights (« a des vols :
   retirez-le plutôt »; the flights of the reports `cr/` for the shared fleet, of the pilot's log for the personal one). Today « Retirer »
   takes it out after a question, its sheet kept (M4, which changes with L1).
+
+## 3 ter. The state of the aircraft (SOG-0988, read only)
+
+One computation (`fleet_state.js`, pure), one rendering of the line of state of an aircraft (`fleet_state_view.js` `sayHtml`), two places
+(the ergonomist, 30 Dec 2026). **Flotte** (Maintenance and Company): ONE list — the line of state enters the existing line of each aircraft,
+under its callsign and base; the card « État des aéronefs » above the list keeps only the map; the hours sentence once, under the list.
+**Pilot › Mes vols**: the block « État des aéronefs », folded under « Activité », drawn after the list of flights, with its lines (there is no
+fleet list there) ordered by aerodrome then registration (the map and the lines answer each other; the aircraft without a position last).
+Its folded sentence: « 4 aéronefs sur 2 terrains », followed by « · F-XQ34 : révision dépassée de 3 h » when one check is overdue (several:
+their number); nothing to report, nothing more. A retired aircraft is not there; an out-of-service one (`operational: false`, schema 2
+`state: 'maintenance'`) says « hors service », Flotte's word (Flotte's list now reads schema 2's state too). The day of a position is
+written as Mes vols writes a day (`flightlog/model.js` `dayText`: « 06-12 » on a phone, the full date on a wide screen): one form on the
+screen. Nothing is written. The fleet is the current airline's (`FrameData.airline().root` + `fleet.json`, the rule `fleetFileOf`), its
+defaults the current airline's settings; a fleet without aircraft shows no block.
+
+| Value | Source | Rule |
+|---|---|---|
+| Position | the arrival aerodrome of the LAST report of the aircraft (`cr/reports/` and the V2 register `cr/missions.yaml`, read once by `flightlog/reports.js`; the chain of `flightlog/model.js` `fromReport`: actual landing aerodrome, else the navigation arrival, else the base of return), or the website's `location` / `locationAt` | the website wins only when it shows ANOTHER aerodrome at a LATER date than the report; the same aerodrome keeps the report; a report later than the website wins. A line of the website log or a network session never moves an aircraft. A location that is not an aerodrome code is never placed |
+| Fuel on board | `fuel.block`, else `fuel.landing`, with `fuel.unit`, of that last report | shown only when the report gives the position; absent or stale: « carburant inconnu », quiet (unknown is not a zero) |
+| Hours flown | L5 (§ 3): the counter of the acquisition event + the block minutes of the flights after its date, once per (registration, day, off-block time) | shared fleet: every author; « Personnel »: my reports only; a report of another airline does not count, one without airline does. Without any acquisition, « Heures comptées sur les comptes rendus seuls. » once, under the list. No flight counted and no acquisition: « aucun vol enregistré », quiet, in place of the hours; a zero stays silent |
+| Next check | thresholds of the sheet (`maintenance.checkEveryH`, `overhaulEveryH`), else `maintenance.defaults` of the airline's `settings.json` | the nearer of check and overhaul (an overhaul counts as a check). Under the threshold: « révision dans n h ». Beyond it, « révision dépassée de n h » (orange) ONLY when a check / overhaul event gives a counter (L6); without one: « aucune révision enregistrée », quiet. No threshold (neither the sheet nor the airline's default): nothing on the line; ONE line under the list, only when there is one: « Sans intervalle de révision : F-XQ78. » (the registrations; beyond five, their number) |
+
+**Map**: the base of the Map (`maps/lib/map_base.js`): the plain background at once, the tiles (`tiles.openfreemap.org`, declared in `meta.net`) only when
+the map is on screen (never inside a closed fold; the plain background and its marks stay until the tiles are drawn); one mark per aerodrome: one family, its sign (`frame/lib/icons.js`; one aircraft: the sign
+without « 1 »); families mixed or a family unknown: the count alone, no sign (never the plane's sign for a helicopter). A tap on a mark
+highlights the lines of that aerodrome; in Flotte it also brings them to the head of the list, even out of the search or beyond the lines
+shown, and a second tap gives them back their place. The map is OPEN at once (« il faut qu'on voie une carte », the user's words): in Flotte at
+both widths — on a phone about a third of the screen high, foldable under « Carte · n terrains », the fold kept on the device
+(`cache/aircraft/ui.json` `mapFolded`) —; in Mes vols the block stays folded under « Activité », and once opened its map is open too (beside the
+lines on a wide screen). No aerodrome placed: no map. Cases K3470–K3473.
 
 ## 4. Adding an aircraft: choose, then fill
 

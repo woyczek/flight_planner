@@ -32,6 +32,16 @@ import {
 } from '../../frame/lib/dom.js'; // un rendu ne change jamais le défilement ni ce que l'on tape (frame/INTEGRATION.md § 6)
 import * as MC from '../../frame/lib/mission_categories.js'; // la compagnie dite comme Réglages la dit (SOG-0190, même source que SOG-0181)
 import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
+import {
+  fleetFileOf
+} from './fleet_state.js';
+import * as FSV from './fleet_state_view.js'; // SOG-0988 : l'état des aéronefs (position, carburant, heures, révision) et sa carte
+import {
+  wireFolds
+} from '../../frame/lib/fold.js'; // le pli « Carte » de l'état des aéronefs, retenu
+import {
+  crFlights
+} from '../flightlog/reports.js'; // SOG-0988 : les comptes rendus du dépôt, lus comme Mes vols les lit
 
 export {
   meta
@@ -258,6 +268,10 @@ export async function mount(el, ctx) {
   s.openField = /^[A-Za-z][A-Za-z0-9.]{0,40}$/.test(String(q.field || '')) ? String(q.field) : '';
   s.only = !s.openSheet && !s.openNew && ['fleet', 'sheets'].includes(q.view) ? q.view : '';
   s.view = s.openSheet || s.openNew ? 'sheets' : s.only || (ui?.view === 'sheets' ? 'sheets' : 'fleet');
+  s.ui = ui && typeof ui === 'object' ? {
+    ...ui
+  } : {}; // gardé tel quel : chaque écriture ne change que sa clé
+  s.fsMapOpen = s.ui.mapFolded !== true; // SOG-0988 : la carte ouverte d'office, son repli retenu sur cet appareil
   // complétion du champ Type de l'éditeur : un choix écrit le code du type, puis rend au champ l'évènement input d'une frappe
   s.TS = createSuggestList({
     body: () => S === s ? s.el : null,
@@ -295,6 +309,19 @@ export async function mount(el, ctx) {
   el.oninput = e => s.view === 'sheets' ? s.sv.onInput(e) : onInput(s, e);
   el.onchange = e => s.view === 'sheets' && s.sv.onChange(e);
   draw(s);
+  stateLoad(s); // SOG-0988 : après la liste, jamais devant
+  s.unwatchCr = ctx.data.watch?.('cr/', () => stateLoad(s));
+  s.unfold = wireFolds(el, (key, open) => {
+    if (key !== 'fs-map') return;
+    s.fsMapOpen = open;
+    putUi(s, {
+      mapFolded: !open
+    });
+    if (open) FSV.syncMap(el, ctx, s.fs, {
+      alive: () => S === s,
+      onPick: ad => fsPick(s, ad)
+    });
+  });
   coOf(s).then(() => S === s && s.view === 'fleet' && !s.edit && draw(s)); // la compagnie de la flotte, dans l'en-tête (SOG-0190)
   s.sv.load().catch(() => {});
   watchFleet(s);
@@ -304,6 +331,7 @@ export async function mount(el, ctx) {
     await coOf(s); // le nom ou le genre a pu changer sans changer de dossier
     if (S !== s) return;
     if (s.view === 'fleet' && !s.edit) draw(s);
+    stateLoad(s); // les défauts de la compagnie ont pu changer avec elle
     const path = await fleetPathOf();
     if (S !== s || path === s.fleetPath) return;
     s.unwatch?.();
@@ -326,6 +354,7 @@ function watchFleet(s) {
     if (S !== s) return;
     publishStatus(s);
     if (s.view === 'fleet' && !s.edit) draw(s); // l'éditeur ouvert garde sa saisie : l'écriture relira le fichier
+    stateLoad(s);
   });
 }
 /** La compagnie de la flotte affichée, dite comme Réglages la dit (SOG-0190) : « SO Group · Escadrille SO », « Personnel » ; gardée
@@ -349,7 +378,7 @@ async function fleetPathOf() {
   try {
     const a = typeof window.FrameData?.airline === 'function' ? await window.FrameData.airline() : null,
       root = String(a?.root || '');
-    return /^(airline\/([a-z0-9]{2,8}\/)?|pilot\/[A-Za-z0-9_-]{1,32}\/airline\/perso\/)$/.test(root) ? `${root}fleet.json` : FLEET;
+    return fleetFileOf(root); // la règle du chemin, une seule (fleet_state.js)
   } catch {
     return FLEET;
   }
@@ -358,6 +387,9 @@ async function fleetPathOf() {
 /** Démonte : la flotte et les fiches ne sont plus suivies. */
 export function unmount() {
   S?.unwatch?.();
+  S?.unwatchCr?.();
+  S?.unfold?.();
+  if (S?.el) FSV.heldMap(S.el)?._fs?.stop();
   if (S?.onAirline) window.removeEventListener('frame-data-airline', S.onAirline);
   S?.sv?.stop();
   S?.AD?.stop();
@@ -398,17 +430,25 @@ function publishStatus(s) {
   });
 }
 
+/** cache/aircraft/ui.json : une clé changée (la vue, le repli de la carte), les autres gardées. */
+function putUi(s, o) {
+  s.ui = {
+    ...(s.ui || {}),
+    ...o
+  };
+  Promise.resolve(s.ctx.data.put(UI, s.ui, {
+    policy: 'cache'
+  })).catch(() => {});
+}
 /** Passe d'une vue à l'autre (Flotte, Fiches) ; le choix est gardé sur cet appareil. */
 function showView(s, view) {
   if (s.view === view) return;
   s.view = view;
   s.edit = null;
   s.sheet = null;
-  Promise.resolve(s.ctx.data.put(UI, {
+  putUi(s, {
     view
-  }, {
-    policy: 'cache'
-  })).catch(() => {});
+  });
   draw(s);
 }
 
@@ -468,7 +508,7 @@ function sheetHtml(s) {
     others = g.all.filter(x => x !== a).map(x => x.registration),
     dup = others.length ? `<div class="ac-dup" data-dup><p class="f-warn">${esc(s.tt(TX.dupTwo, { n: g.all.length, l: g.all.map(x => x.registration).join(', ') }))}</p><button type="button" data-do="dupkeep">${esc(s.tt(TX.dupKeep, { r: a.registration, o: others.join(', ') }))}</button></div>` : '';
   return `<div class="f-card" data-pane="sheet" data-reg-sheet="${esc(a.registration)}"><h2 class="ac-title" data-actitle>${titleHtml(s, a)}</h2>${dup}
-    <dl class="ac-dl">${row('registration', a.registration)}${row('type', [String(a.type || '').toUpperCase(), modelOf(s, a.type) || ''].filter(Boolean).join(' · '))}${row('variant', a.variant)}${row('operator', a.operator)}${row('callsigns', (a.callsigns || []).join(', '))}${row('base', a.base)}${row('tactical', a.tacticalNumber)}${row('operational', a.operational === false ? s.tt(TX.sheetOut) : s.tt(TX.operational))}</dl>
+    <dl class="ac-dl">${row('registration', a.registration)}${row('type', [String(a.type || '').toUpperCase(), modelOf(s, a.type) || ''].filter(Boolean).join(' · '))}${row('variant', a.variant)}${row('operator', a.operator)}${row('callsigns', (a.callsigns || []).join(', '))}${row('base', a.base)}${row('tactical', a.tacticalNumber)}${row('operational', isOut(a) ? s.tt(TX.sheetOut) : s.tt(TX.operational))}</dl>
     ${a.location ? `<p class="f-muted">${esc(s.tt(TX.location, { l: a.location, d: a.locationAt ? String(a.locationAt).slice(0, 10) : '' }))}</p>` : ''}
     <div class="f-row"><button type="button" class="primary" data-do="modify">${esc(s.tt(TX.modify))}</button><button type="button" data-do="sheetback">${esc(s.tt(TX.back))}</button></div></div>`;
 }
@@ -485,7 +525,8 @@ function draw(s) {
   // celui qui amène à un champ demandé par l'adresse (field=, M54) le défile lui-même : keepScroll remettrait l'ancienne position
   const toField = s.view === 'sheets' && !!s.openField,
     render = () => {
-      s.el.innerHTML = `<style>${STYLE}${SHEETS_STYLE}</style><h1>${esc(s.tt(title))}</h1>${tabs}${s.view === 'sheets' ? '<div data-sheets></div>' : s.edit ? editorHtml(s) : s.sheet ? sheetHtml(s) : listHtml(s)}`;
+      const held = FSV.heldMap(s.el); // la carte de l'état des aéronefs, gardée d'un dessin à l'autre (SOG-0988)
+      s.el.innerHTML = `<style>${STYLE}${SHEETS_STYLE}${FSV.FS_STYLE}</style><h1>${esc(s.tt(title))}</h1>${tabs}${s.view === 'sheets' ? '<div data-sheets></div>' : s.edit ? editorHtml(s) : s.sheet ? sheetHtml(s) : listHtml(s)}`;
       if (s.view === 'sheets') {
         const id = s.openSheet,
           o = {
@@ -495,6 +536,11 @@ function draw(s) {
         s.openSheet = s.openNew = s.openField = '';
         s.sv.render(id, o);
       } else if (s.edit) refreshEditor(s);
+      FSV.syncMap(s.el, s.ctx, s.fs, {
+        held,
+        alive: () => S === s,
+        onPick: ad => fsPick(s, ad)
+      });
     };
   if (toField) render();
   else keepScroll(s.el, render);
@@ -775,20 +821,61 @@ const needSheetHtml = s => {
     `<span aria-disabled="true">${esc(l.text)}</span>`} <span class="f-muted">— ${esc(l.on ? l.where : l.why)}</span></p>`;
 };
 
+/** SOG-0988 (l'ergonome, 30 déc. 2026 : une seule liste) : la carte « État des aéronefs » ne garde que la carte des positions, au-dessus
+ *  de la liste ; la ligne d'état de chaque aéronef entre dans sa ligne de la liste (fsLine) ; rien tant qu'elle n'est pas lue, que la flotte
+ *  n'a aucun aéronef ou qu'aucun terrain n'est placé. */
+/** Hors service : `operational: false` (schéma 1) ou `state: 'maintenance'` (schéma 2, SPEC § 3 L1) ; le mot de Flotte. */
+const isOut = a => a?.operational === false || a?.state === 'maintenance';
+const fsWide = () => matchMedia('(min-width: 980px)').matches;
+const stateCard = s => FSV.mapCard(s.ctx, s.fs, {
+  wide: fsWide(),
+  mapOpen: s.fsMapOpen
+});
+/** La ligne d'état d'un aéronef de la liste (le rendu de Mes vols), '' sans état lu. */
+function fsLine(s, a) {
+  const r = s.fs?.rows.find(x => x.key === RR.normReg(a.registration));
+  return r ? FSV.sayHtml(s.ctx, r, {
+    wide: fsWide()
+  }) : '';
+}
+/** Un terrain touché sur la carte : ses aéronefs ramenés en tête de la liste (même hors de la recherche ou au-delà des lignes montrées),
+ *  surlignés, le premier ramené à l'écran ; un second toucher du même terrain les rend à leur place. */
+function fsPick(s, ad) {
+  s.fsPick = s.fsPick === ad ? '' : ad;
+  draw(s);
+  if (s.fsPick) FSV.pick(s.el, ad);
+}
+/** L'état des aéronefs relu (comptes rendus du dépôt, flotte de la compagnie courante, fiches) ; la liste redessinée quand elle est là. */
+async function stateLoad(s) {
+  const alive = () => S === s,
+    cr = await crFlights(s.ctx, alive);
+  if (!alive()) return;
+  const fs = await FSV.loadFleetState(s.ctx, {
+    flights: [...cr.v3, ...cr.v2],
+    alive
+  });
+  if (!alive()) return;
+  s.fs = fs;
+  if (s.view === 'fleet' && !s.edit && !s.sheet) draw(s);
+}
+
 function listHtml(s) {
   // SOG-0270 : la recherche des fiches (types de la base, fiches du registre) en plus de la flotte ; demandée une fois par saisie
   const tq = s.qTypes?.q === s.q ? s.qTypes.list : [],
     codes = new Set(tq.map(t => t.code)),
     all = shownOf(s), // SOG-0635 : une ligne par immatriculation (deux écritures d'une même immatriculation sont le même appareil)
-    hits = all.filter(a => FL.matches(a, s.q, codes)),
-    shown = s.all ? hits : hits.slice(0, ROWS),
+    // SOG-0988 : les aéronefs du terrain touché sur la carte en tête, même hors de la recherche
+    picked = s.fsPick && s.fs ? all.filter(a => s.fs.rows.some(r => r.key === RR.normReg(a.registration) && r.at?.ad === s.fsPick)) : [],
+    hits = [...picked, ...all.filter(a => !picked.includes(a) && FL.matches(a, s.q, codes))],
+    shown = s.all ? hits : hits.slice(0, Math.max(ROWS, picked.length)),
     // les types qui répondent, après les aéronefs ; « Créer <immatriculation> » seulement quand rien ne répond
     typeRows = s.q.trim() ? tq.map(t => `<button type="button" class="f-item ac-typerow" data-do="addtype" data-type="${esc(t.code)}"><span>${esc(s.tt(TX.addType, { label: t.label, code: t.code }))}</span></button>`).join('') : '',
-    row = a => `<button type="button" class="f-item ac-row" data-reg="${esc(a.registration)}"><span>${titleHtml(s, a)}${a.variant ? ` <span class="f-muted">${esc(a.variant)}</span>` : ''}</span><span class="f-muted">${esc([(a.callsigns || []).join(' '), a.base].filter(Boolean).join(' · '))}${a.operational === false ? ` <span class="f-badge" data-kind="warn">${esc(s.tt(TX.out))}</span>` : ''}</span></button>`;
-  return `<div class="f-card" data-pane="fleet"><div class="f-row ac-head"><b data-fleetof>${esc(s.co ? s.tt(TX.fleetOf, { a: s.co }) : s.tt(TX.fleet))}</b> <span class="f-muted" data-count>${esc(countText(s, all.length))}</span><button type="button" class="primary" data-do="add">${esc(s.tt(TX.add))}</button></div>
+    fsAd = a => s.fs?.rows.find(x => x.key === RR.normReg(a.registration))?.at?.ad || '',
+    row = a => `<button type="button" class="f-item ac-row" data-reg="${esc(a.registration)}"${fsAd(a) ? ` data-fs-ad="${esc(fsAd(a))}"` : ''}><span>${titleHtml(s, a)}${a.variant ? ` <span class="f-muted">${esc(a.variant)}</span>` : ''}</span><span class="f-muted">${esc([(a.callsigns || []).join(' '), a.base].filter(Boolean).join(' · '))}${isOut(a) ? ` <span class="f-badge" data-kind="warn">${esc(s.tt(TX.out))}</span>` : ''}</span>${fsLine(s, a)}</button>`;
+  return `${stateCard(s)}<div class="f-card" data-pane="fleet"><div class="f-row ac-head"><b data-fleetof>${esc(s.co ? s.tt(TX.fleetOf, { a: s.co }) : s.tt(TX.fleet))}</b> <span class="f-muted" data-count>${esc(countText(s, all.length))}</span><button type="button" class="primary" data-do="add">${esc(s.tt(TX.add))}</button></div>
     ${needSheetHtml(s)}
     <label class="f-field"><span class="f-sr">${esc(s.tt(TX.search))}</span><input type="search" data-k="q" value="${esc(s.q)}" placeholder="${esc(s.tt(TX.search))}" autocomplete="off"></label>
-    <div class="f-list" data-list>${!all.length ? `<p class="f-muted">${esc(s.tt(TX.none))}</p>` : !hits.length ? `<p class="f-muted">${esc(s.tt(TX.noHit))}</p>` : shown.map(row).join('')}${typeRows}${hits.length || tq.length ? '' : noHitActions(s)}</div>
+    <div class="f-list" data-list>${!all.length ? `<p class="f-muted">${esc(s.tt(TX.none))}</p>` : !hits.length ? `<p class="f-muted">${esc(s.tt(TX.noHit))}</p>` : shown.map(row).join('')}${typeRows}${hits.length || tq.length ? '' : noHitActions(s)}</div>${FSV.hoursNote(s.ctx, s.fs)}
     ${hits.length > shown.length ? `<button type="button" class="f-linkbtn" data-do="more">${esc(s.tt(TX.more, { n: hits.length - shown.length }))}</button>` : ''}</div>`;
 }
 

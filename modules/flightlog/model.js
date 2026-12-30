@@ -9,6 +9,11 @@ import {
 
 /** Texte en majuscules sans blancs de bord. */
 const up = v => String(v ?? '').trim().toUpperCase();
+/** Une quantité de carburant notée : un nombre fini ≥ 0, sinon null (un champ vide n'est pas un zéro). */
+const fuelNum = v => v === null || v === undefined || v === '' || !Number.isFinite(+v) || +v < 0 ? null : +v;
+/** Le jour d'un vol tel que Mes vols l'écrit : « 06-12 » au téléphone, « 2031-06-12 » sur un grand écran (la même forme pour la position d'un
+ *  aéronef, SOG-0988 : une seule forme de date à l'écran). */
+export const dayText = (date, wide) => wide ? String(date || '') : String(date || '').slice(5);
 /** Lettres et chiffres seulement. */
 const bare = v => up(v).replace(/[^A-Z0-9]/g, '');
 /** Rang d'une source dans la fusion : le CR d'abord, puis le journal du site, puis le réseau. */
@@ -95,6 +100,9 @@ export function fromReport(m, path = '') {
     airlineName: typeof m.airlineName === 'string' ? m.airlineName.slice(0, 60) : '',
     airlineKind: ['va', 'sog', 'perso'].includes(m.airlineKind) ? m.airlineKind : '',
     measured: measuredOf(m.measured), // SOG-0894 L2 : le débriefing le dit, jamais à la place du déclaré
+    // SOG-0988 : le carburant à bord à la fin du vol (au bloc, sinon à l'atterrissage) et son unité, tels que le CR les a notés
+    fuelLeft: fuelNum(m.fuel?.block) ?? fuelNum(m.fuel?.landing),
+    fuelUnit: typeof m.fuel?.unit === 'string' ? m.fuel.unit.slice(0, 8) : '',
     path,
     by: up(m.by || m.metadata?.reportedBy),
     notes: [m.results?.detail, m.results?.incidents].filter(Boolean).join(' · ')

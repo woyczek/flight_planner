@@ -8,6 +8,8 @@ import {
   meta
 } from './meta.js'; // SOG-0728 : la meta du module (littéraux, sans import), lue par le cadre sans ouvrir ce fichier
 import * as F from './model.js';
+import * as RP from './reports.js'; // SOG-0988 : les comptes rendus du dépôt, une lecture pour Mes vols et l'état des aéronefs
+import * as FSV from '../aircraft/fleet_state_view.js'; // SOG-0988 : l'état des aéronefs, la vue commune à Flotte et à Mes vols
 import * as LF from '../../frame/lib/last_flight.js';
 import {
   keepScroll
@@ -153,34 +155,13 @@ const up = v => String(v ?? '').trim().toUpperCase();
 const tri = () => up(S.ctx.identity.trigram);
 
 // ---------------------------------------------------------------- sources
-/** Mes comptes rendus V3 (cr/reports/**.json) : auteur = moi, ou sans auteur noté. */
-async function reportsV3() {
+/** Les vols de tous les comptes rendus du dépôt (V3 et registre V2, reports.js), gardés dans S.cr pour l'état des aéronefs (SOG-0988) ;
+ *  Mes vols n'en montre que les miens (auteur = moi, ou sans auteur noté). */
+async function reportsAll() {
   const s = S,
-    out = [];
-  for (const p of ((await s.ctx.data.list('cr/reports/')) || []).filter(x => x.endsWith('.json'))) {
-    if (S !== s) break;
-    const r = await s.ctx.data.get(p);
-    if (S !== s) break;
-    if (!r?.metadata) continue;
-    const f = F.fromReport(r, p);
-    if (!tri() || !f.by || f.by === tri()) out.push(f);
-  }
-  return out;
-}
-/** Mes comptes rendus du registre V2 (cr/missions.yaml, lu comme texte puis par js-yaml), tant que le pont du lanceur
- *  n'y a pas tout versé : auteur = moi, ou sans auteur noté. */
-async function reportsV2() {
-  const s = S,
-    text = await s.ctx.data.get('cr/missions.yaml');
-  if (S !== s || typeof text !== 'string' || !text.trim()) return [];
-  try {
-    if (!globalThis.jsyaml) await import(new URL('../../frame/lib/js-yaml.min.js', import.meta.url).href);
-    if (S !== s) return [];
-    const doc = globalThis.jsyaml.load(text);
-    return (doc?.missions || []).map(m => F.fromReport(m)).filter(f => !tri() || !f.by || f.by === tri());
-  } catch {
-    return [];
-  }
+    all = await RP.crFlights(s.ctx, () => S === s);
+  if (S === s) s.cr = all;
+  return all;
 }
 /** Lignes du journal du site (pilot/<trigramme>/site_log.json, écrit par website) ; aucune sans trigramme. */
 async function siteLog() {
@@ -298,13 +279,16 @@ async function load(loud = false) {
     started = await startedFlight();
   if (S !== s) return;
   S.started = started;
-  const [v3, v2, log] = await Promise.all([reportsV3(), reportsV2(), siteLog()]);
+  const [all, log] = await Promise.all([reportsAll(), siteLog()]);
   if (S !== s) return;
+  const v3 = RP.byMe(all.v3, tri()),
+    v2 = RP.byMe(all.v2, tri());
   S.base = [v3, v2, log];
   S.flights = F.merge(...S.base, S.net || []);
   S.airlines = await airlinesOf(v3);
   if (S !== s) return;
   render();
+  fleetLoad(); // SOG-0988 : après la liste des vols, jamais devant
   // au premier passage d'un pilote avec IVAO / VATSIM, le réseau n'est pas encore lu : la liste publiée l'attend
   if (S.net || !(S.ctx.identity.ivao || S.ctx.identity.vatsim)) publishStatus();
   const net = await network(loud);
@@ -348,8 +332,8 @@ async function airlinesOf(v3) {
 // recherche qui prend la place, colonnes d'une ligne de vol (téléphone, puis écran large), détail sous sa ligne
 const STYLE = `
 [data-module="flightlog"] .f-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
-[data-module="flightlog"] details.fl-act>summary{flex-wrap:wrap;padding:12px 14px} /* « Activité » : sa conclusion sous son titre, lue replié, à distance des bords */
-[data-module="flightlog"] details.fl-act[open]>summary{padding-bottom:0} /* déplié : la liste suit la phrase sans trou */
+[data-module="flightlog"] details.fl-act>summary,[data-module="flightlog"] details.fl-fleet>summary{flex-wrap:wrap;padding:12px 14px} /* « Activité » : sa conclusion sous son titre, lue replié, à distance des bords */
+[data-module="flightlog"] details.fl-act[open]>summary,[data-module="flightlog"] details.fl-fleet[open]>summary{padding-bottom:0} /* déplié : la liste suit la phrase sans trou */
 [data-module="flightlog"] .fl-actchip{margin-bottom:var(--sog-gap)} /* sa puce : l'espace des autres blocs avant le premier vol */
 [data-module="flightlog"] .fl-act-say{flex-basis:100%;font-weight:400;margin-top:2px}
 [data-module="flightlog"] .fl-act h3{font-size:var(--sog-size-s);margin:12px 0 4px;color:var(--sog-muted)}
@@ -420,7 +404,9 @@ async function sheetFlowOf(f) {
 
 function render() {
   if (!S?.body) return;
+  const held = FSV.heldMap(S.body); // la carte de l'état des aéronefs, gardée d'un dessin à l'autre (SOG-0988)
   keepScroll(S.body, renderBody);
+  fleetMap(held);
 }
 /** Dessine les tuiles, les filtres, la liste et « Plus ». */
 function renderBody() {
@@ -465,7 +451,7 @@ function renderBody() {
       co = f.source === 'cr' && S.airlines?.get(f.path) || '',
       coHtml = co ? `<span class="fl-co" data-flairline>${esc(co)}</span>` : '';
     return `<div data-key="${esc(k)}">
-      <button type="button" class="f-item" aria-expanded="${open}">${wide ? `<span>${dot}${esc(f.date)}</span><span>${esc(f.callsign || '—')}</span><span>${esc([f.type, f.reg].filter(Boolean).join(' ') || '—')}</span><span class="fl-mid">${esc(route)}</span>${blockCell(f)}<span class="fl-mid">${coHtml}${esc(f.crId || f.mission || '')}</span>` : `<span>${dot}${esc(f.date.slice(5))}</span><span class="fl-mid">${esc(f.callsign || '—')} · ${esc(route)}${coHtml}</span>${blockCell(f)}`}</button>
+      <button type="button" class="f-item" aria-expanded="${open}">${wide ? `<span>${dot}${esc(F.dayText(f.date, true))}</span><span>${esc(f.callsign || '—')}</span><span>${esc([f.type, f.reg].filter(Boolean).join(' ') || '—')}</span><span class="fl-mid">${esc(route)}</span>${blockCell(f)}<span class="fl-mid">${coHtml}${esc(f.crId || f.mission || '')}</span>` : `<span>${dot}${esc(F.dayText(f.date, false))}</span><span class="fl-mid">${esc(f.callsign || '—')} · ${esc(route)}${coHtml}</span>${blockCell(f)}`}</button>
       ${open ? `<div class="f-card fl-detail"><dl class="f-dl">
         <dt>${esc(tt(TX.source))}</dt><dd>${esc(tt(TX.sources[f.source], { n: f.network || '' }))}${f.open ? ` (${esc(tt(TX.inFlight))})` : ''}</dd>
         <dt>${esc(tt(TX.time))}</dt><dd>${esc(f.whenZ || `${f.date} ${f.time}`)}</dd>
@@ -481,6 +467,7 @@ function renderBody() {
     <div class="f-tiles"><div><b>${tot.flights}</b><span>${esc(tt(TX.tFlights))}</span></div><div><b>${F.hm(tot.blockMinutes)}</b><span>${esc(tt(TX.tBlock))}</span></div><div><b>${tot.noReport}</b><span>${esc(tt(TX.tNoCr))}</span></div></div>
     ${tot.types.length ? `<p class="f-muted">${esc(tt(TX.types, { l: tot.types.map(([k, n]) => `${k} ×${n}`).join(', ') }))}</p>` : ''}
     ${activityHtml(tot, +v.days)}
+    ${fleetHtml(wide)}
     ${S.kept ? `<div class="f-row"><button type="button" class="fl-chip" data-do="clearfilters" aria-label="${esc(tt(TX.filtersKept, { l: keptFilters() }))}" title="${esc(tt(TX.filtersKept, { l: keptFilters() }))}">${esc(keptFilters())} ✕</button></div>` : ''}
     <div class="f-tools"><select data-k="days" aria-label="${esc(tt(TX.period))}">${[7, 31, 365, 0].map(d => `<option value="${d}"${+v.days === d ? ' selected' : ''}>${esc(tt(TX.periods[d]))}</option>`).join('')}</select>
       <input type="search" data-k="find" value="${esc(v.find)}" placeholder="${esc(tt(TX.find))}" aria-label="${esc(tt(TX.find))}">
@@ -490,9 +477,9 @@ function renderBody() {
       <button type="button" class="primary" data-do="writeNow">${esc(tt(TX.write))}</button></div>` : ''}
     ${S.act ? `<div class="f-row fl-actchip" data-actchip><button type="button" class="fl-chip" data-do="actclear" aria-label="${esc(tt(TX.actClear, { l: actLabel(S.act) }))}" title="${esc(tt(TX.actClear, { l: actLabel(S.act) }))}">${esc(actLabel(S.act))} ✕</button></div>` : ''}
     <div class="f-list">${rows.map(row).join('') || `<p class="f-card f-muted">${esc(tt(TX.empty))}</p>`}</div>
-    <details class="f-card"><summary>${esc(tt(TX.more))}</summary><div class="f-row">
+    ${fold({ cls: 'f-card', key: 'more', open: S.moreOpen, title: tt(TX.more), body: `<div class="f-row">
       <button type="button" data-do="csv">${esc(tt(TX.csv))}</button><button type="button" data-do="refresh">${esc(tt(TX.refresh))}</button>
-      <label class="f-btn fl-file">${esc(tt(TX.landFile))}<input type="file" accept=".csv,text/csv" data-landfile></label></div></details>`;
+      <label class="f-btn fl-file">${esc(tt(TX.landFile))}<input type="file" accept=".csv,text/csv" data-landfile></label></div>` })}`;
 }
 /** Case du bloc : sa durée, ou « — » (un CR sans heures le dit en infobulle). */
 function blockCell(f) {
@@ -526,6 +513,45 @@ const actGroups = tot => [...(tot.months > 12 ? tot.byYear.map(g => ({
 const actLabel = k => k.startsWith('m:') ? monthText(k.slice(2)) : k.slice(2);
 /** Un vol est-il de la ligne `k` ? */
 const actMatch = k => f => k.startsWith('a:') ? f.reg === k.slice(2) : String(f.date || '').startsWith(k.slice(2));
+/** SOG-0988 : l'état des aéronefs de la compagnie, replié sous « Activité » (la vue de Flotte, fleet_state_view.js) ; rien tant qu'il n'est
+ *  pas lu (il se dessine après la liste des vols) ou quand la flotte n'a aucun aéronef. */
+function fleetHtml(wide) {
+  if (!S.fs) return '';
+  return fold({
+    cls: 'f-card fl-fleet',
+    attrs: {
+      'data-fleet-block': true
+    },
+    key: 'fleet',
+    open: S.fsOpen,
+    head: `<span>${esc(tt(FSV.TX.title))}</span><span class="fl-act-say">${esc(FSV.summaryText(S.ctx, S.fs))}</span>`,
+    body: FSV.stateHtml(S.ctx, S.fs, {
+      wide,
+      mapOpen: S.fsMapOpen
+    })
+  });
+}
+/** La carte du bloc, quand elle est à l'écran (bloc déplié ; au téléphone, sa ligne « Carte » dépliée) ; celle d'avant le dessin reprend sa place. */
+function fleetMap(held = null) {
+  const s = S;
+  if (!s?.body) return;
+  FSV.syncMap(s.body, s.ctx, s.fs, {
+    held,
+    alive: () => S === s
+  });
+}
+/** L'état des aéronefs relu (comptes rendus lus par load, flotte de la compagnie courante, fiches) ; redessiné s'il change. */
+async function fleetLoad() {
+  const s = S;
+  if (!s?.cr) return;
+  const fs = await FSV.loadFleetState(s.ctx, {
+    flights: [...s.cr.v3, ...s.cr.v2],
+    alive: () => S === s
+  });
+  if (S !== s || (!fs && !s.fs)) return; // rien avant, rien après : aucun redessin
+  s.fs = fs;
+  render();
+}
 /** Le bloc « Activité » sous les tuiles (l'ergonome, 30 déc. 2026) : caché sous deux vols (la liste dit déjà « un » ou « aucun ») ; replié,
  *  sa conclusion se lit sous son titre : l'aéronef le plus volé, puis, sur « 1 an » et « Tout », ce mois-ci et le mois dernier (« aucun vol » :
  *  le zéro est l'information ; les deux vides : le mois du dernier vol) ; déplié, une liste par mois (ou par année) et une par aéronef, une
@@ -782,7 +808,7 @@ export async function mount(el, ctx) {
     }
   };
   S.kept = !!keptFilters(); // filtres d'une visite précédente : dits par une puce qui les retire
-  el.innerHTML = `<style>${STYLE}</style><h1>${esc(tt(TX.title))}</h1><div data-body></div>`;
+  el.innerHTML = `<style>${STYLE}${FSV.FS_STYLE}</style><h1>${esc(tt(TX.title))}</h1><div data-body></div>`;
   // titre : sur un téléphone l'en-tête du cadre porte celui du module (ctx.titled) ; le h1 reste alors pour les lecteurs
   // d'écran seulement (f-sr), et suit « frame-titled » (frame/INTEGRATION.md § 6)
   S.srTitle = () => el.querySelector(':scope > h1')?.classList.toggle('f-sr', !!ctx.titled);
@@ -797,6 +823,10 @@ export async function mount(el, ctx) {
   // le bloc « Activité » garde son état replié ou déplié d'un dessin à l'autre (le pli retenu du cadre)
   wireFolds(S.body, (key, open) => {
     if (key === 'activity') S.actOpen = open;
+    if (key === 'more') S.moreOpen = open; // « Plus » ouvert le reste quand l'état des aéronefs arrive (SOG-0988)
+    if (key === 'fleet') S.fsOpen = open;
+    if (key === 'fs-map') S.fsMapOpen = open;
+    if (key === 'fleet' || key === 'fs-map') fleetMap(); // la carte se monte quand elle vient à l'écran
   });
   // CR enregistrés ici ou reçus, journal du site réécrit par website : liste relue
   // le journal est sous le trigramme DE CE MOMENT : monté avant lui (les cartes de bienvenue d'un premier démarrage), l'écran écoutait pilot/ANON/ pour toujours ; le cadre dit le changement
@@ -812,7 +842,13 @@ export async function mount(el, ctx) {
     load();
   };
   window.addEventListener('frame-owner', S.owner);
-  S.stops = [ctx.data.watch('cr/', () => load()), () => logOff(), () => window.removeEventListener('frame-owner', S.owner)];
+  // la flotte, ses défauts ou la compagnie courante changent : l'état des aéronefs est relu (SOG-0988)
+  S.onAirline = () => fleetLoad();
+  window.addEventListener('frame-data-airline', S.onAirline);
+  S.stops = [ctx.data.watch('cr/', () => load()), ctx.data.watch('airline/', () => fleetLoad()), () => logOff(), () => window
+    .removeEventListener('frame-owner', S.owner),
+    () => window.removeEventListener('frame-data-airline', S.onAirline)
+  ];
   render();
   landingsLoad();
   await load();
@@ -823,6 +859,7 @@ export function unmount() {
   if (!S) return;
   window.removeEventListener('frame-titled', S.srTitle);
   for (const f of S.stops || []) f?.();
+  FSV.heldMap(S.body)?._fs?.stop(); // la carte de l'état des aéronefs et son fond à tuiles
   S.body = null;
   S = null;
 }

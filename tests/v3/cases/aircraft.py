@@ -2713,3 +2713,285 @@ def k3393(c):
     c.wait(1500)
     c.eq(c.count(f'{M} [data-needsheet]'), 0, 'the type XQ13 has a sheet in the registry: no line', what='with a sheet')
     c.check_errors()
+
+
+# ---------------------------------------------------------------- SOG-0988 : l'état des aéronefs (position, carburant, heures, révision)
+# Flotte inventée F-XQ…, terrains inventés LFXC et LFXD, horloge inventée : aucune donnée du poste.
+import datetime as _dt  # noqa: E402
+
+_FS_TODAY = _dt.datetime(2031, 6, 14, 9, 0, tzinfo=_dt.timezone.utc)
+_FS_AERO = {'aerodromes': [{'icao': 'LFXC', 'name': 'TERRAIN INVENTÉ C', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 1800, 'public': True},
+                           {'icao': 'LFXD', 'name': 'TERRAIN INVENTÉ D', 'lat': 45.60, 'lon': 0.60, 'elev': 90, 'hardLen': 1600, 'public': True}],
+            'cells': {'46': [[-1, 0]]}}
+_FS_TYPES = ['AircraftDB/aircraft_db.json', {'BE20': {'description': 'L2T', 'model': 'King Air 200'}, 'DHC6': {'description': 'L2T', 'model': 'DHC-6 Twin Otter'},
+                                             'EC45': {'description': 'H2T', 'model': 'EC145'}}, 'document']
+_FS_SHEETS = [[f'aircraft/sheets/{s["id"]}.json', s, 'document'] for s in (
+    {'id': 'BE20', 'name': 'King Air 200', 'icao': 'BE20', 'usableFuel': 1500, 'updated_at': '2031-01-10T10:00:00Z', 'cruise': {'tasKt': 260, 'fuelFlowPerHour': 300},
+     'maintenance': {'checkEveryH': 50}},
+    {'id': 'DHC6', 'name': 'Twin Otter', 'icao': 'DHC6', 'usableFuel': 1100, 'updated_at': '2031-01-10T10:00:00Z', 'cruise': {'tasKt': 150, 'fuelFlowPerHour': 250},
+     'maintenance': {'checkEveryH': 3}})]
+_FS_FLEET = {'schema': 2, 'updated_at': '2031-06-02T10:00:00Z', 'by': 'website', 'aircraft': [
+    {'registration': 'F-XQ12', 'type': 'BE20', 'sheetId': 'BE20', 'callsigns': ['SAMU31'], 'base': 'LFXC', 'state': 'service'},
+    # le site le montre sur le terrain de son dernier CR, à une date plus récente : le CR vaut, son carburant se montre
+    {'registration': 'F-XQ34', 'type': 'DHC6', 'sheetId': 'DHC6', 'callsigns': ['SAMU32'], 'base': 'LFXC', 'state': 'service',
+     'location': 'LFXD', 'locationAt': '2031-06-01T10:00:00Z'},
+    # le site le montre sur un AUTRE terrain, plus tard que son dernier CR : le site vaut, aucun carburant
+    {'registration': 'F-XQ56', 'type': 'BE20', 'sheetId': 'BE20', 'callsigns': ['SAMU33'], 'base': 'LFXC', 'state': 'service',
+     'location': 'LFXC', 'locationAt': '2031-06-02T10:00:00Z'},
+    # le site le montre ailleurs, mais son dernier CR est plus récent : le CR vaut
+    # hors service : le mot de Flotte, aux deux endroits
+    {'registration': 'F-XQ78', 'type': 'EC45', 'callsigns': ['SAMU34'], 'base': 'LFXC', 'state': 'maintenance', 'location': 'LFXC', 'locationAt': '2031-06-02T10:00:00Z'},
+    {'registration': 'F-XQ90', 'type': 'BE20', 'sheetId': 'BE20', 'base': 'LFXC', 'state': 'retired'}]}
+# (fichier, jour, cales, immatriculation, type, bloc, arrivée réelle, carburant à l'atterrissage, compagnie)
+_FS_FLIGHTS = [('X-900A', '2031-06-12', '08:10', 'F-XQ12', 'BE20', 95, 'LFXD', 640, ''), ('X-900B', '2031-06-12', '08:10', 'F-XQ12', 'BE20', 95, 'LFXD', 640, ''),
+               ('X-901A', '2031-06-03', '14:20', 'F-XQ12', 'BE20', 80, 'LFXC', None, ''), ('X-902A', '2031-05-28', '09:00', 'F-XQ34', 'DHC6', 110, 'LFXD', 410, ''),
+               ('X-903A', '2031-05-21', '07:45', 'F-XQ12', 'BE20', 75, 'LFXD', None, ''), ('X-904A', '2031-05-09', '13:05', 'F-XQ56', 'BE20', 85, 'LFXD', 500, ''),
+               ('X-905A', '2031-04-25', '09:15', 'F-XQ34', 'DHC6', 120, 'LFXC', None, ''), ('X-906A', '2031-06-10', '09:00', 'F-XQ78', 'EC45', 60, 'LFXD', 300, ''),
+               ('X-907A', '2031-05-15', '10:00', 'F-XQ56', 'BE20', 300, 'LFXD', 200, 'zz')]
+
+
+def _fs_report(n, d, t, reg, typ, blk, arr, fuel, airline):
+    r = {'schema': 1, 'updated_at': f'{d}T18:00:00Z', 'by': 'ABC', 'family': 'HEMS', 'metadata': {'date': d, 'missionId': n},
+         'aircraft': [{'registration': reg, 'type': typ, 'callsign': 'SAMU 31', 'landingAd': arr}], 'navigation': {'dep': 'LFXC', 'arr': arr},
+         'timeline': {'offBlock': t, 'tz': 'Z'}, 'statistics': {'blockMinutes': blk}}
+    if fuel is not None:
+        r['fuel'] = {'unit': 'kg', 'start': fuel + 400, 'landing': fuel}
+    if airline:
+        r['airline'] = airline
+    return [f'cr/reports/{d[:4]}/{n}.json', r, 'document']
+
+
+def _fs_docs(fleet=_FS_FLEET, flights=_FS_FLIGHTS):
+    return ([['device/level.json', {'level': 3}, 'cache'], ['airline/fleet.json', fleet, 'document'], _FS_TYPES] + _FS_SHEETS +
+            [_fs_report(*f) for f in flights])
+
+
+_FS_MODEL = r"""async () => {
+  const M = await import('/modules/aircraft/fleet_state.js');
+  const fl = (reg, date, time, block, arr, extra = {}) => ({ reg, date, time, whenZ: `${date} ${time}Z`, block, arr, by: 'ABC', airline: '', fuelLeft: null, fuelUnit: '', ...extra });
+  const out = {};
+  // position, carburant, doublon, autre compagnie, retiré
+  let st = M.fleetState({
+    aircraft: [{ registration: 'F-XQ12' }, { registration: 'F-XQ34', location: 'LFXD', locationAt: '2031-06-01T10:00:00Z' },
+      { registration: 'F-XQ56', location: 'LFXC', locationAt: '2031-06-02T10:00:00Z' }, { registration: 'F-XQ78', location: 'LFXC', locationAt: '2031-06-02T10:00:00Z' },
+      { registration: 'F-XQ90', state: 'retired' }, { registration: 'F-XQ11', location: 'Testville-Nord', locationAt: '2031-06-02T10:00:00Z' }],
+    flights: [fl('F-XQ12', '2031-06-12', '08:10', 95, 'LFXD', { fuelLeft: 640, fuelUnit: 'kg' }), fl('F-XQ12', '2031-06-12', '08:10', 95, 'LFXD'),
+      fl('F-XQ34', '2031-05-28', '09:00', 110, 'LFXD', { fuelLeft: 410, fuelUnit: 'kg' }), fl('F-XQ56', '2031-05-09', '13:05', 85, 'LFXD', { fuelLeft: 500, fuelUnit: 'kg' }),
+      fl('F-XQ56', '2031-05-15', '10:00', 300, 'LFXA', { airline: 'zz' }), fl('F-XQ78', '2031-06-10', '09:00', 60, 'LFXD', { fuelLeft: 300, fuelUnit: 'kg' }),
+      fl('F-XQ90', '2031-06-01', '09:00', 60, 'LFXD')],
+    airline: 'default'
+  });
+  out.rows = st.rows.map(r => [r.reg, r.at && [r.at.ad, r.at.date, r.at.site], r.fuel && [r.fuel.value, r.fuel.unit], r.minutes, r.counted]);
+  out.ads = st.ads.map(a => [a.ad, a.regs]);
+  out.only = st.fromReportsOnly;
+  // révision : sous le seuil, au-delà sans compteur, au-delà avec compteur, défauts de la compagnie, aucun seuil, grande révision plus proche
+  const due = (a, flights, sheet, defaults) => M.fleetState({ aircraft: [a], flights, sheetOf: () => sheet, defaults }).rows[0].due;
+  const f4 = [fl('F-XQ12', '2031-06-01', '08:00', 240, 'LFXD')];
+  out.dueIn = due({ registration: 'F-XQ12' }, f4, { maintenance: { checkEveryH: 50 } }, null);
+  out.dueNone = due({ registration: 'F-XQ12' }, f4, { maintenance: { checkEveryH: 3 } }, null);
+  out.dueLate = due({ registration: 'F-XQ12', events: [{ kind: 'acquisition', date: '2031-01-01', hours: 1000 }, { kind: 'check', date: '2031-02-01', hours: 1000 }] }, f4,
+    { maintenance: { checkEveryH: 3 } }, null);
+  out.dueDefault = due({ registration: 'F-XQ12' }, f4, null, { checkEveryH: 10 });
+  out.dueNull = due({ registration: 'F-XQ12' }, f4, { maintenance: { checkEveryH: 0 } }, { checkEveryH: 'x' });
+  out.dueOverhaul = due({ registration: 'F-XQ12', events: [{ kind: 'overhaul', date: '2031-02-01', hours: 0 }] }, f4, { maintenance: { checkEveryH: 50, overhaulEveryH: 6 } }, null);
+  // heures : acquisition + vols d'après sa date ; flotte personnelle : mes vols seuls
+  st = M.fleetState({ aircraft: [{ registration: 'F-XQ12', events: [{ kind: 'acquisition', date: '2031-05-01', hours: 100 }] }],
+    flights: [fl('F-XQ12', '2031-04-01', '08:00', 600, 'LFXC'), fl('F-XQ12', '2031-05-02', '08:00', 90, 'LFXD'), fl('F-XQ12', '2031-05-03', '08:00', 30, 'LFXC', { by: 'XYZ' })] });
+  out.acq = [st.rows[0].minutes, st.rows[0].acquired, st.fromReportsOnly, st.rows[0].at.ad];
+  st = M.fleetState({ aircraft: [{ registration: 'F-XQ12' }], personal: true, me: 'abc',
+    flights: [fl('F-XQ12', '2031-05-02', '08:00', 90, 'LFXD'), fl('F-XQ12', '2031-05-03', '08:00', 30, 'LFXC', { by: 'XYZ' })] });
+  out.perso = [st.rows[0].minutes, st.rows[0].at.ad];
+  out.paths = [M.fleetFileOf('airline/'), M.fleetFileOf('airline/abc/'), M.fleetFileOf('pilot/ABC/airline/perso/'), M.fleetFileOf('../etc/'), M.fleetFileOf(undefined)];
+  return out;
+}"""
+
+
+@case('K3470', 'SOG-0988 the state of the aircraft, the pure model (modules/aircraft/fleet_state.js): the position is the arrival aerodrome of the LAST report of the aircraft '
+      '(the same chain as Mes vols: actual landing aerodrome, else the navigation arrival), unless the website shows it on ANOTHER aerodrome at a later date (the website '
+      'wins and the fuel of that report, stale, is not shown); the website on the SAME aerodrome keeps the report and its fuel; a report later than the website wins; a '
+      'free-text location is never placed; the fuel is fuel.block, else fuel.landing, with its unit; a flight counts once per (registration, day, off-block time); a '
+      'report of another airline does not count, one without airline does; a retired aircraft is not listed; hours = the acquisition counter + the block minutes of the '
+      'flights after its date (L5), a personal fleet counts only my reports; the next check: under the threshold « in n h », beyond it WITHOUT a counter of check « no '
+      'check recorded » (never an overdue we make up), beyond it with a counter « overdue », the sheet first, else the company defaults, no threshold: nothing',
+      'K', tags=('aircraft',), designs=('standard',), screens=False, night=False)
+def k3470(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    c.open('flightlog', docs=[['device/level.json', {'level': 3}, 'cache']])
+    r = c.js(_FS_MODEL)
+    c.eq(r['rows'], [['F-XQ12', ['LFXD', '2031-06-12', False], [640, 'kg'], 95, 1],
+                     ['F-XQ34', ['LFXD', '2031-05-28', False], [410, 'kg'], 110, 1],
+                     ['F-XQ56', ['LFXC', '2031-06-02', True], None, 85, 1],
+                     ['F-XQ78', ['LFXD', '2031-06-10', False], [300, 'kg'], 60, 1],
+                     ['F-XQ11', None, None, 0, 0]],
+         'site same aerodrome → report and fuel; site other aerodrome later → site, no fuel; report later → report; duplicate once; other airline out; retired out; free text never placed',
+         what='rows')
+    c.eq(r['ads'], [['LFXD', ['F-XQ12', 'F-XQ34', 'F-XQ78']], ['LFXC', ['F-XQ56']]], 'one mark per aerodrome with its aircraft', what='aerodromes')
+    c.eq(r['only'], True, 'no acquisition anywhere: the hours come from the reports only (said once)', what='from reports only')
+    c.eq(r['dueIn'], {'kind': 'check', 'inH': 46}, 'under the threshold: in n h', what='due in')
+    c.eq(r['dueNone'], {'none': True}, 'beyond the threshold without any check counter: « aucune révision enregistrée », never an overdue', what='no counter')
+    c.eq(r['dueLate'], {'kind': 'check', 'inH': -1}, 'beyond the threshold with a check counter: overdue by 1 h', what='overdue')
+    c.eq(r['dueDefault'], {'kind': 'check', 'inH': 6}, 'no threshold on the sheet: the company default', what='default')
+    c.eq(r['dueNull'], None, 'no valid threshold anywhere: nothing (no threshold made up)', what='no threshold')
+    c.eq(r['dueOverhaul'], {'kind': 'overhaul', 'inH': 2}, 'the nearer of check and overhaul; an overhaul also counts as a check', what='overhaul')
+    c.eq(r['acq'], [100 * 60 + 90 + 30, True, False, 'LFXC'], 'acquisition counter + flights after its date (the one before is not counted)', what='acquisition')
+    c.eq(r['perso'], [90, 'LFXD'], 'a personal fleet: my reports only', what='personal')
+    c.eq(r['paths'], ['airline/fleet.json', 'airline/abc/fleet.json', 'pilot/ABC/airline/perso/fleet.json', 'airline/fleet.json', 'airline/fleet.json'],
+         'the fleet file of an airline folder; another shape never makes a path', what='paths')
+    c.check_errors()
+
+
+# les lignes d'état : celles du bloc de Mes vols (li), ou celles de la liste de Flotte (la ligne de chaque aéronef) ; [immatriculation, terrain, morceaux, révision]
+_FS_ROWS = """sel => [...document.querySelectorAll(sel)].map(li => [li.dataset.reg, li.dataset.fsAd || '',
+  [...li.querySelectorAll('.fs-say > span')].map(s => s.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()), li.querySelector('[data-due]')?.dataset.due || '',
+  !!li.querySelector('.f-badge[data-kind=warn]')])"""
+_FS_BLOCK, _FS_LIST = '[data-fleet-state] .fs-list > li', '[data-module=aircraft] [data-pane=fleet] .ac-row[data-reg]'
+
+
+def _fs_expect(width):
+    """Les lignes attendues, dans l'ordre de la flotte ; le jour comme Mes vols l'écrit (« 06-12 » au téléphone, la date entière sur un grand écran)."""
+    d = (lambda x: x[5:]) if width < 1000 else (lambda x: x)
+    return [['F-XQ12', 'LFXD', [f'LFXD, {d("2031-06-12")}', '640 kg à bord', '4 h 10 de vol', 'révision dans 46 h'], 'in', False],
+            ['F-XQ34', 'LFXD', [f'LFXD, {d("2031-05-28")}', '410 kg à bord', '3 h 50 de vol', 'aucune révision enregistrée'], 'none', False],
+            ['F-XQ56', 'LFXC', [f'LFXC, {d("2031-06-02")} (site)', 'carburant inconnu', '1 h 25 de vol', 'révision dans 49 h'], 'in', False],
+            ['F-XQ78', 'LFXD', [f'LFXD, {d("2031-06-10")}', '300 kg à bord', '1 h de vol'], '', True]]
+
+
+def _fs_marks(c):
+    c.until("document.querySelectorAll('[data-fleet-state] .fs-mark').length === 2", timeout=15000, what='the two marks of the map')
+    return c.js("""() => [...document.querySelectorAll('[data-fleet-state] .fs-mark')].map(b => { const r = b.getBoundingClientRect(), m = b.closest('[data-fs-map]').getBoundingClientRect();
+      return [b.dataset.fsPick, b.querySelector('.fs-n')?.textContent || '', b.querySelector('svg')?.dataset.i || '', r.left >= m.left - 1 && r.right <= m.right + 1 && r.top >= m.top - 1 && r.bottom <= m.bottom + 1] })
+      .sort((a, b) => a[0].localeCompare(b[0]))""")
+
+
+@case('K3471', 'SOG-0988 Compagnie › Flotte, ONE list (the ergonomist, 30 Dec 2026): the line of state of each aircraft enters its line of the list, under its callsign '
+      'and base — its aerodrome and the day as Mes vols writes it (« (site) » when the website placed it), the fuel on board with its unit, the hours flown, the next check '
+      '(« révision dans 46 h », « aucune révision enregistrée » quiet, nothing without a threshold); « Heures comptées sur les comptes rendus seuls. » once, under the '
+      'list, with « Sans intervalle de révision : F-XQ78. » (no sheet, no default: nothing on its line); the fuel unknown said « carburant inconnu », quiet; the card « État '
+      'des aéronefs » above the list keeps only the map, OPEN at both widths (at 390 foldable under « Carte · 2 terrains », the fold kept on the device): the plain background of the Map '
+      'at once, the tiles only when shown, one mark per aerodrome — one family: its sign (one aircraft: the sign without « 1 »); families mixed: the count alone, no sign; '
+      'a tap on a mark highlights the lines of that aerodrome and brings them to the head of the list, even out of the search; a second tap gives them back their place',
+      'K', tags=('aircraft',), designs=('standard',), screens=False, night=False)
+def k3471(c):
+    c.page.clock.install(time=_FS_TODAY)
+    no_examples(c)
+    c.open('aircraft?view=fleet', docs=_fs_docs(), wait=False, app='company', aero_extra=_FS_AERO)
+    c.until("!!document.querySelector('[data-pane=fleet] .ac-row [data-due=in]')", timeout=20000, what='the state of the aircraft is drawn in the list')
+    rows = [r for r in c.js(_FS_ROWS, _FS_LIST) if r[2]]
+    if c.lang == 'fr':
+        c.eq(rows, _fs_expect(c.width), 'what each line of the list says, nothing unknown said, a zero silent; « hors service » kept', what='lines')
+        c.eq(norm(c.text('[data-pane=fleet] .fs-how')), 'Heures comptées sur les comptes rendus seuls.', 'once, under the list', what='hours sentence')
+        c.eq(norm(c.text('[data-pane=fleet] [data-fs-nointerval]')), 'Sans intervalle de révision : F-XQ78.', 'one line under the list for the aircraft without interval',
+             what='no interval')
+        c.eq(c.js("() => [...document.querySelectorAll('[data-pane=fleet] .fs-say .fs-quiet')].map(e => e.textContent)"), ['aucune révision enregistrée', 'carburant inconnu'],
+             'the unknown said in quiet text', what='quiet')
+    pos = c.js("""() => { const b = document.querySelector('[data-fleet-block]'), l = document.querySelector('[data-module=aircraft] [data-pane=fleet]');
+      return [!!b && !!l && b.getBoundingClientRect().bottom <= l.getBoundingClientRect().top + 1, !!b && !b.querySelector('.fs-list'), document.documentElement.scrollWidth > innerWidth] }""")
+    c.eq(pos, [True, True, False], 'the map card above the list, no second list of the aircraft, no horizontal scroll', what='place')
+    marks = _fs_marks(c)
+    if c.width < 1000:
+        c.eq(c.js("() => { const m = document.querySelector('[data-fleet-state] [data-fs-map]').getBoundingClientRect().height; return [!!document.querySelector('[data-fleet-state] details.fs-mapfold[open]'), m > 100 && m <= innerHeight * 0.36] }"),
+             [True, True], 'at 390 the map is open at once, about a third of the screen high', what='open')
+        if c.lang == 'fr':
+            c.eq(norm(c.text('[data-fleet-state] details.fs-mapfold > summary')), 'Carte · 2 terrains', 'its line', what='map line')
+    c.eq(marks, [['LFXC', '', 'ac-plane', True], ['LFXD', '3', '', True]], 'one aircraft: its sign without « 1 »; planes and a helicopter: the count alone',
+         what='marks')
+    c.shot(f'K3471_flotte_{c.width}_{c.lang}.png')
+    # la recherche n'en montre qu'un ; le toucher de LFXD ramène les trois de ce terrain en tête, surlignés
+    c.page.fill('[data-module=aircraft] [data-k=q]', 'SAMU33')
+    c.page.locator('[data-module=aircraft] [data-k=q]').blur()
+    c.until("document.querySelectorAll('[data-pane=fleet] .ac-row[data-reg]').length === 1", what='the search')
+    c.page.click('[data-fleet-state] .fs-mark[data-fs-pick=LFXD]')
+    c.until("document.querySelectorAll('[data-pane=fleet] .ac-row[data-fs-hit]').length === 3", what='the lines of LFXD')
+    c.eq(c.js("() => [...document.querySelectorAll('[data-pane=fleet] .ac-row[data-reg]')].map(b => [b.dataset.reg, b.hasAttribute('data-fs-hit')])"),
+         [['F-XQ12', True], ['F-XQ34', True], ['F-XQ78', True], ['F-XQ56', False]], 'the lines of the aerodrome brought to the head, highlighted, the search kept below',
+         what='pick')
+    c.shot(f'K3471_toucher_{c.width}_{c.lang}.png')
+    c.page.click('[data-fleet-state] .fs-mark[data-fs-pick=LFXD]')
+    c.until("!document.querySelector('[data-pane=fleet] .ac-row[data-fs-hit]')", what='the second tap')
+    c.eq(c.count('[data-pane=fleet] .ac-row[data-reg]'), 1, 'a second tap gives the lines back their place (the search alone)', what='unpick')
+    if c.width < 1000:
+        # replier : retenu sur l'appareil, et une visite qui le trouve replié ne monte pas la carte (aucune tuile)
+        c.js("() => { document.querySelector('[data-fleet-state] details.fs-mapfold > summary').click() }")
+        c.until_doc('cache/aircraft/ui.json', lambda d: (d or {}).get('mapFolded') is True, 'the fold is kept on the device')
+        c.check_errors()
+        c.open('aircraft?view=fleet', docs=_fs_docs() + [['cache/aircraft/ui.json', {'view': 'fleet', 'mapFolded': True}, 'cache']], wait=False, app='company',
+               aero_extra=_FS_AERO)
+        c.until("!!document.querySelector('[data-pane=fleet] .ac-row [data-due=in]')", timeout=20000, what='the list')
+        c.wait(500)
+        c.eq(c.js("() => [!!document.querySelector('[data-fleet-state] details.fs-mapfold:not([open])'), !document.querySelector('[data-fleet-state] .fs-mark')]"), [True, True],
+             'folded on the last visit: folded again, nothing drawn', what='kept fold')
+        c.shot(f'K3471_replie_{c.width}_{c.lang}.png')
+    c.check_errors()
+
+
+@case('K3472', 'SOG-0988 Mes vols: the same view, folded under « Activité », after the list of flights is read (never before it): its sentence « 4 aéronefs sur 2 '
+      'terrains »; opened, the same lines as Flotte; folded and opened again it keeps its state; a fleet without aircraft: no block',
+      'K', tags=('flightlog',), designs=('standard',), screens=False, night=False)
+def k3472(c):
+    c.page.clock.install(time=_FS_TODAY)
+    no_examples(c)
+    c.open('flightlog', docs=_fs_docs(), aero_extra=_FS_AERO)
+    c.until("!!document.querySelector('[data-module=flightlog] details[data-fleet-block]')", timeout=20000, what='the block of the state of the aircraft')
+    order = c.js("""() => { const a = document.querySelector('[data-activity]'), b = document.querySelector('[data-fleet-block]');
+      return [!!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING), b.open] }""")
+    c.eq(order, [True, False], 'after « Activité », folded', what='place')
+    if c.lang == 'fr':
+        c.eq(norm(c.text('[data-fleet-block] .fl-act-say')), '4 aéronefs sur 2 terrains', 'its sentence, read folded: nothing to report, nothing more', what='sentence')
+    c.shot(f'K3472_replie_{c.width}_{c.lang}.png')
+    c.js("() => { document.querySelector('[data-fleet-block] > summary').click() }")
+    c.until("document.querySelectorAll('[data-fleet-block] .fs-list > li').length === 4", what='opened')
+    if c.lang == 'fr':
+        e = {r[0]: r for r in _fs_expect(c.width)}
+        c.eq(c.js(_FS_ROWS, _FS_BLOCK), [e['F-XQ56'], e['F-XQ12'], e['F-XQ34'], e['F-XQ78']],
+             'the same line of state as Flotte (one rendering), by aerodrome then registration (the map and the lines answer each other)', what='lines')
+    _fs_marks(c)  # déplié, la carte y est ouverte aussi (aux deux largeurs)
+    if c.lang == 'fr':
+        c.eq(norm(c.text('[data-fleet-block] [data-fs-nointerval]')), 'Sans intervalle de révision : F-XQ78.', 'the same line under the lines', what='no interval')
+    c.wait(400)
+    c.shot(f'K3472_deplie_{c.width}_{c.lang}.png')
+    # un redessin (la période change) garde le bloc ouvert
+    c.page.select_option('[data-module=flightlog] [data-k=days]', '0')
+    c.wait(300)
+    c.eq(c.js("() => document.querySelector('[data-fleet-block]').open"), True, 'a redraw keeps it open', what='kept')
+    if c.lang == 'fr' and c.width < 1000:
+        c.open('flightlog', docs=_fs_docs(fleet={'schema': 2, 'aircraft': []}), aero_extra=_FS_AERO)
+        c.until("document.querySelectorAll('[data-module=flightlog] .f-list > [data-key]').length >= 1", timeout=15000, what='the flights')
+        c.wait(1500)
+        c.eq(c.count('[data-fleet-block]'), 0, 'a fleet without aircraft: no block', what='empty fleet')
+        # une révision dépassée, comptée depuis une révision enregistrée : la phrase repliée la dit
+        late = {**_FS_FLEET, 'aircraft': [dict(a, events=[{'kind': 'acquisition', 'date': '2031-05-01', 'hours': 100}, {'kind': 'check', 'date': '2031-05-01', 'hours': 96}])
+                                          if a['registration'] == 'F-XQ34' else a for a in _FS_FLEET['aircraft']]}
+        c.open('flightlog', docs=_fs_docs(fleet=late), aero_extra=_FS_AERO)
+        c.until("!!document.querySelector('[data-module=flightlog] details[data-fleet-block] .fl-act-say')", timeout=20000, what='the block')
+        c.eq(norm(c.text('[data-fleet-block] .fl-act-say')), '4 aéronefs sur 2 terrains · F-XQ34 : révision dépassée de 3 h', 'an overdue check said folded', what='late sentence')
+    c.check_errors()
+
+
+_FS_CLOCK = """(() => { const t0 = performance.now(); window.__fsT = {}; const tick = () => {
+  if (!window.__fsT.list && document.querySelector('[data-module=flightlog] .f-list > [data-key]')) window.__fsT.list = performance.now() - t0;
+  if (!window.__fsT.block && document.querySelector('[data-module=flightlog] [data-fleet-block]')) window.__fsT.block = performance.now() - t0;
+  if (!window.__fsT.block) requestAnimationFrame(tick) }; requestAnimationFrame(tick) })()"""
+
+
+@case('K3473', 'SOG-0988 Mes vols with a repository of 400 invented reports (12 aircraft, LFXC and LFXD): the list of the flights is drawn BEFORE the block of the state '
+      'of the aircraft (the reports are read once, for both); the delay between them is measured and said (the ergonomist, 30 Dec 2026: a wait that shows must never '
+      'hold the list)', 'K', tags=('flightlog',), designs=('standard',), screens=False, night=False)
+def k3473(c):
+    if c.lang != 'fr':
+        return
+    c.page.clock.install(time=_FS_TODAY)
+    regs = [f'F-XQ{10 + i}' for i in range(12)]
+    fleet = {'schema': 2, 'updated_at': '2031-06-02T10:00:00Z', 'aircraft': [{'registration': r, 'type': 'BE20', 'sheetId': 'BE20'} for r in regs]}
+    flights = []
+    for i in range(400):
+        d = (_FS_TODAY - _dt.timedelta(days=1 + i // 3)).strftime('%Y-%m-%d')
+        flights.append((f'X-{1000 + i}A', d, f'{8 + i % 9:02d}:{(i * 7) % 60:02d}', regs[i % 12], 'BE20', 60 + i % 50, 'LFXD' if i % 2 else 'LFXC', 300 + i % 200, ''))
+    c.page.add_init_script(_FS_CLOCK)
+    c.open('flightlog', docs=_fs_docs(fleet=fleet, flights=flights), aero_extra=_FS_AERO, wait=False)
+    c.until("!!(window.__fsT && window.__fsT.block)", timeout=60000, what='the block of the state of the aircraft')
+    t = c.js("() => window.__fsT")
+    c.ok(t['list'] <= t['block'], f"list {round(t['list'])} ms, block {round(t['block'])} ms (+{round(t['block'] - t['list'])} ms)",
+         'the list first, the block after it', what='order')
+    c.eq(c.js("() => document.querySelectorAll('[data-fleet-block] .fs-list > li').length"), 12, 'the twelve aircraft', what='rows')
+    c.check_errors()

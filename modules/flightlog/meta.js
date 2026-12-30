@@ -7,7 +7,8 @@ export const meta = {
   title: ['Mes vols', 'My flights', 'Meine Flüge', 'Mis vuelos'], // en-tête du téléphone (règle 16)
   apps: ['pilot'],
   level: 1,
-  reads: ['cr/', 'pilot/', 'cache/flightlog/', 'cache/report/'],
+  // airline/ : la flotte, les défauts et les fiches de la compagnie courante, en lecture seule (l'état des aéronefs, SOG-0988)
+  reads: ['cr/', 'pilot/', 'airline/', 'cache/flightlog/', 'cache/report/'],
   writes: [{
     prefix: 'pilot/handoff.json',
     policy: 'cache'
@@ -21,8 +22,15 @@ export const meta = {
     '../../frame/lib/geo.js', // SOG-0468 (2) : importé par last_flight.js (gcNm ; cas I26)
     '../../frame/lib/fold.js', // le pli du bloc « Activité » (I66)
     'debrief.js', '../stats/landings.js', '../stats/fuel_text.js', '../../frame/lib/csv.js',
-    '../../frame/lib/fuel_units.js' // SOG-0894 L2 : le débriefing d'un vol
+    '../../frame/lib/fuel_units.js', // SOG-0894 L2 : le débriefing d'un vol
+    // SOG-0988 : les comptes rendus du dépôt (une lecture), l'état des aéronefs (calcul et vue d'aircraft), sa carte (socle de la Carte)
+    'reports.js', '../aircraft/fleet_state.js', '../aircraft/fleet_state_view.js', '../aircraft/registry_read.js',
+    '../../frame/lib/icons.js',
+    '../maps/lib/map_base.js?v=0', '../maps/render.js?v=0'
   ],
+  lazy: ['../maps/lib/maplibre-gl.js?v=0', '../maps/lib/maplibre-gl.css?v=0'],
+  // tuiles du fond de la carte de l'état des aéronefs, appelées par MapLibre lui-même quand la carte est à l'écran (hôte déjà dans la CSP)
+  net: ['tiles.openfreemap.org'],
   // SOG-0894 L2 : les fichiers d'atterrissages du dossier du poste (travail stats/landings d'AeroDB)
   launcher: {
     routes: ['regen/job'],

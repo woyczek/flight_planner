@@ -19,8 +19,15 @@ export const meta = {
     '../../frame/lib/text.js', // SOG-0490 : la base d'un appareil
     '../../frame/lib/clipboard.js',
     '../../frame/lib/dom.js', '../../frame/lib/fuel_units.js', '../stats/phases.js', '../stats/journals.js', '../../frame/lib/csv.js',
-    '../../frame/lib/mission_categories.js', '../../frame/lib/airline.js'
+    '../../frame/lib/mission_categories.js', '../../frame/lib/airline.js',
+    // SOG-0988 : l'état des aéronefs (calcul, vue, sa carte au socle de la Carte) et les comptes rendus lus comme Mes vols les lit
+    'fleet_state.js', 'fleet_state_view.js', '../flightlog/reports.js', '../flightlog/model.js', '../../frame/lib/js-yaml.min.js',
+    '../../frame/lib/time.js', '../../frame/lib/fold.js', '../../frame/lib/icons.js', '../maps/lib/map_base.js?v=0',
+    '../maps/render.js?v=0'
   ],
+  lazy: ['../maps/lib/maplibre-gl.js?v=0', '../maps/lib/maplibre-gl.css?v=0'],
+  // tuiles du fond de la carte de l'état des aéronefs, appelées par MapLibre lui-même quand la carte est à l'écran (hôte déjà dans la CSP)
+  net: ['tiles.openfreemap.org'],
   // titre lisible d'un document en attente de synchronisation (la carte Synchronisation des Réglages, Simplification 1er nov. 2026) :
   // une fiche (aircraft/sheets/<id>.json) ou la flotte ; [fr, en, de, es], ou null (valeur absente ou illisible) ; pur, sans lecture
   titleOf: (path, v) => {
@@ -39,7 +46,8 @@ export const meta = {
     ];
   },
   // SOG-0341 : registry/ — le registre français publié (environ 3 Mo), lu à la demande (politique « reference »), seulement sans lanceur
-  reads: ['airline/', 'pilot/', 'cache/aircraft/', {
+  // cr/ : les comptes rendus du dépôt, en lecture seule (les heures, la position et le carburant de l'état des aéronefs, SOG-0988)
+  reads: ['airline/', 'pilot/', 'cr/', 'cache/aircraft/', {
     prefix: 'registry/',
     policy: 'reference'
   }],

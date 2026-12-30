@@ -703,6 +703,8 @@ airline website’s log and your IVAO or VATSIM connections, with no duplicates.
 <a id="flightlog-totals"></a>**The totals.** At the top, three boxes: the number of flights, the block hours and the flights that do not have a
 report yet, for the chosen period. Just below, the three aircraft types you have flown the most.
 
+<a id="flightlog-fleet"></a>**The aircraft status.** Folded under « Activity »: for each aircraft of your airline’s fleet, the aerodrome where it is (that of its last report, or that of the website when the website shows it elsewhere at a later date, marked « (website) »), the fuel on board noted in that report, its hours flown and the time before its next check when the sheet of the type gives the threshold. « No check recorded »: the threshold is passed, but no check is noted to count from. Opened, it shows the map of the aerodromes; what is not known is said (« fuel unknown », « no flight recorded »); tap a mark to highlight its aircraft; the rows are ordered by aerodrome.
+
 <a id="flightlog-filters"></a>**The filters.** Choose the period (7 days, 31 days, 1 year, all), search for a callsign, a type, a registration, an
 airfield, a mission or a report number, or tick “Without report” to see only the flights waiting for one. Your choices
 stay on the device: at the next visit a chip recalls them ("1 year · LFRS ✕") and removes them in one tap. A "—"
