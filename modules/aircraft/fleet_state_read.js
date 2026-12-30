@@ -15,7 +15,8 @@ import {
   fleetFileOf
 } from './fleet_state.js';
 import {
-  normReg
+  normReg,
+  fleetRead
 } from './registry_read.js';
 import {
   fmtDur
@@ -123,7 +124,7 @@ async function readBase(ctx, alive) {
   if (!alive() || !Array.isArray(fleet?.aircraft) || !fleet.aircraft.length) return null;
   return {
     a,
-    fleet,
+    fleet: fleetRead(fleet), // une vue : un champ ni texte ni nombre écarté (Sécurisation, 30 déc. 2026)
     settings: settings && typeof settings === 'object' ? settings : null,
     A
   };

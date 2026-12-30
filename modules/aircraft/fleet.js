@@ -17,6 +17,9 @@
 /** Les champs édités, dans l'ordre du formulaire (les deux groupes de l'éditeur). */
 export const FIELDS = ['registration', 'type', 'variant', 'operator', 'callsigns', 'base', 'tacticalNumber', 'operational'];
 
+/** L'immatriculation d'un aéronef du fichier, en majuscules : un texte ou un nombre, '' sinon — un objet de fleet.json n'est jamais
+ *  converti (Sécurisation, 30 déc. 2026 : enregistrer ou retirer un aéronef levait sur un `toString` posé par un pilote du dépôt). */
+export const regKey = v => typeof v === 'string' || typeof v === 'number' ? String(v).toUpperCase() : '';
 /** Un texte nettoyé (blancs repliés). */
 const clean = v => String(v ?? '').replace(/\s+/g, ' ').trim();
 
@@ -58,8 +61,8 @@ export function upsert(file, ac, {
 } = {}) {
   const f = fileOf(file),
     a = normalize(ac),
-    key = String(was || a.registration).toUpperCase(),
-    i = f.aircraft.findIndex(x => String(x?.registration || '').toUpperCase() === key);
+    key = regKey(was || a.registration),
+    i = key ? f.aircraft.findIndex(x => regKey(x?.registration) === key) : -1;
   if (i >= 0) f.aircraft[i] = {
     ...f.aircraft[i],
     ...a
@@ -76,8 +79,8 @@ export function retire(file, registration, {
   now = new Date().toISOString()
 } = {}) {
   const f = fileOf(file),
-    key = String(registration || '').toUpperCase();
-  f.aircraft = f.aircraft.filter(x => String(x?.registration || '').toUpperCase() !== key);
+    key = regKey(registration);
+  f.aircraft = f.aircraft.filter(x => !key || regKey(x?.registration) !== key);
   f.updated_at = now;
   if (by) f.by = by;
   return f;

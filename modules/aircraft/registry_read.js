@@ -36,6 +36,29 @@ const clean = v => String(v).replace(/[\u0000-\u001f\u007f]|\p{Cf}/gu, '').trim(
 // Sécurisation, 30 déc. 2026 : une immatriculation lue de fleet.json (entrée non fiable) n'est jamais convertie si c'est un objet (un `toString`
 // posé par un pilote du dépôt levait) : un texte ou un nombre, sinon ''.
 export const normReg = s => (typeof s === 'string' || typeof s === 'number' ? String(s) : '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+/** Les champs d'un aéronef qui sont un texte ou un nombre (un texte, au plus un nombre écrit comme tel par un autre outil). */
+const SCALARS = ['registration', 'type', 'variant', 'operator', 'base', 'tacticalNumber', 'location', 'locationAt', 'sheetId', 'state',
+  'number',
+  'name', 'airline'
+];
+/** Sécurisation, 30 déc. 2026 : la flotte telle que l'écran la LIT — un champ attendu texte ou nombre qui n'est ni l'un ni l'autre est écarté
+ *  (jamais converti), les indicatifs ne gardent que des textes, un aéronef qui n'est pas un objet est passé. Une vue : les écritures
+ *  relisent le fichier et gardent ce qu'elles ne savent pas lire (fleet.js upsert, retire). Le fichier tel quel s'il n'a pas de liste. */
+export function fleetRead(file) {
+  if (!file || typeof file !== 'object' || !Array.isArray(file.aircraft)) return file;
+  return {
+    ...file,
+    aircraft: file.aircraft.filter(a => a && typeof a === 'object' && !Array.isArray(a)).map(a => {
+      const o = {
+        ...a
+      };
+      for (const k of SCALARS)
+        if (o[k] !== undefined && o[k] !== null && typeof o[k] !== 'string' && typeof o[k] !== 'number') delete o[k];
+      if ('callsigns' in o) o.callsigns = Array.isArray(o.callsigns) ? o.callsigns.filter(c => typeof c === 'string') : [];
+      return o;
+    })
+  };
+}
 
 /** Le document publié reconstruit comme une entrée non sûre : ses propres champs `columns` (exactement les cinq noms) et `rows` (une
  *  liste de 300 000 lignes au plus) ; chaque ligne gardée a exactement cinq textes, nettoyés, une immatriculation de la forme attendue

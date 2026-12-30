@@ -265,7 +265,7 @@ export async function mount(el, ctx) {
   if (S !== s) return;
   const [fleet, ui] = await Promise.all([ctx.data.get(s.fleetPath), Promise.resolve(ctx.data.get(UI)).catch(() => null)]);
   if (S !== s) return;
-  s.fleet = fleet;
+  s.fleet = RR.fleetRead(fleet); // une vue : un champ ni texte ni nombre écarté (Sécurisation, 30 déc. 2026)
   // une fiche demandée par l'adresse (prise une fois, retirée de l'adresse par le cadre) ouvre les Fiches sur son éditeur
   // et la vue demandée par l'entrée du cadre (SOG-0231 : ?view=fleet depuis Compagnie, ?view=sheets depuis Maintenance) : le module
   // n'en montre alors qu'une, sans la barre des deux vues ; sans elle (une ancienne adresse), comme avant
@@ -349,7 +349,7 @@ export async function mount(el, ctx) {
     if (!alive()) return; // dépassée : la flotte, son chemin et son suivi restent ceux d'avant, ensemble
     s.unwatch?.();
     s.fleetPath = path;
-    s.fleet = fleet;
+    s.fleet = RR.fleetRead(fleet);
     s.edit = null;
     watchFleet(s);
     publishStatus(s);
@@ -362,7 +362,7 @@ function watchFleet(s) {
   const path = s.fleetPath;
   s.unwatch = s.ctx.data.watch?.(path, async () => {
     if (S !== s || s.fleetPath !== path) return;
-    s.fleet = await s.ctx.data.get(path);
+    s.fleet = RR.fleetRead(await s.ctx.data.get(path));
     if (S !== s) return;
     publishStatus(s);
     if (s.view === 'fleet' && !s.edit) draw(s); // l'éditeur ouvert garde sa saisie : l'écriture relira le fichier
@@ -1240,10 +1240,10 @@ async function save(s) {
   // elle-même (même forme enregistrée) n'est pas un doublon
   const file = await s.ctx.data.get(s.fleetPath),
     was = String(s.edit.was || '').toUpperCase(),
-    taken = (file?.aircraft || []).find(a => RR.normReg(a?.registration) === RR.normReg(d.registration) && String(a?.registration || '')
-      .toUpperCase() !== was);
+    taken = (file?.aircraft || []).find(a => RR.normReg(a?.registration) === RR.normReg(d.registration) && FL.regKey(a?.registration) !==
+      was);
   if (taken) return s.ctx.notify(s.tt(TX.dupReg, {
-    r: String(taken.registration).toUpperCase()
+    r: FL.regKey(taken.registration)
   }), 'warn');
   const merged = FL.upsert(file, d, {
       was: s.edit.was,
@@ -1252,7 +1252,7 @@ async function save(s) {
     next = withHistory(s, merged, file, d, by);
   await s.ctx.data.put(s.fleetPath, next);
   if (S !== s) return;
-  s.fleet = next;
+  s.fleet = RR.fleetRead(next);
   s.edit = null;
   if (s.sheet) s.sheet.reg = d.registration; // SOG-0635 : la fiche montre l'appareil enregistré (son immatriculation a pu changer)
   // SOG-0313 : un appareil créé depuis la recherche (« fnew9 » → F-NEW9) est dans la liste au retour : une recherche qui ne le trouve pas
@@ -1351,7 +1351,7 @@ async function dupKeep(s) {
   });
   await s.ctx.data.put(s.fleetPath, next);
   if (S !== s) return;
-  s.fleet = next;
+  s.fleet = RR.fleetRead(next);
   s.sheet = {
     reg: keep
   };
@@ -1374,7 +1374,7 @@ async function retire(s) {
   });
   await s.ctx.data.put(s.fleetPath, next);
   if (S !== s) return;
-  s.fleet = next;
+  s.fleet = RR.fleetRead(next);
   s.edit = null;
   s.sheet = null; // SOG-0635 : l'appareil retiré n'a plus de fiche
   draw(s);

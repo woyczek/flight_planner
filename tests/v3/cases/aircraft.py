@@ -3674,3 +3674,38 @@ def k3495(c):
     c.open('flightlog', docs=_fs_docs(fleet), aero_extra=_FS_AERO)
     c.until("!!document.querySelector('[data-module=flightlog] details[data-fleet-block]')", timeout=20000, what='the block of the state of the aircraft in Mes vols')
     c.check_errors()
+
+
+
+@case('K3496', 'SOG-0988 (Sécurisation, 30 Dec 2026) airline/fleet.json read through ONE view (registry_read.js fleetRead): every field expected text or number that is '
+      'neither (an object with a `toString`) is set aside, never converted — Flotte opens and lists the aircraft, its line of state drawn, Mes vols draws the block; '
+      'saving an aircraft keeps what the screen cannot read (an unknown field, a broken field it does not edit, an aircraft whose registration is an object)', 'K',
+      tags=('aircraft', 'flightlog'), designs=('standard',), screens=False, night=False)
+def k3496(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    c.page.clock.install(time=_FS_TODAY)
+    no_examples(c)
+    bad = {'toString': 1}
+    broken = {'registration': 'F-XQ70', 'type': bad, 'variant': bad, 'operator': bad, 'base': bad, 'tacticalNumber': bad, 'callsigns': [bad, 'SAMU70'],
+              'location': bad, 'locationAt': bad, 'sheetId': bad, 'state': 'service', 'futureField': {'kept': True}}
+    hostile = {'registration': bad, 'type': 'BE20', 'state': 'service'}
+    fleet = dict(_FS_FLEET, aircraft=_FS_FLEET['aircraft'] + [broken, hostile])
+    c.open('aircraft?view=fleet', docs=_fs_docs(fleet), wait=False, app='company', aero_extra=_FS_AERO)
+    c.until("!!document.querySelector('[data-pane=fleet] .ac-row[data-reg=\"F-XQ70\"]')", timeout=20000, what='Flotte drawn, F-XQ70 listed')
+    c.wait(1500)
+    c.ok('2 terrains' in norm(c.text('[data-module=aircraft]')), norm(c.text('[data-module=aircraft]'))[:200], 'the state of the aircraft drawn', what='state')
+    c.check_errors()
+    _hist_open(c, 'F-XQ70')
+    c.page.fill('[data-module=aircraft] [data-f="tacticalNumber"]', '7')
+    c.tap('[data-module=aircraft] [data-do="save"]')
+    d = c.until_doc('airline/fleet.json', lambda d: any(isinstance(a, dict) and a.get('registration') == 'F-XQ70' and a.get('tacticalNumber') == '7'
+                                                        for a in (d or {}).get('aircraft') or []), 'F-XQ70 saved')
+    a = [x for x in d['aircraft'] if isinstance(x, dict) and x.get('registration') == 'F-XQ70'][0]
+    c.eq([a.get('futureField'), a.get('location'), a.get('locationAt'), a.get('sheetId'), any(x.get('registration') == bad for x in d['aircraft'] if isinstance(x, dict))],
+         [{'kept': True}, bad, bad, bad, True], 'the write keeps what the screen cannot read: the unknown field, the broken fields it does not edit, the hostile aircraft',
+         what='kept')
+    c.check_errors()
+    c.open('flightlog', docs=_fs_docs(fleet), aero_extra=_FS_AERO)
+    c.until("!!document.querySelector('[data-module=flightlog] details[data-fleet-block]')", timeout=20000, what='the block of the state of the aircraft in Mes vols')
+    c.check_errors()
