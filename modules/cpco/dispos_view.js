@@ -11,7 +11,8 @@
 // employées), config/disponibilites.json (les catégories de la compagnie). Tout texte d'un fichier passe par esc.
 import * as D from './dispos.js';
 import {
-  writeGesture
+  writeGesture,
+  restartWeek
 } from './gesture.js'; // un geste ne touche que sa plage, sur la semaine telle qu'elle est
 import {
   TX as FTX
@@ -26,7 +27,8 @@ import {
   keepScroll
 } from '../../frame/lib/dom.js'; // un rendu ne change ni le défilement ni ce que l'on tape (frame/INTEGRATION.md § 6)
 import {
-  NOTE_BAD
+  NOTE_BAD,
+  isBroken
 } from './register.js'; // la clé commune des notes « fichier illisible »
 import '../../frame/lib/esc.js'; // l'échappement HTML du cadre (FrameEsc), une seule définition
 
@@ -69,6 +71,25 @@ export const TX = {
   badWeek: ['Le fichier de cette semaine est illisible : rien n’a été écrit.',
     'The file of this week is unreadable: nothing was written.',
     'Die Datei dieser Woche ist unlesbar: Nichts wurde geschrieben.', 'El archivo de esta semana es ilegible: no se ha escrito nada.'
+  ],
+  // ma semaine ne se lit pas : la ligne qui reste, et le seul geste qui en sort (l'ergonome, 30/12)
+  weekUnread: ['Le fichier de cette semaine est illisible.', 'The file of this week is unreadable.',
+    'Die Datei dieser Woche ist unlesbar.',
+    'El archivo de esta semana es ilegible.'
+  ],
+  restart: ['Recommencer cette semaine à vide', 'Start this week again, empty', 'Diese Woche leer neu beginnen',
+    'Empezar esta semana de cero'
+  ],
+  restartAsk: ['Recommencer la semaine {n} à vide ? Les plages déjà déclarées cette semaine seront à refaire.',
+    'Start week {n} again, empty? The slots already declared this week will have to be entered again.',
+    'Woche {n} leer neu beginnen? Die für diese Woche bereits angegebenen Zeitfenster müssen neu eingegeben werden.',
+    '¿Empezar la semana {n} de cero? Habrá que volver a declarar las franjas ya declaradas esta semana.'
+  ],
+  restartOk: ['Recommencer à vide', 'Start again, empty', 'Leer neu beginnen', 'Empezar de cero'],
+  weekChanged: ['Le fichier de cette semaine a changé entre-temps : rien n’a été écrit.',
+    'The file of this week has changed in the meantime: nothing was written.',
+    'Die Datei dieser Woche hat sich inzwischen geändert: Nichts wurde geschrieben.',
+    'El archivo de esta semana ha cambiado entretanto: no se ha escrito nada.'
   ],
   gone: ['Cette plage n’existe plus : elle a été modifiée sur un autre appareil.',
     'This slot no longer exists: it was changed on another device.',
@@ -162,7 +183,7 @@ const STYLE = `
 .cp-w{flex:1;text-align:center;font-weight:700}
 .cp-w small{display:block;font-weight:400;color:var(--sog-muted)}
 .cp-acts{display:flex;flex-direction:column;gap:8px}
-.cp-acts button,.cp-today{min-height:44px}
+.cp-acts button,.cp-today,.cp-restart{min-height:44px}
 .cp-msg{margin:0;color:var(--sog-muted)}
 .cp-days{display:flex;flex-direction:column;background:var(--sog-surface);border:1px solid var(--sog-border);border-radius:var(--sog-radius)}
 .cp[data-empty] .cp-days{display:none}
@@ -182,7 +203,7 @@ const STYLE = `
  .cp-top{flex-direction:row;align-items:center;order:1}
  .cp-week{width:420px}
  .cp-acts{flex-direction:row;order:2}
- .cp-msg{order:3}
+ .cp-msg,.cp-restart{order:3}
  .cp-msg[data-said]{order:0}
  .cp-days{flex-basis:100%;order:4}
  .cp[data-empty] .cp-days{display:grid}
@@ -232,6 +253,7 @@ export function createDisposView(el, ctx, {
     week: D.isoWeek(Date.now()),
     cats: D.DEFAULT_CATEGORIES,
     docs: new Map(), // semaine → document lu (non fiable), mes motifs remis (readMine)
+    bad: new Map(), // semaine → le texte illisible de son fichier : ni vide, ni absent
     sheet: null, // la feuille ouverte : { mode, range, item, group, cat, days, from, to, whole, warn }
     stopWatch: null
   };
@@ -262,11 +284,16 @@ export function createDisposView(el, ctx, {
     };
   }
 
-  /** Ma semaine telle que je l'ai écrite : le fichier partagé, et les motifs que cet appareil garde. */
+  /** Ma semaine telle que je l'ai écrite, { doc, bad } : le fichier partagé et les motifs que cet appareil garde ; bad : son texte, s'il est
+   *  illisible. */
   async function readMine(week) {
     const get = p => Promise.resolve().then(() => ctx.data.get(p)).catch(() => null),
-      [doc, reasons] = await Promise.all([get(D.weekPath(s.me, week)), get(D.reasonsPath(s.me, week))]);
-    return D.joinReasons(doc, reasons, opsOf(week));
+      env = Promise.resolve().then(() => ctx.data.read(D.weekPath(s.me, week))).catch(() => null),
+      [mine, reasons] = await Promise.all([env, get(D.reasonsPath(s.me, week))]);
+    return {
+      doc: D.joinReasons(mine?.value ?? null, reasons, opsOf(week)),
+      bad: isBroken(mine) ? mine.text : null
+    };
   }
 
   /** Lit les catégories de la compagnie, puis la semaine montrée et les quatre d'avant (rien sans trigramme). */
@@ -278,7 +305,11 @@ export function createDisposView(el, ctx, {
     const weeks = [0, -1, -2, -3, -4].map(n => D.shiftWeek(s.week, n)).filter(Boolean);
     const got = await Promise.all(weeks.map(readMine));
     if (!s.alive) return;
-    weeks.forEach((w, i) => s.docs.set(w, got[i]));
+    weeks.forEach((w, i) => {
+      s.docs.set(w, got[i].doc);
+      if (got[i].bad === null) s.bad.delete(w);
+      else s.bad.set(w, got[i].bad);
+    });
   }
 
   // ---------------------------------------------------------------- les mots d'une date, d'une heure, d'une plage
@@ -345,7 +376,8 @@ export function createDisposView(el, ctx, {
     const m = model(s.week),
       empty = !m.ranges.length,
       prev = model(D.shiftWeek(s.week, -1)),
-      canCopy = !!s.me && empty && prev.ranges.length >
+      bad = !!s.me && s.bad.has(s.week), // illisible : ni « Rien de déclaré », ni « Comme la semaine dernière »
+      canCopy = !!s.me && !bad && empty && prev.ranges.length >
       0; // « Comme la semaine dernière » : semaine vide ET précédente non vide, sinon pas dessiné
     const acts = !s.me ? `<p class="cp-msg" data-notri>${esc(t(TX.noTri))}</p>` :
       `<div class="cp-acts">${canCopy ? `<button type="button" class="primary" data-do="copy">${esc(t(TX.copyPrev))}</button>` : ''}
@@ -356,7 +388,7 @@ export function createDisposView(el, ctx, {
       <section class="cp"${empty ? ' data-empty' : ''} data-view="dispos"><div class="cp-in"><h2>${esc(t(TX.heading))}</h2>
       <p class="cp-msg" data-said>${esc(t(TX.said))}</p>
       <div class="cp-top">${weekHtml()}${s.week !== s.today ? `<button type="button" class="cp-today" data-do="today">${esc(t(TX.thisWeek))}</button>` : ''}</div>
-      ${empty ? `<p class="cp-msg" data-empty-msg>${esc(t(TX.empty))}</p>` : ''}${daysHtml(m)}${acts}</div></section>${s.sheet ? sheetHtml() : ''}`;
+      ${bad ? `<p class="cp-msg" data-unread>${esc(t(TX.weekUnread))}</p><button type="button" class="cp-restart" data-do="restart">${esc(t(TX.restart))}</button>` : empty ? `<p class="cp-msg" data-empty-msg>${esc(t(TX.empty))}</p>` : ''}${daysHtml(m)}${acts}</div></section>${s.sheet ? sheetHtml() : ''}`;
   }
 
   /** Dessine l'écran (défilement et champ en cours gardés). */
@@ -601,6 +633,27 @@ export function createDisposView(el, ctx, {
     });
   }
 
+  /** « Recommencer cette semaine à vide » : ma semaine illisible, après la question qui dit la perte ; le texte montré, et lui seul, est remplacé. */
+  async function restart() {
+    const week = s.week,
+      text = s.bad.get(week);
+    if (text === undefined || !await ctx.ask(t(TX.restartAsk, {
+        n: String(+week.slice(6))
+      }), {
+        ok: t(TX.restartOk),
+        danger: true
+      }) || !s.alive) return;
+    const r = await restartWeek(ctx.data, opsOf(week), text);
+    if (r.changed) ctx.notify(t(TX.weekChanged), 'warn', NOTE_BAD);
+    if (r.error) {
+      console.warn('cpco: écriture refusée', week, r.error);
+      ctx.notify(t(TX.writeFail), 'err', NOTE_BAD);
+    }
+    if (r.ok) ctx.dismissNote?.(NOTE_BAD.key); // « illisible » n'est plus vrai
+    await load();
+    draw();
+  }
+
   /** Change de semaine (n : -1, +1 ; 0 : la semaine courante), relit, redessine. */
   async function go(n) {
     s.week = n ? D.shiftWeek(s.week, n) || s.week : s.today;
@@ -621,6 +674,7 @@ export function createDisposView(el, ctx, {
     if (what === 'next') return void go(1);
     if (what === 'today') return void go(0);
     if (what === 'copy') return void copy();
+    if (what === 'restart') return void restart();
     if (what === 'add') return openAdd(b.dataset.day === undefined ? null : +b.dataset.day);
     if (what === 'item') return openEdit(+b.dataset.i);
     if (!f) return;

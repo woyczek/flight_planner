@@ -12,6 +12,9 @@
 //   held       : la plage que le geste remplace ou supprime ({ start, end, cat }), déjà ôtée du document donné à change.
 //   ok : écrit ; gone : la plage tenue n'existe plus, rien n'est écrit ; doc : la semaine lue ou écrite, quand elle est connue ; error : l'écriture en échec ;
 //   unreadable : le fichier de la semaine a un texte qui n'est pas du JSON (tronqué, marqueurs de fusion) : rien n'est écrit par-dessus.
+// restartWeek(data, ops, text) → { ok, changed, doc, error } : « Recommencer cette semaine à vide » (l'ergonome, 30 déc. 2026 ; N379), le seul
+//   geste qui écrit par-dessus un fichier illisible, après la question de l'écran. text : le texte illisible que le pilote a vu ; un fichier qui
+//   a changé depuis, ou qui se lit, reste tel quel (changed). Les motifs de l'appareil partent après l'écriture, jamais avant.
 // Le motif d'une indisponibilité s'écrit d'abord, sur l'appareil seul (dispos.js splitReasons) ; un geste qui n'aboutit pas remet ceux d'avant.
 import * as D from './dispos.js';
 import {
@@ -84,4 +87,40 @@ export async function writeGesture(data, ops, change, held = null) {
       error
     };
   }
+}
+
+/** La semaine illisible remplacée par une semaine sans plage (voir l'en-tête). */
+export async function restartWeek(data, ops, text) {
+  const path = D.weekPath(ops.tri, ops.week),
+    why = D.reasonsPath(ops.tri, ops.week),
+    doc = D.putBack(null, ops, []);
+  if (!path || !why || !doc) return {
+    ok: false
+  };
+  try {
+    const env = await data.read(path);
+    if (!isBroken(env) || env.text !== text) return {
+      ok: false,
+      changed: true
+    };
+    const r = await data.put(path, doc, {
+      expect: {
+        text
+      }
+    });
+    if (r?.stale) return {
+      ok: false,
+      changed: true
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error
+    };
+  }
+  await Promise.resolve().then(() => data.remove(why)).catch(() => {}); // un motif resté là ne se rattache à aucune plage
+  return {
+    ok: true,
+    doc
+  };
 }

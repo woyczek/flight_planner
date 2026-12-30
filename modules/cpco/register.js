@@ -10,7 +10,8 @@
 //   loadIndex(data) → { doc } (doc : l'index lu ; null, pas de fichier ou un fichier vide : personne n'a encore été affecté), ou null
 //                        quand on ne sait pas : un texte qui n'est pas du JSON (tronqué, marqueurs de fusion — data.get le rend null,
 //                        comme un fichier absent), un fichier que l'appareil n'a jamais pu lire (hors ligne, refusé). Ne lève jamais.
-//   isBroken(env) → vrai pour l'enveloppe (data.read) d'un .json qui a un texte et pas de valeur : à ne jamais réécrire.
+//   isBroken(env) → vrai pour l'enveloppe (data.read) d'un .json qui a un texte et pas de valeur : à ne jamais réécrire
+//                   (seule exception : gesture.js restartWeek, demandé et confirmé par le pilote pour sa propre semaine).
 import {
   shapeOf,
   REGISTRY_NODES_MAX

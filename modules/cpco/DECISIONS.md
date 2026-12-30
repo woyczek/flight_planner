@@ -119,3 +119,7 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   Journal say it and list nothing; a gesture of « Mes disponibilités » is refused, « Le fichier de cette semaine est illisible : rien n’a
   été écrit. ». Rejected: writing over it, since the synchronisation then keeps the new text without a conflict. The « Semaine » too: the
   slots stay, but nobody is said « libre », « Libres seulement » and « Aucune mission ce jour. » go, and an assignment gets the day only.
+- **30 Dec 2026 — « Recommencer cette semaine à vide »** (the ergonomist): the one gesture that writes over an unreadable file, for the
+  pilot's own week, never for the assignments. Explicit, asked (`danger`, the loss is said), conditional on the unreadable text shown.
+  Mine: the line and the button show as soon as the week is read, not only after a refusal, since « Rien de déclaré » would be false.
+  Postponed by the ergonomist: taking back the last readable version, a function of the frame for every file of the airline.
