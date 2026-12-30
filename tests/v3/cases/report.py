@@ -483,3 +483,26 @@ def k3464(c):
     c.eq(norm(c.text(f'{R} .rp-head .f-muted')), 'X-901A', 'no path any more: the heading is the number alone, not « Editing… »', what='no path')
     c.check_errors()
 
+
+@case('K3465', 'Report: a draft whose path is not a report\'s (pilot/…, from a backup received from someone else) is restored without that path — the form is '
+      'a new report, the other file is never held, rewritten nor deleted', 'G', tags=('report', 'data', 'security'), designs=('standard',), screens=False,
+      rule='Sécurisation, 30 Dec: cache/report/draft.json travels in a backup, an untrusted input; its path was taken as it was (`S.path = d.path`), so a '
+           'file received from someone else could aim the report\'s save (and its deletion) at pilot/ or another file; now crOpenPath (cr/reports/, ASCII '
+           'segments, .json, no « .. »); invented draft X-901A, the pilot ABC')
+def k3465(c):
+    victim = 'pilot/XXX/a.json'
+    draft = {'at': '2031-06-14T08:00:00Z', 'path': victim, 'missionSeen': True, 'sources': {},
+             'mission': {'family': 'HEMS', 'metadata': {'date': '2031-06-12', 'missionId': 'X-901A'}, 'aircraft': [{'registration': 'F-GAAA', 'type': 'C30J'}],
+                         'navigation': {'dep': 'LFXC', 'arr': 'LFXD'}}}
+    c.page.clock.install(time=datetime.datetime(2031, 6, 14, 9, 0, tzinfo=datetime.timezone.utc))
+    c.open('report', docs=[[victim, {'keep': 'me'}, 'document'], ['cache/report/draft.json', draft, 'cache']])
+    c.until(f"document.querySelector('{R} [data-path=\"aircraft.0.registration\"]')?.value === 'F-GAAA'", what='the draft is restored', timeout=12000)
+    c.wait(800)
+    c.eq(norm(c.text(f'{R} .rp-head .f-muted')), 'X-901A', 'the draft\'s path is not a report\'s: a new report (the number alone, not « Modification de… »)', what='no path')
+    c.eq(c.count(f'{R} [data-erasecard]'), 0, 'no card « Ce compte rendu »: nothing to delete', what='no card')
+    c.tap(f'{R} [data-do="save"]')
+    c.wait(1500)
+    c.eq(c.doc(victim), {'keep': 'me'}, 'the file named by the draft is untouched', what='victim')
+    c.ok(not any(q['path'] == victim for q in c.js("() => FrameData.pendingList()")), None, 'no write nor deletion waits on that file')
+    c.check_errors()
+

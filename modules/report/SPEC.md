@@ -151,6 +151,8 @@ what is missing is said in the Result step, never blocking.
   each key); restored on a version that changed since, the warning shows at once and « Save » asks (`since`).
   Restored after its report was deleted elsewhere: « This report no longer exists. » after the draft's note; the typing stays, without a
   path (« Save » makes a new report, said beforehand).
+  The draft travels in a backup (an untrusted input): its path is taken only when it is a report's (`crOpenPath`: cr/reports/, ASCII
+  segments, a .json name, no « .. »); any other path is dropped and the form is a new report.
 - A hand-over (or a line of « Mes derniers CR ») to a report that no longer exists says so in a note (« This report no longer
   exists. »), without guessing why; the form stays as it was.
 

@@ -2002,7 +2002,9 @@ export async function mount(el, ctx) {
   if (d?.mission?.family && FAMILIES[d.mission.family]) {
     S.m = precClean(toZ(M.fillDefaults(d.mission, M.emptyMission(d.mission.family)))); // SOG-0516 : ses posés relus bornés
     S.missionSeen = d.missionSeen !== false; // brouillon d'avant ce repère : tenu pour vu
-    S.path = d.path || null;
+    // le brouillon voyage dans une sauvegarde (une entrée non fiable, Sécurisation, 30 déc.) : son chemin n'est repris que s'il est celui d'un
+    // compte rendu (crOpenPath), jamais un fichier de pilot/ ni d'ailleurs
+    S.path = crOpenPath(d.path) || null;
     S.sources = d.sources || {};
     S.dirty = true; // un brouillon repris est de la saisie non enregistrée
     if (S.path) { // le brouillon d'un CR enregistré : ce CR tenu ouvert dès maintenant, et son auteur (un autre pilote ne le réécrit pas)
@@ -2020,7 +2022,7 @@ export async function mount(el, ctx) {
     }), 'info');
     // le CR du brouillon supprimé ailleurs entre-temps : dit, comme les deux autres chemins (le relais, 30 déc.) — sans quoi « Enregistrer »
     // le recréerait sans que personne l'ait choisi ; la saisie reste, sans chemin
-    if (d.path && !S.path) ctx.notify(tt(TX.gone), 'warn');
+    if (crOpenPath(d.path) && !S.path) ctx.notify(tt(TX.gone), 'warn');
   } else {
     S.m = freshMission(FAMILIES[(await ctx.data.get(PREFS))?.family] ? (await ctx.data.get(PREFS)).family : 'HEMS');
     S.missionSeen = false;

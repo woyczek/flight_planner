@@ -323,4 +323,7 @@ Memory of the V3 report module: every choice, dated, with its reason. Chat histo
 - **30 Dec 2026 — a restored draft whose report was deleted elsewhere says so** (the relay, on 26266c6ba1). The draft restore dropped
   the path in silence: the pilot believed they edited the report and « Save » brought it back without anyone choosing it. It says
   « This report no longer exists. » like the two other paths; the typing stays. K3464, red before.
+- **30 Dec 2026 — the draft's path is checked** (Sécurisation, on the report stacks). `S.path = d.path` took what
+  cache/report/draft.json said, and that document travels in a backup: a file received from someone else could aim the save (and the
+  deletion to come) at pilot/ or another report. The path goes through `crOpenPath`, the same rule as a hand-over. K3465, red before.
 
