@@ -35,6 +35,11 @@ const TX = Object.freeze({
   typing: ['Modifié sur un autre appareil pendant votre saisie.', 'Changed on another device while you were typing.',
     'Während Ihrer Eingabe auf einem anderen Gerät geändert.', 'Modificado en otro dispositivo mientras escribía.'
   ],
+  typingGone: ['Supprimé sur un autre appareil pendant votre saisie. Enregistrer le recrée.',
+    'Deleted on another device while you were typing. Saving creates it again.',
+    'Während Ihrer Eingabe auf einem anderen Gerät gelöscht. Speichern legt es neu an.',
+    'Eliminado en otro dispositivo mientras escribía. Guardar lo vuelve a crear.'
+  ],
   reload: ['Recharger', 'Reload', 'Neu laden', 'Recargar'],
   lost: ['Votre saisie sera perdue.', 'Your input will be lost.', 'Ihre Eingabe geht verloren.', 'Se perderá lo que ha escrito.'],
   stale: ['Modifié sur un autre appareil depuis l’ouverture. Enregistrer remplace l’autre version ; elle reste consultable (conflits).',
@@ -109,7 +114,7 @@ export function heldDoc(ctx, path, {
           return n.toString(16).padStart(8, '0');
         },
         /** L'avertissement « … pendant votre saisie. » avec « Recharger » (la question du cadre d'abord). */
-        warn = () => ctx.notify(tr(TX.typing), 'warn', {
+        warn = gone => ctx.notify(tr(gone ? TX.typingGone : TX.typing), 'warn', {
           key,
           action: {
             label: tr(TX.reload),
@@ -138,10 +143,15 @@ export function heldDoc(ctx, path, {
       held = cur;
       return;
     }
-    if (dirty()) { // une saisie en cours : rien n'est écrasé ; l'avertissement dit où est la version la plus récente
-      if (warned === cur.text) return;
-      warned = cur.text;
-      warn();
+    const gone = cur.text === null; // supprimé ailleurs : il n'y a pas de « version la plus récente » à afficher
+    if (
+      dirty()
+    ) { // une saisie en cours : rien n'est écrasé ; l'avertissement dit où est la version la plus récente (ou que le document n'existe plus)
+      // un document absent n'a pas de texte : sa marque propre (null est la marque de « aucun avertissement posé »)
+      const mark = gone ? '\0gone' : cur.text;
+      if (warned === mark) return;
+      warned = mark;
+      warn(gone);
       return;
     }
     if (typing()) return wait(); // jamais pendant la frappe d'un champ : à sa sortie
@@ -149,7 +159,8 @@ export function heldDoc(ctx, path, {
     warned = null;
     behind = false;
     apply(cur.value);
-    ctx.notify(tr(TX.shown), 'info', {
+    // supprimé : pas de note « la version la plus récente est affichée » (il n'y en a pas) — le module dit lui-même que le document n'existe plus
+    if (!gone) ctx.notify(tr(TX.shown), 'info', {
       key
     });
   }
@@ -181,8 +192,8 @@ export function heldDoc(ctx, path, {
     if (since !== undefined && since !== null && since !== printOf(
         v)) { // le brouillon repris a été commencé sur une autre version : dit tout de suite
       behind = true;
-      warned = v.text;
-      warn();
+      warned = v.text === null ? '\0gone' : v.text;
+      warn(v.text === null);
     }
     return api;
   });
