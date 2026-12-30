@@ -22,6 +22,7 @@ import {
   formatLevel
 } from '../../frame/lib/route_text.js';
 import * as Site from '../../frame/lib/website.js';
+import * as ER from './erase.js'; // « Supprimer ce CR » (report.8)
 import {
   heldDoc
 } from '../../frame/lib/held_doc.js?v=0'; // le CR rouvert est un document tenu ouvert : relu quand il change ailleurs, enregistré sur la version lue
@@ -366,11 +367,7 @@ const esc = globalThis.FrameEsc;
 /** Texte d'une ligne [fr, en, de, es] dans la langue de l'appli. */
 const tt = (row, v) => S.ctx.t(row, v);
 /** Le CR ouvert est-il celui d'un autre pilote ? Son auteur noté n'est pas mon trigramme (sans trigramme, ou sans auteur : non). */
-const otherAuthor = () => {
-  const by = String(S.by || '').trim().toUpperCase(),
-    me = String(S.ctx.identity.trigram || '').trim().toUpperCase();
-  return !!by && !!me && by !== me;
-};
+const otherAuthor = () => ER.otherAuthor(S.by, S.ctx.identity.trigram); // la règle, une seule fois (erase.js)
 /** Aujourd'hui, AAAA-MM-JJ (heure locale). */
 const today = () => {
   const d = new Date();
@@ -555,7 +552,7 @@ async function save() {
     if (!S) return;
   }
   S.path = path;
-  S.by = tri || prev.by || ''; // l'auteur écrit avec lui
+  S.by = tri || prev.by || ''; // l'auteur écrit avec lui (report.8 : la carte « Ce compte rendu » le lit)
   S.dirty = false;
   S.saved = savedOf({
     ...prev,
@@ -1249,6 +1246,7 @@ function renderBody() {
           ${grid(timeFields, false)}</div>
         <details class="f-card"><summary>${esc(tt(TX.more))}</summary>${grid([FIELDS.callsignPrefix, FIELDS.callsignNumber, FIELDS.callsignFpl, FIELDS.baseDeparture, FIELDS.baseReturn, FIELDS.landingAd, FIELDS.altn])}</details>
         <details class="f-card" data-recent><summary>${esc(tt(TX.recent))}</summary><div class="f-list" data-recentlist></div></details>
+        ${ER.cardHtml({ path: S.path, by: S.by, tri: S.ctx.identity.trigram, tt, esc })}
         <div class="f-row rp-next"><button type="button" data-step="1">${esc(tt(TX.next))}</button></div>
         <div class="rp-adsug" id="rp-adsug" data-adsug role="listbox" aria-label="${esc(tt(S.AD.texts.listLabel))}" hidden></div>
       </section>
@@ -1658,6 +1656,26 @@ async function takeHandoff() {
   }));
   else render();
 }
+/** Le formulaire neuf de « Nouveau CR » (et d'après une suppression, report.8) : mission vide de la famille, plus de chemin ni
+ *  d'auteur, le brouillon effacé. */
+async function freshForm() {
+  S.dirty = false;
+  S.m = freshMission(S.m.family);
+  S.missionSeen = false;
+  S.held?.stop(); // le CR tenu ouvert n'est plus suivi
+  S.held = null;
+  S.path = null;
+  S.by = '';
+  S.saved = null;
+  await loadCategories(); // les familles de la compagnie que dit à nouveau l'en-tête (vol repris, sinon la courante)
+  if (!S) return;
+  airlineLine();
+  S.sources = {};
+  S.step = 0;
+  clearTimeout(S.draftTimer);
+  await S.ctx.data.remove(DRAFT).catch(() => {});
+  return render();
+}
 /** Rouvre un CR enregistré (chemin de cr/reports/) pour modification. */
 async function openReport(path) {
   const s = S,
@@ -1877,22 +1895,21 @@ async function onClick(e) {
     }
     case 'new':
       if (!await discardOk()) return;
-      S.dirty = false;
-      S.m = freshMission(S.m.family);
-      S.missionSeen = false;
-      S.held?.stop();
-      S.held = null;
-      S.path = null;
-      S.by = '';
-      S.saved = null;
-      await loadCategories(); // les familles de la compagnie que dit à nouveau l'en-tête (vol repris, sinon la courante)
-      if (!S) return;
-      airlineLine();
-      S.sources = {};
-      S.step = 0;
-      clearTimeout(S.draftTimer);
-      await S.ctx.data.remove(DRAFT).catch(() => {});
-      return render();
+      return freshForm();
+    case 'erase': {
+      const s = S,
+        d = S.m.metadata?.date;
+      return ER.erase({
+        ctx: S.ctx,
+        tt,
+        path: S.path,
+        by: S.by,
+        m: S.m,
+        dateText: d ? (fmtDateZ(`${d}T00:00:00Z`, S.ctx.lang()) || '').split(' ')[0] : '',
+        reset: freshForm,
+        alive: () => S === s
+      });
+    }
     case 'net':
       return askNetwork(b.dataset.net);
     case 'pick':

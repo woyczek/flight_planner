@@ -156,6 +156,25 @@ what is missing is said in the Result step, never blocking.
 - A hand-over (or a line of « Mes derniers CR ») to a report that no longer exists says so in a note (« This report no longer
   exists. »), without guessing why; the form stays as it was.
 
+## 3 ter. Deleting a report (report.8)
+
+- A saved report (one with a path) has, at the foot of its first step, below « Mes derniers CR » and far from « Save », a card
+  « This report » with « Delete this report » (the frame's danger button) and the line « The flight stays in My flights ». A new,
+  unsaved form has no card. Code: `modules/report/erase.js`.
+- The gesture asks first (the frame's question, `danger`: « Cancel » is the button put forward): the report's number and date; then,
+  with a repository (any transport but `local` or `none`) and a copy received or sent (no waiting write, or the revision of a version
+  already gone), « It has already been sent: its deletion will leave at the next synchronisation and remove it from the repository,
+  for everyone. », otherwise « It has not left this device yet. »; then « The flight dep → arr stays in My flights, “without report”
+  again. »
+- Deleted: the file is removed through the data layer (`ctx.data.remove`, a deletion that waits like any write), the draft goes, the
+  form is a new one (the same as « New report »). The flight stays in Mes vols: its report line goes with the file, the flight counts
+  again among those without a report. There is no « report deleted » state and no bin.
+- Undo: the note of the gesture carries « Undo » (the frame's common mechanism, `at: 'gesture'`); it writes the same file back, at the
+  same path, with the same content (its `updated_at` included). Once the note is gone, nothing brings the report back.
+- Another pilot's report (its `by` is not my trigram): the button is off, its reason below and tied to it (« Report by XYZ: only its
+  author deletes it. »). **The trigram is a guard against a mistake, not a protection**: anyone sets their own trigram on their
+  device; the repository's access rules are the protection.
+
 ## 3 bis. Recording the flight on the airline website
 
 - The address is the airline setting's (`ctx.airline.site` + `pages.recordFlight`, or a full address in

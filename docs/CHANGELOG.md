@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 - Map: the search proposes again an aerodrome with an ICAO code that the base finds but the suggestion leaves out (it vanished without a word while the Map drew it); the suggestion's order is kept (case I141).
+- Report: « Supprimer ce CR » deletes a saved report after a question that says whether it has already left for the repository; the note offers « Annuler », and another pilot's report keeps the button off with its reason (case K3418).
 - Report: a report left open while another device changes it is read again when nothing is typed; with typing in progress, « Save » asks before replacing the other version, which stays in the conflicts — it is no longer written over in silence (cases K3460, K3461, K3462).
 - Fuel, step Flight: the Level field reads « FL080 », « fl80 » and « 080 » as flight level 80 instead of refusing them. A level left invalid stays as typed, marked, and a line under the field says what the quote keeps — « not a level: the quote keeps FL060 » or « out of range: the quote keeps FL060 » — instead of a notification (case K2790).
 - Fuel, flight brief: one attention point per aerodrome for the weather category — the forecast and its worst temporary group are said in one line (“IFR, LIFR at times”) instead of one point each.

@@ -327,3 +327,14 @@ Memory of the V3 report module: every choice, dated, with its reason. Chat histo
   cache/report/draft.json said, and that document travels in a backup: a file received from someone else could aim the save (and the
   deletion to come) at pilot/ or another report. The path goes through `crOpenPath`, the same rule as a hand-over. K3465, red before.
 
+- **30 Dec 2026 — « Supprimer ce CR » (report.8; the ergonomist's « bon » on the mockup at 390, 30 Dec)**. A card at the foot of a
+  saved report, the frame's question, the deletion by the data layer, « Annuler » in the note (the same file written back), no bin.
+  Decided on the mockup: (a) the flight stays in Mes vols, « without report » again, no « deleted » state; (b) a report already sent:
+  its deletion leaves for everyone, and the question says so; (c) another pilot's report: no deletion, the trigram being a guard, not a
+  protection (SPEC § 3 ter); (d) « Annuler » in the note. « Exporter » is NOT in this lot: no gesture of the report reads a report
+  file back, and report.8 names no need the printed sheet does not already meet (the ergonomist, 30 Dec: « un fichier JSON que le
+  pilote ne peut rouvrir nulle part est une moitié de fonction »). « Sent » is read from the data layer: a repository (transport other
+  than `local` / `none`) and a copy received or sent (no waiting write, or a revision); without a repository a report never leaves the
+  device. K3418, red before (no gesture). Not posed before the V2 bridge (`tools/report_bridge.py`) retires the entry of a deleted
+  report from `cr/missions.yaml` — Mes vols reads that register too — and Sécurisation's review.
+

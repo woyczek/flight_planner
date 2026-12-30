@@ -4,6 +4,8 @@ dropped by one tap.  Invented data only: LFXC -> LFXD, F-GXXX, the pilot ABC.
 Cases: K2720 K2721 K2722."""
 import datetime
 import json
+import json
+import re
 
 from lib import ROOT, case, norm
 
@@ -504,5 +506,114 @@ def k3465(c):
     c.wait(1500)
     c.eq(c.doc(victim), {'keep': 'me'}, 'the file named by the draft is untouched', what='victim')
     c.ok(not any(q['path'] == victim for q in c.js("() => FrameData.pendingList()")), None, 'no write nor deletion waits on that file')
+    c.check_errors()
+
+
+# an invented day for the clock of the captures (the new form after a deletion shows the date of the day)
+_K3418_DAY = datetime.datetime(2031, 6, 14, 9, 0, tzinfo=datetime.timezone.utc)
+
+
+def _k3418_saved(by='ABC', mid='X-901A'):
+    return {'schema': 1, 'updated_at': '2031-06-12T10:00:00Z', 'by': by, 'family': 'HEMS', 'metadata': {'date': '2031-06-12', 'missionId': mid},
+            'aircraft': [{'registration': 'F-GAAA', 'type': 'C30J'}], 'navigation': {'dep': 'LFXC', 'arr': 'LFXD'}}
+
+
+def _k3418_open(c, by='ABC', pending=False):
+    """The saved report X-901A opened by the hand-over of Missions. `pending`: X-902A, saved on this device, never sent (a write that waits)."""
+    path = 'cr/reports/2031/X-902A.json' if pending else 'cr/reports/2031/X-901A.json'
+    c.open('report', docs=[] if pending else [[path, _k3418_saved(by), 'document']] + [
+        ['pilot/handoff.json', {'to': 'report', 'from': 'missions', 'at': '2031-06-14T08:00:00Z', 'open': path}, 'document']])
+    # a repository (the launcher of the workstation, its routes played by the case: nothing leaves, the send is refused)
+    c.until("!!(window.FrameData && FrameData.launcher)", timeout=20000, what='the frame')
+    c.js("() => { FrameData.configure({ transport: { ...FrameData.launcher({}), quick: true }, identity: { trigram: 'ABC' } }) }")
+    if pending:   # the write that waits, as the report's save leaves it, then the hand-over
+        c.wait(2500)   # the frame settles first (its own passage at the start would take the queue in)
+        c.js("() => { FrameData.configure({ transport: { ...FrameData.launcher({}), quick: true }, identity: { trigram: 'ABC' } }) }")
+        c.js(f"() => FrameData.adapter({{ id: 'k3418', writes: [{{ prefix: 'cr/reports/', merge: 'record' }}, {{ prefix: 'pilot/handoff.json', policy: 'cache' }}] }})"
+             f".put('{path}', {json.dumps(_k3418_saved(by, 'X-902A'))})")
+        c.ok(any(q['path'] == path and not q['deletion'] for q in c.js("() => FrameData.pendingList()")), None, 'the report waits on the device')
+        c.js(f"() => {{ location.hash = '#flightlog' }}")
+        c.wait(800)
+        c.js(f"() => FrameData.adapter({{ id: 'k3418b', writes: [{{ prefix: 'pilot/handoff.json', policy: 'cache' }}] }}).put('pilot/handoff.json', "
+             f"{{ to: 'report', from: 'missions', at: '2031-06-14T08:00:00Z', open: '{path}' }})")
+        c.js("() => { location.hash = '#report' }")
+    c.until(f"document.querySelector('{R} [data-path=\"aircraft.0.registration\"]')?.value === 'F-GAAA'", what='the saved report is open', timeout=12000)
+    c.wait(500)
+    return path
+
+
+@case('K3418', 'Report: « Supprimer ce CR » (report.8) — a card at the foot of a saved report; the frame\'s question says whether the report has left the device and '
+      'that the flight stays in Mes vols; the deletion leaves a new form and a note with « Annuler », which writes the same file back; the report of '
+      'another pilot has the button off, its reason below', 'G', tags=('report',), designs=('standard',), screens=True, langs4=True,
+      rule='report.8 (the ergonomist, 30 Dec: (a) the flight stays in Mes vols, « without report » again; (b) a report already sent: its deletion leaves '
+           'for everyone, said; (c) another pilot\'s: no deletion — the trigram is a guard against a mistake, not a protection; (d) « Annuler » in the note, no '
+           'bin); before: no gesture; invented reports LFXC -> LFXD, F-GAAA, the pilots ABC and XYZ, the day 14 Jun 2031')
+def k3418(c):
+    # the report as the application reads it (a deletion that waits hides the cached copy)
+    app = lambda p: c.js(f"() => Promise.resolve(FrameData.adapter({{ id: 'k3418r', reads: ['cr/'] }}).get('{p}')).catch(() => null)")
+    W = {'card': {'fr': 'Ce compte rendu', 'en': 'This report', 'de': 'Dieser Bericht', 'es': 'Este informe'},
+         'btn': {'fr': 'Supprimer ce CR', 'en': 'Delete this report', 'de': 'Diesen Bericht löschen', 'es': 'Eliminar este informe'},
+         'local': {'fr': 'pas encore quitté cet appareil', 'en': 'not left this device yet', 'de': 'dieses Gerät noch nicht verlassen', 'es': 'no ha salido de este dispositivo'},
+         'sent': {'fr': 'pour tous', 'en': 'for everyone', 'de': 'für alle', 'es': 'para todos'},
+         'flight': {'fr': 'LFXC → LFXD reste dans Mes vols', 'en': 'LFXC → LFXD stays in My flights', 'de': 'LFXC → LFXD bleibt in Meine Flüge', 'es': 'LFXC → LFXD sigue en Mis vuelos'},
+         'done': {'fr': 'CR X-901A supprimé.', 'en': 'Report X-901A deleted.', 'de': 'Bericht X-901A gelöscht.', 'es': 'Informe X-901A eliminado.'},
+         'undo': {'fr': 'Annuler', 'en': 'Undo', 'de': 'Rückgängig', 'es': 'Deshacer'},
+         'other': {'fr': 'CR de XYZ', 'en': 'Report by XYZ', 'de': 'Bericht von XYZ', 'es': 'Informe de XYZ'}}
+    lang = c.lang
+    w = lambda k: norm(W[k][lang])
+    c.page.clock.install(time=_K3418_DAY)
+    c.context.route(re.compile(r'/__setup/changes'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({'head': 'h1', 'tree': {}})))
+    c.context.route(re.compile(r'/__setup/batch'), lambda r: r.fulfill(status=503, content_type='application/json', body=json.dumps({'error': 'unavailable'})))
+    # 1. a report already sent (in the repository): the card, the question, « Cancel » keeps it
+    path = _k3418_open(c)
+    saved = app(path)
+    c.until(f"!!document.querySelector('{R} [data-erase]')", what='the card « This report » of a saved report', timeout=6000)
+    c.ok(w('card') in norm(c.text(f'{R} [data-erasecard]')), c.text(f'{R} [data-erasecard]'), 'the card is titled « Ce compte rendu »')
+    c.eq(norm(c.text(f'{R} [data-erase]')), w('btn'), 'its button', what='button')
+    c.js(f"document.querySelector('{R} [data-erasecard]').scrollIntoView({{ block: 'center' }})")
+    c.shot(f'K3418_{c.design}_{c.width}_{lang}_carte.png')
+    c.tap(f'{R} [data-erase]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='the frame asks first')
+    ask = norm(c.text('.f-modal'))
+    c.ok('X-901A' in ask and w('sent') in ask and w('flight') in ask, ask, 'the question names the report, says it leaves the repository for everyone and that the flight stays')
+    c.page.mouse.move(2, 2)   # the pointer of the tap off the question
+    c.shot(f'K3418_{c.design}_{c.width}_{lang}_question_envoye.png')
+    c.tap('.f-modal [data-no]')
+    c.wait(400)
+    c.eq(app(path) is not None, True, '« Annuler » of the question keeps the report', what='kept')
+    # 2. « Supprimer »: the file goes, a new form, the note with « Annuler » writes it back
+    c.tap(f'{R} [data-erase]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='asked again')
+    c.tap('.f-modal [data-ok]')
+    c.until(f"Promise.resolve(FrameData.adapter({{ id: 'k3418r', reads: ['cr/'] }}).get('{path}')).then(v => !v)", what='the report is deleted')
+    c.ok(any(q['path'] == path and q['deletion'] for q in c.js("() => FrameData.pendingList()")), None, 'its deletion waits to leave for the repository')
+    c.until(f"document.querySelector('{R} [data-path=\"aircraft.0.registration\"]')?.value === ''", what='a new form')
+    c.eq(c.count(f'{R} [data-erase]'), 0, 'a new form has no card', what='no card')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('[data-act]'))", what='the note with its action')
+    note = norm(c.js("[...document.querySelectorAll('#fNotes .f-note')].find(n => n.querySelector('[data-act]')).textContent"))
+    c.ok(w('done') in note and w('undo') in note, note, 'the note says the report is deleted and offers « Annuler »')
+    c.js("() => window.scrollTo(0, 0)")
+    c.shot(f'K3418_{c.design}_{c.width}_{lang}_annuler.png')
+    c.tap('#fNotes .f-note [data-act]')
+    c.until(f"Promise.resolve(FrameData.adapter({{ id: 'k3418r', reads: ['cr/'] }}).get('{path}')).then(v => !!v)", what='« Annuler » writes the report back')
+    c.eq(app(path), saved, 'the same report, the same content', what='restored')
+    # 3. a report saved on this device, never sent: the question says it has not left the device
+    path = _k3418_open(c, pending=True)
+    c.until(f"!!document.querySelector('{R} [data-erase]')", what='the card', timeout=6000)
+    c.tap(f'{R} [data-erase]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='the question')
+    ask = norm(c.text('.f-modal'))
+    c.ok(w('local') in ask and w('sent') not in ask, ask, 'never sent: « it has not left this device yet »')
+    c.page.mouse.move(2, 2)   # the pointer of the tap off the question
+    c.shot(f'K3418_{c.design}_{c.width}_{lang}_question_local.png')
+    c.tap('.f-modal [data-no]')
+    # 4. the report of another pilot: the button off, its reason below
+    _k3418_open(c, by='XYZ')
+    c.until(f"!!document.querySelector('{R} [data-erase]')", what='the card', timeout=6000)
+    c.ok(c.js(f"document.querySelector('{R} [data-erase]').disabled"), None, 'another pilot\'s report: the button is off')
+    why = norm(c.js(f"document.getElementById(document.querySelector('{R} [data-erase]').getAttribute('aria-describedby'))?.textContent || ''"))
+    c.ok(w('other') in why, why, 'its reason below, tied to the button')
+    c.js(f"document.querySelector('{R} [data-erasecard]').scrollIntoView({{ block: 'center' }})")
+    c.shot(f'K3418_{c.design}_{c.width}_{lang}_autre_pilote.png')
     c.check_errors()
 
