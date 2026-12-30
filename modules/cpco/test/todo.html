@@ -27,6 +27,7 @@
 <pre id="out"></pre>
 <script type="module">
   import * as T from '../todo.js?v=0';
+  import * as R from '../register.js?v=0';
   const out = document.getElementById('out'),
     rows = [];
   /** Une vérification : nom, vrai ou faux, ce qu'on a mesuré. */
@@ -193,6 +194,48 @@
       missions: REG
     }, d, NOW));
     ck(`index illisible (${n}) : null`, r.ok && r.v === null, r);
+  }
+
+  // ---- la lecture de l'index (register.js loadIndex) : absent, lu, ou illisible — jamais l'un pour l'autre
+  /** Une couche de données d'un seul fichier, à la forme de ctx.data.read : plain sans detail, told avec. */
+  const layer = (plain, told = plain) => ({
+      read: async (p, o = {}) => p === 'missions/affectations.json' ? o.detail ? told : plain : undefined
+    }),
+    index = async d => {
+      try {
+        return JSON.stringify(await R.loadIndex(d));
+      } catch (e) {
+        return `lève ${e}`;
+      }
+    };
+  for (const [n, d, want] of [
+      ['un index lu', layer({
+        value: {
+          assignments: []
+        },
+        text: '{"assignments":[]}'
+      }), '{"doc":{"assignments":[]}}'],
+      ['pas de fichier : personne n\'a encore été affecté', layer(null), '{"doc":null}'],
+      ['un fichier vide', layer({
+        value: null,
+        text: ' \n'
+      }), '{"doc":null}'],
+      ['un texte qui n\'est pas du JSON (tronqué, marqueurs de fusion)', layer({
+        value: null,
+        text: '{"assignments":[\n<<<<<<< HEAD'
+      }), 'null'],
+      ['hors ligne, jamais lu', layer(null, {
+        unreadable: true,
+        why: 'offline'
+      }), 'null'],
+      ['la couche de données lève', {
+        read: async () => {
+          throw new Error('refusé');
+        }
+      }, 'null']
+    ]) {
+    const got = await index(d);
+    ck(`loadIndex — ${n} : ${want === 'null' ? 'illisible' : want}`, got === want, got);
   }
 
   // ---- hostile

@@ -21360,7 +21360,12 @@ _CT_ROWS = """() => [...document.querySelectorAll('[data-module="cpco"] [data-vi
 })"""
 
 
-def _ct_open(c, index, registry=_CT_REGISTRY):
+def _broken(doc):
+    """The text of a document cut short by a failed merge: not JSON any more."""
+    return json.dumps(doc, ensure_ascii=False, indent=1)[:-40] + '\n<<<<<<< HEAD\n'
+
+
+def _ct_open(c, index, registry=_CT_REGISTRY, texts=()):
     """Coordination › À affecter (clock: Wednesday 23 December 2026, 16:00Z), the register as a TEXT of the repository (None: no register)."""
     c.page.clock.set_fixed_time('2026-12-23T16:00:00Z')
     _cpco_entry(c)
@@ -21368,7 +21373,7 @@ def _ct_open(c, index, registry=_CT_REGISTRY):
     c.js(_DW_CLEAR)
     if registry is not None:
         c.js(_TEXTS_JS, [['missions/mission_registry.yaml', registry], ['missions/X_CO/X-906A/missionX-906A.yaml', _CT_MISSION],
-                         ['missions/X_CO/X-908A/missionX-908A.yaml', _CT_MISSION.replace('X-906A', 'X-908A').replace('Recherche en mer', 'Transport de fret')]])
+                         ['missions/X_CO/X-908A/missionX-908A.yaml', _CT_MISSION.replace('X-906A', 'X-908A').replace('Recherche en mer', 'Transport de fret')]] + list(texts))
     c.open('cpco?view=todo', wait=False, app='company', docs=[['device/level.json', {'level': 2}, 'cache']] + ([] if index is None else [[_CT_INDEX, index, 'document']]))
     c.until(f"!!document.querySelector('{CP} [data-view=todo][data-loaded]')", timeout=30000, what='« À affecter » read')
     c.settle()
@@ -21466,6 +21471,42 @@ def n376(c):
         c.eq([norm(n) for n in c.note_log()], ['Le fichier des affectations est illisible.'], 'said once, in a floating notification', what='unreadable said')
         c.eq(norm(c.text(f'{CP} [data-view=todo] [data-unread]')), 'Affectations illisibles : la liste ne peut pas être établie.',
              'the notification closed, a neutral line still says why the tab is empty', what='unreadable line')
+        # a text that is not JSON (cut short, merge marks) is not « no file »: the same words, never every mission offered
+        _ct_open(c, None, texts=[[_CT_INDEX, _broken(_ct_index())]])
+        c.eq([ids(), norm(c.text(f'{CP} [data-view=todo] [data-unread]'))], [[], 'Affectations illisibles : la liste ne peut pas être établie.'],
+             'a broken JSON lists nothing: X-901A, assigned, is never offered', what='broken json')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N377', 'Coordination, a file whose text is not JSON (cut short, merge marks): the Journal says « Le fichier des affectations est illisible. » and keeps a line, never '
+      '« Aucune affectation enregistrée. »; « Mes disponibilités » refuses the gesture, says so, and the file of the week stays to the letter',
+      'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='the ergonomist, 30 Dec 2026: a file that cannot be read is never taken for an absent one: said on the screen, nothing overwritten')
+def n377(c):
+    W52, week = 'disponibilites/ABC/2026-W52.json', _broken(_cw_week('ABC', [_D_MON, _D_FRI]))
+    stored = "async p => { const db = await new Promise(r => { const q = indexedDB.open('sogFrame'); q.onsuccess = () => r(q.result) }); const g = s => new Promise(r => { " \
+             "const q = db.transaction(s).objectStore(s).get(p); q.onsuccess = () => r(q.result) }); return ((await g('pending')) || (await g('docs')))?.text ?? null }"
+    try:
+        _ct_open(c, None, texts=[[_CT_INDEX, _broken(_ct_index())], [W52, week]])
+        c.tap(f'{CP} .cp-tabs [data-tab=journal]')
+        c.until(f"!!document.querySelector('{CP} [data-view=journal][data-loaded]')", timeout=15000, what='the Journal read')
+        c.eq([c.count(f'{CP} [data-view=journal] [data-empty-msg]'), norm(c.text(f'{CP} [data-view=journal] [data-unread]'))],
+             [0, 'Affectations illisibles : la liste ne peut pas être établie.'], 'the Journal never says that nothing was assigned', what='journal')
+        c.shot(f'N377_{c.design}_{c.width}_fr_journal.png')
+        c.tap(f'{CP} .cp-tabs [data-tab=dispos]')
+        c.until(f"!!document.querySelector('{CP} [data-do=copy], {CP} [data-do=add]')", timeout=15000, what='« Mes disponibilités »')
+        c.settle()
+        n0 = len(c.note_log())
+        c.tap(f'{CP} .cp-acts [data-do=add]')
+        c.until(f"!!document.querySelector('{CP} [data-sheet=add]')", what='the sheet « Ajouter une plage »')
+        c.tap(f'{CP} [data-sheet] [data-do=save]')
+        c.until(f'window.__notes.length > {n0}', timeout=8000, what='the refusal said')
+        c.ok(any('Le fichier de cette semaine est illisible : rien n’a été écrit.' in norm(x) for x in c.note_log()[n0:]), c.note_log()[n0:], 'the refusal says why',
+             what='refusal')
+        c.eq(c.js(stored, W52), week, 'the file of the week stays to the letter', what='file kept')
+        c.shot(f'N377_{c.design}_{c.width}_fr_dispos.png')
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)

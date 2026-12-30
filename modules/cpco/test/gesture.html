@@ -54,6 +54,15 @@
     }),
     say = v => (v?.ranges || []).map(x => `${x.start.slice(8, 10)}:${x.cat}`).join();
 
+  /** Comme le cadre : un JSON cassé se lit null, son texte à côté. */
+  const valueOf = text => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  };
+
   /** Un magasin en mémoire, à la forme de ctx.data : before(n) est appelé juste avant la n-ième écriture partagée (l'autre appareil arrive là). */
   function store(docs, before = () => {}) {
     const m = new Map(Object.entries(docs).map(([k, v]) => [k, JSON.stringify(v)])),
@@ -62,10 +71,11 @@
     return {
       log,
       set: (p, v) => m.set(p, JSON.stringify(v)),
+      raw: (p, text) => text === undefined ? m.get(p) : m.set(p, text), // le texte tel quel : un fichier cassé
       see: p => m.has(p) ? JSON.parse(m.get(p)) : null,
       get: async p => m.has(p) ? JSON.parse(m.get(p)) : null,
       read: async p => m.has(p) ? {
-        value: JSON.parse(m.get(p)),
+        value: valueOf(m.get(p)),
         text: m.get(p)
       } : null,
       remove: async p => {
@@ -171,6 +181,22 @@
     tri: ''
   }, add(WED));
   ck('sans trigramme valide : rien n\'est écrit', !g.ok && d.log.length === 0, d.log);
+
+  // un fichier qui n'est pas du JSON (tronqué, marqueurs de fusion) n'est pas « pas de fichier » (30/12)
+  const BROKEN = `${JSON.stringify(file([MON, FRI])).slice(0, -20)}\n<<<<<<< cassé`;
+  d = store({
+    [WHY]: SICK
+  });
+  d.raw(PATH, BROKEN);
+  g = await writeGesture(d, OPS, add(WED));
+  ck('une semaine au JSON cassé : le geste refuse et le dit (unreadable), le fichier et les motifs restent tels quels', !g.ok && g
+    .unreadable === true && d.raw(PATH) === BROKEN && d.log.length === 0 && JSON.stringify(d.see(WHY)) === JSON.stringify(SICK), [g, d
+      .log
+    ]);
+  d = store({});
+  d.raw(PATH, ' \n');
+  g = await writeGesture(d, OPS, add(WED));
+  ck('un fichier vide n\'a rien à perdre : le geste écrit', g.ok && say(d.see(PATH)) === '23:tout', g);
 
   window.__bench = {
     done: true,
