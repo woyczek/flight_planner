@@ -11,6 +11,7 @@ Rules covered
   * K3524 the geometry of the tilted view: whole factor of a fixed list, everything inside the frame, orientation, colour pieces cut
     at the bands.
   * K3525 the screen of the tilted view: a toggle, our own drawing with or without the tiles, no gesture, out-and-back and circuit.
+  * K3526 to K3528 Compagnie › Flotte: which kept tracks the open company may show, the screen, and none in the period.
 """
 import json
 import re
@@ -19,7 +20,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from cases.aircraft import _FS_AERO, _FS_TODAY, _fs_docs, _fs_marks, no_examples
+from cases.aircraft import _FS_AERO, _FS_TODAY, _fs_docs, _fs_marks, _fs_report, no_examples
 from cases.flightlog import _db_launcher
 from lib import case, norm, tx
 
@@ -292,14 +293,15 @@ def _tr_unfold(c):
     _fs_marks(c)
 
 
-def _tr_said(c, words, what):
+def _tr_said(c, words, what, fl=None):
     """The first sentence under the map is `words`."""
-    c.until(f"w => (({_TR_SAY})()[0] || '') === w", arg=norm(words), timeout=20000, what=what)
+    say = _TR_SAY.replace(_TR_FL, fl) if fl else _TR_SAY
+    c.until(f"w => (({say})()[0] || '') === w", arg=norm(words), timeout=20000, what=what)
 
 
-def _tr_fits(c, what):
+def _tr_fits(c, what, fl=_TR_FL):
     """Nothing of the column of the map leaves it, no horizontal scroll, and (other than French) no French word of the view left."""
-    r = c.js(f"""() => {{ const col = document.querySelector('{_TR_FL} .trk-col'), m = col.getBoundingClientRect();
+    r = c.js(f"""() => {{ const col = document.querySelector('{fl} .trk-col'), m = col.getBoundingClientRect();
       const out = [...col.querySelectorAll('.trk-bar > *, .trk-legend span, .trk p, .trk-list button span, canvas.trk-coupe')].filter(e => {{ const b = e.getBoundingClientRect();
         return b.width && (b.right > m.right + 1 || b.left < m.left - 1) }}).map(e => e.className || e.tagName);
       return [out, document.documentElement.scrollWidth > innerWidth, col.textContent] }}""")
@@ -309,16 +311,16 @@ def _tr_fits(c, what):
         c.eq(french, [], f'nothing left in French ({what}): {norm(r[2])[:300]}', what=f'French left ({c.lang})')
 
 
-def _tr_show(c):
+def _tr_show(c, fl=_TR_FL):
     """The column of the map (selector, map, legend, sentence, list) in the middle of the window, for the shots and the pixels."""
-    c.js(f"() => {{ document.querySelector('{_TR_FL} .trk-col').scrollIntoView({{ block: 'center' }}) }}")
+    c.js(f"() => {{ document.querySelector('{fl} .trk-col').scrollIntoView({{ block: 'center' }}) }}")
 
 
-def _tr_lines(c, what):
+def _tr_lines(c, what, fl=_TR_FL):
     """The tracks are really ON the map: pixels of the band colours of the legend inside its box.  MapLibre draws after the sentence is written
     (its worker reads the lines), so the screen is read until they are there."""
-    _tr_show(c)
-    box, high, colours = c.js(f"""() => {{ const col = document.querySelector('{_TR_FL} .trk-col'), r = col.querySelector('[data-fs-map]').getBoundingClientRect();
+    _tr_show(c, fl=fl)
+    box, high, colours = c.js(f"""() => {{ const col = document.querySelector('{fl} .trk-col'), r = col.querySelector('[data-fs-map]').getBoundingClientRect();
       return [[r.left, r.top, r.width, r.height], innerHeight, [...col.querySelectorAll('.trk-legend i')].map(i => getComputedStyle(i).backgroundColor.match(/[\\d.]+/g).slice(0, 3).map(Number))] }}""")
     x, y, w, h = box
     points = [(x + i, y + j) for i in range(2, int(w) - 2, 2) for j in range(2, int(h) - 2, 2) if 0 <= y + j < high]
@@ -399,7 +401,7 @@ def k3523(c):
     c.eq(reads()[-1], 'FuelPhaseMonitor_v0.4_2031-03.csv', 'March is read when the period asks for it, the others are not read again', what='read once')
     c.eq(len(reads()), 3, 'each journal once', what='reads')
     c.check_errors()
-    # 3. lot 1 is My flights only: nothing of it in Compagnie › Flotte
+    # 3. Compagnie › Flotte with no track kept with a report: nothing of it (the kept ones are K3527)
     c.open('aircraft?view=fleet', docs=_fs_docs(), wait=False, app='company', aero_extra=_FS_AERO)
     _fs_marks(c)
     c.eq(c.count('.trk-col, .trk-bar, .trk'), 0, 'Flotte keeps its map alone', what='fleet')
@@ -511,3 +513,138 @@ def k3525(c):
     r = c.js(_TR_TILT)
     c.eq([r['tilted'], r['marks'][:1]], [True, ['LFXC']], 'the tilted view and its marks on the plain background', what='offline')
     c.shot(f'K3525_horsligne_{c.width}_{c.lang}.png')
+
+
+# ---------------------------------------------------------------- the tracks kept with the reports, on Compagnie › Flotte
+FLEET = r'''
+globalThis.window = globalThis;
+const [F, M, T] = await Promise.all([process.argv[2], process.argv[3], process.argv[4]].map(u => import(u)));
+const track = [[[46.4, -0.7, 300], [46.0, -0.1, 9000], [45.6, 0.6, 300]]];
+const rep = (o = {}) => M.fromReport({ metadata: { date: o.date || '2031-06-12' }, aircraft: [{ registration: o.reg || 'F-XQ12', type: 'BE20' }],
+  timeline: { offBlock: o.off || '08:00', tz: 'Z' }, airline: o.airline ?? 'default', airlineKind: o.kind || 'sog', by: o.by || 'abc',
+  measured: { fuelKg: 100, flightId: o.id || 'own', startUtc: `${o.date || '2031-06-12'}T08:00:00Z`, endUtc: `${o.date || '2031-06-12'}T08:38:00Z`,
+    ...(o.noTrack ? {} : { track: o.track || track }) } });
+const flights = [rep({ id: 'crew-bare', by: 'def', noTrack: true }), rep(), rep({ id: 'other', airline: 'zz', off: '09:00' }),
+  rep({ id: 'perso', kind: 'perso', off: '10:00' }), rep({ id: 'outside', reg: 'N999ZZ', off: '11:00' }),
+  rep({ id: 'old', airline: '', off: '12:00', date: '2031-05-01', reg: 'F-XQ34' }), rep({ id: 'false', off: '13:00', track: [[[99, 0, 1]]] })];
+const regs = ['FXQ12', 'FXQ34', 'FXQ56'];
+const shown = F.fleetKept(flights, { regs, airline: 'default' });
+const merged = T.mergeTracks([], T.keptTracks(shown)).tracks;
+const perso = [rep({ id: 'mine', kind: 'perso', airline: 'perso', by: 'def' }), rep({ id: 'theirs', kind: 'perso', airline: 'perso', off: '09:00' })];
+process.stdout.write(JSON.stringify({
+  shown: shown.map(e => [e.flightId, e.registration, e.by, e.minutes]),
+  merged: merged.map(t => [t.id, t.by]),
+  choice: T.aircraftOf(merged).map(a => a.key),
+  perso: F.fleetKept(perso, { regs, airline: 'perso', personal: true, me: 'DEF' }).map(e => e.flightId),
+}));
+'''
+
+
+@case('K3526', 'SOG-0993 which kept tracks Compagnie › Flotte may show (modules/aircraft/fleet_tracks.js): the reports on an aircraft of the fleet of the OPEN company only — never '
+      'another company, never a personal report, never an aircraft outside the fleet; of two reports of one flight the one with the track; in « Personnel » only mine; the selector '
+      'offers only the aircraft that have a kept track', 'K', tags=('aircraft',), static=True,
+      rule='the ergonomist, 30 Dec 2026: « seuls les trajets gardés d\'aéronefs de la flotte de la compagnie ouverte »; Sécurisation: nothing leaves the company')
+def k3526(c):
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    args = [(c.root / 'modules' / p).as_uri() for p in ('aircraft/fleet_tracks.js', 'flightlog/model.js', 'stats/tracks.js')]
+    with tempfile.TemporaryDirectory() as td:
+        js = Path(td) / 'run.mjs'
+        js.write_text(FLEET, encoding='utf-8')
+        out = subprocess.run([node, str(js), *args], capture_output=True, encoding='utf-8', timeout=120)
+    c.ok(out.returncode == 0, out.stderr[-600:], 'the module runs in node', what='node')
+    g = json.loads(out.stdout)
+    c.eq(g['shown'], [['own', 'F-XQ12', 'ABC', 38], ['old', 'F-XQ34', 'ABC', 38]],
+         'the fleet of the open company: not the other company, the personal report, the aircraft outside the fleet, nor a false track; a report without company (before '
+         'companies) counts, as for the state of the aircraft', what='shown')
+    c.eq(g['merged'], [['own', 'ABC'], ['old', 'ABC']], 'the most recent first, who kept it', what='merged')
+    c.eq(g['choice'], ['FXQ12', 'FXQ34'], 'the selector: only aircraft with a kept track (F-XQ56 of the fleet has none)', what='choice')
+    c.eq(g['perso'], ['mine'], 'in « Personnel » only my own reports', what='personal')
+
+
+def _kept_report(n, day, time, reg, typ, by, airline='', bend=0.0, top=9000):
+    r = _fs_report(n, day, time, reg, typ, 38, 'LFXD', 300, airline)
+    pts = [[46.40 + (45.60 - 46.40) * i / 10 + bend * (i * (10 - i)) / 25, -0.70 + (0.60 + 0.70) * i / 10,
+            300 if i in (0, 10) else top] for i in range(11)]
+    r[1]['by'] = by
+    r[1]['measured'] = {'fuelKg': 90, 'flightId': n, 'startUtc': f'{day}T{time}:00Z', 'endUtc': f'{day}T{time[:2]}:38:00Z',  # on the hour
+                        'track': [[[round(a, 4), round(b, 4), h] for a, b, h in pts]]}
+    return r
+
+
+_KEPT = [('K-1', '2031-06-12', '10:00', 'F-XQ12', 'BE20', 'DEF', '', 0.18, 21000), ('K-2', '2031-06-10', '11:00', 'F-XQ78', 'EC45', 'GHI', '', -0.15, 2500),
+         ('K-3', '2031-05-28', '12:00', 'F-XQ34', 'DHC6', 'JKL', '', 0.3, 8500), ('K-4', '2031-06-11', '13:00', 'N999ZZ', 'BE20', 'MNO', '', 0.0, 9000),
+         ('K-5', '2031-06-11', '14:00', 'F-XQ56', 'BE20', 'PQR', 'zz', 0.0, 9000)]
+_FT = '[data-module=aircraft] [data-fleet-block]'
+
+
+def _ft_open(c, extra):
+    c.open('aircraft?view=fleet', docs=_fs_docs() + extra, wait=False, app='company', aero_extra=_FS_AERO)
+    _fs_marks(c)
+
+
+def _ft_words(c, key):
+    return norm(tx(_TR_VIEW, key, c.lang))
+
+
+@case('K3527', 'SOG-0993 Compagnie › Flotte shows the tracks the pilots kept with their reports, in the view of Mes vols: the selector (only the aircraft with a kept track), the '
+      'altitude legend, the company sentence with the flights in the frame, the list folded with who kept each, plan and tilted view, the chosen flight with its profile; no folder '
+      'button; a report that cannot be read is said, never silent; four languages, nothing overflowing at 390',
+      'K', tags=('flightlog', 'aircraft'), designs=('standard',), screens=True, langs4=True, night=False,
+      rule='the user, 30 Dec 2026 (tracks 2D, 3D with a selector: aircraft, period, zone); the ergonomist: the same block as Mes vols, the company sentence, the trigram, no folder '
+      'button; « un compte rendu illisible n\'est jamais muet »; nothing of another company')
+def k3527(c):
+    c.page.clock.install(time=_FS_TODAY)
+    no_examples(c)
+    bad = _fs_report('X-999A', '2031-06-13', '10:00', 'F-XQ12', 'BE20', 60, 'LFXC', None, '')
+    bad[1]['aircraft'][0]['callsign'] = {'toString': 1, 'valueOf': 1}
+    _ft_open(c, [_kept_report(*k) for k in _KEPT] + [bad])
+    said = f"{_ft_words(c, 'keptFleet')} {_ft_words(c, 'framedN').replace('{n}', '3')}"
+    _tr_said(c, said, 'the company sentence, three flights in the frame', fl=_FT)
+    r = c.js(f"""() => {{ const col = document.querySelector('{_FT} .trk-col'), sel = col.querySelectorAll('.trk-bar select');
+      return [[...sel[0].options].map(o => o.value), sel[1].value, col.querySelectorAll('.trk-legend span').length, !!col.querySelector('.trk-pick, input[type=file]'),
+        col.querySelector('.trk-fold').open, [...col.querySelectorAll('.trk-list button')].map(b => [b.children[0].textContent, b.lastElementChild.textContent])] }}""")
+    c.eq(r, [['*', '=FXQ12', '=FXQ34', '=FXQ78'], '30d', 4, False, False, [['F-XQ12', 'DEF'], ['F-XQ78', 'GHI'], ['F-XQ34', 'JKL']]],
+         'the aircraft that have a kept track; 30 days; the legend; no folder button; the list folded, the most recent first with who kept it; nothing of the other '
+         'company nor of an aircraft outside the fleet', what='block')
+    note = norm(tx('modules/aircraft/costs_view.js', 'unread1', c.lang)) + '.'
+    c.eq([t for t in c.js(f"() => [...document.querySelectorAll('{_FT} .trk-note')].map(p => p.textContent)") if norm(t) == note] != [], True,
+         'the unreadable report is said under the tracks, with the sentence of the costs', what='unreadable')
+    _tr_fits(c, 'rest', fl=_FT)
+    _tr_lines(c, 'at rest', fl=_FT)
+    c.shot(f'K3527_plan_{c.width}_{c.lang}.png')
+    c.page.click(f'{_FT} .trk-3d')
+    c.until(f"!!document.querySelector('{_FT} .trk-tilt canvas')", what='the tilted view')
+    _tr_show(c, fl=_FT)
+    c.shot(f'K3527_inclinee_{c.width}_{c.lang}.png')
+    c.page.click(f'{_FT} .trk-3d')
+    c.js(f"() => {{ document.querySelector('{_FT} .trk-fold > summary').click() }}")
+    c.page.click(f'{_FT} .trk-list li:first-child button')
+    c.until(f"""() => {{ const k = document.querySelector('{_FT} canvas.trk-coupe'); if (!k || !k.width || !k.height) return false;
+      const d = k.getContext('2d').getImageData(0, 0, k.width, k.height).data; return d.some((v, i) => i % 4 === 3 && v > 0) }}""", timeout=20000, what='the profile is drawn')
+    _tr_fits(c, 'chosen', fl=_FT)
+    c.shot(f'K3527_vol_{c.width}_{c.lang}.png')
+    c.check_errors()
+
+
+@case('K3528', 'SOG-0993 Compagnie › Flotte with no kept track in the period: the block stays and says it with the period, the selector still there (a longer period shows the '
+      'flight); without any kept track at all, nothing is added to the map', 'K', tags=('flightlog', 'aircraft'), designs=('standard',), screens=True, langs4=True, night=False,
+      rule='the ergonomist, 30 Dec 2026: « pas de carte vide muette » — the sentence says it, with the period; « rien sans trajet gardé »')
+def k3528(c):
+    c.page.clock.install(time=_FS_TODAY)
+    no_examples(c)
+    _ft_open(c, [])
+    c.wait(1000)
+    c.eq(c.count(f'{_FT} .trk-col, {_FT} .trk-bar, {_FT} .trk'), 0, 'no kept track: the map alone, as before', what='nothing')
+    c.check_errors()
+    _ft_open(c, [_kept_report('K-9', '2031-03-02', '10:00', 'F-XQ12', 'BE20', 'DEF')])
+    _tr_said(c, _ft_words(c, 'noKept').replace('{p}', _ft_words(c, 'd30')), 'none in 30 days: said with the period', fl=_FT)
+    c.eq(c.js(f"() => [document.querySelector('{_FT} .trk-bar').hidden, !!document.querySelector('{_FT} .trk-list')]"), [False, False],
+         'the selector stays, no list', what='selector')
+    _tr_fits(c, 'none in the period', fl=_FT)
+    _tr_show(c, fl=_FT)
+    c.shot(f'K3528_periode_{c.width}_{c.lang}.png')
+    c.page.select_option(f'{_FT} .trk-bar select:nth-of-type(2)', 'all')
+    _tr_said(c, f"{_ft_words(c, 'keptFleet')} {_ft_words(c, 'framed1')}", 'the whole time: the flight is there', fl=_FT)
+    c.check_errors()

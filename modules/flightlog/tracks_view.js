@@ -1,13 +1,16 @@
-// V3 flightlog — the VIEW of the tracks of the measured flights (SOG-0993: My flights only): the tracks on the map of « État
-// des aéronefs », in plan or in a tilted view (curtains from the ground, a fixed camera), coloured by altitude, the selector (aircraft, period; the zone is the frame of the map), the list folded and the
+// V3 flightlog — the VIEW of the tracks of the measured flights (SOG-0993: My flights, and Fleet for the tracks kept with the
+// company's mission reports): the tracks on the map of « État des aéronefs », in plan or in a tilted view (curtains from the ground, a fixed camera), coloured by altitude, the selector (aircraft, period; the zone is the frame of the map), the list folded and the
 // vertical profile of the chosen flight. The computation is modules/stats/tracks.js, the journals are read by phases.js and
 // journals.js, the profile is the Carte's (maps/lib/profile_embed.js). Nothing is written, and a journal is read only when the map
 // of the block is on screen. Every value of a journal reaches the screen as TEXT (textContent), never as markup.
-//   createTracks(ctx, { alive }) → { overlay, attach(root, st), stop() }
-//   drawTrackProfile(canvas, track, live) → le profil d'altitude d'un trajet, le dessin de la vue (partagé avec le débriefing, SOG-0869)
+//   createTracks(ctx, { alive, kept }) → { overlay, attach(root, st), load(entries, note), stop() }
+//     kept: the tracks come from load() (entries of stats/tracks.js keptTracks: the reports), never from a journal — no folder, no
+//     file button; without any track nothing is shown but the note. load(entries, note): note is a sentence already translated
+//     (what could not be read), '' none.
 //     overlay: what the map of fleet_state_view.js draws over its base: { bounds(), plain(g, toC, size), tiles(map), stop() } ;
 //     attach(root, st): after each drawing of the screen, puts the selector before the map of root and the rest after it (st: the
 //       state of the aircraft, for the registrations of the fleet).
+//   drawTrackProfile(canvas, track, live) → le profil d'altitude d'un trajet, le dessin de la vue (partagé avec le débriefing, SOG-0869)
 import {
   parseWindows
 } from '../stats/phases.js';
@@ -20,6 +23,8 @@ import {
   ALTITUDE_BANDS,
   TRACK_LIMITS,
   tracksOf,
+  keptTracks,
+  mergeTracks,
   filesFor,
   periodStart,
   aircraftOf,
@@ -75,6 +80,13 @@ export const TX = {
   ],
   chosen: ['Vos vols mesurés, lus dans les journaux choisis.', 'Your measured flights, read from the chosen journals.',
     'Ihre gemessenen Flüge aus den gewählten Protokollen.', 'Sus vuelos medidos, leídos en los registros elegidos.'
+  ],
+  keptFleet: ['Vols de la flotte gardés par les pilotes avec leur compte rendu.',
+    'Fleet flights the pilots kept with their report.', 'Flüge der Flotte, von den Piloten mit ihrem Bericht gespeichert.',
+    'Vuelos de la flota guardados por los pilotos con su informe.'
+  ],
+  noKept: ['Aucun trajet gardé sur cette période ({p}).', 'No kept track in this period ({p}).',
+    'Keine gespeicherte Strecke in diesem Zeitraum ({p}).', 'Ningún trayecto guardado en este periodo ({p}).'
   ],
   framed1: ['1 vol dans le cadre de la carte.', '1 flight within the map frame.', '1 Flug im Kartenausschnitt.',
     '1 vuelo dentro del encuadre del mapa.'
@@ -164,7 +176,8 @@ function ramp(host) {
 }
 
 export function createTracks(ctx, {
-  alive = () => true
+  alive = () => true,
+  kept = false
 } = {}) {
   const t = (row, v) => ctx.t(row, v),
     S = {
@@ -173,7 +186,8 @@ export function createTracks(ctx, {
       key: null, // every aircraft
       chosen: '',
       listOpen: false,
-      mode: '', // '' not read yet, 'output', 'files', 'none'
+      mode: kept ? 'kept' : '', // '' not read yet, 'output', 'files', 'none'; 'kept': the tracks of the reports, given by load()
+      loaded: '', // what load() was last given
       busy: false,
       seq: 0, // a later read, or a gesture, wins over an earlier read
       cache: new Map(),
@@ -208,6 +222,8 @@ export function createTracks(ctx, {
     r: tr.reg
   });
   const since = () => periodStart(S.period);
+  /** There are tracks to choose among (journals read, or tracks kept with reports). */
+  const ready = () => S.mode === 'output' || S.mode === 'files' || S.mode === 'kept' && S.tracks.length > 0;
   const drawn = () => selectTracks(S.tracks, {
     key: S.key,
     since: since()
@@ -489,7 +505,7 @@ export function createTracks(ctx, {
 
   // ---------------------------------------------------------------- the tilted view
   /** The flights of the tilted view: those of the list (the frame chosen in the plan view), none before the journals are read. */
-  const tiltable = () => S.mode === 'output' || S.mode === 'files' ? listed() : [];
+  const tiltable = () => ready() ? listed() : [];
 
   function tiltOff() {
     S.view = null;
@@ -749,7 +765,7 @@ export function createTracks(ctx, {
       key = JSON.stringify([aircraftOf(S.tracks).map(a => a.key), [...fleet()], S.period, S.key, S.mode, ctx.lang?.()]);
     if (bar.dataset.k === key) return;
     bar.dataset.k = key;
-    bar.hidden = S.mode !== 'output' && S.mode !== 'files';
+    bar.hidden = !ready();
     const who = [
       ['*', t(TX.allAircraft)], ...aircraftOf(S.tracks).map(a => [`=${a.key}`, nameOf(a)])
     ];
@@ -775,7 +791,7 @@ export function createTracks(ctx, {
       S.period = v;
       changed();
       if (S.mode === 'output') readFolder();
-    }), pick, file);
+    }), ...kept ? [] : [pick, file]);
   }
 
   /** The selector changed: the frame of the map is free again and follows the new tracks. */
@@ -810,6 +826,8 @@ export function createTracks(ctx, {
   const lineOf = tr => [nameOf(tr), dayText(String(tr.startUtc || '').slice(0, 10), row => t(row)), fmtDur(tr.minutes), alt(tr.topFt)]
     .filter(
       Boolean); // the day as My flights writes it
+  /** What the line of a kept track also says: who kept it. */
+  const whoOf = tr => kept && tr.by ? [tr.by] : [];
 
   const drawCoupe = (canvas, tr) => drawTrackProfile(canvas, tr, live);
 
@@ -831,10 +849,14 @@ export function createTracks(ctx, {
       b.type = 'button';
       b.addEventListener('click', () => file.click());
       parts.push(p, b, file);
-    } else if (S.mode) {
+    } else if (ready()) {
       const list = listed(),
         framed = !!S.map,
-        said = !drawn().length ? t(TX.noFlight) : !list.length ? t(TX.noFramed) : [t(S.mode === 'files' ? TX.chosen : TX.here), framed ?
+        none = () => kept ? t(TX.noKept, {
+          p: t(TX[PERIODS.find(([v]) => v === S.period)[1]])
+        }) : t(TX.noFlight),
+        said = !drawn().length ? none() : !list.length ? t(TX.noFramed) : [t(kept ? TX.keptFleet : S.mode === 'files' ? TX.chosen : TX
+            .here), framed ?
           count(list.length, TX.framed1, TX.framedN) : ''
         ].filter(Boolean).join(' ');
       parts.push(legend());
@@ -856,7 +878,7 @@ export function createTracks(ctx, {
             b = el('button');
           b.type = 'button';
           b.setAttribute('aria-pressed', String(tr.id === S.chosen));
-          for (const bit of lineOf(tr)) b.append(el('span', '', bit));
+          for (const bit of [...lineOf(tr), ...whoOf(tr)]) b.append(el('span', '', bit));
           b.addEventListener('click', () => choose(tr.id));
           li.append(b);
           d.querySelector('ul').append(li);
@@ -893,10 +915,24 @@ export function createTracks(ctx, {
 
   return {
     overlay,
+    load(entries, note = '') {
+      const given = JSON.stringify([entries, note]);
+      if (given === S.loaded) return; // the same reports read again: the frame and the choice stay
+      S.loaded = given;
+      const r = mergeTracks([], keptTracks(entries));
+      S.tracks = r.tracks;
+      S.notes = [r.dropped ? t(TX.older, {
+        n: r.dropped
+      }) : '', note].filter(Boolean);
+      if (!S.tracks.some(x => x.key === S.key)) S.key = null;
+      changed();
+    },
     attach(root, st) {
       S.st = st;
       const box = root?.querySelector?.('[data-fs-map]');
       if (!box) return;
+      // Fleet without any kept track (nor a report that could not be read): the map stays as it is, nothing is added
+      if (kept && !S.under && !S.tracks.length && !S.notes.length) return;
       if (!S.bar) {
         S.bar = el('div', 'trk-bar');
         S.bar.hidden = true;

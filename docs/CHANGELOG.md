@@ -8,6 +8,7 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
+- Fleet: the flight tracks the pilots kept with their mission reports are drawn on the aircraft-status map, in the view of My flights (aircraft and period selector, altitude legend, plan and tilted view, list with who kept each, profile); only the aircraft of the open company (SOG-0993).
 - Missions, workshop: the question before a mission (or one of my models) is replaced says which mission is lost, its button says « Replace » and it starts on « Cancel » (cases N412, N142).
 - My flights: the flight debriefing shows « Phases and fuel » (time and fuel by phase, the altitude along the kept track).
 - Missions: the registry, my notes and my record of a mission are never written again over a file that could not be read; the reason is said. A new mission asks before it replaces a file of the same name (cases N408 to N413).

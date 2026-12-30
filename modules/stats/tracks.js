@@ -276,6 +276,7 @@ export function keptTracks(entries) {
       reg,
       key,
       icao: text(e.icao, 8).toUpperCase(),
+      by: text(e.by, 8).toUpperCase(), // the trigram of who wrote the report
       startUtc: iso(e.startUtc),
       endUtc: iso(e.endUtc),
       minutes: Number.isFinite(e.minutes) && e.minutes >= 0 && e.minutes <= 1e5 ? Math.round(e.minutes) : 0,
