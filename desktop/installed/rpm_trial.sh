@@ -229,6 +229,27 @@ EOF
   ls -l /pkg/*.rpm
   # the size of each log file, taken here: what follows it is what this run made the package manager write
   log_mark
+  # THE WEIGHT, measured before anything is installed: dnf is asked twice and answered no (« --assumeno »), with
+  # what the package recommends and without. This image is a bare Fedora: the numbers are what dnf would bring
+  # there, more than at a pilot's who already has a desktop. Counted in the table dnf prints: its rows, and the
+  # sum of its column « Size » (what dnf says each package takes once installed)
+  say "The weight of the installation on this bare image: asked, answered no, nothing installed"
+  for weak in True False; do
+    dnf install --assumeno --setopt=install_weak_deps=$weak /pkg/*.rpm > "$KEEP/weight.txt" 2>&1 || true
+    tr -cd '[:print:]\n' < "$KEEP/weight.txt" | awk -v weak="$weak" '
+      $NF ~ /^(B|KiB|MiB|GiB)$/ && $(NF - 1) ~ /^[0-9.]+$/ && NF >= 6 {
+        n += 1
+        size = $(NF - 1) + 0
+        if ($NF == "B") size /= 1048576; else if ($NF == "KiB") size /= 1024; else if ($NF == "GiB") size *= 1024
+        total += size
+      }
+      /^ *(Total size|After this operation|Need to download)/ { said = said "\n  | " substr($0, 1, 200) }
+      END { printf "weight: with install_weak_deps=%s, dnf would install %d package(s), %.0f MiB once installed (the sum of its table)%s\n", weak, n, total, said }'
+  done
+  if rpm -q sog-suite > /dev/null 2>&1; then
+    echo "::error::the measure installed the package: « --assumeno » did not hold"
+    exit 1
+  fi
   dnf install -y /pkg/*.rpm
 
   say "pip after the installation"

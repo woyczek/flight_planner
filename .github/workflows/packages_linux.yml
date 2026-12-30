@@ -59,7 +59,11 @@
 #  - both packages RECOMMEND python3-pip, which that script needs, and each trial starts from a system without
 #    pip: the container of Fedora has none; on Ubuntu python3-pip is taken away first and the .deb of the job
 #    « deb » is installed by root with « apt install » and the network of the machine, from the sources the
-#    image is set up with (every site apt names is printed). The job fails unless the installation brought pip.
+#    image is set up with (every site apt names is printed). The job fails unless the installation brought pip;
+#  - what that recommendation WEIGHS is measured, nothing installed: the job « weight » makes the smallest Ubuntu
+#    24.04 in a folder (debootstrap, from the archive of Ubuntu the image already asks: no image of a container, no
+#    other registry) and asks « apt install » of the .deb there, answered no, with the recommended packages and
+#    without; the container of Fedora asks dnf the same way before it installs.
 #    The container gets no secret, no token and nothing of the repository but the script of the trial.
 # Runs on demand (Actions > Paquets Linux > Run workflow) and on a push to the farm's own branch that touches these
 # files (claude/ferme-builds-v3-ce99: the farm's commits on a newer base of v3; a branch is never pushed by force,
@@ -645,6 +649,67 @@ jobs:
           # the state of the account is not the package's: it stays, as on a pilot's computer
           echo "$(sudo find /home/pilot/.local/share/sog-suite /home/pilot/.cache/sog-suite 2> /dev/null | wc -l) paths of the state of the account stay in its home folder"
           echo "The .deb was removed and none of its paths is left." >> "$GITHUB_STEP_SUMMARY"
+  weight:
+    name: the weight of the dependencies on a bare Ubuntu (measured, nothing installed)
+    needs: packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # the archive of Ubuntu the image of this machine already asks: written here, never read from a file or an input
+      UBUNTU_ARCHIVE: http://azure.archive.ubuntu.com/ubuntu
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sog-suite-linux-packages
+          path: out
+      - name: A bare Ubuntu 24.04 in a folder, and what « apt install » of the package would bring there
+        run: |
+          (cd out && sha256sum -c SHA256SUMS.txt)
+          test "$(ls out/*.deb | wc -l)" = 1
+          said() { tr -cd '[:print:]\n' | cut -c1-200 | sed "s/^/  $1: /"; }
+          # A MEASURE, asked by the ergonomist (30 Dec 2026): python3-pip, which the package recommends, itself
+          # recommends compilers. How much does « apt install ./<file>.deb » bring to a system that has nothing?
+          # The bare system is made here by debootstrap (the smallest Ubuntu 24.04, from the archive above, its
+          # packages checked with the keys of Ubuntu this machine carries): no image, no other registry. It is
+          # barer than a pilot's Ubuntu, so the numbers are the most the package can bring. apt is asked and
+          # answered no (« --assume-no »): nothing of the suite is installed, in the folder or on the machine
+          sudo DEBIAN_FRONTEND=noninteractive apt-get update > update.log 2>&1 || { tail -20 update.log | said update; exit 1; }
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y debootstrap > tool.log 2>&1 || { tail -20 tool.log | said tool; exit 1; }
+          root="$RUNNER_TEMP/bare"
+          sudo debootstrap --variant=minbase noble "$root" "$UBUNTU_ARCHIVE" > boot.log 2>&1 || { tail -30 boot.log | said debootstrap; exit 1; }
+          # the pockets a new Ubuntu reads: the release, its updates, its security updates; main and universe
+          printf 'deb %s noble main universe\ndeb %s noble-updates main universe\ndeb %s noble-security main universe\n' \
+            "$UBUNTU_ARCHIVE" "$UBUNTU_ARCHIVE" "$UBUNTU_ARCHIVE" | sudo tee "$root/etc/apt/sources.list" > /dev/null
+          sudo chroot "$root" apt-get update > inner.log 2>&1 || { tail -20 inner.log | said inner; exit 1; }
+          echo "the bare system: $(sudo chroot "$root" dpkg-query -W -f='x\n' | wc -l) packages before anything is asked"
+          sudo cp out/*.deb "$root/tmp/suite.deb"
+          {
+            echo "### The weight of the .deb on a bare Ubuntu 24.04 (debootstrap, the smallest): measured, nothing installed"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for how in with without; do
+            option=""
+            if [ "$how" = without ]; then option="--no-install-recommends"; fi
+            # shellcheck disable=SC2086
+            sudo chroot "$root" apt-get install --assume-no $option /tmp/suite.deb > "weight-$how.log" 2>&1 || true
+            count=$(grep -oE '[0-9]+ newly installed' "weight-$how.log" | head -1 | grep -oE '^[0-9]+' || true)
+            get=$(grep -oE 'Need to get [0-9.,]+ ?[kMG]?B(/[0-9.,]+ ?[kMG]?B)? of archives' "weight-$how.log" | head -1 || true)
+            disk=$(grep -oE 'After this operation, [0-9.,]+ ?[kMG]?B of additional disk space' "weight-$how.log" | head -1 || true)
+            if [ -z "$count" ] || [ -z "$disk" ]; then
+              tail -30 "weight-$how.log" | said "apt $how"
+              echo "::error::apt did not say what it would install $how the recommended packages"
+              exit 1
+            fi
+            compilers=$(grep -oE '\b(build-essential|gcc-[0-9]+|g\+\+-[0-9]+|python3-dev|make|dpkg-dev)\b' "weight-$how.log" | sort -u | tr '\n' ' ' || true)
+            line="$how the recommended packages: $count package(s) newly installed; $get; $disk; names of compilers among them: ${compilers:-none}"
+            echo "weight: $line"
+            echo "- $line" >> "$GITHUB_STEP_SUMMARY"
+          done
+          if sudo chroot "$root" dpkg-query -W sog-suite > /dev/null 2>&1 || [ -e /opt/sog-suite ]; then
+            echo "::error::the measure installed the package: « --assume-no » did not hold"
+            exit 1
+          fi
+          # every site the tools named: told, each with the number of lines
+          grep -hoE 'https?://[A-Za-z0-9.-]+' update.log tool.log boot.log inner.log weight-with.log weight-without.log | sort | uniq -c | said site || true
   floor:
     name: not configured under the Python floor
     needs: packages
