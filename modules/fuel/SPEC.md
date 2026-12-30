@@ -1180,7 +1180,8 @@ state: it reads ONE row of `modules/aircraft/fleet_state.js` (position, fuel on 
 derives two things for the flight being prepared. **To add** = the fuel carried (the slider's value) − the fuel on board, said under the
 slider with the quantity on board and its day, « à ajouter : 2 046 kg (640 kg à bord au 06-10) », « rien à ajouter (…) » when more is on
 board; silent — never a guessed number — when the fuel on board is unknown or stale, when its unit does not convert (litres or US gallons
-without `fuelDensityKgPerL` of the sheet), and when the aircraft is not at the departure. **Elsewhere**: « F-XQ34 est à LFXD, pas à LFXC,
+with the kind of fuel unknown: the density is the COMMON rule, `density()` of `frame/lib/fuel_units.js` — the sheet, else the airline's
+settings, else the suite's value for the kind —, called there, chosen in ONE place here, `densityOf`), and when the aircraft is not at the departure. **Elsewhere**: « F-XQ34 est à LFXD, pas à LFXC,
 le départ du vol. », one line, never a blocking. Known limits, said: the fuel on board is the end of the last report (no refuelling is
 recorded anywhere) and there is no age limit — hence the day, always beside the number. The reading of the reports and the lines on the
 screen come in the next commit of the lot (after the split of the loader in modules/aircraft).

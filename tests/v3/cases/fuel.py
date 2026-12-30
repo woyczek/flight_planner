@@ -24071,7 +24071,7 @@ def k2933(c):
       tags=('fuel',), designs=('standard',), screens=False, langs4=False,
       rule='SOG-0992; the ergonomist, 30 Dec 2026 (the user\'s words: « la position des aéronefs, et la quantité de carburant à bord »; mock-up « BON »): modules/fuel/aircraft_state.js reads ONE '
       'row of modules/aircraft/fleet_state.js and recomputes nothing of it. To add = the carried fuel (the slider) − on board; silent when the fuel on board is unknown or stale (no '
-      '`fuel` on the row), when its unit cannot be converted (L, USG without the density of the sheet; an unknown unit), when the carried fuel is unknown, and when the aircraft is '
+      '`fuel` on the row), when its unit cannot be converted (L, USG with the kind of fuel unknown — the density is the COMMON rule of frame/lib/fuel_units.js `density`: the sheet, else the airline, else the suite; an unknown unit), when the carried fuel is unknown, and when the aircraft is '
       'not at the departure; never negative (« rien à ajouter »). No age limit: the sentence always carries the quantity on board and its day. Invented F-XQ34, LFXC, LFXD. '
       'Red before: no aircraft_state.js')
 def k3510(c):
@@ -24085,13 +24085,17 @@ def k3510(c):
               [{ value: 5, unit: 'tons' }, 0.8], [{ value: -1, unit: 'kg' }, null], [{ value: '640', unit: 'kg' }, null], [null, 0.8]].map(([f, d]) => n(A.onboardKg(f, d))),
         adds: [add({ row: row('LFXC', kg), dep: 'LFXC', carriedKg: 2686 }), add({ row: row('LFXC', kg), dep: 'lfxc ', carriedKg: 2686 }), add({ row: row('LFXC', kg), dep: 'LFXC', carriedKg: 500 }),
                add({ row: row('LFXD', kg), dep: 'LFXC', carriedKg: 2686 }), add({ row: row('LFXC', null), dep: 'LFXC', carriedKg: 2686 }), add({ row: row('LFXC', kg), dep: 'LFXC', carriedKg: null }),
-               add({ row: row('LFXC', { value: 800, unit: 'L' }), dep: 'LFXC', carriedKg: 2686 }), add({ row: row('LFXC', { value: 800, unit: 'L' }), dep: 'LFXC', carriedKg: 2686, density: 0.8 }),
+               add({ row: row('LFXC', { value: 800, unit: 'L' }), dep: 'LFXC', carriedKg: 2686 }), add({ row: row('LFXC', { value: 800, unit: 'L' }), dep: 'LFXC', carriedKg: 2686, sheet: { fuelDensityKgPerL: 0.8 } }),
                add({ row: row(null, kg), dep: 'LFXC', carriedKg: 2686 }), add({ row: row('LFXC', kg), dep: '', carriedKg: 2686 }), add({ row: null, dep: 'LFXC', carriedKg: 2686 })],
         away: [A.awayOf(row('LFXD', kg), 'LFXC'), A.awayOf(row('LFXC', kg), 'lfxc'), A.awayOf(row(null, kg), 'LFXC'), A.awayOf(row('LFXD', kg), ''), A.awayOf(null, 'LFXC')],
         said: [0, 1, 2, 3].map(li => [A.addSaid(H(li), A.addOf({ row: row('LFXC', kg), dep: 'LFXC', carriedKg: 2686 }), '06-10'), A.addSaid(H(li), A.addOf({ row: row('LFXC', kg), dep: 'LFXC', carriedKg: 500 }), '06-10'),
                                         A.awaySaid(H(li), A.awayOf(row('LFXD', kg), 'LFXC'))]),
+        // the density: the COMMON rule of the frame — the sheet, else the airline's settings, else the suite's value for the kind of fuel of the sheet
+        dens: [[{ fuelDensityKgPerL: 0.79, jetFuel: true }, { fuel: { density: { jet: 0.81 } } }], [{ jetFuel: true }, { fuel: { density: { jet: 0.81 } } }], [{ jetFuel: true }, null], [{ jetFuel: false }, null],
+               [{ jetFuel: null }, { fuel: { density: { jet: 0.81 } } }], [{}, null], [null, null], [{ fuelDensityKgPerL: 0.79 }, null], [{ fuelDensityKgPerL: 3, jetFuel: true }, null]].map(([s, a]) => A.densityOf(s, a)),
+        litresBy: [{ jetFuel: true }, { jetFuel: false }, {}].map(s => add({ row: row('LFXC', { value: 800, unit: 'L' }), dep: 'LFXC', carriedKg: 2686, sheet: s })),
         empty: [A.addSaid(H(0), null, '06-10'), A.awaySaid(H(0), null)],
-        litres: A.addSaid(H(0), A.addOf({ row: row('LFXC', { value: 800, unit: 'L' }), dep: 'LFXC', carriedKg: 2686, density: 0.8 }), '06-10') } }""")
+        litres: A.addSaid(H(0), A.addOf({ row: row('LFXC', { value: 800, unit: 'L' }), dep: 'LFXC', carriedKg: 2686, sheet: { fuelDensityKgPerL: 0.8 } }), '06-10') } }""")
     # by hand: 1000 lb × 0.45359237 = 453.6 kg; 800 L × 0.8 = 640 kg; 100 USG × 3.785411784 × 0.8 = 302.8 kg
     c.eq(got['kgs'], [640, 453.6, 640, 302.8, None, None, None, None, 640, None],
          'on board in kg, by the frame\'s `toKg`: kg and lb convert; litres and US gallons need the density of the sheet; no density, an unknown unit or a negative: nothing; '
@@ -24100,6 +24104,11 @@ def k3510(c):
     c.eq(got['adds'], [2046, 2046, 0, None, None, None, None, 2046, None, None, None],
          'to add: the carried fuel minus on board, 0 when more is on board; silent when the aircraft is not at the departure, the fuel on board unknown, the carried fuel unknown, '
          'litres without a density, no position, no departure, no row', what='to add')
+    c.eq(got['dens'], [0.79, 0.81, 0.8, 0.72, None, None, None, 0.79, 0.8],
+         'the density: the sheet first, else the airline\'s (Settings › « Coûts et maintenance »), else the suite\'s value for the kind; the kind unknown (the sheet does not say jet or '
+         'avgas): only the sheet\'s own density, else none; an implausible density of the sheet is passed over', what='density')
+    # by hand: 800 L × 0.80 = 640 kg → 2686 − 640 = 2046; 800 L × 0.72 = 576 kg → 2110; the kind unknown: nothing
+    c.eq(got['litresBy'], [2046, 2110, None], 'litres on board: converted by the density of the kind of fuel of the sheet; the kind unknown: no « à ajouter »', what='litres by kind')
     c.eq(got['away'], [{'reg': 'F-XQ34', 'ad': 'LFXD', 'dep': 'LFXC'}, None, None, None, None], 'elsewhere: only when a position AND a departure are known and differ', what='away')
     c.eq([[norm(x) for x in r] for r in got['said']], [[norm(x) for x in r] for r in (
         ('à ajouter : 2 046 kg (640 kg à bord au 06-10)', 'rien à ajouter (640 kg à bord au 06-10)', 'F-XQ34 est à LFXD, pas à LFXC, le départ du vol.'),

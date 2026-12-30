@@ -3,18 +3,23 @@
 // (`fleetState().rows[i]` : at { ad, date, site }, fuel { value, unit, date }, due) ; ce fichier n'en recalcule rien, il en tire deux choses
 // propres au vol préparé :
 //   awayOf(row, dep) → { reg, ad, dep } quand l'aéronef est connu sur un AUTRE terrain que le départ du vol, sinon null. Une ligne, jamais un blocage.
-//   onboardKg(fuel, densityKgPerL) → le carburant à bord en kg, ou null : la conversion est celle du cadre (frame/lib/fuel_units.js `toKg`, les
-//     quatre unités du compte rendu : kg, lb, L, USG) ; L et USG demandent la densité de la FICHE (`fuelDensityKgPerL`, plausible : 0,5 à 1,0) —
-//     jamais la densité type ni celle de la compagnie ici : un nombre à ajouter ne se devine pas ; unité inconnue ou valeur négative : null.
-//   addOf({ row, dep, carriedKg, density }) → { addKg, onboard } | null : ce qu'il reste à AJOUTER pour l'emport choisi (celui du curseur).
+//   densityOf(sheet, airline) → la densité (kg/L) qui convertit des litres ou des gallons : la règle COMMUNE du cadre, appelée chez elle
+//     (frame/lib/fuel_units.js `density` : la fiche du type, sinon la densité de la compagnie — Réglages › « Coûts et maintenance », dont la carte dit
+//     « la valeur grisée est utilisée » —, sinon la valeur de la suite pour la sorte) ; la sorte est celle de la fiche (`jetFuel` vrai : 'jet', faux :
+//     'avgas'), inconnue quand la fiche ne le dit pas : seule sa propre densité sert alors, sinon null. LE seul endroit où la densité est choisie.
+//   onboardKg(fuel, densityKgPerL) → le carburant à bord en kg, ou null : la conversion du cadre (`toKg`, les quatre unités du compte rendu : kg, lb,
+//     L, USG) ; unité inconnue, valeur négative, litres sans densité : null, jamais un nombre deviné.
+//   addOf({ row, dep, carriedKg, sheet, airline }) → { addKg, onboard } | null : ce qu'il reste à AJOUTER pour l'emport choisi (celui du curseur).
 //     null — donc aucune phrase — quand le carburant à bord est inconnu ou périmé (row.fuel absent : fleet_state l'a déjà écarté), quand il ne se
-//     convertit pas, quand l'emport n'est pas connu, et quand l'aéronef n'est pas au départ du vol (il a bougé sans compte rendu : son carburant
-//     à bord ne vaut plus pour ce vol). addKg n'est jamais négatif : plus à bord que l'emport = 0, « rien à ajouter ».
+//     convertit pas (des litres, la sorte de carburant inconnue), quand l'emport n'est pas connu, et quand l'aéronef n'est pas au départ du vol
+//     (il a bougé sans compte rendu : son carburant à bord ne vaut plus pour ce vol). addKg n'est jamais négatif : plus à bord que l'emport =
+//     0, « rien à ajouter ».
 //   Le carburant à bord est celui de la FIN du dernier compte rendu : aucun avitaillement n'est enregistré, et il n'y a pas de seuil d'âge. La
 //   phrase porte donc toujours la quantité à bord et son jour (addSaid), jamais un nombre nu.
 //   addSaid(h, a, day) / awaySaid(h, w) : les phrases (h.tt : la traduction ; h.kgTxt : une masse en kg dans l'unité affichée ; h.qty : un nombre
 //     dans l'écriture de la langue ; day : le jour déjà écrit par le rendu de l'état, une seule forme sur l'écran).
 import {
+  density,
   toKg
 } from '../../frame/lib/fuel_units.js';
 
@@ -42,15 +47,21 @@ export function awayOf(row, dep) {
   } : null;
 }
 
+export const densityOf = (sheet, airline) => density(sheet?.jetFuel === true ? 'jet' : sheet?.jetFuel === false ? 'avgas' : '', {
+  sheet,
+  airline
+});
+
 export const onboardKg = (fuel, densityKgPerL) => pos(toKg(fuel?.value, fuel?.unit, densityKgPerL));
 
 export function addOf({
   row,
   dep,
   carriedKg,
-  density
+  sheet,
+  airline
 } = {}) {
-  const kg = onboardKg(row?.fuel, density),
+  const kg = onboardKg(row?.fuel, densityOf(sheet, airline)),
     carried = pos(carriedKg);
   if (kg === null || carried === null || up(row?.at?.ad) !== up(dep) || !up(dep)) return null;
   return {
