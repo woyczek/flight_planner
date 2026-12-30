@@ -2641,6 +2641,43 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
         check('the other version has the same content with another date: no warning, no question, the save goes through', !notes.length &&
           asks.length === 0 && s2.ok === true && !s2.replaced && (await v.get(idp)).n === 2, [notes, asks, s2]);
         same2.stop();
+        // le tampon d'une LIGNE imbriquée n'est pas la date du document : s'il est seul à différer, c'est un changement (une règle de fusion s'en sert) — la question est posée
+        const np = 'pilot/TST/cr5.json';
+        await v.put(np, {
+          rows: [{
+            id: 1,
+            updated_at: T(1)
+          }],
+          updated_at: T(1)
+        });
+        const nested = heldDoc(ctx, np, {
+          apply: x => applied.push(x),
+          dirty: () => true
+        });
+        await nested.ready;
+        await v.put(np, {
+          rows: [{
+            id: 1,
+            updated_at: T(50)
+          }],
+          updated_at: T(50)
+        }, {
+          force: true
+        });
+        await wait(80);
+        asks.length = 0;
+        answer = false;
+        const ns = await nested.save({
+          rows: [{
+            id: 1,
+            updated_at: T(1)
+          }],
+          updated_at: T(1)
+        });
+        check('only the stamp of a nested row differs: it is a change, the question is asked', asks.length === 1 && ns.stale === true, [
+          asks, ns
+        ]);
+        nested.stop();
         // un brouillon repris sur une version changée : print reste l'empreinte d'ORIGINE (celle de since) tant que la saisie n'a pas été rechargée ni enregistrée — rouvert avec elle, l'avertissement revient
         const oldPrint = (await (async () => {
           const q = heldDoc(ctx, idp, {});
