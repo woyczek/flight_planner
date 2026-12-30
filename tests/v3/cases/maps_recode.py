@@ -27833,3 +27833,32 @@ def k3399(c):
     d = c.until_doc(PATH, lambda d: d and d.get('mission') is None and d.get('by') == 'maps', 'the exit written back on the return to the Map', timeout=10000)
     c.eq(d.get('mission'), None, 'the mission removed on the return to the Map', what='mission after the return')
     c.check_errors()
+
+
+@case('K3490', 'The Map, sheet expanded at 390 in portrait: the line of the cursor, once it says something, lies ON the top of the profile — the profile keeps its height '
+      'under the finger (nothing jumps) — and takes no room while empty; wide, it keeps its own band', 'D', tags=('maps', 'sheet'), designs=('standard',), night=False,
+      screens=False, langs4=False,
+      rule='The ergonomist (23 Dec 2026, lot 265ca7e8fd redone on the head of 30 Dec): the empty band already disappeared (29 Dec); without the overlay the profile lost '
+           '34 px as soon as a finger touched it')
+def k3490(c):
+    if c.lang != 'fr':
+        return
+    c.open('maps', docs=fdocs(_nf_pts_flight()), flight=False, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!window.__mp.S.prof?.plan && !!window.__mp.S.profBox && !window.__mp.S.profBox.hidden", timeout=20000, what='the profile')
+    if c.width < 1000:
+        c.drag('.mp-grip', -300)
+    c.wait(1200)
+    m = """() => { const S = window.__mp.S, b = e => e.getBoundingClientRect(); return [Math.round(b(S.profBox).height), Math.round(b(S.stripEl).height), Math.round(b(S.stripEl).top - b(S.profBox).top)] }"""
+    empty = c.js(m)
+    c.js("() => { window.__mp.S.stripEl.textContent = 'FL085 · 12 NM'; return true }")
+    c.wait(300)
+    said = c.js(m)
+    c.js("() => { window.__mp.S.stripEl.textContent = ''; return true }")
+    if c.width < 1000:
+        c.ok(empty[1] == 0 and said[0] == empty[0] and said[1] > 0 and 0 <= said[2] <= 12, f'{empty} {said}',
+             'empty: no room; said: on the top of the profile, the profile the same height')
+    else:
+        c.ok(empty[1] == 0 and said[1] > 0 and said[2] >= said[0] - 2, f'{empty} {said}', 'wide: its own band under the profile')
+    c.check_errors()

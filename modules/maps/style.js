@@ -173,6 +173,11 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 /* la ligne du curseur, vide sans curseur, laisse sa hauteur au profil : pas de blanc entre le profil et les notes (l'ergonome, 29 déc. 2026) */
 [data-module="maps"] .mp-strip:empty{display:none}
 [data-module="maps"] .mp-strip{flex:none;height:34px;overflow-y:auto;font-size:var(--sog-size-xs);line-height:16px;padding:1px 0;font-variant-numeric:tabular-nums}
+/* au téléphone en portrait, la ligne du curseur se pose SUR le haut du profil : le profil ne change pas de hauteur sous le doigt (l'ergonome, 23 déc. 2026) */
+@media (max-width:999px) and (orientation:portrait){
+[data-module="maps"] .mp-dprof{position:relative}
+[data-module="maps"] .mp-strip{position:absolute;left:10px;right:10px;top:4px;z-index:2;height:auto;max-height:34px;padding:1px 6px;background:var(--sog-surface);border:1px solid var(--sog-border);pointer-events:none}
+}
 [data-module="maps"] .mp-box{container-type:inline-size}
 :is([data-module="maps"],.f-overlay) .mp-choice{display:grid;place-items:center;width:var(--sog-touch);height:var(--sog-touch);min-height:0;padding:0;border:1px solid var(--sog-border);border-radius:var(--sog-radius);background:var(--sog-surface);color:var(--sog-fg);font:inherit;cursor:pointer}
 .f-overlay .mp-mode-opts{position:absolute;right:60px;top:8px;z-index:8;pointer-events:auto;display:flex;gap:4px;padding:4px;width:max-content;max-width:calc(100cqw - 16px);flex-wrap:wrap;box-sizing:border-box;border:1px solid var(--sog-border);border-radius:var(--sog-radius);background:var(--sog-surface);box-shadow:0 4px 12px #0000001f}

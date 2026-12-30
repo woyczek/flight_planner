@@ -2067,7 +2067,7 @@ The ETAs and the planned position are **derived**, never read from `progress`: `
 | chips | `.mp-chip[data-view=profile\|weather]` and `.mp-chip[data-legend]`; legend overlay `.mp-legend`, rows with `.mp-lg-sw` / `.mp-lg-svg[data-key]`; "Whole flight" `.mp-whole` |
 | profile | `.mp-dprof` (the sheet's drawing area) > `.mp-prof` (`role="img"`) > `canvas.mp-pc` (the drawing) and `canvas.mp-pcur` (the cursor); `canvas.mp-pc` carries `data-axis="1"` (last distance row inside), `data-marks` (route points drawn), `data-window` (`from,to` NM), `data-scale` (`bottom,top` ft), `data-plot` (left, right px), `data-ticks` (NM) |
 | weather cut | body `data-axis="1"`, `data-window`, `data-top` (ft), `data-strips` |
-| strip, notes | `.mp-strip`, `.mp-notes` (not shown at the default position) |
+| strip, notes | `.mp-strip`, `.mp-notes` (not shown at the default position); the strip takes no room while empty, and on a phone in portrait it lies on the top of the profile, which keeps its height under the finger (K3490) |
 | airspaces | `.mp-lv` (content), `.mp-lv-col` (graph column), `.mp-lv-list`, `.mp-lv-n`, `.mp-lv-name`, `.mp-lv-lim`, `.mp-lv-unk` (unreadable ceiling), `details.mp-lv-also` |
 | choose mode | `.mp-box.mp-choosing` (the base map dimmed); body `.mp-dbody[data-kind=choose]` > `.mp-ch[data-family]` > `.mp-ch-chips` (`.mp-ch-chip[data-rwy]`, `aria-pressed`) and `.mp-ch-list` of `.mp-ch-row[data-id]` (`data-id=none` first; `data-hl`; `--c` the hue) |
 | tooltip | `.mp-tip.mp-hover`, its "Aussi ici" line `.mp-also` |
