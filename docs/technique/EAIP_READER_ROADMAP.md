@@ -1,5 +1,29 @@
 # eAIP reader roadmap and session handoff
 
+## Current extension: shared indexed IndSub AWY
+
+| Country / retained issue | AWY | Points | SID | STAR | APP | Measured reading / watch |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Saudi Arabia, 29 October 2026, AMDT 11/2026 | 1-I | 1-I | 0 assessed | 0 assessed | 0 | 1038 legs, 170 joined routes, 561 points; 1038 directions, 1015 numeric bands. 179 unread, four distance rejects, 13 gaps. Member edition unverified. |
+| Taipei FIR, 24 December 2026, AMDT 6/2026 | 1-I | 1-I | 0 assessed | 0 assessed | 0 | 170 legs, 22 ordinary routes, 170 points; all directions, 19 numeric bands. 24 unread; TRANSITION members excluded, member edition unverified. |
+
+[Declarations, limits, original proof and continuation](EAIP_INDEXED_INLINE_REUSE.md).
+Both are author candidates, not active AeroDB wiring/installations. The shared
+IndSub variant reuses capture, position, source, direction and geometry kernels;
+no national parser copy. 619 focused cases pass and 21 previous complete AWY
+conversions stay identical with the owner stamp held equal. OERK/RCTP originals
+refuse the existing procedure cell budget, so no SID/STAR/APP gain is claimed.
+Saudi BASELINE AIXM remains a separate structural debt, not SNAPSHOT coverage.
+The author guard retains the expected existing-module review, not intake approval.
+
+Next: qualify a section-scoped procedure capture and published identity before
+adding declarations, preserve Taipei TRANSITION names, and review saved Saudi
+unknown rows/distance pairs without relaxing tolerances. Read current origin/v3
+SPEC before each writing iteration. Originals remain local-first in data/local;
+use invented cases, pure bounded readers, no noreg/browser/active install/push,
+final rebase and final-only commits. This is the single journal. E:/DEFA-new
+stays read-only. VAC panel not replayed; LFSB remains technical debt.
+
 ## Current extension: Korea/UAE AWY and paragraph-titled SID/STAR
 
 | Country / retained edition | AWY | Points | SID | STAR | APP | Measured reading / watch |

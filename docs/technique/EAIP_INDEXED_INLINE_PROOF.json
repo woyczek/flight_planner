@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "baseline": "396627bf3801aecfe42c82259ea4f21650127e04",
+  "authorCandidatesOnly": true,
+  "countries": [
+    {
+      "schema": 1,
+      "country": "Saudi Arabia",
+      "retainedIssue": {
+        "latest": {
+          "date": "2026-10-29",
+          "amdt": "11/2026"
+        },
+        "pages": 171
+      },
+      "originalRouteMembers": 170,
+      "profile": "docs\\technique\\EAIP_SAUDI_PROFILE_CANDIDATE.json",
+      "points": 561,
+      "segments": 1038,
+      "joinedRoutes": 170,
+      "directions": 1038,
+      "numericBands": 1015,
+      "navigationSpecs": 630,
+      "stats": {
+        "rows": 3578,
+        "cells": 22080,
+        "headers": 2,
+        "routes": 170,
+        "unread": 179,
+        "deleted": 0,
+        "distance_rejected": 4,
+        "published_gaps": 13,
+        "unsupported_tables": 0,
+        "conflicting_points": 0,
+        "precision_reconciled": 0,
+        "unjoined": 196
+      },
+      "repeatIdentical": true,
+      "convertedSha256": "b1f893310f959828ed148b4755bbc0aa96727b1d5ed17a98be72ac7005d5948c",
+      "memberEditionQualified": false,
+      "installation": false,
+      "archiveSha256": "6d2975779e662826c4eba2558610956da6c840092192f230ca8219bd349a5669",
+      "excludedTransitionMembers": [],
+      "procedures": {
+        "schema": 1,
+        "icao": "OERK",
+        "sha256": "452845374c6b66c21b5b4fda201d4243e348116749fa6735261b7f468e16cfd7",
+        "source": "https://aimss.sans.com.sa/assets/FileManagerFiles/AIRAC%20AIP%20AMDT%2011_26_2026_10_29/eAIP/AD%202%20OERK%20RIYADH%20-%20KING%20KHALED%20INTERNATIONAL-en-US.html",
+        "bytes": 1011834,
+        "installed": false,
+        "candidate": false,
+        "captureRefusal": "HTML cell text bound",
+        "readings": {
+          "SID": {
+            "refused": "HTML cell text bound"
+          },
+          "STAR": {
+            "refused": "HTML cell text bound"
+          }
+        }
+      }
+    },
+    {
+      "schema": 1,
+      "country": "Taipei FIR",
+      "retainedIssue": {
+        "latest": {
+          "date": "2026-12-24",
+          "amdt": "6/2026"
+        },
+        "pages": 23
+      },
+      "originalRouteMembers": 22,
+      "profile": "docs\\technique\\EAIP_TAIPEI_PROFILE_CANDIDATE.json",
+      "points": 170,
+      "segments": 170,
+      "joinedRoutes": 22,
+      "directions": 170,
+      "numericBands": 19,
+      "navigationSpecs": 41,
+      "stats": {
+        "rows": 640,
+        "cells": 3691,
+        "headers": 2,
+        "routes": 22,
+        "unread": 24,
+        "deleted": 0,
+        "distance_rejected": 0,
+        "published_gaps": 0,
+        "unsupported_tables": 0,
+        "conflicting_points": 0,
+        "precision_reconciled": 0,
+        "unjoined": 24
+      },
+      "repeatIdentical": true,
+      "convertedSha256": "314441199bd008232ef489d5667fbcf9ef718ef5855e5b7cbd8d3358ca180cdb",
+      "memberEditionQualified": false,
+      "installation": false,
+      "archiveSha256": "681d930d5351417ba90bd65c61dd110f0f2404966f594ee5e23f1f85e5e3ca47",
+      "excludedTransitionMembers": [
+        "RC-ENR 3.1 B1 TRANSITION-en-GB.html",
+        "RC-ENR 3.1 J1 TRANSITION-en-GB.html",
+        "RC-ENR 3.1 J4 TRANSITION-en-GB.html",
+        "RC-ENR 3.1 J5 TRANSITION-en-GB.html",
+        "RC-ENR 3.1 J7 TRANSITION-en-GB.html",
+        "RC-ENR 3.1 V12 TRANSITION-en-GB.html",
+        "RC-ENR 3.1 V14 TRANSITION-en-GB.html",
+        "RC-ENR 3.1 V21 TRANSITION-en-GB.html",
+        "RC-ENR 3.1 V23 TRANSITION-en-GB.html",
+        "RC-ENR 3.1 V25 TRANSITION-en-GB.html",
+        "RC-ENR 3.2 L1 RNAV TRANSITION-en-GB.html",
+        "RC-ENR 3.2 L2 RNAV TRANSITION-en-GB.html",
+        "RC-ENR 3.2 L3 RNAV TRANSITION-en-GB.html",
+        "RC-ENR 3.2 L4 RNAV TRANSITION-en-GB.html",
+        "RC-ENR 3.2 T1 RNAV TRANSITION-en-GB.html",
+        "RC-ENR 3.2 T11 RNAV TRANSITION-en-GB.html",
+        "RC-ENR 3.2 T13 RNAV TRANSITION-en-GB.html",
+        "RC-ENR 3.2 T15 RNAV TRANSITION-en-GB.html",
+        "RC-ENR 3.2 T3 RNAV TRANSITION-en-GB.html",
+        "RC-ENR 3.2 T5 RNAV TRANSITION-en-GB.html",
+        "RC-ENR 3.2 T7 RNAV TRANSITION-en-GB.html"
+      ],
+      "procedures": {
+        "schema": 1,
+        "icao": "RCTP",
+        "sha256": "d548b0de63c022a86a462b39eb945969cb70c5e01a8021d75d593e04a699534e",
+        "source": "https://ais.caa.gov.tw/eaip/AIRAC%20AIP%20AMDT%2006-26_2026_12_24/eAIP/RC-AD%202%20RCTP%20%E8%87%BA%E7%81%A3%E6%A1%83%E5%9C%92%E5%9C%8B%E9%9A%9BTAIPEI-TAIWAN%20TAOYUAN%20INTL-en-GB.html",
+        "bytes": 983665,
+        "installed": false,
+        "candidate": false,
+        "captureRefusal": "HTML cell text bound",
+        "readings": {
+          "SID": {
+            "refused": "HTML cell text bound"
+          },
+          "STAR": {
+            "refused": "HTML cell text bound"
+          }
+        }
+      }
+    }
+  ],
+  "focusedTests": 619,
+  "previousConversionsPreserved": 21,
+  "browser": false,
+  "noreg": false,
+  "vacPanel": "not-replayed",
+  "LFSB": "technical-debt"
+}

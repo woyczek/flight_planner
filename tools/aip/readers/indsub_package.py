@@ -25,7 +25,7 @@ from aip.common import MAX_NM, Refusal  # noqa: E402
 from aip.html_tables import PointRegistry, Tables, cells, cover_edition, is_id, nm, point_of  # noqa: E402
 
 FAMILY = 'indsub_package'
-READING = 3
+READING = 4
 MAX_PAGES = 64
 MAX_MEMBER_CHARS = 8000000
 _POS = re.compile(r'\b(\d{6}(?:\.\d+)?[NS])\s*(\d{7}(?:\.\d+)?[EW])\b', re.A)
@@ -59,6 +59,9 @@ def _direction(box):
 
 def identify(members, profile):
     """The edition of the package (`aip.html_tables.cover_edition`): not-enr when the country or the publisher is not printed on the cover or the parts are not the ENR 4.4 and the ENR 3.2, no-amendment when the date or the amendment is unreadable or of another year."""
+    if (profile.get('layout') or {}).get('routeLayout') == 'indexed-inline':
+        from aip.indexed_inline import identify as identify_indexed
+        return identify_indexed(members, profile)
     if (profile.get('layout') or {}).get('routeLayout') == 'subsection-inline':
         from aip.indsub_sections import identify as identify_sections
         return identify_sections(members, profile)
@@ -72,6 +75,9 @@ def read(members, profile):
     """{ points, segments, extra, stats } of the package; a layout of the profile that does not fit the pages (a column outside the row, an unknown direction mode) is a Refusal `not-enr`, never an error up to the server."""
     try:
         choice = (profile.get('layout') or {}).get('routeLayout', 'indsub')
+        if choice == 'indexed-inline':
+            from aip.indexed_inline import read as read_indexed
+            return read_indexed(members, profile)
         if choice == 'subsection-inline':
             from aip.indsub_sections import read as read_sections
             return read_sections(members, profile)

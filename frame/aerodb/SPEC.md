@@ -5986,3 +5986,53 @@ successful prefix. Invented cases admit each main exact bound and reject beyond,
 prove both kinds/directions/positions, isolate damage, and replay identically
 with/without preceding outputs/base-shaped files and across process hash seeds.
 First registration, country case allocation and assembly remain separate.
+
+
+#### Indexed inline-point IndSub package facts
+
+The existing indsub_package family additionally accepts the closed
+routeLayout indexed-inline. CoverStyle is visible-airac or registered-airac;
+parts is a nonempty unique subset of 3.1/3.2, bounds is an ordered geographic
+box, datum is WGS84, datumRef is GEN 2.1, and authorityStatement is literal
+bounded source text. No pattern, host, filename or country selects code.
+Cover, GEN 0.1, GEN 2.1, ENR 4.4 and original menu are mandatory roles;
+registered-airac additionally needs GEN 0.2. Routes/routes2/routes3 carry
+one to 64 members each, 192 total. Every original is at most 8,000,000 UTF-8
+bytes and the supplied set at most 64,000,000 bytes. There are at most
+100,000 rows/cells, 20,000 points, 60,000 legs and 16,000,000 compact JSON
+characters; the shared per-table limits also apply. Retained evidence is
+charged before it accumulates. Refusals use the common closed reasons.
+
+The cover prints effective/publication dates and the country. The exact
+publishing statement must appear in GEN. A visible AIRAC number, or the latest
+consistent AIRAC register row matching both cover dates, establishes the issue.
+GEN 2.1 must print the complete global WGS84 statement; contradictory datum
+evidence refuses. Every consumed original member must be explicitly linked
+by the supplied original menu. Collapsed menu branches are links, deleted
+ones are not. This only establishes supplied-cover/menu association:
+member freshness remains unverified, retained on every leg as
+member-edition-unverified and editionBasis supplied-cover-and-menu-only.
+No caller may treat it as certified member publication metadata.
+
+Seven/eight-column conventional/RNAV tables need the complete closed header,
+physical spans, numbering, route title and agreeing subsection table class.
+Duplicate source route tables refuse. Only a printed distance and two own
+valid points satisfying the common 2 percent/0.25 NM rule produce a leg.
+Unread/deleted positions, distances and blank gaps break adjacency and are
+counted. Amendment damage in one cell cannot become an unmarked fact from
+that cell; unrelated changed remarks do not erase intact coordinates.
+Full compact or symbol DMS positions and explicitly typed NDB/other supported
+beacon identifiers use the common coordinate/point registry. No external
+point/base lookup repairs a missing route position.
+
+Printed source-column magnetic angles are observations, never a deduced
+true or reciprocal track or permission. Explicit odd/even arrows supply
+F/B relative to source point order. Damaged arrows leave permission unknown.
+Upper/lower limits and a separately printed minimum flight altitude stay
+separate. UNL, surface and unspecified altitude references are not invented
+numeric absolute limits; extra constraints remain source evidence requiring
+review. The reader returns only points, segments, extra and integer stats;
+common conversion stamps the sole reading version, schema, source-read issue
+and each original raw-byte sha256, preserves row/column evidence and never
+invents a PDF page for HTML. No file, network, base, preceding output or clock
+is consumed by this reader. Candidate declarations do not activate an intake.

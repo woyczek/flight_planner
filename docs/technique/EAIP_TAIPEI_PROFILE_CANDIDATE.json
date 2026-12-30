@@ -1,0 +1,71 @@
+{
+  "id": "taipei_indexed",
+  "zone": "tw",
+  "country": "Taipei FIR",
+  "publisher": "Civil Aviation Administration",
+  "kind": "enr",
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "reader": "indsub_package",
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "taipei_indexed_{amendment}_{deposit}.geojson",
+  "cases": [],
+  "members": {
+    "cover": "RC-Cover Page-en-GB.html",
+    "gen": "eAIP/RC-GEN 0.1-en-GB.html",
+    "datum": "eAIP/RC-GEN 2.1-en-GB.html",
+    "menu": "eAIP/menu.html",
+    "points": "eAIP/RC-ENR 4.4-en-GB.html",
+    "routes": [
+      "eAIP/RC-ENR 3.1 A1-en-GB.html",
+      "eAIP/RC-ENR 3.1 A577-en-GB.html",
+      "eAIP/RC-ENR 3.1 B576-en-GB.html",
+      "eAIP/RC-ENR 3.1 B591-en-GB.html",
+      "eAIP/RC-ENR 3.1 G581-en-GB.html",
+      "eAIP/RC-ENR 3.1 G587-en-GB.html",
+      "eAIP/RC-ENR 3.1 G86-en-GB.html",
+      "eAIP/RC-ENR 3.1 R583-en-GB.html",
+      "eAIP/RC-ENR 3.1 R595-en-GB.html",
+      "eAIP/RC-ENR 3.1 W2-en-GB.html",
+      "eAIP/RC-ENR 3.1 W4-en-GB.html",
+      "eAIP/RC-ENR 3.1 W6-en-GB.html",
+      "eAIP/RC-ENR 3.1 W8-en-GB.html",
+      "eAIP/RC-ENR 3.2 M646-en-GB.html",
+      "eAIP/RC-ENR 3.2 M750-en-GB.html",
+      "eAIP/RC-ENR 3.2 N892-en-GB.html",
+      "eAIP/RC-ENR 3.2 Q11-en-GB.html",
+      "eAIP/RC-ENR 3.2 Q12-en-GB.html",
+      "eAIP/RC-ENR 3.2 Q13-en-GB.html",
+      "eAIP/RC-ENR 3.2 Q14-en-GB.html",
+      "eAIP/RC-ENR 3.2 R200-en-GB.html",
+      "eAIP/RC-ENR 3.2 R596-en-GB.html"
+    ]
+  },
+  "layout": {
+    "routeLayout": "indexed-inline",
+    "coverStyle": "visible-airac",
+    "parts": [
+      "3.1",
+      "3.2"
+    ],
+    "bounds": [
+      18,
+      30,
+      115,
+      126
+    ],
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1",
+    "authorityStatement": [
+      "The AIP Taipei FIR is published by the Civil Aviation Administration of the",
+      "Republic of China."
+    ]
+  }
+}

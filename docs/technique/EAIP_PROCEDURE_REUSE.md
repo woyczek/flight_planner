@@ -4,7 +4,7 @@
 
 | Reader | Recognized form | Declaration settings | Not read or not established |
 | --- | --- | --- | --- |
-| indsub_package | Classic inline-point, banded-inline and eight-column subsection IndSub tables. | Closed routeLayout, source-role member lists, ownership/datum inputs and geographic bounds; users remain derived from declarations. | Arbitrary reordered structures, operational availability, uninterpreted chapter restrictions, or procedures from an AWY declaration. |
+| indsub_package | Classic inline-point, banded-inline, eight-column subsection and indexed seven/eight-column IndSub tables. | Closed routeLayout, source-role member lists, ownership/datum inputs and geographic bounds; users remain derived from declarations. | Arbitrary reordered structures, operational availability, uninterpreted chapter restrictions, or procedures from an AWY declaration. |
 
 The retained EPWA SID/STAR/RNP examples contain genuine sequence coding, but a
 sia-code detection loses route ownership or constraints on those physical
@@ -324,3 +324,11 @@ Declared live consumers still derive from registrations. The new adapter is a
 structural layout, not a national copy; its public kernels remain covered by
 all existing family cases. Future compatible countries add a declaration and
 their own invented cases. Existing merged-ID and native PDF layouts are unchanged.
+
+
+Indexed IndSub checkpoint: the shared variant additionally accepts a supplied
+cover/GEN/menu association, with per-member freshness explicitly unverified.
+Declaration settings choose closed cover style, parts, literal authority,
+original role members and bounds. Ordinary route designators are supported;
+TRANSITION ownership, arbitrary headers and operational permissions are not.
+Users are derived from declarations. [Source replay](EAIP_INDEXED_INLINE_REUSE.md).

@@ -109,3 +109,5 @@ documentation | docs/technique/EAIP_MOLDOVA_SHARED_REUSE.md | new | Grille SID/S
 documentation | docs/technique/EAIP_READER_ROADMAP.md | changed | Journal Codex unique, état Myanmar AWY et preuves ; édition courante et intégration à qualifier | eAIP
 documentation | docs/technique/EAIP_DIRECT_ROWS_REUSE.md | new | Voies Mongolie/Bahreïn, preuves et bornes ; rejets Bahreïn et procédures métriques à qualifier | eAIP
 documentation | docs/technique/EAIP_KOREA_UAE_SHARED_REUSE.md | new | AWY Corée/Émirats et codage HTML SID/STAR partagé ; géométrie et intégration à qualifier | eAIP
+
+documentation | docs/technique/EAIP_INDEXED_INLINE_REUSE.md | new | Voies partagées Arabie/Taipei, preuves et bornes ; fraîcheur membres, TRANSITION et procédures à qualifier | eAIP
