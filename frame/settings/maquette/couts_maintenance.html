@@ -26,7 +26,6 @@
           <label class="f-field">Grande révision tous les (h)<input type="number" inputmode="decimal" min="1" step="any" value="" placeholder="" data-cost="maintenance.defaults.overhaulEveryH"></label>
           <h3>Coûts</h3>
           <label class="f-field">Monnaie<select data-cost="currency"><option value="">—</option><option value="EUR" selected>EUR</option><option value="USD">USD</option><option value="GBP">GBP</option><option value="CHF">CHF</option><option value="CAD">CAD</option><option value="AUD">AUD</option><option value="NZD">NZD</option><option value="JPY">JPY</option><option value="SEK">SEK</option><option value="NOK">NOK</option><option value="DKK">DKK</option><option value="PLN">PLN</option></select></label>
-          <p class="f-muted" data-say="currency">Changer la monnaie ne convertit rien : le coût horaire, le prix du carburant et les coûts déjà saisis gardent leurs nombres.</p>
           <label class="f-field">Coût horaire (par heure bloc)<input type="number" inputmode="decimal" min="0" step="any" value="" data-cost="hourlyCost"></label>
           <label class="f-field">Prix du carburant<input type="number" inputmode="decimal" min="0" step="any" value="1.85" data-cost="fuel.price.value"></label>
           <label class="f-field">Prix du carburant, par<select data-cost="fuel.price.per"><option value="L" selected>litre</option><option value="kg">kilo</option></select></label>
@@ -34,7 +33,7 @@
           <label class="f-field">Kérosène (Jet A-1)<input type="number" inputmode="decimal" min="0.5" max="1" step="any" value="" placeholder="0,80" data-cost="fuel.density.jet"></label>
           <label class="f-field">Essence avion (100LL)<input type="number" inputmode="decimal" min="0.5" max="1" step="any" value="" placeholder="0,72" data-cost="fuel.density.avgas"></label>
           <p class="f-muted">Un champ vide veut dire « pas de défaut » : rien n’est supposé. Chaque valeur s’enregistre en quittant son champ, pour toute la compagnie (airline/settings.json).</p>
-          <p class="f-msg" data-kind="ok" data-msg>Enregistré : monnaie.</p>
+          <p class="f-msg" data-kind="ok" data-msg>Enregistré : prix du carburant.</p>
         </div>
       </li>
       <li data-admin="addPilot">
@@ -42,6 +41,16 @@
         <span class="f-muted">Pour un pilote qui n’a encore rien : le lien et le fichier de configuration.</span>
       </li>
     </ul>
+  </div>
+  <div class="f-card" data-card="admin-state2">
+    <h2>Même volet, après avoir choisi USD à la place d’EUR</h2>
+    <p class="f-muted">La monnaie enregistrée est EUR ; le champ en tient une autre, pas encore enregistrée : la phrase paraît, à la sortie du champ. Un premier choix, ou une carte qu’on ne fait que lire, ne la montre pas (premier état ci-dessus).</p>
+    <div class="f-adminpanel">
+      <h3>Coûts</h3>
+      <label class="f-field">Monnaie<select data-cost="currency"><option value="">—</option><option value="EUR">EUR</option><option value="USD" selected>USD</option><option value="GBP">GBP</option><option value="CHF">CHF</option></select></label>
+      <p class="f-muted" data-say="currency">Changer la monnaie ne convertit rien : le coût horaire, le prix du carburant et les coûts déjà saisis gardent leurs nombres.</p>
+      <label class="f-field">Coût horaire (par heure bloc)<input type="number" inputmode="decimal" min="0" step="any" value="320" data-cost="hourlyCost"></label>
+    </div>
   </div>
 </main>
 </body>
