@@ -196,7 +196,11 @@ export function init(tools) {
     yamlFile,
     state
   } = tools);
-  FI.init(tools);
+  FI.init({
+    ...tools,
+    dirty: edDirty,
+    reread: edReread
+  });
 }
 
 /** Le catalogue livré (catalog.yaml) : la promesse de sa lecture, une fois par page (une lecture en échec la laisse à refaire). */
@@ -768,8 +772,9 @@ function edSubtypes(s, fam, lang) {
 
 /** Ouvre l'éditeur : « new » (Créer), « edit » (Modifier) ou « dup » (Dupliquer) une ligne du registre. `draft` (SOG-0486) : le
  *  document d'un brouillon repris (edResume) — une création ou une copie le prend pour base, une modification relit d'abord le fichier
- *  de la mission (ce que « changé » et « Enregistrer » comparent) puis travaille sur le brouillon. */
-async function edOpen(s, mode, line = null, draft = null) {
+ *  de la mission (ce que « changé » et « Enregistrer » comparent) puis travaille sur le brouillon ; `since` : l'empreinte de la version sur
+ *  laquelle il a commencé. Une mission qu'on modifie est tenue ouverte (FI.open) : la version tenue est celle que l'atelier montre. */
+async function edOpen(s, mode, line = null, draft = null, since) {
   if (mode === 'new' || (mode === 'dup' && draft)) {
     const base = draft || ED.blank();
     s.ed = {
@@ -813,8 +818,9 @@ async function edOpen(s, mode, line = null, draft = null) {
   if (!path) return s.ctx.notify(s.tt(TX.edUnreadable, {
     e: s.tt(TX.regRefused)
   }), 'warn');
-  const got = await FI.read(s, path);
-  if (state() !== s) return;
+  const own = {}, // le document tenu ouvert d'une modification (own.held), posé sur la séance
+    got = await (mode === 'edit' ? FI.open(s, own, path, since) : FI.read(s, path));
+  if (state() !== s) return own.held?.stop();
   if (got.err) return s.ctx.notify(s.tt(TX.edUnreadable, {
     e: got.err
   }), 'warn');
@@ -826,6 +832,7 @@ async function edOpen(s, mode, line = null, draft = null) {
   if (mode === 'dup' && !cadre.family) cadre.family = line.row.family;
   if (mode === 'dup') cadre.id = ED.numbering(allRows(s), cadre.family, edLetter(s, cadre.family)).id;
   s.ed = {
+    ...own,
     mode,
     // une mission qu'on modifie sur un téléphone : tous les groupes repliés, chacun dit son contenu en une ligne ; une copie s'ouvre
     // sur son Cadre, comme une mission neuve (son identifiant et son titre sont à donner)
@@ -855,6 +862,28 @@ async function edOpen(s, mode, line = null, draft = null) {
   }
   edDeclare(s);
   edCatalog(s);
+  draw(s);
+}
+
+/** La mission a changé ailleurs (sans saisie en cours, ou sa saisie abandonnée par « Recharger ») : une séance neuve sur la version lue, au même
+ *  endroit de l'atelier (onglet, groupe, voile), sans brouillon. Supprimée ou illisible : l'atelier se ferme sur le registre et le dit, comme à
+ *  l'ouverture d'un tel fichier. */
+function edReread(s, v) {
+  const e = s.ed,
+    got = FI.parse(s, v);
+  edDraftDone(s, e); // la séance d'avant est abandonnée : son brouillon aussi
+  if (got.err) {
+    s.ed = null;
+    s.ctx.unsaved?.(null);
+    draw(s);
+    if (s.reg) regLoad(s);
+    return s.ctx.notify(s.tt(TX.edUnreadable, {
+      e: got.err
+    }), 'warn');
+  }
+  s.ed = FI.session(e, got.doc);
+  edLoadStep(s.ed);
+  edDeclare(s);
   draw(s);
 }
 
@@ -3449,6 +3478,7 @@ export function edAfter(s) {
         // le cadre a laissé partir un atelier changé (son brouillon le garde, edDeclare) : une seule notification, une fois l'écrit CONFIRMÉ
         if (edDraftLast(live, live.ed) && dirty) edDraftSaid(live, live.ed);
       }
+      FI.follow(null); // le fichier de la mission n'est plus suivi (la séance gardée le reprend à son retour)
       edAdStop();
       kwStop(); // SOG-0508 : la fenêtre des briques, posée hors du module
       return EM.stop();
@@ -3461,11 +3491,14 @@ export function edAfter(s) {
       clearTimeout(e.draftTimer); // l'attente d'avant le départ parlait de l'ancien écran
       e.draftTimer = 0;
       s.ed = e;
+      // changée pendant l'absence : l'outil le dit, « Enregistrer » demande
+      if (e.held) FI.hold(s, e, e.path, FI.printOf(e)).ready.catch(() => 0);
       edDeclare(s);
       edCatalog(s);
       draw(s); // ce dessin rappelle edAfter(s), cette fois avec s.ed : la carte et le reste reviennent comme à un dessin ordinaire
       return edDraftKeep(s, e); // et UN écrit du brouillon est retenté (SOG-0607 : un refus d'avant le départ n'arrête jamais les essais)
     }
+    FI.follow(s.ed);
     if (!s.ed) {
       edAdStop();
       kwStop();
@@ -4423,7 +4456,12 @@ async function edSave(s) {
   try {
     if (!globalThis.jsyaml) await FI.yamlReady();
     const doc = ED.withShownRoute(edDoc(e, c)); // SOG-0684 : route_order écrit depuis l'ordre montré
-    await s.ctx.data.put(path, ED.yamlText(doc, globalThis.jsyaml), {
+    const text = ED.yamlText(doc, globalThis.jsyaml),
+      // la mission ouverte s'écrit sur la version que l'atelier tient ; « Annuler » à la question n'écrit rien, registre compris
+      own = e.held && path === e.path;
+    if (own) {
+      if (!(await FI.save(e, text))) return;
+    } else await s.ctx.data.put(path, text, {
       module: 'missions'
     });
     s.tree?.add(path); // SOG-0365 : écrit sur cet appareil, il y est jouable
@@ -4483,6 +4521,7 @@ async function edSave(s) {
     // SOG-0485 : le groupe resté déplié (Récit, Équipes, Risques, Chronologie) relit ses lignes du fichier enregistré — sans cela ses
     // champs se montraient vides (« le brief est vidé ») et ce qu'on y tapait ensuite n'était jamais écrit
     edLoadStep(e);
+    if (!own) FI.hold(s, e, path).ready.catch(() => 0); // un fichier neuf : tenu ouvert à son tour (le dessin qui suit le fait suivre)
     s.ctx.notify(regErr ? s.tt(TX.edRegLater, {
       e: regErr
     }) : s.tt(TX.edSaved), regErr ? 'warn' : 'ok');
@@ -5193,7 +5232,8 @@ function edDraftWrite(s, e) {
     key,
     mode: e.mode,
     title: c.title,
-    text
+    text,
+    print: FI.printOf(e)
   });
   if (!rec) return false;
   e.draftDoc = doc;
@@ -5301,7 +5341,7 @@ async function edResume(s, key) {
     if (!line) return s.ctx.notify(s.tt(EDTX.draftGone, {
       id: key
     }), 'warn');
-    await edOpen(s, 'edit', line, d.doc);
+    await edOpen(s, 'edit', line, d.doc, d.print);
   } else await edOpen(s, d.mode, null, d.doc);
   if (state() === s && s.ed?.draftKey === key) s.ctx.notify(s.tt(EDTX.draftBack), 'info');
 }

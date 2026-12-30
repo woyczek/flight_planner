@@ -488,3 +488,9 @@
   - A list with a line more or less than its translation is late even without a fingerprint: line by line, a hazard would be shown with the
     mitigation of another. The translation of such a list is shown alone, never mixed with French lines.
   - Known: a risk removed in the workshop leaves its translations too, and yet the risks are said late (the French did change).
+- **30 Dec 2026 — the workshop holds its mission open, as the report does** (the ergonomist: one rule for every form that stays open, no fix of one module).
+  - The version compared is the version shown: the document of the workshop comes from the held version, not from an earlier read of the file.
+  - A mission deleted elsewhere with nothing typed closes the workshop: there is nothing of the author's to keep. With typing in progress it stays, and the
+    question of the tool says that saving creates it again.
+  - The line of the registry is written after the mission only: a refused replacement leaves both files as they are.
+  - The registry itself is not held: its lines are changed one by one on the version read just before the write.

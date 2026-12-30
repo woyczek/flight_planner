@@ -21968,3 +21968,185 @@ def n401(c):
     got = c.js(states, text)
     c.eq([got[0].pop('title'), set(got[0].values())], ['late', {'ok'}], 'the title alone is late, the other texts are up to date', what='after')
     c.js(_REG_CLEAR)
+
+
+# 30 Dec 2026: the workshop holds the file of its mission open (frame/lib/held_doc.js, plugged by modules/missions/editor_file.js), as the report does (K3460-K3462)
+_HELD_PATH = 'missions/X_REG/X-001A/missionX-001A.yaml'
+_HELD_OTHER = _ED_FULL.replace('title: ', 'title: Version de l’autre appareil — ', 1)
+_HELD_MINE = 'Ma saisie en cours'
+_HELD_TITLE = f"document.querySelector('{E} input[data-k=edtitle]')?.value"
+
+
+def _held_open(c):
+    """The invented mission X-001A in the WHOLE workshop, the Cadre unfolded (a screen unfolds it at the opening, a phone does not)."""
+    reg_open(c, _ED_TEXTS)
+    c.tap(f'{R} [data-rowid="X-001A"]')
+    c.tap(f'{R} [data-regsheet] [data-do="edmodify"]')
+    ed_reveal(c)
+    _tab(c, 'mission')
+    if not c.count(f'{E} input[data-k=edtitle]'):
+        c.tap(f'{E} [data-steps] [data-step="cadre"]')
+        _tab(c, 'mission')
+    c.until(f"!!document.querySelector('{E} input[data-k=edtitle]')", what='the Cadre unfolded')
+
+
+def _held_elsewhere(c, text):
+    """Another writer (a synchronisation, another tab) changes the file of the mission under the open workshop; None deletes it."""
+    c.js("""async ([p, t]) => { const d = FrameData.adapter({ id: 'elsewhere', writes: [{ prefix: 'missions/', merge: 'record' }] });
+      return t === null ? d.remove(p) : d.put(p, t) }""", [_HELD_PATH, text])
+
+
+def _held_title(c):
+    """The title written in the file kept on the device."""
+    return c.js(f"async (p) => {{ const t = await ({_TEXT_OF})(p); return t && globalThis.jsyaml.load(t).title }}", _HELD_PATH)
+
+
+def _held_asked(c, what):
+    """« Enregistrer » asks the question of the frame."""
+    c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")  # at 390 a note covers the foot
+    c.tap(f'{E} [data-do="edsave"]')
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what=what, timeout=8000)
+
+
+def _held_note(c, piece, what):
+    c.until(f"(window.__notes || []).some(n => n.replace(/[\\s\\u00a0\\u202f]+/g, ' ').includes({json.dumps(piece)}))", timeout=8000, what=what)
+
+
+@case('N403', 'Missions › the workshop open on a mission with typing in progress, the mission changed on another device: nothing moves on screen, the warning of the '
+      'frame says it; « Enregistrer » asks before replacing — « Annuler » writes nothing, neither the mission nor its line of the registry; « Enregistrer ma '
+      'version » writes mine and keeps the other version in the conflicts', 'N', tags=('missions', 'data'), designs=('standard',), screens=True, langs4=True,
+      rule='the ergonomist, 30 Dec (the rule of EVERY form that stays open on a document, frame/INTEGRATION.md « A screen that stays open on a document »): '
+      'edSave wrote the version of the opening over the one received since, without a word; the words are the tool\'s; invented mission')
+def n403(c):
+    mine = {'fr': 'Enregistrer ma version', 'en': 'Save my version', 'de': 'Meine Version speichern', 'es': 'Guardar mi versión'}[c.lang]
+    typing = {'fr': 'pendant votre saisie', 'en': 'while you were typing', 'de': 'Während Ihrer Eingabe', 'es': 'mientras escribía'}[c.lang]
+    _held_open(c)
+    reg0 = c.js(_TEXT_OF, 'missions/mission_registry.yaml')
+    other = c.js("async (t) => globalThis.jsyaml.load(t).title", _HELD_OTHER)
+    _ed_fill(c, 'edtitle', _HELD_MINE)
+    c.page.keyboard.press('Tab')
+    _held_elsewhere(c, _HELD_OTHER)
+    c.wait(1200)
+    c.eq(c.js(_HELD_TITLE), _HELD_MINE, 'typing in progress: nothing moves on screen', what='kept')
+    # the loss itself first (red before): « Enregistrer » asks, and « Annuler » leaves both files as they are
+    _held_asked(c, '« Enregistrer » asks first: the mission changed elsewhere since it was opened')
+    c.eq(norm(c.text('.f-modal [data-ok]')), norm(mine), 'the button of the question, the tool\'s', what='button')
+    c.page.mouse.move(2, 2)
+    c.shot(f'N403_{c.design}_{c.width}_{c.lang}_question.png')
+    c.tap('.f-modal [data-no]')
+    c.wait(800)
+    c.eq([_held_title(c), c.js(_TEXT_OF, 'missions/mission_registry.yaml') == reg0], [other, True],
+         '« Annuler »: nothing is written, neither the mission nor the registry', what='cancel')
+    c.eq([c.js(_HELD_TITLE), c.js(f"document.querySelector('{E} [data-do=edsave]').disabled")], [_HELD_MINE, False],
+         '« Annuler »: the workshop stays as typed, « Enregistrer » in hand', what='form')
+    _held_note(c, typing, 'the warning said the change while typing')
+    _held_asked(c, 'asked again')
+    c.tap('.f-modal [data-ok]')
+    c.until(f"!!document.querySelector('{E} [data-edpending]') && !document.querySelector('{E} [data-do=edsave]').disabled", timeout=10000, what='saved')
+    c.eq(_held_title(c), _HELD_MINE, '« Enregistrer ma version » writes it', what='mine')
+    c.ok(_HELD_MINE in (c.js(_TEXT_OF, 'missions/mission_registry.yaml') or ''), '', 'the line of the registry follows')
+    lost = c.js(f"() => FrameData.conflicts().then(cs => cs.filter(x => x.path === '{_HELD_PATH}').map(x => x.lost))")
+    c.ok(any(other in str(x) for x in lost), lost, 'the replaced version is kept in the conflicts (the sentence of the question is true)')
+    # saved, the workshop holds ITS version: a second change saves without a question
+    _tab(c, 'mission')
+    if not c.count(f'{E} input[data-k=edtitle]'):
+        c.tap(f'{E} [data-steps] [data-step="cadre"]')
+    _ed_fill(c, 'edtitle', _HELD_MINE + ' 2')
+    c.page.keyboard.press('Tab')
+    c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+    c.tap(f'{E} [data-do="edsave"]')
+    for _ in range(24):
+        if _held_title(c) == _HELD_MINE + ' 2':
+            break
+        c.wait(250)
+    c.eq([_held_title(c), c.count('.f-modal')], [_HELD_MINE + ' 2', 0], 'the next save asks nothing: no other version since', what='next')
+    c.js(_REG_CLEAR)
+
+
+@case('N404', 'Missions › the workshop open on a mission with nothing typed, the mission changed on another device: the workshop shows the latest version, on the same '
+      'tab and the same group, and the note says so; a change then saves on that version without a question; the mission deleted elsewhere: the workshop closes '
+      'on the registry and says its file does not read', 'N', tags=('missions', 'data'), designs=('standard',), screens=True, langs4=False,
+      rule='the ergonomist, 30 Dec (frame/lib/held_doc.js, as N403): the old version stayed on screen and the next « Enregistrer » wrote it back; invented mission')
+def n404(c):
+    _held_open(c)
+    other = c.js("async (t) => globalThis.jsyaml.load(t).title", _HELD_OTHER)
+    c.js("document.activeElement?.blur()")
+    _held_elsewhere(c, _HELD_OTHER)
+    c.until(f"{_HELD_TITLE} === {json.dumps(other)}", timeout=8000, what='the workshop shows the latest version, its group still unfolded')
+    _held_note(c, 'la version la plus récente est affichée', 'the note says it')
+    c.eq(c.js(f"document.querySelector('{E}').dataset.veil || ''"), '', 'unveiled it stays unveiled', what='veil')
+    c.shot(f'N404_{c.design}_{c.width}_{c.lang}_relu.png')
+    _ed_fill(c, 'edtitle', _HELD_MINE)
+    c.page.keyboard.press('Tab')
+    c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+    c.tap(f'{E} [data-do="edsave"]')
+    for _ in range(24):
+        if _held_title(c) == _HELD_MINE:
+            break
+        c.wait(250)
+    c.eq([_held_title(c), c.count('.f-modal')], [_HELD_MINE, 0], 'saved on the latest version, no question', what='saved')
+    c.until(f"!document.querySelector('{E} [data-do=edsave]').disabled", what='the save over')
+    c.js("document.activeElement?.blur()")
+    _held_elsewhere(c, None)
+    c.until(f"!document.querySelector('{E}') && !!document.querySelector('{R}')", timeout=8000, what='deleted elsewhere: the workshop closes on the registry')
+    want = norm(row(c, 'edUnreadable').split('{e}')[0])
+    c.ok(any(want in norm(n) for n in c.js('window.__notes || []')), c.js('window.__notes || []'), 'it says the file does not read')
+    c.js(_REG_CLEAR)
+
+
+@case('N405', 'Missions › a draft of a mission changed on another device since: resumed, the warning of the frame is there at once and « Enregistrer » asks; left and '
+      'resumed once more, the same; « Recharger » asks, then shows the latest version and the draft is gone; a draft whose print is not one is resumed as before',
+      'N', tags=('missions', 'data'), designs=('standard',), screens=False, langs4=False,
+      rule='the ergonomist, 30 Dec (held_doc.js `since` / `print`: the draft keeps the print of the version its typing started on): a draft resumed over a newer '
+      'mission wrote its old version without a question; invented mission')
+def n405(c):
+    draft = 'cache/missions/draft_X-001A.json'
+    clear = "document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__notes = []"
+    env = lambda: json.loads(c.js(_TEXT_OF, draft) or '{}')
+
+    def leave():
+        c.js(clear)
+        c.tap(f'{E} [data-do="edcancel"]')
+        c.until(f"!document.querySelector('{E}') && !!document.querySelector('{R}')", timeout=10000, what='back to the registry')
+        c.wait(500)
+
+    def resume(what):
+        c.js(clear)
+        c.ok(c.js(_DRAFT_RESUME, 'X-001A'), '', 'the entry of the resumption')
+        c.until(f"document.querySelector('{E} [data-edhead]')?.textContent.includes({json.dumps(_HELD_MINE)})", timeout=12000, what=what)
+
+    _held_open(c)
+    other = c.js("async (t) => globalThis.jsyaml.load(t).title", _HELD_OTHER)
+    _ed_fill(c, 'edtitle', _HELD_MINE)
+    c.page.keyboard.press('Tab')
+    leave()
+    first = env().get('print') or ''
+    c.ok(bool(re.fullmatch(r'[0-9a-f]{8}', first)), env(), 'the draft keeps the print of the version held')
+    _held_elsewhere(c, _HELD_OTHER)
+    c.wait(500)
+    for turn in ('first', 'second'):
+        resume(f'the draft resumed ({turn} time)')
+        _held_note(c, 'pendant votre saisie', f'{turn} resumption: the warning at once')
+        _held_asked(c, f'{turn} resumption: « Enregistrer » asks before replacing the other version')
+        c.tap('.f-modal [data-no]')
+        c.wait(500)
+        c.eq(_held_title(c), other, f'{turn} resumption, « Annuler »: the other version stays', what='kept')
+        _tab(c, 'mission')
+        leave()
+        c.eq(env().get('print'), first, f'{turn} resumption: the draft keeps the print of its origin', what='print')
+    # « Recharger », on the warning: the question, then the latest version, without the draft
+    resume('the draft resumed (third time)')
+    _held_note(c, 'pendant votre saisie', 'the warning with « Recharger »')
+    c.js("[...document.querySelectorAll('#fNotes .f-note button')].find(b => b.textContent.trim() === 'Recharger').click()")
+    c.until("!!document.querySelector('.f-modal [data-ok]')", what='« Recharger » asks first')
+    c.tap('.f-modal [data-ok]')
+    c.until(f"document.querySelector('{E} [data-edhead]')?.textContent.replace(/\\s+/g, ' ').includes({json.dumps(other)})", timeout=8000,
+            what='« Recharger » shows the latest version')
+    c.wait(1500)
+    c.eq(c.js(_TEXT_OF, draft), None, 'the draft given up is erased', what='draft')
+    # a forged print (a backup received from someone else) is not kept: the draft reads as one written before the prints
+    got = c.js("""async () => { const DF = await import('/modules/missions/draft.js'); const t = 'mission: { id: X-001A, type: REG }\\ntitle: T\\n';
+      return ['<img src=x>', 'ABCDEF01', 12345678, 'abcdef01'].map(print => { const d = DF.draftOf({ key: 'X-001A', mode: 'edit', text: t, print });
+        return [d.print ?? null, DF.readDraft({ ...d, print }, globalThis.jsyaml).print ?? null] }) }""")
+    c.eq(got, [[None, None], [None, None], [None, None], ['abcdef01', 'abcdef01']], 'a print is 8 hexadecimal signs, or nothing', what='forged print')
+    c.js(_REG_CLEAR)

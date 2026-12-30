@@ -2,18 +2,34 @@
 // pas sans risque. Sorti d'editor_view.js le 30 déc. 2026 (cas I65 : son plafond ne monte jamais) ; propriétaire : la session « Création de missions ».
 //
 // API :
-//   init({ TX }) : les textes du module (editor_view.js les passe : ceux de module.js).
+//   init({ TX, state, dirty, reread }) : les textes et l'état de module.js (editor_view.js les passe), le test « changé » de l'atelier (dirty(e)) et ce
+//     qu'il fait d'une version arrivée d'ailleurs (reread(s, v)).
 //   yamlReady() → le lecteur (globalThis.jsyaml) dès qu'il est là ; yaml() : le même chargement, sans l'attendre, jamais d'exception.
 //   parse(s, v) → { doc } ou { err } : la valeur lue par la couche de données (un texte, ou un document déjà analysé), en schéma CORE ;
 //     read(s, path) → { doc, pending } ou { err } : le fichier lu (le réseau attendu s'il n'est pas encore sur l'appareil), par la même règle.
+//   hold(s, e, path, since) → pose sur la séance `e` le document tenu ouvert (e.held, frame/lib/held_doc.js : la règle, les questions et les
+//     notes de tout formulaire qui reste ouvert ; aucun mot ici) et le rend ; `since` : l'empreinte d'un brouillon repris.
+//   open(s, e, path, since) → le même résultat que read, d'après la version TENUE (celle que l'atelier montre est celle qu'il compare).
+//   session(e, doc) → la séance neuve sur la version arrivée d'ailleurs : le même fichier, au même endroit de l'atelier (onglet, groupe, voile).
+//   printOf(e) → l'empreinte de la version sur laquelle la saisie a commencé (le brouillon la garde), undefined sans document tenu.
+//   save(e, text) → vrai quand le texte est écrit, faux quand l'auteur a gardé l'autre version (« Annuler ») : rien n'est alors écrit.
+//   follow(e) : après chaque dessin, la séance à l'écran (ou null) ; le document d'une séance qui n'y est plus cesse d'être suivi.
 import * as ADD from './add.js';
 import * as ED from './editor.js';
+import {
+  heldDoc
+} from '../../frame/lib/held_doc.js?v=0'; // le fichier de la mission est un document tenu ouvert : la règle commune du cadre
 
-let TX;
+let TX, state, dirty, reread;
 
-/** Reçoit les textes du module (voir l'en-tête). */
+/** Reçoit ce que ce fichier emploie de l'atelier et du module (voir l'en-tête). */
 export function init(tools) {
-  TX = tools.TX;
+  ({
+    TX,
+    state,
+    dirty,
+    reread
+  } = tools);
 }
 
 let YAML_LOAD = null; // le chargement de js-yaml en cours (une seule promesse partagée) ; null quand il n'y en a pas, ou après un échec
@@ -77,4 +93,69 @@ export async function read(s, path) {
     ...got,
     pending: !!r.pending
   };
+}
+
+/** Tient ouvert le fichier de la mission qu'on modifie (voir l'en-tête) : changé ailleurs sans saisie en cours, l'atelier montre la version
+ *  arrivée ; avec une saisie, rien ne bouge et « Enregistrer » pose la question de l'outil. */
+export function hold(s, e, path, since) {
+  e.held?.stop();
+  e.since = since; // l'empreinte d'origine, tant que la version tenue n'est pas encore lue
+  const shown = () => state() === s && s.ed?.held === held, // la séance à l'écran est bien celle de ce document
+    held = heldDoc(s.ctx, path, {
+      text: true, // un fichier YAML : la comparaison porte sur son texte
+      apply: v => shown() && reread(s, v),
+      dirty: () => shown() && (s.ed.busy || dirty(s.ed)),
+      since
+    });
+  e.held = held;
+  return held;
+}
+
+/** Lit la mission à modifier et la tient ouverte (voir l'en-tête) ; un fichier refusé n'est pas suivi. */
+export async function open(s, e, path, since) {
+  const got = await read(s, path);
+  if (got.err || state() !== s) return got;
+  const held = await hold(s, e, path, since).ready.catch(() => null),
+    kept = parse(s, held?.value ?? null);
+  if (kept.err) e.held.stop();
+  return {
+    ...kept,
+    pending: got.pending
+  };
+}
+
+// ce qu'une séance relue garde de celle d'avant : sa mission, l'endroit de l'atelier, les catalogues déjà lus, le document tenu
+const KEPT = ['mode', 'path', 'regIdx', 'regId', 'origId', 'regSeries', 'step', 'tab', 'veil', 'cat', 'mine', 'held'];
+/** La séance neuve sur la version `doc` (voir l'en-tête) : aucune saisie de la séance `e` n'y passe. */
+export function session(e, doc) {
+  const cadre = ED.cadreOf(doc);
+  return {
+    ...Object.fromEntries(KEPT.map(k => [k, e[k]])),
+    base: doc,
+    cadre,
+    cadreAuto: {
+      dep: cadre.dep,
+      arr: cadre.arr
+    },
+    pending: false,
+    veilHide: ED.veilHidden(doc)
+  };
+}
+
+/** L'empreinte à ranger dans le brouillon (voir l'en-tête). */
+export const printOf = e => e.held ? e.held.print || e.since : undefined;
+
+/** Écrit le texte de la mission sur la version que l'atelier tient (voir l'en-tête) ; changée encore pendant la question, elle est reposée. */
+export async function save(e, text) {
+  let r;
+  do r = await e.held.save(text); while (r.stale && !r.cancelled);
+  return !!r.ok;
+}
+
+let FOLLOWED = null; // le document tenu par la séance à l'écran
+/** Un seul document suivi à la fois, celui de la séance à l'écran (voir l'en-tête). */
+export function follow(e) {
+  const held = e?.held || null;
+  if (FOLLOWED !== held) FOLLOWED?.stop();
+  FOLLOWED = held;
 }

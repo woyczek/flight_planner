@@ -11,6 +11,7 @@ export const meta = {
     'editor_texts.js',
     'editor_view.js',
     'editor_file.js', // le fichier de la mission dans l'atelier (Création), importé par editor_view.js (I26)
+    '../../frame/lib/held_doc.js', // et tenu ouvert par la règle commune du cadre (editor_file.js)
     'draft.js',
     'editor_drawers.js', 'catalog.js', 'catalog.yaml', 'editor_trial.js', 'editor_trial_view.js', 'editor_todo_view.js',
     'editor_thumb.js', 'editor_ident.js', 'editor_itin_move.js', 'editor_ends.js', 'editor_check.js', 'editor_map.js',

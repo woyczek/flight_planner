@@ -1372,9 +1372,10 @@ The ergonomist: the workshop keeps the mission ON THE DEVICE at each change, nev
   synchronised), written by `ctx.data.put(…, { module: 'missions' })`. `KEY` is the identifier of the mission opened by « Atelier » (mode `edit`), or `new` for
   a mission created or copied and not yet saved (ONE creation draft at a time: a new « Créer une mission » overwrites it at its first change). Form
   `^(new|[A-Z0-9-]{1,24})$`; an identifier outside it has no draft (nothing is written).
-- **Content** (`draft.js` `draftOf`): `{ version: 1, updated_at, key, mode ('new' | 'dup' | 'edit'), title, text }`, `text` = the YAML « Enregistrer » would
+- **Content** (`draft.js` `draftOf`): `{ version: 1, updated_at, key, mode ('new' | 'dup' | 'edit'), title, text, print? }`, `text` = the YAML « Enregistrer » would
   write at that instant (`edSaveCadre`, `edDoc`, `ED.yamlText`, the same functions as `edSave`), veiled or not (the veil filters the screen, never what is
-  written: the drawers stay in the text); 256 KB at most, else nothing is written.
+  written: the drawers stay in the text); 256 KB at most, else nothing is written. `print` (mode `edit` only, 8 hexadecimal signs, anything else left
+  aside): the version of the mission the typing started on, given back at the resumption (« The file held open » below).
   **The draft of a VEILED workshop carries the WHOLE mission, closed drawers included, on the device alone**: that is a screen secret (the pilot
   who opens the workshop does not see it on the screen), NOT a protection — whoever reads the device's storage reads the text of the draft.
 - **Bounded in number** (`draft.js` `pruneDrafts`, called by `edDraftKeep` right after the workshop wrote its own): beyond `LIMITS.keep` (40)
@@ -1394,6 +1395,13 @@ The ergonomist: the workshop keeps the mission ON THE DEVICE at each change, nev
   X-… n'est plus au registre : son brouillon ne se reprend pas. »), reads the mission file (what « changed » and « Enregistrer » compare: `s.ed.start`), then
   works on the draft's document; a `new` or `dup` draft is taken as it is (a copy stays veiled, `ED.veiledAt`). « Brouillon repris. » is said; an unreadable
   draft says « Ce brouillon ne se lit plus. » and opens nothing.
+
+- **The file held open** (30 Dec 2026; `editor_file.js`, noreg N403, N404, N405): a mission being modified is held by `frame/lib/held_doc.js` (`{ text: true }`),
+  the frame's rule « A screen that stays open on a document »; every word is the tool's. Changed elsewhere with nothing typed: a new session on the version read,
+  same tab, same group, same veil, without a draft (`edReread`); with typing in progress nothing moves, and « Enregistrer » asks — « Annuler » writes nothing,
+  the line of the registry included. A draft gives its `print` back: resumed over a mission changed since, it warns at once and « Enregistrer » asks. A mission
+  deleted or unreadable: the workshop closes on the registry and says « Fichier de mission illisible », as at the opening of such a file. A NEW file (a creation,
+  a copy, a changed identifier) is written as before, then held in its turn. A session kept in memory after a refused draft (SOG-0607) is held again at its return.
 
 **The contract for the registry (Features SOG: the line of the registry is theirs).**
 

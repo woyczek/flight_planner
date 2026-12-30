@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Missions: the workshop left open while another device changes its mission shows the latest version when nothing is typed; with typing in progress, or a draft resumed over a newer mission, « Enregistrer » asks before replacing the other version, which stays in the conflicts (cases N403, N404, N405).
 - Map: the search proposes again an aerodrome with an ICAO code that the base finds but the suggestion leaves out (it vanished without a word while the Map drew it); the suggestion's order is kept (case I141).
 - Report: « Supprimer ce CR » deletes a saved report after a question that says whether it has already left for the repository; the note offers « Annuler », and another pilot's report keeps the button off with its reason; on a device reaching the repository without a launcher, a report the launcher already copied into the V2 registry is deleted from the workstation, said under the button; with a website address set, the question says the website entry stays (cases K3418, K3463).
 - Report: a report left open while another device changes it is read again when nothing is typed; with typing in progress, « Save » asks before replacing the other version, which stays in the conflicts — it is no longer written over in silence (cases K3460, K3461, K3462).

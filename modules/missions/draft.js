@@ -11,9 +11,10 @@
 //   keyOf(mode, id) → la clé du brouillon d'une séance de l'atelier : l'identifiant de la mission en mode « edit » (s'il a la forme
 //     de KEY), « new » en création et en copie ; '' sinon (rien ne s'écrit).
 //   draftPath(key) → 'cache/missions/draft_<CLE>.json' | null.
-//   draftOf({ key, mode, title, text }, now) → ce qui s'écrit : { version: 1, updated_at, key, mode, title, text } | null (clé, mode
-//     ou texte hors forme, texte au-delà de 256 Ko).
-//   readDraft(value, Y) → { key, mode, id, title, updated_at, text, doc } | null : la valeur lue (le cadre la rend analysée, ou un
+//   draftOf({ key, mode, title, text, print }, now) → ce qui s'écrit : { version: 1, updated_at, key, mode, title, text, print? } | null (clé, mode
+//     ou texte hors forme, texte au-delà de 256 Ko). print : l'empreinte de la version de la mission sur laquelle la saisie a commencé
+//     (frame/lib/held_doc.js, une modification seulement), 8 signes hexadécimaux, sinon absente.
+//   readDraft(value, Y) → { key, mode, id, title, updated_at, text, doc, print? } | null : la valeur lue (le cadre la rend analysée, ou un
 //     texte), bornée et validée ; `doc` : le texte relu par js-yaml (Y), schéma CORE.
 //   listDrafts(ctx, Y?) → [{ key, mode, id, title, updated_at }] : les brouillons lisibles de l'appareil, le plus récent d'abord, dix
 //     au plus (un fichier illisible est écarté sans bruit).
@@ -33,6 +34,11 @@ export const KEY = /^(new|[A-Z0-9-]{1,24})$/;
 export const PREFIX = 'cache/missions/';
 const PATH = /^cache\/missions\/draft_(new|[A-Z0-9-]{1,24})\.json$/,
   MODES = ['new', 'dup', 'edit'];
+
+/** L'empreinte d'une version (held_doc.js `print`), ou rien : tout autre contenu est écarté ({} : le brouillon se lit comme avant les empreintes). */
+const printOf = v => typeof v === 'string' && /^[0-9a-f]{8}$/.test(v) ? {
+  print: v
+} : {};
 
 /** La taille d'un texte en octets (UTF-8). */
 const bytes = t => new TextEncoder().encode(t).length;
@@ -64,7 +70,8 @@ export function draftOf(e, now = new Date().toISOString()) {
     key,
     mode,
     title: ED.cut(e.title, 200),
-    text
+    text,
+    ...printOf(e.print)
   };
 }
 
@@ -94,7 +101,8 @@ export function readDraft(value, Y) {
       title: cadre.title, // le titre du TEXTE (celui que l'atelier rouvrira), pas celui de l'enveloppe
       updated_at: Number.isFinite(at) ? new Date(at).toISOString() : '',
       text,
-      doc
+      doc,
+      ...printOf(d.print)
     };
   } catch {
     return null;
