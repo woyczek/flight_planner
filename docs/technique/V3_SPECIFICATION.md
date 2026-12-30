@@ -511,6 +511,8 @@ order of a day: **Préparer · Carte · CR · Vols · Réglages**.
   only the steps shown are read. A launcher-served page has none until this lot gives one (relay or published host).
   Details: `modules/atmosphere/SPEC.md` § 4.
 
+- 30 Dec 2026 — **One currency for the airline's costs** (the ergonomist, for the card « Coûts et maintenance » of Réglages › Administration, SOG-0991): `currency` at the first level of `airline/settings.json` serves the hourly cost, the cost of an event and the fuel price; `fuel.price` is `{ value, per }`, with no currency of its own. Changing the currency converts nothing. The density of each fuel (`fuel.density.jet`, `fuel.density.avgas`) is written by the same card; an absent value stays absent, never a zero.
+
 ## 9. Plan — first application: Pilot (from 22 October 2026)
 
 Branch `v3` (from `develop`), one commit per lot, each module in `modules/<name>/` with its three documents. Order:
@@ -1587,7 +1589,7 @@ redesigned for touch at that point.
          check event clears the due state.
        - **Costs, data now, balance later**: an event may carry `cost` (currency of `airline/settings.json`); a sheet may
          carry `hourlyCost` (type-level, with the airline's default); **the fuel too** (user, 31 Oct: "le coût carbu
-         également"): the airline's `fuel.price` `{ value, per: 'L' | 'kg', currency }` in its settings, the fuel of a
+         également"): the airline's `fuel.price` `{ value, per: 'L' | 'kg' }` in its settings (the currency is the airline's ONE `currency`, at the first level of the file: 30 Dec 2026, the ergonomist), the fuel of a
          flight being the report's declared fuel (block fuel, at the sheet's unit, converted; one writer, the flight log)
          (the report already carries the fuel: `m.fuel` with its unit kg / lb / L / USG, `stats.fuelUsed`); for the
          current flight only, without a report yet, the plan's trip fuel from Fuel, said "estimation (plan)" (a
@@ -1607,7 +1609,7 @@ redesigned for touch at that point.
        due date (`maintenance.due`) is shown when set; no calendar threshold is computed for now (checks are often
        "100 h or 12 months": later). Owners: `sheet.maintenance { checkEveryH, overhaulEveryH }` and `hourlyCost` join
        `PROFILE_FIELDS` in aerodb (L0 bis, AeroDB); the airline's `maintenance.defaults`, `hourlyCost` default,
-       `fuel.price` and `currency` live in `airline/settings.json`, written by one card of Réglages › Administration
+       `fuel.price`, `currency` and the density of each fuel (`fuel.density.jet`, `fuel.density.avgas`, kg/L) live in `airline/settings.json`, written by one card of Réglages › Administration
        ("Coûts et maintenance", Réglages session), read by Appareils, Fuel and the balance later.
        Lots added: L6 (Features SOG) the history typed in Maintenance, the derived hard landings and derogations, due
        and derogation shown in Flotte and Fuel, the report's box (flight log, same owner); L7 the costs as data
