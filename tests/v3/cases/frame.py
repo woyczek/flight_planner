@@ -28903,6 +28903,17 @@ def k2530(c):
             c.eq([d for d in reset_dbs if d not in src], [], 'every database of « Tout réinitialiser » is named in the registry', what='reset databases')
 
 
+_BACKUP_END = (r'Sauvegarde reprise|Backup restored|Sicherung übernommen|Copia recuperada'                                                   # the note of the end of a take-back (taken, nothing new, refused write)
+               r'|Les missions des anciennes pages n’ont pas été reprises|The missions of the old pages were not restored|Die Missionen der alten Seiten wurden auf diesem Gerät nicht übernommen|Las misiones de las páginas antiguas no se recuperaron'   # … a base that is absent
+               r'|n’ont pas pu être écrits|could not be written|konnten nicht geschrieben werden|no se pudieron escribir'                      # … a failure alone
+               r'|du fichier non repris|of the file not taken|der Datei nicht übernommen|del fichero no retomado')                               # … an item set aside
+
+
+def _wait_backup_end(c, what='the end of the take-back', timeout=20000):
+    """Waits for the note that ENDS a take-back, by its words (every language of the suite), never by a button: the cross of the first note (« Sauvegardé : … ») is a button too, and a wait on « a note with a button » ends at once and reads the note of the backup in place of the one of the take-back."""
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => new RegExp(%s).test(n.textContent.replace(/[\\s\u00a0\u202f]+/g, ' ')))" % json.dumps(_BACKUP_END), timeout=timeout, what=what)
+
+
 def _backup_node(c, body, screen=False):
     """Plays frame/settings/backup.js (pure: a storage, the registry, a text) in node, with the registry and the builder read from the sources; `body` is JS that ends by `return` of a JSON value.
     `screen`: backup_screen.js is read too, with a bare stub of the settings kit (its words table, `esc`, the French of `t`, the plural marks left in) and of the day writing: `win.SogSettingsParts.backup`, `win.SogSettingsKit.T`."""
@@ -29302,7 +29313,7 @@ def k3397(c):
     c.ok(paras[0].rstrip().endswith('?') and not any('?' in x for x in paras[1:]), paras, 'the first paragraph asks, the others say what happens')
     c.shot(f'K3397_{c.width}_{c.lang}_question_reprise.png')
     c.tap('.f-modal [data-ok]')
-    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the note of the end, with its way to reload')
+    _wait_backup_end(c, 'the note of the end, with its way to reload')
     c.ok(re.search(r'\b2\b', note()) and w('reload') in note(), note(), 'the note says the 2 keys that were ADDED and offers to reload')
     got = c.js("() => ({ regs: JSON.parse(localStorage.getItem('missionRegistry:v1')).missions.length, draft: JSON.parse(localStorage.getItem('missionEditDraft:v1')), climb: localStorage.getItem('fpClimbX'), send: localStorage.getItem('missionSendKey:v1') })")
     c.eq([got['regs'], 'returnUrl' in got['draft'], got['climb'], got['send']], [2, False, '9', None], 'the two missions and the draft are back; the device KEPT its own value of the preference it had; no send key came back', what='taken')
@@ -29315,7 +29326,7 @@ def k3397(c):
     c.ok(w('old') in norm(c.text('.f-modal')), norm(c.text('.f-modal')), 'the question says the old file is taken for its documents of the frame only')
     c.ok(re.search(r'\b1\b', norm(c.js("() => [...document.querySelectorAll('.f-modal p')].pop().textContent"))), '', 'and, last, that the one document it carries goes to the repository')
     c.tap('.f-modal [data-ok]')
-    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end of the old file')
+    _wait_backup_end(c, 'the end of the old file')
     c.eq((c.doc('device/identity.json') or {}).get('trigram'), 'ABC', 'the trigram of the old file is never taken', what='trigram')
     c.check_errors()
 
@@ -29365,7 +29376,7 @@ def k3421(c):
     c.page.set_input_files('[data-file]', {'name': 'backup.json', 'mimeType': 'application/json', 'buffer': json.dumps(old).encode()})
     c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=15000, what='the question')
     c.tap('.f-modal [data-ok]')
-    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end')
+    _wait_backup_end(c, 'the end')
     c.ok(not c.js("() => FrameData.cached('device/availability/').then(l => l.some(d => d.path === 'device/availability/ABC/2026-W52.json'))"), '', 'a take-back never writes a document of `device/` in merge mode')
     c.check_errors()
 
@@ -29546,7 +29557,7 @@ def k3424(c):
     give(text.encode())
     c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=15000, what='the question')
     c.tap('.f-modal [data-ok]')
-    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end')
+    _wait_backup_end(c, 'the end')
     got = read()
     c.eq(sorted(got['rows']), [['M1', 'LOCAL-ONE'], ['M2', 'SHEET-TWO']], 'the missing sheet is back, the sheet that is there KEEPS its content (the file does not replace it)', what='added')
     c.ok(got['meta']['updatedAt'].startswith('2026-12-24'), got['meta'], '`updatedAt` of the base is the time of the take-back, not the date of the file; `order` holds both', )
@@ -29561,7 +29572,7 @@ def k3424(c):
     c.ok(norm(paras[-1]) == before, paras, 'what is known BEFORE is said BEFORE: the question says the missions of the file will not be restored on this device, and that they stay in the file, as its last paragraph')
     c.shot(f'K3424_{c.width}_{c.lang}_question_sans_base.png')
     c.tap('.f-modal [data-ok]')
-    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end, no base')
+    _wait_backup_end(c, 'the end, no base')
     c.ok(absent in norm(c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')")), '', 'the note of the end says it again in the past (and does not advise a second time: it would never work)')
     c.ok(c.js("() => !!document.querySelector('#fNotes .f-note[data-kind=warn]')"), '', 'and it is a WARNING note (ocre), not the ordinary note')
     c.shot(f'K3424_{c.width}_{c.lang}_note_sans_base.png')
@@ -29598,7 +29609,7 @@ def k3425(c):
     c.page.set_input_files('[data-file]', {'name': 'backup.json', 'mimeType': 'application/json', 'buffer': text.encode()})
     c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=15000, what='the question')
     c.tap('.f-modal [data-ok]')
-    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end')
+    _wait_backup_end(c, 'the end')
     notes = norm(c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"))
     c.ok(re.search(refused, notes), notes, 'the note says the rest was restored, then the missions of the old pages were not, and that the file can be restored a second time (no « 0 » anywhere)')
     c.ok(not re.search(r'\b0 ', notes), notes, 'the zeros are not said')
@@ -29698,7 +29709,7 @@ def k3428(c):
     c.page.set_input_files('[data-file]', {'name': 'backup.json', 'mimeType': 'application/json', 'buffer': text.encode()})
     c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=15000, what='the question')
     c.tap('.f-modal [data-ok]')
-    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end')
+    _wait_backup_end(c, 'the end')
     c.eq([c.doc(p) for p in paths], [{'id': 'A-1', 'title': 'MISSION-V3'}, {'id': 'C-1', 'text': 'REPORT-V3'}, {'title': 'DRAFT-V3'}], 'the mission, the report and the draft of the V3 are back, as they were', what='back')
     c.check_errors()
 
@@ -29821,7 +29832,7 @@ def k3434(c):
     c.ok(not any(re.search('dépôt|repository|Repository|repositorio', x) for x in paras), paras, 'nothing is added, so nothing is said to go to the repository')
     c.shot(f'K3434_{c.width}_{c.lang}_question_rien_a_ajouter.png')
     c.tap('.f-modal [data-ok]')
-    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end')
+    _wait_backup_end(c, 'the end')
     notes = norm(c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"))
     c.ok(not re.search(r'\b0 ', notes), notes, 'the note of the end says no zero')
     c.ok(not re.search('Recharger|Reload|Neu laden|Recargar', notes), notes, 'nothing new in the file: no « Recharger » (a gesture for nothing)')
