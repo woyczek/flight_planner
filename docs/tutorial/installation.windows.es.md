@@ -51,7 +51,7 @@ y termina en `-windows.msi`. No lo obtenga en ningún otro sitio.
 Windows anota la ruta de la carpeta desde la que se abre el instalador, y las otras cuentas de este ordenador pueden
 leer esa anotación (véase más arriba). Esa ruta contiene a menudo el nombre de su cuenta de Windows: es el caso de la
 carpeta **Descargas**. Abra el instalador desde una carpeta de su propia cuenta, como esa. No lo ponga en una carpeta
-que otras cuentas puedan modificar (la carpeta **Acceso público**, la raíz de un disco, una carpeta compartida): el
+que otras cuentas puedan modificar (la carpeta que Windows comparte entre todas las cuentas, la raíz de un disco, una carpeta compartida): el
 instalador no está firmado, y otra persona podría reemplazar allí el archivo antes de que usted lo abra.
 
 **Debe ver** el archivo en una carpeta de su cuenta, casi siempre **Descargas**.
@@ -120,7 +120,7 @@ está instalada.»: no ha quedado nada en el ordenador. Díganos qué vio.
 Abra el menú Inicio, escriba «SOG» y haga clic en **SOG Piloto**.
 
 Se abre una ventana negra con texto blanco: el **lanzador**, el pequeño programa que inicia la suite por usted,
-escribe en ella lo que hace (en francés). **Cerrar esta ventana detiene la suite.** Puede minimizarla. Otra forma de
+escribe en ella lo que hace (en francés, salvo la pregunta sobre Python, escrita en los cuatro idiomas a la vez: lea la del suyo). **Cerrar esta ventana detiene la suite.** Puede minimizarla. Otra forma de
 detenerla, sin tocar esta ventana: en la suite, abra **Ajustes**, luego **Administración**, luego **Detener la suite**;
 haga clic en el botón **Detener la suite** y confirme.
 

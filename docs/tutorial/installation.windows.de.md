@@ -53,7 +53,7 @@ beginnt mit `sog-suite` und endet auf `-windows.msi`. Holen Sie es nirgendwo and
 Windows notiert den Pfad des Ordners, aus dem das Installationsprogramm geöffnet wird, und die anderen Konten dieses
 Computers können diese Notiz lesen (siehe oben). Dieser Pfad enthält oft den Namen Ihres Windows-Kontos: Der Ordner
 **Downloads** ist ein solcher Ordner. Öffnen Sie das Installationsprogramm aus einem Ordner Ihres eigenen Kontos, wie
-diesem. Legen Sie es nicht in einen Ordner, den andere Konten ändern können (den Ordner **Öffentlich**, das
+diesem. Legen Sie es nicht in einen Ordner, den andere Konten ändern können (den Ordner, den Windows allen Konten gemeinsam gibt, das
 Stammverzeichnis eines Laufwerks, einen freigegebenen Ordner): Das Installationsprogramm ist nicht signiert, und jemand
 anderes könnte die Datei dort ersetzen, bevor Sie sie öffnen.
 
@@ -128,7 +128,7 @@ haben.
 Öffnen Sie das Startmenü, tippen Sie „SOG“ und klicken Sie auf **SOG Pilot**.
 
 Ein schwarzes Fenster mit weißem Text öffnet sich: Der **Starter**, das kleine Programm, das die Suite für Sie
-startet, schreibt dort, was er tut (auf Französisch). **Dieses Fenster zu schließen beendet die Suite.** Sie können es
+startet, schreibt dort, was er tut (auf Französisch, außer der Frage zu Python, die in den vier Sprachen zugleich geschrieben ist: Lesen Sie die in Ihrer Sprache). **Dieses Fenster zu schließen beendet die Suite.** Sie können es
 minimieren. Eine andere Art, sie zu beenden, ohne dieses Fenster anzufassen: Öffnen Sie in der Suite **Einstellungen**,
 dann **Verwaltung**, dann **Suite beenden**; klicken Sie auf die Schaltfläche **Suite beenden** und bestätigen Sie.
 

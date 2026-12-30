@@ -51,7 +51,7 @@ ends with `-windows.msi`. Do not get it anywhere else.
 Windows records the path of the folder the installer is opened from, and the other accounts of this computer can read
 that record (see above). This path often contains the name of your Windows account: the **Downloads** folder is such a
 folder. Open the installer from a folder of your own account, like that one. Do not put it in a folder that other
-accounts can change (the **Public** folder, the root of a disk, a shared folder): the installer is not signed, and
+accounts can change (the folder Windows shares between all accounts, the root of a disk, a shared folder): the installer is not signed, and
 someone else could replace the file there before you open it.
 
 **You should see** the file in a folder of your account, most often **Downloads**.
@@ -120,7 +120,7 @@ not installed.”: nothing is left on the computer. Tell us what you saw.
 Open the Start menu, type “SOG”, then click **SOG Pilot**.
 
 A black window with white text opens: the **launcher**, the small program that starts the suite for you, writes what
-it does there (in French). **Closing this window stops the suite.** You can minimise it. Another way to stop it,
+it does there (in French, except the question about Python, written in the four languages at once: read the one in yours). **Closing this window stops the suite.** You can minimise it. Another way to stop it,
 without touching this window: in the suite, open **Settings**, then **Administration**, then **Stop the suite**; click
 the **Stop the suite** button, then confirm.
 

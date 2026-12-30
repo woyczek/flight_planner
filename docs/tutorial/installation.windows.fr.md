@@ -51,7 +51,7 @@ et finit par `-windows.msi`. Ne le prenez nulle part ailleurs.
 Windows note le chemin du dossier d’où l’installeur est ouvert, et les autres comptes de cet ordinateur peuvent lire
 cette note (voir plus haut). Ce chemin contient souvent le nom de votre compte Windows : c’est le cas du dossier
 **Téléchargements**. Ouvrez l’installeur depuis un dossier de votre propre compte, comme celui-là. Ne le mettez pas dans
-un dossier que d’autres comptes peuvent modifier (le dossier **Public**, la racine d’un disque, un dossier partagé) :
+un dossier que d’autres comptes peuvent modifier (le dossier que Windows partage entre tous les comptes, la racine d’un disque, un dossier partagé) :
 l’installeur n’est pas signé, et quelqu’un d’autre pourrait y remplacer le fichier avant que vous l’ouvriez.
 
 **Vous devez voir** le fichier dans un dossier de votre compte, le plus souvent **Téléchargements**.
@@ -123,7 +123,7 @@ n’est pas installée. » : rien n’est resté sur l’ordinateur. Dites-nous 
 Ouvrez le menu Démarrer, tapez « SOG », puis cliquez sur **SOG Pilote**.
 
 Une fenêtre noire avec du texte blanc s’ouvre : le **lanceur**, le petit programme qui démarre la suite à votre place,
-y écrit ce qu’il fait (en français). **Fermer cette fenêtre arrête la suite.** Vous pouvez la réduire. Autre façon de
+y écrit ce qu’il fait (en français, sauf la question sur Python, écrite dans les quatre langues à la fois : lisez celle de la vôtre). **Fermer cette fenêtre arrête la suite.** Vous pouvez la réduire. Autre façon de
 l’arrêter, sans toucher à cette fenêtre : dans la suite, ouvrez **Réglages**, puis **Administration**, puis **Arrêter
 la suite** ; cliquez sur le bouton **Arrêter la suite**, puis confirmez.
 
