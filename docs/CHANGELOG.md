@@ -13,6 +13,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Fuel: a route computation refused because the level is below the airways now says so, with the floor of the airways (« niveau sous les voies, leur plancher est au FL095 »), instead of « no itinerary along the airways ».
 - Map: leaving the Map while an aerodrome card waits for its charts section no longer raises an error.
 
+- Debt register: the three « tutorial » lines of the build farm (Linux packages, Windows and macOS installers) leave the field « by » empty; it held the name of a session, which `tools/debt.py --check` refuses (a SOG number or nothing).
 - Build farm: `docs/technique/BUILD_FARM.md` names the base of v3 and the runs on which the three workflows of the installed suite were last green, and no longer says « the present base »: laid again on a newer v3, the stack has no run there until its branch is pushed.
 - Build farm, the Linux packages: `python3-pip` stays recommended by the `.deb` as by the `.rpm` (the user's decision, 30 Dec 2026, on the measured weight: at most 91 packages, 87 MB to download and 291 MB once installed on a bare Ubuntu); written in `docs/technique/BUILD_FARM.md` § 12, nothing changes in the package.
 - Build farm: the workflows start on a family of branch names instead of one name written again at each new base (`claude/ferme-builds-v3-*` for the installed suite, `claude/ferme-applis-v3-*` for the shells), never on `v3`, `develop`, `master` or a tag; `BUILD_FARM.md` says which workflows have run on the present base and which have not.
