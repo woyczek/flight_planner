@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Réglages › Administration › Coûts et maintenance (maquette, SOG-0991)</title>
+<!-- la vraie feuille de style de l'application : la carte est celle d'aujourd'hui, avec UNE ligne de plus et son volet ouvert -->
+<link rel="stylesheet" href="../../frame.css">
+</head>
+<body>
+<main class="f-view" id="fView">
+  <div class="f-card" data-card="admin">
+    <h2>Administration</h2>
+    <p class="f-muted">Les pages d’administration et d’essai, réunies ici.</p>
+    <ul class="f-admin">
+      <li data-admin="runwayZoom">
+        <button type="button" class="primary" aria-expanded="false">Seuils de piste sur la carte</button>
+        <span class="f-muted">Le zoom à partir duquel la carte dessine les seuils de piste, pour toute la compagnie.</span>
+      </li>
+      <li data-admin="costs">
+        <button type="button" class="primary" aria-expanded="true">Coûts et maintenance</button>
+        <span class="f-muted">Les valeurs par défaut de la compagnie : révisions, coût horaire, prix et densité du carburant. La fiche du type passe toujours devant.</span>
+        <div class="f-adminpanel" data-adminpanel="costs">
+          <h3>Révisions</h3>
+          <label class="f-field">Révision rapide tous les (h)<input type="number" inputmode="decimal" min="1" step="any" value="100" data-cost="maintenance.defaults.checkEveryH"></label>
+          <label class="f-field">Grande révision tous les (h)<input type="number" inputmode="decimal" min="1" step="any" value="" placeholder="" data-cost="maintenance.defaults.overhaulEveryH"></label>
+          <h3>Coûts</h3>
+          <label class="f-field">Monnaie<input type="text" maxlength="3" autocapitalize="characters" autocomplete="off" spellcheck="false" value="EUR" data-cost="currency"></label>
+          <label class="f-field">Coût horaire (par heure bloc)<input type="number" inputmode="decimal" min="0" step="any" value="" data-cost="hourlyCost"></label>
+          <label class="f-field">Prix du carburant<input type="number" inputmode="decimal" min="0" step="any" value="1.85" data-cost="fuel.price.value"></label>
+          <label class="f-field">Prix du carburant, par<select data-cost="fuel.price.per"><option value="L" selected>litre</option><option value="kg">kilo</option></select></label>
+          <h3>Densité du carburant (kg/L)</h3>
+          <label class="f-field">Kérosène (Jet A-1)<input type="number" inputmode="decimal" min="0.5" max="1" step="any" value="" placeholder="0,80" data-cost="fuel.density.jet"></label>
+          <label class="f-field">Essence avion (100LL)<input type="number" inputmode="decimal" min="0.5" max="1" step="any" value="" placeholder="0,72" data-cost="fuel.density.avgas"></label>
+          <p class="f-muted">Un champ vide veut dire « pas de défaut » : rien n’est supposé. Chaque valeur s’enregistre en quittant son champ, pour toute la compagnie (airline/settings.json).</p>
+          <p class="f-msg" data-kind="ok" data-msg>Enregistré : prix du carburant.</p>
+        </div>
+      </li>
+      <li data-admin="addPilot">
+        <button type="button" class="primary" aria-expanded="false">Ajouter un pilote</button>
+        <span class="f-muted">Pour un pilote qui n’a encore rien : le lien et le fichier de configuration.</span>
+      </li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>
