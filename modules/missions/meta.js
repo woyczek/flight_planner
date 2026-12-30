@@ -10,6 +10,7 @@ export const meta = {
   files: ['meta.js', 'add.js', 'mdread.js', 'move.js', 'registry.js', 'search.js', 'choice.js', 'regfilters.js', 'paste.js', 'editor.js',
     'editor_texts.js',
     'editor_view.js',
+    'editor_file.js', // le fichier de la mission dans l'atelier (Création), importé par editor_view.js (I26)
     'draft.js',
     'editor_drawers.js', 'catalog.js', 'catalog.yaml', 'editor_trial.js', 'editor_trial_view.js', 'editor_todo_view.js',
     'editor_thumb.js', 'editor_ident.js', 'editor_itin_move.js', 'editor_ends.js', 'editor_check.js', 'editor_map.js',

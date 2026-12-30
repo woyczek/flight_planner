@@ -138,12 +138,12 @@ import {
   createCallsignField
 } from '../../frame/lib/callsign_field.js'; // SOG-0488 : le champ d'indicatif de la suite (les Équipes)
 import '../../frame/lib/typing.js'; // FrameTyping : le repos du brouillon d'un texte long, la valeur commune du cadre
-import * as ADD from './add.js';
 import * as CAT from './catalog.js'; // le catalogue des briques et des modèles (lot « modèles de mission »)
 import * as DF from './draft.js'; // SOG-0486 : le brouillon de l'atelier, sur l'appareil
 import * as DR from './editor_drawers.js';
 import * as ED from './editor.js';
 import * as EF from './editor_flow.js'; // SOG-0620 : le déroulé (lignes d'événement, écriture)
+import * as FI from './editor_file.js'; // le fichier de la mission : js-yaml, la lecture (sortis de ce fichier le 30/12, cas I65)
 import * as FV from './editor_flow_view.js'; // SOG-0620 : le bloc « Déroulé » et la fiche d'un événement
 import * as EM from './editor_map.js';
 import {
@@ -196,6 +196,7 @@ export function init(tools) {
     yamlFile,
     state
   } = tools);
+  FI.init(tools);
 }
 
 /** Le catalogue livré (catalog.yaml) : la promesse de sa lecture, une fois par page (une lecture en échec la laisse à refaire). */
@@ -209,7 +210,7 @@ async function edCatalog(s) {
   if (!e) return;
   if (!CATALOG) CATALOG = (async () => {
     try {
-      if (!globalThis.jsyaml) await edYamlReady();
+      if (!globalThis.jsyaml) await FI.yamlReady();
       const r = await s.ctx.net.fetch(new URL('./catalog.yaml', import.meta.url).href, {
         cache: 'no-cache'
       });
@@ -243,7 +244,7 @@ async function edMine(s) {
     paths = (Array.isArray(list) ? list : []).filter(p => typeof p === 'string' && p.startsWith(prefix) && re.test(p)).sort().slice(0,
       CAT.LIMITS.models),
     out = [];
-  if (paths.length && !globalThis.jsyaml) await edYamlReady();
+  if (paths.length && !globalThis.jsyaml) await FI.yamlReady();
   for (const p of paths) {
     const r = await Promise.resolve().then(() => s.ctx.data.read(p)).catch(() => null),
       v = r?.value ?? r?.text ?? null,
@@ -356,7 +357,7 @@ async function edModelSave(s) {
       places: srcPlaces
     }),
     dropped = edModelDropped(srcDrawers, srcPlaces, model);
-  if (!globalThis.jsyaml) await edYamlReady();
+  if (!globalThis.jsyaml) await FI.yamlReady();
   const text = CAT.modelText(model, globalThis.jsyaml);
   // ce qui ne se relirait pas (un nom refusé par le lecteur, une balise) n'est pas écrit
   if (!model.title || CAT.readCatalog(text, globalThis.jsyaml).models[0]?.id !== id) return s.ctx.notify(s.tt(EDTX.mdSaveBad), 'warn');
@@ -765,42 +766,6 @@ function edSubtypes(s, fam, lang) {
   }] : all;
 }
 
-/** Lit le fichier d'une mission pour l'éditeur : le texte en schéma CORE (les dates restent des textes) ; { doc, pending } ou { err }. */
-async function edRead(s, path) {
-  if (!globalThis.jsyaml) await edYamlReady();
-  const r = await Promise.resolve().then(() => s.ctx.data.read(path, {
-      wait: true
-    })).catch(e => ({
-      err: e
-    })),
-    v = r?.value ?? r?.text ?? null;
-  if (r?.err || v === null) return {
-    err: String(r?.err?.message || r?.err || s.tt(TX.regUnread)).slice(0, 120)
-  };
-  if (typeof v === 'string' && v.length > ADD.LIMITS.bytes) return {
-    err: 'size'
-  };
-  try {
-    const doc = typeof v === 'string' ? globalThis.jsyaml.load(v, {
-      schema: globalThis.jsyaml.CORE_SCHEMA
-    }) : structuredClone(v);
-    const shape = doc && typeof doc === 'object' ? ED.shapeOf(doc) : '';
-    if (shape) return {
-      err: s.tt(shape === 'alias' ? TX.edAlias : TX.edHuge)
-    };
-    return doc && typeof doc === 'object' && !Array.isArray(doc) ? {
-      doc,
-      pending: !!r.pending
-    } : {
-      err: s.tt(TX.regUnread)
-    };
-  } catch (e) {
-    return {
-      err: String(e?.message || e).split('\n')[0].slice(0, 120)
-    };
-  }
-}
-
 /** Ouvre l'éditeur : « new » (Créer), « edit » (Modifier) ou « dup » (Dupliquer) une ligne du registre. `draft` (SOG-0486) : le
  *  document d'un brouillon repris (edResume) — une création ou une copie le prend pour base, une modification relit d'abord le fichier
  *  de la mission (ce que « changé » et « Enregistrer » comparent) puis travaille sur le brouillon. */
@@ -848,7 +813,7 @@ async function edOpen(s, mode, line = null, draft = null) {
   if (!path) return s.ctx.notify(s.tt(TX.edUnreadable, {
     e: s.tt(TX.regRefused)
   }), 'warn');
-  const got = await edRead(s, path);
+  const got = await FI.read(s, path);
   if (state() !== s) return;
   if (got.err) return s.ctx.notify(s.tt(TX.edUnreadable, {
     e: got.err
@@ -4456,7 +4421,7 @@ async function edSave(s) {
   e.busy = true;
   draw(s);
   try {
-    if (!globalThis.jsyaml) await edYamlReady();
+    if (!globalThis.jsyaml) await FI.yamlReady();
     const doc = ED.withShownRoute(edDoc(e, c)); // SOG-0684 : route_order écrit depuis l'ordre montré
     await s.ctx.data.put(path, ED.yamlText(doc, globalThis.jsyaml), {
       module: 'missions'
@@ -5118,29 +5083,11 @@ function edDirty(e) {
  *  vraie seulement si l'atelier est ouvert ET modifié (après « Enregistrer » l'état est à jour, un atelier fermé dit faux). Idempotente :
  *  la même clé côté cadre, une déclaration ne s'ajoute pas à l'autre. */
 function edDeclare(s) {
-  edYaml(); // le brouillon s'écrit tout de suite à la sortie : js-yaml est déjà là (jamais attendu au moment de quitter)
+  FI.yaml(); // le brouillon s'écrit tout de suite à la sortie : js-yaml est déjà là (jamais attendu au moment de quitter)
   // SOG-0486 + décision de l'ergonome (19 nov.) : un brouillon GARDÉ ne perd rien — la fonction dit FAUX quand tout ce qui a changé est dans le
   // brouillon (edDraftWrite l'écrit à l'instant, au besoin) ; sans brouillon (texte au-delà de la borne, clé hors forme, écrit refusé,
   // « Enregistrer » en cours) elle dit vrai et le cadre pose sa question (sans option : elle ne parle pas d'un brouillon)
   s.ctx.unsaved?.(() => !!s.ed && edDirty(s.ed) && (s.ed.busy || !edDraftWrite(s, s.ed)));
-}
-
-let YAML_LOAD = null; // le chargement de js-yaml en cours (une seule promesse partagée) ; null quand il n'y en a pas, ou après un échec
-/** Charge js-yaml (une seule fois, une seule promesse pour tous) : rend le lecteur (`globalThis.jsyaml`) dès qu'il est là. Un échec REJETTE
- *  avec l'erreur de l'import et la promesse ratée est oubliée : l'appel suivant retente l'import. */
-function edYamlReady() {
-  if (globalThis.jsyaml) return Promise.resolve(globalThis.jsyaml);
-  YAML_LOAD ??= import(new URL('../../frame/lib/js-yaml.min.js', import.meta.url).href).then(() => globalThis.jsyaml, err => {
-    YAML_LOAD = null;
-    throw err;
-  });
-  return YAML_LOAD;
-}
-
-/** Charge js-yaml (le texte du brouillon) sans l'attendre : l'atelier l'appelle à son ouverture. Jamais d'exception. */
-function edYaml() {
-  // un préchargement qui échoue ne laisse aucun rejet sans main : l'usage qui a besoin du lecteur le redemande
-  if (!globalThis.jsyaml) edYamlReady().catch(() => 0);
 }
 
 /** « Annuler » (SOG-0454, SOG-0458) : quitte l'atelier et rend le registre ; avec un changement non enregistré, la question du cadre
@@ -5152,7 +5099,7 @@ async function edLeave(s) {
   let kept = false;
   if (edDirty(e)) {
     // le brouillon d'abord : écrit à l'instant, il garde tout ce qui a changé — rien à demander (décision de l'ergonome, 19 nov.)
-    if (!globalThis.jsyaml) await edYamlReady().catch(() =>
+    if (!globalThis.jsyaml) await FI.yamlReady().catch(() =>
       0); // sans le lecteur, aucun brouillon ne s'écrit : la sortie retombe sur la question du cadre, jamais sur rien
     if (state() !== s || s.ed !== e) return;
     // SOG-0607 : tant que le brouillon est refusé, rien ne garde le travail — la question du cadre est posée (jamais au changement de module)
@@ -5220,7 +5167,7 @@ async function edDraftKeep(s, e, last = false) {
   if (e.busy || !edDirty(e)) return;
   const gen = e.draftGen || 0; // « Enregistrer » pendant l'attente ci-dessous : cet écrit n'a plus lieu d'être
   if (!DF.keyOf(e.mode, e.origId)) return;
-  if (!globalThis.jsyaml) await edYamlReady();
+  if (!globalThis.jsyaml) await FI.yamlReady();
   if ((e.draftGen || 0) !== gen || e.busy) return;
   edDraftWrite(s, e);
 }
@@ -5345,7 +5292,7 @@ function edDraftDone(s, e) {
 async function edResume(s, key) {
   const path = DF.draftPath(key);
   if (!path || s.ed) return;
-  if (!globalThis.jsyaml) await edYamlReady();
+  if (!globalThis.jsyaml) await FI.yamlReady();
   const d = DF.readDraft(await Promise.resolve().then(() => s.ctx.data.get(path)).catch(() => null), globalThis.jsyaml);
   if (state() !== s || s.ed) return;
   if (!d || d.key !== key) return s.ctx.notify(s.tt(EDTX.draftUnread), 'warn');

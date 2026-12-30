@@ -16257,7 +16257,7 @@ def n253(c):
       'so the registry says it cannot be read and « Créer une mission » is the way into the workshop; a title typed has no draft to keep, so « Annuler » asks '
       '« Quitter sans enregistrer ? Les changements seront perdus. » — never nothing — and « Rester » keeps the workshop', 'N',
       tags=('missions',), designs=('standard',), screens=False, langs4=False,
-      rule='SOG-0468 point 3: modules/missions/editor_view.js `edYamlReady` rejects when the import fails; `edLeave` keeps its own net (`.catch(() => 0)`) so that the exit falls back to `ctx.askLeave()`')
+      rule='SOG-0468 point 3: modules/missions/editor_file.js `yamlReady` rejects when the import fails; `edLeave` keeps its own net (`.catch(() => 0)`) so that the exit falls back to `ctx.askLeave()`')
 def n257(c):
     title = 'Un titre sans lecteur'
     # every load of the reader is refused, the page's and the frame's service worker's (which keeps its own copy: a route of the page alone
@@ -16298,14 +16298,16 @@ def n257(c):
     c.errors[:] = [e for e in c.errors if not ('js-yaml.min.js' in e and ('Failed to fetch dynamically imported module' in e or e.startswith('missing file 503:')))]
 
 
-@case('N255', 'Missions › editor_view.js loads js-yaml in ONE place: the file js-yaml.min.js is named once in the file, outside the comments, inside edYamlReady (SOG-0468, point 3)',
-      'N', static=True, tags=('missions',), rule='SOG-0468 point 3: one load, one failure policy; the two call-site nets (the preload and « Annuler ») are `edYamlReady().catch(...)`')
+@case('N255', 'Missions › the workshop loads js-yaml in ONE place: js-yaml.min.js is named once in editor_file.js, outside the comments, inside yamlReady, and never in editor_view.js (SOG-0468, point 3)',
+      'N', static=True, tags=('missions',), rule='SOG-0468 point 3: one load, one failure policy; the two call-site nets (the preload and « Annuler ») are `yamlReady().catch(...)`')
 def n255(c):
-    src = (c.root / 'modules/missions/editor_view.js').read_text(encoding='utf-8')
+    src = (c.root / 'modules/missions/editor_file.js').read_text(encoding='utf-8')
     lines = src.splitlines()
     code = [n for n, l in enumerate(lines, 1) if 'js-yaml.min.js' in l and not l.lstrip().startswith(('//', '*', '/*'))]
-    c.eq(len(code), 1, 'js-yaml.min.js is named once in the code of editor_view.js', what='load sites')
-    c.ok(any('function edYamlReady' in x for x in lines[max(0, code[0] - 6):code[0]]), code, 'and that place is inside edYamlReady')
+    c.eq(len(code), 1, 'js-yaml.min.js is named once in the code of editor_file.js', what='load sites')
+    c.ok(any('function yamlReady' in x for x in lines[max(0, code[0] - 6):code[0]]), code, 'and that place is inside yamlReady')
+    view = (c.root / 'modules/missions/editor_view.js').read_text(encoding='utf-8')
+    c.eq([l for l in view.splitlines() if 'js-yaml.min.js' in l and not l.lstrip().startswith(('//', '*', '/*'))], [], 'and never in editor_view.js', what='view')
 
 
 _QUOTA_INIT = """(() => { const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v) {
