@@ -29294,12 +29294,9 @@ def k3397(c):
     give(text.encode())
     c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=15000, what='the question')
     paras = c.js("() => [...document.querySelectorAll('.f-modal p')].map(p => p.textContent.trim().replace(/[\\s\\u00a0\\u202f]+/g, ' '))")
-    fr = json.loads(text)['frame']      # the file as the backup wrote it, kept on the Python side (a page reloaded since has no `window.__dlText`)
-    sent = len({d['path'] for d in fr.get('docs', []) if isinstance(d.get('text'), str) and not d['path'].startswith('device/') and d.get('policy') not in ('cache', 'reference')} | {p['path'] for p in fr.get('pending', []) if isinstance(p.get('text'), str) and not p['path'].startswith('device/')})
-    c.eq(len(paras), 2 + (1 if sent else 0), paras, what='paragraphs of the question: the ask, what the take-back does, and a third when the file carries documents that go to the repository (NO line of counts: on an empty device it said « 0 à ajouter » when everything comes back)')
-    c.ok(not sent or str(sent) in paras[2], paras, 'that third paragraph says how many documents go to the repository at the next synchronisation')
-    c.ok(not any(re.search({'fr': 'à ajouter|déjà ici', 'en': 'to add|already here', 'de': 'hinzuzufügen|schon hier', 'es': 'por añadir|ya aquí'}[c.lang], x) for x in paras), paras, 'the question carries no line of counts')
-    c.ok(any(re.search({'fr': 'ne remplace que ce qui est plus ancien ici', 'en': 'only replaces what is older here', 'de': 'ersetzt nur, was hier älter ist', 'es': 'solo reemplaza lo que aquí es más antiguo'}[c.lang], x) for x in paras), paras, 'the second paragraph tells the truth: it adds what is missing and only replaces what is older here')
+    sent = c.js("""() => { const f = JSON.parse(window.__dlText).frame; return (f.docs || []).filter(d => !d.path.startsWith('device/') && d.policy !== 'cache' && d.policy !== 'reference').length + (f.pending || []).filter(p => !p.path.startsWith('device/') && p.text != null).length }""")
+    c.ok(len(paras) in ((3, 4) if sent else (3,)), paras, 'paragraphs of the question (a fourth one only when the file carries documents that this device does not have yet: they go to the repository)')
+    c.ok(len(paras) == 3 or str(sent) in paras[3], paras, 'that fourth paragraph says how many items go to the repository at the next synchronisation')
     c.eq(norm(c.text('.f-modal [data-ok]')), w('go'), 'the button says the gesture, not « OK »', what='button')
     c.ok(paras[0].rstrip().endswith('?') and not any('?' in x for x in paras[1:]), paras, 'the first paragraph asks, the others say what happens')
     c.shot(f'K3397_{c.width}_{c.lang}_question_reprise.png')
@@ -29757,14 +29754,59 @@ def k3434(c):
     paras = c.js("() => [...document.querySelectorAll('.f-modal p')].map(p => p.textContent.trim().replace(/[\\s\\u00a0\\u202f]+/g, ' '))")
     c.ok(any(re.search(none, x) for x in paras), paras, 'the question says there is nothing to add and how many are already here: no zero')
     c.ok(not any(re.search(r'\b0 ', x) for x in paras), paras, 'no « 0 » anywhere in the question')
+    c.ok(not any(re.search('dépôt|repository|Repository|repositorio', x) for x in paras), paras, 'nothing is added, so nothing is said to go to the repository')
     c.shot(f'K3434_{c.width}_{c.lang}_question_rien_a_ajouter.png')
     c.tap('.f-modal [data-ok]')
     c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end')
     notes = norm(c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"))
     c.ok(not re.search(r'\b0 ', notes), notes, 'the note of the end says no zero')
-    c.ok(re.search({'fr': r'Sauvegarde reprise : (rien de nouveau|\d+ gardés?)', 'en': r'Backup restored: (nothing new|\d+ kept)', 'de': r'Sicherung übernommen: (Nichts Neues|\d+ unverändert)', 'es': r'Copia recuperada: (nada nuevo|\d+ conservados?)'}[c.lang], notes), notes, 'ONE list: what is kept, or « nothing new in this file »')
+    c.ok(re.search({'fr': r'^Sauvegarde reprise : rien de nouveau dans ce fichier\.', 'en': r'^Backup restored: nothing new in this file\.', 'de': r'^Sicherung übernommen: Nichts Neues in dieser Datei\.', 'es': r'^Copia recuperada: nada nuevo en este archivo\.'}[c.lang], notes), notes, 'what is only KEPT is not news: « nothing new in this file », whatever the number kept')
     c.shot(f'K3434_{c.width}_{c.lang}_note_reprise.png')
     c.check_errors()
+
+
+@case('K3435', 'Settings › Backup, the note of the take-back, in node: ONE list of the NEWS (added, updated, conflicts) with the zeros left out and the first count named — « 1 élément ajouté, 2 mis à jour » —, what is only kept is not news, and « rien de nouveau dans ce fichier » is said ONLY when nothing is new AND nothing failed, nothing was set aside, nothing is missing (the missions of the old pages, their reports); otherwise only the sentence of what is not taken, alone or behind the list',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup',),
+      rule='the relay and the ergonomist, 30 Dec 2026: « rien de nouveau » seulement si rien n\'a échoué, rien n\'a été écarté et rien ne manque ; « 1 gardé tel quel » n\'est pas une nouvelle ; un cas pour l\'échec et un pour l\'élément écarté')
+def k3435(c):
+    got = _backup_node(c, r"""
+      const S = win.SogSettingsParts.backup, T = win.SogSettingsKit.T;
+      T.skipped ||= ['{n} élément(s) du fichier non repris.']; // the word of settings.js, not loaded here
+      const t = (row, v) => String(row[0]).replace(/\{(\w+)\}/g, (m, k) => v && k in v ? v[k] : m);
+      const say = win.SogSettingsKit.agreeT(t);
+      const cc = { t };
+      const fr = (o = {}) => ({ added: 0, updated: 0, kept: 0, conflicts: 0, skipped: 0, ...o });
+      const run = (g, r = {}) => { const o = S.endNote(cc, say, { keys: { added: 0, failed: 0 }, ...g }, r); return [o.text, o.warn] };
+      return {
+        zero: run({ frame: fr() }),
+        keptOnly: run({ frame: fr({ kept: 3 }) }),
+        addedOnly: run({ frame: fr(), keys: { added: 1, failed: 0 } }),
+        mixed: run({ frame: fr({ added: 1, updated: 2, kept: 1, conflicts: 1 }) }),
+        updatedFirst: run({ frame: fr({ updated: 2, kept: 4 }) }),
+        failed: run({ frame: fr({ kept: 2 }), keys: { added: 0, failed: 2 } }),
+        skipped: run({ frame: fr({ skipped: 3 }) }),
+        absent: run({ frame: fr({ kept: 1 }), index: { state: 'absent' } }),
+        absentAdded: run({ frame: fr({ added: 1 }), index: { state: 'absent' } }),
+        refused: run({ frame: fr(), index: { state: 'refused' } }),
+        refusedAdded: run({ frame: fr({ added: 1 }), index: { state: 'refused' } }),
+        reports: run({ frame: fr() }, { reports: 2 }),
+        noFrame: run({}),
+        sentences: { none: T.bkDoneNone[0], absent: T.bkIdxAbsent[0], failed: T.bkTakenFailed[0], skipped: T.skipped[0], reports: T.bkAskReports[0] }
+      };
+    """, screen=True)
+    none = 'Sauvegarde reprise : rien de nouveau dans ce fichier.'
+    c.eq([got['zero'], got['keptOnly'], got['noFrame']], [[none, False]] * 3, 'nothing is new, whatever is kept: « rien de nouveau dans ce fichier », no warning', what='nothing new')
+    c.eq(got['addedOnly'], ['Sauvegarde reprise : 1 élément(s) ajouté(s).', False], 'the only count: « 1 élément ajouté »', what='added only')
+    c.eq(got['mixed'], ['Sauvegarde reprise : 1 élément(s) ajouté(s), 2 mis à jour, 1 gardé(s) tel(s) quel(s), 1 conflit(s).', False], 'the first count takes the name, the zeros are left out, the others follow', what='mixed')
+    c.eq(got['updatedFirst'], ['Sauvegarde reprise : 2 mis à jour, 4 gardé(s) tel(s) quel(s).', False], 'no addition: the first count is the update', what='updated first')
+    for k in ('failed', 'skipped', 'absent', 'reports'):
+        c.ok('rien de nouveau' not in got[k][0], got[k][0], f'« rien de nouveau » is NOT said when something failed, was set aside or is missing ({k})')
+    c.ok(got['failed'][0].startswith('2 élément(s) n’ont pas pu être écrits') and got['failed'][1], got['failed'], 'the failure alone, as a warning')
+    c.ok(got['skipped'][0].startswith('3 élément(s) du fichier non repris') and not got['skipped'][1], got['skipped'], 'the item set aside alone')
+    c.eq(got['absent'], [got['sentences']['absent'], True], 'the base of the old pages is absent: that sentence ALONE, a warning', what='absent')
+    c.eq(got['absentAdded'], ['Sauvegarde reprise : 1 élément(s) ajouté(s). ' + got['sentences']['absent'], True], 'with news: the list, then that sentence alone', what='absent with news')
+    c.eq(got['refused'], ['Sauvegarde reprise, sauf les missions des anciennes pages : cet appareil n’a pas pu les enregistrer. Reprenez ce fichier une seconde fois.', True], 'a refused write: one sentence, no « : » before the « sauf »', what='refused')
+    c.eq(got['refusedAdded'], ['Sauvegarde reprise : 1 élément(s) ajouté(s), sauf les missions des anciennes pages : cet appareil n’a pas pu les enregistrer. Reprenez ce fichier une seconde fois.', True], 'with news: the list in front of the « sauf »', what='refused with news')
 
 
 @case('K3429', 'Settings › Backup, a base of the old pages that makes the file go over its bound, in node: the store that does it is left out ALONE (the reports first, then the missions) and flagged `big`, the rest of the work is kept and the backup is NOT refused; when the cause is elsewhere (a value of the browser too big) nothing is left out for nothing and no file is written',

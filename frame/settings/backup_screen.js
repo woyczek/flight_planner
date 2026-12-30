@@ -76,10 +76,10 @@
       '{a} Element(e) hinzuzufügen, {k} schon hier.', '{a} elemento(s) por añadir, {k} ya aquí.'
     ],
     // une conséquence que le pilote lit AVANT d'accepter : les documents du cadre que le fichier porte partent au dépôt à la prochaine synchronisation (le nombre est un plafond : ceux que l'appareil a déjà ne repartent pas)
-    bkAskRepo: ['Jusqu’à {d} document(s) à renvoyer au dépôt de données à la prochaine synchronisation.',
-      'Up to {d} document(s) will be sent to the data repository at the next synchronisation.',
-      'Bis zu {d} Dokument(e) zum Senden an das Daten-Repository bei der nächsten Synchronisierung.',
-      'Hasta {d} documento(s) se enviará(n) al repositorio de datos en la próxima sincronización.'
+    bkAskRepo: ['Jusqu’à {d} élément(s) à renvoyer au dépôt de données à la prochaine synchronisation.',
+      'Up to {d} item(s) will be sent to the data repository at the next synchronisation.',
+      'Bis zu {d} Element(e) zum Senden an das Daten-Repository bei der nächsten Synchronisierung.',
+      'Hasta {d} elemento(s) se enviará(n) al repositorio de datos en la próxima sincronización.'
     ],
     bkGo: ['Reprendre', 'Restore', 'Übernehmen', 'Recuperar'],
     bkAskOld: ['Ce fichier est une ancienne sauvegarde : seuls les documents du cadre sont repris.',
@@ -96,8 +96,8 @@
     bkDoneNone: ['Sauvegarde reprise : rien de nouveau dans ce fichier.', 'Backup restored: nothing new in this file.',
       'Sicherung übernommen: Nichts Neues in dieser Datei.', 'Copia recuperada: nada nuevo en este archivo.'
     ],
+    // le PREMIER compte non nul prend le nom : l'ajout (« 1 élément ajouté »), puis « 2 mis à jour, 1 gardé tel quel, 1 conflit »
     bkSumAddedAlone: ['{n} élément(s) ajouté(s)', '{n} item(s) added', '{n} Element(e) hinzugefügt', '{n} elemento(s) añadido(s)'],
-    bkSumAdded: ['{n} ajouté(s)', '{n} added', '{n} hinzugefügt', '{n} añadido(s)'],
     bkSumUpdated: ['{n} mis à jour', '{n} updated', '{n} aktualisiert', '{n} actualizado(s)'],
     bkSumKept: ['{n} gardé(s) tel(s) quel(s)', '{n} kept as they were', '{n} unverändert behalten', '{n} conservado(s) tal cual'],
     bkSumConflicts: ['{n} conflit(s)', '{n} conflict(s)', '{n} Konflikt(e)', '{n} conflicto(s)'],
@@ -325,15 +325,64 @@
   }
 
   /** Combien de documents du cadre le fichier porte et qui repartiront au dépôt (hors `device/`, jamais envoyé ; hors cache et référence, locaux) : les documents, puis les écritures en attente (hors suppressions). */
-  const toRepository = frame => (Array.isArray(frame?.docs) ? frame.docs : []).filter(d => typeof d?.path === 'string' && !d.path
-      .startsWith('device/') && d.policy !== 'cache' && d.policy !== 'reference').length +
-    (Array.isArray(frame?.pending) ? frame.pending : []).filter(p => typeof p?.path === 'string' && !p.path.startsWith('device/') && p
-      .text !== null && p.text !== undefined).length;
+  /** Les chemins des documents du cadre que le fichier porte et que la reprise écrit ici (pas `device/`, ni les copies de cache ou de référence, ni une suppression en attente) : un chemin une fois. */
+  const repoPaths = frame => [...new Set([...(Array.isArray(frame?.docs) ? frame.docs : []).filter(d => typeof d?.path === 'string' && !d
+    .path
+    .startsWith('device/') && d.policy !== 'cache' && d.policy !== 'reference'), ...(Array.isArray(frame?.pending) ? frame
+    .pending : []).filter(p =>
+    typeof p?.path === 'string' && !p.path.startsWith('device/') && p.text !== null && p.text !== undefined)].map(d => d.path))];
 
   const REFUSALS = {
     hash: 'bkHash',
     newer: 'bkNewer'
   };
+
+  /** La note de la reprise : UNE liste des comptes qui sont des NOUVELLES (ajouté, mis à jour, conflit ; « gardé tel quel » n'en est pas une, il suit seulement), les zéros tus, le premier compte non nul prend le nom (« 1 élément ajouté, 2 mis à jour ») ; « rien de nouveau dans ce fichier » SEULEMENT quand rien n'est nouveau ET que rien n'a échoué, rien n'a été écarté, rien ne manque (base des missions absente, comptes rendus des anciennes pages) ; sinon la phrase de ce qui n'est pas repris, seule ou derrière la liste. Rend { text, warn }. */
+  function endNote(c, say, got, r) {
+    const f = got.frame,
+      parts = [],
+      n = {
+        a: (f?.added || 0) + got.keys.added + (got.index?.added || 0),
+        u: f?.updated || 0,
+        k: f?.kept || 0,
+        c: f?.conflicts || 0
+      },
+      list = n.a || n.u || n.c ? [n.a ? say(T.bkSumAddedAlone, {
+        n: n.a
+      }) : '', n.u ? say(T.bkSumUpdated, {
+        n: n.u
+      }) : '', n.k ? say(T.bkSumKept, {
+        n: n.k
+      }) : '', n.c ? say(T.bkSumConflicts, {
+        n: n.c
+      }) : ''].filter(Boolean).join(', ') : '',
+      state = got.index?.state,
+      refused = !!got.index && state !== 'ok' && state !== 'absent',
+      absent = state === 'absent',
+      gaps = got.keys.failed || f?.skipped > 0 || refused || absent || r.reports;
+
+    // l'écriture refusée porte sa propre phrase (« Sauvegarde reprise : …, sauf les missions des anciennes pages… »)
+    if (refused) parts.push(say(T.bkIdxRefused, {
+      w: list ? ` : ${list}` : ''
+    }));
+    else if (list) parts.push(say(T.bkDone, {
+      w: list
+    }));
+    else if (!gaps) parts.push(c.t(T.bkDoneNone));
+    // les missions de la base : une cause dite, jamais le texte du navigateur
+    if (absent) parts.push(c.t(T.bkIdxAbsent));
+    if (r.reports) parts.push(c.t(T.bkAskReports)); // redit à la fin
+    if (got.keys.failed) parts.push(say(T.bkTakenFailed, {
+      n: got.keys.failed
+    }));
+    if (f?.skipped > 0) parts.push(say(T.skipped, {
+      n: f.skipped
+    }));
+    return {
+      text: parts.filter(Boolean).join(' '),
+      warn: !!(got.keys.failed || refused || absent || r.reports)
+    };
+  }
 
   /** « Reprendre une sauvegarde… » : le fichier est lu et vérifié ENTIER avant toute écriture ; un refus dit sa cause (liste fermée) et n'écrit rien. La question dit ce que la reprise fait ; le compte
    *  qui suit dit ce qui a été AJOUTÉ. */
@@ -348,24 +397,43 @@
 
     if (!r.ok) return c.notify(c.t(Object.hasOwn(REFUSALS, r.reason) ? T[REFUSALS[r.reason]] : T.badFile), 'err');
     const idxOk = r.index?.state === 'ok',
-      added = Object.keys(r.plan.add).length + (idxOk ? r.index.add : 0), // les missions de la base comptent avec les clés
-      kept = r.plan.kept.length + (idxOk ? r.index.present : 0),
       lines = [say(T.bkAsk, {
         d: r.at ? window.FrameDayText.date(r.at, c.t) : '?'
       }), say(T.bkAskWhat)];
+    let added = Object.keys(r.plan.add).length + (idxOk ? r.index.add : 0), // les missions de la base comptent avec les clés
+      kept = r.plan.kept.length + (idxOk ? r.index.present : 0);
+    const countAt = lines.length;
 
     if (r.legacy) lines.push(say(T.bkAskOld));
-    else if (added) lines.push(say(T.bkAskCount, {
+    const repo = repoPaths(r.frame);
+
+    if (repo.length && !r.legacy) {
+      // les documents du cadre comptent aussi : ceux que cet appareil n'a pas encore sont à AJOUTER (et partent au dépôt) ; sans eux « Rien à ajouter » serait faux
+      let here = new Set();
+
+      try {
+        const mine = JSON.parse((await c.FD.dump()).text);
+
+        here = new Set([...mine.docs, ...mine.pending].map(d => d.path));
+      } catch {
+        here = null; // illisible : on ne dit rien de faux, le compte du cadre n'est pas ajouté
+      }
+      if (here) {
+        const fresh = repo.filter(p => !here.has(p)).length;
+
+        added += fresh;
+        kept += repo.length - fresh;
+        if (fresh) lines.push(say(T.bkAskRepo, {
+          d: repo.length
+        }));
+      }
+    }
+    // le compte vient APRÈS celui du cadre : « {a} à ajouter, {k} déjà ici », ou « Rien à ajouter : {k} déjà ici » (un zéro se tait) ; rien du tout : pas de ligne
+    if (!r.legacy && (added || kept)) lines.splice(countAt, 0, added ? say(T.bkAskCount, {
       a: added,
       k: kept
-    }));
-    else if (kept) lines.push(say(T.bkAskNone, {
+    }) : say(T.bkAskNone, {
       k: kept
-    }));
-    const repo = toRepository(r.frame);
-
-    if (repo) lines.push(say(T.bkAskRepo, {
-      d: repo
     }));
     if (r.databases?.defaIndex?.missions?.length && r.index?.state === 'absent') lines.push(c.t(T
       .bkAskNoIdx)); // la base n'existe pas : dit AVANT, et ces missions ne sont pas comptées
@@ -384,49 +452,9 @@
       return c.notify(c.t(T.badFile), 'err'); // le cadre a refusé le fichier : rien n'a été écrit ici
     }
     await c.reload();
-    const f = got.frame,
-      parts = [];
+    const end = endNote(c, say, got, r);
 
-    // UNE liste, les zéros tus : « Sauvegarde reprise : 1 élément ajouté. » ; d'autres comptes non nuls la suivent ; tout à zéro : « rien de nouveau »
-    const n = {
-        a: (f?.added || 0) + got.keys.added + (got.index?.added || 0),
-        u: f?.updated || 0,
-        k: f?.kept || 0,
-        c: f?.conflicts || 0
-      },
-      list = n.u || n.k || n.c ? [n.a ? say(T.bkSumAdded, {
-        n: n.a
-      }) : '', n.u ? say(T.bkSumUpdated, {
-        n: n.u
-      }) : '', n.k ? say(T.bkSumKept, {
-        n: n.k
-      }) : '', n.c ? say(T.bkSumConflicts, {
-        n: n.c
-      }) : ''].filter(Boolean).join(', ') : n.a ? say(T.bkSumAddedAlone, {
-        n: n.a
-      }) : '';
-    const idxRefused = got.index && got.index.state !== 'ok' && got.index.state !== 'absent';
-
-    // l'écriture refusée porte sa propre phrase de reprise (« Sauvegarde reprise : …, sauf les missions des anciennes pages… »)
-    if (idxRefused) parts.push(say(T.bkIdxRefused, {
-      w: list ? ` : ${list}` : ''
-    }));
-    else parts.push(list ? say(T.bkDone, {
-      w: list
-    }) : got.keys.failed ? '' : c.t(T
-      .bkDoneNone)); // des éléments qui n'ont pas pu être écrits : la note dit l'échec, jamais « rien de nouveau »
-    // les missions de la base : une cause dite, jamais le texte du navigateur
-    const idxFail = idxRefused ? T.bkIdxRefused : got.index?.state === 'absent' ? T.bkIdxAbsent : null;
-
-    if (got.index?.state === 'absent') parts.push(c.t(T.bkIdxAbsent));
-    if (r.reports) parts.push(c.t(T.bkAskReports)); // redit à la fin
-    if (got.keys.failed) parts.push(say(T.bkTakenFailed, {
-      n: got.keys.failed
-    }));
-    if (f?.skipped > 0) parts.push(say(T.skipped, {
-      n: f.skipped
-    }));
-    c.notify(parts.filter(Boolean).join(' '), got.keys.failed || idxFail || r.reports ? 'warn' : 'ok', {
+    c.notify(end.text, end.warn ? 'warn' : 'ok', {
       action: {
         label: c.t(T.bkReload),
         run: () => location.reload()
@@ -439,6 +467,7 @@
     statusHtml,
     save,
     restore,
+    endNote,
     pending
   };
 })();
