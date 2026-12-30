@@ -85,7 +85,7 @@ Puis répondez à ce que votre système demande :
   lui-même, puis demande s’il continue. Acceptez.
 
 Si votre système est réglé pour ne pas installer les paquets recommandés, pip n’arrive pas avec la suite. Elle démarre
-sans lui : il ne sert qu’aux bibliothèques en option. Pour l’avoir, installez le paquet `python3-pip` de votre système.
+sans lui : il ne sert qu’à installer les bibliothèques en option, pour la lecture des PDF. Pour l’avoir, installez le paquet `python3-pip` de votre système.
 
 **Le paquet n’est pas signé**, et pour un fichier pris dans un dossier, votre système ne vérifie en général aucune signature et ne s’en plaindra sans doute pas. Une signature prouverait qui a fait le fichier ; ici, rien ne le prouve à votre place. Ne continuez que si vous avez pris le fichier à la page de téléchargement du projet.
 

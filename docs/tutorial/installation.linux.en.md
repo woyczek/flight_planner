@@ -81,7 +81,7 @@ Then answer what your system asks:
   recommends, then asks whether it should continue. Accept.
 
 If your system is set not to install recommended packages, pip does not come with the suite. The suite starts without
-it: pip is only needed for the optional libraries. To get it, install the `python3-pip` package of your system.
+it: pip is only needed to install the optional libraries, for reading PDFs. To get it, install the `python3-pip` package of your system.
 
 **The package is not signed**, and for a file taken from a folder, your system generally checks no signature and will probably not complain about it. A signature would prove who made the file; here, nothing proves it for you. Continue only if you took the file from the download page of the project.
 

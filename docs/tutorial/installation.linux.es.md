@@ -83,7 +83,7 @@ Después responda a lo que su sistema pregunte:
   recomienda, y luego pregunta si continúa. Acepte.
 
 Si su sistema está configurado para no instalar los paquetes recomendados, pip no llega con la suite. La suite arranca
-sin él: solo sirve para las bibliotecas opcionales. Para tenerlo, instale el paquete `python3-pip` de su sistema.
+sin él: solo sirve para instalar las bibliotecas opcionales, para la lectura de PDF. Para tenerlo, instale el paquete `python3-pip` de su sistema.
 
 **El paquete no está firmado**, y para un archivo tomado de una carpeta, su sistema no comprueba en general ninguna firma y probablemente no se quejará de ello. Una firma probaría quién hizo el archivo; aquí, nada lo prueba por usted. Continúe solo si tomó el archivo de la página de descarga del proyecto.
 

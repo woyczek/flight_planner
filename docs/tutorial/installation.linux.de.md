@@ -84,7 +84,7 @@ Antworten Sie dann auf das, was Ihr System fragt:
   selbst empfiehlt, dann fragt es, ob es weitermachen soll. Akzeptieren Sie.
 
 Ist Ihr System so eingestellt, dass es empfohlene Pakete nicht installiert, kommt pip nicht mit der Suite. Sie startet
-ohne pip: Es wird nur für die optionalen Bibliotheken gebraucht. Um es zu bekommen, installieren Sie das Paket
+ohne pip: Es wird nur gebraucht, um die optionalen Bibliotheken zu installieren, für das Lesen von PDF. Um es zu bekommen, installieren Sie das Paket
 `python3-pip` Ihres Systems.
 
 **Das Paket ist nicht signiert**, und bei einer Datei aus einem Ordner prüft Ihr System in der Regel keine Signatur und wird sich darüber wahrscheinlich nicht beschweren. Eine Signatur würde belegen, wer die Datei gemacht hat; hier belegt es nichts an Ihrer Stelle. Machen Sie nur weiter, wenn Sie die Datei von der Download-Seite des Projekts genommen haben.
