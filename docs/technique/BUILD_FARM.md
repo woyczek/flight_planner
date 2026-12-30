@@ -815,6 +815,10 @@ postinstall, no script of its own pages.
   macOS has no removal for a package, and a package without a script cannot offer a button: that line in a
   Terminal is the one place where an installer of the suite asks a pilot for a console. A pilot who skips it keeps
   the receipt; what a receipt left behind does to a later installation is **not tried**.
+  **Open point** (the ergonomist, 30 Dec 2026): that line is kept for now, because it is what the trial played
+  and the package is given to no one, but it is not delivered to a pilot as it is. Before any delivery for macOS
+  the trial installs the package again over a receipt left in place; if that passes, the command leaves the page,
+  which then says only that macOS keeps a receipt of the installation, without effect. Not written, not played.
 - **No sentence of the installer names a menu of macOS.** The first page said that macOS « asks you to allow it
   yourself in System Settings (Privacy & Security) »: written from memory, read on no screen, taken away. It now
   says only that the installer is not signed. What macOS shows a pilot who opens the file is not written anywhere
@@ -848,9 +852,12 @@ folder is taken away and the state must stay.
 - The applications are never opened (no window of Terminal on a machine of the farm): the trial starts what the
   entry « SOG Pilot » starts. The pages of the installer are never shown.
 - The removal is played with `sudo rm -rf` on the folder, not with the Trash of the Finder; then the trial reads
-  that macOS still knows the package, runs the line of the last page, and reads that it no longer does (written
-  on 30 Dec 2026, **not played yet**). The folder is root's (checked at the installation): that an administrator
-  is needed is a fact of the run; the window in which macOS asks for the password is read by no job.
+  that macOS still knows the package, runs the line of the last page, and reads that it no longer does. Played
+  on 30 Dec 2026, run 52731220980, green: « the folder taken away, macOS still keeps the receipt of the package
+  org.sogvirtual.sog-suite », then `Forgot package 'org.sogvirtual.sog-suite' on '/'.` and « macOS knows no such
+  package any more »; the 129 paths of the state of the account stay. The folder is root's (checked at the
+  installation): that an administrator is needed is a fact of the run; the window in which macOS asks for the
+  password is read by no job.
 - The Python of the trial is the one the image of the machine carries, given by a `PATH` written in the script
   (the folders of Homebrew and of python.org). This document said « Homebrew's »: that was a guess. Run
   52583188860 shows the launcher taking `python3.12` (3.12.10) at `/usr/local/bin`, and the bytecode it writes
