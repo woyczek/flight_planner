@@ -17849,7 +17849,7 @@ def a479(c):
             return route.fulfill(status=200, headers=hdr, body=json.dumps({'bot': True, 'username': 'project_bot'}))
         if path.endswith('/personal_access_tokens/self'):
             scopes = ['read_api'] if mode['m'] == 'scopes' else ['api']
-            return route.fulfill(status=200, headers=hdr, body=json.dumps({'scopes': scopes, 'expires_at': '2027-01-01'}))
+            return route.fulfill(status=200, headers=hdr, body=json.dumps({'scopes': scopes, 'expires_at': '2035-01-01'}))   # far away: a token that expires within days would raise a warning of its own (it did on 30 Dec 2026)
         return route.fulfill(status=404, headers=hdr, body='{}')
     c.context.route(re.compile(r'https://framagit\.org/'), handler)
 
