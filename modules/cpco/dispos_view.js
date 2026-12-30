@@ -25,6 +25,9 @@ import {
 import {
   keepScroll
 } from '../../frame/lib/dom.js'; // un rendu ne change ni le défilement ni ce que l'on tape (frame/INTEGRATION.md § 6)
+import {
+  NOTE_BAD
+} from './register.js'; // la clé commune des notes « fichier illisible »
 import '../../frame/lib/esc.js'; // l'échappement HTML du cadre (FrameEsc), une seule définition
 
 /** Échappe un texte pour du HTML. */
@@ -503,7 +506,7 @@ export function createDisposView(el, ctx, {
       r = await writeGesture(ctx.data, ops, doc => change(doc, ops), held);
     if (r.doc !== undefined) s.docs.set(week, r.doc);
     if (r.gone) ctx.notify(t(TX.gone), 'warn');
-    if (r.unreadable) ctx.notify(t(TX.badWeek), 'err');
+    if (r.unreadable) ctx.notify(t(TX.badWeek), 'err', NOTE_BAD);
     if (r.error) {
       console.warn('cpco: écriture refusée', week, r.error);
       ctx.notify(t(TX.writeFail), 'err');

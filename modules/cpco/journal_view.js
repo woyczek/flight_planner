@@ -25,6 +25,7 @@ import {
 import {
   ASSIGNMENTS,
   loadIndex,
+  NOTE_BAD,
   TX as RTX
 } from './register.js'; // l'index des affectations : lu, absent ou illisible
 import {
@@ -128,7 +129,7 @@ export function createJournalView(el, ctx, {
       index = await loadIndex(ctx.data);
     if (!s.alive || seq !== s.seq) return false;
     s.bad = !index;
-    if (s.bad) ctx.notify(t(RTX.badIndex), 'err');
+    if (s.bad) ctx.notify(t(RTX.badIndex), 'err', NOTE_BAD);
     s.list = J.journalOf(index?.doc);
     s.loaded = true;
     return true;

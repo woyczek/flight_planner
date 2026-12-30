@@ -16,6 +16,7 @@ import {
   ASSIGNMENTS,
   loadRegister,
   loadIndex,
+  NOTE_BAD,
   TX as RTX
 } from './register.js'; // le registre des missions, lu comme Missions le lit, et l'index : lu, absent ou illisible
 import {
@@ -96,7 +97,7 @@ export function createTodoView(el, ctx, {
       bad = (tx, why = tx) => {
         s.why = why;
         s.list = [];
-        ctx.notify(t(tx), 'err');
+        ctx.notify(t(tx), 'err', NOTE_BAD);
       },
       [reg, index] = await Promise.all([
         s.reg || Promise.resolve().then(() => loadRegister(ctx.data)).catch(() => null),

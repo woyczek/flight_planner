@@ -45,6 +45,7 @@ import {
   ASSIGNMENTS,
   loadRegister,
   loadIndex,
+  NOTE_BAD,
   TX as RTX
 } from './register.js'; // le registre des missions, lu comme Missions le lit (L4b), et l'index : lu, absent ou illisible
 import {
@@ -328,7 +329,7 @@ export function createWeekView(el, ctx, {
     })]));
     s.cats = cats;
     // l'index ne se lit pas : dit une fois ; les plages restent, personne n'est dit libre (l'ergonome, 30/12)
-    if (!read && !s.bad) ctx.notify(t(RTX.badIndex), 'err');
+    if (!read && !s.bad) ctx.notify(t(RTX.badIndex), 'err', NOTE_BAD);
     s.bad = !read;
     const assignments = read?.doc ?? null;
     s.missions = K.missionsOfWeek(assignments, week);

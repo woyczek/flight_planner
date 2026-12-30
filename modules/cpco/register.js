@@ -21,6 +21,12 @@ export const REGISTRY = 'missions/mission_registry.yaml';
 /** L'index des affectations de Missions. */
 export const ASSIGNMENTS = 'missions/affectations.json';
 
+/** La clé des notes « ce fichier est illisible » de Coordination : au téléphone une seule note paraît à la fois, le motif du dernier geste
+ *  prend la place du précédent au lieu d'attendre derrière lui. */
+export const NOTE_BAD = {
+  key: 'cpco-file'
+};
+
 /** Les mots d'un index illisible, [fr, en, de, es], les mêmes dans la Semaine, « À affecter » et le Journal (l'ergonome, 30/12) : la
  *  notification, puis la même chose, qui reste à l'écran la notification fermée. */
 export const TX = {
