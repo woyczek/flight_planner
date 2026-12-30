@@ -628,9 +628,9 @@ def k3527(c):
     c.check_errors()
 
 
-@case('K3528', 'SOG-0993 Compagnie › Flotte with no kept track in the period: the block stays and says it with the period, the selector still there (a longer period shows the '
+@case('K3528', 'SOG-0993 Compagnie › Flotte with no kept track in the period: the block stays and says it, the selector still there (a longer period shows the '
       'flight); without any kept track at all, nothing is added to the map', 'K', tags=('flightlog', 'aircraft'), designs=('standard',), screens=True, langs4=True, night=False,
-      rule='the ergonomist, 30 Dec 2026: « pas de carte vide muette » — the sentence says it, with the period; « rien sans trajet gardé »')
+      rule='the ergonomist, 30 Dec 2026: « pas de carte vide muette » — « Aucun trajet gardé sur la période choisie. », one sentence for every period; « rien sans trajet gardé »')
 def k3528(c):
     c.page.clock.install(time=_FS_TODAY)
     no_examples(c)
@@ -639,7 +639,7 @@ def k3528(c):
     c.eq(c.count(f'{_FT} .trk-col, {_FT} .trk-bar, {_FT} .trk'), 0, 'no kept track: the map alone, as before', what='nothing')
     c.check_errors()
     _ft_open(c, [_kept_report('K-9', '2031-03-02', '10:00', 'F-XQ12', 'BE20', 'DEF')])
-    _tr_said(c, _ft_words(c, 'noKept').replace('{p}', _ft_words(c, 'd30')), 'none in 30 days: said with the period', fl=_FT)
+    _tr_said(c, _ft_words(c, 'noKept'), 'none in 30 days: said, the selector above naming the period', fl=_FT)
     c.eq(c.js(f"() => [document.querySelector('{_FT} .trk-bar').hidden, !!document.querySelector('{_FT} .trk-list')]"), [False, False],
          'the selector stays, no list', what='selector')
     _tr_fits(c, 'none in the period', fl=_FT)

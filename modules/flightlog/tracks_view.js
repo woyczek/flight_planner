@@ -85,8 +85,8 @@ export const TX = {
     'Fleet flights the pilots kept with their report.', 'Flüge der Flotte, von den Piloten mit ihrem Bericht gespeichert.',
     'Vuelos de la flota guardados por los pilotos con su informe.'
   ],
-  noKept: ['Aucun trajet gardé sur cette période ({p}).', 'No kept track in this period ({p}).',
-    'Keine gespeicherte Strecke in diesem Zeitraum ({p}).', 'Ningún trayecto guardado en este periodo ({p}).'
+  noKept: ['Aucun trajet gardé sur la période choisie.', 'No kept track in the chosen period.',
+    'Keine gespeicherte Strecke im gewählten Zeitraum.', 'Ningún trayecto guardado en el periodo elegido.'
   ],
   framed1: ['1 vol dans le cadre de la carte.', '1 flight within the map frame.', '1 Flug im Kartenausschnitt.',
     '1 vuelo dentro del encuadre del mapa.'
@@ -852,10 +852,8 @@ export function createTracks(ctx, {
     } else if (ready()) {
       const list = listed(),
         framed = !!S.map,
-        none = () => kept ? t(TX.noKept, {
-          p: t(TX[PERIODS.find(([v]) => v === S.period)[1]])
-        }) : t(TX.noFlight),
-        said = !drawn().length ? none() : !list.length ? t(TX.noFramed) : [t(kept ? TX.keptFleet : S.mode === 'files' ? TX.chosen : TX
+        said = !drawn().length ? t(kept ? TX.noKept : TX.noFlight) : !list.length ? t(TX.noFramed) : [t(kept ? TX.keptFleet : S.mode ===
+            'files' ? TX.chosen : TX
             .here), framed ?
           count(list.length, TX.framed1, TX.framedN) : ''
         ].filter(Boolean).join(' ');
