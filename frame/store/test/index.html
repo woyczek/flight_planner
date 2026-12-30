@@ -2557,6 +2557,17 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
         });
         check('put with override over the identical text: written ({ stale: false }), nothing filed', sr?.stale === false && !sr
           .replaced && (await FD.conflicts()).length === before, [sr]);
+        // SANS force : le même texte gardé, avec override, est ÉCRIT quand même (remplacer écrit toujours : la garde « même contenu » de put ne s'applique pas) — la file en garde la trace
+        const atOf = async () => JSON.parse((await FD.dump()).text).pending.find(e => e.path === 'pilot/TST/cr3.json')?.at;
+        const at1 = await atOf();
+        await wait(20);
+        const so = await v.put('pilot/TST/cr3.json', same, {
+          expect: 'not-the-date',
+          override: true
+        });
+        check('override over the identical text, without force, still writes (the pending write is new) and files nothing', so?.stale ===
+          false && !so
+          .replaced && await atOf() !== at1 && (await FD.conflicts()).length === before, [so, at1, await atOf()]);
         // un brouillon repris (since) : l'empreinte de la version sur laquelle la saisie a commencé ; le document a changé depuis → l'avertissement tout de suite, et
         // « Enregistrer ma version » remplace en gardant la version arrivée aux conflits
         const base = heldDoc(ctx, p, {
