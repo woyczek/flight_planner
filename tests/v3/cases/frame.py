@@ -30208,11 +30208,11 @@ def k3505(c):
       files.get('airline/settings.json').currency = 'GBP'; out.replacedAgain = note(await A.costsHtml(cx()));
       files.get('airline/settings.json').currency = 'EUR'; out.rechosen = note(await A.costsHtml(cx()));
       files.get('airline/settings.json').currency = 'USD'; A.costsUi.from = ''; out.folded = note(await A.costsHtml(cx()));
-      const card = async open => { A.costsUi.open = open; const h = await A.costsHtml(cx()); return A.adminCard(t, null, { costs: h }); };
+      const card = open => { A.costsUi.open = open; return A.adminCard(t, null, { costs: A.costsSlot }); };
       const m = html => (html.match(/<div class="f-adminpanel" data-adminpanel="costs"[^>]*>/) || [''])[0], b = html => (html.match(/<button[^>]*data-panel="costs"[^>]*>/) || [''])[0];
-      const openCard = await card(true), foldedCard = await card(false);
-      out.open = [!/hidden/.test(m(openCard)), /aria-expanded="true"/.test(b(openCard))]; out.folded2 = [/hidden/.test(m(foldedCard)), /aria-expanded="false"/.test(b(foldedCard))];
-      out.others = (foldedCard.match(/data-adminpanel="(edge|runway)"[^>]*hidden/g) || []).length;
+      const openCard = card(true), foldedCard = card(false);
+      out.stable = openCard === foldedCard;   // the page compares the BUILT html of a card to keep its node (settings.js merge): constant, so the node, its open panel, its fields and the value being typed survive a redraw
+      out.hiddenBtn = [/hidden/.test(m(openCard)), /aria-expanded="false"/.test(b(openCard))];
       A.costsUi.open = false;
       await A.costsHtml(cx());   // drawn for the airline's file
       current = { code: 'sog', root: 'airline/sog/' }; files.set('airline/sog/settings.json', { name: 'B' });
@@ -30223,11 +30223,55 @@ def k3505(c):
       return out;
     """)
     c.eq([got['first'], got['replaced'], got['replacedAgain'], got['rechosen'], got['folded']], [False, True, True, False, False], 'the sentence: not at the first choice, said when a saved currency is replaced (again when replaced a second time), gone when the old one is chosen again, gone when the panel is folded', what='currency sentence')
-    c.eq([got['open'], got['folded2'], got['others']], [[True, True], [True, True], 2], 'the panel is drawn open (and its button says so) after a redraw while it is open, folded otherwise; the other panels stay folded', what='panel state')
+    c.eq([got['stable'], got['hiddenBtn']], [True, [True, True]], 'the HTML that the page builds for the card does not depend on the state of the panel (open or not): the page keeps the node at a redraw, with its open panel, its fields and the value being typed', what='built html')
     c.eq(got['atDraw'], [90, None], 'a value goes to the file the panel was drawn for, not to the company that is current at the write', what='file at the drawing')
     src = (ROOT / 'frame' / 'settings' / 'admin.js').read_text(encoding='utf-8')
     c.eq(got['otherCompany'], False, 'the company that is current changes without the address changing: the sentence of the other company\'s currency is not said for this one', what='sentence and company')
-    c.ok("costsSave(c, t, r.edits, env.id?.trigram, costsNodes.get(root) || '')" in src and 'costsNodes.set(costsBox, costsUi.path)' in src, '', 'the field handler passes the file that its OWN panel was drawn for (carried by the node, not by the last drawing) to the write')
+    c.ok("costsSave(c, t, r.edits, env.id?.trigram, costsNodes.get(root) || '')" in src and 'costsNodes.set(box, costsUi.path)' in src, '', 'the field handler passes the file that its OWN panel was drawn for (carried by the node, not by the last drawing) to the write')
+
+
+@case('K3506', 'Settings › Administration › « Coûts et maintenance »: the first drawing of the page waits for NOTHING of the panel — its place is empty and constant, no file of the company is read (neither the airline nor the adapter: the file may come from a slow repository), nothing is read after the drawing while the panel is folded, one listener per place; the file is read when the panel OPENS (the place is filled), and a panel that was open when a redraw replaced its card is opened again and filled',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('settings', 'costs'),
+      rule='SOG-0133 (nothing that travels is waited for before the first drawing; A140, A189, A199, A232, A242 and A243 measured the card of the costs that read the file of the company at the first drawing); the relay, 30 Dec 2026')
+def k3506(c):
+    got = _costs_node(c, r"""
+      const t = tt('fr'), e = cx();
+      let reads = 0;
+      const air = e.c.FD.airline, ad = e.c.FD.adapter;
+      e.c.FD.airline = async (...a) => { reads++; return air(...a); };
+      e.c.FD.adapter = (...a) => { const x = ad(...a), g = x.get; x.get = async (...b) => { reads++; return g(...b); }; return x; };
+      files.set('airline/settings.json', { name: 'A', currency: 'EUR' });
+      const html = A.adminCard(t, null, { costs: A.costsSlot });
+      const out = { drawn: [reads, html.includes('data-costs-slot'), /data-cost=/.test(html), html === A.adminCard(t, null, { costs: A.costsSlot })] };
+      const fake = hidden => { const slot = { listeners: 0, addEventListener() { this.listeners++; }, innerHTML: '', querySelector: () => null };
+        const panel = { hidden, querySelector: s => s === '[data-costs-slot]' ? slot : null }; slot.closest = () => panel;
+        const btn = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+        return { slot, panel, btn, view: { querySelector: s => s === '[data-costs-slot]' ? slot : s.includes('data-act') ? btn : null } }; };
+      A.costsUi.open = false;
+      const f = fake(true);
+      A.costsLive({ ...e, view: f.view }); A.costsLive({ ...e, view: f.view });
+      out.folded = [reads, f.panel.hidden, f.slot.innerHTML, f.slot.listeners];
+      await A.costsFill({ ...e, view: f.view }, f.panel);
+      out.filled = [reads > 0, /data-costs/.test(f.slot.innerHTML)];
+      A.costsUi.open = true; reads = 0;
+      const g = fake(true);
+      A.costsLive({ ...e, view: g.view });
+      await new Promise(r => setTimeout(r, 100));
+      out.reopened = [g.panel.hidden, g.btn.attrs['aria-expanded'], reads > 0, /data-costs/.test(g.slot.innerHTML)];
+      reads = 0;
+      const h = fake(false);
+      A.costsLive({ ...e, view: h.view });
+      await new Promise(r => setTimeout(r, 50));
+      out.kept = [reads, h.slot.innerHTML];
+      return out;
+    """)
+    c.eq(got['drawn'], [0, True, False, True], 'the drawing of the page reads nothing, draws the empty place and no field, and the HTML is the same each time', what='drawing')
+    c.eq(got['folded'], [0, True, '', 1], 'after the drawing, a folded panel reads nothing, stays folded and empty, and the place has ONE listener however many drawings', what='folded')
+    c.eq(got['filled'], [True, True], 'the file is read when the panel opens, and its fields fill the place', what='opening')
+    c.eq(got['reopened'], [False, 'true', True, True], 'a panel that was open when a redraw replaced its card is opened again (its button says so) and filled', what='reopened')
+    c.eq(got['kept'], [0, ''], 'a card the page kept (panel already open) is not read again nor refilled: what the pilot typed stays', what='kept')
+    settings = (ROOT / 'frame' / 'settings' / 'settings.js').read_text(encoding='utf-8')
+    c.ok('costsHtml' not in settings and 'P.admin' in settings and 'costsSlot' in settings, '', 'the page puts the place of the panel, never the panel (no costsHtml in settings.js)')
 
 
 @case('K3504', 'Settings › Administration › « Coûts et maintenance » on the real screen (Full level): one button opens the panel; the two inspection intervals sit side by side, the price and its unit on ONE line under the one label « Prix du carburant », the two densities side by side, a number never takes the whole card at 1280; nothing is written while one types — a value is written when its field is left, the rest of the company file intact; an unacceptable value is refused under its field and nothing is written; the currency replaced by another says that nothing is converted, a currency chosen for the first time says nothing; no name of a file on screen',
@@ -30242,7 +30286,7 @@ def k3504(c):
     c.eq(norm(c.js("document.querySelector('[data-admin=\"costs\"] > button').textContent")), norm(tx('frame/settings/admin_links.js', 'title', c.lang, after="id: 'costs'")), 'the button is worded in the language of the run', what='button')
     c.ok(not c.shown('[data-adminpanel="costs"]'), 'open before the tap', 'the panel is folded before the tap')
     c.tap('[data-admin="costs"] > button')
-    c.until("window.__t.shown(document.querySelector('[data-adminpanel=\"costs\"]'))", what='the panel opens')
+    c.until("window.__t.shown(document.querySelector('[data-adminpanel=\"costs\"]')) && !!document.querySelector('[data-costs] [data-cost=\"check\"]')", what='the panel opens and is filled (the file is read at the opening, never at the drawing of the page)')
     vals = lambda: c.js("Object.fromEntries([...document.querySelectorAll('[data-costs] [data-cost]')].map(e => [e.dataset.cost, e.value]))")
     dec = '.' if c.lang == 'en' else ','   # the number form follows the language of the screen
     c.eq(vals(), {'check': '100', 'overhaul': '', 'currency': 'EUR', 'hourly': '320', 'price': '1' + dec + '85', 'per': 'L', 'jet': '', 'avgas': ''}, 'the panel shows the file: the empty fields are empty (never a zero), the numbers in the form of the language of the screen', what='values')
