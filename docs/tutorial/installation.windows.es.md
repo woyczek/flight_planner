@@ -28,7 +28,7 @@ en el menú Inicio.
 
 **Una sola cuenta a la vez.** La aplicación está hecha para un equipo en el que una sola cuenta a la vez hace funcionar la suite: mientras funciona, cualquier otra cuenta de la máquina puede alcanzar su dirección local (127.0.0.1) y leer o modificar lo que sirve. No es una separación entre cuentas.
 
-**Si otras personas tienen una cuenta en este ordenador.** Durante la prueba, otra cuenta ordinaria no pudo quitar la suite instalada para la suya. No hemos mirado lo que la pantalla «Aplicaciones instaladas» muestra a otra cuenta, ni hemos probado una cuenta de administrador. Además, Windows anota por sí mismo la ruta de la carpeta desde la que usted abrió el instalador, y las otras cuentas del ordenador pueden leer esa anotación; esa ruta contiene a menudo el nombre de su cuenta de Windows. Abra el instalador desde una carpeta de su propia cuenta, nunca desde una carpeta que otras cuentas puedan modificar (paso 1).
+**Si otras personas tienen una cuenta en este ordenador.** Durante la prueba, otra cuenta ordinaria no pudo quitar la suite instalada para la suya. No hemos mirado lo que la lista de aplicaciones de Windows muestra a otra cuenta, ni hemos probado una cuenta de administrador. Además, Windows anota por sí mismo la ruta de la carpeta desde la que usted abrió el instalador, y las otras cuentas del ordenador pueden leer esa anotación; esa ruta contiene a menudo el nombre de su cuenta de Windows. Abra el instalador desde una carpeta de su propia cuenta, nunca desde una carpeta que otras cuentas puedan modificar (paso 1).
 
 **¿Ya usaba la suite desde un archivo `.zip`?** La suite instalada por el instalador empieza vacía, como en una primera
 instalación: no recupera nada de su carpeta descomprimida, y no la toca. Su carpeta sigue siendo utilizable tal como
@@ -171,8 +171,9 @@ Windows muestra durante el reemplazo, y la del rechazo, todavía no las ha visto
 
 ## Quitar la suite
 
-Detenga la suite (paso 5). Abra la **Configuración** de Windows, luego **Aplicaciones**, luego **Aplicaciones
-instaladas**. Busque **SOG Suite**, abra el menú «…» de su fila y elija **Desinstalar**.
+Detenga la suite (paso 5). Windows la tiene en su lista de aplicaciones, con el nombre
+«SOG Suite»: desde allí se quita. No hemos leído en ninguna pantalla el camino exacto hasta esa lista, ni la palabra
+del botón: esta página los dirá cuando se hayan leído.
 
 **Debe ver** las tres entradas «SOG» desaparecer del menú Inicio, y desaparecer la carpeta de la suite. Python, si se
 instaló para la suite, se queda: otros programas pueden usarlo.
@@ -180,4 +181,4 @@ instaló para la suite, se queda: otros programas pueden usarlo.
 **Lo que es suyo también se queda**, en la carpeta `AppData\Local\sog-suite` de su cuenta: quitar la suite nunca lo
 borra. Si vuelve a instalar la suite, lo recupera. Para borrarlo todo, elimine usted mismo esa carpeta.
 
-*Aún no probado a mano: la máquina de pruebas quita la suite con un comando de Windows, sin pasar por esta pantalla.*
+*Aún no probado a mano: la máquina de pruebas quita la suite con un comando de Windows, sin pasar por esa lista.*

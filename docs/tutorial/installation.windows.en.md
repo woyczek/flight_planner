@@ -28,7 +28,7 @@ in the Start menu.
 
 **One account at a time.** The application is made for a computer where only one account at a time runs the suite: while it runs, any other account of the machine can reach its local address (127.0.0.1) and read or change what it serves. It is not a separation between accounts.
 
-**If other people have an account on this computer.** During the trial, another ordinary account could not remove the suite installed for yours. We have not looked at what the “Installed apps” screen shows to another account, nor tried an administrator account. Besides, Windows itself records the path of the folder you opened the installer from, and the other accounts of the computer can read that record; this path often contains the name of your Windows account. Open the installer from a folder of your own account, never from a folder that other accounts can change (step 1).
+**If other people have an account on this computer.** During the trial, another ordinary account could not remove the suite installed for yours. We have not looked at what the list of applications of Windows shows to another account, nor tried an administrator account. Besides, Windows itself records the path of the folder you opened the installer from, and the other accounts of the computer can read that record; this path often contains the name of your Windows account. Open the installer from a folder of your own account, never from a folder that other accounts can change (step 1).
 
 **Were you already using the suite from a `.zip` file?** The suite installed by the installer starts empty, as at a
 first installation: it takes nothing from your unzipped folder, and it does not touch it. Your folder stays usable as
@@ -171,8 +171,9 @@ replacement, and the refusal window, have not been seen by anyone yet.*
 
 ## Remove the suite
 
-Stop the suite (step 5). Open Windows **Settings**, then **Apps**, then **Installed apps**. Look for
-**SOG Suite**, open the “…” menu on its row, then choose **Uninstall**.
+Stop the suite (step 5). Windows keeps it in its list of applications, under the name
+“SOG Suite”: this is where it is removed from. We have not read on any screen the exact path to that list, nor the
+word on the button: this page will give them once they have been read.
 
 **You should see** the three “SOG” entries disappear from the Start menu, and the folder of the suite disappear.
 Python, if it was installed for the suite, stays: other programs may use it.
@@ -180,4 +181,4 @@ Python, if it was installed for the suite, stays: other programs may use it.
 **What is yours stays too**, in the folder `AppData\Local\sog-suite` of your account: removing the suite never erases
 it. If you install the suite again, it finds it. To erase everything, delete that folder yourself.
 
-*Not tried by hand yet: the test machine removes the suite with a Windows command, without going through this screen.*
+*Not tried by hand yet: the test machine removes the suite with a Windows command, without going through that list.*

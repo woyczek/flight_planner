@@ -28,7 +28,7 @@ bouton, puis la suite apparaît dans le menu Démarrer.
 
 **Un seul compte à la fois.** L’application est faite pour un poste où un seul compte à la fois fait tourner la suite : tant qu’elle tourne, tout autre compte de la machine peut atteindre son adresse locale (127.0.0.1) et lire ou modifier ce qu’elle sert. Ce n’est pas une séparation entre comptes.
 
-**Si d’autres personnes ont un compte sur cet ordinateur.** Lors de l’essai, un autre compte ordinaire n’a pas pu retirer la suite installée pour le vôtre. Nous n’avons pas regardé ce que montre l’écran « Applications installées » à un autre compte, ni essayé un compte administrateur. Par ailleurs, Windows note lui-même le chemin du dossier d’où vous avez ouvert l’installeur, et les autres comptes de l’ordinateur peuvent lire cette note ; ce chemin contient souvent le nom de votre compte Windows. Ouvrez l’installeur depuis un dossier de votre propre compte, jamais depuis un dossier que d’autres comptes peuvent modifier (étape 1).
+**Si d’autres personnes ont un compte sur cet ordinateur.** Lors de l’essai, un autre compte ordinaire n’a pas pu retirer la suite installée pour le vôtre. Nous n’avons pas regardé ce que la liste des applications de Windows montre à un autre compte, ni essayé un compte administrateur. Par ailleurs, Windows note lui-même le chemin du dossier d’où vous avez ouvert l’installeur, et les autres comptes de l’ordinateur peuvent lire cette note ; ce chemin contient souvent le nom de votre compte Windows. Ouvrez l’installeur depuis un dossier de votre propre compte, jamais depuis un dossier que d’autres comptes peuvent modifier (étape 1).
 
 **Vous utilisiez déjà la suite depuis un fichier `.zip` ?** La suite installée par l’installeur démarre vide, comme à
 une première installation : elle ne reprend rien de votre dossier dézippé, et elle n’y touche pas. Votre dossier reste
@@ -175,8 +175,9 @@ montre pendant le remplacement, et celle du refus, n’ont encore été vues par
 
 ## Retirer la suite
 
-Arrêtez la suite (étape 5). Ouvrez les **Paramètres** de Windows, puis **Applications**, puis **Applications
-installées**. Cherchez **SOG Suite**, ouvrez le menu « … » de sa ligne, puis choisissez **Désinstaller**.
+Arrêtez la suite (étape 5). Windows la range dans sa liste des applications, sous le
+nom « SOG Suite » : c’est de là qu’elle se retire. Nous n’avons lu sur aucun écran le chemin exact qui mène à cette
+liste, ni le mot du bouton : cette page les dira quand ils auront été lus.
 
 **Vous devez voir** les trois entrées « SOG » disparaître du menu Démarrer, et le dossier de la suite disparaître.
 Python, s’il a été installé pour la suite, reste : d’autres programmes peuvent s’en servir.
@@ -184,5 +185,5 @@ Python, s’il a été installé pour la suite, reste : d’autres programmes pe
 **Ce qui est à vous reste aussi**, dans le dossier `AppData\Local\sog-suite` de votre compte : retirer la suite ne
 l’efface jamais. Si vous réinstallez la suite, elle le retrouve. Pour tout effacer, supprimez vous-même ce dossier.
 
-*Pas encore essayé à la main : la machine d’essai retire la suite par une commande de Windows, sans passer par cet
-écran.*
+*Pas encore essayé à la main : la machine d’essai retire la suite par une commande de Windows, sans passer par cette
+liste.*

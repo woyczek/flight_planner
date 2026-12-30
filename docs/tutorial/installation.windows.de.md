@@ -29,7 +29,7 @@ Schaltfläche, dann erscheint die Suite im Startmenü.
 
 **Jeweils nur ein Konto.** Die Anwendung ist für einen Rechner gemacht, auf dem jeweils nur ein Konto die Suite laufen lässt: Solange sie läuft, kann jedes andere Konto der Maschine ihre lokale Adresse (127.0.0.1) erreichen und lesen oder ändern, was sie bereitstellt. Das ist keine Trennung zwischen Konten.
 
-**Wenn andere Personen ein Konto auf diesem Computer haben.** Beim Test konnte ein anderes gewöhnliches Konto die für Ihr Konto installierte Suite nicht entfernen. Wir haben nicht nachgesehen, was der Bildschirm „Installierte Apps“ einem anderen Konto zeigt, und kein Administratorkonto ausprobiert. Außerdem notiert Windows selbst den Pfad des Ordners, aus dem Sie das Installationsprogramm geöffnet haben, und die anderen Konten des Computers können diese Notiz lesen; dieser Pfad enthält oft den Namen Ihres Windows-Kontos. Öffnen Sie das Installationsprogramm aus einem Ordner Ihres eigenen Kontos, nie aus einem Ordner, den andere Konten ändern können (Schritt 1).
+**Wenn andere Personen ein Konto auf diesem Computer haben.** Beim Test konnte ein anderes gewöhnliches Konto die für Ihr Konto installierte Suite nicht entfernen. Wir haben nicht nachgesehen, was die Liste der Anwendungen von Windows einem anderen Konto zeigt, und kein Administratorkonto ausprobiert. Außerdem notiert Windows selbst den Pfad des Ordners, aus dem Sie das Installationsprogramm geöffnet haben, und die anderen Konten des Computers können diese Notiz lesen; dieser Pfad enthält oft den Namen Ihres Windows-Kontos. Öffnen Sie das Installationsprogramm aus einem Ordner Ihres eigenen Kontos, nie aus einem Ordner, den andere Konten ändern können (Schritt 1).
 
 **Haben Sie die Suite schon aus einer `.zip`-Datei benutzt?** Die vom Installationsprogramm installierte Suite startet
 leer, wie bei einer ersten Installation: Sie übernimmt nichts aus Ihrem entpackten Ordner und rührt ihn nicht an. Ihr
@@ -183,8 +183,9 @@ wurde abgelehnt. Das Fenster, das Windows während des Ersetzens zeigt, und das 
 
 ## Die Suite entfernen
 
-Beenden Sie die Suite (Schritt 5). Öffnen Sie die Windows-**Einstellungen**, dann **Apps**, dann **Installierte
-Apps**. Suchen Sie **SOG Suite**, öffnen Sie das Menü „…“ in ihrer Zeile und wählen Sie **Deinstallieren**.
+Beenden Sie die Suite (Schritt 5). Windows führt sie in seiner Liste der Anwendungen unter dem Namen
+„SOG Suite“: Von dort wird sie entfernt. Den genauen Weg zu dieser Liste und das Wort der Schaltfläche haben wir auf
+keinem Bildschirm gelesen: Diese Seite nennt sie, sobald sie gelesen wurden.
 
 **Sie sollten** die drei „SOG“-Einträge aus dem Startmenü verschwinden sehen, und den Ordner der Suite ebenfalls.
 Python bleibt, falls es für die Suite installiert wurde: Andere Programme können es benutzen.
@@ -193,5 +194,5 @@ Python bleibt, falls es für die Suite installiert wurde: Andere Programme könn
 löscht es nie. Installieren Sie die Suite neu, findet sie es wieder. Um alles zu löschen, löschen Sie diesen Ordner
 selbst.
 
-*Noch nicht von Hand ausprobiert: Die Testmaschine entfernt die Suite mit einem Windows-Befehl, ohne über diesen
-Bildschirm zu gehen.*
+*Noch nicht von Hand ausprobiert: Die Testmaschine entfernt die Suite mit einem Windows-Befehl, ohne über diese
+Liste zu gehen.*
