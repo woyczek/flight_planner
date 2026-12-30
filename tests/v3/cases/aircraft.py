@@ -3201,3 +3201,20 @@ def k3477(c):
     c.eq(r['parts'], ['LFXD, 12 juin', '640 kg à bord', 'révision dans 46 h'], 'only the parts asked: no hours flown', what='parts')
     c.eq(r['day'], ['12 juin', '12 juin 2030'], 'the day as the line writes it, the year beyond six months', what='dayOf')
     c.check_errors()
+
+
+@case('K3479', 'Flotte: the header names the airline only by a name a pilot knows (the ergonomist, 30 Dec 2026): frame/lib/airline.js shownName gives the name, else '
+      'a code a pilot chose, « Personnel » for the personal fleet, and nothing for a code the frame sets by itself (« default »): the airline without an index reads '
+      '« Flotte », never « Flotte de default »', 'K', tags=('aircraft',), designs=('standard',), screens=False, night=False)
+def k3479(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    c.open('aircraft', docs=LEVEL3 + [['airline/fleet.json', fleet_doc(2), 'document']], wait=False, app='maintenance')
+    c.until(f"!!document.querySelector('{M} [data-pane=fleet] [data-fleetof]')", timeout=15000, what='the fleet list is drawn')
+    c.wait(600)  # la compagnie est lue en arrière-plan
+    c.eq(norm(c.text(f'{M} [data-fleetof]')), 'Flotte', 'the airline without an index (code « default », no name): « Flotte »', what='header')
+    r = c.js("""async () => { const A = await import('/frame/lib/airline.js');
+      return [A.shownName({ code: 'default', name: '' }, 'fr'), A.shownName({ code: 'default', name: 'SO Group' }, 'fr'), A.shownName({ code: 'rma', name: '' }, 'en'),
+        A.shownName({ code: 'perso' }, 'de'), A.shownName({ code: 'rma', name: ' Rennes\\nAir ' }, 'fr'), A.shownName(null, 'fr')] }""")
+    c.eq(r, ['', 'SO Group', 'rma', 'Persönlich', 'Rennes Air', ''], 'the name, else a chosen code, « Personnel », never « default »', what='shownName')
+    c.check_errors()

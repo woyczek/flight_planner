@@ -31,6 +31,9 @@ import {
   keepScroll
 } from '../../frame/lib/dom.js'; // un rendu ne change jamais le défilement ni ce que l'on tape (frame/INTEGRATION.md § 6)
 import * as MC from '../../frame/lib/mission_categories.js'; // la compagnie dite comme Réglages la dit (SOG-0190, même source que SOG-0181)
+import {
+  shownName
+} from '../../frame/lib/airline.js'; // le nom à montrer d'une compagnie : jamais un code d'office (« default »)
 import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 import {
   fleetFileOf
@@ -365,12 +368,14 @@ function watchFleet(s) {
  *  dans s.co ('' sans FrameData.airline). */
 async function coOf(s) {
   try {
-    const a = typeof window.FrameData?.airline === 'function' ? await window.FrameData.airline() : null;
-    s.co = a?.code ? MC.airlineText({
+    const a = typeof window.FrameData?.airline === 'function' ? await window.FrameData.airline() : null,
+      lang = s.ctx.lang?.() || 'fr';
+    // une compagnie sans nom ni code choisi (« default ») : « Flotte », jamais « Flotte de default »
+    s.co = a?.code && shownName(a, lang) ? MC.airlineText({
       code: String(a.code),
       name: typeof a.name === 'string' ? a.name.slice(0, 60) : '',
       kind: MC.kindOf(a)
-    }, s.ctx.lang?.() || 'fr') : '';
+    }, lang) : '';
   } catch {
     s.co = '';
   }

@@ -18,6 +18,20 @@ export const KIND_NAMES = Object.freeze({
   perso: Object.freeze(['Personnel', 'Personal', 'Persönlich', 'Personal']),
   none: Object.freeze(['Genre à choisir', 'Kind to choose', 'Art wählen', 'Tipo por elegir'])
 });
+/** Les codes que le cadre pose d'office, qu'aucun pilote n'a choisis : jamais montrés comme un nom (la compagnie sans index s'appelle
+ *  « default » dans les fichiers, pas à l'écran). */
+export const INTERNAL_CODES = Object.freeze(['default']);
+/** Le nom à montrer d'une compagnie (l'ergonome, 30 déc. 2026) : « Personnel » (dans la langue) pour le personnel ; sinon son nom ; à
+ *  défaut son code, seulement si un pilote l'a choisi (jamais un code d'office : INTERNAL_CODES) ; '' sinon — l'appelant ne dit alors
+ *  rien (ni ligne, ni « de »). Le nom seul, sans le genre. `a` : { code, name }. */
+export function shownName(a, lang) {
+  if (a?.code === 'perso') return KIND_NAMES.perso[Math.max(0, LANGS.indexOf(lang))];
+  const code = text(a?.code),
+    inner = INTERNAL_CODES.includes(code),
+    name = text(a?.name);
+  // le cadre donne le code pour nom quand la compagnie n'en a pas (« default ») : ce n'est pas un nom
+  return (name && !(inner && name === code) ? name : '') || (code && !inner ? code : '');
+}
 /** Une compagnie dite pour l'œil (SOG-0181) : « SO Group · Escadrille SO », « Rennes Motoculture · Commerciale », « Personnel » ; le nom
  *  seul quand le genre n'est pas dit ; '' sans nom ni code. `a` : { code, name, kind } (kind : va | sog | perso | ''). */
 export function airlineText(a, lang) {
