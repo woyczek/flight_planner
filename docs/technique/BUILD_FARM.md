@@ -403,6 +403,18 @@ after `apt install ./<file>.deb`, pip 24.0 again. On that image apt added two pa
 will be given more). The sites apt named, by root, before any start of the suite: `azure.archive.ubuntu.com`
 and `packages.microsoft.com`, the sources the image of GitHub is set up with; told, not a closed list.
 
+**The weight of that choice is measured, not supposed** (asked by the ergonomist, 30 Dec 2026: `python3-pip`
+itself recommends compilers on Ubuntu, and the owner decides between smoothness and weight). Nothing is
+installed for it. Ubuntu: a job of its own, `weight`, makes the smallest Ubuntu 24.04 in a folder with
+`debootstrap`, from the archive the image of the machine already asks (no image of a container, no other
+registry), and asks `apt install ./<file>.deb` there twice, answered no: with the recommended packages and with
+`--no-install-recommends`; it prints the number of packages, what apt would download and the disk space it
+announces, and which names of compilers are among them. Fedora: the trial asks `dnf install` twice in its bare
+container, answered no, with and without the weak dependencies, and prints the number of packages and the sum
+of dnf's own column of sizes. Both systems are barer than a pilot's: the numbers are the most the package can
+bring. **Written, not played yet**; the one number already read is Fedora with the weak dependencies, in run
+52741490530: 97 packages, 249 MiB once installed, the suite included.
+
 **Without the recommended packages** (`apt install --no-install-recommends`, or a `dnf` set not to install
 weak dependencies) a pilot has no pip. Read in `tools/install_libs.py`, not played: the script of the optional
 libraries does not look for pip before it runs it; `python -m pip` then fails with Python's own line, in
