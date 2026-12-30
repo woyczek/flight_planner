@@ -13342,7 +13342,10 @@ def k2512(c):
         card = next(x for x in Q.queue(d.root)['cards'] if x['page'] == 1 and x['icao'] == 'LFZZ')
         sha_ = page()['sha256']
         c.eq(CV.run(_Job(), CV.check({'action': 'set', 'sha256': sha_, 'page': 1, 'icao': 'LFZZ', 'print': card['print'], 'verdict': 'good'}), {'data': d.root}).get('ok'), True, 'the calage is judged « good »', what='verdict')
+        _tracks_kept(d.root, sha_, 1)      # the tracks the reader kept: a verdict judges them, and the invented reader writes none itself
         c.eq(CV.run(_Job(), CV.check({'action': 'tracks-set', 'sha256': sha_, 'page': 1, 'icao': 'LFZZ', 'verdict': 'good'}), {'data': d.root}).get('ok'), True, 'the tracks of the page are judged « good »', what='tracks verdict')
+        judged_tracks = CT.prints(d.root, sha_)
+        c.eq(sorted(judged_tracks), [1], 'the judged tracks have their print (the premise)', what='tracks premise')
         hand = {'frame': 'bl', 'box': box['media'], 'corners': [[-1.0, 48.3], [-0.8, 48.3], [-0.8, 48.1], [-1.0, 48.1]]}
         sha_x = page('LFXC')['sha256']
         card_x = next(x for x in Q.queue(d.root)['cards'] if x['page'] == 1 and x['icao'] == 'LFXC')
@@ -13365,6 +13368,7 @@ def k2512(c):
         c.eq((bool(built and built.get('ok')), L.read_manifest(d.root)['tool']), (True, L.tool_print()), 'the whole pass ran to its end under the print of today', what='ran')
         c.eq([x['cal']['lon'][1] for r in L.read_manifest(d.root)['read'].values() for x in r['auto']], [-1.4, -1.4], 'the reread happened: both charts are read again, with the NEW calage, in the file of local sources (the premise)', what='reread')
         c.eq({n: open(os.path.join(chart, n), 'rb').read() == before[n] for n in owner}, {n: True for n in owner}, 'the verdicts, the calages judged and the verdicts of the tracks are the same bytes', what='files')
+        c.eq(CT.prints(d.root, sha_), judged_tracks, 'the tracks kept are the same after the whole reread: their verdict still judges them', what='same tracks')
         card = next(x for x in Q.queue(d.root)['cards'] if x['page'] == 1 and x['icao'] == 'LFZZ')
         c.eq((card['status'], corners(card)), ('verified', first), 'the card is still judged with the calage that was JUDGED, not the new one', what='card')
         c.eq(corners(next(x for x in Q.queue(d.root)['cards'] if x['page'] == 1 and x['icao'] == 'LFXC')), hand_corners, 'the page whose calage was laid BY HAND keeps that calage, not the one the new reading computes', what='hand kept')
