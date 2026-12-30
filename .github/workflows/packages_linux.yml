@@ -68,9 +68,9 @@
 #    then what « apt autoremove » would take, SIMULATED by the ordinary account of the job (« apt-get -s », no root:
 #    on this image apt asks no question, « --assume-no » held nothing in run 52745496467), compared with before.
 #    The container gets no secret, no token and nothing of the repository but the script of the trial.
-# Runs on demand (Actions > Paquets Linux > Run workflow) and on a push to the farm's own branch that touches these
-# files (claude/ferme-builds-v3-ce99: the farm's commits on a newer base of v3; a branch is never pushed by force,
-# so a new base takes a new name). Never on v3, essai, develop or a tag.
+# Runs on demand (Actions > Paquets Linux > Run workflow) and on a push to a branch of the farm that touches these
+# files (claude/ferme-builds-v3-<base>: the farm's commits on a base of v3; a branch is never pushed by force, so a
+# new base takes a new name of the same family). Never on v3, essai, develop or a tag.
 name: Paquets Linux (suite installée)
 on:
   workflow_dispatch:
@@ -80,7 +80,9 @@ on:
         type: boolean
         default: false
   push:
-    branches: ['claude/ferme-builds-v3-ce99']
+    # a family of names, not one name: a new base of v3 takes a new name (a branch is never pushed by force) and
+    # the workflow is not rewritten for it. « * » does not pass a « / ». Never v3, essai, develop, master or a tag
+    branches: ['claude/ferme-builds-v3-*']
     # its own files only: a change of the installer of another system must not send the job « rpm » to its sites again
     paths:
       - 'desktop/installed/build_linux.py'

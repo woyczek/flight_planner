@@ -12,6 +12,19 @@ TestFlight, no change to the Pages site. No user binary is shipped during the al
 | Linux | `desktop.yml` | `ubuntu-22.04` | Tauri 2, WebKitGTK 4.1 | `sog-pilote-desktop-linux`: `.deb`, `.rpm`, `.AppImage` |
 | macOS | `desktop.yml` | `macos-15` | Tauri 2, WKWebView | `sog-pilote-desktop-macos`: `.dmg` and the zipped `.app`, universal (Intel and Apple Silicon) |
 
+**What is proved on the present base of v3, and what is not** (30 December 2026). The three workflows of the
+installed suite (`packages_linux.yml`, `packages_windows.yml`, `packages_macos.yml`) run on it: sections 12 to
+15 give their runs. The three workflows of the shells have NOT run on it; their last runs are on an older base:
+
+- `android.yml`: last run 51825451987, 25 Dec 2026, green, on the base of that day; not run since.
+- `ios.yml`: last run 51825451967, 25 Dec 2026, green, on the base of that day; not run since.
+- `desktop.yml`: last complete green run 51825451981, 25 Dec 2026. Its last run, 51828385764 (same day), is
+  marked failed: Linux and Windows green, the macOS job cancelled after 15 minutes because GitHub gave it no
+  machine (« The job was not acquired by Runner of type hosted even after multiple attempts »); nothing was
+  built for macOS in that run. Not run since.
+
+A file of this folder being in the repository does not say its workflow is green on the commit that holds it.
+
 The delivery archive (the zip a pilot starts with the launcher) is not built by the farm: section 10.
 
 Since 25 December 2026 the farm also builds the **installed suite** for Linux (the launcher and the pages, put on the
@@ -193,9 +206,13 @@ gh run list --workflow desktop.yml --limit 3
 gh run download <run-id> --name sog-pilote-desktop-linux
 ```
 
-A run takes its images from the cache of the site workflow (section 3). The workflows also run on a push to the farm's own branch when the push
-touches a shell; a commit message holding `[skip ci]` starts none. They never run on `v3`,
-`essai`, `develop` or a tag: an integration train does not start a macOS runner.
+A run takes its images from the cache of the site workflow (section 3). The workflows also run on a push to a
+branch of the farm when the push touches their files; a commit message holding `[skip ci]` starts none. Two
+families of names, so that the farm chooses what a push builds: `claude/ferme-builds-v3-*` starts the three
+workflows of the installed suite, `claude/ferme-applis-v3-*` the three of the shells (`*` does not pass a `/`;
+the end of the name is the base of v3 the commits sit on, a new base takes a new name). They never run on
+`v3`, `essai`, `develop`, `master` or a tag: an integration train starts no build, and once the farm's files
+are in `v3` a push of `v3` starts none of them either.
 
 A macOS job (iOS, desktop macOS) can wait for a runner: GitHub's macOS runners are short at times, and a job that none
 takes within 15 minutes is cancelled ("The job was not acquired by Runner of type hosted"), which marks the run failed
@@ -208,7 +225,8 @@ Windows minutes twice).
 
 ## 5. Rules the workflows keep
 
-- Triggers: `workflow_dispatch`, and `push` on the farm's branch with a path filter. No `pull_request_target`.
+- Triggers: `workflow_dispatch`, and `push` on a branch of the farm's two families of names (section 4) with a
+  path filter. No `pull_request`, no `pull_request_target`, no schedule.
   `farm_lfs.yml` is only called by the three others (`workflow_call`), from the same commit.
 - `permissions: contents: read`; the checkout does not keep its credentials (`persist-credentials: false`). No value
   a third party controls is expanded inside a `run` script.

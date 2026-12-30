@@ -19,7 +19,10 @@ on:
         type: boolean
         default: false
   push:
-    branches: ['claude/ferme-builds-82648c']
+    # a family of names of its own, not the one of the packages (claude/ferme-builds-v3-*): the shells are built
+    # when the farm pushes a branch of THIS family, not at each trial of the installed suite. « * » does not pass
+    # a « / ». Never v3, essai, develop, master or a tag
+    branches: ['claude/ferme-applis-v3-*']
     paths:
       - '.github/workflows/desktop.yml'
       - '.github/workflows/farm_lfs.yml'

@@ -39,7 +39,9 @@ on:
         type: boolean
         default: false
   push:
-    branches: ['claude/ferme-builds-v3-ce99']
+    # a family of names, not one name: a new base of v3 takes a new name (a branch is never pushed by force) and
+    # the workflow is not rewritten for it. « * » does not pass a « / ». Never v3, essai, develop, master or a tag
+    branches: ['claude/ferme-builds-v3-*']
     paths:
       - 'desktop/installed/build_macos.py'
       - 'desktop/installed/build_windows.py'
