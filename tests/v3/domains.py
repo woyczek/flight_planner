@@ -344,7 +344,7 @@ RULES = [
     ('tools/route_engine/rust_core_child.py', ['K3356'], 'The bounded child takes the expected fingerprint from its parent (the manifest\'s for a shipped module)'),
     ('tools/route_engine/rust_core_child.py', ['K2651', 'K2653', 'K2654'], 'The first load of the compiled module in a bounded child, compared with Python on a fixed vector'),
     ('tools/route_engine/rad_flight.py', ['K303', 'K305', 'K317', 'K332', 'K334', 'K335', 'K347', 'K366', 'K371', 'K374', 'K377', 'K379', 'K391', 'K488', 'K489', 'K490', 'K491', 'K492', 'K493', 'K498', 'K530', 'K676', 'K1018', 'K1019', 'K1020', 'K1021', 'K1022', 'K1023', 'K1025', 'K1948', 'K1996'], 'The RAD conditions of a flight: analysed once per text, judged for each route (the same verdicts)'),
-    ('tools/route_engine/below_airways.py', ['I', 'K2525', 'K2526'], 'O3: a level below the floor of the airways says the closed code below-airways'),
+    ('tools/route_engine/below_airways.py', ['I', 'K2525', 'K2526', 'K3367'], 'O3: a level below the floor of the airways says the closed code below-airways'),
     ('tools/route_engine/planning.py', ['I', 'K1993'], 'The cost of an edge: read once per request for a whole graph, the same numbers'),
     ('tools/route_core/', ['K1990', 'K1991', 'K1995', 'K2020'], 'The Rust core of the route engine: its answers equal the Python engine on invented data'),
     ('tools/route_core/', ['K2653', 'K2654'], 'The developers\' build of the Rust core: paths remapped, symbols stripped, the local record after an accepted first load; the fingerprint of the text in build.rs'),

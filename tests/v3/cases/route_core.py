@@ -3738,8 +3738,8 @@ def k2525(c):
         res = P.compute(template, data, rad, None)
         screen = V.to_view(res, template)
     primary = res['primary']
-    c.eq((primary['ok'], primary.get('error_code'), primary.get('error_values')), (False, 'below-airways', {'fl': 30, 'floor_fl': 50}), 'FL030 under the 5 000 ft floor of the only lane: the code below-airways, the level asked and the floor that connects', what='primary')
-    c.eq((screen['issues'][0].get('code'), screen['issues'][0].get('values')), ('below-airways', {'fl': 30, 'floor_fl': 50, 'level_free': False}), 'the screen answer says it as the other reasons (`code`, `values`), the level held', what='screen')
+    c.eq((primary['ok'], primary.get('error_code'), primary.get('error_values')), (False, 'below-airways', {'fl': 30, 'floor_fl': 50, 'ad': 'ZZAA'}), 'FL030 under the 5 000 ft floor of the only lane: the code below-airways, the level asked, the floor that connects, and the aerodrome whose near airways start higher (K3367)', what='primary')
+    c.eq((screen['issues'][0].get('code'), screen['issues'][0].get('values')), ('below-airways', {'fl': 30, 'floor_fl': 50, 'ad': 'ZZAA', 'level_free': False}), 'the screen answer says it as the other reasons (`code`, `values`), the level held', what='screen')
     c.eq(P.level_matters(primary, None)[0], True, 'a flight below the airways is a matter of level: another level may change the answer', what='level matters')
 
 
@@ -3902,3 +3902,46 @@ def k3366(c):
             c.eq(fn(RJ.Job('route', 'warm', {}), {}, {'data': empty}), {'ok': True, 'warm': 'skipped'}, 'a merge waits in data/: nothing is read', what='merge')
         finally:
             P.drop_contexts()
+
+
+@case('K3367', 'Route engine, O3 continued (the ergonomist, 30 Dec 2026): when `below-airways` comes from the test of the RADIUS (no point of the network at the level near an aerodrome, airways near it start higher), its values carry `ad`, the code of '
+      'THAT aerodrome for the sentence « les voies proches de {ad} commencent au FL… »; when it comes from the graph (both ends reached, the network cut between them) there is no `ad`; '
+      'a code that is not 3 to 8 capitals and digits is never said',
+      'K', static=True, tags=('route', 'fra-tools'),
+      rule='the relay (30 Dec 2026): « quand raise_if_below est levé par le test du rayon, la réponse ne dit pas de quel terrain il s\'agit ». Invented bench of K502. Red before: no `ad`')
+def k3367(c):
+    import tempfile
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    from route_engine import plan as P, view as V, below_airways as BA
+    tests = str(ROOT / 'tests' / 'v3')
+    if tests not in sys.path:
+        sys.path.insert(0, tests)
+    from cases import aerodb
+
+    def values(lanes):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data, rad = aerodb._sog532_bench(td, lanes=lanes)
+            req = V.to_request({'action': 'compute', 'adep': 'ZZAA', 'adest': 'ZZBB', 'fl': 30, 'date': '2026-11-09T12:00', 'enable_fra': False, 'alternatives': False, 'proposals': False})
+            p = P.compute(req, data, rad, None)['primary']
+            return p.get('error_code'), p.get('error_values')
+    low = 0      # a lane open from the ground
+    c.eq(values([('UH1', ['A0', 'P1', 'P2', 'P3', 'P4'], 5000, 46000), ('L2', ['P4', 'B0'], low, 46000)]), ('below-airways', {'fl': 30, 'floor_fl': 50, 'ad': 'ZZAA'}),
+         'only high airways near the departure, a low lane at the arrival: the radius test of the DEPARTURE concludes, its code is said', what='departure')
+
+    class Cut:      # both ends reached, the network cut between them at the level: the graph rebuilt at the floor concludes (engine.generate)
+        nodes = {'a': {'id': 'ZZAA'}, 'b': {'id': 'ZZBB'}}
+        edges = [{'a': 'a', 'b': 'b', 'lower': 5000, 'upper': 46000}]
+        connected = staticmethod(lambda g, a, b: True)
+    try:
+        BA.raise_if_below(Cut, 30, lambda f: ({}, 'a', 'b'))
+        said = None
+    except BA.NoRouteBelowAirways as e:
+        said = e.values
+    c.eq(said, {'fl': 30, 'floor_fl': 50}, 'the graph concludes: no aerodrome is named', what='graph')
+
+    class Nav:
+        nodes = {'a': {'id': 'ZZAA'}, 'b': {'id': 'zzbb'}, 'c': {'id': 'ZZ'}, 'd': {'id': 'ABCDEFGHI'}, 'e': {'id': 7}, 'f': {'id': 'ZZ AA'}}
+    c.eq([BA.ad_of(Nav, k) for k in 'abcdefg'], ['ZZAA', None, None, None, None, None, None], 'only 3 to 8 capitals and digits are said; anything else keeps the general sentence', what='code')
+    c.eq(BA.NoRouteBelowAirways(30, 50, None).values, {'fl': 30, 'floor_fl': 50}, 'without a code, no `ad` key at all', what='no key')
