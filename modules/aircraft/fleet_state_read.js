@@ -164,6 +164,10 @@ async function compute(ctx, base, list, flights, alive) {
       defaults: settings?.maintenance?.defaults || null,
       ...who
     });
+  st.reports = {
+    flights,
+    ...who
+  }; // SOG-0993 : les trajets gardés se lisent sur les mêmes comptes rendus, pour les mêmes personnes
   // SOG-0990 : les coûts d'un aéronef sur une période, sur les mêmes vols, la même fiche et les mêmes réglages que son état (fleet_costs.js)
   st.costOf = (key, since) => {
     const x = list.find(y => y && typeof y === 'object' && y.state !== 'retired' && normReg(y.registration) === key);
@@ -214,6 +218,7 @@ export async function loadFleetState(ctx, {
     st = base && await compute(ctx, base, base.fleet.aircraft, flights, alive);
   if (!st || !alive()) return null;
   markStale(st, bad);
+  st.reports.bad = bad;
   // un compte rendu illisible de l'aéronef (ou dont l'immatriculation ne se lit pas) manque à ses coûts : le total dit « au moins »,
   // la cause dit combien (Sécurisation, 30 déc. 2026), comme sa ligne d'état est marquée
   const costOf = st.costOf,

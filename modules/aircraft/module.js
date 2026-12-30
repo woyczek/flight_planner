@@ -39,6 +39,10 @@ import {
   fleetFileOf
 } from './fleet_state.js';
 import * as FSV from './fleet_state_view.js'; // SOG-0988 : l'état des aéronefs (position, carburant, heures, révision) et sa carte
+import {
+  createFleetTracks,
+  FLEET_TRACKS_STYLE
+} from './fleet_tracks.js'; // SOG-0993 : les trajets gardés de la flotte sur la carte
 import * as FH from './fleet_history.js'; // SOG-0989 : l'historique d'un aéronef (évènements, atterrissages durs, dérogations)
 import * as HV from './history_view.js'; // SOG-0989 : le groupe « Historique » de l'éditeur
 import * as CV from './costs_view.js'; // SOG-0990 : le groupe « Coûts » de la fiche
@@ -320,6 +324,9 @@ export async function mount(el, ctx) {
   el.onclick = e => onClick(s, e);
   el.oninput = e => s.view === 'sheets' ? s.sv.onInput(e) : onInput(s, e);
   el.onchange = e => s.view === 'sheets' && s.sv.onChange(e);
+  s.trk = createFleetTracks(ctx, {
+    alive: () => S === s
+  });
   draw(s);
   stateLoad(s); // SOG-0988 : après la liste, jamais devant
   s.unwatchCr = ctx.data.watch?.('cr/', () => stateLoad(s));
@@ -329,10 +336,14 @@ export async function mount(el, ctx) {
     putUi(s, {
       mapFolded: !open
     });
-    if (open) FSV.syncMap(el, ctx, s.fs, {
-      alive: () => S === s,
-      onPick: ad => fsPick(s, ad)
-    });
+    if (open && s.fs) {
+      FSV.syncMap(el, ctx, s.fs, {
+        alive: () => S === s,
+        overlay: s.trk.overlay,
+        onPick: ad => fsPick(s, ad)
+      });
+      s.trk.attach(el, s.fs);
+    }
   });
   coOf(s).then(() => S === s && s.view === 'fleet' && !s.edit && draw(s)); // la compagnie de la flotte, dans l'en-tête (SOG-0190)
   s.sv.load().catch(() => {});
@@ -408,6 +419,7 @@ export function unmount() {
   S?.unwatchCr?.();
   S?.unfold?.();
   if (S?.el) FSV.heldMap(S.el)?._fs?.stop();
+  S?.trk?.stop(); // SOG-0993 : les trajets
   if (S?.onAirline) window.removeEventListener('frame-data-airline', S.onAirline);
   S?.sv?.stop();
   S?.AD?.stop();
@@ -550,7 +562,7 @@ function draw(s) {
   const toField = s.view === 'sheets' && !!s.openField,
     render = () => {
       const held = FSV.heldMap(s.el); // la carte de l'état des aéronefs, gardée d'un dessin à l'autre (SOG-0988)
-      s.el.innerHTML = `<style>${STYLE}${SHEETS_STYLE}${FSV.FS_STYLE}${HV.HIST_STYLE}${CV.COSTS_STYLE}</style><h1>${esc(s.tt(title))}</h1>${tabs}${s.view === 'sheets' ? '<div data-sheets></div>' : s.edit ? editorHtml(s) : s.sheet ? sheetHtml(s) : listHtml(s)}`;
+      s.el.innerHTML = `<style>${STYLE}${SHEETS_STYLE}${FSV.FS_STYLE}${HV.HIST_STYLE}${CV.COSTS_STYLE}${FLEET_TRACKS_STYLE}</style><h1>${esc(s.tt(title))}</h1>${tabs}${s.view === 'sheets' ? '<div data-sheets></div>' : s.edit ? editorHtml(s) : s.sheet ? sheetHtml(s) : listHtml(s)}`;
       if (s.view === 'sheets') {
         const id = s.openSheet,
           o = {
@@ -563,8 +575,10 @@ function draw(s) {
       FSV.syncMap(s.el, s.ctx, s.fs, {
         held,
         alive: () => S === s,
+        overlay: s.trk.overlay,
         onPick: ad => fsPick(s, ad)
       });
+      if (s.fs) s.trk.attach(s.el, s.fs); // SOG-0993 : les trajets gardés, autour de la carte
     };
   if (toField) render();
   else keepScroll(s.el, render);
