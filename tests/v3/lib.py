@@ -1031,7 +1031,6 @@ DATA_GUARD_ENV = 'SOG_BENCH_DATA_GUARD'            # how the mode reaches the wo
 # the reason, until their owner puts them on a throw-away fixture; `run.py --data-guard note` plays them (an inquiry, the list of what they read goes to the report).  {case id: (what it reads, why)}; measured by the
 # `note` pass of 30 Dec 2026 on ce99b14ac6 (paths RELATIVE to data/, never a content).
 DATA_READERS = {
-    'D297': ('data/proc/ground/EGLL.json', 'the delivered state on the REAL ground file of EGLL (public OpenStreetMap data of the data repository)'),
     'K239': ('data/sia/base/ad/*/airways.json', 'the real SIA base of this workstation'),
     **{k: ('data/proc/<cycle>/<ICAO>.json', 'the real procedures base of this workstation (a US airport)') for k in ('K289', 'K290', 'K296', 'K297', 'K302', 'K303', 'K305', 'K327', 'K329')},
 }
