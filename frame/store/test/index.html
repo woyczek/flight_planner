@@ -1233,6 +1233,47 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
       document.dispatchEvent(new Event('visibilitychange'));
       check('wake does not throw', true, null);
     },
+    async 'held documents: read({ cached: true }) and heldPaths answer from this device only, the repository tree is not the held set'() {
+      const kept = 'disponibilites/ABC/r1.json',
+        queued = 'disponibilites/ABC/r2.json',
+        dropped = 'disponibilites/ABC/r3.json',
+        unseen = 'zzz/other.json',
+        d = await fresh({
+          [kept]: JSON.stringify(rec('ABC', '2026-10-01T00:00:00Z')),
+          [dropped]: JSON.stringify(rec('ABC', '2026-10-01T00:00:01Z')),
+          [unseen]: JSON.stringify({
+            n: 1
+          })
+        });
+      await d.sync();
+      await d.put(queued, rec('ABC', '2026-10-02T00:00:00Z'));
+      await d.remove(dropped);
+      const tree = await d.list('');
+      check('list answers from the tree of the repository: it names a file this device does not hold', tree.includes(unseen), tree);
+      const calls = (await stats()).calls.length,
+        hit = await d.read(kept, {
+          cached: true
+        }),
+        mine = await d.read(queued, {
+          cached: true
+        }),
+        none = await d.read(unseen, {
+          cached: true
+        }),
+        gone = await d.read(dropped, {
+          cached: true
+        }),
+        paths = typeof d.heldPaths === 'function' ? await d.heldPaths('disponibilites/') : null;
+      check('read({ cached: true }) serves the held copy of a document (a repository one and a queued write)', hit?.value?.pilote ===
+        'ABC' &&
+        hit.cached === true && mine?.pending === true, [hit, mine]);
+      check('read({ cached: true }) gives null for what the device does not hold, and for a deletion waiting to be sent', none ===
+        null &&
+        gone === null, [none, gone]);
+      check('heldPaths(prefix): the paths held under the prefix (queued writes in, queued deletions out, the tree not consulted)', JSON
+        .stringify(paths) === JSON.stringify([kept, queued]) && !(await d.heldPaths('')).includes(unseen), paths);
+      check('none of this reads the repository', (await stats()).calls.length === calls, (await stats()).calls.slice(calls));
+    },
     async 'cached and evict: cache state without network, references dropped without sending'() {
       const ref = 'sia/base/fr/2026-10-01.json',
         doc = 'disponibilites/ABC/2026-W43.json',
