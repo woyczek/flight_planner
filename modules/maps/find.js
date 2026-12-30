@@ -124,8 +124,9 @@ export async function searchPlaces(q, A) {
       seen.add(k);
       out.push(p);
     };
-  // les terrains (l'ergonome, 24 déc. 2026, voie A) : la suggestion d'AeroDB d'abord, dans son ordre ; puis les terrains SANS code OACI que seuls coordsAll
-  // et aerodb.find connaissent (une plate-forme d'openAIP), à la suite, sans doublon ; chacun passe par AeroDB.proposal (said) : proposé ou non, et son mot
+  // les terrains (l'ergonome, 24 déc. 2026, voie A) : la suggestion d'AeroDB d'abord, dans son ordre ; puis ceux que seuls coordsAll et aerodb.find
+  // connaissent (une plate-forme d'openAIP sans code OACI, ou un terrain à code que la suggestion n'a pas rendu : la Carte le dessine, la loupe ne le tait
+  // pas — le relais, 30 déc., I141), à la suite, sans doublon (add) ; chacun passe par AeroDB.proposal (said) : proposé ou non, et son mot
   const oaci = c => /^[A-Z]{4}$/.test(String(c || '').toUpperCase()),
     more = [],
     take = (h, sr) => {
@@ -143,16 +144,15 @@ export async function searchPlaces(q, A) {
       ...it,
       code: it.icao || it.id
     };
-    if (x?.kind === 'aerodrome') {
-      if (!oaci(h.code)) more.push(h);
-    } else add(place(h, ['navaid', 'point', 'vrp'].includes(x?.kind) ? x.kind : 'point'));
+    if (x?.kind === 'aerodrome') more.push(h);
+    else add(place(h, ['navaid', 'point', 'vrp'].includes(x?.kind) ? x.kind : 'point'));
   }
   for (const h of Array.isArray(found) ? found : [])
-    if (h?.kind === 'aerodrome') {
-      if (!oaci(h.code)) more.push(h);
-    } else add(place(h, ['navaid', 'point', 'vrp', 'city'].includes(h?.kind) ? h.kind : 'point'));
+    if (h?.kind === 'aerodrome') more.push(h);
+    else add(place(h, ['navaid', 'point', 'vrp', 'city'].includes(h?.kind) ? h.kind : 'point'));
   for (const h of Array.isArray(ads) ? ads : []) take(h, adRank(h));
-  for (const h of more) take(h, 3.5); // après tous les terrains de la suggestion
+  // après les terrains de la suggestion : sans code, au rang 3,5 ; à code, au rang de ce qui est tapé (son code exact reste en tête)
+  for (const h of more) take(h, oaci(h.code) ? undefined : 3.5);
   // l'ordre : exact, début d'identifiant, noms ; à rang égal, l'ordre des sources (la même suite stable) ; un terrain garde le rang que la
   // suggestion lui donne (adRank), sans second tri chez nous ; ses compléments viennent après lui
   const shown = out.map((p, i) => ({

@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Map: the search proposes again an aerodrome with an ICAO code that the base finds but the suggestion leaves out (it vanished without a word while the Map drew it); the suggestion's order is kept (case I141).
 - Map and Fuel: when the cross wind on a runway passes the alert threshold, the visible line says it, short — « crosswind 15 kt · limit 12 kt » (the limit of the aircraft sheet), or « crosswind 25 kt · over 20 kt » without one (cases K3392, K3398).
 - Data layer: a conditional write (`put(path, value, { expect })`) no longer reads the kept copy twice — the « same data as the kept copy: nothing is written » check of `put` is now made inside the conditional transaction, on the copy it already reads (one store read less per write of the current flight; the opening of Préparer is back under its read budget, case A470).
 - Device backup, taking a backup up (the question): the line of counts « {a} à ajouter, {k} déjà ici » is gone (on an empty device it said « 0 à ajouter » when everything comes back) and the sentence « … rien n’est écrasé » becomes « Cela ajoute ce qui manque ici et ne remplace que ce qui est plus ancien ici. » (the ergonomist, 30 Dec 2026: the take-back replaces a document of the frame whose copy in the file is more recent); case K3397.

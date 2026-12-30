@@ -4417,3 +4417,9 @@ Cases K2247 and K2248 (red before: « Construire une base »).
 ## The limit of the aircraft on the profile is named for what it is (24 Dec 2026, SOG-0674 applied to the profile)
 
 The ergonomist: only the declared ceiling is « Plafond »; the profile draws the lower of `profile.declaredCeilingFt` and `profile.climbLimitFt` (written by Fuel), named by Fuel's rows `profCeil` / `profCalc` (`modules/fuel/ceiling.js`, imported: no cycle, one source); the old `ceilingFt` is not read. K2886–K2888.
+- **30 Dec 2026 — the search: a coded aerodrome found by coordsAll or find is never dropped** (the relay, I141 red since 036c8bbc09).
+  `searchPlaces` kept from coordsAll and aerodb.find only the aerodromes without an ICAO code, counting on `suggest` for the others: one
+  in an open zone that the suggestion left out vanished without a word while the Map drew it. They all enter `more` now, after the
+  suggestion (its order kept; `add` drops the duplicates; `said` still keeps a closed one out until its code or name is typed in full);
+  a coded one takes the rank of what is typed (its exact code first), one without code stays at 3.5. I141, K2895, K2865, K1843, D281.
+
