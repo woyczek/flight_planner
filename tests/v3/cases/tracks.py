@@ -360,6 +360,9 @@ def k3523(c):
         c.page.set_input_files(f'{_TR_FL} .trk input[data-trk=file]', str(f))
         _tr_said(c, f"{T('chosen')} {T('framed1')}", 'a chosen journal is shown whole, whatever its month')
     c.eq(c.js(f"() => document.querySelector('{_TR_FL} .trk-bar').hidden"), False, 'the selector with a journal', what='bar')
+    c.page.select_option(f'{_TR_FL} .trk-bar select:nth-of-type(2)', '30d')
+    _tr_said(c, T('noFlight'), 'March journal, 30 days: no flight')
+    c.eq(c.count(f'{_TR_FL} .trk-legend'), 0, 'no track drawn: no altitude legend', what='legend')
     c.check_errors()
     # 2. the workstation: its Output folder, read by the launcher, only once the map is on screen
     st = _db_launcher(c, list(_TR_FILES), _TR_FILES)
@@ -642,9 +645,11 @@ def k3528(c):
     _tr_said(c, _ft_words(c, 'noKept'), 'none in 30 days: said, the selector above naming the period', fl=_FT)
     c.eq(c.js(f"() => [document.querySelector('{_FT} .trk-bar').hidden, !!document.querySelector('{_FT} .trk-list')]"), [False, False],
          'the selector stays, no list', what='selector')
+    c.eq(c.count(f'{_FT} .trk-legend'), 0, 'no track drawn: no altitude legend', what='legend')
     _tr_fits(c, 'none in the period', fl=_FT)
     _tr_show(c, fl=_FT)
     c.shot(f'K3528_periode_{c.width}_{c.lang}.png')
     c.page.select_option(f'{_FT} .trk-bar select:nth-of-type(2)', 'all')
     _tr_said(c, f"{_ft_words(c, 'keptFleet')} {_ft_words(c, 'framed1')}", 'the whole time: the flight is there', fl=_FT)
+    c.eq(c.count(f'{_FT} .trk-legend span'), 4, 'the legend comes back with the lines', what='legend back')
     c.check_errors()

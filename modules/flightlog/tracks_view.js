@@ -857,7 +857,7 @@ export function createTracks(ctx, {
             .here), framed ?
           count(list.length, TX.framed1, TX.framedN) : ''
         ].filter(Boolean).join(' ');
-      parts.push(legend());
+      if (drawn().length) parts.push(legend()); // no track drawn: the colours would explain nothing
       if (S.tilt && list.length) parts.push(el('p', 'trk-say trk-times'));
       parts.push(el('p', 'trk-say', said));
       if (list.length) {
