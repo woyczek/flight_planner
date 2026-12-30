@@ -29235,7 +29235,7 @@ def k3397(c):
     c.until("/%s/.test(document.querySelector('[data-card=backup] [data-backup-last]')?.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' '))" % words['last'][c.lang].replace('/', '\\/'), timeout=10000, what='the last backup is said')
     c.ok(re.search(w('last'), line('last')), line('last'), 'the card says the last backup with the numbers of this browser')
     # the line « since »: right after the backup the three kinds are at zero: the line SAYS NOTHING (never « nothing new »: the file carries other documents too)
-    done = "document.querySelector('[data-card=backup] [data-backup-since]')?.dataset.done === '1'"
+    done = "document.querySelector('[data-card=backup] [data-backup-since]')?.dataset.sinceDone === '1'"
     never = re.compile('Rien de nouveau|Aucun|Nothing new|No new|nichts Neues|Keine|Nada nuevo|Ningun', re.I)
     c.until(done, timeout=15000, what='the line « since » is computed once the card is drawn')
     c.eq(line('since'), '', 'right after the backup the line is EMPTY (nothing seen in the three kinds: no sentence of « nothing »)', what='since silent')
@@ -29702,6 +29702,38 @@ def k3428(c):
     c.eq([c.doc(p) for p in paths], [{'id': 'A-1', 'title': 'MISSION-V3'}, {'id': 'C-1', 'text': 'REPORT-V3'}, {'title': 'DRAFT-V3'}], 'the mission, the report and the draft of the V3 are back, as they were', what='back')
     c.check_errors()
 
+
+
+@case('K3432', 'Settings › Backup, the line « since » when the card enters the page AFTER its drawing (`statusHtml` only returns text): the element is waited for, the line is then filled — « Depuis : 1 compte rendu à sauvegarder. » for a report written since — and marked finished (`data-since-done`); when the card never comes, nothing is thrown, nothing is written',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup',),
+      rule='the relay, 30 Dec 2026: K3397 saw the line never come after a reload: the calculation ran before the card was in the page and gave up')
+def k3432(c):
+    got = _backup_node(c, r"""
+      const S = win.SogSettingsParts.backup;
+      const t = (row, v) => String(row[0]).replace(/\{(\w+)\}/g, (m, k) => v && k in v ? v[k] : m);
+      const at = '2026-12-24T10:00:00.000Z';
+      const rows = [{ path: 'cr/reports/2026/R-1.json', at: 5, bytes: 3, policy: 'document' }, { path: 'device/settings.json', at: 9, bytes: 3, policy: 'cache' }];
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const play = async late => {
+        const el = { textContent: '', dataset: {} };
+        let calls = 0;
+        ctx.document.querySelector = () => (++calls > late ? el : null);
+        win.FrameData = { cached: async p => rows.filter(r => r.path.startsWith(p)) };
+        S.statusHtml({ c: { t }, prefs: { lastBackup: { at, docs: { missions: 0, reports: 0, drafts: 0 }, seen: {} } } });
+        await wait(late ? 600 : 100);
+        return [el.textContent, el.dataset.sinceDone || '', calls];
+      };
+      const now = await play(0), late = await play(4);
+      // the card never comes: nothing is written, nothing thrown
+      let calls = 0; ctx.document.querySelector = () => { calls++; return null };
+      S.statusHtml({ c: { t }, prefs: { lastBackup: { at, docs: {}, seen: {} } } });
+      await wait(2500);
+      return { now, late, never: calls > 1 && calls <= 41 };
+    """, screen=True)
+    for k in ('now', 'late'):
+        c.ok(got[k][0].startswith('Depuis : 1 compte') and got[k][1] == '1', str(got[k]), f'the line is filled and marked finished ({k}: the card is there at once or a few polls later)')
+    c.ok(got['late'][2] >= 5, str(got['late']), 'the element was WAITED for (it was not there for the four first looks)')
+    c.eq(got['never'], True, 'a card that never comes: the waiting is bounded (40 looks at most), nothing thrown', what='never')
 
 
 @case('K3429', 'Settings › Backup, a base of the old pages that makes the file go over its bound, in node: the store that does it is left out ALONE (the reports first, then the missions) and flagged `big`, the rest of the work is kept and the backup is NOT refused; when the cause is elsewhere (a value of the browser too big) nothing is left out for nothing and no file is written',

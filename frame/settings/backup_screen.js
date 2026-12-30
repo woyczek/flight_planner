@@ -196,15 +196,18 @@
 
     return `<div data-backup-status><p data-backup-last>${esc(line)}</p>${last.seen && typeof last.seen === 'object' ? '<p data-backup-since></p>' : ''}</div>`;
   }
-  /** La ligne « depuis » : les missions, comptes rendus et brouillons de la V3 d'aujourd'hui (les copies du cadre) comparés à l'empreinte de la dernière sauvegarde. « Depuis : 1 compte rendu, 2 missions à sauvegarder. » (un zéro se tait) ; la ligne reste VIDE quand elle ne voit rien dans ces trois genres ou ne peut pas comparer : aucune phrase de « rien », la sauvegarde porte aussi d'autres documents (fiches, flotte…) qu'elle ne compare pas encore. `data-done` dit que le calcul est fini. */
+  /** La ligne « depuis » : les missions, comptes rendus et brouillons de la V3 d'aujourd'hui (les copies du cadre) comparés à l'empreinte de la dernière sauvegarde. « Depuis : 1 compte rendu, 2 missions à sauvegarder. » (un zéro se tait) ; la ligne reste VIDE quand elle ne voit rien dans ces trois genres ou ne peut pas comparer : aucune phrase de « rien », la sauvegarde porte aussi d'autres documents (fiches, flotte…) qu'elle ne compare pas encore. `data-since-done` dit que le calcul est fini (l'élément est attendu : la carte entre dans la page après son dessin). */
   async function fillSince(env, seen) {
     if (typeof document === 'undefined' || typeof window.FrameData?.cached !== 'function') return;
-    const el = document.querySelector('[data-card=backup] [data-backup-since]');
+    let el = null;
 
+    // la carte est posée dans la page APRÈS son dessin (`statusHtml` ne rend que du texte) : l'élément est attendu, 2 s au plus ; absent, la carte n'est plus à l'écran
+    for (let i = 0; i < 40 && !(el = document.querySelector('[data-card=backup] [data-backup-since]')); i++) await new Promise(r =>
+      setTimeout(r, 50));
     if (!el) return;
     let rows;
     const done = () => {
-      el.dataset.done = '1';
+      el.dataset.sinceDone = '1';
     };
 
     try {
