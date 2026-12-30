@@ -229,6 +229,12 @@ const TX = {
     'Guardar y registrar en el sitio'),
   siteUnset: L('adresse du site non réglée', 'website address not set', 'Website-Adresse nicht eingestellt',
     'dirección del sitio no ajustada'),
+  // le CR d'un autre pilote (son `by` n'est pas mon trigramme) : lu et imprimé, jamais réécrit — un garde-fou contre l'erreur, pas une protection
+  otherEdit: L('CR de {t} : seul son auteur le modifie.', 'Report by {t}: only its author changes it.',
+    'Bericht von {t}: nur sein Verfasser ändert ihn.',
+    'Informe de {t}: solo su autor lo modifica.'),
+  gone: L('Ce compte rendu n’existe plus.', 'This report no longer exists.', 'Dieser Bericht existiert nicht mehr.',
+    'Este informe ya no existe.'),
   // « Mesures » (§ 10.37 A étape 3) : le vol mesuré par le Fuel Phase Monitor, gardé dans le CR après accord
   measures: L('Mesures', 'Measurements', 'Messungen', 'Mediciones'),
   // la charge d'un vol commercial (SOG-0041, § 10.38) : ce que la catégorie de sa mission dit qu'il transporte, rien d'autre
@@ -355,6 +361,12 @@ let S = null;
 const esc = globalThis.FrameEsc;
 /** Texte d'une ligne [fr, en, de, es] dans la langue de l'appli. */
 const tt = (row, v) => S.ctx.t(row, v);
+/** Le CR ouvert est-il celui d'un autre pilote ? Son auteur noté n'est pas mon trigramme (sans trigramme, ou sans auteur : non). */
+const otherAuthor = () => {
+  const by = String(S.by || '').trim().toUpperCase(),
+    me = String(S.ctx.identity.trigram || '').trim().toUpperCase();
+  return !!by && !!me && by !== me;
+};
 /** Aujourd'hui, AAAA-MM-JJ (heure locale). */
 const today = () => {
   const d = new Date();
@@ -472,6 +484,7 @@ async function discardOk() {
 /** Enregistre le CR : numéro attribué au premier enregistrement (V2 : crId, toutes familles), statistiques, auteur,
  *  enregistrement JSON daté ; le brouillon est effacé, l'écran passe en modification. */
 async function save() {
+  if (otherAuthor()) return; // les boutons sont éteints ; un clic forcé n'écrit rien non plus
   const m = S.m,
     tri = S.ctx.identity.trigram || '';
   if (!S.path) {
@@ -519,6 +532,7 @@ async function save() {
   }
   if (!S) return;
   S.path = path;
+  S.by = tri || prev.by || ''; // l'auteur écrit avec lui
   S.dirty = false;
   S.saved = savedOf({
     ...prev,
@@ -1193,6 +1207,7 @@ function renderBody() {
       id: m.metadata.missionId
     }) : m.metadata.missionId || '',
     site = Site.recordPage(S.ctx.airline || {}),
+    other = otherAuthor(), // le CR d'un autre pilote : les deux « Enregistrer » éteints, la raison dessous
     flightFields = [FIELDS.date, FIELDS.registration, FIELDS.type, FIELDS.callsign, FIELDS.dep, FIELDS.arr],
     timeFields = [FIELDS.engineStart, FIELDS.takeoff, FIELDS.landing, FIELDS.shutdown];
   S.body.innerHTML = `
@@ -1233,9 +1248,9 @@ function renderBody() {
           <button type="button" data-do="copyfields">${esc(tt(TX.copyFields))}</button></details>
       </section>
     </div>
-    <div class="rp-dock"><div class="f-bar rp-bar"><button type="button" class="primary" data-do="save">${esc(tt(S.path ? TX.saveEdit : TX.save))}</button>
-      <button type="button" class="rp-site" data-do="savesite" title="${esc(tt(site ? TX.saveSite : TX.siteUnset))}"${site ? '' : ' disabled aria-describedby="rpUnset"'}>${esc(tt(TX.saveSite))}</button></div>
-      ${site ? '' : `<p class="rp-src rp-unset" id="rpUnset">${esc(tt(TX.siteUnset))}</p>`}</div>`;
+    <div class="rp-dock"><div class="f-bar rp-bar"><button type="button" class="primary" data-do="save"${other ? ' disabled aria-describedby="rpOther"' : ''}>${esc(tt(S.path ? TX.saveEdit : TX.save))}</button>
+      <button type="button" class="rp-site" data-do="savesite" title="${esc(tt(site ? TX.saveSite : TX.siteUnset))}"${other ? ' disabled aria-describedby="rpOther"' : site ? '' : ' disabled aria-describedby="rpUnset"'}>${esc(tt(TX.saveSite))}</button></div>
+      ${other ? `<p class="rp-src rp-unset" id="rpOther">${esc(tt(TX.otherEdit, { t: String(S.by).trim().toUpperCase() }))}</p>` : site ? '' : `<p class="rp-src rp-unset" id="rpUnset">${esc(tt(TX.siteUnset))}</p>`}</div>`;
   // module large (tous les pas affichés, sans barre de pas) : le pas Mission est sous les yeux, donc vu
   if (!S.missionSeen && S.body.querySelector('.rp-step[data-s="1"]')?.offsetParent) S.missionSeen = true;
   const mark = S.body.querySelector('[data-mark]');
@@ -1621,7 +1636,8 @@ async function takeHandoff() {
 /** Rouvre un CR enregistré (chemin de cr/reports/) pour modification. */
 async function openReport(path) {
   const r = await S.ctx.data.get(path);
-  if (!r) return;
+  if (!S) return;
+  if (!r) return S.ctx.notify(tt(TX.gone), 'warn'); // supprimé ailleurs, ou jamais arrivé : dit, plutôt qu'un écran qui ne bouge pas
   const {
     schema,
     updated_at,
@@ -1631,6 +1647,7 @@ async function openReport(path) {
   S.m = precClean(toZ(M.fillDefaults(mission, M.emptyMission(mission.family)))); // SOG-0516 : ses posés relus bornés
   S.missionSeen = true; // CR déjà enregistré : sa mission a été choisie
   S.path = path;
+  S.by = typeof by === 'string' ? by : ''; // son auteur noté : un autre pilote le lit, ne le réécrit pas
   S.dirty = false;
   S.saved = savedOf(r); // sa compagnie, enregistrée avec lui (SOG-0181)
   S.flightCo = null; // le vol repris avant ne dit plus rien de ce compte rendu (remarque de l'audit 173)
@@ -1773,6 +1790,7 @@ async function onClick(e) {
       return printSheet();
     case 'savesite': {
       // l'onglet du site s'ouvre dans le geste même (sinon bloqué), puis le CR est enregistré
+      if (otherAuthor()) return; // le CR d'un autre pilote : ni onglet du site, ni écriture
       const url = Site.recordUrl(S.ctx.airline || {}, Site.flightFields(S.m));
       if (!url) return S.ctx.notify(tt(TX.siteUnset), 'warn');
       window.open(url, '_blank', 'noopener');
@@ -1804,6 +1822,7 @@ async function onClick(e) {
       S.m = freshMission(S.m.family);
       S.missionSeen = false;
       S.path = null;
+      S.by = '';
       S.saved = null;
       await loadCategories(); // les familles de la compagnie que dit à nouveau l'en-tête (vol repris, sinon la courante)
       if (!S) return;

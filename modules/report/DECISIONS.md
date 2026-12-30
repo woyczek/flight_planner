@@ -300,3 +300,10 @@ Memory of the V3 report module: every choice, dated, with its reason. Chat histo
   input (another module, a device); `takeHandoff` reopens only a path the expression of missions accepts (`follow.js crPath`:
   `cr/reports/`, ASCII segments, a `.json` name, no « .. », 200 signs at most — `crOpenPath`). A refused `open` erases the hand-over
   all the same and shows nothing more. Counter-test: without the guard G28 is red (the forged file's date shown).
+- **30 Dec 2026 — another pilot's report is read, never saved over; a missing report is said** (the ergonomist, 30 Dec, report.8
+  points c and b, split out as a defect). Saving another pilot's report replaced its `by` and `metadata.reportedBy` by my trigram:
+  the report left its author's Mes vols for mine without a word. Now both « Save » buttons are off on it, the reason below; `save`
+  and the site gesture return at once. The trigram is a guard against a mistake, not a protection (SPEC § 3). A hand-over to a
+  missing report showed nothing (`openReport` returned in silence): a note says « Ce compte rendu n’existe plus. », without « deleted »
+  (why it is missing is not known). K3419, red before (the buttons on, no note).
+

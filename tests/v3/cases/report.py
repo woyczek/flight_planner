@@ -312,3 +312,49 @@ def k3417(c):
     c.shot(f'K3417_{c.width}_conflit.png')
     c.check_errors()
 
+
+@case('K3419', 'Report: another pilot\'s report (its `by` is not my trigram) opens for reading and printing, but both « Save » buttons are off, the reason '
+      'below (« CR de XYZ : seul son auteur le modifie. »); a hand-over to a report that no longer exists says so in a note', 'G', tags=('report',),
+      designs=('standard',), screens=True, langs4=True,
+      rule='the ergonomist, 30 Dec (report.8, point c): saving another pilot\'s report replaced its `by` and `metadata.reportedBy` by my trigram — the '
+           'report left its author\'s Mes vols for mine without a word; the trigram is a guard against a mistake, not a protection; (b) a hand-over to a '
+           'missing report showed nothing; invented reports LFXC -> LFXD, F-GAAA, the pilots ABC and XYZ')
+def k3419(c):
+    W = {'why': {'fr': 'CR de XYZ : seul son auteur le modifie.', 'en': 'Report by XYZ: only its author changes it.',
+                 'de': 'Bericht von XYZ: nur sein Verfasser ändert ihn.', 'es': 'Informe de XYZ: solo su autor lo modifica.'},
+         'gone': {'fr': 'Ce compte rendu n’existe plus.', 'en': 'This report no longer exists.', 'de': 'Dieser Bericht existiert nicht mehr.',
+                  'es': 'Este informe ya no existe.'}}
+    lang = c.lang
+    c.page.clock.install(time=datetime.datetime(2031, 6, 14, 9, 0, tzinfo=datetime.timezone.utc))   # an invented day for the captures
+    path = 'cr/reports/2026/X-901A.json'
+    saved = {'schema': 1, 'updated_at': '2026-12-20T10:00:00Z', 'by': 'XYZ', 'family': 'HEMS',
+             'metadata': {'date': '2026-12-20', 'missionId': 'X-901A', 'reportedBy': 'XYZ'},
+             'aircraft': [{'registration': 'F-GAAA', 'type': 'C30J'}], 'navigation': {'dep': 'LFXC', 'arr': 'LFXD'}}
+    hand = lambda p: ['pilot/handoff.json', {'to': 'report', 'from': 'missions', 'at': '2026-12-23T12:00:00Z', 'open': p}, 'document']
+    # 1. another pilot's report: read, never saved over
+    c.open('report', docs=[[path, saved, 'document'], hand(path)])
+    c.until(f"document.querySelector('{R} [data-path=\"aircraft.0.registration\"]')?.value === 'F-GAAA'", what='the report of XYZ is open', timeout=12000)
+    c.wait(500)
+    off = c.js(f"['save', 'savesite'].map(d => document.querySelector('{R} [data-do=' + d + ']')?.disabled)")
+    c.eq(off, [True, True], 'both « Save » buttons are off on another pilot\'s report', what='off')
+    why = norm(c.js(f"document.getElementById(document.querySelector('{R} [data-do=save]').getAttribute('aria-describedby') || '')?.textContent || ''"))
+    c.eq(why, norm(W['why'][lang]), 'the reason below, tied to the button', what='reason')
+    c.eq(c.count(f'{R} [data-do="print"]:not([disabled])'), 1, 'printing stays', what='print')
+    _type(c, 'aircraft.0.callsign', 'TEST 1')
+    c.wait(900)
+    c.js(f"document.querySelector('{R} [data-do=save]').click()")   # a click forced on the button off: nothing is written
+    c.wait(800)
+    got = c.doc(path)
+    c.eq([got.get('by'), got['metadata'].get('reportedBy'), got['aircraft'][0].get('callsign')], ['XYZ', 'XYZ', None], 'the file of XYZ is untouched', what='file')
+    c.js(f"document.querySelector('{R} .rp-dock').scrollIntoView({{ block: 'end' }})")
+    c.shot(f'K3419_{c.design}_{c.width}_{lang}_autre_pilote.png')
+    # 2. a hand-over to a report that no longer exists (on a form with nothing unsaved: the draft of step 1 goes first)
+    c.js("() => FrameData.adapter({ id: 'k3419', writes: [{ prefix: 'cache/report/', policy: 'cache' }] }).remove('cache/report/draft.json')")
+    c.open('report', docs=[hand('cr/reports/2026/X-999Z.json')])
+    _drawn(c)
+    c.until("(window.__notes || []).length > 0", what='a note', timeout=8000)
+    notes = [norm(x) for x in c.note_log()]
+    c.ok(norm(W['gone'][lang]) in notes, notes, 'the note says the report no longer exists')
+    c.shot(f'K3419_{c.design}_{c.width}_{lang}_absent.png')
+    c.check_errors()
+

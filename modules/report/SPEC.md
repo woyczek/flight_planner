@@ -136,6 +136,12 @@ what is missing is said in the Result step, never blocking.
 - **One record per report**: `cr/reports/<year of metadata.date>/<metadata.missionId>.json`, written whole with a new
   `updated_at`; a later save of the same report rewrites the same path (its year does not move if the date changes).
 - After the first save the screen is in editing mode; "New report" starts a fresh one.
+- **Another pilot's report** (its `by` is not my trigram; it opens only by a hand-over, « Mes derniers CR » lists mine): it is read and
+  printed, never saved over — both « Save » buttons are off, the reason below and tied to them (« Report by XYZ: only its author
+  changes it. »), and `save` writes nothing even on a forced click. **The trigram is a guard against a mistake, not a protection**:
+  anyone sets their own trigram on their device; the repository's access rules are the protection.
+- A hand-over (or a line of « Mes derniers CR ») to a report that no longer exists says so in a note (« This report no longer
+  exists. »), without guessing why; the form stays as it was.
 
 ## 3 bis. Recording the flight on the airline website
 
