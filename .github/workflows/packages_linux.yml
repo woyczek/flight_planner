@@ -747,9 +747,16 @@ jobs:
             printf '  on this image: %s: %s\n' "$name" "$(dpkg-query -W -f='${Status}' "$name" 2> /dev/null || echo 'not a package of this machine')"
           done
           echo "this image: $(dpkg-query -W -f='x\n' | wc -l) packages before anything is asked"
+          # « --download-only » with « --assume-no » (Sécurisation, 30 Dec 2026): when apt has nothing to add to what
+          # is asked, it asks no question and « --assume-no » holds nothing back; that is the case of this image, which
+          # has what the package asks. With « --download-only » dpkg is never run: apt says its numbers and stops
           here="$PWD/$(ls out/*.deb)"
-          weigh "the image of GitHub as it is, with the recommended packages" host-with.log yes sudo apt-get install --assume-no "$here"
-          weigh "the image of GitHub as it is, without them" host-without.log yes sudo apt-get install --assume-no --no-install-recommends "$here"
+          weigh "the image of GitHub as it is, with the recommended packages" host-with.log yes sudo apt-get install --assume-no --download-only "$here"
+          weigh "the image of GitHub as it is, without them" host-without.log yes sudo apt-get install --assume-no --download-only --no-install-recommends "$here"
+          if dpkg-query -W -f='${Status}' sog-suite 2> /dev/null | grep -q 'ok installed' || [ -e /opt/sog-suite ]; then
+            echo "::error::the measure installed the package on this machine: « --download-only » did not hold"
+            exit 1
+          fi
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y debootstrap > tool.log 2>&1 || { tail -20 tool.log | said tool; exit 1; }
           root="$RUNNER_TEMP/bare"
           # « --force-check-gpg » (Sécurisation, 30 Dec 2026): the archive is read over http; without the keyring
@@ -765,7 +772,7 @@ jobs:
           # everything those ask or recommend in turn, is new. Two more questions say what python3-pip alone weighs:
           # the same installation with python3-pip refused (« python3-pip- »: what the package would bring if it did
           # not recommend it), and python3-pip asked alone on top of the installation without recommended packages
-          bare() { sudo chroot "$root" apt-get install --assume-no "$@"; }
+          bare() { sudo chroot "$root" apt-get install --assume-no --download-only "$@"; }
           weigh "a bare Ubuntu 24.04 (the upper bound), with the recommended packages" bare-with.log yes bare /tmp/suite.deb
           weigh "a bare Ubuntu 24.04, with the recommended packages but python3-pip refused" bare-with-no-pip.log no bare /tmp/suite.deb python3-pip-
           weigh "a bare Ubuntu 24.04, without the recommended packages" bare-without.log yes bare --no-install-recommends /tmp/suite.deb

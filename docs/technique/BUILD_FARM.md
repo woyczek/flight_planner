@@ -433,7 +433,9 @@ only, and the same two questions are asked to the image of GitHub as it is, whic
 a desktop but already carries pip and compilers: **written, not played yet**. On Fedora no compiler is among
 the 97 packages (read in dnf's table of run 52741490530, where ten are « weak dependencies », `python3-pip`,
 `git-lfs` and `xdg-utils` among them); 17 packages and 38 MiB separate the two lines. `debootstrap` runs with
-`--force-check-gpg` (Sécurisation): the archive is read over http, an unchecked start must stop.
+`--force-check-gpg` (Sécurisation): the archive is read over http, an unchecked start must stop. Every question
+to apt carries `--download-only` beside `--assume-no` (Sécurisation): where apt has nothing to add to what is
+asked, as on the image of GitHub, it asks no question and would install; with the option dpkg is never run.
 The site apt named in the trial of the `.deb` was another mirror of Ubuntu in that run
 (`us-west-2.ec2.archive.ubuntu.com`): the image picks it, the workflow does not.
 
