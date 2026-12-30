@@ -94,6 +94,11 @@
         ask: async (text, o) => (c.questions.push([text, o?.ok, o?.cancel]), true),
         data: {
           get: async p => (c.asked.push(p), store.has(p) ? structuredClone(store.get(p)) : null),
+          // l'enveloppe du cadre : null pour un fichier absent
+          read: async p => store.has(p) ? {
+            text: JSON.stringify(store.get(p)),
+            value: structuredClone(store.get(p))
+          } : null,
           put: async (p, v) => {
             store.set(p, structuredClone(v));
             for (const w of watchers)

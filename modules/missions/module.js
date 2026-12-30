@@ -53,6 +53,7 @@ import {
 } from '../../frame/lib/clipboard.js';
 import *
 as MT from '../../frame/lib/mission_themes.js'; // le thème d'une ancienne catégorie (SOG-0202 T2) // changer la compagnie d'une mission : le champ airline retouché dans le texte (SOG-0223)
+import * as SR from './sure_read.js'; // un fichier lu avant d'être réécrit : « pas pu lire » n'est jamais « absent »
 import * as MC from '../../frame/lib/mission_categories.js'; // les catégories de la compagnie (SOG-0041, § 10.38)
 import {
   familyLetters,
@@ -911,64 +912,13 @@ const esc = globalThis.FrameEsc;
 const hmm = m => fmtHm(m, {
   positive: true
 }); // SOG-0468 (4) : « 1:05 », rien pour une durée nulle ou illisible
-const WAIT_MS = 8000; // attente d'un fichier pas encore sur l'appareil, au-delà : « pas encore sur l'appareil », la lecture continue
-
-/** Un fichier YAML du dépôt, lu en attendant le réseau s'il n'est pas encore sur l'appareil (data.get rendait null tout de suite :
- *  la plupart des missions se disaient « illisibles » sur un appareil neuf) : { doc } ; sinon { why: 'missing' } (le dépôt ne l'a
- *  pas), { why: 'unreadable', err } (YAML invalide), ou { why: 'late', later } au-delà de WAIT_MS (later : la même réponse, à
- *  l'arrivée du fichier). */
-async function yamlFile(ctx, path) {
-  const job = Promise.resolve().then(() => ctx.data.read(path, {
-      wait: true
-    })).then(r => r ? r.value ?? r.text ?? null : null).then(t => parse(t, path === REGISTRY ? MS.REGISTRY_NODES_MAX : MS.NODES_MAX), e =>
-      ({
-        why: 'unreadable',
-        err: String(e?.message || e)
-      })),
-    late = Symbol('late'),
-    first = await Promise.race([job, new Promise(res => setTimeout(() => res(late), WAIT_MS))]);
-  return first === late ? {
-    why: 'late',
-    later: job
-  } : first;
-}
-/** Le document d'un texte YAML (js-yaml du cadre, chargé une fois) : { doc }, { why: 'missing' } sans texte, { why: 'unreadable', err }. */
-async function parse(text, max = MS.NODES_MAX) {
-  if (text && typeof text === 'object') return {
-    doc: text
-  };
-  if (typeof text !== 'string' || !text.trim()) return {
-    why: 'missing'
-  };
-  try {
-    if (!globalThis.jsyaml) await import(new URL('../../frame/lib/js-yaml.min.js', import.meta.url).href);
-    // SOG-0522 (Sécurisation) : au schéma CORE, comme l'atelier — une date non quotée reste un texte (le lecteur et la réécriture du
-    // registre l'attendent), aucune étiquette !!set, !!binary ni clé de fusion « << » n'est construite ; une étiquette inconnue lève :
-    // « fichier illisible », dit à sa ligne
-    const doc = globalThis.jsyaml.load(text, {
-      schema: globalThis.jsyaml.CORE_SCHEMA
-    });
-    // audit 186 : un registre ou une mission à ancres YAML (n'importe quel pilote écrit le dépôt) se dit illisible, et n'est donc jamais
-    // réécrit (le registre ne se réécrit pas quand il ne se lit pas : regPut, edRegister)
-    if (MS.shapeOf(doc, max)) return {
-      why: 'unreadable',
-      err: S?.tt(TX.why_alias) ?? 'YAML aliases'
-    };
-    return {
-      doc
-    };
-  } catch (e) {
-    const line = Number.isInteger(e?.mark?.line) ? e.mark.line + 1 : 0,
-      reason = String(e?.reason || e?.message || e).split('\n')[0].slice(0, 120);
-    return {
-      why: 'unreadable',
-      err: line ? S?.tt(TX.yamlAt, {
-        l: line,
-        r: reason
-      }) ?? `${line}: ${reason}` : String(e?.message || e).split('\n')[0].slice(0, 120)
-    };
-  }
-}
+/** Un fichier YAML du dépôt, jamais dit « absent » sans que la lecture l'ait répondu (sure_read.js) : { doc } ou { why, err, later }. */
+const yamlFile = (ctx, path) => SR.yamlFile(ctx, path, {
+  registry: path === REGISTRY,
+  max: path === REGISTRY ? MS.REGISTRY_NODES_MAX : MS.NODES_MAX,
+  alias: TX.why_alias,
+  at: TX.yamlAt
+});
 
 /** Monte l'écran : le registre lu (les organisations …Z écartées : jamais un vol), mes missions volées, la liste dessinée. */
 export async function mount(el, ctx) {
@@ -1493,7 +1443,7 @@ function ensureIndex(s) {
     for (let i = 0; i < paths.length; i += 8)
       await Promise.all(paths.slice(i, i + 8).map(async p => {
         const v = await Promise.resolve().then(() => s.ctx.data.read(p)).catch(() => null),
-          g = v ? await parse(v.value ?? v.text ?? null) : null,
+          g = v ? await SR.parseYaml(s.ctx, v.value ?? v.text ?? null) : null,
           m = g?.doc ? MS.readMission(g.doc) : null;
         if (m) idx.map.set(p, SE.missionFields(m));
       }));
@@ -1904,29 +1854,37 @@ function svLeave(s, e) {
   void svNotesSave(s, id, e.target.value);
 }
 
-/** SOG-0897 : écrit MON suivi d'une mission (pilot/<TRI>/suivi/<ID>.json, ses champs seulement) ; « Enregistré · heure » après. */
+/** SOG-0897 : écrit MON suivi d'une mission (pilot/<TRI>/suivi/<ID>.json, ses champs seulement) ; « Enregistré · heure » après. Le
+ *  fichier est relu d'abord (FL.withMine, un geste à la fois par mission) : illisible ou pas lu, rien n'est écrit, c'est dit, et l'écran
+ *  revient à ce qu'il montrait (N409). */
 async function svSave(s, id, patch, redraw = false) {
   const p = FL.minePath(s.ctx.identity?.trigram, id);
   if (!p) return;
-  const next = {
-    notes: '',
-    abandonedAt: '',
-    ...(s.mine?.get(id) || {}),
-    ...patch,
-    set: true
-  };
-  (s.mine ||= new Map()).set(id, next);
+  const was = (s.mine ||= new Map()).get(id),
+    shown = {
+      notes: '',
+      abandonedAt: '',
+      ...(was || {}),
+      ...patch,
+      set: true
+    };
+  s.mine.set(id, shown);
   s.qMemo = null; // la recherche relit mes notes
   if (redraw) draw(s);
-  try {
-    await s.ctx.data.put(p, FL.mineDoc(id, next), {
-      module: 'missions'
-    });
-  } catch (e) {
-    if (S === s) s.ctx.notify(s.tt(TX.svFailed, {
-      e: String(e?.message || e).slice(0, 120)
+  const res = await FL.saveMine(s, p, id, patch, !was);
+  if (res.err) {
+    if (S !== s) return false;
+    if (s.mine.get(id) === shown) was ? s.mine.set(id, was) : s.mine.delete(id);
+    s.qMemo = null;
+    if (redraw) draw(s);
+    s.ctx.notify(s.tt(TX.svFailed, {
+      e: res.err
     }), 'err');
     return false;
+  }
+  if (S === s && s.mine.get(id) === shown) {
+    s.mine.set(id, res.mine); // ce que le fichier tenait en plus de l'écran (un autre appareil) est montré
+    if (res.joined && s.open?.row?.id === id && !s.ed) draw(s);
   }
   if (S !== s) return true;
   s.svSaved = {

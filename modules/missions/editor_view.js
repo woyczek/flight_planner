@@ -4460,9 +4460,12 @@ async function edSave(s) {
       own = e.held && path === e.path;
     if (own) {
       if (!(await FI.save(e, text))) return;
-    } else await s.ctx.data.put(path, text, {
-      module: 'missions'
-    });
+    } else {
+      if (path !== e.path && !(await FI.mayWrite(s, path, c.id))) return;
+      await s.ctx.data.put(path, text, {
+        module: 'missions'
+      });
+    }
     s.tree?.add(path); // SOG-0365 : écrit sur cet appareil, il y est jouable
     edDraftDone(s, e); // SOG-0486 : la mission est écrite, son brouillon n'a plus lieu d'être
     const regErr = await edRegister(s, reg => {

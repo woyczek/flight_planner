@@ -7,7 +7,9 @@ export const meta = {
   apps: ['company'], // l'application Compagnie (?app=company), seule (décision de l'utilisateur, 1er nov. 2026)
   level: 1,
   title: ['Missions', 'Missions', 'Missionen', 'Misiones'],
-  files: ['meta.js', 'add.js', 'mdread.js', 'move.js', 'registry.js', 'search.js', 'choice.js', 'regfilters.js', 'paste.js', 'editor.js',
+  files: ['meta.js',
+    'sure_read.js', // un fichier lu avant d'être réécrit (importé par module.js, editor_view.js, assign_view.js, drawers_run.js, follow.js)
+    'add.js', 'mdread.js', 'move.js', 'registry.js', 'search.js', 'choice.js', 'regfilters.js', 'paste.js', 'editor.js',
     'editor_texts.js',
     'editor_view.js',
     'editor_file.js', // le fichier de la mission dans l'atelier (Création), importé par editor_view.js (I26)

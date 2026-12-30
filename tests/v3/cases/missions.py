@@ -5098,6 +5098,36 @@ phases:
 """
 
 
+def _dw_fix(lat, lon, **more):
+    """A position of the simulator, as the launcher gives it."""
+    return {'lat': lat, 'lon': lon, 'altFt': 2000, 'aglFt': 1500, 'onGround': False, 'headingDeg': 180, 'trackDeg': 180, 'gsKt': 120, 'source': 'xplane', **more}
+
+
+def _launcher_tree(c, *files):
+    """The launcher answers for its own data/ (a folder without git here: nothing is sent), as a real one always does: the registry and the `files` of the case, no
+    record of the pilot yet. Mute, it could not say that a file is missing, and what could not be read is never written (N410)."""
+    tree = {f: 'r1' for f in ('missions/mission_registry.yaml', *files)}
+    c.context.route(re.compile(r'/__setup/changes'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({'head': 'h1', 'tree': tree})))
+
+
+def _dw_live_sim(c, now):
+    """The launcher and the simulator of X-904A, simulated (`now['fix']`: the position it answers) → its started flight and its departure."""
+    import datetime
+    at = lambda m: (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=m)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': False, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False,
+            'host': 'TEST', 'lan': False, 'suite': 'abcd1234abcd1234'}
+    c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(full)))
+    _launcher_tree(c, 'missions/X_TIR/X-904A/missionX-904A.yaml')
+    c.context.route(re.compile(r'/__setup/sim/position'),
+                    lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({**now['fix'], 'at': at(0)})))
+    start = at(-12)
+    flight = {'schema': 1, 'by': 'fuel', 'updated_at': start, 'mission': 'X-904A', 'started': {'at': start},
+              'aircraft': {'type': 'EC25', 'registration': 'F-TEST'},
+              'route': {'text': 'XTST XTSU', 'dep': 'XTST', 'arr': 'XTSU', 'points': [{'id': 'XTST', 'lat': 45.0, 'lon': 1.0}, {'id': 'XTSU', 'lat': 44.5, 'lon': 1.0}],
+                        'distanceNm': 30, 'trackDeg': 180}, 'level': {'ft': 1500}}
+    return flight, start
+
+
 @case('N83', 'Missions: the drawers follow the flight in silence — with a live position on the started flight of the mission nothing is '
       'said while the device follows; the zone crossed opens the first drawer, writes the finding with its two fixes and shows it under '
       '« Suite de la mission »; the object: « Demander » out of range answers « Rien de nouveau pour l\'instant » and writes nothing, in '
@@ -5112,19 +5142,8 @@ def n83(c):
     import datetime
     import json
     at = lambda m: (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=m)).strftime('%Y-%m-%dT%H:%M:%SZ')
-    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False,
-            'host': 'TEST', 'lan': False, 'suite': 'abcd1234abcd1234'}
-    fix = lambda lat, lon, **more: {'lat': lat, 'lon': lon, 'altFt': 2000, 'aglFt': 1500, 'onGround': False, 'headingDeg': 180, 'trackDeg': 180,
-                                    'gsKt': 120, 'source': 'xplane', **more}
-    now = {'fix': fix(44.9, 1.0)}                  # north of the zone (its centre is at 44.8, radius 3 km)
-    c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(full)))
-    c.context.route(re.compile(r'/__setup/sim/position'),
-                    lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({**now['fix'], 'at': at(0)})))
-    start = at(-12)
-    flight = {'schema': 1, 'by': 'fuel', 'updated_at': start, 'mission': 'X-904A', 'started': {'at': start},
-              'aircraft': {'type': 'EC25', 'registration': 'F-TEST'},
-              'route': {'text': 'XTST XTSU', 'dep': 'XTST', 'arr': 'XTSU', 'points': [{'id': 'XTST', 'lat': 45.0, 'lon': 1.0}, {'id': 'XTSU', 'lat': 44.5, 'lon': 1.0}],
-                        'distanceNm': 30, 'trackDeg': 180}, 'level': {'ft': 1500}}
+    fix, now = _dw_fix, {'fix': _dw_fix(44.9, 1.0)}  # north of the zone (its centre is at 44.8, radius 3 km)
+    flight, start = _dw_live_sim(c, now)
     BOOK = 'pilot/ABC/missions/X-904A.json'
     S = f'{M} [data-drawers]'
     row = lambda k: tx(DW, k, c.lang)
@@ -5211,6 +5230,7 @@ def n83(c):
              'landed and slow at the arrival: the last drawer opens, « ouvert à l\'arrivée, à … »')
     finally:
         c.context.unroute(re.compile(r'/__setup/status'))
+        c.context.unroute(re.compile(r'/__setup/changes'))
         c.context.unroute(re.compile(r'/__setup/sim/position'))
     c.js(_DW_CLEAR)
 
@@ -16557,12 +16577,13 @@ def n261(c):
     import datetime
     import json
     at = lambda m: (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=m)).strftime('%Y-%m-%dT%H:%M:%SZ')
-    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False,
+    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': False, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False,
             'host': 'TEST', 'lan': False, 'suite': 'abcd1234abcd1234'}
     # the live position: past both zones, still in flight, far from the arrival — the live judge opens nothing by itself
     here = {'lat': 44.5, 'lon': 1.0, 'altFt': 2000, 'aglFt': 1500, 'onGround': False, 'headingDeg': 180, 'trackDeg': 180, 'gsKt': 120,
             'source': 'xplane'}
     c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(full)))
+    _launcher_tree(c, 'missions/X_TIR/X-961A/missionX-961A.yaml')
     c.context.route(re.compile(r'/__setup/sim/position'),
                     lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({**here, 'at': at(0)})))
     start = at(-12)
@@ -16602,6 +16623,7 @@ def n261(c):
         c.ok(c.count(f'{S} [data-dw="D"]') == 0, c.text(S), 'the arrival drawer stays closed and unseen')
     finally:
         c.context.unroute(re.compile(r'/__setup/status'))
+        c.context.unroute(re.compile(r'/__setup/changes'))
         c.context.unroute(re.compile(r'/__setup/sim/position'))
     c.js(_DW_CLEAR)
 
@@ -16652,7 +16674,8 @@ def n262(c):
     S = f'{M} [data-drawers]'
     open_b = f"!!document.querySelector('{S} [data-dw-open=\"B\"], {S} [data-dw=\"B\"]')"
     c.context.add_init_script(_PUT_LOG)                 # in every page of the context, before it loads
-    c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(_FIRST_FULL)))
+    c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({**_FIRST_FULL, 'dataGit': False})))
+    _launcher_tree(c, 'missions/X_TIR/X-962A/missionX-962A.yaml')
     c.context.route(re.compile(r'/__setup/sim/position'),
                     lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({**now['fix'], 'at': at(0)})))
     p2 = None
@@ -16686,6 +16709,7 @@ def n262(c):
         if p2 is not None:
             p2.close()
         c.context.unroute(re.compile(r'/__setup/status'))
+        c.context.unroute(re.compile(r'/__setup/changes'))
         c.context.unroute(re.compile(r'/__setup/sim/position'))
     c.js(_DW_CLEAR)
 
@@ -17222,12 +17246,13 @@ def n271(c):
     import datetime
     import json
     at = lambda m: (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=m)).strftime('%Y-%m-%dT%H:%M:%SZ')
-    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False,
+    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': False, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False,
             'host': 'TEST', 'lan': False, 'suite': 'abcd1234abcd1234'}
     fix = lambda lat, lon: {'lat': lat, 'lon': lon, 'altFt': 2000, 'aglFt': 1500, 'onGround': False, 'headingDeg': 180, 'trackDeg': 180,
                             'gsKt': 120, 'source': 'xplane'}
     now = {'fix': fix(44.9, 1.0)}  # north of the zone (its centre is at 44.8, radius 3 km)
     c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(full)))
+    _launcher_tree(c, 'missions/X_TIR/X-904A/missionX-904A.yaml')
     c.context.route(re.compile(r'/__setup/sim/position'),
                     lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({**now['fix'], 'at': at(0)})))
     BOOK, STATUS = 'pilot/ABC/missions/X-904A.json', 'cache/missions/status.json'
@@ -17881,12 +17906,13 @@ def n292(c):
     hhmm = lambda d: d.strftime('%H:%M') + 'Z'
     start_dt = now_dt - datetime.timedelta(minutes=12)
     start = iso(start_dt)
-    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False,
+    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': False, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False,
             'host': 'TEST', 'lan': False, 'suite': 'abcd1234abcd1234'}
     fix = lambda lat, lon: {'lat': lat, 'lon': lon, 'altFt': 2000, 'aglFt': 1500, 'onGround': False, 'headingDeg': 180, 'trackDeg': 180, 'gsKt': 120,
                             'source': 'xplane'}
     pos = {'fix': fix(45.0, 1.0)}  # 12 NM north of the rendezvous point
     c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(full)))
+    _launcher_tree(c, 'missions/X_TIR/X-905A/missionX-905A.yaml')
     c.context.route(re.compile(r'/__setup/sim/position'),
                     lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({**pos['fix'], 'at': iso(datetime.datetime.now(datetime.timezone.utc))})))
     flight = {'schema': 1, 'by': 'fuel', 'updated_at': start, 'mission': 'X-905A', 'started': {'at': start},
@@ -17961,6 +17987,7 @@ def n292(c):
         c.until(f"document.querySelector('{S} [data-pv=\"EV-1\"]')?.hasAttribute('data-held')", timeout=40000, what='« tenu à » kept after the reload')
     finally:
         c.context.unroute(re.compile(r'/__setup/status'))
+        c.context.unroute(re.compile(r'/__setup/changes'))
         c.context.unroute(re.compile(r'/__setup/sim/position'))
     c.js(_DW_CLEAR)
 
@@ -22609,4 +22636,274 @@ def n407(c):
         c.ok(c.js(_TEXT_OF, P) == cut, c.js(_TEXT_OF, P), '« Annuler »: the text of the file is left as it is')
         c.check_errors()
     finally:
+        c.js(_DW_CLEAR)
+
+
+# a read of the frame that fails, for the paths of window.__unread ({ path: why }): what frame_data.js answers — { unreadable, why } to who asks with `detail`,
+# null to the others, as for a missing file
+_UNREAD = """(() => { let fd; window.__unread = {};
+  Object.defineProperty(window, 'FrameData', { configurable: true, get: () => fd, set: v => { fd = v; const a = v.adapter;
+    v.adapter = function () { const d = a.apply(this, arguments), get = d.get, read = d.read;
+      d.read = async function (p, o) { const w = window.__unread[p]; return w ? (o?.detail ? { unreadable: true, why: w } : null) : read.apply(this, arguments) };
+      d.get = async function (p) { return window.__unread[p] ? null : get.apply(this, arguments) };
+      return d } } }) })()"""
+_NOTES_CLEAR = "document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__notes = []"
+_NOTES_NOW = "[...document.querySelectorAll('#fNotes .f-note')].map(n => n.querySelector('span')?.textContent || n.textContent)"
+SR = 'modules/missions/sure_read.js'
+
+
+def _refused(c, path, gesture, said, what, text=None, unread=None):
+    """The gesture on a file that does not read (`text`: what it holds now; `unread`: why its read fails): one note, `said`, and the file left as it is."""
+    c.js(_NOTES_CLEAR)
+    if text is not None:
+        c.js(_AS_FILE, [path, text])
+    before = c.js(_TEXT_OF, path)
+    if unread:
+        c.js('([p, w]) => { window.__unread[p] = w }', [path, unread])
+    gesture()
+    c.until("document.querySelectorAll('#fNotes .f-note').length > 0", timeout=8000, what=f'{what}: a note')
+    c.wait(400)
+    notes = [norm(x) for x in c.js(_NOTES_NOW)]
+    after = c.js(_TEXT_OF, path)
+    c.js('p => { delete window.__unread[p] }', path)
+    c.ok(any(norm(said) in n for n in notes), notes, f'{what}: the refusal is said — {said}')
+    c.ok(after == before, after, f'{what}: the text of the file is left as it is')
+
+
+@case('N408', 'Missions › the registry: a registry that could not be read (offline, an error, a file too big) is not a missing one, and a text that reads without being a '
+      'registry (cut before its list) is not an empty one — « Ajouter des missions » says « Registre non écrit » with the reason and leaves the file as it is; the '
+      'list says it too, instead of « no mission »; a registry that does not exist is written as before', 'N',
+      tags=('missions', 'data'), designs=('standard',), screens=True, langs4=True,
+      rule='the ergonomist, 30 Dec 2026: « un fichier qu\'on n\'a pas su lire n\'est JAMAIS réécrit, et « pas pu lire » n\'est pas « absent » » — the registry was '
+      'created again with the added mission alone; modules/missions/sure_read.js; invented missions')
+def n408(c):
+    P = 'missions/mission_registry.yaml'
+    said = lambda k: row(c, 'regFailed').replace('{e}', tx(SR, k, c.lang))
+    c.page.add_init_script(_UNREAD)
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_REG_CLEAR)
+    c.js(_TEXTS_JS, _LC_TEXTS)
+    good = _LC_TEXTS[0][1]
+    c.open('missions', wait=False, app='company')
+    c.until(f"!!document.querySelector('{M} [data-list] [data-id]')", timeout=15000, what='the list')
+
+    def add(mid):
+        c.tap(f'{M} [data-do="add"]')
+        c.page.fill(f'{M} [data-pane=add] textarea[data-k=addtext]', f'mission: {{ id: {mid}, type: REG }}\ntitle: Inventée {mid}\n')
+        c.tap(f'{M} [data-do="addread"]')
+        c.until(f"!!document.querySelector('{M} [data-do=addwrite]:not([disabled])')", timeout=8000, what='the file read')
+        c.js(_NOTES_CLEAR)
+        c.tap(f'{M} [data-do="addwrite"]')
+        c.until(f"!document.querySelector('{M} [data-pane=add]')", timeout=8000, what='added')
+
+    try:
+        for n, why in enumerate(('offline', 'error', 'toobig')):
+            _refused(c, P, lambda: add(f'X-96{n}A'), said('unread'), f'the registry not read ({why})', text=good, unread=why)
+            if not n:
+                c.shot(f'N408_{c.design}_{c.width}_{c.lang}_unread.png')
+        for n, text in enumerate(('missio', '# Registre des missions\nschema: mission-registry\nversion: 1\n', '- { id: X-001A }\n')):
+            _refused(c, P, lambda: add(f'X-97{n}A'), said('noList'), f'a text that is not a registry ({text[:8]!r})', text=text)
+            if not n:
+                c.shot(f'N408_{c.design}_{c.width}_{c.lang}_nolist.png')
+        # no registry at all: written, as before
+        c.js(_AS_FILE, [P, None])
+        add('X-980A')
+        reg_wait_text(c, lambda t: 'X-980A' in t)
+        c.ok('X-980A' in reg_text(c), reg_text(c), 'a registry that does not exist is created')
+        # the list, on a registry that could not be read
+        c.js(_AS_FILE, [P, good])
+        c.page.add_init_script(f"window.__unread = {{ '{P}': 'offline' }}")
+        c.page.add_init_script("window.__whys = []; new MutationObserver(() => { const t = document.querySelector('[data-module=missions] [data-why]')?.textContent; "
+                               "if (t && !window.__whys.includes(t)) window.__whys.push(t) }).observe(document, { childList: true, subtree: true, characterData: true })")
+        c.page.reload()
+        want = norm(row(c, 'regUnreadable').replace('{e}', tx(SR, 'unread', c.lang)))
+        c.until("(window.__whys || []).length > 1", timeout=15000, what='the list says why it is empty')
+        c.until(f"!!document.querySelector('{M} [data-do=regopen]')", timeout=15000, what='« Registre »')
+        c.ok(want in [norm(x) for x in c.js('window.__whys')], c.js('window.__whys'), 'the list says the reason, never « no mission » (until the files of the folder are listed)')
+        c.tap(f'{M} [data-do="regopen"]')
+        c.until(f"document.querySelector('{R} [data-why]')?.dataset.why === 'unreadable'", timeout=15000, what='the Registry screen says it')
+        c.eq(norm(c.text(f'{R} [data-why]')), want, 'the Registry screen: the same words', what='the Registry')
+        c.shot(f'N408_{c.design}_{c.width}_{c.lang}_registry.png')
+        c.check_errors()
+    finally:
+        c.js(_REG_CLEAR)
+
+
+@case('N409', 'Missions › Suivi: my follow-up of a mission that does not read (cut short, of another mission) or could not be read is never replaced — « Mes notes » and '
+      '« Abandonner cette mission » say « Suivi non enregistré » with the reason, the screen goes back to what it showed, the typed text stays; a follow-up that arrived '
+      'after the opening keeps its fields, its notes before mine', 'N',
+      tags=('missions', 'data'), designs=('standard',), screens=True, langs4=True,
+      rule='the ergonomist, 30 Dec 2026: a file nobody could read is never written again, « not read » is not « missing »; the follow-up was read once at the opening, '
+      'a broken file taken for an empty one; follow.js `saveMine`')
+def n409(c):
+    P, f = 'pilot/ABC/suivi/X-002A.json', f'{SV} [data-k="svnotes"]'
+    good = json.dumps({'schema': 1, 'mission': 'X-002A', 'notes': 'Piste courte', 'abandonedAt': '', 'status': 'planned', 'flownAt': ''}, ensure_ascii=False)
+    said = lambda k: row(c, 'svFailed').replace('{e}', tx(SR, k, c.lang))
+    c.page.add_init_script(_UNREAD)
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    sv_mount(c, [report(1, 'X-003B', 'ABC')])
+    sv_open(c, 'X-002A')
+    sv_detail(c)
+
+    def note(text):
+        c.page.fill(f, text)
+        c.page.press(f, 'Tab')
+
+    try:
+        _refused(c, P, lambda: note('Vent fort'), said('broken'), '« Mes notes », a file cut short', text=good[:-20])
+        c.eq(c.js(f"document.querySelector('{f}').value"), 'Vent fort', 'the typed text stays', what='typed')
+        c.shot(f'N409_{c.design}_{c.width}_{c.lang}_broken.png')
+        _refused(c, P, lambda: note('Vent fort, piste 33'), said('unread'), '« Mes notes », a file not read', text=good, unread='offline')
+        c.shot(f'N409_{c.design}_{c.width}_{c.lang}_unread.png')
+        _refused(c, P, lambda: c.tap(f'{SV} [data-do="svabandon"]'), said('broken'), '« Abandonner », a file of another mission', text=good.replace('X-002A', 'X-003B'))
+        c.until(f"!!document.querySelector('{SV} [data-do=svabandon]') && !document.querySelector('{SV} [data-do=svresume]')", timeout=4000,
+                what='the mission is not shown as dropped')
+        # the file has arrived since the opening: its status stays, its notes are kept before mine and shown
+        c.js(_NOTES_CLEAR)
+        c.js(_AS_FILE, [P, good])
+        note('Vent faible')
+        got = sv_doc(c, P, lambda d: 'Vent faible' in (d.get('notes') or ''))
+        c.eq([got.get('notes'), got.get('status')], ['Piste courte · Vent faible', 'planned'], 'what the screen had not read is kept', what='kept')
+        c.until(f"document.querySelector('{f}')?.value === 'Piste courte · Vent faible'", timeout=4000, what='both are shown')
+        c.check_errors()
+    finally:
+        c.js(_AS_FILE, [P, None])
+
+
+@case('N410', 'Missions › the sequel of my mission: my record of the mission that does not read (cut short) or could not be read is never replaced — « Demander la suite » says '
+      'the request could not be saved, with the reason, and nothing opens; a record that does not exist is written as before', 'N',
+      tags=('missions', 'data'), designs=('standard',), screens=True, langs4=True,
+      rule='the ergonomist, 30 Dec 2026: a file nobody could read is never written again, « not read » is not « missing »; drawers_run.js `reread` and `put`')
+def n410(c):
+    import datetime
+    at = lambda m: (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=m)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    off, P, S = at(180), 'pilot/ABC/missions/X-901A.json', f'{M} [data-drawers]'
+    idx = {'updatedAt': at(0), 'assignments': [{'mission': 'X-901A', 'title': 'Inventée', 'pilot': 'ABC', 'callsign': 'TEST31', 'takeoff': off, 'status': 'affectée',
+                                                'role': 'mission'}]}
+    good = json.dumps({'schema': 1, 'mission': 'X-901A', 'seance': f'A:{off[:10]}', 'read_at': at(-60), 'by': 'ABC'})
+    said = lambda k: tx('modules/missions/drawers_run.js', 'noWrite', c.lang).replace('{e}', tx(SR, k, c.lang))
+    c.page.add_init_script(_UNREAD)
+    for n, (what, text, unread, key) in enumerate((('a record cut short', good[:-15], None, 'broken'), ('a record not read', good, 'offline', 'unread'),
+                                                   ('no record', None, None, ''))):
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        c.js(_DW_CLEAR)
+        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _DW_REGISTRY], ['missions/X_TIR/X-901A/missionX-901A.yaml', _DW_MISSION],
+                         ['missions/affectations.json', json.dumps(idx)]] + ([[P, text]] if text else []))
+        c.open('missions?open=X-901A', wait=False, app='company')
+        c.until(f"!!document.querySelector('{_DW_ASK}')", timeout=20000, what='« Demander la suite »')
+        c.settle()
+        try:
+            ask = lambda: (c.tap(_DW_ASK), c.until(f"!!document.querySelector('{S} [data-dw-ask-yes]')", timeout=4000, what='the panel'), c.tap(f'{S} [data-dw-ask-yes]'))
+            if key:
+                _refused(c, P, ask, said(key), what, unread=unread)
+                c.eq(c.count(f'{S} [data-dw]'), 0, f'{what}: nothing opens', what='closed')
+                c.shot(f'N410_{c.design}_{c.width}_{c.lang}_{key}.png')
+            else:
+                ask()
+                doc = c.until_doc(P, lambda d: d and d.get('drawer_B', {}).get('state') == 'open', what='a record that does not exist is written')
+                c.eq(doc.get('mission'), 'X-901A', 'my record', what='new record')
+        finally:
+            c.js(_DW_CLEAR)
+    c.check_errors()
+
+
+@case('N411', 'Missions › « Affecter »: an assignments file too big for the frame, or whose read failed, is refused — « L\'affectation n\'a pas pu être enregistrée » with the '
+      'reason, nothing written; offline, the line is written (the frame puts the two files together line by line)', 'N',
+      tags=('missions', 'data'), designs=('standard',), screens=True, langs4=True,
+      rule='Sécurisation, 30 Dec 2026 (its complement to N407, asked by the ergonomist): only offline, a limit of the repository and the queue let the line pass')
+def n411(c):
+    import datetime
+    P = 'missions/affectations.json'
+    day = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)).strftime('%Y-%m-%d')
+    good = json.dumps({'updatedAt': f'{day}T01:00:00.000Z', 'assignments': [{'mission': 'X-901A', 'title': 'Inventée', 'pilot': 'XYZ', 'callsign': 'TEST21',
+                       'takeoff': f'{day}T10:00:00.000Z', 'status': 'affectée', 'role': 'mission'}]}, ensure_ascii=False)
+    said, go = tx(AV, 'noWrite', c.lang).replace('{e}', tx(SR, 'unread', c.lang)), lambda: c.tap(f'{_AS_BOX} [data-as-go]')
+    c.page.add_init_script(_UNREAD)
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_DW_CLEAR)
+    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION], [P, good]])
+    c.open(f'missions?open=X-905A&assign=ABC&at={day}T18:00:00Z', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.until(f"!!document.querySelector('{_AS_BOX} [data-as-go]')", timeout=20000, what='the form of X-905A')
+    c.settle()
+    c.page.fill(f'{_AS_BOX} [data-as="callsign"]', 'TEST31')
+    try:
+        _refused(c, P, go, said, 'too big', unread='toobig')
+        c.shot(f'N411_{c.design}_{c.width}_{c.lang}_toobig.png')
+        _refused(c, P, go, said, 'an error', unread='error')
+        c.js('p => { window.__unread[p] = "offline" }', P)
+        go()
+        c.until_doc(P, lambda d: any(a.get('pilot') == 'ABC' for a in d.get('assignments') or []), what='offline: the line is written')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N412', 'Missions › the workshop, a NEW mission whose file has arrived meanwhile under the same name: « Enregistrer » asks « existe déjà : remplacer ? » — « Annuler » leaves the '
+      'file and the registry as they are; a place that could not be read is refused; accepted, the mission is written', 'N',
+      tags=('missions', 'data'), designs=('standard',), screens=True, langs4=True,
+      rule='the ergonomist, 30 Dec 2026 (the lot « un fichier qu\'on n\'a pas su lire n\'est jamais réécrit »); editor_file.js `mayWrite`; the words of « Ajouter des missions »')
+def n412(c):
+    c.page.add_init_script(_UNREAD)
+    _ed_new(c, 'SAR')
+    _tab(c, 'mission')
+    _ed_fill(c, 'edtitle', 'Mission neuve')
+    mid = c.js(f"document.querySelector('{E} input[data-k=edid]').value")
+    reg = reg_text(c)
+    P = c.js("async ([id]) => { const ED = await import('/modules/missions/editor.js'); return ED.pathFor(id[0], 'SAR', id) }", [mid])
+    theirs, save = f'mission: {{ id: {mid}, type: SAR }}\ntitle: Celle d\'un autre\n', lambda: c.tap(f'{E} [data-do="edsave"]')
+    asked = "!!document.querySelector('dialog[open], [role=dialog], [role=alertdialog], .f-ask')"
+    try:
+        _refused(c, P, save, tx('modules/missions/editor_texts.js', 'saveFailed', c.lang), 'the place not read', text=theirs, unread='error')
+        c.js(_NOTES_CLEAR)
+        save()
+        c.until(asked, timeout=6000, what='the question')
+        c.ok(norm(f"{mid} {row(c, 'exists')}") in norm(c.js('document.body.innerText')), mid, 'the question names the mission')
+        c.shot(f'N412_{c.design}_{c.width}_{c.lang}_ask.png')
+        c.key('Escape')
+        c.until(f'!({asked})', timeout=4000, what='« Annuler »')
+        c.wait(400)
+        c.ok(c.js(_TEXT_OF, P) == theirs and reg_text(c) == reg, [c.js(_TEXT_OF, P), reg_text(c)], '« Annuler »: the file and the registry as they were')
+        c.check_errors()
+    finally:
+        c.js(_AS_FILE, [P, None])
+        c.js(_REG_CLEAR)
+
+
+@case('N413', 'Missions › the sequel in flight: the zone is crossed while my record of the mission is in the repository but cannot be read — nothing is written over it, the '
+      'refusal is said once; the finding is kept and, the record readable again, written with its own time and its two fixes though the aircraft has left the zone', 'N',
+      tags=('missions', 'data'), designs=('standard',), screens=False, langs4=False,
+      rule='the ergonomist, 30 Dec 2026 (a file nobody could read is never written again): the refusal must not lose a fact of the flight; drawers_run.js `owed`')
+def n413(c):
+    P, S = 'pilot/ABC/missions/X-904A.json', f'{M} [data-drawers]'
+    now = {'fix': _dw_fix(44.9, 1.0)}
+    flight, start = _dw_live_sim(c, now)
+    c.page.add_init_script(_UNREAD)
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_DW_CLEAR)
+    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _DW_LIVE_REGISTRY], ['missions/X_TIR/X-904A/missionX-904A.yaml', _DW_LIVE]])
+    try:
+        c.open('missions?open=X-904A', wait=False, app='company', docs=[['pilot/ABC/current_flight.json', flight, 'document']])
+        c.until(f"!!document.querySelector('{_DW_ASK_F}')", timeout=20000, what='the mission of my flight')
+        before = c.until_doc(P, lambda d: d and d.get('start_at'), what='my record, its departure written')
+        c.wait(6000)
+        text = c.js(_TEXT_OF, P)
+        c.js('p => { window.__notes = []; window.__unread[p] = "error" }', P)
+        now['fix'] = _dw_fix(44.80, 1.0)
+        said = norm(tx('modules/missions/drawers_run.js', 'noWrite', c.lang).replace('{e}', tx(SR, 'unread', c.lang)))
+        c.until(f"[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.replace(/\\s+/g, ' ').includes({json.dumps(tx(SR, 'unread', c.lang))}))", timeout=15000,
+                what='the refusal is said')
+        now['fix'] = _dw_fix(44.70, 1.0)  # out of the zone, south
+        c.wait(16000)
+        c.eq(sum(said in norm(n) for n in c.note_log()), 1, 'the refusal, once for all the tries', what='said once')
+        c.ok(c.js(_TEXT_OF, P) == text, c.js(_TEXT_OF, P), 'my record is left as it is')
+        c.js('p => { delete window.__unread[p] }', P)
+        book = c.until_doc(P, lambda d: d and d.get('drawer_B', {}).get('state') == 'open', timeout=30000, what='the finding is written once the record reads')
+        b = book['drawer_B']
+        c.ok(b['how'] == 'zone' and abs(b['to']['lat'] - 44.8) < 1e-9 and book.get('start_at') == before.get('start_at'), book,
+             'the zone, the fix inside it, the rest of the record kept')
+        c.until(f"!!document.querySelector('{S} [data-dw-open=\"B\"]')", timeout=15000, what='the envelope of the drawer')
+        c.check_errors()
+    finally:
+        for route in ('status', 'changes', 'sim/position'):
+            c.context.unroute(re.compile(f'/__setup/{route}'))
         c.js(_DW_CLEAR)

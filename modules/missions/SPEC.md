@@ -173,6 +173,9 @@ on the same data. The CPCO (authoring) stays V2 until rebuilt as the third appli
   Mes vols shows me that flight: mine, one without author, every one on a device without a trigram. « Volée le » counts MY reports only (a
   report without a valid trigram counts for nobody): the last date and how many (« · 2 vols ») on the sheet and the Registry row; a mission only another pilot
   flew stays « pas volée » for me and the draw keeps it (the ergonomist, 11 Dec). Cases N307, N308.
+- **Before a write** (30 Dec 2026, cases N407 to N412): the assignments, the registry, my follow-up and my record of a mission are read again by
+  `sure_read.js`; a file that does not read, or could not be read, is never written again, and the reason is said. Only a read that answers « not in the
+  repository » makes a file missing.
 - **Mine**: « Mes notes » (one line, 500 signs) and the drop (« Abandonner cette mission », a day; « Reprendre » takes it back) live
   in my personal space, `pilot/<TRI>/suivi/<ID>.json` `{ schema: 1, mission, notes, abandonedAt, updated_at }`, never in a file of
   the missions the others read; saved as typed (a pause) and said « Enregistré · 12 h 10 »; without a trigram nothing is offered and

@@ -13,9 +13,18 @@
 //   session(e, doc) → la séance neuve sur la version arrivée d'ailleurs : le même fichier, au même endroit de l'atelier (onglet, groupe, voile).
 //   printOf(e) → l'empreinte de la version sur laquelle la saisie a commencé (le brouillon la garde), undefined sans document tenu.
 //   save(e, text) → vrai quand le texte est écrit, faux quand l'auteur a gardé l'autre version (« Annuler ») : rien n'est alors écrit.
+//   mayWrite(s, path, id) → vrai quand un fichier NEUF peut s'écrire là : le dépôt n'en a pas, ou l'auteur a accepté de le remplacer ; un
+//     emplacement qui n'a pas pu être lu refuse (dit).
 //   follow(e) : après chaque dessin, la séance à l'écran (ou null) ; le document d'une séance qui n'y est plus cesse d'être suivi.
 import * as ADD from './add.js';
 import * as ED from './editor.js';
+import {
+  EDTX
+} from './editor_texts.js';
+import {
+  sure,
+  TX as READ_TX
+} from './sure_read.js';
 import {
   heldDoc
 } from '../../frame/lib/held_doc.js?v=0'; // le fichier de la mission est un document tenu ouvert : la règle commune du cadre
@@ -150,6 +159,17 @@ export async function save(e, text) {
   let r;
   do r = await e.held.save(text); while (r.stale && !r.cancelled);
   return !!r.ok;
+}
+
+/** Un fichier neuf peut-il s'écrire là (voir l'en-tête) ? Un autre pilote a pu y ranger une mission depuis que l'identifiant est choisi. */
+export async function mayWrite(s, path, id) {
+  const there = await sure(s.ctx.data, path);
+  if (there.why === 'missing') return true;
+  if (there.why) {
+    s.ctx.notify(`${s.tt(EDTX.saveFailed)} : ${s.tt(READ_TX.unread)}`, 'err');
+    return false;
+  }
+  return !!(await s.ctx.ask(`${id} ${s.tt(TX.exists)}`));
 }
 
 let FOLLOWED = null; // le document tenu par la séance à l'écran

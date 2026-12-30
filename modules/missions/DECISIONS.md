@@ -505,3 +505,14 @@
     The three writes (« Affecter », « Retirer », « Annuler ») now read the text too: a text without a value is refused, said, and left as it is.
   - A file this device does not hold and that does not come in a moment (offline, a limit of the repository) is still written: the merge by line of the frame
     (`keyed`) puts the two files together, and a broken remote copy goes to the conflicts.
+- **30 Dec 2026 — « could not be read » is not « missing », and a file nobody could read is never written again** (rule of the ergonomist, after N407; cases N408 to N413).
+  - One reader for every write that starts from a file: `sure_read.js`. Missing only when the read answered that the repository does not have it; the reasons are said
+    with the sentences already on screen (« Registre non écrit : … », « Suivi non enregistré : … », « La demande n'a pas pu être enregistrée : … »).
+  - The registry: a read that fails no longer counts as « no registry » (it was created again with the added mission alone); a text without its list of missions neither.
+    Limit: a registry cut in the middle of its list and still valid YAML cannot be told from a shorter one.
+  - My follow-up (`saveMine`) and my record of a mission (`reread`, `put` of drawers_run.js) are read again before each write. A finding written without a gesture says
+    the refusal once. Notes the screen had not read are kept before the typed ones, and shown.
+  - In flight, a finding (a zone crossed, a landing) refused because the record could not be read is kept in memory and tried again every ten seconds, with its own
+    time (`owed`, case N413): the refusal must not lose a fact of the flight. Lost if the page closes first, unless the kept trail gives it back.
+  - « Affecter »: offline, a limit and the queue still write (merge by line); a file too big or a failed read refuse (Sécurisation).
+  - A new mission whose place is taken meanwhile: « existe déjà : remplacer ? », never a silent write.

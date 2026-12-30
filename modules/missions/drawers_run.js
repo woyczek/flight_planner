@@ -36,6 +36,10 @@
 
 import * as D from './drawers.js';
 import {
+  jsonFile,
+  TX as READ_TX
+} from './sure_read.js'; // le carnet relu avant d'être réécrit
+import {
   fixOf as readFix
 } from '../../frame/lib/crossing.js'; // un relevé lu borné : lat, lon, gsKt, t
 import {
@@ -384,9 +388,14 @@ function publish(c, old = null) {
   tell(c, pubKey(k.mine, k.opened));
 }
 
-/** Relit le carnet de ce pilote (dans le verrou d'une écriture) : le document du cadre, sinon celui que le contrôleur a lu. */
-const reread = async (c, path = c.myPath, fallback = c.doc) => (await Promise.resolve().then(() => c.ctx.data.get(path)).catch(() =>
-  null)) ?? fallback;
+/** Relit le carnet de ce pilote (dans le verrou d'une écriture) : le document du cadre, sinon celui que le contrôleur a lu. Un carnet
+ *  illisible, ou qui n'a pas pu être lu, est noté (c.bookBad, sa raison) : `put` refuse alors de l'écrire (N410). */
+async function reread(c, path = c.myPath, fallback = c.doc) {
+  const got = await jsonFile(c.ctx.data, path);
+  c.bookBad = got.why && got.why !== 'missing' ? got.why : got.doc && !D.readBook(got.doc, c.id) ? 'broken' : '';
+  if (!c.bookBad) c.badSaid = false;
+  return got.doc ?? fallback;
+}
 
 /** Le garde entre onglets : l'écriture `fn` passe par navigator.locks ('sog-mission-' + id) ; sans lui (contexte non sécurisé), elle est faite
  *  telle qu'avant. `fn(guarded)` : `guarded` vrai quand le verrou est tenu (le carnet doit alors être RELU avant d'écrire). */
@@ -444,7 +453,7 @@ async function load(c) {
   if (c.drawers.length && Number.isFinite(startAt) && D.bookFor(D.readBook(doc, c.id), seance)?.startAt !== startAt) {
     // le garde entre onglets : relu dans le verrou, rien n'est écrit si le départ y est déjà (un autre onglet l'a écrit)
     const wrote = await locked(c, async guarded => {
-      const cur = guarded ? await reread(c, myPath, doc) : doc;
+      const cur = await reread(c, myPath, doc);
       if (guarded && D.bookFor(D.readBook(cur, c.id), seance)?.startAt === startAt) return cur;
       const next = D.withStart(cur, {
         mission: c.id,
@@ -452,7 +461,7 @@ async function load(c) {
         seance,
         opened: openedOf(c)
       }, startAt);
-      return next && await put(c, myPath, next) ? next : null;
+      return next && await put(c, myPath, next, RTX.noWrite, true) ? next : null;
     });
     if (wrote) doc = wrote;
     if (c.dead) return;
@@ -616,13 +625,13 @@ function teamOf(idx, mission, pilot) {
 /** Écrit dans MON carnet les constats pas encore écrits (SOG-0620 lot 3) : une écriture au premier constat de chaque événement ou point, jamais
  *  une par relevé ; le garde entre onglets relit le carnet et n'écrit rien de ce qui y est déjà. Trois essais au plus par série de constats. */
 async function flushConstats(c) {
-  if (!c.evDirty || c.busy || c.dead || !c.mine || !c.states || !c.myPath || (c.evTries || 0) >= 3) return;
+  if (!c.evDirty || c.busy || c.dead || !c.mine || !c.states || !c.myPath || (c.evTries || 0) >= 3 || Date.now() < c.evNext) return;
   c.busy = true;
   c.evTries = (c.evTries || 0) + 1;
   try {
     const k = constatsOf(c),
       res = await locked(c, async guarded => {
-        const cur = guarded ? await reread(c) : c.doc,
+        const cur = await reread(c),
           have = D.constatsOf(D.readBook(cur, c.id), c.seance),
           add = {
             held: Object.fromEntries([...k.held].filter(([id]) => !(id in have.held))),
@@ -635,11 +644,14 @@ async function flushConstats(c) {
             opened: openedOf(c),
             now: Date.now()
           }, add);
-        return !next ? 'seen' : await put(c, c.myPath, next) ? 'wrote' : 'failed';
+        return !next ? 'seen' : await put(c, c.myPath, next, RTX.noWrite, true) ? 'wrote' : 'failed';
       });
     if (res !== 'failed') {
       c.evDirty = false;
       c.evTries = 0;
+    } else if (c.bookBad === 'unread') { // un dépôt muet ne compte pas comme un essai : réessayé plus tard
+      c.evTries--;
+      c.evNext = Date.now() + OWED_MS;
     }
   } finally {
     c.busy = false;
@@ -736,12 +748,16 @@ function onFix(c, fix) {
   (turned && c.mine ? load(c) : Promise.resolve()).then(() => judge(c, prev, fix)).catch(() => {});
 }
 
+const OWED_MS = 10000; // un constat que le carnet n'a pas pu prendre : réessayé dix secondes plus tard
+
 /** Juge un trajet : un constat de zone, d'arrivée, d'atterrissage ou de stationnaire (tenu par holding, c.hold), d'une suite d'étapes (tenue par stepping, c.steps) ou de survol sans confirmation s'écrit tout de suite au carnet ; un objet à portée, ou un survol à confirmer
  *  (confirm : vrai), attend « Demander » (tenu dans c.inRange, rien n'est peint : l'écran ne dit pas qu'un objet est attendu). */
 async function judge(c, prev, fix) {
   if (!c.mine || !c.states || c.busy) return;
   const first = c.states.find(x => !x.open && !x.locked),
     here = !!first && followsHere(c, first);
+  if (c.owed && c.owed.id !== first?.id) c.owed = null; // son tiroir s'est ouvert autrement
+  if (c.owed) return Date.now() < c.owed.next ? undefined : record(c, c.owed.id, c.owed.f, c.owed.source);
   let f = null;
   const kind = here ? D.judgeKind(first.key) : 'leg';
   if (kind === 'hold') { // une tenue (atterrissage, stationnaire) : son état est gardé par tiroir
@@ -785,12 +801,12 @@ async function judge(c, prev, fix) {
 
 /** Écrit un constat (ses deux relevés, l'heure du fait) dans le carnet de ce pilote, redessine et demande un passage. Le garde entre
  *  onglets : le carnet est relu dans le verrou, un tiroir déjà ouvert par un autre onglet n'est pas réécrit (jamais deux constats pour un fait). */
-async function record(c, id, f, source) {
+async function record(c, id, f, source, asked = false) {
   if (c.dead || c.busy) return;
   c.busy = true;
   try {
     const done = await locked(c, async guarded => {
-      const cur = guarded ? await reread(c) : c.doc;
+      const cur = await reread(c);
       if (guarded && D.bookFor(D.readBook(cur, c.id), c.seance)?.drawers?.[id]?.state === 'open')
         return 'seen'; // l'autre onglet l'a déjà écrit : rien à écrire, la section est relue
       const next = D.withOpen(cur, {
@@ -810,8 +826,18 @@ async function record(c, id, f, source) {
         distNm: f.distNm,
         source: f.source || source
       });
-      return next && await put(c, c.myPath, next) ? 'wrote' : 'failed';
+      return next && await put(c, c.myPath, next, RTX.noWrite, !asked) ? 'wrote' : 'failed';
     });
+    // le carnet n'a pas pu être lu (dépôt muet) : le constat est un fait du vol, gardé et réessayé aux relevés suivants (judge), à son heure
+    c.owed = done === 'failed' && c.bookBad === 'unread' ? {
+      id,
+      f: {
+        ...f,
+        at: f.at ?? Date.now()
+      },
+      source,
+      next: Date.now() + OWED_MS
+    } : null;
     if (done === 'failed' || c.dead) return;
     c.inRange = null;
     await load(c);
@@ -883,8 +909,16 @@ function onVisible() {
   for (const c of [...CTL.values()]) pass(c);
 }
 
-/** Écrit un document par le cadre ; faux (et une notification) si l'écriture est refusée. */
-async function put(c, path, value, row = RTX.noWrite) {
+/** Écrit le carnet de ce pilote par le cadre, après reread ; faux (et une notification) si l'écriture est refusée, ou si le carnet rangé ne
+ *  se lit pas (c.bookBad) : il n'est alors jamais réécrit. `auto` : une écriture sans geste (un constat, le départ) ne le dit qu'une fois. */
+async function put(c, path, value, row = RTX.noWrite, auto = false) {
+  if (c.bookBad) {
+    if (!auto || !c.badSaid) c.ctx.notify?.(c.tt(row, {
+      e: c.tt(c.bookBad === 'unread' ? READ_TX.unread : READ_TX.broken)
+    }), 'err');
+    c.badSaid = true;
+    return false;
+  }
   try {
     await c.ctx.data.put(path, value);
     return true;
@@ -940,7 +974,7 @@ export async function markRead(id) {
     return false;
   }
   const ok = await locked(c, async guarded => {
-    const cur = guarded ? await reread(c) : c.doc;
+    const cur = await reread(c);
     const was = guarded ? D.bookFor(D.readBook(cur, c.id), c.seance)?.readAt : null;
     if (guarded && was != null && !(ctx.since > was)) return true; // déjà lu, et pas modifié depuis (un autre onglet)
     const next = D.withRead(cur, ctx);
@@ -984,7 +1018,7 @@ export async function answer(id) {
   if (a.how !== 'hand') return void record(c, a.id, { // un objet, ou un survol à confirmer : le constat tenu dans c.inRange
     ...r.f,
     at: Date.now()
-  }, r.source).catch(() => {});
+  }, r.source, true).catch(() => {});
   if (!D.withOpen(c.doc, {
       mission: c.id,
       me: c.me,
@@ -995,7 +1029,7 @@ export async function answer(id) {
     e: c.tt(RTX.noTrigram)
   }), 'err');
   const ok = await locked(c, async guarded => {
-    const cur = guarded ? await reread(c) : c.doc;
+    const cur = await reread(c);
     if (guarded && D.bookFor(D.readBook(cur, c.id), c.seance)?.drawers?.[a.id]?.state === 'open')
       return true; // déjà ouvert (un autre onglet)
     const next = D.withOpen(cur, {
@@ -1056,7 +1090,7 @@ export async function markDrawerRead(id, letter) {
     return false;
   }
   const ok = await locked(c, async guarded => {
-    const cur = guarded ? await reread(c) : c.doc;
+    const cur = await reread(c);
     if (guarded && D.bookFor(D.readBook(cur, c.id), c.seance)?.reads?.[letter] != null) return true; // déjà lu (un autre onglet)
     const next = D.withDrawerRead(cur, ctx, letter, Date.now());
     return !!next && await put(c, c.myPath, next, RTX.noRead);
@@ -1087,7 +1121,7 @@ export async function objectSeen(id) {
   return void record(c, a.id, {
     ...r.f,
     at: Date.now()
-  }, r.source).catch(() => {});
+  }, r.source, true).catch(() => {});
 }
 
 /** « Resceller » (niveau Complet) : le cadre DEMANDE d'abord (« Resceller ce tiroir et les suivants ? » quand mon carnet en a ouvert après lui, sinon « Resceller ce
@@ -1122,7 +1156,7 @@ export async function seal(id, letter) {
   })).catch(() => false) : true;
   if (!agreed || c.dead) return;
   const ok = await locked(c, async guarded => {
-    const cur = guarded ? await reread(c) : c.doc,
+    const cur = await reread(c),
       next = D.withSeal(cur, {
         ...ctx,
         now: Date.now()

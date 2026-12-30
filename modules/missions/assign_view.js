@@ -58,6 +58,9 @@ import {
 import {
   occupationsOf
 } from './assigned.js'; // L4 : ce qui occupe un pilote, une seule fonction (la Semaine de Coordination la lit aussi)
+import {
+  TX as READ_TX
+} from './sure_read.js'; // « le fichier n'a pas pu être lu », le même mot pour tout le module
 import * as PS from './pilot_state.js'; // L4b : l'état d'un pilote (occupé, déclaré), la règle et ses mots, partagés avec la Semaine
 import * as F from '../cpco/free.js'; // SOG-0826 L3 : « libre » un jour donné, la règle de la Semaine de Coordination (un contrat)
 
@@ -853,6 +856,13 @@ async function reread(w) {
       wait: true,
       detail: true
     });
+    // trop gros, ou une lecture qui a échoué : rien n'est écrit ; hors ligne, une limite, la file : la ligne s'écrit (fusion `keyed`)
+    if (got?.unreadable && !['offline', 'limit', 'queued'].includes(got.why)) {
+      w.ctx.notify?.(w.tt(TX.noWrite, {
+        e: w.tt(READ_TX.unread)
+      }), 'err');
+      return null;
+    }
     doc = got?.value ?? null;
     if (doc === null && String(got?.text ?? '').trim()) {
       w.ctx.notify?.(w.tt(TX.badFile), 'err');

@@ -21,7 +21,7 @@
 //   notesDoc(id, notes, now) / readNotes(doc, id) → le brouillon écrit / relu (borné ; un fichier qui nomme une autre mission : null).
 //   readV2(src) → { status, flownAt, notes } | null : le suivi de la V2 lu (statut dans une liste fermée, date au format, notes bornées).
 //   stateOf({ id, mine, v2, flown }) → { abandoned, abandonedAt, fromV2, v2Status, v2FlownAt, ownFlownAt } : ce que l'écran dit.
-// Puis, sortis de module.js (I65, plafond de 3 000 lignes) : mineOf(s) lit MON suivi par s.ctx.data ; v2Of(doc, readRegistry) ; followOf(s, r) ;
+// Puis, sortis de module.js (I65, plafond de 3 000 lignes) : mineOf(s) lit MON suivi par s.ctx.data, saveMine(…) l'écrit (relu d'abord) ; v2Of(doc, readRegistry) ; followOf(s, r) ;
 // suiviHtml(s, r, h) et regFollowHtml(s, row, h, wide), h = { TX, esc, day } du module (les textes restent dans son bloc TX).
 import {
   missionIdOf,
@@ -44,6 +44,10 @@ import {
 import {
   DX
 } from '../flightlog/debrief.js';
+import {
+  jsonFile,
+  TX as READ_TX
+} from './sure_read.js'; // mon suivi relu avant d'être réécrit
 
 export const SCHEMA = 1;
 export const NOTES_MAX = 500; // signes de « Mes notes » (une ligne, comme la V2)
@@ -271,6 +275,46 @@ export function stateOf({
     v2FlownAt: !flown && !ownFlown && v2?.flownAt ? v2.flownAt : '',
     ownFlownAt: !flown ? ownFlown : '' // « Volée le » que j'ai saisi moi-même (suivi.json) : un compte rendu, s'il existe, dit la date
   };
+}
+
+const SAVING = new Map(); // chemin → la dernière écriture de mon suivi (deux gestes de suite s'écrivent l'un après l'autre)
+
+/** Écrit mon suivi : le fichier relu d'abord, `patch` posé sur ce qu'il tient. → { mine, joined } ou { err } (la raison, dite par
+ *  l'appelant ; rien n'est écrit). Un fichier illisible, ou qui n'a pas pu être lu, n'est jamais réécrit (sure_read.js). `blind` : l'écran
+ *  n'avait pas lu ce fichier — des notes qu'il ne montrait pas ne sont pas remplacées par la saisie, elles sont gardées devant elle. */
+export function saveMine(s, path, id, patch, blind) {
+  const job = (SAVING.get(path) || Promise.resolve()).then(async () => {
+    try {
+      const got = await jsonFile(s.ctx.data, path),
+        held = got.why ? null : readMine(got.doc, id);
+      if (got.why && got.why !== 'missing' || held && !held.set) return {
+        err: s.tt(got.why === 'unread' ? READ_TX.unread : READ_TX.broken)
+      };
+      const mine = {
+          notes: '',
+          abandonedAt: '',
+          ...(held || {}),
+          ...patch,
+          set: true
+        },
+        joined = !!(blind && held?.notes && patch.notes && patch.notes !== held.notes);
+      if (joined) mine.notes = `${held.notes} · ${patch.notes}`.slice(0, NOTES_MAX);
+      await s.ctx.data.put(path, mineDoc(id, mine), {
+        module: 'missions'
+      });
+      return {
+        mine,
+        joined
+      };
+    } catch (e) {
+      return {
+        err: String(e?.message || e).slice(0, 120)
+      };
+    }
+  });
+  SAVING.set(path, job);
+  job.then(() => SAVING.get(path) === job && SAVING.delete(path));
+  return job;
 }
 
 const MINE_MAX = 2000; // fichiers de mon suivi lus au plus
