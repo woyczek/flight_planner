@@ -79,8 +79,13 @@ Antworten Sie dann auf das, was Ihr System fragt:
 
 - **Ihr Passwort**, das Ihrer Sitzung. Tippen Sie es und drücken Sie die **Eingabetaste**. Beim Tippen erscheint nichts: Das ist
   normal.
-- **Die Liste dessen, was installiert wird.** Ihr System zeigt die Suite und, falls sie fehlten, Python und Git, dann
-  fragt es, ob es weitermachen soll. Akzeptieren Sie.
+- **Die Liste dessen, was installiert wird.** Ihr System zeigt die Suite und, falls sie fehlten, Python, Git und **pip** (das
+  Werkzeug von Python, das Bibliotheken installiert und das das Paket empfiehlt), manchmal mit weiteren Paketen, die pip
+  selbst empfiehlt, dann fragt es, ob es weitermachen soll. Akzeptieren Sie.
+
+Ist Ihr System so eingestellt, dass es empfohlene Pakete nicht installiert, kommt pip nicht mit der Suite. Sie startet
+ohne pip: Es wird nur für die optionalen Bibliotheken gebraucht. Um es zu bekommen, installieren Sie das Paket
+`python3-pip` Ihres Systems.
 
 **Das Paket ist nicht signiert**, und bei einer Datei aus einem Ordner prüft Ihr System in der Regel keine Signatur und wird sich darüber wahrscheinlich nicht beschweren. Eine Signatur würde belegen, wer die Datei gemacht hat; hier belegt es nichts an Ihrer Stelle. Machen Sie nur weiter, wenn Sie die Datei von der Download-Seite des Projekts genommen haben.
 

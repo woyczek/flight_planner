@@ -80,8 +80,12 @@ Puis répondez à ce que votre système demande :
 
 - **Votre mot de passe**, celui de votre session. Tapez-le et appuyez sur **Entrée**. Rien ne s’affiche pendant que vous le
   tapez : c’est normal.
-- **La liste de ce qui va être installé.** Votre système montre la suite et, s’ils manquaient, Python et Git, puis
-  demande s’il continue. Acceptez.
+- **La liste de ce qui va être installé.** Votre système montre la suite et, s’ils manquaient, Python, Git et **pip** (l’outil de
+  Python qui installe des bibliothèques, que le paquet recommande), parfois avec d’autres paquets que pip recommande
+  lui-même, puis demande s’il continue. Acceptez.
+
+Si votre système est réglé pour ne pas installer les paquets recommandés, pip n’arrive pas avec la suite. Elle démarre
+sans lui : il ne sert qu’aux bibliothèques en option. Pour l’avoir, installez le paquet `python3-pip` de votre système.
 
 **Le paquet n’est pas signé**, et pour un fichier pris dans un dossier, votre système ne vérifie en général aucune signature et ne s’en plaindra sans doute pas. Une signature prouverait qui a fait le fichier ; ici, rien ne le prouve à votre place. Ne continuez que si vous avez pris le fichier à la page de téléchargement du projet.
 

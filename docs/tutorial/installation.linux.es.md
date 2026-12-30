@@ -78,8 +78,12 @@ en la carpeta, deje en ella solo el más reciente antes de escribir la línea.
 Después responda a lo que su sistema pregunte:
 
 - **Su contraseña**, la de su sesión. Escríbala y pulse **Intro**. No aparece nada mientras la escribe: es normal.
-- **La lista de lo que se va a instalar.** Su sistema muestra la suite y, si faltaban, Python y Git, y luego pregunta
-  si continúa. Acepte.
+- **La lista de lo que se va a instalar.** Su sistema muestra la suite y, si faltaban, Python, Git y **pip** (la
+  herramienta de Python que instala bibliotecas, que el paquete recomienda), a veces con otros paquetes que el propio pip
+  recomienda, y luego pregunta si continúa. Acepte.
+
+Si su sistema está configurado para no instalar los paquetes recomendados, pip no llega con la suite. La suite arranca
+sin él: solo sirve para las bibliotecas opcionales. Para tenerlo, instale el paquete `python3-pip` de su sistema.
 
 **El paquete no está firmado**, y para un archivo tomado de una carpeta, su sistema no comprueba en general ninguna firma y probablemente no se quejará de ello. Una firma probaría quién hizo el archivo; aquí, nada lo prueba por usted. Continúe solo si tomó el archivo de la página de descarga del proyecto.
 
