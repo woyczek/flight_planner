@@ -16,7 +16,7 @@ import time
 import personal_use
 import safe_json
 import xplane_net
-from route_engine import official
+from route_engine import official, xplane_fill
 
 MIN_OFFICIAL = 20          # SOG-0748 SEULEMENT : un État dont moins de MIN_OFFICIAL tronçons portent un SENS lu n'a pas le sens (le repli le lui donne) ; le réseau officiel, lui, n'est plus un compte (official.network_state)
 REGION = (-32.0, 24.0, 62.0, 75.0)      # (ouest, sud, est, nord) : la région que le moteur de route sert (Europe, Méditerranée, Atlantique Nord) : le repli ne lit pas le monde
@@ -45,6 +45,20 @@ def _in_region(boxes):
     return any(bw <= e and be >= w and bs <= n and bn >= s for bw, bs, be, bn in boxes if all(isinstance(x, (int, float)) for x in (bw, bs, be, bn)))
 
 
+def last_airways(base, zone):
+    """(le dernier cycle lisible de la zone, ses tronçons de voie) : le airways.json du dernier dossier de cycle qui se lit ; ('', []) sans rien lisible. Une seule lecture pour la liste des zones (without_network) et pour le différentiel (diff)."""
+    try:
+        cycles = sorted(c for c in os.listdir(os.path.join(base, zone)) if re.fullmatch(r'\d{4}-\d{2}-\d{2}', c) and os.path.isdir(os.path.join(base, zone, c)))
+    except OSError:
+        cycles = []
+    for c in reversed(cycles):
+        doc, why = safe_json.read(os.path.join(base, zone, c, 'airways.json'), MAX_ZONE_FILE, encoding='utf-8')
+        if not why:
+            d = doc.get('data') if isinstance(doc, dict) else None
+            return c, d if isinstance(d, list) else []
+    return '', []
+
+
 def without_network(data, boxes):
     """Les zones de la région de route que le réseau X-Plane doit porter : celles dont la base n'a pas de réseau officiel (official.network_state : aucune source officielle déclarée, ou aucun tronçon lu au dernier cycle ; un État qui publie douze voies a un réseau officiel de douze voies) et, SOG-0748, celles qui ont un réseau officiel mais dont moins de MIN_OFFICIAL tronçons portent un sens lu (`dir` : le repli leur donne le sens, jamais un second réseau : voir route_engine/xplane_fill.py) ; l'ordre des noms."""
     base = os.path.join(data, 'sia', 'base')
@@ -57,18 +71,9 @@ def without_network(data, boxes):
     for z in zones:
         if z not in boxes or not _in_region(boxes[z]) or z in proven:
             continue
-        try:
-            cycles = sorted(c for c in os.listdir(os.path.join(base, z)) if re.fullmatch(r'\d{4}-\d{2}-\d{2}', c) and os.path.isdir(os.path.join(base, z, c)))
-        except OSError:
-            cycles = []
-        n = k = 0
-        for c in reversed(cycles):
-            doc, why = safe_json.read(os.path.join(base, z, c, 'airways.json'), MAX_ZONE_FILE, encoding='utf-8')
-            if not why:
-                d = doc.get('data') if isinstance(doc, dict) else None
-                n = len(d) if isinstance(d, list) else 0
-                k = sum(1 for w in d if isinstance(w, dict) and w.get('dir') in ('F', 'B', 'FB')) if n else 0      # SOG-0748 : les tronçons dont le sens est lu
-                break
+        d = last_airways(base, z)[1]
+        n = len(d)
+        k = sum(1 for w in d if isinstance(w, dict) and w.get('dir') in ('F', 'B', 'FB')) if n else 0      # SOG-0748 : les tronçons dont le sens est lu
         if official.network_state(z, n)[0] == 'absent' or k < MIN_OFFICIAL:      # 30 déc. 2026 : la MÊME définition du réseau officiel que le moteur, UN fait d'état (une source primaire déclarée annonce des voies ET au moins un tronçon par genres au dernier cycle), plus un compte ; les zones prouvées NIL sont déjà passées plus haut
             out.append(z)
     return out
@@ -84,17 +89,24 @@ def _asked(args, boxes):
     return [z for z in dict.fromkeys(args['zones']) if z in boxes][:MAX_ASKED]
 
 
+def _guard(data):
+    """Le refus commun de xplane/build et de xplane/diff, un mot de la liste fermée, ou None : la coche « usage personnel » du lanceur, le dossier d'X-Plane réglé et valide."""
+    if not personal_use.certified(data):
+        return 'not-personal'
+    path = xplane_net.config_read(data)
+    if not path:
+        return 'not-configured'
+    ok, why = xplane_net.check_folder(path)
+    return None if ok else {'missing': 'missing', 'no-files': 'not-xplane'}.get(why, 'refused')
+
+
 def build(job, args, ctx):
     """Verbe xplane/build."""
     data = ctx['data']
-    if not personal_use.certified(data):
-        return {'ok': False, 'reason': 'not-personal'}
+    bad = _guard(data)
+    if bad:
+        return {'ok': False, 'reason': bad}
     path = xplane_net.config_read(data)
-    if not path:
-        return {'ok': False, 'reason': 'not-configured'}
-    ok, why = xplane_net.check_folder(path)
-    if not ok:
-        return {'ok': False, 'reason': {'missing': 'missing', 'no-files': 'not-xplane'}.get(why, 'refused')}
     root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
     boxes = _boxes(root)
     zones = without_network(data, boxes)
@@ -136,6 +148,94 @@ def chain(job, data, ctx, zones):
         return None
 
 
+# ----------------------------------------------------------------------------------------------------------------------- xplane/diff
+DIFF_ZONE_LINES = 20000      # les lignes d'UNE zone dans le fichier (xplane_fill.differential en dit le reste : `truncated`)
+DIFF_LINES = 100000      # les lignes de tout le fichier
+DIFF_BYTES = 8 * 1024 * 1024      # la taille du fichier : au-delà, les lignes restantes ne sont pas écrites (dit dans l'en-tête)
+DIFF_CELL = 60      # les signes d'une cellule : les voies et les points viennent de fichiers non fiables
+DIFF_NAME = re.compile(r'differential_(?:\d{4}|xxxx)\.txt\Z', re.A)
+DIFF_CODES = ('direction-missing', 'direction-conflict', 'limits-missing', 'limits-conflict')
+_CELL_BAD = re.compile('[\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]')      # y compris une demi-paire isolée (safe_json la lit) : elle ne s'écrit pas en UTF-8
+
+
+def _cell(x):
+    """Une cellule du fichier : du texte d'une ligne, sans tabulation ni saut de ligne ni signe de commande, 60 signes au plus."""
+    return _CELL_BAD.sub(' ', str(x))[:DIFF_CELL]
+
+
+def check_zones(a):
+    """Arguments de xplane/build et de xplane/diff (→ 400 si None) : `{}` (toutes les zones) ou `{ zones: [aa, …] }` (une liste fermée de deux lettres, 40 au plus)."""
+    if a == {}:
+        return {}
+    ok = isinstance(a, dict) and set(a) == {'zones'} and isinstance(a['zones'], list) and 1 <= len(a['zones']) <= MAX_ASKED and all(isinstance(z, str) and ZONE.match(z) for z in a['zones'])
+    return {'zones': a['zones']} if ok else None
+
+
+def diff(job, args, ctx):
+    """Verbe xplane/diff (30 déc. 2026, l'ergonome ; « je préfère que tu n'utilises la base xplane qu'en secours ») : le DIFFÉRENTIEL des voies, ce que l'AIP lu n'a pas donné (sens, niveaux) ou contredit, et qu'X-Plane connaît.
+    Il ne lit que la base DÉJÀ construite (data/sia/base/<zone>/<dernier cycle>/airways.json) et le réseau DÉJÀ construit par `xplane/build` (data/local/xplane/net_<cycle>.json) ; jamais le dossier d'X-Plane, aucun réseau.
+    Il écrit UN fichier texte UTF-8, data/local/xplane/differential_<cycle>.txt (temporaire puis remplacement ; jamais publié ni synchronisé ; borné) : un en-tête (comptes par zone et par code) puis une ligne par écart,
+    colonnes séparées par une tabulation. { ok, zones, lines, counts, truncated, ignored (les tronçons officiels écartés faute de forme lisible), cycle, file } où `file` est le NOM du fichier, jamais un chemin ; ou { ok: False, reason } : not-personal, not-configured, missing, not-xplane,
+    refused (la garde de xplane/build), unreadable (un fichier de zone a une forme que le différentiel ne lit pas), no-network (le réseau n'est pas construit : « Enregistrer » le construit), no-zones, write-failed."""
+    data = ctx['data']
+    bad = _guard(data)
+    if bad:
+        return {'ok': False, 'reason': bad}
+    net = xplane_net.net_of(data)
+    if not net:
+        return {'ok': False, 'reason': 'no-network'}
+    cycle = net.get('cycle') if isinstance(net.get('cycle'), str) and re.fullmatch(r'\d{4}', net['cycle']) else ''
+    base = os.path.join(data, 'sia', 'base')
+    asked = args.get('zones')
+    zones = sorted(z for z, part in net['zones'].items() if isinstance(z, str) and ZONE.match(z) and isinstance(part, dict) and isinstance(part.get('airways'), list)
+                   and (asked is None or z in asked) and os.path.isdir(os.path.join(base, z)))
+    if not zones:
+        return {'ok': False, 'reason': 'no-zones'}
+    heads, rows, counts, truncated, size, ignored = [], [], {}, False, 0, 0
+    for i, z in enumerate(zones):
+        job.step('comparaison', i, len(zones), 'zones')
+        official_cycle, official_ways = last_airways(base, z)
+        room = DIFF_LINES - len(rows)
+        try:
+            got = xplane_fill.differential(official_ways, net['zones'][z]['airways'], limit=max(0, min(DIFF_ZONE_LINES, room)))
+        except (ArithmeticError, ValueError, TypeError, KeyError):      # un nombre démesuré ou une forme que le fichier ne devrait pas avoir : le fichier n'est pas écrit, la raison est dite
+            return {'ok': False, 'reason': 'unreadable'}
+        truncated = truncated or bool(got.get('truncated'))
+        aside = max(0, len(official_ways) - int(got['total']))      # les tronçons officiels que la lecture a écartés (une forme ou une coordonnée qui n'en est pas) : un fichier abîmé ne passe pas pour « aucun écart »
+        ignored += aside
+        for code in DIFF_CODES:
+            if got['counts'].get(code):
+                counts[code] = counts.get(code, 0) + got['counts'][code]
+        heads.append(f"# zone {z}: official cycle {_cell(official_cycle) or '-'}, legs {int(got['total'])}, set aside {aside}, without direction {int(got['noDirection'])}, found in X-Plane {int(got['matched'])}")
+        for ln in got['lines']:
+            row = '\t'.join([z, *[_cell(x) for x in ln]])
+            size += len(row.encode('utf-8')) + 1
+            if size > DIFF_BYTES:
+                truncated = True
+                break
+            rows.append(row)
+        if size > DIFF_BYTES:
+            break
+    head = ['# X-Plane differential of the airways: what the official reading did not give or contradicts, and X-Plane knows. Personal, local, never published.',
+            f"# X-Plane cycle: {cycle or '-'}", f"# zones: {len(zones)}   lines: {len(rows)}   truncated: {'yes' if truncated else 'no'}   set aside: {ignored}",
+            '# counts: ' + (', '.join(f'{c}={counts[c]}' for c in DIFF_CODES if c in counts) or 'none'), *heads, '# columns: zone, route, from, to, code, official, x-plane']
+    name = f"differential_{cycle or 'xxxx'}.txt"
+    folder = os.path.join(data, 'local', 'xplane')
+    try:
+        os.makedirs(folder, exist_ok=True)
+        tmp = os.path.join(folder, name + '.part')
+        with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+            f.write('\n'.join([*head, *rows]) + '\n')
+        os.replace(tmp, os.path.join(folder, name))
+        for old in os.listdir(folder):
+            if DIFF_NAME.fullmatch(old) and old != name:
+                os.remove(os.path.join(folder, old))
+    except OSError:
+        return {'ok': False, 'reason': 'write-failed'}
+    return {'ok': True, 'zones': len(zones), 'lines': len(rows), 'counts': counts, 'truncated': truncated, 'ignored': ignored, 'cycle': cycle or None, 'file': name}
+
+
 VERBS = {
-    ('xplane', 'build'): (build, lambda a: {} if a == {} else {'zones': a['zones']} if isinstance(a, dict) and set(a) == {'zones'} and isinstance(a['zones'], list) and 1 <= len(a['zones']) <= MAX_ASKED and all(isinstance(z, str) and ZONE.match(z) for z in a['zones']) else None),
+    ('xplane', 'build'): (build, check_zones),
+    ('xplane', 'diff'): (diff, check_zones),
 }

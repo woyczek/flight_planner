@@ -3988,3 +3988,123 @@ def k3266(c):
         'one definition': ['aa', 'bb', 'cc'],
         'asked': [('aa', 25), ('bb', 3), ('cc', 0), ('dd', 25)],
     }, 'the zones to read come from official.network_state: aa (25 legs, sensed) and ee (NIL proven) are not read; bb (three airways: official, listed for the sense only), cc (read empty) and dd (no declared source) are; with the fact swapped the list follows it, and the count asked is the last cycle\'s', what='the zones of xplane/build')
+
+
+@case('K3267', 'X-Plane differential (the ergonomist, 30 Dec 2026): the launcher verb xplane/diff compares the base ALREADY built with the network ALREADY built (never the X-Plane folder, no network) and writes ONE text file data/local/xplane/differential_<cycle>.txt (header with the counts, then one tab-separated line per gap, the zone first), answers with counts and the NAME of the file (never a path); the guard of xplane/build (tick, folder), « no-network » without the built network, « no-zones »; a cell never carries a tab, a line break or more than 60 signs; the file is bounded (lines per zone, lines, bytes: the header says it); the file of another cycle goes; only that file is written',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 30 Dec 2026 (the user: « tu peux vérifier avec xplane, et sortir un différentiel que je transmets à codex »): a button of Data, on its gesture only; written under data/local/, never published, never synchronised; the files of data/ are untrusted input')
+def k3267(c):
+    import importlib
+    import json
+    import tempfile
+    import types
+    from pathlib import Path
+    sys.path.insert(0, str(ROOT / 'tools'))
+    RJ = importlib.import_module('regen_jobs')
+    if ('xplane', 'diff') not in RJ.REGISTRY:
+        RJ.load_verbs()
+    fn, check = RJ.REGISTRY[('xplane', 'diff')]
+    XP = sys.modules[fn.__module__]
+    import personal_use as PU
+    import xplane_net as X
+    pt = lambda i, lat, lon: {'id': i, 'lat': lat, 'lon': lon}
+    seg = lambda r, a, b, **k: {'route': r, 'a': a, 'b': b, **k}
+    A, B, C, D, E = pt('AAAAA', 43.5, 17.0), pt('BBBBB', 43.6, 17.5), pt('CCCCC', 43.7, 18.0), pt('DDDDD', 45.1, 16.1), pt('EEEEE', 45.2, 16.3)
+    official = [seg('L1', A, B, lower=100, upper=460), seg('L1', B, C, dir='F', lower=100, upper=460), seg('L2', D, E, dir='F', lower=100, upper=460), seg('L3', A, C)]
+    xnet = [seg('L1', A, B, dir='F', lower=100, upper=460), seg('L1', B, C, dir='B', lower=100, upper=460), seg('L2', E, D, dir='F', lower=100, upper=300), seg('L9', A, D, dir='F', lower=100, upper=460)]
+    job = types.SimpleNamespace(step=lambda *a, **k: None, log=lambda *a, **k: None, data={})
+
+    def tree(root):
+        return sorted((p.relative_to(root).as_posix(), p.stat().st_mtime_ns, p.stat().st_size) for p in Path(root).rglob('*') if p.is_file())
+
+    def lay(data, zone, ways, cyc='2026-10-29'):
+        d = data / 'sia' / 'base' / zone / cyc
+        d.mkdir(parents=True)
+        (d / 'airways.json').write_text(json.dumps({'schema': 2, 'zone': zone, 'cycle': cyc, 'kind': 'airways', 'data': ways}), encoding='utf-8')
+    got = {}
+    keep = X.build
+    X.build = lambda *a, **k: (_ for _ in ()).throw(AssertionError('the folder of X-Plane is never read by xplane/diff'))
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data = Path(td) / 'data'
+            xp = Path(td) / 'MyXP'
+            (xp / 'Custom Data').mkdir(parents=True)
+            for n in ('earth_fix.dat', 'earth_nav.dat', 'earth_awy.dat'):
+                (xp / 'Custom Data' / n).write_text('I\n1200 Version - data cycle 2610\n', encoding='utf-8')
+            lay(data, 'aa', official)
+            ctx = {'data': str(data)}
+            PU.write(str(data), False, False)
+            got['no tick'] = XP.diff(job, {}, ctx)
+            PU.write(str(data), True, False)
+            got['not configured'] = XP.diff(job, {}, ctx)
+            X.config_write(str(data), str(xp))
+            got['no network'] = XP.diff(job, {}, ctx)
+            X.save(str(data), {'schema': 1, 'source': 'X-Plane (Navigraph), personnel', 'cycle': '2610', 'zones': {'aa': {'points': [], 'airways': xnet}, 'bb': {'points': [], 'airways': xnet}}})
+            got['no base zone'] = XP.diff(job, {'zones': ['bb']}, ctx)
+            before = tree(data)
+            old = data / 'local' / 'xplane' / 'differential_2609.txt'
+            old.write_text('old', encoding='utf-8')
+            before = tree(data)
+            ok = XP.diff(job, {}, ctx)
+            got['answer'] = {k: v for k, v in ok.items()}
+            text = (data / 'local' / 'xplane' / ok['file']).read_text(encoding='utf-8')
+            got['file'] = text.split('\n')
+            after = tree(data)
+            got['written'] = sorted({n for n, *_ in after} ^ {n for n, *_ in before})
+            got['no path'] = [v for v in ok.values() if isinstance(v, str) and ('/' in v or chr(92) in v)]
+            got['same again'] = XP.diff(job, {'zones': ['aa']}, ctx)['lines'] == ok['lines']
+            # a hostile base file: tab, line break, long names, a control sign
+            nasty = [seg('L1\tZ\nQ\ud800', pt('A' * 200, 43.5, 17.0), pt('B\x1bB', 43.6, 17.5), lower=100, upper=460)]
+            lay(data, 'cc', nasty)
+            net = X.net_of(str(data))      # the file is written with escapes (ensure_ascii): the lone half of a pair is JSON that safe_json reads, `X.save` could not write it
+            net['zones']['cc'] = {'points': [], 'airways': [seg('L1\tZ\nQ\ud800', pt('A' * 200, 43.5, 17.0), pt('B\x1bB', 43.6, 17.5), dir='F', lower=100, upper=460)]}
+            (data / 'local' / 'xplane' / 'net_2610.json').write_text(json.dumps(net), encoding='utf-8')
+            hostile = XP.diff(job, {'zones': ['cc']}, ctx)
+            rows = [x for x in (data / 'local' / 'xplane' / hostile['file']).read_text(encoding='utf-8').split('\n') if x and not x.startswith('#')]
+            got['hostile'] = (hostile['lines'], len(rows), [len(r.split('\t')) for r in rows], max(len(x) for r in rows for x in r.split('\t')) <= 60, any(ord(ch) < 32 and ch != '\t' for r in rows for ch in r))
+            # the bounds: lines per zone, lines, bytes
+            sizes = (XP.DIFF_ZONE_LINES, XP.DIFF_LINES, XP.DIFF_BYTES)
+            try:
+                XP.DIFF_ZONE_LINES = 2
+                two = XP.diff(job, {'zones': ['aa']}, ctx)
+                XP.DIFF_ZONE_LINES = sizes[0]
+                XP.DIFF_BYTES = 150
+                small = XP.diff(job, {'zones': ['aa']}, ctx)
+            finally:
+                XP.DIFF_ZONE_LINES, XP.DIFF_LINES, XP.DIFF_BYTES = sizes
+            lay(data, 'dd', [seg('L1', pt('GIANT', 10 ** 400, 17.0), pt('BBBBB', 43.6, 17.5), lower=100, upper=460)])
+            net = X.net_of(str(data))
+            net['zones']['dd'] = {'points': [], 'airways': [seg('L1', pt('GIANT', 43.5, 17.0), pt('BBBBB', 43.6, 17.5), dir='F', lower=100, upper=460)]}
+            (data / 'local' / 'xplane' / 'net_2610.json').write_text(json.dumps(net), encoding='utf-8')
+            got['giant'] = (XP.diff(job, {'zones': ['dd']}, ctx), (data / 'local' / 'xplane' / 'differential_2610.txt').is_file())
+            real = XP.xplane_fill.differential
+            try:
+                XP.xplane_fill.differential = lambda *a, **k: (_ for _ in ()).throw(OverflowError('too big'))      # a form the reading cannot take: the verb says so, writes nothing
+                got['unreadable'] = XP.diff(job, {'zones': ['aa']}, ctx)
+            finally:
+                XP.xplane_fill.differential = real
+            got['bounded'] = (two['lines'], two['truncated'], small['lines'] < ok['lines'], small['truncated'], (data / 'local' / 'xplane' / small['file']).stat().st_size < 3000)
+            got['args'] = (check({}), check({'zones': ['aa']}), check({'zones': []}), check({'zones': ['AA']}), check({'x': 1}), RJ.REGISTRY[('xplane', 'build')][1]({'zones': ['aa']}))
+    finally:
+        X.build = keep
+    want = {
+        'no tick': {'ok': False, 'reason': 'not-personal'},
+        'not configured': {'ok': False, 'reason': 'not-configured'},
+        'no network': {'ok': False, 'reason': 'no-network'},
+        'no base zone': {'ok': False, 'reason': 'no-zones'},
+        'answer': {'ok': True, 'zones': 1, 'lines': 4, 'counts': {'direction-missing': 1, 'direction-conflict': 2, 'limits-conflict': 1}, 'truncated': False, 'ignored': 0, 'cycle': '2610', 'file': 'differential_2610.txt'},
+        'file': ['# X-Plane differential of the airways: what the official reading did not give or contradicts, and X-Plane knows. Personal, local, never published.', '# X-Plane cycle: 2610',
+                 '# zones: 1   lines: 4   truncated: no   set aside: 0', '# counts: direction-missing=1, direction-conflict=2, limits-conflict=1', '# zone aa: official cycle 2026-10-29, legs 4, set aside 0, without direction 2, found in X-Plane 3',
+                 '# columns: zone, route, from, to, code, official, x-plane', 'aa\tL1\tAAAAA\tBBBBB\tdirection-missing\tdir=-\tdir=F', 'aa\tL1\tBBBBB\tCCCCC\tdirection-conflict\tdir=F\tdir=B',
+                 'aa\tL2\tDDDDD\tEEEEE\tdirection-conflict\tdir=F\tdir=B', 'aa\tL2\tDDDDD\tEEEEE\tlimits-conflict\tlower=100 upper=460\tlower=100 upper=300', ''],
+        'written': ['local/xplane/differential_2609.txt', 'local/xplane/differential_2610.txt'],
+        'no path': [],
+        'same again': True,
+        'hostile': (1, 1, [7], True, False),
+        'giant': ({'ok': True, 'zones': 1, 'lines': 0, 'counts': {}, 'truncated': False, 'ignored': 1, 'cycle': '2610', 'file': 'differential_2610.txt'}, True),      # the official leg with a giant number is set aside AND counted: a damaged file never passes for « no gap »
+        'unreadable': {'ok': False, 'reason': 'unreadable'},      # a form the reading cannot take: said, nothing written
+        'bounded': (2, True, True, True, True),
+        'args': ({}, {'zones': ['aa']}, None, None, None, {'zones': ['aa']}),
+    }
+    for key in want:      # one comparison per key: a red case says WHICH part moved
+        c.eq(got[key], want[key], f'xplane/diff, {key}: the guard and its reasons, one file with its header and tab-separated lines, only that file written (the one of another cycle goes), the name and never a path, hostile cells made plain and short, the three bounds, the arguments of build', what=key)
