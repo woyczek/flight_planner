@@ -12,9 +12,12 @@ TestFlight, no change to the Pages site. No user binary is shipped during the al
 | Linux | `desktop.yml` | `ubuntu-22.04` | Tauri 2, WebKitGTK 4.1 | `sog-pilote-desktop-linux`: `.deb`, `.rpm`, `.AppImage` |
 | macOS | `desktop.yml` | `macos-15` | Tauri 2, WKWebView | `sog-pilote-desktop-macos`: `.dmg` and the zipped `.app`, universal (Intel and Apple Silicon) |
 
-**What is proved on the present base of v3, and what is not** (30 December 2026). The three workflows of the
-installed suite (`packages_linux.yml`, `packages_windows.yml`, `packages_macos.yml`) run on it: sections 12 to
-15 give their runs. The three workflows of the shells have NOT run on it; their last runs are on an older base:
+**What is proved, on which base of v3, and what is not** (30 December 2026). The three workflows of the
+installed suite last ran, green, on 30 Dec, the stack lying on v3 `ce99b14ac6`: `packages_linux.yml`
+run 52748121451, `packages_windows.yml` run 52741490422, `packages_macos.yml` run 52741490466; sections 12 to 15
+give what they played. The same commits are then laid again on each newer v3, which has touched none of their
+files so far; a run on that newer base exists only once its branch is pushed, and is not claimed here before.
+The three workflows of the shells have NOT run on either base; their last runs are older still:
 
 - `android.yml`: last run 51825451987, 25 Dec 2026, green, on the base of that day; not run since.
 - `ios.yml`: last run 51825451967, 25 Dec 2026, green, on the base of that day; not run since.
