@@ -27,6 +27,7 @@ import {
   stateOf,
   sayHtml,
   dayOf,
+  heldCtx,
   LINE_STYLE
 } from '../aircraft/fleet_state_read.js';
 
@@ -38,32 +39,11 @@ export const CSS = `${LINE_STYLE}
 const PARTS = ['at', 'fuel', 'due']; // sans les heures de vol : inutiles pour préparer un vol
 const up = v => String(v || '').trim().toUpperCase();
 
-/** Ce que crFlights lit : le dossier des comptes rendus V3 et le registre V2. */
-const FOLDER = 'cr/reports/',
-  REGISTER = 'cr/missions.yaml';
-
-/** Le contexte de la page dont la couche de données ne sert que ce que l'appareil TIENT (jamais le dépôt) ; null quand la couche ne sait pas
- *  le dire. Sa liste des comptes rendus échoue quand l'appareil ne les tient pas TOUS à la révision de l'arbre ; sinon elle les garde, lus
- *  en une passe (heldDocs), le temps de cet appel. */
-export function heldCtx(ctx) {
-  const d = ctx?.data;
-  if (typeof d?.heldDocs !== 'function' || typeof d?.holdsAll !== 'function' || typeof d?.read !== 'function') return null;
-  let docs = null;
-  return Object.create(ctx, {
-    data: {
-      value: {
-        list: async prefix => {
-          docs = prefix === FOLDER && await d.holdsAll(REGISTER) === true ? await d.heldDocs(FOLDER) : null;
-          if (!docs) throw new Error('aircraft state: the reports are not all held');
-          return [...docs.keys()].sort();
-        },
-        get: async path => docs?.has(path) ? docs.get(path) : (await d.read(path, {
-          cached: true
-        }))?.value ?? null
-      }
-    }
-  });
-}
+/** SOG-0992 : la règle « tout ou rien » vit avec la lecture (fleet_state_read.js heldCtx), pour Carburant comme pour Affecter (missions) ;
+ *  réexportée ici sous le même nom et la même signature. */
+export {
+  heldCtx
+};
 
 export function createAcStateCtl({
   S: page,

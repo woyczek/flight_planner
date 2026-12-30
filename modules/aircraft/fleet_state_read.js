@@ -9,6 +9,8 @@
 //     est dans la flotte courante (un type seul, un aéronef hors flotte : null sans lire cr/) ; settings : les réglages de la compagnie courante
 //   sayHtml(ctx, r, { wide, parts }) → la ligne d'état ; parts : les morceaux dits, parmi 'at', 'fuel', 'flown', 'due' (tous par défaut)
 //   dayOf(ctx, date) → le jour comme la ligne l'écrit (« 12 juin », une seule forme à l'écran) ; dueText(ctx, due) → « révision dans 46 h »… ;
+//   heldCtx(ctx) → le contexte réduit à ce que l'appareil TIENT (tout ou rien sur cr/reports/, jamais le dépôt) ; null si le cadre ne sait
+//     pas le dire — à passer à stateOf (Carburant, Affecter)
 //   LINE_STYLE : le style de la ligne, à poser par l'hôte
 import '../../frame/lib/esc.js';
 import {
@@ -312,6 +314,33 @@ const qty = (ctx, v) => Number(v).toLocaleString({
 } [ctx.lang?.() || 'fr'] || 'fr-FR', {
   maximumFractionDigits: 0
 });
+/** Ce que crFlights lit : le dossier des comptes rendus V3 et le registre V2. */
+const FOLDER = 'cr/reports/',
+  REGISTER = 'cr/missions.yaml';
+
+/** TOUT OU RIEN (SOG-0992 ; l'ergonome, 30 déc. 2026) — déplacé de fuel/aircraft_state_ctl.js pour Affecter (missions). Le contexte de la page dont la couche de données ne sert que ce que l'appareil TIENT (jamais le dépôt) ; null quand la couche ne sait pas
+ *  le dire. Sa liste des comptes rendus échoue quand l'appareil ne les tient pas TOUS à la révision de l'arbre ; sinon elle les garde, lus
+ *  en une passe (heldDocs), le temps de cet appel. */
+export function heldCtx(ctx) {
+  const d = ctx?.data;
+  if (typeof d?.heldDocs !== 'function' || typeof d?.holdsAll !== 'function' || typeof d?.read !== 'function') return null;
+  let docs = null;
+  return Object.create(ctx, {
+    data: {
+      value: {
+        list: async prefix => {
+          docs = prefix === FOLDER && await d.holdsAll(REGISTER) === true ? await d.heldDocs(FOLDER) : null;
+          if (!docs) throw new Error('aircraft state: the reports are not all held');
+          return [...docs.keys()].sort();
+        },
+        get: async path => docs?.has(path) ? docs.get(path) : (await d.read(path, {
+          cached: true
+        }))?.value ?? null
+      }
+    }
+  });
+}
+
 /** Le jour d'une position, tel que la ligne l'écrit (la forme de Mes vols : une seule à l'écran). */
 export const dayOf = (ctx, date) => dayText(date, row => ctx.t(row));
 
