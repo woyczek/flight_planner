@@ -26,8 +26,9 @@ export const meta = {
   // missions/ : « Préparer ce vol » du module Missions (#fuel?mission=<id>) ; cache/data/personal.json : la coche « usage personnel »
   // de ce poste (module Données), lue seulement avant « Lire depuis Little Navmap » (SOG-0210) ; cache/data/status-last.json : le
   // dernier état par zone gardé par Données, lu par zone_gap.js (SOG-0739 : « à reconstruire » seulement si Données le dit)
-  // cr/ et airline/ (SOG-0992) : l'état de l'aéronef du vol — la flotte et les réglages de la compagnie courante, les comptes rendus ; lus, jamais écrits
-  reads: ['pilot/', 'cache/fuel/', 'missions/', 'cache/data/personal.json', 'cache/data/status-last.json', 'cr/', 'airline/'],
+  // SOG-0992 : l'état de l'aéronef du vol lit la flotte (airline/) et les comptes rendus (cr/) SEULEMENT dans ce que l'appareil tient déjà
+  // (aircraft_state_ctl.js heldCtx) ; ces deux préfixes ne sont PAS déclarés ici exprès : déclarés, la passe de synchronisation les ferait descendre en entier
+  reads: ['pilot/', 'cache/fuel/', 'missions/', 'cache/data/personal.json', 'cache/data/status-last.json'],
   // « Calculer A → B » et « Contrôler » (SOG-0080) : le travail route/compute du lanceur (AeroDB, RouteSim), détecté par regen/verbs
   launcher: {
     routes: ['regen/job', 'regen/job/cancel', 'regen/verbs', 'folders'],

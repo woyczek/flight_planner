@@ -24135,25 +24135,32 @@ def _k3511_docs(reg, fleet, last_arr='LFXC', fuel=None):
     return docs + [['airline/fleet.json', {'schema': 1, 'aircraft': [{'registration': r, 'type': 'C30J'} for r in fleet]}, 'document']]
 
 
-_K3511_READ = """() => { const M = document.querySelector('[data-module=fuel]'), n = e => e && window.__t.shown(e) ? e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() : null;
+# the words of the screen in the four languages: (on board — Features' word —, to add, nothing to add, elsewhere, fuel unknown — Features' word)
+_K3511_SAID = {'fr': ('640 kg à bord', 'à ajouter : {n} kg (640 kg à bord au {d})', 'rien à ajouter (640 kg à bord au {d})', 'F-XQ34 est à LFXD, pas à LFXC, le départ du vol.', 'carburant inconnu'),
+               'en': ('640 kg on board', 'to add: {n} kg (640 kg on board on {d})', 'nothing to add (640 kg on board on {d})', 'F-XQ34 is at LFXD, not at LFXC, the departure of the flight.', 'fuel unknown'),
+               'de': ('640 kg an Bord', 'nachzutanken: {n} kg (640 kg an Bord am {d})', 'nichts nachzutanken (640 kg an Bord am {d})', 'F-XQ34 steht in LFXD, nicht in LFXC, dem Abflugort des Fluges.', 'Kraftstoff unbekannt'),
+               'es': ('640 kg a bordo', 'a añadir: {n} kg (640 kg a bordo el {d})', 'nada que añadir (640 kg a bordo el {d})', 'F-XQ34 está en LFXD, no en LFXC, la salida del vuelo.', 'combustible desconocido')}
+# texts compared without the thousands separator of the language (« 2 046 », « 2,046 », « 2.046 »)
+_K3511_READ = """() => { const M = document.querySelector('[data-module=fuel]'), n = e => e && window.__t.shown(e) ? e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').replace(/(\\d)[ .,](?=\\d{3}\\b)/g, '$1').trim() : null;
   return [[...(M.querySelector('[data-acstate]')?.querySelectorAll('.fs-say > span') || [])].map(n), n(M.querySelector('[data-acaway]')), n(M.querySelector('[data-acadd]'))] }"""
 # the reads of cr/ by the adapter of Fuel, counted (a trap on FrameData.adapter, set before the page loads)
-_K3511_TRAP = """(() => { let real; window.__crReads = 0; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => real, set: v => { real = v;
+_K3511_TRAP = """(() => { let real; window.__crReads = 0; window.__seen = []; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => real, set: v => { real = v;
   if (!v || v.__trapped || typeof v.adapter !== 'function') return;
   const make = v.adapter;
   v.__trapped = true;
   v.adapter = decl => { const a = make(decl);
     if (decl?.id !== 'fuel') return a;
-    return { ...a, get: (p, ...r) => (/^cr\\//.test(p) && window.__crReads++, a.get(p, ...r)), list: (p, ...r) => (/^cr\\//.test(p) && window.__crReads++, a.list(p, ...r)) } } } }) })()"""
+    const n = (k, cr) => (p, ...r) => (window.__seen.push(k), cr && /^cr\\//.test(p) && window.__crReads++, a[k](p, ...r));
+    return { ...a, get: n('get', true), list: n('list', true), heldPaths: a.heldPaths && n('heldPaths', true), read: n('read', true) } } } }) })()"""
 
 
 @case('K3511', 'Fuel, step Flight: under the aircraft of the fleet, where it is and what it has on board (the line of Flotte, without the hours); under the slider « Emport », '
       '« à ajouter : 2 046 kg (640 kg à bord au …) », which follows the slider; the aircraft elsewhere than the departure: one line, no « à ajouter », nothing blocked; an aircraft '
       'out of the fleet: no line and NO reading of the reports', 'K',
-      tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      tags=('fuel',), designs=('standard',), screens=False, langs4=True,
       rule='SOG-0992 (the ergonomist, 30 Dec 2026, mock-up « BON »; the user: « la position des aéronefs, et la quantité de carburant à bord »): ONE computation, '
       'modules/aircraft/fleet_state.js through `stateOf` of fleet_state_read.js; the reading leaves AFTER the quote, once per opening and per registration, only for a registration '
-      'of the current fleet; fuel on board unknown: said by the line, no « à ajouter ». Invented F-XQ34, F-XQ99, LFXC, LFXD, clock on 12 June 2027. Red before: no line')
+      'of the current fleet, and ONLY in what the device already holds (`heldPaths`, `read(…, { cached: true })` of the data layer, Frame c6e149a1d1); fuel on board unknown: said by the line, no « à ajouter ». Invented F-XQ34, F-XQ99, LFXC, LFXD, clock on 12 June 2027. Red before: no line')
 def k3511(c):
     fu_clock(c)
     c.page.add_init_script(_K3511_TRAP)
@@ -24161,22 +24168,27 @@ def k3511(c):
     wait_quote(c)
     to_step(c, 0)
     c.until("() => !!document.querySelector('[data-module=fuel] [data-acstate]')", timeout=10000, what='the line of state under the aircraft')
-    day = c.js("async () => (await import('/modules/aircraft/fleet_state_read.js')).dayOf('2027-06-10', window.innerWidth >= 700)")
+    day = norm(c.js("async () => (await import('/modules/aircraft/fleet_state_read.js')).dayOf('2027-06-10', window.innerWidth >= 700)"))
     carried = c.js("() => +String(document.querySelector('[data-module=fuel] [data-k=ldfueln]').value).replace(/[^0-9]/g, '')")
-    add = lambda n: norm(f'à ajouter : {n:,} kg (640 kg à bord au {day})'.replace(',', ' '))
-    c.eq(c.js(_K3511_READ), [[norm(f'LFXC, {day}'), '640 kg à bord'], None, add(carried - 640)],
+    onb, addw, nonew, awayw, unk = (norm(x) for x in _K3511_SAID[c.lang])
+    add = lambda n: addw.replace('{n}', str(n)).replace('{d}', day)
+    c.eq(c.js(_K3511_READ), [[norm(f'LFXC, {day}'), onb], None, add(carried - 640)],
          'at the departure: where it is and its day, the fuel on board (no hours flown), no « elsewhere » line, and to add = the slider\'s value − 640 kg', what='at the departure')
     c.eq(c.js("() => { const s = document.querySelector('[data-module=fuel] [data-acstate]'), l = document.querySelector('[data-module=fuel] [data-acline]'), a = document.querySelector('[data-module=fuel] [data-acadd]');"
               " return [s.previousElementSibling === l, !!a.closest('#fu-ldfuelsay')] }"), [True, True], 'the line stands under the line of the aircraft, « à ajouter » under the slider', what='places')
     reads = c.js("window.__crReads")
     c.ok(reads >= 4, reads, 'the reports were read (the list and the three reports)')
+    c.eq(c.js("() => [window.__seen.includes('heldPaths'), window.__seen.filter((k, i) => k === 'list').length]"), [True, 0],
+         'ONLY what the device holds: the paths come from `heldPaths`, never from `list` (the tree of the repository) — choosing an aircraft brings no report down', what='held only')
+    c.eq(c.js("async () => { const r = (await import('/modules/fuel/meta.js?v=0')).meta.reads; return r.filter(p => /^(cr|airline)\\//.test(p)) }"), [],
+         'and Fuel declares neither cr/ nor airline/ in its reads: a declared prefix is brought down whole by the synchronisation pass', what='reads declared')
     # the slider moved: the sentence follows on the spot, and never goes under zero
     c.js("() => { const i = document.querySelector('[data-module=fuel] [data-k=ldfuel]'); i.value = 1000; i.dispatchEvent(new Event('input', { bubbles: true })) }")
     c.wait(400)
     c.eq(c.js(_K3511_READ)[2], add(1000 - 640), 'the slider at 1 000 kg: 360 kg to add, during the gesture', what='during the gesture')
     c.js("() => { const i = document.querySelector('[data-module=fuel] [data-k=ldfuel]'); i.value = 600; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })) }")
     c.wait(1200)
-    c.eq(c.js(_K3511_READ)[2], norm(f'rien à ajouter (640 kg à bord au {day})'), 'less carried than on board: « rien à ajouter », never a negative number', what='nothing to add')
+    c.eq(c.js(_K3511_READ)[2], nonew.replace('{d}', day), 'less carried than on board: « rien à ajouter », never a negative number', what='nothing to add')
     c.eq(c.js("window.__crReads"), reads, 'ONE reading per opening: the gestures read nothing again', what='reads after the gestures')
     c.eq(c.js("() => { const d = document.documentElement; return d.scrollWidth <= d.clientWidth + 1 }"), True, 'no sideways scroll', what='scroll')
     # elsewhere than the departure: one line, no « à ajouter », the quote stays
@@ -24184,7 +24196,7 @@ def k3511(c):
     wait_quote(c)
     to_step(c, 0)
     c.until("() => !!document.querySelector('[data-module=fuel] [data-acaway]')", timeout=10000, what='the line « elsewhere »')
-    c.eq(c.js(_K3511_READ), [[norm(f'LFXD, {day}'), '640 kg à bord'], 'F-XQ34 est à LFXD, pas à LFXC, le départ du vol.', None],
+    c.eq(c.js(_K3511_READ), [[norm(f'LFXD, {day}'), onb], awayw, None],
          'the aircraft is at LFXD, the flight leaves LFXC: the line says it, « à ajouter » is silent', what='elsewhere')
     c.ok(c.js("() => document.querySelectorAll('[data-module=fuel] .fu-result .f-tiles b').length > 0"), '', 'and the quote is there: nothing is blocked')
     # fuel on board unknown in the last report: said, quiet, and no « à ajouter »
@@ -24192,7 +24204,7 @@ def k3511(c):
     wait_quote(c)
     to_step(c, 0)
     c.until("() => !!document.querySelector('[data-module=fuel] [data-acstate]')", timeout=10000, what='the line of state, fuel unknown')
-    c.eq(c.js(_K3511_READ), [[norm(f'LFXC, {day}'), 'carburant inconnu'], None, None], 'fuel on board unknown: said by the line, never a zero, no « à ajouter »', what='fuel unknown')
+    c.eq(c.js(_K3511_READ), [[norm(f'LFXC, {day}'), unk], None, None], 'fuel on board unknown: said by the line, never a zero, no « à ajouter »', what='fuel unknown')
     # an aircraft out of the fleet: no line, and the reports are not read
     c.js("window.__crReads = 0")
     c.open('fuel', docs=_k3511_docs('F-XQ99', ['F-XQ34']), airfields=True, aero_extra={'aerodromes': _K8_ADS})

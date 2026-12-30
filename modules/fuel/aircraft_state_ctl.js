@@ -7,6 +7,11 @@
 // part que si le vol a une IMMATRICULATION (un type seul : aucune lecture), APRÈS le dessin du devis (after()), jamais devant lui, UNE fois par
 // ouverture de l'écran et par immatriculation (un autre aéronef choisi : la sienne). Hors flotte, hors ligne, dépôt non lu, lecture qui échoue :
 // pas de ligne, pas de message. Une réponse arrivée après un changement d'aéronef ou d'écran est jetée (alive).
+// SEULEMENT CE QUE L'APPAREIL TIENT (heldCtx) : `stateOf` reçoit une couche de données dont la liste est `heldPaths` (les chemins tenus, jamais
+// l'arbre du dépôt) et la lecture `read(…, { cached: true })` (la copie tenue, même ancienne ; jamais un accès au dépôt) — V3 Frame, c6e149a1d1.
+// Choisir un aéronef ne fait donc descendre aucun compte rendu. Pour la même raison Carburant ne DÉCLARE pas cr/ ni airline/ dans ses lectures
+// (meta.js) : un préfixe déclaré est descendu en entier par la passe de synchronisation. Ce que le poste tient vient des écrans qui les
+// déclarent (Mes vols, Compte rendu, Flotte) : les données s'accumulent par l'usage. Une couche sans `heldPaths` : aucune lecture, pas de ligne.
 //
 // Monté par load_ctl.js (le bloc « Chargement » est redessiné après chaque devis et à chaque geste du curseur : c'est le moment des deux lignes ;
 // module.js, à son plafond I65, n'y gagne aucune ligne). api = { S: () => la page, read(ctx, reg, { alive }) → { row, settings } | null (par
@@ -26,6 +31,22 @@ export const CSS = `${LINE_STYLE}
 
 const PARTS = ['at', 'fuel', 'due']; // sans les heures de vol : inutiles pour préparer un vol
 const up = v => String(v || '').trim().toUpperCase();
+
+/** Le contexte de la page dont la couche de données ne sert que ce que l'appareil TIENT ; null quand la couche ne sait pas le dire. */
+export function heldCtx(ctx) {
+  const d = ctx?.data;
+  if (typeof d?.heldPaths !== 'function' || typeof d?.read !== 'function') return null;
+  return Object.create(ctx, {
+    data: {
+      value: {
+        list: prefix => d.heldPaths(prefix),
+        get: async path => (await d.read(path, {
+          cached: true
+        }))?.value ?? null
+      }
+    }
+  });
+}
 
 export function createAcStateCtl({
   S: page,
@@ -104,7 +125,8 @@ export function createAcStateCtl({
           got: null
         },
         alive = () => api.S() === S && S.acState === mine;
-      if (reg) Promise.resolve().then(() => api.read(S.ctx, reg, {
+      const held = reg ? heldCtx(S.ctx) : null;
+      if (held) Promise.resolve().then(() => api.read(held, reg, {
         alive
       })).then(got => {
         if (!alive() || !got?.row) return;

@@ -1188,10 +1188,11 @@ recorded anywhere) and there is no age limit — hence the day, always beside th
 orange is its last part, aircraft SPEC § 3 bis), then the « elsewhere » line; under the slider « Emport », « à ajouter », redrawn with the
 block, so it follows the slider during the gesture. **The reading** is `stateOf`: the fleet first, the reports (`cr/`) only when the
 registration is in the current airline's fleet; it leaves only when the flight has a registration, AFTER the quote is drawn, once per
-opening of the screen and per registration; out of the fleet, unread, failed: no line, no message. Fuel declares two more readings for it,
-`cr/` and `airline/` (read, never written). Known limit, open with Frame: with a distant repository the data layer lists the reports of
-the repository tree and reads the ones the device does not hold yet — a read that serves only what the device holds does not exist yet for
-documents.
+opening of the screen and per registration; out of the fleet, unread, failed: no line, no message. **Only what the device holds** (`heldCtx`): `stateOf` receives a
+data layer whose list is `heldPaths` and whose read is `read(…, { cached: true })` (Frame, c6e149a1d1) — the kept copy, even old, never an
+access to the repository: choosing an aircraft brings no report down. For the same reason Fuel does NOT declare `cr/` nor `airline/` in
+`meta.reads` (a declared prefix is brought down whole by the synchronisation pass); what the device holds comes from the screens that
+declare them (Mes vols, Compte rendu, Flotte) — data gathers by use. A device that never opened them: no line, no message.
 
 ## 10. Aerodrome weather (`modules/fuel/weather.js`)
 
