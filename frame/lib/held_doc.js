@@ -42,6 +42,11 @@ const TX = Object.freeze({
     'Seit dem Öffnen auf einem anderen Gerät geändert. Beim Speichern wird die andere Version ersetzt; sie bleibt abrufbar (Konflikte).',
     'Modificado en otro dispositivo desde que se abrió. Guardar sustituye la otra versión; sigue disponible (conflictos).'
   ],
+  gone: ['Supprimé sur un autre appareil depuis l’ouverture. Enregistrer le recrée.',
+    'Deleted on another device since you opened it. Saving creates it again.',
+    'Seit dem Öffnen auf einem anderen Gerät gelöscht. Speichern legt es neu an.',
+    'Eliminado en otro dispositivo desde que lo abrió. Guardar lo vuelve a crear.'
+  ],
   mine: ['Enregistrer ma version', 'Save my version', 'Meine Version speichern', 'Guardar mi versión'],
   cancel: ['Annuler', 'Cancel', 'Abbrechen', 'Cancelar']
 });
@@ -79,33 +84,45 @@ export function heldDoc(ctx, path, {
     }),
     // la version a et la version b sont la même : le même texte, ou la même date quand les deux en ont une (une mise en forme différente n'est pas un changement)
     same = (a, b) => a.text === b.text || !!(a.stamp && a.stamp === b.stamp),
-    // ce que l'écriture conditionnelle attend de la copie gardée : sa date quand le document en a une, sinon son texte tel que lu (null : absent)
-    expectOf = () => held.stamp ? held.stamp : {
-      text: held.text
-    },
-    read = async () => from(await ctx.data.read(path)),
-      // l'empreinte d'une version : sa date quand elle en a une, sinon son texte (la même règle que la comparaison) ; 8 signes hexadécimaux
-      printOf = v => {
-        let n = 5381;
-        for (const c of String(v.stamp || v.text || '')) n = (n * 33 ^ c.charCodeAt(0)) >>> 0;
-        return n.toString(16).padStart(8, '0');
+    // le même CONTENU, la date mise à part (updated_at / updatedAt) : une autre date sur les mêmes données n'est pas un changement qui vaille une question
+    plain = v => JSON.stringify(v, (k, x) => k === 'updated_at' || k === 'updatedAt' ? undefined : x && typeof x === 'object' && !Array
+      .isArray(x) ? Object.fromEntries(
+        Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x),
+    sameContent = (a, b) => a.text !== null && b.text !== null && (a.text === b.text || !text && a.value !== null && b.value !== null &&
+      plain(a.value) === plain(b.value)),
+    // la question de l'enregistrement sur une autre version : le document a-t-il été SUPPRIMÉ ailleurs (« Enregistrer le recrée ») ou changé (« remplace l'autre version »)
+    askOver = async () => ctx.ask(tr((await read().catch(() => null))?.text === null ? TX.gone : TX.stale), {
+        ok: tr(TX.mine),
+        cancel: tr(TX.cancel),
+        danger: true
+      }),
+      // ce que l'écriture conditionnelle attend de la copie gardée : sa date quand le document en a une, sinon son texte tel que lu (null : absent)
+      expectOf = () => held.stamp ? held.stamp : {
+        text: held.text
       },
-      /** L'avertissement « … pendant votre saisie. » avec « Recharger » (la question du cadre d'abord). */
-      warn = () => ctx.notify(tr(TX.typing), 'warn', {
-        key,
-        action: {
-          label: tr(TX.reload),
-          run: async () => {
-            if (!(await ctx.ask(tr(TX.lost), {
-                ok: tr(TX.reload),
-                cancel: tr(TX.cancel),
-                danger: true
-              }))) return;
-            await reload();
-            ctx.dismissNote?.(key);
+      read = async () => from(await ctx.data.read(path)),
+        // l'empreinte d'une version : sa date quand elle en a une, sinon son texte (la même règle que la comparaison) ; 8 signes hexadécimaux
+        printOf = v => {
+          let n = 5381;
+          for (const c of String(v.stamp || v.text || '')) n = (n * 33 ^ c.charCodeAt(0)) >>> 0;
+          return n.toString(16).padStart(8, '0');
+        },
+        /** L'avertissement « … pendant votre saisie. » avec « Recharger » (la question du cadre d'abord). */
+        warn = () => ctx.notify(tr(TX.typing), 'warn', {
+          key,
+          action: {
+            label: tr(TX.reload),
+            run: async () => {
+              if (!(await ctx.ask(tr(TX.lost), {
+                  ok: tr(TX.reload),
+                  cancel: tr(TX.cancel),
+                  danger: true
+                }))) return;
+              await reload();
+              ctx.dismissNote?.(key);
+            }
           }
-        }
-      });
+        });
 
   /** Le document a changé : relu, comparé à ce que le formulaire tient. */
   async function check() {
@@ -116,6 +133,10 @@ export function heldDoc(ctx, path, {
     }
     const cur = await read().catch(() => null);
     if (!cur || stopped || saving || same(cur, held)) return;
+    if (sameContent(cur, held)) { // les mêmes données avec une autre date : la version tenue prend la date, rien n'est dit ni redessiné
+      held = cur;
+      return;
+    }
     if (dirty()) { // une saisie en cours : rien n'est écrasé ; l'avertissement dit où est la version la plus récente
       if (warned === cur.text) return;
       warned = cur.text;
@@ -182,11 +203,7 @@ export function heldDoc(ctx, path, {
       } : next;
       // une saisie reprise sur une version plus récente que celle où elle a commencé : la même question que pour un refus ; remplacer garde la version arrivée
       if (behind && !override) {
-        if (!(await ctx.ask(tr(TX.stale), {
-            ok: tr(TX.mine),
-            cancel: tr(TX.cancel),
-            danger: true
-          }))) return {
+        if (!(await askOver())) return {
           ok: false,
           stale: true,
           cancelled: true
@@ -200,11 +217,17 @@ export function heldDoc(ctx, path, {
         expect: expectOf()
       });
       if (r?.stale) {
-        if (!(await ctx.ask(tr(TX.stale), {
-            ok: tr(TX.mine),
-            cancel: tr(TX.cancel),
-            danger: true
-          }))) return {
+        // l'autre version a les mêmes données avec une autre date : rien à perdre, pas de question — l'écriture est refaite sur cette date
+        const cur = await read().catch(() => null);
+        if (cur && sameContent(cur, held)) {
+          held = cur;
+          r = await ctx.data.put(path, value, {
+            expect: expectOf()
+          });
+        }
+      }
+      if (r?.stale) {
+        if (!(await askOver())) return {
           ok: false,
           stale: true,
           cancelled: true
@@ -242,7 +265,8 @@ export function heldDoc(ctx, path, {
       return held ? held.value : null;
     },
     get print() {
-      return held ? printOf(held) : '';
+      return behind ? since : held ? printOf(held) :
+        ''; // un brouillon repris sur une version changée garde l'empreinte d'ORIGINE tant qu'il n'est ni rechargé ni enregistré
     },
     save,
     reload,

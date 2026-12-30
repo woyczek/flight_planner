@@ -2627,6 +2627,8 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
           note: 'x',
           n: 1,
           updated_at: T(90)
+        }, {
+          force: true
         });
         await wait(80);
         notes.length = 0;
