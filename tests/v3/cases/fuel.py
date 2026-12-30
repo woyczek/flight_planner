@@ -24257,10 +24257,18 @@ def k3491(c):
         c.js(f"document.querySelector('{FUEL} [data-fpldirect]')?.scrollIntoView({{block: 'center'}})")
         c.wait(300)
         c.shot(f'K3491_sous_les_voies_{c.width}.png')
-        st['answer'] = {'ok': True, 'issues': [dict(issue, values={'fl': 30, 'floor_fl': 95, 'ad': 'LFXC', 'level_free': False})], 'alternatives': []}
-        r = _k2476_compute(c, st)
-        c.ok(len(r['direct']) == 1 and r['direct'][0].startswith('Pas de route trouvée : niveau sous les voies, celles proches de LFXC commencent au FL095. Le vol est compté'),
-             r['direct'], 'near an aerodrome (Optimisation b85a776bc1, `ad`): the airways near it and their floor', what='near')
+    # near an aerodrome (Optimisation b85a776bc1, `ad`; the ergonomist's words, 30 Dec 2026): two sentences, the second names the aerodrome
+    st['answer'] = {'ok': True, 'issues': [dict(issue, values={'fl': 30, 'floor_fl': 95, 'ad': 'LFXC', 'level_free': False})], 'alternatives': []}
+    r = _k2476_compute(c, st)
+    near = {'fr': 'Pas de route trouvée : niveau sous les voies. Les voies proches de LFXC commencent au FL095. Le vol est compté en ligne droite de LFXC à LFXD.',
+            'en': 'No route found: level below the airways. The airways near LFXC start at FL095. The flight is counted on the straight line from LFXC to LFXD.',
+            'de': 'Keine Route gefunden: Höhe unter den Luftstraßen. Die Luftstraßen nahe LFXC beginnen bei FL095. Der Flug wird auf der Geraden von LFXC nach LFXD gerechnet.',
+            'es': 'Ninguna ruta encontrada: nivel por debajo de las aerovías. Las aerovías cercanas a LFXC empiezan en FL095. El vuelo se cuenta en línea recta de LFXC a LFXD.'}[c.lang]
+    c.ok(len(r['direct']) == 1 and r['direct'][0].startswith(near), r['direct'], 'near an aerodrome: the airways near it and their floor', what='near')
+    if c.lang == 'fr':
+        c.js(f"document.querySelector('{FUEL} [data-fpldirect]')?.scrollIntoView({{block: 'center'}})")
+        c.wait(300)
+        c.shot(f'K3491_pres_du_terrain_{c.width}.png')
         for ad in ('', 'lfxc', 'LF XC', 'AB', 'ABCDEFGHI', 12):
             st['answer'] = {'ok': True, 'issues': [dict(issue, values={'fl': 30, 'floor_fl': 95, 'ad': ad, 'level_free': False})], 'alternatives': []}
             r = _k2476_compute(c, st)

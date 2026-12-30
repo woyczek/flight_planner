@@ -107,11 +107,11 @@ export function nearOf(res) {
 }
 
 /** « Sous les voies » près d'un terrain : aucun point du réseau au niveau demandé près de lui, ses voies proches commencent plus haut
- *  (Optimisation, 30 déc. 2026, ses mots ; nos quatre langues, à relire par l'ergonome). */
-const NEAR = ['niveau sous les voies, celles proches de {ad} commencent au FL{floor}',
-  'level below the airways, those near {ad} start at FL{floor}',
-  'Höhe unter den Luftstraßen, die nahe {ad} erst bei FL{floor} beginnen',
-  'nivel por debajo de las aerovías, las cercanas a {ad} empiezan en FL{floor}'
+ *  (Optimisation b85a776bc1 ; les mots de l'ergonome, 30 déc. 2026 : deux phrases, la seconde nomme le terrain). */
+const NEAR = ['niveau sous les voies. Les voies proches de {ad} commencent au FL{floor}',
+  'level below the airways. The airways near {ad} start at FL{floor}',
+  'Höhe unter den Luftstraßen. Die Luftstraßen nahe {ad} beginnen bei FL{floor}',
+  'nivel por debajo de las aerovías. Las aerovías cercanas a {ad} empiezan en FL{floor}'
 ];
 /** « Sous les voies » sans plancher lisible : la phrase s'arrête là, sans nombre (l'ergonome, 30 déc. 2026). */
 const BELOW = ['niveau sous les voies', 'level below the airways', 'Höhe unter den Luftstraßen', 'nivel por debajo de las aerovías'];
