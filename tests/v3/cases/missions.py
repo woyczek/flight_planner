@@ -19821,14 +19821,14 @@ _AW_REGISTRY = """missions:
 _AW_IDS8 = ['X-902A', 'X-903A', 'X-904A', 'X-906A', 'X-908A', 'X-910A', 'X-901A déjà affectée à GHI', 'X-905A déjà affectée à STU']
 
 
-def _aw_open(c, registry=_AW_REGISTRY):
+def _aw_open(c, registry=_AW_REGISTRY, broken=False):
     """The Semaine of N319 (Monday 21 December 2026, clock frozen), with the register as a TEXT of the repository (None: no register)."""
     c.page.clock.set_fixed_time('2026-12-21T10:00:00Z')
     _cpco_entry(c)
     if registry is not None:
         c.page.goto(c.base + '/frame/manifest.webmanifest')
-        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', registry]])
-    c.open('cpco?view=week', wait=False, app='company', docs=_cw_docs())
+        c.js(_TEXTS_JS, [['missions/mission_registry.yaml', registry]] + ([['missions/affectations.json', _broken(_cw_docs()[-1][1])]] if broken else []))
+    c.open('cpco?view=week', wait=False, app='company', docs=_cw_docs()[:-1] if broken else _cw_docs())
     c.until(f"!!document.querySelector('{CP} [data-view=week][data-loaded] [data-week=\"2026-W52\"]')", timeout=30000, what='Semaine 2026-W52')
     c.settle()
 
@@ -21507,6 +21507,34 @@ def n377(c):
              what='refusal')
         c.eq(c.js(stored, W52), week, 'the file of the week stays to the letter', what='file kept')
         c.shot(f'N377_{c.design}_{c.width}_fr_dispos.png')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N378', 'Coordination › Semaine, the assignments cannot be read (a text that is not JSON): the slots stay, nobody is said « libre », no « Libres seulement », no '
+      '« Aucune mission ce jour. »; the notification once and the line « Affectations illisibles… »; « Affecter à une mission… » gives the day only; the file back, « libre » is back',
+      'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='the ergonomist, 30 Dec 2026: a pilot of whom nobody knows whether he is assigned is not said free')
+def n378(c):
+    index = _cw_docs()[-1][1]
+    root = f"{CP} {'.cw-phone' if c.width < 760 else '.cw-desk'}"
+    try:
+        _aw_open(c, broken=True)
+        c.eq([c.count(f'{CP} .cw-tag'), c.count(f'{CP} .cw-lib'), c.count(f'{CP} [data-do=free]')], [0, 0, 0], 'nobody is said free, no filter of the free ones', what='free')
+        c.eq(norm(c.text(f'{CP} [data-view=week] [data-unread]')), 'Affectations illisibles : la liste ne peut pas être établie.', 'the line that stays', what='line')
+        c.eq([norm(n) for n in c.note_log()], ['Le fichier des affectations est illisible.'], 'said once', what='note')
+        det = _aw_det(c, 'ABC')
+        c.ok('Pour tout' in c.text(root), c.text(root)[:300], 'the slots of ABC are still there', what='slots')
+        c.ok('Aucune mission' not in c.text(det), c.text(det), 'never « Aucune mission ce jour. »: nobody knows', what='no mission')
+        c.tap(f'{det} [data-do=assign]')
+        c.until(f"!!document.querySelector('{det} [data-missions]')", timeout=15000, what='the list')
+        c.eq([norm(c.text(f'{det} [data-assign-when]')), c.count(f'{det} [data-taken]')], ['Pour ABC, lun. 21 déc.', 0], 'the day only: no free hour is known', what='day only')
+        c.shot(f'N378_{c.design}_{c.width}_fr_semaine.png')
+        _dispos_arrive(c, 'missions/affectations.json', index)
+        c.until(f"document.querySelectorAll('{root} .cw-tag, {root} .cw-lib').length > 0 && !document.querySelector('{CP} [data-unread]')", timeout=8000,
+                what='the file reads again: « libre » is back, the line is gone')
+        c.eq(len(c.note_log()), 1, 'no second notification', what='notes after')
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)

@@ -415,6 +415,39 @@
     odd
     .v.length === 0, odd);
 
+  // ---- les affectations ne se lisent pas : personne n'est dit libre (l'ergonome, 30/12)
+  const freeDoc = D.readWeek({
+      schema: 3,
+      pilot: 'ABC',
+      week: '2026-W52',
+      tz: 'UTC',
+      ranges: [{
+        start: '2026-12-21T18:00',
+        end: '2026-12-21T22:00',
+        cat: 'tout'
+      }]
+    }, {
+      tri: 'ABC',
+      week: '2026-W52',
+      cats: D.categoriesOf(null)
+    }),
+    askRows = known => K.weekRows({
+      week: '2026-W52',
+      models: new Map([
+        ['ABC', freeDoc]
+      ]),
+      missions: [],
+      occupied: {},
+      cats: D.categoriesOf(null),
+      known
+    }),
+    sure = askRows(true),
+    unsure = askRows(false);
+  ck('affectations illisibles (known: false) : ABC garde ses plages, mais n\'est libre aucun jour — ni morceau libre, ni heure pré-remplie, ni rang des libres',
+    sure[0].free && sure[0].days[0].free && !unsure[0].free && unsure[0].days.every(i => !i.free && i.slots.length === 0 && i.at ===
+      null) && unsure[0].days[0].pieces.length === 1 && unsure[0].days[0].rank === 2 && K.dayList(unsure, 0, true).length === 0, unsure[
+      0]?.days?.[0]);
+
   window.__bench = {
     done: true,
     pass: rows.filter(r => r.ok).length,
