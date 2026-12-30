@@ -15,6 +15,7 @@ import {
   loadFleetState,
   sayHtml,
   dueText,
+  isLate,
   LINE_STYLE
 } from './fleet_state_read.js';
 import {
@@ -113,7 +114,7 @@ export function summaryText(ctx, st) {
       a: acs(k),
       n: m
     }),
-    late = st.rows.filter(r => r.due && !r.due.none && r.due.inH < 0);
+    late = st.rows.filter(r => isLate(r.due));
   return !late.length ? a : late.length === 1 ? t(TX.lateOne, {
     a,
     r: late[0].reg,

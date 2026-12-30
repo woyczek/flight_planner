@@ -46,6 +46,11 @@ export const TX = {
   overhaulLate: ['grande révision dépassée de {n}\u00a0h', 'overhaul overdue by {n}\u00a0h', 'Grundüberholung {n}\u00a0h überfällig',
     'gran revisión superada en {n}\u00a0h'
   ],
+  // SOG-0989 : après un atterrissage dur déclaré, sans grande révision depuis
+  overhaulHard: ['grande révision due (atterrissage dur du {d})', 'overhaul due (hard landing on {d})',
+    'Grundüberholung fällig (harte Landung am {d})',
+    'gran revisión pendiente (aterrizaje duro del {d})'
+  ],
   noCheck: ['aucune révision enregistrée', 'no check recorded', 'keine Wartung erfasst', 'ninguna revisión registrada'],
   // ce qui est demandé et inconnu se DIT, discret (l'ergonome, 30 déc. 2026) ; un zéro, lui, se tait
   fuelUnknown: ['carburant inconnu', 'fuel unknown', 'Kraftstoff unbekannt', 'combustible desconocido'],
@@ -262,7 +267,7 @@ export function sayHtml(ctx, r, {
     // la révision n'est pas demandée
   } else if (r.due?.none) due = `<span class="f-muted fs-quiet" data-due="none">${esc(t(TX.noCheck))}</span>`;
   else if (r.due) {
-    const late = r.due.inH < 0;
+    const late = isLate(r.due);
     due = `<span class="${late ? 'fs-late' : ''}" data-due="${late ? 'late' : 'in'}">${esc(dueText(ctx, r.due))}</span>`;
   }
   if (r.stale) quiet[bits.push(t(TX.stale)) - 1] =
@@ -271,6 +276,9 @@ export function sayHtml(ctx, r, {
 }
 /** « révision dans 46 h », « révision dépassée de 3 h » (grande révision de même) ; les heures arrondies à l'heure du dessus, 1 au moins. */
 export function dueText(ctx, due) {
+  if (due.hard) return ctx.t(TX.overhaulHard, {
+    d: dayOf(ctx, due.hard)
+  });
   const late = due.inH < 0,
     n = Math.max(1, Math.ceil(Math.abs(due.inH))),
     row = due.kind === 'overhaul' ? (late ? TX.overhaulLate : TX.overhaulIn) : late ? TX.checkLate : TX.checkIn;
@@ -278,6 +286,9 @@ export function dueText(ctx, due) {
     n
   });
 }
+
+/** Une révision à dire en orange : dépassée (avec un compteur), ou la grande révision due après un atterrissage dur. */
+export const isLate = due => !!due && !due.none && (due.inH < 0 || !!due.hard);
 
 /** Le style de la ligne d'état, posé par l'hôte dans son <style> (jetons du cadre) : ses morceaux côte à côte, la révision dépassée en orange. */
 export const LINE_STYLE = `.fs-say{display:flex;flex-wrap:wrap;gap:0 12px;font-size:var(--sog-size-s)}

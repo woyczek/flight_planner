@@ -4,10 +4,17 @@
 // chaîne du terrain d'arrivée que Mes vols : terrain réel, sinon arrivée de la navigation, sinon base de retour).
 //   fleetFileOf(root)                → le fichier de flotte d'un dossier de compagnie (FrameData.airline().root), airline/fleet.json sinon
 //   fleetState({ aircraft, flights, sheetOf, defaults, airline, personal, me })
-//     → { rows: [{ key, reg, out, type, at, fuel, minutes, counted, acquired, due }], ads: [{ ad, regs }], fromReportsOnly }
+//     → { rows: [{ key, reg, out, type, at, fuel, minutes, counted, acquired, due, hard, derog }], ads: [{ ad, regs }], fromReportsOnly }
+//     hard : le dernier atterrissage dur sans grande révision depuis (la grande révision est due), derog : { n, since } (SOG-0989)
 import {
   normReg
 } from './registry_read.js';
+import {
+  eventsOf,
+  hardOf,
+  openHard,
+  derogations
+} from './fleet_history.js'; // SOG-0989 : l'historique, l'atterrissage dur et les vols en dérogation, calculés là
 
 const FLEET = 'airline/fleet.json';
 /** Le fichier de flotte de la compagnie dont `root` est le dossier (« airline/ », « airline/<code>/ », celui de « Personnel ») ; un
@@ -16,7 +23,6 @@ export const fleetFileOf = root => /^(airline\/([a-z0-9]{2,8}\/)?|pilot\/[A-Za-z
   `${root}fleet.json` : FLEET;
 
 const AD = /^[A-Z0-9]{3,4}$/; // un terrain : un indicateur OACI (ou un code court de terrain privé) ; un texte libre ne se place pas
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** Un nombre fini, sinon null (jamais 0 par défaut). */
 const num = v => v === null || v === undefined || v === '' ? null : Number.isFinite(+v) ? +v : null;
 /** Un seuil en heures : > 0, sinon null (aucun seuil inventé). */
@@ -34,11 +40,6 @@ const siteWhen = v => {
   const m = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?/.exec(String(v || ''));
   return m ? `${m[1]}T${m[2] || '00:00'}` : '';
 };
-/** Les événements d'un aéronef (L6, `events[]`) qui portent un compteur lisible, du plus ancien au plus récent. */
-function eventsOf(a) {
-  return (Array.isArray(a?.events) ? a.events : []).filter(e => e && typeof e === 'object' && DAY.test(String(e.date || '')) &&
-    num(e.hours) !== null && num(e.hours) >= 0).sort((x, y) => String(x.date).localeCompare(String(y.date)));
-}
 
 /**
  * L'état de chaque aéronef de la flotte (les retirés écartés).
@@ -111,6 +112,8 @@ export function fleetState({
         date: String(last.date)
       };
     }
+    const hard = openHard(hardOf(own), ev),
+      sheet = sheetOf(a);
     rows.push({
       key: reg,
       reg: String(a.registration || reg),
@@ -122,7 +125,16 @@ export function fleetState({
       minutes,
       counted: own.length,
       acquired: !!acq,
-      due: dueOf(a, ev, minutes, sheetOf(a), defaults)
+      due: dueOf(a, ev, minutes, sheet, defaults, hard),
+      hard,
+      derog: derogations({
+        ev,
+        flights: own,
+        startMin: acq ? acq.hours * 60 : 0,
+        sheet,
+        defaults,
+        hards: hardOf(own)
+      })
     });
   }
   const ads = new Map();
@@ -139,8 +151,9 @@ export function fleetState({
 }
 
 /** La prochaine révision : { kind: 'check' | 'overhaul', inH } (inH < 0 : dépassée de -inH heures, seulement avec un compteur), { none:
- *  true } (au-delà du seuil sans aucun compteur de révision), null (aucun seuil). */
-function dueOf(a, ev, minutes, sheet, defaults) {
+ *  true } (au-delà du seuil sans aucun compteur de révision), null (aucun seuil). Après un atterrissage dur sans grande révision depuis :
+ *  la grande révision est due tout de suite, avec ou sans seuil — { kind: 'overhaul', inH: 0 ou moins, hard: son jour }. */
+function dueOf(a, ev, minutes, sheet, defaults, hard = null) {
   const h = minutes / 60,
     out = [];
   for (const kind of ['check', 'overhaul']) {
@@ -154,6 +167,14 @@ function dueOf(a, ev, minutes, sheet, defaults) {
       inH: every - since,
       counted: !!done
     });
+  }
+  if (hard) {
+    const o = out.find(x => x.kind === 'overhaul' && x.counted);
+    return {
+      kind: 'overhaul',
+      inH: o ? Math.min(0, o.inH) : 0,
+      hard: hard.date
+    };
   }
   if (!out.length) return null;
   const next = out.sort((x, y) => x.inH - y.inH)[0];

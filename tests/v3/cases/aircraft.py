@@ -3467,3 +3467,59 @@ def k3489(c):
     n = len(_FS_FLIGHTS)
     c.eq(seen, [[[['cr/reports/', n]], False, 8, '4 aéronefs sur 2 terrains'], [[['cr/reports/', None]], True, 8, '4 aéronefs sur 2 terrains']],
          'one pass: no report read one by one; no pass: read as before; the same list and state', what='pass')
+
+
+_K3480 = r"""async () => {
+  const H = await import('/modules/aircraft/fleet_history.js'), S = await import('/modules/aircraft/fleet_state.js'), out = {};
+  out.clean = [H.cleanEvent({ kind: 'check', date: '2031-05-01', hours: '96.04', note: 'a\nb', cost: '350' }), H.cleanEvent({ kind: 'repair', date: '2031-05-01', hours: 1 }),
+    H.cleanEvent({ kind: 'check', date: '01/05/2031', hours: 1 }), H.cleanEvent({ kind: 'check', date: '2031-05-01', hours: -1 }),
+    H.cleanEvent({ kind: 'check', date: '2031-05-01', hours: 1, cost: 'x' }), H.cleanEvent({ kind: 'state', date: '2031-05-01', hours: 1, state: 'retired' })];
+  const file = { schema: 2, extra: 1, aircraft: [{ registration: 'F-XQ12', type: 'BE20', keep: true, events: [{ kind: 'acquisition', date: '2031-05-01', hours: 100 }] },
+    { registration: 'F-XQ34', type: 'DHC6' }] };
+  const add = H.addEvent(file, 'fxq12', { kind: 'check', date: '2031-06-01', hours: 104, cost: 350 }, { by: 'ABC', now: 'T' });
+  out.add = [add.file.extra, add.file.aircraft[0].keep, add.file.aircraft[0].events.length, add.file.aircraft[1], add.file.by, file.aircraft[0].events.length];
+  out.refused = [H.addEvent(file, 'F-XQ12', { kind: 'acquisition', date: '2031-06-01', hours: 1 }).refused, H.addEvent(file, 'F-ZZZZ', { kind: 'check', date: '2031-06-01', hours: 1 }).refused,
+    H.addEvent(file, 'F-XQ12', { kind: 'check', date: 'x', hours: 1 }).refused];
+  const rm = H.removeEvent(add.file, 'F-XQ12', { kind: 'check', date: '2031-06-01', hours: 104, cost: 350 }, { now: 'T' });
+  out.remove = [rm.aircraft[0].events.length, H.removeEvent(add.file, 'F-XQ12', { kind: 'check', date: '2031-06-02', hours: 104 })];
+  out.state = [H.stateEvent({ state: 'service' }, { state: 'maintenance' }, { date: '2031-06-01', hours: 104.26 }), H.stateEvent({ state: 'service' }, { state: 'service' }, { date: '2031-06-01', hours: 1 }),
+    H.stateEvent(null, { state: 'maintenance' }, { date: '2031-06-01', hours: 1 }), H.stateEvent({ operational: false }, { state: 'service' }, { date: '2031-06-01', hours: 1 })?.state];
+  const fl = (d, t, block, hard) => ({ date: d, whenZ: `${d} ${t}`, reg: 'F-XQ12', arr: 'LFXD', block, airline: '', by: 'ABC', hard: hard ? { note: hard } : null, path: `cr/${d}.json` });
+  const flights = [fl('2031-05-02', '08:00', 120), fl('2031-05-03', '08:00', 120, 'rebond'), fl('2031-05-04', '08:00', 60), fl('2031-05-05', '08:00', 60)];
+  const hards = H.hardOf(flights);
+  out.hard = [hards.map(h => [h.date, h.note]), H.openHard(hards, [])?.date, H.openHard(hards, [{ kind: 'overhaul', date: '2031-05-03', hours: 104 }])];
+  // seuil de révision légère 3 h, compteur de révision au jour de l'acquisition : 100 h ; vols de 2 h, 2 h (dur), 1 h, 1 h
+  out.derog = H.derogations({ ev: [{ kind: 'check', date: '2031-05-01', hours: 100 }], flights, startMin: 6000, sheet: null, defaults: { checkEveryH: 3 }, hards });
+  out.noCounter = H.derogations({ ev: [], flights: flights.map(f => ({ ...f, hard: null })), startMin: 6000, defaults: { checkEveryH: 3 }, hards: [] });
+  const st = S.fleetState({ aircraft: [{ registration: 'F-XQ12', type: 'BE20', events: [{ kind: 'acquisition', date: '2031-05-01', hours: 100 }] }], flights, sheetOf: () => null,
+    defaults: null, airline: '', personal: false, me: 'ABC' });
+  out.row = [st.rows[0].due, st.rows[0].hard?.date, st.rows[0].derog];
+  return out;
+}"""
+
+
+@case('K3480', 'SOG-0989 the history of an aircraft, the pure model (modules/aircraft/fleet_history.js): an event is kept only whole (known kind, day, counter 0–200 000 h '
+      'to the tenth, one-line note, cost ≥ 0), never cut; adding keeps the other aircraft and the fields it does not know, refuses a second acquisition, an unknown '
+      'aircraft or a bad event without changing anything; removing takes the equal event; a change of state gives a « state » event, none for a new aircraft; the '
+      'hard landings come from the reports, an overhaul on or after its day clears it; a flight is derogatory beyond a threshold only with a counter of check, or '
+      'after an open hard landing; the state of the aircraft says the overhaul due after a hard landing',
+      'K', tags=('aircraft',), designs=('standard',), screens=False, night=False)
+def k3480(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    c.open('flightlog', docs=[['device/level.json', {'level': 3}, 'cache']])
+    r = c.js(_K3480)
+    c.eq(r['clean'], [{'kind': 'check', 'date': '2031-05-01', 'hours': 96, 'note': 'a b', 'cost': 350}, None, None, None, None, None],
+         'whole or nothing: unknown kind, bad day, negative counter, bad cost, unknown state refused', what='clean')
+    c.eq(r['add'], [1, True, 2, {'registration': 'F-XQ34', 'type': 'DHC6'}, 'ABC', 1], 'added: the rest kept, the input untouched', what='add')
+    c.eq(r['refused'], ['acquisition', 'aircraft', 'event'], 'a second acquisition, an unknown aircraft, a bad event', what='refused')
+    c.eq(r['remove'], [1, None], 'the equal event removed; none equal: nothing', what='remove')
+    c.eq(r['state'], [{'kind': 'state', 'date': '2031-06-01', 'hours': 104.3, 'state': 'maintenance'}, None, None, 'service'],
+         'a change of state gives its event (schema 1 operational:false read as maintenance)', what='state')
+    c.eq(r['hard'], [[['2031-05-03', 'rebond']], '2031-05-03', None], 'the hard landing read; an overhaul the same day clears it', what='hard')
+    # 100 h au départ du 2 mai (pas au seuil), 102 h le 3 (pas au seuil : 2 h < 3), 104 h le 4 (au-delà + dur avant), 105 h le 5
+    c.eq(r['derog'], {'n': 2, 'since': '2031-05-04'}, 'beyond the threshold with a counter, or after the hard landing', what='derogations')
+    c.eq(r['noCounter'], {'n': 0, 'since': ''}, 'no counter of check: no derogation made up', what='no counter')
+    c.eq(r['row'], [{'kind': 'overhaul', 'inH': 0, 'hard': '2031-05-03'}, '2031-05-03', {'n': 2, 'since': '2031-05-04'}],
+         'the state: the overhaul due after the hard landing; the derogatory flights (the hard landing alone, no threshold)', what='state row')
+    c.check_errors()

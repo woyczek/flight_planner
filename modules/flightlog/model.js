@@ -107,6 +107,10 @@ export function fromReport(m, path = '') {
     // SOG-0988 : le carburant à bord à la fin du vol (au bloc, sinon à l'atterrissage) et son unité, tels que le CR les a notés
     fuelLeft: fuelNum(m.fuel?.block) ?? fuelNum(m.fuel?.landing),
     fuelUnit: typeof m.fuel?.unit === 'string' ? m.fuel.unit.slice(0, 8) : '',
+    // SOG-0989 : l'atterrissage dur déclaré par le pilote (une case et une note du compte rendu) ; null sans
+    hard: tl.hardLanding === true ? {
+      note: typeof tl.hardLandingNote === 'string' ? tl.hardLandingNote.slice(0, 200) : ''
+    } : null,
     path,
     by: up(m.by || m.metadata?.reportedBy),
     notes: [m.results?.detail, m.results?.incidents].filter(Boolean).join(' · ')
