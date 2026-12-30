@@ -1,0 +1,316 @@
+// V3 stats — the tracks of the flights measured by the Fuel Phase Monitor (SOG-0993): one track per flight from the journal's 15 s
+// windows, as points { lat, lon, alt }, for the map of My flights and the vertical profile of the chosen one. Pure: no DOM, no
+// storage, no network. The journal is read by phases.js (parseWindows) and its per-flight figures are flights() of phases.js; this
+// file only adds the points. The text is an untrusted input: every bound is a named constant, and what is left out is counted.
+//
+// API:
+//   tracksOf(rows) → { tracks, dropped } : the flights that were airborne, the most recent first, TRACK_LIMITS.flights at most
+//     (dropped: how many older ones were left out). A track: { id, reg, key (registration without dash or space, '' unknown), icao,
+//     startUtc, endUtc, minutes, topFt (null: no altitude), segments: [[{ lat, lon, alt }]], box: { s, n, w, e }, cut (true when
+//     some of its jumps were left out) }. The longitude of a flight is continuous (it may pass 180).
+//   filesFor(files, since) → { names, left } : the journals of a folder to read for a period, the newest month first
+//     (FuelPhaseMonitor_v0.4_YYYY-MM.csv[.gz]; a name without a month is read), TRACK_LIMITS.files at most.
+//   periodStart(period, now) → 'YYYY-MM-DD' | '' : the first day of '7d', '30d', 'year'; '' for 'all'.
+//   aircraftOf(tracks) → [{ key, reg, count }] by registration ('' : the flights without a registration, last).
+//   selectTracks(tracks, { key, since, bounds }) → tracks : key null every aircraft; since 'YYYY-MM-DD' ('' every date); bounds
+//     { s, n, w, e } keeps the tracks with a line across the frame.
+//   bandOf(altFt) → 0..3 (ALTITUDE_BANDS), -1 without an altitude.
+//   coupeOf(track) → { points: [{ lat, lon }], path: [{ nm, ft }] } | null : what MapsProfile.build takes to draw the measured
+//     altitude along the flight (the jumps of a track are joined).
+import {
+  flights
+} from './phases.js';
+import {
+  normReg
+} from '../aircraft/registry_read.js';
+import {
+  rhumbNm
+} from '../../frame/lib/geo.js';
+
+export const TRACK_LIMITS = Object.freeze({
+  flights: 200, // tracks kept, the most recent
+  points: 500, // points of one track once simplified
+  windows: 4000, // windows of one flight kept before the simplification (16 h 40 of flight)
+  files: 24, // journals read at once (two years of monthly files)
+  gapNm: 2, // two windows further apart than this are two segments, never one straight line
+  tolNm: 0.1, // first tolerance of the simplification
+  ftPerNm: 2000 // altitude weighed against distance in the simplification (0.1 NM ~ 200 ft)
+});
+export const ALTITUDE_BANDS = Object.freeze([3000, 10000, 20000]);
+const AIRBORNE = new Set(['TAKEOFF', 'CLIMB', 'CRUISE', 'DESCENT', 'APPROACH']);
+
+const num = v => v === undefined || v === null || String(v).trim() === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null;
+const altOf = v => {
+  const n = num(v);
+  return n !== null && n > -2000 && n < 100000 ? Math.round(n) : null;
+};
+
+/** A position of a window, or null: both numbers, in range, and not the (0, 0) of a simulator that has no position yet. */
+function posOf(lat, lon, alt) {
+  const a = num(lat),
+    o = num(lon);
+  if (a === null || o === null || Math.abs(a) > 90 || Math.abs(o) > 180 || a === 0 && o === 0) return null;
+  return {
+    lat: a,
+    lon: o,
+    alt: altOf(alt)
+  };
+}
+
+/** The distance in NM between two positions whose longitudes are continuous (flat earth: enough for a gap of a few NM). */
+const nearNm = (a, b) => Math.hypot((b.lat - a.lat) * 60, (b.lon - a.lon) * 60 * Math.cos((a.lat + b.lat) / 2 * Math.PI / 180));
+
+/** The segments of one flight's windows, in time order: start and end of each, a new segment after a gap. */
+function segmentsOf(list) {
+  const segs = [];
+  let cur = null,
+    last = null;
+  for (const r of list) {
+    for (const p of [posOf(r.start_lat, r.start_lon, r.start_altitude_msl_ft), posOf(r.end_lat, r.end_lon, r.end_altitude_msl_ft)]) {
+      if (!p) continue;
+      if (last) p.lon = Math.round((last.lon + ((p.lon - last.lon) % 360 + 540) % 360 - 180) * 1e6) / 1e6; // continuous, to 0.1 m
+      if (!last || nearNm(last, p) > TRACK_LIMITS.gapNm) segs.push(cur = [p]);
+      else if (p.lat !== last.lat || p.lon !== last.lon || p.alt !== last.alt) cur.push(p);
+      last = p;
+    }
+  }
+  return segs.filter(s => s.length > 1);
+}
+
+/** The altitudes a journal did not write are taken from the neighbour, within a segment then within the flight. */
+function fillAlt(segs) {
+  let known = null;
+  for (const s of segs)
+    for (const p of s) {
+      if (p.alt === null) p.alt = known;
+      else known = p.alt;
+    }
+  known = null;
+  for (let i = segs.length - 1; i >= 0; i--)
+    for (let j = segs[i].length - 1; j >= 0; j--) {
+      const p = segs[i][j];
+      if (p.alt === null) p.alt = known;
+      else known = p.alt;
+    }
+}
+
+/** Douglas-Peucker on one segment, in NM and weighed altitude, without recursion; the two ends are kept. */
+function thin(seg, tol) {
+  if (seg.length < 3) return seg;
+  const k = Math.cos(seg[0].lat * Math.PI / 180),
+    x = seg.map(p => [p.lon * 60 * k, p.lat * 60, (p.alt || 0) / TRACK_LIMITS.ftPerNm]),
+    keep = new Uint8Array(seg.length),
+    todo = [
+      [0, seg.length - 1]
+    ];
+  keep[0] = keep[seg.length - 1] = 1;
+  while (todo.length) {
+    const [a, b] = todo.pop(),
+      d = [x[b][0] - x[a][0], x[b][1] - x[a][1], x[b][2] - x[a][2]],
+      len = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
+    let far = -1,
+      best = tol * tol;
+    for (let i = a + 1; i < b; i++) {
+      const v = [x[i][0] - x[a][0], x[i][1] - x[a][1], x[i][2] - x[a][2]],
+        t = len ? Math.max(0, Math.min(1, (v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / len)) : 0,
+        e = (v[0] - t * d[0]) ** 2 + (v[1] - t * d[1]) ** 2 + (v[2] - t * d[2]) ** 2;
+      if (e > best) {
+        best = e;
+        far = i;
+      }
+    }
+    if (far < 0) continue;
+    keep[far] = 1;
+    todo.push([a, far], [far, b]);
+  }
+  return seg.filter((_, i) => keep[i]);
+}
+
+/** The segments brought under TRACK_LIMITS.points: the tolerance doubles until they fit; too many jumps are left out (cut). */
+function fit(segs) {
+  const max = Math.floor(TRACK_LIMITS.points / 2),
+    cut = segs.length > max,
+    base = cut ? segs.slice(0, max) : segs;
+  let out = base,
+    tol = TRACK_LIMITS.tolNm;
+  do {
+    out = base.map(s => thin(s, tol));
+    tol *= 2;
+  } while (out.reduce((n, s) => n + s.length, 0) > TRACK_LIMITS.points && tol < 1e4);
+  return {
+    segments: out,
+    cut
+  };
+}
+
+/** One track from the windows of one flight; null when it never flew or has no line to draw. */
+function trackOf(list) {
+  const stride = Math.ceil(list.length / TRACK_LIMITS.windows),
+    rows = stride > 1 ? list.filter((_, i) => i % stride === 0 || i === list.length - 1) : list,
+    segs = segmentsOf(rows);
+  if (!segs.length) return null;
+  const f = flights(list)[0];
+  if (!f) return null;
+  fillAlt(segs);
+  const all = segs.flat(),
+    alts = all.map(p => p.alt).filter(a => a !== null),
+    box = {
+      s: Infinity,
+      n: -Infinity,
+      w: Infinity,
+      e: -Infinity
+    };
+  for (const p of all) {
+    box.s = Math.min(box.s, p.lat);
+    box.n = Math.max(box.n, p.lat);
+    box.w = Math.min(box.w, p.lon);
+    box.e = Math.max(box.e, p.lon);
+  }
+  return {
+    id: f.flightId,
+    reg: f.registration,
+    key: normReg(f.registration),
+    icao: f.icao,
+    startUtc: f.startUtc,
+    endUtc: f.endUtc,
+    minutes: f.minutes,
+    topFt: alts.length ? alts.reduce((a, b) => Math.max(a, b)) : null,
+    box,
+    ...fit(segs)
+  };
+}
+
+export function tracksOf(rows) {
+  const by = new Map();
+  for (const r of rows || []) {
+    if (!r?.flight_id) continue;
+    let g = by.get(r.flight_id);
+    if (!g) by.set(r.flight_id, g = {
+      list: [],
+      when: 0,
+      airborne: false
+    });
+    const t = Date.parse(r.start_utc);
+    if (t > g.when) g.when = t;
+    if (AIRBORNE.has(String(r.phase).toUpperCase())) g.airborne = true;
+    g.list.push(r);
+  }
+  const flown = [...by.values()].filter(g => g.airborne).sort((a, b) => b.when - a.when),
+    tracks = [];
+  let dropped = 0;
+  for (const g of flown) {
+    if (tracks.length >= TRACK_LIMITS.flights) {
+      dropped++;
+      continue;
+    }
+    g.list.sort((a, b) => (Date.parse(a.start_utc) || 0) - (Date.parse(b.start_utc) || 0));
+    const t = trackOf(g.list);
+    if (t) tracks.push(t);
+  }
+  tracks.sort((a, b) => String(b.startUtc || '').localeCompare(String(a.startUtc || '')));
+  return {
+    tracks,
+    dropped
+  };
+}
+
+export function filesFor(files, since = '') {
+  const month = name => /(\d{4}-\d{2})(?:\.csv(?:\.gz)?)$/i.exec(name)?.[1] || '',
+    wanted = (files || []).filter(f => /\.csv(\.gz)?$/i.test(f?.name || '')).filter(f => !since || !month(f.name) || month(f.name) >= since
+      .slice(0, 7)).sort((a, b) => month(b.name).localeCompare(month(a.name)) || (b.mtime || 0) - (a.mtime || 0));
+  return {
+    names: wanted.slice(0, TRACK_LIMITS.files).map(f => f.name),
+    left: Math.max(0, wanted.length - TRACK_LIMITS.files)
+  };
+}
+
+export function periodStart(period, now = new Date()) {
+  const days = {
+    '7d': 7,
+    '30d': 30
+  } [period];
+  if (days) return new Date(now.getTime() - days * 864e5).toISOString().slice(0, 10);
+  return period === 'year' ? `${now.getUTCFullYear()}-01-01` : '';
+}
+
+export function aircraftOf(tracks) {
+  const by = new Map();
+  for (const t of tracks || []) {
+    const a = by.get(t.key) || {
+      key: t.key,
+      reg: t.reg,
+      count: 0
+    };
+    a.count++;
+    by.set(t.key, a);
+  }
+  return [...by.values()].sort((a, b) => (a.key ? 0 : 1) - (b.key ? 0 : 1) || a.key.localeCompare(b.key));
+}
+
+/** Liang-Barsky: does the line a-b cross the frame? */
+function crosses(a, b, box) {
+  let t0 = 0,
+    t1 = 1;
+  const dx = b.lon - a.lon,
+    dy = b.lat - a.lat;
+  for (const [p, q] of [
+      [-dx, a.lon - box.w],
+      [dx, box.e - a.lon],
+      [-dy, a.lat - box.s],
+      [dy, box.n - a.lat]
+    ]) {
+    if (!p) {
+      if (q < 0) return false;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
+/** A track across the frame, the frame or the track written past 180 included. */
+function inFrame(track, bounds) {
+  return [-360, 0, 360].some(k => {
+    const box = {
+      ...bounds,
+      w: bounds.w + k,
+      e: bounds.e + k
+    };
+    if (track.box.n < box.s || track.box.s > box.n || track.box.e < box.w || track.box.w > box.e) return false;
+    return track.segments.some(s => s.some((p, i) => i && crosses(s[i - 1], p, box)));
+  });
+}
+
+export function selectTracks(tracks, {
+  key = null,
+  since = '',
+  bounds = null
+} = {}) {
+  return (tracks || []).filter(t => (key === null || t.key === key) && (!since || String(t.startUtc || '').slice(0, 10) >= since) && (!
+    bounds || inFrame(t, bounds)));
+}
+
+export const bandOf = ft => ft === null || ft === undefined ? -1 : ALTITUDE_BANDS.filter(b => ft >= b).length;
+
+export function coupeOf(track) {
+  const pts = (track?.segments || []).flat();
+  if (pts.length < 2 || pts.some(p => p.alt === null)) return null;
+  let nm = 0;
+  const path = pts.map((p, i) => {
+    if (i) nm += rhumbNm(pts[i - 1], p);
+    return {
+      nm,
+      ft: p.alt
+    };
+  });
+  return nm > 0 ? {
+    points: pts.map(p => ({
+      lat: p.lat,
+      lon: p.lon
+    })),
+    path
+  } : null;
+}

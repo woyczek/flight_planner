@@ -11,6 +11,7 @@ How the other modules use the stats computations and what they must never do wit
 | `modules/stats/journals.js` | ES module: `journalText(file)`, `outputJob(launcher, args)`, `outputFiles(status)` — the reading of the journals, shared by the screens |
 | `modules/stats/fuel_text.js` | ES module, pure: `fuelText(kg, unknownMin, lang)` → `{ kg, gap }` — the ONE written form of a measured fuel (« au moins … » when a part is unknown, SOG-0896); every screen that says a measured fuel calls it |
 | `modules/stats/landings.js` | ES module, pure: `parseLandings(text)`, `touchesOf(rows, flight)`, `exerciseOf(touches)`, `slopeDeg(fpm, gsKt)`, `typeMedian`, `compareRate`, `mostFlown`, `trendOf`, `flareCode` — the touches of a landing file, closed fields only (SOG-0894 L1, SPEC § 1 bis) |
+| `modules/stats/tracks.js` | ES module, pure: `tracksOf(rows)`, `filesFor(files, since)`, `periodStart`, `aircraftOf`, `selectTracks`, `bandOf`, `coupeOf`, `TRACK_LIMITS` — the tracks of the measured flights (SOG-0993, SPEC § 1 ter) |
 | `modules/stats/test/phases.html` | the bench of case F98 (an invented journal, never a user's file) |
 
 No `module.js`, no screen, no mount by the frame: the module is a library for the screens that show measured data.

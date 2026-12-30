@@ -1,0 +1,142 @@
+"""Area K - the tracks of the flights measured by the Fuel Phase Monitor (SOG-0993, modules/stats/tracks.js), on INVENTED journals
+(registrations F-XQ.., no file of the user is read).
+
+Rules covered
+  * K3520 one track per airborne flight from the 15 s windows (start of the first, then the end of each), MSL altitude, a jump of
+    more than 2 NM splits the line, the longitude is continuous across 180, the selector (aircraft, period, frame) and the path of
+    the vertical profile.
+  * K3521 every bound is met by its own input: flights, points, windows, jumps, files; hostile cells do not get through.
+"""
+import json
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+from lib import case
+
+HEAD = r"""
+const COLS = ['flight_id', 'phase', 'aircraft_icao', 'registration', 'start_utc', 'end_utc', 'duration_sec', 'fuel_kg',
+  'start_altitude_msl_ft', 'end_altitude_msl_ft', 'start_lat', 'start_lon', 'end_lat', 'end_lon'];
+const win = (id, i, a, b, extra = {}) => ({ flight_id: id, phase: 'CRUISE', aircraft_icao: 'BE20', registration: 'F-XQ12',
+  start_utc: new Date(Date.parse(extra.day || '2031-06-12T08:00:00Z') + i * 15000).toISOString(),
+  end_utc: new Date(Date.parse(extra.day || '2031-06-12T08:00:00Z') + (i + 1) * 15000).toISOString(), duration_sec: '15', fuel_kg: '2',
+  start_altitude_msl_ft: String(a[2]), end_altitude_msl_ft: String(b[2]), start_lat: String(a[0]), start_lon: String(a[1]),
+  end_lat: String(b[0]), end_lon: String(b[1]), ...extra.over });
+const line = (id, n, from, to, alt, extra) => Array.from({ length: n }, (_, i) => win(id, i,
+  [from[0] + (to[0] - from[0]) * i / n, from[1] + (to[1] - from[1]) * i / n, alt],
+  [from[0] + (to[0] - from[0]) * (i + 1) / n, from[1] + (to[1] - from[1]) * (i + 1) / n, alt], extra));
+const csv = rows => [COLS.join(','), ...rows.map(r => COLS.map(c => r[c]).join(','))].join('\n') + '\n';
+"""
+
+SCRIPT = HEAD + r"""
+const [T, P] = await Promise.all([import(process.argv[2]), import(process.argv[3])]);
+const o = {};
+const read = rows => T.tracksOf(P.parseWindows(csv(rows)).rows);
+const one = line('A', 8, [46, 0], [46, 0.2], 9000, {});
+const two = line('B', 4, [45, 0], [45, 0.05], 2500, { day: '2031-06-10T09:00:00Z', over: { registration: '' } });
+const gap = [...line('C', 3, [44, 0], [44, 0.05], 12000, { day: '2031-05-01T09:00:00Z' }),
+  ...line('C', 3, [44, 1], [44, 1.05], 12000, { day: '2031-05-01T09:10:00Z' })];
+const taxi = line('D', 4, [46, 0], [46, 0.01], 100, { day: '2031-06-13T09:00:00Z', over: { phase: 'TAXI' } });
+const bad = [...line('E', 2, [43, 0], [43, 0.02], 3000, { day: '2031-04-01T09:00:00Z' }),
+  win('E', 2, [95, 0, 1], [43, 0.02, 3000], { day: '2031-04-01T09:00:00Z' }),
+  win('E', 3, [0, 0, 1], [43, 0.03, ''], { day: '2031-04-01T09:00:00Z' })];
+const dl = line('F', 6, [10, 179.97], [10, 180.03], 30000, { day: '2031-03-01T09:00:00Z' }).map(r => ({ ...r,
+  start_lon: String(r.start_lon > 180 ? r.start_lon - 360 : r.start_lon), end_lon: String(r.end_lon > 180 ? r.end_lon - 360 : r.end_lon) }));
+const got = read([...one, ...two, ...gap, ...taxi, ...bad, ...dl]);
+o.ids = got.tracks.map(t => t.id);
+o.dropped = got.dropped;
+const by = Object.fromEntries(got.tracks.map(t => [t.id, t]));
+o.a = [by.A.reg, by.A.key, by.A.icao, by.A.minutes, by.A.topFt, by.A.segments.length, by.A.segments[0][0].lon, by.A.segments[0].at(-1).lon, by.A.cut];
+o.straight = by.A.segments[0].length;
+o.gap = by.C.segments.map(s => [s[0].lon, s.at(-1).lon]);
+o.bad = by.E.segments.flat().every(p => p.lat > 42 && p.lat < 44 && p.alt === 3000);
+o.dateline = [by.F.segments.length, Math.round(by.F.segments[0][0].lon * 100) / 100, Math.round(by.F.segments[0].at(-1).lon * 100) / 100];
+o.aircraft = T.aircraftOf(got.tracks).map(a => [a.key, a.count]);
+const ids = l => l.map(t => t.id);
+o.byKey = [ids(T.selectTracks(got.tracks, { key: 'FXQ12' })), ids(T.selectTracks(got.tracks, { key: '' }))];
+o.since = ids(T.selectTracks(got.tracks, { since: '2031-05-01' }));
+o.frame = [ids(T.selectTracks(got.tracks, { bounds: { s: 45.9, n: 46.1, w: 0.09, e: 0.11 } })),
+  ids(T.selectTracks(got.tracks, { bounds: { s: 9, n: 11, w: -180, e: -179.99 } })),
+  ids(T.selectTracks(got.tracks, { bounds: { s: 50, n: 51, w: 0, e: 1 } }))];
+o.period = ['7d', '30d', 'year', 'all'].map(p => T.periodStart(p, new Date('2031-06-15T12:00:00Z')));
+const files = ['FuelPhaseMonitor_v0.4_2031-04.csv', 'FuelPhaseMonitor_v0.4_2031-06.csv.gz', 'FuelPhaseMonitor_v0.4_2031-05.csv',
+  'notes.txt', 'other.csv'].map(name => ({ name, mtime: 1 }));
+o.files = [T.filesFor(files, '2031-05-16').names, T.filesFor(files, '').names.length];
+o.bands = [null, 0, 2999, 3000, 9999, 10000, 20000].map(T.bandOf);
+const c = T.coupeOf(by.C);
+o.coupe = [c.points.length === c.path.length, c.path.every((p, i) => !i || p.nm >= c.path[i - 1].nm), c.path[0].nm, Math.round(c.path.at(-1).nm)];
+o.nocoupe = T.coupeOf({ segments: [[{ lat: 1, lon: 1, alt: null }, { lat: 1, lon: 1.1, alt: null }]] });
+process.stdout.write(JSON.stringify(o));
+"""
+
+LIMITS = HEAD + r"""
+const [T, P] = await Promise.all([import(process.argv[2]), import(process.argv[3])]);
+const o = { limits: T.TRACK_LIMITS };
+const many = Array.from({ length: 201 }, (_, k) => line('F' + k, 2, [46, 0], [46, 0.02], 1000,
+  { day: new Date(Date.parse('2031-01-01T00:00:00Z') + k * 36e5).toISOString() })).flat();
+const a = T.tracksOf(many);
+o.flights = [a.tracks.length, a.dropped, a.tracks[0].id, a.tracks.at(-1).id];
+const zig = Array.from({ length: 6000 }, (_, i) => win('Z', i, [46 + (i % 2) * .01, i * .001, 1000 + (i % 2) * 500], [46 + ((i + 1) % 2) * .01, (i + 1) * .001, 1000 + ((i + 1) % 2) * 500]));
+const z = T.tracksOf(zig).tracks[0];
+o.points = [z.segments.flat().length <= 500, z.segments.flat().length > 1, z.segments[0][0].lon, Math.round(z.segments.at(-1).at(-1).lon)];
+const jumps = Array.from({ length: 600 }, (_, i) => win('J', i, [46, i * .1, 1000], [46, i * .1 + .001, 1000]));
+const j = T.tracksOf(jumps).tracks[0];
+o.jumps = [j.cut, j.segments.length, j.segments.flat().length];
+const f = T.filesFor(Array.from({ length: 30 }, (_, i) => ({ name: `FuelPhaseMonitor_v0.4_20${29 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}.csv` })));
+o.files = [f.names.length, f.left, f.names[0]];
+const h = T.tracksOf(line('H', 2, [46, 0], [46, 0.02], 1000, { over: { registration: 'F-XQ12<img src=x onerror=alert(1)>\u0007', start_lat: 'abc' } })).tracks;
+o.hostile = [h.length, h[0].reg, h[0].key];
+o.empty = [T.tracksOf([]).tracks.length, T.tracksOf(null).tracks.length, T.selectTracks(null).length, T.aircraftOf(null).length];
+process.stdout.write(JSON.stringify(o));
+"""
+
+
+def _node(c, script):
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    args = [(c.root / 'modules' / 'stats' / n).as_uri() for n in ('tracks.js', 'phases.js')]
+    with tempfile.TemporaryDirectory() as td:
+        js = Path(td) / 'run.mjs'
+        js.write_text(script, encoding='utf-8')
+        out = subprocess.run([node, str(js), *args], capture_output=True, encoding='utf-8', timeout=120)
+    c.ok(out.returncode == 0, out.stderr[-600:], 'the module runs in node', what='node')
+    return json.loads(out.stdout)
+
+
+@case('K3520', 'SOG-0993 the tracks of the measured flights (modules/stats/tracks.js): one track per airborne flight, the selector (aircraft, period, frame) and the path of the vertical profile, on an invented journal',
+      'K', tags=('aircraft',), static=True,
+      rule='the user, 30 Dec 2026: the detailed GPS log of the aircraft (position, altitude) as the entry point of the map, with tracks and a selector: aircraft, period, zone; the ergonomist: the zone is the frame of the map')
+def k3520(c):
+    g = _node(c, SCRIPT)
+    c.eq(g['ids'], ['A', 'B', 'C', 'E', 'F'], 'the airborne flights, the most recent first; a flight that only taxied (D) is no track', what='flights')
+    c.eq(g['dropped'], 0, 'nothing left out', what='dropped')
+    c.eq(g['a'], ['F-XQ12', 'FXQ12', 'BE20', 2, 9000, 1, 0, 0.2, False], 'registration, key, type, measured minutes, highest altitude, one segment from end to end, nothing cut', what='track')
+    c.eq(g['straight'], 2, 'eight windows on one straight line at one altitude come down to their two ends', what='simplified')
+    c.eq(g['gap'], [[0, 0.05], [1, 1.05]], 'a jump of some 40 NM splits the line in two: never drawn across', what='gap')
+    c.ok(g['bad'], g['bad'], 'a latitude of 95, a position (0, 0) and an empty altitude do not reach the track: the altitude comes from the neighbour', what='bad cells')
+    c.eq(g['dateline'], [1, 179.97, 180.03], 'across 180 the longitude goes on: one segment', what='antimeridian')
+    c.eq(g['aircraft'], [['FXQ12', 4], ['', 1]], 'the aircraft of the selector, the flights without a registration last', what='aircraft')
+    c.eq(g['byKey'], [['A', 'C', 'E', 'F'], ['B']], 'by aircraft', what='by aircraft')
+    c.eq(g['since'], ['A', 'B', 'C'], 'from a day, that day included', what='since')
+    c.eq(g['frame'], [['A'], ['F'], []], 'the frame keeps a line that crosses it without a point inside, and the same place written past 180', what='zone')
+    c.eq(g['period'], ['2031-06-08', '2031-05-16', '2031-01-01', ''], '7 days, 30 days, this year, all', what='periods')
+    c.eq(g['files'], [['FuelPhaseMonitor_v0.4_2031-06.csv.gz', 'FuelPhaseMonitor_v0.4_2031-05.csv', 'other.csv'], 4],
+         'only the months of the period, the newest first; a name without a month is read; a file that is no journal by its name is not', what='journals')
+    c.eq(g['bands'], [-1, 0, 0, 1, 1, 2, 3], 'the four altitude bands', what='bands')
+    c.eq(g['coupe'], [True, True, 0, 45], 'the profile takes the measured altitude: one point per point, distance never going back', what='profile')
+    c.eq(g['nocoupe'], None, 'without any altitude: no profile', what='no altitude')
+
+
+@case('K3521', 'SOG-0993 the bounds of the tracks, each met by its own input, and hostile cells', 'K', tags=('aircraft',), static=True,
+      rule='a journal is an untrusted input (CLAUDE.md); BUGS, 30 Dec 2026: the bounds are named constants with a case that passes each one; never a partial drawing said complete')
+def k3521(c):
+    g = _node(c, LIMITS)
+    c.eq([g['limits'][k] for k in ('flights', 'points', 'windows', 'files', 'gapNm')], [200, 500, 4000, 24, 2], 'the named bounds', what='bounds')
+    c.eq(g['flights'], [200, 1, 'F200', 'F1'], '201 flights: the 200 most recent, one counted out', what='flights')
+    c.eq(g['points'], [True, True, 0, 6], '6 000 zigzag windows: 500 points at most, both ends of the flight kept', what='points')
+    c.eq(g['jumps'], [True, 250, 500], 'too many jumps: the first 250 pieces, and the track says it is cut', what='jumps')
+    c.eq(g['files'], [24, 6, 'FuelPhaseMonitor_v0.4_2031-06.csv'], '30 journals: the 24 newest, six counted out', what='files')
+    c.eq(g['hostile'], [1, 'F-XQ12<IMG S', 'FXQ12IMGS'], 'the registration of a journal is cut at 12 signs (shown escaped by the screen)', what='hostile')
+    c.eq(g['empty'], [0, 0, 0, 0], 'nothing read: nothing', what='empty')

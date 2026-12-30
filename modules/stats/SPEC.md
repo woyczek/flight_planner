@@ -68,6 +68,22 @@ Pure computations on the measurements of the simulator, for the statistics of V3
   of the first and of the second half of a type's touches on a period; nothing under 4).
 - Case F424 (an invented file; never a file of the user).
 
+## 1 ter. Tracks (`tracks.js`, SOG-0993)
+
+One track per flight that was airborne (at least one window in TAKEOFF, CLIMB, CRUISE, DESCENT or APPROACH), from the positions
+of the 15 s windows: the start of the first, then the end of each, with the MSL altitude in feet.
+
+- **Never a line across a hole**: two positions more than 2 NM apart are two pieces. A position out of range, or (0, 0), is left
+  out; a missing altitude is taken from the neighbour. The longitude of a flight is continuous (it may pass 180).
+- **Bounds, all named** (`TRACK_LIMITS`): 200 flights (the most recent; the others are counted), 500 points per track after a
+  simplification of position and altitude, 4 000 windows per flight before it, 250 pieces (beyond: the track says it is cut),
+  24 journals read at once (only the months of the period asked).
+- **Selector**: aircraft (registration as the SIMULATOR wrote it, without dash; it may be empty or not of the fleet), period
+  (7 days, 30 days, this year, all), zone = the frame of the map (a line that crosses it, even with no point inside).
+- **Vertical profile**: the measured altitude along the distance flown (`coupeOf`, drawn by the profile of the Map).
+- The journal is that of ONE pilot on ONE computer: a track is never the fleet's. It carries no quantity of fuel on board.
+- Cases K3520, K3521 (invented journals).
+
 ## 2. To come
 
 - Step 1, screen: done in Maintenance › Appareils, « Proposer depuis les mesures » (modules/aircraft SPEC § 6, M27). Still to port:
