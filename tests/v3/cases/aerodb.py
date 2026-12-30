@@ -307,10 +307,10 @@ _OCEAN_AIRWAYS = (('UL1', ['DA1', 'SW1', 'ENA']), ('UL2', ['DA1', 'NE1', 'ENB'])
 _OCEANS = {}
 
 
-def _ocean_bank(tracks=('A', 'B')):
+def _ocean_bank(tracks=('A', 'B'), levels=('350', '360', '370')):
     """SOG-0354 (30 Dec 2026: the bench refuses the real data folder, the cases of the Atlantic no longer read it): an INVENTED data folder (a path, in a temporary folder removed at the end of the process) for a flight across the ocean, whatever the real base is.
     LFXD (east) and LFXC (west), invented; a high network on each side (UL1, UL2 east, UL20, UL21 west) joined by TWO westbound NAT routes of the dated test message, A (entry ENA, exit XWA: the shorter track, but UL1 reaches ENA by a dogleg through SW1) and B (entry ENB, exit XWB: a longer track, reached by the straight UL2) — so the best route is B and the lower bound alone would take A first; LFXE, far west, has no airway (a flight to it has no route); no RAD rule, no SID, no STAR.
-    `tracks`: the routes of the message that the case keeps (none: a message with no route, the free route)."""
+    `tracks`: the routes of the message that the case keeps (none: a message with no route, the free route); `levels`: the levels they offer (without 370 no track takes a flight at FL370: the free route)."""
     import atexit
     import json
     import os
@@ -319,8 +319,8 @@ def _ocean_bank(tracks=('A', 'B')):
     _regen()
     import route_fixture as RF
     from route_engine import import_books as I
-    if tracks in _OCEANS:
-        return _OCEANS[tracks]
+    if (tracks, levels) in _OCEANS:
+        return _OCEANS[(tracks, levels)]
     td = tempfile.mkdtemp(prefix='k_ocean_')
     atexit.register(shutil.rmtree, td, True)
     data = os.path.join(td, 'data')
@@ -336,7 +336,7 @@ def _ocean_bank(tracks=('A', 'B')):
         with open(os.path.join(folder, k + '.json'), 'w', encoding='utf-8') as f:
             json.dump({'schema': 2, 'zone': 'xx', 'cycle': '2026-10-29', 'kind': k, 'data': v}, f)
     every = {'A': ['ENA', '55/20', '55/30', '53/40', '50/50', 'XWA'], 'B': ['ENB', '59/20', '58/30', '55/40', '51/50', 'XWB']}
-    doc = {'tracks': [{'id': i, 'route': every[i], 'east': [], 'west': ['350', '360', '370'], 'nar': [], 'by': 'EGGX', 'from': '2026-11-17T11:30:00Z', 'to': '2026-11-17T19:00:00Z'} for i in tracks],
+    doc = {'tracks': [{'id': i, 'route': every[i], 'east': [], 'west': list(levels), 'nar': [], 'by': 'EGGX', 'from': '2026-11-17T11:30:00Z', 'to': '2026-11-17T19:00:00Z'} for i in tracks],
            'messages': [{'by': 'EGGX', 'id': 'EGGX1117/26', 'part': 1, 'from': '2026-11-17T11:30:00Z', 'to': '2026-11-17T19:00:00Z'}]}
     os.makedirs(os.path.join(data, 'sia', 'zones', 'nat'))
     with open(os.path.join(data, 'sia', 'zones', 'nat', 'nat_tracks.json'), 'w', encoding='utf-8') as f:
@@ -349,7 +349,7 @@ def _ocean_bank(tracks=('A', 'B')):
     RF.write_xlsx(book, sheets)
     os.makedirs(os.path.join(data, 'route'))
     I.write(os.path.join(data, 'route', 'rad.json.gz'), I.merge([], [I.read_book(book)[1]]))
-    _OCEANS[tracks] = data
+    _OCEANS[(tracks, levels)] = data
     return data
 
 
@@ -14362,26 +14362,19 @@ def k297(c):
     c.ok('atteignable' in nav2.sections_info['free']['reason'], str(nav2.sections_info['free']), 'the reason is said: « aucune entrée océanique du jour n\'est atteignable depuis le départ à ce niveau »')
     src = (ROOT / 'tools' / 'route_engine' / 'free_route.py').read_text(encoding='utf-8')
     c.ok('dead.add(o)' in src and 'remaining = list(rank)' in src and 'pairs[:TRIES]' not in src and 'NEED' in src, 'free_route.py', 'ONE search to all the candidate entries (stopping at two reached; L5 4 d1, K304: it was one search per pack of five), the pairs only among the entries reached, an exit that failed is not taken again, no more « the first three pairs » by great-circle bound')
-    data = _real_nat((('ETIKI', ['350', '360']),), north=False)      # SOG-0412: no northern track (A-F reach FL370 from Paris now: the case is about the FREE route, so the message has none); SOG-0394: a dated test NAT message, never the message of the day; the southern track G does not offer FL370, so no track is taken and the free route is made
-    if data is None:
-        c.ok(True, 'skipped', 'SKIPPED: the real base of the workstation is not here: the real-flight proof did not run')
-        return
+    bank = _ocean_bank(levels=('350', '360'))      # 30 Dec 2026: an INVENTED base (LFXD east, LFXC west), never the base of the workstation; the routes A and B do not offer FL370: no track is taken and the free route is made
     from route_engine import plan as P, view, results_cache
     results_cache.ENABLED = False
     try:
-        for dep in ('LFPO', 'LFPG'):
-            args = {'action': 'compute', 'adep': dep, 'adest': 'KLAX', 'fl': 370, 'date': '2026-11-17T12:00', 'alternatives': False, 'proposals': True, 'sections': True}
-            t = time.perf_counter()
-            res = P.compute(view.to_request(args), str(data), str(data / 'route' / 'rad.json.gz'), str(data / 'route' / 'fra.json.gz'))
-            took = time.perf_counter() - t
-            p = res['primary']
-            made = [l for l in p.get('legs', []) if l.get('origin') == 'random']
-            c.eq((bool(p.get('ok')), len(made) >= 2, (res.get('sections') or {}).get('source'), took < 21.0), (True, True, 'random', True),
-                 dep + ' → KLAX on the real base: a ROUTE by a free route created (it had none before: the entries nearest to the path are not reachable from Paris at FL370), and the whole answer inside the bound of 20 s (the last search ends a few tenths after it: 20.2 s measured, 21 s allowed)', what='real ' + dep)
+        args = {'action': 'compute', 'adep': 'LFXD', 'adest': 'LFXC', 'fl': 370, 'date': '2026-11-17T12:00', 'alternatives': False, 'proposals': True, 'sections': True}
+        res = P.compute(view.to_request(args), bank, bank + '/route/rad.json.gz', None)
+        p = res['primary']
+        made = [l for l in p.get('legs', []) if l.get('origin') == 'random']
+        c.eq((bool(p.get('ok')), len(made) >= 2, (res.get('sections') or {}).get('source'), res['states'] <= P.OCEAN_TOTAL_STATES and not res['interrupted']), (True, True, 'random', True),
+             'LFXD → LFXC on the invented base: a ROUTE by a free route created (the routes of the day do not offer FL370), the whole answer inside the bounds of the ocean', what='real flight')
     finally:
         results_cache.ENABLED = True
         engine.DEADLINE = engine.DATA_DIR = engine.RAD_FILE = None
-
 
 @case('K296', 'Route engine, SOG-0354 lot L5 (3): the answer carries `timing` { context_s, tracks_s, graph_s, skeleton_s, sections: [{ name, seconds, bound_s, hit }], total_s } — a bound for every step and whether it cut it —, a graph build (about 4 s, not interruptible) is NOT begun when less than 5 s remain before the bound of an oceanic flight, and `sections` is the DEFAULT of a flight across the Atlantic in calculation (`sections: false` refuses it)',
       'K', static=True,
@@ -14460,24 +14453,21 @@ def k296(c):
          'a search that the bound cuts is a step with hit true (and the chain is not proven: the whole search follows)', what='hit')
     src = (ROOT / 'tools' / 'route_engine' / 'plan.py').read_text(encoding='utf-8')
     c.ok("request['sections']) if request.get('sections') is not None else crossing" in src and 'GRAPH_MIN_S' not in src, 'plan.py', 'plan.plan: `sections` is the default of a flight across the Atlantic in calculation (an explicit `sections: false` refuses it); SOG-0524: it no longer posts a minimum of seconds for the graph build (there is none)')
-    data = _real_nat()      # SOG-0394: a dated test NAT message, never the message of the day
-    if data is None:
-        c.ok(True, 'skipped', 'SKIPPED: the real base of the workstation is not here: the real-flight proof did not run')
-        return
+    bank = _ocean_bank()      # 30 Dec 2026: an INVENTED base (LFXD east, LFXC west, the NAT routes A and B), never the base of the workstation
     from route_engine import plan as P, view, results_cache
     results_cache.ENABLED = False
     try:
         out = {}
         for key, extra in (('default', {}), ('off', {'sections': False})):
-            args = dict({'action': 'compute', 'adep': 'EIDW', 'adest': 'KJFK', 'fl': 370, 'date': '2026-11-17T12:00', 'alternatives': False, 'proposals': True}, **extra)
-            res = P.compute(view.to_request(args), str(data), str(data / 'route' / 'rad.json.gz'), str(data / 'route' / 'fra.json.gz'))
+            args = dict({'action': 'compute', 'adep': 'LFXD', 'adest': 'LFXC', 'fl': 370, 'date': '2026-11-17T12:00', 'alternatives': False, 'proposals': True}, **extra)
+            res = P.compute(view.to_request(args), bank, bank + '/route/rad.json.gz', None)
             out[key] = (res, view.to_view(res, view.to_request(args)))
         (rd, vd), (ro, vo) = out['default'], out['off']
         td, to = rd['timing'], ro['timing']
         c.eq((set(td), bool(td['sections']), bool(rd['sections']), to['sections'], ro['sections'], rd['primary'].get('route') == ro['primary'].get('route'), vd['timing'] == td),
              ({'context_s', 'tracks_s', 'graph_s', 'skeleton_s', 'sections', 'retries', 'total_s'}, True, True, [], None, True, True),      # `retries` (L5 4, defect 2): the retries at other levels, listed apart from the sections of the requested level
-             'EIDW → KJFK on the real base, with NO `sections` key: the sections are used (the flight crosses the Atlantic) and the answer carries `timing`; with `sections: false` the whole search, the same route, `timing.sections` empty; the view carries `timing`', what='real flight')
-        c.ok(all(s['bound_s'] <= 120.0 and s['hit'] is False and s['seconds'] <= s['bound_s'] for s in td['sections']) and td['total_s'] >= td['context_s'], str(td)[:300], 'every step of the real flight is inside its bound and none was cut; the total is not below the context')
+             'LFXD → LFXC on the invented base, with NO `sections` key: the sections are used (the flight crosses the Atlantic) and the answer carries `timing`; with `sections: false` the whole search, the same route, `timing.sections` empty; the view carries `timing`', what='real flight')
+        c.ok(all(s['bound_s'] <= 120.0 and s['hit'] is False and s['seconds'] <= s['bound_s'] for s in td['sections']) and td['total_s'] >= td['context_s'], str(td)[:300], 'every step of the flight is inside its bound and none was cut; the total is not below the context')
     finally:
         results_cache.ENABLED = True
         engine.DEADLINE = engine.DATA_DIR = engine.RAD_FILE = None
