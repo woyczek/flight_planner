@@ -3690,7 +3690,8 @@ def k3496(c):
     broken = {'registration': 'F-XQ70', 'type': bad, 'variant': bad, 'operator': bad, 'base': bad, 'tacticalNumber': bad, 'callsigns': [bad, 'SAMU70'],
               'location': bad, 'locationAt': bad, 'sheetId': bad, 'state': 'service', 'futureField': {'kept': True}}
     hostile = {'registration': bad, 'type': 'BE20', 'state': 'service'}
-    fleet = dict(_FS_FLEET, aircraft=_FS_FLEET['aircraft'] + [broken, hostile])
+    # the hostile aircraft BEFORE the one saved (Sécurisation: withHistory read the raw file from its head)
+    fleet = dict(_FS_FLEET, aircraft=[hostile] + _FS_FLEET['aircraft'] + [broken])
     c.open('aircraft?view=fleet', docs=_fs_docs(fleet), wait=False, app='company', aero_extra=_FS_AERO)
     c.until("!!document.querySelector('[data-pane=fleet] .ac-row[data-reg=\"F-XQ70\"]')", timeout=20000, what='Flotte drawn, F-XQ70 listed')
     c.wait(1500)

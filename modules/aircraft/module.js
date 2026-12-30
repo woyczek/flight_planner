@@ -1272,7 +1272,7 @@ async function save(s) {
 function withHistory(s, merged, file, d, by) {
   const k = RR.normReg(d.registration),
     was = String(s.edit.was || '').toUpperCase(),
-    old = was ? (file?.aircraft || []).find(a => String(a?.registration || '').toUpperCase() === was) || null : null;
+    old = was ? (file?.aircraft || []).find(a => FL.regKey(a?.registration) === was) || null : null;
   let out = {
     ...merged,
     aircraft: (merged.aircraft || []).map(a => a && RR.normReg(a.registration) === k && a.state !== 'retired' ? {
