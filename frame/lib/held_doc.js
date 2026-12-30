@@ -113,8 +113,11 @@ export function heldDoc(ctx, path, {
           for (const c of String(v.stamp || v.text || '')) n = (n * 33 ^ c.charCodeAt(0)) >>> 0;
           return n.toString(16).padStart(8, '0');
         },
-        /** L'avertissement « … pendant votre saisie. » avec « Recharger » (la question du cadre d'abord). */
-        warn = gone => ctx.notify(tr(gone ? TX.typingGone : TX.typing), 'warn', {
+        /** L'avertissement « … pendant votre saisie. » avec « Recharger » (la question du cadre d'abord) ; document supprimé : la note seule (rien à recharger : le bouton
+         *  ferait perdre la saisie pour afficher du vide ; le pilote enregistre, ce qui recrée, ou quitte par les sorties du formulaire ; l'ergonome, 30 déc. 2026). */
+        warn = gone => ctx.notify(tr(gone ? TX.typingGone : TX.typing), 'warn', gone ? {
+          key
+        } : {
           key,
           action: {
             label: tr(TX.reload),
