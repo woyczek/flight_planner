@@ -163,7 +163,11 @@ export function costsHtml(ctx, {
     if (parts.length) lines.push(`<p class="ac-cline f-muted" data-cost-parts>${parts.map(b => `<span>${esc(b)}</span>`).join('')}</p>`);
   }
   // ce qui manque : les causes les plus fréquentes d'abord, trois au plus ; le chemin vers Réglages une fois, sous elles
-  const causes = Object.entries(c.missing || {}).sort((x, y) => y[1] - x[1]).slice(0, 3);
+  // un compte rendu illisible n'est jamais coupé des trois (Sécurisation, 30 déc. 2026) : il prend la troisième place s'il n'y est pas
+  const all = Object.entries(c.missing || {}).sort((x, y) => y[1] - x[1]),
+    causes = all.slice(0, 3),
+    unread = all.find(([k]) => k === 'unread');
+  if (unread && !causes.includes(unread)) causes.splice(2, 1, unread);
   if (causes.length) {
     lines.push(`<ul class="ac-cmiss" data-cost-missing>${causes.map(([k, n]) => `<li data-cause="${esc(k)}">${esc(t(TX[`${k}${n === 1 ? 1 : 'N'}`], { n }))}</li>`).join('')}</ul>`);
     if (causes.some(([k]) => SETTING.has(k))) lines.push(`<p class="ac-cline" data-cost-settings><a href="${SETTINGS_HREF}">→ ${esc(t(TX.settings))}</a></p>`);

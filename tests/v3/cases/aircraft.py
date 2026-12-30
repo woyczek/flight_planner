@@ -3876,6 +3876,15 @@ def k3498(c):
     c.eq([r['flights'], r['missing']], [['3 vols', '4 h 10 de vol', 'au moins 3 220 EUR'], ['2 vols sans carburant noté dans leur compte rendu',
                                                                                           '1 compte rendu illisible : ses vols ne sont pas comptés']],
          'its flights not counted, said under the others', what='unreadable report')
+    # with three other causes (nothing set), the unreadable report keeps its place among the three said
+    docs = [d for d in docs if d[0] != 'airline/settings.json'] + [['airline/settings.json', {'currency': 'EUR'}, 'document']]
+    c.open('aircraft?view=fleet', docs=docs, wait=False, app='company', aero_extra=_FS_AERO)
+    c.until("!!document.querySelector('[data-pane=fleet] .ac-row [data-due]')", timeout=20000, what='Flotte, nothing set, an unreadable report')
+    c.tap('[data-module=aircraft] [data-pane=fleet] .ac-row[data-reg="F-XQ12"]')
+    c.until("!!document.querySelector('[data-module=aircraft] [data-pane=sheet] [data-costs]')", what='the group « Coûts » of F-XQ12')
+    c.eq(c.js(_K3498_READ)['missing'], ['3 vols sans coût des heures : coût horaire non réglé', '2 vols sans carburant noté dans leur compte rendu',
+                                        '1 compte rendu illisible : ses vols ne sont pas comptés'],
+         'four causes: the unreadable report is never cut from the three (it takes the third place, the price one goes)', what='unreadable kept')
     c.check_errors()
 
 
