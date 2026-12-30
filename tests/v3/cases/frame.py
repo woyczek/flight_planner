@@ -25054,6 +25054,12 @@ def k3253(c):
     scripts = [m for m in re.findall(r'<script[^>]*\ssrc="([^"?]+)', html) if not m.startswith(('http', '/', '../'))]
     c.ok(len(scripts) > 20, len(scripts), 'the scripts of index.html are found')
     c.eq([s for s in scripts if f"'{s}'" not in sw], [], 'every script of index.html is kept offline by the SHELL of sw.js', what='missing from the shell')
+    # the files app.js loads when a screen opens (its LAZY lists: Settings, help, recette…): the same rule, found by Settings on 30 Dec 2026 (sync_unsent.js, then sync_summary.js)
+    app = (ROOT / 'frame' / 'app.js').read_text(encoding='utf-8')
+    block = app[app.index('const LAZY = {'):]
+    lazy = re.findall(r"'([^'?]+\.js)\?v=0'", block[:block.index('};')])
+    c.ok(len(lazy) > 20, len(lazy), 'the files of the LAZY lists of app.js are found')
+    c.eq([s for s in lazy if f"'{s}'" not in sw], [], 'every file of the LAZY lists of app.js is kept offline by the SHELL of sw.js', what='lazy files missing from the shell')
 
 
 @case('K2745', 'The constant of the link « Présentation de Pilote » is ONE file (frame/lib/presentation_link.js), has no absolute address, is loaded by index.html and kept offline by the SHELL of sw.js, and the help menu reads it', 'K',
