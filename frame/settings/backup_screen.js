@@ -73,19 +73,16 @@
       'Das fügt hinzu, was hier fehlt, und ersetzt nur, was hier älter ist.',
       'Esto añade lo que falta aquí y solo reemplaza lo que aquí es más antiguo.'
     ],
-    // la ligne des comptes de la question : « 1 élément à ajouter, 1 différent d’ici, 2 déjà ici. » (les zéros tus, le premier compte non nul prend le mot « élément » ; « déjà ici » = le MÊME texte, « différent » = un texte autre des deux côtés : seul `load` du cadre sait lequel des deux est le plus récent)
+    // la ligne des comptes de la question, qui ANNONCE ce que la note de fin dira (l'essai à blanc du cadre, 30 déc., l'ergonome) : « 1 élément à ajouter, 2 à mettre à jour, 3 gardés tels quels, 1 conflit. » (les zéros tus, le premier compte non nul prend le mot « élément » ; un conflit : le mot de la note de fin)
     bkAskAdd: ['{n} élément(s) à ajouter', '{n} item(s) to add', '{n} Element(e) hinzuzufügen', '{n} elemento(s) por añadir'],
-    bkAskDiff: ['{n} élément(s) différent(s) d’ici', '{n} item(s) different from here', '{n} Element(e) anders als hier',
-      '{n} elemento(s) distinto(s) del de aquí'
+    bkAskDiff: ['{n} élément(s) à mettre à jour', '{n} item(s) to update', '{n} Element(e) zu aktualisieren',
+      '{n} elemento(s) por actualizar'
     ],
-    bkAskKept: ['{n} élément(s) déjà ici', '{n} item(s) already here', '{n} Element(e) schon hier', '{n} elemento(s) ya aquí'],
-    // au pluriel (plus d'un) : l'espagnol change de forme (« distintos de los de aquí »), les marques (s) ne le disent pas
-    bkAskDiffMany: ['{n} élément(s) différent(s) d’ici', '{n} item(s) different from here', '{n} Element(e) anders als hier',
-      '{n} elementos distintos de los de aquí'
+    bkAskKept: ['{n} élément(s) gardé(s) tel(s) quel(s)', '{n} item(s) kept as they are', '{n} Element(e) unverändert behalten',
+      '{n} elemento(s) conservado(s) tal cual'
     ],
-    bkAskDiffSMany: ['{n} différent(s) d’ici', '{n} different from here', '{n} anders als hier', '{n} distintos de los de aquí'],
-    bkAskDiffS: ['{n} différent(s) d’ici', '{n} different from here', '{n} anders als hier', '{n} distinto(s) del de aquí'],
-    bkAskKeptS: ['{n} déjà ici', '{n} already here', '{n} schon hier', '{n} ya aquí'],
+    bkAskDiffS: ['{n} à mettre à jour', '{n} to update', '{n} zu aktualisieren', '{n} por actualizar'],
+    bkAskKeptS: ['{n} gardé(s) tel(s) quel(s)', '{n} kept as they are', '{n} unverändert behalten', '{n} conservado(s) tal cual'],
     // le fichier vient d'un AUTRE pilote : dit en tête, et « Annuler » est le bouton plein (la reprise met en file des écritures vers les fichiers communs de la compagnie)
     bkAskOther: ['Cette sauvegarde a été faite par {w}, pas par vous.', 'This backup was made by {w}, not by you.',
       'Diese Sicherung wurde von {w} erstellt, nicht von Ihnen.', 'Esta copia la hizo {w}, no usted.'
@@ -102,9 +99,10 @@
       'Diese Datei ist eine alte Sicherung: Nur die Dokumente des Rahmens werden übernommen.',
       'Este fichero es una copia antigua: solo se recuperan los documentos del marco.'
     ],
-    // la question : un zéro se tait (« Rien à ajouter : 2 éléments déjà ici. »)
-    bkAskNone: ['Rien à ajouter : {k} élément(s) déjà ici.', 'Nothing to add: {k} item(s) already here.',
-      'Nichts hinzuzufügen: {k} Element(e) schon hier.', 'Nada que añadir: {k} elemento(s) ya aquí.'
+    // la question : un zéro se tait (« Rien à ajouter ni à mettre à jour : 2 gardés tels quels. »)
+    bkAskNone: ['Rien à ajouter ni à mettre à jour : {k} gardé(s) tel(s) quel(s)', 'Nothing to add or update: {k} kept as they are',
+      'Nichts hinzuzufügen oder zu aktualisieren: {k} unverändert behalten',
+      'Nada que añadir ni actualizar: {k} conservado(s) tal cual'
     ],
     // la note de fin : UNE liste, les zéros tus ; un seul compte non nul, l'ajout : « 1 élément ajouté » ; tout à zéro : « rien de nouveau »
     bkDone: ['Sauvegarde reprise : {w}.', 'Backup restored: {w}.', 'Sicherung übernommen: {w}.', 'Copia recuperada: {w}.'],
@@ -353,8 +351,8 @@
     newer: 'bkNewer'
   };
 
-  /** L'essai à blanc de la reprise du cadre : `FrameData.load(frame, { mode: 'merge', dry: true })` rend les MÊMES comptes que la vraie reprise (ajoutés, mis à jour, gardés, à renvoyer) sans rien écrire ni mettre en file. Une SONDE d'abord, avec un fichier VIDE (sans effet même si le cadre ignorait `dry`) : sans `dry: true` en retour,
-   *  le cadre ne connaît pas l'essai et le vrai fichier ne lui est jamais donné (il serait repris pour de bon, avant la question). null : pas de compte (cadre pas prêt, fichier refusé, essai inconnu) ; sinon les quatre comptes, des entiers. */
+  /** L'essai à blanc de la reprise du cadre : `FrameData.load(frame, { mode: 'merge', dry: true })` rend les MÊMES comptes que la vraie reprise (ajoutés, mis à jour, gardés, à renvoyer, conflits) sans rien écrire ni mettre en file. Une SONDE d'abord, avec un fichier VIDE (sans effet même si le cadre ignorait `dry`) : sans `dry: true` en retour,
+   *  le cadre ne connaît pas l'essai et le vrai fichier ne lui est jamais donné (il serait repris pour de bon, avant la question). null : pas de compte (cadre pas prêt, fichier refusé, essai inconnu) ; sinon les cinq comptes, des entiers. */
   async function rehearse(c, frame) {
     const num = v => Number.isInteger(v) && v > 0 ? v : 0;
 
@@ -377,27 +375,32 @@
         added: num(f.added),
         updated: num(f.updated),
         kept: num(f.kept),
-        pending: num(f.pending)
+        pending: num(f.pending),
+        conflicts: num(f.conflicts)
       } : null;
     } catch {
       return null;
     }
   }
-  /** La ligne des comptes de la question : « 1 élément à ajouter, 1 différent d’ici, 2 déjà ici. », les zéros tus, le premier compte non nul prend le mot « élément » ; ni à ajouter ni différent : « Rien à ajouter : 2 éléments déjà ici. » ; rien du tout : pas de ligne. */
-  function askLine(say, a, d, k) {
-    if (!a && !d && !k) return '';
-    if (!a && !d) return say(T.bkAskNone, {
+  /** La ligne des comptes de la question, celle que la note de fin dira ensuite : « 1 élément à ajouter, 2 à mettre à jour, 3 gardés tels quels, 1 conflit. », les zéros tus, le premier compte non nul prend le mot « élément » (le conflit garde le mot de la note de fin) ; ni à ajouter ni à mettre à jour : « Rien à ajouter ni à mettre à jour : 2 gardés tels quels. » (les conflits à la suite) ; rien du tout : pas de ligne. */
+  function askLine(say, a, d, k, cf = 0) {
+    if (!a && !d && !k && !cf) return '';
+    const conflicts = cf ? say(T.bkSumConflicts, {
+      n: cf
+    }) : '';
+
+    if (!a && !d && k) return `${[say(T.bkAskNone, {
       k
-    });
+    }), conflicts].filter(Boolean).join(', ')}.`;
     const items = [
       [a, T.bkAskAdd, T.bkAskAdd],
-      d === 1 ? [d, T.bkAskDiff, T.bkAskDiffS] : [d, T.bkAskDiffMany, T.bkAskDiffSMany],
+      [d, T.bkAskDiff, T.bkAskDiffS],
       [k, T.bkAskKept, T.bkAskKeptS]
     ].filter(x => x[0]);
 
-    return `${items.map((x, i) => say(i ? x[2] : x[1], {
+    return `${[...items.map((x, i) => say(i ? x[2] : x[1], {
       n: x[0]
-    })).join(', ')}.`;
+    })), conflicts].filter(Boolean).join(', ')}.`;
   }
 
   /** La note de la reprise : UNE liste des comptes qui sont des NOUVELLES (ajouté, mis à jour, conflit ; « gardé tel quel » n'en est pas une, il suit seulement), les zéros tus, le premier compte non nul prend le nom (« 1 élément ajouté, 2 mis à jour ») ; « rien de nouveau dans ce fichier » SEULEMENT quand rien n'est nouveau ET que rien n'a échoué, rien n'a été écarté, rien ne manque (base des missions absente, comptes rendus des anciennes pages) ; sinon la phrase de ce qui n'est pas repris, seule ou derrière la liste. Rend { text, warn }. */
@@ -472,6 +475,7 @@
     if (r.legacy) lines.push(say(T.bkAskOld));
     const repo = repoPaths(r.frame);
     let diff = 0,
+      cf = 0,
       toSend = repo.size;
     const mineTri = typeof env.id?.trigram === 'string' ? env.id.trigram : '';
 
@@ -484,6 +488,7 @@
           added += f.added;
           diff = f.updated;
           kept += f.kept;
+          cf = f.conflicts;
         }
         toSend = f.pending;
       }
@@ -493,7 +498,7 @@
       d: toSend
     }));
     // le compte vient APRÈS celui du cadre, juste sous la phrase du geste ; rien du tout : pas de ligne
-    if (!r.legacy && (added || diff || kept)) lines.splice(countAt, 0, askLine(say, added, diff, kept));
+    if (!r.legacy && (added || diff || kept || cf)) lines.splice(countAt, 0, askLine(say, added, diff, kept, cf));
     // le fichier d'un AUTRE pilote : dit EN TÊTE ; les deux trigrammes doivent être renseignés et différer
     const other = !!(r.origin && mineTri && r.origin !== mineTri);
 
