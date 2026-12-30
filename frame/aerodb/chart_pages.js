@@ -1025,7 +1025,8 @@
     Q_OPTIONAL = ['name', 'runway', 'bytes', 'method', 'controlled', 'residualPt', 'points', 'cause', 'box', 'print', 'verdictAt',
       'verdict', 'source', 'delivery',
       'deliveredBehind', 'withdrawal', 'withdrawTo', 'notApplied', 'localOnly', 'facts', 'printedScale', 'titleFrom', 'tracks', 'drawing',
-      'tracksNotApplied', 'tracksFound', 'tracksPrint', 'tracksWas', 'tracksWhy', 'control', 'dropped', 'droppedWhy', 'tried', 'positionUnchecked'
+      'tracksNotApplied', 'tracksFound', 'tracksPrint', 'tracksWas', 'tracksWhy', 'control', 'dropped', 'droppedWhy', 'tried',
+      'positionUnchecked'
     ],
     Q_KINDS = ['good', 'bad', 'not-a-map',
       'manual'
