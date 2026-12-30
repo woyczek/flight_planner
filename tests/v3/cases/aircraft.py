@@ -3107,3 +3107,30 @@ def k3475(c):
          'the five dark chart backgrounds: the night style', what='night')
     c.eq([ok for d, t, bg, ok in r if t == 'day'], [True] * 5, 'by day: the day style', what='day')
     c.check_errors()
+
+
+@case('K3476', 'SOG-0988 (Sécurisation, 30 Dec 2026) Mes vols at 390: an aerodrome chosen on the map of the block, then a flight touched lower in the list (the screen '
+      'redrawn): the page does not move — a redraw keeps the highlight without scrolling; only the tap on the mark brings its lines to the screen',
+      'K', tags=('flightlog',), designs=('standard',), screens=False, night=False)
+def k3476(c):
+    if c.lang != 'fr':
+        return
+    c.page.clock.install(time=_FS_TODAY)
+    no_examples(c)
+    c.open('flightlog', docs=_fs_docs(), aero_extra=_FS_AERO)
+    c.until("!!document.querySelector('[data-module=flightlog] details[data-fleet-block]')", timeout=20000, what='the block')
+    c.js("() => { document.querySelector('[data-fleet-block] > summary').click() }")
+    _fs_marks(c)
+    c.page.click('[data-fleet-block] .fs-mark[data-fs-pick=LFXD]')
+    c.until("!!document.querySelector('[data-fleet-block] .fs-mark[data-fs-hit]')", what='LFXD chosen')
+    # un vol plus bas : amené à l'écran, touché (le détail s'ouvre, l'écran se redessine)
+    c.js("() => document.querySelectorAll('[data-module=flightlog] .f-list > [data-key]')[7].scrollIntoView({ block: 'center' })")
+    c.wait(300)
+    before = c.js("() => scrollY")
+    c.js("() => document.querySelectorAll('[data-module=flightlog] .f-list > [data-key]')[7].querySelector('button').click()")
+    c.until("document.querySelectorAll('[data-module=flightlog] .f-list > [data-key]')[7].querySelector('[aria-expanded=true]') !== null", what='the flight opened')
+    c.wait(400)
+    after = c.js("() => [scrollY, !!document.querySelector('[data-fleet-block] .fs-mark[data-fs-hit]'), document.querySelectorAll('[data-fleet-block] .fs-list > li[data-fs-hit]').length]")
+    c.ok(abs(after[0] - before) <= 2, f'scroll {before} → {after[0]}', 'the page does not move when a flight is touched', what='scroll kept')
+    c.eq(after[1:], [True, 3], 'the highlight is kept by the redraw', what='kept highlight')
+    c.check_errors()

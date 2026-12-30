@@ -545,7 +545,9 @@ function fleetMap(held = null) {
       }); // un second toucher de la même marque rend tout à sa place
     }
   });
-  if (s.fsPick) FSV.pick(s.body, s.fsPick); // un redessin garde la marque et les lignes du terrain choisi surlignées
+  if (s.fsPick) FSV.pick(s.body, s.fsPick, {
+    scroll: false
+  }); // un redessin garde la marque et les lignes du terrain choisi surlignées, sans faire défiler la page
 }
 /** L'état des aéronefs relu (comptes rendus lus par load, flotte de la compagnie courante, fiches) ; redessiné s'il change. */
 async function fleetLoad() {

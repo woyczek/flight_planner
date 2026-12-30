@@ -283,9 +283,11 @@ export function summaryText(ctx, st) {
 
 /** Un terrain touché sur la carte : sa marque et les lignes de ce terrain (`data-fs-ad`, dans Flotte comme dans Mes vols) prennent le même
  *  surlignage, la première ligne ramenée à l'écran ; le reste démarqué. Avec toggle (Mes vols), la marque déjà choisie touchée de nouveau
- *  rend tout à sa place ; '' : rien de choisi. */
+ *  rend tout à sa place ; '' : rien de choisi. scroll faux (un redessin de l'hôte) : le surlignage seul, la page ne bouge pas — elle ne
+ *  défile que quand le pilote vient de toucher la marque. */
 export function pick(root, ad, {
-  toggle = false
+  toggle = false,
+  scroll = true
 } = {}) {
   if (toggle && ad && root?.querySelector?.(`[data-fs-pick="${CSS.escape(ad)}"][data-fs-hit]`)) ad = '';
   let first = null;
@@ -295,7 +297,7 @@ export function pick(root, ad, {
     if (on && !first) first = el;
   }
   for (const b of root?.querySelectorAll?.('[data-fs-pick]') || []) b.toggleAttribute('data-fs-hit', !!ad && b.dataset.fsPick === ad);
-  first?.scrollIntoView?.({
+  if (scroll) first?.scrollIntoView?.({
     block: 'nearest'
   });
   return ad;
