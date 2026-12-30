@@ -114,3 +114,7 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   cut, since a mission may take a second pilot). It replaces « recent series first » above: the missions without a pilot, in the order of
   the tab, then the others by identifier with « déjà affectée à {TRI} » in ordinary ink. One function, `todo.js` orderedMissions.
   Mine: every pilot of the mission is named, the last assigned first; an unreadable index gives the register by identifier, no mention.
+- **30 Dec 2026 — a file that cannot be read is never an absent file** (the ergonomist). `data.get` gives null for both a missing `.json`
+  and one whose text is not JSON (cut short, merge marks). `register.js` loadIndex and isBroken tell them apart: « À affecter » and the
+  Journal say it and list nothing; a gesture of « Mes disponibilités » is refused, « Le fichier de cette semaine est illisible : rien n’a
+  été écrit. ». Rejected: writing over it, since the synchronisation then keeps the new text without a conflict.

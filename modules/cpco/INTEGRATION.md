@@ -41,7 +41,7 @@ How the other modules and the frame meet the Coordination module. The rules are 
   874e70f802: `{ TRI: [{ from, to, kind, mission, takeoff, ferryAt?, readyAt?, endAt?, route?, label }] }`). WIRED: `week.js`
   imports it with `lineOf` and calls it as it is, `occupationsOf(index, { from: Monday, to: Monday + 7 days })`, the week shown. `week.js` groups the entries of one mission in ONE chip per (pilot, mission); `free.js` reads every entry as
   it is.
-- Reads `missions/mission_registry.yaml` (« À affecter »; the « Semaine » at the first « Affecter à une mission… » only) as Missions reads it (`register.js`): `data.read`, the
+- Reads `missions/mission_registry.yaml` (« À affecter »; the « Semaine » at the first « Affecter à une mission… » only) as Missions reads it (`register.js`, with `loadIndex` for the assignments: read, absent or unreadable): `data.read`, the
   frame's js-yaml with the CORE schema, `shapeOf` (aliases or a huge document: unreadable, said in a floating notification),
   `readRegistry` of `frame/lib/mission.js`, without the organisation's missions, recent series first. Never written.
 - Writes `disponibilites/<TRI>/<week>.json` of the device's trigram only, merge `record` (one file per pilot and per week, one writer).

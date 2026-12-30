@@ -63,6 +63,10 @@ export const TX = {
   writeFail: ['Écriture refusée : vos disponibilités n’ont pas été enregistrées.', 'Write refused: your availability was not saved.',
     'Schreiben abgelehnt: Ihre Verfügbarkeit wurde nicht gespeichert.', 'Escritura rechazada: su disponibilidad no se ha guardado.'
   ],
+  badWeek: ['Le fichier de cette semaine est illisible : rien n’a été écrit.',
+    'The file of this week is unreadable: nothing was written.',
+    'Die Datei dieser Woche ist unlesbar: Nichts wurde geschrieben.', 'El archivo de esta semana es ilegible: no se ha escrito nada.'
+  ],
   gone: ['Cette plage n’existe plus : elle a été modifiée sur un autre appareil.',
     'This slot no longer exists: it was changed on another device.',
     'Dieses Zeitfenster existiert nicht mehr: Es wurde auf einem anderen Gerät geändert.',
@@ -499,6 +503,7 @@ export function createDisposView(el, ctx, {
       r = await writeGesture(ctx.data, ops, doc => change(doc, ops), held);
     if (r.doc !== undefined) s.docs.set(week, r.doc);
     if (r.gone) ctx.notify(t(TX.gone), 'warn');
+    if (r.unreadable) ctx.notify(t(TX.badWeek), 'err');
     if (r.error) {
       console.warn('cpco: écriture refusée', week, r.error);
       ctx.notify(t(TX.writeFail), 'err');

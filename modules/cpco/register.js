@@ -1,9 +1,16 @@
-// V3 cpco — le registre des missions (missions/mission_registry.yaml) lu comme Missions le lit, UNE fois pour la « Semaine »
+// V3 cpco — les deux fichiers de Missions que lit Coordination : le registre, et l'index des affectations. Un fichier qui ne se lit pas
+// n'est jamais pris pour un fichier absent (l'ergonome, 30/12).
+//
+// Le registre des missions (missions/mission_registry.yaml) lu comme Missions le lit, UNE fois pour la « Semaine »
 // (« Affecter à une mission… ») et pour « À affecter » : data.read, js-yaml du cadre au schéma CORE, shapeOf (des ancres, un document
 // démesuré : illisible). N'écrit rien. Les lignes se lisent ensuite par week.js registerRows.
 //
 //   loadRegister(data) → { state: 'ok', doc } | { state: 'missing' } (pas de registre) | null (il ne se lit pas) ; une lecture refusée
 //                        par la couche de données lève : l'appelant la dit comme illisible.
+//   loadIndex(data) → { doc } (doc : l'index lu ; null, pas de fichier ou un fichier vide : personne n'a encore été affecté), ou null
+//                        quand on ne sait pas : un texte qui n'est pas du JSON (tronqué, marqueurs de fusion — data.get le rend null,
+//                        comme un fichier absent), un fichier que l'appareil n'a jamais pu lire (hors ligne, refusé). Ne lève jamais.
+//   isBroken(env) → vrai pour l'enveloppe (data.read) d'un .json qui a un texte et pas de valeur : à ne jamais réécrire.
 import {
   shapeOf,
   REGISTRY_NODES_MAX
@@ -11,6 +18,29 @@ import {
 
 /** Le registre des missions, celui que lit Missions. */
 export const REGISTRY = 'missions/mission_registry.yaml';
+/** L'index des affectations de Missions. */
+export const ASSIGNMENTS = 'missions/affectations.json';
+
+/** Un .json dont le texte est là et ne se lit pas (voir l'en-tête). */
+export const isBroken = env => !!env && (env.value ?? null) === null && typeof env.text === 'string' && !!env.text.trim();
+
+/** Lit l'index des affectations (voir l'en-tête). */
+export async function loadIndex(data) {
+  try {
+    // une lecture qui échoue rend null, comme un fichier absent : la seconde, avec le détail, dit lequel des deux
+    const env = await data.read(ASSIGNMENTS, {
+      wait: true
+    }) || await data.read(ASSIGNMENTS, {
+      wait: true,
+      detail: true
+    });
+    return env?.unreadable || isBroken(env) ? null : {
+      doc: env?.value ?? null
+    };
+  } catch {
+    return null;
+  }
+}
 
 /** Lit le registre (voir l'en-tête) ; un registre absent de l'appareil est attendu. */
 export async function loadRegister(data) {

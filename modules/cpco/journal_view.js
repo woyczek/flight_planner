@@ -23,6 +23,10 @@ import {
   TX as WTX
 } from './week_view.js'; // les mots déjà écrits pour la « Semaine » : le jour en toutes lettres, décollage, astreinte, la fiche
 import {
+  ASSIGNMENTS,
+  loadIndex
+} from './register.js'; // l'index des affectations : lu, absent ou illisible
+import {
   fmtZ
 } from '../../frame/lib/time.js'; // les heures de la suite : « 18:30Z »
 import {
@@ -32,8 +36,6 @@ import '../../frame/lib/esc.js'; // l'échappement HTML du cadre (FrameEsc), une
 
 /** Échappe un texte pour du HTML. */
 const esc = globalThis.FrameEsc;
-
-const ASSIGNMENTS = 'missions/affectations.json';
 
 /** Les textes de l'écran, [fr, en, de, es] (le « : » français prend son espace fine par ctx.t). {b} : le poste qui a fait l'action ; {p} :
  *  le pilote ; {m} : la mission (le lien vers sa fiche). */
@@ -51,6 +53,13 @@ export const TX = {
   assignedBy: ['(affecté par {a})', '(assigned by {a})', '(zugewiesen von {a})', '(asignado por {a})'],
   forPilot: ['pour {p}', 'for {p}', 'für {p}', 'para {p}'], // le mot de la V2 (logText, « pour {x} »)
   noDate: ['Sans date', 'No date', 'Ohne Datum', 'Sin fecha'],
+  // l'index ne se lit pas : une notification, puis la même chose, qui reste à l'écran la notification fermée (l'ergonome, 30/12)
+  badIndex: ['Le fichier des affectations est illisible.', 'The assignments file is unreadable.', 'Die Zuweisungsdatei ist unlesbar.',
+    'El archivo de asignaciones es ilegible.'
+  ],
+  noList: ['Affectations illisibles : la liste ne peut pas être établie.', 'Assignments unreadable: the list cannot be built.',
+    'Zuweisungen unlesbar: Die Liste kann nicht erstellt werden.', 'Asignaciones ilegibles: no se puede establecer la lista.'
+  ],
   empty: ['Aucune affectation enregistrée.', 'No assignment recorded.', 'Keine Zuweisung erfasst.', 'Ninguna asignación registrada.'],
   // la coupe, dite en une ligne d'état : missions/affectations.json garde l'état courant de chaque ligne, pas son historique
   cut: ['Seule la dernière action de chaque affectation paraît.', 'Only the latest action of each assignment is shown.',
@@ -109,6 +118,7 @@ export function createJournalView(el, ctx, {
     list: [], // le journal (journal.js journalOf)
     shown: J.PAGE, // les lignes montrées
     loaded: false,
+    bad: false, // l'index ne se lit pas
     seq: 0, // la lecture en cours : une lecture plus ancienne qui finit après ne dessine rien
     stops: []
   };
@@ -118,12 +128,14 @@ export function createJournalView(el, ctx, {
 
   // ---------------------------------------------------------------- la lecture
 
-  /** Lit l'index des affectations ; une lecture qui échoue donne un journal vide, jamais une exception. */
+  /** Lit l'index des affectations ; un index illisible se dit, jamais « Aucune affectation enregistrée. ». */
   async function load() {
     const seq = ++s.seq,
-      doc = await Promise.resolve().then(() => ctx.data.get(ASSIGNMENTS)).catch(() => null);
+      index = await loadIndex(ctx.data);
     if (!s.alive || seq !== s.seq) return false;
-    s.list = J.journalOf(doc);
+    s.bad = !index;
+    if (s.bad) ctx.notify(t(TX.badIndex), 'err');
+    s.list = J.journalOf(index?.doc);
     s.loaded = true;
     return true;
   }
@@ -223,10 +235,10 @@ export function createJournalView(el, ctx, {
 
   /** L'écran entier : le titre, la ligne de la coupe, le journal (ou sa phrase vide). */
   function html() {
-    const body = !s.loaded ? '' : s.list.length ? listHtml() : `<p class="cj-msg" data-empty-msg>${esc(t(TX.empty))}</p>`;
+    const body = !s.loaded ? '' : s.bad ? `<p class="cj-msg cj-cut" data-unread>${esc(t(TX.noList))}</p>` : s.list.length ? listHtml() : `<p class="cj-msg" data-empty-msg>${esc(t(TX.empty))}</p>`;
     return `<style>${STYLE}</style><h1${ctx.titled ? ' class="f-sr"' : ''}>${esc(t(title))}</h1>
       <section class="cj" data-view="journal"${s.loaded ? ' data-loaded' : ''}><h2 class="f-sr">${esc(t(TX.tab))}</h2>
-      ${s.loaded ? `<p class="cj-msg cj-cut" data-cut>${esc(t(TX.cut))}</p>` : ''}${body}</section>`; // rien avant la première lecture
+      ${s.loaded && !s.bad ? `<p class="cj-msg cj-cut" data-cut>${esc(t(TX.cut))}</p>` : ''}${body}</section>`; // rien avant la première lecture
   }
 
   /** Dessine l'écran (défilement et champ en cours gardés). */

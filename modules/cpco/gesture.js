@@ -5,14 +5,18 @@
 // le geste appliqué, puis l'écriture est CONDITIONNELLE (ctx.data.put avec expect : le texte lu). Refusée, tout recommence, sans question au
 // pilote. Pas de heldDoc (frame/lib/held_doc.js) : sa question fait choisir entre deux semaines entières, ici il n'y a rien à choisir.
 //
-// writeGesture(data, ops, change, held) → { ok, gone, doc, error }
+// writeGesture(data, ops, change, held) → { ok, gone, unreadable, doc, error }
 //   data       : la couche de données du cadre (read, get, put, remove) ;
 //   ops        : le contexte de dispos.js ({ tri, week, now, cats }) ;
 //   change(doc): la semaine lue (motifs remis ; sans held, null quand elle n'a pas de fichier) → le document à écrire, null : rien ;
 //   held       : la plage que le geste remplace ou supprime ({ start, end, cat }), déjà ôtée du document donné à change.
-//   ok : écrit ; gone : la plage tenue n'existe plus, rien n'est écrit ; doc : la semaine lue ou écrite, quand elle est connue ; error : l'écriture en échec.
+//   ok : écrit ; gone : la plage tenue n'existe plus, rien n'est écrit ; doc : la semaine lue ou écrite, quand elle est connue ; error : l'écriture en échec ;
+//   unreadable : le fichier de la semaine a un texte qui n'est pas du JSON (tronqué, marqueurs de fusion) : rien n'est écrit par-dessus.
 // Le motif d'une indisponibilité s'écrit d'abord, sur l'appareil seul (dispos.js splitReasons) ; un geste qui n'aboutit pas remet ceux d'avant.
 import * as D from './dispos.js';
+import {
+  isBroken
+} from './register.js'; // un texte qui n'est pas du JSON n'est pas « pas de fichier »
 
 const TRIES = 5; // reprises au plus : un fichier qui change sans fin ne retient pas l'écran
 
@@ -31,8 +35,15 @@ export async function writeGesture(data, ops, change, held = null) {
   };
   try {
     for (let n = 0; n < TRIES; n++) {
-      const env = await Promise.resolve().then(() => data.read(path)).catch(() => null),
-        doc = D.joinReasons(env?.value ?? null, before, ops),
+      const env = await Promise.resolve().then(() => data.read(path)).catch(() => null);
+      if (isBroken(env)) {
+        await restore();
+        return {
+          ok: false,
+          unreadable: true
+        };
+      }
+      const doc = D.joinReasons(env?.value ?? null, before, ops),
         base = held ? D.removeRange(doc, ops, held) : doc;
       if (held && !base) {
         await restore();

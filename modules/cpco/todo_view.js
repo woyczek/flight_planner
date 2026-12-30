@@ -13,8 +13,10 @@
 import * as O from './todo.js'; // les missions à affecter et leur ordre
 import {
   REGISTRY,
-  loadRegister
-} from './register.js'; // le registre des missions, lu comme Missions le lit
+  ASSIGNMENTS,
+  loadRegister,
+  loadIndex
+} from './register.js'; // le registre des missions, lu comme Missions le lit, et l'index : lu, absent ou illisible
 import {
   PAGE
 } from './journal.js'; // les lignes montrées d'un coup
@@ -41,8 +43,6 @@ import '../../frame/lib/esc.js'; // l'échappement HTML du cadre (FrameEsc), une
 /** Échappe un texte pour du HTML. */
 const esc = globalThis.FrameEsc;
 
-const ASSIGNMENTS = 'missions/affectations.json';
-
 /** Les textes de l'écran, [fr, en, de, es]. */
 export const TX = {
   tab: ['À affecter', 'To assign', 'Zuzuweisen', 'Por asignar'],
@@ -51,14 +51,7 @@ export const TX = {
   ],
   empty: ['Aucune mission à affecter.', 'No mission to assign.', 'Keine Mission zuzuweisen.', 'Ninguna misión por asignar.'],
   assign: ['Affecter…', 'Assign…', 'Zuweisen…', 'Asignar…'], // le bouton de la fiche (modules/missions/assign_view.js)
-  register: ['Registre des missions', 'Mission registry', 'Missionsregister', 'Registro de misiones'], // l'écran de Missions
-  // la même chose, qui reste à l'écran la notification fermée (l'ergonome, 30/12)
-  noList: ['Affectations illisibles : la liste ne peut pas être établie.', 'Assignments unreadable: the list cannot be built.',
-    'Zuweisungen unlesbar: Die Liste kann nicht erstellt werden.', 'Asignaciones ilegibles: no se puede establecer la lista.'
-  ],
-  badIndex: ['Le fichier des affectations est illisible.', 'The assignments file is unreadable.', 'Die Zuweisungsdatei ist unlesbar.',
-    'El archivo de asignaciones es ilegible.'
-  ]
+  register: ['Registre des missions', 'Mission registry', 'Missionsregister', 'Registro de misiones'] // l'écran de Missions
 };
 
 /** Le style propre à cette vue ; la liste est celle du Journal, la pastille celle de la Semaine. */
@@ -106,9 +99,7 @@ export function createTodoView(el, ctx, {
       },
       [reg, index] = await Promise.all([
         s.reg || Promise.resolve().then(() => loadRegister(ctx.data)).catch(() => null),
-        Promise.resolve().then(() => ctx.data.get(ASSIGNMENTS)).then(v => ({
-          v
-        }), () => null) // une lecture refusée n'est pas un index vide
+        loadIndex(ctx.data)
       ]);
     if (!s.alive || seq !== s.seq) return false;
     s.reg = reg;
@@ -116,11 +107,11 @@ export function createTodoView(el, ctx, {
     if (!reg) return bad(WTX.regUnreadable), true;
     let list = null;
     try {
-      if (index) list = O.unassignedOf(reg.doc, index.v);
+      if (index) list = O.unassignedOf(reg.doc, index.doc);
     } catch {
       return bad(WTX.regUnreadable), true; // un registre dont une ligne casse le lecteur
     }
-    if (!list) return bad(TX.badIndex, TX.noList), true;
+    if (!list) return bad(JTX.badIndex, JTX.noList), true;
     s.list = list;
     s.why = null;
     return true;
