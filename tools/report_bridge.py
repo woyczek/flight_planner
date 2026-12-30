@@ -5,8 +5,13 @@ schéma sog-report/1, modules/report/SPEC.md § 4) est rejoué dans le registre 
   · entrée V2 = la fiche sans schema, updated_at et by ; identité famille | n° de CR (metadata.missionId, en
     majuscules) | date (metadata.date), la clé du registre V2 (shared/mission_core/ledger.js) ;
   · clé absente du registre : entrée ajoutée en fin de liste ; clé présente : remplacée si la fiche y apporte une
-    valeur différente (une clé que la V2 a ajoutée seule, ses valeurs par défaut, ne compte pas) ; jamais rien de
-    retiré, jamais l'inverse (le registre ne réécrit aucune fiche) ;
+    valeur différente (une clé que la V2 a ajoutée seule, ses valeurs par défaut, ne compte pas) ; jamais l'inverse
+    (le registre ne réécrit aucune fiche) ;
+  · une fiche SUPPRIMÉE par un lot du lanceur (remove) retire du registre l'entrée de même clé, et d'elle seule : la
+    clé est lue dans le fichier AVANT sa suppression (absent ou illisible : rien n'est retiré) ; l'entrée n'est retirée
+    que si elle est encore la copie de cette fiche (covers) — une entrée des anciennes pages, ou que la V2 a changée,
+    reste, et le pont le dit ; une autre fiche V3 de même clé la garde ; une suppression que le pont n'a pas pu
+    appliquer (registre illisible, écriture refusée) est retenue pour son passage suivant, en mémoire seulement ;
   · seules les entrées remplacées ou ajoutées sont réécrites, au format exact de la V2 (M.toYaml : js-yaml, toutes les
     chaînes entre guillemets doubles, retrait de 2) ; le reste du fichier garde son texte ;
   · updatedAt du registre : le plus grand des updated_at des fiches rejouées, au moins l'ancien + 1 ms, calculé de la
@@ -29,6 +34,11 @@ LOCK = threading.Lock()
 REGISTRY = ('cr', 'missions.yaml')
 REPORTS = ('cr', 'reports')
 DROP = ('schema', 'updated_at', 'by')
+FORGET = {}      # clé -> entrée de la fiche supprimée, en attente du prochain passage du pont (sous LOCK)
+FORGET_MAX = 2000
+RECORD_MAX = 8 << 20
+FORGET_ENTRY_MAX = 256 << 10      # une fiche plus grosse que cela n'est pas retenue : sa suppression ne retire rien
+NOTE_KEYS, NOTE_LEN = 5, 100      # la note de la console : au plus 5 clés, 100 caractères chacune
 
 # ---------------------------------------------------------------- écriture (comme js-yaml dump, forceQuotes, '"')
 ESC = {0x00: '\\0', 0x07: '\\a', 0x08: '\\b', 0x09: '\\t', 0x0A: '\\n', 0x0B: '\\v', 0x0C: '\\f', 0x0D: '\\r',
@@ -273,6 +283,42 @@ def entry_of(record):
     return {k: v for k, v in record.items() if k not in DROP}
 
 
+def read_record(path, limit=RECORD_MAX):
+    """Fiche sog-report/1 du fichier (dict) ; None si absent, trop gros (8 Mio par défaut), illisible ou d'un autre schéma."""
+    try:
+        if os.path.getsize(path) > limit:
+            return None
+        with open(path, encoding='utf-8-sig') as fh:
+            r = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    return r if isinstance(r, dict) and r.get('schema') == 'sog-report/1' and r.get('family') else None
+
+
+def shown(k):
+    """Clé d'une fiche pour la console du lanceur : jamais un caractère de contrôle (ni C1, ni séparateurs de ligne Unicode),
+    au plus NOTE_LEN caractères (une fiche vient d'un autre poste : sa famille n'est pas de confiance)."""
+    t = ''.join('?' if ord(c) < 32 or 0x7F <= ord(c) <= 0x9F or c in '\u2028\u2029' else c for c in str(k)[:NOTE_LEN + 1])
+    return t if len(t) <= NOTE_LEN else t[:NOTE_LEN - 1] + '…'
+
+
+def remove(data, rel, full):
+    """Supprime le fichier `full` (chemin `rel` dans data/, déjà vérifié par le lanceur), comme os.remove (mêmes erreurs).
+    Un compte rendu V3 (cr/reports/<année>/<id>.json) est lu AVANT, et sa clé retenue : le prochain passage du pont
+    retire l'entrée du registre. Jamais d'exception venue de la lecture : la suppression a lieu quoi qu'il arrive."""
+    p, rec = rel.split('/'), None
+    if len(p) == 4 and p[:2] == list(REPORTS) and p[3].endswith('.json') and not p[2].startswith(('_', '.')) and not p[3].startswith(('_', '.')):
+        try:
+            rec = read_record(full, FORGET_ENTRY_MAX)
+        except Exception:  # noqa: BLE001 — une fiche qu'on ne sait pas lire ne retient rien
+            rec = None
+    os.remove(full)
+    if rec:
+        with LOCK:
+            if len(FORGET) < FORGET_MAX or ident(rec) in FORGET:
+                FORGET[ident(rec)] = entry_of(rec)
+
+
 def records(data):
     """[(chemin relatif, fiche)] des comptes rendus de data/cr/reports/<année>/<id>.json (schéma sog-report/1)."""
     root, out = os.path.join(data, *REPORTS), []
@@ -285,12 +331,8 @@ def records(data):
         for f in sorted(os.listdir(d)):
             if not f.endswith('.json') or f.startswith(('_', '.')):
                 continue
-            try:
-                with open(os.path.join(d, f), encoding='utf-8-sig') as fh:
-                    r = json.load(fh)
-            except (OSError, ValueError):
-                continue
-            if isinstance(r, dict) and r.get('schema') == 'sog-report/1' and r.get('family'):
+            r = read_record(os.path.join(d, f))
+            if r:
                 out.append((f'cr/reports/{year}/{f}', r))
     return out
 
@@ -312,13 +354,14 @@ HEADER = ('# Registre des missions — toutes familles — Mission Report — SO
 
 
 def bridge(data, write=True):
-    """Rejoue les comptes rendus dans le registre. Rend { changed: [clés], added: [clés], error? }."""
+    """Rejoue les comptes rendus dans le registre, et en retire les entrées des fiches supprimées (remove). Rend
+    { changed: [clés], added: [clés], removed?: [clés], note?: texte pour la console, error? }."""
     res = {'changed': [], 'added': []}
     recs = records(data)
-    if not recs:
-        return res
     path = os.path.join(data, *REGISTRY)
     with LOCK:
+        if not recs and not FORGET:
+            return res
         try:
             raw = open(path, encoding='utf-8-sig', newline='').read() if os.path.isfile(path) else ''
         except OSError as e:
@@ -333,6 +376,21 @@ def bridge(data, write=True):
             return {**res, 'error': 'registre sans liste missions'}
         missions = list(doc.get('missions') or [])
         where = {ident(m): i for i, m in enumerate(missions) if isinstance(m, dict)}
+        gone, kept, live = set(), [], {ident(r) for _, r in recs}
+        for k, e in FORGET.items():
+            if k in live or k not in where:      # une autre fiche V3 de même clé la garde ; ou il n'y a rien à retirer
+                continue
+            if covers(missions[where[k]], e):
+                gone.add(where[k])
+            else:
+                kept.append(k)
+        if gone:
+            res['removed'] = [ident(missions[i]) for i in sorted(gone)]
+            missions = [m for i, m in enumerate(missions) if i not in gone]
+            where = {ident(m): i for i, m in enumerate(missions) if isinstance(m, dict)}
+        if kept:
+            res['note'] = ('fiche supprimée, mais l’entrée du registre n’en est plus la copie (anciennes pages ou V2) : gardée : '
+                           + ', '.join(shown(k) for k in kept[:NOTE_KEYS]) + (f' (+{len(kept) - NOTE_KEYS})' if len(kept) > NOTE_KEYS else ''))
         newest = None
         for _, r in recs:
             e, k = entry_of(r), ident(r)
@@ -349,12 +407,16 @@ def bridge(data, write=True):
             if u and (newest is None or u > newest):
                 newest = u
         touched = set(res['changed']) | set(res['added'])
-        if not touched:
+        if not touched and not gone:
+            FORGET.clear()
             return res
         old = iso_ms(doc.get('updatedAt'))
         floor = old + dt.timedelta(milliseconds=1) if old else None
         when = max([d for d in (newest, floor) if d] or [dt.datetime.now(dt.timezone.utc)])
-        out = rewrite(text, doc, missions, touched, stamp(when))
+        try:
+            out = rewrite(text, doc, missions, touched, stamp(when), gone, len(doc.get('missions') or []))
+        except Unreadable as e:
+            return {**res, 'error': f'registre non réécrit ({e}) : rien écrit'}
         # contrôle : le texte relu est exactement ce qu'il doit être
         expect = {**doc, 'updatedAt': stamp(when), 'missions': missions}
         try:
@@ -368,12 +430,14 @@ def bridge(data, write=True):
             with open(tmp, 'w', encoding='utf-8', newline='') as f:
                 f.write(out.replace('\n', nl))
             os.replace(tmp, path)
+            FORGET.clear()
         res['updatedAt'] = stamp(when)
         return res
 
 
-def rewrite(text, doc, missions, touched, when):
-    """Texte du registre : en-tête (updatedAt), entrées touchées réécrites, nouvelles ajoutées, le reste inchangé."""
+def rewrite(text, doc, missions, touched, when, gone=(), before=None):
+    """Texte du registre : en-tête (updatedAt), entrées touchées réécrites, nouvelles ajoutées, entrées d'indices `gone`
+    (dans les `before` entrées d'origine) retirées, le reste inchangé."""
     if not text.strip():
         head = [*HEADER, f'# schemaVersion 2 — {when}', 'schemaVersion: 2', f'updatedAt: {dq(when)}', 'legacyImported: {}']
         return '\n'.join([*head, 'missions:', *dump_seq(missions, 2)]) + '\n'
@@ -392,6 +456,10 @@ def rewrite(text, doc, missions, touched, when):
         while end > start + 1 and not lines[end - 1].strip():
             end -= 1
             tail.insert(0, '')
+    if gone:
+        if len(blocks) != before:
+            raise Unreadable(f'{len(blocks)} blocs pour {before} entrées')
+        blocks = [b for i, b in enumerate(blocks) if i not in gone]
     body = []
     for i, m in enumerate(missions):
         if i < len(blocks) and ident(m) not in touched:
@@ -410,7 +478,7 @@ def rewrite(text, doc, missions, touched, when):
         if re.match(r'# schemaVersion \S+ — ', l):
             head[j] = re.sub(r'— .*$', f'— {when}', l)
             break
-    return '\n'.join([*head, 'missions:', *body, *tail, *lines[end:]])
+    return '\n'.join([*head, 'missions:' if body else 'missions: []', *body, *tail, *lines[end:]])
 
 
 # ---------------------------------------------------------------- essai
@@ -464,7 +532,16 @@ def _essai():  # pragma: no cover
         open(os.path.join(d, 'cr', 'missions.yaml'), 'w', encoding='utf-8', newline='').write('missions:\n  - a: |\n      x\n')
         r = bridge(d)
         check(bool(r.get('error')), 'registre illisible : rien écrit')
+        # fiche supprimée par un lot (remove) : son entrée sort du registre ; une entrée changée par la V2 reste
+        open(os.path.join(d, 'cr', 'missions.yaml'), 'w', encoding='utf-8', newline='').write(out2)
+        f2 = os.path.join(d, 'cr', 'reports', '2026', 'CRM-A02-0.json')
+        remove(d, 'cr/reports/2026/CRM-A02-0.json', f2)
+        r = bridge(d)
+        out4 = open(os.path.join(d, 'cr', 'missions.yaml'), encoding='utf-8').read()
+        check(r.get('removed') == ['HEMS|CRM-A02-0|2026-09-23'] and not os.path.exists(f2) and out4.count('  - schemaVersion: 2') == 1, 'fiche supprimée : entrée retirée')
+        check('\n'.join(lines) in out4 and bridge(d) == {'changed': [], 'added': []}, 'les autres entrées gardées mot pour mot ; deuxième passage : rien')
         os.remove(os.path.join(d, 'cr', 'missions.yaml'))
+        open(f2, 'w', encoding='utf-8').write(json.dumps(rec))
         r = bridge(d)
         out3 = open(os.path.join(d, 'cr', 'missions.yaml'), encoding='utf-8').read()
         check(r['added'] and load(out3)['missions'][0]['metadata']['missionId'] == 'CRM-A02-0', 'registre absent : créé')

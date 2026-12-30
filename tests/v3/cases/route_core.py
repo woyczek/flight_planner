@@ -3318,3 +3318,137 @@ def k3364(c):
          'a node that is not finite: no error, never a link (as with the former band of latitude)', what='not finite')
     c.eq({'signature': sig[:2], 'metadata': meta[:2], 'valid': valid[:2], 'segment_ok': seg[:2]}, {'signature': [], 'metadata': [], 'valid': [], 'segment_ok': []},
          f'the same answers as the former expressions ({len(edges)} segments, {len(points)} points, {len(segs)} segments to place), always a boolean', what='same answers')
+
+
+@case('K3261', 'Report bridge: a record deleted by a batch of the launcher (cr/reports/<year>/<id>.json) takes its copy out of the registry cr/missions.yaml (tools/report_bridge.py `remove`, then the next pass of the bridge) — read BEFORE the deletion; an absent or unreadable file retires nothing; an entry the V2 changed, an entry of the old pages and an entry whose key another V3 record still carries stay (and the bridge says it); the last entry leaves `missions: []`; an unreadable registry is never rewritten and the deletion waits for the next pass; the other entries keep their text word for word',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS, 30 Dec 2026 (the Relais, report.8 « supprimer un compte rendu »): the bridge copied every V3 record into the registry and never removed anything: a deleted record stayed in My flights through its copy and its number stayed taken')
+def k3261(c):
+    import json
+    import tempfile
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import report_bridge as RB
+
+    def fiche(n, date='2026-09-23', **extra):
+        return {'schema': 'sog-report/1', 'updated_at': '2026-10-22T08:00:00.000Z', 'by': 'TST', 'schemaVersion': 2, 'family': 'HEMS',
+                'metadata': {'missionId': f'CRM-A{n:02d}-0', 'date': date, 'reportedBy': 'RBR'}, 'remarks': {'observations': f'fiche {n}'}, **extra}
+
+    def put(d, rel, v):
+        full = os.path.join(d, *rel.split('/'))
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        open(full, 'w', encoding='utf-8', newline='').write(v if isinstance(v, str) else json.dumps(v))
+        return full
+
+    def ids(d):
+        return [m['metadata']['missionId'] for m in RB.load(open(os.path.join(d, 'cr', 'missions.yaml'), encoding='utf-8').read())['missions']]
+
+    def drop(d, n, year='2026'):
+        rel = f'cr/reports/{year}/CRM-A{n:02d}-0.json'
+        RB.remove(d, rel, os.path.join(d, *rel.split('/')))
+        return RB.bridge(d)
+
+    got = {}
+    with tempfile.TemporaryDirectory() as d:
+        for n in (1, 2, 3):
+            put(d, f'cr/reports/2026/CRM-A{n:02d}-0.json', fiche(n))
+        RB.bridge(d)
+        reg = os.path.join(d, 'cr', 'missions.yaml')
+        before = open(reg, encoding='utf-8', newline='').read()
+        got['joined'] = ids(d)
+        r = drop(d, 2)
+        got['removed'] = (r.get('removed'), r.get('error'), r.get('note'), ids(d), os.path.exists(os.path.join(d, 'cr', 'reports', '2026', 'CRM-A02-0.json')))
+        after = open(reg, encoding='utf-8', newline='').read()
+        got['others word for word'] = [b in after for b in before.split('  - schemaVersion: 2\n')[1:] if 'CRM-A02-0' not in b]
+        got['again'] = RB.bridge(d)
+        # absent file: the same error as os.remove, nothing retained
+        try:
+            RB.remove(d, 'cr/reports/2026/CRM-A09-0.json', os.path.join(d, 'cr', 'reports', '2026', 'CRM-A09-0.json'))
+            miss = 'no error'
+        except FileNotFoundError:
+            miss = 'FileNotFoundError'
+        got['absent'] = (miss, dict(RB.FORGET))
+        # unreadable record: deleted, retires nothing
+        put(d, 'cr/reports/2026/CRM-A03-0.json', '{ not json')
+        r = drop(d, 3)
+        got['unreadable'] = (ids(d), r.get('removed'), dict(RB.FORGET))
+    with tempfile.TemporaryDirectory() as d:
+        # the V2 changed the entry: it stays, the console says it
+        for n in (1, 2):
+            put(d, f'cr/reports/2026/CRM-A{n:02d}-0.json', fiche(n))
+        RB.bridge(d)
+        reg = os.path.join(d, 'cr', 'missions.yaml')
+        t = open(reg, encoding='utf-8', newline='').read().replace('observations: "fiche 2"', 'observations: "changée par la V2"')
+        open(reg, 'w', encoding='utf-8', newline='').write(t)
+        r = drop(d, 2)
+        got['v2 changed'] = (ids(d), r.get('removed'), 'CRM-A02-0' in (r.get('note') or ''), dict(RB.FORGET))
+        # an old-pages entry without a V3 record: a deletion elsewhere never touches it
+        t = open(reg, encoding='utf-8', newline='').read()
+        open(reg, 'w', encoding='utf-8', newline='').write(t.rstrip('\n') + '\n  - schemaVersion: 2\n    family: "HEMS"\n    metadata:\n      missionId: "OLD-1"\n      date: "2026-01-01"\n')
+        r = drop(d, 1)
+        got['old pages'] = (ids(d), r.get('removed'))
+    with tempfile.TemporaryDirectory() as d:
+        # another V3 record carries the same key: the entry stays
+        put(d, 'cr/reports/2026/CRM-A01-0.json', fiche(1))
+        put(d, 'cr/reports/2026/copie.json', fiche(1))
+        RB.bridge(d)
+        r = drop(d, 1)
+        got['same key'] = (ids(d), r.get('removed'))
+        # the last record: the registry keeps `missions: []` and reads back
+        rel = 'cr/reports/2026/copie.json'
+        RB.remove(d, rel, os.path.join(d, *rel.split('/')))
+        r = RB.bridge(d)
+        text = open(os.path.join(d, 'cr', 'missions.yaml'), encoding='utf-8').read()
+        got['last'] = (r.get('removed'), r.get('error'), RB.load(text)['missions'], 'missions: []' in text)
+    with tempfile.TemporaryDirectory() as d:
+        # a registry the bridge cannot read is never rewritten; the deletion waits for the next pass
+        for n in (1, 2):
+            put(d, f'cr/reports/2026/CRM-A{n:02d}-0.json', fiche(n))
+        RB.bridge(d)
+        reg = os.path.join(d, 'cr', 'missions.yaml')
+        good = open(reg, encoding='utf-8', newline='').read()
+        open(reg, 'w', encoding='utf-8', newline='').write('missions:\n  - a: |\n      x\n')
+        r = drop(d, 2)
+        got['unreadable registry'] = (bool(r.get('error')), open(reg, encoding='utf-8', newline='').read().startswith('missions:\n  - a: |'), len(RB.FORGET))
+        open(reg, 'w', encoding='utf-8', newline='').write(good)
+        r = RB.bridge(d)
+        got['then'] = (r.get('removed'), ids(d), len(RB.FORGET))
+        # a file that is not a record of cr/reports retires nothing
+        put(d, 'cr/autre.json', fiche(1))
+        RB.remove(d, 'cr/autre.json', os.path.join(d, 'cr', 'autre.json'))
+        got['elsewhere'] = (len(RB.FORGET), os.path.exists(os.path.join(d, 'cr', 'autre.json')))
+    with tempfile.TemporaryDirectory() as d:
+        # a record comes from another workstation: its key never reaches the console with a control character, and stays short
+        for fam in ('H\n::FAKE LINE\x1b[31m\u2028x', 'F' * 5000):
+            put(d, 'cr/reports/2026/CRM-A01-0.json', {**fiche(1), 'family': fam})
+            RB.bridge(d)
+            reg = os.path.join(d, 'cr', 'missions.yaml')
+            t = open(reg, encoding='utf-8', newline='').read()
+            open(reg, 'w', encoding='utf-8', newline='').write(t.replace('observations: "fiche 1"', 'observations: "changée par la V2"'))
+            note = drop(d, 1).get('note') or ''
+            got['note ' + fam[:1]] = (len(note.split(' : gardée : ')[-1]) <= RB.NOTE_LEN, [ch for ch in note if ord(ch) < 32 or 0x7F <= ord(ch) <= 0x9F or ch in '\u2028\u2029'], ' : gardée : ' in note)
+        # a record over 256 KiB is not held: its deletion retires nothing (and nothing stays in memory)
+        put(d, 'cr/reports/2026/CRM-A04-0.json', fiche(4, remarks={'observations': 'x' * (300 << 10)}))
+        RB.bridge(d)
+        r = drop(d, 4)
+        got['big'] = (r.get('removed'), 'CRM-A04-0' in ids(d), dict(RB.FORGET))
+    key = lambda n: f'HEMS|CRM-A{n:02d}-0|2026-09-23'
+    c.eq(got, {
+        'joined': ['CRM-A01-0', 'CRM-A02-0', 'CRM-A03-0'],
+        'removed': ([key(2)], None, None, ['CRM-A01-0', 'CRM-A03-0'], False),
+        'others word for word': [True, True],
+        'again': {'changed': [], 'added': []},
+        'absent': ('FileNotFoundError', {}),
+        'unreadable': (['CRM-A01-0', 'CRM-A03-0'], None, {}),
+        'v2 changed': (['CRM-A01-0', 'CRM-A02-0'], None, True, {}),
+        'old pages': (['CRM-A02-0', 'OLD-1'], [key(1)]),
+        'same key': (['CRM-A01-0'], None),
+        'last': ([key(1)], None, [], True),
+        'unreadable registry': (True, True, 1),
+        'then': ([key(2)], ['CRM-A01-0'], 0),
+        'elsewhere': (0, False),
+        'note H': (True, [], True),
+        'note F': (True, [], True),
+        'big': (None, True, {}),
+    }, 'the deleted record takes its entry out, once and only that one; nothing else moves', what='the registry after a deletion')

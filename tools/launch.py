@@ -3591,7 +3591,7 @@ def frame_batch(a, site_ok=False):
             full = fulls[rel]
             if text is None:
                 if os.path.isfile(full):
-                    os.remove(full)
+                    report_bridge.remove(DATA, rel, full)      # os.remove, après avoir lu la clé d'un compte rendu V3 (le pont retire son entrée du registre)
                 continue
             os.makedirs(os.path.dirname(full), exist_ok=True)
             with open(full, 'w', encoding='utf-8', newline='') as f:
@@ -3618,16 +3618,16 @@ def frame_batch(a, site_ok=False):
 
 
 def registry_bridge():
-    """Comptes rendus de la V3 rejoués dans le registre V2 (tools/report_bridge.py) ; vrai si le registre a changé. Un
+    """Comptes rendus de la V3 rejoués dans le registre V2 (tools/report_bridge.py, qui en retire aussi les fiches supprimées) ; vrai si le registre a changé. Un
     registre illisible n'est jamais réécrit : la raison est dite dans la console du lanceur."""
     try:
         r = report_bridge.bridge(DATA)
     except Exception as e:  # le pont ne bloque jamais un lot ni un échange
         say(f'Pont du registre (cr/missions.yaml) : {type(e).__name__}: {_clean(e)}')      # la console du lanceur seulement
         r = {}
-    if r.get('error'):
-        say(f'Pont du registre (cr/missions.yaml) : {r["error"]}')
-    return bool(r.get('changed') or r.get('added'))
+    if r.get('error') or r.get('note'):
+        say(f'Pont du registre (cr/missions.yaml) : {r.get("error") or r["note"]}')
+    return bool(r.get('changed') or r.get('added') or r.get('removed'))
 
 
 # ---- V3 frame : relais des appels sortants des modules (ctx.net, frame/app.js) : CORS et clés restent ici. Sites relayés
