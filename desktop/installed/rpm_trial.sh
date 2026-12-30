@@ -215,11 +215,30 @@ EOF
   rpm -qa | sort > "$KEEP/packages-before.txt"
   snapshot > "$KEEP/files-before.txt"
 
+  # the package recommends python3-pip (the script of the optional libraries needs pip): read before, judged after
+  say "pip before the installation"
+  if command -v python3 > /dev/null 2>&1 && python3 -m pip --version > /dev/null 2>&1; then
+    pip_before=present
+    echo "pip is already in this image: that the installation brings it is NOT proved by this run"
+  else
+    pip_before=absent
+    echo "no pip in this image (python3: $(command -v python3 || echo none)): the installation has to bring it"
+  fi
+
   say "dnf install, the command of the tutorial"
   ls -l /pkg/*.rpm
   # the size of each log file, taken here: what follows it is what this run made the package manager write
   log_mark
   dnf install -y /pkg/*.rpm
+
+  say "pip after the installation"
+  if ! python3 -m pip --version > /dev/null 2>&1; then
+    echo "::error::« dnf install » of the package left python3 without pip: the script of the optional libraries cannot run"
+    exit 1
+  fi
+  python3 -m pip --version | tr -cd '[:print:]\n' | cut -c1-200 | sed 's/^/  | /'
+  rpm -q python3-pip
+  echo "verdict: pip before « dnf install »: $pip_before; after: present, brought with the package (it recommends python3-pip)"
 
   say "The log of the package manager, cut at the size each file had before « dnf install »"
   log_split

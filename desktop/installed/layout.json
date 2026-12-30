@@ -9,7 +9,7 @@
   "icon": "assets/favicon-flight.svg",
   "terminal": true,
   "depends": ["git"],
-  "recommends": ["git-lfs", "xdg-utils"],
+  "recommends": ["git-lfs", "xdg-utils", "python3-pip"],
   "entries": [
     {
       "id": "pilot",
