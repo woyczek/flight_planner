@@ -192,11 +192,20 @@ def csv(v):
     return [x.strip() for x in v.split(',') if x.strip()] if v else []
 
 
+_GIT_HEAD = []        # the branch and head of the checkout, read ONCE at the start of the pass (30 Dec 2026): a case that replaces subprocess.Popen for a moment (regen_reads, « no network or process in this case ») made the partial report of a running pass crash on its own `git log`
+
+
 def git_head():
-    p = subprocess.run(['git', 'log', '-1', '--format=%h %s'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace')
-    b = subprocess.run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8',
-                       errors='replace')
-    return f'{b.stdout.strip()} @ {p.stdout.strip()[:90]}'
+    if _GIT_HEAD:
+        return _GIT_HEAD[0]
+    try:
+        p = subprocess.run(['git', 'log', '-1', '--format=%h %s'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace')
+        b = subprocess.run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8',
+                           errors='replace')
+    except Exception as e:  # noqa: BLE001 - a report is never worth the pass: the head is said unknown, and tried again at the next report
+        return f'? @ head unread ({type(e).__name__})'
+    _GIT_HEAD.append(f'{b.stdout.strip()} @ {p.stdout.strip()[:90]}')
+    return _GIT_HEAD[0]
 
 
 def select_cases(args, registry):
@@ -559,6 +568,7 @@ def main():
     ap.add_argument('--jobs', type=int, default=DEFAULT_JOBS, help=f'worker processes (default {DEFAULT_JOBS}: a wide pass names its number, at the end of the day; 1 runs in this process)')
     ap.add_argument('--resume', nargs='?', const='', default=None, metavar='JOURNAL', help='continue the pass of the latest journal of tests/v3/runs/ of the SAME head, tracked files and selection (or the file named): the runs that passed are kept, the others are played; --jobs may change')
     ap.add_argument('--list', action='store_true', help='show the areas, the journeys and the cases chosen, and exit (nothing runs)')
+    git_head()      # read now, before any case runs (see _GIT_HEAD)
     args = ap.parse_args()
     lib.net_guard()      # the network of this pass is cut before anything is read or imported (G1, 22 Dec 2026); the workers cut theirs (lib.worker_init)
     os.environ[lib.DATA_GUARD_ENV] = args.data_guard      # the workers of the pass read the mode here
