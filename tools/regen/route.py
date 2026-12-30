@@ -18,6 +18,7 @@ import datetime
 import os
 import re
 import sys
+import threading
 
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if TOOLS not in sys.path:
@@ -26,6 +27,7 @@ import regen_jobs  # noqa: E402  (le socle : merge_pending, inside, clean_error)
 
 MAX_BOOKS = 12
 _STAND_IN = []      # [dossier, fichier] : l'unique livre vide de ce processus (voir _book)
+_STAND_IN_LOCK = threading.Lock()      # sa création, une fois, même quand deux fils la demandent ensemble
 BOOK_MAX = 64 * 1024 * 1024
 DATA_REL = ('route',)
 RAD_REL = ('local', 'rad')      # D5 (the ergonomist, 23 Dec 2026): the RAD AND the FRA points live on the workstation, never in the data repository: one file per cycle and per kind in this one folder, `rad_<start of the cycle>.json.gz` and `fra_<start>.json.gz` = [ the book of that cycle ]
@@ -124,18 +126,19 @@ def _book(data, date):
     rad_file = _paths(data, date)[0]
     if os.path.isfile(rad_file):
         return rad_file, False
-    if not _STAND_IN or not os.path.isfile(_STAND_IN[1]):
-        import atexit
-        import gzip
-        import shutil
-        import tempfile
-        folder = tempfile.mkdtemp(prefix='sog-norad-')
-        atexit.register(shutil.rmtree, folder, True)
-        path = os.path.join(folder, 'rad.json.gz')
-        with gzip.open(path, 'wt', encoding='utf-8') as f:
-            f.write('[]')
-        _STAND_IN[:] = [folder, path]
-    return _STAND_IN[1], True
+    with _STAND_IN_LOCK:      # route/warm (une lecture parallèle) et un calcul peuvent arriver ensemble au premier démarrage sans livre : UN seul dossier, jamais deux chemins (BUGS, 30 déc. 2026)
+        if not _STAND_IN or not os.path.isfile(_STAND_IN[1]):
+            import atexit
+            import gzip
+            import shutil
+            import tempfile
+            folder = tempfile.mkdtemp(prefix='sog-norad-')
+            atexit.register(shutil.rmtree, folder, True)
+            path = os.path.join(folder, 'rad.json.gz')
+            with gzip.open(path, 'wt', encoding='utf-8') as f:
+                f.write('[]')
+            _STAND_IN[:] = [folder, path]
+        return _STAND_IN[1], True
 
 
 def _decide(data, date):
@@ -573,6 +576,7 @@ def fra_points(job, args, ctx):
 
 # ----------------------------------------------------------------------------------------------------------------------- route/warm
 WARM_KEYS = {'date'}
+WARM_BESIDE = regen_jobs.SIDE | (regen_jobs.BACKGROUND - {('route', 'rad-take')})      # les travaux à côté desquels warm lit : le calcul (il tient le verrou : « busy »), le sol et les cartes (ils n'écrivent rien que le Nav lit)
 
 
 def check_warm(a):
@@ -599,6 +603,9 @@ def warm(job, args, ctx):
     from route_engine import plan
     data = ctx['data']
     if regen_jobs.merge_pending(ctx):
+        return {'ok': True, 'warm': 'skipped'}
+    busy = ctx['running']() if callable(ctx.get('running')) else None      # Sécurisation (30 déc. 2026) : un travail qui peut écrire ce que le Nav lit (une construction, une lecture des procédures, un RAD pris) tient la place :
+    if isinstance(busy, dict) and (busy.get('set'), busy.get('verb')) not in WARM_BESIDE:      # aucune lecture de la base à côté (sous Windows, un renommage refusé pendant qu'un fichier est ouvert finit en échec d'écriture)
         return {'ok': True, 'warm': 'skipped'}
     date = flight_date(args)
     rad_file, _no_rad, fra_book = _decide(data, date)

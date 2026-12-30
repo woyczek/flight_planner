@@ -3861,7 +3861,7 @@ def k3365(c):
 
 
 @case('K3366', 'Launcher, route/warm (30 Dec 2026): the verb that prepares the context of the first computation takes the date of the flight ONLY (any other field, a date that cannot be read or longer than 40 characters: refused 400); '
-      'it is a pure read beside any job (PARALLEL and READ_ONLY, in the client list too), it writes nothing under data/, says « built » then « ready » on a base, « no-base » without one, « skipped » while a merge waits in data/',
+      'it is a pure read beside any job (PARALLEL and READ_ONLY, in the client list too), it writes nothing under data/, says « built » then « ready » on a base, « no-base » without one, « skipped » while a merge waits in data/ or while a job that can write what the Nav reads holds the place',
       'K', static=True, tags=('route', 'launcher'),
       rule='the relay\'s conditions (29 Dec 2026): the preparation never delays a gesture (a read beside the job, never the place), its failure is silent, without a base it does nothing. Red before: the verb does not exist')
 def k3366(c):
@@ -3891,6 +3891,10 @@ def k3366(c):
             first = fn(RJ.Job('route', 'warm', {}), {'date': '2026-11-09'}, ctx)
             second = fn(RJ.Job('route', 'warm', {}), {'date': '2026-11-09'}, ctx)
             c.eq((first, second, tree(data) == before), ({'ok': True, 'warm': 'built'}, {'ok': True, 'warm': 'ready'}, True), 'built, then ready; nothing written under data/', what='base')
+            P.drop_contexts()
+            held = lambda key: {'data': data, 'running': lambda: {'set': key[0], 'verb': key[1], 'state': 'running'}}
+            c.eq([fn(RJ.Job('route', 'warm', {}), {'date': '2026-11-09'}, held(k)).get('warm') for k in (('base', 'build'), ('proc', 'eaip-fetch'), ('route', 'rad-take'), ('ground', 'fetch'))],
+                 ['skipped', 'skipped', 'skipped', 'built'], 'a job that can write what the Nav reads holds the place: nothing is read beside it; beside the ground layer it reads', what='beside a job')
             empty = os.path.join(td, 'empty')
             os.makedirs(os.path.join(empty, '.git'))
             c.eq(fn(RJ.Job('route', 'warm', {}), {}, {'data': empty}), {'ok': True, 'warm': 'no-base'}, 'without a base nothing is read', what='no base')
