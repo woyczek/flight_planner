@@ -2369,6 +2369,186 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
         });
         check('the storage lifted, the next conditional write goes through (the aborted transaction left nothing behind)', again
           ?.stale === false && (await kept()).mission === 'AFTER', again);
+      },
+    // ---- le document tenu ouvert par un formulaire (frame/lib/held_doc.js) : relu quand il change ailleurs, enregistré seulement s'il est encore celui qui a été lu, sinon la
+    // question, puis « Enregistrer ma version » remplace ET garde l'autre version aux conflits
+    async 'held document: reloaded when changed elsewhere (never while typing, never over an edit), saved only over what was read, « my version » keeps the other one in the conflicts'
+      () {
+        const p = 'pilot/TST/cr1.json',
+          T = n => new Date(Date.UTC(2026, 11, 30, 9, 0, n)).toISOString();
+        const d = await fresh({
+          [p]: JSON.stringify({
+            n: 1,
+            updated_at: T(1)
+          })
+        });
+        const v = FD.adapter({
+          id: 'vol',
+          reads: ['pilot/'],
+          writes: [{
+            prefix: 'pilot/',
+            merge: 'record'
+          }]
+        });
+        await v.sync();
+        const {
+          heldDoc
+        } = await import(`${location.origin}/frame/lib/held_doc.js`).catch(e => ({
+          error: e
+        }));
+        check('frame/lib/held_doc.js exports heldDoc', typeof heldDoc === 'function');
+        if (typeof heldDoc !== 'function') return;
+        const notes = [],
+          asks = [],
+          gone = [],
+          applied = [],
+          wait = ms => new Promise(r => setTimeout(r, ms));
+        let answer = true,
+          isDirty = false;
+        const ctx = {
+          data: v,
+          t: row => row[0],
+          notify: (text, kind, o) => notes.push({
+            text,
+            kind,
+            o
+          }),
+          ask: async (text, o) => (asks.push({
+            text,
+            o
+          }), answer),
+          dismissNote: k => gone.push(k)
+        };
+        const h = heldDoc(ctx, p, {
+          apply: x => applied.push(x),
+          dirty: () => isDirty
+        });
+        await h.ready;
+        check('opened: the version read is the one held', h.value?.n === 1, h.value);
+        // son propre enregistrement : ni rechargement ni note « modifié ailleurs »
+        const mine = await h.save({
+          n: 2,
+          updated_at: T(1)
+        });
+        await wait(80);
+        check('its own save is written (date renewed) and says nothing', mine.ok === true && (await v.get(p)).n === 2 && (await v.get(p))
+          .updated_at !== T(1) && !applied.length && !notes
+          .length, [mine, applied, notes]);
+        // un autre écrivain, formulaire intact : rechargé, note ordinaire
+        await v.put(p, {
+          n: 3,
+          updated_at: T(30)
+        });
+        await wait(80);
+        check('changed elsewhere, form untouched: reloaded, an ordinary note (info), the new version held', applied.length === 1 &&
+          applied[0].n === 3 && notes.length === 1 && notes[0].kind ===
+          'info' && notes[0].text.startsWith('Modifié sur un autre appareil : la version') && h.value.n === 3, [applied, notes]);
+        // un champ au focus : jamais pendant la frappe, à la sortie du champ
+        const box = document.createElement('input');
+        document.body.append(box);
+        box.focus();
+        await v.put(p, {
+          n: 4,
+          updated_at: T(40)
+        });
+        await wait(80);
+        check('a field has the focus: nothing is reloaded while it has it', applied.length === 1 && h.value.n === 3, [applied.length, h
+          .value
+        ]);
+        box.blur();
+        await wait(80);
+        check('at the exit of the field: reloaded', applied.length === 2 && applied[1].n === 4 && h.value.n === 4, [applied.length, h
+          .value
+        ]);
+        box.remove();
+        // une saisie en cours : rien n'est écrasé, avertissement avec « Recharger » qui passe par la question
+        isDirty = true;
+        notes.length = 0;
+        await v.put(p, {
+          n: 5,
+          updated_at: T(50)
+        });
+        await wait(80);
+        check('changed during an edit: a warning note with « Recharger », nothing applied, the edit stays', notes.length === 1 && notes[0]
+          .kind === 'warn' && notes[0].o.action?.label === 'Recharger' && applied
+          .length === 2 && h.value.n === 4, [notes, applied.length]);
+        answer = false;
+        await notes[0].o.action.run();
+        check('« Recharger » asks first (the frame question, the destructive gesture, danger); « Annuler » keeps the edit', asks
+          .length === 1 && asks[0].text === 'Votre saisie sera perdue.' && asks[0].o.danger === true && asks[
+            0].o.ok === 'Recharger' && applied.length === 2, [asks, applied.length]);
+        // enregistrement refusé : la question ; « Annuler » n'écrit rien
+        answer = false;
+        asks.length = 0;
+        const no = await h.save({
+          n: 9,
+          updated_at: T(1)
+        });
+        check(
+          'saving over a document that changed since it was opened: the question, « Annuler » writes nothing and the other version stays',
+          no.ok === false && no.cancelled === true && asks.length === 1 &&
+          asks[0].text.startsWith('Modifié sur un autre appareil depuis l’ouverture') && asks[0].o.ok === 'Enregistrer ma version' && (
+            await v.get(p)).n === 5, [no, asks, await v.get(p)]);
+        // « Enregistrer ma version » : écrit ET garde la version remplacée aux conflits
+        answer = true;
+        const yes = await h.save({
+          n: 9,
+          updated_at: T(1)
+        });
+        const lost = (await FD.conflicts()).filter(c => c.path === p && c.side === 'remote' && JSON.parse(c.lost).n === 5);
+        check('« Enregistrer ma version » writes it AND keeps the version replaced in the conflicts (readable, restorable)', yes.ok ===
+          true && yes.replaced === true && (await v.get(p)).n === 9 && lost.length === 1 && JSON.parse(lost[0].kept).n ===
+          9, [yes, await v.get(p), lost]);
+        // le même geste avec { override: true } : sans question
+        isDirty = false;
+        await v.put(p, {
+          n: 10,
+          updated_at: T(70)
+        });
+        await wait(80);
+        asks.length = 0;
+        const direct = await h.save({
+          n: 11
+        }, {
+          override: true
+        });
+        check('save(next, { override: true }) replaces without asking', direct.ok === true && asks.length === 0 && (await v.get(p)).n ===
+          11, [direct, asks]);
+        h.stop();
+        // un texte sans date (un fichier YAML) : la comparaison porte sur le texte lu
+        const y = 'pilot/TST/atelier.yaml';
+        await v.put(y, 'a: 1\n');
+        const t = heldDoc(ctx, y, {
+          apply: x => applied.push(x),
+          dirty: () => true,
+          text: true
+        });
+        await t.ready;
+        await v.put(y, 'a: 2\n');
+        await wait(80);
+        answer = false;
+        asks.length = 0;
+        const tno = await t.save('a: 3\n');
+        check('a text document (no date): the stale save asks, « Annuler » leaves the other text', tno.cancelled === true && asks
+          .length === 1 && (await v.get(y)) === 'a: 2\n', [tno, await v.get(y)]);
+        answer = true;
+        const tyes = await t.save('a: 3\n');
+        check('a text document: « my version » replaces and keeps the other text in the conflicts', tyes.replaced === true && (await v
+          .get(y)) === 'a: 3\n' && (await FD.conflicts()).some(c => c.path === y && c.lost === 'a: 2\n'), [tyes, await v.get(y)]);
+        check('put with expect { text }: the kept text must be the one read (null: absent)', (await v.put(y, 'z', {
+          expect: {
+            text: 'a: 2\n'
+          }
+        })).stale === true && (await v.put(y, 'a: 4\n', {
+          expect: {
+            text: 'a: 3\n'
+          }
+        })).stale === false && (await v.put('pilot/TST/new.yaml', 'n: 1\n', {
+          expect: {
+            text: null
+          }
+        })).stale === false);
+        t.stop();
       }
   };
   async function runAll() {
