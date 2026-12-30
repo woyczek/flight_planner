@@ -723,7 +723,10 @@ et les retire d’un appui. Un « — » à la place du bloc : compte rendu sans
 sans compte rendu. Sur un ordinateur, la ligne montre aussi l’aéronef et le numéro du compte rendu.
 
 <a id="flightlog-detail"></a>**Le détail d’un vol.** Touchez une ligne pour la déplier : d’où vient le vol (compte rendu, journal du site, réseau
-IVAO ou VATSIM), son heure, l’aéronef, la mission et les remarques.
+IVAO ou VATSIM), son heure, l’aéronef, la mission et les remarques. Un vol fait sur un aéronef de la flotte de la compagnie dit aussi
+son coût : les heures de bloc fois le coût horaire, plus le carburant consommé fois son prix, calculés comme sur la fiche de l’aéronef
+(sans la maintenance, qui appartient à l’aéronef). « au moins » dit qu’une part manque, et pourquoi. Rien n’est dit d’un vol perso ou
+d’une autre compagnie, ni quand la compagnie n’a réglé ni coût horaire ni prix du carburant.
 
 <a id="flightlog-report"></a>**Écrire ou ouvrir le compte rendu.** Sur un vol qui n’en a pas, « Écrire le CR » ouvre un compte rendu neuf, déjà
 rempli avec ce vol — date, aéronef, indicatif, terrains — et une famille de mission proposée. Sur un vol qui en a un,

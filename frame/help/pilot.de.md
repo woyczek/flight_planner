@@ -760,7 +760,11 @@ ein Bericht ohne Zeiten.
 ohne Bericht. Auf einem Computer zeigt die Zeile auch das Luftfahrzeug und die Nummer des Berichts.
 
 <a id="flightlog-detail"></a>**Die Einzelheiten eines Flugs.** Tippen Sie auf eine Zeile, um sie aufzuklappen: woher der Flug stammt (Bericht,
-Website-Flugbuch, IVAO- oder VATSIM-Netz), seine Uhrzeit, das Luftfahrzeug, der Einsatz und die Bemerkungen.
+Website-Flugbuch, IVAO- oder VATSIM-Netz), seine Uhrzeit, das Luftfahrzeug, der Einsatz und die Bemerkungen. Ein Flug auf einem
+Luftfahrzeug der Flotte der Fluggesellschaft nennt auch seine Kosten: die Blockstunden mal die Stundenkosten, plus der verbrauchte
+Kraftstoff mal seinem Preis, berechnet wie auf dem Blatt des Luftfahrzeugs (ohne die Wartung, die zum Luftfahrzeug gehört).
+„mindestens“ sagt, dass ein Teil fehlt, und warum. Für einen persönlichen Flug oder einen einer anderen Fluggesellschaft wird nichts
+genannt, ebenso wenig, wenn die Fluggesellschaft weder Stundenkosten noch Kraftstoffpreis eingestellt hat.
 
 <a id="flightlog-report"></a>**Den Bericht schreiben oder öffnen.** Bei einem Flug ohne Bericht öffnet „Bericht schreiben“ einen neuen Bericht,
 bereits mit diesem Flug ausgefüllt — Datum, Luftfahrzeug, Rufzeichen, Flugplätze — und mit einer vorgeschlagenen

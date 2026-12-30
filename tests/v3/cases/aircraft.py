@@ -3862,3 +3862,69 @@ def k3498(c):
         c.page.locator('[data-module=aircraft] [data-pane=sheet] [data-costs]').scroll_into_view_if_needed()
         c.shot('K3498_couts_manques_390.png')
     c.check_errors()
+
+
+
+_K3499_OPEN = r"""(day) => { const b = [...document.querySelectorAll('[data-module=flightlog] .f-list > [data-key] > button.f-item')]
+    .find(x => x.innerText.includes(day) && x.getAttribute('aria-expanded') === 'false'); if (b) b.click(); return !!b }"""
+_K3499_READ = r"""() => { const d = document.querySelector('[data-module=flightlog] .fl-detail [data-flcost]'), t = e => (e?.textContent || '').replace(/[\s\u00a0\u202f]+/g, ' ').trim();
+  if (!d) return null;
+  return { label: t(d.previousElementSibling), total: t(d.querySelector('[data-cost-flights]')), parts: [...d.querySelectorAll('[data-cost-parts] > span')].map(t),
+    missing: [...d.querySelectorAll('[data-cost-missing] > span')].map(t), link: d.querySelector('[data-cost-settings] a')?.getAttribute('href') || '' } }"""
+
+
+def _k3499_flight(c, day):
+    c.until(f"document.querySelectorAll('[data-module=flightlog] .f-list > [data-key]').length > 3", timeout=20000, what='the list of Mes vols')
+    c.until("!!document.querySelector('[data-module=flightlog] details[data-fleet-block]')", timeout=20000, what='the state of the aircraft is read')
+    c.eq(c.js(_K3499_OPEN, day), True, f'the flight of {day} is in the list', what='open')
+    c.until("!!document.querySelector('[data-module=flightlog] .fl-detail')", what='its detail')
+    return c.js(_K3499_READ)
+
+
+@case('K3499', 'SOG-0990, the cost of ONE flight in its detail of Mes vols (the ergonomist\'s direction, 30 Dec 2026; the user: « le coût est sur les appareils, '
+      'et dans mes vols également »): « Coût » after « CR », the flight\'s hours × hourly cost + fuel used × price (no maintenance: an event belongs to the '
+      'aircraft), its parts muted under it, « au moins » and a short cause when a part is missing, NO link; no pair when nothing is set (neither hourly '
+      'cost nor fuel price), nor for a flight the fleet does not count (another airline, perso)', 'K', tags=('aircraft', 'flightlog'), designs=('standard',),
+      screens=True, night=False, rule='invented fleet, reports and settings')
+def k3499(c):
+    if c.lang != 'fr':
+        return
+    c.page.clock.install(time=_FS_TODAY)
+    no_examples(c)
+    perso = _fs_report('X-909A', '2031-06-05', '10:00', 'F-XQ12', 'BE20', 60, 'LFXD', 300, 'perso')
+    base = [d for d in _hist_docs() if d[0] != 'airline/settings.json'] + [perso]
+    sets = lambda v: base + [['airline/settings.json', v, 'document']]
+    full = {'currency': 'EUR', 'hourlyCost': 600, 'fuel': {'price': {'value': 1.8, 'per': 'kg'}}}
+    # 1. whole: X-900A, 95 min × 600 / 60 = 950 ; 1 040 − 640 = 400 kg × 1,8 = 720
+    c.open('flightlog', docs=sets(full), aero_extra=_FS_AERO)
+    r = _k3499_flight(c, '12 juin')
+    c.eq(r, {'label': 'Coût', 'total': '1 670 EUR', 'parts': ['heures 950 EUR', 'carburant 720 EUR'], 'missing': [], 'link': ''},
+         'the whole cost of the flight, its two parts under it', what='whole')
+    if c.width in (390, 1280):
+        c.page.locator('[data-module=flightlog] .fl-detail').scroll_into_view_if_needed()
+        c.shot(f'K3499_vol_entier_{c.width}.png')
+    # 2. partial, no fuel noted: X-901A, 80 min
+    r = _k3499_flight(c, '3 juin')
+    c.eq(r, {'label': 'Coût', 'total': 'au moins 800 EUR', 'parts': ['heures 800 EUR'], 'missing': ['Aucun carburant noté dans le compte rendu.'], 'link': ''},
+         'X-901A, 80 min, no fuel noted: « au moins », the cause said, no link', what='partial, fuel')
+    if c.width == 390:
+        c.page.locator('[data-module=flightlog] .fl-detail').scroll_into_view_if_needed()
+        c.shot('K3499_vol_partiel_390.png')
+    # 5. a flight the fleet does not count: another airline (X-907A), perso (X-909A)
+    c.eq(_k3499_flight(c, '15 mai'), None, 'X-907A belongs to another airline: no cost', what='other airline')
+    c.eq(_k3499_flight(c, '5 juin'), None, 'X-909A is a perso flight: no cost', what='perso')
+    c.check_errors()
+    # 3. partial for a setting: the hourly cost only
+    c.open('flightlog', docs=sets({'currency': 'EUR', 'hourlyCost': 600}), aero_extra=_FS_AERO)
+    r = _k3499_flight(c, '12 juin')
+    c.eq(r, {'label': 'Coût', 'total': 'au moins 950 EUR', 'parts': ['heures 950 EUR'], 'missing': ['Prix du carburant non réglé.'], 'link': ''},
+         'no fuel price: « au moins », the hours, the short cause, no link', what='partial, setting')
+    if c.width == 390:
+        c.page.locator('[data-module=flightlog] .fl-detail').scroll_into_view_if_needed()
+        c.shot('K3499_vol_reglage_390.png')
+    c.check_errors()
+    # 4. nothing set (the currency alone): no pair at all
+    c.open('flightlog', docs=sets({'currency': 'EUR'}), aero_extra=_FS_AERO)
+    c.eq(_k3499_flight(c, '12 juin'), None, 'neither hourly cost nor fuel price: no « Coût » under the flight (the sheet of Flotte says the causes once)',
+         what='nothing set')
+    c.check_errors()

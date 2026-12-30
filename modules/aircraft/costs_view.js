@@ -5,6 +5,7 @@
 // chemin vers Réglages › Administration › « Coûts et maintenance » quand une cause est un réglage absent. Le calcul est fleet_costs.js ;
 // les mots, ici seulement. Rien n'est écrit.
 //   TX ; PERIODS ; costsHtml(ctx, { costs, period }) → le groupe ; COSTS_STYLE : son style, posé par l'hôte
+//   flightCostHtml(ctx, cost) → le coût d'UN vol en <dt>/<dd>, pour le détail d'un vol de Mes vols (rien sans montant) ; FLIGHT_COST_STYLE
 import '../../frame/lib/esc.js';
 import {
   fmtDur
@@ -70,6 +71,22 @@ export const TX = {
   ],
   blockN: ['{n} vols sans heures de bloc dans leur compte rendu', '{n} flights with no block times in their report',
     '{n} Flüge ohne Blockzeiten im Bericht', '{n} vuelos sin horas de calzos en su informe'
+  ],
+  // le coût d'UN vol, dans son détail de Mes vols : le libellé, puis ce qui manque, sans nombre de vols ni lien (l'ergonome, 30 déc. 2026 :
+  // le pilote n'y peut rien, le chemin vers les réglages vit sur la fiche de Flotte)
+  oneLabel: ['Coût', 'Cost', 'Kosten', 'Coste'],
+  one_hourly: ['Coût horaire non réglé.', 'No hourly cost set.', 'Keine Stundenkosten eingestellt.', 'Coste por hora no ajustado.'],
+  one_price: ['Prix du carburant non réglé.', 'No fuel price set.', 'Kein Kraftstoffpreis eingestellt.',
+    'Precio del combustible no ajustado.'
+  ],
+  one_density: ['Densité du carburant inconnue.', 'Fuel density not known.', 'Kraftstoffdichte unbekannt.',
+    'Densidad del combustible desconocida.'
+  ],
+  one_fuel: ['Aucun carburant noté dans le compte rendu.', 'No fuel noted in the report.', 'Kein Kraftstoff im Bericht notiert.',
+    'Ningún combustible anotado en el informe.'
+  ],
+  one_block: ['Aucune heure de bloc dans le compte rendu.', 'No block times in the report.', 'Keine Blockzeiten im Bericht.',
+    'Ninguna hora de calzos en el informe.'
   ],
   // le titre de la carte de Réglages (frame/settings/admin_links.js), tel quel
   settings: ['Coûts et maintenance', 'Costs and maintenance', 'Kosten und Wartung', 'Costes y mantenimiento']
@@ -146,9 +163,33 @@ export function costsHtml(ctx, {
   return `<section class="ac-costs" data-costs>${head}${lines.join('')}</section>`;
 }
 
+/** Le coût d'UN vol (oneFlightCost de fleet_costs.js) en paire <dt>/<dd> du détail de Mes vols : le total (« au moins » quand une part
+ *  manque), ses parts dessous, puis ce qui manque, une phrase courte par cause, sans lien. '' sans montant du tout (ni coût horaire ni prix
+ *  du carburant réglés : la compagnie ne se sert pas de la fonction, la fiche de Flotte dit les causes une fois), et sans coût (vol hors
+ *  flotte, d'une autre compagnie, perso, avant l'acquisition, état pas encore lu). */
+export function flightCostHtml(ctx, c) {
+  if (!c || c.total === null) return '';
+  const t = (row, v) => ctx.t(row, v),
+    cur = c.currency || '',
+    parts = [];
+  if (c.hours !== null) parts.push(`<span>${esc(t(TX.hours, { c: money(ctx, c.hours, cur) }))}</span>`);
+  if (c.fuel !== null) parts.push(`<span>${esc(t(TX.fuel, { c: money(ctx, c.fuel, cur) }))}</span>`);
+  const total = money(ctx, c.total, cur),
+    miss = c.missing.map(k => `<span data-cause="${esc(k)}">${esc(t(TX[`one_${k}`]))}</span>`).join('');
+  return `<dt>${esc(t(TX.oneLabel))}</dt><dd class="ac-cone" data-flcost><span class="ac-cline" data-cost-flights><span>${esc(c.missing.length ?
+    t(TX.atLeast, { c: total }) : total)}</span></span><span class="ac-cline f-muted" data-cost-parts>${parts.join('')}</span>${miss ?
+    `<span class="ac-cmiss" data-cost-missing>${miss}</span>` : ''}</dd>`;
+}
+
 export const COSTS_STYLE = `[data-module="aircraft"] .ac-costs{margin:12px 0;padding-top:8px;border-top:1px solid var(--sog-border)}
 [data-module="aircraft"] .ac-chead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 [data-module="aircraft"] .ac-chead h3{margin:0}
 [data-module="aircraft"] .ac-cline{display:flex;flex-wrap:wrap;gap:0 1em;margin:6px 0}
 [data-module="aircraft"] .ac-cline>span{white-space:nowrap}
 [data-module="aircraft"] .ac-cmiss{margin:6px 0;padding-left:1.2em;color:var(--sog-muted);font-size:var(--sog-size-s)}`;
+/** Le style du coût d'un vol, posé par Mes vols : ses lignes l'une sous l'autre, les morceaux insécables. */
+export const FLIGHT_COST_STYLE = `.ac-cone>span{display:block}
+.ac-cone .ac-cline{display:flex;flex-wrap:wrap;gap:0 1em;margin:0}
+.ac-cone .ac-cline>span{white-space:nowrap}
+.ac-cone .ac-cmiss{color:var(--sog-muted);font-size:var(--sog-size-s)}
+.ac-cone .ac-cmiss>span{display:block}`;

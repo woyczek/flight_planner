@@ -738,7 +738,10 @@ quita de un toque. Un «—» en lugar del bloque: un informe sin horas.
 vuelo sin informe. En un ordenador, la línea muestra también la aeronave y el número del informe.
 
 <a id="flightlog-detail"></a>**El detalle de un vuelo.** Toque una línea para desplegarla: de dónde viene el vuelo (informe, diario del sitio, red
-IVAO o VATSIM), su hora, la aeronave, la misión y las observaciones.
+IVAO o VATSIM), su hora, la aeronave, la misión y las observaciones. Un vuelo hecho en una aeronave de la flota de la aerolínea da
+también su coste: las horas de calzos por el coste por hora, más el combustible consumido por su precio, calculados como en la ficha
+de la aeronave (sin el mantenimiento, que pertenece a la aeronave). «al menos» dice que falta una parte, y por qué. No se da nada para
+un vuelo personal o de otra aerolínea, ni cuando la aerolínea no ha ajustado ni coste por hora ni precio del combustible.
 
 <a id="flightlog-report"></a>**Escribir o abrir el informe.** En un vuelo que no lo tiene, «Escribir el informe» abre un informe nuevo, ya rellenado
 con este vuelo — fecha, aeronave, indicativo, aeródromos — y una familia de misión propuesta. En un vuelo que lo tiene,

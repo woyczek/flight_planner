@@ -720,7 +720,10 @@ instead of the block time: a report without times.
 without a report. On a computer, the line also shows the aircraft and the report number.
 
 <a id="flightlog-detail"></a>**The details of a flight.** Touch a line to unfold it: where the flight comes from (report, website log, IVAO or
-VATSIM network), its time, the aircraft, the mission and the notes.
+VATSIM network), its time, the aircraft, the mission and the notes. A flight made on an aircraft of the airline’s fleet also gives its
+cost: the block hours times the hourly cost, plus the fuel used times its price, computed as on the aircraft’s sheet (without the
+maintenance, which belongs to the aircraft). "at least" says that a part is missing, and why. Nothing is given for a personal flight
+or one of another airline, nor when the airline has set neither an hourly cost nor a fuel price.
 
 <a id="flightlog-report"></a>**Writing or opening the report.** On a flight without one, “Write the report” opens a new report, already filled in
 with this flight — date, aircraft, callsign, airfields — and a suggested mission family. On a flight that has one,

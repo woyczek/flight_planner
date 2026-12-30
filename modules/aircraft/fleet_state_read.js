@@ -1,7 +1,8 @@
 // V3 aircraft — la LECTURE de l'état des aéronefs et le rendu de sa LIGNE (SOG-0988, découpé pour SOG-0992) : sans carte ni style, pour qui
 // ne veut que l'état d'un aéronef (Carburant, sous l'aéronef choisi) comme pour la vue (fleet_state_view.js : Flotte et Mes vols). Les mots
 // (TX) et le rendu de la ligne ne s'écrivent qu'ici. Le calcul est fleet_state.js ; rien n'est écrit.
-//   loadFleetState(ctx, { flights, alive }) → état de toute la flotte (fleetState + libellés, signes, positions des terrains) ; null sans aéronef
+//   loadFleetState(ctx, { flights, alive }) → état de toute la flotte (fleetState + libellés, signes, positions des terrains ; costOf(clé,
+//     depuis) et flightCostOf(vol) : les coûts, fleet_costs.js) ; null sans aéronef
 //   inFleet(ctx, reg) → la compagnie courante a-t-elle cet aéronef (ni retiré, ni absent) ? Une lecture de la flotte, aucune de cr/
 //   currencyOf(settings) → la monnaie de la compagnie ou '' ; previewOf(ctx, aircraft, { flights }) → la ligne d'état d'un aéronef tel que l'éditeur le tient (SOG-0989)
 //   stateOf(ctx, reg, { alive }) → { row, settings } | null : l'état d'UN aéronef ; la flotte d'abord, les comptes rendus (cr/) SEULEMENT s'il
@@ -19,7 +20,8 @@ import {
   fleetRead
 } from './registry_read.js';
 import {
-  aircraftCosts
+  aircraftCosts,
+  oneFlightCost
 } from './fleet_costs.js';
 import {
   fmtDur
@@ -171,6 +173,20 @@ async function compute(ctx, base, list, flights, alive) {
       sheet: sheets.get(x) || null,
       settings,
       since,
+      ...who
+    }) : null;
+  };
+  // le coût d'UN vol de Mes vols (son détail), par la même règle ; null pour un vol que l'aéronef ne compte pas, hors flotte, ou quand la
+  // compagnie courante est l'espace perso du pilote (ses vols perso n'ont pas de coût : l'ergonome, 30 déc. 2026)
+  st.flightCostOf = f => {
+    if (who.personal) return null;
+    const key = normReg(f?.reg),
+      x = key && list.find(y => y && typeof y === 'object' && y.state !== 'retired' && normReg(y.registration) === key);
+    return x ? oneFlightCost({
+      aircraft: x,
+      flight: f,
+      sheet: sheets.get(x) || null,
+      settings,
       ...who
     }) : null;
   };

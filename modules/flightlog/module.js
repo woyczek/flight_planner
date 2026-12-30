@@ -25,6 +25,7 @@ import {
   airlineText
 } from '../../frame/lib/mission_categories.js'; // la compagnie d'un compte rendu, dite comme Réglages la dit (SOG-0181)
 import * as DB from './debrief.js'; // SOG-0894 L2 : le débriefing d'un vol
+import * as CV from '../aircraft/costs_view.js'; // SOG-0990 : le coût d'un vol de la compagnie, dans son détail
 import {
   toKg
 } from '../../frame/lib/fuel_units.js';
@@ -464,7 +465,8 @@ function renderBody() {
         <dt>${esc(tt(TX.aircraft))}</dt><dd>${esc([f.type, f.reg].filter(Boolean).join(' ') || '—')}</dd>
         <dt>${esc(tt(TX.mission))}</dt><dd>${esc(f.mission || f.family || '—')}</dd>
         ${f.notes ? `<dt>${esc(tt(TX.notes))}</dt><dd>${esc(f.notes)}</dd>` : ''}
-        ${f.crId ? `<dt>${esc(tt(TX.cols[6]))}</dt><dd>${esc(f.crId)}</dd>` : ''}</dl>
+        ${f.crId ? `<dt>${esc(tt(TX.cols[6]))}</dt><dd>${esc(f.crId)}</dd>` : ''}
+        ${f.source === 'cr' ? CV.flightCostHtml(S.ctx, S.fs?.flightCostOf?.(f)) : ''}</dl>
         ${f.source === 'cr' ? f.path ? `<button type="button" class="primary" data-do="open">${esc(tt(TX.open))}</button>` : `<p class="f-muted">${esc(tt(TX.v2report))}</p>` : `<button type="button" class="primary" data-do="write">${esc(tt(TX.write))}</button>`}
         ${DB.hasMeasures(f, S.land.rows) ? `<button type="button" data-do="debrief">${esc(tt(DB.DX.entry))}</button>` : ''}
       </div>` : ''}</div>`;
@@ -832,7 +834,7 @@ export async function mount(el, ctx) {
   S.trk = createTracks(ctx, {
     alive: () => S === here
   }); // SOG-0993 : une fois par visite ; il ne lit un journal que quand la carte du bloc est à l'écran
-  el.innerHTML = `<style>${STYLE}${FSV.FS_STYLE}${TRK_STYLE}</style><h1>${esc(tt(TX.title))}</h1><div data-body></div>`;
+  el.innerHTML = `<style>${STYLE}${FSV.FS_STYLE}${TRK_STYLE}${CV.FLIGHT_COST_STYLE}</style><h1>${esc(tt(TX.title))}</h1><div data-body></div>`;
   // titre : sur un téléphone l'en-tête du cadre porte celui du module (ctx.titled) ; le h1 reste alors pour les lecteurs
   // d'écran seulement (f-sr), et suit « frame-titled » (frame/INTEGRATION.md § 6)
   S.srTitle = () => el.querySelector(':scope > h1')?.classList.toggle('f-sr', !!ctx.titled);

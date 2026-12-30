@@ -10,6 +10,8 @@
 //   aircraftCosts({ aircraft, flights, sheet, settings, since, airline, personal, me }) → { count, minutes, hours, fuel, total (les VOLS :
 //     heures + carburant + maintenance : l'utilisateur, 30 déc. 2026), maintenance, maintenanceCount (les coûts tapés sur ses évènements),
 //     partial, missing: { cause: nombre de vols }, currency } pour UN aéronef ; since 'AAAA-MM-JJ' ('' : tout)
+//   oneFlightCost({ aircraft, flight, sheet, settings, airline, personal, me }) → { hours, fuel, total, missing, currency } pour UN vol de
+//     Mes vols, compté comme aircraftCosts le compte (de la compagnie, après l'acquisition) ; null s'il n'en est pas
 //   periodSince(period, now) → 'AAAA-MM-JJ' | '' : le premier jour de '7d', '30d' (maintenant moins 7 ou 30 jours), 'year' ; '' pour
 //     'all' — les bornes du sélecteur des trajets de Mes vols (stats/tracks.js periodStart)
 import {
@@ -152,4 +154,30 @@ export function periodSince(period, now = new Date()) {
   } [period];
   if (days) return new Date(d.getTime() - days * 864e5).toISOString().slice(0, 10);
   return '';
+}
+
+/** Le coût d'UN vol (voir l'en-tête) : la règle d'aircraftCosts, réduite à ce vol ; null s'il n'est pas compté pour cet aéronef. */
+export function oneFlightCost({
+  aircraft,
+  flight,
+  sheet,
+  settings,
+  airline = '',
+  personal = false,
+  me = ''
+} = {}) {
+  if (!aircraft || typeof aircraft !== 'object' || !flight || typeof flight !== 'object') return null;
+  const ev = eventsOf(aircraft),
+    acq = ev.filter(e => e.kind === 'acquisition').pop() || null,
+    mine = ownFlights(flightsByReg([flight], {
+      airline,
+      personal,
+      me
+    }).get(normReg(aircraft.registration)) || [], acq);
+  if (!mine.length) return null;
+  const rates = ratesOf(sheet, settings);
+  return {
+    ...flightCost(flight, rates),
+    currency: rates.currency
+  };
 }

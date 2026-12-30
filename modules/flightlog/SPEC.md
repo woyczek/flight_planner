@@ -56,7 +56,14 @@ for this pilot (V2 `defa_log.js` record fields). The website module writes it wh
   « SO Group · Escadrille SO » as the report recorded it, in small type on its line, only when more than one airline exists (besides
   « personnel ») or my reports carry more than one. A tap unfolds the details:
   source (report, website log, IVAO / VATSIM network, "in progress"), date and time, aircraft, mission, notes, report
-  number, then **Write the report** (no report) or **Open the report** (a V3 report; a V2 registry report says to open
+  number, its **cost** (SOG-0990; the user, 30 Dec 2026: « le coût est sur les appareils, et dans mes vols également »; the
+  ergonomist's direction, K3499) — for a report's flight that an aircraft of the current fleet counts (the rule of its hours: the
+  airline of the report, after its acquisition; never a perso flight, nor one of another airline): `fleet_state_read.js`
+  `flightCostOf` → `fleet_costs.js` `oneFlightCost`, the same computation as the sheet of Flotte, hours × hourly cost + fuel used ×
+  price, WITHOUT maintenance (an event belongs to the aircraft and a period); « 1 670 EUR », its parts muted under it, « au moins »
+  and one short cause per missing part (« Prix du carburant non réglé. », « Aucun carburant noté dans le compte rendu. »), NO link
+  (the way to the settings lives on the sheet of Flotte); no pair at all without any amount (neither hourly cost nor fuel price
+  set) — then **Write the report** (no report) or **Open the report** (a V3 report; a V2 registry report says to open
   it in the full suite).
 - **More** (folded): **Export (CSV)** of the filtered list (V2 columns date, callsign, aircraft, route, block, mission,
   report; `;`, quoted, BOM, CRLF), **Read IVAO / VATSIM again** (refusals said: offline, launcher needed).
