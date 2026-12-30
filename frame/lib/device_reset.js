@@ -172,6 +172,7 @@ export const DEBT = Object.freeze([
   'frame/help/tutorial_start.js',
   'frame/lib/jobs_pill.js',
   'frame/lib/long_tasks.js',
+  'frame/settings/backup.js', // la reprise écrit les clés d’un registre fermé (backup_registry.js), toutes effacées par ce reset : cas K3438
   'frame/settings/settings.js',
   'index.html',
   'modules/maps/lib/vertical_profile.js',
