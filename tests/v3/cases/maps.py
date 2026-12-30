@@ -537,8 +537,15 @@ def sheet_body_checks(c):
     c.wait(400)
     g = c.js(_GEO_JS)
     c.eq(g['sheet'], 'expanded', 'the sheet stays expanded', what='sheet position')
-    c.ok(g['strip']['shown'] and g['strip']['t'] >= g['cv']['b'] - 2, f'strip {g["strip"]}, canvas bottom {g["cv"]["b"]:.0f}', 'expanded: the text line is shown under the profile')
-    c.ok(g['notes']['shown'] and g['notes']['t'] >= g['strip']['b'] - 1, f'notes {g["notes"]}', 'expanded: the notes are shown under the text line')
+    # 72198bfcb4 (the ergonomist, 23 Dec 2026; maps SPEC, K3490): on a phone in portrait the text line lies ON the top of the profile (the
+    # profile keeps its height under the finger); elsewhere it comes under it. The notes stay under the PROFILE in both.
+    if c.js("() => matchMedia('(max-width:999px) and (orientation:portrait)').matches"):
+        c.ok(g['strip']['shown'] and g['cv']['t'] - 2 <= g['strip']['t'] <= g['cv']['t'] + 10 and g['strip']['b'] <= g['cv']['b'] + 1,
+             f'strip {g["strip"]}, canvas {g["cv"]["t"]:.0f}–{g["cv"]["b"]:.0f}', 'expanded, phone in portrait: the whole text line inside the profile, against its top')
+    else:
+        c.ok(g['strip']['shown'] and g['strip']['t'] >= g['cv']['b'] - 2, f'strip {g["strip"]}, canvas bottom {g["cv"]["b"]:.0f}', 'expanded: the text line is shown under the profile')
+    c.ok(g['notes']['shown'] and g['notes']['t'] >= max(g['cv']['b'], g['strip']['b']) - 1, f'notes {g["notes"]}, canvas bottom {g["cv"]["b"]:.0f}',
+         'expanded: the notes are shown under the profile and its text line')
 
 
 # AeroDB's sentence of the absent base (base_absent.js), written here by hand: the Map shows it, not a twin line of its own (the ergonomist, 21 Dec 2026)
