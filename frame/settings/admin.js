@@ -522,10 +522,11 @@
     say('', input(key === 'per' ? 'price' : key) || el);
     if (r.skip) return;
     if (r.shown !== undefined) input(key === 'per' ? 'price' : key).value = r.shown;
-    // la monnaie remplacée par une autre : la phrase dit que rien n'est converti (elle reste jusqu'au prochain dessin)
+    // la monnaie remplacée par une autre : la phrase dit que rien n'est converti (une fois dite, elle reste tant que le volet est ouvert, même si l'on rechoisit l'ancienne monnaie)
     if (key === 'currency') {
       const note = root.querySelector('[data-cost-currency-note]');
-      if (note) note.hidden = !(el.dataset.was && el.value && el.dataset.was !== el.value);
+      if (note && el.dataset.was && el.value && el.dataset.was !== el.value) note.hidden =
+        false; // une fois dite, elle reste avec la confirmation tant que le volet est ouvert
     }
     try {
       if (await costsSave(c, t, r.edits, env.id?.trigram)) c.notify(t(T.saved), 'ok');
