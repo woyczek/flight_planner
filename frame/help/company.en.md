@@ -108,6 +108,8 @@ The pilots’ availability and the airline’s assignments, in the Company appli
 
 <a id="cpco-assign"></a>**Assigning from the week.** In the detail of a pilot, “Assign to a mission…” offers the missions of the register, with a search. The chosen mission opens in Missions, the form “Assign this mission” already filled with the pilot, the day and, if a slot gives it, the time. Nothing is written until you touch “Assign”.
 
+<a id="cpco-todo"></a>**To assign.** The missions of the register no pilot is assigned to. A mission whose pilot was withdrawn comes first, with who withdrew them and the planned take-off. “Assign…” opens the sheet of the mission on the form “Assign this mission”; as soon as a pilot is assigned, the mission leaves the list. An assigned mission whose take-off has passed does not come back.
+
 <a id="cpco-journal"></a>**Journal.** Who assigned or withdrew which pilot, on which mission and at what time, the most recent first. Only the latest action of each assignment is shown: the file keeps the current state, not its history. The identifier of the mission opens its sheet.
 
 ## Good to know
@@ -117,7 +119,7 @@ The pilots’ availability and the airline’s assignments, in the Company appli
 - A pilot declared unavailable can still be assigned: the form says so, it prevents nothing.
 - The device that signs an action is the trigram it declares (Settings, My profile): nothing checks it. The same goes for “My availability”.
 
-<!-- fr: a3d10f9050ec -->
+<!-- fr: 324b2302ddf1 -->
 
 <!-- chapter: settings -->
 # Settings

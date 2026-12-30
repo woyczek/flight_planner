@@ -25,7 +25,7 @@
 // Lit : la liste de disponibilites/ (data.list), puis les fichiers de la semaine montrée — un par pilote, week.js MAX_FILES au plus —,
 // config/disponibilites.json (les catégories de la compagnie), missions/affectations.json (l'index des affectations, relu par
 // modules/missions/assigned.js lineOf) ; missions/mission_registry.yaml (L4b, au premier « Affecter à une mission… » seulement) comme
-// Missions le lit : data.read, js-yaml du cadre au schéma CORE, shapeOf, readRegistry. N'écrit rien. Le calcul est dans week.js ; tout
+// Missions le lit (register.js). N'écrit rien. Le calcul est dans week.js ; tout
 // texte d'un fichier passe par esc.
 import * as D from './dispos.js'; // les catégories, leurs groupes, leurs couleurs, leurs mots courts ; les semaines ISO
 import * as K from './week.js'; // le calcul de la semaine : fichiers, affectations, jours, rangs, « libre », heures, pastilles
@@ -40,9 +40,9 @@ import {
 } from '../../frame/lib/dom.js'; // un rendu ne change ni le défilement ni le champ en cours (frame/INTEGRATION.md § 6)
 import '../../frame/lib/esc.js'; // l'échappement HTML du cadre (FrameEsc), une seule définition
 import {
-  shapeOf,
-  REGISTRY_NODES_MAX
-} from '../../frame/lib/mission.js'; // un registre à ancres ou trop gros se dit illisible, comme dans Missions
+  REGISTRY,
+  loadRegister
+} from './register.js'; // le registre des missions, lu comme Missions le lit (L4b)
 
 /** Échappe un texte pour du HTML. */
 const esc = globalThis.FrameEsc;
@@ -51,7 +51,6 @@ const DAY = 864e5,
   LINES = 3, // les plages écrites dans une case du tableau, au plus ; les autres : « +n »
   CONFIG = 'config/disponibilites.json',
   ASSIGNMENTS = 'missions/affectations.json',
-  REGISTRY = 'missions/mission_registry.yaml', // le registre des missions, celui que lit Missions (L4b)
   PREFIX = 'disponibilites/';
 
 /** Les textes de l'écran, [fr, en, de, es] (le « : » français prend son espace fine par ctx.t). */
@@ -151,6 +150,9 @@ export const TX = {
   ]
 };
 
+/** La pastille d'une mission, qui mène à sa fiche ; « À affecter » la montre aussi (todo_view.js). */
+export const PILL_STYLE = `a.cw-m{flex:none;white-space:nowrap;font-size:.85em;font-weight:700;padding:4px 8px;border:1px solid var(--sog-border);border-left:4px solid var(--sog-fg);background:var(--sog-surface-2);color:inherit;text-decoration:none;min-height:32px;display:inline-flex;align-items:center}`;
+
 /** Le style de l'écran, porté par le module : les jetons du design, des cibles de 44 px, la couleur de chaque groupe en filet (--cp-c),
  *  jamais seule (le mot de la catégorie l'accompagne). Le bandeau de la semaine reprend les classes et les règles de « Mes
  *  disponibilités » (cp-week, cp-w) ; la rangée des jours, le bloc d'onglets du cadre (.f-tabs, aria-pressed). Le tableau à partir de
@@ -187,7 +189,7 @@ const STYLE = `
 .cw-rg .cw-h{white-space:nowrap}
 .cw-row[data-k=none] .cw-pb,.cw-none{color:var(--sog-muted)}
 .cw-none{font-size:.85em}
-a.cw-m{flex:none;white-space:nowrap;font-size:.85em;font-weight:700;padding:4px 8px;border:1px solid var(--sog-border);border-left:4px solid var(--sog-fg);background:var(--sog-surface-2);color:inherit;text-decoration:none;min-height:32px;display:inline-flex;align-items:center}
+${PILL_STYLE}
 .cw-chips{flex:0 1 auto;min-width:0;max-width:65%;display:flex;flex-direction:column;align-items:flex-end;gap:4px;padding:6px 0}
 .cw-chips a.cw-m{max-width:100%}
 .cw-cl{display:block;overflow:hidden;min-width:0}
@@ -331,25 +333,6 @@ export function createWeekView(el, ctx, {
     if (await load()) draw();
   }
 
-  /** Le document d'un registre lu (voir l'en-tête) : { state: 'ok', doc }, { state: 'missing' } sans texte, null s'il ne se lit pas. */
-  async function registryOf(v) {
-    if (v && typeof v === 'object') return {
-      state: 'ok',
-      doc: v
-    };
-    if (typeof v !== 'string' || !v.trim()) return {
-      state: 'missing'
-    };
-    if (!globalThis.jsyaml) await import(new URL('../../frame/lib/js-yaml.min.js', import.meta.url).href);
-    const doc = globalThis.jsyaml.load(v, {
-      schema: globalThis.jsyaml.CORE_SCHEMA // une date non quotée reste un texte ; aucune étiquette ni fusion construite
-    });
-    return shapeOf(doc, REGISTRY_NODES_MAX) ? null : {
-      state: 'ok',
-      doc
-    }; // des ancres YAML, un document démesuré : illisible
-  }
-
   /** L4b : lit le registre des missions (une fois ; de nouveau après une écriture), puis redessine ; illisible : une notification, la
    *  liste se referme. */
   async function readRegistry() {
@@ -360,10 +343,7 @@ export function createWeekView(el, ctx, {
     draw();
     let got = null;
     try {
-      const r = await ctx.data.read(REGISTRY, {
-        wait: true
-      });
-      got = await registryOf(r ? r.value ?? r.text ?? null : null);
+      got = await loadRegister(ctx.data);
     } catch {
       got = null;
     }

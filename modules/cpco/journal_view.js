@@ -62,8 +62,8 @@ export const TX = {
 
 /** Le style de l'écran, porté par le module : les jetons du design, des cibles de 44 px. La liste d'un jour et sa légende sont celles de
  *  la Semaine (cw-list, cw-h3 : mêmes règles) ; le lien de la mission est celui du cadre (aucune règle ici). L'action se lit dans la phrase ; le filet de
- *  gauche la redit (une couleur jamais seule). */
-const STYLE = `
+ *  gauche la redit (une couleur jamais seule). « À affecter » dessine sa liste avec les mêmes règles (todo_view.js). */
+export const STYLE = `
 .cj{display:flex;flex-direction:column;gap:var(--sog-gap,12px);max-width:760px;margin-bottom:var(--sog-gap,12px)}
 .cj-day{display:flex;flex-direction:column;gap:6px}
 .cw-h3{margin:0;font-size:1em}
@@ -81,6 +81,23 @@ const STYLE = `
 .cj-cut{font-size:.85em}
 .cj-more{align-self:flex-start;min-height:44px}
 `;
+
+/** Les mots d'un instant, dans la langue de l'écran (ceux de « Mes disponibilités ») : day(ms) « jeu. 24 déc. », when(ms) « jeu. 24 déc.
+ *  19:00Z », qui ne se coupe jamais. Pour le Journal et « À affecter » (todo_view.js). */
+export function dateWords(ctx) {
+  const li = () => Math.max(0, ['fr', 'en', 'de', 'es'].indexOf(ctx.t(['fr', 'en', 'de', 'es']))),
+    day = ms => ctx.t(DTX.dayDateMonth, {
+      w: DTX.dayInline[dow(ms)][li()],
+      d: new Date(ms).getUTCDate(),
+      m: DTX.months[new Date(ms).getUTCMonth()][li()]
+    });
+  return {
+    day,
+    when: ms => `${day(ms)} ${fmtZ(ms)}`.replace(/ /g, '\u00a0')
+  };
+}
+/** Le jour de la semaine (0 lundi … 6 dimanche) d'un instant UTC. */
+const dow = ms => (new Date(ms).getUTCDay() + 6) % 7;
 
 /** La vue « Journal » montée dans el : { start(), stop() } ; start lit puis dessine, stop arrête l'observateur et les écouteurs.
  *  title : le titre du module ([fr, en, de, es], celui de meta.js), le h1 de la page. */
@@ -118,14 +135,9 @@ export function createJournalView(el, ctx, {
 
   // ---------------------------------------------------------------- les mots
 
-  /** Le jour de la semaine (0 lundi … 6 dimanche) d'un instant UTC. */
-  const dow = ms => (new Date(ms).getUTCDay() + 6) % 7;
-  /** « jeu. 24 déc. », les mots de « Mes disponibilités ». */
-  const dayText = ms => t(DTX.dayDateMonth, {
-    w: DTX.dayInline[dow(ms)][li()],
-    d: new Date(ms).getUTCDate(),
-    m: DTX.months[new Date(ms).getUTCMonth()][li()]
-  });
+  const {
+    when
+  } = dateWords(ctx);
   /** « Mercredi 23 déc. » (les mots de la Semaine), l'année en plus quand ce n'est pas celle d'aujourd'hui. */
   function dayLong(ms) {
     const d = new Date(ms),
@@ -166,8 +178,7 @@ export function createJournalView(el, ctx, {
   /** Le détail d'une ligne : objet, indicatif, « pour GHI » et la route d'un convoyage, décollage (avec son jour) ou l'astreinte prête,
    *  aéronef ; ce qui n'est pas lu n'est pas dit. */
   function detail(e) {
-    const when = ms => `${dayText(ms)} ${fmtZ(ms)}`.replace(/ /g, '\u00a0'), // « jeu. 24 déc. 19:00Z » ne se coupe jamais
-      bits = [e.title, e.callsign];
+    const bits = [e.title, e.callsign];
     if (e.role === 'convoyage') {
       if (e.forPilot) bits.push(t(TX.forPilot, {
         p: e.forPilot

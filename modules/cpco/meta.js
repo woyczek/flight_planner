@@ -9,14 +9,16 @@ export const meta = {
   title: ['Coordination', 'Coordination', 'Koordination', 'Coordinación'],
   // fichiers que ce module importe, relatifs à module.js, toute la chaîne (I26) : gardés hors ligne dès la première visite
   files: ['meta.js', 'dispos.js', 'dispos_view.js', 'gesture.js', 'free.js', 'week.js', 'week_view.js', 'journal.js', 'journal_view.js',
+    'register.js',
+    'todo.js', 'todo_view.js',
     '../missions/assigned.js',
     '../../frame/lib/untrusted.js', '../../frame/lib/mission.js', '../../frame/lib/adnames.js', '../../frame/lib/mission_events.js',
     '../../frame/lib/geo.js', '../../frame/lib/time.js', '../../frame/lib/esc.js', '../../frame/lib/dom.js',
     '../../frame/lib/js-yaml.min.js'
   ],
   // les déclarations de chaque pilote (un fichier par pilote et par semaine), les catégories de la compagnie (lues, jamais écrites) et
-  // l'index des affectations de Missions (la « Semaine », lot L2, et le « Journal », lot L5 : LECTURE SEULE, écrit par Missions,
-  // « Affecter… »)
+  // l'index des affectations de Missions (la « Semaine », lot L2, « À affecter », E4, et le « Journal », lot L5 : LECTURE SEULE, écrit par
+  // Missions, « Affecter… »), et son registre des missions (lecture seule aussi)
   reads: ['disponibilites/', 'device/availability/', 'config/disponibilites.json', 'missions/affectations.json',
     'missions/mission_registry.yaml'
   ],

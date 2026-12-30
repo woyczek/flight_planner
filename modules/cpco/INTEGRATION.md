@@ -8,21 +8,25 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | File | Role |
 | --- | --- |
 | `meta.js` | id `cpco`, application `company`, level 2, title, files, reads, writes, `titleOf` |
-| `module.js` | mount / unmount; the three tabs « Mes disponibilités », « Semaine » and « Journal »; the views (`?view=`), `dispos` by default |
+| `module.js` | mount / unmount; the four tabs « Mes disponibilités », « Semaine », « À affecter » and « Journal »; the views (`?view=`), `dispos` by default |
 | `dispos.js` | the pure part: path, bounded reading, categories, operations, ISO weeks (no page, no storage, no network) |
 | `dispos_view.js` | the view « Mes disponibilités » |
 | `gesture.js` | one gesture of this view written on the week as it is: read, change, conditional write (`put` with `expect: { text }`, needs the frame's 9293e95fbe), again when refused |
 | `free.js` | « libre » on a given day, the CONTRACT with « Affecter » of Missions: `weekFilesFor`, `freeOn`, `declaredOn`; imports `dispos.js` and `OCCUPY_MS` of `../missions/assigned.js` |
 | `week.js` | the pure part of the « Semaine »: files of a week, assignments of the week, day, rank, free, pieces of a day, hours, chips; L4b: `missionChoices`, `assignHref` |
 | `week_view.js` | the view « Semaine » (read only) |
+| `register.js` | the register of the missions read once for the « Semaine » and « À affecter »: `REGISTRY`, `loadRegister(data)` |
+| `todo.js` | the pure part of « À affecter »: `unassignedOf(register, index, now)`, null when the index cannot be read |
+| `todo_view.js` | the view « À affecter » (read only) |
 | `journal.js` | the pure part of the « Journal »: `journalOf(doc)`, the last action of each line of `missions/affectations.json`, the most recent first; `PAGE` |
-| `journal_view.js` | the view « Journal » (read only) |
+| `journal_view.js` | the view « Journal » (read only); its list (`STYLE`) and the words of a date (`dateWords`) serve « À affecter » too |
 | `help/<lang>.md` | the help chapter in fr, en, de and es, one paragraph per tab; the « ? » leads to `cpco-<view>` (`ctx.helpAnchor`, case N363). `frame/help/company.<lang>.md` carries it as soon as the frame has the entry (§ 3) and `build_help.py` is run |
 | `test/dispos.html` | the bench of `dispos.js` (case N316) |
 | `test/gesture.html` | the bench of `gesture.js` (case N368); the screen is cases N365 to N367 |
 | `test/free.html` | the bench of `free.js`, the contract (case N320) |
 | `test/week.html` | the bench of `week.js` (case N318); the screen is case N319 |
 | `test/week_assign.html` | the bench of « Affecter depuis la Semaine » (L4b, case N370); the screen is cases N371 and N372 |
+| `test/todo.html` | the bench of `todo.js` (case N369); the screen is cases N373 (390 and 1280, four languages) and N376 (live, the form, unreadable files) |
 | `test/journal.html` | the bench of `journal.js` (case N360); the screen is cases N361 (390 and 1280) and N362 (four languages, a hostile file, the pages) |
 
 ## 2. Data
@@ -30,14 +34,14 @@ How the other modules and the frame meet the Coordination module. The rules are 
 - Reads `disponibilites/` (this pilot's weeks; every pilot's file of the week shown for the « Semaine », listed by `data.list`) and
   `config/disponibilites.json` (the airline's categories, never written).
 - Reads `missions/affectations.json` (the index of the assignments, written by Missions; merge `keyed:assignments:mission+pilot+role`)
-  for the « Semaine » and the « Journal », never written. Each line goes through `lineOf` of `modules/missions/assigned.js`, imported as it is (the
+  for the « Semaine », « À affecter » and the « Journal », never written. Each line goes through `lineOf` of `modules/missions/assigned.js`, imported as it is (the
   precedent: `modules/maps/pilot.js` imports `../missions/drawers.js`); `meta.files` lists it for I26. A change of the form of a line
   is Missions' business: the « Semaine » follows `lineOf`.
 - The occupations of the « Semaine » come from `occupationsOf(index, { from, to })` of `modules/missions/assigned.js` (Création,
   874e70f802: `{ TRI: [{ from, to, kind, mission, takeoff, ferryAt?, readyAt?, endAt?, route?, label }] }`). WIRED: `week.js`
   imports it with `lineOf` and calls it as it is, `occupationsOf(index, { from: Monday, to: Monday + 7 days })`, the week shown. `week.js` groups the entries of one mission in ONE chip per (pilot, mission); `free.js` reads every entry as
   it is.
-- Reads `missions/mission_registry.yaml` (L4b, at the first « Affecter à une mission… » only) as Missions reads it: `data.read`, the
+- Reads `missions/mission_registry.yaml` (« À affecter »; the « Semaine » at the first « Affecter à une mission… » only) as Missions reads it (`register.js`): `data.read`, the
   frame's js-yaml with the CORE schema, `shapeOf` (aliases or a huge document: unreadable, said in a floating notification),
   `readRegistry` of `frame/lib/mission.js`, without the organisation's missions, recent series first. Never written.
 - Writes `disponibilites/<TRI>/<week>.json` of the device's trigram only, merge `record` (one file per pilot and per week, one writer).
@@ -133,6 +137,9 @@ list of the missions of the register (eight at most, a search field, the others 
   one button per piece, the first taken (`aria-pressed`), another moves the `at` of the mission links. Example: ABC « Pour tout
   18–22Z » → `at=2026-12-21T18%3A00%3A00Z`; STU « Vol exercice 20–23:30Z » occupied by X-905A until 21:00Z →
   `at=2026-12-21T21%3A00%3A00Z`; PQR 8–12Z and 18–22Z → 08:00Z, or 18:00Z when « 18–22Z » is touched.
+
+« Affecter… » of « À affecter » (30 Dec 2026) asks no pilot and no hour: `#missions?open=<id>&assign=`. `assign` present and empty, without
+`at`: Missions opens the form with its usual fields (`assign.js` askedOf, N356; the whole path is N376).
 
 ## 7. The « Journal » (lot L5)
 

@@ -49,6 +49,8 @@
 //
 // L4b (« Affecter depuis la Semaine », le geste du planning de la V2, apps/cpco/odv_assign.js) : un pilote libre un jour s'affecte à une
 // mission du registre ; Missions ouvre « Affecter cette mission » avec le pilote et le jour (ou l'heure) pré-remplis.
+//   registerRows(doc)             → les lignes de readRegistry (frame/lib/mission.js) qu'on peut affecter : sans les missions
+//                                   d'organisation, un identifiant de la forme MISSION_ID, chacun une fois ; lève sur un registre cassé.
 //   missionChoices(doc, query, max) → { list: [{ id, title }], more, total } : les missions du registre lues comme Missions les lit
 //                                   (frame/lib/mission.js readRegistry, sans les missions d'organisation, les séries récentes d'abord),
 //                                   seulement celles dont l'identifiant suit MISSION_ID ; query : un bout d'identifiant ou de titre
@@ -266,17 +268,22 @@ export function weekList(rows, freeOnly = false) {
 /** Les missions proposées au plus sous « Affecter à une mission… » (L4b) : huit, les autres dites (« n autres : précisez »). */
 export const CHOICES_MAX = 8;
 
-/** Les missions du registre qu'on peut choisir (voir l'en-tête). doc : le document du registre déjà lu (non fiable). */
+/** Les missions du registre qu'on peut affecter (voir l'en-tête). doc : le document du registre déjà lu (non fiable). */
+export function registerRows(doc) {
+  const seen = new Set(),
+    rows = doc && typeof doc === 'object' && !Array.isArray(doc) ? readRegistry(doc) : [];
+  return rows.filter(r => !r.organisation && MISSION_ID.test(r.id) && !seen.has(r.id) && seen.add(r.id));
+}
+
+/** Les missions du registre qu'on peut choisir (voir l'en-tête). */
 export function missionChoices(doc, query = '', max = CHOICES_MAX) {
   let rows = [];
   try {
-    rows = doc && typeof doc === 'object' && !Array.isArray(doc) ? readRegistry(doc) : [];
+    rows = registerRows(doc);
   } catch {
     rows = [];
   }
-  const seen = new Set(),
-    ok = rows.filter(r => !r.organisation && MISSION_ID.test(r.id) && !seen.has(r.id) && seen.add(r.id)).sort((a, b) => b.id
-      .localeCompare(a.id)),
+  const ok = rows.sort((a, b) => b.id.localeCompare(a.id)),
     q = typeof query === 'string' ? query.replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 40) : '',
     hit = q ? ok.filter(r => r.id.toLowerCase().includes(q) || r.title.toLowerCase().includes(q)) : ok,
     n = Number.isInteger(max) && max > 0 ? Math.min(max, 50) : CHOICES_MAX,

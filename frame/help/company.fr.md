@@ -103,6 +103,8 @@ Les disponibilités des pilotes et les affectations de la compagnie, dans l’ap
 
 <a id="cpco-assign"></a>**Affecter depuis la semaine.** Dans le détail d’un pilote, « Affecter à une mission… » propose les missions du registre, avec une recherche. La mission choisie s’ouvre dans Missions, le formulaire « Affecter cette mission » déjà rempli avec le pilote, le jour et, si une plage la donne, l’heure. Rien n’est écrit avant que vous touchiez « Affecter ».
 
+<a id="cpco-todo"></a>**À affecter.** Les missions du registre auxquelles aucun pilote n’est affecté. Une mission dont le pilote a été retiré vient en premier, avec qui l’a retiré et le décollage prévu. « Affecter… » ouvre la fiche de la mission sur le formulaire « Affecter cette mission » ; dès qu’un pilote est affecté, la mission quitte la liste. Une mission affectée dont le décollage est passé n’y revient pas.
+
 <a id="cpco-journal"></a>**Journal.** Qui a affecté ou retiré quel pilote, sur quelle mission et à quelle heure, la plus récente en premier. Seule la dernière action de chaque affectation paraît : le fichier garde l’état du moment, pas son histoire. L’identifiant de la mission ouvre sa fiche.
 
 ## Bon à savoir

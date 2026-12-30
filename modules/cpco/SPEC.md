@@ -11,7 +11,8 @@ fonctionnalités d'affectation de mission »), the fact and the mock-up v3 of SO
 | L1 | « Mes disponibilités »: the pilot declares HIS availability of the week | done |
 | L2 | « Semaine » of the centre: the planning of every pilot's week, read only | done (23 Dec) |
 | L3 | the assignment: the free pilots of the day in « Affecter cette mission » of Missions (`free.js`, a contract) | `free.js` done; screen: mock-up |
-| L5 | « Journal » (`#cpco?view=journal`, the third tab): the LAST action of each assignment line — assigned or withdrawn, by which device, when — the most recent first, read only (`journal.js`, `journal_view.js`) | done (24 Dec) |
+| E4 | « À affecter » (`#cpco?view=todo`, the third tab): the missions of the register no pilot is assigned to, read only (`todo.js`, `todo_view.js`) | done (30 Dec) |
+| L5 | « Journal » (`#cpco?view=journal`, the last tab): the LAST action of each assignment line — assigned or withdrawn, by which device, when — the most recent first, read only (`journal.js`, `journal_view.js`) | done (24 Dec) |
 
 ## 2. « Mes disponibilités » (`#cpco?view=dispos`, the default view)
 
@@ -60,6 +61,22 @@ Sources, all untrusted: the list of `disponibilites/` (frame `data.list`), the f
 the trigram (`triOf`), 200 at most (`week.js` MAX_FILES) — read by `readWeek`; `missions/affectations.json` read line by line by
 `modules/missions/assigned.js` `lineOf` (5 000 lines at most, a cancelled line ignored) with the Monday of the week as « now »; the
 hour of a mission is its take-off, else the hour its standby is ready. An unreadable file is ignored; the week stays readable.
+
+## 2c. « À affecter » (`#cpco?view=todo`, the third tab)
+
+The mock-up E4 validated by the ergonomist on 23 Dec 2026, with its eight answers; READ ONLY.
+
+- Under the tabs: « Les missions du registre auxquelles aucun pilote n’est affecté. ». One line per mission: the chip (to its sheet), the
+  title, the types and the route of the register, « Affecter… ».
+- The rule (the V2's): a mission is there when NO line of role `mission` that is not withdrawn names it. A past assignment counts (following
+  a flight is another need); a ferry alone does not. The organisation's missions are not there.
+- The withdrawn ones first, with the sentence of the Journal and the take-off of then, in ordinary ink: to come, the nearest first; past, the
+  latest first; without an hour. Then the others by identifier. Fifty at a time, « Voir les {n} suivantes ».
+- « Affecter… » opens THE form of Missions on that mission: `#missions?open=<id>&assign=`, an empty pilot, its usual fields.
+- An assignment made here or on another device changes the list at once.
+- Nothing left: « Aucune mission à affecter. »; no register: « Aucune mission dans le registre. »; both with « Registre des missions ».
+- An index or a register that cannot be read (or an index longer than the lines read): a floating notification and no list, never « nobody is
+  assigned ».
 
 ## 3. The file
 

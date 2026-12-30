@@ -118,8 +118,9 @@
   ]);
   ck('les retirées d\'abord : à venir, la plus proche en tête, puis les passées ; puis les autres', ids(wd) ===
     'X-902A,X-903A,X-904A,X-901A', ids(wd));
-  ck('une retirée dit qui a retiré qui, et le décollage d\'alors', wd?.[0]?.withdrawn?.by === 'GHI' && wd[0].withdrawn.pilot === 'PQR' && wd[
-    0].withdrawn.takeoff === Date.UTC(2026, 11, 23, 19), wd?.[0]);
+  ck('une retirée dit qui a retiré qui, et le décollage d\'alors', wd?.[0]?.withdrawn?.by === 'GHI' && wd[0].withdrawn.pilot === 'PQR' &&
+    wd[
+      0].withdrawn.takeoff === Date.UTC(2026, 11, 23, 19), wd?.[0]);
   ck('une mission jamais affectée : withdrawn null', wd?.[3]?.withdrawn === null, wd?.[3]);
   const past = of(REG, [
     as('X-901A', 'JKL', 'annulée', {
@@ -168,13 +169,18 @@
   ck('rien au registre : rien d\'inventé', bare.types.length === 0 && bare.from === '' && bare.to === '', bare);
 
   // ---- l'index illisible : on ne sait pas, donc on ne dit pas « personne »
-  for (const [n, d] of [['un texte', 'abc'], ['une liste', []], ['assignments en texte', {
-      assignments: 'x'
-    }], ['trop de lignes', {
-      assignments: Array.from({
-        length: 5001
-      }, () => 0)
-    }]]) {
+  for (const [n, d] of [
+      ['un texte', 'abc'],
+      ['une liste', []],
+      ['assignments en texte', {
+        assignments: 'x'
+      }],
+      ['trop de lignes', {
+        assignments: Array.from({
+          length: 5001
+        }, () => 0)
+      }]
+    ]) {
     const r = safe(() => T.unassignedOf({
       missions: REG
     }, d, NOW));

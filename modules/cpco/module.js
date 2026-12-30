@@ -1,10 +1,12 @@
 // V3 cpco — « Coordination », le module de l'application Compagnie qui reprend en V3 l'affectation des missions du Centre de la V2
-// (SOG-0099, SOG-0826). Deux vues, choisies par deux onglets en tête du module (le bloc d'onglets du cadre, .f-tabs, celui d'Aéronefs :
+// (SOG-0099, SOG-0826). Quatre vues, choisies par quatre onglets en tête du module (le bloc d'onglets du cadre, .f-tabs, celui d'Aéronefs :
 // Flotte / Fiches) et par l'adresse :
 //   · « Mes disponibilités » (#cpco?view=dispos, la vue par défaut, le premier onglet) — le pilote déclare SES disponibilités de la
 //     semaine (lot L1, dispos_view.js ; le calcul pur dans dispos.js) ;
 //   · « Semaine » (#cpco?view=week) — la semaine du centre : qui est disponible quand, ce qui est déjà affecté, en lecture seule (lot L2,
 //     week_view.js ; le calcul pur dans week.js) ;
+//   · « À affecter » (#cpco?view=todo) — les missions du registre auxquelles aucun pilote n'est affecté, les retirées d'abord ;
+//     « Affecter… » ouvre le formulaire de Missions (E4, todo_view.js ; le calcul pur dans todo.js) ;
 //   · « Journal » (#cpco?view=journal) — qui a affecté ou retiré quel pilote, sur quelle mission, quand, par quel poste, la plus récente
 //     d'abord, en lecture seule (lot L5, journal_view.js ; le calcul pur dans journal.js).
 import {
@@ -18,6 +20,10 @@ import {
   createWeekView,
   TX as WTX
 } from './week_view.js';
+import {
+  createTodoView,
+  TX as OTX
+} from './todo_view.js';
 import {
   createJournalView,
   TX as JTX
@@ -35,6 +41,7 @@ const esc = globalThis.FrameEsc;
 const VIEWS = {
   dispos: createDisposView,
   week: createWeekView,
+  todo: createTodoView,
   journal: createJournalView
 };
 
@@ -42,6 +49,7 @@ const VIEWS = {
 const TABS = [
   ['dispos', DTX.heading],
   ['week', WTX.tab],
+  ['todo', OTX.tab],
   ['journal', JTX.tab]
 ];
 

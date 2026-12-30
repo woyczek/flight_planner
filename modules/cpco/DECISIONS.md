@@ -106,3 +106,7 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   pages still write the reason: a question to the user.
 - **30 Dec 2026 — two devices of one pilot: the gesture is done again, no question** (the ergonomist): a slot by its hours and category,
   « Annuler » limited to its gesture, `expect` refused → read and do again. Rejected: `heldDoc` (whole weeks); a rank kept in the sheet.
+- **30 Dec 2026 — « À affecter » (E4), coded on the mock-up of 23 Dec** (the ergonomist's eight answers; mine: what follows). The order of
+  the withdrawn: to come first, so that the flight of tonight is at the top, then the past ones, the latest first. An index that
+  cannot be read gives no list: « nobody is assigned » would be false. The register is read in one place, `register.js`; `week.js`
+  registerRows says which missions can be assigned, for the list of the « Semaine » and this one.
