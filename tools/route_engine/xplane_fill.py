@@ -98,3 +98,82 @@ def fill_zone(nav, zone, airways):
             if c.get('zone') == zone and c.get('sources') != ['xplane']:
                 c['dir_from_xplane'], c['limits_from_xplane'] = got['dir'], got['limits']
     return got
+
+
+GENERIC_UPPER = 99900      # le plafond que le fichier d'X-Plane peut dire (FL999) : une borne « générique », jamais une contradiction ; le plancher générique est 0
+TOLERANCE = 100            # pieds : un niveau de vol, l'arrondi d'une conversion de mètres (les deux côtés sont en pieds)
+MAX_LINES = 200000
+
+
+def _bound(w, field):
+    """La borne `field` d'un tronçon en pieds, ou None si elle n'est pas un nombre possible."""
+    v = w.get(field)
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= GENERIC_UPPER else None
+
+
+def _shown(v):
+    return '-' if v is None else str(int(v)) if float(v).is_integer() else str(round(v, 1))
+
+
+def _limits_text(lower, upper):
+    return 'lower=' + _shown(lower) + ' upper=' + _shown(upper)
+
+
+def differential(official, xplane, limit=MAX_LINES):
+    """Le DIFFÉRENTIEL des voies (30 déc. 2026, l'ergonome) : de deux listes de tronçons de la forme de airways.json (`route`, `a`, `b` avec `id`/`lat`/`lon`, `dir`, `lower`, `upper`), ce que le lecteur de l'AIP n'a pas donné et qu'X-Plane a, et ce où les deux se contredisent. Rend { total, noDirection, matched, lines, counts, truncated } ; `lines` : [voie, de, à, code, officiel, X-Plane] triées, au plus `limit` ; `counts` : le compte de chaque code, entier même quand la liste est coupée.
+    Codes : direction-missing (l'officiel n'a pas de sens ET X-Plane en donne UN, F ou B : un tronçon X-Plane « les deux » ne fait pas de ligne, une voie à double sens n'a pas de flèche) ; direction-conflict (X-Plane donne un seul sens et l'officiel un autre, « les deux » compris) ; limits-missing (une borne absente de l'officiel et donnée par X-Plane) ; limits-conflict (une borne que les deux donnent, à plus de TOLERANCE près). Une borne générique d'X-Plane (plancher 0, plafond GENERIC_UPPER) ne dit rien : ni manque ni contradiction. Les tronçons d'un seul côté sont hors de ce différentiel. Le sens d'X-Plane est lu dans le sens du tronçon officiel (F↔B retourné si besoin) ; des tronçons X-Plane égaux qui se contredisent entre eux ne donnent pas de valeur. Pure : aucune E/S."""
+    out = {'total': 0, 'noDirection': 0, 'matched': 0, 'lines': [], 'counts': {}, 'truncated': False}
+    if not isinstance(official, list):
+        return out
+    index = _index(xplane)
+    lines = []
+
+    def line(e, code, mine, theirs):
+        lines.append([e['route'], e['a']['id'], e['b']['id'], code, mine, theirs])
+        out['counts'][code] = out['counts'].get(code, 0) + 1
+    for e in official:
+        try:
+            a, b = e['a'], e['b']
+            if not (isinstance(e['route'], str) and a['id'] != b['id'] and all(isinstance(x, (int, float)) for x in (a['lat'], a['lon'], b['lat'], b['lon']))):
+                continue
+        except (KeyError, TypeError):
+            continue
+        out['total'] += 1
+        mine = e.get('dir') if e.get('dir') in SENSES else None
+        out['noDirection'] += mine is None
+        senses, lowers, uppers = [], [], []
+        found = False
+        for w in index.get((frozenset((a['id'], b['id'])), e['route']), []):
+            if w['a']['id'] == a['id'] and _near(w['a'], a) and _near(w['b'], b):
+                flip = False
+            elif w['a']['id'] == b['id'] and _near(w['a'], b) and _near(w['b'], a):
+                flip = True
+            else:
+                continue
+            found = True
+            if w.get('dir') in SENSES:
+                senses.append(FLIP[w['dir']] if flip else w['dir'])
+            for field, bucket in (('lower', lowers), ('upper', uppers)):
+                if _bound(w, field) is not None:
+                    bucket.append(w[field])
+        if not found:
+            continue
+        out['matched'] += 1
+        theirs = _alone(senses)
+        if mine is None and theirs in ('F', 'B'):
+            line(e, 'direction-missing', 'dir=-', 'dir=' + theirs)
+        elif mine is not None and theirs in ('F', 'B') and theirs != mine:
+            line(e, 'direction-conflict', 'dir=' + mine, 'dir=' + theirs)
+        lo, up = _alone(lowers), _alone(uppers)
+        lo = lo if lo not in (None, 0) else None      # le plancher générique ne dit rien
+        up = up if up not in (None, GENERIC_UPPER) else None
+        mine_lo, mine_up = _bound(e, 'lower'), _bound(e, 'upper')
+        shown = (_limits_text(mine_lo, mine_up), _limits_text(_alone(lowers), _alone(uppers)))
+        if (mine_lo is None and lo is not None) or (mine_up is None and up is not None):
+            line(e, 'limits-missing', *shown)
+        if any(m is not None and x is not None and abs(m - x) > TOLERANCE for m, x in ((mine_lo, lo), (mine_up, up))):
+            line(e, 'limits-conflict', *shown)
+    lines.sort(key=lambda r: (r[0], r[1], r[2], r[3]))
+    out['truncated'] = len(lines) > limit
+    out['lines'] = lines[:limit]
+    return out

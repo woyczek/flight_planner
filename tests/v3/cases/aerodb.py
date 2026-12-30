@@ -18522,6 +18522,55 @@ def k3560(c):
     c.eq((one, _official.MIN_OFFICIAL, engine.Nav.XPLANE_MIN_OFFICIAL), (True, 1, 1), 'one leg is an official network; the floor is « one », in the module and in the engine', what='floor')
 
 
+@case('K3561', 'Airway differential (the ergonomist, 30 Dec 2026): `xplane_fill.differential(official, xplane)` lists, from two lists of legs, the legs the official reader gave NO direction or NO limits and X-Plane has (direction-missing, limits-missing) and those where both say something different (direction-conflict, limits-conflict); a two-way X-Plane leg is no « missing direction », a generic X-Plane bound (floor 0, ceiling 99900) is no conflict, limits agree within 100 ft, a leg on one side only is out of scope; and the header numbers (legs, legs with no direction)',
+      'K', static=True,
+      rule='The user (30 Dec 2026): a direction or limits that the AIP reader does not give is « un défaut » of the reader, to be seen by comparison with X-Plane and sent to the author, not hidden by it; the ergonomist\'s four settings: codes in English, a missing direction only when X-Plane gives ONE sense and the official none, limits compared in one unit within the tolerance of the conversion (generic bounds are no contradiction), legs on one side only out of scope. Pure function over two lists, invented data, nothing read from a station.')
+def k3561(c):
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from route_engine import xplane_fill as XF
+    pos = {k: (50.0 + i * 0.5, 2.0 + i * 0.3) for i, k in enumerate('ABCDEFGHIJKL')}
+    leg = lambda route, a, b, d=None, lo=None, up=None: {'route': route, 'a': {'id': a, 'lat': pos[a][0], 'lon': pos[a][1]}, 'b': {'id': b, 'lat': pos[b][0], 'lon': pos[b][1]}, 'lower': lo, 'upper': up, **({'dir': d} if d else {})}
+    official = [
+        leg('R1', 'A', 'B', None, 5000, 46000),      # no direction; X-Plane: one sense F
+        leg('R1', 'B', 'C', None, 5000, 46000),      # no direction; X-Plane: both senses (no line)
+        leg('R1', 'C', 'D', 'F', 5000, 46000),       # F; X-Plane writes it D to C with B: the same sense
+        leg('R2', 'D', 'E', 'F', 5000, 46000),       # F; X-Plane B: conflict
+        leg('R2', 'E', 'F', 'FB', 5000, 46000),      # both; X-Plane F: conflict
+        leg('R3', 'F', 'G', 'F', None, 30000),       # lower missing; X-Plane 10000
+        leg('R3', 'G', 'H', 'F', 10000, 30000),      # upper 30000 against 36000: conflict
+        leg('R3', 'H', 'I', 'F', 6500, 66000),       # X-Plane generic 0 / 99900: nothing
+        leg('R4', 'I', 'J', 'F', 9843, 30000),       # 9843 against 9800: within 100 ft
+        leg('R4', 'J', 'K', 'F', 5000, 46000),       # only on the official side
+    ]
+    xplane = [
+        leg('R1', 'A', 'B', 'F', 5000, 46000),
+        leg('R1', 'B', 'C', 'FB', 5000, 46000),
+        leg('R1', 'D', 'C', 'B', 5000, 46000),
+        leg('R2', 'D', 'E', 'B', 5000, 46000),
+        leg('R2', 'E', 'F', 'F', 5000, 46000),
+        leg('R3', 'F', 'G', 'F', 10000, 30000),
+        leg('R3', 'G', 'H', 'F', 10000, 36000),
+        leg('R3', 'H', 'I', 'F', 0, 99900),
+        leg('R4', 'I', 'J', 'F', 9800, 30000),
+        leg('R9', 'K', 'L', 'F', 0, 99900),          # only on the X-Plane side
+    ]
+    got = XF.differential(official, xplane)
+    c.eq((got['total'], got['noDirection'], got['matched']), (10, 2, 9), 'the header numbers: 10 official legs, 2 with no direction, 9 found on both sides', what='header')
+    c.eq(got['lines'], [
+        ['R1', 'A', 'B', 'direction-missing', 'dir=-', 'dir=F'],
+        ['R2', 'D', 'E', 'direction-conflict', 'dir=F', 'dir=B'],
+        ['R2', 'E', 'F', 'direction-conflict', 'dir=FB', 'dir=F'],
+        ['R3', 'F', 'G', 'limits-missing', 'lower=- upper=30000', 'lower=10000 upper=30000'],
+        ['R3', 'G', 'H', 'limits-conflict', 'lower=10000 upper=30000', 'lower=10000 upper=36000'],
+    ], 'one line per difference, sorted by route and ends; a two-way X-Plane leg gives no « missing direction »; the same sense written the other way round, a generic bound, 43 ft of conversion and the legs on one side only give nothing', what='lines')
+    c.eq(got['counts'], {'direction-missing': 1, 'direction-conflict': 2, 'limits-missing': 1, 'limits-conflict': 1}, 'the count of each code', what='counts')
+    c.eq(XF.differential([], []), {'total': 0, 'noDirection': 0, 'matched': 0, 'lines': [], 'counts': {}, 'truncated': False}, 'no leg, no line', what='empty')
+    many = XF.differential([leg('R5', 'A', 'B', None, 5000, 46000)] * 3, [leg('R5', 'A', 'B', 'F', 5000, 46000)], limit=2)
+    c.eq((len(many['lines']), many['truncated'], many['counts']), (2, True, {'direction-missing': 3}), 'a bounded list says it is cut and keeps the full count', what='bound')
+    c.eq(XF.differential('x', None)['total'], 0, 'a value that is not a list is no leg: no error', what='bad input')
+
+
 @case('K1611', 'X-Plane folder, ONE setting (SOG-0521 (1)): WITHOUT the personal-use tick the launcher opens `Output` only — never Custom Data nor Resources (the status says « unread », no cycle, nothing counted), the Output journals are listed, xplane/build refuses (not-personal) with the path saved; WITH the tick the folders are read; « use-root » drops an own Output setting only if the folder has an Output',
       'K', static=True,
       rule='The ergonomist (10 Dec 2026): the tick keeps the READING of the navigation data of X-Plane, not the knowledge of a path; the journals of Output are the pilot\'s data. The case is RED if the guard goes: a status without the tick that reads Custom Data, a build without the tick, an Output read through the tick, a use-root that drops the setting for nothing')

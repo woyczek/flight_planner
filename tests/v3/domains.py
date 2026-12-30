@@ -352,6 +352,7 @@ RULES = [
     ('tools/regen/route.py', ['K2838', 'I', 'K1642', 'K1997', 'K266', 'K2083', 'K102', 'K2615', 'K2739', 'K3366'], 'SOG-0908 b: route/compute accepts the closed parity form and answers it without a search'),
     ('tools/route_engine/engine.py', ['I', 'K106', 'K366', 'K502', 'K668', 'K1322', 'K1324', 'K1326', 'K1993', 'K1997', 'K2090', 'K2091', 'K2092', 'K2093', 'K2094', 'K2095', 'K2525', 'K2526'], 'The route engine: the position of a point is judged by its bounds'),
     ('tools/route_engine/engine.py', ['K3560'], 'X-Plane in RESERVE only (30 Dec 2026): a zone with legs read at the last cycle receives none from the X-Plane net, whatever their number'),
+    ('tools/route_engine/xplane_fill.py', ['K3561'], 'The airway differential: what the AIP reader did not give and X-Plane has, and where both disagree (pure function, 30 Dec 2026)'),
     ('tools/route_engine/official.py', ['K3560', 'K744', 'K747'], 'The official network is a fact of state (network_state): a declared source AND one leg at the last cycle, or a proven NIL; never a count of legs (30 Dec 2026)'),
     ('tools/route_engine/engine.py', ['K3410', 'K355', 'K3406'], 'The points of the X-Plane network (fixes, VOR, NDB no leg uses) are resolvable nodes marked local = xplane; the official name of the zone first (29 Dec 2026)'),
     ('tools/route_engine/engine.py', ['K2610'], 'Third security audit, n° 7: the compiled RAD book read within bounds (import_books.read_books); a refused book is no book'),
