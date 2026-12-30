@@ -7,7 +7,10 @@
 // d'un échec, jamais `message`, constante anglaise de repli, ni `reason`). TROIS classes (l'ergonome, 23 déc. 2026, sur la lecture de Frame) :
 // 1. une CAUSE DE ROUTE (CAUSES) : `no-airways` (la base n'a aucun segment de voie) ; `no_base` (aucune base sur ce poste : les mots du bloc de la
 //    base absente, frame/aerodb/base_absent.js) ; `no_route_at_level` du moteur, quel que soit `level_free`, ou une réponse sans itinéraire, vaut
-//    « aucun itinéraire par les voies de la base » (« sous les voies » attend un plancher rendu par le moteur, après le tag) ;
+//    « aucun itinéraire par les voies de la base » ; `below-airways` (Optimisation, 30 déc. 2026, branche v3o3-below-airways : le niveau
+//    demandé est sous le plancher des voies et un niveau plus haut relie les deux terrains) : le code de `issues[0]` d'une réponse sans
+//    itinéraire, sous la forme de l'écran (pas de `code` à la racine), son plancher `values.floor_fl` (un entier lu borné, floorOf) ; sans
+//    plancher lisible, la cause générale ;
 // 2. une FAUTE DU LANCEUR (isFault : un code de FAULT_CODES, frame/lib/fault_text.js) : faultWords, ses mots (route_refused.js) ;
 // 3. tout autre code n'est PAS une faute (le lanceur a répondu) : « cause non reconnue », jamais le code recopié, jamais « erreur du lanceur ».
 // Un code qu'un échec de tools/regen/route.py peut rendre (FAULTS) est dans l'une des deux listes : le cas garde le vérifie.
@@ -18,9 +21,11 @@
 //
 // API :
 //   TX : les phrases, quatre langues (les mots français de l'ergonome font foi).
-//   CAUSES : les causes de l'écran. causeOf(res) → la cause d'une réponse du lanceur lue par son seul `code` (voir plus haut), null sinon.
+//   CAUSES : les causes de l'écran. causeOf(res) → la cause d'une réponse du lanceur lue par son seul `code` (voir plus haut), null sinon ;
+//   floorOf(res) → le plancher des voies d'une réponse `below-airways` (FL, entier 1 à 660), null sinon.
 //   verifyOf(a) → vrai d'une route du moteur dont `verifySegments` est un entier > 0 (une entrée non fiable, bornée).
-//   noneOf(cause, fl, r) → l'état gardé d'un calcul qui ne rend rien : { cause, fl, dep, arr } (le départ et l'arrivée de CE calcul).
+//   noneOf(cause, fl, r, floor) → l'état gardé d'un calcul qui ne rend rien : { cause, fl, floor, dep, arr } (le départ et l'arrivée de CE calcul).
+//   causeText(cause, floor, tt) → les mots d'une cause (le plancher posé dans celle qui en a un).
 //   noneLine(st, r, tt) → la ligne « Pas de route trouvée : … », '' quand l'état n'est pas celui du vol (départ ou arrivée changés).
 //   distOk(r), stepNotes(r, nm, judged, st, tt, line) → la ligne orange du plan de vol d'un direct (sortie de module.js, I65).
 //   verifyText(tt) → la ligne « Route à vérifier : … » ; verifyHtml(list, tt) → son paragraphe au-dessus des itinéraires, '' sans route marquée.
@@ -41,6 +46,11 @@ export const TX = {
     ],
     'no-route': ['aucun itinéraire par les voies de la base', 'no itinerary along the airways of the base',
       'keine Strecke über die Luftstraßen der Basis', 'ningún itinerario por las aerovías de la base'
+    ],
+    // Optimisation, 30 déc. 2026 (la proposition, à relire par l'ergonome) : le niveau du vol sous le plancher des voies
+    'below-airways': ['niveau sous les voies, leur plancher est au FL{floor}', 'level below the airways, their floor is at FL{floor}',
+      'Höhe unter den Luftstraßen, deren Untergrenze bei FL{floor} liegt',
+      'nivel por debajo de las aerovías, su suelo está en FL{floor}'
     ],
     // les mots du bloc de la base absente (base_absent.js TEXT.here), sans leur point
     'no-base': ['base aéronautique pas encore construite sur ce poste', 'aeronautical base not built yet on this computer',
@@ -73,11 +83,24 @@ export const CAUSES = Object.freeze(Object.keys(TX.cause));
  *  null sans code ou pour une faute du lanceur (isFault). */
 export function causeOf(res) {
   const c = res?.code;
+  if (!c && res?.issues?.[0]?.code === 'below-airways') return floorOf(res) === null ? null : 'below-airways';
   if (c === 'no-airways') return 'no-airways';
   if (c === 'no_route_at_level') return 'no-route';
   if (c === 'no_base') return 'no-base';
   return typeof c === 'string' && c && !isFault(res) ? 'unknown' : null;
 }
+
+/** Le plancher des voies d'une réponse `below-airways` (voir l'en-tête) : un entier de 1 à 660 ; toute autre valeur se tait. */
+export function floorOf(res) {
+  const i = res?.issues?.[0],
+    v = i?.code === 'below-airways' ? i?.values?.floor_fl : null;
+  return Number.isInteger(v) && v >= 1 && v <= 660 ? v : null;
+}
+
+/** Les mots d'une cause ; le plancher (FL sur trois chiffres) dans celle qui en a un. */
+export const causeText = (cause, floor, tt) => tt(TX.cause[cause], {
+  floor: String(floor ?? '').padStart(3, '0')
+});
 
 /** Une route du moteur marquée par Optimisation (voir l'en-tête) : un entier, borné ; toute autre valeur se tait. */
 export const verifyOf = a => Number.isInteger(a?.verifySegments) && a.verifySegments > 0 && a.verifySegments <= 9999;
@@ -85,12 +108,16 @@ export const verifyOf = a => Number.isInteger(a?.verifySegments) && a.verifySegm
 const up = v => String(v || '').trim().toUpperCase();
 
 /** L'état d'un calcul qui ne rend rien (voir l'en-tête). */
-export const noneOf = (cause, fl, r) => ({
-  cause: CAUSES.includes(cause) ? cause : 'no-route',
-  fl: Number.isInteger(fl) && fl >= 1 && fl <= 660 ? fl : null,
-  dep: up(r?.dep),
-  arr: up(r?.arr)
-});
+export const noneOf = (cause, fl, r, floor = null) => {
+  const below = cause === 'below-airways' && Number.isInteger(floor) && floor >= 1 && floor <= 660;
+  return {
+    cause: below || CAUSES.includes(cause) && cause !== 'below-airways' ? cause : 'no-route',
+    fl: Number.isInteger(fl) && fl >= 1 && fl <= 660 ? fl : null,
+    floor: below ? floor : null,
+    dep: up(r?.dep),
+    arr: up(r?.arr)
+  };
+};
 
 /** La ligne de l'étape Route après un calcul qui ne rend rien (voir l'en-tête). */
 export function noneLine(st, r, tt) {
@@ -98,7 +125,7 @@ export function noneLine(st, r, tt) {
     arr = up(r?.arr);
   if (!st || !dep || !arr || st.dep !== dep || st.arr !== arr) return '';
   return tt(TX.none, {
-    cause: tt(TX.cause[st.cause]),
+    cause: causeText(st.cause, st.floor, tt),
     dep,
     arr
   });

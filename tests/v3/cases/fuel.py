@@ -24233,3 +24233,33 @@ def k3511(c):
     c.wait(2000)
     c.eq([c.js(_K3511_READ), c.js("window.__crReads")], [[[], None, None], 0], 'F-XQ99 is not in the fleet: no line, no sentence, and no reading of cr/', what='out of the fleet')
     c.check_errors()
+
+
+
+@case('K3491', 'Fuel, the step Route, LFXC → LFXD at 3 000 ft: « Calculer » answered in the form of the screen with `issues[0].code` below-airways and its floor (no code at the root) — '
+      'the line of the step says the level is below the airways and their floor (« … niveau sous les voies, leur plancher est au FL095. … ») in the four languages; a floor '
+      'that does not read keeps the general cause, never a hole in the sentence', 'K', tags=('fuel', 'aerodb'), designs=('standard',), night=False,
+      rule="Optimisation, 30 Dec 2026 (branch v3o3-below-airways: the engine gives below-airways when the level is under the floor of the airways and a higher level joins the "
+           "two fields); red before: « aucun itinéraire par les voies de la base » (causeOf read the root code only)")
+def k3491(c):
+    if c.width > 1000:
+        return
+    issue = {'level': 'error', 'code': 'below-airways', 'text': 'Level below the airways.', 'values': {'fl': 30, 'floor_fl': 95, 'level_free': False}}
+    st = _k2476_open(c, {'ok': True, 'issues': [issue], 'alternatives': []}, ft=3000)
+    r = _k2476_compute(c, st)
+    want = {'fr': 'Pas de route trouvée : niveau sous les voies, leur plancher est au FL095. Le vol est compté en ligne droite de LFXC à LFXD.',
+            'en': 'No route found: level below the airways, their floor is at FL095. The flight is counted on the straight line from LFXC to LFXD.',
+            'de': 'Keine Route gefunden: Höhe unter den Luftstraßen, deren Untergrenze bei FL095 liegt. Der Flug wird auf der Geraden von LFXC nach LFXD gerechnet.',
+            'es': 'Ninguna ruta encontrada: nivel por debajo de las aerovías, su suelo está en FL095. El vuelo se cuenta en línea recta de LFXC a LFXD.'}[c.lang]
+    c.ok(len(r['direct']) == 1 and r['direct'][0].startswith(want), r['direct'], 'the line of the step: below the airways, their floor', what='below')
+    c.eq([r['refused'], r['block'], 'Level below' in norm(c.text(FUEL) or '')], [0, 0, False], 'in one place, never the engine\'s text', what='one place')
+    if c.lang == 'fr':
+        c.js(f"document.querySelector('{FUEL} [data-fpldirect]')?.scrollIntoView({{block: 'center'}})")
+        c.wait(300)
+        c.shot(f'K3491_sous_les_voies_{c.width}.png')
+        for bad in ('95', 0, 900, None):
+            st['answer'] = {'ok': True, 'issues': [dict(issue, values={'fl': 30, 'floor_fl': bad, 'level_free': False})], 'alternatives': []}
+            r = _k2476_compute(c, st)
+            c.ok(len(r['direct']) == 1 and r['direct'][0].startswith('Pas de route trouvée : aucun itinéraire par les voies de la base.') and '{' not in r['direct'][0],
+                 r['direct'], f'a floor {bad!r} that does not read: the general cause', what=f'floor {bad!r}')
+    c.check_errors()
