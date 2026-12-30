@@ -328,8 +328,24 @@ function fitOf(pts) {
   };
 }
 
+/** Ce que la carte dessine d'un état : les terrains placés, leur position, le nombre et le signe de leurs aéronefs ; deux états de même
+ *  empreinte donnent la même carte (rien n'est redessiné). */
+function marksOf(st) {
+  return placed(st).map(x => {
+    const rows = st.rows.filter(r => r.at?.ad === x.ad);
+    return [x.ad, st.coords.get(x.ad).lat, st.coords.get(x.ad).lon, rows.length, rows.map(r => r.sign || '-').join(',')];
+  });
+}
+/** Le fond de nuit quand le design est sombre (le fond des graphiques du design, la lecture de la Météo et des Données). */
+function isDark() {
+  const v = getComputedStyle(document.documentElement).getPropertyValue('--sog-chart-bg'),
+    [r, g, b] = (v.match(/[\d.]+/g) || [255, 255, 255]).slice(0, 3).map(Number);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 110;
+}
+
 /** La carte du bloc, quand son cadre est à l'écran : le fond uni tout de suite (Mercator, contours des pays, aucun réseau), puis le fond à
- *  tuiles du socle s'il vient ; les marques sont des boutons (un toucher : pick). stop() retire la carte. */
+ *  tuiles du socle s'il vient (UNE demande par montage) ; les marques sont des boutons (un toucher : onPick). La carte reste montée d'une
+ *  relecture à l'autre : update(st) ne déplace que les marques, et ne fait rien quand elles n'ont pas changé ; stop() retire la carte. */
 export function mountMap(root, ctx, st, {
   alive = () => true,
   onPick = ad => pick(root, ad)
@@ -339,25 +355,22 @@ export function mountMap(root, ctx, st, {
   if (!box || box.dataset.fsOn || box.closest('details:not([open])') || !box.getClientRects().length) return box?._fs || null;
   box.dataset.fsOn = '1';
   let gone = false,
-    map = null;
+    map = null,
+    taken = false,
+    ready = false, // la projection du fond uni (maps/render.js) chargée
+    sig = '',
+    fit = null,
+    els = [],
+    markers = [];
   const live = () => !gone && alive() && box.isConnected,
-    pts = placed(st).map(x => ({
-      ...x,
-      ...st.coords.get(x.ad)
-    })),
-    fit = fitOf(pts),
     canvas = document.createElement('canvas'),
     marks = document.createElement('div');
   canvas.className = 'fs-plain';
   marks.className = 'fs-marks';
   box.append(canvas, marks);
-  const els = pts.map(p => ({
-    p,
-    el: markEl(ctx, st, p)
-  }));
-  // le fond uni et les marques placées par sa projection
+  // le fond uni et les marques placées par sa projection (tant que les tuiles n'ont pas pris la relève)
   const plain = () => {
-    if (!live() || map) return;
+    if (!live() || taken || !fit || !ready) return;
     const W = Math.max(1, box.clientWidth),
       H = Math.max(1, box.clientHeight),
       dpr = window.devicePixelRatio || 1;
@@ -380,7 +393,66 @@ export function mountMap(root, ctx, st, {
       if (el.parentNode !== marks) marks.append(el);
     }
   };
+  // les marques sur le fond à tuiles
+  const pin = () => {
+    for (const m of markers) m.remove();
+    markers = els.map(({
+      p,
+      el
+    }) => {
+      el.style.left = el.style.top = '';
+      return new window.maplibregl.Marker({
+        element: el
+      }).setLngLat([p.lon, p.lat]).addTo(map);
+    });
+  };
+  const handle = {
+    st,
+    /** Un nouvel état : rien quand ses marques sont les mêmes ; sinon les marques refaites et l'emprise recadrée, la carte gardée. */
+    update(next) {
+      handle.st = next;
+      const k = JSON.stringify(marksOf(next));
+      if (k === sig) return;
+      sig = k;
+      const pts = placed(next).map(x => ({
+        ...x,
+        ...next.coords.get(x.ad)
+      }));
+      for (const {
+          el
+        }
+        of els) el.remove();
+      els = pts.map(p => ({
+        p,
+        el: markEl(ctx, next, p)
+      }));
+      const f = fitOf(pts),
+        moved = !fit || ['s', 'n', 'w', 'e'].some(c => Math.abs(f[c] - fit[c]) > 1e-6);
+      fit = f;
+      if (taken) {
+        if (moved) map.fitBounds([
+          [fit.w, fit.s],
+          [fit.e, fit.n]
+        ], {
+          padding: 28,
+          animate: false
+        });
+        pin();
+      } else plain();
+    },
+    stop() {
+      gone = true;
+      box.removeEventListener('click', onClick);
+      try {
+        map?.remove();
+      } catch {
+        // déjà retirée
+      }
+    }
+  };
+  handle.update(st);
   loadRender().then(() => {
+    ready = true;
     plain();
     loadOutlines(ctx.aerodb).then(plain, () => {});
   }, () => {});
@@ -389,12 +461,14 @@ export function mountMap(root, ctx, st, {
     if (b) onPick(b.dataset.fsPick);
   };
   box.addEventListener('click', onClick);
-  // le fond à tuiles : demandé maintenant que la carte est à l'écran (jamais plus tôt) ; il remplace le fond uni s'il vient
+  // le fond à tuiles : demandé maintenant que la carte est à l'écran (jamais plus tôt), une fois ; il remplace le fond uni s'il vient
   const gl = document.createElement('div');
   gl.className = 'fs-gl';
   box.append(gl);
   loadMapLibre().then(() => live() && startTiles(gl, {
-    style: styleFor(),
+    style: styleFor({
+      dark: isDark()
+    }),
     bounds: [
       [fit.w, fit.s],
       [fit.e, fit.n]
@@ -413,49 +487,38 @@ export function mountMap(root, ctx, st, {
     // la relève une fois le fond à tuiles dessiné : jusque-là, le fond uni et ses marques restent (aucun instant de carte vide)
     const take = () => {
       if (!live()) return;
+      taken = true;
       box.classList.add('fs-tiles');
-      for (const {
-          p,
-          el
-        }
-        of els) {
-        el.style.left = el.style.top = '';
-        new window.maplibregl.Marker({
-          element: el
-        }).setLngLat([p.lon, p.lat]).addTo(map);
-      }
+      map.fitBounds([
+        [fit.w, fit.s],
+        [fit.e, fit.n]
+      ], {
+        padding: 28,
+        animate: false
+      }); // l'emprise a pu changer pendant le chargement
+      pin();
     };
     if (map.loaded?.()) take();
-    else map.once('load', take);
+    else map.once('idle', take); // startTiles rend la carte à son « load » : « idle » vient quand ses tuiles sont dessinées
   }, () => gl.remove());
-  const handle = {
-    st,
-    stop() {
-      gone = true;
-      box.removeEventListener('click', onClick);
-      try {
-        map?.remove();
-      } catch {
-        // déjà retirée
-      }
-    }
-  };
   box._fs = handle;
   return handle;
 }
 
 /** La carte montée de root, gardée hors du DOM le temps d'un redessin de l'hôte (innerHTML) : rendue par syncMap. */
 export const heldMap = root => root?.querySelector?.('[data-fs-map][data-fs-on]') || null;
-/** Après un redessin : la carte gardée reprend sa place si elle montre le même état (rien n'est redemandé) ; sinon elle s'arrête et la
- *  carte du nouveau dessin se monte, si elle est à l'écran. */
+/** Après un redessin ou une relecture : la carte gardée reprend sa place et ne reçoit que le nouvel état (update : les marques seules,
+ *  rien quand elles n'ont pas changé ; aucune tuile redemandée) ; sans place pour elle (plus de terrain placé), elle s'arrête ; sans carte
+ *  montée, celle du dessin se monte si elle est à l'écran. */
 export function syncMap(root, ctx, st, {
   held = null,
   alive = () => true,
   onPick
 } = {}) {
   const slot = root?.querySelector?.('[data-fs-map]');
-  if (held && slot && held._fs?.st === st && held !== slot) {
-    slot.replaceWith(held);
+  if (held?._fs && slot && st) {
+    if (held !== slot) slot.replaceWith(held);
+    held._fs.update(st);
     return held._fs;
   }
   if (held && held !== slot) held._fs?.stop();

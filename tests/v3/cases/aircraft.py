@@ -2995,3 +2995,51 @@ def k3473(c):
          'the list first, the block after it', what='order')
     c.eq(c.js("() => document.querySelectorAll('[data-fleet-block] .fs-list > li').length"), 12, 'the twelve aircraft', what='rows')
     c.check_errors()
+
+
+_FS_SLOW = """async () => { const orig = window.FrameData.airline.bind(window.FrameData), A = await orig();
+  window.__fsB = { ...A, code: 'bb', root: 'airline/bb/', name: 'BB', settings: null };
+  window.__fsMode = 'slowA'; window.__fsHeld = [];
+  // l'ancienne compagnie : tout de suite pour son nom, retenue jusqu'au geste du cas pour la lecture de l'état et du dossier de la flotte — elles
+  // finissent après la neuve (aucune minuterie : l'horloge du cas est installée)
+  window.FrameData.airline = () => window.__fsMode !== 'slowA' ? Promise.resolve(window.__fsB) :
+    /loadFleetState|fleetPathOf/.test(new Error().stack) ? new Promise(r => window.__fsHeld.push(() => r(A))) : Promise.resolve(A);
+  return A.root }"""
+
+
+@case('K3474', 'SOG-0988 (Sécurisation, 30 Dec 2026) the map of Flotte stays mounted from one reading to the next: a new reading (the airline re-read, a report '
+      'written) asks nothing more of the tile host and keeps the same map, only the marks move, and nothing is redrawn when they did not change; and a reading started '
+      'BEFORE an airline change that ends AFTER the new one never replaces it (a number per reading): the screen shows the fleet of the current airline, never the previous one',
+      'K', tags=('aircraft',), designs=('standard',), screens=False, night=False)
+def k3474(c):
+    if c.lang != 'fr' or c.width < 1000:
+        return
+    c.page.clock.install(time=_FS_TODAY)
+    no_examples(c)
+    asked = []
+    c.page.on('request', lambda r: asked.append(r.url) if 'openfreemap' in r.url else None)
+    bb = {'schema': 2, 'updated_at': '2031-06-02T10:00:00Z', 'aircraft': [{'registration': 'F-XQ12', 'type': 'BE20', 'sheetId': 'BE20', 'base': 'LFXC', 'state': 'service'}]}
+    c.open('aircraft?view=fleet', docs=_fs_docs() + [['airline/bb/fleet.json', bb, 'document']], wait=False, app='company', aero_extra=_FS_AERO)
+    _fs_marks(c)
+    c.until("!!document.querySelector('[data-fleet-state] .fs-map.fs-tiles')", timeout=15000, what='the tiles took over')
+    c.js("() => { window.__fsBox = document.querySelector('[data-fs-map]') }")
+    n = len(asked)
+    c.ok(n > 0, f'{n} request(s) to the tile host on opening', 'the tiles were asked once the map was on screen', what='first ask')
+    # une relecture (la compagnie relue, même dossier) : la même carte, aucune demande de plus
+    c.js("() => window.dispatchEvent(new Event('frame-data-airline'))")
+    c.wait(1500)
+    c.eq([len(asked) - n, c.js("() => document.querySelector('[data-fs-map]') === window.__fsBox && !!document.querySelector('[data-fleet-state] .fs-map.fs-tiles')")],
+         [0, True], 'a new reading keeps the same map and asks nothing more of the tile host', what='kept map')
+    # une lecture lente commencée avant le changement de compagnie, finie après : elle ne remplace pas la neuve
+    c.js(_FS_SLOW)
+    c.js("() => window.dispatchEvent(new Event('frame-data-airline'))")
+    c.wait(600)
+    c.js("() => { window.__fsMode = 'B'; window.dispatchEvent(new Event('frame-data-airline')) }")
+    c.wait(1500)
+    c.eq(c.js("() => window.__fsHeld.length"), 2, 'the old reading of the state and of the folder are still waiting', what='held')
+    c.js("() => window.__fsHeld.forEach(f => f())")  # l'ancienne compagnie répond, après la neuve
+    c.wait(1500)
+    got = c.js("""() => [[...document.querySelectorAll('[data-pane=fleet] .ac-row[data-reg]')].map(b => b.dataset.reg),
+      [...document.querySelectorAll('[data-fleet-state] .fs-mark')].map(b => b.dataset.fsPick)]""")
+    c.eq(got, [['F-XQ12'], ['LFXD']], 'the fleet and the map of the current airline, never those of the previous one', what='latest wins')
+    c.check_errors()

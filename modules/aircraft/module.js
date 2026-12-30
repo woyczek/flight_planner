@@ -327,17 +327,21 @@ export async function mount(el, ctx) {
   watchFleet(s);
   // § 10.38 : la compagnie courante change (Réglages › Compagnie) : sa flotte est relue et suivie, l'écran redessiné
   s.onAirline = async () => {
-    if (S !== s) return;
+    // un numéro par changement : un changement plus ancien qui finit après le neuf ne remet pas la flotte de la compagnie d'avant
+    const seq = s.coSeq = (s.coSeq || 0) + 1,
+      alive = () => S === s && s.coSeq === seq;
+    if (!alive()) return;
     await coOf(s); // le nom ou le genre a pu changer sans changer de dossier
-    if (S !== s) return;
+    if (!alive()) return;
     if (s.view === 'fleet' && !s.edit) draw(s);
     stateLoad(s); // les défauts de la compagnie ont pu changer avec elle
     const path = await fleetPathOf();
-    if (S !== s || path === s.fleetPath) return;
+    if (!alive() || path === s.fleetPath) return;
     s.unwatch?.();
     s.fleetPath = path;
-    s.fleet = await ctx.data.get(path);
-    if (S !== s) return;
+    const fleet = await ctx.data.get(path);
+    if (!alive()) return;
+    s.fleet = fleet;
     s.edit = null;
     watchFleet(s);
     publishStatus(s);
@@ -847,7 +851,9 @@ function fsPick(s, ad) {
 }
 /** L'état des aéronefs relu (comptes rendus du dépôt, flotte de la compagnie courante, fiches) ; la liste redessinée quand elle est là. */
 async function stateLoad(s) {
-  const alive = () => S === s,
+  // un numéro par lecture : une lecture plus ancienne qui finit après la neuve (la compagnie a changé entre-temps) ne remplace rien
+  const seq = s.fsSeq = (s.fsSeq || 0) + 1,
+    alive = () => S === s && s.fsSeq === seq,
     cr = await crFlights(s.ctx, alive);
   if (!alive()) return;
   const fs = await FSV.loadFleetState(s.ctx, {

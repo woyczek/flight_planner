@@ -159,8 +159,9 @@ const tri = () => up(S.ctx.identity.trigram);
  *  Mes vols n'en montre que les miens (auteur = moi, ou sans auteur noté). */
 async function reportsAll() {
   const s = S,
+    seq = s.crSeq = (s.crSeq || 0) + 1, // la lecture la plus récente seule devient s.cr (celle de l'état des aéronefs)
     all = await RP.crFlights(s.ctx, () => S === s);
-  if (S === s) s.cr = all;
+  if (S === s && s.crSeq === seq) s.cr = all;
   return all;
 }
 /** Lignes du journal du site (pilot/<trigramme>/site_log.json, écrit par website) ; aucune sans trigramme. */
@@ -544,11 +545,14 @@ function fleetMap(held = null) {
 async function fleetLoad() {
   const s = S;
   if (!s?.cr) return;
-  const fs = await FSV.loadFleetState(s.ctx, {
-    flights: [...s.cr.v3, ...s.cr.v2],
-    alive: () => S === s
-  });
-  if (S !== s || (!fs && !s.fs)) return; // rien avant, rien après : aucun redessin
+  // un numéro par lecture : une lecture plus ancienne qui finit après la neuve (la compagnie a changé entre-temps) ne remplace rien
+  const seq = s.fsSeq = (s.fsSeq || 0) + 1,
+    alive = () => S === s && s.fsSeq === seq,
+    fs = await FSV.loadFleetState(s.ctx, {
+      flights: [...s.cr.v3, ...s.cr.v2],
+      alive
+    });
+  if (!alive() || (!fs && !s.fs)) return; // rien avant, rien après : aucun redessin
   s.fs = fs;
   render();
 }
