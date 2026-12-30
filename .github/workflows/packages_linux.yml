@@ -54,8 +54,12 @@
 #    files.pythonhosted.org, the two sites the suite asks at a pilot's for the same thing (the decision of the
 #    ergonomist on the owner's word of 29 December 2026: what a job of the farm contacts from a machine of GitHub
 #    is decided between the farm, the security review and him). Behind a guard set first: the account of the pilot
-#    can open port 443 of the two addresses those names resolved to, and nothing else. The launcher itself still
-#    starts in an empty network.
+#    can open port 443 of the two addresses those names resolved to, and no other address or port. The launcher
+#    itself still starts in an empty network;
+#  - both packages RECOMMEND python3-pip, which that script needs, and each trial starts from a system without
+#    pip: the container of Fedora has none; on Ubuntu python3-pip is taken away first and the .deb of the job
+#    « deb » is installed by root with « apt install » and the network of the machine, from the sources the
+#    image is set up with (every site apt names is printed). The job fails unless the installation brought pip.
 #    The container gets no secret, no token and nothing of the repository but the script of the trial.
 # Runs on demand (Actions > Paquets Linux > Run workflow) and on a push to the farm's own branch that touches these
 # files (claude/ferme-builds-v3-ce99: the farm's commits on a newer base of v3; a branch is never pushed by force,
@@ -358,6 +362,11 @@ jobs:
           # that Python is marked « managed by another tool », whether it has pip, and where the libraries would go:
           # never in the installed suite, or the step fails. Nothing is installed here
           docker exec --user pilot --env HOME=/home/pilot trial sh /trial/rpm_trial.sh libs dry | tee libs.log
+          # the package recommends python3-pip and « dnf install » brought it: the Python the suite takes must have it
+          if ! grep -q 'pip for that Python: present' libs.log; then
+            echo "::error::the Python the suite takes has no pip after « dnf install » of the package"
+            exit 1
+          fi
           {
             echo "### The .rpm and the optional libraries: asked only, nothing installed"
             grep '^verdict: ' libs.log | cut -c1-600 | sed 's/^verdict: /- /'
@@ -388,11 +397,37 @@ jobs:
         with:
           name: sog-suite-linux-packages
           path: out
-      - name: dpkg -i, as root on this machine
+      - name: apt install, as root on this machine, pip taken away first
         run: |
           (cd out && sha256sum -c SHA256SUMS.txt)
           test "$(ls out/*.deb | wc -l)" = 1
-          sudo dpkg -i out/*.deb
+          said() { tr -cd '[:print:]\n' | cut -c1-200 | sed "s/^/  $1: /"; }
+          # the image of the machine carries pip; a new Ubuntu of a pilot does not. It is taken away first, so that
+          # the installation has to bring it: the package recommends python3-pip
+          dpkg-query -W -f='python3-pip before: ${Status}\n' python3-pip 2> /dev/null || echo "python3-pip before: not a package of this image"
+          sudo DEBIAN_FRONTEND=noninteractive apt-get remove -y python3-pip > remove.log 2>&1 || { tail -20 remove.log | said remove; exit 1; }
+          if /usr/bin/python3 -I -m pip --version > /dev/null 2>&1; then
+            pip_before=present
+            echo "pip is still there without its package (another origin on this image): that the installation brings it is NOT proved by this run"
+          else
+            pip_before=absent
+            echo "no pip for /usr/bin/python3 once python3-pip is taken away: the installation has to bring it"
+          fi
+          # the line of the tutorial, with the network of the machine: the tool of the system takes what the package
+          # asks and recommends from the sources this image is set up with. Root does this; the suite is not started
+          apt-config dump | grep -iE 'Install-(Recommends|Suggests)' | said apt-config || true
+          sudo DEBIAN_FRONTEND=noninteractive apt-get update > update.log 2>&1 || { tail -20 update.log | said update; exit 1; }
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ./out/*.deb > apt.log 2>&1 || { tail -40 apt.log | said apt; exit 1; }
+          grep -E '^(The following|  |Get:|Setting up (sog-suite|python3-pip))' apt.log | sed -n '1,80p' | said apt
+          # every site the tool of the system named while it did so: told, each with the number of lines
+          grep -hoE 'https?://[A-Za-z0-9.-]+' update.log apt.log | sort | uniq -c | said site || true
+          if ! /usr/bin/python3 -I -m pip --version > /dev/null 2>&1; then
+            echo "::error::« apt install » of the package left /usr/bin/python3 without pip: the script of the optional libraries cannot run"
+            exit 1
+          fi
+          /usr/bin/python3 -I -m pip --version | said pip
+          dpkg-query -W -f='python3-pip after: ${Status}\n' python3-pip
+          echo "- pip before « apt install »: $pip_before (python3-pip taken away first); after: present, brought with the package (it recommends python3-pip)" >> "$GITHUB_STEP_SUMMARY"
           dpkg -s sog-suite | grep -E '^(Status|Version):'
           # the version of the base, read where tools/publish_dist.py reads it (config/repository_tree, block
           # « release ») and written as a package writes it: the installed package must carry that very version

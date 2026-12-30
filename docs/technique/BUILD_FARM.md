@@ -386,7 +386,14 @@ manager (`apt install ./<file>.deb`, `dnf install ./<file>.rpm`), which refuses 
 alone unpacks the files first and leaves the package **not configured** (nothing runs: there is no script), to be
 removed with `dpkg --purge`. The tutorial must give the `apt` and `dnf` commands. A sentence of our own at that moment would need
 a script run as root before installation, and would not even be reached by `apt` or `dnf`, which refuse first: there
-is none. Both packages also depend on `git` and recommend `git-lfs` and `xdg-utils`.
+is none. Both packages also depend on `git` and recommend `git-lfs`, `xdg-utils` and `python3-pip`.
+
+**pip is recommended, not required** (30 Dec 2026; the owner's word of 23 Dec: on Linux the dependencies make it
+smooth, « deb AND rpm »). The suite starts without pip; only the script of the optional libraries (§ 15) needs it,
+which is what a recommendation means, and `apt` and `dnf` both install what a package recommends unless the
+pilot told them not to. A requirement would add nothing for him, and would mix a second unmet dependency into
+the refusal under the Python floor, which must name Python. `python3-pip` is the pip of the system's `python3`:
+a suite that takes another Python of the system (`python3.12` beside an older `python3`) gets none from it.
 
 **Three menu entries, one installed suite.** « SOG Pilote », « SOG Compagnie » and « SOG Maintenance » start the
 same command with a different page; the launcher answers « already running » to the second one and opens its page
@@ -414,8 +421,11 @@ not configured, with a reason that names Python, unless that machine already has
 
 **The `.deb`, started without network** (job `deb`, Ubuntu 24.04). The rule: the launcher never reaches its sites
 from a machine of GitHub; that would be a trial on the real network, which the owner has not given. So the job
-installs the `.deb` again (`dpkg -i`; the version of the base, the marker `deb`, owners and modes, `dpkg --verify`,
-which compares digests), makes an ordinary account for the trial, in no group but its own, and copies the script of
+installs the `.deb` again, with the line of the tutorial and the network of the machine (`apt install
+./<file>.deb`, by root; the suite is not started there). The image carries pip and a new Ubuntu does not, so
+`python3-pip` is taken away first and the job fails unless the installation brought it back; every site `apt`
+named is printed. Then the version of the base, the marker `deb`, owners and modes, `dpkg --verify`, which
+compares digests. The job makes an ordinary account for the trial, in no group but its own, and copies the script of
 the trial out of its workspace, in a folder of root. The suite is then started **only** inside a new, empty
 network (`unshare --net`): root, inside it, brings the loopback interface up and becomes that account for good
 (`setpriv`: no group kept, the environment of the machine dropped, no privilege to get back). Before it starts
@@ -928,10 +938,11 @@ Which system is which is **read by the run**, not supposed. Read on 30 Dec 2026:
 
 So **Ubuntu is the only system of the farm that plays `--target`**; the three others say « the `--target` case
 is NOT played on this system ». On each, asking changed nothing in the installation folder. On Fedora the
-package does not bring pip (`python3-pip` is not a dependency): the script would fail there until the pilot
-installs pip, which the Linux page of the tutorial has to say. On Windows the image gives 3.15.3 to `py -3`,
-above the range the suite names: the launcher says so on its console and starts; the script does not offer the
-OCR group there.
+package of that run did not bring pip: a fault of the package, not a line for a tutorial (the ergonomist, on the
+owner's word). Both packages now recommend `python3-pip` (§ 12), and each trial starts from a system without pip
+and fails unless the installation brought it: **written, not played yet**. On Windows the image gives 3.15.3 to
+`py -3`, above the range the suite names: the launcher says so on its console and starts, and the script does
+not offer the OCR group there; that is the behaviour the administrator's manual describes.
 
 **Installed for good in the job `deb` only** (Ubuntu 24.04, the one system known to play `--target`). Decided by
 the ergonomist on 29 Dec 2026, on the owner's word of the same day (« the farm has a free hand on the servers of
@@ -973,5 +984,8 @@ review and him; the launcher itself still never contacts a site from there). The
   step fails without a verdict on the libraries. Names are read in `/etc/hosts`; a question to the resolver of
   the machine that would not leave as a packet of the pilot's account is not seen by the rules, and is not tried
   (no packet of his was refused in the run).
-- The OCR group is refused, never installed. `--user` is never played for good.
+- The OCR group is refused, never installed.
+- **Open point: `--user` is never played for good.** It is to be played on Fedora (a Python without the mark)
+  once a run has shown pip brought by the package: the same guard, the same verdicts, the folder of the account
+  in place of the state.
 - Nothing is kept: the libraries are in the home of an account of the machine of the run, which GitHub destroys.

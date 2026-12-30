@@ -434,6 +434,8 @@ def check_deb(lay, st, package):
     python = ' | '.join([f'python3 (>= 3.{st["floor"]})'] + [f'python{v}' for v in pythons(st)])
     want = {'Package': lay['package'], 'Version': st['package_version'], 'Architecture': 'all', 'Maintainer': MAINTAINER,
             'Depends': ', '.join([python] + lay['depends'])}
+    if lay['recommends']:
+        want['Recommends'] = ', '.join(lay['recommends'])       # what the tool of the system brings with it unless told not to
     for key, value in want.items():
         if fields.get(key) != value:
             fail(f'{package}: field {key} is {fields.get(key)!r}')
@@ -472,6 +474,9 @@ def check_rpm(lay, st, package):
     requires = sorted(line.strip() for line in query('--requires').splitlines() if line.strip() and not line.startswith('rpmlib('))
     if requires != sorted([f'({rich})'] + lay['depends']):
         fail(f'{package}: it requires {requires}')
+    recommends = sorted(line.strip() for line in query('--recommends').splitlines() if line.strip())
+    if recommends != sorted(lay['recommends']):
+        fail(f'{package}: it recommends {recommends}')
     files, folders = {}, {}
     for line in query('--qf', '[%{FILENAMES}\\t%{FILEMODES:octal}\\t%{FILEUSERNAME}\\t%{FILEGROUPNAME}\\t%{FILELINKTOS}\\n]').splitlines():
         name, mode, user, group, link = line.split('\t')
