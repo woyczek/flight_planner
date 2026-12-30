@@ -83,11 +83,12 @@ of the 15 s windows: the start of the first, then the end of each, with the MSL 
   (7 days, 30 days, this year, all), zone = the frame of the map (a line that crosses it, even with no point inside).
 - **Vertical profile**: the measured altitude along the distance flown (`coupeOf`, drawn by the profile of the Map).
 - The journal is that of ONE pilot on ONE computer: a track is never the fleet's. It carries no quantity of fuel on board.
-- **Kept with a mission report** (`measured.track`; not written by any screen yet): `keepTrack` gives
-  `{ lines: [[[lat, lon, altFt]]], cut }`, 100 points and 49 pieces at most (about 3 kB), the holes, the two ends of the flight
-  and its highest point kept. Pieces stay apart: a flat list of points would draw a line across a hole. `readKept` checks it
-  back (a report is an untrusted input): one wrong value and nothing is drawn. `mergeTracks` shows one track per flight: the
-  journal's, finer, wins; the registration named by the report wins over the simulator's.
+- **Kept with a mission report** (`measured.track`; not written by any screen yet): `keepTrack` gives a list of pieces
+  `[[[lat, lon, altFt], …], …]` — the holes stay holes —, 100 points in all at most (under 3 kB), 4 decimals, the altitude an
+  integer or null, no time per point and no file name; the two ends of the flight and its highest point kept. A track that cannot
+  be kept whole (more than 49 pieces, or already cut) gives nothing. The closed reader of a report is in flightlog (one wrong
+  value: no track); `keptTracks` takes what it gives as it is. `mergeTracks` shows one track per flight: the journal's, finer,
+  wins; the registration named by the report wins over the simulator's.
 - Cases K3520, K3521, K3522 (invented journals).
 
 ## 2. To come

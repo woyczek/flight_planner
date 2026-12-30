@@ -17,11 +17,12 @@
 //   bandOf(altFt) → 0..3 (ALTITUDE_BANDS), -1 without an altitude.
 //   coupeOf(track) → { points: [{ lat, lon }], path: [{ nm, ft }] } | null : what MapsProfile.build takes to draw the measured
 //     altitude along the flight (the jumps of a track are joined).
-//   A track kept with a mission report (measured.track), so that it is read on every device:
-//   keepTrack(track) → { lines: [[[lat, lon, altFt]]], cut } | null : TRACK_LIMITS.kept points at most, the holes, the two ends of
-//     the flight and its highest point kept. readKept(value) → the same shape checked, or null (a report is an untrusted input).
+//   A track kept with a mission report (measured.track), so that it is read on every device: a list of PIECES
+//   [[[lat, lon, altFt | null]]], with no time per point and no file name.
+//   keepTrack(track) → pieces | null : TRACK_LIMITS.kept points in all at most, 4 decimals, the holes, the two ends of the flight
+//     and its highest point kept; null when it cannot be kept whole. The closed reader of a report is flightlog's.
 //   keptTracks([{ flightId, registration, icao, startUtc, endUtc, minutes, track }]) → tracks of the same shape as tracksOf, with
-//     kept: true.
+//     kept: true. `track` is what that reader gave: taken as it is.
 //   mergeTracks(journal, kept) → { tracks, dropped } : one track per flight — the journal's, finer, wins; the registration the
 //     report names wins over the simulator's.
 import {
@@ -244,50 +245,11 @@ function figures(segs) {
   };
 }
 
-const lengthNm = seg => seg.reduce((n, p, i) => n + (i ? nearNm(seg[i - 1], p) : 0), 0);
-
 export function keepTrack(track) {
   const all = track?.segments || [];
-  if (!all.length) return null;
-  const max = piecesFor(TRACK_LIMITS.kept);
-  let segs = all;
-  if (all.length > max) { // the first, the last, the highest, then the longest, in time order
-    const {
-      topFt
-    } = figures(all),
-      must = new Set([0, all.length - 1, all.findIndex(s => s.some(p => p.alt === topFt))].filter(i => i >= 0)),
-      rest = all.map((_, i) => i).filter(i => !must.has(i)).sort((a, b) => lengthNm(all[b]) - lengthNm(all[a])).slice(0, max - must.size);
-    segs = [...must, ...rest].sort((a, b) => a - b).map(i => all[i]);
-  }
-  const five = v => Math.round(v * 1e5) / 1e5;
-  return {
-    lines: reduce(segs, TRACK_LIMITS.kept).map(s => s.map(p => [five(p.lat), five((p.lon % 360 + 540) % 360 - 180), p.alt])),
-    cut: Boolean(track.cut) || segs.length < all.length
-  };
-}
-
-/** A kept track read back from a report: every bound checked, and nothing of it when one value is wrong (never a part of a track
- *  given for the whole). */
-export function readKept(v) {
-  if (!v || !Array.isArray(v.lines) || !v.lines.length || v.lines.length > piecesFor(TRACK_LIMITS.kept)) return null;
-  const lines = [];
-  let total = 0;
-  for (const line of v.lines) {
-    if (!Array.isArray(line) || line.length < 2 || (total += line.length) > TRACK_LIMITS.kept) return null;
-    const out = [];
-    for (const p of line) {
-      if (!Array.isArray(p) || p.length !== 3) return null;
-      const [lat, lon, alt] = p;
-      if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
-      if (alt !== null && !(Number.isFinite(alt) && altOf(alt) !== null)) return null;
-      out.push([lat, lon, altOf(alt)]);
-    }
-    lines.push(out);
-  }
-  return {
-    lines,
-    cut: v.cut === true
-  };
+  if (!all.length || track.cut || all.length > piecesFor(TRACK_LIMITS.kept)) return null; // never a part kept as the whole
+  const four = v => Math.round(v * 1e4) / 1e4;
+  return reduce(all, TRACK_LIMITS.kept).map(s => s.map(p => [four(p.lat), four((p.lon % 360 + 540) % 360 - 180), p.alt]));
 }
 
 export function keptTracks(entries) {
@@ -297,14 +259,14 @@ export function keptTracks(entries) {
     out = [];
   for (const e of entries || []) {
     const id = text(e?.flightId, 80),
-      kept = readKept(e?.track);
-    if (!id || !kept) continue;
+      pieces = e?.track;
+    if (!id || !pieces?.length) continue;
     const reg = text(e.registration, 12).toUpperCase(),
       key = normReg(reg);
     if (seen.has(`${id}|${key}`)) continue; // one report met twice
     seen.add(`${id}|${key}`);
     let last = null;
-    const segments = kept.lines.map(line => line.map(([lat, lon, alt]) => ({
+    const segments = pieces.map(line => line.map(([lat, lon, alt]) => ({
       lat,
       lon: last = last === null ? lon : after(last, lon),
       alt
@@ -319,7 +281,7 @@ export function keptTracks(entries) {
       minutes: Number.isFinite(e.minutes) && e.minutes >= 0 && e.minutes <= 1e5 ? Math.round(e.minutes) : 0,
       ...figures(segments),
       segments,
-      cut: kept.cut,
+      cut: false,
       kept: true
     });
   }

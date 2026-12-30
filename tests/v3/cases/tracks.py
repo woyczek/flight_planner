@@ -109,23 +109,20 @@ const zig = Array.from({ length: 900 }, (_, i) => win('A', i, [46 + (i % 2) * .0
   [46 + ((i + 1) % 2) * .01, (i + 1) * .002, i === 399 ? 30000 : 5000 + ((i + 1) % 3) * 400])).filter((_, i) => i < 600 || i >= 640);
 const t = tracks(zig)[0];
 const k = T.keepTrack(t);
-const flat = k.lines.flat();
-o.kept = [flat.length <= 100, flat.length > 20, k.lines.length, k.cut, Math.max(...flat.map(p => p[2]))];
+const flat = k.flat();
+o.kept = [flat.length <= 100, flat.length > 20, k.length, Math.max(...flat.map(p => p[2])), flat.every(p => p.length === 3)];
 o.ends = [flat[0], flat.at(-1)];
-o.round = JSON.stringify(T.readKept(JSON.parse(JSON.stringify(k)))) === JSON.stringify(k);
-o.size = JSON.stringify(k).length < 3500;
-const jumps = tracks(Array.from({ length: 200 }, (_, i) => win('J', i, [46, i * .1, i === 100 ? 9000 : 1000], [46, i * .1 + .001, 1000])))[0];
-const kj = T.keepTrack(jumps);
-o.pieces = [kj.lines.length, kj.lines.flat().length <= 100, kj.cut, Math.max(...kj.lines.flat().map(p => p[2])), kj.lines[0][0][1], kj.lines.at(-1)[0][1]];
-o.none = [T.keepTrack(null), T.keepTrack({ segments: [] })];
-const pt = [46, 1, 1000], ok = { lines: [[pt, pt]] };
-o.refused = [null, 5, {}, { lines: [] }, { lines: [[pt]] }, { lines: [[pt, [46, 1]]] }, { lines: [[pt, ['46', 1, 0]]] }, { lines: [[pt, [91, 1, 0]]] },
-  { lines: [[pt, [46, 181, 0]]] }, { lines: [[pt, [46, 1, 1e9]]] }, { lines: [[pt, [46, 1, 'x']]] }, { lines: [Array(101).fill(pt)] },
-  { lines: Array(50).fill([pt, pt]) }].map(T.readKept);
-o.accepted = [T.readKept(ok), T.readKept({ lines: [[[46, 1, null], pt]], cut: 'yes', more: 'x' })];
+o.size = JSON.stringify(k).length < 3000;
+const fine = T.keepTrack({ segments: [[{ lat: 46.123456, lon: -1.987654, alt: null }, { lat: 46.2, lon: -1.9, alt: 900 }]] });
+o.fine = fine[0][0];
+const hops = n => tracks(Array.from({ length: n }, (_, i) => win('J', i, [46, i * .1, i === 20 ? 9000 : 1000], [46, i * .1 + .001, 1000])))[0];
+const full = T.keepTrack(hops(49));
+o.pieces = [full.length, full.flat().length <= 100, Math.max(...full.flat().map(p => p[2])), full.at(-1)[0][1]];
+o.none = [T.keepTrack(hops(50)), T.keepTrack({ segments: hops(49).segments, cut: true }), T.keepTrack(null), T.keepTrack({ segments: [] })];
+const pt = [46, 1, 1000], ok = [[pt, pt]];
 const dl = T.keptTracks([{ flightId: 'F', registration: 'f-xq9', startUtc: '2031-03-01T09:00:00Z', minutes: 12,
-  track: { lines: [[[10, 179.9, 100], [10, -179.9, 200]]] } }])[0];
-o.dateline = [dl.segments[0].map(p => p.lon), dl.box.w, dl.box.e, dl.topFt, dl.reg, dl.key, dl.kept, T.keepTrack(dl).lines[0][1][1]];
+  track: [[[10, 179.9, 100], [10, -179.9, 200]]] }])[0];
+o.dateline = [dl.segments[0].map(p => p.lon), dl.box.w, dl.box.e, dl.topFt, dl.reg, dl.key, dl.kept, T.keepTrack(dl)[0][1][1]];
 const journal = tracks([...line('B', 6, [45, 0], [45, 0.1], 4000, { day: '2031-06-11T09:00:00Z' })]);
 const entry = (id, reg, day) => ({ flightId: id, registration: reg, startUtc: day, track: ok });
 const kept = T.keptTracks([entry('B', 'F-XQ77', '2031-06-11T09:00:00Z'), entry('R', 'F-XQ78', '2031-06-12T09:00:00Z'),
@@ -199,14 +196,11 @@ def k3521(c):
       rule='the user, 30 Dec 2026: the track of a flight kept with its report, read by the company, when the pilot chooses « Garder ce vol » (yes); the ergonomist: 100 points at most, the same flight once, the journal (finer) wins')
 def k3522(c):
     g = _node(c, KEPT)
-    c.eq(g['kept'], [True, True, 2, False, 30000], '900 windows: 100 points at most, the hole still a hole, the highest point kept', what='kept')
+    c.eq(g['kept'], [True, True, 2, 30000, True], '900 windows: 100 points at most in two pieces, the hole still a hole, the highest point kept, no time per point', what='kept')
     c.eq(g['ends'], [[46, 0, 5000], [46, 1.8, 5000]], 'the two ends of the flight', what='ends')
-    c.eq([g['round'], g['size']], [True, True], 'read back as written, about 3 kB at most', what='round trip')
-    c.eq(g['pieces'], [49, True, True, 9000, 0, 19.9], 'more pieces than can be kept: 49, the first, the last and the highest among them, and it says it is cut', what='pieces')
-    c.eq(g['none'], [None, None], 'nothing to keep', what='none')
-    c.eq(g['refused'], [None] * 13, 'one wrong value and nothing is drawn: never a part given for the whole', what='refused')
-    c.eq(g['accepted'], [{'lines': [[[46, 1, 1000], [46, 1, 1000]]], 'cut': False}, {'lines': [[[46, 1, None], [46, 1, 1000]]], 'cut': False}],
-         'an altitude may be missing; nothing else than the lines and the cut comes out', what='accepted')
+    c.eq([g['size'], g['fine']], [True, [46.1235, -1.9877, None]], 'under 3 kB, 4 decimals, an altitude may be null', what='shape')
+    c.eq(g['pieces'], [49, True, 9000, 4.8], '49 pieces are kept whole', what='pieces')
+    c.eq(g['none'], [None] * 4, 'more pieces than can be kept, or a track already cut: nothing, never a part given for the whole', what='none')
     c.eq(g['dateline'], [[179.9, 180.1], 179.9, 180.1, 200, 'F-XQ9', 'FXQ9', True, -179.9], 'kept within ±180, continuous again once read', what='antimeridian')
     c.eq(g['merge'], [['R', 'F-XQ78', True, 46], ['B', 'F-XQ77', False, 45]],
          'the same flight once: the line of the journal with the registration of the report; a report met twice counts once', what='merge')
