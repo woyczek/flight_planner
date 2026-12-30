@@ -271,7 +271,7 @@ python tests/v3/run.py --grep B2 --designs cupertino --widths 390 --jobs 1
 - **The data of the workstation is watched, then refused (`lib.data_guard`, cases I117 and I118).** A case reads a fixture, never
   `data/` of the checkout nor the `data/` of the main checkout (found through the common git directory, which is how a worktree of
   the code reached the real data repository). An audit hook of Python sees what the process opens, lists (`os.listdir`, `os.scandir`,
-  `glob`), writes, creates and removes under those folders. Two modes, `run.py --data-guard note|refuse`: **`note`** (the default)
+  `glob`), writes, creates and removes under those folders. Two modes, `run.py --data-guard note|refuse`: **`refuse`** is the default since 30 Dec 2026 (see below), **`note`** (on request, for an inquiry)
   refuses nothing; each access is recorded (kind, path RELATIVE to `data/`, never a content or an absolute path), the run keeps its
   verdict and carries `data_touched`; `report.json` (`meta.data_guard`, and `data_touched` per case) and a last line of the pass
   list the cases to put on a fixture. **`refuse`** (once the cases read a throw-away folder) raises `PermissionError` and `run_one`
@@ -281,8 +281,8 @@ python tests/v3/run.py --grep B2 --designs cupertino --widths 390 --jobs 1
   (no audit event); (b) subprocesses (`python -I`, git, a tool started by a case): the hook is per process and a child does not
   inherit it, so a tool must not be given the real data folder (survey in `organisation/ESSAIS_JOURNAL.md`); (c) the browser: it
   reads only through the static server (hence the 404); (d) `os.open`/`mmap` by a C extension that does not call the audit hooks.
-  A case that reads `data/` by construction turns red in `refuse` on purpose (D297, K747, K34, K2214), and is left out of the
-  passes until it reads a fixture.
+  A case that reads `data/` by construction is listed in `lib.DATA_READERS` ({id: (what it reads, why)}: D297, K239, K289, K290, K296, K297, K302, K303, K305, K327, K329, measured by the `note` pass of 30 Dec 2026) and is left out of the
+  default pass as a visible SKIP naming the file, until its owner puts it on a fixture; `--data-guard note` plays it. Any OTHER case that reads there turns red (ERROR « lecture hors fixture »).
 - **A test launcher reads nothing of the user profile** (`tools/nosim_dirs.py`, case K1872). Under `--no-sim` the download
   folders are `data/local/upload` alone (no registry, no real Downloads, not the root of the suite) and the Little Navmap folders
   are empty. A case that wants fake downloads says so with `--profile <folder>` (read with `--no-sim` only): everything is taken

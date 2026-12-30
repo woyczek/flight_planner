@@ -1019,14 +1019,22 @@ def attempts_known():
 # ------------------------------------------------------------------------------------------------------ the data of the workstation (the relay and the ergonomist, 23 Dec 2026, D297)
 # A case reads a FIXTURE, never the data repository of the workstation (data/ of the checkout, and the one of the main checkout that a worktree of the code finds through the common git
 # directory).  An audit hook of Python (it sees open, listdir, scandir, glob, the writes and the removals of THIS process, and can raise) watches every path under a protected root, in two modes:
-#   `note`   (the default, the first passes): it NOTES each access, with the kind and the path RELATIVE to the data folder (never a content), and refuses nothing; the run keeps its verdict and
+#   `note`   (on request only, `run.py --data-guard note`, for an inquiry; it was the default until 30 Dec 2026): it NOTES each access, with the kind and the path RELATIVE to the data folder (never a content), and refuses nothing; the run keeps its verdict and
 #            carries `data_touched`; report.json and the last line of the pass give the list: the cases to put on a fixture;
-#   `refuse` (`run.py --data-guard refuse`, once the cases read a throw-away folder): the access raises PermissionError, and `run_one` turns the run into an ERROR « lecture hors fixture : data/… »
+#   `refuse` (THE DEFAULT since 30 Dec 2026, the ergonomist: in `note` a case that read the real data was seen only on the last line of a pass, and whoever replayed one case saw nothing): the access raises PermissionError, and `run_one` turns the run into an ERROR « lecture hors fixture : data/… »
 #            even when the case swallowed the exception (the same rule as the network, G2).
-_DG = {'armed': False, 'roots': [], 'attempts': [], 'lock': None, 'mode': 'note'}
+_DG = {'armed': False, 'roots': [], 'attempts': [], 'lock': None, 'mode': 'refuse'}
 _DG_READ = {'os.listdir', 'os.scandir', 'glob.glob'}
 _DG_WRITE = {'os.mkdir', 'os.rmdir', 'os.remove', 'os.rename', 'os.chmod', 'os.truncate', 'shutil.rmtree', 'shutil.copyfile', 'shutil.copytree', 'shutil.move', 'shutil.copymode', 'shutil.copystat'}
 DATA_GUARD_ENV = 'SOG_BENCH_DATA_GUARD'            # how the mode reaches the workers of a pass (spawned processes inherit the environment)
+# The cases that READ the data of the workstation BY CONSTRUCTION (the real base of a zone, a real ground file): in the default mode (`refuse`) they are left out of the pass, as a visible SKIP with the file and
+# the reason, until their owner puts them on a throw-away fixture; `run.py --data-guard note` plays them (an inquiry, the list of what they read goes to the report).  {case id: (what it reads, why)}; measured by the
+# `note` pass of 30 Dec 2026 on ce99b14ac6 (paths RELATIVE to data/, never a content).
+DATA_READERS = {
+    'D297': ('data/proc/ground/EGLL.json', 'the delivered state on the REAL ground file of EGLL (public OpenStreetMap data of the data repository)'),
+    'K239': ('data/sia/base/ad/*/airways.json', 'the real SIA base of this workstation'),
+    **{k: ('data/proc/<cycle>/<ICAO>.json', 'the real procedures base of this workstation (a US airport)') for k in ('K289', 'K290', 'K296', 'K297', 'K302', 'K303', 'K305', 'K327', 'K329')},
+}
 
 
 import threading as _threading
@@ -1138,10 +1146,10 @@ class data_guard_paused:
 
 
 def data_guard(mode=None, roots=None):
-    """Arms the watch in THIS process (once; `mode` 'note' or 'refuse', by default the environment variable of the pass, else 'note'; `roots` replaces the protected folders, for a test of the guard).
+    """Arms the watch in THIS process (once; `mode` 'note' or 'refuse', by default the environment variable of the pass, else 'refuse'; `roots` replaces the protected folders, for a test of the guard).
     Done at the start of a pass (run.py, which gives the mode to its workers through the environment) and of every worker (worker_init)."""
     import threading
-    mode = mode or os.environ.get(DATA_GUARD_ENV) or 'note'
+    mode = mode or os.environ.get(DATA_GUARD_ENV) or 'refuse'
     if mode not in ('note', 'refuse'):
         raise ValueError(f'data guard: mode {mode!r} is not note or refuse')
     if _DG['lock'] is None:
@@ -1257,6 +1265,10 @@ def close_context(ctx, cap):
 
 def run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
     """One run, then G2: a run that TRIED to reach a real host fails, even if the case swallowed the exception (the guard refused it, nothing left the computer)."""
+    if _DG['mode'] == 'refuse' and case_id in DATA_READERS:      # reads the data of the workstation by construction: out of the default pass, said with the file and the reason (30 Dec 2026)
+        what, why = DATA_READERS[case_id]
+        return {'id': case_id, 'width': width, 'design': design, 'lang': lang, 'tone': tone, 'status': 'SKIP', 'secs': 0.0,
+                'reason': f'reads {what} ({why}): out of the default pass (data guard refuse) until it reads a fixture; `run.py --data-guard note` plays it'}
     _attempts(clear=True)
     before_run = data_attempts(clear=True)        # what this process did before its first run: the import of the case modules (worker_init, run.py), noted once, on the first run
     if before_run and not _DG.get('import_given'):
