@@ -68,12 +68,13 @@ def code_stamp():
 def signature(data, rad_file, fra_file):
     """L'empreinte de ce dont le résultat dépend : les fichiers de la base (plan.fingerprint, sur ces chemins) et le code du moteur."""
     from route_engine import plan, engine, fra
-    old = engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE
-    engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE = data, rad_file, fra_file
-    try:
-        return plan.fingerprint() + code_stamp()
-    finally:
-        engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE = old
+    with plan.SOLVER_LOCK:      # les fichiers du moteur posés et rendus sous le verrou des calculs : la préparation du contexte (plan.warm) lit à côté d'un travail
+        old = engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE
+        engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE = data, rad_file, fra_file
+        try:
+            return plan.fingerprint() + code_stamp()
+        finally:
+            engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE = old
 
 
 def key(args):

@@ -770,7 +770,6 @@ def compute(request, data, rad_file, fra_file, stop=None):
     `stop` (le `job.cancelled` du lanceur) : regardé aux points sûrs du moteur (engine.halt) ; demandé, le calcul lève engine.Cancelled, qui n'est jamais
     une réponse : les `finally` rendent tout, et l'appelant ne garde rien."""
     request = check_request(request)
-    engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE = data, rad_file, fra_file
     try:
         with SOLVER_LOCK:
             hint = level_hint(request) if fra.LEVEL_HINT is None else None      # un appel de `levels` a déjà posé les siens : ils restent (calculé avant SHARED : une erreur ici ne laisse rien derrière elle)
@@ -779,6 +778,8 @@ def compute(request, data, rad_file, fra_file, stop=None):
                 fra.LEVEL_HINT = hint
             COLLECTOR.pause()      # le ramasse-miettes des cycles en pause le temps du calcul ; son passage vient après la réponse (route_engine/collector.py)
             outer_stop, engine.STOP = engine.STOP, stop if stop is not None else engine.STOP      # sous le verrou : l'arrêt de CETTE demande (un appel imbriqué sans `stop` garde celui de son appelant)
+            files = engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE      # les fichiers du moteur posés ET rendus SOUS le verrou : la préparation du contexte (warm), qui lit à côté d'un travail, ne les voit jamais changer
+            engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE = data, rad_file, fra_file
             try:
                 instant, timed = request_instant(request)
                 with clock.computing(instant) as c:
@@ -787,6 +788,8 @@ def compute(request, data, rad_file, fra_file, stop=None):
                     clock.until(instant.date() + dt.timedelta(days=1))      # les lectures au jour (cycle, RAD, procédures) : le jour suivant
                     return with_window(bound_result(plan(request, data)), c)
             finally:
+                engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE = files
+                engine.DEADLINE = engine.STATE_CEIL = None
                 engine.STOP = outer_stop
                 COLLECTOR.resume_later()
                 rad_geometry.SHARED = None
@@ -797,7 +800,6 @@ def compute(request, data, rad_file, fra_file, stop=None):
         return bound_result(dict(budget=budgets(request, False), interrupted=True, states=0, timing={}, sections=None, level_retry=None, primary=dict(ok=False, status='CALCUL INTERROMPU', error=str(e), route=request.get('route', ''), legs=[], issues=[]), alternatives=[], recovery=None, coverage_gaps=[], rad_search_attempts=[], alternative_message='', alternative_failures=[],
                                  search=dict(algorithm='A* avec labels altitude ; variantes par pénalisation des liens', last=None, total_seconds=None), automatic_alternatives=False, alternative_attempts=[], input_route=request.get('route', ''), via=request.get('via', []), dep=request.get('dep'), arr=request.get('arr')))
     finally:
-        engine.DATA_DIR = engine.RAD_FILE = fra.FRA_FILE = engine.DEADLINE = engine.STATE_CEIL = None
         engine.SEARCH_CAP_S = 120.0
 
 
@@ -825,13 +827,44 @@ def check_parity(args):
 def parity(args, data, rad_file, fra_file):
     """SOG-0908 b : la série de niveaux du tracé direct (level_rule.parity) : AUCUNE recherche, AUCUN graphe, seulement le contexte de la date (déjà gardé d'un appel à l'autre) et le tableau des niveaux de la France."""
     args = check_parity(args)
-    engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE = data, rad_file, fra_file
+    with SOLVER_LOCK:      # les fichiers du moteur posés et rendus sous le verrou, comme compute (la préparation du contexte lit à côté d'un travail)
+        files = engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE
+        engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE = data, rad_file, fra_file
+        try:
+            nav, _rad = context({}, data)      # SANS la date : elle n'est que la clé du contexte gardé, une parité à une autre date que celle du vol ne doit pas évincer le contexte chaud du pilote (MAX_CONTEXTS = 2)
+            table = level_rule.load(nav.data_dir / 'route' / 'levels_fr.json')
+            return dict(ok=True, **level_rule.parity(args['adep'], args['adest'], args['fl'], nav.ads, table))
+        finally:
+            engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE = files
+            engine.DEADLINE = engine.STATE_CEIL = None
+
+
+WARM_SAID = ('built', 'ready', 'rad', 'busy', 'no-base')
+
+
+def warm(data, rad_file, fra_file, date=None):
+    """route/warm (premier calcul, 30 déc. 2026) : le contexte de la date du vol (le Nav, le RAD : context) lu AVANT le premier calcul, avec les fichiers que ce calcul lira.
+    Rien n'est calculé ni écrit ; le contexte est celui que garde déjà `context` (même clé, mêmes bornes MAX_CONTEXTS et IDLE_S, même empreinte : une base changée le refait).
+    Un calcul qui arrive pendant la préparation attend le verrou et trouve le contexte prêt : jamais un second. Jamais d'attente : un calcul qui tient le verrou → 'busy'
+    (il lit lui-même le contexte), rien n'est fait. Sans base : 'no-base', rien n'est lu. { ok: True, warm: un mot de WARM_SAID } ; une autre erreur sort (l'appelant la tait)."""
+    if not os.path.isdir(os.path.join(str(data), 'sia', 'base')):
+        return {'ok': True, 'warm': 'no-base'}
+    if not SOLVER_LOCK.acquire(blocking=False):
+        return {'ok': True, 'warm': 'busy'}
     try:
-        nav, _rad = context({}, data)      # SANS la date : elle n'est que la clé du contexte gardé, une parité à une autre date que celle du vol ne doit pas évincer le contexte chaud du pilote (MAX_CONTEXTS = 2)
-        table = level_rule.load(nav.data_dir / 'route' / 'levels_fr.json')
-        return dict(ok=True, **level_rule.parity(args['adep'], args['adest'], args['fl'], nav.ads, table))
+        files = engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE
+        engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE = data, rad_file, fra_file
+        before = dict(CONTEXT_STATS)
+        COLLECTOR.pause()      # comme un calcul : le ramasse-miettes des cycles attend la fin de la lecture (le Nav alloue beaucoup)
+        try:
+            context({'date': date} if date else {}, data)
+        finally:
+            COLLECTOR.resume_later()
+            engine.DATA_DIR, engine.RAD_FILE, fra.FRA_FILE = files
+        said = 'built' if CONTEXT_STATS['built'] > before['built'] else 'rad' if CONTEXT_STATS['rad_only'] > before['rad_only'] else 'ready'
+        return {'ok': True, 'warm': said}
     finally:
-        engine.DATA_DIR = engine.RAD_FILE = fra.FRA_FILE = engine.DEADLINE = engine.STATE_CEIL = None
+        SOLVER_LOCK.release()
 
 
 BROKEN_RAD_CODES = ('rad_block', 'rad_rule', 'connector_limit', 'space_dct_limit')      # SOG-0537 : les règles du RAD CONNUES et enfreintes (l'annexe 2B, la limite de raccord, la limite d'un direct dans un espace)

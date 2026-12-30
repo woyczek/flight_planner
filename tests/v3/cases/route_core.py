@@ -3766,3 +3766,95 @@ def k2526(c):
         edges = [{'a': 'a', 'b': 'b', 'lower': float('inf'), 'upper': float('inf')}, {'a': 'a', 'b': 'b', 'lower': 9000, 'upper': float('nan')}]
     c.eq(BA.floors(Bad, 50), [], 'a bound that is not a finite number opens nothing (never an OverflowError out of generate)', what='finite')
 
+
+# ------------------------------------------------------------------------------------------------------------------- K3365 : la préparation du contexte avant le premier calcul
+def _warm_bench(td):
+    """The invented base of K502 (ZZAA to ZZBB, one lane UH1 from 5 000 to 46 000 ft), taken from the case file of the aerodromes."""
+    tests = str(ROOT / 'tests' / 'v3')
+    if tests not in sys.path:
+        sys.path.insert(0, tests)
+    from cases import aerodb
+    return aerodb._sog532_bench(td)
+
+
+@case('K3365', 'Route engine, the context prepared BEFORE the first computation (plan.warm, 30 Dec 2026): it reads the Nav and the RAD of the date of the flight with the files the computation will read, '
+      'and a computation that follows REUSES it (never a second context); a second call says « ready »; without a base it reads nothing (« no-base »); a computation holding the solver lock makes it answer « busy » '
+      'AT ONCE and do nothing; a computation that arrives DURING the preparation waits for it and uses it, and never changes the files the preparation reads (the files of the engine are set and given back under the lock)',
+      'K', static=True, tags=('route', 'fra-tools'),
+      rule='the user (29 Dec 2026): « aucun frein au premier calcul auto de la route » ; the relay\'s conditions: a computation that arrives during the preparation waits for it and uses it, the preparation never delays a gesture, '
+           'its failure is silent, without a base it does nothing, a changed base makes the context stale. Red before: plan.warm does not exist, and plan.compute set the files of the engine BEFORE taking the lock')
+def k3365(c):
+    import tempfile
+    import threading
+    import time
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    from route_engine import engine as E, fra as F, nav_data as ND, plan as P, view as V, results_cache as RC
+    c.eq(callable(getattr(P, 'warm', None)), True, 'plan.warm exists', what='warm')
+    if not callable(getattr(P, 'warm', None)):
+        return
+    real_zones = ND.zones
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, rad = _warm_bench(td)
+        req = V.to_request({'action': 'compute', 'adep': 'ZZAA', 'adest': 'ZZBB', 'fl': 150, 'date': '2026-11-09T12:00', 'enable_fra': False, 'alternatives': False, 'proposals': False})
+        P.drop_contexts()
+        try:
+            built = P.CONTEXT_STATS['built']
+            c.eq(P.warm(data, rad, None, '2026-11-09'), {'ok': True, 'warm': 'built'}, 'the first preparation reads the context', what='first')
+            c.eq((E.DATA_DIR, E.RAD_FILE, F.FRA_FILE), (None, None, None), 'the files of the engine are given back after it', what='files after')
+            c.eq(P.warm(data, rad, None, '2026-11-09'), {'ok': True, 'warm': 'ready'}, 'a second preparation finds it ready', what='second')
+            res = P.compute(req, data, rad, None)
+            c.eq((res['primary']['ok'], P.CONTEXT_STATS['built'] - built), (True, 1), 'the computation of the same date reuses the prepared context: one context read in all', what='reused')
+            empty = os.path.join(td, 'empty')
+            os.makedirs(empty, exist_ok=True)
+            c.eq((P.warm(empty, rad, None, '2026-11-09'), P.CONTEXT_STATS['built'] - built), ({'ok': True, 'warm': 'no-base'}, 1), 'without a base nothing is read', what='no base')
+            # a computation holds the lock: « busy » at once
+            held, free = threading.Event(), threading.Event()
+            def hold():
+                with P.SOLVER_LOCK:
+                    held.set()
+                    free.wait(10)
+            t = threading.Thread(target=hold, daemon=True)
+            t.start()
+            held.wait(10)
+            began = time.perf_counter()
+            said = P.warm(data, rad, None, '2026-11-10')
+            waited = time.perf_counter() - began
+            free.set()
+            t.join(10)
+            c.eq((said, waited < 1.0, P.CONTEXT_STATS['built'] - built), ({'ok': True, 'warm': 'busy'}, True, 1), 'a computation holds the lock: « busy » at once, nothing read', what='busy')
+            # a computation that arrives during the preparation: it waits, uses the context, never changes the files the preparation reads
+            P.drop_contexts()
+            built = P.CONTEXT_STATS['built']
+            inside, go, seen = threading.Event(), threading.Event(), {}
+            def slow_zones(*a, **k):      # the first read of the Nav (its zones), made after a wait
+                inside.set()
+                go.wait(10)
+                seen['files'] = (E.DATA_DIR, E.RAD_FILE, F.FRA_FILE)
+                return real_zones(*a, **k)
+            ND.zones = slow_zones
+            out = {}
+            w = threading.Thread(target=lambda: out.__setitem__('warm', P.warm(data, rad, None, '2026-11-09')), daemon=True)
+            w.start()
+            inside.wait(10)
+            other = os.path.join(td, 'other_rad.json.gz')      # the same book under another name: a call that brings other files than the preparation's
+            with open(rad, 'rb') as f, open(other, 'wb') as g:
+                g.write(f.read())
+            cmp = threading.Thread(target=lambda: out.__setitem__('compute', P.compute(req, data, other, None)), daemon=True)
+            sig = threading.Thread(target=lambda: out.__setitem__('sig', RC.signature(data, other, None)), daemon=True)
+            cmp.start()
+            sig.start()
+            time.sleep(0.3)
+            c.eq(('compute' in out, 'sig' in out), (False, False), 'the computation and the signature wait while the preparation reads', what='they wait')
+            go.set()
+            w.join(30)
+            cmp.join(60)
+            sig.join(30)
+            ND.zones = real_zones
+            c.eq(seen.get('files'), (data, rad, None), 'the files the preparation reads are its own, never those of a call that arrived meanwhile', what='files kept')
+            c.eq((out.get('warm'), out.get('compute', {}).get('primary', {}).get('ok'), P.CONTEXT_STATS['built'] - built), ({'ok': True, 'warm': 'built'}, True, 1), 'the computation used the prepared context: one context read', what='one context')
+            c.eq((E.DATA_DIR, E.RAD_FILE, F.FRA_FILE), (None, None, None), 'the files of the engine are given back at the end', what='files at the end')
+        finally:
+            ND.zones = real_zones
+            P.drop_contexts()
