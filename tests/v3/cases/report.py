@@ -697,3 +697,31 @@ def k3463(c):
     c.tap('.f-modal [data-no]')
     c.check_errors()
 
+
+
+@case('K3540', 'SOG-0995 Report: on a report already saved, what the pilot removes leaves the file — « Retirer » the measured flight, then « Enregistrer »: the '
+      'record has no `measured` any more (it came back from the previous version, written under the form); the fields the screen does not know stay',
+      'G', tags=('report',), designs=('standard',), screens=False,
+      rule='save() wrote { ...prev, ...form }: a field deleted from the form came back from prev; invented report LFXC -> LFXD, F-GAAA')
+def k3540(c):
+    if c.lang != 'fr':
+        return
+    path = 'cr/reports/2026/X-902A.json'
+    saved = {'schema': 1, 'updated_at': '2026-12-20T10:00:00Z', 'family': 'HEMS', 'metadata': {'date': '2026-12-20', 'missionId': 'X-902A'},
+             'aircraft': [{'registration': 'F-GAAA', 'type': 'C30J'}], 'navigation': {'dep': 'LFXC', 'arr': 'LFXD'},
+             'timeline': {'takeoff': '08:00', 'landing': '08:20', 'tz': 'Z'},
+             'measured': {'flightId': 'FPM-1', 'fuelKg': 2, 'minutes': 1, 'phases': [{'phase': 'CRUISE', 'minutes': 1, 'fuelKg': 2}]},
+             'futureField': {'kept': True}}
+    c.open('report', docs=[[path, saved, 'document'],
+                           ['pilot/handoff.json', {'to': 'report', 'from': 'missions', 'at': '2026-12-23T12:00:00Z', 'open': path}, 'document']])
+    _drawn(c)
+    c.until(f"document.querySelector('{R} [data-path=\"aircraft.0.registration\"]').value === 'F-GAAA'", what='the saved report is open')
+    c.tap(f'{R} .f-steps button[data-step="2"]')
+    c.until(f"!!document.querySelector('{R} [data-do=measdrop]')", what='its measured flight said, with « Retirer »')
+    c.tap(f'{R} [data-do=measdrop]')
+    c.until(f"!document.querySelector('{R} [data-do=measdrop]')", what='removed on screen')
+    c.tap(f'{R} [data-do="save"]')
+    d = c.until_doc(path, lambda d: d and d.get('updated_at') != saved['updated_at'], 'the report is saved again')
+    c.eq(['measured' in d, d.get('futureField')], [False, {'kept': True}], 'the measured flight removed leaves the file; a field the screen does not know stays',
+         what='removed')
+    c.check_errors()

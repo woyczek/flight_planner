@@ -487,6 +487,9 @@ async function discardOk() {
     });
   return S === s && yes;
 }
+/** Les champs de premier niveau du CR que le formulaire retire par `delete` : le vol mesuré (« Retirer ») et la charge (catégorie du vol sans
+ *  charge). Absents du formulaire, ils sont absents du fichier enregistré. */
+const FORM_DROPS = ['measured', 'load'];
 /** Enregistre le CR : numéro attribué au premier enregistrement (V2 : crId, toutes familles), statistiques, auteur,
  *  enregistrement JSON daté ; le brouillon est effacé, l'écran passe en modification. */
 async function save() {
@@ -530,6 +533,10 @@ async function save() {
     updated_at: new Date().toISOString(),
     by: tri || prev.by || ''
   };
+  // ce que le pilote a retiré du formulaire quitte le fichier (SOG-0995) : sans cela, la version d'avant (prev, gardée pour les champs que
+  // l'écran ne connaît pas) le rendait ; les champs de premier niveau que le formulaire efface par `delete`, et eux seuls
+  for (const k of FORM_DROPS)
+    if (!Object.hasOwn(m, k)) delete record[k];
   try {
     // un CR rouvert s'écrit sur la version que le formulaire tient : changé ailleurs depuis, l'outil pose la question (« Annuler » : rien
     // n'est écrit, le formulaire reste tel quel) ; changé encore pendant la question, le même geste la repose
