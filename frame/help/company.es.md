@@ -121,7 +121,7 @@ La disponibilidad de los pilotos y las asignaciones de la compañía, en la apli
 - Un piloto declarado no disponible puede ser asignado de todos modos: el formulario lo dice, no impide nada.
 - Una acción se firma con el trigrama que declara el dispositivo (Ajustes, Mi perfil): nada lo comprueba. Lo mismo ocurre con «Mi disponibilidad».
 
-<!-- fr: 630873fac176 -->
+<!-- fr: e985a2b970f7 -->
 
 <!-- chapter: settings -->
 # Ajustes

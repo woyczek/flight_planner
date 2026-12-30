@@ -121,7 +121,7 @@ The pilots’ availability and the airline’s assignments, in the Company appli
 - A pilot declared unavailable can still be assigned: the form says so, it prevents nothing.
 - The device that signs an action is the trigram it declares (Settings, My profile): nothing checks it. The same goes for “My availability”.
 
-<!-- fr: 630873fac176 -->
+<!-- fr: e985a2b970f7 -->
 
 <!-- chapter: settings -->
 # Settings
