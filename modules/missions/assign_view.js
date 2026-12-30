@@ -36,6 +36,8 @@
 //     terrain de la suite, frame/lib/ad_field.js, celui de Carburant et de l'atelier), son décollage (« la veille » dit à côté d'une heure
 //     plus tardive que la mission), son convoyeur (le même champ que Pilote, la même ligne d'état dessous) ; les deux cases sont
 //     indépendantes. Un champ refusé est dit par la note « warn » ET marqué au champ (aria-invalid, le focus y va) ;
+//   · sous Aéronef, la flotte (30 déc. 2026, assign_fleet.js) : les aéronefs du type de la mission, au terrain de départ d'abord, avec leur état ;
+//     en toucher un remplit l'immatriculation, le retoucher la vide ; ailleurs, c'est dit, et le convoyage coché part de là ;
 //   · après « Affecter », le formulaire est pré-rempli pour l'ailier : l'équipe, le type, la date et l'heure gardés, l'indicatif suivant
 //     proposé (assign.js nextCallsign, jamais imposé), Pilote vidé ;
 // Celui qui affecte ne voit de la mission que sa partie VISIBLE (pilotView, mine: false) : rien d'un tiroir n'entre dans le formulaire
@@ -45,6 +47,7 @@
 //   pour toute mission lue) ; stop() — la fiche se ferme, le module se démonte (drawers_view.js stop). TX : les textes, quatre langues.
 
 import * as A from './assign.js';
+import * as FL from './assign_fleet.js'; // les aéronefs de la flotte sous Aéronef, et leur état
 import {
   fmtZ
 } from '../../frame/lib/time.js'; // l'heure de la suite, « 20:00Z »
@@ -320,6 +323,8 @@ export function show(host, {
       pilots: [], // les trigrammes proposés
       busy: false,
       idx: null, // le fichier des affectations tel que lu en dernier : qui est déjà pris ce jour-là
+      fleet: null, // la flotte et l'état de ses aéronefs (assign_fleet.js load), relus à chaque ouverture ; null tant qu'ils se lisent
+      ferryAuto: '', // le départ du convoyage rempli d'après l'aéronef choisi : remplacé avec lui, jamais ce qui a été tapé
       free: null // { week, weeks: { TRI: document } | null tant qu'elle se lit, cfg } : les disponibilités de la semaine du décollage
     };
   }
@@ -333,7 +338,7 @@ export function show(host, {
   if (!document.getElementById('asStyle')) {
     const st = document.createElement('style');
     st.id = 'asStyle';
-    st.textContent = STYLE;
+    st.textContent = STYLE + FL.STYLE;
     document.head.append(st);
   }
   let b = slot.querySelector(':scope > [data-as-open]');
@@ -428,7 +433,9 @@ function openWith(w, asked) {
       ...fresh(w),
       ...asked
     } : fresh(w),
-    free: null // relue à chaque ouverture : un pilote a pu déclarer une plage depuis
+    free: null, // relue à chaque ouverture : un pilote a pu déclarer une plage depuis
+    fleet: null,
+    ferryAuto: ''
   });
   w.btn?.setAttribute('aria-expanded', 'true');
   paint(false);
@@ -436,6 +443,52 @@ function openWith(w, asked) {
     block: 'start'
   });
   refresh(w);
+  loadFleet(w);
+}
+
+/** La flotte et son état, lus après le dessin du formulaire ; arrivés, le bloc sous Aéronef se dessine sur place. */
+async function loadFleet(w) {
+  const turn = w.fleetTurn = {}, // une ouverture plus récente a sa propre lecture
+    alive = () => W === w && w.open && w.fleetTurn === turn,
+    fleet = await FL.load(w.ctx, alive);
+  if (!fleet || !alive()) return;
+  w.fleet = fleet;
+  if (fleet.mods.S.LINE_STYLE && !document.getElementById('asFleetStyle')) {
+    const st = document.createElement('style');
+    st.id = 'asFleetStyle';
+    st.textContent = fleet.mods.S.LINE_STYLE;
+    document.head.append(st);
+  }
+  const old = w.box?.querySelector('[data-as-fleet]');
+  if (old) old.outerHTML = FL.html(w, readForm(w.box).registration);
+  syncFleet(w);
+}
+
+/** L'aéronef choisi ou tapé : sa ligne marquée, la phrase « ailleurs », et le départ du convoyage s'il n'a pas été tapé. */
+function syncFleet(w) {
+  const reg = readForm(w.box).registration,
+    away = w.box?.querySelector('[data-as-away]'),
+    from = w.box?.querySelector('[data-as="ferryFrom"]');
+  for (const b of w.box?.querySelectorAll('[data-as-ac]') || []) b.setAttribute('aria-pressed', String(FL.same(b.dataset.asAc, reg)));
+  if (away) away.innerHTML = FL.awayHtml(w, reg);
+  if (!from || (from.value && from.value !== w.ferryAuto)) return;
+  const place = FL.placeOf(w, reg);
+  if (from.value === place) return;
+  from.value = w.ferryAuto = place;
+  w.ad?.paint();
+}
+
+/** Un aéronef de la flotte touché : il remplit l'immatriculation et le type ; retouché, il vide l'immatriculation. */
+function pickAircraft(w, reg) {
+  const f = w.box?.querySelector('[data-as="registration"]'),
+    type = w.fleet?.rows.find(r => r.reg === reg)?.type,
+    sel = w.box?.querySelector('[data-as="type"]');
+  if (!f) return;
+  f.value = FL.same(f.value, reg) ? '' : reg.toUpperCase();
+  f.removeAttribute('aria-invalid');
+  if (f.value && [...(sel?.options || [])].some(o => o.value === type)) sel.value = type;
+  updateTaken(w);
+  syncFleet(w);
 }
 
 /** Referme le formulaire (« ← Fiche ») : la fiche revient, rien n'est écrit. */
@@ -726,6 +779,7 @@ function onInput(e) {
   // une case de L4 : ses champs s'ouvrent ou se ferment là où est le doigt (le formulaire redessiné, la case garde le focus)
   if (k === 'standby' || k === 'ferry') {
     paint(true);
+    if (k === 'ferry') syncFleet(w); // l'aéronef choisi est ailleurs : le convoyage part de là
     return void w.box?.querySelector(`[data-as="${k}"]`)?.focus();
   }
   if (k === 'ferryFrom') w.ad?.onInput(e);
@@ -782,7 +836,7 @@ function formHtml(w) {
     <div class="f-field" role="group" aria-label="${esc(tt(when))}"><span>${esc(tt(when))}</span><div class="ms-asrow"><input type="date" data-as="date" aria-label="${esc(tt(TX.date))}" value="${esc(v.date)}"><input type="time" data-as="time" aria-label="${esc(tt(TX.time))}" value="${esc(v.time)}"></div></div>
     ${sb ? standbyHtml(w, v) : ''}
     ${w.mission.teams.length >= 2 ? `<label class="f-field"><span>${esc(tt(TX.team))}</span><select data-as="team"><option value="">${esc(tt(TX.teamNone))}</option>${w.mission.teams.map((n, i) => `<option value="${String.fromCharCode(65 + i)}"${String.fromCharCode(65 + i) === v.team ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
-    <div class="f-field" data-as-aircraft role="group" aria-label="${esc(tt(TX.aircraft))}"><span>${esc(tt(TX.aircraft))}</span><div class="ms-asrow"><select data-as="type" aria-label="${esc(tt(TX.type))}">${types}</select><input data-as="registration" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(tt(TX.registration))}" aria-label="${esc(tt(TX.registration))}" value="${esc(v.registration)}"></div></div>${aircraftTakenHtml(w, v)}
+    <div class="f-field" data-as-aircraft role="group" aria-label="${esc(tt(TX.aircraft))}"><span>${esc(tt(TX.aircraft))}</span><div class="ms-asrow"><select data-as="type" aria-label="${esc(tt(TX.type))}">${types}</select><input data-as="registration" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(tt(TX.registration))}" aria-label="${esc(tt(TX.registration))}" value="${esc(v.registration)}"></div></div>${aircraftTakenHtml(w, v)}${FL.html(w, v.registration)}
     <label class="f-check ms-ascheck"><input type="checkbox" data-as="ferry"${fy ? ' checked' : ''}> ${esc(tt(TX.ferry))}</label>
     ${fy ? ferryHtml(w, v) : ''}
     </div><datalist id="asPilots">${w.pilots.map(p => `<option value="${esc(p)}"></option>`).join('')}</datalist>
@@ -800,6 +854,8 @@ function paint(keep) {
   box.innerHTML = formHtml(w);
   box.addEventListener('click', onClick);
   box.addEventListener('input', onInput);
+  // une immatriculation tapée : jugée à la sortie du champ, jamais à la touche
+  box.addEventListener('change', ev => ev.target?.dataset?.as === 'registration' && W === w && w.box === box && syncFleet(w));
   // le champ de terrain commun du convoyage : ses touches (↑ ↓ Entrée Échap), sa sortie, son toucher d'une proposition
   for (const [t, f] of [
       ['keydown', 'onKey'],
@@ -835,11 +891,12 @@ function mountAd(w) {
  *  un pilote libre. */
 function onClick(e) {
   const w = W,
-    b = e.target.closest?.('[data-as-back],[data-as-go],[data-as-remove],[data-as-free]');
+    b = e.target.closest?.('[data-as-back],[data-as-go],[data-as-remove],[data-as-free],[data-as-ac]');
   if (w && e.target?.closest?.('[data-as-ferry] [data-adsug]')) return void w.ad?.onClick(e); // une proposition du champ de terrain
   if (!w || !b || !w.box?.contains(b)) return;
   e.stopPropagation();
   if (b.hasAttribute('data-as-free')) return void pick(w, b.dataset.asFree);
+  if (b.hasAttribute('data-as-ac')) return void pickAircraft(w, b.dataset.asAc);
   if (b.hasAttribute('data-as-go')) return void submit(w);
   if (b.hasAttribute('data-as-remove')) return void withdraw(w, +b.dataset.asRemove);
   close(w);

@@ -894,9 +894,11 @@
   click('[data-as="ferry"]');
   await until(() => !!q('[data-as="ferryFrom"]'));
   const fromIn = q('[data-as="ferryFrom"]');
-  ck('L4 convoyage coché (l\'astreinte reste cochée, indépendante) : sous l\'Aéronef, le départ est LE champ de terrain commun (combobox, sa ligne de nom, sa liste), puis son décollage, puis Convoyeur (la liste des pilotes)',
+  ck('L4 convoyage coché (l\'astreinte reste cochée, indépendante) : sous l\'Aéronef et le bloc de la flotte (caché : aucune ici), le départ est LE champ de terrain commun (combobox, sa ligne de nom, sa liste), puis son décollage, puis Convoyeur (la liste des pilotes)',
     q('[data-as="standby"]').checked && q('[data-as="notice"]').value === '30' && group('[data-as="registration"]')
-    .nextElementSibling === group('[data-as="ferry"]') && group('[data-as="ferry"]').nextElementSibling === q('[data-as-ferry]') &&
+    .nextElementSibling === q('[data-as-fleet]') && getComputedStyle(q('[data-as-fleet]')).display === 'none' &&
+    q('[data-as-fleet]').nextElementSibling === group('[data-as="ferry"]') && group('[data-as="ferry"]').nextElementSibling === q(
+      '[data-as-ferry]') &&
     fromIn.getAttribute('role') === 'combobox' && fromIn.getAttribute('aria-controls') === 'as-adsug' && !!q(
       '[data-as-ferry] [data-adline="asferry"]') && !!q('#as-adsug[data-adsug]') && q('[data-as="ferryPilot"]').getAttribute(
       'list') === 'asPilots', qa('.ms-asfields > *').map(e => e.className));

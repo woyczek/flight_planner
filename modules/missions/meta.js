@@ -29,6 +29,10 @@ export const meta = {
     'assign.js', 'assign_view.js', 'pilot_state.js', // SOG-0443 : « Affecter… » — le calcul pur et l'écran
     // SOG-0826 L3 : les pilotes libres de « Affecter cette mission », la règle de Coordination (free.js importe dispos.js ; I26)
     '../cpco/free.js', '../cpco/dispos.js',
+    // 30 déc. 2026 : la flotte dans « Affecter cette mission » (assign_fleet.js), l'état et ses mots chez Features (I26)
+    'assign_fleet.js', '../aircraft/fleet_state_read.js', '../aircraft/fleet_state.js', '../aircraft/registry_read.js',
+    '../aircraft/fleet_costs.js', '../aircraft/fleet_history.js', '../../frame/lib/fuel_units.js',
+    '../fuel/aircraft_state.js',
     'reader.js',
     'reader_view.js', // l'enveloppe et la liseuse de MA mission (SOG-0441, lot T3), à la session « Affectation des missions »
     'drawers.js', 'drawers_view.js',
