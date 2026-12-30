@@ -16019,7 +16019,8 @@ def n259(c):
     c.eq([w for w in r.get('text', '').split() if w != 'DCT'], ['4500N00100E', '4445N00115E', '4430N00130E'],
          'the origin without a code at its coordinates, first word of the route (red before: dropped), then the points; the destination '
          'without a position is not in the route', what='text')
-    c.eq([r.get('dep'), r.get('arr')], ['', ''], 'the aerodrome fields stay empty: they take a code only', what='dep arr')
+    c.eq([r.get('dep') or '', r.get('arr') or ''], ['', ''], 'the aerodrome fields stay empty (absent from a first record: Fuel writes only what '
+         'it changed, K2924): they take a code only', what='dep arr')
     c.eq(r.get('names'), {'4500N00100E': 'Lac Inventé', '4445N00115E': 'Ferme du Test'},
          'the names of the places, by their coordinate word (PT2 has no name)', what='names')
     for i, want in enumerate(texts):
