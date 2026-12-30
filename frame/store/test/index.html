@@ -2515,6 +2515,97 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
         check('save(next, { override: true }) replaces without asking', direct.ok === true && asks.length === 0 && (await v.get(p)).n ===
           11, [direct, asks]);
         h.stop();
+        // le document supprimé ailleurs : « Enregistrer ma version » écrit, sans rien verser aux conflits (il n'y a rien à garder)
+        const delPath = 'pilot/TST/cr2.json';
+        await v.put(delPath, {
+          n: 1,
+          updated_at: T(1)
+        });
+        const g = heldDoc(ctx, delPath, {
+          apply: x => applied.push(x),
+          dirty: () => true
+        });
+        await g.ready;
+        await v.remove(delPath);
+        await wait(80);
+        const before = (await FD.conflicts()).length;
+        asks.length = 0;
+        answer = true;
+        const gr = await g.save({
+          n: 2,
+          updated_at: T(1)
+        });
+        check('the document deleted elsewhere: « Enregistrer ma version » writes it, nothing is filed (nothing to keep)', gr.ok ===
+          true && asks.length === 1 && (await v.get(delPath))?.n === 2 && (await FD.conflicts())
+          .length === before, [gr, await v.get(delPath), (await FD.conflicts()).length - before]);
+        g.stop();
+        // le même texte déjà gardé (course entre la garde et la transaction : force) : override rend « écrit », rien de versé
+        const same = {
+          n: 7,
+          updated_at: T(7)
+        };
+        await v.put('pilot/TST/cr3.json', same);
+        const sr = await v.put('pilot/TST/cr3.json', same, {
+          force: true,
+          expect: 'not-the-date',
+          override: true
+        });
+        check('put with override over the identical text: written ({ stale: false }), nothing filed', sr?.stale === false && !sr
+          .replaced && (await FD.conflicts()).length === before, [sr]);
+        // un brouillon repris (since) : l'empreinte de la version sur laquelle la saisie a commencé ; le document a changé depuis → l'avertissement tout de suite, et
+        // « Enregistrer ma version » remplace en gardant la version arrivée aux conflits
+        const base = heldDoc(ctx, p, {
+          apply: x => applied.push(x),
+          dirty: () => true
+        });
+        await base.ready;
+        const print0 = base.print;
+        check('print: a short fingerprint of the held version', typeof print0 === 'string' && print0.length > 0 && print0.length <= 12,
+          print0);
+        base.stop();
+        await v.put(p, {
+          n: 12,
+          updated_at: T(80)
+        });
+        await wait(80);
+        notes.length = 0;
+        asks.length = 0;
+        applied.length = 0;
+        const draft = heldDoc(ctx, p, {
+          apply: x => applied.push(x),
+          dirty: () => true,
+          since: print0
+        });
+        await draft.ready;
+        await wait(30);
+        check(
+          'a draft taken up on a document that changed since: the warning at once (the edit stays, nothing applied), with « Recharger »',
+          notes.length === 1 && notes[0].kind === 'warn' && notes[0].text
+          .startsWith('Modifié sur un autre appareil pendant votre saisie') && notes[0].o.action?.label === 'Recharger' && !applied
+          .length && draft.value?.n === 12, [notes, applied]);
+        answer = true;
+        const over = await draft.save({
+          n: 13,
+          updated_at: T(1)
+        });
+        const arrived = (await FD.conflicts()).filter(c => c.path === p && JSON.parse(c.lost).n === 12);
+        check('and saving asks, « Enregistrer ma version » replaces it and keeps the version that arrived in the conflicts', asks
+          .length === 1 && over.ok === true && over.replaced === true && (await v.get(p)).n ===
+          13 && arrived.length === 1, [asks, over, arrived.length]);
+        draft.stop();
+        const probe = heldDoc(ctx, p, {});
+        await probe.ready;
+        const calm = heldDoc(ctx, p, {
+          apply: x => applied.push(x),
+          dirty: () => true,
+          since: probe.print
+        });
+        notes.length = 0;
+        await calm.ready;
+        await wait(30);
+        check('a draft whose version is still the one on the device: nothing is said', !notes.length, notes);
+        calm.stop();
+        probe.stop();
         // un texte sans date (un fichier YAML) : la comparaison porte sur le texte lu
         const y = 'pilot/TST/atelier.yaml';
         await v.put(y, 'a: 1\n');
