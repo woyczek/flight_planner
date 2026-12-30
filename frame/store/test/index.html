@@ -2535,6 +2535,11 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
           n: 2,
           updated_at: T(1)
         });
+        check(
+          'the document deleted elsewhere: the question says « Supprimé… Enregistrer le recrée. » (not the one of a changed document)',
+          asks.length === 1 && asks[0].text ===
+          'Supprimé sur un autre appareil depuis l’ouverture. Enregistrer le recrée.' && asks[0].o.ok === 'Enregistrer ma version', asks
+        );
         check('the document deleted elsewhere: « Enregistrer ma version » writes it, nothing is filed (nothing to keep)', gr.ok ===
           true && asks.length === 1 && (await v.get(delPath))?.n === 2 && (await FD.conflicts())
           .length === before, [gr, await v.get(delPath), (await FD.conflicts()).length - before]);
@@ -2606,6 +2611,69 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
         check('a draft whose version is still the one on the device: nothing is said', !notes.length, notes);
         calm.stop();
         probe.stop();
+        // l'autre version a le MÊME contenu avec une autre date : rien à perdre — ni avertissement ni question, l'enregistrement passe
+        const idp = 'pilot/TST/cr4.json';
+        await v.put(idp, {
+          n: 1,
+          note: 'x',
+          updated_at: T(1)
+        });
+        const same2 = heldDoc(ctx, idp, {
+          apply: x => applied.push(x),
+          dirty: () => true
+        });
+        await same2.ready;
+        await v.put(idp, {
+          note: 'x',
+          n: 1,
+          updated_at: T(90)
+        });
+        await wait(80);
+        notes.length = 0;
+        asks.length = 0;
+        const s2 = await same2.save({
+          n: 2,
+          note: 'x',
+          updated_at: T(1)
+        });
+        check('the other version has the same content with another date: no warning, no question, the save goes through', !notes.length &&
+          asks.length === 0 && s2.ok === true && !s2.replaced && (await v.get(idp)).n === 2, [notes, asks, s2]);
+        same2.stop();
+        // un brouillon repris sur une version changée : print reste l'empreinte d'ORIGINE (celle de since) tant que la saisie n'a pas été rechargée ni enregistrée — rouvert avec elle, l'avertissement revient
+        const oldPrint = (await (async () => {
+          const q = heldDoc(ctx, idp, {});
+          await q.ready;
+          q.stop();
+          return q.print;
+        })());
+        await v.put(idp, {
+          n: 5,
+          note: 'changed',
+          updated_at: T(95)
+        });
+        await wait(80);
+        notes.length = 0;
+        const d1 = heldDoc(ctx, idp, {
+          apply: x => applied.push(x),
+          dirty: () => true,
+          since: oldPrint
+        });
+        await d1.ready;
+        check(
+          'a draft taken up on a changed document: print stays the print of the version it started on (since), so that leaving and coming back warns again',
+          d1.print === oldPrint && notes.length === 1, [d1.print, oldPrint, notes
+            .length
+          ]);
+        d1.stop();
+        notes.length = 0;
+        const d2 = heldDoc(ctx, idp, {
+          apply: x => applied.push(x),
+          dirty: () => true,
+          since: d1.print
+        });
+        await d2.ready;
+        check('and taken up again with that print: the warning comes back', notes.length === 1 && notes[0].kind === 'warn', notes);
+        d2.stop();
         // un texte sans date (un fichier YAML) : la comparaison porte sur le texte lu
         const y = 'pilot/TST/atelier.yaml';
         await v.put(y, 'a: 1\n');
