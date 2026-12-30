@@ -517,6 +517,14 @@ file after file). The rule:
     SIA France 2610 » when the stale sources are known (each once, never per zone line); without that knowledge, the
     present phrase.
 
+### 5.12 The X-Plane card: the differential block (30 Dec 2026)
+
+Under the folder field and the consumption recorder, a block « Différentiel avec X-Plane » (`modules/data/xpdiff.js`, chapter `xplane-diff`, level 3; texts `xpdiff_texts.js` ×4; mock-up `maquette/xplane_diff.html`; case K3268) writes, on the gesture only, the text file of the gaps between the official airways of the built base and the X-Plane network already built.
+- **The button** « Écrire le différentiel » goes on a REAL click (`isTrusted`) only, never during an operation, and sends `{}` to the launcher verb `xplane/diff`. It is greyed with a written reason: folder not set or unreadable, personal-use tick not ticked, network not read (« Enregistrer » reads it). It never opens the X-Plane folder.
+- **The answer** is read as untrusted input: whole counts 0..1e7, the file NAME of the closed form `differential_<cycle|xxxx>.txt`, a refusal code from the closed list (`not-personal`, `not-configured`, `missing`, `not-xplane`, `refused`, `no-network`, `no-zones`, `unreadable`, `write-failed`; anything else says `refused`); never a text or a path of the launcher. A refusal is a notification with the closed sentence of its code.
+- **The result** says the number of lines, the NAME of the file and the folder « local/xplane » of the workstation data (never a path), the four counts (direction missing / conflict, levels missing / conflict) and, when `ignored` > 0, a warning: official legs were set aside for lack of a readable form, so the file is incomplete and « no gap » proves nothing for them. « Ouvrir le dossier des données » sends the folder id alone (`folders/open { id: 'data' }`, the gesture of Settings).
+- The file itself (header, columns, bounds) is the launcher's: `tools/regen/xplane.py`, `frame/aerodb/SPEC.md`.
+
 ## 6. Cycles and states
 
 ### 6.1 Cycles
