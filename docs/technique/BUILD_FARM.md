@@ -395,6 +395,22 @@ pilot told them not to. A requirement would add nothing for him, and would mix a
 the refusal under the Python floor, which must name Python. `python3-pip` is the pip of the system's `python3`:
 a suite that takes another Python of the system (`python3.12` beside an older `python3`) gets none from it.
 
+Played on 30 Dec 2026, run 52741490530, green. Fedora 44: no `python3` and no pip in the image; after `dnf
+install` of the package, pip 26.0.1 (`python3-pip`, listed by dnf under « Installing weak dependencies »), and
+the Python the suite takes has it. Ubuntu 24.04: `python3-pip` taken away, no pip left for `/usr/bin/python3`;
+after `apt install ./<file>.deb`, pip 24.0 again. On that image apt added two packages to the suite,
+`python3-pip` and `build-essential` (what `python3-pip` itself recommends there; a new Ubuntu, which has less,
+will be given more). The sites apt named, by root, before any start of the suite: `azure.archive.ubuntu.com`
+and `packages.microsoft.com`, the sources the image of GitHub is set up with; told, not a closed list.
+
+**Without the recommended packages** (`apt install --no-install-recommends`, or a `dnf` set not to install
+weak dependencies) a pilot has no pip. Read in `tools/install_libs.py`, not played: the script of the optional
+libraries does not look for pip before it runs it; `python -m pip` then fails with Python's own line, in
+English (« No module named pip »), and the script adds that the installation of the group failed and to read
+the lines above. No sentence names pip as what is missing, nor how to get it. Told to the ergonomist, for
+the owner of the script. And `dnf remove` of the suite takes `python3-pip` away with it when nothing else
+asked for it (seen in the run): the tool of the system removes the dependencies it brought.
+
 **Three menu entries, one installed suite.** « SOG Pilote », « SOG Compagnie » and « SOG Maintenance » start the
 same command with a different page; the launcher answers « already running » to the second one and opens its page
 in the same suite. The rule (ergonomics session, 26 December 2026, which the owner may contest): one entry per
@@ -940,7 +956,8 @@ So **Ubuntu is the only system of the farm that plays `--target`**; the three ot
 is NOT played on this system ». On each, asking changed nothing in the installation folder. On Fedora the
 package of that run did not bring pip: a fault of the package, not a line for a tutorial (the ergonomist, on the
 owner's word). Both packages now recommend `python3-pip` (§ 12), and each trial starts from a system without pip
-and fails unless the installation brought it: **written, not played yet**. On Windows the image gives 3.15.3 to
+and fails unless the installation brought it: played in run 52741490530, green, and the question on Fedora now
+says « pip for that Python: present ». On Windows the image gives 3.15.3 to
 `py -3`, above the range the suite names: the launcher says so on its console and starts, and the script does
 not offer the OCR group there; that is the behaviour the administrator's manual describes.
 
