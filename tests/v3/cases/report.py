@@ -979,3 +979,44 @@ def k3532(c):
          'good: read as it is; old: no track, read as before; every wrong value: no track, the measurements kept',
          what='[good, id, old track, old fuel, bad, fuel kept]')
     c.check_errors()
+
+
+
+@case('K3533', 'SOG-0994 a report REOPENED that holds a kept track shows, under « Mesuré : … Retirer », that the track is kept with the report and readable '
+      'by the whole airline (the ergonomist, 30 Dec 2026); without a track, or with a track the closed reader refuses, no sentence; « Retirer » then '
+      '« Enregistrer »: the file has neither measured nor measured.track', 'K', tags=('report',), designs=('standard',), screens=False, night=False,
+      rule='invented reports LFXC -> LFXD, F-GAAA')
+def k3533(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    good = [[[45.0, 1.2, 8000], [45.1, 1.3, 8100]]]
+    path = 'cr/reports/2026/X-903A.json'
+
+    def saved_with(track):
+        meas = {'flightId': 'FPM-7', 'fuelKg': 2, 'minutes': 1, 'phases': [{'phase': 'CRUISE', 'minutes': 1, 'fuelKg': 2}]}
+        if track is not None:
+            meas['track'] = track
+        return {'schema': 1, 'updated_at': '2026-12-20T10:00:00Z', 'family': 'HEMS', 'metadata': {'date': '2026-12-20', 'missionId': 'X-903A'},
+                'aircraft': [{'registration': 'F-GAAA', 'type': 'C30J'}], 'navigation': {'dep': 'LFXC', 'arr': 'LFXD'},
+                'timeline': {'takeoff': '08:00', 'landing': '08:20', 'tz': 'Z'}, 'measured': meas}
+
+    def reopen(track):
+        c.open('report', docs=[[path, saved_with(track), 'document'],
+                               ['pilot/handoff.json', {'to': 'report', 'from': 'missions', 'at': '2026-12-23T12:00:00Z', 'open': path}, 'document']])
+        _drawn(c)
+        c.until(f"document.querySelector('{R} [data-path=\"aircraft.0.registration\"]').value === 'F-GAAA'", what='the saved report is open')
+        c.tap(f'{R} .f-steps button[data-step="2"]')
+        c.until(f"!!document.querySelector('{R} [data-do=measdrop]')", what='its measured flight said, with « Retirer »')
+
+    for track, say in ((good, True), (None, False), ([[[91, 1, 0]]], False)):
+        reopen(track)
+        c.eq(c.count(f'{R} [data-measured] ~ [data-meastrack]'), 1 if say else 0, 'reopened: the sentence under the kept flight' if say else
+             'reopened without a readable track: no sentence', what=f'track {json.dumps(track)[:30]}')
+        c.check_errors()
+    reopen(good)
+    c.tap(f'{R} [data-do=measdrop]')
+    c.until(f"!document.querySelector('{R} [data-meastrack]')", what='removed on screen: the sentence goes with it')
+    c.tap(f'{R} [data-do="save"]')
+    d = c.until_doc(path, lambda d: d and d.get('updated_at') != '2026-12-20T10:00:00Z', 'saved again')
+    c.eq(['measured' in d, '"track":' in json.dumps(d), '45.1' in json.dumps(d)], [False, False, False], '« Retirer » takes the track out with the measurement', what='removed')
+    c.check_errors()
