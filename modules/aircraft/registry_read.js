@@ -33,7 +33,9 @@ const MAX_ROWS = 300000,
 /** Une cellule nettoyée : sans caractère de commande ni marque de format (U+202E…), bornée à 80 signes. */
 const clean = v => String(v).replace(/[\u0000-\u001f\u007f]|\p{Cf}/gu, '').trim().slice(0, MAX_FIELD);
 /** L'immatriculation sans tiret ni espace, en majuscules. */
-export const normReg = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+// Sécurisation, 30 déc. 2026 : une immatriculation lue de fleet.json (entrée non fiable) n'est jamais convertie si c'est un objet (un `toString`
+// posé par un pilote du dépôt levait) : un texte ou un nombre, sinon ''.
+export const normReg = s => (typeof s === 'string' || typeof s === 'number' ? String(s) : '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 /** Le document publié reconstruit comme une entrée non sûre : ses propres champs `columns` (exactement les cinq noms) et `rows` (une
  *  liste de 300 000 lignes au plus) ; chaque ligne gardée a exactement cinq textes, nettoyés, une immatriculation de la forme attendue

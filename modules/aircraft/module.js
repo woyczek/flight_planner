@@ -467,7 +467,8 @@ function showView(s, view) {
 }
 
 /** Les appareils de la flotte lue, triés par immatriculation. */
-const listOf = s => [...(s.fleet?.aircraft || [])].filter(a => a?.registration).sort((a, b) => String(a.registration).localeCompare(String(
+const listOf = s => [...(s.fleet?.aircraft || [])].filter(a => a?.registration && typeof a.registration === 'string').sort((a, b) => String(
+  a.registration).localeCompare(String(
   b.registration)));
 /** SOG-0635 (c) : les fiches d'une même immatriculation (l'identité sans tiret ni espace, en majuscules : RR.normReg) ; la forme montrée
  *  est la forme enregistrée, en majuscules — celle qui a le tiret quand deux formes existent. [{ shown, all }] dans l'ordre de la liste. */

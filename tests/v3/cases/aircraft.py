@@ -3652,3 +3652,25 @@ def k3494(c):
          'an object (or a number as a note) is not read, the event alone', what='clean')
     c.eq(len(r.get('list') or []), 2, 'the other events of the aircraft stay', what='kept')
     c.check_errors()
+
+
+
+@case('K3495', 'SOG-0988 (Sécurisation, 30 Dec 2026) an aircraft of airline/fleet.json whose registration is an OBJECT (a `toString` posed by any pilot of the shared '
+      'repository): never converted, never thrown — Flotte opens and lists the other aircraft with their state, Mes vols draws the state of the aircraft', 'K',
+      tags=('aircraft', 'flightlog'), designs=('standard',), screens=False, night=False)
+def k3495(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    c.page.clock.install(time=_FS_TODAY)
+    no_examples(c)
+    fleet = dict(_FS_FLEET, aircraft=_FS_FLEET['aircraft'] + [{'registration': {'toString': 1}, 'type': 'BE20', 'state': 'service'}])
+    c.open('aircraft?view=fleet', docs=_fs_docs(fleet), wait=False, app='company', aero_extra=_FS_AERO)
+    c.until("document.querySelectorAll('[data-pane=fleet] .ac-row[data-reg]').length >= 4", timeout=20000, what='Flotte drawn')
+    c.wait(1500)
+    c.ok('2 terrains' in norm(c.text('[data-module=aircraft]')), norm(c.text('[data-module=aircraft]'))[:200], 'the state of the aircraft drawn (its map)', what='state')
+    regs = c.js("() => [...document.querySelectorAll('[data-pane=fleet] .ac-row[data-reg]')].map(b => b.dataset.reg)")
+    c.ok('F-XQ12' in regs and not any('object' in r.lower() for r in regs), str(regs), 'the other aircraft listed; the hostile one is not', what='Flotte')
+    c.check_errors()
+    c.open('flightlog', docs=_fs_docs(fleet), aero_extra=_FS_AERO)
+    c.until("!!document.querySelector('[data-module=flightlog] details[data-fleet-block]')", timeout=20000, what='the block of the state of the aircraft in Mes vols')
+    c.check_errors()

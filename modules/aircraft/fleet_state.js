@@ -116,7 +116,7 @@ export function fleetState({
       sheet = sheetOf(a);
     rows.push({
       key: reg,
-      reg: String(a.registration || reg),
+      reg: typeof a.registration === 'string' && a.registration ? a.registration : reg,
       // hors service : le mot de Flotte (schéma 1 `operational: false`, schéma 2 `state: 'maintenance'`)
       out: a.operational === false || a.state === 'maintenance',
       type: String(a.type || '').toUpperCase(),
