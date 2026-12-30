@@ -29133,7 +29133,7 @@ def k3395(c):
     c.ok('<img' not in got['hostile'], got['hostile'], 'the line draws text, never markup')
     bad = [k for k, rows in got['words'].items() if len(rows) != 4 or any(r[0] != 'string' for r in rows) or len({r[1] for r in rows}) != 1]
     c.eq(bad, [], 'every word of the screen has its four languages and the same fields in each', what='words')
-    c.ok(len(got['words']) >= 23, len(got['words']), 'the words of the screen are in the table')
+    c.ok(len(got['words']) >= 24, len(got['words']), 'the words of the screen are in the table')
 
 
 @case('K3396', 'Settings › Backup, the read and the take-back, in node: a chosen file is read whole before anything is written (the size first), the file of the other button is named by its kind, a take-back adds the keys that are missing and keeps the others, the frame goes first (a frame that refuses leaves the browser untouched), a key the storage refuses is counted, and the numbers of work come out',
@@ -29311,6 +29311,7 @@ def k3397(c):
     c.ok(len(paras) == 3 or 1 <= int(re.search(r'\d+', paras[3]).group()) <= sent, paras, 'that fourth paragraph says how many items go to the repository at the next synchronisation: at most the documents of the file')
     c.eq(norm(c.text('.f-modal [data-ok]')), w('go'), 'the button says the gesture, not « OK »', what='button')
     c.ok(paras[0].rstrip().endswith('?') and not any('?' in x for x in paras[1:]), paras, 'the first paragraph asks, the others say what happens')
+    c.ok(re.search(r'\b2\b', paras[2]) and re.search(r'\b3\b', paras[2]), paras[2], 'the third gives what is added (the registry and the draft: 2) and what is already here (the key the device has, and its design and its language, which the frame wrote: 3)')
     c.shot(f'K3397_{c.width}_{c.lang}_question_reprise.png')
     c.tap('.f-modal [data-ok]')
     _wait_backup_end(c, 'the note of the end, with its way to reload')
