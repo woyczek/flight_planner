@@ -190,9 +190,21 @@
         'err');
       return false;
     };
+    /** Adresse de retour : celle que le brouillon a gardée si c'est une page http(s) du même site, sinon la page de reporting.
+     *  Le brouillon vient du stockage du navigateur (écrit par n'importe quelle page du site) : jamais d'adresse « javascript: », « data: » ni d'un autre site. */
+    const returnTo = url => {
+      if (typeof url !== 'string' || !url) return reportingPage;
+      try {
+        const target = new URL(url, location.href);
+        return (target.protocol === 'http:' || target.protocol === 'https:') && target.origin === location.origin ? target.href :
+          reportingPage;
+      } catch {
+        return reportingPage;
+      }
+    };
     /** Retour à la page de reporting d'origine. */
     const back = () => {
-      location.href = draft.returnUrl || reportingPage;
+      location.href = returnTo(draft.returnUrl);
     };
 
     $('saveEditBtn').addEventListener('click', () => {

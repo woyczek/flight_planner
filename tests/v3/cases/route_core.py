@@ -3521,3 +3521,67 @@ def k3262(c):
         'track changed': ([], [], True),
         'deleted': ([key(1)], None, ['CRM-A02-0', 'CRM-A03-0', 'CRM-A04-0']),
     }, 'the track stays in the record: the registry keeps the rest of the record and nothing of the track', what='the registry after a record with a track')
+
+
+@case('K3263', 'Mission editor (shared/mission_edit.js): « Retour au reporting » and the end of « Supprimer cette mission » go to the address the draft kept only when it is an http(s) page of the SAME site (resolved against the page); any other value — a `javascript:` or `data:` or `blob:` address in any case or with blanks, another site, another scheme of the same host, a protocol-relative address, an address that is not text, no address — goes to the reporting page of the generator; on a page opened from a file, an http(s) address is no return either',
+      'K', static=True, tags=('launcher',),
+      rule='BUGS, 30 Dec 2026 (Sécurisation, relayed): `location.href = draft.returnUrl || reportingPage` followed an address read from a draft of the browser storage, which any page of the site can write: a `javascript:` address would run in the page')
+def k3263(c):
+    import json
+    import shutil
+    import subprocess
+    import tempfile
+    from pathlib import Path
+    from lib import Skip
+    node = shutil.which('node')
+    if not node:
+        raise Skip('node is not here')
+    script = r"""const fs=require('fs'),vm=require('vm');
+const src=fs.readFileSync(process.argv[2],'utf8'),cases=JSON.parse(process.argv[3]);
+function run(page,returnUrl){
+  const handlers={},els={};
+  const el=id=>els[id]||(els[id]={id,textContent:'',addEventListener:(t,f)=>{(handlers[id]=handlers[id]||{})[t]=f},click(){},focus(){},querySelector:()=>null,prepend(){},append(){},dispatchEvent(){}});
+  const form=el('missionForm');
+  const draft=JSON.stringify({kind:'hems',index:0,configKey:'',record:{missionId:'M1'},returnUrl});
+  const location={href:page.href,origin:page.origin,pathname:page.pathname,search:'?edit=1'};
+  const ctx={document:{getElementById:el,createElement:()=>({}),readyState:'complete'},location,URL,URLSearchParams,Event:class{},
+    localStorage:{getItem:()=>draft,setItem(){},removeItem(){}},addEventListener(){},TextDecoder,atob,Uint8Array,Date,JSON,Object,String,Array,console};
+  ctx.window=ctx;vm.createContext(ctx);vm.runInContext(src,ctx,{filename:'mission_edit.js'});
+  const before=location.href;handlers.backToReportingBtn.click();return location.href===before?'(stayed)':location.href;}
+const web={href:'https://x.test/DEFA/HEMS/hems_mission.html?edit=1',origin:'https://x.test',pathname:'/DEFA/HEMS/hems_mission.html'};
+const file={href:'file:///C:/DEFA/HEMS/hems_mission.html?edit=1',origin:'null',pathname:'/C:/DEFA/HEMS/hems_mission.html'};
+console.log(JSON.stringify(cases.map(([k,page,u])=>[k,run(page==='file'?file:web,u)])));"""
+    values = [
+        ['same page', 'web', 'https://x.test/DEFA/HEMS/hems_medevac_reporting.html?a=1#b'],
+        ['relative', 'web', 'hems_medevac_reporting.html'],
+        ['javascript', 'web', 'javascript:alert(document.cookie)'],
+        ['javascript upper', 'web', 'JaVaScRiPt:alert(1)'],
+        ['javascript blank', 'web', '  \tjavascript:alert(1)'],
+        ['data', 'web', 'data:text/html,<script>alert(1)</script>'],
+        ['blob', 'web', 'blob:https://x.test/0000'],
+        ['other site', 'web', 'https://evil.test/DEFA/HEMS/hems_medevac_reporting.html'],
+        ['other scheme', 'web', 'http://x.test/DEFA/HEMS/hems_medevac_reporting.html'],
+        ['protocol-relative', 'web', '//evil.test/x'],
+        ['other port', 'web', 'https://x.test:8443/x'],
+        ['empty', 'web', ''],
+        ['none', 'web', None],
+        ['number', 'web', 42],
+        ['object', 'web', {'toString': 'javascript:alert(1)'}],
+        ['file page, web address', 'file', 'https://x.test/DEFA/HEMS/hems_medevac_reporting.html'],
+        ['file page, file address', 'file', 'file:///C:/DEFA/HEMS/hems_medevac_reporting.html'],
+    ]
+    with tempfile.TemporaryDirectory() as td:
+        js = Path(td) / 'probe.js'
+        js.write_text(script, encoding='utf-8')
+        out = subprocess.run([node, str(js), str(ROOT / 'shared' / 'mission_edit.js'), json.dumps(values)], capture_output=True, encoding='utf-8', timeout=60)
+    c.ok(out.returncode == 0, out.stderr[-400:], 'the page script runs in node on a stub of the page')
+    got = dict(json.loads(out.stdout))
+    home = 'hems_medevac_reporting.html'
+    c.eq(got, {
+        'same page': 'https://x.test/DEFA/HEMS/hems_medevac_reporting.html?a=1#b',
+        'relative': 'https://x.test/DEFA/HEMS/hems_medevac_reporting.html',
+        'javascript': home, 'javascript upper': home, 'javascript blank': home, 'data': home, 'blob': home,
+        'other site': home, 'other scheme': home, 'protocol-relative': home, 'other port': home,
+        'empty': home, 'none': home, 'number': home, 'object': home,
+        'file page, web address': home, 'file page, file address': home,
+    }, 'only an http(s) page of the same site is a return address; everything else is the reporting page', what='where « Retour au reporting » goes')
