@@ -262,6 +262,11 @@ EUROCONTROL ceiling); `climbLimitFt`, the climb limit the performance model calc
 once rounded. A key absent: no such limit. The unnamed lower value `ceilingFt` is no longer written. The Map draws the lower of the two
 and names it with the rows `profCalc` / `profCeil` of `ceiling.js` (one source): F348, K2886.
 
+**The reduced profile above the declared ceiling** (the ergonomist, 30 Dec 2026): no quote, so Fuel writes `{ overCeil: { levelFt, type },
+declaredCeilingFt, climbLimitFt? }` (`ceiling.js` `reducedProfile`) — no path, marks, TOC / TOD nor rates. The Map draws the limits and the
+requested level and says `overWords` (the sentence of the bar); the weather reads it as no profile. The brief and the nav plan never read
+`current_flight.profile`: they read the quote, null above the ceiling — so no case of theirs: K3391.
+
 ## 5. Performance sheets
 
 Fuel reads the sheets through aerodb, `aircraft().sheets` (`list`, `get`), and never writes them: the editor is the Maintenance
