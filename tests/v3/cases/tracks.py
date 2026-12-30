@@ -73,6 +73,14 @@ process.stdout.write(JSON.stringify(o));
 LIMITS = HEAD + r"""
 const [T, P] = await Promise.all([import(process.argv[2]), import(process.argv[3])]);
 const o = { limits: T.TRACK_LIMITS };
+const north = (id, n, step, extra) => line(id, n, [40, 0], [40 + n * step, 0], 35000, extra);
+const shape = rows => T.tracksOf(rows).tracks.map(t => [t.segments.length, t.segments[0][0].lat, Math.round(t.segments.at(-1).at(-1).lat * 1000) / 1000, t.cut]);
+o.fast = [shape(north('R', 8, 0.036, {})), shape(north('M', 8, 0.0834, {}))];
+o.hole = shape(north('N', 9, 0.036, {}).filter((_, i) => i !== 4))[0][0];
+o.long = shape(north('G', 6000, 0.005, {}))[0];
+const east = T.tracksOf(line('K', 4100, [1, 0], [1, 4100 * 0.036], 35000, {})).tracks[0];
+o.longFast = [east.segments.length, east.segments[0][0].lon, Math.round(east.segments.at(-1).at(-1).lon * 10) / 10, east.cut];
+o.stretched = shape(north('Q', 4, 1, { over: { duration_sec: '86400' } })).length;
 const many = Array.from({ length: 201 }, (_, k) => line('F' + k, 2, [46, 0], [46, 0.02], 1000,
   { day: new Date(Date.parse('2031-01-01T00:00:00Z') + k * 36e5).toISOString() })).flat();
 const a = T.tracksOf(many);
@@ -133,7 +141,13 @@ def k3520(c):
       rule='a journal is an untrusted input (CLAUDE.md); BUGS, 30 Dec 2026: the bounds are named constants with a case that passes each one; never a partial drawing said complete')
 def k3521(c):
     g = _node(c, LIMITS)
-    c.eq([g['limits'][k] for k in ('flights', 'points', 'windows', 'files', 'gapNm')], [200, 500, 4000, 24, 2], 'the named bounds', what='bounds')
+    c.eq([g['limits'][k] for k in ('flights', 'points', 'windows', 'files', 'gapNm', 'maxKt', 'windowSec')], [200, 500, 4000, 24, 2, 2400, 20],
+         'the named bounds', what='bounds')
+    c.eq(g['fast'], [[[1, 40, 40.288, False]], [[1, 40, 40.667, False]]], 'at 520 kt and at 1 200 kt a window covers more than 2 NM: one line from end to end, not an empty map', what='fast')
+    c.eq(g['hole'], 2, 'at 520 kt a window that is missing is still a hole: two pieces', what='hole')
+    c.eq(g['long'], [1, 40, 70, False], '6 000 windows: sampled once the holes are found, still one line', what='long')
+    c.eq(g['longFast'], [1, 0, 147.6, False], '4 100 windows at 520 kt: sampling a very long fast flight does not chop it into pieces', what='long and fast')
+    c.eq(g['stretched'], 0, 'a window that says it lasted a day does not stretch a line over 60 NM', what='stretched')
     c.eq(g['flights'], [200, 1, 'F200', 'F1'], '201 flights: the 200 most recent, one counted out', what='flights')
     c.eq(g['points'], [True, True, 0, 6], '6 000 zigzag windows: 500 points at most, both ends of the flight kept', what='points')
     c.eq(g['jumps'], [True, 250, 500], 'too many jumps: the first 250 pieces, and the track says it is cut', what='jumps')

@@ -73,10 +73,11 @@ Pure computations on the measurements of the simulator, for the statistics of V3
 One track per flight that was airborne (at least one window in TAKEOFF, CLIMB, CRUISE, DESCENT or APPROACH), from the positions
 of the 15 s windows: the start of the first, then the end of each, with the MSL altitude in feet.
 
-- **Never a line across a hole**: two positions more than 2 NM apart are two pieces. A position out of range, or (0, 0), is left
+- **Never a line across a hole**: two windows more than 2 NM apart are two pieces (two that follow each other share their
+  position). Inside one window a fast aircraft covers more than that: the line holds up to 2 400 kt over its duration (20 s at most). A position out of range, or (0, 0), is left
   out; a missing altitude is taken from the neighbour. The longitude of a flight is continuous (it may pass 180).
 - **Bounds, all named** (`TRACK_LIMITS`): 200 flights (the most recent; the others are counted), 500 points per track after a
-  simplification of position and altitude, 4 000 windows per flight before it, 250 pieces (beyond: the track says it is cut),
+  simplification of position and altitude, 4 000 points per flight given to it (a longer one is sampled once the holes are found), 250 pieces (beyond: the track says it is cut),
   24 journals read at once (only the months of the period asked).
 - **Selector**: aircraft (registration as the SIMULATOR wrote it, without dash; it may be empty or not of the fleet), period
   (7 days, 30 days, this year, all), zone = the frame of the map (a line that crosses it, even with no point inside).

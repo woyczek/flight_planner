@@ -30,9 +30,11 @@ import {
 export const TRACK_LIMITS = Object.freeze({
   flights: 200, // tracks kept, the most recent
   points: 500, // points of one track once simplified
-  windows: 4000, // windows of one flight kept before the simplification (16 h 40 of flight)
+  windows: 4000, // points of one flight given to the simplification (beyond: one in n inside each segment)
   files: 24, // journals read at once (two years of monthly files)
   gapNm: 2, // two windows further apart than this are two segments, never one straight line
+  maxKt: 2400, // inside one window the line holds up to this speed (the recorder itself cuts a flight at 1 200 m/s)...
+  windowSec: 20, // ...over the duration of the window, this much at most (it writes 15 s ones)
   tolNm: 0.1, // first tolerance of the simplification
   ftPerNm: 2000 // altitude weighed against distance in the simplification (0.1 NM ~ 200 ft)
 });
@@ -60,21 +62,32 @@ function posOf(lat, lon, alt) {
 /** The distance in NM between two positions whose longitudes are continuous (flat earth: enough for a gap of a few NM). */
 const nearNm = (a, b) => Math.hypot((b.lat - a.lat) * 60, (b.lon - a.lon) * 60 * Math.cos((a.lat + b.lat) / 2 * Math.PI / 180));
 
-/** The segments of one flight's windows, in time order: start and end of each, a new segment after a gap. */
+/** The segments of one flight's windows, in time order: start and end of each, a new segment after a hole. Two windows that follow
+ *  each other share their position; a fast aircraft covers more than gapNm INSIDE one window, which is no hole. */
 function segmentsOf(list) {
   const segs = [];
   let cur = null,
     last = null;
+  const add = (p, reach) => {
+    if (last) p.lon = Math.round((last.lon + ((p.lon - last.lon) % 360 + 540) % 360 - 180) * 1e6) / 1e6; // continuous, to 0.1 m
+    if (!last || nearNm(last, p) > reach) segs.push(cur = [p]);
+    else if (p.lat !== last.lat || p.lon !== last.lon || p.alt !== last.alt) cur.push(p);
+    last = p;
+  };
   for (const r of list) {
-    for (const p of [posOf(r.start_lat, r.start_lon, r.start_altitude_msl_ft), posOf(r.end_lat, r.end_lon, r.end_altitude_msl_ft)]) {
-      if (!p) continue;
-      if (last) p.lon = Math.round((last.lon + ((p.lon - last.lon) % 360 + 540) % 360 - 180) * 1e6) / 1e6; // continuous, to 0.1 m
-      if (!last || nearNm(last, p) > TRACK_LIMITS.gapNm) segs.push(cur = [p]);
-      else if (p.lat !== last.lat || p.lon !== last.lon || p.alt !== last.alt) cur.push(p);
-      last = p;
-    }
+    const a = posOf(r.start_lat, r.start_lon, r.start_altitude_msl_ft),
+      b = posOf(r.end_lat, r.end_lon, r.end_altitude_msl_ft),
+      sec = Math.min(TRACK_LIMITS.windowSec, Math.max(0, num(r.duration_sec) ?? 0));
+    if (a) add(a, TRACK_LIMITS.gapNm);
+    if (b) add(b, a ? Math.max(TRACK_LIMITS.gapNm, TRACK_LIMITS.maxKt * sec / 3600) : TRACK_LIMITS.gapNm);
   }
   return segs.filter(s => s.length > 1);
+}
+
+/** A very long flight: one point in n inside each segment, its two ends kept — after the holes are found, never before. */
+function sample(segs) {
+  const n = Math.ceil(segs.reduce((sum, s) => sum + s.length, 0) / TRACK_LIMITS.windows);
+  return n > 1 ? segs.map(s => s.filter((_, i) => i % n === 0 || i === s.length - 1)) : segs;
 }
 
 /** The altitudes a journal did not write are taken from the neighbour, within a segment then within the flight. */
@@ -145,9 +158,7 @@ function fit(segs) {
 
 /** One track from the windows of one flight; null when it never flew or has no line to draw. */
 function trackOf(list) {
-  const stride = Math.ceil(list.length / TRACK_LIMITS.windows),
-    rows = stride > 1 ? list.filter((_, i) => i % stride === 0 || i === list.length - 1) : list,
-    segs = segmentsOf(rows);
+  const segs = sample(segmentsOf(list));
   if (!segs.length) return null;
   const f = flights(list)[0];
   if (!f) return null;
