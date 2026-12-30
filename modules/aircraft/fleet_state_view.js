@@ -180,6 +180,28 @@ function fitOf(pts) {
   };
 }
 
+/** L'emprise des terrains réunie à celle de l'hôte (overlay.bounds() → { s, n, w, e } ou null, une valeur fausse écartée). */
+function withOverlay(f, overlay) {
+  let b = null;
+  try {
+    b = overlay?.bounds?.() || null;
+  } catch {
+    b = null;
+  }
+  const ok = b && [b.s, b.n].every(v => Number.isFinite(v) && Math.abs(v) <= 90) && [b.w, b.e].every(v => Number.isFinite(v) && Math.abs(
+      v) <= 180) &&
+    b.s <= b.n && b.w <= b.e;
+  if (!ok) return f;
+  return f ? {
+    s: Math.min(f.s, b.s),
+    n: Math.max(f.n, b.n),
+    w: Math.min(f.w, b.w),
+    e: Math.max(f.e, b.e)
+  } : {
+    ...b
+  };
+}
+
 /** Ce que la carte dessine d'un état : les terrains placés, leur position, le nombre et le signe de leurs aéronefs ; deux états de même
  *  empreinte donnent la même carte (rien n'est redessiné). */
 function marksOf(st) {
@@ -200,7 +222,8 @@ export function mountMap(root, ctx, st, {
   alive = () => true,
   onPick = ad => pick(root, ad, {
     toggle: true
-  })
+  }),
+  overlay = null
 } = {}) {
   const box = root?.querySelector?.('[data-fs-map]');
   // à l'écran seulement : un pli fermé ne monte rien (aucune tuile demandée), même quand son contenu garde une boîte
@@ -212,6 +235,7 @@ export function mountMap(root, ctx, st, {
     ready = false, // la projection du fond uni (maps/render.js) chargée
     sig = '',
     fit = null,
+    pts = [], // les terrains placés du dernier état
     els = [],
     markers = [];
   const live = () => !gone && alive() && box.isConnected,
@@ -234,6 +258,14 @@ export function mountMap(root, ctx, st, {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const v = plainView(fit, W, H, 28);
     drawPlain(g, v.toC, W, H);
+    try {
+      overlay?.plain?.(g, v.toC, {
+        w: W,
+        h: H
+      }); // SOG-0993 : ce que l'hôte dessine sur le fond uni (les trajets), sous les marques
+    } catch {
+      // un dessin de l'hôte qui échoue ne casse pas la carte
+    }
     for (const {
         p,
         el
@@ -266,7 +298,7 @@ export function mountMap(root, ctx, st, {
       const k = JSON.stringify(marksOf(next));
       if (k === sig) return;
       sig = k;
-      const pts = placed(next).map(x => ({
+      pts = placed(next).map(x => ({
         ...x,
         ...next.coords.get(x.ad)
       }));
@@ -281,22 +313,21 @@ export function mountMap(root, ctx, st, {
         el: markEl(ctx, next, p)
       }));
       for (const x of els) x.el.toggleAttribute('data-fs-hit', !!chosen && x.p.ad === chosen);
-      const f = fitOf(pts),
-        moved = !fit || ['s', 'n', 'w', 'e'].some(c => Math.abs(f[c] - fit[c]) > 1e-6);
-      fit = f;
-      if (taken) {
-        if (moved) map.fitBounds([
-          [fit.w, fit.s],
-          [fit.e, fit.n]
-        ], {
-          padding: 28,
-          animate: false
-        });
-        pin();
-      } else plain();
+      reframe();
+      if (taken) pin();
+    },
+    /** SOG-0993 : ce que l'hôte dessine a changé (les journaux arrivent après la carte) : l'emprise refaite avec la sienne, le fond uni
+     *  redessiné ; sur les tuiles, l'hôte redessine lui-même. */
+    redraw() {
+      if (live()) reframe();
     },
     stop() {
       gone = true;
+      try {
+        overlay?.stop?.();
+      } catch {
+        // rien à arrêter chez l'hôte
+      }
       box.removeEventListener('click', onClick);
       try {
         map?.remove();
@@ -305,6 +336,21 @@ export function mountMap(root, ctx, st, {
       }
     }
   };
+  // l'emprise : les terrains placés, réunis à celle de l'hôte (overlay.bounds) ; recadrée seulement quand elle a bougé
+  function reframe() {
+    const f = withOverlay(pts.length ? fitOf(pts) : null, overlay),
+      moved = f && (!fit || ['s', 'n', 'w', 'e'].some(c => Math.abs(f[c] - fit[c]) > 1e-6));
+    if (f) fit = f;
+    if (taken) {
+      if (moved) map.fitBounds([
+        [fit.w, fit.s],
+        [fit.e, fit.n]
+      ], {
+        padding: 28,
+        animate: false
+      });
+    } else plain();
+  }
   handle.update(st);
   loadRender().then(() => {
     ready = true;
@@ -350,6 +396,11 @@ export function mountMap(root, ctx, st, {
         animate: false
       }); // l'emprise a pu changer pendant le chargement
       pin();
+      try {
+        overlay?.tiles?.(map); // SOG-0993 : l'hôte dessine sur le fond à tuiles, une fois par montage
+      } catch {
+        // un dessin de l'hôte qui échoue ne casse pas la carte
+      }
     };
     if (map.loaded?.()) take();
     else map.once('idle', take); // startTiles rend la carte à son « load » : « idle » vient quand ses tuiles sont dessinées
@@ -366,7 +417,8 @@ export const heldMap = root => root?.querySelector?.('[data-fs-map][data-fs-on]'
 export function syncMap(root, ctx, st, {
   held = null,
   alive = () => true,
-  onPick
+  onPick,
+  overlay = null
 } = {}) {
   const slot = root?.querySelector?.('[data-fs-map]');
   if (held?._fs && slot && st) {
@@ -377,6 +429,7 @@ export function syncMap(root, ctx, st, {
   if (held && held !== slot) held._fs?.stop();
   return st && slot ? mountMap(root, ctx, st, {
     alive,
+    overlay,
     ...(onPick ? {
       onPick
     } : {})

@@ -134,7 +134,7 @@ highlights the lines of that aerodrome; in Flotte it also brings them to the hea
 shown, and a second tap gives them back their place. The map is OPEN at once (« il faut qu'on voie une carte », the user's words): in Flotte at
 both widths — on a phone about a third of the screen high, foldable under « Carte · n terrains », the fold kept on the device
 (`cache/aircraft/ui.json` `mapFolded`) —; in Mes vols the block stays folded under « Activité », and once opened its map is open too (beside the
-lines on a wide screen). No aerodrome placed: no map. Cases K3470–K3477.
+lines on a wide screen). No aerodrome placed: no map. Cases K3470–K3477. **A drawing of the host** (SOG-0993, `overlay` of `mountMap`/`syncMap`): `bounds()` joined to the aerodromes frames the map, `plain(g, toC, size)` draws on the plain background under the marks (called again at every plain redraw: no state), `tiles(map)` once per mount, `stop()` with the map; `redraw()` on the handle frames again; a host that throws never breaks the map (K3478).
 
 **For another screen (SOG-0992, Fuel).** `fleet_state_read.js` `stateOf(ctx, reg)` gives `{ row, settings }` for ONE aircraft: the fleet is read first, and the reports (`cr/`) only when the registration is in the current fleet (an aircraft out of it or retired: `null`, nothing read in `cr/`); `inFleet(ctx, reg)` answers from the fleet alone. `sayHtml(ctx, r, { parts })` says only the pieces asked (`at`, `fuel`, `flown`, `due`); `dayOf(date, wide)` writes the day as the line does. No cache: one reading per opening (K3477).
 

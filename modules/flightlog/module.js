@@ -10,6 +10,10 @@ import {
 import * as F from './model.js';
 import * as RP from './reports.js'; // SOG-0988 : les comptes rendus du dépôt, une lecture pour Mes vols et l'état des aéronefs
 import * as FSV from '../aircraft/fleet_state_view.js'; // SOG-0988 : l'état des aéronefs, la vue commune à Flotte et à Mes vols
+import {
+  createTracks,
+  TRK_STYLE
+} from './tracks_view.js'; // SOG-0993 : les trajets des vols mesurés, sur la carte du bloc (Mes vols seul)
 import * as LF from '../../frame/lib/last_flight.js';
 import {
   keepScroll
@@ -540,6 +544,7 @@ function fleetMap(held = null) {
   FSV.syncMap(s.body, s.ctx, s.fs, {
     held,
     alive: () => S === s,
+    overlay: s.trk?.overlay || null,
     onPick: ad => {
       s.fsPick = FSV.pick(s.body, ad, {
         toggle: true
@@ -549,6 +554,7 @@ function fleetMap(held = null) {
   if (s.fsPick) FSV.pick(s.body, s.fsPick, {
     scroll: false
   }); // un redessin garde la marque et les lignes du terrain choisi surlignées, sans faire défiler la page
+  if (s.fs) s.trk?.attach(s.body, s.fs); // SOG-0993 : le sélecteur avant la carte, la phrase, la liste et le profil après
 }
 /** L'état des aéronefs relu (comptes rendus lus par load, flotte de la compagnie courante, fiches) ; redessiné s'il change. */
 async function fleetLoad() {
@@ -821,7 +827,11 @@ export async function mount(el, ctx) {
     }
   };
   S.kept = !!keptFilters(); // filtres d'une visite précédente : dits par une puce qui les retire
-  el.innerHTML = `<style>${STYLE}${FSV.FS_STYLE}</style><h1>${esc(tt(TX.title))}</h1><div data-body></div>`;
+  const here = S;
+  S.trk = createTracks(ctx, {
+    alive: () => S === here
+  }); // SOG-0993 : une fois par visite ; il ne lit un journal que quand la carte du bloc est à l'écran
+  el.innerHTML = `<style>${STYLE}${FSV.FS_STYLE}${TRK_STYLE}</style><h1>${esc(tt(TX.title))}</h1><div data-body></div>`;
   // titre : sur un téléphone l'en-tête du cadre porte celui du module (ctx.titled) ; le h1 reste alors pour les lecteurs
   // d'écran seulement (f-sr), et suit « frame-titled » (frame/INTEGRATION.md § 6)
   S.srTitle = () => el.querySelector(':scope > h1')?.classList.toggle('f-sr', !!ctx.titled);
@@ -873,6 +883,7 @@ export function unmount() {
   window.removeEventListener('frame-titled', S.srTitle);
   for (const f of S.stops || []) f?.();
   FSV.heldMap(S.body)?._fs?.stop(); // la carte de l'état des aéronefs et son fond à tuiles
+  S.trk?.stop(); // SOG-0993 : les trajets
   S.body = null;
   S = null;
 }

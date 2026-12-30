@@ -3218,3 +3218,62 @@ def k3479(c):
         A.shownName({ code: 'perso' }, 'de'), A.shownName({ code: 'rma', name: ' Rennes\\nAir ' }, 'fr'), A.shownName(null, 'fr')] }""")
     c.eq(r, ['', 'SO Group', 'rma', 'Persönlich', 'Rennes Air', ''], 'the name, else a chosen code, « Personnel », never « default »', what='shownName')
     c.check_errors()
+
+
+_K3478 = r"""async () => {
+  const V = await import('/modules/aircraft/fleet_state_view.js'), calls = { plain: 0, size: null, toC: false, tiles: 0, stop: 0 };
+  let wide = false;
+  const host = document.createElement('div');
+  host.innerHTML = '<div class="fs-map" data-fs-map style="position:relative;width:320px;height:200px"></div>';
+  document.body.append(host);
+  const ctx = { t: (row, v) => String(row[0]).replace(/\{(\w+)\}/g, (m, k) => v?.[k] ?? m), aerodb: null };
+  const st = { rows: [{ reg: 'F-XQ12', key: 'FXQ12', at: { ad: 'LFXD' }, sign: '' }], ads: [{ ad: 'LFXD', regs: ['F-XQ12'] }], coords: new Map([['LFXD', { lat: 45, lon: 1 }]]) };
+  const overlay = {
+    bounds: () => wide ? { s: 44, n: 50, w: 0, e: 8 } : { s: 44, n: 47, w: 0, e: 4 },
+    plain(g, toC, size) { calls.plain += 1; calls.size = size; calls.toC = typeof toC === 'function' && Number.isFinite(toC(45, 1).x) },
+    tiles(map) { calls.tiles += 1; window.__k3478map = map },
+    stop() { calls.stop += 1 }
+  };
+  const h = V.mountMap(host, ctx, st, { overlay });
+  const until = async (f, ms = 15000) => { const t0 = performance.now(); while (!f() && performance.now() - t0 < ms) await new Promise(r => requestAnimationFrame(r)); return f() };
+  const out = {};
+  out.plain = await until(() => calls.plain > 0) && [calls.toC, calls.size];
+  out.tiles = await until(() => calls.tiles > 0);
+  const has = (lat, lon) => window.__k3478map?.getBounds().contains([lon, lat]);
+  out.fit = [has(46.9, 3.9), has(49.5, 7.5)];
+  wide = true;
+  h.redraw();
+  out.redraw = [has(49.5, 7.5), calls.tiles];
+  h.update({ ...st });
+  out.same = calls.tiles;
+  h.stop();
+  out.stop = calls.stop;
+  // un hôte qui échoue : la carte se monte quand même
+  const host2 = document.createElement('div');
+  host2.innerHTML = '<div class="fs-map" data-fs-map style="position:relative;width:320px;height:200px"></div>';
+  document.body.append(host2);
+  const h2 = V.mountMap(host2, ctx, st, { overlay: { bounds() { throw new Error('x') }, plain() { throw new Error('x') }, tiles() { throw new Error('x') } } });
+  out.broken = await until(() => host2.querySelector('.fs-map').classList.contains('fs-tiles') && !!host2.querySelector('.fs-mark'));
+  h2.stop();
+  host.remove(); host2.remove();
+  return out;
+}"""
+
+
+@case('K3478', 'SOG-0993 the map of the state of the aircraft takes a drawing of its host (overlay, for the tracks of My flights): its extent joined to the aerodromes '
+      'frames the map, it draws on the plain background (with the projection and the size) and once on the tiles, redraw() frames again with its new extent, '
+      'a new state does not draw it again on the tiles, stop() stops it; a host that throws never breaks the map',
+      'K', tags=('aircraft', 'flightlog'), designs=('standard',), screens=False, night=False)
+def k3478(c):
+    if c.lang != 'fr' or c.width < 1000:
+        return
+    c.open('flightlog', docs=[['device/level.json', {'level': 3}, 'cache']])
+    r = c.js(_K3478)
+    c.eq(r['plain'], [True, {'w': 320, 'h': 200}], 'drawn on the plain background, with the projection and the size', what='plain')
+    c.eq(r['tiles'], True, 'drawn on the tiles', what='tiles')
+    c.eq(r['fit'], [True, False], 'the extent of the host joined to the aerodrome frames the map', what='fit')
+    c.eq(r['redraw'], [True, 1], 'redraw(): framed again with the new extent, the tiles not drawn twice', what='redraw')
+    c.eq(r['same'], 1, 'a new state: the host not called again on the tiles', what='update')
+    c.eq(r['stop'], 1, 'stop() stops the host', what='stop')
+    c.eq(r['broken'], True, 'a host that throws: the map and its mark are there', what='broken host')
+    c.check_errors()

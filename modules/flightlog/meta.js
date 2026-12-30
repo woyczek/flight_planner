@@ -27,7 +27,10 @@ export const meta = {
     'reports.js', '../aircraft/fleet_state.js', '../aircraft/fleet_state_view.js', '../aircraft/fleet_state_read.js',
     '../aircraft/registry_read.js',
     '../../frame/lib/icons.js', '../../frame/lib/theme.js',
-    '../maps/lib/map_base.js?v=0', '../maps/render.js?v=0'
+    '../maps/lib/map_base.js?v=0', '../maps/render.js?v=0',
+    // SOG-0993 : les trajets des vols mesurés sur la carte du bloc (vue, calcul, journaux, profil de la Carte)
+    'tracks_view.js', '../stats/tracks.js', '../stats/phases.js', '../stats/journals.js', '../maps/lib/profile_embed.js',
+    '../../frame/lib/vertical_path.js', '../../frame/lib/vlimit.js'
   ],
   lazy: ['../maps/lib/maplibre-gl.js?v=0', '../maps/lib/maplibre-gl.css?v=0'],
   // tuiles du fond de la carte de l'état des aéronefs, appelées par MapLibre lui-même quand la carte est à l'écran (hôte déjà dans la CSP)
