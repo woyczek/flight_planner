@@ -2630,7 +2630,7 @@ def a62(c):
     c.eq(got.get('offline'), True, '« offline » when the browser says so', what='offline')
     # one note per key
     c.js("() => { window.__ctx.notify('SOG note x', 'warn'); window.__ctx.notify('SOG note x', 'warn'); window.__ctx.notify('SOG note y', 'warn') }")
-    shown = "[...document.querySelectorAll('#fNotes .f-note > span:first-child')].map(n => n.textContent).filter(t => t.includes('SOG note'))"
+    shown = "[...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).filter(t => t.includes('SOG note'))"
     if c.phone:     # one floating note at a time on a phone (SOG-0131): the same note replaced the one shown, the other waits its turn
         c.eq(len(c.js(shown)), 1, 'the same note replaces the one shown; another note waits (one at a time on a phone)', what='notes')
         c.js("() => document.querySelector('#fNotes .f-note [data-x]').click()")
@@ -10920,7 +10920,7 @@ def a198(c):
     c.ok(band['shown'] and word in band['text'] and abs(band['top'] - band['head']) <= 1 and band['w'] >= band['vw'] - 1, band, 'the sentence of the limit is on the screen where one is: a band right under the header, full width')
     flow = c.js("(() => { const b = document.getElementById('fLimit').getBoundingClientRect(), v = document.getElementById('fView'), r = v.getBoundingClientRect(), k = v.firstElementChild?.getBoundingClientRect(); return { bandBottom: Math.round(b.bottom), viewTop: Math.round(r.top), firstTop: Math.round(k ? k.top : r.top), pushed: document.documentElement.classList.contains('f-limited') } })()")
     c.ok(flow['pushed'] and flow['viewTop'] >= flow['bandBottom'] - 1 and flow['firstTop'] >= flow['bandBottom'] - 1, flow, 'the band is IN the flow: the view starts below it, the first row is never covered')
-    c.ok(word not in c.js("[...document.querySelectorAll('#fNotes .f-note > span:first-child')].map(n => n.textContent).join(' | ')"), '', 'and no floating note repeats it (one place: A6xx)')
+    c.ok(word not in c.js("[...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"), '', 'and no floating note repeats it (one place: A6xx)')
     c.shot(f'A198_limit_{c.width}_{c.lang}_delivered.png')
     c.until(f"!document.querySelector('#fSync .f-lbl').textContent.includes({json.dumps(word)})", timeout=30000, what='the wait ends')
     c.eq(c.js("[document.getElementById('fLimit').hidden, document.documentElement.classList.contains('f-limited'), document.documentElement.style.getPropertyValue('--f-limit-h')]"), [True, False, '0px'], 'the band goes when the wait ends, the view comes back up', what='band gone')
@@ -11366,8 +11366,11 @@ def a208(c):
         c.tap(f'[data-ko="{first}"]')
         wait_file(lambda g: first in g and g[first].get('verdict') == 'ko', 'the failure')
         c.until("document.querySelectorAll('#fNotes .f-note').length > 0", timeout=15000, what='the note')
-        note = c.js("[...document.querySelectorAll('#fNotes .f-note > span:first-child')].map(n => n.textContent).join(' | ')")
-        c.ok(first in note and norm(title)[:20] in norm(note) and norm(T('undo')) in norm(note), note, 'the note after the verdict names the fiche and offers « Annuler »')
+        # the text of the note (what is not a button) and its buttons, read apart: the first piece of a note is not always a span (a note that can be tapped), and « Annuler » is a button
+        note = c.js("[...document.querySelectorAll('#fNotes .f-note')].map(n => { const k = n.cloneNode(true); k.querySelectorAll('button').forEach(x => x.remove()); return k.textContent }).join(' | ')")
+        buttons = c.js("[...document.querySelectorAll('#fNotes .f-note button')].map(b => b.textContent.trim())")
+        c.ok(first in note and norm(title)[:20] in norm(note), note, 'the note after the verdict names the fiche')
+        c.ok(any(norm(T('undo')) == norm(b) for b in buttons), buttons, 'and offers « Annuler » (a button of the note)')
         # put it back to test: nothing is erased
         c.js("document.querySelector('[data-section=seen]').open = true")
         c.js("document.querySelectorAll('#fNotes [data-x]').forEach(b => b.click())")   # on a phone the note covers the bottom of the screen: closed before the next gesture
@@ -11386,7 +11389,7 @@ def a208(c):
         # « Annuler » brings the state before back
         c.wait(1200)   # the note of the pass replaces the note of the put-back (one note per key)
         c.until(f"[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.includes('{first}'))", timeout=15000, what='the note of the pass')
-        note = c.js("[...document.querySelectorAll('#fNotes .f-note > span:first-child')].map(n => n.textContent).join(' | ')")
+        note = c.js("[...document.querySelectorAll('#fNotes .f-note')].map(n => { const k = n.cloneNode(true); k.querySelectorAll('button').forEach(x => x.remove()); return k.textContent }).join(' | ')")
         c.ok(first in note, note, 'the pass is named too')
         c.page.click('#fNotes .f-note button:has-text("' + T('undo') + '")')
         got = wait_file(lambda g: first in g and 'verdict' not in g[first], 'the undo')
@@ -17735,7 +17738,7 @@ def a478(c):
     c.js("() => { const x = document.querySelector('[data-text]'); x.value = 'Ma phrase à moi.'; x.dispatchEvent(new Event('input', { bubbles: true })) }")
     c.eq(c.page.evaluate("(s) => window.SogFrame.reportProblem(s)", {'text': 'Deuxième proposition.', 'kind': 'inconnu'}), True, 'a second call', what='second call')
     c.until("() => document.querySelector('[data-text]')?.value.includes('Deuxième proposition.')", timeout=20000, what='the second text is in the field')
-    again = c.js("() => ({ text: document.querySelector('[data-text]').value, note: [...document.querySelectorAll('#fNotes .f-note > span:first-child')].map(n => n.textContent).join(' '), kind: document.querySelector('input[name=sg-kind]:checked')?.value })")
+    again = c.js("() => ({ text: document.querySelector('[data-text]').value, note: [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' '), kind: document.querySelector('input[name=sg-kind]:checked')?.value })")
     c.eq(again['text'], 'Ma phrase à moi.\n\nDeuxième proposition.', 'the pilot’s text is kept, the proposal is added below', what='kept draft')
     c.ok('Un brouillon était en cours' in again['note'], again, 'and the screen says it', what='note')
     # taken once: the address alone changes nothing
@@ -20843,7 +20846,7 @@ def a604(c):
           hit = [[r.left + 3, r.top + 3], [r.right - 3, r.top + 3], [r.left + r.width / 2, r.top + r.height / 2], [r.left + 3, r.bottom - 3], [r.right - 3, r.bottom - 3]]
             .map(([x, y]) => document.elementFromPoint(x, y)?.closest('a, button') === first);
         return { hit, x: r.left + r.width / 2, y: r.top + 4, right: Math.round(r.right), href: first.getAttribute('href') || '', band: bb && { left: Math.round(bb.left), bottom: Math.round(bb.bottom), height: Math.round(bb.height) }, view: Math.round(v.top) } })(%s)""" % json.dumps(nav)
-    notes = "[...document.querySelectorAll('#fNotes .f-note > span:first-child')].map(n => n.textContent).join(' | ')"
+    notes = "[...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"
 
     # 1. a band that stays (the own token has expired): in the column of the content, never over the navigation
     _expiry_seed(c, own_days=-3)
@@ -24764,7 +24767,7 @@ def k2339(c):
     c.js("""() => { window.__queued = []; const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v, k) { if (this.name === 'pending' && v && v.path) window.__queued.push(v.path); return put.call(this, v, k) } }""")
     queued = lambda: sorted(set(c.js('() => window.__queued')))
     c.eq((keys('pending'), keys('conflicts')), ([], []), 'nothing waits before the import', what='before')
-    note = lambda: norm(c.js("() => [...document.querySelectorAll('#fNotes .f-note > span:first-child')].map(n => n.textContent).join(' | ')"))
+    note = lambda: norm(c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"))
     # the gesture of the screen: the file chosen, the question, the answer
     c.js("document.querySelector('[data-file]').dataset.mode = 'merge'")
     c.page.set_input_files('[data-file]', {'name': 'backup.json', 'mimeType': 'application/json', 'buffer': json.dumps(trapped).encode()})
