@@ -9,8 +9,9 @@
 //    base absente, frame/aerodb/base_absent.js) ; `no_route_at_level` du moteur, quel que soit `level_free`, ou une réponse sans itinéraire, vaut
 //    « aucun itinéraire par les voies de la base » ; `below-airways` (Optimisation, 30 déc. 2026, branche v3o3-below-airways : le niveau
 //    demandé est sous le plancher des voies et un niveau plus haut relie les deux terrains) : le code de `issues[0]` d'une réponse sans
-//    itinéraire, sous la forme de l'écran (pas de `code` à la racine), son plancher `values.floor_fl` (un entier lu borné, floorOf) ; sans
-//    plancher lisible, la cause générale ;
+//    itinéraire, sous la forme de l'écran (pas de `code` à la racine), son plancher `values.floor_fl` (le plus bas niveau essayé par le moteur
+//    qui franchit les planchers des voies de CE vol, lu dans la base ; un entier lu borné, floorOf) ; sans plancher lisible, « niveau sous
+//    les voies » sans nombre (l'ergonome, 30 déc. 2026) ;
 // 2. une FAUTE DU LANCEUR (isFault : un code de FAULT_CODES, frame/lib/fault_text.js) : faultWords, ses mots (route_refused.js) ;
 // 3. tout autre code n'est PAS une faute (le lanceur a répondu) : « cause non reconnue », jamais le code recopié, jamais « erreur du lanceur ».
 // Un code qu'un échec de tools/regen/route.py peut rendre (FAULTS) est dans l'une des deux listes : le cas garde le vérifie.
@@ -47,7 +48,7 @@ export const TX = {
     'no-route': ['aucun itinéraire par les voies de la base', 'no itinerary along the airways of the base',
       'keine Strecke über die Luftstraßen der Basis', 'ningún itinerario por las aerovías de la base'
     ],
-    // Optimisation, 30 déc. 2026 (la proposition, à relire par l'ergonome) : le niveau du vol sous le plancher des voies
+    // Optimisation, 30 déc. 2026 (les mots validés par l'ergonome) : le niveau du vol sous le plancher des voies ; sans plancher lu, BELOW
     'below-airways': ['niveau sous les voies, leur plancher est au FL{floor}', 'level below the airways, their floor is at FL{floor}',
       'Höhe unter den Luftstraßen, deren Untergrenze bei FL{floor} liegt',
       'nivel por debajo de las aerovías, su suelo está en FL{floor}'
@@ -83,7 +84,7 @@ export const CAUSES = Object.freeze(Object.keys(TX.cause));
  *  null sans code ou pour une faute du lanceur (isFault). */
 export function causeOf(res) {
   const c = res?.code;
-  if (!c && res?.issues?.[0]?.code === 'below-airways') return floorOf(res) === null ? null : 'below-airways';
+  if (!c && res?.issues?.[0]?.code === 'below-airways') return 'below-airways';
   if (c === 'no-airways') return 'no-airways';
   if (c === 'no_route_at_level') return 'no-route';
   if (c === 'no_base') return 'no-base';
@@ -97,8 +98,10 @@ export function floorOf(res) {
   return Number.isInteger(v) && v >= 1 && v <= 660 ? v : null;
 }
 
+/** « Sous les voies » sans plancher lisible : la phrase s'arrête là, sans nombre (l'ergonome, 30 déc. 2026). */
+const BELOW = ['niveau sous les voies', 'level below the airways', 'Höhe unter den Luftstraßen', 'nivel por debajo de las aerovías'];
 /** Les mots d'une cause ; le plancher (FL sur trois chiffres) dans celle qui en a un. */
-export const causeText = (cause, floor, tt) => tt(TX.cause[cause], {
+export const causeText = (cause, floor, tt) => cause === 'below-airways' && !Number.isInteger(floor) ? tt(BELOW) : tt(TX.cause[cause], {
   floor: String(floor ?? '').padStart(3, '0')
 });
 
@@ -109,11 +112,11 @@ const up = v => String(v || '').trim().toUpperCase();
 
 /** L'état d'un calcul qui ne rend rien (voir l'en-tête). */
 export const noneOf = (cause, fl, r, floor = null) => {
-  const below = cause === 'below-airways' && Number.isInteger(floor) && floor >= 1 && floor <= 660;
+  const floored = cause === 'below-airways' && Number.isInteger(floor) && floor >= 1 && floor <= 660;
   return {
-    cause: below || CAUSES.includes(cause) && cause !== 'below-airways' ? cause : 'no-route',
+    cause: CAUSES.includes(cause) ? cause : 'no-route',
     fl: Number.isInteger(fl) && fl >= 1 && fl <= 660 ? fl : null,
-    floor: below ? floor : null,
+    floor: floored ? floor : null,
     dep: up(r?.dep),
     arr: up(r?.arr)
   };

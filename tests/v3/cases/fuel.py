@@ -24238,7 +24238,7 @@ def k3511(c):
 
 @case('K3491', 'Fuel, the step Route, LFXC → LFXD at 3 000 ft: « Calculer » answered in the form of the screen with `issues[0].code` below-airways and its floor (no code at the root) — '
       'the line of the step says the level is below the airways and their floor (« … niveau sous les voies, leur plancher est au FL095. … ») in the four languages; a floor '
-      'that does not read keeps the general cause, never a hole in the sentence', 'K', tags=('fuel', 'aerodb'), designs=('standard',), night=False,
+      'that does not read: « niveau sous les voies. », no number, never a hole in the sentence (the ergonomist, 30 Dec 2026)', 'K', tags=('fuel', 'aerodb'), designs=('standard',), night=False,
       rule="Optimisation, 30 Dec 2026 (branch v3o3-below-airways: the engine gives below-airways when the level is under the floor of the airways and a higher level joins the "
            "two fields); red before: « aucun itinéraire par les voies de la base » (causeOf read the root code only)")
 def k3491(c):
@@ -24260,8 +24260,8 @@ def k3491(c):
         for bad in ('95', 0, 900, None):
             st['answer'] = {'ok': True, 'issues': [dict(issue, values={'fl': 30, 'floor_fl': bad, 'level_free': False})], 'alternatives': []}
             r = _k2476_compute(c, st)
-            c.ok(len(r['direct']) == 1 and r['direct'][0].startswith('Pas de route trouvée : aucun itinéraire par les voies de la base.') and '{' not in r['direct'][0],
-                 r['direct'], f'a floor {bad!r} that does not read: the general cause', what=f'floor {bad!r}')
+            c.ok(len(r['direct']) == 1 and r['direct'][0].startswith('Pas de route trouvée : niveau sous les voies. Le vol est compté en ligne droite de LFXC à LFXD.'),
+                 r['direct'], f'a floor {bad!r} that does not read: « niveau sous les voies. », no number (the ergonomist)', what=f'floor {bad!r}')
     c.check_errors()
 
 
