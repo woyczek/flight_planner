@@ -198,6 +198,31 @@
   g = await writeGesture(d, OPS, add(WED));
   ck('un fichier vide n\'a rien à perdre : le geste écrit', g.ok && say(d.see(PATH)) === '23:tout', g);
 
+  // « Recommencer cette semaine à vide » (l'ergonome, 30/12) : le seul geste qui écrit par-dessus un fichier illisible, sur le texte montré
+  const {
+    restartWeek = async () => ({})
+  } = await import('../gesture.js');
+  d = store({
+    [WHY]: SICK
+  });
+  d.raw(PATH, BROKEN);
+  g = await restartWeek(d, OPS, BROKEN);
+  ck('recommencer à vide : une semaine sans plage, lisible, et plus de motif sur l\'appareil', g.ok === true && d.see(PATH)?.pilot ===
+    'ABC' && d
+    .see(PATH).week === W && d.see(PATH).ranges.length === 0 && d.see(WHY) === null, [g, d.log]);
+  g = await writeGesture(d, OPS, add(WED));
+  ck('après quoi un geste s\'écrit de nouveau', g.ok && say(d.see(PATH)) === '23:tout', g);
+  d = store({
+    [PATH]: file([MON]),
+    [WHY]: SICK
+  });
+  g = await restartWeek(d, OPS, BROKEN);
+  ck('le fichier a changé depuis la question : rien n\'est écrit, les motifs restent', g.changed === true && say(d.see(PATH)) ===
+    '21:tout' &&
+    JSON.stringify(d.see(WHY)) === JSON.stringify(SICK), [g, d.log]);
+  g = await restartWeek(d, OPS, d.raw(PATH));
+  ck('un fichier qui se lit n\'est jamais vidé par ce geste', !g.ok && say(d.see(PATH)) === '21:tout', g);
+
   window.__bench = {
     done: true,
     pass: rows.filter(x => x.ok).length,

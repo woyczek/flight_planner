@@ -21542,6 +21542,47 @@ def n378(c):
         c.js(_DW_CLEAR)
 
 
+@case('N379', 'Coordination › Mes disponibilités, MY week cannot be read (a text that is not JSON): the line « Le fichier de cette semaine est illisible. », never « Rien de '
+      'déclaré », and « Recommencer cette semaine à vide »; the question says the loss and starts on « Annuler »: refused, the file stays to the letter; accepted, the week is '
+      'empty and a slot can be added; the file read again meanwhile, nothing is written over it', 'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='the ergonomist, 30 Dec 2026: the one gesture that takes a pilot out of an unreadable week, for his own week only, explicit and asked, never otherwise')
+def n379(c):
+    W52, week = 'disponibilites/ABC/2026-W52.json', _broken(_cw_week('ABC', [_D_MON, _D_FRI]))
+    stored = "async p => { const db = await new Promise(r => { const q = indexedDB.open('sogFrame'); q.onsuccess = () => r(q.result) }); const g = s => new Promise(r => { " \
+             "const q = db.transaction(s).objectStore(s).get(p); q.onsuccess = () => r(q.result) }); return ((await g('pending')) || (await g('docs')))?.text ?? null }"
+    view = f'{CP} [data-view=dispos]'
+    ask = '.f-modal [role=dialog]'
+    try:
+        _ct_open(c, None, texts=[[W52, week]])
+        c.tap(f'{CP} .cp-tabs [data-tab=dispos]')
+        c.until(f"!!document.querySelector('{view} [data-do=restart]')", timeout=15000, what='« Recommencer cette semaine à vide »')
+        c.eq([norm(c.text(f'{view} [data-unread]')), norm(c.text(f'{view} [data-do=restart]')), c.count(f'{view} [data-empty-msg]'), c.count(f'{view} [data-do=copy]')],
+             ['Le fichier de cette semaine est illisible.', 'Recommencer cette semaine à vide', 0, 0], 'the line, the gesture, never « Rien de déclaré »', what='line')
+        c.shot(f'N379_{c.design}_{c.width}_fr_illisible.png')
+        c.tap(f'{view} [data-do=restart]')
+        c.until(f"!!document.querySelector('{ask}')", what='the question')
+        c.ok('Les plages déjà déclarées cette semaine seront à refaire.' in norm(c.text(ask)), c.text(ask), 'the question says the loss', what='question')
+        c.ok(c.js("document.activeElement?.matches('.f-modal [data-no]')"), '', 'the start is on the answer that loses nothing', what='start')
+        c.shot(f'N379_{c.design}_{c.width}_fr_question.png')
+        c.tap('.f-modal [data-no]')
+        c.until("!document.querySelector('.f-modal')", what='the question closed')
+        c.eq([c.js(stored, W52), c.count(f'{view} [data-do=restart]')], [week, 1], 'refused: the file to the letter, the gesture still there', what='refused')
+        c.tap(f'{view} [data-do=restart]')
+        c.until(f"!!document.querySelector('{ask}')", what='the question again')
+        c.tap('.f-modal [data-ok]')
+        c.until(f"!document.querySelector('{view} [data-unread]') && !!document.querySelector('{view} [data-empty-msg]')", timeout=8000, what='the week is empty and reads')
+        c.eq(json.loads(c.js(stored, W52))['ranges'], [], 'the file: my week, no slot', what='written')
+        c.tap(f'{CP} .cp-acts [data-do=add]')
+        c.until(f"!!document.querySelector('{CP} [data-sheet=add]')", what='the sheet « Ajouter une plage »')
+        c.tap(f'{CP} [data-sheet] [data-do=save]')
+        c.until(f"document.querySelectorAll('{view} .cp-rg').length === 1", timeout=8000, what='a slot is written again')
+        c.shot(f'N379_{c.design}_{c.width}_fr_reprise.png')
+        c.eq(c.note_log(), [], 'no error said', what='notes')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
 @case('N363', 'Coordination: the « ? » opens its help chapter at the paragraph of the tab shown (« Mes disponibilités », « Semaine », « À affecter », « Journal »), and '
       'the chapter exists in the four languages with the same paragraphs', 'N', tags=('missions',), designs=('standard',), screens=False, night=False,
       rule='the ergonomist, 29 Dec 2026: Coordination gets its entry in Compagnie only with its help page in four languages, and the help entry '
