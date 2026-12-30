@@ -117,12 +117,17 @@ def rows_of(data):
 def print_of(page):
     """The print of the tracks of ONE page as the reader kept them (`page` = { size, tracks }, already revalidated by `read_tracks`): 16 hexadecimal signs. The tracks are sorted by (id, first point); each is
     its id, its segments in the order read, the points rounded to half a point (a rounding or a float of another workstation never makes a page to judge again; half a point is not seen on the screen) and
-    ALL of what the Map paints (the meta: runways, hands, phase, aircraft, scope, closed, altitude, height). The size of the page is not in it (the same PDF has the same size)."""
+    ALL of what the Map paints (the meta: runways, hands, phase, aircraft, scope, closed, altitude, height). A renvoi of a VAC / VACH (a fourth element: its link to another chart) adds its target and the
+    target's published position, rounded to five decimals: the Map draws the segment to that position, so it is judged too (the sources of the link are where it was read, not painted). The size of the page
+    is not in it (the same PDF has the same size)."""
     q = lambda v: int(round(v * 2))
     rows = []
-    for tid, segments, meta in page['tracks']:
+    for tid, segments, meta, *link in page['tracks']:
         cut = [[[q(p[0]), q(p[1])] for p in s] for s in segments]
-        rows.append([tid, cut, meta])
+        row = [tid, cut, meta]
+        if link:
+            row.append([link[0]['target'], [round(float(v), 5) for v in link[0]['position']]])
+        rows.append(row)
     rows.sort(key=lambda r: (r[0], r[1][0][0] if r[1] and r[1][0] else []))
     raw = json.dumps(rows, ensure_ascii=True, separators=(',', ':'), sort_keys=True).encode('ascii')
     return hashlib.sha256(raw).hexdigest()[:16]

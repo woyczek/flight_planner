@@ -13949,3 +13949,35 @@ def k2269(c):
     c.eq({k: sent[k] for k in ('ok', 'none', 'short', 'number', 'upper', 'withdraw', 'refused', 'args', 'keys')},
          {'ok': ['ok', None, 1], 'none': ['ok', None, 1], 'short': ['refused', 'bad-args', 0], 'number': ['refused', 'bad-args', 0], 'upper': ['refused', 'bad-args', 0], 'withdraw': ['ok', None], 'refused': ['refused', 'changed'], 'args': [h, None, None], 'keys': ['action', 'icao', 'page', 'sha256']},
          'the print travels with the verdict, nothing else of it leaves the screen; a malformed one never reaches the launcher, and the withdrawal never carries one; the refusal `changed` comes back as it is', what='gesture')
+
+
+@case('K2387', 'A renvoi of a VAC (a track of FOUR elements, its link to another chart, since 7d2c61113a) does not bring the print down: `charts_tracks.print_of` reads it, a move of the target or of its '
+      'published position is another print (the Map draws the segment to that position), a float of another workstation or the pages of the sources are not; a file of such tracks is read by the queue of the words', 'K',
+      tags=('chart-pages',), static=True,
+      rule='Securisation, 30 Dec 2026: `print_of` unpacked three elements and a VAC with a renvoi made the queue of the Planches fail')
+def k2387(c):
+    import charts_tracks as T
+    meta = dict(_MAPS16_NONE)
+    s64 = sha('renvoi')
+    link = lambda **more: {'target': 'ZZAB', 'position': [2.5, 45.25], 'sources': [{'sha256': s64, 'page': 1}], 'datum': None, 'requiresReview': True, **more}
+    seg = [[[10.0, 20.0], [30.0, 40.0]]]
+    page = lambda *tracks: {'size': [420.0, 595.0], 'tracks': list(tracks)}
+    plain = ['TDP 1', seg, meta]
+    ref = lambda l: ['ZZZZ:VAC:1', seg, meta, l]
+    base = T.print_of(page(plain, ref(link())))
+    c.eq((len(base), bool(T.PRINT.fullmatch(base))), (16, True), 'a page with a renvoi has its print', what='form')
+    c.eq(T.print_of(page(ref(link()), plain)), base, 'the order of the tracks is not read', what='order')
+    c.eq((T.print_of(page(plain, ref(link(position=[2.5 + 1e-9, 45.25])))), T.print_of(page(plain, ref(link(sources=[{'sha256': s64, 'page': 2}]))))), (base, base),
+         'a float of another workstation and the page where the link was read change nothing', what='same')
+    moved = [T.print_of(page(plain, ref(link(position=[2.6, 45.25])))), T.print_of(page(plain, ref(link(target='ZZAC'))))]
+    c.eq([base in moved, len(set(moved))], [False, 2], 'another target, another published position: another print', what='other')
+    c.ok(T.print_of(page(plain, ref(link()))) != T.print_of(page(plain, ['ZZZZ:VAC:1', seg, meta])), base, 'the same segment with no link is another print', what='with and without')
+    # the file of the workstation, read through the one memory the queue and the words ask: no error
+    root = tempfile.mkdtemp()
+    try:
+        L = _local()
+        c.ok(L.write_tracks(root, s64, [{'page': 1, 'size': [420.0, 595.0]}], {1: [plain, ref(link())]}), 'written', 'the file of tracks is written', what='write')
+        c.eq(T.prints(root, s64), {1: base}, 'the prints of the file, the renvoi included', what='file')
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
