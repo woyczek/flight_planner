@@ -29824,6 +29824,7 @@ def k3434(c):
     c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('button'))", timeout=20000, what='the end')
     notes = norm(c.js("() => [...document.querySelectorAll('#fNotes .f-note')].map(n => n.textContent).join(' | ')"))
     c.ok(not re.search(r'\b0 ', notes), notes, 'the note of the end says no zero')
+    c.ok(not re.search('Recharger|Reload|Neu laden|Recargar', notes), notes, 'nothing new in the file: no « Recharger » (a gesture for nothing)')
     c.ok(re.search({'fr': r'^Sauvegarde reprise : rien de nouveau dans ce fichier\.', 'en': r'^Backup restored: nothing new in this file\.', 'de': r'^Sicherung übernommen: Nichts Neues in dieser Datei\.', 'es': r'^Copia recuperada: nada nuevo en este archivo\.'}[c.lang], notes), notes, 'what is only KEPT is not news: « nothing new in this file », whatever the number kept')
     c.shot(f'K3434_{c.width}_{c.lang}_note_reprise.png')
     c.check_errors()
@@ -29840,7 +29841,7 @@ def k3435(c):
       const say = win.SogSettingsKit.agreeT(t);
       const cc = { t };
       const fr = (o = {}) => ({ added: 0, updated: 0, kept: 0, conflicts: 0, skipped: 0, ...o });
-      const run = (g, r = {}) => { const o = S.endNote(cc, say, { keys: { added: 0, failed: 0 }, ...g }, r); return [o.text, o.warn] };
+      const run = (g, r = {}) => { const o = S.endNote(cc, say, { keys: { added: 0, failed: 0 }, ...g }, r); return [o.text, o.warn, o.changed] };
       return {
         zero: run({ frame: fr() }),
         keptOnly: run({ frame: fr({ kept: 3 }) }),
@@ -29859,18 +29860,20 @@ def k3435(c):
       };
     """, screen=True)
     none = 'Sauvegarde reprise : rien de nouveau dans ce fichier.'
-    c.eq([got['zero'], got['keptOnly'], got['noFrame']], [[none, False]] * 3, 'nothing is new, whatever is kept: « rien de nouveau dans ce fichier », no warning', what='nothing new')
-    c.eq(got['addedOnly'], ['Sauvegarde reprise : 1 élément(s) ajouté(s).', False], 'the only count: « 1 élément ajouté »', what='added only')
-    c.eq(got['mixed'], ['Sauvegarde reprise : 1 élément(s) ajouté(s), 2 mis à jour, 1 gardé(s) tel(s) quel(s), 1 conflit(s).', False], 'the first count takes the name, the zeros are left out, the others follow', what='mixed')
-    c.eq(got['updatedFirst'], ['Sauvegarde reprise : 2 mis à jour, 4 gardé(s) tel(s) quel(s).', False], 'no addition: the first count is the update', what='updated first')
+    c.eq([got['zero'], got['keptOnly'], got['noFrame']], [[none, False, False]] * 3, 'nothing is new, whatever is kept: « rien de nouveau dans ce fichier », no warning', what='nothing new')
+    c.eq(got['addedOnly'], ['Sauvegarde reprise : 1 élément(s) ajouté(s).', False, True], 'the only count: « 1 élément ajouté »', what='added only')
+    c.eq(got['mixed'], ['Sauvegarde reprise : 1 élément(s) ajouté(s), 2 mis à jour, 1 gardé(s) tel(s) quel(s), 1 conflit(s).', False, True], 'the first count takes the name, the zeros are left out, the others follow', what='mixed')
+    c.eq(got['updatedFirst'], ['Sauvegarde reprise : 2 mis à jour, 4 gardé(s) tel(s) quel(s).', False, True], 'no addition: the first count is the update', what='updated first')
+    c.eq([got[k][2] for k in ('zero', 'keptOnly', 'failed', 'skipped', 'absent', 'refused', 'reports', 'noFrame')], [False] * 8, '« Recharger » is offered ONLY when the take-back changed something here (an addition, an update, a conflict): « rien de nouveau », a failure alone, an item set aside, a base that is absent or refused with nothing taken, the reports: nothing to reload', what='no reload')
+    c.eq([got[k][2] for k in ('addedOnly', 'mixed', 'updatedFirst', 'absentAdded', 'refusedAdded')], [True] * 5, 'a take-back that changed something offers « Recharger »', what='reload')
     for k in ('failed', 'skipped', 'absent', 'reports'):
         c.ok('rien de nouveau' not in got[k][0], got[k][0], f'« rien de nouveau » is NOT said when something failed, was set aside or is missing ({k})')
     c.ok(got['failed'][0].startswith('2 élément(s) n’ont pas pu être écrits') and got['failed'][1], got['failed'], 'the failure alone, as a warning')
     c.ok(got['skipped'][0].startswith('3 élément(s) du fichier non repris') and not got['skipped'][1], got['skipped'], 'the item set aside alone')
-    c.eq(got['absent'], [got['sentences']['absent'], True], 'the base of the old pages is absent: that sentence ALONE, a warning', what='absent')
-    c.eq(got['absentAdded'], ['Sauvegarde reprise : 1 élément(s) ajouté(s). ' + got['sentences']['absent'], True], 'with news: the list, then that sentence alone', what='absent with news')
-    c.eq(got['refused'], ['Sauvegarde reprise, sauf les missions des anciennes pages : cet appareil n’a pas pu les enregistrer. Reprenez ce fichier une seconde fois.', True], 'a refused write: one sentence, no « : » before the « sauf »', what='refused')
-    c.eq(got['refusedAdded'], ['Sauvegarde reprise : 1 élément(s) ajouté(s), sauf les missions des anciennes pages : cet appareil n’a pas pu les enregistrer. Reprenez ce fichier une seconde fois.', True], 'with news: the list in front of the « sauf »', what='refused with news')
+    c.eq(got['absent'], [got['sentences']['absent'], True, False], 'the base of the old pages is absent: that sentence ALONE, a warning', what='absent')
+    c.eq(got['absentAdded'], ['Sauvegarde reprise : 1 élément(s) ajouté(s). ' + got['sentences']['absent'], True, True], 'with news: the list, then that sentence alone', what='absent with news')
+    c.eq(got['refused'], ['Sauvegarde reprise, sauf les missions des anciennes pages : cet appareil n’a pas pu les enregistrer. Reprenez ce fichier une seconde fois.', True, False], 'a refused write: one sentence, no « : » before the « sauf »', what='refused')
+    c.eq(got['refusedAdded'], ['Sauvegarde reprise : 1 élément(s) ajouté(s), sauf les missions des anciennes pages : cet appareil n’a pas pu les enregistrer. Reprenez ce fichier une seconde fois.', True, True], 'with news: the list in front of the « sauf »', what='refused with news')
 
 
 @case('K3436', 'Settings › Backup, what the question says the take-back will do with the documents of the frame, in node: the TEXTS are compared (the latest version of each side: a write that waits wins over the copy) — absent here = to add, the same text = already here, another text = DIFFERENT from here (it may be replaced and sent to the repository; which one is newer, only `load` of the frame knows, so it is not said); the line of counts leaves the zeros out and names the first count (« 1 élément à ajouter, 1 différent d’ici, 2 déjà ici. »), or says « Rien à ajouter : 2 éléments déjà ici. » when nothing is to add NOR different',

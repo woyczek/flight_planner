@@ -426,7 +426,9 @@
     }));
     return {
       text: parts.filter(Boolean).join(' '),
-      warn: !!(got.keys.failed || refused || absent || r.reports)
+      warn: !!(got.keys.failed || refused || absent || r.reports),
+      changed: !!(n.a || n.u || n
+        .c) // la reprise a changé quelque chose ici : seul cas où « Recharger » sert (sinon c'est un geste pour rien)
     };
   }
 
@@ -505,12 +507,12 @@
     await c.reload();
     const end = endNote(c, say, got, r);
 
-    c.notify(end.text, end.warn ? 'warn' : 'ok', {
+    c.notify(end.text, end.warn ? 'warn' : 'ok', end.changed ? {
       action: {
         label: c.t(T.bkReload),
         run: () => location.reload()
       }
-    });
+    } : undefined);
     return again();
   }
 
