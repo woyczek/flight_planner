@@ -1,5 +1,32 @@
 # eAIP reader roadmap and session handoff
 
+## Current extension: Korea/UAE AWY and paragraph-titled SID/STAR
+
+| Country / retained edition | AWY | Points | SID | STAR | APP | Measured reading / watch |
+| --- | --- | --- | --- | --- | --- | --- |
+| Republic of Korea, 10 December 2026, AMDT 13/2026 | 1-I | 1-I | 0 | 0 | 0 | 73 legs, 15 joined routes/16 headings, 1024 points; 71 directions, 7 numeric limit pairs. 56 unread, 38 distance rejects, 8 gaps, 14 conflicting points; UNL stays unknown numerically. |
+| UAE, 26 November 2026, AMDT 12/2026 | 1-I | 1-I | 1-I for OMAA | 1-I for OMAA | 0 assessed | 299 legs/56 routes/744 points, all direction/limit pairs; no unread/distance/conflict event. OMAA 36 SID + 35 STAR tables, 507 legs, 476 positioned; all doubt, 15 failed TF checks. Dubai gives no matching tables; no APP gain. |
+
+[Declarations, source proof and exact contracts](EAIP_KOREA_UAE_SHARED_REUSE.md).
+Both are author candidates, not active registrations/installations. AWY reuses
+Annex; the paragraph-titled coding adapter reuses public capture, constraint,
+budget and geometry kernels. There is no country/host/file dispatch or copy.
+588 focused tests pass; 19 previous complete conversions remain identical with
+the owner stamp held equal. Original replays are byte-identical and hashes
+unchanged. The inherited Annex guard remains red, not an intake approval.
+
+Next: qualify Korea's rejected pairs/unknown rows without relaxing concordance;
+extend compatible declarations; review the 15 OMAA TF discrepancies and the
+unknown combined constraints. IAC ten-column and Dubai layouts need their own
+source proof. Saudi/Taipei source binding and India's placeholder metadata stay
+assessment debt, not country coverage. Preserve FM instructions without endpoints.
+
+This remains the single Codex journal. Read current origin/v3 SPEC before each
+writing iteration; local-first originals under data/local, invented tests, pure
+bounded readers, no noreg/browser/active install/push, final rebase and final-only
+commits. E:/DEFA-new stays read-only. VAC panel not replayed; LFSB stays debt.
+
+
 ## Current extension: shared direct-row AWY, Mongolia and Bahrain
 
 | Country / retained edition | AWY | Points | SID | STAR | APP | Measured source reading / watch |

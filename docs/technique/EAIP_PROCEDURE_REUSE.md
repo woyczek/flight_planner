@@ -310,3 +310,17 @@ The retained metric SID/STAR/APP tabulations are incompatible with the existing
 feet/NM/knot grammars and native grid capture gives no table. Reuse requires
 source-bound physical capture and explicit metric-column qualification; it is
 not achieved by changing a country label or copying a national reader.
+
+
+## Paragraph-titled waypoint HTML coding
+
+| Reader | Recognized form | Declaration settings | Not read or not established |
+| --- | --- | --- | --- |
+| annex_package | Seven/ten-column split-track NM headers with source-local point/leg rows. | closed cover/GEN/datum syntax, grouped-feet, physical columns and source ownership; literal authority fragments allowed. | failed distance/position concordance, unknown UNL numeric pair, precision/availability/currentness. |
+| proc_waypoint_html | Own paragraph title and numbered SID/Arrivals section; eight/nine-column true-course/FT/NM/KT coding, source ENR positions. | publisher/country/bounds and exact supplied GEN datum/authority, original source roles; kind SID/STAR. | IAC ten-column, unparsed combined constraints, manual/path geometry, prose applicability and operational validity. All tables remain doubt. |
+
+[Source proof and two declaration gains](EAIP_KOREA_UAE_SHARED_REUSE.md).
+Declared live consumers still derive from registrations. The new adapter is a
+structural layout, not a national copy; its public kernels remain covered by
+all existing family cases. Future compatible countries add a declaration and
+their own invented cases. Existing merged-ID and native PDF layouts are unchanged.

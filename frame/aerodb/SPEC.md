@@ -5878,3 +5878,109 @@ serialization across different process hash seeds. Country declarations and own
 cases remain separate from first integration, acquisition/host review and active
 registry wiring. No completeness or operational validity follows from a detector
 match, retained original or successful subset conversion.
+
+
+### Shared effective-issue scope and split header distances
+
+The Annex published-columns family accepts coverStyle=effective-issue-table.
+The supplied original must contain exactly one Currently Effective Issue marker
+and one following Next Issues marker. Between them there are exactly six visible
+lines: the literal eAIP Effective and Publication Dates heading, Effective date,
+Publication date, one full effective date, one full publication date and one
+positive [AIRAC ]AIP AMDT N/YY. Dates must exist, publication cannot follow
+application and the amendment year must match the effective year. Next/archived
+issues, the URL and the clock never select an issue. Country and publishing
+body are still required visibly; GEN/route/point/datum metadata ownership and
+source dates remain checked. This identifies the retained publisher statement,
+not independently certified currentness of every supplied member.
+
+Two additional literal seven/ten-column headers qualify split-header-nm. They
+name MAG Bearing or Track MAG and Dist NM/(NM) explicitly. Physical spans,
+source-order arrows, own-row distances and point/leg adjacency remain mandatory.
+No course determines permission. The seven-column form has no COP/minimum/lateral
+columns; the ten-column form preserves them in raw evidence. Unknown variants
+remain unread. There is no country/host/file dispatch; the Annex reading epoch
+is still defined once in annex_package.READING.
+
+The grouped-feet vertical option admits complete two-limit phrases containing
+explicit FL or FT, with exact groups of three digits in foot numbers. It never
+supplies a unit to a bare number, converts metres to feet or guesses a vertical
+reference. Invalid/reversed limits stay unknown. UNL stays visible in source
+cells and the numeric pair remains unknown with its incomplete flag; this
+variant never emits Infinity or an invented finite ceiling.
+
+The compact-wgs84 datum option is the literal global WGS84 paragraph with an
+optional bounded dotted subsection number and compact System-1984(WGS-84)
+spelling. The airspace-wgs84 option is the complete explicit airspace/airport
+WGS84 clause with its unverified-other-survey qualification. It cannot be reduced
+to the word WGS84 or override a foreign datum. Every retained leg of the latter
+variant carries horizontal-accuracy-unverified; positions are not certified or
+transformed. Ordinary GEN/owner/date validation remains mandatory.
+
+An authorityStatement may remain an existing bounded string, or consist of one
+to three literal fragments of at most 80 characters, without surrounding spaces.
+They join with a single space, at most 240 characters total, and must equal the
+whole published authority paragraph. They are never a pattern or address. This
+keeps the existing short-value source schema unchanged. Existing layouts and
+all common input/output/row/cell bounds remain unchanged; declarations outside
+the live catalogue do not activate intake, download or base installation.
+
+### Paragraph-titled waypoint HTML coding tables
+
+proc_waypoint_html.read(body, kind=SID|STAR, profile=..., reference=...) is a pure
+shared structural reader. body and the three gen/datum/points references are
+original UTF-8 bytes, not products of another reader. The body provides one AD
+identity and one source-read effective cycle. All references must have the same
+publisher/coverage metadata and effective cycle; supplied GEN must qualify datum
+and printed authority. A foreign or unsupported AD/point datum refuses. No base,
+previous output, clock, file, network, country/host or filename is consulted.
+
+An independent immediate paragraph title names the procedure, explicit RNAV/RNP,
+SID/STAR and runway. The enclosing numbered SID or Arrivals heading must agree.
+A title cannot apply to another table; unknown/repeated titles or ambiguous
+physical cells refuse that fiche, counted in source.unreadTables and refused.
+Deleted/hidden/struck coding or titles are unqualified, not current facts.
+A tainted coding table refuses alone; tainted identity/GEN/coordinate references
+refuse the reading. Unrelated deleted chart links do not taint coding tables.
+Printed L/R runway pairs are kept as two endpoints, never inferred from QFU.
+
+The exact eight-column header names Waypoint ID, P/T, Fly-Over, Course (degrees
+true), Turn Direction, Altitude (FT), Distance (NM), Speed Limit (KT); a ninth NAV
+Specification cell is optional. Every data cell is local and unmerged. Shared
+HTML capture/lattice, numeric/altitude kernels, Result budget and proc_geometry
+TF checks are reused. Unknown rows refuse their fiche, not a preceding/successful
+prefix. Other tables and unsupported kinds are not called an absence proof.
+IAC ten-column coding remains unsupported.
+
+IF/TF/CF/DF/CA/FM codes are retained. Empty identifiers are permitted only on
+CA/FM; FM retains no geographical endpoint and has gapBefore=true. Unsupported
+path geometry remains unknown. Explicit signed/at altitude constraints are read in header feet. A printed
+-n speed is a maximum and supplies numeric kt=n; unsigned, +n and @n speeds
+remain unknown and warn. A bare or combined unparsed altitude stays null and
+warns. Conflicting title/row navigation requirements remain unknown. Y/N and Yes/No, L/R and Left/Right are closed printed variants. Course is
+true, never magnetic. Missing positions and navigation conflicts remain doubt.
+
+The supplied ENR 4.4 must be positively headed and use a closed three/four-cell
+name/coordinate/route/remarks header. Shared DMS parsing preserves printed
+precision and accepts complete adjacent or separated hemisphere pairs. Bounds,
+invalid coordinates and conflicting names are checked; a damaged row is counted.
+No point is filled from AeroDB. Each leg retains source cells and exact original
+sha256/table/row/column/line/offset; coordinate evidence names its original and
+precision. Root source lists every reference hash. HTML never receives a PDF
+page. The cycle comes only from source metadata; reader/version/schema is owned
+once by proc_waypoint_html.READER.
+
+Output is the shared kind/tables/warnings envelope with source and optional
+refused evidence. Every table is kept as status=doubt with closed unread or
+geometry reason and a partial scope. Numeric consistency is not operational
+validity. Unknown application/prose/accuracy is never cleared by a detector.
+
+Inclusive bounds: 2000000 bytes per original (8000000 aggregate for four inputs),
+128 candidate routes, 256 legs per route and 16000000 retained/result JSON
+characters. Shared capture limits apply first: 256 tables, 4096 rows, 16384
+cells, 4000 text characters, 40000 tags/entities, 4096 tag characters and bounded
+depth. Exceeding a resource bound refuses the whole reading; it never returns a
+successful prefix. Invented cases admit each main exact bound and reject beyond,
+prove both kinds/directions/positions, isolate damage, and replay identically
+with/without preceding outputs/base-shaped files and across process hash seeds.
+First registration, country case allocation and assembly remain separate.

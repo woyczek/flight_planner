@@ -1,0 +1,24 @@
+{
+  "reader": "proc_waypoint_html",
+  "sourceProfile": "EAIP_UAE_PROFILE_CANDIDATE.json",
+  "kinds": [
+    "SID",
+    "STAR"
+  ],
+  "sourceRoles": [
+    "ad",
+    "gen",
+    "datum",
+    "points"
+  ],
+  "fixtures": [
+    "tests/test_proc_waypoint_html.py"
+  ],
+  "status": "author-candidate-unregistered",
+  "limits": [
+    "IAC unsupported",
+    "all tables doubt",
+    "prose applicability and path geometry incomplete",
+    "horizontal precision unverified"
+  ]
+}

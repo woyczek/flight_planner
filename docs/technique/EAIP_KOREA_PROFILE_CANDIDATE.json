@@ -1,0 +1,65 @@
+{
+  "id": "korea_html",
+  "zone": "kr",
+  "country": "Republic of Korea",
+  "publisher": "Office of Civil Aviation",
+  "reader": "annex_package",
+  "kind": "enr",
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "korea_html_{amendment}_{deposit}.geojson",
+  "cases": [
+    "K709",
+    "K710",
+    "K713"
+  ],
+  "members": {
+    "cover": "history-en-GB.html",
+    "gen": "html/eAIP/KR-GEN-0.1-en-GB.html",
+    "datum": "html/eAIP/KR-GEN-2.1-en-GB.html",
+    "points": "html/eAIP/KR-ENR-4.4-en-GB.html",
+    "routes": [
+      "html/eAIP/KR-ENR-3.1-en-GB.html"
+    ]
+  },
+  "layout": {
+    "parts": [
+      "3.1"
+    ],
+    "bounds": [
+      30,
+      44,
+      120,
+      136
+    ],
+    "headingRow": 1,
+    "routeLayout": "published-columns",
+    "datumOwner": "dc-coverage",
+    "publishedColumns": [
+      10
+    ],
+    "pointSpans": [
+      1,
+      1,
+      3,
+      5,
+      1
+    ],
+    "coverStyle": "effective-issue-table",
+    "tableStyle": "row-types",
+    "headerStyle": "icao-nm",
+    "pointLayout": "by-header",
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1",
+    "datumStatement": "compact-wgs84",
+    "verticalStyle": "grouped-feet"
+  }
+}

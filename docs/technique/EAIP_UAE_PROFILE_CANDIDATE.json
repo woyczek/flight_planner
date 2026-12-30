@@ -1,0 +1,70 @@
+{
+  "id": "uae_html",
+  "zone": "ae",
+  "country": "United Arab Emirates",
+  "publisher": "General Civil Aviation Authority",
+  "reader": "annex_package",
+  "kind": "enr",
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "uae_html_{amendment}_{deposit}.geojson",
+  "cases": [
+    "K709",
+    "K710",
+    "K713"
+  ],
+  "members": {
+    "cover": "html/cover-en-GB.html",
+    "gen": "html/eAIP/GEN-0.1-en-GB.html",
+    "datum": "html/eAIP/GEN-2.1-en-GB.html",
+    "points": "html/eAIP/ENR-4.4-en-GB.html",
+    "routes": [
+      "html/eAIP/ENR-3.2-en-GB.html"
+    ]
+  },
+  "layout": {
+    "parts": [
+      "3.2"
+    ],
+    "bounds": [
+      20,
+      29,
+      49,
+      58
+    ],
+    "headingRow": 1,
+    "routeLayout": "published-columns",
+    "datumOwner": "publisher",
+    "authorityStatement": [
+      "0.1.1.1 Sheikh Zayed Air Navigation Centre AIM Department is certified to",
+      "publish the UAE Aeronautical Information Publication (AIP) under the authority",
+      "of the General Civil Aviation Authority (GCAA) of the United Arab Emirates."
+    ],
+    "publishedColumns": [
+      7
+    ],
+    "pointSpans": [
+      1,
+      1,
+      2,
+      3,
+      1
+    ],
+    "coverStyle": "publication-effective",
+    "tableStyle": "row-types",
+    "headerStyle": "icao-nm",
+    "pointLayout": "by-header",
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1",
+    "datumStatement": "airspace-wgs84",
+    "verticalStyle": "grouped-feet"
+  }
+}

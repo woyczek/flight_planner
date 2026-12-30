@@ -80,6 +80,14 @@ def identify(members, profile):
     return {'latest': {'date': issue, 'amdt': amendments[0][0] + '/' + year}, 'pages': 1 + len(pages)}
 
 
+def authority_statement(box):
+    value=box.get('authorityStatement')
+    if isinstance(value,str):return value if 1<=len(value)<=240 else None
+    if not isinstance(value,list) or not 1<=len(value)<=3 or any(not isinstance(s,str) or not 1<=len(s)<=80 or s!=s.strip()for s in value):return None
+    text=' '.join(value)
+    return text if len(text)<=240 else None
+
+
 def datum(members, profile, issue):
     """Qualify new declarations from supplied GEN 2.1, never coordinates alone."""
     box = profile.get('layout', {})
@@ -96,7 +104,7 @@ def datum(members, profile, issue):
     elif ownership=='publisher':
         from aip.scoped_annex import Head
         own_head,ref_head=Head(members['gen'],blank_coverage=True),Head(source,blank_coverage=True)
-        statement=box.get('authorityStatement')
+        statement=authority_statement(box)
         from proc_html_cells import capture
         valid_owner=(isinstance(statement,str) and 1<=len(statement)<=240 and own_head.fields['DC.publisher']==[profile.get('publisher')] and own_head.fields['DC.coverage']==[''] and own_head.fields==ref_head.fields and any(p['text']==statement for p in capture(members['gen'].encode('utf-8'))['paragraphs']) and profile.get('country','').casefold() in statement.casefold())
     elif ownership=='authority':
@@ -128,6 +136,8 @@ def datum(members, profile, issue):
         text = p['text']
         if re.search(r'\b(?:ED50|Pulkovo|Potsdam)\b', text, re.I) or re.match(r'^Datum(?:\s+|[:=])', text) and text not in supported:
             raise Refusal('bad-values', 'foreign or unsupported printed datum')
+        if box.get('datumStatement')=='airspace-wgs84' and re.fullmatch(r"(?:[0-9]{1,2}(?:[.][0-9]{1,2}){1,4} )?Geographic co-ordinates for all airspaces and international airports' locations are based upon the World Geodetic System - 1984 \(WGS 84\) geodetic reference datum[.] Published co-ordinates meet the accuracy requirements specified in ICAO DOC 10066[.] Other geographic co-ordinates including those for domestic airports are based upon unverified survey data[.] Accuracy requirements are not necessarily satisfied[.]",text):found=True
+        if box.get('datumStatement')=='compact-wgs84' and re.fullmatch(r'(?:[0-9]{1,2}(?:[.][0-9]{1,2}){1,4} )?All published geographical coordinates indicating latitude and longitude are expressed in terms of the World Geodetic System-1984\(WGS-84\) geodetic reference datum[.]',text):found=True
         if box.get('datumStatement')=='conditional-wgs84' and re.fullmatch(r'All (?:public|published) geographical co-?ordinates indicating latitude and longitude are expressed in terms of the World Geodetic system *[-–—] *1984 \(WGS *- *84\) geodetic reference datum except where indicated that the International 1909 spheroid is still extant[.]',text):found=True
         canonical = lambda value: re.sub(r'System\s*[-–—]\s*1984', 'System–1984', value)
         if canonical(text) in tuple(canonical(value) for value in supported):
@@ -140,7 +150,7 @@ def datum(members, profile, issue):
             named=re.fullmatch(r'All published geographical coordinates in the ([A-Za-z][A-Za-z -]{0,79}) indicating latitude and longitude are expressed in terms of the World Geodetic System *[-–—] *1984 WGS-84 geodetic reference datum[.]',text)
             if named and named[1]==area:found=True
     statement=box.get('datumStatement','paragraph')
-    if statement not in ('paragraph','horizontal-table','coordinate-datum','area-unparenthesized','conditional-wgs84'):
+    if statement not in ('paragraph','horizontal-table','coordinate-datum','area-unparenthesized','conditional-wgs84','compact-wgs84','airspace-wgs84'):
         raise Refusal('bad-values','closed datum statement layout required')
     if statement=='horizontal-table':
         found=False

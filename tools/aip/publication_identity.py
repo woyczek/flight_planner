@@ -13,6 +13,19 @@ def issue(members,profile):
  box=profile['layout'];cover=members['cover'];gen=members['gen']
  owner=' '.join(lines_of(text_of(gen)))
  if any(not isinstance(profile.get(k),str) or not 1<=len(profile[k])<=120 or profile[k].casefold()not in owner.casefold() for k in ('country','publisher')):raise Refusal('not-enr','printed authority required')
+ if box['coverStyle']=='effective-issue-table':
+  lines=lines_of(text_of(cover))
+  if lines.count('Currently Effective Issue')!=1 or lines.count('Next Issues')!=1 or profile['country'].casefold()not in ' '.join(lines).casefold():raise Refusal('no-amendment','one published effective-issue scope required')
+  begin=lines.index('Currently Effective Issue')+1;end=lines.index('Next Issues');scope=lines[begin:end]
+  if len(scope)!=6 or scope[:3]!=['eAIP Effective and Publication Dates','Effective date','Publication date']:raise Refusal('no-amendment','closed current-issue table required')
+  ds=[]
+  for raw in scope[3:5]:
+   m=re.fullmatch(r'([0-9]{1,2}) ([A-Z]{3}) (20[0-9]{2})',raw);d=core.date_of(*m.groups())if m else None
+   if not d:raise Refusal('no-amendment','unread current-issue date')
+   ds.append(d)
+  n=re.fullmatch(r'(?:AIRAC )?AIP AMDT ([0-9]{1,3})/([0-9]{2})',scope[5])
+  if not n or int(n[1])==0 or ds[1]>ds[0] or n[2]!=ds[0][2:4]:raise Refusal('no-amendment','inconsistent current-issue publication')
+  return {'date':ds[0],'amdt':str(int(n[1]))+'/'+ds[0][:4]}
  if box['coverStyle']=='airac-short':
   shown=' '.join(lines_of(text_of(cover)));ds=re.findall(r'Effective date: ([0-9]{1,2}) ([A-Z]{3}) (20[0-9]{2})(?=$| )',shown);ns=re.findall(r'\bAIRAC AIP AMDT ([0-9]{1,3})/([0-9]{2})(?![0-9])',shown)
   if len(ds)!=1 or not 1<=len(ns)<=4 or len(set(ns))!=1 or int(ns[0][0])==0 or profile['country'].casefold()not in shown.casefold():raise Refusal('no-amendment','unambiguous short AIRAC cover required')
