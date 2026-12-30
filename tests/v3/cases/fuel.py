@@ -20288,6 +20288,72 @@ def k8_start(c):
                 " return [b ? b.disabled : null, (n?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), b?.title || ''] }")
 
 
+def k8_say(c, k):
+    """The line under the field data-k=`k` (what the quote keeps), normalised; None without a line on screen."""
+    t = c.js("(k) => { const l = document.querySelector(`[data-module=fuel] [data-entry-say=\"${k}\"]`); return l && window.__t.shown(l) ? l.textContent : null }", k)
+    return None if t is None else norm(t)
+
+
+_K2790_SAID = {'fr': ('pas un niveau : le devis garde FL060', 'hors limites : le devis garde FL060'), 'en': ('not a level: the quote keeps FL060', 'out of range: the quote keeps FL060'),
+               'de': ('keine Flugfläche: die Kalkulation behält FL060', 'außerhalb der Grenzen: die Kalkulation behält FL060'),
+               'es': ('no es un nivel: el cálculo mantiene FL060', 'fuera de límites: el cálculo mantiene FL060')}
+
+
+@case('K2790', 'Fuel, step Flight, the Level field: « FL080 », « fl80 » and « 080 » are READ as the level 80, never refused; left invalid, the field keeps what was typed, marked, '
+      'and a line under it says what the quote keeps — « pas un niveau : le devis garde FL060 » for what is no level (« abc », empty), « hors limites : le devis garde FL060 » for a '
+      'number out of 1 to 600 (0, 999) —, in ordinary ink, cited by the field (aria-describedby); a valid level takes mark, line and citation off', 'K',
+      tags=('fuel',), designs=('standard',), screens=False,
+      rule='the ergonomist (23 Dec 2026, « OUI » on 29 Dec with two conditions: the sentence in `.f-field-say`, the check on LEAVING the field); the lot of 432d21358b, never in a train, '
+      'done again on the head of 30 Dec for the Level alone (`judgeEntry`, `marquer` of modules/fuel/entry_check.js). The sentence is under the field, no longer a notification (K2598 '
+      'rewritten). Nothing while typing (K3000). Invented LFXC → LFXD, sheet XT01. Red before: « FL080 » and « fl80 » refused, no line')
+def k2790(c):
+    k8_open(c)
+    to_step(c, 0)
+    notl, outl = _K2790_SAID[c.lang]
+    fl = "document.querySelector('[data-module=fuel] input[data-k=fl]')"
+    # nothing while typing: the forms of a level typed, the field not left — no mark, no line, the flight unchanged
+    c.js(f"() => {{ const i = {fl}; i.focus(); i.value = 'abc'; i.dispatchEvent(new Event('input', {{ bubbles: true }})) }}")
+    c.wait(600)
+    c.eq([k8_invalid(c, 'fl'), k8_say(c, 'fl')], [None, None], 'while typing « abc », nothing: the check is made on leaving the field', what='while typing')
+    for bad, said in (('abc', notl), ('', notl), ('FL', notl), ('0', outl), ('999', outl), ('FL999', outl)):
+        k8_type(c, 'fl', bad)
+        c.eq(c.js(f"() => {fl}.value"), bad, f'the Level field left at « {bad} » keeps what the pilot typed', what=f'field {bad!r}')
+        c.eq(k8_invalid(c, 'fl'), 'true', f'« {bad} » marks the Level field', what=f'mark {bad!r}')
+        c.eq(k8_say(c, 'fl'), norm(said), f'« {bad} »: the line under Level says the level the quote keeps (red before: no line)', what=f'line {bad!r}')
+        c.eq(c.js(f"() => {{ const i = {fl}, l = i.closest('label').querySelector('[data-entry-say]'); return [i.getAttribute('aria-describedby'), l?.id, l?.className, i.title] }}"),
+             ['entry-say-fl', 'entry-say-fl', 'f-field-say', ''], 'the field cites its line, which is a `.f-field-say` of the frame; the sentence is not said twice (no tooltip)',
+             what=f'citation {bad!r}')
+        c.eq(k8_flight(c)['level']['ft'], 6000, f'the flight keeps FL060 after « {bad} »', what=f'flight {bad!r}')
+    c.eq(c.js("() => document.querySelectorAll('[data-module=fuel] [data-entry-say]').length"), 1, 'ONE line, rewritten from one invalid entry to the next', what='lines')
+    c.eq([n for n in c.note_log() if 'FL' in n or 'nive' in n.lower() or 'level' in n.lower() or 'Flugfl' in n], [], 'no notification for the level: its sentence is under the field', what='notes')
+    ink = c.js(f"() => {{ const l = document.querySelector('[data-module=fuel] [data-entry-say]'), b = {fl}.closest('label'); return [getComputedStyle(l).color, getComputedStyle(b).color, getComputedStyle(l).display] }}")
+    c.eq([ink[0], ink[2]], [ink[1], 'block'], 'in ordinary ink (the colour of the label), on its own line', what='ink')
+    if c.lang == 'fr':
+        for w in (390, 1280):
+            c.page.set_viewport_size({'width': w, 'height': c.height})
+            c.wait(300)
+            box = c.js(f"() => {{ const l = document.querySelector('[data-module=fuel] [data-entry-say]').getBoundingClientRect(), i = {fl}.getBoundingClientRect(), d = document.documentElement;"
+                       " return [l.top >= i.bottom, l.left >= 0 && l.right <= d.clientWidth + 1, d.scrollWidth <= d.clientWidth + 1] }")
+            c.eq(box, [True, True, True], f'at {w} px the line stands under the field, inside the screen, no sideways scroll', what=f'place {w}')
+    k8_type(c, 'fl', '80')
+    c.eq([k8_invalid(c, 'fl'), k8_say(c, 'fl'), c.js(f"() => {fl}.getAttribute('aria-describedby')")], [None, None, None],
+         'a valid level again: the mark, the line and the citation go', what='valid again')
+    cf_doc(c, lambda d: d['level']['ft'] == 8000, 'FL080 written')
+    # the forms of a level are READ, never refused (the need of the lot)
+    for form in ('FL080', 'fl80', '080', ' FL 80 '):
+        k8_type(c, 'fl', '70')
+        cf_doc(c, lambda d: d['level']['ft'] == 7000, 'FL070 written first, so that the form changes the level')
+        k8_type(c, 'fl', form)
+        c.eq([k8_invalid(c, 'fl'), k8_say(c, 'fl')], [None, None], f'« {form} » is a level: no mark, no line (red before for the FL forms: refused)', what=f'form {form!r}')
+        cf_doc(c, lambda d: d['level']['ft'] == 8000, f'« {form} » gives FL080 to the flight')
+    # a valid level set by a gesture elsewhere (« Auto ») takes the mark and the line of an invalid entry off
+    k8_type(c, 'fl', '999')
+    c.eq(k8_invalid(c, 'fl'), 'true', '« 999 » marks the field again', what='mark before Auto')
+    c.page.click(f'{FUEL} [data-do="levelauto"]')
+    c.until(f"() => {fl}.getAttribute('aria-invalid') === null && /^\\d+$/.test({fl}.value)", timeout=20000, what='« Auto » sets a level: the mark goes, the field shows the level')
+    c.eq(k8_say(c, 'fl'), None, 'and the line goes', what='line after Auto')
+    c.check_errors()
+
 @case('K2599', 'Fuel, the review of steps 1 to 5 (the Departure step): « Démarrer le vol » is OFF with its reason while the departure, the arrival or a route of two points is missing '
       '(the Map\'s words « la route a moins de deux points »); the first and the last point of the route are the departure and the arrival (no ↑ on the second point, no ↓ on the '
       'second-to-last); the title of the settings card follows the unit of the banner', 'K', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
