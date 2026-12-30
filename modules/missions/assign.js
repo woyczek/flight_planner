@@ -56,7 +56,8 @@
 //   defaultTakeoff(now) → { date: 'AAAA-MM-JJ', time: 'HH:MM' } : aujourd'hui, l'heure ronde suivante, en UTC.
 //   askedOf(query, id) → { pilot, date, time } : le pré-remplissage d'« Affecter » que l'adresse demande (#missions?open=<id>&assign=<TRI>
 //     &at=<ISO>, la Semaine de Coordination), pour la mission id seulement ; null si l'adresse ne nomme pas cette mission ou ne demande rien.
-//     Tout est non fiable : un champ refusé reste vide ('').
+//     Tout est non fiable : un champ refusé reste vide (''). « assign= » vide, sans at (« À affecter » de Coordination) : {}, le formulaire
+//     s'ouvre avec ses champs frais, comme un toucher sur « Affecter… ».
 //   meOf(trigram) → le trigramme de l'auteur validé comme drawers_view.js le fait (bookPath : rogné, trois lettres), '' sinon.
 //   aircraftTakenOn(doc, registration, atMs, missionId) → [{ mission, takeoff }] : les lignes NON annulées d'une AUTRE mission qui ont la
 //     même immatriculation à moins d'OCCUPY_MS (deux heures) de atMs — le conflit d'aéronef, dit sous le champ, jamais bloquant.
@@ -733,7 +734,7 @@ export function askedOf(query, id) {
   const q = query && typeof query === 'object' ? query : {},
     str = k => typeof q[k] === 'string' && q[k].length <= ASK_MAX ? q[k].trim() : '';
   if (!id || str('open').toUpperCase() !== String(id).toUpperCase()) return null;
-  if (!own(q, 'assign') && !own(q, 'at')) return null;
+  if (!own(q, 'assign') && !own(q, 'at')) return own(q, 'assign') === '' && own(q, 'at') === undefined ? {} : null;
   const tri = str('assign').toUpperCase(),
     at = str('at'),
     out = {

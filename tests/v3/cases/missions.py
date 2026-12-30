@@ -20019,6 +20019,20 @@ def n356(c):
         # (d) the address names the mission and asks nothing: the form stays closed, as before
         go('open=X-905A')
         c.eq(c.count(_AS_BOX), 0, 'an address without assign or at does not open the form', what='plain')
+        # (e) « assign= » empty, without at (« Affecter… » of « À affecter », Coordination, 30/12): the form of a touch on « Affecter… », the pilot to choose
+        c.tap(_AS_OPEN)
+        c.until(f"!!document.querySelector('{_AS_BOX}')", timeout=6000, what='the form opened by a touch')
+        touched = [*form(), val('type')]
+        go('open=X-905A&assign=')
+        c.until(f"!!document.querySelector('{_AS_BOX}')", timeout=6000, what='the form open by an empty assign')
+        got = [*form(), val('type')]
+        c.ok(bool(re.fullmatch(r'20\d\d-\d\d-\d\d', got[1] or '')) and bool(re.fullmatch(r'\d\d:00', got[2] or '')), got,
+             'the take-off proposed as at any opening (the next round hour, UTC)', what='fresh take-off')
+        c.eq([got[0], got[3]], [touched[0], touched[3]], 'no pilot, the first type of the mission: what a touch on « Affecter… » gives', what='fresh fields')
+        c.eq([len(c.note_log()), c.doc(P)], [0, None], 'nothing said, nothing written', what='empty: silent')
+        c.eq(c.js("""async () => { const A = await import('/modules/missions/assign.js'), f = q => A.askedOf({ open: 'X-905A', ...q }, 'X-905A');
+          return [f({ assign: '' }), f({}), f({ assign: '', at: '' }), f({ assign: 0 }), f({ open: 'X-901A', assign: '' }), A.askedOf(Object.create({ open: 'X-905A', assign: '' }), 'X-905A')] }"""),
+             [{}, None, None, None, None, None], 'only an empty text in « assign », without « at », for THIS mission', what='empty: strict')
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)
