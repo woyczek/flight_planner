@@ -748,6 +748,8 @@ für den gewählten Zeitraum. Direkt darunter die drei Muster, die Sie am meiste
 
 <a id="flightlog-tracks"></a>**Die Strecken Ihrer gemessenen Flüge.** Die Karte zum Zustand der Luftfahrzeuge (am Telefon die Zeile „Karte“ aufklappen) zeigt die Strecken, die der Fuel Phase Monitor in X-Plane aufgezeichnet hat: je höher, desto dunkler oder kräftiger. Wählen Sie darüber ein Luftfahrzeug und einen Zeitraum (30 Tage, 7 Tage, dieses Jahr, alles). Für ein Gebiet verschieben oder zoomen Sie den Kartenhintergrund aus dem Internet: Die Liste behält nur die sichtbaren Flüge. Klappen Sie die Liste auf und tippen Sie auf einen Flug oder auf seine Strecke in der Karte: Er tritt hervor und sein Profil erscheint, die Höhe entlang der Strecke; erneut tippen schließt es. Ein Luftfahrzeug außerhalb der Flotte ist mit „(nicht in der Flotte)“ bezeichnet.
 
+<a id="flightlog-tracks-tilted"></a>**Die schräge Ansicht.** Die Schaltfläche „3D“ auf der Karte zeigt die Strecken schräg: Ein Vorhang reicht vom Boden bis zur Flughöhe, und die Seite sagt, wie stark die Höhen überhöht sind. Die mit „N“ bezeichnete Nadel zeigt nach Norden. Die Ansicht bleibt fest und wird auch ohne den Kartenhintergrund aus dem Internet gezeichnet; „2D“ bringt die Karte zurück.
+
 <a id="flightlog-tracks-journals"></a>**Die Protokolle.** Der Fuel Phase Monitor ist das Skript der Suite für X-Plane (FlyWithLua), das zu jedem Flug ein Protokoll schreibt: Phasen, Kraftstoff, Position, Höhe. Diese Protokolle liegen auf dem Simulatorrechner: Mit dem Starter auf diesem Rechner liest die Seite sie im Output-Ordner von X-Plane. Anderswo sagt sie es, und „Protokolle wählen“ öffnet kopierte FuelPhaseMonitor-Dateien; die Ordner-Schaltfläche neben der Auswahl öffnet weitere. Die Strecken werden weder gespeichert noch gesendet.
 
 <a id="flightlog-filters"></a>**Die Filter.** Wählen Sie den Zeitraum (7 Tage, 31 Tage, 1 Jahr, alle), suchen Sie nach einem Rufzeichen, einem
@@ -797,7 +799,7 @@ und VATSIM-Verbindungen neu zu lesen.
 - **Ohne Starter**: IVAO und VATSIM lassen sich nur über den Starter eines Rechners neu lesen.
 - **Ohne Kürzel**: Stellen Sie es ein (⚙); es wählt Ihre Berichte und Ihre Zeilen im Flugbuch aus.
 
-<!-- fr: 4599f8d8dbbc -->
+<!-- fr: f33fff2b054c -->
 
 <!-- chapter: website -->
 # Website der Fluggesellschaft

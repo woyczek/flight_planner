@@ -727,6 +727,8 @@ para el período elegido. Justo debajo, los tres tipos de aeronave que más ha v
 
 <a id="flightlog-tracks"></a>**Los trayectos de sus vuelos medidos.** El mapa del estado de las aeronaves (en el teléfono, despliegue su línea «Mapa») muestra los trayectos que el Fuel Phase Monitor ha registrado en X-Plane, más oscuros o vivos cuanto mayor es la altitud. Elija encima una aeronave y un periodo (30 días, 7 días, este año, todo). Para una zona, desplace o amplíe el fondo de mapa que viene de Internet: la lista conserva solo los vuelos en pantalla. Despliegue la lista y toque un vuelo, o su trayecto en el mapa: resalta y se abre su perfil, la altitud a lo largo de la ruta; tóquelo de nuevo para cerrarlo. Una aeronave ajena a la flota lleva «(fuera de la flota)».
 
+<a id="flightlog-tracks-tilted"></a>**La vista inclinada.** El botón «3D», en el mapa, muestra los trayectos inclinados: una cortina sube desde el suelo hasta la altitud del vuelo, y la página dice cuánto se amplían las alturas. La aguja marcada «N» señala el norte. La vista es fija y se dibuja también sin el fondo de mapa de Internet; «2D» devuelve el mapa.
+
 <a id="flightlog-tracks-journals"></a>**Los registros.** El Fuel Phase Monitor es el script de la suite para X-Plane (FlyWithLua) que escribe un registro de cada vuelo: fases, combustible, posición, altitud. Esos registros están en el equipo del simulador: con el lanzador en ese equipo, la página los lee en la carpeta Output de X-Plane. En otro equipo lo dice, y «Elegir registros» abre archivos FuelPhaseMonitor que usted haya copiado; el botón de carpeta, junto a las opciones, abre otros. Los trayectos no se guardan ni se envían.
 
 <a id="flightlog-filters"></a>**Los filtros.** Elija el período (7 días, 31 días, 1 año, todo), busque un indicativo, un tipo, una matrícula, un
@@ -772,7 +774,7 @@ VATSIM.
 - **Sin lanzador**: IVAO y VATSIM solo se releen a través del lanzador de un equipo.
 - **Sin trigrama**: configúrelo (⚙); es él quien elige sus informes y sus líneas del diario.
 
-<!-- fr: 4599f8d8dbbc -->
+<!-- fr: f33fff2b054c -->
 
 <!-- chapter: website -->
 # Sitio de la aerolínea

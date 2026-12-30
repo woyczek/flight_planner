@@ -49,6 +49,10 @@ for this pilot (V2 `defa_log.js` record fields). The website module writes it wh
   keeps mine). Reads `airline/` (the fleet, its defaults, the sheets). No block when the fleet has no aircraft.
   Its map carries the tracks of the measured flights (SOG-0993, `tracks_view.js`, My flights only): `createTracks` once per visit, its
   `overlay` given to the map, `attach` after each drawing (the selector before the map; the sentence, the list and the profile after it).
+
+  The view also has a tilted mode (« 3D » / « 2D »): its own canvas over the map (curtains from the ground, a fixed view, a whole
+  magnification of the heights, a north needle), the same with or without the tiles, taking no gesture; the geometry is
+  `tiltView` of `stats/tracks.js`.
 - **Filters** in one row: period (7 days, 31 days, 1 year — default —, all), search (callsign, type, registration,
   aerodromes, mission, report number), "Without report"; kept on the device (`cache/flightlog/view.json`).
 - **List**: one line per flight — on a phone the date in words (« 12 juin », `FrameDayText.long`, the year beyond six months — as on a wide screen; the ergonomist, 30 Dec 2026: the short « 12/06 » is ambiguous in English, the long form in no language; the CSV export keeps ISO), callsign · route, block, with a dot when there is no report;
