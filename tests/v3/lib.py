@@ -1030,10 +1030,7 @@ DATA_GUARD_ENV = 'SOG_BENCH_DATA_GUARD'            # how the mode reaches the wo
 # The cases that READ the data of the workstation BY CONSTRUCTION (the real base of a zone, a real ground file): in the default mode (`refuse`) they are left out of the pass, as a visible SKIP with the file and
 # the reason, until their owner puts them on a throw-away fixture; `run.py --data-guard note` plays them (an inquiry, the list of what they read goes to the report).  {case id: (what it reads, why)}; measured by the
 # `note` pass of 30 Dec 2026 on ce99b14ac6 (paths RELATIVE to data/, never a content).
-DATA_READERS = {
-    'K239': ('data/sia/base/ad/*/airways.json', 'the real SIA base of this workstation'),
-    **{k: ('data/proc/<cycle>/<ICAO>.json', 'the real procedures base of this workstation (a US airport)') for k in ('K289', 'K290', 'K296', 'K297', 'K302', 'K303', 'K305', 'K327', 'K329')},
-}
+DATA_READERS = {}      # EMPTY since 30 Dec 2026 (D297 on a ground invented at LFXC, the ten route cases on an invented base): every case reads a fixture; keep it for the next case that reads the real base
 
 
 import threading as _threading

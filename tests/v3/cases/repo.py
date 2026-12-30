@@ -3339,7 +3339,7 @@ def i118(c):
     c.eq(R['run_fixture'][0], 'PASS', 'a case that reads a fixture is untouched', what='refuse fixture')
     import importlib
     _L = importlib.import_module('lib')
-    c.ok(bool(_L.DATA_READERS) and all(k in _L.REGISTRY and len(v) == 2 and all(v) for k, v in _L.DATA_READERS.items()), str(sorted(_L.DATA_READERS)), 'DATA_READERS: every case that reads the data by construction is a real case id, with the file it reads and why', what='readers')
+    c.ok(all(k in _L.REGISTRY and len(v) == 2 and all(v) for k, v in _L.DATA_READERS.items()), str(sorted(_L.DATA_READERS)), 'DATA_READERS: every case that reads the data by construction is a real case id, with the file it reads and why', what='readers')
     src = (c.root / 'tests' / 'v3' / 'run.py').read_text(encoding='utf-8', errors='replace')
     c.ok("'--data-guard'" in src and "default='refuse'" in src.split("'--data-guard'")[1][:200] and 'lib.data_guard(args.data_guard)' in src and "'data_guard': {'mode'" in src and 'AT LEAST' in src and "'roots_found'" in src and "'import'" in src and 'went into the data of the workstation' in src,
          'not wired', 'run.py: --data-guard (refuse by default since 30 Dec 2026), the guard armed with it, the mode and the cases in report.json, a last line of the pass')
