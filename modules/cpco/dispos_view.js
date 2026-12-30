@@ -359,7 +359,7 @@ export function createDisposView(el, ctx, {
   }
 
   /** Les sept jours et leurs plages (chaque plage : un bouton qui ouvre sa feuille). */
-  function daysHtml(m) {
+  function daysHtml(m, bad) {
     return `<div class="cp-days" data-days>${D.daysOf(m).map((d, i) => `<div class="cp-day" data-day="${i}">
       <span class="cp-d">${esc(TX.dayHead[i][li()])}<small>${new Date(d.day).getUTCDate()}</small></span>
       <div class="cp-r">${d.items.length ? d.items.map(it => {
@@ -367,7 +367,7 @@ export function createDisposView(el, ctx, {
           g = D.groupById(c?.group);
         return `<button type="button" class="cp-rg" data-do="item" data-i="${it.index}" data-g="${esc(g?.id || '')}" style="--cp-c:${g ? g.color : 'var(--sog-muted)'}"><b>${esc(hoursOf(it))}</b> <span>${esc(catText(it.cat))}</span></button>`;
       }).join('') : '<span class="cp-none">—</span>'}</div>
-      <button type="button" class="cp-addday" data-do="add" data-day="${i}" aria-label="${esc(t(TX.addOn, { d: dayText(d.day, true) }))}">${esc(t(TX.addDay))}</button></div>`).join('')}</div>`;
+      ${bad ? '' : `<button type="button" class="cp-addday" data-do="add" data-day="${i}" aria-label="${esc(t(TX.addOn, { d: dayText(d.day, true) }))}">${esc(t(TX.addDay))}</button>`}</div>`).join('')}</div>`;
   }
 
   /** L'écran entier : le titre, qui lit ces disponibilités (dit avant tout geste qui écrit), la semaine, la phrase et les gestes, les
@@ -376,11 +376,12 @@ export function createDisposView(el, ctx, {
     const m = model(s.week),
       empty = !m.ranges.length,
       prev = model(D.shiftWeek(s.week, -1)),
-      bad = !!s.me && s.bad.has(s.week), // illisible : ni « Rien de déclaré », ni « Comme la semaine dernière »
+      bad = !!s.me && s.bad.has(s
+        .week), // illisible : ni « Rien de déclaré », ni ajout (il serait refusé), ni « Comme la semaine dernière »
       canCopy = !!s.me && !bad && empty && prev.ranges.length >
       0; // « Comme la semaine dernière » : semaine vide ET précédente non vide, sinon pas dessiné
     const acts = !s.me ? `<p class="cp-msg" data-notri>${esc(t(TX.noTri))}</p>` :
-      `<div class="cp-acts">${canCopy ? `<button type="button" class="primary" data-do="copy">${esc(t(TX.copyPrev))}</button>` : ''}
+      bad ? '' : `<div class="cp-acts">${canCopy ? `<button type="button" class="primary" data-do="copy">${esc(t(TX.copyPrev))}</button>` : ''}
         <button type="button"${canCopy ? '' : ' class="primary"'} data-do="add">${esc(t(TX.add))}</button></div>`;
     // l'ordre du document est celui du téléphone (la semaine, la phrase, les jours, les gestes) ; à partir de 760 px les gestes passent à
     // côté de la semaine (order, la maquette 1280)
@@ -388,7 +389,7 @@ export function createDisposView(el, ctx, {
       <section class="cp"${empty ? ' data-empty' : ''} data-view="dispos"><div class="cp-in"><h2>${esc(t(TX.heading))}</h2>
       <p class="cp-msg" data-said>${esc(t(TX.said))}</p>
       <div class="cp-top">${weekHtml()}${s.week !== s.today ? `<button type="button" class="cp-today" data-do="today">${esc(t(TX.thisWeek))}</button>` : ''}</div>
-      ${bad ? `<p class="cp-msg" data-unread>${esc(t(TX.weekUnread))}</p><button type="button" class="cp-restart" data-do="restart">${esc(t(TX.restart))}</button>` : empty ? `<p class="cp-msg" data-empty-msg>${esc(t(TX.empty))}</p>` : ''}${daysHtml(m)}${acts}</div></section>${s.sheet ? sheetHtml() : ''}`;
+      ${bad ? `<p class="cp-msg" data-unread>${esc(t(TX.weekUnread))}</p><button type="button" class="cp-restart" data-do="restart">${esc(t(TX.restart))}</button>` : empty ? `<p class="cp-msg" data-empty-msg>${esc(t(TX.empty))}</p>` : ''}${daysHtml(m, bad)}${acts}</div></section>${s.sheet ? sheetHtml() : ''}`;
   }
 
   /** Dessine l'écran (défilement et champ en cours gardés). */
