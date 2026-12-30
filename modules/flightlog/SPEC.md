@@ -70,6 +70,10 @@ for this pilot (V2 `defa_log.js` record fields). The website module writes it wh
 
 - **Entry**: « Débriefing du vol » in the unfolded detail of a flight, drawn only when the flight has measures — a touch found in the
   landing files, or the fuel its report kept (`measured`, « Garder ce vol » of report). Never drawn without (no empty screen).
+- **The measured of a report** (`model.js` `measuredOf`): also its `flightId` and its kept track (SOG-0994, `keptTrackOf`, a CLOSED
+  reader: lengths checked before any loop — 49 pieces, 100 points —, three values per point, finite numbers, lat ±90, lon ±180, an
+  integer altitude from −2000 to 100000 or null; one wrong value: no track at all, never a track cut). A report without a track reads
+  as before. K3532.
 - **Address**: `#flightlog?debrief=<key>` (the key of the row: date, callsign, registration) opens it directly; consumed. The links
   of the report and of mission tracking (SOG-0921) use it.
 - **The screen** (`debrief.js`, mock-up v6 validated by the user on 11 Dec 2026): « ← Mes vols » (back to the list); the flight

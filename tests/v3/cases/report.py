@@ -803,3 +803,179 @@ def k3482(c):
     c.tap(f'{R} [data-do="save"]')
     c.until_doc(path, lambda d: 'hardLanding' not in d['timeline'] and 'hardLandingNote' not in d['timeline'], 'unchecked: neither is left', timeout=8000)
     c.check_errors()
+
+
+
+# SOG-0994: invented Fuel Phase Monitor journals (never a file of the user) — FPM-7 a flight of 20 windows with a continuous track, FPM-8 a flight
+# of 60 windows each 6 NM from the last (60 pieces: more than keepTrack keeps whole, so its track is refused and its measurements kept)
+_TRK_HEAD = ['schema_version', 'flight_id', 'phase', 'aircraft_icao', 'registration', 'start_utc', 'end_utc', 'duration_sec', 'fuel_kg',
+             'fuel_coverage_pct', 'mean_fuel_flow_kg_h', 'engine_count', 'engine_fuel_flow_kg_h', 'mean_pressure_altitude_ft', 'mean_ias_kt',
+             'mean_tas_kt', 'mean_vertical_speed_fpm', 'mean_engine_rpm', 'quality_flags', 'start_lat', 'start_lon', 'end_lat', 'end_lon']
+
+
+def _trk_rows(fid, t0, n, at):
+    """n windows of 15 s of flight `fid` from t0 (seconds after 2026-11-09 00:00Z); at(i) → (start lat, start lon, end lat, end lon)."""
+    def z(sec):
+        return f'2026-11-09T{sec // 3600:02d}:{sec // 60 % 60:02d}:{sec % 60:02d}Z'
+    return [['0.4.1', fid, 'CRUISE', 'XTST', 'F-TEST', z(t0 + 15 * i), z(t0 + 15 * i + 15), 15, 0.5, 100, 120, 1, 120, 8000 + 10 * i, 150, 170, 0,
+             2300, '', *at(i)] for i in range(n)]
+
+
+def _trk_journal(c, tmp):
+    from pathlib import Path
+    rows = _trk_rows('FPM-7', 8 * 3600, 20, lambda i: (45 + .01 * i, 1.2 + .004 * i, 45.01 + .01 * i, 1.204 + .004 * i)) + \
+        _trk_rows('FPM-8', 9 * 3600, 60, lambda i: (46 + .1 * i, 1.5, 46.005 + .1 * i, 1.5))
+    f = Path(tmp) / 'FuelPhaseMonitor_test.csv'
+    f.write_text('\n'.join(','.join(str(x) for x in r) for r in [_TRK_HEAD] + rows), encoding='utf-8')
+    return str(f)
+
+
+def _trk_form(c):
+    c.open('report')
+    c.until("document.querySelectorAll('[data-module=report] .f-steps button').length === 3", what='the report is drawn')
+    for path, v in (('aircraft.0.registration', 'F-TEST'), ('metadata.date', '2026-11-09'), ('timeline.takeoff', '08:00'), ('timeline.landing', '08:20')):
+        c.page.fill(f'{R} [data-path="{path}"]', v)
+        c.page.locator(f'{R} [data-path="{path}"]').blur()
+    c.tap(f'{R} .f-steps button[data-step="2"]')
+
+
+def _trk_read(c):
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        c.page.set_input_files(f'{R} input[data-measfile]', _trk_journal(c, tmp))
+        c.until(f"document.querySelectorAll('{R} [data-measflight]').length === 2", what='the two flights proposed')
+
+
+_TRK_SAY = {'fr': 'Le trajet est gardé avec le compte rendu\u202f: toute la compagnie peut le lire.',
+            'en': 'The track is kept with the report: the whole airline can read it.',
+            'de': 'Die Flugbahn wird mit dem Bericht gespeichert: die ganze Fluggesellschaft kann sie lesen.',
+            'es': 'La trayectoria se guarda con el informe: toda la aerolínea puede leerla.'}
+_TRK_NO = {'fr': 'Le trajet de ce vol est trop long ou trop haché pour être gardé\u202f; ses mesures le seront.',
+           'en': 'The track of this flight is too long or too broken up to be kept; its measurements will be.',
+           'de': 'Die Flugbahn dieses Flugs ist zu lang oder zu zerstückelt, um gespeichert zu werden; seine Messwerte schon.',
+           'es': 'La trayectoria de este vuelo es demasiado larga o fragmentada para guardarse; sus mediciones sí se guardarán.'}
+
+
+@case('K3530', 'SOG-0994 « Garder ce vol » keeps the track too (the user, 30 Dec 2026: « oui »): BEFORE the touch, the fold « Mesures » says once, under the '
+      'list of the flights read, that the track is kept with the report and readable by the whole airline; a flight whose track cannot be kept whole says so on '
+      'its line; the intro says the track is kept. Kept and saved: measured.track is a list of pieces of [lat, lon, alt], 100 points at most, 4 decimals, '
+      'no time and no file name, of the SAME flight', 'K', tags=('report',), designs=('standard',), screens=True, night=False, langs4=True,
+      rule='Sécurisation and the ergonomist, 30 Dec 2026: by the gesture only; a list of pieces (a flat list would draw a line across a hole); invented journals')
+def k3530(c):
+    _trk_form(c)
+    _trk_read(c)
+    txt = lambda sel: c.js(f"[...document.querySelectorAll('{R} {sel}')].map(e => e.textContent.replace(/[ \\t\\n\\r]+/g, ' ').trim())")
+    c.eq([txt('[data-meastrack]'), txt('[data-measflight="FPM-7"] [data-meastrackno]'), txt('[data-measflight="FPM-8"] [data-meastrackno]')],
+         [[_TRK_SAY[c.lang]], [], [_TRK_NO[c.lang]]], 'before the touch: the sentence once under the list; the refused track said on its own line only',
+         what='[under the list, FPM-7 line, FPM-8 line]')
+    if c.lang == 'fr':
+        intro = norm(c.text(f'{R} [data-measures] > p.f-muted'))
+        c.ok('sauf l’agrégat et le trajet du vol que vous gardez' in intro, intro, 'the intro says the track is kept')
+    if c.lang == 'fr' and c.width in (390, 1280):
+        c.page.locator(f'{R} [data-measures]').scroll_into_view_if_needed()
+        c.shot(f'K3530_mesures_{c.width}.png')
+    c.tap(f'{R} [data-do="measkeep"][data-id="FPM-7"]')
+    c.until(f"!!document.querySelector('{R} [data-measured]')", what='the kept aggregate said')
+    c.eq(txt('[data-meastrack]'), [_TRK_SAY[c.lang]], 'kept: the sentence stays under the kept flight', what='kept')
+    if c.lang == 'fr' and c.width in (390, 1280):
+        c.page.locator(f'{R} [data-measures]').scroll_into_view_if_needed()
+        c.shot(f'K3530_garde_{c.width}.png')
+    if c.lang != 'fr' or c.width > 1000:
+        return c.check_errors()
+    before = set(c.doc_paths('cr/reports/'))
+    c.tap(f'{R} [data-do="save"]')
+    path = None
+    for _ in range(40):
+        got = [p for p in c.doc_paths('cr/reports/') if p not in before]
+        if got:
+            path = got[0]
+            break
+        c.wait(200)
+    c.ok(path, 'no record', 'the report is saved')
+    m = c.doc(path).get('measured') or {}
+    tr = m.get('track')
+    pts = [p for piece in (tr or []) for p in piece]
+    c.eq([m.get('flightId'), isinstance(tr, list) and all(isinstance(x, list) and x for x in tr), 2 <= len(pts) <= 100,
+          all(isinstance(p, list) and len(p) == 3 and round(p[0], 4) == p[0] and round(p[1], 4) == p[1] and (p[2] is None or isinstance(p[2], int)) for p in pts),
+          [pts[0][:2], pts[-1][:2]] if pts else None, 'FuelPhaseMonitor' in json.dumps(m), any(':' in json.dumps(p) for p in pts)],
+         ['FPM-7', True, True, True, [[45.0, 1.2], [45.2, 1.28]], False, False],
+         'the record: the track of FPM-7, a list of pieces, 100 points at most, [lat, lon, alt] with 4 decimals and an integer altitude, its two ends kept, '
+         'no file name, no time', what='[flightId, pieces, count, shape, ends, file name, time]')
+    c.check_errors()
+
+
+@case('K3531', 'SOG-0994 the track enters the report by the gesture « Garder ce vol » ONLY, of the same flight: a flight whose track is refused keeps its '
+      'measurements without a track; keeping another flight replaces the track; « Retirer » then « Enregistrer » takes it out of the file (SOG-0995)', 'K',
+      tags=('report',), designs=('standard',), screens=False, night=False,
+      rule='Sécurisation, 30 Dec 2026 (conditions 2 and 1); invented journals')
+def k3531(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    _trk_form(c)
+    _trk_read(c)
+    c.tap(f'{R} [data-do="measkeep"][data-id="FPM-8"]')
+    c.until(f"!!document.querySelector('{R} [data-measured]')", what='FPM-8 kept')
+    c.eq(c.count(f'{R} [data-meastrack]'), 0, 'a refused track: no sentence once kept', what='refused, kept')
+    before = set(c.doc_paths('cr/reports/'))
+    c.tap(f'{R} [data-do="save"]')
+    path = None
+    for _ in range(40):
+        got = [p for p in c.doc_paths('cr/reports/') if p not in before]
+        if got:
+            path = got[0]
+            break
+        c.wait(200)
+    c.ok(path, 'no record', 'the report is saved')
+    m = c.doc(path).get('measured') or {}
+    c.eq([m.get('flightId'), 'track' in m, m.get('fuelKg')], ['FPM-8', False, 30.0], 'FPM-8 kept: its measurements, no track', what='refused')
+    # another flight replaces it, track included
+    c.tap(f'{R} [data-do=measdrop]')
+    _trk_read(c)
+    c.tap(f'{R} [data-do="measkeep"][data-id="FPM-7"]')
+    c.until(f"!!document.querySelector('{R} [data-measured]')", what='FPM-7 kept')
+    stamp = c.doc(path).get('updated_at')
+    c.tap(f'{R} [data-do="save"]')
+    d = c.until_doc(path, lambda d: d and d.get('updated_at') != stamp, 'saved with FPM-7')
+    c.eq([d['measured'].get('flightId'), bool(d['measured'].get('track'))], ['FPM-7', True], 'another flight kept: its track replaces', what='replaced')
+    # « Retirer » then « Enregistrer »: the track leaves the file with its flight
+    c.tap(f'{R} .f-steps button[data-step="2"]')
+    c.tap(f'{R} [data-do=measdrop]')
+    stamp = d.get('updated_at')
+    c.tap(f'{R} [data-do="save"]')
+    d = c.until_doc(path, lambda d: d and d.get('updated_at') != stamp, 'saved without the flight')
+    c.eq('measured' in d, False, 'removed: no measured, no track in the file', what='removed')
+    c.check_errors()
+
+
+_K3532_READ = r"""async () => {
+  const M = await import('/modules/flightlog/model.js');
+  const base = { metadata: { date: '2026-11-09' }, aircraft: [{ registration: 'F-TEST' }], timeline: { takeoff: '08:00' } };
+  const of = track => M.fromReport({ ...base, measured: { flightId: 'FPM-7', fuelKg: 2, track } }).measured;
+  const good = [[[45, 1.2, 8000], [45.1, 1.3, null]], [[45.5, 1.5, 9000]]];
+  const many = Array.from({ length: 50 }, () => [[45, 1, 0]]);
+  const long = [Array.from({ length: 101 }, () => [45, 1, 0])];
+  return {
+    good: of(good)?.track, id: of(good)?.flightId, old: M.fromReport({ ...base, measured: { fuelKg: 2 } }).measured,
+    bad: [of('x'), of([]), of([[]]), of(many), of(long), of([[[45, 1]]]), of([[[45, 1, 0, 0]]]), of([[[91, 1, 0]]]), of([[[45, 181, 0]]]),
+      of([[[45, 1, 8000.5]]]), of([[[45, 1, 200000]]]), of([[['45', 1, 0]]]), of([[[45, 1, 0]], [[45, Infinity, 0]]]), of([[{ toString: 1 }]])].map(m => m && m.track),
+    fuel: of([[[45, 1, 0]], 'x']).fuelKg
+  };
+}"""
+
+
+@case('K3532', 'SOG-0994 the CLOSED reader of a kept track in Mes vols (modules/flightlog/model.js keptTrackOf, through fromReport): a good list of pieces read as '
+      'it is with the flight id; an old report without a track reads as before; ONE wrong value — not a list, empty, 50 pieces, 101 points, a point of 2 or 4 '
+      'values, lat 91, lon 181, an altitude not an integer or out of range, a text, Infinity, an object — gives NO track at all, never a track cut, and the '
+      'measurements stay', 'K', tags=('flightlog',), designs=('standard',), screens=False, night=False,
+      rule='Sécurisation, 30 Dec 2026, condition 4: lengths checked before any loop')
+def k3532(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    c.open('flightlog')
+    c.until("!!document.querySelector('[data-module=flightlog]')", timeout=12000, what='Mes vols')
+    r = c.js(_K3532_READ)
+    c.eq([r['good'], r['id'], (r['old'] or {}).get('track'), (r['old'] or {}).get('fuelKg'), r['bad'], r['fuel']],
+         [[[[45, 1.2, 8000], [45.1, 1.3, None]], [[45.5, 1.5, 9000]]], 'FPM-7', None, 2, [None] * 14, 2],
+         'good: read as it is; old: no track, read as before; every wrong value: no track, the measurements kept',
+         what='[good, id, old track, old fuel, bad, fuel kept]')
+    c.check_errors()

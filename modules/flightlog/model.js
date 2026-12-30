@@ -42,8 +42,40 @@ function between(a, b) {
   return x == null || y == null ? null : y >= x ? y - x : y - x + 1440;
 }
 
+/** SOG-0994 : les bornes du trajet gardé avec un CR (measured.track, écrit par report depuis stats/tracks.js keepTrack). */
+export const KEPT_TRACK = Object.freeze({
+  pieces: 49,
+  points: 100
+});
+/** SOG-0994 : le trajet gardé avec un CR, lecteur FERMÉ — une liste de morceaux [[[lat, lon, altFt | null], …], …] : les longueurs
+ *  vérifiées avant toute boucle (49 morceaux, 100 points en tout), trois valeurs par point, des nombres finis, lat ±90, lon ±180,
+ *  altitude entière de −2000 à 100000 ou null. Une valeur fausse : pas de trajet du tout (null), jamais un trajet rogné. */
+export function keptTrackOf(v) {
+  if (!Array.isArray(v) || !v.length || v.length > KEPT_TRACK.pieces) return null;
+  let total = 0;
+  for (const piece of v) {
+    if (!Array.isArray(piece) || !piece.length || piece.length > KEPT_TRACK.points) return null;
+    total += piece.length;
+    if (total > KEPT_TRACK.points) return null;
+  }
+  const out = [];
+  for (const piece of v) {
+    const line = [];
+    for (const p of piece) {
+      if (!Array.isArray(p) || p.length !== 3) return null;
+      const [lat, lon, alt] = p;
+      if (typeof lat !== 'number' || !Number.isFinite(lat) || lat < -90 || lat > 90) return null;
+      if (typeof lon !== 'number' || !Number.isFinite(lon) || lon < -180 || lon > 180) return null;
+      if (alt !== null && !(Number.isInteger(alt) && alt >= -2000 && alt <= 100000)) return null;
+      line.push([lat, lon, alt]);
+    }
+    out.push(line);
+  }
+  return out;
+}
 /** SOG-0894 L2 : le carburant mesuré qu'un CR a gardé (« Garder ce vol », measured, écrit par report) — une entrée non fiable : un
- *  objet, des nombres finis bornés, des heures lisibles ; null sinon. Rien d'autre du CR n'en sort. */
+ *  objet, des nombres finis bornés, des heures lisibles ; null sinon. Rien d'autre du CR n'en sort. SOG-0994 : aussi le vol des
+ *  journaux (flightId, un texte court) et son trajet (keptTrackOf ; null sans trajet ou sur une valeur fausse). */
 function measuredOf(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const n = (x, max) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= max ? x : null,
@@ -53,6 +85,8 @@ function measuredOf(v) {
   if (fuelKg === null) return null;
   return {
     fuelKg,
+    flightId: typeof v.flightId === 'string' && v.flightId.length <= 80 && !/[\u0000-\u001f\u007f]/.test(v.flightId) ? v.flightId : '',
+    track: keptTrackOf(v.track),
     fuelUnknownMin: n(v.fuelUnknownMin, 1e4) ?? 0,
     startUtc: t(v.startUtc),
     endUtc: t(v.endUtc),

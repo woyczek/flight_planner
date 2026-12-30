@@ -35,6 +35,7 @@ import {
 } from '../flightlog/debrief.js'; // ses mots, ceux de l'entrée de Mes vols
 import * as PH from '../stats/phases.js'; // l'agrégat par vol des journaux Fuel Phase Monitor (§ 10.37 A étape 3)
 import * as J from '../stats/journals.js'; // la lecture des journaux : fichier choisi, ou dossier Output par le lanceur
+import * as TR from '../stats/tracks.js'; // SOG-0994 : le trajet d'un vol des journaux, réduit pour être gardé avec le CR (keepTrack)
 import {
   fuelText
 } from '../stats/fuel_text.js'; // la forme écrite d'un carburant mesuré, « au moins … » quand une part manque (SOG-0896)
@@ -251,11 +252,21 @@ const TX = {
   loadFreight: L('Fret embarqué (kg)', 'Freight carried (kg)', 'Beförderte Fracht (kg)', 'Carga embarcada (kg)'),
   loadPax: L('Passagers', 'Passengers', 'Passagiere', 'Pasajeros'),
   measIntro: L(
-    'Le vol mesuré par le Fuel Phase Monitor : celui dont l’immatriculation et les heures UTC recouvrent ce compte rendu. Rien du journal n’est gardé, sauf l’agrégat que vous gardez.',
-    'The flight measured by the Fuel Phase Monitor: the one whose registration and UTC times overlap this report. Nothing of the journal is kept, except the aggregate you keep.',
-    'Der vom Fuel Phase Monitor gemessene Flug: der, dessen Kennzeichen und UTC-Zeiten diesen Bericht überdecken. Nichts aus dem Protokoll wird behalten, außer dem Ergebnis, das Sie behalten.',
-    'El vuelo medido por el Fuel Phase Monitor: aquel cuya matrícula y horas UTC coinciden con este informe. Nada del registro se guarda, salvo el agregado que usted guarde.'
+    'Le vol mesuré par le Fuel Phase Monitor : celui dont l’immatriculation et les heures UTC recouvrent ce compte rendu. Rien du journal n’est gardé, sauf l’agrégat et le trajet du vol que vous gardez.',
+    'The flight measured by the Fuel Phase Monitor: the one whose registration and UTC times overlap this report. Nothing of the journal is kept, except the aggregate and the track of the flight you keep.',
+    'Der vom Fuel Phase Monitor gemessene Flug: der, dessen Kennzeichen und UTC-Zeiten diesen Bericht überdecken. Nichts aus dem Protokoll wird behalten, außer dem Ergebnis und der Flugbahn des Flugs, den Sie behalten.',
+    'El vuelo medido por el Fuel Phase Monitor: aquel cuya matrícula y horas UTC coinciden con este informe. Nada del registro se guarda, salvo el agregado y la trayectoria del vuelo que usted guarde.'
   ),
+  // SOG-0994 (les mots de l'ergonome, 30/12) : dit AVANT le geste, sous la liste des vols, une fois ; et sur la ligne d'un vol dont le trajet
+  // ne peut être gardé entier (keepTrack : plus de 49 morceaux, ou déjà coupé par les bornes du calcul) — jamais une promesse d'effacement
+  measTrack: L('Le trajet est gardé avec le compte rendu : toute la compagnie peut le lire.',
+    'The track is kept with the report: the whole airline can read it.',
+    'Die Flugbahn wird mit dem Bericht gespeichert: die ganze Fluggesellschaft kann sie lesen.',
+    'La trayectoria se guarda con el informe: toda la aerolínea puede leerla.'),
+  measTrackNo: L('Le trajet de ce vol est trop long ou trop haché pour être gardé ; ses mesures le seront.',
+    'The track of this flight is too long or too broken up to be kept; its measurements will be.',
+    'Die Flugbahn dieses Flugs ist zu lang oder zu zerstückelt, um gespeichert zu werden; seine Messwerte schon.',
+    'La trayectoria de este vuelo es demasiado larga o fragmentada para guardarse; sus mediciones sí se guardarán.'),
   measFiles: L('Choisir des journaux', 'Choose journals', 'Protokolle wählen', 'Elegir registros'),
   measOutput: L('Depuis le dossier Output', 'From the Output folder', 'Aus dem Output-Ordner', 'Desde la carpeta Output'),
   measNone: L('Aucun vol des journaux ne correspond (départ, arrivée, heures UTC à une heure près) : {n} vol(s) lu(s).',
@@ -780,7 +791,7 @@ const crewCol = () => ({
 // collection, boutons de la barre, carte de préremplissage
 const STYLE = `
 [data-module="report"] [data-erase]{-webkit-tap-highlight-color:transparent} /* le surlignage du toucher restait peint au-dessus de la question qu'il ouvre (comme SOG-0950) */
-[data-module="report"] [data-measgap]{display:block;font-size:var(--sog-size-s)} /* « mesures de carburant incomplètes … » sous le total (SOG-0896) */
+[data-module="report"] :is([data-measgap],[data-meastrackno]){display:block;font-size:var(--sog-size-s)} /* « mesures de carburant incomplètes … » sous le total (SOG-0896) ; le trajet refusé, sous sa ligne (SOG-0994) */
 [data-module="report"] .rp-code{text-transform:uppercase}
 [data-module="report"] .rp-adstep{position:relative} /* la liste des terrains proposés s'y pose (ad_field.js), sous son champ, dans l'une ou l'autre carte */
 [data-module="report"] .rp-adname{display:block;height:1.4em;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--sog-size-s);color:var(--sog-muted)} /* hauteur réservée, même vide : rien ne bouge */
@@ -1143,14 +1154,18 @@ function measuresHtml() {
       return `${a ? a.toISOString().slice(8, 10) + '/' + a.toISOString().slice(5, 7) : ''} ${z(a)}–${z(b)}Z`;
     },
     got = S.meas ? matching(S.meas) : null,
+    // SOG-0994 : le trajet de chaque vol listé — des morceaux (gardé avec lui), null (refusé : dit sur sa ligne), absent (sans position)
+    kept = S.measTracks || new Map(),
+    trackNo = f => kept.has(f.flightId) && !kept.get(f.flightId) ? `<small class="f-muted" data-meastrackno>${esc(tt(TX.measTrackNo))}</small>` : '',
+    trackSay = got?.some(f => kept.get(f.flightId)) ? `<p class="f-muted" data-meastrack>${esc(tt(TX.measTrack))}</p>` : '',
     // SOG-0896 : le carburant d'un vol des journaux, dit par fuel_text.js (un minimum quand une part manque), et la ligne de l'écart
     fk = f => fuelText(f.fuelKg, f.fuelUnknownMin, S.ctx.lang()),
     gapHtml = t => t.gap ? `<small class="f-muted" data-measgap>${esc(t.gap)}</small>` : '',
     out = S.output?.exists ? ` <button type="button" data-do="measoutput">${esc(tt(TX.measOutput))}</button>` : '';
   return `<details class="f-card" data-measures${m || S.meas ? ' open' : ''}><summary>${esc(tt(TX.measures))}</summary>
-    ${m ? `<p data-measured>${esc(tt(TX.measKept, { f: fk(m).kg, t: hm(+m.minutes || 0), id: m.flightId }))}${gapHtml(fk(m))} <button type="button" data-do="measdrop">${esc(tt(TX.measDrop))}</button></p>${debriefLink()}` : `<p class="f-muted">${esc(tt(TX.measIntro))}</p>
+    ${m ? `<p data-measured>${esc(tt(TX.measKept, { f: fk(m).kg, t: hm(+m.minutes || 0), id: m.flightId }))}${gapHtml(fk(m))} <button type="button" data-do="measdrop">${esc(tt(TX.measDrop))}</button></p>${Array.isArray(m.track) && m.track.length ? `<p class="f-muted" data-meastrack>${esc(tt(TX.measTrack))}</p>` : ''}${debriefLink()}` : `<p class="f-muted">${esc(tt(TX.measIntro))}</p>
     <div class="f-row"><button type="button" data-do="measfile">${esc(tt(TX.measFiles))}</button>${out}<input type="file" data-measfile accept=".csv,.gz,.txt" multiple hidden></div>
-    ${got ? got.length ? `<div class="f-list" data-measflights>${got.map(f => `<div class="f-item" data-measflight="${esc(f.flightId)}"><span>${esc([f.registration, when(f), f.fuelKg !== null ? fk(f).kg : '', hm(f.minutes)].filter(Boolean).join(' · '))}${gapHtml(fk(f))}</span><button type="button" data-do="measkeep" data-id="${esc(f.flightId)}">${esc(tt(TX.measKeep))}</button></div>`).join('')}</div>` : `<p class="f-muted" data-measnone>${esc(tt(TX.measNone, { n: S.meas.length }))}</p>` : ''}`}
+    ${got ? got.length ? `<div class="f-list" data-measflights>${got.map(f => `<div class="f-item" data-measflight="${esc(f.flightId)}"><span>${esc([f.registration, when(f), f.fuelKg !== null ? fk(f).kg : '', hm(f.minutes)].filter(Boolean).join(' · '))}${gapHtml(fk(f))}${trackNo(f)}</span><button type="button" data-do="measkeep" data-id="${esc(f.flightId)}">${esc(tt(TX.measKeep))}</button></div>`).join('')}</div>${trackSay}` : `<p class="f-muted" data-measnone>${esc(tt(TX.measNone, { n: S.meas.length }))}</p>` : ''}`}
   </details>`;
 }
 /** SOG-0921 : un CR enregistré (rien de changé depuis) qui garde un vol mesuré mène à son débriefing dans Mes vols, par l'adresse
@@ -1174,6 +1189,7 @@ async function measureTexts(list) {
   await measAirfields(); // SOG-0250 : départ et arrivée, jamais l'immatriculation
   if (!S) return;
   S.meas = PH.flights(rows);
+  S.measTracks = keptOf(rows);
   render();
 }
 /** Les journaux choisis sur l'appareil. */
@@ -1196,7 +1212,15 @@ async function measureOutput() {
     }
   })));
 }
-/** « Garder ce vol » : l'agrégat du vol entre dans le CR (measured), écrit avec lui à « Enregistrer » ; rien du journal. */
+/** SOG-0994 : par vol des journaux, le trajet que « Garder ce vol » garderait — les morceaux de keepTrack (stats/tracks.js : 100 points au
+ *  plus, 4 décimales, ni heure ni nom de fichier), null quand il ne peut être gardé entier ; un vol sans position n'y est pas. */
+function keptOf(rows) {
+  const out = new Map();
+  for (const t of TR.tracksOf(rows).tracks) out.set(t.id, TR.keepTrack(t));
+  return out;
+}
+/** « Garder ce vol » : l'agrégat du vol entre dans le CR (measured), écrit avec lui à « Enregistrer » ; rien du journal, sauf son trajet
+ *  réduit (SOG-0994, measured.track : par ce SEUL geste, du même vol ; garder un autre vol le remplace, « Retirer » l'ôte avec lui). */
 function keepMeasured(id) {
   const f = (S.meas || []).find(x => x.flightId === id);
   if (!f) return;
@@ -1210,9 +1234,13 @@ function keepMeasured(id) {
     fuelUnknownMin: f.fuelUnknownMin,
     minutes: f.minutes,
     phases: f.phases,
-    cruise: f.cruise
+    cruise: f.cruise,
+    ...(S.measTracks?.get(f.flightId) ? {
+      track: S.measTracks.get(f.flightId)
+    } : {})
   };
   S.meas = null;
+  S.measTracks = null;
   saveDraft();
   render();
 }

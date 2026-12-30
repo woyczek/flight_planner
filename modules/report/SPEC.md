@@ -109,6 +109,14 @@ what is missing is said in the Result step, never blocking.
   « Retirer » takes it out; nothing raw of the journal is kept (G6). A fuel measured in part is a minimum, said by
   `modules/stats/fuel_text.js`: « Mesuré : au moins 2 kg · … » and « mesures de carburant incomplètes : N min sans débit connu »,
   in the list, the kept aggregate and the sheet (SOG-0896, G25).
+  **The track kept with it** (SOG-0994, the user's « oui », 30 Dec 2026; Sécurisation's conditions): « Garder ce vol » ALONE puts the
+  flight's track in `measured.track` — the pieces of `modules/stats/tracks.js` `keepTrack` (100 points at most, 4 decimals, an integer
+  altitude or null, no time, no file name), of the same flight; keeping another flight replaces it, « Retirer » takes it out with its
+  flight (SOG-0995). Before the touch, once under the list: « Le trajet est gardé avec le compte rendu : toute la compagnie peut le
+  lire. » (also under the kept flight while it has a track); a flight whose track cannot be kept whole says on its line « Le trajet de
+  ce vol est trop long ou trop haché pour être gardé ; ses mesures le seront. » and keeps its measurements. The screen never promises
+  an erasure. The track never leaves the airline: not in « Copier les champs », not in the website link, not in `cr/missions.yaml`
+  (the bridge leaves it out). K3530, K3531.
 - **Airline** (V3 spec § 10.38 step 1): the record carries `airline`, the code of the current airline (`ctx.airline.code`,
   `default` without an index); a record already saved keeps its own (G5). **Said under the title** (SOG-0181, G9): « Compte rendu pour
   SO Group · Escadrille SO » (name and kind, `mission_categories.js` `airlineText` / `KIND_NAMES`, the kind read where Settings writes
