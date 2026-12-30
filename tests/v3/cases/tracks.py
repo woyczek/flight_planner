@@ -275,6 +275,28 @@ def _tr_fits(c, what):
         c.eq(french, [], f'nothing left in French ({what}): {norm(r[2])[:300]}', what=f'French left ({c.lang})')
 
 
+def _tr_show(c):
+    """The column of the map (selector, map, legend, sentence, list) in the middle of the window, for the shots and the pixels."""
+    c.js(f"() => {{ document.querySelector('{_TR_FL} .trk-col').scrollIntoView({{ block: 'center' }}) }}")
+
+
+def _tr_lines(c, what):
+    """The tracks are really ON the map: pixels of the band colours of the legend inside its box.  MapLibre draws after the sentence is written
+    (its worker reads the lines), so the screen is read until they are there."""
+    _tr_show(c)
+    box, high, colours = c.js(f"""() => {{ const col = document.querySelector('{_TR_FL} .trk-col'), r = col.querySelector('[data-fs-map]').getBoundingClientRect();
+      return [[r.left, r.top, r.width, r.height], innerHeight, [...col.querySelectorAll('.trk-legend i')].map(i => getComputedStyle(i).backgroundColor.match(/[\\d.]+/g).slice(0, 3).map(Number))] }}""")
+    x, y, w, h = box
+    points = [(x + i, y + j) for i in range(2, int(w) - 2, 2) for j in range(2, int(h) - 2, 2) if 0 <= y + j < high]
+    found = 0
+    for _ in range(20):
+        found = sum(1 for p in c.pixels(points) if any(all(abs(a - b) <= 24 for a, b in zip(p, col)) for col in colours))
+        if found >= 15:
+            break
+        c.wait(500)
+    c.ok(found >= 15, f'{found} pixels of the track colours on the map ({what})', 'the tracks are drawn on the map', what=f'lines {what}')
+
+
 @case('K3523', 'SOG-0993 Mes vols: the tracks of the measured flights on the map of the state of the aircraft — nothing read while the block is folded; with the journals of the '
       'Output folder the selector (aircraft, period), the legend, one sentence, the list folded, the flight chosen with its profile; without any journal one sentence and '
       '« Choisir des journaux »; nothing in Compagnie › Flotte; four languages, nothing overflowing at 390',
@@ -294,6 +316,7 @@ def k3523(c):
       return [col.querySelector('.trk-bar').hidden, !!col.querySelector('.trk-legend, .trk-list'), col.querySelector('.trk > button')?.textContent] }}"""),
          [True, False, T('files')], 'no selector, no legend, no list; the button says what the report says', what='no journal')
     _tr_fits(c, 'no journal')
+    _tr_show(c)
     c.shot(f'K3523_sans_journal_{c.width}_{c.lang}.png')
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(tmp) / 'FuelPhaseMonitor_v0.4_2031-03.csv'
@@ -316,6 +339,7 @@ def k3523(c):
         [...col.querySelectorAll('.trk-bar select')].map(s => s.value)] }}"""),
          [4, False, False, T('files'), ['*', '30d']], 'at rest: the legend, the list folded, no profile; 30 days, every aircraft', what='rest')
     _tr_fits(c, 'rest')
+    _tr_lines(c, 'at rest, nothing chosen')
     c.shot(f'K3523_repos_{c.width}_{c.lang}.png')
     c.js(f"() => {{ document.querySelector('{_TR_FL} .trk-fold > summary').click() }}")
     lines = c.js(f"() => [...document.querySelectorAll('{_TR_FL} .trk-list button')].map(b => [...b.children].map(s => s.textContent))")
