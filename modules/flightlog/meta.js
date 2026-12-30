@@ -30,6 +30,7 @@ export const meta = {
     '../maps/lib/map_base.js?v=0', '../maps/render.js?v=0',
     // SOG-0993 : les trajets des vols mesurés sur la carte du bloc (vue, calcul, journaux, profil de la Carte)
     'tracks_view.js', '../stats/tracks.js', '../stats/phases.js', '../stats/journals.js', '../maps/lib/profile_embed.js',
+    '../maps/lib/aero_symbols.js?v=0', '../maps/lib/vertical_profile.js?v=0', '../maps/profile.js?v=0',
     '../../frame/lib/vertical_path.js', '../../frame/lib/vlimit.js'
   ],
   lazy: ['../maps/lib/maplibre-gl.js?v=0', '../maps/lib/maplibre-gl.css?v=0'],
