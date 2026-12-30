@@ -1048,7 +1048,7 @@ def _stage_index(data, guarded, env):
     body = publish_guard.published_index(local, head, publish_guard.held_entries(data, local))      # l'entrée d'une zone se juge par son cycle : `guarded` dit seulement qu'il y a quelque chose à filtrer
     if body is None or body == head:
         return 0
-    r = subprocess.run(git_cmd('-C', data, 'hash-object', '-w', '--stdin'), input=body, capture_output=True, env=env or git_env(), timeout=TIMEOUT)
+    r = _run(git_cmd('-C', data, 'hash-object', '-w', '--stdin'), input=body, capture_output=True, env=env or git_env(), timeout=TIMEOUT)      # par _run, comme tout git de ce fichier : « Arrêter la suite » attend ce processus (K3213)
     sha = r.stdout.decode('ascii', errors='replace').strip()
     if r.returncode or not re.fullmatch(r'[0-9a-f]{40,64}', sha):
         raise RuntimeError('git hash-object : index de la base non écrit')
