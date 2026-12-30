@@ -30414,7 +30414,7 @@ def k3508(c):
 
 
 @case('K3504', 'Settings › Administration › « Coûts et maintenance » on the real screen (Full level): one button opens the panel; the two inspection intervals sit side by side, the price and its unit on ONE line under the one label « Prix du carburant », the two densities side by side, a number never takes the whole card at 1280; nothing is written while one types — a value is written when its field is left, the rest of the company file intact; an unacceptable value is refused under its field and nothing is written; the currency replaced by another says that nothing is converted, a currency chosen for the first time says nothing; no name of a file on screen',
-      'K', langs4=True, designs=('standard',), screens=True, night=False, tags=('settings', 'costs'),
+      'K', langs4=True, designs=('standard',), screens=True, screens4=True, night=False, tags=('settings', 'costs'),
       rule='SOG-0991 (the ergonomist, 30 Dec 2026): the fields go two by two on the frame\'s grid; the price and its unit on one line; never anything while typing, on leaving the field; the currency sentence only when a saved currency is replaced; no name of a file')
 def k3504(c):
     doc = {'schema': 1, 'name': 'Compagnie inventée', 'kind': 'va', 'pages': {'fleet': 'https://example.test/f'}, 'currency': 'EUR', 'hourlyCost': 320,
