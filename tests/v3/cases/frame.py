@@ -30021,10 +30021,11 @@ def _costs_node(c, body):
     script = r"""
 const fs=require('fs'),vm=require('vm'),{pathToFileURL}=require('url');
 const root=process.argv[2];const win={};
-const ctx={window:win,JSON,Object,Array,Math,Date,String,Number,Promise,RegExp,URL,structuredClone,console,setTimeout};
+const ctx={window:win,JSON,Object,Array,Math,Date,String,Number,Promise,RegExp,URL,URLSearchParams,structuredClone,console,setTimeout,addEventListener(){},document:{querySelector:()=>null}};
 win.SogSettingsKit={T:{saved:['Enregistré.']},ROOT:pathToFileURL(root).href,esc:s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])),now:()=>'2026-12-30T10:00:00.000Z'};
-ctx.location={href:'file:///x'};ctx.localStorage={};
+ctx.location={href:'file:///x',search:''};ctx.localStorage={};
 vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(root+'frame/settings/admin_links.js','utf8'),ctx,{filename:'admin_links.js'});
 vm.runInContext(fs.readFileSync(root+'frame/settings/admin.js','utf8'),ctx,{filename:'admin.js',importModuleDynamically:vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER});
 const A=win.SogSettingsParts.admin,T=win.SogSettingsKit.T;
 const tt=lang=>{const i=['fr','en','de','es'].indexOf(lang);return (row,v)=>{if(!Array.isArray(row))return row;if(row.length===4&&row.every(x=>['fr','en','de','es'].includes(x)))return lang;let s=row[i]??row[0];if(v)s=s.replace(/\{(\w+)\}/g,(m,k)=>v[k]??m);return s}};
@@ -30194,8 +30195,40 @@ def k3503(c):
     c.eq(got['entry']['title'][0], rows['costsInspect'][0] and 'Coûts et maintenance', 'the entry is « Coûts et maintenance »', what='entry title')
 
 
+@case('K3505', 'Settings › Administration › « Coûts et maintenance »: what survives a redraw of the page (the HTML is built again and the node replaced) — the panel stays open, and the sentence « Changer la monnaie ne convertit rien » stays said while the currency is not the one that was replaced; it goes when the old currency is chosen again or when the panel is folded (the address changing does the same); and the file that a value is written to is the one the panel was drawn for, so a company that changes meanwhile does not receive it',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('settings', 'costs'),
+      rule='SOG-0991 (the ergonomist, 30 Dec 2026: « elle reste tant que le volet est ouvert, redessins compris, et s\'en va quand le volet se ferme ou quand l\'ancienne monnaie est rechoisie »); Security, 30 Dec 2026 (the company is taken at the drawing of the panel, as the website module does at the click)')
+def k3505(c):
+    got = _costs_node(c, r"""
+      const t = tt('fr'), note = h => !/data-cost-currency-note hidden/.test(h) && /data-cost-currency-note/.test(h);
+      files.set('airline/settings.json', { name: 'A', currency: 'EUR' });
+      const out = { first: note(await A.costsHtml(cx())) };
+      A.costsUi.from = 'EUR'; files.get('airline/settings.json').currency = 'USD';
+      out.replaced = note(await A.costsHtml(cx()));
+      files.get('airline/settings.json').currency = 'GBP'; out.replacedAgain = note(await A.costsHtml(cx()));
+      files.get('airline/settings.json').currency = 'EUR'; out.rechosen = note(await A.costsHtml(cx()));
+      files.get('airline/settings.json').currency = 'USD'; A.costsUi.from = ''; out.folded = note(await A.costsHtml(cx()));
+      const card = async open => { A.costsUi.open = open; const h = await A.costsHtml(cx()); return A.adminCard(t, null, { costs: h }); };
+      const m = html => (html.match(/<div class="f-adminpanel" data-adminpanel="costs"[^>]*>/) || [''])[0], b = html => (html.match(/<button[^>]*data-panel="costs"[^>]*>/) || [''])[0];
+      const openCard = await card(true), foldedCard = await card(false);
+      out.open = [!/hidden/.test(m(openCard)), /aria-expanded="true"/.test(b(openCard))]; out.folded2 = [/hidden/.test(m(foldedCard)), /aria-expanded="false"/.test(b(foldedCard))];
+      out.others = (foldedCard.match(/data-adminpanel="(edge|runway)"[^>]*hidden/g) || []).length;
+      A.costsUi.open = false;
+      await A.costsHtml(cx());   // drawn for the airline's file
+      current = { code: 'sog', root: 'airline/sog/' }; files.set('airline/sog/settings.json', { name: 'B' });
+      await A.costsSave(cx().c, t, A.costsEdits({ key: 'hourly', raw: '90' }, FU, 'fr').edits, 'ABC', A.costsUi.path);
+      out.atDraw = [files.get('airline/settings.json').hourlyCost ?? null, files.get('airline/sog/settings.json').hourlyCost ?? null];
+      return out;
+    """)
+    c.eq([got['first'], got['replaced'], got['replacedAgain'], got['rechosen'], got['folded']], [False, True, True, False, False], 'the sentence: not at the first choice, said when a saved currency is replaced (again when replaced a second time), gone when the old one is chosen again, gone when the panel is folded', what='currency sentence')
+    c.eq([got['open'], got['folded2'], got['others']], [[True, True], [True, True], 2], 'the panel is drawn open (and its button says so) after a redraw while it is open, folded otherwise; the other panels stay folded', what='panel state')
+    c.eq(got['atDraw'], [90, None], 'a value goes to the file the panel was drawn for, not to the company that is current at the write', what='file at the drawing')
+    src = (ROOT / 'frame' / 'settings' / 'admin.js').read_text(encoding='utf-8')
+    c.ok('costsSave(c, t, r.edits, env.id?.trigram, costsUi.path)' in src, '', 'the field handler passes the file of the drawing to the write')
+
+
 @case('K3504', 'Settings › Administration › « Coûts et maintenance » on the real screen (Full level): one button opens the panel; the two inspection intervals sit side by side, the price and its unit on ONE line under the one label « Prix du carburant », the two densities side by side, a number never takes the whole card at 1280; nothing is written while one types — a value is written when its field is left, the rest of the company file intact; an unacceptable value is refused under its field and nothing is written; the currency replaced by another says that nothing is converted, a currency chosen for the first time says nothing; no name of a file on screen',
-      'K', langs4=False, designs=('standard',), screens=False, night=False, tags=('settings', 'costs'),
+      'K', langs4=False, designs=('standard',), screens=True, night=False, tags=('settings', 'costs'),
       rule='SOG-0991 (the ergonomist, 30 Dec 2026): the fields go two by two on the frame\'s grid; the price and its unit on one line; never anything while typing, on leaving the field; the currency sentence only when a saved currency is replaced; no name of a file')
 def k3504(c):
     doc = {'schema': 1, 'name': 'Compagnie inventée', 'kind': 'va', 'pages': {'fleet': 'https://example.test/f'}, 'currency': 'EUR', 'hourlyCost': 320,
