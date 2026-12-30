@@ -21489,7 +21489,7 @@ def n377(c):
     stored = "async p => { const db = await new Promise(r => { const q = indexedDB.open('sogFrame'); q.onsuccess = () => r(q.result) }); const g = s => new Promise(r => { " \
              "const q = db.transaction(s).objectStore(s).get(p); q.onsuccess = () => r(q.result) }); return ((await g('pending')) || (await g('docs')))?.text ?? null }"
     try:
-        _ct_open(c, None, texts=[[_CT_INDEX, _broken(_ct_index())], [W52, week]])
+        _ct_open(c, None, texts=[[_CT_INDEX, _broken(_ct_index())]])
         c.tap(f'{CP} .cp-tabs [data-tab=journal]')
         c.until(f"!!document.querySelector('{CP} [data-view=journal][data-loaded]')", timeout=15000, what='the Journal read')
         c.eq([c.count(f'{CP} [data-view=journal] [data-empty-msg]'), norm(c.text(f'{CP} [data-view=journal] [data-unread]'))],
@@ -21501,6 +21501,9 @@ def n377(c):
         n0 = len(c.note_log())
         c.tap(f'{CP} .cp-acts [data-do=add]')
         c.until(f"!!document.querySelector('{CP} [data-sheet=add]')", what='the sheet « Ajouter une plage »')
+        # the file breaks while the sheet is open: an unreadable week offers no « Ajouter » any more (N379), the refusal is for this moment
+        _dispos_arrive(c, W52, week)
+        c.until(f"!!document.querySelector('{CP} [data-view=dispos] [data-unread]')", timeout=8000, what='the broken file has arrived')
         c.tap(f'{CP} [data-sheet] [data-do=save]')
         c.until(f'window.__notes.length > {n0}', timeout=8000, what='the refusal said')
         c.ok(any('Le fichier de cette semaine est illisible : rien n’a été écrit.' in norm(x) for x in c.note_log()[n0:]), c.note_log()[n0:], 'the refusal says why',
@@ -21558,6 +21561,7 @@ def n379(c):
         c.until(f"!!document.querySelector('{view} [data-do=restart]')", timeout=15000, what='« Recommencer cette semaine à vide »')
         c.eq([norm(c.text(f'{view} [data-unread]')), norm(c.text(f'{view} [data-do=restart]')), c.count(f'{view} [data-empty-msg]'), c.count(f'{view} [data-do=copy]')],
              ['Le fichier de cette semaine est illisible.', 'Recommencer cette semaine à vide', 0, 0], 'the line, the gesture, never « Rien de déclaré »', what='line')
+        c.eq(c.count(f'{view} [data-do=add]'), 0, 'unreadable: no « Ajouter une plage », no « + plage », they would be refused', what='no add')
         c.shot(f'N379_{c.design}_{c.width}_fr_illisible.png')
         c.tap(f'{view} [data-do=restart]')
         c.until(f"!!document.querySelector('{ask}')", what='the question')
@@ -21572,6 +21576,8 @@ def n379(c):
         c.tap('.f-modal [data-ok]')
         c.until(f"!document.querySelector('{view} [data-unread]') && !!document.querySelector('{view} [data-empty-msg]')", timeout=8000, what='the week is empty and reads')
         c.eq(json.loads(c.js(stored, W52))['ranges'], [], 'the file: my week, no slot', what='written')
+        c.eq(c.js(f"document.querySelectorAll('{view} .cp-day [data-do=add], {view} .cp-acts [data-do=add]').length"), 8, 'the week reads again: « Ajouter une plage » and « + plage » are back',
+             what='add back')
         c.tap(f'{CP} .cp-acts [data-do=add]')
         c.until(f"!!document.querySelector('{CP} [data-sheet=add]')", what='the sheet « Ajouter une plage »')
         c.tap(f'{CP} [data-sheet] [data-do=save]')
@@ -21699,8 +21705,12 @@ def n374(c):
 # what a synchronisation brings while the screen is open: my file as another device of mine wrote it, put in the store (the write that waited is gone, as after an exchange), then
 # said changed as the store of another tab says it (the memory of the page forgets the copy first: two channels, their order is not kept between them)
 def _dispos_arrive(c, path, doc):
+    """Another device's file arrives: a document, or a text as it is (a broken one)."""
     from lib import _SEED_JS
-    c.page.evaluate(_SEED_JS, [[path, doc, 'document']])
+    if isinstance(doc, str):
+        c.js(_TEXTS_JS, [[path, doc]])
+    else:
+        c.page.evaluate(_SEED_JS, [[path, doc, 'document']])
     c.js("(p) => { const b = new BroadcastChannel('sog-frame-docmem'); b.postMessage({ k: p }); return true }", path)
     c.wait(300)
     c.js("(p) => { new BroadcastChannel('sog-frame-data').postMessage({ paths: [p] }); return true }", path)
