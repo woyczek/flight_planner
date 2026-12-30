@@ -67,14 +67,18 @@ la carpeta, como en Linux más arriba, y escriba `sh lancer.command`.
 
 **Python.** El lanzador busca **Python**, el programa en el que está escrita la suite (versión 3.11 a 3.14). Si falta:
 
-- **Mac con Homebrew** (una herramienta para instalar programas): el lanzador ejecuta solo
-  `brew install python@3.14`. Espere.
+- **Mac con Homebrew** (una herramienta para instalar programas): el lanzador pregunta «Instalarlo ahora con Homebrew
+  (brew install python@3.14)? [s/N]». Escriba `s` y pulse **Intro**: ejecuta `brew install python@3.14`. Espere.
+  Cualquier otra respuesta, o **Intro** sola, significa no: no se instala nada y el lanzador se detiene.
 - **Mac sin Homebrew**: se abre la página python.org/downloads/macos. Descargue allí Python 3.14, abra el archivo y siga
   su instalador; después haga doble clic de nuevo en `lancer.command`.
-- **Linux**: el lanzador pregunta «Installer Python 3 maintenant (mot de passe administrateur demandé) ? [O/n]» (esta
-  pregunta solo la escribe en francés). Escriba `o` y pulse **Intro**; escriba luego su **contraseña de administrador** (no
-  aparece nada mientras la escribe: es normal) y pulse **Intro**. Instala Python con el gestor de paquetes de su
-  distribución (apt, dnf, pacman o zypper).
+- **Linux**: el lanzador pregunta «Instalarlo ahora con el gestor de paquetes de su sistema (se pide la contrasena de
+  administrador)? [s/N]». Escriba `s` y pulse **Intro**; escriba luego su **contraseña de administrador** (no aparece
+  nada mientras la escribe: es normal) y pulse **Intro**. Instala Python con el gestor de paquetes de su distribución
+  (apt, dnf, pacman o zypper). Cualquier otra respuesta, o **Intro** sola, significa no: no se instala nada y el
+  lanzador se detiene.
+- **La pregunta está escrita en el idioma de su sistema** (francés, inglés, alemán o español; en francés para cualquier
+  otro idioma), y la letra del sí es la de ese idioma: `o`, `y`, `j` o `s`.
 - **Python está, pero es demasiado antiguo**: el lanzador lo dice, dice qué instalar y se detiene. Instale Python 3.11 a
   3.14 y arranque de nuevo el lanzador.
 

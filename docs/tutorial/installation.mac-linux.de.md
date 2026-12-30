@@ -69,14 +69,19 @@ Ordner, wie oben unter Linux, und tippen Sie `sh lancer.command`.
 
 **Python.** Der Starter sucht **Python**, das Programm, in dem die Suite geschrieben ist (Version 3.11 bis 3.14). Fehlt es:
 
-- **Mac mit Homebrew** (ein Werkzeug zum Installieren von Programmen): Der Starter führt von selbst
-  `brew install python@3.14` aus. Warten Sie.
+- **Mac mit Homebrew** (ein Werkzeug zum Installieren von Programmen): Der Starter fragt „Jetzt mit Homebrew (brew
+  install python@3.14) installieren? [j/N]“. Tippen Sie `j` und drücken Sie die **Eingabetaste**: Er führt
+  `brew install python@3.14` aus. Warten Sie. Jede andere Antwort, oder die **Eingabetaste** allein, heißt nein: Nichts
+  wird installiert und der Starter hält an.
 - **Mac ohne Homebrew**: Die Seite python.org/downloads/macos öffnet sich. Laden Sie dort Python 3.14 herunter, öffnen Sie
   die Datei und folgen Sie ihrem Installationsprogramm, dann doppelklicken Sie erneut auf `lancer.command`.
-- **Linux**: Der Starter fragt „Installer Python 3 maintenant (mot de passe administrateur demandé) ? [O/n]“ (diese Frage
-  schreibt er nur auf Französisch). Tippen Sie `o` und drücken Sie die **Eingabetaste**, tippen Sie dann Ihr
+- **Linux**: Der Starter fragt „Jetzt mit dem Paketmanager Ihres Systems (Administratorkennwort wird verlangt)
+  installieren? [j/N]“. Tippen Sie `j` und drücken Sie die **Eingabetaste**, tippen Sie dann Ihr
   **Administratorpasswort** (beim Tippen erscheint nichts: das ist normal) und drücken Sie die **Eingabetaste**. Er
-  installiert Python mit der Paketverwaltung Ihrer Distribution (apt, dnf, pacman oder zypper).
+  installiert Python mit der Paketverwaltung Ihrer Distribution (apt, dnf, pacman oder zypper). Jede andere Antwort,
+  oder die **Eingabetaste** allein, heißt nein: Nichts wird installiert und der Starter hält an.
+- **Die Frage steht in der Sprache Ihres Systems** (Französisch, Englisch, Deutsch oder Spanisch; auf Französisch bei
+  jeder anderen Sprache), und der Buchstabe für Ja ist der dieser Sprache: `o`, `y`, `j` oder `s`.
 - **Python ist da, aber zu alt**: Der Starter sagt es, sagt, was zu installieren ist, und hält dann an. Installieren Sie
   Python 3.11 bis 3.14 und starten Sie den Starter erneut.
 

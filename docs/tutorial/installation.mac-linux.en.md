@@ -66,14 +66,17 @@ above, and type `sh lancer.command`.
 **Python.** The launcher looks for **Python**, the program the suite is written in (version 3.11 to 3.14). If it is
 missing:
 
-- **Mac with Homebrew** (a tool for installing programs): the launcher runs `brew install python@3.14` by itself.
-  Wait.
+- **Mac with Homebrew** (a tool for installing programs): the launcher asks "Install it now with Homebrew (brew
+  install python@3.14)? [y/N]". Type `y` and press **Enter**: it runs `brew install python@3.14`. Wait. Any other
+  answer, or **Enter** alone, means no: nothing is installed and the launcher stops.
 - **Mac without Homebrew**: the page python.org/downloads/macos opens. Download Python 3.14 from it, open the file and
   follow its installer, then double-click `lancer.command` again.
-- **Linux**: the launcher asks "Installer Python 3 maintenant (mot de passe administrateur demandé) ? [O/n]". Type
-  `o` and press **Enter**, then type your **administrator password** (nothing appears while you type it: that is
-  normal) and press **Enter**. It installs Python with your distribution’s package manager (apt, dnf, pacman or
-  zypper).
+- **Linux**: the launcher asks "Install it now with your system's package manager (administrator password asked)?
+  [y/N]". Type `y` and press **Enter**, then type your **administrator password** (nothing appears while you type it:
+  that is normal) and press **Enter**. It installs Python with your distribution’s package manager (apt, dnf, pacman or
+  zypper). Any other answer, or **Enter** alone, means no: nothing is installed and the launcher stops.
+- **The question is written in the language of your system** (French, English, German or Spanish; in French for any
+  other language), and the letter of yes is the one of that language: `o`, `y`, `j` or `s`.
 - **Python is there but too old**: the launcher says so, says what to install, then stops. Install Python 3.11 to 3.14,
   then start the launcher again.
 

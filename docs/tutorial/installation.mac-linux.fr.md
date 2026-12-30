@@ -70,14 +70,19 @@ ci-dessus, et tapez `sh lancer.command`.
 **Python.** Le lanceur cherche **Python**, le programme dans lequel la suite est écrite (version 3.11 à 3.14). S’il
 manque :
 
-- **Mac avec Homebrew** (un outil pour installer des programmes) : le lanceur lance tout seul
-  `brew install python@3.14`. Attendez.
+- **Mac avec Homebrew** (un outil pour installer des programmes) : le lanceur demande « L'installer maintenant avec
+  Homebrew (brew install python@3.14) ? [o/N] ». Tapez `o` et appuyez sur **Entrée** : il lance
+  `brew install python@3.14`. Attendez. Toute autre réponse, ou **Entrée** seule, veut dire non : rien n’est installé et
+  le lanceur s’arrête.
 - **Mac sans Homebrew** : la page python.org/downloads/macos s’ouvre. Téléchargez-y Python 3.14, ouvrez le fichier et
   suivez son installateur, puis double-cliquez de nouveau sur `lancer.command`.
-- **Linux** : le lanceur demande « Installer Python 3 maintenant (mot de passe administrateur demandé) ? [O/n] ». Tapez
-  `o` et appuyez sur **Entrée**, puis tapez votre **mot de passe d’administrateur** (rien ne s’affiche pendant que vous
-  le tapez : c’est normal) et appuyez sur **Entrée**. Il installe Python avec le gestionnaire de paquets de votre
-  distribution (apt, dnf, pacman ou zypper).
+- **Linux** : le lanceur demande « L'installer maintenant avec le gestionnaire de paquets de votre système (mot de
+  passe administrateur demandé) ? [o/N] ». Tapez `o` et appuyez sur **Entrée**, puis tapez votre **mot de passe
+  d’administrateur** (rien ne s’affiche pendant que vous le tapez : c’est normal) et appuyez sur **Entrée**. Il installe
+  Python avec le gestionnaire de paquets de votre distribution (apt, dnf, pacman ou zypper). Toute autre réponse, ou
+  **Entrée** seule, veut dire non : rien n’est installé et le lanceur s’arrête.
+- **La question est écrite dans la langue de votre système** (français, anglais, allemand ou espagnol ; en français
+  pour toute autre langue), et la lettre du oui est celle de cette langue : `o`, `y`, `j` ou `s`.
 - **Python est là mais trop ancien** : le lanceur le dit, dit ce qu’il faut installer, puis s’arrête. Installez
   Python 3.11 à 3.14, puis démarrez de nouveau le lanceur.
 
