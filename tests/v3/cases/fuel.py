@@ -20253,8 +20253,9 @@ def k2598(c):
         c.eq(k8_invalid(c, 'fl'), 'true', f'the level « {bad} » marks its field (aria-invalid)', what=f'mark {bad!r}')
         c.eq(k8_flight(c)['level']['ft'], 6000, f'the level « {bad} » is not written: the flight keeps FL060 (red before: the level is lost or FL999)', what=f'flight {bad!r}')
         c.eq(k8_tiles(c), base, f'and the quote keeps its figures after « {bad} »', what=f'quote {bad!r}')
-    notes = ' | '.join(norm(n) for n in c.note_log())
-    c.ok('Niveau invalide' in notes, notes, 'the sentence of the level is said')
+    # K2790 (the ergonomist, 29 Dec 2026): the sentence of the level is under its field, no longer a notification (this case read « Niveau invalide » in the notes: the CODE changed)
+    c.eq(c.js("() => document.querySelector('[data-module=fuel] [data-entry-say=fl]')?.textContent"), 'hors limites\u202f: le devis garde FL060',
+         'the sentence of the level is said under the field, with the level the quote keeps')
     k8_type(c, 'fl', '80')
     c.until("document.querySelector('[data-module=fuel] input[data-k=fl]')?.getAttribute('aria-invalid') === null", what='a valid level takes the mark off')
     cf_doc(c, lambda d: d['route'] and d['level']['ft'] == 8000, 'FL080 written')
@@ -20302,7 +20303,7 @@ _K2790_SAID = {'fr': ('pas un niveau : le devis garde FL060', 'hors limites : le
 @case('K2790', 'Fuel, step Flight, the Level field: « FL080 », « fl80 » and « 080 » are READ as the level 80, never refused; left invalid, the field keeps what was typed, marked, '
       'and a line under it says what the quote keeps — « pas un niveau : le devis garde FL060 » for what is no level (« abc », empty), « hors limites : le devis garde FL060 » for a '
       'number out of 1 to 600 (0, 999) —, in ordinary ink, cited by the field (aria-describedby); a valid level takes mark, line and citation off', 'K',
-      tags=('fuel',), designs=('standard',), screens=False,
+      tags=('fuel',), designs=('standard',), screens=False, langs4=True,
       rule='the ergonomist (23 Dec 2026, « OUI » on 29 Dec with two conditions: the sentence in `.f-field-say`, the check on LEAVING the field); the lot of 432d21358b, never in a train, '
       'done again on the head of 30 Dec for the Level alone (`judgeEntry`, `marquer` of modules/fuel/entry_check.js). The sentence is under the field, no longer a notification (K2598 '
       'rewritten). Nothing while typing (K3000). Invented LFXC → LFXD, sheet XT01. Red before: « FL080 » and « fl80 » refused, no line')

@@ -1161,6 +1161,14 @@ aviationweather's JSON without the fields is read from its raw text) and sets `t
   reads the three alike — the category of the weather card at the hour of the aerodrome (the TAF first, else the METAR), then each temporary group that is IFR or LIFR, « au départ » for
   the place.
 
+**The Level field** (step Flight; `judgeEntry`, `marquer` of `entry_check.js`; case K2790). Read on LEAVING the field, never on a keystroke.
+« 80 », « 080 », « FL080 », « fl80 » are all the level 80 (the prefix FL, any case, a space allowed). Left invalid, the field keeps what was
+typed, marked (`aria-invalid`), and ONE line under it — a `.f-field-say` of the frame, `#entry-say-fl`, `[data-entry-say="fl"]`, cited by the
+field (`aria-describedby`) — says what the quote keeps: « pas un niveau : le devis garde FL060 » for what is no level (« abc », empty,
+« 8000 »), « hors limites : le devis garde FL060 » for a number out of 1 to 600; without a kept level, the sentence « Niveau invalide : … ».
+No notification and no tooltip for the level: a sentence is said once. A valid level — typed, « Auto », the curve — takes mark, line and
+citation off. The wind fields keep their notification.
+
 ## 10. Aerodrome weather (`modules/fuel/weather.js`)
 
 - **Source**: the frame's weather layer, `ctx.weather.metar(ids)` and `ctx.weather.taf(ids)` (frame INTEGRATION § 14), which keeps

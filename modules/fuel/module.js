@@ -2255,8 +2255,10 @@ function onPlanInput(e) {
       renderRinfo();
       break;
     case 'fl': { // le niveau pris en quittant le champ (ou Entrée), jamais à la frappe (ON_LEAVE, 24 déc. 2026)
-      const j = EC.judgeMark(e.target, 'fl', e.type, tt, S
-        .ctx); // invalide (« abc », vide, 0, FL999) : le champ est marqué, le vol et le devis gardent le dernier niveau valide
+      const j = EC.judgeMark(e.target, 'fl', e.type, tt, S.ctx, { // invalide (« abc », vide, 0, FL999) : le champ est marqué, le vol et le
+        kept: f.level?.ft > 0 ? String(Math.round(f.level.ft / 100)).padStart(3, '0') :
+          '' // devis gardent le dernier niveau valide, dit sous le champ (K2790)
+      });
       if (!j.ok) return;
       autoStop(); // SOG-0529 : un niveau saisi arrête la recherche de « Auto » ; il n'est jamais remplacé
       f.level = {
@@ -6280,7 +6282,8 @@ function autoSet(h) {
     auto: true
   };
   const i = S.body?.querySelector('[data-k="fl"]');
-  if (i) i.value = Math.round(h / 100);
+  if (i) i.value = Math.round(h / 100), EC.marquer(i,
+    ''); // K2790 : un niveau valide posé retire la marque et la ligne d'une saisie invalide
   renderPts();
   if (S.aloft) aloftApply();
   saveFlight();
@@ -6573,7 +6576,7 @@ function setLevel(ft) {
     ft
   };
   const i = S.body.querySelector('[data-k="fl"]');
-  if (i) i.value = Math.round(ft / 100);
+  if (i) i.value = Math.round(ft / 100), EC.marquer(i, '');
   renderPts(); // niveaux continués des points
   if (S.aloft) aloftApply(); // vent, ISA au niveau et leur source refaits au nouveau niveau (puis devis)
   saveFlight();
