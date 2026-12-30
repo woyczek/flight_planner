@@ -18465,6 +18465,63 @@ def k355(c):
     c.eq((len(with_net[2]), 'cycle 2610' in with_net[2][0] and 'UN700' in with_net[2][0] and 'non officiel' in with_net[2][0], with_net[3].count('xplane')), (1, True, 2), 'ONE review says the source (X-Plane, Navigraph, personnel), the cycle, the airway and « non officiel, à vérifier »; two legs are marked', what='review')
 
 
+@case('K3560', 'Route engine, X-Plane in RESERVE only (the ergonomist, 30 Dec 2026): a zone that has official legs of the last cycle, however few (one to nineteen), receives not one leg from the X-Plane network; a zone with none is served by it as before; « official network » is a fact of state (`official.network_state`: a declared source AND at least one leg read at the last cycle, or a proven NIL), never a count of legs',
+      'K', static=True,
+      rule='The user (30 Dec 2026): « je préfère que tu n\'utilise la base xplane qu\'en secours, les AIP en automatique d\'abord » (he said the same on 7 Oct: source data first, X-Plane and openAIP as fallback); the ergonomist: « un petit État qui publie douze voies a un réseau officiel de douze voies ». Before: an official zone of fewer than 20 legs received the X-Plane legs too (the union of both) and the threshold of 20 was the definition. The case is RED if the count comes back: a zone with four official legs that takes UN999 from the net, or a state function that says « absent » for a zone that has legs.')
+def k3560(c):
+    import gzip
+    import json
+    import os
+    import tempfile
+    RJ = _regen()
+    import route_fixture as RF
+    import xplane_net as X
+    from route_engine import import_books as I, plan as PL, view, results_cache
+    pt = lambda i, lat, lon: {'id': i, 'type': 'ICAO', 'lat': lat, 'lon': lon}
+    pos = {'PTAAA': (51.7, -1.0), 'PTBBB': (50.5, 4.0), 'PTCCC': (48.5, 9.0), 'PTDDD': (47.0, 13.0), 'PTEEE': (47.4, 14.0)}
+    air = lambda route, ids: [{'route': route, 'a': pt(a, *pos[a]), 'b': pt(b, *pos[b]), 'lower': 0, 'upper': 66000} for a, b in zip(ids, ids[1:])]
+    ways = air('L601', ['PTAAA', 'PTBBB', 'PTCCC', 'PTDDD', 'PTEEE'])
+    seg = lambda route, a, b: {'route': route, 'a': {'id': a[0], 'lat': a[1], 'lon': a[2]}, 'b': {'id': b[0], 'lat': b[1], 'lon': b[2]}, 'lower': 0, 'upper': 66000, 'dir': 'FB'}
+    net = {'schema': 1, 'source': 'X-Plane (Navigraph), personnel', 'cycle': '2610', 'zones': {
+        'yy': {'points': [], 'airways': [seg('UN700', ('PTEEE', *pos['PTEEE']), ('YYAAA', 46.0, 15.0)), seg('UN700', ('YYAAA', 46.0, 15.0), ('YYBBB', 44.2, 17.8))]},
+        'xx': {'points': [], 'airways': [seg('UN999', ('PTAAA', *pos['PTAAA']), ('PTEEE', *pos['PTEEE']))]}}}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        os.makedirs(data)
+        RF.make_base(data)
+        d = os.path.join(data, 'sia', 'base', 'xx', '2026-10-29')
+        rows = [['EGLL', 'LONDON HEATHROW', 51.47, -0.45, 83, 0, 0], ['LQXX', 'FAR AIRFIELD', 43.8, 18.3, 1700, 0, 0]]
+        for k, v in {'aeroindex': {'fields': ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar'], 'rows': rows}, 'points': [pt(k, *v) for k, v in pos.items()], 'navaids': [], 'airways': ways}.items():
+            with open(os.path.join(d, k + '.json'), 'w', encoding='utf-8') as f:
+                json.dump({'schema': 2, 'zone': 'xx', 'cycle': '2026-10-29', 'kind': k, 'data': v}, f)
+        rad = os.path.join(td, 'RAD_2611_v1_0.xlsx')
+        RF.write_xlsx(rad, RF.rad_sheets())
+        radz = os.path.join(data, 'route', 'rad.json.gz')
+        I.write(radz, I.merge([], [I.read_book(rad)[1]]))
+        fra = os.path.join(data, 'route', 'fra.json.gz')
+        with gzip.open(fra, 'wt', encoding='utf-8') as f:
+            json.dump([], f)
+        results_cache.ENABLED = False
+        from route_engine import engine
+        from route_engine import official as _official
+        _official.FACTS = ({'ps': ('primary', 'airac', ('points', 'airways'))}, lambda z: ('ps',) if z == 'xx' else ())      # a source DECLARED for the invented zone xx only: the real thresholds are NOT lowered (the zone has FOUR legs: the old threshold of 20 said « no official network »)
+        try:
+            X.save(data, net)
+            res = PL.compute(view.to_request({'action': 'compute', 'adep': 'EGLL', 'adest': 'LQXX', 'date': '2026-11-10T10:30', 'alternatives': False, 'proposals': False, 'fl': 350}), data, radz, fra)
+            p = res['primary']
+            state = [getattr(_official, 'network_state', lambda *a: ('missing', ''))(*a) for a in (('xx', 4), ('xx', 1), ('xx', 0), ('zz', 9))]
+            one = _official.is_official('xx', 1)
+        finally:
+            results_cache.ENABLED = True
+            _official.FACTS = None
+    legs = p.get('legs', [])
+    c.ok(bool(p.get('route')) and 'UN999' not in p['route'], str(p.get('route')), 'a zone with FOUR official legs is an official network: the segment UN999 of the X-Plane net of that zone is NOT used (before: it was, the zone being « below 20 legs »)')
+    c.ok(not [l for l in legs if l.get('src') == 'xplane' and l.get('source_zone') == 'xx'], str([(l.get('via'), l.get('source_zone')) for l in legs if l.get('src') == 'xplane']), 'no leg of the official zone comes from X-Plane')
+    c.ok('PTEEE UN700 YYBBB' in (p.get('route') or ''), str(p.get('route')), 'a zone with NO official leg (yy: nothing in the base) is still served by the X-Plane net, as before')
+    c.eq(state, [('official', 'read'), ('official', 'read'), ('absent', 'nothing-read'), ('absent', 'undeclared')], 'the state of a network is a fact: declared and at least one leg read at the last cycle (official), declared and none (absent, nothing-read), no declared source (absent, undeclared)', what='state')
+    c.eq((one, _official.MIN_OFFICIAL, engine.Nav.XPLANE_MIN_OFFICIAL), (True, 1, 1), 'one leg is an official network; the floor is « one », in the module and in the engine', what='floor')
+
+
 @case('K1611', 'X-Plane folder, ONE setting (SOG-0521 (1)): WITHOUT the personal-use tick the launcher opens `Output` only — never Custom Data nor Resources (the status says « unread », no cycle, nothing counted), the Output journals are listed, xplane/build refuses (not-personal) with the path saved; WITH the tick the folders are read; « use-root » drops an own Output setting only if the folder has an Output',
       'K', static=True,
       rule='The ergonomist (10 Dec 2026): the tick keeps the READING of the navigation data of X-Plane, not the knowledge of a path; the journals of Output are the pilot\'s data. The case is RED if the guard goes: a status without the tick that reads Custom Data, a build without the tick, an Output read through the tick, a use-root that drops the setting for nothing')
@@ -28155,16 +28212,16 @@ def k744(c):
     O.FACTS = ({'ps': ('primary', 'airac', ('points', 'airways')), 'sc': ('secondary', 'none', ('airways',)), 'pn': ('primary', 'airac', ('points',))}, lambda z: {'za': ('ps',), 'zb': ('sc',), 'zc': ('pn',), 'zd': ()}[z])
     try:
         c.eq((O.is_official('za', 20), O.is_official('za', 19), O.is_official('zb', 500), O.is_official('zc', 500), O.is_official('zd', 500), O.is_official('za', True), O.is_official('za', None), O.is_official('za', '30')),
-             (True, False, False, False, False, False, False, False), 'the definition: a primary source declared that announces airways AND 20 legs by kinds; 19 legs, a secondary source, a primary one that gives no airways, no source, a boolean, a text: not official', what='definition')
+             (True, True, False, False, False, False, False, False), 'the definition (30 Dec 2026, a fact of state, no count): a primary source declared that announces airways AND at least one leg by kinds at the last cycle; 19 legs are an official network; a secondary source, a primary one that gives no airways, no source, a boolean, a text: not official', what='definition')
         c.eq(sorted(O.zones([{'zone': 'za', 'fresh': 20}, {'zone': 'zb', 'fresh': 5}, {'zone': 'zd', 'fresh': 900}])), ['za'], 'zones() takes the coverage of the engine', what='zones')
     finally:
         O.FACTS = kept
     c.eq((O.is_official('it', 0), O.is_official('it', 20), O.is_official('ch', 19), O.is_official('ch', 20), O.is_official('fr', 1493), O.is_official('nat', 244), O.is_official('hu', 108), O.is_official('nl', 19), O.is_official('nl', 20), O.declared('it'), O.declared('nl'), O.declared('fr')),
-         (False, True, False, True, True, False, False, False, True, ['enav'], ['lvnl'], ['sia', 'sia_eaip_html']),
-         'the real tables: Italy (ENAV) and Switzerland (Skyguide) are official only from 20 legs read by kinds (not before: their reading is empty); France is; `nat` and Hungary have NO source declared that announces airways: « repli », whatever the old set holds; the Netherlands have one since the lot B (the package of LVNL): official from 20 legs read by kinds, like the others', what='real tables')
+         (False, True, True, True, True, False, False, True, True, ['enav'], ['lvnl'], ['sia', 'sia_eaip_html']),
+         'the real tables: Italy (ENAV) and Switzerland (Skyguide) are official as soon as one leg is read by kinds (30 Dec 2026: no count of legs; with none, their reading is empty); France is; `nat` and Hungary have NO source declared that announces airways: « repli », whatever the old set holds; the Netherlands have one since the lot B (the package of LVNL): official from one leg read by kinds, like the others', what='real tables')
     c.eq((O.fresh_of(25, '2026-10-01', '2026-10-01', ['/d/it/2026-10-01/airways.json']), O.fresh_of(25, '2026-10-01', '2026-10-01', ['/d/it/2026-10-01.json']), O.fresh_of(25, '2026-10-01', '2026-10-29', ['/d/it/2026-10-01/airways.json']), O.fresh_of(25, None, '2026-10-29', []), O.fresh_of(25, '2026-10-29', '2026-10-29', ['/d/it/2026-10-29/airways.json', '/d/it/2026-10-29/airways.json'])),
          (25, 0, 0, 0, 25), 'the legs of the LAST cycle by kinds: the whole old file (« 2026-10-01.json ») and an older cycle count none (they are the frozen set)', what='fresh')
-    c.eq((X.official is O, X.MIN_OFFICIAL, O.MIN_OFFICIAL), (True, 20, 20), 'xplane/build takes the SAME function as the engine, with the same threshold', what='one function')
+    c.eq((X.official is O, O.MIN_OFFICIAL), (True, 1), 'xplane/build takes the SAME module as the engine, whose floor is one leg (the 20 of `xplane.MIN_OFFICIAL` is the count of legs that carry a DIRECTION, not the definition of the network)', what='one function')
     import types
     old = [{'zone': 'zf', 'route': 'F1', 'src': None}, {'zone': 'zf', 'route': 'F2', 'src': None}, {'zone': 'zk', 'route': 'K1', 'src': None}]
     nav = types.SimpleNamespace(edges=list(old), coverage=[{'zone': 'zf', 'fresh': 0}, {'zone': 'zk', 'fresh': 25}])
@@ -28297,7 +28354,7 @@ def k747(c):
     sys.path.insert(0, str(ROOT / 'tools'))
     from route_engine import official as O
     importlib.import_module('regen.base_sources')
-    c.eq(O.MIN_OFFICIAL, 20, 'the official network is a declaration AND 20 legs by kinds at the last cycle')
+    c.eq(O.MIN_OFFICIAL, 1, 'the official network is a declaration AND at least one leg by kinds at the last cycle (30 Dec 2026: a fact of state, never a count of legs)')
     table = {'prim-air': ('primary', '', ('airways', 'points')), 'prim-noair': ('primary', '', ('points',)), 'second-air': ('secondary', '', ('airways',)), 'fall-air': ('fallback', '', ('airways',))}
     zones = {'xa': ['prim-air', 'second-air'], 'xb': ['prim-noair', 'second-air'], 'xc': ['fall-air'], 'xd': [], 'xe': ['prim-air', 'prim-noair']}
     saved = O._facts

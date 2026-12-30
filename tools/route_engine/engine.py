@@ -269,11 +269,10 @@ class Nav:
 
     TURN_MAX_DEG=100.0      # SOG-0501 : un virage plus serré que cela à un point de la route n'est pas pris (l'IFPS : « CRITICAL SHARP TURN » ; mesuré : refusés à 138° et 139°, le plus grand virage non refusé 68° : le seuil exact est entre les deux, 100° est PROVISOIRE et prudent)
     TURN_FREE_KINDS=('SID','STAR','APPROACH_LINK','FRA_GATE')      # les raccords de procédures et les portes ne virent pas « à un point de la route »
-    XPLANE_MIN_OFFICIAL=20      # un État dont la base a moins de tronçons de voie n'a pas de réseau officiel (même seuil que tools/regen/xplane.py)
+    XPLANE_MIN_OFFICIAL=1      # un tronçon lu au dernier cycle fait le réseau officiel d'une zone (official.MIN_OFFICIAL ; 30 déc. 2026, l'ergonome : X-Plane en secours seulement, jamais un compte de tronçons)
 
     def _xplane_overlay(self):
-        """SOG-0474 suite (Q-0108 : « les deux ») : le réseau dérivé des fichiers d'X-Plane (Navigraph) de l'utilisateur, lu dans data/local/xplane/ (tools/xplane_net.py, verbe xplane/build), n'est ajouté QUE pour les zones sans réseau officiel (moins de
-        XPLANE_MIN_OFFICIAL tronçons) et APRÈS le réseau officiel ; chaque tronçon porte `src: 'xplane'` (la revue le dit) ; un tronçon déjà là d'une source officielle (mêmes extrémités, même voie) n'est pas doublé. Personnel, local, jamais publié."""
+        """SOG-0474 suite (Q-0108 : « les deux ») : le réseau dérivé des fichiers d'X-Plane (Navigraph) de l'utilisateur, lu dans data/local/xplane/ (tools/xplane_net.py, verbe xplane/build), n'est ajouté QUE pour les zones sans réseau officiel (aucun tronçon lu au dernier cycle : `official.network_state`, un fait d'état et non un compte) et APRÈS le réseau officiel ; chaque tronçon porte `src: 'xplane'` (la revue le dit) ; un tronçon déjà là d'une source officielle (mêmes extrémités, même voie) n'est pas doublé. Personnel, local, jamais publié."""
         self.xplane=None
         try:
             import xplane_net

@@ -1,12 +1,12 @@
 """SOG-0738 : UNE SEULE définition du « réseau officiel » d'une zone, prise par le moteur (le repli X-Plane, `Nav._xplane_overlay`) ET par le verbe `xplane/build` (`tools/regen/xplane.py`).
 
-Une zone a un réseau officiel si l'une de ses sources DÉCLARÉES, de rang PRIMAIRE, annonce des voies (les tables de `tools/regen/base_sources.py` et les profils : `SOURCE_FACTS`, `sources_of`, aucune liste de zones écrite ici) ET si sa base par genres, au dernier cycle, en a au moins MIN_OFFICIAL (`fresh` : les tronçons lus dans le dossier du dernier cycle de la zone, jamais ceux d'un ancien jeu entier de repli, que le moteur lit encore faute de mieux : le JEU FIGÉ).
+Une zone a un réseau officiel si l'une de ses sources DÉCLARÉES, de rang PRIMAIRE, annonce des voies (les tables de `tools/regen/base_sources.py` et les profils : `SOURCE_FACTS`, `sources_of`, aucune liste de zones écrite ici) ET si sa base par genres, au dernier cycle, en a au moins MIN_OFFICIAL, soit UN (30 déc. 2026, l'ergonome : « sans réseau officiel » est un FAIT d'état, jamais un compte de tronçons : un petit État qui publie douze voies a un réseau officiel de douze voies ; X-Plane n'est qu'en secours, pour une zone dont l'AIP n'a rien donné au dernier cycle) (`fresh` : les tronçons lus dans le dossier du dernier cycle de la zone, jamais ceux d'un ancien jeu entier de repli, que le moteur lit encore faute de mieux : le JEU FIGÉ).
 
 Ordre par zone : le réseau officiel ; sinon le repli X-Plane du poste (`data/local/xplane/net_<cycle>.json`) ; sinon le jeu figé. Le repli REMPLACE le jeu figé d'une zone (`freeze`) mais celui-ci n'est jamais purgé : il reste gardé dans `nav.frozen[zone]`, marqué « périmé » (`frozen: True` sur sa ligne de couverture), et resert (`restore`) quand le repli est vide ou illisible. Sans repli construit, rien ne change : aucune arête n'est retirée.
 """
 import os
 
-MIN_OFFICIAL = 20
+MIN_OFFICIAL = 1      # un tronçon lu au dernier cycle suffit : le réseau officiel est un fait d'état (`network_state`), plus un compte (avant le 30 déc. 2026 : 20)
 FACTS = None      # (SOURCE_FACTS, sources_of) : par défaut ceux de tools/regen/base_sources.py, lus à la demande ; les cas posent des tables inventées
 
 
@@ -102,13 +102,22 @@ def route_sections(data, rel):
         return None
 
 
+def network_state(zone, fresh, data=None):
+    """Le FAIT d'état du réseau officiel d'une zone, `(état, cause)` : ('official', 'read') une source primaire déclarée annonce des voies ET `fresh` (les tronçons de sa base par genres au dernier cycle) en compte au moins MIN_OFFICIAL ; ('nil', 'proven') (avec `data`) sa source primaire PROUVE ses sections de routes NIL ; ('absent', 'nothing-read') une source est déclarée mais rien n'est lu au dernier cycle (prise ou lecture en échec, compte exigé, rien publié encore) ; ('absent', 'undeclared') aucune source primaire déclarée ne donne de voies. Une lecture PARTIELLE qui laisse des tronçons du dernier cycle est « officielle » : X-Plane ne les complète pas. Pure : le moteur (`Nav._xplane_overlay`) et le verbe `xplane/build` lisent LE MÊME fait."""
+    if isinstance(fresh, int) and not isinstance(fresh, bool) and fresh >= MIN_OFFICIAL and declared(zone):
+        return 'official', 'read'
+    if data is not None and zone in nil_zones(data):
+        return 'nil', 'proven'
+    return 'absent', ('nothing-read' if declared(zone) else 'undeclared')
+
+
 def is_official(zone, fresh, minimum=None, data=None):
-    """La zone a un réseau officiel : une source primaire déclarée annonce des voies ET `fresh` (les tronçons de sa base par genres au dernier cycle) en compte au moins MIN_OFFICIAL ; ou (SOG-0745, avec `data`) sa source primaire PROUVE ses sections de routes NIL : un réseau officiel VIDE."""
+    """La zone a un réseau officiel (`network_state` n'est pas « absent » ; `minimum` pose un autre plancher que MIN_OFFICIAL, pour les cas) : une source primaire déclarée annonce des voies ET `fresh` (les tronçons de sa base par genres au dernier cycle) en compte au moins MIN_OFFICIAL ; ou (SOG-0745, avec `data`) sa source primaire PROUVE ses sections de routes NIL : un réseau officiel VIDE."""
     return (isinstance(fresh, int) and not isinstance(fresh, bool) and fresh >= (MIN_OFFICIAL if minimum is None else minimum) and bool(declared(zone))) or (data is not None and zone in nil_zones(data))
 
 
 def zones(coverage, minimum=None, data=None):
-    """L'ensemble des zones officielles d'une couverture (`Nav.coverage`) ; `minimum` : le seuil (20 par défaut ; les cas d'une base inventée le baissent) ; avec `data`, les zones à réseau officiel VIDE prouvé NIL en plus (SOG-0745), même sans entrée dans la couverture."""
+    """L'ensemble des zones officielles d'une couverture (`Nav.coverage`) ; `minimum` : le plancher (MIN_OFFICIAL, un tronçon, par défaut) ; avec `data`, les zones à réseau officiel VIDE prouvé NIL en plus (SOG-0745), même sans entrée dans la couverture."""
     return {c['zone'] for c in coverage if is_official(c['zone'], c.get('fresh'), minimum)} | (nil_zones(data) if data else set())
 
 
