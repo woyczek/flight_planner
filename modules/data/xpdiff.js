@@ -76,7 +76,7 @@ function resultHtml(r) {
     open = `<p class="d-verbs"><button type="button" data-act="xpdiff-open">${esc(tt(TXD.open))}</button></p>`;
   if (!r.n && !r.ignored) return `${line('f-muted f-ok', tt(TXD.none, { f: r.f }), ' data-xd-result role="status"')}${open}`;
   const shown = r.countries.slice(0, MAX_SHOWN).join(', ') + (r.countries.length > MAX_SHOWN ? ` ${tt(TXD.more, { n: r.countries.length - MAX_SHOWN })}` : '');
-  return `${line('f-muted f-ok', tt(TXD.done, { n: r.n, f: r.f }), ' data-xd-result role="status"')}${line('f-muted', tt(TXD.counts, { a: r.counts[0], b: r.counts[1], c: r.counts[2], d: r.counts[3] }))}${r.truncated ? line('f-muted f-warn', tt(TXD.stops, { a: r.n, b: gaps }), ' data-xd-stops') : ''}${r.countries.length ? line('f-muted', tt(TXD.countries, { k: r.countries.length, l: shown }), ' data-xd-countries') : ''}${r.ignored ? line('f-muted f-warn', tt(TXD.ignored, { k: r.ignored }), ' data-xd-ignored') : ''}${open}`;
+  return `${line('f-muted f-ok', tt(TXD.done, { n: r.n, f: r.f }), ' data-xd-result role="status"')}${line('f-muted', tt(TXD.counts, { a: r.counts[0], b: r.counts[1], c: r.counts[2], d: r.counts[3] }))}${r.truncated ? line('f-muted f-warn', tt(TXD.stops, { a: r.n, b: gaps }), ' data-xd-stops') : ''}${r.countries.length ? line('f-muted', tt(TXD.countries, { k: r.countries.length, l: shown }), ' data-xd-countries') : ''}${r.ignored ? line('f-muted f-warn', r.ignored === 1 ? tt(TXD.ignoredOne) : tt(TXD.ignoredMany, { k: r.ignored }), ' data-xd-ignored') : ''}${open}`;
 }
 /** Le bloc, dans un pli fermé au bas de la carte : '' sans le verbe ou sans la lecture du dossier ; sinon son titre, sa phrase, le bouton (grisé avec la raison écrite à côté, ou pendant une opération) et, après un
  *  geste réussi, le résultat avec « Ouvrir le dossier des données ». `busy` : une opération tourne (la carte l'a). */
@@ -95,7 +95,7 @@ export function xpdiffHtml(busy) {
     key: 'xpdiff',
     open: m.open,
     title: tt(TXD.title),
-    body: `<p class="f-muted">${esc(tt(TXD.what))}</p><p class="d-verbs"><button type="button" class="primary" data-act="xpdiff-write"${off}>${esc(tt(TXD.write))}</button></p>${why ? `<p class="f-muted" data-xd-why>${esc(tt(TXD.blocked[why]))}</p>` : ''}${m.working ? `<p class="f-muted" role="status">${esc(tt(TXD.running))}</p>` : ''}${m.result ? resultHtml(m.result) : ''}`
+    body: `<p class="f-muted">${esc(tt(TXD.what))}</p><p class="d-verbs"><button type="button" data-act="xpdiff-write"${off}>${esc(tt(TXD.write))}</button></p>${why ? `<p class="f-muted" data-xd-why>${esc(tt(TXD.blocked[why]))}</p>` : ''}${m.working ? `<p class="f-muted" role="status">${esc(tt(TXD.running))}</p>` : ''}${m.result ? resultHtml(m.result) : ''}`
   });
 }
 /** Le bloc du chapitre `xplane-diff` (niveau de la table de meta.js) : rien au-dessous de ce niveau. */

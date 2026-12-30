@@ -54,10 +54,16 @@ export const TXD = {
     'Die Datei endet bei {a} Zeilen von {b} Abweichungen.',
     'El archivo se detiene en {a} líneas de {b} diferencias.'
   ],
-  ignored: ['{k} tronçon(s) officiel(s) illisible(s) écarté(s) : le fichier est incomplet, ce n’est pas « aucun écart ».',
-    '{k} official leg(s) set aside as unreadable: the file is incomplete, this is not “no gap”.',
-    '{k} amtliche(s) Teilstück(e) als unlesbar übergangen: Die Datei ist unvollständig, das heißt nicht „keine Abweichung“.',
-    '{k} tramo(s) oficial(es) ilegible(s) descartado(s): el archivo está incompleto, no significa «ninguna diferencia».'
+  // les tronçons officiels que la lecture n'a pas pu comparer : deux formes (un, plusieurs), jamais avec « Aucun écart »
+  ignoredOne: ['1 tronçon officiel illisible n’a pas été comparé : le fichier est incomplet.',
+    '1 unreadable official leg was not compared: the file is incomplete.',
+    '1 unlesbares amtliches Teilstück wurde nicht verglichen: Die Datei ist unvollständig.',
+    '1 tramo oficial ilegible no se comparó: el archivo está incompleto.'
+  ],
+  ignoredMany: ['{k} tronçons officiels illisibles n’ont pas été comparés : le fichier est incomplet.',
+    '{k} unreadable official legs were not compared: the file is incomplete.',
+    '{k} unlesbare amtliche Teilstücke wurden nicht verglichen: Die Datei ist unvollständig.',
+    '{k} tramos oficiales ilegibles no se compararon: el archivo está incompleto.'
   ],
   folderFail: ['Le dossier des données n’a pas pu être ouvert.', 'The data folder could not be opened.',
     'Der Datenordner konnte nicht geöffnet werden.',

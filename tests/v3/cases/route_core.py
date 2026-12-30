@@ -4169,7 +4169,7 @@ calls.length = 0;
 await Promise.all([M.xpdiffGesture('xpdiff-write', true), M.xpdiffGesture('xpdiff-write', true)]);      // two touches = ONE job
 out.sent = calls.map(x => [x[0], x[1].set, x[1].verb, x[1].args]);
 const html = M.xpdiffHtml(false);
-out.result = { has: /data-xd-result/.test(html), n7: html.includes('7 ligne'), file: html.includes('differential_2610.txt'), counts: html.includes('Sens absent : 3') && html.includes('niveaux contraires : 1'), ignored: html.includes('2 tronçons officiels illisibles écartés'), open: btn(html).map(b => b[0]),
+out.result = { has: /data-xd-result/.test(html), n7: html.includes('7 ligne'), file: html.includes('differential_2610.txt'), counts: html.includes('Sens absent : 3') && html.includes('niveaux contraires : 1'), ignored: html.includes('2 tronçons officiels illisibles n’ont pas été comparés : le fichier est incomplet.'), open: btn(html).map(b => b[0]),
   leak: /[A-Za-z]:[\\/]|\\\\/.test(html) };
 // the other results: stopped at the bound (totals kept), fourteen countries, nothing to say, nothing to say but set aside, hostile countries
 const shown = async a => { answer = { state: 'done', result: a }; await M.xpdiffGesture('xpdiff-write', true); return M.xpdiffHtml(false); };
@@ -4179,7 +4179,10 @@ out.stop = { line: stop.includes('Le fichier s’arrête à 5 lignes sur 7 écar
 const none = await shown({ ...GOOD_ANSWER, lines: 0, counts: {}, countries: [] });
 out.none = [none.includes('Aucun écart entre la base et X-Plane : le fichier « differential_2610.txt » ne porte que ses totaux par pays.'), none.includes('Écrit :'), /data-act="xpdiff-open"/.test(none)];
 const aside = await shown({ ...GOOD_ANSWER, lines: 0, counts: {}, countries: [], ignored: 3 });
-out.aside = [aside.includes('Aucun écart'), aside.includes('Écrit : 0 ligne'), aside.includes('3 tronçons officiels illisibles écartés')];
+out.aside = [aside.includes('Aucun écart'), aside.includes('Écrit : 0 ligne'), aside.includes('3 tronçons officiels illisibles n’ont pas été comparés : le fichier est incomplet.')];
+const one = await shown({ ...GOOD_ANSWER, lines: 0, counts: {}, countries: [], ignored: 1 });
+out.aside.push(one.includes('1 tronçon officiel illisible n’a pas été comparé : le fichier est incomplet.'), /f-warn" data-xd-ignored/.test(one));
+out.primary = /class="primary"/.test(M.xpdiffHtml(false));
 const hostile = await shown({ ...GOOD_ANSWER, countries: ['C:\\x', '<b>', 'aa', 'AA', 'z9', 'zz'] });
 out.hostileCountries = [hostile.includes('2 pays : AA, ZZ'), hostile.includes('<b>')];
 await shown(GOOD_ANSWER);
@@ -4215,9 +4218,10 @@ console.log(JSON.stringify(out));
     c.eq([out['langs'], out['reasons']], [[], sorted(['not-personal', 'not-configured', 'missing', 'not-xplane', 'refused', 'no-network', 'no-zones', 'no-legs', 'unreadable', 'write-failed'])],
          'every text is [fr, en, de, es] and the reasons are exactly the closed codes of the verb', what='four languages')
     c.eq([out['untrusted'], out['sent']], [0, [['regen/job', 'xplane', 'diff', {}]]], 'a click that is not a real one sends nothing; two touches are ONE job; the page sends the verb xplane/diff with `{}` and nothing else', what='gesture')
+    c.eq(out['primary'], False, '« Écrire le différentiel » is a SECONDARY button: « Enregistrer » stays the only main action of the card', what='secondary')
     c.eq([out['stop'], out['none'], out['aside'], out['hostileCountries']],
-         [{'line': True, 'warn': True, 'countries': True, 'words': False}, [True, False, True], [False, True, True], [True, False]],
-         'stopped at the bound: its own warning line with the numbers (« s\'arrête à 5 lignes sur 7 écarts », the counts stay the totals), twelve countries then « et n autres »; no gap: said, with the file; legs set aside: never « aucun écart »; a country code that is not two letters is dropped', what='results')
+         [{'line': True, 'warn': True, 'countries': True, 'words': False}, [True, False, True], [False, True, True, True, True], [True, False]],
+         'stopped at the bound: its own warning line with the numbers (« s\'arrête à 5 lignes sur 7 écarts », the counts stay the totals), twelve countries then « et n autres »; no gap: said, with the file; legs not compared: their own warning line in two forms (one, several), never « aucun écart »; a country code that is not two letters is dropped', what='results')
     c.eq(out['result'], {'has': True, 'n7': True, 'file': True, 'counts': True, 'ignored': True, 'open': ['xpdiff-write', 'xpdiff-open'], 'leak': False},
          'after a success: the number of lines, the NAME of the file, the four counts, the legs set aside (a warning line), and « Ouvrir le dossier des données »; no path', what='result')
     c.eq([out['opened'], out['noteOpen'][1]], [[['folders/open', {'id': 'data'}]], 'err'], 'the open gesture sends the folder id alone (the gesture of Réglages); a failure is a notification', what='open')
