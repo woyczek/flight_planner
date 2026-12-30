@@ -24158,7 +24158,7 @@ _K3511_TRAP = """(() => { let real; window.__crReads = 0; window.__seen = []; wi
 @case('K3511', 'Fuel, step Flight: under the aircraft of the fleet, where it is and what it has on board (the line of Flotte, without the hours); under the slider « Emport », '
       '« à ajouter : 2 046 kg (640 kg à bord au …) », which follows the slider; the aircraft elsewhere than the departure: one line, no « à ajouter », nothing blocked; an aircraft '
       'out of the fleet: no line and NO reading of the reports', 'K',
-      tags=('fuel',), designs=('standard',), screens=False, langs4=True,
+      tags=('fuel',), designs=('standard',), screens=True, langs4=True,
       rule='SOG-0992 (the ergonomist, 30 Dec 2026, mock-up « BON »; the user: « la position des aéronefs, et la quantité de carburant à bord »): ONE computation, '
       'modules/aircraft/fleet_state.js through `stateOf` of fleet_state_read.js; the reading leaves AFTER the quote, once per opening and per registration, only for a registration '
       'of the current fleet, and ONLY when the device holds ALL the reports at the revision of the tree (`holdsAll`, Frame a52b19633c), read in what it holds (`heldPaths`, `read(…, { cached: true })`, Frame c6e149a1d1); fuel on board unknown: said by the line, no « à ajouter ». Invented F-XQ34, F-XQ99, LFXC, LFXD, clock on 12 June 2027. Red before: no line')
@@ -24173,6 +24173,8 @@ def k3511(c):
     at = c.js(_K3511_READ)[0][0]
     c.ok(at.startswith('LFXC, ') and len(at) > 8 and '2027-06-10' not in at, at, 'the line says the aerodrome, then the day in words')
     day = at[len('LFXC, '):]
+    if c.lang == 'fr':
+        c.eq(day, '10 juin', 'the report of 10 June 2027, said in words (by hand, not copied from the screen), at 390 and at 1280', what='the day')
     carried = c.js("() => +String(document.querySelector('[data-module=fuel] [data-k=ldfueln]').value).replace(/[^0-9]/g, '')")
     onb, addw, nonew, awayw, unk = (norm(x) for x in _K3511_SAID[c.lang])
     add = lambda n: addw.replace('{n}', str(n)).replace('{d}', day)
