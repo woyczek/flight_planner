@@ -1670,7 +1670,7 @@ function firstHtml(s, r, m, drawn, why, say) {
       const ch = m ? choiceHtml(s, MS.pilotView(m, [], { mine: false }) || m) : '',
         cat = kindLine.length || flownBadge ? `<span class="f-muted">${esc(kindLine.join(' · '))}${kindLine.length && flownBadge ? ' ' : ''}${flownBadge}</span>` : '';
       return cat || ch ? `<div class="ms-catline" data-cat>${cat}${ch}</div>` : '';
-    })()}${LG.noteHtml(s, say, [], 'sheet')}${LG.noteHtml(s, say, ['title'])}
+    })()}${LG.noteHtml(s, say, ['title'])}${LG.noteHtml(s, say, [], 'sheet')}
     ${s.co?.filter ? coHtml(s, r) : ''}
     ${m?.summary ? `<div class="ms-summary" data-summary><h3>${esc(s.tt(TX.sumTitle))}</h3><p data-sumtext>${esc(sumCut(m.summary))}</p>${m.summary.length > SUM_MAX ? `<button type="button" class="f-linkbtn" data-do="detail" data-readmore>${esc(s.tt(TX.readMore))}</button>` : ''}${LG.noteHtml(s, say, ['summary'])}</div>` : ''}
     ${m ? risks.length ? `<div data-risks><h3>${esc(s.tt(TX.risks))}</h3><ul class="ms-lines">${risks.slice(0, 3).map(x => `<li data-risk>${esc(x.hazard)}${x.mitigation ? ` → ${esc(x.mitigation)}` : ''}</li>`).join('')}</ul>${risks.length > 3 ? `<details class="ms-more" data-riskmore><summary class="f-muted">${esc(s.tt(TX.more, { n: risks.length - 3 }))}</summary><ul class="ms-lines">${risks.slice(3).map(x => `<li data-risk>${esc(x.hazard)}${x.mitigation ? ` → ${esc(x.mitigation)}` : ''}</li>`).join('')}</ul></details>` : ''}${LG.noteHtml(s, say, ['risks'])}</div>` :
@@ -1709,7 +1709,7 @@ function detailHtml(s, r, m, say) {
     dl = (k, v) => v ? `<dt>${esc(s.tt(k))}</dt><dd>${esc(v)}</dd>` : '',
     load = `<dl class="f-dl">${dl(TX.operation, r.operation)}${dl(TX.route, [dep, arr].filter(Boolean).join(' → '))}${dl(TX.aircraft, ac)}${dl(TX.block, hmm(m.estimate?.blockMin || r.blockMin))}${dl(TX.payload, m.payload.description)}${dl(TX.massKg, m.payload.massKg !== null ? String(m.payload.massKg) : '')}${dl(TX.pax, m.payload.passengers !== null ? String(m.payload.passengers) : '')}</dl>${m.constraints?.length ? `<ul class="ms-lines">${m.constraints.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`;
   // la place du bouton documentation (SOG-0084, § 10.46) et l'historique des affectations (lot 5) viendront après la charge
-  return `<button type="button" class="ms-tofirst" data-do="first">${esc(s.tt(TX.back))}</button>
+  return `<button type="button" class="ms-tofirst" data-do="first">${esc(s.tt(TX.back))}</button>${say ? `<div class="ms-langtop">${LG.noteHtml(s, say, [], 'sheet')}</div>` : '' /* au téléphone, le Détail est un écran à lui : le lien y est aussi */}
     ${sec('sum', TX.sumTitle, sum, true)}${sec('desc', TX.secDesc, said(desc.join(''), 'detailed_description', 'notes'), true)}${sec('obj', TX.secObj, said(obj, 'objectives'))}${sec('zones', TX.secZones, zones)}${sec('rdv', TX.secRdv, rdv)}${sec('route', TX.secRoute, route)}${sec('maps', TX.secMaps, said(maps, 'maps'))}${sec('payload', TX.secPayload, load)}${sec('suivi', TX.svTitle, FL.suiviHtml(s, r, { TX, esc, day }) + RF.chosenHtml(s, r, { esc }), true)}`;
 }
 /** Les images héritées d'une mission sans coordonnées (le dossier de la mission, un nom de fichier vérifié par le lecteur) : lues en

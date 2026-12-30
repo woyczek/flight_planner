@@ -4,10 +4,11 @@
 // Une traduction n'est jamais montrée en silence quand elle peut être périmée. À côté d'elle, le fichier garde l'empreinte du texte français
 // dont elle vient, et la sienne (`translated_from`, écrites par « Ajouter des missions »). À la lecture, chaque texte est dans l'un de ces états :
 //   ''        pas de traduction, ou la même : le français, sans phrase ;
-//   'ok'      l'empreinte est celle du français, et l'auteur a dit « Tout est vérifié » : la traduction, sans phrase ;
+//   'ok'      l'empreinte est celle du français, et l'auteur a dit « Tout est vérifié » : la traduction, le lien seul, sans phrase ;
 //   'late'    le français a changé depuis (ou les deux listes n'ont plus le même nombre de lignes) : le français, la phrase, le lien ;
 //   'unknown' jamais comparés (aucune empreinte, ou l'auteur n'a pas encore vérifié) : la traduction, la phrase, le lien.
 //
+// Dès qu'une traduction est montrée à la place du français, le lien « Voir le texte français » est là (l'ergonome, 30/12).
 // Le lien vaut pour CETTE ouverture de la fiche : `flip` vit dans s.open, il n'est écrit nulle part.
 //
 // Restent en français : les tiroirs et les événements (leurs textes ne passent pas ici), la liste et le registre (leurs titres viennent du
@@ -33,6 +34,8 @@ const esc = globalThis.FrameEsc;
 export const KEYS = ['title', 'summary', 'detailed_description', 'objectives', 'notes', 'risks', 'maps'];
 /** La clé du fichier, au premier niveau. */
 export const STAMPS = 'translated_from';
+/** Les langues de l'écran autres que le français : une empreinte n'est écrite que pour elles, quoi que le fichier contienne. */
+const LANGS = ['en', 'de', 'es'];
 const RISK = ['hazard', 'consequence', 'mitigation'];
 
 const TX = {
@@ -127,7 +130,7 @@ const marks = v => /^(f[0-9a-f]{8})-(f[0-9a-f]{8})$/.exec(text(v))?.slice(1) || 
  *  traduction peut être en retard) ; une traduction refaite en reçoit une neuve. */
 export function stamps(doc) {
   const out = {};
-  for (const lang of Object.keys(plain(plain(doc)?.i18n) || {})) {
+  for (const lang of LANGS) {
     const had = plain(own(doc[STAMPS], lang)) || {},
       row = {};
     for (const key of KEYS) {
@@ -187,14 +190,14 @@ export function translated(doc, lang, keys) {
 }
 
 /** Dans quel texte se lit un état : la traduction ? Le lien (`flip`) renverse ce qui se montre d'abord. */
-const inLang = (state, flip) => state === 'ok' || (state === 'late' ? !!flip.late : state === 'unknown' && !flip.unknown);
+const inLang = (state, flip) => state === 'late' ? !!flip.late : (state === 'ok' || state === 'unknown') && !flip[state];
 
 /** Voir l'en-tête. La mission rendue est celle du lecteur (mêmes bornes, mêmes nettoyages) sur le document dans la langue ; celle du
  *  fichier quand rien n'est à traduire. Le même objet d'un dessin à l'autre tant que rien ne change. */
 export function sayOf(o, lang, waiting) {
   if (!o?.mission || !o.doc || lang === 'fr') return null;
   const flip = o.flip || {},
-    sig = [lang, !!waiting, !!flip.late, !!flip.unknown].join();
+    sig = [lang, !!waiting, !!flip.ok, !!flip.late, !!flip.unknown].join();
   if (o.say?.sig === sig && o.say.doc === o.doc) return o.say;
   const states = statesOf(o.doc, lang, waiting),
     keys = KEYS.filter(k => inLang(states[k], flip));
@@ -209,28 +212,31 @@ export function sayOf(o, lang, waiting) {
 
 /** Voir l'en-tête : le lien touché. */
 export function toggle(o, state) {
-  if (o && (state === 'late' || state === 'unknown')) o.flip = {
+  if (o && (state === 'ok' || state === 'late' || state === 'unknown')) o.flip = {
     ...o.flip,
     [state]: !o.flip?.[state]
   };
 }
 
-/** L'état de tous les textes traduits quand c'est le même et qu'il se dit : UNE phrase pour la fiche ; '' sinon. */
+/** L'état de tous les textes traduits quand c'est le même : UNE phrase, UN lien pour la fiche ; '' sinon. */
 const oneState = states => {
   const all = [...new Set(Object.values(states).filter(Boolean))];
-  return all.length === 1 && all[0] !== 'ok' ? all[0] : '';
+  return all.length === 1 ? all[0] : '';
 };
 
-/** Voir l'en-tête. `where` : 'sheet', la phrase de toute la fiche (sous son titre) ; 'text', celle de ces textes, à leur place, tue quand la
- *  fiche l'a déjà dite ; 'page', celle de ces textes toujours (la liseuse, où la fiche ne se voit pas). */
+/** Voir l'en-tête. `where` : 'sheet', pour toute la fiche (sous son titre) : la phrase commune, ou le lien des textes à jour ; 'text', la
+ *  phrase de ces textes, à leur place, tue quand la fiche l'a déjà dite ; 'page', pour ces textes toujours (la liseuse, où la fiche ne se
+ *  voit pas). */
 export function noteHtml(s, say, keys, where = 'text') {
   if (!say) return '';
   const one = oneState(say.states),
-    here = where === 'sheet' ? [one] : where === 'text' && one ? [] : [...new Set(keys.map(k => say.states[k]))];
-  return here.filter(k => k === 'late' || k === 'unknown').map(k => {
+    of = keys.map(k => say.states[k]),
+    told = of.filter(k => k !== 'ok'),
+    here = where === 'sheet' ? [one || Object.values(say.states).find(k => k === 'ok')] : where === 'page' ? of : one ? [] : told;
+  return ['late', 'unknown', 'ok'].filter(k => here.includes(k)).map(k => {
     const on = inLang(k, say.flip),
       words = k === 'late' && on ? TX.lateShown : TX[k];
-    return `<p class="ms-lang" data-lang-state="${k}"><span class="f-warn">${esc(s.tt(words))}</span> <button type="button" class="f-linkbtn" data-do="mslang" data-state="${k}">${esc(s.tt(on ? TX.toFrench : TX.toLang))}</button></p>`;
+    return `<p class="ms-lang" data-lang-state="${k}">${words ? `<span class="f-warn">${esc(s.tt(words))}</span> ` : ''}<button type="button" class="f-linkbtn" data-do="mslang" data-state="${k}">${esc(s.tt(on ? TX.toFrench : TX.toLang))}</button></p>`;
   }).join('');
 }
 
@@ -243,4 +249,5 @@ export const readerOf = s => s.open?.say ? {
 
 /** La phrase et son lien : l'encre des avertissements du cadre (.f-warn), les deux alignés sur le même bord. */
 export const STYLE = `[data-module="missions"] .ms-lang{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px;margin:4px 0 8px}
-[data-module="missions"] .ms-lang>.f-linkbtn{padding-inline:0;margin-inline:0}`;
+[data-module="missions"] .ms-lang>.f-linkbtn{padding-inline:0;margin-inline:0}
+@container (min-width: 850px){[data-module="missions"] .ms-langtop{display:none}} /* la fiche est à côté : elle le dit déjà */`;

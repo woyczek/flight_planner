@@ -139,11 +139,12 @@ on the same data. The CPCO (authoring) stays V2 until rebuilt as the third appli
   publishing stay possible. N399.
 - **The sheet in the language of the screen** (`sheet_lang.js`, 30 Dec 2026): title, summary, description, objectives, notes, risks and
   captions of the maps, in the sheet and in the page by page reader. Each text has a state, read from `i18n` and `translated_from`
-  (`FORMAT_MISSION.md` § 5 ter): no translation → French, nothing said; up to date → the translation, nothing said; late (the French has
+  (`FORMAT_MISSION.md` § 5 ter): no translation → French, nothing said; up to date → the translation, a link to the French, no sentence; late (the French has
   changed, or the two lists no longer have the same number of lines) → French first, the sentence, a link to the translation; never
   compared (no fingerprint, or the author has not said « Tout est vérifié ») → the translation, the sentence, a link to the French. One
   sentence for the whole sheet when all its translated texts are in the same state, otherwise one under each text concerned; the reader
-  says it on the page. The choice made by the link lasts for this opening and is written nowhere. **Limit**: the drawers, the events, the list, the registry, the
+  says it on the page. Wherever a translation stands in the place of the French, the link to the French text is there (on a phone, on the
+  Detail screen too). The choice made by the link lasts for this opening and is written nowhere. **Limit**: the drawers, the events, the list, the registry, the
   workshop and the exports (the downloaded sheet too) stay in French. N400, N401.
 - **Before the V2 editor goes** (the ergonomist, 29 Dec 2026), « Autres réglages » must also offer what its form still has alone: the
   aircraft imposed on each team (`TYPES_EQUIPES`), the subtype (`SOUS_TYPE`), a second theatre, a foreign theatre with its country,

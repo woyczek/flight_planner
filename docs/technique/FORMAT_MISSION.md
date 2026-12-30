@@ -522,7 +522,7 @@ another language, lists in the order of the French ones, `maps` and `events` by 
 
 `translated_from: { <language>: { <text>: "<French>-<translation>" } }`, at the top level: the fingerprints of the French text each
 translation comes from and of the translation itself (`modules/missions/sheet_lang.js`; not events nor tracks, which the sheet does not show). Written by « Ajouter des missions », never
-by an author or an assistant. Added again, a file keeps the value of a translation that has not changed (it may be late); a translation
+by an author or an assistant, and for `en`, `de` and `es` only. Added again, a file keeps the value of a translation that has not changed (it may be late); a translation
 written again gets a new one. A fingerprint says that a text changed; it protects nothing.
 
 ## 6. Open points

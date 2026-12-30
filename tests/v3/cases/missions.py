@@ -21671,15 +21671,17 @@ _LANG_PURE = """async (docs) => { const L = await import('/modules/missions/shee
   const odd = JSON.parse('{"title":"T","notes":["a"],"translated_from":{"en":"x","__proto__":{"title":"y"}},"i18n":{"en":{"title":{"a":1},"notes":"b","risks":7,"maps":[1],"objectives":null},"fr":3,"__proto__":{"title":"z"}}}');
   return { none: of(base), pending: of(marked, C.pending(marked)), ok: of(checked), more: of(more).risks, kept: [again.translated_from.en.title === marked.translated_from.en.title, of(again, true).title, of(again, true).notes],
     redone: [of(redone).title, L.statesOf(redone, 'de').title, of(hand).title], same: of(same).title, odd: [of(odd), !!L.stamps(odd), L.translated(odd, 'en', L.KEYS).title],
+    tongues: Object.keys(L.stamps({ title: 'T', i18n: { it: { title: 'x' }, fr: { title: 'y' }, en: { title: 'z' } } })),
     hole: L.translated({ maps: [null, 'carte.png', { id: 'a', description: 'Vue' }], i18n: { en: { maps: { '': 'x', a: 'View' } } } }, 'en', L.KEYS).maps, untouched: JSON.stringify(base) === JSON.stringify(load(docs.base)),
     comment: C.withMark('# un commentaire\\n' + docs.base, Y).startsWith('# un commentaire') } }"""
 
 
-@case('N400', 'Missions › the sheet in the language of the screen, one mission per state: a translation up to date is shown without a word; French changed '
+@case('N400', 'Missions › the sheet in the language of the screen, one mission per state: a translation up to date is shown without a sentence, with the link to the French text; French changed '
       'since: the French text first, « This text is newer than its translation. » and the link to it; never compared: the translation, the sentence and the '
       'link to the French text; no translation: French without a word; one text changed alone: said under that text; the choice lasts for this opening only',
       'N', tags=('missions',), designs=('standard',), screens=True, langs4=True,
       rule='the ergonomist, 30 Dec 2026 (mock-up fiche_langue_390_b, b2, c): « jamais une traduction périmée servie en silence »; the choice is written nowhere; '
+           'the same day: « Dès qu’une traduction est affichée à la place du français, le lien « Voir le texte français » est là, toujours »; '
            'the ink is the one of the existing warnings; invented missions')
 def n400(c):
     import datetime
@@ -21695,6 +21697,7 @@ def n400(c):
          'a risk more than its translation is late; a file that comes back keeps its fingerprints; the same text in both languages says nothing', what='states 2')
     c.eq(r['redone'], ['ok', 'late', 'unknown'], 'a translation written again and added again is up to date, the German one left as it was is late; one changed by hand is compared to nothing',
          what='written again')
+    c.eq(r['tongues'], ['en'], 'fingerprints for the languages of the screen only, whatever the file holds', what='languages')
     c.eq(r['hole'], [None, 'carte.png', {'id': 'a', 'description': 'View'}], 'an empty line of the list of maps stays as it is (Sécurisation, C1)', what='empty map')
     c.ok(r['untouched'] and r['comment'] and isinstance(r['odd'][2], str), r, 'the document read is not changed, its comments stay, odd values never raise')
     new = dict(title='Relève avancée', summary='Le gardien part plus tôt.', notes=('Une.', 'Deux.'))
@@ -21709,7 +21712,7 @@ def n400(c):
     reg = 'missions:\n' + ''.join(f'  - {{ id: {k}, family: REG, title: Ligne {k}, folder: X_REG/{k}, files: [mission{k}.yaml] }}\n' for k in docs)
     other = c.lang != 'fr'
     F, D = f'{M} [data-first]', f'{M} [data-detailpane]'
-    notes = lambda root=F: c.js(f"[...document.querySelectorAll('{root} .ms-lang')].map(p => [p.dataset.langState, p.parentElement.closest('[data-first]') && "
+    notes = lambda root=F: c.js(f"[...document.querySelectorAll('{root} .ms-lang')].filter(p => p.getClientRects().length).map(p => [p.dataset.langState, p.parentElement.closest('[data-first]') && "
                                 "(p.closest('[data-summary]') ? 'summary' : 'top'), p.innerText.replace(/\\s+/g, ' ').trim()])")
     seen = lambda: [norm(c.js(f"document.querySelector('{F} h2').childNodes[1].textContent.trim()")), norm(c.text(f'{F} [data-sumtext]'))]
     line = lambda a, b: f'{say(a)} {say(b)}'
@@ -21731,10 +21734,23 @@ def n400(c):
             c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === '{mid}' && !!document.querySelector('{F} [data-sumtext]')", timeout=10000, what=mid)
 
         sheet('X-971A')
-        c.eq([seen(), notes()], [tr if other else ['Relève au phare', 'Le gardien attend.'], []], f'{w} px: up to date, the translation without a word', what='ok')
+        plain_fr, link = ['Relève au phare', 'Le gardien attend.'], [['ok', 'top', say('toFrench')]]
+        c.eq([seen(), notes()], [tr, link] if other else [plain_fr, []], f'{w} px: up to date, the translation, the link alone, no sentence', what='ok')
+        c.shot(f'N400_{c.design}_{w}_{c.lang}_ok.png')
         body = c.js(f"document.querySelector('{M} .ms-sheet').textContent")
         for word in ('description', 'objectif', 'second objectif', 'note un', 'note deux', 'danger', 'parade', 'légende'):
             c.eq(f'{c.lang} {word}' in body, other, f'{w} px: {word}, in the language of the screen', what=word)
+        if other:
+            c.eq(c.count(f'{F} .ms-lang .f-warn'), 0, f'{w} px: no ink of a warning', what='ink')
+            if w == 390:
+                c.tap(f'{F} [data-do=detail]')
+                c.eq([n[0] for n in notes(D)], ['ok'], '390 px: the Detail is a screen of its own, the link is there too', what='detail link')
+                c.tap(f'{D} [data-do=first]')
+                c.until(f"document.querySelector('{F}').getClientRects().length > 0", timeout=5000, what='back to the first page')
+            else:
+                c.eq(notes(D), [], f'{w} px: side by side, the link once', what='detail link')
+            c.tap(f'{F} [data-do=mslang]')
+            c.eq([seen(), notes()], [plain_fr, [['ok', 'top', say('toLang')]]], f'{w} px: touched, the French text', what='ok French')
         sheet('X-974A')
         c.eq([seen(), notes()], [['Relève au phare', 'Le gardien attend.'], []], f'{w} px: no translation, French without a word', what='none')
         sheet('X-972A')
@@ -21777,7 +21793,7 @@ def n400(c):
             c.tap(f'{F} [data-do=mslang]')
             c.eq([seen(), notes()], [['Relève au phare', 'Le gardien attend.'], [['unknown', 'top', line('unknown', 'toLang')]]], f'{w} px: the French text', what='unknown French')
         sheet('X-975A')
-        c.eq([seen(), notes()], [[tr[0], 'Le gardien part plus tôt.'], [['late', 'summary', line('late', 'toLang')]]] if other else
+        c.eq([seen(), notes()], [[tr[0], 'Le gardien part plus tôt.'], link + [['late', 'summary', line('late', 'toLang')]]] if other else
              [['Relève au phare', 'Le gardien part plus tôt.'], []], f'{w} px: the summary changed alone: said under it, the rest translated', what='one text')
         c.shot(f'N400_{c.design}_{w}_{c.lang}_one.png')
         c.ok(c.js('document.documentElement.scrollWidth <= innerWidth'), 'wider', f'{w} px: no horizontal scroll')

@@ -483,6 +483,8 @@
     two, and a fingerprint taken then would have declared an old translation up to date. It counts only once the author has checked.
   - The translation has its fingerprint too: a file exported, translated again and added again is up to date once checked, and the same file
     added again without a new translation stays late.
+  - Wherever a translation is shown, the link « Voir le texte français » is there, without a sentence when everything is checked (the ergonomist,
+    same day): a pilot can always read the original.
   - A list with a line more or less than its translation is late even without a fingerprint: line by line, a hazard would be shown with the
     mitigation of another. The translation of such a list is shown alone, never mixed with French lines.
   - Known: a risk removed in the workshop leaves its translations too, and yet the risks are said late (the French did change).
