@@ -64,6 +64,7 @@ import {
   components as windComponents,
   runwayAxis,
   severity as windSeverity,
+  crossOver,
   LIMITS as WIND_LIMITS
 } from '../../frame/lib/wind.js';
 import {
@@ -569,7 +570,8 @@ export function createProcedures(host) {
       tail = c.head < 0 ? -c.head : 0;
     return {
       c,
-      text: windWords(c),
+      // l'ergonome, 30/12 : au-delà du seuil d'alerte, la ligne visible le dit en court (« travers 15 kt · limite 12 kt ») ; l'infobulle garde le motif
+      text: [windWords(c), crossOver(c, lim, row => tt(row))].filter(Boolean).join(' · '),
       level: windSeverity(c, L),
       why: [tail > L.tail ? tt(TX.procWindTail, {
         kt: tail,

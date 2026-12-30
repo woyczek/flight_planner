@@ -17897,13 +17897,14 @@ _K3392_METAR = ['cache/weather/metar/LFXD.json', {'at': 4102444800000, 'source':
       rule='The ergonomist, 29 Dec 2026 (night, choice 1); Frame\'s written agreement (frame/lib/wind.js sheetCrossLimit, pane_model.js windOf crossLimit): one rule '
            'for Fuel and the Map; invented LFXC → LFXD, an invented sheet XTST')
 def k3392(c):
-    def run(limit):
+    def run(limit, wspd=15):
         f = flight()
         f['route'] = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.60}],
                       'distanceNm': 75, 'trackDeg': 132, 'procedures': {'dep': {}, 'arr': {}, 'by': 'fuel', 'at': '2026-10-29T10:00:00Z'}}
         f['aircraft'] = {**(f.get('aircraft') or {}), 'sheetId': 'XTST', 'type': 'XTST'}
         sheet = {'id': 'XTST', 'name': 'XTST essai', 'icao': 'XTST', 'type': 'XTST', **({'maxCrosswindKt': limit} if limit is not None else {})}
-        docs = [['proc/manual/LFXD.json', _K3392_FILE, 'reference'], _K3392_METAR, ['aircraft/sheets/XTST.json', sheet, 'document']]
+        metar = [_K3392_METAR[0], {**_K3392_METAR[1], 'data': {**_K3392_METAR[1]['data'], 'wspd': wspd}}, _K3392_METAR[2]]
+        docs = [['proc/manual/LFXD.json', _K3392_FILE, 'reference'], metar, ['aircraft/sheets/XTST.json', sheet, 'document']]
         c.open('maps?choose=arr&icao=LFXD', docs=fdocs(f) + docs, flight=False, airfields=True, wait=False)
         c.ready('maps', sheet=True)
         c.js(_STATE_JS)
@@ -17916,13 +17917,55 @@ def k3392(c):
     got = run(12)
     c.eq([got['31'][1], got['13'][1]], ['alert', 'alert'], 'the sheet says 12 kt: 15 kt of cross wind is an ALERT on both runways (red before: a remark, the limit not read)',
          what='with the limit of the sheet')
-    c.eq([got['31'][0], got['13'][0]], [without['31'][0], without['13'][0]], 'the words of the wind do not change, only its severity', what='words')
+    # the ergonomist, 30 Dec 2026: the visible line says the threshold passed, short — « travers 15 kt · limite 12 kt »; under the threshold nothing changes
+    lim = {'fr': 'limite 12 kt', 'en': 'limit 12 kt', 'de': 'Limit 12 kt', 'es': 'límite 12 kt'}[c.lang]
+    c.eq([norm(got['31'][0]), norm(got['13'][0])], [norm(f"{without['31'][0]} · {lim}"), norm(f"{without['13'][0]} · {lim}")],
+         'over the limit of the sheet: the words of the wind, then « limite 12 kt » (red before: the words alone)', what='words over the limit')
+    c.ok(not re.search(r'limit|plus de|over|über|más de', without['31'][0], re.I), without, 'no limit on the sheet, 15 kt (under 20 kt): nothing added', what='under the threshold')
+    strong = run(None, 25)
+    over = {'fr': 'plus de 20 kt', 'en': 'over 20 kt', 'de': 'über 20 kt', 'es': 'más de 20 kt'}[c.lang]
+    c.ok(strong['31'][1] == 'alert' and norm(strong['31'][0]).endswith(norm(f' · {over}')), strong, 'no limit on the sheet, 25 kt of cross wind: « … · plus de 20 kt » (the words of the title)', what='over the default threshold')
+    got = run(12)
     if c.width == 390:
         c.js("""() => { const r = document.querySelector('.mp-ch-grp[data-fam=rwy] .mp-ch-row[data-id="13"]'); let p = r.parentElement;
           while (p && !(p.scrollHeight > p.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(p).overflowY))) p = p.parentElement;
           if (p) p.scrollTop += r.getBoundingClientRect().bottom - p.getBoundingClientRect().bottom + 90; return !!p }""")
         c.wait(300)
         c.shot('K3392_travers_fiche_390.png')
+    c.check_errors()
+
+
+@case('K3398', 'Fuel, the runway list of the arrival: over the cross-wind limit of the sheet (12 kt), the visible line says it, short — « 31 — travers 15 kt · '
+      'limite 12 kt »; the title keeps the full reason; the same words as the Map (frame/lib/wind.js crossOver, one place)', 'F', tags=('fuel', 'maps'),
+      screens=True, designs=('standard',), night=False, langs4=False,
+      rule='The ergonomist, 30 Dec 2026: one form for Fuel and the Map, produced where the rule lives; invented LFXC → LFXD, an invented sheet XTST')
+def k3398(c):
+    from cases.fuel import FUEL, to_step, route_metar, wait_rows
+    f = flight()
+    f['route'] = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 45.60, 'lon': 0.60}],
+                  'distanceNm': 75, 'trackDeg': 132, 'procedures': {'dep': {}, 'arr': {}, 'by': 'fuel', 'at': '2026-10-29T10:00:00Z'}}
+    f['aircraft'] = {**(f.get('aircraft') or {}), 'sheetId': 'XTST', 'type': 'XTST'}
+    sheet = {'id': 'XTST', 'name': 'XTST essai', 'icao': 'XTST', 'type': 'XTST', 'maxCrosswindKt': 12, 'usableFuel': 2000, 'cruise': {'tasKt': 140, 'fuelFlowPerHour': 300}}
+    route_metar(c, {'LFXD': (220, 15)})
+    c.open('fuel', docs=fdocs(f) + [['proc/manual/LFXD.json', _K3392_FILE, 'reference'], _K3392_METAR, ['aircraft/sheets/XTST.json', sheet, 'document']],
+           airfields=True, aero_extra=_K2886_AD)
+    to_step(c, 1)
+    sel = f'{FUEL} select[data-k="p-arr-rwy"]'
+    c.until(f"(() => {{ const s = document.querySelector('{sel}'); return !!s && [...s.options].some(o => o.textContent.includes('kt')) }})()", timeout=20000,
+            what='the runway list gets the wind of the METAR')
+    o = {x['v']: x for x in c.js(f"[...document.querySelector('{sel}').options].map(o => ({{ v: o.value, t: o.textContent, cls: o.className, title: o.title }}))")}
+    c.ok(norm(o['31']['t']).startswith(norm('31 — travers 15 kt · limite 12 kt')) and o['31']['cls'] == 'wind-alert', o['31'],
+         'the visible line: « 31 — travers 15 kt · limite 12 kt », red (red before: « 31 — travers 15 kt »)', what='visible line')
+    c.ok('au-delà de la limite de la fiche (12 kt)' in norm(o['31']['title']), o['31']['title'], 'the title keeps the full reason', what='title')
+    wait_rows(c, 'arr')   # the arrival side of the procedure card, unfolded (§ 10.31)
+    c.tap(f'{FUEL} [data-proc=arr] [data-do=procchange][data-row=rwy]')   # « Changer » of the arrival runway: its list, as the pilot opens it
+    r = c.js(f"""() => {{ const s = document.querySelector('{sel}'); s.size = 4; let p = s.parentElement;
+      while (p && !(p.scrollHeight > p.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(p).overflowY))) p = p.parentElement;
+      const sc = p || document.scrollingElement; sc.scrollTop += s.getBoundingClientRect().top - sc.getBoundingClientRect().top - 140;
+      const b = s.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.height), !!p] }}""")
+    c.ok(r[1] > 0, r, 'the runway list is drawn (for the capture)', what='list shown')
+    c.wait(300)
+    c.shot(f'K3398_travers_carburant_{c.width}.png')
     c.check_errors()
 
 

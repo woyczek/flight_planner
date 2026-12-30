@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Map and Fuel: when the cross wind on a runway passes the alert threshold, the visible line says it, short — « crosswind 15 kt · limit 12 kt » (the limit of the aircraft sheet), or « crosswind 25 kt · over 20 kt » without one (cases K3392, K3398).
 - Map and Fuel: above the declared ceiling of the aircraft, the vertical profile of the Map draws the ceiling, the calculated climb limit and the requested level, with no climb, TOC or TOD, and says Fuel's sentence « No quote: above the ceiling of the C172 (FL140). » with « Open Fuel » (case K3391).
 - Map: choosing a runway on the map judges the cross wind against the limit of the flight's aircraft sheet (`maxCrosswindKt`), as Fuel does; without a limit, nothing changes (case K3392).
 - Frame, shared code: `createSheetLine(code, { level, tr })` in `frame/lib/aircraft_field.js` — the line « Create the sheet C30J — Maintenance › Sheets » with its level and its reason, one place for Fuel and the Fleet; the aircraft field of Fuel uses it, nothing changes on screen.

@@ -15,6 +15,9 @@
 //     déclinaison ; null sans rien.
 //   sheetCrossLimit(sheet) → nombre : la limite de travers de la fiche de l'appareil (maxCrosswindKt), 0 quand elle est inconnue (fiche absente,
 //     champ absent ou non numérique) ; 0 veut dire « pas de limite connue » : severity garde alors sa valeur de LIMITS. Une lecture, pour Carburant et la Carte.
+//   crossOver(c, crossLimit, tr) → « limite 12 kt » (au-delà de la limite de la fiche, crossLimit > 0) | « plus de 20 kt » (sans limite de fiche,
+//     au-delà de LIMITS.cross) | '' (sous le seuil, ou sans composantes) : la marque courte que la ligne visible du vent d'une piste prend après son
+//     travers, la même pour Carburant et la Carte (l'ergonome, 30 déc. 2026). `tr` rend une rangée de quatre textes dans la langue de l'écran.
 //   oppositeRunway(id) : « 24 » → « 06 », « 27L » → « 09R » ; '' pour un autre identifiant.
 //   bestRunwayEnd(bearing, magVar, windDir, windKt) → { trueDeg, ident, head, cross, side } : le bout de l'axe principal le plus face
 //     au vent (la carte météo de Carburant, sans fiches de pistes) ; null sans axe ou sans vent dirigé.
@@ -75,6 +78,22 @@ export function severity(c, limits = {}) {
 export function sheetCrossLimit(sheet) {
   const n = num(sheet?.maxCrosswindKt);
   return n !== null && n > 0 ? n : 0;
+}
+
+/** Les mots de crossOver, une rangée par langue (fr, en, de, es) : « plus de » sont ceux de l'infobulle de Carburant (procWindCrossOver) ; « limite »
+ *  est le mot de l'ergonome (30 déc. 2026). */
+const TX = Object.freeze({
+  limit: ['limite {max} kt', 'limit {max} kt', 'Limit {max} kt', 'límite {max} kt'],
+  over: ['plus de {max} kt', 'over {max} kt', 'über {max} kt', 'más de {max} kt']
+});
+
+/** La marque du seuil de travers dépassé (voir l'en-tête) : la limite de la fiche quand elle est connue (sheetCrossLimit), sinon LIMITS.cross ; le
+ *  seuil de la remarque (crossWarn) ne se dit pas — seule l'alerte, rouge, prend une marque. Pure : ni page ni stockage. */
+export function crossOver(c, crossLimit, tr) {
+  const n = num(crossLimit),
+    lim = n !== null && n > 0 ? n : 0,
+    max = lim || LIMITS.cross;
+  return c && c.cross > max ? String(tr(lim ? TX.limit : TX.over)).replace('{max}', String(max)) : '';
 }
 
 /** Numéro de la piste opposée (« 24 » → « 06 », « 27L » → « 09R ») ; '' pour un identifiant qui n'est pas une piste. */

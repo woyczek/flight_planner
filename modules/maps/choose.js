@@ -38,6 +38,7 @@ import {
 import * as PR from '../../frame/lib/procedures.js';
 import {
   label as windLabel,
+  crossOver,
   sheetCrossLimit
 } from '../../frame/lib/wind.js';
 import {
@@ -208,7 +209,8 @@ const windWords = k => [k.head ? tt(k.head > 0 ? TX.chHead : TX.chTail, {
 }) : ''].filter(Boolean).join(' · ') || '0 kt';
 /** Le vent d'une piste : le texte en mots et l'infobulle. */
 const windTexts = (C, w) => ({
-  text: windWords(w.k),
+  // l'ergonome, 30/12 : au-delà du seuil d'alerte, la marque courte de frame/lib/wind.js, la même que Carburant (« travers 15 kt · limite 12 kt »)
+  text: [windWords(w.k), crossOver(w.k, C.input?.crossLimit, row => tt(row))].filter(Boolean).join(' · '),
   tip: tt(TX.chWindTip, {
     id: C.icao,
     d: String(Math.round(C.input.wind.dir)).padStart(3, '0'),
