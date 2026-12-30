@@ -137,9 +137,14 @@ With `dnf`:
 sudo dnf remove sog-suite
 ```
 
-**You should see** the three “SOG” lines disappear from the menu of your applications. Python and Git, if they were
-installed with the suite, stay: other programs may use them.
+**You should see** the three “SOG” lines disappear from the menu of your applications.
 
-**What is yours stays too**, in the two folders `~/.local/share/sog-suite` and `~/.cache/sog-suite` of your personal
+**With `dnf`, read the list before you accept**: `dnf` removes with the suite what its installation brought and that
+nothing else asks for, Python and Git included if they were not there before it. If a program you use is in it,
+refuse.
+
+**With `apt`**, this line removes only the suite: what its installation brought stays on the computer.
+
+**What is yours stays**, in the two folders `~/.local/share/sog-suite` and `~/.cache/sog-suite` of your personal
 folder: removing the package never erases them. If you install the suite again, it finds them. To erase everything,
 delete these two folders yourself.

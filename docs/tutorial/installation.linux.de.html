@@ -90,8 +90,10 @@ nav.toc ul{margin:4px 0;padding-left:18px}
 <pre><code>sudo apt remove sog-suite</code></pre>
 <p>Mit <code>dnf</code>:</p>
 <pre><code>sudo dnf remove sog-suite</code></pre>
-<p><strong>Sie sollten</strong> die drei „SOG“-Zeilen aus dem Menü Ihrer Anwendungen verschwinden sehen. Python und Git bleiben, falls sie mit der Suite installiert wurden: Andere Programme können sie benutzen.</p>
-<p><strong>Was Ihnen gehört, bleibt ebenfalls</strong>, in den beiden Ordnern <code>~/.local/share/sog-suite</code> und <code>~/.cache/sog-suite</code> Ihres persönlichen Ordners: Das Entfernen des Pakets löscht sie nie. Installieren Sie die Suite neu, findet sie sie wieder. Um alles zu löschen, löschen Sie diese beiden Ordner selbst.</p>
+<p><strong>Sie sollten</strong> die drei „SOG“-Zeilen aus dem Menü Ihrer Anwendungen verschwinden sehen.</p>
+<p><strong>Lesen Sie bei <code>dnf</code> die Liste, bevor Sie akzeptieren</strong>: <code>dnf</code> entfernt mit der Suite, was ihre Installation mitgebracht hat und was nichts anderes verlangt, auch Python und Git, wenn sie vor ihr nicht vorhanden waren. Steht ein Programm darin, das Sie benutzen, lehnen Sie ab.</p>
+<p><strong>Bei <code>apt</code></strong> entfernt diese Zeile nur die Suite: Was ihre Installation mitgebracht hat, bleibt auf dem Computer.</p>
+<p><strong>Was Ihnen gehört, bleibt</strong>, in den beiden Ordnern <code>~/.local/share/sog-suite</code> und <code>~/.cache/sog-suite</code> Ihres persönlichen Ordners: Das Entfernen des Pakets löscht sie nie. Installieren Sie die Suite neu, findet sie sie wieder. Um alles zu löschen, löschen Sie diese beiden Ordner selbst.</p>
 </main>
 </body>
 </html>

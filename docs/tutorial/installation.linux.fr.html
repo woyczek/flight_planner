@@ -90,8 +90,10 @@ nav.toc ul{margin:4px 0;padding-left:18px}
 <pre><code>sudo apt remove sog-suite</code></pre>
 <p>Avec <code>dnf</code> :</p>
 <pre><code>sudo dnf remove sog-suite</code></pre>
-<p><strong>Vous devez voir</strong> les trois lignes « SOG » disparaître du menu de vos applications. Python et Git, s’ils ont été installés avec la suite, restent : d’autres programmes peuvent s’en servir.</p>
-<p><strong>Ce qui est à vous reste aussi</strong>, dans les deux dossiers <code>~/.local/share/sog-suite</code> et <code>~/.cache/sog-suite</code> de votre dossier personnel : retirer le paquet ne les efface jamais. Si vous réinstallez la suite, elle les retrouve. Pour tout effacer, supprimez vous-même ces deux dossiers.</p>
+<p><strong>Vous devez voir</strong> les trois lignes « SOG » disparaître du menu de vos applications.</p>
+<p><strong>Avec <code>dnf</code>, lisez la liste avant d’accepter</strong> : <code>dnf</code> retire avec la suite ce que son installation avait apporté et que rien d’autre ne demande, Python et Git compris s’ils n’étaient pas là avant elle. Si un programme dont vous vous servez y figure, refusez.</p>
+<p><strong>Avec <code>apt</code></strong>, cette ligne ne retire que la suite : ce que son installation avait apporté reste sur l’ordinateur.</p>
+<p><strong>Ce qui est à vous reste</strong>, dans les deux dossiers <code>~/.local/share/sog-suite</code> et <code>~/.cache/sog-suite</code> de votre dossier personnel : retirer le paquet ne les efface jamais. Si vous réinstallez la suite, elle les retrouve. Pour tout effacer, supprimez vous-même ces deux dossiers.</p>
 </main>
 </body>
 </html>
