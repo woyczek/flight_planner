@@ -29294,7 +29294,8 @@ def k3397(c):
     give(text.encode())
     c.until("!!document.querySelector('.f-modal [data-ok]')", timeout=15000, what='the question')
     paras = c.js("() => [...document.querySelectorAll('.f-modal p')].map(p => p.textContent.trim().replace(/[\\s\\u00a0\\u202f]+/g, ' '))")
-    sent = c.js("""() => { const f = JSON.parse(window.__dlText).frame; return (f.docs || []).filter(d => !d.path.startsWith('device/') && d.policy !== 'cache' && d.policy !== 'reference').length + (f.pending || []).filter(p => !p.path.startsWith('device/') && p.text != null).length }""")
+    fr = json.loads(text)['frame']      # the text kept right after the backup (the page was reloaded since: `window.__dlText` is gone)
+    sent = len({d['path'] for d in fr.get('docs', []) if isinstance(d.get('text'), str) and not d['path'].startswith('device/') and d.get('policy') not in ('cache', 'reference')} | {p['path'] for p in fr.get('pending', []) if isinstance(p.get('text'), str) and not p['path'].startswith('device/')})
     c.ok(len(paras) in ((3, 4) if sent else (3,)), paras, 'paragraphs of the question (a fourth one only when the file carries documents that this device does not have yet: they go to the repository)')
     c.ok(len(paras) == 3 or str(sent) in paras[3], paras, 'that fourth paragraph says how many items go to the repository at the next synchronisation')
     c.eq(norm(c.text('.f-modal [data-ok]')), w('go'), 'the button says the gesture, not « OK »', what='button')
@@ -29807,6 +29808,25 @@ def k3435(c):
     c.eq(got['absentAdded'], ['Sauvegarde reprise : 1 élément(s) ajouté(s). ' + got['sentences']['absent'], True], 'with news: the list, then that sentence alone', what='absent with news')
     c.eq(got['refused'], ['Sauvegarde reprise, sauf les missions des anciennes pages : cet appareil n’a pas pu les enregistrer. Reprenez ce fichier une seconde fois.', True], 'a refused write: one sentence, no « : » before the « sauf »', what='refused')
     c.eq(got['refusedAdded'], ['Sauvegarde reprise : 1 élément(s) ajouté(s), sauf les missions des anciennes pages : cet appareil n’a pas pu les enregistrer. Reprenez ce fichier une seconde fois.', True], 'with news: the list in front of the « sauf »', what='refused with news')
+
+
+@case('K3436', 'Settings › Backup, what the question says the take-back will do with the documents of the frame, in node: absent here = to add, the same text or a write that waits here = already here, a copy of the file that is NEWER than the one here = to UPDATE (it replaces it, and goes to the repository), an older or undated one = already here; the line of counts leaves the zeros out and names the first count (« 2 éléments à ajouter, 1 à mettre à jour, 3 déjà ici. »), or says « Rien à ajouter : 3 éléments déjà ici. »',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('backup',),
+      rule='the ergonomist, 30 Dec 2026: « « rien n\'est écrasé » est faux » ; Security: what goes to the repository must be said before the pilot accepts')
+def k3436(c):
+    got = _backup_node(c, r"""
+      const S = win.SogSettingsParts.backup;
+      const t = (row, v) => String(row[0]).replace(/\{(\w+)\}/g, (m, k) => v && k in v ? v[k] : m);
+      const say = win.SogSettingsKit.agreeT(t);
+      const st = n => JSON.stringify({ id: 'x', updated_at: n });
+      const newer = (a, b) => Date.parse(a?.updated_at || 0) > Date.parse(b?.updated_at || 0);
+      const entries = new Map([['a/new.json', st('2026-12-20')], ['a/same.json', st('2026-12-10')], ['a/newer.json', st('2026-12-25')], ['a/older.json', st('2026-12-01')], ['a/waits.json', st('2026-12-30')], ['a/notjson.yaml', 'file'], ['a/undated.json', '{"id":"u"}']]);
+      const mine = { docs: [{ path: 'a/same.json', text: st('2026-12-10') }, { path: 'a/newer.json', text: st('2026-12-15') }, { path: 'a/older.json', text: st('2026-12-10') }, { path: 'a/notjson.yaml', text: 'here' }, { path: 'a/undated.json', text: '{"id":"v"}' }], pending: [{ path: 'a/waits.json', text: 'w' }] };
+      return { delta: S.frameDelta(entries, mine, newer), empty: S.frameDelta(new Map(), { docs: [], pending: [] }, newer), lines: [S.askLine(say, 2, 1, 3), S.askLine(say, 0, 1, 3), S.askLine(say, 1, 0, 0), S.askLine(say, 0, 0, 3), S.askLine(say, 2, 0, 3), S.askLine(say, 0, 2, 0)] };
+    """, screen=True)
+    c.eq(got['delta'], {'fresh': 1, 'upd': 1, 'same': 5}, 'one document to add (absent here), one to update (the file\'s copy is newer); the same text, the write that waits here, the older copy, the file that is not JSON and the one with no date are « already here »', what='delta')
+    c.eq(got['empty'], {'fresh': 0, 'upd': 0, 'same': 0}, 'nothing in the file: nothing counted', what='empty')
+    c.eq(got['lines'], ['2 élément(s) à ajouter, 1 à mettre à jour, 3 déjà ici.', '1 élément(s) à mettre à jour, 3 déjà ici.', '1 élément(s) à ajouter.', 'Rien à ajouter : 3 élément(s) déjà ici.', '2 élément(s) à ajouter, 3 déjà ici.', '2 élément(s) à mettre à jour.'], 'the zeros are left out, the first count takes the word « élément », nothing to add or update says « Rien à ajouter »', what='lines')
 
 
 @case('K3429', 'Settings › Backup, a base of the old pages that makes the file go over its bound, in node: the store that does it is left out ALONE (the reports first, then the missions) and flagged `big`, the rest of the work is kept and the backup is NOT refused; when the cause is elsewhere (a value of the browser too big) nothing is left out for nothing and no file is written',

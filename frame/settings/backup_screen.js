@@ -67,14 +67,20 @@
     bkAsk: ['Reprendre la sauvegarde du {d} ?', 'Restore the backup of {d}?', 'Sicherung vom {d} übernehmen?',
       '¿Recuperar la copia del {d}?'
     ],
-    bkAskWhat: ['Cela ajoute ce qui manque ici et garde ce que cet appareil a déjà : rien n’est écrasé.',
-      'This adds what is missing here and keeps what this device already has: nothing is overwritten.',
-      'Das fügt hinzu, was hier fehlt, und behält, was dieses Gerät schon hat: Nichts wird überschrieben.',
-      'Esto añade lo que falta aquí y conserva lo que este dispositivo ya tiene: no se sobrescribe nada.'
+    // la reprise AJOUTE ce qui manque ici et ne REMPLACE que ce qui est plus ancien ici (un document du cadre dont la copie du fichier est plus récente) ; les clés du navigateur et la base des anciennes pages : ajout seul
+    bkAskWhat: ['Cela ajoute ce qui manque ici et ne remplace que ce qui est plus ancien ici.',
+      'This adds what is missing here and only replaces what is older here.',
+      'Das fügt hinzu, was hier fehlt, und ersetzt nur, was hier älter ist.',
+      'Esto añade lo que falta aquí y solo reemplaza lo que aquí es más antiguo.'
     ],
-    bkAskCount: ['{a} élément(s) à ajouter, {k} déjà ici.', '{a} item(s) to add, {k} already here.',
-      '{a} Element(e) hinzuzufügen, {k} schon hier.', '{a} elemento(s) por añadir, {k} ya aquí.'
+    // la ligne des comptes de la question : « 2 éléments à ajouter, 1 à mettre à jour, 3 déjà ici. » (les zéros tus, le premier compte non nul prend le mot « élément »)
+    bkAskAdd: ['{n} élément(s) à ajouter', '{n} item(s) to add', '{n} Element(e) hinzuzufügen', '{n} elemento(s) por añadir'],
+    bkAskUpd: ['{n} élément(s) à mettre à jour', '{n} item(s) to update', '{n} Element(e) zu aktualisieren',
+      '{n} elemento(s) por actualizar'
     ],
+    bkAskKept: ['{n} élément(s) déjà ici', '{n} item(s) already here', '{n} Element(e) schon hier', '{n} elemento(s) ya aquí'],
+    bkAskUpdS: ['{n} à mettre à jour', '{n} to update', '{n} zu aktualisieren', '{n} por actualizar'],
+    bkAskKeptS: ['{n} déjà ici', '{n} already here', '{n} schon hier', '{n} ya aquí'],
     // une conséquence que le pilote lit AVANT d'accepter : les documents du cadre que le fichier porte partent au dépôt à la prochaine synchronisation (le nombre est un plafond : ceux que l'appareil a déjà ne repartent pas)
     bkAskRepo: ['Jusqu’à {d} élément(s) à renvoyer au dépôt de données à la prochaine synchronisation.',
       'Up to {d} item(s) will be sent to the data repository at the next synchronisation.',
@@ -325,17 +331,62 @@
   }
 
   /** Combien de documents du cadre le fichier porte et qui repartiront au dépôt (hors `device/`, jamais envoyé ; hors cache et référence, locaux) : les documents, puis les écritures en attente (hors suppressions). */
-  /** Les chemins des documents du cadre que le fichier porte et que la reprise écrit ici (pas `device/`, ni les copies de cache ou de référence, ni une suppression en attente) : un chemin une fois. */
-  const repoPaths = frame => [...new Set([...(Array.isArray(frame?.docs) ? frame.docs : []).filter(d => typeof d?.path === 'string' && !d
-    .path
-    .startsWith('device/') && d.policy !== 'cache' && d.policy !== 'reference'), ...(Array.isArray(frame?.pending) ? frame
-    .pending : []).filter(p =>
-    typeof p?.path === 'string' && !p.path.startsWith('device/') && p.text !== null && p.text !== undefined)].map(d => d.path))];
+  /** Les documents du cadre que le fichier porte et que la reprise écrit ici (pas `device/`, ni les copies de cache ou de référence, ni une suppression en attente) : Map chemin → texte, l'écriture en attente l'emportant sur la copie. */
+  const repoPaths = frame => new Map([...(Array.isArray(frame?.docs) ? frame.docs : []).filter(d => typeof d?.path === 'string' && !d.path
+      .startsWith(
+        'device/') && d.policy !== 'cache' && d.policy !== 'reference' && typeof d.text === 'string'), ...(Array.isArray(frame
+      ?.pending) ? frame.pending : [])
+    .filter(p => typeof p?.path === 'string' && !p.path.startsWith('device/') && typeof p.text === 'string')
+  ].map(d => [d.path, d.text]));
 
   const REFUSALS = {
     hash: 'bkHash',
     newer: 'bkNewer'
   };
+
+  /** Ce que la reprise ferait des documents du cadre du fichier (`entries` : Map chemin → texte) sur cet appareil (`mine` : le `dump()` d'ici) : { fresh, upd, same } — absent ici : à ajouter ; ici avec le même texte, ou une écriture qui attend ici : déjà ici ; ici avec une copie du fichier plus récente (`isNewer` du cadre, sur la valeur : le JSON lu, un autre fichier tel quel) : à mettre à jour ; sinon déjà ici. La même règle que `load` du cadre (frame/store/frame_data.js). */
+  function frameDelta(entries, mine, isNewer) {
+    const docs = new Map((mine.docs || []).map(d => [d.path, d.text])),
+      waits = new Set((mine.pending || []).map(p => p.path)),
+      val = (p, t) => {
+        if (t === null || t === undefined) return null;
+        if (!/\.json$/i.test(p)) return t;
+        try {
+          return JSON.parse(t);
+        } catch {
+          return null;
+        }
+      },
+      out = {
+        fresh: 0,
+        upd: 0,
+        same: 0
+      };
+
+    for (const [p, text] of entries) {
+      if (waits.has(p) || docs.get(p) === text) out.same++;
+      else if (!docs.has(p)) out.fresh++;
+      else if (isNewer(val(p, text), val(p, docs.get(p)))) out.upd++;
+      else out.same++;
+    }
+    return out;
+  }
+  /** La ligne des comptes de la question : « 2 éléments à ajouter, 1 à mettre à jour, 3 déjà ici. », les zéros tus, le premier compte non nul prend le mot « élément » ; rien à ajouter ni à mettre à jour : « Rien à ajouter : 3 éléments déjà ici. ». */
+  function askLine(say, a, u, k) {
+    if (!a && !u) return say(T.bkAskNone, {
+      k
+    });
+    const items = [
+      [a, T.bkAskAdd, T.bkAskAdd],
+      [u, T.bkAskUpd, T.bkAskUpdS],
+      [k, T.bkAskKept, T.bkAskKeptS]
+    ].filter(x => x[0]);
+    const w = items.map((x, i) => say(i ? x[2] : x[1], {
+      n: x[0]
+    })).join(', ');
+
+    return `${w}.`;
+  }
 
   /** La note de la reprise : UNE liste des comptes qui sont des NOUVELLES (ajouté, mis à jour, conflit ; « gardé tel quel » n'en est pas une, il suit seulement), les zéros tus, le premier compte non nul prend le nom (« 1 élément ajouté, 2 mis à jour ») ; « rien de nouveau dans ce fichier » SEULEMENT quand rien n'est nouveau ET que rien n'a échoué, rien n'a été écarté, rien ne manque (base des missions absente, comptes rendus des anciennes pages) ; sinon la phrase de ce qui n'est pas repris, seule ou derrière la liste. Rend { text, warn }. */
   function endNote(c, say, got, r) {
@@ -406,35 +457,30 @@
 
     if (r.legacy) lines.push(say(T.bkAskOld));
     const repo = repoPaths(r.frame);
+    let upd = 0,
+      showRepo = false;
 
-    if (repo.length && !r.legacy) {
-      // les documents du cadre comptent aussi : ceux que cet appareil n'a pas encore sont à AJOUTER (et partent au dépôt) ; sans eux « Rien à ajouter » serait faux
-      let here = new Set();
-
+    if (repo.size && !r.legacy) {
+      // les documents du cadre comptent aussi : ceux que cet appareil n'a pas sont à AJOUTER, ceux dont la copie du fichier est plus récente à METTRE À JOUR (les deux partent au dépôt) ; sans eux « Rien à ajouter » serait faux
       try {
-        const mine = JSON.parse((await c.FD.dump()).text);
+        const mine = JSON.parse((await c.FD.dump()).text),
+          d = frameDelta(repo, mine, c.FD.isNewer);
 
-        here = new Set([...mine.docs, ...mine.pending].map(d => d.path));
+        added += d.fresh;
+        upd = d.upd;
+        kept += d.same;
+        showRepo = d.fresh + d.upd > 0;
       } catch {
-        here = null; // illisible : on ne dit rien de faux, le compte du cadre n'est pas ajouté
-      }
-      if (here) {
-        const fresh = repo.filter(p => !here.has(p)).length;
-
-        added += fresh;
-        kept += repo.length - fresh;
-        if (fresh) lines.push(say(T.bkAskRepo, {
-          d: repo.length
-        }));
+        showRepo =
+          true; // illisible : on ne dit rien de faux, le plafond du dépôt est dit tel quel et le compte du cadre n'est pas ajouté
       }
     }
-    // le compte vient APRÈS celui du cadre : « {a} à ajouter, {k} déjà ici », ou « Rien à ajouter : {k} déjà ici » (un zéro se tait) ; rien du tout : pas de ligne
-    if (!r.legacy && (added || kept)) lines.splice(countAt, 0, added ? say(T.bkAskCount, {
-      a: added,
-      k: kept
-    }) : say(T.bkAskNone, {
-      k: kept
+    // l'envoi au dépôt, dit AVANT : « Jusqu’à N éléments » (un plafond : ceux que l'appareil a déjà ne repartent pas)
+    if (showRepo) lines.push(say(T.bkAskRepo, {
+      d: repo.size
     }));
+    // le compte vient APRÈS celui du cadre, juste sous la phrase du geste ; rien du tout : pas de ligne
+    if (!r.legacy && (added || upd || kept)) lines.splice(countAt, 0, askLine(say, added, upd, kept));
     if (r.databases?.defaIndex?.missions?.length && r.index?.state === 'absent') lines.push(c.t(T
       .bkAskNoIdx)); // la base n'existe pas : dit AVANT, et ces missions ne sont pas comptées
     if (r.reports) lines.push(c.t(T.bkAskReports)); // les comptes rendus des anciennes pages : dit AVANT
@@ -468,6 +514,8 @@
     save,
     restore,
     endNote,
+    frameDelta,
+    askLine,
     pending
   };
 })();
