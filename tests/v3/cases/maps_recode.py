@@ -27780,3 +27780,47 @@ def k3394(c):
     c.eq([d.get('mission'), (d.get('level') or {}).get('ft', 0) > 35000], ['ESSAI1', True], 'the flight is never written over: the mission still there, the last level of Fuel',
          what='[mission, level above 35 000 ft]')
     c.check_errors()
+
+
+# the write of the Map refused by the storage AFTER the Map has left the screen: the trap holds the put of the Map's adapter on current_flight once,
+# runs window.__beforePut (the pilot goes to Fuel), then refuses it as a storage would
+_K3399_TRAP = """(() => { let real; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => real, set: v => { real = v;
+  if (!v || v.__trapped || typeof v.adapter !== 'function') return;
+  const make = v.adapter;
+  v.__trapped = true;
+  v.adapter = decl => { const a = make(decl);
+    if (decl?.id !== 'maps') return a;
+    const put = a.put;
+    return { ...a, put: async (path, ...r) => { const f = window.__beforePut;
+      if (f && /current_flight\\.json$/.test(path)) { window.__beforePut = null; await f(); throw Object.assign(new Error('refused by the storage (test)'), { code: 'denied' }) }
+      return put(path, ...r) } } } } }) })()"""
+
+
+@case('K3399', 'The cross of a mission on the Map, the write refused by the storage while the pilot has already left the Map for Fuel: the exit is still kept in memory '
+      '(keep.refusedLeave, the frame\'s memory) and written back on the return to the Map — never lost because the screen changed', 'D',
+      tags=('maps', 'mission'), designs=('standard',), screens=False, langs4=False,
+      rule='The ergonomist, 30 Dec 2026 (retouch of 9423646fb9): in the catch of leaveMission, keep.refusedLeave and holdMemory come BEFORE the test of the screen; '
+           'only the note is said on the Map itself. Red before: the catch returned at once when the Map had changed, the exit was lost in silence')
+def k3399(c):
+    c.page.add_init_script(_K3399_TRAP)
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_RAW_JS, [MISSION_PATH, FIXTURE.read_text(encoding='utf-8')])
+    f = flight(mission='ESSAI1')
+    c.open('maps', docs=fdocs(f), airfields=True, wait=False)
+    c.until("() => !!document.querySelector('.mp-mbar .mp-mb-id')", timeout=15000, what='the banner of the mission ESSAI1')
+    c.js(_STATE_JS)
+    c.wait(800)
+    c.tap('.mp-mbar [data-mbx]')
+    c.until("() => !!document.querySelector('.mp-mbar [data-mbyes]')", timeout=6000, what='the cross asks before abandoning the preparation')
+    c.js("() => { window.__beforePut = async () => { window.__left = true; location.hash = '#fuel'; await new Promise(r => setTimeout(r, 600)) }; return true }")
+    c.tap('.mp-mbar [data-mbyes]')
+    c.until("window.__left === true", timeout=8000, what='the pilot left for Fuel while the Map was writing')
+    c.ready('fuel')
+    c.wait(800)
+    held = c.js("async () => (await import('/modules/maps/state.js')).keep.refusedLeave.size")
+    c.eq(held, 1, 'the refused exit is kept in memory although the Map has left (red before: 0, lost)', what='keep.refusedLeave')
+    c.eq((c.doc(PATH) or {}).get('mission'), 'ESSAI1', 'nothing written yet: the storage refused it', what='mission while refused')
+    c.go('maps')
+    d = c.until_doc(PATH, lambda d: d and d.get('mission') is None and d.get('by') == 'maps', 'the exit written back on the return to the Map', timeout=10000)
+    c.eq(d.get('mission'), None, 'the mission removed on the return to the Map', what='mission after the return')
+    c.check_errors()

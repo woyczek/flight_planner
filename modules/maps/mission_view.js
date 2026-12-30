@@ -377,10 +377,11 @@ async function leaveMission() {
       stale: true
     });
   } catch (e) {
-    if (S !== me) return;
-    // refusée : la sortie est gardée EN MÉMOIRE et réécrite au retour sur la Carte (SOG-0608) ; la note n'est levée qu'au premier échec
+    // refusée : la sortie est gardée EN MÉMOIRE et réécrite au retour sur la Carte (SOG-0608), même si la Carte a changé d'écran pendant l'écriture
+    // (l'ergonome, 30/12 : jamais perdue parce que l'écran a changé) ; seule la note dépend de l'écran : elle n'est levée que sur la Carte, au premier échec
     keep.refusedLeave.add(path);
     holdMemory(me.ctx, `leave:${path}`, four(TX.memLeave), e); // tenu en mémoire seulement : le cadre le sait, l'écriture confirmée le relâche
+    if (S !== me) return;
     if (!leaveNoted) {
       leaveNoted = true;
       me.ctx.notify?.(failNote(me.ctx, me.ctx.t(TX.saveHead), e, path), 'err', {
