@@ -65,7 +65,8 @@
 #    other registry) and asks « apt install » of the .deb there, answered no, with the recommended packages and
 #    without; the same is asked to the image as it is; the container of Fedora asks dnf before it installs;
 #  - « deb » removes the suite the way a pilot does, « apt remove », reads what apt took away (the package, alone),
-#    then what « apt autoremove » would take, asked and answered no, compared with the same question before.
+#    then what « apt autoremove » would take, SIMULATED by the ordinary account of the job (« apt-get -s », no root:
+#    on this image apt asks no question, « --assume-no » held nothing in run 52745496467), compared with before.
 #    The container gets no secret, no token and nothing of the repository but the script of the trial.
 # Runs on demand (Actions > Paquets Linux > Run workflow) and on a push to the farm's own branch that touches these
 # files (claude/ferme-builds-v3-ce99: the farm's commits on a newer base of v3; a branch is never pushed by force,
@@ -421,12 +422,19 @@ jobs:
           fi
           # the line of the tutorial, with the network of the machine: the tool of the system takes what the package
           # asks and recommends from the sources this image is set up with. Root does this; the suite is not started
-          apt-config dump | grep -iE 'Install-(Recommends|Suggests)' | said apt-config || true
+          apt-config dump | grep -iE 'Install-(Recommends|Suggests)|Assume' | said apt-config || true
           sudo DEBIAN_FRONTEND=noninteractive apt-get update > update.log 2>&1 || { tail -20 update.log | said update; exit 1; }
-          # what « apt autoremove » would ALREADY take away on this image, before the suite (asked, answered no): the
+          # what « apt autoremove » would ALREADY take away on this image, before the suite. SIMULATED (« -s »), by the
+          # ordinary account of the job and not by root: in run 52745496467 the same question « asked and answered
+          # no » (« --assume-no ») REMOVED three packages here, apt having asked nothing on this image. The
           # removal step compares with it, so that only what came with the suite is told as the suite's
           proposed() { awk '/^The following packages will be REMOVED:/ { on = 1; next } on && /^  / { print; next } on { exit }' "$1" | tr -s ' ' '\n' | tr -cd 'a-z0-9+.:\n-' | sed '/^$/d' | sort -u; }
-          sudo apt-get autoremove --assume-no > autoremove-before.log 2>&1 || true
+          packages_before=$(dpkg-query -W -f='x\n' | wc -l)
+          apt-get -s autoremove > autoremove-before.log 2>&1 || true
+          if [ "$(dpkg-query -W -f='x\n' | wc -l)" != "$packages_before" ]; then
+            echo "::error::« apt autoremove », simulated, removed something"
+            exit 1
+          fi
           proposed autoremove-before.log > "$RUNNER_TEMP/proposed-before.txt"
           echo "« apt autoremove » would already take $(wc -l < "$RUNNER_TEMP/proposed-before.txt") package(s) away on this image, before the suite"
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ./out/*.deb > apt.log 2>&1 || { tail -40 apt.log | said apt; exit 1; }
@@ -650,16 +658,17 @@ jobs:
           for name in python3 git git-lfs xdg-utils python3-pip build-essential; do
             printf '  after « apt remove »: %s: %s\n' "$name" "$(dpkg-query -W -f='${Status}' "$name" 2> /dev/null || echo 'not a package of this machine')"
           done
-          # what « apt autoremove » WOULD take away now: asked, answered no; and what it would not have taken before
-          # the suite (the list kept by the first step). On this image python3 and git were there before the suite:
+          # what « apt autoremove » WOULD take away now: simulated (« -s »), by the ordinary account of the job, never
+          # by root; and what it would not have taken before the suite (the list kept by the first step, simulated
+          # the same way). On this image python3 and git were there before the suite:
           # the run reads the fate of what the installation brought here, python3-pip and what it recommends
           packages_before=$(dpkg-query -W -f='x\n' | wc -l)
-          sudo apt-get autoremove --assume-no > autoremove-after.log 2>&1 || true
+          apt-get -s autoremove > autoremove-after.log 2>&1 || true
           proposed autoremove-after.log > proposed-after.txt
-          grep -E '^([0-9]+ upgraded|After this operation)' autoremove-after.log | said "apt autoremove" || true
+          grep -E '^(The following|  |[0-9]+ upgraded|After this operation)' autoremove-after.log | sed -n '1,40p' | said "apt autoremove" || true
           new=$(comm -13 "$RUNNER_TEMP/proposed-before.txt" proposed-after.txt | tr '\n' ' ')
           if [ "$(dpkg-query -W -f='x\n' | wc -l)" != "$packages_before" ]; then
-            echo "::error::« apt autoremove », asked and answered no, removed something"
+            echo "::error::« apt autoremove », simulated, removed something"
             exit 1
           fi
           line="« apt remove » takes the package away and nothing else; « apt autoremove » would then take $(wc -l < proposed-after.txt) package(s), of which it would not have taken before the suite: ${new:-none}"
@@ -749,7 +758,9 @@ jobs:
           echo "this image: $(dpkg-query -W -f='x\n' | wc -l) packages before anything is asked"
           # « --download-only » with « --assume-no » (Sécurisation, 30 Dec 2026): when apt has nothing to add to what
           # is asked, it asks no question and « --assume-no » holds nothing back; that is the case of this image, which
-          # has what the package asks. With « --download-only » dpkg is never run: apt says its numbers and stops
+          # has what the package asks. With « --download-only » dpkg is never run: apt says its numbers and stops.
+          # Run 52745496467 showed more: on this image « --assume-no » did not hold « apt autoremove » either (job
+          # « deb »). « --download-only » is what holds here; the guard below is read after the two questions
           here="$PWD/$(ls out/*.deb)"
           weigh "the image of GitHub as it is, with the recommended packages" host-with.log yes sudo apt-get install --assume-no --download-only "$here"
           weigh "the image of GitHub as it is, without them" host-without.log yes sudo apt-get install --assume-no --download-only --no-install-recommends "$here"
