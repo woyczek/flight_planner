@@ -105,7 +105,7 @@ opens its editor (a type without a sheet: its creation), the whole line does too
 
 ## 3 ter. The state of the aircraft (SOG-0988, read only)
 
-One computation (`fleet_state.js`, pure), one rendering of the line of state of an aircraft (`fleet_state_view.js` `sayHtml`), two places
+One computation (`fleet_state.js`, pure), one reading and one rendering of the line of state of an aircraft (`fleet_state_read.js`: `loadFleetState`, `sayHtml`; the map and the blocks are `fleet_state_view.js`), two places
 (the ergonomist, 30 Dec 2026). **Flotte** (Maintenance and Company): ONE list — the line of state enters the existing line of each aircraft,
 under its callsign and base; the card « État des aéronefs » above the list keeps only the map; the hours sentence once, under the list.
 **Pilot › Mes vols**: the block « État des aéronefs », folded under « Activité », drawn after the list of flights, with its lines (there is no
@@ -134,7 +134,9 @@ highlights the lines of that aerodrome; in Flotte it also brings them to the hea
 shown, and a second tap gives them back their place. The map is OPEN at once (« il faut qu'on voie une carte », the user's words): in Flotte at
 both widths — on a phone about a third of the screen high, foldable under « Carte · n terrains », the fold kept on the device
 (`cache/aircraft/ui.json` `mapFolded`) —; in Mes vols the block stays folded under « Activité », and once opened its map is open too (beside the
-lines on a wide screen). No aerodrome placed: no map. Cases K3470–K3475.
+lines on a wide screen). No aerodrome placed: no map. Cases K3470–K3477.
+
+**For another screen (SOG-0992, Fuel).** `fleet_state_read.js` `stateOf(ctx, reg)` gives `{ row, settings }` for ONE aircraft: the fleet is read first, and the reports (`cr/`) only when the registration is in the current fleet (an aircraft out of it or retired: `null`, nothing read in `cr/`); `inFleet(ctx, reg)` answers from the fleet alone. `sayHtml(ctx, r, { parts })` says only the pieces asked (`at`, `fuel`, `flown`, `due`); `dayOf(date, wide)` writes the day as the line does. No cache: one reading per opening (K3477).
 
 ## 4. Adding an aircraft: choose, then fill
 

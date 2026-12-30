@@ -3134,3 +3134,57 @@ def k3476(c):
     c.ok(abs(after[0] - before) <= 2, f'scroll {before} → {after[0]}', 'the page does not move when a flight is touched', what='scroll kept')
     c.eq(after[1:], [True, 3], 'the highlight is kept by the redraw', what='kept highlight')
     c.check_errors()
+
+
+_FS_READ = r"""async () => {
+  const R = await import('/modules/aircraft/fleet_state_read.js');
+  const docs = __DOCS__, asked = [];
+  const ctx = { identity: { trigram: 'ABC' }, lang: () => 'fr', t: (row, v) => String(row[0]).replace(/\{(\w+)\}/g, (m, k) => v?.[k] ?? m),
+    data: { get: async p => { asked.push(p); return docs[p] ?? null }, list: async p => { asked.push(p); return Object.keys(docs).filter(k => k.startsWith(p)) } },
+    aerodb: { aircraft: async () => ({ resolve: async reg => ({ sheetId: { 'F-XQ12': 'BE20' }[reg] || '' }), sheets: { get: async id => docs[`aircraft/sheets/${id}.json`] },
+      label: c => ({ BE20: 'King Air 200 (BE20)' }[c] || ''), classify: () => ({ family: 'L' }) }) } };
+  // la compagnie courante sans réglages portés : ceux de son settings.json (rendus le temps de la mesure)
+  const FD = window.FrameData, was = FD.airline;
+  FD.airline = async () => ({ code: 'XQA', root: '', name: 'XQA', settings: null });
+  const out = {};
+  try {
+  asked.length = 0;
+  out.outside = [await R.stateOf(ctx, 'F-XZZZ'), asked.some(p => p.startsWith('cr/'))];
+  asked.length = 0;
+  out.retired = [await R.stateOf(ctx, 'F-XQ90'), asked.some(p => p.startsWith('cr/'))];
+  out.inFleet = [await R.inFleet(ctx, 'fxq12'), await R.inFleet(ctx, 'F-XQ90'), await R.inFleet(ctx, 'F-XZZZ')];
+  asked.length = 0;
+  const s = await R.stateOf(ctx, 'F-XQ12');
+  out.member = [s.row.reg, s.row.at.ad, s.row.fuel.value, s.row.label, asked.indexOf('airline/fleet.json') < asked.findIndex(p => p.startsWith('cr/')), s.settings?.currency];
+  const div = document.createElement('div');
+  div.innerHTML = R.sayHtml(ctx, s.row, { parts: ['at', 'fuel', 'due'] });
+  out.parts = [...div.querySelectorAll('.fs-say > span')].map(e => e.textContent.replace(/[\s\u00a0\u202f]+/g, ' '));
+  out.day = [R.dayOf('2031-06-12'), R.dayOf('2031-06-12', true)];
+  } finally { FD.airline = was }
+  return out;
+}"""
+
+
+@case('K3477', 'SOG-0992 the reading of the state of ONE aircraft without the map (modules/aircraft/fleet_state_read.js, for Fuel): stateOf reads the fleet FIRST and '
+      'the reports (cr/) ONLY when the registration is in the current fleet — an aircraft out of the fleet or retired: null, nothing read in cr/ —; it gives the row of '
+      'that aircraft and the settings of the current airline; inFleet answers without reading cr/; sayHtml says only the parts asked (Fuel: no hours flown); dayOf '
+      'writes the day as the line writes it', 'K', tags=('aircraft', 'fuel'), designs=('standard',), screens=False, night=False)
+def k3477(c):
+    if c.lang != 'fr':
+        return
+    c.open('flightlog', docs=[['device/level.json', {'level': 3}, 'cache']])
+    fleet = dict(_FS_FLEET)
+    docs = {'airline/fleet.json': fleet, 'airline/settings.json': {'currency': 'EUR', 'maintenance': {'defaults': {'checkEveryH': 50}}},
+            'aircraft/sheets/BE20.json': _FS_SHEETS[0][1]}
+    for f in _FS_FLIGHTS:
+        p, r, _ = _fs_report(*f)
+        docs[p] = r
+    r = c.js(_FS_READ.replace('__DOCS__', json.dumps(docs)))
+    c.eq(r['outside'], [None, False], 'out of the fleet: null, nothing read in cr/', what='outside')
+    c.eq(r['retired'], [None, False], 'retired: null, nothing read in cr/', what='retired')
+    c.eq(r['inFleet'], [True, False, False], 'inFleet: the same registration written otherwise is in; retired and absent are not', what='inFleet')
+    c.eq(r['member'], ['F-XQ12', 'LFXD', 640, 'King Air 200', True, 'EUR'], 'the row of the aircraft (the fleet read before cr/), with the settings of the airline',
+         what='member')
+    c.eq(r['parts'], ['LFXD, 06-12', '640 kg à bord', 'révision dans 46 h'], 'only the parts asked: no hours flown', what='parts')
+    c.eq(r['day'], ['06-12', '2031-06-12'], 'the day as the line writes it', what='dayOf')
+    c.check_errors()
