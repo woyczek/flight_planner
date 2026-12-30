@@ -64,8 +64,10 @@ const TX = {
   tNoCr: ['sans CR', 'without report', 'ohne Bericht', 'sin informe'],
   // le bloc « Activité » (l'ergonome, 30 déc. 2026) : une conclusion que les tuiles ne disent pas, puis par mois (ou par année) et par aéronef
   act: ['Activité', 'Activity', 'Aktivität', 'Actividad'],
-  actMost: ['Surtout sur {r}\u202f: {n} vols sur {t}.', 'Mostly on {r}: {n} flights out of {t}.', 'Meist auf {r}: {n} von {t} Flügen.',
-    'Sobre todo en {r}: {n} vuelos de {t}.'
+  // un nombre et son nom ne se séparent jamais (espace insécable, l'ergonome, 30 déc. 2026)
+  actMost: ['Surtout sur {r}\u202f: {n}\u00a0vols sur {t}.', 'Mostly on {r}: {n}\u00a0flights out of {t}.',
+    'Meist auf {r}: {n} von {t}\u00a0Flügen.',
+    'Sobre todo en {r}: {n}\u00a0vuelos de {t}.'
   ],
   actOnly: ['Toujours sur {r}.', 'Always on {r}.', 'Immer auf {r}.', 'Siempre en {r}.'],
   actMonths: ['Ce mois-ci\u202f: {a}\u202f; le mois dernier\u202f: {b}.', 'This month: {a}; last month: {b}.',
@@ -74,8 +76,8 @@ const TX = {
   ],
   actNone: ['aucun vol', 'no flight', 'kein Flug', 'ningún vuelo'],
   actLast: ['Dernier vol\u202f: {m}.', 'Last flight: {m}.', 'Letzter Flug: {m}.', 'Último vuelo: {m}.'],
-  actOne: ['1 vol', '1 flight', '1 Flug', '1 vuelo'],
-  actMany: ['{n} vols', '{n} flights', '{n} Flüge', '{n} vuelos'],
+  actOne: ['1\u00a0vol', '1\u00a0flight', '1\u00a0Flug', '1\u00a0vuelo'],
+  actMany: ['{n}\u00a0vols', '{n}\u00a0flights', '{n}\u00a0Flüge', '{n}\u00a0vuelos'],
   actByMonth: ['Par mois', 'By month', 'Nach Monat', 'Por mes'],
   actByYear: ['Par année', 'By year', 'Nach Jahr', 'Por año'],
   actByCraft: ['Par aéronef', 'By aircraft', 'Nach Luftfahrzeug', 'Por aeronave'],
@@ -342,14 +344,17 @@ async function airlinesOf(v3) {
 // recherche qui prend la place, colonnes d'une ligne de vol (téléphone, puis écran large), détail sous sa ligne
 const STYLE = `
 [data-module="flightlog"] .f-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
-[data-module="flightlog"] .fl-act summary{flex-wrap:wrap} /* « Activité » : sa conclusion sous son titre, lue replié */
+[data-module="flightlog"] details.fl-act>summary{flex-wrap:wrap;padding:12px 14px} /* « Activité » : sa conclusion sous son titre, lue replié, à distance des bords */
+[data-module="flightlog"] details.fl-act[open]>summary{padding-bottom:0} /* déplié : la liste suit la phrase sans trou */
+[data-module="flightlog"] .fl-actchip{margin-bottom:var(--sog-gap)} /* sa puce : l'espace des autres blocs avant le premier vol */
 [data-module="flightlog"] .fl-act-say{flex-basis:100%;font-weight:400;margin-top:2px}
 [data-module="flightlog"] .fl-act h3{font-size:var(--sog-size-s);margin:12px 0 4px;color:var(--sog-muted)}
 [data-module="flightlog"] .fl-act ul{list-style:none;margin:0;padding:0}
 [data-module="flightlog"] .fl-act li+li{border-top:1px solid var(--sog-border)}
 [data-module="flightlog"] .fl-act-cols{display:grid;gap:0 32px}
 @media (min-width:980px){[data-module="flightlog"] .fl-act-cols{grid-template-columns:1fr 1fr}}
-[data-module="flightlog"] button.fl-act-row{display:grid;grid-template-columns:minmax(0,1fr) auto 3.5em;gap:12px;align-items:center;width:100%;min-height:var(--sog-touch);padding:0 4px;border:0;border-radius:0;background:none;box-shadow:none;text-align:left;font:inherit;color:inherit}
+[data-module="flightlog"] button.fl-act-row{display:grid;grid-template-columns:minmax(0,1fr) 6em 3.5em;gap:12px;align-items:center;width:100%;min-height:var(--sog-touch);padding:0 4px;border:0;border-radius:0;background:none;box-shadow:none;text-align:left;font:inherit;color:inherit}
+[data-module="flightlog"] .fl-act-row .f-num{text-align:right;font-variant-numeric:tabular-nums} /* vols et heures calés au bord droit */
 [data-module="flightlog"] button.fl-act-row[aria-pressed=true]{background:color-mix(in srgb, var(--sog-accent) 12%, var(--sog-surface));font-weight:600}
 [data-module="flightlog"] .fl-chip{min-height:var(--sog-touch);border:1px solid var(--sog-accent);color:var(--sog-accent);background:transparent} /* filtres repris */
 [data-module="flightlog"] .f-tools input[type=search]{flex:1;min-width:8em}
@@ -479,7 +484,7 @@ function renderBody() {
     ${S.started ? `<div class="f-card f-accent fl-now"><div><b>${esc(tt(TX.startedNow, { t: fmtZLocal(S.started.at) }))}${S.started.diverted ? esc(tt(TX.diverted)) : ''}</b>
       <div class="f-muted">${esc([S.started.callsign, [S.started.type, S.started.reg].filter(Boolean).join(' '), [S.started.dep, S.started.arr].filter(Boolean).join(' → ')].filter(Boolean).join(' · '))}</div></div>
       <button type="button" class="primary" data-do="writeNow">${esc(tt(TX.write))}</button></div>` : ''}
-    ${S.act ? `<div class="f-row" data-actchip><button type="button" class="fl-chip" data-do="actclear" aria-label="${esc(tt(TX.actClear, { l: actLabel(S.act) }))}" title="${esc(tt(TX.actClear, { l: actLabel(S.act) }))}">${esc(actLabel(S.act))} ✕</button></div>` : ''}
+    ${S.act ? `<div class="f-row fl-actchip" data-actchip><button type="button" class="fl-chip" data-do="actclear" aria-label="${esc(tt(TX.actClear, { l: actLabel(S.act) }))}" title="${esc(tt(TX.actClear, { l: actLabel(S.act) }))}">${esc(actLabel(S.act))} ✕</button></div>` : ''}
     <div class="f-list">${rows.map(row).join('') || `<p class="f-card f-muted">${esc(tt(TX.empty))}</p>`}</div>
     <details class="f-card"><summary>${esc(tt(TX.more))}</summary><div class="f-row">
       <button type="button" data-do="csv">${esc(tt(TX.csv))}</button><button type="button" data-do="refresh">${esc(tt(TX.refresh))}</button>

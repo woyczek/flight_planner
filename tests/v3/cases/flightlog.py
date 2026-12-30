@@ -2435,7 +2435,15 @@ def _act_state(c):
       return {{ shown: !!b, open: !!b?.open, say: n(b?.querySelector('.fl-act-say')?.textContent), heads: [...(b?.querySelectorAll('h3') || [])].map(h => n(h.textContent)),
         rows: [...(b?.querySelectorAll('.fl-act-row') || [])].map(r => [r.dataset.act, n([...r.children].map(x => x.textContent).join(' ')), r.getAttribute('aria-pressed')]),
         tiles: [...document.querySelectorAll('{_FL} .f-tiles b')].map(x => n(x.textContent)), list: document.querySelectorAll('{_FL} .f-list > [data-key]').length,
-        chip: n(document.querySelector('{_FL} [data-actchip] .fl-chip')?.textContent), types: n(document.querySelector('{_FL} .f-tiles + p.f-muted')?.textContent) }} }}""")
+        chip: n(document.querySelector('{_FL} [data-actchip] .fl-chip')?.textContent),
+        pad: b ? (() => {{ const r = b.getBoundingClientRect(), g = document.createRange(), t = b.querySelector('summary > span'), y = b.querySelector('.fl-act-say');
+          g.selectNodeContents(t); const top = g.getBoundingClientRect().top - r.top; g.selectNodeContents(y);
+          return [Math.round(top), b.open ? 99 : Math.round(r.bottom - g.getBoundingClientRect().bottom)] }})() : null,
+        gapChip: (() => {{ const ch = document.querySelector('{_FL} [data-actchip]'), f = document.querySelector('{_FL} .f-list > [data-key]');
+          return ch && f ? Math.round(f.getBoundingClientRect().top - ch.getBoundingClientRect().bottom) : null }})(),
+        split: /\\d[ \\u202f]+(vols?|flights?|Fl\u00fcge|Fl\u00fcgen|Flug|vuelos?)\\b/u.test([b?.querySelector('.fl-act-say'), ...(b?.querySelectorAll('.fl-act-row .f-num') || [])].map(x => x?.textContent || '').join('|')),
+        edges: [...(b?.querySelectorAll('.fl-act-row') || [])].filter(r => r.offsetParent).map(r => {{ const s = r.querySelectorAll('.f-num'), rg = x => {{ const g = document.createRange(); g.selectNodeContents(x); return Math.round(g.getBoundingClientRect().right) }};
+          return [rg(s[0]), rg(s[1]), Math.round(r.getBoundingClientRect().right)] }}), types: n(document.querySelector('{_FL} .f-tiles + p.f-muted')?.textContent) }} }}""")
 
 
 @case('K3466', 'Mes vols, « Activité »: under the tiles, folded, a conclusion the tiles do not say (the aircraft most flown; on 1 year and All, this month and '
@@ -2450,6 +2458,7 @@ def k3466(c):
     st = _act_state(c)
     c.eq([st['shown'], st['open'], st['say']], [True, False, norm(_ACT_SAY[lang])], 'folded, its conclusion under its title (red before: no block)', what='folded')
     c.eq(st['tiles'][:2], ['14', '21:20'], 'the tiles do not change', what='tiles')
+    c.ok(min(st['pad']) >= 12, st['pad'], 'folded, the title and the sentence keep their distance from the edges of the card (the relay, 30 Dec 2026)')
     c.ok('BE20' in st['types'] and 'DHC6' in st['types'], st['types'], 'the line « Types » stays where it is')
     c.page.mouse.move(2, 2)
     c.shot(f'K3466_{c.design}_{c.width}_{lang}_replie.png')
@@ -2461,6 +2470,10 @@ def k3466(c):
     if lang == 'fr':
         c.eq(st['heads'], ['Par mois', 'Par aéronef'], 'its two headings', what='heads')
         c.eq([st['rows'][1][1], st['rows'][4][1]], ['mai 2031 5 vols 7:40', 'F-XQ12 · BE20 9 vols 13:00'], 'a line: the month or the aircraft, its flights, its hours (as the tiles)', what='line')
+    c.eq(st['split'], False, 'a number and its noun never part (no-break space, the ergonomist, 30 Dec 2026)', what='no-break')
+    e = st['edges']
+    c.ok(len({x[2] - x[0] for x in e}) == 1 and len({x[2] - x[1] for x in e}) == 1 and e[0][2] - e[0][1] <= 12, e,
+         'the flights and the hours end at the same place, the hours at the right edge of the line')
     c.js("() => window.scrollTo(0, 0)")
     c.page.mouse.move(2, 2)
     c.shot(f'K3466_{c.design}_{c.width}_{lang}_deplie.png')
@@ -2498,6 +2511,7 @@ def k3467(c):
     c.eq([st['list'], st['chip'], st['tiles'][:2], st['open']], [3, 'F-XQ34 ✕', ['14', '21:20'], True],
          'the list keeps the 3 flights of F-XQ34, its chip above it; the tiles and the block unchanged; the block stays unfolded (red before: no block)', what='aircraft')
     c.ok(any(r[0] == 'a:F-XQ34' and r[2] == 'true' for r in st['rows']), st['rows'], 'its line is pressed')
+    c.ok((st['gapChip'] or 0) >= 8, st['gapChip'], 'the chip keeps the space between blocks before the first flight (the relay, 30 Dec 2026)')
     seen = c.js(f"""() => {{ const ch = document.querySelector('{_FL} [data-actchip]').getBoundingClientRect(), f = document.querySelector('{_FL} .f-list > [data-key]').getBoundingClientRect(),
       bar = document.querySelector('.f-tabbar')?.getBoundingClientRect(), lo = bar && bar.height ? Math.min(innerHeight, bar.top) : innerHeight;
       return ch.top >= 0 && f.bottom <= lo + 1 }}""")
