@@ -842,11 +842,22 @@ function onClick(e) {
   close(w);
 }
 
-/** Relit le fichier pour une écriture : { doc } ou rien (la raison dite par une notification « err »). */
+/** Relit le fichier pour une écriture : { doc } ou rien (la raison dite par une notification « err »). Le cadre rend null pour un JSON
+ *  cassé comme pour un fichier absent : c'est son TEXTE qui les distingue. Un texte que personne ne lit (coupé, marqueurs de fusion) n'est
+ *  jamais remplacé (30 déc. 2026, N407) ; un fichier absent s'écrit. Une copie que cet appareil ne tient pas est attendue un instant
+ *  (detail) ; sans réponse, la ligne s'écrit et le cadre réunit les deux fichiers à la synchronisation (meta.js, `keyed`). */
 async function reread(w) {
   let doc;
   try {
-    doc = await w.ctx.data.get(PATH);
+    const got = await w.ctx.data.read(PATH, {
+      wait: true,
+      detail: true
+    });
+    doc = got?.value ?? null;
+    if (doc === null && String(got?.text ?? '').trim()) {
+      w.ctx.notify?.(w.tt(TX.badFile), 'err');
+      return null;
+    }
   } catch (e) {
     w.ctx.notify?.(w.tt(TX.noWrite, {
       e: String(e?.message || e).slice(0, 120)

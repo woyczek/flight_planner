@@ -78,9 +78,11 @@
   function fakeCtx({
     trigram = 'QRS',
     level = 2,
-    docs = {}
+    docs = {},
+    texts = {}
   } = {}) {
     const store = new Map(Object.entries(docs)),
+      broken = new Map(Object.entries(texts)), // des textes illisibles (un fichier coupé) : lus null, comme le cadre
       c = {
         identity: {
           trigram
@@ -100,6 +102,19 @@
           get: async p => {
             c.gets.push(p);
             return store.has(p) ? structuredClone(store.get(p)) : null;
+          },
+          // l'enveloppe du cadre : le texte, et la valeur (null pour un JSON cassé, comme frame_data.js) ; broken : un texte illisible
+          read: async p => {
+            if (broken.has(p)) return {
+              text: broken.get(p),
+              value: null
+            };
+            if (!store.has(p)) return null;
+            const value = structuredClone(store.get(p));
+            return {
+              text: JSON.stringify(value),
+              value
+            };
           },
           put: async (p, v) => {
             c.puts.push(p);
@@ -501,6 +516,27 @@
       .notes.at(-1)) === J(['err', msg]) && !q('[data-as-list]'), h.notes);
     DV.stop();
   }
+  const hb = fakeCtx({
+    level: 2,
+    texts: {
+      [P]: '{"assignments":[{"mission":"X-901A","pilot":"XYZ"'
+    }
+  });
+  mount(hb);
+  btn().click();
+  await until(() => !!box());
+  await sleep(40);
+  fill({
+    pilot: 'ABC',
+    callsign: 'TEST31',
+    date: TODAY,
+    time: '20:00'
+  });
+  await go(hb);
+  ck('un fichier coupé (son texte ne se lit pas, le cadre rend null) : rien n\'est écrit, une notification « err » le dit', hb.puts
+    .length ===
+    0 && J(hb.notes.at(-1)) === J(['err', 'Le fichier des affectations est illisible : rien n\'a été écrit.']), hb.notes);
+  DV.stop();
   const hp = fakeCtx({
     level: 2,
     docs: {

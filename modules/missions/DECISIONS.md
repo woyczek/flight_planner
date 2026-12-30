@@ -500,3 +500,8 @@
   - Another pilot's line has no such link: Mes vols does not show that flight, and the link would open an empty list.
   - « Volée le » and this link differ for a report without author: it counts for nobody in the follow-up, and Mes vols shows it.
   - The link is made ready when the reports are read, not while the sheet is drawn: a malformed report loses its link, never the sheet.
+- **30 Dec 2026 — an assignments file nobody can read is never replaced** (found by Coordination, first in line for the ergonomist; case N407).
+  - The frame gives null for a broken JSON as for a missing file. « Affecter » took the first for the second: it said « ABC est affecté » and kept that line only.
+    The three writes (« Affecter », « Retirer », « Annuler ») now read the text too: a text without a value is refused, said, and left as it is.
+  - A file this device does not hold and that does not come in a moment (offline, a limit of the repository) is still written: the merge by line of the frame
+    (`keyed`) puts the two files together, and a broken remote copy goes to the conflicts.

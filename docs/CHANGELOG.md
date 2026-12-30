@@ -8,6 +8,7 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
+- Missions: assigning a pilot no longer replaces an assignments file that cannot be read (cut short, merge markers); « Affecter », « Retirer » and « Annuler » say so and write nothing (case N407).
 - Map: on a phone in portrait, the cursor line lies on the top of the vertical profile instead of shrinking it when a finger touches it.
 - Fuel: a route computation refused because the level is below the airways now says so, with the floor of the airways (« niveau sous les voies, leur plancher est au FL095 »), instead of « no itinerary along the airways ».
 - Map: leaving the Map while an aerodrome card waits for its charts section no longer raises an error.

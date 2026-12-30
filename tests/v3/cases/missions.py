@@ -5607,7 +5607,7 @@ def n181(c):
 def n88(c):
     # the pure bench (assign.js), then the screen bench (assign_view.js on a fake ctx) — I28: each opened by its path
     # L4b: and the state of a pilot or an aircraft (pilot_state.js, shared with the Week of Coordination)
-    for path, least in (('modules/missions/test/assign.html', 59), ('modules/missions/test/assign_view.html', 48),
+    for path, least in (('modules/missions/test/assign.html', 59), ('modules/missions/test/assign_view.html', 49),
                         ('modules/missions/test/pilot_state.html', 10)):
         c.page.goto(f'{c.base}/{path}', wait_until='load')
         try:
@@ -22488,3 +22488,70 @@ def n406(c):
             what='the touch opens the debriefing of that flight in Mes vols')
     c.ok('CRX-003B-3' in (c.text('[data-module=flightlog] [data-debrief]') or ''), c.text('[data-module=flightlog] [data-debrief]'), 'the flight of the line touched')
     c.check_errors()
+
+
+# the assignments file set to `text` on this device, or taken away (null): the copy kept and the write in waiting; the frame is told, as another tab tells it
+# (docMemBC, frame_data.js: it keeps in memory the files it has read)
+_AS_FILE = """async ([path, text]) => { const db = await new Promise((res, rej) => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) });
+  await new Promise((res, rej) => { const tx = db.transaction(['docs', 'pending'], 'readwrite'); tx.objectStore('pending').delete(path);
+    if (text === null) tx.objectStore('docs').delete(path); else tx.objectStore('docs').put({ path, text, base: text, rev: '', at: Date.now(), policy: 'document' });
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error) }); db.close();
+  const bc = new BroadcastChannel('sog-frame-docmem');
+  for (const st of ['docs', 'pending']) bc.postMessage({ k: path, s: st }); await new Promise(r => setTimeout(r, 300)); bc.close() }"""
+
+
+@case('N407', 'Missions › « Affecter »: an assignments file that is on this device but cannot be read (cut short, merge markers) is never replaced — « Affecter », '
+      '« Retirer » and « Annuler » say it cannot be read, write nothing and leave its text as it is; a file that does not exist yet is written as before', 'N',
+      tags=('missions', 'data'), designs=('standard',), screens=False, langs4=True,
+      rule='Coordination and the ergonomist, 30 Dec 2026 (« cas rouge, puis refus dit à l\'écran, rien n\'est écrasé »): the frame gives null for a broken JSON as for a '
+      'missing file; « Affecter » took the first for the second, said the pilot was assigned and kept that line only; invented index')
+def n407(c):
+    import datetime
+    P = 'missions/affectations.json'
+    day = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)).strftime('%Y-%m-%d')
+    line = lambda mission, pilot, h: {'mission': mission, 'title': 'Inventée', 'pilot': pilot, 'callsign': 'TEST2' + h[1], 'takeoff': f'{day}T{h}:00:00.000Z',
+                                      'status': 'affectée', 'role': 'mission'}
+    good = json.dumps({'updatedAt': f'{day}T01:00:00.000Z', 'assignments': [line('X-905A', 'GHI', '09'), line('X-901A', 'XYZ', '10'), line('X-902A', 'STU', '11')]},
+                      ensure_ascii=False, indent=2)
+    cut, marked = good[:-40], '<<<<<<< ours\n' + good + '\n=======\n{}\n>>>>>>> theirs\n'
+    said, clear = norm(tx(AV, 'badFile', c.lang)), "document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__notes = []"
+
+    def refused(gesture, text, what):
+        c.js(clear)
+        c.js(_AS_FILE, [P, text])
+        gesture()
+        c.until("document.querySelectorAll('#fNotes .f-note').length > 0", timeout=6000, what=f'{what}: a note')
+        c.wait(400)
+        c.eq([norm(x) for x in c.js("[...document.querySelectorAll('#fNotes .f-note')].map(n => n.querySelector('span')?.textContent || n.textContent)")], [said],
+             f'{what}: the refusal, and it alone', what=f'{what}: said')
+        c.ok(c.js(_TEXT_OF, P) == text, c.js(_TEXT_OF, P), f'{what}: the text of the file is left as it is')
+
+    go = lambda: c.tap(f'{_AS_BOX} [data-as-go]')
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_DW_CLEAR)
+    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION], [P, good]])
+    c.open(f'missions?open=X-905A&assign=ABC&at={day}T18:00:00Z', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 2}, 'cache']])
+    c.until(f"!!document.querySelector('{_AS_BOX} [data-as-line=\"0\"] [data-as-remove]')", timeout=20000, what='the form of X-905A with the line of GHI')
+    c.settle()
+    c.page.fill(f'{_AS_BOX} [data-as="callsign"]', 'TEST31')
+    try:
+        refused(go, cut, '« Affecter », a file cut short')
+        refused(go, marked, '« Affecter », merge markers')
+        refused(lambda: c.tap(f'{_AS_BOX} [data-as-line="0"] [data-as-remove]'), cut, '« Retirer », a file cut short')
+        c.eq(c.js(f"document.querySelector('{_AS_BOX} [data-as=\"pilot\"]').value"), 'ABC', 'the form keeps what was typed', what='typed')
+        # no file: the first assignment writes it, as before
+        c.js(clear)
+        c.js(_AS_FILE, [P, None])
+        go()
+        doc = c.until_doc(P, lambda d: len(d.get('assignments') or []) == 1, what='a file that does not exist is written')
+        c.eq([doc['assignments'][0].get(k) for k in ('mission', 'pilot')], ['X-905A', 'ABC'], 'the line of ABC, alone in a new file', what='new file')
+        c.until("!!document.querySelector('#fNotes .f-note [data-act]')", timeout=6000, what='the note offers « Annuler »')
+        c.wait(800)  # a fresh note does not take a touch yet (SOG-0605)
+        c.js(_AS_FILE, [P, cut])
+        c.tap('#fNotes .f-note [data-act]')
+        c.until(f"[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.replace(/\\s+/g, ' ').includes({json.dumps(said)}))", timeout=6000,
+                what='« Annuler »: the refusal is said')
+        c.ok(c.js(_TEXT_OF, P) == cut, c.js(_TEXT_OF, P), '« Annuler »: the text of the file is left as it is')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
