@@ -32,8 +32,10 @@
 //   reasonsPath(tri, week)       → 'device/availability/<TRI>/<semaine>.json', ou null.
 //   overlapOf(doc, ctx, range)   → les morceaux de plages existantes qu'une nouvelle plage remplacerait.
 //   spillOf(range, week)         → la part d'une plage après la fin de la semaine (dimanche minuit passé), ou null.
-//   addRange(doc, ctx, range), removeRange(doc, ctx, index), copyPrevious(prevDoc, ctx), clearWeek(doc, ctx), withRanges(doc, ctx, ranges)
-//                                → le document à écrire, ou null (rien de valable à écrire) ; ctx = { tri, week, now, cats? }.
+//   addRange(doc, ctx, range), removeRange(doc, ctx, range), copyPrevious(prevDoc, ctx, doc), putBack(doc, ctx, ranges),
+//   takeBack(doc, ctx, ranges)   → le document à écrire, ou null (rien de valable à écrire) ; ctx = { tri, week, now, cats? }. Une plage y est
+//                                  reconnue par ses heures et sa catégorie, jamais par son rang ; l'écriture : gesture.js.
+//   previousRanges(prevDoc, ctx) → les plages que copyPrevious pose ({ start, end, cat }), [] s'il n'y en a pas.
 //   daysOf(model)                → les sept jours de la semaine et ce que chacun montre ({ index, kind, start, end, cat }).
 //   mostUsed(models, cats, n)    → les identifiants des n catégories les plus employées dans ces semaines (par nombre de plages).
 import {
@@ -576,16 +578,23 @@ export function addRange(doc, ctx, range) {
   return r ? build(m, paint(msRanges(m), r), ctx) : null;
 }
 
-/** Retire la plage `index` (dans l'ordre de readWeek) : le document à écrire, ou null (index hors de la liste). */
-export function removeRange(doc, ctx, index) {
-  const m = modelOf(doc, ctx);
-  if (!m || !Number.isInteger(index) || index < 0 || index >= m.ranges.length) return null;
-  return build(m, msRanges(m).filter((_, i) => i !== index), ctx);
+/** Deux catégories sont-elles la même pour le fichier partagé ? Un motif et « Indisponible » le sont : un autre appareil n'écrit pas le motif. */
+const sameCat = (cats, a, b) => a === b || (isReason(cats, a) || a === NO_REASON) && (isReason(cats, b) || b === NO_REASON);
+
+/** Retire LA plage de ces heures et de cette catégorie : le document à écrire, ou null (elle n'est pas, ou plus, dans la semaine). */
+export function removeRange(doc, ctx, range) {
+  const m = modelOf(doc, ctx),
+    r = m && clipped(range, ctx),
+    list = m ? msRanges(m) : [],
+    rest = r ? list.filter(x => !(x.s === r.s && x.e === r.e && sameCat(ctx.cats, x.cat, r.cat))) : list;
+  return rest.length < list.length ? build(m, rest, ctx) : null;
 }
 
-/** « Comme la semaine dernière » : TOUTES les plages de la semaine précédente (indisponibilités comprises), décalées de sept jours, et
- *  ses champs gardés (appareils, simulateurs) ; null si elle est vide ou illisible. */
-export function copyPrevious(prevDoc, ctx) {
+/** Ces plages posées SOUS celles de la semaine (seulement là où rien n'est déclaré). */
+const under = (m, list) => msRanges(m).reduce(paint, list);
+
+/** La semaine d'avant du même pilote, relue ; null si elle est vide ou illisible. */
+function previousOf(prevDoc, ctx) {
   const m = modelOf(null, ctx),
     prev = m && readWeek(prevDoc, {
       tri: m.pilot,
@@ -593,39 +602,48 @@ export function copyPrevious(prevDoc, ctx) {
       cats: ctx.cats,
       mine: true
     });
-  if (!prev || !prev.ranges.length) return null;
-  return build({
+  return prev?.ranges.length ? {
+    keep: prev.keep,
+    list: msRanges(prev).map(r => ({
+      ...r,
+      s: r.s + WEEK,
+      e: r.e + WEEK
+    }))
+  } : null;
+}
+
+/** Les plages de la semaine d'avant, sept jours plus tard : ce que « Comme la semaine dernière » pose, et ce que son « Annuler » reprend. */
+export const previousRanges = (prevDoc, ctx) => (previousOf(prevDoc, ctx)?.list || []).map(rangeText);
+
+/** « Comme la semaine dernière » : TOUTES les plages de la semaine précédente (indisponibilités comprises), décalées de sept jours, et
+ *  ses champs gardés (appareils, simulateurs) ; ce que la semaine (doc) a déjà reste par-dessus. null si la précédente est vide ou illisible. */
+export function copyPrevious(prevDoc, ctx, doc = null) {
+  const prev = previousOf(prevDoc, ctx),
+    m = prev && modelOf(doc, ctx);
+  return m ? build({
     ...m,
-    keep: prev.keep
-  }, msRanges(prev).map(r => ({
-    ...r,
-    s: r.s + WEEK,
-    e: r.e + WEEK
-  })), ctx);
+    keep: {
+      ...m.keep,
+      ...prev.keep
+    }
+  }, under(m, prev.list), ctx) : null;
 }
 
-/** Vide la semaine (les champs gardés restent) : le document à écrire, ou null. */
-export function clearWeek(doc, ctx) {
+/** Les plages d'un geste, bornées à la semaine (une entrée illisible est écartée). */
+const clippedAll = (ranges, ctx) => (Array.isArray(ranges) ? ranges.slice(0, MAX_RANGES) : []).map(r => clipped(r, ctx)).filter(Boolean);
+
+/** « Annuler » d'une suppression : remet ces plages, là où rien n'a été déclaré depuis. Le document à écrire, ou null. */
+export function putBack(doc, ctx, ranges) {
   const m = modelOf(doc, ctx);
-  return m ? build(m, [], ctx) : null;
+  return m ? build(m, under(m, clippedAll(ranges, ctx)), ctx) : null;
 }
 
-/** La semaine avec ces plages-là ({ start, end, cat } en texte, relues comme un fichier : bornées, triées) : le document à écrire, ou
- *  null — « Annuler » remet ainsi une semaine telle qu'elle était, datée de maintenant. */
-export function withRanges(doc, ctx, ranges) {
-  const m = modelOf(doc, ctx);
-  if (!m) return null;
-  const again = readWeek({
-    pilot: m.pilot,
-    week: m.week,
-    ranges
-  }, {
-    tri: m.pilot,
-    week: m.week,
-    cats: ctx.cats,
-    mine: true
-  });
-  return build(m, again ? msRanges(again) : [], ctx);
+/** « Annuler » d'un ajout : ôte ce que ces plages ont posé (une plage entière, ou ce qu'il en reste) ; une plage plus longue ou d'une autre
+ *  catégorie a été déclarée depuis, elle reste. Le document à écrire, ou null. */
+export function takeBack(doc, ctx, ranges) {
+  const m = modelOf(doc, ctx),
+    mine = m ? clippedAll(ranges, ctx) : [];
+  return m ? build(m, msRanges(m).filter(x => !mine.some(r => x.s >= r.s && x.e <= r.e && sameCat(ctx.cats, x.cat, r.cat))), ctx) : null;
 }
 
 // ---------------------------------------------------------------- le motif d'une indisponibilité : sur l'appareil de son auteur

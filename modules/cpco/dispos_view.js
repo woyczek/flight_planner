@@ -11,6 +11,9 @@
 // employées), config/disponibilites.json (les catégories de la compagnie). Tout texte d'un fichier passe par esc.
 import * as D from './dispos.js';
 import {
+  writeGesture
+} from './gesture.js'; // un geste ne touche que sa plage, sur la semaine telle qu'elle est
+import {
   TX as FTX
 } from './free.js'; // le mot de la journée entière : celui du contrat de « libre » (la Semaine, « Affecter » de Missions)
 import {
@@ -59,6 +62,11 @@ export const TX = {
   ],
   writeFail: ['Écriture refusée : vos disponibilités n’ont pas été enregistrées.', 'Write refused: your availability was not saved.',
     'Schreiben abgelehnt: Ihre Verfügbarkeit wurde nicht gespeichert.', 'Escritura rechazada: su disponibilidad no se ha guardado.'
+  ],
+  gone: ['Cette plage n’existe plus : elle a été modifiée sur un autre appareil.',
+    'This slot no longer exists: it was changed on another device.',
+    'Dieses Zeitfenster existiert nicht mehr: Es wurde auf einem anderen Gerät geändert.',
+    'Esta franja ya no existe: se modificó en otro dispositivo.'
   ],
   removed: ['Plage supprimée : {d}, {h}, {c}.', 'Slot removed: {d}, {h}, {c}.', 'Zeitfenster entfernt: {d}, {h}, {c}.',
     'Franja eliminada: {d}, {h}, {c}.'
@@ -217,7 +225,7 @@ export function createDisposView(el, ctx, {
     week: D.isoWeek(Date.now()),
     cats: D.DEFAULT_CATEGORIES,
     docs: new Map(), // semaine → document lu (non fiable), mes motifs remis (readMine)
-    sheet: null, // la feuille ouverte : { mode, index, group, cat, days, from, to, whole, warn }
+    sheet: null, // la feuille ouverte : { mode, range, item, group, cat, days, from, to, whole, warn }
     stopWatch: null
   };
   const t = (row, v) => ctx.t(row, v),
@@ -384,7 +392,7 @@ export function createDisposView(el, ctx, {
   /** Le document de la semaine sur lequel la feuille pose ses plages : en modification, sans la plage modifiée. */
   function sheetBase() {
     const doc = s.docs.get(s.week);
-    return s.sheet.mode === 'edit' ? D.removeRange(doc, opsOf(s.week), s.sheet.index) : doc;
+    return s.sheet.mode === 'edit' ? D.removeRange(doc, opsOf(s.week), s.sheet.range) || doc : doc;
   }
 
   /** La phrase « Remplace 19:30–20:00Z de « Disponible défense ». » : ce que les plages demandées recouvriraient. */
@@ -436,7 +444,6 @@ export function createDisposView(el, ctx, {
       d = Number.isInteger(day) ? day : s.week === s.today ? dow(Date.now()) : 0;
     s.sheet = {
       mode: 'add',
-      index: -1,
       group,
       cat: '',
       orig: '',
@@ -453,7 +460,8 @@ export function createDisposView(el, ctx, {
 
   /** Ouvre la feuille de modification d'une plage (remplie : son groupe, sa catégorie, son jour, ses heures). */
   function openEdit(index) {
-    const r = model(s.week).ranges[index];
+    const m = model(s.week),
+      r = m.ranges[index];
     if (!r) return;
     const a = D.minuteOf(r.start),
       b = D.minuteOf(r.end),
@@ -461,7 +469,8 @@ export function createDisposView(el, ctx, {
       c = D.catById(s.cats, r.cat);
     s.sheet = {
       mode: 'edit',
-      index,
+      range: r, // LA plage : ses heures et sa catégorie ; son rang change quand une autre arrive
+      item: D.daysOf(m).flatMap(d => d.items).find(x => x.index === index), // ses heures telles que l'écran les dit
       group: c?.group || 'dispo',
       cat: r.cat,
       orig: r.cat,
@@ -483,28 +492,18 @@ export function createDisposView(el, ctx, {
 
   // ---------------------------------------------------------------- les écritures
 
-  /** Range les motifs d'une semaine sur cet appareil (null : plus aucun). */
-  const keepReasons = (week, reasons) => reasons ? ctx.data.put(D.reasonsPath(s.me, week), reasons) : ctx.data.remove(D.reasonsPath(s
-    .me, week));
-
-  /** Écrit la semaine de MON trigramme : les motifs sur l'appareil d'abord, puis le fichier partagé, sans eux. Une écriture refusée est
-   *  dite (notification flottante) et les motifs d'avant sont remis. Rend true quand elle est faite. */
-  async function write(week, doc) {
-    const path = D.weekPath(s.me, week),
-      out = doc && D.splitReasons(doc, opsOf(week)),
-      before = D.splitReasons(s.docs.get(week), opsOf(week))?.reasons || null;
-    if (!path || !out) return false;
-    try {
-      if (out.reasons || before) await keepReasons(week, out.reasons);
-      await ctx.data.put(path, out.shared);
-      s.docs.set(week, doc);
-      return true;
-    } catch (e) {
-      if (out.reasons || before) await Promise.resolve().then(() => keepReasons(week, before)).catch(() => {});
-      console.warn('cpco: écriture refusée', path, e);
+  /** Écrit UN geste dans la semaine de MON trigramme (gesture.js) : change(doc, ops) rend la semaine à écrire, held est la plage qu'il remplace
+   *  ou supprime. Une plage disparue et une écriture en échec sont dites (notification flottante). Rend le résultat de writeGesture. */
+  async function write(week, change, held) {
+    const ops = opsOf(week),
+      r = await writeGesture(ctx.data, ops, doc => change(doc, ops), held);
+    if (r.doc !== undefined) s.docs.set(week, r.doc);
+    if (r.gone) ctx.notify(t(TX.gone), 'warn');
+    if (r.error) {
+      console.warn('cpco: écriture refusée', week, r.error);
       ctx.notify(t(TX.writeFail), 'err');
-      return false;
     }
+    return r;
   }
 
   /** Une note de geste avec « Annuler » (le mécanisme commun des notes du cadre : at 'gesture'). */
@@ -529,23 +528,22 @@ export function createDisposView(el, ctx, {
       return draw();
     }
     const week = s.week,
-      ops = opsOf(week);
-    let doc = sheetBase();
-    const spills = [];
-    for (const r of list) {
-      doc = D.addRange(doc, ops, r) || doc;
-      const sp = D.spillOf(r, week);
-      if (sp) spills.push(sp);
-    }
+      spills = list.map(r => D.spillOf(r, week)).filter(Boolean),
+      add = ranges => (doc, ops) => ranges.reduce((d, r) => D.addRange(d, ops, r) || d, doc);
     s.sheet = null;
-    if (!await write(week, doc) || !s.alive) return draw();
+    const done = await write(week, add(list), f.mode === 'edit' ? f.range : null);
+    if (!s.alive) return;
+    if (!done.ok) {
+      // la saisie n'est jamais perdue : la feuille revient telle quelle ; la plage qu'elle modifiait n'existe plus, elle devient un ajout
+      if (!s.sheet && s.week === week) s.sheet = done.gone ? {
+        ...f,
+        mode: 'add'
+      } : f;
+      return draw();
+    }
     if (spills.length) {
-      const next = D.shiftWeek(week, 1),
-        nOps = opsOf(next);
-      let nd = await readMine(next);
-      s.docs.set(next, nd);
-      for (const sp of spills) nd = D.addRange(nd, nOps, sp) || nd;
-      if (s.alive && await write(next, nd)) ctx.notify(t(TX.spill, {
+      const next = D.shiftWeek(week, 1);
+      if ((await write(next, add(spills))).ok) ctx.notify(t(TX.spill, {
         w: next
       }), 'info');
     }
@@ -555,37 +553,42 @@ export function createDisposView(el, ctx, {
   /** « Supprimer cette plage » : aussitôt, puis la note nommée avec « Annuler », qui la remet. */
   async function remove() {
     const week = s.week,
-      index = s.sheet.index,
-      before = model(week),
-      r = before.ranges[index],
-      it = D.daysOf(before).flatMap(d => d.items).find(x => x.index === index);
-    const doc = D.removeRange(s.docs.get(week), opsOf(week), index);
+      {
+        range: r,
+        item: it
+      } = s.sheet;
     s.sheet = null;
-    if (!r || !doc || !await write(week, doc) || !s.alive) return draw();
+    const done = await write(week, doc => doc, r);
+    if (!s.alive) return;
     draw();
+    if (!done.ok) return;
     undoNote(t(TX.removed, {
       d: dayText(D.minuteOf(r.start)),
       h: hoursOf(it),
       c: catText(r.cat)
     }), async () => {
-      await write(week, D.withRanges(s.docs.get(week), opsOf(week), before.ranges));
+      await write(week, (doc, ops) => D.putBack(doc, ops, [r]));
       draw();
     });
   }
 
   /** « Comme la semaine dernière » : toutes les plages de la semaine précédente, écrites aussitôt ; la note dit combien et offre
-   *  « Annuler » (la semaine redevient vide). */
+   *  « Annuler » (ces plages-là repartent, jamais ce qui est arrivé depuis). */
   async function copy() {
     const week = s.week,
       prevWeek = D.shiftWeek(week, -1),
-      doc = D.copyPrevious(s.docs.get(prevWeek), opsOf(week));
-    if (!doc || !await write(week, doc) || !s.alive) return draw();
+      prev = s.docs.get(prevWeek),
+      placed = D.previousRanges(prev, opsOf(week));
+    if (!placed.length) return draw();
+    const done = await write(week, (doc, ops) => D.copyPrevious(prev, ops, doc));
+    if (!s.alive) return;
     draw();
+    if (!done.ok) return;
     undoNote(t(TX.copied, {
-      n: doc.ranges.length,
+      n: placed.length,
       w: String(+prevWeek.slice(6))
     }), async () => {
-      await write(week, D.clearWeek(s.docs.get(week), opsOf(week)));
+      await write(week, (doc, ops) => D.takeBack(doc, ops, placed));
       draw();
     });
   }

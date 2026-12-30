@@ -11,6 +11,7 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `module.js` | mount / unmount; the three tabs « Mes disponibilités », « Semaine » and « Journal »; the views (`?view=`), `dispos` by default |
 | `dispos.js` | the pure part: path, bounded reading, categories, operations, ISO weeks (no page, no storage, no network) |
 | `dispos_view.js` | the view « Mes disponibilités » |
+| `gesture.js` | one gesture of this view written on the week as it is: read, change, conditional write (`put` with `expect: { text }`, needs the frame's 9293e95fbe), again when refused |
 | `free.js` | « libre » on a given day, the CONTRACT with « Affecter » of Missions: `weekFilesFor`, `freeOn`, `declaredOn`; imports `dispos.js` and `OCCUPY_MS` of `../missions/assigned.js` |
 | `week.js` | the pure part of the « Semaine »: files of a week, assignments of the week, day, rank, free, pieces of a day, hours, chips; L4b: `missionChoices`, `assignHref` |
 | `week_view.js` | the view « Semaine » (read only) |
@@ -18,6 +19,7 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `journal_view.js` | the view « Journal » (read only) |
 | `help/<lang>.md` | the help chapter in fr, en, de and es, one paragraph per tab; the « ? » leads to `cpco-<view>` (`ctx.helpAnchor`, case N363). `frame/help/company.<lang>.md` carries it as soon as the frame has the entry (§ 3) and `build_help.py` is run |
 | `test/dispos.html` | the bench of `dispos.js` (case N316) |
+| `test/gesture.html` | the bench of `gesture.js` (case N368); the screen is cases N365 to N367 |
 | `test/free.html` | the bench of `free.js`, the contract (case N320) |
 | `test/week.html` | the bench of `week.js` (case N318); the screen is case N319 |
 | `test/week_assign.html` | the bench of « Affecter depuis la Semaine » (L4b, case N370); the screen is cases N371 and N372 |

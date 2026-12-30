@@ -104,3 +104,5 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   personal reason. The V2 wrote it there (`cat`: conges, recup, irl). Rejected: hiding the word on the screen only (it stays in the file
   and its history); a store that evicts; following the author from device to device. The old files are not rewritten, and the V2
   pages still write the reason: a question to the user.
+- **30 Dec 2026 — two devices of one pilot: the gesture is done again, no question** (the ergonomist): a slot by its hours and category,
+  « Annuler » limited to its gesture, `expect` refused → read and do again. Rejected: `heldDoc` (whole weeks); a rank kept in the sheet.

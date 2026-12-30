@@ -86,6 +86,18 @@ week worth nothing. The module writes only the file of the device's trigram; wit
   nothing: each pilot writes only his own file, at his next gesture.
 - The group `occupe` stays as it is: activities of simulation, useful to assign, not personal reasons.
 
+**The same pilot on two devices** (30 Dec 2026, `gesture.js`, N365 to N368). The screen reads the week again as soon as the data layer
+changes it, and one gesture touches only ITS slots:
+
+- A slot is known by its hours and its category (an unavailability with or without its reason), never by its rank. One that no longer
+  exists: nothing is written, « Cette plage n’existe plus : elle a été modifiée sur un autre appareil. », and what was typed stays in
+  the sheet, as an addition. A write that fails gives the sheet back as it was.
+- « Annuler » undoes its own gesture: a removed slot comes back where nothing was declared since; after « Comme la semaine dernière »,
+  the slots it placed go, never the week.
+- The write is conditional (`put` with `expect`, the text read); refused, the week is read again and the gesture done again (5 times at
+  most), without a question.
+- Not `heldDoc` (`frame/lib/held_doc.js`): its question makes the pilot choose between two whole weeks, where a gesture is one slot.
+
 ## 4. Categories
 
 The fifteen of the V2 in four groups (dispo, exercice, occupe, indispo), with their labels in four languages, their open themes and
