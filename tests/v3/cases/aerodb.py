@@ -301,6 +301,58 @@ def _rule_bank(*rules):
     return data
 
 
+_OCEAN_POINTS = {'LFXD': (53.4, -6.3), 'LFXC': (42.0, -71.0), 'LFXE': (34.0, -118.4), 'DA1': (53.6, -7.2), 'NE1': (54.2, -9.5), 'SW1': (49.0, -12.0), 'ENA': (55.0, -16.0), 'ENB': (59.0, -16.0), 'XWA': (47.0, -60.0), 'XWB': (46.0, -61.0),
+                 'WA1': (45.5, -64.0), 'WA2': (43.5, -68.0), 'WA3': (42.0, -70.5)}
+_OCEAN_AIRWAYS = (('UL1', ['DA1', 'SW1', 'ENA']), ('UL2', ['DA1', 'NE1', 'ENB']), ('UL20', ['XWA', 'WA1', 'WA2', 'WA3']), ('UL21', ['XWB', 'WA1']))
+_OCEANS = {}
+
+
+def _ocean_bank(tracks=('A', 'B')):
+    """SOG-0354 (30 Dec 2026: the bench refuses the real data folder, the cases of the Atlantic no longer read it): an INVENTED data folder (a path, in a temporary folder removed at the end of the process) for a flight across the ocean, whatever the real base is.
+    LFXD (east) and LFXC (west), invented; a high network on each side (UL1, UL2 east, UL20, UL21 west) joined by TWO westbound NAT routes of the dated test message, A (entry ENA, exit XWA: the shorter track, but UL1 reaches ENA by a dogleg through SW1) and B (entry ENB, exit XWB: a longer track, reached by the straight UL2) — so the best route is B and the lower bound alone would take A first; LFXE, far west, has no airway (a flight to it has no route); no RAD rule, no SID, no STAR.
+    `tracks`: the routes of the message that the case keeps (none: a message with no route, the free route)."""
+    import atexit
+    import json
+    import os
+    import shutil
+    import tempfile
+    _regen()
+    import route_fixture as RF
+    from route_engine import import_books as I
+    if tracks in _OCEANS:
+        return _OCEANS[tracks]
+    td = tempfile.mkdtemp(prefix='k_ocean_')
+    atexit.register(shutil.rmtree, td, True)
+    data = os.path.join(td, 'data')
+    folder = os.path.join(data, 'sia', 'base', 'xx', '2026-10-29')
+    os.makedirs(folder)
+    pt = dict(_OCEAN_POINTS, **{f'LW{i:02d}': (38.0 + i * 0.25, -14.9) for i in range(89)})      # a chain of points every 15 NM along 15°W (38-60°N) on LOW airways (ceiling FL255): the nearest to every permanent gate of the free route, none of them at the level of the flight
+    low = [('L1', [f'LW{i:02d}' for i in range(89)]), ('L2', ['SW1', 'LW44'])]
+    ways = [{'route': r, 'a': {'id': a, 'lat': pt[a][0], 'lon': pt[a][1]}, 'b': {'id': b, 'lat': pt[b][0], 'lon': pt[b][1]}, 'lower': 6500, 'upper': 66000 if (r, chain) in _OCEAN_AIRWAYS else 25500} for r, chain in _OCEAN_AIRWAYS + tuple(low) for a, b in zip(chain, chain[1:])]
+    airports = ('LFXD', 'LFXC', 'LFXE')
+    files = {'aeroindex': {'fields': ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar'], 'rows': [[k, k, pt[k][0], pt[k][1], 100, 0, 0] for k in airports]},
+             'points': [{'id': k, 'type': 'ICAO', 'lat': v[0], 'lon': v[1]} for k, v in pt.items() if k not in airports], 'navaids': [], 'airways': ways}
+    for k, v in files.items():
+        with open(os.path.join(folder, k + '.json'), 'w', encoding='utf-8') as f:
+            json.dump({'schema': 2, 'zone': 'xx', 'cycle': '2026-10-29', 'kind': k, 'data': v}, f)
+    every = {'A': ['ENA', '55/20', '55/30', '53/40', '50/50', 'XWA'], 'B': ['ENB', '59/20', '58/30', '55/40', '51/50', 'XWB']}
+    doc = {'tracks': [{'id': i, 'route': every[i], 'east': [], 'west': ['350', '360', '370'], 'nar': [], 'by': 'EGGX', 'from': '2026-11-17T11:30:00Z', 'to': '2026-11-17T19:00:00Z'} for i in tracks],
+           'messages': [{'by': 'EGGX', 'id': 'EGGX1117/26', 'part': 1, 'from': '2026-11-17T11:30:00Z', 'to': '2026-11-17T19:00:00Z'}]}
+    os.makedirs(os.path.join(data, 'sia', 'zones', 'nat'))
+    with open(os.path.join(data, 'sia', 'zones', 'nat', 'nat_tracks.json'), 'w', encoding='utf-8') as f:
+        json.dump(doc, f)
+    sheets = RF.rad_sheets()
+    for name, rows in sheets:
+        if name == 'Annex 2B':
+            rows[1:] = []
+    book = os.path.join(td, 'RAD_2611_v1_0.xlsx')
+    RF.write_xlsx(book, sheets)
+    os.makedirs(os.path.join(data, 'route'))
+    I.write(os.path.join(data, 'route', 'rad.json.gz'), I.merge([], [I.read_book(book)[1]]))
+    _OCEANS[tracks] = data
+    return data
+
+
 def _regen():
     """Le socle des travaux du lanceur (tools/regen_jobs.py) avec les verbes des jeux chargés (tools/regen/*.py : proc.py, la lecture des procédures), comme le lanceur au premier appel."""
     import importlib
@@ -13675,7 +13727,7 @@ def k287(c):
 
 @case('K289', 'Route engine, SOG-0354 (in states since SOG-0524): a flight that crosses the ATLANTIC has longer bounds (600 000 states for the head route, 1 000 000 in all) so that the route that EXISTS is found instead of a fallback proposal; the flights of Europe keep their 250 000 / 750 000; a CHECK keeps those; the answer says it (`budget`: { ocean, head_s, search_s, total_s })',
       'K', static=True,
-      rule='SOG-0524 (19 Nov 2026): the case was TO PLAY ALONE (a loaded machine cut the route short by the bounds of 12 / 20 s: « proposal », 17 Nov); the bounds are counted in states, the tag is gone, and the proofs no longer measure seconds but the states used (`res[\'states\']`). Ergonomics session 16:06 (decision on the question (a) of AeroDB, L2b 1): measured on the real base, EIDW → KJFK and EIDW → KBOS DO have a route (the NAT E track and the North American Route N260B–N271B, already in the base) that the search finds in about 7 s of search; the head bound of 5 s (SOG-0371) cut it at 6 000 states of the 15 000 it needs and the screen got a fallback proposal. « A real route in ten seconds is worth more than a proposal in eight. » For a flight that crosses the Atlantic ONLY: the head route 10 s, a search 12 s, the alternatives and the fallback proposals only if time remains, 20 s in all. The criterion is decided BEFORE the search (no route known yet): the departure west of 35°W and the arrival east of 15°W, or the reverse (the very test of `nat_layer.hint`); the direct distance alone is not used (a flight of Europe of 1 500 NM keeps its 5 s). The answer carries `budget` so that the screen can say that it searches longer. The case is on the real base when it is there (skipped otherwise).')
+      rule='SOG-0524 (19 Nov 2026): the case was TO PLAY ALONE (a loaded machine cut the route short by the bounds of 12 / 20 s: « proposal », 17 Nov); the bounds are counted in states, the tag is gone, and the proofs no longer measure seconds but the states used (`res[\'states\']`). Ergonomics session 16:06 (decision on the question (a) of AeroDB, L2b 1): measured on the real base, EIDW → KJFK and EIDW → KBOS DO have a route (the NAT E track and the North American Route N260B–N271B, already in the base) that the search finds in about 7 s of search; the head bound of 5 s (SOG-0371) cut it at 6 000 states of the 15 000 it needs and the screen got a fallback proposal. « A real route in ten seconds is worth more than a proposal in eight. » For a flight that crosses the Atlantic ONLY: the head route 10 s, a search 12 s, the alternatives and the fallback proposals only if time remains, 20 s in all. The criterion is decided BEFORE the search (no route known yet): the departure west of 35°W and the arrival east of 15°W, or the reverse (the very test of `nat_layer.hint`); the direct distance alone is not used (a flight of Europe of 1 500 NM keeps its 5 s). The answer carries `budget` so that the screen can say that it searches longer. The case runs on an INVENTED base (30 Dec 2026: the bench refuses the real data folder; LFXD → LFXC replaces EIDW → KJFK, LFXD → LFXE LFPO → KLAX; the head bound is read at the search, a route of a few dozen states being under the 128 states at which a search looks at its bound).')
 def k289(c):
     import sys
     import time
@@ -13686,25 +13738,29 @@ def k289(c):
          (True, True, False, False, False, False, False), 'the criterion: departure west of 35°W and arrival east of 15°W, or the reverse (Dublin → New York, New York → Dublin); Paris → Munich, Dublin → Paris, New York → Los Angeles, Dublin → mid-Atlantic and an Azores → Europe flight are not', what='criterion')
     c.eq(P.budgets({'mode': 'calculate'}, True), {'ocean': True, 'head_states': 600000, 'total_states': 1000000, 'guard_s': 120.0}, 'the bounds of a flight that crosses the ocean', what='ocean bounds')
     c.eq((P.budgets({'mode': 'calculate'}, False), P.budgets({'mode': 'validate'}, True)), ({'ocean': False, 'head_states': 250000, 'total_states': 750000, 'guard_s': 120.0}, {'ocean': False, 'head_states': 250000, 'total_states': 750000, 'guard_s': 120.0}), 'a flight that does not cross the ocean keeps 250 000 / 750 000 states, and a CHECK (a route entered) keeps its own', what='other bounds')
-    data = _real_nat()      # SOG-0394: a dated test NAT message, never the message of the day
-    if data is None:
-        c.ok(True, 'skipped', 'SKIPPED: the real base of the workstation is not here: the real-flight proof did not run')
-        return
+    bank = _ocean_bank()      # 30 Dec 2026: an INVENTED base (LFXD east, LFXC west, the NAT routes A and B), never the base of the workstation
     from route_engine import view, results_cache
     results_cache.ENABLED = False
+    ceilings = []
+    searched = engine.Nav._search
+
+    def spy(self, *a, **k):
+        ceilings.append(engine.STATE_CEIL)      # the ceiling of states that the phase gives to the search it starts
+        return searched(self, *a, **k)
+    engine.Nav._search = spy
     try:
-        args = {'action': 'compute', 'adep': 'EIDW', 'adest': 'KJFK', 'fl': 370, 'date': '2026-11-17T12:00', 'proposals': True, 'alternatives': False}
-        t = time.perf_counter()
-        res = P.compute(view.to_request(args), str(data), str(data / 'route' / 'rad.json.gz'), str(data / 'route' / 'fra.json.gz'))
-        took = time.perf_counter() - t
+        args = {'action': 'compute', 'adep': 'LFXD', 'adest': 'LFXC', 'fl': 370, 'date': '2026-11-17T12:00', 'proposals': True, 'alternatives': False}
+        res = P.compute(view.to_request(args), bank, bank + '/route/rad.json.gz', None)
         v = view.to_view(res, view.to_request(args))
-        c.eq((v['status'], res['primary'].get('ok'), res['budget']['ocean'], bool((res.get('sections') or {}).get('chosen')), res['states'] <= P.OCEAN_TOTAL_STATES and not res['interrupted']), ('computed', True, True, True, True), 'EIDW → KJFK on the real base: a ROUTE (by a NAT track: `sections.chosen`; SOG-0414: written point by point, the exit of the track being unknown to the base), not a fallback proposal, in less than 20 s', what='real flight')
-        # the 20 s in all hold, even for the flight that has no route (LFPO → KLAX on this base): the alternatives are not started when they could not end in time, the fallback proposals keep the end of the budget
-        args = {'action': 'compute', 'adep': 'LFPO', 'adest': 'KLAX', 'fl': 370, 'date': '2026-11-17T12:00', 'proposals': True, 'alternatives': True}
-        t = time.perf_counter()
-        res2 = P.compute(view.to_request(args), str(data), str(data / 'route' / 'rad.json.gz'), str(data / 'route' / 'fra.json.gz'))
-        c.ok(res2['states'] <= P.OCEAN_TOTAL_STATES and not res2['interrupted'], str(res2['states']), 'LFPO → KLAX (a flight with no route on this base): the whole answer within the 1 000 000 states of a flight that crosses the ocean, never interrupted')
+        c.eq((v['status'], res['primary'].get('ok'), res['budget']['ocean'], bool((res.get('sections') or {}).get('chosen')), res['states'] <= P.OCEAN_TOTAL_STATES and not res['interrupted']), ('computed', True, True, True, True),
+             'LFXD → LFXC on the invented base: a ROUTE (by a NAT track: `sections.chosen`), not a fallback proposal, within the bounds of the ocean', what='real flight')
+        c.eq(ceilings[0] - res['budget']['s0'], P.OCEAN_HEAD_STATES, 'the search of the head route receives the bound of the OCEAN (600 000 states) that `budget` says, not the 250 000 of a flight of Europe (red when `budgets` gives the ocean the bounds of Europe)', what='head bound')
+        # the whole answer holds in the 1 000 000 states, even for the flight that has no route (LFXD → LFXE: no airway there): the alternatives are not started when they could not end in time, the fallback proposals keep the end of the budget
+        args = {'action': 'compute', 'adep': 'LFXD', 'adest': 'LFXE', 'fl': 370, 'date': '2026-11-17T12:00', 'proposals': True, 'alternatives': True}
+        res2 = P.compute(view.to_request(args), bank, bank + '/route/rad.json.gz', None)
+        c.ok(res2['states'] <= P.OCEAN_TOTAL_STATES and not res2['interrupted'] and not res2['primary'].get('ok'), str(res2['states']), 'LFXD → LFXE (a flight with no route on this base): the whole answer within the 1 000 000 states of a flight that crosses the ocean, never interrupted')
     finally:
+        engine.Nav._search = searched
         results_cache.ENABLED = True
         engine.DEADLINE = engine.DATA_DIR = engine.RAD_FILE = None
 
@@ -13853,10 +13909,7 @@ def k290(c):
     gn = engine.RoutingGraph()
     gn.flight = {'departure': 0}
     c.eq(S.solve(Fake(), gn, 'DEP', 'ARR'), None, 'no track in the direction of the flight: not applicable', what='no track')
-    data = _real_nat()      # SOG-0394: a dated test NAT message, never the message of the day
-    if data is None:
-        c.ok(True, 'skipped', 'SKIPPED: the real base of the workstation is not here: the real-flight proof did not run')
-        return
+    bank = _ocean_bank()      # 30 Dec 2026: an INVENTED base (LFXD east, LFXC west, the NAT routes A and B), never the base of the workstation
     from route_engine import plan as P, view, results_cache
     results_cache.ENABLED = False
     saved = (P.OCEAN_HEAD_STATES, P.OCEAN_TOTAL_STATES)
@@ -13864,13 +13917,12 @@ def k290(c):
     try:
         out = {}
         for on in (False, True):
-            args = {'action': 'compute', 'adep': 'EIDW', 'adest': 'KJFK', 'fl': 370, 'date': '2026-11-17T12:00', 'alternatives': False, 'proposals': True, 'sections': on}
-            t = time.perf_counter()
-            res = P.compute(view.to_request(args), str(data), str(data / 'route' / 'rad.json.gz'), str(data / 'route' / 'fra.json.gz'))
-            out[on] = (res['primary'].get('route'), round(res['primary'].get('distance_nm') or 0, 1), time.perf_counter() - t, view.to_view(res, view.to_request(args)).get('sections'))
-        sec = out[True][3] or {}
-        c.eq((out[True][0] == out[False][0], out[True][1] == out[False][1], True, [s['proof'] for s in sec.get('sections', [])], bool(sec.get('chosen'))), (True, True, True, ['computed', 'published', 'computed'], True),
-             'EIDW → KJFK on the real base: with `sections` the SAME route (and the same distance) as the whole search, in three sections whose middle one is the published track; the answer says them', what='real flight')
+            args = {'action': 'compute', 'adep': 'LFXD', 'adest': 'LFXC', 'fl': 370, 'date': '2026-11-17T12:00', 'alternatives': False, 'proposals': True, 'sections': on}
+            res = P.compute(view.to_request(args), bank, bank + '/route/rad.json.gz', None)
+            out[on] = (res['primary'].get('route'), round(res['primary'].get('distance_nm') or 0, 1), view.to_view(res, view.to_request(args)).get('sections'))
+        sec = out[True][2] or {}
+        c.eq((bool(out[False][0]), out[True][0] == out[False][0], out[True][1] == out[False][1], [s['proof'] for s in sec.get('sections', [])], sec.get('chosen')), (True, True, True, ['computed', 'published', 'computed'], 'B'),
+             'LFXD → LFXC on the invented base: with `sections` the SAME route (and the same distance) as the whole search, in three sections whose middle one is the published track (B: the shorter track A is reached by a dogleg); the answer says them', what='real flight')
     finally:
         P.OCEAN_HEAD_STATES, P.OCEAN_TOTAL_STATES = saved
         results_cache.ENABLED = True
@@ -16577,36 +16629,27 @@ def k326(c):
     c.ok(bool(p.get('ok')) and (p.get('distance_nm') or 1e9) < 3100, p.get('distance_nm'), 'the free route goes by the gate that its nearest REAL high node reaches (MIDUS: 3 012 NM, a gate at 49°N); red before: the gates were linked to LOW1-LOW3 (an airway that stops at FL255, not reached at FL370) or from the farther node HI1 to a gate at 40°N: 3 409 NM, +13 % (the same defect made KORD → EIDW 6 085 NM instead of 3 508 on the real base)')
 
 
-@case('K327', 'Route engine, SOG-0396 (selection, real base): KORD → EIDW at FL370 when the message offers only westbound routes (the free route by the permanent gates): the route leaves the ocean at 15°W and is NOT more than 15 % longer than the great circle (3 508 NM; it was 6 085 NM, by the Bay of Biscay and back through Spain, when the links of the gates came from nodes of airways that stop at FL255); a guard of the CASE, not a rule of the engine (if no pair held it the engine would give the shortest and say it)',
+@case('K327', 'Route engine, SOG-0396 (selection, invented base): LFXC → LFXD at FL370 when the message offers only westbound routes (the free route by the permanent gates): the route leaves the ocean at 15°W and is NOT more than 15 % longer than the great circle (3 508 NM; it was 6 085 NM, by the Bay of Biscay and back through Spain, when the links of the gates came from nodes of airways that stop at FL255; on the invented base: no route at all when the gates are linked only to the nearest low airways); a guard of the CASE, not a rule of the engine (if no pair held it the engine would give the shortest and say it)',
       'K', static=True,
       rule='SOG-0396 (the matrix pass of 17 Nov: six « in » flights towards Europe 40 to 72 % longer; the ergonomics session: KORD → EIDW must leave at 15°W, not by the Bay of Biscay; the guard of +15 % on the great circle is a guard of the case). The real base of the workstation and the dated test NAT message (the westbound routes A to F only, like the message of the day); skipped when the base is not here.')
 def k327(c):
     import sys
     sys.path.insert(0, str(ROOT / 'tools'))
-    from pathlib import Path
-    real = Path('E:/DEFA/data')
-    if not (real / 'sia' / 'base' / 'us').is_dir() or not (real / 'route' / 'rad.json.gz').is_file():
-        c.ok(True, 'skipped', 'SKIPPED: the real base of the workstation is not here: the real-flight proof did not run')
-        return
-    doc = _nat_test(())      # a dated test NAT message; ONLY the westbound routes A to F, like the message of the day (an eastbound system, even out of its window, would be taken by SOG-0403 R2 instead of the free route)
-    doc = {'tracks': [t for t in doc['tracks'] if t['west']], 'messages': doc['messages'][:1]}
-    data, clean = _hybrid_data(real, doc)
+    bank = _ocean_bank()      # 30 Dec 2026: an INVENTED base (LFXC west, LFXD east, the westbound NAT routes A and B only, a chain of low airways along 15°W), never the base of the workstation
     from route_engine import engine, plan as P, view, results_cache
     results_cache.ENABLED = False
     try:
-        args = {'action': 'compute', 'adep': 'KORD', 'adest': 'EIDW', 'fl': 370, 'date': '2026-11-17T12:00', 'alternatives': False, 'proposals': False}
-        res = P.compute(view.to_request(args), str(data), str(data / 'route' / 'rad.json.gz'), str(data / 'route' / 'fra.json.gz'))
+        args = {'action': 'compute', 'adep': 'LFXC', 'adest': 'LFXD', 'fl': 370, 'date': '2026-11-17T12:00', 'alternatives': False, 'proposals': False}
+        res = P.compute(view.to_request(args), bank, bank + '/route/rad.json.gz', None)
         p = res['primary']
         free = (res.get('sections') or {}).get('free') or {}
         legs = p.get('legs') or []
-        a, b = legs[0]['start'], legs[-1]['end']
-        circle = engine.nm(a, b)
-        c.ok(bool(p.get('ok')) and free.get('exit') != 'EKROL' and (p.get('distance_nm') or 1e9) <= 1.15 * circle, (p.get('distance_nm'), round(circle), free.get('entry'), free.get('exit')),
-             'KORD → EIDW: a route, leaving the ocean at 15°W (not by the point EKROL of the Bay of Biscay) and at most 15 % longer than the great circle (red before: 6 085 NM, exit EKROL)')
+        circle = engine.nm(legs[0]['start'], legs[-1]['end']) if legs else 0
+        c.ok(bool(p.get('ok')) and (p.get('distance_nm') or 1e9) <= 1.15 * circle, (p.get('distance_nm'), round(circle), free.get('entry'), free.get('exit'), free.get('reason')),
+             'LFXC → LFXD: a route, leaving the ocean at 15°W and at most 15 % longer than the great circle (red before: the links of the gates came from the low airways that are the nearest to 15°W, none at the level of the flight)')
     finally:
         results_cache.ENABLED = True
         engine.DEADLINE = engine.DATA_DIR = engine.RAD_FILE = None
-        clean()
 
 
 @case('K329', 'Route engine, SOG-0417 (b): the permanent gates of the free route are kept by their NEARNESS to the great circle of the flight (twenty each side of the ocean), the exits at 50°W go down to 34°N and the gates at 15°W to 38°N, and a point that the source says is on the limit of a FIR (`lim: \'fir\'`, an UNTRUSTED flag) is a gate only inside the oceanic band east (20-62°N, 35-8°W), at most 120 of them examined; real base, no message: LPPT → KMIA leaves under 40°N and is at most 3 % over the great circle (6.0 % before), KJFK → LPPR 8 % (36.5 % before)',
