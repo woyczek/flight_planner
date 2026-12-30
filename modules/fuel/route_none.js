@@ -23,10 +23,11 @@
 // API :
 //   TX : les phrases, quatre langues (les mots français de l'ergonome font foi).
 //   CAUSES : les causes de l'écran. causeOf(res) → la cause d'une réponse du lanceur lue par son seul `code` (voir plus haut), null sinon ;
-//   floorOf(res) → le plancher des voies d'une réponse `below-airways` (FL, entier 1 à 660), null sinon.
+//   floorOf(res) → le plancher des voies d'une réponse `below-airways` (FL, entier 1 à 660), null sinon ; nearOf(res) → le terrain près
+//   duquel les voies commencent plus haut (`values.ad`, Optimisation b85a776bc1 : 3 à 8 capitales et chiffres), '' sinon.
 //   verifyOf(a) → vrai d'une route du moteur dont `verifySegments` est un entier > 0 (une entrée non fiable, bornée).
 //   noneOf(cause, fl, r, floor) → l'état gardé d'un calcul qui ne rend rien : { cause, fl, floor, dep, arr } (le départ et l'arrivée de CE calcul).
-//   causeText(cause, floor, tt) → les mots d'une cause (le plancher posé dans celle qui en a un).
+//   causeText(cause, floor, tt, near) → les mots d'une cause (le plancher, et le terrain proche, posés dans celle qui en a).
 //   noneLine(st, r, tt) → la ligne « Pas de route trouvée : … », '' quand l'état n'est pas celui du vol (départ ou arrivée changés).
 //   distOk(r), stepNotes(r, nm, judged, st, tt, line) → la ligne orange du plan de vol d'un direct (sortie de module.js, I65).
 //   verifyText(tt) → la ligne « Route à vérifier : … » ; verifyHtml(list, tt) → son paragraphe au-dessus des itinéraires, '' sans route marquée.
@@ -98,12 +99,28 @@ export function floorOf(res) {
   return Number.isInteger(v) && v >= 1 && v <= 660 ? v : null;
 }
 
+/** Le terrain près duquel les voies commencent plus haut (voir l'en-tête) : 3 à 8 capitales et chiffres ; '' sinon (le graphe a conclu). */
+export function nearOf(res) {
+  const i = res?.issues?.[0],
+    v = i?.code === 'below-airways' ? i?.values?.ad : null;
+  return typeof v === 'string' && /^[A-Z0-9]{3,8}$/.test(v) ? v : '';
+}
+
+/** « Sous les voies » près d'un terrain : aucun point du réseau au niveau demandé près de lui, ses voies proches commencent plus haut
+ *  (Optimisation, 30 déc. 2026, ses mots ; nos quatre langues, à relire par l'ergonome). */
+const NEAR = ['niveau sous les voies, celles proches de {ad} commencent au FL{floor}',
+  'level below the airways, those near {ad} start at FL{floor}',
+  'Höhe unter den Luftstraßen, die nahe {ad} erst bei FL{floor} beginnen',
+  'nivel por debajo de las aerovías, las cercanas a {ad} empiezan en FL{floor}'
+];
 /** « Sous les voies » sans plancher lisible : la phrase s'arrête là, sans nombre (l'ergonome, 30 déc. 2026). */
 const BELOW = ['niveau sous les voies', 'level below the airways', 'Höhe unter den Luftstraßen', 'nivel por debajo de las aerovías'];
 /** Les mots d'une cause ; le plancher (FL sur trois chiffres) dans celle qui en a un. */
-export const causeText = (cause, floor, tt) => cause === 'below-airways' && !Number.isInteger(floor) ? tt(BELOW) : tt(TX.cause[cause], {
-  floor: String(floor ?? '').padStart(3, '0')
-});
+export const causeText = (cause, floor, tt, near = '') => cause === 'below-airways' && !Number.isInteger(floor) ? tt(BELOW) : tt(cause ===
+  'below-airways' && near ? NEAR : TX.cause[cause], {
+    floor: String(floor ?? '').padStart(3, '0'),
+    ad: near
+  });
 
 /** Une route du moteur marquée par Optimisation (voir l'en-tête) : un entier, borné ; toute autre valeur se tait. */
 export const verifyOf = a => Number.isInteger(a?.verifySegments) && a.verifySegments > 0 && a.verifySegments <= 9999;
@@ -111,12 +128,13 @@ export const verifyOf = a => Number.isInteger(a?.verifySegments) && a.verifySegm
 const up = v => String(v || '').trim().toUpperCase();
 
 /** L'état d'un calcul qui ne rend rien (voir l'en-tête). */
-export const noneOf = (cause, fl, r, floor = null) => {
+export const noneOf = (cause, fl, r, floor = null, near = '') => {
   const floored = cause === 'below-airways' && Number.isInteger(floor) && floor >= 1 && floor <= 660;
   return {
     cause: CAUSES.includes(cause) ? cause : 'no-route',
     fl: Number.isInteger(fl) && fl >= 1 && fl <= 660 ? fl : null,
     floor: floored ? floor : null,
+    near: floored && typeof near === 'string' && /^[A-Z0-9]{3,8}$/.test(near) ? near : '',
     dep: up(r?.dep),
     arr: up(r?.arr)
   };
@@ -128,7 +146,7 @@ export function noneLine(st, r, tt) {
     arr = up(r?.arr);
   if (!st || !dep || !arr || st.dep !== dep || st.arr !== arr) return '';
   return tt(TX.none, {
-    cause: causeText(st.cause, st.floor, tt),
+    cause: causeText(st.cause, st.floor, tt, st.near),
     dep,
     arr
   });

@@ -24257,6 +24257,15 @@ def k3491(c):
         c.js(f"document.querySelector('{FUEL} [data-fpldirect]')?.scrollIntoView({{block: 'center'}})")
         c.wait(300)
         c.shot(f'K3491_sous_les_voies_{c.width}.png')
+        st['answer'] = {'ok': True, 'issues': [dict(issue, values={'fl': 30, 'floor_fl': 95, 'ad': 'LFXC', 'level_free': False})], 'alternatives': []}
+        r = _k2476_compute(c, st)
+        c.ok(len(r['direct']) == 1 and r['direct'][0].startswith('Pas de route trouvée : niveau sous les voies, celles proches de LFXC commencent au FL095. Le vol est compté'),
+             r['direct'], 'near an aerodrome (Optimisation b85a776bc1, `ad`): the airways near it and their floor', what='near')
+        for ad in ('', 'lfxc', 'LF XC', 'AB', 'ABCDEFGHI', 12):
+            st['answer'] = {'ok': True, 'issues': [dict(issue, values={'fl': 30, 'floor_fl': 95, 'ad': ad, 'level_free': False})], 'alternatives': []}
+            r = _k2476_compute(c, st)
+            c.ok(len(r['direct']) == 1 and r['direct'][0].startswith('Pas de route trouvée : niveau sous les voies, leur plancher est au FL095.'), r['direct'],
+                 f'a code {ad!r} that does not read: the sentence without the aerodrome', what=f'ad {ad!r}')
         for bad in ('95', 0, 900, None):
             st['answer'] = {'ok': True, 'issues': [dict(issue, values={'fl': 30, 'floor_fl': bad, 'level_free': False})], 'alternatives': []}
             r = _k2476_compute(c, st)

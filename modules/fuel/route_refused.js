@@ -123,7 +123,7 @@ export function refusedText(n, act, tt, launcher = null) {
   // une cause de route (route_none.js : connue, ou « cause non reconnue ») n'est jamais une faute du lanceur
   if (!isFault(n) && RN.TX.cause[n?.cause]) return tt(TX.causeLine, {
     a: tt(action),
-    c: RN.causeText(n.cause, n.floor, tt)
+    c: RN.causeText(n.cause, n.floor, tt, n.near)
   });
   return tt(faultWords(isFault(n) ? n.code : n?.reason, action, {
     paired: pairedOf(launcher)

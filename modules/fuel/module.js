@@ -3787,7 +3787,7 @@ async function routeAskRun(s, act, r, o, box, retry) {
     now: !Number.isFinite(Date.parse(S.flight.planned_at || ''))
   });
   // lot (d) de l'alpha 7 (l'ergonome, 23 déc. 2026) : un calcul qui ne rend rien, sa cause dite par un CODE du moteur, change la ligne de l'étape
-  if (act === 'compute' && (!n.ok ? n.cause : !n.plans.length && !autoList(n))) return routeNone(n.cause, args, r, box, n.floor);
+  if (act === 'compute' && (!n.ok ? n.cause : !n.plans.length && !autoList(n))) return routeNone(n.cause, args, r, box, n);
   if (!n.ok) {
     // la ligne d'un calcul refusé (SOG-0206 ; SOG-0954 : jamais faute de RAD, calculé sans lui) : modules/fuel/route_refused.js
     if (box) box.innerHTML = RF.refusedHtml(n, act, RLH, n.reason === 'busy' ? RF.waitFree(S.ctx.launcher, n, tt(act === 'compute' ?
@@ -3874,8 +3874,8 @@ async function routeAskRun(s, act, r, o, box, retry) {
 }
 /** Lot (d) de l'alpha 7 (l'ergonome, 23 déc. 2026 : UNE place) : un calcul qui ne rend rien — ni phrase sous « Calculer », ni bloc ; la ligne de
  *  l'étape Route devient « Pas de route trouvée : {cause}. Le vol est compté en ligne droite de {dep} à {arr}. » (route_none.js, noneNow). */
-function routeNone(cause, args, r, box, floor = null) {
-  S.rnone = RN.noneOf(cause, args.fl, r, floor);
+function routeNone(cause, args, r, box, n = null) {
+  S.rnone = RN.noneOf(cause, args.fl, r, n?.floor, n?.near);
   S.ralts = null;
   if (box) box.innerHTML = '';
   refresh();

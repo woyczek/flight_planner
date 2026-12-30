@@ -31,6 +31,7 @@ import {
 import {
   causeOf,
   floorOf,
+  nearOf as nearAdOf,
   verifyOf
 } from './route_none.js'; // lot (d) de l'alpha 7 : les causes d'un calcul qui ne rend rien, la marque des voies à vérifier
 import {
@@ -983,7 +984,8 @@ export function normalize(res, action = 'compute', asked = null) {
     ok: false,
     reason: ['invalid', 'failed', 'busy', 'offline', 'stopped'].includes(res?.reason) ? res.reason : 'failed',
     cause: causeOf(res), // lot (d) : le calcul n'a rien rendu, sa cause dite par le CODE du moteur (route_none.js), jamais par son texte
-    floor: floorOf(res), // `below-airways` : le plancher des voies, un entier borné (route_none.js)
+    floor: floorOf(res), // `below-airways` : le plancher des voies, un entier borné, et le terrain proche (route_none.js)
+    near: nearAdOf(res),
     ...(isFault(res) ? {
       code: res.code // une faute du lanceur : son code, lu par refusedText (route_refused.js)
     } : {}),
@@ -1020,6 +1022,7 @@ export function normalize(res, action = 'compute', asked = null) {
     reason: '',
     cause: plans.length ? null : causeOf(res), // lot (d) : sans itinéraire, la cause dite par le code du moteur
     floor: plans.length ? null : floorOf(res),
+    near: plans.length ? '' : nearAdOf(res),
     message: !plans.length && errors[0] ? errors[0] : text(res.message, 300),
     errors,
     // SOG-0788 (G, l'ergonome) : le code et les valeurs d'une erreur ou d'une revue, le jour où AeroDB leur en donne (reasonsOf :
