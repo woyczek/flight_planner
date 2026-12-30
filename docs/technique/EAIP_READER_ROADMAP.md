@@ -1,5 +1,25 @@
 # eAIP reader roadmap and session handoff
 
+## Current extension: Viet Nam shared metric-column AWY
+
+| Country / retained issue | AWY | Points | SID | STAR | APP | Measured reading / watch |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Viet Nam, 1 October 2026, AMDT 03/2026 | 1-I | 1-I | 0 assessed | 0 assessed | 0 | 218 legs, 59 joined routes/67 headings, 149 points; all directions, 217 numeric bands, 148 true-track pairs. 207 unread, three distance rejects and 18 gaps. ENR 3.2 original prints NIL, separately assessed. |
+
+[Declaration, original proof, limits and next steps](EAIP_VIETNAM_SHARED_REUSE.md).
+The Annex family reuses the direct-row, source, direction and geometry kernels;
+no national reader copy or active intake is added. 637 focused invented cases
+pass; 23 old full conversions remain identical with the owner stamp held equal.
+VVNB SID/STAR original replay refuses the old procedure duplicate-attribute
+check, so no procedure gain is claimed. Next: qualify eight unjoined headings
+and saved gaps, further declarations, then procedure-specific capture and
+ownership. Do not reuse the AWY presentation option as procedure authorization.
+
+Read origin/v3 SPEC before each writing iteration. This remains the single
+journal; originals local-first in data/local, invented cases, pure bounded
+readers, no noreg/browser/active install/push, final rebase and final-only commits.
+E:/DEFA-new stays read-only. VAC panel not replayed; LFSB remains technical debt.
+
 ## Current extension: shared indexed IndSub AWY
 
 | Country / retained issue | AWY | Points | SID | STAR | APP | Measured reading / watch |

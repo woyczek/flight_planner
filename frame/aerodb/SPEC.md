@@ -6038,3 +6038,43 @@ common conversion stamps the sole reading version, schema, source-read issue
 and each original raw-byte sha256, preserves row/column evidence and never
 invents a PDF page for HTML. No file, network, base, preceding output or clock
 is consumed by this reader. Candidate declarations do not activate an intake.
+
+
+#### Direct metric-column HTML source variant
+
+The existing Annex published-columns/direct-rows family accepts the closed
+directVariant metric-columns. Declaration settings remain source ownership,
+parts, bounds and the closed datum capture; no State, host or filename selects
+code. The variant positively identifies either the combined T-qualified
+course/KM distance column or a separate Geodesic DIST KM column. Full headers,
+odd/even and numbered rows, nine physical data columns and explicit route-title
+spans are required. A route title may print RNAV/RNP without a numbered type;
+that gives no numbered navigation specification. All route-title annotations
+remain evidence. Existing direct-row declarations retain their old grammar.
+
+Only explicit KM is converted to NM by division by 1.852. T-qualified courses
+are true observations, never traffic permissions or inferred magnetic tracks.
+F/B and level series come only from the source-order arrows. Missing or damaged
+points/distances break adjacency. Unknown units, ownership, headers or spans
+never authorize bridging or a fabricated continuation. Upper/lower FL tokens stay separate
+from a third minimum-altitude token in metres; raw cells preserve every value
+and published restriction. The common geometry concordance remains unchanged.
+
+The optional datumCapture cell-alignment admits only td/th align/valign as
+nonfactual presentation attributes. No original text or bytes are rewritten.
+Duplicate IDs/spans/classes/metadata and other semantic attributes remain
+refused. Source amendments invalidate the affected datum block/cell; unaffected
+blocks may still qualify the exact published WGS84 statement. Hidden sdParams
+annotations are nonprinted generator metadata, not changed source facts.
+Unknown deletion styles refuse and damaged factual arrows/positions remain
+unknown or counted unread. The public preflight, capture and JSON/work budgets
+still apply; no limit is raised. Input, row/cell, point, segment and output bounds
+remain those of the direct-row family, including 100,000 cumulative cells.
+
+The reader consumes only supplied original members and parameters, returns the
+common points/segments/extra/integer-stats shape, and never opens a product/base,
+previous output, network or clock. Common conversion retains raw-byte sha256,
+source row/column evidence, schema and the single owner reading version; HTML
+has no guessed physical PDF page. Candidate declarations do not activate intake
+or qualify a new procedure kind. Every new State needs its own invented cases
+and actual original replay before integration.

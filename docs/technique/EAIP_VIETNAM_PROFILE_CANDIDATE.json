@@ -1,0 +1,54 @@
+{
+  "id": "vietnam_html",
+  "zone": "vn",
+  "country": "Viet Nam",
+  "publisher": "Civil Aviation Authority of Viet Nam",
+  "kind": "enr",
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "reader": "annex_package",
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "vietnam_html_{amendment}_{deposit}.geojson",
+  "cases": [],
+  "members": {
+    "cover": "html/VV-cover-en-GB.html",
+    "gen": "html/eAIP/VV-GEN-0.1-en-GB.html",
+    "datum": "html/eAIP/VV-GEN-2.1-en-GB.html",
+    "points": "html/eAIP/VV-ENR-4.4-en-GB.html",
+    "routes": [
+      "html/eAIP/VV-ENR-3.1-en-GB.html",
+      "html/eAIP/VV-ENR-3.3-en-GB.html"
+    ]
+  },
+  "layout": {
+    "parts": [
+      "3.1",
+      "3.3"
+    ],
+    "bounds": [
+      5,
+      25,
+      100,
+      118
+    ],
+    "headingRow": 1,
+    "routeLayout": "published-columns",
+    "tableStyle": "direct-rows",
+    "datumOwner": "dc-coverage",
+    "publishedColumns": [
+      9
+    ],
+    "coverStyle": "airac-short",
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1",
+    "directVariant": "metric-columns",
+    "datumCapture": "cell-alignment"
+  }
+}

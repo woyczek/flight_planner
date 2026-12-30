@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "authorCandidate": true,
+  "identity": {
+    "latest": {
+      "date": "2026-10-01",
+      "amdt": "3/2026"
+    },
+    "pages": 3
+  },
+  "points": 149,
+  "segments": 218,
+  "joinedRoutes": 59,
+  "directions": 218,
+  "numericBands": 217,
+  "trueTrackPairs": 148,
+  "navSpecs": 42,
+  "stats": {
+    "rows": 775,
+    "unread": 207,
+    "distance_rejected": 3,
+    "published_gaps": 18,
+    "headers": 67,
+    "cells": 5087,
+    "expanded_characters": 32900,
+    "routes": 67,
+    "conflicting_points": 0,
+    "precision_reconciled": 0,
+    "unjoined": 228
+  },
+  "repeatIdentical": true,
+  "convertedSha256": "223f5be2df689b39d0eac5794422fb905f171af7dee7a53137a761562b65ed51",
+  "sources": [
+    {
+      "url": "https://aim.vatm.vn/images/stories/vnaic.vn/SanPhamDichVu/AIPVietNam/AIP/2026-10-01-AIRAC/html/VV-cover-en-GB.html",
+      "sha256": "449f48a1e543a46d58336ebcb4d2d8e861cd6640fbd289bc0f5f1745aa511ac7",
+      "bytes": 3535
+    },
+    {
+      "url": "https://aim.vatm.vn/images/stories/vnaic.vn/SanPhamDichVu/AIPVietNam/AIP/2026-10-01-AIRAC/html/eAIP/VV-GEN-0.1-en-GB.html",
+      "sha256": "294754be205a12f304b9de56ccb939f0ba928bc2cf8fb3ba68e29107a8d81e0f",
+      "bytes": 16863
+    },
+    {
+      "url": "https://aim.vatm.vn/images/stories/vnaic.vn/SanPhamDichVu/AIPVietNam/AIP/2026-10-01-AIRAC/html/eAIP/VV-GEN-2.1-en-GB.html",
+      "sha256": "6ef55805ea5ba419d6732639fd6e3a1eef099822e57e94d7b2734e4f8ca0f7be",
+      "bytes": 13311
+    },
+    {
+      "url": "https://aim.vatm.vn/images/stories/vnaic.vn/SanPhamDichVu/AIPVietNam/AIP/2026-10-01-AIRAC/html/eAIP/VV-ENR-4.4-en-GB.html",
+      "sha256": "47f93bc6296ad35fa61fc0283b5bd648a67924e2c6b31b132f86b8b45adb1fd2",
+      "bytes": 117453
+    },
+    {
+      "url": "https://aim.vatm.vn/images/stories/vnaic.vn/SanPhamDichVu/AIPVietNam/AIP/2026-10-01-AIRAC/html/eAIP/VV-ENR-3.1-en-GB.html",
+      "sha256": "a95abc3a55f2259bfc71f8c07653650d1e816c39dfed107810305e4b896b263b",
+      "bytes": 1175336
+    },
+    {
+      "url": "https://aim.vatm.vn/images/stories/vnaic.vn/SanPhamDichVu/AIPVietNam/AIP/2026-10-01-AIRAC/html/eAIP/VV-ENR-3.3-en-GB.html",
+      "sha256": "d378ca5f82596494519bb42d1288420c5e258ffc743110d8009049f407bc6d31",
+      "bytes": 430405
+    },
+    {
+      "url": "https://aim.vatm.vn/images/stories/vnaic.vn/SanPhamDichVu/AIPVietNam/AIP/2026-10-01-AIRAC/html/eAIP/VV-ENR-3.2-en-GB.html",
+      "sha256": "3a4c2aed2923fa4e4837c2dc53176b874d6fa7038ae7e5d55eb92c3ce3d5c931",
+      "bytes": 2368
+    },
+    {
+      "url": "https://aim.vatm.vn/images/stories/vnaic.vn/SanPhamDichVu/AIPVietNam/AIP/2026-10-01-AIRAC/html/eAIP/VV-AD-2.VVNB-en-GB.html",
+      "sha256": "2b26572a1a0bf0bae40af7559a99e400393f46d9239132d376b49af8895b1294",
+      "bytes": 893985
+    }
+  ],
+  "upperSection": {
+    "state": "published-NIL-original-assessment",
+    "sha256": "3a4c2aed2923fa4e4837c2dc53176b874d6fa7038ae7e5d55eb92c3ce3d5c931",
+    "inRouteDeclaration": false
+  },
+  "procedureAssessment": {
+    "sha256": "2b26572a1a0bf0bae40af7559a99e400393f46d9239132d376b49af8895b1294",
+    "readings": {
+      "SID": {
+        "refused": "HTML duplicate attribute"
+      },
+      "STAR": {
+        "refused": "HTML duplicate attribute"
+      }
+    }
+  },
+  "installed": false
+}

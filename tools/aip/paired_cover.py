@@ -119,8 +119,13 @@ def datum(members, profile, issue):
     except ValueError:
         raise Refusal('bad-values', 'GEN datum date is invalid or later than the package') from None
     from proc_html_cells import capture
+    mode=box.get('datumCapture')
+    if mode not in (None,'cell-alignment'):raise Refusal('bad-values','closed datum capture required')
     try:
-        raw = capture(source.encode('utf-8'))
+        if mode=='cell-alignment':
+            from aip.presentation_attrs import capture as capture_presentation
+            raw=capture_presentation(source)
+        else:raw = capture(source.encode('utf-8'))
     except ValueError:
         raise Refusal('bad-values', 'GEN datum markup unread') from None
     if not any(re.search(r'\bGEN 2[.]1\b', h['text']) for h in raw['headings']):

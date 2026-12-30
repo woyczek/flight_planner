@@ -60,6 +60,8 @@ def layout(profile):
  if box.get('headerStyle','standard')not in ('standard','icao-nm') or box.get('pointLayout','declared')not in ('declared','by-header'):raise Refusal('bad-values','closed physical header grammar required')
  if box.get('verticalStyle','plain')not in ('plain','fl-std','grouped-feet'):raise Refusal('bad-values','closed vertical syntax required')
  if box.get('tableStyle','row-types')not in ('row-types','choice-rows','direct-rows'):raise Refusal('bad-values','closed row grammar required')
+ if box.get('directVariant')not in (None,'metric-columns')or box.get('directVariant')and box.get('tableStyle')!='direct-rows':raise Refusal('bad-values','closed direct source variant required')
+ if box.get('datumCapture')not in (None,'cell-alignment'):raise Refusal('bad-values','closed datum capture required')
  parts=box.get('parts')
  if not isinstance(parts,list) or not 1<=len(parts)<=3 or len(set(parts))!=len(parts) or any(v not in ('3.1','3.2','3.3') for v in parts):raise Refusal('not-enr','declared HTML sections required')
  return box

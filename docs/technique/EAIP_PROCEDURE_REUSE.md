@@ -4,6 +4,7 @@
 
 | Reader | Recognized form | Declaration settings | Not read or not established |
 | --- | --- | --- | --- |
+| annex_package | Published-column and direct point/outbound-leg HTML, including explicit combined/separate KM columns. | Closed source/cover/datum/table variants, role members and bounds. Users derive from declarations. | Arbitrary/reordered headers, unsupported units, operational permissions or procedure coding from AWY. |
 | indsub_package | Classic inline-point, banded-inline, eight-column subsection and indexed seven/eight-column IndSub tables. | Closed routeLayout, source-role member lists, ownership/datum inputs and geographic bounds; users remain derived from declarations. | Arbitrary reordered structures, operational availability, uninterpreted chapter restrictions, or procedures from an AWY declaration. |
 
 The retained EPWA SID/STAR/RNP examples contain genuine sequence coding, but a
@@ -332,3 +333,11 @@ Declaration settings choose closed cover style, parts, literal authority,
 original role members and bounds. Ordinary route designators are supported;
 TRANSITION ownership, arbitrary headers and operational permissions are not.
 Users are derived from declarations. [Source replay](EAIP_INDEXED_INLINE_REUSE.md).
+
+
+Direct metric-column checkpoint: the shared direct-row family recognizes
+combined true-course/KM and separate geodesic-KM layouts with positive physical
+headers. Declaration settings choose the closed directVariant and datumCapture;
+no country dispatch or parser copy. It does not read arbitrary grids, operational
+availability or procedure coding from an AWY declaration. Users are derived from
+declarations. [Retained source proof](EAIP_VIETNAM_SHARED_REUSE.md).
