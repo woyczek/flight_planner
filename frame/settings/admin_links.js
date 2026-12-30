@@ -67,6 +67,18 @@
       'El zoom a partir del cual el mapa dibuja los umbrales de pista (pequeño vector y designador), para toda la aerolínea; por debajo, no se dibuja nada.'
     ]
   }, {
+    id: 'costs',
+    panel: 'costs',
+    where: 'app',
+    primary: true,
+    title: ['Coûts et maintenance', 'Costs and maintenance', 'Kosten und Wartung', 'Costes y mantenimiento'],
+    text: [
+      'Les valeurs par défaut de la compagnie : révisions, coût horaire, prix et densité du carburant. La fiche du type passe toujours devant.',
+      'The airline’s default values: inspections, hourly cost, fuel price and density. The aircraft type’s sheet always comes first.',
+      'Die Standardwerte der Fluggesellschaft: Wartungen, Stundenkosten, Kraftstoffpreis und -dichte. Das Datenblatt des Typs geht immer vor.',
+      'Los valores por defecto de la aerolínea: revisiones, coste por hora, precio y densidad del combustible. La ficha del tipo manda siempre.'
+    ]
+  }, {
     id: 'addPilot',
     panel: 'addPilot',
     where: 'app',

@@ -79,6 +79,24 @@ saves too. The file is a `record` (the newest `updated_at` wins), `by` is the la
   Written by the card's « Seuils de piste sur la carte » line (a list 8–16, saved at once, the rest of the file kept);
   the Map reads it with the profiles (`get` and `watch` of the same file), no event of its own.
 
+## 4 bis. The airline's default costs and maintenance written by the Administration card (the airline's settings file)
+
+The card's « Costs and maintenance » panel (SOG-0991) writes the paths below of the settings file of the CURRENT company (`airline/settings.json`,
+`airline/<code>/settings.json`, or `pilot/<TRI>/airline/perso/settings.json`: the root that `FrameData.airline()` gives; the adapter declares those three
+files and no folder). The file is read again at the write and written back whole with everything else it holds, plus `updated_at` and `by`; a company with no
+settings file is never created by this panel. An ABSENT key means « no default »: never a zero (an empty field removes its key and the object that held it).
+
+| path | value | read by |
+|---|---|---|
+| `maintenance.defaults.checkEveryH`, `maintenance.defaults.overhaulEveryH` | hours, a positive number | Aircraft (« révision dans n h », § 3 bis of its SPEC), when the type's sheet says nothing |
+| `hourlyCost` | a number ≥ 0 per block hour | the cost of a flight, when the sheet says nothing |
+| `currency` | a three-letter code | ONE currency for the hourly cost, the cost of an event and the fuel price (changing it converts nothing) |
+| `fuel.price` | `{ value, per }`, `per` is `'L'` or `'kg'`, no currency of its own | the cost of a flight |
+| `fuel.density.jet`, `fuel.density.avgas` | kg/L, plausible for the frame (`frame/lib/fuel_units.js` `density`, whose bounds this panel never copies) | `FuelUnits.density(kind, { sheet, airline })` |
+
+The type's sheet (`maintenance.checkEveryH`, `maintenance.overhaulEveryH`, `hourlyCost`, `fuelDensityKgPerL`: `frame/aerodb/sheets.js`) always comes first. The record
+merge of these files is the newest file wins: a read-modify-write, never a write from a stale copy.
+
 ## 5. Where the device's keys are
 
 The GitHub access (`repo`, `branch`, `token`, `api`) and the weather key are in `device/keys.json` (`SPEC.md` § 2), read into

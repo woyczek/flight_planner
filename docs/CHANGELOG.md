@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Settings › Administration: a « Coûts et maintenance » panel writes the airline's default quick- and major-inspection intervals, its one currency, hourly cost, fuel price (per litre or per kilo) and the density of jet fuel and avgas in the company's settings file, each value when its field is left and an empty field meaning no default (SOG-0991, cases K3500 to K3504; a new `INTEGRATION.md` § 4 bis, the two specifications corrected: one currency, `fuel.price` without its own).
 - Missions: the workshop left open while another device changes its mission shows the latest version when nothing is typed; with typing in progress, or a draft resumed over a newer mission, « Enregistrer » asks before replacing the other version, which stays in the conflicts (cases N403, N404, N405).
 - Map: the search proposes again an aerodrome with an ICAO code that the base finds but the suggestion leaves out (it vanished without a word while the Map drew it); the suggestion's order is kept (case I141).
 - Report: « Supprimer ce CR » deletes a saved report after a question that says whether it has already left for the repository; the note offers « Annuler », and another pilot's report keeps the button off with its reason; on a device reaching the repository without a launcher, a report the launcher already copied into the V2 registry is deleted from the workstation, said under the button; with a website address set, the question says the website entry stays (cases K3418, K3463).

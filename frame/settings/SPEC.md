@@ -320,7 +320,11 @@ After each write the frame's `reload` is called: the transport and `ctx.identity
 11. **Administration** (level Full only; absent otherwise), after About: **one button per administrator page** (§ 6), each
    with its sentence under it, 44 px high: "Map threshold tuning" (`#maps?tune=1`), "Flight zone limit" (folds a panel open under
    its button: a box "Show the edge line of the flight zone limit", saved at once, for the airline, as the key `edge` of
-   `airline/map_profiles.json`; shown by default; the contract is `INTEGRATION.md` § 4), "Add a pilot" (folds the panel of § 5 open: the one path of enrolment — the file, the link and the QR code, the administrator's steps, the
+   `airline/map_profiles.json`; shown by default; the contract is `INTEGRATION.md` § 4), "Costs and maintenance" (folds a panel open: the airline's DEFAULT values — the
+   interval of the quick inspection and of the major one in hours, the currency chosen in a list of twelve codes, the hourly cost, the fuel price with its unit (per litre or per
+   kilo) on one line, the density of jet fuel and of avgas —, written in the airline's settings file as the paths of `INTEGRATION.md` § 4 bis; the fields go two by two on the frame's grid; a value is written when its field is
+   left, never while one types; an empty field removes its key — no default, never a zero —; the type's sheet always comes first; a currency replaced by another says that nothing is
+   converted; a number is written with a comma or a point and shown in the form of the language; no name of a file on screen; SOG-0991, cases K3500 to K3504), "Add a pilot" (folds the panel of § 5 open: the one path of enrolment — the file, the link and the QR code, the administrator's steps, the
    message to send; shown on a workstation with a launcher or a device set up on a repository), on a launcher "Remote repository
    of data/" and "Airline API keys (IVAO, EAD Basic)" (panels, § 3 items 6 and 9), then the roadmap, the diagnostics
    and the benches and V2 pages of § 6. There is no separate « Export a configuration » (1 Nov 2026, the user: « deux chemins pour le QR code, le JSON et le

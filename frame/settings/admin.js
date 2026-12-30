@@ -148,6 +148,57 @@
       'Für die ganze Fluggesellschaft. Die Karte liest diese Einstellung mit den Schwellen (airline/map_profiles.json, Schlüssel runwayZoom); ohne Einstellung 11.',
       'Para toda la aerolínea. El mapa lee este ajuste con los umbrales (airline/map_profiles.json, clave runwayZoom); sin ajuste, 11.'
     ],
+    // volet « Coûts et maintenance » (SOG-0991) : les mots des champs sont ceux des fiches de type (modules/aircraft/sheets_texts.js), dits une fois
+    costsInspect: ['Révisions', 'Inspections', 'Wartungen', 'Revisiones'],
+    costsCheck: ['Révision rapide tous les (h)', 'Check every (h)', 'Kleine Inspektion alle (h)', 'Revisión menor cada (h)'],
+    costsOverhaul: ['Grande révision tous les (h)', 'Overhaul every (h)', 'Grundüberholung alle (h)', 'Revisión general cada (h)'],
+    costsHead: ['Coûts', 'Costs', 'Kosten', 'Costes'],
+    costsCurrency: ['Monnaie', 'Currency', 'Währung', 'Moneda'],
+    costsCurrencyNote: [
+      'Changer la monnaie ne convertit rien : le coût horaire, le prix du carburant et les coûts déjà saisis gardent leurs nombres.',
+      'Changing the currency converts nothing: the hourly cost, the fuel price and the costs already entered keep their numbers.',
+      'Eine andere Währung rechnet nichts um: Stundenkosten, Kraftstoffpreis und bereits erfasste Kosten behalten ihre Zahlen.',
+      'Cambiar la moneda no convierte nada: el coste por hora, el precio del combustible y los costes ya introducidos conservan sus números.'
+    ],
+    costsHourly: ['Coût horaire (par heure bloc)', 'Hourly cost (per block hour)', 'Stundenkosten (pro Blockstunde)',
+      'Coste horario (por hora calzo)'
+    ],
+    costsPrice: ['Prix du carburant', 'Fuel price', 'Kraftstoffpreis', 'Precio del combustible'],
+    costsPerL: ['par litre', 'per litre', 'pro Liter', 'por litro'],
+    costsPerKg: ['par kilo', 'per kilo', 'pro Kilo', 'por kilo'],
+    costsDensity: ['Densité du carburant (kg/L)', 'Fuel density (kg/L)', 'Kraftstoffdichte (kg/L)',
+      'Densidad del combustible (kg/L)'
+    ],
+    costsJet: ['Kérosène (Jet A-1)', 'Jet fuel (Jet A-1)', 'Kerosin (Jet A-1)', 'Queroseno (Jet A-1)'],
+    costsAvgas: ['Essence avion (100LL)', 'Avgas (100LL)', 'Flugbenzin (100LL)', 'Gasolina de aviación (100LL)'],
+    costsDensityNote: [
+      'Champ vide : la valeur grisée, celle du cadre, est utilisée.',
+      'Empty field: the greyed value, the frame’s own, is used.',
+      'Leeres Feld: Der graue Wert, der des Rahmens, wird verwendet.',
+      'Campo vacío: se usa el valor en gris, el del marco.'
+    ],
+    costsRule: [
+      'Révisions et coûts : un champ vide n’a pas de valeur par défaut. Chaque valeur s’enregistre en quittant son champ, pour toute la compagnie.',
+      'Inspections and costs: an empty field has no default value. Each value is saved when you leave its field, for the whole airline.',
+      'Wartungen und Kosten: Ein leeres Feld hat keinen Standardwert. Jeder Wert wird beim Verlassen des Feldes gespeichert, für die ganze Fluggesellschaft.',
+      'Revisiones y costes: un campo vacío no tiene valor por defecto. Cada valor se guarda al salir del campo, para toda la aerolínea.'
+    ],
+    costsBadNumber: ['Un nombre positif, par exemple {e}.', 'A positive number, for example {e}.',
+      'Eine positive Zahl, zum Beispiel {e}.', 'Un número positivo, por ejemplo {e}.'
+    ],
+    costsBadDensity: [
+      'Ce n’est pas la densité d’un carburant d’aviation (en kg/L).',
+      'This is not the density of an aviation fuel (in kg/L).',
+      'Das ist nicht die Dichte eines Flugkraftstoffs (in kg/L).',
+      'No es la densidad de un combustible de aviación (en kg/L).'
+    ],
+    costsNoFile: [
+      'Cette compagnie n’a pas encore de réglages : créez-la d’abord avec l’assistant de l’administrateur.',
+      'This airline has no settings yet: create it first with the administrator’s assistant.',
+      'Diese Fluggesellschaft hat noch keine Einstellungen: Legen Sie sie zuerst mit dem Assistenten des Administrators an.',
+      'Esta aerolínea aún no tiene ajustes: créela primero con el asistente del administrador.'
+    ],
+    costsNotSaved: ['Non enregistré : {m}', 'Not saved: {m}', 'Nicht gespeichert: {m}', 'No guardado: {m}'],
     edgeShow: ['Afficher le filet de la limite de la zone du vol', 'Show the edge line of the flight zone limit',
       'Linie der Flugzonengrenze anzeigen', 'Mostrar la línea del límite de la zona del vuelo'
     ],
@@ -226,6 +277,265 @@
       by: 'settings',
       updated_at: now()
     });
+  }
+
+  // ---- volet « Coûts et maintenance » (SOG-0991) : les valeurs par défaut de la compagnie, écrites dans SES réglages (airline/settings.json, ou le
+  // dossier de la compagnie courante) ; la fiche du type passe toujours devant (frame/aerodb/sheets.js, frame/lib/fuel_units.js). Une clé absente : pas de
+  // défaut, jamais un zéro ; une valeur s'enregistre en quittant son champ.
+  //   maintenance.defaults.checkEveryH, maintenance.defaults.overhaulEveryH (h) · hourlyCost · currency · fuel.price { value, per: 'L' | 'kg' } ·
+  //   fuel.density.jet, fuel.density.avgas (kg/L)
+  const COSTS_CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'CAD', 'AUD', 'NZD', 'JPY', 'SEK', 'NOK', 'DKK', 'PLN'];
+  // les champs : clé du champ → chemin dans le fichier, borne haute (un nombre au-delà n'est pas une saisie), et le nombre donné en exemple sous un refus
+  const COSTS_FIELDS = {
+    check: {
+      path: ['maintenance', 'defaults', 'checkEveryH'],
+      max: 1e5,
+      eg: 100
+    },
+    overhaul: {
+      path: ['maintenance', 'defaults', 'overhaulEveryH'],
+      max: 1e5,
+      eg: 1000
+    },
+    hourly: {
+      path: ['hourlyCost'],
+      max: 1e7,
+      eg: 320,
+      zero: true
+    },
+    price: {
+      path: ['fuel', 'price', 'value'],
+      max: 1e5,
+      eg: 1.85
+    },
+    jet: {
+      path: ['fuel', 'density', 'jet'],
+      kind: 'jet'
+    },
+    avgas: {
+      path: ['fuel', 'density', 'avgas'],
+      kind: 'avgas'
+    }
+  };
+  let costsA = null;
+  /** Adaptateur (créé une fois) des réglages de la compagnie : les seuls fichiers que le volet écrit, jamais un dossier (le garde du cadre). */
+  const costsOf = c => costsA ||= c.FD.adapter({
+    id: 'settings-costs',
+    reads: ['airline/settings.json', 'airline/*/settings.json', 'pilot/*/airline/perso/settings.json'],
+    writes: ['airline/settings.json', 'airline/*/settings.json', 'pilot/*/airline/perso/settings.json'].map(prefix => ({
+      prefix,
+      merge: 'record'
+    }))
+  });
+  /** Nombre écrit à la main : le point et la virgule sont acceptés, un seul séparateur, des chiffres seulement ; NaN sinon. */
+  const costsParse = v => {
+    const x = String(v).trim().replace(/\s/g, '').replace(',', '.');
+    return /^\d+(\.\d+)?$/.test(x) ? Number(x) : NaN;
+  };
+  /** Nombre montré selon la langue de l'écran (virgule ou point), sans séparateur de milliers. */
+  const costsShow = (n, lang, min = 0) => Number(n).toLocaleString(lang, {
+    minimumFractionDigits: min,
+    maximumFractionDigits: 6,
+    useGrouping: false
+  });
+  /** Valeur de `path` dans le document, ou undefined. */
+  const costsGet = (doc, path) => path.reduce((o, k) => o && typeof o === 'object' ? o[k] : undefined, doc);
+  /** Pose (ou retire, avec null) la valeur de `path` dans le document, puis ôte les objets que cela laisse vides. */
+  function costsSet(doc, path, value) {
+    const chain = [doc];
+    for (const k of path.slice(0, -1)) {
+      const cur = chain[chain.length - 1];
+      if (!cur[k] || typeof cur[k] !== 'object' || Array.isArray(cur[k])) {
+        if (value === null) return;
+        cur[k] = {};
+      }
+      chain.push(cur[k]);
+    }
+    const last = path[path.length - 1];
+    if (value === null) delete chain[chain.length - 1][last];
+    else chain[chain.length - 1][last] = value;
+    for (let i = chain.length - 1; i > 0 && !Object.keys(chain[i]).length; i--) delete chain[i - 1][path[i - 1]];
+  }
+  /** Le fichier des réglages de la compagnie courante : { path, doc } (doc : l'objet lu, null s'il manque). */
+  async function costsFile(c, fresh) {
+    const a = await c.FD.airline();
+    const path = `${a?.root || 'airline/'}settings.json`;
+    const doc = fresh ? await costsOf(c).get(path, {
+      wait: true
+    }).catch(() => null) : a?.settings;
+    return {
+      path,
+      doc: doc && typeof doc === 'object' && !Array.isArray(doc) ? doc : null
+    };
+  }
+  /** Les bornes de densité et la valeur type sont celles du cadre (frame/lib/fuel_units.js), lues là et jamais recopiées : une densité est plausible quand la fonction du
+   *  cadre la rend telle quelle pour une fiche qui la porte. null si le module ne se charge pas (les champs de densité ne sont alors pas dessinés). */
+  let FUP = null;
+  const fuelUnits = () => FUP ||= import(new URL('frame/lib/fuel_units.js', ROOT).href).catch(() => null);
+  const densityOk = (FU, kind, v) => FU.density(kind, {
+    sheet: {
+      fuelDensityKgPerL: v
+    }
+  }) === v;
+  /** Le volet : sa lecture (le fichier de la compagnie courante, déjà gardé par le cadre) et son HTML ; '' ne se produit pas (sans fichier, il le dit). */
+  async function costsHtml(env) {
+    const {
+      c,
+      t
+    } = env;
+    const lang = t(['fr', 'en', 'de', 'es']),
+      [{
+        doc
+      }, FU] = await Promise.all([costsFile(c, false).catch(() => ({
+        doc: null
+      })), fuelUnits()]);
+    if (!doc) return `<p class="f-msg" data-kind="warn">${esc(t(T.costsNoFile))}</p>`;
+    const num = key => {
+        const v = costsGet(doc, COSTS_FIELDS[key].path);
+        return typeof v === 'number' && Number.isFinite(v) && (COSTS_FIELDS[key].zero ? v >= 0 : v > 0) && v <= COSTS_FIELDS[key].max ?
+          v : null;
+      },
+      field = (key, label) => {
+        const f = COSTS_FIELDS[key],
+          v = f.kind ? (FU && densityOk(FU, f.kind, costsGet(doc, f.path)) ? costsGet(doc, f.path) : null) : num(key),
+          ph = f.kind && FU ? costsShow(FU.density(f.kind), lang, 2) : '';
+        return `<label class="f-field">${esc(t(label))}<input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-cost="${key}" value="${v === null ? '' : esc(costsShow(v, lang))}"${ph ? ` placeholder="${esc(ph)}"` : ''}><span class="f-field-say" data-cost-say hidden></span></label>`;
+      };
+    const cur = typeof doc.currency === 'string' && /^[A-Z]{3}$/.test(doc.currency) ? doc.currency : '',
+      per = doc.fuel?.price?.per === 'kg' ? 'kg' : 'L',
+      list = cur && !COSTS_CURRENCIES.includes(cur) ? [...COSTS_CURRENCIES, cur] : COSTS_CURRENCIES;
+    return `<div data-costs style="max-width:30rem">
+      <h3>${esc(t(T.costsInspect))}</h3>
+      <div class="f-grid">${field('check', T.costsCheck)}${field('overhaul', T.costsOverhaul)}</div>
+      <h3>${esc(t(T.costsHead))}</h3>
+      <label class="f-field">${esc(t(T.costsCurrency))}<select data-cost="currency" data-was="${esc(cur)}"><option value="">—</option>${list.map(k => `<option value="${k}"${k === cur ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
+      <p class="f-muted" data-cost-currency-note hidden>${esc(t(T.costsCurrencyNote))}</p>
+      ${field('hourly', T.costsHourly)}
+      <div class="f-field" role="group" aria-label="${esc(t(T.costsPrice))}"><span>${esc(t(T.costsPrice))}</span>
+        <div class="f-grid" style="--f-min:8rem"><input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="${esc(t(T.costsPrice))}" data-cost="price" value="${num('price') === null ? '' : esc(costsShow(num('price'), lang))}">
+        <select data-cost="per" aria-label="${esc(t(T.costsPrice))}"><option value="L"${per === 'L' ? ' selected' : ''}>${esc(t(T.costsPerL))}</option><option value="kg"${per === 'kg' ? ' selected' : ''}>${esc(t(T.costsPerKg))}</option></select></div>
+        <span class="f-field-say" data-cost-say hidden></span></div>
+      ${FU ? `<h3>${esc(t(T.costsDensity))}</h3><div class="f-grid">${field('jet', T.costsJet)}${field('avgas', T.costsAvgas)}</div><p class="f-muted">${esc(t(T.costsDensityNote))}</p>` : ''}
+      <p class="f-muted">${esc(t(T.costsRule))}</p>
+      <p class="f-msg" data-cost-msg></p></div>`;
+  }
+  /** Ce que demande un champ quitté du volet « Coûts et maintenance », sans toucher à l'écran : `edits` ([[chemin, valeur ou null], …] : null retire la clé), `shown` (les
+   *  champs de nombre réécrits à la manière de la langue), ou `bad` ('number' | 'density' : la saisie est refusée) ; `skip` : rien à écrire (une unité sans prix).
+   *  v : { key, raw (le texte du champ), price (le texte du champ de prix), per ('L' | 'kg'), currency (le choix de la liste) }. FU : fuel_units.js du cadre, ou null. */
+  function costsEdits(v, FU, lang) {
+    const num = (k, raw) => {
+      const f = COSTS_FIELDS[k],
+        text = String(raw ?? '').trim();
+      if (!text) return null;
+      const x = costsParse(text);
+      return Number.isFinite(x) && (f.kind ? !!FU && densityOk(FU, f.kind, x) : (f.zero ? x >= 0 : x > 0) && x <= f.max) ? x :
+        undefined;
+    };
+    if (v.key === 'currency') return {
+      edits: [
+        [
+          ['currency'], v.currency || null
+        ]
+      ]
+    };
+    const k = v.key === 'per' ? 'price' : v.key,
+      x = num(k, k === 'price' ? v.price : v.raw);
+    if (x === undefined) return {
+      bad: COSTS_FIELDS[k].kind ? 'density' : 'number',
+      key: k
+    };
+    const shown = x === null ? '' : costsShow(x, lang);
+    if (k !== 'price') return {
+      edits: [
+        [COSTS_FIELDS[k].path, x]
+      ],
+      shown
+    };
+    if (v.key === 'per' && x === null) return {
+      skip: true
+    }; // une unité sans prix : rien à écrire
+    return {
+      edits: x === null ? [
+        [COSTS_FIELDS.price.path, null],
+        [
+          ['fuel', 'price', 'per'], null
+        ]
+      ] : [
+        [COSTS_FIELDS.price.path, x],
+        [
+          ['fuel', 'price', 'per'], v.per === 'kg' ? 'kg' : 'L'
+        ]
+      ],
+      shown
+    };
+  }
+  /** Écrit les `edits` dans les réglages de la compagnie courante, le reste du fichier intact (relu à l'instant) ; vrai s'il a fallu écrire, faux si le fichier disait déjà cela ;
+   *  lève sans fichier de réglages, ou si l'écriture est refusée. `who` : le trigramme de l'écrivain. */
+  async function costsSave(c, t, edits, who) {
+    const {
+      path,
+      doc
+    } = await costsFile(c, true);
+    if (!doc) throw new Error(t(T.costsNoFile));
+    const next = structuredClone(doc);
+    for (const [p, x] of edits) costsSet(next, p, x);
+    if (JSON.stringify(next) === JSON.stringify(doc)) return false;
+    next.updated_at = now();
+    next.by = who || '';
+    await costsOf(c).put(path, next);
+    return true;
+  }
+  /** Un champ du volet quitté (l'événement `change` : jamais à la frappe) : refusé sous le champ s'il n'est pas acceptable, sinon enregistré (costsEdits, costsSave). */
+  async function costsChange(env, el) {
+    const {
+      c,
+      t
+    } = env, key = el.dataset.cost, root = el.closest('[data-costs]');
+    if (!key || !root) return;
+    const lang = t(['fr', 'en', 'de', 'es']),
+      box = el.closest('.f-field'),
+      msg = root.querySelector('[data-cost-msg]'),
+      input = k => root.querySelector(`[data-cost="${k}"]`),
+      say = (text, node = el) => {
+        const s = (node.closest('.f-field') || box)?.querySelector('[data-cost-say]');
+        if (s) {
+          s.textContent = text;
+          s.hidden = !text;
+        }
+        if (text) node.setAttribute('aria-invalid', 'true');
+        else node.removeAttribute('aria-invalid');
+      };
+    msg.textContent = '';
+    const r = costsEdits({
+      key,
+      raw: el.value,
+      price: input('price')?.value,
+      per: input('per')?.value,
+      currency: el.value
+    }, await fuelUnits(), lang);
+    if (r.bad) {
+      const f = COSTS_FIELDS[r.key];
+      return say(r.bad === 'density' ? t(T.costsBadDensity) : t(T.costsBadNumber, {
+        e: costsShow(f.eg, lang)
+      }), input(r.key));
+    }
+    say('', input(key === 'per' ? 'price' : key) || el);
+    if (r.skip) return;
+    if (r.shown !== undefined) input(key === 'per' ? 'price' : key).value = r.shown;
+    // la monnaie remplacée par une autre : la phrase dit que rien n'est converti (elle reste jusqu'au prochain dessin)
+    if (key === 'currency') {
+      const note = root.querySelector('[data-cost-currency-note]');
+      if (note) note.hidden = !(el.dataset.was && el.value && el.dataset.was !== el.value);
+    }
+    try {
+      if (await costsSave(c, t, r.edits, env.id?.trigram)) c.notify(t(T.saved), 'ok');
+      if (key === 'currency') el.dataset.was = el.value;
+    } catch (err) {
+      if (key === 'currency') el.value = el.dataset.was || '';
+      msg.textContent = t(T.costsNotSaved, {
+        m: err?.message || String(err)
+      });
+    }
   }
 
   /** Carte Administration (niveau Complet) : UN BOUTON par page d'administrateur (SogAdminLinks), sa phrase dessous ; un
@@ -495,6 +805,8 @@
       }
       sel.disabled = false;
     });
+    // « Coûts et maintenance » : un champ quitté s'enregistre, pour la compagnie (costsChange)
+    view.querySelector('[data-costs]')?.addEventListener('change', e => costsChange(env, e.target));
     // « Ajouter un pilote » : la langue ou le nom change, le message est refait (sans rien refaire d'autre)
     for (const [sel, ev] of [
         ['[data-addpilot] [data-f="apLang"]', 'change'],
@@ -576,6 +888,9 @@
   (window.SogSettingsParts ||= {}).admin = {
     acts: ['adminCopy', 'adminPanel', 'cfgCopy', 'pilotMake', 'pilotCopyMsg'],
     readProfiles,
+    costsHtml,
+    costsEdits,
+    costsSave,
     PROFILE_DEFAULTS,
     adminCard,
     exportSource,

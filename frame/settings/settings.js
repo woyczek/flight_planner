@@ -696,6 +696,8 @@
       addPilot: addPilotOut,
       edge: edgeShow,
       runway: runwayZoom,
+      costs: only ? '' : await P.admin.costsHtml(env).catch(() =>
+        ''), // le volet « Coûts et maintenance » (SOG-0991) : le fichier de la compagnie, déjà gardé par le cadre
       remote: L ? P.launcher.remoteHtml(env) : '',
       keys: L ? P.launcher.keysHtml(env) : '',
       folders: L ? P.launcher.foldersHtml(env) : '',
