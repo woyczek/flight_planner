@@ -17497,6 +17497,15 @@ def a472(c):
     c.eq(len(left), 3, 'only the last three archives are kept', what='archives after four more')
     newest = c.doc(left[-1])
     c.eq([json.loads(d['text'])['zones'] for d in newest['export']['docs'] if d['path'] == 'cache/data/coverage.json'], [['z2']], 'the newest holds the state just before the last replacement', what='newest archive')
+    # a document of a module that is in ANOTHER application (Missions is only in Company; this page is the Pilot application): the closed list of what a backup may take is
+    # the declared prefixes of every application of the suite, never the ones the file announces — a mission comes back, in merge and in replace; a path no module declares does not
+    gone = {'format': 'sog-frame-export/1', 'at': '2026-12-30T09:00:00Z', 'trigram': 'ABC', 'conflicts': [], 'docs': [],
+            'pending': [{'path': 'missions/essai/mission1.yaml', 'text': 'id: ESSAI1\n', 'at': '2026-12-30T08:00:00.000Z'},
+                        {'path': 'nowhere/elsewhere.json', 'text': '{}', 'at': '2026-12-30T08:00:00.000Z'}]}
+    merged = c.js("(b) => FrameData.load(b)", gone)
+    c.eq((merged['pending'], merged['skipped']), (1, 1), 'merge: the mission of the other application comes back (queued), the path no module declares is the one not taken', what='merge of a Missions document')
+    swapped = c.js("(b) => FrameData.load(b, { mode: 'replace' })", gone)
+    c.eq((swapped['pending'], swapped['skipped']), (1, 1), 'replace: the same list, the same result', what='replace with a Missions document')
     c.check_errors()
 
 

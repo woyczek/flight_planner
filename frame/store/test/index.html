@@ -1331,6 +1331,65 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
       }
       check('a file that is not an export is refused', refused, null);
     },
+    async 'backup taken up: a document edited since its last synchronisation comes back with its PENDING version (merge and replace), never the older copy'
+      () {
+        const p = 'disponibilites/TST/2026-W44.json',
+          v1 = rec('TST', '2026-10-02T00:00:00Z', {
+            note: 'v1'
+          }),
+          v2 = rec('TST', '2026-10-05T00:00:00Z', {
+            note: 'v2, edited offline'
+          });
+        const d = await fresh({
+          [p]: JSON.stringify(v1)
+        });
+        await d.sync();
+        await T('offline', {
+          on: true
+        });
+        await d.put(p, v2);
+        const x = await FD.dump(),
+          parsed = JSON.parse(x.text);
+        check('the backup holds both: the copy (v1) and the pending write (v2)', parsed.docs.some(e => e.path === p && /v1/.test(e
+            .text)) && parsed.pending.some(e => e.path === p && /v2/.test(e.text)), x
+          .counts);
+        // un appareil neuf : la reprise en fusion rend v2, pas v1
+        const e = await fresh();
+        const r = await FD.load(x.text);
+        check('merge onto an empty device: the pending version v2 is what comes back (not v1), queued once', (await e.get(p))?.note ===
+          'v2, edited offline' && r.pending === 1, [r, await e.get(p)]);
+        // la même sauvegarde reprise sur un appareil qui a déjà v1 en copie : v2 est plus récente, elle est reprise
+        const f2 = await fresh({
+          [p]: JSON.stringify(v1)
+        });
+        await f2.sync();
+        await FD.load(x.text);
+        check('merge onto a device that already holds v1: v2 (newer) is taken', (await f2.get(p))?.note === 'v2, edited offline', await f2
+          .get(p));
+        // une suppression en attente n'est jamais reprise : la copie v1 reste traitée comme avant
+        const withDel = {
+          ...parsed,
+          pending: [{
+            path: p,
+            text: null,
+            at: '2026-10-06T00:00:00.000Z'
+          }]
+        };
+        const g = await fresh();
+        const rd = await FD.load(JSON.stringify(withDel));
+        check('a pending deletion in the backup is never taken (nothing is deleted here)', rd.kept >= 1 && (await g.status()).pending <=
+          1, rd);
+        // remplacer : les copies et la file du fichier sont celles de la sauvegarde, v2 en file
+        const h = await fresh();
+        const rr = await FD.load(x.text, {
+          mode: 'replace'
+        });
+        check('replace: the pending write v2 is the device version, v1 the copy under it', (await h.get(p))?.note ===
+          'v2, edited offline' && rr.pending === 1, [rr, await h.get(p)]);
+        await T('offline', {
+          on: false
+        });
+      },
     async 'a reference pushed later is signalled at the pull, listed and counted by the diagnostic'() {
       const ref = 'sia/base/fr/2026-10-01.json',
         d = await fresh({
