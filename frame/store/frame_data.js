@@ -1116,16 +1116,22 @@
   }
   /** Écriture CONDITIONNELLE (opts.expect de put) : dans UNE transaction sur la file et le cache, relit la copie gardée (la file d'abord, sinon le cache),
    *  compare son updated_at à `expect` ('' pour un fichier absent) et n'écrit que s'ils sont égaux. Rend { stale } : vrai, rien n'a été écrit. Un autre onglet
-   *  écrit par les mêmes transactions : la comparaison vaut aussi contre lui. */
-  async function putFresh(store, rec, expect, same) {
+   *  écrit par les mêmes transactions : la comparaison vaut aussi contre lui.
+   *  `expect` est une chaîne (le updated_at) OU { text } (le texte gardé tel que l'appelant l'a lu, null pour un fichier absent : un document sans date, un
+   *  fichier texte). `override` : au lieu de refuser, la version remplacée est gardée comme version écartée (magasin des conflits, dans la MÊME transaction) et
+   *  l'écriture a lieu ; rend { stale: false, replaced: true }. Seule une écriture de la file (pas le cache de l'appareil) la garde.
+   *  `same(kept)` : la garde « même contenu que le gardé » de put, faite ICI sur la fiche déjà lue (une lecture de moins) ; vraie : rien n'est écrit, { stale: false, unchanged: true } ;
+   *  put la laisse nulle quand `override` : remplacer écrit toujours. */
+  async function putFresh(store, rec, expect, override = false, same = null) {
     const path = rec.path,
-      tx = await begin(['pending', 'docs'], 'readwrite');
+      tx = await begin(override && store === 'pending' ? ['pending', 'docs', 'conflicts'] : ['pending', 'docs'], 'readwrite');
     if (store === 'pending') pendKeys.add(path);
     docForget(path);
     try {
       return await new Promise((res, rej) => {
         let stale = false,
           unchanged = false,
+          replaced = false,
           last =
           null; // la dernière erreur d'une requête : l'abandon de la transaction la garde (comme idbRun : tx.error || q.error)
         // une exception levée tout de suite par une requête (disque plein : put lève QuotaExceededError) sortirait du gestionnaire en erreur de page : elle est prise, la
@@ -1150,7 +1156,21 @@
                   kept = p ? p.text === null ? null : p : rd.result;
                 // la même chose que ce qui est gardé : rien n'est écrit (la garde de put, faite ICI sur la fiche déjà lue : une lecture de moins par écriture conditionnelle)
                 if (same?.(kept)) unchanged = true;
-                else stale = stampOf(kept?.text == null ? null : valueOf(path, kept.text)) !== expect;
+                else stale = typeof expect === 'object' ? (kept?.text ?? null) !== expect.text : stampOf(kept?.text == null ?
+                  null : valueOf(path, kept.text)) !== expect;
+                if (stale && override && store === 'pending' && kept?.text != null && kept.text !== rec.text) {
+                  // la version remplacée reste consultable : « écartée, celle d'un autre appareil » de l'écran des conflits (side 'remote'), reprenable (restore)
+                  const c = tx.objectStore('conflicts').add({
+                    path,
+                    kept: rec.text,
+                    lost: kept.text,
+                    side: 'remote',
+                    at: new Date().toISOString()
+                  });
+                  c.onerror = () => last = c.error;
+                  stale = false;
+                  replaced = true;
+                }
                 if (!unchanged && !stale) {
                   const w = (store === 'pending' ? P : D).put(rec);
                   w.onerror = () => last = w.error;
@@ -1165,7 +1185,8 @@
         };
         tx.oncomplete = () => res({
           stale,
-          unchanged
+          unchanged,
+          replaced
         });
         tx.onabort = () => rej(tx.error || last);
       });
@@ -1181,21 +1202,26 @@
    *  (préfixe déclaré ainsi, ou opts.policy) : document local de l'appareil, jamais en file ni envoyé.
    *  opts.expect (le updated_at de la fiche que l'appelant a lue, '' pour un fichier absent) : l'écriture est CONDITIONNELLE — si la copie gardée a changé
    *  depuis (un autre écrivain a écrit entre le get et le put), rien n'est écrit et put rend { stale: true } (sinon { stale: false }). Sans `expect`,
-   *  put ne change pas : la dernière écriture gagne, il ne rend rien. */
+   *  put ne change pas : la dernière écriture gagne, il ne rend rien. `expect: { text }` : la même chose pour un document sans date (un fichier texte) : le
+   *  texte gardé doit être celui que l'appelant a lu (null : le fichier absent). `override: true` (avec expect) : un refus devient « je remplace » — la version
+   *  remplacée est gardée dans les conflits, consultable, et put rend { stale: false, replaced: true } (frame/lib/held_doc.js : « Enregistrer ma version »). */
   async function put(path, value, opts = {}) {
     if (launcherMark(path)) return;
     // SOG-0282 (voie A) : une écriture de RECALCUL (opts.recalc : profil, vents, route relue à l'ouverture, niveau « Auto ») est écrite et lue comme les autres, mais ne compte ni dans « à envoyer » ni sur la puce,
     // et n'arme aucun envoi ; seuls les gestes du pilote le font. Une écriture SANS recalc déjà en attente sur ce chemin garde la main : elle reste une modification à envoyer.
     const recalc = opts.recalc === true && !(await idb('pending', 'get', path).then(p => p && p.recalc !== true, () => false));
     const text = textOf(path, value),
-      expect = opts.expect === undefined ? null : String(opts.expect ?? ''),
+      expect = opts.expect === undefined ? null : opts.expect && typeof opts.expect === 'object' ? {
+        text: opts.expect.text ?? null
+      } : String(opts.expect ?? ''),
       done = expect === null ? undefined : {
         stale: false
       };
     // un document dont le contenu est celui déjà gardé n'est pas écrit : ni file, ni événement, ni synchronisation (SOG-0209) ; opts.force l'écrit quand même
-    // sans `expect`, la lecture de la fiche gardée se fait ici ; avec `expect`, la transaction conditionnelle la lit déjà (putFresh : même comparaison, une lecture de moins)
-    const same = opts.force ? null : kept => sameKept(path, kept, text, value);
-    if (same && expect === null && await sameAsKept(path, text, value, opts)) return done;
+    // sans `expect`, la lecture de la fiche gardée se fait ici ; avec `expect`, la transaction conditionnelle la lit déjà (putFresh : même comparaison, une lecture de moins) ;
+    // `override` remplace TOUJOURS (même contenu compris : rien à garder alors, mais l'écriture a lieu) : pas de garde dans ce cas
+    const same = opts.force || opts.override === true ? null : kept => sameKept(path, kept, text, value);
+    if (!opts.force && expect === null && await sameAsKept(path, text, value, opts)) return done;
     if (opts.policy === 'cache' || isCache(path)) {
       const doc = {
         path,
@@ -1207,7 +1233,7 @@
       };
       if (expect === null) await idb('docs', 'put', doc);
       else {
-        const w = await putFresh('docs', doc, expect, same);
+        const w = await putFresh('docs', doc, expect, false, same);
         if (w.unchanged) return done;
         if (w.stale) return {
           stale: true
@@ -1226,20 +1252,34 @@
         recalc: true
       } : {})
     };
+    let replaced = false;
     if (expect === null) await idb('pending', 'put', entry);
     else {
-      const w = await putFresh('pending', entry, expect, same);
-      if (w.unchanged) return done;
-      if (w.stale) return {
+      const r = await putFresh('pending', entry, expect, opts.override === true, same);
+      if (r.unchanged) return done;
+      if (r.stale) return {
         stale: true
       };
+      replaced = r.replaced;
+    }
+    if (replaced) {
+      window.dispatchEvent(new CustomEvent('frame-data-conflict', {
+        detail: {
+          count: 1
+        }
+      }));
+      emitStatus();
     }
     // écritures en série du même chemin (deux modules qui se répondent) : la dernière est gardée, l'événement et la synchronisation viennent une fois par fenêtre
-    if (!opts.quiet && holdSerial(path, value, opts.module || '')) return done;
+    const out = replaced ? {
+      stale: false,
+      replaced: true
+    } : done;
+    if (!opts.quiet && holdSerial(path, value, opts.module || '')) return out;
     changed([path]);
     emitStatus();
     if (!opts.quiet && !recalc) soon(path);
-    return done;
+    return out;
   }
   // ---- garde des écritures (SOG-0209 : pilot/…/current_flight.json réécrit toutes les 4 à 6 s, deux modules qui se répondent, une synchronisation à chaque fois)
   //   1. sameAsKept : un `put` dont le contenu — hors updated_at / updatedAt de premier niveau — est celui qui est gardé ne fait rien ;
