@@ -24144,14 +24144,15 @@ _K3511_SAID = {'fr': ('640 kg à bord', 'à ajouter : {n} kg (640 kg à bord au 
 _K3511_READ = """() => { const M = document.querySelector('[data-module=fuel]'), n = e => e && window.__t.shown(e) ? e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').replace(/(\\d)[ .,](?=\\d{3}\\b)/g, '$1').trim() : null;
   return [[...(M.querySelector('[data-acstate]')?.querySelectorAll('.fs-say > span') || [])].map(n), n(M.querySelector('[data-acaway]')), n(M.querySelector('[data-acadd]'))] }"""
 # the reads of cr/ by the adapter of Fuel, counted (a trap on FrameData.adapter, set before the page loads)
-_K3511_TRAP = """(() => { let real; window.__crReads = 0; window.__seen = []; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => real, set: v => { real = v;
+_K3511_TRAP = """(() => { let real; window.__crReads = 0; window.__seen = []; window.__asked = []; window.__holdsNo = sessionStorage.getItem('k3511no') || ''; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => real, set: v => { real = v;
   if (!v || v.__trapped || typeof v.adapter !== 'function') return;
   const make = v.adapter;
   v.__trapped = true;
   v.adapter = decl => { const a = make(decl);
     if (decl?.id !== 'fuel') return a;
     const n = (k, cr) => (p, ...r) => (window.__seen.push(k), cr && /^cr\\//.test(p) && window.__crReads++, a[k](p, ...r));
-    return { ...a, get: n('get', true), list: n('list', true), heldPaths: a.heldPaths && n('heldPaths', true), read: n('read', true) } } } }) })()"""
+    return { ...a, get: n('get', true), list: n('list', true), heldPaths: a.heldPaths && n('heldPaths', true), read: n('read', true),
+      holdsAll: a.holdsAll && (async p => (window.__asked.push(p), window.__holdsNo && p.startsWith(window.__holdsNo) ? false : a.holdsAll(p))) } } } }) })()"""
 
 
 @case('K3511', 'Fuel, step Flight: under the aircraft of the fleet, where it is and what it has on board (the line of Flotte, without the hours); under the slider « Emport », '
@@ -24160,7 +24161,7 @@ _K3511_TRAP = """(() => { let real; window.__crReads = 0; window.__seen = []; Ob
       tags=('fuel',), designs=('standard',), screens=False, langs4=True,
       rule='SOG-0992 (the ergonomist, 30 Dec 2026, mock-up « BON »; the user: « la position des aéronefs, et la quantité de carburant à bord »): ONE computation, '
       'modules/aircraft/fleet_state.js through `stateOf` of fleet_state_read.js; the reading leaves AFTER the quote, once per opening and per registration, only for a registration '
-      'of the current fleet, and ONLY in what the device already holds (`heldPaths`, `read(…, { cached: true })` of the data layer, Frame c6e149a1d1); fuel on board unknown: said by the line, no « à ajouter ». Invented F-XQ34, F-XQ99, LFXC, LFXD, clock on 12 June 2027. Red before: no line')
+      'of the current fleet, and ONLY when the device holds ALL the reports at the revision of the tree (`holdsAll`, Frame a52b19633c), read in what it holds (`heldPaths`, `read(…, { cached: true })`, Frame c6e149a1d1); fuel on board unknown: said by the line, no « à ajouter ». Invented F-XQ34, F-XQ99, LFXC, LFXD, clock on 12 June 2027. Red before: no line')
 def k3511(c):
     fu_clock(c)
     c.page.add_init_script(_K3511_TRAP)
@@ -24168,7 +24169,10 @@ def k3511(c):
     wait_quote(c)
     to_step(c, 0)
     c.until("() => !!document.querySelector('[data-module=fuel] [data-acstate]')", timeout=10000, what='the line of state under the aircraft')
-    day = norm(c.js("async () => (await import('/modules/aircraft/fleet_state_read.js')).dayOf('2027-06-10', window.innerWidth >= 700)"))
+    # the day as the line of Features writes it (one form on the screen: « 10 juin »); the sentence « à ajouter » must carry the SAME text
+    at = c.js(_K3511_READ)[0][0]
+    c.ok(at.startswith('LFXC, ') and len(at) > 8 and '2027-06-10' not in at, at, 'the line says the aerodrome, then the day in words')
+    day = at[len('LFXC, '):]
     carried = c.js("() => +String(document.querySelector('[data-module=fuel] [data-k=ldfueln]').value).replace(/[^0-9]/g, '')")
     onb, addw, nonew, awayw, unk = (norm(x) for x in _K3511_SAID[c.lang])
     add = lambda n: addw.replace('{n}', str(n)).replace('{d}', day)
@@ -24178,6 +24182,7 @@ def k3511(c):
               " return [s.previousElementSibling === l, !!a.closest('#fu-ldfuelsay')] }"), [True, True], 'the line stands under the line of the aircraft, « à ajouter » under the slider', what='places')
     reads = c.js("window.__crReads")
     c.ok(reads >= 4, reads, 'the reports were read (the list and the three reports)')
+    c.eq(c.js("window.__asked"), ['cr/reports/', 'cr/missions.yaml'], 'before any reading, the ONE question of the frame, for what the reports are read from', what='asked')
     c.eq(c.js("() => [window.__seen.includes('heldPaths'), window.__seen.filter((k, i) => k === 'list').length]"), [True, 0],
          'ONLY what the device holds: the paths come from `heldPaths`, never from `list` (the tree of the repository) — choosing an aircraft brings no report down', what='held only')
     c.eq(c.js("async () => { const r = (await import('/modules/fuel/meta.js?v=0')).meta.reads; return r.filter(p => /^(cr|airline)\\//.test(p)) }"), [],
@@ -24205,6 +24210,19 @@ def k3511(c):
     to_step(c, 0)
     c.until("() => !!document.querySelector('[data-module=fuel] [data-acstate]')", timeout=10000, what='the line of state, fuel unknown')
     c.eq(c.js(_K3511_READ), [[norm(f'LFXC, {day}'), unk], None, None], 'fuel on board unknown: said by the line, never a zero, no « à ajouter »', what='fuel unknown')
+    # ALL OR NOTHING: the device does not hold every report at the revision of the tree (the frame answers no — a report never brought down, or an older copy: its own
+    # cases prove when) → no reading of cr/, no line, no « à ajouter », no sentence; for the V3 reports, then for the V2 register
+    for no in ('cr/reports/', 'cr/missions.yaml'):
+        c.js("(p) => sessionStorage.setItem('k3511no', p)", no)
+        c.open('fuel', docs=_k3511_docs('F-XQ34', ['F-XQ34'], last_arr='LFXD'), airfields=True, aero_extra={'aerodromes': _K8_ADS})
+        wait_quote(c)
+        to_step(c, 0)
+        c.until(f"() => window.__asked.includes('{no}')", timeout=10000, what=f'the question was asked for {no}')
+        c.wait(1500)
+        c.eq([c.js(_K3511_READ), c.js("window.__crReads")], [[[], None, None], 0],
+             f'the frame says the device does not hold all of {no}: nothing is read of cr/, nothing is said (no line, no « elsewhere », no « à ajouter »)', what=f'not all held: {no}')
+        c.ok(c.js("() => document.querySelectorAll('[data-module=fuel] .fu-result .f-tiles b').length > 0"), '', 'and the quote is there')
+    c.js("sessionStorage.removeItem('k3511no')")
     # an aircraft out of the fleet: no line, and the reports are not read
     c.js("window.__crReads = 0")
     c.open('fuel', docs=_k3511_docs('F-XQ99', ['F-XQ34']), airfields=True, aero_extra={'aerodromes': _K8_ADS})

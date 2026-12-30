@@ -7,11 +7,15 @@
 // part que si le vol a une IMMATRICULATION (un type seul : aucune lecture), APRÈS le dessin du devis (after()), jamais devant lui, UNE fois par
 // ouverture de l'écran et par immatriculation (un autre aéronef choisi : la sienne). Hors flotte, hors ligne, dépôt non lu, lecture qui échoue :
 // pas de ligne, pas de message. Une réponse arrivée après un changement d'aéronef ou d'écran est jetée (alive).
-// SEULEMENT CE QUE L'APPAREIL TIENT (heldCtx) : `stateOf` reçoit une couche de données dont la liste est `heldPaths` (les chemins tenus, jamais
-// l'arbre du dépôt) et la lecture `read(…, { cached: true })` (la copie tenue, même ancienne ; jamais un accès au dépôt) — V3 Frame, c6e149a1d1.
-// Choisir un aéronef ne fait donc descendre aucun compte rendu. Pour la même raison Carburant ne DÉCLARE pas cr/ ni airline/ dans ses lectures
-// (meta.js) : un préfixe déclaré est descendu en entier par la passe de synchronisation. Ce que le poste tient vient des écrans qui les
-// déclarent (Mes vols, Compte rendu, Flotte) : les données s'accumulent par l'usage. Une couche sans `heldPaths` : aucune lecture, pas de ligne.
+// TOUT OU RIEN, ET SEULEMENT CE QUE L'APPAREIL TIENT (l'ergonome, 30 déc. 2026 : « un état calculé sur une partie des comptes rendus donnerait un
+// carburant et un terrain périmés avec l'air du vrai »). Avant toute lecture, UNE question au cadre : `data.holdsAll(…)` — l'appareil tient-il
+// TOUS les comptes rendus du dépôt, à la révision de son arbre (cr/reports/ et le registre V2 cr/missions.yaml, ce que lit crFlights) ? Non (un
+// compte rendu jamais descendu, une copie plus ancienne, aucun arbre lu) : rien, ni lecture, ni ligne, ni « à ajouter », ni phrase. Oui : `stateOf`
+// reçoit une couche de données réduite (heldCtx) dont la liste est `heldPaths` et la lecture `read(…, { cached: true })` — jamais un accès au
+// dépôt (V3 Frame : c6e149a1d1, a52b19633c). Choisir un aéronef ne fait donc descendre aucun compte rendu, et Carburant ne DÉCLARE ni cr/ ni
+// airline/ dans ses lectures (meta.js) : un préfixe déclaré est descendu en entier par la passe de synchronisation. Ce que le poste tient vient
+// des écrans qui les déclarent (Mes vols, Compte rendu, Flotte). Une couche de données sans ces trois appels : aucune lecture, pas de ligne.
+// Limite dite : la FLOTTE (son fichier, les réglages de la compagnie) est lue telle que le poste la tient, sans cette question.
 //
 // Monté par load_ctl.js (le bloc « Chargement » est redessiné après chaque devis et à chaque geste du curseur : c'est le moment des deux lignes ;
 // module.js, à son plafond I65, n'y gagne aucune ligne). api = { S: () => la page, read(ctx, reg, { alive }) → { row, settings } | null (par
@@ -32,10 +36,16 @@ export const CSS = `${LINE_STYLE}
 const PARTS = ['at', 'fuel', 'due']; // sans les heures de vol : inutiles pour préparer un vol
 const up = v => String(v || '').trim().toUpperCase();
 
-/** Le contexte de la page dont la couche de données ne sert que ce que l'appareil TIENT ; null quand la couche ne sait pas le dire. */
-export function heldCtx(ctx) {
+/** Ce que crFlights lit : les comptes rendus V3 et le registre V2. */
+const REPORTS = ['cr/reports/', 'cr/missions.yaml'];
+
+/** Le contexte de la page dont la couche de données ne sert que ce que l'appareil TIENT ; null quand la couche ne sait pas le dire, et quand
+ *  l'appareil ne tient pas TOUS les comptes rendus à la révision de l'arbre (holdsAll : la question unique du cadre). */
+export async function heldCtx(ctx) {
   const d = ctx?.data;
-  if (typeof d?.heldPaths !== 'function' || typeof d?.read !== 'function') return null;
+  if (typeof d?.heldPaths !== 'function' || typeof d?.read !== 'function' || typeof d?.holdsAll !== 'function') return null;
+  for (const p of REPORTS)
+    if (await d.holdsAll(p) !== true) return null;
   return Object.create(ctx, {
     data: {
       value: {
@@ -109,7 +119,7 @@ export function createAcStateCtl({
         qty: x => Number(x).toLocaleString(r.h.lang, {
           maximumFractionDigits: 0
         })
-      }, a, dayOf(a.onboard.date, api.wide())) : '';
+      }, a, dayOf(S.ctx, a.onboard.date)) : '';
     line(S, 'data-acadd', host?.lastElementChild?.hasAttribute('data-acadd') ? host.lastElementChild.previousElementSibling : host
       ?.lastElementChild, said ? globalThis.FrameEsc(said) : '', 'p');
   }
@@ -125,10 +135,9 @@ export function createAcStateCtl({
           got: null
         },
         alive = () => api.S() === S && S.acState === mine;
-      const held = reg ? heldCtx(S.ctx) : null;
-      if (held) Promise.resolve().then(() => api.read(held, reg, {
+      if (reg) Promise.resolve().then(() => heldCtx(S.ctx)).then(held => held && alive() ? api.read(held, reg, {
         alive
-      })).then(got => {
+      }) : null).then(got => {
         if (!alive() || !got?.row) return;
         mine.got = got;
         draw();
