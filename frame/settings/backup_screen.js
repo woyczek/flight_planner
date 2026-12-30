@@ -74,24 +74,35 @@
       'Esto añade lo que falta aquí y solo reemplaza lo que aquí es más antiguo.'
     ],
     // la ligne des comptes de la question, qui ANNONCE ce que la note de fin dira (l'essai à blanc du cadre, 30 déc., l'ergonome) : « 1 élément à ajouter, 2 à mettre à jour, 3 gardés tels quels, 1 conflit. » (les zéros tus, le premier compte non nul prend le mot « élément » ; un conflit : le mot de la note de fin)
-    bkAskAdd: ['{n} élément(s) à ajouter', '{n} item(s) to add', '{n} Element(e) hinzuzufügen', '{n} elemento(s) por añadir'],
-    bkAskDiff: ['{n} élément(s) à mettre à jour', '{n} item(s) to update', '{n} Element(e) zu aktualisieren',
-      '{n} elemento(s) por actualizar'
+    bkAskAdd: ['{n}\u00a0élément(s) à ajouter', '{n}\u00a0item(s) to add', '{n}\u00a0Element(e) hinzuzufügen',
+      '{n}\u00a0elemento(s) por añadir'
     ],
-    bkAskKept: ['{n} élément(s) gardé(s) tel(s) quel(s)', '{n} item(s) kept as they are', '{n} Element(e) unverändert behalten',
-      '{n} elemento(s) conservado(s) tal cual'
+    bkAskDiff: ['{n}\u00a0élément(s) à mettre à jour', '{n}\u00a0item(s) to update', '{n}\u00a0Element(e) zu aktualisieren',
+      '{n}\u00a0elemento(s) por actualizar'
     ],
-    bkAskDiffS: ['{n} à mettre à jour', '{n} to update', '{n} zu aktualisieren', '{n} por actualizar'],
-    bkAskKeptS: ['{n} gardé(s) tel(s) quel(s)', '{n} kept as they are', '{n} unverändert behalten', '{n} conservado(s) tal cual'],
+    bkAskKept: ['{n}\u00a0élément(s) gardé(s) tel(s) quel(s)', '{n}\u00a0item(s) kept as they are',
+      '{n}\u00a0Element(e) unverändert behalten',
+      '{n}\u00a0elemento(s) conservado(s) tal cual'
+    ],
+    bkAskDiffS: ['{n}\u00a0à mettre à jour', '{n}\u00a0to update', '{n}\u00a0zu aktualisieren', '{n}\u00a0por actualizar'],
+    bkAskKeptS: ['{n}\u00a0gardé(s) tel(s) quel(s)', '{n}\u00a0kept as they are', '{n}\u00a0unverändert behalten',
+      '{n}\u00a0conservado(s) tal cual'
+    ],
     // le fichier vient d'un AUTRE pilote : dit en tête, et « Annuler » est le bouton plein (la reprise met en file des écritures vers les fichiers communs de la compagnie)
     bkAskOther: ['Cette sauvegarde a été faite par {w}, pas par vous.', 'This backup was made by {w}, not by you.',
       'Diese Sicherung wurde von {w} erstellt, nicht von Ihnen.', 'Esta copia la hizo {w}, no usted.'
     ],
     // une conséquence que le pilote lit AVANT d'accepter : les documents du cadre que le fichier porte partent au dépôt à la prochaine synchronisation (le nombre est un plafond : ceux que l'appareil a déjà ne repartent pas)
-    bkAskRepo: ['Jusqu’à {d} élément(s) à renvoyer au dépôt de données à la prochaine synchronisation.',
-      'Up to {d} item(s) will be sent to the data repository at the next synchronisation.',
-      'Bis zu {d} Element(e) zum Senden an das Daten-Repository bei der nächsten Synchronisierung.',
-      'Hasta {d} elemento(s) se enviará(n) al repositorio de datos en la próxima sincronización.'
+    // l'envoi au dépôt : le nombre EXACT d'écritures que la reprise met en file (l'essai à blanc du cadre) ; sans essai, seul le total est connu : un plafond (« Jusqu'à »)
+    bkAskRepo: ['{d}\u00a0élément(s) à renvoyer au dépôt de données à la prochaine synchronisation.',
+      '{d}\u00a0item(s) will be sent to the data repository at the next synchronisation.',
+      '{d}\u00a0Element(e) zum Senden an das Daten-Repository bei der nächsten Synchronisierung.',
+      '{d}\u00a0elemento(s) se enviará(n) al repositorio de datos en la próxima sincronización.'
+    ],
+    bkAskRepoMax: ['Jusqu’à {d}\u00a0élément(s) à renvoyer au dépôt de données à la prochaine synchronisation.',
+      'Up to {d}\u00a0item(s) will be sent to the data repository at the next synchronisation.',
+      'Bis zu {d}\u00a0Element(e) zum Senden an das Daten-Repository bei der nächsten Synchronisierung.',
+      'Hasta {d}\u00a0elemento(s) se enviará(n) al repositorio de datos en la próxima sincronización.'
     ],
     bkGo: ['Reprendre', 'Restore', 'Übernehmen', 'Recuperar'],
     bkAskOld: ['Ce fichier est une ancienne sauvegarde : seuls les documents du cadre sont repris.',
@@ -100,9 +111,10 @@
       'Este fichero es una copia antigua: solo se recuperan los documentos del marco.'
     ],
     // la question : un zéro se tait (« Rien à ajouter ni à mettre à jour : 2 gardés tels quels. »)
-    bkAskNone: ['Rien à ajouter ni à mettre à jour : {k} gardé(s) tel(s) quel(s)', 'Nothing to add or update: {k} kept as they are',
-      'Nichts hinzuzufügen oder zu aktualisieren: {k} unverändert behalten',
-      'Nada que añadir ni actualizar: {k} conservado(s) tal cual'
+    bkAskNone: ['Rien à ajouter ni à mettre à jour : {k}\u00a0gardé(s) tel(s) quel(s)',
+      'Nothing to add or update: {k}\u00a0kept as they are',
+      'Nichts hinzuzufügen oder zu aktualisieren: {k}\u00a0unverändert behalten',
+      'Nada que añadir ni actualizar: {k}\u00a0conservado(s) tal cual'
     ],
     // la note de fin : UNE liste, les zéros tus ; un seul compte non nul, l'ajout : « 1 élément ajouté » ; tout à zéro : « rien de nouveau »
     bkDone: ['Sauvegarde reprise : {w}.', 'Backup restored: {w}.', 'Sicherung übernommen: {w}.', 'Copia recuperada: {w}.'],
@@ -114,8 +126,8 @@
     bkSumUpdated: ['{n} mis à jour', '{n} updated', '{n} aktualisiert', '{n} actualizado(s)'],
     bkSumKept: ['{n} gardé(s) tel(s) quel(s)', '{n} kept as they were', '{n} unverändert behalten', '{n} conservado(s) tal cual'],
     // un conflit du fichier est l'enregistrement d'un conflit PASSÉ, ajouté à la liste : « 3 conflits » dans la question se lirait « la reprise va en créer trois » (l'ergonome, 30 déc.) ; le même mot dans la question et dans la note de fin ; l'allemand sans « frühere(r) » (la marque (r) n'existe pas dans frame/lib/plural.js : « 1 früherer », « 3 frühere »)
-    bkSumConflicts: ['{n} conflit(s) passé(s)', '{n} past conflict(s)', '{n} Konflikt(e) von früher',
-      '{n} conflicto(s) anterior(es)'
+    bkSumConflicts: ['{n}\u00a0conflit(s) passé(s)', '{n}\u00a0past conflict(s)', '{n}\u00a0Konflikt(e) von früher',
+      '{n}\u00a0conflicto(s) anterior(es)'
     ],
     bkTakenFailed: ['{n} élément(s) n’ont pas pu être écrits : le navigateur manque de place.',
       '{n} item(s) could not be written: the browser is out of room.',
@@ -482,9 +494,11 @@
       toSend = repo.size;
     const mineTri = typeof env.id?.trigram === 'string' ? env.id.trigram : '';
 
+    let f = null; // l'essai à blanc du cadre : sans lui, le nombre à renvoyer est le total du fichier (un plafond)
+
     if (r.frame) {
       // les documents du cadre comptent aussi, et par l'ESSAI À BLANC du cadre (`load(…, { dry: true })` : les mêmes décisions que la vraie reprise, donc les mêmes comptes que la note de fin, rien d'écrit) ; sans essai (cadre qui ne le connaît pas, pas prêt, fichier refusé) : on ne dit rien de faux, le plafond du dépôt est dit avec le total
-      const f = await rehearse(c, r.frame);
+      f = await rehearse(c, r.frame);
 
       if (f) {
         if (!r.legacy) {
@@ -496,8 +510,8 @@
         toSend = f.pending;
       }
     }
-    // l'envoi au dépôt, dit AVANT : « Jusqu’à N éléments » (un plafond : ceux qui ont le même texte ici ne repartent pas)
-    if (toSend) lines.push(say(T.bkAskRepo, {
+    // l'envoi au dépôt, dit AVANT : N éléments (le nombre exact de l'essai à blanc), « Jusqu’à N » sans essai
+    if (toSend) lines.push(say(f ? T.bkAskRepo : T.bkAskRepoMax, {
       d: toSend
     }));
     // le compte vient APRÈS celui du cadre, juste sous la phrase du geste ; rien du tout : pas de ligne
