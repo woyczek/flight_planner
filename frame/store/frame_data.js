@@ -2866,10 +2866,13 @@
    *  de l'appareil (device/ : usages, identité, niveau) ne sont jamais repris (une sauvegarde restaure des données, pas
    *  le transport ni l'identité de cet appareil) ; mode 'replace' : copies, file et conflits de cet appareil remplacés
    *  par ceux de la sauvegarde, device/ compris (jamais de jeton : il n'est pas dans la sauvegarde). Rend { skipped (éléments du fichier non repris : chemin hors des préfixes déclarés ici ou de forme refusée, document trop gros), added,
-   *  updated, kept, pending, conflicts, device (fichiers device/ laissés de côté) }. */
+   *  updated, kept, pending (à renvoyer au dépôt), conflicts, device (fichiers device/ laissés de côté) }. { dry: true } (mode merge seulement) : l'ESSAI À BLANC — les mêmes décisions, les
+   *  mêmes comptes (plus dry: true), rien d'écrit, rien mis en file, personne prévenu ; l'écran de reprise dit ce que la reprise fera sans refaire la comparaison. */
   async function load(input, {
-    mode = 'merge'
+    mode = 'merge',
+    dry = false
   } = {}) {
+    if (dry && mode === 'replace') throw new Error('frame/store: only the merge mode can be rehearsed (dry)');
     if ((input instanceof Blob ? input.size : typeof input === 'string' ? input.length : 0) > IMPORT_MAX.file) throw new Error(
       'frame/store: the file is over the size ceiling');
     const src = typeof input === 'string' ? JSON.parse(input) : input instanceof Blob ? JSON.parse(await input.text()) : input;
@@ -2881,6 +2884,7 @@
     if (!writable.size) throw new Error(
       'frame/store: no write prefix is declared yet'); // le cadre n'a pas fini de démarrer : rien n'est repris
     const r = {
+      dry: dry || undefined,
       skipped: 0,
       added: 0,
       updated: 0,
@@ -2956,8 +2960,15 @@
       });
       paths.push(...docs.map(d => d.path), ...pend.map(p => p.path));
     } else {
+      // l'essai à blanc (dry) : les MÊMES décisions, rien d'écrit — ce que la vraie reprise aurait mis en file ou en copie est tenu à part pour que les décisions suivantes
+      // le voient comme elles le verraient (une écriture en attente prise, une copie posée)
+      const shadowPend = new Set(),
+        shadowDoc = new Map(),
+        docOf = async path => shadowDoc.get(path) ?? await idb('docs', 'get', path),
+          pendOf = async path => shadowPend.has(path) || await idb('pending', 'get', path);
       const queue = async (path, text) => {
-        await idb('pending', 'put', {
+        if (dry) shadowPend.add(path);
+        else await idb('pending', 'put', {
           path,
           text,
           at: new Date().toISOString(),
@@ -2970,8 +2981,8 @@
       // l'appareil, par la boucle des écritures en attente plus bas ; reprendre v1 d'abord la mettrait en file et v2 passerait pour « déjà en attente ici » (jamais reprise)
       const newer = new Set(pend.filter(p => p.text !== null).map(p => p.path));
       for (const d of docs.filter(x => !newer.has(x.path))) {
-        const mine = await idb('docs', 'get', d.path);
-        if (await idb('pending', 'get', d.path) || mine?.text === d.text) {
+        const mine = await docOf(d.path);
+        if (await pendOf(d.path) || mine?.text === d.text) {
           r.kept++;
           continue;
         }
@@ -2981,7 +2992,8 @@
         }
         mine ? r.updated++ : r.added++;
         if (d.policy === 'cache' || d.policy === 'reference') {
-          await idb('docs', 'put', {
+          if (dry) shadowDoc.set(d.path, d);
+          else await idb('docs', 'put', {
             ...d,
             at: Date.now()
           });
@@ -2991,8 +3003,8 @@
       // écritures en attente de la sauvegarde : reprises si rien n'attend ici pour ce fichier et si la copie d'ici n'est
       // ni la même ni plus récente ; une suppression en attente n'est jamais reprise (rien d'ici n'est perdu)
       for (const p of pend) {
-        const mine = await idb('docs', 'get', p.path);
-        if (p.text === null || await idb('pending', 'get', p.path) || (mine && (mine.text === p.text || !isNewer(valueOf(p.path, p
+        const mine = await docOf(p.path);
+        if (p.text === null || await pendOf(p.path) || (mine && (mine.text === p.text || !isNewer(valueOf(p.path, p
               .text),
             valueOf(p.path, mine.text))))) r.kept++;
         else await queue(p.path, p.text);
@@ -3004,10 +3016,11 @@
         }
         of confl)
         if (!seen.has(`${c.path}|${c.at}|${c.lost}`)) {
-          await idb('conflicts', 'add', c);
+          if (!dry) await idb('conflicts', 'add', c);
           r.conflicts++;
         }
     }
+    if (dry) return r; // l'essai à blanc : rien n'a changé, personne n'est prévenu
     changed([...new Set(paths)]);
     emitStatus();
     return r;

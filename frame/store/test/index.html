@@ -1447,7 +1447,9 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
         const src = await fresh({
           [A]: JSON.stringify(old),
           [B]: JSON.stringify(old),
-          [D]: JSON.stringify(old)
+          [D]: JSON.stringify(old),
+          'disponibilites/TST/2026-W48.json': JSON.stringify(newer), // absent ici : ajouté
+          'disponibilites/TST/2026-W49.json': JSON.stringify(newer) // plus ancien ici : mis à jour
         });
         await src.sync();
         await T('offline', {
@@ -1461,21 +1463,28 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
         });
         // un appareil qui a D, et une copie PLUS récente de B (la sauvegarde ne doit pas la remplacer)
         const e = await fresh({
+          'disponibilites/TST/2026-W49.json': JSON.stringify(old),
           [D]: JSON.stringify(old),
           [B]: JSON.stringify(rec('TST', '2026-10-09T00:00:00Z', {
             note: 'mine'
           }))
         });
         await e.sync();
-        const before = JSON.stringify(await FD.dump().then(d => JSON.parse(d.text)));
+        const snap = async () => {
+          const d = JSON.parse((await FD.dump()).text);
+          return JSON.stringify([d.docs, d.pending, d.conflicts]);
+        };
+        const before = await snap(),
+          pendBefore = (await e.status()).pending;
         const dry = await FD.load(x.text, {
           dry: true
         });
-        check('dry run: nothing written, nothing queued, no event', JSON.stringify(await FD.dump().then(d => JSON.parse(d.text))) ===
-          before && (await e.status()).pending === 0, [dry, await e
-            .status()
-          ]);
-        check('dry run says so', dry.dry === true, dry);
+        check('dry run: nothing written, nothing queued', await snap() === before && (await e.status()).pending === pendBefore, [dry,
+          pendBefore, (await e.status()).pending
+        ]);
+        check(
+          'dry run says so, and the counts are not all zero (one added, one updated, three to send with the pending write of A, three kept)',
+          dry.dry === true && dry.added === 1 && dry.updated === 1 && dry.pending === 3 && dry.kept === 3, dry);
         const real = await FD.load(x.text);
         const {
           dry: _,
