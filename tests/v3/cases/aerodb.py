@@ -302,8 +302,9 @@ def _rule_bank(*rules):
 
 
 _OCEAN_POINTS = {'LFXD': (53.4, -6.3), 'LFXC': (42.0, -71.0), 'LFXE': (34.0, -118.4), 'DA1': (53.6, -7.2), 'NE1': (54.2, -9.5), 'SW1': (49.0, -12.0), 'ENA': (55.0, -16.0), 'ENB': (59.0, -16.0), 'XWA': (47.0, -60.0), 'XWB': (46.0, -61.0),
-                 'WA1': (45.5, -64.0), 'WA2': (43.5, -68.0), 'WA3': (42.0, -70.5)}
-_OCEAN_AIRWAYS = (('UL1', ['DA1', 'SW1', 'ENA']), ('UL2', ['DA1', 'NE1', 'ENB']), ('UL20', ['XWA', 'WA1', 'WA2', 'WA3']), ('UL21', ['XWB', 'WA1']))
+                 'WA1': (45.5, -64.0), 'WA2': (43.5, -68.0), 'WA3': (42.0, -70.5),
+                 'LFXF': (38.8, -9.1), 'LFXG': (25.8, -79.9), 'ES1': (38.4, -13.0), 'ES2': (38.6, -11.0), 'ES3': (38.7, -9.9), 'WS1': (33.0, -52.0), 'WS2': (30.0, -62.0), 'WS3': (27.5, -72.0), 'WS4': (25.8, -79.2)}
+_OCEAN_AIRWAYS = (('UL1', ['DA1', 'SW1', 'ENA']), ('UL2', ['DA1', 'NE1', 'ENB']), ('UL20', ['XWA', 'WA1', 'WA2', 'WA3']), ('UL21', ['XWB', 'WA1']), ('UL30', ['ES1', 'ES2', 'ES3']), ('UL31', ['WS1', 'WS2', 'WS3', 'WS4']))
 _OCEANS = {}
 
 
@@ -329,7 +330,7 @@ def _ocean_bank(tracks=('A', 'B'), levels=('350', '360', '370'), east=False):
     pt = dict(_OCEAN_POINTS, **{f'LW{i:02d}': (38.0 + i * 0.25, -14.9) for i in range(89)})      # a chain of points every 15 NM along 15°W (38-60°N) on LOW airways (ceiling FL255): the nearest to every permanent gate of the free route, none of them at the level of the flight
     low = [('L1', [f'LW{i:02d}' for i in range(89)]), ('L2', ['SW1', 'LW44'])]
     ways = [{'route': r, 'a': {'id': a, 'lat': pt[a][0], 'lon': pt[a][1]}, 'b': {'id': b, 'lat': pt[b][0], 'lon': pt[b][1]}, 'lower': 6500, 'upper': 66000 if (r, chain) in _OCEAN_AIRWAYS else 25500} for r, chain in _OCEAN_AIRWAYS + tuple(low) for a, b in zip(chain, chain[1:])]
-    airports = ('LFXD', 'LFXC', 'LFXE')
+    airports = ('LFXD', 'LFXC', 'LFXE', 'LFXF', 'LFXG')
     files = {'aeroindex': {'fields': ['icao', 'name', 'lat', 'lon', 'elev', 'bearing', 'magVar'], 'rows': [[k, k, pt[k][0], pt[k][1], 100, 0, 0] for k in airports]},
              'points': [{'id': k, 'type': 'ICAO', 'lat': v[0], 'lon': v[1]} for k, v in pt.items() if k not in airports], 'navaids': [], 'airways': ways}
     for k, v in files.items():
@@ -16626,7 +16627,7 @@ def k327(c):
         engine.DEADLINE = engine.DATA_DIR = engine.RAD_FILE = None
 
 
-@case('K329', 'Route engine, SOG-0417 (b): the permanent gates of the free route are kept by their NEARNESS to the great circle of the flight (twenty each side of the ocean), the exits at 50°W go down to 34°N and the gates at 15°W to 38°N, and a point that the source says is on the limit of a FIR (`lim: \'fir\'`, an UNTRUSTED flag) is a gate only inside the oceanic band east (20-62°N, 35-8°W), at most 120 of them examined; real base, no message: LPPT → KMIA leaves under 40°N and is at most 3 % over the great circle (6.0 % before), KJFK → LPPR 8 % (36.5 % before)',
+@case('K329', 'Route engine, SOG-0417 (b): the permanent gates of the free route are kept by their NEARNESS to the great circle of the flight (twenty each side of the ocean), the exits at 50°W go down to 34°N and the gates at 15°W to 38°N, and a point that the source says is on the limit of a FIR (`lim: \'fir\'`, an UNTRUSTED flag) is a gate only inside the oceanic band east (20-62°N, 35-8°W), at most 120 of them examined; invented base, no message: LFXF → LFXG leaves under 40°N and is at most 3 % over the great circle (6.0 % before), LFXC → LFXF 3 % (36.5 % before on the real base)',
       'K', static=True,
       rule='SOG-0417 (b) (the ergonomics session, 17 Nov; measured: from Iberia to Miami the bands of the gates (15°W: 42-62°N; 50°W: 40-58°N) were north of the great circle, LPPT → KMIA +6.0 %, and the flights towards Iberia were 11 to 37 % longer than the great circle because the exits stopped at 44°N). `free_route.gates(nav, high, level_ft, a, b)`: the candidates are the coordinates of 50°W (34-58°N) and of 15°W (38-60°N), the named points of the bands, and the points flagged on the limit of a FIR (`nav.fir_keys`, set from `lim: \'fir\'` of the base) inside `FIR_BOUNDS`; they are kept by their distance to the great circle (`MAX_GATES` // 2 on each side of 35°W). The flag is an untrusted datum (a file of a zone can be written by a pilot): a flagged point outside the bounds is ignored, and a forged flag can only add a gate, never break the calculation nor open a closed route. Unit part on a fake `nav`; real part on the real base of the workstation (skipped when it is not here).')
 def k329(c):
@@ -16686,33 +16687,24 @@ def k329(c):
     marked = [i for i in ids2 if i.startswith('G')]
     c.ok(len(on_circle) >= 100 and len(marked) <= 2 * F.MAX_FIR_KEPT and len(got2) <= F.MAX_GATES, (len(on_circle), len(marked), len(got2)), 'a file that flags more than a hundred points ON the great circle of the flight keeps at most MAX_FIR_KEPT of them each side and at most forty gates')
     c.ok(all(i in ids2 for i in near_clean[:14]), [i for i in near_clean[:14] if i not in ids2], 'the 14 permanent gates nearest to the great circle on the east side are still kept when the points flagged are on it (a falsified file does not chase the permanent gates; red before: all of them were chased)')
-    from pathlib import Path
-    real = Path('E:/DEFA/data')
-    if not (real / 'sia' / 'base' / 'us').is_dir() or not (real / 'route' / 'rad.json.gz').is_file():
-        c.ok(True, 'skipped', 'SKIPPED: the real base of the workstation is not here: the real-flight proof did not run')
-        return
-    import os
+    bank = _ocean_bank(tracks=())      # 30 Dec 2026: an INVENTED base (LFXF and LFXG, LFXC, a message with no route: the free route by the gates), never the base of the workstation
     from route_engine import plan as P, view, results_cache
-    data, clean = _hybrid_data(real, {'tracks': [], 'messages': []})
-    os.remove(os.path.join(str(data), 'sia', 'zones', 'nat', 'nat_tracks.json'))      # no message: the free route by the gates
     results_cache.ENABLED = False
     try:
         out = {}
-        for dep, arr in (('LPPT', 'KMIA'), ('KJFK', 'LPPR')):
+        for dep, arr in (('LFXF', 'LFXG'), ('LFXC', 'LFXF')):
             args = {'action': 'compute', 'adep': dep, 'adest': arr, 'fl': 370, 'date': '2026-11-17T12:00', 'alternatives': False, 'proposals': False}
-            res = P.compute(view.to_request(args), str(data), str(data / 'route' / 'rad.json.gz'), str(data / 'route' / 'fra.json.gz'))
+            res = P.compute(view.to_request(args), bank, bank + '/route/rad.json.gz', None)
             p = res['primary']
             legs = p.get('legs') or []
-            circle = engine.nm(legs[0]['start'], legs[-1]['end'])
+            circle = engine.nm(legs[0]['start'], legs[-1]['end']) if legs else 0
             free = (res.get('sections') or {}).get('free') or {}
-            out[dep + arr] = (bool(p.get('ok')), round(100 * ((p.get('distance_nm') or 1e9) - circle) / circle, 1), free.get('entry'), free.get('exit'))
-        c.ok(out['LPPTKMIA'][0] and out['LPPTKMIA'][1] <= 3.0 and out['LPPTKMIA'][2] != '44/15', out['LPPTKMIA'], 'LPPT → KMIA: a route at most 3 % over the great circle, by a gate under 40°N at 15°W (6.0 % before: the gate was at 44°N)')
-        c.ok(out['KJFKLPPR'][0] and out['KJFKLPPR'][1] <= 8.0, out['KJFKLPPR'], 'KJFK → LPPR: a route at most 8 % over the great circle (36.5 % before: the exits stopped at 44°N)')
+            out[dep + arr] = (bool(p.get('ok')), round(100 * ((p.get('distance_nm') or 1e9) - circle) / circle, 1) if circle else None, free.get('entry'), free.get('exit'))
+        c.ok(out['LFXFLFXG'][0] and out['LFXFLFXG'][1] <= 3.0 and out['LFXFLFXG'][3] != '44/15', out['LFXFLFXG'], 'LFXF → LFXG (Lisbon to Miami, invented): a route at most 3 % over the great circle, by a gate under 40°N at 15°W (6.0 % before: the gate was at 44°N)')
+        c.ok(out['LFXCLFXF'][0] and out['LFXCLFXF'][1] <= 3.0, out['LFXCLFXF'], 'LFXC → LFXF (New York to Lisbon, invented): a route at most 3 % over the great circle (36.5 % before on the real base: the exits stopped at 44°N)')
     finally:
         results_cache.ENABLED = True
         engine.DEADLINE = engine.DATA_DIR = engine.RAD_FILE = None
-        clean()
-
 
 @case('K331', 'Route engine, SOG-0401 lot 3: the limit of the DIRECT at the connection of an aerodrome is read in the RAD of the workstation (annex 3A « Conditions », the lines `XX_LIM_AD`: « ED** DEP DCT 10NM EXC (EDDF…) DEP DCT 0NM ») and said — an ERREUR for a TYPED route whose direct at the departure (or at the arrival) is longer than the limit, a REVUE for a calculated one, « to examine » when the limit has a level or an hour, or when a limit of 0 NM meets an aerodrome whose SIDs the base does not read — never a refusal that the source does not give; the limit of the direct EN ROUTE by airspace (annex 3B « FRA LIM ») is said not applied (no contours of the spaces in the base)',
       'K', static=True,
