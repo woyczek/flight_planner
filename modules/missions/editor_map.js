@@ -1163,6 +1163,20 @@ async function start(L, o) {
   if (L.base !== built) restart(L); // le fond voulu a changé pendant le démarrage
 }
 
+/** L'hôte de la carte. Un appui sur elle sort D'ABORD du champ en cours de saisie (son « change » part tout de suite, avant que les gestes
+ *  cherchent une poignée) : la carte ne suit une saisie qu'à la sortie du champ (24 déc.), et le premier glisser d'un point dont on venait
+ *  d'effacer le code était perdu (N163 à 1280). L'écouteur est posé avant ceux des gestes, sur le même hôte. */
+function newHost() {
+  const host = Object.assign(document.createElement('div'), {
+    className: 'ms-atmaphost'
+  });
+  host.addEventListener('pointerdown', () => {
+    const a = document.activeElement;
+    if (a?.matches?.('input, textarea, select') && !host.contains(a)) a.blur();
+  }, true);
+  return host;
+}
+
 /** Montre la carte de la mission dans `slot` (l'emplacement du dessin courant) : la démarre au premier appel, repose son hôte après
  *  chaque dessin, met ses éléments à jour s'ils ont changé, la recadre tant que l'auteur n'a pas déplacé la vue. `feats` : mapFeatures ;
  *  options : owner (la séance : une autre séance repart d'une carte neuve), dark, colors ({ tokens, bg, preview, spaces } : lookOf),
@@ -1185,9 +1199,7 @@ export function show(slot, feats, o) {
   if (!slot || !feats?.box) return;
   const L = LIVE ||= {
       owner: o.owner,
-      host: Object.assign(document.createElement('div'), {
-        className: 'ms-atmaphost'
-      }),
+      host: newHost(),
       map: null,
       auth: null,
       state: '',

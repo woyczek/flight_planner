@@ -241,6 +241,8 @@ now updates IN PLACE what follows the typing — the title, each group's line an
 and the label of « À compléter » — by `textContent` and attributes; no button is replaced (the label of « À compléter » is the only
 inner HTML set in a button, and the children of the foot's and the groups' buttons take no pointer event: the finger always presses
 the button itself). The rule holds for every later lot of the workshop: a redraw (`draw`) answers a click or a list, never a keystroke.
+A press on the map leaves the field being typed BEFORE its gestures look for a handle (`editor_map.js` `newHost`, 30 Dec): the map follows a typing at the
+field's exit only, and on a wide screen the press itself was that exit, so the first drag of a point just freed was lost (N163 at 1280).
 
 **`module.js` after P1** (Features SOG's file): the rules and texts the former screen alone used (`.ms-steps`, `.ms-edaside`,
 `.ms-edgrid`, `.ms-edbar`, `.ms-edform`, `edNext`, `edPreview`) were removed by their owner (782830b47); `.ms-ed` and `edNextSeries`
