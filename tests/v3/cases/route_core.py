@@ -3858,3 +3858,43 @@ def k3365(c):
         finally:
             ND.zones = real_zones
             P.drop_contexts()
+
+
+@case('K3366', 'Launcher, route/warm (30 Dec 2026): the verb that prepares the context of the first computation takes the date of the flight ONLY (any other field, a date that cannot be read or longer than 40 characters: refused 400); '
+      'it is a pure read beside any job (PARALLEL and READ_ONLY, in the client list too), it writes nothing under data/, says « built » then « ready » on a base, « no-base » without one, « skipped » while a merge waits in data/',
+      'K', static=True, tags=('route', 'launcher'),
+      rule='the relay\'s conditions (29 Dec 2026): the preparation never delays a gesture (a read beside the job, never the place), its failure is silent, without a base it does nothing. Red before: the verb does not exist')
+def k3366(c):
+    import tempfile
+    sys.path.insert(0, str(ROOT / 'tests' / 'v3'))
+    from cases import aerodb
+    RJ = aerodb._regen()
+    c.eq(('route', 'warm') in RJ.REGISTRY, True, 'route/warm is a verb of the launcher', what='verb')
+    if ('route', 'warm') not in RJ.REGISTRY:
+        return
+    fn, check = RJ.REGISTRY[('route', 'warm')]
+    c.eq([check(a) for a in ({}, {'date': '2026-11-09'}, {'date': '2026-11-09T12:00'}, {'date': 'demain'}, {'date': 20261109}, {'date': '2' * 41}, {'fl': 150}, {'date': '2026-11-09', 'adep': 'ZZAA'}, [])],
+         [{}, {'date': '2026-11-09'}, {'date': '2026-11-09T12:00'}, None, None, None, None, None, None], 'the date of the flight only, readable, bounded', what='arguments')
+    c.eq((('route', 'warm') in RJ.PARALLEL, ('route', 'warm') in RJ.READ_ONLY, ('route', 'warm') in RJ.SIDE | RJ.BACKGROUND), (True, True, False), 'a pure read beside any job, never the place', what='lanes')
+    client = (ROOT / 'frame' / 'lib' / 'launcher.js').read_text(encoding='utf-8')
+    c.ok("'route/warm'" in client, '', 'the client list of reads names it (K1461)')
+
+    def tree(root):
+        return sorted((os.path.relpath(os.path.join(d, f), root), os.path.getsize(os.path.join(d, f))) for d, _s, fs in os.walk(root) for f in fs)
+    from route_engine import plan as P
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data, _rad = _warm_bench(td)
+        ctx = {'data': data}
+        P.drop_contexts()
+        try:
+            before = tree(data)
+            first = fn(RJ.Job('route', 'warm', {}), {'date': '2026-11-09'}, ctx)
+            second = fn(RJ.Job('route', 'warm', {}), {'date': '2026-11-09'}, ctx)
+            c.eq((first, second, tree(data) == before), ({'ok': True, 'warm': 'built'}, {'ok': True, 'warm': 'ready'}, True), 'built, then ready; nothing written under data/', what='base')
+            empty = os.path.join(td, 'empty')
+            os.makedirs(os.path.join(empty, '.git'))
+            c.eq(fn(RJ.Job('route', 'warm', {}), {}, {'data': empty}), {'ok': True, 'warm': 'no-base'}, 'without a base nothing is read', what='no base')
+            open(os.path.join(empty, '.git', 'MERGE_HEAD'), 'w').close()
+            c.eq(fn(RJ.Job('route', 'warm', {}), {}, {'data': empty}), {'ok': True, 'warm': 'skipped'}, 'a merge waits in data/: nothing is read', what='merge')
+        finally:
+            P.drop_contexts()

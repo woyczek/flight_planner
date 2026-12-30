@@ -571,4 +571,40 @@ def fra_points(job, args, ctx):
     return {'ok': True, 'cycle': book['start'], 'count': len(points), '_points': points}
 
 
-VERBS = {('route', 'compute'): (compute, check_compute), ('route', 'levels'): (levels, check_levels), ('route', 'import-rad'): (import_rad, check_import), ('route', 'fra-points'): (fra_points, check_fra_points)}
+# ----------------------------------------------------------------------------------------------------------------------- route/warm
+WARM_KEYS = {'date'}
+
+
+def check_warm(a):
+    """route/warm { date? } : la seule date du vol (ISO 8601, celle que reçoivent route/compute et route/levels, 40 caractères au plus) ; tout autre champ, ou une date illisible : None (→ 400)."""
+    from route_engine import plan
+    if not isinstance(a, dict) or set(a) - WARM_KEYS:
+        return None
+    if 'date' not in a:
+        return {}
+    d = a['date']
+    if not isinstance(d, str) or not 1 <= len(d) <= 40:
+        return None
+    try:
+        plan.request_instant({'date': d})
+    except (ValueError, TypeError, OverflowError):
+        return None
+    return {'date': d}
+
+
+def warm(job, args, ctx):
+    """route/warm (Optimisation, 30 déc. 2026 ; « aucun frein au premier calcul auto de la route ») : le contexte du moteur (la base, le RAD de la date du vol) lu AVANT le premier calcul,
+    avec les fichiers que ce calcul lira (_decide) — route_engine/plan.py warm. Une LECTURE : rien n'est écrit dans data/, aucun réseau ; ce qui est gardé est le contexte en mémoire que garde
+    déjà le calcul (mêmes bornes). { ok: True, warm: built | ready | rad | busy | no-base | skipped } ; une fusion en attente dans data/ : 'skipped' ; un échec : { ok: False, reason: 'failed' }, que la page tait."""
+    from route_engine import plan
+    data = ctx['data']
+    if regen_jobs.merge_pending(ctx):
+        return {'ok': True, 'warm': 'skipped'}
+    date = flight_date(args)
+    rad_file, _no_rad, fra_book = _decide(data, date)
+    try:
+        return plan.warm(data, rad_file, fra_book, date)
+    except (ValueError, OSError, KeyError, TypeError, IndexError, ArithmeticError, AttributeError, RecursionError, MemoryError) as e:
+        return _fault(e, 'failed', job, ctx)
+
+VERBS = {('route', 'compute'): (compute, check_compute), ('route', 'levels'): (levels, check_levels), ('route', 'import-rad'): (import_rad, check_import), ('route', 'fra-points'): (fra_points, check_fra_points), ('route', 'warm'): (warm, check_warm)}
