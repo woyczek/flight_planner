@@ -52,6 +52,8 @@ TITLES = {'pdf': ('lecture des PDF', 'reading PDFs', 'Lesen von PDF', 'lectura d
           'ocr': ('OCR des constructeurs de poste (lourd)', 'OCR for the workstation builders (heavy)', 'OCR für die Rechner-Builder (schwer)', 'OCR de los constructores del equipo (pesado)')}
 YES = {'fr': ('o', 'oui'), 'en': ('y', 'yes'), 'de': ('j', 'ja'), 'es': ('s', 'si', 'sí')}
 YES_ONE = {'fr': 'o', 'en': 'y', 'de': 'j', 'es': 's'}      # la proposition du premier lancement (--propose) : SEULE cette lettre accepte, jamais « oui », « yes »…
+NO_PIP = 3      # le code de sortie « pip absent » : ni un succès (0), ni un échec de pip (1), ni un refus du script (2) ; rien n'a été lancé
+PIP_PROBE = 'import importlib.util, sys; sys.exit(0 if importlib.util.find_spec("pip") else %d)' % NO_PIP      # la question posée au Python de l'installation : le module pip existe-t-il ?
 PROPOSE_WAIT = 120      # secondes : sans réponse, c'est un refus (la proposition ne retient jamais le démarrage du lanceur)
 STATE_FILE = os.path.join(state_roots.launcher(os.path.dirname(HERE)), 'libs_declined')      # le refus, écrit une fois : hors de data/, ignoré par git (.launcher/), jamais servi (un dossier « . ») ; lu comme simple présence
 _asked = {'timed_out': False}
@@ -95,6 +97,22 @@ M = {      # [fr, en, de, es]
                      'Grupo «{title}»: por ahora pide Python {lo} o {hi} (aquí {v}); no se ofrece. Para el OCR, lance la suite y este script con Python {hi}.'),
     'python_old': ('Python {v} est trop ancien : la suite demande Python 3.11 à 3.14. Rien n’est installé.', 'Python {v} is too old: the suite needs Python 3.11 to 3.14. Nothing is installed.',
                    'Python {v} ist zu alt: die Suite verlangt Python 3.11 bis 3.14. Es wird nichts installiert.', 'Python {v} es demasiado antiguo: la suite pide Python 3.11 a 3.14. No se instala nada.'),
+    'no_pip_posix': ('Ce Python n’a pas pip, l’outil qui installe les bibliothèques. Installez le paquet « python3-pip » de votre système, puis relancez.',
+                     'This Python has no pip, the tool that installs the libraries. Install the “python3-pip” package of your system, then run this again.',
+                     'Dieses Python hat kein pip, das Werkzeug, das die Bibliotheken installiert. Installieren Sie das Paket „python3-pip“ Ihres Systems und starten Sie dann erneut.',
+                     'Este Python no tiene pip, la herramienta que instala las bibliotecas. Instale el paquete «python3-pip» de su sistema y vuelva a lanzarlo.'),
+    'no_pip_windows': ('Ce Python n’a pas pip, l’outil qui installe les bibliothèques. Réinstallez Python depuis python.org avec pip, ou utilisez un Python qui l’inclut, puis relancez.',
+                       'This Python has no pip, the tool that installs the libraries. Reinstall Python from python.org with pip, or use a Python that includes it, then run this again.',
+                       'Dieses Python hat kein pip, das Werkzeug, das die Bibliotheken installiert. Installieren Sie Python von python.org neu, mit pip, oder verwenden Sie ein Python, das es enthält, und starten Sie dann erneut.',
+                       'Este Python no tiene pip, la herramienta que instala las bibliotecas. Reinstale Python desde python.org con pip, o use un Python que lo incluya, y vuelva a lanzarlo.'),
+    'no_pip_mac': ('Ce Python n’a pas pip, l’outil qui installe les bibliothèques. Utilisez un Python qui l’inclut (celui de python.org ou celui de Homebrew), puis relancez.',
+                   'This Python has no pip, the tool that installs the libraries. Use a Python that includes it (the one from python.org or the one from Homebrew), then run this again.',
+                   'Dieses Python hat kein pip, das Werkzeug, das die Bibliotheken installiert. Verwenden Sie ein Python, das es enthält (das von python.org oder das von Homebrew), und starten Sie dann erneut.',
+                   'Este Python no tiene pip, la herramienta que instala las bibliotecas. Use un Python que lo incluya (el de python.org o el de Homebrew) y vuelva a lanzarlo.'),
+    'no_pip_venv': ('Cet environnement virtuel n’a pas pip, l’outil qui installe les bibliothèques. Recréez-le avec pip, puis relancez.',
+                    'This virtual environment has no pip, the tool that installs the libraries. Create it again with pip, then run this again.',
+                    'Diese virtuelle Umgebung hat kein pip, das Werkzeug, das die Bibliotheken installiert. Erstellen Sie sie mit pip neu und starten Sie dann erneut.',
+                    'Este entorno virtual no tiene pip, la herramienta que instala las bibliotecas. Vuelva a crearlo con pip y vuelva a lanzarlo.'),
     'alert_head': ('ATTENTION', 'WARNING', 'ACHTUNG', 'ATENCIÓN'),      # le bandeau d'avertissement (SOG-0754, 14/12/2026) : une version sous le plancher ou un groupe non offert ne se lisent jamais comme « rien à faire » ou « prêt »
     'alert_old': ('{name} {have} est SOUS le minimum de sécurité {want} (des correctifs publiés manquent) : à mettre à jour. Tant que ce n’est pas fait, la lecture des PDF qui l’utilise refuse.',
                   '{name} {have} is BELOW the security minimum {want} (published fixes are missing): it must be upgraded. Until then, the PDF reads that use it refuse to run.',
@@ -212,12 +230,34 @@ def pip_command(specs, py=None, venv=None, isolated=True, version=None, target=N
     return cmd + list(specs)
 
 
+def no_pip_key(platform=None, venv=None):
+    """La clé de la phrase « pip absent » : celle de l'environnement virtuel, sinon celle du système (Windows, macOS, le reste : le paquet « python3-pip » du système). Aucune commande n'y est inventée."""
+    if in_venv() if venv is None else venv:
+        return 'no_pip_venv'
+    platform = sys.platform if platform is None else platform
+    return 'no_pip_windows' if platform == 'win32' else 'no_pip_mac' if platform == 'darwin' else 'no_pip_posix'
+
+
 KEEP_ENV = ('PYTHONUSERBASE',)      # le dossier « --user » de l'utilisateur : sans elle, la bibliothèque irait dans un autre site que celui que lit le lanceur
 
 
 def clean_env(env=None):
     """L'environnement du sous-processus : celui de l'utilisateur sans aucune variable PYTHON* (PYTHONPATH, PYTHONHOME, PYTHONSTARTUP… ne détournent pas pip), sauf PYTHONUSERBASE, que l'utilisateur a posée pour dire où vont ses bibliothèques « --user » (celle que le lanceur lit aussi)."""
     return {k: v for k, v in (os.environ if env is None else env).items() if not k.upper().startswith('PYTHON') or k.upper() in KEEP_ENV}
+
+
+def pip_present(py=None, version=None, env=None):
+    """Vrai quand « python -m pip » trouvera pip : la même sonde que l'installation — même interpréteur, même -P, même environnement épuré, un dossier courant vide. Faux seulement sur la réponse nette de la sonde (code NO_PIP) :
+    une sonde qui ne répond pas (délai, erreur du système) ne dit rien, pip est supposé là et l'installation dira elle-même ce qui ne va pas. Rien n'est importé ni lancé de pip."""
+    version = version or sys.version_info
+    cmd = [py or sys.executable] + (['-P'] if tuple(version[:2]) >= (3, 11) else []) + ['-c', PIP_PROBE]
+    work = tempfile.mkdtemp(prefix='suite-libs-')
+    try:
+        return subprocess.run(cmd, cwd=work, env=clean_env(env), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30).returncode != NO_PIP
+    except Exception:
+        return True
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def scripts_directory():
@@ -259,15 +299,15 @@ def decline_once(path=None):
         pass
 
 
-def propose(*, lang='fr', ask=input, out=print, have_of=None, run=subprocess.run, admin=None, version=None, managed=None, tty=None, state=None, wait=PROPOSE_WAIT):
+def propose(*, lang='fr', ask=input, out=print, have_of=None, run=subprocess.run, admin=None, version=None, managed=None, tty=None, state=None, wait=PROPOSE_WAIT, pip_of=None, platform=None):
     """La proposition du premier lancement (--propose, conditions a à g de Sécurisation) : rend toujours 0 et avale toute erreur, pour ne jamais empêcher le démarrage du lanceur."""
     try:
-        return _propose(lang, ask, out, have_of, run, admin, version, managed, tty, state, wait)
+        return _propose(lang, ask, out, have_of, run, admin, version, managed, tty, state, wait, pip_of, platform)
     except Exception:
         return 0
 
 
-def _propose(lang, ask, out, have_of, run, admin, version, managed, tty, state, wait):
+def _propose(lang, ask, out, have_of, run, admin, version, managed, tty, state, wait, pip_of, platform):
     if not ((sys.stdin.isatty() and sys.stdout.isatty()) if tty is None else tty):      # c : pas de question hors terminal (un tube, un sous-processus) : rien n'est proposé
         return 0
     version = tuple(version or sys.version_info)
@@ -290,6 +330,13 @@ def _propose(lang, ask, out, have_of, run, admin, version, managed, tty, state, 
     L = LANGS.index(lang if lang in LANGS else 'fr')
     title = TITLES['pdf'][L]
     say = lambda key, **kw: out(M[key][L].format(**kw))
+    if not (pip_of or (lambda: pip_present(version=version)))():      # pip absent : rien à proposer ; la phrase le dit à la place de la question, UNE fois (la marque `libs_nopip`, à PART du refus : le pilote n'a rien refusé),
+        said = os.path.join(os.path.dirname(path), 'libs_nopip')      # puis le silence tant que pip manque ; le jour où pip est là, la proposition se fait normalement, une fois, comme si rien n'avait été dit
+        if not os.path.lexists(said):
+            out('')
+            say(no_pip_key(platform))
+            decline_once(said)
+        return 0
     target = optional_libs.suite_libs_dir(version) if (externally_managed() if managed is None else managed) else None
     out('')
     say('prop_head')
@@ -324,7 +371,7 @@ def _propose(lang, ask, out, have_of, run, admin, version, managed, tty, state, 
     return 0
 
 
-def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, admin=None, version=None, managed=None):
+def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, admin=None, version=None, managed=None, pip_of=None, platform=None):
     ap = argparse.ArgumentParser(description='Installe les bibliothèques Python en option de la suite (tools/requirements-optional.txt).')
     ap.add_argument('--dry-run', action='store_true', help='affiche ce qui serait lancé, ne lance rien')
     ap.add_argument('--allow-pip-config', action='store_true', help='lève --isolated : pip lit alors sa configuration et ses variables PIP_*')
@@ -333,7 +380,7 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
     args = ap.parse_args(argv)
     lang = language(args.lang)
     if args.propose:
-        return propose(lang=lang, ask=ask, out=out, have_of=have_of, run=run, admin=admin, version=version, managed=managed)
+        return propose(lang=lang, ask=ask, out=out, have_of=have_of, run=run, admin=admin, version=version, managed=managed, pip_of=pip_of, platform=platform)
     L = LANGS.index(lang)
 
     def say(key, **kw):
@@ -374,6 +421,7 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
     have = (have_of or pdf_guard.versions)(names)
     isolated = not args.allow_pip_config
     code = 0
+    pip_here = []      # la sonde de pip, posée une fois, au premier groupe qui a quelque chose à installer
     tried = set()      # les groupes dont pip a été lancé : un groupe facultatif refusé n'est pas un échec, un groupe lancé qui n'est pas prêt en est un
     not_offered = set()      # les groupes que ce Python ne permet pas d'installer (l'OCR sous 3.13 et plus)
     for g in groups:
@@ -395,6 +443,12 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
         if not specs:
             say('nothing', title=title)
             continue
+        if not pip_here:
+            pip_here.append((pip_of or (lambda: pip_present(version=version)))())
+        if not pip_here[0]:      # pip absent : ni question ni commande (même avec --dry-run) ; le bandeau le dit, le code est NO_PIP (ni échec de pip ni refus)
+            out('')
+            banner([M[no_pip_key(platform)][L]])
+            return NO_PIP
         say('source', index=INDEX)
         cmd = pip_command(specs, isolated=isolated, version=version, target=target)
         if args.dry_run:

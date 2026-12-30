@@ -3320,6 +3320,111 @@ def k3364(c):
          f'the same answers as the former expressions ({len(edges)} segments, {len(points)} points, {len(segs)} segments to place), always a boolean', what='same answers')
 
 
+@case('K3264', 'installer_bibliotheques (tools/install_libs.py): a Python WITHOUT pip is said before anything is offered or run — the sentence of the system (the package « python3-pip » on Linux and elsewhere; python.org with « pip » ticked, or a Python that includes it, on Windows; the one of python.org or of Homebrew on macOS; an environment created again with pip in a virtual environment), in four languages, in the banner; no question, no pip, even with --dry-run; the exit code is 3 (not 1, not 2); a group with nothing to install says nothing about pip; with --propose the sentence replaces the question ONCE, written as a mark of its own (never as a refusal: « will not be offered again » is said for a real refusal only), then silence while pip is missing, and the day pip is there the normal offer is made, once; the launcher starts anyway; the probe is the one of the installation (same interpreter, -P, a clean environment), and a probe that does not answer says nothing',
+      'K', static=True, tags=('launcher',),
+      rule='the ergonomist, 30 Dec 2026 (the Farm\'s run on Fedora 44): without pip the pilot read « No module named pip » in English, then « read the pip lines above », which do not exist')
+def k3264(c):
+    import importlib
+    import subprocess
+    import tempfile
+    import types
+    sys.path.insert(0, str(ROOT / 'tools'))
+    IL = importlib.import_module('install_libs')
+    OL = importlib.import_module('optional_libs')
+    names = [p[0] for g in OL.load() for p in g['packages']]
+    gone = {n: None for n in names}
+    ok = {'pypdf': '6.21.4', 'pdfplumber': '0.11.10', 'Pillow': '13.0.0', 'pdfminer.six': '20260107', 'pypdfium2': '5.15.2', 'rapidocr-onnxruntime': None}
+
+    def play(lang='fr', pip=False, platform='linux', argv=(), have=gone, venv=False, version=(3, 12, 8)):
+        out, runs, asked = [], [], []
+        old = IL.in_venv
+        IL.in_venv = lambda: venv
+        try:
+            code = IL.main(['--lang', lang, *argv], run=lambda *a, **k: runs.append(a) or types.SimpleNamespace(returncode=0), ask=lambda q: asked.append(q) or 'o', out=out.append,
+                           have_of=lambda n: have, admin=False, version=version, managed=False, pip_of=lambda: pip, platform=platform)
+        finally:
+            IL.in_venv = old
+        return code, '\n'.join(out), runs, asked
+
+    SENT = {
+        'posix': ['Ce Python n’a pas pip, l’outil qui installe les bibliothèques. Installez le paquet « python3-pip » de votre système, puis relancez.',
+                  'This Python has no pip, the tool that installs the libraries. Install the “python3-pip” package of your system, then run this again.',
+                  'Dieses Python hat kein pip, das Werkzeug, das die Bibliotheken installiert. Installieren Sie das Paket „python3-pip“ Ihres Systems und starten Sie dann erneut.',
+                  'Este Python no tiene pip, la herramienta que instala las bibliotecas. Instale el paquete «python3-pip» de su sistema y vuelva a lanzarlo.'],
+        'windows': ['Ce Python n’a pas pip, l’outil qui installe les bibliothèques. Réinstallez Python depuis python.org avec pip, ou utilisez un Python qui l’inclut, puis relancez.'],
+        'mac': ['Ce Python n’a pas pip, l’outil qui installe les bibliothèques. Utilisez un Python qui l’inclut (celui de python.org ou celui de Homebrew), puis relancez.'],
+        'venv': ['Cet environnement virtuel n’a pas pip, l’outil qui installe les bibliothèques. Recréez-le avec pip, puis relancez.'],
+    }
+    got = {}
+    for i, lang in enumerate(('fr', 'en', 'de', 'es')):
+        code, text, runs, asked = play(lang)
+        got['posix ' + lang] = (code, SENT['posix'][i] in text, '!! ' in text, runs, asked)
+    for name, kw in (('windows', {'platform': 'win32'}), ('mac', {'platform': 'darwin'}), ('venv', {'venv': True})):
+        code, text, runs, asked = play(**kw)
+        got[name] = (code, SENT[name][0] in text, runs, asked)
+    code, text, runs, asked = play(argv=('--dry-run',))
+    got['dry-run'] = (code, SENT['posix'][0] in text, runs, asked, 'pip' in text.lower().replace(SENT['posix'][0].lower(), '').replace('python3-pip', ''))
+    code, text, runs, asked = play(pip=True)
+    got['pip here'] = (code != IL.NO_PIP, len(runs) > 0, len(asked) > 0, any(x in text for x in SENT['posix']))
+    code, text, runs, asked = play(have=ok, version=(3, 13, 1))
+    got['nothing to install'] = (code, any(x in text for x in SENT['posix']), runs, asked)
+    # --propose: the sentence replaces the question, once; the refusal is written; the launcher starts anyway
+    with tempfile.TemporaryDirectory() as td:
+        state = os.path.join(td, 'libs_declined')
+
+        def offer(**kw):
+            out, runs, asked = [], [], []
+            code = IL.propose(lang='fr', ask=lambda q: asked.append(q) or 'o', out=out.append, have_of=lambda n: gone, run=lambda *a, **k: runs.append(a), admin=False, version=(3, 12, 8),
+                              managed=False, tty=True, state=state, wait=5, platform='linux', **kw)
+            return code, '\n'.join(out), runs, asked
+        code, text, runs, asked = offer(pip_of=lambda: False)
+        got['propose'] = (code, SENT['posix'][0] in text, 'ne sera pas refaite' in text, runs, asked, os.path.lexists(state), os.path.lexists(os.path.join(td, 'libs_nopip')))
+        code, text, runs, asked = offer(pip_of=lambda: False)
+        got['propose again'] = (code, text, runs, asked, os.path.lexists(state))
+        code, text, runs, asked = offer(pip_of=lambda: True)      # the day pip is there: the normal offer, once, as if nothing had been said
+        got['propose with pip'] = (code, 'Lecture des PDF' in text, SENT['posix'][0] in text, len(asked), len(runs), os.path.lexists(state))
+    # the probe: the one of the installation, said by a clear answer only
+    seen = []
+    real = IL.subprocess.run
+
+    def fake(code):
+        def f(cmd, **kw):
+            seen.append((cmd, kw))
+            if isinstance(code, BaseException):
+                raise code
+            return types.SimpleNamespace(returncode=code)
+        return f
+    answers = {}
+    try:
+        for label, code in (('absent', IL.NO_PIP), ('present', 0), ('other code', 1), ('delay', subprocess.TimeoutExpired('x', 30)), ('system error', OSError('no'))):
+            IL.subprocess.run = fake(code)
+            answers[label] = IL.pip_present(py='PY', version=(3, 12, 8), env={'PYTHONPATH': 'x', 'PATH': 'p'})
+        IL.subprocess.run = fake(0)
+        IL.pip_present(py='PY', version=(3, 10, 1), env={})
+    finally:
+        IL.subprocess.run = real
+    got['probe'] = (answers, seen[0][0][:2], seen[0][0][-2], 'PYTHONPATH' in seen[0][1]['env'], seen[0][1]['env'].get('PATH'), seen[-1][0][:2])
+    rc = real([sys.executable, '-P', '-c', IL.PIP_PROBE], capture_output=True).returncode
+    import importlib.util
+    got['probe is real'] = rc == (0 if importlib.util.find_spec('pip') else IL.NO_PIP)
+    got['four languages'] = {k: all(len(IL.M[k]) == 4 and all(isinstance(x, str) and 'pip' in x and x.strip() for x in IL.M[k]) for _ in (0,)) for k in ('no_pip_posix', 'no_pip_windows', 'no_pip_mac', 'no_pip_venv')}
+    got['code'] = IL.NO_PIP
+    c.eq(got, {
+        'posix fr': (3, True, True, [], []), 'posix en': (3, True, True, [], []), 'posix de': (3, True, True, [], []), 'posix es': (3, True, True, [], []),
+        'windows': (3, True, [], []), 'mac': (3, True, [], []), 'venv': (3, True, [], []),
+        'dry-run': (3, True, [], [], False),
+        'pip here': (True, True, True, False),
+        'nothing to install': (0, False, [], []),
+        'propose': (0, True, False, [], [], False, True),
+        'propose again': (0, '', [], [], False),
+        'propose with pip': (0, True, False, 1, 1, False),
+        'probe': ({'absent': False, 'present': True, 'other code': True, 'delay': True, 'system error': True}, ['PY', '-P'], '-c', False, 'p', ['PY', '-c']),
+        'probe is real': True,
+        'four languages': {'no_pip_posix': True, 'no_pip_windows': True, 'no_pip_mac': True, 'no_pip_venv': True},
+        'code': 3,
+    }, 'a Python without pip is said, in the language and the words of the system, before any question or pip; the exit code is 3', what='the pip-less Python')
+
+
 @case('K3261', 'Report bridge: a record deleted by a batch of the launcher (cr/reports/<year>/<id>.json) takes its copy out of the registry cr/missions.yaml (tools/report_bridge.py `remove`, then the next pass of the bridge) — read BEFORE the deletion; an absent or unreadable file retires nothing; an entry the V2 changed, an entry of the old pages and an entry whose key another V3 record still carries stay (and the bridge says it); the last entry leaves `missions: []`; an unreadable registry is never rewritten and the deletion waits for the next pass; the other entries keep their text word for word',
       'K', static=True, tags=('launcher',),
       rule='BUGS, 30 Dec 2026 (the Relais, report.8 « supprimer un compte rendu »): the bridge copied every V3 record into the registry and never removed anything: a deleted record stayed in My flights through its copy and its number stayed taken')
