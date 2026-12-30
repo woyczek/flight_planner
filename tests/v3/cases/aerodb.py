@@ -14838,7 +14838,7 @@ def k302(c):
         results_cache.ENABLED = True
         engine.DEADLINE = engine.DATA_DIR = engine.RAD_FILE = None
 
-@case('K303', 'Route engine, SOG-0354 lot L5 (4) defect 4: a RAD finding « X compulsory for the traffic via Y » whose X is absent is corrected FIRST by passing X next to Y (the free route reaches Y by X, or leaves it for X) and Y is set aside only if that retry fails — then the answer says the detour with both distances —, a RAD retry that imposes nothing new is never played; LEMD → KBOS on an INVENTED bank (REGHI without ETIKI, a rule of the form of LF2096) answers about 3 012 NM with no error of the control, the real flight being kept as a control',
+@case('K303', 'Route engine, SOG-0354 lot L5 (4) defect 4: a RAD finding « X compulsory for the traffic via Y » whose X is absent is corrected FIRST by passing X next to Y (the free route reaches Y by X, or leaves it for X) and Y is set aside only if that retry fails — then the answer says the detour with both distances —, a RAD retry that imposes nothing new is never played; LEMD → KBOS on an INVENTED bank (REGHI without ETIKI, a rule of the form of LF2096) answers about 3 012 NM with no error of the control; the control on the real base is gone (30 Dec 2026: the bench refuses the real data folder, the invented bank is the proof)',
       'K', static=True,
       rule='The decisions this case follows: SOG-0354 L5 (4) defect 4 (the order « pass by X next to Y » first, Y set aside only if it fails); SOG-0504 (a retry that FAILS applies and says nothing: « Point Y écarté » is said only for a fallback that succeeded; the blind-fallback proof below asserts it); SOG-0501 (the limit of turns, `Nav.TURN_MAX_DEG`: the proof on the real base used to switch it off because the route that the rule imposed turned by 179° at REGHI; the invented bank of 19 Nov (SOG-0517, `_rule_bank`) is straight KORUL – ETIKI – REGHI and keeps the limit ACTIVE: nothing is relaxed). SOG-0354 L5 (4) defect 4 (matrix of 16 Nov: LEMD → KBOS, 2 proposals; ergonomics session, decision of 20:59 after the measurement: « un constat « X obligatoire pour le trafic par Y » se corrige D\'ABORD en passant par X à côté de Y (ici KORUL – ETIKI – REGHI) ; Y n\'est écarté que si cette reprise échoue, et alors la réponse DIT le détour (les deux distances). La règle « une reprise qui n\'exclut rien de neuf n\'est jamais jouée » reste »). Cause found by AeroDB: Annex 2B line 4948 LF2096 (LFRRACC, H24, UFN) says « ETIKI : COMPULSORY FOR TFC VIA REGHI » — ETIKI is compulsory for the traffic that goes via REGHI; the free route entered by REGHI without ETIKI: the infraction was found rightly, but the finding has no segment, so the RAD retries excluded nothing for it and searched the same again (three retries, 3.5 s). Measured on the real base (read only): via REGHI 3 219.3 NM with two errors; with REGHI set aside the next entry NASBA 4 812.3 NM; passing by ETIKI first 3 267.2 NM (KORUL DCT ETIKI DCT REGHI), no error, 7.4 s against 10.9 s.')
 def k303(c):
@@ -14949,14 +14949,6 @@ def k303(c):
         failed = [a for a in res['rad_search_attempts'] if a.get('error') and any(x.get('fallback') for x in a.get('excluded', []))]
         c.ok(said == [] and len(broken) == 1 and len(failed) == 1, str((said, broken, len(failed))),
              'when the pass by ETIKI fails and the fallback has nowhere to go (this bench has ONE entry, REGHI), the fallback is TRIED (one attempt without a route) and the answer does NOT say that REGHI was set aside (SOG-0504: it said « détour de +8 NM » for a retry that had failed; this case asserted that sentence); the rule is said broken. The fallback that succeeds is K376')
-        # the control on the REAL base (when it is here): LEMD → KBOS with the permanent gates, as the user flies it. 19 Nov: the Spanish network rebuilt and the free route fixed (K396), the flight no longer goes by REGHI: it goes by the Spanish airways, the point GODIV, the entry AGADO and the coordinates 42/10 … 47/50, 2 994 NM (3 270 NM by KORUL ETIKI REGHI before): the rule LF2096 is not met any more on the real base, the invented bank above is what proves it
-        F.MAX_GATES = saved_gates
-        data = _real_nat((('REGHI', 'east'),), north=False)      # SOG-0412: no northern track; SOG-0394: a dated test NAT message, never the message of the day
-        if data is not None:
-            res = P.compute(view.to_request(args), str(data), str(data / 'route' / 'rad.json.gz'), str(data / 'route' / 'fra.json.gz'))
-            p = res['primary']
-            errors = [i['text'] for i in p.get('issues', []) if i['level'] == 'ERREUR']
-            c.ok(bool(p.get('ok')) and not errors and 2900 < p['distance_nm'] < 3100, str((errors, p.get('distance_nm'), p.get('route'))), 'control, LEMD → KBOS on the real base: a route with no error of the control, between 2 900 and 3 100 NM (2 994 NM on 19 Nov by the entry AGADO; 3 270 NM by REGHI before the Spanish network)')
     finally:
         F.MAX_GATES = saved_gates
         results_cache.ENABLED = True
@@ -15083,15 +15075,6 @@ def k305(c):
         points = [x['point'] for a in res['rad_search_attempts'] for x in a.get('excluded', []) if x.get('kind') == 'point']
         c.ok(bool(p.get('ok')) and not errors and len(res['rad_search_attempts']) == 1 and points == ['DELOG'] and 'DELOG' not in p['route'].split() and 'NENEM' in p['route'].split(), str((errors, len(res['rad_search_attempts']), points, p.get('route'))),
              'LEMD → KBOS on the invented bank: a route with no error of the control after ONE RAD retry, which excluded the POINT DELOG (every edge that touches it: N75 and N864 both lead to it); the route goes by NENEM')
-        # the control on the REAL base (when it is here): as the user flies it. 19 Nov: the flight no longer meets the rule LE2666 (no DELOG: it goes by the Spanish airways and the entry AGADO); the retries that remain are those of NARBO and TURON (other rules)
-        F.MAX_GATES = saved_gates
-        data = _real_nat(north=False)      # SOG-0412: no northern track; SOG-0394: a dated test NAT message, never the message of the day
-        if data is not None:
-            res = P.compute(view.to_request(args), str(data), str(data / 'route' / 'rad.json.gz'), str(data / 'route' / 'fra.json.gz'))
-            p = res['primary']
-            errors = [i['text'] for i in p.get('issues', []) if i['level'] == 'ERREUR']
-            c.ok(bool(p.get('ok')) and not errors and 2900 < p['distance_nm'] < 3100 and len(res['rad_search_attempts']) <= 2, str((errors, len(res['rad_search_attempts']), p.get('distance_nm'))),
-                 'control, LEMD → KBOS on the real base: a route with no error of the control after at most two RAD retries, between 2 900 and 3 100 NM (19 Nov: two retries, NARBO then TURON)')
     finally:
         F.MAX_GATES = saved_gates
         results_cache.ENABLED = True
