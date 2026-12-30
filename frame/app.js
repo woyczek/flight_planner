@@ -3401,7 +3401,9 @@
   /** Niveau, vue fixe et titre de chaque module (SOG-0728 : lus dans `meta.js`, jamais `module.js`, importé à l'ouverture seulement), puis menu et barre
    *  redessinés ; meta illisible : niveau 1. `writes` : la règle de fusion est connue sans monter le module (SOG-0443 : écriture en attente après un rechargement). */
   async function readLevels() {
-    await Promise.all(APP.modules.map(async m => {
+    // les modules de TOUTES les applis (une fois chacun) : leurs règles de fusion et leurs préfixes d'écriture sont connus quelle que soit l'appli ouverte — « reprendre une
+    // sauvegarde » (liste fermée des préfixes déclarés) et une écriture en attente envoyée après un rechargement en ont besoin ; le niveau et le titre ne servent qu'à l'appli ouverte
+    await Promise.all([...new Map(Object.values(APPS).flatMap(a => a.modules).map(m => [m.id, m])).values()].map(async m => {
       try {
         const meta = await import(new URL(`modules/${m.id}/meta.js`, ROOT).href).then(x => x.meta || {}, e => Promise.reject(metaFailed.add(m
           .id) && e));

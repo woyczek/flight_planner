@@ -2893,7 +2893,10 @@
         r.pending++;
         paths.push(path);
       };
-      for (const d of docs) {
+      // un document que la sauvegarde porte à la fois en copie (v1, la dernière synchronisée) et en écriture en attente (v2, modifiée depuis) : c'est v2 qui est comparée à
+      // l'appareil, par la boucle des écritures en attente plus bas ; reprendre v1 d'abord la mettrait en file et v2 passerait pour « déjà en attente ici » (jamais reprise)
+      const newer = new Set(pend.filter(p => p.text !== null).map(p => p.path));
+      for (const d of docs.filter(x => !newer.has(x.path))) {
         const mine = await idb('docs', 'get', d.path);
         if (await idb('pending', 'get', d.path) || mine?.text === d.text) {
           r.kept++;

@@ -17500,12 +17500,13 @@ def a472(c):
     # a document of a module that is in ANOTHER application (Missions is only in Company; this page is the Pilot application): the closed list of what a backup may take is
     # the declared prefixes of every application of the suite, never the ones the file announces — a mission comes back, in merge and in replace; a path no module declares does not
     gone = {'format': 'sog-frame-export/1', 'at': '2026-12-30T09:00:00Z', 'trigram': 'ABC', 'conflicts': [], 'docs': [],
-            'pending': [{'path': 'missions/essai/mission1.yaml', 'text': 'id: ESSAI1\n', 'at': '2026-12-30T08:00:00.000Z'},
-                        {'path': 'nowhere/elsewhere.json', 'text': '{}', 'at': '2026-12-30T08:00:00.000Z'}]}
+            'pending': [{'path': p, 'text': '{}' if p.endswith('.json') else 'id: ESSAI1\n', 'at': '2026-12-30T08:00:00.000Z'} for p in (
+                'missions/essai/mission1.yaml', 'missions/affectations.json', 'airline/DEF/settings.json', 'airline/DEF/fleet.json',
+                'pilot/ABC/airline/perso/fleet.json', 'disponibilites/ABC/2026-W01.json', 'nowhere/elsewhere.json')]}
     merged = c.js("(b) => FrameData.load(b)", gone)
-    c.eq((merged['pending'], merged['skipped']), (1, 1), 'merge: the mission of the other application comes back (queued), the path no module declares is the one not taken', what='merge of a Missions document')
+    c.eq((merged['pending'], merged['skipped']), (6, 1), 'merge: the documents of the other applications (Missions, the fleet and the settings of the company, the availabilities) come back, queued; the path no module declares is the only one not taken', what='merge of the documents of the other applications')
     swapped = c.js("(b) => FrameData.load(b, { mode: 'replace' })", gone)
-    c.eq((swapped['pending'], swapped['skipped']), (1, 1), 'replace: the same list, the same result', what='replace with a Missions document')
+    c.eq((swapped['pending'], swapped['skipped']), (6, 1), 'replace: the same list, the same result', what='replace with the documents of the other applications')
     c.check_errors()
 
 
