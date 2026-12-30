@@ -307,10 +307,10 @@ _OCEAN_AIRWAYS = (('UL1', ['DA1', 'SW1', 'ENA']), ('UL2', ['DA1', 'NE1', 'ENB'])
 _OCEANS = {}
 
 
-def _ocean_bank(tracks=('A', 'B'), levels=('350', '360', '370')):
+def _ocean_bank(tracks=('A', 'B'), levels=('350', '360', '370'), east=False):
     """SOG-0354 (30 Dec 2026: the bench refuses the real data folder, the cases of the Atlantic no longer read it): an INVENTED data folder (a path, in a temporary folder removed at the end of the process) for a flight across the ocean, whatever the real base is.
     LFXD (east) and LFXC (west), invented; a high network on each side (UL1, UL2 east, UL20, UL21 west) joined by TWO westbound NAT routes of the dated test message, A (entry ENA, exit XWA: the shorter track, but UL1 reaches ENA by a dogleg through SW1) and B (entry ENB, exit XWB: a longer track, reached by the straight UL2) — so the best route is B and the lower bound alone would take A first; LFXE, far west, has no airway (a flight to it has no route); no RAD rule, no SID, no STAR.
-    `tracks`: the routes of the message that the case keeps (none: a message with no route, the free route); `levels`: the levels they offer (without 370 no track takes a flight at FL370: the free route)."""
+    `tracks`: the routes of the message that the case keeps (none: a message with no route, the free route); `levels`: the levels they offer (without 370 no track takes a flight at FL370: the free route); `east`: adds the eastbound night route R (A reversed, 01:00-08:00Z, message CZQX: a departure at 13:40 is outside its window)."""
     import atexit
     import json
     import os
@@ -319,8 +319,8 @@ def _ocean_bank(tracks=('A', 'B'), levels=('350', '360', '370')):
     _regen()
     import route_fixture as RF
     from route_engine import import_books as I
-    if (tracks, levels) in _OCEANS:
-        return _OCEANS[(tracks, levels)]
+    if (tracks, levels, east) in _OCEANS:
+        return _OCEANS[(tracks, levels, east)]
     td = tempfile.mkdtemp(prefix='k_ocean_')
     atexit.register(shutil.rmtree, td, True)
     data = os.path.join(td, 'data')
@@ -338,6 +338,9 @@ def _ocean_bank(tracks=('A', 'B'), levels=('350', '360', '370')):
     every = {'A': ['ENA', '55/20', '55/30', '53/40', '50/50', 'XWA'], 'B': ['ENB', '59/20', '58/30', '55/40', '51/50', 'XWB']}
     doc = {'tracks': [{'id': i, 'route': every[i], 'east': [], 'west': list(levels), 'nar': [], 'by': 'EGGX', 'from': '2026-11-17T11:30:00Z', 'to': '2026-11-17T19:00:00Z'} for i in tracks],
            'messages': [{'by': 'EGGX', 'id': 'EGGX1117/26', 'part': 1, 'from': '2026-11-17T11:30:00Z', 'to': '2026-11-17T19:00:00Z'}]}
+    if east:
+        doc['tracks'].append({'id': 'R', 'route': list(reversed(every['A'])), 'east': list(levels), 'west': [], 'nar': [], 'by': 'CZQX', 'from': '2026-11-17T01:00:00Z', 'to': '2026-11-17T08:00:00Z'})
+        doc['messages'].append({'by': 'CZQX', 'id': 'CZQX1117/26', 'part': 1, 'from': '2026-11-17T01:00:00Z', 'to': '2026-11-17T08:00:00Z'})
     os.makedirs(os.path.join(data, 'sia', 'zones', 'nat'))
     with open(os.path.join(data, 'sia', 'zones', 'nat', 'nat_tracks.json'), 'w', encoding='utf-8') as f:
         json.dump(doc, f)
@@ -349,7 +352,7 @@ def _ocean_bank(tracks=('A', 'B'), levels=('350', '360', '370')):
     RF.write_xlsx(book, sheets)
     os.makedirs(os.path.join(data, 'route'))
     I.write(os.path.join(data, 'route', 'rad.json.gz'), I.merge([], [I.read_book(book)[1]]))
-    _OCEANS[(tracks, levels)] = data
+    _OCEANS[(tracks, levels, east)] = data
     return data
 
 
@@ -14823,16 +14826,14 @@ def k302(c):
     c.eq((none, f3['ok'], f3['stopped'], f3['tried'], f3['reason'] == F.NO_TIME), (None, False, 'time', 0, True), 'when the time of the section is used up the answer says so (nothing is invented, the whole search follows)', what='time')
     src = (ROOT / 'tools' / 'route_engine' / 'free_route.py').read_text(encoding='utf-8')
     c.ok('TRIES' not in src and 'FREE_S' in src and 'dead.add(o)' in src, 'free_route.py', 'no fixed number of tries any more; the time of the section and the dead exit remain')
-    data = _real_nat()      # SOG-0394: a dated test NAT message, never the message of the day
-    if data is None:
-        c.ok(True, 'skipped', 'SKIPPED: the real base of the workstation is not here: the real-flight proof did not run')
-        return
+    bank = _ocean_bank(east=True)      # 30 Dec 2026: an INVENTED base (LFXD east, LFXC west), never the base of the workstation; the eastbound route R is valid 01:00-08:00Z
     from route_engine import plan as P, view, results_cache
     results_cache.ENABLED = False
     try:
-        args = {'action': 'compute', 'adep': 'CYYZ', 'adest': 'EDDF', 'fl': 370, 'date': '2026-11-17T13:40', 'alternatives': False, 'proposals': True}
-        res = P.compute(view.to_request(args), str(data), str(data / 'route' / 'rad.json.gz'), str(data / 'route' / 'fra.json.gz'))
-        c.ok(bool(res['primary'].get('ok')) and (res['sections'].get('taken') or {}).get('window') == 'out', str((res['primary'].get('error'), res['sections'].get('taken'))), 'CYYZ → EDDF on the real base, a departure outside the window of the east tracks: a route by a free route (it had none before: three tries, all on exits joined to low airways)')
+        args = {'action': 'compute', 'adep': 'LFXC', 'adest': 'LFXD', 'fl': 370, 'date': '2026-11-17T13:40', 'alternatives': False, 'proposals': True}
+        res = P.compute(view.to_request(args), bank, bank + '/route/rad.json.gz', None)
+        free = (res.get('sections') or {}).get('free') or {}
+        c.ok(bool(res['primary'].get('ok')) and free.get('ok') and free.get('tried', 0) >= 1 and (res['sections'].get('taken') or {}).get('track') != 'R', str((res['primary'].get('error'), res['sections'].get('taken'), free.get('tried'), free.get('stopped'))), 'LFXC → LFXD on the invented base, a departure outside the window of the east route R (01:00-08:00Z): a route by a free route, not by R')
     finally:
         results_cache.ENABLED = True
         engine.DEADLINE = engine.DATA_DIR = engine.RAD_FILE = None
