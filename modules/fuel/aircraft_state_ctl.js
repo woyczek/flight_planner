@@ -8,13 +8,15 @@
 // ouverture de l'écran et par immatriculation (un autre aéronef choisi : la sienne). Hors flotte, hors ligne, dépôt non lu, lecture qui échoue :
 // pas de ligne, pas de message. Une réponse arrivée après un changement d'aéronef ou d'écran est jetée (alive).
 // TOUT OU RIEN, ET SEULEMENT CE QUE L'APPAREIL TIENT (l'ergonome, 30 déc. 2026 : « un état calculé sur une partie des comptes rendus donnerait un
-// carburant et un terrain périmés avec l'air du vrai »). Avant toute lecture, UNE question au cadre : `data.holdsAll(…)` — l'appareil tient-il
-// TOUS les comptes rendus du dépôt, à la révision de son arbre (cr/reports/ et le registre V2 cr/missions.yaml, ce que lit crFlights) ? Non (un
-// compte rendu jamais descendu, une copie plus ancienne, aucun arbre lu) : rien, ni lecture, ni ligne, ni « à ajouter », ni phrase. Oui : `stateOf`
-// reçoit une couche de données réduite (heldCtx) dont la liste est `heldPaths` et la lecture `read(…, { cached: true })` — jamais un accès au
-// dépôt (V3 Frame : frame/INTEGRATION.md, sous `data.cached`). Choisir un aéronef ne fait donc descendre aucun compte rendu, et Carburant ne DÉCLARE ni cr/ ni
-// airline/ dans ses lectures (meta.js) : un préfixe déclaré est descendu en entier par la passe de synchronisation. Ce que le poste tient vient
-// des écrans qui les déclarent (Mes vols, Compte rendu, Flotte). Une couche de données sans ces trois appels : aucune lecture, pas de ligne.
+// carburant et un terrain périmés avec l'air du vrai »). `stateOf` reçoit une couche de données réduite (heldCtx) qui ne va jamais au dépôt
+// (V3 Frame : frame/INTEGRATION.md, sous `data.cached`). Quand il demande la liste des comptes rendus — donc seulement pour un aéronef de la
+// flotte — la couche pose la question du cadre : `holdsAll('cr/missions.yaml')` (le registre V2) puis `heldDocs('cr/reports/')`, qui rend en
+// UNE passe tous les comptes rendus, ou null si l'appareil ne les tient pas TOUS à la révision de l'arbre du dépôt (un compte rendu jamais
+// descendu, une copie plus ancienne, aucun arbre lu). Non à l'une : la lecture échoue — ni ligne, ni « à ajouter », ni phrase. Oui : chaque
+// compte rendu est servi depuis cette passe (plus de lecture un à un) ; le reste (la flotte, les réglages, le registre V2) par
+// `read(…, { cached: true })`. Choisir un aéronef ne fait donc descendre aucun compte rendu, et Carburant ne DÉCLARE ni cr/ ni airline/ dans
+// ses lectures (meta.js) : un préfixe déclaré est descendu en entier par la passe de synchronisation. Ce que le poste tient vient des écrans
+// qui les déclarent (Mes vols, Compte rendu, Flotte). Une couche de données sans ces trois appels : aucune lecture, pas de ligne.
 // Limite dite : la FLOTTE (son fichier, les réglages de la compagnie) est lue telle que le poste la tient, sans cette question.
 //
 // Monté par load_ctl.js (le bloc « Chargement » est redessiné après chaque devis et à chaque geste du curseur : c'est le moment des deux lignes ;
@@ -36,21 +38,26 @@ export const CSS = `${LINE_STYLE}
 const PARTS = ['at', 'fuel', 'due']; // sans les heures de vol : inutiles pour préparer un vol
 const up = v => String(v || '').trim().toUpperCase();
 
-/** Ce que crFlights lit : les comptes rendus V3 et le registre V2. */
-const REPORTS = ['cr/reports/', 'cr/missions.yaml'];
+/** Ce que crFlights lit : le dossier des comptes rendus V3 et le registre V2. */
+const FOLDER = 'cr/reports/',
+  REGISTER = 'cr/missions.yaml';
 
-/** Le contexte de la page dont la couche de données ne sert que ce que l'appareil TIENT ; null quand la couche ne sait pas le dire, et quand
- *  l'appareil ne tient pas TOUS les comptes rendus à la révision de l'arbre (holdsAll : la question unique du cadre). */
-export async function heldCtx(ctx) {
+/** Le contexte de la page dont la couche de données ne sert que ce que l'appareil TIENT (jamais le dépôt) ; null quand la couche ne sait pas
+ *  le dire. Sa liste des comptes rendus échoue quand l'appareil ne les tient pas TOUS à la révision de l'arbre ; sinon elle les garde, lus
+ *  en une passe (heldDocs), le temps de cet appel. */
+export function heldCtx(ctx) {
   const d = ctx?.data;
-  if (typeof d?.heldPaths !== 'function' || typeof d?.read !== 'function' || typeof d?.holdsAll !== 'function') return null;
-  for (const p of REPORTS)
-    if (await d.holdsAll(p) !== true) return null;
+  if (typeof d?.heldDocs !== 'function' || typeof d?.holdsAll !== 'function' || typeof d?.read !== 'function') return null;
+  let docs = null;
   return Object.create(ctx, {
     data: {
       value: {
-        list: prefix => d.heldPaths(prefix),
-        get: async path => (await d.read(path, {
+        list: async prefix => {
+          docs = prefix === FOLDER && await d.holdsAll(REGISTER) === true ? await d.heldDocs(FOLDER) : null;
+          if (!docs) throw new Error('aircraft state: the reports are not all held');
+          return [...docs.keys()].sort();
+        },
+        get: async path => docs?.has(path) ? docs.get(path) : (await d.read(path, {
           cached: true
         }))?.value ?? null
       }

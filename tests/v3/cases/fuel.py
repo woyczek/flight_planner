@@ -24144,15 +24144,16 @@ _K3511_SAID = {'fr': ('640 kg à bord', 'à ajouter : {n} kg (640 kg à bord au 
 _K3511_READ = """() => { const M = document.querySelector('[data-module=fuel]'), n = e => e && window.__t.shown(e) ? e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').replace(/(\\d)[ .,](?=\\d{3}\\b)/g, '$1').trim() : null;
   return [[...(M.querySelector('[data-acstate]')?.querySelectorAll('.fs-say > span') || [])].map(n), n(M.querySelector('[data-acaway]')), n(M.querySelector('[data-acadd]'))] }"""
 # the reads of cr/ by the adapter of Fuel, counted (a trap on FrameData.adapter, set before the page loads)
-_K3511_TRAP = """(() => { let real; window.__crReads = 0; window.__seen = []; window.__asked = []; window.__holdsNo = sessionStorage.getItem('k3511no') || ''; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => real, set: v => { real = v;
+_K3511_TRAP = """(() => { let real; window.__crReads = 0; window.__one = 0; window.__repo = 0; window.__seen = []; window.__asked = []; window.__holdsNo = sessionStorage.getItem('k3511no') || ''; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => real, set: v => { real = v;
   if (!v || v.__trapped || typeof v.adapter !== 'function') return;
   const make = v.adapter;
   v.__trapped = true;
   v.adapter = decl => { const a = make(decl);
     if (decl?.id !== 'fuel') return a;
-    const n = (k, cr) => (p, ...r) => (window.__seen.push(k), cr && /^cr\\//.test(p) && window.__crReads++, a[k](p, ...r));
+    const n = (k, cr) => (p, ...r) => (window.__seen.push(k), cr && /^cr\\//.test(p) && window.__crReads++, /^cr\\/reports\\/./.test(p) && window.__one++, (k === 'list' || k === 'get') && /^cr\\/|\\/(fleet|settings)\\.json$/.test(p) && window.__repo++, a[k](p, ...r));
     return { ...a, get: n('get', true), list: n('list', true), heldPaths: a.heldPaths && n('heldPaths', true), read: n('read', true),
-      holdsAll: a.holdsAll && (async p => (window.__asked.push(p), window.__holdsNo && p.startsWith(window.__holdsNo) ? false : a.holdsAll(p))) } } } }) })()"""
+      holdsAll: a.holdsAll && (async p => (window.__asked.push(p), window.__holdsNo && p.startsWith(window.__holdsNo) ? false : a.holdsAll(p))),
+      heldDocs: a.heldDocs && (async p => (window.__asked.push(p), window.__seen.push('heldDocs'), window.__holdsNo && p.startsWith(window.__holdsNo) ? null : a.heldDocs(p))) } } } }) })()"""
 
 
 @case('K3511', 'Fuel, step Flight: under the aircraft of the fleet, where it is and what it has on board (the line of Flotte, without the hours); under the slider « Emport », '
@@ -24161,7 +24162,7 @@ _K3511_TRAP = """(() => { let real; window.__crReads = 0; window.__seen = []; wi
       tags=('fuel',), designs=('standard',), screens=True, langs4=True,
       rule='SOG-0992 (the ergonomist, 30 Dec 2026, mock-up « BON »; the user: « la position des aéronefs, et la quantité de carburant à bord »): ONE computation, '
       'modules/aircraft/fleet_state.js through `stateOf` of fleet_state_read.js; the reading leaves AFTER the quote, once per opening and per registration, only for a registration '
-      'of the current fleet, and ONLY when the device holds ALL the reports at the revision of the tree (`holdsAll`, Frame a52b19633c), read in what it holds (`heldPaths`, `read(…, { cached: true })`, Frame c6e149a1d1); fuel on board unknown: said by the line, no « à ajouter ». Invented F-XQ34, F-XQ99, LFXC, LFXD, clock on 12 June 2027. Red before: no line')
+      'of the current fleet, and ONLY when the device holds ALL the reports at the revision of the tree (`holdsAll`, `heldDocs` of the data layer: one pass), nothing ever asked of the repository; fuel on board unknown: said by the line, no « à ajouter ». Invented F-XQ34, F-XQ99, LFXC, LFXD, clock on 12 June 2027. Red before: no line')
 def k3511(c):
     fu_clock(c)
     c.page.add_init_script(_K3511_TRAP)
@@ -24183,10 +24184,9 @@ def k3511(c):
     c.eq(c.js("() => { const s = document.querySelector('[data-module=fuel] [data-acstate]'), l = document.querySelector('[data-module=fuel] [data-acline]'), a = document.querySelector('[data-module=fuel] [data-acadd]');"
               " return [s.previousElementSibling === l, !!a.closest('#fu-ldfuelsay')] }"), [True, True], 'the line stands under the line of the aircraft, « à ajouter » under the slider', what='places')
     reads = c.js("window.__crReads")
-    c.ok(reads >= 4, reads, 'the reports were read (the list and the three reports)')
-    c.eq(c.js("window.__asked"), ['cr/reports/', 'cr/missions.yaml'], 'before any reading, the ONE question of the frame, for what the reports are read from', what='asked')
-    c.eq(c.js("() => [window.__seen.includes('heldPaths'), window.__seen.filter((k, i) => k === 'list').length]"), [True, 0],
-         'ONLY what the device holds: the paths come from `heldPaths`, never from `list` (the tree of the repository) — choosing an aircraft brings no report down', what='held only')
+    c.eq(c.js("window.__asked"), ['cr/missions.yaml', 'cr/reports/'], 'the question of the frame, for what the reports are read from: the V2 register, then the folder of the reports', what='asked')
+    c.eq(c.js("() => [window.__seen.filter(k => k === 'heldDocs').length, window.__one, window.__repo]"), [1, 0, 0],
+         'the reports come in ONE pass (`heldDocs`), none is read one by one, and neither the reports, the fleet nor the airline settings are asked of `list` or `get` (the tree of the repository; the themes of the airline, another reading of Fuel, are not counted): choosing an aircraft brings no report down', what='one pass, held only')
     c.eq(c.js("async () => { const r = (await import('/modules/fuel/meta.js?v=0')).meta.reads; return r.filter(p => /^(cr|airline)\\//.test(p)) }"), [],
          'and Fuel declares neither cr/ nor airline/ in its reads: a declared prefix is brought down whole by the synchronisation pass', what='reads declared')
     # the slider moved: the sentence follows on the spot, and never goes under zero

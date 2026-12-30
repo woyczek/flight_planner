@@ -1190,9 +1190,10 @@ block, so it follows the slider during the gesture. **The reading** is `stateOf`
 registration is in the current airline's fleet; it leaves only when the flight has a registration, AFTER the quote is drawn, once per
 opening of the screen and per registration; out of the fleet, unread, failed: no line, no message. **All or nothing, and only what the device holds** (`heldCtx`; the
 ergonomist, 30 Dec 2026: a state computed on part of the reports would give a stale fuel and aerodrome « avec l'air du vrai »): before any
-reading, ONE question to the frame, `data.holdsAll('cr/reports/')` and `holdsAll('cr/missions.yaml')` (Frame: frame/INTEGRATION.md, under `data.cached`) — does the
-device hold ALL the reports at the revision of the repository tree? No: nothing — no reading, no line, no « à ajouter », no sentence. Yes:
-`stateOf` receives a data layer whose list is `heldPaths` and whose read is `read(…, { cached: true })` (same place) — the kept copy, even old, never an
+reading of a report, the question of the frame (frame/INTEGRATION.md, under `data.cached`): `data.holdsAll('cr/missions.yaml')`, then
+`data.heldDocs('cr/reports/')`, which gives ALL the reports in one pass, or null when the device does not hold them all at the revision of the
+repository tree. No to either: nothing — no line, no « à ajouter », no sentence. Yes: `stateOf` receives a data layer that serves each report
+from that pass (no report read one by one), and the rest (the fleet, the settings, the V2 register) by `read(…, { cached: true })` — never an
 access to the repository: choosing an aircraft brings no report down. For the same reason Fuel does NOT declare `cr/` nor `airline/` in
 `meta.reads` (a declared prefix is brought down whole by the synchronisation pass); what the device holds comes from the screens that
 declare them (Mes vols, Compte rendu, Flotte) — data gathers by use. A device that never opened them: no line, no message. Known limit: the fleet file and
