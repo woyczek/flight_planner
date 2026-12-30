@@ -143,7 +143,7 @@ def state(work):
 def page(lay, st, key, lang):
     """One page of the installer, as a small HTML file: the text of installer_texts.json, its paragraphs, nothing else."""
     text = windows.texts('macos')[key][lang].format(version=st['version'], commit=st['commit'], floor=st['floor'], ceiling=st['ceiling'], folder=FOLDER,
-                                                    **{e['id']: e['name'][lang] for e in lay['entries']})
+                                                    identifier=IDENTIFIER, **{e['id']: e['name'][lang] for e in lay['entries']})
     text = windows.french(text, '\u202f') if lang == 'fr' else text
     body = ''.join(f'<p>{html.escape(part).replace(chr(10), "<br>")}</p>\n' for part in text.split('\n\n'))
     return (f'<!DOCTYPE html>\n<html lang="{lang}"><head><meta charset="utf-8"></head>\n'

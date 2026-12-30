@@ -280,12 +280,24 @@ trial_remove() {
   say "The folder taken away, as the last page of the installer tells the pilot (the Trash, with an administrator's password)"
   kept=$(sudo find "$HOME_OF" -mindepth 1 2> /dev/null | wc -l | tr -d ' ')
   sudo rm -rf "/Applications/SOG Suite"
-  # macOS keeps a line of what it installed; no pilot is asked to take it away, the trial does so to leave the machine as it found it
-  sudo pkgutil --forget "$IDENTIFIER" | clean || true
   if [ -e "$PLACE" ]; then
     echo "::error::the folder of the suite is still there"
     return 1
   fi
+  # the last page of the installer tells the pilot both gestures; each is read here, so that the page says what a run saw:
+  # the folder gone, macOS still keeps the receipt of the package; the line of the page makes it forget it
+  if /usr/sbin/pkgutil --pkg-info "$IDENTIFIER" > /dev/null 2>&1; then
+    echo "the folder taken away, macOS still keeps the receipt of the package $IDENTIFIER (what the last page says)"
+  else
+    echo "::error::the folder taken away, macOS knows no package $IDENTIFIER any more: the last page says it keeps a receipt"
+    return 1
+  fi
+  sudo /usr/sbin/pkgutil --forget "$IDENTIFIER" | clean || true
+  if /usr/sbin/pkgutil --pkg-info "$IDENTIFIER" > /dev/null 2>&1; then
+    echo "::error::« sudo pkgutil --forget $IDENTIFIER », the line of the last page, left the receipt of the package"
+    return 1
+  fi
+  echo "« sudo pkgutil --forget $IDENTIFIER », the line of the last page: macOS knows no such package any more"
   after=$(sudo find "$HOME_OF" -mindepth 1 2> /dev/null | wc -l | tr -d ' ')
   echo "the folder of the suite is gone; $after path(s) of the state of the account stay in its own folder ($kept before the removal)"
   [ "$after" = "$kept" ]
