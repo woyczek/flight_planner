@@ -25398,7 +25398,7 @@ def k3697(c):
     c.check_errors()
 
 
-@case('K3698', 'Route helper at 390 px: the route field does not move when the « Vol Y / Vol Z » buttons stop being offered', 'F',
+@case('K3700', 'Route helper at 390 px: the route field does not move when the « Vol Y / Vol Z » buttons stop being offered', 'F',
       tags=('fuel', 'aerodb', 'layout'), designs=('standard',), screens=False, langs4=False,
       rule='The relay, 31 Dec 2026: the field jumped by 52 px when the row of the skeletons left; red before: it moves up')
 def k3698(c):
