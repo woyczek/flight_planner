@@ -80,7 +80,6 @@ export const TEXTS = {
     'Die gezeichnete Route: Punkt antippen, um ihn einzutragen',
     'La ruta dibujada: toque un punto para escribirlo'
   ],
-  mEmpty: ['La route se dessine ici.', 'The route is drawn here.', 'Hier wird die Route gezeichnet.', 'Aquí se dibuja la ruta.'],
   mIfr: ['aux instruments', 'instrument', 'Instrumentenflug', 'instrumental'],
   mVfr: ['à vue', 'visual', 'Sichtflug', 'visual'],
   mRadial: ['radiale et distance', 'radial and distance', 'Radial und Entfernung', 'radial y distancia'],

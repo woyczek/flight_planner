@@ -111,7 +111,7 @@ function frameFor(scene, view, W, H, still) {
 }
 
 /** Draws the scene; -> [{ x, y, place }]: where each tappable place stands, in the pixels of the drawing. */
-function paint(svg, scene, view, emptyText, still) {
+function paint(svg, scene, view, still) {
   const W = Math.max(200, svg.clientWidth || 360),
     H = Math.max(120, svg.clientHeight || 180),
     spots = [],
@@ -125,14 +125,7 @@ function paint(svg, scene, view, emptyText, still) {
     svg.appendChild(el);
     return el;
   };
-  if (!box) {
-    add('text', {
-      x: W / 2,
-      y: H / 2,
-      'text-anchor': 'middle'
-    }, emptyText);
-    return spots;
-  }
+  if (!box) return spots; // nothing to show: the frame alone
   const X = p => xy(box, view, p)[0],
     Y = p => xy(box, view, p)[1],
     inside = p => X(p) > 0 && X(p) < W && Y(p) > 0 && Y(p) < H,
@@ -279,7 +272,7 @@ export function createRouteStrip(element, host) {
   const shown = () => !host.folded() && !autoFolded && !host.bare();
 
   function redraw() {
-    if (!body.hidden && svg.clientWidth) spots = paint(svg, scene, view, say('mEmpty'), calm);
+    if (!body.hidden && svg.clientWidth) spots = paint(svg, scene, view, calm);
   }
 
   function apply() {
