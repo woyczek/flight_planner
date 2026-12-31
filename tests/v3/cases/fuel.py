@@ -25304,11 +25304,35 @@ def k3695(c):
     c.settle()
     c.eq(c.js(state), 'false', 'nothing to draw: folded', what='bare')
     c.eq((c.doc('cache/fuel/ui.json') or {}).get('routeMapFolded'), None, 'a fold of the screen is not a choice of the pilot', what='unkept')
+
+    def outside(text):
+        # the route changed by something else than the field having the cursor
+        c.js(f"""(v => {{ const f = document.querySelector('{FUEL} [data-k=rtext]'); f.value = v;
+          f.dispatchEvent(new Event('change', {{ bubbles: true }})) }})({json.dumps(text)})""")
+
+    outside('LFXC 4518N00148E LFXD')
+    c.until(f"{state} === 'true'", timeout=8000, what='a first point placed, the field not held: the map opens')
+    outside('LFXC LFXD')
+    c.until(f"{state} === 'false'", timeout=8000, what='no point left: folded again')
     _rh_fill(c, 'LFXC 4518N00148E LFXD')
+    c.wait(1500)
     c.settle()
     c.eq(c.js(state), 'false', 'the field has the cursor: nothing moves above it', what='typing')
     c.page.locator(_RH_FIELD).blur()
-    c.until(f"{state} === 'true'", timeout=8000, what='a point placed, the field left: the map opens')
+    c.until(f"{state} === 'true'", timeout=8000, what='the field left: the map opens')
+    # opened by hand with nothing to show: its frame, no sentence
+    outside('LFXC LFXD')
+    c.until(f"{state} === 'false'", timeout=8000, what='folded')
+    c.tap(f'{FUEL} [data-do="rstrip"]')
+    c.until(f"{state} === 'true'", what='the button stays active')
+    c.eq(c.js(f"document.querySelectorAll('{FUEL} [data-rstrip] svg text').length"), 0, 'the frame only', what='no sentence')
+    # the choice of the pilot wins over the first point placed
+    c.tap(f'{FUEL} [data-do="rstrip"]')
+    c.until(f"{state} === 'false'", what='folded by the pilot')
+    outside('LFXC 4518N00148E LFXD')
+    c.wait(2000)
+    c.settle()
+    c.eq(c.js(state), 'false', 'folded by the pilot: it stays so', what='kept')
     c.check_errors()
 
 
