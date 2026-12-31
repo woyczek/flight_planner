@@ -76,7 +76,9 @@ jobs:
           ls -l "$RUNNER_TEMP/route-core-windows" "$RUNNER_TEMP/route-core-linux"
           windows=$(sha256sum "$RUNNER_TEMP/route-core-windows/route_core_native.dll" | cut -d' ' -f1)
           linux=$(sha256sum "$RUNNER_TEMP/route-core-linux/libroute_core_native.so" | cut -d' ' -f1)
-          [[ "$windows" =~ ^[0-9a-f]{64}$ ]] && [[ "$linux" =~ ^[0-9a-f]{64}$ ]]
+          # one test a line: under « bash -e », « A && B » does not stop the step when A fails
+          [[ "$windows" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$linux" =~ ^[0-9a-f]{64}$ ]]
           echo "the compiled modules of this run: windows-x86_64 sha256 $windows, linux-x86_64 sha256 $linux"
           "$PYTHON" tools/publish_dist.py --ref HEAD --sans-modules --route-core "windows-x86_64=$windows" --route-core "linux-x86_64=$linux" --dist "$RUNNER_TEMP/dist"
           ls -l "$RUNNER_TEMP/dist"

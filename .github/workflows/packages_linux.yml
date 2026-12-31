@@ -182,9 +182,13 @@ jobs:
           test "$(sha256sum /opt/sog-suite/tools/route_core/shipped/libroute_core_native.so | cut -d' ' -f1)" = "$(sha256sum "$RUNNER_TEMP/route-core/libroute_core_native.so" | cut -d' ' -f1)"
           # the command of the menu entries reaches the launcher with a Python at the floor: its help, nothing started
           sog-suite --help > help.txt
-          head -8 help.txt && grep -q -- '--page' help.txt
+          head -8 help.txt
+          grep -q -- '--page' help.txt
           sudo dpkg -r sog-suite
-          test ! -e /opt/sog-suite && test ! -e /usr/bin/sog-suite && ! ls /usr/share/applications/sog-suite-*.desktop 2> /dev/null
+          # one test a line: under « bash -e », « A && B » does not stop the step when A fails
+          test ! -e /opt/sog-suite
+          test ! -e /usr/bin/sog-suite
+          if ls /usr/share/applications/sog-suite-*.desktop 2> /dev/null; then echo "::error::a menu entry of the package is still there"; exit 1; fi
           {
             echo "### The .deb of commit ${GITHUB_SHA:0:10}, on a machine of the image it was built on (a trial)"
             echo "The .deb was installed, started as far as the launcher's help and removed on this machine. The job « rpm » says what it did with the .rpm."
@@ -668,7 +672,11 @@ jobs:
           done < "$RUNNER_TEMP/owned.txt"
           echo "$still of the paths of the package still there"
           test "$still" = 0
-          test ! -e /opt/sog-suite && test ! -e /usr/bin/sog-suite && test ! -e /usr/share/doc/sog-suite && ! ls /usr/share/applications/sog-suite-*.desktop 2> /dev/null
+          # one test a line: under « bash -e », « A && B » does not stop the step when A fails
+          test ! -e /opt/sog-suite
+          test ! -e /usr/bin/sog-suite
+          test ! -e /usr/share/doc/sog-suite
+          if ls /usr/share/applications/sog-suite-*.desktop 2> /dev/null; then echo "::error::a menu entry of the package is still there"; exit 1; fi
           # the state of the account is not the package's: it stays, as on a pilot's computer
           echo "$(sudo find /home/pilot/.local/share/sog-suite /home/pilot/.cache/sog-suite 2> /dev/null | wc -l) paths of the state of the account stay in its home folder"
           echo "The .deb was removed and none of its paths is left." >> "$GITHUB_STEP_SUMMARY"
