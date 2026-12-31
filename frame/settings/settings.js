@@ -409,10 +409,10 @@
       'Mantener mi base al día automáticamente'
     ],
     autoBaseSay: [
-      'Décochée : rien n’est relu sans votre geste et un cycle plus récent n’est plus signalé. Les données gardées restent utilisables.',
-      'Unticked: nothing is read again without your gesture and a newer cycle is no longer signalled. The data kept stay usable.',
-      'Ohne Häkchen: Nichts wird ohne Ihre Aktion neu gelesen, und ein neuerer Zyklus wird nicht mehr gemeldet. Die vorhandenen Daten bleiben nutzbar.',
-      'Sin marcar: nada se relee sin su gesto y ya no se señala un ciclo más reciente. Los datos guardados siguen siendo utilizables.'
+      'Décochée : votre base n’est mise à jour qu’à votre geste et un cycle plus récent n’est plus signalé. Les données gardées restent utilisables. La météo et les routes NAT du jour ne dépendent pas de cette case.',
+      'Unticked: your base is updated only at your request, and a newer cycle is no longer flagged. The data you keep stays usable. The day’s weather and NAT tracks do not depend on this box.',
+      'Nicht angekreuzt: Ihre Datenbasis wird nur auf Ihre Anforderung aktualisiert, und ein neuerer Zyklus wird nicht mehr gemeldet. Die behaltenen Daten bleiben nutzbar. Das Wetter und die NAT-Routen des Tages hängen nicht von diesem Kästchen ab.',
+      'Desmarcada: su base solo se actualiza cuando usted lo pide y ya no se señala un ciclo más reciente. Los datos guardados siguen siendo utilizables. La meteorología y las rutas NAT del día no dependen de esta casilla.'
     ],
     zoneState: {
       absent: ['pas sur cet appareil', 'not on this device', 'nicht auf diesem Gerät', 'no está en este dispositivo'],
