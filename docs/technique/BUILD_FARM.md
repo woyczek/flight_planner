@@ -1168,8 +1168,25 @@ the words and the buttons a screen reader gets from it, and keeps a picture of t
 it started and fails if the suite is installed at the end. It also prints the settings of Windows that decide
 what is shown, and changes none. Limits, all of them: the account is the account of the machine, an
 administrator; the image is GitHub's, in English; the reading is made once. It does not prove what a pilot's
-Windows shows, it is never an advice to him, and no tutorial may use it to teach a way round a protection. **Not
-run yet**: whether a job of GitHub has a desktop to show at all is the first thing its run will say.
+Windows shows, it is never an advice to him, and no tutorial may use it to teach a way round a protection.
+
+First played in run 53004041306 (31 December 2026, head `81e95d5a98`), green. The job has a desktop: Windows 11
+Enterprise, build 26200, Arm, in English, an interactive session, a screen of 1024 x 768, the account an
+administrator. Windows reads the file as `NotSigned`. Nothing about the file appeared at 8 s nor at 20 s; at
+45 s one window had: **« Open File - Security Warning »**, saying « The publisher could not be verified. Are you
+sure you want to run this software? », Publisher « Unknown Publisher », Type « Windows Installer Package », two
+buttons, « Run » and « Cancel », a box « Always ask before opening this file », and the sentence « This file does
+not have a valid digital signature that verifies its publisher. You should only run software from publishers you
+trust. ». Nothing was answered; the suite was not installed. **What that reading is worth**: it is the warning
+the shell gives for a marked file with no valid signature, on that machine. No window of the reputation filter
+of Windows (« Windows protected your PC ») appeared in those 45 s; whether one comes on a pilot's Windows 11
+Home, before this window or after its « Run », **is not known**: none of the settings read was set on the image,
+the file was opened by the shell from a program and not from the file explorer, and what follows an answer was
+not read. The words are the English ones. The four pictures of the screen had the same size to the byte, with
+that window open at the last: the screen of the machine shows something else (a window « Microsoft account » of
+the first start of Windows was there before the opening), so **the pictures of that run prove nothing; the
+words do**. Since then the job also asks each new window for its own picture and prints the first signs of the
+SHA-256 of every picture, so that two identical pictures are seen in the log; not run yet in that form.
 
 Three things follow the remarks on that commit: the artifact of the following package is kept one day, not seven
 (it only goes from a job to another); that package says « TRIAL ONLY, not a version of the suite » in its own
