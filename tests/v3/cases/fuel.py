@@ -25163,7 +25163,8 @@ def k3673(c):
     _rh_open(c)
     kept = c.doc('pilot/ABC/current_flight.json')['route']['text']
     _rh_type(c, 'LFXC VALPE ')
-    c.until(f"({_RH_TOKENS}).includes('BELUN')", timeout=6000, what='the list opens on the empty word after VALPE')
+    # the list of « LFXC » and a space holds BELUN too: the one waited for no longer offers VALPE
+    c.until(f"(t => t.includes('BELUN') && !t.includes('VALPE'))({_RH_TOKENS})", timeout=6000, what='the list opens on the empty word after VALPE')
     got = c.js(_RH_TOKENS)
     c.eq([t for t in got if t in ('XBA', 'BELUN', 'ROCHE', 'PELUN')], ['XBA', 'BELUN', 'ROCHE', 'PELUN'], 'nearest to VALPE first',
          what='order')
