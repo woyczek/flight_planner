@@ -36,7 +36,7 @@
 //                   française complète (« F-BHHH ») qu'aucune proposition ne porte. `hits` : une proposition par type candidat
 //                   (origine « registre français ») ; `says` et `create` { text, where, href } : la ligne du registre et « Créer F-BHHH —
 //                   Compagnie › Flotte » (éteint sous le niveau Courant) ; `absent` { text, link, href } : le registre non déposé, dit
-//                   une fois par montage. Un échec vaut « rien » : la ligne « Aucun aéronef ne correspond. » reste. Entrée : la réponse
+//                   à chaque sortie du champ (la réponse à ce geste). Un échec vaut « rien » : la ligne « Aucun aéronef ne correspond. » reste. Entrée : la réponse
 //                   dans la liste ; le champ quitté (Tab, toucher ailleurs) : dans l'élément [data-acreg] de l'écran, sous le champ, avec
 //                   ses gestes (`hits[].line` : `says`, `take`), le texte gardé ; en attendant, registry.waitText() là où la réponse
 //                   viendra ; une frappe rend la réponse attendue périmée (jamais dessinée) ; le champ quitté et rien à dire (échec,
@@ -171,7 +171,6 @@ export function createAircraftField(host) {
       }
     });
   let stopped = false,
-    absentSaid = false, // « registre non déposé sur ce poste » : une fois par montage
     regSeq = 0, // la dernière question au registre : une frappe ou une autre sortie rend périmée la réponse d'avant
     lineHits = new Map(); // les gestes de la ligne sous le champ (« Prendre F-BHHH », un type) : clé → proposition
 
@@ -376,7 +375,7 @@ export function createAircraftField(host) {
   const frenchReg = text => (m => m ? `F-${m[1]}` : '')(FRENCH_REG.exec(upper(text)));
 
   /** La réponse du registre dite dans la liste du champ : une proposition par type candidat ; sinon « Aucun aéronef ne correspond. »,
-   *  la ligne du registre et « Créer F-BHHH — Compagnie › Flotte » ; ou, une fois par montage, le registre non déposé. Faux : rien à dire
+   *  la ligne du registre et « Créer F-BHHH — Compagnie › Flotte » ; ou le registre non déposé (à chaque sortie). Faux : rien à dire
    *  (la liste n'est pas ouverte). */
   function showRegistry(input, r) {
     shown.clear();
@@ -387,7 +386,7 @@ export function createAircraftField(host) {
       for (const s of body()?.querySelectorAll('[data-acsug] [role="option"] span') || []) s.style.whiteSpace = 'normal';
       return true;
     }
-    const absent = r?.absent && !absentSaid ? r.absent : null;
+    const absent = r?.absent || null; // « registre non déposé » : la réponse à CE geste, dite à chaque sortie
     if (!r?.says && !absent) return false;
     const c = r?.says && sameSite(r.create?.href) ? r.create : null,
       on = (Number(ctx.level) || 1) >= CREATE_LEVEL,
@@ -431,7 +430,6 @@ export function createAircraftField(host) {
     if (r?.says) noteLine('registry', String(r.says));
     noteLine('none', tr(TX.noHit));
     if (absent) {
-      absentSaid = true;
       noteLine('absent', String(absent.text || ''), {
         text: String(absent.link || ''),
         href: String(absent.href || '')
@@ -481,7 +479,7 @@ export function createAircraftField(host) {
   }
   /** La réponse du registre dite sous le champ, quand le pilote l'a quitté : (1) « F-BHHH : DR40 · … (registre français). » et « Prendre
    *  F-BHHH » ; (2a) « … Quel type ? » et un bouton par type ; (2b) la ligne du registre et « Créer F-BHHH — Compagnie › Flotte » ; (4) le
-   *  registre non déposé, une fois par montage ; `r` 'wait' : « Recherche dans le registre français… » ; rien à dire : la ligne se vide. */
+   *  registre non déposé (à chaque sortie) ; `r` 'wait' : « Recherche dans le registre français… » ; rien à dire : la ligne se vide. */
   function lineShow(r) {
     const box = regBox();
     if (!box) return false;
@@ -512,8 +510,7 @@ export function createAircraftField(host) {
       } : {
         off: true
       }));
-    } else if (r?.absent && !absentSaid) {
-      absentSaid = true;
+    } else if (r?.absent) {
       p.textContent = `${r.absent.text || ''} `;
       if (sameSite(r.absent.href)) {
         const a = document.createElement('a');
