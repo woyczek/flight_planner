@@ -267,6 +267,9 @@
     ck('cellSize : plancher 0,1°, GFS 0,25°, inconnu 0,1°', W.cellSize('meteofrance_seamless') === 0.1 && W.cellSize('gfs_seamless') ===
       0.25 && W.cellSize('x') === 0.1);
     ck('modelFor France → Météo-France', W.modelFor(47.2, -1.6).id === 'meteofrance_seamless');
+    ck('SIGMET : la durée de lecture (30 min, celle des observations) et l\'hôte sont exportés, les écrans qui les disent les lisent ici (Réglages, 31 déc. 2026)',
+      W
+      .SIGMET_TTL_MS === 30 * 60e3 && W.SIGMET_HOST === 'aviationweather.gov', `${W.SIGMET_TTL_MS} ${W.SIGMET_HOST}`);
     ck('modelFor Norvège → ICON', W.modelFor(65, 10).id === 'icon_seamless');
     ck('modelFor Atlantique ouest → GFS', W.modelFor(40, -60).id === 'gfs_seamless');
     ck('modelFor longitude 370 lue comme 10 (France)', W.modelFor(47, 370).id === 'meteofrance_seamless');
