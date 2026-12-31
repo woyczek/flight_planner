@@ -25464,7 +25464,7 @@ def k3702(c):
         c.js(f"""(f => f.setSelectionRange({len(before)}, {len(before)}))(document.querySelector('{FUEL} [data-k=rtext]'))""")
         c.page.keyboard.type(typed)
         speed = typed.lstrip(' /')
-        c.until(f"(t => t.length > 0 && t.every(v => v.startsWith('{speed}')))({_RH_TOKENS})", timeout=6000, what=f'the levels after {typed}')
+        c.until(f"(t => t.length > 0 && t.every(v => v.startsWith('{speed}') && v.length > {len(speed)}))({_RH_TOKENS})", timeout=6000, what=f'the levels after {typed}')
         return [v[len(speed):] for v in c.js(_RH_TOKENS)]
 
     for before, after, what in (('LFXC N0120VFR VALPE', ' IFR BELUN LFXD', 'the point where « IFR » starts'),

@@ -40,7 +40,8 @@ const HOLE = /‹([^‹›]*)›/g,
   SPEEDS = ['N0090', 'N0100', 'N0120', 'N0140', 'N0160', 'N0180', 'N0220', 'N0250', 'N0300', 'N0350', 'N0420', 'N0450', 'K0180',
     'K0220', 'M074', 'M078', 'M082'
   ],
-  LEVELS = ['F045', 'F055', 'F065', 'F070', 'F075', 'F080', 'F085', 'F090', 'F095', 'F100', 'F110', 'F120', 'F140', 'F160', 'F180',
+  LEVELS = ['F045', 'F050', 'F055', 'F060', 'F065', 'F070', 'F075', 'F080', 'F085', 'F090', 'F095', 'F100', 'F110', 'F120', 'F140', 'F160',
+    'F180',
     'F200', 'F240', 'F280', 'F320', 'F350', 'F370', 'F390', 'A015', 'A020', 'A025', 'A030', 'A035', 'A045'
   ],
   SPEED_DONE = /^(?:[NK]\d{4}|M\d{3})$/,
@@ -108,6 +109,7 @@ export function contextAt(text, caret, selEnd = caret) {
       start,
       end,
       before: text.slice(0, start),
+      after: text.slice(end),
       word: raw.toUpperCase(),
       prefix: hole ? '' : text.slice(start, caret).toUpperCase(),
       hole: hole || null,
@@ -363,8 +365,19 @@ const nearestFirst = (list, value, target) => target > 0 ? [...list].sort((a, b)
     target)) :
   list;
 
+/** The rules of the part a group belongs to, 'IFR' | 'VFR' | null: the « IFR » / « VFR » that follows its point at once, else
+ *  the rule in force at the cursor, else what a later change implies. */
+function partAt(after, rule) {
+  const words = withoutHoles(after).toUpperCase().split(/[\s,]+/).filter(Boolean),
+    said = w => w === 'IFR' || w === 'VFR';
+  if (said(words[0])) return words[0];
+  if (rule) return rule;
+  const next = words.find(said);
+  return next ? next === 'VFR' ? 'IFR' : 'VFR' : null;
+}
+
 /** Speed first, then level, both glued. `levels`: what may follow ('vfr': VFR only; 'ifr': a level; 'all'). */
-function groupRows(typed, levels, say, t, plan) {
+function groupRows(typed, levels, say, t, plan, part) {
   const speed = /^([NK]\d{4}|M\d{3})/.exec(typed)?.[1];
   if (!speed) {
     if (typed && !SPEED_PART.test(typed)) return [said(say('speedFirst'))];
@@ -378,7 +391,10 @@ function groupRows(typed, levels, say, t, plan) {
     });
   }
   const rest = typed.slice(speed.length),
-    all = levels === 'vfr' ? ['VFR'] : levels === 'ifr' ? LEVELS : ['VFR', ...LEVELS],
+    // AIP France, ENR 1.10: instrument flights keep the levels in tens, visual ones those in 5
+    visual = ['VFR', ...LEVELS.filter(l => l.endsWith('5'))],
+    all = levels === 'vfr' || part === 'VFR' ? visual : part === 'IFR' ? LEVELS.filter(l => l.endsWith('0')) : levels === 'ifr' ?
+    LEVELS : ['VFR', ...LEVELS],
     feet = l => l === 'VFR' ? +plan.levelFt || 0 : +l.slice(1) * 100,
     hits = nearestFirst(all.filter(l => l.startsWith(rest)), feet, rest ? 0 : plan.levelFt);
   // a complete level that is not in the short list is offered all the same: it is what was typed
@@ -536,7 +552,7 @@ export function rowsFor(ctx, env, pool, {
     const levels = label === 'speedVfr' ? 'vfr' : ctx.group ? 'ifr' : 'all',
       typed = typedGroup ?? (on === 'group' ? prefix : ''),
       speed = /^([NK]\d{4}|M\d{3})/.exec(typed)?.[1] || '';
-    return view(say(SPEED_DONE.test(speed) ? 'hLevel' : 'hSpeed'), groupRows(typed, levels, say, t, plan));
+    return view(say(SPEED_DONE.test(speed) ? 'hLevel' : 'hSpeed'), groupRows(typed, levels, say, t, plan, partAt(ctx.after, env.rule)));
   }
   // a beacon and its digits
   const m = /^([A-Z]{2,3})(\d{0,6})$/.exec(prefix),
