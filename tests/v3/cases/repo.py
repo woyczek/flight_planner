@@ -9164,6 +9164,47 @@ def k3271(c):
                     j.thread.join(5)
 
 
+@case('K3272', 'Données: a read that is refused for want of a PLACE (409 busy with `max_reads` and no named job) is not an operation in progress (modules/data/busy.js refuseBusy): nothing is switched off (S.other stays unset, no gesture greyed); a busy that names a running job, or a busy without it, is still an operation',
+      'K', static=True, tags=('launcher', 'data'),
+      rule='the relay (31 Dec 2026, the sheet of Belgium seen by the user): « un manque de place pour une LECTURE ne doit jamais éteindre un geste »')
+def k3272(c):
+    import json
+    import re
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    c.ok(node is not None, 'node is needed', 'node found')
+    src = (c.root / 'modules' / 'data' / 'busy.js').read_text(encoding='utf-8').replace('\r\n', '\n')
+    m = re.search(r'\nexport function refuseBusy\(r, place\) \{\n.*?\n\}\n', src, re.S)
+    c.ok(m is not None, 'refuseBusy found', 'refuseBusy found')
+    fn = m.group(0).replace('export function', 'function')
+    script = fn + r"""
+const S = { at: '', other: null, busy: null, following: false }, calls = [];
+const M = { runningOf: r => (r && r.id ? r : null) };
+const showBusy = (...a) => calls.push(['showBusy', a[1]]);
+const renderBuild = () => calls.push(['render']);
+const follow = () => calls.push(['follow']);
+const out = {};
+const run = (name, r) => { S.other = null; S.busy = null; calls.length = 0; const v = refuseBusy(r, 'head'); out[name] = [v, S.other, S.busy, calls.map(x => x[0])]; };
+run('places', { status: 409, reason: 'busy', reads: 6, max_reads: 6, oldest_read: { id: 'a' } });
+run('places and a job', { status: 409, reason: 'busy', max_reads: 6, running: { id: 'abc', set: 'base', verb: 'update' } });
+run('busy without a job', { status: 409, reason: 'busy' });
+run('a job', { status: 409, reason: 'busy', running: { id: 'abc', set: 'base', verb: 'update' } });
+run('updating', { status: 409, reason: 'updating' });
+run('not a 409', { status: 500, reason: 'busy', max_reads: 6 });
+run('hostile', { status: 409, reason: 'busy', max_reads: '6' });
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0 and r.stdout.strip() != '', r.stderr[-500:], 'the function runs in node')
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    c.eq(out['places'], [False, None, None, []], 'no place for a READ: not an operation, nothing set, nothing drawn', what='places')
+    c.eq([out['places and a job'][0], out['places and a job'][3]], [True, ['showBusy']], 'a job that is named stays an operation, whatever the reads', what='named job')
+    c.eq(out['busy without a job'], [True, {}, None, ['render', 'follow']], 'a busy that names no job and carries no read bound is still the unknown operation (followed)', what='unknown')
+    c.eq(out['a job'][0], True, 'a busy with its job', what='job')
+    c.eq([out['updating'][0], out['not a 409'][0], out['hostile'][0]], [False, False, True], 'updating and a non-409 are not read as busy; a `max_reads` that is not a whole number is not trusted', what='untrusted')
+
+
 @case('K3202', 'The folder of the data follows the form of the suite (tools/data_root.py asks tools/state_roots.py): the ZIP form is `<suite>/data` byte for byte, the installed form (marker installed.txt) is `data` of the folder of '
       'the user, `--data` goes before the marker (the marker is not even read), and `is_default` is true for the folder the function gives and false for any other',
       'K', tags=('launcher',), static=True,
