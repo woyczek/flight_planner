@@ -14393,7 +14393,7 @@ def k3682(c):
          'two signs of the same u (30) at 0: ordered by the second coordinate', what='same u')
 
 
-@case('K3665', "The launcher says WHY it did not keep a chart that was opened (SOG-0999, the ergonomist's condition of 31 Dec 2026: a refusal after a place exists was a mute None, so a retake had nothing to say): `chart_keep.keep(…, said)` adds ONE word of the closed list `KEPT_WORDS` for every refusal (`no-place` the address has none, `no-copy` no readable file, `too-large`, `not-pdf`, `no-disk`, `no-folder`, `list-unreadable` the list of clicks cannot be read, `no-room` the ceiling), a chart kept says nothing, `after()` gives `reading` or the word or nothing (never a text, never an exception), and the page lets only that list through (`chart_open.js`)",
+@case('K3672', "The launcher says WHY it did not keep a chart that was opened (SOG-0999, the ergonomist's condition of 31 Dec 2026: a refusal after a place exists was a mute None, so a retake had nothing to say): `chart_keep.keep(…, said)` adds ONE word of the closed list `KEPT_WORDS` for every refusal (`no-place` the address has none, `no-copy` no readable file, `too-large`, `not-pdf`, `no-disk`, `no-folder`, `list-unreadable` the list of clicks cannot be read, `no-room` the ceiling), a chart kept says nothing, `after()` gives `reading` or the word or nothing (never a text, never an exception), and the page lets only that list through (`chart_open.js`)",
       'K', tags=('chart-pages', 'aerodb'), static=True,
       rule="the ergonomist, 31 Dec 2026: « une raison fermée de refus, quand la carte a une place mais n'a pas été gardée » ; invented data")
 def k3665(c):
