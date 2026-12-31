@@ -1485,6 +1485,8 @@ a page: **run 52935915651, 31 December 2026, head `9e7fe0f0c2`, green**, on the 
 two more refusals of the last control); the closed list of `form.py` held without a change, and that copy ran in
 turn: **run 52937965459, head `9481df4437`, green**, the same eleven jobs. The page text of that head is still the
 older one (no macOS line, no installer named): the trial on a head that carries the new page text is still owed.
+The copy then followed one more change of its owner (blob `480f37770b`: one sentence less in the text under
+« Integrity »), `form.py` again unchanged; not run yet.
 What the first run showed, and the second again:
 the generated file is what `form.py` writes (job « same »); the called module workflow runs as a matrix of two;
 the archive job passed its two controls on an archive made once (52 726 610 bytes); the Windows and Linux builds,
