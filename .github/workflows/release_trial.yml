@@ -5,9 +5,9 @@
 # one day; it reads no secret and no job of it may write. What differs from the run of a version, all of it written in
 # form.py: the trigger (a branch of the farm), the tag (a word, v6.0.0-alpha.8, and the reference of the run is refused if it
 # IS a tag), the called workflows asked for a trial (no tag to compare), the reference the controls read (the commit
-# of the run), the archive made with --ref HEAD, the Git LFS images (carried by the farm, never downloaded), and the
-# end: the last job stops after its control, without the two steps that create the page. Everything below the line
-# of dashes is release.yml with those changes and nothing else.
+# of the run), the archive made with --ref HEAD under the same version word, the Git LFS images (carried by the
+# farm, never downloaded), and the end: the last job stops after its control, without the two steps that create the
+# page. Everything below the line of dashes is release.yml with those changes and nothing else.
 # ---------------------------------------------------------------------------------------------------------------------
 # Page de version GitHub avec les paquets de livraison (SOG-0974). L'utilisateur, 24 déc. 2026 : « Github ne publie pas
 # via actions ? », puis « y compris les packages, sur github, qui devient temporairement site principal ».
@@ -332,7 +332,7 @@ jobs:
           mkdir -p "$out"
           # deux lignes par système, écrites par le contrôle ci-dessus : « --route-core », puis « <système>=<SHA-256> »
           mapfile -t core < "$RUNNER_TEMP/core/args.txt"
-          if ! python -X utf8 tools/publish_dist.py --ref HEAD --dist "$out" "${core[@]}" > "$RUNNER_TEMP/publish_dist.log" 2>&1; then
+          if ! python -X utf8 tools/publish_dist.py "${TAG#v}" --ref HEAD --dist "$out" "${core[@]}" > "$RUNNER_TEMP/publish_dist.log" 2>&1; then
             echo "refus : archive-failed"
             tail -n 80 "$RUNNER_TEMP/publish_dist.log"
             exit 1
