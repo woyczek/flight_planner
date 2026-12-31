@@ -4,8 +4,9 @@
 // utilisables). Donc : coché pour tout sauf exactement `false` (fichier absent, illisible, clé absente, toute autre valeur).
 //   import { autoBaseOf, readAutoBase } from '../../frame/lib/auto_base.js';
 //   autoBaseOf(doc)         pur : la valeur d'un document de réglages déjà lu (doc?.autoBase !== false)
-//   await readAutoBase(reader)   lit device/settings.json par `reader.read(path, { policy: 'cache' })` (le lecteur de la couche de données ou de
-//                           son adaptateur, comme base_absent.js lit device/level.json) ; ne lève jamais : une lecture qui échoue vaut « coché »
+//   await readAutoBase(reader)   lit device/settings.json par `reader.read(path, { policy: 'cache', cached: true })` (le lecteur de la couche de données
+//                           ou de son adaptateur) : ce que l'appareil TIENT, jamais le dépôt (un device/settings.json commité par un membre ne décoche rien chez qui
+//                           ne l'a pas écrit : Sécurisation, 31 déc. 2026, comme aerodb/held.js) ; ne lève jamais : une lecture qui échoue vaut « coché »
 // Pas de réseau, pas de stockage, pas d'écriture : la case de Réglages écrit le fichier, ce module le lit.
 
 /** Le fichier des réglages de l'appareil. */
@@ -17,7 +18,8 @@ export const autoBaseOf = doc => doc?.autoBase !== false;
 /** La valeur lue par `reader` (jamais une exception : un lecteur absent, qui lève ou qui rejette vaut « coché »). */
 export async function readAutoBase(reader) {
   const r = await Promise.resolve().then(() => reader?.read?.(AUTO_BASE_PATH, {
-    policy: 'cache'
+    policy: 'cache',
+    cached: true
   })).catch(() => null);
   return autoBaseOf(r?.value);
 }
