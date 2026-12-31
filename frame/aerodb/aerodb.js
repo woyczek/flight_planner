@@ -3058,6 +3058,8 @@
       },
       /** SOG-0903 : ouvrir une carte par le lanceur de CE poste (chart_open.js, chargé avec la lecture des cartes ; À APPELER DANS LE CLIC) : { ok, via } ; null = rien fait, le lien d'origine reste à suivre. */
       openChart: (url, o = {}) => window.AeroDBChartOpen?.start(url, o, launcher) ?? null,
+      /** SOG-0999 : garder la carte par le lanceur de CE poste SANS l'ouvrir (le `prepare` d'openChart, aucun onglet) : { ok: true, kept? } ou null (rien fait ou refus). Ne lève jamais. */
+      keepChart: (url, o = {}) => chartsJob().then(() => window.AeroDBChartOpen?.keep(url, o, launcher) ?? null, () => null),
       /** Les pages de cartes d'un terrain lues sur CE poste (SPEC § 5 septies, le fichier des pages par le verbe base/charts, lecture seule) et liées à ses fiches (chart_pages.js : le PDF par son empreinte, le nom lu
        *  entier dans le titre ; la page à superposer d'une fiche = sa SEULE page courante calée). { state: 'ok', built, pages, procedures } | { state: 'absent' | 'busy' | 'unavailable' | 'no-launcher' | 'paired' } | { state: 'refused', reason }. `busy` n'est jamais « aucune carte ». */
       chartPages: icao => chartsJob().then(job => window.AeroDBChartPages.pages(job, icao, api.procedures, procEntry, procLib,

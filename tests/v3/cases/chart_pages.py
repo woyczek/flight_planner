@@ -14146,3 +14146,65 @@ def k3660(c):
         got = A._original_bytes(str(data), pages[0]['sha256'], file.stat().st_size) if pages else None
         c.eq([asked, done.get('added') if isinstance(done, dict) else done, [(e['title'], e['cycle']) for e in pages], got], [[['AD-3.LF999.pdf']], 1, [('AD-3.LF999', '2026-11-26')], (None, file.read_bytes())],
              'the read takes the heliport chart, its page is in the file of pages, and its original is served from the place (before: « original absent de ce poste »)', what='original')
+
+
+@case('K3661', "AeroDB.keepChart(url) (SOG-0999, the automatic retake of an original that is not on this workstation): the SAME `prepare` as openChart (POST /__setup/chart-cache/prepare, X-SOG-Setup, body { url } only, the answer read again: only a local link of the form /__cache/<host>/<path>.pdf, never « .. », « // » or an encoded one) WITHOUT a tab and without any navigation: { ok: true } or { ok: true, kept: 'reading' | 'no-room' } when the launcher kept the chart, null for a refusal, an error, an answer out of the form, no answer within the wait, no launcher here, a paired device, an address that is not https; it never throws and never calls window.open",
+      'K', tags=('aerodb', 'chart-pages'), static=True,
+      rule="Features, 31 Dec 2026 (« AeroDB.keepChart(url) → Promise<{ ok: true, kept? } | null> … le même prepare que celui d'openChart, mais SANS window.open ni navigation ») ; the Relais: granted, after K3660 ; Sécurisation's conditions of K1707 (the link followed only of the form /__cache/…)")
+def k3661(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    root = c.root
+    shown = (root / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
+    c.ok(re.search(r"keepChart:\s*\(url, o = \{\}\)\s*=>\s*chartsJob\(\)\.then\(\(\) => window\.AeroDBChartOpen\?\.keep\(url, o, launcher\) \?\? null,\s*\(\) => null\)", shown) is not None, '',
+         'AeroDB.keepChart waits for the reading of the charts (which loads chart_open.js), asks keep with the launcher of THIS workstation and never rejects', what='entry')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: keep was not run')
+        return
+    script = r"""
+const fs = require('fs');
+global.window = global; global.location = { href: 'http://localhost:8000/frame/aerodb/chart_open.js' };
+global.document = { currentScript: { src: 'http://localhost:8000/frame/aerodb/chart_open.js' } };
+let opened = 0; global.open = () => { opened++; return null; };
+const link = '/__cache/www.sia.aviation-civile.gouv.fr/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection/VACH/AD/AD-3.LF999.pdf';
+const url = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection/VACH/AD/AD-3.LF999.pdf';
+const bodies = { ok: [200, { ok: true, link, fetched: true }], reading: [200, { ok: true, link, kept: 'reading' }], room: [200, { ok: true, link, kept: 'no-room' }], odd: [200, { ok: true, link, kept: 'x' }],
+  busy: [409, { ok: false, reason: 'busy' }], bad: [200, { ok: true, link: 'https://evil.example/x.pdf' }], dots: [200, { ok: true, link: '/__cache/www.sia.aviation-civile.gouv.fr/../../etc/x.pdf' }],
+  slashes: [200, { ok: true, link: '//evil.example/__cache/a/b.pdf' }], encoded: [200, { ok: true, link: '/__cache/www.sia.aviation-civile.gouv.fr/%2e%2e/%2E%2E/x.pdf' }],
+  notok: [200, { ok: false, reason: 'url', link }], long: [200, { ok: true, link, pad: 'x'.repeat(6000) }], junk: [200, 'not json'] };
+let mode = 'ok'; const posts = [];
+global.fetch = (u, x) => {
+  posts.push([String(u), x.method, x.headers['X-SOG-Setup'], x.body]);
+  if (mode === 'hang') return new Promise((_, no) => x.signal.addEventListener('abort', () => no(new Error('abort'))));
+  if (mode === 'throw') return Promise.reject(new Error('net'));
+  const [status, b] = bodies[mode];
+  return Promise.resolve({ status, text: async () => typeof b === 'string' ? b : JSON.stringify(b) });
+};
+(0, eval)(fs.readFileSync('frame/aerodb/chart_open.js', 'utf8'));
+const O = window.AeroDBChartOpen;
+const launcher = i => ({ job: async () => null, info: () => i });
+(async () => {
+  const out = {};
+  for (const m of ['ok', 'reading', 'room', 'odd', 'busy', 'bad', 'dots', 'slashes', 'encoded', 'notok', 'long', 'junk', 'throw']) { mode = m; out[m] = await O.keep(url, {}, launcher({})); }
+  mode = 'hang'; out.hang = await O.keep(url, { ms: 80 }, launcher({}));
+  const before = posts.length; mode = 'ok';
+  out.refused = [await O.keep(url, {}, launcher({ lan: true })), await O.keep(url, {}, null), await O.keep(url, {}, { job: async () => null, info: () => null }), await O.keep('http://www.sia.aviation-civile.gouv.fr/x.pdf', {}, launcher({})),
+    await O.keep('javascript:alert(1)', {}, launcher({})), await O.keep(5, {}, launcher({}))];
+  out.asked = posts.length - before; out.posts = posts.slice(0, 1); out.opened = opened; out.api = Object.keys(O);
+  console.log(JSON.stringify(out));
+})();
+"""
+    r = subprocess.run([node, '-e', script], cwd=str(root), capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, (r.stderr or r.stdout)[:400], 'keep runs under Node with a fake launcher', what='node')
+    if r.returncode != 0:
+        return
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    c.eq([out['ok'], out['reading'], out['room'], out['odd']], [{'ok': True}, {'ok': True, 'kept': 'reading'}, {'ok': True, 'kept': 'no-room'}, {'ok': True}],
+         'the launcher kept the chart: { ok: true }, with what it says (reading, no-room) and nothing it invents', what='kept')
+    c.eq([out[k] for k in ('busy', 'bad', 'dots', 'slashes', 'encoded', 'notok', 'long', 'junk', 'throw', 'hang')], [None] * 10,
+         'a refusal, a link of another form, « .. », « // », an encoded one, ok false, a long answer, a non-JSON answer, an error, no answer in time: null, never an exception', what='null')
+    c.eq([out['refused'], out['asked']], [[None] * 6, 0], 'no launcher here, a paired device, no info, an address that is not https, a script, a number: null and no request', what='refused')
+    c.eq(out['posts'], [['http://localhost:8000/__setup/chart-cache/prepare', 'POST', '1', '{"url":"https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection/VACH/AD/AD-3.LF999.pdf"}']],
+         'one POST to the route of the launcher with X-SOG-Setup and the address only', what='request')
+    c.eq([out['opened'], out['api']], [0, ['open', 'start', 'keep']], 'no tab is ever opened by keep', what='no tab')

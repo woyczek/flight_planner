@@ -107,23 +107,45 @@
     };
   }
 
-  /** Dans le clic : { ok, via } (une promesse) ou null (rien fait : pas de lanceur ici, appareil appairé, adresse qui n'est pas https, fenêtre refusée). `launcher` : celui d'AeroDB (job, info). */
-  function start(url, o, launcher) {
+  /** Le lanceur de CE poste, non appairé, et une adresse https : sinon rien n'est fait (le lien d'origine fait son travail). */
+  const usable = (url, launcher) => {
     const info = typeof launcher?.job === 'function' ? launcher.info?.() : null;
-    if (!info || info.lan || typeof url !== 'string' || !/^https:\/\//.test(url)) return null;
-    const w = window.open('', '_blank');
-    if (!w) return null;
+    return !!info && !info.lan && typeof url === 'string' && /^https:\/\//.test(url);
+  };
+  /** Ce que `open` et `keep` demandent à la page : le lanceur est ici, l'adresse du lanceur, la requête. */
+  const environment = () => {
     const root = new URL('../../', HERE).href;
-    return open(w, url, o, {
+    return {
       here: true,
       lan: false,
       root,
       get: (u, x) => fetch(new URL(u, root), x)
-    });
+    };
+  };
+
+  /** Dans le clic : { ok, via } (une promesse) ou null (rien fait : pas de lanceur ici, appareil appairé, adresse qui n'est pas https, fenêtre refusée). `launcher` : celui d'AeroDB (job, info). */
+  function start(url, o, launcher) {
+    if (!usable(url, launcher)) return null;
+    const w = window.open('', '_blank');
+    return w ? open(w, url, o, environment()) : null;
+  }
+
+  /** Garder la carte SANS l'ouvrir (SOG-0999, la reprise d'office d'un original absent : « Superposer ») : le même `prepare` que `open` (mêmes gardes, la réponse relue), aucun onglet, aucune navigation ;
+   *  { ok: true, kept? } ('reading' | 'no-room' : ce que le lanceur dit) ou null (rien fait, un refus, une erreur, une réponse hors forme, ou plus de WAIT_MS ; `o.ms` : l'attente). Jamais d'exception. */
+  async function keep(url, o, launcher) {
+    if (!usable(url, launcher)) return null;
+    const got = await prepare(url, environment(), Number.isFinite(o?.ms) && o.ms > 0 ? o.ms : WAIT_MS);
+    return got ? {
+      ok: true,
+      ...(got.kept ? {
+        kept: got.kept
+      } : {})
+    } : null;
   }
 
   window.AeroDBChartOpen = {
     open,
-    start
+    start,
+    keep
   };
 })();
