@@ -36,7 +36,7 @@ class NoticeText(HTMLParser):
  def __init__(self):super().__init__(convert_charrefs=True);self.stack=[];self.parts=[]
  def handle_starttag(self,tag,attrs):
   if len(attrs)>24 or len({k for k,v in attrs})!=len(attrs):raise Refusal('bad-values','notice attributes unread')
-  value=dict(attrs);hidden=bool(self.stack and self.stack[-1][1])or tag in ('script','style','del','s','strike')or 'hidden'in value or any('deleted'in v.lower()or v=='sdParams'for v in value.get('class','').split())or bool(re.search(r'(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b',value.get('style')or'',re.I))
+  value=dict(attrs);hidden=bool(self.stack and self.stack[-1][1])or tag in ('script','style','del','s','strike')or 'hidden'in value or any('deleted'in v.lower()or v=='sdParams'for v in (value.get('class')or'').split())or bool(re.search(r'(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b',value.get('style')or'',re.I))
   self.parts.append('\n')
   if tag not in self.VOID:
    self.stack.append((tag,hidden))

@@ -23,7 +23,7 @@ from aip.common import MAX_NM, Refusal  # noqa: E402
 from aip.html_tables import PointRegistry, Tables, cells, cover_edition, is_id, nm, point_of  # noqa: E402
 
 FAMILY = 'annex_package'
-READING = 19
+READING = 20
 MAX_PAGES = 64
 MAX_MEMBER_CHARS = 8000000
 _HEADING = re.compile(r'([A-Z]{1,2}\d{1,4}[A-Z]?)\s*\((?:RNAV|RNP)[^)]*\)', re.A)

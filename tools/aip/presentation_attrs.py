@@ -15,8 +15,8 @@ def capture(source,*,visible_only=False):
  class PresentationCapture(Capture):
   def __init__(self):self.bad_depths=[];self.unqualified=set();super().__init__()
   def handle_starttag(self,tag,attrs):
-   value=dict(attrs);marked=tag in ('del','s','strike')or 'hidden'in value or any('deleted'in v.lower()for v in value.get('class','').split())
-   if visible_only:marked=marked or bool({'sdParams'}.intersection(value.get('class','').split()))or bool(re.search(r'(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b',value.get('style')or'',re.I))
+   value=dict(attrs);marked=tag in ('del','s','strike')or 'hidden'in value or any('deleted'in v.lower()for v in (value.get('class')or'').split())
+   if visible_only:marked=marked or bool({'sdParams'}.intersection((value.get('class')or'').split()))or bool(re.search(r'(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b',value.get('style')or'',re.I))
    super().handle_starttag(tag,cell_attributes(tag,attrs))
    if marked and self.elements and self.elements[-1]==tag:self.bad_depths.append(len(self.elements))
    if self.bad_depths:

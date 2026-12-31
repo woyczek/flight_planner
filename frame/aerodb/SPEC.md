@@ -6149,3 +6149,13 @@ and no projection replaces source identity. Hidden/deleted/script content is not
 visible policy. Existing input/object/output bounds and common closed Refusal
 reasons still apply. The shared helper is distributed with the reader; no active
 registration, base/product read, clock, network or preceding-output use is added.
+
+
+### Valueless HTML presentation classes
+
+Source capture normalizes a missing or valueless class attribute to the empty
+class-token sequence before splitting it. It grants no class, visibility or
+identity. Hidden/deleted ancestors continue to taint descendants, including
+cells with a valueless class. Unsupported input still uses the reader's closed
+refusal, never an AttributeError escaping from class tokenization. The Annex
+reading epoch covers its presentation and notice helpers.
