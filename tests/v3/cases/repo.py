@@ -9503,6 +9503,13 @@ def k3279(c):
             open(derived, 'w', encoding='utf-8').write('not json')
             r = run()
             c.eq([r['ok'], r['older']], [True, None], 'a register in place that cannot be read: taken, nothing to compare', what='unreadable held')
+            doc = json.load(open(derived, encoding='utf-8'))
+            doc['date'] = '2031-02-03'
+            json.dump(doc, open(derived, 'w', encoding='utf-8'))
+            registry_fr.publish(os.path.dirname(derived), data)      # a register PUBLISHED by another workstation, with later data
+            os.remove(derived)
+            r = run()
+            c.eq([r['ok'], r['older']], [True, '2031-02-03'], 'only a published register in place (another workstation): older data are said too', what='published held')
             registry_fr.MAX_BYTES = 10
             os.remove(derived)
             r = run()

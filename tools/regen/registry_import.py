@@ -49,6 +49,17 @@ def _head(path):
         return b''
 
 
+def _held_date(base, out):
+    """The date of the data of the register IN PLACE: the most recent of the one kept on this workstation and the one published in the data repository by another workstation (the verb that reads
+    the register prefers the first, so an older file would hide the second); each read by the bounded reader of the register, an unreadable one counts for nothing; None without any."""
+    dates = []
+    for doc in (registry_fr.load(out), registry_fr.load_published(base)):
+        d = doc.get('date') if isinstance(doc, dict) else None
+        if isinstance(d, str) and DAY.match(d):
+            dates.append(d)
+    return max(dates) if dates else None
+
+
 def run(job, args, ctx):
     import base_upload      # the writer of a chosen file: its derivation's tail (publication, models) is the same code
     base = os.path.realpath(str(ctx['data']))
@@ -65,15 +76,14 @@ def run(job, args, ctx):
         return {**empty, 'reason': 'unreadable'}
     job.step(shown['name'], 0, 1, 'fichier')
     out = os.path.join(base, 'local', 'registry')
-    held = registry_fr.load(out)      # the register in place, read bounded by the reader of the register (None: none, or unreadable)
-    was = held.get('date') if isinstance(held, dict) else None
+    was = _held_date(base, out)
     try:
         res = registry_fr.derive(path, out)
     except registry_fr.RegistryError as e:
         return {**empty, 'file': shown, 'reason': 'too-large' if e.code == 'size' else 'unreadable' if e.code == 'read' else 'unrecognised'}
     pub = base_upload._publish_registry(base)
     pub.setdefault('models', base_upload._registry_models(base, False))
-    return {'ok': True, 'source': 'registry_fr', 'file': shown, 'rows': res['rows'], 'skipped': res['skipped'], 'date': res['date'], 'older': was if isinstance(was, str) and DAY.match(was) and DAY.match(res['date']) and res['date'] < was else None, 'published': bool(pub.get('published'))}
+    return {'ok': True, 'source': 'registry_fr', 'file': shown, 'rows': res['rows'], 'skipped': res['skipped'], 'date': res['date'], 'older': was if was and DAY.match(res['date']) and res['date'] < was else None, 'published': bool(pub.get('published'))}
 
 
 VERBS = {('registry', 'import'): (run, check)}
