@@ -402,6 +402,16 @@
       'Eine Zone behalten lädt sie ganz herunter (Frankreich: etwa 6,2\u00a0MiB), am besten im WLAN; eine normal genutzte Zone ist nur teilweise gespeichert.',
       'Guardar una zona la descarga entera (Francia: unos 6,2\u00a0MiB), mejor por wifi; una zona usada normalmente solo se guarda en parte.'
     ],
+    // la case « tenir ma base à jour d'office » (l'ergonome, 31 déc. 2026) : décochée, rien n'est relu sans le geste et un cycle plus récent n'est plus signalé ; par appareil (device/settings.json, clé autoBase)
+    autoBase: ['Tenir ma base à jour d’office', 'Keep my base up to date automatically', 'Meine Basis automatisch aktuell halten',
+      'Mantener mi base al día automáticamente'
+    ],
+    autoBaseSay: [
+      'Décochée : rien n’est relu sans votre geste et un cycle plus récent n’est plus signalé. Les données gardées restent utilisables.',
+      'Unticked: nothing is read again without your gesture and a newer cycle is no longer signalled. The data kept stay usable.',
+      'Ohne Häkchen: Nichts wird ohne Ihre Aktion neu gelesen, und ein neuerer Zyklus wird nicht mehr gemeldet. Die vorhandenen Daten bleiben nutzbar.',
+      'Sin marcar: nada se relee sin su gesto y ya no se señala un ciclo más reciente. Los datos guardados siguen siendo utilizables.'
+    ],
     zoneState: {
       absent: ['pas sur cet appareil', 'not on this device', 'nicht auf diesem Gerät', 'no está en este dispositivo'],
       partial: ['en partie sur cet appareil', 'partly on this device', 'teilweise auf diesem Gerät', 'en parte en este dispositivo'],
@@ -798,7 +808,8 @@
     const {
       view,
       c,
-      t
+      t,
+      prefs
     } = env;
     const dl = view.querySelector('[data-offline]'),
       a = c.aerodb(),
@@ -820,17 +831,19 @@
     if (none) a?.baseAbsent?.({
       home: typeof c.identity?.()?.home === 'string' ? c.identity().home : ''
     }).then(x => {
-      if (x && (x.state === 'stale' || x.canUpdate) && window.AeroDBBaseAbsent?.paint) window.AeroDBBaseAbsent.paint(none, x, {
-        tt: t,
-        esc,
-        api: a.api || a,
-        // le lanceur comme un module le reçoit : info(), request(), et les travaux du poste (regen/job) quand il y en a
-        launcher: {
-          ...(c.jobs?.() || {}),
-          info: () => c.launcher?.() || null,
-          request: c.launcherRequest
-        }
-      });
+      // décochée (« Tenir ma base à jour d'office »), un cycle plus récent n'est plus signalé ici
+      if (x && prefs.autoBase !== false && (x.state === 'stale' || x.canUpdate) && window.AeroDBBaseAbsent?.paint) window
+        .AeroDBBaseAbsent.paint(none, x, {
+          tt: t,
+          esc,
+          api: a.api || a,
+          // le lanceur comme un module le reçoit : info(), request(), et les travaux du poste (regen/job) quand il y en a
+          launcher: {
+            ...(c.jobs?.() || {}),
+            info: () => c.launcher?.() || null,
+            request: c.launcherRequest
+          }
+        });
       else if (x) none.innerHTML =
         `<p class="f-warn">${esc(t(x.text))}</p>${x.action ? `<p data-build><a class="f-btn" href="${esc(t(x.action.href))}"${x.action.newTab ? ' target="_blank" rel="noopener"' : ''}>${esc(t(x.action.label))}</a></p>` : ''}<p class="f-muted">${esc(t(T.noBases))}</p>`;
     }).catch(() => {});

@@ -419,6 +419,15 @@
         l: t(T.levels[n - 1][0])
       }), 'ok');
     }));
+    // « Tenir ma base à jour d'office » (l'ergonome, 31 déc. 2026) : par appareil, dans device/settings.json (clé autoBase, vraie quand rien n'est écrit) ; lue par AeroDB (relectures d'office) et par les modules (base ancienne) ; le fichier est relu avant d'être récrit
+    view.querySelectorAll('[data-autobase]').forEach(i => i.addEventListener('change', async () => {
+      const on = i.checked;
+      await c.own.put('device/settings.json', {
+        ...((await c.own.get('device/settings.json')) || {}),
+        autoBase: on,
+        updated_at: now()
+      });
+    }));
     view.querySelectorAll('[data-u]').forEach(i => i.addEventListener('change', async () => {
       const u = {
         ...us,
