@@ -284,10 +284,10 @@ flight levels, and nothing changes in the sheets. The displayed units and the we
 
 ## Special cases
 
-- **Without an aeronautical base, or with an outdated one**: a block at the top of the quote says so, and offers what
+- **Without an aeronautical base**: a block at the top of the quote says so, and offers what
   this computer allows.
   - On the computer that runs the launcher, without a home aerodrome: “Set my home aerodrome”, which opens Settings › Identity.
-  - With a home aerodrome, or a base of a past cycle: “Update my base”, the same update as in Maintenance › Data, for
+  - With a home aerodrome: “Update my base”, the same update as in Maintenance › Data, for
     the country of that aerodrome; the line below names the sites contacted. If you gave your home aerodrome at the
     first start, this build starts on its own when you click “Prepare a flight”.
   - While it works, the block says “Aeronautical base being built…” and offers “Stop”. After a failure, it gives the
@@ -296,6 +296,9 @@ flight levels, and nothing changes in the sheets. The displayed units and the we
   - On a device without the launcher (a paired phone, for example), the block only says “No aeronautical base: it is
     built on a computer with the launcher.”
   - As long as the base is missing, the Route step counts the flight in a straight line, from departure to arrival.
+- **Base of a past cycle**: it stays valid, the quote is computed as usual and no block is shown. A floating note says so, once per session
+  (“Aeronautical base: cycle 2612; cycle 2613 is in force.”, for example), with “Update”, which opens Maintenance › Data (on a device without the launcher, the sentence alone: it says “on a computer with the launcher”). Below the Full level,
+  this gesture shows the update block at the top of the quote (“Update my base”). Once closed, the note does not come back in the session.
 - On the online version (no launcher, no data access), the screen says “Online version: the quote works here, in a straight line. To calculate a route, with the airways, the departures and the arrivals, install the suite on a computer.” and offers “How to install the suite”, the installation notice, in a new tab.
 - **No sheet**: the quote rests on an estimate of the type, marked “approximate”; import or create a sheet as soon as
   you can.

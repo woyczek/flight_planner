@@ -77,7 +77,8 @@ export const meta = {
     '../../frame/lib/sigmet.js', // les SIGMET du vol (SPEC § 11 bis) ; sigmet.js : crossings, importé par sigmet_route.js
     'route_timing.js', 'auto_words.js', 'mission_names.js',
     'quote_calc.js', 'policy.js', 'policy_view.js', 'open_batch.js', 'app_trans.js', 'fpl_ivao.js', 'fpl_vatsim.js', 'climb_chart.js',
-    'no_base.js', 'auto_wait.js', '../../frame/lib/need_flight.js', '../../frame/lib/need_watch.js', '../../frame/lib/need_memory.js',
+    'no_base.js', '../../frame/lib/auto_base.js', 'auto_wait.js', '../../frame/lib/need_flight.js', '../../frame/lib/need_watch.js',
+    '../../frame/lib/need_memory.js',
     'isa_calc.js', 'stale_line.js', '../data/zone_stale.js', 'route_limits.js',
     'ceiling.js',
     'simbrief_fetch.js',

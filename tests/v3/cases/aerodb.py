@@ -36010,7 +36010,7 @@ def k2291(c):
     c.eq(r['pickJob'], ['{"zones":["fr"],"dry":false,"build":true}'], 'the pickup is the launcher\'s `base/pickup` for the zones named, built after', what='pickup job')
 
 
-@case('K2292', "the card « no base » of Fuel (modules/fuel/no_base.js, the written accord of Features of 21 Dec 2026): it asks `baseAbsent({ home })` with the home aerodrome of the Identity; an OLD base is drawn by the block of AeroDB (update button) and answers "
+@case('K2292', "the card « no base » of Fuel (modules/fuel/no_base.js, the written accord of Features of 21 Dec 2026): it asks `baseAbsent({ home })` with the home aerodrome of the Identity; an OLD base draws NO block (31 Dec 2026) and answers "
       "null (a base exists: the quote is not blocked); an absent base without home leads to Settings › Identity and keeps the line « Vous rejoignez une compagnie ? »; an absent base with a known home offers the update; the line is never under an old base",
       'K', tags=('aerodb',), phone=True,
       rule="Features, 21 Dec 2026 (written accord): « la carte data-nobase appelle AeroDBBaseAbsent.paint pour les états autres que l'état simple ; ctx.help.joinLink reste tel quel, ajouté seulement dans les états SANS base »")
@@ -36025,7 +36025,8 @@ def k2292(c):
         return { ret: ret && ret.state, update: body.querySelectorAll('[data-update]').length, join: body.querySelectorAll('[data-import]').length, href: [...body.querySelectorAll('a.f-btn')].map(a => a.getAttribute('href')), state: [...body.querySelectorAll('[data-state]')].map(e => e.dataset.state) }; };
       return { stale: await card({ fr: old, items: [auto()] }, ''), noHome: await card({}, ''), home: await card({}, 'LFXC'), homeFn: await card({}, 'LFXC', true), fresh: await card({ fr: inForce }, ''), elsewhere: await card({ lan: true }, 'LFXC') };
     }""")
-    c.eq(r['stale'], {'ret': None, 'update': 1, 'join': 0, 'href': [], 'state': ['stale']}, 'an old base: the block with its update button, the card answers null (a base exists), no « Vous rejoignez une compagnie ? » line', what='stale')
+    # the decision of 31 Dec 2026 (the user, then the ergonomist): a base of a past cycle raises NO block any more (one floating note instead, K3636)
+    c.eq(r['stale'], {'ret': None, 'update': 0, 'join': 0, 'href': [], 'state': []}, 'an old base: no block (31 Dec 2026), the card answers null (a base exists), no « Vous rejoignez une compagnie ? » line', what='stale')
     c.eq(r['noHome'], {'ret': 'absent', 'update': 0, 'join': 1, 'href': ['#settings?card=identity&field=home'], 'state': ['absent']}, 'no base and no home: the block drawn by AeroDBBaseAbsent.paint (since the card of Fuel follows the job of the flight) keeps the link to Settings › Identity, the line « Vous rejoignez… » stays', what='no home')
     c.eq(r['home'], {'ret': 'absent', 'update': 1, 'join': 1, 'href': [], 'state': ['absent']}, 'no base and a known home: the update button, the line stays', what='home')
     c.eq(r['homeFn'], r['home'], 'the identity given as a function (the frame) or as an object (the module context) reads the same', what='identity')

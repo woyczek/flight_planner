@@ -24730,3 +24730,78 @@ def k3634(c):
       r.hidden = true; return [before !== 'none', during, getComputedStyle(l).display !== 'none'] }})()""")
     c.eq(shown, [True, 'none', True], 'the line under the field is silent while the register line speaks, back after (red before: both)', what='one line')
     c.check_errors()
+
+
+
+
+@case('K3636', 'Fuel on a base of a PAST cycle: no block above the flight, ONE floating note per session with AeroDB\'s sentence and « Mettre à jour » (Data on the base; '
+      'below the Full level, where Data is closed, the block is drawn here at that gesture); WITHOUT a launcher the sentence alone, no gesture; none when `autoBase` is unticked', 'K',
+      tags=('fuel', 'aerodb'), designs=('standard',), night=False, screens=False,
+      rule="The user, 31 Dec 2026 (« les données périmées restent valides… là, c'est tout le temps, tout en haut ») and the ergonomist's decision the same day, step 1: the state "
+           "`stale` raises no block; one note, level info, once per session and per couple of cycles, with AeroDB's sentence and « Mettre à jour »; `absent` keeps its block; "
+           "`autoBase: false` (device/settings.json) says nothing")
+def k3636(c):
+    old = (datetime.date.fromisoformat(_in_force()) - datetime.timedelta(days=28)).isoformat()
+    docs = flight_docs() + aero_docs(cycle=old, airfields=True)
+    level = lambda n: [['device/level.json', {'level': n}, 'cache']]
+    note = '#fNotes .f-note[data-key="fuel-oldbase"]'
+    block = f'{FUEL} [data-nobase] .f-card'
+    norm = lambda s: re.sub(r'[\s\u00a0\u202f]+', ' ', s or '').strip()
+    said = lambda: [norm(n) for n in c.js('window.__notes || []') if 'est en vigueur' in n]
+    fresh = lambda: c.js('() => { sessionStorage.clear(); return true }')
+
+    def opened(n, extra=(), launcher=None):
+        if launcher:   # a FAKE launcher on this device: its status only (never a real one)
+            c.context.route('**/__setup/status', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(_LAUNCHER_STATUS)))
+        c.open('fuel', docs=docs + level(n) + list(extra), launcher=launcher)
+        wait_quote(c)
+        c.wait(2000)
+
+    opened(3)
+    c.until(f"!!document.querySelector('{note}')", timeout=8000, what='the floating note of the base of a past cycle (red before: a block, no note)')
+    c.eq(c.count(block), 0, 'no block above the flight', what='no block')
+    got = said()
+    c.ok(len(got) == 1 and re.fullmatch(r'Base aéronautique : cycle \d{4}, le \d{4} est en vigueur\. Elle se met à jour sur un poste avec le lanceur\.', got[0]), got,
+         'ONE note: AeroDB\'s sentence, which says « sur un poste avec le lanceur », and NO gesture (red before: « Mettre à jour », a gesture that can do nothing here)', what='note')
+    c.eq(c.count(f'{note} button[data-act]'), 0, 'no launcher on this device: no « Mettre à jour »', what='no gesture')
+    c.shot(f'K3636_perime_{c.width}.png')
+    # the same session, Fuel opened again: not said a second time, and no block either
+    opened(3)
+    c.eq([len(said()), c.count(note), c.count(block)], [0, 0, 0], 'opened again in the same session: no second note, no block', what='once')
+    # the action at the Full level, a launcher on this device: Data, on the base
+    fresh()
+    opened(3, launcher='present')
+    c.until(f"!!document.querySelector('{note} button')", timeout=8000, what='the note again in a new session')
+    c.page.locator(f'{note} button', has_text='Mettre à jour').click()
+    c.until("() => location.search.includes('app=maintenance') && location.hash.startsWith('#data')", timeout=10000, what='« Mettre à jour » opens Données')
+    # below the Full level Data is closed to the device: the block is drawn here, at that gesture only
+    fresh()
+    opened(2, launcher='present')
+    c.until(f"!!document.querySelector('{note} button')", timeout=8000, what='the note at the Everyday level')
+    c.eq(c.count(block), 0, 'no block before the gesture', what='before')
+    c.page.locator(f'{note} button', has_text='Mettre à jour').click()
+    c.until(f"!!document.querySelector('{block} [data-state=\"stale\"]')", timeout=8000, what='the block of the update, drawn at the gesture')
+    c.eq(c.js('() => [location.hash.split("?")[0], location.search.includes("maintenance")]'), ['#fuel', False], 'the gesture stays in Fuel', what='here')
+    # « autoBase » unticked in the settings of this device: nothing said
+    fresh()
+    opened(3, [['device/settings.json', {'autoBase': False}, 'cache']])
+    c.eq([len(said()), c.count(note), c.count(block)], [0, 0, 0], '`autoBase: false`: no note, no block', what='unticked')
+    c.check_errors()
+
+
+@case('K3637', 'The controls of K3636, the gaps keep their block and say no note: NO aeronautical base; a base of a past cycle beside a country asked and never built', 'K',
+      tags=('fuel', 'aerodb'), designs=('standard',), night=False, screens=False,
+      rule="The ergonomist, 31 Dec 2026 (step 1 of « les données périmées restent valides »): only a base of a past cycle loses its block; `absent` keeps it, and so does a country asked and never built")
+def k3637(c):
+    _k258_open(c)
+    c.wait(1500)
+    c.eq([c.count(f'{FUEL} [data-nobase] .f-card') > 0, c.count('#fNotes .f-note[data-key="fuel-oldbase"]')], [True, 0],
+         'no base: the block is still there, no note of a past cycle', what='absent')
+    # a country asked (Sweden, in the coverage) and never built: `stale` for AeroDB, a gap for the pilot
+    old = (datetime.date.fromisoformat(_in_force()) - datetime.timedelta(days=28)).isoformat()
+    c.open('fuel', docs=flight_docs() + aero_docs(cycle=old, airfields=True) + [['cache/data/coverage.json', {'zones': ['fr', 'se']}, 'cache']])
+    wait_quote(c)
+    c.until(f"!!document.querySelector('{FUEL} [data-nobase] [data-state=\"stale\"]')", timeout=8000, what='the block of the gap')
+    c.wait(1500)
+    c.eq(c.count('#fNotes .f-note[data-key="fuel-oldbase"]'), 0, 'a country never built: its block, no note of a past cycle', what='gap')
+    c.check_errors()

@@ -227,9 +227,9 @@ altitudes et les distances à l’écran ; les niveaux restent des niveaux de vo
 
 ## Cas particuliers
 
-- **Sans base aéronautique, ou avec une base périmée** : un bloc en tête du devis le dit, et propose ce que ce poste permet.
+- **Sans base aéronautique** : un bloc en tête du devis le dit, et propose ce que ce poste permet.
   - Sur le poste qui porte le lanceur, sans terrain habituel : « Indiquer mon terrain habituel », qui ouvre Réglages › Identité.
-  - Avec un terrain habituel, ou une base d’un cycle dépassé : « Mettre à jour ma base », la même mise à jour que dans
+  - Avec un terrain habituel : « Mettre à jour ma base », la même mise à jour que dans
     Maintenance › Données, pour le pays de ce terrain ; la ligne du dessous nomme les sites contactés. Si vous avez donné
     votre terrain habituel au premier démarrage, cette construction part seule quand vous cliquez sur « Préparer un vol ».
   - Pendant le travail, le bloc dit « Base aéronautique en construction… » et propose « Arrêter ». Après un échec, il
@@ -238,6 +238,10 @@ altitudes et les distances à l’écran ; les niveaux restent des niveaux de vo
   - Sur un appareil sans lanceur (un téléphone appairé, par exemple), le bloc dit seulement « Aucune base aéronautique :
     elle se construit sur un poste avec le lanceur. »
   - Tant que la base manque, l’étape Route compte le vol en ligne droite, du départ à l’arrivée.
+- **Base d’un cycle dépassé** : elle reste valable, le devis se calcule comme d’habitude et aucun bloc ne s’affiche. Une note flottante le dit, une
+  fois par session (« Base aéronautique : cycle 2612, le 2613 est en vigueur. », par exemple), avec « Mettre à jour », qui ouvre Maintenance › Données (sur un appareil sans lanceur, la phrase seule : elle dit « sur un poste avec le lanceur »).
+  Sous le niveau Complet, ce geste fait paraître en tête du devis le bloc de la mise à jour (« Mettre à jour ma base »). Fermée, la note ne revient
+  pas de la session.
 - Sur la version en ligne (ni lanceur ni accès réglé), l’écran dit « Version en ligne : le devis marche ici, en ligne droite. Pour calculer une route, avec les voies aériennes, les départs et les arrivées, installez la suite sur un ordinateur. » et propose « Comment installer la suite », la notice d’installation, dans un nouvel onglet.
 - **Sans fiche** : le devis repose sur une estimation du type, marquée « approché » ; importez ou créez une fiche dès
   que possible.

@@ -300,10 +300,10 @@ Datenblättern ändert sich nichts. Die angezeigten Einheiten und der Wetterradi
 
 ## Sonderfälle
 
-- **Ohne Luftfahrtbasis oder mit einer veralteten**: Ein Block oben in der Berechnung sagt es und bietet an, was
+- **Ohne Luftfahrtbasis**: Ein Block oben in der Berechnung sagt es und bietet an, was
   dieser Rechner erlaubt.
   - Auf dem Rechner mit dem Starter, ohne Heimatflugplatz: „Meinen Heimatflugplatz angeben“, das Einstellungen › Identität öffnet.
-  - Mit einem Heimatflugplatz oder einer Basis eines abgelaufenen Zyklus: „Meine Basis aktualisieren“, dieselbe
+  - Mit einem Heimatflugplatz: „Meine Basis aktualisieren“, dieselbe
     Aktualisierung wie unter Wartung › Daten, für das Land dieses Flugplatzes; die Zeile darunter nennt die
     kontaktierten Websites. Wenn Sie Ihren Heimatflugplatz beim ersten Start angegeben haben, beginnt dieser Aufbau
     von selbst, sobald Sie auf „Einen Flug vorbereiten“ klicken.
@@ -313,6 +313,10 @@ Datenblättern ändert sich nichts. Die angezeigten Einheiten und der Wetterradi
   - Auf einem Gerät ohne Starter (etwa einem gekoppelten Telefon) sagt der Block nur „Keine Luftfahrtbasis: Sie wird
     auf einem Rechner mit Starter erstellt.“
   - Solange die Basis fehlt, rechnet der Schritt Route den Flug auf der Geraden, vom Abflug bis zur Ankunft.
+- **Basis eines abgelaufenen Zyklus**: Sie bleibt gültig, die Berechnung läuft wie gewohnt und es erscheint kein Block. Eine schwebende Meldung sagt
+  es, einmal pro Sitzung (zum Beispiel „Luftfahrtbasis: Zyklus 2612, Zyklus 2613 ist gültig.“), mit „Aktualisieren“, das Wartung › Daten öffnet (auf einem Gerät ohne Launcher nur der Satz: er sagt „auf einem Rechner mit dem Launcher“).
+  Unterhalb der Stufe Vollständig zeigt diese Schaltfläche den Aktualisierungsblock oben in der Berechnung („Meine Basis aktualisieren“). Einmal
+  geschlossen, kommt die Meldung in der Sitzung nicht wieder.
 - In der Online-Version (kein Starter, kein eingerichteter Zugriff) sagt der Bildschirm „Online-Version: Die Berechnung funktioniert hier als Luftlinie. Um eine Route zu berechnen, mit den Luftstraßen sowie den Abflug- und Anflugverfahren, installieren Sie die Suite auf einem Computer.“ und bietet „So installieren Sie die Suite (auf Englisch)“ an, die Installationsanleitung, in einem neuen Tab.
 - **Ohne Datenblatt**: Die Berechnung beruht auf einer Schätzung des Typs, markiert „ungefähr“; importieren oder
   erstellen Sie so bald wie möglich ein Datenblatt.

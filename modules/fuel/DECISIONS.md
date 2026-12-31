@@ -3425,3 +3425,13 @@ sentence. Case K2249 (red before: the bar never came back on the same screen).
   the wiring only. `sigmet_route.js` stays pure (the Map imports it for the sections).
 - Known gap: the card is reclassified through the aloft rendering; with a failed aloft read a level change waits for the next read.
 - New cases: LFXC and LFXD only, invented FIR identifiers.
+
+## A base of a past cycle raises no block (31 Dec 2026)
+
+The user: « les données périmées restent valides… là, c'est tout le temps, tout en haut. Je veux pouvoir utiliser un airac 2024 si ça me chante. »
+The ergonomist, step 1: the state `stale` raises no block in Fuel; one floating note per session and per couple of cycles, with AeroDB's sentence and
+« Mettre à jour » (Data). `absent` keeps its block; the Route line about out-of-date airways stays.
+
+- Data is closed below the Full level (the rule of 21 Dec 2026: no gesture leads to a closed screen): there the action draws the block in Fuel.
+- `stale` also covers a country asked and never built: a gap, its block stays (even beside a past cycle). The answer does not tell the two apart yet:
+  `pastCycleOnly` reads the publication and the coverage (no sentence parsed), until AeroDB's field.

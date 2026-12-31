@@ -447,6 +447,14 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   the rule of the greyed button, SOG-0568). No new model: a filter over the series (F107).
   The incomplete sheet (the ergonomist, 14 Dec 2026, a defect seen by the user; F444): ONE function, `sheet_gaps.js` « ce qui manque à la
   fiche pour ce calcul », read by « Auto » (the fields the performance model refuses without, `FuelModel.perfGaps`) and by the quote (the cruise TAS and fuel flow).
+  **A base of a PAST cycle raises no block (the user and the ergonomist, 31 Dec 2026; K3636, K3637)**: its data stay valid. AeroDB's state `stale`
+  also covers a country asked and never built: that is a GAP, its block and its gesture stay. Only when every country of the station holds a cycle and
+  one at least is past (`no_base.js` `pastCycleOnly`, from the publication and the coverage; TODO: the field AeroDB is to add) is it said by ONE
+  floating note (`ctx.notify`, level `info`): the answer's own `text` and « Mettre à jour » — only with a launcher on this device (`proc_read.js` `launcherState` 'ok'; without, AeroDB's sentence says « sur un poste avec le lanceur » and the note has NO action, the ergonomist, 31 Dec 2026)
+  (the word of Données), once per session (`sessionStorage`, key `sogFrame:oldbase`, value `{held}:{in force}`). The action opens `?app=maintenance#data`; below the
+  Full level (3), where Data is closed to the device, it draws AeroDB's block at the top of the shown step instead. `autoBase: false` in
+  `device/settings.json` (`readAutoBase` of `frame/lib/auto_base.js`, read from what the device holds; absent or anything else = ticked): nothing is said. `absent` keeps its block. The Map draws no block
+  for such a base and says nothing more.
   **The missing base comes first** (the ergonomist, 15 Dec 2026, lot B; F447): while `AeroDB.baseAbsent()` answers (`no_base.js`, kept in
   `S.noBase`), `missing` says `base` and `say` says nothing; the card at the top speaks alone: no « Aucune fiche » under the level decision,
   no result bar. With a base, the sheet is the cause again (F443). The Sheets tab stays. A base built from the card (AeroDB's job ends,
