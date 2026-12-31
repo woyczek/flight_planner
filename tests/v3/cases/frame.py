@@ -30847,3 +30847,40 @@ def k3650(c):
     c.eq([o['insideAgain']['calls'], o['insideAgain']['rows'], o['insideAgain']['note'], o['insideAgain']['kept']],
          [['F-XQRC', 'F-XQRC'], 0, 'F-XQRC : ZEPHYR 9', 'FXQRC'], 'choosing it asks again with the kept text', what='inside again')
     c.check_errors()
+
+
+_K3651_JS = r"""async () => {
+  const { createAircraftField } = await import('/frame/lib/aircraft_field.js');
+  const root = document.createElement('div');
+  root.innerHTML = '<label><input data-k="zz"></label><div data-acsug hidden></div><div data-acreg hidden></div><button data-away>x</button>';
+  document.body.append(root);
+  const f = createAircraftField({ ctx: { t: r => r[0], lang: 'fr', level: 2, aerodb: { aircraft: () => null } }, body: () => root, gone: () => false,
+    key: 'zz', value: () => 'F-OLDX', pick: () => {}, clear: () => {},
+    registry: async () => ({ absent: { text: 'Registre non déposé sur ce poste.', link: 'Données', href: '?app=data' } }) });
+  const input = root.querySelector('input'), line = root.querySelector('[data-acreg]'), wait = ms => new Promise(r => setTimeout(r, ms));
+  const leave = async (text) => { input.value = text; input.focus(); root.querySelector('[data-away]').focus();
+    await f.onFocusOut({ target: input, relatedTarget: null }); await wait(300); };
+  const out = { left: [], inside: [] };
+  // each exit on an unknown French registration gets the answer to ITS gesture, not once per mount
+  for (const t of ['FXQRA', 'FXQRB', 'FXQRC']) { await leave(t); out.left.push([line.textContent.trim(), line.querySelectorAll('a').length, input.value]); }
+  for (const t of ['FXQRD', 'FXQRE']) {
+    input.value = t; input.focus(); f.onKey({ key: 'Enter', target: input, preventDefault() {} }); await wait(300);
+    out.inside.push(root.querySelector('[data-acsug] [data-note="absent"]')?.textContent.trim() || null);
+  }
+  f.stop(); root.remove();
+  return out;
+}"""
+
+
+@case('K3651', 'The French register, « not deposited »: said at EVERY exit of the field on an unknown French registration (under the field, or in the list on Enter), '
+      'not once per mount: it is the answer to that gesture', 'F',
+      tags=('frame', 'aircraft'), designs=('standard',),
+      rule="Features, 31 Dec 2026, decided by the ergonomist (a field exit that throws away what the pilot typed says so); invented data")
+def k3651(c):
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    o = c.js(_K3651_JS)
+    said = 'Registre non déposé sur ce poste. Données'
+    c.eq(o['left'], [[said, 1, 'FXQRA'], [said, 1, 'FXQRB'], [said, 1, 'FXQRC']],
+         'the pilot gone, three times: the line says it each time, with its link, the text kept (red before: only the first time)', what='left')
+    c.eq(o['inside'], [said] * 2, 'Enter in the field, twice: the list says it each time (red before: never, said once already)', what='inside')
+    c.check_errors()
