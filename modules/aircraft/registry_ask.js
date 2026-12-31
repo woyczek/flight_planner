@@ -45,11 +45,12 @@ export const REG_TX = {
     '{reg}: {type} · {label} (französisches Register).', '{reg}: {type} · {label} (registro francés).'
   ],
   regTake: ['Prendre {reg}', 'Take {reg}', '{reg} übernehmen', 'Tomar {reg}'],
-  // Sécurisation, 31 déc. 2026 : la flotte « Personnel » pas lue sur l'appareil n'est jamais réécrite, et le geste le dit
-  keepUnread: ['{reg} est dans le vol ; pas gardé dans « Personnel » : sa flotte n’a pas pu être lue sur cet appareil.',
-    '{reg} is in the flight; not kept in “Personnel”: its fleet could not be read on this device.',
-    '{reg} ist im Flug; nicht in „Personnel“ behalten: seine Flotte konnte auf diesem Gerät nicht gelesen werden.',
-    '{reg} está en el vuelo; no guardado en «Personnel»: su flota no se pudo leer en este dispositivo.'
+  // Sécurisation, 31 déc. 2026 : la flotte « Personnel » pas lue sur l'appareil n'est jamais réécrite, et le geste le dit ; {fleet} : son nom
+  // dans la langue, lu au catalogue des genres (frame/lib/airline.js KIND_NAMES.perso), jamais recopié ici (l'ergonome, 31 déc. 2026)
+  keepUnread: ['{reg} est dans le vol ; pas gardé dans « {fleet} » : cette flotte n’a pas pu être lue sur cet appareil.',
+    '{reg} is in the flight; not kept in “{fleet}”: this fleet could not be read on this device.',
+    '{reg} ist im Flug; nicht in „{fleet}“ behalten: diese Flotte konnte auf diesem Gerät nicht gelesen werden.',
+    '{reg} está en el vuelo; no guardado en «{fleet}»: esta flota no se pudo leer en este dispositivo.'
   ],
   regWhich: ['{reg} : {label} (registre français). Quel type ?', '{reg}: {label} (French register). Which type?',
     '{reg}: {label} (französisches Register). Welcher Typ?', '{reg}: {label} (registro francés). ¿Qué tipo?'

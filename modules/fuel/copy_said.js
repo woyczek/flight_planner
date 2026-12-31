@@ -58,10 +58,10 @@ import {
  *  site, en anglais partout. */
 export const PORTAL = 'https://www.public.nm.eurocontrol.int/PUBPORTAL/gateway/spec/index.html';
 export const PORTAL_TX = [
-  ['À coller sur ', 'le portail d’Eurocontrol ↗', ', dans « Free Text Editor ».'],
-  ['Paste it on ', 'the Eurocontrol portal ↗', ', in “Free Text Editor”.'],
-  ['Im ', 'Eurocontrol-Portal ↗', ' unter „Free Text Editor“ einfügen.'],
-  ['Péguelo en ', 'el portal de Eurocontrol ↗', ', en «Free Text Editor».']
+  ['À coller sur ', 'le portail d’Eurocontrol ↗', ', dans « Free Text Editor ».'],
+  ['Paste it on ', 'the Eurocontrol portal ↗', ', in “Free Text Editor”.'],
+  ['Im ', 'Eurocontrol-Portal ↗', ' unter „Free Text Editor“ einfügen.'],
+  ['Péguelo en ', 'el portal de Eurocontrol ↗', ', en «Free Text Editor».']
 ];
 /** La ligne sous « Copier pour Eurocontrol » : le lien du portail dans sa phrase ; lang : 'fr' | 'en' | 'de' | 'es'. */
 export function portalLine(lang, esc) {

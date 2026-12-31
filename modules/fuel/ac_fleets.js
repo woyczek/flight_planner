@@ -8,6 +8,9 @@
 //   keepPicked(ctx, hit, tt) → Promise<bool> : une proposition du registre TOUCHÉE est gardée dans la flotte « Personnel » (jamais dans
 //     celle d'une compagnie) ; sa flotte pas lue sur l'appareil : rien n'est écrit et le geste le dit (ctx.notify) ; toute autre ligne : rien
 import * as REGA from '../aircraft/registry_ask.js';
+import {
+  KIND_NAMES
+} from '../../frame/lib/airline.js';
 
 /** La flotte de la compagnie courante (§ 10.38 étape 1, FrameData.airline()) : { code, name, aircraft: [{ registration, type, callsign }], personal }
  *  bornée et nettoyée (un fichier de data/ est une entrée non fiable, § 10.36 : immatriculation 2 à 10 signes, type 2 à 4, indicatif
@@ -56,7 +59,8 @@ export const keepPicked = (ctx, hit, tt) => hit?.source === 'registry' ? REGA.ke
   type: hit.type
 }).catch(() => 'unread').then(ok => {
   if (ok === 'unread' && !ctx.signal?.aborted) ctx.notify?.(tt(REGA.REG_TX.keepUnread, {
-    reg: REGA.frenchReg(hit.registration) || ''
+    reg: REGA.frenchReg(hit.registration) || '',
+    fleet: tt(KIND_NAMES.perso) // le nom de la flotte, au catalogue des genres
   }), 'warn');
   return ok === true;
 }) : Promise.resolve(false);

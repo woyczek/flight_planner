@@ -1833,7 +1833,7 @@ const STYLE = `
 [data-module="fuel"] .fu-acgesture{font-size:var(--sog-fs-small,.9em);line-height:1.35}
 [data-module="fuel"] .fu-acreg{font-size:var(--sog-fs-small,.9em);line-height:1.35}[data-module="fuel"] .fu-acreg p{margin:0 0 4px}[data-module="fuel"] .fu-acreg .f-linkbtn{margin-right:12px}
 /* la liste dit « Aucun aéronef ne correspond. » : la ligne d'état sous le champ (« Aucun aéronef : cherchez-le. ») se tait le temps qu'elle est ouverte (l'ergonome, 21 déc. 2026) */
-[data-module="fuel"] .fu-acfield:has([data-acsug]:not([hidden]) [data-note="none"]) [data-acline]{visibility:hidden}
+[data-module="fuel"] .fu-acfield:has([data-acsug]:not([hidden]) [data-note="none"]) [data-acline]{visibility:hidden} [data-module="fuel"] .fu-acfield:has([data-acreg]:not([hidden])) [data-acline]{display:none}
 [data-module="fuel"] .fu-svg{display:block;max-width:100%;height:auto;touch-action:manipulation}
 [data-module="fuel"] .fu-svg text{font-size:11px;fill:var(--sog-muted)}
 [data-module="fuel"] .fu-grid{stroke:var(--sog-chart-grid);stroke-width:1}

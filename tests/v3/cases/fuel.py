@@ -24697,3 +24697,36 @@ def k3557(c):
     t = norm(c.text(line) or '')
     c.ok(t.endswith('MEN1A, NEPIX'), t, 'the STAR, then its transition by its own name')
     c.check_errors()
+
+
+_K3634_JS = r"""async (lang) => {
+  const AF = await import(new URL('../modules/fuel/ac_fleets.js', location.href).href);
+  const CS = await import(new URL('../modules/fuel/copy_said.js', location.href).href);
+  const i = ['fr', 'en', 'de', 'es'].indexOf(lang), notes = [];
+  const tt = (row, v) => Object.entries(v || {}).reduce((s, [k, x]) => s.split(`{${k}}`).join(x), row[i]);
+  const ctx = { identity: { trigram: 'ABC' }, notify: t => notes.push(t), data: { read: async () => ({ unreadable: true, why: 'offline' }), get: async () => null, put: async () => {} } };
+  await AF.keepPicked(ctx, { source: 'registry', registration: 'F-XQRA', type: 'XQ41' }, tt);
+  return { note: notes[0] || '', portal: CS.portalLine(lang, s => s) } }"""
+
+
+@case('K3634', 'Word retouches of 31 Dec 2026: the fleet not read is named from the catalogue of kinds (« Personnel », « Persönlich »…) with « cette flotte »; '
+      '« Free Text Editor » never breaks; « Aucun aéronef : cherchez-le. » is silent while the register line speaks under the field', 'F',
+      tags=('fuel', 'aircraft'), designs=('standard',), night=False, screens=False, langs4=True,
+      rule="The ergonomist, 31 Dec 2026 (the fleet's name read from frame/lib/airline.js KIND_NAMES, not copied; a label of another site is not cut; "
+           "one line under the field at a time); invented registration")
+def k3634(c):
+    c.open('fuel')
+    o = c.page.evaluate(_K3634_JS, c.lang)
+    want = {'fr': 'F-XQRA est dans le vol ; pas gardé dans « Personnel » : cette flotte n’a pas pu être lue sur cet appareil.',
+            'en': 'F-XQRA is in the flight; not kept in “Personal”: this fleet could not be read on this device.',
+            'de': 'F-XQRA ist im Flug; nicht in „Persönlich“ behalten: diese Flotte konnte auf diesem Gerät nicht gelesen werden.',
+            'es': 'F-XQRA está en el vuelo; no guardado en «Personal»: esta flota no se pudo leer en este dispositivo.'}[c.lang]
+    c.eq(norm(o['note']), norm(want), 'the fleet named from the catalogue, « cette flotte » (red before: « Personnel » in every language, « sa flotte »)', what='note')
+    c.ok('Free\u00a0Text\u00a0Editor' in o['portal'], o['portal'], 'the label of the other site never breaks (red before: plain spaces)')
+    FU = '[data-module="fuel"]'
+    c.until(f"!!document.querySelector('{FU} [data-acline]') && !!document.querySelector('{FU} [data-acreg]')", what='the aircraft field')
+    shown = c.js(f"""(() => {{ const r = document.querySelector('{FU} [data-acreg]'), l = document.querySelector('{FU} [data-acline]');
+      const before = getComputedStyle(l).display; r.textContent = 'F-XQRA'; r.hidden = false; const during = getComputedStyle(l).display;
+      r.hidden = true; return [before !== 'none', during, getComputedStyle(l).display !== 'none'] }})()""")
+    c.eq(shown, [True, 'none', True], 'the line under the field is silent while the register line speaks, back after (red before: both)', what='one line')
+    c.check_errors()
