@@ -236,10 +236,14 @@ trial_nopython() {
       fi
     done
     rpm -qa | sort > /tmp/nopython-after.txt
-    if ! cmp -s /tmp/nopython-before.txt /tmp/nopython-after.txt; then
-      echo "::error::the list of the packages changed with no terminal ($input)"
+    # « comm », of coreutils: the image of Fedora has neither « cmp » nor « diff » (first run 53006545517, red by that)
+    moved=$(comm -3 /tmp/nopython-before.txt /tmp/nopython-after.txt | wc -l)
+    if [ "$moved" != 0 ]; then
+      comm -3 /tmp/nopython-before.txt /tmp/nopython-after.txt | tr -cd '[:print:]\n' | cut -c1-120 | sed -n '1,20p' | sed 's/^/  | /'
+      echo "::error::the list of the packages changed with no terminal ($input): $moved line(s)"
       exit 1
     fi
+    echo "no Python appeared; the list of the packages is the same ($(wc -l < /tmp/nopython-after.txt) packages)"
     played=$((played + 1))
   done
   echo "verdict: on a system without Python and with no terminal ($played plays: nothing to read, a « o » from a pipe, an empty line from a pipe), the launcher stops, installs nothing and the list of the packages does not change; the question itself, which needs a terminal, is not played"
