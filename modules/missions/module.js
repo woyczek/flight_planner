@@ -283,8 +283,14 @@ const TX = {
   svAbandonedV2: ['Abandonnée dans la V2.', 'Dropped in the V2.', 'In der V2 aufgegeben.', 'Abandonada en la V2.'],
   svResume: ['Reprendre', 'Take it back', 'Wieder aufnehmen', 'Retomar'],
   svAbandonedRow: ['abandonnée', 'dropped', 'aufgegeben', 'abandonada'],
-  svDrawOut: ['{n} mission(s) abandonnée(s) écartée(s) du tirage.', '{n} dropped mission(s) left out of the draw.',
-    '{n} aufgegebene Mission(en) aus der Auslosung genommen.', '{n} misión(es) abandonada(s) fuera del sorteo.'
+  // la ligne grise de la carte tirée, selon son rang (l'utilisateur, 31 déc. 2026) : rang 2 une abandonnée, rang 3 une volée
+  drawRank2: ['Vous l’aviez abandonnée ; il n’en reste pas d’autre à voler dans ce filtre.',
+    'You had abandoned it; no other unflown mission is left in this filter.',
+    'Von Ihnen aufgegeben; in diesem Filter ist keine andere ungeflogene Mission übrig.',
+    'La había abandonado; no queda otra misión sin volar en este filtro.'
+  ],
+  drawRank3: ['Déjà volée, comme toutes les missions de ce filtre.', 'Already flown, like every mission of this filter.',
+    'Bereits geflogen, wie alle Missionen dieses Filters.', 'Ya volada, como todas las misiones de este filtro.'
   ],
   svSee: ['Voir', 'Show', 'Anzeigen', 'Ver'],
   svOnlyAb: ['Missions abandonnées seulement', 'Dropped missions only', 'Nur aufgegebene Missionen', 'Solo misiones abandonadas'],
@@ -507,9 +513,6 @@ const TX = {
     'Ninguna misión en el repositorio (missions/mission_registry.yaml).'
   ],
   noHit: ['Aucune mission ne correspond.', 'No mission matches.', 'Keine Mission passt.', 'Ninguna misión coincide.'],
-  allFlown: ['Toutes les missions de ce filtre sont déjà volées.', 'Every mission of this filter has been flown.',
-    'Alle Missionen dieses Filters wurden bereits geflogen.', 'Todas las misiones de este filtro ya se han volado.'
-  ],
   flown: ['volée le {d}', 'flown on {d}', 'geflogen am {d}', 'volada el {d}'],
   prepareConvoy: ['Préparer ce convoyage', 'Prepare this ferry flight', 'Diese Überführung vorbereiten', 'Preparar este traslado'],
   meetCopied: ['Copié : {v}', 'Copied: {v}', 'Kopiert: {v}', 'Copiado: {v}'],
@@ -1631,7 +1634,7 @@ function firstHtml(s, r, m, drawn, why, say) {
     ${zones.length ? `<p data-zones>${esc(s.tt(TX.zonesCount, { n: zones.length }))} : ${esc(zones.slice(0, 7).map(z => [z.id, z.name].filter(Boolean).join(' ')).join(', '))}${zones.length > 7 ? '…' : ''}</p>` : ''}
     ${m && !fly ? dws : '' /* SOG-0441 : la section des tiroirs, peinte par drawers_view.js ; SOG-0459 : posée pour TOUTE mission lue — sa présence ne dit rien, elle reste cachée tant que rien n'est ouvert */}
     ${why}
-    ${fly ? `<div class="f-row ms-actions ms-actflow">${prepareHtml(s, r.id)}` : `<div class="f-row ms-actions" data-f-foot>${prepareHtml(s, r.id)}<span class="ms-actslot" data-actslot></span>`}${m ? `<button type="button" class="ms-todetail" data-do="detail">${esc(s.tt(TX.detail))}</button>` : ''}${drawn ? `<button type="button" data-do="draw">${esc(s.tt(TX.drawAgain))}</button>` : ''}${s.open?.fromReg != null && s.reg ? `<button type="button" data-do="edmodify" data-rid="${s.open.fromReg}">${esc(s.tt(TX.atelier))}</button>` : ''}<button type="button" data-do="back">${esc(s.tt(s.open?.fromReg != null && s.reg ? TX.backToReg : TX.back))}</button></div>${fly ? '<div class="f-row ms-dwfoot" data-f-foot><span class="ms-actslot" data-actslot></span></div>' : ''}${drawn && s.drawOut ? `<p class="f-muted" data-drawout>${esc(s.tt(TX.svDrawOut, { n: s.drawOut }))} <button type="button" class="f-linkbtn" data-do="svshowab">${esc(s.tt(TX.svSee))}</button></p>` : '' /* SOG-0897 : les abandonnées écartées, sous les boutons */}`;
+    ${fly ? `<div class="f-row ms-actions ms-actflow">${prepareHtml(s, r.id)}` : `<div class="f-row ms-actions" data-f-foot>${prepareHtml(s, r.id)}<span class="ms-actslot" data-actslot></span>`}${m ? `<button type="button" class="ms-todetail" data-do="detail">${esc(s.tt(TX.detail))}</button>` : ''}${drawn ? `<button type="button" data-do="draw">${esc(s.tt(TX.drawAgain))}</button>` : ''}${s.open?.fromReg != null && s.reg ? `<button type="button" data-do="edmodify" data-rid="${s.open.fromReg}">${esc(s.tt(TX.atelier))}</button>` : ''}<button type="button" data-do="back">${esc(s.tt(s.open?.fromReg != null && s.reg ? TX.backToReg : TX.back))}</button></div>${fly ? '<div class="f-row ms-dwfoot" data-f-foot><span class="ms-actslot" data-actslot></span></div>' : ''}${drawn && s.drawRank ? `<p class="f-muted" data-drawrank="${s.drawRank + 1}">${esc(s.tt(s.drawRank === 1 ? TX.drawRank2 : TX.drawRank3))}${s.drawRank === 1 ? ` <button type="button" class="f-linkbtn" data-do="svshowab">${esc(s.tt(TX.svSee))}</button>` : ''}</p>` : '' /* le rang de la carte tirée, sous les boutons ; « Voir » mène aux abandons (SOG-0897) */}`;
 }
 /** Une adresse de la Carte pour cette mission (l'application Pilote : la Carte n'est pas dans Compagnie) ; `extra` : map, zone. */
 const mapHref = (r, extra) => `?app=pilot#maps?mission=${encodeURIComponent(r.id)}${Object.entries(extra).filter(([, v]) => v).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('')}`;
@@ -2050,29 +2053,22 @@ function onClick(s, e) {
       s.onlyAb = false;
       return results(s);
     case 'draw': {
-      // parmi les missions du filtre que ce pilote n'a pas volées, au hasard, sans poids ; jamais un départ silencieux
-      // SOG-0897 : une mission que j'ai abandonnée est écartée, et c'est dit, avec « Voir »
+      // trois rangs, le premier non vide gagne, au hasard sans poids dans le rang (l'utilisateur, 31 déc. 2026 : « en priorité les missions
+      // non volées », pas « exclusif » ; « mission abandonnée revient en non volée, mais prio plus faible ») : jamais volées ni abandonnées,
+      // puis celles que j'ai abandonnées, puis les volées ; la ligne grise de la carte tirée dit le rang (firstHtml), sans note à chaque
+      // « Tirer encore » ; jamais un départ silencieux
       s.onlyAb = false;
-      const cand = filtered(s).filter(r => !s.flown.has(r.id)),
-        out = cand.filter(r => FL.followOf(s, r).abandoned),
-        pool = cand.filter(r => !FL.followOf(s, r).abandoned);
-      // la ligne grise de la carte tirée le dit (firstHtml) ; une note seulement quand rien n'est tiré (l'ergonome, 11 déc. : pas de bruit
-      // à chaque « Tirer encore »)
-      s.drawOut = out.length;
-      if (out.length && !pool.length) s.ctx.notify(s.tt(TX.svDrawOut, {
-        n: out.length
-      }), 'info', {
-        key: 'missions-abandoned',
-        ms: 10000,
-        action: {
-          label: s.tt(TX.svSee),
-          run: () => S === s && svShowAb(s)
-        }
-      });
       // SOG-0365 : aucune mission dont le fichier est sur l'appareil — dit, rien n'est tiré
       if (s.tree && !s.rows.some(r => playable(s, r))) return s.ctx.notify(s.tt(TX.noPlayable), 'warn');
-      if (!pool.length) return s.ctx.notify(s.tt(TX.allFlown), 'warn');
-      return openMission(s, pool[Math.floor(Math.random() * pool.length)], true);
+      const all = filtered(s),
+        dropped = r => !!FL.followOf(s, r).abandoned,
+        unflown = all.filter(r => !s.flown.has(r.id)),
+        ranks = [unflown.filter(r => !dropped(r)), unflown.filter(dropped), all.filter(r => s.flown.has(r.id))],
+        rank = ranks.findIndex(x => x.length);
+      // un filtre sans aucune mission : la phrase de la liste, rien n'est tiré
+      if (rank < 0) return s.ctx.notify(s.tt(TX.noHit), 'warn');
+      s.drawRank = rank;
+      return openMission(s, ranks[rank][Math.floor(Math.random() * ranks[rank].length)], true);
     }
     case 'more':
       s.all = true;

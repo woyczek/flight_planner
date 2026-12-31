@@ -162,7 +162,7 @@ def n2(c):
 @case('N3', 'Missions: choose one (a flat summary), draw one among those I have not flown, never a silent start', 'N', tags=('missions',),
       designs=('standard',), screens=False, langs4=True,
       rule='modules/missions SPEC 3: « Choisir » opens the mission with « Préparer ce vol »; « Tirer au sort » draws uniformly among the '
-      'filtered missions not flown by this pilot and offers « Tirer encore »; all flown: said, nothing drawn')
+      'filtered missions not flown by this pilot and offers « Tirer encore »; all flown: one flown mission drawn, said on its grey line (K3547)')
 def n3(c):
     open_missions(c)
     c.tap(f'{M} [data-list] [data-id="X-002A"]')
@@ -192,9 +192,9 @@ def n3(c):
     c.page.fill(f'{M} [data-k="q"]', 'x-003b')
     c.until(f"document.querySelectorAll('{M} [data-list] [data-id]').length === 1", what='only my flown mission left')
     c.tap(f'{M} [data-do="draw"]')
-    c.until("(w) => (window.__notes || []).some(n => n.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() === w)", norm(row(c, 'allFlown')),
-            what='every mission of the filter flown: said')
-    c.ok(bool(c.count(f'{M} [data-pane=list]')), 'nothing drawn', 'the list stays')
+    c.until(f"document.querySelector('{M} [data-pane=mission]')?.dataset.id === 'X-003B'", what='every mission of the filter flown: one is drawn')
+    c.eq(norm(c.text(f'{M} [data-pane=mission] [data-drawrank="3"]') or ''), norm(row(c, 'drawRank3')), 'and said on its grey line',
+         what='rank 3')
 
 
 @case('N4', 'Missions: « Préparer ce vol » gives Fuel the flight of the mission; a route in progress asked first; a started flight refused',
@@ -18998,13 +18998,16 @@ def n310(c):
     c.page.select_option(f'{M} [data-k="family"]', 'TESTALPHA')
     c.until(f"document.querySelectorAll('{M} [data-list] [data-id]').length === 2", what='TESTALPHA')
     c.tap(f'{M} [data-do="draw"]')
-    c.until(f"!!document.querySelector('{M} [data-pane=mission][data-id=\"X-001A\"]')", what='the draw takes the other one')
-    out = f'{M} [data-pane=mission] [data-drawout]'
-    c.until(f"!!document.querySelector('{out}')", what='the line of the draw')
-    c.eq([norm(c.text(out) or ''), c.count('#fNotes .f-note[data-key="missions-abandoned"]'),
-          c.js(f"!!document.querySelector('{M} [data-pane=mission] .ms-actions ~ [data-drawout]')")],
-         [norm(rowp(c, 'svDrawOut', 1) + ' Voir'), 0, True],
-         'a grey line under the buttons of the drawn card, « Voir » (the ergonomist, 11 Dec); no floating note', what='draw line')
+    c.until(f"!!document.querySelector('{M} [data-pane=mission][data-id=\"X-001A\"]')", what='the draw takes the never-flown one first (K3547)')
+    c.eq(c.count(f'{M} [data-pane=mission] [data-drawrank]'), 0, 'rank 1: no grey line', what='rank 1')
+    c.tap(f'{M} [data-do="back"]')
+    c.page.fill(f'{M} [data-k="q"]', 'x-002a')
+    c.until(f"document.querySelectorAll('{M} [data-list] [data-id]').length === 1", what='only the dropped one left')
+    c.tap(f'{M} [data-do="draw"]')
+    out = f'{M} [data-pane=mission] [data-drawrank="2"]'
+    c.until(f"!!document.querySelector('{out}')", what='the dropped one drawn, said on its line')
+    c.eq([norm(c.text(out) or ''), c.js(f"!!document.querySelector('{M} [data-pane=mission] .ms-actions ~ [data-drawrank]')")],
+         [norm(row(c, 'drawRank2') + ' Voir'), True], 'a grey line under the buttons of the drawn card, « Voir »', what='draw line')
     c.tap(f'{M} [data-pane=mission] [data-do="draw"]')
     c.until(f"!!document.querySelector('{out}')", what='« Tirer encore » says it again, in the card')
     c.eq(c.count('#fNotes .f-note'), 0, 'no note at each draw', what='no noise')
@@ -19013,7 +19016,7 @@ def n310(c):
     c.until(f"!!document.querySelector('{M} [data-onlyab]')", what='« Voir »: the dropped missions only')
     c.eq(ids(c), ['X-002A'], 'only the dropped mission', what='only dropped')
     c.tap(f'{M} [data-do="svall"]')
-    c.until(f"document.querySelectorAll('{M} [data-list] [data-id]').length === 2", what='« Tout montrer »')
+    c.until(f"!document.querySelector('{M} [data-onlyab]') && document.querySelectorAll('{M} [data-list] [data-id]').length === 1", what='« Tout montrer » (the search kept)')
     sv_open(c, 'X-002A')
     c.eq(norm(c.text(f'{M} [data-pane=mission] [data-abandoned]') or ''), norm(row(c, 'svAbandoned')), 'the sheet says it', what='sheet')
     sv_detail(c)
@@ -23131,3 +23134,44 @@ def n416(c):
     through('__letDraw', 'the whole sheet drawn again')
     c.check_errors()
     c.js(_DW_CLEAR)
+
+
+@case('K3547', 'Missions: « Tirer au sort » in three ranks — never flown nor dropped first, then my dropped ones, then the flown ones, each said '
+      'on the grey line of the drawn card; a filter with no mission says the list\'s sentence', 'N', tags=('missions',), designs=('standard',),
+      screens=False, langs4=False,
+      rule="The user, 31 Dec 2026: « j'avais demandé « en priorité les missions non volées ». là, c'est « exclusif » » and « mission abandonnée "
+           "revient en « non volée », mais prio plus faible que « non volée du tout » »; the ergonomist's words; invented missions")
+def k3547(c):
+    sv_mount(c, [report(1, 'X-003B', 'ABC'), ['pilot/ABC/suivi/X-002A.json', {'schema': 1, 'mission': 'X-002A', 'notes': '', 'abandonedAt': '2026-12-30'}, 'document']])
+    c.until(f"!!document.querySelector('{M} [data-list] [data-id=\"X-002A\"] [data-abandoned]')", what='my drop is read')
+    line = f'{M} [data-pane=mission] [data-drawrank]'
+
+    def drawn(q, n=1):
+        c.page.fill(f'{M} [data-k="q"]', q)
+        c.until(f"document.querySelectorAll('{M} [data-list] [data-id]').length === {n}", what=f'the filter « {q} »')
+        got = set()
+        for _ in range(4):
+            c.page.evaluate(f"(() => {{ const p = document.querySelector('{M} [data-pane=mission]'); if (p) p.dataset.id = '' }})()")
+            c.tap(f'{M} [data-do="draw"]')
+            c.until(f"!!document.querySelector('{M} [data-pane=mission]')?.dataset.id", what='a mission drawn')
+            got.add(c.js(f"document.querySelector('{M} [data-pane=mission]').dataset.id"))
+        said = [c.js(f"document.querySelector('{line}')?.dataset.drawrank || ''"), norm(c.text(line) or '')]
+        c.tap(f'{M} [data-do="back"]')
+        c.until(f"!!document.querySelector('{M} [data-pane=list]')", what='back to the list')
+        return sorted(got), said
+
+    _rf_open(c)
+    c.page.select_option(f'{M} [data-k="family"]', 'TESTALPHA')
+    c.eq(drawn('', 2), (['X-001A'], ['', '']), 'a never-flown one and a dropped one: never the dropped one (red before: the same, kept)', what='rank 1')
+    c.eq(drawn('x-002a'), (['X-002A'], ['2', norm(row(c, 'drawRank2') + ' Voir')]),
+         'only a dropped one: drawn, and said (red before: nothing drawn, « écartées »)', what='rank 2')
+    c.page.select_option(f'{M} [data-k="family"]', '')
+    c.eq(drawn('x-003b'), (['X-003B'], ['3', norm(row(c, 'drawRank3'))]), 'all flown: one drawn, and said (red before: nothing drawn)',
+         what='rank 3')
+    c.page.fill(f'{M} [data-k="q"]', 'zzzz')
+    c.until(f"document.querySelectorAll('{M} [data-list] [data-id]').length === 0", what='a filter with no mission')
+    c.tap(f'{M} [data-do="draw"]')
+    c.until("(w) => (window.__notes || []).some(n => n.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() === w)", norm(row(c, 'noHit')),
+            what='the list\'s sentence, not « déjà volées » (red before)')
+    c.ok(bool(c.count(f'{M} [data-pane=list]')), 'nothing drawn', 'the list stays')
+    c.check_errors()

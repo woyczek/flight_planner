@@ -76,9 +76,12 @@ on the same data. The CPCO (authoring) stays V2 until rebuilt as the third appli
   registry's activity (`type`, `subtype`: MEDEVAC, BFM), callsigns and teams (name, service, type: SAMU66, SAMU, H135) and the ICAO codes
   of the aerodromes; what it reads is written under the field (SOG-0009, N6).
 - **"Choisir"** on a row opens the mission (§ 5) with "Préparer ce vol"; **"Tirer au sort"** at the top draws one
-  mission among those **not yet flown by this pilot** and matching the current filters, shows it the same way, and
-  offers "Tirer encore" (one more draw) — never a silent auto-start. The draw is uniform; no weighting. Every mission of the
-  filter flown: said in a notification, nothing drawn. Case N3 (lot 2: the mission is shown as a flat summary — title,
+  mission among those matching the current filters, **in three ranks, the first non-empty one wins** (the user, 31 Dec 2026: « en
+  priorité les missions non volées », not exclusive): never flown nor dropped by this pilot, then the ones I dropped, then the flown
+  ones; uniform within the rank, no weighting. It shows it the same way and offers "Tirer encore" — never a silent auto-start. A drawn
+  card of rank 2 or 3 says it on a grey line under its buttons (« Vous l’aviez abandonnée ; il n’en reste pas d’autre à voler dans ce
+  filtre. Voir » / « Déjà volée, comme toutes les missions de ce filtre. »), no notification. A filter with no mission: the list's
+  « Aucune mission ne correspond. » in a notification, nothing drawn. Cases N3, K3547 (lot 2: the mission is shown as a flat summary — title,
   operation, route, aircraft, estimated block, summary, notes — until the reader of § 5).
 - **The mission sheet in two levels** (V3 spec § 10.45, SOG-0051; replaces the flat summary of lot 2). **First page**, seven
   elements at most: the title with id and family; the category line (activity, subtype, the airline's category of § 10.38) with
@@ -183,8 +186,8 @@ on the same data. The CPCO (authoring) stays V2 until rebuilt as the third appli
   the field says « Une note sur cette mission » and, under it, « rangée dans votre dossier du dépôt : lisible par qui a accès au
   dépôt ». A dropped mission's Suivi STARTS with « Abandonnée le … Reprendre », in place of « Pas encore volée. » (the maquette).
   Cases N309, N310.
-- **The draw** leaves my dropped missions out, never in silence: a grey line under the buttons of the drawn card, « n mission(s)
-  abandonnée(s) écartée(s) du tirage. Voir » (the list, dropped missions only, « Tout montrer »); a note only when nothing is drawn. The list row, the sheet and the Registry row say « abandonnée ».
+- **The draw** takes my dropped missions after the never-flown ones (rank 2, § 3): its grey line ends with « Voir » (the list, dropped
+  missions only, « Tout montrer »). The list row, the sheet and the Registry row say « abandonnée ».
   Case N310.
 - **The V2** is read, never rewritten nor purged: its « Volée le » kept when no report gives a date, marked « saisi dans la V2 »;
   « abandonnée » is my starting point (« Reprendre » writes MY file); the other statuses shown as they are (« Statut dans la V2 : planifiée »); its notes in a read-only block « Notes de la V2 » with « Reprendre dans mes notes ». suivi.yaml (read at the
