@@ -43253,3 +43253,33 @@ def k3620(c):
          'the best of the chain is kept with ITS exclusions (the second retry, worse, is played from the first but not kept)', what='chain')
     c.eq(play(route('A', 300.0, 1), [ValueError('Aucune route')]), ('A', 0, 0, [None]),
          'a retry that finds no route applies nothing (K376), and has nothing to keep', what='failed')
+
+
+@case('K3621', 'Route engine: a FRA book of the flight\'s cycle that arrives changes the signature of the kept results (route/compute) — a route computed without it is never served once it is there, nor after it is taken again',
+      'K', static=True,
+      rule='AeroDB and Optimisation, 31 Dec 2026 (the rule « RAD and FRA of the same cycle, taken together »): the key of the results cache carries the print of the FRA book (`results_cache.signature` → `plan.fingerprint`, `fra.FRA_FILE` among the prints of the Nav); without a FRA book of the cycle the routes at FL230 and above were two to three times the direct (LFPG → LFML FL270: 1 079 NM for 352), with it they are normal. The case proves the print on the path the verb takes (`regen/route._decide`), with a throw-away folder and an invented book.')
+def k3621(c):
+    import gzip
+    import os
+    import sys
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    from regen import route as R
+    from route_engine import results_cache as RC
+    with tempfile.TemporaryDirectory() as td:
+        data = os.path.join(td, 'data')
+        os.makedirs(os.path.join(data, 'sia', 'base'))
+        rad, _, fra0 = R._decide(data, '2026-12-25')
+        before = RC.signature(data, rad, fra0)
+        path = R.cycle_file(data, 'fra', '2026-12-24')      # the start of the AIRAC cycle of the flight
+        os.makedirs(os.path.dirname(path))
+        with gzip.open(path, 'wt', encoding='utf-8') as f:
+            f.write('[]')
+        rad1, _, fra1 = R._decide(data, '2026-12-25')
+        laid = RC.signature(data, rad1, fra1)
+        with gzip.open(path, 'wt', encoding='utf-8') as f:      # the same cycle taken again: another book
+            f.write('[' + ' ' * 64 + ']')
+        again = RC.signature(data, rad1, fra1)
+        stale = R._decide(data, '2027-02-20')[2]      # a flight of a later cycle: this book is not its book
+    c.eq((fra0, os.path.normcase(fra1 or '') == os.path.normcase(path), before != laid, laid != again, stale), (None, True, True, True, None),
+         'no FRA book: none read; the book of the cycle laid: read, and the signature changes; taken again: it changes again; a flight of another cycle does not read it', what='signature')
