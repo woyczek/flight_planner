@@ -25312,6 +25312,35 @@ def k3695(c):
     c.check_errors()
 
 
+@case('K3696', 'Route helper, the Z skeleton filled BY HAND, typed fast then slowly, no line taken: a space (or the « / » of a group) typed '
+      'after a word that a blank follows goes into that blank — the field left says « LFXC N0120VFR VALPE/N0140F080 IFR BELUN LFXD »; a blank '
+      'touched is selected whole', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule='The relay and the ergonomist, 31 Dec 2026 (the gravest): the word typed after a filled blank landed before « IFR », a form ENR 1.10 '
+           'does not admit; red before: the field kept the blanks and the words out of order')
+def k3696(c):
+    _rh_open(c)
+    z = f'{FUEL} [data-do="rtpl"][data-tpl="Z"]'
+    wanted = 'LFXC N0120VFR VALPE/N0140F080 IFR BELUN LFXD'
+    for sep, delay in ((' ', 0), ('/', 120)):
+        _rh_fill(c, '')
+        c.page.locator(_RH_FIELD).blur()
+        c.until(f"(e => !!e && !e.closest('[hidden]') && !e.hidden)(document.querySelector('{FUEL} [data-do=rtpl][data-tpl=Z]'))",
+                timeout=8000, what='the skeleton is offered')
+        c.tap(z)
+        c.until(f"{_RH_VALUE}.includes('‹')", what='the skeleton, its blanks')
+        c.page.keyboard.type(f'N0120VFR VALPE{sep}N0140F080 BELUN', delay=delay)
+        c.page.locator(_RH_FIELD).blur()
+        c.settle()
+        c.eq(c.js(_RH_VALUE).strip(), wanted, 'typed blank after blank', what=f'delay {delay}')
+    # a blank touched is taken whole: what is typed replaces it
+    _rh_fill(c, 'LFXC VALPE/‹vitesse› LFXD')
+    c.js(f"(f => {{ const at = f.value.indexOf('‹') + 3; f.setSelectionRange(at, at) }})(document.querySelector('{FUEL} [data-k=rtext]'))")
+    c.page.locator(_RH_FIELD).dispatch_event('click')
+    c.eq(c.js(f"(f => f.value.slice(f.selectionStart, f.selectionEnd))(document.querySelector('{FUEL} [data-k=rtext]'))"),
+         '‹vitesse›', 'the whole blank', what='touched')
+    c.check_errors()
+
+
 @case('K3692', 'SOG-1006, the field keeps what the pilot writes: a Z flight typed in the route field, the field left — the text of the field still has its '
       'speed and level groups and its « VFR » / « IFR » (« N0110VFR » alone after a point, « XBA/N0150F080 »), the letter read is Z, and the three outputs '
       '(Eurocontrol copy, IVAO, VATSIM) write Z and every group', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
