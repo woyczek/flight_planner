@@ -8,8 +8,8 @@
 #    and its .sha256; anything else in it is not read) and « route-core-linux-x86_64 » (three files, flat). It leaves
 #    « installer-linux-deb »: one file, sog-suite_<version>_amd64.deb, and « installer-linux-rpm »: one file,
 #    sog-suite-<version>-1.x86_64.rpm, the version written as asked (6.0.0-alpha.8; the package says 6.0.0~alpha.8
-#    INSIDE, never in the name of its file), kept one day. With « trial », and only then, two more artifacts the
-#    jobs of the trial read:
+#    INSIDE, never in the name of its file), kept one day. With « trial » AND « trial_files » (refused without « trial »), two more artifacts the
+#    jobs of the farm's trial read:
 #    « sog-suite-linux-packages » and « trial-only-next-number-not-a-version »;
 #  - NO ARCHIVE IS MADE HERE (the ergonomist, 31 Dec 2026): the archive is judged first (desktop/installed/
 #    delivered.py: its SHA-256 computed here against its .sha256, its version the one asked, its commit the commit
@@ -42,6 +42,11 @@ on:
         type: boolean
         required: false
         default: false
+      trial_files:
+        description: 'With « trial » only: also leave the artifacts the jobs of the trial of the farm read'
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
 defaults:
@@ -59,10 +64,17 @@ jobs:
       VERSION: ${{ inputs.version }}
       TAG: ${{ inputs.tag }}
       TRIAL: ${{ inputs.trial && 'yes' || 'no' }}
+      TRIAL_FILES: ${{ inputs.trial_files && 'yes' || 'no' }}
     steps:
       - name: A version, and a trial or the tag of this run, or nothing
         run: |
-          echo "$VERSION" | grep -qxE '[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(-(alpha|beta|rc)\.[0-9]{1,3})?' || { echo "::error::the version asked is not a version"; exit 1; }
+          # a word is judged WHOLE: « [[ =~ ]] » with both ends, never a grep, which reads line by line and would let a
+          # second line through
+          [[ "$VERSION" =~ ^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(-(alpha|beta|rc)\.[0-9]{1,3})?$ ]] || { echo "::error::the version asked is not a version"; exit 1; }
+          case "$TRIAL_FILES-$TRIAL" in
+            yes-yes|no-yes|no-no) ;;
+            *) echo "::error::the files of a trial are asked of a trial only"; exit 1 ;;
+          esac
           case "$TRIAL" in
             yes)
               test -z "$TAG" || { echo "::error::a trial names no tag"; exit 1; }
@@ -149,13 +161,13 @@ jobs:
           if-no-files-found: error
       # --- a trial only, from here: what the jobs of packages_linux.yml read. Never in the run of a version ---
       - name: 'Trial only: the two packages with their sums, as the jobs of the trial take them'
-        if: ${{ inputs.trial }}
+        if: ${{ inputs.trial && inputs.trial_files }}
         run: |
           mkdir out
           cp deb/*.deb rpm/*.rpm out/
           (cd out && sha256sum -- * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt . && ls -l)
       - name: 'Trial only: the same suite under the number that follows, for the trial of the upgrade (never a version)'
-        if: ${{ inputs.trial }}
+        if: ${{ inputs.trial && inputs.trial_files }}
         run: |
           # the same archive staged again with ONE file changed (version.json says the following number): two
           # packages named « trial-only- », which say what they are first in their description. No version of
@@ -171,7 +183,7 @@ jobs:
           dpkg-deb --field next/*.deb Version Description | head -4
           rpm -qp --nosignature --qf '%{VERSION}\n%{DESCRIPTION}\n' next/*.rpm | head -3
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ inputs.trial }}
+        if: ${{ inputs.trial && inputs.trial_files }}
         with:
           name: trial-only-next-number-not-a-version
           path: next/
@@ -179,7 +191,7 @@ jobs:
           compression-level: 0
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ inputs.trial }}
+        if: ${{ inputs.trial && inputs.trial_files }}
         with:
           name: sog-suite-linux-packages
           path: out/
