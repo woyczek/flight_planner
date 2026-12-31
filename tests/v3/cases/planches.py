@@ -3774,6 +3774,40 @@ console.log(JSON.stringify(out));
              f'{lang}: the title: « <name>, encart », without a name the nature first; the sheet of an aerodrome keeps its plan word', what=f'title {lang}')
 
 
+@case('K3671', 'Cartes: the line of a heliport sheet that no runway calibrates — « <name>, encart » with the word « pas de piste pour la caler », and its detail says there is no runway to calibrate it on; the sheet of an aerodrome beside it keeps « plan du terrain » and « extrémités de piste introuvables » (SOG-1000, the picture for the ergonomist)',
+      'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=True, night=False,
+      rule='SOG-1000, the ergonomist 31 Dec 2026: the second sheet of a heliport is an « encart »; without runway ends it says so; K3662 holds the words, this case shows them on the screen at 390')
+def k3671(c):
+    i = ['fr', 'en', 'de', 'es'].index(c.lang)
+    inset = ['encart', 'inset', 'Nebenkarte', 'recuadro'][i]
+    plan_word = PLAN_WORD[c.lang]
+    short = {'fr': ['pas de piste pour la caler', 'extrémités de piste introuvables'], 'en': ['no runway to calibrate it on', 'runway ends not found'], 'de': ['keine Piste zum Kalibrieren', 'Pistenenden nicht gefunden'],
+             'es': ['sin pista para calibrarla', 'extremos de pista no encontrados']}[c.lang]
+    long_ = {'fr': ['cette carte n’a pas de piste sur laquelle la caler d’office', 'les deux extrémités de piste n’ont pas été trouvées'],
+             'en': ['this chart has no runway to calibrate it on automatically', 'the two runway ends were not found'],
+             'de': ['diese Karte hat keine Piste, an der sie automatisch kalibriert werden könnte', 'die beiden Pistenenden wurden im Plan oder in der Datenbasis nicht gefunden'],
+             'es': ['esta carta no tiene pista con la que calibrarla automáticamente', 'no se han encontrado los dos extremos de pista']}[c.lang]
+    heli = card('vac', 'LFXC', 'VACH', 'uncalibrated', name='Hélistation inventée', cause='no-thresholds', drawing='plan', box=PLAN_BOX)
+    aero = card('vacb', 'LFXB', 'VAC', 'uncalibrated', name='Vue du terrain', cause='no-thresholds', drawing='plan', box=PLAN_BOX)
+    _open(c, cards=[heli, aero], pdf=plan_pdf())
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    got = c.js(_LIST)
+    c.eq(sorted(got['rows']), sorted([f'Hélistation inventée, {inset}', f'Vue du terrain, {plan_word}']), 'the heliport sheet is named « encart », the aerodrome sheet keeps its plan word', what='titles')
+    c.eq(sorted(got['words']), sorted(short), 'the short word of each line: no runway for the heliport, runway ends not found for the aerodrome', what='words')
+    c.eq(got['over'] <= 0, True, 'nothing pushes the screen wider than itself', what='width')
+    _shot(c, 'K3671_liste')
+    _pick_key(c, f'{SHA["vac"]}:1:LFXC:plan', 'uncalibrated')
+    c.settle()
+    fact = c.js("() => document.querySelector('[data-planches] [data-side] .pl-fact, [data-planches] .pl-fact')?.textContent || ''")
+    c.ok(long_[0] in fact and long_[1] not in fact, fact, 'the detail of the heliport sheet says there is no runway to calibrate it on, not « the two runway ends were not found »', what='detail heliport')
+    _shot(c, 'K3671_encart')
+    _pick_key(c, f'{SHA["vacb"]}:1:LFXB:plan', 'uncalibrated')
+    c.settle()
+    fact = c.js("() => document.querySelector('[data-planches] [data-side] .pl-fact, [data-planches] .pl-fact')?.textContent || ''")
+    c.ok(long_[1] in fact and long_[0] not in fact, fact, 'the detail of the aerodrome sheet keeps its sentence', what='detail aerodrome')
+    _shot(c, 'K3671_plan_terrain')
+
+
 @case('K2063', 'Cartes: a page that the grid does not calibrate says what the named points gave — ONE sentence for both tries (« …, et 2 points nommés reconnus sur la carte (il en faut 3). », the singular, « trop rapprochés »), the cause `no-points` with its way out (« Importez la zone du pays dans Données »), a malformed `tried` ignored; a calibration on points that left some out says nothing more than its head and the names left out',
       'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
       rule='the ergonomist of 19 Dec 2026 (LFLX): the points were tried beside the grid, the count is said; a base with no point of the aerodrome is its own cause with its own exit; AeroDB `card.tried` { n, need, close } and the cause `no-points`')
