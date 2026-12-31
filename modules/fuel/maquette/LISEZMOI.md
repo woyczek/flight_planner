@@ -118,7 +118,8 @@ The page reads the aeronautical base of the device through `frame/aerodb` when t
 - A speed and level group on a radial point (`XBA045020/N0140F080`) is "not understood". A rule after a radial point is attached to
   the named point before it. A radial point is read but not placed (the page draws it itself).
 - Metric levels (`S1130`, `M0840`) and any unknown rest after `/` on a point are dropped silently: the page warns.
-- Reporting points named with a hyphen are not words the reader takes: the completion writes their coordinates.
+- Reporting points named with a hyphen are not words the reader takes: the completion writes their coordinates, and the list,
+  the map and the reading say the name of the point beside them.
 
 Files: `aide_route.html`, `aide_route.js` (page), `aide_route_complete.js` (completion, no DOM), `aide_route_map.js`,
 `aide_route_base.js` (the two bases), `aide_route_checks.js` and `aide_route_bench.html`.

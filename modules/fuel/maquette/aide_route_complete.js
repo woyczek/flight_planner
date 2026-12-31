@@ -9,6 +9,8 @@
 //   applyRow(text, context, row) -> { text, caret, end, mode }
 //   halfRead(text, { dep, arr }) -> [{ word, why: 'vfr' | 'ignored' | 'speed' }]
 //   sayGroup(group) -> what a speed and level group means, in French
+//   pointNames(base, text, picked) -> Map(coordinates written -> the name of the reporting point there)
+//   sayNamed(line, names) -> the line with that name after each such word
 
 import {
   tokenize,
@@ -648,6 +650,31 @@ export function applyRow(text, ctx, row) {
       return null;
   }
 }
+
+// ---------------------------------------------------------------- the name of a point written as coordinates
+const COORDS = /\b(\d{4}[NS]\d{5}[EW])(\/[A-Z0-9]+)?/g;
+
+/** The coordinates of the text that are those of a reporting point, with its name: without it the pilot could not read his own
+ *  route. Asked of the base, so a pasted or retyped route is named too. `picked`: the point chosen in the list wins over another
+ *  one published at the same minute. */
+export async function pointNames(base, text, picked = new Map()) {
+  const out = new Map();
+  for (const [, word] of String(text || '').toUpperCase().matchAll(COORDS)) {
+    if (out.has(word)) continue;
+    const t = tokenize(word)[0];
+    if (t?.kind !== 'coord') continue;
+    const near = await base.vrp({
+        lat: t.lat,
+        lon: t.lon,
+        radiusNm: 2
+      }),
+      names = [...new Set(near.filter(v => icaoCoord(+v.lat, +v.lon) === word).map(v => v.name || v.id))];
+    if (names.length) out.set(word, picked.get(word) || names.join(' ou '));
+  }
+  return out;
+}
+
+export const sayNamed = (line, names) => String(line).replace(COORDS, (all, word) => names.has(word) ? `${all} (${names.get(word)})` : all);
 
 // ---------------------------------------------------------------- what the reader reads only partly
 /** A « / » after a point whose rest the reader drops without a word: said by the page, from the reader's own answer. */

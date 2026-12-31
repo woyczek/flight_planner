@@ -17,7 +17,9 @@ import {
   applyRow,
   halfRead,
   holesOf,
-  sayGroup
+  sayGroup,
+  pointNames,
+  sayNamed
 } from './aide_route_complete.js';
 
 const DEP = 'LFXC',
@@ -212,6 +214,14 @@ export async function runChecks() {
   await run('the example of the help', async () => {
     const r = await read('LFXC N0120VFR VALPE/N0140F080 IFR X10 BELUN LFXD');
     ck('the example of the help reads as a Z flight, without a word left', r.letter === 'Z' && r.clean, r.m.reading.notUnderstood);
+  });
+
+  await run('a reporting point written as coordinates keeps its name', async () => {
+    const names = await pointNames(base, 'LFXC 4443N00126E VFR 4512N00234E LFXD'),
+      line = sayNamed('VFR jusqu’à 4443N00126E, puis 4512N00234E', names);
+    ck('the name is said after its coordinates, and only there', line === 'VFR jusqu’à 4443N00126E (Lac Bleu), puis 4512N00234E',
+      line);
+    ck('…also with a group on the point', sayNamed('4443N00126E/N0120F050', names) === '4443N00126E/N0120F050 (Lac Bleu)');
   });
 
   await run('the list', async () => {

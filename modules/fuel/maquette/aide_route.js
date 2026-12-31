@@ -25,7 +25,9 @@ import {
   holesOf,
   withoutHoles,
   halfRead,
-  radialPoint
+  radialPoint,
+  pointNames,
+  sayNamed
 } from './aide_route_complete.js';
 import {
   drawMap
@@ -61,10 +63,11 @@ let db, real, ctx, env, pool, view = {
   seq = 0,
   readSeq = 0,
   readText = null,
+  named = new Map(), // coordinates of the field -> the name of the reporting point there
   before = null; // the text a template replaced
 const pools = new Map(),
   aerodromes = new Map(), // identifier -> is it an aerodrome of the base
-  names = new Map(); // coordinates written for a reporting point -> its name, for the map
+  picked = new Map(); // coordinates written for a reporting point -> the name of the line taken
 
 /** The departure and the arrival: the first and the last word when the base knows them as aerodromes. */
 async function ends(text) {
@@ -120,17 +123,17 @@ async function refresh() {
       places: [...p.places, ...more]
     };
   }
-  const variation = e.here ? await db.magVar(e.here.lat, e.here.lon) || 0 : 0;
+  const variation = e.here ? await db.magVar(e.here.lat, e.here.lon) || 0 : 0,
+    said = await pointNames(db, text, picked);
   if (turn !== seq) return;
   known = found;
+  named = said;
   ctx = c;
   env = e;
   pool = p;
   if (mode && mode.start !== c.start) mode = null;
   view = rowsFor(c, e, p, mode, variation);
   hi = view.first;
-  for (const r of view.rows)
-    if (r.place?.kind === 'vrp') names.set(r.insert, r.place.name || r.place.id);
   paintList();
   await paintMap(turn);
   read();
@@ -139,10 +142,10 @@ async function refresh() {
 function rowHtml(r, i) {
   const sel = i === hi ? ' aria-selected="true"' : '';
   if (r.type === 'say') return `<div class="say">${esc(fr(r.main))}</div>`;
-  if (r.chip) return `<button type="button" role="option" class="chip" data-i="${i}"${sel} title="${esc(fr(r.what || ''))}">` +
+  if (r.chip) return `<button type="button" role="option" class="chip" data-i="${i}"${sel} title="${esc(fr(sayNamed(r.what || '', named)))}">` +
     `<b>${esc(r.main)}</b>${r.note ? `<small class="warn">${esc(fr(r.note))}</small>` : ''}</button>`;
   return `<button type="button" role="option" class="row" data-i="${i}"${sel}>` +
-    `<b>${esc(r.main)}</b><span class="what">${esc(fr(r.what || ''))}${r.name ? ` · ${esc(r.name)}` : ''}</span>` +
+    `<b>${esc(r.main)}</b><span class="what">${esc(fr(sayNamed(r.what || '', named)))}${r.name ? ` · ${esc(r.name)}` : ''}</span>` +
     `<span class="where">${esc(r.where || '')}</span>${r.note ? `<small>${esc(fr(r.note))}</small>` : ''}</button>`;
 }
 
@@ -153,7 +156,7 @@ function paintList() {
   const chips = [],
     rows = [];
   view.rows.forEach((r, i) => (r.chip ? chips : rows).push(rowHtml(r, i)));
-  list.innerHTML = `<div class="title">${esc(fr(view.title))}</div>` +
+  list.innerHTML = `<div class="title">${esc(fr(sayNamed(view.title, named)))}</div>` +
     (chips.length ? `<div class="chips">${chips.join('')}</div>` : '') + rows.join('');
   placeList();
   list.querySelector('[aria-selected]')?.scrollIntoView({
@@ -203,7 +206,8 @@ async function routeOnMap() {
     if (t.pt) p = {
       ...t.pt,
       kind: t.pt.id === dep || t.pt.id === arr ? 'ad' : 'point',
-      label: names.get(t.pt.id) || t.pt.id
+      label: sayNamed(t.pt.id, named),
+      named: named.has(t.pt.id)
     };
     else {
       const k = tokenize(t.keep)[0],
@@ -343,7 +347,9 @@ async function read() {
       }), dep)) lines.push(['reserve', l]);
     if (!lines.some(l => l[0] === 'reserve') && !holes.length) lines.push(['ok', 'Tous les mots sont compris.']);
   }
-  $('reading').innerHTML = lines.map(([kind, t]) => `<p class="${esc(kind)}">${esc(fr(t))}</p>`).join('');
+  const said = await pointNames(db, text, picked);
+  if (turn !== readSeq) return;
+  $('reading').innerHTML = lines.map(([kind, t]) => `<p class="${esc(kind)}">${esc(fr(sayNamed(t, said)))}</p>`).join('');
 }
 
 // ---------------------------------------------------------------- writing
@@ -371,6 +377,7 @@ function take(i) {
   if (!row || !ctx) return;
   const out = applyRow(ta.value, ctx, row);
   if (!out) return;
+  if (row.place?.kind === 'vrp') picked.set(row.insert, row.place.name || row.place.id);
   mode = out.mode;
   typing = null;
   open = true;

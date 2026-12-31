@@ -103,7 +103,7 @@ export function drawMap(svg, scene) {
     });
     label(hi, hi.label, 'm-label m-label-hi', true);
   }
-  for (const p of scene.route) label(p, p.label || p.id, 'm-label m-label-route', p.kind === 'ad');
+  for (const p of scene.route) label(p, p.label || p.id, 'm-label m-label-route', p.kind === 'ad' || p.named);
   for (const c of scene.cands) {
     if (!c.hi) {
       add('circle', {
