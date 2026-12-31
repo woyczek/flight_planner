@@ -30608,3 +30608,25 @@ def k2761(c):
         c.wait(1500)
         c.eq(said(c.js('window.__notes')), False, 'opening the Settings again does not say it again', what='once')
     c.check_errors()
+
+
+@case('K3611', 'The common aircraft field, the fleet of the current airline is searched like the « Personnel » one: the registration compared WITHOUT the dash (« fxqr » finds F-XQRA, as it is typed at the register), '
+      'and still with it (« F-XQR »); a text of a type or a callsign still finds its line; nothing typed asks the fleet nothing more', 'F',
+      tags=('frame', 'fuel'), designs=('standard',),
+      rule="Features, 31 Dec 2026 (the “Personnel” loop compares without the dash, the fleet loop did not: the same text found one and not the other); invented registrations")
+def k3611(c):
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    o = c.js("""async () => {
+      const { createAircraftField } = await import('/frame/lib/aircraft_field.js');
+      const mk = fleet => createAircraftField({ ctx: { t: r => r[0], lang: 'fr', level: 2, aerodb: { aircraft: () => null } }, body: () => document.body, gone: () => false,
+        key: 'zz', value: () => '', pick: () => {}, clear: () => {}, fleet: () => fleet, personal: () => [{ registration: 'F-XQRB', type: 'XQ42', callsign: '' }] });
+      const f = mk([{ registration: 'F-XQRA', type: 'XQ41', callsign: 'ZEPHYR' }, { registration: 'F-ABCD', type: 'XQ43', callsign: '' }]);
+      const ask = async t => (await f.rows(t)).map(r => r.text).sort();
+      const out = { nodash: await ask('fxqr'), dash: await ask('F-XQR'), type: await ask('xq43'), callsign: await ask('zephyr'), exact: await ask('FXQRA'), none: await ask('qqqq') };
+      f.stop();
+      return out;
+    }""")
+    c.eq([o['nodash'], o['dash']], [['F-XQRA', 'F-XQRB'], ['F-XQRA', 'F-XQRB']], 'the registration is found with or without the dash, the fleet and the « Personnel » fleet alike (red before: « fxqr » found only F-XQRB)',
+         what='dash')
+    c.eq([o['type'], o['callsign'], o['exact'], o['none']], [['F-ABCD'], ['F-XQRA'], ['F-XQRA'], []], 'a type, a callsign, the exact registration and a text nobody has: as before', what='as before')
+    c.check_errors()
