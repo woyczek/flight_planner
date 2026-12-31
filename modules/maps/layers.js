@@ -578,13 +578,16 @@ function heliRead() {
     schedule();
   });
 }
-/** a → true: an aerodrome the boxes of « Terrains » hide. The flight's aerodromes (departure, arrival, alternates), the one the pilot pinned and the one
- *  consulted are never hidden. Read once per drawing. */
+/** a → true: an aerodrome the boxes of « Terrains » hide. The flight's aerodromes (departure, arrival, alternates), the points of a mission and of the route
+ *  shown (a base, a target that is an aerodrome; the ergonomist, 31 Dec 2026), the one the pilot pinned and the one consulted are never hidden. Read once per
+ *  drawing. */
 export function adHidden() {
   heliRead();
   const L = layersNow(),
     r = S.route?.flight?.route || {},
-    own = new Set([r.dep, r.arr, ...[r.altn].flat(), S.vfrPin, S.consult?.icao].map(k => String(k || '').toUpperCase()).filter(Boolean));
+    own = new Set([r.dep, r.arr, ...[r.altn].flat(), S.vfrPin, S.consult?.icao, ...(S.missionPts || []).map(p => p?.id), ...(S.route
+        ?.points || []).map(p => p?.id)]
+      .map(k => String(k || '').toUpperCase()).filter(Boolean));
   return a => L[AD_BOX[adKind(a)]] === false && !own.has(MapsRender.adCode(a));
 }
 

@@ -28197,6 +28197,10 @@ def k3558(c):
     c.wait(1500)
     c.ok('XXWA' in c.js(_K3558_READ)['drawn'], c.js(_K3558_READ), 'the water area opened by the pilot is drawn, its box unticked', what='opened')
     c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+    # an aerodrome of a mission (a base, a target) is drawn like one of a flight (the ergonomist, 31 Dec 2026)
+    c.js("() => { window.__mp.S.missionPts = [{ id: 'XXWA', lat: 46.33, lon: -0.55 }]; return true }")
+    _k3558_at(c, (none, ['LFXC', 'LFXD', 'XXWA']), 'mission', 'a point of a mission that is an aerodrome is drawn, its box unticked')
+    c.js("() => { window.__mp.S.missionPts = null; return true }")
     # kept on the device
     kept = c.until_doc('cache/maps/ui.json', lambda d: d and any('adfWater' in m for m in (d.get('layers') or {}).values()), 'the boxes kept', timeout=8000)
     c.eq([m.get('adfWater') for m in kept['layers'].values()], [False], 'the box of the water areas kept for the mode', what='kept')
