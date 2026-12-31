@@ -44,6 +44,8 @@
     airlineDoc,
     howtoHtml
   } = window.SogSettingsKit;
+  // « Tenir ma base à jour d'office » : UNE définition de la lecture, dans le cadre (frame/lib/auto_base.js : autoBaseOf) ; un module qui ne se charge pas laisse la case cochée (le comportement d'avant)
+  const autoBaseReady = import(new URL('frame/lib/auto_base.js', ROOT).href).catch(() => null);
   const P = window.SogSettingsParts || {}; // cartes du lanceur, accès et transport, diagnostic, administration
 
   // textes de l'écran et de ses cartes de l'appareil (les autres fichiers ajoutent les leurs)
@@ -809,7 +811,7 @@
       view,
       c,
       t,
-      prefs
+      autoBase
     } = env;
     const dl = view.querySelector('[data-offline]'),
       a = c.aerodb(),
@@ -832,7 +834,7 @@
       home: typeof c.identity?.()?.home === 'string' ? c.identity().home : ''
     }).then(x => {
       // décochée (« Tenir ma base à jour d'office »), l'état « périmée » n'est plus signalé ici ; une base ABSENTE garde son bloc (le relais, 31 déc. : un manque n'est pas un cycle ancien)
-      if (x && (x.state === 'stale' ? prefs.autoBase !== false : x.canUpdate) && window.AeroDBBaseAbsent?.paint) window
+      if (x && (x.state === 'stale' ? autoBase : x.canUpdate) && window.AeroDBBaseAbsent?.paint) window
         .AeroDBBaseAbsent.paint(none, x, {
           tt: t,
           esc,
@@ -978,6 +980,7 @@
       exchange = !!(us.devices || us.users),
       gh = FD.github.config(),
       prefs = (await c.own.get('device/settings.json')) || {},
+      autoBase = ((await autoBaseReady)?.autoBaseOf(prefs)) ?? true,
       v2 = !prefs.v2 ? v2Settings() : null,
       st = await FD.status(),
       // dépôt distant de data/ (lanceur) : la lecture part aussitôt mais l'écran ne l'attend pas (SOG-0133 : « plusieurs secondes avant d'afficher l'écran, alors que la version du git est accessoire ») ;
@@ -1046,6 +1049,7 @@
       us,
       gh,
       prefs,
+      autoBase,
       exchange,
       remote,
       gitState,

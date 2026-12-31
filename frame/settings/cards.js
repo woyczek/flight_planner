@@ -226,12 +226,12 @@
       t,
       L,
       gh,
-      prefs
+      autoBase
     } = env;
     // à TOUS les niveaux (l'ergonome, 23 déc. 2026) : « Libérez de la place dans Réglages › Données hors ligne » est un besoin de tout pilote, et une note ne renvoie jamais vers une carte qu'il ne voit pas
     return `<div class="f-card" data-card="offline"><h2>${esc(t(T.offlineData))}</h2><dl class="f-dl" data-offline><dt>${esc(t(T.zones))}</dt><dd>…</dd><dt>${esc(t(T.storage))}</dt><dd>…</dd></dl>
       <div data-zones></div>${!L?.data && !gh ? '<div data-nobase></div>' : ''}<p class="f-muted">${esc(t(T.zoneHint))}</p>
-      <label class="f-check"><input type="checkbox" data-autobase${prefs?.autoBase === false ? '' : ' checked'}><span>${esc(t(T.autoBase))}</span></label><p class="f-field-say">${esc(t(T.autoBaseSay))}</p></div>`;
+      <label class="f-check"><input type="checkbox" data-autobase${autoBase === false ? '' : ' checked'}><span>${esc(t(T.autoBase))}</span></label><p class="f-field-say">${esc(t(T.autoBaseSay))}</p></div>`;
   };
   /** Carte Compte IVAO du pilote (par le relais) : avec un lanceur, à partir du niveau Courant ; le jeton n'est jamais montré. */
   const ivao = env => {

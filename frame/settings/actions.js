@@ -427,6 +427,7 @@
         autoBase: on,
         updated_at: now()
       });
+      again(); // le bloc de mise à jour de la carte suit la case
     }));
     view.querySelectorAll('[data-u]').forEach(i => i.addEventListener('change', async () => {
       const u = {
