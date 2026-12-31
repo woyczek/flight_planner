@@ -2,7 +2,8 @@
 // {clé} est remplacée par planches_model.fill ; les accords sont écrits en deux textes (un / plusieurs).
 import {
   UNCAL,
-  PLAN_WORD
+  PLAN_WORD,
+  planWordOf
 } from '../../frame/lib/kept_charts.js'; // les causes d'une carte lue sans calage : une seule table, lue aussi par la Carte
 export const TXP = {
   title: ['Cartes', 'Charts', 'Karten', 'Cartas'],
@@ -72,6 +73,7 @@ export const TXP = {
   part: ['page {n}', 'page {n}', 'Seite {n}', 'página {n}'],
   // la seconde feuille d'une page VAC (SOG-0947, l'ergonome, 18 déc. 2026) : « Approche à vue, plan du terrain, page 2 »
   planWord: PLAN_WORD, // une seule source, lue aussi par la Carte (la ligne du plan d'une page)
+  planWordOf, // le mot de la feuille d'une carte : « encart » pour une hélistation ou un encart (SOG-1000), la même fonction que la Carte et la fiche du terrain
   // le mot court d'une ligne
   methods: {
     grid: ['grille', 'grid', 'Gitter', 'cuadrícula'],

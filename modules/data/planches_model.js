@@ -4,6 +4,9 @@
 import {
   plural
 } from '../../frame/lib/plural.js';
+import {
+  isInsetSheet
+} from '../../frame/lib/kept_charts.js';
 
 /** Les puces de la file, dans l'ordre de l'écran. */
 export const CHIPS = ['pending', 'uncalibrated', 'verified', 'refused', 'reissued'];
@@ -180,14 +183,15 @@ export function titleOf(c, t, T) {
     unread = !c.name && !rwy && ['IAC', 'SID', 'STAR'].includes(c.kind) ? t(T.titleUnread) : '',
     title = [base, c.name && saysRunway(c.name, c.runway) ? '' : rwy, unread].filter(Boolean).join(' · ');
   // « Approche à vue, plan du terrain, page 2 » : la feuille avant la page
-  return [title, isPlan(c) ? t(T.planWord) : '', c.part ? fill(t(T.part), {
+  return [title, isPlan(c) ? t(T.planWordOf(c)) : '', c.part ? fill(t(T.part), {
     n: c.part
   }) : ''].filter(Boolean).join(', ');
 }
 
 /** La clé de la cause d'une carte non calée dans les tables de mots : « contradicted » dit des graduations de grille, le plan du terrain n'en a pas (ses contrôles sont la
  *  barre d'échelle et la seconde piste), il a ses mots (`contradicted-plan`). */
-const causeOf = c => c.cause === 'contradicted' && isPlan(c) ? 'contradicted-plan' : c.cause || 'unread';
+const causeOf = c => c.cause === 'contradicted' && isPlan(c) ? 'contradicted-plan' : c.cause === 'no-thresholds' && isInsetSheet(c) ?
+  'no-thresholds-inset' : c.cause || 'unread';
 
 /** Le mot court à droite d'une ligne : l'état de livraison du verdict (« à exporter », « dans l'export », « livré ») quand la carte en a
  *  un, sinon la méthode du calage, la cause d'une carte non calée, « rééditée », « pas un plan ». */

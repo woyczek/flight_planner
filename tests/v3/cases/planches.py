@@ -3713,6 +3713,67 @@ def l1471(c):
     c.eq((got['rows']['data'], got['rows']['reason']), (False, False), 'no {data} in a line or a gesture, and {r} is always filled', what='rows data')
 
 
+@case('K3662', 'Cartes: the second sheet of a heliport or an inset (nature VACH, or a name that starts with AD-3) says « encart », never « plan du terrain », and its unplaced cause says there is no runway to calibrate it on (not « the two runway ends were not found »); every other sheet keeps its words (SOG-1000)',
+      'K', static=True,
+      rule='SOG-1000, the ergonomist 31 Dec 2026: one function in frame/lib/kept_charts.js (isInsetSheet, planWordOf) read by Cartes, the Map and the sheet of the field; the cause `no-thresholds-inset` in the two tables of the frame; the criterion VACH or AD-3 (with or without hyphen or space)')
+def k3662(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: the words were not run')
+        return
+    script = r"""
+const base = process.argv[1];
+const [K, M, X] = await Promise.all(['frame/lib/kept_charts.js', 'modules/data/planches_model.js', 'modules/data/planches_texts.js'].map(f => import(new URL(f, base).href)));
+const plan = o => ({ drawing: 'plan', ...o });
+const sheets = { vach: plan({ kind: 'VACH' }), ad3: plan({ kind: 'VAC', name: 'AD-3 LFXH HELISTATION' }), ad3space: plan({ kind: 'VAC', name: ' ad 3 LFXH' }), ad3bare: plan({ kind: 'VAC', name: 'AD3 LFXH' }),
+  ad30: plan({ kind: 'VAC', name: 'AD-30 LFXH' }), ad2: plan({ kind: 'VAC', name: 'AD-2 LFXA Vue du terrain' }), vac: plan({ kind: 'VAC', name: 'Vue du terrain' }),
+  pageVach: { kind: 'VACH', name: 'AD-3 LFXH' }, none: null };
+const out = { inset: {}, word: {}, frozen: [Object.isFrozen(K.INSET_WORD), Object.isFrozen(K.PLAN_WORD)] };
+for (const [k, c] of Object.entries(sheets)) { out.inset[k] = K.isInsetSheet(c); out.word[k] = K.planWordOf(c)[0]; }
+out.four = [K.INSET_WORD.length, K.INSET_WORD.every(s => typeof s === 'string' && s.length > 0)];
+out.insetWords = [...K.INSET_WORD];
+out.longs = {}; out.shorts = {};
+const rowT = lang => { const i = ['fr', 'en', 'de', 'es'].indexOf(lang); return row => row[i] };
+for (const lang of ['fr', 'en', 'de', 'es']) {
+  const t = rowT(lang), T = X.TXP;
+  const card = (o) => ({ status: 'uncalibrated', cause: 'no-thresholds', icao: 'LFXH', sha256: 'a', page: 1, kind: 'VACH', name: 'Heliport', ...o });
+  const heli = card({ drawing: 'plan' }), runway = card({ drawing: 'plan', kind: 'VAC', name: 'Vue du terrain' }), page = card({});
+  out.longs[lang] = [heli, runway, page].map(c => M.factOf(c, t, T, lang).text);
+  out.shorts[lang] = [heli, runway, page].map(c => M.wordOf(c, t, T));
+  out['title_' + lang] = [M.titleOf(heli, t, T), M.titleOf(card({ drawing: 'plan', name: '' }), t, T), M.titleOf(runway, t, T)];
+}
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script, c.root.as_uri() + '/'], capture_output=True, text=True, encoding='utf-8', timeout=60, cwd=str(c.root))
+    c.ok(r.returncode == 0, r.stderr[-600:], 'the modules load under node', what='node')
+    got = json.loads(r.stdout.strip().splitlines()[-1])
+    c.eq(got['inset'], {'vach': True, 'ad3': True, 'ad3space': True, 'ad3bare': True, 'ad30': False, 'ad2': False, 'vac': False, 'pageVach': False, 'none': False},
+         'the sheet of a heliport or an inset: nature VACH or a name that starts with AD-3 (hyphen, space or none), only for the second sheet (`drawing: plan`); AD-30 and AD-2 are not', what='criterion')
+    c.eq(got['word'], {'vach': 'encart', 'ad3': 'encart', 'ad3space': 'encart', 'ad3bare': 'encart', 'ad30': 'plan du terrain', 'ad2': 'plan du terrain', 'vac': 'plan du terrain', 'pageVach': 'plan du terrain', 'none': 'plan du terrain'},
+         'the word of the sheet: « encart » for those, « plan du terrain » for the others', what='word')
+    c.eq((got['frozen'], got['four'], got['insetWords']), ([True, True], [4, True], ['encart', 'inset', 'Nebenkarte', 'recuadro']), 'one frozen row of four words', what='inset word')
+    LANGS = ['fr', 'en', 'de', 'es']
+    said = {'fr': ['cette carte n’a pas de piste sur laquelle la caler d’office', 'les deux extrémités de piste n’ont pas été trouvées, sur le plan ou dans la base'],
+            'en': ['this chart has no runway to calibrate it on automatically', 'the two runway ends were not found, on the plan or in the base'],
+            'de': ['diese Karte hat keine Piste, an der sie automatisch kalibriert werden könnte', 'die beiden Pistenenden wurden im Plan oder in der Datenbasis nicht gefunden'],
+            'es': ['esta carta no tiene pista con la que calibrarla automáticamente', 'no se han encontrado los dos extremos de pista, ni en el plano ni en la base']}
+    short = {'fr': ['pas de piste pour la caler', 'extrémités de piste introuvables'], 'en': ['no runway to calibrate it on', 'runway ends not found'], 'de': ['keine Piste zum Kalibrieren', 'Pistenenden nicht gefunden'],
+             'es': ['sin pista para calibrarla', 'extremos de pista no encontrados']}
+    plan_words = {'fr': 'plan du terrain', 'en': 'aerodrome plan', 'de': 'Flugplatzplan', 'es': 'plano del aeródromo'}
+    natures = {'fr': 'Approche à vue (hélistation)', 'en': 'Visual approach (heliport)', 'de': 'Sichtanflug (Heliport)', 'es': 'Aproximación visual (helipuerto)'}
+    for i, lang in enumerate(LANGS):
+        heli, runway, page = got['longs'][lang]
+        c.eq((said[lang][0] in heli, said[lang][1] in heli, said[lang][1] in runway, said[lang][0] in runway, said[lang][1] in page), (True, False, True, False, True),
+             f'{lang}: the sentence of the heliport sheet says there is no runway; the sheet of an aerodrome and the page keep « not found »', what=f'long {lang}')
+        c.eq(got['shorts'][lang], [short[lang][0], short[lang][1], short[lang][1]], f'{lang}: the short word: the new one for the heliport sheet, the old one for the others', what=f'short {lang}')
+        word = got['insetWords'][i]
+        c.eq(got['title_' + lang], [f'Heliport, {word}', f'{natures[lang]}, {word}', f'Vue du terrain, {plan_words[lang]}'],
+             f'{lang}: the title: « <name>, encart », without a name the nature first; the sheet of an aerodrome keeps its plan word', what=f'title {lang}')
+
+
 @case('K2063', 'Cartes: a page that the grid does not calibrate says what the named points gave — ONE sentence for both tries (« …, et 2 points nommés reconnus sur la carte (il en faut 3). », the singular, « trop rapprochés »), the cause `no-points` with its way out (« Importez la zone du pays dans Données »), a malformed `tried` ignored; a calibration on points that left some out says nothing more than its head and the names left out',
       'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
       rule='the ergonomist of 19 Dec 2026 (LFLX): the points were tried beside the grid, the count is said; a base with no point of the aerodrome is its own cause with its own exit; AeroDB `card.tried` { n, need, close } and the cause `no-points`')

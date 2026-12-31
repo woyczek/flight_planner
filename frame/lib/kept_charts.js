@@ -69,6 +69,10 @@ const UNCAL_SHORT = {
   'no-thresholds': ['extrémités de piste introuvables', 'runway ends not found', 'Pistenenden nicht gefunden',
     'extremos de pista no encontrados'
   ],
+  // la feuille d'une hélistation ou d'un encart n'a pas de piste (SOG-1000, l'ergonome, 31 déc. 2026 : ses mots) ; la clé est choisie par `isInsetSheet`
+  'no-thresholds-inset': ['pas de piste pour la caler', 'no runway to calibrate it on', 'keine Piste zum Kalibrieren',
+    'sin pista para calibrarla'
+  ],
   'contradicted-plan': ['calage non confirmé', 'calibration not confirmed', 'Kalibrierung nicht bestätigt',
     'calibración no confirmada'
   ],
@@ -143,6 +147,12 @@ const UNCAL_LONG = {
     'die beiden Pistenenden wurden im Plan oder in der Datenbasis nicht gefunden',
     'no se han encontrado los dos extremos de pista, ni en el plano ni en la base'
   ],
+  // la feuille d'une hélistation ou d'un encart (SOG-1000, l'ergonome, 31 déc. 2026 : ses mots)
+  'no-thresholds-inset': ['cette carte n’a pas de piste sur laquelle la caler d’office',
+    'this chart has no runway to calibrate it on automatically',
+    'diese Karte hat keine Piste, an der sie automatisch kalibriert werden könnte',
+    'esta carta no tiene pista con la que calibrarla automáticamente'
+  ],
   // le plan du terrain : le calage sur les extrémités de piste n'est pas confirmé par la barre d'échelle ou la seconde piste (l'ergonome, 18 déc. 2026 : sa phrase en français)
   'contradicted-plan': ['le calage sur les extrémités de piste ne concorde pas avec la barre d’échelle ou la seconde piste du plan',
     'the calibration on the runway ends does not agree with the scale bar or the second runway of the plan',
@@ -181,6 +191,13 @@ export const UNCAL = Object.freeze({
 /** Le mot de la seconde feuille d'une page VAC, son plan du terrain (SOG-0947, l'ergonome, 18 déc. 2026 ; SPEC § 5 octies) : UNE source, lue par Cartes
  *  (planches_texts.js planWord) et par la Carte (la ligne du plan d'une page, l'ergonome, 19 déc. 2026). Un rang gelé, comme ceux des tables. */
 export const PLAN_WORD = Object.freeze(['plan du terrain', 'aerodrome plan', 'Flugplatzplan', 'plano del aeródromo']);
+/** Le mot de la seconde feuille d'une hélistation ou d'un encart, qui n'a pas de piste : on ne sait pas dire si c'est un plan de plate-forme ou une petite carte d'approche,
+ *  « encart » est toujours vrai (SOG-1000, l'ergonome et le Relais, 31 déc. 2026). Lu par Cartes (planches_texts.js, planches_model.js), la Carte et la fiche du terrain, par `planWordOf`. */
+export const INSET_WORD = Object.freeze(['encart', 'inset', 'Nebenkarte', 'recuadro']);
+/** La seconde feuille (`drawing: 'plan'`) d'une hélistation ou d'un encart : nature VACH, ou nom qui commence par AD-3 (tiret ou espace facultatif). UN critère pour tous les lecteurs. */
+export const isInsetSheet = c => c?.drawing === 'plan' && (c.kind === 'VACH' || /^\s*AD[-\s]?3\b/i.test(c.name || ''));
+/** Le mot d'une feuille « plan » : INSET_WORD pour une hélistation ou un encart, PLAN_WORD sinon ; toujours une rangée GELÉE, jamais une copie. */
+export const planWordOf = c => isInsetSheet(c) ? INSET_WORD : PLAN_WORD;
 
 const own = (table, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : null;
 /** Le rang, ou le texte d'une langue de LANGS quand `lang` en est une. */
