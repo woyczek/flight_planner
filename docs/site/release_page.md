@@ -29,12 +29,14 @@
 
 Les installeurs Windows et Linux contiennent un module compilé qui rend le calcul des routes plus rapide, pour les ordinateurs à processeur Intel ou AMD 64 bits. C’est un fichier compilé non signé : un antivirus peut le retenir. Sans lui, la suite calcule les mêmes routes, plus lentement. Sous macOS, les routes se calculent sans ce module.
 
+Avec l’archive, sous Windows ou sous Linux, ce module se prend à part. Dans la suite, ouvrez Données, « Moteur de route » : le fichier à prendre y est nommé, et c’est là qu’il se donne.
+
 **Vous utilisiez déjà la suite depuis un fichier `.zip` ?** La suite installée par un installeur démarre vide, comme à une première installation : elle ne reprend rien de votre dossier dézippé, et elle n’y touche pas. Votre dossier reste utilisable tel qu’il est. Pour garder ce que vous y avez, restez sur l’archive et suivez le tutoriel de mise à jour de votre système (tableau du haut).
 
 | Fichier | Pour qui, pour quoi |
 | --- | --- |
 | `xplane-web-suite-@version@.zip` | **L’archive.** La suite complète, la même pour Windows, macOS et Linux : les applications Pilote et Compagnie, et le lanceur qui les ouvre dans votre navigateur. |
-| les deux fichiers `route-core-@version@-` … `.zip` | Le module compilé du calcul des routes, seul, pour Windows et pour Linux. Il n’est pas encore utilisable depuis l’écran : ne le prenez pas. |
+| les deux fichiers `route-core-@version@-` … `.zip` | Le module compilé du calcul des routes, pour la suite prise en archive sous Windows ou sous Linux (processeur Intel ou AMD 64 bits). Les installeurs le contiennent déjà. |
 | `dispos-module-@version@.zip` | Les responsables du site d’une compagnie : le module des disponibilités seul, à intégrer dans leur site. Inutile pour voler. |
 | les fichiers `.sha256` | Pour vérifier qu’un téléchargement est intact. Les empreintes des installeurs sont écrites plus bas sur cette page, sous « Integrity ». |
 | `xplane-web-suite-@version@.contents.txt` | La liste de chaque fichier des deux paquets, avec sa taille et son empreinte. |
@@ -68,12 +70,14 @@ Il n’y a pas encore d’application pour téléphone : sur un téléphone ou u
 
 The Windows and Linux installers hold a compiled module that makes route calculation faster, for computers with a 64-bit Intel or AMD processor. It is a compiled file that is not signed: an antivirus may hold it back. Without it, the suite calculates the same routes, more slowly. On macOS, routes are calculated without this module.
 
+With the archive, on Windows or Linux, this module is taken separately. In the suite, open Data, “Route engine”: the file to take is named there, and that is where you give it.
+
 **Were you already using the suite from a `.zip` file?** The suite installed by an installer starts empty, as at a first installation: it takes nothing from your unzipped folder, and it does not touch it. Your folder stays usable as it is. To keep what you have in it, stay with the archive and follow the update tutorial for your system (table at the top).
 
 | File | For whom, for what |
 | --- | --- |
 | `xplane-web-suite-@version@.zip` | **The archive.** The whole suite, the same for Windows, macOS and Linux: the Pilot and Company applications, and the launcher that opens them in your browser. |
-| the two `route-core-@version@-` … `.zip` files | The compiled module of route calculation, alone, for Windows and for Linux. It cannot be used from the screen yet: do not take it. |
+| the two `route-core-@version@-` … `.zip` files | The compiled module of route calculation, for the suite taken as the archive on Windows or Linux (64-bit Intel or AMD processor). The installers already hold it. |
 | `dispos-module-@version@.zip` | Whoever runs the website of a company: the availability module alone, to embed in their site. Of no use for flying. |
 | the `.sha256` files | To check that a download is intact. The digests of the installers are written further down this page, under “Integrity”. |
 | `xplane-web-suite-@version@.contents.txt` | The list of every file of both packages, with its size and digest. |
