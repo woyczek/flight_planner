@@ -8,6 +8,7 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
+- AeroDB: the scooping zones (`scoop_ono.json`, 138 sites of the national order, edition 2024: the text of the order only, never the PDF) are delivered with the application, with the name of the order and its edition as their source; a published file or the one of the workstation still wins.
 - Launcher client: `engine/plan` (the plan of the route engine, read-only and parallel in `tools/regen_jobs.py`) joins the read-only list of `frame/lib/launcher.js`, so it does not hold back the send of `data/`; `engine/take` writes and stays out (cases K1461, A250).
 - Fuel: the note of a fleet that could not be read names it in your language; « Free Text Editor » no longer breaks across lines; the line under the aircraft field gives way to the French register line.
 - Frame, shared code: `placed(p)` in `frame/lib/geo.js` — ONE test for « this point has a position » (latitude and longitude are numbers; an absent position is not 0: `+null` is 0, which drew the EHAM runways to the Gulf of Guinea); the copies of `mag_course.js` and `vertical_path.js` and the other sites follow, each owner replacing its own (bench `geo.html`, case A53).

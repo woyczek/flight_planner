@@ -1,0 +1,1396 @@
+{
+ "schema": "scoop-ono",
+ "version": 1,
+ "source": "Ordre d’opérations national feux de forêt et d’espaces naturels (ONO FDF), édition 2024",
+ "edition": 2024,
+ "read": 140,
+ "unavailable": 1,
+ "other": 0,
+ "unreadable": 0,
+ "invalid": 0,
+ "unsplit": 0,
+ "duplicate": 1,
+ "conflict": 1,
+ "sites": [
+  {
+   "zone": "OUEST",
+   "dept": "22",
+   "listedDept": "",
+   "deptName": "Côtes-d'Armor",
+   "name": "LANNION",
+   "lat": 48.73333,
+   "lon": -3.63333,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "22",
+   "listedDept": "",
+   "deptName": "Côtes-d'Armor",
+   "name": "PLOUHA",
+   "lat": 48.73333,
+   "lon": -2.88333,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "22",
+   "listedDept": "",
+   "deptName": "Côtes-d'Armor",
+   "name": "SAINT-BRIEUC",
+   "lat": 48.58333,
+   "lon": -2.71667,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "29",
+   "listedDept": "",
+   "deptName": "Finistère",
+   "name": "BREST",
+   "lat": 48.3,
+   "lon": -4.43333,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "29",
+   "listedDept": "",
+   "deptName": "Finistère",
+   "name": "DOUARNENEZ",
+   "lat": 48.15,
+   "lon": -4.36667,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "29",
+   "listedDept": "",
+   "deptName": "Finistère",
+   "name": "MORLAIX",
+   "lat": 48.65,
+   "lon": -3.86667,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "29",
+   "listedDept": "",
+   "deptName": "Finistère",
+   "name": "ST MICHEL",
+   "lat": 48.35,
+   "lon": -3.9,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "35",
+   "listedDept": "",
+   "deptName": "Ille-et-Vilaine",
+   "name": "LA RANCE",
+   "lat": 48.6,
+   "lon": -2.01667,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "36",
+   "listedDept": "",
+   "deptName": "Indre",
+   "name": "EGUZON",
+   "lat": 46.41667,
+   "lon": 1.6,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "37",
+   "listedDept": "",
+   "deptName": "Indre-et-Loire",
+   "name": "PINCEMAILLE",
+   "lat": 47.46667,
+   "lon": 0.2,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "44",
+   "listedDept": "",
+   "deptName": "Loire-Atlantique",
+   "name": "PAIMBOEUF",
+   "lat": 47.28333,
+   "lon": -2.1,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "44",
+   "listedDept": "",
+   "deptName": "Loire-Atlantique",
+   "name": "PELLERIN",
+   "lat": 47.28333,
+   "lon": -1.76667,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "49",
+   "listedDept": "",
+   "deptName": "Maine-et-Loire",
+   "name": "LE VERDON",
+   "lat": 47.01667,
+   "lon": -0.81667,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "56",
+   "listedDept": "",
+   "deptName": "Morbihan",
+   "name": "BAIE DE QUIBERON",
+   "lat": 47.03333,
+   "lon": -3.03333,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "56",
+   "listedDept": "",
+   "deptName": "Morbihan",
+   "name": "DUC",
+   "lat": 47.95,
+   "lon": -2.41667,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "56",
+   "listedDept": "",
+   "deptName": "Morbihan",
+   "name": "EMBOUCHURE DE VILAINE",
+   "lat": 47.45,
+   "lon": -2.55,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "56",
+   "listedDept": "",
+   "deptName": "Morbihan",
+   "name": "GAVRE",
+   "lat": 47.45,
+   "lon": -3.3,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "56",
+   "listedDept": "",
+   "deptName": "Morbihan",
+   "name": "GOLFE DU MORBIHAN",
+   "lat": 47.56667,
+   "lon": -2.83333,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "56",
+   "listedDept": "",
+   "deptName": "Morbihan",
+   "name": "GUERLEDAN",
+   "lat": 48.2,
+   "lon": -3.05,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "56",
+   "listedDept": "",
+   "deptName": "Morbihan",
+   "name": "LORIENT",
+   "lat": 47.73333,
+   "lon": -3.35,
+   "toTest": false
+  },
+  {
+   "zone": "OUEST",
+   "dept": "76",
+   "listedDept": "",
+   "deptName": "Seine-Maritime",
+   "name": "BASSE SEINE",
+   "lat": 49.43333,
+   "lon": 0.6,
+   "toTest": false
+  },
+  {
+   "zone": "PARIS",
+   "dept": "77",
+   "listedDept": "",
+   "deptName": "Seine-et-Marne",
+   "name": "CHARTRETTES",
+   "lat": 48.48333,
+   "lon": 2.71667,
+   "toTest": false
+  },
+  {
+   "zone": "PARIS",
+   "dept": "77",
+   "listedDept": "",
+   "deptName": "Seine-et-Marne",
+   "name": "LA ROCHETTE",
+   "lat": 48.5,
+   "lon": 2.66667,
+   "toTest": false
+  },
+  {
+   "zone": "PARIS",
+   "dept": "78",
+   "listedDept": "",
+   "deptName": "Yvelines",
+   "name": "LES MUREAUX",
+   "lat": 49.0,
+   "lon": 1.93333,
+   "toTest": false
+  },
+  {
+   "zone": "EST",
+   "dept": "08",
+   "listedDept": "",
+   "deptName": "Ardennes",
+   "name": "VIELLES FORGES",
+   "lat": 49.86667,
+   "lon": 4.61667,
+   "toTest": false
+  },
+  {
+   "zone": "EST",
+   "dept": "10",
+   "listedDept": "",
+   "deptName": "Aube",
+   "name": "FORET D’ORIENT",
+   "lat": 48.26667,
+   "lon": 4.31667,
+   "toTest": false
+  },
+  {
+   "zone": "EST",
+   "dept": "25",
+   "listedDept": "",
+   "deptName": "Doubs",
+   "name": "SAINT-POINT",
+   "lat": 46.81667,
+   "lon": 6.31667,
+   "toTest": false
+  },
+  {
+   "zone": "EST",
+   "dept": "39",
+   "listedDept": "",
+   "deptName": "Jura",
+   "name": "VOUGLANS",
+   "lat": 46.48333,
+   "lon": 5.68333,
+   "toTest": false
+  },
+  {
+   "zone": "EST",
+   "dept": "52",
+   "listedDept": "51",
+   "deptName": "Haute-Marne",
+   "name": "LAC DU DER",
+   "lat": 48.58333,
+   "lon": 4.75,
+   "toTest": false
+  },
+  {
+   "zone": "EST",
+   "dept": "54",
+   "listedDept": "",
+   "deptName": "Meurthe-et-Moselle",
+   "name": "PIERRE PERCEE",
+   "lat": 48.46667,
+   "lon": 6.91667,
+   "toTest": false
+  },
+  {
+   "zone": "EST",
+   "dept": "55",
+   "listedDept": "",
+   "deptName": "Meuse",
+   "name": "MADINE",
+   "lat": 48.91667,
+   "lon": 5.73333,
+   "toTest": false
+  },
+  {
+   "zone": "EST",
+   "dept": "57",
+   "listedDept": "",
+   "deptName": "Moselle",
+   "name": "LE STOCK",
+   "lat": 48.76667,
+   "lon": 6.93333,
+   "toTest": false
+  },
+  {
+   "zone": "EST",
+   "dept": "58",
+   "listedDept": "",
+   "deptName": "Nièvre",
+   "name": "CHAUMARD",
+   "lat": 47.15,
+   "lon": 3.9,
+   "toTest": false
+  },
+  {
+   "zone": "EST",
+   "dept": "67",
+   "listedDept": "",
+   "deptName": "Bas-Rhin",
+   "name": "MARCKOLSHEIM",
+   "lat": 48.16667,
+   "lon": 7.61667,
+   "toTest": false
+  },
+  {
+   "zone": "EST",
+   "dept": "67",
+   "listedDept": "",
+   "deptName": "Bas-Rhin",
+   "name": "PLOBSHEIM",
+   "lat": 48.43333,
+   "lon": 7.75,
+   "toTest": false
+  },
+  {
+   "zone": "EST",
+   "dept": "67",
+   "listedDept": "",
+   "deptName": "Bas-Rhin",
+   "name": "RHINAU",
+   "lat": 48.33333,
+   "lon": 7.75,
+   "toTest": false
+  },
+  {
+   "zone": "EST",
+   "dept": "67",
+   "listedDept": "",
+   "deptName": "Bas-Rhin",
+   "name": "WANTZENAU",
+   "lat": 48.63333,
+   "lon": 7.83333,
+   "toTest": false
+  },
+  {
+   "zone": "EST",
+   "dept": "68",
+   "listedDept": "",
+   "deptName": "Haut-Rhin",
+   "name": "VOLGELSHEIM",
+   "lat": 48.05,
+   "lon": 7.56667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-EST",
+   "dept": "01",
+   "listedDept": "",
+   "deptName": "Ain",
+   "name": "MACON",
+   "lat": 46.21667,
+   "lon": 4.8,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-EST",
+   "dept": "01",
+   "listedDept": "",
+   "deptName": "Ain",
+   "name": "NANTUA",
+   "lat": 46.15,
+   "lon": 5.58333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-EST",
+   "dept": "03",
+   "listedDept": "",
+   "deptName": "Allier",
+   "name": "VICHY",
+   "lat": 46.13333,
+   "lon": 3.41667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-EST",
+   "dept": "07",
+   "listedDept": "",
+   "deptName": "Ardèche",
+   "name": "ANDANCE",
+   "lat": 45.21667,
+   "lon": 4.8,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-EST",
+   "dept": "07",
+   "listedDept": "",
+   "deptName": "Ardèche",
+   "name": "CHARMES",
+   "lat": 44.86667,
+   "lon": 4.85,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-EST",
+   "dept": "15",
+   "listedDept": "",
+   "deptName": "Cantal",
+   "name": "ST ETIENNE DE CANTALES",
+   "lat": 44.93333,
+   "lon": 2.23333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-EST",
+   "dept": "26",
+   "listedDept": "",
+   "deptName": "Drôme",
+   "name": "DONZERE",
+   "lat": 44.45,
+   "lon": 4.66667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-EST",
+   "dept": "26",
+   "listedDept": "",
+   "deptName": "Drôme",
+   "name": "LA ROCHE DE GLUN",
+   "lat": 45.0,
+   "lon": 4.85,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-EST",
+   "dept": "26",
+   "listedDept": "",
+   "deptName": "Drôme",
+   "name": "MONTELIMAR",
+   "lat": 44.6,
+   "lon": 4.75,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-EST",
+   "dept": "38",
+   "listedDept": "",
+   "deptName": "Isère",
+   "name": "LAFRREY",
+   "lat": 45.01667,
+   "lon": 5.78333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-EST",
+   "dept": "38",
+   "listedDept": "",
+   "deptName": "Isère",
+   "name": "MONTEYNARD",
+   "lat": 44.9,
+   "lon": 5.68333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-EST",
+   "dept": "38",
+   "listedDept": "",
+   "deptName": "Isère",
+   "name": "PALADRU",
+   "lat": 45.45,
+   "lon": 5.53333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-EST",
+   "dept": "69",
+   "listedDept": "",
+   "deptName": "Rhône",
+   "name": "VILLEFRANCE-SUR-SAONE",
+   "lat": 46.03333,
+   "lon": 4.73333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-EST",
+   "dept": "73",
+   "listedDept": "",
+   "deptName": "Savoie",
+   "name": "AIGUEBELETTE",
+   "lat": 45.55,
+   "lon": 5.8,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-EST",
+   "dept": "73",
+   "listedDept": "",
+   "deptName": "Savoie",
+   "name": "LAC DU CHEVRIL",
+   "lat": 45.46667,
+   "lon": 6.93333,
+   "toTest": true
+  },
+  {
+   "zone": "SUD-EST",
+   "dept": "73",
+   "listedDept": "",
+   "deptName": "Savoie",
+   "name": "LAC DU MT CENIS",
+   "lat": 45.23333,
+   "lon": 6.93333,
+   "toTest": true
+  },
+  {
+   "zone": "SUD-EST",
+   "dept": "73",
+   "listedDept": "",
+   "deptName": "Savoie",
+   "name": "LE BOURGET",
+   "lat": 45.73333,
+   "lon": 5.86667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-EST",
+   "dept": "74",
+   "listedDept": "",
+   "deptName": "Haute-Savoie",
+   "name": "ANNECY",
+   "lat": 45.85,
+   "lon": 6.16667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-EST",
+   "dept": "74",
+   "listedDept": "",
+   "deptName": "Haute-Savoie",
+   "name": "LEMAN",
+   "lat": 46.41667,
+   "lon": 6.56667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "16",
+   "listedDept": "",
+   "deptName": "Charente",
+   "name": "LAC DE LAVAU",
+   "lat": 45.81667,
+   "lon": 0.66667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "17",
+   "listedDept": "",
+   "deptName": "Charente-Maritime",
+   "name": "ILE D’OLERON",
+   "lat": 45.96667,
+   "lon": -1.15,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "17",
+   "listedDept": "",
+   "deptName": "Charente-Maritime",
+   "name": "LA ROCHELLE",
+   "lat": 46.23333,
+   "lon": -1.25,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "19",
+   "listedDept": "",
+   "deptName": "Corrèze",
+   "name": "BORT LES ORGUES",
+   "lat": 45.43333,
+   "lon": 2.5,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "19",
+   "listedDept": "",
+   "deptName": "Corrèze",
+   "name": "LISSAC",
+   "lat": 45.1,
+   "lon": 1.45,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "23",
+   "listedDept": "",
+   "deptName": "Creuse",
+   "name": "VASSIVIERE",
+   "lat": 45.8,
+   "lon": 1.88333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "24",
+   "listedDept": "",
+   "deptName": "Dordogne",
+   "name": "L'ESCOUROU",
+   "lat": 44.66667,
+   "lon": 0.35,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "33",
+   "listedDept": "",
+   "deptName": "Gironde",
+   "name": "BANC D’ARGUIN",
+   "lat": 44.56667,
+   "lon": -1.23333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "33",
+   "listedDept": "",
+   "deptName": "Gironde",
+   "name": "BEAUTIRAN",
+   "lat": 44.71667,
+   "lon": -0.45,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "33",
+   "listedDept": "",
+   "deptName": "Gironde",
+   "name": "BEC D'AMBES",
+   "lat": 45.01667,
+   "lon": -0.58333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "33",
+   "listedDept": "",
+   "deptName": "Gironde",
+   "name": "CAZAUX",
+   "lat": 44.5,
+   "lon": -1.15,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "33",
+   "listedDept": "",
+   "deptName": "Gironde",
+   "name": "HOURTIN",
+   "lat": 45.13333,
+   "lon": -1.11667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "33",
+   "listedDept": "",
+   "deptName": "Gironde",
+   "name": "LACANAU",
+   "lat": 44.96667,
+   "lon": -1.11667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "33",
+   "listedDept": "",
+   "deptName": "Gironde",
+   "name": "LIBOURNE",
+   "lat": 44.91667,
+   "lon": -0.31667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "33",
+   "listedDept": "",
+   "deptName": "Gironde",
+   "name": "PAUILLAC",
+   "lat": 45.16667,
+   "lon": -0.71667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "33",
+   "listedDept": "",
+   "deptName": "Gironde",
+   "name": "ST CHRISTOLY",
+   "lat": 45.36667,
+   "lon": -0.81667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "40",
+   "listedDept": "",
+   "deptName": "Landes",
+   "name": "BISCARROSSE",
+   "lat": 44.35,
+   "lon": -1.18333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "40",
+   "listedDept": "",
+   "deptName": "Landes",
+   "name": "LA HONCE",
+   "lat": 43.5,
+   "lon": -1.38333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "40",
+   "listedDept": "",
+   "deptName": "Landes",
+   "name": "LEON",
+   "lat": 43.9,
+   "lon": -1.31667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "40",
+   "listedDept": "",
+   "deptName": "Landes",
+   "name": "MIMIZAN",
+   "lat": 44.23333,
+   "lon": -1.2,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "40",
+   "listedDept": "",
+   "deptName": "Landes",
+   "name": "MORCENX",
+   "lat": 44.03333,
+   "lon": -0.85,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "40",
+   "listedDept": "",
+   "deptName": "Landes",
+   "name": "SOUSTON",
+   "lat": 43.78333,
+   "lon": -1.31667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "64",
+   "listedDept": "",
+   "deptName": "Pyrénées-Atlantiques",
+   "name": "GABAS",
+   "lat": 43.28333,
+   "lon": -0.13333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "64",
+   "listedDept": "",
+   "deptName": "Pyrénées-Atlantiques",
+   "name": "ST JEAN DE LUZ",
+   "lat": 43.4,
+   "lon": -1.66667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD-OUEST",
+   "dept": "64",
+   "listedDept": "",
+   "deptName": "Pyrénées-Atlantiques",
+   "name": "URT",
+   "lat": 43.5,
+   "lon": -1.28333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "04",
+   "listedDept": "",
+   "deptName": "Alpes-de-Haute-Provence",
+   "name": "CASTELLANE",
+   "lat": 43.9,
+   "lon": 6.53333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "05",
+   "listedDept": "",
+   "deptName": "Hautes-Alpes",
+   "name": "SERRE PONCON",
+   "lat": 44.48333,
+   "lon": 6.3,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "06",
+   "listedDept": "",
+   "deptName": "Alpes-Maritimes",
+   "name": "BEAULIEU MENTON",
+   "lat": 43.7,
+   "lon": 7.33333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "06",
+   "listedDept": "",
+   "deptName": "Alpes-Maritimes",
+   "name": "CANNES NICE",
+   "lat": 43.53333,
+   "lon": 7.08333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "09",
+   "listedDept": "",
+   "deptName": "Ariège",
+   "name": "MONTBEL",
+   "lat": 42.96667,
+   "lon": 1.95,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "11",
+   "listedDept": "",
+   "deptName": "Aude",
+   "name": "L'ESTRADE",
+   "lat": 43.33333,
+   "lon": 1.8,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "12",
+   "listedDept": "",
+   "deptName": "Aveyron",
+   "name": "PARELOUP",
+   "lat": 44.2,
+   "lon": 2.76667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "12",
+   "listedDept": "",
+   "deptName": "Aveyron",
+   "name": "VILLEFRANCHE DE PANAT",
+   "lat": 44.1,
+   "lon": 2.7,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "13",
+   "listedDept": "",
+   "deptName": "Bouches-du-Rhône",
+   "name": "BERRE",
+   "lat": 43.48333,
+   "lon": 5.1,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "13",
+   "listedDept": "",
+   "deptName": "Bouches-du-Rhône",
+   "name": "CARRO",
+   "lat": 43.35,
+   "lon": 5.01667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "13",
+   "listedDept": "",
+   "deptName": "Bouches-du-Rhône",
+   "name": "FOS",
+   "lat": 43.4,
+   "lon": 4.93333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "13",
+   "listedDept": "",
+   "deptName": "Bouches-du-Rhône",
+   "name": "LA CIOTAT",
+   "lat": 43.16667,
+   "lon": 5.63333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "13",
+   "listedDept": "",
+   "deptName": "Bouches-du-Rhône",
+   "name": "MAS THIBERT",
+   "lat": 43.56667,
+   "lon": 4.7,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "13",
+   "listedDept": "",
+   "deptName": "Bouches-du-Rhône",
+   "name": "POINTE ROUGE",
+   "lat": 43.26667,
+   "lon": 5.33333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "13",
+   "listedDept": "",
+   "deptName": "Bouches-du-Rhône",
+   "name": "PORT DE MARSEILLE",
+   "lat": 43.33333,
+   "lon": 5.33333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "13",
+   "listedDept": "",
+   "deptName": "Bouches-du-Rhône",
+   "name": "ZIP FOS",
+   "lat": 43.41667,
+   "lon": 4.85,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "2A",
+   "listedDept": "",
+   "deptName": "Corse-du-Sud",
+   "name": "AJACCIO",
+   "lat": 41.91667,
+   "lon": 8.75,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "2A",
+   "listedDept": "",
+   "deptName": "Corse-du-Sud",
+   "name": "FIGARI",
+   "lat": 41.46667,
+   "lon": 9.06667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "2A",
+   "listedDept": "",
+   "deptName": "Corse-du-Sud",
+   "name": "PINARELO-CIPRIANO",
+   "lat": 41.66667,
+   "lon": 9.38333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "2A",
+   "listedDept": "",
+   "deptName": "Corse-du-Sud",
+   "name": "PORTO",
+   "lat": 42.28333,
+   "lon": 8.66667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "2A",
+   "listedDept": "",
+   "deptName": "Corse-du-Sud",
+   "name": "PORTO VECCHIO",
+   "lat": 41.6,
+   "lon": 9.3,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "2A",
+   "listedDept": "",
+   "deptName": "Corse-du-Sud",
+   "name": "PROPRIANO",
+   "lat": 41.68333,
+   "lon": 8.9,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "2A",
+   "listedDept": "",
+   "deptName": "Corse-du-Sud",
+   "name": "SAGONE",
+   "lat": 42.1,
+   "lon": 8.7,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "2A",
+   "listedDept": "",
+   "deptName": "Corse-du-Sud",
+   "name": "SANTA MANZA",
+   "lat": 41.41667,
+   "lon": 9.23333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "2B",
+   "listedDept": "",
+   "deptName": "Haute-Corse",
+   "name": "BASTIA",
+   "lat": 42.51667,
+   "lon": 9.55,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "2B",
+   "listedDept": "",
+   "deptName": "Haute-Corse",
+   "name": "CALVI",
+   "lat": 42.56667,
+   "lon": 8.78333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "2B",
+   "listedDept": "",
+   "deptName": "Haute-Corse",
+   "name": "ILE ROUSSE",
+   "lat": 42.63333,
+   "lon": 8.95,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "2B",
+   "listedDept": "",
+   "deptName": "Haute-Corse",
+   "name": "ST FLORENT",
+   "lat": 42.7,
+   "lon": 9.3,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "2B",
+   "listedDept": "",
+   "deptName": "Haute-Corse",
+   "name": "URBINO",
+   "lat": 42.05,
+   "lon": 9.46667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "30",
+   "listedDept": "",
+   "deptName": "Gard",
+   "name": "ST ETIENNE DES SORTS",
+   "lat": 44.18333,
+   "lon": 4.71667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "30",
+   "listedDept": "",
+   "deptName": "Gard",
+   "name": "VALLABREGUES",
+   "lat": 43.86667,
+   "lon": 4.63333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "32",
+   "listedDept": "",
+   "deptName": "Gers",
+   "name": "BOULOGNE SUR GESSE",
+   "lat": 43.33333,
+   "lon": 0.66667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "32",
+   "listedDept": "",
+   "deptName": "Gers",
+   "name": "CAZAUBON",
+   "lat": 43.93333,
+   "lon": -0.05,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "34",
+   "listedDept": "",
+   "deptName": "Hérault",
+   "name": "GRAU DU ROI",
+   "lat": 43.53333,
+   "lon": 4.11667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "34",
+   "listedDept": "",
+   "deptName": "Hérault",
+   "name": "LA SALVETAT",
+   "lat": 43.6,
+   "lon": 2.63333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "34",
+   "listedDept": "",
+   "deptName": "Hérault",
+   "name": "SALAGOU",
+   "lat": 43.65,
+   "lon": 3.36667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "34",
+   "listedDept": "",
+   "deptName": "Hérault",
+   "name": "THAU",
+   "lat": 43.4,
+   "lon": 3.61667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "34",
+   "listedDept": "",
+   "deptName": "Hérault",
+   "name": "VALRAS",
+   "lat": 43.23333,
+   "lon": 3.28333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "48",
+   "listedDept": "",
+   "deptName": "Lozère",
+   "name": "NAUSSAC",
+   "lat": 44.75,
+   "lon": 3.81667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "66",
+   "listedDept": "",
+   "deptName": "Pyrénées-Orientales",
+   "name": "BAGES",
+   "lat": 43.1,
+   "lon": 3.0,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "66",
+   "listedDept": "",
+   "deptName": "Pyrénées-Orientales",
+   "name": "MATEMALE",
+   "lat": 42.56667,
+   "lon": 2.1,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "66",
+   "listedDept": "",
+   "deptName": "Pyrénées-Orientales",
+   "name": "PORT VENDRES",
+   "lat": 42.55,
+   "lon": 3.06667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "66",
+   "listedDept": "",
+   "deptName": "Pyrénées-Orientales",
+   "name": "SALSES",
+   "lat": 42.81667,
+   "lon": 3.0,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "66",
+   "listedDept": "",
+   "deptName": "Pyrénées-Orientales",
+   "name": "VILLENEUVE DE LA RAHO",
+   "lat": 42.63333,
+   "lon": 2.9,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "66",
+   "listedDept": "",
+   "deptName": "Pyrénées-Orientales",
+   "name": "VINCA",
+   "lat": 42.65,
+   "lon": 2.53333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "81",
+   "listedDept": "",
+   "deptName": "Tarn",
+   "name": "ROUCARIE",
+   "lat": 44.08333,
+   "lon": 2.15,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "82",
+   "listedDept": "",
+   "deptName": "Tarn-et-Garonne",
+   "name": "MOISSAC",
+   "lat": 44.08333,
+   "lon": 1.0,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "83",
+   "listedDept": "",
+   "deptName": "Var",
+   "name": "HYERES",
+   "lat": 43.06667,
+   "lon": 6.11667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "83",
+   "listedDept": "",
+   "deptName": "Var",
+   "name": "LE BRUSC",
+   "lat": 43.1,
+   "lon": 5.8,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "83",
+   "listedDept": "",
+   "deptName": "Var",
+   "name": "LE LAVANDOU",
+   "lat": 43.13333,
+   "lon": 6.38333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "83",
+   "listedDept": "",
+   "deptName": "Var",
+   "name": "SAINT CASSIEN",
+   "lat": 43.6,
+   "lon": 6.81667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "83",
+   "listedDept": "",
+   "deptName": "Var",
+   "name": "SAINT MANDRIER",
+   "lat": 43.1,
+   "lon": 5.93333,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "83",
+   "listedDept": "",
+   "deptName": "Var",
+   "name": "SAINT RAPHAEL",
+   "lat": 43.41667,
+   "lon": 6.76667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "83",
+   "listedDept": "",
+   "deptName": "Var",
+   "name": "SAINT TROPEZ",
+   "lat": 43.28333,
+   "lon": 6.61667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "83",
+   "listedDept": "",
+   "deptName": "Var",
+   "name": "SAINTE CROIX",
+   "lat": 43.75,
+   "lon": 6.16667,
+   "toTest": false
+  },
+  {
+   "zone": "SUD",
+   "dept": "84",
+   "listedDept": "",
+   "deptName": "Vaucluse",
+   "name": "CHÂTEAU NEUF DU PAPE",
+   "lat": 44.03333,
+   "lon": 4.81667,
+   "toTest": false
+  }
+ ]
+}
