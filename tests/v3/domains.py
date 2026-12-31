@@ -319,7 +319,7 @@ RULES = [
     ('frame/sw.js', ['K3114'], 'the files of the SHELL list that need another file of AeroDB find it in SHELL too (offline)'),
     ('frame/aerodb/offer_text.js', ['K3115'], 'the one sentence of the offer of a whole country, four languages, the name of the country in place of {c}'),
     ('frame/aerodb/words.js', ['K3113'], 'the words that several blocks say the same way (the publisher\'s page, the file not there yet), written once, four languages'),
-    ('frame/aerodb/heli_block.js', ['K2397', 'K2398', 'K3113', 'K3577'], 'The block « code of a heliport » of the sheet (the sentence, the link of the publisher\'s page, « Prendre le fichier téléchargé » through the job helistations/import; four states; nothing drawn once there is a code).'),
+    ('frame/aerodb/heli_block.js', ['K2397', 'K2398', 'K3113', 'K3576', 'K3577'], 'The block « code of a heliport » of the sheet (the sentence, the link of the publisher, the full button, the take); the same place is one place; a failed read is `unreadable`'),
     ('frame/aerodb/aerodb.js', ['K2397'], 'AeroDB.heliportBlock / heliportTake: the block of the sheet and the take of the list by the launcher.'),
     ('frame/aerodb/aerodb.js', ['K2396'], 'AeroDB.heliportCode: the code of a heliport of the base that has none, from the SIA list, by name under four conditions.'),
     ('tools/check_reader.py', ['K1679', 'K1680', 'K1681', 'K1682'], 'The guard of the readers played by a command (the module of an author is an untrusted document).'),

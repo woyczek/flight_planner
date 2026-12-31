@@ -100,7 +100,7 @@
     stuck: m => [`La construction de la base ne répond plus depuis ${m} min.`, `The base build has not answered for ${m} min.`, `Der Aufbau der Basis antwortet seit ${m} Min. nicht mehr.`,
       `La construcción de la base no responde desde hace ${m} min.`
     ],
-    retry: ['Réessayer', 'Try again', 'Erneut versuchen', 'Reintentar'],
+    retry: window.AeroDBWords.retry, // le mot commun : words.js (une seule copie)
     stop: ['Arrêter', 'Stop', 'Anhalten', 'Detener'],
     stopping: ['Arrêt demandé…', 'Stop requested…', 'Anhalten angefordert…', 'Detención solicitada…'],
     codeChanged: ['Le lanceur de ce poste est plus ancien que ses fichiers sur le disque : relancez-le, puis recommencez.',

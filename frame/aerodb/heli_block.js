@@ -45,7 +45,12 @@
     failed: ['Le fichier n’a pas pu être pris.', 'The file could not be taken.', 'Die Datei konnte nicht übernommen werden.',
       'No se pudo tomar el archivo.'
     ],
-    working: ['Lecture de la liste…', 'Reading the list…', 'Liste wird gelesen…', 'Leyendo la lista…']
+    working: ['Lecture de la liste…', 'Reading the list…', 'Liste wird gelesen…', 'Leyendo la lista…'],
+    // la lecture a échoué (une exception) : jamais dite « liste absente », qui enverrait chercher un fichier déjà là (l'ergonome, 31 déc. 2026)
+    unreadable: ['La liste des hélistations du SIA n’a pas pu être lue.', 'The SIA list of heliports could not be read.',
+      'Die SIA-Liste der Hubschrauberlandeplätze konnte nicht gelesen werden.', 'No se pudo leer la lista de helipuertos del SIA.'
+    ],
+    retry: window.AeroDBWords.retry // le mot commun : words.js (une seule copie)
   };
   const SOURCE = 'sia_helistations';
   const FILE = 'code_helistations_….pdf'; // le nom attendu, dit à l'écran : le motif du lanceur, jamais un chemin
@@ -96,7 +101,7 @@
 
   /** Monte le bloc dans `box` pour l'hélistation `opts.heliport` ({ id, icao, name } d'un enregistrement de la base). `opts.tt(ligne [fr, en, de, es])` : la langue de l'appelant ; `opts.esc` : l'échappement ;
    *  `opts.onCode(réponse)` : appelé avec `{ state: 'coded' | 'linked', code, edition? }` quand l'hélistation a un code (le bloc ne dessine alors RIEN : la fiche se redessine avec son code et la ligne de sa VACH).
-   *  → { state: 'coded' | 'linked' | 'no-list' | 'not-in-list', dispose() } ; jamais d'exception. */
+   *  → { state: 'coded' | 'linked' | 'no-list' | 'not-in-list' | 'unreadable', dispose() } ; jamais d'exception. */
   window.AeroDBHeliBlock = async (api, launcher, box, opts) => {
     const {
       tt,
@@ -128,7 +133,9 @@
       try {
         r = await api.heliportCode(heliport);
       } catch {
-        r = null;
+        return {
+          state: 'unreadable'
+        }; // une exception n'est pas une absence : la liste peut être là
       }
       return r && typeof r === 'object' ? r : {
         state: 'no-list',
@@ -140,6 +147,7 @@
         draw('');
         return void(typeof onCode === 'function' && onCode(r));
       }
+      if (r.state === 'unreadable') return draw(`<div data-heli-block data-state="unreadable"><p data-heli="unreadable">${esc(tt(W.unreadable))}</p>${outline('data-heli-retry', W.retry)}</div>`);
       if (r.state === 'not-in-list') {
         const why = r.why === 'code-taken' ? 'taken' : r.why === 'several-in-list' || r.why === 'several-in-base' ? 'several' :
           'none';
@@ -173,10 +181,24 @@
         busy = false;
       }
     };
+    /** Relire : « Lecture de la liste… » sous la phrase, puis la réponse (jamais deux relectures à la fois). */
+    const again = async () => {
+      if (busy) return;
+      busy = true;
+      draw(`<div data-heli-block data-state="working"><p data-heli="working">${esc(tt(W.working))}</p></div>`);
+      try {
+        show(await asked());
+      } finally {
+        busy = false;
+      }
+    };
     box.onclick = e => {
       if (e.target.closest?.('[data-heli-pickup]')) pickup();
+      else if (e.target.closest?.('[data-heli-retry]')) again();
     };
-    const first = await asked();
+    let first = await asked();
+    if (first.state === 'unreadable') first =
+      await asked(); // ce qui peut se relire d'office se relit seul : UNE relecture avant de demander un geste
     show(first);
     return {
       state: first.state,

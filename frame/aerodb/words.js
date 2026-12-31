@@ -7,6 +7,8 @@
     handPage: Object.freeze(['Ouvrir la page de l’éditeur', 'Open the publisher’s page', 'Seite des Herausgebers öffnen',
       'Abrir la página del editor'
     ]),
+    // « Réessayer » : le geste d'une lecture ou d'un travail qui a échoué, le même partout (base_absent.js, heli_block.js)
+    retry: Object.freeze(['Réessayer', 'Try again', 'Erneut versuchen', 'Reintentar']),
     /** `noFile(f)` : la phrase « pas encore de fichier f dans Téléchargements », f étant le nom attendu (un texte). */
     noFile: f => [`Pas encore de fichier ${f} dans vos Téléchargements.`, `No file ${f} in your Downloads yet.`, `Noch keine Datei ${f} in Ihren Downloads.`, `Aún no hay un archivo ${f} en sus Descargas.`]
   });

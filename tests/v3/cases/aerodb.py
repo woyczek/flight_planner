@@ -41439,7 +41439,7 @@ console.log(JSON.stringify({ keys: Object.keys(W).sort(), frozen: Object.isFroze
     r = subprocess.run([node, '-e', script], capture_output=True, text=True, encoding='utf-8', timeout=60)
     c.ok(r.returncode == 0 and r.stdout.strip().startswith('{'), (r.stdout + r.stderr)[-600:], 'node runs', 'words.js runs under node')
     o = json.loads(r.stdout)
-    c.eq(o['keys'], ['handPage', 'noFile'], 'two words, nothing else', what='keys')
+    c.eq(o['keys'], ['handPage', 'noFile', 'retry'], 'three words, nothing else', what='keys')
     c.eq(o['frozen'], True, 'the words are frozen', what='frozen')
     c.eq(o['page'], ['Ouvrir la page de l\u2019éditeur', 'Open the publisher\u2019s page', 'Seite des Herausgebers öffnen', 'Abrir la página del editor'], 'the sentence of the publisher\u2019s page, four languages', what='page')
     c.eq(o['nf'], ['Pas encore de fichier X.pdf dans vos Téléchargements.', 'No file X.pdf in your Downloads yet.', 'Noch keine Datei X.pdf in Ihren Downloads.', 'Aún no hay un archivo X.pdf en sus Descargas.'], 'the sentence of the file that is not there yet, the name put in, four languages', what='noFile')
@@ -43954,3 +43954,55 @@ const sentence = async why => {
     c.eq(o['same'], [True, False, False, True, False, False], 'samePlace: 100 m yes; 5 km no; another name no; a null latitude does not contradict; nothing named no; (0, 0) is a place, far', what='same place')
     c.eq(o['block'], [['none', 'Pas de code dans la liste du SIA\u202f: pas de carte pour cette hélistation.'], ['several', 'Plusieurs hélistations portent ce nom\u202f: le code ne peut pas être choisi.'], ['several', 'Plusieurs hélistations portent ce nom\u202f: le code ne peut pas être choisi.'], ['taken', 'Ce nom est dans la liste du SIA, mais son code est déjà celui d\u2019une autre hélistation.']], 'one sentence per reason: none keeps the sentence it had; several; taken (the ergonomist\u2019s words)', what='sentences')
     c.eq(o['words'], [True, True, 'Several heliports carry this name: the code cannot be chosen.', 'This name is in the SIA list, but its code already belongs to another heliport.', 'Dieser Name steht in der SIA-Liste, sein Code gehört aber bereits zu einem anderen Hubschrauberlandeplatz.', 'Este nombre está en la lista del SIA, pero su código ya es el de otro helipuerto.'], 'four languages, all different', what='words')
+
+
+@case('K3576', "The heliport-code block never says « list absent » for a READ THAT FAILED (the ergonomist, 31 Dec 2026, Bordeaux Pellegrin: « jamais « liste absente » quand le fichier est là; `asked()` ne transforme plus toute exception en absence »): when `heliportCode` throws, the block reads AGAIN once by itself under « Lecture de la liste… » (no button: what can be reread by itself is reread), and a second failure draws state `unreadable` — « La liste des hélistations du SIA n'a pas pu être lue. » in four languages and ONE button « Réessayer » (the common word, written once in words.js, which base_absent.js reads too); the button reads again, a success hides the block and calls `onCode`; an answer of the list (not-in-list, linked, no list) is still drawn as before; a first failure healed by the automatic reread draws nothing wrong",
+      'K', tags=('aerodb', 'heli'), static=True,
+      rule="the ergonomist, 31 Dec 2026: « l'état `unreadable` distinct : oui ; jamais « liste absente » quand le fichier est là ; une relecture d'office sous `working`, le bouton « Réessayer » ne vient qu'après cet échec ; le mot commun du cadre »")
+def k3576(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = r"""globalThis.window = globalThis;
+const fs = require('fs'), d = '__ROOT__/frame/aerodb/';
+(0, eval)(fs.readFileSync(d + 'words.js', 'utf8') + '\n' + fs.readFileSync(d + 'heli_block.js', 'utf8'));
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), tt = l => l[0];
+const mk = () => { const box = { innerHTML: '', onclick: null }; return box; };
+const click = (box, attr) => box.onclick({ target: { closest: sel => sel === '[' + attr + ']' ? {} : null } });
+const text = box => (box.innerHTML.match(/<p[^>]*>([^<]*)<\/p>/) || [])[1] || '';
+(async () => {
+  const R = {};
+  // 1. it throws twice: one reread by itself, then unreadable with ONE button
+  let calls = 0, got = null;
+  const box = mk();
+  const api = { heliportCode: async () => { calls++; throw new Error('boom'); }, sources: () => null };
+  const m = await window.AeroDBHeliBlock(api, null, box, { tt, esc, heliport: { name: 'X' }, onCode: r => { got = r; } });
+  R.twice = [m.state, calls, /data-state="unreadable"/.test(box.innerHTML), (box.innerHTML.match(/<button/g) || []).length, /data-heli-retry/.test(box.innerHTML), /data-heli-pickup/.test(box.innerHTML), /absent|no-list|Pas de code/.test(box.innerHTML)];
+  R.sentence = text(box);
+  // 2. the button reads again; the third answer is a code: the block hides and calls onCode
+  api.heliportCode = async () => { calls++; return { state: 'linked', code: 'LF304', edition: 'e' }; };
+  click(box, 'data-heli-retry');
+  await new Promise(r => setTimeout(r, 20));
+  R.retry = [calls, box.innerHTML, got && got.code];
+  // 3. a failure healed by the automatic reread
+  let n = 0, got2 = null;
+  const box2 = mk();
+  await window.AeroDBHeliBlock({ heliportCode: async () => { if (++n === 1) throw new Error('once'); return { state: 'not-in-list', why: 'none' }; }, sources: () => null }, null, box2, { tt, esc, heliport: { name: 'X' }, onCode: r => { got2 = r; } });
+  R.healed = [n, /data-state="not-in-list"/.test(box2.innerHTML), /unreadable/.test(box2.innerHTML)];
+  // 4. the words
+  const W = window.AeroDBHeliBlock.W;
+  R.words = [W.unreadable.length === 4 && W.unreadable.every(x => typeof x === 'string' && x), new Set(W.unreadable).size === 4, W.retry === window.AeroDBWords.retry, W.unreadable[0], W.unreadable[1], W.unreadable[2], W.unreadable[3], W.retry.join('|')];
+  console.log(JSON.stringify(R));
+})().catch(e => console.log('ERR', e.stack.split('\n').slice(0, 4).join(' | ')));
+""".replace('__ROOT__', str(c.root).replace('\\', '/'))
+    run = subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    o = json.loads(run.stdout.strip().splitlines()[-1])
+    c.eq(o['twice'], ['unreadable', 2, True, 1, True, False, False], 'it throws twice: ONE reread by itself, then `unreadable` with one button « Réessayer » and no pickup button, never « liste absente »', what='twice')
+    c.eq(o['sentence'], 'La liste des hélistations du SIA n\u2019a pas pu être lue.', 'the sentence of the ergonomist', what='sentence')
+    c.eq(o['retry'], [3, '', 'LF304'], 'the button reads again once; a code hides the block and calls onCode', what='retry')
+    c.eq(o['healed'], [2, True, False], 'a failure healed by the automatic reread: the answer of the list is drawn, nothing says unreadable', what='healed')
+    c.eq(o['words'], [True, True, True, 'La liste des hélistations du SIA n\u2019a pas pu être lue.', 'The SIA list of heliports could not be read.', 'Die SIA-Liste der Hubschrauberlandeplätze konnte nicht gelesen werden.', 'No se pudo leer la lista de helipuertos del SIA.', 'Réessayer|Try again|Erneut versuchen|Reintentar'], 'four languages, and the retry word is the common one of words.js', what='words')
