@@ -233,6 +233,16 @@ EOF
     echo "no pip in this image (python3: $(command -v python3 || echo none)): the installation has to bring it"
   fi
 
+  # the package recommends python3-tkinter (the window « choose a folder » of the launcher): read before, judged after
+  say "The window module of Python (tkinter) before the installation"
+  if command -v python3 > /dev/null 2>&1 && python3 -c 'import tkinter' 2> /dev/null; then
+    tk_before=present
+    echo "tkinter is already in this image: that the installation brings it is NOT proved by this run"
+  else
+    tk_before=absent
+    echo "no tkinter in this image (python3: $(command -v python3 || echo none)): the installation has to bring it"
+  fi
+
   say "dnf install, the command of the tutorial"
   ls -l /pkg/*.rpm
   # the size of each log file, taken here: what follows it is what this run made the package manager write
@@ -268,6 +278,20 @@ EOF
   python3 -m pip --version | tr -cd '[:print:]\n' | cut -c1-200 | sed 's/^/  | /'
   rpm -q python3-pip
   echo "verdict: pip before « dnf install »: $pip_before; after: present, brought with the package (it recommends python3-pip)"
+
+  say "The window module of Python (tkinter) after the installation"
+  if ! python3 -c 'import tkinter' 2> /dev/null; then
+    echo "::error::« dnf install » of the package left python3 without tkinter: the launcher cannot open its window to choose a folder"
+    exit 1
+  fi
+  # imported only: no window is opened (the container has no screen). The package that owns the file is READ
+  tk_file=$(python3 -c 'import _tkinter; print(_tkinter.__file__)')
+  python3 -c 'import sys, tkinter; print("  | import tkinter answers: Python %d.%d.%d, Tk %s" % (sys.version_info[:3] + (tkinter.TkVersion,)))'
+  tk_owner=$(rpm -qf --qf '%{NAME}' "$tk_file" 2> /dev/null | tr -cd 'A-Za-z0-9+._-' | cut -c1-80)
+  if [ -z "$tk_owner" ]; then tk_owner='no package rpm names'; fi
+  echo "  | $(printf '%s' "$tk_file" | tr -cd '[:print:]' | cut -c1-200) belongs to the package: $tk_owner"
+  rpm -q python3-tkinter
+  echo "verdict: tkinter before « dnf install »: $tk_before; after: « import tkinter » answers, brought with the package (it recommends python3-tkinter; the file of the module belongs to $tk_owner)"
 
   say "The log of the package manager, cut at the size each file had before « dnf install »"
   log_split
