@@ -351,6 +351,13 @@ def _wait(proc, timeout, cancel, watch=None):
                 raise
 
 
+def _bytecode_flags():
+    """The interpreter options that give a bounded child the bytecode rule of THIS process (31 Dec 2026, the Farm: a `-I` child reads no PYTHON* variable, so in an installed suite under Windows it wrote `__pycache__` beside the code): `-X pycache_prefix=<home>` when one is set, `-B` when this process writes none, nothing in the ZIP form. The same rule as `state_roots.child_flags`, stated again because this file may not import `state_roots.py` (out of the print of the readers of PDF on purpose, K3238); case K3563 holds the two to the same answer."""
+    if sys.pycache_prefix:
+        return ['-X', 'pycache_prefix=' + sys.pycache_prefix]
+    return ['-B'] if sys.dont_write_bytecode else []
+
+
 def _run_child(argv_of, timeout, memory, child=None, max_out=MAX_OUT_BYTES, cancel=None):
     """Lance le sous-processus borné (python -I, dossier courant temporaire vide, environnement nettoyé, mémoire et délai bornés, tout l'arbre arrêté) avec les arguments `argv_of(fichier de sortie)` et rend l'objet JSON
     qu'il a écrit (une ENTRÉE NON FIABLE : à valider par l'appelant) ; PdfError timeout / failed / output. Le dossier temporaire est effacé à chaque fois (succès, échec, délai)."""
@@ -367,7 +374,7 @@ def _run_child(argv_of, timeout, memory, child=None, max_out=MAX_OUT_BYTES, canc
                 resource.setrlimit(resource.RLIMIT_AS, (int(memory), int(memory)))
             kw['preexec_fn'] = limit
         kw = low_priority.popen_args(kw, up=os.path.basename(str(child or _CHILD)) not in BACKGROUND_CHILDREN)      # SOG-0437 : un travail de fond ne prend jamais le pas sur le simulateur ni sur l'écran : priorité BASSE, décidée dans tools/low_priority.py
-        proc = subprocess.Popen([sys.executable, '-I', child or _CHILD, *argv_of(out)], cwd=tmp, env=_env(),
+        proc = subprocess.Popen([sys.executable, '-I', *_bytecode_flags(), child or _CHILD, *argv_of(out)], cwd=tmp, env=_env(),
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)
         job = _jobify(proc, memory)
         if os.name == 'nt' and job is None:                     # sans objet Job : NI limite de mémoire NI arrêt de l'arbre : la lecture est refusée, jamais faite sans limite

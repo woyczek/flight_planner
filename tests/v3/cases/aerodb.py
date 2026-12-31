@@ -18522,6 +18522,53 @@ def k3560(c):
     c.eq((one, _official.MIN_OFFICIAL, engine.Nav.XPLANE_MIN_OFFICIAL), (True, 1, 1), 'one leg is an official network; the floor is « one », in the module and in the engine', what='floor')
 
 
+@case('K3563', 'A bounded child of an INSTALLED suite writes no bytecode beside the code (the Farm, run 52930416206, job « msi on x86_64 », 31 Dec 2026: 33 `.pyc` left in the folder of the installation): `pdf_guard._run_child` gives its `python -I` child the same bytecode rule as the process (`-X pycache_prefix=<home>` when one is set, `-B` when this process writes none, nothing in the ZIP form), the rule that `state_roots.child_flags` states, and a real child that imports a module of the suite leaves no `__pycache__` beside it in either installed state',
+      'K', static=True,
+      rule='The ergonomist, 31 Dec 2026 (from the log of the Farm): `-I` ignores the PYTHON* variables, so the child wrote `__pycache__` next to the code; the remedy is ONE place, `_run_child`, not every caller; `pdf_guard.py` may not import `state_roots.py` (out of the print of the readers of PDF on purpose, K3238): the three-line rule is stated again there and this case holds the two to the same answer; ZIP form unchanged (no flag)')
+def k3563(c):
+    import json
+    import os
+    import shutil
+    import tempfile
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import pdf_guard
+    import state_roots
+    seen = []
+    real_popen = pdf_guard.subprocess.Popen
+
+    def spy(argv, *a, **k):
+        seen.append(list(argv))
+        return real_popen(argv, *a, **k)
+    kept = (sys.dont_write_bytecode, sys.pycache_prefix, pdf_guard.subprocess.Popen)
+    try:
+        pdf_guard.subprocess.Popen = spy
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            code = os.path.join(td, 'suite', 'tools')
+            os.makedirs(code)
+            with open(os.path.join(code, 'helper_mod.py'), 'w', encoding='utf-8') as f:
+                f.write('VALUE = 7\n')
+            child = os.path.join(code, 'invented_child.py')
+            with open(child, 'w', encoding='utf-8') as f:
+                f.write('import json, os, sys\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\nimport helper_mod\nwith open(sys.argv[1], "w", encoding="utf-8") as out:\n    json.dump({"value": helper_mod.VALUE}, out)\n')
+
+            def run():
+                seen.clear()
+                got = pdf_guard._run_child(lambda out: [out], 30, 512 * 1024 * 1024, child=child)
+                return got, list(seen[0][:-1])
+            beside = lambda: os.path.isdir(os.path.join(code, '__pycache__'))
+            home = os.path.join(td, 'home')
+            states = (('zip form: nothing set', False, None, []), ('installed, no bytecode written (-B)', True, None, ['-B']), ('installed, a bytecode home (-X pycache_prefix)', False, home, ['-X', 'pycache_prefix=' + home]))
+            for label, dont, prefix, flags in states:
+                shutil.rmtree(os.path.join(code, '__pycache__'), ignore_errors=True)
+                sys.dont_write_bytecode, sys.pycache_prefix = dont, prefix
+                got, head = run()
+                c.eq((got, head, state_roots.child_flags()), ({'value': 7}, [sys.executable, '-I', *flags, child], flags), f'{label}: the child is started with `python -I` then the rule of the process, the same as `state_roots.child_flags`', what='argv ' + label)
+                if dont or prefix:
+                    c.eq(beside(), False, f'{label}: a real child that imports a module of the suite leaves NO `__pycache__` beside the code', what='nothing beside ' + label)
+    finally:
+        sys.dont_write_bytecode, sys.pycache_prefix, pdf_guard.subprocess.Popen = kept
+
+
 @case('K3561', 'Airway differential (the ergonomist, 30 Dec 2026): `xplane_fill.differential(official, xplane)` lists, from two lists of legs, the legs the official reader gave NO direction or NO limits and X-Plane has (direction-missing, limits-missing) and those where both say something different (direction-conflict, limits-conflict); a two-way X-Plane leg is no « missing direction », a generic X-Plane bound (floor 0, ceiling 99900) is no conflict, limits agree within 100 ft, a leg on one side only is out of scope; and the header numbers (legs, legs with no direction)',
       'K', static=True,
       rule='The user (30 Dec 2026): a direction or limits that the AIP reader does not give is « un défaut » of the reader, to be seen by comparison with X-Plane and sent to the author, not hidden by it; the ergonomist\'s four settings: codes in English, a missing direction only when X-Plane gives ONE sense and the official none, limits compared in one unit within the tolerance of the conversion (generic bounds are no contradiction), legs on one side only out of scope. Pure function over two lists, invented data, nothing read from a station.')

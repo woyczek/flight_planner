@@ -620,6 +620,7 @@ RULES = [
     ('tools/low_priority.py', ['K437', 'K2405', 'K2512'], 'The priority of the children of the launcher: LOW by default, one notch above (BELOW_NORMAL / nice 10) only in the thread of ONE gesture, never from a field, a file name or an environment variable (the ergonomist, 22 Dec 2026).'),
     ('tools/regen_fast.py', ['K2405'], 'The fast channel opens `low_priority.gesture()` around the read of a rank-0 request (the click) and nothing else does.'),
     ('tools/pdf_guard.py', ['K2405', 'K2512'], 'The OCR child stays LOW even inside a gesture.'),
+    ('tools/pdf_guard.py', ['K3563', 'K1583', 'K3238'], 'A bounded child of an installed suite writes no bytecode beside the code (31 Dec 2026)'),
     ('tools/pdf_guard.py', ['K1706'], 'SOG-0843: cause_of, the closed code of a PDF reading that is not ready (pdf/status cause)'),
     ('tools/source_atlas.py', ['K1706'], 'SOG-0843: a refused preview gives a closed code, never the text of a child'),
     ('frame/aerodb/chart_pages.js', ['K1704'], 'AeroDB.pdfReady: the reading of the PDF of this launcher (pdf/status, read-only), said on the Map only when the launcher says it'),
