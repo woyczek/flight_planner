@@ -43,7 +43,9 @@
     again = null, // { id, done } : un travail repris dont le compte n'a pas encore avancé
     fail = null, // { id, name, at, seen } : l'échec, jusqu'à ce que le détail ait été ouvert
     sig = '';
-  const hw = new Map(), // le plus haut compte vu par travail
+  const said =
+    new Set(), // les travaux dont la page dit elle-même le résultat (le geste l'a déclaré au lancement : `announced`, l'événement sog-job-start) : leur fin de réussite ne notifie pas ; leur échec, si
+    hw = new Map(), // le plus haut compte vu par travail
     running = new Map(), // id → { name, key } : ce qui courait à la lecture d'avant (pour voir ce qui vient de finir)
     asked =
     new Map(); // id → { name, key, left } : lancé par la page (sog-job-start), pas encore vu dans la liste ; les verbes de FAIL_SAID seulement
@@ -128,6 +130,7 @@
     const res = await deps.request(`regen/job?id=${encodeURIComponent(id)}`).catch(() => null),
       v = res && res.status < 400 && res.body && typeof res.body === 'object' ? res.body : null;
     if (!v || !['done', 'error', 'cancelled'].includes(v.state)) return false;
+    const announced = said.delete(id); // la page l'a dit elle-même : la fin de réussite se tait (l'échec reste dit plus bas)
     // la FIN d'une mise à jour de données, dite à qui l'a demandée (la veille d'un vol, frame/lib/need_kit.js : un besoin dont le travail a ÉCHOUÉ chez l'éditeur n'est pas redemandé au démarrage) : l'issue que la vue du travail
     // donne déjà (état, résultat, arguments), aucune route de plus ; les zones sont celles de la demande, revalidées
     if (key === 'base|update' && v.state !== 'cancelled') window.dispatchEvent?.(new CustomEvent('sog-job-end', {
@@ -164,7 +167,7 @@
       // une QUESTION du lanceur (read) qui finit bien se tait : elle ne compte rien ; si elle ÉCHOUE, rien n'est changé ici (la branche d'échec plus haut, et l'écran qui l'a posée la dit par sa cause)
       // une relecture AUTOMATIQUE se tait aussi : elle ne notifie jamais sa fin. Le drapeau vient de la liste, lu pendant que le travail courait
       // (la vue du travail ne le porte pas) ; son échec, lui, reste dit plus haut
-      if (!(v.state === 'cancelled' && v.yielded === true) && !read && !auto) {
+      if (!(v.state === 'cancelled' && v.yielded === true) && !read && !auto && !announced) {
         const say = V().endSay(v, name, opts());
         if (say) deps.notify(say, 'info');
       }
@@ -295,6 +298,10 @@
     window.addEventListener('sog-job-start', e => {
       const d = e.detail || {},
         key = `${d.set}|${d.verb}`;
+      if (d.announced === true && /^[A-Za-z0-9]{1,40}$/.test(d.id)) {
+        if (said.size >= 64) said.delete(said.values().next().value);
+        said.add(d.id);
+      }
       if (FAIL_SAID[key] && /^[A-Za-z0-9]{1,40}$/.test(d.id) && V()) asked.set(d.id, {
         key,
         name: V().nameOf({

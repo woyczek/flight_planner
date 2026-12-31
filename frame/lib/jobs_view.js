@@ -651,9 +651,10 @@
       }) : '', pages && read ? t(T.endUnreadPages[one(L, pages) ? 0 : 1], {
         n: fmt(pages)
       }) : ''].filter(Boolean).join(', ');
-    if (!done && !num(v.total)) return t(v.state === 'cancelled' ? T.endCutNone : T.endDoneNone, {
+    // le travail n'a rendu aucun compte, ou un compte SANS unité (le lanceur envoie `done` nu pour un travail qui parcourt des documents : « terminé — 5. » ne dit pas quoi ; SOG-1002, 31 déc. 2026) : la phrase n'en dit pas
+    if (!read && !has(UNIT, v.unit) || !done && !num(v.total)) return t(v.state === 'cancelled' ? T.endCutNone : T.endDoneNone, {
       name
-    }); // le travail n'a rendu aucun compte : la phrase n'en dit pas
+    });
     return t(v.state === 'cancelled' ? T.endCut : T.endDone, {
       name,
       c

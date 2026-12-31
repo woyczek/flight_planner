@@ -192,9 +192,11 @@ export function launcherClient({
     json,
     text,
     signal,
-    quiet
+    quiet,
+    announced
   } = {}) {
     // quiet : la lecture permanente de la pastille ; un échec par le réseau n'y dit pas le départ du lanceur (la veille du cadre le dit)
+    // announced : le geste qui lance ce travail dit lui-même son résultat à la page (SOG-1002) : l'événement de départ le porte, la pastille ne notifie pas la fin de réussite ; un drapeau fermé, jamais une liste de noms
     const r = String(route || '').replace(/^\/+/, '').replace(/^__setup\//, '');
     if (!routeOf(r)) return null;
     let res;
@@ -225,7 +227,8 @@ export function launcherClient({
         detail: {
           id: body?.job,
           set: json?.set,
-          verb: json?.verb
+          verb: json?.verb,
+          announced: announced === true
         }
       }));
     return {
@@ -254,14 +257,16 @@ export function launcherClient({
     });
     /** Un appel JSON ; GET sans corps, POST avec ; { ok: false, … } au lieu d'une exception. */
     async function call(route, body, {
-      signal
+      signal,
+      announced
     } = {}) {
       const r = routeOf(route);
       if (!r || !allowed(r, routes)) return refuse(route);
       const q = String(route).includes('?') ? String(route).slice(String(route).indexOf('?')) : '',
         res = await request(r + q, {
           json: body,
-          signal
+          signal,
+          announced
         });
       if (!res) return {
         ok: false,
@@ -546,7 +551,9 @@ export function launcherClient({
             screen
           } :
           {}) // SOG-0916 : l'écran qui demande (la liste des travaux du lanceur le dit) ; une valeur hors liste est ignorée par le lanceur
-        } : body ?? {});
+        } : body ?? {}, {
+          announced: opts.announced === true
+        });
       launching--;
       if (s.ok === false) return s;
       if (!s.job) return {
