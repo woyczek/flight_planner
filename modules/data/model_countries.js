@@ -474,9 +474,10 @@ export function sourcesOfZone(zone, cat, status, cycle) {
     add = id => {
       if (typeof id === 'string' && SRC.test(id) && !ids.includes(id)) ids.push(id);
     };
-  const named = (Object.hasOwn(status?.zones || {}, zone) ? status.zones[zone].reasons || [] : []).map(r => r
-    .source
-  ); // une source que l'état du pays NOMME dans ses raisons (la Belgique : l'ENR 3.2, inconnue du catalogue d'aerodb) est une de ses sources, même sans fichier à déposer ni zone au catalogue
+  const known = new Set((cat?.SOURCES || []).map(s => s?.id)),
+    named = (Object.hasOwn(status?.zones || {}, zone) ? status.zones[zone].reasons || [] : []).map(r => r.source).filter(id => !known.has(
+      id
+    )); // une source que l'état du pays NOMME dans ses raisons ET que le catalogue d'aerodb ne connaît pas (la Belgique : l'ENR 3.2) est une de ses sources ; une source du catalogue est listée par SES zones (la nommer ne lui donne pas de geste de plus : le Royaume-Uni n'a pas de « Prendre le fichier téléchargé » sans fichier vu)
   if (cycle?.zoneView?.zone === zone && cycle.zoneView.order.length) {
     for (const id of [...cycle.zoneView.order, ...named]) add(
       id); // le lanceur dit lui-même lesquelles nourrissent ce pays, l'état en nomme d'autres

@@ -9395,6 +9395,9 @@ out.src.catalogue = M.sourcesOfZone('eb', cat, status, null);
 out.src.nocat = M.sourcesOfZone('eb', null, status, null);
 out.src.zoneView = M.sourcesOfZone('eb', cat, status, { zoneView: { zone: 'eb', order: ['openaip'] } });
 out.src.none = M.sourcesOfZone('xx', cat, status, null);
+const cat2 = { SOURCES: [{ id: 'openaip', group: 'base', zones: ['eb'] }, { id: 'lfv', group: 'base', zones: ['se'] }] };
+out.src.known = M.sourcesOfZone('eb', cat2, { zones: { eb: { reasons: [{ code: 'source-old', source: 'lfv' }, r] } } }, null);
+out.src.knownView = M.sourcesOfZone('eb', cat2, { zones: { eb: { reasons: [{ code: 'source-old', source: 'lfv' }] } } }, { zoneView: { zone: 'eb', order: ['openaip'] } });
 console.log(JSON.stringify(out));
 """
     r = subprocess.run([node, '--input-type=module', '-e', script], cwd=str(c.root), capture_output=True, text=True, encoding='utf-8', timeout=60)
@@ -9408,7 +9411,8 @@ console.log(JSON.stringify(out));
         c.ok(begin in out['none'][lg] and tails[lg] not in out['none'][lg], out['none'][lg], f'{lg}: with no EAD access the end is the sentence of the regime, no new phrase')
     c.ok(all('plus récent' in out['hand']['fr'] or 'déposer' in out['hand']['fr'] for _ in [0]), out['hand']['fr'], 'a source that is not read with the EAD keeps « à déposer »')
     c.eq([out['src']['catalogue'], out['src']['nocat'], out['src']['zoneView'], out['src']['none']], [['openaip', 'aimbe'], ['aimbe'], ['openaip', 'aimbe'], []],
-         'a source named by the reasons of the state is among the sources of the country: after the catalogue ones, alone when the catalogue is missing, after the launcher list; a country with no state gets none', what='sources')
+         'a source named by the reasons of the state AND unknown to the catalogue is among the sources of the country: after the catalogue ones, alone when the catalogue is missing, after the launcher list; a country with no state gets none', what='sources')
+    c.eq([out['src']['known'], out['src']['knownView']], [['openaip', 'aimbe'], ['openaip']], 'a source the catalogue KNOWS is listed by its own zones, not by being named: the United Kingdom gets no gesture of Downloads without a file seen (L171)', what='known sources')
     src = (c.root / 'modules' / 'data' / 'countries.js').read_text(encoding='utf-8')
     c.eq([len(re.findall(r"greyOnce\(gate\.reason, 'base', 'sheet', true\)", src)), len(re.findall(r"gate\.reason === 'busy' &&\s*!S\.pkg\?\.job \? greyBusyHtml\('sheet'\)", src)), len(re.findall(r"tt\(TX\.stateReading\)\]\]", src))], [1, 1, 1],
          'the sheet writes the busy reason itself (the head may say it as well), names the operation, and says the reading when the EAD access is not known yet', what='grey cause')
