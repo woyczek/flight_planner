@@ -1,0 +1,175 @@
+{
+ "schema": "basulm-hydro",
+ "version": 1,
+ "copyright": "© BASULM, Fédération française d’ULM (basulm.ffplum.fr)",
+ "sites": [
+  {
+   "code": "LF0158",
+   "name": "Rhône Lavours",
+   "lat": 45.8108763,
+   "lon": 5.7813199,
+   "status": "HPOO",
+   "ele": 233
+  },
+  {
+   "code": "LF0159",
+   "name": "Montrevel en Bresse",
+   "lat": 46.3449898,
+   "lon": 5.1422192,
+   "status": "HOOO",
+   "ele": 189
+  },
+  {
+   "code": "LF1056",
+   "name": "Amance",
+   "lat": 48.3508333,
+   "lon": 4.505,
+   "status": "HROO",
+   "ele": 131
+  },
+  {
+   "code": "LF1231",
+   "name": "Villefranche de Panat",
+   "lat": 44.0992647,
+   "lon": 2.6951765,
+   "status": "HROO",
+   "ele": 727
+  },
+  {
+   "code": "LF1255",
+   "name": "Barrage de Pareloup",
+   "lat": 44.2067542,
+   "lon": 2.7440903,
+   "status": "HROO",
+   "ele": 803
+  },
+  {
+   "code": "LF1257",
+   "name": "Lac de Maury",
+   "lat": 44.6603295,
+   "lon": 2.6842343,
+   "status": "HROO",
+   "ele": 589
+  },
+  {
+   "code": "LF1258",
+   "name": "Sarrans",
+   "lat": 44.8479184,
+   "lon": 2.7506045,
+   "status": "HROO",
+   "ele": 635
+  },
+  {
+   "code": "LF1321",
+   "name": "Martigues-Henri Fabre",
+   "lat": 43.4208333,
+   "lon": 5.0777778,
+   "status": "HROO",
+   "ele": 0
+  },
+  {
+   "code": "LF1756",
+   "name": "Bourcefranc",
+   "lat": 45.8720407,
+   "lon": -1.1312317,
+   "status": "HROO",
+   "ele": 0
+  },
+  {
+   "code": "LF3161",
+   "name": "Saint Féréol",
+   "lat": 43.4369444,
+   "lon": 2.0255556,
+   "status": "HAOV",
+   "ele": 350
+  },
+  {
+   "code": "LF5154",
+   "name": "Lac du Der",
+   "lat": 48.5666851,
+   "lon": 4.7299744,
+   "status": "HROO",
+   "ele": 132
+  },
+  {
+   "code": "LF7034",
+   "name": "Lacs de Bonnal",
+   "lat": 47.5178699,
+   "lon": 6.3638688,
+   "status": "HPOO",
+   "ele": 248
+  },
+  {
+   "code": "LF8160",
+   "name": "Rivières",
+   "lat": 43.9017195,
+   "lon": 1.9718239,
+   "status": "HROO",
+   "ele": 149
+  },
+  {
+   "code": "LF8359",
+   "name": "Golfe de Fréjus",
+   "lat": 43.334374,
+   "lon": 6.6985012,
+   "status": "HOOO",
+   "ele": 0
+  },
+  {
+   "code": "LFHB",
+   "name": "Biscarosse Hydrobase",
+   "lat": 44.353949,
+   "lon": -1.167098,
+   "status": "HROO",
+   "ele": 17
+  },
+  {
+   "code": "LFTB",
+   "name": "Marignane-Berre",
+   "lat": 43.45,
+   "lon": 5.2166667,
+   "status": "HCOF",
+   "ele": 0
+  },
+  {
+   "code": "SO97301",
+   "name": "Hydrobase Mana",
+   "lat": 5.662031,
+   "lon": -53.776555,
+   "status": "HROO",
+   "ele": 0
+  },
+  {
+   "code": "SO97302",
+   "name": "Hydrobase de Montsinéry",
+   "lat": 4.894222,
+   "lon": -52.488282,
+   "status": "HROO",
+   "ele": 0
+  },
+  {
+   "code": "SO97304",
+   "name": "Terre Rouge",
+   "lat": 5.45123,
+   "lon": -54.053099,
+   "status": "HPOO",
+   "ele": 5
+  },
+  {
+   "code": "TF97102",
+   "name": "Le Gosier",
+   "lat": 16.211948,
+   "lon": -61.513218,
+   "status": "HROO",
+   "ele": 0
+  },
+  {
+   "code": "TF97103",
+   "name": "Sainte Rose",
+   "lat": 16.337008,
+   "lon": -61.70227,
+   "status": "HROO",
+   "ele": 0
+  }
+ ]
+}

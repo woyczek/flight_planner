@@ -43410,3 +43410,61 @@ global.window = {}; require(process.argv[1]); const P = window.AeroDBProcedures;
     c.ok('runways: Array.isArray(res._runways)' in aero and 'lnm: lnmProcs.get(k)?.runways' in aero, '', 'aerodb.js keeps the rows of the answer in the page memory (the entry of `lnmProcs`, never written) and hands them to the table', what='aerodb')
     pages = (ROOT / 'frame' / 'aerodb' / 'chart_pages.js').read_text(encoding='utf-8')
     c.ok('official: list.some(r => r.approx === false && !r.lnm)' in pages, '', 'the « official list » of the charts never counts a Little Navmap row', what='official')
+
+
+@case('K3571', "The lists DELIVERED with the application are there and carry their source (the user, 24 Dec 2026: « Pelicandromes : c'est une source à moi. Tu peux l'inclure de base dans l'appli », BASULM « tu peux redistribuer, mais il faut quand même pouvoir les mettre à jour »; the ergonomist, 31 Dec 2026: the Map's « Pélicandromes » box was never offered because the delivered file did not exist; Sécurisation: a published file alone loses the mention): `pelicandromes_fr.json`, `basulm_hydro.json` (and `scoop_ono.json` when it is there) sit next to aerodb.js and are in the closed list `AeroDBDelivered.FILES` (a name in the list with no file, or a file of that kind not in the list: red); with nothing published, `pelicandromes()`, `hydrosurfaces()` and `scoopZones()` answer from them (`source: 'delivered'`, no rejected site) and a published file still wins alone; the files carry ONLY the list and the mention of its source (no source file name, size or hash, no date of a workstation, no path, no key the page does not read — the repository of the application is PUBLIC): « © BASULM, … » EQUAL to the credit of the catalogue (one place where it is written), « © les contributeurs d'OpenStreetMap » in the note of the pelican sites, the name of the order and its edition in the scooping list",
+      'K', tags=('aerodb', 'delivered'), static=True,
+      rule="the user (24 Dec 2026, through the ergonomist): « Pelicqndromes : patron, c'est une source à moi. Tu peux l'inclure de base dans l'appli » ; « Oui copie depuis mon depot » ; « Basulm, tu peux redistribuer, mais il faut quand même pouvoir les mettre à jour » ; Sécurisation (31 Dec 2026): « © BASULM doit être DANS basulm_hydro.json » and the OpenStreetMap mention; the ergonomist: each delivered file carries its source mention, equal to the catalogue's, and a case checks it")
+def k3571(c):
+    import json
+    import re
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    d = c.root / 'frame' / 'aerodb'
+    listed = json.loads(subprocess.run([node, '-e', "globalThis.window = globalThis; (0, eval)(require('fs').readFileSync(process.argv[1], 'utf8')); console.log(JSON.stringify(window.AeroDBDelivered.FILES))", str(d / 'delivered.js')], capture_output=True, text=True, encoding='utf-8', timeout=60).stdout or '[]')
+    present = sorted(p.name for p in d.iterdir() if re.fullmatch(r'(pelicandromes_[a-z]{2}|basulm_hydro|scoop_ono)\.json', p.name))
+    has_scoop = 'scoop_ono.json' in present
+    c.eq(sorted(listed), present, 'the closed list of the delivered files is the files that are there, both ways (K3110 injects its own names)', what='list')
+    c.ok('pelicandromes_fr.json' in listed and 'basulm_hydro.json' in listed, str(listed), 'the two lists the user gave are delivered', what='given')
+    script = r"""
+globalThis.window = globalThis; globalThis.document = {};
+const fs = require('fs'), dir = process.argv[1];
+for (const f of ['delivered.js', 'pelican.js', 'basulm.js', 'scoop.js']) (0, eval)(fs.readFileSync(dir + '/' + f, 'utf8'));
+const BASE = 'http://localhost:8002/frame/aerodb/aerodb.js';
+globalThis.fetch = async u => { const p = dir + '/' + String(u).split('/').pop(); return fs.existsSync(p) ? { ok: true, text: async () => fs.readFileSync(p, 'utf8') } : { ok: false, text: async () => '' }; };
+(async () => {
+  const none = { read: async () => null, sizeOf: () => 0, valueOf: v => v, distNm: () => 0, base: BASE };
+  const p = await window.AeroDBPelican.answer(none, { country: 'fr' }), b = await window.AeroDBBasulm.answer(none), z = await window.AeroDBScoop.zones(null, {}, none);
+  const pub = await window.AeroDBPelican.answer({ ...none, read: async () => ({ rev: 'r1', value: { schema: 'pelicandromes', version: 1, country: 'fr', sites: [{ name: 'Seul', lat: 45, lon: 3 }] } }), valueOf: r => r.value }, { country: 'fr' });
+  console.log(JSON.stringify({ p: [p.ok, p.source, p.rejected, (p.sites || []).length > 0], b: [b.ok, b.source, b.rejected, (b.sites || []).length > 0], z: [z.ok, z.origin, z.rejected, (z.sites || []).length > 0], pub: [pub.ok, pub.source, (pub.sites || []).map(s => s.name)], scoop: [window.AeroDBScoop.SOURCE || null] }));
+})();
+"""
+    r = subprocess.run([node, '-e', script, str(d)], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-600:], 'node runs', 'the page code runs under node', what='run')
+    o = json.loads(r.stdout)
+    c.eq(o['p'], [True, 'delivered', 0, True], 'with nothing published `pelicandromes()` answers from the delivered file: ok, no rejected site, sites', what='pelican')
+    c.eq(o['b'], [True, 'delivered', 0, True], 'with nothing published `hydrosurfaces()` answers from the delivered file: ok, no rejected site, sites', what='basulm')
+    if has_scoop:
+        c.eq(o['z'], [True, 'delivered', 0, True], 'with nothing published and no launcher `scoopZones` answers from the delivered list: ok, origin delivered, no rejected site, sites', what='scoop')
+    c.eq(o['pub'], [True, 'published', ['Seul']], 'a published file still answers ALONE, in full', what='published')
+    pel = json.loads((d / 'pelicandromes_fr.json').read_text(encoding='utf-8'))
+    bas = json.loads((d / 'basulm_hydro.json').read_text(encoding='utf-8'))
+    c.eq((sorted(pel), sorted(bas)), (['country', 'datum', 'note', 'schema', 'sites', 'version'], ['copyright', 'schema', 'sites', 'version']), 'only the list and its source travel: no `source` (name, size and hash of a file of the station), no `file`, no `readAt`', what='keys')
+    c.eq((sorted({k for s in pel['sites'] for k in s}), sorted({k for s in bas['sites'] for k in s})), (['category', 'country', 'icao', 'lat', 'lon', 'name', 'source', 'status'], ['code', 'ele', 'lat', 'lon', 'name', 'status']), 'the keys of a site are those the page reads', what='site keys')
+    catalogue = (d / 'catalogue.js').read_text(encoding='utf-8')
+    credit = re.search(r"id: 'basulm'.*?credit: \['([^']*)'", catalogue, re.S).group(1)
+    c.eq(bas['copyright'], credit, 'BASULM: the mention in the file is EQUAL to the credit of the catalogue (one place where it is written)', what='basulm mention')
+    c.ok(pel['note'].endswith('© les contributeurs d’OpenStreetMap'), pel['note'], 'the pelican note says « © les contributeurs d’OpenStreetMap » (every site is said verified on OSM)', what='osm mention')
+    texts = [(d / n).read_text(encoding='utf-8') for n in present]
+    if has_scoop:
+        sco = json.loads((d / 'scoop_ono.json').read_text(encoding='utf-8'))
+        scoop_js = (d / 'scoop.js').read_text(encoding='utf-8')
+        name = re.search(r"name: '([^']*)'", scoop_js).group(1)
+        short = re.search(r"short: '([^']*)'", scoop_js).group(1)
+        c.eq(sco.get('source'), f"{name} ({short}), édition {sco['edition']}", 'the scooping list names its source as the page does (name, short, edition)', what='scoop mention')
+        c.eq(sorted({k for s in sco['sites'] for k in s}), ['dept', 'deptName', 'lat', 'listedDept', 'lon', 'name', 'toTest', 'zone'], 'the keys of a scooping site are those the page reads', what='scoop keys')
+    text = ''.join(texts)
+    c.eq([w for w in ('Users', 'Downloads', 'AppData', 'sha256', 'readAt', 'C:\\\\', '/home/') if w in text], [], 'no path, no hash, no date of a workstation', what='personal')

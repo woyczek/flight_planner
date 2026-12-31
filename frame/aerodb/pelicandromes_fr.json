@@ -1,0 +1,329 @@
+{
+ "schema": "pelicandromes",
+ "version": 1,
+ "country": "fr",
+ "datum": "WGS84",
+ "note": "Position de chargement uniquement si vérifiée manuellement; ne pas utiliser pour la navigation réelle. © les contributeurs d’OpenStreetMap",
+ "sites": [
+  {
+   "name": "Nîmes-Garons",
+   "icao": "LFTW",
+   "category": "principal",
+   "lat": 43.7497269,
+   "lon": 4.4135054,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Alès-Cévennes",
+   "icao": "LFMS",
+   "category": "principal",
+   "lat": 44.0638491,
+   "lon": 4.1414048,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Marseille-Provence",
+   "icao": "LFML",
+   "category": "principal",
+   "lat": 43.4329379,
+   "lon": 5.2070117,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Aix-les-Milles",
+   "icao": "LFMA",
+   "category": "principal",
+   "lat": 43.5049295,
+   "lon": 5.369865,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Cannes-Mandelieu",
+   "icao": "LFMD",
+   "category": "principal",
+   "lat": 43.5482099,
+   "lon": 6.9531014,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Hyères",
+   "icao": "LFTH",
+   "category": "principal",
+   "lat": 43.0964589,
+   "lon": 6.1508448,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Le Luc–Le Cannet",
+   "icao": "LFMC",
+   "category": "principal",
+   "lat": 43.3888609,
+   "lon": 6.3814935,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Béziers-Vias",
+   "icao": "LFMU",
+   "category": "principal",
+   "lat": 43.3219908,
+   "lon": 3.3519444,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Perpignan-Rivesaltes",
+   "icao": "LFMP",
+   "category": "principal",
+   "lat": 42.7360504,
+   "lon": 2.8739779,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Carcassonne",
+   "icao": "LFMK",
+   "category": "principal",
+   "lat": 43.2136265,
+   "lon": 2.3156037,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Aubenas",
+   "icao": "LFHO",
+   "category": "principal",
+   "lat": 44.5384813,
+   "lon": 4.370206,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Valence-Chabeuil",
+   "icao": "LFLU",
+   "category": "principal",
+   "lat": 44.9124286,
+   "lon": 4.9657702,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Bastia-Poretta",
+   "icao": "LFKB",
+   "category": "principal",
+   "lat": 42.5526822,
+   "lon": 9.4805406,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Calvi",
+   "icao": "LFKC",
+   "category": "principal",
+   "lat": 42.5209638,
+   "lon": 8.7920151,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Ajaccio",
+   "icao": "LFKJ",
+   "category": "principal",
+   "lat": 41.9214676,
+   "lon": 8.8037485,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Figari",
+   "icao": "LFKF",
+   "category": "principal",
+   "lat": 41.5026773,
+   "lon": 9.0940397,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Solenzara",
+   "icao": "LFKS",
+   "category": "principal",
+   "lat": 41.9272278,
+   "lon": 9.4011509,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Bordeaux-Mérignac",
+   "icao": "LFBD",
+   "category": "principal",
+   "lat": 44.822214,
+   "lon": -0.7028962,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Limoges-Bellegarde",
+   "icao": "LFBL",
+   "category": "principal",
+   "lat": 45.8610722,
+   "lon": 1.1781499,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Cahors-Lalbenque",
+   "icao": "LFCC",
+   "category": "principal",
+   "lat": 44.3502376,
+   "lon": 1.474949,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Vannes-Meucon",
+   "icao": "LFRV",
+   "category": "principal",
+   "lat": 47.7207105,
+   "lon": -2.7274841,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Angers-Marcé",
+   "icao": "LFJR",
+   "category": "principal",
+   "lat": 47.5625228,
+   "lon": -0.3119385,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Épinal-Mirecourt",
+   "icao": "LFSG",
+   "category": "principal",
+   "lat": 48.3220509,
+   "lon": 6.0639114,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Niort-Souché",
+   "icao": "LFBN",
+   "category": "principal",
+   "lat": 46.3148787,
+   "lon": -0.3993867,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Rodez-Marcillac",
+   "icao": "LFCR",
+   "category": "principal",
+   "lat": 44.4080521,
+   "lon": 2.485482,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Dole-Tavaux",
+   "icao": "LFGJ",
+   "category": "principal",
+   "lat": 47.0425612,
+   "lon": 5.4231591,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Mont-de-Marsan",
+   "icao": "LFBM",
+   "category": "temporaire",
+   "lat": 43.9084861,
+   "lon": -0.5172304,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Pau-Uzein",
+   "icao": "LFBP",
+   "category": "temporaire",
+   "lat": 43.3780595,
+   "lon": -0.4086338,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Melun-Villaroche",
+   "icao": "LFPM",
+   "category": "mobile",
+   "lat": 48.6087742,
+   "lon": 2.6673813,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Saint-Étienne-Bouthéon",
+   "icao": "LFMH",
+   "category": "à confirmer",
+   "lat": 45.5333955,
+   "lon": 4.2939019,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Auch-Lamothe",
+   "icao": "LFDH",
+   "category": "projet",
+   "lat": 43.6891347,
+   "lon": 0.6020006,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  },
+  {
+   "name": "Saint-Pierre–Pierrefonds (La Réunion)",
+   "icao": "FMEP",
+   "category": "outre-mer",
+   "lat": -21.3198371,
+   "lon": 55.4265179,
+   "status": "valide",
+   "source": "Position vérifiée manuellement sur OSM",
+   "country": "fr"
+  }
+ ]
+}

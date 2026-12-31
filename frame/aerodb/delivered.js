@@ -7,7 +7,7 @@
   const NAME = /^[a-z0-9_]{1,48}\.json$/;
   // LA LISTE FERMÉE des fichiers réellement livrés avec la suite (le relais, 29 déc. 2026, I145 : sans elle chaque question refaisait une requête, et le site publié répondait 404 à chaque fois) : vide aujourd'hui ; le jour où un fichier
   // entre à côté d'aerodb.js, sa ligne entre dans le MÊME commit (K3110 le vérifie dans les deux sens) ; un nom hors liste ne fait AUCUNE requête
-  const FILES = [];
+  const FILES = ['basulm_hydro.json', 'pelicandromes_fr.json'];
   /** `read(base, name, max)` : the document of the delivered file `name` (an object or an array), or null when the file is not there, is longer than `max` bytes, is not JSON or is not an object. `base` : the address of the module of aerodb (a text). Never throws, never keeps a failure (the next question reads again). */
   async function read(base, name, max) {
     if (typeof base !== 'string' || typeof name !== 'string' || !NAME.test(name) || !Number.isInteger(max) || max < 1 ||
