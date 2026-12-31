@@ -115,7 +115,9 @@ jobs:
           "$PYTHON" desktop/installed/build_macos.py pkg "$RUNNER_TEMP/work" installer
           "$PYTHON" desktop/installed/build_macos.py check "$RUNNER_TEMP/work" installer/*.pkg
           # one file in the artifact, under the name of an installer of the suite
-          test "$(ls installer | wc -l | tr -d ' ')" = 1 && test -f "installer/sog-suite-${VERSION}-macos.pkg"
+          # one test a line: under « bash -e », « A && B » does not stop the step when A fails
+          test "$(ls installer | wc -l | tr -d ' ')" = 1
+          test -f "installer/sog-suite-${VERSION}-macos.pkg"
           ls -l installer
           {
             echo "### macOS installer of commit ${GITHUB_SHA:0:10}, version $VERSION (not signed, not notarised, no compiled module; trial: $TRIAL)"

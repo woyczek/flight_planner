@@ -124,7 +124,9 @@ jobs:
           python desktop/installed/build_windows.py msi "$temp/work" installer
           python desktop/installed/build_windows.py check "$temp/work" installer/*.msi
           # one file in the artifact, under the name of an installer of the suite
-          test "$(ls installer | wc -l)" = 1 && test -f "installer/sog-suite-${VERSION}-windows.msi"
+          # one test a line: under « bash -e », « A && B » does not stop the step when A fails
+          test "$(ls installer | wc -l)" = 1
+          test -f "installer/sog-suite-${VERSION}-windows.msi"
           ls -l installer
           {
             echo "### Windows installer of commit ${GITHUB_SHA:0:10}, version $VERSION (not signed; trial: $TRIAL)"
