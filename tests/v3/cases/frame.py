@@ -30972,7 +30972,18 @@ _K3653_JS = r"""async () => {
   // the view « Fiches » (rows without the field's own call) never gets the lines of the register
   const plain = (await f.rows('F-BH')).map(r => r.text), withReg = (await f.rows('F-BH', 30, { registry: true })).map(r => r.text);
   out.rows = { plain, withReg, calls: calls.slice() };
-  f.stop(); root.remove();
+  f.stop();
+  // « Créer la fiche FBH » (un début d'immatriculation de la forme d'un code de type) passe APRÈS les lignes du registre quand il en rend ; sans ligne, il reste
+  // à sa place (l'ergonome, 31 déc. 2026 : ce qui existe avant ce qu'on crée)
+  const g = createAircraftField({ ctx: { t: r => r[0], lang: 'fr', level: 2, aerodb: { aircraft: () => null } }, body: () => root, gone: () => false,
+    key: 'zz', value: () => '', pick: () => {}, clear: () => {}, createHref: code => `?create=${code}`,
+    registryRows: async text => answers[text] || {} });
+  const typedG = async (t, ms) => { input.value = t; input.focus(); g.onInput({ target: input }); await wait(ms); };
+  await typedG('FBH', 200);
+  out.create = { list: names(), ids: [...box.querySelectorAll('button[role="option"]')].map(b => b.id) };
+  await typedG('FZQ', 200);
+  out.createAlone = names();
+  g.stop(); root.remove();
   return out;
 }"""
 
@@ -30996,6 +31007,9 @@ def k3653(c):
     c.eq(o['cached'], {'calls': ['F-BX', 'F-BXAB'], 'list': ['F-BXAA']}, 'back to a prefix already answered: drawn from the memory, no new question', what='cached')
     c.eq([o['rows']['plain'], o['rows']['withReg'], o['rows']['calls']], [[], ['F-BHAA', 'F-BHAB', 'F-BHZZ'], ['F-BX', 'F-BXAB']],
          'rows(text) without the option: no line of the register (the view « Fiches »); with { registry: true }: the lines', what='rows')
+    c.eq(o['create'], {'list': ['F-BHAA', 'F-BHAB', 'F-BHZZ', 'Créer la fiche FBH'], 'ids': ['ac-sug-0', 'ac-sug-1', 'ac-sug-2', 'ac-sug-3']},
+         'the lines of the register first, « Créer la fiche FBH » AFTER them (what exists before what is created), the identifiers following each other (red before: first)', what='create last')
+    c.eq(o['createAlone'], ['note:none', 'Créer la fiche FZQ'], 'the register gives nothing: « Créer la fiche » stays where it was', what='create alone')
     c.check_errors()
 
 
@@ -31009,10 +31023,11 @@ _K3654_JS = r"""async () => {
   const absent = { absent: { text: 'Registre non déposé sur ce poste.', link: 'Données', href: '?app=data' } },
     says = 'Le registre français n’a pas pu être lu.', calls = [], picked = [];
   let qb = 0, fleet = [], delay = 0;
-  const answers = { 'F-QA': absent, 'F-QAA': absent, 'F-QAAB': { hits: [hit('F-QAAB')] }, 'F-QB': () => qb++ ? { hits: [hit('F-QBAA')] } : { says, retry: true },
+  const answers = { 'F-QE': absent, 'F-QEA': absent, 'F-QEAA': absent, 'F-QA': absent, 'F-QAA': absent, 'F-QAAB': { hits: [hit('F-QAAB')] }, 'F-QB': () => qb++ ? { hits: [hit('F-QBAA')] } : { says, retry: true },
     'F-QC': { hits: [hit('F-QCAA')] } };
   const f = createAircraftField({ ctx: { t: r => r[0], lang: 'fr', level: 2, aerodb: { aircraft: () => null } }, body: () => root, gone: () => false,
     key: 'zz', value: () => '', pick: h => picked.push(h.registration), clear: () => {}, fleet: () => fleet,
+    registry: async reg => reg === 'F-QEAA' ? absent : null,
     registryRows: async text => { calls.push(text); if (delay) await wait(delay); const a = answers[text]; return typeof a === 'function' ? a() : a || {}; } });
   root.addEventListener('click', e => f.onClick(e));
   const input = root.querySelector('input'), box = root.querySelector('[data-acsug]');
@@ -31046,6 +31061,12 @@ _K3654_JS = r"""async () => {
   out.after = { lit: box.querySelector('[aria-selected="true"] b')?.textContent, list: names(), id: input.getAttribute('aria-activedescendant') };
   key('ArrowDown'); out.next = box.querySelector('[aria-selected="true"] b')?.textContent;
   key('ArrowUp'); key('Enter'); out.picked = picked.slice();
+  // Enter on a complete registration the register does not hold: the answer of Enter REPLACES the foot line (the absence is read once, not twice)
+  fleet = []; delay = 150;
+  for (const t of ['FQE', 'FQEA']) await typed(t, 400);
+  out.beforeEnter = names();
+  await typed('FQEAA', 20); key('Enter'); await wait(600); // the answer of the last prefix is still on its way when Enter is pressed
+  out.enter = names();
   f.stop(); root.remove();
   return out;
 }"""
@@ -31070,6 +31091,8 @@ def k3654(c):
     c.eq([o['before'], o['after']['lit'], o['after']['list'], o['after']['id']], ['F-QCZZ', 'F-QCZZ', ['F-QCZZ', 'F-QCAA'], 'ac-sug-0'],
          'the late answer is added under; the highlighted line and its identifier do not move', what='highlight')
     c.eq([o['next'], o['picked']], ['F-QCAA', ['F-QCZZ']], 'the arrow reaches the added line; Enter on the first line takes the first line', what='keys')
+    c.eq([o['beforeEnter'], o['enter']], [['note:none', 'note:regfoot'], ['note:none', 'note:absent']],
+         'Enter on a complete registration the register does not hold: the foot line is REPLACED by the answer of Enter, the absence is said once (red before: both)', what='enter')
     c.check_errors()
 
 
