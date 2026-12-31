@@ -1193,6 +1193,7 @@ Vom Starter gelesen, nicht über eine Seite (aus seinen geschlossenen Tabellen v
 - `www.aurora.nats.co.uk`: Karten, die die Karte öffnet; auf Ihre Anfrage.
 - `www.aviationfanatic.com`: Luftfahrzeugtypen; auf Ihre Anfrage.
 - `www.ead.eurocontrol.int`: EAD-Luftfahrtdatenbank, mit Ihrem Konto; auf Ihre Anfrage.
+- `www.eurocontrol.int`: FRA-Punkte von EUROCONTROL (Free Route Airspace); auf Ihre Anfrage.
 - `www.faa.gov`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.
 - `www.lvnl.nl`: Website eines eAIP-Herausgebers; auf Ihre Anfrage.
 - `www.navcanada.ca`: Luftfahrtdatenbank eines Landes; auf Ihre Anfrage.

@@ -898,9 +898,10 @@ NOPROC_SOURCES = (('rad_archive_book', 'tools/rad_archive_book.py'), ('xlsx', 't
 NOPROC_DYNAMIC = ('__import__', 'import_module', 'getattr', 'spec_from_file_location', 'run_path', 'run_module')
 # The closed table of the callers: (file, function, what it calls). It only SHRINKS: a call that is not in it is a fault of the case, a line of it that is not found is a fault too.
 NOPROC_CALLERS = {
-    # the launcher: the ONLY two doors, and both start a bounded child (python -I, empty folder, cleaned environment, memory and time bounded: pdf_guard._run_child)
+    # the launcher: the ONLY doors (the two of 23 Dec 2026, and the take of the FRA points of 31 Dec 2026, tools/fra_archive.py), and all start a bounded child (python -I, empty folder, cleaned environment, memory and time bounded: pdf_guard._run_child)
     ('tools/regen/rad.py', 'read_book', 'rad_archive.read_archive'),           # the archive of the RAD taken at the need of a flight
     ('tools/regen/route.py', 'import_rad', 'import_books.read_book_bounded'),  # a workbook of the folder of downloads
+    ('tools/fra_archive.py', '_book', 'import_books.read_book_bounded'),  # the workbook of the FRA points staged by the take (31 Dec 2026)
     # the two children (they ARE the bounded process)
     ('tools/rad_archive_child.py', 'answer', 'rad_archive_book.read_archive'),
     ('tools/route_engine/book_child.py', 'main', 'import_books.read_book'),
@@ -1016,8 +1017,8 @@ def k2838(c):
     per_file = {rel: _noproc_scan(rel, src, readers) for rel, src in sources.items()}
     real = set().union(*per_file.values())
     c.eq(verdict(real), {'unlisted': [], 'stale': []}, 'every call of a reader is in the closed table of the callers (two doors for the launcher, two children, the readers), and every line of the table is a call that is really there', what='callers')
-    c.eq(sorted({f for f, _fn, _w in real if f not in ('tools/regen/rad.py', 'tools/regen/route.py')}), ['tools/rad_archive_book.py', 'tools/rad_archive_child.py', 'tools/route_engine/book_child.py', 'tools/route_engine/import_books.py'],
-         'outside the two doors of the launcher, only the two children and the two reader files call a reader: not launch.py, not regen_jobs.py, not the engine, not the other jobs', what='files')
+    c.eq(sorted({f for f, _fn, _w in real if f not in ('tools/regen/rad.py', 'tools/regen/route.py', 'tools/fra_archive.py')}), ['tools/rad_archive_book.py', 'tools/rad_archive_child.py', 'tools/route_engine/book_child.py', 'tools/route_engine/import_books.py'],
+         'outside the doors of the launcher (regen/rad.py, regen/route.py, fra_archive.py), only the two children and the two reader files call a reader: not launch.py, not regen_jobs.py, not the engine, not the other jobs', what='files')
 
     # the two doors really start a child: the read is `pdf_guard._run_child(... child=CHILD ...)` on the child script, and no in-process reader is named on the way
     def func(rel, name):

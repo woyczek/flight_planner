@@ -7,6 +7,7 @@
 
 Les ouvreurs du lanceur se construisent ici (opener) ; urlopen remplace urllib.request.urlopen. Bibliothèque standard seulement.
 """
+import http.client
 import os
 import re
 import socket
@@ -136,3 +137,20 @@ _QUIET = opener(quiet=(404, 410))
 def urlopen(req, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, absent_ok=False):
     """urllib.request.urlopen avec UA et le journal des échecs ; absent_ok : un 404 / 410 n'est pas écrit (absence attendue)."""
     return (_QUIET if absent_ok else _DEFAULT).open(req, timeout=timeout)
+
+
+# 31 déc. 2026 (tools/fra_archive.py ; Sécurisation, G6 : une sortie nouvelle passe par ce module, jamais par un import réseau de plus) : ce que la prise des points FRA emprunte, AJOUTÉ sans changer un ouvreur existant.
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Un gestionnaire qui ne suit AUCUNE redirection (`opener(NoRedirect())` : la requête que l'on suivrait est déjà partie) : la réponse 3xx devient une erreur HTTP, un refus du site."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+Request = urllib.request.Request
+NET_ERRORS = (OSError, http.client.HTTPException, ValueError)      # ce qu'une requête peut lever sans que ce soit une faute du programme (réseau, réponse mal formée)
+
+
+def not_resolved(e):
+    """Vrai quand le nom de l'hôte n'a pas été résolu (rien n'a quitté la machine) : l'échec d'une requête qui n'a jamais été envoyée."""
+    return isinstance(e, socket.gaierror) or isinstance(getattr(e, 'reason', None), socket.gaierror)

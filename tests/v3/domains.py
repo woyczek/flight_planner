@@ -750,6 +750,8 @@ RULES = [
     ('tools/aero_fetch.py', ['K', 'I'], 'the raw-source downloads (base/fetch calls them) and the cases of the fetch job'),
     ('tools/aero_fetch.py', ['K2620', 'K2621', 'K2622', 'K2623', 'K2831'], 'A-bis (23 Dec 2026): one RAD archive per call, the memory of the cycle (.take.json), the slot of the date, the holds; nothing real asked'),
     ('tools/regen/rad.py', ['K2838', 'K2624', 'K2625', 'K2626', 'K1461', 'K1462', 'A250', 'I8', 'I', 'K2831', 'K2837', 'K2806'], 'A-bis (23 Dec 2026): the verbs route/rad-take (the facts judged before any network, one archive, the injected reader) and route/rad-state (a parallel read)'),
+    ('tools/fra_archive.py', ['K3291', 'K3292', 'K3293', 'K3294', 'K3295', 'K3296', 'K3297', 'K3298', 'K3299', 'K2838', 'I107'], 'the FRA points of EUROCONTROL taken at the need of a flight (31 Dec 2026): one page, one workbook, two requests per cycle, no redirection, the bounded reader'),
+    ('tests/v3/cases/fra_take.py', ['K3291', 'K3292', 'K3293', 'K3294', 'K3295', 'K3296', 'K3297', 'K3298', 'K3299'], 'the cases of the take of the FRA points (stand-in opener, invented bytes)'),
     ('tools/regen_policy.py', ['K2627', 'K2628', 'K2629'], 'A-bis (23 Dec 2026): route/rad-take is an automatic background job (AUTO_OK, BACKGROUND), queued when busy'),
     ('tools/regen_auto.py', ['K2627', 'K2628', 'K2629', 'K2831', 'K2837'], 'A-bis (23 Dec 2026): the judgment of the take before the place, the queue when busy'),
     ('tools/jobs_view.py', ['K2627'], 'A-bis (23 Dec 2026): the stop class of route/rad-take'),

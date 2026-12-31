@@ -32,6 +32,9 @@ REASONS = ('http', 'network', 'too-large', 'too-slow', 'format', 'archive', 'no-
 # L'INTERRUPTEUR de la prise AUTOMATIQUE (`auto: true`, sans geste) : une CONSTANTE DU CODE, jamais un réglage du poste (un fichier lu au poste n'est pas fiable). ÉTEINT : « la première requête réelle du RAD est le mot de l'utilisateur ».
 # L'allumer = changer CETTE ligne, au mot de l'utilisateur, et le cas K2837 (qui affirme `False`) dans le même commit. Le geste manuel (le bouton du pilote) ne dépend pas de cette ligne.
 AUTO_TAKE = False
+# 31 déc. 2026 : la prise des POINTS FRA par le MÊME verbe (tools/fra_archive.py : une page, un classeur, deux requêtes par cycle au plus). Une CONSTANTE DU CODE aussi, pour les deux voies (`auto` ou geste) : ÉTEINTE, le verbe est celui d'avant, sans la clé `fra`
+# dans sa réponse. L'allumer = changer CETTE ligne, au mot de l'utilisateur (cité), et les cas K3298 dans le même commit ; elle ne dit rien du RAD (AUTO_TAKE reste le sien).
+FRA_TAKE = False
 FRA_BOOKS = ('local', 'rad')      # le dossier des classeurs FRA du poste (data/local/rad/) : `fra_<AAAA-MM-JJ du cycle>.json.gz`, lu au NOM ; les classeurs du RAD, eux, sont jugés par `rad_archive.held_cycles` (une seule règle)
 FRA_FILE = re.compile(r'fra_([0-9]{4}-[0-9]{2}-[0-9]{2})\.json\.gz')
 MAX_BOOK_FILES = 256      # le dossier est celui d'un poste : jamais parcouru au-delà de ce nombre d'entrées
@@ -118,7 +121,8 @@ def fra_cycles(data):
 def judge(a, data, today=None, auto=False):
     """Le jugement des faits d'un vol, AVANT tout réseau : la réponse (des codes) quand il n'y a rien à demander, None quand l'archive du cycle de la date doit être prise. Pur : il ne lit que les noms du dossier des classeurs, n'écrit rien.
     `auto` (la demande est sans geste) : tant que `AUTO_TAKE` est faux, le mot `off`, TOUT D'ABORD (avant les faits, avant le moindre import)."""
-    if auto and not AUTO_TAKE:
+    rad_on, fra_on = (not auto) or AUTO_TAKE is True, FRA_TAKE is True      # le RAD sans geste dépend de AUTO_TAKE, les points FRA de FRA_TAKE (chacun sa constante) ; rien d'allumé : `off`, avant tout
+    if not rad_on and not fra_on:
         return answer('off')
     import aero_cycles
     import rad_archive      # à la demande : le lanceur n'importe jamais le lecteur au démarrage ; `held_cycles` est le sien (une seule règle pour les classeurs tenus)
@@ -131,17 +135,48 @@ def judge(a, data, today=None, auto=False):
     want = aero_cycles.airac_start(a['date'])
     if want not in (cycle, aero_cycles.airac_start(datetime.date.fromisoformat(cycle) + datetime.timedelta(days=28))):
         return answer('out-of-range')
-    if want in rad_archive.held_cycles(data):
-        return answer('held', cycle=want)
-    return None
+    if (rad_on and want not in rad_archive.held_cycles(data)) or (fra_on and want not in fra_cycles(data)):
+        return None      # au moins un classeur du cycle est à prendre
+    return answer('held', cycle=want)
 
 
 def take(job, a, ctx):
-    """route/rad-take : voir l'en-tête. Le jugement d'abord (aucun réseau), puis UNE archive sous le bouclier, puis le lecteur."""
+    """route/rad-take : voir l'en-tête. Le jugement d'abord (aucun réseau), puis le RAD (UNE archive sous le bouclier, puis le lecteur), puis les points FRA si `FRA_TAKE` : la réponse est celle du RAD quand il a été pris, sinon celle des points FRA ;
+    avec `FRA_TAKE`, la clé `fra` { state, reason, status } dit les points FRA (held quand le classeur du cycle était là)."""
     data = ctx['data']
-    said = judge(a, data, auto=getattr(job, 'auto', False) is True)      # une demande `auto` qui aurait passé le jugement d'avant la place (il a échoué) est déclinée ici, avant l'import du transfert
+    auto = getattr(job, 'auto', False) is True
+    said = judge(a, data, auto=auto)      # une demande `auto` qui aurait passé le jugement d'avant la place (il a échoué) est déclinée ici, avant l'import du transfert
     if said is not None:
         return said
+    import aero_cycles
+    import rad_archive
+    want = aero_cycles.airac_start(a['date'])
+    res = _take_rad(job, a, ctx) if ((not auto) or AUTO_TAKE is True) and want not in rad_archive.held_cycles(data) else None
+    if FRA_TAKE is not True or (res is not None and res.get('reason') == 'cancelled'):
+        return res
+    if want in fra_cycles(data):
+        fra = {'state': 'held', 'reason': None, 'status': None}
+    else:
+        fra = _take_fra(job, data, want)
+        if job.cancelled():
+            return {'ok': False, 'reason': 'cancelled'}
+    return {**(res if res is not None else answer(fra['state'], fra['reason'], fra['status'], cycle=want)), 'fra': fra}
+
+
+def _take_fra(job, data, cycle):
+    """Les points FRA du cycle : UN passage de tools/fra_archive.py sous le bouclier (le transfert et l'écriture ne sont jamais coupés) ; { state, reason, status } fermé."""
+    import fra_archive
+    from regen import base_cycle
+    job.step('fra', 0, 1, 'steps')
+    with regen_jobs.shielded(job):
+        got = fra_archive.take(data, cycle, base_cycle.airac_id(cycle), getattr(job, 'auto', False) is True)
+    job.log(f"fra : {got['state']} {got['reason'] or ''} {got['status'] or ''} ({got['requests']} requête{'s' if got['requests'] > 1 else ''})")      # des codes et des nombres seulement
+    return {'state': got['state'], 'reason': got['reason'], 'status': got['status']}
+
+
+def _take_rad(job, a, ctx):
+    """Le RAD du cycle de la date : le jugement est déjà fait (take)."""
+    data = ctx['data']
     import aero_fetch
     job.step('rad', 0, 2, 'steps')
     with regen_jobs.shielded(job):      # une cession n'interrompt pas le transfert ni l'écriture : elle attend leur fin

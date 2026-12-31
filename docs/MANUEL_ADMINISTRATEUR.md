@@ -325,6 +325,7 @@ Lus par le lanceur, sans passer par une page (liste calculée à partir de ses t
 - `www.aurora.nats.co.uk` : cartes ouvertes par la carte ; à votre demande.
 - `www.aviationfanatic.com` : types d’aéronefs ; à votre demande.
 - `www.ead.eurocontrol.int` : base aéronautique EAD, avec votre compte ; à votre demande.
+- `www.eurocontrol.int` : points FRA d’EUROCONTROL (espace à route libre) ; à votre demande.
 - `www.faa.gov` : base aéronautique d’un pays ; à votre demande.
 - `www.lvnl.nl` : site d’un éditeur d’eAIP ; à votre demande.
 - `www.navcanada.ca` : base aéronautique d’un pays ; à votre demande.

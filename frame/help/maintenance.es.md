@@ -527,6 +527,7 @@ Leídos por el lanzador, sin pasar por una página (lista calculada a partir de 
 - `www.aurora.nats.co.uk`: cartas que abre el mapa; a petición suya.
 - `www.aviationfanatic.com`: tipos de aeronaves; a petición suya.
 - `www.ead.eurocontrol.int`: base aeronáutica EAD, con su cuenta; a petición suya.
+- `www.eurocontrol.int`: puntos FRA de EUROCONTROL (espacio de ruta libre); a petición suya.
 - `www.faa.gov`: base aeronáutica de un país; a petición suya.
 - `www.lvnl.nl`: sitio de un editor de eAIP; a petición suya.
 - `www.navcanada.ca`: base aeronáutica de un país; a petición suya.

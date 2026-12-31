@@ -5,6 +5,7 @@ test launcher and the pilot can read. This module holds the tables of what a scr
 
   · `BASE_FETCH`: the hosts that `base/fetch` (tools/aero_fetch.py and the fetchers it calls) contacts, with their usage in a few words;
   · `RAD_HOST`: the host of the RAD of EUROCONTROL, taken WITHOUT a gesture at the need of a flight (tools/aero_fetch.py `rad_archive`), apart from `BASE_FETCH` (not a source of base/fetch);
+  · `FRA_HOST`: the host of the FRA points of EUROCONTROL (the publication page and the workbook it names), taken at the need of a flight (tools/fra_archive.py), apart from `BASE_FETCH` and from `RAD_HOST` (another host);
   · `AIRCRAFT_DB`: the hosts that AircraftDB/update_aircraft_db.py contacts (types, performance, aliases);
   · `WORLD_WEATHER`, `VATSIM_BOOKINGS`, `EAD_ACCOUNT`, `PYTHON_LIBS`: the hosts of the readers that are not base/fetch (host -> usage), one table each (decisions of 23 Dec 2026);
   · `GROUND_FETCH`: the host of the ground layer of a field (tools/regen/ground.py reads its host HERE and nowhere else: `ground/fetch` is in `regen_policy.AUTO_OK`, so it starts by itself);
@@ -54,6 +55,8 @@ BASE_FETCH['www.sia.aviation-civile.gouv.fr'] = BASE_USAGE + ' ; cartes et proc�
 # A-bis (23 déc. 2026, decisions_hotes) : l'hôte des deux archives du RAD d'EUROCONTROL (/RAD/assets/AIRAC-RAD_DATA/), pris SANS geste, au besoin d'un vol (tools/aero_fetch.py rad_archive : une requête par adresse et par cycle).
 # Une table À PART : ce n'est pas une source de base/fetch (base/hosts ne le nomme pas, BASE_FETCH ne le porte pas : son usage n'est pas « Base aéronautique du pays »), et c'est une lecture AUTOMATIQUE (aucun geste) : la liste des sites contactés le dit.
 RAD_HOST = {'www.nm.eurocontrol.int': 'RAD EUROCONTROL (automatique, au besoin d’un vol)'}
+# 31 Dec 2026 (the user's word, reported by the relay; Sécurisation's design): the host of the FRA points of EUROCONTROL, ONE host, https, a page and the workbook it names (tools/fra_archive.py: no redirection followed, two requests per cycle at most)
+FRA_HOST = {'www.eurocontrol.int': 'Points FRA EUROCONTROL (au besoin d’un vol)'}
 
 # the hosts that AircraftDB/update_aircraft_db.py contacts (the base of the aircraft types), host -> usage
 AIRCRAFT_DB = {
@@ -83,6 +86,7 @@ USAGE = {
     **PYTHON_LIBS,
     **GROUND_FETCH,
     **RAD_HOST,
+    **FRA_HOST,
     'www.aurora.nats.co.uk': 'Cartes et procédures',
     'api.open-meteo.com': 'Météo',
     'nomads.ncep.noaa.gov': 'Météo',      # le synoptique monde (GFS), à la demande seulement (tools/weather_keep.py ; l'utilisateur, 24 déc. 2026)

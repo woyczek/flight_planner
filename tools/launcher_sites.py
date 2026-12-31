@@ -33,7 +33,7 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 import regen_auto  # noqa: E402  (the keys of the two verbs that it judges: the procedures of a field, the RAD)
 
-WHAT = ('base', 'nat', 'eaip', 'procedures', 'charts', 'aircraft', 'weather', 'bookings', 'ead', 'pypi', 'rad', 'sectors', 'ground')
+WHAT = ('base', 'nat', 'eaip', 'procedures', 'charts', 'aircraft', 'weather', 'bookings', 'ead', 'pypi', 'rad', 'fra', 'sectors', 'ground')
 WHEN = ('auto', 'need', 'page-open', 'gesture')
 BOUNDS = ('every-6h', 'per-cycle', 'per-terrain-retry')
 # the class of every key of regen_policy.AUTO_OK: what starts the read of this verb (`need`, `page-open`) or None when the verb contacts no host of the tables (base/charts-build reads the charts that are
@@ -92,6 +92,7 @@ def rows(env=None):
     add(net_hosts.EAD_ACCOUNT, 'ead')
     add(net_hosts.PYTHON_LIBS, 'pypi')
     add(net_hosts.RAD_HOST, 'rad', kind(regen_auto.RAD_KEY) if importlib.import_module('regen.rad').AUTO_TAKE is True else 'gesture', 'per-cycle')      # the take of the RAD without a gesture is SWITCHED OFF while `regen.rad.AUTO_TAKE` is False (a constant of the code): the row says `gesture` (on demand) then; the class is DEDUCED from the constant and from AUTO_OK, never written by hand (case K2841)
+    add(net_hosts.FRA_HOST, 'fra', kind(regen_auto.RAD_KEY) if importlib.import_module('regen.rad').FRA_TAKE is True else 'gesture', 'per-cycle')      # the FRA points taken by the same verb, SWITCHED OFF (`regen.rad.FRA_TAKE`) until the user's word is a commit: off, the host is not contacted by anything and the row says what a pilot's gesture would do once it is on
     add(net_hosts.GROUND_FETCH, 'ground', kind(('ground', 'fetch')), 'per-terrain-retry', (), const('regen.ground', 'RETRY_STEPS'))
     add(vatspy.HOSTS, 'sectors')
     return [out[k] for k in sorted(out)]

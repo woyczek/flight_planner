@@ -41,6 +41,9 @@
       rad: ['RAD d’EUROCONTROL (restrictions de route)', 'EUROCONTROL RAD (route restrictions)',
         'RAD von EUROCONTROL (Streckenbeschränkungen)', 'RAD de EUROCONTROL (restricciones de ruta)'
       ],
+      fra: ['points FRA d’EUROCONTROL (espace à route libre)', 'EUROCONTROL FRA points (free route airspace)',
+        'FRA-Punkte von EUROCONTROL (Free Route Airspace)', 'puntos FRA de EUROCONTROL (espacio de ruta libre)'
+      ],
       sectors: ['secteurs des contrôleurs (VATSpy)', 'controller sectors (VATSpy)', 'Lotsensektoren (VATSpy)',
         'sectores de los controladores (VATSpy)'
       ],
