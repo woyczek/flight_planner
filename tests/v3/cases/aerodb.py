@@ -6960,6 +6960,7 @@ def k110(c):
 def k3689(c):
     c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
     r = c.js("""async () => {
+      const day = Date.parse('2026-11-10T12:00:00Z');
       const mk = (files, launcher) => AeroDB.create({ reader: { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} }, lnmperf: false, launcher, now: () => day });
       const seen = [];
       const fake = () => ({ info: () => ({ data: true, lan: false }), request: async () => null, job: async (route, body, opts) => {
