@@ -39,6 +39,7 @@ from regen import base_sources as BS  # noqa: E402
 from regen import base_state  # noqa: E402
 from regen import slices as SL  # noqa: E402  (what the launcher takes without a gesture: `newer`, 31 Dec 2026)
 import aero_cycles  # noqa: E402
+import newer_asked as NA  # noqa: E402
 
 MAX_BYTES = 80 * 1024 * 1024
 VFR_READER_ZONES = ('fr',)      # le verbe `vfr/build` du lanceur (tools/regen/vfr.py) ne lit que les cartes VAC du SIA : la France (le seul fait écrit à la main ici ; K732 le compare à l'en-tête du verbe)
@@ -138,12 +139,13 @@ def force_of(data, zone, inforce):
     return {'present': True, 'empty': isinstance(items, list) and not items}
 
 
-def newer_facts(zone):
+def newer_facts(zone, data=None, now=None):
     """Ce que le lanceur prend d'office pour les voies de la zone, SANS réseau (tools/regen/slices.py, la même règle que `_country_todo`) : { auto, left, ead } ; `ead` : une source de voies déclarée a l'EAD parmi ses entrées (le compte du pilote : l'office ne le prend jamais)."""
     ids = BS.sources_of(zone)
     left = SL.left(ids, BS.SOURCES, ['airways']).get('airways')
     ead = any('ead' in ((aero_cycles.PROFILES.get(s['id']) or {}).get('intake') or ()) for s in airway_sources(zone))
-    return {'auto': bool(SL.takeable(ids, BS.SOURCES, ['airways'])) and left is None, 'left': left, 'ead': ead}
+    t = NA.active(NA.load(data, now), zone, now) if data is not None else None      # the delay of 24 h of a country whose source has not published the cycle in force (tools/newer_asked.py)
+    return {'auto': bool(SL.takeable(ids, BS.SOURCES, ['airways'])) and left is None, 'left': left, 'ead': ead, 'asked': t, 'askedOn': NA.date_of(t) if t else None}
 
 
 def space_items(data, zone):
@@ -351,17 +353,17 @@ def in_region(root):
         return set()
 
 
-def build(data, root=None, readers=None, zones=None, today=None):
+def build(data, root=None, readers=None, zones=None, today=None, now=None):
     """La table de `_build`, avec SA liste de fichiers illisibles (locale à l'appel : un appel imbriqué ou parallèle ne touche pas à celle d'un autre)."""
     sink, before = [], getattr(LOCAL, 'sink', None)
     LOCAL.sink = sink
     try:
-        return _build(data, root, readers, sink, zones, today)
+        return _build(data, root, readers, sink, zones, today, now)
     finally:
         LOCAL.sink = before
 
 
-def _build(data, root, readers, unreadable, only=None, today=None):
+def _build(data, root, readers, unreadable, only=None, today=None, now=None):
     """La table : { generated: { zones, sorts }, definitions, states: [{ zone, name, prefixes, cycle, rows: { sorte : { state, held, … gesture } } }] } ; rien n'est écrit. `readers` : le registre (par défaut tools/proc_readers.READERS ; un registre inventé pour un cas)."""
     root = root or os.path.dirname(HERE)
     readers = proc_readers.READERS if readers is None else readers
@@ -402,7 +404,7 @@ def _build(data, root, readers, unreadable, only=None, today=None):
         by_type = scope_rows.space_facts(items, z)      # SOG-0782 : les deux types d'espaces, des MÊMES données lues (aucune lecture de plus)
         space_types = {k: {**v, 'cycle': spaces_cycle, 'current': e.get('cycle'), 'declared': space_declared(z, k)} for k, v in by_type.items()}
         legacy = legacy_airways(data, z) if not count else (0, None)
-        facts = {'airways': {'held': count, 'sense': sense, 'cycle': cycle, 'current': e.get('cycle'), 'sources': airway_sources(z), 'fallback': z in fallback_zones, 'inforce': inforce, 'force': force_of(data, z, inforce), **newer_facts(z)},
+        facts = {'airways': {'held': count, 'sense': sense, 'cycle': cycle, 'current': e.get('cycle'), 'sources': airway_sources(z), 'fallback': z in fallback_zones, 'inforce': inforce, 'force': force_of(data, z, inforce), **newer_facts(z, data, now)},
                  'spaces': {'held': spaces, 'cycle': spaces_cycle, 'current': e.get('cycle'), 'sources': space_sources(z)}, 'points': points_of(data, z),
                  'old_reader': old_reader(data, z, e.get('cycle'), parser), 'space_types': space_types,
                  'legacy': {'held': legacy[0], 'cycle': legacy[1]}, 'region': z in region,

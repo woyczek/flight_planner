@@ -31,6 +31,7 @@ if TOOLS not in sys.path:
 import aero_cycles  # noqa: E402
 import base_gains  # noqa: E402  (SOG-0568 : ce qu'une relecture ou une mise à jour apporte à un pays)
 import safe_json  # noqa: E402
+import newer_asked  # noqa: E402  (le délai de 24 h d'un pays dont la source n'a pas publié le cycle en vigueur)
 import scope_rows  # noqa: E402  (SOG-0782 : la liste fermée des sortes mesurées, dite par base/status ; aucune entrée-sortie)
 import regen_jobs  # noqa: E402
 from regen import slices as SL  # noqa: E402  (la liste fermée des tranches de prise ; aucune entrée-sortie)
@@ -502,6 +503,15 @@ def check_update(a):
 
 
 def update(job, args, ctx):
+    """`base/update`, then the delay of a country whose source has not published the cycle in force (tools/newer_asked.py: 24 h, kept on the station; a gesture of the pilot is never refused and starts the delay again)."""
+    if args.get('gesture') is True:
+        newer_asked.clear(ctx['data'], args['zones'], ctx.get('now'))
+    res = _update(job, args, ctx)
+    newer_asked.after_update(ctx, args, res)
+    return res
+
+
+def _update(job, args, ctx):
     data, personal, zones = ctx['data'], args['personal'], args['zones']
     S = _ns(('base', 'fetch'))
     res = {'ok': True, 'fetched': None, 'before': {}, 'built': [], 'failed': [], 'waiting': [], 'notBuildable': [], 'upToDate': [], 'after': {}, 'nothing': False}

@@ -17,15 +17,16 @@
       'fallback'
     ]), // les états de base/scope qui demandent une prise (current : rien ; none : aucun lecteur, rien à prendre)
     SKIPPED = Object.freeze(['manual',
-      'not-personal', 'ead'
+      'not-personal', 'ead', 'asked'
     ]), // pourquoi une couche à prendre ne part pas d'office : un paquet posé à la main (geste `deposit-file`), la coche d'usage personnel (geste `tick-personal`), l'accès EAD du pilote (`ead` : l'office ne prend JAMAIS l'EAD)
     // `newer` (31 déc. 2026, l'ergonome) : ce que les voies d'une zone disent d'un cycle plus récent que celles qu'elle tient ; `reading` est celui de la PAGE (un travail de la base lit la zone), les autres sont ceux de base/scope (tools/scope_rows.py NEWER, la couche `airways`) ; null : rien à dire
-    NEWER = Object.freeze(['reading', 'unknown', 'none-found', 'ead', 'by-hand', 'not-personal']),
+    NEWER = Object.freeze(['reading', 'unknown', 'asked', 'none-found', 'ead', 'by-hand', 'not-personal']),
     // `newer` → le motif de `skipped` : une source à déposer à la main, l'accès EAD du pilote, la coche d'usage personnel
     NEWER_SKIP = Object.freeze({
       'by-hand': 'manual',
       ead: 'ead',
-      'not-personal': 'not-personal'
+      'not-personal': 'not-personal',
+      asked: 'asked' // la dernière demande n'a rien rendu de plus récent il y a moins de 24 h (tools/newer_asked.py) : l'office ne redemande pas, un geste passe toujours
     });
   const CODE = /^[A-Z][A-Z0-9]{3}$/,
     ZONE = /^[a-z0-9][a-z0-9_-]{1,11}$/, // un identifiant de zone ne commence jamais par un tiret bas (« __proto__ »)
@@ -451,6 +452,9 @@
       // les voies plus anciennes que le cycle en vigueur : le code de base/scope (un code qu'il ne connaît pas n'est pas repris), ou `reading` quand un travail de la base lit la zone
       const code = Object.hasOwn(scope, z.zone) ? scope[z.zone]?.layers?.airways?.newer : null;
       z.newer = !want.includes('airways') ? null : z.state === 'building' ? NEWER[0] : NEWER.slice(1).includes(code) ? code : null;
+      // la date (AAAA-MM-JJ) de la dernière demande qui n'a rien rendu de plus récent : seulement avec `asked`, pour la phrase « rien de plus récent à la source le {d} »
+      const at = Object.hasOwn(scope, z.zone) ? scope[z.zone]?.layers?.airways?.askedOn : null;
+      if (z.newer === 'asked') z.askedOn = typeof at === 'string' && DATE.test(at) ? at : null;
       if (z.state === 'unbuildable' || z.state === 'building')
         continue; // rien ne part : pas de lanceur, hors couverture, ou la zone se travaille déjà
       // le terrain habituel : le pays n'est pas encore sur le poste (à construire ou à mettre à jour) → UNE ligne pour le pays entier (rôle `home`), les couches du vol en font partie

@@ -144,7 +144,7 @@ CAUSES = ('old-cycle', 'old-reader', 'partial', 'never-read', 'no-reader')
 # `newer` (31 Dec 2026, the ergonomist): what the screen may say about the airways of a zone that are OLDER than the cycle in force, in a CLOSED code, by zone: `reading` is the page's (a job reads the zone now: the page sets it, never this module); `unknown` = a source is taken without a gesture and the cycle in force was not tried yet;
 # `none-found` = PROVEN that nothing newer can be read: the zone declares no source of airways, or the folder of the cycle in force exists with its airways EMPTY and every source is taken without a gesture; `ead` = a source that is read with the pilot's EAD access (the office never takes the EAD);
 # `by-hand` = a source to deposit by hand; `not-personal` = a source under licence, the tick of the personal use is missing; None = the airways are of the cycle in force (nothing newer is asked)
-NEWER = ('reading', 'unknown', 'none-found', 'ead', 'by-hand', 'not-personal')
+NEWER = ('reading', 'unknown', 'asked', 'none-found', 'ead', 'by-hand', 'not-personal')
 SOURCE_STATE = {'read': 'current', 'partial': 'redo', 'reader-idle': 'not-done', 'none': 'none'}
 ORDER = {'current': 0, 'redo': 1, 'fallback': 2, 'not-done': 3, 'none': 4}      # du plus favorable au plus défavorable : quand plusieurs sources se mêlent, le plus défavorable l'emporte
 
@@ -192,7 +192,9 @@ def newer_of(f):
         return 'none-found'
     if f.get('auto'):
         force = f.get('force') or {}
-        return 'none-found' if force.get('present') and force.get('empty') else 'unknown'
+        if force.get('present') and force.get('empty'):
+            return 'none-found'
+        return 'asked' if f.get('asked') else 'unknown'      # `asked` (the ergonomist, 31 Dec 2026): the last request returned nothing more recent less than 24 h ago (tools/newer_asked.py) ; not proven for ever, so not `none-found`
     return 'ead' if f.get('ead') else 'not-personal' if f.get('left') == 'not-personal' else 'by-hand'
 
 
@@ -208,7 +210,7 @@ def layer_airways(f, row):
         fallback = sources[0]
     cause = 'partial' if row['state'] == 'partial' else _cause(state, 'old-cycle' if older else 'old-reader', fallback)
     return {'state': state, 'cause': cause, 'sources': sources, 'reader': list(row['sources']), 'cycle': row['cycle'] or f.get('legacy', {}).get('cycle'), 'read': row['held'] or f.get('legacy', {}).get('held', 0),
-            'known': None, 'sense': row['sense'], 'points': f.get('points', 0), 'newer': newer_of({**f, 'cycle': row['cycle']}), 'gesture': 'give-xplane-folder' if cause == 'xplane-frozen' and f.get('region') else _gesture(state, cause, f.get('declared') or [])}
+            'known': None, 'sense': row['sense'], 'points': f.get('points', 0), 'newer': newer_of({**f, 'cycle': row['cycle']}), 'askedOn': f.get('askedOn') if newer_of({**f, 'cycle': row['cycle']}) == 'asked' else None, 'gesture': 'give-xplane-folder' if cause == 'xplane-frozen' and f.get('region') else _gesture(state, cause, f.get('declared') or [])}
 
 
 def layer_procedures(rows, f):

@@ -40628,7 +40628,7 @@ const flight = { dep: 'lfxc', arr: 'EGXX', altn: ['LFXD', 'LFXE'], route: { poin
          '`zonesOfAerodromes`: upper-cased, trimmed, duplicates ignored, what is no code dropped, the zones sorted; a code with no zone (or the NAT zone, or a key such as `__proto__`) is unknown; a failing `ready` stops nothing', what='zonesOfAerodromes')
     c.eq(out['zoBig'], {'zones': 60, 'asked': 100, 'sorted': True, 'unknown': 0}, '100 codes at most are read, 60 zones at most are given, sorted', what='caps')
     c.eq(out['zoNone'], [{'zones': [], 'unknown': ['LFXC']}, {'zones': [], 'unknown': []}, {'zones': [], 'unknown': ['LFXC']}], 'no api or a failing preview: every code is unknown; codes that are not a list: nothing; no exception', what='no api')
-    c.eq(out['codes'], {'offer': ['few', 'crossing', 'zones', 'unknown', 'built', 'building', 'unbuildable', 'bad-flights'], 'layers': ['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'heliports'], 'skipped': ['manual', 'not-personal', 'ead'], 'newer': ['reading', 'unknown', 'none-found', 'ead', 'by-hand', 'not-personal'], 'why': ['home', 'dep', 'arr', 'altn', 'route'], 'state': ['built', 'stale', 'missing', 'building', 'unbuildable'], 'unbuildable': ['no-launcher', 'not-covered'], 'unknown': ['no-zone'], 'route': ['no-route', 'no-contours']},
+    c.eq(out['codes'], {'offer': ['few', 'crossing', 'zones', 'unknown', 'built', 'building', 'unbuildable', 'bad-flights'], 'layers': ['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'heliports'], 'skipped': ['manual', 'not-personal', 'ead', 'asked'], 'newer': ['reading', 'unknown', 'asked', 'none-found', 'ead', 'by-hand', 'not-personal'], 'why': ['home', 'dep', 'arr', 'altn', 'route'], 'state': ['built', 'stale', 'missing', 'building', 'unbuildable'], 'unbuildable': ['no-launcher', 'not-covered'], 'unknown': ['no-zone'], 'route': ['no-route', 'no-contours']},
          'the closed lists of codes (no text of the screen in aerodb)', what='codes')
 
 
@@ -40813,7 +40813,7 @@ const skip = n => n.skipped.map(x => [x.zone || '', x.layer, x.why].filter(Boole
     c.eq(out['pelican'], [[], [], [], False], 'the pelican sites are DELIVERED with the application (the user, 24 Dec 2026): `need` never answers them, whatever `flight.pelican` says (no line, no skipped, not in the closed list)', what='pelican')
     c.eq(out['noLauncher'], [[], ['unbuildable']], 'no launcher: nothing to take', what='no launcher')
     c.eq(out['table'], [{'country': ['spaces', 'airways'], 'airport': ['procedures'], 'heliports': [], 'flight': ['fra-rad'], 'soft': []}, {'country': ['spaces', 'ground_vfr'], 'airport': ['procedures'], 'heliports': [], 'flight': [], 'soft': []}, {'country': ['spaces', 'airways'], 'airport': ['procedures'], 'heliports': [], 'flight': [], 'soft': ['fra-rad']}, {'country': ['spaces', 'airways'], 'airport': ['procedures'], 'heliports': [], 'flight': [], 'soft': []}], 'the table alone, with no ctx and no launcher: `flight` is awaited (IFR, high), `soft` is taken without being awaited (IFR, low)', what='table')
-    c.eq(out['codes'], [['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'heliports'], ['manual', 'not-personal', 'ead']], 'the closed lists (31 Dec 2026: `ead` is the word that K3566 adds, the office never takes the EAD)', what='codes')
+    c.eq(out['codes'], [['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'heliports'], ['manual', 'not-personal', 'ead', 'asked']], 'the closed lists (31 Dec 2026: `ead` is the word that K3566 adds, the office never takes the EAD)', what='codes')
     sa, sg, sgv = ['spaces', 'airways'], ['spaces', 'ground_vfr'], ['spaces', 'airways', 'ground_vfr']
     c.eq(out['letters'], [['I', 'high', sa, ['fra-rad']], ['V', 'high', sg, []], ['Y', 'high', sgv, ['fra-rad']], ['Z', 'high', sgv, ['fra-rad']], [None, 'high', sa, []], [None, 'low', sgv, []], [None, None, sa, []]], 'the LETTER of box 8 as Carburant writes it (`route.rules`), one line each: I the IFR part, V the VFR part, Y and Z the UNION of the two (no `mixed` value), absent (not said) spaces and airways plus ground_vfr when the band is low (level or ceiling of the sheet under the cut), never IFR by default; fra-rad only with an IFR part said and the high band', what='rules letters')
     c.eq(out['words'], ['I', 'V', None, None, None, None, None, 'I'], 'the words IFR and VFR are read as their letter; anything else (mixed, x, empty, null, a number) is not said', what='rules words')
@@ -43684,6 +43684,11 @@ const newer = n => Object.fromEntries(n.zones.map(z => [z.zone, z.newer === unde
   R.noLauncher = [newer(n4).xa, n4.zones.find(z => z.zone === 'xa').state, n4.zones.find(z => z.zone === 'xa').reason, air(n4)];
   const old = await N.need(flight, ctx({ scope: scopeOf({ xa: L('current'), xc: L('redo', 'deposit-file') }) }));
   R.old = [newer(old), air(old), skip(old)];
+  const asked = await N.need(flight, ctx({ scope: scopeOf({ xa: { ...L('current', 'none', 'asked'), askedOn: '2026-12-30' } }) }));
+  R.asked = [newer(asked).xa, asked.zones.find(z => z.zone === 'xa').askedOn, air(asked), skip(asked)];
+  const bad = await N.need(flight, ctx({ scope: scopeOf({ xa: { ...L('current', 'none', 'asked'), askedOn: '30/12/2026' } }) }));
+  R.badDate = [newer(bad).xa, bad.zones.find(z => z.zone === 'xa').askedOn];
+  R.noDate = [newer(n1).xa, n1.zones.find(z => z.zone === 'xa').askedOn === undefined];
   R.codes = [N.CODES.newer, N.CODES.skipped];
   console.log(JSON.stringify(R));
 })();
@@ -43697,4 +43702,145 @@ const newer = n => Object.fromEntries(n.zones.map(z => [z.zone, z.newer === unde
     c.eq(out['reading'], ['reading', 'building', []], 'a job of the base that works the zone: reading, nothing asked again', what='reading')
     c.eq(out['noLauncher'], ['unknown', 'unbuildable', 'no-launcher', []], 'no launcher: the reason stays unbuildable / no-launcher and nothing is asked; the code is still said (the page decides the link)', what='no launcher')
     c.eq(out['old'], [{'xa': None, 'xb': None, 'xc': None, 'xe': None}, [], ['xc:airways:manual']], 'a scope with no `newer` (a launcher that does not say it) changes nothing: the old rule, the zones say `newer: null`', what='old')
-    c.eq(out['codes'], [['reading', 'unknown', 'none-found', 'ead', 'by-hand', 'not-personal'], ['manual', 'not-personal', 'ead']], 'the closed lists are said: `newer` (six codes) and `skipped` (one word more, ead)', what='codes')
+    c.eq(out['asked'], ['asked', '2026-12-30', [], ['xa:airways:asked']], 'asked (the last request returned nothing more recent less than 24 h ago): no line of `needs`, skipped `asked`, and the date of that request is carried on the zone (`askedOn`) for the sentence of the screen', what='asked')
+    c.eq(out['badDate'], ['asked', None], 'a date that is not AAAA-MM-JJ is never carried', what='bad date')
+    c.eq(out['noDate'], ['unknown', True], 'another code carries no date', what='no date')
+    c.eq(out['codes'], [['reading', 'unknown', 'asked', 'none-found', 'ead', 'by-hand', 'not-personal'], ['manual', 'not-personal', 'ead', 'asked']], 'the closed lists are said: `newer` (seven codes, `asked` the new one) and `skipped` (two words more, ead and asked)', what='codes')
+
+
+@case('K3569', "The delay of 24 h of a country whose source has not published the cycle in force (the ergonomist, 31 Dec 2026): `tools/newer_asked.py` keeps on the STATION (data/local/newer_asked.json) the instant of the last request of the airways that returned nothing more recent, read as an untrusted entry (an object, at most 400 zones, a closed zone name, an integer instant in a plausible window, 64 KiB; anything else dropped, an unreadable file means no date); `base/scope` says `asked` (and `askedOn`, AAAA-MM-JJ) instead of `unknown` while it is less than 24 h old (1 h and 23 h: asked; 25 h: unknown again), a restart of the launcher keeps it (the file), a folder that cannot be written keeps it in the memory of the process; `base/update` ends by starting the delay of the zones asked WITHOUT a failure that still hold nothing of the cycle in force (a network failure arms nothing; a zone that now holds the cycle is cleared; a request that is not about the airways, or cancelled, does nothing); a gesture of the pilot clears the delay BEFORE the update and is never refused",
+      'K', tags=('aerodb', 'scope'), static=True,
+      rule="the ergonomist and the relay, 31 Dec 2026: « un délai par pays, gardé sur le poste par le lanceur (il survit à un redémarrage), de 24 h et non de 6 h … un geste du pilote passe toujours, tout de suite, et remet le délai à zéro. Un ÉCHEC de réseau n'arme pas ce délai » ; « le fichier gardé est relu comme une entrée non fiable (borné ; illisible = aucune date) »")
+def k3569(c):
+    import importlib
+    import json
+    import os
+    import sys
+    import tempfile
+    sys.path.insert(0, str(ROOT / 'tools'))
+    NA = importlib.import_module('newer_asked')
+    T = importlib.import_module('scope_table')
+    RJ = _regen()
+    NOW = 1798700000      # 31 Dec 2026, about 07:00 UTC
+    H = 3600
+
+    def put(path, obj):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(obj, f)
+
+    def base(td, zones=('fr',)):
+        data = os.path.join(td, 'data')
+        manifest = {}
+        for z in zones:
+            seg = lambda i: {'route': 'A1', 'a': {'id': f'P{i}', 'lat': 40.0, 'lon': 1.0}, 'b': {'id': f'P{i + 1}', 'lat': 40.1, 'lon': 1.1}, 'lower': 9500, 'upper': 46000}
+            put(os.path.join(data, 'sia', 'base', z, '2026-11-26', 'airways.json'), {'schema': 2, 'zone': z, 'cycle': '2026-11-26', 'kind': 'airways', 'data': [seg(i) for i in range(25)]})
+            manifest[z] = {'cycle': '2026-11-26', 'prefixes': []}
+        put(os.path.join(data, 'sia', 'base', 'index.json'), {'schema': 2, 'kind': 'index', 'zones': manifest})
+        return data
+
+    def said(data, zone='fr'):
+        row = [s for s in T.build(data, today='2026-12-31', now=NOW)['states'] if s['zone'] == zone][0]['layers']['airways']
+        return row.get('newer'), row.get('askedOn')
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = base(td)
+        state = os.path.join(data, 'local', 'newer_asked.json')
+        # the file is an untrusted entry
+        NA._MEM.clear()
+        put(state, {'fr': NOW - H, 'Bad Zone': NOW, 'nl': True, 'de': 'x', 'be': NOW + 10 * 86400, 'at': 5, 'no': NOW - 2 * H, 'it': 1.5})
+        c.eq(NA.load(data, NOW), {'fr': NOW - H, 'no': NOW - 2 * H}, 'only the closed zone names with an integer instant in the plausible window are read (a bool, a string, a float, a future date, the year 1970, a name with a space: dropped)', what='untrusted')
+        for text in ('not json', '[1, 2]', '{"fr": ' + ' ' * (NA.MAX_BYTES + 5) + str(NOW - H) + '}'):
+            with open(state, 'w', encoding='utf-8') as f:
+                f.write(text)
+            c.eq(NA.load(data, NOW), {}, 'an unreadable, mis-shaped or too long file means no date at all', what='unreadable')
+        put(state, {f'z{i}': NOW - H for i in range(NA.MAX_ZONES + 50)})
+        c.eq(len(NA.load(data, NOW)) <= NA.MAX_ZONES, True, 'at most 400 zones are read', what='bound')
+        # the delay: 1 h and 23 h asked, 25 h unknown again; the date is said
+        for hours, want in ((1, ('asked', '2026-12-31')), (23, ('asked', '2026-12-30')), (25, ('unknown', None))):
+            put(state, {'fr': NOW - hours * H})
+            NA._MEM.clear()
+            c.eq(said(data), want, f'the last request {hours} h ago: `newer` and its date', what=f'delay {hours}')
+        put(state, {'fr': NOW - H})
+        NA._MEM.clear()      # a restart of the launcher: the memory is gone, the file stays
+        c.eq(said(data)[0], 'asked', 'a restart of the launcher keeps the delay: it lives in the file of the station', what='restart')
+        os.remove(state)
+        NA._MEM.clear()
+        c.eq(said(data), ('unknown', None), 'no date: unknown (the request leaves as before)', what='no date')
+        # the folder of the station that cannot be written: the memory of the process
+        NA._MEM.clear()
+        before = sorted(os.path.join(p, n) for p, _, ns in os.walk(td) for n in ns)
+        c.eq(said(data), ('unknown', None), 'reading the table writes nothing', what='read only')
+        c.eq(sorted(os.path.join(p, n) for p, _, ns in os.walk(td) for n in ns), before, 'nothing created by the scope', what='no write')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = base(td)
+        with open(os.path.join(data, 'local'), 'w', encoding='utf-8') as f:      # `local` is a FILE: it cannot be written
+            f.write('x')
+        NA._MEM.clear()
+        c.eq(NA.stamp(data, ['fr'], NOW - H), False, 'a folder that cannot be written: the stamp says so', what='unwritable')
+        c.eq(said(data)[0], 'asked', 'the delay is still held in the memory of the process', what='memory')
+        NA._MEM.clear()
+    # the end of base/update
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = base(td, ('fr', 'nl'))
+        ctx = {'data': data, 'today': '2026-12-31', 'now': NOW}
+        NA._MEM.clear()
+        res = {'ok': True, 'fetched': {'ok': True, 'fetched': [], 'unchanged': ['fr'], 'failed': [{'zone': 'nl', 'source': 'lvnl', 'error': 'network'}], 'manual': []}, 'failed': []}
+        NA.after_update(ctx, {'zones': ['fr', 'nl'], 'fetch': True, 'personal': []}, res)
+        c.eq(NA.load(data, NOW), {'fr': NOW}, 'France asked without a failure and still on the cycle before: the delay starts; the Netherlands, whose request failed on the network: nothing armed', what='update')
+        for label, args, r in (('without a fetch', {'zones': ['fr'], 'fetch': False, 'personal': []}, res), ('not about the airways', {'zones': ['fr'], 'fetch': True, 'slices': ['procedures'], 'personal': []}, res), ('cancelled', {'zones': ['fr'], 'fetch': True, 'personal': []}, {**res, 'reason': 'cancelled'})):
+            if os.path.exists(os.path.join(data, 'local', 'newer_asked.json')):
+                os.remove(os.path.join(data, 'local', 'newer_asked.json'))
+            NA._MEM.clear()
+            NA.after_update(ctx, args, r)
+            c.eq(NA.load(data, NOW), {}, f'a request {label}: no delay started', what=label)
+        # a zone that now holds the cycle in force is cleared
+        NA.stamp(data, ['fr'], NOW - H)
+        put(os.path.join(data, 'sia', 'base', 'fr', '2026-12-24', 'airways.json'), {'schema': 2, 'zone': 'fr', 'cycle': '2026-12-24', 'kind': 'airways', 'data': [{'route': 'A1', 'a': {'id': 'P1', 'lat': 40.0, 'lon': 1.0}, 'b': {'id': 'P2', 'lat': 40.1, 'lon': 1.1}, 'lower': 9500, 'upper': 46000}] * 25})
+        put(os.path.join(data, 'sia', 'base', 'index.json'), {'schema': 2, 'kind': 'index', 'zones': {'fr': {'cycle': '2026-12-24', 'prefixes': []}, 'nl': {'cycle': '2026-11-26', 'prefixes': []}}})
+        NA.after_update(ctx, {'zones': ['fr'], 'fetch': True, 'personal': []}, {'ok': True, 'fetched': {'fetched': ['fr'], 'unchanged': [], 'failed': []}, 'failed': []})
+        c.eq(NA.load(data, NOW), {}, 'the cycle in force arrived: the delay of the zone is cleared', what='arrived')
+    # a gesture of the pilot: cleared BEFORE the update, never refused
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = base(td)
+        ctx = {'data': data, 'today': '2026-12-31', 'now': NOW}
+        fn, check = RJ.REGISTRY[('base', 'update')]
+        mod = sys.modules[fn.__module__]
+        seen = []
+        keep = mod._update
+        mod._update = lambda job, args, cx: (seen.append(dict(NA.load(data, NOW))), {'ok': True, 'fetched': {'fetched': [], 'unchanged': ['fr'], 'failed': []}, 'failed': []})[1]
+        try:
+            NA._MEM.clear()
+            NA.stamp(data, ['fr'], NOW - H)
+            fn(None, {'zones': ['fr'], 'fetch': True, 'personal': [], 'gesture': True}, ctx)
+            gesture = seen[-1], NA.load(data, NOW)
+            NA.stamp(data, ['fr'], NOW - H)
+            fn(None, {'zones': ['fr'], 'fetch': True, 'personal': []}, ctx)
+            auto = seen[-1]
+        finally:
+            mod._update = keep
+        c.eq(gesture, ({}, {'fr': NOW}), 'a gesture clears the delay before the update (the update then runs) and, still nothing newer, starts it again from now', what='gesture')
+        c.eq(auto, {'fr': NOW - H}, 'an update that is no gesture leaves the delay as it was', what='no gesture')
+
+
+@case('K3572', "The delay of the airways (`tools/newer_asked.py`) is written without ever following a link (Sécurisation, 31 Dec 2026: the temporary file `newer_asked.json.tmp` opened for writing followed a link put in its place): a hard link put in place of the temporary file leaves its target intact and the state is written; (the delivery list of `tools/publish_dist.py` is I107's: it flagged the missing module the day it was added)",
+      'K', static=True, tags=('aerodb', 'launcher'),
+      rule="Sécurisation (31 Dec 2026): « open(path + '.tmp', 'w') suit un lien : la forme de data_sync._write_local, et un cas : un lien posé à la place du .tmp, la cible reste intacte »")
+def k3572(c):
+    import importlib
+    import os
+    import sys
+    import tempfile
+    sys.path.insert(0, str(ROOT / 'tools'))
+    NA = importlib.import_module('newer_asked')
+    with tempfile.TemporaryDirectory() as d:
+        os.makedirs(os.path.join(d, 'local'))
+        victim = os.path.join(d, 'victim.txt')
+        with open(victim, 'w', encoding='utf-8') as f:
+            f.write('the pilot file')
+        tmp = os.path.join(d, 'local', 'newer_asked.json.tmp')
+        os.link(victim, tmp)      # a hard link: the case runs on every system (a symbolic link needs a right that a workstation may not give)
+        ok = NA.stamp(d, ['fr'], 1798700000)
+        c.eq(open(victim, encoding='utf-8').read(), 'the pilot file', 'the target of a link put in place of the temporary file is left intact', what='target')
+        c.eq((ok, NA.load(d, 1798700100).get('fr')), (True, 1798700000), 'the state is written all the same, and read back', what='state')
+        c.eq(os.path.exists(tmp), False, 'no temporary file is left', what='tmp')
