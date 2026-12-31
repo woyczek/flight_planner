@@ -251,8 +251,8 @@ export function showBusy(running, panel, place) {
  *  (409 « busy », ni « updating » ni « code-changed »). */
 export function refuseBusy(r, place) {
   if (!r || r.status !== 409 || r.reason === 'updating' || r.reason === 'code-changed') return false;
-  if (!r.running && Number.isInteger(r.max_reads))
-    return false; // les places des LECTURES sont prises et aucun travail n'est nommé : ce n'est pas une opération en cours, rien ne s'éteint (un geste ne dépend jamais du manque de place d'une lecture)
+  if (M.noPlace(r))
+    return false; // les places des LECTURES (ou de la voie rapide) sont prises et aucun travail n'est nommé : ce n'est pas une opération en cours, rien ne s'éteint (un geste ne dépend jamais du manque de place d'une lecture)
   const at = place || S.at || 'head',
     running = M.runningOf(r.running);
   if (running) showBusy(running, 'base', at);

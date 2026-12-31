@@ -474,7 +474,7 @@ function refused(me, r, g = null) {
     verb,
     refused: f
   };
-  if (f.key === 'busy') S.other = S.other || {}; // une opération tourne : le bouton reste gris pendant qu'on la rejoint
+  if (f.key === 'busy' && !M.noPlace(r)) S.other = S.other || {}; // une opération tourne : le bouton reste gris pendant qu'on la rejoint
   S.busy = f.key === 'busy' && f.running ? {
     running: f.running,
     panel: M.panelOf(set, verb),

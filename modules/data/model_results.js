@@ -187,6 +187,8 @@ export function outcome(final) {
 }
 /** Le résultat d'une opération pour le journal : 'done' | 'partial' | 'failed' | 'cancelled' | 'interrupted' | 'nothing' (rien à télécharger). */
 export const journalResult = kind => ['done', 'partial', 'cancelled', 'interrupted', 'stopped', 'nothing'].includes(kind) ? kind : 'failed';
+/** Une lecture refusée faute de PLACE (les places des lectures du lanceur, ou sa voie rapide : `max_reads`, `max_waiting`), sans travail nommé : ce n'est pas une opération en cours, elle ne grise rien et se redemande seule. */
+export const noPlace = r => r?.status === 409 && !r.running && (Number.isInteger(r.max_reads) || Number.isInteger(r.max_waiting));
 /** Le refus d'un départ (la forme d'un refus de ctx.launcher) en { key, wait } ; key : busy | tooSoon | unknown-route | bad-args |
  *  offline | refused | failed. */
 export function refusal(r) {

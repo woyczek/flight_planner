@@ -1,5 +1,8 @@
 // V3 data — l'état de l'écran monté et la petite trousse que tous les fichiers du module utilisent (SPEC § 11) : `S` (un seul écrivain, setState, appelé au montage et au démontage), les
 // constantes (documents gardés, routes du lanceur) et esc / tt / lang / li / count / kind / ask / catSource / busyNow / frozen. Ne dessine rien, ne lance rien.
+import {
+  noPlace
+} from './model_results.js'; // une lecture refusée faute de place : redemandée seule (untilPlace)
 import '../../frame/lib/esc.js'; // SOG-0927 n° 7 : l'échappement HTML du cadre (FrameEsc), une seule définition
 import {
   agree,
@@ -31,6 +34,18 @@ from './status_kept.js'; // le fichier de l'état gardé et son délai : status_
 export const TIMING = {
   statusLoadMs: 3e4 // la lecture de l'état de la base qui n'est pas revenue après ce délai est dite non revenue (la cause est celle du cadre) ; un objet, pour que les cas le raccourcissent
 };
+export const PLACE_RETRY = {
+  tries: 5,
+  ms: 2e3
+}; // une LECTURE refusée faute de place (noPlace) est redemandée seule, sans phrase : au plus ce nombre de fois, de cet intervalle
+/** Demande `ask()` (un appel au lanceur) ; refusée faute de place pour une lecture, elle est redemandée après un court délai, sans rien dire ni griser (un refus de place n'est pas une opération) ; le dernier refus est rendu s'il dure. */
+export async function untilPlace(ask) {
+  for (let i = 1;; i++) {
+    const r = await ask();
+    if (!noPlace(r) || i >= PLACE_RETRY.tries) return r;
+    await new Promise(done => setTimeout(done, PLACE_RETRY.ms));
+  }
+}
 export const STATUS_RETRY_MS =
   1e4; // une lecture COMPLÈTE de base/status qui n'a pas abouti : UNE relance automatique après ce délai, puis le bouton « Réessayer » (SOG-0511). La mesure : une lecture normale revient en quelques secondes au plus ; une seule relance dans ce délai suffit donc, la tête dit « Lecture… » jusque-là, puis l'échec et sa cause
 export const PERSONAL = 'cache/data/personal.json'; // { sources: [id], updated_at } : sources personnelles cochées, mémorisées (SOG-0079)

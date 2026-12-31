@@ -532,6 +532,8 @@ RULES = [
     ('modules/data/world.js', ['K1814', 'L', 'I'], 'SOG-0929: a start with no answer says the frame\'s sentence'),
     ('modules/data/model_results.js', ['K1814', 'L', 'I'], 'SOG-0929: a refusal carries the frame\'s sentence (said)'),
     ('modules/data/todo.js', ['K1811', 'L', 'I'], 'SOG-0929 c: the lines of « À faire ce mois-ci » do not repeat the busy sentence the head of the base already says'),
+    ('modules/data/state.js', ['K3273'], 'untilPlace: a read refused for want of a place is asked again by itself, at most five times, without a sentence (31 Dec 2026)'),
+    ('modules/data/panels.js', ['K3273'], 'the line « Une autre opération est en cours : … » is drawn only when the operation is NAMED (31 Dec 2026)'),
     ('modules/data/busy.js', ['K3272'], 'A read refused for want of a place (409 busy with max_reads, no named job) is not an operation in progress: nothing is switched off (31 Dec 2026)'),
     ('modules/data/busy.js', ['K1811', 'K1812', 'L', 'I'], 'SOG-0929 c, d: the sentences of the postponed readings (deferredText)'),
     ('modules/data/scope.js', ['K1812', 'L', 'I'], 'SOG-0929 d: the line of the title says when the reading of the state of the post is postponed'),

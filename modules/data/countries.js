@@ -35,7 +35,8 @@ import {
   handFileCount,
   launcherState,
   serial,
-  tt
+  tt,
+  untilPlace
 } from './state.js';
 import {
   chap
@@ -1713,7 +1714,7 @@ export async function readJob(verb, args) {
   try {
     return await serial(() => busyNow() ? {
       status: 409
-    } : L.job(ROUTE, {
+    } : untilPlace(() => L.job(ROUTE, {
       set: 'base',
       verb,
       args,
@@ -1721,7 +1722,7 @@ export async function readJob(verb, args) {
     }, {
       onProgress: () => {},
       signal: new AbortController().signal
-    }));
+    })));
   } catch {
     return null;
   }

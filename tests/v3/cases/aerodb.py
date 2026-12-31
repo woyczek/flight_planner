@@ -13812,9 +13812,9 @@ def k288(c):
     # Sécurisation: a page cannot start a hundred reads: at most MAX_READS run at once (counted RUNNING, under the lock), the next gets the usual refusal 409 busy (and starts again once one has ended)
     gate3 = threading.Event()
     hold_read = lambda job, args, ctx: (gate3.wait(10), {'ok': True})[1]
-    jobs3 = RJ.Jobs({('base', 'build'): (hold_read, lambda a: {}), ('base', 'status'): (hold_read, lambda a: {})}, {})
+    jobs3 = RJ.Jobs({('base', 'build'): (hold_read, lambda a: {}), ('base', 'status'): (hold_read, lambda a: a)}, {})
     jobs3.start('base', 'build', {})
-    started = [jobs3.start('base', 'status', {}) for _ in range(RJ.Jobs.MAX_READS + 4)]
+    started = [jobs3.start('base', 'status', {'n': n}) for n in range(RJ.Jobs.MAX_READS + 4)]
     c.eq(([bool(s.get('ok')) for s in started].count(True), [s.get('status') for s in started if not s.get('ok')], {s.get('reason') for s in started if not s.get('ok')}), (RJ.Jobs.MAX_READS, [409] * 4, {'busy'}),
          'ten reads asked at once while a job writes: six start (MAX_READS), the other four get the usual refusal 409 « busy » (with the job that holds the place)', what='cap')
     gate3.set()

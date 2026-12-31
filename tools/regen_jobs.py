@@ -250,6 +250,7 @@ class Job:
         self.thread = None        # le fil qui exécute le verbe (Jobs.start)
         self.weight = None        # le poids de son résultat, compté une fois, fini (Jobs._keep_read)
         self.procs = []           # les processus que le verbe a lancés et déclarés (track) : un travail libéré les arrête
+        self.epoch = 0            # le compteur des écritures du lanceur au départ de la lecture (Jobs.writes)
         self.joined = 0           # les demandes IDENTIQUES arrivées pendant que cette lecture tournait et qui l'ont rejointe (Jobs._start_read) : un arrêt d'une page ne la coupe qu'à la dernière
         self.lane = False         # la lecture d'UNE carte de la voie rapide (tools/regen_fast.py) : ses places à elle, jamais comptée dans MAX_READS
         self.released = False     # libéré par le lanceur (Jobs.release_job) : ce que le fil abandonné écrira ensuite est perdu
@@ -510,6 +511,7 @@ class Jobs:
         self.kept = None  # dernier travail d'un lancement précédent (« interrupted » s'il courait encore)
         self.work = None  # la vue du dernier travail qui n'est pas une simple lecture (une construction, une reprise…) : un base/status juste après ne l'écrase pas
         self.held = ''  # raison d'une suspension des départs (la mise à jour de la suite) ; vide : les travaux partent
+        self.writes = 0      # le compteur des ÉCRITURES : +1 au départ et à la fin de chaque travail qui n'est pas une lecture, et à `touch()` (une écriture hors travaux) ; une lecture ne rejoint que celle partie au même compteur (_start_read)
         self.reads = collections.OrderedDict()  # SOG-0384 : les lectures parallèles (PARALLEL) et les travaux remplacés à leur place, par identifiant : view et cancel les trouvent ; au plus READS_KEPT
         self.clock = clock or time.monotonic      # SOG-0841 (lot 2) : horloge MONOTONE des bornes de la file de reprise (les essais en passent une simulée)
         self.resume_quiet = dict(RESUME_QUIET_S if resume_quiet_s is None else resume_quiet_s)
@@ -629,8 +631,9 @@ class Jobs:
             author = ''
         job = Job(*key, a, clean=lambda t: clean_error(t, self.ctx), author=author, why=why, screen=screen)
         with self.lock:
+            job.epoch = self.writes
             if key in READ_ONLY:      # la MÊME question (même verbe, mêmes arguments) déjà en cours se REJOINT : un seul travail rendu à tous, sans place de plus (cinq blocs « base absente » demandaient cinq fois le même relevé)
-                same = next((r for r in self.reads.values() if not r.lane and not r.released and r.cancel_at is None and r.data['state'] == 'running' and (r.data['set'], r.data['verb']) == key and r.data['args'] == a), None)
+                same = next((r for r in self.reads.values() if not r.lane and not r.released and r.cancel_at is None and r.data['state'] == 'running' and r.epoch == self.writes and (r.data['set'], r.data['verb']) == key and r.data['args'] == a), None)      # `epoch` : aucune écriture n'a commencé ni fini depuis le départ de cette lecture, sinon elle rendrait l'état d'AVANT
                 if same is not None:
                     same.joined += 1
                     return {'ok': True, 'job': same.id, 'joined': True}
@@ -642,6 +645,11 @@ class Jobs:
         job.thread = threading.Thread(target=self._run_read, args=(job, fn, a), daemon=True)
         job.thread.start()
         return {'ok': True, 'job': job.id}
+
+    def touch(self):
+        """Une écriture HORS travaux (un fichier déposé, un réglage) vient d'avoir lieu : les lectures en cours ne seront plus rejointes (elles rendraient l'état d'avant). Le lanceur ne date pas seul ces écritures : à l'appelant de le dire."""
+        with self.lock:
+            self.writes += 1
 
     def _keep_read(self, job):
         """Sous le verrou : la lecture (ou le travail fini dont la place est reprise) est gardée par son identifiant (view, cancel) ; au plus READS_KEPT, le plus ancien FINI part le premier."""
@@ -776,6 +784,7 @@ class Jobs:
                     self._settle(_resume['origin'], queued=False, resumedAs=job.id)
             else:
                 self._absorb(key, a, job.id)      # la même demande attendait en file (cédée à un geste) : ce travail, d'office ou geste, la remplit — jamais deux lectures pour une reprise
+            self.writes += 1      # une écriture a commencé : les lectures déjà en cours ne seront plus rejointes (_start_read)
             self.activity = self.clock()
             if key == ('ground', 'fetch'):
                 job.net_was = (self.net_last.get(key), self.clock())      # le départ d'avant, rendu (_give_back_net) si ce travail n'a envoyé aucune demande
@@ -855,6 +864,7 @@ class Jobs:
                 job.data['state'], job.data['cause'] = 'error', 'internal'
                 job.data['ended'] = job.data['ended'] or int(time.time())
         with self.lock:
+            self.writes += 1      # une écriture a fini : les lectures déjà en cours ne seront plus rejointes (_start_read)
             self.activity = self.clock()
             self._save()
         if job.data.get('yielded'):
@@ -1150,7 +1160,7 @@ class Jobs:
             return v if v and v.get('id') == id_ else {'ok': False, 'status': 410, 'message': 'no such job'}
         return {'job': v}
 
-    def cancel(self, id_, by='pilot', author=''):
+    def cancel(self, id_, by='pilot', author='', leaving=False):
         with self.lock:
             queued = next((e for e in self.queue if e['origin'] == id_), None)
             if queued is not None:      # SOG-0841 : le pilote (ou la page qui part) retire sa demande cédée de la file ; seulement l'entrée dont CET identifiant est l'origine, jamais un autre travail
@@ -1165,7 +1175,7 @@ class Jobs:
         if not j or j.id != id_:
             return {'ok': False, 'status': 410, 'message': 'no such job'}
         with self.lock:
-            if j.id in self.reads and j.joined > 0 and j.data['state'] == 'running':      # d'autres pages suivent la même lecture (_start_read) : l'arrêt de l'une ne la coupe pas, il retire seulement cette page ; la dernière la coupe
+            if leaving and j.id in self.reads and j.joined > 0 and j.data['state'] == 'running':      # une PAGE qui s'en va (`leaving`) alors que d'autres suivent la même lecture (_start_read) : elle retire sa part, la dernière coupe ; un arrêt demandé (la liste des travaux, « Tout annuler », le lanceur) coupe tout de suite, pour tout le monde
                 j.joined -= 1
                 return {'ok': True, 'job': j.id, 'joined': j.joined, 'kept': True}
         if j.data['state'] == 'running' and not j.data.get('cut_by'):

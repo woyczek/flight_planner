@@ -26,7 +26,8 @@ import {
   launcherState,
   STATUS_RETRY_MS,
   tt,
-  TIMING
+  TIMING,
+  untilPlace
 } from './state.js';
 import {
   keptStatus
@@ -83,7 +84,7 @@ export function fetchStatus(ids) {
       raw = null; // la dernière réponse du lanceur à la lecture : la cause d'un échec est dite d'après elle par le cadre
     try {
       for (const zones of parts) {
-        const part = M.statusOf(raw = S.statusRefused = await serial(() => S.ctx.launcher.job(ROUTE, {
+        const part = M.statusOf(raw = S.statusRefused = await serial(() => untilPlace(() => S.ctx.launcher.job(ROUTE, {
           set: 'base',
           verb: 'status',
           why: 'check-state', // SOG-0916 b (c) : un relevé que la page lance elle-même
@@ -95,7 +96,7 @@ export function fetchStatus(ids) {
         }, {
           onProgress: () => {},
           signal: new AbortController().signal
-        })));
+        }))));
         if (part) S.statusRefused = null;
         else {
           if (S.statusRefused?.status !== 409) S.statusRefused = null;

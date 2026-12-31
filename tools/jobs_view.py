@@ -213,7 +213,7 @@ def cancel(jobs, a):
             seen = stop_of((j.data['set'], j.data['verb']))
             if seen['stop'] == 'forbidden':
                 return {'ok': False, 'status': 409, 'reason': 'forbidden', 'cause': seen['cause'], 'job': id_}
-    v = jobs.cancel(id_, author=trigram(a.get('author')))
+    v = jobs.cancel(id_, author=trigram(a.get('author')), leaving=a.get('via') != 'list')      # { id } seul : la page qui suivait la lecture s'en va, elle ne retire que sa part d'une lecture partagée (Jobs._start_read) ; l'arrêt de la liste coupe tout de suite, pour tout le monde
     return {**v, **{k: seen[k] for k in ('stop', 'effect', 'also')}} if seen and v.get('ok') else v
 
 

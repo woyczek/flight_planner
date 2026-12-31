@@ -9126,13 +9126,13 @@ def k3271(c):
             c.eq(jobs.reads[first].data['author'], '', 'a question signs nothing: no author', what='author')
             nine = [jobs.start('base', 'status', {'n': n}, author='RBR') for n in range(J.Jobs.MAX_READS + 2)]
             c.eq([r.get('ok') for r in nine], [True] * (J.Jobs.MAX_READS - 3) + [False] * 5, 'the bound MAX_READS still holds for different questions (the joined ones took no place)', what='bound')
-            jobs.cancel(first, by='pilot', author='RBR')      # one page leaves: the four others still follow it
+            jobs.cancel(first, by='pilot', author='RBR', leaving=True)      # one page leaves: the four others still follow it
             still = jobs.reads[first]
             c.eq([still.data['state'], still.joined, still._cancel.is_set()], ['running', 3, False], 'the stop of one page does not cut the job the others follow', what='cancel one')
             for _ in range(3):
-                jobs.cancel(first, by='pilot', author='RBR')
+                jobs.cancel(first, by='pilot', author='RBR', leaving=True)
             c.eq([still.joined, still._cancel.is_set()], [0, False], 'down to the starter alone', what='cancel others')
-            r = jobs.cancel(first, by='pilot', author='RBR')
+            r = jobs.cancel(first, by='pilot', author='RBR', leaving=True)
             c.eq([r.get('ok'), still._cancel.is_set()], [True, True], 'the last page cuts it', what='cancel last')
             during = jobs.start('base', 'cycle', {'personal': ['x']})
             c.eq([during.get('joined'), during.get('job') == first], [None, False], 'a question that is being stopped is never joined', what='stopping')
@@ -9142,6 +9142,62 @@ def k3271(c):
                     j.thread.join(5)
             again = jobs.start('base', 'cycle', {'personal': ['x']})
             c.eq([again.get('ok'), again.get('job') in ids, again.get('joined')], [True, False, None], 'a question that ended is not joined: a new job', what='ended')
+            # the stop of the LIST of the jobs (via: 'list') and « Tout annuler » cut at once, for every page that follows
+            import jobs_view
+            gate.clear()
+            sh = [jobs.start('base', 'cycle', {'personal': ['s']}, author='RBR') for _ in range(4)]
+            sid = sh[0]['job']
+            c.eq([r.get('joined') for r in sh], [None, True, True, True], 'four pages follow ONE read', what='shared')
+            v = jobs_view.cancel(jobs, {'id': sid, 'via': 'list', 'author': 'RBR'})
+            c.eq([v.get('ok'), jobs.reads[sid]._cancel.is_set()], [True, True], 'the stop of the list cuts it at once, whatever the pages that follow it', what='list stop')
+            sh2 = [jobs.start('base', 'cycle', {'personal': ['t']}, author='RBR') for _ in range(3)]
+            tid = sh2[0]['job']
+            v = jobs_view.cancel(jobs, {'id': tid, 'author': 'RBR'})
+            c.eq([jobs.reads[tid]._cancel.is_set(), jobs.reads[tid].joined], [False, 1], 'a bare { id } is a page that leaves: one share withdrawn', what='page leaves')
+            jobs_view.cancel(jobs, {'all': True, 'author': 'RBR'})
+            c.eq(jobs.reads[tid]._cancel.is_set(), True, '« Tout annuler » cuts a shared read at once', what='cancel all')
+            gate.set()
+            for j in list(jobs.reads.values()):
+                if j.thread is not None:
+                    j.thread.join(5)
+            # a read that started BEFORE a write began or ended is never joined (it would give the state of before)
+            gate.clear()
+            reg = jobs.registry
+            reg[('base', 'build')] = (slow, ok)
+            r1 = jobs.start('base', 'cycle', {'personal': ['w']})
+            r1b = jobs.start('base', 'cycle', {'personal': ['w']})
+            w = jobs.start('base', 'build', {})
+            r2 = jobs.start('base', 'cycle', {'personal': ['w']})
+            c.eq([r1b.get('joined'), w.get('ok'), r2.get('joined'), r2.get('job') == r1.get('job')], [True, True, None, False], 'once a write has begun, a new question starts its own read', what='write began')
+            gate.set()
+            for j in [jobs.cur, *jobs.reads.values()]:
+                if j is not None and j.thread is not None:
+                    j.thread.join(5)
+            gate.clear()
+            r3 = jobs.start('base', 'cycle', {'personal': ['u']})
+            jobs.touch()      # a write outside the jobs (a deposit, a setting): said by its caller
+            r4 = jobs.start('base', 'cycle', {'personal': ['u']})
+            c.eq([r4.get('joined'), r4.get('job') == r3.get('job')], [None, False], 'a write outside the jobs, once said (touch), ends the joining of the reads that began before', what='touch')
+            gate.set()
+            for j in list(jobs.reads.values()):
+                if j.thread is not None:
+                    j.thread.join(5)
+            # a read that began DURING a write is not joined once that write has ended either
+            wgate = threading.Event()
+            jobs.registry[('base', 'build')] = (lambda job, a, ctx: (wgate.wait(10), {'ok': True})[1], ok)
+            wj = jobs.start('base', 'build', {})
+            gate.clear()
+            d1 = jobs.start('base', 'cycle', {'personal': ['v']})
+            d1b = jobs.start('base', 'cycle', {'personal': ['v']})
+            wgate.set()
+            jobs.cur.thread.join(5) if jobs.cur is not None and jobs.cur.thread is not None else None
+            time.sleep(0.2)
+            d2 = jobs.start('base', 'cycle', {'personal': ['v']})
+            c.eq([wj.get('ok'), d1b.get('joined'), d2.get('joined'), d2.get('job') == d1.get('job')], [True, True, None, False], 'during the write the read is shared; once the write has ended a new question starts its own read', what='write ended')
+            gate.set()
+            for j in list(jobs.reads.values()):
+                if j.thread is not None:
+                    j.thread.join(5)
             # a gesture with its own cause keeps its author; a screen that opens does not sign; a verb that is not a question is never joined
             gate.clear()
             a1 = jobs.start('base', 'status', {'g': 1}, author='RBR', why='check-state')
@@ -9178,9 +9234,10 @@ def k3272(c):
     m = re.search(r'\nexport function refuseBusy\(r, place\) \{\n.*?\n\}\n', src, re.S)
     c.ok(m is not None, 'refuseBusy found', 'refuseBusy found')
     fn = m.group(0).replace('export function', 'function')
-    script = fn + r"""
+    url = (c.root / 'modules' / 'data' / 'model_results.js').as_uri()
+    script = f"const {{ noPlace }} = await import({json.dumps(url)});\n" + fn + r"""
 const S = { at: '', other: null, busy: null, following: false }, calls = [];
-const M = { runningOf: r => (r && r.id ? r : null) };
+const M = { runningOf: r => (r && r.id ? r : null), noPlace };
 const showBusy = (...a) => calls.push(['showBusy', a[1]]);
 const renderBuild = () => calls.push(['render']);
 const follow = () => calls.push(['follow']);
@@ -9193,6 +9250,8 @@ run('a job', { status: 409, reason: 'busy', running: { id: 'abc', set: 'base', v
 run('updating', { status: 409, reason: 'updating' });
 run('not a 409', { status: 500, reason: 'busy', max_reads: 6 });
 run('hostile', { status: 409, reason: 'busy', max_reads: '6' });
+run('fast lane full', { status: 409, reason: 'busy', waiting: 8, max_waiting: 8 });
+run('fast lane hostile', { status: 409, reason: 'busy', max_waiting: 'x' });
 console.log(JSON.stringify(out));
 """
     r = subprocess.run([node, '--input-type=module', '-e', script], capture_output=True, text=True, encoding='utf-8', timeout=60)
@@ -9202,7 +9261,46 @@ console.log(JSON.stringify(out));
     c.eq([out['places and a job'][0], out['places and a job'][3]], [True, ['showBusy']], 'a job that is named stays an operation, whatever the reads', what='named job')
     c.eq(out['busy without a job'], [True, {}, None, ['render', 'follow']], 'a busy that names no job and carries no read bound is still the unknown operation (followed)', what='unknown')
     c.eq(out['a job'][0], True, 'a busy with its job', what='job')
+    c.eq([out['fast lane full'], out['fast lane hostile'][0]], [[False, None, None, []], True], 'the lane of the charts full (max_waiting, no job named) is no operation either; a hostile number is not trusted', what='fast lane')
     c.eq([out['updating'][0], out['not a 409'][0], out['hostile'][0]], [False, False, True], 'updating and a non-409 are not read as busy; a `max_reads` that is not a whole number is not trusted', what='untrusted')
+
+
+@case('K3273', 'Données: a read refused for want of a place is asked again by itself, without a sentence (state.js untilPlace, used by the state read and readJob), at most five times; any other answer is rendered at once; '
+      'the line « Une autre opération est en cours : … » is never drawn without the NAME of the operation (panels.js): no colon followed by dots',
+      'K', static=True, tags=('launcher', 'data'),
+      rule='the ergonomist (31 Dec 2026, capture of the Données screen of the user): « une lecture refusée faute de place se redemande seule, sans phrase » ; « jamais de : … »')
+def k3273(c):
+    import json
+    import re
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    c.ok(node is not None, 'node is needed', 'node found')
+    script = r"""
+const ST = await import('./modules/data/state.js');
+ST.PLACE_RETRY.ms = 1;
+const NOPLACE = { status: 409, reason: 'busy', reads: 6, max_reads: 6 }, LANE = { status: 409, reason: 'busy', waiting: 8, max_waiting: 8 };
+const run = async answers => { let n = 0; const r = await ST.untilPlace(async () => answers[Math.min(n++, answers.length - 1)]); return [r, n]; };
+const out = {};
+out.free = await run([{ ok: true, job: 'a' }]);
+out.twice = await run([NOPLACE, LANE, { ok: true, job: 'b' }]);
+out.always = await run([NOPLACE]);
+out.busyJob = await run([{ status: 409, reason: 'busy', running: { id: 'x' } }]);
+out.other = await run([{ status: 429, reason: 'too-soon' }]);
+out.tries = ST.PLACE_RETRY.tries;
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script], cwd=str(c.root), capture_output=True, text=True, encoding='utf-8', timeout=60,
+                       env={**os.environ})
+    c.ok(r.returncode == 0 and r.stdout.strip() != '', r.stderr[-500:], 'the function runs in node')
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    c.eq([out['free'][1], out['twice'], out['always'][1], out['always'][0]['max_reads'], out['busyJob'][1], out['other'][1], out['tries']],
+         [1, [{'ok': True, 'job': 'b'}, 3], 5, 6, 1, 1, 5], 'a free read goes at once; a refusal for want of a place is asked again (twice here, then it goes); it stops after five and gives the last refusal; a busy that names a job, or any other refusal, is never asked again', what='retry')
+    panels = (c.root / 'modules' / 'data' / 'panels.js').read_text(encoding='utf-8')
+    c.eq([re.findall(r"S\.other\.step \|\| ", panels), len(re.findall(r"\(S\.otherAt \|\| 'head'\) === place && S\.other\.step", panels))], [[], 2], 'the line of an operation that is not named is not drawn (no « : … »): the two places that drew it test the name', what='no dots')
+    for f in ('status.js', 'countries.js'):
+        s = (c.root / 'modules' / 'data' / f).read_text(encoding='utf-8')
+        c.ok('untilPlace(' in s, f, f'{f} asks its reads through untilPlace')
 
 
 @case('K3202', 'The folder of the data follows the form of the suite (tools/data_root.py asks tools/state_roots.py): the ZIP form is `<suite>/data` byte for byte, the installed form (marker installed.txt) is `data` of the folder of '

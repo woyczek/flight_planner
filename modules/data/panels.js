@@ -780,7 +780,8 @@ function resultHtml(panel = 'base', carded = false) {
 }
 /** La carte (ou, d'un lanceur qui ne dit pas laquelle, la phrase seule) d'une autre opération du lanceur à l'endroit `place` ; '' sans. */
 export function cardAreaHtml(panel, place = 'head') {
-  return busyCardHtml(panel, place) || (S.other && !S.other.id && !S.run && !S.busy && (S.otherAt || 'head') === place ? `<p class="f-muted" data-other>${esc(tt(TX.otherRunning, { s: S.other.step || '…' }))}</p>` : '');
+  return busyCardHtml(panel, place) || (S.other && !S.other.id && !S.run && !S.busy && (S.otherAt || 'head') === place && S.other.step ?
+    `<p class="f-muted" data-other>${esc(tt(TX.otherRunning, { s: S.other.step }))}</p>` : '');
 }
 /** Ce que dit un panneau sous ses boutons, à l'endroit `place` ('head' : la barre d'état, 'group' : le corps d'un paquet, 'todo' : le bloc du mois, 'publish', 'later' ; la fiche d'un pays a son propre fil, zoneop.js) : la carte d'une autre opération du lanceur (À L'ENDROIT du geste refusé), puis la marche
  *  (si c'est son jeu qui tourne) ou la dernière fin, là où le dernier geste a été fait (S.at ; la carte « Tout mettre à jour » rend la main à la barre d'état). */
@@ -790,7 +791,7 @@ export function opAreaHtml(panel, place = 'head') {
       place), // la carte de l'opération qui tourne remplace la phrase nue « une autre opération est en cours » (SOG-0245)
     at = S.at || 'head',
     mine = panel !== 'base' || at === place || place === 'head' && at === 'chain',
-    bare = S.other && !S.other.id && !S.run && !S.busy && (S.otherAt || 'head') === place ? `<p class="f-muted" data-other>${esc(tt(TX.otherRunning, { s: S.other.step || '…' }))}</p>` :
+    bare = S.other && !S.other.id && !S.run && !S.busy && (S.otherAt || 'head') === place && S.other.step ? `<p class="f-muted" data-other>${esc(tt(TX.otherRunning, { s: S.other.step }))}</p>` :
     ''; // un lanceur qui ne dit pas laquelle : la phrase seule, au même endroit
   const pkgLine = panel === 'base' && mine && !here && !S.run && !S.zop ? packageUpdateHtml() :
     ''; // SOG-0746 amendé : la ligne du paquet complet de « Mettre à jour » (son avancement, ses réserves)
