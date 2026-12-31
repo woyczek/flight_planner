@@ -30675,5 +30675,5 @@ def k3613(c):
     c.eq(o['of'], [True, True, True, True, True, True, True, True, True, True, False], 'only { autoBase: false } turns it off: absent, null, true, « false », 0, a text, a number, an array: on', what='of')
     c.eq(o['read'], [False, True, True, True, True, True, True, True, True, True, True],
          'the read: false only when the file says false; a missing file, a failing, throwing or rejecting read, no reader: on (it never throws)', what='read')
-    c.eq([o['seen'], o['path']], [['device/settings.json', {'policy': 'cache'}], 'device/settings.json'], 'the file is device/settings.json, read through the cache', what='path')
+    c.eq([o['seen'], o['path']], [['device/settings.json', {'policy': 'cache', 'cached': True}], 'device/settings.json'], 'the file is device/settings.json, read through the cache and ONLY what the device holds (cached: true: never the repository, so a file committed there by a member cannot turn it off here; Security, 31 Dec 2026)', what='path')
     c.check_errors()
