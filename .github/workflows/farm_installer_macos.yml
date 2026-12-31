@@ -1,0 +1,138 @@
+# Build farm, the macOS installer of the installed suite, BUILT (docs/technique/BUILD_FARM.md, sections 14 and 16):
+# a .pkg made from the delivery archive OF THIS RUN, WITHOUT the compiled module (the route engine stays in Python on
+# macOS: an unsigned library is not laid on a Mac, the ergonomist, 31 Dec 2026). Called by the trial of the farm
+# (packages_macos.yml) and written to be called by the run of a version, which may also NOT call it; never started
+# alone. It builds and reads again; it installs nothing and tries nothing: the trial is a job of packages_macos.yml.
+#  - INTERFACE. Inputs: « version » (x.y.z, x.y.z-alpha.n, beta, rc), « tag » (« v » and that version; empty for a
+#    trial), « trial ». It takes ONE artifact of its own run: « delivery-archive » (ONE xplane-web-suite-<version>.zip
+#    and its .sha256; anything else in it is not read). It leaves « installer-macos »: one file,
+#    sog-suite-<version>-macos.pkg, kept one day. With « trial », and only then, one more artifact the job of the
+#    trial reads: « sog-suite-macos-installer » (the installer, the list of what it puts, their sums);
+#  - NO ARCHIVE IS MADE HERE (the ergonomist, 31 Dec 2026): the archive is judged first (desktop/installed/
+#    delivered.py), or nothing is built. Its version.json may name the compiled modules of other systems: none is
+#    taken, and the builder refuses an archive that would carry one;
+#  - the inputs are words to COMPARE, never a path, a name of a file or an argument of a tool; the first step refuses
+#    anything else before anything is fetched. A trial names no tag and runs on a branch; the run of a version names
+#    the tag it runs on, and no other;
+#  - nothing is installed on the machine: the Python is the one of the image (under 3.11, nothing is built); the
+#    installer is written by pkgbuild and productbuild of macOS itself;
+#  - the only site is GitHub itself (the checkout, the two actions of the artifacts); no Git LFS file is read;
+#  - no repository secret is read; the only permission is reading the repository; every action is pinned by commit,
+#    the commits the release workflow already runs; never a secret, a right to write, a call to another repository or
+#    « secrets: inherit » here without a new review. The installer is NOT SIGNED and NOT NOTARISED; nothing here
+#    removes or works around a protection of macOS.
+name: Ferme (installeur macOS, à partir de l’archive du run)
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: 'The version the archive of this run must say: x.y.z, x.y.z-alpha.n (beta, rc)'
+        type: string
+        required: true
+      tag:
+        description: 'The tag of the version this run builds (« v » and the version); empty for a trial'
+        type: string
+        required: false
+        default: ''
+      trial:
+        description: 'A trial of the farm: no tag, on a branch, nothing of it is a version'
+        type: boolean
+        required: false
+        default: false
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  # nothing of Git LFS is read here: the few files checked out are scripts
+  GIT_LFS_SKIP_SMUDGE: '1'
+jobs:
+  build:
+    name: pkg
+    # macos-15-intel: an Intel machine (x86_64). On 29 Dec 2026 GitHub gave no Apple silicon machine to three jobs out
+    # of six (« The job was not acquired by Runner of type hosted even after multiple attempts »). The package holds
+    # no compiled code
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ inputs.version }}
+      TAG: ${{ inputs.tag }}
+      TRIAL: ${{ inputs.trial && 'yes' || 'no' }}
+    steps:
+      - name: A version, and a trial or the tag of this run, or nothing
+        run: |
+          echo "$VERSION" | grep -qxE '[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(-(alpha|beta|rc)\.[0-9]{1,3})?' || { echo "::error::the version asked is not a version"; exit 1; }
+          case "$TRIAL" in
+            yes)
+              test -z "$TAG" || { echo "::error::a trial names no tag"; exit 1; }
+              test "$GITHUB_REF_TYPE" = branch || { echo "::error::a trial runs on a branch, never on a tag"; exit 1; }
+              echo "a trial of commit ${GITHUB_SHA:0:10}, version $VERSION: no tag, nothing of it is a version" ;;
+            no)
+              test "$TAG" = "v$VERSION" || { echo "::error::the tag asked is not « v » and the version asked"; exit 1; }
+              { test "$GITHUB_REF_TYPE" = tag && test "$GITHUB_REF_NAME" = "$TAG"; } || { echo "::error::the tag asked is not the reference of this run"; exit 1; }
+              echo "the run of tag $TAG, commit ${GITHUB_SHA:0:10}" ;;
+            *) exit 1 ;;
+          esac
+      # the builders and nothing else of the repository: the suite itself comes from the archive of the run
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /desktop/stage_web.py
+            /desktop/installed/
+      - name: The Python of this image (none is installed; without one at 3.11 or newer, nothing is built)
+        run: sh desktop/installed/image_python.sh python3.12 python3.11 python3.14 python3.13 python3
+      # the archive of THIS run: an artifact of another run is never taken
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: delivery-archive
+          path: ${{ runner.temp }}/archive
+      - name: The archive of this run, judged before a builder opens it
+        run: |
+          "$PYTHON" -I desktop/installed/delivered.py "$RUNNER_TEMP/archive"
+      - name: What writes the installer, macOS itself (nothing is installed)
+        run: |
+          sw_vers
+          ls -l /usr/bin/pkgbuild /usr/bin/productbuild /usr/sbin/pkgutil /usr/bin/lsbom
+      - name: Stage, build, and read the installer again
+        run: |
+          "$PYTHON" desktop/installed/build_macos.py stage "$RUNNER_TEMP"/archive/xplane-web-suite-*.zip "$RUNNER_TEMP/work"
+          "$PYTHON" desktop/installed/build_macos.py pkg "$RUNNER_TEMP/work" installer
+          "$PYTHON" desktop/installed/build_macos.py check "$RUNNER_TEMP/work" installer/*.pkg
+          # one file in the artifact, under the name of an installer of the suite
+          test "$(ls installer | wc -l | tr -d ' ')" = 1 && test -f "installer/sog-suite-${VERSION}-macos.pkg"
+          ls -l installer
+          {
+            echo "### macOS installer of commit ${GITHUB_SHA:0:10}, version $VERSION (not signed, not notarised, no compiled module; trial: $TRIAL)"
+            echo '```'
+            (cd installer && shasum -a 256 -- *)
+            echo '```'
+            echo "Built from the archive of this run, with pkgbuild and productbuild of the machine; read again, unpacked and compared with the staged files. Nothing was installed here."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-macos
+          path: installer/
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      # --- a trial only, from here: what the job of packages_macos.yml reads. Never in the run of a version ---
+      - name: 'Trial only: the installer with the list of what it puts and their sums, as the job of the trial takes them'
+        if: ${{ inputs.trial }}
+        run: |
+          mkdir out
+          cp installer/*.pkg out/
+          # the list of what the installer puts (path, size, sha256 of each file): the trial compares the machine with it
+          cp "$RUNNER_TEMP/work/stage.json" out/sog-suite-macos-files.json
+          (cd out && shasum -a 256 -- * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt . && ls -l)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ inputs.trial }}
+        with:
+          name: sog-suite-macos-installer
+          path: out/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
