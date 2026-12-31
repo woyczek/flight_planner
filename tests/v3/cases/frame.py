@@ -31294,7 +31294,7 @@ _SIGMET_WORDS = [
     'SIGMET: automáticamente en cuanto el vuelo tiene una ruta, como máximo cada {m}\u00a0min']
 
 
-@case('K3695', 'Settings › Administration › « Sites que la suite peut contacter »: the line of aviationweather.gov carries a mention « SIGMET: automatically as soon as the flight has a route, at most every 30 min » (the four words of the ergonomist), on THAT host only, under the mark of the launcher; the « 30 » and the host are READ from the frame (`SIGMET_TTL_MS`, `SIGMET_HOST` of frame/lib/weather_store.js), never written in Settings (the frame\'s own constants say 30 min and aviationweather.gov)', 'K',
+@case('K3704', 'Settings › Administration › « Sites que la suite peut contacter »: the line of aviationweather.gov carries a mention « SIGMET: automatically as soon as the flight has a route, at most every 30 min » (the four words of the ergonomist), on THAT host only, under the mark of the launcher; the « 30 » and the host are READ from the frame (`SIGMET_TTL_MS`, `SIGMET_HOST` of frame/lib/weather_store.js), never written in Settings (the frame\'s own constants say 30 min and aviationweather.gov)', 'K',
       langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('settings', 'data'),
       rule='the ergonomist, 31 Dec 2026: a SIGMET read is a PAGE read relayed by the launcher (not a verb of the launcher: no « Lu par le lanceur » line); the mention is drawn only with the commit that reads the SIGMETs by itself (same train, never before)')
 def k3695(c):
