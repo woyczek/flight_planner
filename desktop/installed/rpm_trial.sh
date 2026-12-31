@@ -2,6 +2,8 @@
 # Build farm: the .rpm of the installed suite, really installed in a container of Fedora on a machine of the farm
 # (docs/technique/BUILD_FARM.md, section 12). Run by .github/workflows/packages_linux.yml, never on a workstation:
 #     sh /trial/rpm_trial.sh look      # as root, NO network: what the image carries and what the package still asks
+#     sh /trial/rpm_trial.sh nopython  # as root, NO network, a container of its own: the launcher without Python,
+#                                      # never from a terminal; nothing may be installed
 #     sh /trial/rpm_trial.sh repos     # as root, NO network: the two addresses « install » will take the dependencies from
 #     sh /trial/rpm_trial.sh install   # as root, network on: « dnf install ./<file>.rpm », as a pilot would type it
 #     sh /trial/rpm_trial.sh start rpm # as the user « pilot », NETWORK CUT by the job: the command of the menu entries
@@ -177,6 +179,70 @@ log_sites() {
     fi
   done
   cat "$KEEP/sites.txt"
+}
+
+# The launcher on a system WITHOUT Python (asked by the ergonomist, 31 Dec 2026): what its question does when nobody
+# can answer it. A container of its own, thrown away, with NO network: the files of the package are laid without
+# its dependencies (« rpm -i --nodeps »: the package manager would refuse it otherwise, and that refusal is the trial
+# of the job « floor »), so that the suite is there and Python is not. The command of the menu entries is then
+# played three times by an ordinary account, never from a terminal: with nothing to read, with a « o » coming from a
+# pipe, with an empty line coming from a pipe. Judged: the suite does not start, no Python appears, the list of
+# the packages is the same after. What the launcher SAYS is printed, not judged: its sentences are its owner's.
+# NOT played: the question itself, which needs a terminal and a hand
+trial_nopython() {
+  system
+  say "The network of this container"
+  echo "interfaces: $(ls /sys/class/net | tr '\n' ' ')"
+  test "$(ls /sys/class/net)" = lo
+  say "No Python in the image"
+  for tool in python3.12 python3.11 python3.14 python3.13 python3 python; do
+    if command -v "$tool" > /dev/null 2>&1; then
+      echo "::error::$tool is in the image: this trial needs a system without Python, and proves nothing here"
+      exit 1
+    fi
+  done
+  echo "none of python3.12, python3.11, python3.14, python3.13, python3, python"
+  say "The files of the package laid without its dependencies (rpm -i --nodeps), nothing downloaded"
+  rpm -i --nodeps --nosignature /pkg/*.rpm
+  test -f /opt/sog-suite/lancer.sh
+  test -x /usr/bin/sog-suite
+  rpm -qa | sort > /tmp/nopython-before.txt
+  echo "$(wc -l < /tmp/nopython-before.txt) packages, the suite among them"
+  mkdir /tmp/pilot
+  chown 1000:1000 /tmp/pilot
+  played=0
+  for input in nothing yes-from-a-pipe empty-line-from-a-pipe; do
+    say "The command of the menu entries, as an ordinary account, not from a terminal: $input"
+    code=0
+    case "$input" in
+      nothing) timeout 60 chroot --userspec=1000:1000 / env HOME=/tmp/pilot sh /usr/bin/sog-suite < /dev/null > /tmp/nopython.txt 2>&1 || code=$? ;;
+      yes-from-a-pipe) printf 'o\n' | timeout 60 chroot --userspec=1000:1000 / env HOME=/tmp/pilot sh /usr/bin/sog-suite > /tmp/nopython.txt 2>&1 || code=$? ;;
+      *) printf '\n' | timeout 60 chroot --userspec=1000:1000 / env HOME=/tmp/pilot sh /usr/bin/sog-suite > /tmp/nopython.txt 2>&1 || code=$? ;;
+    esac
+    tr -cd '[:print:]\n\200-\377' < /tmp/nopython.txt | cut -c1-300 | sed -n '1,30p' | sed 's/^/  | /'
+    echo "it ended with code $code, after $(wc -l < /tmp/nopython.txt) line(s)"
+    if [ "$code" = 0 ]; then
+      echo "::error::the launcher ended with 0 on a system without Python"
+      exit 1
+    fi
+    if [ "$code" = 124 ]; then
+      echo "::error::the launcher was still waiting after 60 s with no terminal: it must stop at once"
+      exit 1
+    fi
+    for tool in python3.12 python3.11 python3.14 python3.13 python3 python; do
+      if command -v "$tool" > /dev/null 2>&1; then
+        echo "::error::$tool appeared: something was installed with no terminal ($input)"
+        exit 1
+      fi
+    done
+    rpm -qa | sort > /tmp/nopython-after.txt
+    if ! cmp -s /tmp/nopython-before.txt /tmp/nopython-after.txt; then
+      echo "::error::the list of the packages changed with no terminal ($input)"
+      exit 1
+    fi
+    played=$((played + 1))
+  done
+  echo "verdict: on a system without Python and with no terminal ($played plays: nothing to read, a « o » from a pipe, an empty line from a pipe), the launcher stops, installs nothing and the list of the packages does not change; the question itself, which needs a terminal, is not played"
 }
 
 trial_look() {
@@ -994,6 +1060,7 @@ trial_upgrade() {
 
 case "${1:-}" in
   look) trial_look ;;
+  nopython) trial_nopython ;;
   repos) repos ;;
   install) trial_install ;;
   start)
@@ -1013,5 +1080,5 @@ case "${1:-}" in
       rpm | deb) if [ $# = 5 ]; then trial_upgrade "$2" "$3" "$4" "$5"; else echo "usage: rpm_trial.sh upgrade rpm|deb <following> <older> <home>"; exit 2; fi ;;
       *) echo "usage: rpm_trial.sh upgrade rpm|deb <following> <older> <home>"; exit 2 ;;
     esac ;;
-  *) echo "usage: rpm_trial.sh look | repos | install | start rpm|deb [libs] | remove | witness | libs dry|real | upgrade rpm|deb <following> <older> <home>"; exit 2 ;;
+  *) echo "usage: rpm_trial.sh look | nopython | repos | install | start rpm|deb [libs] | remove | witness | libs dry|real | upgrade rpm|deb <following> <older> <home>"; exit 2 ;;
 esac

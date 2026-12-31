@@ -719,6 +719,20 @@ window opens on a screen is not proved by any job**. The same limit as pip: it i
 Python, so nothing is added there: `image_python.sh` now says, for each Python it finds on an image, whether it
 has the module (read, not judged).
 
+**The launcher on a system without Python, with no terminal** (31 Dec 2026, asked by the ergonomist). When it
+finds no Python, `lancer.sh` asks whether it may install one with the package manager of the system; its rule is
+that nothing is installed without an answer really typed in a terminal. Every trial machine has Python, so that
+question was never reached. The image of Fedora has none: in a container of its own, thrown away, with no
+network, the phase `nopython` of `rpm_trial.sh` lays the files of the package without its dependencies (`rpm -i
+--nodeps`; the refusal of the package manager is another trial), then plays the command of the menu entries
+three times as an ordinary account, never from a terminal: with nothing to read, with a « o » coming from a pipe,
+with an empty line coming from a pipe. Judged: the launcher ends with a code that is not 0, within 60 s; no
+Python appears; the list of the packages is the same after each play. What it says is printed and not judged:
+the sentences are its owner's. **Not played, and not provable by a job: the question itself**, which needs a
+terminal and a hand, and what a « yes » typed there installs. The container has no network, so an installation
+could not have succeeded there anyway: what the trial shows is that none is attempted (the list of the packages
+and the lines said), not that one would fail. Not run yet.
+
 Played on 31 Dec 2026, head `824964de85`: `packages_linux.yml` run 52962573516, `packages_windows.yml` run
 52962573443, `packages_macos.yml` run 52962573436, green. **The two names are the right ones.** Ubuntu 24.04: the
 image has no `python3-tk` and no tkinter for `/usr/bin/python3`; after `apt install ./<file>.deb`, `import
