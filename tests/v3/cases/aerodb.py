@@ -44049,3 +44049,56 @@ const fs = require('fs'), d = '__ROOT__/frame/aerodb/';
     o = json.loads(run.stdout.strip().splitlines()[-1])
     c.eq(o['place'], [None, [0, 0], [45.5, 2.5], None], 'an absent position has no place (null, null → none; one of the two absent → none); 0, 0 is a real place', what='place')
     c.eq(o['elev'], [None, 0, None, 120, 85], 'the elevation of a threshold: null stays null, 0 stays 0, empty is null, a number or a numeric string is the number', what='elevation')
+
+
+@case('K3579', "« Tenir ma base à jour d'office » decides the automatic reads that REPLACE what the station keeps (the ergonomist, 31 Dec 2026: what counts is not the source but whether the item is ALREADY kept): `AeroDBProcSource.kept(k, auto, api, autoOn)` is true (read nothing) only for an AUTOMATIC read (`auto: true`) of an aerodrome whose procedures are KEPT of a past cycle (`coverage` held or partial AND `outdated`) while the box is unticked (`autoOn()` is `false`); ABSENT procedures are read (the pilot's own gesture of opening the sheet), current ones and a ticked box too, a gesture never asks, a box that cannot be read or a coverage that fails is « ticked » (the office never stops in silence); `fetchProcedures` asks it after the choice of the source and before the job, with the key read by the frame's `autoBase(reader)`, and answers `auto-nothing` (a closed word the launcher already says: nothing to take)",
+      'K', tags=('aerodb',), static=True,
+      rule="the ergonomist, 31 Dec 2026 (via Settings): « gardé d'un cycle passé + décochée → aucune lecture ; absent + décochée → lecture »; the screen sentence does not move")
+def k3579(c):
+    import json
+    import re
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    d = c.root / 'frame' / 'aerodb'
+    script = r"""globalThis.window = globalThis;
+const fs = require('fs');
+(0, eval)(fs.readFileSync('__ROOT__/frame/aerodb/proc_source.js', 'utf8'));
+const P = window.AeroDBProcSource;
+const cov = o => ({ coverage: async () => o });
+const held = (over = {}) => ({ level: 'green', reason: 'held', outdated: true, ...over });
+const R = {};
+const run = async (auto, api, autoOn) => P.kept('LFPG', auto, api, autoOn);
+R.keptOff = await run(true, cov(held()), async () => false);
+R.keptOn = await run(true, cov(held()), async () => true);
+R.partialOff = await run(true, cov(held({ level: 'orange', reason: 'partial' })), async () => false);
+R.current = await run(true, cov(held({ outdated: false })), async () => false);
+R.absent = await run(true, cov({ level: 'orange', reason: 'sia', outdated: undefined }), async () => false);
+R.none = await run(true, cov(null), async () => false);
+R.gesture = await run(undefined, cov(held()), async () => false);
+R.autoOnThrows = await run(true, cov(held()), async () => { throw new Error('x'); });
+R.autoOnSync = await run(true, cov(held()), () => { throw new Error('x'); });
+R.autoOnNull = await run(true, cov(held()), async () => null);
+R.covFails = await run(true, { coverage: async () => { throw new Error('x'); } }, async () => false);
+R.noApi = await run(true, { coverage: () => { throw new Error('x'); } }, async () => false);
+R.exported = typeof P.kept;
+console.log(JSON.stringify(R));
+""".replace('__ROOT__', str(c.root).replace('\\', '/'))
+    script = '(async () => {' + script + '})().catch(e => console.log("ERR", e.stack.slice(0, 300)));'
+    run = subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-500:], what='runs')
+    c.ok(run.stdout.strip().startswith('{'), run.stdout[:400], 'the script prints its answer', what='script')
+    o = json.loads(run.stdout.strip().splitlines()[-1])
+    c.eq(o['keptOff'], True, 'kept of a past cycle + box unticked: nothing is read', what='kept off')
+    c.eq((o['keptOn'], o['autoOnNull']), (False, False), 'box ticked, or a key that says nothing: the read goes', what='ticked')
+    c.eq(o['partialOff'], True, 'a partial read kept of a past cycle follows the same rule', what='partial')
+    c.eq((o['current'], o['absent'], o['none']), (False, False, False), 'current procedures, ABSENT procedures (unticked box: the read goes, the pilot opened the sheet), no coverage: the read goes', what='absent')
+    c.eq(o['gesture'], False, 'a gesture never asks the box', what='gesture')
+    c.eq((o['autoOnThrows'], o['autoOnSync'], o['covFails'], o['noApi']), (False, False, False, False), 'a key that cannot be read, a coverage that fails: ticked, the office never stops in silence', what='failures')
+    c.eq(o['exported'], 'function', 'exported', what='export')
+    src = (d / 'aerodb.js').read_text(encoding='utf-8')
+    i = src.index('const pick = await P.pick(k, want, auto, api, launcher, no);')
+    seg = src[i:src.index("launcher.job('regen/job'", i)]
+    c.ok(re.search(r"P\.kept\(k, auto, api, \(\) => loadOwn\('flight_need\.js', 'AeroDBFlightNeed'\)\.then\(N => N\.autoBase\(reader\)\)\)\)\s+return no\('auto-nothing'\)", seg) is not None, seg[:300], 'fetchProcedures asks `kept` after the choice of the source and before the job, with the frame\u2019s `autoBase(reader)`, and answers auto-nothing', what='wired')

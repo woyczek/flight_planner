@@ -37,6 +37,16 @@
     };
   }
 
+  /** « Tenir ma base à jour d'office » décide des lectures d'office qui REMPLACENT ce que le poste garde (l'ergonome, 31 déc. 2026 : ce qui compte n'est pas la source mais si l'élément est DÉJÀ gardé) : une lecture d'office d'un terrain dont les
+   *  procédures sont GARDÉES d'un cycle passé (`coverage` : 'held' ou 'partial' ET `outdated`) ne part pas quand la case est décochée (`autoOn` rend `false` : la clé de Réglages, lue par le cadre) ; des procédures ABSENTES se lisent (c'est le geste du
+   *  pilote qui ouvre la fiche), des procédures à jour ou une case cochée (ou illisible : l'office ne s'arrête jamais en silence) aussi. Jamais pour un geste (`auto` absent). → true : ne rien lancer. */
+  async function kept(k, auto, api, autoOn) {
+    if (auto !== true) return false;
+    const c = await Promise.resolve().then(() => api.coverage(k)).catch(() => null);
+    if (!(c && (c.reason === 'held' || c.reason === 'partial') && c.outdated === true)) return false;
+    return await Promise.resolve().then(autoOn).catch(() => true) === false;
+  }
+
   /** Le corps du POST regen/job : `auto: true` seulement pour une lecture d'office de l'eAIP (un geste n'envoie jamais la clé). */
   const request = (k, source, auto) => ({
     set: 'proc',
@@ -145,6 +155,7 @@
   };
   window.AeroDBProcSource = {
     pick,
+    kept,
     request,
     refusal,
     failure,

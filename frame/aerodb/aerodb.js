@@ -2426,6 +2426,8 @@
           ); // le choix de la source et le corps de la demande : `auto` (la lecture d'office de l'ouverture d'une fiche) n'y vaut que pour l'eAIP du SIA
           const pick = await P.pick(k, want, auto, api, launcher, no);
           if (pick.out) return office?.taken ? no('taken') : pick.out;
+          if (await P.kept(k, auto, api, () => loadOwn('flight_need.js', 'AeroDBFlightNeed').then(N => N.autoBase(reader))))
+            return no('auto-nothing'); // gardées d'un cycle passé, case décochée : rien (proc_source.js)
           const source = pick.source;
           const r = await launcher.job('regen/job', P.request(k, source, auto), {
             onProgress: st => {
