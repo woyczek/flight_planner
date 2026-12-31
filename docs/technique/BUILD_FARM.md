@@ -745,7 +745,9 @@ introuvable. » and « Rien n’est installé. Installez Python 3.11 à 3.14 vou
 with code 1; after each play no Python had appeared and the list of the packages was the same. Since then the
 comparison stands alone in its line (in this phase and in the trial of the upgrade): that shell has no
 `pipefail`, and a `comm` that failed at the head of a pipe would have given no line, read as « nothing changed »
-(Sécurisation's remark); not run yet in that form.
+(Sécurisation's remark). Run 53009485947 (head `1eb8b6900b`), green: the three plays as before, and in the trial
+of the upgrade, `.rpm` and `.deb`, « not the same as before: 0 » after the upgrade and after the older package
+was asked.
 
 Played on 31 Dec 2026, head `824964de85`: `packages_linux.yml` run 52962573516, `packages_windows.yml` run
 52962573443, `packages_macos.yml` run 52962573436, green. **The two names are the right ones.** Ubuntu 24.04: the
@@ -1632,3 +1634,13 @@ be said with any result**: the tree tried is the head PLUS that one line, under 
 outside the delivery archive (`.github/` is not on its list), so the archive and the installers hold the same
 files; but the commit they name (the file `version.json`, the number of a trial package) is the commit of the
 request, not the head. `site.yml`, which is not the farm's, is not started by it.
+
+**The trial word is now `v6.0.0-beta.1`** (31 December 2026). Every trial so far ran under `v6.0.0-alpha.8`, and
+every version built so far was an « alpha »: the builders read « beta » and « rc » (the third number of the
+`.msi`, which carries the pre-release for Windows: alpha `n`, beta `1000 + n`, rc `2000 + n`; the `~beta.1` the
+two Linux packages declare inside; the names of the files), but no run had ever asked them for one. The next
+version is the first « beta », so the trial of the release form is written again under that word (`form.py`
+unchanged, the word is its argument): the archive, the three installers and the names the last job counts are
+then the ones a tag `v6.0.0-beta.1` would ask for. The three `packages_*.yml` keep the version the archive script
+gives when none is asked. It stays a word: no tag of that name exists, and the links of the page text name it
+before it does. Not run yet.
