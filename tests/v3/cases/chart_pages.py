@@ -14013,12 +14013,12 @@ def k3581(c):
     c.eq(arrows([sign([50, 60], [0, 2]), sign([10, 20], [-1, 0]), sign([10, 20], [0, 1]), sign([90.126, 5], [1, 0])]),
          [{'at': [10.0, 20.0], 'axis': [-1.0, 0.0]}, {'at': [50.0, 60.0], 'axis': [0.0, 1.0]}, {'at': [90.13, 5.0], 'axis': [1.0, 0.0]}], 'sorted by tip, each tip once (the first read), the tip rounded to 0.01', what='sorted')
     c.eq((arrows(None), arrows([]), arrows('x'), arrows([sign([1, 2], [1, 0], True)])), (None,) * 4, 'no sign, a list that is empty or not a list, an AMBIGUOUS sign: no `arrows` at all (the meta of before)', what='none')
-    bad = [sign([1, 2], [0, 0]), sign([1, 2], [float('nan'), 1]), sign([float('inf'), 2], [1, 0]), sign([20000, 2], [1, 0]), sign([1], [1, 0]), sign([1, 2], 'x'), sign([True, 2], [1, 0]), sign([1, 2], [1, 0], 1), 'x', None, {'tipPdfXY': [1, 2]}]
+    bad = [sign([1, 2], [0, 0]), sign([1, 2], [float('nan'), 1]), sign([float('inf'), 2], [1, 0]), sign([20000, 2], [1, 0]), sign([1], [1, 0]), sign([1, 2], 'x'), sign([10 ** 400, 2], [1, 0]), sign([1, 2], [1, 10 ** 400]), sign([True, 2], [1, 0]), sign([1, 2], [1, 0], 1), 'x', None, {'tipPdfXY': [1, 2]}]
     c.eq([arrows([b]) for b in bad], [None] * len(bad), 'a sign out of its closed form (no axis length, not finite, out of the page, a boolean for a number, an ambiguity that is not `false`, not a record) is dropped, never repaired', what='closed')
     c.eq(len(arrows([sign([i, 1], [1, 0]) for i in range(40)])), 16, 'at most sixteen', what='bound')
     base = {'runways': ['07'], 'hands': ['MG'], 'phase': 'arrival', 'aircraftTypes': ['powered-aircraft'], 'aircraftScope': 'explicit', 'aircraftBasis': 'none', 'verticalObservations': [], 'closed': True, 'altitudeFt': None, 'heightFt': None}
     ok = [{'at': [10.0, 20.0], 'axis': [-1.0, 0.0]}, {'at': [50.0, 60.0], 'axis': [0.6, 0.8]}]
-    refused = [ok[::-1], [], [ok[0], ok[0]], [{'at': [1, 2], 'axis': [1, 1]}], [{'at': [1, 2], 'axis': [1, 0], 'x': 1}], [{'at': [1, 2]}], [{'at': [20000, 2], 'axis': [1, 0]}], [{'at': [True, 2], 'axis': [1, 0]}], [{'at': [1, 2], 'axis': [float('nan'), 1]}],
+    refused = [ok[::-1], [], [ok[0], ok[0]], [{'at': [1, 2], 'axis': [1, 1]}], [{'at': [1, 2], 'axis': [1, 0], 'x': 1}], [{'at': [1, 2]}], [{'at': [20000, 2], 'axis': [1, 0]}], [{'at': [True, 2], 'axis': [1, 0]}], [{'at': [1, 2], 'axis': [float('nan'), 1]}], [{'at': [10 ** 400, 2], 'axis': [1, 0]}], [{'at': [1, 2], 'axis': [1, 10 ** 400]}],
                [{'at': [i, 0], 'axis': [1, 0]} for i in range(17)], None, 'x', {}, [None]]
     rows = lambda m: [['LFXC:VAC:auto-p1-C1', [[[10.0, 20.0], [30.0, 40.0]]], m]]  # noqa: E731
     c.eq((L.check_meta({**base, 'arrows': ok}), L.check_meta(base), [L.check_meta({**base, 'arrows': r}) for r in refused], L.check_tracks(rows({**base, 'arrows': ok})), math.isfinite(1.0)),

@@ -254,7 +254,7 @@ def arrows_of(f):
     signs = m.get('directionSigns')
     if not isinstance(signs, list) or len(signs) > 256:
         return []
-    num = lambda v: type(v) in (int, float) and math.isfinite(v)  # noqa: E731
+    num = lambda v: type(v) in (int, float) and -1e9 <= v <= 1e9  # noqa: E731      # a comparison, never `isfinite`: a huge integer would raise OverflowError there; NaN and infinity fail it
     out, seen = [], set()
     for s in signs:
         if not isinstance(s, dict) or s.get('ambiguous') is not False:

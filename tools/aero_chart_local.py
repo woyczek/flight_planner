@@ -1006,7 +1006,7 @@ def check_arrows(rows):
     """The optional `arrows` of a track: at most META_ARROWS of exactly `{ at: [x, y], axis: [dx, dy] }`, in points of the page, `at` within the page bounds, `axis` a unit direction (to 1e-3), each tip once, sorted as the child writes them. True, or False for anything else."""
     if not isinstance(rows, list) or not 0 < len(rows) <= META_ARROWS:
         return False
-    num = lambda v: type(v) in (int, float) and math.isfinite(v)  # noqa: E731
+    num = lambda v: type(v) in (int, float) and -1e9 <= v <= 1e9  # noqa: E731      # a comparison, never `isfinite`: a huge integer would raise OverflowError there; NaN and infinity fail it
     seen = []
     for r in rows:
         if not isinstance(r, dict) or set(r) != {'at', 'axis'}:
