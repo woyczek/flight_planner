@@ -6919,13 +6919,17 @@ def i79(c):
     sh = (c.root / 'lancer.sh').read_text(encoding='utf-8')
     find_sh = (c.root / 'tools' / 'find_python.sh').read_text(encoding='utf-8')                    # the search is ONE file, read by lancer.sh (I106)
 
-    def run(mac, python3, others=(), brew=False):
-        """python3: its version ('3.10.12', '3.15.2' or None: absent); others: the python3.1x present; brew: Homebrew present (it « installs » python3.14)."""
+    def run(mac, python3, others=(), brew=False, tty=False):
+        """python3: its version ('3.10.12', '3.15.2' or None: absent); others: the python3.1x present; brew: Homebrew present (it « installs » python3.14); tty: a SIMULATED terminal (the same way as K2410: `is_terminal` answers yes) and an empty line typed (Enter); without it the launcher is started without a terminal and refuses to install (SOG-0997)."""
         with tempfile.TemporaryDirectory() as td:
             root, stubs = Path(td) / 'suite', Path(td) / 'bin'
             root.mkdir()
             stubs.mkdir()
-            (root / 'lancer.sh').write_text(sh, encoding='utf-8', newline='\n')
+            script = sh
+            if tty:
+                assert script.count('is_terminal() { [ -t 0 ]; }') == 1
+                script = script.replace('is_terminal() { [ -t 0 ]; }', 'is_terminal() { return 0; }')
+            (root / 'lancer.sh').write_text(script, encoding='utf-8', newline='\n')
             (root / 'tools').mkdir()
             (root / 'tools' / 'find_python.sh').write_text(find_sh, encoding='utf-8', newline='\n')
             stub = {'dirname': 'case "$1" in */*) echo "${1%/*}" ;; *) echo . ;; esac', 'uname': 'echo ' + ('Darwin' if mac else 'Linux'), 'open': 'echo "open $*"'}
@@ -6945,7 +6949,15 @@ def i79(c):
                 f.chmod(0o755)
             env = {k: v for k, v in os.environ.items() if k.upper() not in ('PATH', 'BASH_ENV', 'ENV')}
             env['PATH'] = str(stubs)
-            p = subprocess.run([bash, '--noprofile', '--norc', 'lancer.sh', '--no-browser'], cwd=str(root), env=env, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60, stdin=subprocess.DEVNULL)
+            fin = None
+            if tty:      # one empty line, as BYTES from a file (a text pipe would turn the newline into CR LF here)
+                (Path(td) / 'enter.txt').write_bytes(b'\n')
+                fin = open(Path(td) / 'enter.txt', 'rb')
+            try:
+                p = subprocess.run([bash, '--noprofile', '--norc', 'lancer.sh', '--no-browser'], cwd=str(root), env=env, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60, stdin=fin if tty else subprocess.DEVNULL)
+            finally:
+                if fin:
+                    fin.close()
             return p.returncode, p.stdout + p.stderr
     code, out = run(True, '3.10.12', ('python3.11',))
     c.ok(code == 0 and 'RAN python3.11 tools/launch.py --no-browser' in out, (code, out[-300:]), 'a python3 3.10 and a python3.11: the launcher runs with python3.11', what='3.10 + 3.11')
@@ -6958,7 +6970,9 @@ def i79(c):
     code, out = run(True, '3.10.12')
     c.ok(code == 1 and 'Python 3.10.12 est trop ancien' in out and 'brew install python@3.14' in out and 'RAN' not in out, (code, out[-400:]), 'a Mac with only a python3 3.10 and no Homebrew: the version found is named, with the command of Homebrew; nothing is run', what='Mac, too old')
     code, out = run(True, '3.10.12', brew=True)
-    c.ok(code == 0 and 'brew install python@3.14' in out and 'RAN python3.14 tools/launch.py' in out, (code, out[-400:]), 'a Mac with Homebrew: python@3.14 is installed, then the launcher runs with it', what='Mac, Homebrew')
+    c.ok(code == 1 and 'Rien n’est installé' in out and 'RAN' not in out and 'brew install' not in out and 'launch.py' not in out, (code, out[-400:]), 'a Mac with Homebrew, NO terminal (SOG-0997): nothing is asked, nothing is installed, the launcher stops with 1 and says so; no brew is run', what='Mac, Homebrew, no terminal')
+    code, out = run(True, '3.10.12', brew=True, tty=True)
+    c.ok(code == 0 and '\nbrew install python@3.14' in out and 'RAN python3.14 tools/launch.py' in out, (code, out[-400:]), 'a Mac with Homebrew and a (simulated) terminal, Enter typed: python@3.14 is installed (the stub of brew ran), then the launcher runs with it', what='Mac, Homebrew, terminal')
     code, out = run(False, '3.10.12')
     c.ok(code == 1 and 'Python 3.10.12 est trop ancien' in out and 'python.org' in out and 'RAN' not in out and 'sudo' not in out, (code, out[-400:]), 'Linux with a python3 3.10: the version is named, a package or python.org is suggested, nothing is installed without a word', what='Linux, too old')
     inst = (c.root / 'installer_bibliotheques.sh').read_text(encoding='utf-8')
