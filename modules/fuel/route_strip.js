@@ -385,7 +385,7 @@ export function createRouteStrip(element, host) {
       const m = measure?.();
       if (!m) return null;
       const top = Math.max(vv?.offsetTop || 0, m.edge),
-        bottom = (vv?.offsetTop || 0) + height;
+        bottom = Math.min((vv?.offsetTop || 0) + height, m.floor ?? Infinity);
       return m.third.bottom > bottom + 1 || m.third.top < top - 1 || m.field.top < top - 1 ? {
         by: m.field.top - top - 4
       } : null;

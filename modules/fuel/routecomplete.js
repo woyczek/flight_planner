@@ -184,9 +184,12 @@ export function createRouteComplete(host) {
       el = box();
     if (!ta || !el || el.hidden) return null;
     const lines = el.querySelectorAll('[role="option"]'),
-      third = lines[Math.min(2, lines.length - 1)];
+      third = lines[Math.min(2, lines.length - 1)],
+      bar = document.querySelector('.f-tabbar')?.getBoundingClientRect();
     return third ? {
       edge: document.querySelector('.f-head')?.getBoundingClientRect().bottom || 0,
+      // the list stops 8 px above the phone's bottom bar (fitBelow); the side rail of a wide screen takes no height
+      floor: bar && bar.width > bar.height && bar.top > 0 ? bar.top - 8 : Infinity,
       field: ta.getBoundingClientRect(),
       third: third.getBoundingClientRect()
     } : null;
