@@ -47,6 +47,7 @@ import {
 import {
   xpInit,
   xplaneCertify,
+  xplaneChoose,
   xplaneGesture,
   xplaneRefresh,
   xplaneReveal,
@@ -280,8 +281,9 @@ function onClick(e) {
   if (e.target.closest?.('[data-cache-fold]')) return toggleCache(); // SOG-0903 : la ligne des cartes gardées déplie le plafond
   if (corrClick(e)) return; // le pli « Corrections (n) » du jeu Aéronefs (corrections.js)
   const xp = e.target.closest?.(
-    '[data-act="xplane-save"], [data-act="xplane-clear"]'); // « Enregistrer » et « Effacer » du dossier d'X-Plane (xplane.js)
-  if (xp) return xp.disabled ? undefined : xplaneGesture(xp.dataset.act);
+    '[data-act="xplane-save"], [data-act="xplane-clear"], [data-act="xplane-choose"]'
+  ); // « Enregistrer », « Effacer » et « Choisir le dossier… » du dossier d'X-Plane (xplane.js)
+  if (xp) return xp.disabled ? undefined : xp.dataset.act === 'xplane-choose' ? xplaneChoose() : xplaneGesture(xp.dataset.act);
   const mg = e.target.closest?.(
     '[data-act^="monitor-"]'
   ); // « Installer le script », « Remplacer », « Laisser tel quel » de l'enregistreur de consommation (monitor.js) : un clic réel seulement

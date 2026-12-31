@@ -4857,6 +4857,12 @@ export const TX = {
     title: ['X-Plane (personnel, local)', 'X-Plane (personal, local)', 'X-Plane (persönlich, lokal)', 'X-Plane (personal, local)'],
     field: ['Dossier d’X-Plane', 'X-Plane folder', 'X-Plane-Ordner', 'Carpeta de X-Plane'],
     save: ['Enregistrer', 'Save', 'Speichern', 'Guardar'],
+    choose: ['Choisir le dossier…', 'Choose the folder…', 'Ordner wählen…', 'Elegir la carpeta…'],
+    choosing: ['La fenêtre de choix est ouverte sur ce poste ; elle peut être derrière le navigateur.',
+      'The choice window is open on this workstation; it may be behind the browser.',
+      'Das Auswahlfenster ist auf diesem Rechner geöffnet; es kann hinter dem Browser liegen.',
+      'La ventana de elección está abierta en este equipo; puede estar detrás del navegador.'
+    ],
     clear: ['Effacer', 'Clear', 'Löschen', 'Borrar'],
     ok: ['Enregistré — X-Plane', 'Saved — X-Plane', 'Gespeichert — X-Plane', 'Guardado — X-Plane'],
     okCycle: ['Enregistré — X-Plane, cycle {c}', 'Saved — X-Plane, cycle {c}', 'Gespeichert — X-Plane, Zyklus {c}',

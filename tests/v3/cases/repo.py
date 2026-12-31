@@ -9621,6 +9621,183 @@ console.log(JSON.stringify(out));
     c.eq([out['again']['jobs'], out['again']['notes']], [[], []], 'a take while a take runs starts nothing', what='again')
 
 
+@case('K3277', 'The launcher, the choice box of the X-Plane folder (tools/xplane_choose.py, route POST /__setup/xplane/choose, capability `choose` of GET /__setup/xplane): the box is opened in a BOUNDED CHILD (-I, -X utf8, the bytecode flags of the suite, a constant script, no input, 300 s), '
+      'ONE box at a time (the second request: 409 already-open), the answer is a closed code or the path in `path` only (never in a reason, TimeoutExpired included), the output is decoded strictly (a repaired path is no longer the chosen one: refused), '
+      'the capability asks for the COMPILED `_tkinter` and a display, the route refuses the local network and reads nothing in the folder',
+      'K', static=True, tags=('launcher', 'security'),
+      rule='the user (31 Dec 2026): « pas de bouton, seulement un champ. je veux un bouton de choix » ; the ergonomist: lot A; Securisation: three conditions (child_flags and -X utf8 and strict decoding; _tkinter; no path in a log, trace or error)')
+def k3277(c):
+    import re
+    import subprocess
+    import threading
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import state_roots
+    import xplane_choose as X
+    real_spec, real_run, real_avail, real_script, real_platform = X.importlib.util.find_spec, X.subprocess.run, X.available, X.SCRIPT, X.sys.platform
+    seen = []
+    try:
+        # 1. the capability
+        have = {'_tkinter', 'tkinter'}
+        X.importlib.util.find_spec = lambda n: object() if n in have else None
+        X.sys.platform = 'win32'
+        w = X.available()
+        X.sys.platform = 'linux'
+        saved = {k: os.environ.pop(k, None) for k in ('DISPLAY', 'WAYLAND_DISPLAY')}
+        try:
+            bare = X.available()
+            os.environ['DISPLAY'] = ':0'
+            disp = X.available()
+            os.environ.pop('DISPLAY')
+            os.environ['WAYLAND_DISPLAY'] = 'wayland-0'
+            way = X.available()
+            os.environ.pop('WAYLAND_DISPLAY')
+        finally:
+            for k, v in saved.items():
+                if v is not None:
+                    os.environ[k] = v
+        have.discard('_tkinter')      # the package is there, its compiled module is not
+        X.sys.platform = 'win32'
+        nocomp = X.available()
+        have.discard('tkinter')
+        have.add('_tkinter')
+        nopkg = X.available()
+        c.eq([w, bare, disp, way, nocomp, nopkg], [True, False, True, True, False, False], 'choose: the compiled _tkinter AND the package AND a display (Linux: DISPLAY or WAYLAND_DISPLAY; Windows, macOS: yes)', what='available')
+        X.importlib.util.find_spec, X.sys.platform = real_spec, real_platform
+        # 2. the child and the answers (a fake subprocess.run: what the box gave)
+        X.available = lambda: True
+
+        def fake(out=b'', code=0, exc=None, hold=None):
+            def run(args, **kw):
+                seen.append((list(args), dict(kw)))
+                if hold is not None:
+                    hold.wait(10)
+                if exc is not None:
+                    raise exc
+                return subprocess.CompletedProcess(args, code, stdout=out, stderr=None)
+            return run
+        answers = {}
+        for name, kw in {'ok': {'out': 'C:/X-Plane 12'.encode()}, 'accent': {'out': 'C:/Simulateur é'.encode()}, 'cancelled': {'out': b''}, 'timeout': {'exc': subprocess.TimeoutExpired(['secret', 'C:/Users/x/path'], 300)},
+                         'oserror': {'exc': OSError('C:/Users/x/secret')}, 'failed': {'out': b'', 'code': 1}, 'badutf8': {'out': b'C:/X\xff'}, 'newline': {'out': b'C:/X\nC:/Y'}, 'nul': {'out': b'C:/X\0'},
+                         'big': {'out': b'C:/' + b'a' * 5000}}.items():
+            X.subprocess.run = fake(**kw)
+            answers[name] = X.run()
+        c.eq(answers['ok'], ({'ok': True, 'path': 'C:/X-Plane 12'}, 200), 'the chosen folder is rendered in `path`', what='ok')
+        c.eq(answers['accent'][0].get('path'), 'C:/Simulateur é', 'a path with an accent is decoded as UTF-8', what='accent')
+        c.eq([answers[k] for k in ('cancelled', 'timeout', 'oserror', 'failed')], [({'ok': False, 'reason': 'cancelled'}, 200), ({'ok': False, 'reason': 'timeout'}, 200), ({'ok': False, 'reason': 'no-dialog'}, 200), ({'ok': False, 'reason': 'no-dialog'}, 200)],
+             'closed codes: a cancelled box, a timeout, an interpreter that cannot start, a child that fails', what='codes')
+        c.eq([answers[k] for k in ('badutf8', 'newline', 'nul', 'big')], [({'ok': False, 'reason': 'refused'}, 200)] * 4, 'a path that is not strict UTF-8, holds a line break or a NUL, or is over 4 KiB is refused, never repaired', what='strict')
+        c.ok(not any(re.search(r'secret|C:/|Users', json.dumps(a)) for k, a in answers.items() if k not in ('ok', 'accent')), answers, 'no path and no text of an error in any other answer, TimeoutExpired included')
+        args, kw = seen[0]
+        flags = state_roots.child_flags()
+        c.eq([args[0] == sys.executable, args[1:4], args[4:4 + len(flags)], args[-2], args[-1] == X.SCRIPT, kw.get('timeout'), kw.get('stdin') == subprocess.DEVNULL, kw.get('check')],
+             [True, ['-I', '-X', 'utf8'], flags, '-c', True, 300, True, False], 'the child: -I, -X utf8, the bytecode flags of the suite, a constant script, no input, 300 s', what='child')
+        c.ok(not re.search(r'argv|environ|input\(|open\(|os\.|subprocess', X.SCRIPT), X.SCRIPT, 'the script of the child reads nothing: no argument, no environment, no file')
+        # 3. ONE box at a time
+        hold = threading.Event()
+        X.subprocess.run = fake(out=b'C:/X', hold=hold)
+        first = []
+        th = threading.Thread(target=lambda: first.append(X.run()))
+        th.start()
+        for _ in range(100):
+            if len(seen) > 10:
+                break
+            threading.Event().wait(0.05)
+        second = X.run()
+        hold.set()
+        th.join(10)
+        c.eq([second, first[0][0].get('ok')], [({'ok': False, 'reason': 'already-open'}, 409), True], 'a second request while the box is open is refused (409 already-open), the first goes on; the lock is given back', what='one at a time')
+        c.eq(X.run()[1], 200, 'the box can be asked again after the first has answered', what='again')
+        # 4. a REAL child, without Tk: the flags and the strict reading work with the real interpreter
+        X.subprocess.run, X.SCRIPT = real_run, "import sys\nsys.stdout.buffer.write('C:/Simulateur é'.encode('utf-8'))\n"
+        c.eq(X.run(), ({'ok': True, 'path': 'C:/Simulateur é'}, 200), 'a real child started with these flags gives its line back', what='real child')
+    finally:
+        X.importlib.util.find_spec, X.subprocess.run, X.available, X.SCRIPT, X.sys.platform = real_spec, real_run, real_avail, real_script, real_platform
+    # 5. the route
+    src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    m = re.search(r"@route\('POST', '/__setup/xplane/choose', public='poste'\)\n    def _post_xplane_choose\(self, path, body\):\n(.*?)\n\n", src, re.S)
+    c.ok(m is not None, 'route', 'the route exists, of this workstation only (public=poste)')
+    body = m.group(1) if m else ''
+    c.eq([body.count('self._lan()'), "403" in body, 'xplane_choose.run()' in body, 'body' in re.sub(r'#.*', '', body.split('\n', 1)[1] if '\n' in body else '')], [1, True, True, False], 'the handler refuses the local network and never reads the body', what='route')
+    c.ok("'choose': xplane_choose.available()" in src, 'get', 'GET /__setup/xplane says `choose`')
+    c.ok('xplane_choose.py' in (c.root / 'tools' / 'publish_dist.py').read_text(encoding='utf-8'), 'dist', 'the module is delivered with the suite')
+
+
+@case('K3278', 'Données › X-Plane card, the button « Choisir le dossier… » (modules/data/xplane.js xplaneChoose): drawn ONLY when the launcher says it can open the box (`choose`), greyed with ONE line while the box is open (« La fenêtre de choix est ouverte sur ce poste… »), '
+      'choosing is saving (the folder given goes through the same gesture as « Enregistrer », the field shows it), a box cancelled, closed by the delay or already open says nothing and changes nothing, a refusal says the closed sentence; the four languages',
+      'K', static=True, tags=('launcher', 'data'),
+      rule='the user (31 Dec 2026): « pas de bouton, seulement un champ. je veux un bouton de choix, comme partout ailleurs » ; the ergonomist: choosing is saving, no button without the box, one line while it is open')
+def k3278(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    c.ok(node is not None, 'node is needed', 'node found')
+    script = r"""
+const ST = await import('./modules/data/state.js');
+const XP = await import('./modules/data/xplane.js');
+const { TX } = await import('./modules/data/texts.js');
+const { xplaneOf } = await import('./modules/data/model_setstate.js');
+const L = ['fr', 'en', 'de', 'es'];
+const out = { langs: {}, runs: {} };
+let calls, notes, boxAnswer, input;
+const mkS = (choose, lang = 'fr', choosing = false) => ({
+  ctx: { launcher: { call: async (route, body) => { calls.push([route, body]); return route === 'xplane/choose' ? boxAnswer : { ok: true, configured: true, state: 'ok' }; }, job: async () => null },
+    level: 3, lang: () => lang, t: (row, v) => (Array.isArray(row) ? (row.length === 1 ? row[0] : row[L.indexOf(lang)]) : String(row)).replace(/\{(\w+)\}/g, (m, k) => v ? (v[k] ?? '') : m), notify: (t, k) => notes.push([t, k]) },
+  known: [], certified: false, certSources: [], pub: {},
+  body: { querySelector: sel => sel === '[data-xplane-path]' ? input : null, querySelectorAll: () => [] },
+  xp: { state: 'ready', data: { configured: false, state: null, cycle: '', zones: null, path: '', output: null, outputRoot: false, custom: null, resources: null, choose }, dirty: false, reading: false, sending: false, choosing, typed: null, build: { state: 'idle', cycle: '', segs: 0, reason: '' } }
+});
+const buttons = html => [...html.matchAll(/<button[^>]*data-act="(xplane-[a-z]+)"([^>]*)>([^<]*)</g)].map(m => [m[1], / disabled/.test(m[2]), m[3]]);
+// 1. the parse of the launcher answer: only `true` counts
+out.parse = [xplaneOf({ ok: true, choose: true }).choose, xplaneOf({ ok: true, choose: 'yes' }).choose, xplaneOf({ ok: true }).choose];
+// 2. the drawing, the four languages
+for (const lang of L) {
+  ST.setState(mkS(true, lang)); const on = XP.xplaneRowHtml(false);
+  ST.setState(mkS(false, lang)); const off = XP.xplaneRowHtml(false);
+  ST.setState(mkS(true, lang, true)); const open = XP.xplaneRowHtml(false);
+  out.langs[lang] = { on: buttons(on), off: buttons(off), open: buttons(open), line: /data-xplane-choosing/.test(on), lineOpen: (/data-xplane-choosing[^>]*>([^<]*)</.exec(open) || [])[1] || '' };
+}
+// 3. the gesture
+const run = async (name, answer, choose = true) => {
+  calls = []; notes = []; boxAnswer = answer; input = { value: '' };
+  const s = mkS(choose); ST.setState(s);
+  await XP.xplaneChoose();
+  out.runs[name] = { calls: calls.map(([r, b]) => [r, b]), notes: notes.length, choosing: s.xp.choosing, typed: s.xp.typed, value: input.value };
+};
+await run('chosen', { ok: true, path: 'C:/X-Plane 12' });
+await run('cancelled', { ok: false, reason: 'cancelled' });
+await run('timeout', { ok: false, reason: 'timeout' });
+await run('already', { ok: false, reason: 'already-open' });
+await run('nodialog', { ok: false, reason: 'no-dialog' });
+await run('refused', { ok: false, reason: 'refused' });
+await run('offline', null);
+await run('hostile', { ok: true, path: 12 });
+await run('liar', { ok: false, reason: 'refused', path: 'C:/X' });
+await run('no box', { ok: true, path: 'C:/X' }, false);
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script], cwd=str(c.root), capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0 and r.stdout.strip() != '', r.stderr[-700:], 'the page code runs in node')
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    c.eq(out['parse'], [True, False, False], 'the capability is read as a boolean only: `true`, nothing else', what='parse')
+    label = {'fr': 'Choisir le dossier…', 'en': 'Choose the folder…', 'de': 'Ordner wählen…', 'es': 'Elegir la carpeta…'}
+    line = {'fr': 'La fenêtre de choix est ouverte sur ce poste ; elle peut être derrière le navigateur.', 'en': 'The choice window is open on this workstation; it may be behind the browser.',
+            'de': 'Das Auswahlfenster ist auf diesem Rechner geöffnet; es kann hinter dem Browser liegen.', 'es': 'La ventana de elección está abierta en este equipo; puede estar detrás del navegador.'}
+    for lg, v in out['langs'].items():
+        c.eq([v['on'][0], [b[0] for b in v['off']], v['open'][0], v['line'], v['lineOpen']], [['xplane-choose', False, label[lg]], ['xplane-save'], ['xplane-choose', True, label[lg]], False, line[lg]],
+             f'{lg}: the button before « Enregistrer » when the launcher can open the box, none when it cannot, greyed with its ONE line while the box is open', what=f'draw {lg}')
+    R = out['runs']
+    c.eq(R['chosen']['calls'][0:2], [['xplane/choose', {}], ['xplane', {'path': 'C:/X-Plane 12'}]], 'a folder chosen goes through the gesture of « Enregistrer » (POST xplane { path }): choosing is saving', what='chosen')
+    c.eq([R['chosen']['choosing'], R['chosen']['notes']], [False, 0], 'the box is closed again, nothing is said', what='chosen end')
+    for k in ('cancelled', 'timeout', 'already'):
+        c.eq([R[k]['calls'], R[k]['notes'], R[k]['choosing'], R[k]['typed'], R[k]['value']], [[['xplane/choose', {}]], 0, False, None, ''], f'{k}: nothing is said, nothing is sent, the field is not changed', what=k)
+    for k in ('nodialog', 'refused', 'offline', 'hostile', 'liar'):
+        c.eq([R[k]['calls'], R[k]['notes'], R[k]['choosing']], [[['xplane/choose', {}]], 1, False], f'{k}: ONE closed sentence, nothing is sent', what=k)
+    c.eq([R['no box']['calls'], R['no box']['notes']], [[], 0], 'a launcher that cannot open the box: the gesture does nothing', what='no box')
+
+
 @case('K3202', 'The folder of the data follows the form of the suite (tools/data_root.py asks tools/state_roots.py): the ZIP form is `<suite>/data` byte for byte, the installed form (marker installed.txt) is `data` of the folder of '
       'the user, `--data` goes before the marker (the marker is not even read), and `is_default` is true for the folder the function gives and false for any other',
       'K', tags=('launcher',), static=True,

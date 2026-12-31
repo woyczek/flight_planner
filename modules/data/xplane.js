@@ -36,6 +36,8 @@ import {
 
 /** La longueur la plus grande d'un chemin que la page envoie (le contrat du lanceur : 260 signes). */
 const MAX = 260;
+/** La route de la boîte de choix du dossier (POST, corps vide) : { ok, path } | { ok: false, reason }. */
+const XPLANE_CHOOSE_ROUTE = 'xplane/choose';
 /** Le verbe du lanceur qui lit le réseau de repli (job `regen/job` { set: 'xplane', verb: 'build', args: {} }) : la liste `regen/verbs` doit le dire. */
 const BUILD_VERB = 'xplane/build';
 /** La phrase fermée de chaque code de refus du contrat (jamais un texte du lanceur). */
@@ -54,6 +56,7 @@ export const xpInit = () => ({
   dirty: true,
   reading: false,
   sending: false,
+  choosing: false, // la boîte de choix du dossier est ouverte sur ce poste (le lanceur l'ouvre : tools/xplane_choose.py)
   typed: null, // ce que l'utilisateur a tapé dans le champ du dossier (null : le champ montre le chemin enregistré)
   build: xpBuildInit()
 });
@@ -194,6 +197,34 @@ function failure(r) {
 }
 /** « Enregistrer » (`xplane-save`, ou la touche Entrée dans le champ) et « Effacer » (`xplane-clear`) : un seul geste à la fois, jamais pendant une opération ; un succès n'écrit rien de plus (le GET relu change la ligne d'état), un échec est dit par une notification flottante à phrase FIXE (jamais le chemin),
  *  puis le GET est relu. Un « Enregistrer » réussi lance ensuite la lecture du réseau (startXpBuild : la ligne dit le résultat) ; un « Effacer » réussi efface ce que la lecture avait dit. Un 261e signe ou plus : « Chemin trop long », le lanceur n'est pas appelé. */
+/** « Choisir le dossier… » : le lanceur ouvre la boîte du système sur CE poste ; le dossier rendu passe par le chemin de « Enregistrer » (le champ le montre, `xplane-save`, puis la lecture du réseau) : choisir, c'est enregistrer. Boîte annulée, fermée par le délai ou déjà ouverte : rien n'est dit ni changé ;
+ *  pas de boîte possible ou réponse refusée : la phrase fermée « Demande refusée ». Le champ garde le chemin tapé quand le dossier est refusé. */
+export async function xplaneChoose() {
+  const me = S,
+    x = S?.xp,
+    input = S?.body?.querySelector('[data-xplane-path]');
+  if (!x || !input || x.sending || x.choosing || frozen() || !x.data?.choose) return;
+  x.choosing = true;
+  renderBuild();
+  let r = null;
+  try {
+    r = await me.ctx.launcher?.call?.(XPLANE_CHOOSE_ROUTE, {});
+  } catch {
+    r = null; // jamais le texte de l'erreur
+  }
+  if (S !== me) return;
+  x.choosing = false;
+  const path = r !== null && typeof r === 'object' && r.ok === true && typeof r.path === 'string' ? r.path : '';
+  if (path) {
+    x.typed = path; // le champ montre le dossier choisi, puis part par « Enregistrer » : le refus du lanceur le laisse là
+    input.value = path;
+    renderBuild();
+    return xplaneGesture('xplane-save');
+  }
+  const quiet = r !== null && typeof r === 'object' && ['cancelled', 'timeout', 'already-open'].includes(r.reason);
+  if (!quiet) S.ctx.notify(tt(REASON_ROW.refused), 'err');
+  renderBuild();
+}
 export async function xplaneGesture(act) {
   const me = S,
     x = S?.xp,
@@ -267,12 +298,12 @@ export function xplaneRowHtml(busy, tickOffered = false) {
   const x = S?.xp;
   if (!x?.data) return '';
   const d = x.data,
-    off = busy || x.sending || x.build.state === 'running' ? ' disabled' : '',
+    off = busy || x.sending || x.choosing || x.build.state === 'running' ? ' disabled' : '',
     state = stateText(d);
   return `<div class="d-xplane" data-xplane><p class="d-xp-title"><b>${esc(tt(TX.xp.title))}</b></p>
     <label>${esc(tt(TX.xp.field))}<input type="text" data-xplane-path maxlength="${MAX}" autocomplete="off" autocapitalize="off" spellcheck="false"${off}></label>
-    <p class="d-verbs"><button type="button" class="primary" data-act="xplane-save"${off}>${esc(tt(TX.xp.save))}</button>${d.configured ? `<button type="button" data-act="xplane-clear"${off}>${esc(tt(TX.xp.clear))}</button>` : ''}</p>
-    ${state ? `<p class="f-muted" data-xplane-state role="status">${esc(state)}</p>` : ''}${folderLines(d, tickOffered)}${monitorChapter(busy)}${xpdiffChapter(busy)}</div>`;
+    <p class="d-verbs">${d.choose ? `<button type="button" data-act="xplane-choose"${off}>${esc(tt(TX.xp.choose))}</button>` : ''}<button type="button" class="primary" data-act="xplane-save"${off}>${esc(tt(TX.xp.save))}</button>${d.configured ? `<button type="button" data-act="xplane-clear"${off}>${esc(tt(TX.xp.clear))}</button>` : ''}</p>
+    ${x.choosing ? `<p class="f-muted" data-xplane-choosing role="status">${esc(tt(TX.xp.choosing))}</p>` : ''}${state ? `<p class="f-muted" data-xplane-state role="status">${esc(state)}</p>` : ''}${folderLines(d, tickOffered)}${monitorChapter(busy)}${xpdiffChapter(busy)}</div>`;
 }
 /** « Utiliser celui du dossier d'X-Plane » : le réglage propre d'Output s'efface (le lanceur le refuse si le dossier d'X-Plane n'a pas d'Output) ; le dossier est relu. Un échec : une notification à phrase fixe. */
 export async function xplaneUseRoot() {

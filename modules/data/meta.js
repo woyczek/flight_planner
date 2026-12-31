@@ -68,7 +68,9 @@ export const meta = {
   launcher: {
     // regen/job couvre aussi son annulation regen/job/cancel (cadre, f70eba426) ; sync-status : l'état de data/ avant la
     // question de « Publier » (GET, jamais de POST /__setup/sync : la publication passe par ctx.data.sync)
-    routes: ['regen/job', 'regen/job/release', 'regen/verbs', 'sync-status', 'data/inventory', 'base/upload', 'personal', 'xplane'],
+    routes: ['regen/job', 'regen/job/release', 'regen/verbs', 'sync-status', 'data/inventory', 'base/upload', 'personal', 'xplane',
+      'xplane/choose'
+    ],
     read: []
   },
   // la phrase de la FIN d'un travail qui n'a pas abouti, par « jeu/verbe » : le cadre la dit, sur toute page (17 déc. 2026, les mots de l'ergonome)

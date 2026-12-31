@@ -551,6 +551,8 @@ RULES = [
     ('modules/data/ways.js', ['K3280', 'L', 'I'], 'the register has its folder way (registry/import) (31 Dec 2026)'),
     ('modules/data/ways_line.js', ['K3280', 'L', 'I'], 'noFileText: the cause of a missing file as a sentence for a notification (31 Dec 2026)'),
     ('tools/regen/registry_import.py', ['K3279', 'K202', 'K203', 'I'], 'the verb registry/import: the register taken from Downloads by its name and its header, derived like a chosen file (31 Dec 2026)'),
+    ('modules/data/xplane.js', ['K3278', 'K3277', 'L', 'I'], 'the button « Choisir le dossier… » of the X-Plane card: choosing is saving (31 Dec 2026)'),
+    ('tools/xplane_choose.py', ['K3277', 'K356', 'K469', 'I'], 'the system folder box opened by the launcher on its own workstation (31 Dec 2026)'),
     ('modules/data/**', ['L', 'I'], 'the Données module (read-only screen) and its model'),
     ('modules/flightlog/**', ['G', 'I', 'A8', 'A9'] + TITLED, 'flightlog (the Status block and the gear read its pending file)'),
     ('modules/report/**', ['G', 'I', 'A8', 'A9'] + TITLED, 'report (the Status block hands over to it)'),

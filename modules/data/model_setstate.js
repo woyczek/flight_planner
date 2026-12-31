@@ -190,6 +190,8 @@ export function xplaneOf(r) {
     // custom (found | absent | unread : sans la coche, ni Custom Data ni Resources ne sont ouverts), resources (Resources/default data porte les fichiers : avec la coche seulement)
     output: ['found', 'absent', 'own'].includes(r.output) ? r.output : null,
     outputRoot: r.outputRoot === true,
+    choose: r.choose ===
+      true, // le lanceur sait ouvrir la boîte de choix d'un dossier (Tk et un affichage) : le bouton « Choisir le dossier… » n'est dessiné que s'il le dit
     custom: ['found', 'absent', 'unread'].includes(r.custom) ? r.custom : null,
     resources: typeof r.resources === 'boolean' ? r.resources : null
   };
