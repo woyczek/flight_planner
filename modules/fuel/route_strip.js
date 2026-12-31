@@ -2,7 +2,7 @@
 // two skeletons of a Y or Z flight, and the button that folds it. The completion does not depend on it.
 // Interface:
 //   createRouteStrip(element, host) -> { draw(scene, o), templates(on), fit(field, list), release(), destroy() }
-//     host = { t, folded() -> bool, setFolded(bool), bare() -> bool, reveal(), onPick(place), onTemplate('Y' | 'Z'), moved() }
+//     host = { t, toggle (the fold button, on the line of the block's title), folded() -> bool, setFolded(bool), bare() -> bool, reveal(), onPick(place), onTemplate('Y' | 'Z'), moved() }
 //       folded: the pilot's choice, kept; bare: nothing to draw, folded without being kept, until reveal() (the pilot asks)
 //     fit(measure): measure() -> { edge, field, third } | null, the rectangles of the frame's header, of the route field and of the
 //       third line of its list, taken by the page; -> true when the band folded or the page scrolled (the list is then placed again)
@@ -21,8 +21,10 @@ const MAX_DOTS = 700;
 
 const STYLE = `[data-rstrip] .fu-rsbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
 [data-rstrip] .fu-rsbar button{min-height:var(--sog-touch,44px)}
-[data-rstrip] [data-do="rstrip"]{margin-left:auto}
 [data-rstrip] [data-tpl][data-off]{visibility:hidden}
+[data-block="route"] .fu-rhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-6px 0 6px}
+[data-block="route"] .fu-rhead h2{margin:0}
+[data-block="route"] .fu-rhead button{min-height:var(--sog-touch,44px)}
 [data-rstrip] .fu-rsbody{border:1px solid var(--sog-border);border-radius:var(--sog-radius);background:var(--sog-surface);margin-bottom:8px;overflow:hidden}
 [data-rstrip] .fu-rsbody[hidden]{display:none}
 [data-rstrip] .fu-rschart{position:relative}
@@ -262,13 +264,13 @@ export function createRouteStrip(element, host) {
   };
 
   element.innerHTML = `<style>${STYLE}</style>
-<div class="fu-rsbar"><button type="button" data-do="rtpl" data-tpl="Y">${esc(say('tplY'))}</button><button type="button" data-do="rtpl" data-tpl="Z">${esc(say('tplZ'))}</button><button type="button" data-do="rstrip" aria-expanded="true"></button></div>
+<div class="fu-rsbar"><button type="button" data-do="rtpl" data-tpl="Y">${esc(say('tplY'))}</button><button type="button" data-do="rtpl" data-tpl="Z">${esc(say('tplZ'))}</button></div>
 <div class="fu-rsbody"><div class="fu-rschart"><svg role="img" aria-label="${esc(say('mLabel'))}"></svg><div class="fu-rstip" hidden></div><div class="fu-rszoom"><button type="button" data-zoom="in" aria-label="${esc(say('mIn'))}">+</button><button type="button" data-zoom="out" aria-label="${esc(say('mOut'))}">−</button></div></div>
 <div class="fu-rskey"><span><i></i>${esc(say('mIfr'))}</span><span><i class="v"></i>${esc(say('mVfr'))}</span><span><i class="r"></i>${esc(say('mRadial'))}</span></div></div>`;
   const body = element.querySelector('.fu-rsbody'),
     svg = element.querySelector('svg'),
     tip = element.querySelector('.fu-rstip'),
-    toggle = element.querySelector('[data-do="rstrip"]');
+    toggle = host.toggle;
 
   const shown = () => !host.folded() && !autoFolded && !host.bare();
 
@@ -357,18 +359,19 @@ export function createRouteStrip(element, host) {
   svg.addEventListener('pointerleave', () => tip.hidden = true);
   // the route field keeps the cursor and its list while the band is used
   element.addEventListener('mousedown', e => e.preventDefault());
+  toggle.addEventListener('mousedown', e => e.preventDefault());
   element.addEventListener('click', e => {
     const z = e.target.closest?.('[data-zoom]'),
       tpl = e.target.closest?.('[data-tpl]');
     if (z) zoom(z.dataset.zoom === 'in' ? 1.5 : 1 / 1.5);
     else if (tpl) host.onTemplate(tpl.dataset.tpl);
-    else if (e.target.closest?.('[data-do="rstrip"]')) {
-      const fold = shown();
-      autoFolded = false;
-      if (!fold) host.reveal();
-      host.setFolded(fold);
-      apply();
-    }
+  });
+  toggle.addEventListener('click', () => {
+    const fold = shown();
+    autoFolded = false;
+    if (!fold) host.reveal();
+    host.setFolded(fold);
+    apply();
   });
 
   /** On a phone, or with the keyboard up: the line typed and three lines of the list stay on screen; the band folds by itself

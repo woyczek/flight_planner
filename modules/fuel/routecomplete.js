@@ -83,6 +83,7 @@ export function createRouteComplete(host) {
       scene = null;
       strip = el ? createRouteStrip(el, {
         t,
+        toggle: body().querySelector('[data-block=route] [data-do=rstrip]'), // on the line of the title
         folded: host.folded,
         setFolded: host.setFolded,
         bare: () => bare && !asked,
