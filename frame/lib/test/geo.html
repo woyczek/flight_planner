@@ -31,7 +31,8 @@
     unwrapLons,
     rhumbAt,
     rhumbNm,
-    rhumbCourse
+    rhumbCourse,
+    placed
   } from '../geo.js?v=0';
   const rows = [],
     out = document.getElementById('out');
@@ -549,6 +550,106 @@
   } catch (e) {
     ck('copie de render.js (non chargée)', false, String(e));
   }
+
+  // placed : UN point a une position quand sa latitude ET sa longitude sont des nombres ; une position ABSENTE n'est pas 0 (+null vaut 0 :
+  // c'est ce qui traçait les pistes d'EHAM jusqu'au golfe de Guinée)
+  for (const [name, p] of [
+      ['0 et 0', {
+        lat: 0,
+        lon: 0
+      }],
+      ['« 0 » et « 0 »', {
+        lat: '0',
+        lon: '0'
+      }],
+      ['nombres', {
+        lat: 48.5,
+        lon: -1.7
+      }],
+      ['chaînes numériques', {
+        lat: '48.5',
+        lon: '-1.7'
+      }],
+      ['les pôles', {
+        lat: -90,
+        lon: 0
+      }],
+      ['longitude déroulée (195)', {
+        lat: 60,
+        lon: 195
+      }],
+      ['point avec d\'autres champs', {
+        id: 'RW06',
+        lat: 52.3,
+        lon: 4.7,
+        leg: 'CF'
+      }]
+    ]) ck(`placed accepte ${name}`, placed(p) === true);
+  for (const [name, p] of [
+      ['null', null],
+      ['undefined', undefined],
+      ['un nombre', 5],
+      ['un objet vide', {}],
+      ['lat et lon null', {
+        lat: null,
+        lon: null
+      }],
+      ['lat null', {
+        lat: null,
+        lon: 1
+      }],
+      ['lon null', {
+        lat: 1,
+        lon: null
+      }],
+      ['lat absente', {
+        lon: 1
+      }],
+      ['lon absente', {
+        lat: 1
+      }],
+      ['lat chaîne vide', {
+        lat: '',
+        lon: 1
+      }],
+      ['lon chaîne vide', {
+        lat: 1,
+        lon: ''
+      }],
+      ['lat blanche', {
+        lat: '  ',
+        lon: 1
+      }],
+      ['NaN', {
+        lat: NaN,
+        lon: 1
+      }],
+      ['texte', {
+        lat: 'abc',
+        lon: 1
+      }],
+      ['Infinity', {
+        lat: 1,
+        lon: Infinity
+      }],
+      ['booléens', {
+        lat: true,
+        lon: false
+      }],
+      ['tableaux', {
+        lat: [],
+        lon: []
+      }],
+      ['latitude 90,5', {
+        lat: 90.5,
+        lon: 0
+      }],
+      ['latitude −91', {
+        lat: -91,
+        lon: 0
+      }]
+    ]) ck(`placed refuse ${name}`, placed(p) === false);
+  ck('placed sans argument : refuse', placed() === false);
 
   window.__geoBench = {
     done: true,
