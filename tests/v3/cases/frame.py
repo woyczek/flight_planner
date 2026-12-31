@@ -30652,3 +30652,28 @@ def k3612(c):
     c.eq(r['on06'], ['LFXC', 'RW06', 'XD1', 'XPA', 'XPB', 'LFXD'], 'departure runway 06: unchanged', what='RW06 + 06')
     c.eq(r['fix24'], ['LFXC', 'RW24', 'XD0', 'XD1', 'XPA', 'XPB', 'LFXD'], 'a SID starting on a fix: the threshold 24 is still added before it', what='fix + 24')
     c.check_errors()
+
+
+_K3613_JS = r"""async () => { const A = await import('/frame/lib/auto_base.js'), out = {};
+  out.of = [undefined, null, {}, { autoBase: true }, { autoBase: 'false' }, { autoBase: 0 }, { autoBase: null }, 'texte', 5, [], { autoBase: false }].map(A.autoBaseOf);
+  const seen = [], reader = v => ({ read: async (p, o) => { seen.push([p, o]); return v } });
+  out.read = [await A.readAutoBase(reader({ value: { autoBase: false } })), await A.readAutoBase(reader({ value: { autoBase: true } })), await A.readAutoBase(reader({ value: null })),
+    await A.readAutoBase(reader(null)), await A.readAutoBase(reader({})), await A.readAutoBase({ read: async () => { throw new Error('down') } }),
+    await A.readAutoBase({ read: () => { throw new Error('sync') } }), await A.readAutoBase({ read: () => Promise.reject(new Error('rej')) }), await A.readAutoBase({}), await A.readAutoBase(null),
+    await A.readAutoBase()];
+  out.seen = seen[0]; out.path = A.AUTO_BASE_PATH;
+  return out }"""
+
+
+@case('K3613', 'Keeping the base up to date by itself: ONE definition for AeroDB, Features and Settings (frame/lib/auto_base.js): only an explicit « false » in device/settings.json turns it off; '
+      'a missing, unreadable or odd file, or a read that fails, keeps it on; the file is read through the cache and never throws', 'F',
+      tags=('frame', 'settings'), designs=('standard',), night=False, screens=False,
+      rule="The ergonomist, 31 Dec 2026 (the box « Tenir ma base à jour d'office »: one definition, not three copied lines); Settings' request; per device, never synchronised")
+def k3613(c):
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    o = c.js(_K3613_JS)
+    c.eq(o['of'], [True, True, True, True, True, True, True, True, True, True, False], 'only { autoBase: false } turns it off: absent, null, true, « false », 0, a text, a number, an array: on', what='of')
+    c.eq(o['read'], [False, True, True, True, True, True, True, True, True, True, True],
+         'the read: false only when the file says false; a missing file, a failing, throwing or rejecting read, no reader: on (it never throws)', what='read')
+    c.eq([o['seen'], o['path']], [['device/settings.json', {'policy': 'cache'}], 'device/settings.json'], 'the file is device/settings.json, read through the cache', what='path')
+    c.check_errors()
