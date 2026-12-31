@@ -757,6 +757,7 @@ RULES = [
     ('frame/aerodb/pelican.js', ['K398', 'K3065', 'K3110'], 'the pelican sites: the published file of the country, else the file delivered with the application, never a mix (source published | delivered)'),
     ('frame/aerodb/basulm.js', ['K3066', 'K1566', 'K3110'], 'the BASULM water areas: the answer carries no copyright nor url (the catalogue says them), the date of the export only'),
     ('frame/aerodb/scoop.js', ['K3067', 'K1601', 'K3110'], 'the scooping zones: published, then the workstation, then the list delivered next to aerodb.js, origin said'),
+    ('frame/aerodb/base_absent.js', ['K3574'], 'baseAbsent says why a base is not up to date: `why` cycle | missing, the lack wins'),
     ('frame/aerodb/base_absent.js', ['K3068', 'K2472'], 'the block of the base keeps the join line through its redraws'),
     ('tools/regen/engine.py', ['K3269', 'K3368', 'K3354', 'K3355'], 'The compiled module of the route engine of an ARCHIVE suite (31 Dec 2026): engine/plan reads, engine/take judges the zip with the shared verdict before placing it and refuses the installed form'),
     ('tools/regen/xplane.py', ['K3409', 'K3406', 'K3266', 'K3267', 'K356', 'K1611'], 'The X-Plane floor of a flight need: xplane/build { zones } and chain (29 Dec 2026)'),

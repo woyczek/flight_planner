@@ -400,6 +400,8 @@
         Boolean);
     return {
       state: 'stale',
+      // POURQUOI (l'ergonome, 31 déc. 2026 : sans que personne lise les phrases) : `cycle` = tout est tenu mais d'un cycle passé (de la fraîcheur) ; `missing` = un pays couvert jamais construit (un MANQUE : il gagne si les deux sont vrais)
+      why: unbuilt.length ? 'missing' : 'cycle',
       inForce,
       ...await plan(api, launcher, info, {
         ids,
@@ -448,6 +450,7 @@
     };
     if (!here) return {
       state: 'absent',
+      why: 'missing',
       text: TEXT.elsewhere,
       action: null
     };
@@ -456,6 +459,7 @@
       ?.zone) : null;
     if (!zone) return {
       state: 'absent',
+      why: 'missing',
       text: TEXT.here,
       action: {
         label: HOME,
@@ -464,6 +468,7 @@
     };
     return {
       state: 'absent',
+      why: 'missing',
       ...await plan(api, launcher, info, {
         ids: [zone],
         head: [TEXT.here],
@@ -985,6 +990,7 @@
     const c = names([nm]);
     return {
       state: cycle ? 'stale' : 'absent',
+      why: cycle ? 'cycle' : 'missing',
       ...await plan(api, launcher, info, {
         ids: [zone],
         head: [cycle ? W.stale(short(cycle), short(inForce)) : W.zoneMissing(c)],

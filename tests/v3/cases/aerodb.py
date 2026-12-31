@@ -43469,3 +43469,44 @@ globalThis.fetch = async u => { const p = dir + '/' + String(u).split('/').pop()
         c.eq(sorted({k for s in sco['sites'] for k in s}), ['dept', 'deptName', 'lat', 'listedDept', 'lon', 'name', 'toTest', 'zone'], 'the keys of a scooping site are those the page reads', what='scoop keys')
     text = ''.join(texts)
     c.eq([w for w in ('Users', 'Downloads', 'AppData', 'sha256', 'readAt', 'C:\\\\', '/home/') if w in text], [], 'no path, no hash, no date of a workstation', what='personal')
+
+
+@case('K3574', "`baseAbsent` says WHY a base is not up to date, without anyone reading its sentences (the ergonomist, 31 Dec 2026: `stale` covers two things his decisions separate): `why: 'cycle'` = every country is held but of a past cycle (a matter of freshness: a notification, silent when « Tenir ma base à jour d'office » is unticked); `why: 'missing'` = a country asked or covered that was never built, or no base at all (a LACK: its block and gesture stay everywhere); when both are true the lack wins",
+      'K', tags=('aerodb', 'base-absent'), static=True,
+      rule="the ergonomist, 31 Dec 2026 (Réglages' finding): « rends de quoi les distinguer sans que personne ne lise tes phrases (par exemple why: 'cycle' | 'missing') … si les deux sont vrais à la fois, c'est le manque qui gagne »")
+def k3574(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = r"""globalThis.window = {}; globalThis.document = { currentScript: { src: 'https://site.example/v3/frame/aerodb/base_absent.js?v=0' } };
+const fs = require('fs'), d = '__ROOT__/frame/aerodb/';
+(0, eval)(fs.readFileSync(d + 'words.js', 'utf8') + '\n' + fs.readFileSync(d + 'base_absent.js', 'utf8'));
+window.AeroDB = { airacCycles: () => ['2026-12-24'], zoneBuilt: z => !!z?.cycles };
+const mk = (base, cov) => ({ publication: async () => ({ base }), stationCoverage: async () => cov, zoneNames: z => [z + '-fr', z + '-en', z + '-de', z + '-es'], state: async () => ({ state: 'ok' }), offline: { zones: async () => [] } });
+const cyc = d => ({ cycles: { [d]: {} } });
+(async () => {
+  const R = {};
+  const a = await window.AeroDBBaseAbsent(mk({ xa: cyc('2026-11-26') }, { ids: ['xa'] }), null, { home: '' });
+  R.stale = [a?.state, a?.why];
+  const b = await window.AeroDBBaseAbsent(mk({ xa: cyc('2026-11-26') }, { ids: ['xa', 'xb'] }), null, { home: '' });
+  R.both = [b?.state, b?.why];
+  const c1 = await window.AeroDBBaseAbsent(mk({ xa: cyc('2026-11-26') }, { ids: ['xa'] }), null, { zone: 'xa' });
+  const c2 = await window.AeroDBBaseAbsent(mk({ xa: cyc('2026-11-26') }, { ids: ['xa'] }), null, { zone: 'xb' });
+  R.one = [c1?.state, c1?.why, c2?.state, c2?.why];
+  const e = await window.AeroDBBaseAbsent(mk({}, { ids: [] }), null, { home: '' });
+  R.absent = [e?.state, e?.why];
+  console.log(JSON.stringify(R));
+})().catch(e => console.log('ERR', e.stack.split('\n').slice(0, 4).join(' | ')));
+""".replace('__ROOT__', str(c.root).replace('\\', '/'))
+    run = subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    if run.returncode != 0:
+        return
+    o = json.loads(run.stdout)
+    c.eq(o['stale'], ['stale', 'cycle'], 'every country held, of a past cycle: `why: cycle`', what='cycle')
+    c.eq(o['both'], ['stale', 'missing'], 'a held country of a past cycle AND a covered country never built: the lack wins (`why: missing`)', what='both')
+    c.eq(o['one'], ['stale', 'cycle', 'absent', 'missing'], 'one designated country: held of a past cycle → cycle; never built → absent / missing', what='one')
+    c.eq(o['absent'], ['absent', 'missing'], 'no base at all: `why: missing`', what='absent')
