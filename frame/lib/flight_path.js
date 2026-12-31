@@ -409,7 +409,9 @@ function expand(f, procs, whole) {
     if (next) next.p_gap = true;
   }
   if (arr1?.p_nopath && atRunway(arr1, th1)) arr1.p_gap = true; // le tronçon qui arrive au seuil, quand la fiche le porte
-  if (th0 && !samePoint(th0, depChain[0])) depChain.unshift(th0);
+  // le miroir au départ : une SID qui commence déjà sur un seuil (« RW06 ») ne reçoit jamais un second seuil devant elle (la piste de départ du
+  // vol, 24, n'est pas tracée de RW24 à RW06) ; une fiche qui commence sur un point garde son seuil
+  if (th0 && !samePoint(th0, depChain[0]) && !(dep1 && isRunwayId(dep1) && !samePoint(dep1, th0))) depChain.unshift(th0);
   // une approche qui finit déjà sur un seuil (« RW06 ») ne reçoit jamais un second seuil derrière elle : la piste d'arrivée du vol (22) n'est
   // pas tracée de RW06 à RW22 (l'utilisateur, EHAM, 31 déc. 2026 ; accord de Frame) ; une fiche qui finit sur un MAPt garde son seuil
   if (th1 && !samePoint(th1, arrChain.at(-1)) && !(arr1 && isRunwayId(arr1) && !samePoint(arr1, th1))) arrChain.push(shortOfRunway ? {
