@@ -83,33 +83,20 @@ Sie uns, was es sagt.
 ## Schritt 5. Dem schwarzen Fenster antworten, falls es fragt
 
 Das schwarze Fenster zeigt Zeilen mit weißem Text: Das ist der Starter bei der Arbeit. In zwei Fällen **hält es an und
-stellt Ihnen eine Frage**: Es tut nichts ohne Ihr Einverständnis. Stellt es keine Frage, weiter mit Schritt 6. Das
+stellt Ihnen eine Frage**, bevor es irgendetwas installiert. Stellt es keine Frage, weiter mit Schritt 6. Das
 antworten Sie:
 
-- **Python** (die Frage spricht von Python und von winget): Antworten Sie **j**. Die Suite braucht es.
-- **Lesen von PDF** (die Frage spricht von PDF): Antworten Sie **j**, wenn Sie die Flugplatzkarten auf der Karte sehen
-  möchten. Sonst drücken Sie nur die Eingabetaste.
+- **Python** (die Frage spricht von Python und von winget): Drücken Sie die **Eingabetaste**. Die Suite braucht es.
+- **Lesen von PDF** (die Frage spricht von PDF-Karten): Drücken Sie die **Eingabetaste**, wenn Sie die Flugplatzkarten
+  auf der Karte sehen möchten. Sonst tippen Sie **n** und drücken dann die Eingabetaste.
 
-Ein schwarzes Fenster klickt man nicht an: Man antwortet ihm mit der Tastatur. Tippen Sie den **Buchstaben für Ja** und
-drücken Sie dann die **Eingabetaste**. Der Buchstabe hängt von der Sprache ab: **o** auf Französisch, **y** auf
-Englisch, **j** auf Deutsch, **s** auf Spanisch. Jede andere Antwort, oder keine Antwort, heißt nein. Der große Buchstabe
-in der Frage („N“) ist die Antwort, die gilt, wenn Sie nur die Eingabetaste drücken, also nein.
+Ein schwarzes Fenster klickt man nicht an: Man antwortet ihm mit der Tastatur. Die Frage endet mit `[J/n]`: Der große Buchstabe ist die Antwort, die gilt, wenn Sie nur die **Eingabetaste** drücken, also **ja**. Zum Ablehnen tippen Sie **n** und drücken dann die Eingabetaste. Um zuerst zu lesen, was installiert würde und woher es käme, tippen Sie **d** und drücken dann die Eingabetaste: Das Fenster sagt es und stellt die Frage erneut. Antworten Sie nicht innerhalb von zwei Minuten, wird nichts installiert.
 
-**Wenn Ihr Computer kein Python hat.** Die Suite braucht ein Programm namens Python (die Sprache, in der die Suite
-geschrieben ist). Fehlt es, schreibt das Fenster „Python ist auf diesem Rechner nicht installiert. Die Suite braucht es.“,
-dann „Jetzt mit winget installieren, dem Windows-Werkzeug (Quelle: Microsoft)?“, dann die Frage „[o/N - y/N - j/N -
-s/N]“. Das Fenster schreibt die Frage viermal, einmal je Sprache: Lesen Sie die in Ihrer Sprache. Wenn Sie **j** tippen
-und dann die Eingabetaste drücken, installiert Windows Python für Sie.
+**Wenn Ihr Computer kein Python hat.** Die Suite braucht ein Programm namens Python (die Sprache, in der die Suite geschrieben ist). Fehlt es, schreibt das Fenster „Python fehlt auf diesem Rechner oder ist zu alt: Die Suite braucht es.“, dann die Frage „Jetzt mit winget (Microsoft) installieren? [J/n]  (d: Details)“. Es schreibt den Satz und die Frage viermal, einmal je Sprache: Lesen Sie die in Ihrer Sprache. Wenn Sie die Eingabetaste drücken, installiert Windows Python für Sie, nur für Ihr Konto. Der Befehl akzeptiert dann für Sie die Vereinbarungen von Microsoft und des Pakets: Tippen Sie **d**, um ihn zu lesen, bevor Sie antworten.
 
-**Für das Lesen von PDF.** Fehlen die kleinen Programme, die PDF-Dateien lesen, schreibt das Fenster „PDF-Lesen:
-optionale Python-Bibliotheken fehlen (VAC-Karten, Verfahren des Vereinigten Königreichs). Dieses Angebot wird nur einmal
-gemacht.“ (eine VAC-Karte ist die Sichtanflugkarte eines Flugplatzes, eine PDF-Datei). Es sagt, was installiert würde
-und woher es käme (PyPI, der öffentliche Speicher der Python-Programme), und stellt dann die Frage: „Nur Sie antworten,
-in diesem Fenster. PDF-Lesen jetzt installieren? … [j/N]“. Antworten Sie mit Nein oder gar nicht, wird nichts
-installiert und das Angebot wird nicht wiederholt: Der zweite Teil dieser Seite lässt Sie das Lesen von PDF später
-installieren.
+**Für das Lesen von PDF.** Fehlen die kleinen Programme, die PDF-Dateien lesen, schreibt das Fenster „Zum Lesen der PDF-Karten (VAC, Verfahren) fehlen Python-Bibliotheken.“ (eine VAC-Karte ist die Sichtanflugkarte eines Flugplatzes, eine PDF-Datei) und stellt dann die Frage „Jetzt installieren? [J/n]   (d: Details)“. Wenn Sie die Eingabetaste drücken, sagt es, was es installiert und woher es kommt (PyPI, der öffentliche Speicher der Python-Programme), und installiert es dann. Antworten Sie **n**, schreibt es „Es wird nichts installiert. Später: starten Sie installer_bibliotheques.“; antworten Sie nicht, „Keine Antwort: Es wird nichts installiert.“. In beiden Fällen wird das Angebot nicht wiederholt: Der zweite Teil dieser Seite lässt Sie das Lesen von PDF später installieren.
 
-**Sie sollten** den Buchstaben, den Sie getippt haben, hinter der Frage sehen, dann Zeilen, die vorbeilaufen. Endet das
+**Sie sollten** nach Ihrer Antwort Zeilen sehen, die vorbeilaufen. Endet das
 Fenster mit einem Fehler, statt weiterzumachen, kopieren Sie, was es sagt, und teilen Sie es uns mit.
 
 > **Wenn Sie bei Python mit Nein geantwortet haben.** Das Fenster schreibt „Es wurde nichts installiert.“, dann, wo Sie
@@ -288,9 +275,8 @@ berechneten Routen.
 ## Zweiter Teil: Ihre Flugplatzkarten sehen
 
 Um auf der Karte die **Karten** der Flugplätze zu sehen (die VAC, die Sichtanflugkarte, eine PDF-Datei), braucht die
-Suite die kleinen Programme, die PDF-Dateien lesen. Haben Sie in Schritt 5 **j** geantwortet, sind sie schon da: weiter
-mit Schritt 21. Sonst installiert dieser Teil sie. Es ist, zusammen mit Schritt 5, die einzige Stelle dieser Seite, an
-der Sie etwas tippen: **einen Buchstaben**.
+Suite die kleinen Programme, die PDF-Dateien lesen. Haben Sie in Schritt 5 zugestimmt, sind sie schon da: weiter
+mit Schritt 21. Sonst installiert dieser Teil sie. Es ist die einzige Stelle dieser Seite, an der Sie **einen Buchstaben** tippen müssen.
 
 ## Schritt 17. Den Ordner der Suite öffnen und „installer_bibliotheques“ doppelklicken
 
@@ -307,7 +293,9 @@ bietet an, Python zu installieren) und kehren Sie dann zu diesem Schritt zurück
 
 Das schwarze Fenster stellt eine Frage: „Gruppe „Lesen von PDF“ installieren? [j/N]“. Diese Frage ist **Ihre
 Zustimmung** zum Herunterladen: Nichts wird heruntergeladen, bevor Sie Ja sagen. Tippen Sie den **Buchstaben für Ja**
-(den aus Schritt 5) und drücken Sie dann die **Eingabetaste**.
+(**o** auf Französisch, **y** auf Englisch, **j** auf Deutsch, **s** auf Spanisch) und drücken Sie dann die **Eingabetaste**.
+
+**Hier heißt die Eingabetaste allein nein**: Diese Frage endet mit `[j/N]`, nicht mit `[J/n]` wie in Schritt 5.
 
 **Sie sollten** den Buchstaben, den Sie getippt haben, hinter der Frage sehen, dann, nachdem Sie die Eingabetaste
 gedrückt haben, Zeilen, die vorbeilaufen.

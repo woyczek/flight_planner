@@ -79,31 +79,19 @@ No hemos anotado las palabras exactas en cada versión de Windows. Si su ventana
 ## Paso 5. Responder a la ventana negra, si pregunta
 
 La ventana negra muestra líneas de texto blanco: es el lanzador trabajando. En dos casos, **se detiene y le hace una
-pregunta**: no hace nada sin su acuerdo. Si no hace ninguna, pase al paso 6. Esto es lo que debe responder:
+pregunta**, antes de instalar nada. Si no hace ninguna, pase al paso 6. Esto es lo que debe responder:
 
-- **Python** (la pregunta habla de Python y de winget): responda **s**. La suite lo necesita.
-- **Lectura de PDF** (la pregunta habla de los PDF): responda **s** si quiere ver las cartas de los aeródromos en el
-  Mapa. Si no, pulse solo Intro.
+- **Python** (la pregunta habla de Python y de winget): pulse **Intro**. La suite lo necesita.
+- **Lectura de PDF** (la pregunta habla de las cartas PDF): pulse **Intro** si quiere ver las cartas de los aeródromos
+  en el Mapa. Si no, escriba **n** y pulse Intro.
 
-A una ventana negra no se le hace clic: se le responde con el teclado. Escriba la **letra del sí** y pulse la tecla
-**Intro**. La letra depende del idioma: **o** en francés, **y** en inglés, **j** en alemán, **s** en español.
-Cualquier otra respuesta, o ninguna respuesta, quiere decir no. La letra en mayúscula en la pregunta («N») es la
-respuesta que vale si solo pulsa Intro, es decir, no.
+A una ventana negra no se le hace clic: se le responde con el teclado. La pregunta termina con `[S/n]`: la letra en mayúscula es la respuesta que vale si solo pulsa **Intro**, es decir, **sí**. Para rechazar, escriba **n** y pulse Intro. Para leer antes qué se instalaría y de dónde vendría, escriba **d** y pulse Intro: la ventana lo dice y vuelve a hacer la pregunta. Si no responde en dos minutos, no se instala nada.
 
-**Si su ordenador no tiene Python.** La suite necesita un programa llamado Python (es el lenguaje en el que está escrita
-la suite). Si falta, la ventana escribe «Python no esta instalado en este equipo. La suite lo necesita.», después
-«Instalarlo ahora con winget, la herramienta de Windows (fuente: Microsoft)?» y por último la pregunta «[o/N - y/N - j/N -
-s/N]». La ventana escribe la pregunta cuatro veces, una por idioma: lea la de su idioma. Si escribe **s** y pulsa
-Intro, Windows instala Python por usted.
+**Si su ordenador no tiene Python.** La suite necesita un programa llamado Python (es el lenguaje en el que está escrita la suite). Si falta, la ventana escribe «Falta Python en este equipo, o es demasiado antiguo: la suite lo necesita.» y después la pregunta «Instalarlo ahora con winget (Microsoft)? [S/n]  (d: detalles)». Escribe la frase y la pregunta cuatro veces, una por idioma: lea las de su idioma. Si pulsa Intro, Windows instala Python por usted, solo para su cuenta. El comando acepta entonces por usted los acuerdos de Microsoft y del paquete: escriba **d** para leerlo antes de responder.
 
-**Para la lectura de PDF.** Si faltan los programitas que leen los archivos PDF, la ventana escribe «Lectura de PDF:
-faltan bibliotecas Python opcionales (cartas VAC, procedimientos del Reino Unido). Esta propuesta se hace una sola
-vez.» (una carta VAC es la carta de aproximación visual de un aeródromo, un archivo PDF). Dice qué se instalaría y de
-dónde vendría (PyPI, la tienda pública de programas Python) y después hace la pregunta: «Solo usted responde, en esta
-ventana. ¿Instalar la lectura de PDF ahora? … [s/N]». Si responde que no, o no responde, no se instala nada y la
-propuesta no se repite: la segunda parte de esta página le permite instalar la lectura de PDF más tarde.
+**Para la lectura de PDF.** Si faltan los programitas que leen los archivos PDF, la ventana escribe «Faltan bibliotecas de Python para leer las cartas PDF (VAC, procedimientos).» (una carta VAC es la carta de aproximación visual de un aeródromo, un archivo PDF) y después hace la pregunta «¿Instalarlas ahora? [S/n]   (d: detalles)». Si pulsa Intro, dice qué instala y de dónde viene (PyPI, la tienda pública de programas Python) y lo instala. Si responde **n**, escribe «No se instala nada. Más tarde: lance installer_bibliotheques.»; si no responde, «Sin respuesta: no se instala nada.». En ambos casos, la propuesta no se repite: la segunda parte de esta página le permite instalar la lectura de PDF más tarde.
 
-**Debe ver** la letra que escribió después de la pregunta y después líneas que se desplazan. Si la ventana acaba con un
+**Debe ver**, después de su respuesta, líneas que se desplazan. Si la ventana acaba con un
 error en lugar de continuar, copie lo que dice y díganoslo.
 
 > **Si respondió que no para Python.** La ventana escribe «No se instalo nada.», y después dónde tomar Python usted
@@ -273,8 +261,8 @@ de las rutas calculadas.
 ## Segunda parte: ver las cartas de sus aeródromos
 
 Para ver en el Mapa las **cartas** de los aeródromos (la VAC, carta de aproximación visual, que es un archivo PDF), la
-suite necesita los programitas que leen los PDF. Si respondió **s** en el paso 5, ya están ahí: pase al paso 21. Si
-no, esta parte los instala. Es el único sitio de esta página, con el paso 5, donde escribe algo: **una letra**.
+suite necesita los programitas que leen los PDF. Si aceptó en el paso 5, ya están ahí: pase al paso 21. Si
+no, esta parte los instala. Es el único sitio de esta página donde tiene que escribir **una letra**.
 
 ## Paso 17. Abrir la carpeta de la suite y hacer doble clic en «installer_bibliotheques»
 
@@ -289,8 +277,10 @@ dice que no encuentra Python, haga primero doble clic en `lancer.cmd` (propone i
 ## Paso 18. Responder a la pregunta: escribir la letra y luego pulsar Intro
 
 La ventana negra hace una pregunta: «¿Instalar el grupo «lectura de PDF»? [s/N]». Esta pregunta es **su acuerdo** para la
-descarga: no se descarga nada antes de que diga que sí. Escriba la **letra del sí** (la del paso 5) y pulse
+descarga: no se descarga nada antes de que diga que sí. Escriba la **letra del sí** (**o** en francés, **y** en inglés, **j** en alemán, **s** en español) y pulse
 **Intro**.
+
+**Aquí, la tecla Intro sola quiere decir no**: esta pregunta termina con `[s/N]`, no con `[S/n]` como en el paso 5.
 
 **Debe ver** la letra que escribió después de la pregunta y, cuando pulsó Intro, líneas que se desplazan.
 

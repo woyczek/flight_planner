@@ -80,31 +80,19 @@ it says.
 ## Step 5. Answer the black window, if it asks a question
 
 The black window shows lines of white text: this is the launcher at work. In two cases, **it stops and asks you a
-question**: it does nothing without your agreement. If it asks none, go to step 6. Here is what to answer:
+question**, before installing anything. If it asks none, go to step 6. Here is what to answer:
 
-- **Python** (the question is about Python and winget): answer **y**. The suite needs it.
-- **PDF reading** (the question is about PDFs): answer **y** if you want to see the airfield charts on the Map.
-  Otherwise, just press Enter.
+- **Python** (the question is about Python and winget): press **Enter**. The suite needs it.
+- **PDF reading** (the question is about PDF charts): press **Enter** if you want to see the airfield charts on the Map.
+  Otherwise, type **n**, then press Enter.
 
-A black window cannot be clicked: you answer it with the keyboard. Type the **letter of yes**, then press the **Enter**
-key. The letter depends on the language: **o** in French, **y** in English, **j** in German, **s** in Spanish. Any other
-answer, or no answer, means no. The letter in capitals in the question (“N”) is the answer taken if you only press
-Enter, which means no.
+A black window cannot be clicked: you answer it with the keyboard. The question ends with `[Y/n]`: the letter in capitals is the answer taken if you only press **Enter**, which means **yes**. To refuse, type **n**, then press Enter. To read first what would be installed and where it would come from, type **d**, then press Enter: the window says it, then asks the question again. If you do not answer within two minutes, nothing is installed.
 
-**If your computer has no Python.** The suite needs a program called Python (it is the language the suite is written
-in). If it is missing, the window writes “Python is not installed on this computer. The suite needs it.”, then “Install
-it now with winget, the Windows tool (source: Microsoft)?”, then the question “[o/N - y/N - j/N - s/N]”. The window
-writes the question four times, once per language: read the one in your language. If you type **y** then Enter, Windows
-installs Python for you.
+**If your computer has no Python.** The suite needs a program called Python (it is the language the suite is written in). If it is missing, the window writes “Python is missing on this computer, or too old: the suite needs it.”, then the question “Install it now with winget (Microsoft)? [Y/n]  (d: details)”. It writes the sentence and the question four times, once per language: read the ones in your language. If you press Enter, Windows installs Python for you, for your account only. The command then accepts the agreements of Microsoft and of the package for you: type **d** to read it before you answer.
 
-**For PDF reading.** If the small programs that read PDF files are missing, the window writes “PDF reading: optional
-Python libraries are missing (VAC charts, UK procedures). This offer is made only once.” (a VAC chart is the visual
-approach chart of an airfield, a PDF file). It says what would be installed and where it would come from (PyPI, the
-public store of Python programs), then asks the question: “Only you answer, in this window. Install PDF reading now?
-… [y/N]”. If you answer no, or do not answer, nothing is installed and the offer is not made again: the second part of
-this page lets you install PDF reading later.
+**For PDF reading.** If the small programs that read PDF files are missing, the window writes “Python libraries needed to read the PDF charts (VAC, procedures) are missing.” (a VAC chart is the visual approach chart of an airfield, a PDF file), then asks the question “Install them now? [Y/n]   (d: details)”. If you press Enter, it says what it installs and where it comes from (PyPI, the public store of Python programs), then installs it. If you answer **n**, it writes “Nothing is installed. Later: run installer_bibliotheques.”; if you do not answer, “No answer: nothing is installed.”. In both cases, the offer is not made again: the second part of this page lets you install PDF reading later.
 
-**You should see** the letter you typed after the question, then lines that scroll by. If the window ends with an error
+**You should see**, after your answer, lines that scroll by. If the window ends with an error
 instead of going on, copy what it says and tell us.
 
 > **If you answered no for Python.** The window writes “Nothing was installed.”, then where to get Python yourself
@@ -273,9 +261,8 @@ routes.
 ## Part two: see your airfield charts
 
 To see the **charts** of the airfields on the Map (the VAC, the visual approach chart, which is a PDF file), the suite
-needs the small programs that read PDFs. If you answered **y** in step 5, they are already there: go to step 21.
-Otherwise, this part installs them. It is the only place of this page, with step 5, where you type something: **one
-letter**.
+needs the small programs that read PDFs. If you accepted in step 5, they are already there: go to step 21.
+Otherwise, this part installs them. It is the only place of this page where you have to type **one letter**.
 
 ## Step 17. Open the folder of the suite and double-click “installer_bibliotheques”
 
@@ -290,8 +277,10 @@ cannot be found, double-click `lancer.cmd` first (it offers to install it), then
 ## Step 18. Answer the question: type the letter, then press Enter
 
 The black window asks a question: “Install the group “reading PDFs”? [y/N]”. This question is **your agreement** for the
-download: nothing is downloaded before you say yes. Type the **letter of yes** (the one of step 5), then press
+download: nothing is downloaded before you say yes. Type the **letter of yes** (**o** in French, **y** in English, **j** in German, **s** in Spanish), then press
 **Enter**.
+
+**Here, the Enter key alone means no**: this question ends with `[y/N]`, not with `[Y/n]` as in step 5.
 
 **You should see** the letter you typed after the question, then, once you pressed Enter, lines that scroll by.
 

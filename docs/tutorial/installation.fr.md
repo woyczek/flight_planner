@@ -82,33 +82,20 @@ qu'elle dit.
 ## Étape 5. Répondre à la fenêtre noire, si elle pose une question
 
 La fenêtre noire affiche des lignes de texte blanc : c'est le lanceur au travail. Dans deux cas, **elle s'arrête et vous
-pose une question** : elle ne fait rien sans votre accord. Si elle n'en pose aucune, passez à l'étape 6. Voici quoi
+pose une question**, avant d'installer quoi que ce soit. Si elle n'en pose aucune, passez à l'étape 6. Voici quoi
 répondre :
 
-- **Python** (la question parle de Python et de winget) : répondez **o**. La suite en a besoin.
-- **Lecture des PDF** (la question parle des PDF) : répondez **o** si vous voulez voir les cartes d'aérodromes sur la
-  Carte. Sinon, appuyez seulement sur Entrée.
+- **Python** (la question parle de Python et de winget) : appuyez sur **Entrée**. La suite en a besoin.
+- **Lecture des PDF** (la question parle des cartes PDF) : appuyez sur **Entrée** si vous voulez voir les cartes
+  d'aérodromes sur la Carte. Sinon, tapez **n**, puis appuyez sur Entrée.
 
-Une fenêtre noire ne se clique pas : on lui répond au clavier. Tapez la **lettre du oui**, puis appuyez sur la touche
-**Entrée**. La lettre dépend de la langue : **o** en français, **y** en anglais, **j** en allemand, **s** en espagnol.
-Toute autre réponse, ou aucune réponse, veut dire non. La lettre en capitale dans la question (« N ») est la réponse
-prise si vous appuyez seulement sur Entrée, c'est-à-dire non.
+Une fenêtre noire ne se clique pas : on lui répond au clavier. La question finit par `[O/n]` : la lettre en capitale est la réponse prise si vous appuyez seulement sur **Entrée**, c'est-à-dire **oui**. Pour refuser, tapez **n**, puis appuyez sur Entrée. Pour lire d'abord ce qui serait installé et d'où cela viendrait, tapez **d**, puis appuyez sur Entrée : la fenêtre le dit, puis repose la question. Si vous ne répondez pas dans les deux minutes, rien n'est installé.
 
-**Si votre ordinateur n'a pas Python.** La suite a besoin d'un programme appelé Python (c'est le langage dans lequel la
-suite est écrite). S'il manque, la fenêtre écrit « Python n'est pas installe sur ce poste. La suite en a besoin. », puis
-« L'installer maintenant avec winget, l'outil de Windows (source : Microsoft) ? », puis la question « [o/N - y/N - j/N -
-s/N] ». La fenêtre écrit la question quatre fois, une par langue : lisez celle de votre langue. Si vous tapez **o** puis
-Entrée, Windows installe Python pour vous.
+**Si votre ordinateur n'a pas Python.** La suite a besoin d'un programme appelé Python (c'est le langage dans lequel la suite est écrite). S'il manque, la fenêtre écrit « Python manque sur ce poste, ou est trop ancien : la suite en a besoin. », puis la question « L'installer maintenant avec winget (Microsoft) ? [O/n]  (d : details) ». Elle écrit la phrase et la question quatre fois, une par langue : lisez celles de votre langue. Si vous appuyez sur Entrée, Windows installe Python pour vous, pour votre compte seulement. La commande accepte alors pour vous les accords de Microsoft et du paquet : tapez **d** pour la lire avant de répondre.
 
-**Pour la lecture des PDF.** Si les petits programmes qui lisent les fichiers PDF manquent, la fenêtre écrit « Lecture des
-PDF : des bibliothèques Python facultatives manquent (cartes VAC, procédures du Royaume-Uni). Cette proposition n'est
-faite qu'une fois. » (une carte VAC est la carte d'approche à vue d'un aérodrome, un fichier PDF). Elle dit ce qui serait
-installé et d'où il viendrait (PyPI, le magasin public des programmes Python), puis pose la question : « Vous seul
-répondez, dans cette fenêtre. Installer la lecture des PDF maintenant ? … [o/N] ». Si vous répondez non, ou ne répondez
-pas, rien n'est installé et la proposition n'est pas refaite : la deuxième partie de cette page vous permet d'installer
-la lecture des PDF plus tard.
+**Pour la lecture des PDF.** Si les petits programmes qui lisent les fichiers PDF manquent, la fenêtre écrit « Il manque des bibliothèques Python pour lire les cartes PDF (VAC, procédures). » (une carte VAC est la carte d'approche à vue d'un aérodrome, un fichier PDF), puis pose la question « Les installer maintenant ? [O/n]   (d : détails) ». Si vous appuyez sur Entrée, elle dit ce qu'elle installe et d'où cela vient (PyPI, le magasin public des programmes Python), puis l'installe. Si vous répondez **n**, elle écrit « Rien n’est installé. Plus tard : lancez installer_bibliotheques. » ; si vous ne répondez pas, « Pas de réponse : rien n’est installé. ». Dans les deux cas, la proposition n'est pas refaite : la deuxième partie de cette page vous permet d'installer la lecture des PDF plus tard.
 
-**Vous devez voir** la lettre que vous avez tapée après la question, puis des lignes qui défilent. Si la fenêtre se termine
+**Vous devez voir**, après votre réponse, des lignes qui défilent. Si la fenêtre se termine
 par une erreur au lieu de continuer, recopiez ce qu'elle dit et dites-le-nous.
 
 > **Si vous avez répondu non pour Python.** La fenêtre écrit « Rien n'a ete installe. », puis où prendre Python
@@ -280,9 +267,8 @@ des routes calculées.
 ## Deuxième partie : voir vos cartes d'aérodromes
 
 Pour voir sur la Carte les **cartes** des aérodromes (la VAC, carte d'approche à vue, qui est un fichier PDF), la suite a
-besoin des petits programmes qui lisent les PDF. Si vous avez répondu **o** à l'étape 5, ils sont déjà là : passez à
-l'étape 21. Sinon, cette partie les installe. C'est le seul endroit de cette page, avec l'étape 5, où vous tapez quelque
-chose : **une lettre**.
+besoin des petits programmes qui lisent les PDF. Si vous avez accepté à l'étape 5, ils sont déjà là : passez à
+l'étape 21. Sinon, cette partie les installe. C'est le seul endroit de cette page où vous devez taper **une lettre**.
 
 ## Étape 17. Ouvrir le dossier de la suite et double-cliquer sur « installer_bibliotheques »
 
@@ -297,8 +283,9 @@ Python est introuvable, double-cliquez d'abord sur `lancer.cmd` (il propose de l
 ## Étape 18. Répondre à la question : taper la lettre, puis la touche Entrée
 
 La fenêtre noire pose une question : « Installer le groupe « lecture des PDF » ? [o/N] ». Cette question est **votre
-accord** pour le téléchargement : rien n'est téléchargé avant que vous disiez oui. Tapez la **lettre du oui** (celle de
-l'étape 5), puis appuyez sur **Entrée**.
+accord** pour le téléchargement : rien n'est téléchargé avant que vous disiez oui. Tapez la **lettre du oui** (**o** en français, **y** en anglais, **j** en allemand, **s** en espagnol), puis appuyez sur **Entrée**.
+
+**Ici, la touche Entrée seule veut dire non** : cette question finit par `[o/N]`, pas par `[O/n]` comme à l'étape 5.
 
 **Vous devez voir** la lettre que vous avez tapée après la question, puis, quand vous avez appuyé sur Entrée, des lignes
 qui défilent.

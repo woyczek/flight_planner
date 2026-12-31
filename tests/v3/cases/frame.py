@@ -22819,9 +22819,10 @@ def k2322(c):
     # what the launcher window says: its Python question in four languages, one after the other (lancer.cmd), the rest in French only (tools/launch.py)
     cmd = [norm(x) for x in re.findall(r'(?m)^echo (.+)$', (ROOT / 'lancer.cmd').read_text(encoding='utf-8', errors='ignore').replace('\r\n', '\n'))]
     launch = norm((ROOT / 'tools' / 'launch.py').read_text(encoding='utf-8', errors='ignore'))
-    pair = {"Python n'est pas installe sur ce poste. La suite en a besoin.": 2, "L'installer maintenant avec winget, l'outil de Windows (source : Microsoft) ?": 2}
+    # 31 Dec 2026 (SOG-0997): one sentence in four languages (four lines in a row), then the question in four languages (four lines in a row): the stride is 1
+    pair = {"Python manque sur ce poste, ou est trop ancien : la suite en a besoin.": 1, "L'installer maintenant avec winget (Microsoft) ? [O/n] (d : details)": 1}
     single = {"Rien n'a ete installe.": 1}
-    same = {'[o/N - y/N - j/N - s/N]'}
+    same = set()   # no text is the same in the four languages any more (the brackets « [o/N - y/N - j/N - s/N] » left with SOG-0997; the page writes « [O/n] » as code)
     french_only = {'Suite servie sur http://127.0.0.1:8000/': 'Suite servie sur http://127.0.0.1:{port}/', 'Suite servie sur': 'Suite servie sur', "Laissez cette fenêtre ouverte pendant l'utilisation": "Laissez cette fenêtre ouverte pendant l'utilisation"}
     pages = {lang: steps_of(lang) for lang in langs}
     unknown, missing = [], []

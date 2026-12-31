@@ -127,12 +127,10 @@ y écrit ce qu’il fait (en français, sauf la question sur Python, écrite dan
 l’arrêter, sans toucher à cette fenêtre : dans la suite, ouvrez **Réglages**, puis **Administration**, puis **Arrêter
 la suite** ; cliquez sur le bouton **Arrêter la suite**, puis confirmez.
 
-**Si la fenêtre noire pose une question**, elle ne fait rien sans votre accord. On lui répond au clavier : la **lettre
-du oui** (**o** en français), puis la touche **Entrée**. Toute autre réponse, ou aucune réponse, veut dire non.
+**Si la fenêtre noire pose une question**, elle la pose avant d’installer quoi que ce soit. On lui répond au clavier : la touche **Entrée** seule veut dire oui (c’est la lettre en capitale de `[O/n]`) ; **n** puis **Entrée** veut dire non ; **d** puis **Entrée** fait dire à la fenêtre ce qui serait installé et d’où, puis la question revient. Sans réponse dans les deux minutes, rien n’est installé.
 
-- **Python manque** : la fenêtre écrit « Python n'est pas installe sur ce poste. La suite en a besoin. », puis
-  « L'installer maintenant avec winget, l'outil de Windows (source : Microsoft) ? ». Si vous répondez **o**, Windows
-  installe Python pour vous. Si vous répondez non, la fenêtre écrit « Rien n'a ete installe. » et dit où prendre Python
+- **Python manque** : la fenêtre écrit « Python manque sur ce poste, ou est trop ancien : la suite en a besoin. », puis « L'installer maintenant avec winget (Microsoft) ? [O/n]  (d : details) ». Si vous appuyez sur **Entrée**, Windows installe Python pour vous, pour votre compte seulement ; la commande accepte alors pour vous les accords de Microsoft et du paquet (tapez **d** pour la lire avant).
+  Si vous répondez non, la fenêtre écrit « Rien n'a ete installe. » et dit où prendre Python
   vous-même (python.org ; cochez la case « Add python.exe to PATH » dans son installateur), puis recommencez cette
   étape.
 - **Lecture des PDF** : l’étape 5 de la [page Windows](installation.fr.md) dit ce que la question propose et quoi

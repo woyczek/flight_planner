@@ -66,18 +66,12 @@ enlace oficial, y solo para este archivo. Se pide una sola vez. Si el archivo si
 
 **Python.** El lanzador busca **Python**, el programa en el que está escrita la suite (versión 3.11 a 3.14). Si falta:
 
-- **Mac con Homebrew** (una herramienta para instalar programas): el lanzador pregunta «Instalarlo ahora con Homebrew
-  (brew install python@3.14)? [s/N]». Escriba `s` y pulse **Intro**: ejecuta `brew install python@3.14`. Espere.
-  Cualquier otra respuesta, o **Intro** sola, significa no: no se instala nada y el lanzador se detiene.
+- **Mac con Homebrew** (una herramienta para instalar programas): el lanzador escribe «Falta Python en este equipo, o es demasiado antiguo: la suite lo necesita.» y pregunta «¿Instalarlo ahora con Homebrew? [S/n]   (d: detalles)». Pulse **Intro**: ejecuta `brew install python@3.14`. Espere. Si escribe `n` y pulsa **Intro**, no se instala nada y el lanzador se detiene.
 - **Mac sin Homebrew**: se abre la página python.org/downloads/macos. Descargue allí Python 3.14, abra el archivo y siga
   su instalador; después haga doble clic de nuevo en `lancer.command`.
-- **Linux**: el lanzador pregunta «Instalarlo ahora con el gestor de paquetes de su sistema (se pide la contrasena de
-  administrador)? [s/N]». Escriba `s` y pulse **Intro**; escriba luego su **contraseña de administrador** (no aparece
-  nada mientras la escribe: es normal) y pulse **Intro**. Instala Python con el gestor de paquetes de su distribución
-  (apt, dnf, pacman o zypper). Cualquier otra respuesta, o **Intro** sola, significa no: no se instala nada y el
-  lanzador se detiene.
-- **La pregunta está escrita en el idioma de su sistema** (francés, inglés, alemán o español; en francés para cualquier
-  otro idioma), y la letra del sí es la de ese idioma: `o`, `y`, `j` o `s`.
+- **Linux**: el lanzador escribe la misma frase y pregunta «¿Instalarlo ahora con el gestor de paquetes del sistema? [S/n]   (d: detalles)». Pulse **Intro**; escriba luego su **contraseña de administrador** (no aparece nada mientras la escribe: es normal) y pulse **Intro**. Instala Python con el gestor de paquetes de su distribución (apt, dnf, pacman o zypper). Si escribe `n` y pulsa **Intro**, no se instala nada y el lanzador se detiene.
+- **La tecla Intro sola quiere decir sí**: es la letra en mayúscula de `[S/n]`. Para leer antes el comando exacto y de dónde viene el paquete, escriba `d` y pulse **Intro**: el lanzador lo dice y vuelve a hacer la pregunta. Python se instala entonces para todo el equipo, no solo para su cuenta. La pregunta está escrita en el idioma de su sistema (francés, inglés, alemán o español; en francés para cualquier otro idioma).
+- **Lectura de PDF**: el lanzador puede hacer después una segunda pregunta, «¿Instalarlas ahora? [S/n]   (d: detalles)», sobre las bibliotecas que leen las cartas PDF. El paso 5 de la [página de Windows](installation.es.md) dice qué propone y qué responder.
 - **Python está, pero es demasiado antiguo**: el lanzador lo dice, dice qué instalar y se detiene. Instale Python 3.11 a
   3.14 y arranque de nuevo el lanzador.
 

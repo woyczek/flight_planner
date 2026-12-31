@@ -68,19 +68,12 @@ haben, und nur für diese Datei. Es wird einmal gefragt. Öffnet sich die Datei 
 
 **Python.** Der Starter sucht **Python**, das Programm, in dem die Suite geschrieben ist (Version 3.11 bis 3.14). Fehlt es:
 
-- **Mac mit Homebrew** (ein Werkzeug zum Installieren von Programmen): Der Starter fragt „Jetzt mit Homebrew (brew
-  install python@3.14) installieren? [j/N]“. Tippen Sie `j` und drücken Sie die **Eingabetaste**: Er führt
-  `brew install python@3.14` aus. Warten Sie. Jede andere Antwort, oder die **Eingabetaste** allein, heißt nein: Nichts
-  wird installiert und der Starter hält an.
+- **Mac mit Homebrew** (ein Werkzeug zum Installieren von Programmen): Der Starter schreibt „Python fehlt auf diesem Rechner oder ist zu alt: Die Suite braucht es.“ und fragt dann „Jetzt mit Homebrew installieren? [J/n]   (d: Details)“. Drücken Sie die **Eingabetaste**: Er führt `brew install python@3.14` aus. Warten Sie. Tippen Sie `n` und drücken dann die **Eingabetaste**, wird nichts installiert und der Starter hält an.
 - **Mac ohne Homebrew**: Die Seite python.org/downloads/macos öffnet sich. Laden Sie dort Python 3.14 herunter, öffnen Sie
   die Datei und folgen Sie ihrem Installationsprogramm, dann doppelklicken Sie erneut auf `lancer.command`.
-- **Linux**: Der Starter fragt „Jetzt mit dem Paketmanager Ihres Systems (Administratorkennwort wird verlangt)
-  installieren? [j/N]“. Tippen Sie `j` und drücken Sie die **Eingabetaste**, tippen Sie dann Ihr
-  **Administratorpasswort** (beim Tippen erscheint nichts: das ist normal) und drücken Sie die **Eingabetaste**. Er
-  installiert Python mit der Paketverwaltung Ihrer Distribution (apt, dnf, pacman oder zypper). Jede andere Antwort,
-  oder die **Eingabetaste** allein, heißt nein: Nichts wird installiert und der Starter hält an.
-- **Die Frage steht in der Sprache Ihres Systems** (Französisch, Englisch, Deutsch oder Spanisch; auf Französisch bei
-  jeder anderen Sprache), und der Buchstabe für Ja ist der dieser Sprache: `o`, `y`, `j` oder `s`.
+- **Linux**: Der Starter schreibt denselben Satz und fragt dann „Jetzt mit dem Paketmanager des Systems installieren? [J/n]   (d: Details)“. Drücken Sie die **Eingabetaste**, tippen Sie dann Ihr **Administratorpasswort** (beim Tippen erscheint nichts: das ist normal) und drücken Sie die **Eingabetaste**. Er installiert Python mit der Paketverwaltung Ihrer Distribution (apt, dnf, pacman oder zypper). Tippen Sie `n` und drücken dann die **Eingabetaste**, wird nichts installiert und der Starter hält an.
+- **Die Eingabetaste allein heißt ja**: Das ist der große Buchstabe in `[J/n]`. Um zuerst den genauen Befehl und die Herkunft des Pakets zu lesen, tippen Sie `d` und drücken dann die **Eingabetaste**: Der Starter sagt es und stellt die Frage erneut. Python wird dann für den ganzen Computer installiert, nicht nur für Ihr Konto. Die Frage steht in der Sprache Ihres Systems (Französisch, Englisch, Deutsch oder Spanisch; auf Französisch bei jeder anderen Sprache).
+- **Lesen von PDF**: Der Starter kann danach eine zweite Frage stellen, „Jetzt installieren? [J/n]   (d: Details)“, zu den Bibliotheken, die die PDF-Karten lesen. Schritt 5 der [Windows-Seite](installation.de.md) sagt, was sie anbietet und was Sie antworten.
 - **Python ist da, aber zu alt**: Der Starter sagt es, sagt, was zu installieren ist, und hält dann an. Installieren Sie
   Python 3.11 bis 3.14 und starten Sie den Starter erneut.
 

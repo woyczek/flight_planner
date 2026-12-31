@@ -132,13 +132,10 @@ startet, schreibt dort, was er tut (auf Französisch, außer der Frage zu Python
 minimieren. Eine andere Art, sie zu beenden, ohne dieses Fenster anzufassen: Öffnen Sie in der Suite **Einstellungen**,
 dann **Verwaltung**, dann **Suite beenden**; klicken Sie auf die Schaltfläche **Suite beenden** und bestätigen Sie.
 
-**Wenn das schwarze Fenster eine Frage stellt**, tut es nichts ohne Ihre Zustimmung. Sie antworten ihm mit der
-Tastatur: der **Buchstabe für Ja** (**j** auf Deutsch), dann die **Eingabetaste**. Jede andere Antwort, oder keine
-Antwort, heißt nein.
+**Wenn das schwarze Fenster eine Frage stellt**, stellt es sie, bevor es irgendetwas installiert. Sie antworten ihm mit der Tastatur: Die **Eingabetaste** allein heißt ja (das ist der große Buchstabe in `[J/n]`); **n** und dann die **Eingabetaste** heißt nein; **d** und dann die **Eingabetaste** lässt das Fenster sagen, was installiert würde und woher es käme, dann kommt die Frage wieder. Ohne Antwort innerhalb von zwei Minuten wird nichts installiert.
 
-- **Python fehlt**: Das Fenster schreibt „Python ist auf diesem Rechner nicht installiert. Die Suite braucht es.“, dann
-  „Jetzt mit winget installieren, dem Windows-Werkzeug (Quelle: Microsoft)?“. Antworten Sie **j**, installiert Windows
-  Python für Sie. Antworten Sie nein, schreibt das Fenster „Es wurde nichts installiert.“ und sagt, wo Sie Python
+- **Python fehlt**: Das Fenster schreibt „Python fehlt auf diesem Rechner oder ist zu alt: Die Suite braucht es.“, dann „Jetzt mit winget (Microsoft) installieren? [J/n]  (d: Details)“. Drücken Sie die **Eingabetaste**, installiert Windows Python für Sie, nur für Ihr Konto; der Befehl akzeptiert dann für Sie die Vereinbarungen von Microsoft und des Pakets (tippen Sie **d**, um ihn vorher zu lesen).
+  Antworten Sie nein, schreibt das Fenster „Es wurde nichts installiert.“ und sagt, wo Sie Python
   selbst holen können (python.org; kreuzen Sie in dessen Installationsprogramm das Kästchen „Add python.exe to PATH“
   an), dann wiederholen Sie diesen Schritt.
 - **PDF-Dateien lesen**: Schritt 5 der [Windows-Seite](installation.de.md) sagt, was die Frage anbietet und was Sie

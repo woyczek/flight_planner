@@ -124,12 +124,10 @@ escribe en ella lo que hace (en francés, salvo la pregunta sobre Python, escrit
 detenerla, sin tocar esta ventana: en la suite, abra **Ajustes**, luego **Administración**, luego **Detener la suite**;
 haga clic en el botón **Detener la suite** y confirme.
 
-**Si la ventana negra hace una pregunta**, no hace nada sin su consentimiento. Se le responde con el teclado: la **letra del
-sí** (**s** en español) y luego la tecla **Intro**. Cualquier otra respuesta, o ninguna respuesta, significa no.
+**Si la ventana negra hace una pregunta**, la hace antes de instalar nada. Se le responde con el teclado: la tecla **Intro** sola quiere decir sí (es la letra en mayúscula de `[S/n]`); **n** y luego **Intro** quiere decir no; **d** y luego **Intro** hace que la ventana diga qué se instalaría y de dónde vendría, y después vuelve la pregunta. Sin respuesta en dos minutos, no se instala nada.
 
-- **Falta Python**: la ventana escribe «Python no esta instalado en este equipo. La suite lo necesita.», y luego
-  «Instalarlo ahora con winget, la herramienta de Windows (fuente: Microsoft)?». Si responde **s**, Windows instala
-  Python por usted. Si responde no, la ventana escribe «No se instalo nada.» y dice dónde obtener Python usted mismo
+- **Falta Python**: la ventana escribe «Falta Python en este equipo, o es demasiado antiguo: la suite lo necesita.», y luego «Instalarlo ahora con winget (Microsoft)? [S/n]  (d: detalles)». Si pulsa **Intro**, Windows instala Python por usted, solo para su cuenta; el comando acepta entonces por usted los acuerdos de Microsoft y del paquete (escriba **d** para leerlo antes).
+  Si responde no, la ventana escribe «No se instalo nada.» y dice dónde obtener Python usted mismo
   (python.org; marque la casilla «Add python.exe to PATH» en su instalador); después repita este paso.
 - **Lectura de los PDF**: el paso 5 de la [página de Windows](installation.es.md) dice lo que propone la pregunta y qué
   responder.

@@ -124,12 +124,10 @@ it does there (in French, except the question about Python, written in the four 
 without touching this window: in the suite, open **Settings**, then **Administration**, then **Stop the suite**; click
 the **Stop the suite** button, then confirm.
 
-**If the black window asks a question**, it does nothing without your agreement. You answer it with the keyboard: the
-**letter of yes** (**y** in English), then the **Enter** key. Any other answer, or no answer, means no.
+**If the black window asks a question**, it asks it before installing anything. You answer it with the keyboard: the **Enter** key alone means yes (it is the letter in capitals of `[Y/n]`); **n** then **Enter** means no; **d** then **Enter** makes the window say what would be installed and where it would come from, then the question comes back. With no answer within two minutes, nothing is installed.
 
-- **Python is missing**: the window writes “Python is not installed on this computer. The suite needs it.”, then
-  “Install it now with winget, the Windows tool (source: Microsoft)?”. If you answer **y**, Windows installs Python
-  for you. If you answer no, the window writes “Nothing was installed.” and says where to get Python yourself
+- **Python is missing**: the window writes “Python is missing on this computer, or too old: the suite needs it.”, then “Install it now with winget (Microsoft)? [Y/n]  (d: details)”. If you press **Enter**, Windows installs Python for you, for your account only; the command then accepts the agreements of Microsoft and of the package for you (type **d** to read it first).
+  If you answer no, the window writes “Nothing was installed.” and says where to get Python yourself
   (python.org; tick the box “Add python.exe to PATH” in its installer), then do this step again.
 - **Reading PDF files**: step 5 of the [Windows page](installation.en.md) says what the question offers and what to
   answer.

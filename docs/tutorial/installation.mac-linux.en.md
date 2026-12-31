@@ -65,17 +65,12 @@ and only for this file. It is asked once. If the file still does not open, tell 
 **Python.** The launcher looks for **Python**, the program the suite is written in (version 3.11 to 3.14). If it is
 missing:
 
-- **Mac with Homebrew** (a tool for installing programs): the launcher asks "Install it now with Homebrew (brew
-  install python@3.14)? [y/N]". Type `y` and press **Enter**: it runs `brew install python@3.14`. Wait. Any other
-  answer, or **Enter** alone, means no: nothing is installed and the launcher stops.
+- **Mac with Homebrew** (a tool for installing programs): the launcher writes "Python is missing on this computer, or too old: the suite needs it.", then asks "Install it now with Homebrew? [Y/n]   (d: details)". Press **Enter**: it runs `brew install python@3.14`. Wait. If you type `n` then **Enter**, nothing is installed and the launcher stops.
 - **Mac without Homebrew**: the page python.org/downloads/macos opens. Download Python 3.14 from it, open the file and
   follow its installer, then double-click `lancer.command` again.
-- **Linux**: the launcher asks "Install it now with your system's package manager (administrator password asked)?
-  [y/N]". Type `y` and press **Enter**, then type your **administrator password** (nothing appears while you type it:
-  that is normal) and press **Enter**. It installs Python with your distribution’s package manager (apt, dnf, pacman or
-  zypper). Any other answer, or **Enter** alone, means no: nothing is installed and the launcher stops.
-- **The question is written in the language of your system** (French, English, German or Spanish; in French for any
-  other language), and the letter of yes is the one of that language: `o`, `y`, `j` or `s`.
+- **Linux**: the launcher writes the same sentence, then asks "Install it now with the system's package manager? [Y/n]   (d: details)". Press **Enter**, then type your **administrator password** (nothing appears while you type it: that is normal) and press **Enter**. It installs Python with your distribution’s package manager (apt, dnf, pacman or zypper). If you type `n` then **Enter**, nothing is installed and the launcher stops.
+- **The Enter key alone means yes**: it is the letter in capitals of `[Y/n]`. To read first the exact command and where the package comes from, type `d` then **Enter**: the launcher says it, then asks the question again. Python is then installed for the whole computer, not for your account alone. The question is written in the language of your system (French, English, German or Spanish; in French for any other language).
+- **PDF reading**: the launcher may then ask a second question, "Install them now? [Y/n]   (d: details)", about the libraries that read the PDF charts. Step 5 of the [Windows page](installation.en.md) says what it offers and what to answer.
 - **Python is there but too old**: the launcher says so, says what to install, then stops. Install Python 3.11 to 3.14,
   then start the launcher again.
 
