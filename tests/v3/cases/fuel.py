@@ -25046,14 +25046,14 @@ _RH_TOKENS = f"[...document.querySelectorAll('{FUEL} [data-rtsug] [role=option][
 _RH_VALUE = f"document.querySelector('{FUEL} [data-k=rtext]').value"
 
 
-def _rh_open(c):
+def _rh_open(c, towns=()):
     docs = flight_docs()
     for d in docs:
         if d[0].endswith('current_flight.json'):
             d[1]['route'] = {'text': '', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [dict(p) for p in _RH_ENDS], 'distanceNm': 106,
                              'trackDeg': 90}
             d[1]['level'] = {'ft': 6500}
-    c.open('fuel', docs=docs, aero_extra=_RH_EXTRA)
+    c.open('fuel', docs=docs, aero_extra=dict(_RH_EXTRA, cities=list(towns)))
     wait_quote(c)
     to_step(c, 1)
 
@@ -25073,7 +25073,8 @@ def _rh_type(c, text):
       'seven lines at most; nothing of the route is read or kept while typing', 'F', tags=('fuel', 'aerodb'), designs=('standard',),
       screens=False, langs4=False,
       rule='SOG-1005 lot A (user, 31 Dec 2026: « un truc qui trouve les points (proches d’abord) au fur et à mesure de la saisie »); '
-      'invented places; red before: nothing is proposed under two characters')
+      'invented places; red before: nothing is proposed under two characters. The ergonomist, 31 Dec 2026: the letter typed never waits '
+      'for the base: the first frame after a keystroke still shows the list it showed, the new one comes after it')
 def k3673(c):
     _rh_open(c)
     kept = c.doc('pilot/ABC/current_flight.json')['route']['text']
@@ -25086,6 +25087,13 @@ def k3673(c):
     line = c.js(f"document.querySelector('{FUEL} [data-rtsug] [data-token=XBA]').textContent")
     c.ok('°' in line and 'NM' in line, line, 'the line says bearing and distance from VALPE')
     c.eq(c.doc('pilot/ABC/current_flight.json')['route']['text'], kept, 'the route is read on leaving the field only', what='kept route')
+    c.js("""(() => { window.__rhFrame = null; const list = document.querySelector('%s [data-rtsug]'); document.addEventListener('input', () => {
+      const before = list.textContent; requestAnimationFrame(() => { window.__rhFrame = list.textContent === before; }); },
+      { capture: true, once: true }); })()""" % FUEL)
+    c.page.keyboard.type('B')
+    c.until('window.__rhFrame !== null', what='the first frame after the keystroke')
+    c.ok(c.js('window.__rhFrame'), c.js(_RH_TOKENS), 'the frame that shows the letter comes before the list is worked out')
+    c.until(f"({_RH_TOKENS})[0] === 'BELUN'", timeout=6000, what='then the list of « B »')
 
 
 @case('K3674', 'Route helper: a « / » typed right after a line taken stands against the point', 'F', tags=('fuel', 'aerodb'),
@@ -25104,13 +25112,18 @@ def k3674(c):
 @case('K3675', 'Route helper: a name between quotes, closed, is written as what the reader takes, and Ctrl+Z gives the name back', 'F',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
       rule='SOG-1005 lot A (user, 31 Dec 2026: « single ou double quote pour un nom vernaculaire, que tu convertis à la volée »); '
-      'invented reporting point; red before: the quoted name stays and is not understood')
+      'invented reporting point and town; red before: the quoted name stays and is not understood. A commune of the base of the device '
+      '(the user, 31 Dec 2026: « les coordonnées géographiques de la mairie de rennes »; the ergonomist: in beta 1) is a point of the route, '
+      'written as its coordinates')
 def k3675(c):
-    _rh_open(c)
+    _rh_open(c, towns=[{'name': 'Bourg Fictif', 'lat': 45.9, 'lon': 1.95, 'population': 9000}])
     _rh_type(c, "LFXC 'Pont Brume'")
     c.until(f"/^LFXC 4518N00148E ?$/.test({_RH_VALUE})", timeout=6000, what='the reporting point of that name, written as coordinates')
     c.page.keyboard.press('Control+z')
     c.until(f"{_RH_VALUE}.includes('Pont Brume')", what='undo gives the name back')
+    _rh_fill(c, '')
+    _rh_type(c, "LFXC 'Bourg Fictif'")
+    c.until(f"/^LFXC 4554N00157E ?$/.test({_RH_VALUE})", timeout=6000, what='the town of that name, written as coordinates')
 
 
 @case('K3676', 'Route helper: the words of the rules: IFR with its group before IFR alone; no DCT after a point given as coordinates',
