@@ -28858,7 +28858,7 @@ def k3385(c):
 def _k3385(c, tone):
     import importlib
     M = importlib.import_module('cases.maps_recode')
-    c.open('maps?view=-1.31,47.045,-1.29,47.055', docs=M.fdocs(M.flight()) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False,
+    c.open('maps?view=-1.31,47.045,-1.29,47.055', docs=M.fdocs(M.flight()) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {'vfr': {'adfHeli': True}}}, 'cache']], flight=False,
            airfields=True, aero_extra={'aerodromes': M._K2378_HELI, 'cells': M._COV_CELLS}, wait=False, tone=tone)
     c.ready('maps', sheet=True)
     c.js(M._K184X_IMPORT)
