@@ -30682,10 +30682,11 @@ def k3613(c):
 # the sentence and the label that the ergonomist gave on 31 Dec 2026, word for word (the case never reads them back from the source it tests)
 _AUTOBASE_WORDS = {
     'autoBase': ['Tenir ma base à jour d’office', 'Keep my base up to date automatically', 'Meine Basis automatisch aktuell halten', 'Mantener mi base al día automáticamente'],
-    'autoBaseSay': ['Décochée : rien n’est relu sans votre geste et un cycle plus récent n’est plus signalé. Les données gardées restent utilisables.',
-                    'Unticked: nothing is read again without your gesture and a newer cycle is no longer signalled. The data kept stay usable.',
-                    'Ohne Häkchen: Nichts wird ohne Ihre Aktion neu gelesen, und ein neuerer Zyklus wird nicht mehr gemeldet. Die vorhandenen Daten bleiben nutzbar.',
-                    'Sin marcar: nada se relee sin su gesto y ya no se señala un ciclo más reciente. Los datos guardados siguen siendo utilizables.']}
+    'autoBaseSay': [
+        'Décochée : votre base n’est mise à jour qu’à votre geste et un cycle plus récent n’est plus signalé. Les données gardées restent utilisables. La météo et les routes NAT du jour ne dépendent pas de cette case.',
+        'Unticked: your base is updated only at your request, and a newer cycle is no longer flagged. The data you keep stays usable. The day’s weather and NAT tracks do not depend on this box.',
+        'Nicht angekreuzt: Ihre Datenbasis wird nur auf Ihre Anforderung aktualisiert, und ein neuerer Zyklus wird nicht mehr gemeldet. Die behaltenen Daten bleiben nutzbar. Das Wetter und die NAT-Routen des Tages hängen nicht von diesem Kästchen ab.',
+        'Desmarcada: su base solo se actualiza cuando usted lo pide y ya no se señala un ciclo más reciente. Los datos guardados siguen siendo utilizables. La meteorología y las rutas NAT del día no dependen de esta casilla.']}
 
 
 @case('K3509', 'Settings › Offline data: the box « Keep my base up to date automatically » — the label and the sentence under it are the four words the ergonomist gave (a sentence under a field is `.f-field-say`), the box is TICKED by default (no key, a key at true, or any other word than false), UNTICKED only by `autoBase: false` of `device/settings.json`, and the screen draws no « stale base » signal of its own when it is unticked',
