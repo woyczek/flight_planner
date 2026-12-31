@@ -28705,14 +28705,14 @@ def k3659(c):
 # the VAC of LFXC and the uncalibrated inset AeroDB gives as a sheet of its page (drawing « plan », georef null, why « no-thresholds »); o.page / o.plan say
 # whether the whole page and its inset are calibrated, o.two adds a second page read and not calibrated
 _K3663_SET = r"""([sha]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'https://charts.invalid/LFXC/VAC.pdf';
-  window.__k3663 = { page: true, plan: false, two: false };
+  window.__k3663 = { page: true, plan: false, two: false, heli: false };
   S.ctx.launcherState = () => 'up'; S.ctx.level = 3;
   const geo = { origin: 'manual', method: 'invented', datum: 'WGS84', frame: 'bl', box: [100, 100, 500, 300], corners: [[-1.2, 46.2], [-0.8, 46.2], [-0.8, 46.6], [-1.2, 46.6]] };
-  A.chartUrl = async (p, q) => { const u = p.icao === 'LFXC' && p.kind === 'VAC' ? U : null; return u && q?.detail === true ? { url: u, cycle: '2026-11-26', outdated: false } : u };
-  const page = (n, cal, more) => ({ sha256: sha, page: n, aerodrome: 'LFXC', genres: ['VAC'], title: 'AD-2.LFXC', titleFrom: 'file', genreFrom: 'published',
+  A.chartUrl = async (p, q) => { const u = p.icao === 'LFXC' && p.kind === (window.__k3663.heli ? 'VACH' : 'VAC') ? U : null; return u && q?.detail === true ? { url: u, cycle: '2026-11-26', outdated: false } : u };
+  const page = (n, cal, more) => ({ sha256: sha, page: n, aerodrome: 'LFXC', genres: [window.__k3663.heli ? 'VACH' : 'VAC'], title: window.__k3663.heli ? 'AD-3.LFXC' : 'AD-2.LFXC', titleFrom: 'file', genreFrom: 'published',
     state: 'current', cycle: '2026-11-26', bytes: 1000, georef: cal ? geo : null, ...more });
   A.chartPages = async icao => { const o = window.__k3663; return icao !== 'LFXC' ? { state: 'paired' } : { state: 'ok', built: '2026-12-31T08:00:00Z', procedures: {},
-    pages: [page(1, o.page, {}), page(1, o.plan, { drawing: 'plan', drawingBox: [10, 10, 90, 90], ...(o.plan ? {} : { why: 'no-thresholds' }) }),
+    pages: [page(1, o.page, {}), page(1, o.plan, { drawing: 'plan', drawingBox: [10, 10, 90, 90], ...(o.plan ? {} : { cause: 'no-thresholds' }) }),
       ...(o.two ? [page(2, false, {})] : [])] } };
   A.procedures = async () => []; A.chartOnly = async () => [];
   A.chartsLocal = async () => ({ state: 'ok', vac: 1, aerodromes: { LFXC: 'read' } });
@@ -28720,17 +28720,21 @@ _K3663_SET = r"""([sha]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = 'ht
   A.openChart = u => { window.__k3663open = u; return Promise.resolve({ via: 'launcher', kept: 'kept' }) };
   S.adCharts = null; S.laid = null; S.adChartsUp = null;
   return true }"""
-# the rows of the section: title, « Superposer » or not, the state of an inset row and its link, any other line
+# the rows of the section: title, « Superposer » or not, the state of an inset row and its link, the phrase of the chart glued to its page's row, any other line;
+# a phrase of the chart left under the list: ['foot', its text]
 _K3663_SEEN = r"""() => { const T = e => e ? e.textContent.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim() : null;
-  return [...document.querySelectorAll('[data-ad-charts] > .mp-fl-in > ul > li')].map(li => li.dataset.chartKind
-    ? [T(li.querySelector('.mp-fl-t')), !!li.querySelector('[data-lay]'), T(li.querySelector('[data-chart-inset]')), li.querySelector('[data-chart-inset] a[data-calibrate]')?.getAttribute('href') || null]
-    : [T(li)]) }"""
+  return [...[...document.querySelectorAll('[data-ad-charts] > .mp-fl-in > ul > li')].map(li => li.dataset.chartKind
+    ? [T(li.querySelector('.mp-fl-t')), !!li.querySelector('[data-lay]'), T(li.querySelector('[data-chart-inset]')), li.querySelector('[data-chart-inset] a[data-calibrate]')?.getAttribute('href') || null,
+       T(li.querySelector('.mp-fl-kept[data-cause]'))]
+    : [T(li)]), ...[...document.querySelectorAll('[data-ad-charts] > .mp-fl-in > p[data-cause]')].map(p => ['foot', T(p)])] }"""
 
 
-@case('K3663', 'The uncalibrated inset of a VAC page (AeroDB: a sheet `drawing: « plan »`, no calage) has ITS row in « Cartes » of the aerodrome sheet, right under its page\'s row, named like the '
-      'calibrated plan sheet (« … · plan du terrain »), « gardée sur ce poste, non calée » and « Caler à la main » (&drawing=plan), no « Superposer »; calibrated, unchanged', 'K',
+@case('K3663', 'The uncalibrated inset of a VAC or VACH page (AeroDB: a sheet `drawing: « plan »`, no calage) has ITS row in « Cartes » of the aerodrome sheet, right under its page\'s row, '
+      'named by `planWordOf` (« … · plan du terrain », « … · encart » for a heliport), its cause and « Caler à la main » (&drawing=plan) on ITS row, no « Superposer »; the phrase of the '
+      'VAC glued to the row of its page, never under the inset; calibrated, unchanged', 'K',
       tags=('maps',), designs=('standard',), night=False,
-      rule='The ergonomist, 31 Dec 2026 (SOG-1000): the inset sheet of a VAC/VACH page is listed even when it is not calibrated (it was shown nowhere). Invented LFXC')
+      rule='The ergonomist, 31 Dec 2026 (SOG-1000): the inset sheet of a VAC/VACH page is listed even when it is not calibrated (it was shown nowhere); « encart » for a heliport '
+      '(BUGS\' isInsetSheet / planWordOf in kept_charts.js); each row carries its state and its link. Invented LFXC')
 def k3663(c):
     import hashlib
     s = hashlib.sha256(b'k3663').hexdigest()
@@ -28744,7 +28748,8 @@ def k3663(c):
     c.js(_K2714_PIN)
     c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && !!window.__mp.S.adCharts?.data", timeout=15000, what='the card of LFXC and its charts read')
     c.wait(300)
-    v, kept = 'Approche à vue (VAC)', 'gardée sur ce poste, non calée Caler à la main'
+    v, cal = 'Approche à vue (VAC)', ' Caler à la main'
+    ends = 'extrémités de piste introuvables' + cal
     href = f'?app=maintenance#data?view=planches&icao=LFXC&sha={s}&drawing=plan&hand=1'
 
     def again(**o):
@@ -28756,22 +28761,32 @@ def k3663(c):
         c.js("() => { document.querySelector('[data-ad-charts]').scrollIntoView({ block: 'center' }); return true }")
         c.wait(300)
         c.shot(f'{name}_{c.width}_fr.png')
-    # 1. the page calibrated, its inset not: the row of the inset under it
-    c.eq(c.js(_K3663_SEEN), [[v, True, None, None], [f'{v} · plan du terrain', False, kept, href]],
-         'the calibrated VAC, then its inset: its own row, « non calée », « Caler à la main » on the plan, no « Superposer » (red before: one row, the inset nowhere)', what='inset')
+    # 1. the page calibrated, its inset not: the row of the inset under it, its cause on its row
+    c.eq(c.js(_K3663_SEEN), [[v, True, None, None, None], [f'{v} · plan du terrain', False, ends, href, None]],
+         'the calibrated VAC, then its inset: its own row, its cause, « Caler à la main » on the plan, no « Superposer »', what='inset')
     shot('K3663_inset')
     c.tap('[data-ad-charts] li:has([data-chart-inset]) a.mp-fl-open')
     c.until("() => !!window.__k3663open", timeout=3000, what='the title of the inset')
     c.eq(c.js("() => window.__k3663open"), 'https://charts.invalid/LFXC/VAC.pdf', 'its title opens the chart like the other rows (AeroDB.openChart)', what='open')
     # 2. a second page not calibrated: the grouped line stays under the last sheet, the inset under its page
-    c.eq(again(two=True), [[f'{v} · page 1', True, None, None], [f'{v} · page 1 · plan du terrain', False, kept, href],
+    c.eq(again(two=True), [[f'{v} · page 1', True, None, None, None], [f'{v} · page 1 · plan du terrain', False, ends, href, None],
                            ['1 autre page de cette VAC n’est pas calée.']], 'the inset right under its page; the grouped line of the other pages after it', what='more')
-    # 3. the page not calibrated either: the inset under the row of the chart
-    c.eq(again(two=False, page=False), [[v, False, None, None], [f'{v} · plan du terrain', False, kept, href]],
-         'neither calibrated: the row of the VAC, then the row of its inset', what='neither')
+    # 3. the page not calibrated either: the phrase of the VAC on the row of its page, then the row of the inset with its own state and link (red before: the phrase
+    # of the VAC under the inset's row)
+    c.eq(again(two=False, page=False), [[v, False, None, None, 'VAC non superposable : son calage automatique a échoué.' + cal],
+                                        [f'{v} · plan du terrain', False, ends, href, None]],
+         'neither calibrated: the row of the VAC with its phrase and its link, then the row of its inset with its own', what='neither')
     shot('K3663_neither')
-    # 4. the witness: the inset calibrated, as before: one row per sheet, each with « Superposer »
-    c.eq(again(page=True, plan=True), [[v, True, None, None], [f'{v} · plan du terrain', True, None, None]],
+    # 4. a heliport (VACH, AD-3), neither calibrated: « encart », « pas de piste pour la caler » (red before: « plan du terrain », the ends of a runway)
+    seen = again(heli=True)
+    h = 'Approche à vue hélicoptères (VACH)'
+    c.eq([r[0] for r in seen], [h, f'{h} · encart'], 'the second row of a heliport is « encart », never « plan du terrain »', what='heli word')
+    c.eq([r[1:] for r in seen], [[False, None, None, 'VACH non superposable : son calage automatique a échoué.' + cal],
+                                 [False, 'pas de piste pour la caler' + cal, href, None]],
+         'the heliport: the phrase on the row of its page, the inset says it has no runway to be calibrated on', what='heli')
+    shot('K3663_heli')
+    # 5. the witness: the inset calibrated, as before: one row per sheet, each with « Superposer »
+    c.eq(again(heli=False, page=True, plan=True), [[v, True, None, None, None], [f'{v} · plan du terrain', True, None, None, None]],
          'the plan sheet calibrated: unchanged, one row with « Superposer »', what='witness')
     shot('K3663_witness')
     c.check_errors()

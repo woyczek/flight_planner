@@ -40,8 +40,9 @@ import {
   MAX_PERCENT
 } from '../../frame/lib/opacity_slider.js'; // le curseur commun, celui du calage de Maintenance › Cartes : pas de jumeau ici
 import {
-  PLAN_WORD
-} from '../../frame/lib/kept_charts.js'; // « plan du terrain », le mot de Cartes (une seule source)
+  isInsetSheet,
+  planWordOf
+} from '../../frame/lib/kept_charts.js'; // « plan du terrain » ou « encart » (SOG-1000) : le critère et le mot de Cartes, une seule source
 
 export const MAX_BYTES = 32 * 1024 * 1024,
   MAX_PX = 16e6,
@@ -164,7 +165,7 @@ export function overlaysOf(read, kind, rec) {
       cal = calOf(g);
     return {
       id: keyOf(page), // le geste, la carte posée et son échec : la feuille, jamais sa voisine de la même page
-      ...namedSheet(read, page),
+      ...namedSheet(read, page, kind),
       origin: ORIGINS.includes(g.origin) ? g.origin : '',
       cycle: typeof page.cycle === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(page.cycle) ? page.cycle : null,
       outdated: page.outdated === true,
@@ -178,13 +179,17 @@ export function overlaysOf(read, kind, rec) {
 }
 
 /** De quoi nommer la feuille d'une page de l'index (sheetParts), calée ou non : sa clé, son titre lu sur la page et le nombre de pages-cartes de son fichier. */
-function namedSheet(read, page) {
+function namedSheet(read, page, kind) {
   const t = typeof page.title === 'string' ? page.title.replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) : '';
   return {
     sha256: page.sha256,
     page: page.page,
     sight: page.sight === 'landing' ? 'landing' : '', // « atterrissage à vue » : son nom (sheetParts)
     drawing: page.drawing === 'plan' ? 'plan' : '', // la feuille plan de la page : le lien de la marque l'ouvre (SOG-0961)
+    // de quoi dire le mot de sa feuille plan (planWordOf, kept_charts.js : « encart » pour une hélistation ou un encart, SOG-1000) : la sorte de sa ligne et le nom
+    // de son fichier, jamais montrés
+    kind: kind === 'VAC' || kind === 'VACH' ? kind : '',
+    file: t,
     // les pages entières de son fichier qui sont des cartes (courantes, pas jugées « pas un plan »), calées ou non : le nom d'une feuille dit son numéro de page dès
     // qu'il y en a plusieurs, quel que soit le nombre de feuilles calées (l'ergonome, 23 déc. 2026 : jamais un rang, qui changeait quand une autre page se calait)
     sheets: new Set(read.pages.filter(p => p?.sha256 === page.sha256 && p.drawing !== 'plan' && p.state === 'current' && p.cause !==
@@ -200,14 +205,26 @@ export function insetsOf(read, kind) {
   return read.pages.filter(p => p?.state === 'current' && p.drawing === 'plan' && !p.georef && p.cause !== 'not-a-map' && Array.isArray(p
         .genres) && p.genres.includes(kind) && typeof p.sha256 === 'string' && SHA.test(p.sha256) && Number.isInteger(p.page) && p.page >=
       1)
-    .sort((x, y) => x.page - y.page).map(p => namedSheet(read, p));
+    .sort((x, y) => x.page - y.page).map(p => {
+      const l = namedSheet(read, p, kind);
+      // la cause de la feuille non calée, un code d'AeroDB (lu par uncalWhy, jamais montré tel quel) ; sans piste, la feuille d'un encart a SA clé (le critère
+      // de Cartes, isInsetSheet : « pas de piste pour la caler », l'ergonome, 31 déc. 2026)
+      return {
+        ...l,
+        cause: p.cause === 'no-thresholds' && isInsetSheet({
+          drawing: l.drawing,
+          kind: l.kind,
+          name: l.file
+        }) ? 'no-thresholds-inset' : typeof p.cause === 'string' ? p.cause : ''
+      };
+    });
 }
 
 /** Le nom d'une feuille à l'écran, le même sur sa ligne, sur la pastille de la carte posée et à son retour au montage (layAgain) : `title`, les mots de la carte ;
  *  `l`, la feuille d'overlaysOf ; `alone`, la seule feuille calée de sa ligne ; `kind`, la sorte de la ligne. Plusieurs feuilles : son titre lu dans l'index, sinon
  *  « {title} · page {n} » quand son fichier a plusieurs pages-cartes, n le NUMÉRO DE PAGE du PDF, celui de Maintenance › Cartes (l'ergonome, 23 déc. 2026 : avant,
  *  « feuille n », son rang parmi les feuilles calées) ; seule, les mots de la carte, avec « · page {n} » pour une VAC (VACH) dont le fichier a d'autres pages-cartes.
- *  Le plan d'une page : le nom de sa page, puis « · plan du terrain ». */
+ *  Le plan d'une page : le nom de sa page, puis « · plan du terrain », ou « · encart » pour une hélistation ou un encart (planWordOf, SOG-1000). */
 export function sheetTitle(title, l, alone, kind, desig) {
   const p = sheetParts(title, l, alone, kind, desig);
   return [p.lead, p.tail].filter(Boolean).join(' · ');
@@ -228,7 +245,11 @@ export function sheetParts(title, l, alone, kind, desig = '') {
     num = alone ? l.sheets > 1 && (kind === 'VAC' || kind === 'VACH') : !l.name && l.sheets > 1;
   return {
     lead,
-    tail: [num ? page : '', l.drawing === 'plan' ? tt(PLAN_WORD) : ''].filter(Boolean).join(' · '),
+    tail: [num ? page : '', l.drawing === 'plan' ? tt(planWordOf({
+      drawing: l.drawing,
+      kind: l.kind,
+      name: l.file
+    })) : ''].filter(Boolean).join(' · '),
     generic: lead === words,
     short: lead === words && desig ? desig : lead
   };

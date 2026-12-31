@@ -74,7 +74,8 @@ import {
 import {
   keptState,
   calibrateGesture,
-  uncalCause
+  uncalCause,
+  uncalWhy
 } from '../../frame/lib/kept_charts.js'; // l'état d'une carte gardée non lue (lecture échouée, pas encore lue), les mots de Maintenance › Cartes
 import {
   isCode
@@ -223,7 +224,8 @@ function insetRows(rows, read, icao) {
           sha: l.sha256,
           page: l.page,
           drawing: 'plan'
-        }
+        },
+        insetWhy: l.cause // sa cause (insetsOf), dite sur SA ligne
       });
     }
   }
@@ -993,7 +995,9 @@ export function rowHtml(r, said = false, rep = null) {
     gone = r.lay && S.layFail?.has(r.lay.id) ? tt(TX.flLayAbsent).split(/\{a\}|\{\/a\}/) : null,
     // SOG-0999 : l'original repris d'office (chart_overlay.js refetch) — la phrase seule, sans lien ni bouton
     again = r.lay && S.layRefetch === r.lay.id ? tt(TX.flLayRefetch) : '',
-    keptLine = r.inset ? `<span class="mp-fl-kept" data-chart-inset>${esc(tt(TX.flChartKept))}${calibrateHtml(r.inset)}</span>` : whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : again ? `<span class="mp-fl-kept" data-lay-refetch>${esc(again)}</span>` : gone ?
+    // SOG-1000 (l'ergonome, 31 déc. 2026) : chaque ligne porte SON état et SON lien — la phrase de la VAC (VACH) sur la ligne de sa page quand un encart la suit (termBody) ;
+    // l'encart, sa cause (« pas de piste pour la caler »), sinon « gardée sur ce poste, non calée », puis « Caler à la main » sur SA feuille
+    keptLine = r.say ? `<span class="mp-fl-kept" data-cause="${r.kind === 'VACH' ? 'vach' : 'vac'}">${r.say}</span>` : r.inset ? `<span class="mp-fl-kept" data-chart-inset>${esc(tt(uncalWhy(r.insetWhy) || TX.flChartKept))}${calibrateHtml(r.inset)}</span>` : whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : again ? `<span class="mp-fl-kept" data-lay-refetch>${esc(again)}</span>` : gone ?
     `<span class="mp-fl-kept" data-lay-absent>${esc(gone[0])}<a class="mp-fl-open" href="${esc(r.url)}"${isCode(r.icao || '') ? ` data-icao="${esc(r.icao)}"` : ''} target="_blank" rel="noopener noreferrer">${esc(gone[1] || '')}</a>${esc(gone[2] || '')}</span>` : st ?
     `<span class="mp-fl-kept" data-chart-kept-state="${esc(r.keptSt.state)}"${r.aside ? ' data-chart-aside' : ''}${r.keptSt.cause ? ` title="${esc(tt(r.keptSt.cause))}"` : ''}>${esc(st)}</span>${['retry', 'read'].includes(r.keptSt.gesture?.code) && isCode(r.icao || '') ? ` <button type="button" class="f-btn f-link" data-chart-retry="${esc(r.icao)}"${r.aside ? ` data-sha256="${esc(r.aside)}"` : ''}>${esc(tt(r.aside ? r.keptSt.gesture.label : TX.flReadAll))}</button>` : ''}` : kept ?
     `<span class="mp-fl-kept" data-chart-kept="${kept}">${esc(tt(kept === 'reading' ? acr === 'IAC' ? TX.flChartReading : TX.flChartReadingRead : r.notMap ? TX.flChartKeptOnly : TX.flChartKept))}</span>` : '',
@@ -1219,11 +1223,23 @@ export function termBody(scope, d) {
     vachRow = d.rows.some(r => r.kind === 'VACH') && !d.rows.some(r => r.kind === 'VACH' && r.lay),
     vach = !pdfCause && d.known && vachRow && d.read.VACH > 0 ? noCalHtml('VACH', d.calAt?.VACH, false, d.calWhy?.VACH) : null,
     // la cause dite, la ligne « pas encore calée » de la même carte se tait : une seule raison
-    rows = vac || vach ? d.rows.map(r => (vac && r.kind === 'VAC') || (vach && r.kind === 'VACH') ? {
+    told = vac || vach ? d.rows.map(r => (vac && r.kind === 'VAC') || (vach && r.kind === 'VACH') ? {
       ...r,
       told: true
     } : r) : d.rows,
-    nolay = (vac ? `<p class="f-muted mp-fl-say" data-cause="vac">${vac}</p>` : '') + (vach ?
+    // SOG-1000 (l'ergonome, 31 déc. 2026) : chaque ligne porte son état et son lien collés à elle — la phrase de la VAC (VACH) passe sur la ligne de la page que suit
+    // son encart non calé, jamais sous la ligne de l'encart ; sans encart, sa place d'avant, sous la liste
+    glued = new Set(),
+    rows = told.map((r, i) => {
+      const say = r.kind === 'VAC' ? vac : r.kind === 'VACH' ? vach : null;
+      if (!say || r.inset || glued.has(r.kind) || !(told[i + 1]?.inset && told[i + 1].kind === r.kind)) return r;
+      glued.add(r.kind);
+      return {
+        ...r,
+        say
+      };
+    }),
+    nolay = (vac && !glued.has('VAC') ? `<p class="f-muted mp-fl-say" data-cause="vac">${vac}</p>` : '') + (vach && !glued.has('VACH') ?
       `<p class="f-muted mp-fl-say" data-cause="vach">${vach}</p>` : '') || (why ? `<p class="f-muted mp-fl-say" data-nolay="${d.noLay}">${esc(tt(why))}</p>` : '');
   const rep = repeated(rows);
   return `<div class="mp-fl-in">${away}${head}${unread}${rows.length ? `<ul class="mp-fl-charts">${rows.map(r => rowHtml(r, allOld !== null, rep)).join('')}</ul>${causeFoot(rows, d.icao)}` : ''}${nolay}${subs}</div>`;
