@@ -2197,7 +2197,7 @@ def k2652(c):
     c.eq(results, {'package, local record right': (None, 'shipped', 'package'), 'package, manifest digest wrong': (None, 'shipped', 'package'),
                    'local record of another module': (None, 'hash', 'local'), 'no manifest, no record': (None, 'unrecorded', 'local')},
          'a shipped module is judged on its manifest alone (here its sources, then its digest, refuse it: « shipped »), a module of this workstation on its record alone', what='paths')
-    c.eq((state['source'], state['provenance'], line), ('package', 'ferme', rust_core.line('shipped')), 'a shipped module refused: source « package », the console says « livré n’est pas reconnu »', what='shipped')
+    c.eq((state['source'], state['provenance'], line), ('package', 'ferme', rust_core.line('shipped-archive')), 'a shipped module refused: source « package », the console says « livré n’est pas reconnu » (this checkout: the archive form, K3610)', what='shipped')
     c.eq(hashlib.sha256(body).hexdigest() != manifest['sha256'], True, 'the fixture: the manifest digest is not the one of the bytes', what='fixture')
 
 
@@ -2366,9 +2366,9 @@ def k2655(c):
         seen['the line itself raises'] = L.engine_line()
     finally:
         rust_core.console_line = saved
-    c.eq(seen, {'rust': W['rust'], 'rust after a computation': W['rust'], 'absent': W['absent'], 'chosen': W['chosen'], 'shipped hash': W['shipped'],
-                'shipped': W['shipped'], 'local hash': W['hash'], 'unrecorded': W['unrecorded'],
-                'shipped refused first load': W['shipped'], 'local sources': W['sources'], 'local error': W['error'], 'timeout': W['error'],
+    c.eq(seen, {'rust': W['rust'], 'rust after a computation': W['rust'], 'absent': W['absent'], 'chosen': W['chosen'], 'shipped hash': W['shipped-archive'],
+                'shipped': W['shipped-archive'], 'local hash': W['hash'], 'unrecorded': W['unrecorded'],
+                'shipped refused first load': W['shipped-archive'], 'local sources': W['sources'], 'local error': W['error'], 'timeout': W['error'],
                 'raises': W['unread'], 'not a dict': W['unread'], 'the line itself raises': W['unread']}, 'each state its sentence; an error says only « état non lu »', what='lines')
     c.eq(W['absent'].count(rust_core.script_for()), 1, 'the steps name the command as is (the script of this system, K2683)', what='command')
     c.eq([k for k, v in W.items() if re.search(r'[A-Za-z]:[\\/]|Users|SynologyDrive', v) or not v.startswith('Moteur de route : ')], [], 'every sentence begins with « Moteur de route : », no path of a workstation', what='words')
@@ -2417,7 +2417,9 @@ def k2656(c):
     waiting = ('sources', 'error')
     shared = head + _diag_fr(diag, 'engPython').rstrip('.')
     c.eq([k for k in waiting if not W[k].startswith(shared + ' (')], [], 'the sentences the Diagnostic does not have yet begin as its Python sentence', what='waiting')
-    recognised = ('hash', 'unrecorded', 'shipped')      # the three of the integrity check: « Python. » then the sentence of the ergonomist
+    c.eq([W['absent-offered'].startswith(head + _diag_fr(diag, 'engNone') + ' '), W['absent-none']], [True, head + _diag_fr(diag, 'engNone') + ' Les calculs de route sont plus lents.'],
+         'no module, by the form (K3610): engNone then its remedy, or no remedy at all', what='absent by form')
+    recognised = ('hash', 'unrecorded', 'shipped', 'shipped-archive')      # the integrity check: « Python. » then the sentence of the ergonomist
     c.eq([k for k in recognised if not W[k].startswith(head + _diag_fr(diag, 'engPython') + ' ')], [], 'the three refusals of the check begin with the Diagnostic\'s Python sentence itself', what='refusals')
     words = {'Réglages': "device: ['Réglages'" in app, 'À propos': "about: ['À propos'" in diag, 'Diagnostic': "diag: ['Diagnostic'" in diag}
     c.eq([k for k, v in words.items() if not v], [], 'the place named is made of the words of the screens (frame/app.js device, diagnostic.js about and diag)', what='place')
@@ -2592,10 +2594,12 @@ def k2683(c):
         'hash': 'Moteur de route : Python. Le module compilé de ce poste n’est pas reconnu : il n’est pas chargé. Pour le refaire, lanceur arrêté : {script}.',
         'unrecorded': 'Moteur de route : Python. Un module compilé est présent sans relevé de ce poste : il n’est pas chargé. Pour l’enregistrer, lanceur arrêté : {script}.',
         'shipped': 'Moteur de route : Python. Le module compilé livré n’est pas reconnu : il n’est pas chargé. Réinstallez la suite pour le retrouver.',
+        'shipped-archive': 'Moteur de route : Python. Le module compilé livré n’est pas reconnu : il n’est pas chargé. Pour le reprendre : Données, « Moteur de route ».',
     }
     exact = lambda k, s: words[k].replace('{script}', s)
+    c.eq({k: rust_core.LINES[k] for k in words}, words, 'the ergonomist\'s exact words (« shipped » for an installed suite, « shipped-archive » for the archive: K3610)', what='sentences')
     c.eq(said, {'no record, no manifest': (True, exact('unrecorded', win), exact('unrecorded', nix)), 'malformed record': (True, exact('hash', win), exact('hash', nix)),
-                'record of other bytes': (True, exact('hash', win), exact('hash', nix)), 'shipped, not recognised': (True, exact('shipped', win), exact('shipped', nix))},
+                'record of other bytes': (True, exact('hash', win), exact('hash', nix)), 'shipped, not recognised': (True, exact('shipped-archive', win), exact('shipped-archive', nix))},      # this checkout: the archive form (K3610)
          'the ergonomist\'s exact words, the script of each system; status() carries a closed code', what='words')
     systems = ('win32', 'linux', 'darwin', 'freebsd')
     scripts = {s: rust_core.script_for(s) for s in systems}
@@ -2934,9 +2938,9 @@ def k3354(c):
             out['a system off the table'] = rust_core.package_expected()
         finally:
             _restore(rust_core, saved)
-    c.eq(out, {'no manifest': None, 'agrees': True, **{k: {} for k in out if k not in ('no manifest', 'agrees')}},
-         'None without a manifest, the manifest when all agree, {} otherwise', what='judged')
-    c.eq((len(lines), [l for l in lines if 'recompil' in l or 'compiler_coeur' in l]), (len(out) - 2, []),
+    c.eq(out, {'no manifest': None, 'agrees': True, 'a system off the table': None, **{k: {} for k in out if k not in ('no manifest', 'agrees', 'a system off the table')}},
+         'None without a manifest or off the table (no shipped module there, never « shipped »: Sécurisation, 31 Dec 2026), the manifest when all agree, {} otherwise', what='judged')
+    c.eq((len(lines), [l for l in lines if 'recompil' in l or 'compiler_coeur' in l]), (len(out) - 3, []),
          'one line in the journal per refusal, never « recompiler »', what='journal')
 
 
@@ -4307,3 +4311,74 @@ def k3368(c):
                           'manifest': 'manifest', 'system': 'system'}, 'one closed code per refusal; the module read only when asked', what='verdict')
     c.eq([set(v for v in out['verdict'].values() if isinstance(v, str)) <= set(rust_core.VERDICTS), out['package_expected says the verdict']],
          [True, ({}, True)], 'the codes are those of VERDICTS; the loader refuses with the same judgment and says its detail in the journal', what='shared')
+
+
+@case('K3610', 'Route engine, the remedy of the console line follows the form of the suite and what its version offers (rust_core.console_line, '
+      'where): the cause and its sentence unchanged; an installed suite whose version offers a module to this system, the module refused or missing: '
+      '« Réinstallez la suite »; installed, none offered: no remedy at all; the archive, a shipped module refused: « Pour le reprendre : Données »; '
+      'the archive, no module, one offered: « Pour l’avoir : Données »; none offered: the script as before; an installed suite never names a script',
+      'K', static=True, tags=('route-core',),
+      rule='The ergonomist (31 Dec 2026, states A to D): the criterion is version.json[route_core] for this system, not the table; no new cause, the '
+           'Diagnostic untouched; an installed pilot cannot compile in the tree')
+def k3610(c):
+    import json
+    import tempfile
+    from pathlib import Path
+    engine, rust_core = _engine()
+    import state_home
+    W = {k: rust_core.line(k) for k in rust_core.LINES}
+
+    def state(**k):
+        return lambda: dict(dict(engine='python', ready=False, cause=None, when=None, built=False, source=None, provenance=None), **k)
+    states = {'absent': state(cause='absent'), 'shipped': state(cause='shipped', source='package'), 'package hash': state(cause='hash', source='package'),
+              'package error': state(cause='error', source='package'), 'local hash': state(cause='hash', source='local'),
+              'unrecorded': state(cause='unrecorded', source='local'), 'local error': state(cause='error', source='local'), 'chosen': state(cause='chosen'),
+              'rust': state(ready=True, source='package')}
+    lines = {}
+    for place in ((True, True), (True, False), (False, True), (False, False)):
+        lines[place] = {name: next((k for k, v in W.items() if v == rust_core.console_line(read, place=place)), None) for name, read in states.items()}
+    refused = {'shipped', 'package hash', 'package error'}
+    want = {(True, True): {**{n: 'shipped' for n in refused | {'absent', 'local hash', 'unrecorded'}}, 'local error': 'error'},
+            (True, False): {**{n: 'absent-none' for n in refused | {'absent', 'local hash', 'unrecorded'}}, 'local error': 'error'},
+            (False, True): {**{n: 'shipped-archive' for n in refused}, 'absent': 'absent-offered', 'local hash': 'hash', 'unrecorded': 'unrecorded', 'local error': 'error'},
+            (False, False): {**{n: 'shipped-archive' for n in refused}, 'absent': 'absent', 'local hash': 'hash', 'unrecorded': 'unrecorded', 'local error': 'error'}}
+    for place in want:
+        want[place].update(chosen='chosen', rust='rust')
+    c.eq({'%s %s' % ('installed' if i else 'archive', 'offered' if o else 'none'): v for (i, o), v in lines.items()},
+         {'%s %s' % ('installed' if i else 'archive', 'offered' if o else 'none'): v for (i, o), v in want.items()},
+         'A: archive, refused → « Pour le reprendre » ; B: installed and offered, refused or missing → « Réinstallez » ; C1: archive, none, offered → « Pour l’avoir » ; '
+         'C2: archive, none offered → the script ; D: installed, none offered → no remedy', what='A to D')
+    c.eq([k for (i, o), v in lines.items() if i for k in set(v.values()) if rust_core.script_for() in W.get(k, '') or 'Rust installé' in W.get(k, '')], [],
+         'an installed suite never names a script nor Rust', what='installed: no script')
+    c.eq([W['shipped-archive'].endswith('Pour le reprendre : Données, « Moteur de route ».'), W['absent-offered'].endswith('Pour l’avoir : Données, « Moteur de route ».'),
+          W['absent-none'].endswith('plus lents.')], [True, True, True], 'the words of the ergonomist', what='words')
+    out = {}
+    with tempfile.TemporaryDirectory() as td:
+        saved = dict(SUITE=rust_core.SUITE, VERSION=rust_core.VERSION, system=rust_core.system, SHIPPED=rust_core.SHIPPED, CHEMIN=rust_core.CHEMIN)
+        try:
+            suite = Path(td)
+            rust_core.SUITE, rust_core.VERSION = suite, None
+            rust_core.system = lambda *a: ('linux-x86_64', 'x86_64-unknown-linux-gnu')
+            out['repo-like'] = rust_core.where()
+            (suite / 'version.json').write_text(json.dumps({'version': '6.0.0-beta.1-g0123456789', 'route_core': {'windows-x86_64': 'a' * 64}}), encoding='utf-8')
+            (suite / state_home.MARKER).write_text('deb\n', encoding='utf-8')
+            out['installed, another system offered'] = rust_core.where()
+            (suite / 'version.json').write_text(json.dumps({'version': '6.0.0-beta.1-g0123456789', 'route_core': {'linux-x86_64': 'a' * 64}}), encoding='utf-8')
+            out['installed, this system offered'] = rust_core.where()
+            rust_core.system = lambda *a: None
+            out['off the table'] = rust_core.where()
+            rust_core.system = lambda *a: ('linux-x86_64', 'x86_64-unknown-linux-gnu')
+            (suite / state_home.MARKER).write_text('altered\n', encoding='utf-8')
+            out['damaged marker'] = rust_core.console_line(states['absent'])
+            (suite / state_home.MARKER).write_text('windows\n', encoding='utf-8')
+            rust_core.CHEMIN = suite / 'no-local-module' / rust_core.FILE
+            _shipped(rust_core, td, b'the x86_64 module of the .msi', row=('windows-x86_64', 'x86_64-pc-windows-msvc'))
+            rust_core.system = lambda *a: None      # Windows ARM: the .msi laid the x86_64 module
+            out['off the table, a module laid'] = (rust_core.present(), rust_core.package_expected(), rust_core.console_line(states['absent']))
+        finally:
+            for k, v in saved.items():
+                setattr(rust_core, k, v)
+    c.eq(out, {'repo-like': (False, False), 'installed, another system offered': (True, False), 'installed, this system offered': (True, True),
+               'off the table': (True, False), 'damaged marker': W['unread'], 'off the table, a module laid': (False, None, W['absent-none'])},
+         'where(): the marker gives the form, version.json[route_core] for THIS system what is offered; a damaged marker: « état non lu »; a system off '
+         'the table under an installer that laid a module (Windows ARM, Sécurisation): no module counted, « absent », no remedy', what='where')

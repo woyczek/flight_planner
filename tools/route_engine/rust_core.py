@@ -239,9 +239,10 @@ def shipped_verdict(folder, module=False):
 def package_expected():
     """Le module livré, jugé AVANT d'être lu : None s'il n'y a pas de manifeste (le module, s'il y en a un, est de ce poste : le relevé local) ;
     sinon le manifeste s'il est accordé à tout (shipped_verdict), ou {} (un module livré non reconnu : « shipped », le détail au journal).
-    Jamais une erreur."""
+    Un poste hors de SYSTEMS (Windows ARM sous le .msi x86_64, Linux aarch64) n'a pas de module livré : None, comme sans manifeste, jamais
+    « shipped » (Sécurisation, 31/12 : « Réinstallez la suite » n'y ferait rien). Jamais une erreur."""
     folder = shipped_folder()
-    if folder is None or not os.path.lexists(folder / MANIFEST):
+    if folder is None or system() is None or not os.path.lexists(folder / MANIFEST):
         return None
     rec, code, why = shipped_verdict(folder)
     if code:
@@ -478,8 +479,8 @@ def present():
     try:
         if os.path.lexists(CHEMIN):
             return True
-        folder = shipped_folder()
-        return folder is not None and (os.path.lexists(folder / MANIFEST) or os.path.lexists(folder / FILE))
+        folder = shipped_folder()      # un poste hors de SYSTEMS n'a pas de module livré (package_expected) : celui du dossier ne compte pas
+        return folder is not None and system() is not None and (os.path.lexists(folder / MANIFEST) or os.path.lexists(folder / FILE))
     except OSError:
         return False
 
@@ -534,7 +535,10 @@ def status():
 
 # La ligne du moteur de route à la console du lanceur, une fois au démarrage (tools/launch.py) : les mots de l'ergonome (23/12), ICI seulement. Chacune
 # est « Moteur de route : » suivi de la phrase du diagnostic de la même cause (frame/settings/diagnostic.js), puis du remède (case K2656). {script} : le
-# script de compilation de ce système (script_for : SCRIPTS, relatif au dossier de la suite, jamais un chemin absolu), posé par line().
+# script de compilation de ce système (script_for : SCRIPTS, relatif au dossier de la suite, jamais un chemin absolu), posé par line(). (31/12, l'ergonome)
+# la cause et sa phrase ne changent pas, seul le REMÈDE suit la forme de la suite et ce que sa version offre (console_line, where) : « shipped » pour une
+# suite installée dont la version offre un module à ce système, refusé ou manquant ; « absent-none » pour une suite installée sans module offert (aucun
+# remède) ; « shipped-archive » et « absent-offered » pour l'archive dont la version en offre un (le geste de Données) ; « absent » et son script sinon.
 LINES = {
     'rust': 'Moteur de route : module compilé (Rust).',
     'absent': 'Moteur de route : Python (pas de module compilé sur ce poste). Les calculs de route sont plus lents. Pour le module compilé : '
@@ -544,6 +548,11 @@ LINES = {
     'unrecorded': 'Moteur de route : Python. Un module compilé est présent sans relevé de ce poste : il n’est pas chargé. Pour l’enregistrer, lanceur '
                   'arrêté : {script}.',
     'shipped': 'Moteur de route : Python. Le module compilé livré n’est pas reconnu : il n’est pas chargé. Réinstallez la suite pour le retrouver.',
+    'shipped-archive': 'Moteur de route : Python. Le module compilé livré n’est pas reconnu : il n’est pas chargé. Pour le reprendre : Données, '
+                       '« Moteur de route ».',
+    'absent-offered': 'Moteur de route : Python (pas de module compilé sur ce poste). Les calculs de route sont plus lents. Pour l’avoir : Données, '
+                      '« Moteur de route ».',
+    'absent-none': 'Moteur de route : Python (pas de module compilé sur ce poste). Les calculs de route sont plus lents.',
     'sources': 'Moteur de route : Python (module compilé plus ancien que la suite, non chargé). Pour le refaire : {script}, lanceur arrêté.',
     'error': 'Moteur de route : Python (module compilé écarté jusqu’au redémarrage). Le détail : Réglages › À propos, Diagnostic.',
     'unread': 'Moteur de route : état non lu, les calculs se font quand même. Voir Réglages › À propos, Diagnostic.',
@@ -561,18 +570,35 @@ def line(key, system=None):
     return LINES[key].replace('{script}', script_for(system))
 
 
-def console_line(read=None, system=None):
+def where():
+    """(installée, offert) : la suite est installée (installed.txt, state_home.form) ; sa version offre un module livré au système qui tourne (la
+    clé de SYSTEMS de ce poste dans version.json[route_core], pas la table seule). Un repère illisible lève StateRefused (le lanceur s'est déjà
+    arrêté dessus) : console_line dit alors « unread »."""
+    import state_home      # tools/ : la forme de la suite, le seul endroit qui la lit
+    row = system()
+    table = version_commit_and_table()[1]
+    return state_home.form(str(SUITE)) is not None, bool(row and table and row[0] in table)
+
+
+def console_line(read=None, system=None, place=None):
     """La ligne de la console pour l'état `read()` (status par défaut) : une phrase de LINES pour le système `system` (sys.platform par défaut),
-    jamais une erreur (un état illisible : « unread »). Un module livré refusé dit « shipped » : le remède n'est pas de ce poste."""
+    le remède selon `place` (where() par défaut : la forme de la suite, ce que sa version offre), jamais une erreur (un état illisible :
+    « unread »). Une suite installée ne nomme jamais un script : elle ne compile rien dans son arbre."""
     try:
         s = (read or status)()
         cause = s['cause']
         if s['ready'] or s['engine'] == 'rust':
             return line('rust', system)
-        if cause in ('absent', 'chosen', 'shipped'):
+        if cause == 'chosen':
             return line(cause, system)
-        if s.get('source') == 'package' and cause in ('hash', 'unrecorded', 'sources', 'error'):
-            return line('shipped', system)
+        installed, offered = place or where()
+        refused = cause == 'shipped' or (s.get('source') == 'package' and cause in ('hash', 'unrecorded', 'sources', 'error'))
+        if installed and (refused or cause in ('absent', 'hash', 'unrecorded', 'sources')):
+            return line('shipped' if offered else 'absent-none', system)
+        if refused:
+            return line('shipped-archive', system)
+        if cause == 'absent':
+            return line('absent-offered' if offered else 'absent', system)
         if cause in ('hash', 'unrecorded', 'sources'):
             return line(cause, system)
         if cause in ('error', 'timeout'):
