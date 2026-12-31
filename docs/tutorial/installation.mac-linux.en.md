@@ -70,7 +70,7 @@ missing:
   follow its installer, then double-click `lancer.command` again.
 - **Linux**: the launcher writes the same sentence, then asks "Install it now with the system's package manager? [Y/n]   (d: details)". Press **Enter**, then type your **administrator password** (nothing appears while you type it: that is normal) and press **Enter**. It installs Python with your distribution’s package manager (apt, dnf, pacman or zypper). If you type `n` then **Enter**, nothing is installed and the launcher stops.
 - **The Enter key alone means yes**: it is the letter in capitals of `[Y/n]`. To read first the exact command and where the package comes from, type `d` then **Enter**: the launcher says it, then asks the question again. Python is then installed for the whole computer, not for your account alone. The question is written in the language of your system (French, English, German or Spanish; in French for any other language).
-- **PDF reading**: the launcher may then ask a second question, "Install them now? [Y/n]   (d: details)", about the libraries that read the PDF charts. Step 5 of the [Windows page](installation.en.md) says what it offers and what to answer.
+- **PDF reading**: the launcher may then write “Python libraries needed to read the PDF charts (VAC, procedures) are missing.”, then ask “Install them now? [Y/n]   (d: details)”. These libraries are used to see the airfield charts on the Map: press **Enter** to install them, or type `n` then **Enter** to refuse. If you refuse, the end of this page says how to install them later.
 - **Python is there but too old**: the launcher says so, says what to install, then stops. Install Python 3.11 to 3.14,
   then start the launcher again.
 

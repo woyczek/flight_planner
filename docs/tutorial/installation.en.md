@@ -3,8 +3,7 @@
 *[Version française](installation.fr.md) · [Mac and Linux](installation.mac-linux.en.md)*
 
 This page takes you from nothing to your first flight drawn on the map. You need **no account**, **no password**, and
-you **type no command**: at most one **letter** (“y”, to say yes), followed by the Enter key, when a black window asks
-you a question. Each step is one thing to do. After it, the page tells you what you should see, and what to do if you
+you **type no command**: at most you press the **Enter** key, sometimes after one **letter**, when a black window asks you a question. These questions end with two letters between square brackets, such as `[Y/n]`: **the letter in capitals is the answer that the Enter key alone gives**. Each step is one thing to do. After it, the page tells you what you should see, and what to do if you
 do not see it.
 
 Some steps make you wait. The page says what you will see while you wait. It gives no duration: the time depends on your
@@ -86,7 +85,7 @@ question**, before installing anything. If it asks none, go to step 6. Here is w
 - **PDF reading** (the question is about PDF charts): press **Enter** if you want to see the airfield charts on the Map.
   Otherwise, type **n**, then press Enter.
 
-A black window cannot be clicked: you answer it with the keyboard. The question ends with `[Y/n]`: the letter in capitals is the answer taken if you only press **Enter**, which means **yes**. To refuse, type **n**, then press Enter. To read first what would be installed and where it would come from, type **d**, then press Enter: the window says it, then asks the question again. If you do not answer within two minutes, nothing is installed.
+A black window cannot be clicked: you answer it with the keyboard. The question ends with `[Y/n]`: the **Enter** key alone means **yes**. To refuse, type **n**, then press Enter. To read first what would be installed and where it would come from, type **d**, then press Enter: the window says it, then asks the question again. If you do not answer within two minutes, nothing is installed.
 
 **If your computer has no Python.** The suite needs a program called Python (it is the language the suite is written in). If it is missing, the window writes “Python is missing on this computer, or too old: the suite needs it.”, then the question “Install it now with winget (Microsoft)? [Y/n]  (d: details)”. It writes the sentence and the question four times, once per language: read the ones in your language. If you press Enter, Windows installs Python for you, for your account only. The command then accepts the agreements of Microsoft and of the package for you: type **d** to read it before you answer.
 
@@ -262,35 +261,30 @@ routes.
 
 To see the **charts** of the airfields on the Map (the VAC, the visual approach chart, which is a PDF file), the suite
 needs the small programs that read PDFs. If you accepted in step 5, they are already there: go to step 21.
-Otherwise, this part installs them. It is the only place of this page where you have to type **one letter**.
+Otherwise, this part installs them.
 
 ## Step 17. Open the folder of the suite and double-click “installer_bibliotheques”
 
 In **File Explorer**, open the folder of the suite (the one of step 3), then double-click the file
 **`installer_bibliotheques.cmd`**.
 
-**You should see** a black window open. Windows does not ask for the administrator's password. The window writes where
-Python is, then the line “Group “reading PDFs”” followed by the list of the packages planned, then a line saying that the
-packages come from `https://pypi.org/simple` (PyPI, the public store of Python programs). If the window says that Python
+**You should see** a black window open. Windows does not ask for the administrator's password. The window writes where Python is, then asks a question: that is step 18. If the window says that Python
 cannot be found, double-click `lancer.cmd` first (it offers to install it), then come back to this step.
 
-## Step 18. Answer the question: type the letter, then press Enter
+## Step 18. Answer the question: press Enter
 
-The black window asks a question: “Install the group “reading PDFs”? [y/N]”. This question is **your agreement** for the
-download: nothing is downloaded before you say yes. Type the **letter of yes** (**o** in French, **y** in English, **j** in German, **s** in Spanish), then press
-**Enter**.
+The black window writes “Python libraries needed to read the PDF charts (VAC, procedures) are missing.”, then asks the question “Install them now? [Y/n]   (d: details)”: the same one as in step 5. This question is **your agreement** for the download: nothing is downloaded before you say yes. Press **Enter**.
 
-**Here, the Enter key alone means no**: this question ends with `[y/N]`, not with `[Y/n]` as in step 5.
+To read first the list of the packages and where they come from, type **d**, then press Enter: the window says it, then asks the question again. To refuse, type **n**, then press Enter.
 
-**You should see** the letter you typed after the question, then, once you pressed Enter, lines that scroll by.
+**You should see**, once you have pressed Enter, the line “Group “reading PDFs”” followed by the list of the packages, a line saying that the packages come from `https://pypi.org/simple` (PyPI, the public store of Python programs), then lines that scroll by.
 
 ## Step 19. Wait for “ready”
 
 The window now shows the work of the installer, with lines such as “Downloading…” then “Successfully installed…”.
 **Wait until the window writes that the group “reading PDFs” is ready.** Then it lists the versions it sees.
 
-If, on Python 3.11 or 3.12, the window asks a **second question**, about the group “OCR”, it is not needed to see the
-charts: press **Enter** alone, which answers no.
+If, on Python 3.11 or 3.12, the window asks a **second question**, about the group “OCR”, it is not needed to see the charts, and it ends with `[y/N]`: press **Enter** alone, which answers no.
 
 **You should see** the line “Group “reading PDFs”: ready.”, then the sentence “If the launcher is already running, close
 its window and start it again (lancer.cmd on Windows, lancer.command on macOS): it reads the versions when the page

@@ -3,8 +3,7 @@
 *[Version française](installation.fr.md) · [English version](installation.en.md) · [Mac y Linux](installation.mac-linux.es.md)*
 
 Esta página le lleva de cero a su primer vuelo dibujado en el mapa. **No necesita ninguna cuenta**, **ninguna
-contraseña**, y **no escribe ningún comando**: como mucho una **letra** («s», para decir sí), seguida de la tecla
-Intro, cuando una ventana negra le hace una pregunta. Cada paso es una sola cosa que hacer. Después, la página
+contraseña**, y **no escribe ningún comando**: como mucho pulsa la tecla **Intro**, a veces después de una **letra**, cuando una ventana negra le hace una pregunta. Estas preguntas terminan con dos letras entre corchetes, como `[S/n]`: **la letra en mayúscula es la respuesta que da la tecla Intro sola**. Cada paso es una sola cosa que hacer. Después, la página
 dice qué debe ver y qué hacer si no lo ve.
 
 Algunos pasos obligan a esperar. La página dice qué verá mientras espera. No da ninguna duración: el tiempo depende de su
@@ -85,7 +84,7 @@ pregunta**, antes de instalar nada. Si no hace ninguna, pase al paso 6. Esto es 
 - **Lectura de PDF** (la pregunta habla de las cartas PDF): pulse **Intro** si quiere ver las cartas de los aeródromos
   en el Mapa. Si no, escriba **n** y pulse Intro.
 
-A una ventana negra no se le hace clic: se le responde con el teclado. La pregunta termina con `[S/n]`: la letra en mayúscula es la respuesta que vale si solo pulsa **Intro**, es decir, **sí**. Para rechazar, escriba **n** y pulse Intro. Para leer antes qué se instalaría y de dónde vendría, escriba **d** y pulse Intro: la ventana lo dice y vuelve a hacer la pregunta. Si no responde en dos minutos, no se instala nada.
+A una ventana negra no se le hace clic: se le responde con el teclado. La pregunta termina con `[S/n]`: la tecla **Intro** sola quiere decir **sí**. Para rechazar, escriba **n** y pulse Intro. Para leer antes qué se instalaría y de dónde vendría, escriba **d** y pulse Intro: la ventana lo dice y vuelve a hacer la pregunta. Si no responde en dos minutos, no se instala nada.
 
 **Si su ordenador no tiene Python.** La suite necesita un programa llamado Python (es el lenguaje en el que está escrita la suite). Si falta, la ventana escribe «Falta Python en este equipo, o es demasiado antiguo: la suite lo necesita.» y después la pregunta «Instalarlo ahora con winget (Microsoft)? [S/n]  (d: detalles)». Escribe la frase y la pregunta cuatro veces, una por idioma: lea las de su idioma. Si pulsa Intro, Windows instala Python por usted, solo para su cuenta. El comando acepta entonces por usted los acuerdos de Microsoft y del paquete: escriba **d** para leerlo antes de responder.
 
@@ -262,27 +261,23 @@ de las rutas calculadas.
 
 Para ver en el Mapa las **cartas** de los aeródromos (la VAC, carta de aproximación visual, que es un archivo PDF), la
 suite necesita los programitas que leen los PDF. Si aceptó en el paso 5, ya están ahí: pase al paso 21. Si
-no, esta parte los instala. Es el único sitio de esta página donde tiene que escribir **una letra**.
+no, esta parte los instala.
 
 ## Paso 17. Abrir la carpeta de la suite y hacer doble clic en «installer_bibliotheques»
 
 En el **Explorador de archivos**, abra la carpeta de la suite (la del paso 3) y haga doble clic en el archivo
 **`installer_bibliotheques.cmd`**.
 
-**Debe ver** que se abre una ventana negra. Windows no pide la contraseña del administrador. La ventana escribe dónde
-está Python, luego la línea «Grupo «lectura de PDF»» seguida de la lista de los paquetes previstos, luego una línea que
-dice que los paquetes vienen de `https://pypi.org/simple` (PyPI, la tienda pública de programas Python). Si la ventana
+**Debe ver** que se abre una ventana negra. Windows no pide la contraseña del administrador. La ventana escribe dónde está Python y luego hace una pregunta: es el paso 18. Si la ventana
 dice que no encuentra Python, haga primero doble clic en `lancer.cmd` (propone instalarlo) y vuelva a este paso.
 
-## Paso 18. Responder a la pregunta: escribir la letra y luego pulsar Intro
+## Paso 18. Responder a la pregunta: pulsar Intro
 
-La ventana negra hace una pregunta: «¿Instalar el grupo «lectura de PDF»? [s/N]». Esta pregunta es **su acuerdo** para la
-descarga: no se descarga nada antes de que diga que sí. Escriba la **letra del sí** (**o** en francés, **y** en inglés, **j** en alemán, **s** en español) y pulse
-**Intro**.
+La ventana negra escribe «Faltan bibliotecas de Python para leer las cartas PDF (VAC, procedimientos).» y luego hace la pregunta «¿Instalarlas ahora? [S/n]   (d: detalles)»: la misma que en el paso 5. Esta pregunta es **su acuerdo** para la descarga: no se descarga nada antes de que diga que sí. Pulse **Intro**.
 
-**Aquí, la tecla Intro sola quiere decir no**: esta pregunta termina con `[s/N]`, no con `[S/n]` como en el paso 5.
+Para leer antes la lista de los paquetes y de dónde vienen, escriba **d** y pulse Intro: la ventana lo dice y vuelve a hacer la pregunta. Para rechazar, escriba **n** y pulse Intro.
 
-**Debe ver** la letra que escribió después de la pregunta y, cuando pulsó Intro, líneas que se desplazan.
+**Debe ver**, cuando haya pulsado Intro, la línea «Grupo «lectura de PDF»» seguida de la lista de los paquetes, una línea que dice que los paquetes vienen de `https://pypi.org/simple` (PyPI, la tienda pública de programas Python) y después líneas que se desplazan.
 
 ## Paso 19. Esperar «listo»
 
@@ -290,8 +285,7 @@ La ventana muestra ahora el trabajo del instalador, con líneas como «Downloadi
 installed…». **Espere a que la ventana escriba que el grupo «lectura de PDF» está listo.** Después enumera las
 versiones que ve.
 
-Si, con Python 3.11 o 3.12, la ventana hace una **segunda pregunta**, sobre el grupo «OCR», no sirve para ver las
-cartas: pulse **Intro** solo, lo que responde que no.
+Si, con Python 3.11 o 3.12, la ventana hace una **segunda pregunta**, sobre el grupo «OCR», no sirve para ver las cartas, y termina con `[s/N]`: pulse solo **Intro**, lo que responde que no.
 
 **Debe ver** la línea «Grupo «lectura de PDF»: listo.» y después la frase «Si el lanzador ya está en marcha, cierre su
 ventana y vuelva a lanzarlo (lancer.cmd en Windows, lancer.command en macOS): lee las versiones al abrir la página.» Lo

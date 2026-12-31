@@ -3,8 +3,7 @@
 *[English version](installation.en.md) · [Mac et Linux](installation.mac-linux.fr.md)*
 
 Cette page vous mène de rien à votre premier vol tracé sur la carte. Il ne vous faut **aucun compte**, **aucun mot de
-passe**, et vous **ne tapez aucune commande** : au plus une **lettre** (« o », pour dire oui), suivie de la touche
-Entrée, quand une fenêtre noire vous pose une question. Chaque étape est une seule chose à faire. Après elle, la page
+passe**, et vous **ne tapez aucune commande** : au plus, vous appuyez sur la touche **Entrée**, parfois après une **lettre**, quand une fenêtre noire vous pose une question. Ces questions finissent par deux lettres entre crochets, comme `[O/n]` : **la lettre en capitale est la réponse que donne la touche Entrée seule**. Chaque étape est une seule chose à faire. Après elle, la page
 dit ce que vous devez voir, et quoi faire si vous ne le voyez pas.
 
 Certaines étapes font attendre. La page dit ce que vous verrez pendant l'attente. Elle ne donne aucune durée : le temps
@@ -89,7 +88,7 @@ répondre :
 - **Lecture des PDF** (la question parle des cartes PDF) : appuyez sur **Entrée** si vous voulez voir les cartes
   d'aérodromes sur la Carte. Sinon, tapez **n**, puis appuyez sur Entrée.
 
-Une fenêtre noire ne se clique pas : on lui répond au clavier. La question finit par `[O/n]` : la lettre en capitale est la réponse prise si vous appuyez seulement sur **Entrée**, c'est-à-dire **oui**. Pour refuser, tapez **n**, puis appuyez sur Entrée. Pour lire d'abord ce qui serait installé et d'où cela viendrait, tapez **d**, puis appuyez sur Entrée : la fenêtre le dit, puis repose la question. Si vous ne répondez pas dans les deux minutes, rien n'est installé.
+Une fenêtre noire ne se clique pas : on lui répond au clavier. La question finit par `[O/n]` : la touche **Entrée** seule veut dire **oui**. Pour refuser, tapez **n**, puis appuyez sur Entrée. Pour lire d'abord ce qui serait installé et d'où cela viendrait, tapez **d**, puis appuyez sur Entrée : la fenêtre le dit, puis repose la question. Si vous ne répondez pas dans les deux minutes, rien n'est installé.
 
 **Si votre ordinateur n'a pas Python.** La suite a besoin d'un programme appelé Python (c'est le langage dans lequel la suite est écrite). S'il manque, la fenêtre écrit « Python manque sur ce poste, ou est trop ancien : la suite en a besoin. », puis la question « L'installer maintenant avec winget (Microsoft) ? [O/n]  (d : details) ». Elle écrit la phrase et la question quatre fois, une par langue : lisez celles de votre langue. Si vous appuyez sur Entrée, Windows installe Python pour vous, pour votre compte seulement. La commande accepte alors pour vous les accords de Microsoft et du paquet : tapez **d** pour la lire avant de répondre.
 
@@ -268,27 +267,23 @@ des routes calculées.
 
 Pour voir sur la Carte les **cartes** des aérodromes (la VAC, carte d'approche à vue, qui est un fichier PDF), la suite a
 besoin des petits programmes qui lisent les PDF. Si vous avez accepté à l'étape 5, ils sont déjà là : passez à
-l'étape 21. Sinon, cette partie les installe. C'est le seul endroit de cette page où vous devez taper **une lettre**.
+l'étape 21. Sinon, cette partie les installe.
 
 ## Étape 17. Ouvrir le dossier de la suite et double-cliquer sur « installer_bibliotheques »
 
 Dans l'**Explorateur de fichiers**, ouvrez le dossier de la suite (celui de l'étape 3), puis double-cliquez sur le fichier
 **`installer_bibliotheques.cmd`**.
 
-**Vous devez voir** une fenêtre noire s'ouvrir. Windows ne demande pas le mot de passe de l'administrateur. La fenêtre
-écrit où se trouve Python, puis la ligne « Groupe « lecture des PDF » » suivie de la liste des paquets prévus, puis une
-ligne disant que les paquets viennent de `https://pypi.org/simple` (PyPI, le magasin public des programmes Python). Si la fenêtre dit que
+**Vous devez voir** une fenêtre noire s'ouvrir. Windows ne demande pas le mot de passe de l'administrateur. La fenêtre écrit où se trouve Python, puis pose une question : c'est l'étape 18. Si la fenêtre dit que
 Python est introuvable, double-cliquez d'abord sur `lancer.cmd` (il propose de l'installer), puis revenez à cette étape.
 
-## Étape 18. Répondre à la question : taper la lettre, puis la touche Entrée
+## Étape 18. Répondre à la question : la touche Entrée
 
-La fenêtre noire pose une question : « Installer le groupe « lecture des PDF » ? [o/N] ». Cette question est **votre
-accord** pour le téléchargement : rien n'est téléchargé avant que vous disiez oui. Tapez la **lettre du oui** (**o** en français, **y** en anglais, **j** en allemand, **s** en espagnol), puis appuyez sur **Entrée**.
+La fenêtre noire écrit « Il manque des bibliothèques Python pour lire les cartes PDF (VAC, procédures). », puis pose la question « Les installer maintenant ? [O/n]   (d : détails) » : la même qu'à l'étape 5. Cette question est **votre accord** pour le téléchargement : rien n'est téléchargé avant que vous disiez oui. Appuyez sur **Entrée**.
 
-**Ici, la touche Entrée seule veut dire non** : cette question finit par `[o/N]`, pas par `[O/n]` comme à l'étape 5.
+Pour lire d'abord la liste des paquets et d'où ils viennent, tapez **d**, puis appuyez sur Entrée : la fenêtre le dit, puis repose la question. Pour refuser, tapez **n**, puis appuyez sur Entrée.
 
-**Vous devez voir** la lettre que vous avez tapée après la question, puis, quand vous avez appuyé sur Entrée, des lignes
-qui défilent.
+**Vous devez voir**, quand vous avez appuyé sur Entrée, la ligne « Groupe « lecture des PDF » » suivie de la liste des paquets, une ligne disant que les paquets viennent de `https://pypi.org/simple` (PyPI, le magasin public des programmes Python), puis des lignes qui défilent.
 
 ## Étape 19. Attendre « prêt »
 
@@ -296,8 +291,7 @@ La fenêtre montre maintenant le travail de l'installateur, avec des lignes comm
 installed… ». **Attendez que la fenêtre écrive que le groupe « lecture des PDF » est prêt.** Elle liste ensuite les
 versions qu'elle voit.
 
-Si, sous Python 3.11 ou 3.12, la fenêtre pose une **seconde question**, sur le groupe « OCR », elle ne sert pas à voir les
-cartes : appuyez sur **Entrée** seule, ce qui répond non.
+Si, sous Python 3.11 ou 3.12, la fenêtre pose une **seconde question**, sur le groupe « OCR », elle ne sert pas à voir les cartes, et elle finit par `[o/N]` : appuyez sur **Entrée** seule, ce qui répond non.
 
 **Vous devez voir** la ligne « Groupe « lecture des PDF » : prêt. », puis la phrase « Si le lanceur tourne déjà, fermez sa
 fenêtre puis relancez-le (lancer.cmd sous Windows, lancer.command sous macOS) : il lit les versions au démarrage de la

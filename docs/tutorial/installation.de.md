@@ -3,8 +3,7 @@
 *[Version française](installation.fr.md) · [English version](installation.en.md) · [Mac und Linux](installation.mac-linux.de.md)*
 
 Diese Seite führt Sie von null bis zu Ihrem ersten Flug, der auf der Karte gezeichnet ist. Sie brauchen **kein Konto**,
-**kein Passwort**, und Sie **tippen keinen Befehl**: höchstens einen **Buchstaben** („j“ für Ja), gefolgt von der
-Eingabetaste, wenn ein schwarzes Fenster Ihnen eine Frage stellt. Jeder Schritt ist eine einzige Sache, die Sie tun.
+**kein Passwort**, und Sie **tippen keinen Befehl**: höchstens drücken Sie die **Eingabetaste**, manchmal nach einem **Buchstaben**, wenn ein schwarzes Fenster Ihnen eine Frage stellt. Diese Fragen enden mit zwei Buchstaben in eckigen Klammern, zum Beispiel `[J/n]`: **Der große Buchstabe ist die Antwort, die die Eingabetaste allein gibt**. Jeder Schritt ist eine einzige Sache, die Sie tun.
 Danach sagt die Seite, was Sie sehen sollten und was Sie tun, wenn Sie es nicht sehen.
 
 Bei manchen Schritten müssen Sie warten. Die Seite sagt, was Sie währenddessen sehen. Sie nennt keine Dauer: Die Zeit
@@ -90,7 +89,7 @@ antworten Sie:
 - **Lesen von PDF** (die Frage spricht von PDF-Karten): Drücken Sie die **Eingabetaste**, wenn Sie die Flugplatzkarten
   auf der Karte sehen möchten. Sonst tippen Sie **n** und drücken dann die Eingabetaste.
 
-Ein schwarzes Fenster klickt man nicht an: Man antwortet ihm mit der Tastatur. Die Frage endet mit `[J/n]`: Der große Buchstabe ist die Antwort, die gilt, wenn Sie nur die **Eingabetaste** drücken, also **ja**. Zum Ablehnen tippen Sie **n** und drücken dann die Eingabetaste. Um zuerst zu lesen, was installiert würde und woher es käme, tippen Sie **d** und drücken dann die Eingabetaste: Das Fenster sagt es und stellt die Frage erneut. Antworten Sie nicht innerhalb von zwei Minuten, wird nichts installiert.
+Ein schwarzes Fenster klickt man nicht an: Man antwortet ihm mit der Tastatur. Die Frage endet mit `[J/n]`: Die **Eingabetaste** allein heißt **ja**. Zum Ablehnen tippen Sie **n** und drücken dann die Eingabetaste. Um zuerst zu lesen, was installiert würde und woher es käme, tippen Sie **d** und drücken dann die Eingabetaste: Das Fenster sagt es und stellt die Frage erneut. Antworten Sie nicht innerhalb von zwei Minuten, wird nichts installiert.
 
 **Wenn Ihr Computer kein Python hat.** Die Suite braucht ein Programm namens Python (die Sprache, in der die Suite geschrieben ist). Fehlt es, schreibt das Fenster „Python fehlt auf diesem Rechner oder ist zu alt: Die Suite braucht es.“, dann die Frage „Jetzt mit winget (Microsoft) installieren? [J/n]  (d: Details)“. Es schreibt den Satz und die Frage viermal, einmal je Sprache: Lesen Sie die in Ihrer Sprache. Wenn Sie die Eingabetaste drücken, installiert Windows Python für Sie, nur für Ihr Konto. Der Befehl akzeptiert dann für Sie die Vereinbarungen von Microsoft und des Pakets: Tippen Sie **d**, um ihn zu lesen, bevor Sie antworten.
 
@@ -276,29 +275,23 @@ berechneten Routen.
 
 Um auf der Karte die **Karten** der Flugplätze zu sehen (die VAC, die Sichtanflugkarte, eine PDF-Datei), braucht die
 Suite die kleinen Programme, die PDF-Dateien lesen. Haben Sie in Schritt 5 zugestimmt, sind sie schon da: weiter
-mit Schritt 21. Sonst installiert dieser Teil sie. Es ist die einzige Stelle dieser Seite, an der Sie **einen Buchstaben** tippen müssen.
+mit Schritt 21. Sonst installiert dieser Teil sie.
 
 ## Schritt 17. Den Ordner der Suite öffnen und „installer_bibliotheques“ doppelklicken
 
 Öffnen Sie im **Datei-Explorer** den Ordner der Suite (den aus Schritt 3) und doppelklicken Sie dann auf die Datei
 **`installer_bibliotheques.cmd`**.
 
-**Sie sollten** ein schwarzes Fenster sich öffnen sehen. Windows fragt nicht nach dem Passwort des Administrators. Das
-Fenster schreibt, wo Python liegt, dann die Zeile „Gruppe „Lesen von PDF““ gefolgt von der Liste der vorgesehenen Pakete,
-dann eine Zeile, die sagt, dass die Pakete von `https://pypi.org/simple` kommen (PyPI, der öffentliche Speicher der
-Python-Programme). Sagt das Fenster, dass Python nicht gefunden wird, doppelklicken Sie zuerst auf `lancer.cmd` (es
+**Sie sollten** ein schwarzes Fenster sich öffnen sehen. Windows fragt nicht nach dem Passwort des Administrators. Das Fenster schreibt, wo Python liegt, und stellt dann eine Frage: Das ist Schritt 18. Sagt das Fenster, dass Python nicht gefunden wird, doppelklicken Sie zuerst auf `lancer.cmd` (es
 bietet an, Python zu installieren) und kehren Sie dann zu diesem Schritt zurück.
 
-## Schritt 18. Die Frage beantworten: den Buchstaben tippen, dann die Eingabetaste drücken
+## Schritt 18. Die Frage beantworten: die Eingabetaste drücken
 
-Das schwarze Fenster stellt eine Frage: „Gruppe „Lesen von PDF“ installieren? [j/N]“. Diese Frage ist **Ihre
-Zustimmung** zum Herunterladen: Nichts wird heruntergeladen, bevor Sie Ja sagen. Tippen Sie den **Buchstaben für Ja**
-(**o** auf Französisch, **y** auf Englisch, **j** auf Deutsch, **s** auf Spanisch) und drücken Sie dann die **Eingabetaste**.
+Das schwarze Fenster schreibt „Zum Lesen der PDF-Karten (VAC, Verfahren) fehlen Python-Bibliotheken.“ und stellt dann die Frage „Jetzt installieren? [J/n]   (d: Details)“: dieselbe wie in Schritt 5. Diese Frage ist **Ihre Zustimmung** zum Herunterladen: Nichts wird heruntergeladen, bevor Sie Ja sagen. Drücken Sie die **Eingabetaste**.
 
-**Hier heißt die Eingabetaste allein nein**: Diese Frage endet mit `[j/N]`, nicht mit `[J/n]` wie in Schritt 5.
+Um zuerst die Liste der Pakete zu lesen und woher sie kommen, tippen Sie **d** und drücken dann die Eingabetaste: Das Fenster sagt es und stellt die Frage erneut. Zum Ablehnen tippen Sie **n** und drücken dann die Eingabetaste.
 
-**Sie sollten** den Buchstaben, den Sie getippt haben, hinter der Frage sehen, dann, nachdem Sie die Eingabetaste
-gedrückt haben, Zeilen, die vorbeilaufen.
+**Sie sollten**, nachdem Sie die Eingabetaste gedrückt haben, die Zeile „Gruppe „Lesen von PDF““ gefolgt von der Liste der Pakete sehen, eine Zeile, die sagt, dass die Pakete von `https://pypi.org/simple` kommen (PyPI, der öffentliche Speicher der Python-Programme), dann Zeilen, die vorbeilaufen.
 
 ## Schritt 19. Auf „bereit“ warten
 
@@ -306,8 +299,7 @@ Das Fenster zeigt jetzt die Arbeit des Installationsprogramms, mit Zeilen wie �
 installed…“. **Warten Sie, bis das Fenster schreibt, dass die Gruppe „Lesen von PDF“ bereit ist.** Danach listet es die
 Versionen auf, die es sieht.
 
-Stellt das Fenster unter Python 3.11 oder 3.12 eine **zweite Frage**, zur Gruppe „OCR“, wird sie zum Sehen der Karten
-nicht gebraucht: Drücken Sie nur die **Eingabetaste**, das heißt nein.
+Stellt das Fenster unter Python 3.11 oder 3.12 eine **zweite Frage**, zur Gruppe „OCR“, wird sie zum Sehen der Karten nicht gebraucht, und sie endet mit `[j/N]`: Drücken Sie nur die **Eingabetaste**, das heißt nein.
 
 **Sie sollten** die Zeile „Gruppe „Lesen von PDF“: bereit.“ sehen, dann den Satz „Läuft der Starter schon, schließen Sie
 sein Fenster und starten Sie ihn neu (lancer.cmd unter Windows, lancer.command unter macOS): er liest die Versionen beim
