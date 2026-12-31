@@ -904,6 +904,8 @@ ${JSON.stringify(init?.headers || {})}`,
     SIG_REST_MS = SIG_TTL_MS, // le repos d'un flux après une erreur de l'hôte : sa borne de lecture
     SIG_REST_MAX_MS = 3600e3, // un Retry-After plus long n'est pas suivi au-delà (callRun le borne déjà à 3600 s)
     SIG_SOURCE = SIGMET_HOST,
+    // les raisons du relais pour une panne APRÈS l'envoi (tools/launch.py, marquées hors ligne) : une panne de l'hôte, au repos comme un code ; `busy`, injoignable et hors ligne sans ces raisons : jamais
+    SIG_REST_REASONS = ['timeout', 'reset', 'refused'],
     sigFlight = new Map(), // famille → lecture en cours
     sigRest = new Map(), // famille → { until (ms), status } : avant `until`, aucune demande ne part pour ce flux
     SIG_DEFAULT = ['isigmet'];
@@ -936,13 +938,41 @@ ${JSON.stringify(init?.headers || {})}`,
         return fn();
       });
     },
-    sigRestSave = () => data.put(sigRestFile, Object.fromEntries([...sigRest].filter(([, r]) => r.until > now()))).catch(() => {}),
-    sigReader = () => sigLib ||= import(new URL('./sigmet.js?v=0', import.meta.url).href).catch(e => {
-      sigLib = null;
-      throw e;
-    });
+    // l'écriture FUSIONNE : le repos qu'une autre page a posé depuis la lecture n'est pas perdu
+    sigRestSave = async () => {
+        await sigRestLoad();
+        await data.put(sigRestFile, Object.fromEntries([...sigRest].filter(([, r]) => r.until > now()))).catch(() => {});
+      },
+      sigTriedFile = `${PREFIX}sigmet/tried.json`,
+      sigTried = new Map(), // famille → ms : l'heure du dernier essai (mémoire de la page, fusionnée avec celle du magasin)
+      /** Les heures des derniers essais par famille ({ famille: ms }) : le magasin fusionné à la mémoire (la plus récente gagne) ; une valeur qui n'est pas un nombre fini, ou dans le futur, est ignorée. */
+      sigTriedRead = async () => {
+          const f = await data.get(sigTriedFile).catch(() => null);
+          for (const fam of SIG_FAMILIES) {
+            const v = f && typeof f === 'object' ? f[fam] : null;
+            if (Number.isFinite(v) && v <= now() && !(sigTried.get(fam) >= v)) sigTried.set(fam, v);
+          }
+          return Object.fromEntries(sigTried);
+        },
+        sigTriedWrite = () => data.put(sigTriedFile, Object.fromEntries(sigTried)).catch(() => {}),
+        /** L'essai est horodaté AVANT la demande (une page fermée en route perd l'écriture de la réponse : l'heure, elle, reste). */
+        sigTriedMark = async fam => {
+            await sigTriedRead();
+            sigTried.set(fam, now());
+            await sigTriedWrite();
+          },
+          /** Un essai qui n'a pas atteint l'hôte (relais occupé, injoignable, hors ligne sans raison de panne) rend son heure : la lecture d'office n'attend pas 30 min pour rien. */
+          sigTriedBack = async (fam, prev) => {
+              if (prev === undefined) sigTried.delete(fam);
+              else sigTried.set(fam, prev);
+              await sigTriedWrite();
+            },
+            sigReader = () => sigLib ||= import(new URL('./sigmet.js?v=0', import.meta.url).href).catch(e => {
+              sigLib = null;
+              throw e;
+            });
   /** Lit une famille au flux, la garde et rend { items, at } ; lève (jamais le texte du flux) sur tout échec ; au repos : lève `paused` sans demande. */
-  async function sigmetRead(fam) {
+  async function sigmetRead(fam, auto = false) {
     await sigRestLoad();
     const rest = sigRest.get(fam);
     if (rest && now() < rest.until) throw fail('resting after an error of the host', {
@@ -952,9 +982,19 @@ ${JSON.stringify(init?.headers || {})}`,
         status: rest.status
       } : {})
     });
+    // la lecture d'OFFICE (jamais un geste du pilote : celui-là part) attend 30 min après le dernier essai, même sans copie ni repos écrits (une page fermée en route)
+    const at = (await sigTriedRead())[fam];
+    if (auto) {
+      if (at !== undefined && now() - at < SIG_REST_MS) throw fail('tried less than 30 min ago', {
+        paused: true,
+        wait: Math.max(1, Math.ceil((SIG_REST_MS - (now() - at)) / 1e3))
+      });
+    }
+    await sigTriedMark(fam);
     try {
       return await sigmetGet(fam);
     } catch (e) {
+      if (e?.reason === 'busy' || e?.unreachable || e?.offline && !SIG_REST_REASONS.includes(e.reason)) await sigTriedBack(fam, at);
       if (e?.reason === 'busy') throw fail(
         'launcher busy', { // le relais n'a pas de place : l'hôte n'a pas été interrogé (ni repos, ni échec compté), la prochaine tentative part au geste suivant
           offline: true,
@@ -970,11 +1010,11 @@ ${JSON.stringify(init?.headers || {})}`,
           until,
           status: 429
         });
-      } else if (e?.status || e?.badFeed || e?.noCode) sigRest.set(fam, {
+      } else if (e?.status || e?.badFeed || e?.noCode || SIG_REST_REASONS.includes(e?.reason)) sigRest.set(fam, {
         until: now() + SIG_REST_MS,
         status: e.status || 0
       });
-      if (e?.status === 429 || e?.status || e?.badFeed || e?.noCode) await sigRestSave();
+      if (e?.status === 429 || e?.status || e?.badFeed || e?.noCode || SIG_REST_REASONS.includes(e?.reason)) await sigRestSave();
       throw e;
     }
   }
@@ -1009,7 +1049,7 @@ ${JSON.stringify(init?.headers || {})}`,
     };
   }
   /** Une famille : { fam, items | null, at, err? } ; items null = rien d'utilisable (ni lu ni gardé). */
-  async function sigmetFamily(fam, cacheOnly) {
+  async function sigmetFamily(fam, cacheOnly, auto = false) {
     const f = await data.get(sigFile(fam)).catch(() => null),
       kept = sigKept(f),
       keep = err => ({
@@ -1021,10 +1061,11 @@ ${JSON.stringify(init?.headers || {})}`,
         } : {})
       });
     if (kept && now() - kept.at <= SIG_TTL_MS || cacheOnly) return keep();
-    let p = sigFlight.get(fam);
+    const fk = auto ? `${fam}|auto` : fam; // un geste ne rejoint pas la lecture d'office que son attente aurait refusée
+    let p = sigFlight.get(fk);
     if (!p) {
-      p = sigmetRead(fam).finally(() => sigFlight.delete(fam));
-      sigFlight.set(fam, p);
+      p = sigmetRead(fam, auto).finally(() => sigFlight.delete(fk));
+      sigFlight.set(fk, p);
     }
     try {
       return {
@@ -1039,11 +1080,12 @@ ${JSON.stringify(init?.headers || {})}`,
    *  cacheOnly : seulement la réserve (rien de gardé : items [], at 0, sans lever). */
   async function sigmet({
     cacheOnly = false,
-    families
+    families,
+    auto = false
   } = {}) {
     const want = (Array.isArray(families) ? SIG_FAMILIES.filter(x => families.includes(x)) : []),
       list = want.length ? want : SIG_DEFAULT,
-      read = () => Promise.all(list.map(fam => sigmetFamily(fam, !!cacheOnly))),
+      read = () => Promise.all(list.map(fam => sigmetFamily(fam, !!cacheOnly, auto === true))),
       // sous le verrou des pages : une autre page qui lisait a posé sa copie ; chaque famille la relit en entrant (sigmetFamily) et ne demande rien si elle est fraîche
       res = await (cacheOnly ? read() : sigLock(read)),
       got = res.filter(x => x.items),
