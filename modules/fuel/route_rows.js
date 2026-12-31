@@ -173,32 +173,9 @@ export function fromBeacon(beacon, brg, nm, variation) {
   };
 }
 
-async function radialPoint(base, ident, brg, nm, near) {
-  const all = await base.coordsAll(ident, near ? {
-      near: [near.lat, near.lon]
-    } : undefined),
-    hit = all.find(x => x.kind === 'navaid') || all.find(x => x.kind === 'point');
-  return hit ? fromBeacon(hit.item, brg, nm, await base.magVar(+hit.item.lat, +hit.item.lon) || 0) : null;
-}
-
-/** The points of a route read, in order: those of the reader, and the bearings and distances it keeps as words. */
-async function placedOf(model, base) {
-  const out = [];
-  for (const token of model.tokens) {
-    if (token.pt) out.push(token.pt);
-    else {
-      const k = tokenize(token.keep)[0];
-      if (k?.form === 'brgdist') {
-        const at = await radialPoint(base, k.point, k.brg, k.nm, out.at(-1));
-        if (at) out.push({
-          id: k.id,
-          ...at,
-          radial: true
-        });
-      }
-    }
-  }
-  return out;
+/** The points of a route read, in order: the reader's, those by bearing and distance included (SOG-1004). */
+function placedOf(model) {
+  return model.tokens.filter(t => t.pt).map(t => t.pt);
 }
 
 export async function envOf(ctx, base, {
@@ -228,7 +205,7 @@ export async function envOf(ctx, base, {
   env.rule = rules ? rules.changes.length ? rules.changes.at(-1).rule : rules.start : null;
   const alone = words.length === 1 && (words[0].toUpperCase().split('/')[0] === dep || tokenize(words[0])[0]?.kind === 'coord');
   env.head = alone;
-  env.here = (await placedOf(model, base)).at(-1) || null; // the last thing placed
+  env.here = placedOf(model).at(-1) || null; // the last thing placed
   const last = words.at(-1).toUpperCase(),
     token = tokenize(last)[0];
   if (token?.kind === 'name' && AIRWAY_WORD.test(token.id) && env.here && !env.here.radial) env.airway = token.id;
@@ -454,13 +431,12 @@ function radialRows(beacon, digits, variation, say) {
   });
 }
 
-/** The changes of rules and the other words that may follow the point just written. After a bearing and distance none is
- *  proposed: the reader attaches a rule written there to the point before. */
+/** The changes of rules and the other words that may follow the point just written. */
 function actionRows(env, say) {
   const prev = env.prev,
     out = [],
     p = prev?.id;
-  if (prev && !prev.dep && !prev.radial) {
+  if (prev && !prev.dep) {
     if (env.rule !== 'VFR') out.push(row('word', 'VFR', 'VFR', {
       what: say('aVfrRest'),
       insert: 'VFR',
@@ -487,7 +463,7 @@ function actionRows(env, say) {
       typed: '/'
     }));
     // no direct between two points given as coordinates or by bearing and distance (AIP France, ENR 1.10)
-    if (!prev.coord) out.push(row('word', 'DCT', 'DCT', {
+    if (!prev.coord && !prev.radial) out.push(row('word', 'DCT', 'DCT', {
       what: say('aDct'),
       insert: 'DCT',
       typed: 'DCT'
@@ -557,7 +533,6 @@ export function rowsFor(ctx, env, pool, {
   // a speed and level group
   const typedGroup = ctx.group ? ctx.group.suffix : /^[NKM]\d/.test(prefix) && (env.head || env.first) ? prefix : null;
   if (label === 'speed' || label === 'speedVfr' || typedGroup !== null || on === 'group') {
-    if (ctx.group && env.prev?.radial) return view(say('hGroup'), [said(say('radialSlash'))]);
     const levels = label === 'speedVfr' ? 'vfr' : ctx.group ? 'ifr' : 'all',
       typed = typedGroup ?? (on === 'group' ? prefix : ''),
       speed = /^([NK]\d{4}|M\d{3})/.exec(typed)?.[1] || '';
@@ -921,7 +896,7 @@ export function createRouteHelp({
           arr,
           base
         }),
-        placed = await placedOf(model, base),
+        placed = placedOf(model),
         rules = flightRules(model.reading.rules, {
           dep,
           arr

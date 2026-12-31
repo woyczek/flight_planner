@@ -31,12 +31,6 @@ export const TEXTS = {
   noPlace: ['Aucun lieu de ce nom dans la base.', 'No place of that name in the database.', 'Kein Ort dieses Namens in der Datenbank.',
     'No hay ningún lugar con ese nombre en la base.'
   ],
-  // to remove when SOG-1004 reads a group after a radial point
-  radialSlash: ['Sur un point par radiale, la lecture ne comprend pas encore « / » : écrivez-le sur un point nommé.',
-    'On a radial point, “/” is not read yet: write it on a named point.',
-    'An einem Radialpunkt wird „/“ noch nicht gelesen: an einem benannten Punkt schreiben.',
-    'En un punto por radial, «/» aún no se lee: escríbalo en un punto con nombre.'
-  ],
   // actions
   aIfrGroup: ['IFR + vitesse et niveau', 'IFR + speed and level', 'IFR + Geschwindigkeit und Flugfläche', 'IFR + velocidad y nivel'],
   aIfrFrom: ['aux instruments à partir de {p}', 'instrument rules from {p}', 'Instrumentenflug ab {p}', 'instrumental a partir de {p}'],
