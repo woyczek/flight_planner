@@ -392,6 +392,13 @@ export function createAircraftField(host) {
       for (const s of [...box.querySelectorAll('button[role="option"] span')].slice(-add.length)) s.style.whiteSpace =
         'normal'; // se lit en entier à 390
       reflow(box, () => box.querySelector('[data-note="none"]')?.remove());
+      // « Créer la fiche FBH » (un début d'immatriculation de la forme d'un code de type) passe APRÈS ce que le registre rend : ce qui existe avant
+      // ce qu'on crée (l'ergonome, 31 déc. 2026) ; sans ligne du registre, elle reste à sa place
+      const make = box.querySelector('button[data-ac^="create:"], button[data-locked="level"]');
+      if (make) {
+        box.append(make);
+        list.resync();
+      }
     }
     footDraw(); // ôtée si le registre a donné des lignes, changée si sa phrase a changé, sinon laissée telle quelle
   }
@@ -653,6 +660,8 @@ export function createAircraftField(host) {
   function askRegistry(input, text) {
     const reg = frenchReg(text);
     if (!reg || typeof host.registry !== 'function') return false;
+    list.ticket(); // une réponse de la complétion encore en route n'est plus dessinée : la réponse d'Entrée remplace la ligne de pied
+    foot = null;
     const seq = ++regSeq,
       inside = document.activeElement === input;
     lineClear();

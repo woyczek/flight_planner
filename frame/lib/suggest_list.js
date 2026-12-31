@@ -15,7 +15,7 @@
 //     write(input, v)   écrit la valeur choisie dans le champ ; faux si rien n'est écrit
 //     t(row)            facultatif : le traducteur de l'écran (ctx.t) — sans lui, la ligne d'état ci-dessous n'est jamais dessinée
 //   }
-//   api = { ticket, live, show, append, close, onKey, onFocusOut, onPointerDown, onClick, input, hits, picking }
+//   api = { ticket, live, show, append, resync, close, onKey, onFocusOut, onPointerDown, onClick, input, hits, picking }
 //   show(input, hits) : hits = [{ value, label, text? }] — value, la valeur rendue au champ (data-<attr>) ; text, facultatif, ce que la ligne
 //   montre en gras à sa place (une valeur qui est une clé interne : « XRN@45.2,1.2 » montre « XRN ») ; label, la suite de la ligne
 //   show(input, hits, state) : `state`, facultatif, l'état de la réponse d'aerodb.suggest (SOG-0853) — 'loading' (des zones se lisent encore) ou
@@ -23,6 +23,7 @@
 //   Une liste partielle se lisait sinon comme « ce terrain n'existe pas ». L'appelant redemande ('loading' : aerodb n'émet aucun évènement).
 //   append(input, hits) : des propositions de plus SOUS celles de la liste ouverte (une réponse tardive) : la proposition surlignée ne bouge pas, les
 //   numéros se suivent ; sur une liste cachée, elle s'ouvre sous `input` ; rend le nombre de propositions ajoutées.
+//   resync() : remet les numéros et les propositions d'accord avec les boutons de la liste après qu'un appelant en a déplacé un.
 
 import './esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 /** Échappe un texte pour du HTML. */
@@ -126,26 +127,34 @@ export function createSuggestList(o) {
     const el = box(),
       label = input?.closest('label');
     if (!el || !input || !label || !hits?.length || (st.input && st.input !== input)) return 0;
-    const lit = el.querySelector('[aria-selected="true"]'),
-      h0 = el.offsetHeight,
+    const h0 = el.offsetHeight,
       shut = el.hidden;
     el.insertAdjacentHTML('beforeend', hits.map((h, i) => item(h, i)).join(''));
-    const btns = [...el.querySelectorAll('button[role="option"]')],
-      known = new Map([...st.hits, ...hits].map(h => [String(h.value), h]));
-    btns.forEach((b, i) => {
-      b.id = `${o.idPrefix}-${i}`;
-    });
-    st.hits = btns.map(b => known.get(b.getAttribute(`data-${o.attr}`)) || {
-      value: ''
-    });
+    resync(hits);
     st.input = input;
     if (shut) {
       el.hidden = false;
       place(el, label);
     } else if (el.dataset.side === 'above') el.style.top = `${parseFloat(el.style.top) - (el.offsetHeight - h0)}px`; // posée au-dessus : elle remonte
     expanded(input, true);
-    activate(lit ? btns.indexOf(lit) : -1);
     return hits.length;
+  }
+
+  /** Remet d'accord les numéros, les propositions et la surbrillance avec les boutons de la liste, après qu'on en a ajouté ou déplacé (un
+   *  bouton qu'on a ôté ne laisse pas de trou) : la proposition surlignée reste la même. `more` : propositions nouvelles, pour leur valeur. */
+  function resync(more = []) {
+    const el = box();
+    if (!el) return;
+    const lit = el.querySelector('[aria-selected="true"]'),
+      btns = [...el.querySelectorAll('button[role="option"]')],
+      known = new Map([...st.hits, ...more].map(h => [String(h.value), h]));
+    btns.forEach((b, i) => {
+      b.id = `${o.idPrefix}-${i}`;
+    });
+    st.hits = btns.map(b => known.get(b.getAttribute(`data-${o.attr}`)) || {
+      value: ''
+    });
+    activate(lit ? btns.indexOf(lit) : -1);
   }
 
   /** Choisit une valeur : le champ la reçoit (o.write), la liste se ferme, puis le champ reçoit l'évènement `input` comme une frappe
@@ -214,6 +223,7 @@ export function createSuggestList(o) {
     live: t => t === st.seq && !!o.body(),
     show,
     append,
+    resync,
     close,
     onKey,
     onFocusOut,

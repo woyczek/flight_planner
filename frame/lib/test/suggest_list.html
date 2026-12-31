@@ -169,6 +169,18 @@
       value: 'XGGG',
       label: 'Sept'
     }]) === 0 && box().hidden));
+  // un bouton déplacé par l'appelant (« Créer la fiche » passe après les lignes du registre) : resync remet les numéros et les propositions d'accord
+  list.show(A, hits);
+  box().append(box().querySelector('button[role=option]'));
+  list.resync();
+  key('ArrowDown');
+  key('ArrowDown');
+  key('ArrowDown');
+  ck('resync : un bouton déplacé en dernier, les identifiants et l\'ordre des propositions suivent (↓ ×3 puis Entrée écrit le déplacé)', [
+      ...box()
+      .querySelectorAll('button[role=option]')
+    ].map(b => b.id).join() === 'bn-0,bn-1,bn-2' && A.getAttribute('aria-activedescendant') === 'bn-2' &&
+    key('Enter') && A.value === 'XAAA', A.getAttribute('aria-activedescendant') + ' ' + A.value);
   const t1 = list.ticket(),
     t2 = list.ticket();
   ck('ticket : seule la dernière demande est vivante', !list.live(t1) && list.live(t2));
