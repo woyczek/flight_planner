@@ -164,10 +164,24 @@ export function createRouteComplete(host) {
     label: rowLabel(r)
   }));
 
+  /** Once the screen has painted what the keystroke wrote: the base is read after that, never before. No timer: the next
+   *  frame, then one message, which the browser hands over after painting it. */
+  const painted = () => new Promise(done => document.hidden ? done() : requestAnimationFrame(() => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      done();
+    };
+    channel.port2.postMessage(null);
+  }));
+
   /** The list at the cursor. `inputType`: what the keystroke did (a quoted name closed by it is written at once). */
   async function suggest(ta, inputType = '') {
-    const seq = list.ticket(),
-      value = ta.value,
+    const seq = list.ticket();
+    await painted();
+    // a word already typed over is not looked for
+    if (!list.live(seq) || field() !== ta) return;
+    const value = ta.value,
       r = host.route(),
       found = await help.suggest({
         text: value,
@@ -177,7 +191,8 @@ export function createRouteComplete(host) {
         known: r.points,
         names: host.names?.(),
         plan: host.plan?.(),
-        mode
+        mode,
+        live: () => list.live(seq)
       }, t);
     if (field() !== ta) return;
     // an undo (historyUndo) gives the name back and must not write it again

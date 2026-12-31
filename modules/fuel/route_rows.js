@@ -824,7 +824,8 @@ export function createRouteHelp({
       names,
       plan,
       mode,
-      known
+      known,
+      live
     }, t) {
       const v = withDeparture(text, caret, selEnd, dep),
         ctx = contextAt(v.text, v.caret, v.selEnd),
@@ -837,7 +838,7 @@ export function createRouteHelp({
       if (q.length >= 2 && !ctx.group && (ctx.quoted || /^[A-Z]/.test(q) && !/^[NKM]\d/.test(q) && matchPlaces(pool.places, ctx.prefix,
           env.here).length < MAX_ROWS)) {
         const around = pool.places,
-          wider = await near.withNamed(pool, q);
+          wider = await near.withNamed(pool, q, live);
         pool = ctx.quoted ? wider : {
           ...wider,
           places: [...around, ...wider.places.slice(around.length).filter(p => plain(p.id).startsWith(q))]

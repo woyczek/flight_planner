@@ -4,7 +4,8 @@
 // Interface:
 //   createNear(aerodb) -> {
 //     around(center)          -> { places: [{ kind: 'ad'|'navaid'|'point'|'vrp', id, name, sub, lat, lon }], segs }
-//     withNamed(pool, query)  -> the pool with the places of that name, from the whole base
+//     withNamed(pool, query, live) -> the pool with the places of that name, from the whole base; one reading at a time,
+//                                and none for a word already typed over (`live()` false: the pool as it is)
 //     magVar(point)           -> degrees, 0 when the base does not say
 //   }
 import {
@@ -59,6 +60,14 @@ export function createNear(aerodb) {
   // a kind the base cannot give (no base on the device, a zone not read) is an empty list, never an error on a keystroke
   const ask = (name, ...args) => Promise.resolve().then(() => aerodb?.[name]?.(...args)).then(r => r || []).catch(() => []);
 
+  // the readings by name wait for one another: a zone still arriving would otherwise pile one up per keystroke
+  let reading = Promise.resolve();
+  const inTurn = (live, run) => {
+    const mine = reading.then(() => live() ? run() : []);
+    reading = mine.catch(() => {});
+    return mine;
+  };
+
   async function read(center) {
     const q = {
         lat: center.lat,
@@ -89,9 +98,9 @@ export function createNear(aerodb) {
       }
       return got;
     },
-    async withNamed(pool, query) {
+    async withNamed(pool, query, live = () => true) {
       const forms = [...new Set([query, query.replace(/ /g, '-')])],
-        found = await Promise.all(forms.map(x => ask('find', x, 30))),
+        found = await inTurn(live, () => Promise.all(forms.map(x => ask('find', x, 30)))),
         more = found.flat().map(placeOfFound).filter(x => x && !pool.places.some(p => p.kind === x.kind && p.id === x.id));
       return {
         ...pool,
