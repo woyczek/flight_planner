@@ -30728,6 +30728,11 @@ console.log(JSON.stringify(out));
     actions = (ROOT / 'frame/settings/actions.js').read_text(encoding='utf-8')
     c.ok("[data-autobase]" in actions and "autoBase" in actions and "device/settings.json" in actions, '', 'the change of the box is written in device/settings.json (the key autoBase)')
     sett = (ROOT / 'frame/settings/settings.js').read_text(encoding='utf-8')
+    # Sécurisation (31 déc.) : l'écran lit device/settings.json comme ce que l'appareil TIENT (`cached: true`) : un fichier de device/ commité par un autre membre n'est jamais tiré du dépôt ni ne décoche la case
+    for f in ('settings.js', 'actions.js', 'backup_screen.js'):
+        src = (ROOT / 'frame/settings' / f).read_text(encoding='utf-8')
+        reads = re.findall(r"own\.get\('device/settings\.json'([^)]*)\)", src)
+        c.ok(reads and all('cached: true' in r for r in reads), (f, reads), 'every read of device/settings.json by Settings is « cached: true » (' + f + ')')
     # la garde ne porte que sur l'état « périmée » : une base ABSENTE garde son bloc et son bouton, case décochée (le relais, 31 déc.)
     c.ok("x.state === 'stale' ? autoBase : x.canUpdate" in sett and 'autoBaseOf(prefs)' in sett and 'frame/lib/auto_base.js' in sett and 'prefs.autoBase' not in sett and 'prefs?.autoBase' not in (ROOT / 'frame/settings/cards.js').read_text(encoding='utf-8'), '', 'the screen hides its stale-base block only for the state « stale » when the box is unticked; an ABSENT base keeps its block')
 
