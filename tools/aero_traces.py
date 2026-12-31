@@ -495,6 +495,16 @@ def _frame_rows(rows, geometry):
     return out
 
 
+def _in_order(rows):
+    """The signs of a track in the ORDER the page demands (frame/aerodb/chart_candidates.js `arrowsOk`: strictly increasing by `at`, then by the second coordinate): the conversion of frame keeps the order of the reader, so a page turned by /Rotate
+    would be refused whole, every track with it. Two signs at the same place in the served frame are one sign."""
+    out = []
+    for r in sorted(rows, key=lambda r: (r['at'][0], r['at'][1])):
+        if not out or r['at'] != out[-1]['at']:
+            out.append(r)
+    return out
+
+
 def _batch_points(f):
     """The segments of a candidate of the batch as [[[u, v]]] (its `pdfXY`), or None."""
     segs = f.get('segments')
@@ -538,7 +548,7 @@ def _served(found, size, geometry):
         if t:
             if meta is not None:
                 m = {k: v for k, v in meta.items() if k != 'arrows'}
-                signs = _frame_rows(meta['arrows'], geometry) if meta.get('arrows') else []
+                signs = _in_order(_frame_rows(meta['arrows'], geometry)) if meta.get('arrows') else []
                 t = {**t, 'meta': {**m, **({'arrows': signs} if signs else {})}}      # no sign left in the served frame: no `arrows` (the closed form has no empty list)
             if len(row)==4:t['reference']=row[3]
             traces.append(t)

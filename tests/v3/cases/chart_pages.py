@@ -14378,3 +14378,16 @@ def k3682(c):
          'the frame of the reader (down from the top left) goes to PDF user space like the segments, turned by /Rotate; a direction down on the page is up in user space (red before: served raw, mirrored)', what='frame')
     served = T._served([('LFXC:VAC:auto-p1-C1', [[[10.0, 20.0], [30.0, 40.0]]], {**_MAPS16_META, 'arrows': [{'at': [100.0, 50.0], 'axis': [0.0, 1.0]}]})], (400.0, 600.0), geo0)
     c.eq([served['traces'][0]['segments'], served['traces'][0]['meta']['arrows']], [[[[10.0, 580.0], [30.0, 560.0]]], [{'at': [100.0, 550.0], 'axis': [0.0, -1.0]}]], 'the direction signs of a track are served in the frame of its segments', what='arrows frame')
+    # the page REFUSES a track whose signs are not strictly increasing by `at` (arrowsOk): the conversion of frame must not leave the order of the reader (red before: the order kept, a turned page refused whole)
+    def order_ok(rows):
+        return all(a['at'][0] < b['at'][0] or (a['at'][0] == b['at'][0] and a['at'][1] < b['at'][1]) for a, b in zip(rows, rows[1:]))
+    signs = [{'at': [30.0, 100.0], 'axis': [1.0, 0.0]}, {'at': [350.0, 90.0], 'axis': [0.0, 1.0]}, {'at': [30.0, 500.0], 'axis': [1.0, 0.0]}, {'at': [30.0, 100.0], 'axis': [0.0, 1.0]}, {'at': [200.0, 300.0], 'axis': [1.0, 0.0]}]
+    geos = {0: geo0, 90: geo90, 180: {'media': [0, 0, 400, 600], 'crop': [0, 0, 400, 600], 'rotate': 180}, 270: {'media': [0, 0, 600, 400], 'crop': [0, 0, 600, 400], 'rotate': 270}}
+    got = {}
+    for rot, geo in geos.items():
+        sv = T._served([('LFXC:VAC:auto-p1-C1', [[[10.0, 20.0], [30.0, 40.0]]], {**_MAPS16_META, 'arrows': [dict(s) for s in signs]})], (400.0, 600.0), geo)
+        got[rot] = sv['traces'][0]['meta']['arrows'] if sv.get('traces') else None
+    c.eq({r: (v is not None and order_ok(v), None if v is None else len(v)) for r, v in got.items()}, {r: (True, 4) for r in geos},
+         'at 0, 90, 180 and 270 the signs are strictly increasing by `at` (the rule of the page) and the two signs of one place are ONE (five in, four out)', what='arrows order')
+    c.eq([x['at'] for x in got[0]], [[30.0, 100.0], [30.0, 500.0], [200.0, 300.0], [350.0, 510.0]],
+         'two signs of the same u (30) at 0: ordered by the second coordinate', what='same u')
