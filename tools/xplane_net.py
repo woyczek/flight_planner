@@ -402,6 +402,17 @@ def status(data, certified=False):
     return out
 
 
+def handle_post(data, body, say):
+    """(corps, HTTP) du POST /__setup/xplane (déplacé de tools/launch.py, I65, sans changement) : le corps STRICT { path: texte } lu avec safe_json, puis set_path ; `say` écrit la ligne de la console (jamais le chemin)."""
+    import safe_json
+    a, why = safe_json.loads((body or b'null').decode('utf-8', 'replace')) if len(body or b'') <= 4096 else (None, 'size')      # un corps de 100 Ko de « [[[[… » (RecursionError) ou plus de 4 Ko est un corps invalide
+    ok = isinstance(a, dict) and set(a) == {'path'}
+    status, out = set_path(data, a['path'] if ok else None)      # sans la coche le chemin s'enregistre aussi (le dossier `Output` du pilote) ; la LECTURE des données de navigation, elle, est gardée (xplane/build, status)
+    if out.get('ok'):
+        say('X-Plane : dossier ' + ('enregistré' if out['configured'] else 'effacé'))
+    return out, status
+
+
 def set_path(data, path):
     """(HTTP, corps) du POST /__setup/xplane : { path } ; '' efface. Un code court, jamais le chemin. Raisons : bad-body, too-long, refused (la forme du chemin), not-a-folder. SANS la coche d'usage personnel le chemin s'enregistre aussi (c'est un réglage local du
     poste, qui donne le dossier `Output` du pilote) : c'est la LECTURE des données de navigation que la coche garde (xplane/build, status). Un dossier sans `Output`, `Custom Data` ni `Resources` est gardé tel qu'il a été tapé (état 'not-xplane') et rien n'y est lu."""

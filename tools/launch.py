@@ -1983,12 +1983,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         # corps STRICT { path: texte } ; '' efface ; refus par UN code court (bad-body, too-long, refused, not-a-folder), jamais le chemin (ni réponse, ni console) ; la coche « personnel » est celle du lanceur
         if self._lan():
             return self._json({'error': 'refusé'}, 403)
-        a, why = safe_json.loads((body or b'null').decode('utf-8', 'replace')) if len(body or b'') <= 4096 else (None, 'size')      # un corps de 100 Ko de « [[[[… » (RecursionError) ou plus de 4 Ko est un corps invalide
-        ok = isinstance(a, dict) and set(a) == {'path'}
-        status, out = xplane_net.set_path(DATA, a['path'] if ok else None)      # sans la coche le chemin s'enregistre aussi (le dossier `Output` du pilote) ; la LECTURE des données de navigation, elle, est gardée (xplane/build, status)
-        if out.get('ok'):
-            say('X-Plane : dossier ' + ('enregistré' if out['configured'] else 'effacé'))
-        return self._json(out, status)
+        return self._json(*xplane_net.handle_post(DATA, body, say))      # le corps, le refus, l'enregistrement et la ligne de la console : tools/xplane_net.py (déplacé tel quel de ce fichier, plafond I65)
 
     @route('POST', '/__setup/base/upload', public='poste')
     def _post_base_upload(self, path, body):
