@@ -7,6 +7,9 @@
 // API : siaPackageHtml() (la ligne, ou rien).
 import * as M from './model.js';
 import {
+  plain
+} from '../../frame/lib/untrusted.js'; // SOG-0468 (c) : « un objet simple », défini une fois par le cadre
+import {
   busyNow,
   esc,
   frozen,
@@ -51,7 +54,7 @@ const P = () => S.sia ||= {
 
 /** La réponse de { action: 'package' } revalidée : { found, cycle, past, taken } ou null ; chaque champ est de sa forme (un jour, ou rien), sinon toute la réponse est refusée. */
 export function packageOf(res) {
-  const r = res && typeof res === 'object' && !Array.isArray(res) ? res : null;
+  const r = plain(res);
   if (!r || r.ok !== true || typeof r.found !== 'boolean' || typeof r.past !== 'boolean') return null;
   const day = v => v === null ? null : typeof v === 'string' && DAY.test(v) ? v : undefined;
   const cycle = day(r.cycle),
