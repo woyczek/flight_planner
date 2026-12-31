@@ -25162,9 +25162,10 @@ def k3678(c):
     c.ok(seen[0] and seen[1] >= 3, seen, 'the typed line and three lines of the list on screen')
 
 
-@case('K3679', 'Route helper: the Y and Z skeletons are offered while the route field is empty, and only then', 'F', tags=('fuel', 'aerodb'),
-      designs=('standard',), screens=False, langs4=False,
-      rule='SOG-1005 lot A: a text typed is never replaced; red before: no such button')
+@case('K3679', 'Route helper: the Y and Z skeletons are offered while the route field is empty, and only then; a blank left in the field '
+      'is said when it is left', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-1005 lot A: a text typed is never replaced; the ergonomist, 31 Dec 2026: a blank never enters a quote nor a filed plan, the '
+      'reading on leaving says « À remplir » (the plan already refuses such a word, fpl.js); red before: no such button')
 def k3679(c):
     _rh_open(c)
     z = f'{FUEL} [data-do="rtpl"][data-tpl="Z"]'
@@ -25173,3 +25174,6 @@ def k3679(c):
     c.until(f"{_RH_VALUE}.includes(' IFR ') && {_RH_VALUE}.includes('‹')", what='the Z skeleton, its blanks to fill')
     c.until(f"(e => !e || e.closest('[hidden]') !== null)(document.querySelector('{FUEL} [data-do=rtpl][data-tpl=Z]'))",
             what='no longer offered once the field holds a text')
+    c.page.locator(_RH_FIELD).blur()
+    c.until(f"document.querySelector('{FUEL} [data-block=route]').textContent.includes('À remplir')", timeout=8000,
+            what='the blanks left are said')
