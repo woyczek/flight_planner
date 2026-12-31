@@ -30750,7 +30750,7 @@ def k3512(c):
     over = c.js("""() => { const card = document.querySelector('[data-card="offline"]').getBoundingClientRect(); return { bad: [...document.querySelectorAll('[data-card="offline"] *')].filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > card.right + 1 || b.left < card.left - 1) }).map(e => e.tagName).slice(0, 5), w: document.documentElement.scrollWidth, v: window.innerWidth } }""")
     c.eq(over['bad'], [], 'nothing goes out of the card', what='overflow')
     c.le(over['w'], over['v'], 'no horizontal scroll', what='page width')
-    c.shot('autobase_ticked')
+    c.shot(f'K3512_{c.width}_{c.lang}_cochee.png')
     GEST = '[data-card="offline"] [data-nobase] button, [data-card="offline"] [data-nobase] a'
     cnt = "document.querySelectorAll('" + GEST + "').length"
     has = "!!document.querySelector('[data-card=\"offline\"] [data-nobase] [data-state=\"stale\"]')"      # the block of the made-up answer says its state; the gestures it carries are the real answer's own
@@ -30776,7 +30776,7 @@ def k3512(c):
     c.wait(1500)
     c.eq([c.js(has), c.js(cnt)], [False, 0], 'and it stays gone (nothing paints it later)', what='cycle stays gone')
     c.ok(c.js("document.querySelector('[data-offline] dd').textContent.trim().length") > 1, '', 'the zones line is still there')
-    c.shot('autobase_unticked')
+    c.shot(f'K3512_{c.width}_{c.lang}_decochee_cycle_passe.png')
     c.js("() => { window.__abWhy = 'missing'; return true }")
     tick()
     c.until(has, timeout=15000, what='ticked, the block of the base is drawn again')
