@@ -41,5 +41,4 @@ Las misiones de la compañía, en la aplicación Compañía: las del repositorio
 - Un vuelo en preparación solo se sustituye tras una pregunta; un vuelo iniciado nunca (anule la salida, o termine el vuelo, antes).
 - Un cajón cerrado no es un secreto: su contenido está en el archivo de la misión, que cualquier piloto puede leer. Es un sello de juego. Sin cuentas, un piloto de la misión que escribe una constatación falsa en su cuaderno abre el cajón a los demás: la pantalla siempre dice quién, cuándo y cómo abrió un cajón.
 
-<!-- fr: 0367dc4989b3 -->
-- Un cajón cerrado no es un secreto: su contenido está en el archivo de la misión, que todo piloto puede leer. Es un sello de juego. Sin cuentas, un piloto de la misión que escribe una constatación falsa en su cuaderno abre el cajón a los demás: la pantalla siempre dice quién, cuándo y cómo se abrió un cajón.
+<!-- fr: fcd4263cc669 -->

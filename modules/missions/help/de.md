@@ -41,5 +41,5 @@ Die Missionen der Gesellschaft, in der Anwendung Gesellschaft: die des gemeinsam
 - Ein Flug in Vorbereitung wird erst nach einer Frage ersetzt; ein gestarteter Flug nie (erst den Start abbrechen oder den Flug beenden).
 - Eine geschlossene Schublade ist kein Geheimnis: Ihr Inhalt steht in der Missionsdatei, die jeder Pilot lesen kann. Sie ist ein Siegel für das Spiel. Ohne Konten öffnet ein Pilot der Mission, der eine falsche Feststellung in sein Bordbuch schreibt, die Schublade für die anderen: Der Bildschirm sagt immer, von wem, wann und wie eine Schublade geöffnet wurde.
 
-<!-- fr: 0367dc4989b3 -->
+<!-- fr: fcd4263cc669 -->
 - Eine geschlossene Schublade ist kein Geheimnis: ihr Inhalt steht in der Missionsdatei, die jeder Pilot lesen kann. Es ist ein Spielsiegel. Ohne Konten öffnet ein Pilot der Mission, der eine falsche Feststellung in sein Heft schreibt, die Schublade für die anderen: Der Bildschirm sagt immer, von wem, wann und wie eine Schublade geöffnet wurde.
