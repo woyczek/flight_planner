@@ -25427,6 +25427,32 @@ def k3698(c):
     c.check_errors()
 
 
+@case('K3701', 'Route helper with the map unfolded, the field low on the screen: the list opens UNDER the field, never over the map, stays above '
+      'the bottom bar, scrolls inside, and follows its field when the page scrolls', 'F', tags=('fuel', 'aerodb', 'layout'), designs=('standard',),
+      screens=False, langs4=False, rule='SOG-1005 (C), the relay, 31 Dec 2026; red before: with no room under the field the list went above it, on the map')
+def k3701(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    _rh_open(c)
+    c.until(f"document.querySelector('{FUEL} [data-do=rstrip]').getAttribute('aria-expanded') === 'true'", timeout=8000, what='the map is open')
+    _rh_fill(c, '')
+    # the field brought low: a few lines of room above the bar, more above it
+    c.js(f"(f => window.scrollBy(0, f.getBoundingClientRect().bottom - (innerHeight - 190)))(document.querySelector('{FUEL} [data-k=rtext]'))")
+    c.page.keyboard.type('LFXC VALPE ')
+    c.until(f"(t => t.includes('BELUN') && !t.includes('VALPE'))({_RH_TOKENS})", timeout=6000, what='the list is open')
+    c.settle()
+    look = f"""(() => {{ const r = s => document.querySelector(s).getBoundingClientRect(), l = r('{FUEL} [data-rtsug]'), f = r('{FUEL} [data-k=rtext]'),
+      shut = document.querySelector('{FUEL} [data-do=rstrip]').getAttribute('aria-expanded') !== 'true', bar = r('.f-tabbar').top,
+      map = shut ? null : r('{FUEL} [data-rstrip] svg');
+      return {{ under: l.top >= f.bottom - 1, clear: !map || l.top >= map.bottom, above: l.bottom <= bar + 1, gap: Math.round(l.top - f.bottom) }} }})()"""
+    got = c.js(look)
+    c.ok(got['under'] and got['clear'] and got['above'], got, 'under the field, the map clear, above the bar', what='placed')
+    c.js("() => window.scrollBy(0, 40)")
+    c.wait(400)
+    after = c.js(look)
+    c.ok(after['under'] and after['clear'] and after['gap'] == got['gap'], after, 'it follows its field', what='scrolled')
+    c.check_errors()
+
+
 @case('K3692', 'SOG-1006, the field keeps what the pilot writes: a Z flight typed in the route field, the field left — the text of the field still has its '
       'speed and level groups and its « VFR » / « IFR » (« N0110VFR » alone after a point, « XBA/N0150F080 »), the letter read is Z, and the three outputs '
       '(Eurocontrol copy, IVAO, VATSIM) write Z and every group', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
