@@ -81,6 +81,10 @@ const TX = {
   more: ['{n} autres', '{n} more', '{n} weitere', '{n} más'],
   // les mots existants de Maintenance (modules/aircraft, SOG-0269) et de la liste des fiches (« Créer la fiche »)
   noHit: ['Aucun aéronef ne correspond.', 'No aircraft matches.', 'Kein Luftfahrzeug passt.', 'Ninguna aeronave coincide.'],
+  // le même mot, sous le champ, avec le texte que la sortie du champ a jeté (une sortie qui jette ce que le pilote a tapé le dit : l'ergonome, 31 déc. 2026)
+  noHitFor: ['Aucun aéronef ne correspond à « {q} ».', 'No aircraft matches “{q}”.', 'Kein Luftfahrzeug passt zu „{q}“.',
+    'Ninguna aeronave coincide con «{q}».'
+  ],
   createSheet: ['Créer la fiche {code}', 'Create the sheet {code}', 'Datenblatt {code} anlegen', 'Crear la ficha {code}'],
   where: ['Maintenance › Fiches', 'Maintenance › Sheets', 'Wartung › Datenblätter', 'Mantenimiento › Fichas'],
   // la raison d'un geste éteint sous son niveau : les mots du cadre (frame/app.js, appNeeds et levelNames)
@@ -490,6 +494,8 @@ export function createAircraftField(host) {
     if (r === 'wait') {
       p.textContent = String(host.registry.waitText?.() || '');
       if (!p.textContent) return false;
+    } else if (r?.thrown) { // le texte que la sortie du champ jette (aucune proposition exacte, ni forme française)
+      p.textContent = tr(TX.noHitFor).replace('{q}', () => clean(r.thrown, 24));
     } else if (r?.hits?.length && r.line?.says) {
       p.textContent = String(r.line.says);
       for (const h of r.hits) lineHits.set(h.key, h);
@@ -636,7 +642,13 @@ export function createAircraftField(host) {
     if (host.typed?.(input.value)) return; // l'écran garde le texte (« Nouvelle fiche ») et dit lui-même ce qu'il en fait
     // une immatriculation française : le texte reste dans le champ, le registre est demandé (rien n'entre dans le vol sans un choix)
     if (document.activeElement !== input && askRegistry(input, text)) return;
-    if (document.activeElement !== input) input.value = host.value(); // le pilote n'est pas revenu taper entre-temps
+    if (document.activeElement !==
+      input) { // le pilote n'est pas revenu taper entre-temps : l'aéronef du vol revient, et la ligne dit ce qui est jeté
+      lineShow({
+        thrown: text
+      });
+      input.value = host.value();
+    }
   }
 
   return {
