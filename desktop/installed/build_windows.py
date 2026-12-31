@@ -2,16 +2,20 @@
 """Windows installer of the installed suite (docs/technique/BUILD_FARM.md, section 13): one .msi that puts the delivery
 archive in a folder of the pilot's own account, with one Start menu entry per line of layout.json.
 
-    python desktop/installed/build_windows.py stage <archive.zip> <work>   # the tree the installer carries (any system)
-    python desktop/installed/build_windows.py stage-next <archive.zip> <work>   # the same tree under the number that follows: trial of the upgrade ONLY
+    python desktop/installed/build_windows.py stage <archive.zip> <work> <module>   # the tree the installer carries (any system)
+    python desktop/installed/build_windows.py stage-next <archive.zip> <work> <module>   # the same tree under the number that follows: trial of the upgrade ONLY
     python desktop/installed/build_windows.py msi <work> <out>             # Windows: makecab and the Windows Installer of the system
     python desktop/installed/build_windows.py check <work> <package.msi>   # Windows: reads the built .msi again, unpacks it, compares
 
 What the .msi is: TABLES and one cabinet of files, written with what Windows itself carries (makecab.exe, and the
 Windows Installer object driven by msi_pack.ps1). No tool is installed or downloaded to build it.
 
-What it holds: the delivery archive as tools/publish_dist.py builds it, entry for entry, and ONE file written here, the
-marker that tells the launcher it runs installed (« windows »). What it does: copies those files under
+What it holds: the delivery archive as tools/publish_dist.py builds it, entry for entry, ONE file written here, the
+marker that tells the launcher it runs installed (« windows »), and the compiled module of the route engine
+(shipped_module.py; the contract amended on 31 December 2026): the three files of the folder <module>, built in the same
+run from the same commit, under tools\\route_core\\shipped; refused unless the archive's version.json names that module.
+The module is the one of an Intel or AMD processor: on a Windows of another processor the installer still installs, and
+the launcher does its route calculations in Python. What it does: copies those files under
 %LOCALAPPDATA%\\Programs\\SOG Suite, writes the Start menu entries, and registers itself with Windows so that Windows can
 remove exactly what it put.
 
@@ -38,7 +42,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import build_linux as linux    # noqa: E402  (layout.json and its checks, the names the frame gives its applications)
 import stage_web               # noqa: E402  (the second lock, and the walk that refuses a link; found through build_linux)
+import shipped_module          # noqa: E402  (the compiled module the installer lays: its three files, judged before they are laid)
 
+SYSTEM = 'windows-x86_64'                                  # the one system of the compiled module this installer lays
 MARKER_WORD = b'windows\n'                                 # tools/state_roots.py: one word of its closed list
 PRODUCT = 'SOG Suite'
 FOLDER = 'SOG Suite'                                       # under %LOCALAPPDATA%\Programs
@@ -164,8 +170,10 @@ def next_version(version):
     return following
 
 
-def stage(archive, work, following=False):
-    """`following`: the SAME suite staged under the number that follows its own (stage-next), for the trial of the
+def stage(archive, work, module, following=False):
+    """`module`: the folder of the compiled module of the route engine built in this run (its three files), laid under
+    tools/route_core/shipped of the suite; refused unless the archive's version.json names that very module.
+    `following`: the SAME suite staged under the number that follows its own (stage-next), for the trial of the
     upgrade and for nothing else: the package of it is named « trial-only- », and no version of the suite is that one."""
     lay = linux.layout()
     texts('windows')
@@ -199,6 +207,20 @@ def stage(archive, work, following=False):
     with open(os.path.join(tree, lay['marker']), 'wb') as f:
         f.write(MARKER_WORD)
     listed[lay['marker']] = [len(MARKER_WORD), hashlib.sha256(MARKER_WORD).hexdigest(), False]
+    # the compiled module of this run, judged against the archive of this run before a byte is laid
+    if any(rel.startswith(shipped_module.FOLDER + '/') for rel in listed):
+        fail(f'the archive already holds {shipped_module.FOLDER}: a shipped module is never in the archive')
+    with open(os.path.join(tree, 'version.json'), 'rb') as f:
+        said_version = f.read()
+    try:
+        laid, digest = shipped_module.read(module, SYSTEM, said_version)
+    except shipped_module.Refused as refused:
+        fail(f'the compiled module is refused: {refused}')
+    os.makedirs(os.path.join(tree, *shipped_module.FOLDER.split('/')), exist_ok=True)
+    for name, data in laid:
+        with open(os.path.join(tree, *shipped_module.FOLDER.split('/'), name), 'wb') as f:
+            f.write(data)
+        listed[f'{shipped_module.FOLDER}/{name}'] = [len(data), hashlib.sha256(data).hexdigest(), False]
     longest = max(listed, key=len)
     if len(longest) > MAX_PATH_KEPT:
         fail(f'a carried path is {len(longest)} characters long, over {MAX_PATH_KEPT}: {longest}')
@@ -209,12 +231,14 @@ def stage(archive, work, following=False):
     # "publisher": the trial reads there the name Windows must show, it does not write it a second time; "languages":
     # the number Windows knows each language of the package by, the first one being the package without a transform
     record = dict(facts, product_version=product_version(facts['version']), publisher=MANUFACTURER, languages=dict(LANGS), carried=carried,
-                  bytes=sum(v[0] for v in listed.values()), longest=len(longest), files={rel: listed[rel] for rel in sorted(listed)})
+                  bytes=sum(v[0] for v in listed.values()), longest=len(longest), files={rel: listed[rel] for rel in sorted(listed)},
+                  module={'system': SYSTEM, 'sha256': digest, 'files': sorted(f'{shipped_module.FOLDER}/{name}' for name, _ in laid)})
     with open(os.path.join(work, 'stage.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(record, f, indent=1)
     if following:
         print(f'build_windows: FOR THE TRIAL OF THE UPGRADE ONLY: the suite {record["trial_of"]} staged under the number that follows it')
-    print(f'build_windows: staged {carried} files of the archive ({record["bytes"]} bytes) and the marker, version {record["version"]} '
+    print(f'build_windows: the compiled module of this run is laid ({SYSTEM}, sha256 {digest}): the one version.json names')
+    print(f'build_windows: staged {carried} files of the archive ({record["bytes"]} bytes), the marker and the module, version {record["version"]} '
           f'(for Windows: {record["product_version"]}), commit {record["commit"]}, Python 3.{record["floor"]} to 3.{record["ceiling"]}, '
           f'longest path {record["longest"]} characters')
 
@@ -605,14 +629,15 @@ def check(work, package):
 
 
 def main(argv):
-    if argv[:1] in (['stage'], ['stage-next']) and len(argv) == 3:
-        stage(argv[1], argv[2], following=argv[0] == 'stage-next')
+    if argv[:1] in (['stage'], ['stage-next']) and len(argv) == 4:
+        stage(argv[1], argv[2], argv[3], following=argv[0] == 'stage-next')
     elif argv[:1] == ['msi'] and len(argv) == 3:
         msi(argv[1], argv[2])
     elif argv[:1] == ['check'] and len(argv) == 3:
         check(argv[1], argv[2])
     else:
-        fail('usage: stage <archive.zip> <work> | stage-next <archive.zip> <work> | msi <work> <out> | check <work> <package.msi>')
+        fail('usage: stage <archive.zip> <work> <module-folder> | stage-next <archive.zip> <work> <module-folder> | msi <work> <out> | '
+             'check <work> <package.msi>')
 
 
 if __name__ == '__main__':

@@ -95,6 +95,12 @@ on:
       - 'desktop/stage_web.py'
       - '.github/workflows/packages_linux.yml'
       - '.github/workflows/farm_lfs.yml'
+      # the compiled module the packages lay: its sources, its recipe, the judge of its three files
+      - 'desktop/installed/shipped_module.py'
+      - '.github/workflows/farm_route_core.yml'
+      - '.github/farm/route_core_artifact.py'
+      - 'tools/route_core/src/**'
+      - 'tools/route_core/py/**'
 permissions:
   contents: read
 concurrency:
@@ -111,9 +117,14 @@ jobs:
     uses: ./.github/workflows/farm_lfs.yml
     with:
       download: ${{ inputs.lfs_download == true }}
+  # the compiled module of the route engine, built in THIS run from THIS commit (section 11): the packages lay no other
+  module:
+    uses: ./.github/workflows/farm_route_core.yml
+    with:
+      system: linux-x86_64
   packages:
     name: deb and rpm
-    needs: lfs
+    needs: [lfs, module]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -130,6 +141,11 @@ jobs:
           path: ${{ runner.temp }}/carried-lfs
       - name: Git LFS objects of this run, each checked against its pointer
         run: python desktop/stage_web.py lfs-adopt "$RUNNER_TEMP/carried-lfs" .git/lfs/objects > /dev/null
+      # the module of the job « module » of this run: an artifact of another run is never taken
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: route-core-linux-x86_64
+          path: ${{ runner.temp }}/route-core
       - name: The delivery archive of this commit, as a trial (no tag, nothing written in the repository)
         env:
           # Git LFS gets an address that answers nothing: the script's own « git lfs fetch » cannot download
@@ -137,8 +153,15 @@ jobs:
           GIT_CONFIG_KEY_0: lfs.url
           GIT_CONFIG_VALUE_0: http://127.0.0.1:9/no-lfs-download
         run: |
-          python tools/publish_dist.py --ref HEAD --sans-modules --dist "$RUNNER_TEMP/dist"
+          # the SHA-256 of the module of this run, computed here on the bytes received, goes into version.json of the
+          # archive (key route_core): the builder refuses to lay a module the archive does not name
+          ls -l "$RUNNER_TEMP/route-core"
+          module=$(sha256sum "$RUNNER_TEMP/route-core/libroute_core_native.so" | cut -d' ' -f1)
+          echo "$module" | grep -qxE '[0-9a-f]{64}'
+          echo "the compiled module of this run: sha256 $module"
+          python tools/publish_dist.py --ref HEAD --sans-modules --route-core "linux-x86_64=$module" --dist "$RUNNER_TEMP/dist"
           (cd "$RUNNER_TEMP/dist" && sha256sum -c ./*.zip.sha256)
+          unzip -p "$RUNNER_TEMP"/dist/*.zip '*/version.json' | tr -cd '[:print:]\n' | cut -c1-400
           test -z "$(git status --porcelain --untracked-files=no)"
       - name: The tools that write the packages
         run: |
@@ -153,7 +176,7 @@ jobs:
           rpmbuild --version
       - name: Stage, build, and read the two packages again
         run: |
-          python desktop/installed/build_linux.py stage "$RUNNER_TEMP"/dist/*.zip "$RUNNER_TEMP/work"
+          python desktop/installed/build_linux.py stage "$RUNNER_TEMP"/dist/*.zip "$RUNNER_TEMP/work" "$RUNNER_TEMP/route-core"
           python desktop/installed/build_linux.py deb "$RUNNER_TEMP/work" out
           python desktop/installed/build_linux.py rpm "$RUNNER_TEMP/work" out
           python desktop/installed/build_linux.py check "$RUNNER_TEMP/work" out/*.deb
@@ -175,6 +198,11 @@ jobs:
           # everything put on the machine belongs to root and is writable by root alone
           test -z "$(find /opt/sog-suite /usr/bin/sog-suite /usr/share/applications/sog-suite-*.desktop /usr/share/doc/sog-suite \( ! -user root -o -perm /022 \) -print -quit)"
           cat /opt/sog-suite/installed.txt
+          # the compiled module as dpkg laid it: the three files, root and 0644, the module the one of this run
+          ls -ln /opt/sog-suite/tools/route_core/shipped
+          test "$(LC_ALL=C ls /opt/sog-suite/tools/route_core/shipped | tr '\n' ' ')" = 'THIRD_PARTY_LICENSES.txt libroute_core_native.so manifest.json '
+          test -z "$(find /opt/sog-suite/tools/route_core/shipped -type f ! -perm 0644 -print -quit)"
+          test "$(sha256sum /opt/sog-suite/tools/route_core/shipped/libroute_core_native.so | cut -d' ' -f1)" = "$(sha256sum "$RUNNER_TEMP/route-core/libroute_core_native.so" | cut -d' ' -f1)"
           # the command of the menu entries reaches the launcher with a Python at the floor: its help, nothing started
           sog-suite --help > help.txt
           head -8 help.txt && grep -q -- '--page' help.txt
@@ -192,7 +220,7 @@ jobs:
           # the same archive staged again with ONE file changed (version.json says the following number): two
           # packages named « trial-only- », which say what they are first in their description. No version of
           # the suite has that number; the artifact is kept one day and is given to nobody
-          python desktop/installed/build_linux.py stage-next "$RUNNER_TEMP"/dist/*.zip "$RUNNER_TEMP/work-next"
+          python desktop/installed/build_linux.py stage-next "$RUNNER_TEMP"/dist/*.zip "$RUNNER_TEMP/work-next" "$RUNNER_TEMP/route-core"
           python desktop/installed/build_linux.py deb "$RUNNER_TEMP/work-next" next
           python desktop/installed/build_linux.py rpm "$RUNNER_TEMP/work-next" next
           python desktop/installed/build_linux.py check "$RUNNER_TEMP/work-next" next/*.deb
@@ -486,6 +514,7 @@ jobs:
           sudo install -d -o root -g root -m 0755 /opt/sog-trial
           sudo install -o root -g root -m 0644 desktop/installed/rpm_trial.sh /opt/sog-trial/rpm_trial.sh
           sudo install -o root -g root -m 0644 desktop/installed/libs_asked.py /opt/sog-trial/libs_asked.py
+          sudo install -o root -g root -m 0644 desktop/installed/shipped_module.py /opt/sog-trial/shipped_module.py
           # an ordinary account of this throw-away machine, in no group but its own. Its home is NOT made from the
           # model of the machine (/etc/skel, which the image of GitHub fills with tools: the run 51974204828 counted
           # them as written by the start): a folder of its own, made here and EMPTY, as in the container of Fedora.

@@ -19,6 +19,7 @@ on:
     paths:
       - '.github/workflows/route_core.yml'
       - '.github/farm/route_core_artifact.py'
+      - '.github/farm/macos_unsigned_trial.sh'
       - 'tools/route_core/src/**'
       - 'tools/route_core/py/**'
 permissions:
@@ -187,6 +188,40 @@ jobs:
           path: out/
           retention-days: 7
           if-no-files-found: error
+  # A TRIAL AND NOTHING ELSE (asked by the ergonomist, 31 December 2026): what macOS does with a library that is not
+  # signed, laid by a package that is not signed; to be tried on a machine of GitHub and said, not supposed. The macOS
+  # installer of the suite carries NO compiled module, and this job changes nothing to that. The module is the one the
+  # job « macos » of this run built; the package is made here with pkgbuild, named « trial-only », installed on this
+  # machine and taken away: it is never uploaded. Nothing removes or works around a protection of macOS; the mark of a
+  # downloaded file is ADDED to the package, as a browser would. Both processors: an Apple silicon machine and an Intel
+  # one. What macOS answers is told, not judged (.github/farm/macos_unsigned_trial.sh says its limits)
+  macos_unsigned:
+    name: macos, an unsigned library laid by an unsigned package (${{ matrix.runner }}, trial only)
+    needs: module
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/farm/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: route-core-native-macos-universal2
+          path: ${{ runner.temp }}/module
+      - name: The three files a package would lay, out of what the job « macos » left
+        run: |
+          mkdir "$RUNNER_TEMP/laid"
+          ls -l "$RUNNER_TEMP/module"
+          for name in libroute_core_native.dylib manifest.json THIRD_PARTY_LICENSES.txt; do cp "$RUNNER_TEMP/module/$name" "$RUNNER_TEMP/laid/$name"; done
+      - name: Made, read, installed, loaded by each Python of the machine, taken away
+        run: sh .github/farm/macos_unsigned_trial.sh "$RUNNER_TEMP/laid"
   # Trial of the form the release workflow will take (asked by its owner, 25 December 2026): the same recipe with the
   # two actions release.yml already pins, a NAMED Rust toolchain installed by rustup and checked against the two lines
   # written below (security review: the Rust of the image moves without a commit, and a version announced must not

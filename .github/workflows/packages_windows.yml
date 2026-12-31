@@ -5,6 +5,11 @@
 #  - what it holds is the delivery archive, built by tools/publish_dist.py and its closed white list, plus the marker
 #    desktop/installed/build_windows.py writes; no data, no secret, NO PYTHON (the all-in-one Python of the Windows
 #    package waits for its lock file, tools/python_package.lock, which only the owner can make: section 13);
+#  - AND THE COMPILED MODULE of the route engine (section 11, the contract amended on 31 December 2026): the job
+#    « module » builds it in this run from this commit (farm_route_core.yml: a named Rust, its crates by the lock
+#    file), the archive is made with its SHA-256 (publish_dist --route-core), and the builder lays its three files
+#    under tools\route_core\shipped only if the archive names that very module (shipped_module.py). Never a module
+#    of another run, never a file put by hand. It is the module of an x86_64 processor, and it is NOT SIGNED;
 #  - the .msi is TABLES and one cabinet, written with what Windows itself carries (makecab.exe, the Windows
 #    Installer object): NO TOOL IS INSTALLED OR DOWNLOADED to build it. It carries no code of ours: no custom action,
 #    no registry value, no service; the built package is read again and refused if it has a table that is not one of
@@ -29,7 +34,14 @@
 #    following one over it (one line of the list of the applications, the following version, its files, the file and
 #    the state untouched, the entries), is refused the older installer over it (the sentence of the package, nothing
 #    changed), starts the suite again, and removes it;
-#  - NO SITE is contacted by the jobs « msi », « trial » and « upgrade » beyond what GitHub's own actions ask of GitHub: the
+#  - THE LOADING (job « engine », on windows-2025, the x86_64 image): the installer installed, the module judged and
+#    loaded where it was laid, then the suite started once with the network cut, until the launcher writes its line of
+#    the route engine. ITS LIMIT: it runs under the account of the machine, an administrator, because a Windows
+#    Server refuses Windows Installer to a standard account; the trial as a pilot stays on the Arm machine, which
+#    cannot load an x86_64 module (windows_engine_trial.ps1 says both);
+#  - the job « module » contacts what route_core.yml already contacts and nothing else: the site of Rust for the
+#    named toolchain, the registry of the crates for the lock file, and GitHub's own actions for Python;
+#  - NO SITE is contacted by the jobs « msi », « trial », « upgrade » and « engine » beyond what GitHub's own actions ask of GitHub: the
 #    repository and the artifacts of the run. Their Python is the one the image of the machine carries: none is
 #    installed and no action sets one up. Each job says the version it found and fails, before anything is built
 #    or installed, when it is under 3.11, the floor of the suite (desktop/installed/image_python.sh). The job
@@ -62,6 +74,13 @@ on:
       - 'desktop/stage_web.py'
       - '.github/workflows/packages_windows.yml'
       - '.github/workflows/farm_lfs.yml'
+      # the compiled module the installer lays: its sources, its recipe, the judge of its three files, its trial
+      - 'desktop/installed/shipped_module.py'
+      - 'desktop/installed/windows_engine_trial.ps1'
+      - '.github/workflows/farm_route_core.yml'
+      - '.github/farm/route_core_artifact.py'
+      - 'tools/route_core/src/**'
+      - 'tools/route_core/py/**'
 permissions:
   contents: read
 concurrency:
@@ -78,9 +97,14 @@ jobs:
     uses: ./.github/workflows/farm_lfs.yml
     with:
       download: ${{ inputs.lfs_download == true }}
+  # the compiled module of the route engine, built in THIS run from THIS commit (section 11): the installer lays no other
+  module:
+    uses: ./.github/workflows/farm_route_core.yml
+    with:
+      system: windows-x86_64
   msi:
     name: msi
-    needs: lfs
+    needs: [lfs, module]
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
@@ -96,6 +120,11 @@ jobs:
           path: ${{ runner.temp }}/carried-lfs
       - name: Git LFS objects of this run, each checked against its pointer
         run: python desktop/stage_web.py lfs-adopt "$(cygpath -u "$RUNNER_TEMP")/carried-lfs" .git/lfs/objects > /dev/null
+      # the module of the job « module » of this run: an artifact of another run is never taken
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: route-core-windows-x86_64
+          path: ${{ runner.temp }}/route-core
       - name: The delivery archive of this commit, as a trial (no tag, nothing written in the repository)
         env:
           # Git LFS gets an address that answers nothing: the script's own « git lfs fetch » cannot download
@@ -104,8 +133,15 @@ jobs:
           GIT_CONFIG_VALUE_0: http://127.0.0.1:9/no-lfs-download
         run: |
           temp=$(cygpath -u "$RUNNER_TEMP")
-          python tools/publish_dist.py --ref HEAD --sans-modules --dist "$temp/dist"
+          # the SHA-256 of the module of this run, computed here on the bytes received, goes into version.json of the
+          # archive (key route_core): the builder refuses to lay a module the archive does not name
+          ls -l "$temp/route-core"
+          module=$(sha256sum "$temp/route-core/route_core_native.dll" | cut -d' ' -f1)
+          echo "$module" | grep -qxE '[0-9a-f]{64}'
+          echo "the compiled module of this run: sha256 $module"
+          python tools/publish_dist.py --ref HEAD --sans-modules --route-core "windows-x86_64=$module" --dist "$temp/dist"
           (cd "$temp/dist" && sha256sum -c ./*.zip.sha256)
+          unzip -p "$temp"/dist/*.zip '*/version.json' | tr -cd '[:print:]\n' | cut -c1-400
           test -z "$(git status --porcelain --untracked-files=no)"
       - name: What writes the installer, Windows itself (nothing is installed)
         shell: powershell
@@ -116,7 +152,7 @@ jobs:
       - name: Stage, build, and read the installer again
         run: |
           temp=$(cygpath -u "$RUNNER_TEMP")
-          python desktop/installed/build_windows.py stage "$temp"/dist/*.zip "$temp/work"
+          python desktop/installed/build_windows.py stage "$temp"/dist/*.zip "$temp/work" "$temp/route-core"
           python desktop/installed/build_windows.py msi "$temp/work" out
           python desktop/installed/build_windows.py check "$temp/work" out/*.msi
           # the list of what the installer puts (path, size, sha256 of each file): the trial compares the machine with it
@@ -132,7 +168,7 @@ jobs:
       - name: The same suite under the number that follows, for the trial of the upgrade ONLY (no version of the suite)
         run: |
           temp=$(cygpath -u "$RUNNER_TEMP")
-          python desktop/installed/build_windows.py stage-next "$temp"/dist/*.zip "$temp/next"
+          python desktop/installed/build_windows.py stage-next "$temp"/dist/*.zip "$temp/next" "$temp/route-core"
           python desktop/installed/build_windows.py msi "$temp/next" next
           python desktop/installed/build_windows.py check "$temp/next" next/*.msi
           cp "$temp/next/stage.json" next/trial-only-next-files.json
@@ -165,7 +201,10 @@ jobs:
     # windows-11-arm: the only image of GitHub that is a Windows of a pilot (Windows 11), on an Arm machine. The package
     # is built on windows-2025, a Windows Server, and a Windows Server forbids Windows Installer to a standard account
     # (run 52503078324: « msiexec ended with 1625 » under the account of the trial). No policy of a machine is changed
-    # to pass: that would prove something else than the machine of a pilot. The package holds no compiled code
+    # to pass: that would prove something else than the machine of a pilot. The package holds ONE compiled file, the
+    # module of the route engine for x86_64: its three files are compared here like every other (path, size, SHA-256),
+    # and what the launcher of this Arm machine says of its route engine is shown, not judged. The job « engine »
+    # tries the loading on x86_64
     runs-on: windows-11-arm
     timeout-minutes: 30
     defaults:
@@ -213,6 +252,43 @@ jobs:
         run: |
           $package = (Get-Item out\*.msi).FullName
           & desktop\installed\windows_trial.ps1 -Step remove -Package $package -Files (Resolve-Path out\sog-suite-windows-files.json) -Scratch "$env:RUNNER_TEMP\trial"
+          exit $LASTEXITCODE
+  engine:
+    name: msi on x86_64, the compiled module loaded
+    needs: msi
+    # windows-2025: the x86_64 image, a Windows Server. The installer is played under the account of the machine (an
+    # administrator): a Windows Server refuses Windows Installer to a standard account, and no policy is changed to
+    # pass. What this job proves is the LOADING of the module the installer laid; the standard account is the job « trial »
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /desktop/installed/
+          sparse-checkout-cone-mode: false
+      - name: The Python of this image (none is installed; under 3.11, nothing is installed)
+        shell: bash
+        run: |
+          # what lancer.cmd takes, in its own order and without reading the version
+          sh desktop/installed/image_python.sh --first "py -3" python python3
+          # and « python », which the script of the trial calls
+          sh desktop/installed/image_python.sh python
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sog-suite-windows-installer
+          path: out
+      - name: The installer of this run
+        shell: bash
+        run: (cd out && sha256sum -c SHA256SUMS.txt)
+      - name: Installed, the module loaded where it was laid, the suite started once without network, removed
+        run: |
+          $package = (Get-Item out\*.msi).FullName
+          & desktop\installed\windows_engine_trial.ps1 -Package $package -Files (Resolve-Path out\sog-suite-windows-files.json) -Scratch "$env:RUNNER_TEMP\engine"
           exit $LASTEXITCODE
   upgrade:
     name: msi, the following number over this one, then this one refused

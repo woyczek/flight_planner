@@ -35,6 +35,14 @@ LOGS="/var/log/dnf5.log* /var/log/dnf.log*"
 LOG_LOCAL="file://"
 KEEP=/root/trial
 OWNED="/opt/sog-suite /usr/bin/sog-suite /usr/share/doc/sog-suite /usr/share/icons/hicolor/scalable/apps/sog-suite.svg"
+# the compiled module of the route engine the package lays (section 11): the line the launcher must write on its
+# console once it has loaded it, in its own words (tools/route_engine/rust_core.py, LINES). ENGINE_JUDGED says whether
+# a start fails without that line: « no » while the loader of the base does not read the installed folder yet (it
+# then says, rightly, that this station has no module); « yes » in the commit laid on a base whose loader does.
+# Written here and nowhere else: no argument, no variable of the job changes it.
+SHIPPED=/opt/sog-suite/tools/route_core/shipped
+ENGINE_LINE="Moteur de route : module compilé (Rust)."
+ENGINE_JUDGED=no
 
 say() { printf '\n== %s\n' "$*"; }
 entries() { ls /usr/share/applications/sog-suite-*.desktop 2> /dev/null || true; }
@@ -404,6 +412,32 @@ while time.time() < deadline:
             print(f'  /__setup/status: {str(e)[:120]}')
             print('::error::the launcher of the installed suite did not say the form it runs in')
             sys.exit(1)
+        # the route engine: the launcher loads the laid module once, in a bounded child of its own, then writes ONE
+        # line on its console. Its diagnostic is asked until it says the module serves or why it does not (90 s at
+        # most: the launcher gives its child 60), then the line is waited for in the console. Printed here, judged
+        # by the shell below
+        engine, until = None, time.time() + 90
+        while time.time() < until:
+            try:
+                engine = ask(port, '__setup/workstation').get('routeEngine')
+            except Exception:
+                engine = None      # the launcher is busy with the first load, or the answer is not read: asked again
+            if isinstance(engine, dict) and (engine.get('ready') is True or engine.get('cause')):
+                break
+            time.sleep(1)
+        if isinstance(engine, dict):
+            print('  the diagnostic of the route engine: ' + ', '.join(f'{k} {said(engine.get(k))}' for k in ('engine', 'ready', 'cause', 'built', 'source', 'provenance')))
+        else:
+            print('  the diagnostic of the route engine was not read')
+        until = time.time() + 15
+        while time.time() < until:
+            try:
+                with open('launcher.log', 'rb') as f:
+                    if b'Moteur de route' in f.read(1048576):
+                        break
+            except OSError:
+                pass
+            time.sleep(0.5)
         if libs:
             # the question the page of the suite asks (the read-only verb « pdf/status »): what the RUNNING launcher
             # finds of the optional libraries. Asked as the page does: answered in the request itself when it is
@@ -462,6 +496,33 @@ PY
   wait "$pid" 2> /dev/null || true
   say "What the launcher wrote on its console"
   tr -cd '[:print:]\n' < launcher.log | sed 's/^/  /'
+  say "The route engine the launcher says, and the module the package laid"
+  ls -ln "$SHIPPED" 2>&1 | tr -cd '[:print:]\n' | cut -c1-200 | sed 's/^/  /'
+  # the three laid files, judged here as the builder judged them (against the installed version.json), and the module
+  # LOADED by the Python of this system, as the pilot and in the cut network: a package that lays a module this
+  # distribution cannot load is a fault, whatever the launcher does with it. « -I »: nothing else is imported
+  if loaded=$(python3 -I "$(dirname "$0")/shipped_module.py" laid /opt/sog-suite linux-x86_64 2>&1); then
+    printf '%s\n' "$loaded" | tr -cd '[:print:]\n' | cut -c1-400 | sed 's/^/  /'
+  else
+    printf '%s\n' "$loaded" | tr -cd '[:print:]\n' | cut -c1-400 | sed 's/^/  /'
+    echo "::error::the compiled module the package laid is not the one of its version.json, or does not load in the Python of this system"
+    code=1
+  fi
+  said=$(grep -m 1 'Moteur de route' launcher.log | tr -cd '[:print:]\n' | sed 's/^.*Moteur de route/Moteur de route/' | cut -c1-300 || true)
+  shown=$(printf '%s' "$ENGINE_LINE" | tr -cd '[:print:]\n')
+  if [ -z "$said" ]; then
+    echo "  no line « Moteur de route » on the console"
+  else
+    echo "  the console says: $said"
+  fi
+  if [ -n "$said" ] && [ "$said" = "$shown" ]; then
+    echo "verdict: the launcher of the installed suite loaded the compiled module the package laid, and says so"
+  elif [ "$ENGINE_JUDGED" = yes ]; then
+    echo "::error::the launcher of the installed suite does not say it loaded the compiled module the package laid"
+    code=1
+  else
+    echo "NOT PROVED: the launcher does not say it loaded the compiled module. Told, not judged (ENGINE_JUDGED): the loader of this base does not read the installed folder"
+  fi
   say "The folder the launcher says it runs from"
   if grep -q 'Dossier :' launcher.log; then
     grep -m 1 'Dossier :' launcher.log | tr -cd '[:print:]\n' | cut -c1-200 | sed 's/^/  the console says: /'
