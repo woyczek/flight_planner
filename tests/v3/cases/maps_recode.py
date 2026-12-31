@@ -9530,7 +9530,9 @@ def k2101(c):
         c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
         c.until("() => !!document.querySelector('.mp-lay-chip')", timeout=3000, what=f'{answer}: the chip at once')
         c.until("() => !document.querySelector('.mp-lay-chip') && !!document.querySelector('.mp-follow [data-lay-absent]')", timeout=20000, what=f'{answer}: the row says it')
-        c.eq(c.js(_K2101_ROW), {'line': 'original absent de ce poste : rouvrez la carte', 'link': ['rouvrez', vac, '_blank'], 'lay': lay, 'chip': False, 'notes': []},
+        # SOG-0999: without AeroDB.keepChart nothing is fetched again: the line of a failure, its words since 31 Dec 2026 (K3659)
+        c.eq(c.js(_K2101_ROW), {'line': 'original absent de ce poste et pas repris : ouvrez la carte sur le site de l’éditeur', 'link': ['ouvrez la carte', vac, '_blank'],
+                                'lay': lay, 'chip': False, 'notes': []},
              f'{answer}: the row says « original absent de ce poste : rouvrez la carte », « rouvrez » the link of the chart; « Superposer » not greyed; no note '
              '(red before: « Carte illisible : elle n’est pas superposée. » in a note, nothing on the row)', what=answer)
     c.js("() => { document.querySelector('.mp-follow li[data-chart-kind=VAC]').scrollIntoView({ block: 'center' }); return true }")  # the row in view for the shot
@@ -28591,5 +28593,75 @@ def k3648(c):
         c.wait(1200)
         if z == 11:
             c.shot(f'K3648_z11_{c.width}.png')
+    c.check_errors()
+
+
+_K3659_ROW = r"""() => { const li = document.querySelector('.mp-follow details[data-fold=dep] li[data-chart-kind=VAC]'), g = li?.querySelector('[data-lay-refetch]'),
+  x = li?.querySelector('[data-lay-absent]'), sp = s => s.replace(/[\u00a0\u202f]/g, ' ');
+  return { again: g ? [sp(g.textContent), g.querySelectorAll('a,button').length] : null, absent: x ? [sp(x.textContent), x.querySelector('a.mp-fl-open')?.getAttribute('href')] : null,
+    laid: window.__mp.S.laid?.state || null, keeps: window.__k3659.slice(), reads: window.__d384.calls.length } }"""
+
+
+@case('K3659', 'An original absent from this workstation is fetched again AT ONCE, once per « Superposer »: the row says « original absent de ce poste : reprise en cours… » '
+      '(no link, no button), the launcher keeps the chart by the path of a touched chart (AeroDB.keepChart, the prepare of openChart without a tab), the original is read '
+      'again once and the chart is laid; a fetch that fails, or an original still absent after it, says « … et pas repris : ouvrez la carte sur le site de l’éditeur » with '
+      'the link of the chart — never a second fetch, never a loop', 'K', tags=('maps', ), designs=('standard', ), night=False, screens=True,
+      rule="The user, 31 Dec 2026 (SOG-0999, LF304: the two VACH « original absent », nothing laid); the ergonomist's words; one fetch per gesture; invented aerodromes "
+           "and charts; red before: the line « rouvrez » at once, nothing fetched")
+def k3659(c):
+    import base64
+    pdf = _d384_pdf()
+    start = now() - datetime.timedelta(minutes=6)
+    f = _legs_flight(start=start)
+    f['route']['procedures'] = {'dep': {'rwy': '21', 'sid': 'LFRS.SID.LUGEN1A.21'}, 'arr': {'rwy': '31R', 'star': 'LFML.STAR.NEPIX2M.31R', 'app': 'LFML.APP.ILS31R.31R'}}
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 3900, 'actual': {'lat': 47.0, 'lon': -1.5, 'at': iso(now()), 'gsKt': 180, 'altFt': 4000, 'source': 'device'}}
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden && !!window.__mp.S.map", timeout=20000, what='the follow-up and the map')
+    c.js(_D384_SET, [_D380_URLS, _D380_RECS, _d384_pages(len(pdf)), base64.b64encode(pdf).decode()])
+    # the launcher's prepare without a tab: held until the case answers it
+    c.js("() => { window.__k3659 = []; window.__mp.S.ctx.aerodb.keepChart = u => (window.__k3659.push(u), new Promise(r => { window.__k3659go = r })); return true }")
+    if c.width >= 1000:
+        c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+        c.until("() => !document.querySelector('.mp-follow .mp-fl-full')", timeout=3000, what='folded')
+    c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
+    c.until("() => document.querySelectorAll('.mp-follow details[data-fold=dep] li').length === 4", timeout=8000, what='the departure charts')
+    vac = _D380_URLS['LFRS|VAC']
+    again = 'original absent de ce poste : reprise en cours…'
+    failed = 'original absent de ce poste et pas repris : ouvrez la carte sur le site de l’éditeur'
+    # (1) absent, fetched again, laid
+    c.js("() => { window.__d384.answer = 'not-on-disk'; window.__d384.calls.length = 0; return true }")
+    c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
+    c.until("() => !!document.querySelector('.mp-follow [data-lay-refetch]')", timeout=20000, what='the row says the fetch (red before: « rouvrez » at once)')
+    c.eq(c.js(_K3659_ROW), {'again': [again, 0], 'absent': None, 'laid': 'loading', 'keeps': [vac], 'reads': 1},
+         'the original absent: « reprise en cours… », no link, no button; the chart kept by the launcher (its address), the chip still there', what='fetching')
+    c.js("() => { document.querySelector('.mp-follow li[data-chart-kind=VAC]').scrollIntoView({ block: 'center' }); return true }")
+    c.wait(300)
+    c.shot(f'K3659_reprise_{c.width}.png')
+    c.js("() => { window.__d384.answer = 'ok'; window.__k3659go({ ok: true }); return true }")
+    c.until("() => window.__mp.S.laid?.state === 'on'", timeout=20000, what='laid once fetched')
+    c.eq(c.js(_K3659_ROW), {'again': None, 'absent': None, 'laid': 'on', 'keeps': [vac], 'reads': 2}, 'kept: the original read again ONCE and the chart laid', what='laid')
+    # (2) withdrawn, laid again, the fetch refused: the line of a failure, nothing else asked
+    c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
+    c.until("() => !window.__mp.S.laid", timeout=5000, what='withdrawn')
+    c.js("() => { window.__d384.answer = 'not-on-disk'; window.__d384.calls.length = 0; return true }")
+    c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
+    c.until("() => !!document.querySelector('.mp-follow [data-lay-refetch]')", timeout=20000, what='fetching again (a new gesture)')
+    c.js("() => { window.__k3659go(null); return true }")
+    c.until("() => !!document.querySelector('.mp-follow [data-lay-absent]')", timeout=20000, what='the fetch failed')
+    c.eq(c.js(_K3659_ROW), {'again': None, 'absent': [failed, vac], 'laid': None, 'keeps': [vac, vac], 'reads': 1},
+         'the fetch refused: « … et pas repris : ouvrez la carte… », the link of the chart; the original not read again', what='refused')
+    c.js("() => { document.querySelector('.mp-follow li[data-chart-kind=VAC]').scrollIntoView({ block: 'center' }); return true }")
+    c.wait(300)
+    c.shot(f'K3659_pas_repris_{c.width}.png')
+    # (3) kept but the original still absent: read again once, then the failure — never a second fetch
+    c.tap('.mp-follow li[data-chart-kind=VAC] [data-lay]')
+    c.until("() => !!document.querySelector('.mp-follow [data-lay-refetch]')", timeout=20000, what='fetching (third gesture)')
+    c.js("() => { window.__d384.calls.length = 0; window.__k3659go({ ok: true }); return true }")
+    c.until("() => !!document.querySelector('.mp-follow [data-lay-absent]')", timeout=20000, what='still absent')
+    c.wait(1500)
+    c.eq(c.js(_K3659_ROW), {'again': None, 'absent': [failed, vac], 'laid': None, 'keeps': [vac, vac, vac], 'reads': 1},
+         'kept but still absent: read again once, the line of a failure; no second fetch, no loop', what='no loop')
     c.check_errors()
 

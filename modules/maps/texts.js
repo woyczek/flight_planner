@@ -1565,9 +1565,14 @@ export const TX = {
     'Carta ilegible: no se superpone.'
   ],
   // l'ergonome, 19 déc. 2026 : « Carte illisible » coupée en échecs. L'original absent de ce poste, sur la ligne de la carte ({a}…{/a} : le lien qui la rouvre)
-  flLayAbsent: ['original absent de ce poste : {a}rouvrez{/a} la carte',
-    'original missing from this workstation: {a}reopen{/a} the chart',
-    'Original fehlt auf diesem Rechner: Karte {a}erneut öffnen{/a}', 'original ausente de este equipo: {a}vuelva a abrir{/a} la carta'
+  // SOG-0999 (l'ergonome, 31 déc. 2026, mot pour mot) : l'original repris d'office une fois au geste « Superposer » ; la ligne pendant la reprise, puis celle d'un échec
+  flLayRefetch: ['original absent de ce poste : reprise en cours…', 'original missing from this workstation: fetching it again…',
+    'Original fehlt auf diesem Rechner: wird erneut geholt…', 'original ausente de este equipo: se está recuperando…'
+  ],
+  flLayAbsent: ['original absent de ce poste et pas repris : {a}ouvrez la carte{/a} sur le site de l’éditeur',
+    'original missing from this workstation and not fetched: {a}open the chart{/a} on the publisher’s site',
+    'Original fehlt auf diesem Rechner und wurde nicht geholt: {a}Karte öffnen{/a} auf der Seite des Herausgebers',
+    'original ausente de este equipo y no recuperado: {a}abra la carta{/a} en el sitio del editor'
   ],
   flChartApp: ['Approche {n}', 'Approach {n}', 'Anflug {n}', 'Aproximación {n}'],
   followAidsPos: ['Les plus proches de votre position.', 'The nearest to your position.', 'Die nächsten zu Ihrer Position.',

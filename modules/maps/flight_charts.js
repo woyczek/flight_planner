@@ -945,7 +945,9 @@ export function rowHtml(r, said = false, rep = null) {
     st = !whyHtml && kept !== 'reading' && r.keptSt ? tt(r.keptSt.line).replace(/^\{s\}[\s\u202f]*:\s*/, '').replace(/\.$/, '') : '',
     // l'original de la page absent de ce poste quand « Superposer » l'a demandé (chart_overlay.js fail) : « rouvrez » est le lien de la carte (openTap)
     gone = r.lay && S.layFail?.has(r.lay.id) ? tt(TX.flLayAbsent).split(/\{a\}|\{\/a\}/) : null,
-    keptLine = whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : gone ?
+    // SOG-0999 : l'original repris d'office (chart_overlay.js refetch) — la phrase seule, sans lien ni bouton
+    again = r.lay && S.layRefetch === r.lay.id ? tt(TX.flLayRefetch) : '',
+    keptLine = whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : again ? `<span class="mp-fl-kept" data-lay-refetch>${esc(again)}</span>` : gone ?
     `<span class="mp-fl-kept" data-lay-absent>${esc(gone[0])}<a class="mp-fl-open" href="${esc(r.url)}"${isCode(r.icao || '') ? ` data-icao="${esc(r.icao)}"` : ''} target="_blank" rel="noopener noreferrer">${esc(gone[1] || '')}</a>${esc(gone[2] || '')}</span>` : st ?
     `<span class="mp-fl-kept" data-chart-kept-state="${esc(r.keptSt.state)}"${r.aside ? ' data-chart-aside' : ''}${r.keptSt.cause ? ` title="${esc(tt(r.keptSt.cause))}"` : ''}>${esc(st)}</span>${['retry', 'read'].includes(r.keptSt.gesture?.code) && isCode(r.icao || '') ? ` <button type="button" class="f-btn f-link" data-chart-retry="${esc(r.icao)}"${r.aside ? ` data-sha256="${esc(r.aside)}"` : ''}>${esc(tt(r.aside ? r.keptSt.gesture.label : TX.flReadAll))}</button>` : ''}` : kept ?
     `<span class="mp-fl-kept" data-chart-kept="${kept}">${esc(tt(kept === 'reading' ? acr === 'IAC' ? TX.flChartReading : TX.flChartReadingRead : r.notMap ? TX.flChartKeptOnly : TX.flChartKept))}</span>` : '',

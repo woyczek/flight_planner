@@ -339,7 +339,7 @@ export function unlay(done) {
 }
 
 /** Les refus de la route de l'original (AeroDB.chartOriginal) qui disent que l'original de CETTE page n'est pas, ou plus, sur ce poste : le fichier manque, l'index ne
- *  le connaît plus, ou il a changé depuis la lecture. Rouvrir la carte le fait garder de nouveau par le lanceur. */
+ *  le connaît plus, ou il a changé depuis la lecture. Rouvrir la carte le fait garder de nouveau par le lanceur ; SOG-0999 : « Superposer » le reprend d'office (refetch). */
 const ABSENT = ['not-on-disk', 'unknown', 'hash-mismatch'];
 /** Le lanceur ne répond pas (AeroDB.chartOriginal : 'unavailable', ou une exception) : ce n'est pas la carte qui est illisible. Le 403 des gardes ('refused') n'en est pas : il reste
  *  « Carte illisible » (l'ergonome, 19 déc. 2026 : lui dire « relancez-le » serait faux). */
@@ -369,6 +369,25 @@ function fail(L, done, why = 'bad') {
   });
 }
 
+/** SOG-0999 (l'utilisateur, 31 déc. 2026, LF304 : « original absent » sur les deux VACH, rien de posé) : l'original absent de ce poste est repris d'office, UNE fois par geste
+ *  « Superposer » (un `L` par geste), par le chemin d'une carte touchée — le même `prepare` du lanceur qu'AeroDB.openChart, sans onglet (AeroDB.keepChart) ; la ligne dit
+ *  « reprise en cours… » (S.layRefetch, flight_charts.js), sans lien ni bouton. Rend vrai quand le lanceur l'a gardée (l'original relu une fois) ; faux sinon : la ligne
+ *  d'échec (fail 'absent'), jamais un nouvel essai, jamais une boucle. Sans keepChart (un AeroDB plus ancien, un appareil appairé) : faux tout de suite. */
+async function refetch(me, L) {
+  const A = me.ctx?.aerodb;
+  if (L.refetched || !L.url || typeof A?.keepChart !== 'function') return false;
+  L.refetched = true;
+  S.layRefetch = L.id;
+  L.done?.();
+  const k = await Promise.resolve().then(() => A.keepChart(L.url)).catch(() => null);
+  if (S !== me) return false;
+  if (S.layRefetch === L.id) S.layRefetch = null;
+  if (S.laid !== L) return L.done?.(), false;
+  if (k?.ok !== true) return false;
+  L.done?.();
+  return true;
+}
+
 /** Lire l'original (AeroDB.chartOriginal), le dessiner et le poser ; « busy » redemandé plus tard tant que la pastille est là. */
 async function load(me, L, done) {
   const A = me.ctx?.aerodb;
@@ -385,6 +404,7 @@ async function load(me, L, done) {
       await sleep(BUSY_MS[Math.min(n, BUSY_MS.length - 1)]);
       continue;
     }
+    if (r?.ok !== true && ABSENT.includes(r?.error) && await refetch(me, L)) continue;
     if (r?.ok !== true || !(r.bytes instanceof ArrayBuffer) || !r.bytes.byteLength || r.bytes.byteLength > MAX_BYTES) return fail(L,
       done, ABSENT.includes(r?.error) ? 'absent' : DOWN.includes(r?.error) ? 'down' : 'bad');
     let pic = null;
