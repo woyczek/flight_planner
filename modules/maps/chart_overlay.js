@@ -171,6 +171,7 @@ export function overlaysOf(read, kind, rec) {
       id: keyOf(page), // le geste, la carte posée et son échec : la feuille, jamais sa voisine de la même page
       sha256: page.sha256,
       page: page.page,
+      sight: page.sight === 'landing' ? 'landing' : '', // « atterrissage à vue » : son nom (sheetParts)
       drawing: page.drawing === 'plan' ? 'plan' : '', // la feuille plan de la page : le lien de la marque l'ouvre (SOG-0961)
       sheets: sheetsOf(page.sha256), // les pages-cartes de son fichier (sheetTitle)
       name: page.titleFrom === 'page' && t && t !== `AD-2.${page.aerodrome}` && t !== `AD-3.${page.aerodrome}` ? t : '', // jamais un nom de fichier (VAC, VACH)
@@ -201,16 +202,19 @@ export function sheetTitle(title, l, alone, kind, desig) {
  *  champ de sa fiche : « RNP RWY 05 ») quand `lead` n'est que nos mots autour d'elle (« Approche RNP RWY 05 » : « Approche » après « IAC » redit le genre,
  *  l'ergonome, 23 déc. 2026) ; un titre lu dans l'index (un titre d'éditeur) reste entier, on n'y retire jamais un mot. */
 export function sheetParts(title, l, alone, kind, desig = '') {
-  const page = tt(TX.flSheet, {
+  // the one place where a sheet gets its name: a landing page (`sight`) replaces OUR words of the kind, never a title read on the page
+  const words = l.sight === 'landing' && TX.flChartLanding[kind] && title === tt(TX.flChartKind[kind]) ? tt(TX.flChartLanding[kind]) :
+    title,
+    page = tt(TX.flSheet, {
       n: l.page
     }),
-    lead = !alone && l.name ? l.name : title,
+    lead = !alone && l.name ? l.name : words,
     num = alone ? l.sheets > 1 && (kind === 'VAC' || kind === 'VACH') : !l.name && l.sheets > 1;
   return {
     lead,
     tail: [num ? page : '', l.drawing === 'plan' ? tt(PLAN_WORD) : ''].filter(Boolean).join(' · '),
-    generic: lead === title,
-    short: lead === title && desig ? desig : lead
+    generic: lead === words,
+    short: lead === words && desig ? desig : lead
   };
 }
 

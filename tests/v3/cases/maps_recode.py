@@ -28043,3 +28043,76 @@ def k3631(c):
     c.eq(draw([[[-0.70, 46.43], [-0.66, 46.40]]], phase='departure')[1], [], 'neither end twice nearer: no head, never a guess', what='ambiguous')
     c.eq(draw(back, phase='arrival')[1], [], 'an arrival without a hand: no head', what='arrival')
     c.check_errors()
+
+
+# K3635: an invented LFXC, a VAC of two pages (page 2 `sight: 'landing'`) and a VACH of two pages (page 2 the same), all calibrated, no title of their own
+_K3635_SET = r"""([a, b]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = { VAC: 'https://charts.invalid/LFXC/VAC.pdf', VACH: 'https://charts.invalid/LFXC/VACH.pdf' };
+  S.ctx.launcherState = () => 'up';
+  const geo = n => ({ origin: 'manual', method: 'invented', datum: 'WGS84', frame: 'bl', box: [100, 100, 500, 300],
+    corners: [[-1.2 + n / 10, 46.2], [-0.8 + n / 10, 46.2], [-0.8 + n / 10, 46.6], [-1.2 + n / 10, 46.6]] });
+  const page = (sha, kind, n) => ({ sha256: sha, page: n, aerodrome: 'LFXC', genres: [kind], title: kind === 'VAC' ? 'AD-2.LFXC' : 'AD-3.LFXC', titleFrom: 'file',
+    genreFrom: 'published', state: 'current', cycle: '2026-11-26', bytes: 1000, georef: geo(n), ...(n === 2 ? { sight: 'landing' } : {}) });
+  A.chartUrl = async (p, q) => { const u = p.icao === 'LFXC' && U[p.kind] || null; return u && q?.detail === true ? { url: u, cycle: '2026-11-26', outdated: false } : u };
+  A.chartPages = async icao => icao !== 'LFXC' ? { state: 'paired' } : { state: 'ok', built: '2026-12-23T08:00:00Z', procedures: {},
+    pages: [page(a, 'VAC', 1), page(a, 'VAC', 2), page(b, 'VACH', 1), page(b, 'VACH', 2)] };
+  A.procedures = async () => []; A.chartOnly = async () => [];
+  A.chartsLocal = async () => ({ state: 'ok', vac: 1, aerodromes: { LFXC: 'read' } });
+  A.chartOriginal = async () => new Promise(() => {});
+  S.adCharts = null; S.laid = null; S.adChartsUp = null; S.procs = {}; S.flCharts = null; S.flChartsOpen = { phase: 'cruise', open: 'dep' };
+  return true }"""
+_K3635_ROWS = r"""sel => [...document.querySelectorAll(sel)].map(li => li.querySelector('.mp-fl-t')?.textContent.replace(/\s+/g, ' ').trim())"""
+_K3635_WORDS = {
+    'fr': ('page', 'Approche à vue (VAC)', 'Atterrissage à vue (VAC)', 'Approche à vue hélicoptères (VACH)', 'Atterrissage à vue hélicoptères (VACH)'),
+    'en': ('page', 'Visual approach (VAC)', 'Visual landing (VAC)', 'Helicopter visual approach (VACH)', 'Helicopter visual landing (VACH)'),
+    'de': ('Seite', 'Sichtanflug (VAC)', 'Sichtlandung (VAC)', 'Sichtanflug Hubschrauber (VACH)', 'Sichtlandung Hubschrauber (VACH)'),
+    'es': ('página', 'Aproximación visual (VAC)', 'Aterrizaje visual (VAC)', 'Aproximación visual helicópteros (VACH)', 'Aterrizaje visual helicópteros (VACH)')}
+
+
+@case('K3635', 'A VAC (VACH) page that AeroDB marks `sight: \'landing\'` is named « Atterrissage à vue (VAC) » (« … hélicoptères (VACH) »), not « Approche à vue » like '
+      'its page 1; the « · page n » stays; the same name in the chart list of the aerodrome, in « Cartes du vol », on the laid chart and on the chart laid again', 'K',
+      tags=('maps',), langs4=True, designs=('standard',), night=False,
+      rule='The user, 31 Dec 2026 (LFBD, AD 2 LFBD ATT 01 « ATTERRISSAGE A VUE » listed as « Approche à vue (VAC) · page 2 »), the form by the ergonomist. Invented LFXC')
+def k3635(c):
+    import hashlib
+    a, b = hashlib.sha256(b'k3635-a').hexdigest(), hashlib.sha256(b'k3635-b').hexdigest()
+    pg, app, land, happ, hland = _K3635_WORDS[c.lang]
+    want = [f'{app} · {pg} 1', f'{land} · {pg} 2', f'{happ} · {pg} 1', f'{hland} · {pg} 2']
+    start = now() - datetime.timedelta(minutes=6)
+    f = _legs_flight(start=start)
+    f['route']['dep'] = 'LFXC'
+    f['route']['points'][0] = {'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 3900, 'actual': {'lat': 46.5, 'lon': -0.8, 'at': iso(now()), 'gsKt': 180, 'altFt': 4000, 'source': 'device'}}
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXC', 'name': 'TERRAIN INVENTÉ C', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 1800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden && !!window.__mp.S.map", timeout=20000, what='the follow-up and the map')
+    c.settle()
+    c.wait(1500)  # the first draws of the follow-up are over: its chart rows are not read again under the check
+    c.js(_K3635_SET, [a, b])
+    # 1. « Cartes du vol », the fold of the departure
+    _d38x_redraw(c)
+    sel = '.mp-follow [data-follow-charts] details[data-fold=dep] li[data-chart-kind]'
+    c.until(f"() => document.querySelectorAll('{sel}').length === 4", timeout=10000, what='the four rows of the departure')
+    c.wait(500)
+    c.until(f"() => document.querySelectorAll('{sel}').length === 4", timeout=10000, what='the four rows, still there')
+    c.eq(c.js(_K3635_ROWS, sel), want, '« Cartes du vol »: page 2 is the landing chart (red before: « Approche à vue … · page 2 »)', what='flight charts')
+    # 2. the section « Cartes » of the aerodrome
+    c.js(_K2714_PIN)
+    c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && !!window.__mp.S.adCharts?.data", timeout=15000, what='the card of LFXC and its charts read')
+    c.wait(300)
+    card = '[data-ad-charts] li[data-chart-kind]'
+    c.eq(c.js(_K3635_ROWS, card), want, 'the chart list of the aerodrome: the same names', what='aerodrome list')
+    c.js("() => { document.querySelector('[data-ad-charts]').scrollIntoView({ block: 'center' }); return true }")
+    c.wait(300)
+    if c.lang == 'fr':
+        c.shot(f'K3635_cartes_{c.width}.png')
+    # 3. the laid chart, then the same laid again at the next mount (layAgain)
+    c.tap(f'[data-ad-charts] [data-lay="{a}:2"]')
+    c.until("() => !!window.__mp.S.laid", timeout=8000, what='page 2 laid')
+    c.eq(c.js("() => window.__mp.S.laid.title"), want[1], 'the title of the laid chart', what='laid')
+    c.js(f"""async () => {{ const O = await import('/modules/maps/chart_overlay.js'); O.unlay(); await O.layAgain({{ icao: 'LFXC', sha256: '{b}', page: 2, drawing: '' }}); return true }}""")
+    c.until("() => !!window.__mp.S.laid", timeout=8000, what='laid again')
+    c.eq(c.js("() => window.__mp.S.laid.title"), want[3], 'laid again at the mount: the same name', what='layAgain')
+    c.check_errors()

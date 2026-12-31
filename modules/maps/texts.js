@@ -1476,6 +1476,13 @@ export const TX = {
     GMC: ['Mouvements au sol (GMC)', 'Ground movement (GMC)', 'Rollverkehr (GMC)', 'Movimiento en tierra (GMC)'],
     APDC: ['Stationnement (APDC)', 'Parking (APDC)', 'Abstellflächen (APDC)', 'Estacionamiento (APDC)']
   },
+  // a page that AeroDB marks `sight: 'landing'` (« atterrissage à vue ») has its own name; read by sheetParts only (chart_overlay.js)
+  flChartLanding: {
+    VAC: ['Atterrissage à vue (VAC)', 'Visual landing (VAC)', 'Sichtlandung (VAC)', 'Aterrizaje visual (VAC)'],
+    VACH: ['Atterrissage à vue hélicoptères (VACH)', 'Helicopter visual landing (VACH)', 'Sichtlandung Hubschrauber (VACH)',
+      'Aterrizaje visual helicópteros (VACH)'
+    ]
+  },
   flChartSid: ['SID {r}— {n}', 'SID {r}— {n}', 'SID {r}— {n}', 'SID {r}— {n}'],
   flChartStar: ['STAR — {n}', 'STAR — {n}', 'STAR — {n}', 'STAR — {n}'],
   // SOG-0843 « périmé » : une carte d'un cycle ancien, montrée et marquée ({w} : le mot procStale, {c} : la date du cycle) ; le sens dans l'infobulle
