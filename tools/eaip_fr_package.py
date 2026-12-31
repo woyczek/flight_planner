@@ -441,12 +441,44 @@ def taken(data):
         return None
 
 
+CYCLES_MAX = 64      # cycle folders looked at under one root, the most recent first
+HELD_ENTRIES = 5000      # entries looked at in one cycle folder to find a chart in it (a bound of the look, never a count)
+
+
+def held(data, calendar=None):
+    """The most recent cycle of which this station HOLDS charts (a PDF in data/local/vac/<cycle>/ or data/local/eaip/<cycle>/), or None (`calendar`: the cycle in force, a cycle later than it is not held, the register never serves it): the ergonomist's rule of 31 Dec 2026 (corrected the same evening): the line SAYS that a package is
+    older than what the station holds; nothing is refused. Folders named as a cycle only (proc_sia.CYCLE_DIR), a link is not followed, a cycle folder looked at for a PDF at most HELD_ENTRIES entries; nothing is written, no path leaves."""
+    best = None
+    for sub in ('vac', 'eaip'):
+        root = Path(data) / 'local' / sub
+        try:
+            names = sorted((e.name for e in os.scandir(root) if proc_sia.CYCLE_DIR.fullmatch(e.name) and (calendar is None or e.name <= calendar) and e.is_dir(follow_symlinks=False)), reverse=True)[:CYCLES_MAX]
+        except OSError:
+            continue
+        for name in names:
+            if best is not None and name <= best:
+                break
+            try:
+                with os.scandir(root / name) as it:
+                    for i, e in enumerate(it):
+                        if i >= HELD_ENTRIES:
+                            break
+                        if e.name.lower().endswith('.pdf') and e.is_file(follow_symlinks=False):
+                            best = name
+                            break
+            except OSError:
+                continue
+    return best
+
+
 def state(data, dirs, calendar):
     """What the line « SIA eAIP package » of Data says, READ ONLY (it opens a zip only to list its names, copies nothing, writes nothing, no path and no name in the answer): { found: bool, cycle: str | None,
     past: bool, taken: str | None }. `found`: a package of the launcher's folders (the same pick as `take_charts`: the most recent one that is not later than `calendar`, the cycle in force); `cycle` its cycle;
-    `past`: that cycle is older than `calendar`; `taken`: the cycle of the last complete copy of a package's charts (None without one: the package may since have left Downloads, the charts stay)."""
+    `past`: that cycle is older than `calendar`; `taken`: the cycle of the last complete copy of a package's charts (None without one: the package may since have left Downloads, the charts stay);
+    `older`: the package is OLDER than the most recent cycle of which the station holds charts (`held`): the line SAYS it before the gesture; taking is never refused (the user, 16 Dec and 31 Dec 2026: an old edition stays valid)."""
     pick = _pick(dirs, calendar)
-    return {'found': pick is not None, 'cycle': pick['cycle'] if pick else None, 'past': bool(pick and pick['cycle'] < calendar), 'taken': taken(data)}
+    mine = held(data, calendar)
+    return {'found': pick is not None, 'cycle': pick['cycle'] if pick else None, 'past': bool(pick and pick['cycle'] < calendar), 'taken': taken(data), 'older': bool(pick and mine and pick['cycle'] < mine)}
 
 
 def take_charts(data, dirs, calendar, cancelled=None, progress=None):

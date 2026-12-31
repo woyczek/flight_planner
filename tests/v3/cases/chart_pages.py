@@ -14244,7 +14244,7 @@ def k3582(c):
         folder = Path(d.root) / 'local' / 'eaip'
         folder.mkdir(parents=True, exist_ok=True)
         (folder / 'package-charts.json').write_text(text, encoding='utf-8')
-    none = {'ok': True, 'found': False, 'cycle': None, 'past': False, 'taken': None}
+    none = {'ok': True, 'found': False, 'cycle': None, 'past': False, 'taken': None, 'older': False}
     c.eq(ask(), none, 'no package, no copy: nothing found, nothing taken', what='nothing')
     zip_of('autre.zip', cyc, menu=False)
     E._SEEN.clear()
@@ -14263,7 +14263,7 @@ def k3582(c):
     ask()
     c.eq(tree(), snapshot, 'asking writes and copies nothing (the same files, sizes and dates)', what='read only')
     answer = ask()
-    c.eq(sorted(answer), ['cycle', 'found', 'ok', 'past', 'taken'], 'the answer has exactly these keys: no path, no name', what='keys')
+    c.eq(sorted(answer), ['cycle', 'found', 'ok', 'older', 'past', 'taken'], 'the answer has exactly these keys: no path, no name', what='keys')
     sig = {'kind': 'zip', 'name': 'eaip_b.zip', 'cycle': cyc, 'mtime': 1, 'size': 1, 'forms': []}
     done(json.dumps({'package': sig, 'eaip': [], 'vac': []}))
     E._SEEN.clear()
@@ -14277,6 +14277,52 @@ def k3582(c):
     E._SEEN.clear()
     c.eq(ask(), {**none, 'taken': cyc}, 'the package may have left Downloads: nothing found, the copy of its charts is still said', what='left')
     c.eq((check({'action': 'package'}), check({'action': 'package', 'icao': 'LFRN'}), check({'action': 'package', 'x': 1})), ({'action': 'package'}, None, None), 'the verb takes no argument', what='check')
+    d.close()
+
+
+@case('K3685', "A package of the SIA eAIP OLDER than the charts the station holds is SAID, never refused (the ergonomist, 31 Dec 2026, corrected the same evening: « Prendre » is never refused nor greyed; the line says it before the gesture) : `eaip_fr_package.held(data)` is the most recent cycle of which the station holds a PDF (data/local/vac/<cycle>/ or data/local/eaip/<cycle>/), read only, a link and a name that is not a cycle are not looked at ; `state` says `older` when the package is older than that ; `take_charts` takes it all the same (it writes only in the folder of its own cycle, nothing newer is touched)",
+      'K', tags=('chart-pages', 'eaip-local'), static=True,
+      rule="the ergonomist, 31 Dec 2026 (point 2 of her answer on the line of the SIA package; the question: « que fait Prendre quand le paquet est du cycle 2612 et les cartes du poste du cycle 2613 ? ») ; invented zips and an invented station folder, no real file")
+def k3685(c):
+    import datetime
+    import zipfile
+    from pathlib import Path
+    L = _local()
+    import eaip_fr_package as E
+    cyc = L.in_force(_today())
+    before = L.in_force((datetime.date.fromisoformat(cyc) - datetime.timedelta(days=1)).isoformat())
+    d = Data()
+    dl = Path(d.root) / 'Downloads'
+    dl.mkdir()
+    with zipfile.ZipFile(dl / 'eaip.zip', 'w') as z:
+        z.writestr(f'FRANCE/AIRAC-{before}/html/eAIP/FR-menu-fr-FR.html', b'<a href="FR-AD-2.LFZK-fr-FR.html">LFZK</a>')
+        z.writestr(f'FRANCE/AIRAC-{before}/html/eAIP/FR-AD-2.LFZK-fr-FR.html', b'<html></html>')
+    data = Path(d.root)
+    c.eq(E.held(data), None, 'a station with no chart holds no cycle', what='none')
+    put = lambda sub, name, f='AD-2.LFZK.pdf': ((data / 'local' / sub / name).mkdir(parents=True, exist_ok=True), (data / 'local' / sub / name / f).write_bytes(b'%PDF-1.4'))  # noqa: E731
+    put('vac', before)
+    c.eq(E.held(data), before, 'a VAC of the cycle of the package: that cycle', what='same')
+    E._SEEN.clear()
+    st = E.state(data, [str(dl)], cyc)
+    c.eq((st['found'], st['cycle'], st['older']), (True, before, False), 'the package of the cycle the station holds is not older', what='state same')
+    (data / 'local' / 'vac' / 'not-a-cycle').mkdir()
+    (data / 'local' / 'vac' / 'not-a-cycle' / 'x.pdf').write_bytes(b'%PDF-1.4')
+    (data / 'local' / 'eaip' / cyc).mkdir(parents=True)
+    (data / 'local' / 'eaip' / cyc / 'AD_2_LFZK_ADC_01.html').write_bytes(b'<html></html>')
+    c.eq(E.held(data), before, 'a folder that is not named as a cycle and a cycle folder with no PDF count for nothing', what='names')
+    put('eaip', cyc, 'AD_2_LFZK_ADC_01.pdf')
+    c.eq(E.held(data), cyc, 'a PDF of the cycle in force (eaip/): that cycle, the most recent of the two roots', what='newer')
+    E._SEEN.clear()
+    st = E.state(data, [str(dl)], cyc)
+    c.eq((st['found'], st['cycle'], st['older']), (True, before, True), 'the package is older than the charts the station holds: said `older`', what='state older')
+    before_tree = sorted(str(p.relative_to(data)) for p in data.rglob('*'))
+    E._SEEN.clear()
+    r = E.take_charts(data, [str(dl)], cyc)
+    c.eq(r is not None and r['cycle'], before, 'an older package is taken all the same (never refused), as the package of ITS cycle', what='take')
+    c.eq([p for p in before_tree if p not in sorted(str(p.relative_to(data)) for p in data.rglob('*'))], [], 'nothing of the station is removed or replaced: the charts of the newer cycle are where they were', what='tree')
+    (data / 'local' / 'vac' / ('9' + cyc[1:])).mkdir()
+    (data / 'local' / 'vac' / ('9' + cyc[1:]) / 'AD-2.LFZK.pdf').write_bytes(b'%PDF-1.4')
+    c.eq(E.held(data, cyc), cyc, 'a cycle later than the cycle in force is not held (the register never serves it)', what='future')
     d.close()
 
 
