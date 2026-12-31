@@ -831,8 +831,8 @@
     if (none) a?.baseAbsent?.({
       home: typeof c.identity?.()?.home === 'string' ? c.identity().home : ''
     }).then(x => {
-      // décochée (« Tenir ma base à jour d'office »), un cycle plus récent n'est plus signalé ici
-      if (x && prefs.autoBase !== false && (x.state === 'stale' || x.canUpdate) && window.AeroDBBaseAbsent?.paint) window
+      // décochée (« Tenir ma base à jour d'office »), l'état « périmée » n'est plus signalé ici ; une base ABSENTE garde son bloc (le relais, 31 déc. : un manque n'est pas un cycle ancien)
+      if (x && (x.state === 'stale' ? prefs.autoBase !== false : x.canUpdate) && window.AeroDBBaseAbsent?.paint) window
         .AeroDBBaseAbsent.paint(none, x, {
           tt: t,
           esc,
