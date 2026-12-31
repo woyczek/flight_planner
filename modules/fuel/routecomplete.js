@@ -213,10 +213,15 @@ export function createRouteComplete(host) {
     if (strip?.fit(measure)) again();
   }
 
-  /** The open list placed again, after the map folded or the page scrolled. */
+  /** The open list placed again, after the map folded or the page scrolled: the line reached with the arrows stays reached
+   *  (it is written anew only if its lines differ). */
   function again() {
     const ta = list.input();
-    if (ta && open) list.show(ta, hitsOf(open.view.rows));
+    if (!ta || !open) return;
+    const hits = hitsOf(open.view.rows),
+      shown = list.hits();
+    if (hits.length === shown.length && hits.every((h, i) => h.value === shown[i].value)) list.reposition();
+    else list.show(ta, hits);
   }
 
   /** A quoted name, closed, written as the word the reader takes. The browser's own insertion, so that Ctrl+Z gives the name
