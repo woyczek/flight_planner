@@ -4628,7 +4628,7 @@ export const TX = {
     title: ['Registre français des aéronefs', 'French aircraft register', 'Französisches Luftfahrzeugregister',
       'Registro francés de aeronaves'
     ],
-    pillOn: ['déposé le {d}', 'deposited {d}', 'hinterlegt am {d}', 'depositado el {d}'],
+    pillOn: ['données du {d}', 'data of {d}', 'Daten vom {d}', 'datos del {d}'],
     pillOff: ['pas déposé', 'not deposited', 'nicht hinterlegt', 'sin depositar'],
     hint: [
       'Sert à créer un aéronef : le type d’une immatriculation, ou les immatriculations connues d’un type. Ce poste ne garde que l’immatriculation, le constructeur, le modèle, le numéro de série et l’aérodrome d’attache, chez lui seulement : jamais un nom ni une adresse de propriétaire, et le fichier d’origine n’est pas conservé.',
@@ -4642,10 +4642,10 @@ export const TX = {
     stateOff: ['Pas encore déposé sur ce poste.', 'Not deposited on this workstation yet.', 'Auf diesem Rechner noch nicht hinterlegt.',
       'Aún no depositado en este equipo.'
     ],
-    replaced: ['Registre remplacé par « {f} » : données du {d1}, plus anciennes que celles en place ({d2}).',
-      'Register replaced by “{f}”: data of {d1}, older than those in place ({d2}).',
-      'Register durch „{f}“ ersetzt: Daten vom {d1}, älter als die vorhandenen ({d2}).',
-      'Registro sustituido por «{f}»: datos del {d1}, más antiguos que los actuales ({d2}).'
+    replaced: ['Registre remplacé par « {f} » : données du {d1}, plus anciennes que celles qu’il a remplacées ({d2}).',
+      'Register replaced by “{f}”: data of {d1}, older than the data it replaced ({d2}).',
+      'Register durch „{f}“ ersetzt: Daten vom {d1}, älter als die ersetzten Daten ({d2}).',
+      'Registro sustituido por «{f}»: datos del {d1}, más antiguos que los que ha reemplazado ({d2}).'
     ],
     done: [
       'Immatriculations lues : {n}, données du {d}. Le fichier d’origine n’est pas conservé.',

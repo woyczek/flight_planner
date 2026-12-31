@@ -9609,7 +9609,13 @@ console.log(JSON.stringify(out));
     c.ok('40' in out['ok']['msg']['text'] and '689' in out['ok']['msg']['text'], out['ok']['msg'], 'taken: the number of registrations read is said')
     c.ok('export (2).csv' in out['older']['msg']['text'] and out['older']['msg']['level'] == 'ok' and out['older']['msg']['text'].count('2026') >= 2 and out['older']['msg']['text'] != out['ok']['msg']['text'], out['older']['msg'], 'older data replaced the register in place: the success says it, with the name and the two dates (never a refusal)')
     c.ok(out['older']['msg']['text'].startswith(out['ok']['msg']['text'].split('.')[0][:12]) and 'plus anciennes' not in out['ok']['msg']['text'], out['ok']['msg'], 'and an ordinary take says nothing of it')
-    c.ok(out['older_en']['msg']['text'].endswith('older than those in place (Dec 30, 2026).') or 'older than those in place' in out['older_en']['msg']['text'], out['older_en']['msg'], 'en: the sentence in the language')
+    c.ok('older than the data it replaced' in out['older_en']['msg']['text'] and 'in place' not in out['older_en']['msg']['text'], out['older_en']['msg'], 'en: the sentence in the language, and it says what was REPLACED (the data are no longer « in place »)')
+    # the words, written out (31 Dec 2026, the ergonomist, after the capture): the label of the fold says the date of the DATA (it is the date of the file, not the day of the deposit), the sentence of the replacement says « replaced »
+    txt = (c.root / 'modules' / 'data' / 'texts.js').read_text(encoding='utf-8')
+    want = ["pillOn: ['données du {d}', 'data of {d}', 'Daten vom {d}', 'datos del {d}']",
+            'données du {d1}, plus anciennes que celles qu’il a remplacées ({d2}).',
+            'older than the data it replaced ({d2}).', 'älter als die ersetzten Daten ({d2}).', 'más antiguos que los que ha reemplazado ({d2}).']
+    c.ok(all(w in txt for w in want) and 'que celles en place' not in txt and 'older than those in place' not in txt, '', 'the label of the fold says « données du … » and the sentence of the replacement says what the data replaced, in the four languages')
     c.eq(['plus anciennes' not in out['newer']['msg']['text'], 'plus anciennes' not in out['badolder']['msg']['text']], [True, True], 'newer data, or a date that is not a date: nothing said', what='no note')
     c.ok('plus anciennes' in out['older']['msg']['text'] and not re.search(r'[\x00-\x1f]', out['dirty']['msg']['text']) and 'export.csv' in out['dirty']['msg']['text'].replace(' ', '') or 'ex port.csv' in out['dirty']['msg']['text'], out['dirty']['msg'], 'a name with control characters is cleaned before it is said')
     c.eq(out['nofile']['msg'], {'level': 'err', 'text': 'Aucun fichier « export.csv » dans Téléchargements.'}, 'no export.csv in Downloads: the sentence of AeroDB, with the name expected', what='no file')

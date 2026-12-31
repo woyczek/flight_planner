@@ -65,7 +65,7 @@ function deposited() {
 }
 /** Le texte (avec ses {noms}) d'un mot du pli dans la langue. */
 const word = (key, vars) => tt(TX.regs[key], vars);
-/** La pastille du pli : « déposé le … » ou « pas déposé » ; '' tant que la liste du cycle n'est pas lue (on ne sait pas). */
+/** La pastille du pli : « données du … » (la date des DONNÉES du fichier gardé, pas le jour du dépôt) ou « pas déposé » ; '' tant que la liste du cycle n'est pas lue (on ne sait pas). */
 export function registryPill() {
   const dep = deposited();
   if (dep) return word('pillOn', {
