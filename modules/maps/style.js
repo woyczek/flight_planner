@@ -332,6 +332,8 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-vfr-warn{margin:0;font-size:.9em;color:#00695c;font-style:italic}
 [data-module="maps"] .mp-vfr-circ-act{display:block;margin-top:.4em}
 [data-module="maps"] .mp-vfr-cl{display:block} /* the lines of the VAC read: the head, then one line per runway (circuits.js vacLine; the ergonomist, 29 Dec 2026) */
+/* the sign of a type in the block of the circuits sits in the line of text (the ergonomist, 31 Dec 2026: a sign 28 px high made each line 1.5 times taller at 390); the inline size of signHtml is the drawing's */
+[data-module="maps"] .mp-vfr-cl svg{height:1.2em!important;width:auto!important;max-width:2.6em;vertical-align:-.25em!important}
 [data-module="maps"] .mp-vfr-circslot{min-height:calc(2lh + 1em)} /* la place réservée de la ligne du tour de piste sur un poste lent (vfr.js circSlot) : deux lignes et leur marge */
 [data-module="maps"] .mp-vfr-seq{margin:2px 0 4px;padding-left:1.2em}
 [data-module="maps"] .mp-vfr-pts{margin:2px 0 6px;padding:0;list-style:none;column-width:19em;column-gap:16px}
