@@ -25496,6 +25496,28 @@ def k3703(c):
     c.check_errors()
 
 
+@case('K3707', 'Route helper on a phone with the keyboard up (390 × 420): the field typed in and three whole lines of its list stay above the '
+      'bottom bar', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule='The relay, 31 Dec 2026, the manual says it: red before (two lines whole), the fold measured down to the bottom of the screen '
+      'while the list stops above the bar')
+def k3707(c):
+    _rh_open(c)
+    c.page.set_viewport_size({'width': 390, 'height': 420})
+    _rh_fill(c, 'LFXC BELUN LFXD')
+    c.js(f"""(f => f.setSelectionRange(10, 10))(document.querySelector('{FUEL} [data-k=rtext]'))""")
+    c.page.keyboard.type(' ')
+    c.until(f"({_RH_TOKENS}).length > 2", timeout=6000, what='a list of three lines or more')
+    whole = f"""(() => {{ const box = document.querySelector('{FUEL} [data-rtsug]'), bar = document.querySelector('.f-tabbar').getBoundingClientRect(),
+        end = Math.min(innerHeight, bar.top, box.getBoundingClientRect().bottom), top = box.getBoundingClientRect().top,
+        field = document.querySelector('{FUEL} [data-k=rtext]').getBoundingClientRect(),
+        head = document.querySelector('.f-head')?.getBoundingClientRect().bottom || 0;
+        return field.top >= head - 1 ? [...box.querySelectorAll('[role=option]')].map(o => o.getBoundingClientRect())
+          .filter(r => r.top >= top - 1 && r.bottom <= end + 1).length : -1; }})()"""
+    c.wait(600)
+    c.ok(c.js(whole) >= 3, c.js(whole), 'three whole lines above the bar, the field under the header (-1: it is hidden)')
+    c.check_errors()
+
+
 @case('K3692', 'SOG-1006, the field keeps what the pilot writes: a Z flight typed in the route field, the field left — the text of the field still has its '
       'speed and level groups and its « VFR » / « IFR » (« N0110VFR » alone after a point, « XBA/N0150F080 »), the letter read is Z, and the three outputs '
       '(Eurocontrol copy, IVAO, VATSIM) write Z and every group', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
