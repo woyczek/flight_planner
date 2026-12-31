@@ -170,9 +170,12 @@
     const n = fold(h?.name || h?.id),
       codeless = r => r?.type === 'HP' && !CODED.test(String(r.icao || '').toUpperCase()) && !CODED.test(String(r.id || '')
         .toUpperCase());
-    const no = why => ({
+    const no = (why, name) => ({
       state: 'not-in-list',
-      why
+      why,
+      ...(name ? {
+        name: String(name).slice(0, 120)
+      } : {})
     });
     if (!n) return no('none');
     const words = n.split(' '),
@@ -184,13 +187,16 @@
     let inList = keys.filter(k => k.w.join(' ') === n).map(k => k.x),
       how = 'equal';
     if (!inList.length) {
-      // the beginning (the ergonomist, 31 Dec 2026, SOG-1001): our folded name, at least TWO whole words, is the beginning of exactly ONE line; two lines that begin alike, or two lines that share two head words with it, are `near` (a single close line is not « several »: the sentence of today stays)
-      const pre = words.length >= 2 ? keys.filter(k => begins(k.w, words)) : [];
-      if (pre.length === 1) {
+      // the beginning (the ergonomist, 31 Dec 2026, SOG-1001; hardened the same day after Sécurisation: the list has no position, a homonym of another town could take the code): our folded name, at least THREE whole words,
+      // is the beginning of exactly ONE line. Two lines that begin alike, or two lines that share two head words with it: `near` (several). ONE close line that is not a link (a name of two words that begins it, or a line that
+      // shares two head words): `near-one`, which NAMES the line (the pilot judges, nothing is linked)
+      const pre = words.length >= 2 ? keys.filter(k => begins(k.w, words)) : [],
+        head = words.length >= 2 ? keys.filter(k => begins(k.w, words.slice(0, 2))) : [];
+      if (pre.length === 1 && words.length >= 3) {
         inList = [pre[0].x];
         how = 'prefix';
-      } else if (pre.length > 1 || (words.length >= 2 && keys.filter(k => begins(k.w, words.slice(0, 2))).length > 1)) return no(
-        'near'); // « plusieurs » : une SEULE ligne proche ne le dit pas (la phrase serait fausse)
+      } else if (pre.length > 1 || head.length > 1) return no('near');
+      else if (head.length === 1) return no('near-one', head[0].x.name);
     }
     if (!inList.length) return no('none');
     if (inList.length > 1) return no('several-in-list');

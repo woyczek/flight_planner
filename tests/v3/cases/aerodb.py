@@ -36657,7 +36657,7 @@ def k2397(c):
          '« Prendre » with no file in Downloads: the line under the sentence, the link and the button stay', what='no file')
     c.eq((r['notList']['text'], r['notList']['buttons']), ([none, 'Ce fichier n’est pas la liste des hélistations du SIA.'], ['Prendre le fichier téléchargé (plein)']), 'a file that is not the list: said, the button stays', what='not list')
     c.eq((r['notThere']['text'], r['notThere']['buttons'], r['notThere']['link'], r['notThere']['got']),
-         (['Pas de code dans la liste du SIA\u202f: pas de carte pour cette hélistation.'], [], None, None), 'the list taken and no code for this name: the sentence of the ergonomist, no gesture, no code given', what='not there')
+         (['Aucune ligne de la liste du SIA ne porte ce nom\u202f: pas de carte pour cette hélistation.'], [], None, None), 'the list taken and no line bears this name: the sentence of the ergonomist, no gesture, no code given', what='not there')
     c.eq(r['calls'], [['helistations', 'import', True, None], ['helistations', 'import', True, None], ['helistations', 'import', True, None], ['helistations', 'import', False, 'code_helistations_m_tropole_12_juin_2025.pdf']],
          'the job `helistations/import` of the launcher: the plan (dry) first, the take only with the file that the plan showed', what='calls')
     c.eq((r['again'], r['linked']['empty'], r['linked']['got'], r['linked']['calls']), ('no-list', True, {'state': 'linked', 'code': 'LF901', 'edition': '2025-06-12'},
@@ -43967,7 +43967,7 @@ const sentence = async why => {
     c.eq(o['manyCodeless'], ['linked', 'LF999', None], 'several codeless records of the name AND a carrier of the same place: the carrier wins (linked)', what='many codeless')
     c.eq((o['noCarrierTwo'], o['noCarrierOne']), (['not-in-list', None, 'several-in-base'], ['linked', 'LF999', None]), 'with no carrier the four conditions are those of before: two codeless of the name \u2192 several-in-base, one \u2192 linked', what='no carrier')
     c.eq(o['same'], [True, False, False, True, False, False], 'samePlace: 100 m yes; 5 km no; another name no; a null latitude does not contradict; nothing named no; (0, 0) is a place, far', what='same place')
-    c.eq(o['block'], [['none', 'Pas de code dans la liste du SIA\u202f: pas de carte pour cette hélistation.'], ['several', 'Plusieurs hélistations portent ce nom\u202f: le code ne peut pas être choisi.'], ['several', 'Plusieurs hélistations portent ce nom\u202f: le code ne peut pas être choisi.'], ['taken', 'Ce nom est dans la liste du SIA, mais son code est déjà celui d\u2019une autre hélistation.']], 'one sentence per reason: none keeps the sentence it had; several; taken (the ergonomist\u2019s words)', what='sentences')
+    c.eq(o['block'], [['none', 'Aucune ligne de la liste du SIA ne porte ce nom\u202f: pas de carte pour cette hélistation.'], ['several', 'Plusieurs hélistations portent ce nom\u202f: le code ne peut pas être choisi.'], ['several', 'Plusieurs hélistations portent ce nom\u202f: le code ne peut pas être choisi.'], ['taken', 'Ce nom est dans la liste du SIA, mais son code est déjà celui d\u2019une autre hélistation.']], 'one sentence per reason: none keeps the sentence it had; several; taken (the ergonomist\u2019s words)', what='sentences')
     c.eq(o['words'], [True, True, 'Several heliports carry this name: the code cannot be chosen.', 'This name is in the SIA list, but its code already belongs to another heliport.', 'Dieser Name steht in der SIA-Liste, sein Code gehört aber bereits zu einem anderen Hubschrauberlandeplatz.', 'Este nombre está en la lista del SIA, pero su código ya es el de otro helipuerto.'], 'four languages, all different', what='words')
 
 
@@ -44212,6 +44212,7 @@ R.oneWordLonger = lk([base('Ornan')], 'Ornan');
 R.twoLines = lk([base('Ambert Clinique')], 'Ambert Clinique');
 R.sharedHead = lk([base('Sarlat Paul Autre')], 'Sarlat Paul Autre');
 R.oneClose = lk([base('Ornan Hopital Nord')], 'Ornan Hopital Nord');
+R.twoWordsOne = lk([base('Ornan Hopital')], 'Ornan Hopital');
 R.far = lk([base('Villex Robert Autre Chose')], 'Villex Robert Autre Chose');
 R.oneShared = lk([base('Sarlat Autre Chose')], 'Sarlat Autre Chose');
 R.none = lk([base('Quelquepart Nouveau')], 'Quelquepart Nouveau');
@@ -44229,8 +44230,9 @@ const drawn = async (r, lang) => {
   const link = { state: 'linked', code: 'LF901', how: 'prefix', name: 'VILLEX ROBERT DUPONT HOPITAL <b>MILITAIRE</b> "x"' };
   R.words = {};
   for (const l of [0, 1, 2, 3]) {
+    const one = await drawn({ state: 'not-in-list', why: 'near-one', name: 'ORNAN HOPITAL <i>EST</i>' }, l), none = await drawn({ state: 'not-in-list', why: 'none' }, l);
     const near = await drawn({ state: 'not-in-list', why: 'near' }, l), pre = await drawn(link, l), eq = await drawn({ ...link, how: 'equal' }, l);
-    R.words[l] = [near[0].match(/<p[^>]*>([^<]*)<\/p>/)?.[1], /data-why="near"/.test(near[0]), pre[0].match(/<p[^>]*>([^<]*)<\/p>/)?.[1], pre[0].includes('<b>'), pre[1], eq[0], eq[1]];
+    R.words[l] = [near[0].match(/<p[^>]*>([^<]*)<\/p>/)?.[1], /data-why="near"/.test(near[0]), pre[0].match(/<p[^>]*>([^<]*)<\/p>/)?.[1], pre[0].includes('<b>'), pre[1], eq[0], eq[1], one[0].match(/<p[^>]*>([^<]*)<\/p>/)?.[1], one[0].includes('<i>'), none[0].match(/<p[^>]*>([^<]*)<\/p>/)?.[1]];
   }
   console.log(JSON.stringify(R));
 })();
@@ -44243,12 +44245,18 @@ const drawn = async (r, lang) => {
     full = 'VILLEX ROBERT DUPONT HOPITAL MILITAIRE LFH901 HX2'
     c.eq(R['equalAfterCodes'], ['linked', 'LF902', 'equal', 'VILLEX CENTRE HOSPITALIER LFH902'], '(a) the code the line carries itself is removed before comparing: the equal name links, « equal »', what='equal')
     c.eq(R['prefix'], ['linked', 'LF901', 'prefix', full], '(b) four words that begin one line: linked by the beginning, with the FULL name of the line', what='prefix')
-    c.eq([R['prefixTwoWords'], R['twoWordsTwoLines']], [['linked', 'LF901', 'prefix', full], ['not-in-list', None, 'near', None]], 'three whole words that only one line begins link; two words that two lines begin are `near`', what='two words')
+    c.eq([R['prefixTwoWords'], R['twoWordsTwoLines']], [['linked', 'LF901', 'prefix', full], ['not-in-list', None, 'near', None]], 'three whole words that only one line begins link (two words never link: the list has no position); two words that two lines begin are `near`', what='two words')
     c.eq([R['oneWord'], R['oneWordLonger']], [['linked', 'LF905', 'equal', 'BELLEVUE'], ['not-in-list', None, 'none', None]], 'a one-word name links by strict equality alone, never by its beginning (« Ornan » does not take « ORNAN HOPITAL EST »)', what='one word')
     c.eq([R['twoLines'], R['sharedHead'], R['far']], [['not-in-list', None, 'near', None]] * 3, 'two lines that begin alike, a line that shares two head words, a name whose two head words begin a line without being its beginning: `near`', what='near')
-    c.eq([R['none'], R['oneShared'], R['oneClose']], [['not-in-list', None, 'none', None]] * 3, 'no line close, one head word only, or ONE close line (not « several »): the sentence of today', what='none')
+    c.eq([R['none'], R['oneShared']], [['not-in-list', None, 'none', None]] * 2, 'no line close, or one head word only: no line bears this name', what='none')
+    c.eq([R['oneClose'], R['twoWordsOne']], [['not-in-list', None, 'near-one', 'ORNAN HOPITAL EST']] * 2, 'ONE close line that is not a link (a name of three words whose two head words begin one line, or a name of TWO words that begins it: the list has no position, a homonym of another town could take the code): `near-one`, which NAMES the line', what='near-one')
     c.eq([R['severalInBase'][2], R['codeTaken'][2], R['codeTakenSame'][:3]], ['several-in-base', 'code-taken', ['linked', 'LF901', 'prefix']],
          'the guards of today stay: two codeless heliports of the base begin that line, a record of ANOTHER place already carries the code, the same place carries it (linked)', what='guards')
+    ow = ['Un nom proche dans la liste du SIA, non retenu\u202f: «\u202fORNAN HOPITAL &lt;i&gt;EST&lt;/i&gt;\u202f». Pas de carte pour cette hélistation.', 'One close name in the SIA list, not retained: \u201cORNAN HOPITAL &lt;i&gt;EST&lt;/i&gt;\u201d. No chart for this heliport.',
+          'Ein ähnlicher Name in der SIA-Liste, nicht übernommen: \u201eORNAN HOPITAL &lt;i&gt;EST&lt;/i&gt;\u201c. Keine Karte für diesen Hubschrauberlandeplatz.', 'Un nombre parecido en la lista del SIA, no retenido: «ORNAN HOPITAL &lt;i&gt;EST&lt;/i&gt;». No hay carta para este helipuerto.']
+    nw = ['Aucune ligne de la liste du SIA ne porte ce nom\u202f: pas de carte pour cette hélistation.', 'No line of the SIA list bears this name: no chart for this heliport.',
+          'Keine Zeile der SIA-Liste trägt diesen Namen: keine Karte für diesen Hubschrauberlandeplatz.', 'Ninguna línea de la lista del SIA lleva este nombre: no hay carta para este helipuerto.']
+    c.eq([[R['words'][k][7] for k in '0123'], [R['words'][k][8] for k in '0123'], [R['words'][k][9] for k in '0123']], [ow, [False] * 4, nw], 'the sentence of `near-one` (the line NAMED, escaped, never markup) and the sentence when no line bears the name, in four languages', what='near-one words')
     c.eq(R['coded'], ['coded', 'LF903', None, None], 'a heliport that already has its code is not looked up', what='coded')
     w = R['words']
     c.eq([w['0'][0], w['1'][0], w['2'][0], w['3'][0]], ['Plusieurs noms proches dans la liste du SIA, aucun retenu\u202f: pas de carte pour cette hélistation.', 'Several close names in the SIA list, none retained: no chart for this heliport.',

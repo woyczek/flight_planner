@@ -22,10 +22,11 @@
       'Die Liste wird auf einem Rechner mit Starter übernommen.',
       'La lista se toma en un equipo con el lanzador.'
     ],
-    notThere: ['Pas de code dans la liste du SIA' + NB + ': pas de carte pour cette hélistation.',
-      'No code in the SIA list: no chart for this heliport.',
-      'Kein Code in der SIA-Liste: keine Karte für diesen Hubschrauberlandeplatz.',
-      'Sin código en la lista del SIA: sin carta para este helipuerto.'
+    // the ergonomist, 31 Dec 2026: no line bears this name (what is known), never « no code in the list » (an absence that is not known)
+    notThere: ['Aucune ligne de la liste du SIA ne porte ce nom' + NB + ': pas de carte pour cette hélistation.',
+      'No line of the SIA list bears this name: no chart for this heliport.',
+      'Keine Zeile der SIA-Liste trägt diesen Namen: keine Karte für diesen Hubschrauberlandeplatz.',
+      'Ninguna línea de la lista del SIA lleva este nombre: no hay carta para este helipuerto.'
     ],
     // SOG-1001 (l'ergonome, 31 déc. 2026) : des lignes PROCHES existent (au moins deux mots de tête communs) et aucune n'est retenue : jamais « pas de code dans la liste », qui serait faux
     near: ['Plusieurs noms proches dans la liste du SIA, aucun retenu' + NB + ': pas de carte pour cette hélistation.',
@@ -61,6 +62,12 @@
   /** La liaison par le DÉBUT du nom ne se fait jamais en silence : le code et le nom COMPLET de la ligne de la liste (texte tiers, borné par heli.js : écrit échappé, jamais en HTML). */
   W.prefix = (code, name) => [`Code ${code} dans la liste du SIA, sous le nom «${NB}${name}${NB}».`, `Code ${code} in the SIA list, under the name \u201c${name}\u201d.`,
     `Code ${code} in der SIA-Liste, unter dem Namen \u201e${name}\u201c.`, `Código ${code} en la lista del SIA, con el nombre «${name}».`
+  ];
+  /** ONE close line, not retained: it is NAMED (the third-party name, bounded, written escaped), so that the pilot judges. */
+  W.nearOne = name => ['Un nom proche dans la liste du SIA, non retenu' + NB + `: «${NB}${name}${NB}». Pas de carte pour cette hélistation.`,
+    `One close name in the SIA list, not retained: \u201c${name}\u201d. No chart for this heliport.`,
+    `Ein ähnlicher Name in der SIA-Liste, nicht übernommen: \u201e${name}\u201c. Keine Karte für diesen Hubschrauberlandeplatz.`,
+    `Un nombre parecido en la lista del SIA, no retenido: «${name}». No hay carta para este helipuerto.`
   ];
   const SOURCE = 'sia_helistations';
   const FILE = 'code_helistations_….pdf'; // le nom attendu, dit à l'écran : le motif du lanceur, jamais un chemin
@@ -162,9 +169,9 @@
       if (r.state === 'unreadable') return draw(`<div data-heli-block data-state="unreadable"><p data-heli="unreadable">${esc(tt(W.unreadable))}</p>${outline('data-heli-retry', W.retry)}</div>`);
       if (r.state === 'not-in-list') {
         const why = r.why === 'code-taken' ? 'taken' : r.why === 'several-in-list' || r.why === 'several-in-base' ? 'several' : r
-          .why === 'near' ? 'near' :
+          .why === 'near' ? 'near' : r.why === 'near-one' && typeof r.name === 'string' ? 'near-one' :
           'none';
-        return draw(`<div data-heli-block data-state="not-in-list" data-why="${why}"><p data-heli="${why}">${esc(tt(why === 'taken' ? W.taken : why === 'several' ? W.several : why === 'near' ? W.near : W.notThere))}</p></div>`);
+        return draw(`<div data-heli-block data-state="not-in-list" data-why="${why}"><p data-heli="${why}">${esc(tt(why === 'taken' ? W.taken : why === 'several' ? W.several : why === 'near' ? W.near : why === 'near-one' ? W.nearOne(r.name.slice(0, 120)) : W.notThere))}</p></div>`);
       }
       const sentence = `<p data-heli="none">${esc(tt(W.none))}</p>`;
       if (!hasGesture) return draw(`<div data-heli-block data-state="no-launcher">${sentence}<p class="f-muted" data-heli="elsewhere">${esc(tt(W.elsewhere))}</p></div>`);
