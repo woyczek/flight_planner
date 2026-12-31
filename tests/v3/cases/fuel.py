@@ -25453,6 +25453,31 @@ def k3701(c):
     c.check_errors()
 
 
+@case('K3702', 'Route helper, the levels of a group: in an instrument part only levels in tens; in a visual part « VFR » and levels in 5 — the rule '
+      'that follows the point governs its group', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule='The ergonomist, 31 Dec 2026: the list offered F065 in front of « IFR » and the plan filed F060; red before: levels of both kinds')
+def k3702(c):
+    _rh_open(c)
+
+    def offered(before, after, typed):
+        _rh_fill(c, before + after)
+        c.js(f"""(f => f.setSelectionRange({len(before)}, {len(before)}))(document.querySelector('{FUEL} [data-k=rtext]'))""")
+        c.page.keyboard.type(typed)
+        speed = typed.lstrip(' /')
+        c.until(f"(t => t.length > 0 && t.every(v => v.startsWith('{speed}')))({_RH_TOKENS})", timeout=6000, what=f'the levels after {typed}')
+        return [v[len(speed):] for v in c.js(_RH_TOKENS)]
+
+    for before, after, what in (('LFXC N0120VFR VALPE', ' IFR BELUN LFXD', 'the point where « IFR » starts'),
+                                ('LFXC N0120VFR VALPE IFR BELUN', ' LFXD', 'after « IFR »'),
+                                ('LFXC VALPE', ' BELUN VFR LFXD', 'before a later « VFR »')):
+        got = offered(before, after, '/N0140')
+        c.ok(got and all(v[-1] == '0' for v in got), got, 'levels in tens only', what=what)
+    for before, after, what in (('LFXC BELUN VFR VALPE', ' LFXD', 'after « VFR »'), ('LFXC VALPE', ' VFR LFXD', 'the point where « VFR » starts')):
+        got = offered(before, after, '/N0120')
+        c.ok('VFR' in got and all(v == 'VFR' or v[-1] == '5' for v in got), got, '« VFR » and levels in 5', what=what)
+    c.check_errors()
+
+
 @case('K3692', 'SOG-1006, the field keeps what the pilot writes: a Z flight typed in the route field, the field left — the text of the field still has its '
       'speed and level groups and its « VFR » / « IFR » (« N0110VFR » alone after a point, « XBA/N0150F080 »), the letter read is Z, and the three outputs '
       '(Eurocontrol copy, IVAO, VATSIM) write Z and every group', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
