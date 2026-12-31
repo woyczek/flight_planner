@@ -1480,7 +1480,14 @@ Windows module three different ones, so three different archives.
 
 **Limits.** The whole form (the four floors in one run, with the page job reading every artifact again) is tried
 by `release_trial.yml` (section 11), written from the release workflow of its owner (git blob `23bfeaa883`), on a
-branch, without a tag or a page: **written on 31 December 2026, not run yet**. Even green, it leaves unproved what
+branch, without a tag or a page: **run 52935915651, 31 December 2026, head `9e7fe0f0c2`, green**. What it showed:
+the generated file is what `form.py` writes (job « same »); the called module workflow runs as a matrix of two;
+the archive job passed its two controls on an archive made once (52 726 610 bytes); the Windows and Linux builds,
+called with no tag and no extra file, left one file each under the name asked; the macOS call, switched off, was
+skipped, and the last job STARTED all the same (its condition written result by result holds); `gh run download`
+without a name gave one folder per artifact name, eight of them (the seven of a version and the images carried
+by the farm, moved out before the control); the last control accepted the seven, computed every sum again and
+listed the twelve files a page would be given. Nothing was created. Even green, it leaves unproved what
 only a tag gives: the comparison of the tag with the reference of the run in the four called workflows (played on
 a workstation only), the checkout with its Git LFS images, the creation of the page and the names GitHub keeps for
 its files, and what a run started again in the day downloads. A called workflow reads the files of the commit of the run: the tag decides which
