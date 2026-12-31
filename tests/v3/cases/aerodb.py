@@ -43510,3 +43510,90 @@ const cyc = d => ({ cycles: { [d]: {} } });
     c.eq(o['both'], ['stale', 'missing'], 'a held country of a past cycle AND a covered country never built: the lack wins (`why: missing`)', what='both')
     c.eq(o['one'], ['stale', 'cycle', 'absent', 'missing'], 'one designated country: held of a past cycle → cycle; never built → absent / missing', what='one')
     c.eq(o['absent'], ['absent', 'missing'], 'no base at all: `why: missing`', what='absent')
+
+
+@case('K3575', "The block of a station with a launcher asks `base/cycle` and `base/hosts` ONCE at a time per page, whoever asks (the Relais, 31 Dec 2026: the user still saw seven « Relever le cycle » at once; Carburant, the Map (five places), Data and Settings all call `baseAbsent`, each of which started its own `base/cycle` read): five calls together make ONE `base/cycle` request and ONE `base/hosts` request with the same arguments, all five get the same answer; nothing is kept once the request is answered (a call after the answer makes a NEW request, so a state from before an update is never given again); a request that fails frees its place too; `sites` (`ead: false`, one zone) shares the same way; two launchers do not share",
+      'K', tags=('aerodb', 'base-absent'), static=True,
+      rule="the Relais, 31 Dec 2026 (the user still sees seven reads at once): « une seule demande base/cycle en cours, partagée par tous les appels, et de même pour base/hosts aux mêmes arguments. Rien n'est gardé après la réponse »")
+def k3575(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = r"""globalThis.window = {}; globalThis.document = { currentScript: { src: 'https://site.example/v3/frame/aerodb/base_absent.js?v=0' } };
+const fs = require('fs'), d = '__ROOT__/frame/aerodb/';
+(0, eval)(fs.readFileSync(d + 'words.js', 'utf8') + '\n' + fs.readFileSync(d + 'base_absent.js', 'utf8'));
+window.AeroDB = { airacCycles: () => ['2026-12-24'], zoneBuilt: z => !!z?.cycles };
+const cyc = d => ({ cycles: { [d]: {} } });
+const api = { publication: async () => ({ base: { xa: cyc('2026-11-26') } }), stationCoverage: async () => ({ ids: ['xa'] }), zoneNames: z => [z + '-fr', z + '-en', z + '-de', z + '-es'], state: async () => ({ state: 'ok' }), offline: { zones: async () => [] }, reference: { ready: async () => {}, preview: () => ({ zone: 'xa', can: true }) } };
+const mkLauncher = (log, fail) => ({
+  info: () => ({ lan: false }),
+  request: async () => ({ body: { verbs: ['base/update'] } }),
+  job: async (name, spec) => {
+    log.push(spec.verb + ' ' + JSON.stringify(spec.args));
+    await new Promise(r => setTimeout(r, 20));
+    if (fail && spec.verb === 'cycle') throw new Error('down');
+    return spec.verb === 'cycle' ? { state: 'done', result: { items: [{ zones: ['xa'], regime: 'auto', steps: { download: { state: 'late' } } }] } } : { state: 'done', result: { hosts: ['host-' + log.length + '.example'] } };
+  }
+});
+(async () => {
+  const R = {};
+  const log = [];
+  const L = mkLauncher(log);
+  const five = await Promise.all([1, 2, 3, 4, 5].map(() => window.AeroDBBaseAbsent(api, L, { home: '' })));
+  R.five = [log.filter(x => x.startsWith('cycle')).length, log.filter(x => x.startsWith('hosts')).length, new Set(five.map(a => JSON.stringify(a?.sites?.hosts))).size, five.every(a => a?.state === 'stale')];
+  const before = log.length;
+  await window.AeroDBBaseAbsent(api, L, { home: '' });
+  R.after = [log.length - before, log.slice(before).map(x => x.split(' ')[0])];
+  const log2 = [];
+  const L2 = mkLauncher(log2);
+  await Promise.all([1, 2, 3].map(() => window.AeroDBBaseAbsent.sites(api, L2, null, 'LFXC')));
+  R.sites = log2.filter(x => x.startsWith('hosts')).length;
+  const log3 = [], log4 = [];
+  await Promise.all([window.AeroDBBaseAbsent(api, mkLauncher(log3), { home: '' }), window.AeroDBBaseAbsent(api, mkLauncher(log4), { home: '' })]);
+  R.two = [log3.filter(x => x.startsWith('cycle')).length, log4.filter(x => x.startsWith('cycle')).length];
+  const log5 = [];
+  const F = mkLauncher(log5, true);
+  await window.AeroDBBaseAbsent(api, F, { home: '' }).catch(() => null);
+  await window.AeroDBBaseAbsent(api, F, { home: '' }).catch(() => null);
+  R.failed = log5.filter(x => x.startsWith('cycle')).length;
+  // a request kept in flight while an UPDATE runs is not joined by the reread after it (the Relais, 31 Dec 2026)
+  const log6 = [], waits = [];
+  const item = regime => [{ zones: ['xa'], regime, steps: { download: { state: 'late' } } }];
+  const L6 = {
+    info: () => ({ lan: false }),
+    request: async () => ({ body: { verbs: ['base/update'] } }),
+    job: (name, spec) => {
+      log6.push(spec.verb);
+      if (spec.verb === 'cycle') {
+        if (waits.length === 0) return new Promise(r => waits.push(() => r({ state: 'done', result: { items: item('auto') } })));
+        waits.push(null);
+        return Promise.resolve({ state: 'done', result: { items: item('hand') } });
+      }
+      if (spec.verb === 'hosts') return Promise.resolve({ state: 'done', result: { hosts: ['h.example'] } });
+      return Promise.resolve({ state: 'done', result: { ok: true } });
+    }
+  };
+  const first = window.AeroDBBaseAbsent(api, L6, { home: '' });
+  await new Promise(r => setTimeout(r, 10));
+  const upd = await window.AeroDBBaseAbsent.start(api, L6, { revalidate: async () => {} }, 'LFXC');
+  const second = await window.AeroDBBaseAbsent(api, L6, { home: '' });
+  waits[0]();
+  const old = await first;
+  R.update = [upd.state, log6.filter(x => x === 'cycle').length, !!old?.sites, !!second?.sites];
+  console.log(JSON.stringify(R));
+})().catch(e => console.log('ERR', e.stack.split('\n').slice(0, 4).join(' | ')));
+""".replace('__ROOT__', str(c.root).replace('\\', '/'))
+    run = subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    if run.returncode != 0:
+        return
+    o = json.loads(run.stdout)
+    c.eq(o['five'], [1, 1, 1, True], 'five calls together: ONE `base/cycle` request, ONE `base/hosts` request, one answer for all five', what='five')
+    c.eq(o['after'], [2, ['cycle', 'hosts']], 'a call after the answer makes a NEW request (nothing is kept)', what='after')
+    c.eq(o['sites'], 1, 'three `sites` calls together: ONE `base/hosts` request', what='sites')
+    c.eq(o['two'], [1, 1], 'two launchers do not share', what='two')
+    c.eq(o['update'], ['started', 2, True, False], 'a `base/cycle` still in flight when an UPDATE ran is NOT joined by the call after it: two requests, the second caller gets the second answer (the first still gets its own)', what='update')
+    c.eq(o['failed'], 2, 'a request that failed frees its place: the next call asks again', what='failed')

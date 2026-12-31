@@ -8,6 +8,8 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
+- AeroDB, the « base » block asks the launcher `base/cycle` and `base/hosts` ONCE at a time per page: Fuel, the Map (five places), Data and Settings all call `baseAbsent`, and each started its own read of the cycle (the user saw seven « Relever le cycle » at once). Simultaneous calls with the same arguments now join the one request in flight; nothing is kept after the answer, so a call made after an update, a gesture or `aerodb:basestate` reads anew.
+- Launcher client: `engine/plan` (the plan of the route engine, read-only and parallel in `tools/regen_jobs.py`) joins the read-only list of `frame/lib/launcher.js`, so it does not hold back the send of `data/`; `engine/take` writes and stays out (cases K1461, A250).
 - AeroDB: `baseAbsent` says why a base is not up to date (`why: 'cycle'` = held but of a past cycle, `'missing'` = a country never built; the lack wins) so that screens can treat freshness and lack differently without reading the sentences.
 - AeroDB: the scooping zones (`scoop_ono.json`, 138 sites of the national order, edition 2024: the text of the order only, never the PDF) are delivered with the application, with the name of the order and its edition as their source; a published file or the one of the workstation still wins.
 - Map, mission view: the departure, the arrival and every turning point on the route carry one name, the mission's (« XXAA · départ »); the route's own code is no longer written under it (case K3632).

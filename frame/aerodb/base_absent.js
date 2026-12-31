@@ -222,6 +222,36 @@
   };
   /** La phrase d'un échec dont la cause est connue ({ code, host?, held }) : [fr, en, de, es]. */
   const failText = f => f.code === 'offline' ? f.held ? W.failedOffline : W.failedNever : W.failedSite(f.host);
+  /** UNE demande `base/cycle` ou `base/hosts` en cours par page et par lanceur, partagée par tous les appels qui la font en même temps (Carburant, la Carte à cinq endroits, Données, Réglages relisent le même bloc :
+   *  sept relevés du cycle à la fois, le 31 déc. 2026). Rien n'est gardé après la réponse : l'entrée sort de la table dès que la demande est finie (réussie ou non), donc un geste du pilote, `aerodb:basestate` ou l'appel
+   *  suivant fait une lecture neuve, jamais un état d'avant une mise à jour. Ce n'est pas un cache : c'est la jointure des demandes simultanées aux mêmes arguments. */
+  const flying = new WeakMap();
+  /** Vide la table d'un lanceur : à chaque DÉBUT et chaque FIN d'une mise à jour, avant `aerodb:basestate` (le Relais, 31 déc. 2026 : une demande `base/cycle` partie AVANT la mise à jour serait rejointe par l'écran qui
+   *  relit APRÈS, et rendrait l'état d'avant). Les appels déjà en cours gardent leur demande ; seuls les NOUVEAUX appels n'y sont plus joints. */
+  const unjoin = launcher => {
+    if (launcher && typeof launcher === 'object') flying.delete(launcher);
+  };
+  const shared = (launcher, verb, args) => {
+    const key = verb + JSON.stringify(args);
+    let table = flying.get(launcher);
+    if (!table) flying.set(launcher, table = new Map());
+    let p = table.get(key);
+    if (!p) {
+      p = (async () => launcher.job('regen/job', {
+        set: 'base',
+        verb,
+        args
+      }, {
+        onProgress: () => {}
+      }))();
+      const done = () => {
+        if (table.get(key) === p) table.delete(key);
+      };
+      p.then(done, done);
+      table.set(key, p);
+    }
+    return p;
+  };
   /** Le bloc d'un poste avec lanceur : ce qu'il faut mettre à jour (`ids`), la phrase, la ligne des sites (base/hosts : lecture, rien d'écrit, aucun réseau), les sources à la main.
    *  `ead: false` pour le terrain habituel (jamais lu d'un réglage ni d'une page : écrit ici). */
   async function plan(api, launcher, info, {
@@ -234,13 +264,7 @@
       text = [0, 1, 2, 3].map(i => head.map(p => p[i]).join(' ') + (here ? '' : ' ' + W.onlyLauncher[i])),
       verbs = here ? (await Promise.resolve(launcher.request?.('regen/verbs')).catch(() => null))?.body : null,
       canUpdate = here && (verbs?.verbs || []).includes('base/update'),
-      cyc = here && launcher.job ? await launcher.job('regen/job', {
-        set: 'base',
-        verb: 'cycle',
-        args: {}
-      }, {
-        onProgress: () => {}
-      }).catch(() => null) : null,
+      cyc = here && launcher.job ? await shared(launcher, 'cycle', {}).catch(() => null) : null,
       late = new Set(rows.map(r => r.z)),
       mine = (cyc?.state === 'done' && Array.isArray(cyc.result?.items) ? cyc.result.items : []).filter(i => (i.zones || []).some(z =>
         late.has(z))),
@@ -250,17 +274,11 @@
       extras = await handOf(api, mine);
     let sites = null;
     if (canUpdate && autoTake) {
-      const res = await launcher.job('regen/job', {
-        set: 'base',
-        verb: 'hosts',
-        args: {
-          zones: ids,
-          ...(ead === false ? {
-            ead: false
-          } : {})
-        }
-      }, {
-        onProgress: () => {}
+      const res = await shared(launcher, 'hosts', {
+        zones: ids,
+        ...(ead === false ? {
+          ead: false
+        } : {})
       }).catch(() => null);
       sites = res?.state === 'done' && Array.isArray(res.result?.hosts) && res.result.hosts.length ? res.result : null;
     }
@@ -338,13 +356,7 @@
   /** Ce qui reste à prendre à la main une fois la base faite pour `a.ids` : les sources à la main (handOf) et, sur un poste avec son lanceur, le RAD d'EUROCONTROL quand aucun classeur n'est chargé
    *  (`publication().route.rad` vide ; il ne se prend pas par ce bloc : sa page et son fichier seulement). → { extras, rad: { label, link, file, gives } | null }. */
   async function remaining(api, launcher, a) {
-    const cyc = launcher?.job ? await launcher.job('regen/job', {
-        set: 'base',
-        verb: 'cycle',
-        args: {}
-      }, {
-        onProgress: () => {}
-      }).catch(() => null) : null,
+    const cyc = launcher?.job ? await shared(launcher, 'cycle', {}).catch(() => null) : null,
       zones = new Set(a.ids || []),
       items = (cyc?.state === 'done' && Array.isArray(cyc.result?.items) ? cyc.result.items : []).filter(i => (i.zones || []).some(z =>
         zones.has(z))),
@@ -602,6 +614,7 @@
       note = null;
       draw(`<p data-state="building">${esc(tt(W.building(null)))}</p>` + (launcher.job ? outline('data-stop', W.stop) : ''));
       let end = null;
+      unjoin(launcher); // une mise à jour commence : aucune demande en vol ne sera plus jointe
       try {
         end = await launcher.job('regen/job', {
           set: 'base',
@@ -668,6 +681,7 @@
           file: x.file || '…'
         }, view();
       }
+      unjoin(launcher); // la mise à jour est finie : la relecture qui suit ne rejoint rien de parti avant elle
       const again = await (a.again ? a.again() : window.AeroDBBaseAbsent(api, launcher, {
         home: ''
       })).catch(() => null);
@@ -1074,6 +1088,7 @@
       e?.ok === false && !e.cancelled ? 'error' : 'started',
       state = await new Promise(res => {
         // le suivi reste ouvert tant que la page vit (l'arrêter ARRÊTERAIT le travail) ; la page rechargée le retrouve par la pastille des travaux
+        unjoin(launcher); // une mise à jour commence
         Promise.resolve(launcher.job('regen/job', {
           set: 'base',
           verb: 'update',
@@ -1092,6 +1107,7 @@
         }, {
           onProgress: () => (told || (told = true, window.dispatchEvent?.(new CustomEvent('aerodb:building'))), res('started'))
         })).then(e => {
+          unjoin(launcher); // elle est finie : la relecture (`reread`, `over`) lit à neuf
           code = faultOf(e);
           res(stateOf(e));
           // un travail ANNULÉ n'est pas une réussite (Sécurisation, R1 : sinon la copie serait « tenue » une minute) ; ni un travail fini (`state: 'done'`, donc `ok: true` en haut) dont le RÉSULTAT dit `ok: false` (un site a échoué : la forme réelle du lanceur)
@@ -1113,6 +1129,7 @@
             ok
           }));
         }, x => {
+          unjoin(launcher);
           code = faultOf(x);
           res('error');
           over({
@@ -1455,15 +1472,9 @@
     try {
       const h = await homeZone(api, launcher, code);
       if (h.state) return [];
-      const res = await launcher.job('regen/job', {
-        set: 'base',
-        verb: 'hosts',
-        args: {
-          zones: [h.zone],
-          ead: false
-        }
-      }, {
-        onProgress: () => {}
+      const res = await shared(launcher, 'hosts', {
+        zones: [h.zone],
+        ead: false
       });
       const hosts = res?.state === 'done' && Array.isArray(res.result?.hosts) ? res.result.hosts : [];
       return hosts.filter(n => typeof n === 'string' && n).slice(0, 12).map(n => ({
