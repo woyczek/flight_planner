@@ -849,6 +849,10 @@ if ($Step -eq 'start') {
   $said = Show-Console 'launcher'
   $folder = @($said | Where-Object { $_ -match 'Dossier' } | Select-Object -First 1)
   if ($folder.Count) { Write-Host "  the console says: $(Clean $folder[0])" } else { Write-Host '  no line with the word Dossier on the console' }
+  # the route engine: the installer lays a module for x86_64. SHOWN, not judged here: this trial runs on the Arm image
+  # (the only Windows 11), whose Python may not be able to load it; windows_engine_trial.ps1 judges the loading on x86_64
+  $engine = @($said | Where-Object { $_ -match 'Moteur de route' } | Select-Object -First 1)
+  if ($engine.Count) { Write-Host "  of its route engine, the console says: $(Clean ($engine[0] -replace '^.*?Moteur de route', 'Moteur de route'))" } else { Write-Host '  no line of the route engine on the console' }
   $faults = @($said | Where-Object { $_ -match '(?i)error|permission denied|traceback' })
   if ($faults.Count) {
     $faults | Select-Object -First 20 | ForEach-Object { Write-Host "  a fault: $(Clean $_)" }

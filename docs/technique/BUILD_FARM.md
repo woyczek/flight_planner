@@ -17,9 +17,10 @@ installed suite last ran, green, on 30 Dec, the stack lying on v3 `2b2b8e128a` (
 entered v3 unchanged): `packages_linux.yml` run 52812913519, `packages_windows.yml` run 52812913647,
 `packages_macos.yml` run 52812913503; sections 12 to 15 give what they played. A run on a newer base exists only
 once a branch of the farm is pushed on it, and is not claimed here before. The two workflows of the compiled
-module (`route_core.yml`, `release_trial.yml`, section 11) have not run since 25 Dec, on a base older than the
-module's present sources. The three workflows of the shells have NOT run on any of these bases; their last runs
-are older still:
+module (section 11) ran green on 31 Dec on v3 `692376a071` (head `c73bebb1c2`): `route_core.yml` run 52924192202,
+`release_trial.yml` run 52924192285. **The installers that lay the compiled module (sections 11 to 13, written on
+31 Dec) have not run yet: nothing these sections say of a laid module is proved until a run named here says so.**
+The three workflows of the shells have NOT run on any of these bases; their last runs are older still:
 
 - `android.yml`: last run 51825451987, 25 Dec 2026, green, on the base of that day; not run since.
 - `ios.yml`: last run 51825451967, 25 Dec 2026, green, on the base of that day; not run since.
@@ -352,8 +353,10 @@ unsigned (section 7). Attaching a package of the farm to the release page is a l
 ## 11. The compiled module of the route engine: `route_core.yml`
 
 Status: **laid again on `v3` on 31 December 2026** (the fourteen commits of 23 and 25 December, written on a branch
-of their own; beta 1 counts the compiled module, the owner's words of 31 December). No module has been built from
-the sources as they are today until a run below says so. The route engine has a
+of their own; beta 1 counts the compiled module, the owner's words of 31 December). Built from the sources as they
+are on v3 `692376a071`: run 52924192202 (31 December, green on the three systems; the three sources together:
+SHA-256 `5788be5b…0937`, FNV-1a `578382748657cfa7`; the Linux module the same bytes in the job on `stable` and in
+the job on the named toolchain; loaded by Python 3.10, 3.11, 3.12 and 3.14). The route engine has a
 compiled module (`tools/route_core/py`, PyO3: `route_core_native`), loaded by `tools/route_engine/rust_core.py` when
 it is there and matches the sources, Python doing the work otherwise. This workflow is the **trial** of that build,
 on its own branch: it builds, checks and describes a module from a commit, and **delivers nothing**. The module of a
@@ -418,10 +421,11 @@ Open, decided with the delivery and not here:
   writes, and it hashes again the bytes it received in that run, requires the manifest's commit to be the commit of
   the tag, its target to be one of the three, its ten keys, and writes the key `route_core` of `version.json`. The
   artifacts of this workflow (7 days) are for trials only;
-- **the toolchain is not pinned**: the jobs take the `stable` Rust of the day and write its version in the manifest.
-  Two runs of different commits gave the same bytes for Linux and for macOS (25 December 2026), which is a hint, not
-  a guarantee. Before a module goes to a pilot the toolchain is pinned to an exact version, a change of version being
-  a reviewed commit;
+- **the toolchain**: the three jobs « module » of this trial take the `stable` Rust of the day and write its version
+  in the manifest. Every build whose module can reach a pilot NAMES its toolchain and checks it against its two
+  lines (`rustc 1.101.0 (4fe83d837 2026-12-22)`, `cargo 1.101.0 (6b5fa4792 2026-12-16)`): the jobs « release form »
+  here, `release_trial.yml`, and `farm_route_core.yml`, which builds the module an installer lays. A change of
+  version is a reviewed commit of the three values, in the three files together;
 - **the sites the jobs contact**, to be named to the owner when his word is asked: the download site of `rustup`
   for the toolchain and the targets, and the registry of crates.io for the fifteen crates (`static.rust-lang.org`,
   `index.crates.io` and `static.crates.io`: the default addresses of the two tools, written from memory, the log of
@@ -447,8 +451,9 @@ Open, decided with the delivery and not here:
   that same run and commit (never an earlier run, never a file put by hand), computes the SHA-256 of the module it
   lays again and fails unless it is the one of `version.json[route_core]` for that system and of the manifest; the
   three files, under fixed names, are in the list the check of the package compares (size, SHA-256), owned by
-  root with mode 0644 on Linux and macOS. The loader keeps every check: installed does not mean trusted.
-  **Decided, not built: no installer carries a module yet.** Delivering a compiled module to a pilot needs the
+  root with mode 0644 on Linux. The loader keeps every check: installed does not mean trusted.
+  **Built on 31 December 2026 for the Linux packages and the Windows installer** (« The module inside an
+  installer », below); the macOS installer carries none. Delivering a compiled module to a pilot needs the
   owner's word;
 - **what anchors the module's SHA-256** (the manifest in the same package detects a damaged file, no more): the key
   `route_core` of the suite's `version.json`, written by the release run from the bytes built in that run (decided,
@@ -457,10 +462,83 @@ Open, decided with the delivery and not here:
   the line of the system it runs on. A system absent from the key has no shipped module (Python serves);
 - **macOS** is built green here (run 51827675617) and loaded on a GitHub machine with an Apple processor only: its
   Intel half was never loaded and is not signed, its Apple half holds the ad hoc signature of the linker. It stays
-  out of `version.json` until it has been built and loaded on a real Mac;
+  out of `version.json` until it has been built and loaded on a real Mac, and **the macOS installer of beta 1
+  carries no module** (confirmed on 31 December 2026: on macOS the route engine stays in Python;
+  `build_macos.py` refuses an archive that holds `tools/route_core/shipped`). What macOS does with an unsigned
+  library laid by an unsigned package is **tried, not supposed**: the job « macos, an unsigned library » below;
 - **Linux**: built against the glibc of `ubuntu-22.04`; an older system would need an older base or a `manylinux`
   container;
 - a signature, a pinned public key and a revocation list, before any signed delivery.
+
+**The module inside an installer: `farm_route_core.yml` and `desktop/installed/shipped_module.py`** (written on
+31 December 2026 from the amended contract above; first runs: none yet).
+
+- `farm_route_core.yml` is the recipe above as a workflow other workflows CALL (`workflow_call`; it is never
+  started alone): one job, for one of two systems (`windows-x86_64`, `linux-x86_64`), the named toolchain, the same
+  checks (`sources`, `clean`, `load` under 3.12, 3.11 and 3.14), and an artifact of **one day** that holds exactly
+  three files: the module, `manifest.json`, `THIRD_PARTY_LICENSES.txt`. Its one input is the name of the system,
+  written by the calling workflow; the first step refuses any other word; the names of the runner, of the target
+  and of the artifact are chosen among words written in the file, never the input itself. No secret, no permission
+  beyond reading the repository. For Linux it also prints the newest version of the C library the module asks.
+- `packages_linux.yml` and `packages_windows.yml` call it as their job « module », and their build job waits for
+  it: the module an installer lays is the one of **its own run and commit**. The build job downloads that artifact,
+  computes the SHA-256 of the module it received, and makes the archive with
+  `tools/publish_dist.py --route-core <system>=<that SHA-256>`: the archive's `version.json` then names the module.
+- `shipped_module.py` (standard library; read by both builders) is the judge of the three files **before a byte is
+  laid**. It refuses: a folder that does not hold exactly the three plain files; a file over its ceiling (the
+  loader's own: 32 MiB for the module, 4 KiB for the manifest); a manifest that is not the ten keys with `source`
+  « package », `provenance` « ferme », the target word of the system and the SHA-256 of the module **computed
+  there**; an archive whose `version.json` does not give that SHA-256 for that system, or whose commit is not the
+  manifest's. The builder then refuses an archive that already holds `tools/route_core/shipped`, lays the three
+  files under that folder of the suite (mode 0644), and records their size and SHA-256 in `stage.json`.
+- **The check of the built package compares them**: in the `.deb`, the bytes read out of the package; in the
+  `.rpm`, the size and the SHA-256 the package records for each file (the builder refuses a package whose file
+  digests are not SHA-256), mode 0644, owned by root; in the `.msi`, every unpacked file byte for byte, as
+  before, the three among them. The trials compare the installed files with the same list.
+- **A package that holds compiled code is the package of a processor** (decided on 31 December 2026):
+  `sog-suite_<version>_amd64.deb`, `sog-suite-<version>-1.x86_64.rpm`. A Linux on another processor takes the
+  delivery archive. `sog-suite-<version>-windows.msi` keeps its name: on a Windows of another processor it
+  installs, and the launcher does its route calculations in Python.
+- **Loaded where it was laid, on the machine of the trial**: `shipped_module.py laid <folder of the suite>
+  <system>`, run by the Python of that machine as the account that starts the suite and with the network cut, judges
+  the three installed files as the builder did (against the installed `version.json`), loads the module and
+  requires it to name the sources of its manifest. Judged: a package that lays a module the Python of its own
+  system cannot load is a fault. Played on Fedora (the `.rpm`), on Ubuntu (the `.deb`) and on the x86_64 Windows.
+- **What the launcher says** (asked by the ergonomist: without the line read in a run, nobody says the fast engine
+  works in an installer). Each start of an installed suite waits for the launcher's own line of the route engine and
+  prints it; the line wanted is « Moteur de route : module compilé (Rust). ». **Told, not judged, on this base**:
+  the loader of v3 `692376a071` reads the folder of the user in the installed form, not the folder the installer
+  lays, so it says, rightly, that the station has no module, and the trial prints « NOT PROVED ». The two lots that
+  change it (where the state lives; the loader) are not the farm's. On a base that holds them, one constant of each
+  trial (`ENGINE_JUDGED`, in `rpm_trial.sh` and `windows_engine_trial.ps1`) is switched in a reviewed commit, and a
+  start without that line fails.
+- **Windows on x86_64: job « engine »** (`windows_engine_trial.ps1`, on `windows-2025`). The trial of the installer
+  as a pilot stays on the only Windows 11 image, an Arm machine, which may not load an x86_64 module (what its
+  launcher says is printed, not judged). The x86_64 image is a Windows Server, which refuses Windows Installer to
+  a standard account (section 13); no policy is changed to pass. **So the loading is tried under the account of
+  the machine, an administrator: it proves the loading and nothing about a standard account.** It installs, compares
+  every installed file, loads the module where it was laid, cuts and reads the network, starts the suite once until
+  the line of the route engine (150 s at most), stops it, and removes the suite.
+- **Not declared: the C library.** The Linux module is built against the glibc of `ubuntu-22.04` (2.35); the
+  packages declare no such need, on purpose: on an older system the suite installs, the loader refuses the module
+  and says why, and Python serves. Not tried on such a system.
+- **What a delivery will ask of the release workflow** (its owner writes it; nothing here does): the installers
+  attached to a version are built in the run of that version, never taken from a trial of the farm. The order is:
+  the modules, then ONE archive made with `--route-core` for both systems, then the installers from that archive
+  and those modules, then the job that writes the page, hashing again what it received.
+
+**macOS, a trial and nothing else: job « macos, an unsigned library »** of `route_core.yml`
+(`.github/farm/macos_unsigned_trial.sh`; asked by the ergonomist on 31 December 2026; first run: none yet). On an
+Apple silicon machine and on an Intel one, with the module the job « macos » of the same run built: it reads what
+the machine says of its own guards (never changes one) and the signature of each half of the module; makes with
+`pkgbuild` a package of one folder, named « trial-only », with no script, not signed, never uploaded; reads what
+macOS says of it (`pkgutil --check-signature`, `spctl --assess`), **adds** to it the mark a browser puts on a
+downloaded file and reads again; installs it with `installer -pkg`; reads the laid files (owner, mode, marks,
+SHA-256); then asks each Python of the machine at 3.10 or above, as the ordinary account of the job, to load the
+laid library, printing the signature and the entitlements of that Python. **What macOS answers is told in the
+summary of the run, never judged**; only a trial that could not be played fails. Its limits: a machine of GitHub is
+not the Mac of a pilot; the package is installed from a command, not by the window a double click opens; nothing
+removes or works around a protection of macOS; nothing is concluded about a signed or notarised file.
 
 **The trial of the release path: `release_trial.yml`** (asked by the security review, 25 December 2026). The release
 workflow builds the module in two jobs, then a third job downloads the artifacts **of its own run**
@@ -492,6 +570,7 @@ the list `desktop/installed/layout.json`.
 |---|---|---|
 | `/opt/sog-suite/` | the delivery archive, entry for entry | `tools/publish_dist.py --ref HEAD`, run in the job; its closed white list decides, nothing is added to it |
 | `/opt/sog-suite/installed.txt` | the marker: one word, `deb` or `rpm` | written by the builder; never in the archive (the builder refuses an archive that holds it) |
+| `/opt/sog-suite/tools/route_core/shipped/` | the compiled module of the route engine: `libroute_core_native.so`, `manifest.json`, `THIRD_PARTY_LICENSES.txt` | the job « module » of the same run (section 11, « The module inside an installer »); never in the archive |
 | `/usr/bin/sog-suite` | the command: one line, `exec /bin/sh /opt/sog-suite/lancer.sh "$@"` | `desktop/installed/sog-suite.sh` |
 | `/usr/share/applications/sog-suite-<id>.desktop` | one menu entry per line of `layout.json`, names and comments in four languages | the builder |
 | `/usr/share/icons/hicolor/scalable/apps/sog-suite.svg` | the icon | `assets/favicon-flight.svg` of the archive |
@@ -499,6 +578,10 @@ the list `desktop/installed/layout.json`.
 
 The archive is built in the job as an intermediate file, by the same script and the same list as a release; it is
 not left as an artifact (section 10: one workflow builds the archive of a version, and it is not this one).
+
+**The packages are the ones of a processor** since 31 December 2026, because they lay a compiled module:
+`sog-suite_<version>_amd64.deb` and `sog-suite-<version>-1.x86_64.rpm` (they were `_all` and `noarch`). A Linux on
+another processor takes the delivery archive. No run has built them under these names yet.
 
 **Who the package says it comes from.** The publisher of the suite, « ASR – Aeronautics Software Resources »:
 the name of the `Maintainer` of the `.deb` and the `Vendor` of the `.rpm` (no packager). The address of the
@@ -514,6 +597,8 @@ and a macOS package would too the day it has such a field. Built with that name:
   and the icon are picked up by the triggers of the desktop's own packages.
 - **No data, no secret, no Python.** The second lock of the shells (`stage_web.forbidden`) is applied to every
   carried path, a Git LFS pointer in place of a file is refused, and so is anything that is not a plain file.
+  **One compiled file**: the module of the route engine, not signed, which the package manager neither strips nor
+  rewrites (the check of the built package compares its SHA-256 with the one staged).
 - **No state.** Everything under `/opt/sog-suite` is read-only for the pilot. Data, settings, keys and caches go to
   the home folder of each user (`sog-suite` under the data and cache folders of the desktop standard): that is a
   change of the launcher, which reads the marker to know it runs from a package. **Until the launcher has it, an
@@ -852,8 +937,12 @@ of the registry, never a file, and Windows stops an installation whose package s
 - **One account, no administrator right.** The files go to `%LOCALAPPDATA%\Programs\SOG Suite`; the package
   refuses an installation for the whole machine. Windows lists it for that account only (Settings, Apps).
 - **What it holds**: the delivery archive, entry for entry (`tools/publish_dist.py`, its closed white list, the
-  second lock of `stage_web.py`), and the marker `installed.txt` with the word `windows`. No data, no secret,
-  **no Python**.
+  second lock of `stage_web.py`), the marker `installed.txt` with the word `windows`, and, since 31 December
+  2026, the compiled module of the route engine under `tools\route_core\shipped` (`route_core_native.dll`,
+  `manifest.json`, `THIRD_PARTY_LICENSES.txt`: the job « module » of the same run; section 11, « The module
+  inside an installer »). It is the one compiled file of the package, for an x86_64 processor, **not signed**: an
+  antivirus may hold a library it does not know. No data, no secret, **no Python**. No run has built the
+  installer with the module yet.
 - **Three Start menu entries** (SOG Pilote, SOG Compagnie, SOG Maintenance, the lines of `layout.json`), each
   starting the one `lancer.cmd` of the installed folder with its page. They keep the launcher's window: closing it
   stops the suite.
@@ -1050,7 +1139,8 @@ postinstall, no script of its own pages.
 
 - **Where**: `/Applications/SOG Suite`, owned by root (the installer asks an administrator's password, as for any
   package). The folder `suite` is the delivery archive, entry for entry, and the marker `installed.txt` with the
-  word `macos`. No data, no secret, **no Python**.
+  word `macos`. No data, no secret, **no Python**, and **no compiled module** (the Linux packages and the Windows
+  installer lay one; on macOS the route engine stays in Python: section 11).
 - **Three applications** beside it (SOG Pilot, SOG Company, SOG Maintenance; the Finder shows their French, German
   or Spanish name). Each one is a folder written by the build: a description and two scripts of two lines. Opening
   it opens a window of Terminal that runs `lancer.command` of the folder `suite` with the page of that entry;

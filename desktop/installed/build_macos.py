@@ -14,8 +14,9 @@ it opens a window of Terminal that starts the launcher of the folder « suite »
 
 What it does not hold, and does not do: any data, any secret, ANY PYTHON (three pages guide the pilot: what is
 installed, how to get Python, how to remove); ANY SCRIPT (no preinstall, no postinstall, and no script of the
-installer's own pages either: « check » refuses a package that has one); it is not signed and not notarised, and
-nothing here removes or works around the quarantine of macOS.
+installer's own pages either: « check » refuses a package that has one); NO COMPILED MODULE of the route engine (the
+Linux packages and the Windows installer lay one; on macOS the route engine stays in Python); it is not signed and not
+notarised, and nothing here removes or works around the quarantine of macOS.
 
 Standard library only. The second lock of the shells is applied to every carried path (stage_web.forbidden).
 """
@@ -98,6 +99,10 @@ def stage(archive, work):
     linux.check_names(lay, names)
     if lay['marker'] in listed:
         fail(f'the archive already holds {lay["marker"]}: the marker of an installed suite is never in the archive')
+    # NO compiled module in this installer (decision of 25 December 2026, confirmed on 31 December: on macOS the route
+    # engine stays in Python): nothing is laid here, and an archive that carries one is refused
+    if any(rel.startswith('tools/route_core/shipped/') for rel in listed):
+        fail('the archive holds tools/route_core/shipped: the macOS installer carries no compiled module')
     if not listed['lancer.command'][2]:
         fail('lancer.command of the archive is not executable')
     carried = len(listed)

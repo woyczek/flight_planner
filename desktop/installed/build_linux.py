@@ -2,16 +2,20 @@
 """Linux packages of the installed suite (docs/technique/BUILD_FARM.md, section 12): a .deb and a .rpm that put the
 delivery archive under /opt/sog-suite, with one command and the menu entries of layout.json.
 
-    python desktop/installed/build_linux.py stage <archive.zip> <work>   # the tree both packages carry
-    python desktop/installed/build_linux.py stage-next <archive.zip> <work>   # the same under the number that follows,
-                                                                         # for the trial of the upgrade ONLY
+    python desktop/installed/build_linux.py stage <archive.zip> <work> <module>   # the tree both packages carry
+    python desktop/installed/build_linux.py stage-next <archive.zip> <work> <module>   # the same under the number that
+                                                                         # follows, for the trial of the upgrade ONLY
     python desktop/installed/build_linux.py deb <work> <out>             # needs dpkg-deb
     python desktop/installed/build_linux.py rpm <work> <out>             # needs rpmbuild
     python desktop/installed/build_linux.py check <work> <package>       # reads a built package again
 
 What a package holds: the delivery archive as tools/publish_dist.py builds it, entry for entry (its closed white list
 decides, nothing is added to it here), and the few files written here: the command, one menu entry per line of
-layout.json, the icon, the licence text, and a marker that tells the launcher it runs from a package.
+layout.json, the icon, the licence text, and a marker that tells the launcher it runs from a package. And the compiled
+module of the route engine (shipped_module.py; the contract amended on 31 December 2026): the three files of the folder
+<module>, built in the same run from the same commit, under tools/route_core/shipped of the suite; refused unless the
+archive's version.json names that module (publish_dist --route-core, in that run). The packages are therefore the ones of
+a processor: amd64 for the .deb, x86_64 for the .rpm; another Linux takes the archive.
 
 What a package does not hold: any data, any secret, any Python (it depends on the system's, at the floor read in the
 archive's own tools/python_floor.py), and ANY SCRIPT run by the package manager: nothing runs as root at installation
@@ -34,7 +38,9 @@ from calendar import timegm
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, HERE)
 import stage_web    # noqa: E402  (the second lock, and the walk that refuses a link)
+import shipped_module    # noqa: E402  (the compiled module an installer lays: its three files, judged before they are laid)
 
 ARCHIVE_TOP = re.compile(r'xplane-web-suite-[0-9A-Za-z.\-]{1,40}')
 VERSION = re.compile(r'([0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(?:-(?:alpha|beta|rc)\.[0-9]{1,3})?)-g([0-9a-f]{10})')
@@ -57,6 +63,8 @@ FLOOR = re.compile(r'^MIN_PYTHON = \(3, ([0-9]{1,2})\)$', re.M)
 CEILING = re.compile(r'^MAX_PYTHON = \(3, ([0-9]{1,2})\)$', re.M)
 PUBLISHER = 'ASR – Aeronautics Software Resources'              # the ONE place it is written: the Windows builder reads it here
 MAINTAINER = f'{PUBLISHER} <nobody@example.invalid>'     # no address of the publisher is known here: none is made up
+SYSTEM = 'linux-x86_64'                                    # the one system of these packages: the compiled module they lay
+DEB_ARCH, RPM_ARCH = 'amd64', 'x86_64'                     # a package that holds compiled code is the package of a processor
 BUILD_HOST = 'sog-farm'                                    # written in the .rpm in place of the name of the machine
 MAX_ENTRY = 64 * 1024 * 1024
 MAX_TOTAL = 512 * 1024 * 1024
@@ -172,9 +180,11 @@ def following(version):
     return f'{found.group(1)}.{int(found.group(2)) + 1}.0'
 
 
-def stage(archive, work, next_one=False):
+def stage(archive, work, module, next_one=False):
     """Unpacks the delivery archive under <work>/tree/<root> and adds the files of the package; refuses an entry that
     is not a plain file under the one top folder of the archive, a path the second lock refuses, a Git LFS pointer.
+    `module`: the folder of the compiled module of the route engine built in this run (its three files), laid under
+    tools/route_core/shipped of the suite; refused unless the archive's version.json names that very module.
     `next_one` (stage-next): the SAME suite under the number that follows its own, for the trial of the upgrade and
     for nothing else: its packages are named « trial-only- » and say so, and no version of the suite is that one."""
     lay = layout()
@@ -237,6 +247,17 @@ def stage(archive, work, next_one=False):
         check_names(lay, app_names(f.read()))
     if lay['marker'] in (rel[len(root) + 1:] for rel in listed):
         fail(f'the archive already holds {lay["marker"]}: the marker of an installed suite is never in the archive')
+    # the compiled module of this run, judged against the archive of this run before a byte is laid
+    if any(rel.startswith(f'{root}/{shipped_module.FOLDER}/') for rel in listed):
+        fail(f'the archive already holds {shipped_module.FOLDER}: a shipped module is never in the archive')
+    with open(here('version.json'), 'rb') as f:
+        said = f.read()
+    try:
+        laid, digest = shipped_module.read(module, SYSTEM, said)
+    except shipped_module.Refused as refused:
+        fail(f'the compiled module is refused: {refused}')
+    for name, data in laid:
+        put(tree, f'{root}/{shipped_module.FOLDER}/{name}', data, 0o644, listed)
     with open(os.path.join(HERE, 'sog-suite.sh'), 'rb') as f:
         command = f.read().replace(b'\r\n', b'\n')
     if f'exec /bin/sh {lay["root"]}/lancer.sh "$@"\n'.encode() not in command:
@@ -257,12 +278,15 @@ def stage(archive, work, next_one=False):
             os.utime(os.path.join(base, name), (epoch, epoch))
     record = {'version': own, 'package_version': own.replace('-', '~'), 'commit': found.group(2), 'date': version['date'],
               'epoch': epoch, 'floor': int(floor.group(1)), 'ceiling': int(ceiling.group(1)), 'carried': carried, 'bytes': total,
-              'files': {rel: listed[rel] for rel in sorted(listed)}}
+              'files': {rel: listed[rel] for rel in sorted(listed)},
+              'module': {'system': SYSTEM, 'sha256': digest,
+                         'files': {f'{root}/{shipped_module.FOLDER}/{name}': what for name, what in shipped_module.record(laid).items()}}}
     if next_one:
         record['trial_of'] = found.group(1)
         print(f'build_linux: FOR THE TRIAL OF THE UPGRADE ONLY: the suite {record["trial_of"]} staged under the number that follows it')
     with open(os.path.join(work, 'stage.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(record, f, indent=1)
+    print(f'build_linux: the compiled module of this run is laid ({SYSTEM}, sha256 {digest}): the one version.json names')
     print(f'build_linux: staged {carried} files of the archive ({total} bytes) and {len(listed) - carried} of the package, version '
           f'{record["package_version"]}, commit {record["commit"]}, Python 3.{record["floor"]} to 3.{record["ceiling"]}')
 
@@ -329,7 +353,7 @@ def deb(work, out):
             size += len(data)
             sums.append(f'{hashlib.md5(data).hexdigest()}  {rel}\n')     # the format of the tool (dpkg --verify): detects a damaged file, no more
         python = ' | '.join([f'python3 (>= 3.{st["floor"]})'] + [f'python{v}' for v in pythons(st)])
-        fields = [f'Package: {lay["package"]}', f'Version: {st["package_version"]}', 'Architecture: all', f'Maintainer: {MAINTAINER}',
+        fields = [f'Package: {lay["package"]}', f'Version: {st["package_version"]}', f'Architecture: {DEB_ARCH}', f'Maintainer: {MAINTAINER}',
                   f'Installed-Size: {(size + 1023) // 1024}', 'Depends: ' + ', '.join([python] + lay['depends'])]
         if lay['recommends']:
             fields.append('Recommends: ' + ', '.join(lay['recommends']))
@@ -340,7 +364,7 @@ def deb(work, out):
                 f.write(text)
             os.chmod(os.path.join(control, name), 0o644)
         os.makedirs(out, exist_ok=True)
-        target = os.path.join(out, f'{trial_only(st)}{lay["package"]}_{st["package_version"]}_all.deb')
+        target = os.path.join(out, f'{trial_only(st)}{lay["package"]}_{st["package_version"]}_{DEB_ARCH}.deb')
         run(['dpkg-deb', '--root-owner-group', '-Zxz', '--build', tree, target], build_env(st))
     finally:
         shutil.rmtree(control)
@@ -351,9 +375,10 @@ def deb(work, out):
 def spec(lay, st, tree):
     rich = ' or '.join([f'python3 >= 3.{st["floor"]}'] + [f'python{v}' for v in pythons(st)] + [f'python{v.replace(".", "")}' for v in pythons(st)])
     lines = [f'Name: {lay["package"]}', f'Version: {st["package_version"]}', 'Release: 1', f'Summary: {lay["summary"]}', f'License: {lay["license"]}',
-             f'URL: {lay["homepage"]}', f'Vendor: {PUBLISHER}', 'BuildArch: noarch', 'AutoReqProv: no', f'Requires: ({rich})']
+             f'URL: {lay["homepage"]}', f'Vendor: {PUBLISHER}', f'BuildArch: {RPM_ARCH}', 'AutoReqProv: no', f'Requires: ({rich})']
     lines += [f'Requires: {name}' for name in lay['depends']] + [f'Recommends: {name}' for name in lay['recommends']]
     # nothing of the build machine rewrites the carried files: no byte-compilation, no stripping, no debug package
+    # (the compiled module too: its bytes stay the ones of the run, and the check of the built package compares them)
     lines += ['%global __os_install_post %{nil}', '%global debug_package %{nil}', '', '%description'] + describe(lay, st)
     lines += ['', '%install', 'mkdir -p %{buildroot}', 'cp -a %{_sog_tree}/. %{buildroot}/', '', '%files', '%defattr(-,root,root,-)', lay['root'],
               lay['command']]
@@ -378,14 +403,14 @@ def rpm(work, out):
                    '_rpmfilename': trial_only(st) + '%%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm', '_buildhost': BUILD_HOST, '_binary_payload': 'w9.gzdio',
                    '_binary_filedigest_algorithm': '8', 'use_source_date_epoch_as_buildtime': '1', 'clamp_mtime_to_source_date_epoch': '1',
                    '_build_id_links': 'none'}
-        args = ['rpmbuild', '-bb', '--target', 'noarch']
+        args = ['rpmbuild', '-bb', '--target', RPM_ARCH]
         for name, value in defines.items():
             args += ['--define', f'{name} {value}']
         run(args + [path], build_env(st))
     finally:
         shutil.rmtree(top, ignore_errors=True)
         os.remove(marker)
-    target = os.path.join(out, f'{trial_only(st)}{lay["package"]}-{st["package_version"]}-1.noarch.rpm')
+    target = os.path.join(out, f'{trial_only(st)}{lay["package"]}-{st["package_version"]}-1.{RPM_ARCH}.rpm')
     if not os.path.isfile(target):
         fail(f'rpmbuild wrote no {os.path.basename(target)}')
     print(f'build_linux: {os.path.basename(target)}: {os.path.getsize(target)} bytes')
@@ -425,6 +450,17 @@ def compare(lay, st, kind, files, folders, what):
             fail(f'{what}: {rel} is refused by the second lock')
 
 
+def module_laid(st, found, files, package):
+    """The three files of the compiled module, as the built package holds them: the size and the SHA-256 staged from
+    this run, mode 0644 (owned by root: read with every file of the package), and the module the one version.json names."""
+    want = st['module']['files']
+    if len(want) != 3 or found != want or any(files.get(rel) != 0o644 for rel in want):
+        fail(f'{package}: the files of the compiled module are not the three staged ones (size, SHA-256, mode 0644)')
+    module = [rel for rel in want if rel.endswith('/' + shipped_module.SYSTEMS[st['module']['system']][0])]
+    if len(module) != 1 or want[module[0]]['sha256'] != st['module']['sha256']:
+        fail(f'{package}: the module is not the one the archive names')
+
+
 def check_deb(lay, st, package):
     fields = {}
     for line in output(['dpkg-deb', '--field', package]).decode('utf-8').splitlines():
@@ -432,7 +468,7 @@ def check_deb(lay, st, package):
             key, value = line.split(':', 1)
             fields[key] = value.strip()
     python = ' | '.join([f'python3 (>= 3.{st["floor"]})'] + [f'python{v}' for v in pythons(st)])
-    want = {'Package': lay['package'], 'Version': st['package_version'], 'Architecture': 'all', 'Maintainer': MAINTAINER,
+    want = {'Package': lay['package'], 'Version': st['package_version'], 'Architecture': DEB_ARCH, 'Maintainer': MAINTAINER,
             'Depends': ', '.join([python] + lay['depends'])}
     if lay['recommends']:
         want['Recommends'] = ', '.join(lay['recommends'])       # what the tool of the system brings with it unless told not to
@@ -455,8 +491,16 @@ def check_deb(lay, st, package):
                 fail(f'{package}: {rel} is not a plain file or folder owned by root')
             (folders if m.isdir() else files)[rel] = m.mode & 0o7777
         marker = tar.extractfile(f'./{lay["root"].strip("/")}/{lay["marker"]}').read().decode('ascii')
+        found = {}
+        for rel in st['module']['files']:
+            try:
+                data = tar.extractfile(f'./{rel}').read()
+            except (KeyError, AttributeError):
+                fail(f'{package}: {rel} is not a file of the package')
+            found[rel] = {'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
     if marker != MARKERS['deb']:
         fail(f'{package}: the marker does not say deb')
+    module_laid(st, found, files, package)
     compare(lay, st, 'deb', files, folders, package)
     return fields['Depends'], len(files)
 
@@ -465,7 +509,7 @@ def check_rpm(lay, st, package):
     query = lambda *args: output(['rpm', '-qp', '--nosignature', *args, package]).decode('utf-8')
     head = query('--qf', '%{NAME}\\n%{VERSION}\\n%{RELEASE}\\n%{ARCH}\\n%{BUILDHOST}\\n%{PACKAGER}\\n%{VENDOR}\\n').splitlines()
     # no packager (nobody packs by hand), and the publisher as the vendor
-    if head != [lay['package'], st['package_version'], '1', 'noarch', BUILD_HOST, '(none)', PUBLISHER]:
+    if head != [lay['package'], st['package_version'], '1', RPM_ARCH, BUILD_HOST, '(none)', PUBLISHER]:
         fail(f'{package}: its header says {head}')
     for what in ('--scripts', '--triggers', '--filetriggers'):
         if query(what).strip():
@@ -485,6 +529,14 @@ def check_rpm(lay, st, package):
             fail(f'{package}: {name} is not a plain file or folder owned by root')
         (folders if kind == stat.S_IFDIR else files)[name.lstrip('/')] = int(mode, 8) & 0o7777
     compare(lay, st, 'rpm', files, folders, package)
+    if query('--qf', '%{FILEDIGESTALGO}').strip() != '8':
+        fail(f'{package}: the digests of its files are not SHA-256')
+    found = {}
+    for line in query('--qf', '[%{FILENAMES}\\t%{FILESIZES}\\t%{FILEDIGESTS}\\n]').splitlines():
+        name, size, digest = line.split('\t')
+        if name.lstrip('/') in st['module']['files']:
+            found[name.lstrip('/')] = {'bytes': int(size), 'sha256': digest}
+    module_laid(st, found, files, package)
     return f'({rich})', len(files)
 
 
@@ -503,12 +555,12 @@ def check(work, package):
     if os.path.basename(package).startswith('trial-only-') != trial or (TRIAL_ONLY.encode('ascii') in told) != trial:
         fail(f'{package}: its name or its description does not say what it is (a package of the trial of the upgrade: {trial})')
     print(f'build_linux: {os.path.basename(package)}: {count} files, the staged ones and the marker; owned by root, no script of the package '
-          f'manager; Python by « {needs} »')
+          f'manager; Python by « {needs} »; the compiled module of {st["module"]["system"]} laid, sha256 {st["module"]["sha256"]}')
 
 
 def main(argv):
-    if argv[:1] in (['stage'], ['stage-next']) and len(argv) == 3:
-        stage(argv[1], argv[2], next_one=argv[0] == 'stage-next')
+    if argv[:1] in (['stage'], ['stage-next']) and len(argv) == 4:
+        stage(argv[1], argv[2], argv[3], next_one=argv[0] == 'stage-next')
     elif argv[:1] == ['deb'] and len(argv) == 3:
         deb(argv[1], argv[2])
     elif argv[:1] == ['rpm'] and len(argv) == 3:
@@ -516,7 +568,8 @@ def main(argv):
     elif argv[:1] == ['check'] and len(argv) == 3:
         check(argv[1], argv[2])
     else:
-        fail('usage: stage <archive.zip> <work> | stage-next <archive.zip> <work> | deb <work> <out> | rpm <work> <out> | check <work> <package>')
+        fail('usage: stage <archive.zip> <work> <module-folder> | stage-next <archive.zip> <work> <module-folder> | deb <work> <out> | '
+             'rpm <work> <out> | check <work> <package>')
 
 
 if __name__ == '__main__':
