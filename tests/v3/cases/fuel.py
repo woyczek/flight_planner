@@ -8275,6 +8275,50 @@ _FPL_NAT = ('(FPL-ABC123-IG\n-B744/H-SDGRWY/S\n-EIDW2355\n-N0480F350 DOGAL NATE 
             '-KJFK0712\n-PBN/B2D2 DOF/261231 REG/EIZZC)')
 
 
+@case('K3668', 'SOG-1004, the route reader loses nothing in silence: a point by bearing and distance from a beacon PLACED (magnetic bearing, the variation at the beacon) '
+      'and its group read; « /N0120VFR » keeps VFR on its point; metric levels S and M read and kept as written; an unreadable « /… » kept and said not understood; a VFR point with a '
+      'hyphen (« E-NE ») looked up; no DCT between two points by coordinates or bearing and distance; a rule written after a radial point belongs to it', 'K', tags=('fuel',),
+      designs=('standard',), screens=False,
+      rule='BACKLOG SOG-1004 (the relay, replayed on a2cd5fc6e4; the user, 31 Dec 2026, in the mock-up: « REN012023 » missing from the estimate); the ergonomist, AIP France '
+           'ENR 1.10 read the same day. Invented beacons and positions')
+def k3668(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure modules
+    got = c.js("""async () => {
+      const RM = await import('/frame/lib/route_model.js'), RT = await import('/frame/lib/route_text.js'), FPL = await import('/modules/fuel/fpl.js'),
+        P = { XQAA: [47.0, 1.0, 'aerodrome'], XQZZ: [45.0, 1.0, 'aerodrome'], XQB: [46.5, 1.2, 'navaid'], LUGEX: [46.2, 1.1, 'point'], 'E-NX': [45.6, 1.05, 'vrp'] },
+        base = { coords: id => P[id] ? { lat: P[id][0], lon: P[id][1], kind: P[id][2] } : null, magVar: () => 2 },
+        read = async t => { const m = await RM.routeModel(t, { dep: 'XQAA', arr: 'XQZZ', base });
+          return { pts: m.points.map(p => [p.id, Math.round(p.lat * 100) / 100, Math.round(p.lon * 100) / 100]), rules: m.reading.rules, nu: m.reading.notUnderstood,
+            unpl: m.reading.unplaced, text: RT.textFromTokens(m.tokens, { dct: true }) } },
+        i15 = t => { const r = FPL.item15(t, { dep: 'XQAA', arr: 'XQZZ', speedKt: 110, levelFt: 4500 }); return [r.route, r.bad] };
+      return { radial: await read('XQAA XQB180030/N0120F090 VFR LUGEX XQZZ'), lost: await read('XQAA XQQ180030 XQZZ'),
+        vfr: await read('XQAA LUGEX/N0120VFR XQB XQZZ'), metric: await read('XQAA LUGEX/K0220S0900 XQB/N0350M0840 XQZZ'),
+        rest: await read('XQAA LUGEX/XYZ XQB XQZZ'), dash: await read('XQAA E-NX XQZZ'), fixes: await read('XQAA XQB090020 4600N00100E LUGEX XQZZ'),
+        f1: i15('XQAA XQB180030/N0120F090 VFR LUGEX XQZZ'), f2: i15('XQAA XQB090020 4600N00100E LUGEX/XYZ E-NX XQZZ'), f3: i15('XQAA M084F350 LUGEX XQB/M082F370 XQZZ'),
+        f4: i15('XQAA LUGEX/N0120VFR XQB/K0220S0900 XQZZ') };
+    }""")
+    r = got['radial']
+    c.eq([p[0] for p in r['pts']], ['XQAA', 'XQB180030', 'LUGEX', 'XQZZ'], 'the point by bearing and distance is a point of the route (red before: missing, said « non situé »)',
+         what='radial placed')
+    c.ok(abs(r['pts'][1][1] - 46.0) < 0.02 and 1.15 < r['pts'][1][2] < 1.2, r['pts'][1], '30 NM south of XQB, 180° magnetic plus 2° east of variation = 182° true: a little WEST of the meridian',
+         what='radial position')
+    c.eq(r['unpl'], [], 'nothing unplaced', what='radial unplaced')
+    c.eq(r['rules'], [{'rule': 'VFR', 'after': 'XQB180030'}], 'the « VFR » written after the radial point belongs to it, never to the point before', what='rule after radial')
+    c.eq(r['text'], 'XQAA XQB180030/N0120F090 VFR LUGEX XQZZ', 'its group kept as written (red before: the whole word not understood)', what='radial text')
+    c.eq(got['lost']['unpl'], ['XQQ180030'], 'a beacon not found: said unplaced, never lost', what='beacon unknown')
+    c.eq([got['vfr']['rules'], got['vfr']['text']], [[{'rule': 'VFR', 'after': 'LUGEX'}], 'XQAA LUGEX/N0120VFR DCT XQB XQZZ'],
+         '« /N0120VFR »: VFR from this point, the group kept (red before: VFR dropped in silence)', what='VFR group')
+    c.eq(got['metric']['text'], 'XQAA LUGEX/K0220S0900 DCT XQB/N0350M0840 XQZZ', 'metric levels S and M kept as written (red before: dropped in silence)', what='metric')
+    c.eq([got['rest']['nu'], got['rest']['text']], [['LUGEX/XYZ'], 'XQAA LUGEX/XYZ DCT XQB XQZZ'], 'an unreadable suffix: said not understood and kept', what='rest')
+    c.eq(got['dash']['pts'][1][0], 'E-NX', 'a VFR point with a hyphen is looked up and placed (red before: not understood)', what='hyphen')
+    c.eq(got['fixes']['text'], 'XQAA XQB090020 4600N00100E DCT LUGEX XQZZ', 'no DCT between a radial point and a coordinate point', what='fixes text')
+    c.eq(got['f1'], ['N0110F040 XQB180030/N0120F090 VFR LUGEX', []], 'item 15: the radial point and its group', what='item15 radial')
+    c.eq(got['f2'], ['N0110F040 XQB090020 46N001E DCT LUGEX/XYZ DCT E-NX', ['LUGEX/XYZ', 'E-NX']],
+         'item 15: no DCT between the two fixes; the unreadable suffix and the hyphen refused by the form, said (never dropped)', what='item15 refused')
+    c.eq(got['f3'], ['M084F350 LUGEX DCT XQB/M082F370', []], 'item 15: a Mach group passes the form (red before: refused)', what='item15 mach')
+    c.eq(got['f4'], ['N0110F040 LUGEX/N0120VFR DCT XQB/K0220S0900', []], 'item 15: « /N0120VFR » and a metric level pass the form', what='item15 vfr metric')
+
+
 @case('K3680', 'SOG-1006, the flight rules of item 8 in the three outputs (Eurocontrol copy, IVAO, VATSIM): the letter of `flightRules` (I, V, Y, Z) — the one the reading '
       'writes in the flight, else read from the text —, Y when the flight STARTS under IFR and Z under VFR, whatever the number of changes; « VFR », « IFR » and the '
       'speed-level groups written by the pilot kept in item 15 (their speed, « N0110VFR » at the head)', 'K', tags=('fuel',), designs=('standard',), screens=False,
@@ -12721,16 +12765,17 @@ def f341(c):
       'the speeds and the levels; the ergonomist\'s six lines of 26 Nov; the fact of 26 Nov: « VFR » was looked up as a point, « C/… » and '
       '« TOU180040 » were dropped in silence); an invented route of the same shape')
 def f327(c):
+    # SOG-1004 (31 Dec 2026): a point by bearing and distance from a KNOWN beacon is now placed (K3668); the warning is kept for a beacon the base lacks (XQZ)
     # A. the reader itself (frame/lib/route_text.js, route_model.js), on an invented base
     c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure modules
     got = c.js("""async () => {
       const [RT, RM] = await Promise.all([import('/frame/lib/route_text.js'), import('/frame/lib/route_model.js')]);
-      const toks = RT.tokenize('XDEP VFR XPA IFR C/XPB/N0450F350F390 XPA180040 N0450F370 XPC/N0420F360 ZZ*9 XARR')
+      const toks = RT.tokenize('XDEP VFR XPA IFR C/XPB/N0450F350F390 XQZ180040 N0450F370 XPC/N0420F360 ZZ*9 XARR')
         .map(t => [t.kind, t.form || '', t.id || '', t.point || '', t.speed || '']);
       const P = { XDEP: [47, -1.6], XPA: [46.6, -1.2], XPB: [45, 2], XARR: [43.4, 5.2] };
       const base = { coords: async id => P[id] ? { id, lat: P[id][0], lon: P[id][1] } : null, airways: async () => [],
         state: () => ({ state: 'ready' }) };
-      const m = await RM.routeModel('XDEP VFR XPA IFR C/XPB/N0450F350F390 XPA180040 ZZ*9 XARR', { dep: 'XDEP', arr: 'XARR', base });
+      const m = await RM.routeModel('XDEP VFR XPA IFR C/XPB/N0450F350F390 XQZ180040 ZZ*9 XARR', { dep: 'XDEP', arr: 'XARR', base });
       const g = await RM.routeModel('XDEP N0300F250 XPA/N0280F150 XPB N0450F370 XARR', { dep: 'XDEP', arr: 'XARR', base });
       const fr = rules => RM.flightRules ? RM.flightRules(rules, { dep: 'XDEP', arr: 'XARR' }) : null;
       return [toks, m.points.map(p => p.id), m.reading || null, m.unresolved, RT.textFromTokens(m.tokens, { dct: true }),
@@ -12739,18 +12784,18 @@ def f327(c):
         g.reading || null, g.points.map(p => [p.id, p.alt_ft || 0, p.speed || '']), RT.textFromTokens(g.tokens, { dct: true })];
     }""")
     c.eq(got[0], [['name', '', 'XDEP', '', ''], ['word', 'rule', 'VFR', '', ''], ['name', '', 'XPA', '', ''], ['word', 'rule', 'IFR', '', ''],
-                  ['word', 'cruise', 'C/XPB/N0450F350F390', 'XPB', 'N0450'], ['word', 'brgdist', 'XPA180040', 'XPA', ''],
+                  ['word', 'cruise', 'C/XPB/N0450F350F390', 'XPB', 'N0450'], ['word', 'brgdist', 'XQZ180040', 'XQZ', ''],
                   ['group', '', '', '', 'N0450'], ['name', '', 'XPC', '', 'N0420'], ['word', '', 'ZZ*9', '', ''], ['name', '', 'XARR', '', '']],
          'each form its token: the rules, the cruise climb and its point, the point by bearing and distance, the speed of a group and of a '
-         'point (red before: VFR and IFR were names, C/… and XPA180040 bare words)', what='tokens')
+         'point (red before: VFR and IFR were names, C/… and XQZ180040 bare words)', what='tokens')
     c.eq(got[1], ['XDEP', 'XPA', 'XPB', 'XARR'], 'the point of the cruise climb is a point of the route; VFR and IFR are not', what='points')
-    c.eq(got[2], {'notUnderstood': ['ZZ*9'], 'unplaced': ['XPA180040'],
+    c.eq(got[2], {'notUnderstood': ['ZZ*9'], 'unplaced': ['XQZ180040'],
                   'rules': [{'rule': 'VFR', 'after': 'XDEP'}, {'rule': 'IFR', 'after': 'XPA'}], 'speeds': [], 'climbs': ['C/XPB/N0450F350F390'],
                   'headLevel': 0, 'steps': False, 'stays': []}, 'the reading: ZZ*9 not understood, « C/… » a cruise climb (its speed is the '
          'climb\'s, not a speed written; the ergonomist, 27 Nov), the bearing-distance point apart, each change of rule after its point',
          what='reading')
     c.eq(got[3], [], 'nothing « not recognised »: VFR and IFR are never looked up as points', what='unresolved')
-    c.eq(got[4], 'XDEP VFR XPA IFR C/XPB/N0450F350F390 XPA180040 ZZ*9 XARR', 'the normalised text keeps every word as written',
+    c.eq(got[4], 'XDEP VFR XPA IFR C/XPB/N0450F350F390 XQZ180040 ZZ*9 XARR', 'the normalised text keeps every word as written',
          what='text')
     c.eq(got[5:10], [{'letter': 'Z', 'start': 'VFR', 'changes': [{'rule': 'IFR', 'at': 'XPA'}]},
                      {'letter': 'Y', 'start': 'IFR', 'changes': [{'rule': 'VFR', 'at': 'XPA'}]},
@@ -12768,7 +12813,7 @@ def f327(c):
     # B. under the route field of Fuel: the six lines of the ergonomist, in their order, each with its kind
     c.open('fuel', docs=flight_docs())
     to_step(c, 1)
-    typed = 'LFRS N0300F250 VFR LUGEN/N0280F150 IFR C/NEPIX/N0300F270F290 VFR LUGEN180040 ZZ*9 LFML'
+    typed = 'LFRS N0300F250 VFR LUGEN/N0280F150 IFR C/NEPIX/N0300F270F290 VFR XQZ180040 ZZ*9 LFML'
     c.page.fill(f'{FUEL} [data-k="rtext"]', typed)
     c.page.press(f'{FUEL} [data-k="rtext"]', 'Tab')
     W = {'fr': ['Règles de vol : Z — VFR jusqu’à LUGEN, IFR de LUGEN à NEPIX, puis VFR.',
@@ -12776,25 +12821,25 @@ def f327(c):
                 'Non appliqué au devis : les vitesses et la montée en croisière écrites dans la route.',  # French only (SOG-0680)
                 'Niveau en tête de la route (FL250) non appliqué : le devis garde le niveau du vol (FL270).',
                 'Non compris : ZZ*9.',
-                'Point non situé : LUGEN180040 (relèvement et distance) : il n’est pas dans le tracé ni dans le devis.'],
+                'Point non situé : XQZ180040 (relèvement et distance) : il n’est pas dans le tracé ni dans le devis.'],
          'en': ['Flight rules: Z — VFR up to LUGEN, IFR from LUGEN to NEPIX, then VFR.',
                 'Levels written at points: applied as steps.',
                 'Not applied to the quote: the speeds and the cruise climb written in the route.',  # in the language of the screen since a7b5bfeda6 (it was French only, SOG-0680)
                 'Level at the head of the route (FL250) not applied: the quote keeps the flight level (FL270).',
                 'Not understood: ZZ*9.',
-                'Point not located: LUGEN180040 (bearing and distance): it is neither in the track nor in the quote.'],
+                'Point not located: XQZ180040 (bearing and distance): it is neither in the track nor in the quote.'],
          'de': ['Flugregeln: Z — VFR bis LUGEN, IFR von LUGEN bis NEPIX, danach VFR.',
                 'An Punkten geschriebene Flughöhen: als Stufen angewendet.',
                 'Nicht in die Berechnung übernommen: die in der Route eingetragenen Geschwindigkeiten und der Steigflug im Reiseflug.',  # in the language of the screen since a7b5bfeda6
                 'Flughöhe am Anfang der Route (FL250) nicht übernommen: die Berechnung behält die Flughöhe des Flugs (FL270).',
                 'Nicht verstanden: ZZ*9.',
-                'Punkt nicht verortet: LUGEN180040 (Peilung und Entfernung): er ist weder im Streckenverlauf noch in der Berechnung.'],
+                'Punkt nicht verortet: XQZ180040 (Peilung und Entfernung): er ist weder im Streckenverlauf noch in der Berechnung.'],
          'es': ['Reglas de vuelo: Z — VFR hasta LUGEN, IFR de LUGEN a NEPIX, después VFR.',
                 'Niveles escritos en los puntos: aplicados como escalones.',
                 'No aplicado al cálculo: las velocidades y el ascenso en crucero escritos en la ruta.',  # in the language of the screen since a7b5bfeda6
                 'Nivel al inicio de la ruta (FL250) no aplicado: el presupuesto mantiene el nivel del vuelo (FL270).',
                 'No comprendido: ZZ*9.',
-                'Punto no situado: LUGEN180040 (marcación y distancia): no está en el trazado ni en el presupuesto.']}[c.lang]
+                'Punto no situado: XQZ180040 (marcación y distancia): no está en el trazado ni en el presupuesto.']}[c.lang]
     # SOG-0924 (the mockup, the relay 12 Dec): typed lines — what is not applied, not understood, not located: reserves, first; the rules
     # and the steps: facts, after (the block sorts by kind)
     want = [['speeds', 'reserve', W[2]], ['head', 'reserve', W[3]], ['notund', 'reserve', W[4]], ['unplaced', 'reserve', W[5]],

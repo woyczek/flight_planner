@@ -251,9 +251,12 @@ export function item15(text, {
     sid = procAt(first),
     star = toks.length > 1 && procAt(last);
   // un mot de route (voie, procédure, route NAT) ou un point
-  const isWay = (t, i) => t.kind === 'word' || (t.kind === 'name' && (t.airway || OCEANIC.test(t.id))) || (i === 0 && sid) ||
+  // SOG-1004 : un point par relèvement et distance (« TOU180040 ») est un point de la route, jamais un mot de route
+  const isWay = (t, i) => t.kind === 'word' && t.form !== 'brgdist' || (t.kind === 'name' && (t.airway || OCEANIC.test(t.id))) || (i ===
+      0 && sid) ||
     (i === toks.length - 1 && star);
-  const out = [];
+  const fixTok = t => t.kind === 'coord' || t.form === 'brgdist',
+    out = [];
   // SOG-0431 : chaque niveau écrit va de dix en dix ; celui qui ne l'est pas est ramené à la dizaine inférieure, et dit
   const rounded = [],
     lvl = ft => {
@@ -269,7 +272,8 @@ export function item15(text, {
     written = t => {
       const sp = /^(?:[NK]\d{4}|M\d{3})$/.test(t.speed || '') ? t.speed : '';
       if (!sp || !(t.alt_ft > 0 || t.vfr)) return null;
-      return sp + (t.vfr ? 'VFR' : t.alt_a ? `A${pad(Math.round(t.alt_ft / 100), 3)}` : `F${pad(lvl(t.alt_ft) / 100, 3)}`);
+      // SOG-1004 : un niveau métrique (S, M) tel qu'écrit
+      return sp + (t.vfr ? 'VFR' : /^[SM]\d{4}$/.test(t.lvw || '') ? t.lvw : t.alt_a ? `A${pad(Math.round(t.alt_ft / 100), 3)}` : `F${pad(lvl(t.alt_ft) / 100, 3)}`);
     };
   const levelOf = w => String(w).replace(/^(?:[NK]\d{4}|M\d{3})/, ''); // le niveau d'un groupe, sans sa vitesse
   let head = speedLevel(speedKt, lvl(levelFt)),
@@ -285,7 +289,8 @@ export function item15(text, {
   }
   toks.forEach((t, i) => {
     const prev = toks[i - 1];
-    if (prev && !isWay(prev, i - 1) && !isWay(t, i)) out.push('DCT');
+    // SOG-1004 (AIP France ENR 1.10) : pas de « DCT » entre deux points en coordonnées ou par relèvement et distance
+    if (prev && !isWay(prev, i - 1) && !isWay(t, i) && !(fixTok(prev) && fixTok(t))) out.push('DCT');
     // une coordonnée de l'Atlantique Nord (route libre créée, point « 54/50 ») : hors du contrôle d'Eurocontrol, comme une route NAT
     if (t.kind === 'coord' && t.lat >= 40 && t.lat <= 75 && t.lon >= -70 && t.lon <= -10) oceanic = true;
     if (isWay(t, i)) {
@@ -298,7 +303,8 @@ export function item15(text, {
       // celui du pilote reste écrit (l'ergonome, 31 déc. 2026 : « BELUN N0110VFR », la vitesse change en restant à vue)
       own = [written(t), after.get(t)].find(w => w && (!engine || levelOf(w) !== levelOf(group))),
       g = own || (t.alt_ft > 0 ? speedLevel(speedKt, lvl(t.alt_ft)) : group);
-    out.push(g !== group ? `${word}/${g}` : word); // le groupe de ce point (écrit sur lui, ou seul juste après lui)
+    // le groupe de ce point (écrit sur lui, ou seul juste après lui) ; SOG-1004 : une suite illisible reste écrite, et la forme la refuse (bad)
+    out.push(g !== group ? `${word}/${g}` : t.rest ? `${word}/${t.rest}` : word);
     group = g;
   });
   // SOG-0529 (2) (l'IFPS : « EFPM214: MISSING ROUTE DATA ») : une route qui n'est que le départ et l'arrivée est un direct — la case 15

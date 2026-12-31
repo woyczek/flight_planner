@@ -70,6 +70,12 @@ const COORD = /^([A-Z0-9]{2,7})\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)(?:\/(?:[
   REMARK = /^(?:OAT|GAT|STAY\d(?:\/\d{4})?)$/,
   CRUISE = /^C\/([A-Z0-9]{2,11})\/([NK]\d{4}|M\d{3})([FA]\d{3}|[SM]\d{4})([FA]\d{3}|[SM]\d{4}|PLUS)$/,
   BRGDIST = /^([A-Z]{2,5})(\d{3})(\d{3})$/,
+  // SOG-1004 (AIP France ENR 1.10, lu par l'ergonome le 31/12) : le groupe écrit après « / » d'un point — vitesse facultative, puis un niveau :
+  // F (niveau de vol), A (altitude, centaines de pieds), S (niveau métrique, dizaines de mètres), M (altitude métrique, dizaines de mètres),
+  // ou « VFR » après une vitesse (« LUGEN/N0120VFR » : le vol passe à vue à ce point)
+  PGROUP = /^([NK]\d{4}|M\d{3})?(?:F(\d{3})|A(\d{3})|S(\d{4})|M(\d{4}))$|^([NK]\d{4}|M\d{3})VFR$/,
+  // SOG-1004 : un point à vue à trait d'union (« E-NE ») ; deux désignateurs de voie joints (« G54-R66 ») restent une voie composée
+  DASHNAME = /^[A-Z0-9]{1,5}-[A-Z0-9]{1,5}$/,
   SPEED = /^([NK]\d{4}|M\d{3})/;
 
 /** La provenance des mots d'un texte de route face au dernier texte écrit par « Auto » (V3 § 10.31 : les voies et les nœuds d'un
@@ -148,8 +154,33 @@ export function tokenize(text) {
     const ns = NAT_SLASH.exec(word),
       nlat = ns ? +ns[1] + (ns[2] ? +ns[2] / 60 : 0) : NaN,
       nlon = ns ? +ns[3] : NaN;
+    // SOG-1004 : la suite « /… » d'un point lue en entier ; un niveau métrique en pieds (gardé tel qu'écrit : lvw), « VFR » sur le point,
+    // une suite illisible gardée et dite (rest), jamais perdue en silence
+    const slash = word.indexOf('/'),
+      sfx = slash > 0 && !ns && !/^(?:C|STAY\d)$/.test(tok) ? word.slice(slash + 1) : '',
+      pg = sfx ? PGROUP.exec(sfx) : GROUP.test(word) ? PGROUP.exec(word) : null,
+      metric = pg && (pg[4] || pg[5]) ? Math.round(+(pg[4] || pg[5]) * 10 * 3.28084) : 0,
+      own = sfx ? {
+        ...(pg || lv ? {} : {
+          rest: sfx
+        }),
+        ...(pg?.[6] ? {
+          vfr: true,
+          speed: pg[6]
+        } : {}),
+        ...(metric ? {
+          alt_ft: metric,
+          lvw: pg[4] ? `S${pg[4]}` : `M${pg[5]}`,
+          ...(pg[1] ? {
+            speed: pg[1]
+          } : {}),
+          ...(pg[5] ? {
+            alt_a: true
+          } : {})
+        } : {})
+      } : {};
     const cr = CRUISE.exec(word),
-      bd = BRGDIST.exec(word);
+      bd = BRGDIST.exec(sfx ? tok : word);
     if (RULE.test(word)) out.push({ // SOG-0679 : la règle de vol, jamais un point à chercher
       kind: 'word',
       id: word,
@@ -168,14 +199,23 @@ export function tokenize(text) {
       speed: cr[2],
       levels: [cr[3], cr[4]]
     });
-    else if (bd && +bd[2] <= 360) out.push({ // SOG-0679 : un point par relèvement et distance, lu mais pas placé
-      kind: 'word',
-      id: word,
-      form: 'brgdist',
-      point: bd[1],
-      brg: +bd[2],
-      nm: +bd[3]
-    });
+    else if (bd && +bd[2] <= 360) out
+      .push({ // SOG-0679 : un point par relèvement et distance ; SOG-1004 : placé par route_model, son groupe lu
+        kind: 'word',
+        id: sfx ? tok : word,
+        form: 'brgdist',
+        point: bd[1],
+        brg: +bd[2],
+        nm: +bd[3],
+        alt_ft: alt,
+        ...(speed ? {
+          speed
+        } : {}),
+        ...(altA && alt ? {
+          alt_a: true
+        } : {}),
+        ...own
+      });
     else if (ns && (!ns[2] || +ns[2] < 60) && nlat >= 20 && nlat <= 75 && nlon >= 5 && nlon <= 80) out.push({
       kind: 'coord',
       id: word,
@@ -185,7 +225,10 @@ export function tokenize(text) {
     });
     else if (GROUP.test(tok)) out.push({
       kind: 'group',
-      alt_ft: alt,
+      alt_ft: alt || metric, // SOG-1004 : « N0350S1130 », un niveau métrique lu en pieds
+      ...(metric ? {
+        lvw: pg[4] ? `S${pg[4]}` : `M${pg[5]}`
+      } : {}),
       speed: SPEED.exec(tok)?.[1] || '', // SOG-0679 : lue, jamais appliquée au devis
       word: tok, // SOG-0679 : le groupe de tête reste écrit dans le texte
       ...(altA ? {
@@ -207,7 +250,8 @@ export function tokenize(text) {
       } : {}),
       ...(altA && alt ? {
         alt_a: true
-      } : {})
+      } : {}),
+      ...own
     });
     else if ((m = NAT_LL.exec(tok))) {
       const q = NAT_Q[m[3] || m[5]];
@@ -227,7 +271,7 @@ export function tokenize(text) {
         alt_ft: 0
       });
       i += 2;
-    } else if (NAME.test(tok)) out.push({
+    } else if (NAME.test(tok) || DASHNAME.test(tok) && !tok.split('-').every(x => AIRWAY.test(x))) out.push({
       kind: 'name',
       id: tok,
       alt_ft: alt,
@@ -237,7 +281,8 @@ export function tokenize(text) {
       } : {}),
       ...(altA && alt ? {
         alt_a: true
-      } : {})
+      } : {}),
+      ...own
     });
     else out.push({
       kind: 'word',
@@ -274,12 +319,24 @@ const pointWord = p => {
   const cr = typeof p?.cruise === 'string' ? CRUISE.exec(p.cruise) : null;
   if (cr && cr[1] === String(p?.id || '').toUpperCase()) return p.cruise; // SOG-0679 : « C/XPB/N0450F350F390 » reste écrit ainsi
   const id = String(p?.id || '').toUpperCase(),
-    name = NAME.test(id) || ICAO_LL.test(id) || natSlashKept(id, p) ? id : Number.isFinite(+p?.lat) && Number.isFinite(+p?.lon) ?
+    // SOG-1004 : un point par relèvement et distance (« TOU180040 ») et un point à vue à trait d'union (« E-NE ») gardent leur écriture
+    name = NAME.test(id) || ICAO_LL.test(id) || natSlashKept(id, p) || BRGDIST.test(id) || DASHNAME.test(id) ? id : Number.isFinite(+p
+      ?.lat) && Number.isFinite(+p?.lon) ?
     icaoCoord(+p
       .lat, +p.lon) : id;
   const sp = typeof p?.speed === 'string' && /^(?:[NK]\d{4}|M\d{3})$/.test(p.speed) ? p.speed : ''; // SOG-0679
   // SOG-0679 (addendum) : une altitude écrite « A045 » reste une altitude
-  return `${name}${p?.alt_ft > 0 ? `/${sp}${p.alt_a === true ? 'A' : 'F'}${String(Math.round(p.alt_ft / 100)).padStart(3, '0')}` : ''}`;
+  // SOG-1004 : ce que le pilote a écrit reste écrit — un niveau métrique tel quel (lvw), « /N0120VFR », une suite illisible (rest)
+  const lvw = typeof p?.lvw === 'string' && /^[SM]\d{4}$/.test(p.lvw) ? p.lvw : '';
+  if (p?.alt_ft > 0) return `${name}/${sp}${lvw || `${p.alt_a === true ? 'A' : 'F'}${String(Math.round(p.alt_ft / 100)).padStart(3, '0')}`}`;
+  if (sp && p?.vfr === true) return `${name}/${sp}VFR`;
+  return typeof p?.rest === 'string' && /^[A-Z0-9/]{1,16}$/.test(p.rest) ? `${name}/${p.rest}` : name;
+};
+
+/** SOG-1004 : un point écrit en coordonnées (OACI, NAT) ou par relèvement et distance — entre deux d'entre eux, jamais de « DCT ». */
+export const fixWord = p => {
+  const id = String(p?.id ?? p ?? '').toUpperCase();
+  return ICAO_LL.test(id) || NAT_LL.test(id) || NAT_SLASH.test(id) || BRGDIST.test(id);
 };
 
 /** SOG-1006 (l'ergonome, 31 déc. 2026 : « ce que le pilote écrit reste écrit ») : les groupes vitesse-niveau et les mots « VFR » / « IFR » d'un
@@ -315,7 +372,8 @@ export function textFromTokens(tokens, {
     out = [];
   list.forEach((t, i) => {
     const prev = list[i - 1];
-    if (dct && t.pt && prev?.pt && i - 1 !== first && i !== last) out.push('DCT');
+    // SOG-1004 (AIP France ENR 1.10) : pas de « DCT » entre deux points donnés en coordonnées ou par relèvement et distance
+    if (dct && t.pt && prev?.pt && i - 1 !== first && i !== last && !(fixWord(prev.pt) && fixWord(t.pt))) out.push('DCT');
     out.push(t.pt ? pointWord(t.pt) : t.keep);
   });
   return out.filter(Boolean).join(' ');

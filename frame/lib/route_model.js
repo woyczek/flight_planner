@@ -5,7 +5,7 @@
 // API :
 //   routeModel(text, { dep, arr, known, chain, base, procs, nat }) → { points, unresolved, tokens, badAirways, homonyms, jumps, natTracks,
 //   natDirect, reading } (voir la fonction ; SOG-0679 : reading = { notUnderstood (les mots non compris dans l'ordre du texte ;
-//   « C/… » n'en est plus depuis la retouche de l'ergonome du 27/11), climbs (les montées en croisière « C/… » écrites), unplaced (les points par relèvement et distance, pas placés), rules ([{ rule: 'VFR' | 'IFR', after: le point qui précède
+//   « C/… » n'en est plus depuis la retouche de l'ergonome du 27/11), climbs (les montées en croisière « C/… » écrites), unplaced (les points par relèvement et distance dont la balise n'est pas trouvée, pas placés ; SOG-1004 : les autres le sont, fromBeacon), rules ([{ rule: 'VFR' | 'IFR', after: le point qui précède
 //   ou null }]), speeds (les vitesses écrites), stays (les arrêts « STAY… » écrits), headLevel (le niveau du groupe de tête, 0 sans lui), steps (un niveau écrit à un point) } ; natTracks : les lettres des routes NAT gardées, « G » pour « NATG », SOG-0372 ; nat : les routes NAT du
 //   jour lues et valides, [{ id, points: [{ id, lat, lon }] }] — aerodb.natTracks() —, null si elles ne le sont pas ; natDirect : les routes
 //   NAT gardées NON dépliées, [{ l, why: 'unread' | 'gone' | 'ends' }]).
@@ -22,8 +22,12 @@ import {
 } from './route_text.js';
 import {
   gcNm,
-  rhumbNm
+  rhumbNm,
+  R_NM
 } from './geo.js';
+import {
+  magVarAt
+} from './mag_course.js'; // SOG-1004 : la déclinaison à la balise d'un point par relèvement et distance
 import {
   along,
   corridor
@@ -45,6 +49,22 @@ import {
  *  base l'a, base.coords(id, { near }) sinon. Sortie : { points, unresolved, tokens, badAirways, homonyms: [{ id, n }], jumps: [{ a, b, nm }] }
  *  — tokens : la suite lue ({ pt: point } | { keep: mot }) pour réécrire le texte normalisé (routeText) ; homonyms : les noms qui en avaient
  *  plusieurs (le plus proche gardé) ; jumps : les tronçons de plus de JUMP_NM. */
+/** SOG-1004 : le point à `nm` milles nautiques de la balise b au relèvement VRAI `deg` (grand cercle) — « TOU180040 » : 180° magnétiques
+ *  plus la déclinaison à TOU, 40 NM. */
+export function fromBeacon(b, deg, nm) {
+  const r = Math.PI / 180,
+    d = +nm / R_NM,
+    t = (+deg % 360) * r,
+    f1 = +b.lat * r,
+    l1 = +b.lon * r,
+    f2 = Math.asin(Math.sin(f1) * Math.cos(d) + Math.cos(f1) * Math.sin(d) * Math.cos(t)),
+    l2 = l1 + Math.atan2(Math.sin(t) * Math.sin(d) * Math.cos(f1), Math.cos(d) - Math.sin(f1) * Math.sin(f2));
+  return {
+    lat: f2 / r,
+    lon: ((l2 / r + 540) % 360) - 180
+  };
+}
+
 export async function routeModel(text, {
   dep = '',
   arr = '',
@@ -172,6 +192,25 @@ export async function routeModel(text, {
       lon: k.lon
     }) : null;
   };
+  /** SOG-1004 : ce que le pilote a écrit sur le point qui vient d'être ajouté — son niveau métrique tel qu'écrit (lvw), « /N0120VFR » (la règle
+   *  VFR après ce point, sa vitesse), une suite illisible gardée et dite non comprise (rest). */
+  const mark = t => {
+    const p = points.at(-1);
+    if (!p) return;
+    if (t.lvw && p.alt_ft) p.lvw = t.lvw;
+    if (t.vfr) {
+      if (t.speed) p.speed = t.speed;
+      p.vfr = true;
+      rules.push({
+        rule: 'VFR',
+        after: p.id
+      });
+    }
+    if (t.rest) {
+      p.rest = t.rest;
+      notUnderstood.push(`${t.id}/${t.rest}`);
+    }
+  };
   /** Ajoute un point (et son jeton) ; son niveau s'il en a un, et la vitesse écrite avec lui (SOG-0679, jamais appliquée). */
   const add = (id, c, alt, speed = '', altA = false) => {
     if (speed) speeds.push(speed);
@@ -272,14 +311,18 @@ export async function routeModel(text, {
         if (t.alt_a) points.at(-1).alt_a = true; // SOG-0679 (addendum) : une altitude (A045) reste une altitude
         else delete points.at(-1).alt_a;
       }
-    } else if (t.kind === 'coord') add(t.id, t, t.alt_ft, t.speed, t.alt_a);
-    else if (t.kind === 'name') {
+    } else if (t.kind === 'coord') {
+      add(t.id, t, t.alt_ft, t.speed, t.alt_a);
+      mark(t);
+    } else if (t.kind === 'name') {
       // le départ et l'arrivée du vol écrits dans le texte sont ces terrains : jamais jugés « trop loin » du point qui les précède (une
       // arrivée écrite après un point de l'Atlantique était écartée, gardée en mot, puis l'arrivée ajoutée : « … LFML LFML », garde F216)
       const own = t.id === dep || t.id === arr,
         c = await find(t.id, own ? null : points.at(-1) || mid);
-      if (c) add(t.id, c, t.alt_ft, t.speed, t.alt_a);
-      else {
+      if (c) {
+        add(t.id, c, t.alt_ft, t.speed, t.alt_a);
+        mark(t);
+      } else {
         if (!t.airway) unresolved.push(t.id); // voie aérienne ou procédure : gardée dans le texte, sans alerte
         if (AIRWAY_WORD.test(t.id)) via = t.id;
         tokens.push({
@@ -323,8 +366,17 @@ export async function routeModel(text, {
       }
     } else {
       if (AIRWAY_WORD.test(t.id)) via = t.id; // voie composée (G54-R66)
-      else if (t.form === 'brgdist') unplaced.push(t.id); // SOG-0679 : lu, pas placé (relèvement magnétique), dit en avertissement
-      else notUnderstood.push(t.id); // SOG-0679 : tout mot sans forme
+      else if (t.form ===
+        'brgdist') { // SOG-1004 : PLACÉ depuis sa balise (relèvement magnétique, déclinaison à la balise) ; balise introuvable : dit
+        const b = await find(t.point, points.at(-1) || mid);
+        if (b) {
+          add(t.id, fromBeacon(b, t.brg + (await magVarAt(b.lat, b.lon, base) ?? 0), t.nm), t.alt_ft, t.speed, t.alt_a);
+          points.at(-1).radial = true;
+          mark(t);
+          continue;
+        }
+        unplaced.push(t.id);
+      } else notUnderstood.push(t.id); // SOG-0679 : tout mot sans forme
       tokens.push({
         keep: t.id
       });
@@ -396,8 +448,10 @@ export async function routeModel(text, {
     const a = p.alt_ft;
     if (!i || i === points.length - 1 || a === prev) {
       delete p.alt_ft;
-      delete p.speed; // SOG-0679 : la vitesse suit le niveau écrit
+      if (!p.vfr || i === points.length - 1) delete p
+        .speed; // SOG-0679 : la vitesse suit le niveau écrit ; SOG-1004 : ou le passage à vue (« /N0120VFR »)
       delete p.alt_a;
+      delete p.lvw;
     }
     if (a) prev = a;
   });
