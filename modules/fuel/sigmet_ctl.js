@@ -1,10 +1,12 @@
 // V3 fuel — le contrôleur des SIGMET du vol (SPEC § 11 bis) : il lit les SIGMET par la couche météo du cadre (ctx.weather.sigmet), au geste
-// seulement (« Lire la météo », ouverture du brief), jamais d'office ; il dessine la carte « SIGMET » de l'étape Météo et donne au brief sa
+// (« Lire la météo », ouverture du brief) et D'OFFICE dès que le vol a une route (SOG-1003 lot 2 : `auto: true`, le cadre tient la garde de 30 min
+// après tout essai, le repos et le verrou entre les pages) ; il dessine la carte « SIGMET » de l'étape Météo et donne au brief sa
 // source « sigmet ». Le classement et les phrases sont sigmet_route.js (pur, importé aussi par la Carte) ; l'horizon est wx_hours.js.
 //
 // api = { S: () => la page, gone(s), tt, esc, fold, distTxt, ageHtml, wxCause(e) (la cause d'un échec, liste close), wxWhen(), flightClock(t0),
 //   fpNow(), briefSync() }.
-// createSigmetCtl(api) → { TX (les textes de la carte), fetch(gesture) (lance la lecture sans l'attendre), byBrief(), render() }.
+// createSigmetCtl(api) → { TX (les textes de la carte), fetch(gesture) (lance la lecture sans l'attendre), byBrief(), render() (redessine, et
+//   prévoit la lecture d'office : la route, le niveau ou l'heure ont changé) }.
 // Ce que le contrôleur pose dans la page : S.sigmet (la lecture), S.sigFail, S.sigReading, S.sigBusy, S.sigRes (le classement gardé), S.sigFir.
 
 import * as SR from './sigmet_route.js';
@@ -22,6 +24,12 @@ import {
 // (décision sur les terrains seuls). Le fait d'AeroDB : « non mesuré ; lecture locale avec lanceur, réseau sinon ». Le cas lent (un appareil sans
 // base locale, un hôte qui limite) est déjà dit sans silence par la règle (« pas encore lus pour cette route » si les FIR arrivent après).
 const SIG_FIR_WAIT_MS = 10e3;
+/** SOG-1003 lot 2 : la lecture d'office se tente au plus une fois par minute et par page (après un échec, ou une page qui se redessine) ; le cadre
+ *  n'envoie rien à l'hôte moins de 30 min après le dernier essai de toutes les pages (weather_store.js, `auto`). */
+const SIG_AUTO_GAP_MS = 60e3;
+/** Un champ de saisie a la main (le pilote écrit : « jamais rien pendant la frappe, en sortant du champ ») : la lecture d'office attend sa sortie. */
+const TYPING =
+  'textarea, select, [contenteditable="true"], input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"])';
 /** La dernière lecture réussie des SIGMET : { readAt (ms), us (le flux américain était demandé), read (S.sigmet) } ; gardée entre deux montages. */
 let sigLast = null;
 
@@ -45,22 +53,22 @@ export function createSigmetCtl(api) {
    *  SIGMET) : toute autre lecture de la météo des terrains ne demande que ce que le cadre a gardé (cacheOnly, aucune requête) ; au plus une lecture réussie par 30 min (sigLast, gardé entre deux
    *  montages, indépendant de la réserve du cadre) ; le flux américain n'est demandé que si le vol touche les États-Unis (option families: ['isigmet', 'airsigmet'] ; sans elle le cadre ne lit que isigmet,
    *  SR.touchesUs : le seul test, la Carte importe le même). gesture : la lecture vient du bouton ou du brief. */
-  async function sigFetch(gesture = false) {
+  async function sigFetch(gesture = false, auto = false) {
     const s = S();
     // pendant toute la lecture (l'attente des FIR puis la demande) la carte dit « lecture en cours », jamais un verdict
     s.sigReading = (s.sigReading || 0) + 1;
     sigRender();
     try {
-      await sigRead(gesture);
+      await sigRead(gesture, auto);
     } finally {
       s.sigReading--;
       if (!gone(s)) sigRender();
     }
   }
-  async function sigRead(gesture) {
+  async function sigRead(gesture, auto = false) {
     const s = S(),
       W = s.ctx.weather,
-      offline = s.ctx.net?.online?.() === false || !gesture;
+      offline = s.ctx.net?.online?.() === false || !gesture && !auto;
     if (typeof W?.sigmet !== 'function' || !s.flight) return void(s.sigmet = null);
     if (sigWindow() !== 'ok') return; // hors de l'horizon : aucune requête, ni par le bouton ni par le brief, pas même la copie gardée
     // UN chemin (ergonome, 24 déc. 2026) : la lecture attend que les FIR de la route soient connues, ou déclarées inconnues (pas de base, échec),
@@ -68,11 +76,16 @@ export function createSigmetCtl(api) {
     const firs = await sigFirsReady();
     if (gone(s) || sigWindow() !== 'ok') return;
     const us = sigUs(firs);
+    // le pilote a pris un champ pendant l'attente des FIR : rien n'est parti, la minute est rendue et la demande part à la sortie du champ
+    if (auto && sigTyping()) return void(s.sigAutoAt = 0);
     // lue il y a moins de 30 min : pas de nouvelle lecture (sauf si le vol touche maintenant les États-Unis et que la lecture n'avait pas le flux américain)
     if (!offline && sigLast && !SR.readDue(sigLast.readAt, Date.now()) && (sigLast.us || !us)) return void(s.sigmet = sigLast.read);
     try {
       const r = await W.sigmet({
         cacheOnly: offline,
+        ...(auto && !offline ? {
+          auto: true
+        } : {}), // SOG-1003 lot 2 : la lecture d'office, que le cadre garde (30 min après tout essai, repos, verrou des pages)
         ...(us ? {
           families: ['isigmet', 'airsigmet']
         } : {}) // le défaut du cadre : isigmet seul
@@ -99,6 +112,9 @@ export function createSigmetCtl(api) {
       s.sigFail = null;
     } catch (e) {
       if (gone(s)) return;
+      // la lecture d'office que le cadre retient (essayée il y a moins de 30 min, ou au repos) : aucune demande n'est partie, rien n'a échoué —
+      // la copie gardée sert, sans phrase d'échec ; le geste du pilote, lui, part toujours
+      if (auto && e?.paused) return void await sigRead(false);
       s.sigFail = wxCause(e);
       if (s.sigmet) s.sigmet.cached = true; // les anciens SIGMET restent, datés
       s.wxFailAt = Date.now(); // la lecture automatique attend une minute (WX_RETRY_MS), le geste relit aussitôt
@@ -107,6 +123,45 @@ export function createSigmetCtl(api) {
         head: tt(SR.TX.failedPlain)
       });
     }
+  }
+  /** SOG-1003 lot 2 (l'ergonome et Réglages, 31 déc. 2026 : « SIGMET : d'office dès que le vol a une route, au plus toutes les 30 min ») : au
+   *  dessin (les dessins d'un même tour réunis, aucune minuterie ni délai de repos), si aucun champ n'a la main, que le vol a une route (deux points placés au moins)
+   *  dans l'horizon des SIGMET, en ligne, sans lecture en cours, et que la dernière lecture réussie de cette page a 30 min ou que le vol touche
+   *  maintenant les États-Unis : une lecture d'office (`auto: true`). Un champ qui a la main : la lecture part à sa sortie, jamais pendant la frappe. */
+  function sigAutoSoon() {
+    const s = S();
+    if (!s || s.sigAutoTimer) return;
+    s.sigAutoTimer = true; // décidée au dessin, sans minuterie : les dessins d'un même tour de code réunis en une décision
+    queueMicrotask(() => {
+      s.sigAutoTimer = false;
+      if (!gone(s)) sigAuto();
+    });
+  }
+  /** Un champ de la page a-t-il la main ? Si oui, la lecture d'office est remise à sa sortie (une seule attente à la fois) : true. */
+  function sigTyping() {
+    const s = S(),
+      f = document.activeElement;
+    if (!f || !s.body?.contains(f) || !f.matches?.(TYPING)) return false;
+    if (s.sigAutoField !== f) {
+      s.sigAutoField = f;
+      f.addEventListener('focusout', () => {
+        if (s.sigAutoField === f) s.sigAutoField = null;
+        if (!gone(s)) sigAutoSoon();
+      }, {
+        once: true
+      });
+    }
+    return true;
+  }
+
+  function sigAuto() {
+    const s = S();
+    if (!s?.flight || typeof s.ctx.weather?.sigmet !== 'function' || s.ctx.net?.online?.() === false || sigTyping()) return;
+    if (s.sigReading > 0 || s.sigBusy || s.wxBusy || Date.now() - (s.sigAutoAt || 0) < SIG_AUTO_GAP_MS) return;
+    if (sigPoints().length < 2 || sigWindow() !== 'ok') return;
+    if (sigLast && !SR.readDue(sigLast.readAt, Date.now()) && (sigLast.us || !sigUs(s.sigFir?.seen || null))) return;
+    s.sigAutoAt = Date.now();
+    sigFetch(false, true).then(() => !gone(s) && api.briefSync(), e => console.warn('fuel: SIGMET read', e));
   }
   /** Le vol est-il dans l'horizon des SIGMET (wx_hours.js sigmetWindow) : 'ok', 'early' (départ à plus de SIGMET_HORIZON_H heures) ou 'past'
    *  (arrivée passée). Un vol sans date part maintenant : 'ok'. */
@@ -272,6 +327,7 @@ export function createSigmetCtl(api) {
   }
   /** La carte « SIGMET » de l'étape Météo. */
   function sigRender() {
+    sigAutoSoon(); // la route, le niveau ou l'heure ont changé : la lecture d'office y pense (à la sortie du champ s'il y en a un)
     const box = S().body?.querySelector('[data-sigmet]'),
       card = S().body?.querySelector('[data-block="sigmet"]');
     // sans ctx.weather.sigmet la carte n'existe pas : ni titre ni phrase (le brief dit déjà « Non lus pour ce vol : … SIGMET »)

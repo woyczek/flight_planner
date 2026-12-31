@@ -1356,8 +1356,13 @@ the airline's settings are read as the device holds them, without that question.
   trop tôt pour ce vol. Ils se lisent dans les {h} heures avant le départ. » / « SIGMET : non lus, l'heure du vol est passée. »; the brief, for a flight too far, has its
   own line « SIGMET : à lire dans les {h} heures avant le départ. », outside « Non lus pour ce vol »; for a flight passed, the same own line carries the card's very sentence (one way to say it). `{h}` always comes from the constant. A flight without a date leaves
   now. Inside the horizon nothing changes.
-- **Host rule** (ergonomist's decision for aviationweather.gov, 23 Dec 2026): the SIGMET are read only when a flight exists, **by the button « Lire la météo »**
-  **or when the brief opens, never automatically nor when the date is typed** (24 Dec 2026: correcting the flight is not asking for the SIGMET; every other read of the aerodromes' weather passes `cacheOnly: true` — the kept copy, no request; case F486),
+- **Host rule** (ergonomist's decision for aviationweather.gov, 23 Dec 2026; SOG-1003 lot 2, 31 Dec 2026): the SIGMET are read only when a flight exists, **by the button « Lire la météo »**
+  **or when the brief opens, and OF ITSELF once the flight has a route** (two placed points, inside the horizon, online): after a
+  redraw of the card (the route, the level or the hour changed; the redraws of one turn joined, no timer, no rest delay), NEVER while a field of the page has the hand —
+  the read leaves when the field is left (the pilot: « En sortant du champ » ; case K3705) — at most once a minute per page, `ctx.weather.sigmet({ auto: true, families? })` — the frame
+  sends nothing to the host less than 30 min after the last try of any page, at rest, or while another page reads (weather_store.js; Frame K3669). An automatic
+  read the frame holds back (`paused`) is no failure: the kept copy serves (`cacheOnly`), no sentence of failure; the gesture always goes (cases K3706, F486). Typing
+  the date alone asks nothing more; every other read of the aerodromes' weather passes `cacheOnly: true`,
   the American family only on `{ families: ['isigmet', 'airsigmet'] }` (the frame's default is `['isigmet']`; no `families` option otherwise), decided by the ONE exported test `touchesUs(ids, firs)` of `sigmet_route.js` (the Map's section imports it): true when an aerodrome of the flight is American (heads K, PA, PH, TJ, PG, TI — a starting value, NOT checked against the feed's documentation) OR when an American FIR is crossed (an overflight counts; FIRs unknown: the aerodromes alone, nothing guessed; case F487), and at most once per 30 min: `sigFetch` keeps the last successful online read (`sigLast`, kept between two
   mountings) and asks nothing while it is under 30 min old, whatever the frame caches (an offline read, a failure do not count; a flight that touches the United
   States after a read made without the American feed reads again).

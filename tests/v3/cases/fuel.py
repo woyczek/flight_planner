@@ -21387,7 +21387,11 @@ def _sig_stub(c, mode='ok'):
     c.context.route(re.compile(r'/modules/fuel/module\.js'), lambda r: r.fulfill(status=200, content_type='text/javascript', body=patched))
     c.page.add_init_script("""window.__sigMode = %s; window.__sigCalls = 0;
       window.__sigmetStub = async o => {
-        window.__sigOpts = o; (window.__sigAll = window.__sigAll || []).push({ cacheOnly: !!o?.cacheOnly, air: !!o && 'families' in o && [].concat(o.families || []).includes('airsigmet'), fam: !!o && 'families' in o });
+        // SOG-1003 lot 2: the automatic read (`auto: true`) is the frame's to refuse — by default the bench's frame says « tried less than 30 min ago »
+        // (paused, no request); a case sets window.__sigAutoPaused = false to let it through (K3706)
+        if (o?.auto) { (window.__sigAuto = window.__sigAuto || []).push({ cacheOnly: !!o.cacheOnly, fam: 'families' in o });
+          if (window.__sigAutoPaused !== false) throw Object.assign(new Error('tried less than 30 min ago'), { paused: true, wait: 600 }); }
+        window.__sigOpts = o; (window.__sigAll = window.__sigAll || []).push({ cacheOnly: !!o?.cacheOnly, auto: !!o?.auto, air: !!o && 'families' in o && [].concat(o.families || []).includes('airsigmet'), fam: !!o && 'families' in o });
         // cacheOnly: nothing is kept on the bench — not a read (items [], at 0), and not counted as a request
         if (o?.cacheOnly) return { items: [], at: 0, source: 'aviationweather.gov', cacheOnly: true, missing: ['isigmet', 'airsigmet'] };
         window.__sigCalls++;
@@ -21484,8 +21488,8 @@ def f469(c):
     c.eq(got, [0, False], 'at 0 is never « aucun SIGMET »: no item, no sentence of absence', what='at 0')
 
 
-@case('F486', 'SIGMET are never read automatically: opening a flight LFXC → LFXD asks the kept copy only; the gesture « Lire la météo » makes the one request, and it '
-      'never asks for the American family', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+@case('F486', 'The automatic SIGMET read is the frame\'s to refuse: when the frame says « tried less than 30 min ago » (paused), opening a flight LFXC → LFXD and typing its '
+      'date send nothing to the host and say no failure (the kept copy only); the gesture « Lire la météo » makes the one request, and it never asks for the American family', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
       rule='modules/fuel SPEC 11 bis (ergonomist, 24 Dec 2026): the SIGMET are read only when a flight exists, by the button « Lire la météo » or by the brief, never automatically nor when the date is typed — every '
       'other weather read passes `cacheOnly: true`. `airsigmet` is asked for (`families: [\'isigmet\', \'airsigmet\']`; no `families` option otherwise) only when the flight touches the United States, by the one exported test '
       '`touchesUs` of sigmet_route.js. Red before: the automatic read made the request')
@@ -21497,8 +21501,8 @@ def f486(c):
     to_step(c, 2)
     c.until(f"[...document.querySelectorAll('{FUEL} [data-wx] .fu-wx b')].length >= 2", timeout=25000, what='the weather of the aerodromes read automatically')
     c.wait(1500)
-    got = c.js(f"[window.__sigCalls, (window.__sigAll || []).every(x => x.cacheOnly), !!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"unread\"]')]")
-    c.eq(got, [0, True, True], 'no gesture: no request (the kept copy only), and the card says « not read »', what='automatic')
+    got = c.js(f"[window.__sigCalls, (window.__sigAll || []).every(x => x.cacheOnly), !!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"unread\"]'), (window.__sigAuto || []).length > 0]")
+    c.eq(got, [0, True, True, True], 'the automatic read asked (auto: true), the frame paused it: no request to the host, the kept copy only, the card says « not read »', what='automatic')
     # typing the flight's date corrects the flight: the aerodromes' weather is read again, never the SIGMET
     local = c.js("(h) => { const d = new Date(Date.now() + h * 3600e3); d.setSeconds(0, 0); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }", 3)
     to_step(c, 0)  # the date is in the step Flight
@@ -21515,6 +21519,49 @@ def f486(c):
     us = c.js("""async () => { const R = await import('/modules/fuel/sigmet_route.js?v=0');
       return [R.touchesUs(['LFXC', 'LFXD', '']), R.touchesUs(['LFXC', 'KZZZ']), R.touchesUs(['pazz']), R.touchesUs(['PHZZ']), R.touchesUs(['TJZZ']), R.touchesUs(['EKZZ', 'PTZZ']), R.touchesUs(null)] }""")
     c.eq(us, [False, True, True, True, True, False, False], 'the one test « the flight touches the United States »: K, PA, PH, TJ at the head of an ident', what='touchesUs')
+
+
+@case('K3706', 'SOG-1003 lot 2: the SIGMET of the flight are read OF THEMSELVES once the flight has a route — opening LFXC → LFXD with its route, without any gesture, '
+      'makes ONE request with `auto: true` (no `families`: the flight does not touch the United States), the card shows the SIGMET on the route, and nothing more is '
+      'asked while the page lives on (the 30-min guard)', 'K', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='the relay, the ergonomist and Réglages (31 Dec 2026: « SIGMET : d\'office dès que le vol a une route, au plus toutes les 30 min »); the frame keeps the guard '
+      '(weather_store.js `auto`: 30 min after any try of any page, rest, lock; Frame K3669). Red before: the automatic read asked the kept copy only, the card said « not read »')
+def k3706(c):
+    _sig_stub(c, 'ok')
+    c.page.add_init_script('window.__sigAutoPaused = false')   # the frame lets the automatic read through (no try in the last 30 min)
+    route_metar(c, {'LFXC': (270, 10), 'LFXD': (300, 12)})
+    c.open('fuel', docs=_xc_docs(), forecast=True, aero_extra=_XC_AERO)
+    wait_quote(c)
+    to_step(c, 2)
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='the SIGMET on the route, read without a gesture')
+    c.wait(4000)                                                # several redraws later: still the one read
+    got = c.js("[window.__sigCalls, window.__sigAll.filter(x => !x.cacheOnly).map(x => [x.auto, x.fam, x.air])]")
+    c.eq(got, [1, [[True, False, False]]], 'ONE request, automatic, without the American family (red before: no request, « not read »)', what='automatic read')
+
+
+@case('K3705', 'SOG-1003 lot 2: the automatic SIGMET read NEVER leaves while a field of the flight has the hand — the FIRs of the route answered while the pilot is in '
+      'the date field, 3 s of stop: no request; leaving the field: the one request, `auto: true`', 'K', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='the pilot: « Jamais rien « pendant la frappe » !!! En sortant du champ. », and no rest delay; the relay (31 Dec 2026): a pilot who stops 1.2 s in the middle '
+      'of a word must not send a request to aviationweather.gov. Red before: the request left as soon as the FIRs answered, the field still in hand')
+def k3705(c):
+    _sig_stub(c, 'ok')
+    _fir_stub(c)                                                # the FIRs held until the case lets them go
+    c.page.add_init_script('window.__sigAutoPaused = false')   # the frame lets the automatic read through
+    route_metar(c, {'LFXC': (270, 10), 'LFXD': (300, 12)})
+    c.open('fuel', docs=_xc_docs(), forecast=True, aero_extra=_XC_AERO)
+    wait_quote(c)
+    c.until('window.__firAsked > 0', timeout=25000, what='the FIRs of the route asked')
+    to_step(c, 0)                                               # the date is in the step Flight
+    c.page.focus(f'{FUEL} [data-k="wxdate"]')
+    c.js('window.__firGo()')
+    c.wait(3000)
+    got = c.js(f"[window.__sigCalls, (window.__sigAuto || []).length, document.activeElement === document.querySelector('{FUEL} [data-k=\"wxdate\"]')]")
+    c.eq(got, [0, 0, True], 'the field has the hand, 3 s of stop: nothing asked (red before: the request had left)', what='in the field')
+    c.page.locator(f'{FUEL} [data-k="wxdate"]').blur()
+    c.until('window.__sigCalls >= 1', timeout=15000, what='leaving the field sends the read')
+    c.wait(1500)
+    got = c.js("[window.__sigCalls, window.__sigAll.filter(x => !x.cacheOnly).map(x => [x.auto, x.air])]")
+    c.eq(got, [1, [[True, True]]], 'one request, automatic, with the American family (the FIR KZZZ crossed)', what='on leaving')
 
 
 @case('F487', 'An OVERFLIGHT of the United States counts for the American SIGMET family: touchesUs(ids, firs) is true on an American aerodrome OR an American FIR crossed; '
