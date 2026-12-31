@@ -93,7 +93,10 @@ export const TX = {
       'Route (zu lang für die Adresse)',
       'ruta (demasiado larga para la dirección)'
     ],
-    stale: ['route (périmée)', 'route (stale)', 'Route (veraltet)', 'ruta (caducada)']
+    stale: ['route (périmée)', 'route (stale)', 'Route (veraltet)', 'ruta (caducada)'],
+    blank: ['route (un trou à remplir)', 'route (a blank to fill)', 'Route (eine Lücke zu füllen)',
+      'ruta (un hueco por rellenar)'
+    ] // SOG-1006
   },
   refused: ['{n} (forme refusée)', '{n} (form refused)', '{n} (Form abgelehnt)', '{n} (forma rechazada)'],
   // le nom de chaque champ, tel que le contrôle le dit (fpl.js TX.err) ; « remarques » : aucun texte du contrôle ne les nomme
@@ -168,11 +171,12 @@ const OMIT = {
   speed: ['cruisingSpeedType', 'cruisingSpeed'],
   level: ['altitudeType', 'altitude'],
   routeword: ['route'],
+  blank: ['route'], // SOG-1006 : un trou du gabarit resté dans la route : la route n'est pas écrite chez IVAO
   reg: ['reg'],
   eet: ['eet']
 };
 /** L'ordre du plan, pour la liste des champs refusés. */
-const ORDER = ['id', 'type', 'dep', 'speed', 'level', 'routeword', 'alphaRoute', 'arr', 'eet', 'altn', 'reg', 'alphaRemarks'];
+const ORDER = ['id', 'type', 'dep', 'speed', 'level', 'routeword', 'blank', 'alphaRoute', 'arr', 'eet', 'altn', 'reg', 'alphaRemarks'];
 /** Les champs du pilote : l'un d'eux écrit, « Le reste du plan le sera. » est vrai. */
 const PILOT = ['callsign', 'aircraftId', 'departureId', 'departureTime', 'cruisingSpeed', 'altitude', 'route', 'arrivalId', 'eet',
   'alternativeId'

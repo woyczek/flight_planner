@@ -82,6 +82,10 @@ export const TX = {
       'Route: Element nicht in ICAO-Form „{t}“', 'ruta: elemento fuera de la forma OACI «{t}»'
     ],
     eet: ['durée estimée', 'estimated time', 'geschätzte Dauer', 'duración estimada'],
+    // SOG-1006 : un trou du gabarit de l'aide à la saisie (« ‹point› », route_rows.js) resté dans la route
+    blank: ['route\u202f: un trou du gabarit reste à remplir', 'route: a blank of the template is still to fill',
+      'Route: eine Lücke der Vorlage ist noch zu füllen', 'ruta: queda un hueco de la plantilla por rellenar'
+    ],
     alphabet: ['caractère hors de l’alphabet du message', 'character outside the message alphabet',
       'Zeichen außerhalb des Nachrichtenalphabets',
       'carácter fuera del alfabeto del mensaje'
@@ -121,6 +125,9 @@ export const PBN = 'B2D2';
 const pad = (n, w) => String(Math.max(0, Math.round(n))).padStart(w, '0');
 /** SOG-1006 : les règles de vol de la case 8 (Doc 4444) : I, V, Y (débute en IFR, puis change), Z (débute en VFR, puis change). */
 export const RULES = ['I', 'V', 'Y', 'Z'];
+/** SOG-1006 : un trou du gabarit de l'aide à la saisie, son « / » d'attache compris (la forme de route_rows.js withoutHoles). */
+const BLANK = /‹[^‹›]*›/,
+  BLANKS = /\/?‹[^‹›]*›/g;
 /** SOG-1006 : la lettre de la case 8 d'une route dont la lecture ne l'a pas écrite (un vol d'avant) : les « VFR » / « IFR » du texte et le
  *  « VFR » d'un groupe, chacun après le point qui le précède, lus par flightRules (la PREMIÈRE règle donne Y ou Z) ; '' sans aucun. */
 export function rulesOf(r) {
@@ -351,14 +358,17 @@ export function message(o = {}) {
     regNeutral = !regWord(o.reg),
     reg = regNeutral ? regWord(NEUTRAL_ID) : regWord(o.reg),
     at = o.eobt?.at instanceof Date ? o.eobt.at : new Date(),
-    r = item15(o.routeText, {
+    // SOG-1006 : les trous d'un gabarit (« ‹point› », route_rows.js HOLE) ne sont pas des mots de la route — la case 15 sans eux, et le plan
+    // refusé par sa propre règle, « blank », jamais par une forme ou un alphabet
+    holes = BLANK.test(String(o.routeText ?? '')),
+    r = item15(holes ? String(o.routeText).replace(BLANKS, ' ') : o.routeText, {
       dep,
       arr,
       speedKt: speed,
       levelFt: level * 100,
       engine: o.engine === true
     }),
-    errors = [];
+    errors = holes ? ['blank'] : [];
   if (!/^[A-Z][A-Z0-9]{0,6}$/.test(id)) errors.push('id');
   // SOG-0733 (EFPM228, ARCTYP : un type hors de la liste OACI refusé) : un type que l'appelant dit hors du Doc 8643 s'écrit ZZZZ en case 9
   // et TYP/ en case 18 — texte libre, dans l'alphabet du message ; un désignateur de la liste garde la case 9

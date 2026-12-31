@@ -8293,9 +8293,13 @@ def k3680(c):
         y2 = of('XQAA LUGEN/N0120F065 VFR TOU IFR AGN XQZZ'),
         z2 = of('XQAA N0110VFR LUGEN IFR TOU VFR AGN XQZZ'),
         i = of('XQAA LUGEN TOU XQZZ'), v = of('XQAA VFR LUGEN TOU XQZZ'), odd = of('XQAA LUGEN TOU XQZZ', 'Q'),
-        mach = of('XQAA LUGEN M082F350 TOU N0120VFR AGN XQZZ');
-      return { mach: [mach.fields.route, mach.errors], z: three(z), zRoute: z.fields.route, y: three(y), y2: three(y2), y2Route: y2.fields.route, z2: three(z2), i: three(i), v: three(v), odd: three(odd) };
+        mach = of('XQAA LUGEN M082F350 TOU N0120VFR AGN XQZZ'),
+        hole = of('XQAA ‹vitesse› LUGEN/‹vitesse› ‹point› VFR XQZZ'), lk = IV.linkOf(hole);
+      return { mach: [mach.fields.route, mach.errors], hole: [hole.errors, hole.fields.route, lk.gone, three(hole)[0], VS.urlOf(hole.text).url ? 'url' : ''], z: three(z), zRoute: z.fields.route, y: three(y), y2: three(y2), y2Route: y2.fields.route, z2: three(z2), i: three(i), v: three(v), odd: three(odd) };
     }""")
+    c.eq(got['hole'][:3], [['blank'], 'N0110F040 LUGEN VFR', [['blank']]], 'a blank of the template left in the route: refused by its own rule « blank », never as a form or '
+         'an alphabet; the Eurocontrol copy and VATSIM refused on it (module.js fplCopy: an error, no copy), IVAO opens WITHOUT the route, said (red before: « routeword » and '
+         '« alphabet », « ‹POINT› » in item 15)', what='blank')
     c.eq(got['mach'], ['N0110F040 LUGEN/M082F350 DCT TOU/N0120VFR DCT AGN', []], 'a Mach group and a VFR group written on a point (the forms of ENR 1.10) never block the copy '
          '(Sécurisation, 31 Dec 2026; red before: « routeword », the plan not copied)', what='official forms')
     c.eq(got['z'], ['(FPL-XQT12-ZG', 'Z', '(FPL-XQT12-ZG'], 'a flight written VFR then IFR: Z in the copy, on IVAO and on VATSIM (red before: « IG », « I »)', what='Z')
