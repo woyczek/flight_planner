@@ -93,3 +93,6 @@ ALL the verdicts leave (« Calage bon », « Calage faux », by hand, page set a
 
 ## Quatre voies : la source ouverte (26 déc. 2026)
 `quatre_voies.html` (autonome, 390 px) : le modèle de la ligne d'une source, lu dans la source OUVERTE. La ligne fermée ne change pas ; le pli est `details.d-lc` de `modules/data`, son titre est la phrase de la voie 1, son corps porte les voies 2 à 4 dans l'ordre ; rien n'est dessiné pour une voie absente (le lien « Ouvrir la page de l'éditeur » prend la place de la voie 2 pour `page` et `licence`). Table : `ways.js` ; dessin : `ways_line.js`.
+
+## Moteur de route : le module compilé de la version (31 déc. 2026)
+`moteur_route.html` (autonome, 390 px) : le pli « Moteur de route » du groupe des procédures, sous la ligne « Route (RAD, points FRA) », sur la ligne des voies existante (`ways_line.js`, libellés existants) ; états : absent, non reconnu, posé en attente de redémarrage, chargé ; les refus en notifications ; ce qui n'est pas dessiné (forme installée, système hors de la table, module compilé sur ce poste). Les mots du titre, de la description, du fichier attendu et des refus sont ceux de l'ergonome ; les écarts proposés sont dits au pied de la page. Contrat du 31 déc. 2026 (module compilé de la forme archive pris par un geste de Données).

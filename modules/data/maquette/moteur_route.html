@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Données › Moteur de route : le module compilé de la version, pris sur la page de la version (maquette 390, 31 déc. 2026)</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --ink: #1b1f24;
+  --muted: #59636e;
+  --line: #d0d7de;
+  --soft: #f6f8fa;
+  --ok: #1a7f37;
+  --warn: #7d4e00;
+  --accent: #0b5cad;
+  --touch: 44px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14181d;
+    --ink: #e6e9ed;
+    --muted: #9aa5b1;
+    --line: #343c45;
+    --soft: #1b2128;
+    --ok: #56d364;
+    --warn: #e3b341;
+    --accent: #58a6ff;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.4 system-ui, sans-serif;
+  max-width: 390px;
+}
+h1 {
+  font-size: 1.05rem;
+  margin: 0 0 4px;
+}
+h2 {
+  font-size: 1rem;
+  margin: 18px 0 6px;
+}
+p {
+  margin: 6px 0;
+}
+.f-muted {
+  color: var(--muted);
+}
+/* la source de la fiche : les règles de modules/data/countries.js, reprises */
+.d-src {
+  margin: 10px 0 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--c, var(--line));
+  background: var(--soft);
+}
+.d-src[data-src-tone=ok] {
+  --c: var(--ok);
+}
+.d-src[data-src-tone=warn] {
+  --c: var(--warn);
+}
+.d-srch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: 6px;
+}
+.d-srch h4 {
+  flex: 1 1 140px;
+  margin: 0;
+  font-size: 1rem;
+}
+.d-regbadge {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-size: .78em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+/* le pli : le titre est la ligne du régime, le chevron est sur cette ligne, la zone de toucher grandit par le remplissage sans ajouter de hauteur visible */
+details.d-wf {
+  margin: 0;
+}
+details.d-wf>summary.d-srch {
+  cursor: pointer;
+  list-style: none;
+  min-height: 0;
+  padding: 10px 0;
+  margin: -10px 0 -4px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+details.d-wf>summary.d-srch h4 {
+  flex: none;
+}
+details.d-wf>summary .d-regbadge {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+details.d-wf>summary.d-srch::-webkit-details-marker {
+  display: none;
+}
+details.d-wf>summary .d-chev {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+  margin: 0 2px 1px 8px;
+  vertical-align: middle;
+}
+details.d-wf[open]>summary .d-chev {
+  transform: rotate(45deg);
+}
+.d-ways {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+details.d-wf[open]>.d-ways {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.d-ways button,
+.d-ways a {
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.d-ways a {
+  color: var(--accent);
+}
+.d-ways button[disabled] {
+  opacity: .55;
+  cursor: default;
+}
+.d-ways .f-muted {
+  font-size: .9rem;
+}
+.note {
+  border: 1px dashed var(--line);
+  padding: 6px 10px;
+  color: var(--muted);
+  font-size: .85rem;
+  margin: 6px 0;
+}
+
+.d-card {
+  margin: 10px 0 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.d-card>summary {
+  cursor: pointer;
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.d-card .d-sum {
+  display: grid;
+}
+.d-card .f-badge {
+  border: 1px solid var(--line);
+  padding: 2px 8px;
+  font-size: .8em;
+}
+.toast {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--warn);
+  border-left: 5px solid var(--warn);
+  background: var(--soft);
+  font-size: .95rem;
+}
+.toast.ok {
+  border-color: var(--ok);
+}
+</style>
+</head>
+<body>
+<h1>Données › groupe des procédures › pli « Moteur de route »</h1>
+<p class="f-muted">Le pli reprend la ligne des voies existante (ways_line : le nom, la ligne d’état sous lui, le chevron ; les libellés existants « Prendre le fichier téléchargé », « Choisir le fichier… », « Ouvrir la page de l’éditeur » — rien n’est renommé). Il est posé dans le groupe des procédures, juste sous la ligne « Route (RAD, points FRA) » (le calcul des routes est son consommateur), avant « Plans d’eau hydravions » ; ce n’est pas une ligne de jeu (ni pastille, ni compte) : un pli seul. Niveau 2 proposé (chapitre « route-engine »), à toi de trancher.</p>
+
+<h2>A. Situation dans le groupe (pli fermé, module absent)</h2>
+<details class="d-card"><summary><span class="d-sum"><b>Route (RAD, points FRA)</b><span class="f-muted">à jour, cycle 2612</span></span><span class="f-badge">utilisée</span></summary></details>
+<section class="d-src" data-src-tone="warn"><details class="d-wf"><summary class="d-srch"><h4>Moteur de route</h4><p class="f-muted d-regbadge" data-regime-line>Python (pas de module compilé sur ce poste). Les calculs de route sont plus lents.<i class="d-chev" aria-hidden="true"></i></p></summary></details></section>
+<details class="d-card"><summary><span class="d-sum"><b>Plans d’eau hydravions</b><span class="f-muted">livrés avec la suite</span></span><span class="f-badge">utilisée</span></summary></details>
+
+<h2>B. Ouvert, module absent</h2>
+<section class="d-src" data-src-tone="warn"><details class="d-wf" open><summary class="d-srch"><h4>Moteur de route</h4><p class="f-muted d-regbadge" data-regime-line>Python (pas de module compilé sur ce poste). Les calculs de route sont plus lents.<i class="d-chev" aria-hidden="true"></i></p></summary><div class="d-ways"><p class="f-muted" style="margin:0">Un module compilé pour votre système rend le calcul des routes plus rapide. Prenez-le sur la page de la version, puis donnez-le ici.</p><p class="f-muted" style="margin:0">Fichier attendu : « route-core-5.5.0-windows-x86_64.zip ».</p><a href="#" onclick="return false">Ouvrir la page de l’éditeur</a><button type="button">Prendre le fichier téléchargé</button><button type="button">Choisir le fichier…</button></div></details></section>
+
+<h2>C. Ouvert, un module posé n’est pas reconnu (une autre version, une copie abîmée)</h2>
+<section class="d-src" data-src-tone="warn"><details class="d-wf" open><summary class="d-srch"><h4>Moteur de route</h4><p class="f-muted d-regbadge" data-regime-line>Python. Le module compilé livré n’est pas reconnu : il n’est pas chargé. Reprenez-le sur la page de la version.<i class="d-chev" aria-hidden="true"></i></p></summary><div class="d-ways"><p class="f-muted" style="margin:0">Un module compilé pour votre système rend le calcul des routes plus rapide. Prenez-le sur la page de la version, puis donnez-le ici.</p><p class="f-muted" style="margin:0">Fichier attendu : « route-core-5.5.0-windows-x86_64.zip ».</p><a href="#" onclick="return false">Ouvrir la page de l’éditeur</a><button type="button">Prendre le fichier téléchargé</button><button type="button">Choisir le fichier…</button></div></details></section>
+
+<h2>D. Module posé, le lanceur n’a pas redémarré (aucun bouton)</h2>
+<section class="d-src" data-src-tone="ok"><details class="d-wf"><summary class="d-srch"><h4>Moteur de route</h4><p class="f-muted d-regbadge" data-regime-line>Module compilé en place. Il servira au prochain démarrage du lanceur.<i class="d-chev" aria-hidden="true"></i></p></summary></details></section>
+
+<h2>E. Module chargé (aucun bouton)</h2>
+<section class="d-src" data-src-tone="ok"><details class="d-wf" open><summary class="d-srch"><h4>Moteur de route</h4><p class="f-muted d-regbadge" data-regime-line>Module compilé (Rust).<i class="d-chev" aria-hidden="true"></i></p></summary><div class="d-ways"><p class="f-muted" style="margin:0">Module compilé en place.</p></div></details></section>
+
+<h2>F. Refus : une notification flottante, une cause chacun, rien n’est changé</h2>
+<p class="toast">Ce fichier est fait pour un autre système que ce poste.</p>
+<p class="toast">Ce fichier est fait pour une autre version de la suite.</p>
+<p class="toast">Ce fichier n’est pas le module attendu, ou il est abîmé : rien n’a été changé.</p>
+<p class="toast">Aucun fichier « route-core-5.5.0-windows-x86_64.zip » dans Téléchargements.</p>
+<p class="toast">Le module n’a pas pu être écrit : rien n’a été changé.</p>
+<p class="note">Les deux dernières lignes sont à ajouter à ta liste : « Aucun fichier » avait la sienne ; « n’a pas pu être écrit » est la cause du disque (dossier de la suite en lecture seule, plein) ; sans elle, le refus tomberait sur « abîmé », faux.</p>
+
+<h2>G. Succès : notification</h2>
+<p class="toast ok">Module compilé en place. Il servira au prochain démarrage du lanceur.</p>
+
+<h2>H. Pas dessiné du tout</h2>
+<p class="f-muted">Forme installée (le module est là, l’état est dit dans Réglages › À propos, Diagnostic) ; système hors de la table (ARM, macOS tant qu’il est hors livraison) ; module compilé sur ce poste (poste de développeur) ; version de la suite sans module pour ce système (rien à donner) ; page sans lanceur de ce poste.</p>
+
+<h2>Décisions proposées</h2>
+<p class="f-muted">1. L’état sous le nom est la phrase du Diagnostic de la même cause, SANS le préfixe « Moteur de route : » (le nom du pli le dit déjà) et sans le remède « script ». 2. Un module posé mais pas encore chargé dit sa phrase de réussite à la place de l’état du Diagnostic (celui-ci, lu une fois par démarrage, dirait encore « pas de module compilé » : faux). 3. Le remède d’un module livré non reconnu est « Reprenez-le sur la page de la version » (celui de la console, « Réinstallez la suite », est de la forme installée). 4. Pas de bouton grisé « aucun fichier » : le bouton reste actif et le refus est la notification de ta liste. 5. Le redémarrage : la phrase de la mise à jour de la suite existe (« Suite passée à {v} : fermez la fenêtre du lanceur, puis relancez lancer.cmd. ») mais elle dit une version et un script ; je garde la tienne, indépendante du système. 6. « Choisir le fichier… » : le module est reconnu à son CONTENU (zip de deux membres, manifeste) par le lanceur, jamais à son nom.</p>
+</body>
+</html>
