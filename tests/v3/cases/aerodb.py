@@ -44006,3 +44006,46 @@ const text = box => (box.innerHTML.match(/<p[^>]*>([^<]*)<\/p>/) || [])[1] || ''
     c.eq(o['retry'], [3, '', 'LF304'], 'the button reads again once; a code hides the block and calls onCode', what='retry')
     c.eq(o['healed'], [2, True, False], 'a failure healed by the automatic reread: the answer of the list is drawn, nothing says unreadable', what='healed')
     c.eq(o['words'], [True, True, True, 'La liste des hélistations du SIA n\u2019a pas pu être lue.', 'The SIA list of heliports could not be read.', 'Die SIA-Liste der Hubschrauberlandeplätze konnte nicht gelesen werden.', 'No se pudo leer la lista de helipuertos del SIA.', 'Réessayer|Try again|Erneut versuchen|Reintentar'], 'four languages, and the retry word is the common one of words.js', what='words')
+
+
+@case('K3578', "An ABSENT number is not 0 in frame/aerodb (the ergonomist, 31 Dec 2026: `Number.isFinite(+null)` is true, which drew the runways of EHAM south; the Relais asked the inventory of the same motif here): a code of the base whose position is absent (null) has NO place (`reference.place` gives null, not (0, 0)); a runway threshold found from the procedures takes the elevation of its aerodrome only when it is a number (null stays null, 0 stays 0, an empty string is null); and no file of frame/aerodb tests a position, an elevation or a delay (`lat`, `lon`, `elev`, `retryIn`) with the naked `Number.isFinite(+x.field)`, which takes null for 0 (the sites of aerodb.js: the landing reference of a procedure and the delay of a late read, are guarded by `num`)",
+      'K', tags=('aerodb',), static=True,
+      rule="the ergonomist, 31 Dec 2026 (EHAM): « regarde tes propres fichiers (frame/aerodb/) pour le même motif nu » ; the Relais: « un cas rouge par motif »")
+def k3578(c):
+    import json
+    import re
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    d = c.root / 'frame' / 'aerodb'
+    naked = []
+    for f in sorted(d.glob('*.js')):
+        for n, line in enumerate(re.sub(r'//[^\n]*', '', f.read_text(encoding='utf-8')).split('\n'), 1):
+            if re.search(r'Number\.isFinite\(\+[\w.?\[\]]*\.(?:lat|lon|elev|retryIn)\)', line):
+                naked.append(f'{f.name}:{n}')
+    c.eq(naked, [], 'no naked `Number.isFinite(+x.lat|lon|elev|retryIn)` in frame/aerodb: a null position, elevation or delay would be 0', what='naked')
+    script = r"""globalThis.window = globalThis;
+const fs = require('fs'), d = '__ROOT__/frame/aerodb/';
+(0, eval)(fs.readFileSync(d + 'airports.js', 'utf8'));
+(0, eval)(fs.readFileSync(d + 'procedures.js', 'utf8'));
+(async () => {
+  const R = {};
+  const zones = { fr: { n: ['fr', 'fr', 'fr', 'fr'] } };
+  const num = v => v !== null && v !== '' && Number.isFinite(+v);
+  const rowsOf = rows => window.AeroDBAirports.reference({ raw: false, zones, published: async () => ({ zones: { fr: {} } }), rows: async () => rows, num });
+  const ref = rowsOf([{ icao: 'LFZA', name: 'SANS POSITION', lat: null, lon: null }, { icao: 'LFZB', name: 'EQUATEUR', lat: 0, lon: 0 }, { icao: 'LFZC', name: 'PLACE', lat: 45.5, lon: 2.5 }, { icao: 'LFZD', name: 'MOITIE', lat: 45.5, lon: null }]);
+  await ref.ready();
+  R.place = ['LFZA', 'LFZB', 'LFZC', 'LFZD'].map(c => { const p = ref.place(c); return p ? [p.lat, p.lon] : null; });
+  const P = window.AeroDBProcedures;
+  const run = async ad => (await P.runwayTable(v => v, { pub: null, man: null, lnm: null, loc: null }, [{ points: [{ id: 'RW05', lat: 45.1, lon: 2.1 }] }], async () => ad))[0].elev;
+  R.elev = [await run({ lat: 45, lon: 2, elev: null }), await run({ lat: 45, lon: 2, elev: 0 }), await run({ lat: 45, lon: 2, elev: '' }), await run({ lat: 45, lon: 2, elev: 120 }), await run({ lat: 45, lon: 2, elev: '85' })];
+  console.log(JSON.stringify(R));
+})().catch(e => console.log('ERR', e.stack.split('\n').slice(0, 4).join(' | ')));
+""".replace('__ROOT__', str(c.root).replace('\\', '/'))
+    run = subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    o = json.loads(run.stdout.strip().splitlines()[-1])
+    c.eq(o['place'], [None, [0, 0], [45.5, 2.5], None], 'an absent position has no place (null, null → none; one of the two absent → none); 0, 0 is a real place', what='place')
+    c.eq(o['elev'], [None, 0, None, 120, 85], 'the elevation of a threshold: null stays null, 0 stays 0, empty is null, a number or a numeric string is the number', what='elevation')

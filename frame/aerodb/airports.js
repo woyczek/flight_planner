@@ -209,7 +209,8 @@
       /** Where a code of the list is: { lat, lon, name, kind: 'aerodrome', listed: true } for `AeroDB.coords`, or null (not known, or no position). */
       place(icao) {
         const a = this.preview(icao)?.airport;
-        return a && Number.isFinite(+a.lat) && Number.isFinite(+a.lon) ? Object.freeze({
+        const known = v => v !== null && v !== '' && Number.isFinite(+v); // une position ABSENTE (null) n'est pas 0 : `+null` vaut 0
+        return a && known(a.lat) && known(a.lon) ? Object.freeze({
           lat: +a.lat,
           lon: +a.lon,
           name: a.name || '',

@@ -715,7 +715,7 @@
             .unreadable
           ) { // le cadre tient la lecture (limite de l'hôte, file, hors ligne) et la reprend SEUL : « illisible, reprise dans n s » n'est pas « absent »
             self.state = ['limit', 'queued', 'offline', 'error'].includes(r.why) ? r.why : 'error';
-            self.retryIn = Number.isFinite(+r.retryIn) ? +r.retryIn : null;
+            self.retryIn = num(r.retryIn) ? +r.retryIn : null;
             slowGen++;
             self.hold({
               late: true,
@@ -1121,7 +1121,7 @@
       let refs = P.landingRefs(rec, table);
       if (!refs.length) {
         const ad = await adOf();
-        if (ad && Number.isFinite(+ad.lat) && Number.isFinite(+ad.lon)) refs = [{
+        if (ad && num(ad.lat) && num(ad.lon)) refs = [{
           lat: +ad.lat,
           lon: +ad.lon
         }];

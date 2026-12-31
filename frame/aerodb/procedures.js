@@ -486,7 +486,7 @@
           id: m[1] + m[2],
           lat: p.lat,
           lon: p.lon,
-          elev: ad && Number.isFinite(+ad.elev) ? +ad.elev : null,
+          elev: ad ? num(ad.elev) : null, // `num` (l. 21) : une élévation ABSENTE (null, vide) est null, jamais 0 (`+null` vaut 0)
           qfu: +m[1] * 10,
           displaced: null,
           length: null,
