@@ -127,6 +127,42 @@
   ck('un clic ailleurs n’est pas pour la liste', list.onClick({
     target: screen
   }) === false);
+  // une réponse tardive (le registre en complétion) s'ajoute SOUS les lignes de la liste ouverte : la ligne surlignée ne bouge pas, les
+  // numéros se suivent, ↓ et Entrée atteignent les lignes ajoutées ; une note (data-note) ne prend pas de numéro
+  list.show(A, hits);
+  box().insertAdjacentHTML('beforeend', '<div role="option" aria-disabled="true" data-note="more">1 autre</div>');
+  key('ArrowDown');
+  key('ArrowDown');
+  const lit = box().querySelector('[aria-selected="true"]');
+  const added = list.append(A, [{
+    value: 'XDDD',
+    label: 'Quatre <i>'
+  }, {
+    value: 'XEEE',
+    text: 'XE',
+    label: 'Cinq'
+  }]);
+  ck('append : deux lignes ajoutées après les trois, la note reste devant elles', added === 2 && [...box().querySelectorAll('button[role=option]')].map(
+    b => b.dataset.v).join() === 'XAAA,XBBB,XCCC,XDDD,XEEE' && box().querySelector('[data-note="more"]').nextElementSibling?.dataset.v === 'XDDD',
+    box().innerHTML.slice(0, 300));
+  ck('append : la ligne surlignée est la même, sa place et son identifiant aussi', box().querySelector('[aria-selected="true"]') === lit && A
+    .getAttribute('aria-activedescendant') === 'bn-1' && lit.id === 'bn-1', A.getAttribute('aria-activedescendant'));
+  ck('append : les identifiants se suivent (bn-0 … bn-4), un libellé est du texte', [...box().querySelectorAll('button[role=option]')].map(b =>
+    b.id).join() === 'bn-0,bn-1,bn-2,bn-3,bn-4' && box().querySelectorAll('i').length === 0, box().innerHTML.slice(0, 200));
+  key('ArrowDown');
+  key('ArrowDown');
+  key('ArrowDown');
+  ck('append : ↓ atteint la ligne ajoutée, Entrée l\'écrit', A.getAttribute('aria-activedescendant') === 'bn-4' && key('Enter') && A.value ===
+    'XEEE' && box().hidden, A.getAttribute('aria-activedescendant') + ' ' + A.value);
+  list.show(A, []);
+  ck('append : sur une liste vide (cachée), elle s\'ouvre sous le champ avec les lignes ajoutées', box().hidden && list.append(A, [{
+    value: 'XFFF',
+    label: 'Six'
+  }]) === 1 && !box().hidden && A.getAttribute('aria-expanded') === 'true' && list.hits().length === 1, box().innerHTML.slice(0, 160));
+  ck('append : une liste fermée par close() ne s\'ouvre pas pour un autre champ que celui de la demande', (list.close(), list.append(null, [{
+    value: 'XGGG',
+    label: 'Sept'
+  }]) === 0 && box().hidden));
   const t1 = list.ticket(),
     t2 = list.ticket();
   ck('ticket : seule la dernière demande est vivante', !list.live(t1) && list.live(t2));

@@ -30931,3 +30931,184 @@ def k3652(c):
         c.eq(r['long'], [say.replace('{q}', ('<B>X</B>' + 'Y' * 40)[:24]), 0], f'{lang}: the text is bounded to 24 signs and put as text, never as markup', what=f'{lang} long')
         c.eq([r['typing'], r['exact'], r['empty']], [['', True], ['', 'F-ABCD'], ''], f'{lang}: a keystroke, an exact text and an empty field: no such line', what=f'{lang} none')
     c.check_errors()
+
+
+_K3653_JS = r"""async () => {
+  const { createAircraftField } = await import('/frame/lib/aircraft_field.js');
+  const root = document.createElement('div');
+  root.innerHTML = '<label><input data-k="zz"></label><div data-acsug hidden></div><div data-acreg hidden></div>';
+  document.body.append(root);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const hit = (reg, type = 'DR40') => ({ kind: 'aircraft', source: 'registry', key: `regfr:${reg}:${type}`, registration: reg, type, label: 'ROBIN DR 400' });
+  const calls = [], answers = {
+    'F-BH': { hits: [hit('F-BHAA'), hit('F-BHAB'), hit('F-BHZZ')] }, 'F-BX': { hits: [hit('F-BXAA')] }, 'F-BXA': { hits: [hit('F-BXAA')] },
+    'F-BXAB': { hits: [hit('F-BXAB')] } };
+  let delay = 0, fleet = [{ registration: 'F-BHZZ', type: 'DR40', callsign: '' }];
+  const f = createAircraftField({ ctx: { t: r => r[0], lang: 'fr', level: 2, aerodb: { aircraft: () => null } }, body: () => root, gone: () => false,
+    key: 'zz', value: () => '', pick: () => {}, clear: () => {}, fleet: () => fleet,
+    registryRows: async text => { calls.push(text); if (delay) await wait(delay); return answers[text] || {}; } });
+  const input = root.querySelector('input'), box = root.querySelector('[data-acsug]');
+  const typed = async (t, ms = 120) => { input.value = t; input.focus(); f.onInput({ target: input }); await wait(ms); };
+  const names = () => [...box.children].map(el => el.dataset.note ? `note:${el.dataset.note}` : el.querySelector('b')?.textContent);
+  const out = {};
+  // only the shape of the start of a French registration is ever asked: F, a dash or not, two to four letters
+  for (const t of ['F', 'FB', 'ZZZ', 'FBHAAAA', 'F-B1', 'ABC']) await typed(t, 40);
+  out.notAsked = calls.slice();
+  await typed('FBH');
+  out.list = names(); out.afterFirst = calls.slice(); out.origin = box.querySelectorAll('button[role="option"]')[1]?.textContent || '';
+  out.ids = [...box.querySelectorAll('button[role="option"]')].map(b => b.id);
+  // beyond the cap of the suite: seven lines, « {n} autres », then the lines of the register
+  fleet = Array.from({ length: 9 }, (_, i) => ({ registration: `F-BHY${i + 1}`, type: 'DR40', callsign: '' }));
+  await typed('FB', 40); await typed('FBH');
+  out.cap = names(); out.capCalls = calls.slice();
+  // the latest wins, one question at a time: three keystrokes at once ask the first and the last only, only the last is drawn
+  fleet = []; delay = 100; calls.length = 0;
+  await typed('FBX', 10); await typed('FBXA', 10); await typed('FBXAB', 450);
+  out.fast = { calls: calls.slice(), list: names() };
+  // the answers are kept by prefix for the mount
+  delay = 0;
+  await typed('FB', 40); await typed('FBX');
+  out.cached = { calls: calls.slice(), list: names() };
+  // the view « Fiches » (rows without the field's own call) never gets the lines of the register
+  const plain = (await f.rows('F-BH')).map(r => r.text), withReg = (await f.rows('F-BH', 30, { registry: true })).map(r => r.text);
+  out.rows = { plain, withReg, calls: calls.slice() };
+  f.stop(); root.remove();
+  return out;
+}"""
+
+
+@case('K3653', 'The French register in completion: from « F » and two letters (dash or not, two to four letters, never another text) the field asks the '
+      'register for the registrations that start so and draws its lines UNDER the lines of the suite, outside the cap of « {n} autres », without twice a '
+      'registration the suite already proposes; one question at a time, the last wins, the answers kept by prefix; the view « Fiches » never gets them', 'F',
+      tags=('frame', 'aircraft'), designs=('standard',),
+      rule="the user, 31 Dec 2026 (« il faut le faire en complétion, pas en appuyant sur entrée »), by the ergonomist; local reading only, no rest delay; invented data")
+def k3653(c):
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    o = c.js(_K3653_JS)
+    c.eq(o['notAsked'], [], 'F, FB, ZZZ, a five-letter tail, a digit, another text: the register is not asked (red before: no hook)', what='not asked')
+    c.eq([o['list'], o['afterFirst']], [['F-BHZZ', 'F-BHAA', 'F-BHAB'], ['F-BH']],
+         'F + two letters: the suite first, the lines of the register under it, F-BHZZ only once (the suite already has it)', what='list')
+    c.ok('registre français' in o['origin'], o['origin'], 'a line of the register says its origin')
+    c.eq(o['ids'], ['ac-sug-0', 'ac-sug-1', 'ac-sug-2'], 'the identifiers of the lines follow each other (keyboard)', what='ids')
+    c.eq([o['cap'], o['capCalls']], [['F-BHY1', 'F-BHY2', 'F-BHY3', 'F-BHY4', 'F-BHY5', 'F-BHY6', 'F-BHY7', 'note:more', 'F-BHAA', 'F-BHAB', 'F-BHZZ'], ['F-BH']],
+         'seven lines of the suite, « {n} autres », then the lines of the register (outside the cap); the same prefix is not asked twice', what='cap')
+    c.eq(o['fast'], {'calls': ['F-BX', 'F-BXAB'], 'list': ['F-BXAB']}, 'three keystrokes at once: the first and the last are asked (the middle one never), the last one is drawn', what='fast')
+    c.eq(o['cached'], {'calls': ['F-BX', 'F-BXAB'], 'list': ['F-BXAA']}, 'back to a prefix already answered: drawn from the memory, no new question', what='cached')
+    c.eq([o['rows']['plain'], o['rows']['withReg'], o['rows']['calls']], [[], ['F-BHAA', 'F-BHAB', 'F-BHZZ'], ['F-BX', 'F-BXAB']],
+         'rows(text) without the option: no line of the register (the view « Fiches »); with { registry: true }: the lines', what='rows')
+    c.check_errors()
+
+
+_K3654_JS = r"""async () => {
+  const { createAircraftField } = await import('/frame/lib/aircraft_field.js');
+  const root = document.createElement('div');
+  root.innerHTML = '<label><input data-k="zz"></label><div data-acsug hidden></div><div data-acreg hidden></div>';
+  document.body.append(root);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const hit = (reg, type = 'DR40') => ({ kind: 'aircraft', source: 'registry', key: `regfr:${reg}:${type}`, registration: reg, type, label: 'ROBIN DR 400' });
+  const absent = { absent: { text: 'Registre non déposé sur ce poste.', link: 'Données', href: '?app=data' } },
+    says = 'Le registre français n’a pas pu être lu.', calls = [], picked = [];
+  let qb = 0, fleet = [], delay = 0;
+  const answers = { 'F-QA': absent, 'F-QAA': absent, 'F-QAAB': { hits: [hit('F-QAAB')] }, 'F-QB': () => qb++ ? { hits: [hit('F-QBAA')] } : { says, retry: true },
+    'F-QC': { hits: [hit('F-QCAA')] } };
+  const f = createAircraftField({ ctx: { t: r => r[0], lang: 'fr', level: 2, aerodb: { aircraft: () => null } }, body: () => root, gone: () => false,
+    key: 'zz', value: () => '', pick: h => picked.push(h.registration), clear: () => {}, fleet: () => fleet,
+    registryRows: async text => { calls.push(text); if (delay) await wait(delay); const a = answers[text]; return typeof a === 'function' ? a() : a || {}; } });
+  root.addEventListener('click', e => f.onClick(e));
+  const input = root.querySelector('input'), box = root.querySelector('[data-acsug]');
+  const typed = async (t, ms = 120) => { input.value = t; input.focus(); f.onInput({ target: input }); await wait(ms); };
+  const names = () => [...box.children].map(el => el.dataset.note ? `note:${el.dataset.note}` : el.querySelector('b')?.textContent);
+  const foot = () => box.querySelector('[data-note="regfoot"]');
+  const key = k => f.onKey({ key: k, target: input, preventDefault() {}, stopPropagation() {} });
+  const out = {};
+  // « not deposited »: the foot line comes with the first form that gives nothing, stays while the list is open on that form, does not blink
+  let seen = false, gaps = 0, watching = true;
+  const tick = () => { const has = !!foot(); if (has) seen = true; else if (seen && watching) gaps++; if (watching) requestAnimationFrame(tick); };
+  await typed('FQA'); tick();
+  out.absent1 = { text: foot()?.textContent.trim(), links: foot()?.querySelectorAll('a').length, list: names() };
+  const node = foot();
+  await typed('FQAA');
+  out.absent2 = { text: foot()?.textContent.trim(), feet: box.querySelectorAll('[data-note="regfoot"]').length, calls: calls.slice(), last: [...box.children].pop()?.dataset.note };
+  watching = false;
+  await typed('FQAAB');
+  out.absent3 = { foot: !!foot(), list: names(), gaps };
+  // « could not be read »: the sentence and « Réessayer » in the foot; a touch asks the same prefix again (what could not be read is not kept)
+  await typed('FQB');
+  const btn = foot()?.querySelector('button[data-acregretry]');
+  out.unread = { text: foot()?.textContent.trim(), button: btn?.textContent };
+  btn?.click(); await wait(200);
+  out.retried = { calls: calls.filter(x => x === 'F-QB').length, foot: !!foot(), list: names() };
+  // a late answer under the lines of the suite never moves the highlighted line: Enter takes the line the pilot saw
+  fleet = [{ registration: 'F-QCZZ', type: 'DR40', callsign: '' }]; delay = 150;
+  await typed('FQC', 30); key('ArrowDown');
+  out.before = box.querySelector('[aria-selected="true"] b')?.textContent;
+  await wait(300);
+  out.after = { lit: box.querySelector('[aria-selected="true"] b')?.textContent, list: names(), id: input.getAttribute('aria-activedescendant') };
+  key('ArrowDown'); out.next = box.querySelector('[aria-selected="true"] b')?.textContent;
+  key('ArrowUp'); key('Enter'); out.picked = picked.slice();
+  f.stop(); root.remove();
+  return out;
+}"""
+
+
+@case('K3654', 'The French register in completion, the foot line: « not deposited » or « could not be read » (with its link / « Réessayer ») is ONE line at the foot of '
+      'the list, posed with the first French form that gives nothing, staying while the list is open on that form (no blink, not said again at each keystroke), gone as '
+      'soon as the register gives a line; a late answer is added under the lines without moving the highlighted line', 'F',
+      tags=('frame', 'aircraft'), designs=('standard',),
+      rule="the ergonomist, 31 Dec 2026 (« on affiche rapidement le lien » : a foot line that stays, does not blink, does not move the highlight); invented data")
+def k3654(c):
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    o = c.js(_K3654_JS)
+    c.eq(o['absent1'], {'text': 'Registre non déposé sur ce poste. Données', 'links': 1, 'list': ['note:none', 'note:regfoot']},
+         'the first form that gives nothing: the foot line with its link, under « Aucun aéronef ne correspond. » (red before: no foot line)', what='absent 1')
+    c.eq([o['absent2']['text'], o['absent2']['feet'], o['absent2']['calls'], o['absent2']['last']], ['Registre non déposé sur ce poste. Données', 1, ['F-QA', 'F-QAA'], 'regfoot'],
+         'the next keystroke: still ONE foot line, the last of the list, the new prefix asked', what='absent 2')
+    c.eq([o['absent3']['foot'], o['absent3']['list'], o['absent3']['gaps']], [False, ['F-QAAB'], 0],
+         'the register gives a line: the foot line is gone, the line is there; the foot line never blinked between two keystrokes', what='absent 3')
+    c.eq([o['unread']['text'], o['unread']['button']], ['Le registre français n’a pas pu être lu. Réessayer', 'Réessayer'], 'could not be read: the sentence and « Réessayer » in the foot', what='unread')
+    c.eq(o['retried'], {'calls': 2, 'foot': False, 'list': ['F-QBAA']}, 'a touch asks the same prefix again; the answer replaces the foot line by the lines', what='retried')
+    c.eq([o['before'], o['after']['lit'], o['after']['list'], o['after']['id']], ['F-QCZZ', 'F-QCZZ', ['F-QCZZ', 'F-QCAA'], 'ac-sug-0'],
+         'the late answer is added under; the highlighted line and its identifier do not move', what='highlight')
+    c.eq([o['next'], o['picked']], ['F-QCAA', ['F-QCZZ']], 'the arrow reaches the added line; Enter on the first line takes the first line', what='keys')
+    c.check_errors()
+
+
+_K3655_JS = r"""async () => {
+  const { createAircraftField } = await import('/frame/lib/aircraft_field.js');
+  const root = document.createElement('div');
+  root.innerHTML = '<label><input data-k="zz"></label><div data-acsug hidden></div><div data-acreg hidden></div><button data-away>x</button>';
+  document.body.append(root);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const hit = (reg, type = 'DR40') => ({ kind: 'aircraft', source: 'registry', key: `regfr:${reg}:${type}`, registration: reg, type, label: 'ROBIN DR 400', registry: true });
+  const rowsCalls = [], regCalls = [];
+  const line = reg => ({ says: `${reg} : DR40 (registre français).`, take: `Prendre ${reg}` });
+  const f = createAircraftField({ ctx: { t: r => r[0], lang: 'fr', level: 2, aerodb: { aircraft: () => null } }, body: () => root, gone: () => false,
+    key: 'zz', value: () => 'F-OLDX', pick: () => {}, clear: () => {},
+    registryRows: async text => { rowsCalls.push(text); return text === 'F-QDAA' ? { hits: [hit('F-QDAA')], line: line('F-QDAA') } : { hits: [hit(text)] }; },
+    registry: async reg => { regCalls.push(reg); return { hits: [hit(reg)], line: line(reg) }; } });
+  root.addEventListener('click', e => f.onClick(e));
+  const input = root.querySelector('input'), under = root.querySelector('[data-acreg]');
+  const leave = async text => { input.value = text; input.focus(); f.onInput({ target: input }); await wait(150); root.querySelector('[data-away]').focus();
+    await f.onFocusOut({ target: input, relatedTarget: null }); await wait(200); return [under.textContent.trim(), under.querySelectorAll('button').length, input.value]; };
+  const out = {};
+  // a text the list already proposed (the register's line was drawn): the exit asks nothing, the line under the field is made of that answer
+  out.proposed = await leave('FQDAA'); out.proposedCalls = { rows: rowsCalls.slice(), reg: regCalls.slice() };
+  // an answer of the list that cannot make the line (no sentence of the gesture): the exit asks as before
+  out.other = await leave('FQDAB'); out.otherCalls = { rows: rowsCalls.slice(), reg: regCalls.slice() };
+  f.stop(); root.remove();
+  return out;
+}"""
+
+
+@case('K3655', 'The French register in completion, the exit: a text the list already proposed (its line of the register was drawn, with its sentence and its gesture) '
+      'stops the search — the exit asks nothing, the line under the field is made of that answer, the text is kept, nothing enters the flight without a choice; an answer '
+      'that cannot make the line is asked again as before', 'F',
+      tags=('frame', 'aircraft'), designs=('standard',),
+      rule="the ergonomist, 31 Dec 2026 (« l'arrêt de la recherche à la sortie du champ pour un texte déjà proposé »); invented data")
+def k3655(c):
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    o = c.js(_K3655_JS)
+    c.eq([o['proposed'], o['proposedCalls']], [['F-QDAA : DR40 (registre français).Prendre F-QDAA', 1, 'FQDAA'], {'rows': ['F-QDAA'], 'reg': []}],
+         'already proposed: the line under the field with its gesture, the register NOT asked again (red before: asked at the exit)', what='proposed')
+    c.eq([o['other'][1:], o['otherCalls']], [[1, 'FQDAB'], {'rows': ['F-QDAA', 'F-QDAB'], 'reg': ['F-QDAB']}], 'an answer without its sentence: asked as before', what='other')
+    c.check_errors()
