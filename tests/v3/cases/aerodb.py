@@ -43283,3 +43283,130 @@ def k3621(c):
         stale = R._decide(data, '2027-02-20')[2]      # a flight of a later cycle: this book is not its book
     c.eq((fra0, os.path.normcase(fra1 or '') == os.path.normcase(path), before != laid, laid != again, stale), (None, True, True, True, None),
          'no FRA book: none read; the book of the cycle laid: read, and the signature changes; taken again: it changes again; a flight of another cycle does not read it', what='signature')
+
+
+@case('K3567', "proc/lnm also hands the page the RUNWAYS of the aerodrome, read in the same Little Navmap base (the ergonomist, 31 Dec 2026, « la table des pistes de la MÊME base (lecture seule) donne les seuils »): `_runways`, the page's key only (underscore: never stored), one row per runway END (`id`, `lat`, `lon` of the end, `elev`, `qfu` the number × 10, `true` the true heading, `displaced` and `length` and `width` in feet, `source: 'lnm'`, `lnm: true`, `approx: false`), at most 40, a name that is not a runway number (`H1`, a helipad) left out, a position out of the globe left out; a base without the runway tables still gives its procedures; the same refusals as the procedures (no tick: nothing); nothing is written beside the base",
+      'K', tags=('aerodb', 'lnm'), static=True,
+      rule="the ergonomist through the relay, 31 Dec 2026: EHAM had no threshold for 18L and 36L (named by SIDs only), so the Map drew strips to nowhere; « OUI au lot lnm.py : … la table des pistes de la MÊME base (lecture seule) donne les seuils, dits `source: 'lnm'`, jamais « approx » … mêmes conditions que la lecture des procédures … JAMAIS une position écrite dans data/ »")
+def k3567(c):
+    import os
+    import sqlite3
+    import tempfile
+    from pathlib import Path
+    RJ = _regen()
+    fn, check = RJ.REGISTRY[('proc', 'lnm')]
+    cols = ('type, alt_descriptor, turn_direction, rnp, fix_ident, fix_lonx, fix_laty, is_flyover, course, distance, altitude1, altitude2, speed_limit, vertical_angle')
+    import personal_use
+
+    def build(folder, runway_tables=True):
+        folder.mkdir(parents=True)
+        con = sqlite3.connect(folder / 'little_navmap_navigraph.sqlite')
+        script = (
+            'create table airport(airport_id integer primary key, ident text, icao text);'
+            'create table approach(approach_id integer primary key, airport_id int, runway_name text, type text, suffix text, arinc_name text, fix_ident text);'
+            f'create table approach_leg(approach_leg_id integer primary key, approach_id int, is_missed int, {cols} text);'
+            'create table transition(transition_id integer primary key, approach_id int, fix_ident text);'
+            f'create table transition_leg(transition_leg_id integer primary key, transition_id int, {cols} text);'
+            "insert into airport values (1, 'ZZAB', 'ZZAB');"
+            "insert into approach values (11, 1, '18R', 'ILS', '', 'I18R', 'LOC18R');"
+            "insert into approach_leg values (3, 11, 0, 'IF', 'A', null, 0, 'FAF18', 4.7, 52.4, 0, 0, 0, 7000, 0, 0, 0), (4, 11, 0, 'CF', '+', 'R', 0, 'RW18R', 4.71, 52.36, 0, 0, 0, 100, 0, 0, 0);")
+        if runway_tables:
+            script += (
+                'create table runway(runway_id integer primary key, airport_id int, primary_end_id int, secondary_end_id int, length int, width int, heading real);'
+                'create table runway_end(runway_end_id integer primary key, name text, offset_threshold int, heading real, altitude int, lonx real, laty real);'
+                "insert into runway values (1, 1, 1, 2, 12000, 150, 183.0), (2, 1, 3, 4, 11000, 150, 183.0), (3, 1, 5, 6, 8000, 150, 58.0), (4, 1, 7, 8, 100, 30, 10.0);"
+                "insert into runway_end values (1, '18R', 880, 183.0, -11, 4.7119, 52.3627), (2, '36L', 0, 3.0, -11, 4.7088, 52.3286), "
+                "(3, '18L', 0, 183.0, -11, 4.7802, 52.3213), (4, '36R', 120, 3.0, -11, 4.7773, 52.2908), "
+                "(5, '06', 0, 58.0, -11, 4.7342, 52.2879), (6, '24', 0, 238.0, -11, 4.7769, 52.3044), "
+                "(7, 'H1', 0, 10.0, 0, 4.7, 52.3), (8, 'H2', 0, 190.0, 0, 4.7, 52.31);")
+        con.executescript(script)
+        con.commit()
+        con.close()
+
+    def read(td, folder, tick=True):
+        launcher = str(Path(td) / 'launcher_data')
+        personal_use.write(launcher, bool(tick))
+        return fn(RJ.Job('proc', 'lnm', {}), check({'icao': 'ZZAB', 'personal': True}), {'lnm_folder': lambda: str(folder), 'data': launcher})
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        folder = Path(td) / 'little_navmap_db'
+        build(folder)
+        before = sorted(x.name for x in folder.iterdir())
+        r = read(td, folder)
+        rows = r.get('_runways') or []
+        c.eq((r.get('ok'), r.get('count')), (True, 1), 'the procedures are read as before', what='procedures')
+        by = {x['id']: x for x in rows}
+        c.eq(sorted(by), ['06', '18L', '18R', '24', '36L', '36R'], 'one row per runway end; the helipad (`H1`, `H2`) is left out', what='ids')
+        x = by['18R']
+        c.eq((x['lat'], x['lon'], x['elev'], x['qfu'], x['true'], x['displaced'], x['length'], x['width']), (52.3627, 4.7119, -11, 180, 183.0, 880, 12000, 150), 'the end 18R: position of the pavement end, the number × 10 for the QFU, the true heading, the displaced threshold, length and width in feet', what='18R')
+        c.eq((x['source'], x['lnm'], x['approx']), ('lnm', True, False), 'the origin is said: `lnm`, never approximate (the ergonomist)', what='origin')
+        c.eq((by['36L']['qfu'], by['36L']['displaced'], by['24']['qfu']), (360, 0, 240), 'the opposite ends: QFU 360 and 240, no displaced threshold when the base says 0', what='opposite')
+        c.eq(sorted(x.name for x in folder.iterdir()), before, 'still read-only: nothing created beside the base', what='read only')
+        c.eq(read(td, folder, tick=False).get('_runways'), None, 'without the tick of personal use: the refusal, no runway', what='no tick')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        folder = Path(td) / 'little_navmap_db'
+        build(folder, runway_tables=False)
+        r = read(td, folder)
+        c.eq((r.get('ok'), r.get('count'), r.get('_runways')), (True, 1, []), 'a base without the runway tables: the procedures are still given, no runway (never an error)', what='no tables')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        folder = Path(td) / 'little_navmap_db'
+        build(folder)
+        con = sqlite3.connect(folder / 'little_navmap_navigraph.sqlite')
+        con.executescript(''.join(f"insert into runway values ({10 + i}, 1, {100 + i}, {200 + i}, 9000, 45, 90.0);insert into runway_end values ({100 + i}, '{1 + i % 36:02d}', 0, 90.0, 0, 4.0, 52.0);insert into runway_end values ({200 + i}, '{1 + (i + 18) % 36:02d}', 0, 270.0, 0, 5.0, 52.0);" for i in range(40)) +
+                          "insert into runway values (99, 1, 98, 97, 100, 10, 0.0);insert into runway_end values (98, '09', 0, 90.0, 0, 400.0, 52.0);insert into runway_end values (97, '27', 0, 270.0, 0, 5.0, 95.0);")
+        con.commit()
+        con.close()
+        r = read(td, folder)
+        c.eq(len(r.get('_runways') or []) <= 40, True, 'at most 40 rows, however many runways the base holds', what='bound')
+        c.eq(any(abs(x['lon']) > 180 or abs(x['lat']) > 90 for x in r['_runways']), False, 'a position out of the globe is never given', what='globe')
+
+
+@case('K3568', "The runway table of a terrain takes the runways read in Little Navmap (`src.lnm`, the rows `proc/lnm` hands the page) in the order the ergonomist set (31 Dec 2026): the official files first (published, by hand), THEN the Little Navmap table, then X-Plane as the reserve, and the thresholds deduced from the `RWnn` points of the procedures only for what none of them gives; a Little Navmap row says `source: 'lnm'`, `lnm: true`, `approx: false` and carries only the fields of the table (a position out of the globe, a name that is not a runway, anything but an array: left out); the charts' « official list » (`approx === false`) never counts a Little Navmap row; without rows the table is what it was; aerodb.js hands the rows of the terrain to the table and keeps them in the page's memory only",
+      'K', tags=('aerodb', 'lnm'), static=True,
+      rule="the ergonomist through the relay, 31 Dec 2026: « l'ordre reste : source officielle d'abord, puis cette table, puis X-Plane en secours » ; « jamais « approx » quand ils viennent de cette table » ; la règle du 11/11 sur Little Navmap : jamais une position écrite dans data/ (la page garde les lignes en mémoire, comme les fiches)")
+def k3568(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    script = r"""
+global.window = {}; require(process.argv[1]); const P = window.AeroDBProcedures;
+(async () => {
+  const row = (id, lat, lon, extra = {}) => ({ id, lat, lon, elev: 10, qfu: +id.slice(0, 2) * 10, displaced: 0, length: 9000, width: 150, ...extra });
+  const src = {
+    pub: { runways: [row('09', 52.1, 4.1, { source: 'eaip' })] }, man: null,
+    loc: { runways: [row('18L', 1, 1, { source: 'xplane' }), row('27', 52.2, 4.2, { source: 'xplane' })] },
+    lnm: [row('09', 9, 9, { source: 'lnm' }), row('18L', 52.3, 4.7, { true: 183, junk: 'x', source: 'other', approx: true }), row('36R', 52.29, 4.77), row('H1', 52, 4), row('24', 95, 4), row('06', 52, 400), row('18R', null, 4)]
+  };
+  const recs = [{ points: [{ id: 'RW18R', lat: 52.36, lon: 4.71 }, { id: 'RW36R', lat: 8, lon: 8 }], runways: ['18R', '18L', '04'], source: { kind: 'lnm' } }];
+  const t = await P.runwayTable(x => x, src, recs, async () => ({ elev: 5 }));
+  const by = Object.fromEntries(t.map(r => [r.id, r]));
+  const out = { ids: t.map(r => r.id), eaip09: [by['09'].lat, by['09'].source, by['09'].approx], l18L: [by['18L'].lat, by['18L'].source, by['18L'].lnm, by['18L'].approx, by['18L'].true, 'junk' in by['18L']],
+    r36: [by['36R'].lat, by['36R'].source, by['36R'].lnm, by['36R'].approx], x27: [by['27'].lat, by['27'].source, by['27'].lnm ?? null],
+    r18R: [by['18R'].lat, by['18R'].approx, by['18R'].lnm ?? null], r04: [by['04'].lat, by['04'].approx] };
+  const none = await P.runwayTable(x => x, { pub: null, man: null, loc: null }, recs, async () => ({ elev: 5 }));
+  out.none = none.map(r => [r.id, r.approx, r.lat]);
+  const bad = await P.runwayTable(x => x, { pub: null, man: null, loc: null, lnm: 'nope' }, recs, async () => ({ elev: 5 }));
+  out.bad = bad.map(r => r.id);
+  console.log(JSON.stringify(out));
+})();
+"""
+    r = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'procedures.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-600:], 'node runs', 'the page code runs under node', what='run')
+    o = json.loads(r.stdout)
+    c.eq(o['eaip09'], [52.1, 'eaip', False], 'the official file wins over Little Navmap for the same runway', what='official first')
+    c.eq(o['l18L'], [52.3, 'lnm', True, False, 183, False], 'Little Navmap wins over X-Plane; the row says `lnm`, never approximate, only the fields of the table (the `source` and `approx` of the row are not trusted)', what='lnm over reserve')
+    c.eq(o['r36'], [52.29, 'lnm', True, False], 'a Little Navmap threshold wins over the `RW36R` point of a procedure (deduced, approximate)', what='over deduced')
+    c.eq(o['x27'], [52.2, 'xplane', None], 'X-Plane stays for a runway nothing else gives', what='reserve')
+    c.eq(o['r18R'], [52.36, True, None], 'a row without a position is left out: the procedure point then gives the threshold (approximate, as before)', what='no position')
+    c.eq(o['r04'], [None, True], 'a runway only named by the records stays without position', what='named only')
+    c.ok('H1' not in o['ids'], str(o['ids']), 'a name that is not a runway (H1) is left out', what='helipad')
+    c.eq([x for x in o['ids'] if x in ('24', '06')], [], 'a position out of the globe (latitude 95, longitude 400) is left out', what='globe')
+    c.eq(o['none'], [['04', True, None], ['18L', True, None], ['18R', True, 52.36], ['36R', True, 8]], 'without rows: the table is what it was', what='as before')
+    c.eq(o['bad'], ['04', '18L', '18R', '36R'], 'rows that are not an array: ignored', what='not an array')
+    aero = (ROOT / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
+    c.ok('runways: Array.isArray(res._runways)' in aero and 'lnm: lnmProcs.get(k)?.runways' in aero, '', 'aerodb.js keeps the rows of the answer in the page memory (the entry of `lnmProcs`, never written) and hands them to the table', what='aerodb')
+    pages = (ROOT / 'frame' / 'aerodb' / 'chart_pages.js').read_text(encoding='utf-8')
+    c.ok('official: list.some(r => r.approx === false && !r.lnm)' in pages, '', 'the « official list » of the charts never counts a Little Navmap row', what='official')

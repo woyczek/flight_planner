@@ -433,10 +433,46 @@
   /** Le TRACÉ d'une procédure (la Carte, le profil, les distances) : TOUS les points positionnés dans l'ordre de vol, arcs développés compris. */
   const pathOf = points => arr(points).filter(p => p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
 
-  /** Pistes d'un terrain (§ 10.20) à partir des fichiers et de la liste placée : voir `runways()`. */
+  /** Les lignes de pistes lues dans Little Navmap (`proc/lnm`, l'ergonome, 31 déc. 2026) : les seuls champs de la table, jamais l'origine ni `approx` que la ligne dirait d'elle-même (`source: 'lnm'`, `lnm: true`, `approx: false`) ;
+   *  un nom qui n'est pas un numéro de piste, une position hors du globe, un nombre qui n'en est pas un : la ligne est laissée. Rend [] pour autre chose qu'une liste. */
+  function lnmRunways(list) {
+    const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : null,
+      out = [];
+    for (const r of arr(list).slice(0, 40)) {
+      const m = /^(\d\d)([LRC]?)$/.exec(String(r?.id || '')),
+        lat = num(r?.lat, -90, 90),
+        lon = num(r?.lon, -180, 180);
+      if (!m || +m[1] < 1 || +m[1] > 36 || lat === null || lon === null) continue;
+      out.push({
+        id: m[1] + m[2],
+        lat,
+        lon,
+        elev: num(r.elev, -2000, 30000),
+        qfu: +m[1] * 10,
+        true: num(r.true, 0, 360),
+        displaced: num(r.displaced, 0, 20000) ?? 0,
+        length: num(r.length, 0, 100000),
+        width: num(r.width, 0, 10000),
+        source: 'lnm',
+        lnm: true,
+        approx: false
+      });
+    }
+    return out;
+  }
+
+  /** Pistes d'un terrain (§ 10.20) à partir des fichiers et de la liste placée : voir `runways()`. L'ordre des sources, par piste (l'ergonome, 31 déc. 2026) : les fichiers officiels (publié, à la main), la table des pistes de Little
+   *  Navmap (`src.lnm`, en mémoire de la page), le repli X-Plane (`src.loc`), puis les seuils déduits des points RWnn des procédures. */
   async function runwayTable(valueOf, src, recs, adOf) {
     const byId = new Map();
-    for (const r of [...(valueOf(src.pub)?.runways || []), ...(valueOf(src.man)?.runways || []), ...(valueOf(src.loc)?.runways || [])])
+    for (const r of [...(valueOf(src.pub)?.runways || []), ...(valueOf(src.man)?.runways || [])])
+      if (r && r.id && !byId.has(r.id)) byId.set(r.id, {
+        ...r,
+        approx: false
+      });
+    for (const r of lnmRunways(src.lnm))
+      if (!byId.has(r.id)) byId.set(r.id, r);
+    for (const r of valueOf(src.loc)?.runways || [])
       if (r && r.id && !byId.has(r.id)) byId.set(r.id, {
         ...r,
         approx: false
@@ -507,6 +543,7 @@
     markMissed,
     filter,
     mergeSeen,
-    runwayTable
+    runwayTable,
+    lnmRunways
   };
 })();

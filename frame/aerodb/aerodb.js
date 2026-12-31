@@ -1210,7 +1210,11 @@
       };
       const late0 = lateN;
       e.p = (async () => {
-        const src = await procSource(k),
+        // les pistes lues dans la base de Little Navmap de CE poste, avec les fiches (en mémoire de la page seulement) : la table des pistes les place entre les fichiers officiels et X-Plane
+        const src = {
+            ...await procSource(k),
+            lnm: lnmProcs.get(k)?.runways
+          },
           r = await buildProc(k, src),
           // une base qui a changé pendant la construction, ou une lecture tombée à la borne : l'entrée ne sert qu'aux appels en cours
           moved = e.base !== baseEpoch || lateN !== late0,
@@ -2592,6 +2596,8 @@
           if (!list.length) return no('no-procedures');
           lnmProcs.set(k, {
             list,
+            // les lignes brutes : procedures.js lnmRunways les nettoie à la construction de la table
+            runways: Array.isArray(res._runways) ? res._runways.slice(0, 40) : [],
             base: ref,
             notice: String(res.notice || '').slice(0, 400),
             at: new Date(now()).toISOString()

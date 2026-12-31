@@ -25,6 +25,8 @@ FILE = re.compile(r'^little_navmap_([a-z0-9_]+)\.sqlite\Z')
 PREFER = ('navigraph', 'xp12', 'msfs24', 'msfs', 'p3d', 'fsx', '')                  # l'ordre où les bases sont essayées (les procédures de Navigraph d'abord)
 MAX_PROCEDURES = 1500
 MAX_LEGS = 250
+MAX_RUNWAYS = 40      # les extrémités de piste rendues à la page (un grand terrain en a une vingtaine)
+RUNWAY_END = re.compile(r'(\d\d)([LRC]?)\Z')
 APP_TYPES = {'LOCB': 'LOC-BC'}
 
 
@@ -117,6 +119,40 @@ def _runways(name):
     return [m.group(1) + 'L', m.group(1) + 'R'] if m.group(2) == 'B' else [m.group(1) + m.group(2)]
 
 
+def _num(v, lo=None, hi=None):
+    """Un nombre fini (dans [lo, hi] quand ils sont donnés), sinon None : la base de Little Navmap est une donnée, jamais crue sur parole."""
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    return x if x == x and abs(x) != float('inf') and (lo is None or x >= lo) and (hi is None or x <= hi) else None
+
+
+def runways_of(con, icao):
+    """Les extrémités de piste d'un terrain, lues dans la table des pistes de la MÊME base (l'ergonome, 31 déc. 2026 : les seuils d'une piste que seules des fiches SID nomment) : une ligne par extrémité, du schéma de la table des pistes de la page
+    (`id`, `lat`, `lon` = le bout de la piste, `elev` ft, `qfu` = le numéro × 10, `true` = le cap vrai, `displaced`, `length`, `width` en ft, `source: 'lnm'`, `lnm: True`, `approx: False`). Un nom qui n'est pas un numéro de piste (un hélipad) ou une position hors du globe : la ligne est laissée. Jamais d'erreur : une base sans ces tables ne rend rien."""
+    try:
+        ap = _rows(con, 'select airport_id from airport where ident = ? or icao = ?', (icao, icao))
+        if not ap:
+            return []
+        got = _rows(con, 'select r.length, r.width, e.name, e.offset_threshold, e.heading, e.altitude, e.lonx, e.laty from runway r join runway_end e on e.runway_end_id in (r.primary_end_id, r.secondary_end_id) where r.airport_id = ? order by r.runway_id, e.runway_end_id limit ?', (ap[0]['airport_id'], MAX_RUNWAYS * 4))
+    except sqlite3.Error:
+        return []
+    out = {}
+    for r in got:
+        m = RUNWAY_END.match(str(r['name'] or '').strip().upper())
+        lat, lon = _num(r['laty'], -90, 90), _num(r['lonx'], -180, 180)
+        if not m or not 1 <= int(m.group(1)) <= 36 or lat is None or lon is None or (lat == 0 and lon == 0):
+            continue
+        rid = m.group(1) + m.group(2)
+        if rid in out or len(out) >= MAX_RUNWAYS:
+            continue
+        elev, head, off, length, width = _num(r['altitude']), _num(r['heading'], 0, 360), _num(r['offset_threshold'], 0), _num(r['length'], 0), _num(r['width'], 0)
+        out[rid] = {'id': rid, 'lat': lat, 'lon': lon, 'elev': None if elev is None else round(elev), 'qfu': int(m.group(1)) * 10, 'true': None if head is None else round(head, 1),
+                    'displaced': 0 if off is None else round(off), 'length': None if length is None else round(length), 'width': None if width is None else round(width), 'source': 'lnm', 'lnm': True, 'approx': False}
+    return sorted(out.values(), key=lambda x: x['id'])
+
+
 def procedures_of(con, icao, ref):
     """Les fiches d'un terrain de cette base : (liste, terrain trouvé). Une fiche par procédure et par piste, et par transition (la transition suivie des tronçons de la procédure, comme le CIFP)."""
     ap = _rows(con, 'select airport_id from airport where ident = ? or icao = ?', (icao, icao))
@@ -183,6 +219,7 @@ def run(job, args, ctx):
             con = sqlite3.connect(uri, uri=True, timeout=5)
             try:
                 procs, there = procedures_of(con, icao, os.path.basename(path))
+                runways = runways_of(con, icao) if procs else []
             finally:
                 con.close()
         except (sqlite3.Error, OSError, ValueError, KeyError):
@@ -191,7 +228,7 @@ def run(job, args, ctx):
         if there:
             seen += 1
         if procs:
-            return {'ok': True, 'icao': icao, 'source': 'lnm', 'base': os.path.basename(path), 'count': len(procs), 'notice': NOTICE, '_procedures': procs}
+            return {'ok': True, 'icao': icao, 'source': 'lnm', 'base': os.path.basename(path), 'count': len(procs), 'notice': NOTICE, '_procedures': procs, '_runways': runways}
     if seen:
         return {'ok': False, 'reason': 'no-procedures', 'icao': icao}
     if unreadable == len(found):

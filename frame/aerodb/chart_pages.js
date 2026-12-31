@@ -667,7 +667,7 @@
           ...a,
           runways: circuitVerdicts(a, o.runways, {
             ids: list.map(r => r.id),
-            official: list.some(r => r.approx === false)
+            official: list.some(r => r.approx === false && !r.lnm)
           })
         };
       }
