@@ -6,7 +6,7 @@ One verb, `registry/import` {} — « Prendre le fichier téléchargé » of the
   · what is kept is what a chosen file keeps, by the same code: registry_fr.derive (five columns, never an owner, the file of Downloads is read in place, never copied, never deleted, never changed),
     then the same publication to the data repository and the same table of models (base_upload._publish_registry / _registry_models: written to data/, pushed only by « Synchroniser »);
   · no plan and no « file shown » step: the choice is fixed by the name and the header, and the answer says the number of registrations read and the date of the data.
-Result { ok, source: 'registry_fr', file: { name, size } | null, rows, skipped, date, published, reason? }; reason: 'no-file' (no export.csv in Downloads), 'unrecognised' (export*.csv files, none with the header
+Result { ok, source: 'registry_fr', file: { name, size } | null, rows, skipped, date, older, published, reason? }; `older`: the date of the register that was IN PLACE when the file taken has older data (the ergonomist, 31 Dec 2026: a gesture of the pilot is never refused, but never silent: the page says it), else null; reason: 'no-file' (no export.csv in Downloads), 'unrecognised' (export*.csv files, none with the header
 of the register), 'too-large' (size over registry_fr.MAX_BYTES), 'unreadable'. No path, no text of the file in any answer. Standard library only."""
 import os
 import re
@@ -19,6 +19,7 @@ import registry_fr  # noqa: E402
 
 NAME = re.compile(r'^export(?: \(\d{1,3}\))?\.csv\Z', re.I | re.A)
 HEAD = 4096
+DAY = re.compile(r'^\d{4}-\d{2}-\d{2}\Z', re.A)
 
 
 def check(a):
@@ -63,13 +64,16 @@ def run(job, args, ctx):
     except OSError:
         return {**empty, 'reason': 'unreadable'}
     job.step(shown['name'], 0, 1, 'fichier')
+    out = os.path.join(base, 'local', 'registry')
+    held = registry_fr.load(out)      # the register in place, read bounded by the reader of the register (None: none, or unreadable)
+    was = held.get('date') if isinstance(held, dict) else None
     try:
-        res = registry_fr.derive(path, os.path.join(base, 'local', 'registry'))
+        res = registry_fr.derive(path, out)
     except registry_fr.RegistryError as e:
         return {**empty, 'file': shown, 'reason': 'too-large' if e.code == 'size' else 'unreadable' if e.code == 'read' else 'unrecognised'}
     pub = base_upload._publish_registry(base)
     pub.setdefault('models', base_upload._registry_models(base, False))
-    return {'ok': True, 'source': 'registry_fr', 'file': shown, 'rows': res['rows'], 'skipped': res['skipped'], 'date': res['date'], 'published': bool(pub.get('published'))}
+    return {'ok': True, 'source': 'registry_fr', 'file': shown, 'rows': res['rows'], 'skipped': res['skipped'], 'date': res['date'], 'older': was if isinstance(was, str) and DAY.match(was) and DAY.match(res['date']) and res['date'] < was else None, 'published': bool(pub.get('published'))}
 
 
 VERBS = {('registry', 'import'): (run, check)}

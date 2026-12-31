@@ -9489,6 +9489,20 @@ def k3279(c):
             os.utime(newer, (1_700_000_300, 1_700_000_300))        # two files of the register: the most recent one is taken
             r = run()
             c.eq([r['ok'], r['file']['name'], r['rows']], [True, 'export (2).csv', 3], 'two files that carry the header: the most recent one is taken', what='most recent')
+            c.eq(r['older'], None, 'no register in place with a later date: nothing to say', what='older none')
+            doc = json.load(open(derived, encoding='utf-8'))
+            doc['date'] = '2030-01-01'      # a register in place with LATER data than the file of Downloads
+            json.dump(doc, open(derived, 'w', encoding='utf-8'))
+            r = run()
+            c.eq([r['ok'], r['older'], r['rows']], [True, '2030-01-01', 3], 'older data than the register in place: TAKEN all the same (a gesture is never refused), the date of the register replaced is said', what='older')
+            doc = json.load(open(derived, encoding='utf-8'))
+            c.eq(doc['date'], r['date'], 'and the register in place is the file taken', what='replaced')
+            doc['date'] = r['date']
+            json.dump(doc, open(derived, 'w', encoding='utf-8'))
+            c.eq(run()['older'], None, 'the same date: nothing to say', what='same date')
+            open(derived, 'w', encoding='utf-8').write('not json')
+            r = run()
+            c.eq([r['ok'], r['older']], [True, None], 'a register in place that cannot be read: taken, nothing to compare', what='unreadable held')
             registry_fr.MAX_BYTES = 10
             os.remove(derived)
             r = run()
@@ -9549,6 +9563,11 @@ const run = async (name, ans, lang = 'fr', opts) => {
   out[name] = { jobs, notes: notes.map(n => [n[0], n[1]]), msg: s.cw.lc.reg.msg, taking: s.cw.lc.reg.taking, done: s.cw.lc.reg.done };
 };
 await run('ok', { state: 'done', result: { ok: true, source: 'registry_fr', file: { name: 'export.csv', size: 9 }, rows: 40689, skipped: 3, date: '2026-12-30', published: false } });
+await run('older', { state: 'done', result: { ok: true, source: 'registry_fr', file: { name: 'export (2).csv', size: 9 }, rows: 5, skipped: 0, date: '2026-11-01', older: '2026-12-30', published: false } });
+await run('older_en', { state: 'done', result: { ok: true, source: 'registry_fr', file: { name: 'export.csv', size: 9 }, rows: 5, skipped: 0, date: '2026-11-01', older: '2026-12-30' } }, 'en');
+await run('newer', { state: 'done', result: { ok: true, source: 'registry_fr', file: { name: 'export.csv', size: 9 }, rows: 5, skipped: 0, date: '2026-12-31', older: '2026-12-30' } });
+await run('badolder', { state: 'done', result: { ok: true, source: 'registry_fr', file: { name: 'export.csv', size: 9 }, rows: 5, skipped: 0, date: '2026-11-01', older: 'hier' } });
+await run('dirty', { state: 'done', result: { ok: true, source: 'registry_fr', file: { name: 'ex\u0000p\nort.csv', size: 9 }, rows: 5, skipped: 0, date: '2026-11-01', older: '2026-12-30' } });
 await run('nofile', { state: 'done', result: { ok: false, source: 'registry_fr', file: null, reason: 'no-file', expected: ['export.csv'] } });
 await run('unrecognised', { state: 'done', result: { ok: false, reason: 'unrecognised' } });
 await run('toolarge', { state: 'done', result: { ok: false, reason: 'too-large', file: { name: 'export.csv', size: 1 } } });
@@ -9581,6 +9600,11 @@ console.log(JSON.stringify(out));
         c.eq([out[k]['taking'], len(out[k]['notes'])], [False, 1], f'{k}: the take is over and ONE notification says the end', what=f'end {k}')
     c.eq([out['ok']['msg']['level'], out['ok']['done'], out['ok']['notes'][0][1]], ['ok', {'at': '2026-12-30'}, 'ok'], 'taken: said in green, the register shows as deposited on the date of the data', what='ok')
     c.ok('40' in out['ok']['msg']['text'] and '689' in out['ok']['msg']['text'], out['ok']['msg'], 'taken: the number of registrations read is said')
+    c.ok('export (2).csv' in out['older']['msg']['text'] and out['older']['msg']['level'] == 'ok' and out['older']['msg']['text'].count('2026') >= 2 and out['older']['msg']['text'] != out['ok']['msg']['text'], out['older']['msg'], 'older data replaced the register in place: the success says it, with the name and the two dates (never a refusal)')
+    c.ok(out['older']['msg']['text'].startswith(out['ok']['msg']['text'].split('.')[0][:12]) and 'plus anciennes' not in out['ok']['msg']['text'], out['ok']['msg'], 'and an ordinary take says nothing of it')
+    c.ok(out['older_en']['msg']['text'].endswith('older than those in place (Dec 30, 2026).') or 'older than those in place' in out['older_en']['msg']['text'], out['older_en']['msg'], 'en: the sentence in the language')
+    c.eq(['plus anciennes' not in out['newer']['msg']['text'], 'plus anciennes' not in out['badolder']['msg']['text']], [True, True], 'newer data, or a date that is not a date: nothing said', what='no note')
+    c.ok('plus anciennes' in out['older']['msg']['text'] and not re.search(r'[\x00-\x1f]', out['dirty']['msg']['text']) and 'export.csv' in out['dirty']['msg']['text'].replace(' ', '') or 'ex port.csv' in out['dirty']['msg']['text'], out['dirty']['msg'], 'a name with control characters is cleaned before it is said')
     c.eq(out['nofile']['msg'], {'level': 'err', 'text': 'Aucun fichier « export.csv » dans Téléchargements.'}, 'no export.csv in Downloads: the sentence of AeroDB, with the name expected', what='no file')
     for lg in ('en', 'de', 'es'):
         c.ok('export.csv' in out['nofile_' + lg]['msg']['text'] and out['nofile_' + lg]['msg']['text'] != out['nofile']['msg']['text'], out['nofile_' + lg]['msg'], f'{lg}: the same sentence in the language')

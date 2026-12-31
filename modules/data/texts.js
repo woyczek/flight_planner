@@ -4642,6 +4642,11 @@ export const TX = {
     stateOff: ['Pas encore déposé sur ce poste.', 'Not deposited on this workstation yet.', 'Auf diesem Rechner noch nicht hinterlegt.',
       'Aún no depositado en este equipo.'
     ],
+    replaced: ['Registre remplacé par « {f} » : données du {d1}, plus anciennes que celles en place ({d2}).',
+      'Register replaced by “{f}”: data of {d1}, older than those in place ({d2}).',
+      'Register durch „{f}“ ersetzt: Daten vom {d1}, älter als die vorhandenen ({d2}).',
+      'Registro sustituido por «{f}»: datos del {d1}, más antiguos que los actuales ({d2}).'
+    ],
     done: [
       'Immatriculations lues : {n}, données du {d}. Le fichier d’origine n’est pas conservé.',
       'Registrations read: {n}, data of {d}. The original file is not kept.',

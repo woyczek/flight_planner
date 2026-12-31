@@ -140,10 +140,13 @@ export async function takeRegistry() {
     reg.done = {
       at
     };
+    const was = M.dayIso(r
+        .older), // des données plus anciennes ont remplacé le registre en place : jamais un refus (le geste du pilote), jamais en silence
+      name = String(r.file?.name ?? '').replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').trim().slice(0, 80);
     say('ok', word('done', {
       n: new Intl.NumberFormat(lang()).format(rows),
       d: dateWords(at)
-    }));
+    }) + (was && at < was ? ` ${word('replaced', { f: name, d1: dateWords(at), d2: dateWords(was) })}` : ''));
     forgetReads(false, false); // la liste du cycle est relue dès que l'écran est libre : le lanceur y dit le fichier qu'il garde
   } else if (r) {
     say('err', r.reason === 'no-file' ? noFileText('export.csv') || word('refused') : r.reason === 'too-large' ? tt(TX.up.why[
