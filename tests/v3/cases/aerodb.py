@@ -31798,6 +31798,9 @@ def k1601(c):
       await m.db.scoopZones(); out.keptCalls = m.calls.length;
       await m.db.scoopZones({ fresh: true }); out.freshCalls = m.calls.length; out.route = m.calls[0];
       out.many = (await mk({ ok: true, present: true, doc: doc(Array.from({ length: 450 }, (_, i) => site({ name: 'LAC ' + i }))) }).db.scoopZones()).rejected;
+      // the refusals, WITHOUT the list delivered with the application (24 Dec 2026: with no file and no launcher it is the delivered list that answers, tested below): the reader of the delivered file answers nothing
+      // (the delivered list is read once and kept by scoop.js: nothing has read it yet in this fresh page, which is what makes this window possible)
+      const realRead = AeroDBDelivered.read; AeroDBDelivered.read = async () => null;
       out.absent = await mk({ ok: true, present: false }).db.scoopZones();
       out.big = await mk({ ok: true, present: true, tooLarge: true }).db.scoopZones();
       out.damaged = await mk({ ok: true, present: true, invalid: true }).db.scoopZones();
@@ -31816,6 +31819,15 @@ def k1601(c):
       const bd = await bad.db.scoopZones(); out.badThenOwn = bd.ok && bd.sites[0].name;
       out.badAlone = await on('{broken').db.scoopZones();
       out.hugeAlone = await on(JSON.stringify(doc([site()], { pad: 'x'.repeat(300000) }))).db.scoopZones();
+      AeroDBDelivered.read = realRead;
+      // ---- the delivered list: it answers when nothing else does (never mixed), and a hostile or too big file never passes for it; a healthy list of the workstation or of the repository wins over it
+      const shipDoc = await (await fetch('/frame/aerodb/scoop_ono.json')).json(), shipped = AeroDBScoop.clean(shipDoc);
+      const sum = a => a && a.ok ? [a.ok, a.origin, a.sites.length === shipped.sites.length && a.sites.every((s, i) => s.name === shipped.sites[i].name && s.zone === shipped.sites[i].zone), a.source.short] : a;
+      out.shipped = [shipped.ok, shipped.sites.length > 0, sum(await mk({ ok: true, present: false }).db.scoopZones()), sum(await mk({ ok: true, present: true, tooLarge: true }).db.scoopZones()),
+        sum(await mk({ ok: true, present: true, invalid: true }).db.scoopZones()), sum(await AeroDB.create({ reader, lnmperf: false }).scoopZones()), sum(await on('{broken').db.scoopZones()),
+        sum(await on(JSON.stringify(doc([site()], { pad: 'x'.repeat(300000) }))).db.scoopZones())];
+      const mine = await mk({ ok: true, present: true, doc: doc([site({ name: 'LAC POSTE' })]) }).db.scoopZones(), pub = await on(doc([site({ name: 'LAC PUBLIE' })])).db.scoopZones();
+      out.wins = [mine.origin, mine.sites[0].name, pub.origin, pub.sites[0].name];
       return out;
     }""")
     c.eq(r['ok'], [True, 2024, '2026-12-09', 5, 1, 4, 3, 'ONO FDF'], 'cleaned: the year, the day, the counts of the file, the rejected (a zone out of the list, no name, a latitude out of bounds, a longitude that is not a number) apart, three sites kept, the source fixed here', what='answer')
@@ -31829,6 +31841,9 @@ def k1601(c):
     c.eq(r['phone'], [True, 2024, 'ONO FDF', 1, ['LAC TEST', 'LAC b'], True], 'a device without the launcher reads the published list: the source and the year cited, the same cleaning, frozen', what='phone')
     c.eq((r['both'], r['badThenOwn']), (['LAC PUBLIE', 0], 'LAC POSTE'), 'the published list first (the launcher is not asked); a damaged one leaves the workstation file', what='order')
     c.eq((r['badAlone'], r['hugeAlone']), ({'ok': False, 'reason': 'invalid'}, {'ok': False, 'reason': 'too-large'}), 'alone, a damaged or too big published file says so', what='published refusals')
+    ship = [True, 'delivered', True, 'ONO FDF']
+    c.eq(r['shipped'], [True, True, ship, ship, ship, ship, ship, ship], 'with no usable file (none, too big, damaged, no launcher, a published file damaged or too big) the list delivered with the application answers, whole and alone (the same sites, in the same order, as its own file): none of the hostile content passes for it', what='delivered')
+    c.eq(r['wins'], ['workstation', 'LAC POSTE', 'published', 'LAC PUBLIE'], 'a healthy list of the workstation, or of the repository, wins over the delivered one', what='wins')
 
 
 @case('K1602', "SOG-0882: aerodb.overrides() — the manual corrections of the aircraft-type base (references/aircraft_overrides.json): the file is cleaned at the READ (known fields, closed lists, bounds, the rejected counted, unknown keys never kept) and CHECKED at the write; "
