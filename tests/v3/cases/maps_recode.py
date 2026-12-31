@@ -11552,6 +11552,7 @@ def d_xpchoose(c):
     c.until("() => !!(window.__mp.S && window.__mp.S.choose && window.__mp.S.choose.ready && window.__mp.S.toC)", timeout=12000, what='the choose mode is ready')
     c.until("() => document.querySelectorAll('.mp-ch-grp').length >= 2 && !!document.querySelector('.mp-ch-sums')", timeout=12000, what='the pane is drawn')
     c.until("() => window.__mp.S.route && window.__mp.S.route.unknown && window.__mp.S.route.unknown.length === 0", timeout=8000, what='the position of ALLRY is found on this workstation (the stub of aerodb)')
+    c.js("() => { const x = window.__mp.S.ctx; window.__d258 = { data: x.data, tri: x.identity.trigram || 'ANON' } }")
     c.js(_CH_HASH)
     c.tap('.mp-ch-row[data-fam="star"][data-id="none"]')
     c.wait(500)
@@ -11559,7 +11560,7 @@ def d_xpchoose(c):
     c.ok(q is not None, str(q), 'the choice goes back to Fuel by the address')
     w = c.js("() => window.__wr")
     c.eq(w, [], 'the Map wrote nothing when the choice was made (it hands it back to Fuel by the address)', what=str(w))
-    g = c.js("""async () => { const S = window.__mp.S, d = await S.ctx.data.get('pilot/' + (S.ctx.identity.trigram || 'ANON') + '/current_flight.json'); return { points: d.route.points } }""")
+    g = c.js("""async () => { const h = window.__d258, d = await h.data.get('pilot/' + h.tri + '/current_flight.json'); return { points: d.route.points } }""")
     allry = [p for p in g['points'] if p.get('id') == 'ALLRY']
     c.eq(allry, [{'id': 'ALLRY', 'local': 'xplane'}], 'after the choice, ALLRY is still without position in the flight kept by the data layer', what=str(g))
 
