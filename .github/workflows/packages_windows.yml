@@ -141,7 +141,9 @@ jobs:
           echo "the compiled module of this run: sha256 $module"
           python tools/publish_dist.py --ref HEAD --sans-modules --route-core "windows-x86_64=$module" --dist "$temp/dist"
           (cd "$temp/dist" && sha256sum -c ./*.zip.sha256)
-          unzip -p "$temp"/dist/*.zip '*/version.json' | tr -cd '[:print:]\n' | cut -c1-400
+          # what the archive says of itself (Python reads it: the Git Bash of a Windows machine of GitHub has no unzip,
+          # run 52927328047)
+          python -c 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); n = [i for i in z.namelist() if i.count("/") == 1 and i.endswith("/version.json")]; print(z.read(n[0]).decode("ascii")[:400])' "$temp"/dist/*.zip
           test -z "$(git status --porcelain --untracked-files=no)"
       - name: What writes the installer, Windows itself (nothing is installed)
         shell: powershell

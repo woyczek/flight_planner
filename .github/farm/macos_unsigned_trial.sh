@@ -20,7 +20,9 @@
 # says them, and may be set otherwise there); the package is installed from a command, not by the window of the
 # Installer a double click opens (spctl says what that window would meet, nothing is clicked); the quarantine mark
 # is written by this script, in the form a browser writes; nothing here removes or works around a protection of
-# macOS, and nothing is concluded here about a signed or notarised file.
+# macOS, and nothing is concluded here about a signed or notarised file. The package is installed from a command,
+# WITHOUT the question macOS asks a person: what this trial tells is never an advice to a pilot, and no tutorial may
+# draw one from it (security review, 31 December 2026).
 set -eu
 if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
   echo "macos_unsigned_trial: a machine of the build farm only, never a workstation"

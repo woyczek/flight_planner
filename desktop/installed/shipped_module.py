@@ -7,8 +7,8 @@ What this file refuses, before a byte is laid:
 
 - a folder that does not hold exactly these three plain files (a link, a fourth file, a file missing), or a file
   larger than its ceiling (the loader's own for the module and the manifest);
-- a manifest that is not the ten keys of the loader, with `source` « package », `provenance` « ferme », the target
-  word of the system, and the SHA-256 of the module COMPUTED HERE;
+- a manifest that is not the ten keys of the loader, each once, with `source` « package », `provenance` « ferme », the
+  target word of the system, fingerprints and a commit of their shapes, and the SHA-256 of the module COMPUTED HERE;
 - an archive whose `version.json` does not give that same SHA-256 for that system under `route_core`, or whose commit
   is not the one of the manifest.
 
@@ -31,8 +31,10 @@ SYSTEMS = {'windows-x86_64': ('route_core_native.dll', 'x86_64-pc-windows-msvc')
 KEYS = ('source', 'provenance', 'sha256', 'sources_sha256', 'rustc', 'cargo', 'date', 'sources_fnv1a64', 'commit', 'target')
 MODULE_MAX = 32 * 1024 ** 2        # the loader reads no module above it
 MANIFEST_MAX = 4096                # nor a manifest above it
-NOTICE_MAX = 4 * 1024 ** 2
+NOTICE_MAX = 1024 ** 2             # as the control of a version reads it
 SHA = re.compile(r'[0-9a-f]{64}')
+FNV = re.compile(r'[0-9a-f]{16}')
+COMMIT = re.compile(r'[0-9a-f]{40}')
 VERSION = re.compile(r'.+-g([0-9a-f]{7,40})')
 
 
@@ -76,16 +78,24 @@ def read(folder, system, version_json):
     raw = _plain(folder, MANIFEST, MANIFEST_MAX)
     notice = _plain(folder, NOTICE, NOTICE_MAX)
     digest = hashlib.sha256(module).hexdigest()
+    # read as strictly as the loader reads it (read_record of rust_core.py): a key written twice is a refusal, not the
+    # last one winning; the ten values are short strings, so nothing is nested
+    def once(pairs):
+        if len({key for key, _ in pairs}) != len(pairs):
+            raise ValueError('a key twice')
+        return dict(pairs)
     try:
-        manifest = json.loads(raw.decode('utf-8'))
-    except ValueError:
-        raise Refused('manifest.json is not JSON in UTF-8') from None
+        manifest = json.loads(raw.decode('utf-8'), object_pairs_hook=once)
+    except (ValueError, RecursionError):
+        raise Refused('manifest.json is not JSON in UTF-8, or writes a key twice') from None
     if not isinstance(manifest, dict) or sorted(manifest) != sorted(KEYS):
         raise Refused('manifest.json has not exactly the ten keys of the loader')
     if any(not isinstance(v, str) or not 1 <= len(v) <= 200 for v in manifest.values()):
         raise Refused('manifest.json: a value is not a string of 1 to 200 characters')
     if manifest['source'] != 'package' or manifest['provenance'] != 'ferme' or manifest['target'] != SYSTEMS[system][1]:
         raise Refused(f'manifest.json is not the one of a module of the farm for {system}')
+    if not (SHA.fullmatch(manifest['sources_sha256']) and FNV.fullmatch(manifest['sources_fnv1a64']) and COMMIT.fullmatch(manifest['commit'])):
+        raise Refused('manifest.json: a fingerprint of the sources or the commit has not its shape')
     if not SHA.fullmatch(manifest['sha256']) or manifest['sha256'] != digest:
         raise Refused('manifest.json does not give the SHA-256 of the module beside it')
     try:

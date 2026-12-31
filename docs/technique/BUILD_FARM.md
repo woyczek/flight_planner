@@ -18,8 +18,16 @@ entered v3 unchanged): `packages_linux.yml` run 52812913519, `packages_windows.y
 `packages_macos.yml` run 52812913503; sections 12 to 15 give what they played. A run on a newer base exists only
 once a branch of the farm is pushed on it, and is not claimed here before. The two workflows of the compiled
 module (section 11) ran green on 31 Dec on v3 `692376a071` (head `c73bebb1c2`): `route_core.yml` run 52924192202,
-`release_trial.yml` run 52924192285. **The installers that lay the compiled module (sections 11 to 13, written on
-31 Dec) have not run yet: nothing these sections say of a laid module is proved until a run named here says so.**
+`release_trial.yml` run 52924192285. **The installers that lay the compiled module** (sections 11 to 13) ran on
+31 Dec on that same v3, head `3964646e49`: `packages_linux.yml` run 52927328238, green, the `.deb` and the `.rpm`
+built with the module, installed, the module loaded where it was laid; `packages_macos.yml` run 52927328044, green,
+the `.pkg` without module; **`packages_windows.yml` run 52927328047, RED before anything was built** (a line of the
+workflow called `unzip`, which the Git Bash of that image does not have; corrected in the commit after it): **the
+Windows installer with the module has not been built or tried yet**; `route_core.yml` run 52927328054, the five
+builds green, the macOS trial of an unsigned library played on the Intel machine and still waiting for an Apple
+silicon machine when this was written. **The launcher's own line of the compiled module has been read in no run
+yet** (section 11). The branch that holds this text lies on v3 `692376a071` plus two commits of `tools/` that were
+not in v3 when it was written (`df8adf2276`, `38a2da7b06`: the loader reads the folder an installer lays).
 The three workflows of the shells have NOT run on any of these bases; their last runs are older still:
 
 - `android.yml`: last run 51825451987, 25 Dec 2026, green, on the base of that day; not run since.
@@ -471,7 +479,7 @@ Open, decided with the delivery and not here:
 - a signature, a pinned public key and a revocation list, before any signed delivery.
 
 **The module inside an installer: `farm_route_core.yml` and `desktop/installed/shipped_module.py`** (written on
-31 December 2026 from the amended contract above; first runs: none yet).
+31 December 2026 from the amended contract above; first runs the same day, named in the lines below).
 
 - `farm_route_core.yml` is the recipe above as a workflow other workflows CALL (`workflow_call`; it is never
   started alone): one job, for one of two systems (`windows-x86_64`, `linux-x86_64`), the named toolchain, the same
@@ -479,16 +487,19 @@ Open, decided with the delivery and not here:
   three files: the module, `manifest.json`, `THIRD_PARTY_LICENSES.txt`. Its one input is the name of the system,
   written by the calling workflow; the first step refuses any other word; the names of the runner, of the target
   and of the artifact are chosen among words written in the file, never the input itself. No secret, no permission
-  beyond reading the repository. For Linux it also prints the newest version of the C library the module asks.
+  beyond reading the repository. For Linux it also prints the newest version of the C library the module asks
+  (run 52927328238: `GLIBC_2.34`, built on 2.35; the module the same bytes as in the run of the commit before,
+  SHA-256 `6c0a9f55…bc0f`. The Windows module was NOT the same bytes in two runs: `6ef34cec…` then `7ec50c88…`).
 - `packages_linux.yml` and `packages_windows.yml` call it as their job « module », and their build job waits for
   it: the module an installer lays is the one of **its own run and commit**. The build job downloads that artifact,
   computes the SHA-256 of the module it received, and makes the archive with
   `tools/publish_dist.py --route-core <system>=<that SHA-256>`: the archive's `version.json` then names the module.
 - `shipped_module.py` (standard library; read by both builders) is the judge of the three files **before a byte is
   laid**. It refuses: a folder that does not hold exactly the three plain files; a file over its ceiling (the
-  loader's own: 32 MiB for the module, 4 KiB for the manifest); a manifest that is not the ten keys with `source`
-  « package », `provenance` « ferme », the target word of the system and the SHA-256 of the module **computed
-  there**; an archive whose `version.json` does not give that SHA-256 for that system, or whose commit is not the
+  loader's own: 32 MiB for the module, 4 KiB for the manifest; 1 MiB for the notice); a manifest that is not the
+  ten keys, each written once (read as strictly as the loader reads it), with `source` « package », `provenance`
+  « ferme », the target word of the system, fingerprints and a commit of their shapes, and the SHA-256 of the
+  module **computed there**; an archive whose `version.json` does not give that SHA-256 for that system, or whose commit is not the
   manifest's. The builder then refuses an archive that already holds `tools/route_core/shipped`, lays the three
   files under that folder of the suite (mode 0644), and records their size and SHA-256 in `stage.json`.
 - **The check of the built package compares them**: in the `.deb`, the bytes read out of the package; in the
@@ -498,37 +509,43 @@ Open, decided with the delivery and not here:
 - **A package that holds compiled code is the package of a processor** (decided on 31 December 2026):
   `sog-suite_<version>_amd64.deb`, `sog-suite-<version>-1.x86_64.rpm`. A Linux on another processor takes the
   delivery archive. `sog-suite-<version>-windows.msi` keeps its name: on a Windows of another processor it
-  installs, and the launcher does its route calculations in Python.
+  installs, and the launcher does its route calculations in Python. **Known and not settled**: on a Windows with
+  an Arm processor the installed folder then holds the manifest of another processor, and the loader will call it
+  a module it does not recognise and advise to install again, which would change nothing (seen by the security
+  review on 31 December 2026 and passed to the owner of the loader; not tried).
 - **Loaded where it was laid, on the machine of the trial**: `shipped_module.py laid <folder of the suite>
   <system>`, run by the Python of that machine as the account that starts the suite and with the network cut, judges
   the three installed files as the builder did (against the installed `version.json`), loads the module and
   requires it to name the sources of its manifest. Judged: a package that lays a module the Python of its own
   system cannot load is a fault. Played on Fedora (the `.rpm`), on Ubuntu (the `.deb`) and on the x86_64 Windows.
+  Run 52927328238: loaded by Python 3.12.3 on Ubuntu 24.04 and by Python 3.14.11 in the Fedora container.
 - **What the launcher says** (asked by the ergonomist: without the line read in a run, nobody says the fast engine
   works in an installer). Each start of an installed suite waits for the launcher's own line of the route engine and
-  prints it; the line wanted is « Moteur de route : module compilé (Rust). ». **Told, not judged, on this base**:
-  the loader of v3 `692376a071` reads the folder of the user in the installed form, not the folder the installer
-  lays, so it says, rightly, that the station has no module, and the trial prints « NOT PROVED ». The two lots that
-  change it (where the state lives; the loader) are not the farm's. On a base that holds them, one constant of each
-  trial (`ENGINE_JUDGED`, in `rpm_trial.sh` and `windows_engine_trial.ps1`) is switched in a reviewed commit, and a
-  start without that line fails.
+  prints it; the line wanted is « Moteur de route : module compilé (Rust). ». On v3 `692376a071` the loader read
+  the folder of the user in the installed form, not the folder the installer lays: run 52927328238 read, on Ubuntu
+  and on Fedora, « Moteur de route : Python (pas de module compilé sur ce poste) », its diagnostic saying
+  `absent`, and the trial printed « NOT PROVED » as written. Two commits that are not the farm's change it
+  (`df8adf2276`: where a shipped module lives; `38a2da7b06`: the loader). **Since the farm lies on them, a start
+  without that line FAILS** (the constant `ENGINE_JUDGED` of `rpm_trial.sh` and of `windows_engine_trial.ps1`,
+  switched in a reviewed commit). **No run has read the line yet.**
 - **Windows on x86_64: job « engine »** (`windows_engine_trial.ps1`, on `windows-2025`). The trial of the installer
   as a pilot stays on the only Windows 11 image, an Arm machine, which may not load an x86_64 module (what its
   launcher says is printed, not judged). The x86_64 image is a Windows Server, which refuses Windows Installer to
   a standard account (section 13); no policy is changed to pass. **So the loading is tried under the account of
   the machine, an administrator: it proves the loading and nothing about a standard account.** It installs, compares
-  every installed file, loads the module where it was laid, cuts and reads the network, starts the suite once until
-  the line of the route engine (150 s at most), stops it, and removes the suite.
-- **Not declared: the C library.** The Linux module is built against the glibc of `ubuntu-22.04` (2.35); the
-  packages declare no such need, on purpose: on an older system the suite installs, the loader refuses the module
-  and says why, and Python serves. Not tried on such a system.
+  every installed file, cuts and reads the network, loads the module where it was laid, starts the suite once until
+  the line of the route engine (150 s at most), stops it, and removes the suite. Not played yet (run 52927328047
+  stopped before the installer was built).
+- **Not declared: the C library.** The Linux module is built against the glibc of `ubuntu-22.04` (2.35) and asks
+  `GLIBC_2.34` at most; the packages declare no such need, on purpose: on an older system the suite installs, the
+  loader refuses the module and says why, and Python serves. Not tried on such a system.
 - **What a delivery will ask of the release workflow** (its owner writes it; nothing here does): the installers
   attached to a version are built in the run of that version, never taken from a trial of the farm. The order is:
   the modules, then ONE archive made with `--route-core` for both systems, then the installers from that archive
   and those modules, then the job that writes the page, hashing again what it received.
 
 **macOS, a trial and nothing else: job « macos, an unsigned library »** of `route_core.yml`
-(`.github/farm/macos_unsigned_trial.sh`; asked by the ergonomist on 31 December 2026; first run: none yet). On an
+(`.github/farm/macos_unsigned_trial.sh`; asked by the ergonomist on 31 December 2026; first run 52927328054). On an
 Apple silicon machine and on an Intel one, with the module the job « macos » of the same run built: it reads what
 the machine says of its own guards (never changes one) and the signature of each half of the module; makes with
 `pkgbuild` a package of one folder, named « trial-only », with no script, not signed, never uploaded; reads what
@@ -538,7 +555,27 @@ SHA-256); then asks each Python of the machine at 3.10 or above, as the ordinary
 laid library, printing the signature and the entitlements of that Python. **What macOS answers is told in the
 summary of the run, never judged**; only a trial that could not be played fails. Its limits: a machine of GitHub is
 not the Mac of a pilot; the package is installed from a command, not by the window a double click opens; nothing
-removes or works around a protection of macOS; nothing is concluded about a signed or notarised file.
+removes or works around a protection of macOS; nothing is concluded about a signed or notarised file. **Its result
+is never an advice to a pilot**: a command installs without the question macOS asks a person, and no tutorial may
+draw a gesture from it (security review, 31 December 2026).
+
+What the Intel machine answered in run 52927328054 (macOS 15.8.3; the Apple silicon machine had not started when
+this was written, and nothing is said for it):
+
+- **the machine is not a pilot's Mac in one more way: it says « System Integrity Protection status: disabled »**
+  (assessments enabled). Whatever follows is read with that in mind;
+- the module: its arm64 half carries the signature the linker writes (ad hoc); its x86_64 half is « not signed at
+  all », and `codesign --verify` of the file ends with 1;
+- the package: « no signature »; `spctl --assess --type install` answers « rejected, source=no usable signature »,
+  before and after the mark of a download is added: the window a double click opens would not install it;
+- `installer -pkg`, from a command, as an administrator: ended with 0, the three files laid, root, 0644, the same
+  SHA-256 as built, and **the laid library does not carry the mark of a download**;
+- the six Pythons of the image at 3.10 or above (one from Homebrew with no entitlement read, five from python.org
+  whose signature allows libraries of another signer), all x86_64: **each LOADED the unsigned library**. The
+  Python of Xcode (3.9.6) is under the floor of the module and was not tried.
+
+That is one image, with a guard off, a command instead of a person, and Pythons that are not the one macOS ships:
+it says the unsigned library is not refused **there**, and nothing about a pilot's Mac.
 
 **The trial of the release path: `release_trial.yml`** (asked by the security review, 25 December 2026). The release
 workflow builds the module in two jobs, then a third job downloads the artifacts **of its own run**
@@ -581,7 +618,10 @@ not left as an artifact (section 10: one workflow builds the archive of a versio
 
 **The packages are the ones of a processor** since 31 December 2026, because they lay a compiled module:
 `sog-suite_<version>_amd64.deb` and `sog-suite-<version>-1.x86_64.rpm` (they were `_all` and `noarch`). A Linux on
-another processor takes the delivery archive. No run has built them under these names yet.
+another processor takes the delivery archive. Run 52927328238 (31 Dec 2026, version 6.0.0-alpha.8):
+`sog-suite_6.0.0~alpha.8_amd64.deb`, 46 783 648 bytes, and `sog-suite-6.0.0~alpha.8-1.x86_64.rpm`, 52 196 941
+bytes, 2 052 files each; installed by `apt` on Ubuntu 24.04 and by `dnf` in the Fedora container, started,
+upgraded and removed as before.
 
 **Who the package says it comes from.** The publisher of the suite, « ASR – Aeronautics Software Resources »:
 the name of the `Maintainer` of the `.deb` and the `Vendor` of the `.rpm` (no packager). The address of the
