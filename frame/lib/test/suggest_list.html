@@ -21,6 +21,18 @@
   #screen {
     position: relative
   }
+  [data-sug4] .fu-sugitem {
+    display: block;
+    width: 100%;
+    min-height: 36px;
+    text-align: left;
+    border: 0;
+    border-bottom: 1px solid #ccc;
+    background: transparent
+  }
+  [data-sug4] .fu-sugitem[aria-selected="true"] {
+    background: #dde
+  }
 </style>
 </head>
 <body>
@@ -37,6 +49,13 @@
 <div id="rp" style="position:relative;padding:8px;border:1px solid #ccc;margin-top:12px"><label>Route <input data-k="d" autocomplete="off"></label>
   <div data-sug3 hidden style="position:absolute;left:0;right:0;background:#fff;border:1px solid #888"></div></div>
 <pre id="out"></pre>
+<!-- fitBelow (la liste de l'éditeur de route) : un champ dont le bas du libellé est à 150 px de la barre du bas ; une barre `.f-tabbar` fixe, 56 px -->
+<div class="f-tabbar" style="position:fixed;left:0;right:0;bottom:0;height:56px;background:#eee;border-top:1px solid #888;z-index:6"></div>
+<div id="fb" style="margin-top:1200px;height:3000px">
+  <div id="fbscreen" style="position:relative;padding:8px"><label>Route <input data-k="e" autocomplete="off"></label>
+    <div data-sug4 hidden style="position:absolute;left:0;right:0;background:#fff;border:1px solid #888;z-index:30"></div>
+  </div>
+</div>
 <script type="module">
   import {
     createSuggestList
@@ -262,6 +281,108 @@
     .getAttribute('aria-activedescendant') === null && box3().querySelector('[aria-selected="true"]') === null, D.getAttribute(
       'aria-activedescendant'));
   list3.close();
+  // fitBelow : une liste de sept lignes, le champ à 150 px de la barre du bas : SOUS le champ (jamais au-dessus), bornée au bas visible
+  // (la barre `.f-tabbar` comprise), elle défile dedans ; la ligne atteinte aux flèches reste visible ; elle suit son champ quand la page défile
+  // (un écouteur posé à l'ouverture et retiré à la fermeture, aucun minuteur) ; sans l'option, la même liste monte au-dessus (inchangée)
+  const frames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))),
+    fbs = document.getElementById('fbscreen'),
+    E = fbs.querySelector('[data-k=e]'),
+    box4 = () => fbs.querySelector('[data-sug4]'),
+    bar = document.querySelector('.f-tabbar'),
+    seven = Array.from({
+      length: 7
+    }, (_, i) => ({
+      value: 'R' + i,
+      label: 'Ligne ' + i
+    })),
+    adds = [],
+    drops = [],
+    add0 = window.addEventListener,
+    rem0 = window.removeEventListener;
+  window.addEventListener = function(n, ...a) {
+    if (n === 'scroll') adds.push(n);
+    return add0.call(this, n, ...a);
+  };
+  window.removeEventListener = function(n, ...a) {
+    if (n === 'scroll') drops.push(n);
+    return rem0.call(this, n, ...a);
+  };
+  const mk = extra => createSuggestList({
+      body: () => fbs,
+      box: '[data-sug4]',
+      attr: 'v',
+      idPrefix: 'br',
+      fields: () => [E],
+      owns: el => el === E,
+      write: (input, v) => (input.value = v, true),
+      ...extra
+    }),
+    labelBottom = () => E.closest('label').getBoundingClientRect().bottom,
+    gap4 = () => Math.round(box4().getBoundingClientRect().top - labelBottom()),
+    barTop = () => bar.getBoundingClientRect().top,
+    key4 = k => {
+      const e = new KeyboardEvent('keydown', {
+        key: k,
+        cancelable: true,
+        bubbles: true
+      });
+      Object.defineProperty(e, 'target', {
+        value: E
+      });
+      return list4.onKey(e);
+    },
+    inside = el => {
+      const a = el.getBoundingClientRect(),
+        b = box4().getBoundingClientRect();
+      return a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+    };
+  window.scrollBy(0, labelBottom() - (barTop() - 150)); // le bas du libellé à 150 px au-dessus de la barre
+  await frames();
+  const control = mk({}); // sans l'option : la place manque dessous, il y en a plus au-dessus : la liste monte
+  control.show(E, seven);
+  ck('fitBelow : sans l\'option, la liste monte au-dessus (comportement inchangé)', box4().dataset.side === 'above' && box4().style
+    .maxHeight === '', box4().dataset.side + ' ' + box4().style.maxHeight);
+  control.close();
+  const list4 = mk({
+    fitBelow: true
+  });
+  list4.show(E, seven);
+  const b4 = box4().getBoundingClientRect();
+  ck('fitBelow : la liste s\'ouvre SOUS le champ, jamais au-dessus (écart ≤ 2 px)', box4().dataset.side === 'below' && Math.abs(gap4()) <=
+    2, box4().dataset.side + ' ' + gap4());
+  ck('fitBelow : bornée au bas visible — son bas au plus à la barre du bas, et elle défile (sept lignes ne tiennent pas)', b4.bottom <=
+    barTop() + 1 && box4().scrollHeight > box4().clientHeight + 1 && getComputedStyle(box4()).overflowY === 'auto', JSON.stringify([Math
+      .round(b4.bottom), Math.round(barTop()), box4().scrollHeight, box4().clientHeight, getComputedStyle(box4()).overflowY
+    ]));
+  for (let i = 0; i < 7; i++) key4('ArrowDown');
+  const last = box4().querySelector('#br-6');
+  ck('fitBelow : ↓ jusqu\'à la dernière ligne : elle est visible dans la liste (la liste a défilé), la page n\'a pas bougé', !!last &&
+    inside(last) && box4().scrollTop > 0, last ? JSON.stringify([last.getBoundingClientRect().bottom, box4().getBoundingClientRect()
+      .bottom, box4().scrollTop
+    ]) : 'no last');
+  key4('ArrowDown');
+  ck('fitBelow : ↓ après la dernière revient à la première, visible, la liste remontée', inside(box4().querySelector('#br-0')) && box4()
+    .scrollTop === 0, box4().scrollTop);
+  const y0 = window.scrollY;
+  window.scrollBy(0, 70);
+  await frames();
+  ck('fitBelow : la page défile (' + Math.round(window.scrollY - y0) +
+    ' px) : la liste ouverte suit son champ, de nouveau juste dessous (≤ 2 px), toujours au plus à la barre du bas', window.scrollY >
+    y0 && Math.abs(gap4()) <= 2 && box4().getBoundingClientRect().bottom <= barTop() + 1, JSON.stringify([gap4(), Math.round(box4()
+      .getBoundingClientRect().bottom), Math.round(barTop())]));
+  ck('fitBelow : la place gagnée est rendue — plus de place dessous, la liste plus haute qu\'avant', box4().clientHeight > b4.height - 2,
+    JSON.stringify([box4().clientHeight, Math.round(b4.height)]));
+  window.scrollBy(0, -100); // le champ redescend un peu plus bas qu'au départ : il reste plus de place que le plancher de deux lignes
+  await frames();
+  ck('fitBelow : la page remonte : la liste suit encore, son bas toujours borné par la barre', Math.abs(gap4()) <= 2 && box4()
+    .getBoundingClientRect().bottom <= barTop() + 1, JSON.stringify([gap4(), Math.round(box4().getBoundingClientRect().bottom), Math
+      .round(barTop())
+    ]));
+  list4.close();
+  window.addEventListener = add0;
+  window.removeEventListener = rem0;
+  ck('fitBelow : l\'écouteur de défilement posé à l\'ouverture est retiré à la fermeture (aucun minuteur)', adds.length >= 1 && adds
+    .length === drops.length, JSON.stringify([adds.length, drops.length]));
   window.__bench = {
     done: true,
     pass: rows.filter(r => r.ok).length,

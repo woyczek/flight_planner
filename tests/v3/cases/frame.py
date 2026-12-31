@@ -26067,8 +26067,23 @@ def k3686(c):
     mine = [x for x in rows if str(x.get('name', '')).startswith('reposition')]
     bad = [x for x in mine if not x.get('ok')][:3]
     c.ok(len(mine) == 4 and not bad, f'{len(mine)} rows of « reposition », failures: {bad}', 'the gesture holds: ↓ ↓, the map grows, the list is back under its field, the same line highlighted, Enter writes it; a closed list is not touched')
-    other = [x for x in rows if not str(x.get('name', '')).startswith('reposition') and not x.get('ok')][:3]
+    other = [x for x in rows if not str(x.get('name', '')).startswith(('reposition', 'fitBelow')) and not x.get('ok')][:3]
     c.ok(not other, f'failures elsewhere in the bench: {other}', 'the other lists (aerodromes, § 10.27) do not change: every other check of the bench still passes')
+
+
+@case('K3697', 'The suggestion list of the route editor with `fitBelow`: a list of seven lines, the field 150 px above the bottom bar, opens BELOW its field (never above, where it covered the small map), bounded to the visible bottom (the bottom bar included) and scrolling inside, the line reached with the arrows staying visible; it follows its field when the page scrolls, its listener is removed at closing, no timer; without the option the same list still opens above (the other lists do not change)',
+      'K', designs=('standard',), screens=False, tags=('frame', 'fuel'),
+      rule='the ergonomist, seen at 1280 in Fuel, Route step (31 Dec 2026, relayed): « une liste de sept lignes s\'ouvre AU-DESSUS du champ et recouvre la petite carte et son bouton »; the bench of the list (frame/lib/test/suggest_list.html, F267 plays all of it) holds the nine « fitBelow » rows, this case names the gesture')
+def k3697(c):
+    c.page.goto(f'{c.base}/frame/lib/test/suggest_list.html', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__bench && window.__bench.done', timeout=30000)
+    except Exception:
+        raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'frame/lib/test/suggest_list.html') from None
+    rows = c.js('window.__bench.rows') or []
+    fit = [x for x in rows if str(x.get('name', '')).startswith('fitBelow')]
+    bad = [x for x in fit if not x.get('ok')][:3]
+    c.ok(len(fit) == 9 and not bad, f'{len(fit)} rows of « fitBelow », failures: {bad}', 'below its field, bounded to the visible bottom and scrolling inside, the arrows keep the line visible, the page scrolls and the list follows, the listener is removed at closing; without the option it still opens above')
 
 
 # ------------------------------------------------------------------------------------------------------ K3077
