@@ -31,4 +31,4 @@ La flota de la compañía, tal como la leen las demás pantallas: el informe (ma
 - El módulo Sitio también actualiza la flota a partir de la página «Flota» del sitio pegada: los dos escriben el mismo archivo, cada guardado relee el archivo justo antes y cambia una sola aeronave.
 - Nada sale antes de la próxima sincronización.
 
-<!-- fr: b033899ce9cb -->
+<!-- fr: a0be82d925a0 -->

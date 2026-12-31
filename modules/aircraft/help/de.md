@@ -31,4 +31,4 @@ Die Flotte der Gesellschaft, so wie die anderen Bildschirme sie lesen: der Beric
 - Das Modul Website aktualisiert die Flotte auch aus der eingefügten Seite „Flotte“ der Website: beide schreiben dieselbe Datei, jedes Speichern liest die Datei kurz vorher und ändert nur ein Luftfahrzeug.
 - Nichts geht vor der nächsten Synchronisation hinaus.
 
-<!-- fr: b033899ce9cb -->
+<!-- fr: a0be82d925a0 -->

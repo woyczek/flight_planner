@@ -31,4 +31,4 @@ The companyâ€™s fleet, as the other screens read it: the report (registration â†
 - The Site module also updates the fleet from the pasted "Fleet" page of the site: both write the same file, each save reads the file just before and changes one aircraft only.
 - Nothing leaves before the next synchronisation.
 
-<!-- fr: b033899ce9cb -->
+<!-- fr: a0be82d925a0 -->
