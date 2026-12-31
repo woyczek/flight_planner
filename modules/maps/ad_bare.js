@@ -95,6 +95,19 @@ function heliBlock(b, key) {
         lon: b.lon,
         type: 'HP'
       }, null, true);
+    },
+    // the code of the list already another record's (AeroDB, 31 Dec 2026, `code-taken`): « {code} » opens THAT record's sheet — its name and place, the code of
+    // the list; a carrier without a place opens nothing (the block never calls it then)
+    onOpen: r => {
+      if (!mine() || !r || !Number.isFinite(+r.lat) || !Number.isFinite(+r.lon)) return;
+      bareRelease();
+      pinAd({
+        icao: r.code ? String(r.code) : '',
+        name: String(r.name || ''),
+        lat: +r.lat,
+        lon: +r.lon,
+        type: 'HP'
+      }, null, true);
     }
   })).then(h => {
     if (!h) return;

@@ -28404,6 +28404,37 @@ def k3640(c):
 
 
 
+@case('K3693', 'The sheet of a heliport without code gives AeroDB\'s block `onOpen`: when the code of the list is another record\'s (`code-taken`), the button « {code} » '
+      'opens THAT record\'s sheet (its name and place, the code of the list); a carrier without a place opens nothing', 'K', tags=('maps',), designs=('standard',),
+      night=False, screens=False,
+      rule="AeroDB, 31 Dec 2026 (10d472b160, heliportBlock onOpen({ code, name, lat, lon })); the invented heliport of K2378; red before: no onOpen, the code plain text")
+def k3693(c):
+    ui = {'preset': 'vfr', 'layers': {'vfr': {'adfHeli': True}}}
+    c.open('maps?view=-1.31,47.045,-1.29,47.055', docs=fdocs(flight()) + [['cache/maps/ui.json', ui, 'cache']], flight=False, airfields=True,
+           aero_extra={'aerodromes': _K2378_HELI, 'cells': _COV_CELLS}, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_K184X_IMPORT)
+    c.until("() => (window.__mp.S.adHits || []).some(h => h.a.id === 'HOPITAL INVENTE DE TESTVILLE')", timeout=15000, what='the heliport is drawn (its H)')
+    c.js("""() => { const S = window.__mp.S, A = S.ctx.aerodb;
+      S.ctx = { ...S.ctx, aerodb: new Proxy(A, { get: (o, k) => k === 'heliportBlock' ? (box, x) => (window.__hx = x, o.heliportBlock(box, x))
+        : typeof o[k] === 'function' ? o[k].bind(o) : o[k] }) }; return true }""")
+    c.wait(300)
+    h = c.js(_K184X_HIT, 'HOPITAL INVENTE DE TESTVILLE')
+    box = c.js("() => { const b = window.__mp.S.box.getBoundingClientRect(); return [b.left, b.top] }")
+    c.page.mouse.click(box[0] + h['x'], box[1] + h['y'])
+    c.until("() => !!window.__hx", timeout=5000, what='the sheet mounts AeroDB\'s block')
+    c.eq(c.js("() => typeof window.__hx.onOpen"), 'function', 'the sheet gives onOpen (red before: absent, the code plain text)', what='onOpen given')
+    # a carrier without a place: nothing opens
+    c.js("() => { window.__hx.onOpen({ code: 'LFXQ', name: 'XQ SANS PLACE' }); return true }")
+    c.wait(200)
+    c.eq(c.js("() => window.__mp.S.vfrPin"), None, 'a carrier without a place opens nothing', what='no place')
+    c.js("() => { window.__hx.onOpen({ code: 'LFXQ', name: 'XQ PORTEUR INVENTE', lat: 47.06, lon: -1.31 }); return true }")
+    c.until("() => window.__mp.S.vfrPin === 'LFXQ'", timeout=5000, what='the carrier\'s sheet')
+    c.eq(c.js("() => [window.__mp.S.vfrCard.name, window.__mp.S.vfrCard.lat, window.__mp.S.vfrCard.lon]"), ['XQ PORTEUR INVENTE', 47.06, -1.31],
+         'the sheet of the record that holds the code: its name and its place, the code of the list', what='carrier sheet')
+    c.check_errors()
+
+
 # the ground of the flight's aerodrome KEPT from a past cycle (its file there, the state forgotten: « none »), or ABSENT; the reads without a gesture recorded
 _K3641_JS = """async (held) => { const S = window.__mp.S, fx = await (await fetch('/tests/v3/fixtures/ground_LFPO.json')).json();
   window.__fg = [];
