@@ -64,6 +64,9 @@ export const ENDS = {
 };
 const NONE = ['.', '.', '.', '.'];
 
+/** Vrai pour une fin qui demande un GESTE du pilote (un fichier à déposer, à relire avec l'EAD, la coche, une relecture échouée) : la fiche n'écrit alors pas « Rien à faire » sous cette ligne (31 déc. 2026, l'ergonome : deux phrases qui se contredisent) ; reading, waiting, asked, none-found ou sans fin : le pilote n'a rien à faire. */
+export const asksGesture = end => end === 'by-hand' || end === 'ead' || end === 'not-personal' || end === 'failed';
+
 /** La clé de fin d'un code `newer` d'AeroDB (frame/aerodb/flight_need.js `NEWER` + `asked`) ; null : aucune fin (code inconnu, ou la base ne dit rien). o.place : 'route' (un vol : `unknown` part
  *  d'office, donc « en attente ») ou 'sheet' (la fiche d'un pays : personne ne relit d'office, `unknown` ne dit rien) ; o.launcher faux : « à relire sur un poste avec le lanceur » ; o.running : un travail de
  *  la base lit la zone (« en cours »), même sans code ; o.failed : la relecture a échoué (`skipped` why `failed`). Le cas d'un lanceur absent passe avant tout (rien d'autre ne peut y être su). */

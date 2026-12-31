@@ -17,6 +17,7 @@ import {
   staleCycleOf,
   staleText,
   endKey,
+  asksGesture,
   dayText
 } from './zone_stale.js'; // SOG-0735 (2) : la phrase des voies et points périmés, la même que sous la route de Carburant
 import {
@@ -1127,6 +1128,8 @@ function nowHtml(id, seenAny, rename = '', step = null, cy = null, needs = [], a
   // SOG-0812 : sans accès EAD configuré, « fait le reste » promettrait aussi la source que seul l'EAD donne : la phrase nomme ce qui ne sera pas lu (le bouton reste : il a autre chose à lire)
   const left = n?.k === 'update' && eadConfigured() === false ? avail.filter(s => M.isEadSource(s) && !M.isEadDeposit(s)) : [];
   if (left.length) return `<p class="d-now" data-sheet-now data-now="ead-access"><b>${esc(tt(neverBuilt(id) ? TX.now.eadAccessBuild : TX.now.eadAccess, { s: left.map(s => eadName(s)).join(', ') }))}</b></p>`;
+  if (n?.k === 'fresh' && asksGesture(olderEnd(id)))
+    return ''; // 31 déc. 2026 (l'ergonome) : une ligne « périmé » dont la fin demande un geste (déposer, EAD, coche, relecture échouée) ne s'écrit pas sous « Rien à faire » : deux phrases qui se contredisent
   if (n?.k === 'gain' || n?.k === 'waits-tick')
     return ''; // SOG-0568 : « Rien à faire » n'est pas dessiné quand un gain attend la coche (la phrase est fausse : le pays a été lu avant) ; la ligne de la coche et ses fragments sont à la place de l'en-tête (gainsBlockHtml)
   if (n?.k === 'update' && (eadHeldRow(id) || eadZoneUnread(id)))
@@ -1515,15 +1518,20 @@ function readOlderFor(id) {
     if (n && S.cw?.sheet === id) renderBuild();
   });
 }
+/** La fin de la ligne « périmé » de la fiche d'un pays (clé de zone_stale.js ENDS, ou null : aucune fin) ; null aussi quand la zone n'a pas de cycle ancien. Lue par la phrase et par la règle « Rien à faire » (nowHtml). */
+function olderEnd(id) {
+  const o = S.cw.older.get(id);
+  return staleCycleOf(o?.stale) ? endKey(o?.newer?.code, {
+    place: 'sheet',
+    launcher: !!S.ctx.launcher,
+    running: zoneBusy(id)
+  }) : null;
+}
 /** La ligne des voies et points périmés d'une zone lue à un cycle ancien (SOG-0735 (2)) : la phrase est celle de zone_stale.js, la même que sous la route de Carburant, au singulier ici ; '' sinon. */
 function olderHtml(id) {
   const o = S.cw.older.get(id),
     cycle = staleCycleOf(o?.stale),
-    end = endKey(o?.newer?.code, {
-      place: 'sheet',
-      launcher: !!S.ctx.launcher,
-      running: zoneBusy(id)
-    });
+    end = olderEnd(id);
   return cycle ? `<p class="f-warn" data-sheet-older data-older="${esc(cycle)}"${end ? ` data-older-end="${esc(end)}"` : ''}>${esc(staleText([{
     name: nameOf(id),
     date: dateWords(cycle),

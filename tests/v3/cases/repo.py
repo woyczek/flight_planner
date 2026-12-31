@@ -12342,6 +12342,7 @@ const out = {
   },
   reread: [L.map(l => Z.rereadText(['France', 'Pays-Bas'], tt(l))), Z.rereadText([], tt(0)), Z.rereadText(null, tt(0)), Z.rereadText(['', 5], tt(0))],
   rows: [Z.ORDER.length, Object.keys(Z.ENDS).length, Z.ORDER.every(k => Z.ENDS[k].length === 4 && Z.ENDS[k].every(s => typeof s === 'string' && s.endsWith('.'))), Z.TX.stale.length, Z.TX.reread.length],
+  asks: Object.fromEntries(['by-hand', 'ead', 'not-personal', 'failed', 'reading', 'waiting', 'asked', 'none-found', 'no-launcher', '', 'x'].map(k => [k, Z.asksGesture(k)])),
   newer: {
     ok: ['unknown', 'none-found', 'ead', 'by-hand', 'not-personal'].map(n => S.newerOf({ ok: true, zones: { fr: { layers: { airways: { newer: n } } } } }, 'fr')),
     asked: [S.newerOf({ zones: { fr: { layers: { airways: { newer: 'asked', askedOn: '2026-12-30' } } } } }, 'fr'), S.newerOf({ zones: { fr: { layers: { airways: { newer: 'asked' } } } } }, 'fr'),
@@ -12392,6 +12393,11 @@ console.log(JSON.stringify(out));
     c.eq(got['rows'], [9, 9, True, 4, 4], 'nine ends, each in four languages and ending by a full stop; four languages for the head and for the reread sentence', what='rows')
     c.eq(got['newer']['ok'], [{'code': k, 'day': None} for k in ('unknown', 'none-found', 'ead', 'by-hand', 'not-personal')], 'newerOf: the closed codes of base/scope', what='newer ok')
     c.eq(got['newer']['asked'], [{'code': 'asked', 'day': '2026-12-30'}, None, None], 'asked needs its day (AAAA-MM-JJ): without it, nothing', what='newer asked')
+    # 31 Dec 2026 (the ergonomist, after the capture of the sheet of Spain): a stale line whose end asks the pilot for a GESTURE (by-hand, ead, not-personal, failed) is never written under « Rien à faire » (two sentences that contradict); with reading, waiting, asked, none-found or no end the pilot has nothing to do: « Rien à faire » stays
+    c.eq(got['asks'], {'by-hand': True, 'ead': True, 'not-personal': True, 'failed': True, 'reading': False, 'waiting': False, 'asked': False, 'none-found': False, 'no-launcher': False, '': False, 'x': False}, 'asksGesture: the four ends that wait for a gesture, and only them', what='asks')
+    cs = (c.root / 'modules' / 'data' / 'countries.js').read_text(encoding='utf-8')
+    c.ok(re.search(r"n\?\.k === 'fresh' && asksGesture\(olderEnd\(id\)\)\s*\)\s*return ''", cs) is not None, '', 'nowHtml draws no « Rien à faire » (fresh) when the stale line of the sheet asks for a gesture')
+    c.ok(cs.count('function olderEnd(') == 1 and 'olderEnd(id)' in cs.split('function olderHtml(')[1].split('\n}')[0], '', 'the end of the stale line is computed ONCE (olderEnd), by the sentence and by the rule')
     c.eq(got['newer']['none'], [None] * 10, 'newerOf: no answer, a refused answer, another zone, `reading` (the page\'s), `kept` (AeroDB, \"keep my base up to date\" unticked: the fact alone, no end), a key of Object, a list, a text: nothing', what='newer none')
     # the words of by-hand and ead are the words of the rows of the zone reasons (one formula, never a second)
     texts = open(str(c.root) + '/modules/data/texts.js', encoding='utf-8').read()

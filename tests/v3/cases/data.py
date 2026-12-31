@@ -12990,11 +12990,11 @@ def l191(c):
     lang = c.lang
     li = ['fr', 'en', 'de', 'es'].index(lang)
     pre = ['Voies et points périmés : ', 'Airways and points out of date: ', 'Luftstraßen und Punkte veraltet: ', 'Aerovías y puntos desactualizados: '][li]
-    post = ['un fichier plus récent est à déposer.', 'a newer file is to be dropped.', 'neuere Datei ablegen.', 'falta un archivo más reciente.'][li]
+    post = ['aucune source plus récente.', 'no more recent source.', 'keine neuere Quelle.', 'ninguna fuente más reciente.'][li]
     # Spain: airways read at the cycle of 1 Oct, points at the cycle of 29 Oct — the OLDEST is said; France: nothing stale
     st, _x4 = _l89_open(c, {'sia_seen': False}, verbs=('base/pickup', 'base/cycle', 'base/scope'), extra=lambda cfg: cfg.update(stale={'es': {'airways': '2026-10-01', 'points': '2026-10-29'}}))
-    # base/scope says, for the airways of Spain, that a file is to be dropped by hand: THAT is the end of the sentence (never « aucune source plus récente », nothing proved)
-    st['scope'] = {'ok': True, 'scope': {'sorts': [], 'kindStates': ['read', 'partial', 'reader-idle', 'none']}, 'zones': {'es': {'kinds': {}, 'layers': {'airways': {'newer': 'by-hand'}}}}}
+    # base/scope says, for the airways of Spain, that no more recent source was found: THAT is the end of the sentence. The source of Spain (ENAIRE) is taken alone by the launcher: « un fichier plus récent est à déposer » would be a page the app does not produce (the ergonomist, 31 Dec 2026, on the capture); a zone whose source is dropped by hand carries the by-hand end, and its sheet has no « Rien à faire » (K3281)
+    st['scope'] = {'ok': True, 'scope': {'sorts': [], 'kindStates': ['read', 'partial', 'reader-idle', 'none']}, 'zones': {'es': {'kinds': {}, 'layers': {'airways': {'newer': 'none-found'}}}}}
     calls = lambda: c.js('window.__stub.calls') or {}
     _l89_sheet(c, 'es')
     # the line is drawn FIRST without an end, then redrawn once base/scope has said what is newer: wait for the end (31 Dec 2026)
