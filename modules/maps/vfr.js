@@ -967,7 +967,9 @@ export function vfrTags(ctx, toC, pl) {
       });
     }
   }
-  const view = S.box?.getBoundingClientRect?.();
+  const view = S.box?.getBoundingClientRect?.(),
+    // the aerodromes of the route and the alternate: their name is asked at the rank 'aerodrome' (render.js routeAds) — their label keeps that rank, right after it
+    ends = new Set([...(S.route?.points || []), ...[S.route?.altn].flat()].map(p => String(p?.id || '').toUpperCase()));
   for (const icao of vfrShown()) {
     const v = vfrOf(icao),
       tone = vacTone(icao, v, true),
@@ -980,7 +982,7 @@ export function vfrTags(ctx, toC, pl) {
       h = 12;
     MapsRender.kit.ask(pl, {
       layer: 'points',
-      rank: 'aerodrome',
+      rank: ends.has(icao) ? 'aerodrome' : 'adTag', // any other aerodrome: its code first, the label yields (render.js RANK)
       key: `vfrtag:${icao}`,
       anchor: q,
       boxes: tagBoxes(q, w,

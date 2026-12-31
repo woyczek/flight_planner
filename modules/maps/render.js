@@ -1532,6 +1532,9 @@
     ['navaid'],
     ['adCode'],
     ['adMinor'],
+    // « VFR, à vérifier » of an aerodrome that is not of the route (vfr.js vfrTags): AFTER its code — the code is how a field is followed, the label takes another
+    // free place around it (the ergonomist, 31 Dec 2026: « le code passe AVANT l'étiquette, l'étiquette cède »)
+    ['adTag'],
     [
       'procTag'
     ], // SOG-0760 : les noms des procédures du vol et de leurs points, APRÈS les points de la route, TOC / TOD et les terrains : ils les laissent lisibles

@@ -28556,3 +28556,40 @@ def k3638(c):
     c.eq([r['along'], r['against']], [90, 270], 'an arrow along the branch turns the sign nose forward; against: the other way (red before: 0, upright)', what='turned')
     c.eq([r['across'], r['far'], r['split'], r['none']], [0, 0, 0, 0], 'across, out of reach, disagreeing, none: upright', what='upright')
     c.check_errors()
+
+# the boxes the pass gave to the codes of LFXD and LFXH and to their « VFR, à vérifier », at a zoom (null: not written)
+_K3648_AT = """async ([z, at]) => { const S = window.__mp.S; window.__mapPass = null; S.map.jumpTo({ center: at, zoom: z });
+  await new Promise(r => setTimeout(r, 1500)); (await import('/modules/maps/draw.js')).schedule(); await new Promise(r => setTimeout(r, 1200));
+  const pass = window.__mapPass || [], b = S.box.getBoundingClientRect(), on = k => { const h = (S.adHits || []).find(h => h.a.icao === k);
+    return !!h && h.x >= 0 && h.x <= b.width && h.y >= 0 && h.y <= b.height }, box = k => pass.filter(x => x.key === k).map(x => x.r).find(Boolean) || null,
+    cross = (p, q) => !!p && !!q && p.x0 < q.x1 && q.x0 < p.x1 && p.y0 < q.y1 && q.y0 < p.y1;
+  return ['LFXD', 'LFXH'].filter(on).map(k => [k, !!box(k), !!box('vfrtag:' + k), cross(box(k), box('vfrtag:' + k))]) }"""
+
+
+@case('K3648', 'VFR at a strong zoom: an aerodrome shown with its points KEEPS its code — « VFR, à vérifier » takes another free place around it, never the place of '
+      'the code (the label is asked after the codes); the touched aerodrome as before', 'K', tags=('maps', 'vfr'), designs=('standard',), night=False, screens=True,
+      rule="The ergonomist, 31 Dec 2026 (the captures z11 and z13 of K3644: the heliport and LFXD without their code): « le code passe AVANT l'étiquette, l'étiquette "
+           "cède »; invented aerodromes and data; red before: the codes of LFXD and LFXH not written")
+def k3648(c):
+    ui = {'preset': 'vfr', 'layers': {}}
+    c.open('maps?view=-0.76,46.36,-0.58,46.46', docs=fdocs(flight()) + [['cache/maps/ui.json', ui, 'cache']], flight=False, airfields=True,
+           aero_extra={'aerodromes': _K3644_ADS, 'cells': {'46': [[-2, 1]]}}, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_K184X_IMPORT)
+    c.js(_K3643_VRP)
+    c.js(_K3644_JS)
+    c.js(_MAP_PASS)
+    c.until("() => ['LFXC', 'LFXH', 'LFXD'].every(k => (window.__mp.S.adHits || []).some(h => h.a.icao === k))", timeout=15000, what='the three aerodromes drawn')
+    c.js("(a) => { window.__vf.pinAd({ icao: a.icao, name: a.name, lat: a.lat, lon: a.lon }); return true }", _K3644_ADS[0])
+    clean = "() => { window.__mp.S.sh?.set?.('default', true); document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }"
+    for z, at in ((11, [-0.67, 46.41]), (13, [-0.63, 46.41])):   # at 13, between LFXH and LFXD
+        got = c.js(_K3648_AT, [z, at])
+        c.eq(len(got) > 0, True, f'zoom {z}: an aerodrome of the view alone on the screen', what=f'bench {z}')
+        c.eq([g[1:] for g in got], [[True, True, False]] * len(got),
+             f'zoom {z}: {[g[0] for g in got]} keep their code, their label written elsewhere, never on it (red before: the code silent)', what=f'codes {z}')
+        c.js(clean)
+        c.wait(1200)
+        if z == 11:
+            c.shot(f'K3648_z11_{c.width}.png')
+    c.check_errors()
+
