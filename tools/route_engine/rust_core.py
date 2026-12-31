@@ -17,8 +17,9 @@ Maintenir les deux : une règle de la recherche ou des routes de rechange chang�
 tools/route_core/src/core.rs, une règle du graphe de route libre changée dans fra.py l'est dans tools/route_core/src/fra.rs, dans le même commit (tools/route_engine/README.md, « Deux moteurs »).
 
 Le premier chargement (une fois par processus, dans active()) passe par une vérification d'intégrité, dans cet ordre :
-  · l'empreinte attendue : pour un module livré (le complément d'un système, posé par un geste dans Données dans le dossier de state_roots.route_core :
-    `<suite>/tools/route_core/shipped` pour la suite en archive, un dossier de l'utilisateur pour la suite installée), son manifeste
+  · l'empreinte attendue : pour un module livré (dans le dossier de state_roots.route_core, `<suite>/tools/route_core/shipped` : pour la suite en
+    archive, le complément d'un système pris par un geste dans Données ; pour la suite installée, posé par l'installeur de son système et rien
+    d'autre, le geste refusé : contrat amendé du 31/12, l'ergonome et Sécurisation), son manifeste
     (manifest.json, lu par package_expected() seule) accordé à la table SYSTEMS (le système qui tourne) et à version.json de la suite (le commit de
     la version, l'empreinte du module de ce système : la même confiance que l'archive) ; pour tout autre module, compilé sur ce poste (compiler_coeur,
     une commodité de développement qui ne sert que CE poste, ou un cargo lancé à la main), le relevé local
@@ -89,6 +90,10 @@ SYSTEMS = {      # la table fermée (l'ergonome et Sécurisation, 25/12) : (sys.
 }
 PROVENANCE = 'ferme'      # la seule provenance d'un module livré (Sécurisation, 25/12 : la clé n'est pas une garde, une seule valeur)
 MANIFEST = 'manifest.json'      # le manifeste, à côté du module livré
+VERDICTS = ('system', 'manifest', 'target', 'version', 'commit', 'table', 'bytes', 'module')      # shipped_verdict, un code fermé : poste hors de SYSTEMS ;
+# manifeste illisible ou mal formé ; manifeste d'un autre système ; version.json sans commit lisible ; manifeste d'une autre version de la suite ;
+# version.json sans l'empreinte de ce système ; version.json et manifeste en désaccord sur l'empreinte ; module absent, pas un fichier ordinaire,
+# trop gros ou d'autres octets que le manifeste (seulement quand le module est demandé : le geste de Données, avant de poser un complément)
 SHIPPED = None      # le dossier du module livré, quand un cas en donne un ; sinon state_roots.route_core(SUITE)
 VERSION = None      # version.json de la suite, quand un cas en donne un ; sinon <suite>/version.json (l'archive le porte, un dépôt non)
 CHILD = Path(__file__).resolve().with_name('rust_core_child.py')      # le premier chargement, dans un sous-processus borné
@@ -168,9 +173,11 @@ def system(sys_platform=None, machine=None):
 
 
 def shipped_folder():
-    """Le dossier du module livré : SHIPPED (un cas), sinon state_roots.route_core de la suite (archive : `<suite>/tools/route_core/shipped` ; suite
-    installée : le dossier de l'utilisateur). Un repère d'installation illisible (StateRefused) : None, aucun module livré (le lanceur s'est déjà
-    arrêté sur ce repère, state_roots.gate : jamais de repli sur le dossier de la suite)."""
+    """Le dossier du module livré : SHIPPED (un cas), sinon state_roots.route_core de la suite, `<suite>/tools/route_core/shipped` dans les deux
+    formes (contrat amendé du 31/12 : archive, le complément pris par le geste de Données ; suite installée, le module posé par l'installeur, le
+    dossier par utilisateur n'est plus lu, ni second lieu ni repli). Installée ne veut pas dire de confiance : le module y est jugé comme ailleurs
+    (package_expected, trial). Un repère d'installation illisible (StateRefused) : None, aucun module livré (le lanceur s'est déjà arrêté sur ce
+    repère, state_roots.gate)."""
     if SHIPPED is not None:
         return Path(SHIPPED)
     import state_roots      # tools/ : la seule fonction qui dit où vivent les états (SOG-0978)
@@ -204,26 +211,40 @@ def version_commit_and_table(path=None):
     return (m.group(1) if m else None), table
 
 
-def package_expected():
-    """Le module livré, jugé AVANT d'être lu : None s'il n'y a pas de manifeste (le module, s'il y en a un, est de ce poste : le relevé local) ;
-    sinon le manifeste s'il est accordé à tout, ou {} (un module livré non reconnu : « shipped », le détail au journal). Accordé : bien formé
-    (read_record, source 'package', les dix clés de PACKAGE_KEYS), provenance PROVENANCE, son « target » celui de la ligne de SYSTEMS du poste qui
-    tourne, son commit celui de version.json de la suite, et son sha256 celui que version.json[route_core] donne pour ce système. Aucun fichier
-    source n'est lu (l'archive n'en porte pas). Jamais une erreur."""
-    folder = shipped_folder()
-    if folder is None or not os.path.lexists(folder / MANIFEST):
-        return None
+def shipped_verdict(folder, module=False):
+    """Le jugement d'un dossier de module livré, AVANT toute lecture du module, le même pour le chargeur (package_expected) et pour le geste de
+    Données (le complément décompressé dans un dossier à part, jugé avant d'être posé) : (le manifeste, None, None) s'il est accordé à tout, sinon
+    (None, un code de VERDICTS, le détail en français pour le journal). Accordé : bien formé (read_record, source 'package', les dix clés de
+    PACKAGE_KEYS), provenance PROVENANCE, son « target » celui de la ligne de SYSTEMS du poste qui tourne, son commit celui de version.json de la
+    suite, son sha256 celui que version.json[route_core] donne pour ce système ; avec `module`, le fichier FILE du dossier a aussi ces octets (un
+    fichier ordinaire d'au plus MODULE_MAX octets, lu sans le charger). Aucun fichier source n'est lu. Jamais une erreur."""
+    folder = Path(folder)
     row = system()
     rec = read_record(folder / MANIFEST, source='package')
     commit, table = version_commit_and_table()
-    why = ('le poste n’a pas de module livré (système hors de la table)' if row is None else
-           'manifeste illisible ou mal formé' if rec is None else
-           'manifeste d’un autre système' if rec['target'] != row[1] else
-           'version de la suite sans commit lisible (version.json)' if commit is None else
-           'manifeste d’une autre version de la suite' if not rec['commit'].startswith(commit) else
-           'version de la suite sans empreinte du module de ce système (version.json)' if not table or row[0] not in table else
-           'manifeste et version de la suite en désaccord sur l’empreinte du module' if table[row[0]] != rec['sha256'] else None)
-    if why:
+    code, why = (('system', 'le poste n’a pas de module livré (système hors de la table)') if row is None else
+                 ('manifest', 'manifeste illisible ou mal formé') if rec is None else
+                 ('target', 'manifeste d’un autre système') if rec['target'] != row[1] else
+                 ('version', 'version de la suite sans commit lisible (version.json)') if commit is None else
+                 ('commit', 'manifeste d’une autre version de la suite') if not rec['commit'].startswith(commit) else
+                 ('table', 'version de la suite sans empreinte du module de ce système (version.json)') if not table or row[0] not in table else
+                 ('bytes', 'manifeste et version de la suite en désaccord sur l’empreinte du module') if table[row[0]] != rec['sha256'] else (None, None))
+    if code is None and module:
+        data = module_bytes(folder / FILE)
+        if data is None or hashlib.sha256(data).hexdigest() != rec['sha256']:
+            code, why = 'module', 'module absent, pas un fichier ordinaire, trop gros, ou d’autres octets que le manifeste'
+    return (None, code, why) if code else (rec, None, None)
+
+
+def package_expected():
+    """Le module livré, jugé AVANT d'être lu : None s'il n'y a pas de manifeste (le module, s'il y en a un, est de ce poste : le relevé local) ;
+    sinon le manifeste s'il est accordé à tout (shipped_verdict), ou {} (un module livré non reconnu : « shipped », le détail au journal).
+    Jamais une erreur."""
+    folder = shipped_folder()
+    if folder is None or not os.path.lexists(folder / MANIFEST):
+        return None
+    rec, code, why = shipped_verdict(folder)
+    if code:
         _journal('module livré écarté, calcul en Python (' + why + ')')
         return {}
     return rec
