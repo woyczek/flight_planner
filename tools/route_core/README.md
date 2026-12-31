@@ -34,8 +34,9 @@ Le lanceur ne charge le module qu'après une vérification d'intégrité, une fo
   `.gitignore` « * », quoi que dise celui du dépôt des données ; jamais réécrit par une mise à jour de `tools/`), écrit par `compiler_coeur` seulement après une compilation réussie et un premier chargement accepté : l'empreinte SHA-256
   du module et celle de ses sources, les versions de rustc et de cargo, la date, la provenance `poste`. Avant ce relevé, `compiler_coeur`
   cherche dans les octets du module le dossier de l'utilisateur, le nom du compte et le chemin de la suite : un seul trouvé, pas de relevé. Un
-  module livré (le complément `route-core-<version>-<système>.zip` de la ferme de compilation, posé par un geste dans Données dans le dossier de
-  `state_roots.route_core` : `tools/route_core/shipped/` pour la suite en archive, un dossier de l'utilisateur pour la suite installée) est jugé
+  module livré (dans `tools/route_core/shipped/`, le dossier de `state_roots.route_core` dans les deux formes : pour la suite en archive, le complément
+  `route-core-<version>-<système>.zip` de la ferme de compilation pris par un geste dans Données ; pour la suite installée, posé par son installeur,
+  le geste refusé, jamais un dossier de l'utilisateur : contrat amendé du 31/12) est jugé
   sur son `manifest.json` seul, jamais sur le relevé : dix clés, le système qui tourne pris dans une table fermée de trois (`windows-x86_64`,
   `linux-x86_64`, `macos-universal2` ; tout autre poste, ARM compris : Python), le commit et l'empreinte du module accordés à `version.json` de la
   suite ; aucun fichier source n'est lu, l'empreinte des sources vient du manifeste. Tout autre module, un `cargo build` lancé à la main compris,

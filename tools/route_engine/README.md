@@ -38,8 +38,9 @@ enters the repository: without a local build nothing changes. A single search (`
 more than the search.
 
 - **Build (developers):** `tools/route_core/compiler_coeur.sh` or `.cmd`, or by hand `cd tools/route_core/py && cargo build --release --locked`
-  (Rust stable; `PYO3_PYTHON` names the Python if several are installed). Only the owner of the workstation builds and loads the module, never
-  a pilot's install (Sécurisation, 18 Dec 2026: a delivery to pilots would need a child process, like `pdf_guard`). Cargo is never started by
+  (Rust stable; `PYO3_PYTHON` names the Python if several are installed). Only the owner of the workstation builds a module; a pilot gets the
+  module the build farm compiled (`tools/route_core/shipped/`: the add-on of Data for the archive, laid by the installer for an installed suite),
+  first loaded in a bounded child process like `pdf_guard` (Sécurisation, 18 Dec 2026) and judged by `rust_core.shipped_verdict`. Cargo is never started by
   the launcher nor by a case. On Windows the launcher holds the module open: stop it before rebuilding. `target/` is the build folder: keep
   the checkout out of a synchronised folder (Synology Drive, OneDrive…), or exclude `target/` from the synchronisation.
 - **Memory:** a graph is converted for one loop of alternate routes and dropped with it; the free-route list is converted once per list and
