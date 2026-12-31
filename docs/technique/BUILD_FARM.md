@@ -1657,4 +1657,18 @@ word. Beside it, on the same head, `packages_linux.yml` run 53038431478, `packag
 and `packages_macos.yml` run 53038431532, green (their archive is made by the script alone, with those images).
 The owner of `release.yml` corrected the control (`787599a90d`, blob `94324faafa`: the expected list is the one
 the script delivers, the images of the designs included, each still compared with the tag); the copy follows it,
-`form.py` unchanged, its closed list found as before. Not run yet at that blob.
+`form.py` unchanged, its closed list found as before.
+
+**Run 53041563382 at that blob, green** (31 December 2026, head `381f471e0b`: the head `342e70956c` of `essai`,
+the correction of the control, the copy, the line of the request), ten jobs, the macOS call skipped. The second
+control accepted the archive, `xplane-web-suite-6.0.0-beta.1.zip`, 54 168 080 bytes, 2 087 entries (the 34 it
+refused before are now compared with the tag like the rest). **The three installers were built under « beta »
+for the first time**: `sog-suite-6.0.0-beta.1-windows.msi`, 49 709 056 bytes, the version Windows compares
+6.0.1001 (alpha.8 gave 6.0.8); `sog-suite_6.0.0-beta.1_amd64.deb`, 48 377 300 bytes, and
+`sog-suite-6.0.0-beta.1-1.x86_64.rpm`, 53 632 903 bytes, both declaring `6.0.0~beta.1` inside. The last job
+listed twelve files, and the links of its text name `v6.0.0-beta.1`. Beside it, green: `packages_linux.yml` run
+53041563373, `packages_windows.yml` run 53041563401, `packages_macos.yml` run 53041563395. **What that does not
+show**: under « beta » the installers are built and read again, not installed nor started (the installation, the
+start, the upgrade and the removal are played by the three other runs, under the version the archive script
+gives alone, alpha.8); the upgrade of an installed alpha.8 to beta.1 is not played; and what only a tag gives
+stays as written above.
