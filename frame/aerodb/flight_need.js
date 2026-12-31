@@ -20,7 +20,7 @@
       'not-personal', 'ead', 'asked'
     ]), // pourquoi une couche à prendre ne part pas d'office : un paquet posé à la main (geste `deposit-file`), la coche d'usage personnel (geste `tick-personal`), l'accès EAD du pilote (`ead` : l'office ne prend JAMAIS l'EAD)
     // `newer` (31 déc. 2026, l'ergonome) : ce que les voies d'une zone disent d'un cycle plus récent que celles qu'elle tient ; `reading` est celui de la PAGE (un travail de la base lit la zone), les autres sont ceux de base/scope (tools/scope_rows.py NEWER, la couche `airways`) ; null : rien à dire
-    NEWER = Object.freeze(['reading', 'unknown', 'asked', 'none-found', 'ead', 'by-hand', 'not-personal']),
+    NEWER = Object.freeze(['reading', 'unknown', 'asked', 'none-found', 'ead', 'by-hand', 'not-personal', 'kept']),
     // `newer` → le motif de `skipped` : une source à déposer à la main, l'accès EAD du pilote, la coche d'usage personnel
     NEWER_SKIP = Object.freeze({
       'by-hand': 'manual',
@@ -52,6 +52,13 @@
       return null;
     }
   };
+  // « Tenir ma base à jour d'office » (Réglages : la clé `autoBase` de device/settings.json) : UNE définition, celle du cadre (frame/lib/auto_base.js, un module ES : `readAutoBase`) ; `gate.load` est ce que
+  // les essais remplacent ; un module qui ne se charge pas, un lecteur absent ou illisible : cochée (l'office ne s'arrête jamais en silence)
+  const OWN = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : '';
+  const gate = {
+    load: () => import(new URL('../lib/auto_base.js', OWN).href)
+  };
+  const autoBase = async reader => (await call(async () => (await gate.load()).readAutoBase(reader))) !== false;
   const upper = v => typeof v === 'string' ? v.trim().toUpperCase() : '';
   const icao = v => CODE.test(upper(v)) ? upper(v) : '';
   const freeze = v => {
@@ -403,7 +410,9 @@
         of crossed(line.pts, indexOf(outlines))) add(zone, 'route', '', nm);
     }
     // l'état de chaque pays sur ce poste
-    const inForce = DATE.test(ctx.inForce) ? ctx.inForce : '',
+    // décochée (`ctx.autoBase === false`) : un pays tenu d'un cycle passé ne demande RIEN (les données gardées servent telles quelles) ; ce qui est ABSENT reste un besoin
+    const auto = ctx.autoBase !== false,
+      inForce = DATE.test(ctx.inForce) ? ctx.inForce : '',
       base = ctx.base && typeof ctx.base === 'object' ? ctx.base : {},
       job = running(ctx.job),
       building = zonesOfJob(job),
@@ -432,6 +441,8 @@
       needs = [],
       skipped = [],
       stateOf = (zone, layer, whole) => {
+        if (!auto && whole === 'stale') whole =
+          'built'; // un pays tenu d'un cycle passé : ses couches sans mot du lanceur valent « à jour »
         const s = Object.hasOwn(scope, zone) ? scope[zone]?.layers?.[layer] : null;
         return s && typeof s.state === 'string' ? {
           state: s.state,
@@ -452,13 +463,14 @@
       // les voies plus anciennes que le cycle en vigueur : le code de base/scope (un code qu'il ne connaît pas n'est pas repris), ou `reading` quand un travail de la base lit la zone
       const code = Object.hasOwn(scope, z.zone) ? scope[z.zone]?.layers?.airways?.newer : null;
       z.newer = !want.includes('airways') ? null : z.state === 'building' ? NEWER[0] : NEWER.slice(1).includes(code) ? code : null;
+      if (!auto && z.newer && z.newer !== NEWER[0]) z.newer = NEWER[7]; // `kept` : un cycle plus récent n'est plus signalé
       // la date (AAAA-MM-JJ) de la dernière demande qui n'a rien rendu de plus récent : seulement avec `asked`, pour la phrase « rien de plus récent à la source le {d} »
       const at = Object.hasOwn(scope, z.zone) ? scope[z.zone]?.layers?.airways?.askedOn : null;
       if (z.newer === 'asked') z.askedOn = typeof at === 'string' && DATE.test(at) ? at : null;
       if (z.state === 'unbuildable' || z.state === 'building')
         continue; // rien ne part : pas de lanceur, hors couverture, ou la zone se travaille déjà
       // le terrain habituel : le pays n'est pas encore sur le poste (à construire ou à mettre à jour) → UNE ligne pour le pays entier (rôle `home`), les couches du vol en font partie
-      if (home && (z.state === 'missing' || z.state === 'stale')) {
+      if (home && (z.state === 'missing' || z.state === 'stale' && auto)) {
         // ce que le lanceur ne prendra pas sans le geste de l'utilisateur (la coche, un fichier déposé) : dit par `base/scope`, couche par couche, SANS nommer de source (le lanceur élargit lui-même aux sources sous licence, croisées avec la coche)
         for (const layer of LAYERS.slice(0, 4)) {
           const l = stateOf(z.zone, layer, z.state);
@@ -478,7 +490,7 @@
       }
       for (const l of z.layers) {
         // les voies d'une zone dont le lanceur dit `newer` : c'est ce code qui décide (une ligne `needs` pour `unknown`, même quand la couche dit `current` : la zone n'a pas le cycle en vigueur ; rien pour `none-found` : PROUVÉ ; `skipped` pour les trois gestes de l'utilisateur)
-        if (l.layer === 'airways' && z.newer && z.newer !== NEWER[0]) {
+        if (l.layer === 'airways' && z.newer && z.newer !== NEWER[0] && z.newer !== NEWER[7]) {
           if (z.newer === NEWER[1]) needs.push({
             zone: z.zone,
             layer: l.layer
@@ -490,7 +502,8 @@
           });
           continue;
         }
-        if (!TAKE.includes(l.state)) continue;
+        if (!TAKE.includes(l.state) || !auto && l.state === 'redo')
+          continue; // décochée : une couche faite d'un cycle passé n'est pas redemandée d'office
         if (l.gesture === 'tick-personal' || l.gesture === 'deposit-file') skipped.push({
           zone: z.zone,
           layer: l.layer,
@@ -534,7 +547,7 @@
       });
     }
     // UNE demande à la fois : le premier pays à construire, sinon le premier à mettre à jour, dans l'ordre du vol ; aucune tant qu'un travail tourne
-    const askable = [...zones.filter(z => z.state === 'missing'), ...zones.filter(z => z.state === 'stale')].map(z => z.zone);
+    const askable = [...zones.filter(z => z.state === 'missing'), ...zones.filter(z => auto && z.state === 'stale')].map(z => z.zone);
     return {
       ok: true,
       inForce,
@@ -713,17 +726,20 @@
     rulesOf,
     need,
     offer,
+    gate,
+    autoBase,
     MIN_LOCAL,
     /** `offer` avec ce que lit `context` (lectures seules : la liste livrée, la publication, `regen/verbs`, `regen/job`) : jamais un travail lancé. */
     offerWhole: async (api, launcher, flights) => offer(flights, await context(api, launcher)),
     context,
     /** `need` avec ce que lit `context` : la forme que câblera le premier écran. */
-    of: async (api, launcher, flight) => {
+    of: async (api, launcher, flight, reader) => {
       const type = parse(flight)?.type,
         // seulement quand le vol porte un type
         family = type ? await familyOf(api, type) : null,
         ctx = {
           ...(await context(api, launcher)),
+          autoBase: await autoBase(reader),
           ...(typeof family === 'string' ? {
             family
           } : {})

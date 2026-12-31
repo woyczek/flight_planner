@@ -40628,7 +40628,7 @@ const flight = { dep: 'lfxc', arr: 'EGXX', altn: ['LFXD', 'LFXE'], route: { poin
          '`zonesOfAerodromes`: upper-cased, trimmed, duplicates ignored, what is no code dropped, the zones sorted; a code with no zone (or the NAT zone, or a key such as `__proto__`) is unknown; a failing `ready` stops nothing', what='zonesOfAerodromes')
     c.eq(out['zoBig'], {'zones': 60, 'asked': 100, 'sorted': True, 'unknown': 0}, '100 codes at most are read, 60 zones at most are given, sorted', what='caps')
     c.eq(out['zoNone'], [{'zones': [], 'unknown': ['LFXC']}, {'zones': [], 'unknown': []}, {'zones': [], 'unknown': ['LFXC']}], 'no api or a failing preview: every code is unknown; codes that are not a list: nothing; no exception', what='no api')
-    c.eq(out['codes'], {'offer': ['few', 'crossing', 'zones', 'unknown', 'built', 'building', 'unbuildable', 'bad-flights'], 'layers': ['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'heliports'], 'skipped': ['manual', 'not-personal', 'ead', 'asked'], 'newer': ['reading', 'unknown', 'asked', 'none-found', 'ead', 'by-hand', 'not-personal'], 'why': ['home', 'dep', 'arr', 'altn', 'route'], 'state': ['built', 'stale', 'missing', 'building', 'unbuildable'], 'unbuildable': ['no-launcher', 'not-covered'], 'unknown': ['no-zone'], 'route': ['no-route', 'no-contours']},
+    c.eq(out['codes'], {'offer': ['few', 'crossing', 'zones', 'unknown', 'built', 'building', 'unbuildable', 'bad-flights'], 'layers': ['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'heliports'], 'skipped': ['manual', 'not-personal', 'ead', 'asked'], 'newer': ['reading', 'unknown', 'asked', 'none-found', 'ead', 'by-hand', 'not-personal', 'kept'], 'why': ['home', 'dep', 'arr', 'altn', 'route'], 'state': ['built', 'stale', 'missing', 'building', 'unbuildable'], 'unbuildable': ['no-launcher', 'not-covered'], 'unknown': ['no-zone'], 'route': ['no-route', 'no-contours']},
          'the closed lists of codes (no text of the screen in aerodb)', what='codes')
 
 
@@ -40829,7 +40829,7 @@ const skip = n => n.skipped.map(x => [x.zone || '', x.layer, x.why].filter(Boole
         [True, []]], 'the usual aerodrome is an ENTRY of `need`, role `home` (the user, 21 Dec 2026: the whole country, the sources without an account): while its country is not on the station ONE line `{ zone, role: \'home\', icao }` for the whole country (the layers of the flight are part of it, no other line for that zone); built: nothing; the flight of the example keeps only it; a home alone (no flight) is a valid entry; an unknown code is not a line; nothing is kept in memory (the state is computed again at each call)', what='home')
     c.eq(out['homeTick'], [[{'zone': 'xa', 'role': 'home', 'icao': 'LFXC'}], ['xa:spaces:manual', 'xa:airways:not-personal']], 'the usual aerodrome: the line for the whole country AND, from `base/scope` (the launcher), the layers that wait for the tick (`not-personal`) or a deposited file (`manual`), no source named, no `personal` list; the launcher widens to the licensed sources of the country and crosses them with the tick', what='home tick')
     c.eq(out['radHeld'], [True, False, None], 'the RAD held is read by `context` itself in `publication().route.rad` (the caller says nothing): files = held, an empty list = not held, nothing readable = neither', what='rad held')
-    c.ok("need: flight => loadOwn('flight_need.js', 'AeroDBFlightNeed').then(N => N.of(api, launcher, flight))" in (c.root / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8'), 'wired', 'AeroDB.reference.need hands the flight to flight_need.js (decides), reference.take executes', what='wired')
+    c.ok("need: flight => loadOwn('flight_need.js', 'AeroDBFlightNeed').then(N => N.of(api, launcher, flight, reader))" in (c.root / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8'), 'wired', 'AeroDB.reference.need hands the flight to flight_need.js (decides), reference.take executes', what='wired')
 
 
 @case('K3065', "The pelican sites are DELIVERED with the application (the user, 24 Dec 2026: a source of his own, read only, no download, no address, no host) and ONE rule says which file answers (the ergonomist's word, the same day): `AeroDB.pelicandromes` reads the PUBLISHED file of the country (`pelicandromes/<country>.json`, through the reader of the frame, the data repository) and, when it is valid, it answers ALONE and WHOLE (`source: 'published'`); when it is absent, too large or invalid the file DELIVERED next to aerodb.js (`pelicandromes_<country>.json`, read by the page like packs.json, the same bounds: 256 kB, 500 sites) answers (`source: 'delivered'`); never a mix, site by site; with neither, the reason of the published file (`too-large`, `invalid`) or `absent`; a delivered file that is not there, not JSON, too large or of another country counts as absent; it is read once per address; no base address, no request; a country that is not two lower-case letters is refused before any read; the cases use invented sites (LFXC, LFXD)",
@@ -43705,7 +43705,7 @@ const newer = n => Object.fromEntries(n.zones.map(z => [z.zone, z.newer === unde
     c.eq(out['asked'], ['asked', '2026-12-30', [], ['xa:airways:asked']], 'asked (the last request returned nothing more recent less than 24 h ago): no line of `needs`, skipped `asked`, and the date of that request is carried on the zone (`askedOn`) for the sentence of the screen', what='asked')
     c.eq(out['badDate'], ['asked', None], 'a date that is not AAAA-MM-JJ is never carried', what='bad date')
     c.eq(out['noDate'], ['unknown', True], 'another code carries no date', what='no date')
-    c.eq(out['codes'], [['reading', 'unknown', 'asked', 'none-found', 'ead', 'by-hand', 'not-personal'], ['manual', 'not-personal', 'ead', 'asked']], 'the closed lists are said: `newer` (seven codes, `asked` the new one) and `skipped` (two words more, ead and asked)', what='codes')
+    c.eq(out['codes'], [['reading', 'unknown', 'asked', 'none-found', 'ead', 'by-hand', 'not-personal', 'kept'], ['manual', 'not-personal', 'ead', 'asked']], 'the closed lists are said: `newer` (seven codes, `asked` the new one) and `skipped` (two words more, ead and asked)', what='codes')
 
 
 @case('K3569', "The delay of 24 h of a country whose source has not published the cycle in force (the ergonomist, 31 Dec 2026): `tools/newer_asked.py` keeps on the STATION (data/local/newer_asked.json) the instant of the last request of the airways that returned nothing more recent, read as an untrusted entry (an object, at most 400 zones, a closed zone name, an integer instant in a plausible window, 64 KiB; anything else dropped, an unreadable file means no date); `base/scope` says `asked` (and `askedOn`, AAAA-MM-JJ) instead of `unknown` while it is less than 24 h old (1 h and 23 h: asked; 25 h: unknown again), a restart of the launcher keeps it (the file), a folder that cannot be written keeps it in the memory of the process; `base/update` ends by starting the delay of the zones asked WITHOUT a failure that still hold nothing of the cycle in force (a network failure arms nothing; a zone that now holds the cycle is cleared; a request that is not about the airways, or cancelled, does nothing); a gesture of the pilot clears the delay BEFORE the update and is never refused",
@@ -43844,3 +43844,55 @@ def k3572(c):
         c.eq(open(victim, encoding='utf-8').read(), 'the pilot file', 'the target of a link put in place of the temporary file is left intact', what='target')
         c.eq((ok, NA.load(d, 1798700100).get('fr')), (True, 1798700000), 'the state is written all the same, and read back', what='state')
         c.eq(os.path.exists(tmp), False, 'no temporary file is left', what='tmp')
+        c.eq(os.path.exists(tmp), False, 'no temporary file is left', what='tmp')
+
+
+@case('K3573', "« Tenir ma base à jour d'office » (Réglages, key `autoBase` of `device/settings.json`; the ergonomist and Réglages, 31 Dec 2026: « je veux pouvoir utiliser un airac 2024 si ça me chante »): `need` obeys it. Unticked (exactly `false`, read by the frame's ONE definition `frame/lib/auto_base.js`): a held country of a past cycle asks NOTHING (no whole-country line, no `redo` layer, `newer` says `kept`, no `skipped` line about a newer cycle) and its data are used as they are; what is ABSENT stays a need (a missing country, a layer never done), and ticked (absent key, unreadable file, any other value) nothing changes",
+      'K', static=True, tags=('aerodb', 'scope'),
+      rule="the ergonomist (31 Dec 2026, the user's words: « Les données périmées restent valides… je veux pouvoir utiliser un airac 2024 si ça me chante ») and Réglages: « décochée = false exactement ; rien n'est relu SANS le geste du pilote … un cycle plus récent n'est plus signalé ; ce réglage ne touche PAS ce qui est ABSENT et qu'un vol demande »")
+def k3573(c):
+    out = _node_json(c, r"""
+const N = window.AeroDBFlightNeed;
+const sq = (w, s, e, n) => [[w, s], [e, s], [e, n], [w, n], [w, s]];
+const outlines = { xa: { rings: [sq(0, 0, 10, 10)] }, xb: { rings: [sq(10, 0, 20, 10)] }, xc: { rings: [sq(20, 0, 30, 10)] }, xd: { rings: [sq(10, 10, 20, 20)] }, nat: { rings: [sq(0, 20, 30, 30)] } };
+const country = { LFXC: 'xa', EGXX: 'xc', LFXD: 'xb', LFXE: 'xd' }, at = { LFXC: { lat: 5, lon: 5 }, EGXX: { lat: 5, lon: 25 }, LFXD: { lat: 5, lon: 15 } };
+const zonesOfAerodromes = async codes => ({ zones: [...new Set(codes.map(c => country[c]).filter(Boolean))].sort(), unknown: codes.filter(c => !country[c]) });
+const NOW = '2026-12-24', cyc = d => ({ cycles: { [d]: {} } });
+const base = { xa: cyc('2026-11-26'), xb: cyc(NOW), xc: cyc(NOW) };      // xa: held, a cycle before; xd: not on the station at all
+const L = (state, gesture = 'none', newer) => ({ state, gesture, ...(newer !== undefined ? { newer } : {}) });
+const cur = () => ({ spaces: L('current'), airways: L('current'), procedures: L('current'), ground_vfr: L('current') });
+const scopeOf = o => Object.fromEntries(['xa', 'xb', 'xc', 'xd'].map(z => [z, { layers: { ...cur(), ...(o[z] || {}) } }]));
+const ctx = (o = {}) => ({ zonesOfAerodromes, place: c => at[c] || null, outlines, inForce: NOW, can: true, base, ...o });
+const flight = { dep: 'LFXC', arr: 'EGXX', altn: ['LFXD', 'LFXE'], rules: 'IFR', band: 'high', route: { points: [{ id: 'LFXC', lat: 5, lon: 5 }, { id: 'EGXX', lat: 5, lon: 25 }] } };
+const key = x => [x.zone || '', x.role || '', x.layer || ''].join(':');
+const scope = scopeOf({ xa: { airways: L('current', 'none', 'unknown') }, xb: { airways: L('redo', 'rebuild') }, xc: { procedures: L('not-done') }, xd: { spaces: L('not-done'), airways: L('not-done') } });
+const view = n => ({ needs: n.needs.map(key).sort(), skipped: n.skipped.map(x => [x.zone, x.layer, x.why].join(':')).sort(), newer: Object.fromEntries(n.zones.map(z => [z.zone, z.newer])), state: Object.fromEntries(n.zones.map(z => [z.zone, z.state])) });
+const reader = v => ({ read: async p => ({ value: v, p }) });
+(async () => {
+  const R = {};
+  R.on = view(await N.need(flight, ctx({ scope })));
+  R.off = view(await N.need(flight, ctx({ scope, autoBase: false })));
+  R.offAbsentOnly = view(await N.need(flight, ctx({ scope: scopeOf({ xd: { procedures: L('not-done'), airways: L('not-done') } }), autoBase: false })));
+  // the frame's ONE definition, read by the page (the case gives the loader the file of this tree)
+  const url = require('url').pathToFileURL('__ROOT__/frame/lib/auto_base.js').href;
+  N.gate.load = () => import(url);
+  R.read = [await N.autoBase(reader({ autoBase: false })), await N.autoBase(reader({})), await N.autoBase(reader({ autoBase: 'false' })), await N.autoBase(reader(null)),
+    await N.autoBase({ read: async () => { throw new Error('x'); } }), await N.autoBase(null), await N.autoBase(reader({ autoBase: true }))];
+  N.gate.load = () => Promise.reject(new Error('no module'));
+  R.noModule = await N.autoBase(reader({ autoBase: false }));
+  console.log(JSON.stringify(R));
+})();
+""".replace('__ROOT__', str(c.root).replace('\\', '/')))
+    if out is None:
+        return
+    on, off = out['on'], out['off']
+    c.ok('xa::' in ','.join(on['needs']) or any(k.startswith('xa:') for k in on['needs']), str(on['needs']), 'ticked: the held country of a past cycle is asked (the rule of today)', what='on')
+    c.eq([k for k in off['needs'] if k.startswith('xa:')], [], 'unticked: nothing is asked for the held country of a past cycle (no whole-country line, no airways line)', what='stale')
+    c.eq([k for k in off['needs'] if k.startswith('xb:')], [], 'unticked: a layer `redo` (made in a past cycle) of a held country is not asked again', what='redo')
+    c.eq(off['newer'], {'xa': 'kept', 'xb': None, 'xc': None, 'xd': None}, 'unticked: a country that says a newer cycle (`unknown`) says `kept`; nothing else changes', what='kept')
+    c.eq([x for x in off['skipped'] if 'airways' in x], [], 'unticked: no `skipped` line about a newer cycle', what='skipped')
+    c.eq(off['state'], on['state'], 'the state of each country is the same (the screens say what is held): only what the office asks changes', what='state')
+    c.ok('xc::procedures' in off['needs'] and 'xc::procedures' in on['needs'], str(off['needs']), 'a layer NEVER done of a held country stays a need, unticked or not', what='absent layer')
+    c.ok(any(k.startswith('xd:') for k in off['needs']) and any(k.startswith('xd:') for k in on['needs']), str(off['needs']), 'a country missing on the station stays a need, unticked or not', what='missing')
+    c.eq(out['read'], [False, True, True, True, True, True, True], 'only exactly `false` unticks: false → false; absent key, the text « false », no file, a reader that throws, no reader, true → ticked', what='read')
+    c.eq(out['noModule'], True, 'a module that cannot be loaded means ticked: the office never silently stops', what='no module')
