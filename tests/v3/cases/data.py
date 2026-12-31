@@ -12997,7 +12997,8 @@ def l191(c):
     st['scope'] = {'ok': True, 'scope': {'sorts': [], 'kindStates': ['read', 'partial', 'reader-idle', 'none']}, 'zones': {'es': {'kinds': {}, 'layers': {'airways': {'newer': 'by-hand'}}}}}
     calls = lambda: c.js('window.__stub.calls') or {}
     _l89_sheet(c, 'es')
-    c.until("!!document.querySelector('[data-sheet=es] [data-sheet-older]')", timeout=8000, what='the line of the older cycle on the sheet of Spain')
+    # the line is drawn FIRST without an end, then redrawn once base/scope has said what is newer: wait for the end (31 Dec 2026)
+    c.until("!!document.querySelector('[data-sheet=es] [data-sheet-older][data-older-end]')", timeout=8000, what='the line of the older cycle on the sheet of Spain, with its end')
     t = norm(c.text('[data-sheet=es] [data-sheet-older]'))
     name = _L88_NAMES['es'][li]
     c.ok(t.startswith(norm(pre + name + ' (')) and t.endswith(norm(post)) and '2026' in t, t, f'the line says the State and the date of the cycle, in the words of Carburant ({lang})')
