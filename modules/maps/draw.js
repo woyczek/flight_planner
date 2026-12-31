@@ -91,6 +91,7 @@ import {
   drawVfr,
   vfrTags,
   vfrVrpIds,
+  vfrViewSync,
   vfrHandRunways,
   vfrStrokes,
   vfrLines
@@ -469,6 +470,7 @@ function keptAds(route, altn) {
   if (altn) add(altn.id, altn);
   if (!route.length && S.home) add(S.home.icao, S.home); // sans vol, le terrain habituel (homeDraw)
   if (S.vfrPin) add(S.vfrPin, S.vfrCard);
+  for (const k of S.vfrKept || []) add(k, null); // les terrains touchés de l'écran restent dessinés (vfr.js vfrShown)
   if (S.consult?.icao) add(S.consult.icao, null);
   // les terrains du milieu de la route : leur fiche aussi (pas dessinés pour autant), pour dire « fermé » sur leur ligne (nature.js)
   wantAdRecs([...codes.keys(), ...route.slice(1, -1).map(p => String(p.id || '').trim().toUpperCase()).filter(isCode)]);
@@ -1161,7 +1163,8 @@ function draw() {
   S.gridRow = Math.max(0, (got0.grid?.row || my) - my);
   S.gridCol = Math.max(0, (got0.grid?.col || mx) - mx);
   S.adHits = back(got0.aerodromes);
-  if (!mission && !pick) wantDrawnRunways(zReal); // les pistes des terrains dessinés, de près
+  if (!mission && !pick) wantDrawnRunways(zReal), vfrViewSync(W,
+    H); // les pistes des terrains dessinés, de près ; les terrains VFR de la vue (vfr.js)
   S.navHits = back([...(got0.navaids || []), ...(got0.xpPoints ||
 [])]); // les points lus dans X-Plane : leur fiche comme celle d'une balise (tips.js navTap)
   S.vrpHits = back(got0.vrps);

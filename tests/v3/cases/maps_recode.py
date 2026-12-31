@@ -24023,13 +24023,14 @@ _K2115_PAINT = """async (icao) => { const C = await import('/modules/maps/circui
   return { st: [...new Set(out.st.map(s => s.join(' ')))].sort(), dashes: [...new Set(out.dashes)], words: out.words.sort() } }"""
 # the strokes of the circuits as the Map draws them, through drawVfr (the aerodromes shown: vfrShown) — the thick ones (2.4 px), with LFXA pinned or not
 _K2115_SHOWN = """async ([pin, layer, on]) => { const V = await import('/modules/maps/vfr.js'), L = await import('/modules/maps/layers.js'), S = window.__mp.S,
-    cv = document.createElement('canvas'), keep = S.vfrPin;
+    cv = document.createElement('canvas'), keep = S.vfrPin, kept = S.vfrKept, view = S.vfrViewAds;
   if (layer) { L.setLayer(layer, on); await new Promise(r => setTimeout(r, 300)) }
-  if (!pin) S.vfrPin = null;
+  // not shown: neither pinned, nor touched on this screen (S.vfrKept, K3643), nor of the view (vfrViewSync)
+  if (!pin) S.vfrPin = null, S.vfrKept = new Set(), S.vfrViewAds = [];
   cv.width = 800; cv.height = 600; const ctx = cv.getContext('2d'), st = ctx.stroke.bind(ctx); let n = 0;
   ctx.stroke = (...a) => (Math.abs(ctx.lineWidth - 2.4) < .01 && n++, st(...a));
   V.drawVfr(ctx, (la, lo) => ({ x: (lo + 1) * 1000, y: (47 - la) * 1000 }));
-  S.vfrPin = keep; return n }"""
+  S.vfrPin = keep; S.vfrKept = kept; S.vfrViewAds = view; return n }"""
 # a full drawing of the Map, in the order of its calls: the strokes of the tracks (their widths and inks) and the words written; then the places the pass gave the
 # labels of the tracks (S.trkLab) and the cartouches of the runway numbers (S.rwClear)
 _K2115_ORDER = """async () => { const P = CanvasRenderingContext2D.prototype, inks = ['#111111', '#2e7d32', '#7b1fa2'];
@@ -28288,5 +28289,209 @@ def k3641(c):
         else:
             c.until("() => window.__fg.length >= 1", timeout=8000, what='the Map asks the absent ground')
             c.eq(c.js("() => window.__fg"), [['LFPO', 'screen-open']], 'absent, the box unticked: read once, the Map opens (the box has nothing to say)', what='absent')
+    c.check_errors()
+
+
+# two invented aerodromes a few km apart (the user's use case, 31 Dec 2026: LFBD and Bordeaux Pellegrin), each with its own invented reporting points
+_K3643_ADS = [{'icao': 'LFXC', 'name': 'TERRAIN INVENTE', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 2000, 'public': True},
+              {'icao': 'LFXH', 'name': 'HELISTATION INVENTEE', 'lat': 46.42, 'lon': -0.64, 'elev': 40, 'public': True}]
+_K3644_ADS = _K3643_ADS + [{'icao': 'LFXD', 'name': 'TROISIEME TERRAIN', 'lat': 46.395, 'lon': -0.62, 'elev': 60, 'hardLen': 900, 'public': True}]
+_K3643_VRP = """() => { const S = window.__mp.S;
+  S.ctx.aerodb.vrp = async q => [{ id: 'XC-N', name: 'NORD XC', lat: 46.43, lon: -0.70 }, { id: 'XC-S', name: 'SUD XC', lat: 46.37, lon: -0.70 },
+    { id: 'XH-E', name: 'EST XH', lat: 46.42, lon: -0.61 }, { id: 'XH-W', name: 'OUEST XH', lat: 46.42, lon: -0.67 },
+    { id: 'XD-S', name: 'SUD XD', lat: 46.385, lon: -0.62 }]
+    .filter(v => Math.abs(v.lat - q.lat) < 0.5 && Math.abs(v.lon - q.lon) < 0.5);
+  S.vrpBase = new Map(); return true }"""
+# the aerodromes the VFR layer shows, read through the reporting points it draws itself (vfr.js vfrVrpIds: the general layer leaves them to it)
+_K3643_SHOWN = """() => [...new Set([...window.__vf.vfrVrpIds()].map(id => id.slice(0, 2)))].sort()"""
+
+
+# the zoom where the reporting points are drawn (the profile's table, S.vfrZoom.vrp) and one under it, measured on the bench
+_K3643_ZOOM = """async (z) => { const S = window.__mp.S; S.map.jumpTo({ center: [-0.67, 46.41], zoom: z }); await new Promise(r => setTimeout(r, 1500));
+  return S.vfrZoom && S.vfrZoom.vrp }"""
+
+
+@case('K3643', 'VFR: the aerodromes touched STAY drawn — touching a second one keeps the first (the sheet is the last touched); ✕ removes THAT one only; '
+      'at the zoom of the reporting points, the aerodromes of the view are shown too (the 6 nearest to the centre); under it, only the touched ones, the departure, '
+      'the arrival and the alternate', 'K', tags=('maps', 'vfr'), designs=('standard',), night=False, screens=False,
+      rule="The user, 31 Dec 2026 (Bordeaux Pellegrin): « on doit pouvoir décoller de lfbd, revenir à lfbd, et faire un tour à pellegrin […] si on coche, et qu'on a "
+           "le bon niveau de zoom, on doit pouvoir les voir et les suivre. à bas niveau de zoom […] on limite aux cliqués, départ, arrivée (potentiellement "
+           "dégagement) »; the ergonomist's rules (1) to (4); invented aerodromes; red before: the second touched replaced the first")
+def k3643(c):
+    ui = {'preset': 'vfr', 'layers': {}}
+    c.open('maps?view=-0.76,46.36,-0.58,46.46', docs=fdocs(flight()) + [['cache/maps/ui.json', ui, 'cache']], flight=False, airfields=True,
+           aero_extra={'aerodromes': _K3643_ADS, 'cells': {'46': [[-2, 1]]}}, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_K184X_IMPORT)
+    c.js(_K3643_VRP)
+    c.until("() => ['LFXC', 'LFXH'].every(k => (window.__mp.S.adHits || []).some(h => h.a.icao === k))", timeout=15000, what='both aerodromes drawn')
+    # under the zoom of the reporting points: only what was touched
+    low = next((z for z in (9.5, 9, 8.5, 8) if c.js(_K3643_ZOOM, z) is False), None)
+    c.ok(low is not None, low, 'a zoom under the threshold of the reporting points, both aerodromes still drawn')
+    c.until("() => ['LFXC', 'LFXH'].every(k => (window.__mp.S.adHits || []).some(h => h.a.icao === k))", timeout=8000, what='both drawn at the low zoom')
+    c.eq(c.js(_K3643_SHOWN), [], 'low zoom, nothing touched: no VFR aerodrome shown', what='low, none')
+    pin = lambda a: c.js("(a) => { window.__vf.pinAd({ icao: a.icao, name: a.name, lat: a.lat, lon: a.lon }); return true }", a)
+    pin(_K3643_ADS[0])
+    c.until(f"() => ({_K3643_SHOWN})().includes('XC')", timeout=6000, what='LFXC touched: its points drawn')
+    c.js(_K3643_ZOOM, low)   # the pin may frame its points: back to the low zoom
+    pin(_K3643_ADS[1])
+    c.until(f"() => ({_K3643_SHOWN})().includes('XH')", timeout=6000, what='LFXH touched: its points drawn')
+    c.js(_K3643_ZOOM, low)
+    c.eq([c.js(_K3643_SHOWN), c.js("() => window.__mp.S.vfrPin")], [['XC', 'XH'], 'LFXH'],
+         'the second touched keeps the first drawn (red before: LFXC replaced); the sheet is the last touched', what='both stay')
+    # ✕ of the sheet (sheet_view.js closeData): THAT aerodrome leaves, the other stays
+    c.js("async () => { (await import('/modules/maps/sheet_view.js')).closeData(); return true }")
+    c.wait(400)
+    c.eq([c.js(_K3643_SHOWN), c.js("() => window.__mp.S.vfrPin || null")], [['XC'], None], '✕ removes LFXH only; LFXC stays drawn', what='close one')
+    # another content opened over the sheet (releaseAd alone, e.g. the ground panel): the touched aerodrome stays in the set
+    pin(_K3643_ADS[1])
+    c.js("() => { window.__vf.releaseAd(); return true }")
+    c.js(_K3643_ZOOM, low)
+    c.eq(c.js(_K3643_SHOWN), ['XC', 'XH'], 'another content over the sheet: both stay drawn', what='other content')
+    # (1) at the zoom of the reporting points, nothing touched: the aerodromes of the view are shown
+    c.js("() => { const S = window.__mp.S; S.vfrKept = new Set(); return true }")
+    c.js("async () => { (await import('/modules/maps/sheet_view.js')).closeData(); return true }")
+    c.ok(c.js(_K3643_ZOOM, 11) is True, '', 'zoom 11: the reporting points are drawn')
+    c.until(f"() => ({_K3643_SHOWN})().join() === 'XC,XH'", timeout=6000, what='zoom 11: both aerodromes of the view shown, none touched (red before: none)')
+    # the bound: 9 aerodromes drawn in the view, the 6 nearest to the centre
+    got = c.js("""() => { const S = window.__mp.S, keep = S.adHits, W = 400, H = 400;
+      S.adHits = Array.from({ length: 9 }, (_, i) => ({ x: 200 + 20 * i, y: 200, a: { icao: 'LFX' + 'ABDEFGIJK'[i] } }));
+      S.vfrViewAds = []; window.__vf.vfrViewSync(W, H); const r = S.vfrViewAds.slice(); S.adHits = keep; return r }""")
+    c.eq(got, ['LFXA', 'LFXB', 'LFXD', 'LFXE', 'LFXF', 'LFXG'], 'nine aerodromes in the view: the six nearest to the centre', what='bound')
+    # the set is bounded: eight aerodromes, the oldest touched leaves when a ninth comes; touching one again makes it the newest
+    got = c.js("""() => { const S = window.__mp.S, V = window.__vf; S.vfrKept = new Set();
+      for (const k of ['LFXA', 'LFXB', 'LFXD', 'LFXE', 'LFXF', 'LFXG', 'LFXI', 'LFXJ']) V.pinAd({ icao: k, name: k, lat: 46.4, lon: -0.7 });
+      V.pinAd({ icao: 'LFXA', name: 'LFXA', lat: 46.4, lon: -0.7 }); V.pinAd({ icao: 'LFXK', name: 'LFXK', lat: 46.4, lon: -0.7 });
+      const r = [...S.vfrKept]; S.vfrKept = new Set(); V.unpinAd(); return r }""")
+    c.eq(got, ['LFXD', 'LFXE', 'LFXF', 'LFXG', 'LFXI', 'LFXJ', 'LFXA', 'LFXK'], 'eight kept: LFXA touched again stays, the oldest (LFXB) leaves for LFXK', what='bound of the set')
+    # (4) a VFR flight under the threshold: its alternate shown like its departure and arrival
+    c.js("""() => { const S = window.__mp.S; S.route = { ...(S.route || {}), altn: { id: 'LFXH', lat: 46.42, lon: -0.64 } }; return true }""")
+    c.js(_K3643_ZOOM, low)
+    c.until(f"() => ({_K3643_SHOWN})().join() === 'XH'", timeout=6000, what='the alternate of the VFR view shown (red before: never)')
+    c.check_errors()
+
+
+# the dense bench of K3644: LFXC and the heliport LFXH 5 km apart, each with its invented reporting points, one itinerary read and one found track of its
+# own (LFXC a circuit round its runway, LFXH a helicopter route); the found tracks in [lon, lat] as AeroDB serves them
+_K3644_JS = """() => { const S = window.__mp.S, A = S.ctx.aerodb;
+  const comp = { LFXC: { points: [{ code: 'N', lat: 46.43, lon: -0.70, role: 'reporting_point' }, { code: 'S', lat: 46.37, lon: -0.70, role: 'reporting_point' }],
+      routes: [{ codes: ['N', 'S'], pages: [1], geometry: [[46.43, -0.70], [46.415, -0.715], [46.385, -0.715], [46.37, -0.70]] }], analysis: {} },
+    LFXH: { points: [{ code: 'E', lat: 46.42, lon: -0.61, role: 'reporting_point' }, { code: 'W', lat: 46.42, lon: -0.67, role: 'reporting_point' }],
+      routes: [{ codes: ['E', 'W'], pages: [1], geometry: [[46.42, -0.61], [46.428, -0.64], [46.42, -0.67]] }], analysis: {} },
+    LFXD: { points: [{ code: 'S', lat: 46.385, lon: -0.62, role: 'reporting_point' }], routes: [{ codes: ['S', 'AD'], pages: [1], geometry: [[46.385, -0.62], [46.39, -0.625], [46.395, -0.62]] }], analysis: {} } };
+  const found = { LFXC: [{ id: 'LFXC:p1:1', page: 1, nature: 'circuit', segments: [[[-0.715, 46.395], [-0.685, 46.395], [-0.685, 46.405], [-0.715, 46.405], [-0.715, 46.395]]] }],
+    LFXH: [{ id: 'LFXH:p1:1', page: 1, nature: 'helicopter_route', segments: [[[-0.64, 46.42], [-0.65, 46.435], [-0.66, 46.445]]] }],
+    LFXD: [{ id: 'LFXD:p1:1', page: 1, nature: 'circuit', segments: [[[-0.63, 46.39], [-0.61, 46.39], [-0.61, 46.40], [-0.63, 46.40], [-0.63, 46.39]]] }] };
+  window.__k3644asked = [];
+  A.vfrRoutes = async k => comp[k] || null;
+  A.vacTraces = async () => ({ state: 'none' });
+  A.vacFound = async k => (window.__k3644asked.push(k), found[k] ? { state: 'ok', traces: found[k] } : { state: 'none' });
+  A.vacCircuits = async () => ({ state: 'not-read' });
+  S.vfr = new Map(); S.traces = null; S.found = null; S.vacCirc = null; return true }"""
+
+
+@case('K3644', 'VFR, the visual check on a dense invented bench: LFXC, the heliport LFXH 5 km away and a third aerodrome LFXD not touched — at zoom 9 (the '
+      'touched LFXC alone), 11 and 13 (the aerodromes of the view: LFXD shows its points and links, NOT its track: its chart is not read while AeroDB has not '
+      'said the read never computes), at 390 and 1280; the sequence touch A, touch B, A stays, ✕ on B, A stays; the cost of the drawing with six aerodromes', 'K',
+      tags=('maps', 'vfr'), designs=('standard',), night=False, screens=True,
+      rule="The ergonomist, 31 Dec 2026 (« ils restent », the user's Bordeaux Pellegrin): she looks at the captures before her « bon »; invented aerodromes and data")
+def k3644(c):
+    ui = {'preset': 'vfr', 'layers': {}}
+    c.open('maps?view=-0.76,46.36,-0.58,46.46', docs=fdocs(flight()) + [['cache/maps/ui.json', ui, 'cache']], flight=False, airfields=True,
+           aero_extra={'aerodromes': _K3644_ADS, 'cells': {'46': [[-2, 1]]}}, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_K184X_IMPORT)
+    c.js(_K3643_VRP)
+    c.js(_K3644_JS)
+    c.until("() => ['LFXC', 'LFXH', 'LFXD'].every(k => (window.__mp.S.adHits || []).some(h => h.a.icao === k))", timeout=15000, what='the three aerodromes drawn')
+    pin = lambda a: c.js("(a) => { window.__vf.pinAd({ icao: a.icao, name: a.name, lat: a.lat, lon: a.lon }); return true }", a)
+    clean = "() => { window.__mp.S.sh?.set?.('default', true); document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }"
+    inside = ("(k) => { const S = window.__mp.S, b = S.box.getBoundingClientRect(), h = (S.adHits || []).find(h => h.a.icao === k);"
+              " return !!h && h.x >= 0 && h.x <= b.width && h.y >= 0 && h.y <= b.height }")
+    # the sequence: touch A (LFXC), touch B (LFXH): A stays; ✕ on B: A stays (at a zoom under the points' threshold: only what is touched)
+    pin(_K3644_ADS[0])
+    c.js(_K3643_ZOOM, 9)
+    pin(_K3644_ADS[1])
+    c.js(_K3643_ZOOM, 9)
+    c.js(clean)
+    c.wait(1200)   # the sheet back to its height: the map redrawn at rest
+    c.shot(f'K3644_AB_{c.width}.png')
+    c.eq(c.js(_K3643_SHOWN), ['XC', 'XH'], 'touch A, touch B: A stays', what='A then B')
+    c.js("async () => { (await import('/modules/maps/sheet_view.js')).closeData(); return true }")
+    c.js(_K3643_ZOOM, 9)
+    c.js(clean)
+    c.wait(1200)   # the sheet back to its height: the map redrawn at rest
+    c.shot(f'K3644_croixB_{c.width}.png')
+    c.eq(c.js(_K3643_SHOWN), ['XC'], '✕ on B: A stays', what='close B')
+    pin(_K3644_ADS[0])
+    for z in (9, 11, 13):
+        c.js(_K3643_ZOOM, z)
+        c.wait(1200)
+        c.js(clean)
+        c.shot(f'K3644_z{z}_{c.width}.png')
+        want = ['XC'] + [k for k, code in (('XD', 'LFXD'), ('XH', 'LFXH')) if z > 9 and c.js(inside, code)]
+        c.eq(c.js(_K3643_SHOWN), sorted(want), f'zoom {z}: the touched LFXC, and the aerodromes inside the view at the zoom of the points', what=f'zoom {z}')
+    c.eq('LFXD' in c.js("() => window.__k3644asked"), False, 'LFXD, of the view alone: its found tracks never asked (state.js VIEW_TRACKS)', what='no track read')
+    # the cost of the drawing at rest: a full drawing of the Map (MapsRender.draw, the collision pass and offLines included) without, then with six aerodromes
+    # shown, each with 20 tracks of 50 points (the worst case: all touched, so their tracks are drawn)
+    cost = c.js("""async () => { const S = window.__mp.S, R = window.MapsRender, D = window.__dr, ids = ['LFXC', 'LFXH', 'LFXD', 'LFXA', 'LFXB', 'LFXE'];
+      const real = R.draw; let spent = [];
+      R.draw = (...a) => { const t0 = performance.now(); try { return real(...a) } finally { spent.push(performance.now() - t0) } };
+      const run = async () => { spent = []; for (let n = 0; n < 5; n++) { D.settle(); await new Promise(r => setTimeout(r, 120)) } return spent.reduce((x, y) => x + y, 0) / Math.max(1, spent.length) };
+      S.vfrKept = new Set(); S.vfrPin = null; S.map.jumpTo({ center: [-0.67, 46.41], zoom: 11 }); await new Promise(r => setTimeout(r, 800));
+      const before = await run();
+      const tr = i => ({ id: 'T' + i, page: 1, nature: 'report_route', segments: [Array.from({ length: 50 }, (_, j) => ({ lon: -0.75 + j * 0.003, lat: 46.36 + ((i * 7 + j) % 13) * 0.007 }))] });
+      for (const k of ids) S.found.set(k, { state: 'ok', items: Array.from({ length: 20 }, (_, i) => tr(i)), at: performance.now() });
+      S.vfrKept = new Set(ids);
+      const after = await run(); R.draw = real; S.vfrKept = new Set(); return [before, after] }""")
+    print(f'K3644 cost ({c.width}): full drawing {cost[0]:.1f} ms without VFR aerodromes, {cost[1]:.1f} ms with six (120 tracks)')
+    c.ok(cost[1] - cost[0] < 60, [round(x, 1) for x in cost], 'six aerodromes of 20 tracks add under 60 ms to a full drawing at rest', what='cost')
+    c.check_errors()
+
+
+# the user's own trip (31 Dec 2026): from Bordeaux-Mérignac (LFBD), a turn to the hospital heliport of Pellegrin (LF304), back to LFBD — the aerodromes at their
+# places, the reporting points INVENTED (« BD-… », « 304-… »: no real point is claimed by the case)
+_K3645_ADS = [{'icao': 'LFBD', 'name': 'BORDEAUX MERIGNAC', 'lat': 44.8283, 'lon': -0.7156, 'elev': 162, 'hardLen': 3100, 'public': True},
+              {'icao': 'LF304', 'name': 'BORDEAUX PELLEGRIN CENTRE HOSPITALIER', 'lat': 44.8275, 'lon': -0.6047, 'elev': 257, 'public': True}]
+_K3645_VRP = """() => { const S = window.__mp.S;
+  S.ctx.aerodb.vrp = async q => [{ id: 'BD-N', name: 'NORD BD', lat: 44.87, lon: -0.72 }, { id: 'BD-S', name: 'SUD BD', lat: 44.79, lon: -0.72 },
+    { id: '304-H1', name: 'H1 304', lat: 44.84, lon: -0.59 }, { id: '304-H2', name: 'H2 304', lat: 44.815, lon: -0.62 }]
+    .filter(v => Math.abs(v.lat - q.lat) < 0.2 && Math.abs(v.lon - q.lon) < 0.2);
+  S.vrpBase = new Map(); return true }"""
+_K3645_SHOWN = """() => [...new Set([...window.__vf.vfrVrpIds()].map(id => id.split('-')[0]))].sort()"""
+
+
+@case('K3645', 'VFR, the user\'s trip: a VFR flight LFBD → LFBD, a turn at Pellegrin (LF304) touched on the way — the reporting points of BOTH stay drawn, at a '
+      'low zoom (the departure-arrival and the touched one) and close up; touching LFBD again then ✕ keeps Pellegrin', 'K', tags=('maps', 'vfr'), designs=('standard',),
+      night=False, screens=False,
+      rule="The user, 31 Dec 2026: « on doit pouvoir décoller de lfbd, revenir à lfbd, et faire un tour à pellegrin après avoir chargé quelqu'un. on doit avoir les points "
+           "de report bordeaux, et pellegrin. c'est un use case »; the relay's SOG-0996: the case plays this trip; the aerodromes at their places, the points invented")
+def k3645(c):
+    f = flight()
+    pts = [{'id': 'LFBD', 'lat': 44.8283, 'lon': -0.7156}, {'id': 'LFBD', 'lat': 44.8283, 'lon': -0.7156}]
+    f['route'] = dict(f['route'], dep='LFBD', arr='LFBD', text='LFBD LFBD', points=pts, rules='V', procedures={'dep': {}, 'arr': {}})
+    ui = {'preset': 'vfr', 'layers': {}}
+    c.open('maps?view=-0.80,44.78,-0.55,44.88', docs=fdocs(f) + [['cache/maps/ui.json', ui, 'cache']], flight=False, airfields=True,
+           aero_extra={'aerodromes': _K3645_ADS, 'cells': {'44': [[-1, 0]]}}, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_K184X_IMPORT)
+    c.js(_K3645_VRP)
+    c.until("() => ['LFBD', 'LF304'].every(k => (window.__mp.S.adHits || []).some(h => (h.a.icao || h.a.id) === k))", timeout=15000, what='LFBD and Pellegrin drawn')
+    zoom = "async (z) => { const S = window.__mp.S; S.map.jumpTo({ center: [-0.66, 44.828], zoom: z }); await new Promise(r => setTimeout(r, 1500)); return S.vfrZoom && S.vfrZoom.vrp }"
+    low = next((z for z in (9.5, 9, 8.5, 8) if c.js(zoom, z) is False), None)
+    c.ok(low is not None, low, 'a zoom under the threshold of the reporting points')
+    c.until(f"() => ({_K3645_SHOWN})().join() === 'BD'", timeout=6000, what='low zoom: the departure and arrival LFBD, its points')
+    # Pellegrin touched on the way (the passenger to pick up)
+    c.js("(a) => { window.__vf.pinAd({ icao: a.icao, name: a.name, lat: a.lat, lon: a.lon }); return true }", _K3645_ADS[1])
+    c.js(zoom, low)
+    c.until(f"() => ({_K3645_SHOWN})().join() === '304,BD'", timeout=6000, what='Pellegrin touched: both aerodromes\' points, low zoom')
+    # LFBD touched to look at its sheet, then closed: Pellegrin stays, LFBD stays as the flight's aerodrome
+    c.js("(a) => { window.__vf.pinAd({ icao: a.icao, name: a.name, lat: a.lat, lon: a.lon }); return true }", _K3645_ADS[0])
+    c.js("async () => { (await import('/modules/maps/sheet_view.js')).closeData(); return true }")
+    c.js(zoom, low)
+    c.eq(c.js(_K3645_SHOWN), ['304', 'BD'], 'the sheet of LFBD opened then closed: Pellegrin stays (red before: replaced, then gone)', what='Pellegrin stays')
+    # close up, between the two: both, and their points are followable
+    c.ok(c.js(zoom, 11) is True, '', 'zoom 11: the points\' threshold')
+    c.until(f"() => ({_K3645_SHOWN})().join() === '304,BD'", timeout=6000, what='close up: both aerodromes\' points')
     c.check_errors()
 

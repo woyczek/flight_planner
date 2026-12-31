@@ -116,9 +116,9 @@ only its short code (“NA”, “E”, “SE”…), so that the map stays legi
 Tap the airfield: the map zooms in on its points when they are crowded, and the data block (its line says the code, then the nature of the airfield when the base knows it — “closed”, “altiport”, “microlight site”… —, then the name) under the map, in place of
 the profile, gives the list of points (code, long name, restrictions), the sequences (with the VAC page), then the
 instructions of the VAC, folded page by page; it scrolls when the content is long. It stays open while you move the map:
-the ✕ or Escape closes it and the profile comes back, another airfield replaces it. Tapping a reporting point opens its
-airfield’s content in the same way, that point first. In VFR mode, the points of the departure and arrival airfields are
-shown automatically. A sequence is a thin solid line, read by the analysis or reviewed by the author (the reviewed route then replaces the sequences read for the aerodrome); a mere straight line between two reporting points, when no track is read, is thinner and pale; the dash is kept for variants. These data are extracted automatically from the VAC: they are marked “to be checked” and are not
+the ✕ or Escape closes it and the profile comes back, another airfield replaces it. The drawing of an airfield you tapped stays when you tap another one: you can follow several airfields at once; the ✕ removes the one of the card. Tapping a reporting point opens its
+airfield’s content in the same way, that point first. In VFR mode, the points of the departure, arrival and alternate airfields are
+shown automatically; close up (at the zoom of the reporting points), those of the airfields in view too, the six nearest to the centre. A sequence is a thin solid line, read by the analysis or reviewed by the author (the reviewed route then replaces the sequences read for the aerodrome); a mere straight line between two reporting points, when no track is read, is thinner and pale; the dash is kept for variants. These data are extracted automatically from the VAC: they are marked “to be checked” and are not
 the published route; the VAC chart prevails. When the airfield has been analysed by hand, the block says so, the routes
 carry their name, runways and conditions, a track read follows the VAC chart and an arrow marks a
 one-way route. The reporting points of the database are always there, in black for aeroplanes and in green for

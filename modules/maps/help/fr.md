@@ -121,9 +121,9 @@ que son code court (« NA », « E », « SE »…), pour que la carte reste lis
 liste. Touchez le terrain : la carte se rapproche de ses points s’ils sont serrés, et le bloc de données (sa ligne dit le code, puis la nature du terrain quand la base la sait — « fermé », « altiport », « plate-forme ULM »… —, puis le nom) sous la carte,
 à la place du profil, donne la liste des points (code, nom long, restrictions), les séquences (avec la page de la VAC)
 puis les consignes de la VAC, repliées page par page ; il défile si le contenu est long. Il reste ouvert pendant que
-vous déplacez la carte : la croix ✕ ou Échap le ferment et le profil revient, un autre terrain le remplace. Toucher un
-point de report ouvre de même le contenu de son terrain, ce point en tête. En mode VFR, les points du terrain de départ
-et de celui d’arrivée sont montrés d’office. Une séquence est un trait plein et fin, lue par l’analyse ou relue par l’auteur (l’itinéraire relu remplace alors les séquences lues du terrain) ; une simple droite entre deux points de report, quand aucun tracé n’est lu, est plus fine et pâle ; le tiret est réservé aux variantes. Ces données sont extraites automatiquement des VAC : elles sont marquées «
+vous déplacez la carte : la croix ✕ ou Échap le ferment et le profil revient, un autre terrain le remplace. Le dessin d’un terrain touché reste quand vous en touchez un autre : vous suivez ainsi plusieurs terrains à la fois ; la croix ✕ retire celui de la fiche. Toucher un
+point de report ouvre de même le contenu de son terrain, ce point en tête. En mode VFR, les points du terrain de départ,
+de celui d’arrivée et du dégagement sont montrés d’office ; de près (au zoom des points de report), ceux des terrains de la vue aussi, les six plus proches du centre. Une séquence est un trait plein et fin, lue par l’analyse ou relue par l’auteur (l’itinéraire relu remplace alors les séquences lues du terrain) ; une simple droite entre deux points de report, quand aucun tracé n’est lu, est plus fine et pâle ; le tiret est réservé aux variantes. Ces données sont extraites automatiquement des VAC : elles sont marquées «
 à vérifier », ne sont pas l’itinéraire publié ; la carte VAC fait foi. Quand le terrain a été analysé à la main, le bloc
 le dit, les routes affichent leur nom, leurs pistes et leurs conditions, un tracé lu suit la carte VAC et
 une flèche marque un sens unique. Les points de report de la base sont toujours là, en noir pour les avions et en vert

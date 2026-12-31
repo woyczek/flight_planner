@@ -1,7 +1,8 @@
 // V3 maps — points de report VFR d'un terrain (modules/maps/SPEC.md § 16) : survol d'un terrain (souris) : aperçu de ses
 // points de report et de ses séquences ; toucher : épinglé, son contenu dans la feuille (points, séquences en texte, consignes
-// des VAC repliées par page), jusqu'à ✕, Échap ou un autre terrain ; en mode VFR, départ et arrivée montrés d'office (dessin
-// seul). Données : aerodb.vrp (base publiée) et aerodb.vfrRoutes (sia/vfr/<OACI>.json, candidats tirés des VAC, marqués
+// des VAC repliées par page). Les terrains touchés RESTENT dessinés (l'utilisateur, 31 déc. 2026 : « décoller de lfbd, revenir à
+// lfbd, et faire un tour à pellegrin ») : un ensemble pour le montage de l'écran (S.vfrKept), la fiche celle du dernier touché ;
+// ✕ ou Échap retire CE terrain de l'ensemble. En mode VFR, départ, arrivée et dégagement montrés d'office (dessin seul). Données : aerodb.vrp (base publiée) et aerodb.vfrRoutes (sia/vfr/<OACI>.json, candidats tirés des VAC, marqués
 // « à vérifier » ; leur trait est celui du peintre de tracés, lib/trace_paint.js).
 
 import {
@@ -19,6 +20,7 @@ import {
   dLon,
   nmTxt,
   vrpOn,
+  circOn,
   vfrView,
   circDrawn,
   vfrVrpZoom
@@ -457,6 +459,7 @@ export function pinAd(a, focus = null, touch = false) {
   if (S.consult && S.consult.icao !== a.icao)
     consultClear(); // la procédure consultée vit avec la fiche de SON terrain : un autre épinglé la retire
   S.vfrPin = a.icao;
+  keepAd(a.icao); // il reste dessiné quand un autre terrain est touché (l'ensemble de l'écran)
   S.circSlot = null; // un geste : la place réservée de la ligne du tour de piste (un poste lent) ne vaut plus, ni son délai
   S.circLate = null;
   clearTimeout(S.circSlotT);
@@ -473,6 +476,16 @@ export function pinAd(a, focus = null, touch = false) {
   if (touch) vacAutoRead(a.icao), covTouchRead(a.icao); // B2 (b) : un geste — la VAC détenue lue, les procédures lisibles à la demande lues
   pinView(a.icao);
   schedule();
+}
+/** The set of the aerodromes touched on this screen (S.vfrKept), bounded: KEPT_ADS, the oldest touched leaves when one more comes (a bounded store evicts, it
+ *  never refuses; the ergonomist, 31 Dec 2026). Touching one again makes it the newest. « Nouveau vol » does not empty it. */
+export const KEPT_ADS = 8;
+
+function keepAd(icao) {
+  const k = S.vfrKept ||= new Set();
+  k.delete(icao);
+  k.add(icao);
+  while (k.size > KEPT_ADS) k.delete(k.values().next().value);
 }
 /** Terrain épinglé : la carte se rapproche de ses points de report s'ils sont serrés à l'écran (moins de 160 px ; c'est
  *  le geste de l'utilisateur, la caméra reste ensuite la sienne), et son contenu s'ouvre dans le bloc de données
@@ -532,10 +545,13 @@ export function releaseAd() {
   S.vfrZoomed = null;
   schedule();
 }
-/** Contenu du terrain fermé (✕, Échap, un autre contenu) : le terrain est relâché et le profil vertical revient. */
+/** Contenu du terrain fermé (✕, Échap) : le terrain est relâché, il quitte l'ensemble des terrains touchés (les autres restent), et le profil vertical
+ *  revient. Un autre contenu ouvert par-dessus (releaseAd seul) le laisse dans l'ensemble. */
 export function unpinAd() {
+  const k = S.vfrPin;
   endData('ad');
   releaseAd();
+  if (k && S.vfrKept?.delete(k)) schedule();
 }
 /** Contenu d'un terrain épinglé, dans le bloc de données (à la place du profil vertical) : ses points de report (base
  *  publiée, couleur avion ou hélicoptère, nom long), puis, si la compilation VAC est importée, l'analyse, les séquences,
@@ -703,12 +719,29 @@ export function vfrHandRunways(toC) {
   }
   return out;
 }
-/** Terrains montrés : l'aperçu, l'épinglé, et en mode VFR le départ et l'arrivée. */
+/** The aerodromes drawn in the view that the VFR layer shows besides the touched ones, at the zoom of the reporting points with « Points de report VFR » or
+ *  « Tours de piste VFR » ticked (the user, 31 Dec 2026: « si on coche, et qu'on a le bon niveau de zoom, on doit pouvoir les voir et les suivre »): the VIEW_ADS
+ *  nearest to the centre, so that a dense area reads a bounded number of small files and launcher answers (never a VAC: the download stays with a gesture and the
+ *  flight). Set from the aerodromes of the LAST full drawing (draw.js, at rest only: a gesture reads nothing); a set that changes asks one more drawing. */
+export const VIEW_ADS = 6;
+export function vfrViewSync(W, H) {
+  const on = S.vfrZoom?.vrp === true && (vrpOn() || circOn()),
+    d = h => Math.hypot(h.x - W / 2, h.y - H / 2),
+    ads = on ? [...new Set((S.adHits || []).filter(h => h.x >= 0 && h.x <= W && h.y >= 0 && h.y <= H).sort((a, b) => d(a) - d(b)).map(h =>
+      MapsRender
+      .adCode(h.a)).filter(isCode))].slice(0, VIEW_ADS) : [],
+    k = ads.join();
+  if (k === (S.vfrViewAds || []).join()) return;
+  S.vfrViewAds = ads;
+  schedule();
+}
+/** Terrains montrés : l'aperçu, l'épinglé et les terrains touchés de l'écran (S.vfrKept), ceux de la vue au bon zoom (vfrViewSync), et en mode VFR le départ,
+ *  l'arrivée et le dégagement. */
 function vfrShown() {
-  const out = new Set([S.vfrPreview, S.vfrPin].filter(Boolean));
+  const out = new Set([S.vfrPreview, S.vfrPin, ...(S.vfrKept || []), ...(S.vfrZoom?.vrp ? S.vfrViewAds || [] : [])].filter(Boolean));
   if (vfrView()) {
     const pts = S.route?.points || [];
-    for (const p of [pts[0], pts[pts.length - 1]])
+    for (const p of [pts[0], pts[pts.length - 1], ...[S.route?.altn].flat()])
       if (isCode(String(p?.id || '').toUpperCase())) out.add(p.id);
   }
   return out;

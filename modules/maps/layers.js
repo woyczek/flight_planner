@@ -585,7 +585,8 @@ export function adHidden() {
   heliRead();
   const L = layersNow(),
     r = S.route?.flight?.route || {},
-    own = new Set([r.dep, r.arr, ...[r.altn].flat(), S.vfrPin, S.consult?.icao, ...(S.missionPts || []).map(p => p?.id), ...(S.route
+    own = new Set([r.dep, r.arr, ...[r.altn].flat(), S.vfrPin, ...(S.vfrKept || []), S.consult?.icao, ...(S.missionPts || []).map(p => p
+        ?.id), ...(S.route
         ?.points || []).map(p => p?.id)]
       .map(k => String(k || '').toUpperCase()).filter(Boolean));
   return a => L[AD_BOX[adKind(a)]] === false && !own.has(MapsRender.adCode(a));

@@ -105,7 +105,19 @@ export const vfrNear = () => S.vfrZoom?.near !== false;
 // The threshold of the reporting points rules the GENERAL display only: an aerodrome the pilot pinned or hovers (S.vfrPin, S.vfrPreview) keeps, under it, what it
 // showed before C — its reporting points, their links and its itineraries in thin lines (the ergonomist, 21 Dec 2026, on D27: what is shown never vanishes without
 // a reason said; a card that lists five points beside a map that shows none reads as a fault). Never its circuits nor its signs: those follow vfrNear.
-export const vfrVrpZoom = (icao = null) => S.vfrZoom?.vrp !== false || !!icao && (icao === S.vfrPin || icao === S.vfrPreview);
+// The aerodromes the pilot touched on this screen (S.vfrKept, the user, 31 Dec 2026: « ils ne restent pas ») keep it too.
+export const vfrVrpZoom = (icao = null) => S.vfrZoom?.vrp !== false || !!icao && (icao === S.vfrPin || icao === S.vfrPreview || !!S.vfrKept
+  ?.has(icao));
+/** An aerodrome shown ONLY because it is in the view (vfr.js vfrViewSync), not touched, hovered, pinned nor of the VFR flight: its tracks, hands and chart state
+ *  are not read (circuits.js loaders) while VIEW_TRACKS is false — the ergonomist, 31 Dec 2026: the tracks of an aerodrome not touched wait for AeroDB's written
+ *  word that reading the candidates of a page never computes nor downloads; its reporting points and links are shown. */
+export const VIEW_TRACKS = false;
+export const viewOnlyAd = icao => {
+  if (VIEW_TRACKS || !(S?.vfrViewAds || []).includes(icao) || icao === S.vfrPin || icao === S.vfrPreview || S.vfrKept?.has(icao))
+    return false;
+  const pts = S.route?.points || [];
+  return !(vfrView() && [pts[0], pts[pts.length - 1], ...[S.route?.altn].flat()].some(p => String(p?.id || '').toUpperCase() === icao));
+};
 /** Les vues VFR de la Carte : la famille des modes VFR (ses seuils de zoom, layers.js), et pour le contenu VFR d'un terrain (SOG-0959, l'ergonome, 18 déc. 2026 :
  *  « En vue topo, on veut aussi les données vfr ») : en topo se montre exactement ce que montre la vue VFR, sous les mêmes règles. */
 export const VFR_MODES = Object.freeze(['vfr', 'topo']);

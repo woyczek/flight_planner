@@ -1315,7 +1315,7 @@ profile and the cut. One `ResizeObserver` (the root, the map box, the sheet's bo
 ### 7.7 Closing
 
 ✕, Escape, and for the airspaces list a tap on an empty spot of the map; a drag or the wheel on the map leave a content
-open; the aerodrome's content stays until ✕, Escape or another aerodrome. Nothing scrolls the page.
+open; the aerodrome's content stays until ✕, Escape or another aerodrome (the drawing of the aerodromes touched stays: § 16). Nothing scrolls the page.
 
 ## 8. The vertical profile (`profile.js`, `window.MapsProfile`)
 
@@ -1868,6 +1868,20 @@ The ETAs and the planned position are **derived**, never read from `progress`: `
 - **Not drawn**: probable route and exercise tracks, operation maps, built-up areas, summits, relief and contour layers.
 
 ## 16. VFR reporting points of an aerodrome (VAC)
+
+- **The aerodromes shown** (`vfr.js vfrShown`; the user, 31 Dec 2026, Bordeaux Pellegrin: « on doit pouvoir décoller de lfbd, revenir à lfbd, et faire un tour à
+  pellegrin »; the ergonomist's rules (1) to (4); cases K3643 to K3645): the hovered one; the aerodromes TOUCHED on this screen (`S.vfrKept`, a set for the mounting,
+  bounded to `KEPT_ADS` (8): the oldest touched leaves when a ninth comes, touching one again makes it the newest; a second touched never removes the first; the
+  sheet is the last touched, `S.vfrPin`; ✕ or Escape, `unpinAd`, removes THAT one; another content over the sheet, `releaseAd` alone, leaves it; « Nouveau vol »
+  does not empty it); in the VFR view the departure, the arrival and the alternate; and at the zoom of the reporting points (`S.vfrZoom.vrp`, the
+  existing threshold) with « Points de report VFR » or « Tours de piste VFR » ticked, the aerodromes drawn in the view, the `VIEW_ADS` (6) nearest to its centre
+  (`vfrViewSync`, from the aerodromes of the last full drawing, at rest only: a gesture reads nothing; a set that changes asks one drawing more). Each layer
+  keeps its own box and threshold (the points, links and itineraries `vfrVrpZoom`, which the touched ones escape; the circuits, hands and heads `vfrNear`). The
+  reads they cause are bounded by the same 6, once per aerodrome and mounting: the compilation (`vfrRoutes`); the tracks reviewed and found, the hands and the
+  chart state (`vacTraces`, `vacFound`, `vacCircuits`, `chartState`) only once AeroDB has said in writing that they never compute nor download (`state.js
+  VIEW_TRACKS`, false until then: `viewOnlyAd` stops the loaders of `circuits.js` for an aerodrome of the view alone) — never a VAC download, which stays with a
+  gesture on the aerodrome and the flight. Beyond the 6, an aerodrome keeps the reporting points of the base (the general layer) and is completed as soon as it
+  is touched; no word on screen says it.
 
 - **The VFR views** (SOG-0959, the ergonomist, 18 Dec 2026: « En vue topo, on veut aussi les données vfr »): in this section « the VFR view » is the family `VFR_MODES` (`vfr`, `topo`; `state.js`, also the family of the zoom thresholds, `layers.js`), read through ONE function `vfrView()` by every test of this section (the aerodromes shown, the circuits, the hand arrows, the tag of the VAC). The topographic view shows exactly what the VFR view shows, under the same rules, with no new box; its box « Points de report VFR » starts ticked as in VFR (`vrpPoints: true` in its profile). The mission views on the topographic background are not extended: their box starts unticked as before, and they never draw an aerodrome's VFR content (`drawVfr` is skipped in a mission) (case K1923).
 - **The line « Terrains » at the head of Couches, and the boxes of the signs of the aerodromes** (the ergonomist, 23 Dec 2026, K2857, then 31 Dec 2026, K3558; cases K2934, K3558): the first line of the group of the layers is the title « Terrains » alone; under it (`ul[data-ad-lg]`, `layers.js adLegendSync`), five rows, each a box in the column of the boxes, then the sample painted by `SiaAero.drawAerodrome` through the Map's themed context (the sign as seen on the Map, by day and by night), then its word at the ink and size of the labels (`style.js .mp-ad-lg`): « piste revêtue » and « plan d’eau » from AeroDB (`surfaceWord(key, 'full')`; without it the row is left out), « sans piste revêtue connue » (the white circle: soft OR unknown surface, never « herbe »), « militaire ou privé » (`public: false`, which the AIXM 5 reader gives MIL only, or a State field), « hélistation » (`TX.adHeliKind`, the hospital heliports among them). Each box shows or hides its kind (`adKind`, the order of the painter: heliport, water, military or private, paved, the rest), through the `closed` rule of the drawing (`adHidden`): the aerodromes of the flight (departure, arrival, alternates), the pinned one (a search opens it so) and the consulted one are always drawn. All ticked by default but « hélistation » (`adfHeli`), ticked when AeroDB's flight need asks the heliports for the flight's aircraft type (`aerodb.heliportsOf`, a helicopter); the choice is kept per mode like the other boxes, « Tout remettre » gives the defaults back.

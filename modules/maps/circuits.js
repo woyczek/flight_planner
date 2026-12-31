@@ -15,7 +15,8 @@ import {
   vrpOn,
   circDrawn,
   vfrNear,
-  vfrVrpZoom
+  vfrVrpZoom,
+  viewOnlyAd
 } from './state.js';
 import {
   TX
@@ -137,7 +138,7 @@ export function tracesSanitize(r) {
 /** Lit les tracés relus d'UN terrain une fois par montage (AeroDB : le lanceur de CE poste ; sans lui, ou sans tracé, rien n'est dit). La Carte redessine, et rafraîchit la fiche du
  *  terrain épinglé, seulement quand un tracé arrive. */
 export function loadTraces(icao) {
-  if (!isCode(icao)) return;
+  if (!isCode(icao) || viewOnlyAd(icao)) return; // un terrain de la vue seulement : ses tracés attendent (state.js VIEW_TRACKS)
   S.traces ||= new Map();
   if (S.traces.has(icao)) return;
   S.traces.set(icao, 'loading');
@@ -494,7 +495,7 @@ const FOUND_RETRY = new Set(['busy', 'unavailable', 'paired', 'no-launcher']);
 /** Lit les tracés trouvés d'UN terrain, pour les terrains montrés seulement et seulement quand il n'a aucun tracé relu (la règle de loadTraces ; circuitVerdict l'appelle) ;
  *  la Carte redessinée et la fiche rafraîchie à l'arrivée. */
 function loadFound(icao) {
-  if (!isCode(icao)) return;
+  if (!isCode(icao) || viewOnlyAd(icao)) return;
   S.found ||= new Map();
   S.foundAsk ||= new Set();
   const had = S.found.get(icao);
@@ -679,7 +680,7 @@ const VAC_RETRY_MS = 15000;
  *  redemandée au premier dessin après VAC_RETRY_MS (SOG-0957). À l'arrivée d'une réponse utilisable, la Carte est redessinée (les flèches de main en viennent) et la fiche du
  *  terrain épinglé rafraîchie. */
 function loadVacCircuits(icao) {
-  if (!isCode(icao)) return;
+  if (!isCode(icao) || viewOnlyAd(icao)) return;
   S.vacCirc ||= new Map();
   S.vacCircAt ||= new Map(); // l'heure de la dernière réponse ratée, par terrain
   S.vacCircAsk ||= new Set(); // les terrains dont la demande est en vol
@@ -761,7 +762,7 @@ const recip = id => {
 };
 /** L'état des cartes d'UN terrain sans VAC lue (aerodb.chartState) : { none: vrai seulement quand AeroDB dit « aucune carte » } ; une lecture par montage. */
 function loadChartState(icao) {
-  if (!isCode(icao)) return;
+  if (!isCode(icao) || viewOnlyAd(icao)) return;
   S.chartStates ||= new Map();
   if (S.chartStates.has(icao)) return;
   S.chartStates.set(icao, 'loading');
