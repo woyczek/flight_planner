@@ -671,6 +671,7 @@ RULES = [
     ('frame/aerodb/proc_source.js', ['K2481', 'K22', 'K23', 'K89', 'K382', 'K1366', 'K110', 'K2162', 'K2163', 'K2977', 'K1354'], 'The source of a read of the procedures on request (the SIA eAIP, the UK package, EAD Basic or nothing) and the body of its request, moved out of aerodb.js'),
     ('frame/aerodb/held.js', ['K3101', 'K3103', 'K3104'], 'lookup says absent only of a country the station holds; an unbuilt country is unavailable, zone-not-built; the same with and without the launcher index'),
     ('frame/aerodb/proc_source.js', ['K3579'], 'the automatic read of procedures kept of a past cycle obeys « Tenir ma base à jour d\'office »; absent ones are read'),
+    ('frame/aerodb/ground.js', ['K3580'], 'the automatic read of a ground layer kept of a past cycle obeys « Tenir ma base à jour d\'office »; an absent one is read'),
     ('frame/aerodb/airports.js', ['K3578'], 'an ABSENT position is not 0: reference.place gives no place for a code of the base with a null position'),
     ('frame/aerodb/procedures.js', ['K3578'], 'an ABSENT elevation is not 0: runwayTable takes the elevation of the aerodrome through num'),
     ('frame/aerodb/aerodb.js', ['K3578'], 'an ABSENT number is not 0: the landing reference of a procedure and the delay of a late read go through num'),

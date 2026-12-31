@@ -2099,7 +2099,8 @@
       now,
       valueOf,
       procSource,
-      api
+      api,
+      autoOn: () => loadOwn('flight_need.js', 'AeroDBFlightNeed').then(N => N.autoBase(reader))
     })).catch(e => {
       groundP = null;
       throw e;

@@ -44102,3 +44102,48 @@ console.log(JSON.stringify(R));
     i = src.index('const pick = await P.pick(k, want, auto, api, launcher, no);')
     seg = src[i:src.index("launcher.job('regen/job'", i)]
     c.ok(re.search(r"P\.kept\(k, auto, api, \(\) => loadOwn\('flight_need\.js', 'AeroDBFlightNeed'\)\.then\(N => N\.autoBase\(reader\)\)\)\)\s+return no\('auto-nothing'\)", seg) is not None, seg[:300], 'fetchProcedures asks `kept` after the choice of the source and before the job, with the frame\u2019s `autoBase(reader)`, and answers auto-nothing', what='wired')
+
+
+@case('K3580', "« Tenir ma base à jour d'office » decides the automatic read of the GROUND layer that would REPLACE a kept one (the ergonomist, 31 Dec 2026, the same rule as for the procedures: what counts is whether the item is ALREADY kept): `readGroundAuto(icao)` does not start the job `ground/fetch` when the file of the aerodrome is there (a layer kept, the launcher does not say it current) and the box is unticked (`autoOn()` is `false`: answer `{ ok: true, icao, kept: true }`, nothing announced); an ABSENT layer is read whatever the box says; a ticked box, a key that cannot be read, or a layer the launcher says current (as before: `current: true`, no job) change nothing",
+      'K', tags=('aerodb',), static=True,
+      rule="the ergonomist, 31 Dec 2026 (via Settings and Features): « fichier présent d'un cycle passé + `readAutoBase` faux → pas de lecture ; fichier absent → lecture toujours »")
+def k3580(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = r"""globalThis.window = globalThis;
+const fs = require('fs');
+(0, eval)(fs.readFileSync('__ROOT__/frame/aerodb/ground.js', 'utf8'));
+(async () => {
+  const R = {};
+  const run = async (name, { held = false, file = true, autoOn }) => {
+    const calls = [];
+    const launcher = { info: () => ({}), job: async (route, body) => { calls.push(body.verb); return body.verb === 'state' ? { result: { ok: true, held: held ? { LFPG: true } : {} } } : { result: { ok: false, reason: 'no-data' } }; } };
+    const svc = window.AeroDBGround.create({ read: async () => null, reader: {}, revs: {}, launcher, emit() {}, now: () => 1e12, valueOf: v => v, procSource: async () => null,
+      api: { ground: async () => file ? { icao: 'LFPG', items: [] } : null }, ...(autoOn ? { autoOn } : {}) });
+    const out = await svc.readGroundAuto('LFPG');
+    R[name] = [calls.filter(v => v === 'fetch').length, out.ok === true ? (out.kept ? 'kept' : out.current ? 'current' : 'ok') : out.reason];
+  };
+  await run('keptOff', { autoOn: async () => false });
+  await run('keptOn', { autoOn: async () => true });
+  await run('keptDefault', {});
+  await run('absentOff', { file: false, autoOn: async () => false });
+  await run('currentOff', { held: true, autoOn: async () => false });
+  await run('throws', { autoOn: async () => { throw new Error('x'); } });
+  await run('throwsSync', { autoOn: () => { throw new Error('x'); } });
+  await run('nullKey', { autoOn: async () => null });
+  console.log(JSON.stringify(R));
+})().catch(e => console.log('ERR', e.stack.slice(0, 400)));
+""".replace('__ROOT__', str(c.root).replace('\\', '/'))
+    run = subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(run.stdout.strip().startswith('{'), run.stdout[:400] + run.stderr[-300:], 'the script prints its answer', what='script')
+    o = json.loads(run.stdout.strip().splitlines()[-1])
+    c.eq(o['keptOff'], [0, 'kept'], 'a ground layer kept (its file is there, not current) + box unticked: no job, nothing announced', what='kept off')
+    c.eq((o['keptOn'][0], o['keptDefault'][0], o['throws'][0], o['throwsSync'][0], o['nullKey'][0]), (1, 1, 1, 1, 1), 'a ticked box, no `autoOn` given, a key that cannot be read or that says nothing: the layer is read', what='ticked')
+    c.eq(o['absentOff'][0], 1, 'an ABSENT ground layer is read whatever the box says', what='absent')
+    c.eq(o['currentOff'], [0, 'current'], 'a layer the launcher says current: no job, `current: true`, as before', what='current')
+    src = (c.root / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
+    c.ok("autoOn: () => loadOwn('flight_need.js', 'AeroDBFlightNeed').then(N => N.autoBase(reader))" in src, 'autoOn', 'aerodb.js lends the ground service the frame\u2019s `autoBase(reader)`', what='wired')
