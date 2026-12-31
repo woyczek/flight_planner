@@ -28533,3 +28533,26 @@ def k3646(c):
     c.shot(f'K3646_fleches_{c.width}.png')
     c.check_errors()
 
+
+
+_K3638_JS = r"""async () => { const L = await import('/modules/maps/lib/label_place.js');
+  const ctx = document.createElement('canvas').getContext('2d'), toC = (lat, lon) => ({ x: lon * 10000, y: -lat * 10000 });
+  const rot = arrows => { const tr = { kind: 'circuit', label: '', segments: [[{ lat: 46, lon: 0 }, { lat: 46, lon: 0.01 }]], arrows },
+    at = { boxes: [{ cx: 50, cy: -460000 }] };
+    L.labelAstride(ctx, toC, tr, at, { w: 12, h: 12 }, [], null);
+    return Math.round(((at.boxes[0]?.rot || 0) * 180 / Math.PI + 360) % 360) };
+  const arr = (az, lat = 46) => ({ lat, lon: 0.005, az });
+  return { along: rot([arr(90)]), against: rot([arr(270)]), across: rot([arr(0)]), far: rot([arr(90, 46.01)]), split: rot([arr(90), arr(270)]), none: rot([]) } }"""
+
+
+@case('K3638', 'A circuit\'s aircraft sign turns along its branch, nose to the sense the chart\'s ARROWS give (the reader\'s arrows with an azimuth), when the reader gave '
+      'no hand; no arrow on the branch, an arrow across it or arrows that disagree: the sign stays upright (it never lies)', 'K', tags=('maps',), designs=('standard',),
+      night=False, screens=False,
+      rule="The user, LFRN, 31 Dec 2026: « il n'est surtout pas « tourné » dans l'axe du vol »; the ergonomist: the sense is read on the nearest arrow of the "
+           "branch (sign of the dot product), nothing when none is in reach or it is nearly perpendicular; invented track")
+def k3638(c):
+    c.open('maps')
+    r = c.page.evaluate(_K3638_JS)
+    c.eq([r['along'], r['against']], [90, 270], 'an arrow along the branch turns the sign nose forward; against: the other way (red before: 0, upright)', what='turned')
+    c.eq([r['across'], r['far'], r['split'], r['none']], [0, 0, 0, 0], 'across, out of reach, disagreeing, none: upright', what='upright')
+    c.check_errors()

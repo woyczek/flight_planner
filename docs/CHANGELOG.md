@@ -57,6 +57,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Map: an approach that already ends on a runway threshold is no longer drawn on to the threshold of another arrival runway chosen in the flight.
 - Map: a runway band is drawn only between two thresholds that are a plausible pair (distance and axis); a wrong pair shows the runway numbers alone. Fuel: the Little Navmap line names a chosen transition by its own name.
 - Missions: « Tirer au sort » prefers the missions never flown, then the ones you dropped, then the flown ones, and says which on the drawn card; a filter with no mission says so.
+- Map: a VFR circuit's aircraft sign now turns with the arrows printed on the chart when the reader gives no hand.
 - Map: VFR departures and arrivals read on the charts follow the « VFR reporting points » box (no longer the circuits box), and a departure whose hand is not given has an arrow head at its far end.
 - Map, charts of an aerodrome: a visual landing chart (VAC or VACH page titled « atterrissage à vue ») is now named « Visual landing » instead of « Visual approach », like the page before it (case K3635).
 - Map, layers: each sign of « Terrains » is now a box that shows or hides its kind of aerodrome (paved, no known paved runway, water, military or private, heliport); the flight's aerodromes are always drawn; heliports are ticked by default for a helicopter only (cases K3558, K2934).

@@ -77,6 +77,48 @@ export function farEnd(a, b, ad, ratio = SENSE_RATIO) {
   return da < db ? 1 : -1;
 }
 
+/** The sense of each sub-path of a track read on the ARROWS the chart prints (the reader's `arrows: [{ lat, lon, az }]`, LFRN, the ergonomist, 31 Dec 2026): an arrow
+ *  lying on a segment (ARROW_ON px) and along it (|cos| ≥ ARROW_COS) votes +1 when it points in the order of the points, -1 against; a sub-path takes the sense of its
+ *  votes when they all agree, 0 otherwise or without a vote — the sign then stays upright, it never lies. `own`: the segments { a, b, k } (k: the sub-path). */
+const ARROW_ON = 8,
+  ARROW_COS = .7;
+
+export function arrowSenses(own, tr, toC) {
+  const votes = new Map();
+  for (const a of Array.isArray(tr.arrows) ? tr.arrows.slice(0, 64) : []) {
+    const p = toC(a.lat, a.lon),
+      r = a.az * Math.PI / 180,
+      // the same direction as the painter gives the head (trace_paint.js)
+      k = toC(a.lat + .0005 * Math.cos(r), a.lon + .0005 * Math.sin(r) / Math.max(.2, Math.cos(a.lat * Math.PI / 180))),
+      L = Math.hypot(k.x - p.x, k.y - p.y);
+    if (!(L > 0) || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+    const ax = (k.x - p.x) / L,
+      ay = (k.y - p.y) / L;
+    let best = null;
+    for (const s of own) {
+      const vx = s.b.x - s.a.x,
+        vy = s.b.y - s.a.y,
+        l2 = vx * vx + vy * vy;
+      if (!l2) continue;
+      const t = Math.max(0, Math.min(1, ((p.x - s.a.x) * vx + (p.y - s.a.y) * vy) / l2)),
+        d = Math.hypot(s.a.x + vx * t - p.x, s.a.y + vy * t - p.y);
+      if (d <= ARROW_ON && (!best || d < best.d)) best = {
+        d,
+        s,
+        cos: (ax * vx + ay * vy) / Math.sqrt(l2)
+      };
+    }
+    if (!best || Math.abs(best.cos) < ARROW_COS) continue;
+    const v = votes.get(best.s.k) || new Set();
+    v.add(Math.sign(best.cos));
+    votes.set(best.s.k, v);
+  }
+  return k => {
+    const v = votes.get(k);
+    return v && v.size === 1 ? [...v][0] : 0;
+  };
+}
+
 function senseOf(own, tr, ad) {
   if (tr.arrows === 'end') return 1;
   if (!ad || !own.length || !['departure', 'arrival'].includes(tr.phase)) return 0;
@@ -85,8 +127,15 @@ function senseOf(own, tr, ad) {
 }
 
 export function labelAstride(ctx, toC, tr, at, sg, others, ad = null) {
-  const own = segsOf(toC, tr),
-    sense = sg ? senseOf(own, tr, ad) : 0;
+  // the segments with their sub-path (k), for the sense read on the chart's arrows
+  const own = (tr.segments || []).flatMap((seg, k) => segsOf(toC, {
+      segments: [seg]
+    }).map(s => ({
+      ...s,
+      k
+    }))),
+    sense = sg ? senseOf(own, tr, ad) : 0,
+    byArrow = sg && !sense ? arrowSenses(own, tr, toC) : () => 0;
   ctx.save();
   ctx.font = LABEL_FONT;
   const tw = tr.label ? Math.ceil(ctx.measureText(tr.label).width) : 0;
@@ -108,6 +157,7 @@ export function labelAstride(ctx, toC, tr, at, sg, others, ad = null) {
         if (!best || d < best.d) best = {
           ...p,
           d,
+          k: s.k,
           ux: vx / (Math.sqrt(l2) || 1),
           uy: vy / (Math.sqrt(l2) || 1)
         };
@@ -117,7 +167,8 @@ export function labelAstride(ctx, toC, tr, at, sg, others, ad = null) {
     // the place of a point of the track: the sign centred on it, the text on the right or on the left
     place = (p, bare, left) => {
       // the sign turned along its track (nose to the sense of the travel): the box holds the turned sign; the text stays horizontal
-      const rot = sg && sense && p.ux !== undefined ? Math.atan2(sense * p.uy, sense * p.ux) + Math.PI / 2 : 0,
+      const sn = sense || byArrow(p.k),
+        rot = sg && sn && p.ux !== undefined ? Math.atan2(sn * p.uy, sn * p.ux) + Math.PI / 2 : 0,
         sgw = sg ? Math.abs(sg.w * Math.cos(rot)) + Math.abs(sg.h * Math.sin(rot)) : 0,
         sgh = sg ? Math.abs(sg.w * Math.sin(rot)) + Math.abs(sg.h * Math.cos(rot)) : 0,
         h = sg ? Math.max(15, sgh + 2 * SIGN_PAD) : 15,
@@ -169,6 +220,7 @@ export function labelAstride(ctx, toC, tr, at, sg, others, ad = null) {
         }
       }
       return t0 > t1 ? null : {
+        k: s.k,
         a: {
           x: s.a.x + dx * t0,
           y: s.a.y + dy * t0
@@ -184,6 +236,7 @@ export function labelAstride(ctx, toC, tr, at, sg, others, ad = null) {
     for (const t of SLIDE) pts.push({
       x: s.a.x + (s.b.x - s.a.x) * t,
       y: s.a.y + (s.b.y - s.a.y) * t,
+      k: s.k,
       ux: (s.b.x - s.a.x) / (Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) || 1),
       uy: (s.b.y - s.a.y) / (Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) || 1)
     });
