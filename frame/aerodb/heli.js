@@ -149,12 +149,17 @@
    *  contredit pas le nom (la fiche d'une hélistation n'en donne pas toujours). */
   function samePlace(a, b) {
     if (fold(a?.name || a?.id) !== fold(b?.name || b?.id) || !fold(a?.name || a?.id)) return false;
-    if (!(placed(a?.lat) && placed(a?.lon) && placed(b?.lat) && placed(b?.lon))) return true;
+    const m = distM(a, b);
+    return m === null ? true : m <= SAME_PLACE_M;
+  }
+  /** The distance in metres between two records when BOTH are placed (haversine), else null. */
+  function distM(a, b) {
+    if (!(placed(a?.lat) && placed(a?.lon) && placed(b?.lat) && placed(b?.lon))) return null;
     const rad = Math.PI / 180,
       dLat = (b.lat - a.lat) * rad,
       dLon = (b.lon - a.lon) * rad,
       h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
-    return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h))) <= SAME_PLACE_M;
+    return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
   }
   /** The code of ONE heliport of the base (`h`: { id, icao, name } of a record), from the list, by NAME — the rule of the ergonomist, 22 Dec 2026, which amends « the name never links » of 9 Dec:
    *  the folded name (accents, case, blanks) is strictly equal AND exactly ONE row of the list bears it AND exactly ONE heliport WITHOUT a code of the base bears it AND no record of the base already
@@ -170,12 +175,13 @@
     const n = fold(h?.name || h?.id),
       codeless = r => r?.type === 'HP' && !CODED.test(String(r.icao || '').toUpperCase()) && !CODED.test(String(r.id || '')
         .toUpperCase());
-    const no = (why, name) => ({
+    const no = (why, name, more) => ({
       state: 'not-in-list',
       why,
       ...(name ? {
         name: String(name).slice(0, 120)
-      } : {})
+      } : {}),
+      ...(more || {})
     });
     if (!n) return no('none');
     const words = n.split(' '),
@@ -209,7 +215,24 @@
         return how === 'equal' ? w.join(' ') === n : w.length >= 2 && begins(keyOf(inList[0]).split(' '), w);
       };
       if (rows.filter(r => codeless(r) && mine(r)).length !== 1) return no('several-in-base');
-      if (carriers.length) return no('code-taken');
+      if (carriers.length) {
+        // the code of the line is the one of ANOTHER record: it is NAMED with its distance, nothing is linked (the ergonomist, 31 Dec 2026: two platforms of one hospital exist, the pilot judges and opens its card)
+        const far = carriers.map(r => ({
+          r,
+          m: distM(h, r)
+        })).sort((a, b) => (a.m ?? Infinity) - (b.m ?? Infinity))[0];
+        return no('code-taken', null, {
+          listCode: inList[0].id, // `code` stays absent: no code is linked
+          carrier: {
+            name: String(far.r.name || far.r.id || '').slice(0, 120),
+            ...(placed(far.r.lat) && placed(far.r.lon) ? {
+              lat: +far.r.lat,
+              lon: +far.r.lon
+            } : {}),
+            m: far.m === null ? null : Math.round(far.m)
+          }
+        });
+      }
     }
     return {
       state: 'linked',

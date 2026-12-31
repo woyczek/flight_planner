@@ -43965,13 +43965,13 @@ R.same = [H.samePlace(carrier(), twin()), H.samePlace(carrier(), twin({ lat: 45.
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), tt = l => l[0];
 const sentence = async why => {
   const box = { innerHTML: '', onclick: null };
-  await window.AeroDBHeliBlock({ heliportCode: async () => ({ state: 'not-in-list', why }), sources: () => null }, null, box, { tt, esc, heliport: { name: 'X' }, onCode() {} });
+  await window.AeroDBHeliBlock({ heliportCode: async () => ({ state: 'not-in-list', why, ...(why === 'code-taken' ? { listCode: 'LF999', carrier: { name: 'VILLEX CENTRE HOSPITALIER', lat: 45, lon: 2, m: 110 } } : {}) }), sources: () => null }, null, box, { tt, esc, heliport: { name: 'X' }, onCode() {} });
   return [(box.innerHTML.match(/data-why="(\w+)"/) || [])[1], (box.innerHTML.match(/<p[^>]*>([^<]*)<\/p>/) || [])[1]];
 };
 (async () => {
   R.block = [await sentence('none'), await sentence('several-in-list'), await sentence('several-in-base'), await sentence('code-taken')];
   const W = window.AeroDBHeliBlock.W;
-  R.words = [W.several.length === 4 && W.taken.length === 4, new Set([...W.several, ...W.taken, ...W.notThere]).size === 12, W.several[1], W.taken[1], W.taken[2], W.taken[3]];
+  R.words = [W.several.length === 4, new Set([...W.several, ...W.notThere]).size === 8, W.several[1]];
   console.log(JSON.stringify(R));
 })().catch(e => console.log('ERR', e.stack.split('\n').slice(0, 4).join(' | ')));
 """.replace('__ROOT__', str(c.root).replace('\\', '/'))
@@ -43987,8 +43987,76 @@ const sentence = async why => {
     c.eq(o['manyCodeless'], ['linked', 'LF999', None], 'several codeless records of the name AND a carrier of the same place: the carrier wins (linked)', what='many codeless')
     c.eq((o['noCarrierTwo'], o['noCarrierOne']), (['not-in-list', None, 'several-in-base'], ['linked', 'LF999', None]), 'with no carrier the four conditions are those of before: two codeless of the name \u2192 several-in-base, one \u2192 linked', what='no carrier')
     c.eq(o['same'], [True, False, False, True, False, False], 'samePlace: 100 m yes; 5 km no; another name no; a null latitude does not contradict; nothing named no; (0, 0) is a place, far', what='same place')
-    c.eq(o['block'], [['none', 'Aucune ligne de la liste du SIA ne porte ce nom\u202f: pas de carte pour cette hélistation.'], ['several', 'Plusieurs hélistations portent ce nom\u202f: le code ne peut pas être choisi.'], ['several', 'Plusieurs hélistations portent ce nom\u202f: le code ne peut pas être choisi.'], ['taken', 'Ce nom est dans la liste du SIA, mais son code est déjà celui d\u2019une autre hélistation.']], 'one sentence per reason: none keeps the sentence it had; several; taken (the ergonomist\u2019s words)', what='sentences')
-    c.eq(o['words'], [True, True, 'Several heliports carry this name: the code cannot be chosen.', 'This name is in the SIA list, but its code already belongs to another heliport.', 'Dieser Name steht in der SIA-Liste, sein Code gehört aber bereits zu einem anderen Hubschrauberlandeplatz.', 'Este nombre está en la lista del SIA, pero su código ya es el de otro helipuerto.'], 'four languages, all different', what='words')
+    c.eq(o['block'], [['none', 'Aucune ligne de la liste du SIA ne porte ce nom\u202f: pas de carte pour cette hélistation.'], ['several', 'Plusieurs hélistations portent ce nom\u202f: le code ne peut pas être choisi.'], ['several', 'Plusieurs hélistations portent ce nom\u202f: le code ne peut pas être choisi.'], ['taken', 'Le code de ce nom dans la liste du SIA, LF999, est déjà celui de «\u202fVILLEX CENTRE HOSPITALIER\u202f», à 110\u00a0m d\u2019ici.']], 'one sentence per reason: none keeps the sentence it had; several; taken (the ergonomist\u2019s words)', what='sentences')
+    c.eq(o['words'], [True, True, 'Several heliports carry this name: the code cannot be chosen.'], 'four languages, all different (the sentence of a code already taken is in K3687)', what='words')
+
+
+@case('K3687', "A heliport code already taken is NAMED, with its distance, and the code is the gesture (the ergonomist, 31 Dec 2026): `linkByName` answers `code-taken` with `listCode` and `carrier` { name (bounded 120), lat, lon, m } of the NEAREST carrier, no `code` (nothing is linked) ; the block says ONE sentence in four languages, with the distance in m (rounded to 10, 10 at least) under 1 km and in km with one decimal beyond, none when a record is not placed ; `{code}` is a <button data-heli-open> only when the host gave `onOpen` and the carrier is placed, plain text otherwise ; a click calls `onOpen({ code, name, lat, lon })` once ; the name of the other is third-party text, written escaped",
+      'K', tags=('aerodb', 'heli'), static=True,
+      rule="the ergonomist, 31 Dec 2026 (the sentence of `code-taken` replaces `W.taken`; « {code} est le GESTE » ; « jamais un mécanisme neuf » : the Map's `onOpen`, Features' proposal in the shape of `onCode`) ; invented records only")
+def k3687(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = r"""globalThis.window = globalThis;
+const fs = require('fs'), d = '__ROOT__/frame/aerodb/';
+(0, eval)(fs.readFileSync(d + 'words.js', 'utf8') + '\n' + fs.readFileSync(d + 'heli.js', 'utf8') + '\n' + fs.readFileSync(d + 'heli_block.js', 'utf8'));
+const H = window.AeroDBHeli;
+const items = [{ id: 'LF999', alias: 'LFH999', name: 'VILLEX CENTRE HOSPITALIER', hospital: true }];
+const near = { id: 'LF999', icao: '', name: 'VILLEX AUTRE', lat: 45.0, lon: 2.0, type: 'HP' };
+const far = { id: 'x', icao: 'LF999', name: 'VILLEX LOIN', lat: 45.05, lon: 2.0, type: 'HP' };
+const mine = { id: 'Villex Centre Hospitalier', icao: '', name: 'Villex Centre Hospitalier', lat: 45.001, lon: 2.0, type: 'HP' };
+const R = {};
+const a = H.linkByName(items, [far, near, mine], mine);
+R.answer = [a.state, a.why, a.code === undefined, a.listCode, a.carrier.name, a.carrier.lat, a.carrier.lon, a.carrier.m];
+const b = H.linkByName(items, [near, { ...mine, lat: null }], { ...mine, lat: null });
+R.noPosition = [b.why, b.carrier.m, b.carrier.lat];
+const hostile = H.linkByName(items, [{ ...near, name: 'X'.repeat(300) }, mine], mine);
+R.bound = hostile.carrier.name.length;
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const run = async (answer, lang, withOpen) => {
+  const box = { innerHTML: '', onclick: null }, opened = [];
+  const o = { tt: l => l[lang], esc, heliport: { name: 'X' }, onCode() {} };
+  if (withOpen) o.onOpen = x => opened.push(x);
+  await window.AeroDBHeliBlock({ heliportCode: async () => answer, sources: () => null }, null, box, o);
+  const html = box.innerHTML;
+  let clicked = null;
+  if (box.onclick && html.includes('data-heli-open')) { box.onclick({ target: { closest: s => s === '[data-heli-open]' ? {} : null } }); clicked = opened.slice(); }
+  return { html, clicked };
+};
+const ans = (m, over = {}) => ({ state: 'not-in-list', why: 'code-taken', listCode: 'LF999', carrier: { name: 'VILLEX <b>AUTRE</b>', lat: 45, lon: 2, m, ...over } });
+(async () => {
+  const text = h => h.replace(/<button[^>]*>([^<]*)<\/button>/, '[$1]').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  R.langs = [];
+  for (let i = 0; i < 4; i++) R.langs.push(text((await run(ans(110), i, true)).html));
+  R.noDist = text((await run(ans(null), 0, true)).html);
+  R.dist = [];
+  for (const m of [4, 114, 996, 1000, 1432, 12345]) R.dist.push(text((await run(ans(m), 1, false)).html).match(/, ([^,]*) from here/)?.[1] || null);
+  const withOpen = await run(ans(110), 0, true), without = await run(ans(110), 0, false), unplaced = await run(ans(110, { lat: undefined, lon: undefined }), 0, true);
+  R.button = [withOpen.html.includes('<button type="button" class="f-link" data-heli-open>LF999</button>'), without.html.includes('data-heli-open'), unplaced.html.includes('data-heli-open'), without.html.includes('LF999')];
+  R.clicked = withOpen.clicked;
+  R.escaped = [withOpen.html.includes('<b>'), withOpen.html.includes('&lt;b&gt;AUTRE&lt;/b&gt;')];
+  console.log(JSON.stringify(R));
+})().catch(e => console.log('ERR', e.stack.split('\n').slice(0, 4).join(' | ')));
+""".replace('__ROOT__', str(c.root).replace('\\', '/'))
+    run = subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    o = json.loads(run.stdout.strip().splitlines()[-1])
+    c.eq(o['answer'][:7], ['not-in-list', 'code-taken', True, 'LF999', 'VILLEX AUTRE', 45.0, 2.0], 'the answer names the NEAREST of the two carriers, with the code of the list; no `code` (nothing is linked)', what='answer')
+    c.ok(110 <= o['answer'][7] <= 112, o['answer'][7], 'the distance of the mine at 0.001° of latitude: about 111 m', what='metres')
+    c.eq((o['noPosition'], o['bound']), ([ 'code-taken', None, 45.0], 120), 'a heliport that is not placed: no distance (null), the carrier still named; the name of the other is bounded to 120', what='no position')
+    c.eq(o['langs'], ['Le code de ce nom dans la liste du SIA, [LF999], est déjà celui de «\u202fVILLEX <b>AUTRE</b>\u202f», à 110\u00a0m d\u2019ici.',
+                      'The code of this name in the SIA list, [LF999], already belongs to \u201cVILLEX <b>AUTRE</b>\u201d, 110\u00a0m from here.',
+                      'Der Code dieses Namens in der SIA-Liste, [LF999], gehört bereits zu \u201eVILLEX <b>AUTRE</b>\u201c, 110\u00a0m von hier.',
+                      'El código de este nombre en la lista del SIA, [LF999], ya es el de «VILLEX <b>AUTRE</b>», a 110\u00a0m de aquí.'], 'the sentence of the ergonomist in the four languages, the code in the place of the gesture', what='four languages')
+    c.eq(o['noDist'], 'Le code de ce nom dans la liste du SIA, [LF999], est déjà celui de «\u202fVILLEX <b>AUTRE</b>\u202f».', 'no distance when a record is not placed: the same sentence without the distance', what='no distance')
+    c.eq(o['dist'], ['10\u00a0m', '110\u00a0m', '1\u00a0km', '1\u00a0km', '1.4\u00a0km', '12.3\u00a0km'], 'metres rounded to 10 and 10 at least under 1 km, kilometres with one decimal beyond', what='distances')
+    c.eq(o['button'], [True, False, False, True], 'a button only with onOpen and a placed carrier; the code is text otherwise', what='button')
+    c.eq(o['clicked'], [{'code': 'LF999', 'name': 'VILLEX <b>AUTRE</b>', 'lat': 45, 'lon': 2}], 'a click calls onOpen once with the carrier', what='click')
+    c.eq(o['escaped'], [False, True], 'the name of the other is written escaped, never as HTML', what='escaped')
 
 
 @case('K3576', "The heliport-code block never says « list absent » for a READ THAT FAILED (the ergonomist, 31 Dec 2026, Bordeaux Pellegrin: « jamais « liste absente » quand le fichier est là; `asked()` ne transforme plus toute exception en absence »): when `heliportCode` throws, the block reads AGAIN once by itself under « Lecture de la liste… » (no button: what can be reread by itself is reread), and a second failure draws state `unreadable` — « La liste des hélistations du SIA n'a pas pu être lue. » in four languages and ONE button « Réessayer » (the common word, written once in words.js, which base_absent.js reads too); the button reads again, a success hides the block and calls `onCode`; an answer of the list (not-in-list, linked, no list) is still drawn as before; a first failure healed by the automatic reread draws nothing wrong",
