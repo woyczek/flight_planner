@@ -167,7 +167,10 @@ export async function loadBase({
   if (!invented && window.AeroDB) {
     try {
       const db = window.AeroDB.create({
-        reader: window.AeroDB.fetchReader()
+        // the folder that holds data/: given from here, the default would be worked out from the page's own depth
+        reader: window.AeroDB.fetchReader({
+          root: new URL('../../../', import.meta.url).href
+        })
       });
       if ((await db.aerodromes({
           bbox: HOME_BOX

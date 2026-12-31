@@ -56,6 +56,7 @@ let db, real, ctx, env, pool, view = {
   mode = null,
   typing = null, // start of the word being typed: the reading leaves it out until it is finished
   writing = false,
+  spaced = false, // the last thing typed is a space at the end of the text
   known = {
     dep: '',
     arr: ''
@@ -126,6 +127,9 @@ async function refresh() {
   const variation = e.here ? await db.magVar(e.here.lat, e.here.lon) || 0 : 0,
     said = await pointNames(db, text, picked);
   if (turn !== seq) return;
+  // an aerodrome typed after the departure ends the route: nothing is proposed until another letter (Ctrl+Space asks)
+  if (spaced && found.arr && !holesOf(text).length) open = false;
+  spaced = false;
   known = found;
   named = said;
   ctx = c;
@@ -411,6 +415,7 @@ ta.addEventListener('input', () => {
   open = true;
   const c = contextAt(ta.value, ta.selectionStart, ta.selectionEnd);
   typing = c.prefix ? c.start : null;
+  spaced = !c.prefix && ta.selectionStart === ta.value.length && /\s$/.test(ta.value);
   refresh();
 });
 ta.addEventListener('keydown', e => {
@@ -523,7 +528,10 @@ $('info').addEventListener('click', () => {
   box.hidden = !box.hidden;
   $('info').setAttribute('aria-expanded', String(!box.hidden));
 });
-window.addEventListener('resize', () => paintMap());
+window.addEventListener('resize', () => {
+  if (!list.hidden) placeList(); // a turned phone or a narrowed window: the list is placed again
+  paintMap();
+});
 
 // `#essai` forces the invented base
 loadBase({

@@ -84,6 +84,12 @@ button:disabled {
   min-height: 32px;
   font-size: 13px
 }
+#fromFile {
+  margin: 0
+}
+#fromFile[hidden] {
+  display: none
+}
 #help {
   flex-basis: 100%;
   background: var(--card);
@@ -416,6 +422,12 @@ button:disabled {
 <body>
 <div class="note"><b>Maquette&#8239;: écrire la route</b><span>Rien n’est enregistré.</span><span id="which"></span>
   <button type="button" id="other" hidden></button></div>
+<p id="fromFile" class="note" role="alert" hidden><b>La page ne peut pas démarrer.</b><span>Elle a été ouverte comme un
+    fichier&#8239;: ouvrez-la par un serveur local, comme celui du lanceur.</span></p>
+<script>
+// opened from the disk, the browser loads none of the module scripts: say so instead of staying mute
+if (!/^https?:$/.test(location.protocol)) document.getElementById('fromFile').hidden = false;
+</script>
 <div class="page">
   <div class="tools">
     <button type="button" id="tplY" disabled>Vol Y&#8239;: IFR puis VFR</button>
