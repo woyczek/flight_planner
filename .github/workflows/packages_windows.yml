@@ -81,6 +81,7 @@ on:
       # the compiled module the installer lays: its sources, its recipe, the judge of its three files, its trial
       - 'desktop/installed/shipped_module.py'
       - 'desktop/installed/windows_engine_trial.ps1'
+      - 'desktop/installed/windows_screen.ps1'
       - '.github/workflows/farm_route_core.yml'
       # the build itself, the archive of the trial it starts from, and the judge of that archive (section 16)
       - '.github/workflows/farm_installer_windows.yml'
@@ -190,6 +191,50 @@ jobs:
           $package = (Get-Item out\*.msi).FullName
           & desktop\installed\windows_trial.ps1 -Step remove -Package $package -Files (Resolve-Path out\sog-suite-windows-files.json) -Scratch "$env:RUNNER_TEMP\trial"
           exit $LASTEXITCODE
+  screen:
+    name: msi, what Windows shows when it is opened (read, nothing answered)
+    needs: msi
+    # A READING, asked by the ergonomist (31 Dec 2026): the release page may name a button of Windows only if a
+    # machine showed it. On the Windows 11 image, the installer of this run is given the mark a browser writes on a
+    # file it took (the mark is ADDED) and opened as a double-click opens it; the windows that appear are listed
+    # with their words, and the screen is kept as pictures (an artifact of seven days). No window is answered, no
+    # key is sent; the job fails if the suite is installed at the end, and on nothing else it reads. The network of
+    # the machine is left as it is: Windows may ask its own service about the file; the suite is never started here.
+    # What is read is the screen of a machine of GitHub (an administrator account, an image in English): never an
+    # advice to a pilot, and nothing here is a way round a protection
+    runs-on: windows-11-arm
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /desktop/installed/
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sog-suite-windows-installer
+          path: out
+      - name: The installer of this run
+        shell: bash
+        run: |
+          (cd out && sha256sum -c SHA256SUMS.txt)
+          test "$(ls out/*.msi | wc -l)" = 1
+      - name: Opened as a file taken with a browser, the windows read, nothing answered
+        run: |
+          $package = (Get-Item out\*.msi).FullName
+          & desktop\installed\windows_screen.ps1 -Package $package -Out "$env:RUNNER_TEMP\screen"
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: sog-suite-windows-screen
+          path: ${{ runner.temp }}/screen/
+          retention-days: 7
+          if-no-files-found: warn
   engine:
     name: msi on x86_64, the compiled module loaded
     needs: msi
