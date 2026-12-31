@@ -4077,6 +4077,108 @@ def k2131(c):
     c.check_errors()
 
 
+@case('K3666', 'A job started by a gesture whose page SAYS ITS OWN result gives no second note at its end (the gesture says so at launch: `opts.announced === true` of ctx.launcher.job, carried by the event sog-job-start — a closed flag, never a list of names), and an end count is never written without its unit (no unit: « finished. » alone); a job that FAILS is still said, flagged or not', 'K',
+      designs=('standard',), screens=False, night=False, langs4=True, tags=('frame', 'launcher'),
+      rule='31 Dec 2026 (SOG-1002, the user, two captures of LFTH: « informations contradictoires » — the page said « LFTH : 11 procédures lues sur 5 pages. » and the work follow-up added « Procédures · Télécharger (eAIP) (LFTH) : terminé — 5. »; the ergonomist): the 5 is `job.done` (PDF documents walked at the last step) sent by the launcher with no unit')
+def k3666(c):
+    lang = c.lang
+    norm = lambda x: re.sub(r'[\s\u00a0\u202f]+', ' ', x).strip()
+    st = {'list': {'ok': True, 'place': None, 'side': None, 'reads': [], 'queue': [], 'locks': []}, 'view': {}, 'n': 0}
+    job = lambda jid, **k: {'id': jid, 'set': 'proc', 'verb': 'eaip-fetch', 'args': {'icao': 'LFTH'}, 'age': 3, 'alive': 'alive', 'cancelling': False, 'author': 'ABC', 'screen': 'data', 'why': '', 'stop': 'clean',
+                            'effect': 'nothing-undone', 'also': '', 'tries': 0, 'step': '', 'done': 0, 'total': 0, 'unit': '', 'background': False, **k}
+
+    def handler(route):
+        u = urllib.parse.urlparse(route.request.url)
+        body = {}
+        if u.path.endswith('/__setup/status'):
+            body = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False}
+        elif u.path.endswith('/__setup/sync-status'):
+            body = {'ok': True, 'repo': True, 'upstream': 'origin/main', 'remote': 'origin', 'ahead': 0, 'behind': 0, 'changedTotal': 0}
+        elif u.path.endswith('/__setup/changes'):
+            body = {'head': 'h1', 'tree': {}}
+        elif u.path.endswith('/__setup/regen/list'):
+            st['n'] += 1
+            body = st['list']
+        elif u.path.endswith('/__setup/regen/job'):
+            body = st['view']
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    notes = "[...document.querySelectorAll('.f-note')].map(n => n.textContent.replace(/[\\s\u00a0\u202f]+/g, ' ').trim())"
+    SEE = "() => { const b = document.getElementById('fSync'), l = document.getElementById('fLimit'), on = b.getClientRects().length > 0; return on ? b.dataset.state : (l.hasAttribute('data-work') ? (l.hasAttribute('data-fail') ? 'workfail' : 'work') : '') }"
+    c.open('help', docs=LEVEL3, wait=False, trigram='ABC')
+    c.until("!!(window.FrameJobsPill && document.getElementById('fSync'))", timeout=20000, what='the frame and the pill')
+    c.wait(800)
+    name = 'Procédures · Télécharger (eAIP) (LFTH)'      # the name the phrase is asked with
+    bare = {'fr': 'terminé.', 'en': 'finished.', 'de': 'beendet.', 'es': 'terminado.'}[lang]
+    # 1. the words: an end count is never written without its unit
+    say = "(rows) => rows.map(([state, done, unit]) => window.FrameJobsView.endSay({ state, done, total: done, unit, result: { ok: true } }, 'Procédures · Télécharger (eAIP) (LFTH)', { t: window.SogFrame.t }))"
+    got = c.js(say, [['done', 5, ''], ['done', 5, 'bogus'], ['done', 5, 'files'], ['cancelled', 5, ''], ['cancelled', 5, 'files']])
+    nodigit = [bool(re.search(r'\d', x)) for x in got]
+    c.eq(nodigit, [False, False, True, False, True], 'a count with no unit (or a unit outside the closed list) is not said: « finished. » alone; with its unit it is said', what='no count without unit')
+    c.ok(norm(got[0]).endswith(norm(bare)) and norm(got[0]) == norm(f'{name}' + (' : ' if lang == 'fr' else ': ') + bare), got[0], 'the phrase without a unit is the name and the bare word of the end', what='bare phrase')
+    # 2. the flag at launch: a closed boolean, carried by the event of the client (the pill reads nothing else)
+    flag = c.js("""async () => {
+      const L = await import('/frame/lib/launcher.js');
+      const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+      const seen = [];
+      addEventListener('sog-job-start', e => seen.push(e.detail));
+      const run = async (opts, n) => {
+        const fake = async (url, init) => {
+          const u = new URL(url);
+          if (!u.pathname.endsWith('/__setup/regen/job')) return json({}, 404);
+          if ((init?.method || 'GET') === 'POST') return json({ ok: true, job: 'f' + n });
+          return json({ id: 'f' + n, state: 'done', result: { ok: true } });
+        };
+        const lc = L.launcherClient({ root: location.origin + '/', fetch: fake, poll: 50, busyEvery: 5000, ui: [() => {}, () => {}, (row) => String(row[0])] }).forModule({ routes: ['regen/job'] });
+        await lc.job('regen/job', { set: 'proc', verb: 'eaip-fetch', args: { icao: 'LF' + n } }, opts);
+      };
+      await run({ announced: true }, 'AA');
+      await run({}, 'BB');
+      await run({ announced: 'yes' }, 'CC');
+      return seen.map(d => [d.id, d.announced === true]);
+    }""")
+    c.eq(flag, [['fAA', True], ['fBB', False], ['fCC', False]], 'the launch says `announced` only for the boolean true (the page says its own result); absent or any other value: not announced', what='flag at launch')
+
+    def start(jid, announced, **k):
+        """The job runs in the list, the page started it (the event of the client of the launcher); the pill reads the list twice while it runs."""
+        st['list']['reads'] = [job(jid, **k)]
+        n0 = st['n']
+        c.js("(d) => dispatchEvent(new CustomEvent('sog-job-start', { detail: d }))", {'id': jid, 'set': 'proc', 'verb': 'eaip-fetch', **({'announced': announced} if announced is not None else {})})
+        for _ in range(60):
+            if st['n'] >= n0 + 2:
+                break
+            c.wait(500)
+        c.eq(st['n'] >= n0 + 2, True, 'the list was read while the job ran', what='read while running')
+        c.js("() => document.querySelectorAll('.f-note').forEach(n => n.remove())")
+
+    def ends(jid, view):
+        st['view'] = {'ok': True, 'id': jid, 'step': '', **view}
+        st['list']['reads'] = []
+        c.wait(3800)
+        return c.js(notes)
+    walked = {'state': 'done', 'done': 5, 'total': 5, 'unit': '', 'result': {'ok': True}}
+    # 3. announced by the page: nothing more is said at the end, whatever the count
+    start('p1', True)
+    got = ends('p1', walked)
+    c.ok(got == [], str(got), 'a job the page announces itself says nothing at its end (the page said « LFTH : 11 procédures lues sur 5 pages. »)')
+    # 4. the same job not announced: said, and WITHOUT the unitless count
+    start('p2', None)
+    got = ends('p2', walked)
+    c.eq(len(got), 1, 'a job the page does not announce is said once', what='one note')
+    c.ok(not re.search(r'\d', got[0]) and got[0].rstrip(' ✕').endswith(norm(bare)), got[0], 'with no unit: « finished. » alone, no « — 5 »', what='bare note')
+    c.shot(f'K3666_{c.width}_{lang}_fin_sans_unite.png')
+    # 5. a flag that is not the boolean true: not announced
+    start('p3', 'yes')
+    got = ends('p3', {**walked, 'unit': 'files'})
+    c.ok(len(got) == 1 and '5' in got[0], str(got), 'a flag that is not the boolean true announces nothing: the job is said, with its count and its unit')
+    # 6. announced and FAILED: still said (the pill keeps the failure until its detail is opened)
+    start('p4', True)
+    st['view'] = {'ok': True, 'id': 'p4', 'state': 'error', 'step': '', 'unit': '', 'done': 0, 'total': 0, 'result': {'ok': False}}
+    st['list']['reads'] = []
+    c.until("(" + SEE + ")() === 'workfail'", timeout=15000, what='an announced job that fails is still said (the pill)')
+    c.check_errors()
+
+
 @case('K2132', 'The end phrase of a job that reads charts says the PAGES it left unread, last, after the cards unread (`result.unreadPages` of the job, a positive integer, absent when there is none): « 3 cartes lues, 2 pages non lues. », « 3 cartes lues, 12 non lues, 2 pages non lues. »; one page is singular (French: 0 and 1 too); a value that is not a positive integer, or a job that does not read charts, says nothing of it', 'K',
       designs=('standard',), screens=False, night=False, langs4=True, tags=('frame', 'launcher'),
       rule="21 Dec 2026 (AeroDB, the relay, the ergonomist): « N page(s) non lue(s) », in the last place of the end phrase; the count is the job's own (`result.unreadPages`, written by base/charts-build { kept: true }), never a subtraction")
