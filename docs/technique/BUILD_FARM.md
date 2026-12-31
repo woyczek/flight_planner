@@ -737,8 +737,15 @@ First run 53006545517 (31 Dec 2026, head `eecf6d4065`): **red by a fault of the 
 launcher. The first play (nothing to read) ended with code 1 after two lines, « Python 3 est introuvable. » and
 « Rien n’est installé. Installez Python 3.11 à 3.14 vous-même … », then the trial compared the two lists of
 packages with `cmp`, which the image of Fedora does not have: the missing tool was read as a change. The two
-other plays did not run. The comparison is now made with `comm`, of coreutils, as elsewhere in the script; not
-run yet in that form.
+other plays did not run. The comparison is now made with `comm`, of coreutils, as elsewhere in the script.
+
+Run 53008291516 (head `9194f75bd8`), green, the three plays read. With nothing to read, with a « o » coming from
+a pipe and with an empty line coming from a pipe, the launcher said the same two lines, « Python 3 est
+introuvable. » and « Rien n’est installé. Installez Python 3.11 à 3.14 vous-même … », asked nothing, and ended
+with code 1; after each play no Python had appeared and the list of the packages was the same. Since then the
+comparison stands alone in its line (in this phase and in the trial of the upgrade): that shell has no
+`pipefail`, and a `comm` that failed at the head of a pipe would have given no line, read as « nothing changed »
+(Sécurisation's remark); not run yet in that form.
 
 Played on 31 Dec 2026, head `824964de85`: `packages_linux.yml` run 52962573516, `packages_windows.yml` run
 52962573443, `packages_macos.yml` run 52962573436, green. **The two names are the right ones.** Ubuntu 24.04: the
