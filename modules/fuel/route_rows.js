@@ -297,16 +297,24 @@ export const rowLabel = r => (r.type === 'place' || r.type === 'dist' ? [r.where
   r.note
 ]).filter(Boolean).join(' · ');
 
+/** The identifier and the name of a place as they are searched, made once: a list is filtered at every keystroke. */
+const searched = p => p.searched || (p.searched = {
+  id: fold(p.id),
+  name: p.name ? ` ${plain(p.name)}` : ''
+});
+
 /** The places that answer the letters typed: the exact identifier first, then identifiers that begin with them, then (from two
  *  letters) names; the nearest first in each. */
 export function matchPlaces(places, prefix, here) {
   const q = fold(prefix),
+    inName = q.length >= 2 ? ` ${plain(q)}` : '',
     out = [];
   for (const p of places) {
     if (p.sub === 'ADHP' && q.length < 2) continue; // procedure points only when asked by name
-    const id = fold(p.id),
-      rank = !q ? 1 : id === q ? 0 : id.startsWith(q) ? 1 : q.length >= 2 && p.name && ` ${plain(p.name)}`.includes(` ${plain(q)}`) ?
-      2 : -1;
+    const {
+      id,
+      name
+    } = searched(p), rank = !q ? 1 : id === q ? 0 : id.startsWith(q) ? 1 : inName && name.includes(inName) ? 2 : -1;
     if (rank < 0) continue;
     out.push({
       p,
@@ -314,7 +322,7 @@ export function matchPlaces(places, prefix, here) {
       far: here ? rhumbNm(here, p) : 0
     });
   }
-  out.sort((a, b) => a.rank - b.rank || a.far - b.far || a.p.id.localeCompare(b.p.id));
+  out.sort((a, b) => a.rank - b.rank || a.far - b.far || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0));
   return out.map(x => x.p);
 }
 
@@ -526,7 +534,9 @@ export function rowsFor(ctx, env, pool, {
     prefix = ctx.prefix,
     here = env.here,
     on = mode && mode.start === ctx.start ? mode.kind : '',
-    places = list => matchPlaces(list, prefix, here).map(p => placeRow(p, here, variation, say)),
+    // only the lines that can be shown are written (twice seven: two places of one word make one line)
+    places = (list, keep = () => true) => matchPlaces(list, prefix, here).filter(keep).slice(0, 2 * MAX_ROWS).map(p => placeRow(p, here,
+      variation, say)),
     procRows = (list, what) => (list || []).filter(n => n.startsWith(prefix)).map(n => row('word', n, n, {
       what,
       insert: n
@@ -578,8 +588,7 @@ export function rowsFor(ctx, env, pool, {
       p: here.id
     }) : say('hNext'),
     actions = actionRows(env, say),
-    found = places(pool.places.filter(p => !here || p.id !== here.id || rhumbNm(p, here) > 1)).filter(r => prefix || r.place.kind !==
-      'ad');
+    found = places(pool.places, p => (prefix || p.kind !== 'ad') && (!here || p.id !== here.id || rhumbNm(p, here) > 1));
   if (!prefix) { // nothing typed: the nearest places, then the change of rules of the moment and « / »
     const sids = (env.head || env.first) && names.sid?.length ? [row('mode', '@sid', say('sidRow', {
         n: names.sid.length
