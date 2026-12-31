@@ -30752,6 +30752,7 @@ def k3512(c):
     c.shot('autobase_ticked')
     GEST = '[data-card="offline"] [data-nobase] button, [data-card="offline"] [data-nobase] a'
     cnt = "document.querySelectorAll('" + GEST + "').length"
+    has = "!!document.querySelector('[data-card=\"offline\"] [data-nobase] [data-state=\"stale\"]')"      # the block of the made-up answer says its state; the gestures it carries are the real answer's own
     untick = lambda: (c.tap('[data-autobase]'), c.until_doc('device/settings.json', lambda d: d and d.get('autoBase') is False, what='unticking writes false'))
     tick = lambda: (c.tap('[data-autobase]'), c.until_doc('device/settings.json', lambda d: d and d.get('autoBase') is True, what='ticking writes true'))
     # the screen opens with NO base: it is ABSENT (a lack, not an old cycle): the block of the base and its gesture are drawn, ticked or not
@@ -30766,19 +30767,20 @@ def k3512(c):
     c.until("(document.querySelector('[data-offline] dd')?.textContent || '').trim().length > 1", what='the line of the zones is there')
     c.ok(c.js("document.querySelector('[data-offline] dd').textContent.trim().length") > 1, '', 'the zones line says what is kept, unticked')
     # the answer of the base is made up from the real one (the page has no old cycle to show): `why` and `state` are the ones played, everything else is what AeroDB said
-    c.js("""() => { const o = window.AeroDBBaseAbsent; const f = (...a) => Promise.resolve(o(...a)).then(x => x && ({ ...x, state: 'stale', why: window.__abWhy, canUpdate: true })); Object.assign(f, o); window.__abWhy = 'cycle'; window.AeroDBBaseAbsent = f; return true }""")
+    c.js("""() => { const o = window.AeroDBBaseAbsent; const f = (...a) => Promise.resolve(o(...a)).then(x => x && ({ ...x, state: 'stale', why: window.__abWhy })); Object.assign(f, o); window.__abWhy = 'cycle'; window.AeroDBBaseAbsent = f; return true }""")
     tick()
-    c.until("!!document.querySelector('[data-card=\"offline\"] [data-nobase] [data-state=\"stale\"]')", timeout=15000, what='ticked, the made-up answer (state stale) is drawn: the block says the cycle is old')
+    c.until(has, timeout=15000, what='ticked, the made-up answer (state stale) is drawn: the block says the cycle is old')
     untick()
-    c.until(cnt + ' === 0', timeout=15000, what='an OLD CYCLE (why: cycle), unticked: the block of the base and its gesture are gone')
+    c.until('!(' + has + ') && ' + cnt + ' === 0', timeout=15000, what='an OLD CYCLE (why: cycle), unticked: the block of the base is gone (no state, no gesture)')
     c.wait(1500)
-    c.eq(c.js(cnt), 0, 'and it stays gone (nothing paints it later)', what='cycle stays gone')
+    c.eq([c.js(has), c.js(cnt)], [False, 0], 'and it stays gone (nothing paints it later)', what='cycle stays gone')
     c.ok(c.js("document.querySelector('[data-offline] dd').textContent.trim().length") > 1, '', 'the zones line is still there')
     c.shot('autobase_unticked')
     c.js("() => { window.__abWhy = 'missing'; return true }")
     tick()
-    c.until(cnt + ' >= 1', timeout=15000, what='ticked, the block of the base is drawn again')
+    c.until(has, timeout=15000, what='ticked, the block of the base is drawn again')
     untick()
-    c.until(cnt + ' >= 1', timeout=15000, what='a LACK (why: missing, a country never built), unticked: the block and its gesture stay')
+    c.wait(1500)
+    c.until(has, timeout=15000, what='a LACK (why: missing, a country never built), unticked: the block stays')
     tick()
     c.check_errors()
