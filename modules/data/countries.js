@@ -15,7 +15,9 @@ import {
 } from '../../frame/lib/time.js'; // heures en UTC (« 16:30Z »)
 import {
   staleCycleOf,
-  staleText
+  staleText,
+  endKey,
+  dayText
 } from './zone_stale.js'; // SOG-0735 (2) : la phrase des voies et points périmés, la même que sous la route de Carburant
 import {
   busyNow,
@@ -73,6 +75,9 @@ import {
   summaryHtml as readersSummaryHtml,
   titleHtml as readersTitleHtml
 } from './readers.js'; // SOG-0754 : le calque « Lecteurs » de la carte
+import {
+  newerOf
+} from './model_scope.js'; // ce que base/scope dit des voies plus récentes d'une zone (la fin de la phrase « périmé » de sa fiche)
 import {
   forgetScope,
   scopeCountHtml,
@@ -280,12 +285,16 @@ export function nameOf(id) {
 function chainHolds(id) {
   return !!S.chainHold?.has(id);
 }
+/** Un travail de la base lit CE pays maintenant : son lot en cours, l'opération de sa fiche ou la chaîne « Tout mettre à jour » (la teinte de la tuile et la fin « en cours » de la phrase des voies périmées de la fiche). */
+function zoneBusy(id) {
+  return (!!S.run && S.run.set === 'base' && S.run.verb !== 'purge' && S.ids.includes(id)) || S.zop?.zone === id || chainHolds(id);
+}
 /** La teinte d'un pays : celle de l'état du lanceur ; sans état lu, celle de la publication (un cycle en vigueur, daté ou non) ; 'muted' hors de la couverture. */
 function tone(id) {
   const inCov = S.d.cov.ids.includes(id),
     off = inCov && offCountry(id) && !Object.hasOwn(S.status?.zones || {},
       id), // une zone hors pays sans état du lanceur : « non lu », jamais « à jour » d'après sa publication seule (SOG-0370)
-    running = (!!S.run && S.run.set === 'base' && S.run.verb !== 'purge' && S.ids.includes(id)) || S.zop?.zone === id || chainHolds(
+    running = zoneBusy(
       id
     ), // l'opération du pays (sa fiche) et la chaîne « Tout mettre à jour » comptent aussi : entre deux verbes il n'y a pas de passage par « à faire » (SOG-0324)
     t = M.toneOf(S.status, id, inCov, running);
@@ -1478,21 +1487,43 @@ function readOlderFor(id) {
     phase: 'reading',
     stale: null
   });
-  Promise.resolve().then(() => ab.staleOf(id)).catch(() => null).then(stale => {
+  Promise.resolve().then(() => ab.staleOf(id)).catch(() => null).then(async stale => {
     if (S !== me) return;
+    const old = !!staleCycleOf(stale);
     S.cw.older.set(id, {
       phase: 'ready',
-      stale: staleCycleOf(stale) ? stale : null
+      stale: old ? stale : null,
+      newer: null
     });
     if (S.cw?.sheet === id) renderBuild();
+    // ce que le lanceur dit des voies plus récentes (base/scope, la zone seule : une lecture, jamais d'écriture) ; sans lanceur, la fiche le dit (« sur un poste avec le lanceur »)
+    if (!old || !S.ctx.launcher) return;
+    const final = await readJob('scope', {
+      zones: [id]
+    });
+    if (S !== me) return;
+    const n = final?.state === 'done' ? newerOf(final.result, id) : null;
+    S.cw.older.set(id, {
+      ...S.cw.older.get(id),
+      newer: n
+    });
+    if (n && S.cw?.sheet === id) renderBuild();
   });
 }
 /** La ligne des voies et points périmés d'une zone lue à un cycle ancien (SOG-0735 (2)) : la phrase est celle de zone_stale.js, la même que sous la route de Carburant, au singulier ici ; '' sinon. */
 function olderHtml(id) {
-  const cycle = staleCycleOf(S.cw.older.get(id)?.stale);
-  return cycle ? `<p class="f-warn" data-sheet-older data-older="${esc(cycle)}">${esc(staleText([{
+  const o = S.cw.older.get(id),
+    cycle = staleCycleOf(o?.stale),
+    end = endKey(o?.newer?.code, {
+      place: 'sheet',
+      launcher: !!S.ctx.launcher,
+      running: zoneBusy(id)
+    });
+  return cycle ? `<p class="f-warn" data-sheet-older data-older="${esc(cycle)}"${end ? ` data-older-end="${esc(end)}"` : ''}>${esc(staleText([{
     name: nameOf(id),
-    date: dateWords(cycle)
+    date: dateWords(cycle),
+    end,
+    day: o?.newer?.day ? dayText(o.newer.day, lang()) : ''
   }], tt))}</p>` : '';
 }
 /** Une zone hors pays qui lit les routes NAT : la validité se lit à l'ouverture de sa fiche (rien demandé au réseau : aerodb.natState), puis la fiche se redessine (SOG-0370). */

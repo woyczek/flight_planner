@@ -12990,9 +12990,11 @@ def l191(c):
     lang = c.lang
     li = ['fr', 'en', 'de', 'es'].index(lang)
     pre = ['Voies et points périmés : ', 'Airways and points out of date: ', 'Luftstraßen und Punkte veraltet: ', 'Aerovías y puntos desactualizados: '][li]
-    post = ['aucune source plus récente.', 'no more recent source.', 'keine neuere Quelle.', 'ninguna fuente más reciente.'][li]
+    post = ['un fichier plus récent est à déposer.', 'a newer file is to be dropped.', 'neuere Datei ablegen.', 'falta un archivo más reciente.'][li]
     # Spain: airways read at the cycle of 1 Oct, points at the cycle of 29 Oct — the OLDEST is said; France: nothing stale
-    st, _x4 = _l89_open(c, {'sia_seen': False}, extra=lambda cfg: cfg.update(stale={'es': {'airways': '2026-10-01', 'points': '2026-10-29'}}))
+    st, _x4 = _l89_open(c, {'sia_seen': False}, verbs=('base/pickup', 'base/cycle', 'base/scope'), extra=lambda cfg: cfg.update(stale={'es': {'airways': '2026-10-01', 'points': '2026-10-29'}}))
+    # base/scope says, for the airways of Spain, that a file is to be dropped by hand: THAT is the end of the sentence (never « aucune source plus récente », nothing proved)
+    st['scope'] = {'ok': True, 'scope': {'sorts': [], 'kindStates': ['read', 'partial', 'reader-idle', 'none']}, 'zones': {'es': {'kinds': {}, 'layers': {'airways': {'newer': 'by-hand'}}}}}
     calls = lambda: c.js('window.__stub.calls') or {}
     _l89_sheet(c, 'es')
     c.until("!!document.querySelector('[data-sheet=es] [data-sheet-older]')", timeout=8000, what='the line of the older cycle on the sheet of Spain')
@@ -13043,12 +13045,12 @@ const tt = lang => (row, v) => row[lang].replace(/\{(\w+)\}/g, (m, k) => v[k]);
 const out = {
   cycle: [A.staleCycleOf({ airways: '2026-10-29', points: '2026-10-01' }), A.staleCycleOf({ points: '2026-11-26' }), A.staleCycleOf(null), A.staleCycleOf({}), A.staleCycleOf([]), A.staleCycleOf('2026-10-01'),
     A.staleCycleOf({ airways: 'x', points: 12, navaids: '2026-13-45', vrp: '2026-9-1' }), A.staleCycleOf({ __proto__: { airways: '2026-10-01' } }), A.staleCycleOf({ other: '2026-10-01' })],
-  one: A.staleText([{ name: 'Maroc', date: '01/10/2026' }], tt(0)),
-  two: A.staleText([{ name: 'Maroc', date: '01/10/2026' }, { name: 'Italie', date: '29/10/2026' }], tt(0)),
+  one: A.staleText([{ name: 'Maroc', date: '01/10/2026', end: 'none-found' }], tt(0)),
+  two: A.staleText([{ name: 'Maroc', date: '01/10/2026', end: 'none-found' }, { name: 'Italie', date: '29/10/2026', end: 'none-found' }], tt(0)),
   none: [A.staleText([], tt(0)), A.staleText(null, tt(0)), A.staleText([{ name: '', date: 'x' }, { name: 'Maroc' }], tt(0))],
-  en: A.staleText([{ name: 'Morocco', date: '01/10/2026' }], tt(1)),
-  de: A.staleText([{ name: 'Marokko', date: '01/10/2026' }], tt(2)),
-  es: A.staleText([{ name: 'Marruecos', date: '01/10/2026' }], tt(3)),
+  en: A.staleText([{ name: 'Morocco', date: '01/10/2026', end: 'none-found' }], tt(1)),
+  de: A.staleText([{ name: 'Marokko', date: '01/10/2026', end: 'none-found' }], tt(2)),
+  es: A.staleText([{ name: 'Marruecos', date: '01/10/2026', end: 'none-found' }], tt(3)),
   langs: [A.TX.stale.length, A.TX.item.length],
   days: ['fr', 'en', 'de', 'es', 'xx'].map(l => A.dayText('2026-10-01', l)).concat([A.dayText('2026-10-29', 'en'), A.dayText('x', 'fr'), A.dayText('2026-13-45', 'fr'), A.dayText(null, 'en'), A.dayText('2026-10-01T00:00', 'fr')])
 };

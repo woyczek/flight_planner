@@ -76,6 +76,20 @@ export function parseScope(result, sorts) {
   }
   return Object.keys(out).length ? out : null;
 }
+/** Les codes `newer` de base/scope (couche `airways`) que la fiche sait dire (frame/aerodb : `reading` est celui de la page, jamais celui du lanceur) ; tout autre est écarté. */
+const NEWER = ['unknown', 'none-found', 'ead', 'by-hand', 'not-personal', 'asked'];
+/** Ce que base/scope dit des voies d'UNE zone plus anciennes que le cycle en vigueur : { code, day } (`day` : « AAAA-MM-JJ » de `asked`, sinon null) ; null sans code connu, sans zone ou sans réponse. */
+export function newerOf(result, zone) {
+  const z = result && typeof result === 'object' && result.ok !== false && result.zones && typeof result.zones === 'object' && Object
+    .hasOwn(result.zones, zone) ? result.zones[zone] : null,
+    a = z?.layers && typeof z.layers === 'object' && z.layers.airways && typeof z.layers.airways === 'object' ? z.layers.airways : null,
+    code = typeof a?.newer === 'string' && NEWER.includes(a.newer) ? a.newer : null,
+    day = typeof a?.askedOn === 'string' && DAY.test(a.askedOn) ? a.askedOn : null;
+  return code && (code !== 'asked' || day) ? {
+    code,
+    day: code === 'asked' ? day : null
+  } : null;
+}
 /** Le mot et le nombre d'une sorte pour un État : { word, n, source } ; `current` : le cycle en vigueur (AAAA-MM-JJ) ou null. null : la sorte n'est pas mesurée pour cet État. */
 export function wordOf(k, current = null) {
   if (!k) return null;

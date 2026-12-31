@@ -11903,3 +11903,103 @@ def k3283(c):
         gate.set()
     src = (c.root / 'tools' / 'regen_fast.py').read_text(encoding='utf-8')
     c.ok('jobs.chart_writes += 1' in src.replace('self.jobs', 'jobs') and 'jobs.writes += 1' not in src.replace('self.jobs', 'jobs'), '', 'the fast lane counts its writes apart (chart_writes), never in Jobs.writes')
+
+
+@case('K3281', 'Données › the sentence « Voies et points périmés » (modules/data/zone_stale.js, the only writer; Carburant and the sheet of a country call it) ends by what the base KNOWS: one sentence per end, in four languages, « aucune source plus récente » only for none-found (proved), nothing more than the cycle when the end is unknown; `endKey` turns the `newer` code of AeroDB into a key; `rereadText` says the airways read again',
+      'K', static=True, tags=('data',),
+      rule='the ergonomist (31 Dec 2026), after the user: « pourquoi il n’y a pas de refresh automatique ? » — « pas de bouton, si relecture auto possible. en revanche un « relecture en cours ». si impossible, un lien direct, oui. »: « aucune source plus récente » was written without proof and false for France and the Netherlands; the end changes (reading, waiting, failed, by-hand, ead, not-personal, none-found, asked, no launcher), the head and the names do not; the words of by-hand and ead are the words of the rows `source-old` and `source-old-ead-end`',
+      designs=('standard',), screens=False)
+def k3281(c):
+    import json
+    import re
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    c.ok(node is not None, 'node is needed', 'node found')
+    script = r"""
+const Z = await import('./modules/data/zone_stale.js');
+const S = await import('./modules/data/model_scope.js');
+const tt = l => (row, v) => row[l].replace(/\{(\w+)\}/g, (m, k) => v[k]);
+const L = [0, 1, 2, 3];
+const item = (end, extra = {}) => ({ name: ['France', 'France', 'Frankreich', 'Francia'], date: '26/11/2026', end, ...extra });
+const one = (end, l, extra) => Z.staleText([{ ...item(end, extra), name: item(end).name[l] }], tt(l));
+const out = {
+  ends: Object.fromEntries(['reading', 'waiting', 'failed', 'by-hand', 'ead', 'not-personal', 'none-found', 'no-launcher', null, 'unknown-key'].map(e => [String(e), L.map(l => one(e, l))])),
+  asked: L.map(l => one('asked', l, { day: ['30/12/2026', '30/12/2026', '30.12.2026', '30/12/2026'][l] })),
+  askedNoDay: [one('asked', 0), one('asked', 0, { day: '' }), one('asked', 0, { day: 5 })],
+  group: Z.staleText([{ name: 'France', date: '26/11/2026', end: 'none-found' }, { name: 'Pays-Bas', date: '26/11/2026', end: 'by-hand' }, { name: 'Italie', date: '01/10/2026' }, { name: 'Belgique', date: '26/11/2026', end: 'by-hand' },
+    { name: 'Maroc', date: '01/10/2026', end: 'reading' }, { name: 'Chili', date: '01/10/2026', end: 'asked', day: '30/12/2026' }, { name: 'Pérou', date: '01/10/2026', end: 'asked', day: '29/12/2026' }], tt(0)),
+  empty: [Z.staleText([], tt(0)), Z.staleText(null, tt(0)), Z.staleText([{ name: '', date: 'x', end: 'reading' }], tt(0))],
+  keys: {
+    route: ['reading', 'unknown', 'none-found', 'ead', 'by-hand', 'not-personal', 'asked', 'waiting', 'failed', 'no-launcher', 'x', null, undefined, '__proto__', 'constructor'].map(n => Z.endKey(n, { place: 'route', launcher: true })),
+    sheet: ['unknown', 'none-found', 'by-hand'].map(n => Z.endKey(n, { place: 'sheet', launcher: true })),
+    nolauncher: [Z.endKey('none-found', { launcher: false }), Z.endKey(null, { launcher: false }), Z.endKey('reading', { launcher: false })],
+    running: [Z.endKey(null, { running: true, launcher: true }), Z.endKey('by-hand', { running: true, launcher: true })],
+    failed: [Z.endKey('unknown', { failed: true, place: 'route', launcher: true }), Z.endKey('none-found', { failed: true, launcher: true })],
+    default: Z.endKey('none-found'),
+  },
+  reread: [L.map(l => Z.rereadText(['France', 'Pays-Bas'], tt(l))), Z.rereadText([], tt(0)), Z.rereadText(null, tt(0)), Z.rereadText(['', 5], tt(0))],
+  rows: [Z.ORDER.length, Object.keys(Z.ENDS).length, Z.ORDER.every(k => Z.ENDS[k].length === 4 && Z.ENDS[k].every(s => typeof s === 'string' && s.endsWith('.'))), Z.TX.stale.length, Z.TX.reread.length],
+  newer: {
+    ok: ['unknown', 'none-found', 'ead', 'by-hand', 'not-personal'].map(n => S.newerOf({ ok: true, zones: { fr: { layers: { airways: { newer: n } } } } }, 'fr')),
+    asked: [S.newerOf({ zones: { fr: { layers: { airways: { newer: 'asked', askedOn: '2026-12-30' } } } } }, 'fr'), S.newerOf({ zones: { fr: { layers: { airways: { newer: 'asked' } } } } }, 'fr'),
+      S.newerOf({ zones: { fr: { layers: { airways: { newer: 'asked', askedOn: '30/12/2026' } } } } }, 'fr')],
+    none: [S.newerOf(null, 'fr'), S.newerOf({ ok: false, zones: { fr: { layers: { airways: { newer: 'by-hand' } } } } }, 'fr'), S.newerOf({ zones: {} }, 'fr'), S.newerOf({ zones: { fr: { layers: { airways: { newer: 'reading' } } } } }, 'fr'),
+      S.newerOf({ zones: { fr: { layers: { airways: { newer: '__proto__' } } } } }, 'fr'), S.newerOf({ zones: { fr: { layers: [] } } }, 'fr'), S.newerOf({ zones: { fr: 'x' } }, 'fr'), S.newerOf({ zones: { es: { layers: { airways: { newer: 'by-hand' } } } } }, 'fr'),
+      S.newerOf({ zones: { fr: { layers: { airways: { newer: 'by-hand' } } } } }, '__proto__')],
+  },
+};
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script], cwd=str(c.root), capture_output=True, text=True, encoding='utf-8', timeout=60)
+    got = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 and r.stdout.strip() else {'error': (r.stderr or '')[:400]}
+    c.ok('error' not in got, str(got.get('error', '')), 'zone_stale.js and model_scope.js run under Node')
+    if 'error' in got:
+        return
+    head = ['Voies et points périmés : France (cycle du 26/11/2026)', 'Airways and points out of date: France (cycle of 26/11/2026)', 'Luftstraßen und Punkte veraltet: Frankreich (Zyklus vom 26/11/2026)', 'Aerovías y puntos desactualizados: Francia (ciclo del 26/11/2026)']
+    ends = {
+        'reading': [' ; relecture en cours.', '; being read again.', '; wird neu gelesen.', '; relectura en curso.'],
+        'waiting': [' ; relecture en attente.', '; re-read waiting.', '; erneutes Lesen wartet.', '; relectura en espera.'],
+        'failed': [' ; la relecture a échoué.', '; the re-read failed.', '; erneutes Lesen fehlgeschlagen.', '; la relectura ha fallado.'],
+        'by-hand': [' ; un fichier plus récent est à déposer.', '; a newer file is to be dropped.', '; neuere Datei ablegen.', '; falta un archivo más reciente.'],
+        'ead': [' ; à relire avec l’EAD.', '; read again with the EAD.', '; erneut mit dem EAD lesen.', '; releer con el EAD.'],
+        'not-personal': [' ; en attente de la coche d’usage personnel.', '; waiting for the personal-use tick.', '; Warten auf das Häkchen für den persönlichen Gebrauch.', '; a la espera de la casilla de uso personal.'],
+        'none-found': [' ; aucune source plus récente.', '; no more recent source.', '; keine neuere Quelle.', '; ninguna fuente más reciente.'],
+        'no-launcher': [' ; à relire sur un poste avec le lanceur.', '; to be read again on a computer with the launcher.', '; auf einem Rechner mit Starter neu zu lesen.', '; a releer en un equipo con el lanzador.'],
+    }
+    for k, words in ends.items():
+        c.eq(got['ends'][k], [head[i] + words[i] for i in range(4)], f'the end « {k} » in four languages, the head and the name unchanged', what=f'end {k}')
+    c.eq([got['ends']['null'], got['ends']['unknown-key']], [[h + '.' for h in head]] * 2, 'no end, or a key the file does not know: the cycle alone and a full stop, never « aucune source plus récente » (nothing proved)', what='no end')
+    c.eq(got['asked'], [head[0] + ' ; rien de plus récent à la source le 30/12/2026.', head[1] + '; nothing more recent at the source on 30/12/2026.', head[2] + '; am 30.12.2026 nichts Neueres an der Quelle.', head[3] + '; nada más reciente en la fuente el 30/12/2026.'], 'asked: « rien de plus récent à la source le {d} », the day written by the caller', what='asked')
+    c.eq(got['askedNoDay'], [head[0] + '.'] * 3, 'asked without a day (missing, empty, not a text): no end, never « le  »', what='asked no day')
+    c.eq(got['group'], 'Voies et points périmés : Italie (cycle du 01/10/2026). Voies et points périmés : Maroc (cycle du 01/10/2026) ; relecture en cours. '
+         'Voies et points périmés : Pays-Bas (cycle du 26/11/2026), Belgique (cycle du 26/11/2026) ; un fichier plus récent est à déposer. Voies et points périmés : France (cycle du 26/11/2026) ; aucune source plus récente. '
+         'Voies et points périmés : Pérou (cycle du 01/10/2026) ; rien de plus récent à la source le 29/12/2026. Voies et points périmés : Chili (cycle du 01/10/2026) ; rien de plus récent à la source le 30/12/2026.',
+         'several States: ONE sentence per end (the names of one end joined by a comma, in the order given), the ends in the fixed order (no end, reading, … by-hand, … none-found, asked by day)', what='group')
+    c.eq(got['empty'], ['', '', ''], 'no item, or an item without a name or a date: no sentence', what='empty')
+    c.eq(got['keys'], {
+        'route': ['reading', 'waiting', 'none-found', 'ead', 'by-hand', 'not-personal', 'asked', None, None, None, None, None, None, None, None],
+        'sheet': [None, 'none-found', 'by-hand'],
+        'nolauncher': ['no-launcher'] * 3,
+        'running': ['reading', 'reading'],
+        'failed': ['failed', 'failed'],
+        'default': 'none-found'}, 'endKey: the code of AeroDB → the key (unknown = waiting on a route, nothing on a sheet; reading when a job works the zone; failed; no launcher first); a code the file does not know, and the keys of the file itself, give nothing', what='endKey')
+    c.eq(got['reread'], [['Voies et points relus : France, Pays-Bas. La route affichée a été calculée sur l’ancien cycle.', 'Airways and points read again: France, Pays-Bas. The route shown was computed on the old cycle.',
+                          'Luftstraßen und Punkte neu gelesen: France, Pays-Bas. Die angezeigte Route wurde mit dem alten Zyklus berechnet.', 'Aerovías y puntos releídos: France, Pays-Bas. La ruta mostrada se calculó con el ciclo anterior.'], '', '', ''],
+         'rereadText: the airways read again and the route computed on the old cycle (four languages); nothing without a name', what='reread')
+    c.eq(got['rows'], [9, 9, True, 4, 4], 'nine ends, each in four languages and ending by a full stop; four languages for the head and for the reread sentence', what='rows')
+    c.eq(got['newer']['ok'], [{'code': k, 'day': None} for k in ('unknown', 'none-found', 'ead', 'by-hand', 'not-personal')], 'newerOf: the closed codes of base/scope', what='newer ok')
+    c.eq(got['newer']['asked'], [{'code': 'asked', 'day': '2026-12-30'}, None, None], 'asked needs its day (AAAA-MM-JJ): without it, nothing', what='newer asked')
+    c.eq(got['newer']['none'], [None] * 9, 'newerOf: no answer, a refused answer, another zone, `reading` (the page\'s), a key of Object, a list, a text: nothing', what='newer none')
+    # the words of by-hand and ead are the words of the rows of the zone reasons (one formula, never a second)
+    texts = open(str(c.root) + '/modules/data/texts.js', encoding='utf-8').read()
+    m = re.search(r"'source-old-ead-end': \[('[^']*'(?:, '[^']*'){3})\]", texts)
+    rows = re.findall(r"'([^']*)'", m.group(1)) if m else []
+    c.eq([ends['ead'][i].lstrip(' ;').strip().rstrip('.') for i in range(4)], rows, 'the end « ead » is the row source-old-ead-end of the zone reasons, word for word', what='ead row')
+    old = re.search(r"'source-old': \[\s*('[^']*'(?:,\s*'[^']*'){3})\s*\]", texts)
+    tails = [re.sub(r'^.*?: ', '', s) for s in re.findall(r"'([^']*)'", old.group(1))] if old else []
+    c.eq([ends['by-hand'][i].lstrip(' ;').strip().rstrip('.') for i in range(4)], tails, 'the end « by-hand » is the end of the row source-old of the zone reasons, word for word', what='by-hand row')
+    # one writer: the sheet and the route say nothing of the ends themselves
+    for f in ('countries.js', '../fuel/stale_line.js'):
+        src = open(str(c.root) + '/modules/data/' + f, encoding='utf-8').read()
+        c.ok('relecture en cours' not in src and 'aucune source plus récente' not in src, f, f'{f} holds no copy of an end')
