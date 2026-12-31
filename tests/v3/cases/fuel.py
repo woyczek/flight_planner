@@ -25286,6 +25286,32 @@ def k3679(c):
             what='the blanks left are said')
 
 
+@case('K3695', 'Route helper with nothing to draw (no place of the base around, no point but the two aerodromes): the map stays folded, '
+      'nothing is written in the settings for it; a point placed opens it once the field is left, never under the words being typed', 'F',
+      tags=('fuel', 'layout'), designs=('standard',), screens=False, langs4=False,
+      rule='The relay and the ergonomist, 31 Dec 2026: the map of 310 px pushed « Auto » under the bottom bar of a phone on an empty base '
+      '(K3308, K3309); red before: the empty map stands open')
+def k3695(c):
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['route'] = {'text': '', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [dict(p) for p in _RH_ENDS], 'distanceNm': 106,
+                             'trackDeg': 90}
+    c.open('fuel', docs=docs)
+    wait_quote(c)
+    to_step(c, 1)
+    state = f"document.querySelector('{FUEL} [data-do=rstrip]').getAttribute('aria-expanded')"
+    c.settle()
+    c.eq(c.js(state), 'false', 'nothing to draw: folded', what='bare')
+    c.eq((c.doc('cache/fuel/ui.json') or {}).get('routeMapFolded'), None, 'a fold of the screen is not a choice of the pilot', what='unkept')
+    _rh_fill(c, 'LFXC 4518N00148E LFXD')
+    c.settle()
+    c.eq(c.js(state), 'false', 'the field has the cursor: nothing moves above it', what='typing')
+    c.page.locator(_RH_FIELD).blur()
+    c.until(f"{state} === 'true'", timeout=8000, what='a point placed, the field left: the map opens')
+    c.check_errors()
+
+
 @case('K3692', 'SOG-1006, the field keeps what the pilot writes: a Z flight typed in the route field, the field left — the text of the field still has its '
       'speed and level groups and its « VFR » / « IFR » (« N0110VFR » alone after a point, « XBA/N0150F080 »), the letter read is Z, and the three outputs '
       '(Eurocontrol copy, IVAO, VATSIM) write Z and every group', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
