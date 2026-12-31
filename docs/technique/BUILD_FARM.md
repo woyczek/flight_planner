@@ -24,10 +24,15 @@ built with the module, installed, the module loaded where it was laid; `packages
 the `.pkg` without module; **`packages_windows.yml` run 52927328047, RED before anything was built** (a line of the
 workflow called `unzip`, which the Git Bash of that image does not have; corrected in the commit after it): **the
 Windows installer with the module has not been built or tried yet**; `route_core.yml` run 52927328054, the five
-builds green, the macOS trial of an unsigned library played on the Intel machine and still waiting for an Apple
-silicon machine when this was written. **The launcher's own line of the compiled module has been read in no run
-yet** (section 11). The branch that holds this text lies on v3 `692376a071` plus two commits of `tools/` that were
-not in v3 when it was written (`df8adf2276`, `38a2da7b06`: the loader reads the folder an installer lays).
+builds green, the macOS trial of an unsigned library played on the Intel machine; GitHub gave no Apple silicon
+machine to its other job, and the run ends red for that alone. The branch that holds this text lies on v3
+`692376a071` plus two commits of `tools/` that were not in v3 when it was written (`df8adf2276`, `38a2da7b06`: the
+loader reads the folder an installer lays). **On that base, head `94257efba6`, the launcher's own line of the
+compiled module was READ on 31 Dec** (section 11): `packages_linux.yml` run 52930416219, green, on Ubuntu and in
+the Fedora container; `packages_windows.yml` run 52930416206, on the x86_64 Windows, **in a job that then ended
+RED: that start left 33 files of Python bytecode in the installation folder** (section 11; the Windows installer
+with the module was built there for the first time). `packages_macos.yml` run 52930416244 and `release_trial.yml`
+run 52930416141, green.
 The three workflows of the shells have NOT run on any of these bases; their last runs are older still:
 
 - `android.yml`: last run 51825451987, 25 Dec 2026, green, on the base of that day; not run since.
@@ -512,7 +517,11 @@ Open, decided with the delivery and not here:
   installs, and the launcher does its route calculations in Python. **Known and not settled**: on a Windows with
   an Arm processor the installed folder then holds the manifest of another processor, and the loader will call it
   a module it does not recognise and advise to install again, which would change nothing (seen by the security
-  review on 31 December 2026 and passed to the owner of the loader; not tried).
+  review on 31 December 2026 and passed to the owner of the loader). **Read in run 52930416206**, on the
+  `windows-11-arm` machine, whose installer carried the x86_64 module: the suite starts, computes in Python, and
+  its console says « Moteur de route : Python. Le module compilé livré n’est pas reconnu : il n’est pas chargé.
+  Réinstallez la suite pour le retrouver. ». The remedy is a commit of the loader that this base does not hold
+  yet (`40eb7180f3`, read by the security review); this paragraph is rewritten when it lands.
 - **Loaded where it was laid, on the machine of the trial**: `shipped_module.py laid <folder of the suite>
   <system>`, run by the Python of that machine as the account that starts the suite and with the network cut, judges
   the three installed files as the builder did (against the installed `version.json`), loads the module and
@@ -527,15 +536,30 @@ Open, decided with the delivery and not here:
   `absent`, and the trial printed « NOT PROVED » as written. Two commits that are not the farm's change it
   (`df8adf2276`: where a shipped module lives; `38a2da7b06`: the loader). **Since the farm lies on them, a start
   without that line FAILS** (the constant `ENGINE_JUDGED` of `rpm_trial.sh` and of `windows_engine_trial.ps1`,
-  switched in a reviewed commit). **No run has read the line yet.**
+  switched in a reviewed commit). **Read on 31 December 2026**: run 52930416219, « Moteur de route : module
+  compilé (Rust). » on the console of the launcher at each start, on Ubuntu 24.04 (Python 3.12.3) and in the
+  Fedora container (Python 3.14.11), its diagnostic saying `ready true`, `source "package"`, `provenance
+  "ferme"`; run 52930416206, the same line on the x86_64 Windows (Windows Server 2025, Python 3.15.3, an
+  administrator account). What that proves: the module the installer laid is found, judged and loaded by the
+  launcher, in its bounded child first. What it does not: **no route was computed in a trial** (the diagnostic says
+  `engine "python"`, the engine of the last calculation, and none was asked).
+- **A fault the Windows trial found, not settled: the first load writes in the installation folder.** Run
+  52930416206, job « msi on x86_64 »: after the start, the installed folder held 33 files that are not the
+  installer's, all Python bytecode (`tools/__pycache__/safe_json…`, `zip_guard…`, and 31 under
+  `tools/route_engine/__pycache__/`), and the job ended red, as written. They are the modules the bounded child of
+  the first load imports: the launcher itself sends its bytecode to the cache of the account, but that child is
+  started with `-I`, which reads no variable of the environment, and without the option that carries the rule
+  (`state_roots.child_flags` exists for that). On Windows the installation folder belongs to the account, so the
+  files are written; under Linux `/opt` belongs to root and nothing is, which is why the Linux trials are green.
+  The remedy is in `tools/`, which is not the farm's; the trial is not relaxed, and stays red until then.
 - **Windows on x86_64: job « engine »** (`windows_engine_trial.ps1`, on `windows-2025`). The trial of the installer
   as a pilot stays on the only Windows 11 image, an Arm machine, which may not load an x86_64 module (what its
   launcher says is printed, not judged). The x86_64 image is a Windows Server, which refuses Windows Installer to
   a standard account (section 13); no policy is changed to pass. **So the loading is tried under the account of
   the machine, an administrator: it proves the loading and nothing about a standard account.** It installs, compares
   every installed file, cuts and reads the network, loads the module where it was laid, starts the suite once until
-  the line of the route engine (150 s at most), stops it, and removes the suite. Not played yet (run 52927328047
-  stopped before the installer was built).
+  the line of the route engine (150 s at most), stops it, and removes the suite. First played in run 52930416206:
+  module loaded where it was laid, the network read as cut, the line read after 10 s, then the fault above.
 - **Not declared: the C library.** The Linux module is built against the glibc of `ubuntu-22.04` (2.35) and asks
   `GLIBC_2.34` at most; the packages declare no such need, on purpose: on an older system the suite installs, the
   loader refuses the module and says why, and Python serves. Not tried on such a system.
@@ -559,8 +583,9 @@ removes or works around a protection of macOS; nothing is concluded about a sign
 is never an advice to a pilot**: a command installs without the question macOS asks a person, and no tutorial may
 draw a gesture from it (security review, 31 December 2026).
 
-What the Intel machine answered in run 52927328054 (macOS 15.8.3; the Apple silicon machine had not started when
-this was written, and nothing is said for it):
+What the Intel machine answered in run 52927328054 (macOS 15.8.3). **GitHub gave no Apple silicon machine to the
+other job** (« The job was not acquired by Runner of type hosted even after multiple attempts », cancelled after
+the wait; the run ends red for that alone): nothing is said for Apple silicon.
 
 - **the machine is not a pilot's Mac in one more way: it says « System Integrity Protection status: disabled »**
   (assessments enabled). Whatever follows is read with that in mind;
@@ -1362,3 +1387,77 @@ review and him; the launcher itself still never contacts a site from there). The
   once a run has shown pip brought by the package: the same guard, the same verdicts, the folder of the account
   in place of the state.
 - Nothing is kept: the libraries are in the home of an account of the machine of the run, which GitHub destroys.
+
+## 16. The builds of the installers, as workflows another workflow calls
+
+**Status: written on 31 December 2026, not run yet. Nothing here is proved until a run named in this section says
+so.** Decided by the ergonomist the same day, with the author of the release workflow: the run of a version has four
+floors, **modules → archive (once) → installers → page**. The farm gives the first and the third as workflows that
+are *called* (`workflow_call`), each with a written interface; the release workflow (`release.yml`, whose only
+writer is not the farm) makes the archive and the page. The farm's own trials call the same workflows, so what a
+version would run is what a push of the farm has run.
+
+| Called workflow | Inputs | Takes from its run | Leaves (kept one day) |
+| --- | --- | --- | --- |
+| `farm_route_core.yml` | `system`, `tag`, `trial` | nothing | `route-core-<system>`: the module, `manifest.json`, `THIRD_PARTY_LICENSES.txt`, flat |
+| `farm_installer_windows.yml` | `version`, `tag`, `trial` | `delivery-archive`, `route-core-windows-x86_64` | `installer-windows`: `sog-suite-<version>-windows.msi` |
+| `farm_installer_linux.yml` | `version`, `tag`, `trial` | `delivery-archive`, `route-core-linux-x86_64` | `installer-linux-deb`: `sog-suite_<version>_amd64.deb`; `installer-linux-rpm`: `sog-suite-<version>-1.x86_64.rpm` |
+| `farm_installer_macos.yml` | `version`, `tag`, `trial` | `delivery-archive` | `installer-macos`: `sog-suite-<version>-macos.pkg`, no compiled module |
+
+In every name `<version>` is the version asked, written as asked (`6.0.0-alpha.8`), and each build checks the
+file it leaves has exactly that name. The two Linux packages declare `6.0.0~alpha.8` **inside** (the `~` orders a
+pre-release before its version for `apt` and `dnf`), and until 31 December 2026 their files carried that `~`
+too (run 52927328238: `sog-suite_6.0.0~alpha.8_amd64.deb`). The name of the file is now written once, by the
+builder, without it: a `~` is not kept everywhere a file is published or downloaded (from memory, not tried:
+the page of a version on GitHub rewrites it), and a file renamed after its build is a name nobody checked. A
+package manager reads the version in the package, never in the name of its file; the commands of the tutorials
+name the file by a pattern (`sog-suite_*.deb`, `sog-suite-*.rpm`) and do not change. One file in each artifact
+of an installer; the build fails otherwise.
+
+**What an input is.** A word to **compare**, never a path, a name of a file or an argument of a tool. `system` is
+one of two words. `version` has the shape `x.y.z` or `x.y.z-alpha.n` (`beta`, `rc`). Without `trial`, `tag` must be
+`v` and that version, and must be the reference the run runs on (`GITHUB_REF_TYPE` is `tag`, `GITHUB_REF_NAME` is
+that tag): a called workflow builds the tag of its run and no other. With `trial`, `tag` must be empty and the run
+must be on a branch. The first step of each workflow judges that before anything is fetched. What is built is always
+the commit of the run.
+
+**No archive is made in a build of an installer.** The artifact `delivery-archive` of the run must hold exactly one
+`xplane-web-suite-<version>.zip` and its `.sha256`; anything else in it is told and never read.
+`desktop/installed/delivered.py` judges it before a builder opens it: its SHA-256, computed there, against its
+`.sha256`; one top folder of its own name; a `version.json` that says `<version>-g<commit>`; that version the one
+asked; that commit the commit of the run. Then the builder judges the module as before
+(`desktop/installed/shipped_module.py`, section 11): the SHA-256 of the module it lays, computed there, against
+`version.json` of the archive and against the manifest. A build therefore fails, and leaves nothing, on an archive
+or a module of another run, another commit or another version.
+
+**The builds try nothing.** They build and read the installer again. Every installation, start, upgrade and
+container is a job of the farm's own workflows (`packages_linux.yml`, `packages_windows.yml`,
+`packages_macos.yml`), outside the called path: a machine of a trial that GitHub does not give never holds a
+version. Two things only a trial needs stay in the called files behind `trial`, and are skipped in the run of a
+version: the list of the files the installer puts with their sums (`sog-suite-linux-packages`,
+`sog-suite-windows-installer`, `sog-suite-macos-installer`, kept seven days) and the same suite under the following
+number for the trial of the upgrade (`trial-only-next-number-not-a-version`, one day). The `.deb` installed on the
+image it was built on is now a job of its own (« here »).
+
+**The archive of a trial: `farm_trial_archive.yml`.** Called by the three workflows of the farm and never by the
+run of a version; it refuses a tag. It makes the delivery archive once per run, on Linux, as the run of a version
+would: `tools/publish_dist.py` with `--route-core` for the two systems, the SHA-256 of each module computed on the
+bytes of the run. So each trial builds both modules, the macOS one included, whose installer lays none: its archive
+is then the one a version would have. Git LFS: the images come from `farm_lfs.yml` in the same run (section 3), and
+**`farm_lfs.yml` is not in the called path**: an installer built from the archive reads no image.
+
+**What the called workflows ask of the network.** GitHub itself (the checkout, the actions, the artifacts). The
+module also asks the site of the Rust toolchain and the registry of crates (section 11). The three installers ask
+nothing else: no Python is installed (the one of the image, `image_python.sh`), and `makecab` and the Windows
+Installer, `pkgbuild` and `productbuild`, `dpkg-deb` and `rpmbuild` are in the images. If an image drops `rpmbuild`,
+the Linux build **fails**; it is not fetched.
+
+**Pinned actions.** The called workflows use the commits the release workflow already runs: `actions/checkout`
+v4.4.0 (`11d5960a…`), `actions/setup-python` v5.6.0 (`a26af69b…`, the module only), `actions/upload-artifact`
+v7.0.2, `actions/download-artifact` v8.0.2. The recipe of the module ran with them on Windows and Linux (run
+52924192202, jobs « release form »). **Not proved**: `actions/checkout` v4.4.0 on a macOS machine.
+
+**Limits.** The whole form (the four floors in one run, with the page job reading every artifact again) is tried
+only once the release workflow is written on these files, on a copy, without a tag or a page (as
+`release_trial.yml`, section 11). A called workflow reads the files of the commit of the run: the tag decides which
+builders build it.
