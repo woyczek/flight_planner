@@ -694,7 +694,8 @@ manager (`apt install ./<file>.deb`, `dnf install ./<file>.rpm`), which refuses 
 alone unpacks the files first and leaves the package **not configured** (nothing runs: there is no script), to be
 removed with `dpkg --purge`. The tutorial must give the `apt` and `dnf` commands. A sentence of our own at that moment would need
 a script run as root before installation, and would not even be reached by `apt` or `dnf`, which refuse first: there
-is none. Both packages also depend on `git` and recommend `git-lfs`, `xdg-utils` and `python3-pip`.
+is none. Both packages also depend on `git` and recommend `git-lfs`, `xdg-utils` and `python3-pip`; each recommends
+the window module of Python under the name of its family (below).
 
 **pip is recommended, not required** (30 Dec 2026; the owner's word of 23 Dec: on Linux the dependencies make it
 smooth, « deb AND rpm »). The suite starts without pip; only the script of the optional libraries (§ 15) needs it,
@@ -702,6 +703,22 @@ which is what a recommendation means, and `apt` and `dnf` both install what a pa
 pilot told them not to. A requirement would add nothing for him, and would mix a second unmet dependency into
 the refusal under the Python floor, which must name Python. `python3-pip` is the pip of the system's `python3`:
 a suite that takes another Python of the system (`python3.12` beside an older `python3`) gets none from it.
+
+**The window module of Python (tkinter) is recommended too, under two names** (31 Dec 2026, asked by the
+ergonomist). The launcher opens its window « choose a folder » with tkinter; without the module that button is
+off with its cause and the field beside it still works: a recommendation, like pip, not a requirement. The
+module has one name where `apt` installs and another where `dnf` does, so `layout.json` holds the shared list
+(`recommends`) and one list per format (`recommends_deb`: `python3-tk`; `recommends_rpm`: `python3-tkinter`);
+the builder writes and checks, in each package, the shared names then the ones of its format, and refuses a
+name written twice. The proof is the one of pip: on Ubuntu `python3-tk` is taken away first, in Fedora the image
+is read first, and after the installation by the command of the tutorial the job fails unless `import tkinter`
+answers for the system's `python3` and the package of that name is installed; the package that owns the file of
+the module is read and printed. Imported only: no window is opened on a machine of the farm, so **that the
+window opens on a screen is not proved by any job**. The same limit as pip: it is the tkinter of the system's
+`python3`, and a suite that takes another Python gets none from it. **The two names are written from memory and
+not run yet**: the first run on this change reads them on each machine, and the weights of the table below, older,
+do not count what the module brings. On Windows and macOS no installer brings Python, so nothing is added there:
+`image_python.sh` now says, for each Python it finds on an image, whether it has the module (read, not judged).
 
 Played on 30 Dec 2026, run 52741490530, green. Fedora 44: no `python3` and no pip in the image; after `dnf
 install` of the package, pip 26.0.1 (`python3-pip`, listed by dnf under « Installing weak dependencies »), and

@@ -57,7 +57,7 @@ APP_HEAD = re.compile(r'^  APPS\.[A-Za-z_]+ = \{$', re.M)
 APP_NAME = r"'([^'\\\n]{1,40})'"
 APP = re.compile(r"^  APPS\.([a-z]{2,20}) = \{\n    id: '([a-z]{2,20})',\n    name: \[" + ', '.join([APP_NAME] * 4) + r'\],$', re.M)
 LAYOUT_KEYS = ('package', 'summary', 'homepage', 'license', 'root', 'command', 'marker', 'icon', 'terminal', 'depends',
-               'recommends', 'entries')
+               'recommends', 'recommends_deb', 'recommends_rpm', 'entries')
 MARKERS = {'deb': 'deb\n', 'rpm': 'rpm\n'}                 # the closed list of what the marker says
 FLOOR = re.compile(r'^MIN_PYTHON = \(3, ([0-9]{1,2})\)$', re.M)
 CEILING = re.compile(r'^MAX_PYTHON = \(3, ([0-9]{1,2})\)$', re.M)
@@ -93,9 +93,13 @@ def layout():
             fail(f'layout.json: {key}')
     if lay['terminal'] not in (True, False):
         fail('layout.json: terminal')
-    for key in ('depends', 'recommends'):
+    for key in ('depends', 'recommends', 'recommends_deb', 'recommends_rpm'):
         if not isinstance(lay[key], list) or not all(isinstance(n, str) and PACKAGE.fullmatch(n) for n in lay[key]):
             fail(f'layout.json: {key}')
+    for kind in MARKERS:
+        names = lay['depends'] + recommended(lay, kind)
+        if len(set(names)) != len(names):
+            fail(f'layout.json: the .{kind} names a package twice')
     seen = set()
     if not isinstance(lay['entries'], list) or not 1 <= len(lay['entries']) <= 6:
         fail('layout.json: entries')
@@ -109,6 +113,12 @@ def layout():
             if tuple(entry[key]) != LANGS or not all(isinstance(v, str) and TEXT.fullmatch(v) for v in entry[key].values()):
                 fail(f'layout.json: {key} of the entry {entry["id"]} is not one line in each of {", ".join(LANGS)}')
     return lay
+
+
+def recommended(lay, kind):
+    """What the package of this format recommends: the names both families share, then the ones of its own family
+    (the same module of Python is python3-tk where apt installs and python3-tkinter where dnf does)."""
+    return lay['recommends'] + lay[f'recommends_{kind}']
 
 
 def desktop_entry(lay, entry):
@@ -369,8 +379,8 @@ def deb(work, out):
         python = ' | '.join([f'python3 (>= 3.{st["floor"]})'] + [f'python{v}' for v in pythons(st)])
         fields = [f'Package: {lay["package"]}', f'Version: {st["package_version"]}', f'Architecture: {DEB_ARCH}', f'Maintainer: {MAINTAINER}',
                   f'Installed-Size: {(size + 1023) // 1024}', 'Depends: ' + ', '.join([python] + lay['depends'])]
-        if lay['recommends']:
-            fields.append('Recommends: ' + ', '.join(lay['recommends']))
+        if recommended(lay, 'deb'):
+            fields.append('Recommends: ' + ', '.join(recommended(lay, 'deb')))
         fields += ['Section: misc', 'Priority: optional', f'Homepage: {lay["homepage"]}', f'Description: {lay["summary"]}']
         fields += [f' {line}' if line else ' .' for line in describe(lay, st)]
         for name, text in (('control', '\n'.join(fields) + '\n'), ('md5sums', ''.join(sums))):
@@ -390,7 +400,7 @@ def spec(lay, st, tree):
     rich = ' or '.join([f'python3 >= 3.{st["floor"]}'] + [f'python{v}' for v in pythons(st)] + [f'python{v.replace(".", "")}' for v in pythons(st)])
     lines = [f'Name: {lay["package"]}', f'Version: {st["package_version"]}', 'Release: 1', f'Summary: {lay["summary"]}', f'License: {lay["license"]}',
              f'URL: {lay["homepage"]}', f'Vendor: {PUBLISHER}', f'BuildArch: {RPM_ARCH}', 'AutoReqProv: no', f'Requires: ({rich})']
-    lines += [f'Requires: {name}' for name in lay['depends']] + [f'Recommends: {name}' for name in lay['recommends']]
+    lines += [f'Requires: {name}' for name in lay['depends']] + [f'Recommends: {name}' for name in recommended(lay, 'rpm')]
     # nothing of the build machine rewrites the carried files: no byte-compilation, no stripping, no debug package
     # (the compiled module too: its bytes stay the ones of the run, and the check of the built package compares them)
     lines += ['%global __os_install_post %{nil}', '%global debug_package %{nil}', '', '%description'] + describe(lay, st)
@@ -484,8 +494,8 @@ def check_deb(lay, st, package):
     python = ' | '.join([f'python3 (>= 3.{st["floor"]})'] + [f'python{v}' for v in pythons(st)])
     want = {'Package': lay['package'], 'Version': st['package_version'], 'Architecture': DEB_ARCH, 'Maintainer': MAINTAINER,
             'Depends': ', '.join([python] + lay['depends'])}
-    if lay['recommends']:
-        want['Recommends'] = ', '.join(lay['recommends'])       # what the tool of the system brings with it unless told not to
+    if recommended(lay, 'deb'):
+        want['Recommends'] = ', '.join(recommended(lay, 'deb'))  # what the tool of the system brings with it unless told not to
     for key, value in want.items():
         if fields.get(key) != value:
             fail(f'{package}: field {key} is {fields.get(key)!r}')
@@ -533,7 +543,7 @@ def check_rpm(lay, st, package):
     if requires != sorted([f'({rich})'] + lay['depends']):
         fail(f'{package}: it requires {requires}')
     recommends = sorted(line.strip() for line in query('--recommends').splitlines() if line.strip())
-    if recommends != sorted(lay['recommends']):
+    if recommends != sorted(recommended(lay, 'rpm')):
         fail(f'{package}: it recommends {recommends}')
     files, folders = {}, {}
     for line in query('--qf', '[%{FILENAMES}\\t%{FILEMODES:octal}\\t%{FILEUSERNAME}\\t%{FILEGROUPNAME}\\t%{FILELINKTOS}\\n]').splitlines():

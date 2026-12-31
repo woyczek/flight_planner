@@ -10,6 +10,8 @@
 # The names are words written in the workflow file, and only that: never a name that comes from an input of a
 # workflow, a title, a branch or a file, which would be run as a command and written into GITHUB_ENV.
 # The image is not pinned: two runs may find two versions; each run says the ones it found.
+# Each line also says whether that interpreter has the window module of Python (tkinter), which the launcher uses
+# for its window « choose a folder »: READ, never judged here, and nothing is installed to have it.
 set -eu
 mode=floor
 if [ "${1:-}" = --first ]; then
@@ -36,7 +38,8 @@ for name in "$@"; do
   enough=no
   if $name -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2> /dev/null; then enough=yes; fi
   if [ "$enough" = yes ]; then note=''; else note=', under 3.11'; fi
-  echo "  $name: Python $version at $where$note"
+  if $name -c 'import tkinter' 2> /dev/null; then tk=present; else tk=absent; fi
+  echo "  $name: Python $version at $where$note; its window module (tkinter): $tk"
   if [ -z "$taken" ]; then
     if [ "$enough" = yes ]; then
       taken=$name

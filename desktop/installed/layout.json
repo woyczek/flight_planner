@@ -10,6 +10,8 @@
   "terminal": true,
   "depends": ["git"],
   "recommends": ["git-lfs", "xdg-utils", "python3-pip"],
+  "recommends_deb": ["python3-tk"],
+  "recommends_rpm": ["python3-tkinter"],
   "entries": [
     {
       "id": "pilot",
