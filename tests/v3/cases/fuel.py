@@ -25279,7 +25279,7 @@ def k3679(c):
     c.until(f"!!document.querySelector('{FUEL} [data-do=rtpl][data-tpl=Z]')", timeout=6000, what='the skeleton is offered')
     c.tap(z)
     c.until(f"{_RH_VALUE}.includes(' IFR ') && {_RH_VALUE}.includes('‹')", what='the Z skeleton, its blanks to fill')
-    c.until(f"(e => !e || e.closest('[hidden]') !== null)(document.querySelector('{FUEL} [data-do=rtpl][data-tpl=Z]'))",
+    c.until(f"!window.__t.shown(document.querySelector('{FUEL} [data-do=rtpl][data-tpl=Z]'))",
             what='no longer offered once a route is written')
     c.page.locator(_RH_FIELD).blur()
     c.until(f"document.querySelector('{FUEL} [data-block=route]').textContent.includes('À remplir')", timeout=8000,
@@ -25348,7 +25348,7 @@ def k3696(c):
     for sep, delay in ((' ', 0), ('/', 120)):
         _rh_fill(c, '')
         c.page.locator(_RH_FIELD).blur()
-        c.until(f"(e => !!e && !e.closest('[hidden]') && !e.hidden)(document.querySelector('{FUEL} [data-do=rtpl][data-tpl=Z]'))",
+        c.until(f"window.__t.shown(document.querySelector('{FUEL} [data-do=rtpl][data-tpl=Z]'))",
                 timeout=8000, what='the skeleton is offered')
         c.tap(z)
         c.until(f"{_RH_VALUE}.includes('‹')", what='the skeleton, its blanks')
@@ -25394,6 +25394,25 @@ def k3697(c):
     c.page.locator(_RH_FIELD).blur()
     c.until(f"/ Z /.test(' ' + (document.querySelector('{line}')?.textContent || '') + ' ') && {coloured} > 0", timeout=8000,
             what='filled: the line says Z and the legs are coloured')
+    c.check_errors()
+
+
+@case('K3698', 'Route helper at 390 px: the route field does not move when the « Vol Y / Vol Z » buttons stop being offered', 'F',
+      tags=('fuel', 'aerodb', 'layout'), designs=('standard',), screens=False, langs4=False,
+      rule='The relay, 31 Dec 2026: the field jumped by 52 px when the row of the skeletons left; red before: it moves up')
+def k3698(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    _rh_open(c)
+    z = f'{FUEL} [data-do="rtpl"][data-tpl="Z"]'
+    top = f"Math.round(document.querySelector('{FUEL} [data-k=rtext]').getBoundingClientRect().top + window.scrollY)"
+    c.until(f"window.__t.shown(document.querySelector('{FUEL} [data-do=rtpl][data-tpl=Z]'))", timeout=8000, what='the skeleton is offered')
+    c.settle()
+    before = c.js(top)
+    _rh_fill(c, 'LFXC VALPE LFXD')
+    c.page.locator(_RH_FIELD).blur()
+    c.until(f"!window.__t.shown(document.querySelector('{FUEL} [data-do=rtpl][data-tpl=Z]'))", timeout=8000, what='no longer offered')
+    c.settle()
+    c.eq(c.js(top), before, 'the field stays where it was', what='no jump')
     c.check_errors()
 
 
