@@ -1,0 +1,148 @@
+# Build farm, the compiled module of the route engine FOR AN INSTALLER (docs/technique/BUILD_FARM.md, section 11):
+# route_core_native built for ONE system from the commit of the run, and handed to the job that builds the installer
+# of that system as an artifact of one day. Called by packages_linux.yml and packages_windows.yml; never started
+# alone. An installer lays the module of ITS OWN run and commit, never the one of another run. macOS is not here: its
+# installer carries no module (the route engine stays in Python there).
+#  - the recipe is the one of route_core.yml (.github/farm/route_core_artifact.py): the sources are git's own bytes,
+#    the crates of the lock file are downloaded first (crates.io), the build then runs without network, the paths of
+#    the runner remapped and the symbols stripped; the module is refused if it holds a folder or the name of the
+#    runner, or if Python does not load it;
+#  - the Rust toolchain is NAMED and checked against its two lines (security review, 31 Dec 2026): the Rust of an
+#    image moves without a commit. Changing the version is a commit: the three values below, together, reviewed, the
+#    same as in release_trial.yml;
+#  - the one input is the name of the system, one of two words written by the calling workflow itself, never a name
+#    that comes from a person, a title or a file; the first step refuses any other word before anything is fetched;
+#  - no repository secret is read; the only permission is reading the repository; every action is pinned by commit;
+#    never a secret, a right to write, a call to another repository or « secrets: inherit » here without a new review.
+name: Ferme (module compilé du moteur de route)
+on:
+  workflow_call:
+    inputs:
+      system:
+        description: 'windows-x86_64 or linux-x86_64: the name of the system in version.json[route_core]'
+        type: string
+        required: true
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  module:
+    name: module
+    # an unknown word runs on Linux and stops at the first step
+    runs-on: ${{ inputs.system == 'windows-x86_64' && 'windows-2025' || 'ubuntu-22.04' }}
+    timeout-minutes: 25
+    env:
+      SYSTEM: ${{ inputs.system }}
+      TARGET: ${{ inputs.system == 'windows-x86_64' && 'x86_64-pc-windows-msvc' || inputs.system == 'linux-x86_64' && 'x86_64-unknown-linux-gnu' || '' }}
+      MODULE_FILE: ${{ inputs.system == 'windows-x86_64' && 'route_core_native.dll' || inputs.system == 'linux-x86_64' && 'libroute_core_native.so' || '' }}
+      # the name of the artifact is one of two written here, never the input itself
+      ARTIFACT: ${{ inputs.system == 'windows-x86_64' && 'route-core-windows-x86_64' || inputs.system == 'linux-x86_64' && 'route-core-linux-x86_64' || 'route-core-refused' }}
+      # symbols stripped without touching the crate's own profile
+      CARGO_PROFILE_RELEASE_STRIP: symbols
+      CARGO_TERM_COLOR: never
+      RUST_VERSION: '1.101.0'
+      RUSTC_LINE: 'rustc 1.101.0 (4fe83d837 2026-12-22)'
+      CARGO_LINE: 'cargo 1.101.0 (6b5fa4792 2026-12-16)'
+    steps:
+      - name: One of the two systems, or nothing
+        run: |
+          case "$SYSTEM" in
+            windows-x86_64|linux-x86_64) ;;
+            *) echo "::error::not a system of the compiled module"; exit 1 ;;
+          esac
+          test -n "$TARGET" && test -n "$MODULE_FILE"
+          echo "system $SYSTEM, target $TARGET, file $MODULE_FILE"
+      # first the farm's script only; the module's folder comes next, once git is told to convert no line ending
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitattributes
+            /.github/farm/
+      - name: The module's folder, as git's own bytes
+        run: |
+          # .gitattributes says « text=auto »: without core.eol, a Windows checkout still writes CRLF
+          git config core.autocrlf false
+          git config core.eol lf
+          # through the standard input: Git Bash on Windows would turn a « /path » argument into a Windows path
+          printf '/tools/route_core/\n' | git sparse-checkout add --stdin
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
+        with:
+          python-version: '3.12'
+      - name: The sources are the bytes of the commit
+        run: python .github/farm/route_core_artifact.py sources
+      - name: The named Rust toolchain, checked against its two lines, and its target
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update
+          rustup default "$RUST_VERSION"
+          rustup target add "$TARGET"
+          rustc --version --verbose && cargo --version
+          test "$(rustc --version | tr -d '\r')" = "$RUSTC_LINE"
+          test "$(cargo --version | tr -d '\r')" = "$CARGO_LINE"
+          rustup target list --installed | tr -d '\r' | grep -qx "$TARGET"
+      # cargo lists the files of a package through git, and cannot in a sparse checkout: the module is built from a
+      # copy of its folder outside the repository, made after the check of the sources
+      - name: A copy of the module's folder outside the repository
+        run: |
+          TEMP_DIR="$RUNNER_TEMP"
+          # on Windows, the form with a drive letter and forward slashes: bash and Python both read it
+          if command -v cygpath >/dev/null; then TEMP_DIR="$(cygpath -m "$RUNNER_TEMP")"; fi
+          mkdir -p "$TEMP_DIR/build/tools"
+          cp -R tools/route_core "$TEMP_DIR/build/tools/route_core"
+      # the only step of the build that uses the network: the crates of the lock file, from crates.io, checked by
+      # cargo against the checksums of that file as it unpacks them on this fresh runner (no cache is restored)
+      - name: The crates of the lock file (crates.io)
+        working-directory: ${{ runner.temp }}/build/tools/route_core/py
+        run: cargo fetch --locked
+      - name: Build without network, paths of the runner remapped
+        working-directory: ${{ runner.temp }}/build/tools/route_core/py
+        env:
+          PYO3_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: |
+          # the last matching prefix wins: the home folder first, then cargo's folder inside it, then the copy of the
+          # repository (its paths as the compiler sees them, whatever the system)
+          HOME_DIR="$(python -c 'import os; print(os.path.expanduser("~"))')"
+          CARGO_DIR="$(python -c 'import os; print(os.environ.get("CARGO_HOME") or os.path.join(os.path.expanduser("~"), ".cargo"))')"
+          REPO_DIR="$(python -c 'import os; print(os.path.abspath(os.path.join(os.getcwd(), "..", "..", "..")))')"
+          export RUSTFLAGS="--remap-path-prefix=$HOME_DIR=/home --remap-path-prefix=$CARGO_DIR=/cargo --remap-path-prefix=$REPO_DIR=/src"
+          cargo build --release --locked --offline --target "$TARGET"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp "target/$TARGET/release/$MODULE_FILE" "$GITHUB_WORKSPACE/out/$MODULE_FILE"
+      - name: Nothing of the runner in the module
+        run: python .github/farm/route_core_artifact.py clean "out/$MODULE_FILE"
+      - name: Python 3.12 loads it
+        run: python .github/farm/route_core_artifact.py load "out/$MODULE_FILE"
+      - name: The three files an installer lays, and the provenance in the log
+        run: |
+          python .github/farm/route_core_artifact.py licenses out/THIRD_PARTY_LICENSES.txt
+          python .github/farm/route_core_artifact.py provenance "out/$MODULE_FILE" provenance.json --target "$TARGET"
+          # what the launcher's loader reads of a shipped module: ten keys cut from the provenance, nothing more
+          python .github/farm/route_core_artifact.py manifest provenance.json out/manifest.json
+          cat provenance.json out/manifest.json
+          test "$(ls out | wc -l | tr -d ' ')" = 3
+          (cd out && ls -l && sha256sum -- *)
+          # told, not judged: the newest version of the C library the Linux module asks of the system that loads it. The
+          # packages declare no such need: where it is not met, the loader says so and the route engine stays in Python
+          if [ "$SYSTEM" = linux-x86_64 ]; then
+            echo "newest GLIBC symbol version asked: $(objdump -T "out/$MODULE_FILE" | grep -o 'GLIBC_[0-9.]*' | sort -V | tail -1), built on $(ldd --version | head -1 | tr -cd '[:print:]')"
+          fi
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Python 3.11 loads it (the floor of the suite)
+        run: python .github/farm/route_core_artifact.py load "out/$MODULE_FILE"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Python 3.14 loads it
+        run: python .github/farm/route_core_artifact.py load "out/$MODULE_FILE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: out/
+          retention-days: 1
+          if-no-files-found: error
