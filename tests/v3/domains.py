@@ -901,6 +901,10 @@ RULES = [
     ('tools/publish_dist.py', ['I', 'K231', 'K2830'], 'the delivery archive: its plan holds no trial module'),
     ('tools/**', ['I', 'K2838'], 'tooling'),
     ('tests/**', ['I'], 'tooling'),
+    ('.github/workflows/release.yml', ['I', 'I151'], 'The release workflow: the farm trial plays this very text (its copy is the same blob).'),
+    ('.github/workflows/release_trial.yml', ['I', 'I151'], 'The trial of the whole release workflow: what form.py writes from the copy of release.yml, under its trial tag.'),
+    ('.github/farm/release_trial/form.py', ['I', 'I151'], 'The closed list of changes that writes the trial workflow from the copy of release.yml.'),
+    ('.github/farm/release_trial/release.yml', ['I', 'I151'], 'The copy of release.yml that the trial reads: the same blob as .github/workflows/release.yml.'),
     ('.github/**', ['I'], 'tooling'),
 ]
 FALLBACK = (['A1', 'I'], 'anything else: smoke and static rules')
