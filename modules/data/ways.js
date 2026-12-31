@@ -68,11 +68,11 @@ export const OWN = Object.freeze({
     folder: 'not-built',
     choose: 'not-built'
   },
-  // le registre français des aéronefs : l'export de la DGAC se prend par un formulaire de leur page (registry.js : le lien, puis « Choisir le fichier… »)
+  // le registre français des aéronefs : l'export de la DGAC se prend par un formulaire de leur page (registry.js : le lien, « Prendre le fichier téléchargé » = le travail registry/import, qui lit export.csv de Téléchargements, puis « Choisir le fichier… »)
   registry_fr: {
     auto: 'page',
     manual: 'page',
-    folder: 'not-built',
+    folder: 1,
     choose: 1
   },
   // le synoptique monde (GFS ; la source `weather` du catalogue) : pris sur le réseau à la construction (world.js : « Construire », à la demande, au plus toutes les 6 h) ; aucun fichier à la main

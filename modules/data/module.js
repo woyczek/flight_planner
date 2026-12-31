@@ -225,6 +225,7 @@ import {
 } from './package.js';
 import {
   cancelRegistry,
+  takeRegistry,
   chooseRegistry,
   startRegistryUpload
 } from './registry.js';
@@ -302,12 +303,13 @@ function onClick(e) {
   if (e.target.closest?.('[data-covtable]') && e.target.closest?.('[data-cov-row], [data-cov-reload]')) return covClick(
     e); // le tableau de couverture (SOG-0174)
   const rg = e.target.closest?.(
-    '[data-act="reg-choose"], [data-act="reg-cancel"]'); // « Choisir le fichier… » et « Annuler » du registre français (registry.js)
+    '[data-act="reg-choose"], [data-act="reg-cancel"], [data-act="reg-take"]'
+  ); // « Choisir le fichier… », « Prendre le fichier téléchargé » et « Annuler » du registre français (registry.js)
   if (rg) {
     if (rg.disabled) return;
     if (rg.dataset.act === 'reg-cancel') return cancelRegistry();
     startGesture(rg);
-    return chooseRegistry();
+    return rg.dataset.act === 'reg-take' ? takeRegistry() : chooseRegistry();
   }
   const cg = e.target.closest?.('[data-act^="collect-"]'); // « Installer cette collection », « Vider la réserve », « Arrêter » (SOG-0741)
   if (cg) return collectGesture(cg);

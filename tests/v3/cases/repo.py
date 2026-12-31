@@ -9418,6 +9418,178 @@ console.log(JSON.stringify(out));
          'the sheet writes the busy reason itself (the head may say it as well), names the operation, and says the reading when the EAD access is not known yet', what='grey cause')
 
 
+@case('K3279', 'The launcher: registry/import (tools/regen/registry_import.py) takes the French aircraft registry from Downloads — the most recent « export.csv » (or « export (1).csv ») recognised by its header, derived to five columns by the same code as a chosen file, '
+      'the file of Downloads read in place and never changed, no path and no content in the answer; no file, a file without the header, a file too large: a closed reason, nothing written; no argument',
+      'K', static=True, tags=('launcher', 'security'),
+      rule='the user (31 Dec 2026): the registry file is in Downloads and the suite does not take it; the ergonomist: the same four ways as every source, « Prendre le fichier téléchargé », read by its header, five columns, never an owner; Sécurisation rereads (a file read from Downloads)')
+def k3279(c):
+    import hashlib
+    import json
+    import tempfile
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import regen_jobs as J
+    import registry_fr
+    from regen import registry_import as RI
+    head = 'IMMATRICULATION;CONSTRUCTEUR;MODELE;NUMERO_SERIE;AERODROME_ATTACHE;PROPRIETAIRE;ADRESSE_PROPRIETAIRE'
+    canary = 'CANARYMARTIN'
+    good = '\ufeff' + '\n'.join([head, f'F-AAAA;ACME;AB 1;111;LFXX;{canary} A;1 RUE {canary}', f'F-AAAB;ACME;AB 1;112;LFXY;{canary} B;2 RUE {canary}']) + '\n'
+    other = 'a;b;c\n1;2;3\n'
+    c.eq([RI.check(a) for a in ({}, None, {'dry': True}, {'file': {'name': 'export.csv', 'size': 1}}, 'x', [])], [{}, None, None, None, None, None], 'no argument at all: the file is chosen by its name and its header, never by the page', what='check')
+    c.eq([bool(RI.NAME.match(n)) for n in ('export.csv', 'EXPORT.CSV', 'export (1).csv', 'export (12).csv', 'export(1).csv', 'export (1234).csv', 'export.csv.bak', 'my export.csv', 'export-old.csv', 'exports.csv', '../export.csv', 'export.csv\n')],
+         [True, True, True, True, False, False, False, False, False, False, False, False], 'the names taken: export.csv and the renames of a browser, nothing else', what='names')
+    class Link:      # a link (no symlink on every workstation: a stub): never taken, whatever it points to
+        name, path = 'export.csv', 'link-export.csv'
+        is_file = lambda self, follow_symlinks=True: follow_symlinks
+        is_symlink = lambda self: True
+        stat = lambda self, follow_symlinks=True: os.stat(__file__)
+    class Scan:
+        __enter__ = lambda self: iter([Link()])
+        __exit__ = lambda self, *a: False
+    real_scandir = os.scandir
+    os.scandir = lambda d: Scan()
+    try:
+        links = RI._candidates(['x'])
+    finally:
+        os.scandir = real_scandir
+    c.eq(links, [], 'a link named export.csv is never taken', what='link')
+    keep = registry_fr.MIN_MAKER, registry_fr.MAX_BYTES
+    registry_fr.MIN_MAKER = 1           # the fixture has few aircraft per maker: the threshold is tested in K205
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            dl, data = os.path.join(td, 'dl'), os.path.join(td, 'data')
+            os.makedirs(dl)
+            os.makedirs(data)
+            run = lambda: RI.run(J.Job('registry', 'import', {}, author='TST'), {}, {'data': data, 'downloads': lambda: [dl]})
+            derived = os.path.join(data, 'local', 'registry', 'fr_immat.json')
+            r = run()
+            c.eq([r['ok'], r['reason'], r['expected'], r['file'], os.path.exists(derived)], [False, 'no-file', ['export.csv'], None, False], 'no export.csv in Downloads: said with the name expected, nothing written', what='no file')
+            for n, body in (('notes.csv', good), ('export.csv.bak', good), ('export-old.csv', good)):
+                open(os.path.join(dl, n), 'w', encoding='utf-8').write(body)
+            c.eq(run()['reason'], 'no-file', 'files that do not carry the name are not looked at, whatever they hold', what='other names')
+            wrong = os.path.join(dl, 'export (1).csv')
+            open(wrong, 'w', encoding='utf-8').write(other)
+            r = run()
+            c.eq([r['ok'], r['reason'], r['file'], os.path.exists(derived)], [False, 'unrecognised', None, False], 'an export.csv without the header of the register: refused, nothing written, the file not named', what='no header')
+            src = os.path.join(dl, 'export.csv')
+            open(src, 'w', encoding='utf-8').write(good)
+            os.utime(src, (1_700_000_000, 1_700_000_000))
+            os.utime(wrong, (1_700_000_500, 1_700_000_500))        # the newest file is not the register: the older one that is, is taken
+            before = hashlib.sha256(open(src, 'rb').read()).hexdigest()
+            r = run()
+            doc = json.load(open(derived, encoding='utf-8'))
+            c.eq([r['ok'], r['source'], r['file'], r['rows'], r['skipped'], doc['columns'], [x[0] for x in doc['rows']]],
+                 [True, 'registry_fr', {'name': 'export.csv', 'size': os.path.getsize(src)}, 2, 0, list(registry_fr.WHITELIST), ['F-AAAA', 'F-AAAB']], 'the most recent file that carries the header is taken: five columns, two registrations', what='taken')
+            c.ok(canary not in json.dumps(r) and canary not in open(derived, encoding='utf-8').read() and td not in json.dumps(r) and dl not in json.dumps(r), r, 'no owner, no address, no path in the answer nor in the derived file')
+            c.eq([hashlib.sha256(open(src, 'rb').read()).hexdigest() == before, sorted(os.listdir(dl))], [True, ['export (1).csv', 'export-old.csv', 'export.csv', 'export.csv.bak', 'notes.csv']], 'the files of Downloads are read in place: none changed, none deleted, none added', what='downloads intact')
+            c.eq([r['published'], os.path.exists(os.path.join(data, 'registry'))], [False, False], 'a data/ that is not a repository: kept on this workstation only, nothing shared', what='not published')
+            newer = os.path.join(dl, 'export (2).csv')
+            open(newer, 'w', encoding='utf-8').write(good + 'F-AAAC;ACME;AB 2;113;LFXZ;x;y\n')
+            os.utime(newer, (1_700_000_300, 1_700_000_300))        # two files of the register: the most recent one is taken
+            r = run()
+            c.eq([r['ok'], r['file']['name'], r['rows']], [True, 'export (2).csv', 3], 'two files that carry the header: the most recent one is taken', what='most recent')
+            registry_fr.MAX_BYTES = 10
+            os.remove(derived)
+            r = run()
+            c.eq([r['ok'], r['reason'], r['file']['name'], os.path.exists(derived)], [False, 'too-large', 'export (2).csv', False], 'a file over the cap: refused with a closed reason, nothing written', what='too large')
+    finally:
+        registry_fr.MIN_MAKER, registry_fr.MAX_BYTES = keep
+    errs = J.load_verbs()
+    c.eq([e for e in errs if 'registry_import' in str(e)], [], 'tools/regen/registry_import.py loads with the other sets', what='load')
+    c.ok(('registry', 'import') in J.REGISTRY and ('registry', 'import') not in J.READ_ONLY and ('registry', 'import') not in J.PARALLEL, sorted(k for k in J.REGISTRY if k[0] == 'registry'), 'a verb that writes: not read-only, not parallel (the launcher runs it alone)')
+
+
+@case('K3280', 'Données › the fold « Registre français des aéronefs » (modules/data/registry.js) has the common line of the four ways: the link « Ouvrir la page de l\'éditeur » (the DGAC page fixed in the code), « Prendre le fichier téléchargé » (the job registry/import, no argument, '
+      'nothing of the workstation passes through the page), « Choisir le fichier… »; each grey button has its written cause; a take says the registrations read and the date, or « Aucun fichier « export.csv » dans Téléchargements. », or a closed refusal; four languages',
+      'K', static=True, tags=('launcher', 'data'),
+      rule='the user (31 Dec 2026): the registry file is in Downloads and the suite does not take it; the ergonomist: every source has the SAME four ways (24 Dec), the existing words, no automatic way in this lot')
+def k3280(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    c.ok(node is not None, 'node is needed', 'node found')
+    script = r"""
+const ST = await import('./modules/data/state.js');
+const RG = await import('./modules/data/registry.js');
+const WL = await import('./modules/data/ways_line.js');
+const L = ['fr', 'en', 'de', 'es'];
+const out = { langs: {} };
+let jobs, notes, answer;
+const NOFILE = f => [`Aucun fichier « ${f} » dans Téléchargements.`, `No “${f}” file in Downloads.`, `Keine Datei „${f}“ im Download-Ordner.`, `Ningún archivo «${f}» en Descargas.`];
+WL.setAerodbWords({ handPage: ['Ouvrir la page de l’éditeur', 'Open the publisher’s page', 'Seite des Herausgebers öffnen', 'Abrir la página del editor'], noFile: NOFILE });
+const mkS = (lang, { launcher = true, known = ['registry/import'], busy = false, taking = false } = {}) => ({
+  ctx: { launcher: launcher ? { job: async (route, body) => { jobs.push([route, body]); return answer; }, upload: async () => null } : null,
+    level: 3, lang: () => lang, t: (row, v) => (Array.isArray(row) ? (row.length === 1 ? row[0] : row[L.indexOf(lang)]) : String(row)).replace(/\{(\w+)\}/g, (m, k) => v ? (v[k] ?? '') : m), notify: (t, k) => notes.push([t, k]) },
+  known, certified: false, certSources: [], pub: {}, busy: busy ? { running: true } : null,
+  body: { querySelector: () => null, querySelectorAll: () => [] },
+  cw: { lc: { reg: { ...RG.regInit(), taking } }, todo: { state: 'ready', data: { local: [] }, dirty: false }, older: new Map(), cycle: { dirty: false }, last: { dirty: false } }
+});
+const parts = html => ({
+  link: [...html.matchAll(/<a[^>]*data-way="manual"[^>]*href="([^"]*)"[^>]*target="([^"]*)"[^>]*rel="([^"]*)"[^>]*>([^<]*)</g)].map(m => m.slice(1)),
+  buttons: [...html.matchAll(/<button[^>]*data-act="(reg-[a-z]+)"[^>]*?( disabled)?>([^<]*)</g)].map(m => [m[1], !!m[2], m[3]]),
+  why: [...html.matchAll(/data-reg-why="([\w-]+)"/g)].map(m => m[1]),
+  taking: /data-reg-taking/.test(html)
+});
+// 1. the line, the four languages, every state of the gate
+for (const lang of L) {
+  const o = {};
+  ST.setState(mkS(lang)); o.free = parts(RG.registryBody());
+  ST.setState(mkS(lang, { launcher: false })); o.none = parts(RG.registryBody());
+  ST.setState(mkS(lang, { known: [] })); o.unknown = parts(RG.registryBody());
+  const s = mkS(lang); s.cw.lc.reg.taking = true; ST.setState(s); o.taking = parts(RG.registryBody());
+  out.langs[lang] = o;
+}
+// 2. the take
+const run = async (name, ans, lang = 'fr', opts) => {
+  jobs = []; notes = []; answer = ans;
+  const s = mkS(lang, opts); ST.setState(s);
+  await RG.takeRegistry();
+  out[name] = { jobs, notes: notes.map(n => [n[0], n[1]]), msg: s.cw.lc.reg.msg, taking: s.cw.lc.reg.taking, done: s.cw.lc.reg.done };
+};
+await run('ok', { state: 'done', result: { ok: true, source: 'registry_fr', file: { name: 'export.csv', size: 9 }, rows: 40689, skipped: 3, date: '2026-12-30', published: false } });
+await run('nofile', { state: 'done', result: { ok: false, source: 'registry_fr', file: null, reason: 'no-file', expected: ['export.csv'] } });
+await run('unrecognised', { state: 'done', result: { ok: false, reason: 'unrecognised' } });
+await run('toolarge', { state: 'done', result: { ok: false, reason: 'too-large', file: { name: 'export.csv', size: 1 } } });
+await run('hostile', { state: 'done', result: { ok: true, source: 'other', rows: 'x' } });
+await run('busy', { ok: false, status: 409, reason: 'busy', running: { set: 'base', verb: 'build' } });
+await run('offline', { ok: false, offline: true });
+await run('grey', null, 'fr', { launcher: true, known: [] });
+await run('nolauncher', null, 'fr', { launcher: false });
+await run('again', null, 'fr', { taking: true });
+for (const lang of ['en', 'de', 'es']) await run('nofile_' + lang, { state: 'done', result: { ok: false, reason: 'no-file' } }, lang);
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script], cwd=str(c.root), capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0 and r.stdout.strip() != '', r.stderr[-900:], 'the page code runs in node')
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    pick = {'fr': 'Prendre le fichier téléchargé', 'en': 'Take the downloaded file', 'de': 'Heruntergeladene Datei übernehmen', 'es': 'Tomar el archivo descargado'}
+    choose = {'fr': 'Choisir le fichier…', 'en': 'Choose the file…', 'de': 'Datei wählen…', 'es': 'Elegir el archivo…'}
+    page = {'fr': 'Ouvrir la page de l’éditeur', 'en': 'Open the publisher’s page', 'de': 'Seite des Herausgebers öffnen', 'es': 'Abrir la página del editor'}
+    dgac = 'https://immat.aviation-civile.gouv.fr/immat/servlet/aeronef_liste.html'
+    for lg, v in out['langs'].items():
+        f = v['free']
+        c.eq([f['link'], f['buttons'], f['why'], f['taking']], [[[dgac, '_blank', 'noopener noreferrer', page[lg]]], [['reg-take', False, pick[lg]], ['reg-choose', False, choose[lg]]], [], False],
+             f'{lg}: the page of the publisher (a real link, a new tab), « Prendre le fichier téléchargé », « Choisir le fichier… », in that order, all live', what=f'free {lg}')
+        c.eq([[b[1] for b in v['none']['buttons']], v['none']['why']], [[True, True], ['no-launcher']], f'{lg}: no launcher: both greyed, ONE written cause', what=f'none {lg}')
+        c.eq([[b[1] for b in v['unknown']['buttons']], v['unknown']['why']], [[True, False], ['unknown-verb']], f'{lg}: a launcher that does not know the job: only the take is greyed, with its written cause', what=f'unknown {lg}')
+        c.eq([v['taking']['taking'], v['taking']['buttons'], v['taking']['link']], [True, [], []], f'{lg}: while the job runs the line is replaced by one reading line', what=f'taking {lg}')
+    J = {'set': 'registry', 'verb': 'import', 'args': {}}
+    for k in ('ok', 'nofile', 'unrecognised', 'toolarge', 'hostile', 'busy', 'offline'):
+        c.eq(out[k]['jobs'], [['regen/job', J]], f'{k}: ONE job registry/import with NO argument: no path, no name, nothing of the workstation', what=f'job {k}')
+        c.eq([out[k]['taking'], len(out[k]['notes'])], [False, 1], f'{k}: the take is over and ONE notification says the end', what=f'end {k}')
+    c.eq([out['ok']['msg']['level'], out['ok']['done'], out['ok']['notes'][0][1]], ['ok', {'at': '2026-12-30'}, 'ok'], 'taken: said in green, the register shows as deposited on the date of the data', what='ok')
+    c.ok('40' in out['ok']['msg']['text'] and '689' in out['ok']['msg']['text'], out['ok']['msg'], 'taken: the number of registrations read is said')
+    c.eq(out['nofile']['msg'], {'level': 'err', 'text': 'Aucun fichier « export.csv » dans Téléchargements.'}, 'no export.csv in Downloads: the sentence of AeroDB, with the name expected', what='no file')
+    for lg in ('en', 'de', 'es'):
+        c.ok('export.csv' in out['nofile_' + lg]['msg']['text'] and out['nofile_' + lg]['msg']['text'] != out['nofile']['msg']['text'], out['nofile_' + lg]['msg'], f'{lg}: the same sentence in the language')
+    c.eq([out['unrecognised']['msg']['level'], out['toolarge']['msg']['level'], out['hostile']['msg']['level'], out['busy']['msg']['level'], out['offline']['msg']['level']], ['err'] * 5, 'every refusal is said in red', what='refusals')
+    c.ok(len({out['unrecognised']['msg']['text'], out['toolarge']['msg']['text']}) == 2 and out['hostile']['msg']['text'] == out['unrecognised']['msg']['text'], [out[k]['msg']['text'] for k in ('unrecognised', 'toolarge', 'hostile')], 'a file that is not the register and a file too large are told apart; an answer of another source is a refusal')
+    c.eq([[out[k]['jobs'], out[k]['notes'], out[k]['taking']] for k in ('grey', 'nolauncher')], [[[], [], False]] * 2, 'a grey take does nothing: no job, nothing said', what='grey')
+    c.eq([out['again']['jobs'], out['again']['notes']], [[], []], 'a take while a take runs starts nothing', what='again')
+
+
 @case('K3202', 'The folder of the data follows the form of the suite (tools/data_root.py asks tools/state_roots.py): the ZIP form is `<suite>/data` byte for byte, the installed form (marker installed.txt) is `data` of the folder of '
       'the user, `--data` goes before the marker (the marker is not even read), and `is_default` is true for the folder the function gives and false for any other',
       'K', tags=('launcher',), static=True,
@@ -10859,7 +11031,7 @@ console.log(JSON.stringify({
                           {'auto': 1, 'manual': 1, 'folder': 'not-built', 'choose': 1}], 'a profile added later has its four ways derived from its intake, without touching ways.js', what='derived')
     PINNED = ['sia_helistations:choose:no-reader', 'aimbe:folder:not-built', 'lvnl:folder:not-built', 'eans:folder:not-built', 'sloveniacontrol:folder:not-built', 'albcontrol:folder:not-built',
               'kazaeronavigatsia:folder:not-built', 'sia_eaip_html:folder:not-built', 'anslt:folder:no-reader', 'hungarocontrol:folder:no-reader', 'vac:choose:not-built', 'scoop:folder:not-built',
-              'scoop:choose:not-built', 'pelicandromes:folder:not-built', 'pelicandromes:choose:not-built', 'registry_fr:folder:not-built']
+              'scoop:choose:not-built', 'pelicandromes:folder:not-built', 'pelicandromes:choose:not-built']
     c.eq(sorted(out['gaps']), sorted(PINNED), 'the gaps of the code are pinned: closing one is an edit of this list, with its case', what='gaps')
 
 @case('K3220', 'Données: the ONE template of the line of ways (waysParts): the sentence of way 1 for the closed line, then ways 2 to 4 in order inside the open source; the link of the publisher page in the place of way 2 for page and licence, the EAD phrases for access; an off button keeps its place and its cause is written ONCE; nothing is drawn for open, no-file, no-reader, not-built',

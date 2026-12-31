@@ -10,8 +10,11 @@ import {
   dateWords,
   esc,
   lang,
+  refusedText,
+  ROUTE,
   S,
-  tt
+  tt,
+  withSaid
 } from './state.js';
 import {
   renderBuild
@@ -27,6 +30,14 @@ import {
   greyReasonHtml,
   showBusy
 } from './busy.js';
+import {
+  waysFor,
+  waysParts
+} from './ways.js';
+import {
+  noFileText,
+  waysWords
+} from './ways_line.js'; // les quatre voies de la source : le gabarit commun (ways.js), les mots de l'écran et d'AeroDB
 
 /** La page de la DGAC où le fichier se télécharge (fixée par le code : jamais une adresse du lanceur). */
 const DGAC_URL = 'https://immat.aviation-civile.gouv.fr/immat/servlet/aeronef_liste.html';
@@ -34,8 +45,15 @@ const MAX_BYTES = 200 * 1024 ** 2; // bien au-dessus de l'export réel (une tren
 /** L'état propre à ce pli, créé avec celui des blocs repliés : l'envoi en cours, le dernier message, le fichier que l'envoi vient de déposer. */
 export const regInit = () => ({
   up: null,
+  taking: false, // « Prendre le fichier téléchargé » : le travail registry/import tourne
   msg: null,
   done: null
+});
+/** Le travail du lanceur qui prend export.csv de Téléchargements (tools/regen/registry_import.py). */
+const TAKE = Object.freeze({
+  set: 'registry',
+  verb: 'import',
+  key: 'registry/import'
 });
 /** Le fichier que le lanceur dit garder (base/cycle.local `registry_fr`), ou celui que l'écran vient de déposer : { at } ; null sans. */
 function deposited() {
@@ -56,20 +74,39 @@ export function registryPill() {
   return S.cw?.todo?.state === 'ready' ? word('pillOff') : '';
 }
 /** Pourquoi le bouton est gris, en un mot du lanceur (jamais gris sans raison écrite) ; '' quand il est libre. */
-const greyWhy = () => !S.ctx.launcher ? 'no-launcher' : busyNow() || !!S.upload || !!S.cw?.lc?.reg?.up ? 'busy' : '';
-/** Le contenu du pli : ce que c'est, l'état, où prendre le fichier, le geste, la réponse. */
+const greyWhy = () => !S.ctx.launcher ? 'no-launcher' : busyNow() || !!S.upload || !!S.cw?.lc?.reg?.up || !!S.cw?.lc?.reg?.taking ? 'busy' :
+  '';
+/** Pourquoi « Prendre le fichier téléchargé » est gris : comme « Choisir le fichier… », et un lanceur qui ne connaît pas encore le travail ; '' quand il est libre. */
+const takeWhy = () => greyWhy() || (!S.known?.includes(TAKE.key) ? 'unknown-verb' : '');
+/** Un geste de la ligne des voies : son libellé, ses attributs, éteint ou non, et sa cause écrite (jamais gris sans raison). */
+const way = (label, attrs, why, cls) => ({
+  label,
+  attrs,
+  cls,
+  off: !!why,
+  why: why ? `<span class="f-muted" data-reg-why="${why}">${greyReasonHtml(why)}</span>` : ''
+});
+/** Le contenu du pli : ce que c'est, l'état, les voies (le gabarit commun de toute source : la page de l'éditeur, « Prendre le fichier téléchargé », « Choisir le fichier… »), la réponse. Un envoi ou une prise en cours remplace les voies par son avancement. */
 export function registryBody() {
   const reg = S.cw.lc.reg,
     dep = deposited(),
     why = greyWhy(),
     up = reg.up,
     pct = up && up.total > 0 ? Math.min(100, Math.floor(100 * up.loaded / up.total)) : 0,
-    gesture = up ? `<p data-reg-uploading><progress max="100" value="${pct}" aria-label="${esc(tt(TX.up.running, { name: up.name, p: pct }))}"></progress> <span data-reg-up-text>${esc(tt(TX.up.running, { name: up.name, p: pct }))}</span> <button type="button" data-act="reg-cancel">${esc(tt(TX.up.cancel))}</button></p>` :
-    `<p><button type="button" class="f-btn primary" data-act="reg-choose"${why ? ' disabled' : ''}>${esc(tt(TX.up.choose))}</button>${why ? ` <span class="f-muted" data-reg-why="${why}">${greyReasonHtml(why)}</span>` : ''}</p>`;
+    ways = () => waysParts('registry_fr', waysFor('registry_fr', null), {
+      esc,
+      words: waysWords(),
+      pageUrl: DGAC_URL,
+      gestures: {
+        folder: way(tt(TX.pickup), 'data-act="reg-take"', takeWhy(), 'f-btn primary'),
+        choose: way(tt(TX.up.choose), 'data-act="reg-choose"', why, 'f-btn')
+      }
+    }).body,
+    row = up ? `<p data-reg-uploading><progress max="100" value="${pct}" aria-label="${esc(tt(TX.up.running, { name: up.name, p: pct }))}"></progress> <span data-reg-up-text>${esc(tt(TX.up.running, { name: up.name, p: pct }))}</span> <button type="button" data-act="reg-cancel">${esc(tt(TX.up.cancel))}</button></p>` :
+    reg.taking ? `<p class="f-muted" data-reg-taking role="status">${esc(tt(TX.hydro.reading))}</p>` : ways();
   return `<p class="f-muted">${esc(word('hint'))}</p>
     <p data-reg-state>${esc(dep ? word('stateOn', { d: dateWords(dep.at) }) : word('stateOff'))}</p>
-    <p>${esc(word('get'))} <a href="${DGAC_URL}" target="_blank" rel="noopener noreferrer">${esc(word('site'))}</a></p>
-    ${gesture}${reg.msg ? `<p data-reg-msg data-level="${esc(reg.msg.level)}"${reg.msg.level === 'err' ? ' role="alert"' : ''}>${esc(reg.msg.text)}</p>` : ''}`;
+    ${row}${reg.msg ? `<p data-reg-msg data-level="${esc(reg.msg.level)}"${reg.msg.level === 'err' ? ' role="alert"' : ''}>${esc(reg.msg.text)}</p>` : ''}`;
 }
 /** « Choisir le fichier… » : le sélecteur du système s'ouvre (le champ caché de l'écran) ; la zone vide et la source `registry_fr` disent à onChange que le fichier est celui du registre. */
 export function chooseRegistry() {
@@ -77,6 +114,46 @@ export function chooseRegistry() {
   S.uploadZone = '';
   S.uploadSource = 'registry_fr';
   S.body?.querySelector('[data-upload-input]')?.click();
+}
+/** « Prendre le fichier téléchargé » : le lanceur lit export.csv de Téléchargements (le travail registry/import : le plus récent reconnu par son en-tête, le même dérivé à cinq colonnes qu'un fichier choisi) ; la fin se dit comme celle d'un envoi : le nombre
+ *  d'immatriculations lues et la date des données, ou le refus en mots (« Aucun fichier « export.csv » dans Téléchargements. » quand rien n'y est). Rien n'est envoyé du poste : ni chemin ni fichier ne passent par la page. */
+export async function takeRegistry() {
+  const me = S,
+    reg = S.cw?.lc?.reg;
+  if (!reg || takeWhy()) return;
+  reg.msg = null;
+  reg.taking = true;
+  renderBuild();
+  const final = await S.ctx.launcher.job(ROUTE, {
+    set: TAKE.set,
+    verb: TAKE.verb,
+    args: {}
+  }, {
+    signal: new AbortController().signal
+  });
+  if (S !== me) return;
+  reg.taking = false;
+  const r = final?.state === 'done' && final.result !== null && typeof final.result === 'object' ? final.result : null;
+  if (r?.ok === true && r.source === 'registry_fr') {
+    const rows = Number.isInteger(r.rows) && r.rows >= 0 && r.rows <= 5e6 ? r.rows : 0,
+      at = M.dayIso(r.date) ?? M.isoOf(Date.now());
+    reg.done = {
+      at
+    };
+    say('ok', word('done', {
+      n: new Intl.NumberFormat(lang()).format(rows),
+      d: dateWords(at)
+    }));
+    forgetReads(false, false); // la liste du cycle est relue dès que l'écran est libre : le lanceur y dit le fichier qu'il garde
+  } else if (r) {
+    say('err', r.reason === 'no-file' ? noFileText('export.csv') || word('refused') : r.reason === 'too-large' ? tt(TX.up.why[
+      'too-large']) : word('refused'));
+  } else {
+    const f = M.refusal(await withSaid(final));
+    if (S !== me) return;
+    say('err', refusedText(f));
+  }
+  renderBuild();
 }
 /** « Annuler » : le signal coupe l'envoi. */
 export function cancelRegistry() {

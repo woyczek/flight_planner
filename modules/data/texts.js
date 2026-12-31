@@ -4642,15 +4642,6 @@ export const TX = {
     stateOff: ['Pas encore déposé sur ce poste.', 'Not deposited on this workstation yet.', 'Auf diesem Rechner noch nicht hinterlegt.',
       'Aún no depositado en este equipo.'
     ],
-    get: [
-      'Le fichier (export.csv) se télécharge sur le site de la DGAC, puis se choisit ici ; le registre change tous les jours, à renouveler de temps en temps :',
-      'The file (export.csv) is downloaded from the DGAC site, then chosen here; the register changes every day, renew it now and then:',
-      'Die Datei (export.csv) wird auf der Seite der DGAC heruntergeladen und dann hier gewählt; das Register ändert sich täglich, ab und zu erneuern:',
-      'El archivo (export.csv) se descarga del sitio de la DGAC y luego se elige aquí; el registro cambia cada día, renuévelo de vez en cuando:'
-    ],
-    site: ['Registre des immatriculations (DGAC)', 'Register of registrations (DGAC)', 'Zulassungsregister (DGAC)',
-      'Registro de matrículas (DGAC)'
-    ],
     done: [
       'Immatriculations lues : {n}, données du {d}. Le fichier d’origine n’est pas conservé.',
       'Registrations read: {n}, data of {d}. The original file is not kept.',

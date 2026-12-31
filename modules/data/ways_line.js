@@ -44,6 +44,8 @@ export const waysWords = () => ({
 });
 /** La cause de la voie 3 éteinte (le fichier attendu manque dans Téléchargements) : la phrase de l'écran, à poser en `why` du geste ; '' sans les mots d'AeroDB. */
 export const noFileWhy = file => aerodbWords ? `<span class="f-muted" data-ways-why="no-file">${esc(tt(aerodbWords.noFile(String(file ?? '').replace(/[\p{Cc}]/gu, ' ').slice(0, 80))))}</span>` : '';
+/** La même cause en TEXTE (une notification, un message) : « Aucun fichier « export.csv » dans Téléchargements. » ; '' sans les mots d'AeroDB. */
+export const noFileText = file => aerodbWords ? tt(aerodbWords.noFile(String(file ?? '').replace(/[\p{Cc}]/gu, ' ').slice(0, 80))) : '';
 /** Le titre du pli : le texte de la ligne du régime qui existe ; à défaut (aucune ligne de régime) la phrase de la voie 1 ; un livré garde « Livré avec la suite. » (+ la note). '' sans rien. */
 const titleOf = (regime, p, delivered) => delivered ? p.head : regime || p.head;
 /** L'en-tête de la source `sid` (voir plus haut). */

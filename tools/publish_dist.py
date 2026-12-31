@@ -103,7 +103,7 @@ TOOLS_IN = {
     'regen': (
         'aircraft.py airline.py base.py base_charts.py base_collect.py base_cycle.py base_ead.py base_package.py base_publish.py base_sources.py '
         'base_state.py basulm.py chartcache.py coverage.py dfsproc.py engine.py ground.py helistations.py lnm.py pdf.py pelican.py proc.py rad.py recette.py '
-        'registry.py roadmap.py route.py scoop.py scope.py signalement.py slices.py stats.py vatspy.py vfr.py weather.py xplane.py '
+        'registry.py registry_import.py roadmap.py route.py scoop.py scope.py signalement.py slices.py stats.py vatspy.py vfr.py weather.py xplane.py '
     ),
     'report-vfr': (
         'chart-review-ui.js chart-workbench.js pdf-overlay.css vac-app.css vac-app.js vac_arrow_path_turns.py vac_return_loops.py vac_stroke_hand_evidence.py '
