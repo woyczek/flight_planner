@@ -4925,14 +4925,16 @@ def k1360(c):
 
 
 
-@case('K3562', 'The upload of the compiled module of the route engine (the ergonomist, 31 Dec 2026: taken by a gesture of Data, no second mechanism of deposit): `recognise` takes a zip whose directory is EXACTLY { manifest.json, one module of a closed list (route_core_native.dll, libroute_core_native.so, libroute_core_native.dylib) }, the declared sizes within 64 KiB and 64 MiB, as { source: route_core, zone: empty, name: route-core.zip }, reading nothing of the content; anything else about the directory is `unrecognised` and nothing is kept; `route_core` is among the expected sources; with the header `X-SOG-Source: route_core` a body larger than 66 MiB is refused `too-large` BEFORE one byte is written, without it the one bound stays',
+@case('K3562', 'The upload of the delivered complement of the route engine (the ergonomist, 31 Dec 2026: taken by a gesture of Data, no second mechanism of deposit): `recognise` takes a zip whose directory is EXACTLY three distinct names { manifest.json, THIRD_PARTY_LICENSES.txt (the contract of the Farm, 25 Dec), one module of a closed list (route_core_native.dll, libroute_core_native.so, libroute_core_native.dylib) }, the declared sizes within 4 KiB, 1 MiB and 32 MiB, as { source: route_core, zone: empty, name: route-core.zip }, reading nothing of the content; anything else about the directory is `unrecognised` and nothing is kept; `route_core` is among the expected sources; with the header `X-SOG-Source: route_core` a body larger than 4 MiB (the cap of the Farm) is refused `too-large` BEFORE one byte is written, without it the one bound stays',
       'K', static=True,
-      rule="The ergonomist, 31 Dec 2026 (via BUGS): the compiled module of the route engine is taken by « Prendre le fichier téléchargé » / « Choisir le fichier… » of Data, never by a second deposit in the launcher; the bounded transport of a chosen file is `/__setup/base/upload`; BUGS' verb judges the content (system, version, fingerprint) in ONE place, the upload judges only the shape of the directory and the declared sizes; an invented zip, nothing of a station")
+      rule="The ergonomist, 31 Dec 2026 (via BUGS), and Sécurisation (the zip of the Farm carries THREE files, contract of 25 Dec): the complement is taken by « Prendre le fichier téléchargé » / « Choisir le fichier… » of Data, never by a second deposit in the launcher; BUGS' verb judges the content (system, version, fingerprint) in ONE place, the upload judges only the shape of the directory and the declared sizes; an invented zip, nothing of a station")
 def k3562(c):
     import io
     import zipfile
     sys.path.insert(0, str(ROOT / 'tools'))
     import base_upload as BU
+    KIB, MIB = 1024, 1024 * 1024
+    LIC = 'THIRD_PARTY_LICENSES.txt'
 
     def pack(members, method=zipfile.ZIP_DEFLATED):
         buf = io.BytesIO()
@@ -4950,40 +4952,45 @@ def k3562(c):
             kept = open(os.path.join(folder, 'route-core.zip'), 'rb').read() if 'route-core.zip' in left else None
             return code, {k: v for k, v in out.items() if k != 'message'}, left, stream.tell(), kept
     for module in ('route_core_native.dll', 'libroute_core_native.so', 'libroute_core_native.dylib'):
-        zipped = pack([('manifest.json', '{"invented": true}'), (module, b'MZ invented module')])
+        zipped = pack([('manifest.json', '{"invented": true}'), (LIC, 'invented licences'), (module, b'MZ invented module')])
         code, out, left, pos, kept = drop(zipped, 'route_core')
-        c.eq((code, out.get('ok'), out.get('source'), out.get('zone'), out.get('name'), 'cycle' in out, left, kept == zipped, out.get('size')), (200, True, 'route_core', '', 'route-core.zip', False, ['route-core.zip'], True, len(zipped)), f'the zip with {module}: recognised, laid down under its fixed name, byte for byte, nothing else left', what='takes ' + module)
-    zipped = pack([('manifest.json', '{}'), ('route_core_native.dll', b'x')])
+        c.eq((code, out.get('ok'), out.get('source'), out.get('zone'), out.get('name'), 'cycle' in out, left, kept == zipped, out.get('size')), (200, True, 'route_core', '', 'route-core.zip', False, ['route-core.zip'], True, len(zipped)), f'the zip of the Farm with {module}: recognised, laid down under its fixed name, byte for byte, nothing else left', what='takes ' + module)
+    zipped = pack([('manifest.json', '{}'), (LIC, 'x'), ('route_core_native.dll', b'x')])
     c.eq((drop(zipped)[1].get('source'), drop(zipped)[2]), ('route_core', ['route-core.zip']), 'without the header the content decides alone: the same answer', what='no header')
     with tempfile.TemporaryDirectory() as td:
         first = BU.receive(io.BytesIO(zipped), len(zipped), 'x', td, target='route_core')[1]
         second = BU.receive(io.BytesIO(zipped), len(zipped), 'x', td, target='route_core')[1]
         c.eq((first.get('replaced'), second.get('replaced'), first.get('sha256') == second.get('sha256')), (True, False, True), 'the same file again: not replaced, the same sha256', what='again')
     bad = {
-        'a third member': [('manifest.json', '{}'), ('route_core_native.dll', b'x'), ('readme.txt', 'x')],
-        'no manifest': [('route_core_native.dll', b'x'), ('notes.txt', 'x')],
-        'no module': [('manifest.json', '{}')],
-        'two modules': [('route_core_native.dll', b'x'), ('libroute_core_native.so', b'x')],
-        'a module of another name': [('manifest.json', '{}'), ('route_core_native.exe', b'x')],
-        'a module in a folder': [('manifest.json', '{}'), ('bin/route_core_native.dll', b'x')],
-        'a manifest in a folder': [('sub/manifest.json', '{}'), ('route_core_native.dll', b'x')],
-        'a folder entry': [('manifest.json', '{}'), ('route_core_native.dll/', b'')],
-        'capitals': [('Manifest.json', '{}'), ('route_core_native.dll', b'x')],
-        'the same name twice': [('manifest.json', '{}'), ('manifest.json', '{}')],
+        'only the manifest and the module (the Farm always adds the licences)': [('manifest.json', '{}'), ('route_core_native.dll', b'x')],
+        'a fourth member': [('manifest.json', '{}'), (LIC, 'x'), ('route_core_native.dll', b'x'), ('readme.txt', 'x')],
+        'no manifest': [(LIC, 'x'), ('route_core_native.dll', b'x'), ('notes.txt', 'x')],
+        'no module': [('manifest.json', '{}'), (LIC, 'x'), ('notes.txt', 'x')],
+        'two modules': [('manifest.json', '{}'), ('route_core_native.dll', b'x'), ('libroute_core_native.so', b'x')],
+        'a module of another name': [('manifest.json', '{}'), (LIC, 'x'), ('route_core_native.exe', b'x')],
+        'a module in a folder': [('manifest.json', '{}'), (LIC, 'x'), ('bin/route_core_native.dll', b'x')],
+        'a manifest in a folder': [('sub/manifest.json', '{}'), (LIC, 'x'), ('route_core_native.dll', b'x')],
+        'a folder entry': [('manifest.json', '{}'), (LIC, 'x'), ('route_core_native.dll/', b'')],
+        'capitals': [('Manifest.json', '{}'), (LIC, 'x'), ('route_core_native.dll', b'x')],
+        'the licences under another name': [('manifest.json', '{}'), ('licenses.txt', 'x'), ('route_core_native.dll', b'x')],
+        'the same name twice': [('manifest.json', '{}'), ('manifest.json', '{}'), ('route_core_native.dll', b'x')],
     }
     for label, members in bad.items():
         code, out, left, pos, kept = drop(pack(members), 'route_core')
         c.eq((code, out.get('reason'), left), (422, 'unrecognised', []), f'{label}: not this zip, refused, nothing is kept', what=label)
     zeros = lambda n: b'\0' * n
-    code, out, left, pos, kept = drop(pack([('manifest.json', zeros(64 * 1024)), ('route_core_native.dll', zeros(64 * 1024 * 1024))]), 'route_core')
-    c.eq((code, out.get('source'), left), (200, 'route_core', ['route-core.zip']), 'the exact bounds: a manifest of 64 KiB and a module of 64 MiB (declared sizes) are taken', what='exact bounds')
-    for label, members in (('a manifest of 64 KiB + 1', [('manifest.json', zeros(64 * 1024 + 1)), ('route_core_native.dll', b'x')]), ('a module of 64 MiB + 1', [('manifest.json', '{}'), ('route_core_native.dll', zeros(64 * 1024 * 1024 + 1))])):
+    exact = [('manifest.json', zeros(4 * KIB)), (LIC, zeros(MIB)), ('route_core_native.dll', zeros(32 * MIB))]
+    code, out, left, pos, kept = drop(pack(exact), 'route_core')
+    c.eq((code, out.get('source'), left), (200, 'route_core', ['route-core.zip']), 'the exact bounds: a manifest of 4 KiB, licences of 1 MiB and a module of 32 MiB (declared sizes) are taken', what='exact bounds')
+    for label, i, n in (('a manifest of 4 KiB + 1', 0, 4 * KIB + 1), ('licences of 1 MiB + 1', 1, MIB + 1), ('a module of 32 MiB + 1', 2, 32 * MIB + 1)):
+        members = [m if k != i else (m[0], zeros(n)) for k, m in enumerate(exact)]
+        members = [(name, zeros(1) if k != i else body) for k, (name, body) in enumerate(members)]
         code, out, left, pos, kept = drop(pack(members), 'route_core')
         c.eq((code, out.get('reason'), left), (422, 'unrecognised', []), f'{label} (declared size): refused, nothing is kept', what=label)
     c.ok('route_core' in BU.EXPECTED, str(BU.EXPECTED), 'route_core among the expected sources', 'the closed list of what the deposit takes says it', what='expected')
-    ceiling = 66 * 1024 * 1024
+    ceiling = 4 * MIB
     code, out, left, pos, kept = drop(b'', 'route_core', length=ceiling + 1)
-    c.eq((code, out.get('reason'), left, pos), (413, 'too-large', [], 0), 'with the header, a body of 66 MiB + 1 is refused before one byte is read or written', what='ceiling')
+    c.eq((code, out.get('reason'), left, pos), (413, 'too-large', [], 0), 'with the header, a body of 4 MiB + 1 is refused before one byte is read or written', what='ceiling')
     code, out, left, pos, kept = drop(b'PK', 'route_core', length=ceiling)
     c.eq((code, out.get('reason')), (400, 'empty'), 'a body AT the ceiling goes on to the ordinary reading (here it stops short: empty)', what='at ceiling')
     code, out, left, pos, kept = drop(b'PK', length=ceiling + 1)

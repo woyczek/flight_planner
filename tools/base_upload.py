@@ -36,9 +36,11 @@ CD_MAX = 64 * 1024 * 1024               # un annuaire de plus de 64 Mo : idem (Z
 FOLDER = ('local', 'upload')
 AVIANS_PDF = re.compile(r'BI-ENR (?:4\.4|3\.2 [A-Z]{1,2}\d{1,4}[A-Z]?)(?:-en-GB|-is-IS)?(?: \(\d+\))?\.pdf', re.I | re.A)      # le nom d'un PDF de l'eAIP d'Islande (SOG-0368)
 ROUTE_CORE_MODULES = ('route_core_native.dll', 'libroute_core_native.so', 'libroute_core_native.dylib')      # la liste FERMÉE des modules compilés du moteur de route (31 déc. 2026) ; le verbe de Maintenance juge le contenu (système, version, empreinte), ici la FORME de l'annuaire seulement
-ROUTE_CORE_MANIFEST_MAX = 64 * 1024      # octets déclarés du manifeste
-ROUTE_CORE_MODULE_MAX = 64 * 1024 * 1024      # octets déclarés du module
-ROUTE_CORE_BODY_MAX = 66 * 1024 * 1024      # le corps de ce zip (module + manifeste + annuaire) : avec l'en-tête `X-SOG-Source: route_core`, plus que cela est refusé avant d'écrire un octet
+ROUTE_CORE_LICENCES = 'THIRD_PARTY_LICENSES.txt'      # le troisième fichier du complément de la Ferme (contrat du 25/12)
+ROUTE_CORE_MANIFEST_MAX = 4 * 1024      # octets déclarés du manifeste (le chargeur n'en lit pas plus : RECORD_MAX)
+ROUTE_CORE_MODULE_MAX = 32 * 1024 * 1024      # octets déclarés du module (le chargeur n'en lit pas plus : MODULE_MAX)
+ROUTE_CORE_LICENCES_MAX = 1024 * 1024      # octets déclarés des licences
+ROUTE_CORE_BODY_MAX = 4 * 1024 * 1024      # le corps de ce zip : la Ferme le plafonne à 4 Mio ; avec l'en-tête `X-SOG-Source: route_core`, plus que cela est refusé avant d'écrire un octet
 TARGET = re.compile(r'[a-z0-9_-]{2,24}')      # SOG-0861 : la forme de l'en-tête `X-SOG-Source`, testée avant tout usage
 FORMS = (('pdf', b'%PDF-', 'deposit-pdf'), ('package', b'PK', 'deposit-package'), ('pages', None, 'deposit-pages'))      # la liste FERMÉE des formes : le nom dit au lecteur, les octets qui la reconnaissent, la voie de l'`intake` qui la prend
 EXPECTED = ['sia', 'nats', 'lfv', 'openaip', 'faa', 'ukmil', 'eurocontrol_rad', 'navpt', 'avians', 'aimbe', 'naviair', 'enav', 'skyguide', 'austrocontrol', 'fintraffic', 'lvnl', 'eans', 'pelicandromes', 'scoop', 'route_core']       # les sources que base/pickup prend (dites avec `unrecognised`)
@@ -377,11 +379,11 @@ def recognise(path, hint='', today=None, data=None):
             if len(infos) > MAX_MEMBERS:
                 raise Refused('unrecognised', 'trop de membres', EXPECTED)
             names = set(infos)
-            if len(infos) == 2 and len(names) == 2 and 'manifest.json' in names and names - {'manifest.json'} <= set(ROUTE_CORE_MODULES):      # le module compilé du moteur de route : l'annuaire EXACTEMENT, les tailles déclarées bornées, le contenu jamais lu
-                limits = {'manifest.json': ROUTE_CORE_MANIFEST_MAX}
-                limits.update({n: ROUTE_CORE_MODULE_MAX for n in names - {'manifest.json'}})
+            if len(infos) == 3 and len(names) == 3 and {'manifest.json', ROUTE_CORE_LICENCES} <= names and len(names & set(ROUTE_CORE_MODULES)) == 1:      # le complément du moteur de route (la Ferme) : l'annuaire EXACTEMENT (manifeste, licences, un module de la liste fermée), les tailles déclarées bornées, le contenu jamais lu
+                limits = {'manifest.json': ROUTE_CORE_MANIFEST_MAX, ROUTE_CORE_LICENCES: ROUTE_CORE_LICENCES_MAX}
+                limits.update({n: ROUTE_CORE_MODULE_MAX for n in names & set(ROUTE_CORE_MODULES)})
                 if any(i.file_size > limits[i.filename] for i in z.infolist()):
-                    raise Refused('unrecognised', 'module du moteur de route : fichier plus gros que prévu', EXPECTED)
+                    raise Refused('unrecognised', 'complément du moteur de route : fichier plus gros que prévu', EXPECTED)
                 return {'source': 'route_core', 'zone': '', 'name': 'route-core.zip', 'cycle': ''}
             pkg = _eaip_package(path, [i for i in infos], 'zip')
             if pkg:
