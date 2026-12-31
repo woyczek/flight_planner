@@ -30728,7 +30728,8 @@ console.log(JSON.stringify(out));
     actions = (ROOT / 'frame/settings/actions.js').read_text(encoding='utf-8')
     c.ok("[data-autobase]" in actions and "autoBase" in actions and "device/settings.json" in actions, '', 'the change of the box is written in device/settings.json (the key autoBase)')
     sett = (ROOT / 'frame/settings/settings.js').read_text(encoding='utf-8')
-    c.ok(re.search(r"prefs\.autoBase\s*!==\s*false[^\n]*\n?[^\n]*baseAbsent|baseAbsent[\s\S]{0,400}autoBase\s*!==\s*false", sett) is not None, '', 'the screen paints its stale-base signal only when the box is ticked')
+    # la garde ne porte que sur l'état « périmée » : une base ABSENTE garde son bloc et son bouton, case décochée (le relais, 31 déc.)
+    c.ok("x.state === 'stale' ? prefs.autoBase !== false : x.canUpdate" in sett, '', 'the screen hides its stale-base block only for the state « stale » when the box is unticked; an ABSENT base keeps its block')
 
 
 @case('K3512', 'Settings › Offline data on the real screen: the box « Keep my base up to date automatically » is ticked at first, its sentence sits under it and nothing goes out of the card at the width of the run; unticking writes `autoBase: false` in `device/settings.json` and keeps the rest of the file, ticking it again writes true',
