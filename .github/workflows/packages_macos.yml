@@ -65,7 +65,7 @@ on:
       - '.github/workflows/farm_route_core.yml'
       - '.github/farm/route_core_artifact.py'
       - 'desktop/installed/delivered.py'
-      - 'desktop/installed/build_macos.py'
+permissions:
   contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
