@@ -494,8 +494,7 @@ jobs:
                        f'- `{suite}.zip` — SHA-256 `{got[1]}`', f'- `{module}.zip` — SHA-256 `{got_m[1]}`',
                        *[f'- `{n}` — SHA-256 `{d}`' for n, d in extras], '',
                        'The `route-core` files hold the optional compiled route engine, built from this tag by the same workflow run.',
-                       'They are not signed: only their SHA-256 is checked, against `version.json` of the suite. They are not meant',
-                       'to be downloaded by hand.', '',
+                       'They are not signed: only their SHA-256 is checked, against `version.json` of the suite.', '',
                        'Every file of both packages was compared with this tag before this page was created.',
                        f'`{suite}.contents.txt` lists every entry of both packages with its size and SHA-256.']
               io.open(os.path.join(out, 'notes.md'), 'w', encoding='utf-8', newline='\n').write('\n'.join(notes) + '\n')
