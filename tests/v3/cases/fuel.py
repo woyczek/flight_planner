@@ -8292,9 +8292,12 @@ def k3680(c):
         y = of('XQAA LUGEN VFR TOU XQZZ'),
         y2 = of('XQAA LUGEN/N0120F065 VFR TOU IFR AGN XQZZ'),
         z2 = of('XQAA N0110VFR LUGEN IFR TOU VFR AGN XQZZ'),
-        i = of('XQAA LUGEN TOU XQZZ'), v = of('XQAA VFR LUGEN TOU XQZZ'), odd = of('XQAA LUGEN TOU XQZZ', 'Q');
-      return { z: three(z), zRoute: z.fields.route, y: three(y), y2: three(y2), y2Route: y2.fields.route, z2: three(z2), i: three(i), v: three(v), odd: three(odd) };
+        i = of('XQAA LUGEN TOU XQZZ'), v = of('XQAA VFR LUGEN TOU XQZZ'), odd = of('XQAA LUGEN TOU XQZZ', 'Q'),
+        mach = of('XQAA LUGEN M082F350 TOU N0120VFR AGN XQZZ');
+      return { mach: [mach.fields.route, mach.errors], z: three(z), zRoute: z.fields.route, y: three(y), y2: three(y2), y2Route: y2.fields.route, z2: three(z2), i: three(i), v: three(v), odd: three(odd) };
     }""")
+    c.eq(got['mach'], ['N0110F040 LUGEN/M082F350 DCT TOU/N0120VFR DCT AGN', []], 'a Mach group and a VFR group written on a point (the forms of ENR 1.10) never block the copy '
+         '(Sécurisation, 31 Dec 2026; red before: « routeword », the plan not copied)', what='official forms')
     c.eq(got['z'], ['(FPL-XQT12-ZG', 'Z', '(FPL-XQT12-ZG'], 'a flight written VFR then IFR: Z in the copy, on IVAO and on VATSIM (red before: « IG », « I »)', what='Z')
     c.eq(got['zRoute'], 'N0110VFR LUGEN IFR TOU/N0150F080 DCT AGN', 'item 15 keeps « VFR », « IFR » and the groups as written, « N0110VFR » at the head '
          '(red before: the groups dropped, the cruise speed in their place)', what='route Z')

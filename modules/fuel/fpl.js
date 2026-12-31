@@ -155,7 +155,9 @@ const PROC = /\d[A-Z]$/;
 const PROC_BARE = /^[A-Z]{3,5}[1-9]$/;
 /** SOG-0422 : un élément de la case 15 en forme OACI : « DCT », un point, une voie, une procédure ou des coordonnées (2 à 11 lettres
  *  et chiffres), avec au plus un groupe vitesse-niveau (« /N0450F350 »). */
-const ITEM15_WORD = /^[A-Z0-9]{2,11}(?:\/[NKM]\d{4}[FAMS]\d{3,4})?$/;
+// SOG-1006 (Sécurisation, 31 déc. 2026) : les formes de l'ENR 1.10 qu'un groupe écrit peut porter — vitesse N/K quatre chiffres ou Mach M trois ;
+// niveau F/A trois chiffres, S/M quatre, ou VFR (« M082F350 », « N0110VFR ») : une forme officielle ne bloque jamais la copie
+const ITEM15_WORD = /^[A-Z0-9]{2,11}(?:\/(?:[NK]\d{4}|M\d{3})(?:[FA]\d{3}|[SM]\d{4}|VFR))?$/;
 /** L'alphabet du message (majuscules, chiffres, espace, « / - ( ) », retour à la ligne). */
 export const ALPHABET = /^[A-Z0-9 /()\-\n]*$/; // SOG-0752 : aussi par champ libre (fpl_ivao.js)
 /** SOG-0422 : la marque d'immatriculation de la case 18 (REG/) : lettres et chiffres seulement (« F-ABCD » s'écrit « FABCD »). */
