@@ -27,6 +27,17 @@
       'Kein Code in der SIA-Liste: keine Karte für diesen Hubschrauberlandeplatz.',
       'Sin código en la lista del SIA: sin carta para este helipuerto.'
     ],
+    // une phrase par RAISON du refus de lier (l'ergonome, 31 déc. 2026) : jamais « pas de code dans la liste » quand la liste a la ligne
+    several: ['Plusieurs hélistations portent ce nom' + NB + ': le code ne peut pas être choisi.',
+      'Several heliports carry this name: the code cannot be chosen.',
+      'Mehrere Hubschrauberlandeplätze tragen diesen Namen: Der Code kann nicht gewählt werden.',
+      'Varios helipuertos llevan este nombre: no se puede elegir el código.'
+    ],
+    taken: ['Ce nom est dans la liste du SIA, mais son code est déjà celui d’une autre hélistation.',
+      'This name is in the SIA list, but its code already belongs to another heliport.',
+      'Dieser Name steht in der SIA-Liste, sein Code gehört aber bereits zu einem anderen Hubschrauberlandeplatz.',
+      'Este nombre está en la lista del SIA, pero su código ya es el de otro helipuerto.'
+    ],
     notList: ['Ce fichier n’est pas la liste des hélistations du SIA.', 'This file is not the SIA list of heliports.',
       'Diese Datei ist nicht die SIA-Liste der Hubschrauberlandeplätze.',
       'Este archivo no es la lista de helipuertos del SIA.'
@@ -129,7 +140,11 @@
         draw('');
         return void(typeof onCode === 'function' && onCode(r));
       }
-      if (r.state === 'not-in-list') return draw(`<div data-heli-block data-state="not-in-list"><p data-heli="none">${esc(tt(W.notThere))}</p></div>`);
+      if (r.state === 'not-in-list') {
+        const why = r.why === 'code-taken' ? 'taken' : r.why === 'several-in-list' || r.why === 'several-in-base' ? 'several' :
+          'none';
+        return draw(`<div data-heli-block data-state="not-in-list" data-why="${why}"><p data-heli="${why}">${esc(tt(why === 'taken' ? W.taken : why === 'several' ? W.several : W.notThere))}</p></div>`);
+      }
       const sentence = `<p data-heli="none">${esc(tt(W.none))}</p>`;
       if (!hasGesture) return draw(`<div data-heli-block data-state="no-launcher">${sentence}<p class="f-muted" data-heli="elsewhere">${esc(tt(W.elsewhere))}</p></div>`);
       draw(`<div data-heli-block data-state="no-list">${sentence}${note}` + (link ? `<p><a class="f-btn" data-heli-link href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(tt(W.page))}</a></p>` : '') +

@@ -43896,3 +43896,61 @@ const reader = v => ({ read: async p => ({ value: v, p }) });
     c.ok(any(k.startswith('xd:') for k in off['needs']) and any(k.startswith('xd:') for k in on['needs']), str(off['needs']), 'a country missing on the station stays a need, unticked or not', what='missing')
     c.eq(out['read'], [False, True, True, True, True, True, True], 'only exactly `false` unticks: false → false; absent key, the text « false », no file, a reader that throws, no reader, true → ticked', what='read')
     c.eq(out['noModule'], True, 'a module that cannot be loaded means ticked: the office never silently stops', what='no module')
+
+
+@case('K3577', "The SAME place is ONE place for the code of a heliport (the ergonomist, 31 Dec 2026, Bordeaux Pellegrin: the sheet said « Pas de code dans la liste » though the SIA record of the same place carries the code): `AeroDBHeli.samePlace` = the same folded name AND, when both are placed, at most 500 m (a record with no position does not contradict the name); `linkByName` links a heliport WITHOUT a code when a record of the same place already carries the list's code (whatever the number of codeless records), refuses `code-taken` when the carrier is elsewhere (5 km) or under another name, and a null latitude is never read as 0; the block says ONE sentence per reason (none / several / taken, four languages, the ergonomist's words), never « no code in the list » for a refusal that is not that",
+      'K', tags=('aerodb', 'heli'), static=True,
+      rule="the ergonomist, 31 Dec 2026: « UNE fonction « même lieu » (nom plié + 500 m), dite une fois … jumeau à 100 m → une seule fiche, codée ; porteur à 5 km → refus » and the three sentences with their four languages")
+def k3577(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = r"""globalThis.window = globalThis;
+const fs = require('fs'), d = '__ROOT__/frame/aerodb/';
+(0, eval)(fs.readFileSync(d + 'words.js', 'utf8') + '\n' + fs.readFileSync(d + 'heli.js', 'utf8') + '\n' + fs.readFileSync(d + 'heli_block.js', 'utf8'));
+const H = window.AeroDBHeli;
+const items = [{ id: 'LF999', alias: 'LFH999', name: 'VILLEX CENTRE HOSPITALIER', hospital: true }];
+const carrier = (over = {}) => ({ id: 'LF999', icao: '', name: 'VILLEX CENTRE HOSPITALIER', lat: 45.0, lon: 2.0, type: 'HP', ...over });
+const twin = (over = {}) => ({ id: 'Villex Centre Hospitalier', icao: '', name: 'Villex Centre Hospitalier', lat: 45.0009, lon: 2.0, type: 'HP', ...over });
+const lk = (rows, h) => { const x = H.linkByName(items, rows, h); return [x.state, x.code || null, x.why || null]; };
+const R = {};
+R.twin100 = lk([carrier(), twin()], twin());
+R.twin5km = lk([carrier(), twin({ lat: 45.045 })], twin({ lat: 45.045 }));
+R.noPosition = lk([carrier(), twin()], { id: 'Villex Centre Hospitalier', icao: '', name: 'Villex Centre Hospitalier' });
+R.nullLat = lk([carrier(), twin({ lat: null })], twin({ lat: null }));
+R.otherName = lk([carrier({ name: 'AUTRE' }), twin()], twin());
+R.twinNotInRows = lk([carrier()], twin());
+R.manyCodeless = lk([carrier(), twin(), twin({ id: 'VILLEX CENTRE HOSPITALIER 2', lat: 45.0005 })], twin());
+R.noCarrierTwo = lk([twin(), twin({ lat: 45.0005 })], twin());
+R.noCarrierOne = lk([twin()], twin());
+R.same = [H.samePlace(carrier(), twin()), H.samePlace(carrier(), twin({ lat: 45.045 })), H.samePlace(carrier(), twin({ name: 'Autre' })), H.samePlace(carrier(), twin({ lat: null })), H.samePlace({}, {}), H.samePlace(carrier(), twin({ lat: 0, lon: 0 }))];
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), tt = l => l[0];
+const sentence = async why => {
+  const box = { innerHTML: '', onclick: null };
+  await window.AeroDBHeliBlock({ heliportCode: async () => ({ state: 'not-in-list', why }), sources: () => null }, null, box, { tt, esc, heliport: { name: 'X' }, onCode() {} });
+  return [(box.innerHTML.match(/data-why="(\w+)"/) || [])[1], (box.innerHTML.match(/<p[^>]*>([^<]*)<\/p>/) || [])[1]];
+};
+(async () => {
+  R.block = [await sentence('none'), await sentence('several-in-list'), await sentence('several-in-base'), await sentence('code-taken')];
+  const W = window.AeroDBHeliBlock.W;
+  R.words = [W.several.length === 4 && W.taken.length === 4, new Set([...W.several, ...W.taken, ...W.notThere]).size === 12, W.several[1], W.taken[1], W.taken[2], W.taken[3]];
+  console.log(JSON.stringify(R));
+})().catch(e => console.log('ERR', e.stack.split('\n').slice(0, 4).join(' | ')));
+""".replace('__ROOT__', str(c.root).replace('\\', '/'))
+    run = subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    o = json.loads(run.stdout.strip().splitlines()[-1])
+    c.eq(o['twin100'], ['linked', 'LF999', None], 'the twin of the carrier, 100 m away, same folded name: linked, the code is the carrier\u2019s', what='twin 100 m')
+    c.eq(o['twin5km'], ['not-in-list', None, 'code-taken'], 'the carrier 5 km away: refused, `code-taken`', what='5 km')
+    c.eq(o['noPosition'], ['linked', 'LF999', None], 'a heliport with no position: the name alone does not contradict', what='no position')
+    c.eq(o['nullLat'], ['linked', 'LF999', None], 'a null latitude is unknown, never 0 (no distance to (0, 0))', what='null latitude')
+    c.eq(o['otherName'], ['not-in-list', None, 'code-taken'], 'a carrier under another name: refused', what='other name')
+    c.eq(o['twinNotInRows'], ['linked', 'LF999', None], 'the twin is not among the rows read, the carrier of the same place is: linked', what='twin not in rows')
+    c.eq(o['manyCodeless'], ['linked', 'LF999', None], 'several codeless records of the name AND a carrier of the same place: the carrier wins (linked)', what='many codeless')
+    c.eq((o['noCarrierTwo'], o['noCarrierOne']), (['not-in-list', None, 'several-in-base'], ['linked', 'LF999', None]), 'with no carrier the four conditions are those of before: two codeless of the name \u2192 several-in-base, one \u2192 linked', what='no carrier')
+    c.eq(o['same'], [True, False, False, True, False, False], 'samePlace: 100 m yes; 5 km no; another name no; a null latitude does not contradict; nothing named no; (0, 0) is a place, far', what='same place')
+    c.eq(o['block'], [['none', 'Pas de code dans la liste du SIA\u202f: pas de carte pour cette hélistation.'], ['several', 'Plusieurs hélistations portent ce nom\u202f: le code ne peut pas être choisi.'], ['several', 'Plusieurs hélistations portent ce nom\u202f: le code ne peut pas être choisi.'], ['taken', 'Ce nom est dans la liste du SIA, mais son code est déjà celui d\u2019une autre hélistation.']], 'one sentence per reason: none keeps the sentence it had; several; taken (the ergonomist\u2019s words)', what='sentences')
+    c.eq(o['words'], [True, True, 'Several heliports carry this name: the code cannot be chosen.', 'This name is in the SIA list, but its code already belongs to another heliport.', 'Dieser Name steht in der SIA-Liste, sein Code gehört aber bereits zu einem anderen Hubschrauberlandeplatz.', 'Este nombre está en la lista del SIA, pero su código ya es el de otro helipuerto.'], 'four languages, all different', what='words')

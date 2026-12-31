@@ -136,6 +136,19 @@
   }
   const CODED = /^(?:[A-Z]{4}|[A-Z]{2}\d{3})$/;
   const carries = (r, code) => String(r?.id || '').toUpperCase() === code || String(r?.icao || '').toUpperCase() === code;
+  const SAME_PLACE_M = 500; // le MÊME lieu : même nom plié ET moins de 500 m (l'ergonome, 31 déc. 2026, Bordeaux Pellegrin)
+  const placed = v => v !== null && v !== undefined && v !== '' && Number.isFinite(+v);
+  /** UNE fonction « même lieu » : deux enregistrements du même lieu ont le même nom plié et, quand les DEUX sont placés, moins de SAME_PLACE_M mètres l'un de l'autre (haversine) ; un enregistrement sans position ne
+   *  contredit pas le nom (la fiche d'une hélistation n'en donne pas toujours). */
+  function samePlace(a, b) {
+    if (fold(a?.name || a?.id) !== fold(b?.name || b?.id) || !fold(a?.name || a?.id)) return false;
+    if (!(placed(a?.lat) && placed(a?.lon) && placed(b?.lat) && placed(b?.lon))) return true;
+    const rad = Math.PI / 180,
+      dLat = (b.lat - a.lat) * rad,
+      dLon = (b.lon - a.lon) * rad,
+      h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+    return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h))) <= SAME_PLACE_M;
+  }
   /** The code of ONE heliport of the base (`h`: { id, icao, name } of a record), from the list, by NAME — the rule of the ergonomist, 22 Dec 2026, which amends « the name never links » of 9 Dec:
    *  the folded name (accents, case, blanks) is strictly equal AND exactly ONE row of the list bears it AND exactly ONE heliport WITHOUT a code of the base bears it AND no record of the base already
    *  carries that code. Otherwise no link (`why`: 'none' | 'several-in-list' | 'several-in-base' | 'code-taken'). `items`: the cleaned rows of the list; `rows`: the records of the base of the
@@ -158,8 +171,13 @@
     const inList = items.filter(x => fold(x.name) === n);
     if (!inList.length) return no('none');
     if (inList.length > 1) return no('several-in-list');
-    if (rows.filter(r => codeless(r) && fold(r.name || r.id) === n).length !== 1) return no('several-in-base');
-    if (rows.some(r => carries(r, inList[0].id))) return no('code-taken');
+    // le code est déjà porté par un enregistrement du MÊME lieu (le SIA avec son code ; le nôtre, venu d'une autre source, n'en a pas) : c'est le même lieu, le code est le sien, quel que soit le nombre d'enregistrements sans code ;
+    // porté ailleurs ou sous un autre nom : refus (`code-taken`)
+    const carriers = rows.filter(r => carries(r, inList[0].id));
+    if (!carriers.some(r => samePlace(r, h))) {
+      if (rows.filter(r => codeless(r) && fold(r.name || r.id) === n).length !== 1) return no('several-in-base');
+      if (carriers.length) return no('code-taken');
+    }
     return {
       state: 'linked',
       code: inList[0].id
@@ -215,6 +233,7 @@
     clean,
     answer,
     linkByName,
+    samePlace,
     codeOf,
     bind
   };
