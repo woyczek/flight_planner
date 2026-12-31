@@ -1479,8 +1479,11 @@ The three runs each built their own modules and archive: the Linux module had th
 Windows module three different ones, so three different archives.
 
 **Limits.** The whole form (the four floors in one run, with the page job reading every artifact again) is tried
-by `release_trial.yml` (section 11), written from the release workflow of its owner (git blob `23bfeaa883`), on a
-branch, without a tag or a page: **run 52935915651, 31 December 2026, head `9e7fe0f0c2`, green**. What it showed:
+by `release_trial.yml` (section 11), written from the release workflow of its owner, on a branch, without a tag or
+a page: **run 52935915651, 31 December 2026, head `9e7fe0f0c2`, green**, on the release workflow of git blob
+`23bfeaa883`. The copy has since followed its owner's file (blob `29d2c924ea`: the macOS lines of the page text,
+two more refusals of the last control); the closed list of `form.py` held without a change, and that copy has not
+run yet. What the run showed:
 the generated file is what `form.py` writes (job « same »); the called module workflow runs as a matrix of two;
 the archive job passed its two controls on an archive made once (52 726 610 bytes); the Windows and Linux builds,
 called with no tag and no extra file, left one file each under the name asked; the macOS call, switched off, was
