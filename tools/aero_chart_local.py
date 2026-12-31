@@ -63,6 +63,7 @@ OPENED = A.FOLDER + ('opened.json',)   # the charts put in data/local/ one by on
 MAX_OPENED = 4000
 MAX_OPENED_BYTES = 1024 * 1024
 AUTO_PAGES = 20                        # pdf_vac_child.AUTO_PAGES: a PDF of more pages is not a chart of the atlas (measured: 15 at most, a heliport book)
+BLANK_INSIDE_MAX = 0.5          # the share of the frame of the map that the blanks inside it may cover, together
 BLANK_FOOTER, BLANK_SIDE = 24, 59          # the two bounds of a rectangle to blank that the parent checks (the reader keeps 25 and 60)
 CHILD = os.path.join(TOOLS, 'pdf_vac_child.py')
 IAC_CHILD = os.path.join(TOOLS, 'pdf_iac_child.py')      # the graticule labels and the waypoint symbols of the plan of an approach chart (iac_graticule.read)
@@ -408,6 +409,7 @@ def check_blank(frame, blank, size):
         return A._finite(b, 4) and -1 <= b[0] < b[2] <= w + 1 and -1 <= b[1] < b[3] <= h + 1
     if not box(frame) or not isinstance(blank, list) or not 1 <= len(blank) <= A.MAX_BLANK:
         raise A.Refused('bad-value')
+    inside = 0.0
     for b in blank:
         if not box(b):
             raise A.Refused('bad-value')
@@ -415,6 +417,11 @@ def check_blank(frame, blank, size):
         corner = (0 <= b[0] - frame[0] <= 1 and 0 <= b[1] - frame[1] <= 1 and b[2] <= frame[2] - 20 and b[3] <= frame[3] - 20 and min(b[2] - b[0], b[3] - b[1]) >= 79)
         if not (below or corner) or b[3] > h - BLANK_FOOTER or b[2] - b[0] < BLANK_SIDE or b[3] - b[1] < BLANK_SIDE:
             raise A.Refused('bad-value')
+        if corner and not below:
+            inside += (b[2] - b[0]) * (b[3] - b[1])
+    # A chart read the wrong way must never hide flight information (Sécurisation, 31 Dec 2026): the blanks INSIDE the frame cover half of it at the most, together; beyond, the record is refused and the map stays whole.
+    if inside > BLANK_INSIDE_MAX * (frame[2] - frame[0]) * (frame[3] - frame[1]):
+        raise A.Refused('bad-value')
 
 
 def check_plan(plan, size, cal):

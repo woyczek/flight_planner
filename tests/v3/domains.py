@@ -707,6 +707,7 @@ RULES = [
     ('tools/pdf_vac_child.py', ['K3581'], 'The direction signs the reader already read (`metadata.directionSigns`) are kept in the meta of a track found as `arrows` (tip and unit axis, page points, 16 at most)'),
     ('tools/aero_chart_local.py', ['K3581'], 'The `arrows` of a track found are revalidated in their closed form (check_arrows)'),
     ('frame/aerodb/chart_candidates.js', ['K3581'], 'A track found carries its direction signs placed by the same calage as its segments (arrows: at, azimuth); pieces of one stroke join them'),
+    ('tools/aero_chart_local.py', ['K3656', 'K3657'], 'A blank inside the frame of the map (the inset of a hospital heliport chart) is accepted and gets its own plan sheet with no calage; the blanks inside the frame cover half of it at the most, together'),
     ('tools/pdf_vac_child.py', ['K2979', 'K1971'], 'The route a legend binds to a drawn track (role, named point) is derived by the child from what the reader returns, never by touching his reader'),
     ('tools/aero_chart_local.py', ['K2979', 'K1971'], 'The `route` of a track found (role, point) is revalidated in its closed form'),
     ('frame/aerodb/chart_candidates.js', ['K2979', 'K1973', 'K2180'], 'A track found carries its `route` (role, named point) and is an itinerary, never a circuit'),

@@ -3137,7 +3137,7 @@ def k1583(c):
          (2, 2, False, True, (1, 1), {'ok': False, 'reason': 'newer-reader'}),
          'an epoch this build does not understand: stamped AS the child returned it (2, not this build\'s 1), the calage kept, the page marked, no read again and no loop; the circuits are « newer-reader », never an absence', what='other epoch')
     # three states of an epoch, through circuits() (14 Dec 2026): validated = hands without a reserve, readable = hands with `validated: false`, unknown = `newer-reader`
-    c.eq((L.CIRCUIT_VALIDATED, L.CIRCUIT_READABLE), ((1, 8, 9), (16, 18, 19, 20, 26, 33, 38, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55)), 'the validated epochs and the readable, not validated, ones (48 and 49: the Codex readings of the track pairs and of the track sources; 51 to 54, 29 Dec 2026: the Codex lot of the VAC and VACH carried to the chart, the entries, the masked tracks, the parallel runways, the calibration of LFRD page 1; 55, 31 Dec 2026: the Codex lot of the independent lower VAC/VACH insets)', what='lists')
+    c.eq((L.CIRCUIT_VALIDATED, L.CIRCUIT_READABLE), ((1, 8, 9), (16, 18, 19, 20, 26, 33, 38, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57)), 'the validated epochs and the readable, not validated, ones (56 and 57, 31 Dec 2026: the broken references resolved to their triangles, the hospital inset as a sheet of its own; 48 and 49: the Codex readings of the track pairs and of the track sources; 51 to 54, 29 Dec 2026: the Codex lot of the VAC and VACH carried to the chart, the entries, the masked tracks, the parallel runways, the calibration of LFRD page 1; 55, 31 Dec 2026: the Codex lot of the independent lower VAC/VACH insets)', what='lists')
     c.eq((run('understood8')[2].get('validated'), run('understood')[2].get('validated')), (True, True), 'a validated epoch serves its hands without a reserve', what='validated')
     for epoch in L.CIRCUIT_READABLE:
         st, ncalls, circ = run(f'epoch{epoch}')
@@ -14046,3 +14046,60 @@ def k3581(c):
     c.ok(isinstance(o['join'], list), str(o['join'])[:300], 'two pieces of one stroke join', what='joined')
     c.eq(len(o['join'][0][2]), 3, 'the pieces join with their arrows, a tip they share once', what='join count')
     c.eq((o['bad'], o['badUnit']), ({'state': 'refused', 'reason': 'bad-shape'}, {'state': 'refused', 'reason': 'bad-shape'}), 'arrows out of their closed form refuse the whole answer', what='bad')
+
+@case('K3656', "The inset of a hospital heliport chart (Codex, 31 Dec 2026, `vac_embedded_panels`; the ergonomist's questions, case on an INVENTED page, never the real chart): a blank rectangle INSIDE the frame of the map, at its top-left corner, is accepted (`check_blank`, the frame being the map's own bounds) and the page keeps its calage; the inset has its own entry — the plan sheet, `drawing: 'plan'`, no calage, the cause `no-runway-drawn` (a heliport inset prints no runway), `drawingBox` the blank — written as the reader of the file accepts it, so that the Map line exists and the pilot lays it by hand; the author's reader keeps out of the tracks of the page the ones that cross the blank (`crosses_blank`), so none of the inset's tracks is served on the scale of the map; a corner blank that is not at the corner, or too small, is refused",
+      'K', tags=('chart-pages',), static=True,
+      rule="the ergonomist, 31 Dec 2026 (the three commits of the author: the inset becomes a sheet of its own, whitened on the mother map, its tracks leave the scale of the map); invented page, invented tracks")
+def k3656(c):
+    sys.path.insert(0, str(ROOT / 'tools'))
+    sys.path.insert(0, str(ROOT / 'tools' / 'report-vfr'))
+    L = _local()
+    import aero_charts as AC
+    from vac_embedded_panels import crosses_blank
+    bounds = [50.0, 120.0, 400.0, 470.0]
+    inset = [50.3, 120.3, 209.7, 239.7]
+    cal = {'longitude': [100.0, -1.5, 300.0, -1.0], 'latitude': [100.0, 48.5, 500.0, 48.0], 'residualPdfPt': 0.8, 'mapFrameBoundsPdf': bounds, 'blankBoundsPdf': [inset]}
+    rec = lambda cl: L.auto_of(json.dumps({'size': [420, 595], 'cal': cl}), 1)  # noqa: E731
+    got = rec(cal)
+    c.eq((got['cal']['frame'], got['cal']['blank']), (bounds, [inset]), 'the inset in the corner of the frame is kept with the calage of the page', what='accepted')
+    geometry = {('a' * 64, 1): {'media': [0, 0, 420, 595], 'crop': [0, 0, 420, 595], 'rotate': 0}}
+    rows = [('a' * 64, 'LFZZ', 'VACH', 'VACH LFZZ', '/x.pdf', '2026-12-17')]
+    frames, whys = {}, {}
+    entries = AC.framed(L.entries(rows, {'a' * 64: {'pages': 1, 'boxes': {}, 'native': {}, 'auto': [got]}}, frames, {}, whys), frames, geometry)
+    for e in entries:
+        AC.check_entry(e)      # what the builder writes is what the reader of the file accepts
+    plans = [e for e in entries if e.get('drawing') == 'plan']
+    c.eq(len(plans), 1, 'the inset has ONE entry of its own: the plan sheet', what='one sheet')
+    c.eq((plans[0].get('georef'), bool(plans[0].get('why')), whys.get(('a' * 64, 1)), [round(v, 1) for v in plans[0].get('drawingBox') or []]), (None, True, 'no-runway-drawn', [inset[0], round(595 - inset[3], 1), inset[2], round(595 - inset[1], 1)]), 'no calage, the cause `no-runway-drawn`, its frame is the blank (the box in the PDF frame, from the bottom): the pilot lays it by hand', what='sheet')
+    c.eq([e.get('drawing') for e in entries if e.get('drawing') != 'plan'], [None], 'the page keeps its own entry, with its calage', what='page entry')
+    c.eq((crosses_blank([[60, 130], [100, 200]], [inset]), crosses_blank([[300, 300], [350, 420]], [inset]), crosses_blank([[30, 300], [100, 130], [220, 130]], [inset])), (True, False, True), 'a track inside the blank, or that enters it, is out; one that stays outside is kept (the reader drops the first two before they reach us)', what='crossing')
+    for name, b in (('not at the corner', [120.0, 120.3, 300.0, 240.0]), ('too small', [50.3, 120.3, 100.0, 150.0])):
+        try:
+            rec({**cal, 'blankBoundsPdf': [b]})
+            refused = False
+        except ValueError:
+            refused = True
+        c.eq(refused, True, f'a blank {name} is refused', what=name)
+
+
+@case('K3657', "A blank inside the frame never hides the better part of the map (Sécurisation, 31 Dec 2026: « une carte lue de travers ne doit jamais cacher de l'information de vol »): the corner blanks of a page cover HALF of the frame of the map at the most, together; beyond, the whole page record is refused (`check_blank` → the calage record, so the map is kept whole and nothing is whitened); a blank UNDER the map (the plan of an aerodrome) is not touched by the bound",
+      'K', tags=('chart-pages',), static=True,
+      rule="Sécurisation's remark on 63d9a42963, relayed by the Relais, 31 Dec 2026: a bound of half the surface of the frame, red first; invented page")
+def k3657(c):
+    L = _local()
+    bounds = [50.0, 120.0, 400.0, 470.0]      # 350 x 350
+    cal = lambda *blank, frame=bounds: {'longitude': [100.0, -1.5, 300.0, -1.0], 'latitude': [100.0, 48.5, 500.0, 48.0], 'residualPdfPt': 0.8, 'mapFrameBoundsPdf': frame, 'blankBoundsPdf': list(blank)}  # noqa: E731
+
+    def ok(cl):
+        try:
+            L.auto_of(json.dumps({'size': [420, 595], 'cal': cl}), 1)
+            return True
+        except ValueError:
+            return False
+    half_wide = [50.3, 120.3, 380.0, 280.0]      # 329.7 x 159.7 = 52 600 < 61 250 (half of 122 500)
+    over = [50.3, 120.3, 380.0, 330.0]      # 329.7 x 209.7 = 69 100 > 61 250
+    c.eq((ok(cal(half_wide)), ok(cal(over))), (True, False), 'a corner blank of less than half the frame is kept, of more than half is refused', what='one blank')
+    two = [[50.2, 120.2, 200.0, 280.0], [50.4, 120.4, 380.0, 250.0]]
+    c.eq(ok(cal(*two)), False, 'the corner blanks count TOGETHER (two that each pass and that together cover more than half are refused)', what='together')
+    under = [50.0, 475.0, 400.0, 560.0]
+    c.eq(ok({**cal(under), 'mapFrameBoundsPdf': [50.0, 120.0, 400.0, 470.0]}), True, 'a blank under the map is not bound by it', what='under')
