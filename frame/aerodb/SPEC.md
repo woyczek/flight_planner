@@ -6224,3 +6224,105 @@ Every retained table keeps its existing doubt status and refused/unread evidence
 
 #### Unticked « Tenir ma base à jour d'office »
 `need` leaves a held country of a past cycle alone (`newer: 'kept'`, no line in `needs`); absent data stay a need; see DECISIONS (31 Dec 2026).
+
+
+### Serial and formal-description native HTML procedures
+
+`tools/proc_description_html.py` is an unregistered pure family, using the public
+source-cell, lattice, number/altitude, point registry and geometry kernels. Its
+physical layout differs from the eleven-column serial and rowspanned two-course
+families. `read(body, *, kind, reference, profile)` consumes original UTF-8 bytes
+and literal parameters only. `kind` is SID or STAR. Required reference byte roles
+are cover, gen, datum, points and menu; navaids is optional. Profile country and
+publisher are nonempty literal strings (at most 120 characters), and members maps
+exactly body plus those reference roles to nonempty member names (at most 240).
+These names bind original menu links; they never cause a file open or dispatch.
+No IO, network, base, preceding output, interpreted reader product or clock is read.
+
+Identity is each original's raw-byte lower-case sha256. HTML has no PDF page.
+Source cell evidence is `{sha256,table,row,column,line,offset,text}` with physical
+owner row/column and one-based table/line, zero-based character offset. Source
+cycle comes from one valid effective date and AIRAC amendment on the supplied
+cover, with a valid publication date not after it. Country/publisher must be
+printed, GEN 0.1 names the publisher, and the original menu links every consumed
+AD/GEN/point member. Explicit member effective dates must be valid, unique and
+not later than the cover. This association is not member freshness certification:
+source.editionBasis is supplied-cover-and-menu-only and memberEditionVerified is
+false; every fiche records member-edition-unverified. GEN 2.1 must print the
+closed global WGS84 paragraph or Datum: WGS84. Explicit foreign datum refuses;
+a country name, range, CRS or previous result supplies no datum. The unique AD
+identity comes from its own AD 2.1 aerodrome-location-indicator heading.
+
+The result is exactly `{kind,tables,warnings,source}` plus bounded `refused` when
+needed. Source is `{sha256,cycle,reader,references,editionBasis,
+memberEditionVerified,coordinateRows,coordinateConflicts,coordinateReconciled,
+unreadTables,unreadText,unreadTextEvidence,layoutCells}`. Each reference has role
+and sha256. Each table is `{title,name,kind,icao,runways,transition,legs,status,
+doubt,reader,source,partial,chart_data}`; source has sha256, table and cycle.
+Partial has read/unread; chart_data has appendix, publishedName, arincDesignator,
+header, sourceNotes and geometry. Legs are exactly `{id,leg,lat,lon,alt,kt,crs,
+true,nm,over,turn,navigationSpecification,sourceCells,coordinateEvidence,gapBefore}`.
+Every table remains status doubt (geometry if the shared check fails, otherwise
+unread); source facts do not certify operational validity. No readable grammar
+warns coding-tables-unread, never establishes absence. No registry is installed.
+
+A numbered SIDs RWY heading owns only its printed runway list. STARs or STAR
+ descriptions headings own STAR tables, without inferred runways. A title names
+a point and revision/letter and optionally its bracketed ARINC alias. Aliases own
+identity when printed: different aliases are not collapsed by human name. A
+duplicate identity/runway refuses every occurrence. The complete closed header
+is either twelve-column Serial number / Path descriptor / WPT IDENT / Fly-over /
+Course-track magnetic(true) / Recommended navaid / NM distance / Turn / FT-FL
+altitude / KIAS speed / VPA-TCH / Navigation specification, or five-column ARINC
+designator / Formal description / Abbreviated description / Expected path
+terminator / Fly-over required. Only the implemented literal header variants
+qualify. Lattice spans cannot overlap, overrun, clip or shift columns. Serial
+rows are consecutive from 001. Formal ARINC ownership stays constant across
+explicit rowspans, and formal/abbreviated point names must agree.
+
+IF/TF/CF/DF/CA/VA/FM/VM are supported facts; RF and unknown terms refuse their
+named fiche, not a successful prefix. Manual/heading/direct paths retain gaps.
+An explicit Conventional description tail and its own Vertical:/Lateral: rows
+are retained unread as appendix; resumed coding or unknown appendix rows refuse.
+True and magnetic angles remain separate, not reciprocal or permission. Explicit
+signed altitude uses its FT/FL header; unsigned altitude stays unknown and warns.
+Only an explicit negative KIAS limit supplies a maximum speed; unknown relations
+warn. Formal F-level constraints need agreeing literal prose. Unknown fields
+remain raw evidence and partial.unread; no default unit or runway is invented.
+
+Only supplied body/ENR coordinate originals fill positions. The closed coordinate
+headers, compact DMS validator and public PointRegistry apply. Every observation
+retains its printed coordinate cell and precision. Compatible printed rounding
+selects a finer actual observation and records the reconciled identifier; true
+conflicts or damaged definitions poison that identifier instead of borrowing a
+position. The shared geometry checker applies only its established TF comparisons
+(0.25 degrees and 0.2 NM), without certifying other paths or constraints.
+
+Budgets are inclusive: each original 8,000,000 bytes, supplied originals together
+32,000,000; cover text additionally retains the notice helper's 524,288-character
+bound. At most 128 candidate routes, 256 legs per route, 128 refused names of at
+most 64 characters, and 8,000,000 compact finite JSON characters. Any resource
+bound refuses the whole call; a malformed known fiche is isolated and retained
+in refused/unreadTables, never omitted silently.
+
+`tools/proc_stream_html.py` is an original-byte capture helper, not a national
+reader. It lexically scans once before HTMLParser: at most 160,000 occurrences
+each of < and &, complete tags at most 4,096 characters, no NUL or ENTITY
+ declaration. Complete-tag chunks of at most 262,144 characters plus the closing
+tag margin reuse the existing preflight; global limits are not monkeypatched.
+Shared capture limits remain depth 64, 256 tables, 4,096 rows, 16,384 factual
+cells, 24 original attributes (key 80/value 2,000) and 4,000 retained characters
+per text field. Closed CenteredTable presentation wrappers consume a separate
+4,096-cell allowance and never produce factual tables. Cumulative appended text
+owner characters are limited to 16,000,000. Oversized text is cleared entirely,
+counted unread with bounded line/offset evidence (at most 4,096 entries), and its
+factual table is unqualified; no prefix becomes fact. Hidden sdParams generator
+metadata stays unqualified, duplicate attributes refuse before adding a hidden
+marker, and hidden/deleted headings cannot qualify later visible tables.
+
+READER in proc_description_html is the sole version definition. Any result-affecting
+change in either new module or its grammar/parameters requires its version bump.
+Invented tests prove both directions/positions, exact and over-bound inputs and
+outputs, country-neutral declarations, isolated refusals and identical output
+with/without prior products and AeroDB on disk. A matching country adds only its
+declaration and its own cases; all declared users replay on shared changes.

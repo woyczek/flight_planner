@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "authorCandidate": true,
+  "id": "netherlands_description_html_author",
+  "country": "Netherlands",
+  "reader": "proc_description_html",
+  "kinds": [
+    "SID",
+    "STAR"
+  ],
+  "layouts": [],
+  "zones": [
+    "nl"
+  ],
+  "prefixes": [
+    "EH"
+  ],
+  "scope": [
+    "EHAM",
+    "EHBD",
+    "EHBK",
+    "EHEH",
+    "EHGG",
+    "EHKD",
+    "EHLE",
+    "EHRD"
+  ],
+  "inputs": {
+    "members": {
+      "body": "eAIP/EH-AD 2 <ICAO> 1-en-GB.html",
+      "cover": "EH-Cover Page-en-GB.html",
+      "gen": "eAIP/EH-GEN 0.1-en-GB.html",
+      "datum": "eAIP/EH-GEN 2.1-en-GB.html",
+      "points": "eAIP/EH-ENR 4.4-en-GB.html",
+      "navaids": "eAIP/EH-ENR 4.1-en-GB.html",
+      "menu": "eAIP/menu.html"
+    },
+    "bodyTemplateRequiresCallerSubstitution": true,
+    "referenceRoles": [
+      "cover",
+      "gen",
+      "datum",
+      "points",
+      "menu"
+    ],
+    "optionalReferenceRoles": [
+      "navaids"
+    ]
+  },
+  "profile": {
+    "country": "Netherlands",
+    "publisher": "LVNL"
+  },
+  "source": {
+    "name": "LVNL retained complete eAIP",
+    "url": "https://eaip.lvnl.nl/download/AIRAC%20AMDT%2012-2026_2026_11_26.zip",
+    "retainedCycle": "2026-11-26"
+  },
+  "licence": {
+    "name": "personal workstation use",
+    "redistribution": null,
+    "written_in": null
+  },
+  "fixtures": {
+    "SID": "tests/fixtures/procedure_authors/description_html/sid-invented.html",
+    "STAR": "tests/fixtures/procedure_authors/description_html/star-invented.html"
+  },
+  "referenceFixtures": "tests/fixtures/procedure_authors/description_html/sources.json",
+  "adapterRequired": true,
+  "integration": "pending-owner-case-allocation-source-binding-and-intake",
+  "installed": false
+}

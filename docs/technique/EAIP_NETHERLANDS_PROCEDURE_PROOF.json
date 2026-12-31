@@ -1,0 +1,1387 @@
+{
+  "schema": 1,
+  "reader": {
+    "name": "proc_description_html",
+    "version": 1,
+    "schema": 1
+  },
+  "archive": {
+    "sha256": "96a1501b51847b470f73c2549a95200ca2a5afa2214bc3b78ff3d984a5b4dd5f",
+    "bytes": 759145925,
+    "publishedName": "AIRAC AMDT 12-2026_2026_11_26.zip"
+  },
+  "retainedCycle": "2026-11-26",
+  "memberEditionVerified": false,
+  "originals": [
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHAL 1-en-GB.html",
+      "sha256": "8fecdf9edd9bc0c3809d01d0190bc8695fe7b1edbf1737ce875dc6a3eca4b24b",
+      "bytes": 391111
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHAL 14-en-GB.html",
+      "sha256": "64434a0a7d643b66b762692a28e435dee08e133c9965d7ef44405bcb70aaca97",
+      "bytes": 4088
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHAL 2-en-GB.html",
+      "sha256": "01d53cdc2a24bc4f2455271f13f5d6d22afd985abefe06387af133990e1ece35",
+      "bytes": 4688
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHAM 1-en-GB.html",
+      "sha256": "8efa59e6971ed563bb7893f407a44d65861f10fcff2faf9d25254996d4c9be5f",
+      "bytes": 4320295
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHAM 11-en-GB.html",
+      "sha256": "a75a123db256620757a547d1815a0eef8cf3bc95c47ccd7ef54bc94fb667fdad",
+      "bytes": 11622
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHAM 12-en-GB.html",
+      "sha256": "232421a78ed14c54112075c136c7f2d72cc52504165eea2f8c0a4d3a294bcbcb",
+      "bytes": 4076
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHAM 13-en-GB.html",
+      "sha256": "f845133f333116d5abd1c07d5e31a0ac33f4183d65a35ef156dbdba578d3d2ee",
+      "bytes": 20782
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHAM 14-en-GB.html",
+      "sha256": "1e1623f10a0b216707b7d43ed587d7ee7715ed4fb7786808ba1801aa34dc430d",
+      "bytes": 5048
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHAM 2-en-GB.html",
+      "sha256": "bef1c1200142fb04d866822e7b6ef7051b6c1919cc91e1abed58ff03c6e47c57",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHAM 3-en-GB.html",
+      "sha256": "69fb9401370321f0e280e120d795d06fe7bf388cc4c03b35ddb4a3a4fb699f2b",
+      "bytes": 7658
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHAM 4-en-GB.html",
+      "sha256": "f65b0cb92ee848cce243804703672174fafcf7768479f516128a08220090d6cf",
+      "bytes": 9537
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHAM 5-en-GB.html",
+      "sha256": "eff551a060b29986873414f2890fa521a6f68b55fccbb0788092cf20c6f022f5",
+      "bytes": 8949
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHAM 7-en-GB.html",
+      "sha256": "ceef0c32c42ab40efb25c0ea13b6aefc72e8e4bc47094286688699e5b67d0014",
+      "bytes": 8896
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHAM 9-en-GB.html",
+      "sha256": "c6618c6a0ae786f100449fccee5c48fa8d2874cca52b7d189f144cef7fd7dcad",
+      "bytes": 19570
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHBD 1-en-GB.html",
+      "sha256": "582c07775d5a9dfb3deac4974f6e226906759a3687348793965a73a23eeec9ca",
+      "bytes": 824725
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHBD 11-en-GB.html",
+      "sha256": "64c336fc5a31867aede56cd1429d23c4e14e44133f11782de43bc03a9962c9d2",
+      "bytes": 4069
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHBD 13-en-GB.html",
+      "sha256": "e3f3a4989438b3d841cbfd0049c79f847fdb02b76296b4b859d4abe7d94e9938",
+      "bytes": 4719
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHBD 14-en-GB.html",
+      "sha256": "fcd05357ab2cf00903471327eb77bf6fcc794cbf3834faa4e898e0178901abf3",
+      "bytes": 5048
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHBD 2-en-GB.html",
+      "sha256": "4b6231e7bafdf6beecb1a95c5344f45710e26780a14d700e2964e0c4f00936b9",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHBD 9-en-GB.html",
+      "sha256": "bcca5a4ca6619f3144e0bcf984e855e09399d86c3037ed3dd466eb9a8b47189f",
+      "bytes": 5982
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHBK 1-en-GB.html",
+      "sha256": "ea65743b4d4905b2fd5c9431ddfbedb058a4aa8b40935597ad4feea89e1f57b9",
+      "bytes": 1122582
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHBK 11-en-GB.html",
+      "sha256": "6f642e03f39f1fd94f331b7889ec9d993d0ccaff23b40ef007e538f54e5c83b8",
+      "bytes": 5034
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHBK 12-en-GB.html",
+      "sha256": "0081ab8fb6cf5f9ba0674fd5cf7ffbb777f8c4c7b6c3c3e626fb9791e58a8c59",
+      "bytes": 4076
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHBK 13-en-GB.html",
+      "sha256": "d92590e72763ff8157699294880caab4a7d09aac8904c0d540f527f73db461b8",
+      "bytes": 9745
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHBK 14-en-GB.html",
+      "sha256": "eb2d8e2141d9320eb64eb0927d92353f9d4547d34e87fb50ddac0d69afb3fe29",
+      "bytes": 5048
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHBK 2-en-GB.html",
+      "sha256": "8ccd44c0a3a86684d144c26aa873d5c617f3a84b145ed4605d495bc214613990",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHBK 3-en-GB.html",
+      "sha256": "e594ed19de0f986ce90b083c1fd5580266e7d504172b81811507eac9b4d8734a",
+      "bytes": 4067
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHBK 4-en-GB.html",
+      "sha256": "f9e19948bce93eeadf6ab7b5658a057cb289e490374a3f68b0b80dd5a8bf655d",
+      "bytes": 4079
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHBK 5-en-GB.html",
+      "sha256": "e87b771648c85c09de8c17378045aa66d22a16fc9a5487415fb5714cfe35ca65",
+      "bytes": 4087
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHBK 7-en-GB.html",
+      "sha256": "3b599a5f4c408b6ec25d303b6210e9eddc35611c4aab597848b53f245651a0fc",
+      "bytes": 4077
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHBK 9-en-GB.html",
+      "sha256": "53a98dea4e561c77edda90956548694099bf191aee1114970e722542b59be850",
+      "bytes": 5982
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHDR 1-en-GB.html",
+      "sha256": "d8fac444721c84f75badcf8c53592b93ab6e3560f98048fc65ba24f4386ba818",
+      "bytes": 373639
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHDR 14-en-GB.html",
+      "sha256": "41b38e9df78f5901e4346cbc963f6503dece2f9edef7f3ff4b79d499866fce03",
+      "bytes": 4088
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHDR 2-en-GB.html",
+      "sha256": "639db68fcc28ad0dbd7ffa24a4db41bbffd597889a4087a4160476b883c7e2b5",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHEH 1-en-GB.html",
+      "sha256": "d8d42dcfd364b7f883174a020f1419f40858cb6a8441f1f4be019f41ab999852",
+      "bytes": 1521424
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHEH 11-en-GB.html",
+      "sha256": "ff909baa3bedf715cd9707c6c57337a71304a175204ec3e8b63feac5019646b2",
+      "bytes": 5069
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHEH 13-en-GB.html",
+      "sha256": "07016177761b2ed9211891c0717c1b0348bc3758d32859ea08fb664e526dd8f2",
+      "bytes": 9067
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHEH 14-en-GB.html",
+      "sha256": "d37b5e49be815f1433d4ca0bec31b657b571de4b294ad31ee22347c7d71255f1",
+      "bytes": 5048
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHEH 2-en-GB.html",
+      "sha256": "8eea9373e2cb6f511023a18fc1844e119ad75ed18fbbdf4c9c2ce52bb4f6bb01",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHEH 3-en-GB.html",
+      "sha256": "d6b5438ceae66f07f21402354dfa1e8ff998e9e4ae5666cdddd50cf222017d7a",
+      "bytes": 4067
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHEH 5-en-GB.html",
+      "sha256": "a54d6ea34f4b5b34e21370fd7d17f3286ed1c2365ada9b6ffa86d0dc40083257",
+      "bytes": 4087
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHEH 9-en-GB.html",
+      "sha256": "e2ce081570568fad7bf87c2a46de1e5fab15b8028208ad0d98500cdc59648bc8",
+      "bytes": 7601
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHGG 1-en-GB.html",
+      "sha256": "768cdc10e983c34e8233d4efd5632ec670bdc8074114d7f9e30aa6394ab34f21",
+      "bytes": 1201493
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHGG 11-en-GB.html",
+      "sha256": "95c8904d3f7f3ac4e73d914fc2b51fbee9216d55d832a9e15cb4a25544d006f5",
+      "bytes": 4069
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHGG 12-en-GB.html",
+      "sha256": "406eccf2041b21ce14feb0c68ff67d406d66f518845e3978e97b687ef53a0a84",
+      "bytes": 4076
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHGG 13-en-GB.html",
+      "sha256": "f37d4ce9200217c6f70689393e3a47e2be9edb7a747649d887a82c21bd0b9d3a",
+      "bytes": 8960
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHGG 14-en-GB.html",
+      "sha256": "4f016e19c25238d1ccfee2ea095428b620a5844eac15f14683ee2bbf74bee1d6",
+      "bytes": 5058
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHGG 2-en-GB.html",
+      "sha256": "2eb9a676f45ca37c5ef7f431a169436557d8391fe228f95520abc4aeb004efdf",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHGG 3-en-GB.html",
+      "sha256": "d999b8e9dfe4bddcdaabe61ff6990a8128626a87c712e50c2b07883d618d68c8",
+      "bytes": 4067
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHGG 5-en-GB.html",
+      "sha256": "f78df4ed5f02399084c01893ef45fa5a2f778072ec3b857455f75caa9ddee4d1",
+      "bytes": 4080
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHGG 9-en-GB.html",
+      "sha256": "068cd59cae42b9155ca821df2742b6ea202418bb3514cae3cb8774a2946fde53",
+      "bytes": 5982
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHHO 1-en-GB.html",
+      "sha256": "42556d0aa8155d48c96e9d87135bba9714366468277742a3925c292d62f96874",
+      "bytes": 376757
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHHO 14-en-GB.html",
+      "sha256": "a1d9e815ade54e8a43d73d15d51904f63f7db81585d755e46d5aff87660a79cb",
+      "bytes": 4088
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHHO 2-en-GB.html",
+      "sha256": "b08135b5fcbff7a0db800e351b9fc46dee939932c75c2517f9c979c21999c088",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHHV 1-en-GB.html",
+      "sha256": "a9da166195aa8de8aaea20708992c340084ee2a1607ed816bfd2d4a10585a1d8",
+      "bytes": 462013
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHHV 14-en-GB.html",
+      "sha256": "138aac78ddc86d0c8fc8c782194ad28a9bbb8e2bef1e56f5da400959eafb47f3",
+      "bytes": 5101
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHHV 2-en-GB.html",
+      "sha256": "c7d639f7b07f8a30be14a77196546515a25caeb08596ac15f2364f9fbaebef69",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHHV 4-en-GB.html",
+      "sha256": "b70b96759c50546d162fa9c5fb0ead889297cbb7192d3d7a82e8ffec63906fcc",
+      "bytes": 4102
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHKD 1-en-GB.html",
+      "sha256": "07fec6aae31dd739c70961c79858dc8e1c4880179d8d99637d253515cd21c2bf",
+      "bytes": 922831
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHKD 11-en-GB.html",
+      "sha256": "1fc70f0d9e38961699c3d5c3f84e450b74c35cf05da9c8b4338f0cb5748923d3",
+      "bytes": 4080
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHKD 13-en-GB.html",
+      "sha256": "79f9022f2d9d573a4786d3c1e846e5cbc42a11c9fd54a304d20fbce66bd166d9",
+      "bytes": 8005
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHKD 14-en-GB.html",
+      "sha256": "0c2df0ece4b983a963dd3a29e78e915b06af9eed7490a473ac3cc9022fb0b6d9",
+      "bytes": 4088
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHKD 2-en-GB.html",
+      "sha256": "92937c06d9e7bfbd26e3220f062e504a27007004f18bf760bf58ad233be50442",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHKD 3-en-GB.html",
+      "sha256": "3c94337bae6744208574e8f38929b13ae42a87ca1fce839569d0ad3c93cd312a",
+      "bytes": 4067
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHKD 5-en-GB.html",
+      "sha256": "57fd8e0b03f95145c01b99f29bd45f90ca07d9489338e18ee8d6210e696b761e",
+      "bytes": 4087
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHKD 9-en-GB.html",
+      "sha256": "3c11909baa672c0cd3b314ac218b60d0d2abcd7e36da2d7e57beeb8b14701053",
+      "bytes": 7018
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHLE 1-en-GB.html",
+      "sha256": "3c6a12b75a459a6699bd6ff00d7daefb2887ec4b10cc996883c7046d44b598f2",
+      "bytes": 1214821
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHLE 10-en-GB.html",
+      "sha256": "9bd2b34ab2b6af55455f27c2455a851f8b5113b3d3e0dd80902bfe167eed5d16",
+      "bytes": 4073
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHLE 12-en-GB.html",
+      "sha256": "68b909bc55a4d04702d0f2492c80ec6b3147ab429838045295b7be89e8830629",
+      "bytes": 4076
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHLE 13-en-GB.html",
+      "sha256": "00592faefd814657f2dfe9773dd7baf81f1da62a3ad7985621dc5cc0ea1aca98",
+      "bytes": 6048
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHLE 14-en-GB.html",
+      "sha256": "1a2a164df0003976d88f4166ab6f82094d00f81a41aa11e7961289af1033025a",
+      "bytes": 5063
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHLE 2-en-GB.html",
+      "sha256": "9ede0f887c4cbaeea37c5b783e56d0d9d1d68818e5dfa4634758b940400d39a1",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHLE 5-en-GB.html",
+      "sha256": "27ed28d5b350db6cac707ac12266716b0a6fc6a5eb71bb86155c99742af1e652",
+      "bytes": 4087
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHLE 9-en-GB.html",
+      "sha256": "3645cbd9ec37a9c270a73a722927582875d8033989827f92796d682a78121249",
+      "bytes": 5027
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHMM 1-en-GB.html",
+      "sha256": "a1762ac3b4ec76c721d02b7a818638e73184e9420174c537bc27a1dab9a8de49",
+      "bytes": 379661
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHMM 14-en-GB.html",
+      "sha256": "3813596e084cd8f700666190891a91f43a3efae120088763f035688b716f3a25",
+      "bytes": 4088
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHMM 2-en-GB.html",
+      "sha256": "e2793b4398e47e5024cbc6d984a3f3f523c1a351e24faecd9ba0e8f63eea9094",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHMZ 1-en-GB.html",
+      "sha256": "32efb6ea49023144c06aa4e2283ddb7aa73d19a8b27592ef5639ee20e08672e5",
+      "bytes": 396575
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHMZ 14-en-GB.html",
+      "sha256": "e6588a611cd48cb07d7b41ff000655bd545547735e841ddb5be435942037500d",
+      "bytes": 5069
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHMZ 2-en-GB.html",
+      "sha256": "8416e051dac43d7bbb213740de5425a4863826abf8fdcee77b92e61be3c6286a",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHOW 1-en-GB.html",
+      "sha256": "40a7fe7325c41e93ccb6454998dc88834eab84529d4ee8971d47dc912d968f1f",
+      "bytes": 385078
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHOW 14-en-GB.html",
+      "sha256": "260a2d3a127bd927abdb4594b3fbb8e951d359cb002421acd40e5327183bce34",
+      "bytes": 4088
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHOW 2-en-GB.html",
+      "sha256": "84215598ca437477b6ef9c3897d5a7df60318dda879ea8fa43b75b8524bddf41",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHRD 1-en-GB.html",
+      "sha256": "52e30f75a7a86ad30a2a580c234df5635a57701b7c0e7e2770a27b1ca413099b",
+      "bytes": 1384011
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHRD 11-en-GB.html",
+      "sha256": "ba429f44c4637820147e7bfe8ff6897c94fd9b216293f1109685d071799e715a",
+      "bytes": 4069
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHRD 12-en-GB.html",
+      "sha256": "b18c556a78e679c9cbc8de1e142c3e0366d9ccec3c16ea986c1dc107bd6f8125",
+      "bytes": 4076
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHRD 13-en-GB.html",
+      "sha256": "f93bd53b5dc728c64b9dfe15b58b5780c901cd6a44977938eaa05e8c971c0450",
+      "bytes": 11210
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHRD 14-en-GB.html",
+      "sha256": "65061098f4a3adbbfb39a1d85994efd3cab54f08b774a6df3c817f097e9ae4f2",
+      "bytes": 6047
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHRD 2-en-GB.html",
+      "sha256": "d5aee24e594873b9dd8407b996d38e6512ec74f5e6bde8e01de044afdf8423b1",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHRD 3-en-GB.html",
+      "sha256": "3c68a4260d624273e80f04547c4a530b97d7e1f37816f527aeea3b13af794cce",
+      "bytes": 4067
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHRD 4-en-GB.html",
+      "sha256": "0d73356bd90e17ca02b6fe00d42c4dae5488f4d749db735a8f935f1fd8918e91",
+      "bytes": 5051
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHRD 5-en-GB.html",
+      "sha256": "b82c9831135e9855e9bddfe4f5ca3ddeb02e543cc07229ff9f45ca0f6e07ddff",
+      "bytes": 4087
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHRD 9-en-GB.html",
+      "sha256": "31644572496d7ddd11bef958f333590a62e0a4353ce52c0ddc39173f77841130",
+      "bytes": 7946
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHSE 1-en-GB.html",
+      "sha256": "b1975ffd1acb7e383a36600a18892ee81761efa0ae48504421235755b0180a6a",
+      "bytes": 393759
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHSE 14-en-GB.html",
+      "sha256": "f0051c392c4ea39f38991870bc020916db7033ebd9c115f1f76062e621dc9fbc",
+      "bytes": 4729
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHSE 2-en-GB.html",
+      "sha256": "35eec4c66c2b3751da0295baa2a4e5069e59628d1dba1fadc2565bb2ab792a1f",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHST 1-en-GB.html",
+      "sha256": "2037d14bd8c1bcc280e330981eb334161ec89e039bc2f60d658e7e058c7faadf",
+      "bytes": 371202
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHST 14-en-GB.html",
+      "sha256": "446c0d76c2f741f7eaa0b180bc7f12caf30225f0afe4963a149ac77e87c4e94d",
+      "bytes": 4088
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHST 2-en-GB.html",
+      "sha256": "af4d6c34045c9334ab5e6e473cbdf3d3975b90fd95a2d4cc517680305af6e89d",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHTE 1-en-GB.html",
+      "sha256": "0b11fef28df2dbfeb65180c2284edf8260adb81c2735802a850bfcb774b7468c",
+      "bytes": 504482
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHTE 13-en-GB.html",
+      "sha256": "892fc516c4d00dfecc5d3098c44cec13ccf16727e93f9884d2758623862dd353",
+      "bytes": 4084
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHTE 14-en-GB.html",
+      "sha256": "6d573bfeacffbd96754ce3c470f5db38f8632da06a48460bb13cb0957587fa14",
+      "bytes": 4088
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHTE 2-en-GB.html",
+      "sha256": "27f7177720fe5856bddff32a37e8c324f3e58514ad1f54e10503cfe62a5b6d05",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHTE 4-en-GB.html",
+      "sha256": "38721e7fdb05fed65b7bc5ae4285323d9072c41f68b0fc332bd04d8177e29666",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHTE 5-en-GB.html",
+      "sha256": "4fc9068c89767513bda40eeb46d3022106cb98f346114a199169db6115d1196f",
+      "bytes": 4087
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHTL 1-en-GB.html",
+      "sha256": "ae397c6f4d31ba6e5b3c4f77cb7ae7554f6f0a058e98176bccb7b78e0662e69d",
+      "bytes": 350703
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHTL 14-en-GB.html",
+      "sha256": "389ab129230791f72f3e95f3c1ffe1f54f17e2264f3a17d435c5b2e4648197ab",
+      "bytes": 4088
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHTL 2-en-GB.html",
+      "sha256": "c818b5ceb560fcacaeda80f30f6a9d029c41b8089e98d0511455043c0ba33c71",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHTW 1-en-GB.html",
+      "sha256": "df13f57af1f06999cf54750ce4ba2a355e0359725a8d9b5e9a5dace128c348f5",
+      "bytes": 434288
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHTW 14-en-GB.html",
+      "sha256": "d9ffa458b56e615079be37b3377a3cbb669998ef93309b6aeb2a2690d50b58ab",
+      "bytes": 5031
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHTW 2-en-GB.html",
+      "sha256": "8e19e4e5a3de969a6897a66a126848fc9aa6cf1341f24cc1d98bb6dd4e8d6b80",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHTW 3-en-GB.html",
+      "sha256": "cb9e23d5b22adc94fcc830b57eedd6334820fe8aa010a3f86326cf57674e2fa9",
+      "bytes": 4067
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHTX 1-en-GB.html",
+      "sha256": "e4268e0aae4b0d0bb07a02899266631f4822c6386e9ed605e2aa578225c104a8",
+      "bytes": 436162
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHTX 14-en-GB.html",
+      "sha256": "0ff4bcb21862cc46790395e1096beaed5577d78520162fa57369aaa194d0a73f",
+      "bytes": 6079
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-AD 2 EHTX 2-en-GB.html",
+      "sha256": "a8909ed1ed3146b47343b051d448106850879fd03dba55bcad5f2a7443c6f74b",
+      "bytes": 4064
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-ENR 4.1-en-GB.html",
+      "sha256": "d35b89817d99dbb3fccff7c9ac05091831f8f3a242c034730142a18dd341ee5d",
+      "bytes": 70481
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-ENR 4.4-en-GB.html",
+      "sha256": "f6ab9b7057c7ccc97bd4e53ead24b2444fb0977b8b7ceefa9641e93a5725396d",
+      "bytes": 533795
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-GEN 0.1-en-GB.html",
+      "sha256": "fd8f63e6498e62a69aedb707b3948c0554f5b03dbd090010ded8c04263ca9523",
+      "bytes": 39321
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/EH-GEN 2.1-en-GB.html",
+      "sha256": "b76ac28748b2b220d0b09371a7065e924d26fc082bffb5b4326a22ef5588fb42",
+      "bytes": 44211
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/EH-Cover Page-en-GB.html",
+      "sha256": "965001d254680989517bb5ae4e08f52ae8d59d9c0c478203ff423b25a0d8179e",
+      "bytes": 8363
+    },
+    {
+      "member": "AIRAC AMDT 12-2026_2026_11_26/eAIP/menu.html",
+      "sha256": "0ab310290494e989a37c9b6577bbcbc982a93bc06341d7f7382278a6764a0c0d",
+      "bytes": 1076375
+    }
+  ],
+  "results": [
+    {
+      "ad": "EHAL",
+      "kind": "SID",
+      "sha256": "8fecdf9edd9bc0c3809d01d0190bc8695fe7b1edbf1737ce875dc6a3eca4b24b",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHAL",
+      "kind": "STAR",
+      "sha256": "8fecdf9edd9bc0c3809d01d0190bc8695fe7b1edbf1737ce875dc6a3eca4b24b",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHAM",
+      "kind": "SID",
+      "sha256": "8efa59e6971ed563bb7893f407a44d65861f10fcff2faf9d25254996d4c9be5f",
+      "tables": 70,
+      "legs": 376,
+      "positioned": 190,
+      "refused": [
+        "ANDI3S",
+        "ARNE4S",
+        "KUDA4S",
+        "LOPI4S",
+        "REND3S",
+        "SPY5K"
+      ],
+      "warnings": [
+        "IDRI2N: unread-course",
+        "ANDIK 3S: path or waypoint",
+        "ARNEM 4S: path or waypoint",
+        "KUDAD 4S: path or waypoint",
+        "LOPIK 4S: path or waypoint",
+        "RENDI 3S: path or waypoint",
+        "SPY 5K: path or waypoint"
+      ],
+      "runways": [
+        "04",
+        "06",
+        "09",
+        "18C",
+        "18L",
+        "22",
+        "24",
+        "27",
+        "36C",
+        "36L"
+      ],
+      "geometryFailed": 0,
+      "unreadText": 3
+    },
+    {
+      "ad": "EHAM",
+      "kind": "STAR",
+      "sha256": "8efa59e6971ed563bb7893f407a44d65861f10fcff2faf9d25254996d4c9be5f",
+      "tables": 9,
+      "legs": 31,
+      "positioned": 31,
+      "refused": [
+        "BLUFA 1A"
+      ],
+      "warnings": [
+        "BLUFA 1A: formal ARINC owner changed",
+        "DENUT 3A: unread-formal-constraint",
+        "HELEN 2A: unread-formal-constraint",
+        "LAMSO 2A: unread-formal-constraint",
+        "MOLIX 2A: unread-formal-constraint",
+        "NORKU 2A: unread-formal-constraint",
+        "PESER 3A: unread-formal-constraint",
+        "REDFA 1A: unread-formal-constraint",
+        "RKN 2A: unread-formal-constraint",
+        "TOPPA 2A: unread-formal-constraint"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 3
+    },
+    {
+      "ad": "EHBD",
+      "kind": "SID",
+      "sha256": "582c07775d5a9dfb3deac4974f6e226906759a3687348793965a73a23eeec9ca",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [
+        "ABNED 2G",
+        "DIBIR 3G",
+        "INKET 3G",
+        "LNO 4G",
+        "OSGOS 2G",
+        "PESER 2G",
+        "TENLI 2G",
+        "TULIP 3G",
+        "WOODY 3G",
+        "ABNED 2H",
+        "DIBIR 3H",
+        "INKET 3H",
+        "LNO 4H",
+        "OSGOS 2H",
+        "PESER 2H",
+        "TENLI 2H",
+        "TULIP 3H",
+        "WOODY 3H"
+      ],
+      "warnings": [
+        "ABNED 2G: formal/abbreviated point mismatch",
+        "DIBIR 3G: formal/abbreviated point mismatch",
+        "INKET 3G: formal/abbreviated point mismatch",
+        "LNO 4G: formal/abbreviated point mismatch",
+        "OSGOS 2G: formal/abbreviated point mismatch",
+        "PESER 2G: formal/abbreviated point mismatch",
+        "TENLI 2G: formal/abbreviated point mismatch",
+        "TULIP 3G: formal/abbreviated point mismatch",
+        "WOODY 3G: formal/abbreviated point mismatch",
+        "ABNED 2H: formal/abbreviated point mismatch",
+        "DIBIR 3H: formal/abbreviated point mismatch",
+        "INKET 3H: formal/abbreviated point mismatch",
+        "LNO 4H: formal/abbreviated point mismatch",
+        "OSGOS 2H: formal/abbreviated point mismatch",
+        "PESER 2H: formal/abbreviated point mismatch",
+        "TENLI 2H: formal/abbreviated point mismatch",
+        "TULIP 3H: formal/abbreviated point mismatch",
+        "WOODY 3H: formal/abbreviated point mismatch",
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHBD",
+      "kind": "STAR",
+      "sha256": "582c07775d5a9dfb3deac4974f6e226906759a3687348793965a73a23eeec9ca",
+      "tables": 14,
+      "legs": 71,
+      "positioned": 68,
+      "refused": [],
+      "warnings": [
+        "COA 5U: unread-formal-constraint"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHBK",
+      "kind": "SID",
+      "sha256": "ea65743b4d4905b2fd5c9431ddfbedb058a4aa8b40935597ad4feea89e1f57b9",
+      "tables": 12,
+      "legs": 70,
+      "positioned": 40,
+      "refused": [],
+      "warnings": [],
+      "runways": [
+        "03",
+        "21"
+      ],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHBK",
+      "kind": "STAR",
+      "sha256": "ea65743b4d4905b2fd5c9431ddfbedb058a4aa8b40935597ad4feea89e1f57b9",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHDR",
+      "kind": "SID",
+      "sha256": "d8fac444721c84f75badcf8c53592b93ab6e3560f98048fc65ba24f4386ba818",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHDR",
+      "kind": "STAR",
+      "sha256": "d8fac444721c84f75badcf8c53592b93ab6e3560f98048fc65ba24f4386ba818",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHEH",
+      "kind": "SID",
+      "sha256": "d8d42dcfd364b7f883174a020f1419f40858cb6a8441f1f4be019f41ab999852",
+      "tables": 24,
+      "legs": 119,
+      "positioned": 56,
+      "refused": [
+        "ABNE2K"
+      ],
+      "warnings": [
+        "TENL2J: unread-altitude",
+        "ABNED 2K: unsupported coding header",
+        "TENL2K: unread-altitude"
+      ],
+      "runways": [
+        "03",
+        "21"
+      ],
+      "geometryFailed": 0,
+      "unreadText": 1
+    },
+    {
+      "ad": "EHEH",
+      "kind": "STAR",
+      "sha256": "d8d42dcfd364b7f883174a020f1419f40858cb6a8441f1f4be019f41ab999852",
+      "tables": 13,
+      "legs": 59,
+      "positioned": 57,
+      "refused": [
+        "RUMER 2E"
+      ],
+      "warnings": [
+        "COA 5E: unread-formal-constraint",
+        "RUMER 2E: formal ARINC owner"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 1
+    },
+    {
+      "ad": "EHGG",
+      "kind": "SID",
+      "sha256": "768cdc10e983c34e8233d4efd5632ec670bdc8074114d7f9e30aa6394ab34f21",
+      "tables": 24,
+      "legs": 127,
+      "positioned": 70,
+      "refused": [],
+      "warnings": [
+        "ROLD4C: unread-altitude",
+        "ROLD2D: unread-altitude"
+      ],
+      "runways": [
+        "05",
+        "23"
+      ],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHGG",
+      "kind": "STAR",
+      "sha256": "768cdc10e983c34e8233d4efd5632ec670bdc8074114d7f9e30aa6394ab34f21",
+      "tables": 8,
+      "legs": 26,
+      "positioned": 22,
+      "refused": [],
+      "warnings": [],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHHO",
+      "kind": "SID",
+      "sha256": "42556d0aa8155d48c96e9d87135bba9714366468277742a3925c292d62f96874",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHHO",
+      "kind": "STAR",
+      "sha256": "42556d0aa8155d48c96e9d87135bba9714366468277742a3925c292d62f96874",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHHV",
+      "kind": "SID",
+      "sha256": "a9da166195aa8de8aaea20708992c340084ee2a1607ed816bfd2d4a10585a1d8",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHHV",
+      "kind": "STAR",
+      "sha256": "a9da166195aa8de8aaea20708992c340084ee2a1607ed816bfd2d4a10585a1d8",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHKD",
+      "kind": "SID",
+      "sha256": "07fec6aae31dd739c70961c79858dc8e1c4880179d8d99637d253515cd21c2bf",
+      "tables": 19,
+      "legs": 70,
+      "positioned": 25,
+      "refused": [],
+      "warnings": [
+        "NAKO3M: unread-course"
+      ],
+      "runways": [
+        "03",
+        "21"
+      ],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHKD",
+      "kind": "STAR",
+      "sha256": "07fec6aae31dd739c70961c79858dc8e1c4880179d8d99637d253515cd21c2bf",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHLE",
+      "kind": "SID",
+      "sha256": "3c6a12b75a459a6699bd6ff00d7daefb2887ec4b10cc996883c7046d44b598f2",
+      "tables": 20,
+      "legs": 197,
+      "positioned": 106,
+      "refused": [],
+      "warnings": [
+        "AMGO1L: unread-altitude",
+        "ARNE1L: unread-altitude",
+        "BERG1Q: unread-altitude",
+        "GRON1L: unread-altitude",
+        "IDRI2L: unread-altitude",
+        "INKE1L: unread-altitude",
+        "KUDA1L: unread-altitude",
+        "NAPR1L: unread-altitude",
+        "RUME1L: unread-altitude",
+        "VOLL2Q: unread-altitude",
+        "AMGO1M: unread-altitude",
+        "ARNE2M: unread-altitude",
+        "BERG1U: unread-altitude",
+        "GRON1M: unread-altitude",
+        "IDRI2M: unread-altitude",
+        "INKE2M: unread-altitude",
+        "KUDA2M: unread-altitude",
+        "NAPR2M: unread-altitude",
+        "RUME2M: unread-altitude",
+        "VOLL2U: unread-altitude"
+      ],
+      "runways": [
+        "05",
+        "23"
+      ],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHLE",
+      "kind": "STAR",
+      "sha256": "3c6a12b75a459a6699bd6ff00d7daefb2887ec4b10cc996883c7046d44b598f2",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHMM",
+      "kind": "SID",
+      "sha256": "a1762ac3b4ec76c721d02b7a818638e73184e9420174c537bc27a1dab9a8de49",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHMM",
+      "kind": "STAR",
+      "sha256": "a1762ac3b4ec76c721d02b7a818638e73184e9420174c537bc27a1dab9a8de49",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHMZ",
+      "kind": "SID",
+      "sha256": "32efb6ea49023144c06aa4e2283ddb7aa73d19a8b27592ef5639ee20e08672e5",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHMZ",
+      "kind": "STAR",
+      "sha256": "32efb6ea49023144c06aa4e2283ddb7aa73d19a8b27592ef5639ee20e08672e5",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHOW",
+      "kind": "SID",
+      "sha256": "40a7fe7325c41e93ccb6454998dc88834eab84529d4ee8971d47dc912d968f1f",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHOW",
+      "kind": "STAR",
+      "sha256": "40a7fe7325c41e93ccb6454998dc88834eab84529d4ee8971d47dc912d968f1f",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHRD",
+      "kind": "SID",
+      "sha256": "52e30f75a7a86ad30a2a580c234df5635a57701b7c0e7e2770a27b1ca413099b",
+      "tables": 24,
+      "legs": 138,
+      "positioned": 46,
+      "refused": [
+        "SOM2AY",
+        "TUL4AY"
+      ],
+      "warnings": [
+        "SOMEL 2A: path or waypoint",
+        "TULIP 4A: path or waypoint"
+      ],
+      "runways": [
+        "06",
+        "24"
+      ],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHRD",
+      "kind": "STAR",
+      "sha256": "52e30f75a7a86ad30a2a580c234df5635a57701b7c0e7e2770a27b1ca413099b",
+      "tables": 12,
+      "legs": 40,
+      "positioned": 39,
+      "refused": [],
+      "warnings": [
+        "BLUFA 1R: unread-formal-constraint",
+        "ENKOS 3R: unread-formal-constraint",
+        "INKET 2R: unread-formal-constraint",
+        "RKN 3R: unread-formal-constraint",
+        "SONEB 3R: unread-formal-constraint"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHSE",
+      "kind": "SID",
+      "sha256": "b1975ffd1acb7e383a36600a18892ee81761efa0ae48504421235755b0180a6a",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHSE",
+      "kind": "STAR",
+      "sha256": "b1975ffd1acb7e383a36600a18892ee81761efa0ae48504421235755b0180a6a",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHST",
+      "kind": "SID",
+      "sha256": "2037d14bd8c1bcc280e330981eb334161ec89e039bc2f60d658e7e058c7faadf",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHST",
+      "kind": "STAR",
+      "sha256": "2037d14bd8c1bcc280e330981eb334161ec89e039bc2f60d658e7e058c7faadf",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHTE",
+      "kind": "SID",
+      "sha256": "0b11fef28df2dbfeb65180c2284edf8260adb81c2735802a850bfcb774b7468c",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 1
+    },
+    {
+      "ad": "EHTE",
+      "kind": "STAR",
+      "sha256": "0b11fef28df2dbfeb65180c2284edf8260adb81c2735802a850bfcb774b7468c",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 1
+    },
+    {
+      "ad": "EHTL",
+      "kind": "SID",
+      "sha256": "ae397c6f4d31ba6e5b3c4f77cb7ae7554f6f0a058e98176bccb7b78e0662e69d",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHTL",
+      "kind": "STAR",
+      "sha256": "ae397c6f4d31ba6e5b3c4f77cb7ae7554f6f0a058e98176bccb7b78e0662e69d",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHTW",
+      "kind": "SID",
+      "sha256": "df13f57af1f06999cf54750ce4ba2a355e0359725a8d9b5e9a5dace128c348f5",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHTW",
+      "kind": "STAR",
+      "sha256": "df13f57af1f06999cf54750ce4ba2a355e0359725a8d9b5e9a5dace128c348f5",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHTX",
+      "kind": "SID",
+      "sha256": "e4268e0aae4b0d0bb07a02899266631f4822c6386e9ed605e2aa578225c104a8",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    },
+    {
+      "ad": "EHTX",
+      "kind": "STAR",
+      "sha256": "e4268e0aae4b0d0bb07a02899266631f4822c6386e9ed605e2aa578225c104a8",
+      "tables": 0,
+      "legs": 0,
+      "positioned": 0,
+      "refused": [],
+      "warnings": [
+        "coding-tables-unread"
+      ],
+      "runways": [],
+      "geometryFailed": 0,
+      "unreadText": 0
+    }
+  ],
+  "verification": {
+    "tests": 715,
+    "newTests": 30,
+    "failures": [],
+    "errors": [],
+    "replays": 42,
+    "eachReplayRepeated": true,
+    "rawOriginalsUnchanged": true,
+    "noreg": false,
+    "browser": false
+  },
+  "installed": false
+}

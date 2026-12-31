@@ -1,5 +1,19 @@
 # eAIP reader roadmap and session handoff
 
+## Current extension: Netherlands SID/STAR from shared HTML kernels
+
+| Scope | AWY / points | SID | STAR | APP | Watch / next |
+| --- | --- | --- | --- | --- | --- |
+| Netherlands, retained 26 Nov 2026 | Unchanged | 1-I, 193 tables across seven AD | 1-I, 56 tables across five AD | Unchanged | All doubt; 750/1324 legs positioned, 29 named refusals; original chart-only coordinates/RF/formal grammar and owner integration remain. Zero tables is not absence. |
+
+[Per-AD counts, proof and continuation](EAIP_NETHERLANDS_PROCEDURE_REUSE.md).
+All 21 AD sources were replayed for SID and STAR, twice each. 715 focused invented
+tests pass (30 new). No installed base, registry or Carte change. E:/DEFA-new is
+read-only; no noreg/browser. VAC runtime unchanged; LFSB remains technical debt.
+The prior valueless-class fix d23a2b4ef is already present, not duplicated.
+Next: original coordinate annexes and compatible country declarations, then
+remaining RF/formal source shapes. Keep uncertain results in doubt.
+
 ## Author branch rebase handoff
 
 The branch follows origin/v3 692376a0713c309b6310a95aa5b6a2acf74ec0ab. The
@@ -2263,7 +2277,7 @@ Keep these rows during the requested expansion: existing reader work must not di
 | Latvia | 2-P | 2-P | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
 | Lithuania | 2-P | 2-P | 1-U | 2-P | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
 | Norway | 2-P | 2-P | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
-| Netherlands | 2-P | 2-P | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
+| Netherlands | 2-P | 2-P | 1-I | 1-I | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
 | Portugal | 2-P | 2-P | 1-T | 1-T | 1-T | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
 | Sweden | 2-P | 2-P | 1-I | 1-I | 1-T | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
 | Switzerland | 2-I | 1-P | 1-U | 1-U | 1-U | 1-T | 1-T | 1-U | 1-U | 1-U | 1-U |
