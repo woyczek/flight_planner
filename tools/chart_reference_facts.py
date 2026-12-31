@@ -5,14 +5,14 @@ No AeroDB, prior output, network, clock or implicit position/datum.
 """
 import json,math,re,sys
 from pathlib import Path
-VERSION=2
+VERSION=3
 MAX_ROWS=64
 MAX_OUTPUT=64000
 REASONS=('page-image','source-bound','source-unread')
 REF=re.compile(r'[CL][0-9]{1,6}:[0-9]{1,4}')
 
 def check(v,*,sha256=None,page=None):
-    if not isinstance(v,dict) or set(v)!={'schema','reader','sha256','page','cycle','verdict','reason','rows'} or type(v['schema'])is not int or v['schema']!=1 or not isinstance(v['reader'],dict) or type(v['reader'].get('version'))is not int or set(v['reader'])!={'name','version'} or v['reader'].get('name')!='chart_reference_facts' or v['reader']['version'] not in (1,VERSION):raise ValueError('chart reference shape')
+    if not isinstance(v,dict) or set(v)!={'schema','reader','sha256','page','cycle','verdict','reason','rows'} or type(v['schema'])is not int or v['schema']!=1 or not isinstance(v['reader'],dict) or type(v['reader'].get('version'))is not int or set(v['reader'])!={'name','version'} or v['reader'].get('name')!='chart_reference_facts' or v['reader']['version'] not in (1,2,VERSION):raise ValueError('chart reference shape')
     if not isinstance(v['sha256'],str) or not re.fullmatch('[a-f0-9]{64}',v['sha256']) or type(v['page'])is not int or not 1<=v['page']<=2000 or sha256 is not None and v['sha256']!=sha256 or page is not None and v['page']!=page:raise ValueError('chart reference identity')
     if v['verdict'] not in ('read','unread') or (v['reason'] is not None if v['verdict']=='read' else v['reason'] not in REASONS) or not isinstance(v['rows'],list) or len(v['rows'])>MAX_ROWS or v['verdict']=='unread' and v['rows']:raise ValueError('chart reference verdict')
     if v['cycle'] is not None:
@@ -26,7 +26,7 @@ def check(v,*,sha256=None,page=None):
         if r['target'] is not None and (not isinstance(r['target'],str) or not re.fullmatch('[A-Z][A-Z0-9]{0,5}',r['target'])):raise ValueError('chart reference target')
         box=r['labelBoxPdf']
         if (box is None)!=(r['target']is None) or box is not None and (not isinstance(box,list) or len(box)!=4 or not xy(box[:2]) or not xy(box[2:]) or box[0]>=box[2] or box[1]>=box[3]):raise ValueError('chart reference label')
-        if any(not xy(r[k]) for k in ('startPdf','endPdf','axisPdf')) or not .99<=math.hypot(*r['axisPdf'])<=1.01 or r['startPdf']==r['endPdf'] or not isinstance(r['symbolPointsPdf'],list) or len(r['symbolPointsPdf'])!=10 or not all(xy(p) for p in r['symbolPointsPdf']):raise ValueError('chart reference positions')
+        if any(not xy(r[k]) for k in ('startPdf','endPdf','axisPdf')) or not .99<=math.hypot(*r['axisPdf'])<=1.01 or r['startPdf']==r['endPdf'] or not isinstance(r['symbolPointsPdf'],list) or len(r['symbolPointsPdf']) not in ((8,9,10,11) if v['reader']['version']==VERSION else (10,)) or not all(xy(p) for p in r['symbolPointsPdf']):raise ValueError('chart reference positions')
     if len(json.dumps(v,ensure_ascii=False,allow_nan=False,separators=(',',':')))>MAX_OUTPUT:raise ValueError('chart reference output bound')
     return v
 

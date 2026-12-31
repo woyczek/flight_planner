@@ -1,0 +1,3269 @@
+{
+  "schema": 1,
+  "reader": {
+    "name": "vac_auto",
+    "version": 58
+  },
+  "procedurePlanReader": {
+    "name": "chart_reference_facts",
+    "version": 3
+  },
+  "scope": "retained local originals; no national completeness claim",
+  "niceSummary": {
+    "nativeNormalizations": 14,
+    "namedPointOccurrences": 3,
+    "unidentifiedOccurrences": 14,
+    "resolvedSourceLinks": 0
+  },
+  "nice": [
+    {
+      "kind": "VAC",
+      "page": 1,
+      "sha256": "a82753ef1aff79690b060bbc49b9e729257cb28746072f3a2b7feced8b0e1ff3",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 1,
+      "unresolvedSigns": 1,
+      "referenceFacts": 0,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VAC",
+      "page": 2,
+      "sha256": "a82753ef1aff79690b060bbc49b9e729257cb28746072f3a2b7feced8b0e1ff3",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 0,
+      "unresolvedSigns": 3,
+      "referenceFacts": 0,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VAC",
+      "page": 3,
+      "sha256": "a82753ef1aff79690b060bbc49b9e729257cb28746072f3a2b7feced8b0e1ff3",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 0,
+      "unresolvedSigns": 0,
+      "referenceFacts": 0,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VAC",
+      "page": 4,
+      "sha256": "a82753ef1aff79690b060bbc49b9e729257cb28746072f3a2b7feced8b0e1ff3",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 0,
+      "unresolvedSigns": 0,
+      "referenceFacts": 0,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VAC",
+      "page": 5,
+      "sha256": "a82753ef1aff79690b060bbc49b9e729257cb28746072f3a2b7feced8b0e1ff3",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 0,
+      "unresolvedSigns": 0,
+      "referenceFacts": 0,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VAC",
+      "page": 6,
+      "sha256": "a82753ef1aff79690b060bbc49b9e729257cb28746072f3a2b7feced8b0e1ff3",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 0,
+      "unresolvedSigns": 0,
+      "referenceFacts": 0,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VAC",
+      "page": 7,
+      "sha256": "a82753ef1aff79690b060bbc49b9e729257cb28746072f3a2b7feced8b0e1ff3",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 0,
+      "unresolvedSigns": 0,
+      "referenceFacts": 0,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VAC",
+      "page": 8,
+      "sha256": "a82753ef1aff79690b060bbc49b9e729257cb28746072f3a2b7feced8b0e1ff3",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 0,
+      "unresolvedSigns": 0,
+      "referenceFacts": 0,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VAC",
+      "page": 9,
+      "sha256": "a82753ef1aff79690b060bbc49b9e729257cb28746072f3a2b7feced8b0e1ff3",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 0,
+      "unresolvedSigns": 0,
+      "referenceFacts": 0,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VACH",
+      "page": 1,
+      "sha256": "7060bcee63e9b5f80fe14cf7773c4ce9050cc74cb08b678fd49e47fbd91c694b",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 1,
+      "unresolvedSigns": 1,
+      "referenceFacts": 0,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VACH",
+      "page": 2,
+      "sha256": "7060bcee63e9b5f80fe14cf7773c4ce9050cc74cb08b678fd49e47fbd91c694b",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 2,
+      "unresolvedSigns": 1,
+      "referenceFacts": 1,
+      "namedPointIds": [
+        "PS"
+      ],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VACH",
+      "page": 3,
+      "sha256": "7060bcee63e9b5f80fe14cf7773c4ce9050cc74cb08b678fd49e47fbd91c694b",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 2,
+      "unresolvedSigns": 1,
+      "referenceFacts": 1,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VACH",
+      "page": 4,
+      "sha256": "7060bcee63e9b5f80fe14cf7773c4ce9050cc74cb08b678fd49e47fbd91c694b",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 2,
+      "unresolvedSigns": 1,
+      "referenceFacts": 1,
+      "namedPointIds": [
+        "PS"
+      ],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VACH",
+      "page": 5,
+      "sha256": "7060bcee63e9b5f80fe14cf7773c4ce9050cc74cb08b678fd49e47fbd91c694b",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 2,
+      "unresolvedSigns": 1,
+      "referenceFacts": 1,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VACH",
+      "page": 6,
+      "sha256": "7060bcee63e9b5f80fe14cf7773c4ce9050cc74cb08b678fd49e47fbd91c694b",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 2,
+      "unresolvedSigns": 1,
+      "referenceFacts": 1,
+      "namedPointIds": [
+        "PS"
+      ],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VACH",
+      "page": 7,
+      "sha256": "7060bcee63e9b5f80fe14cf7773c4ce9050cc74cb08b678fd49e47fbd91c694b",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 2,
+      "unresolvedSigns": 1,
+      "referenceFacts": 1,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VACH",
+      "page": 8,
+      "sha256": "7060bcee63e9b5f80fe14cf7773c4ce9050cc74cb08b678fd49e47fbd91c694b",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 0,
+      "unresolvedSigns": 0,
+      "referenceFacts": 0,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VACH",
+      "page": 9,
+      "sha256": "7060bcee63e9b5f80fe14cf7773c4ce9050cc74cb08b678fd49e47fbd91c694b",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 0,
+      "unresolvedSigns": 0,
+      "referenceFacts": 0,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VACH",
+      "page": 10,
+      "sha256": "7060bcee63e9b5f80fe14cf7773c4ce9050cc74cb08b678fd49e47fbd91c694b",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 0,
+      "unresolvedSigns": 0,
+      "referenceFacts": 0,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VACH",
+      "page": 11,
+      "sha256": "7060bcee63e9b5f80fe14cf7773c4ce9050cc74cb08b678fd49e47fbd91c694b",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 0,
+      "unresolvedSigns": 0,
+      "referenceFacts": 0,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VACH",
+      "page": 12,
+      "sha256": "7060bcee63e9b5f80fe14cf7773c4ce9050cc74cb08b678fd49e47fbd91c694b",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 0,
+      "unresolvedSigns": 0,
+      "referenceFacts": 0,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VACH",
+      "page": 13,
+      "sha256": "7060bcee63e9b5f80fe14cf7773c4ce9050cc74cb08b678fd49e47fbd91c694b",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 0,
+      "unresolvedSigns": 0,
+      "referenceFacts": 0,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VACH",
+      "page": 14,
+      "sha256": "7060bcee63e9b5f80fe14cf7773c4ce9050cc74cb08b678fd49e47fbd91c694b",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 0,
+      "unresolvedSigns": 0,
+      "referenceFacts": 0,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    },
+    {
+      "kind": "VACH",
+      "page": 15,
+      "sha256": "7060bcee63e9b5f80fe14cf7773c4ce9050cc74cb08b678fd49e47fbd91c694b",
+      "handsUnchanged": true,
+      "calibrationUnchanged": true,
+      "beforeStraightened": 0,
+      "afterStraightened": 0,
+      "unresolvedSigns": 0,
+      "referenceFacts": 0,
+      "namedPointIds": [],
+      "resolvedSourceLinks": 0
+    }
+  ],
+  "survey": [
+    {
+      "sha256": "28c2e3a077831b0d2423636db8aba94b616dbcf6f1af8ba3123d129225191702",
+      "publishedName": "AD-2.LFBD.pdf",
+      "pages": 8,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "6d4de89ed961fe180fefb616b3e3556e388bd74c4462a5da6ca808b48bb34127",
+      "publishedName": "AD-2.LFBO.pdf",
+      "pages": 11,
+      "referenceSigns": [
+        {
+          "page": 2,
+          "object": "C2024",
+          "vertices": 10,
+          "previousGrammar": false
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "0fa8faf3711d686e204822f85dc128175e4bb25738022406d788745d8ffffd28",
+      "publishedName": "AD-2.LFBP.pdf",
+      "pages": 8,
+      "referenceSigns": [
+        {
+          "page": 2,
+          "object": "C517",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C519",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C522",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "d7e5ebe949181fa64a06b8cc989190cef3d469bf48ac5d9f117867ba58a39723",
+      "publishedName": "AD-2.LFBZ.pdf",
+      "pages": 9,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "e9a9080c138fd46c99b553cfb2a34803376d35c74981be0ebdcf46ae0c381d8a",
+      "publishedName": "AD-2.LFLC.pdf",
+      "pages": 10,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C749",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "e2873f8cbaaee78e8e3961837af6064dd5d9efc562374479861039ed6e128526",
+      "publishedName": "AD-2.LFLE.pdf",
+      "pages": 3,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "1753e4a0875301787ed6b85a5e97a9905d02481cf4131432c4c23688ced2ea65",
+      "publishedName": "AD-2.LFLJ.pdf",
+      "pages": 6,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C599",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C600",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C601",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C709",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C710",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "e7adfbaa66dc0d246ddb5266e2405f3f4be93269e79ed471e1757f33dd4e1d88",
+      "publishedName": "AD-2.LFMD.pdf",
+      "pages": 14,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C395",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C503",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C507",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "9f9468254dc7ec19dccb4d7d997bf1893d69750f4ed7f6bde8bcfde629f4aa8b",
+      "publishedName": "AD-2.LFMI.pdf",
+      "pages": 8,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C1671",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C1672",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C1673",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C1675",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C1676",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C635",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C636",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C637",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C638",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "47fe411dfb3cef78c6f54408da392f9b63edcac3342d9575882bef10a1c620ba",
+      "publishedName": "AD-2.LFML.pdf",
+      "pages": 10,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C514",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C536",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C536",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C538",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "a82753ef1aff79690b060bbc49b9e729257cb28746072f3a2b7feced8b0e1ff3",
+      "publishedName": "AD-2.LFMN.pdf",
+      "pages": 9,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C389",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C490",
+          "vertices": 11,
+          "previousGrammar": false
+        },
+        {
+          "page": 2,
+          "object": "C433",
+          "vertices": 8,
+          "previousGrammar": false
+        },
+        {
+          "page": 2,
+          "object": "C546",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C551",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "e6b49ff3b3fd6d993df4c1d638f6afb8a15d97d93eb95d958a2bd8e8a6351544",
+      "publishedName": "AD-2.LFMT.pdf",
+      "pages": 11,
+      "referenceSigns": [
+        {
+          "page": 2,
+          "object": "C211",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C212",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C213",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C217",
+          "vertices": 10,
+          "previousGrammar": false
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "f81bd7169869a656cb514fa09cba026826d72fb307c60776986936464d67d579",
+      "publishedName": "AD-2.LFMX.pdf",
+      "pages": 4,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "89f50d9bf9b7b0225d94f8f4b43e1af50cea17478d8de7b7774123d7ebaee691",
+      "publishedName": "AD-2.LFPB.pdf",
+      "pages": 9,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "f1b4e1ebcb3ad11604ba88037ff590e854195d40de7d09f2af027212c1ae7adc",
+      "publishedName": "AD-2.LFPG.pdf",
+      "pages": 7,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C273",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C274",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C275",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C287",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C293",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "8556113baa54a070a525f1bf2c706a443dfb16bc474e66ae4d65fda664e5ed87",
+      "publishedName": "AD-2.LFPN.pdf",
+      "pages": 12,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "70153dbe9f1c29d6be6da8de34e1ea6d7c6dd7c565ba4f75a32ab7cc9161e78e",
+      "publishedName": "AD-2.LFPO.pdf",
+      "pages": 4,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C283",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C284",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C615",
+          "vertices": 8,
+          "previousGrammar": false
+        },
+        {
+          "page": 2,
+          "object": "C165",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "64a522c3807e2a82e6e2e8a41ed01e0db743293ac462745f5dddc3817665abf1",
+      "publishedName": "AD-2.LFRN.pdf",
+      "pages": 7,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "972ab388bec071b1b158471cfbd329e685c68cc8c85209b095dc3a30f944dfb0",
+      "publishedName": "AD-2.LFRS.pdf",
+      "pages": 8,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C436",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C512",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C514",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C516",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C518",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C520",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C546",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C548",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "ee3bd12604fbc4b1cfae2b418bde0a4dc0b94d29052038f4b6f2edea213996d5",
+      "publishedName": "AD-2.LFSB.pdf",
+      "pages": 10,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "02010425cecd79aea566234c118dc44925b6c2f4ce15368e4daa8f38bfcd9349",
+      "publishedName": "AD-2.LFST.pdf",
+      "pages": 7,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "83499c02fff1404e5c2eac7ec54688d7c390e7fa45167047a8835440e24c2c3d",
+      "publishedName": "AD-2.LFTW.pdf",
+      "pages": 8,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "1dbc44078d78d6f8ffdce948035c986c26cccb93d86fc8677132348ed09967e0",
+      "publishedName": "AD-3.LFBD.pdf",
+      "pages": 9,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "3c85c26262774217dc43a80b3788145a4053dbcdcfe89bcc617a5488fd1f24f5",
+      "publishedName": "AD-3.LFBO.pdf",
+      "pages": 9,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "83cb9e84eb1d051ae873b3bedef20bb8351c8b1d0a1534ae2c28d1f62ad203a4",
+      "publishedName": "AD-3.LFBP.pdf",
+      "pages": 7,
+      "referenceSigns": [
+        {
+          "page": 2,
+          "object": "C650",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C653",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C694",
+          "vertices": 11,
+          "previousGrammar": false
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "5601bc7786f2a396077c5d05d811f9ec6438aaed0d8d3b140b4ccd54fab481a1",
+      "publishedName": "AD-3.LFBZ.pdf",
+      "pages": 9,
+      "referenceSigns": [
+        {
+          "page": 2,
+          "object": "C467",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "151da5916f81406e2d7dadc9b71ce56cbf8b2987ab7c57ee78648691915fccad",
+      "publishedName": "AD-3.LFLJ.pdf",
+      "pages": 7,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C219",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C317",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C318",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "af8fedaf186639a05422a5bb062da1623dbe9030947717ef386a3266e558d44e",
+      "publishedName": "AD-3.LFMD.pdf",
+      "pages": 14,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C293",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C306",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C408",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C774",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 3,
+          "object": "C838",
+          "vertices": 8,
+          "previousGrammar": false
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "fd4a966566d4fb2dc03ec273ad64348ea3614d45b4ff3624db3ad85f9496a081",
+      "publishedName": "AD-3.LFML.pdf",
+      "pages": 13,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C535",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C558",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C537",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C539",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "7060bcee63e9b5f80fe14cf7773c4ce9050cc74cb08b678fd49e47fbd91c694b",
+      "publishedName": "AD-3.LFMN.pdf",
+      "pages": 15,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C401",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C503",
+          "vertices": 11,
+          "previousGrammar": false
+        },
+        {
+          "page": 2,
+          "object": "C250",
+          "vertices": 10,
+          "previousGrammar": false
+        },
+        {
+          "page": 2,
+          "object": "C251",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C281",
+          "vertices": 10,
+          "previousGrammar": false
+        },
+        {
+          "page": 2,
+          "object": "C479",
+          "vertices": 8,
+          "previousGrammar": false
+        },
+        {
+          "page": 3,
+          "object": "C246",
+          "vertices": 10,
+          "previousGrammar": false
+        },
+        {
+          "page": 3,
+          "object": "C247",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 3,
+          "object": "C274",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 3,
+          "object": "C484",
+          "vertices": 8,
+          "previousGrammar": false
+        },
+        {
+          "page": 4,
+          "object": "C250",
+          "vertices": 10,
+          "previousGrammar": false
+        },
+        {
+          "page": 4,
+          "object": "C251",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 4,
+          "object": "C280",
+          "vertices": 10,
+          "previousGrammar": false
+        },
+        {
+          "page": 4,
+          "object": "C480",
+          "vertices": 8,
+          "previousGrammar": false
+        },
+        {
+          "page": 5,
+          "object": "C246",
+          "vertices": 10,
+          "previousGrammar": false
+        },
+        {
+          "page": 5,
+          "object": "C247",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 5,
+          "object": "C273",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 5,
+          "object": "C485",
+          "vertices": 8,
+          "previousGrammar": false
+        },
+        {
+          "page": 6,
+          "object": "C250",
+          "vertices": 10,
+          "previousGrammar": false
+        },
+        {
+          "page": 6,
+          "object": "C251",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 6,
+          "object": "C279",
+          "vertices": 10,
+          "previousGrammar": false
+        },
+        {
+          "page": 6,
+          "object": "C502",
+          "vertices": 8,
+          "previousGrammar": false
+        },
+        {
+          "page": 7,
+          "object": "C246",
+          "vertices": 10,
+          "previousGrammar": false
+        },
+        {
+          "page": 7,
+          "object": "C247",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 7,
+          "object": "C273",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 7,
+          "object": "C482",
+          "vertices": 8,
+          "previousGrammar": false
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "a340e568b201c663052a686f986f0f22e2f15c6fc3d187c55dd4f7137235c494",
+      "publishedName": "AD-3.LFMT.pdf",
+      "pages": 10,
+      "referenceSigns": [
+        {
+          "page": 2,
+          "object": "C250",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C355",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C357",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C367",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "b74cf31a72ee18ce3cef0dd21c7e3fbbc8b504f2a2c82743c8161051d1d35ae2",
+      "publishedName": "AD-3.LFPB.pdf",
+      "pages": 6,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C252",
+          "vertices": 8,
+          "previousGrammar": false
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "ca5b9b413d67203fb95a69e1d7b1210726ee8faedc878734add716e665d24f08",
+      "publishedName": "AD-3.LFPG.pdf",
+      "pages": 7,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C506",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C510",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C511",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C512",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "9390aa9933c35f42f981294a4fc9ec87ef4e3fab46f0b59d3f887569ac32a092",
+      "publishedName": "AD-3.LFPI.pdf",
+      "pages": 9,
+      "referenceSigns": [
+        {
+          "page": 2,
+          "object": "C544",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C550",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C557",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "9a155a007d547d0e7df4105d229ad149016dcb66854c8d094a87ed4ed6a8b72b",
+      "publishedName": "AD-3.LFPN.pdf",
+      "pages": 12,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "82b7823b3721472de38ac402ee2d0a4d8a3f29d93d13508e9b6ddecd6e1cb0be",
+      "publishedName": "AD-3.LFPO.pdf",
+      "pages": 5,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C412",
+          "vertices": 8,
+          "previousGrammar": false
+        },
+        {
+          "page": 2,
+          "object": "C524",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C526",
+          "vertices": 10,
+          "previousGrammar": false
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "0a475ab066f6176859a5b8be0bba67eb577762f0de98f7daba45cd87ae6f8af8",
+      "publishedName": "AD-3.LFPV.pdf",
+      "pages": 3,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "10e5655f39ee4506976c1a00ad73a000fcbf04a717e2b52e0d45367cdd5734d3",
+      "publishedName": "AD-3.LFRS.pdf",
+      "pages": 5,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C432",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C508",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C510",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C512",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C514",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C516",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C543",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 1,
+          "object": "C545",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "fd89a05c1b89899b9c996fa6ac3e37def7216dab8b57ff7382ec8c4b9c5a8cd7",
+      "publishedName": "AD-3.LFSB.pdf",
+      "pages": 9,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "94c9cbce2824567a6403e147ae951bfc4b7998016c9f077fa864a5beae70c184",
+      "publishedName": "AD-3.LFTL.pdf",
+      "pages": 5,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C381",
+          "vertices": 10,
+          "previousGrammar": false
+        },
+        {
+          "page": 1,
+          "object": "C445",
+          "vertices": 10,
+          "previousGrammar": true
+        },
+        {
+          "page": 2,
+          "object": "C331",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "b577991ceac7a6e26d561c517443ae474559bed1377e32b2eb6cda984c5a5f78",
+      "publishedName": "AD-3.LFWB.pdf",
+      "pages": 2,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "f8b08349f9be985a4639a0a8b287b81b3eb341ac1fa97b3f0afac38035c4cd6c",
+      "publishedName": "AD-3.LFWD.pdf",
+      "pages": 2,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "4ee5ba52d0d14d78dd31ebc8e0595468aff6c4b335fd7d615dea51fccbacf14d",
+      "publishedName": "AD-3.LFWF.pdf",
+      "pages": 2,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "f4da54bee7d7b3a03e4290027c92bb045288cc6be9b66ee3b5a2836eabd7d68d",
+      "publishedName": "AD-3.LFWH.pdf",
+      "pages": 2,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "8a47979f1ceae960a9db74c6bf1a74058693bc7bbd0f4347a1e8ba5f6d8bad7c",
+      "publishedName": "AD-3.LFWM.pdf",
+      "pages": 2,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "b9c147602ab8e7c665798f7520d5cee8044dc20c1b3135b0cb2d5a9a763166d2",
+      "publishedName": "AD-3.LFWN.pdf",
+      "pages": 2,
+      "referenceSigns": [],
+      "unread": []
+    },
+    {
+      "sha256": "6dc49d89858b2cdc80606e7e826f0452aa8852d3b4361420eb8b7fb10410d9d1",
+      "publishedName": "AD-3.LFWO.pdf",
+      "pages": 2,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C261",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    },
+    {
+      "sha256": "4a82b134231ce7b0703ac35045d55a0e222323a63c56d7eca0d7c6e404538275",
+      "publishedName": "AD-3.LNMC.pdf",
+      "pages": 7,
+      "referenceSigns": [
+        {
+          "page": 1,
+          "object": "C116",
+          "vertices": 10,
+          "previousGrammar": true
+        }
+      ],
+      "unread": []
+    }
+  ],
+  "referencePanel": [
+    {
+      "ad": "LFRN",
+      "kind": "VAC",
+      "sha256": "64a522c3807e2a82e6e2e8a41ed01e0db743293ac462745f5dddc3817665abf1",
+      "fullFactsIdenticalWithReaderStampHeldEqual": true,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 7,
+          "afterTracks": 7,
+          "beforeFeatures": 7,
+          "afterFeatures": 7,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 7,
+          "afterTracks": 7,
+          "beforeFeatures": 7,
+          "afterFeatures": 7,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFRS",
+      "kind": "VAC",
+      "sha256": "972ab388bec071b1b158471cfbd329e685c68cc8c85209b095dc3a30f944dfb0",
+      "fullFactsIdenticalWithReaderStampHeldEqual": false,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 4,
+          "afterTracks": 4,
+          "beforeFeatures": 4,
+          "afterFeatures": 4,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 6,
+          "afterTracks": 6,
+          "beforeFeatures": 6,
+          "afterFeatures": 6,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 8,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFRS",
+      "kind": "VACH",
+      "sha256": "10e5655f39ee4506976c1a00ad73a000fcbf04a717e2b52e0d45367cdd5734d3",
+      "fullFactsIdenticalWithReaderStampHeldEqual": false,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 3,
+          "afterTracks": 3,
+          "beforeFeatures": 3,
+          "afterFeatures": 3,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 5,
+          "afterTracks": 5,
+          "beforeFeatures": 5,
+          "afterFeatures": 5,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFST",
+      "kind": "VAC",
+      "sha256": "02010425cecd79aea566234c118dc44925b6c2f4ce15368e4daa8f38bfcd9349",
+      "fullFactsIdenticalWithReaderStampHeldEqual": true,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 14,
+          "afterTracks": 14,
+          "beforeFeatures": 14,
+          "afterFeatures": 14,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 8,
+          "afterTracks": 8,
+          "beforeFeatures": 8,
+          "afterFeatures": 8,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFTW",
+      "kind": "VAC",
+      "sha256": "83499c02fff1404e5c2eac7ec54688d7c390e7fa45167047a8835440e24c2c3d",
+      "fullFactsIdenticalWithReaderStampHeldEqual": true,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 5,
+          "afterTracks": 5,
+          "beforeFeatures": 5,
+          "afterFeatures": 5,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 2,
+          "afterTracks": 2,
+          "beforeFeatures": 2,
+          "afterFeatures": 2,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 8,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFPN",
+      "kind": "VAC",
+      "sha256": "8556113baa54a070a525f1bf2c706a443dfb16bc474e66ae4d65fda664e5ed87",
+      "fullFactsIdenticalWithReaderStampHeldEqual": false,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 2,
+          "afterTracks": 2,
+          "beforeFeatures": 2,
+          "afterFeatures": 2,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 19,
+          "afterTracks": 19,
+          "beforeFeatures": 19,
+          "afterFeatures": 19,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 8,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 9,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 10,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 11,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 12,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFBD",
+      "kind": "VAC",
+      "sha256": "28c2e3a077831b0d2423636db8aba94b616dbcf6f1af8ba3123d129225191702",
+      "fullFactsIdenticalWithReaderStampHeldEqual": false,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 15,
+          "afterTracks": 15,
+          "beforeFeatures": 15,
+          "afterFeatures": 15,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 3,
+          "afterTracks": 3,
+          "beforeFeatures": 3,
+          "afterFeatures": 3,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 8,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFLJ",
+      "kind": "VAC",
+      "sha256": "1753e4a0875301787ed6b85a5e97a9905d02481cf4131432c4c23688ced2ea65",
+      "fullFactsIdenticalWithReaderStampHeldEqual": false,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 9,
+          "afterTracks": 9,
+          "beforeFeatures": 9,
+          "afterFeatures": 9,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFLC",
+      "kind": "VAC",
+      "sha256": "e9a9080c138fd46c99b553cfb2a34803376d35c74981be0ebdcf46ae0c381d8a",
+      "fullFactsIdenticalWithReaderStampHeldEqual": false,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 12,
+          "afterTracks": 12,
+          "beforeFeatures": 12,
+          "afterFeatures": 12,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 1,
+          "afterTracks": 1,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 8,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 9,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 10,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFMI",
+      "kind": "VAC",
+      "sha256": "9f9468254dc7ec19dccb4d7d997bf1893d69750f4ed7f6bde8bcfde629f4aa8b",
+      "fullFactsIdenticalWithReaderStampHeldEqual": false,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 32,
+          "afterTracks": 31,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 4
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 9,
+          "afterTracks": 9,
+          "beforeFeatures": 9,
+          "afterFeatures": 9,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 8,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFMD",
+      "kind": "VAC",
+      "sha256": "e7adfbaa66dc0d246ddb5266e2405f3f4be93269e79ed471e1757f33dd4e1d88",
+      "fullFactsIdenticalWithReaderStampHeldEqual": false,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 17,
+          "afterTracks": 17,
+          "beforeFeatures": 17,
+          "afterFeatures": 17,
+          "extensions": 1
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 2,
+          "afterTracks": 2,
+          "beforeFeatures": 2,
+          "afterFeatures": 2,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 8,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 9,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 10,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 11,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 12,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 13,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 14,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFLE",
+      "kind": "VAC",
+      "sha256": "e2873f8cbaaee78e8e3961837af6064dd5d9efc562374479861039ed6e128526",
+      "fullFactsIdenticalWithReaderStampHeldEqual": true,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 3,
+          "afterTracks": 3,
+          "beforeFeatures": 3,
+          "afterFeatures": 3,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFMX",
+      "kind": "VAC",
+      "sha256": "f81bd7169869a656cb514fa09cba026826d72fb307c60776986936464d67d579",
+      "fullFactsIdenticalWithReaderStampHeldEqual": false,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 3,
+          "afterTracks": 3,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 5,
+          "afterTracks": 5,
+          "beforeFeatures": 5,
+          "afterFeatures": 5,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    }
+  ],
+  "additionalOriginals": [
+    {
+      "ad": "LFBO",
+      "kind": "VAC",
+      "sha256": "6d4de89ed961fe180fefb616b3e3556e388bd74c4462a5da6ca808b48bb34127",
+      "fullFactsIdenticalWithReaderStampHeldEqual": false,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 11,
+          "afterTracks": 11,
+          "beforeFeatures": 11,
+          "afterFeatures": 11,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 16,
+          "afterTracks": 16,
+          "beforeFeatures": 16,
+          "afterFeatures": 16,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 8,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 9,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 10,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 11,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFMT",
+      "kind": "VAC",
+      "sha256": "e6b49ff3b3fd6d993df4c1d638f6afb8a15d97d93eb95d958a2bd8e8a6351544",
+      "fullFactsIdenticalWithReaderStampHeldEqual": false,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 17,
+          "afterTracks": 17,
+          "beforeFeatures": 17,
+          "afterFeatures": 17,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 5,
+          "afterTracks": 3,
+          "beforeFeatures": 5,
+          "afterFeatures": 3,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 8,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 9,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 10,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 11,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFPO",
+      "kind": "VAC",
+      "sha256": "70153dbe9f1c29d6be6da8de34e1ea6d7c6dd7c565ba4f75a32ab7cc9161e78e",
+      "fullFactsIdenticalWithReaderStampHeldEqual": false,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 16,
+          "afterTracks": 14,
+          "beforeFeatures": 16,
+          "afterFeatures": 14,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 3,
+          "afterTracks": 2,
+          "beforeFeatures": 3,
+          "afterFeatures": 2,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFBP",
+      "kind": "VACH",
+      "sha256": "83cb9e84eb1d051ae873b3bedef20bb8351c8b1d0a1534ae2c28d1f62ad203a4",
+      "fullFactsIdenticalWithReaderStampHeldEqual": false,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 6,
+          "afterTracks": 6,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 9,
+          "afterTracks": 7,
+          "beforeFeatures": 9,
+          "afterFeatures": 7,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFMD",
+      "kind": "VACH",
+      "sha256": "af8fedaf186639a05422a5bb062da1623dbe9030947717ef386a3266e558d44e",
+      "fullFactsIdenticalWithReaderStampHeldEqual": false,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 9,
+          "afterTracks": 9,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 1
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 9,
+          "afterTracks": 9,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 4,
+          "afterTracks": 3,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 8,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 9,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 10,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 11,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 12,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 13,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 14,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFPB",
+      "kind": "VACH",
+      "sha256": "b74cf31a72ee18ce3cef0dd21c7e3fbbc8b504f2a2c82743c8161051d1d35ae2",
+      "fullFactsIdenticalWithReaderStampHeldEqual": false,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 7,
+          "afterTracks": 6,
+          "beforeFeatures": 7,
+          "afterFeatures": 6,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 2,
+          "afterTracks": 2,
+          "beforeFeatures": 2,
+          "afterFeatures": 2,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFPO",
+      "kind": "VACH",
+      "sha256": "82b7823b3721472de38ac402ee2d0a4d8a3f29d93d13508e9b6ddecd6e1cb0be",
+      "fullFactsIdenticalWithReaderStampHeldEqual": false,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 8,
+          "afterTracks": 7,
+          "beforeFeatures": 8,
+          "afterFeatures": 7,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 3,
+          "afterTracks": 2,
+          "beforeFeatures": 3,
+          "afterFeatures": 2,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFTL",
+      "kind": "VACH",
+      "sha256": "94c9cbce2824567a6403e147ae951bfc4b7998016c9f077fa864a5beae70c184",
+      "fullFactsIdenticalWithReaderStampHeldEqual": false,
+      "knownReferenceLinksPreserved": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 2,
+          "afterTracks": 2,
+          "beforeFeatures": 2,
+          "afterFeatures": 2,
+          "extensions": 1
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "tests": 723,
+    "moduleProcesses": 62,
+    "newTests": 13,
+    "allIsolatedModulesPass": true,
+    "noreg": false,
+    "browser": false,
+    "knownReferenceLinksPreserved": true,
+    "handsAndCalibrationsPreserved": true
+  },
+  "installed": false
+}

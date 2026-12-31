@@ -6406,3 +6406,55 @@ runway in the drawing. The new helper is in both distribution and reader
 fingerprints. Epoch 57 is readable, not validated; circuit-hand code is unchanged.
 Invented tests cover local legend/divider absence, exact/excess candidate budget,
 source replay, segment scope, parent validation and independent sheet identity.
+
+
+#### Intermediate breaks and one redundant native vertex
+
+The shared source-sign grammar also admits four- or six-alternation breaks between two source stems.
+It first applies the preceding short family unchanged. Its extended family has
+an overall projected span 15..5,000 PDF pt and a central span 10..65 pt (six
+alternations) or 6..45 pt (four alternations);
+it does not require the initial stem to be 65 pt long. Existing monotonic,
+ink and pen-width checks remain. Four-alternation transverse offsets are 1..3
+pen widths; six-alternation offsets retain 1.5..4 widths. One original m plus
+seven or nine l commands qualifies; one extra l qualifies only when EXACTLY
+one interior vertex lies within five percent of pen width of its neighbours'
+segment. The eight/ten-point normalized path must pass the same grammar. Original
+8/9/10/11 vertices remain in symbolPointsPdf. Multiple extras or a real additional
+turn are not repaired. No byte, object, work or output bound is increased.
+
+An explicitly matched arrow/circled-label reference retains priority, including
+its ambiguity: a nearby triangular marker cannot replace a known named point or
+its source-coordinate link. Existing links remain subject to the same-original
+coordinate resolver and its geometric checks. Only the fallback source-page
+normalization uses triangular marker centres. A marker may overlap the endpoint
+by up to twice pen width, or lie up to 15 pt ahead, within twice pen width of the
+axis. Each endpoint must have at most one qualifying marker; duplicate/ambiguous
+choices stay unread, never nearest-selected. Two distinct unique endpoint markers
+may establish both native endpoints, with optional startTarget retaining the
+second native proof. Marker ink never supplies the track's aircraft category,
+phase, flight direction, geographic datum or operational permission. These stay
+with the source stroke and metadata rules, not source painting order.
+
+A recognized reference lacking a qualified target/direction is retained unread
+and undrawn, rather than a flown zigzag. A native-marker normalization remains a
+georeferencing-review candidate, not an independently surveyed point or proof
+that a schematic/scale-break endpoint has its true geographic position. No base,
+previous product or unrelated original supplies missing source coordinates.
+The ordinary compact track transport and procedure-plan packet are unchanged
+in shape; procedure-plan VERSION 3 permits 8, 9, 10 or 11 native proof vertices.
+Stored versions 1/2 remain accepted with their original ten-vertex-only bound.
+The sole owning VAC epoch is 58, readable for review, never validated. Circuit
+hand code is unchanged. Every result-affecting helper change bumps its owners.
+Invented cases cover internal breaks, both source orders/endpoints, mixed marker
+ink without category changes, one/too-many/noncollinear extra vertices, ambiguity,
+priority of named references, old packet bounds and both real transport paths.
+
+Point-enclosure circles use the same closed black/green/purple palette as native
+reference signs; they are not restricted to black. Their own identifier must
+still fit the guarded circular enclosure. No text or datum is inferred from ink.
+Reading a coloured enclosure does not change the trace's aircraft category or
+phase. A newly read point identifier with no qualified same-original coordinate
+remains a named unresolved reference; it does not fall back to approximate
+native-marker geography. Invented colour pairs and original replays protect
+this distinction and preserve previously resolved named links.

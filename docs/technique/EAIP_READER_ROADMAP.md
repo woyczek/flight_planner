@@ -1,5 +1,23 @@
 # eAIP reader roadmap and session handoff
 
+## Current correction: common cartographic reference families
+
+The shared source reader handles four/six alternations, one redundant collinear
+vertex and black/green/purple point enclosures, without an airport branch.
+Nice: 14 native graphic candidates, three identified PS occurrences awaiting
+qualified coordinates, and 14 other unresolved occurrences. None is newly
+certified geographically; repeated configuration sheets are not distinct routes.
+The 48-original survey finds 122 potential occurrences, including 27 new grammar
+matches in 10 PDFs. Full before/after replays cover 23 distinct source PDFs:
+Nice, the reference panel and eight additional affected originals. All preserve
+hands, calibrations and already-resolved named coordinate links.
+[Per-AD proof and remaining work](VAC_INTERMEDIATE_REFERENCE_REPLAY.md).
+723 tests pass in 62 isolated modules, including 13 new invented methods.
+Epoch 58 / procedure-plan reader 3; no new runtime module or country registration.
+No noreg/browser/install/push; E:/DEFA-new read-only. LFSB stays technical debt.
+Next: qualify remaining source-coordinate/scale-break endpoints, then resume
+AWY and SID/STAR/APP reuse. Never borrow another chart's fit.
+
 ## Current correction: embedded hospital-service diagram
 
 Pellegrin's upper-left diagram is now a separate uncalibrated sheet; the main

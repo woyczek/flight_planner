@@ -127,3 +127,5 @@ documentation | docs/technique/EAIP_NETHERLANDS_PROCEDURE_REUSE.md | new | Share
 documentation | tools/report-vfr/vac_cartographic_symbols.py | changed | Long source-reference stems to triangles, native proof and shared VAC/VACH/procedure-plan transport; unresolved targets and georeferencing stay in review.
 
 documentation | tools/report-vfr/vac_embedded_panels.py | new | Embedded hospital-service source diagram: independent sheet and white parent mask, no inferred calage; parent validation/fingerprint/distribution updated, epoch 57 review only.
+
+documentation | tools/report-vfr/vac_cartographic_symbols.py | changed | Intermediate native reference breaks, coloured point enclosures and one redundant vertex; Nice replay and 48-document local survey, known coordinate links preserved. Geographic qualification and unresolved signs remain, LFSB unchanged.

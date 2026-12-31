@@ -4,7 +4,7 @@ WRITES: none; JSON for data/sia/vac/<ICAO>.json assembly.
 No IO, base, previous output, clock, airport or object-ID dispatch.
 """
 import copy,json,math,re
-from vac_track_geometry import Budget,point,unit,dot,cross,bbox
+from vac_track_geometry import Budget,point,unit,dot,cross,bbox,distance
 
 MAX_OBJECTS=6000
 MAX_COMMANDS=250000
@@ -22,10 +22,18 @@ def _black(c):
     return (len(c)==1 and c[0]<.1 or len(c)==3 and max(c)<.1 or len(c)==4 and c[3]>.9)
 
 
+def _reference_ink(color):
+    from vac_trace_geometry import rgb
+    value=rgb(color)
+    if value is None:return None
+    r,g,b=value
+    return 'black' if max(value)<.1 else 'green' if g>.2 and g>r*1.3 and g>b*1.2 else 'purple' if r>.25 and b>.2 and g<min(r,b)*.8 else None
+
+
 def _circle(o):
     path=o.get('path') or []
     if len(path)==6 and path[-1][0]=='h':path=path[:-1]
-    if len(path)!=5 or [c[0] for c in path]!=['m','c','c','c','c'] or not o.get('stroke') or not _black(o.get('stroking_color')):return None
+    if len(path)!=5 or [c[0] for c in path]!=['m','c','c','c','c'] or not o.get('stroke') or _reference_ink(o.get('stroking_color')) is None:return None
     if any(len(c)!=(2 if i==0 else 4) or any(not point(p) for p in c[1:]) for i,c in enumerate(path)):return None
     ends=[path[0][1]]+[c[-1] for c in path[1:]]
     if math.dist(ends[0],ends[-1])>.05:return None
@@ -42,16 +50,20 @@ def _circle(o):
 
 def _break(f,long=False):
     p=f['points'];w=f['strokeWidthPt']
-    if f['ink'] not in ('black','green','purple') or f['closed'] or len(p)!=10 or f['strokePattern'].get('array') or not 1.2<=w<=1.7:return None
-    candidates=[]
+    if len(p) in (9,11):
+        redundant=[i for i in range(1,len(p)-1) if distance(p[i],p[i-1],p[i+1])<=.05*w]
+        if len(redundant)!=1:return None
+        p=[v for i,v in enumerate(p) if i!=redundant[0]]
+    if f['ink'] not in ('black','green','purple') or f['closed'] or len(p) not in (8,10) or f['strokePattern'].get('array') or not 1.2<=w<=1.7:return None
+    n=len(p);four=n==8;candidates=[]
     for reverse in (False,True):
         q=list(reversed(p)) if reverse else p;u=unit(q[0],q[-1]);v=unit(q[-2],q[-1]);first=unit(q[0],q[1])
         if u is None or v is None or first is None or min(dot(u,v),dot(u,first))<math.cos(math.radians(5)):continue
         ts=[dot([z[k]-q[0][k] for k in (0,1)],u) for z in q];ns=[cross(u,[z[k]-q[0][k] for k in (0,1)]) for z in q]
-        if not 15<=ts[-1]<=(5000 if long else 65) or long and not(65<=ts[1] and 15<=ts[-1]-ts[1]<=65) or any(b-a<.25*w for a,b in zip(ts,ts[1:])):continue
-        if max(abs(ns[i]) for i in (0,1,8,9))>.75*w:continue
-        if any(not 1.5*w<=abs(n)<=4*w for n in ns[2:8]) or any(a*b>=0 for a,b in zip(ns[2:7],ns[3:8])):continue
-        if min(ts[i+1]-ts[i] for i in range(2,7))<.5*w or max(ts[i+1]-ts[i] for i in range(2,7))>3*w:continue
+        if not 15<=ts[-1]<=(5000 if long else 65) or long and not((6 if four else 10)<=ts[n-2]-ts[1]<=(45 if four else 65)) or any(b-a<.25*w for a,b in zip(ts,ts[1:])):continue
+        if max(abs(ns[i]) for i in (0,1,n-2,n-1))>.75*w:continue
+        if any(not (1 if four else 1.5)*w<=abs(value)<=(3 if four else 4)*w for value in ns[2:n-2]) or any(a*b>=0 for a,b in zip(ns[2:n-3],ns[3:n-2])):continue
+        if min(ts[i+1]-ts[i] for i in range(2,n-3))<.5*w or max(ts[i+1]-ts[i] for i in range(2,n-3))>3*w:continue
         candidates.append({'startPdf':copy.deepcopy(q[0]),'endPdf':copy.deepcopy(q[-1]),'axisPdf':u,'reversed':reverse})
     return candidates
 
@@ -138,21 +150,7 @@ def classify(fragments,arrows,captions,native,*,sha256,page,kind,budget):
         box=_rectangle(f,arrows,captions,charge) if straight else None
         if box:
             box['source']={'sha256':sha256,'page':page,'fragment':f['id']};excluded.append(box);continue
-        long_shape=_break(f,True) if straight and len(path)==10 and [c[0] for c in path]==['m']+['l']*9 else None
-        if long_shape:
-            matches=[]
-            for stem in long_shape:
-                for triangle in triangles:
-                    charge();delta=[triangle['centerPdf'][k]-stem['endPdf'][k] for k in (0,1)]
-                    if triangle['ink']==f['ink'] and 0<dot(delta,stem['axisPdf'])<=15 and abs(cross(stem['axisPdf'],delta))<=2*f['strokeWidthPt']:
-                        matches.append((stem,triangle))
-            if len(straightened)+len(references)>=MAX_REFERENCES:raise ValueError('cartographic reference bound')
-            if len(matches)==1:
-                stem,triangle=matches[0]
-                straightened.append({'fragment':f['id'],'startPdf':stem['startPdf'],'endPdf':triangle['centerPdf'],'axisPdf':stem['axisPdf'],'symbolPointsPdf':copy.deepcopy(f['points']),'target':triangle,'sha256':sha256,'page':page,'requiresReview':True})
-            else:excluded.append({'role':'point-reference-unresolved','reason':'ambiguous-triangle-target' if matches else 'triangle-target-unread','drawable':False,'fragment':f['id'],'pointsPdf':copy.deepcopy(f['points']),'source':{'sha256':sha256,'page':page}})
-            continue
-        shape=_break(f) if straight and len(path)==10 and [c[0] for c in path]==['m']+['l']*9 else None
+        shape=(_break(f) or _break(f,True)) if straight and len(path) in (8,9,10,11) and [c[0] for c in path]==['m']+['l']*(len(path)-1) else None
         if not shape:continue
         matches=[]
         for s in shape:
@@ -162,17 +160,41 @@ def classify(fragments,arrows,captions,native,*,sha256,page,kind,budget):
                 gap=[a['tipPdfXY'][k]-s['endPdf'][k] for k in (0,1)]
                 if not 0<=dot(gap,s['axisPdf'])<=12 or abs(cross(s['axisPdf'],gap))>1.5:continue
                 matches.append((s,a))
-        if len(matches)!=1:continue
-        s,a=matches[0];found={}
-        for t in targets:
-            charge()
-            if math.dist(t['circle']['centerPdf'],a['tipPdfXY'])<=2*t['circle']['radiusPdfPt']:
-                key=(t['id'],tuple(t['label']['box']));found.setdefault(key,[]).append(t)
-        target=None
-        if len(found)==1:
-            group=next(iter(found.values()));target={'id':group[0]['id'],'label':group[0]['label'],'enclosures':[t['circle'] for t in group]}
-        if len(references)+len(straightened)>=MAX_REFERENCES:raise ValueError('cartographic reference bound')
-        references.append({'id':'point-reference-p'+str(page)+'-'+str(len(references)),'kind':'point-reference','drawable':False,'chartKind':kind,'target':target,'stem':s,'source':{'sha256':sha256,'page':page,'fragment':f['id'],'symbolPointsPdf':copy.deepcopy(f['points']),'arrow':copy.deepcopy(a)},'requiresReview':True,'unread':['target-coordinate-unresolved']+([] if target else ['target-label-unresolved' if not found else 'ambiguous-target-label'])})
+        reference=None;found={}
+        if len(matches)==1:
+            s,a=matches[0];found={}
+            for t in targets:
+                charge()
+                if math.dist(t['circle']['centerPdf'],a['tipPdfXY'])<=2*t['circle']['radiusPdfPt']:
+                    key=(t['id'],tuple(t['label']['box']));found.setdefault(key,[]).append(t)
+            target=None
+            if len(found)==1:
+                group=next(iter(found.values()));target={'id':group[0]['id'],'label':group[0]['label'],'enclosures':[t['circle'] for t in group]}
+            reference={'id':'point-reference-p'+str(page)+'-'+str(len(references)),'kind':'point-reference','drawable':False,'chartKind':kind,'target':target,'stem':s,'source':{'sha256':sha256,'page':page,'fragment':f['id'],'symbolPointsPdf':copy.deepcopy(f['points']),'arrow':copy.deepcopy(a)},'requiresReview':True,'unread':['target-coordinate-unresolved']+([] if target else ['target-label-unresolved' if not found else 'ambiguous-target-label'])}
+            if found:
+                if len(references)+len(straightened)>=MAX_REFERENCES:raise ValueError('cartographic reference bound')
+                references.append(reference);continue
+        marker_matches={}
+        for stem in shape:
+            hits=[]
+            for triangle in triangles:
+                charge();delta=[triangle['centerPdf'][k]-stem['endPdf'][k] for k in (0,1)]
+                # Native marker placement can overlap the terminal stroke. Its
+                # colour does not supply the track's category or phase.
+                if -2*f['strokeWidthPt']<=dot(delta,stem['axisPdf'])<=15 and abs(cross(stem['axisPdf'],delta))<=2*f['strokeWidthPt']:hits.append(triangle)
+            if hits:marker_matches[stem['reversed']]=(stem,hits)
+        if marker_matches:
+            if len(straightened)+len(references)>=MAX_REFERENCES:raise ValueError('cartographic reference bound')
+            if any(len(hits)!=1 for stem,hits in marker_matches.values()) or len({hits[0]['objectRef'] for stem,hits in marker_matches.values()})!=len(marker_matches):
+                excluded.append({'role':'point-reference-unresolved','reason':'ambiguous-triangle-target','drawable':False,'fragment':f['id'],'pointsPdf':copy.deepcopy(f['points']),'source':{'sha256':sha256,'page':page}});continue
+            stem,hits=marker_matches.get(False,next(iter(marker_matches.values())));triangle=hits[0];origin=marker_matches.get(not stem['reversed'])
+            proof={'fragment':f['id'],'startPdf':origin[1][0]['centerPdf'] if origin else stem['startPdf'],'endPdf':triangle['centerPdf'],'axisPdf':stem['axisPdf'],'symbolPointsPdf':copy.deepcopy(f['points']),'target':triangle,'sha256':sha256,'page':page,'requiresReview':True}
+            if origin:proof['startTarget']=origin[1][0]
+            straightened.append(proof);continue
+        if reference is not None and _break(f):
+            if len(references)+len(straightened)>=MAX_REFERENCES:raise ValueError('cartographic reference bound')
+            references.append(reference);continue
+        excluded.append({'role':'point-reference-unresolved','reason':'reference-direction-or-target-unread','drawable':False,'fragment':f['id'],'pointsPdf':copy.deepcopy(f['points']),'source':{'sha256':sha256,'page':page}})
     result={'schema':1,'sha256':sha256,'page':page,'chartKind':kind,'references':references,'straightened':straightened,'excluded':excluded,'stats':{'commands':commands,'circles':len(circles),'labels':len(labels),'references':len(references),'excluded':len(excluded),'work':own.work}}
     if len(json.dumps(result,ensure_ascii=False,allow_nan=False,separators=(',',':')))>MAX_OUTPUT:raise ValueError('cartographic symbol output bound')
     return result
