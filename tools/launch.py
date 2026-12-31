@@ -2008,7 +2008,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
         if out.get('reason') == 'unrecognised' and isinstance(out.get('message'), str):
             out['message'] = _clean(out['message'])      # la réponse aussi (journal réseau, capture) : jamais le chemin du poste ni le compte, même quand l'écran ne dessine pas la phrase
             say(f"Envoi non reconnu ({out.get('code') or 'sans code'}) : {out['message']}")      # ALPHA 7 : la phrase du lecteur (un chemin du poste, un texte d'exception, un mot du fichier) va à la fenêtre du lanceur ; l'écran ne dessine que des mots fermés
-        return self._json(out, code)
+        return self._json(out, regen_jobs.deposited(REGEN, out, code))
 
     @route('POST', '/__setup/regen/job/claim', public='poste')
     def _post_regen_job_claim(self, path, body):

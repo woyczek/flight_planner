@@ -9303,6 +9303,64 @@ console.log(JSON.stringify(out));
         c.ok('untilPlace(' in s, f, f'{f} asks its reads through untilPlace')
 
 
+@case('K3274', 'The launcher: a read that began BEFORE a file deposit (POST /__setup/base/upload, answer ok) or before the read of a chart in the fast channel is not joined by the question asked after it '
+      '(tools/regen_jobs.py deposited(), Jobs.touch(); tools/regen_fast.py): the state read after a deposit is never the state of before; a refused deposit counts for nothing; the upload handler goes through deposited()',
+      'K', static=True, tags=('launcher',),
+      rule='the relay (31 Dec 2026): « un fichier déposé pendant un relevé de 15 s, puis l\'écran qui relit l\'état, rend l\'état d\'avant le dépôt » ; the security session: the fast channel writes a chart read without counting')
+def k3274(c):
+    import re
+    import threading
+    import tempfile
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import regen_jobs as J
+    from cases.regen_reads import _locks_empty
+    gate = threading.Event()
+
+    def slow(job, a, ctx):
+        gate.wait(10)
+        return {'ok': True}
+    ok = lambda a: a if isinstance(a, dict) else None
+    c.eq([J.deposited(None, {'ok': True}, 200), J.deposited(object(), {'ok': False}, 415), J.deposited(object(), 'x', 400)], [200, 415, 400], 'deposited() hands the status code back unchanged, with no launcher or a refusal', what='code')
+    src = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    c.eq(len(re.findall(r'return self\._json\(out, regen_jobs\.deposited\(REGEN, out, code\)\)', src)), 1, 'the upload handler answers through deposited()', what='wired')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        data = os.path.join(td, 'data')
+        os.makedirs(data)
+        key = ('base', 'charts-build')
+        jobs = J.Jobs({('base', 'status'): (slow, ok), key: (lambda job, a, ctx: {'ok': True}, ok)}, ctx={'data': data, 'secrets': data}, min_gap={}, auto_resume=False)
+        try:
+            first = jobs.start('base', 'status', {'personal': ['x']})
+            c.eq(jobs.start('base', 'status', {'personal': ['x']}).get('joined'), True, 'before any write, the same question joins', what='join')
+            before = jobs.writes
+            J.deposited(jobs, {'ok': False}, 400)
+            c.eq(jobs.writes, before, 'a refused deposit counts for nothing', what='refused')
+            J.deposited(jobs, {'ok': True, 'source': 'x'}, 200)
+            after = jobs.start('base', 'status', {'personal': ['x']})
+            c.eq([after.get('joined'), after.get('job') == first.get('job')], [None, False], 'a deposit made while the read runs: the next question starts its OWN read', what='deposit')
+            gate.set()
+            for j in list(jobs.reads.values()):
+                if j.thread is not None:
+                    j.thread.join(5)
+            gate.clear()
+            second = jobs.start('base', 'status', {'personal': ['y']})
+            mark = jobs.writes
+            lane = jobs.start('base', 'charts-build', {'kept': True, 'again': 'a' * 64})
+            for _ in range(100):
+                if not jobs.fast.running and not jobs.fast.waiting:
+                    break
+                time.sleep(0.05)
+            c.eq([lane.get('ok'), jobs.writes - mark], [True, 2], 'a chart read of the fast channel counts as a write: one at its start, one at its end', what='lane')
+            late = jobs.start('base', 'status', {'personal': ['y']})
+            c.eq([late.get('joined'), late.get('job') == second.get('job')], [None, False], 'a status read begun before the chart read is not joined after it', what='lane join')
+        finally:
+            gate.set()
+            for j in list(jobs.reads.values()):
+                if j.thread is not None:
+                    j.thread.join(5)
+
+
 @case('K3202', 'The folder of the data follows the form of the suite (tools/data_root.py asks tools/state_roots.py): the ZIP form is `<suite>/data` byte for byte, the installed form (marker installed.txt) is `data` of the folder of '
       'the user, `--data` goes before the marker (the marker is not even read), and `is_default` is true for the folder the function gives and false for any other',
       'K', tags=('launcher',), static=True,

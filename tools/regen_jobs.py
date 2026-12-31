@@ -487,6 +487,13 @@ def clean_error(text, ctx=None):
     return out
 
 
+def deposited(jobs, out, code):
+    """Rend `code` tel quel ; un fichier DÉPOSÉ (POST /__setup/base/upload, réponse `ok`) compte comme une écriture hors travaux (Jobs.touch) : la lecture de l'état qui tournait déjà ne sera pas rejointe, elle rendrait l'état d'avant le dépôt."""
+    if jobs is not None and isinstance(out, dict) and out.get('ok') is True:
+        jobs.touch()
+    return code
+
+
 class Jobs:
     """Un travail à la fois ; REGISTRY : (jeu, verbe) → (fonction(job, args, ctx) → résultat, contrôle(args) → args | None) ;
     MIN_GAP : délai minimal entre deux départs d'un verbe (refus 'too-soon', 429, avec `wait` en secondes)."""

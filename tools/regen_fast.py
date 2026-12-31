@@ -125,11 +125,15 @@ class Lane:
                 self.cv.wait(STEP_S)
             self.waiting.remove(e)
             self.running.append(e)
+        with self.jobs.lock:
+            self.jobs.writes += 1      # la lecture d'une carte ÉCRIT (la carte lue, la base) : l'écriture commence, les lectures déjà en cours ne seront plus rejointes (Jobs._start_read)
         try:
             with (low_priority.gesture() if e['rank'] == GESTURE else contextlib.nullcontext()):      # a gesture only (the clicked chart): its children one notch above the background, ONE at a time (tools/low_priority.py)
                 self.jobs._run_read(job, e['fn'], e['a'])
             self._after(job)
         finally:
+            with self.jobs.lock:
+                self.jobs.writes += 1      # et elle a fini
             with self.cv:
                 self.running.remove(e)
                 self.cv.notify_all()
