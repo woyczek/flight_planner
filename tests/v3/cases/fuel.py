@@ -24151,13 +24151,13 @@ _K3511_SAID = {'fr': ('640 kg à bord', 'à ajouter : {n} kg (640 kg à bord au 
 _K3511_READ = """() => { const M = document.querySelector('[data-module=fuel]'), n = e => e && window.__t.shown(e) ? e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').replace(/(\\d)[ .,](?=\\d{3}\\b)/g, '$1').trim() : null;
   return [[...(M.querySelector('[data-acstate]')?.querySelectorAll('.fs-say > span') || [])].map(n), n(M.querySelector('[data-acaway]')), n(M.querySelector('[data-acadd]'))] }"""
 # the reads of cr/ by the adapter of Fuel, counted (a trap on FrameData.adapter, set before the page loads)
-_K3511_TRAP = """(() => { let real; window.__crReads = 0; window.__one = 0; window.__repo = 0; window.__seen = []; window.__asked = []; window.__holdsNo = sessionStorage.getItem('k3511no') || ''; window.__repoRe = /^cr\\/|^airline\\/(.*\\/)?(fleet|settings)\\.json$/; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => real, set: v => { real = v;
+_K3511_TRAP = """(() => { let real; window.__crReads = 0; window.__one = 0; window.__repo = 0; window.__perso = 0; window.__seen = []; window.__asked = []; window.__holdsNo = sessionStorage.getItem('k3511no') || ''; window.__repoRe = /^cr\\/|^airline\\/(.*\\/)?(fleet|settings)\\.json$/; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => real, set: v => { real = v;
   if (!v || v.__trapped || typeof v.adapter !== 'function') return;
   const make = v.adapter;
   v.__trapped = true;
   v.adapter = decl => { const a = make(decl);
     if (decl?.id !== 'fuel') return a;
-    const n = (k, cr) => (p, ...r) => (window.__seen.push(k), cr && /^cr\\//.test(p) && window.__crReads++, /^cr\\/reports\\/./.test(p) && window.__one++, (k === 'list' || k === 'get') && window.__repoRe.test(p) && window.__repo++, a[k](p, ...r));
+    const n = (k, cr) => (p, ...r) => (window.__seen.push(k), cr && /^cr\\//.test(p) && window.__crReads++, /^cr\\/reports\\/./.test(p) && window.__one++, (k === 'list' || k === 'get') && window.__repoRe.test(p) && window.__repo++, /^pilot\\/[^\\/]+\\/airline\\/perso\\/fleet\\.json$/.test(p) && (window.__perso++, (window.__persoAt ||= []).push(k + ' ' + p)), a[k](p, ...r));
     return { ...a, get: n('get', true), list: n('list', true), heldPaths: a.heldPaths && n('heldPaths', true), read: n('read', true),
       holdsAll: a.holdsAll && (async p => (window.__asked.push(p), window.__holdsNo && p.startsWith(window.__holdsNo) ? false : a.holdsAll(p))),
       heldDocs: a.heldDocs && (async p => (window.__asked.push(p), window.__seen.push('heldDocs'), window.__holdsNo && p.startsWith(window.__holdsNo) ? null : a.heldDocs(p))) } } } }) })()"""
@@ -24208,6 +24208,10 @@ def k3511(c):
     c.wait(1200)
     c.eq(c.js(_K3511_READ)[2], nonew.replace('{d}', day), 'less carried than on board: « rien à ajouter », never a negative number', what='nothing to add')
     c.eq(c.js("window.__crReads"), reads, 'ONE reading per opening: the gestures read nothing again', what='reads after the gestures')
+    # the pilot's « Personnel » fleet (ac_fleets.js personalFleet): a wanted reading, COUNTED apart and BOUNDED — at most one per mounting of the screen, the
+    # gestures included (the ergonomist, 31 Dec 2026: excluding it from the count left the door open); more is a defect of the screen, never a wider bound
+    perso = c.js("window.__perso")
+    c.ok(perso <= 1, perso, 'the « Personnel » fleet read at most once per mounting, the gestures included', what='personal fleet reads')
     c.eq(c.js("() => { const d = document.documentElement; return d.scrollWidth <= d.clientWidth + 1 }"), True, 'no sideways scroll', what='scroll')
     # elsewhere than the departure: one line, no « à ajouter », the quote stays
     c.open('fuel', docs=_k3511_docs('F-XQ34', ['F-XQ34'], last_arr='LFXD'), airfields=True, aero_extra={'aerodromes': _K8_ADS})
@@ -24243,6 +24247,12 @@ def k3511(c):
     to_step(c, 0)
     c.wait(2000)
     c.eq([c.js(_K3511_READ), c.js("window.__crReads")], [[[], None, None], 0], 'F-XQ99 is not in the fleet: no line, no sentence, and no reading of cr/', what='out of the fleet')
+    # no trigram on this device: no « Personnel » fleet to read, zero reading
+    # (the device's identity emptied: an earlier opening of the case left ABC in its cache)
+    c.open('fuel', trigram='', docs=[d for d in _k3511_docs('F-XQ34', ['F-XQ34']) if d[0] != 'device/identity.json'] + [['device/identity.json', {'trigram': ''}, 'cache']],
+           airfields=True, aero_extra={'aerodromes': _K8_ADS})
+    c.wait(3000)
+    c.eq(c.js("window.__perso"), 0, 'no trigram: the « Personnel » fleet is never read', what=f'personal fleet without trigram {c.js("window.__persoAt")}')
     c.check_errors()
 
 
