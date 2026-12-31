@@ -516,6 +516,12 @@
       launcher: ['Lu par le lanceur', 'Read by the launcher', 'Vom Starter gelesen', 'Leído por el lanzador']
     },
     hostsRelay: ['passe par le lanceur', 'goes through the launcher', 'läuft über den Starter', 'pasa por el lanzador'],
+    // la mention de l'hôte des SIGMET (l'ergonome, 31 déc. 2026) : une lecture de PAGE relayée, d'office dès que le vol a une route ; `{m}` = la réserve du cadre en minutes (SIGMET_TTL_MS), jamais écrite ici
+    hostsSigmet: ['SIGMET\u202f: d’office dès que le vol a une route, au plus toutes les {m}\u00a0min',
+      'SIGMET: automatically as soon as the flight has a route, at most every {m}\u00a0min',
+      'SIGMET: automatisch, sobald der Flug eine Route hat, höchstens alle {m}\u00a0min',
+      'SIGMET: automáticamente en cuanto el vuelo tiene una ruta, como máximo cada {m}\u00a0min'
+    ],
     hostsNone: ['aucun', 'none', 'keine', 'ninguno'],
     hostsFail: ['Liste non lue : lanceur trop ancien ou injoignable.', 'List not read: launcher too old or unreachable.',
       'Liste nicht gelesen: Starter zu alt oder nicht erreichbar.', 'Lista no leída: lanzador demasiado antiguo o inaccesible.'
@@ -735,6 +741,13 @@
       return `<li data-folder="${esc(f.id)}"><b>${esc(name)}</b> ${path}<br><span class="f-muted">${esc(from)}</span>${f.exists ? ` <button type="button" data-act="folderOpen" data-id="${esc(f.id)}">${esc(t(T.folderOpen))}</button>` : ''}</li>`;
     }).join('') || `<li class="f-msg" data-kind="err">${esc(t(T.folderFail, { m: '' }))}</li>`;
   }
+  /** L'hôte des SIGMET et leur réserve en minutes, lus du cadre (frame/lib/weather_store.js : SIGMET_HOST, SIGMET_TTL_MS) : jamais recopiés ; null si le cadre ne les dit pas (la mention n'est pas dessinée). */
+  let sigmetP;
+  const sigmetFacts = () => sigmetP ||= import(new URL('frame/lib/weather_store.js?v=0', ROOT).href).then(m => Number.isFinite(m
+    .SIGMET_TTL_MS) && m.SIGMET_TTL_MS > 0 && typeof m.SIGMET_HOST === 'string' ? {
+    host: m.SIGMET_HOST,
+    min: Math.round(m.SIGMET_TTL_MS / 60000)
+  } : null).catch(() => null);
   /** Volet « Sites que la suite peut contacter » de la carte Administration (SOG-0121) : rempli par paintHosts (GET /__setup/sites). */
   function hostsHtml(env) {
     return `<div data-card="hosts"><p class="f-muted">${esc(env.t(T.hostsHint))}</p><div data-hosts><p class="f-muted">…</p></div></div>`;
@@ -803,7 +816,8 @@
       box.innerHTML = `<p class="f-msg" data-kind="err">${esc(t(T.hostsFail))}</p>`;
       return;
     }
-    const relayed = new Set((Array.isArray(v.relay) ? v.relay : []).filter(h => typeof h === 'string')),
+    const sig = await sigmetFacts(),
+      relayed = new Set((Array.isArray(v.relay) ? v.relay : []).filter(h => typeof h === 'string')),
       name = id => {
         // le nom d'écran du module, dit par le cadre : ses écrans (FrameJobsView.SCREEN : Carte, Données, Missions…), la Météo est l'ensemble « weather » ; à défaut l'application affichée, puis l'identifiant
         const J = window.FrameJobsView,
@@ -821,7 +835,11 @@
             h = new URL(o).hostname;
           } catch {}
           // une ligne par hôte, sans « https:// » (la phrase de l'introduction le dit) ; un hôte long passe à la ligne ; la mention du lanceur à droite
-          return `<li data-host="${esc(o)}" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 10px;padding:2px 0;border-bottom:1px solid var(--sog-border)"><code style="min-width:0;overflow-wrap:anywhere">${esc(o.replace(/^https:\/\//, ''))}</code>${g.id === 'relay' || relayed.has(h) ? `<span class="f-muted" data-relayed style="flex:none;font-size:.85em">${esc(t(T.hostsRelay))}</span>` : ''}</li>`;
+          return `<li data-host="${esc(o)}" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 10px;padding:2px 0;border-bottom:1px solid var(--sog-border)"><code style="min-width:0;overflow-wrap:anywhere">${esc(o.replace(/^https:\/\//, ''))}</code>${(() => {
+            const mark = g.id === 'relay' || relayed.has(h) ? `<span class="f-muted" data-relayed style="flex:none;font-size:.85em">${esc(t(T.hostsRelay))}</span>` : '';
+            // l'hôte des SIGMET seul : la mention sous celle du lanceur, alignée à droite (rien d'autre ne bouge dans le groupe)
+            return sig && h === sig.host ? `<span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right">${mark}<span class="f-muted" data-sigmet style="font-size:.85em">${esc(t(T.hostsSigmet, { m: sig.min }))}</span></span>` : mark;
+          })()}</li>`;
         }).join('');
       const attrs = `data-hosts-group="${esc(g.id)}"${g.module ? ` data-module="${esc(g.module)}"` : ''}`;
       if (!rows) return `<section ${attrs}><p class="f-muted" style="margin:6px 0">${esc(title)} · ${esc(t(T.hostsNone))}</p></section>`;
