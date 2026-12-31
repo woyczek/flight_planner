@@ -8,8 +8,19 @@
 //
 // Fonctions pures, sans état, sans texte. Même logique que modules/atmosphere/atmo.js (commit 5f45e0b18), à l'identique
 // pour que les cases du cache météo restent les mêmes : un lecteur qui passe les points bruts retrouve les mêmes cases.
-//   import { wrapLon, nearLon, unwrapLons } from '../../frame/lib/geo.js';
+//   import { wrapLon, nearLon, unwrapLons, placed } from '../../frame/lib/geo.js';
 // Les pôles ne sont pas traités : pas d'enroulement en latitude.
+
+/** UN point a une position quand sa latitude ET sa longitude sont des nombres (ou des chaînes numériques) : une position ABSENTE (null,
+ *  undefined, chaîne vide ou blanche) n'est PAS 0 — `Number.isFinite(+p.lat)` l'accepte (+null vaut 0) et c'est ce qui traçait les
+ *  pistes d'EHAM jusqu'au golfe de Guinée (la décision de l'ergonome, 31 déc. 2026). 0 et « 0 » sont acceptés ; NaN, Infinity, un texte,
+ *  un booléen, un tableau et une latitude hors de ±90 sont refusés ; la longitude n'est pas bornée (une route déroulée passe 180). */
+export const placed = p => {
+  const n = v => typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? +v : NaN,
+    lat = n(p?.lat),
+    lon = n(p?.lon);
+  return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90;
+};
 
 /** Longitude ramenée à [-180, 180[. */
 export const wrapLon = lon => ((((+lon + 180) % 360) + 360) % 360) - 180;
