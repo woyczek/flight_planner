@@ -132,10 +132,6 @@ M = {      # [fr, en, de, es]
                 'If the launcher is already running, close its window and start it again (lancer.cmd on Windows, lancer.command on macOS): it reads the versions when the page starts.',
                 'Läuft der Starter schon, schließen Sie sein Fenster und starten Sie ihn neu (lancer.cmd unter Windows, lancer.command unter macOS): er liest die Versionen beim Start der Seite.',
                 'Si el lanzador ya está en marcha, cierre su ventana y vuelva a lanzarlo (lancer.cmd en Windows, lancer.command en macOS): lee las versiones al abrir la página.'),
-    'prop_head': ('Lecture des PDF : des bibliothèques Python facultatives manquent (cartes VAC, procédures du Royaume-Uni). Cette proposition n’est faite qu’une fois.',
-                  'PDF reading: optional Python libraries are missing (VAC charts, UK procedures). This offer is made only once.',
-                  'PDF-Lesen: optionale Python-Bibliotheken fehlen (VAC-Karten, Verfahren des Vereinigten Königreichs). Dieses Angebot wird nur einmal gemacht.',
-                  'Lectura de PDF: faltan bibliotecas Python opcionales (cartas VAC, procedimientos del Reino Unido). Esta propuesta se hace una sola vez.'),
     'dest_user': ('Elles seraient posées pour votre compte seulement (--user), sans droits d’administrateur.', 'They would be put in place for your account only (--user), without administrator rights.',
                   'Sie würden nur für Ihr Konto abgelegt (--user), ohne Administratorrechte.', 'Se pondrían solo para su cuenta (--user), sin derechos de administrador.'),
     'dest_venv': ('Elles seraient posées dans l’environnement virtuel actif.', 'They would be put in place in the active virtual environment.',
@@ -144,14 +140,16 @@ M = {      # [fr, en, de, es]
                 'They come from the origins of PyPI: {hosts} (index: {index}); prebuilt wheels only: no build code is run.',
                 'Sie kommen von den Herkunftsorten von PyPI: {hosts} (Index: {index}); nur fertige Wheels: kein Build-Code wird ausgeführt.',
                 'Vienen de los orígenes de PyPI: {hosts} (índice: {index}); solo ruedas precompiladas: no se ejecuta ningún código de construcción.'),
-    'prop_ask': ('Vous seul répondez, dans cette fenêtre. Installer la lecture des PDF maintenant ? Tapez « o » puis Entrée ; toute autre réponse, une ligne vide ou {wait} secondes sans réponse la refuse. [o/N] ',
-                 'Only you answer, in this window. Install PDF reading now? Type “y” then Enter; any other answer, an empty line or {wait} seconds without an answer refuses it. [y/N] ',
-                 'Nur Sie antworten, in diesem Fenster. PDF-Lesen jetzt installieren? Tippen Sie „j“ und Enter; jede andere Antwort, eine leere Zeile oder {wait} Sekunden ohne Antwort lehnen es ab. [j/N] ',
-                 'Solo usted responde, en esta ventana. ¿Instalar la lectura de PDF ahora? Escriba «s» y Intro; cualquier otra respuesta, una línea vacía o {wait} segundos sin respuesta la rechaza. [s/N] '),
-    'prop_later': ('Rien n’est installé. Cette proposition ne sera pas refaite ; pour installer plus tard : installer_bibliotheques (.cmd sous Windows, .command sous macOS, .sh sous Linux).',
-                   'Nothing is installed. This offer will not be made again; to install later: installer_bibliotheques (.cmd on Windows, .command on macOS, .sh on Linux).',
-                   'Es wird nichts installiert. Dieses Angebot wird nicht wiederholt; zum späteren Installieren: installer_bibliotheques (.cmd unter Windows, .command unter macOS, .sh unter Linux).',
-                   'No se instala nada. Esta propuesta no se repetirá; para instalar más tarde: installer_bibliotheques (.cmd en Windows, .command en macOS, .sh en Linux).'),
+    'prop_say': ('Il manque des bibliothèques Python pour lire les cartes PDF (VAC, procédures).', 'Python libraries needed to read the PDF charts (VAC, procedures) are missing.',
+                 'Zum Lesen der PDF-Karten (VAC, Verfahren) fehlen Python-Bibliotheken.', 'Faltan bibliotecas de Python para leer las cartas PDF (VAC, procedimientos).'),
+    'prop_ask': ('Les installer maintenant ? [O/n]   (d : détails) ', 'Install them now? [Y/n]   (d: details) ', 'Jetzt installieren? [J/n]   (d: Details) ', '¿Instalarlas ahora? [S/n]   (d: detalles) '),
+    'prop_alone': ('Vous seul répondez, dans cette fenêtre : Entrée, « o » ou « oui » installent ; « n » ou tout autre mot refuse ; {wait} secondes sans réponse : rien n’est installé. Cette proposition n’est faite qu’une fois.',
+                   'Only you answer, in this window: Enter, “y” or “yes” install; “n” or any other word refuses; {wait} seconds without an answer: nothing is installed. This offer is made only once.',
+                   'Nur Sie antworten, in diesem Fenster: Enter, „j“ oder „ja“ installieren; „n“ oder jedes andere Wort lehnt ab; {wait} Sekunden ohne Antwort: es wird nichts installiert. Dieses Angebot wird nur einmal gemacht.',
+                   'Solo usted responde, en esta ventana: Intro, «s» o «sí» instalan; «n» o cualquier otra palabra rechaza; {wait} segundos sin respuesta: no se instala nada. Esta propuesta se hace una sola vez.'),
+    'prop_silence': ('Pas de réponse : rien n’est installé.', 'No answer: nothing is installed.', 'Keine Antwort: Es wird nichts installiert.', 'Sin respuesta: no se instala nada.'),
+    'prop_later': ('Rien n’est installé. Plus tard : lancez installer_bibliotheques.', 'Nothing is installed. Later: run installer_bibliotheques.',
+                   'Es wird nichts installiert. Später: starten Sie installer_bibliotheques.', 'No se instala nada. Más tarde: lance installer_bibliotheques.'),
     'prop_failed': ('La lecture des PDF n’est pas prête : le lanceur démarre quand même. Le prochain démarrage reproposera ; ou lancez installer_bibliotheques.',
                     'PDF reading is not ready: the launcher starts anyway. The next start will offer again; or run installer_bibliotheques.',
                     'PDF-Lesen ist nicht bereit: der Starter startet trotzdem. Der nächste Start bietet es erneut an; oder starten Sie installer_bibliotheques.',
@@ -270,23 +268,60 @@ def scripts_directory():
     return sysconfig.get_path('scripts', scheme=scheme)
 
 
-def ask_within(question, seconds, ask=input):
-    """La réponse tapée, ou « » : fin de saisie, interruption, ou `seconds` sans réponse (un refus). La saisie est lue dans un fil à part, jamais attendue au-delà du délai (`_asked['timed_out']` le dit : le processus se
-    termine alors sans attendre ce fil, __main__)."""
+def flush_pending():
+    """Vide ce qui a été TAPÉ AVANT la question (une frappe en avance pendant le démarrage : une Entrée ne doit jamais installer sans que la question ait été vue ; Sécurisation, 31 déc. 2026). Posix : termios.tcflush ; Windows : msvcrt.kbhit/getwch (borné) ; tout échec est ignoré."""
+    try:
+        if os.name == 'nt':
+            import msvcrt
+            for _ in range(10000):
+                if not msvcrt.kbhit():
+                    break
+                msvcrt.getwch()
+        else:
+            import termios
+            termios.tcflush(sys.stdin.fileno(), termios.TCIFLUSH)
+    except Exception:
+        pass
+
+
+def ask_within(question, seconds, ask=input, flush=None):
+    """La ligne tapée, TELLE QUELLE (« » : une vraie touche Entrée), ou None : fin de saisie, interruption, erreur de lecture, ou `seconds` sans réponse (31 déc. 2026, SOG-0997 : « O » est le défaut du consentement, mais seulement pour une vraie
+    touche Entrée ; un silence n'est jamais un oui). La saisie est lue dans un fil à part, jamais attendue au-delà du délai (`_asked['timed_out']` le dit : le processus se termine alors sans attendre ce fil, __main__)."""
     box = []
 
     def read():
         try:
+            if flush:
+                try:
+                    flush()      # juste avant la question : ce qui a été tapé avant elle n'est jamais une réponse
+                except Exception:
+                    pass
             box.append(ask(question))
         except (EOFError, KeyboardInterrupt, OSError, ValueError):
-            box.append('')
+            box.append(None)
     th = threading.Thread(target=read, daemon=True, name='libs-propose-ask')
     th.start()
     th.join(seconds)
     if th.is_alive():
         _asked['timed_out'] = True
-        return ''
-    return box[0] if box else ''
+        return None
+    return box[0] if box and isinstance(box[0], str) else None
+
+
+def accepts(line, words):
+    """Vrai si la ligne tapée accepte : une vraie touche Entrée (la ligne est EXACTEMENT « » : des espaces ne sont pas Entrée), la lettre du oui ou le mot entier (`words`, sans tenir compte de la casse) ; None (silence), « n » ou tout autre mot refusent."""
+    return line is not None and (line == '' or line.strip().lower() in words)
+
+
+def _details(L, rows, version, target, wait, alone):
+    """Les détails de l'offre : l'interpréteur, le groupe, chaque paquet et sa borne, la destination, les origines (roues seulement) ; `alone` : ajoute qui répond et ce que vaut chaque réponse. Dits À LA DEMANDE (la touche « d ») et TOUJOURS au moment d'installer."""
+    out = [M['python'][L].format(py=sys.executable, v='.'.join(map(str, version[:3]))), M['group'][L].format(title=TITLES['pdf'][L])]
+    out += [M['row'][L].format(name=pkg[0], have=ver or M['none'][L], want=optional_libs.spec(pkg)[len(pkg[0]):], todo=M['do_' + todo][L]) for pkg, ver, _state, todo in rows]
+    out.append(M['managed'][L].format(target=target) if target else M['dest_venv' if in_venv() else 'dest_user'][L])
+    out.append(origins(LANGS[L]))
+    if alone:
+        out.append(M['prop_alone'][L].format(wait=wait))
+    return out
 
 
 def decline_once(path=None):
@@ -299,15 +334,15 @@ def decline_once(path=None):
         pass
 
 
-def propose(*, lang='fr', ask=input, out=print, have_of=None, run=subprocess.run, admin=None, version=None, managed=None, tty=None, state=None, wait=PROPOSE_WAIT, pip_of=None, platform=None):
+def propose(*, lang='fr', ask=input, out=print, have_of=None, run=subprocess.run, admin=None, version=None, managed=None, tty=None, state=None, wait=PROPOSE_WAIT, pip_of=None, platform=None, flush=None):
     """La proposition du premier lancement (--propose, conditions a à g de Sécurisation) : rend toujours 0 et avale toute erreur, pour ne jamais empêcher le démarrage du lanceur."""
     try:
-        return _propose(lang, ask, out, have_of, run, admin, version, managed, tty, state, wait, pip_of, platform)
+        return _propose(lang, ask, out, have_of, run, admin, version, managed, tty, state, wait, pip_of, platform, flush_pending if (flush is None and ask is input) else flush)
     except Exception:
         return 0
 
 
-def _propose(lang, ask, out, have_of, run, admin, version, managed, tty, state, wait, pip_of, platform):
+def _propose(lang, ask, out, have_of, run, admin, version, managed, tty, state, wait, pip_of, platform, flush=None):
     if not ((sys.stdin.isatty() and sys.stdout.isatty()) if tty is None else tty):      # c : pas de question hors terminal (un tube, un sous-processus) : rien n'est proposé
         return 0
     version = tuple(version or sys.version_info)
@@ -339,21 +374,24 @@ def _propose(lang, ask, out, have_of, run, admin, version, managed, tty, state, 
         return 0
     target = optional_libs.suite_libs_dir(version) if (externally_managed() if managed is None else managed) else None
     out('')
-    say('prop_head')
-    out(M['python'][L].format(py=sys.executable, v='.'.join(map(str, version[:3]))))      # d : l'interpréteur, chaque paquet et sa borne, la destination, les deux origines, roues seulement
-    say('group', title=title)
-    for pkg, ver, _state, todo in rows:
-        out(M['row'][L].format(name=pkg[0], have=ver or M['none'][L], want=optional_libs.spec(pkg)[len(pkg[0]):], todo=M['do_' + todo][L]))
-    if target:
-        say('managed', target=target)
-    else:
-        say('dest_venv' if in_venv() else 'dest_user')
-    out(origins(LANGS[L]))
-    answer = ask_within(M['prop_ask'][L].format(wait=wait), wait, ask).strip().lower()      # b : la question et la réponse vivent ICI ; seule la lettre exacte accepte
-    if answer != YES_ONE[lang if lang in LANGS else 'fr']:
-        decline_once(path)
-        say('prop_later')
-        return 0
+    say('prop_say')      # UNE phrase, puis la question SEULE sur sa ligne (31 déc. 2026, SOG-0997 : la question ne se noie pas dans le texte) ; le détail est derrière « d »
+    while True:
+        answer = ask_within(M['prop_ask'][L], wait, ask, flush)      # b : la question et la réponse vivent ICI ; une VRAIE touche Entrée, la lettre du oui ou le mot entier accepte (le défaut est « O »), jamais un silence
+        if answer is None:
+            decline_once(path)
+            say('prop_silence')
+            return 0
+        if answer.strip().lower() == 'd':
+            for line in _details(L, rows, version, target, wait, True):
+                out(line)
+            continue
+        if not accepts(answer, YES[lang if lang in LANGS else 'fr']):
+            decline_once(path)
+            say('prop_later')
+            return 0
+        break
+    for line in _details(L, rows, version, target, wait, False):      # le consentement éclairé : à la demande AVANT, et toujours PENDANT (ce qui s'installe, d'où, où)
+        out(line)
     specs = [optional_libs.spec(pkg) for pkg, _v, _s, todo in rows if todo in ('install', 'upgrade')]
     work = tempfile.mkdtemp(prefix='suite-libs-')
     try:

@@ -6799,11 +6799,14 @@ def k2359(c):
         out, asked, runs, reads = [], [], [], []
         seq = iter(versions)
 
+        queue = list(answer) if isinstance(answer, list) else None      # a list: one answer per question (31 Dec 2026: « d » shows the details, then the question comes back)
+
         def ask(q):
             asked.append((q, list(out)))
-            if isinstance(answer, BaseException):
-                raise answer
-            return answer
+            a = (queue.pop(0) if queue else EOFError()) if queue is not None else answer
+            if isinstance(a, BaseException):
+                raise a
+            return a
 
         def have_of(names):
             reads.append(list(names))
@@ -6822,10 +6825,10 @@ def k2359(c):
     guard = (c.root / 'tools' / 'pdf_guard.py').read_text(encoding='utf-8')
     body = guard[guard.index('def versions('):guard.index('def _nums(')]
     c.ok("'-I'" in body and 'import importlib.metadata' in body and 'timeout=VERSION_TIMEOUT' in body, body[:200], 'the state is read by pdf_guard in an isolated child (-I), without importing the libraries, with a bounded delay')
-    # b: only the exact letter accepts; everything else refuses and is written once (e)
+    # b: the letter, the whole word or a REAL Enter accepts (SOG-0997, 31 Dec 2026: « O » is the default; the whole word is the ergonomist's); everything else refuses and is written once (e)
     for lang in IL.LANGS:
         yes = IL.YES_ONE[lang]
-        for refusal in ('', ' ', IL.YES[lang][-1] if len(IL.YES[lang][-1]) > 1 else 'oui', 'oo', 'n', 'yes ok', EOFError(), KeyboardInterrupt()):
+        for refusal in (' ', 'oo', 'n', 'yes ok', 'ouix', EOFError(), KeyboardInterrupt()):      # the empty line left this list: an Enter accepts (K3285); every silence and every other word still refuses
             st = td / f'b-{lang}-{abs(hash(repr(refusal)))}'
             rc, out, asked, runs, reads = play(refusal, lang=lang, state=st)
             c.eq((rc, len(asked), runs, st.exists()), (0, 1, [], True), f'{lang}: {refusal!r} refuses: nothing is run, the refusal is written, the start goes on', what=f'refusal {lang}')
@@ -6845,11 +6848,11 @@ def k2359(c):
     c.eq((rc, runs, st.exists(), IL._asked['timed_out']), (0, [], True, True), 'no answer within the delay is a refusal: nothing is run, the refusal is written, the process leaves without waiting for the typed line', what='delay')
     IL._asked['timed_out'] = False
     never.set()
-    # d: the list BEFORE the answer, four languages
+    # d: the list BEFORE the answer, on demand (the key « d »), four languages
     for lang in IL.LANGS:
         st = td / f'd-{lang}'
-        rc, out, asked, runs, reads = play('', lang=lang, state=st)
-        before = '\n'.join(asked[0][1])
+        rc, out, asked, runs, reads = play(['d', ''], lang=lang, state=st)
+        before = '\n'.join(asked[1][1])
         c.ok(sys.executable in before and all(p[0] in before for p in pdf) and all(('>=' + p[1]) in before for p in pdf) and 'pypi.org' in before and 'files.pythonhosted.org' in before,
              before[-400:], f'{lang}: before the answer: the interpreter, each package with its bound, the destination and the TWO origins')
         c.ok(('--user' in before) or ('pylibs' in before), before[-400:], f'{lang}: the destination is said')

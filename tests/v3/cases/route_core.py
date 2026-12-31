@@ -3386,7 +3386,7 @@ def k3264(c):
         code, text, runs, asked = offer(pip_of=lambda: False)
         got['propose again'] = (code, text, runs, asked, os.path.lexists(state))
         code, text, runs, asked = offer(pip_of=lambda: True)      # the day pip is there: the normal offer, once, as if nothing had been said
-        got['propose with pip'] = (code, 'Lecture des PDF' in text, SENT['posix'][0] in text, len(asked), len(runs), os.path.lexists(state))
+        got['propose with pip'] = (code, 'Il manque des bibliothèques Python pour lire les cartes PDF' in text, SENT['posix'][0] in text, len(asked), len(runs), os.path.lexists(state))
     # the probe: the one of the installation, said by a clear answer only
     seen = []
     real = IL.subprocess.run

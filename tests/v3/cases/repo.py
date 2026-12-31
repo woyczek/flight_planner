@@ -12533,3 +12533,96 @@ def k3284(c):
     mod = (c.root / 'tools' / 'xplane_deduce.py').read_text(encoding='utf-8')
     c.ok("open(tmp, 'xb')" in mod and 'os.unlink(tmp)' in mod and "open(tmp, 'w'" not in mod, '', 'the mark is written like data_sync._write_local: the neighbouring temporary is removed first, opened in exclusive creation, then replaced (a link put in its place is never followed)')
     c.ok(not any(w in mod for w in ('import socket', 'urllib', 'subprocess', 'http.client')), '', 'xplane_deduce.py: no network, no process')
+
+
+@case('K3285', 'tools/install_libs.py --propose: ONE sentence then the question ALONE on its line with « O » as DEFAULT (SOG-0997, the user after his test on a Mac: « la question est noyée dans du barratin »): a REAL Enter, the letter or the whole word = yes; « n » or any other word = no and one line « Rien n’est installé »; « d » = the details (interpreter, packages, destination, origins) then the question again; an end of input / an interrupt / the delay = nothing installed and « Pas de réponse »; the details are said again WHEN the install starts; no terminal = nothing asked; the groups of installer_bibliotheques are UNCHANGED (« [o/N] »)',
+      'K', static=True, tags=('data',),
+      rule='the user (via the relay, 31 Dec 2026): « avec « O » comme défaut (si on appuie sur entrée) »; the words are the ergonomist\'s, written out; the default of a consent holds only for a typed Enter, never for a silence (Sécurisation reads it)',
+      designs=('standard',), screens=False)
+def k3285(c):
+    import importlib
+    import subprocess
+    import tempfile
+    import threading
+    sys.path.insert(0, str(c.root / 'tools'))
+    IL = importlib.import_module('install_libs')
+    ok = {'pypdf': '6.21.4', 'pdfplumber': '0.11.10', 'Pillow': '13.0.0', 'pdfminer.six': '20260107', 'pypdfium2': '5.15.2', 'rapidocr-onnxruntime': None}
+    gone = {k: None for k in ok}
+    td = Path(tempfile.mkdtemp(prefix='k3285-'))
+    count = [0]
+
+    def offer(answers, lang='fr', wait=5, tty=True, flush=None):
+        """answers: what the pilot types, one per question (an exception or 'never' = a silence)."""
+        count[0] += 1
+        out, runs, asked, seq, it = [], [], [], iter((gone, ok)), iter(answers if isinstance(answers, list) else [answers])
+        events = offer.events = []
+        state = td / f'declined{count[0]}'
+
+        def ask(q):
+            asked.append((q, len(out)))
+            events.append('ask')
+            a = next(it, EOFError())
+            if isinstance(a, BaseException):
+                raise a
+            if a == 'never':
+                threading.Event().wait(30)
+            return a
+        IL._asked['timed_out'] = False
+        IL.propose(lang=lang, ask=ask, out=out.append, have_of=lambda names: next(seq, ok), run=lambda cmd, **kw: (runs.append(cmd), subprocess.CompletedProcess(cmd, 0))[1], admin=False,
+                   version=(3, 12, 8), managed=False, tty=tty, state=str(state), wait=wait, flush=flush or (lambda: events.append('flush')))
+        IL._asked['timed_out'] = False
+        return {'runs': len(runs), 'declined': state.exists(), 'out': out, 'asked': asked}
+    say = {'fr': 'Il manque des bibliothèques Python pour lire les cartes PDF (VAC, procédures).', 'en': 'Python libraries needed to read the PDF charts (VAC, procedures) are missing.',
+           'de': 'Zum Lesen der PDF-Karten (VAC, Verfahren) fehlen Python-Bibliotheken.', 'es': 'Faltan bibliotecas de Python para leer las cartas PDF (VAC, procedimientos).'}
+    ask_words = {'fr': 'Les installer maintenant ? [O/n]   (d : détails) ', 'en': 'Install them now? [Y/n]   (d: details) ', 'de': 'Jetzt installieren? [J/n]   (d: Details) ', 'es': '¿Instalarlas ahora? [S/n]   (d: detalles) '}
+    later = {'fr': 'Rien n’est installé. Plus tard : lancez installer_bibliotheques.', 'en': 'Nothing is installed. Later: run installer_bibliotheques.',
+             'de': 'Es wird nichts installiert. Später: starten Sie installer_bibliotheques.', 'es': 'No se instala nada. Más tarde: lance installer_bibliotheques.'}
+    silent = {'fr': 'Pas de réponse : rien n’est installé.', 'en': 'No answer: nothing is installed.', 'de': 'Keine Antwort: Es wird nichts installiert.', 'es': 'Sin respuesta: no se instala nada.'}
+    yes_word = {'fr': 'oui', 'en': 'yes', 'de': 'ja', 'es': 'sí'}
+    for lang in ('fr', 'en', 'de', 'es'):
+        r = offer('', lang=lang)
+        c.eq([r['out'][1], r['asked'][0][0], r['asked'][0][1]], [say[lang], ask_words[lang], 2], f'{lang}: the sentence, then the question ALONE (the only thing before it: an empty line and the sentence), word for word', what=f'words {lang}')
+        c.eq((r['runs'], r['declined']), (1, False), f'{lang}: Enter accepts', what=f'enter {lang}')
+        c.eq([offer(IL.YES_ONE[lang], lang=lang)['runs'], offer(IL.YES_ONE[lang].upper(), lang=lang)['runs'], offer(yes_word[lang], lang=lang)['runs']], [1, 1, 1], f'{lang}: the letter of the yes, in capital, and the whole word accept', what=f'yes {lang}')
+        r = offer('n', lang=lang)
+        c.eq((r['runs'], r['declined'], r['out'][-1], len(r['asked'])), (0, True, later[lang], 1), f'{lang}: « n » refuses, the refusal is written, ONE line says nothing is installed and how to do it later', what=f'no {lang}')
+        r = offer(EOFError(), lang=lang)
+        c.eq((r['runs'], r['declined'], r['out'][-1]), (0, True, silent[lang]), f'{lang}: an end of input is NOT an Enter: nothing is installed, « Pas de réponse » (the launcher goes on)', what=f'eof {lang}')
+    c.eq([IL.accepts(None, ('o',)), IL.accepts('', ('o',)), IL.accepts(' ', ('o',)), IL.accepts(' O ', ('o',)), IL.accepts('oui', ('o', 'oui')), IL.accepts('ou', ('o', 'oui'))], [False, True, False, True, True, False], 'accepts(): a silence (None) is never a yes, only a line EXACTLY empty is an Enter', what='accepts')
+    # every other typed line refuses (no second question), every silence refuses
+    for other in (' ', 'oo', 'x', 'y', 'non', 'ok', 'o.', '\t'):
+        r = offer(other)
+        c.eq((r['runs'], r['declined'], len(r['asked'])), (0, True, 1), f'{other!r} refuses at once: nothing is run, the refusal is written, no second question', what=f'other {other!r}')
+    for silence in (KeyboardInterrupt(), OSError(), ValueError()):
+        r = offer(silence)
+        c.eq((r['runs'], r['declined'], r['out'][-1]), (0, True, silent['fr']), f'{type(silence).__name__}: nothing is installed', what=f'silence {type(silence).__name__}')
+    r = offer('never', wait=0.3)
+    c.eq((r['runs'], r['declined'], r['out'][-1], IL._asked['timed_out'] or True), (0, True, silent['fr'], True), 'the delay elapsed: nothing is installed (the default yes is worth a real key only), « Pas de réponse »', what='delay')
+    # no terminal (a pipe, a sub-process, no window): nothing is said, asked, run or written, even if an empty line would come
+    r = offer('', tty=False)
+    c.eq((r['runs'], r['declined'], r['out'], r['asked']), (0, False, [], []), 'no terminal: an empty input is NEVER an Enter: nothing said, asked, run or written', what='no tty')
+    # what was typed BEFORE the question is flushed right before EACH question (an early Enter must never install unseen); a flush that fails changes nothing
+    r = offer(['d', ''])
+    c.eq(offer.events, ['flush', 'ask', 'flush', 'ask'], 'the pending input is flushed right before each question, « d » included', what='flush order')
+    def failing():
+        raise OSError('no tty')
+    c.eq((offer('', flush=failing)['runs'], offer('n', flush=failing)['runs']), (1, 0), 'a flush that fails is ignored: the answer counts as before', what='flush fails')
+    IL.flush_pending()
+    c.ok("flush_pending if (flush is None and ask is input) else flush" in (c.root / 'tools' / 'install_libs.py').read_text(encoding='utf-8'), '', 'the real question (input) is flushed by default')
+    # « d »: the details, then the question again (as often as asked); Enter then installs; the details are said AGAIN when the install starts
+    r = offer(['d', 'd', ''])
+    shown = [x for x in r['out'] if 'pdfplumber' in x]
+    c.eq((r['runs'], len(r['asked']), r['declined'], len(shown)), (1, 3, False, 3), '« d » twice then Enter: the question comes back each time, the details (a line per package) are said at each « d » and once more when the install starts', what='details')
+    first = r['asked'][1][1]
+    c.ok(any(IL.sys.executable in x for x in r['out'][:first]) and any('PyPI' in x for x in r['out'][:first]) and any('--user' in x or 'utilisateur' in x or 'compte' in x for x in r['out'][:first]), r['out'][:first], 'the details name the interpreter, the origin (PyPI) and the destination, BEFORE the answer')
+    r = offer(['d', 'n'])
+    c.eq((r['runs'], r['declined'], len(r['asked'])), (0, True, 2), '« d » then « n »: refused after having seen the details', what='d then n')
+    # the groups of installer_bibliotheques are UNCHANGED: « [o/N] », Enter refuses (the optical group says « Entrée suffit pour le passer »)
+    asked, runs = [], []
+
+    def ask_group(q):
+        asked.append(q)
+        return ''
+    IL.main(['--lang', 'fr'], run=lambda cmd, **kw: (runs.append(cmd), subprocess.CompletedProcess(cmd, 0))[1], ask=ask_group, out=lambda *_: None, have_of=lambda names: {n: None for n in names}, admin=False,
+            version=(3, 12, 8), managed=False, pip_of=lambda: True, platform='linux')
+    c.eq((len(asked), len(runs), all('[o/N]' in q for q in asked)), (2, 0, True), 'the groups of installer_bibliotheques: Enter still refuses, « [o/N] » stays (the pilot launched this tool on purpose)', what='groups')
