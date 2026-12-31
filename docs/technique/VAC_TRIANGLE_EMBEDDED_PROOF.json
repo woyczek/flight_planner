@@ -1,0 +1,1206 @@
+{
+  "schema": 1,
+  "reader": {
+    "name": "vac_auto",
+    "version": 57
+  },
+  "source": {
+    "sha256": "a6f4483b94aa3c178c4803604491ccf5fe9058e23030db3f145a93601034d20f",
+    "bytes": 120545,
+    "publishedName": "AD-3.LF304.pdf",
+    "sourceCopyOnly": true
+  },
+  "references": [
+    {
+      "fragment": "C464:0",
+      "startPdf": [
+        208.7432,
+        286.35076639999994
+      ],
+      "endPdf": [
+        352.85678506666665,
+        469.48315786666655
+      ],
+      "targetObject": "C463"
+    },
+    {
+      "fragment": "C465:0",
+      "startPdf": [
+        203.6796224,
+        289.46076639999995
+      ],
+      "endPdf": [
+        203.6139392,
+        469.48315786666655
+      ],
+      "targetObject": "C462"
+    },
+    {
+      "fragment": "C495:0",
+      "startPdf": [
+        196.0544,
+        284.11156639999996
+      ],
+      "endPdf": [
+        54.955939199999996,
+        333.14075786666666
+      ],
+      "targetObject": "C461"
+    }
+  ],
+  "blankBoundsPdf": [
+    [
+      51.090032000000164,
+      120.48620320000002,
+      216.9024,
+      254.25810719999993
+    ]
+  ],
+  "mainMapFeatures": 6,
+  "transport": {
+    "sha256": "a6f4483b94aa3c178c4803604491ccf5fe9058e23030db3f145a93601034d20f",
+    "pages": 2,
+    "mainBlank": [
+      [
+        51.090032000000164,
+        120.48620320000002,
+        216.9024,
+        254.25810719999993
+      ]
+    ],
+    "plan": {
+      "sha256": "a6f4483b94aa3c178c4803604491ccf5fe9058e23030db3f145a93601034d20f",
+      "page": 1,
+      "aerodrome": "LF304",
+      "title": "Source",
+      "titleFrom": "source",
+      "genreFrom": "source",
+      "state": "ready",
+      "cycle": null,
+      "genres": [
+        "VAC"
+      ],
+      "georef": null,
+      "drawing": "plan",
+      "why": "no-thresholds"
+    },
+    "separateFrameCount": 1,
+    "tracks": 6
+  },
+  "referencePanel": [
+    {
+      "ad": "LFRN",
+      "kind": "VAC",
+      "sha256": "64a522c3807e2a82e6e2e8a41ed01e0db743293ac462745f5dddc3817665abf1",
+      "fullFactsIdenticalWithReaderStampHeldEqual": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 7,
+          "afterTracks": 7,
+          "beforeFeatures": 7,
+          "afterFeatures": 7,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 7,
+          "afterTracks": 7,
+          "beforeFeatures": 7,
+          "afterFeatures": 7,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFRS",
+      "kind": "VAC",
+      "sha256": "972ab388bec071b1b158471cfbd329e685c68cc8c85209b095dc3a30f944dfb0",
+      "fullFactsIdenticalWithReaderStampHeldEqual": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 4,
+          "afterTracks": 4,
+          "beforeFeatures": 4,
+          "afterFeatures": 4,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 6,
+          "afterTracks": 6,
+          "beforeFeatures": 6,
+          "afterFeatures": 6,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 8,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFRS",
+      "kind": "VACH",
+      "sha256": "10e5655f39ee4506976c1a00ad73a000fcbf04a717e2b52e0d45367cdd5734d3",
+      "fullFactsIdenticalWithReaderStampHeldEqual": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 3,
+          "afterTracks": 3,
+          "beforeFeatures": 3,
+          "afterFeatures": 3,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 5,
+          "afterTracks": 5,
+          "beforeFeatures": 5,
+          "afterFeatures": 5,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFST",
+      "kind": "VAC",
+      "sha256": "02010425cecd79aea566234c118dc44925b6c2f4ce15368e4daa8f38bfcd9349",
+      "fullFactsIdenticalWithReaderStampHeldEqual": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 14,
+          "afterTracks": 14,
+          "beforeFeatures": 14,
+          "afterFeatures": 14,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 8,
+          "afterTracks": 8,
+          "beforeFeatures": 8,
+          "afterFeatures": 8,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFTW",
+      "kind": "VAC",
+      "sha256": "83499c02fff1404e5c2eac7ec54688d7c390e7fa45167047a8835440e24c2c3d",
+      "fullFactsIdenticalWithReaderStampHeldEqual": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 5,
+          "afterTracks": 5,
+          "beforeFeatures": 5,
+          "afterFeatures": 5,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 2,
+          "afterTracks": 2,
+          "beforeFeatures": 2,
+          "afterFeatures": 2,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 8,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFPN",
+      "kind": "VAC",
+      "sha256": "8556113baa54a070a525f1bf2c706a443dfb16bc474e66ae4d65fda664e5ed87",
+      "fullFactsIdenticalWithReaderStampHeldEqual": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 2,
+          "afterTracks": 2,
+          "beforeFeatures": 2,
+          "afterFeatures": 2,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 19,
+          "afterTracks": 19,
+          "beforeFeatures": 19,
+          "afterFeatures": 19,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 8,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 9,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 10,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 11,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 12,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFBD",
+      "kind": "VAC",
+      "sha256": "28c2e3a077831b0d2423636db8aba94b616dbcf6f1af8ba3123d129225191702",
+      "fullFactsIdenticalWithReaderStampHeldEqual": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 15,
+          "afterTracks": 15,
+          "beforeFeatures": 15,
+          "afterFeatures": 15,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 3,
+          "afterTracks": 3,
+          "beforeFeatures": 3,
+          "afterFeatures": 3,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 8,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFLJ",
+      "kind": "VAC",
+      "sha256": "1753e4a0875301787ed6b85a5e97a9905d02481cf4131432c4c23688ced2ea65",
+      "fullFactsIdenticalWithReaderStampHeldEqual": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 9,
+          "afterTracks": 9,
+          "beforeFeatures": 9,
+          "afterFeatures": 9,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFLC",
+      "kind": "VAC",
+      "sha256": "e9a9080c138fd46c99b553cfb2a34803376d35c74981be0ebdcf46ae0c381d8a",
+      "fullFactsIdenticalWithReaderStampHeldEqual": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 12,
+          "afterTracks": 12,
+          "beforeFeatures": 12,
+          "afterFeatures": 12,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 1,
+          "afterTracks": 1,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 8,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 9,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 10,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFMI",
+      "kind": "VAC",
+      "sha256": "9f9468254dc7ec19dccb4d7d997bf1893d69750f4ed7f6bde8bcfde629f4aa8b",
+      "fullFactsIdenticalWithReaderStampHeldEqual": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 32,
+          "afterTracks": 32,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 9,
+          "afterTracks": 9,
+          "beforeFeatures": 9,
+          "afterFeatures": 9,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 8,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFMD",
+      "kind": "VAC",
+      "sha256": "e7adfbaa66dc0d246ddb5266e2405f3f4be93269e79ed471e1757f33dd4e1d88",
+      "fullFactsIdenticalWithReaderStampHeldEqual": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 17,
+          "afterTracks": 17,
+          "beforeFeatures": 17,
+          "afterFeatures": 17,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 2,
+          "afterTracks": 2,
+          "beforeFeatures": 2,
+          "afterFeatures": 2,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 5,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 6,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 7,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 8,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 9,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 10,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 11,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 12,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 13,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 14,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFLE",
+      "kind": "VAC",
+      "sha256": "e2873f8cbaaee78e8e3961837af6064dd5d9efc562374479861039ed6e128526",
+      "fullFactsIdenticalWithReaderStampHeldEqual": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 3,
+          "afterTracks": 3,
+          "beforeFeatures": 3,
+          "afterFeatures": 3,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    },
+    {
+      "ad": "LFMX",
+      "kind": "VAC",
+      "sha256": "f81bd7169869a656cb514fa09cba026826d72fb307c60776986936464d67d579",
+      "fullFactsIdenticalWithReaderStampHeldEqual": true,
+      "pages": [
+        {
+          "page": 1,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 3,
+          "afterTracks": 3,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 2,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 5,
+          "afterTracks": 5,
+          "beforeFeatures": 5,
+          "afterFeatures": 5,
+          "extensions": 0
+        },
+        {
+          "page": 3,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        },
+        {
+          "page": 4,
+          "circuitsIdentical": true,
+          "calibrationIdentical": true,
+          "beforeTracks": 0,
+          "afterTracks": 0,
+          "beforeFeatures": 0,
+          "afterFeatures": 0,
+          "extensions": 0
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "tests": 710,
+    "isolatedModuleProcesses": 61,
+    "newTests": 12,
+    "combinedProcessFailuresAlsoOnPrecedingReader": 6,
+    "noreg": false,
+    "browser": false,
+    "sourceHashUnchanged": true
+  },
+  "installed": false
+}

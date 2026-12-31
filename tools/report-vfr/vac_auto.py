@@ -12,6 +12,8 @@ from pathlib import Path
 from vac_source_contract import canonical,reader_parameters,source_digest,source_metadata,source_cycle,reader_stamp
 from vac_trace_geometry import TRACK_WIDTH_MIN,TRACK_WIDTH_MAX,has_no_fill_area,read as read_trace_geometry,TRACE_SCHEMA,MAX_SOURCE_OUTPUT_CHARS,MAX_OUTPUT_CHARS as TRACE_PAGE_OUTPUT_CHARS
 from vac_parser import normalise,make_vertex,sample_path,sync_routes
+from vac_embedded_panels import embedded_drawings,crosses_blank
+
 
 def rgb(color):
     if color is None:return None
@@ -348,6 +350,8 @@ def automatic_calibration(page,records,arp,chars=None):
         bounds=map_frame(page,vertical,horizontal,x['controls'],y['controls'])
         if bounds is None or not(bounds[0]<=projected(x['axis'],arp[0])<=bounds[2]and bounds[1]<=projected(y['axis'],arp[1])<=bounds[3]):return None
     frame,blank=second_drawing(page,bounds,chars)
+    inset=embedded_drawings(page,bounds,getattr(page,'chars',[]) if chars is None else chars)
+    if inset and not blank:frame=bounds;blank=inset
     return{**({'mapFrameBoundsPdf':frame,'blankBoundsPdf':blank}if blank else{}),'method':'automatic_graticule_fit','longitude':x['axis'],'latitude':y['axis'],'mapBoundsPdf':bounds,
         'coordinateUnits':'PDF points, origin top-left','accuracyM':None,'reviewRequired':True,
         'residualPdfPt':max(x['residualPdfPt'],y['residualPdfPt']),'controls':{'longitude':x['controls'],'latitude':y['controls']}}
@@ -426,6 +430,7 @@ def drawn_features(model,cal,code,kind,page_no,map_id=None):
     if cal is None:return []
     features=[]
     for trace in model.get('traces',[]):
+        if crosses_blank(trace['pointsPdf'],cal.get('blankBoundsPdf',[])):continue
         key=trace['id']+('-'+map_id if map_id and trace.get('mapId')!=map_id else '')+'-'+model['sha256'][:12];meta=trace['metadata'];ink=trace['source']['ink']
         features.append({'key':key,'id':f'{code}:{kind}:{key}','label':code+' '+kind+' '+trace['id'],
             'chartKind':kind,'kind':'automatic_track_candidate','pdfPage':page_no,'page':page_no,'sha256':model['sha256'],'sourceSha256':model['sha256'],
@@ -510,7 +515,7 @@ MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=56
+CIRCUIT_READING=57
 MAX_CONVENTION_SOURCE_CHARS=3000000
 MAX_ROUTE_LEGEND_SOURCE_CHARS=3000000
 MAX_ENDPOINT_SOURCE_CHARS=3000000

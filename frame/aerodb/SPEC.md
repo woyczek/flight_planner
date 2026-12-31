@@ -6362,3 +6362,46 @@ as readable, never validated, with the circuit-hand algorithms unchanged.
 Invented positive/reverse/negative cases cover ink families, ambiguity, both
 transport paths and the exact/excess triangle bound. Original replays remain
 local and byte-hashed; no publisher extract enters a test.
+
+
+#### Embedded hospital-service drawing inside a VAC/VACH map
+
+The second-sheet rule also admits a closed embedded service-diagram family,
+independently of the lower-strip family. `vac_embedded_panels.embedded_drawings`
+reads only supplied native objects, decoded source captions and the main frame.
+A black .7..1.3 pt three-command m/l/l divider must draw the bottom and right
+sides, with its other ends meeting the main frame's left/top border within 1 pt.
+Each dimension is at least 80 pt and at least 20 pt shorter than the main frame.
+The local printed HOSPITALS HELISTOPS SERVICE legend must qualify; spaces may be
+absent in PDF glyph capture. A general note, arbitrary L, guessed rectangle or
+another chart's layout never supplies a drawing. This exception is a service
+diagram, not a claim that a north arrow or scale has been read. No coordinate,
+rotation, scale, threshold, datum or operational permission is inferred.
+
+Input is bounded to 6,000 curves/lines, 250,000 commands, 200,000 source characters,
+16 qualifying divider candidates and four nonoverlapping regions. Caption scans
+retain the existing 20,000-character regional bound. Exceeding a budget or
+ambiguous overlap returns no guessed prefix. Borders stay visible with the
+existing .3 pt inset; repeated candidate outlines do not duplicate the sheet.
+The sole owning version is vac_auto.CIRCUIT_READING, not a new independent epoch.
+
+The calibrated parent keeps its own axes and adds its interior rectangle to
+blankBoundsPdf/mapFrameBoundsPdf. Its ordinary geographic candidate features
+omit any trace segment inside or crossing that independent rectangle. Native
+models and original PDF remain retained: omission from the parent's map is not
+loss from the source. The rectangle becomes the existing separate drawing=plan
+entry, with its own drawingBox and verdict identity. Without independent
+controls it has georef null/why no-thresholds and waits for manual calibration;
+it never borrows the main map's scale. The overlay's existing blank rectangle
+masks it white on the parent. There is no new rendering rule or fake calage.
+
+The parent revalidates the existing below-map masks and this closed top-left
+corner form: left/top offset 0..1 pt inside the declared main frame, side lengths
+at least 79 pt after inset, right/bottom at least 20 pt short of the main frame.
+A floating rectangle, one outside the frame or one covering the main map refuses.
+Existing page/footer, count and finite-coordinate checks remain. One established
+rectangle can use the existing uncalibrated second-sheet path even without a
+runway in the drawing. The new helper is in both distribution and reader
+fingerprints. Epoch 57 is readable, not validated; circuit-hand code is unchanged.
+Invented tests cover local legend/divider absence, exact/excess candidate budget,
+source replay, segment scope, parent validation and independent sheet identity.

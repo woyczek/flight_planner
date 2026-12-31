@@ -1,5 +1,20 @@
 # eAIP reader roadmap and session handoff
 
+## Current correction: embedded hospital-service diagram
+
+Pellegrin's upper-left diagram is now a separate uncalibrated sheet; the main
+map carries its white blank rectangle and six external candidate tracks instead
+of 16 mixed-scale features. The three long references reach their own triangular
+markers. The original, native diagram and labels remain retained for independent
+manual calibration; no scale is guessed. Final epoch 57 is readable for review.
+[Per-AD panel, transport proof and limits](VAC_TRIANGLE_EMBEDDED_REPLAY.md).
+710 tests pass in 61 isolated module processes. Six combined-process failures
+are reproducible with the preceding reader and vanish in isolated modules; kept
+as test-isolation debt. The 12-AD panel plus LFRS VACH preserves its source facts
+with the epoch held equal. E:/DEFA-new remains read-only, no installation/push,
+no noreg/browser. LFSB stays technical debt. Resume AWY/procedure reuse afterward.
+
+
 ## Current corrections: native reference stems
 
 Bordeaux Pellegrin, retained original AD 3 APP 01, 14 July 2022: three long
