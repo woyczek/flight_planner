@@ -471,6 +471,30 @@ def _candidate(fid, segs, geometry, left):
     return ({'id': fid, 'segments': out}, total) if out else (None, 0)
 
 
+def _user_point(geometry, at):
+    """A point of the reader's frame (u right, v down from the top left of the page as drawn) in PDF user space, as `_candidate` does for the segments: ONE frame for everything the Map is served."""
+    return [round(c, 3) for c in A._to_user(geometry['rotate'], geometry['media'], at[0], at[1])]
+
+
+def _user_axis(geometry, at, axis):
+    """The unit direction `axis` (reader's frame) at `at`, in PDF user space (a page that is rotated or flipped turns it): None when it has no length there."""
+    a, b = A._to_user(geometry['rotate'], geometry['media'], at[0], at[1]), A._to_user(geometry['rotate'], geometry['media'], at[0] + axis[0], at[1] + axis[1])
+    n = math.hypot(b[0] - a[0], b[1] - a[1])
+    return [round((b[0] - a[0]) / n, 4), round((b[1] - a[1]) / n, 4)] if n > 1e-9 else None
+
+
+def _frame_rows(rows, geometry):
+    """The direction signs of a track or the aircraft symbols of a page `[{ at, axis, … }]` from the reader's frame to PDF user space, like the segments they sit on (before this they were served raw: mirrored on every
+    page). A row whose direction has no length in the new frame is dropped; `axis: None` (a symbol in doubt) stays None."""
+    out = []
+    for r in rows:
+        axis = None if r.get('axis') is None else _user_axis(geometry, r['at'], r['axis'])
+        if r.get('axis') is not None and axis is None:
+            continue
+        out.append({**r, 'at': _user_point(geometry, r['at']), 'axis': axis})
+    return out
+
+
 def _batch_points(f):
     """The segments of a candidate of the batch as [[[u, v]]] (its `pdfXY`), or None."""
     segs = f.get('segments')
@@ -512,7 +536,10 @@ def _served(found, size, geometry):
         fid,segs,meta=row[:3]
         t, n = _candidate(fid, segs, geometry, left)
         if t:
-            if meta is not None:t={**t,'meta':dict(meta)}
+            if meta is not None:
+                m = {k: v for k, v in meta.items() if k != 'arrows'}
+                signs = _frame_rows(meta['arrows'], geometry) if meta.get('arrows') else []
+                t = {**t, 'meta': {**m, **({'arrows': signs} if signs else {})}}      # no sign left in the served frame: no `arrows` (the closed form has no empty list)
             if len(row)==4:t['reference']=row[3]
             traces.append(t)
             left -= n

@@ -14358,3 +14358,23 @@ console.log(JSON.stringify({ forms, states, html, langs: Object.fromEntries(Obje
     c.eq((h['noCharts'], h['unread']), ('', '<div data-sia-package hidden></div>'), 'no launcher verb for the charts: no line; a state not read yet: the place only (never « not on this workstation » unread)', what='unread')
     c.eq({k: [x[0] == 'string' and x[1] and x[2] == (0 if k in ('none', 'nothing') else 1) for x in v] for k, v in out['langs'].items()},
          {k: [True] * 4 for k in ('none', 'found', 'past', 'taken', 'nothing')}, 'every text is written in four languages, with {cycle} in each where the cycle is said', what='languages')
+
+
+@case('K3682', "The direction signs of a track are served in the frame of its segments (PDF user space), on a straight page and on a page turned by /Rotate: before this they were served in the frame of the reader, mirrored on every page (the frame part of the case of the aircraft symbols, 44d9cbe8d9, alone)",
+      'K', tags=('chart-pages',), static=True,
+      rule="AeroDB, 31 Dec 2026: ONE frame for everything the Map is served; invented pages only")
+def k3682(c):
+    import sys
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import aero_traces as T
+    geo0 = {'media': [0, 0, 400, 600], 'crop': [0, 0, 400, 600], 'rotate': 0}
+    geo90 = {'media': [0, 0, 600, 400], 'crop': [0, 0, 600, 400], 'rotate': 90}
+    rows = [{'at': [100.0, 50.0], 'axis': [0.0, 1.0], 'state': 'read'}, {'at': [10.0, 20.0], 'axis': None, 'state': 'doubt'}]
+    c.eq([T._frame_rows(rows, geo0), T._frame_rows(rows, geo90)],
+         [[{'at': [100.0, 550.0], 'axis': [0.0, -1.0], 'state': 'read'}, {'at': [10.0, 580.0], 'axis': None, 'state': 'doubt'}],
+          [{'at': [50.0, 100.0], 'axis': [1.0, 0.0], 'state': 'read'}, {'at': [20.0, 10.0], 'axis': None, 'state': 'doubt'}]],
+         'the frame of the reader (down from the top left) goes to PDF user space like the segments, turned by /Rotate; a direction down on the page is up in user space (red before: served raw, mirrored)', what='frame')
+    served = T._served([('LFXC:VAC:auto-p1-C1', [[[10.0, 20.0], [30.0, 40.0]]], {**_MAPS16_META, 'arrows': [{'at': [100.0, 50.0], 'axis': [0.0, 1.0]}]})], (400.0, 600.0), geo0)
+    c.eq([served['traces'][0]['segments'], served['traces'][0]['meta']['arrows']], [[[[10.0, 580.0], [30.0, 560.0]]], [{'at': [100.0, 550.0], 'axis': [0.0, -1.0]}]], 'the direction signs of a track are served in the frame of its segments', what='arrows frame')
