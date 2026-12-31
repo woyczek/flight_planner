@@ -44181,3 +44181,79 @@ const N = window.AeroDBFlightNeed;
     c.eq(o['currentOff'], [0, 'current'], 'a layer the launcher says current: no job, `current: true`, as before', what='current')
     src = (c.root / 'frame' / 'aerodb' / 'aerodb.js').read_text(encoding='utf-8')
     c.ok(re.search(r'procSource,\s+api,\s+keepsOff\s+\}\)', src) is not None, 'keepsOff', 'aerodb.js lends the ground service the same `keepsOff` as the procedures', what='wired')
+
+
+@case('K3664', "The code of a heliport by the BEGINNING of its name (the ergonomist, 31 Dec 2026, SOG-1001, « Bordeaux Robert Picqué Hôpital » said without a code though the list has it under a longer name): in `AeroDBHeli.linkByName` the codes that a line of the list carries ITSELF in its columns at the end of its name (identifier, former one) are removed before comparing; strict equality first, as before; else our folded name of AT LEAST TWO whole words that is the beginning, word for word, of exactly ONE line links (`how: 'prefix'`, with the FULL name of the line), provided exactly one codeless heliport of the base begins that line and no record of the base carries the code (the same-place rule of 500 m unchanged); a one-word name never links by its beginning; two lines that begin alike, or two lines that share two head words with it (a single close line is not « several »), give the closed state `near` (no free text) and the sentence « Plusieurs noms proches dans la liste du SIA, aucun retenu » in four languages, never « Pas de code dans la liste » ; a link by the beginning is never silent: the block writes « Code {code} dans la liste du SIA, sous le nom « {nom} » » (escaped, bounded), in four languages",
+      'K', tags=('aerodb', 'heli'), static=True,
+      rule="the ergonomist, 31 Dec 2026 (SOG-1001: « (a) OUI … (b) OUI, avec QUATRE gardes … (c) OUI … (d) JAMAIS EN SILENCE ») ; invented names and codes only, never the list of the user")
+def k3664(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = r"""globalThis.window = globalThis;
+const fs = require('fs'), d = '__ROOT__/frame/aerodb/';
+(0, eval)(fs.readFileSync(d + 'words.js', 'utf8') + '\n' + fs.readFileSync(d + 'heli.js', 'utf8') + '\n' + fs.readFileSync(d + 'heli_block.js', 'utf8'));
+const H = window.AeroDBHeli;
+const row = (id, name, alias = '') => ({ id, alias, name, hospital: true });
+const items = [row('LF901', 'VILLEX ROBERT DUPONT HOPITAL MILITAIRE LFH901 HX2', 'LFH901'), row('LF902', 'VILLEX CENTRE HOSPITALIER LFH902', 'LFH902'), row('LF903', 'AMBERT CLINIQUE DU PARC'),
+  row('LF904', 'AMBERT CLINIQUE DU LAC'), row('LF905', 'BELLEVUE'), row('LF906', 'BELLEVUE NORD'), row('LF907', 'SARLAT PAUL MARTIN LFH907', 'LFH907'), row('LF908', 'ORNAN HOPITAL EST'), row('LF909', 'SARLAT PAUL DURAND'), row('LF910', 'VILLEX ROBERT MARTIN')];
+const base = (name, over = {}) => ({ id: name, icao: '', name, lat: null, lon: null, type: 'HP', ...over });
+const lk = (rows, name) => { const x = H.linkByName(items, rows, base(name)); return [x.state, x.code || null, x.how || x.why || null, x.name || null]; };
+const R = {};
+R.equalAfterCodes = lk([base('Villex Centre Hospitalier')], 'Villex Centre Hospitalier');
+R.prefix = lk([base('Villex Robert Dupont Hopital')], 'Villex Robert Dupont Hopital');
+R.prefixTwoWords = lk([base('Villex Robert Dupont')], 'Villex Robert Dupont');
+R.twoWordsTwoLines = lk([base('Villex Robert')], 'Villex Robert');
+R.oneWord = lk([base('Bellevue')], 'Bellevue');
+R.oneWordLonger = lk([base('Ornan')], 'Ornan');
+R.twoLines = lk([base('Ambert Clinique')], 'Ambert Clinique');
+R.sharedHead = lk([base('Sarlat Paul Autre')], 'Sarlat Paul Autre');
+R.oneClose = lk([base('Ornan Hopital Nord')], 'Ornan Hopital Nord');
+R.far = lk([base('Villex Robert Autre Chose')], 'Villex Robert Autre Chose');
+R.oneShared = lk([base('Sarlat Autre Chose')], 'Sarlat Autre Chose');
+R.none = lk([base('Quelquepart Nouveau')], 'Quelquepart Nouveau');
+R.severalInBase = lk([base('Villex Robert Dupont Hopital'), base('Villex Robert Dupont Hopital Militaire')], 'Villex Robert Dupont Hopital');
+R.codeTaken = lk([base('Villex Robert Dupont Hopital'), { id: 'LF901', icao: '', name: 'AUTRE LIEU', lat: 45, lon: 2, type: 'HP' }], 'Villex Robert Dupont Hopital');
+R.codeTakenSame = lk([base('Villex Robert Dupont Hopital'), { id: 'LF901', icao: '', name: 'Villex Robert Dupont Hopital', lat: null, lon: null, type: 'HP' }], 'Villex Robert Dupont Hopital');
+R.coded = lk([], 'LF903');
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const drawn = async (r, lang) => {
+  const box = { innerHTML: '', onclick: null }; let got = null;
+  await window.AeroDBHeliBlock({ heliportCode: async () => r, sources: () => null }, null, box, { tt: l => l[lang], esc, heliport: { name: 'X' }, onCode: x => { got = x.code; } });
+  return [box.innerHTML, got];
+};
+(async () => {
+  const link = { state: 'linked', code: 'LF901', how: 'prefix', name: 'VILLEX ROBERT DUPONT HOPITAL <b>MILITAIRE</b> "x"' };
+  R.words = {};
+  for (const l of [0, 1, 2, 3]) {
+    const near = await drawn({ state: 'not-in-list', why: 'near' }, l), pre = await drawn(link, l), eq = await drawn({ ...link, how: 'equal' }, l);
+    R.words[l] = [near[0].match(/<p[^>]*>([^<]*)<\/p>/)?.[1], /data-why="near"/.test(near[0]), pre[0].match(/<p[^>]*>([^<]*)<\/p>/)?.[1], pre[0].includes('<b>'), pre[1], eq[0], eq[1]];
+  }
+  console.log(JSON.stringify(R));
+})();
+"""
+    r = subprocess.run([node, '-e', script.replace('__ROOT__', str(c.root).replace('\\', '/'))], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, (r.stderr or r.stdout)[:400], 'the readers run under Node', what='node')
+    if r.returncode != 0:
+        return
+    R = json.loads(r.stdout.strip().splitlines()[-1])
+    full = 'VILLEX ROBERT DUPONT HOPITAL MILITAIRE LFH901 HX2'
+    c.eq(R['equalAfterCodes'], ['linked', 'LF902', 'equal', 'VILLEX CENTRE HOSPITALIER LFH902'], '(a) the code the line carries itself is removed before comparing: the equal name links, « equal »', what='equal')
+    c.eq(R['prefix'], ['linked', 'LF901', 'prefix', full], '(b) four words that begin one line: linked by the beginning, with the FULL name of the line', what='prefix')
+    c.eq([R['prefixTwoWords'], R['twoWordsTwoLines']], [['linked', 'LF901', 'prefix', full], ['not-in-list', None, 'near', None]], 'three whole words that only one line begins link; two words that two lines begin are `near`', what='two words')
+    c.eq([R['oneWord'], R['oneWordLonger']], [['linked', 'LF905', 'equal', 'BELLEVUE'], ['not-in-list', None, 'none', None]], 'a one-word name links by strict equality alone, never by its beginning (« Ornan » does not take « ORNAN HOPITAL EST »)', what='one word')
+    c.eq([R['twoLines'], R['sharedHead'], R['far']], [['not-in-list', None, 'near', None]] * 3, 'two lines that begin alike, a line that shares two head words, a name whose two head words begin a line without being its beginning: `near`', what='near')
+    c.eq([R['none'], R['oneShared'], R['oneClose']], [['not-in-list', None, 'none', None]] * 3, 'no line close, one head word only, or ONE close line (not « several »): the sentence of today', what='none')
+    c.eq([R['severalInBase'][2], R['codeTaken'][2], R['codeTakenSame'][:3]], ['several-in-base', 'code-taken', ['linked', 'LF901', 'prefix']],
+         'the guards of today stay: two codeless heliports of the base begin that line, a record of ANOTHER place already carries the code, the same place carries it (linked)', what='guards')
+    c.eq(R['coded'], ['coded', 'LF903', None, None], 'a heliport that already has its code is not looked up', what='coded')
+    w = R['words']
+    c.eq([w['0'][0], w['1'][0], w['2'][0], w['3'][0]], ['Plusieurs noms proches dans la liste du SIA, aucun retenu\u202f: pas de carte pour cette hélistation.', 'Several close names in the SIA list, none retained: no chart for this heliport.',
+         'Mehrere ähnliche Namen in der SIA-Liste, keiner übernommen: keine Karte für diesen Hubschrauberlandeplatz.', 'Varios nombres parecidos en la lista del SIA, ninguno retenido: no hay carta para este helipuerto.'], 'the sentence of `near`, in four languages', what='near words')
+    name = 'VILLEX ROBERT DUPONT HOPITAL &lt;b&gt;MILITAIRE&lt;/b&gt; &quot;x&quot;'
+    c.eq([w['0'][2], w['1'][2], w['2'][2], w['3'][2]], [f'Code LF901 dans la liste du SIA, sous le nom «\u202f{name}\u202f».', f'Code LF901 in the SIA list, under the name \u201c{name}\u201d.',
+         f'Code LF901 in der SIA-Liste, unter dem Namen \u201e{name}\u201c.', f'Código LF901 en la lista del SIA, con el nombre «{name}».'], 'a link by the beginning says the code and the FULL name of the line, in four languages, the third-party name escaped', what='prefix words')
+    c.eq([[w[k][3] for k in '0123'], [w[k][4] for k in '0123'], [w[k][5] for k in '0123']], [[False] * 4, ['LF901'] * 4, [''] * 4], 'the name never becomes markup; the code still reaches the sheet; an equal link writes nothing', what='safe')

@@ -135,6 +135,13 @@
     });
   }
   const CODED = /^(?:[A-Z]{4}|[A-Z]{2}\d{3})$/;
+  /** The folded name of a line of the list without the codes that the line carries ITSELF in its columns at the end of its name (its identifier, its former one): « … LFH305 » is not part of the name (closed form: never an expression that eats a word). */
+  const keyOf = x => {
+    const own = new Set([fold(x?.id), fold(x?.alias)].filter(Boolean)),
+      w = fold(x?.name).split(' ');
+    while (w.length > 1 && own.has(w[w.length - 1])) w.pop();
+    return w.join(' ');
+  };
   const carries = (r, code) => String(r?.id || '').toUpperCase() === code || String(r?.icao || '').toUpperCase() === code;
   const SAME_PLACE_M = 500; // le MÊME lieu : même nom plié ET moins de 500 m (l'ergonome, 31 déc. 2026, Bordeaux Pellegrin)
   const placed = v => v !== null && v !== undefined && v !== '' && Number.isFinite(+v);
@@ -168,19 +175,41 @@
       why
     });
     if (!n) return no('none');
-    const inList = items.filter(x => fold(x.name) === n);
+    const words = n.split(' '),
+      begins = (all, part) => part.length > 0 && part.length <= all.length && part.every((w, i) => all[i] === w),
+      keys = items.map(x => ({
+        x,
+        w: keyOf(x).split(' ')
+      }));
+    let inList = keys.filter(k => k.w.join(' ') === n).map(k => k.x),
+      how = 'equal';
+    if (!inList.length) {
+      // the beginning (the ergonomist, 31 Dec 2026, SOG-1001): our folded name, at least TWO whole words, is the beginning of exactly ONE line; two lines that begin alike, or two lines that share two head words with it, are `near` (a single close line is not « several »: the sentence of today stays)
+      const pre = words.length >= 2 ? keys.filter(k => begins(k.w, words)) : [];
+      if (pre.length === 1) {
+        inList = [pre[0].x];
+        how = 'prefix';
+      } else if (pre.length > 1 || (words.length >= 2 && keys.filter(k => begins(k.w, words.slice(0, 2))).length > 1)) return no(
+        'near'); // « plusieurs » : une SEULE ligne proche ne le dit pas (la phrase serait fausse)
+    }
     if (!inList.length) return no('none');
     if (inList.length > 1) return no('several-in-list');
     // le code est déjà porté par un enregistrement du MÊME lieu (le SIA avec son code ; le nôtre, venu d'une autre source, n'en a pas) : c'est le même lieu, le code est le sien, quel que soit le nombre d'enregistrements sans code ;
     // porté ailleurs ou sous un autre nom : refus (`code-taken`)
     const carriers = rows.filter(r => carries(r, inList[0].id));
     if (!carriers.some(r => samePlace(r, h))) {
-      if (rows.filter(r => codeless(r) && fold(r.name || r.id) === n).length !== 1) return no('several-in-base');
+      const mine = r => {
+        const w = fold(r.name || r.id).split(' ');
+        return how === 'equal' ? w.join(' ') === n : w.length >= 2 && begins(keyOf(inList[0]).split(' '), w);
+      };
+      if (rows.filter(r => codeless(r) && mine(r)).length !== 1) return no('several-in-base');
       if (carriers.length) return no('code-taken');
     }
     return {
       state: 'linked',
-      code: inList[0].id
+      code: inList[0].id,
+      how,
+      name: inList[0].name
     };
   }
   /** The code of one heliport of the base: `ctx` as for `answer` plus `rows()` → the records of the base of the country. → linkByName's answer, with `edition` when linked, or { state: 'no-list', reason } when the list is not

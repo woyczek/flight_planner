@@ -27,6 +27,12 @@
       'Kein Code in der SIA-Liste: keine Karte für diesen Hubschrauberlandeplatz.',
       'Sin código en la lista del SIA: sin carta para este helipuerto.'
     ],
+    // SOG-1001 (l'ergonome, 31 déc. 2026) : des lignes PROCHES existent (au moins deux mots de tête communs) et aucune n'est retenue : jamais « pas de code dans la liste », qui serait faux
+    near: ['Plusieurs noms proches dans la liste du SIA, aucun retenu' + NB + ': pas de carte pour cette hélistation.',
+      'Several close names in the SIA list, none retained: no chart for this heliport.',
+      'Mehrere ähnliche Namen in der SIA-Liste, keiner übernommen: keine Karte für diesen Hubschrauberlandeplatz.',
+      'Varios nombres parecidos en la lista del SIA, ninguno retenido: no hay carta para este helipuerto.'
+    ],
     // une phrase par RAISON du refus de lier (l'ergonome, 31 déc. 2026) : jamais « pas de code dans la liste » quand la liste a la ligne
     several: ['Plusieurs hélistations portent ce nom' + NB + ': le code ne peut pas être choisi.',
       'Several heliports carry this name: the code cannot be chosen.',
@@ -52,6 +58,10 @@
     ],
     retry: window.AeroDBWords.retry // le mot commun : words.js (une seule copie)
   };
+  /** La liaison par le DÉBUT du nom ne se fait jamais en silence : le code et le nom COMPLET de la ligne de la liste (texte tiers, borné par heli.js : écrit échappé, jamais en HTML). */
+  W.prefix = (code, name) => [`Code ${code} dans la liste du SIA, sous le nom «${NB}${name}${NB}».`, `Code ${code} in the SIA list, under the name \u201c${name}\u201d.`,
+    `Code ${code} in der SIA-Liste, unter dem Namen \u201e${name}\u201c.`, `Código ${code} en la lista del SIA, con el nombre «${name}».`
+  ];
   const SOURCE = 'sia_helistations';
   const FILE = 'code_helistations_….pdf'; // le nom attendu, dit à l'écran : le motif du lanceur, jamais un chemin
   const httpsOf = u => typeof u === 'string' && /^https:\/\/[^\s"'<>]{1,400}$/.test(u) ? u : '';
@@ -143,15 +153,18 @@
       };
     };
     const show = r => {
+      if (r.state === 'linked' && r.how === 'prefix' && /^LF\d{3}$/.test(r.code) && typeof r.name === 'string') draw(
+        `<div data-heli-block data-state="linked" data-how="prefix"><p data-heli="prefix">${esc(tt(W.prefix(r.code, r.name.slice(0, 120))))}</p></div>`);
       if (r.state === 'coded' || r.state === 'linked') {
-        draw('');
+        if (r.how !== 'prefix') draw('');
         return void(typeof onCode === 'function' && onCode(r));
       }
       if (r.state === 'unreadable') return draw(`<div data-heli-block data-state="unreadable"><p data-heli="unreadable">${esc(tt(W.unreadable))}</p>${outline('data-heli-retry', W.retry)}</div>`);
       if (r.state === 'not-in-list') {
-        const why = r.why === 'code-taken' ? 'taken' : r.why === 'several-in-list' || r.why === 'several-in-base' ? 'several' :
+        const why = r.why === 'code-taken' ? 'taken' : r.why === 'several-in-list' || r.why === 'several-in-base' ? 'several' : r
+          .why === 'near' ? 'near' :
           'none';
-        return draw(`<div data-heli-block data-state="not-in-list" data-why="${why}"><p data-heli="${why}">${esc(tt(why === 'taken' ? W.taken : why === 'several' ? W.several : W.notThere))}</p></div>`);
+        return draw(`<div data-heli-block data-state="not-in-list" data-why="${why}"><p data-heli="${why}">${esc(tt(why === 'taken' ? W.taken : why === 'several' ? W.several : why === 'near' ? W.near : W.notThere))}</p></div>`);
       }
       const sentence = `<p data-heli="none">${esc(tt(W.none))}</p>`;
       if (!hasGesture) return draw(`<div data-heli-block data-state="no-launcher">${sentence}<p class="f-muted" data-heli="elsewhere">${esc(tt(W.elsewhere))}</p></div>`);
