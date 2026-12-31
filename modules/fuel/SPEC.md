@@ -518,7 +518,8 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   proposal « registre français » per candidate type of the base (`host.registry`, wired to `modules/aircraft/registry_ask.js` by `ac_fleets.js`);
   with Enter the answer is in the list; with Tab or a tap elsewhere it is the line under the field (`[data-acreg]`: « F-XXXX : DR40 · … (registre
   français). » and « Prendre F-XXXX », or « … Quel type ? » and one button per type code), the text kept;
-  its tap enters the flight and keeps the aircraft in the pilot's « Personnel » fleet, proposed afterwards with « personnel » (`host.personal`);
+  its tap enters the flight and keeps the aircraft in the pilot's « Personnel » fleet, proposed afterwards with « personnel » (`host.personal`) —
+  a fleet file not read on the device (offline, queued, broken) is never rewritten and a notification says so (K3554);
   no type recognised: the register line and « Créer F-XXXX — Compagnie › Flotte »; the register not deposited: its sentence and the link
   to Données, once per mount (K3551–K3553). Choosing writes `aircraft().aircraftOf(hit)`
   into the current flight. No default sheet: a flight without aircraft takes the last one chosen on the device

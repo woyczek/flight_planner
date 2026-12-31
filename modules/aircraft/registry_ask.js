@@ -16,7 +16,9 @@
 //   typeCandidates(ctx, row) → Promise<[{ code, label }]> : les types de la base dont le libellé porte EXACTEMENT un mot du modèle
 //   regLabel(tt, row), regDate(lang, d), regSays(tt, lang, row, date) : les mots d'une ligne
 //   personalFleetPath(ctx) → le fichier de la flotte « Personnel » du pilote, '' sans trigramme ; personalFleet(ctx) → ses aéronefs lus
-//   keepPersonal(ctx, { registration, type }) → Promise<bool> : l'aéronef écrit dans cette flotte (un fichier illisible n'est jamais
+//   keepPersonal(ctx, { registration, type }) → Promise<true | false | 'unread'> : l'aéronef écrit dans cette flotte ; 'unread' : le
+//     fichier n'a pas pu être lu sur l'appareil (pas encore là, hors ligne, limite), jamais réécrit (Sécurisation, 31 déc. 2026 : une
+//     copie faite d'après un fichier pas lu gagnerait le fichier entier à la synchronisation) (un fichier illisible n'est jamais
 //     réécrit ; déjà là : rien n'est écrit)
 //   createRegistryHook(ctx, { tt, lang, level }) → host.registry(reg) du champ commun
 import * as RR from './registry_read.js';
@@ -43,6 +45,12 @@ export const REG_TX = {
     '{reg}: {type} · {label} (französisches Register).', '{reg}: {type} · {label} (registro francés).'
   ],
   regTake: ['Prendre {reg}', 'Take {reg}', '{reg} übernehmen', 'Tomar {reg}'],
+  // Sécurisation, 31 déc. 2026 : la flotte « Personnel » pas lue sur l'appareil n'est jamais réécrite, et le geste le dit
+  keepUnread: ['{reg} est dans le vol ; pas gardé dans « Personnel » : sa flotte n’a pas pu être lue sur cet appareil.',
+    '{reg} is in the flight; not kept in “Personnel”: its fleet could not be read on this device.',
+    '{reg} ist im Flug; nicht in „Personnel“ behalten: seine Flotte konnte auf diesem Gerät nicht gelesen werden.',
+    '{reg} está en el vuelo; no guardado en «Personnel»: su flota no se pudo leer en este dispositivo.'
+  ],
   regWhich: ['{reg} : {label} (registre français). Quel type ?', '{reg}: {label} (French register). Which type?',
     '{reg}: {label} (französisches Register). Welcher Typ?', '{reg}: {label} (registro francés). ¿Qué tipo?'
   ],
@@ -217,12 +225,19 @@ export async function keepPersonal(ctx, {
     reg = frenchReg(registration),
     code = String(type || '').toUpperCase();
   if (!path || !reg || !/^[A-Z][A-Z0-9]{1,3}$/.test(code)) return false;
-  let file;
+  let r;
   try {
-    file = await ctx.data.get(path);
+    // attendue jusqu'au dépôt, et dite : « absent » (null) n'est pas « pas pu lire » ({ unreadable })
+    r = await ctx.data.read(path, {
+      wait: true,
+      detail: true
+    });
   } catch {
-    return false; // pas lu : jamais réécrit
+    return 'unread'; // pas lu : jamais réécrit
   }
+  if (ctx.signal?.aborted) return false;
+  if (r?.unreadable || (r && (r.value === null || r.value === undefined))) return 'unread';
+  const file = r ? r.value : null;
   if (file !== null && file !== undefined && (typeof file !== 'object' || Array.isArray(file) || (Object.hasOwn(file, 'aircraft') && !
       Array.isArray(file.aircraft)))) return false;
   if ((file?.aircraft || []).some(a => RR.normReg(a?.registration) === RR.normReg(reg))) return true;

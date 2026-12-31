@@ -5,8 +5,8 @@
 // API :
 //   readCoFleet(ctx) → { code, name, aircraft, personal } : la flotte de la compagnie courante, et la flotte « Personnel » du pilote
 //   registryHook(ctx, tt) → host.registry(reg) (la question part à la sortie du champ, jamais à la frappe)
-//   keepPicked(ctx, hit) → Promise<bool> : une proposition du registre TOUCHÉE est gardée dans la flotte « Personnel » (jamais dans
-//     celle d'une compagnie) ; toute autre ligne : rien
+//   keepPicked(ctx, hit, tt) → Promise<bool> : une proposition du registre TOUCHÉE est gardée dans la flotte « Personnel » (jamais dans
+//     celle d'une compagnie) ; sa flotte pas lue sur l'appareil : rien n'est écrit et le geste le dit (ctx.notify) ; toute autre ligne : rien
 import * as REGA from '../aircraft/registry_ask.js';
 
 /** La flotte de la compagnie courante (§ 10.38 étape 1, FrameData.airline()) : { code, name, aircraft: [{ registration, type, callsign }], personal }
@@ -51,7 +51,12 @@ export const registryHook = (ctx, tt) => REGA.createRegistryHook(ctx, {
   tt
 });
 /** L'aéronef d'une proposition du registre touchée, gardé dans la flotte « Personnel » (immatriculation et type de la base) ; faux sinon. */
-export const keepPicked = (ctx, hit) => hit?.source === 'registry' ? REGA.keepPersonal(ctx, {
+export const keepPicked = (ctx, hit, tt) => hit?.source === 'registry' ? REGA.keepPersonal(ctx, {
   registration: hit.registration,
   type: hit.type
-}).catch(() => false) : Promise.resolve(false);
+}).catch(() => 'unread').then(ok => {
+  if (ok === 'unread' && !ctx.signal?.aborted) ctx.notify?.(tt(REGA.REG_TX.keepUnread, {
+    reg: REGA.frenchReg(hit.registration) || ''
+  }), 'warn');
+  return ok === true;
+}) : Promise.resolve(false);

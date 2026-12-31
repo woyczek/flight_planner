@@ -39,7 +39,9 @@
 //                   une fois par montage. Un échec vaut « rien » : la ligne « Aucun aéronef ne correspond. » reste. Entrée : la réponse
 //                   dans la liste ; le champ quitté (Tab, toucher ailleurs) : dans l'élément [data-acreg] de l'écran, sous le champ, avec
 //                   ses gestes (`hits[].line` : `says`, `take`), le texte gardé ; en attendant, registry.waitText() là où la réponse
-//                   viendra ; une frappe rend la réponse attendue périmée (jamais dessinée).
+//                   viendra ; une frappe rend la réponse attendue périmée (jamais dessinée) ; le champ quitté et rien à dire (échec,
+//                   réponse vide, « absent » déjà dit) : le champ reprend l'appareil retenu. Une adresse du crochet (`create.href`,
+//                   `absent.href`) n'est posée ou suivie que si elle reste sur ce site (http(s), même origine).
 //   }
 //   api = { onInput, onFocusIn, onKey, onFocusOut, onPointerDown, onClick, rows, texts, isPicking, stop }
 //   rows(text, n) : les propositions d'un texte, dans l'ordre, chacune { key, text, label, origin, hit } — la vue Fiches de Carburant
@@ -152,7 +154,7 @@ export function createAircraftField(host) {
           return false;
         }
         if (r.go) { // « Créer F-BHHH — Compagnie › Flotte » : la Flotte sur cette immatriculation, rien n'entre dans le vol
-          location.assign(r.go);
+          if (sameSite(r.go)) location.assign(sameSite(r.go));
           return false;
         }
         input.value = r.text;
@@ -347,9 +349,9 @@ export function createAircraftField(host) {
     note.style.padding = '8px 12px';
     note.style.whiteSpace = 'normal'; // la ligne se lit en entier à 390
     note.textContent = text;
-    if (link?.href) {
+    if (sameSite(link?.href)) {
       const a = document.createElement('a');
-      a.href = link.href;
+      a.href = sameSite(link.href);
       a.textContent = link.text;
       note.append(' ', a);
     }
@@ -376,7 +378,7 @@ export function createAircraftField(host) {
     }
     const absent = r?.absent && !absentSaid ? r.absent : null;
     if (!r?.says && !absent) return false;
-    const c = r?.says && r.create?.href ? r.create : null,
+    const c = r?.says && sameSite(r.create?.href) ? r.create : null,
       on = (Number(ctx.level) || 1) >= CREATE_LEVEL;
     if (c && on) shown.set('regcreate', {
       go: c.href
@@ -416,11 +418,22 @@ export function createAircraftField(host) {
 
   /** La ligne sous le champ (host : un élément [data-acreg] dans le corps de l'écran), ou null si l'écran n'en a pas. */
   const regBox = () => body()?.querySelector('[data-acreg]') || null;
-  /** Vide la ligne sous le champ (une frappe, un choix, une autre sortie). */
+  /** Une adresse donnée par un crochet, si elle reste sur ce site (http ou https, même origine) ; '' sinon (`javascript:`, un autre
+   *  domaine : jamais posée ni suivie). */
+  function sameSite(h) {
+    try {
+      const u = new URL(String(h || ''), location.href);
+      return h && /^https?:$/.test(u.protocol) && u.origin === location.origin ? String(h) :
+        ''; // l'adresse telle quelle (relative), vérifiée
+    } catch {
+      return '';
+    }
+  }
+  /** Vide la ligne sous le champ (une frappe, un choix, une autre sortie) ; aucune écriture quand elle est déjà vide et cachée. */
   function lineClear() {
     const box = regBox();
     lineHits.clear();
-    if (box) {
+    if (box && (box.childElementCount || !box.hidden)) {
       box.replaceChildren();
       box.hidden = true;
     }
@@ -445,13 +458,15 @@ export function createAircraftField(host) {
    *  registre non déposé, une fois par montage ; `r` 'wait' : « Recherche dans le registre français… » ; rien à dire : la ligne se vide. */
   function lineShow(r) {
     const box = regBox();
-    if (!box) return;
+    if (!box) return false;
     lineClear();
     const p = document.createElement('p'),
       add = (...n) => box.append(...n);
     p.className = 'f-muted';
-    if (r === 'wait') p.textContent = String(host.registry.waitText?.() || '');
-    else if (r?.hits?.length && r.line?.says) {
+    if (r === 'wait') {
+      p.textContent = String(host.registry.waitText?.() || '');
+      if (!p.textContent) return false;
+    } else if (r?.hits?.length && r.line?.says) {
       p.textContent = String(r.line.says);
       for (const h of r.hits) lineHits.set(h.key, h);
       add(p, ...(r.hits.length === 1 ? [lineButton(String(r.line.take || ''), {
@@ -463,21 +478,24 @@ export function createAircraftField(host) {
       p.textContent = String(r.says);
       const on = (Number(ctx.level) || 1) >= CREATE_LEVEL;
       add(p);
-      if (r.create?.href) add(lineButton(`${r.create.text} — ${on ? r.create.where : levelReason(CREATE_LEVEL, tr)}`, on ? {
-        go: r.create.href
+      if (sameSite(r.create?.href)) add(lineButton(`${r.create.text} — ${on ? r.create.where : levelReason(CREATE_LEVEL, tr)}`, on ? {
+        go: sameSite(r.create.href)
       } : {
         off: true
       }));
     } else if (r?.absent && !absentSaid) {
       absentSaid = true;
       p.textContent = `${r.absent.text || ''} `;
-      const a = document.createElement('a');
-      a.href = String(r.absent.href || '');
-      a.textContent = String(r.absent.link || '');
-      p.append(a);
-    } else return;
+      if (sameSite(r.absent.href)) {
+        const a = document.createElement('a');
+        a.href = sameSite(r.absent.href);
+        a.textContent = String(r.absent.link || '');
+        p.append(a);
+      }
+    } else return false;
     if (!box.childElementCount) add(p);
     box.hidden = false;
+    return true;
   }
 
   /** La sortie du champ sur une immatriculation française qu'aucune proposition ne porte : le registre est demandé (host.registry). Le
@@ -505,11 +523,15 @@ export function createAircraftField(host) {
     } else if (!inside) lineShow('wait');
     Promise.resolve().then(() => host.registry(reg)).catch(() => null).then(r => {
       if (stopped || gone() || seq !== regSeq || upper(input.value) !== upper(text)) return;
-      if (inside && document.activeElement === input) {
+      if (document.activeElement === input) {
         if (!showRegistry(input, r)) none(input, text);
-      } else if (!inside) {
-        if (r) lineShow(r);
-        else lineClear();
+        return;
+      }
+      // le pilote a quitté le champ : la ligne dessous dit la réponse, le texte gardé ; rien à dire (échec du crochet, registre muet,
+      // « absent » déjà dit) : un échec vaut « rien », le champ redit l'aéronef retenu du vol (Frame, 31 déc. 2026)
+      if (!lineShow(r)) {
+        lineClear();
+        input.value = host.value();
       }
     });
     return true;
@@ -540,7 +562,7 @@ export function createAircraftField(host) {
     if (b && body()?.contains(b) && !stopped) {
       const h = lineHits.get(b.dataset.acregpick || ''),
         input = body()?.querySelector(`input[data-k="${key}"]`);
-      if (b.dataset.acreggo) return location.assign(b.dataset.acreggo), true;
+      if (b.dataset.acreggo) return sameSite(b.dataset.acreggo) && location.assign(sameSite(b.dataset.acreggo)), true;
       if (!h || !input) return false;
       input.value = upper(h.registration);
       lineClear();

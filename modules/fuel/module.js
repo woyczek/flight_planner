@@ -3547,7 +3547,7 @@ function pickAircraft(hit) {
   refresh();
   // une proposition du registre touchée : l'aéronef gardé dans la flotte « Personnel », retrouvé ensuite par le champ
   const s = S;
-  AF.keepPicked(s.ctx, hit).then(ok => ok && AF.readCoFleet(s.ctx)).then(f => f && !gone(s) && (s.coFleet = f));
+  AF.keepPicked(s.ctx, hit, tt).then(ok => ok && AF.readCoFleet(s.ctx)).then(f => f && !gone(s) && (s.coFleet = f));
 }
 /** L'appareil du devis dit en clair en tête de la barre de résultat (SOG-0060 : « j'ai planifié un vol en F50 ? Où est-ce
  *  écrit !? ») : type et immatriculation (« FA50 · F-GXXX »), « estimation du type » quand aucune fiche ne sert ; un bouton qui mène

@@ -24575,3 +24575,72 @@ def k3553(c):
     c.wait(1500)
     c.eq(c.doc(_K3551_FLEET), {'aircraft': 'not a list'}, 'a « Personnel » fleet of another form is never rewritten', what='not rewritten')
     c.check_errors()
+
+
+_K3554_JS = r"""async () => {
+  const RA = await import(new URL('../modules/aircraft/registry_ask.js', location.href).href);
+  const AF = await import(new URL('../modules/fuel/ac_fleets.js', location.href).href);
+  const { createAircraftField } = await import(new URL('lib/aircraft_field.js', location.href).href);
+  const out = {};
+  // keepPersonal / keepPicked on a fake context: an answer « could not be read » is never rewritten, the gesture says it
+  const fake = (answer) => { const c = { puts: [], notes: [], identity: { trigram: 'ABC' }, notify: (t, k) => c.notes.push([k, t]),
+    data: { read: async () => answer, get: async () => null, put: async (p, v) => c.puts.push([p, v]) } }; return c; };
+  const hit = { source: 'registry', registration: 'F-XQRA', type: 'XQ41' }, tt = (row, v) => row[0].replace('{reg}', v?.reg || '');
+  for (const [name, answer] of [['offline', { unreadable: true, why: 'offline' }], ['queued', { unreadable: true, why: 'queued' }],
+                                ['broken', { text: '{', value: null }], ['absent', null]]) {
+    const c = fake(answer);
+    out[name] = { kept: await AF.keepPicked(c, hit, tt), puts: c.puts.map(p => p[0]), notes: c.notes };
+  }
+  // the field, on a fake screen: the hook fails or says nothing, the pilot gone → the field says the aircraft of the flight again
+  const root = document.createElement('div');
+  root.innerHTML = '<label><input data-k="zz"></label><div data-acsug hidden></div><div data-acreg hidden></div><button data-away>x</button>';
+  document.body.append(root);
+  let answer = () => Promise.reject(new Error('down'));
+  const f = createAircraftField({ ctx: { t: r => r[0], lang: 'fr', level: 2, aerodb: { aircraft: () => null } }, body: () => root, gone: () => false,
+    key: 'zz', value: () => 'F-OLDX', pick: () => {}, clear: () => {}, registry: reg => answer(reg) });
+  const input = root.querySelector('input'), line = root.querySelector('[data-acreg]');
+  const leave = async (text) => { input.value = text; input.focus(); root.querySelector('[data-away]').focus();
+    await f.onFocusOut({ target: input, relatedTarget: null }); await new Promise(r => setTimeout(r, 300)); };
+  await leave('FXQRA'); out.rejected = input.value;
+  answer = async () => ({}); await leave('FXQRB'); out.empty = input.value;
+  // an address given by a hook that leaves the site is never posed nor followed
+  answer = async () => ({ says: 'F-XQRC : ZEPHYR 9', create: { text: 'Créer F-XQRC', where: 'Compagnie › Flotte', href: 'javascript:window.__pwn=1' } });
+  await leave('FXQRC'); out.jsButtons = line.querySelectorAll('button').length; out.jsKept = input.value;
+  answer = async () => ({ says: 'F-XQRD : ZEPHYR 9', create: { text: 'Créer F-XQRD', where: 'Compagnie › Flotte', href: 'https://elsewhere.example/x' } });
+  await leave('FXQRD'); out.farButtons = line.querySelectorAll('button').length;
+  answer = async () => ({ absent: { text: 'Registre absent.', link: 'Données', href: 'https://elsewhere.example/' } });
+  await leave('FXQRE'); out.farLinks = line.querySelectorAll('a').length; out.absentSaid = line.textContent.trim();
+  answer = async () => ({ says: 'F-XQRF : ZEPHYR 9', create: { text: 'Créer F-XQRF', where: 'Compagnie › Flotte', href: '?app=company#aircraft?view=fleet&reg=F-XQRF' } });
+  await leave('FXQRF'); out.sameButtons = line.querySelectorAll('button:not([disabled])').length;
+  // typing while the line is empty and hidden writes nothing to it
+  input.focus(); input.value = ''; f.onInput({ target: input });
+  const seen = []; const mo = new MutationObserver(m => seen.push(...m)); mo.observe(line, { childList: true, attributes: true, subtree: true });
+  for (const t of ['F', 'FX', 'FXQ']) { input.value = t; f.onInput({ target: input }); }
+  await new Promise(r => setTimeout(r, 100)); mo.disconnect(); out.writes = seen.length;
+  f.stop(); root.remove(); out.pwn = !!window.__pwn;
+  return out;
+}"""
+
+
+@case('K3554', 'The French register, what fails is « nothing »: a « Personnel » fleet not read on the device (offline, queued, broken) is never rewritten and the gesture '
+      'says it; a hook that fails or says nothing once the pilot has left the field gives back the aircraft of the flight; an address of a hook that leaves the site '
+      'is never posed nor followed; typing writes nothing to an empty line', 'F',
+      tags=('fuel', 'aircraft'), designs=('standard',),
+      rule="Sécurisation, 31 Dec 2026 (keepPersonal read with wait and detail: a copy made from a file not read would win the whole file at the sync); Frame, "
+           "31 Dec 2026 (a failure is « nothing »; same-origin addresses only; a write only when the value changes); invented data")
+def k3554(c):
+    _k3551_open(c, launcher=False)
+    o = c.page.evaluate(_K3554_JS)
+    for name in ('offline', 'queued', 'broken'):
+        c.eq([o[name]['kept'], o[name]['puts']], [False, []], f'{name}: the « Personnel » fleet not read is never rewritten (red before: rewritten)', what=name)
+        c.ok(len(o[name]['notes']) == 1 and o[name]['notes'][0][0] == 'warn' and 'F-XQRA est dans le vol' in o[name]['notes'][0][1], o[name]['notes'],
+             f'{name}: the gesture says it')
+    c.eq([o['absent']['kept'], o['absent']['puts'], o['absent']['notes']], [True, ['pilot/ABC/airline/perso/fleet.json'], []], 'absent from the repository: created',
+         what='absent')
+    c.eq([o['rejected'], o['empty']], ['F-OLDX', 'F-OLDX'], 'the hook fails or says nothing, the pilot gone: the aircraft of the flight again (red before: « FXQRA »)',
+         what='failure is nothing')
+    c.eq([o['jsButtons'], o['farButtons'], o['farLinks'], o['sameButtons'], o['pwn']], [0, 0, 0, 1, False],
+         'javascript: and another domain: no button, no link; the address of the site: its button', what='addresses')
+    c.eq(o['jsKept'], 'FXQRC', 'the line says something: the text is kept', what='kept')
+    c.eq(o['writes'], 0, 'typing writes nothing to an empty, hidden line', what='no write')
+    c.check_errors()
