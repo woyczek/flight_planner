@@ -1413,6 +1413,94 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
           .has(a) && m3.get(b)?.n === 22 && m3.get(c)?.n === 3, m3 && [...m3.entries()]);
         check('heldDocs reads nothing of the repository', (await stats()).calls.length === calls, (await stats()).calls.slice(calls));
       },
+    async 'device/ is the device\'s own: a file committed there to the repository by a member is never read, a file written on the device always is, a copy an older version pulled from the repository is not taken for the device\'s'
+      () {
+        const files = {
+            'device/settings.json': JSON.stringify({
+              autoBase: false
+            }),
+            'device/usages.json': JSON.stringify({
+              usage: 'member'
+            }),
+            'disponibilites/ABC/w1.json': JSON.stringify(rec('ABC', '2026-10-01T00:00:00Z', {
+              n: 1
+            }))
+          },
+          d = await fresh(files),
+          dev = FD.adapter({
+            id: 'devicefiles',
+            reads: [],
+            writes: [{
+              prefix: 'device/',
+              policy: 'cache'
+            }]
+          }),
+          raw = doc => new Promise((res, rej) => {
+            const r = indexedDB.open(FD.database);
+            r.onsuccess = () => {
+              const tx = r.result.transaction('docs', 'readwrite');
+              tx.objectStore('docs').put(doc);
+              tx.oncomplete = () => (r.result.close(), res());
+              tx.onerror = () => rej(tx.error);
+            };
+            r.onerror = () => rej(r.error);
+          }),
+          calls0 = (await stats()).calls.length;
+        await d.sync();
+        check('a device/ file committed to the repository is not read, even when asked and waited for (policy cache)', await d.read(
+          'device/settings.json', {
+            policy: 'cache',
+            wait: true
+          }) === null, await d.read('device/settings.json', {
+          policy: 'cache',
+          wait: true
+        }));
+        check('nor with the default policy', await d.read('device/usages.json', {
+          wait: true
+        }) === null);
+        check('nor held: nothing of device/ was pulled by the pass', await d.read('device/settings.json', {
+          cached: true
+        }) === null);
+        check('the repository was never asked for a file of device/', !(await stats()).calls.slice(calls0).some(c => /device/.test(JSON
+          .stringify(c))), (await stats()).calls.slice(calls0));
+        await dev.put('device/settings.json', {
+          autoBase: true
+        });
+        check('a file written on the device is read as ever', (await d.read('device/settings.json', {
+          policy: 'cache',
+          cached: true
+        }))?.value?.autoBase === true);
+        await raw({
+          path: 'device/keys.json',
+          text: '{"member":1}',
+          base: '{"member":1}',
+          rev: 'abc123',
+          at: Date.now(),
+          policy: 'document'
+        });
+        await raw({
+          path: 'device/identity.json',
+          text: '{"mine":1}',
+          base: '{"mine":1}',
+          rev: '',
+          at: Date.now(),
+          policy: 'cache'
+        });
+        check('a copy an older version pulled from the repository (a revision, not a cache document) is not taken for the device\'s',
+          await d
+          .read(
+            'device/keys.json', {
+              cached: true
+            }) === null, await d.read('device/keys.json', {
+            cached: true
+          }));
+        check('a cache document of the device (no revision) is served', (await d.read('device/identity.json', {
+          cached: true
+        }))?.value?.mine === 1);
+        check('the other paths are read as ever', (await d.read('disponibilites/ABC/w1.json', {
+          wait: true
+        }))?.value?.n === 1);
+      },
     async 'cached and evict: cache state without network, references dropped without sending'() {
       const ref = 'sia/base/fr/2026-10-01.json',
         doc = 'disponibilites/ABC/2026-W43.json',
