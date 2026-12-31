@@ -12516,4 +12516,5 @@ def k3284(c):
     want = ['Dossier d’X-Plane déduit du dossier Output que vous avez donné.', 'X-Plane folder deduced from the Output folder you gave.', 'X-Plane-Ordner aus dem angegebenen Output-Ordner abgeleitet.', 'Carpeta de X-Plane deducida de la carpeta Output que usted indicó.']
     c.ok(all(w in texts for w in want), '', 'the line is written in the four languages (the words of the ergonomist, 31 Dec 2026)')
     mod = (c.root / 'tools' / 'xplane_deduce.py').read_text(encoding='utf-8')
+    c.ok("open(tmp, 'xb')" in mod and 'os.unlink(tmp)' in mod and "open(tmp, 'w'" not in mod, '', 'the mark is written like data_sync._write_local: the neighbouring temporary is removed first, opened in exclusive creation, then replaced (a link put in its place is never followed)')
     c.ok(not any(w in mod for w in ('import socket', 'urllib', 'subprocess', 'http.client')), '', 'xplane_deduce.py: no network, no process')

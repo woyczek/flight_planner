@@ -41,9 +41,20 @@ def _mark(data, parent):
     target = os.path.join(data, *MARK)
     os.makedirs(os.path.dirname(target), exist_ok=True)
     tmp = target + '.part'
-    with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
-        json.dump({'path': parent, 'stamp': _stamp(data)}, f)
-    os.replace(tmp, target)
+    try:
+        os.unlink(tmp)      # un lien déposé à la place du temporaire : retiré d'abord, jamais suivi (même forme que data_sync._write_local)
+    except OSError:
+        pass
+    try:
+        with open(tmp, 'xb') as f:      # création exclusive
+            f.write(json.dumps({'path': parent, 'stamp': _stamp(data)}).encode('utf-8'))
+        os.replace(tmp, target)      # remplace le lien lui-même, jamais sa cible
+    except OSError:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def deduce(data, folder):
