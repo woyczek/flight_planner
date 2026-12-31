@@ -785,6 +785,12 @@ export function noCalHtml(s, at = null, many = false, why = 'failed') {
  *  toute carte NON CALÉE l'offre juste après sa cause, DANS la phrase (aucune hauteur en plus). Le geste est celui de la table commune (kept_charts.js
  *  calibrateGesture) : l'adresse de CETTE carte dans Maintenance › Cartes en calage à la main (&hand=1 ; le pied d'un groupe : les Cartes du terrain), ou éteint
  *  avec sa raison (« — Au niveau Courant (Réglages) », « — Sur le poste du lanceur »), le motif des gestes fermés. Pas de second outil de calage sur la Carte. */
+/** SOG-1000 (l'ergonome, 31 déc. 2026) : sur la ligne d'un encart, « Caler à la main » sur SA ligne, sous la cause, comme sur la ligne de la page. */
+const insetGo = at => {
+  const h = calibrateHtml(at);
+  return h ? `<br>${h}` : ''; // l'espace de tête gardée : le texte lu reste « … caler Caler à la main »
+};
+
 function calibrateHtml(at) {
   const ctx = S.ctx,
     g = calibrateGesture(at || {}, {
@@ -925,6 +931,10 @@ function pageAt(read, ids, icao) {
 const keptOf = r => r.noread ? null : r.here ? 'kept' : S.chKept?.get(r.url) === 'reading' || r.todo ? 'reading' : S.chKept?.get(r
     .url) ||
   null;
+/** K3681 : le lanceur a ouvert la carte de ce clic sans la garder (un mot fermé de chart_open.js KEPT hors de KEPT_OK : no-place, no-room…) —
+ *  jamais « gardée sur ce poste », jamais « l'ouvrir suffit » ; la ligne garde son lien, sans attente ni relecture. */
+const KEPT_OK = ['kept', 'reading', 'exists']; // gardée, en train de l'être, ou déjà là : tout autre mot fermé est un refus
+const refusedOf = r => !r.here && !!S.chRefused?.get(r.url);
 
 /** La cause d'une ligne qui ne se superpose pas (la phrase a), ou '' : 'absent' (l'ouvrir suffit : le lanceur la lit), 'old' (cycle passé), 'failed' (calage échoué, ou la carte lue ici et
  *  pas calée) ; rien quand le lanceur lit encore la carte ouverte : sa ligne le dit d'abord. */
@@ -932,7 +942,8 @@ const keptOf = r => r.noread ? null : r.here ? 'kept' : S.chKept?.get(r.url) ===
 // is not on this workstation — « gardée sur ce poste » at once, then the state read at the next look; a refusal or no answer in 12 s keeps nothing, the cause stays
 function causeOf(r) {
   const kept = !r.lay && !(r.told && keptOf(r) === 'kept') && keptOf(r);
-  if (r.why === 'absent' && ['kept', 'reading'].includes(keptOf(r))) return ''; // 'no-room': the launcher had no place to keep it
+  if (r.why === 'absent' && (['kept', 'reading'].includes(keptOf(r)) || refusedOf(r)))
+    return ''; // K3681 : ouverte sans être gardée, « l'ouvrir suffit » serait faux
   return !r.lay && !r.noread && ['absent', 'old', 'gone', 'failed', 'noauto', 'bad'].includes(r.why) && kept !== 'reading' ? r.why : '';
 }
 /** Les causes que deux lignes ou plus d'un même groupe partagent (l'ergonome, 15/12) : chaque ligne dit alors la cause courte et la phrase vient une fois au pied. */
@@ -997,7 +1008,7 @@ export function rowHtml(r, said = false, rep = null) {
     again = r.lay && S.layRefetch === r.lay.id ? tt(TX.flLayRefetch) : '',
     // SOG-1000 (l'ergonome, 31 déc. 2026) : chaque ligne porte SON état et SON lien — la phrase de la VAC (VACH) sur la ligne de sa page quand un encart la suit (termBody) ;
     // l'encart, sa cause (« pas de piste pour la caler »), sinon « gardée sur ce poste, non calée », puis « Caler à la main » sur SA feuille
-    keptLine = r.say ? `<span class="mp-fl-kept" data-cause="${r.kind === 'VACH' ? 'vach' : 'vac'}">${r.say}</span>` : r.inset ? `<span class="mp-fl-kept" data-chart-inset>${esc(tt(uncalWhy(r.insetWhy) || TX.flChartKept))}${calibrateHtml(r.inset)}</span>` : whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : again ? `<span class="mp-fl-kept" data-lay-refetch>${esc(again)}</span>` : gone ?
+    keptLine = r.say ? `<span class="mp-fl-kept" data-cause="${r.kind === 'VACH' ? 'vach' : 'vac'}">${r.say}</span>` : r.inset ? `<span class="mp-fl-kept" data-chart-inset>${esc(tt(uncalWhy(r.insetWhy) || TX.flChartKept))}${insetGo(r.inset)}</span>` : whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : again ? `<span class="mp-fl-kept" data-lay-refetch>${esc(again)}</span>` : gone ?
     `<span class="mp-fl-kept" data-lay-absent>${esc(gone[0])}<a class="mp-fl-open" href="${esc(r.url)}"${isCode(r.icao || '') ? ` data-icao="${esc(r.icao)}"` : ''} target="_blank" rel="noopener noreferrer">${esc(gone[1] || '')}</a>${esc(gone[2] || '')}</span>` : st ?
     `<span class="mp-fl-kept" data-chart-kept-state="${esc(r.keptSt.state)}"${r.aside ? ' data-chart-aside' : ''}${r.keptSt.cause ? ` title="${esc(tt(r.keptSt.cause))}"` : ''}>${esc(st)}</span>${['retry', 'read'].includes(r.keptSt.gesture?.code) && isCode(r.icao || '') ? ` <button type="button" class="f-btn f-link" data-chart-retry="${esc(r.icao)}"${r.aside ? ` data-sha256="${esc(r.aside)}"` : ''}>${esc(tt(r.aside ? r.keptSt.gesture.label : TX.flReadAll))}</button>` : ''}` : kept ?
     `<span class="mp-fl-kept" data-chart-kept="${kept}">${esc(tt(kept === 'reading' ? acr === 'IAC' ? TX.flChartReading : TX.flChartReadingRead : r.notMap ? TX.flChartKeptOnly : TX.flChartKept))}</span>` : '',
@@ -1054,6 +1065,14 @@ export function openTap(e, done) {
   const me = S;
   p.then(r => {
     if (S !== me || r?.via !== 'launcher') return;
+    // K3681 : un refus de garder (un mot fermé hors de KEPT_OK) n'est jamais « gardée » : la ligne garde son lien, rien n'est attendu ni relu
+    if (r.kept && !KEPT_OK.includes(r.kept)) {
+      (S.chRefused ??= new Map()).set(url, r.kept);
+      S.chKept?.delete(url);
+      done?.();
+      return;
+    }
+    S.chRefused?.delete(url);
     (S.chKept ??= new Map()).set(url, r.kept || 'kept');
     // gardée sans lecture annoncée sur une ligne sans page de l'index : la lecture peut encore venir (un travail déjà en file) — l'index du terrain est relu (watchIndex)
     // against what the card SHOWS (shownSig): a chart read since the card was drawn is already in the index when the click is answered — compared with a fresh

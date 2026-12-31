@@ -10026,6 +10026,31 @@ def d423(c):
     c.check_errors()
 
 
+
+@case('K3681', 'A chart the launcher opened WITHOUT keeping it (a closed word of chart_open.js KEPT other than « reading »: no-place, no-room): the row never says '
+      '« gardée sur ce poste », nothing is awaited or read again, the row keeps its link', 'K', tags=('maps',), designs=('standard',), screens=False,
+      rule='The relay, 31 Dec 2026 (AeroDB b098cd64af: the launcher says WHY a chart was not kept): any word but « reading » was shown as kept; « no-place » is '
+           'final (no retry). Invented aerodrome and links')
+def k3681(c):
+    _d38x_open(c)
+    c.js(_D384_SET, [_D380_URLS, _D380_RECS, {'state': 'ok', 'built': '2026-12-09T10:00:00Z', 'pages': [], 'procedures': {}}, ''])
+    _d38x_redraw(c)
+    c.until("() => !!document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li .mp-fl-open')", timeout=10000, what='a row of the fold Départ')
+    for word in ('no-place', 'no-room'):
+        c.js("w => { const A = window.__mp.S.ctx.aerodb, S = window.__mp.S; S.chKept = null; S.chRefused = null; window.__d418 = []; "
+             "A.openChart = (url, o) => { window.__d418.push([url, o]); return Promise.resolve({ ok: true, via: 'launcher', kept: w }) }; "
+             "A.chartsLocal = (...a) => { window.__k3681reads = (window.__k3681reads || 0) + 1; return Promise.resolve({ state: 'ok', aerodromes: {} }) }; return true }", word)
+        r = c.js(_D423_CLICK, {})
+        c.wait(1200)
+        got = c.js(r"""(href) => { const a = [...document.querySelectorAll('.mp-follow [data-follow-charts] .mp-fl-open')].find(e => e.getAttribute('href') === href);
+          return { kept: document.querySelectorAll('.mp-follow [data-follow-charts] [data-chart-kept]').length, link: !!a, calls: window.__d418.length,
+            said: (a?.closest('li')?.textContent || '').replace(/\s+/g, ' ') } }""", r['href'])
+        c.eq([got['kept'], got['link'], got['calls']], [0, True, 1], f'« {word} »: no « gardée » line, the link kept, one call only (red before: « gardée sur ce poste »)',
+             what=word)
+        c.ok('gard' not in got['said'] and 'kept' not in got['said'] and 'gespeichert' not in got['said'] and 'guardada' not in got['said'], got['said'],
+             f'« {word} »: the row says nothing of a chart kept', what=f'{word} words')
+    c.check_errors()
+
 # SOG-0850: the charts of an invented aerodrome, as AeroDB answers them (chartUrl, chartPages, procedures, chartsLocal, chartOnly, chartOriginal), all
 # invented: LFXA, seven approaches (ILS 27 calibrated through the index of the pages), four SIDs (one chart each), five STARs (FOXTROT and GOLF on one chart)
 _D388_GEO = {'origin': 'native', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84', 'frame': 'bl', 'box': [100, 100, 500, 300],
@@ -28867,6 +28892,9 @@ def k3663(c):
     c.eq([r[1:] for r in seen], [[False, None, None, 'VACH non superposable : son calage automatique a échoué.' + cal],
                                  [False, 'pas de piste pour la caler' + cal, href, None]],
          'the heliport: the phrase on the row of its page, the inset says it has no runway to be calibrated on', what='heli')
+    own = c.js("() => { const k = document.querySelector('[data-chart-inset]'), a = k?.querySelector('[data-calibrate]'); if (!a) return null;"
+               " const r = document.createRange(); r.setStart(k.firstChild, 0); r.setEnd(k.firstChild, 1); return a.getBoundingClientRect().top - r.getBoundingClientRect().bottom >= -2 }")
+    c.eq(own, True, 'on the row of the inset, « Caler à la main » on its own line under the cause, as on the row of the page (the ergonomist, 31 Dec 2026)', what='own line')
     shot('K3663_heli')
     # 5. the witness: the inset calibrated, as before: one row per sheet, each with « Superposer »
     c.eq(again(heli=False, page=True, plan=True), [[v, True, None, None, None], [f'{v} · plan du terrain', True, None, None, None]],
