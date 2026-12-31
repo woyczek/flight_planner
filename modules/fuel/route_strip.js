@@ -2,7 +2,8 @@
 // two skeletons of a Y or Z flight, and the button that folds it. The completion does not depend on it.
 // Interface:
 //   createRouteStrip(element, host) -> { draw(scene, o), templates(on), fit(field, list), release(), destroy() }
-//     host = { t, folded() -> bool, setFolded(bool), onPick(place), onTemplate('Y' | 'Z'), moved() }
+//     host = { t, folded() -> bool, setFolded(bool), bare() -> bool, reveal(), onPick(place), onTemplate('Y' | 'Z'), moved() }
+//       folded: the pilot's choice, kept; bare: nothing to draw, folded without being kept, until reveal() (the pilot asks)
 //     fit(measure): measure() -> { edge, field, third } | null, the rectangles of the frame's header, of the route field and of the
 //       third line of its list, taken by the page; -> true when the band folded or the page scrolled (the list is then placed again)
 //     scene = { dots: [place], route: [{ lat, lon, id, label, kind: 'ad'|'point'|'radial', rule: 'VFR'|'IFR'|null, named }],
@@ -275,7 +276,7 @@ export function createRouteStrip(element, host) {
     tip = element.querySelector('.fu-rstip'),
     toggle = element.querySelector('[data-do="rstrip"]');
 
-  const shown = () => !host.folded() && !autoFolded;
+  const shown = () => !host.folded() && !autoFolded && !host.bare();
 
   function redraw() {
     if (!body.hidden && svg.clientWidth) spots = paint(svg, scene, view, say('mEmpty'), calm);
@@ -370,6 +371,7 @@ export function createRouteStrip(element, host) {
     else if (e.target.closest?.('[data-do="rstrip"]')) {
       const fold = shown();
       autoFolded = false;
+      if (!fold) host.reveal();
       host.setFolded(fold);
       apply();
     }
@@ -427,7 +429,8 @@ export function createRouteStrip(element, host) {
       };
       if (reset) view.box = null;
       tip.hidden = true;
-      redraw();
+      if (body.hidden === shown()) apply();
+      else redraw();
     },
     /** The skeletons shown or not (the page says when no route is written). */
     templates(on) {

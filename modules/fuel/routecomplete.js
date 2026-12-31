@@ -84,6 +84,8 @@ export function createRouteComplete(host) {
         t,
         folded: host.folded,
         setFolded: host.setFolded,
+        bare: () => bare && !asked,
+        reveal: () => asked = true,
         onPick: pickPlace,
         onTemplate: template,
         moved: again
@@ -91,6 +93,28 @@ export function createRouteComplete(host) {
     }
     return strip;
   }
+
+  // nothing to draw (no place of the base around, no point but the two aerodromes): the map stays folded, unless the pilot
+  // asks for it; known from the last drawing, so that a screen drawn again does not fold and unfold. Never written anywhere
+  let bare = true,
+    asked = false;
+
+  // a gesture under way (a finger or the mouse down): what opens above the field then would move the button being touched
+  let pressing = false;
+  const lifted = [];
+  const press = () => pressing = true,
+    lift = () => {
+      pressing = false;
+      for (const done of lifted.splice(0)) done();
+    };
+  const PRESSES = [
+    ['pointerdown', press],
+    ['pointerup', lift],
+    ['pointercancel', lift]
+  ];
+  for (const [type, on] of PRESSES) document.addEventListener(type, on, true);
+  /** Once the gesture under way is over and its click served. */
+  const handsOff = () => new Promise(done => pressing ? lifted.push(done) : done()).then(painted);
 
   /** The skeletons are offered while no route is written: the pilot's text is never replaced. */
   const offer = ta => strip?.templates(blankRoute(ta.value, host.route().dep, host.route().arr));
@@ -122,7 +146,15 @@ export function createRouteComplete(host) {
         arr: r.arr,
         known: r.points
       }).catch(() => null);
-    if (next && n === drawn && map === strip) map.draw(scene = next);
+    if (!next || n !== drawn || map !== strip) return;
+    const nothing = !next.dots.length && !next.route.some(p => p.kind !== 'ad');
+    if (nothing !== bare) {
+      await handsOff();
+      if (n !== drawn || map !== strip) return;
+      // never while the field has the cursor: it would jump under the pilot's words; the drawing on leaving it does it
+      if (document.activeElement !== field()) bare = nothing;
+    }
+    map.draw(scene = next);
   }
 
   /** The lines of the list shown on the map, without moving it. */
@@ -364,9 +396,11 @@ export function createRouteComplete(host) {
     if (e.target?.dataset?.k !== 'rtext' || box()?.contains(e.relatedTarget)) return;
     taken = null;
     mode = null;
-    strip?.release();
+    // a map folded by itself comes back once the gesture that left the field is over
+    const map = strip;
+    handsOff().then(() => map && map === strip && document.activeElement !== field() && map.release());
     read(e.target);
-    if (scene && strip) strip.draw(scene);
+    if (strip) draw();
   }
 
   return {
@@ -378,7 +412,10 @@ export function createRouteComplete(host) {
     draw,
     /** The text as the reader takes it: the blanks of a skeleton are not words of the route. */
     readable: text => holesOf(text).length ? withoutHoles(text) : text,
-    stop: () => strip?.destroy(),
+    stop: () => {
+      for (const [type, on] of PRESSES) document.removeEventListener(type, on, true);
+      strip?.destroy();
+    },
     texts: TX
   };
 }
