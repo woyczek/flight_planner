@@ -325,6 +325,8 @@
       soft: [...(ifr && f?.band === 'low' ? ['fra-rad'] : [])]
     };
   }
+  // la famille du type (la première lettre de sa description : H hélicoptère, G autogire…), UNE seule lecture (`classify(type).family`, la base des types ; un type inconnu n'a pas de famille)
+  const familyOf = (api, type) => call(async () => (await api.aircraft()).classify(type).family);
   async function build(flight, ctx) {
     const f = parse(flight);
     if (!f) return none('bad-flight');
@@ -675,6 +677,10 @@
     MIN_SAMPLES,
     zonesOfAerodromes,
     layersOf,
+    /** Vrai si un vol fait avec ce type demande les hélistations (la règle de `layersOf`, pour qui n'a que l'aéronef : les cases des terrains de la Carte). */
+    heliportsOf: async (api, type) => layersOf({
+      family: await familyOf(api, type)
+    }).heliports.length > 0,
     rulesOf,
     need,
     offer,
@@ -685,8 +691,8 @@
     /** `need` avec ce que lit `context` : la forme que câblera le premier écran. */
     of: async (api, launcher, flight) => {
       const type = parse(flight)?.type,
-        // la famille du type (la première lettre de sa description : H hélicoptère, G autogire…), UNE seule lecture (`classify(type).family`, la base des types ; un type inconnu n'a pas de famille) : seulement quand le vol porte un type
-        family = type ? await call(async () => (await api.aircraft()).classify(type).family) : null,
+        // seulement quand le vol porte un type
+        family = type ? await familyOf(api, type) : null,
         ctx = {
           ...(await context(api, launcher)),
           ...(typeof family === 'string' ? {

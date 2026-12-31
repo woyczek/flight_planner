@@ -237,17 +237,17 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-circ-lg li{display:flex;align-items:center;gap:8px;min-height:22px}
 [data-module="maps"] .mp-circ-lg i{flex:none;display:flex;gap:2px;width:52px;height:12px} /* la place de trois échantillons d'encre (vfr.js circLegendSync) : toutes les lignes alignées */
 [data-module="maps"] .mp-circ-lg canvas{display:block;width:28px;height:12px}
-/* la ligne « Terrains » en tête des couches, sans case, et les signes des terrains (layers.js adLegendSync ; l'ergonome, 23/12, K2934) : le signe dans la colonne des cases
-   (la place d'une case : 20 px, frame/design/primitives.css, et les marges du navigateur à la souris ; 18 px sans marge au doigt), le mot dans celle des libellés, à leur encre */
+/* la ligne « Terrains » en tête des couches et, sous elle, une case par signe de terrain (layers.js adLegendSync ; l'ergonome, 23/12 K2934 et 31/12 K3558) : la case
+   dans la colonne des cases, puis le signe et son mot, à l'encre des libellés */
 [data-module="maps"] .mp-layers .mp-ad-row{grid-column:1/-1;display:flex;align-items:center;min-height:32px;margin-top:8px} /* la marge des titres de groupe (.mp-lm-title) */
-[data-module="maps"] .mp-layers .mp-ad-shut{grid-column:1/-1;display:block;margin:0 0 4px} /* K3336 : sous « Terrains · toujours affichés », les terrains fermés */
+[data-module="maps"] .mp-layers .mp-ad-shut{grid-column:1/-1;display:block;margin:0 0 4px} /* K3336 : sous « Terrains », les terrains fermés */
 [data-module="maps"] .mp-layers .mp-xp-lg{grid-column:1/-1;display:flex;align-items:center;gap:6px;margin:4px 0} /* K3337 : une zone sans réseau officiel à l'écran, ses points lus dans X-Plane ; son signe devant les mots, le trait pointillé atténué des voies (l'ergonome, 30 déc. 2026) */
 [data-module="maps"] .mp-layers .mp-xp-sign{flex:none}
 [data-module="maps"] .mp-layers .mp-xp-lg[hidden]{display:none}
 [data-module="maps"] .mp-ad-lg{grid-column:1/-1;list-style:none;margin:0 0 6px;padding:0}
 [data-module="maps"] .mp-ad-lg[hidden]{display:none}
-[data-module="maps"] .mp-ad-lg li{display:flex;align-items:center;gap:8px;min-height:24px}
-[data-module="maps"] .mp-ad-lg i{flex:none;display:flex;justify-content:center;width:20px;margin:0 3px 0 4px}
+[data-module="maps"] .mp-layers .mp-ad-lg label{min-height:24px}
+[data-module="maps"] .mp-ad-lg i{flex:none;display:flex;justify-content:center;width:28px}
 [data-module="maps"] .mp-ad-lg canvas{display:block;flex:none}
 /* SOG-0845 : la case garde sa taille, à la souris comme au doigt (un libellé sur deux lignes la faisait rétrécir) */
 [data-module="maps"] .mp-layers input[type="checkbox"]{flex:none}
@@ -258,7 +258,7 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
   [data-module="maps"] .mp-layers label{min-height:var(--sog-touch)}
   [data-module="maps"] .mp-layers label:not(.mp-l-main):not(.mp-l-detail){height:36px;min-height:36px;padding:0;line-height:1.15;box-sizing:border-box}
   [data-module="maps"] .mp-layers input[type="checkbox"]{width:18px;height:18px;margin:0}
-  [data-module="maps"] .mp-ad-lg i{width:18px;margin:0}
+  [data-module="maps"] .mp-ad-lg{margin-bottom:0} /* D377 : ses rangées à cases suivent les autres, une tous les 36 px */
 }
 [data-module="maps"] .mp-layers .mp-l-main{grid-column:1/-1;align-items:flex-start;border-bottom:1px solid var(--sog-border);margin-bottom:4px;padding-bottom:4px;font-weight:600}
 [data-module="maps"] .mp-layers .mp-l-main small{display:block;font-weight:400}

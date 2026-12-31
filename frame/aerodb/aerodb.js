@@ -2735,6 +2735,8 @@
       /** Les pays de codes d'aérodromes (A7, 23 déc. 2026 ; frame/aerodb/flight_need.js) : `await zonesOfAerodromes(codes)` → { zones: [identifiants de zones, triés, sans doublon, 60 au plus], unknown: [codes sans pays] } ;
        *  codes en majuscules, 100 au plus, doublons ignorés ; le pays vient de `reference.preview` (la liste livrée, la base du poste), jamais d'un préfixe ; sans réseau, n'écrit rien ; ne rejette que si flight_need.js ne se charge pas (comme les autres renvois). */
       zonesOfAerodromes: codes => loadOwn('flight_need.js', 'AeroDBFlightNeed').then(N => N.zonesOfAerodromes(api, codes)),
+      /** Vrai si un vol fait avec ce type d'aéronef demande les hélistations (un hélicoptère ; flight_need.js `layersOf`) : `await heliportsOf('EC35')`. */
+      heliportsOf: type => loadOwn('flight_need.js', 'AeroDBFlightNeed').then(N => N.heliportsOf(api, type)),
       /** La phrase « usage personnel non coché » (frame/aerodb/personal_text.js, l'ergonome, 24 déc. 2026 : une constante pour les procédures et pour le besoin d'un vol) : `(await aerodb.personalText()).line(['EGLL'], 'fr')` → « EGLL : usage personnel non coché. » ; jusqu'à trois noms, au-delà deux noms et « n autres ». */
       personalText: () => loadOwn('personal_text.js', 'AeroDBPersonalText'),
       /** La phrase de l'offre d'un pays entier (frame/aerodb/offer_text.js, l'ergonome, 28 déc. 2026) : `(await aerodb.offerText()).line(nomDuPays, lang)`. */

@@ -347,6 +347,12 @@ export function layerDefaults(B) {
     cities: !!B.cities || E('agglos'),
     graticule: E('graticule'),
     altn: true,
+    // the boxes of « Terrains » (the signs of the aerodromes): all ticked, the heliports for a helicopter only (baseLayers)
+    adfHard: true,
+    adfNoPaved: true,
+    adfWater: true,
+    adfMilPriv: true,
+    adfHeli: false,
     // axes AAR et tracks NAT : d'origine en CAM seulement
     aar: B.id === 'v3-cam',
     nat: B.id === 'v3-cam',
@@ -373,6 +379,7 @@ export const modeKey = () => S?.missionId ? 'mission' : viewMode();
  *  maximale (tout ce que son profil montre, comme avant le curseur) et le curseur l'allège. */
 export const baseLayers = () => ({
   ...layerDefaults(profileBase()),
+  adfHeli: !!S.heliFlight,
   ...(S.missionId ? {} : S.repoProfiles?.[viewMode()]?.layers || {}),
   ...(S.missionId ? {
     detail: 4,
@@ -473,7 +480,7 @@ export function setLayer(key, value, keep = false) {
   }
   saveUi();
   if (key === 'cov' || key ===
-    'pelican'
+    'pelican' || key?.startsWith('adf')
   ) { // la couche n'entre pas dans le profil d'affichage : ni données relues ni profil refait (les pélicandromes sont lus au montage)
     schedule();
     return got('tune')?.tuneVis();
@@ -511,7 +518,7 @@ export function layersHtml(ctx) {
 <div class="mp-layer-cx"><label class="mp-l-detail" title="${esc(ctx.t(TX.detailHelp))}">${esc(ctx.t(TX.detail))} <span class="mp-cx-end" data-cx-end="less">${esc(ctx.t(TX.cxLess))}</span><input type="range" min="-4" max="4" step="1" data-layer="detail" aria-describedby="mp-detail-help"><span class="mp-cx-end" data-cx-end="more">${esc(ctx.t(TX.cxMore))}</span></label>
 <span id="mp-detail-help" class="f-muted mp-l-help">${esc(ctx.t(TX.detailHelp))}</span></div>
 <div class="mp-layer-set">
-<span class="mp-ad-row">${esc(ctx.t(TX.adLayer))} · ${esc(ctx.t(TX.adAlways))}</span><small class="f-muted mp-ad-shut" data-ad-shut>${esc(ctx.t(TX.adShutNote))}</small><ul class="mp-ad-lg" data-ad-lg hidden></ul>
+<span class="mp-ad-row">${esc(ctx.t(TX.adLayer))}</span><small class="f-muted mp-ad-shut" data-ad-shut>${esc(ctx.t(TX.adShutNote))}</small><ul class="mp-ad-lg" data-ad-lg hidden></ul>
 ${LAYER_KEYS.filter(k => k !== 'corridor' && (k !== 'cov' || covAvail())).map(k => `<label${k === 'circ' ? ' class="mp-circ-row"' : ''}><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>${k === 'circ' ? '<ul class="mp-circ-lg" data-circ-lg hidden></ul>' : k === 'vrp' ? '<ul class="mp-circ-lg" data-vrp-lg hidden></ul>' : ''}${ZOOM_UNDER[k] ? `<small class="mp-l-under" id="mp-under-${k}" data-under="${k}" hidden></small>` : ''}`).join('')}
 <small class="f-muted mp-xp-lg" data-xp-lg hidden><svg class="mp-xp-sign" viewBox="0 0 22 6" width="22" height="6" aria-hidden="true"><line x1="1" y1="3" x2="21" y2="3" stroke="currentColor" stroke-width="1.5" stroke-dasharray="1.5 3"/></svg><span>${esc(ctx.t(TX.xpSource))}</span></small>
 <div class="mp-layer-mission" role="group" aria-labelledby="mp-lm-title" hidden><span id="mp-lm-title" class="mp-lm-title">${esc(ctx.t(TX.byMission))}</span>
@@ -520,8 +527,9 @@ ${MISSION_KEYS.map(k => `<label data-lm="${k}" hidden><input type="checkbox" dat
 }
 /** Cases et curseur du contenu selon les couches du mode ; écrits seulement s'ils changent. Le groupe « Selon le vol » ne dessine
  *  que les cases dont la donnée est sur l'appareil, et se cache sans aucune. */
-/** The signs of the aerodromes under the line « Terrains » (K2857, the ergonomist, 23 Dec 2026): one sample each, painted by the Map's painter (drawAerodrome), in the
- *  column of the boxes, and one word in the column of the labels, at their ink (style.js .mp-ad-lg; K2934) — the — the surfaces from AeroDB (`surfaceWord`, form 'full'; absent, the line is left out: no word of ours in its place), the others from TX. */
+/** The signs of the aerodromes under the line « Terrains » (K2857, the ergonomist, 23 Dec 2026): one row each — its box (K3558, 31 Dec 2026), a sample painted by the
+ *  Map's painter (drawAerodrome) and one word at the ink of the labels (style.js .mp-ad-lg; K2934) — the surfaces from AeroDB (`surfaceWord`, form 'full'; absent, the row is
+ *  left out: no word of ours in its place), the others from TX. */
 const AD_LG = [
   ['hard', {
     hardLen: 1500,
@@ -545,6 +553,41 @@ const AD_LG = [
   }, TX.adHeliKind]
 ];
 
+/** The kind of an aerodrome, the row of the legend whose box shows it: read as drawAerodrome paints it (the H, the anchor, then the pale sign of a military or
+ *  private field, then a known paved runway). */
+const adKind = a => a.type === 'HP' ? 'heli' : a.water ? 'water' : a.state || !window.SiaAero.adPublic(a) ? 'milPriv' : a.hardLen > 0 ?
+  'hard' : 'noPaved';
+/** The key of the box of each row: kept with the other layers of the mode. */
+const AD_BOX = Object.freeze({
+  hard: 'adfHard',
+  noPaved: 'adfNoPaved',
+  water: 'adfWater',
+  milPriv: 'adfMilPriv',
+  heli: 'adfHeli'
+});
+/** The box « Hélistation » is ticked by default when the flight's aircraft is a helicopter: AeroDB's own rule of the flight need (`aerodb.heliportsOf`,
+ *  flight_need.js layersOf), asked once per type; the answer fills the boxes and draws again. */
+function heliRead() {
+  const t = String(S.route?.flight?.aircraft?.type || '').trim().toUpperCase();
+  if (t === (S.heliType || '')) return;
+  S.heliType = t;
+  Promise.resolve(t ? S.ctx.aerodb?.heliportsOf?.(t) : false).catch(() => false).then(v => {
+    if (!S || S.heliType !== t || !!v === !!S.heliFlight) return;
+    S.heliFlight = !!v;
+    if (S.dpanel === 'layers') fillLayers();
+    schedule();
+  });
+}
+/** a → true: an aerodrome the boxes of « Terrains » hide. The flight's aerodromes (departure, arrival, alternates), the one the pilot pinned and the one
+ *  consulted are never hidden. Read once per drawing. */
+export function adHidden() {
+  heliRead();
+  const L = layersNow(),
+    r = S.route?.flight?.route || {},
+    own = new Set([r.dep, r.arr, ...[r.altn].flat(), S.vfrPin, S.consult?.icao].map(k => String(k || '').toUpperCase()).filter(Boolean));
+  return a => L[AD_BOX[adKind(a)]] === false && !own.has(MapsRender.adCode(a));
+}
+
 function adLegendSync() {
   const ul = S.layersEl?.querySelector('[data-ad-lg]'),
     A = S.ctx?.aerodb,
@@ -557,7 +600,9 @@ function adLegendSync() {
   if (ul.dataset.key === key) return;
   ul.dataset.key = key;
   ul.hidden = !rows.length;
-  ul.innerHTML = rows.map(([k, , t]) => `<li data-lg="${k}"><i aria-hidden="true"><canvas></canvas></i><span>${esc(t)}</span></li>`).join('');
+  ul.innerHTML = rows.map(([k, , t]) =>
+    `<li data-lg="${k}"><label><input type="checkbox" data-layer="${AD_BOX[k]}"><i aria-hidden="true"><canvas></canvas></i><span>${esc(t)}</span></label></li>`
+  ).join('');
   const dpr = window.devicePixelRatio || 1;
   ul.querySelectorAll('canvas').forEach((cv, i) => {
     const w = 28,
@@ -582,6 +627,8 @@ function adLegendSync() {
 }
 
 export function fillLayers() {
+  heliRead();
+  adLegendSync(); // first: its boxes are filled with the others
   const L = layersNow();
   let any = false;
   for (const lab of S.layersEl.querySelectorAll('[data-lm]')) {
@@ -633,7 +680,6 @@ export function fillLayers() {
     }
   }
   circLegendSync(); // les lignes à échantillon sous « Points de report VFR » et « Tours de piste VFR »
-  adLegendSync();
   // une zone sans réseau officiel à l'écran, ses points et ses voies lus dans X-Plane (S.xpShown, posé par draw.js) : la ligne de légende le dit, sinon rien (l'ergonome, 29 déc. 2026)
   const xpLg = S.layersEl?.querySelector('[data-xp-lg]');
   if (xpLg && xpLg.hidden === !!S.xpShown) xpLg.hidden = !S.xpShown;

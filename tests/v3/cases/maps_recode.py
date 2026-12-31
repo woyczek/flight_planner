@@ -16147,7 +16147,8 @@ def d377(c):
     c.eq(steps, [36], f'the rows follow each other every 36 px in each block, two-line labels included, a line under a row left out — tops {tops}, lines under {gaps}', what='row steps')
     cells = c.js("""() => [...document.querySelectorAll('.mp-layers label')].filter(l => l.offsetParent && l.querySelector('input[type=checkbox]') && !l.matches('.mp-l-main, .mp-l-detail'))
       .map(l => { const r = l.getBoundingClientRect(), g = l.closest('.mp-layers').getBoundingClientRect(), cols = getComputedStyle(l.closest('.mp-layers')).gridTemplateColumns.split(' ').length;
-        return [Math.round(r.width), l.matches('.mp-circ-row') ? Math.round(g.width) : Math.round((g.width - (cols - 1) * 16) / cols)] })""")
+        return [Math.round(r.width), l.matches('.mp-circ-row') || l.closest('.mp-ad-lg') ? Math.round(g.width) : Math.round((g.width - (cols - 1) * 16) / cols)] })""")
+    # the rows of the signs of « Terrains » run across both columns too (K3558)
     # « Tours de piste VFR » is on a row of its own across both columns, its legend under it (the ergonomist, 18 Dec 2026, K2005): its target is that row
     c.ok(all(abs(a - b) <= 2 for a, b in cells), str(cells), 'the label (the target) takes the whole width of its column (of the panel, for « Tours de piste VFR »)')
     # the whole row is the target: a tap on the right end of a label's row, away from the box, toggles its box
@@ -17876,7 +17877,7 @@ def k3334(c):
     c.check_errors()
 
 
-@case('K3336', 'Layers: under « Terrains · toujours affichés », one line says that closed airfields are NOT drawn and that the search finds them (four languages) — '
+@case('K3336', 'Layers: under « Terrains », one line says that closed airfields are NOT drawn and that the search finds them (four languages) — '
       '« n\'est plus dessiné » is never a silence', 'D', tags=('maps', 'sheet'), designs=('standard',), screens=True, night=False, langs4=True,
       rule='The ergonomist, 29 Dec 2026, on sog-closed-1230: « la ligne « Terrains · toujours affichés » des Couches devient fausse pour eux » — a line under this title, '
            'her words in four languages')
@@ -17893,7 +17894,7 @@ def k3336(c):
     g = c.js("""() => { const r = document.querySelector('.mp-dbody .mp-ad-row'), n = document.querySelector('.mp-dbody [data-ad-shut]'), b = e => e && e.getBoundingClientRect();
       return { text: n ? n.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() : null, under: n ? b(n).top >= b(r).bottom - 1 : null, shown: !!n && window.__t.shown(n) } }""")
     c.eq(g['text'], want, 'the line says it, in the ergonomist\'s words (red before: none)', what='line')
-    c.eq([g['under'], g['shown']], [True, True], 'under the title « Terrains · toujours affichés », shown', what='place')
+    c.eq([g['under'], g['shown']], [True, True], 'under the title « Terrains », shown', what='place')
     c.js("() => { document.querySelector('.mp-dbody [data-ad-shut]').scrollIntoView({ block: 'center' }); return true }")
     c.wait(300)
     c.shot(f'K3336_closed_legend_{c.width}_{c.lang}.png')
@@ -24804,7 +24805,7 @@ _K2378_HELI = [{'icao': '', 'id': 'HOPITAL INVENTE DE TESTVILLE', 'type': 'HP', 
       rule="The user, 22 Dec 2026: « impossible de cliquer … sur l'heliport hospitalier de Caen » (« le clic sur le (H) est sans effet. à part afficher les couches "
            "d'espaces aériens »); the ergonomist, by the relay: « Le clic n'est JAMAIS inerte […] Pas d'écran jumeau, pas d'étiquette inventée sur la Carte. »")
 def k2378(c):
-    ui = {'preset': 'vfr', 'layers': {}}
+    ui = {'preset': 'vfr', 'layers': {'vfr': {'adfHeli': True}}}   # the box « Hélistation » of Couches ticked by the pilot (K3558)
     kind = {'fr': 'Hélistation', 'en': 'Heliport', 'de': 'Hubschrauberlandeplatz', 'es': 'Helipuerto'}[c.lang]
     none = {'fr': 'Pas de code pour cette hélistation : sa carte ne peut pas être cherchée. La liste des hélistations du SIA peut donner son code.',
             'en': 'No code for this heliport: its chart cannot be looked up. The SIA list of heliports can give its code.',
@@ -24856,7 +24857,7 @@ def k2378(c):
       rule="The ergonomist, 22 Dec 2026: « la phrase « Tour de piste non lu pour ce terrain. Consultez la VAC. » ne se montre que là où il y a une VAC à consulter. Pour une "
            "hélistation (type HP) dont RIEN n'a été lu : aucune ligne de tour de piste […] On ne cache jamais un tracé lu. »")
 def k2379(c):
-    ui = {'preset': 'vfr', 'layers': {}}
+    ui = {'preset': 'vfr', 'layers': {'vfr': {'adfHeli': True}}}   # the box « Hélistation » of Couches ticked by the pilot (K3558)
     c.open('maps?view=-1.31,47.045,-1.29,47.055', docs=fdocs(flight()) + [['cache/maps/ui.json', ui, 'cache']], flight=False, airfields=True,
            aero_extra={'aerodromes': _K184X_HELI, 'cells': _COV_CELLS}, wait=False)
     c.ready('maps', sheet=True)
@@ -26137,7 +26138,7 @@ _K2698_LABEL = r"""(k) => (window.__mpTexts || []).filter(t => t === k || t.star
       rule="The relay, 23 Dec 2026, on K2697_vfr_z10_390.png: « au centre, XXUL n'est qu'un petit rond, sans code » — the place a public aerodrome's symbol reserves "
            "(1.95 times its size, SOG-0569) took the label's two places (1.9 times, below and above): the label of an open aerodrome was silent off the route")
 def k2698(c):
-    ui = {'preset': 'vfr', 'layers': {}}
+    ui = {'preset': 'vfr', 'layers': {'vfr': {'adfHeli': True}}}   # the box « Hélistation » of Couches ticked by the pilot (K3558)
     c.open('maps', docs=fdocs(flight(route=_K2695_FLIGHT)) + [['cache/maps/ui.json', ui, 'cache']], flight=False, aero_extra=_K2698_EXTRA, wait=False)
     c.ready('maps', sheet=True)
     c.js(_K184X_IMPORT)
@@ -26342,19 +26343,21 @@ _K2934_READ = r"""() => { const L = window.__mp.S.layersEl, set = L.querySelecto
   head = set?.querySelector('.mp-ad-row'), sp = t => (t || '').replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim(),
   painted = cv => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n };
   return { first: first === head, box: !!head?.querySelector('input'), head: sp(head?.textContent), shown: !!ul && !ul.hidden,
+    boxes: ul ? [...ul.querySelectorAll('li')].map(li => li.querySelectorAll('label > input[type="checkbox"]').length) : [],
     lines: ul ? [...ul.querySelectorAll('li')].map(li => [li.dataset.lg, sp(li.textContent), [...li.querySelectorAll('canvas')].map(painted)]) : [],
     all: sp(L.textContent), calls: window.__k2934 || [] } }"""
 # where the signs and the words stand against the first box of the group and its label (centres and left edges in CSS pixels), and their computed inks
-_K2934_ALIGN = r"""() => { const L = window.__mp.S.layersEl, ul = L.querySelector('[data-ad-lg]'), lab = ul.closest('.mp-layer-set').querySelector('label input[data-layer]').closest('label'),
+_K2934_ALIGN = r"""() => { const L = window.__mp.S.layersEl, ul = L.querySelector('[data-ad-lg]'), lab = ul.closest('.mp-layer-set').querySelector(':scope > label input[data-layer]').closest('label'),
   box = lab.querySelector('input').getBoundingClientRect(), tn = [...lab.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()), rg = document.createRange();
   rg.setStart(tn, tn.textContent.length - tn.textContent.trimStart().length); rg.setEnd(tn, tn.textContent.length); const tr = [...rg.getClientRects()].find(r => r.width > 0);
-  return { box: box.left + box.width / 2, text: tr.left, ink: getComputedStyle(lab).color, size: getComputedStyle(lab).fontSize,
-    rows: [...ul.querySelectorAll('li')].map(li => { const c = li.querySelector('canvas').getBoundingClientRect(), s = li.querySelector('span'), w = document.createRange();
-      w.selectNodeContents(s); const r = w.getClientRects()[0]; return [li.dataset.lg, c.left + c.width / 2, r.left, getComputedStyle(s).color, getComputedStyle(s).fontSize] }) } }"""
+  return { box: box.left + box.width / 2, ink: getComputedStyle(lab).color, size: getComputedStyle(lab).fontSize,
+    rows: [...ul.querySelectorAll('li')].map(li => { const b = li.querySelector('input').getBoundingClientRect(), c = li.querySelector('canvas').getBoundingClientRect(),
+      s = li.querySelector('span'), w = document.createRange(); w.selectNodeContents(s); const r = w.getClientRects()[0];
+      return [li.dataset.lg, b.left + b.width / 2, c.left, r.left, getComputedStyle(s).color, getComputedStyle(s).fontSize] }) } }"""
 
 
-@case('K2934', 'Couches: the line « Terrains » at the head of the group, without a box, « toujours affichés » beside it, and under it the five signs of the aerodromes '
-      'painted by the Map\'s painter with one word each', 'K', tags=('maps',), designs=('standard',), night=False,
+@case('K2934', 'Couches: the line « Terrains » at the head of the group, without a box of its own, and under it the five signs of the aerodromes painted by the '
+      'Map\'s painter, each with its box and one word', 'K', tags=('maps',), designs=('standard',), night=False,
       rule='The ergonomist, 23 Dec 2026 (K2857): the signs of the aerodromes are read in Couches, at the head of the group, on the model of the lines under '
            '« Tours de piste VFR »; the words: « piste revêtue », « sans piste revêtue connue », « plan d\u2019eau », « militaire ou privé », « hélistation »; '
            'never « herbe » (a field without a known paved runway may be of earth, sand or unknown)')
@@ -26367,9 +26370,10 @@ def k2934(c):
     # the lines were painted when the sheet was built, before the spy: the key forgotten, the sheet filled again by its own function, so the spy sees the painter
     c.js("async () => { delete window.__mp.S.layersEl.querySelector('[data-ad-lg]').dataset.key; (await import('/modules/maps/layers.js')).fillLayers(); return true }")
     r = c.js(_K2934_READ)
-    c.ok(r['first'] and not r['box'], r, 'the line « Terrains » is the first of the group and has no box (no box checked and greyed)')
-    # by hand, the words of the ergonomist (the head in ordinary ink beside « Terrains »)
-    c.eq(r['head'], 'Terrains · toujours affichés', 'the head: « Terrains » and « toujours affichés »', what='head')
+    c.ok(r['first'] and not r['box'], r, 'the line « Terrains » is the first of the group and has no box of its own')
+    # the ergonomist (31 Dec 2026, K3558): a box by sign, the title no longer says « toujours affichés »
+    c.eq(r['head'], 'Terrains', 'the head: « Terrains »', what='head')
+    c.eq(r['boxes'], [1] * 5, 'one box on each line', what='boxes')
     c.eq([[k, t] for k, t, _ in r['lines']], [['hard', 'Piste revêtue'], ['noPaved', 'Sans piste revêtue connue'], ['water', 'Plan d\u2019eau'],
          ['milPriv', 'Militaire ou privé'], ['heli', 'Hélistation']], 'five lines, one word each, in the order of the ergonomist', what='lines')
     c.ok(all(len(cv) == 1 and cv[0] > 20 for _, _, cv in r['lines']), r['lines'], 'one sample painted on each line')
@@ -26380,9 +26384,9 @@ def k2934(c):
     m = c.js("() => { const L = window.__mp.S.layersEl, px = e => e ? getComputedStyle(e).marginTop : null; return [px(L.querySelector('.mp-ad-row')), px(L.querySelector('.mp-lm-title'))] }")
     c.ok(m[0] is not None and m[0] == m[1] and m[0] != '0px', m, 'the title « Terrains » has the top margin of the title « Selon le vol »', what='top margin of the title')
     a = c.js(_K2934_ALIGN)
-    c.ok(all(abs(x - a['box']) <= 1.5 for _, x, _, _, _ in a['rows']), a, 'each sign centred on the column of the boxes (1.5 px)', what='signs on the boxes')
-    c.ok(all(abs(x - a['text']) <= 2 for _, _, x, _, _ in a['rows']), a, 'each word on the left edge of the labels (2 px)', what='words on the labels')
-    c.ok(all(ink == a['ink'] and size == a['size'] for _, _, _, ink, size in a['rows']), a, 'each word at the ink and size of the labels', what='ink of the words')
+    c.ok(all(abs(x - a['box']) <= 1.5 for _, x, _, _, _, _ in a['rows']), a, 'each box in the column of the boxes (1.5 px)', what='boxes aligned')
+    c.ok(all(x == a['rows'][0][2] and w == a['rows'][0][3] and x < w for _, _, x, w, _, _ in a['rows']), a, 'the signs one under the other, then the words', what='signs and words')
+    c.ok(all(ink == a['ink'] and size == a['size'] for _, _, _, _, ink, size in a['rows']), a, 'each word at the ink and size of the labels', what='ink of the words')
     c.ok(not re.search(r'herbe|grass|gras\b|hierba', r['all'], re.I), r['all'][:300], 'never « herbe » in the sheet (guard)')
     # the eye, once, on the dense bench (the ergonomist): the five aerodromes of the bench on the Map above the sheet, by day then by night
     c.js("() => { window.__mp.S.map.jumpTo({ center: [-0.70, 46.41], zoom: 10 }); window.__mp.S.layersEl.querySelector('[data-ad-lg] li:last-child').scrollIntoView({ block: 'end' }); return true }")
@@ -28115,4 +28119,98 @@ def k3635(c):
     c.js(f"""async () => {{ const O = await import('/modules/maps/chart_overlay.js'); O.unlay(); await O.layAgain({{ icao: 'LFXC', sha256: '{b}', page: 2, drawing: '' }}); return true }}""")
     c.until("() => !!window.__mp.S.laid", timeout=8000, what='laid again')
     c.eq(c.js("() => window.__mp.S.laid.title"), want[3], 'laid again at the mount: the same name', what='layAgain')
+    c.check_errors()
+
+
+# K3558: the five kinds of the legend of « Terrains », one invented aerodrome each (codes en X : aucun terrain réel), beside the flight's two
+_K3558_ADS = [
+    {'icao': 'LFXC', 'name': 'TERRAIN INVENTE DEPART', 'type': 'AD', 'lat': 46.40, 'lon': -0.70, 'elev': 110, 'hardLen': 1500, 'public': True},
+    {'icao': 'LFXD', 'name': 'TERRAIN INVENTE ARRIVEE', 'type': 'AD', 'lat': 46.45, 'lon': -0.55, 'elev': 120, 'hardLen': 0, 'public': False},
+    {'icao': 'XXHD', 'name': 'TERRAIN INVENTE REVETU', 'type': 'AD', 'lat': 46.47, 'lon': -0.82, 'elev': 130, 'hardLen': 1200, 'public': True},
+    {'icao': 'XXNP', 'name': 'TERRAIN INVENTE SANS PISTE', 'type': 'AD', 'lat': 46.33, 'lon': -0.82, 'elev': 130, 'hardLen': 0, 'public': True},
+    {'icao': 'XXWA', 'name': 'PLAN D EAU INVENTE', 'type': 'AD', 'lat': 46.33, 'lon': -0.55, 'elev': 90, 'hardLen': 0, 'water': True, 'public': True},
+    {'icao': 'XXMP', 'name': 'TERRAIN INVENTE PRIVE', 'type': 'AD', 'lat': 46.47, 'lon': -0.68, 'elev': 100, 'hardLen': 900, 'public': False},
+    {'icao': 'XXHP', 'name': 'HELISTATION INVENTEE', 'type': 'HP', 'lat': 46.31, 'lon': -0.68, 'elev': 100, 'hardLen': 0, 'public': True}]
+_K3558_BOXES = ('adfHard', 'adfNoPaved', 'adfWater', 'adfMilPriv', 'adfHeli')
+_K3558_READ = """() => { const S = window.__mp.S, L = S.layersEl, mine = ['LFXC', 'LFXD', 'XXHD', 'XXNP', 'XXWA', 'XXMP', 'XXHP'];
+  return { boxes: ['adfHard', 'adfNoPaved', 'adfWater', 'adfMilPriv', 'adfHeli'].map(k => L?.querySelector('[data-ad-lg] input[data-layer="' + k + '"]')?.checked ?? null),
+    drawn: [...new Set((S.adHits || []).map(h => window.MapsRender.adCode(h.a)).filter(k => mine.includes(k)))].sort() } }"""
+
+
+def _k3558_open(c, craft=None):
+    f = flight()   # invented LFXC → LFXD
+    f['route'] = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 46.45, 'lon': -0.55}],
+                  'distanceNm': 7, 'trackDeg': 65}
+    f.pop('aircraft', None)
+    if craft:
+        f['aircraft'] = {'type': craft, 'registration': 'F-XXXX'}
+    # the type base (invented records): AeroDB reads « helicopter » there
+    base = ['AircraftDB/aircraft_db.json', {'EC35': {'description': 'H2T'}, 'C172': {'description': 'L1P'}}, 'document']
+    c.open('maps', docs=fdocs(f) + [base, ['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, airfields=True,
+           aero_extra={'aerodromes': _K3558_ADS, 'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.page.add_style_tag(content='#fNotes{display:none!important}')
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+
+
+def _k3558_at(c, want, what, msg):
+    """The Map on the seven aerodromes at a zoom where the profile lights every kind, the sheet Couches open: the five boxes and the aerodromes drawn."""
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [-0.68, 46.39], zoom: 10 }); return true }")
+    if not c.js("() => window.__mp.S.dpanel === 'layers'"):
+        c.tap('[data-mp="layers"]')
+    c.wait(1800)
+    got = c.js(_K3558_READ)
+    c.eq([got['boxes'], got['drawn']], [want[0], sorted(want[1])], msg, what=what)
+
+
+def _k3558_box(c, key):
+    c.js("k => { window.__mp.S.layersEl.querySelector('[data-ad-lg] input[data-layer=\"' + k + '\"]')?.scrollIntoView({ block: 'center' }); return true }", key)
+    c.tap(f'.mp-dbody [data-ad-lg] input[data-layer="{key}"]')
+    c.wait(300)
+
+
+@case('K3558', 'Couches: each sign of « Terrains » is a box (paved, no known paved runway, water, military or private, heliport) that shows or hides its kind of '
+      'aerodrome; the flight\'s aerodromes are always drawn, and so is the one the pilot opens; all ticked but the heliports, ticked by default when the flight\'s '
+      'aircraft is a helicopter; the choice is kept, « Tout remettre » gives the defaults back', 'D', tags=('maps', 'sheet'), designs=('standard',), night=False,
+      screens=True,
+      rule='The ergonomist, 31 Dec 2026, on the user\'s question « plans d\'eau, hélistations… où sont ces settings (on/off) ? »: the line « Terrains » is no longer a '
+           'legend only; no line added; the heliports follow the rule of AeroDB\'s flight need (a helicopter)')
+def k3558(c):
+    if c.lang != 'fr':
+        return
+    every = ['LFXC', 'LFXD', 'XXHD', 'XXNP', 'XXWA', 'XXMP', 'XXHP']
+    plane = [True, True, True, True, False]
+    _k3558_open(c, 'C172')
+    _k3558_at(c, (plane, [k for k in every if k != 'XXHP']), 'plane', 'an aeroplane: all ticked but the heliports; the invented heliport is not drawn')
+    title = c.js("() => window.__mp.S.layersEl.querySelector('.mp-ad-row').textContent.trim()")
+    c.eq(title, 'Terrains', 'the title is « Terrains », no longer « toujours affichés »', what='title')
+    c.js("() => { window.__mp.S.layersEl.querySelector('[data-ad-lg] li:last-child')?.scrollIntoView({ block: 'end' }); return true }")
+    c.wait(400)
+    c.shot(f'K3558_boxes_{c.width}.png')
+    for key in _K3558_BOXES[:4]:
+        _k3558_box(c, key)
+    none = [False] * 5
+    _k3558_at(c, (none, ['LFXC', 'LFXD']), 'none', 'every box unticked: the departure (paved) and the arrival (private) of the flight are still drawn, alone')
+    c.shot(f'K3558_unticked_{c.width}.png')
+    # the one the pilot opens (the search opens it the same way) is drawn whatever its box
+    c.js("async () => { (await import('/modules/maps/vfr.js')).pinAd({ icao: 'XXWA', name: 'PLAN D EAU INVENTE', lat: 46.33, lon: -0.55 }); return true }")
+    c.wait(1500)
+    c.ok('XXWA' in c.js(_K3558_READ)['drawn'], c.js(_K3558_READ), 'the water area opened by the pilot is drawn, its box unticked', what='opened')
+    c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+    # kept on the device
+    kept = c.until_doc('cache/maps/ui.json', lambda d: d and any('adfWater' in m for m in (d.get('layers') or {}).values()), 'the boxes kept', timeout=8000)
+    c.eq([m.get('adfWater') for m in kept['layers'].values()], [False], 'the box of the water areas kept for the mode', what='kept')
+    c.go('fuel')
+    c.ready('fuel')
+    c.go('maps')
+    c.ready('maps', sheet=True)
+    _k3558_at(c, (none, ['LFXC', 'LFXD']), 'back', 'the Map left and opened again: the boxes as the pilot left them')
+    c.js("() => { window.__mp.S.layersEl.querySelector('[data-layers-reset]').scrollIntoView({ block: 'center' }); return true }")
+    c.tap('.mp-dbody [data-layers-reset]')
+    _k3558_at(c, (plane, [k for k in every if k != 'XXHP']), 'reset', '« Tout remettre »: the defaults again')
+    # a helicopter: the heliports ticked by default, by AeroDB's own rule
+    _k3558_open(c, 'EC35')
+    _k3558_at(c, ([True] * 5, every), 'helicopter', 'the flight in a helicopter: the heliports ticked by default and drawn')
+    _k3558_box(c, 'adfHeli')
+    _k3558_at(c, (plane, [k for k in every if k != 'XXHP']), 'helicopter unticked', 'the pilot\'s choice wins over the default')
     c.check_errors()

@@ -57,6 +57,7 @@ import {
 } from './sigmet_coupe.js'; // les SIGMET du vol en vue de plan
 import {
   layersNow,
+  adHidden,
   detailShift,
   fillLayers,
   ZOOM_UNDER
@@ -1121,7 +1122,8 @@ function draw() {
     // les terrains gardés : dessinés et prenables quels que soient leur genre et les calques (l'ergonome, 16 déc. 2026)
     kept: mission ? null : keptAds(route, S.route.altn),
     // un terrain fermé (la nature « ferme » d'AeroDB) n'est pas dessiné, sur toute carte (l'ergonome, 23 déc. 2026)
-    closed: a => S.ctx.aerodb?.natureOf?.(a) === 'ferme',
+    // ... nor is one the boxes of « Terrains » hide (layers.js adHidden)
+    closed: (off => a => S.ctx.aerodb?.natureOf?.(a) === 'ferme' || off(a))(adHidden()),
     gc: gcScreen(mission, pick, toC),
     // un vol qui nomme une mission : la vue vol, la mission en surimpression (zones en aplat léger, points à rôle ; SOG-0193 L1)
     aside: !mission && S.missionAside && S.mission ? {
