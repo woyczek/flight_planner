@@ -198,6 +198,8 @@ trajet gardé sur la période choisie. »; nothing kept at all: nothing is added
   from a register line is kept in the pilot's « Personnel » fleet `pilot/<TRI>/airline/perso/fleet.json` (registration and type of our
   base, nothing else; never a company fleet; a file that could not be read is never rewritten; no write without a trigram);
   `#aircraft?view=fleet&reg=F-XXXX` opens the Fleet searching that registration (its register line, « Créer à l'identique ») (K3551–K3553).
+  The Fleet asks the register when its search fields are LEFT (Enter, focus lost), never while typing (the user's rule of 24 Dec 2026),
+  « Recherche dans le registre français… » meanwhile (M45, M49).
 
 ## 5. The fleets
 

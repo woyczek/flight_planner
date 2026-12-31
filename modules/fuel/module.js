@@ -1831,6 +1831,7 @@ const STYLE = `
 [data-module="fuel"] .fu-acfield input::placeholder{text-transform:none}
 /* le geste de la fiche (« Créer la fiche … — Maintenance › Fiches » / « Compléter la fiche … ») : sous la ligne de l'aéronef, à la ligne au lieu de se couper */
 [data-module="fuel"] .fu-acgesture{font-size:var(--sog-fs-small,.9em);line-height:1.35}
+[data-module="fuel"] .fu-acreg{font-size:var(--sog-fs-small,.9em);line-height:1.35}[data-module="fuel"] .fu-acreg p{margin:0 0 4px}[data-module="fuel"] .fu-acreg .f-linkbtn{margin-right:12px}
 /* la liste dit « Aucun aéronef ne correspond. » : la ligne d'état sous le champ (« Aucun aéronef : cherchez-le. ») se tait le temps qu'elle est ouverte (l'ergonome, 21 déc. 2026) */
 [data-module="fuel"] .fu-acfield:has([data-acsug]:not([hidden]) [data-note="none"]) [data-acline]{visibility:hidden}
 [data-module="fuel"] .fu-svg{display:block;max-width:100%;height:auto;touch-action:manipulation}
@@ -1997,6 +1998,7 @@ function renderPlanBody() {
       <div class="f-grid fu-acfield" data-block="aircraft">
         <label class="f-field">${esc(tt(TX.aircraft))}<input data-k="ac" class="fu-code" value="${esc(acValue())}" placeholder="${esc(tt(TX.acSearch))}" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-acsug"><small class="fu-acname" data-acline></small></label>
         <div class="fu-acgesture" data-acgesture-box hidden></div>
+        <div class="fu-acreg" data-acreg aria-live="polite" hidden></div>
         <div class="fu-sug" id="fu-acsug" data-acsug role="listbox" aria-label="${esc(tt(S.ACF?.texts.listLabel || TX.aircraft))}" hidden></div>
       </div>
       <div class="f-grid fu-ads">${[['dep', TX.dep], ['arr', TX.arr], ['altn', TX.altn]].map(([k, label]) => `${k === 'arr' ? `<button type="button" class="fu-adswap" data-do="adswap" title="${esc(tt(TX.adSwap))}" aria-label="${esc(tt(TX.adSwap))}">⇄</button>` : ''}<label class="f-field">${esc(tt(label))}<input data-k="${k}" value="${esc(r[k] ?? '')}" class="fu-code" autocapitalize="characters" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-adsug"><small class="fu-adname" data-adline="${k}"></small></label>`).join('')}<div class="fu-sug" id="fu-adsug" data-adsug role="listbox" aria-label="${esc(tt(S.AD.texts.listLabel))}" hidden></div></div>
@@ -3570,7 +3572,8 @@ function acSelected() {
   const line = S.body?.querySelector('[data-acline]'),
     input = S.body?.querySelector('input[data-k="ac"]');
   if (!line) return;
-  if (input && document.activeElement !== input) input.value = acValue();
+  // le texte gardé tant que la ligne du registre le dit sous le champ (rien n'entre dans le vol sans un choix)
+  if (input && document.activeElement !== input && S.body.querySelector('[data-acreg]')?.hidden !== false) input.value = acValue();
   const a = S.flight.aircraft || {},
     sheet = S.C?.sheet,
     // une fiche d'exemple livrée : « exemple », jamais « ma fiche » ; un type gardé sans origine (un vol d'avant le champ commun) : aucun mot

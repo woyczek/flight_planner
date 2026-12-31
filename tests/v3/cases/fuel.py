@@ -24355,11 +24355,11 @@ _K3551_ROWS = [{'reg': 'F-XQRA', 'maker': 'XQAERO', 'model': 'XQ 41', 'serial': 
 _K3551_FLEET = 'pilot/ABC/airline/perso/fleet.json'
 
 
-def _k3551_launcher(c, absent=False):
+def _k3551_launcher(c, absent=False, slow=0):
     """A FAKE launcher (c.context.route on /__setup/, never a real one) answering the job aircraft/registry by its contract (five columns, no
-    name); every posted job is recorded in st['posts']."""
+    name); every posted job is recorded in st['posts']; `slow`: the job says « running » to its first `slow` polls (a big register)."""
     import urllib.parse
-    st = {'posts': []}
+    st = {'posts': [], 'polls': {}}
 
     def answer(a):
         if absent:
@@ -24379,8 +24379,10 @@ def _k3551_launcher(c, absent=False):
             body = {'job': f"j{len(st['posts'])}"}
         elif u.path.endswith('/__setup/regen/job'):
             post = st['posts'][-1] if st['posts'] else {}
+            n = st['polls'][len(st['posts'])] = st['polls'].get(len(st['posts']), 0) + 1
             res = answer(post.get('args') or {}) if (post.get('set'), post.get('verb')) == ('aircraft', 'registry') else {'ok': False}
-            body = {'id': f"j{len(st['posts'])}", 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': res}
+            body = {'id': f"j{len(st['posts'])}", 'state': 'running' if n <= st.get('slow', slow) else 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [],
+                    'result': res}
         route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
     c.context.route(re.compile(r'/__setup/'), handler)
     return st
@@ -24391,9 +24393,9 @@ def _k3551_asked(st):
     return [p.get('args') for p in st['posts'] if (p.get('set'), p.get('verb')) == ('aircraft', 'registry')]
 
 
-def _k3551_open(c, level=2, docs=(), launcher=True, absent=False):
+def _k3551_open(c, level=2, docs=(), launcher=True, absent=False, slow=0):
     c.context.route('**/AircraftDB/aircraft_types.txt', lambda r: r.fulfill(status=200, content_type='text/plain', body='# invented\nXQ41\nXQ5A\nXQ5B\n'))
-    st = _k3551_launcher(c, absent) if launcher else {'posts': []}
+    st = _k3551_launcher(c, absent, slow) if launcher else {'posts': []}
     c.open('fuel', docs=[['device/level.json', {'level': level}, 'cache'], _K3551_TYPES, *docs])
     c.settle()
     c.until(f"!!document.querySelector('{FUEL} input[data-k=\"ac\"]')", timeout=10000, what='the aircraft field on step Flight')
@@ -24429,8 +24431,12 @@ def k3551(c):
     o = c.js(_ACF_OPTS)
     c.eq([x['text'] for x in o], ['Aucun aéronef ne correspond.'], 'while typing: the local list only, nothing from the register', what='typing')
     c.eq(_k3551_asked(st), [], 'no question to the register while typing (the rule of the user, 24 Dec 2026)', what='no question')
-    # Enter: the exit of the field — the register is asked ONCE, its line is a proposal of the list
+    # Enter: the exit of the field — the register is asked ONCE; while it reads (a big register), « Recherche dans le registre français… »
+    # where the answer will come, and nothing else; then its line is a proposal of the list
+    st['slow'] = 3
     c.key('Enter')
+    o = _k3551_list(c, 'the wait while the register reads', "o => o.some(x => x.note === 'wait')")
+    c.eq([[x['note'], x['text']] for x in o], [['wait', 'Recherche dans le registre français…']], 'the wait, alone, where the answer will come', what='wait')
     o = _k3551_list(c, 'the line of the register (red before: none)', "o => o.some(x => x.key.startsWith('regfr:'))")
     c.eq([[x['key'], x['text']] for x in o], [['regfr:F-XQRA:XQ41', 'F-XQRA — XQ41 · XQAERO XQ 41 · registre français']],
          'one proposal: in bold the registration, its type, the label of the register, its origin', what='proposal')
@@ -24453,29 +24459,56 @@ def k3551(c):
     c.check_errors()
 
 
-@case('K3552', 'The common aircraft field and the French register, SEVERAL types: one line per candidate type of our base (its name, for an informed choice), the answer '
-      'that came after the field was left (Tab) said when the pilot comes back; NO type recognised: the line of the register (the Fleet\'s words), then « Créer F-XQRC — '
+@case('K3552', 'The common aircraft field and the French register, SEVERAL types: the field left with Tab: the line under it '
+      '« … Quel type ? » and one button per type code, or « Prendre F-XQRA »; with Enter one line per candidate of our base (its name); a stale answer never drawn; NO type recognised: the line of the register (the Fleet\'s words), then « Créer F-XQRC — '
       'Compagnie › Flotte » that opens the Fleet on that registration, greyed with its reason at Découverte; nothing enters the flight', 'F',
       tags=('fuel', 'aircraft'), designs=('standard',), screens=True,
       rule="The ergonomist, 31 Dec 2026: states (2a) and (2b) (« une ligne qui se choisit PAR candidat », « Créer F-BHHH — Compagnie › Flotte », #aircraft?reg=… : oui); "
            "the Fleet's words of the register (modules/aircraft/registry_ask.js REG_TX); invented data; red before: « Aucun aéronef ne correspond. » only")
 def k3552(c):
     st = _k3551_open(c)
-    # (2a) several types: the field left with Tab, the answer kept; back in the field, the two lines
+    # (2a) several types, the field LEFT with Tab: the line under the field asks « Quel type ? », one button per type (its code)
     _k3551_typed(c, 'fxqrb')
     c.key('Tab')
-    c.until(f"document.activeElement !== document.querySelector('{FUEL} input[data-k=\"ac\"]')", what='the field left')
-    c.wait(1500)
+    LINE = f'{FUEL} [data-acreg]'
+    c.until(f"!!document.querySelector('{LINE}:not([hidden]) button')", timeout=10000, what='the line under the field (red before: none)')
+    got = c.js(f"(e => [e.querySelector('p').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), [...e.querySelectorAll('button')].map(b => b.textContent.trim())])"
+               f"(document.querySelector('{LINE}'))")
+    c.eq(got, ['F-XQRB : XQAERO XQ 50 (registre français). Quel type ?', ['XQ5A', 'XQ5B']], 'the register, the question, one button per type', what='which type')
     c.eq(_k3551_asked(st), [{'reg': 'F-XQRB', 'limit': 5}], 'the field left: one question', what='question')
     c.eq(c.js(f"document.querySelector('{FUEL} input[data-k=\"ac\"]').value.toUpperCase()"), 'FXQRB', 'the text stays in the field, nothing taken', what='text kept')
+    c.ok(not ((c.doc('pilot/ABC/current_flight.json') or {}).get('aircraft') or {}).get('registration'), 'flight', 'nothing enters the flight before a choice')
+    c.eq(c.doc(_K3551_FLEET), None, 'nothing kept before a choice', what='no write')
+    c.shot(f'K3552_quel_type_{c.width}.png')
+    # in the list (Enter), the same candidates, the name of the type from our base
     c.page.locator(f'{FUEL} input[data-k="ac"]').click()
-    o = _k3551_list(c, 'the lines of the candidates, said on the way back (red before: none)', "o => o.some(x => x.key.startsWith('regfr:'))")
+    c.key('Enter')
+    o = _k3551_list(c, 'the lines of the candidates in the list', "o => o.some(x => x.key.startsWith('regfr:'))")
     c.eq([[x['key'], x['text']] for x in o], [['regfr:F-XQRB:XQ5A', 'F-XQRB — XQ5A · Xqaero XQ 50 A · registre français'],
                                               ['regfr:F-XQRB:XQ5B', 'F-XQRB — XQ5B · Xqaero XQ 50 B · registre français']],
          'one line per candidate, the name of the type from our base', what='candidates')
     c.shot(f'K3552_candidats_{c.width}.png')
-    c.ok(not ((c.doc('pilot/ABC/current_flight.json') or {}).get('aircraft') or {}).get('registration'), 'flight', 'nothing enters the flight before a choice')
-    c.eq(c.doc(_K3551_FLEET), None, 'nothing kept before a choice', what='no write')
+    # a field left then typed again: the answer that comes is stale, never drawn
+    st['slow'] = 4
+    _k3551_typed(c, 'fxqra')
+    c.key('Tab')
+    c.page.locator(f'{FUEL} input[data-k="ac"]').click()
+    c.page.keyboard.type('x')
+    c.wait(2500)
+    c.eq(c.js(f"document.querySelector('{LINE}').hidden"), True, 'a new keystroke: the stale answer is not drawn', what='stale')
+    st['slow'] = 0
+    # (1) left with Tab: « F-XQRA : XQ41 · XQAERO XQ 41 (registre français). » and « Prendre F-XQRA », which takes it
+    _k3551_typed(c, 'fxqra')
+    c.key('Tab')
+    c.until(f"!!document.querySelector('{LINE}:not([hidden]) button')", timeout=10000, what='the line of one type')
+    got = c.js(f"(e => [e.querySelector('p').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), [...e.querySelectorAll('button')].map(b => b.textContent.trim())])"
+               f"(document.querySelector('{LINE}'))")
+    c.eq(got, ['F-XQRA : XQ41 · XQAERO XQ 41 (registre français).', ['Prendre F-XQRA']], 'the register line and its gesture', what='one type')
+    c.shot(f'K3552_prendre_{c.width}.png')
+    c.tap(f'{LINE} button')
+    f = c.until_doc('pilot/ABC/current_flight.json', lambda d: ((d or {}).get('aircraft') or {}).get('registration') == 'F-XQRA', '« Prendre F-XQRA » takes it')
+    c.eq(f['aircraft'].get('type'), 'XQ41', 'its type', what='taken')
+    c.until_doc(_K3551_FLEET, lambda d: bool((d or {}).get('aircraft')), 'kept in the « Personnel » fleet')
     # (2b) no type recognised: the line of the register, then the gesture to the Fleet
     _k3551_typed(c, 'fxqrc')
     c.key('Enter')

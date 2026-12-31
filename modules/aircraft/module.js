@@ -279,7 +279,12 @@ export async function mount(el, ctx) {
   s.openNew = String(q.new || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
   s.openField = /^[A-Za-z][A-Za-z0-9.]{0,40}$/.test(String(q.field || '')) ? String(q.field) : '';
   s.only = !s.openSheet && !s.openNew && ['fleet', 'sheets'].includes(q.view) ? q.view : '';
-  if (RA.frenchReg(q.reg) && s.only === 'fleet') s.q = RA.frenchReg(q.reg);
+  if (RA.frenchReg(q.reg) && s.only === 'fleet') { // une adresse n'est pas une frappe : le registre est demandé à l'arrivée
+    s.q = RA.frenchReg(q.reg);
+    regAsk(s, {
+      reg: s.q
+    });
+  }
   s.view = s.openSheet || s.openNew ? 'sheets' : s.only || (ui?.view === 'sheets' ? 'sheets' : 'fleet');
   s.ui = ui && typeof ui === 'object' ? {
     ...ui
@@ -306,9 +311,12 @@ export async function mount(el, ctx) {
     keys: ['base'],
     idPrefix: 'ac-adsug'
   });
-  el.addEventListener('keydown', e => s.view === 'fleet' ? (s.TS.onKey(e), s.AD.onKey(e)) : s.sv.onKey(e));
+  el.addEventListener('keydown', e => s.view === 'fleet' ? (s.TS.onKey(e), s.AD.onKey(e), e.key === 'Enter' && regLeave(s, e.target)) : s
+    .sv
+    .onKey(e));
   el.addEventListener('focusin', e => s.view === 'sheets' && s.sv.onFocusIn(e)); // « Nouvelle fiche » : le champ vide propose
   el.addEventListener('focusout', e => {
+    if (s.view === 'fleet') regLeave(s, e.target); // le registre, demandé en quittant la recherche (jamais pendant la frappe)
     s.TS.onFocusOut(e);
     s.AD.onFocusOut(e);
     s.sv.onFocusOut(e);
@@ -588,9 +596,6 @@ function noHitActions(s) {
   const reg = regOfQuery(s.q);
   if (!reg) return '';
   const url = `https://rzjets.net/aircraft/?registry=${encodeURIComponent(reg.replace(/-/g, ''))}`;
-  regAsk(s, {
-    reg
-  });
   const line = regLineHtml(s, reg);
   return `${line}<div class="f-row ac-nohit"><button type="button"${line.includes('data-do="addreg"') ? '' : ' class="primary"'} data-do="addq" data-newreg="${esc(reg)}">${esc(s.tt(TX.createReg, { reg }))}</button><a class="f-linkbtn" data-rzjets href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(s.tt(TX.searchRzHint))}">${esc(s.tt(TX.searchRz))}</a></div>`;
 }
@@ -601,21 +606,32 @@ function noHitActions(s) {
  * LIBELLÉ : rapproché de nos types par la base locale, dit « suggestion », jamais deviné (un type non reconnu se montre tel quel). Rien
  * n'est écrit hormis la fiche que le pilote enregistre lui-même. */
 
-/** Demande au registre (une fois par question et par séance, 350 ms après la dernière frappe) ; le dessin suit la réponse. La question
+/** La sortie d'un champ de recherche (Entrée, focus perdu) : la recherche de la Flotte demande le registre pour une immatriculation, celle
+ *  de l'éditeur pour un type (l'utilisateur, 24 déc. 2026 : « Jamais rien « pendant la frappe » !!! En sortant du champ » ; l'ergonome,
+ *  31 déc. 2026 : la même règle que le champ d'aéronef de Carburant). */
+function regLeave(s, el) {
+  if (el?.dataset?.k === 'q' && !s.edit && regOfQuery(el.value)) return regAsk(s, {
+    reg: regOfQuery(el.value)
+  });
+  if (el?.dataset?.k === 'rq' && s.edit) regAsk(s, {
+    type: el.value
+  });
+}
+/** Demande au registre (une fois par question et par séance, à la sortie du champ) ; « Recherche dans le registre français… » à la place
+ *  de la réponse, puis le dessin suit la réponse. La question
  *  elle-même est celle de registry_ask.js (lanceur du poste, sinon le registre publié), la même que le champ d'aéronef de Carburant.
  *  Lanceur occupé, réponse illisible ou aucun registre : rien n'est dit (la question pourra être reposée). */
 function regAsk(s, args) {
   const key = RA.regKey(args);
   if (!key || s.regs.has(key)) return;
-  clearTimeout(s.regTimer);
-  s.regTimer = setTimeout(async () => {
-    if (S !== s || s.regs.has(key)) return;
-    s.regs.set(key, {
-      wait: true
-    });
+  s.regs.set(key, {
+    wait: true
+  });
+  regRedraw(s);
+  (async () => {
     const v = await RA.askRegistry(s.ctx, args);
     if (S !== s) return;
-    if (!v) return s.regs.delete(key);
+    if (!v) return s.regs.delete(key), regRedraw(s);
     if (args.reg) {
       const row = v.rows.find(x => x.reg.replace(/-/g, '') === args.reg.replace(/-/g, ''));
       if (row) row.sug = await typeOfRegistry(s, row);
@@ -623,7 +639,7 @@ function regAsk(s, args) {
     if (S !== s) return;
     s.regs.set(key, v);
     regRedraw(s);
-  }, 350);
+  })();
 }
 /** Redessine ce que le registre a répondu, là où l'écran le montre encore (la ligne sous « Aucun aéronef », ou la recherche de
  *  l'éditeur). */
@@ -654,7 +670,8 @@ function regLineHtml(s, reg) {
   const v = s.regs.get(regKey({
     reg
   }));
-  if (!v || v.wait) return '<div data-regline hidden></div>';
+  if (!v) return '<div data-regline hidden></div>';
+  if (v.wait) return `<p class="f-muted ac-regline" data-regline data-wait>${esc(s.tt(TX.regWait))}</p>`;
   if (v.absent) return `<p class="f-muted ac-regline" data-regline data-absent>${esc(s.tt(TX.regAbsent))} <a href="${REG_DATA_HREF}">${esc(s.tt(TX.regDataLink))}</a></p>`;
   const row = v.rows.find(x => x.reg.replace(/-/g, '') === reg.replace(/-/g, ''));
   if (!row) return '<div data-regline hidden></div>';
@@ -672,7 +689,8 @@ function regResHtml(s) {
       type: s.edit?.rq || ''
     }),
     v = key ? s.regs.get(key) : null;
-  if (!v || v.wait) return '';
+  if (!v) return '';
+  if (v.wait) return `<p class="f-muted" data-wait>${esc(s.tt(TX.regWait))}</p>`;
   if (v.absent) return `<p class="f-muted" data-absent>${esc(s.tt(TX.regAbsent))} <a href="${REG_DATA_HREF}">${esc(s.tt(TX.regDataLink))}</a></p>`;
   if (!v.rows.length) return `<p class="f-muted" data-regnone>${esc(s.tt(TX.regNone))}</p>`;
   const shown = s.edit.rall ? v.rows : v.rows.slice(0, ROWS),
@@ -977,9 +995,7 @@ function onInput(s, e) {
     s.edit.rall = false;
     const res = s.el.querySelector('[data-regres]');
     if (res) res.innerHTML = regResHtml(s);
-    return regAsk(s, {
-      type: e.target.value
-    });
+    return; // le registre est demandé à la sortie du champ (regLeave)
   }
   if (e.target.dataset.f === 'type' && s.edit && !s.TS.picking()) typeSuggest(s, e.target);
   if (e.target.dataset.k === 'base' && s.edit) s.AD.onInput(e); // SOG-0490 : le nom sous le champ et la liste des terrains

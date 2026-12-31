@@ -36,7 +36,10 @@
 //                   française complète (« F-BHHH ») qu'aucune proposition ne porte. `hits` : une proposition par type candidat
 //                   (origine « registre français ») ; `says` et `create` { text, where, href } : la ligne du registre et « Créer F-BHHH —
 //                   Compagnie › Flotte » (éteint sous le niveau Courant) ; `absent` { text, link, href } : le registre non déposé, dit
-//                   une fois par montage. Un échec vaut « rien » : la ligne « Aucun aéronef ne correspond. » reste.
+//                   une fois par montage. Un échec vaut « rien » : la ligne « Aucun aéronef ne correspond. » reste. Entrée : la réponse
+//                   dans la liste ; le champ quitté (Tab, toucher ailleurs) : dans l'élément [data-acreg] de l'écran, sous le champ, avec
+//                   ses gestes (`hits[].line` : `says`, `take`), le texte gardé ; en attendant, registry.waitText() là où la réponse
+//                   viendra ; une frappe rend la réponse attendue périmée (jamais dessinée).
 //   }
 //   api = { onInput, onFocusIn, onKey, onFocusOut, onPointerDown, onClick, rows, texts, isPicking, stop }
 //   rows(text, n) : les propositions d'un texte, dans l'ordre, chacune { key, text, label, origin, hit } — la vue Fiches de Carburant
@@ -159,7 +162,8 @@ export function createAircraftField(host) {
     });
   let stopped = false,
     absentSaid = false, // « registre non déposé sur ce poste » : une fois par montage
-    held = null; // la réponse du registre arrivée après la sortie du champ : { text, r }, montrée au retour dans le champ
+    regSeq = 0, // la dernière question au registre : une frappe ou une autre sortie rend périmée la réponse d'avant
+    lineHits = new Map(); // les gestes de la ligne sous le champ (« Prendre F-BHHH », un type) : clé → proposition
 
   /** Les mots d'origine d'une ligne du registre : toutes ses origines (une ligne fusionnée par immatriculation). */
   const originOf = h => h?.example ? ['example'] : [...new Set((h.sources?.length > 1 ? h.sources : [h.source]).map(x => /^fleet/.test(x) ?
@@ -410,21 +414,103 @@ export function createAircraftField(host) {
     return true;
   }
 
-  /** La sortie du champ sur une immatriculation française qu'aucune proposition ne porte : le registre est demandé (host.registry),
-   *  sa réponse dite dans la liste si le pilote est encore dans le champ, sinon gardée pour son retour (onFocusIn). Vrai si la question
-   *  part. */
+  /** La ligne sous le champ (host : un élément [data-acreg] dans le corps de l'écran), ou null si l'écran n'en a pas. */
+  const regBox = () => body()?.querySelector('[data-acreg]') || null;
+  /** Vide la ligne sous le champ (une frappe, un choix, une autre sortie). */
+  function lineClear() {
+    const box = regBox();
+    lineHits.clear();
+    if (box) {
+      box.replaceChildren();
+      box.hidden = true;
+    }
+  }
+  /** Un bouton de la ligne sous le champ : `key` un choix (lineHits), `go` une adresse ; `off` : éteint (sa raison est dans le texte). */
+  function lineButton(text, {
+    key = '',
+    go = '',
+    off = false
+  } = {}) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'f-linkbtn';
+    b.textContent = text;
+    if (off) b.disabled = true;
+    else if (key) b.dataset.acregpick = key;
+    else if (go) b.dataset.acreggo = go;
+    return b;
+  }
+  /** La réponse du registre dite sous le champ, quand le pilote l'a quitté : (1) « F-BHHH : DR40 · … (registre français). » et « Prendre
+   *  F-BHHH » ; (2a) « … Quel type ? » et un bouton par type ; (2b) la ligne du registre et « Créer F-BHHH — Compagnie › Flotte » ; (4) le
+   *  registre non déposé, une fois par montage ; `r` 'wait' : « Recherche dans le registre français… » ; rien à dire : la ligne se vide. */
+  function lineShow(r) {
+    const box = regBox();
+    if (!box) return;
+    lineClear();
+    const p = document.createElement('p'),
+      add = (...n) => box.append(...n);
+    p.className = 'f-muted';
+    if (r === 'wait') p.textContent = String(host.registry.waitText?.() || '');
+    else if (r?.hits?.length && r.line?.says) {
+      p.textContent = String(r.line.says);
+      for (const h of r.hits) lineHits.set(h.key, h);
+      add(p, ...(r.hits.length === 1 ? [lineButton(String(r.line.take || ''), {
+        key: r.hits[0].key
+      })] : r.hits.map(h => lineButton(upper(h.type), {
+        key: h.key
+      }))));
+    } else if (r?.says) {
+      p.textContent = String(r.says);
+      const on = (Number(ctx.level) || 1) >= CREATE_LEVEL;
+      add(p);
+      if (r.create?.href) add(lineButton(`${r.create.text} — ${on ? r.create.where : levelReason(CREATE_LEVEL, tr)}`, on ? {
+        go: r.create.href
+      } : {
+        off: true
+      }));
+    } else if (r?.absent && !absentSaid) {
+      absentSaid = true;
+      p.textContent = `${r.absent.text || ''} `;
+      const a = document.createElement('a');
+      a.href = String(r.absent.href || '');
+      a.textContent = String(r.absent.link || '');
+      p.append(a);
+    } else return;
+    if (!box.childElementCount) add(p);
+    box.hidden = false;
+  }
+
+  /** La sortie du champ sur une immatriculation française qu'aucune proposition ne porte : le registre est demandé (host.registry). Le
+   *  pilote est encore dans le champ (Entrée) : la réponse dans la liste ; il l'a quitté : sous le champ (lineShow), le texte gardé. En
+   *  attendant, « Recherche dans le registre français… » là où la réponse viendra. Vrai si la question part. */
   function askRegistry(input, text) {
     const reg = frenchReg(text);
     if (!reg || typeof host.registry !== 'function') return false;
-    const seq = list.ticket();
+    const seq = ++regSeq,
+      inside = document.activeElement === input;
+    lineClear();
+    if (inside) {
+      list.show(input, []);
+      shown.clear();
+    }
+    const wait = String(host.registry.waitText?.() || '');
+    if (inside && wait) {
+      list.show(input, [{
+        value: '',
+        text: '',
+        label: ''
+      }]);
+      body()?.querySelector('[data-acsug] [role="option"]')?.remove();
+      noteLine('wait', wait);
+    } else if (!inside) lineShow('wait');
     Promise.resolve().then(() => host.registry(reg)).catch(() => null).then(r => {
-      if (stopped || gone() || upper(input.value) !== upper(text)) return;
-      if (document.activeElement === input) {
-        if (list.live(seq)) showRegistry(input, r);
-      } else if (r) held = {
-        text: upper(text),
-        r
-      };
+      if (stopped || gone() || seq !== regSeq || upper(input.value) !== upper(text)) return;
+      if (inside && document.activeElement === input) {
+        if (!showRegistry(input, r)) none(input, text);
+      } else if (!inside) {
+        if (r) lineShow(r);
+        else lineClear();
+      }
     });
     return true;
   }
@@ -448,22 +534,33 @@ export function createAircraftField(host) {
     return true;
   }
 
+  /** Clic : un geste de la ligne sous le champ (« Prendre F-BHHH », un type, « Créer F-BHHH »), sinon la liste. Vrai si le clic est pris. */
+  function onClick(e) {
+    const b = e.target.closest?.('[data-acreg] button');
+    if (b && body()?.contains(b) && !stopped) {
+      const h = lineHits.get(b.dataset.acregpick || ''),
+        input = body()?.querySelector(`input[data-k="${key}"]`);
+      if (b.dataset.acreggo) return location.assign(b.dataset.acreggo), true;
+      if (!h || !input) return false;
+      input.value = upper(h.registration);
+      lineClear();
+      host.pick(h);
+      return true;
+    }
+    return list.onClick(e);
+  }
+
   /** Frappe dans le champ : la liste suit (un choix de la liste ne la rouvre pas). */
   function onInput(e) {
     if (!owns(e?.target) || stopped || list.picking()) return;
-    held = null;
+    regSeq++; // une réponse du registre attendue est périmée
+    lineClear();
     suggest(e.target, e.target.value);
   }
 
   /** Le champ prend le focus vide : les entrées du pilote. */
   function onFocusIn(e) {
     if (!owns(e?.target) || stopped) return;
-    // la réponse du registre arrivée après la sortie du champ, sur le texte resté dans le champ : dite au retour
-    if (held && held.text === upper(e.target.value)) {
-      const h = held;
-      held = null;
-      if (showRegistry(e.target, h.r)) return;
-    }
     if (e.target.value.trim()) return;
     suggest(e.target, '');
   }
@@ -497,7 +594,7 @@ export function createAircraftField(host) {
     onKey,
     onFocusOut,
     onPointerDown: list.onPointerDown,
-    onClick: list.onClick,
+    onClick,
     rows,
     texts: TX,
     /** Vrai pendant qu'un choix de la liste est rendu au champ. */

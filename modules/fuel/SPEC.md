@@ -514,8 +514,10 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   set aside unless a deliberate gesture creates it); when nothing matches, « Aucun aéronef ne correspond. » and, for a text shaped like a
   type code, « Créer la fiche ZZZC — Maintenance › Fiches » (`?app=maintenance#aircraft?new=ZZZC`), greyed with « Au niveau Courant
   (Réglages) » at Découverte; a registration shape gets no « Créer la fiche »; nothing enters the flight (K2366). A French registration (`F-XXXX`) no proposal carries is asked to the French register when the field is
-  LEFT (Enter, focus lost; never while typing; the answer that comes after the field was left is said when the pilot comes back): one
+  LEFT (never while typing; meanwhile « Recherche dans le registre français… » where the answer will come; a new keystroke makes it stale): one
   proposal « registre français » per candidate type of the base (`host.registry`, wired to `modules/aircraft/registry_ask.js` by `ac_fleets.js`);
+  with Enter the answer is in the list; with Tab or a tap elsewhere it is the line under the field (`[data-acreg]`: « F-XXXX : DR40 · … (registre
+  français). » and « Prendre F-XXXX », or « … Quel type ? » and one button per type code), the text kept;
   its tap enters the flight and keeps the aircraft in the pilot's « Personnel » fleet, proposed afterwards with « personnel » (`host.personal`);
   no type recognised: the register line and « Créer F-XXXX — Compagnie › Flotte »; the register not deposited: its sentence and the link
   to Données, once per mount (K3551–K3553). Choosing writes `aircraft().aircraftOf(hit)`

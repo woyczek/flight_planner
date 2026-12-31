@@ -35,6 +35,17 @@ export const REG_TX = {
   ],
   regDataLink: ['Le déposer dans Données', 'Deposit it in Data', 'In Daten hinterlegen', 'Depositarlo en Datos'],
   createReg: ['Créer {reg}', 'Create {reg}', '{reg} anlegen', 'Crear {reg}'],
+  // l'ergonome, 31 déc. 2026 : la question part à la sortie du champ ; la réponse attendue, la ligne sous le champ de Carburant
+  regWait: ['Recherche dans le registre français…', 'Searching the French register…', 'Suche im französischen Register …',
+    'Buscando en el registro francés…'
+  ],
+  regOne: ['{reg} : {type} · {label} (registre français).', '{reg}: {type} · {label} (French register).',
+    '{reg}: {type} · {label} (französisches Register).', '{reg}: {type} · {label} (registro francés).'
+  ],
+  regTake: ['Prendre {reg}', 'Take {reg}', '{reg} übernehmen', 'Tomar {reg}'],
+  regWhich: ['{reg} : {label} (registre français). Quel type ?', '{reg}: {label} (French register). Which type?',
+    '{reg}: {label} (französisches Register). Welcher Typ?', '{reg}: {label} (registro francés). ¿Qué tipo?'
+  ],
   // l'entrée de la Flotte dans l'application Compagnie (frame/app.js : « Compagnie », « Flotte »)
   fleetWhere: ['Compagnie › Flotte', 'Company › Fleet', 'Gesellschaft › Flotte', 'Compañía › Flota']
 };
@@ -244,52 +255,71 @@ export async function personalFleet(ctx) {
 export function createRegistryHook(ctx, {
   tt
 }) {
-  const asked = new Map();
-  return reg => {
-    const r = frenchReg(reg);
-    if (!r) return Promise.resolve(null);
-    if (!asked.has(r)) asked.set(r, (async () => {
-      const v = await askRegistry(ctx, {
-        reg: r
-      });
-      if (!v) {
-        asked.delete(r); // la question pourra être reposée
-        return null;
-      }
-      if (v.absent) return {
-        absent: {
-          text: tt(REG_TX.regAbsent),
-          link: tt(REG_TX.regDataLink),
-          href: REG_DATA_HREF
+  const asked = new Map(),
+    hook = reg => {
+      const r = frenchReg(reg);
+      if (!r) return Promise.resolve(null);
+      if (!asked.has(r)) asked.set(r, (async () => {
+        const v = await askRegistry(ctx, {
+          reg: r
+        });
+        if (!v) {
+          asked.delete(r); // la question pourra être reposée
+          return null;
         }
-      };
-      const row = v.rows.find(x => RR.normReg(x.reg) === RR.normReg(r));
-      if (!row) return null;
-      const codes = await typeCandidates(ctx, row),
-        name = regLabel(tt, row);
-      if (codes.length) return {
-        hits: codes.map(c => ({
-          kind: 'aircraft',
-          source: 'registry',
-          key: `regfr:${r}:${c.code}`,
-          registration: r,
-          type: c.code,
-          // un seul candidat : le libellé du registre ; plusieurs : celui de la base, pour que le choix soit éclairé (l'ergonome)
-          label: codes.length === 1 ? name : c.label || name,
-          name: c.label || name
-        }))
-      };
-      return {
-        says: regSays(tt, ctx.lang?.() || 'fr', row, v.date),
-        create: {
-          text: tt(REG_TX.createReg, {
-            reg: r
-          }),
-          where: tt(REG_TX.fleetWhere),
-          href: fleetRegHref(r)
-        }
-      };
-    })());
-    return asked.get(r);
-  };
+        if (v.absent) return {
+          absent: {
+            text: tt(REG_TX.regAbsent),
+            link: tt(REG_TX.regDataLink),
+            href: REG_DATA_HREF
+          }
+        };
+        const row = v.rows.find(x => RR.normReg(x.reg) === RR.normReg(r));
+        if (!row) return null;
+        const codes = await typeCandidates(ctx, row),
+          name = regLabel(tt, row);
+        if (codes.length) return {
+          // la ligne sous le champ quand le pilote l'a quitté (l'ergonome, 31 déc. 2026)
+          line: codes.length === 1 ? {
+            says: tt(REG_TX.regOne, {
+              reg: r,
+              type: codes[0].code,
+              label: name
+            }),
+            take: tt(REG_TX.regTake, {
+              reg: r
+            })
+          } : {
+            says: tt(REG_TX.regWhich, {
+              reg: r,
+              label: name
+            })
+          },
+          hits: codes.map(c => ({
+            kind: 'aircraft',
+            source: 'registry',
+            key: `regfr:${r}:${c.code}`,
+            registration: r,
+            type: c.code,
+            // un seul candidat : le libellé du registre ; plusieurs : celui de la base, pour que le choix soit éclairé (l'ergonome)
+            label: codes.length === 1 ? name : c.label || name,
+            name: c.label || name
+          }))
+        };
+        return {
+          says: regSays(tt, ctx.lang?.() || 'fr', row, v.date),
+          create: {
+            text: tt(REG_TX.createReg, {
+              reg: r
+            }),
+            where: tt(REG_TX.fleetWhere),
+            href: fleetRegHref(r)
+          }
+        };
+      })());
+      return asked.get(r);
+    };
+  /** « Recherche dans le registre français… », dit là où la réponse viendra. */
+  hook.waitText = () => tt(REG_TX.regWait);
+  return hook;
 }

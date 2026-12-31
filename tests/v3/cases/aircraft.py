@@ -1335,6 +1335,7 @@ def m45(c):
         c.until(f"!!document.querySelector('{M} input[data-k=q]')", timeout=15000, what='the fleet and its search')
         # (1) + (3): a registration the register knows, with its home aerodrome; the type proposed as a suggestion
         c.page.fill(f'{M} input[data-k="q"]', 'fbhhh')
+        c.key('Enter')  # the register is asked when the field is left (31 Dec 2026), never while typing
         c.until(f"!!document.querySelector('{M} [data-regline] [data-regsays]')", timeout=10000, what=f'{w} px: the register line under « Aucun aéronef »')
         says = norm(c.text(f'{M} [data-regsays]') or '')
         c.ok(says.startswith('F-BHHH') and 'CESSNA 172 S' in says and norm(tx(RA, 'regLine', c.lang).split('{type}')[1].split('{date}')[0]) in says
@@ -1353,12 +1354,14 @@ def m45(c):
         c.tap(f'{M} [data-do="back"]')
         # a type the base does not know: shown as it is, never guessed; no home aerodrome said when the register has none
         c.page.fill(f'{M} input[data-k="q"]', 'fgxyz')
+        c.key('Enter')  # the register is asked when the field is left (31 Dec 2026), never while typing
         c.until(f"!!document.querySelector('{M} [data-regline] [data-regsays]')", timeout=10000, what='the register line of F-GXYZ')
         says = norm(c.text(f'{M} [data-regsays]') or '')
         c.ok('ROBIN DR 400-120' in says and norm(tx(A, 'regBase', c.lang).split('{b}')[0]) not in says, says, 'the label as it is, no « attaché à »')
         c.eq(norm(c.text(f'{M} [data-regsug]') or ''), norm(tx(A, 'regNoType', c.lang)), 'an unknown type said « non reconnu », never guessed', what='no type')
         # a maker the reader emptied (fewer than ten aircraft: a homebuilder is a person): « constructeur non précisé », the line said by its model
         c.page.fill(f'{M} input[data-k="q"]', 'fpxyz')
+        c.key('Enter')  # the register is asked when the field is left (31 Dec 2026), never while typing
         c.until(f"(document.querySelector('{M} [data-regline] [data-regsays]')?.textContent || '').includes('RV-7')", timeout=10000, what='the register line of F-PXYZ')
         c.ok(norm(tx(RA, 'regNoMaker', c.lang).replace('{model}', 'RV-7')) in norm(c.text(f'{M} [data-regsays]') or ''), c.text(f'{M} [data-regsays]'),
              'the model and « constructeur non précisé »')
@@ -1367,6 +1370,7 @@ def m45(c):
         c.tap(f'{M} [data-do="add"]')
         c.until(f"!!document.querySelector('{M} [data-regsearch] input[data-k=rq]')", timeout=5000, what='the register search in a new aircraft')
         c.page.fill(f'{M} input[data-k="rq"]', 'cessna 172')
+        c.key('Enter')  # the register is asked when the field is left (31 Dec 2026), never while typing
         c.until(f"document.querySelectorAll('{M} [data-regpick]').length === 7", timeout=10000, what='seven registrations of the type')
         c.eq(norm(c.text(f'{M} [data-do=regmore]') or ''), norm(tx(A, 'regMore', c.lang).replace('{n}', '2')), 'then « 2 autres »', what='more')
         c.ok('2026' in (c.text(f'{M} [data-regsource]') or '') and 'DGAC' in (c.text(f'{M} [data-regsource]') or ''), c.text(f'{M} [data-regsource]'), 'the source and its date cited')
@@ -1383,6 +1387,7 @@ def m45(c):
     c.open('aircraft', docs=docs, app='maintenance')
     c.until(f"!!document.querySelector('{M} input[data-k=q]')", timeout=15000, what='the fleet and its search')
     c.page.fill(f'{M} input[data-k="q"]', 'fbhhh')
+    c.key('Enter')  # the register is asked when the field is left (31 Dec 2026), never while typing
     c.until(f"!!document.querySelector('{M} [data-regline][data-absent]')", timeout=10000, what='« registre non déposé sur ce poste »')
     # SOG-0315 (Réglages, 13 Nov): « Le déposer dans Données » leads to the Data screen of the MAINTENANCE application, its register fold
     # open (#data alone fell back on the first screen of the application the link was in: Company has no Data module)
@@ -1486,6 +1491,7 @@ def m49(c):
     c.until(f"!!document.querySelector('{M} input[data-k=q]')", timeout=15000, what='the fleet and its search')
     # a registration of the published register: its line, as with the launcher
     c.page.fill(f'{M} input[data-k="q"]', 'fbhhh')
+    c.key('Enter')  # the register is asked when the field is left (31 Dec 2026), never while typing
     c.until(f"!!document.querySelector('{M} [data-regline] [data-regsays]')", timeout=10000, what='the register line, from the published file')
     says = norm(c.text(f'{M} [data-regsays]') or '')
     c.ok(says.startswith('F-BHHH') and 'CESSNA 172 S' in says and norm(tx(RA, 'regLine', c.lang).split('{type}')[1].split('{date}')[0]) in says and '2026' in says
@@ -1494,11 +1500,13 @@ def m49(c):
     c.shot(f'M49_{c.design}_390_{c.lang}_line.png')
     # the homebuilder's name: emptied (one aircraft), « constructeur non précisé »
     c.page.fill(f'{M} input[data-k="q"]', 'fpxyz')
+    c.key('Enter')  # the register is asked when the field is left (31 Dec 2026), never while typing
     c.until(f"(document.querySelector('{M} [data-regline] [data-regsays]')?.textContent || '').includes('RV-7')", timeout=10000, what='the register line of F-PXYZ')
     said = c.text(f'{M} [data-regsays]') or ''
     c.ok('DUPONT' not in said and norm(tx(RA, 'regNoMaker', c.lang).replace('{model}', 'RV-7')) in norm(said), said, 'never the name: « constructeur non précisé »')
     # markup in a cell: text, never drawn
     c.page.fill(f'{M} input[data-k="q"]', 'fgtrp')
+    c.key('Enter')  # the register is asked when the field is left (31 Dec 2026), never while typing
     c.until(f"!!document.querySelector('{M} [data-regline] [data-regsays]')", timeout=10000, what='the line of the trapped row')
     c.eq(c.js(f"document.querySelectorAll('{M} [data-regline] img').length + (window.__pwn ? 100 : 0)"), 0, 'markup shown as text, never run', what='escaped')
     # rows of another form are dropped (four cells, a number, not a list, not a registration)
@@ -1511,6 +1519,7 @@ def m49(c):
     c.tap(f'{M} [data-do="add"]')
     c.until(f"!!document.querySelector('{M} [data-regsearch] input[data-k=rq]')", timeout=5000, what='the register search in a new aircraft')
     c.page.fill(f'{M} input[data-k="rq"]', 'cessna 172')
+    c.key('Enter')  # the register is asked when the field is left (31 Dec 2026), never while typing
     c.until(f"document.querySelectorAll('{M} [data-regpick]').length === 7", timeout=10000, what='seven registrations of the type')
     c.ok('2026' in (c.text(f'{M} [data-regsource]') or '') and 'DGAC' in (c.text(f'{M} [data-regsource]') or ''), c.text(f'{M} [data-regsource]'), 'the source and its date')
     # a file of another form (columns renamed): nothing read, nothing said
@@ -1518,6 +1527,7 @@ def m49(c):
            app='maintenance')
     c.until(f"!!document.querySelector('{M} input[data-k=q]')", timeout=15000, what='the fleet and its search')
     c.page.fill(f'{M} input[data-k="q"]', 'fbhhh')
+    c.key('Enter')  # the register is asked when the field is left (31 Dec 2026), never while typing
     c.wait(1500)
     c.eq(c.count(f'{M} [data-regline] [data-regsays]'), 0, 'a file of another form is not read', what='columns')
 
