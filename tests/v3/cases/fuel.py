@@ -25342,7 +25342,7 @@ def k3696(c):
 
 
 @case('K3699', 'Route with a blank of a skeleton still to fill: no « Règles de vol » line, no letter written in the flight, the little map draws grey; '
-      'the plan counts a blank as a point (Z for the Z skeleton, Y for the Y one); the blank filled, the line and the colours come back', 'F',
+      'the draft plan writes no letter in item 8 while a blank remains (fpl.js message, K3698); the blank filled, the line and the colours come back', 'F',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
       rule='The relay and the ergonomist, 31 Dec 2026: read without its blanks, a Z skeleton said « I — IFR » and the draft plan « IG »; red before: '
            'the line says I, the legs are drawn IFR, the letter of the plan is I or V')
@@ -25360,9 +25360,12 @@ def k3697(c):
     c.settle()
     c.eq([c.js(f"document.querySelector('{line}')?.textContent || ''"), c.js(coloured)], ['', 0], 'no rules said, grey legs', what='with a blank')
     c.eq((c.doc('pilot/ABC/current_flight.json').get('route') or {}).get('rules'), None, 'no letter in the flight', what='letter')
-    c.eq(c.js("""async () => { const F = await import('/modules/fuel/fpl.js');
+    # the ergonomist (31 Dec 2026): no letter deduced from a text with holes — the draft plan of both skeletons says none in item 8
+    c.eq(c.js("""async () => { const F = await import('/modules/fuel/fpl.js'), C = { q: { cruise: { tas: 110 }, minutes: 95 }, levelFt: 4500 };
       return ['LFXC ‹vitesse-à-vue› ‹point›/‹vitesse› IFR ‹point› LFXD', 'LFXC ‹vitesse› ‹point› ‹point› VFR LFXD']
-        .map(text => F.rulesOf({ text, dep: 'LFXC', arr: 'LFXD' })) }"""), ['Z', 'Y'], 'the letter of the plan', what='skeletons')
+        .map(text => F.ofFlight({ flight: { planned_at: '2031-03-04T09:35:00Z', aircraft: { type: 'DR40', registration: 'F-XQAB' },
+          route: { dep: 'LFXC', arr: 'LFXD', text } }, C, id: 'XQT12', A: null }).m.text.split('\\n')[0]) }"""), ['(FPL-XQT12-G', '(FPL-XQT12-G'],
+         'the draft plan: no letter in item 8 while a blank remains', what='skeletons')
     _rh_fill(c, 'LFXC N0120VFR VALPE/N0140F080 IFR BELUN LFXD')
     c.page.locator(_RH_FIELD).blur()
     c.until(f"/ Z /.test(' ' + (document.querySelector('{line}')?.textContent || '') + ' ') && {coloured} > 0", timeout=8000,
