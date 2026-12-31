@@ -71,7 +71,8 @@ export function createRouteComplete(host) {
       idPrefix: 'fu-rtsug',
       fields: () => [field()],
       owns: el => el?.dataset?.k === 'rtext',
-      write
+      write,
+      fitBelow: true // under the field, never over the map above it
     });
 
   // ------------------------------------------------------------- the map
