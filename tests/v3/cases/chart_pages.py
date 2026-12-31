@@ -14208,3 +14208,73 @@ const launcher = i => ({ job: async () => null, info: () => i });
     c.eq(out['posts'], [['http://localhost:8000/__setup/chart-cache/prepare', 'POST', '1', '{"url":"https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection/VACH/AD/AD-3.LF999.pdf"}']],
          'one POST to the route of the launcher with X-SOG-Setup and the address only', what='request')
     c.eq([out['opened'], out['api']], [0, ['open', 'start', 'keep']], 'no tab is ever opened by keep', what='no tab')
+
+@case('K3582', "The line « SIA eAIP package » of Data (the ergonomist, 31 Dec 2026, four states): `base/charts { action: 'package' }` is READ ONLY and says `{ ok, found, cycle, past, taken }` and nothing else — no path, no name: `found` a package of the launcher's folders recognised by its FORM (the most recent one that is not later than the cycle in force: a future cycle is not found, a zip with no menu is not one), `cycle` its cycle, `past` that cycle is older than the one in force, `taken` the cycle of the last COMPLETE copy of a package's charts (`package-charts.json`; a missing, oversized, ill-formed or hostile file counts for nothing, the package may have left Downloads since while the charts stay); it opens a zip only to list its names, copies and writes nothing; any other argument is refused",
+      'K', tags=('chart-pages', 'eaip-local'), static=True,
+      rule="the ergonomist, 31 Dec 2026 (the words of the four states of the SIA eAIP package line; « le verbe lecture seule `base/charts` action `package` ») ; invented zips and an invented chart file of copies in a temporary workstation, never his Downloads")
+def k3582(c):
+    import datetime
+    import zipfile
+    from pathlib import Path
+    L = _local()
+    import eaip_fr_package as E
+    RJ = _verbs()
+    read, check = RJ.REGISTRY[('base', 'charts')]
+    today = _today()
+    cyc = L.in_force(today)
+    before = (datetime.date.fromisoformat(cyc) - datetime.timedelta(days=1)).isoformat()
+    past = L.in_force(before)
+    after = (datetime.date.fromisoformat(cyc) + datetime.timedelta(days=28)).isoformat()
+    d = Data()
+    dl = Path(d.root) / 'Downloads'
+    dl.mkdir()
+
+    def zip_of(name, cycle, menu=True):
+        with zipfile.ZipFile(dl / name, 'w') as z:
+            z.writestr(f'FRANCE/AIRAC-{cycle}/html/eAIP/' + ('FR-menu-fr-FR.html' if menu else 'FR-AD-2.LFZK-fr-FR.html'), b'<a href="FR-AD-2.LFZK-fr-FR.html">LFZK</a>')
+
+    class Job:
+        cancelled = staticmethod(lambda: False)
+    ask = lambda: read(Job(), {'action': 'package'}, {'data': d.root, 'downloads': lambda: [str(dl)]})  # noqa: E731
+
+    def tree():
+        return sorted((str(p.relative_to(d.root)), p.stat().st_size, p.stat().st_mtime_ns) for p in Path(d.root).rglob('*') if p.is_file())
+
+    def done(text):
+        folder = Path(d.root) / 'local' / 'eaip'
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / 'package-charts.json').write_text(text, encoding='utf-8')
+    none = {'ok': True, 'found': False, 'cycle': None, 'past': False, 'taken': None}
+    c.eq(ask(), none, 'no package, no copy: nothing found, nothing taken', what='nothing')
+    zip_of('autre.zip', cyc, menu=False)
+    E._SEEN.clear()
+    c.eq(ask(), none, 'a zip with no menu is not a package', what='no menu')
+    zip_of('eaip_a.zip', past)
+    E._SEEN.clear()
+    c.eq(ask(), {**none, 'found': True, 'cycle': past, 'past': True}, 'a package of a past cycle is found, and said past', what='past')
+    zip_of('eaip_b.zip', cyc)
+    E._SEEN.clear()
+    c.eq(ask(), {**none, 'found': True, 'cycle': cyc}, 'the package of the cycle in force wins, not past', what='in force')
+    zip_of('eaip_c.zip', after)
+    E._SEEN.clear()
+    c.eq(ask(), {**none, 'found': True, 'cycle': cyc}, 'a future cycle is never the package (the one in force stays)', what='future')
+    snapshot = tree()
+    E._SEEN.clear()
+    ask()
+    c.eq(tree(), snapshot, 'asking writes and copies nothing (the same files, sizes and dates)', what='read only')
+    answer = ask()
+    c.eq(sorted(answer), ['cycle', 'found', 'ok', 'past', 'taken'], 'the answer has exactly these keys: no path, no name', what='keys')
+    sig = {'kind': 'zip', 'name': 'eaip_b.zip', 'cycle': cyc, 'mtime': 1, 'size': 1, 'forms': []}
+    done(json.dumps({'package': sig, 'eaip': [], 'vac': []}))
+    E._SEEN.clear()
+    c.eq(ask(), {**none, 'found': True, 'cycle': cyc, 'taken': cyc}, 'a complete copy of the package in force is said taken', what='taken')
+    for bad in ('{', '[]', 'null', '{"package": 3}', json.dumps({'package': {**sig, 'cycle': '../x'}}), json.dumps({'package': {**sig, 'cycle': 5}}), '{"package": {"cycle": NaN}}', '[' * 5000, ' ' * (2 * 1024 * 1024 + 5)):
+        done(bad)
+        c.eq(ask()['taken'], None, f'a file that is not the record of a copy counts for nothing: {bad[:20]!r}', what='hostile record')
+    done(json.dumps({'package': sig, 'eaip': [], 'vac': []}))
+    for f in dl.iterdir():
+        f.unlink()
+    E._SEEN.clear()
+    c.eq(ask(), {**none, 'taken': cyc}, 'the package may have left Downloads: nothing found, the copy of its charts is still said', what='left')
+    c.eq((check({'action': 'package'}), check({'action': 'package', 'icao': 'LFRN'}), check({'action': 'package', 'x': 1})), ({'action': 'package'}, None, None), 'the verb takes no argument', what='check')
+    d.close()

@@ -46,7 +46,7 @@ def check_read(a):
     """{ action: 'status' }, { action: 'local' }, { action: 'published' }, { action: 'review' }, { action: 'queue' }, { action: 'delivery' }, { action: 'page', icao }, { action: 'circuits', icao }, { action: 'traces', icao } or { action: 'circuit-text', icao } (SOG-0917) and nothing else."""
     if not isinstance(a, dict):
         return None
-    if a.get('action') in ('status', 'local', 'published', 'review', 'queue', 'delivery') and set(a) == {'action'}:
+    if a.get('action') in ('status', 'local', 'published', 'review', 'queue', 'delivery', 'package') and set(a) == {'action'}:
         return {'action': a['action']}
     if a.get('action') == 'candidates' and set(a) == {'action', 'sha256', 'page'} and isinstance(a['sha256'], str) and SHA.fullmatch(a['sha256']) and type(a['page']) is int and 1 <= a['page'] <= 2000:
         return {'action': 'candidates', 'sha256': a['sha256'], 'page': a['page']}
@@ -225,6 +225,12 @@ def read(job, args, ctx):
         if args['action'] == 'candidates':      # the tracks found by the reader and reviewed by nobody, of ONE page, for the page « Planches » only (tools/aero_traces.py: read only, no PDF opened)
             import aero_traces
             return aero_traces.candidates(ctx['data'], args['sha256'], args['page'], cancelled=job.cancelled)
+        if args['action'] == 'package':      # the line « SIA eAIP package » of Data: found / cycle / past / taken (tools/eaip_fr_package.py state: read only, a zip is only listed, no path, no name, nothing copied)
+            import datetime
+            import aero_chart_local
+            import eaip_fr_package
+            eaip_fr_package.forget_cut()
+            return {'ok': True, **eaip_fr_package.state(ctx['data'], list((ctx.get('downloads') or (lambda: []))()), aero_chart_local.in_force(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')))}
         if args['action'] == 'queue':      # SOG-0903 lot 2 (lot A): the cards of the page « Planches » (tools/charts_queue.py: read only, closed fields, bounded, no path, no PDF opened)
             import charts_queue
             return charts_queue.queue(ctx['data'], cancelled=job.cancelled)

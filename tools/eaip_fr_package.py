@@ -427,6 +427,28 @@ def _done(eaip, vac, sig):
         return None
 
 
+def taken(data):
+    """The cycle of the last COMPLETE copy of the charts of a package (`take_charts`), read from DONE_NAME, or None: a missing, linked, oversized or ill-formed file counts for nothing (the file is read bounded, by
+    the common reader, and its shape is checked: a name or a cycle of another form is unreadable, never an exception)."""
+    try:
+        path = Path(data) / 'local' / 'eaip' / DONE_NAME
+        if not path.is_file() or path.is_symlink() or path.stat().st_size > DONE_MAX:
+            return None
+        doc, why = safe_json.loads(path.read_bytes()[:DONE_MAX + 1].decode('utf-8'))
+        cycle = doc.get('package', {}).get('cycle') if not why and isinstance(doc, dict) and isinstance(doc.get('package'), dict) else None
+        return cycle if isinstance(cycle, str) and proc_sia.CYCLE_DIR.fullmatch(cycle) else None
+    except (OSError, ValueError):
+        return None
+
+
+def state(data, dirs, calendar):
+    """What the line « SIA eAIP package » of Data says, READ ONLY (it opens a zip only to list its names, copies nothing, writes nothing, no path and no name in the answer): { found: bool, cycle: str | None,
+    past: bool, taken: str | None }. `found`: a package of the launcher's folders (the same pick as `take_charts`: the most recent one that is not later than `calendar`, the cycle in force); `cycle` its cycle;
+    `past`: that cycle is older than `calendar`; `taken`: the cycle of the last complete copy of a package's charts (None without one: the package may since have left Downloads, the charts stay)."""
+    pick = _pick(dirs, calendar)
+    return {'found': pick is not None, 'cycle': pick['cycle'] if pick else None, 'past': bool(pick and pick['cycle'] < calendar), 'taken': taken(data)}
+
+
 def take_charts(data, dirs, calendar, cancelled=None, progress=None):
     """Copies the CHARTS of the package in force (the one `take` picks) for the per-page chart file: for every aerodrome of the menu, the AD 2 charts its page cites whose name is a CHART_NAME of
     that aerodrome (at most MAX_CHARTS) into data/local/eaip/<cycle>/, and the VAC of the atlas into data/local/vac/<cycle>/. Nothing asked on the network; a file already there is not copied again.
