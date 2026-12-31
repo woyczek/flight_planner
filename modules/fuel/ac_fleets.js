@@ -4,7 +4,7 @@
 //
 // API :
 //   readCoFleet(ctx) → { code, name, aircraft, personal } : la flotte de la compagnie courante, et la flotte « Personnel » du pilote
-//   registryHook(ctx, tt) → host.registry(reg) (la question part à la sortie du champ, jamais à la frappe)
+//   registryHooks(ctx, tt) → { registry, registryRows } : le registre à la sortie du champ et en complétion, UNE mémoire des réponses
 //   keepPicked(ctx, hit, tt) → Promise<bool> : une proposition du registre TOUCHÉE est gardée dans la flotte « Personnel » (jamais dans
 //     celle d'une compagnie) ; sa flotte pas lue sur l'appareil : rien n'est écrit et le geste le dit (ctx.notify) ; toute autre ligne : rien
 import * as REGA from '../aircraft/registry_ask.js';
@@ -49,14 +49,20 @@ export async function readCoFleet(ctx) {
     personal: code === 'perso' ? [] : await REGA.personalFleet(ctx).catch(() => [])
   };
 }
-/** Le crochet host.registry du champ commun (registry_ask.createRegistryHook). */
-export const registryHook = (ctx, tt) => REGA.createRegistryHook(ctx, {
-  tt
-});
-/** Le crochet host.registryRows du champ commun : le registre en complétion (registry_ask.createRegistryRowsHook). */
-export const registryRowsHook = (ctx, tt) => REGA.createRegistryRowsHook(ctx, {
-  tt
-});
+/** Les crochets host.registry (la sortie du champ) et host.registryRows (la complétion) du champ commun : une immatriculation complète tapée
+ *  est demandée UNE fois, la complétion rendant la réponse de la sortie (registry_ask.createRegistryRowsHook, `exit`). */
+export function registryHooks(ctx, tt) {
+  const registry = REGA.createRegistryHook(ctx, {
+    tt
+  });
+  return {
+    registry,
+    registryRows: REGA.createRegistryRowsHook(ctx, {
+      tt,
+      exit: registry
+    })
+  };
+}
 /** L'aéronef d'une proposition du registre touchée, gardé dans la flotte « Personnel » (immatriculation et type de la base) ; faux sinon. */
 export const keepPicked = (ctx, hit, tt) => hit?.source === 'registry' ? REGA.keepPersonal(ctx, {
   registration: hit.registration,

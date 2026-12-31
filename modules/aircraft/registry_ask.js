@@ -22,7 +22,8 @@
 //     copie faite d'après un fichier pas lu gagnerait le fichier entier à la synchronisation) (un fichier illisible n'est jamais
 //     réécrit ; déjà là : rien n'est écrit)
 //   createRegistryHook(ctx, { tt, lang, level }) → host.registry(reg) du champ commun
-//   createRegistryRowsHook(ctx, { tt }) → host.registryRows(text) : le registre en complétion (« F » et deux à quatre lettres)
+//   createRegistryRowsHook(ctx, { tt, exit }) → host.registryRows(text) : le registre en complétion (« F » et deux à quatre lettres ; l'immatriculation
+//     complète : la réponse du crochet de sortie `exit`, une seule question)
 import * as RR from './registry_read.js';
 import * as FL from './fleet.js';
 
@@ -396,13 +397,17 @@ export function createRegistryHook(ctx, {
  *  (`says`, et `retry` avec un lanceur) ; {} pour tout autre texte ou un refus du lanceur (rien n'est dit en frappe). Une réponse
  *  gardée par préfixe ; une réponse qui n'a pas abouti sera redemandée. Le champ pose une question à la fois, la dernière gagne. */
 export function createRegistryRowsHook(ctx, {
-  tt
+  tt,
+  exit = null
 }) {
   const kept = new Map();
   return text => {
     const m = /^F-?([A-Z]{2,4})$/.exec(String(text || '').trim().toUpperCase());
     if (!m) return Promise.resolve({});
     const p = `F-${m[1]}`;
+    // l'immatriculation complète : la question de la sortie du champ, posée une fois pour les deux (sa mémoire) ; rien d'autre n'est demandé (le relais, 31 déc. 2026 :
+    // une question par préfixe sur un numéro complet ne servait à rien)
+    if (m[1].length === 4 && exit) return Promise.resolve(exit(p)).then(v => v || {}, () => ({}));
     if (!kept.has(p)) kept.set(p, (async () => {
       const v = await askRegistry(ctx, {
         reg: p,

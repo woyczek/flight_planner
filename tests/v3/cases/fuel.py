@@ -24443,20 +24443,19 @@ def _k3551_list(c, what, test="o => o.length > 0"):
            "red before: « Aucun aéronef ne correspond. » and nothing else")
 def k3551(c):
     st = _k3551_open(c)
+    # the register IN COMPLETION (the user, 31 Dec 2026: « il faut le faire en complétion, pas en appuyant sur entrée »): typing, the line of the register comes in
+    # the list; the beginnings asked by prefix, the full registration ONCE, by the question of the exit (one memory: registry_ask.createRegistryRowsHook `exit`)
     _k3551_typed(c, 'fxqra')
-    o = c.js(_ACF_OPTS)
-    c.eq([x['text'] for x in o], ['Aucun aéronef ne correspond.'], 'while typing: the local list only, nothing from the register', what='typing')
-    c.eq(_k3551_asked(st), [], 'no question to the register while typing (the rule of the user, 24 Dec 2026)', what='no question')
-    # Enter: the exit of the field — the register is asked ONCE; while it reads (a big register), « Recherche dans le registre français… »
-    # where the answer will come, and nothing else; then its line is a proposal of the list
-    st['slow'] = 3
-    c.key('Enter')
-    o = _k3551_list(c, 'the wait while the register reads', "o => o.some(x => x.note === 'wait')")
-    c.eq([[x['note'], x['text']] for x in o], [['wait', 'Recherche dans le registre français…']], 'the wait, alone, where the answer will come', what='wait')
-    o = _k3551_list(c, 'the line of the register (red before: none)', "o => o.some(x => x.key.startsWith('regfr:'))")
-    c.eq([[x['key'], x['text']] for x in o], [['regfr:F-XQRA:XQ41', 'F-XQRA — XQ41 · XQAERO XQ 41 · registre français']],
+    o = _k3551_list(c, 'the line of the register while typing', "o => o.some(x => x.key.startsWith('regfr:'))")
+    c.eq([[x['key'], x['text']] for x in o if x['key'].startswith('regfr:')], [['regfr:F-XQRA:XQ41', 'F-XQRA — XQ41 · XQAERO XQ 41 · registre français']],
          'one proposal: in bold the registration, its type, the label of the register, its origin', what='proposal')
-    c.eq(_k3551_asked(st), [{'reg': 'F-XQRA', 'limit': 5}], 'one question, the registration in its French form', what='question')
+    asked = _k3551_asked(st)
+    c.eq([a for a in asked if not a.get('prefix')], [{'reg': 'F-XQRA', 'limit': 5}], 'the full registration asked once, in its French form', what='question')
+    c.eq(all(a['reg'] in ('F-XQ', 'F-XQR') and a['limit'] == 5 for a in asked if a.get('prefix')), True, 'the beginnings only, by prefix', what='prefixes')
+    # Enter: the line is already there — the exit asks nothing more
+    c.key('Enter')
+    c.wait(800)
+    c.eq(len(_k3551_asked(st)), len(asked), 'Enter on a registration the list proposes: no new question', what='exit')
     c.shot(f'K3551_registre_{c.width}.png')
     # the tap: the aircraft enters the flight and is kept in the « Personnel » fleet, never in a company's
     c.tap(f'{FUEL} [data-acsug] [data-ac="regfr:F-XQRA:XQ41"]')
@@ -24467,11 +24466,11 @@ def k3551(c):
          [{'registration': 'F-XQRA', 'type': 'XQ41', 'variant': '', 'operator': '', 'base': ''}], 'the registration and the type, nothing else of the register', what='personal fleet')
     c.eq([c.doc('airline/fleet.json'), d.get('by')], [None, 'ABC'], 'no company fleet written; written by the pilot', what='no company')
     # found again: typing its registration proposes it from the « Personnel » fleet, without the register
-    n = len(_k3551_asked(st))
+    n = len([a for a in _k3551_asked(st) if not a.get('prefix')])
     _k3551_typed(c, 'fxqr')
     o = _k3551_list(c, 'the aircraft of the « Personnel » fleet', "o => o.some(x => x.key === 'pe:F-XQRA')")
     c.ok(any(x['key'] == 'pe:F-XQRA' and x['text'] == 'F-XQRA — XQ41 · personnel' for x in o), o, 'found again, said « personnel »')
-    c.eq(len(_k3551_asked(st)), n, 'no question to the register while typing', what='typing again')
+    c.eq(len([a for a in _k3551_asked(st) if not a.get('prefix')]), n, 'no full registration asked again while typing (a beginning: by prefix only)', what='typing again')
     c.check_errors()
 
 
@@ -24491,7 +24490,8 @@ def k3552(c):
     got = c.js(f"(e => [e.querySelector('p').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), [...e.querySelectorAll('button')].map(b => b.textContent.trim())])"
                f"(document.querySelector('{LINE}'))")
     c.eq(got, ['F-XQRB : XQAERO XQ 50 (registre français). Quel type ?', ['XQ5A', 'XQ5B']], 'the register, the question, one button per type', what='which type')
-    c.eq(_k3551_asked(st), [{'reg': 'F-XQRB', 'limit': 5}], 'the field left: one question', what='question')
+    c.eq([a for a in _k3551_asked(st) if not a.get('prefix')], [{'reg': 'F-XQRB', 'limit': 5}], 'the full registration asked once (completion and exit share it)',
+         what='question')
     c.eq(c.js(f"document.querySelector('{FUEL} input[data-k=\"ac\"]').value.toUpperCase()"), 'FXQRB', 'the text stays in the field, nothing taken', what='text kept')
     c.ok(not ((c.doc('pilot/ABC/current_flight.json') or {}).get('aircraft') or {}).get('registration'), 'flight', 'nothing enters the flight before a choice')
     c.eq(c.doc(_K3551_FLEET), None, 'nothing kept before a choice', what='no write')
@@ -24570,8 +24570,11 @@ def k3553(c):
     _k3551_typed(c, 'fxqrb')
     c.key('Enter')
     c.wait(1500)
-    c.eq([x['note'] for x in c.js(_ACF_OPTS)], ['none', 'absent'], 'said again for the next registration: the answer to the gesture, not a reminder', what='each exit')
-    c.eq(len(_k3551_asked(st)), 2, 'each registration asked once', what='questions')
+    notes = [x['note'] for x in c.js(_ACF_OPTS)]
+    c.eq([notes.count('absent') + notes.count('regfoot'), 'none' in notes], [1, True],
+         'said again for the next registration, ONCE in the list (the foot of the completion or the answer to Enter, never both)', what='each exit')
+    full = [a['reg'] for a in _k3551_asked(st) if not a.get('prefix')]
+    c.eq(sorted(set(full)) == sorted(full), True, 'each full registration asked once', what='questions')
     # the phone: no launcher, the published register (a maker on ten aircraft kept), a trapped row shown as text
     rows = [[f'F-XQ{a}{b}', 'XQAERO', 'XQ 41', f'41{i:02d}', ''] for i, (a, b) in enumerate([('R', 'A'), ('S', 'A'), ('S', 'B'), ('S', 'C'), ('S', 'D'), ('S', 'E'),
                                                                                              ('S', 'F'), ('S', 'G'), ('S', 'H'), ('S', 'I')])]
@@ -24890,6 +24893,11 @@ _K3647_JS = """async () => {
   out.lunread = [u1.says, u1.retry, jobs.length];
   answer = { ok: true, absent: true }; out.labsent = (await h('F-XW')).absent?.text;
   answer = { ok: false, error: 'bad args' }; out.lrefused = await h('F-XZ');
+  // the full registration with the exit's hook: ITS question, once for both (the exit then finds it answered)
+  answer = { ok: true, rows: [{ reg: 'F-XQRB', maker: 'XQAERO', model: 'XQ 41', base: '' }], date: '2026-10-01', source: 'x' }; jobs.length = 0;
+  const exit = R.createRegistryHook(L, { tt }), hx = R.createRegistryRowsHook(L, { tt, exit });
+  const fx = await hx('FXQRB'); await exit('F-XQRB');
+  out.lfull = [jobs, (fx.hits || []).map(x => x.key), !!fx.line];
   return out;
 }"""
 
@@ -24914,4 +24922,6 @@ def k3647(c):
     c.eq([o['lrows'], o['largs']], [['regfr:F-XQRB:XQ41'], {'reg': 'F-XQR', 'prefix': True, 'limit': 5}], 'the launcher: asked with prefix, 5 rows', what='launcher')
     c.eq(o['lunread'], ['Le registre français n’a pas pu être lu.', True, 3], 'the launcher could not read: the sentence and « Réessayer », asked again', what='launcher unreadable')
     c.eq([o['labsent'], o['lrefused']], ['Registre français non déposé sur ce poste.', {}], 'the launcher: absent; a refusal says nothing', what='launcher absent')
+    c.eq(o['lfull'], [[{'reg': 'F-XQRB', 'limit': 5}], ['regfr:F-XQRB:XQ41'], True],
+         'a full registration: the question of the exit, asked once for the completion and the exit, with its line (never by prefix)', what='full once')
 
