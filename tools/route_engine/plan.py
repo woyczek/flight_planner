@@ -273,13 +273,23 @@ def level_matters(primary, info):
     return False, 'la raison du premier échec n\'est pas une affaire de niveau : ' + text[:120]
 
 
+def repair_rank(route):
+    """Le rang d'une route parmi ses reprises (le plus petit gagne) : le verdict, les infractions, les mentions RAD, les ERREUR, puis la distance. Le relais, 31 déc. 2026 : une reprise ne remplace la route
+    que si elle fait mieux (K3620)."""
+    nm = route.get('distance_nm')
+    return (VERDICT_RANK.get(route.get('verdict'), 1), len(route.get('violations') or []), len((route.get('rad_summary') or {}).get('findings') or []),
+            sum(1 for i in route.get('issues') or [] if i.get('level') == 'ERREUR'), nm if isinstance(nm, (int, float)) and nm == nm else float('inf'))
+
+
 def rad_repairs(request, nav, rad, primary, check_budget, bounds, started, assess=None):
-    """Les reprises RAD d'une route de tête (au plus trois) : (la route, les exclusions APPLIQUÉES, les tentatives). Une reprise qui échoue (aucune route, budget) n'applique RIEN : ses exclusions ne sont ni dites ni gardées (SOG-0504 : le message « Point Y écarté » ne se disait que pour une reprise réussie) ; un ordre « passer par X à côté de Y » qui échoue est suivi du repli « Y écarté » (SOG-0354 L5 (4) défaut 4), jamais d'un abandon."""
+    """Les reprises RAD d'une route de tête (au plus trois) : (la MEILLEURE route selon repair_rank, la tête à égalité, ses exclusions APPLIQUÉES, les tentatives ; `kept` dit celle qui est rendue).
+    La chaîne des reprises part de la dernière route trouvée, comme avant ; une reprise plus longue et toujours en infraction n'est jamais rendue (K3620). Une reprise qui échoue (aucune route, budget) n'applique RIEN : ses exclusions ne sont ni dites ni gardées (SOG-0504 : le message « Point Y écarté » ne se disait que pour une reprise réussie) ; un ordre « passer par X à côté de Y » qui échoue est suivi du repli « Y écarté » (SOG-0354 L5 (4) défaut 4), jamais d'un abandon."""
     import time
     assess = assess or engine.assess
     rad_retries = []
     avoids = []
     tried = set()      # SOG-0504 : les ordres « passer par X » dont la recherche a ÉCHOUÉ : plus rejoués, le repli (Y écarté) prend la suite
+    found = [(primary, [], None)]      # (route, exclusions, tentative) : la tête puis chaque reprise qui a trouvé une route
     for attempt in range(3):
         findings = primary.get('rad_summary', {}).get('findings', [])
         extra = primary.get('rad_summary', {}).get('search_exclusions', [])
@@ -299,7 +309,8 @@ def rad_repairs(request, nav, rad, primary, check_budget, bounds, started, asses
         try:
             check_budget()
             candidate = assess(dict(request, _rad_avoid=wanted), nav, rad)
-            rad_retries.append(dict(excluded=wanted, route=candidate['route'], errors=[i['text'] for i in candidate['issues'] if i['level'] == 'ERREUR']))
+            rad_retries.append(dict(excluded=wanted, route=candidate['route'], errors=[i['text'] for i in candidate['issues'] if i['level'] == 'ERREUR'], kept=False))
+            found.append((candidate, wanted, rad_retries[-1]))
             primary = candidate
             avoids = wanted
             request['_rad_avoid'] = avoids
@@ -310,6 +321,13 @@ def rad_repairs(request, nav, rad, primary, check_budget, bounds, started, asses
                 tried |= {(x.get('id'), x.get('before')) for x in orders}
                 continue
             break
+    primary, avoids, said = min(found, key=lambda f: repair_rank(f[0]))      # min rend la première à égalité : la tête ne change que si une reprise fait mieux
+    if said is not None:
+        said['kept'] = True
+    if avoids:
+        request['_rad_avoid'] = avoids
+    else:
+        request.pop('_rad_avoid', None)
     return primary, avoids, rad_retries
 
 

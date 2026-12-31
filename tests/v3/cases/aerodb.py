@@ -43217,3 +43217,39 @@ def k3564(c):
         frame, blank = V.second_drawing(page(count, step), extent)
         c.eq(frame, extent, label + ': the frame of the calibrated map is returned', what='frame')
         c.eq(len(blank), want, label + (': all of them are given' if want else ': nothing is blanked (never the first four)'), what='blank')
+
+
+@case('K3620', 'Route engine: a RAD retry replaces the route only when it does better — fewer infractions, then shorter; otherwise the route before it stays (LFPG → EDDF FL280 with the RAD of 24 Dec: 754 NM and still 1 infraction, for 274 NM without)',
+      'K', static=True,
+      rule='The relay, 31 Dec 2026 (the bench of the user, on the code of `essai`: with the RAD, LFPG → EDDF FL280 gave 754.1 NM and 1 infraction, LFPG → LFML FL270 816.5 NM and 7): `rad_repairs` took every retry that found a route (`primary = candidate`) without comparing its infractions or its length; `judge_repairs` keeps the best. Now both keep the best: the rank of the verdict, the infractions, the RAD findings, the errors, then the distance; the first at a tie (the route of the head changes only if a retry does better). The chain of retries goes on from the last one found, as before. Scripted `assess`, invented rules.')
+def k3620(c):
+    import sys
+    sys.path.insert(0, str(c.root / 'tools'))
+    from route_engine import plan as PL
+    bounds = dict(ocean=False, head_states=250000)
+
+    def route(name, nm, viol, verdict=None, more=True):      # a route of `nm` NM with `viol` infractions; `more`: the RAD still finds something to exclude (a retry is asked)
+        n = len(name)
+        return dict(route=name, distance_nm=nm, verdict=verdict or ('violates' if viol else 'unverifiable'), violations=[dict(code='rad_rule')] * viol, issues=[dict(level='ERREUR', text='rule')] * viol,
+                    rad_summary=dict(findings=[dict(id='R%d' % n)] * viol, search_exclusions=[dict(kind='segment', id='R%d' % n, via='V%d' % n)] if viol and more else []))
+
+    def play(head, chain):      # chain: the routes the retries find, in order (an Exception: no route)
+        request = {}
+
+        def assess(req, nav, rad):
+            r = chain[len(req['_rad_avoid']) - 1]
+            if isinstance(r, Exception):
+                raise r
+            return r
+        primary, avoids, retries = PL.rad_repairs(request, None, None, head, lambda: None, bounds, __import__('time').perf_counter(), assess)
+        return primary['route'], len(avoids), len(request.get('_rad_avoid') or []), [r.get('kept') for r in retries]
+    c.eq(play(route('A', 274.3, 1), [route('AB', 754.1, 1), route('ABC', 760.0, 1, more=False)]), ('A', 0, 0, [False, False]),
+         'two retries, each longer and still with 1 infraction: the head stays, nothing is said excluded (no « set aside » with a detour), the request carries no exclusion', what='longer, same')
+    c.eq(play(route('A', 300.0, 2), [route('AB', 420.0, 0, more=False)]), ('AB', 1, 1, [True]),
+         'a retry without infraction is kept even when longer: the infractions come before the distance', what='fewer')
+    c.eq(play(route('A', 300.0, 1), [route('AB', 290.0, 1, more=False)]), ('AB', 1, 1, [True]),
+         'as many infractions and shorter: kept', what='shorter')
+    c.eq(play(route('A', 300.0, 3), [route('AB', 800.0, 1), route('ABC', 900.0, 2, more=False)]), ('AB', 1, 1, [True, False]),
+         'the best of the chain is kept with ITS exclusions (the second retry, worse, is played from the first but not kept)', what='chain')
+    c.eq(play(route('A', 300.0, 1), [ValueError('Aucune route')]), ('A', 0, 0, [None]),
+         'a retry that finds no route applies nothing (K376), and has nothing to keep', what='failed')
