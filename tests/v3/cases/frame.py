@@ -30708,12 +30708,12 @@ const T=new Proxy({...W},{get:(o,k)=>k in o?o[k]:['·','·','·','·']});
 win.SogSettingsKit={T,esc:s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))};
 vm.createContext(ctx);vm.runInContext(fs.readFileSync(root+'frame/settings/cards.js','utf8'),ctx,{filename:'cards.js'});
 const cards=win.SogSettingsParts.cards;
-const draw=(lang,prefs)=>{const i=['fr','en','de','es'].indexOf(lang);return cards.offline({t:(row)=>Array.isArray(row)?row[i]:row,L:null,gh:null,prefs})};
+const draw=(lang,autoBase)=>{const i=['fr','en','de','es'].indexOf(lang);return cards.offline({t:(row)=>Array.isArray(row)?row[i]:row,L:null,gh:null,autoBase})};
 const box=h=>{const m=h.match(/<input[^>]*data-autobase[^>]*>/);return m?{checked:/\schecked\b/.test(m[0]),type:/type="checkbox"/.test(m[0])}:null};
 const out={};
-for(const [k,p] of [['none',undefined],['empty',{}],['true',{autoBase:true}],['junk',{autoBase:'non'}],['false',{autoBase:false}]]) out[k]=box(draw('fr',p));
-out.say={};for(const l of ['fr','en','de','es']){const h=draw(l,{});out.say[l]=[h.includes('<p class="f-field-say">'+W.autoBaseSay[['fr','en','de','es'].indexOf(l)]+'</p>'),h.includes(W.autoBase[['fr','en','de','es'].indexOf(l)])]}
-out.order=(h=>[h.indexOf('data-autobase'),h.indexOf('f-field-say')])(draw('fr',{}));
+for(const [k,p] of [['none',undefined],['true',true],['false',false]]) out[k]=box(draw('fr',p));
+out.say={};for(const l of ['fr','en','de','es']){const h=draw(l,true);out.say[l]=[h.includes('<p class="f-field-say">'+W.autoBaseSay[['fr','en','de','es'].indexOf(l)]+'</p>'),h.includes(W.autoBase[['fr','en','de','es'].indexOf(l)])]}
+out.order=(h=>[h.indexOf('data-autobase'),h.indexOf('f-field-say')])(draw('fr',true));
 console.log(JSON.stringify(out));
 """
     with tempfile.TemporaryDirectory() as tmp:
@@ -30721,15 +30721,15 @@ console.log(JSON.stringify(out));
         r = subprocess.run([node, str(Path(tmp) / 'k3509.js'), str(ROOT) + '/', words], capture_output=True, text=True, timeout=60)
     c.ok(r.returncode == 0, r.stderr[-400:], 'the card draws in node')
     got = json.loads(r.stdout.strip().splitlines()[-1])
-    c.eq([got[k] for k in ('none', 'empty', 'true', 'junk')], [{'checked': True, 'type': True}] * 4, 'ticked by default: no prefs, no key, true, and any other word than false', what='ticked')
-    c.eq(got['false'], {'checked': False, 'type': True}, 'unticked only by false', what='unticked')
+    c.eq([got[k] for k in ('none', 'true')], [{'checked': True, 'type': True}] * 2, 'ticked by default: nothing said, or true (the rule of the file is the frame\'s `autoBaseOf`, played in its own case K3613)', what='ticked')
+    c.eq(got['false'], {'checked': False, 'type': True}, 'unticked when the screen says autoBase false', what='unticked')
     c.eq(got['say'], {l: [True, True] for l in ('fr', 'en', 'de', 'es')}, 'in every language: the label is drawn and the sentence is a `.f-field-say` paragraph, word for word', what='words drawn')
     c.ok(0 <= got['order'][0] < got['order'][1], got['order'], 'the sentence comes under the box')
     actions = (ROOT / 'frame/settings/actions.js').read_text(encoding='utf-8')
     c.ok("[data-autobase]" in actions and "autoBase" in actions and "device/settings.json" in actions, '', 'the change of the box is written in device/settings.json (the key autoBase)')
     sett = (ROOT / 'frame/settings/settings.js').read_text(encoding='utf-8')
     # la garde ne porte que sur l'état « périmée » : une base ABSENTE garde son bloc et son bouton, case décochée (le relais, 31 déc.)
-    c.ok("x.state === 'stale' ? prefs.autoBase !== false : x.canUpdate" in sett, '', 'the screen hides its stale-base block only for the state « stale » when the box is unticked; an ABSENT base keeps its block')
+    c.ok("x.state === 'stale' ? autoBase : x.canUpdate" in sett and 'autoBaseOf(prefs)' in sett and 'frame/lib/auto_base.js' in sett and 'prefs.autoBase' not in sett and 'prefs?.autoBase' not in (ROOT / 'frame/settings/cards.js').read_text(encoding='utf-8'), '', 'the screen hides its stale-base block only for the state « stale » when the box is unticked; an ABSENT base keeps its block')
 
 
 @case('K3512', 'Settings › Offline data on the real screen: the box « Keep my base up to date automatically » is ticked at first, its sentence sits under it and nothing goes out of the card at the width of the run; unticking writes `autoBase: false` in `device/settings.json` and keeps the rest of the file, ticking it again writes true',
