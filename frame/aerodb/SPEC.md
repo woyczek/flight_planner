@@ -6184,3 +6184,34 @@ Unlabelled styles retain their pattern, default-all scope and aircraftBasis none
 that is no proof of unrestricted use. Source-green strokes establish helicopter
 and source-purple strokes establish departure. User-added highlighting is not
 source ink. Curved entry indications remain metadata, never circuit paths.
+
+
+### Shared true-track Annex declarations
+
+The complete seven-column row-type header with RNAV Type, TRUE Track, Great
+Circle (NM), upper/lower limits, FL series and controlling-unit/airspace remarks
+qualifies true-header-nm. Its physical spans and two-level source arrows must
+agree. Only a complete pair of printed 000..360 degree values and explicit
+track arrows yields trueTracks, normalized to forward/reverse order. A dash,
+damaged value or absent track-arrow pair leaves the track unknown with evidence.
+A magnetic heading never becomes a true one. Distance is from that table's NM
+header and its own leg cell, followed by the unchanged position-distance check.
+
+A publisher-owned declaration may supply sourcePublisher, a literal 1..120
+character metadata label. It must match every supplied member; it does not
+replace the visible complete authorityStatement, country or date checks. It is
+not a pattern or country dispatch. DatumStatement published-aip-wgs84 requires
+the complete visible global paragraph that all geographical coordinates in AIP
+and aeronautical charts use World Geodetic System-1984 (WGS-84). Hidden, deleted
+or contradictory statements cannot qualify it.
+
+Optional navSpecSource route-title reads an explicit RNAV/RNP number from the
+whole current route title only; a conflicting own leg value remains unknown.
+Without that option existing navigation handling is unchanged. Annex reading
+epoch 21 owns these source-reading changes; no new family or active profile is
+created. Candidate declarations with unallocated cases are not intake-ready.
+
+The existing proc_rowspan_html API and result envelope remain unchanged. A
+procedure candidate selects supplied original body/reference members, supported
+kinds and invented fixtures. It does not activate a registry or certify geometry.
+Every retained table keeps its existing doubt status and refused/unread evidence.

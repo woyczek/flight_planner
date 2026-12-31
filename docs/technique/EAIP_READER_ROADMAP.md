@@ -2,10 +2,26 @@
 
 ## Author branch rebase handoff
 
-The branch now follows origin/v3 2b2b8e128. The previous unintegrated author
-lots were rebased, not duplicated: indexed IndSub 5f6d84a22 becomes 6d80da21e;
-metric-column cefc5463a becomes da364d7e6. Their reader code is unchanged by
-the rebase. Do not integrate both old and rebased copies of either lot.
+The branch follows origin/v3 692376a0713c309b6310a95aa5b6a2acf74ec0ab. The
+Saudi/Taipei, Vietnam and Albania author lots have already been incorporated
+upstream; their older rebased copies must not be integrated again. This lot
+builds on the preceding Bermuda author commit 73b3e6983, still separate from
+origin at the final check. No push or common-worktree write is performed.
+
+## Current lot: shared reading, VACH inset and class-attribute fix
+
+| Scope | AWY / points | SID | STAR | APP | Watch / next |
+| --- | --- | --- | --- | --- | --- |
+| Estonia, retained 26 Nov 2026 | Existing coverage unchanged; shared candidate: 10 legs/10 routes/119 points, all directions/bands/nav specs; three full true-course pairs | 1-I, EETN only: 20 tables | 1-I, EETN only: 14 tables | 1-I partial, EETN only: four tables; two grids refused | All 38 procedure tables remain doubt. 149 legs, 131 positioned. Registration/case allocation/assembly pending. No new AWY country credited. |
+| Latvia, same retained cycle | Assessment only; existing national reader unchanged | 0 gained | 0 gained | 0 gained | Different physical route layout; Riga source exceeds existing procedure prose bound. Do not silently relax the budget. |
+| Malta | Acquisition not qualified | 0 | 0 | 0 | Public authority links an official PDF; the actual HEAD request returned 403. No download bypass or national absence inferred. |
+| France VAC/VACH | Lower partial-width inset detection fixed; per-AD replay below | unchanged | unchanged | unchanged | Version 55 readable for review, not validated. Styles use local source legends; no universal dash-to-aircraft mapping. LFSB stays debt. |
+
+[Original evidence and continuation](EAIP_ESTONIA_SHARED_REUSE.md) and
+[VAC/VACH panel status](VAC_VACH_LOWER_INSET_REPLAY.md). HTML class tokenization
+also handles valueless attributes; hidden ancestors remain effective. All changes
+stay in the Codex clone. No active country registry, installed base, noreg,
+browser, push or E:/DEFA-new write.
 
 ## Current extension: Bermuda eight-column reference-source reading
 

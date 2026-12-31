@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "authorCandidate": true,
+  "country": "Estonia",
+  "reader": "proc_rowspan_html",
+  "kinds": [
+    "SID",
+    "STAR",
+    "IAC"
+  ],
+  "scope": [
+    "EETN"
+  ],
+  "inputs": {
+    "body": "html/eAIP/EE-AD-2.EETN-en-GB.html",
+    "reference": "html/eAIP/EE-GEN-2.1-en-GB.html"
+  },
+  "licence": {
+    "name": "personal workstation use",
+    "redistribution": null,
+    "written_in": null
+  },
+  "fixtures": {
+    "SID": "tests/fixtures/procedure_authors/rowspan_html/ee-sid-invented.html",
+    "STAR": "tests/fixtures/procedure_authors/rowspan_html/ee-star-invented.html",
+    "IAC": "tests/fixtures/procedure_authors/rowspan_html/ee-iac-invented.html"
+  },
+  "referenceFixture": "tests/fixtures/procedure_authors/rowspan_html/ee-gen-invented.html",
+  "integration": "pending-owner-case-allocation-and-intake",
+  "installed": false,
+  "id": "estonia_rowspan_html_author",
+  "layouts": [],
+  "zones": [
+    "ee"
+  ],
+  "prefixes": [
+    "EE"
+  ],
+  "source": {
+    "name": "EANS eAIP, retained supplied EETN body and GEN 2.1",
+    "url": "https://eaip.eans.ee/2026-11-26/html/eAIP/EE-AD-2.EETN-en-GB.html"
+  },
+  "adapterRequired": true
+}

@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "authorCandidate": true,
+  "identity": {
+    "latest": {
+      "date": "2026-11-26",
+      "amdt": "10/2026"
+    },
+    "pages": 2
+  },
+  "points": 119,
+  "segments": 10,
+  "routes": 10,
+  "directions": 10,
+  "numericBands": 10,
+  "twoTrueTracks": 3,
+  "navSpecs": 10,
+  "stats": {
+    "headers": 40,
+    "unread": 10,
+    "distance_rejected": 0,
+    "rows": 100,
+    "published_gaps": 0,
+    "routes": 10,
+    "conflicting_points": 0,
+    "precision_reconciled": 0,
+    "unjoined": 10
+  },
+  "repeatIdentical": true,
+  "sources": [
+    {
+      "url": "https://eaip.eans.ee/2026-11-26/html/EE-cover-en-GB.html",
+      "sha256": "3e36a1cf53f58b7d6c480997f37dbc7374b07493c6fc60c9414e32bc8b7e10d3",
+      "bytes": 2696
+    },
+    {
+      "url": "https://eaip.eans.ee/2026-11-26/html/eAIP/EE-GEN-0.1-en-GB.html",
+      "sha256": "9dd55941fb321b18a8aa6bdb0c648f73bfcdc4b890b2b2a55738f6d2d1e88b0c",
+      "bytes": 17580
+    },
+    {
+      "url": "https://eaip.eans.ee/2026-11-26/html/eAIP/EE-GEN-2.1-en-GB.html",
+      "sha256": "b8c0e6a3c51c81d6c4c8aa89827e1c3fc6faee2e6633767f2425f324925cbd4d",
+      "bytes": 21878
+    },
+    {
+      "url": "https://eaip.eans.ee/2026-11-26/html/eAIP/EE-ENR-4.4-en-GB.html",
+      "sha256": "d4faa3420850816446b159b2f4b9b70006db54dba0463e1ef53c2a7b0756ca77",
+      "bytes": 48299
+    },
+    {
+      "url": "https://eaip.eans.ee/2026-11-26/html/eAIP/EE-ENR-3.2-en-GB.html",
+      "sha256": "8fdbf2a68f280ef95422c0edd72deeee84943c379a1d8c8dc95d3d24955565fd",
+      "bytes": 2436
+    },
+    {
+      "url": "https://eaip.eans.ee/2026-11-26/html/eAIP/EE-ENR-3.1-en-GB.html",
+      "sha256": "0d0da642368b32b95c1fc4ae0b2e5cd486fc31ea02376c3ffccfe8a2774c72ce",
+      "bytes": 2436
+    },
+    {
+      "url": "https://eaip.eans.ee/2026-11-26/html/eAIP/EE-ENR-3.3-en-GB.html",
+      "sha256": "3249e94dad9983db3c07e00107d2e9dbd81ce7703c559a6c2e935ed13fc8aafa",
+      "bytes": 35134
+    },
+    {
+      "url": "https://eaip.eans.ee/2026-11-26/html/eAIP/EE-AD-2.EETN-en-GB.html",
+      "sha256": "24f3efd4a23a27271920dd6c4e15adb18c718d254bb35891f1ac27ac370de2de",
+      "bytes": 498955
+    }
+  ],
+  "convertedSha256": "7977fd6717bcbcbbf9f36516730e41d02c65352602e7cc889d13be1560ae314c",
+  "procedures": {
+    "sha256": "24f3efd4a23a27271920dd6c4e15adb18c718d254bb35891f1ac27ac370de2de",
+    "referenceSha256": "b8c0e6a3c51c81d6c4c8aa89827e1c3fc6faee2e6633767f2425f324925cbd4d",
+    "kinds": {
+      "SID": {
+        "tables": 20,
+        "legs": 50,
+        "positionedLegs": 32,
+        "statuses": {
+          "doubt": 20
+        },
+        "warnings": [],
+        "runways": [
+          "08",
+          "26"
+        ]
+      },
+      "STAR": {
+        "tables": 14,
+        "legs": 75,
+        "positionedLegs": 75,
+        "statuses": {
+          "doubt": 14
+        },
+        "warnings": [],
+        "runways": [
+          "08",
+          "26"
+        ]
+      },
+      "IAC": {
+        "tables": 4,
+        "legs": 24,
+        "positionedLegs": 24,
+        "statuses": {
+          "doubt": 4
+        },
+        "warnings": [
+          "coding-grid-unread: 56: HTML span outside grid",
+          "coding-grid-unread: 59: HTML span outside grid"
+        ],
+        "runways": [
+          "08",
+          "26"
+        ]
+      }
+    }
+  },
+  "installed": false,
+  "newCountryAwyGain": false
+}

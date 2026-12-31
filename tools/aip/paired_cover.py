@@ -106,7 +106,7 @@ def datum(members, profile, issue):
         own_head,ref_head=Head(members['gen'],blank_coverage=True),Head(source,blank_coverage=True)
         statement=authority_statement(box)
         from proc_html_cells import capture
-        valid_owner=(isinstance(statement,str) and 1<=len(statement)<=240 and own_head.fields['DC.publisher']==[profile.get('publisher')] and own_head.fields['DC.coverage']==[''] and own_head.fields==ref_head.fields and any(p['text']==statement for p in capture(members['gen'].encode('utf-8'))['paragraphs']) and profile.get('country','').casefold() in statement.casefold())
+        valid_owner=(isinstance(statement,str) and 1<=len(statement)<=240 and own_head.fields['DC.publisher']==[box.get('sourcePublisher',profile.get('publisher'))] and own_head.fields['DC.coverage']==[''] and own_head.fields==ref_head.fields and any(p['text']==statement for p in capture(members['gen'].encode('utf-8'))['paragraphs']) and profile.get('country','').casefold() in statement.casefold())
     elif ownership=='authority':
         valid_owner=(len(own.authority)==1 and len(reference.authority)==1 and isinstance(own.authority[0],str) and re.fullmatch(r'[A-Z]{2}',own.authority[0]) and own.authority==reference.authority)
     else:raise Refusal('bad-values','closed datum ownership namespace required')
@@ -122,9 +122,9 @@ def datum(members, profile, issue):
     mode=box.get('datumCapture')
     if mode not in (None,'cell-alignment'):raise Refusal('bad-values','closed datum capture required')
     try:
-        if mode=='cell-alignment' or box.get('datumStatement')=='survey-wgs84':
+        if mode=='cell-alignment' or box.get('datumStatement')in ('survey-wgs84','published-aip-wgs84'):
             from aip.presentation_attrs import capture as capture_presentation
-            raw=capture_presentation(source,visible_only=box.get('datumStatement')=='survey-wgs84')
+            raw=capture_presentation(source,visible_only=box.get('datumStatement')in ('survey-wgs84','published-aip-wgs84'))
         else:raw = capture(source.encode('utf-8'))
     except ValueError:
         raise Refusal('bad-values', 'GEN datum markup unread') from None
@@ -146,6 +146,7 @@ def datum(members, profile, issue):
         if box.get('datumStatement')=='conditional-wgs84' and re.fullmatch(r'All (?:public|published) geographical co-?ordinates indicating latitude and longitude are expressed in terms of the World Geodetic system *[-–—] *1984 \(WGS *- *84\) geodetic reference datum except where indicated that the International 1909 spheroid is still extant[.]',text):found=True
         survey=re.fullmatch(r'(?:[0-9]{1,2}(?:[.][0-9]{1,2}){1,4} )?The World Geodetic (?:Survey|System) of 1984 \(WGS-84\) is the authori[sz]ed geodetic reference datum in ([A-Za-z][A-Za-z -]{0,79})[.] Geographical coordinates indicating latitude and longitude are expressed in terms of WGS-84[.] The application of WGS-84 is by survey or mathematical conversion of coordinates[.]',text)
         if box.get('datumStatement')=='survey-wgs84' and survey and survey[1].casefold()==str(scope).casefold():found=True
+        if box.get('datumStatement')=='published-aip-wgs84' and text=='All geographical coordinates indicating latitude and longitude published in AIP and aeronautical charts are expressed in terms of the World Geodetic System-1984 (WGS-84) geodetic reference datum.':found=True
         canonical = lambda value: re.sub(r'System\s*[-–—]\s*1984', 'System–1984', value)
         if canonical(text) in tuple(canonical(value) for value in supported):
             found = True
@@ -157,7 +158,7 @@ def datum(members, profile, issue):
             named=re.fullmatch(r'All published geographical coordinates in the ([A-Za-z][A-Za-z -]{0,79}) indicating latitude and longitude are expressed in terms of the World Geodetic System *[-–—] *1984 WGS-84 geodetic reference datum[.]',text)
             if named and named[1]==area:found=True
     statement=box.get('datumStatement','paragraph')
-    if statement not in ('paragraph','horizontal-table','coordinate-datum','area-unparenthesized','conditional-wgs84','compact-wgs84','airspace-wgs84','survey-wgs84'):
+    if statement not in ('paragraph','horizontal-table','coordinate-datum','area-unparenthesized','conditional-wgs84','compact-wgs84','airspace-wgs84','survey-wgs84','published-aip-wgs84'):
         raise Refusal('bad-values','closed datum statement layout required')
     if statement=='horizontal-table':
         found=False

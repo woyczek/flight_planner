@@ -355,3 +355,13 @@ RCP/navigation form, untyped reference context, bare AIRAC dates and restrictive
 reference-only notice. Course/reference quantities never supply permission or
 position; unknown units stay unknown. Users derive from declarations. [Proof
 and limits](EAIP_BERMUDA_SHARED_REUSE.md).
+
+
+## Retained EETN declaration checkpoint
+
+proc_rowspan_html is reused unchanged by the author declaration
+EAIP_ESTONIA_PROCEDURES_CANDIDATE.json. The retained original plus GEN yields
+20 SID / 14 STAR / 4 IAC tables, all doubt, with two other IAC grids refused.
+This advances only the EETN author scope, not national registration. Riga's
+original exceeds the current prose bound and is not counted as coverage.
+See EAIP_ESTONIA_REPLAY_PROOF.json and EAIP_ESTONIA_SHARED_REUSE.md.
