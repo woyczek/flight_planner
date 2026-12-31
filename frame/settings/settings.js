@@ -833,8 +833,9 @@
     if (none) a?.baseAbsent?.({
       home: typeof c.identity?.()?.home === 'string' ? c.identity().home : ''
     }).then(x => {
-      // décochée (« Tenir ma base à jour d'office »), l'état « périmée » n'est plus signalé ici ; une base ABSENTE garde son bloc (le relais, 31 déc. : un manque n'est pas un cycle ancien)
-      if (x && (x.state === 'stale' ? autoBase : x.canUpdate) && window.AeroDBBaseAbsent?.paint) window
+      // décochée (« Tenir ma base à jour d'office »), seule la FRAÎCHEUR n'est plus signalée ici (`why: 'cycle'` de baseAbsent : tout est tenu, d'un cycle passé) ; un MANQUE garde son bloc et son bouton (`why: 'missing'` : un pays jamais construit ; une base absente) — l'ergonome, 31 déc.
+      if (x && (x.state === 'stale' && x.why === 'cycle' ? autoBase : x.state === 'stale' || x.canUpdate) && window.AeroDBBaseAbsent
+        ?.paint) window
         .AeroDBBaseAbsent.paint(none, x, {
           tt: t,
           esc,
