@@ -155,11 +155,13 @@
         // le nom du point dans la mission (« PT1 ») : seul quand l'identifiant est un mot de coordonnées (illisible), sinon à la suite de l'identifiant ;
         // SOG-0621 : un point dont l'identifiant est une coordonnée est montré sous son NOM (holdName, sinon `place`, le nom du lieu écrit par Carburant) quand il en a un, jamais sous la coordonnée seule
         coord = COORD_ID.test(p.id || ''),
-        title = coord ? p.holdName || p.place || p.id || '' : p.holdName ? `${p.id || ''} (${p.holdName})` : p.id || p.name || '',
+        // the target of the mission shown: the mission writes its name, only the level and the time on station stay here
+        named = !!env?.isTarget?.(p),
+        title = named ? '' : coord ? p.holdName || p.place || p.id || '' : p.holdName ? `${p.id || ''} (${p.holdName})` : p.id || p.name || '',
         text = [title, alt, hold].filter(Boolean).join(' · '),
         // un terrain fermé au milieu de la route (l'ergonome, 24 déc. 2026) : « XXFE fermé », le mot d'env.closedWord (nature.js) ; sans place
         // pour lui, c'est le MOT qui cède, jamais le code (ses places viennent après celles du texte entier) ; les bouts : l'étiquette du terrain gardé le dit
-        word = !end && !coord && env?.closedWord ? env.closedWord(p.id) || '' : '',
+        word = !named && !end && !coord && env?.closedWord ? env.closedWord(p.id) || '' : '',
         long = word ? [`${title} ${word}`, alt, hold].filter(Boolean).join(' · ') : '';
       if (!text) continue;
       const f = end ? 13 * scale : f0,

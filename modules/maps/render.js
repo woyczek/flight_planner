@@ -1163,12 +1163,10 @@
       sub = String(p.sub || '');
     return sub && sub.toLowerCase() !== name.toLowerCase() ? `${name} · ${sub}` : name;
   };
-  /** Points de la mission (départ, points tournants, cible, rendez-vous…) : rond plein, nom et rôle (libellés réservés). */
+  /** Points de la mission (départ, points tournants, cible, rendez-vous…) : rond plein ; leurs noms : askPointNames. */
   function drawMissionPoints(ctx, points, toC, W, H, scale, profile) {
     if (!points?.length || !on(profile, 'turningPoints')) return;
     const radius = (+el(profile, 'pointMarker') || 8) * scale / 2,
-      font = (+el(profile, 'pointFont') || 11) * PT * scale,
-      gap = 3 * scale,
       color = el(profile, 'pointColor'),
       fill = el(profile, 'pointFill');
     for (const point of points) {
@@ -1181,28 +1179,52 @@
       ctx.strokeStyle = color;
       ctx.lineWidth = Math.max(1, 2 * scale);
       ctx.stroke();
-      halo(ctx, pointText(point), p.x + radius + gap, p.y - radius - gap, font, color);
     }
   }
-  /** Libellés des points de la mission réservés dans le placeur (les cartouches des espaces et des balises les évitent). */
-  function reservePoints(pl, points, toC, scale, profile) {
+  /** Noms des points de la mission, demandés au placeur : au nord-est du point, sinon sud-est, nord-ouest, sud-ouest, dessus, dessous ; la cible
+   *  toujours écrite, un autre nom sans place se tait. Peints par la couche 'missionTexts', après tous les traits. */
+  function askPointNames(ctx, pl, points, toC, scale, profile) {
     if (!pl || !points?.length || !on(profile, 'turningPoints')) return;
-    const pf = (+el(profile, 'pointFont') || 11) * PT * scale,
-      ms = (+el(profile, 'pointMarker') || 8) * scale;
+    const radius = (+el(profile, 'pointMarker') || 8) * scale / 2,
+      font = (+el(profile, 'pointFont') || 11) * PT * scale,
+      gap = 3 * scale,
+      h = font * 1.15,
+      color = el(profile, 'pointColor');
     for (const p of points) {
-      const q = toC(p.lat, p.lon);
+      const q = toC(p.lat, p.lon),
+        text = pointText(p),
+        w = text.length * font * .62,
+        dx = radius + gap;
+      pl.add({ // le disque lui-même : aucun nom ne le couvre
+        x0: q.x - radius,
+        y0: q.y - radius,
+        x1: q.x + radius,
+        y1: q.y + radius
+      });
       A().ask(pl, {
         layer: 'missionPoints',
         rank: 'missionPoint',
         key: `mp:${p.id || p.name}`,
         anchor: q,
-        force: 'reserve',
-        boxes: [{
-          x0: q.x - ms / 2,
-          y0: q.y - ms - pf * 1.4,
-          x1: q.x + ms + 6 + pointText(p).length * pf * .62,
-          y1: q.y + ms / 2
-        }]
+        force: p.role === 'TARGET' ? 'reserve' : false,
+        // [left edge, middle line, alignment]: the four corners, then centred above and below
+        boxes: [
+          [dx, -dx, 'left'],
+          [dx, dx, 'left'],
+          [-dx - w, -dx, 'right'],
+          [-dx - w, dx, 'right'],
+          [-w / 2, -dx - h, 'center'],
+          [-w / 2, dx + h, 'center']
+        ].map(([x, y, align]) => ({
+          x0: q.x + x,
+          y0: q.y + y - h / 2,
+          x1: q.x + x + w,
+          y1: q.y + y + h / 2,
+          align
+        })),
+        paint: r => halo(ctx, text, r.align === 'left' ? r.x0 : r.align === 'right' ? r.x1 : (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2,
+          font,
+          color, r.align)
       });
     }
   }
@@ -1695,7 +1717,7 @@
     /** With a chart laid on the Map (split), the layers of the pilot (the flight, its procedures, the mission: over the chart) and those of the base painted
      *  after the route (on both canvases, clipped by the frame of the chart); every other layer is the base's (under the chart). */
     const PILOT = new Set(['gc', 'directsLost', 'route', 'directsDct', 'screenTraces', 'airwayOver', 'screenTop', 'missionZones',
-        'missionPoints'
+        'missionPoints', 'missionTexts'
       ]),
       LATE_BASE = new Set(['signs', 'texts']);
     // K2937 (the ergonomist, 23 Dec 2026: « XXUL » struck through by the alternate's dashed line): a request marked `offLines` (the code of a minor aerodrome)
@@ -1745,12 +1767,16 @@
       const late = [],
         held = new Set(['points', 'vrp', 'zoneLabels', 'airways', 'airwayNames', 'aar', 'nat', 'gridMora']);
       let holding = !first;
-      const own = pl;
-      pl = {
-        ask: req => holding && req.paint && held.has(req.layer) ? own.ask({
+      const own = pl,
+        // the texts of the mission (names of zones and points) wait for every stroke, its route included: the layer 'missionTexts', last
+        missionLate = [],
+        hold = (req, list) => own.ask({
           ...req,
-          paint: r => late.push(() => req.paint(r))
-        }) : own.ask(req),
+          paint: r => list.push(() => req.paint(r))
+        });
+      pl = {
+        ask: req => req.paint && (req.layer === 'missionZones' || req.layer === 'missionPoints') ? hold(req, missionLate) : holding &&
+          req.paint && held.has(req.layer) ? hold(req, late) : own.ask(req),
         add: (r, rank) => own.add(r, rank),
         band: b => own.band?.(b),
         free: r => own.free(r),
@@ -1765,6 +1791,10 @@
           W,
           H
         }), // la vue (px) : un texte de rang (1) de la route y reste entièrement (SOG-0725)
+        // a route point that is the target of the mission shown: its name is the mission's, written once (« … · cible »)
+        isTarget: p => on(profile, 'turningPoints') && !!(mission || aside)?.points?.some(t => t.role === 'TARGET' && Math.abs(t.lat -
+            p.lat) <
+          1e-4 && Math.abs(wrapLon(t.lon - p.lon)) < 1e-4),
         crossesRoute: crossed, // vrai si le trait de la route coupe ce rectangle (les cartouches des voies non suivies ne restent pas dessous, SOG-0515)
         natFlight, // le vol vu des routes NAT (flight_time.js natFlightOf) : { dir, at } ou null
         routeMark,
@@ -1905,8 +1935,8 @@
         paint: c => drawMissionZones(c, (mission || aside)?.zones, toC, scale, pl, profile, !!(mission || aside)?.flat)
       }, {
         id: 'missionPoints',
-        reserve: () => reservePoints(pl, (mission || aside)?.points, toC, scale, profile),
-        bare: true, // le dessin seul : la place de leurs noms est demandée par reserve
+        reserve: () => askPointNames(ctx, pl, (mission || aside)?.points, toC, scale, profile),
+        bare: true, // le dessin seul : leurs noms sont demandés par reserve
         paint: c => drawMissionPoints(c, (mission || aside)?.points, toC, W, H, scale, profile)
       }, {
         id: 'cities', // les villes après les terrains, balises et points de report : leur place n'est plus réservée d'avance
@@ -1971,6 +2001,11 @@
         id: 'screenTop', // ce que l'écran peint en dernier (noms et contraintes des procédures)
         bare: true,
         paint: c => top && top(c)
+      }, {
+        id: 'missionTexts', // the names of the mission's zones and points, at the places the pass gave them, over every stroke
+        paint: () => {
+          for (const f of missionLate.splice(0)) f();
+        }
       }];
       // couches estompées (mode « choisir sur la carte », V3 § 10.30) : les cartouches des voies passent sous le voile avec le reste de
       // la Carte ; ce que l'écran dessine (traces, vecteurs, cartouches des procédures) reste au-dessus de toutes les étiquettes

@@ -2512,3 +2512,62 @@ def d311(c):
     c.until("window.__mp.S.map.areTilesLoaded() && window.__mp.S.map.isSourceLoaded('inv')", timeout=10000, what='the invented tiles are drawn with the policy on')
     bad = c.js("() => window.__viol.filter(v => v.startsWith('img-src') && !v.includes('refused'))")
     c.eq(bad, [], 'no other image refused: the map needs no img-src host', what='img-src violations other than the probe')
+
+
+# ------------------------------------------------------------------------------------------------------ K3632
+_K3632_YAML = """mission:
+  id: BRM1
+title: Mission de banc
+origin: {id: XXAA, name: XXAA, lat: 44.2, lon: 2.0}
+target: {id: T1, name: Pylone essai, lat: 45.7, lon: 2.0}
+destination: {id: XXZZ, name: XXZZ, lat: 45.7, lon: 2.9}
+zones:
+  - {id: ZB, name: Zone Brumaire, kind: search, center: {lat: 44.95, lon: 2.0}, radius_km: 20}
+maps:
+  - {filename: carte_generale.png, type: general}
+vertical_profile:
+  route: XXAA T1 XXZZ
+"""
+_K3632_SEED = """async ([path, text]) => { const db = await new Promise((res, rej) => { const r = indexedDB.open('sogFrame');
+  r.onupgradeneeded = () => { const d = r.result; for (const [n, o] of [['docs', { keyPath: 'path' }], ['pending', { keyPath: 'path' }], ['meta', { keyPath: 'key' }],
+    ['conflicts', { keyPath: 'id', autoIncrement: true }]]) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, o) };
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) });
+  await new Promise((res, rej) => { const tx = db.transaction('docs', 'readwrite'); tx.objectStore('docs').put({ path, text, base: text, rev: '', at: Date.now(), policy: 'reference' });
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error) }); db.close(); return true }"""
+# one full drawing of the Map recorded in order: every text written and every line stroked on its canvas (the last drawing only)
+_K3632_RECORD = """async () => { const { S } = await import('/modules/maps/state.js'), P = CanvasRenderingContext2D.prototype;
+  const { schedule } = await import('/modules/maps/draw.js'), own = c => c.canvas === S.canvas, log = window.__k3632 = [];
+  const wrap = (name, fn) => { const real = P[name]; P[name] = function (...a) { if (own(this)) fn(this, a); return real.apply(this, a) } };
+  wrap('clearRect', (c, a) => { if (!a[0] && !a[1]) log.length = 0 });
+  wrap('fillText', (c, a) => log.push({ text: String(a[0]) }));
+  wrap('stroke', c => log.push({ stroke: String(c.strokeStyle) }));
+  schedule(); return true }"""
+
+
+@case('K3632', 'Mission map: the names of the mission (zones, points, target) are painted after all its strokes, and the target carries one name only', 'D',
+      tags=('maps',), designs=('standard',),
+      rule='the user, 31 Dec 2026 (« bug mission (z-index) : texte sous un tracé »), the ergonomist: the texts of a mission are painted in a pass after all its strokes, no stroke over a text; a point that is the target carries the name of the target only')
+def k3632(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_K3632_SEED, ['missions/2_SAR/BRM1/missionBRM1.yaml', _K3632_YAML])
+    c.open('maps?mission=BRM1', aero=True, wait=False)
+    c.until("() => !!document.querySelector('.mp-mbar') && !document.querySelector('.mp-mbar').hidden", timeout=15000, what='the mission banner')
+    c.js("async () => { window.__mp = await import('/modules/maps/state.js'); return true }")
+    c.until("() => !!window.__mp.S?.mission && !!window.__mp.S.profile && window.__mp.S.route.points.length === 3", timeout=15000, what='the mission map and its route')
+    c.wait(2000)
+    c.js("() => { document.querySelector('.mp-mbar [data-mbmin]')?.click(); return true }")      # the window folded: the target is under it
+    c.wait(1500)
+    c.js(_K3632_RECORD)
+    c.until("() => window.__k3632.some(e => e.text === 'Zone Brumaire')", timeout=6000, what='a drawing with the zone name')
+    c.wait(800)
+    c.shot(f'K3632_mission_textes_{c.width}.png')
+    log = c.js("() => window.__k3632")
+    # the strokes of the mission: the route (violet), the outline of its search zone, the discs of its points
+    strokes = [i for i, e in enumerate(log) if e.get('stroke') in ('#8e24aa', '#d0106a', '#d0021b')]
+    c.ge(len({log[i]['stroke'] for i in strokes}), 3, 'the route, the zone outline and the point discs are stroked', what='mission stroke colours')
+    # the target: the route writes its point by its code (« T1 »), the mission by its name: one of them only, the mission’s
+    target = [e['text'] for e in log if 'text' in e and (e['text'].startswith('T1') or 'Pylone' in e['text'])]
+    c.eq([len(target), ' · ' in (target or [''])[0]], [1, True], 'the target point carries one name, « … · cible »', what=f'names of the target {target}')
+    names = [(i, e['text']) for i, e in enumerate(log) if 'text' in e and re.search('Brumaire|Pylone|XXAA|XXZZ', e['text'])]
+    under = [t for i, t in names if i < strokes[-1]]
+    c.eq(under, [], 'every name of the mission is painted after its last stroke', what='names a stroke passes over')

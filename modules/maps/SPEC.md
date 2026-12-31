@@ -141,7 +141,11 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
   `gridMora`, `missionZones`, `missionPoints`, `cities`, `route`, `signs` (the screen's `signs`: the heads of the VFR tracks, the hand arrows, the reporting
   points), `texts` (the held texts, above), `dim` (the choose mode: `dim` option, 0 to 1, the share by which what is
   already painted fades), `screenTraces` (the screen's `overRoute`: the chosen
-  procedures), `airwayOver` (the boxes over the path), `screenTop` (the screen's `top`: the procedures' labels, last).
+  procedures), `airwayOver` (the boxes over the path), `screenTop` (the screen's `top`: the procedures' labels), `missionTexts` (last).
+  **The texts of a mission** (31 Dec 2026, « texte sous un tracé »): the names of its zones and points are asked from the pass like every
+  label and painted by `missionTexts`, after every stroke, its route included. A point name takes one of six places round its disc
+  (NE, SE, NW, SW, centred above, centred below); without room it is silent, the target's is always written. A route point that is the target of the mission shown does
+  not write its own name (its level and time on station stay): the point carries one name, « … · cible ».
   It returns the frames it drew for the tooltips and the gestures: `airways [{ x, y, r, g }]`, `labels`, `barbs`,
   `navaids [{ n, x, y, merged }]`, `aerodromes [{ a, x, y }]`, `vrps`, `tocTod`, and `zoom { shifted, effective, tier,
   kept }` (`kept.byKey` per family).
