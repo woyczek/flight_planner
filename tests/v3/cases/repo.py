@@ -9799,16 +9799,17 @@ console.log(JSON.stringify(out));
     for lg, v in out['langs'].items():
         c.eq([v['on'][0], [b[0] for b in v['off']], v['open'][0], v['line'], v['lineOpen']], [['xplane-choose', False, label[lg]], ['xplane-save'], ['xplane-choose', True, label[lg]], False, line[lg]],
              f'{lg}: the button before « Enregistrer » when the launcher can open the box, none when it cannot, greyed with its ONE line while the box is open', what=f'draw {lg}')
-    cause = {'no-tkinter': {'fr': 'Ce Python n’a pas de fenêtre de choix (tkinter) : écrivez le chemin dans le champ.', 'en': 'This Python has no choose window (tkinter): type the path in the field.',
-                            'de': 'Dieses Python hat kein Auswahlfenster (tkinter): Pfad ins Feld schreiben.', 'es': 'Este Python no tiene ventana de elección (tkinter): escriba la ruta en el campo.'},
-             'no-display': {'fr': 'Pas d’écran sur ce poste pour la fenêtre de choix : écrivez le chemin dans le champ.', 'en': 'No screen on this computer for the choose window: type the path in the field.',
-                            'de': 'Kein Bildschirm für das Auswahlfenster auf diesem Rechner: Pfad ins Feld schreiben.', 'es': 'Sin pantalla en este equipo para la ventana de elección: escriba la ruta en el campo.'}}
+    cause = {'no-tkinter': {'fr': 'Fenêtre de choix indisponible : le Python de ce poste n’a pas son module de fenêtres. Écrivez le chemin dans le champ.', 'en': 'Choose window unavailable: the Python on this computer lacks its window module. Type the path in the field.',
+                            'de': 'Auswahlfenster nicht verfügbar: Dem Python auf diesem Rechner fehlt das Fenstermodul. Schreiben Sie den Pfad ins Feld.', 'es': 'Ventana de elección no disponible: al Python de este equipo le falta su módulo de ventanas. Escriba la ruta en el campo.'},
+             'no-display': {'fr': 'Fenêtre de choix indisponible : ce poste n’a pas d’écran. Écrivez le chemin dans le champ.', 'en': 'Choose window unavailable: this computer has no screen. Type the path in the field.',
+                            'de': 'Auswahlfenster nicht verfügbar: Dieser Rechner hat keinen Bildschirm. Schreiben Sie den Pfad ins Feld.', 'es': 'Ventana de elección no disponible: este equipo no tiene pantalla. Escriba la ruta en el campo.'}}
     for lg, v in out['langs'].items():
         for w, g in v['grey'].items():
             c.eq([g['buttons'][0], g['why'], g['described']], [['xplane-choose', True, label[lg]], [[w, cause[w][lg]]], True],
                  f'{lg} {w}: the button is drawn GREYED (never a click without effect) with its written cause, the field and « Enregistrer » stay', what=f'grey {lg} {w}')
             c.eq([b[0] for b in g['buttons']], ['xplane-choose', 'xplane-save'], f'{lg} {w}: « Enregistrer » is still there', what=f'save {lg} {w}')
         c.eq(v['both'], [], f'{lg}: a launcher that CAN open the box says no cause', what=f'no cause {lg}')
+        c.ok(all('tkinter' not in cause[w][lg] for w in cause), '', f'{lg}: the name of the module is for the manual, never under the button')
     R = out['runs']
     c.eq(R['chosen']['calls'][0:2], [['xplane/choose', {}], ['xplane', {'path': 'C:/X-Plane 12'}]], 'a folder chosen goes through the gesture of « Enregistrer » (POST xplane { path }): choosing is saving', what='chosen')
     c.eq([R['chosen']['choosing'], R['chosen']['notes']], [False, 0], 'the box is closed again, nothing is said', what='chosen end')

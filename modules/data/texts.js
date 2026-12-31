@@ -4860,15 +4860,16 @@ export const TX = {
     choose: ['Choisir le dossier…', 'Choose the folder…', 'Ordner wählen…', 'Elegir la carpeta…'],
     // le bouton éteint dit POURQUOI (le code fermé `chooseWhy` du lanceur) ; le champ reste le moyen
     chooseWhy: {
-      'no-tkinter': ['Ce Python n’a pas de fenêtre de choix (tkinter) : écrivez le chemin dans le champ.',
-        'This Python has no choose window (tkinter): type the path in the field.',
-        'Dieses Python hat kein Auswahlfenster (tkinter): Pfad ins Feld schreiben.',
-        'Este Python no tiene ventana de elección (tkinter): escriba la ruta en el campo.'
+      'no-tkinter': [
+        'Fenêtre de choix indisponible : le Python de ce poste n’a pas son module de fenêtres. Écrivez le chemin dans le champ.',
+        'Choose window unavailable: the Python on this computer lacks its window module. Type the path in the field.',
+        'Auswahlfenster nicht verfügbar: Dem Python auf diesem Rechner fehlt das Fenstermodul. Schreiben Sie den Pfad ins Feld.',
+        'Ventana de elección no disponible: al Python de este equipo le falta su módulo de ventanas. Escriba la ruta en el campo.'
       ],
-      'no-display': ['Pas d’écran sur ce poste pour la fenêtre de choix : écrivez le chemin dans le champ.',
-        'No screen on this computer for the choose window: type the path in the field.',
-        'Kein Bildschirm für das Auswahlfenster auf diesem Rechner: Pfad ins Feld schreiben.',
-        'Sin pantalla en este equipo para la ventana de elección: escriba la ruta en el campo.'
+      'no-display': ['Fenêtre de choix indisponible : ce poste n’a pas d’écran. Écrivez le chemin dans le champ.',
+        'Choose window unavailable: this computer has no screen. Type the path in the field.',
+        'Auswahlfenster nicht verfügbar: Dieser Rechner hat keinen Bildschirm. Schreiben Sie den Pfad ins Feld.',
+        'Ventana de elección no disponible: este equipo no tiene pantalla. Escriba la ruta en el campo.'
       ]
     },
     choosing: ['La fenêtre de choix est ouverte sur ce poste ; elle peut être derrière le navigateur.',
