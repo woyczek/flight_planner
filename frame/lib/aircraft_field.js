@@ -216,8 +216,13 @@ export function createAircraftField(host) {
     }, ['last']);
     // § 10.38 : la flotte de la compagnie courante d'abord (la ligne du registre s'il connaît l'immatriculation, sinon une ligne faite
     // de la flotte) — jusqu'à ce que le registre la classe lui-même
+    // l'immatriculation se compare sans le tiret, comme on la tape au registre (« fxqra » trouve F-XQRA) et avec (« F-XQR »), pour la flotte
+    // de la compagnie comme pour celle de « Personnel »
+    const bare = v => upper(v).replace(/[^A-Z0-9]/g, ''),
+      bq = bare(q),
+      has = a => [a.registration, a.type, a.callsign].some(v => upper(v).includes(q) || (bq && bare(v).includes(bq)));
     for (const a of host.fleet?.() || []) {
-      if (q && ![a.registration, a.type, a.callsign].some(v => upper(v).includes(q))) continue;
+      if (q && !has(a)) continue;
       const h = (Array.isArray(found) ? found : []).find(x => upper(x.registration) === upper(a.registration)) || {
         kind: 'aircraft',
         source: 'fleet',
@@ -230,10 +235,8 @@ export function createAircraftField(host) {
       put(h, ['fleet']);
     }
     // la flotte « Personnel » du pilote, quand la compagnie courante en est une autre : comme la flotte, son mot à elle
-    // (l'immatriculation comparée sans tiret : « fxqra » trouve F-XQRA, comme on la tape au registre)
-    const bare = v => upper(v).replace(/[^A-Z0-9]/g, '');
     for (const a of host.personal?.() || []) {
-      if (q && ![a.registration, a.type, a.callsign].some(v => bare(v).includes(bare(q)))) continue;
+      if (q && !has(a)) continue;
       put((Array.isArray(found) ? found : []).find(x => upper(x.registration) === upper(a.registration)) || {
         kind: 'aircraft',
         source: 'personal',
