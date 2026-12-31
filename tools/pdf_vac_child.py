@@ -242,6 +242,35 @@ def meta_of(f):
             'closed': (not f['geometryPartial']) if type(f.get('geometryPartial')) is bool else None, 'altitudeFt': altitude, 'heightFt': height}
 
 
+MAX_META_ARROWS = 16      # the direction signs kept for ONE track (tools/aero_chart_local.py META_ARROWS)
+ARROW_PAGE_LIMIT = 10000      # points of the page: the bound of the closed form of a position of the kept file
+
+
+def arrows_of(f):
+    """The direction signs of the drawn track `f` that the reader already read (`metadata.directionSigns`, tools/report-vfr/vac_drawn_tracks.py; the reader is not changed): [{ at: [x, y], axis: [dx, dy] }], in points of the page,
+    `at` the tip of the arrow, `axis` its UNIT direction (tail to tip). Only the signs the reader does NOT say ambiguous, finite, within the page bounds and with an axis that has a length; each tip once; at most MAX_META_ARROWS;
+    anything else is dropped (nothing is guessed). A hostile or damaged sign is dropped, never repaired."""
+    m = f.get('metadata') if isinstance(f.get('metadata'), dict) else {}
+    signs = m.get('directionSigns')
+    if not isinstance(signs, list) or len(signs) > 256:
+        return []
+    num = lambda v: type(v) in (int, float) and math.isfinite(v)  # noqa: E731
+    out, seen = [], set()
+    for s in signs:
+        if not isinstance(s, dict) or s.get('ambiguous') is not False:
+            continue
+        tip, axis = s.get('tipPdfXY'), s.get('axisPdf')
+        if not all(isinstance(p, list) and len(p) == 2 and all(num(v) for v in p) for p in (tip, axis)) or any(abs(v) > ARROW_PAGE_LIMIT for v in tip):
+            continue
+        length = math.hypot(axis[0], axis[1])
+        at = [round(float(tip[0]), 2), round(float(tip[1]), 2)]
+        if length < 1e-9 or tuple(at) in seen:
+            continue
+        seen.add(tuple(at))
+        out.append({'at': at, 'axis': [round(axis[0] / length, 4), round(axis[1] / length, 4)]})
+    return sorted(out, key=lambda a: a['at'])[:MAX_META_ARROWS]
+
+
 ROUTE_ROLES = ('arrival', 'departure')
 ROUTE_POINT = re.compile(r'[A-Z][A-Z0-9]{0,4}')      # a named point of the legend (« ARR POINT N RWY 27 »): one to five capitals or digits, the first a capital
 ROUTE_FRAGMENT = re.compile(r'[CL][0-9]{1,6}:[0-9]{1,4}')
@@ -293,6 +322,9 @@ def tracks_of(p):
             route = route_of(f, legends)
             if route:
                 meta['route'] = route      # only when a legend binds the track: the meta of every other track is the one of before
+            arrows = arrows_of(f)
+            if arrows:
+                meta['arrows'] = arrows      # only when the reader read a sign of direction for the track: the meta of every other track is the one of before
             out.append([str(f['id'])[:96], segments, meta])
         from chart_reference_facts import compact_link
         model=p.get('traceModel',{});references=model.get('pointReferences',[]) if isinstance(model,dict) else []

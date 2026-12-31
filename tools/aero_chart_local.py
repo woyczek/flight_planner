@@ -998,6 +998,26 @@ def check_vertical(rows):
     return True
 
 
+META_ARROWS = 16      # pdf_vac_child.MAX_META_ARROWS
+META_ARROW_PAGE = 10000      # pdf_vac_child.ARROW_PAGE_LIMIT
+
+
+def check_arrows(rows):
+    """The optional `arrows` of a track: at most META_ARROWS of exactly `{ at: [x, y], axis: [dx, dy] }`, in points of the page, `at` within the page bounds, `axis` a unit direction (to 1e-3), each tip once, sorted as the child writes them. True, or False for anything else."""
+    if not isinstance(rows, list) or not 0 < len(rows) <= META_ARROWS:
+        return False
+    num = lambda v: type(v) in (int, float) and math.isfinite(v)  # noqa: E731
+    seen = []
+    for r in rows:
+        if not isinstance(r, dict) or set(r) != {'at', 'axis'}:
+            return False
+        at, axis = r['at'], r['axis']
+        if not all(isinstance(p, list) and len(p) == 2 and all(num(v) for v in p) for p in (at, axis)) or any(abs(v) > META_ARROW_PAGE for v in at) or abs(math.hypot(*axis) - 1) > 1e-3:
+            return False
+        seen.append(at)
+    return seen == sorted(seen) and len({tuple(a) for a in seen}) == len(seen)
+
+
 META_ROUTE_ROLES = ('arrival', 'departure')
 META_ROUTE_POINT = re.compile(r'[A-Z][A-Z0-9]{0,4}')      # pdf_vac_child.ROUTE_POINT: the named point of a route legend
 
@@ -1009,7 +1029,7 @@ def check_route(r):
 
 def check_meta(m):
     """What the reader read about ONE track (maps.16), exactly `META_KEYS` (and, when a route legend binds the track, its `route`), every value in its closed list or bound: True, or False for anything else."""
-    if not isinstance(m, dict) or set(m)-{'verticalObservations','route'} not in (set(META_KEYS),set(META_KEYS)-{'aircraftBasis'}) or 'verticalObservations'in m and not check_vertical(m['verticalObservations']) or 'route' in m and not check_route(m['route']):
+    if not isinstance(m, dict) or set(m)-{'verticalObservations','route','arrows'} not in (set(META_KEYS),set(META_KEYS)-{'aircraftBasis'}) or 'verticalObservations'in m and not check_vertical(m['verticalObservations']) or 'route' in m and not check_route(m['route']) or 'arrows' in m and not check_arrows(m['arrows']):
         return False
     rows = m['runways']
     return (isinstance(rows, list) and len(rows) <= MAX_META_RUNWAYS and all(isinstance(r, str) and META_RUNWAY.fullmatch(r) for r in rows) and rows == sorted(set(rows))

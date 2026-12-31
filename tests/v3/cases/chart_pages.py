@@ -13985,3 +13985,64 @@ def k2387(c):
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
+
+@case('K3581', "The direction signs of a found track (the ergonomist, 31 Dec 2026: « le lecteur de l'auteur transmet DÉJÀ ses signes … la perte est chez NOUS »; the reader is NOT touched): the child derives `arrows: [{ at: [x, y], axis: [dx, dy] }]` in its meta from `metadata.directionSigns` (`pdf_vac_child.arrows_of`: only the signs the reader does not say ambiguous, finite, within the page bounds, with an axis that has a length, each tip once, sorted, 16 at most; the axis made unit); no sign, or none usable: no `arrows` key (the meta of before); the launcher revalidates it (`check_arrows`: exactly those keys, bounds, unit axis, sorted, no duplicate) and refuses every other form; AeroDB serves them PLACED by the same calage as the segments (`arrows: [{ at: [lon, lat], azimuth }]`, the form of the reviewed arrows, azimuth from the foot to the tip), joins the arrows of two pieces of one stroke, and refuses the whole answer on a malformed one",
+      'K', tags=('chart-pages',), static=True,
+      rule="the ergonomist, 31 Dec 2026: « `meta_of` garde `arrows` tiré de `directionSigns` (non ambigus, ≤ 16, finis, axe unitaire), `META_KEYS` / `check_tracks`, l'enregistrement, `accept()`, calage » ; the calage of the segments is AeroDB's (`geo`), so the arrows are placed here; invented page and signs")
+def k3581(c):
+    import math
+    import shutil
+    import subprocess
+    L = _local()
+    import pdf_vac_child as C
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    vertex = lambda u, v: {'id': 'i', 'coordinates': [1.0, 45.0], 'pdfXY': [u, v]}  # noqa: E731
+    cal = {'longitude': [100.0, -1.5, 300.0, -1.0], 'latitude': [100.0, 48.5, 500.0, 48.0], 'residualPdfPt': 0.8}
+    sign = lambda tip, axis, amb=False: {'objectRef': 'C9', 'tipPdfXY': tip, 'axisPdf': axis, 'ambiguous': amb, 'source': {'sha256': 'a' * 64, 'page': 1}}  # noqa: E731
+
+    def page(signs):
+        meta = {'runways': ['27'], 'hands': ['MG'], 'phase': 'arrival', 'aircraftTypes': ['all'], 'aircraftScope': 'default-all'}
+        if signs is not None:
+            meta['directionSigns'] = signs
+        return {'widthPt': 400, 'heightPt': 600, 'calibration': cal, 'vectors': [['C1', 'black']], 'features': [
+            {'id': 'LFXC:VAC:auto-p1-C1', 'kind': 'automatic_track_candidate', 'geometryPartial': False, 'source': {'fragments': ['C1:1']}, 'metadata': meta, 'segments': [{'id': 's0', 'vertices': [vertex(10, 20), vertex(30, 40)]}]}]}
+    arrows = lambda signs: json.loads(C.tracks_of(page(signs)))[0][2].get('arrows')  # noqa: E731
+    c.eq(arrows([sign([120.0, 80.0], [3.0, 4.0])]), [{'at': [120.0, 80.0], 'axis': [0.6, 0.8]}], 'a sign of the reader: its tip, its axis made unit', what='derived')
+    c.eq(arrows([sign([50, 60], [0, 2]), sign([10, 20], [-1, 0]), sign([10, 20], [0, 1]), sign([90.126, 5], [1, 0])]),
+         [{'at': [10.0, 20.0], 'axis': [-1.0, 0.0]}, {'at': [50.0, 60.0], 'axis': [0.0, 1.0]}, {'at': [90.13, 5.0], 'axis': [1.0, 0.0]}], 'sorted by tip, each tip once (the first read), the tip rounded to 0.01', what='sorted')
+    c.eq((arrows(None), arrows([]), arrows('x'), arrows([sign([1, 2], [1, 0], True)])), (None,) * 4, 'no sign, a list that is empty or not a list, an AMBIGUOUS sign: no `arrows` at all (the meta of before)', what='none')
+    bad = [sign([1, 2], [0, 0]), sign([1, 2], [float('nan'), 1]), sign([float('inf'), 2], [1, 0]), sign([20000, 2], [1, 0]), sign([1], [1, 0]), sign([1, 2], 'x'), sign([True, 2], [1, 0]), sign([1, 2], [1, 0], 1), 'x', None, {'tipPdfXY': [1, 2]}]
+    c.eq([arrows([b]) for b in bad], [None] * len(bad), 'a sign out of its closed form (no axis length, not finite, out of the page, a boolean for a number, an ambiguity that is not `false`, not a record) is dropped, never repaired', what='closed')
+    c.eq(len(arrows([sign([i, 1], [1, 0]) for i in range(40)])), 16, 'at most sixteen', what='bound')
+    base = {'runways': ['07'], 'hands': ['MG'], 'phase': 'arrival', 'aircraftTypes': ['powered-aircraft'], 'aircraftScope': 'explicit', 'aircraftBasis': 'none', 'verticalObservations': [], 'closed': True, 'altitudeFt': None, 'heightFt': None}
+    ok = [{'at': [10.0, 20.0], 'axis': [-1.0, 0.0]}, {'at': [50.0, 60.0], 'axis': [0.6, 0.8]}]
+    refused = [ok[::-1], [], [ok[0], ok[0]], [{'at': [1, 2], 'axis': [1, 1]}], [{'at': [1, 2], 'axis': [1, 0], 'x': 1}], [{'at': [1, 2]}], [{'at': [20000, 2], 'axis': [1, 0]}], [{'at': [True, 2], 'axis': [1, 0]}], [{'at': [1, 2], 'axis': [float('nan'), 1]}],
+               [{'at': [i, 0], 'axis': [1, 0]} for i in range(17)], None, 'x', {}, [None]]
+    rows = lambda m: [['LFXC:VAC:auto-p1-C1', [[[10.0, 20.0], [30.0, 40.0]]], m]]  # noqa: E731
+    c.eq((L.check_meta({**base, 'arrows': ok}), L.check_meta(base), [L.check_meta({**base, 'arrows': r}) for r in refused], L.check_tracks(rows({**base, 'arrows': ok})), math.isfinite(1.0)),
+         (True, True, [False] * len(refused), True, True), 'the launcher keeps arrows of their closed form and refuses every other; a meta without them is the one of before', what='check')
+    geo = "{origin:'automatic',method:'automatic_graticule_fit',datum:'WGS84',frame:'bl',box:[0,0,200,200],corners:[[1,48],[1.2,48],[1.2,48.2],[1,48.2]]}"
+    script = ("global.window={};require(process.argv[1]);const C=window.AeroDBChartCandidates;const PAGE=" + geo + ";"
+              "const meta=o=>Object.assign({runways:[],hands:[],phase:'unknown',aircraftTypes:['all'],aircraftScope:'default-all',aircraftBasis:'none',verticalObservations:[],closed:false,altitudeFt:null,heightFt:null},o);"
+              "const run=async list=>{const job=async()=>({ok:true,state:'ok',trackWidthPt:1.5,traces:list.map(([id,s,m])=>({id,segments:s,meta:meta(m)}))});"
+              "const r=await C.found(job,{chartPages:async()=>({state:'ok',pages:[{sha256:'a'.repeat(64),page:1,state:'current',genres:['VAC'],georef:PAGE}]})},'LFXC');"
+              "return r.state==='ok'?r.traces.map(t=>[t.id,t.segments.length,t.arrows||null]):r};const L=(x0,x1,y)=>[[x0,y],[x1,y]];"
+              "const ar=(x,y,dx,dy)=>({at:[x,y],axis:[dx,dy]});"
+              "(async()=>{const o={};o.dirs=await run([['a',[L(10,40,100)],{arrows:[ar(100,100,0,1),ar(100,120,1,0),ar(100,140,0,-1),ar(100,160,-1,0)]}]]);"
+              "o.none=await run([['a',[L(10,40,100)],{}]]);"
+              "o.outside=await run([['a',[L(10,40,100)],{arrows:[ar(100,100,1,0),ar(900,900,1,0)]}]]);"
+              "o.join=await run([['a',[L(10,40,100)],{arrows:[ar(30,90,0,1),ar(40,100,1,0)]}],['b',[L(45,75,100)],{arrows:[ar(40,100,1,0),ar(75,100,1,0)]}]]);"
+              "o.bad=await run([['a',[L(10,40,100)],{arrows:[{at:[1,2],axis:[1,0],x:1}]}]]);o.badUnit=await run([['a',[L(10,40,100)],{arrows:[ar(1,2,3,4)]}]]);"
+              "process.stdout.write(JSON.stringify(o))})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    o = json.loads(run.stdout)
+    c.eq([a['azimuth'] for a in o['dirs'][0][2]], [0.0, 90.0, 180.0, 270.0], 'north, east, south, west: the azimuth goes from the foot of the arrow to its tip, as the page is placed', what='azimuth')
+    c.eq([a['at'] for a in o['dirs'][0][2]], [[1.1, 48.1], [1.1, 48.12], [1.1, 48.14], [1.1, 48.16]], 'the tip is placed by the calage that places the segments', what='placed')
+    c.eq(o['none'], [['a', 1, None]], 'a track with no sign serves no `arrows` (the answer of before)', what='absent')
+    c.eq([a['at'] for a in o['outside'][0][2]], [[1.1, 48.1]], 'a sign the calage does not place (far out of the frame) is left, the others are served', what='outside')
+    c.ok(isinstance(o['join'], list), str(o['join'])[:300], 'two pieces of one stroke join', what='joined')
+    c.eq(len(o['join'][0][2]), 3, 'the pieces join with their arrows, a tip they share once', what='join count')
+    c.eq((o['bad'], o['badUnit']), ({'state': 'refused', 'reason': 'bad-shape'}, {'state': 'refused', 'reason': 'bad-shape'}), 'arrows out of their closed form refuse the whole answer', what='bad')

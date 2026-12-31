@@ -14,6 +14,7 @@
     META_KEYS = ['runways', 'hands', 'phase', 'aircraftTypes', 'aircraftScope', 'aircraftBasis', 'closed', 'altitudeFt', 'heightFt'],
     META_RUNWAY = /^(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?$/,
     META_FEET = 60000,
+    MAX_ARROWS = 16,
     sorted = (v, allowed, most) => Array.isArray(v) && v.length <= most && v.every(x => allowed.includes(x)) && v.every((x, i) => i ===
       0 || v[i - 1] < x),
     widthOk = w => typeof w === 'number' && Number.isFinite(w) && w > 0 && w <=
@@ -39,9 +40,18 @@
     // SERA (24 déc. 2026) : la route que la légende d'un tracé dit, `{ role, point }` (tools/aero_chart_local.py check_route : mêmes listes fermées) ; absente quand aucune légende ne lie le tracé
     routeOk = r => keys(r, ['role', 'point']) && ['arrival', 'departure'].includes(r.role) && typeof r.point === 'string' &&
     /^[A-Z][A-Z0-9]{0,4}$/.test(r.point),
+    // les signes de sens que le lecteur a lus (tools/aero_chart_local.py check_arrows : mêmes bornes) : `{ at: [x, y], axis: [dx, dy] }` en points de la page, l'axe unitaire ; absents quand le lecteur n'en a lu aucun
+    arrowsOk = rows => Array.isArray(rows) && rows.length > 0 && rows.length <= MAX_ARROWS && rows.every(r => keys(r, ['at', 'axis']) &&
+      point(r.at) && point(r.axis) &&
+      Math.abs(r.at[0]) <= 10000 && Math.abs(r.at[1]) <= 10000 && Math.abs(Math.hypot(r.axis[0], r.axis[1]) - 1) <= 1e-3) && rows.every((
+        r, i) => i === 0 || rows[i - 1].at[0] < r.at[0] ||
+      rows[i - 1].at[0] === r.at[0] && rows[i - 1].at[1] < r.at[1]),
     metaOk = m => plain(m) && legacyMetaOk(Object.fromEntries(Object.entries(m).filter(([k]) => k !== 'verticalObservations' && k !==
-      'route'))) &&
-    (!Object.hasOwn(m, 'verticalObservations') || verticalOk(m.verticalObservations)) && (!Object.hasOwn(m, 'route') || routeOk(m.route)),
+      'route' && k !==
+      'arrows'))) &&
+    (!Object.hasOwn(m, 'verticalObservations') || verticalOk(m.verticalObservations)) && (!Object.hasOwn(m, 'route') || routeOk(m
+      .route)) &&
+    (!Object.hasOwn(m, 'arrows') || arrowsOk(m.arrows)),
     referenceOk = (v, sha) => keys(v, ['target', 'position', 'sources', 'datum', 'requiresReview']) && typeof v.target === 'string' &&
     /^[A-Z][A-Z0-9]{0,5}$/.test(v.target) &&
     point(v.position) && Math.abs(v.position[0]) <= 180 && Math.abs(v.position[1]) <= 90 && v.datum === null && v.requiresReview ===
@@ -179,6 +189,20 @@
     return p.every(Number.isFinite) && u >= -eu && u <= 1 + eu && v >= -ev && v <= 1 + ev && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <=
       90 ? p : null;
   }
+
+  /** Les signes de sens d'un tracé trouvé, POSÉS par le calage qui a posé ses segments (le même `geo`, la même portée) : `[{ at: [lon, lat], azimuth }]`, la forme des flèches des tracés relus (azimut en degrés de 0 à 360, du pied de la
+   *  flèche vers sa pointe : la pointe moins l'axe sur ARROW_BACK points de la page). Un signe que le calage ne pose pas (hors du cadre) est laissé ; au plus MAX_ARROWS ; rien pour un lien (`reference`). */
+  const ARROW_BACK = 20;
+  const arrowsAt = (m, g, reach) => (m?.arrows || []).map(a => {
+    const tip = geo(g, a.at, reach),
+      tail = geo(g, [a.at[0] - a.axis[0] * ARROW_BACK, a.at[1] - a.axis[1] * ARROW_BACK], reach);
+    if (!tip || !tail) return null;
+    const az = Math.atan2((tip[0] - tail[0]) * Math.cos(tip[1] * Math.PI / 180), tip[1] - tail[1]) * 180 / Math.PI;
+    return {
+      at: tip,
+      azimuth: Math.round((az + 360) % 360 * 10) / 10
+    };
+  }).filter(Boolean).slice(0, MAX_ARROWS);
 
   // Le rappel d'une VACH (SOG-0961, l'utilisateur, 19 déc. 2026 : « la double carte HVAC / VAC donne deux tracés ») : la carte des hélistations reproduit parfois le tour de piste AVION de la VAC du
   // même terrain. Une source par voilure : le tour avion vient de la VAC, la VACH n'apporte que ses propres tracés. Un tracé de VACH est le RAPPEL d'un tracé de la VAC (non servi à la Carte ; la
@@ -449,6 +473,10 @@
     verticalObservations: [...(a.verticalObservations || []), ...(b.verticalObservations || [])],
     ...(a.route || b.route ? {
       route: a.route || b.route
+    } : {}),
+    ...(a.arrows || b.arrows ? {
+      arrows: [...(a.arrows || []), ...(b.arrows || []).filter(r => !(a.arrows || []).some(q => q.at[0] === r.at[0] && q.at[1] === r
+        .at[1]))].sort((p, q) => p.at[0] - q.at[0] || p.at[1] - q.at[1]).slice(0, MAX_ARROWS)
     } : {})
   };
 
@@ -638,6 +666,7 @@
           width: res.trackWidthPt ?? 0
         });
         const sv = t.meta ? served(t.meta) : null,
+          arrows = t.reference ? [] : arrowsAt(t.meta, g, inPlan ? planReach(g) : undefined),
           nature = await natureOf(sv, segments, runwaysOf, p.genres.includes('VAC') ? p.sight : undefined);
         traces.push({
           id: t.id,
@@ -653,6 +682,9 @@
           } : {}),
           ...(t.reference ? {
             reference: t.reference
+          } : {}),
+          ...(arrows.length ? {
+            arrows
           } : {}),
           ...(sv || {})
         });
