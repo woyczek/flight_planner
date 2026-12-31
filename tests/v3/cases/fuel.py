@@ -25341,7 +25341,7 @@ def k3696(c):
     c.check_errors()
 
 
-@case('K3697', 'Route with a blank of a skeleton still to fill: no « Règles de vol » line, no letter written in the flight, the little map draws grey; '
+@case('K3699', 'Route with a blank of a skeleton still to fill: no « Règles de vol » line, no letter written in the flight, the little map draws grey; '
       'the plan counts a blank as a point (Z for the Z skeleton, Y for the Y one); the blank filled, the line and the colours come back', 'F',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
       rule='The relay and the ergonomist, 31 Dec 2026: read without its blanks, a Z skeleton said « I — IFR » and the draft plan « IG »; red before: '
