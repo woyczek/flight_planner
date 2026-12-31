@@ -6895,9 +6895,9 @@ def k2359(c):
     shutil.rmtree(td, ignore_errors=True)
 
 
-@case('K2410', 'Python is never installed from the network without a question first (the ergonomist, 22 Dec 2026, rule of 16 Nov: a script installs code taken from the network only if the person runs it AND answers yes): lancer.cmd asks before winget, lancer.sh before Homebrew or the system package manager, only when Python is missing, naming what installs and from where, the same letters (o, y, j, s), the default is NO, a refusal says where to take Python by hand and stops without installing',
+@case('K2410', 'Python is never installed from the network without a question first (the ergonomist, 22 Dec 2026, rule of 16 Nov; form of 31 Dec 2026, SOG-0997): lancer.cmd asks before winget, lancer.sh before Homebrew or the system package manager, only when Python is missing; ONE sentence then the question ALONE, word for word in four languages, « N » as the default (the letter or the whole word installs; Enter, « n » or any other word, an end of input, no terminal or the delay install nothing), « d » says the exact command and its source then asks again, the same lines are said again when the install starts, a refusal says where to take Python by hand and stops',
       'K', static=True, tags=('launcher', 'security'),
-      rule='the ergonomist, 22 Dec 2026 (Sécurisation observation h): « une question avant winget » : only when Python is missing; before any request, the question names what installs and from where; the letters of installer_bibliotheques (o, y, j, s), default no; on no, a sentence on where to take Python by hand, then the script stops, never a loop')
+      rule='the ergonomist, 22 Dec 2026 (Sécurisation observation h): « une question avant winget » : only when Python is missing; before any request, the question names what installs and from where; 31 Dec 2026 (Sécurisation: winget, brew and apt install for the whole computer): the default of THIS question stays no (Enter refuses) until the user says otherwise; on no, a sentence on where to take Python by hand, then the script stops, never a loop on a refusal')
 def k2410(c):
     import os
     import subprocess
@@ -6906,41 +6906,78 @@ def k2410(c):
     cmd = (root / 'lancer.cmd').read_text(encoding='utf-8')
     sh = (root / 'lancer.sh').read_text(encoding='utf-8')
     c.ok(all(ord(ch) < 128 for ch in cmd), [ch for ch in cmd if ord(ch) >= 128], 'lancer.cmd stays ASCII (cmd.exe reads it in the console code page)')
-    ip = cmd[cmd.index('\n:installpython'):cmd.index('\n:declined')]
-    q, after = ip.split('choice ', 1)
-    c.ok('winget' in q and 'Microsoft' in q and ip.index('winget install -e') > ip.index('choice '), ip[:300], 'the question names winget and its source (Microsoft) and comes BEFORE the install line', )
-    for word in ('Python is not installed', 'Python ist auf diesem Rechner nicht installiert', 'Python no esta instalado', "Python n'est pas installe"):
-        c.ok(word in q, word, f'the question is in four languages: {word}')
-    c.ok('/c OYJSN' in after and '/d N' in after and '/t 120' in after and 'set "ANS=%errorlevel%"' in after and 'for %%A in (1 2 3 4) do if "%ANS%"=="%%A" set "OK=1"' in after
-         and 'if not defined OK set "DECLINED=1"' in after and after.index('if not defined OK exit /b') < after.index('winget install -e') and 'if errorlevel' not in ''.join(ln for ln in after.splitlines() if not ln.startswith('rem')),
-         after[:400], 'choice offers only O, Y, J, S and N, the default (and the delay, 120 s) is N; the acceptance is POSITIVE (only 1 to 4 install; 0 = Ctrl+C, 5, 255, anything else refuse) and the refusal exits BEFORE winget; no `if errorlevel` (which tests >=) guards the install')
+    ip = cmd[cmd.index('\n:installpython\n'):cmd.index('\n:pydetails\n')]
+    for word in ('Python manque sur ce poste, ou est trop ancien : la suite en a besoin.', 'Python is missing on this computer, or too old: the suite needs it.', 'Python fehlt auf diesem Rechner oder ist zu alt: Die Suite braucht es.',
+                 'Falta Python en este equipo, o es demasiado antiguo: la suite lo necesita.', "L'installer maintenant avec winget (Microsoft) ? [o/N]  (d : details)", 'Install it now with winget (Microsoft)? [y/N]  (d: details)',
+                 'Jetzt mit winget (Microsoft) installieren? [j/N]  (d: Details)', 'Instalarlo ahora con winget (Microsoft)? [s/N]  (d: detalles)'):
+        c.ok(f'echo {word}\n' in ip.replace('\r\n', '\n'), word, f'the sentence and the question, word for word: {word}')
+    ps = [ln for ln in ip.splitlines() if 'powershell.exe' in ln]
+    c.ok(len(ps) == 1 and ps[0].startswith('"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -Command "') and 'choice ' not in ''.join(ln for ln in ip.splitlines() if not ln.startswith('rem')),
+         ps, 'the line is read by the PowerShell of System32 (never the PATH), not by choice')
+    p = ps[0] if ps else ''
+    c.ok('if([Console]::IsInputRedirected){exit 9}' in p and p.index('while([Console]::KeyAvailable){$null=[Console]::ReadKey($true)}') < p.index('$n=0') and 'if($null -eq $l){exit 9}' in p and "if($l -eq ''" not in p and '$n -lt 1200' in p and 'if(-not [Console]::KeyAvailable){exit 4}' in p and p.count('exit 10') == 1 and "if($w -eq 'd'){exit 11}" in p and p.rstrip().endswith('exit 1"'),
+         p, 'what was typed before the question is flushed first (an early key never answers), no console = 9, end of input = 9, 120 s without a key = 4, an empty line = 1 (Enter refuses), the letters or the whole word = 10, d = 11, anything else = 1')
+    c.ok('if "%ANS%"=="10" set "OK=1"' in ip and 'if not defined OK set "DECLINED=1"' in ip and ip.index('if not defined OK exit /b') < ip.index('call :pydetails\n', ip.index('if not defined OK exit /b')) < ip.index('\nwinget install -e')
+         and ip.count('goto :pyask') == 1 and 'if "%ANS%"=="11" goto :pyask' in ip,
+         ip[-900:], 'the acceptance is POSITIVE (only 10 installs), the refusal exits BEFORE the details of the install and before winget, the details are said again before winget, only « d » (11) comes back to the question')
     c.ok('if not defined PY if defined DECLINED goto :declined' in cmd, '', 'a refusal goes to :declined, never to the installer page')
     dec = cmd[cmd.index('\n:declined'):cmd.index('\n:nopython')]
     c.ok('python.org/downloads' in dec and 'winget' not in dec and 'start ' not in dec and 'goto' not in dec and 'exit /b 1' in dec, dec, 'a refusal says where to take Python by hand and stops: nothing installed, nothing opened, no loop')
-    c.eq(cmd.count('winget install -e'), 1, 'one single install line in lancer.cmd', what='one winget')
-    # lancer.sh: the question precedes every installer, the letters are exact
+    c.eq(len(re.findall(r'^winget install -e', cmd, flags=re.M)), 1, 'one single install line in lancer.cmd (the details only SAY the command, behind « echo »)', what='one winget')
+    det = cmd[cmd.index('\n:pydetails\n'):cmd.index('\n:pyalone\n')]
+    wing = re.search(r'^winget install -e.*$', cmd, flags=re.M).group(0)
+    c.ok(f'echo Commande : {wing}  (' in det and '--accept-package-agreements' in wing and '--accept-source-agreements' in wing and 'Microsoft' in det and 'Python Software Foundation' in det
+         and all(w in det for w in ('ACCEPTE pour vous les accords', 'ACCEPTS for you the agreements', 'AKZEPTIERT fuer Sie die Vereinbarungen', 'ACEPTA por usted los acuerdos')), det,
+         'the details give the WHOLE command that is run (agreements flags included), the source, and say in four languages that the agreements are accepted')
+    c.ok('if not defined OK if not "%ANS%"=="1" call :pysilence' in ip, '', 'a plain « n » (code 1) does not say « No answer »: only a silence does')
+    if os.name == 'nt':      # the real PowerShell line, without a console: nothing is ever read as an Enter
+        bat = Path(tempfile.mkdtemp(prefix='k2410-')) / 'ps.cmd'
+        bat.write_text('@echo off\r\n' + p + '\r\nexit /b %errorlevel%\r\n', encoding='ascii', newline='')
+        codes = [subprocess.run(['cmd', '/c', str(bat)], input=data, capture_output=True, timeout=60).returncode for data in (b'', b'\r\n', b'o\r\n', b'oui\r\n')]
+        c.eq(codes, [9, 9, 9, 9], 'without a console (a pipe, an empty input, a typed line through a pipe) the line is never read as an answer: code 9, nothing installed', what='no console')
+        shutil.rmtree(bat.parent, ignore_errors=True)
+    # lancer.sh: the question precedes every installer
     ipy = sh[sh.index('install_python() {'):sh.index('\nfind_python ||')]
     lines = [ln for ln in ipy.splitlines()]
     first_ask = [i for i, ln in enumerate(lines) if ln.strip().startswith('ask_install')]
     risky = [i for i, ln in enumerate(lines) if re.search(r'^\s*(brew install|sudo |if command -v (apt-get|dnf|pacman|zypper))|\bbrew install python', ln) and not ln.strip().startswith(('echo', '#'))]
-    c.ok(len(first_ask) == 2 and risky and all(any(a < r for a in first_ask) for r in risky) and 'Installer Python 3 maintenant' not in sh and '[O/n]' not in sh,
-         (first_ask, risky), 'lancer.sh asks before Homebrew AND before the system package manager (never the old « [O/n] » default yes)')
-    fn = sh[sh.index('ask_install() {'):sh.index('\ninstall_python() {')]
-    c.ok("read -r answer || answer=\"\"" in fn and fn.count('exit 1') == 1 and 'while' not in fn and 'until' not in fn, fn[-300:], 'end of input is a refusal, a refusal exits, no loop')
+    c.ok(len(first_ask) == 2 and risky and all(any(a < r for a in first_ask) for r in risky) and 'Installer Python 3 maintenant' not in sh,
+         (first_ask, risky), 'lancer.sh asks before Homebrew AND before the system package manager')
+    fn = sh[sh.index('python_cmd() {'):sh.index('\ninstall_python() {')]
+    c.ok(fn.count('exit 1') == 3 and 'if ! is_terminal; then' in fn and 'if ! IFS= read -r answer; then' in fn and 'continue' in fn and fn.index('\n    flush_input\n    printf') > fn.index('while :;') and 'stty -icanon min 0 time 0; dd bs=4096 count=1' in fn, fn[-700:], 'what was typed before each question is flushed (stty/dd, nothing without a terminal), no terminal and end of input leave (exit 1); the only loop is the one of « d »; a refusal exits')
     shexe = shutil.which('sh')
     if shexe:
         f = Path(tempfile.mkdtemp(prefix='k2410-')) / 'ai.sh'
-        f.write_text(fn + '\n( ask_install pkg ); echo rc=$?\n', encoding='utf-8', newline='\n')
-        play = lambda lang, ans: int(re.search(r'rc=(\d+)', subprocess.run([shexe, str(f)], input=ans.encode(), capture_output=True, env=dict(os.environ, LANG=lang, LC_ALL='', LC_MESSAGES='')).stdout.decode('utf-8', 'replace')).group(1))
-        for lang, yes in (('fr_FR.UTF-8', 'o'), ('en_US.UTF-8', 'y'), ('de_DE.UTF-8', 'j'), ('es_ES.UTF-8', 's')):
-            c.eq((play(lang, yes + '\n'), play(lang, yes.upper() + '\n')), (0, 0), f'{lang}: only « {yes} » accepts', what=f'accept {lang}')
-            c.eq([play(lang, a) for a in ('\n', '', 'n\n', 'oui\n', 'yes\n', 'x\n', 'oo\n')], [1] * 7, f'{lang}: Enter alone, end of input, n, a whole word, anything else: a refusal', what=f'refuse {lang}')
+        f.write_text(fn + '\nis_terminal() { return 0; }\n( ask_install pkg ); echo rc=$?\n', encoding='utf-8', newline='\n')
+        g = Path(f.parent) / 'ai-pipe.sh'
+        g.write_text(fn + '\n( ask_install pkg ); echo rc=$?\n', encoding='utf-8', newline='\n')
+
+        def play(script, lang, ans):
+            r = subprocess.run([shexe, str(script)], input=ans.encode(), capture_output=True, env=dict(os.environ, LANG=lang, LC_ALL='', LC_MESSAGES=''))
+            text = r.stdout.decode('utf-8', 'replace')
+            return int(re.search(r'rc=(\d+)', text).group(1)), text
+        said = {'fr_FR.UTF-8': ('o', 'Python manque sur ce poste, ou est trop ancien : la suite en a besoin.', 'L’installer maintenant avec le gestionnaire de paquets du système ? [o/N]   (d : détails) ', 'Pas de réponse : rien n’est installé.'),
+                'en_US.UTF-8': ('y', 'Python is missing on this computer, or too old: the suite needs it.', 'Install it now with the system\'s package manager? [y/N]   (d: details) ', 'No answer: nothing is installed.'),
+                'de_DE.UTF-8': ('j', 'Python fehlt auf diesem Rechner oder ist zu alt: Die Suite braucht es.', 'Jetzt mit dem Paketmanager des Systems installieren? [j/N]   (d: Details) ', 'Keine Antwort: Es wird nichts installiert.'),
+                'es_ES.UTF-8': ('s', 'Falta Python en este equipo, o es demasiado antiguo: la suite lo necesita.', '¿Instalarlo ahora con el gestor de paquetes del sistema? [s/N]   (d: detalles) ', 'Sin respuesta: no se instala nada.')}
+        for lang, (yes, sentence, question, silence) in said.items():
+            rc, text = play(f, lang, yes + '\n')
+            c.eq((rc, text.splitlines()[1], question in text), (0, sentence, True), f'{lang}: the sentence, then the question, word for word', what=f'words {lang}')
+            c.eq([play(f, lang, a)[0] for a in (yes + '\n', yes.upper() + '\n', ' ' + yes + ' \n')], [0, 0, 0], f'{lang}: the letter, in capital, with spaces around: accepts', what=f'accept {lang}')
+            c.eq([play(f, lang, a)[0] for a in ('\n', 'n\n', 'x\n', 'oo\n', ' \n', 'dd\n')], [1] * 6, f'{lang}: Enter (the default is NO), n, any other word, a line of spaces: a refusal, nothing is asked twice', what=f'refuse {lang}')
+            rc, text = play(f, lang, '')
+            c.eq((rc, silence in text), (1, True), f'{lang}: end of input is a silence: nothing is installed, the sentence says so', what=f'eof {lang}')
+            rc, text = play(g, lang, '\n')
+            c.eq((rc, question in text), (1, False), f'{lang}: no terminal (a pipe): an empty line is NEVER an Enter, nothing is asked, nothing is installed', what=f'pipe {lang}')
+        rc, text = play(f, 'fr_FR.UTF-8', 'd\no\n')
+        c.eq((rc, text.count('Commande lancée :'), text.count('Origine du paquet :'), text.count('[o/N]')), (0, 2, 2, 2), '« d » then « o »: the details, the question again, then the install, the details said again when it starts', what='d then yes')
+        rc, text = play(f, 'fr_FR.UTF-8', 'd\nn\n')
+        c.eq((rc, text.count('[o/N]'), 'Rien n’est installé' in text), (1, 2, True), '« d » then « n »: refused after the details', what='d then n')
         shutil.rmtree(f.parent, ignore_errors=True)
     # the manuals say it
     for p in ('docs/INSTALL.md', 'docs/MANUEL_ADMINISTRATEUR.md', 'docs/en/MANUEL_ADMINISTRATEUR.md', 'docs/de/MANUEL_ADMINISTRATEUR.md', 'docs/es/MANUEL_ADMINISTRATEUR.md'):
         t = (root / p).read_text(encoding='utf-8')
         c.ok('winget' in t and 'lancer.cmd' in t, p, f'{p} says the question before winget')
-
 
 @case('K2413', 'The network guard of the bench (the ergonomist and Sécurisation G1–G6, 22 Dec 2026, after a first `sia_pages` that called `_open` by itself and sent real requests): tools/net_guard.py is THE single exit point, it RECORDS every real host it refuses (host only), and it never opens anything; proved in a child process by counter-test: the first form of `sia_pages` is refused with ZERO connection passed and the host recorded, the corrected form is clean when only `get` is simulated, a loopback connection still passes, and without cut() nothing is replaced',
       'K', static=True, tags=('launcher', 'security'),

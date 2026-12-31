@@ -31,30 +31,55 @@ if errorlevel 1 pause
 exit /b
 
 :installpython
-rem Python manque : rien n'est telecharge sans que VOUS le demandiez (regle du 16 novembre) ; la question dit ce qui s'installe et d'ou, dans les quatre langues.
-rem Seules les lettres o (fr), y (en), j (de), s (es) acceptent ; tout le reste (n, 120 s sans reponse, Ctrl+C, une erreur) refuse : rien n'est installe, le script s'arrete.
+rem Python manque : rien n'est telecharge sans que VOUS le demandiez (regle du 16 novembre). UNE phrase, puis la question SEULE, dans les quatre langues, avec o/y/j/s pour lettres
+rem (31 dec. 2026, SOG-0997) : la lettre ou le mot entier acceptent (Entree refuse : le defaut de CETTE question reste non, avis de Securisation) ; n ou tout autre mot refuse ; d dit la commande exacte et la source, puis la question revient.
+rem La ligne est lue par PowerShell (Console.In.ReadLine ; sans console, fin de saisie, 120 s sans touche, Ctrl+C ou une
+rem erreur : RIEN n'est installe). Acceptation POSITIVE : seul le code 10 installe ; 11 = details ; tout le reste refuse. PowerShell est cherche dans System32, jamais dans le PATH.
 echo.
-echo Python n'est pas installe sur ce poste. La suite en a besoin.
-echo L'installer maintenant avec winget, l'outil de Windows (source : Microsoft) ?
-echo Python is not installed on this computer. The suite needs it.
-echo Install it now with winget, the Windows tool (source: Microsoft)?
-echo Python ist auf diesem Rechner nicht installiert. Die Suite braucht es.
-echo Jetzt mit winget installieren, dem Windows-Werkzeug (Quelle: Microsoft)?
-echo Python no esta instalado en este equipo. La suite lo necesita.
-echo Instalarlo ahora con winget, la herramienta de Windows (fuente: Microsoft)?
-choice /c OYJSN /n /t 120 /d N /m "[o/N - y/N - j/N - s/N] "
+echo Python manque sur ce poste, ou est trop ancien : la suite en a besoin.
+echo Python is missing on this computer, or too old: the suite needs it.
+echo Python fehlt auf diesem Rechner oder ist zu alt: Die Suite braucht es.
+echo Falta Python en este equipo, o es demasiado antiguo: la suite lo necesita.
+:pyask
+echo.
+echo L'installer maintenant avec winget (Microsoft) ? [o/N]  (d : details)
+echo Install it now with winget (Microsoft)? [y/N]  (d: details)
+echo Jetzt mit winget (Microsoft) installieren? [j/N]  (d: Details)
+echo Instalarlo ahora con winget (Microsoft)? [s/N]  (d: detalles)
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "if([Console]::IsInputRedirected){exit 9}; while([Console]::KeyAvailable){$null=[Console]::ReadKey($true)}; $n=0; while(-not [Console]::KeyAvailable -and $n -lt 1200){Start-Sleep -Milliseconds 100; $n++}; if(-not [Console]::KeyAvailable){exit 4}; $l=[Console]::In.ReadLine(); if($null -eq $l){exit 9}; $w=$l.Trim().ToLower(); if(@('o','oui','y','yes','j','ja','s','si').Contains($w)){exit 10}; if($w -eq 'd'){exit 11}; exit 1"
 set "ANS=%errorlevel%"
-rem Acceptation POSITIVE : seuls 1 a 4 (O, Y, J, S) installent ; 5 (N, delai), 0 (Ctrl+C, Ctrl+Pause), 255 (erreur de choice) ou toute autre valeur refusent.
+if "%ANS%"=="11" call :pydetails
+if "%ANS%"=="11" call :pyalone
+if "%ANS%"=="11" goto :pyask
 set "OK="
-for %%A in (1 2 3 4) do if "%ANS%"=="%%A" set "OK=1"
+if "%ANS%"=="10" set "OK=1"
+if not defined OK if not "%ANS%"=="1" call :pysilence
 if not defined OK set "DECLINED=1"
 if not defined OK exit /b
+call :pydetails
 where winget >nul 2>&1 || exit /b
 winget install -e --id Python.Python.3.12 --scope user --accept-package-agreements --accept-source-agreements
 rem le PATH de cette fenetre n'est pas encore a jour : chemins d'installation habituels
 for %%P in ("%LOCALAPPDATA%\Programs\Python\Launcher\py.exe" "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" "%ProgramFiles%\Python312\python.exe") do (
   if not defined PY if exist %%P set PY="%%~P"
 )
+exit /b
+
+:pydetails
+rem les details : a la demande (d) AVANT, et toujours PENDANT l'installation (31 dec. 2026) : ce qui s'installe, d'ou, ou.
+echo Commande : winget install -e --id Python.Python.3.12 --scope user --accept-package-agreements --accept-source-agreements  (Command / Befehl / Comando)
+echo Source : winget, l'outil de Windows (Microsoft) ; paquet Python.Python.3.12 de la Python Software Foundation ; pour votre compte seulement, sans droits d'administrateur. Cette commande ACCEPTE pour vous les accords de Microsoft (source winget) et du paquet.
+echo Source: winget, the Windows tool (Microsoft); package Python.Python.3.12 of the Python Software Foundation; for your account only, no administrator rights. This command ACCEPTS for you the agreements of Microsoft (winget source) and of the package.
+echo Quelle: winget, das Windows-Werkzeug (Microsoft); Paket Python.Python.3.12 der Python Software Foundation; nur fuer Ihr Konto, ohne Administratorrechte. Dieser Befehl AKZEPTIERT fuer Sie die Vereinbarungen von Microsoft (winget-Quelle) und des Pakets.
+echo Fuente: winget, la herramienta de Windows (Microsoft); paquete Python.Python.3.12 de la Python Software Foundation; solo para su cuenta, sin derechos de administrador. Este comando ACEPTA por usted los acuerdos de Microsoft (fuente winget) y del paquete.
+exit /b
+
+:pyalone
+echo Vous seul repondez, dans cette fenetre : o ou oui installent ; Entree, n ou tout autre mot refuse. / Only you answer, in this window: y or yes install; Enter, n or any other word refuses.
+exit /b
+
+:pysilence
+echo Pas de reponse : rien n'est installe. / No answer: nothing is installed. / Keine Antwort: Es wird nichts installiert. / Sin respuesta: no se instala nada.
 exit /b
 
 :declined

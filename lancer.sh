@@ -21,28 +21,64 @@ old_python() {
   return 1
 }
 
-# Rien n'est installé sans que VOUS le demandiez (règle du 16 novembre) : la question dit ce qui s'installe et d'où, dans la langue
-# du système (fr par défaut, en, de, es) ; seules les lettres o, y, j, s (en minuscule ou majuscule) acceptent ; Entrée seule, n, un autre mot ou la fin
-# de la saisie refusent : rien n'est installé, le script s'arrête (jamais de boucle).
+# Rien n'est installé sans que VOUS le demandiez (règle du 16 novembre) : UNE phrase (ce qui manque), puis la question SEULE sur sa ligne, dans la langue du
+# système (fr par défaut, en, de, es), avec « N » pour défaut (31 déc. 2026, SOG-0997 ; avis de Sécurisation : cela installe pour tout l'ordinateur) : la lettre (o, y, j, s) ou le mot
+# entier acceptent ; Entrée, « n » ou tout autre mot refuse ; « d » dit la commande exacte et d'où vient le paquet, puis la question revient. Sans terminal (une entrée qui n'en est pas
+# un) ou fin de saisie : RIEN n'est installé, le script s'arrête (jamais de boucle sur un refus). `default_yes` (dans ask_install) est le seul réglage de la touche Entrée.
+python_cmd() { # $1 = brew | pkg : la commande qui sera lancée (celle de install_python plus bas), dite par « d »
+  if [ "$1" = brew ]; then echo "brew install python@3.14"
+  elif command -v apt-get >/dev/null 2>&1; then echo "sudo apt-get update && sudo apt-get install -y python3"
+  elif command -v dnf >/dev/null 2>&1; then echo "sudo dnf install -y python3"
+  elif command -v pacman >/dev/null 2>&1; then echo "sudo pacman -S --noconfirm python"
+  elif command -v zypper >/dev/null 2>&1; then echo "sudo zypper install -y python3"
+  else echo "-"
+  fi
+}
+flush_input() { # vide ce qui a été TAPÉ AVANT la question (une frappe en avance ne répond jamais : Sécurisation, 31 déc. 2026) ; sans terminal ou en cas d'échec, rien
+  g=$(stty -g 2>/dev/null) && { stty -icanon min 0 time 0; dd bs=4096 count=1 >/dev/null 2>&1; stty "$g"; }
+  return 0
+}
+is_terminal() { [ -t 0 ]; } # le terminal de la saisie : une fonction à part pour que les cas puissent le simuler (jamais une variable d'environnement : rien du poste ne l'ouvre)
 ask_install() { # $1 = qui installe : brew (Homebrew) ou pkg (le gestionnaire de paquets du système, avec le mot de passe administrateur)
-  if [ "$1" = brew ]; then how_en="Homebrew (brew install python@3.14)"; how_de="$how_en"; how_es="$how_en"; how_fr="$how_en"
-  else how_en="your system's package manager (administrator password asked)"; how_de="dem Paketmanager Ihres Systems (Administratorkennwort wird verlangt)"; how_es="el gestor de paquetes de su sistema (se pide la contrasena de administrador)"; how_fr="le gestionnaire de paquets de votre système (mot de passe administrateur demandé)"; fi
+  default_yes= # le défaut de CETTE question reste « non » (31 déc. 2026 : winget, brew et apt installent pour tout l'ordinateur, avis de Sécurisation) ; un petit commit le met à 1 si l'utilisateur le dit
+  cmd=$(python_cmd "$1")
   case "${LC_ALL:-${LC_MESSAGES:-${LANG:-fr}}}" in
-    en*) printf "Python is not installed on this computer, or is too old. The suite needs it.\nInstall it now with %s? [y/N] " "$how_en"; yes=y ;;
-    de*) printf "Python ist auf diesem Rechner nicht installiert oder zu alt. Die Suite braucht es.\nJetzt mit %s installieren? [j/N] " "$how_de"; yes=j ;;
-    es*) printf "Python no esta instalado en este equipo, o es demasiado antiguo. La suite lo necesita.\nInstalarlo ahora con %s? [s/N] " "$how_es"; yes=s ;;
-    *) printf "Python n'est pas installé sur ce poste, ou est trop ancien. La suite en a besoin.\nL'installer maintenant avec %s ? [o/N] " "$how_fr"; yes=o ;;
+    en*) if [ "$1" = brew ]; then how="Homebrew"; org="Homebrew (formula python@3.14)"; else how="the system's package manager"; org="your system's repositories (administrator password asked)"; fi
+      say="Python is missing on this computer, or too old: the suite needs it."; ask="Install it now with $how? [y/N]   (d: details) "; yes=y; word=yes
+      det_cmd="Command run: $cmd"; det_org="Package origin: $org"; det_alone="Only you answer, in this window: \"y\" or \"yes\" install; Enter, \"n\" or any other word refuses."
+      silent="No answer: nothing is installed."
+      later="Nothing is installed. Install Python 3.11 to 3.14 yourself (https://www.python.org/downloads/), then run again: sh lancer.sh" ;;
+    de*) if [ "$1" = brew ]; then how="Homebrew"; org="Homebrew (Formel python@3.14)"; else how="dem Paketmanager des Systems"; org="den Paketquellen Ihres Systems (Administratorkennwort wird verlangt)"; fi
+      say="Python fehlt auf diesem Rechner oder ist zu alt: Die Suite braucht es."; ask="Jetzt mit $how installieren? [j/N]   (d: Details) "; yes=j; word=ja
+      det_cmd="Ausgeführter Befehl: $cmd"; det_org="Herkunft des Pakets: $org"; det_alone="Nur Sie antworten, in diesem Fenster: „j“ oder „ja“ installieren; Enter, „n“ oder jedes andere Wort lehnt ab."
+      silent="Keine Antwort: Es wird nichts installiert."
+      later="Es wurde nichts installiert. Installieren Sie Python 3.11 bis 3.14 selbst (https://www.python.org/downloads/), dann starten Sie erneut: sh lancer.sh" ;;
+    es*) if [ "$1" = brew ]; then how="Homebrew"; org="Homebrew (fórmula python@3.14)"; else how="el gestor de paquetes del sistema"; org="los repositorios de su sistema (se pide la contraseña de administrador)"; fi
+      say="Falta Python en este equipo, o es demasiado antiguo: la suite lo necesita."; ask="¿Instalarlo ahora con $how? [s/N]   (d: detalles) "; yes=s; word=sí
+      det_cmd="Comando que se lanza: $cmd"; det_org="Origen del paquete: $org"; det_alone="Solo usted responde, en esta ventana: «s» o «sí» instalan; Intro, «n» o cualquier otra palabra rechaza."
+      silent="Sin respuesta: no se instala nada."
+      later="No se instaló nada. Instale usted mismo Python 3.11 a 3.14 (https://www.python.org/downloads/) y vuelva a lanzar: sh lancer.sh" ;;
+    *) if [ "$1" = brew ]; then how="Homebrew"; org="Homebrew (formule python@3.14)"; else how="le gestionnaire de paquets du système"; org="les dépôts de votre système (mot de passe administrateur demandé)"; fi
+      say="Python manque sur ce poste, ou est trop ancien : la suite en a besoin."; ask="L’installer maintenant avec $how ? [o/N]   (d : détails) "; yes=o; word=oui
+      det_cmd="Commande lancée : $cmd"; det_org="Origine du paquet : $org"; det_alone="Vous seul répondez, dans cette fenêtre : « o » ou « oui » installent ; Entrée, « n » ou tout autre mot refuse."
+      silent="Pas de réponse : rien n’est installé."
+      later="Rien n’est installé. Installez Python 3.11 à 3.14 vous-même (https://www.python.org/downloads/), puis relancez : sh lancer.sh" ;;
   esac
-  answer=""
-  read -r answer || answer=""
-  case "$answer" in "$yes"|"$(printf %s "$yes" | tr a-z A-Z)") return 0 ;; esac
-  case "${LC_ALL:-${LC_MESSAGES:-${LANG:-fr}}}" in
-    en*) echo "Nothing was installed. Install Python 3.11 to 3.14 yourself (https://www.python.org/downloads/), then run again: sh lancer.sh" ;;
-    de*) echo "Es wurde nichts installiert. Installieren Sie Python 3.11 bis 3.14 selbst (https://www.python.org/downloads/), dann starten Sie erneut: sh lancer.sh" ;;
-    es*) echo "No se instalo nada. Instale usted mismo Python 3.11 a 3.14 (https://www.python.org/downloads/) y vuelva a lanzar: sh lancer.sh" ;;
-    *) echo "Rien n'a été installé. Installez Python 3.11 à 3.14 vous-même (https://www.python.org/downloads/), puis relancez : sh lancer.sh" ;;
-  esac
-  exit 1
+  if ! is_terminal; then echo "$later"; exit 1; fi      # sans terminal : rien n'est demandé ni installé (une ligne vide qui viendrait d'un tube n'est PAS Entrée)
+  echo
+  echo "$say"
+  while :; do
+    flush_input
+    printf '%s' "$ask"
+    if ! IFS= read -r answer; then echo; echo "$silent"; exit 1; fi      # fin de saisie : un silence, jamais un oui
+    low=$(printf '%s' "$answer" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | tr '[:upper:]' '[:lower:]')
+    if [ -n "$default_yes" ] && [ -z "$answer" ]; then break; fi      # « » : une vraie touche Entrée, oui SEULEMENT si le défaut est « oui » (voir default_yes)
+    if [ "$low" = "$yes" ] || [ "$low" = "$word" ]; then break; fi
+    if [ "$low" = d ]; then echo "$det_cmd"; echo "$det_org"; echo "$det_alone"; continue; fi
+    echo "$later"; exit 1      # « n » ou tout autre mot : rien n'est installé (pas de seconde question)
+  done
+  echo "$det_cmd"      # le consentement éclairé : à la demande AVANT (« d »), et toujours PENDANT : ce qui s'installe et d'où
+  echo "$det_org"
 }
 
 install_python() {
