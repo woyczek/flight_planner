@@ -9,10 +9,10 @@
 # proves nothing about a standard account: no policy of a machine is changed to pass.
 #
 # What it does, in order: msiexec /i for this account, silent; the installed files against the list of the build
-# (path, size, SHA-256), the three files of the module among them; the module judged and LOADED where it was laid, by
-# the Python of the image (shipped_module.py); every network adapter switched off and the tables of the machine READ
-# (the launcher never reaches its sites from a machine of GitHub: if the machine still sees a network, nothing is
-# started); lancer.cmd --no-browser, its console in two files, until it writes its line of the route engine or
+# (path, size, SHA-256), the three files of the module among them; every network adapter switched off and the tables
+# of the machine READ (the launcher never reaches its sites from a machine of GitHub: if the machine still sees a
+# network, nothing is loaded or started); the module judged and LOADED where it was laid, by the Python of the image
+# (shipped_module.py); lancer.cmd --no-browser, its console in two files, until it writes its line of the route engine or
 # 150 s; the launcher stopped (its own tree, by its process number); the adapters switched on again in every case;
 # msiexec /x, and what is left.
 #
@@ -34,10 +34,11 @@ $system = Join-Path $env:SystemRoot 'System32'
 # LINES). This file is ASCII: the one accented letter of the line is read as one or two characters, whatever the
 # console wrote it as
 $ENGINE_LINE = 'Moteur de route : module compil.{1,2} \(Rust\)\.'
-# whether a start fails without that line: $false while the loader of the base does not read the installed folder yet
-# (it then says, rightly, that this station has no module); $true in the commit laid on a base whose loader does.
-# Written here and nowhere else: no argument, no variable of the job changes it
-$ENGINE_JUDGED = $false
+# whether a start fails without that line: $true since the loader reads the folder the installer lays
+# (state_roots.route_core and rust_core.py of 31 December 2026); it was $false on the base before them, where the
+# loader said, rightly, that the station had no module. Written here and nowhere else: no argument, no variable of the
+# job changes it
+$ENGINE_JUDGED = $true
 $script:code = 0
 
 function Say([string]$text) { Write-Host ''; Write-Host "== $text" }
@@ -166,11 +167,6 @@ try {
         Write-Host "  $(Clean $rel): $($item.Length) bytes, sha256 $((Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLower())"
       }
       Write-Host "  the module the archive names: sha256 $(Clean ([string]$facts.module.sha256))"
-      # the three laid files judged as the builder judged them, and the module LOADED by the Python of this image
-      $said = @(& python -I (Join-Path $here 'shipped_module.py') laid $root 'windows-x86_64')
-      $loaded = $LASTEXITCODE
-      foreach ($line in ($said | Select-Object -First 10)) { Write-Host "  $(Clean ([string]$line))" }
-      if ($loaded -ne 0) { Fault 'the compiled module the installer laid is not the one of its version.json, or does not load in the Python of this machine' }
 
       Say 'The network of this machine, cut for the time of the start'
       $adapters = @(Get-NetAdapter | Where-Object { $_.Status -eq 'Up' })
@@ -180,6 +176,13 @@ try {
       $alone = Get-Network
       if (-not $alone) { Fault 'this machine still sees a network, or it cannot be read: the suite is NOT started' }
       else {
+        Say 'The compiled module, judged and loaded where the installer laid it (the network is cut)'
+        # the three laid files judged as the builder judged them, and the module LOADED by the Python of this image
+        $said = @(& python -I (Join-Path $here 'shipped_module.py') laid $root 'windows-x86_64')
+        $loaded = $LASTEXITCODE
+        foreach ($line in ($said | Select-Object -First 10)) { Write-Host "  $(Clean ([string]$line))" }
+        if ($loaded -ne 0) { Fault 'the compiled module the installer laid is not the one of its version.json, or does not load in the Python of this machine' }
+
         Say 'The suite, started once (no browser is opened), until its line of the route engine'
         # as windows_as_pilot.ps1 starts it: "/s /c" and one pair of quotes around the whole line, the console in two files,
         # no keyboard behind it, no window
@@ -236,7 +239,7 @@ if ($alone) {
     Write-Host 'verdict: on an x86_64 Windows, the launcher of the installed suite loaded the compiled module the installer laid, and says so (under an administrator account: see the limit at the head of this trial)'
   }
   elseif ($ENGINE_JUDGED) { Fault 'the launcher of the installed suite does not say it loaded the compiled module the installer laid' }
-  else { Write-Host 'NOT PROVED: the launcher does not say it loaded the compiled module. Told, not judged (ENGINE_JUDGED): the loader of this base does not read the installed folder' }
+  else { Write-Host 'NOT PROVED: the launcher does not say it loaded the compiled module. Told, not judged (ENGINE_JUDGED is not true)' }
 
   Say 'What the start left in the installation folder'
   $tree = Show-Tree $root 'after the start'

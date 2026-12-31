@@ -37,12 +37,12 @@ KEEP=/root/trial
 OWNED="/opt/sog-suite /usr/bin/sog-suite /usr/share/doc/sog-suite /usr/share/icons/hicolor/scalable/apps/sog-suite.svg"
 # the compiled module of the route engine the package lays (section 11): the line the launcher must write on its
 # console once it has loaded it, in its own words (tools/route_engine/rust_core.py, LINES). ENGINE_JUDGED says whether
-# a start fails without that line: « no » while the loader of the base does not read the installed folder yet (it
-# then says, rightly, that this station has no module); « yes » in the commit laid on a base whose loader does.
-# Written here and nowhere else: no argument, no variable of the job changes it.
+# a start fails without that line: « yes » since the loader reads the folder the installer lays (state_roots.route_core
+# and rust_core.py of 31 December 2026); it was « no » on the base before them, where the loader said, rightly, that
+# the station had no module. Written here and nowhere else: no argument, no variable of the job changes it.
 SHIPPED=/opt/sog-suite/tools/route_core/shipped
 ENGINE_LINE="Moteur de route : module compilé (Rust)."
-ENGINE_JUDGED=no
+ENGINE_JUDGED=yes
 
 say() { printf '\n== %s\n' "$*"; }
 entries() { ls /usr/share/applications/sog-suite-*.desktop 2> /dev/null || true; }
@@ -521,7 +521,7 @@ PY
     echo "::error::the launcher of the installed suite does not say it loaded the compiled module the package laid"
     code=1
   else
-    echo "NOT PROVED: the launcher does not say it loaded the compiled module. Told, not judged (ENGINE_JUDGED): the loader of this base does not read the installed folder"
+    echo "NOT PROVED: the launcher does not say it loaded the compiled module. Told, not judged (ENGINE_JUDGED is not « yes »)"
   fi
   say "The folder the launcher says it runs from"
   if grep -q 'Dossier :' launcher.log; then
