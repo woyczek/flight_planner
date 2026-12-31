@@ -13,7 +13,7 @@
 #    runner, or if Python does not load it;
 #  - the Rust toolchain is NAMED and checked against its two lines (security review, 31 Dec 2026): the Rust of an
 #    image moves without a commit. Changing the version is a commit: the three values below, together, reviewed, the
-#    same as in release_trial.yml;
+#    same as in the control of the release workflow;
 #  - the name of the system is one of two words written by the calling workflow itself, never a name that comes
 #    from a person, a title or a file; the tag is a word to COMPARE with the reference of the run, never a path, a
 #    name of a file or an argument of a tool; the first step refuses anything else before anything is fetched;
@@ -80,7 +80,8 @@ jobs:
               test "$GITHUB_REF_TYPE" = branch || { echo "::error::a trial runs on a branch, never on a tag"; exit 1; }
               echo "a trial of commit ${GITHUB_SHA:0:10}: no tag, nothing of it is a version" ;;
             no)
-              echo "$TAG" | grep -qxE 'v[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(-(alpha|beta|rc)\.[0-9]{1,3})?' || { echo "::error::the tag asked is not the tag of a version"; exit 1; }
+              # a word is judged WHOLE (« [[ =~ ]] » with both ends): a grep reads line by line
+              [[ "$TAG" =~ ^v[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(-(alpha|beta|rc)\.[0-9]{1,3})?$ ]] || { echo "::error::the tag asked is not the tag of a version"; exit 1; }
               { test "$GITHUB_REF_TYPE" = tag && test "$GITHUB_REF_NAME" = "$TAG"; } || { echo "::error::the tag asked is not the reference of this run"; exit 1; }
               echo "the run of tag $TAG, commit ${GITHUB_SHA:0:10}" ;;
             *) exit 1 ;;
