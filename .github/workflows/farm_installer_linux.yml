@@ -125,8 +125,11 @@ jobs:
           "$PYTHON" desktop/installed/build_linux.py check "$RUNNER_TEMP/work" deb/*.deb
           "$PYTHON" desktop/installed/build_linux.py check "$RUNNER_TEMP/work" rpm/*.rpm
           # one file in each artifact, under the name of a package of the suite: the version asked, written as asked
-          test "$(ls deb | wc -l)" = 1 && test -f "deb/sog-suite_${VERSION}_amd64.deb"
-          test "$(ls rpm | wc -l)" = 1 && test -f "rpm/sog-suite-${VERSION}-1.x86_64.rpm"
+          # one test a line: under « bash -e », « A && B » does not stop the step when A fails
+          test "$(ls deb | wc -l)" = 1
+          test -f "deb/sog-suite_${VERSION}_amd64.deb"
+          test "$(ls rpm | wc -l)" = 1
+          test -f "rpm/sog-suite-${VERSION}-1.x86_64.rpm"
           ls -l deb rpm
           sha256sum deb/*.deb rpm/*.rpm
           dpkg-deb --info deb/*.deb

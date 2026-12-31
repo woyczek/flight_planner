@@ -71,7 +71,8 @@ jobs:
             windows-x86_64|linux-x86_64) ;;
             *) echo "::error::not a system of the compiled module"; exit 1 ;;
           esac
-          test -n "$TARGET" && test -n "$MODULE_FILE"
+          test -n "$TARGET"
+          test -n "$MODULE_FILE"
           echo "system $SYSTEM, target $TARGET, file $MODULE_FILE"
           # a trial names no tag and runs on a branch; the run of a version builds the tag it runs on, and no other
           case "$TRIAL" in
@@ -112,7 +113,8 @@ jobs:
           rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update
           rustup default "$RUST_VERSION"
           rustup target add "$TARGET"
-          rustc --version --verbose && cargo --version
+          rustc --version --verbose
+          cargo --version
           test "$(rustc --version | tr -d '\r')" = "$RUSTC_LINE"
           test "$(cargo --version | tr -d '\r')" = "$CARGO_LINE"
           rustup target list --installed | tr -d '\r' | grep -qx "$TARGET"
