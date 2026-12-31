@@ -84,6 +84,8 @@ Después responda a lo que su sistema pregunte:
 Si su sistema está configurado para no instalar los paquetes recomendados, pip no llega con la suite. La suite arranca
 sin él: solo sirve para instalar las bibliotecas opcionales, para la lectura de PDF. Para tenerlo, instale el paquete `python3-pip` de su sistema.
 
+El paquete recomienda de la misma manera el **módulo de ventanas de Python**: `python3-tk` con el archivo `.deb`, `python3-tkinter` con el archivo `.rpm`. Llega con la suite como pip y sirve para un solo botón, «Elegir la carpeta…», que abre una ventana para señalar una carpeta. Si falta, la suite arranca igualmente: ese botón está apagado, dice por qué («Ventana de elección no disponible: al Python de este equipo le falta su módulo de ventanas. Escriba la ruta en el campo.») y el campo de al lado sigue funcionando. Para tener la ventana, instale ese paquete.
+
 **El paquete no está firmado**, y para un archivo tomado de una carpeta, su sistema no comprueba en general ninguna firma y probablemente no se quejará de ello. Una firma probaría quién hizo el archivo; aquí, nada lo prueba por usted. Continúe solo si tomó el archivo de la página de descarga del proyecto.
 
 **Instale con esta línea, no con un doble clic en el archivo ni con `dpkg -i`.** Según lo que hemos comprobado, esta línea comprueba primero que su

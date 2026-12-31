@@ -82,6 +82,8 @@ Then answer what your system asks:
 If your system is set not to install recommended packages, pip does not come with the suite. The suite starts without
 it: pip is only needed to install the optional libraries, for reading PDFs. To get it, install the `python3-pip` package of your system.
 
+The package recommends in the same way the **window module of Python**: `python3-tk` with the `.deb` file, `python3-tkinter` with the `.rpm` file. It comes with the suite like pip, and serves one button only, “Choose the folder…”, which opens a window to pick a folder. If it is missing, the suite starts all the same: that button is off, it says why (“Choose window unavailable: the Python on this computer lacks its window module. Type the path in the field.”), and the field beside it still works. To get the window, install that package.
+
 **The package is not signed**, and for a file taken from a folder, your system generally checks no signature and will probably not complain about it. A signature would prove who made the file; here, nothing proves it for you. Continue only if you took the file from the download page of the project.
 
 **Install with this line, not by double-clicking the file or with `dpkg -i`.** As far as we have checked, this line first checks that your system

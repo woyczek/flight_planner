@@ -86,6 +86,8 @@ Ist Ihr System so eingestellt, dass es empfohlene Pakete nicht installiert, komm
 ohne pip: Es wird nur gebraucht, um die optionalen Bibliotheken zu installieren, für das Lesen von PDF. Um es zu bekommen, installieren Sie das Paket
 `python3-pip` Ihres Systems.
 
+Das Paket empfiehlt auf dieselbe Weise das **Fenstermodul von Python**: `python3-tk` mit der Datei `.deb`, `python3-tkinter` mit der Datei `.rpm`. Es kommt wie pip mit der Suite und dient nur einer Schaltfläche, „Ordner wählen…“, die ein Fenster zum Auswählen eines Ordners öffnet. Fehlt es, startet die Suite trotzdem: Diese Schaltfläche ist aus, sie sagt warum („Auswahlfenster nicht verfügbar: Dem Python auf diesem Rechner fehlt das Fenstermodul. Schreiben Sie den Pfad ins Feld.“), und das Feld daneben funktioniert weiter. Um das Fenster zu bekommen, installieren Sie dieses Paket.
+
 **Das Paket ist nicht signiert**, und bei einer Datei aus einem Ordner prüft Ihr System in der Regel keine Signatur und wird sich darüber wahrscheinlich nicht beschweren. Eine Signatur würde belegen, wer die Datei gemacht hat; hier belegt es nichts an Ihrer Stelle. Machen Sie nur weiter, wenn Sie die Datei von der Download-Seite des Projekts genommen haben.
 
 **Installieren Sie mit dieser Zeile, nicht per Doppelklick auf die Datei und nicht mit `dpkg -i`.** Soweit wir es geprüft haben, prüft diese Zeile zuerst, ob Ihr System Python 3.11 oder neuer bereitstellen kann, und legt keine Datei ab, wenn es das nicht kann.

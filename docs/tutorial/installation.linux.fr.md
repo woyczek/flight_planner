@@ -86,6 +86,8 @@ Puis répondez à ce que votre système demande :
 Si votre système est réglé pour ne pas installer les paquets recommandés, pip n’arrive pas avec la suite. Elle démarre
 sans lui : il ne sert qu’à installer les bibliothèques en option, pour la lecture des PDF. Pour l’avoir, installez le paquet `python3-pip` de votre système.
 
+Le paquet recommande de la même façon le **module de fenêtres de Python** : `python3-tk` avec le fichier `.deb`, `python3-tkinter` avec le fichier `.rpm`. Il arrive avec la suite comme pip, et sert à un seul bouton, « Choisir le dossier… », qui ouvre une fenêtre pour désigner un dossier. S’il manque, la suite démarre quand même : ce bouton est éteint, il dit pourquoi (« Fenêtre de choix indisponible : le Python de ce poste n’a pas son module de fenêtres. Écrivez le chemin dans le champ. »), et le champ à côté marche toujours. Pour avoir la fenêtre, installez ce paquet.
+
 **Le paquet n’est pas signé**, et pour un fichier pris dans un dossier, votre système ne vérifie en général aucune signature et ne s’en plaindra sans doute pas. Une signature prouverait qui a fait le fichier ; ici, rien ne le prouve à votre place. Ne continuez que si vous avez pris le fichier à la page de téléchargement du projet.
 
 **Installez par cette ligne, pas par un double-clic sur le fichier ni par `dpkg -i`.** D’après ce que nous avons vérifié, cette ligne contrôle d’abord que
