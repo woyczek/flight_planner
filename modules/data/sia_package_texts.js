@@ -20,11 +20,18 @@ export const TXS = {
     'eAIP-Paket des SIA: in Downloads gefunden, aus einem vergangenen Zyklus ({cycle}).',
     'Paquete eAIP del SIA: encontrado en Descargas, de un ciclo pasado ({cycle}).'
   ],
+  // le paquet trouvé est plus ANCIEN que les cartes du poste (le registre ne sert qu'UN cycle par lieu : la phrase dit la conséquence vraie ; le geste reste libre) — {cycle} : celui du paquet, {held} : celui des cartes du poste
+  older: [
+    'Paquet eAIP du SIA : trouvé dans Téléchargements (cycle {cycle}), plus ancien que les cartes de ce poste (cycle {held}). Il ne servira qu’aux terrains sans carte plus récente.',
+    'SIA eAIP package: found in Downloads (cycle {cycle}), older than the charts of this device (cycle {held}). It will only serve airfields with no more recent chart.',
+    'eAIP-Paket des SIA: in Downloads gefunden (Zyklus {cycle}), älter als die Karten dieses Geräts (Zyklus {held}). Es dient nur Flugplätzen ohne neuere Karte.',
+    'Paquete eAIP del SIA: encontrado en Descargas (ciclo {cycle}), más antiguo que las cartas de este dispositivo (ciclo {held}). Solo servirá a los aeródromos sin carta más reciente.'
+  ],
   taken: [
-    'Cartes du paquet prises (cycle {cycle}).',
-    'Charts of the package taken (cycle {cycle}).',
-    'Karten des Pakets übernommen (Zyklus {cycle}).',
-    'Cartas del paquete tomadas (ciclo {cycle}).'
+    'Paquet eAIP du SIA : cartes prises (cycle {cycle}).',
+    'SIA eAIP package: charts taken (cycle {cycle}).',
+    'eAIP-Paket des SIA: Karten übernommen (Zyklus {cycle}).',
+    'Paquete eAIP del SIA: cartas tomadas (ciclo {cycle}).'
   ],
   // la fin d'un geste qui n'a rien pris : dite, jamais un silence
   nothing: [

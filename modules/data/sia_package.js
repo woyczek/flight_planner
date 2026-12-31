@@ -52,25 +52,32 @@ const P = () => S.sia ||= {
   taking: false
 };
 
-/** La réponse de { action: 'package' } revalidée : { found, cycle, past, taken } ou null ; chaque champ est de sa forme (un jour, ou rien), sinon toute la réponse est refusée. */
+/** La réponse de { action: 'package' } revalidée : { found, cycle, past, taken, older, heldCycle } ou null ; chaque champ est de sa forme (un jour, ou rien ; `older` un booléen, `heldCycle` un jour, tous deux absents d'un lanceur d'avant : faux, rien), sinon toute la réponse est refusée. */
 export function packageOf(res) {
   const r = plain(res);
   if (!r || r.ok !== true || typeof r.found !== 'boolean' || typeof r.past !== 'boolean') return null;
   const day = v => v === null ? null : typeof v === 'string' && DAY.test(v) ? v : undefined;
   const cycle = day(r.cycle),
-    taken = day(r.taken);
-  return cycle === undefined || taken === undefined || r.found !== (cycle !== null) ? null : {
-    found: r.found,
-    cycle,
-    past: r.past,
-    taken
-  };
+    taken = day(r.taken),
+    held = day(r.heldCycle ?? null),
+    older = r.older ?? false;
+  return cycle === undefined || taken === undefined || held === undefined || typeof older !== 'boolean' || r.found !== (cycle !== null) ?
+    null : {
+      found: r.found,
+      cycle,
+      past: r.past,
+      taken,
+      older: older && r.found && held !== null,
+      heldCycle: held
+    };
 }
 
-/** Le mot de l'état et le cycle qu'il dit : « prises » quand la dernière copie complète est celle du paquet trouvé (ou que plus aucun paquet n'est là : les cartes restent) ; sinon le paquet qui attend, ou « pas encore ». */
+/** Le mot de l'état et le cycle qu'il dit : « prises » quand la dernière copie complète est celle du paquet trouvé (ou que plus aucun paquet n'est là : les cartes restent) ; sinon le paquet qui attend (« plus ancien » quand le poste tient des cartes d'un cycle plus récent : le mot est
+ *  alors suivi de ce cycle, `[mot, cycle du paquet, cycle des cartes]` ; le geste reste libre), ou « pas encore ». */
 export function stateOf(st) {
   if (!st) return null;
   if (st.taken && (!st.found || st.cycle <= st.taken)) return ['taken', st.taken];
+  if (st.found && st.older && st.heldCycle) return ['older', st.cycle, st.heldCycle];
   return st.found ? [st.past ? 'past' : 'found', st.cycle] : ['none', null];
 }
 
@@ -84,7 +91,7 @@ function lineBlock(ask) {
   if (ask && !P().asked) queueMicrotask(() => readPackage());
   const s = stateOf(P().state);
   if (!s) return '<div data-sia-package hidden></div>';
-  const [kind, cycle] = s,
+  const [kind, cycle, held] = s,
   off = kind === 'none',
     why = greyWhy(),
     body = waysParts('eaip_fr_package', waysFor('eaip_fr_package', null), {
@@ -102,7 +109,8 @@ function lineBlock(ask) {
       }
     }).body;
   return `<div class="d-charts" data-sia-package data-sia-state="${kind}"><p data-sia-text>${esc(tt(TXS[kind], {
-    cycle: cycleWord(cycle)
+    cycle: cycleWord(cycle),
+    held: cycleWord(held)
   }))}</p>${body}</div>`;
 }
 

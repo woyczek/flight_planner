@@ -14369,17 +14369,17 @@ const mod = new Function(...names, strip(rd('sia_package.js')) + '\nreturn { pac
 const good = { ok: true, found: true, cycle: '2026-11-26', past: false, taken: null };
 const forms = { good: mod.packageOf(good), none: mod.packageOf({ ok: true, found: false, cycle: null, past: false, taken: null }), taken: mod.packageOf({ ...good, taken: '2026-10-29' }),
   bad: [null, [], 'x', 3, { ...good, ok: false }, { ...good, found: 1 }, { ...good, cycle: '../x' }, { ...good, cycle: null }, { ...good, found: false }, { ...good, past: 'no' }, { ...good, taken: 5 }, { ...good, taken: '2026-10-2' }, { ok: true }, { ...good, cycle: 'ab'.repeat(500) }].map(x => mod.packageOf(x))};
-const T = (f, p, c, t) => ({ found: f, cycle: c, past: p, taken: t });
+const T = (f, p, c, t, o, h) => ({ found: f, cycle: c, past: p, taken: t, ...(o ? { older: true, heldCycle: h } : {}) });
 const states = [T(false, false, null, null), T(true, false, '2026-11-26', null), T(true, true, '2026-10-29', null), T(false, false, null, '2026-11-26'), T(true, false, '2026-11-26', '2026-11-26'),
-  T(true, false, '2026-12-24', '2026-11-26'), T(true, true, '2026-10-29', '2026-11-26'), null].map(x => mod.stateOf(x));
+  T(true, false, '2026-12-24', '2026-11-26'), T(true, true, '2026-10-29', '2026-11-26'), T(true, true, '2026-10-29', null, true, '2026-11-26'), T(true, false, '2026-11-26', null, true, '2026-12-24'), null].map(x => mod.stateOf(x));
 const html = {};
-for (const [k, st] of Object.entries({ none: states[0] && T(false, false, null, null), found: T(true, false, '2026-11-26', null), past: T(true, true, '2026-10-29', null), taken: T(true, false, '2026-11-26', '2026-11-26') })) {
+for (const [k, st] of Object.entries({ none: states[0] && T(false, false, null, null), found: T(true, false, '2026-11-26', null), past: T(true, true, '2026-10-29', null), taken: T(true, false, '2026-11-26', '2026-11-26'), older: T(true, true, '2026-10-29', null, true, '2026-11-26') })) {
   Object.assign(mod.P(), { state: st }); busy = false; html[k] = mod.siaPackageHtml(false);
 }
 Object.assign(mod.P(), { state: T(true, false, '2026-11-26', null) }); busy = true; html.busy = mod.siaPackageHtml(false); busy = false;
 S.known = ['base/charts']; html.unknownVerb = mod.siaPackageHtml(false); S.known = []; html.noCharts = mod.siaPackageHtml(false); S.known = ['base/charts', 'base/charts-build'];
 Object.assign(mod.P(), { state: null }); html.unread = mod.siaPackageHtml(false);
-console.log(JSON.stringify({ forms, states, html, langs: Object.fromEntries(Object.entries(TXS).map(([k, v]) => [k, v.map(s => [typeof s, s.length > 5, (s.match(/\{cycle\}/g) || []).length])])) }));
+console.log(JSON.stringify({ forms, states, html, langs: Object.fromEntries(Object.entries(TXS).map(([k, v]) => [k, v.map(s => [typeof s, s.length > 5, (s.match(/\{cycle\}/g) || []).length, (s.match(/\{held\}/g) || []).length])])), older: mod.packageOf({ ...good, older: true, heldCycle: '2026-12-24' }), olderNoHeld: mod.packageOf({ ...good, older: true }), noKeys: mod.packageOf(good), badOlder: [{ ...good, older: 'yes' }, { ...good, heldCycle: 'x' }, { ...good, heldCycle: 5 }].map(x => mod.packageOf(x)) }));
 """
     r = subprocess.run([node, '-e', script], cwd=str(root), capture_output=True, text=True, encoding='utf-8', timeout=60)
     c.ok(r.returncode == 0, (r.stderr or r.stdout)[:400], 'the line runs under Node with its imports stubbed', what='node')
@@ -14387,9 +14387,9 @@ console.log(JSON.stringify({ forms, states, html, langs: Object.fromEntries(Obje
         return
     out = json.loads(r.stdout.strip().splitlines()[-1])
     f = out['forms']
-    c.eq(f['good'], {'found': True, 'cycle': '2026-11-26', 'past': False, 'taken': None}, 'a well-formed answer is kept as it is', what='good')
+    c.eq(f['good'], {'found': True, 'cycle': '2026-11-26', 'past': False, 'taken': None, 'older': False, 'heldCycle': None}, 'a well-formed answer is kept as it is (`older` false and no cycle of charts for a launcher that does not say them)', what='good')
     c.eq(f['bad'], [None] * len(f['bad']), 'a field of another form (null, a list, ok false, found not a boolean, a cycle that is not a day, found without a cycle, a cycle without found, an oversized text) refuses the whole answer', what='bad')
-    c.eq(out['states'], [['none', None], ['found', '2026-11-26'], ['past', '2026-10-29'], ['taken', '2026-11-26'], ['taken', '2026-11-26'], ['found', '2026-12-24'], ['taken', '2026-11-26'], None],
+    c.eq(out['states'], [['none', None], ['found', '2026-11-26'], ['past', '2026-10-29'], ['taken', '2026-11-26'], ['taken', '2026-11-26'], ['found', '2026-12-24'], ['taken', '2026-11-26'], ['older', '2026-10-29', '2026-11-26'], ['older', '2026-11-26', '2026-12-24'], None],
          'one state of four, never two: the copy of the package in force is « taken » (the package may have left Downloads: the charts stay), a newer package that waits is « found » again, an older one than the copy is not offered', what='states')
     h = out['html']
     for k in ('none', 'found', 'past', 'taken'):
@@ -14398,12 +14398,15 @@ console.log(JSON.stringify({ forms, states, html, langs: Object.fromEntries(Obje
     c.ok('<button' in h['none'] and 'disabled' in h['none'].split('<button')[1].split('>')[0], '', 'nothing found: « Prendre le fichier téléchargé » is off (the sentence above says why)', what='none off')
     c.ok('cycle 2611' in h['found'] and 'disabled' not in h['found'].split('<button')[1].split('>')[0] and 'data-sia-act="take"' in h['found'], '', 'found in Downloads: the cycle is said by its AIRAC number and the button is on', what='found')
     c.ok("d’un cycle passé (2610)" in h['past'], '', 'found from a past cycle: said, with its cycle', what='past')
-    c.ok('Cartes du paquet prises (cycle 2611)' in h['taken'], '', 'charts taken: said with the cycle', what='taken')
+    c.ok('Paquet eAIP du SIA : cartes prises (cycle 2611).' in h['taken'], '', 'charts taken: said with the cycle, the sentence begins as the others (the ergonomist, 31 Dec 2026)', what='taken')
+    c.ok('plus ancien que les cartes de ce poste (cycle 2611). Il ne servira qu’aux terrains sans carte plus récente.' in h['older'] and 'cycle 2610' in h['older'] and 'data-sia-state="older"' in h['older'] and 'disabled' not in h['older'].split('<button')[1].split('>')[0], '', 'older than the charts of the station: said with both cycles and its true consequence, the gesture stays on (never refused)', what='older')
     c.ok('disabled' in h['busy'].split('<button')[1].split('>')[0] and 'data-sia-why="busy"' in h['busy'] and 'grey:busy' in h['busy'], '', 'a busy station: the button is off with its cause written', what='busy')
     c.ok('data-sia-why="unknown-verb"' in h['unknownVerb'], '', 'a launcher that does not know the reading of the charts: off with its cause', what='unknown verb')
     c.eq((h['noCharts'], h['unread']), ('', '<div data-sia-package hidden></div>'), 'no launcher verb for the charts: no line; a state not read yet: the place only (never « not on this workstation » unread)', what='unread')
     c.eq({k: [x[0] == 'string' and x[1] and x[2] == (0 if k in ('none', 'nothing') else 1) for x in v] for k, v in out['langs'].items()},
-         {k: [True] * 4 for k in ('none', 'found', 'past', 'taken', 'nothing')}, 'every text is written in four languages, with {cycle} in each where the cycle is said', what='languages')
+         {k: [True] * 4 for k in ('none', 'found', 'past', 'taken', 'older', 'nothing')}, 'every text is written in four languages, with {cycle} in each where the cycle is said', what='languages')
+    c.eq([x[3] for x in out['langs']['older']], [1, 1, 1, 1], 'the text of an older package says the cycle of the charts ({held}) in each language', what='held')
+    c.eq((out['older'], out['olderNoHeld'], out['noKeys']['older'], out['noKeys']['heldCycle'], out['badOlder']), ({'found': True, 'cycle': '2026-11-26', 'past': False, 'taken': None, 'older': True, 'heldCycle': '2026-12-24'}, {'found': True, 'cycle': '2026-11-26', 'past': False, 'taken': None, 'older': False, 'heldCycle': None}, False, None, [None, None, None]), '`older` is kept only with the cycle of the charts; a launcher of before (no key) says nothing older; a key of another form refuses the whole answer', what='older answer')
 
 
 @case('K3682', "The direction signs of a track are served in the frame of its segments (PDF user space), on a straight page and on a page turned by /Rotate: before this they were served in the frame of the reader, mirrored on every page (the frame part of the case of the aircraft symbols, 44d9cbe8d9, alone)",
