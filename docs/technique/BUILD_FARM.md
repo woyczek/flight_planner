@@ -437,8 +437,8 @@ Open, decided with the delivery and not here:
 - **the toolchain**: the three jobs « module » of this trial take the `stable` Rust of the day and write its version
   in the manifest. Every build whose module can reach a pilot NAMES its toolchain and checks it against its two
   lines (`rustc 1.101.0 (4fe83d837 2026-12-22)`, `cargo 1.101.0 (6b5fa4792 2026-12-16)`): the jobs « release form »
-  here, `release_trial.yml`, and `farm_route_core.yml`, which builds the module an installer lays. A change of
-  version is a reviewed commit of the three values, in the three files together;
+  here and `farm_route_core.yml`, which builds the module an installer lays and which the release workflow and
+  its trial call. A change of version is a reviewed commit of the three values, in every file that names them;
 - **the sites the jobs contact**, to be named to the owner when his word is asked: the download site of `rustup`
   for the toolchain and the targets, and the registry of crates.io for the fifteen crates (`static.rust-lang.org`,
   `index.crates.io` and `static.crates.io`: the default addresses of the two tools, written from memory, the log of
@@ -603,18 +603,20 @@ That is one image, with a guard off, a command instead of a person, and Pythons 
 it says the unsigned library is not refused **there**, and nothing about a pilot's Mac.
 
 **The trial of the release path: `release_trial.yml`** (asked by the security review, 25 December 2026). The release
-workflow builds the module in two jobs, then a third job downloads the artifacts **of its own run**
-(`gh run download "$GITHUB_RUN_ID"`, with `actions: read`) and checks them before anything is written. None of that
-can run without a tag, and a tag is not spent to find out. This second trial workflow, on the same branch, plays it
-and creates nothing (no page, no tag, artifacts of one day): its job "module" is the one of `release.yml`, its steps
-as written there less the two that only a tag gives; its job "control" runs the download step as written there, then
-the control script of `release.yml` **cut out of a copy of that file** (`.github/farm/release_trial/release.yml`,
-outside the workflows folder so that it is not a second tag workflow; its blob is checked against a SHA written in
-the workflow; `.github/farm/release_trial/extract.py` cuts the script, nothing is retyped), and last checks that a
-module changed by one byte is refused. What differs from a tag: the reference is a commit of the branch, the version
-is a name, no Git LFS image is fetched, the control of the suite's archive is not played, no page is created. It is
-the only workflow of the farm with a second permission (`actions: read`, on the one job that downloads). When
-`release.yml` changes, the copy, its SHA and the job "module" change in one reviewed commit.
+workflow runs on a pushed tag and ends with a page: none of it can run without a tag, and a tag is not spent to find
+out. Until 31 December 2026 this trial played one part of it (the two builds of the module, then the control of the
+module cut out of a copy of `release.yml`; runs 52924192285 and 52930416141, green). Since the release workflow took
+its form of four floors (section 16), the trial is **the whole file**: `.github/workflows/release_trial.yml` is
+WRITTEN by `.github/farm/release_trial/form.py` from a copy of `release.yml` kept outside the workflows folder
+(`.github/farm/release_trial/release.yml`, so that it is not a second tag workflow), by a closed list of changes,
+each an exact text found an exact number of times; a `release.yml` that moved under one of them is refused. Nothing
+is retyped, and the first job of the trial writes the file again from the copy and compares, byte for byte. What the
+list changes, and nothing else: the trigger (a branch of the farm; a tag is refused), the tag (a word), the called
+workflows asked for a trial, the reference the controls read (the commit of the run), the archive made with
+`--ref HEAD`, the Git LFS images (carried by `farm_lfs.yml`, never downloaded: the checkout « with its images » of a
+version is therefore NOT tried), and the end: the last job loses its right to write and its two steps that create
+the page, and stops after its control. One job has a second permission (`actions: read`), as in `release.yml`. When
+`release.yml` changes, the copy and the generated file change in one reviewed commit.
 
 ## 12. The installed suite: Linux packages (`.deb`, `.rpm`)
 
@@ -1404,9 +1406,9 @@ version would run is what a push of the farm has run.
 | Called workflow | Inputs | Takes from its run | Leaves (kept one day) |
 | --- | --- | --- | --- |
 | `farm_route_core.yml` | `system`, `tag`, `trial` | nothing | `route-core-<system>`: the module, `manifest.json`, `THIRD_PARTY_LICENSES.txt`, flat |
-| `farm_installer_windows.yml` | `version`, `tag`, `trial` | `delivery-archive`, `route-core-windows-x86_64` | `installer-windows`: `sog-suite-<version>-windows.msi` |
-| `farm_installer_linux.yml` | `version`, `tag`, `trial` | `delivery-archive`, `route-core-linux-x86_64` | `installer-linux-deb`: `sog-suite_<version>_amd64.deb`; `installer-linux-rpm`: `sog-suite-<version>-1.x86_64.rpm` |
-| `farm_installer_macos.yml` | `version`, `tag`, `trial` | `delivery-archive` | `installer-macos`: `sog-suite-<version>-macos.pkg`, no compiled module |
+| `farm_installer_windows.yml` | `version`, `tag`, `trial`, `trial_files` | `delivery-archive`, `route-core-windows-x86_64` | `installer-windows`: `sog-suite-<version>-windows.msi` |
+| `farm_installer_linux.yml` | `version`, `tag`, `trial`, `trial_files` | `delivery-archive`, `route-core-linux-x86_64` | `installer-linux-deb`: `sog-suite_<version>_amd64.deb`; `installer-linux-rpm`: `sog-suite-<version>-1.x86_64.rpm` |
+| `farm_installer_macos.yml` | `version`, `tag`, `trial`, `trial_files` | `delivery-archive` | `installer-macos`: `sog-suite-<version>-macos.pkg`, no compiled module |
 
 In every name `<version>` is the version asked, written as asked (`6.0.0-alpha.8`), and each build checks the
 file it leaves has exactly that name. The two Linux packages declare `6.0.0~alpha.8` **inside** (the `~` orders a
@@ -1423,7 +1425,10 @@ one of two words. `version` has the shape `x.y.z` or `x.y.z-alpha.n` (`beta`, `r
 `v` and that version, and must be the reference the run runs on (`GITHUB_REF_TYPE` is `tag`, `GITHUB_REF_NAME` is
 that tag): a called workflow builds the tag of its run and no other. With `trial`, `tag` must be empty and the run
 must be on a branch. The first step of each workflow judges that before anything is fetched. What is built is always
-the commit of the run.
+the commit of the run. A word is judged **whole**: the first writing of these steps judged it line by line (a
+`grep`), so a value holding a second line passed if one of its lines had the shape; found on 31 December 2026 by
+playing the four first steps on a workstation with such values, before any run of a version, and rewritten (64
+plays: every refusal refuses, the three right forms pass).
 
 **No archive is made in a build of an installer.** The artifact `delivery-archive` of the run must hold exactly one
 `xplane-web-suite-<version>.zip` and its `.sha256`; anything else in it is told and never read.
@@ -1437,8 +1442,9 @@ or a module of another run, another commit or another version.
 **The builds try nothing.** They build and read the installer again. Every installation, start, upgrade and
 container is a job of the farm's own workflows (`packages_linux.yml`, `packages_windows.yml`,
 `packages_macos.yml`), outside the called path: a machine of a trial that GitHub does not give never holds a
-version. Two things only a trial needs stay in the called files behind `trial`, and are skipped in the run of a
-version: the list of the files the installer puts with their sums (`sog-suite-linux-packages`,
+version. Two things only the farm's own trials need stay in the called files behind a second word, `trial_files`
+(refused without `trial`), and are skipped in the run of a version and in the trial of the whole form, whose last
+job accepts no other artifact than those of a version: the list of the files the installer puts with their sums (`sog-suite-linux-packages`,
 `sog-suite-windows-installer`, `sog-suite-macos-installer`, kept seven days) and the same suite under the following
 number for the trial of the upgrade (`trial-only-next-number-not-a-version`, one day). The `.deb` installed on the
 image it was built on is now a job of its own (« here »).
@@ -1473,6 +1479,9 @@ The three runs each built their own modules and archive: the Linux module had th
 Windows module three different ones, so three different archives.
 
 **Limits.** The whole form (the four floors in one run, with the page job reading every artifact again) is tried
-only once the release workflow is written on these files, on a copy, without a tag or a page (as
-`release_trial.yml`, section 11). A called workflow reads the files of the commit of the run: the tag decides which
+by `release_trial.yml` (section 11), written from the release workflow of its owner (git blob `23bfeaa883`), on a
+branch, without a tag or a page: **written on 31 December 2026, not run yet**. Even green, it leaves unproved what
+only a tag gives: the comparison of the tag with the reference of the run in the four called workflows (played on
+a workstation only), the checkout with its Git LFS images, the creation of the page and the names GitHub keeps for
+its files, and what a run started again in the day downloads. A called workflow reads the files of the commit of the run: the tag decides which
 builders build it.

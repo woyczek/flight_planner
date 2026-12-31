@@ -149,6 +149,7 @@ jobs:
     with:
       version: ${{ needs.archive.outputs.version }}
       trial: true
+      trial_files: true
   # a trial, out of the build since 31 Dec 2026: the steps the job of the build ran after it had written the packages
   here:
     name: deb, installed on the image it was built on, the launcher's help, removed
