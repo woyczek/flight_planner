@@ -12424,3 +12424,96 @@ def k3282(c):
     body = fn.group(0) if fn else ''
     c.ok(fn is not None and 'list.some(p => redoOf(p.id) && !scopeMixed(p.id))' in body and 'data-lg-redo' in body and 'lg.mix' in body and 'stateRedo' in body and 'stateUpd' in body, body, 'a sign is drawn only when a zone of the map has it (a zero is silent), with the existing phrases (stateRedo, stateUpd, the line of `mix`)')
     c.ok(src.index('<div class="d-mapframe">') < src.index('<p class="d-lgd" data-cw-legend>'), '', 'the legend is drawn UNDER the map: it grows downwards, the map and its zones do not move')
+
+
+@case('K3284', 'stats/output set: the X-Plane folder is DEDUCED from the Output folder the pilot gave (the ergonomist, 31 Dec 2026; AeroDB agreed in writing for the `set` path only): at the gesture, never at a read; closed key `xplaneFrom: \'output\'`; two disagreements change nothing',
+      'K', static=True, tags=('data',),
+      rule='the ergonomist (31 Dec 2026), states 1 to 6: a clean Output whose parent passes the folder verifier and when NO X-Plane folder is registered registers the parent (xplane_net.set_path); a parent that is not X-Plane, an Output that is not named Output, a folder already registered, or a parent that cannot be accepted: nothing; the mark that says « deduced » is lost as soon as the pilot gives or chooses a folder himself',
+      designs=('standard',), screens=False)
+def k3284(c):
+    import importlib.util
+    import json
+    import os
+    import tempfile
+    import time
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import xplane_net as XN
+    spec = importlib.util.spec_from_file_location('stats_k3284', c.root / 'tools/regen/stats.py')
+    S = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(S)
+    spec2 = importlib.util.spec_from_file_location('xplane_deduce_k3284', c.root / 'tools/xplane_deduce.py')
+    D = importlib.util.module_from_spec(spec2)
+    spec2.loader.exec_module(D)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        td = os.path.realpath(td)
+        data = os.path.join(td, 'data')
+        os.makedirs(data)
+
+        def sim(name, nav=True, out='Output'):      # an INVENTED X-Plane folder: the verifier needs one of the three navigation files
+            root = os.path.join(td, 'Sim', name)
+            os.makedirs(os.path.join(root, out))
+            if nav:
+                os.makedirs(os.path.join(root, 'Custom Data'))
+                open(os.path.join(root, 'Custom Data', 'earth_nav.dat'), 'w').write('x')
+            return root
+        job = None      # `output` does not read the job
+        ctx = {'data': data, 'secrets': td}
+        run = lambda folder: S.output(job, {'action': 'set', 'folder': folder}, ctx)
+        reg = lambda: XN.config_read(data)
+        # 1. a clean Output whose parent passes the verifier, no folder registered: the parent is registered, the key says where it comes from
+        root = sim('X-Plane 12')
+        r = run(os.path.join(root, 'Output'))
+        c.eq((r['ok'], r.get('xplaneFrom'), reg() == root, D.source(data)), (True, 'output', True, 'output'), 'a clean Output + a parent that passes the verifier + nothing registered: the parent is registered, `xplaneFrom: output`, and the mark says « deduced »', what='deduced')
+        c.ok(td not in json.dumps(r), str(r), 'the key is a closed word: never a path')
+        # 2. the mark is lost as soon as the pilot gives (or chooses) the folder himself, even the SAME one
+        time.sleep(0.02)
+        code, _ = XN.set_path(data, root)
+        c.eq((code, D.source(data)), (200, ''), 'the pilot gives the folder (the same one): the line « deduced » is gone', what='lost')
+        # 3. nothing is registered when ... the parent is not an X-Plane folder (no navigation file), the folder is not named Output, ...
+        XN.config_write(data, '')
+        bare = sim('Not X-Plane', nav=False)
+        r = run(os.path.join(bare, 'Output'))
+        c.eq((r['ok'], 'xplaneFrom' in r, reg(), D.source(data)), (True, False, '', ''), 'a parent that is not X-Plane: Output is set, NOTHING else changes', what='not xplane')
+        other = sim('X-Plane 11', out='Journals')
+        r = run(os.path.join(other, 'Journals'))
+        c.eq(('xplaneFrom' in r, reg()), (False, ''), 'a folder that is not named Output: nothing is deduced', what='name')
+        # 3b. the parent holds the folder of the data (a parent of the suite or of the data is never registered): nothing
+        around = sim('Around the data')
+        inner = os.path.join(around, 'mydata')
+        os.makedirs(inner)
+        r2 = S.output(job, {'action': 'set', 'folder': os.path.join(around, 'Output')}, {'data': inner, 'secrets': td})
+        c.eq(('xplaneFrom' in r2, XN.config_read(inner)), (False, ''), 'a parent that holds the folder of the data: nothing is registered', what='around the data')
+        # 4. a folder already registered: nothing changes (the two disagree)
+        first = sim('X-Plane 12 bis')
+        XN.set_path(data, first)
+        second = sim('X-Plane 12 ter')
+        r = run(os.path.join(second, 'Output'))
+        c.eq(('xplaneFrom' in r, reg() == first, D.source(data)), (False, True, ''), 'a folder already registered: the two disagree, nothing is changed', what='disagree')
+        # 5. a registered folder that no longer exists is still a registered folder (never replaced behind the pilot\'s back)
+        shutil_rm = __import__('shutil').rmtree
+        shutil_rm(first)
+        r = run(os.path.join(second, 'Output'))
+        c.eq(('xplaneFrom' in r, reg() == first), (False, True), 'a registered folder that was deleted from the disk stays registered (the pilot clears it himself)', what='deleted stays')
+        # 6. the status and the reads never deduce
+        XN.config_write(data, '')
+        before = (reg(), D.source(data))
+        S.output(job, {'action': 'status'}, ctx)
+        S.output(job, {'action': 'use-root'}, ctx)
+        c.eq((before, (reg(), D.source(data))), (('', ''), ('', '')), 'status and use-root never deduce: only the gesture `set` does', what='no deduction at a read')
+    # source checks: the verb adds the key to the answer of `set` only, the module names no network and no shell
+    src = (c.root / 'tools' / 'regen' / 'stats.py').read_text(encoding='utf-8')
+    c.ok(src.count('xplane_deduce.deduce') == 1 and 'xplaneFrom' in src, '', 'stats.py calls the deduction once, in the `set` path')
+    # the GET of the launcher says it (a closed word), the page keeps it closed and writes the line in four languages under the field, NEXT TO « Output : trouvé. »
+    launch = (c.root / 'tools' / 'launch.py').read_text(encoding='utf-8')
+    c.ok("{'xplaneFrom': 'output'} if xplane_deduce.source(DATA) else {}" in launch, '', 'GET /__setup/xplane says `xplaneFrom: output` ONLY while the folder comes from the deduction (read from the mark, nothing is written; absent otherwise)')
+    setstate = (c.root / 'modules' / 'data' / 'model_setstate.js').read_text(encoding='utf-8')
+    c.ok(re.search(r"xplaneFrom: r\.xplaneFrom === 'output' \? 'output' :\s*null", setstate) is not None, '', 'the page keeps the key CLOSED (the word `output`, else nothing)')
+    page = (c.root / 'modules' / 'data' / 'xplane.js').read_text(encoding='utf-8')
+    c.ok("d.xplaneFrom === 'output' ? `<p class=\"f-muted\" data-xplane-line=\"from\">${esc(tt(TX.xp.fromOutput))}</p>` : ''" in page, '', 'the line is drawn only while the folder comes from the deduction')
+    texts = (c.root / 'modules' / 'data' / 'texts.js').read_text(encoding='utf-8')
+    want = ['Dossier d’X-Plane déduit du dossier Output que vous avez donné.', 'X-Plane folder deduced from the Output folder you gave.', 'X-Plane-Ordner aus dem angegebenen Output-Ordner abgeleitet.', 'Carpeta de X-Plane deducida de la carpeta Output que usted indicó.']
+    c.ok(all(w in texts for w in want), '', 'the line is written in the four languages (the words of the ergonomist, 31 Dec 2026)')
+    mod = (c.root / 'tools' / 'xplane_deduce.py').read_text(encoding='utf-8')
+    c.ok(not any(w in mod for w in ('import socket', 'urllib', 'subprocess', 'http.client')), '', 'xplane_deduce.py: no network, no process')

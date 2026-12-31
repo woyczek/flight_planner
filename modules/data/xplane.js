@@ -289,7 +289,7 @@ function folderLines(d, tickOffered) {
     cd = d.custom === 'unread' ? (tickOffered ? `${esc(tt(TX.xp.cdUnread))} <button type="button" class="d-link" data-act="xplane-certify">${esc(tt(TX.xp.cdCertify))}</button>` : '') :
     d.custom === 'found' ? esc(tt(TX.xp.cdFound)) : d.custom === 'absent' ? esc(tt(d.resources === false ? TX.xp.cdAbsentNone : TX.xp
       .cdAbsent)) : '';
-  return `<p class="f-muted" data-xplane-line="output">${esc(out)}${link}</p>${cd ? `<p class="f-muted" data-xplane-line="custom">${cd}</p>` : ''}`;
+  return `${d.xplaneFrom === 'output' ? `<p class="f-muted" data-xplane-line="from">${esc(tt(TX.xp.fromOutput))}</p>` : ''}<p class="f-muted" data-xplane-line="output">${esc(out)}${link}</p>${cd ? `<p class="f-muted" data-xplane-line="custom">${cd}</p>` : ''}`;
 }
 /** La ligne « X-Plane (personnel, local) » : vide sans réponse du lanceur ; sinon le champ du dossier, « Enregistrer » (et « Effacer » quand un dossier est configuré), l'état dit (ton neutre) et les lignes de ce que le dossier porte. SOG-0521 (1) : elle
  *  est dessinée AVEC ou SANS la coche d'usage personnel (le dossier d'X-Plane se règle sans elle, il donne `Output`) ; la coche garde la LECTURE de `Custom Data` et de `Resources`. Grisée pendant une marche (`busy`). Le chemin enregistré n'est écrit que dans la VALEUR du champ (xplaneFill) :

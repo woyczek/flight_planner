@@ -191,6 +191,8 @@ export function xplaneOf(r) {
     output: ['found', 'absent', 'own'].includes(r.output) ? r.output : null,
     outputRoot: r.outputRoot === true,
     chooseWhy: ['no-tkinter', 'no-display'].includes(r.chooseWhy) ? r.chooseWhy : null,
+    xplaneFrom: r.xplaneFrom === 'output' ? 'output' :
+    null, // le dossier d'X-Plane déduit du dossier Output donné (mot fermé, jamais un chemin)
     choose: r.choose ===
       true, // le lanceur sait ouvrir la boîte de choix d'un dossier (Tk et un affichage) : le bouton « Choisir le dossier… » n'est dessiné que s'il le dit
     custom: ['found', 'absent', 'unread'].includes(r.custom) ? r.custom : null,

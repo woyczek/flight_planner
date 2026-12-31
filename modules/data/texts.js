@@ -4889,6 +4889,10 @@ export const TX = {
       'Esta carpeta no parece una carpeta de X-Plane.'
     ],
     // SOG-0521 (1) : une ligne par dossier lu, SANS tiret, avec ce que le pilote perd (les mots de ses écrans : « mesures », Aéronefs et Compte rendu) ; Custom Data : sans la coche, ce n’est ni « trouvé » ni « absent »
+    fromOutput: ['Dossier d’X-Plane déduit du dossier Output que vous avez donné.',
+      'X-Plane folder deduced from the Output folder you gave.', 'X-Plane-Ordner aus dem angegebenen Output-Ordner abgeleitet.',
+      'Carpeta de X-Plane deducida de la carpeta Output que usted indicó.'
+    ],
     outFound: ['Output : trouvé.', 'Output: found.', 'Output: gefunden.', 'Output: encontrado.'],
     outAbsent: ['Output : absent. Les mesures d’X-Plane ne seront pas lues (Aéronefs, Compte rendu, Statistiques).',
       'Output: absent. The X-Plane measurements will not be read (Aircraft, Mission report, Statistics).',

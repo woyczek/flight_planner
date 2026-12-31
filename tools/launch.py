@@ -56,7 +56,7 @@ import tree_memo  # mémoire des empreintes de data/ gardée dans data/local/fra
 import suite_update  # mise à jour de la suite par canal (stable, early, suivi) : plan d'abord, avance rapide seulement
 import base_upload  # envoi d'un fichier choisi à la main : reconnu par son contenu (SOG-0199)
 import safe_json, aero_index  # le chargement borné d'un JSON non fiable ; la base aéronautique indexée en mémoire pour aerodb (où est un identifiant, l'index léger)
-import xplane_net, xplane_choose  # le dossier d'X-Plane de l'utilisateur et le réseau de repli local (SOG-0474 suite, Q-0108) ; la boîte de choix de ce dossier (31 déc. 2026)
+import xplane_net, xplane_choose, xplane_deduce  # le dossier d'X-Plane de l'utilisateur et le réseau de repli local (SOG-0474 suite, Q-0108) ; la boîte de choix de ce dossier (31 déc. 2026)
 import personal_use  # la coche « usage personnel » tenue par le lanceur (data/local/personal_use.json, SOG-0238)
 import regen_answer, regen_jobs  # travaux longs du module Données (régénération) : un à la fois, état, annulation ; état du poste ; regen_answer : la réponse d'une question dans son POST
 import jobs_view, lock_watch  # SOG-0916 : la liste des « Travaux du lanceur » et les verrous qui disent qui attend
@@ -1971,7 +1971,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             return self._json({'error': 'refusé'}, 403)
         out = xplane_net.status(DATA, personal_use.certified(DATA))
         # SOG-0521 (1), 10 déc. : le champ de Données montre le chemin ENREGISTRÉ (sans quoi « Enregistré » ne se vérifie pas) ; il n'est dit qu'à CE poste : la route est du poste, donc `_lan_gate` (réseau local) et `_relay_gate` (relais) refusent tout appareil appairé avant ce gestionnaire (le `_lan()` ci-dessus double la première) ; il contient le nom du compte du poste
-        return self._json({'ok': True, **out, 'path': xplane_net.config_read(DATA) if out['configured'] else '', 'choose': xplane_choose.why() is None, 'chooseWhy': xplane_choose.why() or ''})      # `choose` : le lanceur sait ouvrir la boîte de choix du dossier (la page ne dessine le bouton que si oui)
+        return self._json({'ok': True, **out, 'path': xplane_net.config_read(DATA) if out['configured'] else '', 'choose': xplane_choose.why() is None, 'chooseWhy': xplane_choose.why() or '', **({'xplaneFrom': 'output'} if xplane_deduce.source(DATA) else {})})      # `choose` : le lanceur sait ouvrir la boîte de choix du dossier (la page ne dessine le bouton que si oui)
 
     @route('GET', '/__setup/xplane/net', public='poste')
     def _get_xplane_net(self, path):

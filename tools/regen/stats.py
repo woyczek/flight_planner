@@ -33,6 +33,7 @@ import stat
 import sys
 import time
 
+import xplane_deduce   # le dossier d'X-Plane déduit du dossier Output donné, au geste `set` seulement
 import xplane_net      # le dossier d'X-Plane réglé une fois (SOG-0521 (1)) : `Output` s'en déduit
 
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -172,7 +173,9 @@ def output(job, args, ctx):
             pass
         return _status(data)
     bad = _set_folder(data, args['folder'], SETTING)      # set
-    return bad or _status(data)
+    if bad:
+        return bad
+    return {**_status(data), **({'xplaneFrom': 'output'} if xplane_deduce.deduce(data, args['folder']) else {})}      # le dossier d'X-Plane se DÉDUIT ici, au geste (tools/xplane_deduce.py), jamais à une lecture
 
 
 def _set_folder(data, raw, setting):
