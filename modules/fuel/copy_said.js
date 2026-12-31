@@ -3,6 +3,7 @@
 // Sorti de module.js (plafond I65). Ce fichier ne lit ni n'écrit rien.
 //
 // API :
+//   PORTAL, PORTAL_TX, portalLine(lang, esc) : le lien du portail d'Eurocontrol sous « Copier pour Eurocontrol » (31 déc. 2026).
 //   TX : les quatre phrases, français seul (dette SOG-0680).
 //   copySaid(out, tt, fail, rows = TX, step) → la phrase du résultat (rows : les quatre phrases ; SOG-0752 : celles d'IVAO et de
 //     VATSIM, où {s} est step, le nom de l'étape Route tel que la barre des étapes le dit) : out = { n, incomplete } (le contrôle fait, n écarts dits sous la route ; 0 : aucun,
@@ -50,6 +51,23 @@ import {
   noRadSpan,
   TX as RFX
 } from './route_refused.js'; // SOG-0954 : la phrase noRad et son lien
+
+/** Le portail d'Eurocontrol où coller la copie (l'utilisateur, 31 déc. 2026 : « ajouter le lien dans le volet ne mange pas de pain » ;
+ *  l'ergonome, même jour : un lien que le pilote ouvre lui-même, https, nouvel onglet, sans référent, adresse FIXE sans paramètre, rien du
+ *  vol dedans ; la suite ne contacte pas ce site, ni clic automatique ni surbrillance dans sa page). « Free Text Editor » : le libellé du
+ *  site, en anglais partout. */
+export const PORTAL = 'https://www.public.nm.eurocontrol.int/PUBPORTAL/gateway/spec/index.html';
+export const PORTAL_TX = [
+  ['À coller sur ', 'le portail d’Eurocontrol ↗', ', dans « Free Text Editor ».'],
+  ['Paste it on ', 'the Eurocontrol portal ↗', ', in “Free Text Editor”.'],
+  ['Im ', 'Eurocontrol-Portal ↗', ' unter „Free Text Editor“ einfügen.'],
+  ['Péguelo en ', 'el portal de Eurocontrol ↗', ', en «Free Text Editor».']
+];
+/** La ligne sous « Copier pour Eurocontrol » : le lien du portail dans sa phrase ; lang : 'fr' | 'en' | 'de' | 'es'. */
+export function portalLine(lang, esc) {
+  const [a, link, b] = PORTAL_TX[['fr', 'en', 'de', 'es'].indexOf(lang)] || PORTAL_TX[0];
+  return `<p class="f-muted" data-fplportal>${esc(a)}<a href="${PORTAL}" target="_blank" rel="noopener noreferrer">${esc(link)}</a>${esc(b)}</p>`;
+}
 
 export const TX = {
   // l'ergonome (30/11, à la lecture du diff) : l'écran dit « écart », pas « erreur » ; un contrôle incomplet ne dit jamais « aucun écart »

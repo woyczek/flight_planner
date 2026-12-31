@@ -24644,3 +24644,32 @@ def k3554(c):
     c.eq(o['jsKept'], 'FXQRC', 'the line says something: the text is kept', what='kept')
     c.eq(o['writes'], 0, 'typing writes nothing to an empty, hidden line', what='no write')
     c.check_errors()
+
+
+@case('K3555', 'Under « Copier pour Eurocontrol », ONE line, always there with the button: « À coller sur le portail d’Eurocontrol ↗, dans « Free Text Editor ». », '
+      'the portal a link the pilot opens himself (https, new tab, no referrer, a FIXED address without any parameter, nothing of the flight)', 'F',
+      tags=('fuel',), designs=('standard',), screens=True,
+      rule="The user, 31 Dec 2026: « ajouter le lien dans le volet ne mange pas de pain »; the ergonomist: the link yes, no automatic click nor highlight "
+           "(a page never acts in another site's page), the words say where to click; « Free Text Editor » stays in English (the site's label); "
+           "red before: no line")
+def k3555(c):
+    docs = flight_docs()
+    c.open('fuel', docs=docs)
+    wait_quote(c)
+    to_step(c, 1)
+    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-do=fplcopy]')", timeout=10000, what='« Copier pour Eurocontrol »')
+    c.until(f"!!document.querySelector('{FUEL} [data-fpl] [data-fplportal]')", timeout=5000, what='the portal line under the button (red before: none)')
+    want = {'fr': 'À coller sur le portail d’Eurocontrol ↗, dans « Free Text Editor ».', 'en': 'Paste it on the Eurocontrol portal ↗, in “Free Text Editor”.',
+            'de': 'Im Eurocontrol-Portal ↗ unter „Free Text Editor“ einfügen.', 'es': 'Péguelo en el portal de Eurocontrol ↗, en «Free Text Editor».'}[c.lang]
+    c.eq(norm(c.text(f'{FUEL} [data-fplportal]') or ''), norm(want), 'the words of the line', what='line')
+    a = c.js(f"(a => a && [a.getAttribute('href'), a.target, a.rel, a.textContent.trim()])(document.querySelector('{FUEL} [data-fplportal] a'))")
+    c.eq(a[:3], ['https://www.public.nm.eurocontrol.int/PUBPORTAL/gateway/spec/index.html', '_blank', 'noopener noreferrer'],
+         'the fixed address, a new tab, no referrer', what='link')
+    c.ok(a[3].endswith('↗'), a[3], 'the link is the portal words, with ↗')
+    c.eq(c.js(f"document.querySelectorAll('{FUEL} [data-fpl] [data-fplportal]').length"), 1, 'one line, no second button', what='one')
+    order = c.js(f"(b => b.compareDocumentPosition(document.querySelector('{FUEL} [data-fplportal]')) & Node.DOCUMENT_POSITION_FOLLOWING ? 'after' : 'before')"
+                 f"(document.querySelector('{FUEL} [data-do=fplcopy]'))")
+    c.eq(order, 'after', 'under the button', what='place')
+    c.js(f"document.querySelector('{FUEL} [data-fplportal]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'K3555_portail_{c.width}_{c.lang}.png')
+    c.check_errors()
