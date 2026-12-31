@@ -812,6 +812,7 @@ RULES = [
     ('frame/aerodb/chart_original.js', ['K1558', 'K1559', 'K1560'], 'SOG-0843 lot 4: the bytes of the original of a page to superpose — the key of the index, the bound, the hash, never paired'),
     ('tools/regen/ground.py', ['K128', 'K1470', 'K1472', 'K1473', 'K1477'], 'SOG-0841 lot 2: the request in a helper thread, the writes in a shield, a ceded reading is not recorded as « cancelled »'),
     ('tools/regen/base_sources.py', ['K3111'], 'base/pickup takes, from Downloads, the packages and the PDF of the seven sources recognised by their content, through the judge and the writer of « Choose the file… »'),
+    ('tools/base_upload.py', ['K3562', 'K146'], 'the compiled module of the route engine: the shape of its zip, its ceiling before reading (31 Dec 2026)'),
     ('tools/base_upload.py', ['K3112'], 'the YAML of the pelican sites and the order of operations of the scooping zones, recognised by their content'),
     ('tools/regen/pelican.py', ['K3112', 'K1721'], 'pelican/import reads the folder of the files chosen as well as Downloads'),
     ('tools/regen/scoop.py', ['K3112'], 'scoop/import reads Downloads too: a PDF is copied into the folder of the files chosen'),

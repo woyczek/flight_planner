@@ -35,9 +35,13 @@ MAX_MEMBERS = 200000                    # un zip de plus de membres : pas une ar
 CD_MAX = 64 * 1024 * 1024               # un annuaire de plus de 64 Mo : idem (ZipFile le charge entier en mémoire avant tout autre contrôle)
 FOLDER = ('local', 'upload')
 AVIANS_PDF = re.compile(r'BI-ENR (?:4\.4|3\.2 [A-Z]{1,2}\d{1,4}[A-Z]?)(?:-en-GB|-is-IS)?(?: \(\d+\))?\.pdf', re.I | re.A)      # le nom d'un PDF de l'eAIP d'Islande (SOG-0368)
+ROUTE_CORE_MODULES = ('route_core_native.dll', 'libroute_core_native.so', 'libroute_core_native.dylib')      # la liste FERMÉE des modules compilés du moteur de route (31 déc. 2026) ; le verbe de Maintenance juge le contenu (système, version, empreinte), ici la FORME de l'annuaire seulement
+ROUTE_CORE_MANIFEST_MAX = 64 * 1024      # octets déclarés du manifeste
+ROUTE_CORE_MODULE_MAX = 64 * 1024 * 1024      # octets déclarés du module
+ROUTE_CORE_BODY_MAX = 66 * 1024 * 1024      # le corps de ce zip (module + manifeste + annuaire) : avec l'en-tête `X-SOG-Source: route_core`, plus que cela est refusé avant d'écrire un octet
 TARGET = re.compile(r'[a-z0-9_-]{2,24}')      # SOG-0861 : la forme de l'en-tête `X-SOG-Source`, testée avant tout usage
 FORMS = (('pdf', b'%PDF-', 'deposit-pdf'), ('package', b'PK', 'deposit-package'), ('pages', None, 'deposit-pages'))      # la liste FERMÉE des formes : le nom dit au lecteur, les octets qui la reconnaissent, la voie de l'`intake` qui la prend
-EXPECTED = ['sia', 'nats', 'lfv', 'openaip', 'faa', 'ukmil', 'eurocontrol_rad', 'navpt', 'avians', 'aimbe', 'naviair', 'enav', 'skyguide', 'austrocontrol', 'fintraffic', 'lvnl', 'eans', 'pelicandromes', 'scoop']       # les sources que base/pickup prend (dites avec `unrecognised`)
+EXPECTED = ['sia', 'nats', 'lfv', 'openaip', 'faa', 'ukmil', 'eurocontrol_rad', 'navpt', 'avians', 'aimbe', 'naviair', 'enav', 'skyguide', 'austrocontrol', 'fintraffic', 'lvnl', 'eans', 'pelicandromes', 'scoop', 'route_core']       # les sources que base/pickup prend (dites avec `unrecognised`)
 REASONS = ('too-large', 'empty', 'type', 'unrecognised', 'busy', 'merge-pending', 'disk', 'refused')
 STATUS = {'too-large': 413, 'empty': 400, 'type': 415, 'unrecognised': 422, 'busy': 409, 'merge-pending': 409, 'disk': 507, 'refused': 403}
 NATS_MEMBER = re.compile(r'^EG_(AIP|OBS|UAS)_.*?(\d{8})\.xml\Z', re.I | re.A)
@@ -373,6 +377,12 @@ def recognise(path, hint='', today=None, data=None):
             if len(infos) > MAX_MEMBERS:
                 raise Refused('unrecognised', 'trop de membres', EXPECTED)
             names = set(infos)
+            if len(infos) == 2 and len(names) == 2 and 'manifest.json' in names and names - {'manifest.json'} <= set(ROUTE_CORE_MODULES):      # le module compilé du moteur de route : l'annuaire EXACTEMENT, les tailles déclarées bornées, le contenu jamais lu
+                limits = {'manifest.json': ROUTE_CORE_MANIFEST_MAX}
+                limits.update({n: ROUTE_CORE_MODULE_MAX for n in names - {'manifest.json'}})
+                if any(i.file_size > limits[i.filename] for i in z.infolist()):
+                    raise Refused('unrecognised', 'module du moteur de route : fichier plus gros que prévu', EXPECTED)
+                return {'source': 'route_core', 'zone': '', 'name': 'route-core.zip', 'cycle': ''}
             pkg = _eaip_package(path, [i for i in infos], 'zip')
             if pkg:
                 return pkg
@@ -1051,6 +1061,8 @@ def receive(rfile, length, hint, data, busy=None, merge_pending=None, expect_sou
         return no('empty', 'fichier vide', close=True)
     if length > MAX_BYTES:
         return no('too-large', f'plus de {MAX_BYTES // (1024 * 1024)} Mo', close=True)
+    if target == 'route_core' and length > ROUTE_CORE_BODY_MAX:      # le module compilé du moteur de route : un plafond avant toute lecture (l'en-tête ne sert qu'à choisir ce refus)
+        return no('too-large', f'plus de {ROUTE_CORE_BODY_MAX // (1024 * 1024)} Mo', close=True)
     running = busy() if busy else None
     if running:
         return no('busy', 'un travail du poste tourne : réessayez à sa fin', close=True, running=running if isinstance(running, dict) else None)      # SOG-0245 : quel travail (nom, départ, étape, signes de vie), que l'écran dit et sait arrêter
