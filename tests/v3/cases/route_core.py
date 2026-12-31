@@ -4571,7 +4571,7 @@ def k3269(c):
 
 @case('K3276', 'Données › the fold « Moteur de route » (modules/data/engine.js) is DRAWN when the answer of engine/plan arrives after the first drawing of the screen, and it follows the state after a take (a read again): renderBuild redraws its box (panels.js redrawPanel, [data-engine-box]); '
       'absent: the fold under the line Route with the two gestures; placed: the state line alone, no gesture',
-      'K', tags=('data', 'launcher'), langs4=True, designs=('standard',), screens=False, phone=False, night=False,
+      'K', tags=('data', 'launcher'), langs4=True, designs=('standard',), screens=True, phone=True, night=False,
       rule='the tests session (31 Dec 2026): « le pli n\'est pas dessiné quand la réponse d\'engine/plan arrive après le premier dessin (renderBuild ne redessine pas [data-engine]) et ne se met pas à jour après une prise ; K3270 ne le voit pas »')
 def k3276(c):
     import importlib
