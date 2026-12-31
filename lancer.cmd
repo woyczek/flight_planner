@@ -31,9 +31,9 @@ if errorlevel 1 pause
 exit /b
 
 :installpython
-rem Python manque : rien n'est telecharge sans que VOUS le demandiez (regle du 16 novembre). UNE phrase, puis la question SEULE, dans les quatre langues, avec o/y/j/s pour lettres
-rem (31 dec. 2026, SOG-0997) : la lettre ou le mot entier acceptent (Entree refuse : le defaut de CETTE question reste non, avis de Securisation) ; n ou tout autre mot refuse ; d dit la commande exacte et la source, puis la question revient.
-rem La ligne est lue par PowerShell (Console.In.ReadLine ; sans console, fin de saisie, 120 s sans touche, Ctrl+C ou une
+rem Python manque : rien n'est telecharge sans que VOUS le demandiez (regle du 16 novembre). UNE phrase, puis la question SEULE, dans les quatre langues, avec O/Y/J/S pour defaut
+rem (31 dec. 2026, SOG-0997) : une VRAIE touche Entree, la lettre ou le mot entier acceptent ; n ou tout autre mot refuse ; d dit la commande exacte et la source, puis la question revient.
+rem La ligne est lue par PowerShell (Console.In.ReadLine : une ligne vide n'est une touche Entree QUE si une console la lit ; sans console, fin de saisie, 120 s sans touche, Ctrl+C ou une
 rem erreur : RIEN n'est installe). Acceptation POSITIVE : seul le code 10 installe ; 11 = details ; tout le reste refuse. PowerShell est cherche dans System32, jamais dans le PATH.
 echo.
 echo Python manque sur ce poste, ou est trop ancien : la suite en a besoin.
@@ -42,11 +42,11 @@ echo Python fehlt auf diesem Rechner oder ist zu alt: Die Suite braucht es.
 echo Falta Python en este equipo, o es demasiado antiguo: la suite lo necesita.
 :pyask
 echo.
-echo L'installer maintenant avec winget (Microsoft) ? [o/N]  (d : details)
-echo Install it now with winget (Microsoft)? [y/N]  (d: details)
-echo Jetzt mit winget (Microsoft) installieren? [j/N]  (d: Details)
-echo Instalarlo ahora con winget (Microsoft)? [s/N]  (d: detalles)
-"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "if([Console]::IsInputRedirected){exit 9}; while([Console]::KeyAvailable){$null=[Console]::ReadKey($true)}; $n=0; while(-not [Console]::KeyAvailable -and $n -lt 1200){Start-Sleep -Milliseconds 100; $n++}; if(-not [Console]::KeyAvailable){exit 4}; $l=[Console]::In.ReadLine(); if($null -eq $l){exit 9}; $w=$l.Trim().ToLower(); if(@('o','oui','y','yes','j','ja','s','si').Contains($w)){exit 10}; if($w -eq 'd'){exit 11}; exit 1"
+echo L'installer maintenant avec winget (Microsoft) ? [O/n]  (d : details)
+echo Install it now with winget (Microsoft)? [Y/n]  (d: details)
+echo Jetzt mit winget (Microsoft) installieren? [J/n]  (d: Details)
+echo Instalarlo ahora con winget (Microsoft)? [S/n]  (d: detalles)
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "if([Console]::IsInputRedirected){exit 9}; while([Console]::KeyAvailable){$null=[Console]::ReadKey($true)}; $n=0; while(-not [Console]::KeyAvailable -and $n -lt 1200){Start-Sleep -Milliseconds 100; $n++}; if(-not [Console]::KeyAvailable){exit 4}; $l=[Console]::In.ReadLine(); if($null -eq $l){exit 9}; if($l -eq ''){exit 10}; $w=$l.Trim().ToLower(); if(@('o','oui','y','yes','j','ja','s','si').Contains($w)){exit 10}; if($w -eq 'd'){exit 11}; exit 1"
 set "ANS=%errorlevel%"
 if "%ANS%"=="11" call :pydetails
 if "%ANS%"=="11" call :pyalone
@@ -75,7 +75,7 @@ echo Fuente: winget, la herramienta de Windows (Microsoft); paquete Python.Pytho
 exit /b
 
 :pyalone
-echo Vous seul repondez, dans cette fenetre : o ou oui installent ; Entree, n ou tout autre mot refuse. / Only you answer, in this window: y or yes install; Enter, n or any other word refuses.
+echo Vous seul repondez, dans cette fenetre : Entree, o ou oui installent ; n ou tout autre mot refuse. / Only you answer, in this window: Enter, y or yes install; n or any other word refuses.
 exit /b
 
 :pysilence

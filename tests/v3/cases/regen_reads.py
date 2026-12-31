@@ -6895,9 +6895,9 @@ def k2359(c):
     shutil.rmtree(td, ignore_errors=True)
 
 
-@case('K2410', 'Python is never installed from the network without a question first (the ergonomist, 22 Dec 2026, rule of 16 Nov; form of 31 Dec 2026, SOG-0997): lancer.cmd asks before winget, lancer.sh before Homebrew or the system package manager, only when Python is missing; ONE sentence then the question ALONE, word for word in four languages, « N » as the default (the letter or the whole word installs; Enter, « n » or any other word, an end of input, no terminal or the delay install nothing), « d » says the exact command and its source then asks again, the same lines are said again when the install starts, a refusal says where to take Python by hand and stops',
+@case('K2410', 'Python is never installed from the network without a question first (the ergonomist, 22 Dec 2026, rule of 16 Nov; form of 31 Dec 2026, SOG-0997): lancer.cmd asks before winget, lancer.sh before Homebrew or the system package manager, only when Python is missing; ONE sentence then the question ALONE, word for word in four languages, « O » as the default (a real Enter, the letter or the whole word installs; « n » or any other word, an end of input, no terminal or the delay install nothing), « d » says the exact command and its source then asks again, the same lines are said again when the install starts, a refusal says where to take Python by hand and stops',
       'K', static=True, tags=('launcher', 'security'),
-      rule='the ergonomist, 22 Dec 2026 (Sécurisation observation h): « une question avant winget » : only when Python is missing; before any request, the question names what installs and from where; 31 Dec 2026 (Sécurisation: winget, brew and apt install for the whole computer): the default of THIS question stays no (Enter refuses) until the user says otherwise; on no, a sentence on where to take Python by hand, then the script stops, never a loop on a refusal')
+      rule='the ergonomist, 22 Dec 2026 (Sécurisation observation h): « une question avant winget » : only when Python is missing; before any request, the question names what installs and from where; 31 Dec 2026 (the user said « oui », the reason of Sécurisation before his eyes: winget, brew and apt install for the whole computer): Enter = yes ONLY for a line really read on a terminal, never for a silence; on no, a sentence on where to take Python by hand, then the script stops, never a loop on a refusal')
 def k2410(c):
     import os
     import subprocess
@@ -6908,15 +6908,15 @@ def k2410(c):
     c.ok(all(ord(ch) < 128 for ch in cmd), [ch for ch in cmd if ord(ch) >= 128], 'lancer.cmd stays ASCII (cmd.exe reads it in the console code page)')
     ip = cmd[cmd.index('\n:installpython\n'):cmd.index('\n:pydetails\n')]
     for word in ('Python manque sur ce poste, ou est trop ancien : la suite en a besoin.', 'Python is missing on this computer, or too old: the suite needs it.', 'Python fehlt auf diesem Rechner oder ist zu alt: Die Suite braucht es.',
-                 'Falta Python en este equipo, o es demasiado antiguo: la suite lo necesita.', "L'installer maintenant avec winget (Microsoft) ? [o/N]  (d : details)", 'Install it now with winget (Microsoft)? [y/N]  (d: details)',
-                 'Jetzt mit winget (Microsoft) installieren? [j/N]  (d: Details)', 'Instalarlo ahora con winget (Microsoft)? [s/N]  (d: detalles)'):
+                 'Falta Python en este equipo, o es demasiado antiguo: la suite lo necesita.', "L'installer maintenant avec winget (Microsoft) ? [O/n]  (d : details)", 'Install it now with winget (Microsoft)? [Y/n]  (d: details)',
+                 'Jetzt mit winget (Microsoft) installieren? [J/n]  (d: Details)', 'Instalarlo ahora con winget (Microsoft)? [S/n]  (d: detalles)'):
         c.ok(f'echo {word}\n' in ip.replace('\r\n', '\n'), word, f'the sentence and the question, word for word: {word}')
     ps = [ln for ln in ip.splitlines() if 'powershell.exe' in ln]
     c.ok(len(ps) == 1 and ps[0].startswith('"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -Command "') and 'choice ' not in ''.join(ln for ln in ip.splitlines() if not ln.startswith('rem')),
          ps, 'the line is read by the PowerShell of System32 (never the PATH), not by choice')
     p = ps[0] if ps else ''
-    c.ok('if([Console]::IsInputRedirected){exit 9}' in p and p.index('while([Console]::KeyAvailable){$null=[Console]::ReadKey($true)}') < p.index('$n=0') and 'if($null -eq $l){exit 9}' in p and "if($l -eq ''" not in p and '$n -lt 1200' in p and 'if(-not [Console]::KeyAvailable){exit 4}' in p and p.count('exit 10') == 1 and "if($w -eq 'd'){exit 11}" in p and p.rstrip().endswith('exit 1"'),
-         p, 'what was typed before the question is flushed first (an early key never answers), no console = 9, end of input = 9, 120 s without a key = 4, an empty line = 1 (Enter refuses), the letters or the whole word = 10, d = 11, anything else = 1')
+    c.ok('if([Console]::IsInputRedirected){exit 9}' in p and p.index('while([Console]::KeyAvailable){$null=[Console]::ReadKey($true)}') < p.index('$n=0') and 'if($null -eq $l){exit 9}' in p and "if($l -eq ''){exit 10}" in p and '$n -lt 1200' in p and 'if(-not [Console]::KeyAvailable){exit 4}' in p and p.count('exit 10') == 2 and "if($w -eq 'd'){exit 11}" in p and p.rstrip().endswith('exit 1"'),
+         p, 'what was typed before the question is flushed first (an early key never answers), no console = 9, end of input = 9, 120 s without a key = 4, a real empty line = 10, the letters or the whole word = 10, d = 11, anything else = 1')
     c.ok('if "%ANS%"=="10" set "OK=1"' in ip and 'if not defined OK set "DECLINED=1"' in ip and ip.index('if not defined OK exit /b') < ip.index('call :pydetails\n', ip.index('if not defined OK exit /b')) < ip.index('\nwinget install -e')
          and ip.count('goto :pyask') == 1 and 'if "%ANS%"=="11" goto :pyask' in ip,
          ip[-900:], 'the acceptance is POSITIVE (only 10 installs), the refusal exits BEFORE the details of the install and before winget, the details are said again before winget, only « d » (11) comes back to the question')
@@ -6956,23 +6956,23 @@ def k2410(c):
             r = subprocess.run([shexe, str(script)], input=ans.encode(), capture_output=True, env=dict(os.environ, LANG=lang, LC_ALL='', LC_MESSAGES=''))
             text = r.stdout.decode('utf-8', 'replace')
             return int(re.search(r'rc=(\d+)', text).group(1)), text
-        said = {'fr_FR.UTF-8': ('o', 'Python manque sur ce poste, ou est trop ancien : la suite en a besoin.', 'L’installer maintenant avec le gestionnaire de paquets du système ? [o/N]   (d : détails) ', 'Pas de réponse : rien n’est installé.'),
-                'en_US.UTF-8': ('y', 'Python is missing on this computer, or too old: the suite needs it.', 'Install it now with the system\'s package manager? [y/N]   (d: details) ', 'No answer: nothing is installed.'),
-                'de_DE.UTF-8': ('j', 'Python fehlt auf diesem Rechner oder ist zu alt: Die Suite braucht es.', 'Jetzt mit dem Paketmanager des Systems installieren? [j/N]   (d: Details) ', 'Keine Antwort: Es wird nichts installiert.'),
-                'es_ES.UTF-8': ('s', 'Falta Python en este equipo, o es demasiado antiguo: la suite lo necesita.', '¿Instalarlo ahora con el gestor de paquetes del sistema? [s/N]   (d: detalles) ', 'Sin respuesta: no se instala nada.')}
+        said = {'fr_FR.UTF-8': ('o', 'Python manque sur ce poste, ou est trop ancien : la suite en a besoin.', 'L’installer maintenant avec le gestionnaire de paquets du système ? [O/n]   (d : détails) ', 'Pas de réponse : rien n’est installé.'),
+                'en_US.UTF-8': ('y', 'Python is missing on this computer, or too old: the suite needs it.', 'Install it now with the system\'s package manager? [Y/n]   (d: details) ', 'No answer: nothing is installed.'),
+                'de_DE.UTF-8': ('j', 'Python fehlt auf diesem Rechner oder ist zu alt: Die Suite braucht es.', 'Jetzt mit dem Paketmanager des Systems installieren? [J/n]   (d: Details) ', 'Keine Antwort: Es wird nichts installiert.'),
+                'es_ES.UTF-8': ('s', 'Falta Python en este equipo, o es demasiado antiguo: la suite lo necesita.', '¿Instalarlo ahora con el gestor de paquetes del sistema? [S/n]   (d: detalles) ', 'Sin respuesta: no se instala nada.')}
         for lang, (yes, sentence, question, silence) in said.items():
-            rc, text = play(f, lang, yes + '\n')
-            c.eq((rc, text.splitlines()[1], question in text), (0, sentence, True), f'{lang}: the sentence, then the question, word for word', what=f'words {lang}')
+            rc, text = play(f, lang, '\n')
+            c.eq((rc, text.splitlines()[1], question in text), (0, sentence, True), f'{lang}: a real Enter installs; the sentence, then the question, word for word', what=f'enter {lang}')
             c.eq([play(f, lang, a)[0] for a in (yes + '\n', yes.upper() + '\n', ' ' + yes + ' \n')], [0, 0, 0], f'{lang}: the letter, in capital, with spaces around: accepts', what=f'accept {lang}')
-            c.eq([play(f, lang, a)[0] for a in ('\n', 'n\n', 'x\n', 'oo\n', ' \n', 'dd\n')], [1] * 6, f'{lang}: Enter (the default is NO), n, any other word, a line of spaces: a refusal, nothing is asked twice', what=f'refuse {lang}')
+            c.eq([play(f, lang, a)[0] for a in ('n\n', 'x\n', 'oo\n', ' \n', 'dd\n')], [1] * 5, f'{lang}: n, any other word, a line of spaces: a refusal, nothing is asked twice', what=f'refuse {lang}')
             rc, text = play(f, lang, '')
             c.eq((rc, silence in text), (1, True), f'{lang}: end of input is a silence: nothing is installed, the sentence says so', what=f'eof {lang}')
             rc, text = play(g, lang, '\n')
             c.eq((rc, question in text), (1, False), f'{lang}: no terminal (a pipe): an empty line is NEVER an Enter, nothing is asked, nothing is installed', what=f'pipe {lang}')
-        rc, text = play(f, 'fr_FR.UTF-8', 'd\no\n')
-        c.eq((rc, text.count('Commande lancée :'), text.count('Origine du paquet :'), text.count('[o/N]')), (0, 2, 2, 2), '« d » then « o »: the details, the question again, then the install, the details said again when it starts', what='d then yes')
+        rc, text = play(f, 'fr_FR.UTF-8', 'd\n\n')
+        c.eq((rc, text.count('Commande lancée :'), text.count('Origine du paquet :'), text.count('[O/n]')), (0, 2, 2, 2), '« d » then Enter: the details, the question again, then the install, the details said again when it starts', what='d then enter')
         rc, text = play(f, 'fr_FR.UTF-8', 'd\nn\n')
-        c.eq((rc, text.count('[o/N]'), 'Rien n’est installé' in text), (1, 2, True), '« d » then « n »: refused after the details', what='d then n')
+        c.eq((rc, text.count('[O/n]'), 'Rien n’est installé' in text), (1, 2, True), '« d » then « n »: refused after the details', what='d then n')
         shutil.rmtree(f.parent, ignore_errors=True)
     # the manuals say it
     for p in ('docs/INSTALL.md', 'docs/MANUEL_ADMINISTRATEUR.md', 'docs/en/MANUEL_ADMINISTRATEUR.md', 'docs/de/MANUEL_ADMINISTRATEUR.md', 'docs/es/MANUEL_ADMINISTRATEUR.md'):
