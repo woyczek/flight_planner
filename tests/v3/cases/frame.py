@@ -30677,3 +30677,77 @@ def k3613(c):
          'the read: false only when the file says false; a missing file, a failing, throwing or rejecting read, no reader: on (it never throws)', what='read')
     c.eq([o['seen'], o['path']], [['device/settings.json', {'policy': 'cache', 'cached': True}], 'device/settings.json'], 'the file is device/settings.json, read through the cache and ONLY what the device holds (cached: true: never the repository, so a file committed there by a member cannot turn it off here; Security, 31 Dec 2026)', what='path')
     c.check_errors()
+
+
+# the sentence and the label that the ergonomist gave on 31 Dec 2026, word for word (the case never reads them back from the source it tests)
+_AUTOBASE_WORDS = {
+    'autoBase': ['Tenir ma base à jour d’office', 'Keep my base up to date automatically', 'Meine Basis automatisch aktuell halten', 'Mantener mi base al día automáticamente'],
+    'autoBaseSay': ['Décochée : rien n’est relu sans votre geste et un cycle plus récent n’est plus signalé. Les données gardées restent utilisables.',
+                    'Unticked: nothing is read again without your gesture and a newer cycle is no longer signalled. The data kept stay usable.',
+                    'Ohne Häkchen: Nichts wird ohne Ihre Aktion neu gelesen, und ein neuerer Zyklus wird nicht mehr gemeldet. Die vorhandenen Daten bleiben nutzbar.',
+                    'Sin marcar: nada se relee sin su gesto y ya no se señala un ciclo más reciente. Los datos guardados siguen siendo utilizables.']}
+
+
+@case('K3509', 'Settings › Offline data: the box « Keep my base up to date automatically » — the label and the sentence under it are the four words the ergonomist gave (a sentence under a field is `.f-field-say`), the box is TICKED by default (no key, a key at true, or any other word than false), UNTICKED only by `autoBase: false` of `device/settings.json`, and the screen draws no « stale base » signal of its own when it is unticked',
+      'K', langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('settings', 'data'),
+      rule='the ergonomist, 31 Dec 2026 (the user: « Les données périmées restent valides… Je veux pouvoir utiliser un airac 2024 si ça me chante »): une case au chapitre des données, cochée par défaut, par appareil (device/settings.json, clé autoBase) ; décochée : rien n\'est relu sans le geste, un cycle plus récent n\'est plus signalé')
+def k3509(c):
+    for i, lang in enumerate(['fr', 'en', 'de', 'es']):
+        for key in ('autoBase', 'autoBaseSay'):
+            c.eq(tx('frame/settings/settings.js', key, lang), _AUTOBASE_WORDS[key][i], 'the words of the box, as given', what=f'{key} {lang}')
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.ok(False, 'no node', 'node is here (these cases need it)')
+    words = json.dumps(_AUTOBASE_WORDS, ensure_ascii=False)
+    script = r"""
+const fs=require('fs'),vm=require('vm');const root=process.argv[2],W=JSON.parse(process.argv[3]);
+const win={};const ctx={window:win,JSON,Object,Array,Math,Date,String,Number,Promise,RegExp,URL,console};
+const T=new Proxy({...W},{get:(o,k)=>k in o?o[k]:['·','·','·','·']});
+win.SogSettingsKit={T,esc:s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))};
+vm.createContext(ctx);vm.runInContext(fs.readFileSync(root+'frame/settings/cards.js','utf8'),ctx,{filename:'cards.js'});
+const cards=win.SogSettingsParts.cards;
+const draw=(lang,prefs)=>{const i=['fr','en','de','es'].indexOf(lang);return cards.offline({t:(row)=>Array.isArray(row)?row[i]:row,L:null,gh:null,prefs})};
+const box=h=>{const m=h.match(/<input[^>]*data-autobase[^>]*>/);return m?{checked:/\schecked\b/.test(m[0]),type:/type="checkbox"/.test(m[0])}:null};
+const out={};
+for(const [k,p] of [['none',undefined],['empty',{}],['true',{autoBase:true}],['junk',{autoBase:'non'}],['false',{autoBase:false}]]) out[k]=box(draw('fr',p));
+out.say={};for(const l of ['fr','en','de','es']){const h=draw(l,{});out.say[l]=[h.includes('<p class="f-field-say">'+W.autoBaseSay[['fr','en','de','es'].indexOf(l)]+'</p>'),h.includes(W.autoBase[['fr','en','de','es'].indexOf(l)])]}
+out.order=(h=>[h.indexOf('data-autobase'),h.indexOf('f-field-say')])(draw('fr',{}));
+console.log(JSON.stringify(out));
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / 'k3509.js').write_text(script, encoding='utf-8')
+        r = subprocess.run([node, str(Path(tmp) / 'k3509.js'), str(ROOT) + '/', words], capture_output=True, text=True, timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-400:], 'the card draws in node')
+    got = json.loads(r.stdout.strip().splitlines()[-1])
+    c.eq([got[k] for k in ('none', 'empty', 'true', 'junk')], [{'checked': True, 'type': True}] * 4, 'ticked by default: no prefs, no key, true, and any other word than false', what='ticked')
+    c.eq(got['false'], {'checked': False, 'type': True}, 'unticked only by false', what='unticked')
+    c.eq(got['say'], {l: [True, True] for l in ('fr', 'en', 'de', 'es')}, 'in every language: the label is drawn and the sentence is a `.f-field-say` paragraph, word for word', what='words drawn')
+    c.ok(0 <= got['order'][0] < got['order'][1], got['order'], 'the sentence comes under the box')
+    actions = (ROOT / 'frame/settings/actions.js').read_text(encoding='utf-8')
+    c.ok("[data-autobase]" in actions and "autoBase" in actions and "device/settings.json" in actions, '', 'the change of the box is written in device/settings.json (the key autoBase)')
+    sett = (ROOT / 'frame/settings/settings.js').read_text(encoding='utf-8')
+    c.ok(re.search(r"prefs\.autoBase\s*!==\s*false[^\n]*\n?[^\n]*baseAbsent|baseAbsent[\s\S]{0,400}autoBase\s*!==\s*false", sett) is not None, '', 'the screen paints its stale-base signal only when the box is ticked')
+
+
+@case('K3512', 'Settings › Offline data on the real screen: the box « Keep my base up to date automatically » is ticked at first, its sentence sits under it and nothing goes out of the card at the width of the run; unticking writes `autoBase: false` in `device/settings.json` and keeps the rest of the file, ticking it again writes true',
+      'K', langs4=True, designs=('standard',), screens=True, night=False, tags=('settings', 'data'),
+      rule='the ergonomist, 31 Dec 2026: la case des données, cochée par défaut, par appareil ; capture à 390 pour lui')
+def k3512(c):
+    c.open('settings?card=offline', docs=[['device/settings.json', {'v2': 'declined'}, 'cache']])
+    c.until("!!document.querySelector('[data-card=\"offline\"] [data-autobase]')", what='the box is in the card Offline data')
+    c.ok(c.js("document.querySelector('[data-autobase]').checked"), '', 'ticked at first')
+    c.eq(norm(c.js("document.querySelector('[data-card=\"offline\"] label:has([data-autobase])').textContent")), norm(tx('frame/settings/settings.js', 'autoBase', c.lang)), 'the label is the word of the language of the run', what='label')
+    c.eq(norm(c.js("document.querySelector('[data-card=\"offline\"] .f-field-say').textContent")), norm(tx('frame/settings/settings.js', 'autoBaseSay', c.lang)), 'the sentence under the box', what='sentence')
+    over = c.js("""() => { const card = document.querySelector('[data-card="offline"]').getBoundingClientRect(); return { bad: [...document.querySelectorAll('[data-card="offline"] *')].filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > card.right + 1 || b.left < card.left - 1) }).map(e => e.tagName).slice(0, 5), w: document.documentElement.scrollWidth, v: window.innerWidth } }""")
+    c.eq(over['bad'], [], 'nothing goes out of the card', what='overflow')
+    c.le(over['w'], over['v'], 'no horizontal scroll', what='page width')
+    c.shot('autobase_ticked')
+    c.tap('[data-autobase]')
+    d = c.until_doc('device/settings.json', lambda d: d and d.get('autoBase') is False, what='unticking writes false')
+    c.eq(d.get('v2'), 'declined', 'the rest of the file is kept', what='rest of the file')
+    c.ok(not c.js("document.querySelector('[data-autobase]').checked"), '', 'the box stays unticked')
+    c.tap('[data-autobase]')
+    c.until_doc('device/settings.json', lambda d: d and d.get('autoBase') is True, what='ticking again writes true')
+    c.check_errors()
