@@ -59,6 +59,9 @@
     load: () => import(new URL('../lib/auto_base.js', OWN).href)
   };
   const autoBase = async reader => (await call(async () => (await gate.load()).readAutoBase(reader))) !== false;
+  /** LA décision des lectures d'office qui REMPLACENT ce que le poste garde (l'ergonome, 31 déc. 2026 ; une seule fonction pour les procédures et le sol) : `isKept()` dit si l'élément est DÉJÀ gardé (d'un cycle passé) ; vrai quand il l'est ET que « Tenir ma
+   *  base à jour d'office » est décochée : la lecture d'office ne part pas. Un élément ABSENT, une case cochée ou illisible, un `isKept` qui échoue : faux (l'office ne s'arrête jamais en silence). */
+  const holds = async (isKept, reader) => await call(async () => isKept()) === true && !await autoBase(reader);
   const upper = v => typeof v === 'string' ? v.trim().toUpperCase() : '';
   const icao = v => CODE.test(upper(v)) ? upper(v) : '';
   const freeze = v => {
@@ -728,6 +731,7 @@
     offer,
     gate,
     autoBase,
+    holds,
     MIN_LOCAL,
     /** `offer` avec ce que lit `context` (lectures seules : la liste livrée, la publication, `regen/verbs`, `regen/job`) : jamais un travail lancé. */
     offerWhole: async (api, launcher, flights) => offer(flights, await context(api, launcher)),

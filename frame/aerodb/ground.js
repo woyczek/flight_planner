@@ -18,8 +18,8 @@
     valueOf,
     procSource,
     api,
-    autoOn = async () =>
-      true // « Tenir ma base à jour d'office » (la clé de Réglages, lue par le cadre) : `false` quand elle est décochée ; ce que aerodb.js prête
+    keepsOff = async () =>
+      false // la décision unique des lectures d'office qui remplacent ce qui est gardé (flight_need.js `holds`, la clé de Réglages lue par le cadre) ; ce que aerodb.js prête ; défaut : lire
   }) {
     /** La couche sol d'un terrain (proc/ground/<OACI>.json, § 10.40) : le fichier du dépôt des données est une entrée NON FIABLE (chaque pilote peut y pousser) : copie bornée et nettoyée, jamais l'objet lu.
      *  Rend null si ce n'est pas un fichier « osm » de ce terrain ; sinon { icao, cycle, source, attribution, items } dont les éléments valides seuls restent (au plus 5 000 ; id « w123 » / « n45 », kind twy
@@ -307,7 +307,7 @@
             current: true
           };
           // le sol est GARDÉ d'un cycle passé (son fichier est là, le lanceur ne le dit pas tenu) : le remplacer d'office est « tenir à jour », la case décide (l'ergonome, 31 déc. 2026) ; un sol ABSENT se lit toujours (le geste du pilote)
-          if (await api.ground(k).catch(() => null) && await Promise.resolve().then(autoOn).catch(() => true) === false) return {
+          if (await Promise.resolve().then(() => keepsOff(async () => !!await api.ground(k))).catch(() => false) === true) return {
             ok: true,
             icao: k,
             kept: true

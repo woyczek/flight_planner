@@ -2002,6 +2002,9 @@
           held.set(k.toUpperCase(), {
             source: e.local ? 'local' : e.manual ? 'manual' : 'published',
             outdated: !!(e.manual && !e.local && e.outdated),
+            past: !e.local && (e.manual ? !!e.outdated : cycleOlder(ix?.cycle, airacCycles(1, now())[
+              0
+            ])), // gardées d'un cycle passé : lecture à la main périmée, ou index PUBLIÉ plus ancien que le cycle en vigueur (le cycle de l'index lui-même : pas de seconde table)
             counts,
             partial: pages + doubt > 0 ? {
               pages,
@@ -2090,6 +2093,8 @@
     const EMPTY_RETRY = 30e3;
     // la couche sol (frame/aerodb/ground.js), chargée au premier appel : un service par service aerodb ; un échec de chargement n'est pas gardé
     let groundP = null;
+    const keepsOff = isKept => loadOwn('flight_need.js', 'AeroDBFlightNeed').then(N => N.holds(isKept,
+      reader)); // la décision unique des lectures d'office qui remplacent ce qui est gardé (flight_need.js `holds`)
     const groundLib = () => groundP ||= loadOwn('ground.js', 'AeroDBGround').then(() => window.AeroDBGround.create({
       read,
       reader,
@@ -2100,7 +2105,7 @@
       valueOf,
       procSource,
       api,
-      autoOn: () => loadOwn('flight_need.js', 'AeroDBFlightNeed').then(N => N.autoBase(reader))
+      keepsOff
     })).catch(e => {
       groundP = null;
       throw e;
@@ -2427,7 +2432,7 @@
           ); // le choix de la source et le corps de la demande : `auto` (la lecture d'office de l'ouverture d'une fiche) n'y vaut que pour l'eAIP du SIA
           const pick = await P.pick(k, want, auto, api, launcher, no);
           if (pick.out) return office?.taken ? no('taken') : pick.out;
-          if (await P.kept(k, auto, api, () => loadOwn('flight_need.js', 'AeroDBFlightNeed').then(N => N.autoBase(reader))))
+          if (await P.kept(k, auto, api, keepsOff))
             return no('auto-nothing'); // gardées d'un cycle passé, case décochée : rien (proc_source.js)
           const source = pick.source;
           const r = await launcher.job('regen/job', P.request(k, source, auto), {
@@ -2682,6 +2687,7 @@
           here,
           source: h.source,
           outdated: h.outdated,
+          past: h.past,
           counts: {
             ...h.counts
           },
