@@ -12405,3 +12405,22 @@ console.log(JSON.stringify(out));
     for f in ('countries.js', '../fuel/stale_line.js'):
         src = open(str(c.root) + '/modules/data/' + f, encoding='utf-8').read()
         c.ok('relecture en cours' not in src and 'aucune source plus récente' not in src, f, f'{f} holds no copy of an end')
+
+
+@case('K3282', 'Données › the signs of the hatches that EXIST on the map (« à jour · relecture possible », « en partie à refaire ») are in the VISIBLE row of the legend, once, never again behind the « ? »; the legend is drawn UNDER the map, so it grows downwards (31 Dec 2026, the ergonomist: « un signe de hachure n\'entre dans la rangée visible que s\'il EXISTE sur la carte »)',
+      'K', static=True, tags=('data',),
+      rule='the ergonomist (31 Dec 2026): « NO JUMP » protects what the pilot is about to touch (the map and its zones do not move); a zero is silent; `redo` is known at the opening, `mix` comes with the table and the row grows under the map',
+      designs=('standard',), screens=False)
+def k3282(c):
+    import re
+    src = (c.root / 'modules' / 'data' / 'countries.js').read_text(encoding='utf-8')
+    row = re.search(r'<p class="d-lgd" data-cw-legend>.*?</p>', src, re.S)
+    more = re.search(r'data-cw-legend-more>.*?</div>', src, re.S)
+    c.ok(row is not None and more is not None, '', 'the visible row and the « ? » are in countries.js')
+    row_s, more_s = (row.group(0) if row else ''), (more.group(0) if more else '')
+    c.ok('hatchLegendHtml(list, lg)' in row_s, '', 'the visible row holds the signs of the hatches that exist (hatchLegendHtml)')
+    c.ok('data-more-mix' not in more_s and 'data-more-redo' not in more_s and 'lg.mix' not in more_s, '', 'and the « ? » no longer holds them (one state, one place)')
+    fn = re.search(r'function hatchLegendHtml\(list, lg\) \{.*?\n\}', src, re.S)
+    body = fn.group(0) if fn else ''
+    c.ok(fn is not None and 'list.some(p => redoOf(p.id) && !scopeMixed(p.id))' in body and 'data-lg-redo' in body and 'lg.mix' in body and 'stateRedo' in body and 'stateUpd' in body, body, 'a sign is drawn only when a zone of the map has it (a zero is silent), with the existing phrases (stateRedo, stateUpd, the line of `mix`)')
+    c.ok(src.index('<div class="d-mapframe">') < src.index('<p class="d-lgd" data-cw-legend>'), '', 'the legend is drawn UNDER the map: it grows downwards, the map and its zones do not move')

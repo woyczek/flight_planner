@@ -8744,7 +8744,7 @@ def l102(c):
     c.js("document.querySelector('[data-cycle-title]').scrollIntoView({ block: 'start', behavior: 'instant' }); window.scrollBy(0, -64)")
     c.wait(300)
     items = c.js("[...document.querySelectorAll('[data-cw-legend] .d-lgl .d-lgi')].map(e => Math.round(e.getBoundingClientRect().top))")
-    c.ok(len(items) == 4 and (len(set(items)) == 1 or not wide), items, 'with the table: the visible row is still the FOUR short entries (à jour with the four greens in ONE pastille, à faire, en échec, non défini) on ONE row, whatever the language and the marks; the rest is behind the « ? »')
+    c.ok(len(items) == 4 + c.count('[data-cw-legend] [data-mix-legend]') + c.count('[data-cw-legend] [data-lg-redo]') and (len(set(items)) == 1 or not wide), items, 'with the table: the visible row is the FOUR short entries (à jour with the four greens in ONE pastille, à faire, en échec, non défini) plus the signs of the hatches that exist on the map, on ONE row from the wide screens; the rest is behind the « ? »')
     q2, lg2 = rect('[data-act=legend-more]'), rect('.d-lgl')
     c.ok(q2['l'] >= lg2['r'] - 1, (lg2, q2), 'and the « ? » is still at the END of the line')
     if wide:
@@ -15139,7 +15139,8 @@ def l217(c):
          [norm(loading), 'loading', 0, 0, 0], 'the opening: « lecture de la complétion de ce poste… », no strength, no hatch, the legend of today', what='loading')
     c.until("document.querySelector('[data-todo-state=ready]') !== null", timeout=20000, what='the list of the month is read BEFORE the table (one job at a time at the launcher)')
     # NO JUMP: the line of the count does not depend on the table: it is written from the opening (a phone: under the legend; from 900 px it is in the « ? »), and what is under the legend does not move when the table arrives
-    below = "(() => { const m = document.querySelector('[data-wmap]').getBoundingClientRect().top, t = document.querySelector('[data-todo]').getBoundingClientRect().top; return Math.round((t - m) * 10) / 10 })()"
+    # 31 Dec 2026 (the ergonomist): « NO JUMP » protects what the pilot is about to TOUCH: the map and its zones do not move by one pixel when the table arrives; the legend is UNDER the map and may grow downwards (the hatch « en partie à refaire » joins the row)
+    below = "(() => { const r = document.querySelector('[data-wmap]').getBoundingClientRect(), z = document.querySelector('[data-wmap] path[data-zone]').getBoundingClientRect(); return [r.top, r.left, r.width, r.height, z.top, z.left].map(v => Math.round(v * 10) / 10) })()"
     gap0 = c.js(below)
     c.eq(c.count('[data-dn-count]'), 1, 'the line of the count is there from the opening (the table is not read yet)', what='count at the opening')
     reads = lambda: len(_posts(st, 'scope'))   # the POSTs of the verb (a job is polled several times)
@@ -15158,7 +15159,7 @@ def l217(c):
     st['scope_hold'] = False
     c.until("document.querySelector('[data-dn-title]')?.dataset.scopeState === 'ready'", timeout=20000, what='the table of the state of the workstation')
     c.wait(300)
-    c.eq(c.js(below), gap0, 'NO JUMP: the distance from the top of the map to the line of the month under the legend is the same before and after the table (the line of the count is already written, the legend row keeps its height)', what='no jump')
+    c.eq(c.js(below), gap0, 'NO JUMP: the map and its first zone are at the same place and the same size before and after the table (the legend, under the map, may grow downwards)', what='no jump')
     title = W('Données : 26 % des types mesurés sont sur ce poste.', 'Data: 26% of the measured types are on this workstation.', 'Daten: 26 % der gemessenen Typen sind auf diesem Rechner.', 'Datos: el 26 % de los tipos medidos está en este equipo.')
     c.eq(txt('[data-dn-title]'), norm(title), 'the title says the share of the MEASURED types that are on this workstation: the types present over EIGHT times the number of defined countries (55 of 208)', what='title')
     steps = c.js("Object.fromEntries([...document.querySelectorAll('[data-wmap] path[data-dn]')].map(p => [p.dataset.zone, p.dataset.dn + (p.hasAttribute('data-mix') ? 'm' : '')]))")
@@ -15168,17 +15169,18 @@ def l217(c):
     leg_dn = W('à jour, du moins au plus complet', 'up to date, from least to most complete', 'aktuell, von wenig bis ganz vollständig', 'al día, de menos a más completo')
     leg_mix = W('en partie à refaire', 'partly to redo', 'teilweise neu zu machen', 'en parte por rehacer')
     ok_word = W('à jour', 'up to date', 'aktuell', 'al día')
-    c.eq([txt('[data-dn-legend]'), c.count('[data-dn-legend] .d-sw'), c.count('[data-cw-legend] .d-lgi')], [norm(ok_word), 4, 4], 'the visible row of the legend is still the FOUR short entries (à jour, à faire, en échec, non défini): only the pastille of « à jour » becomes the four greens, from the pale to the dark', what='legend row')
+    hatched = c.count('[data-wmap] path[data-mix]') > 0
+    c.eq([txt('[data-dn-legend]'), c.count('[data-dn-legend] .d-sw'), c.count('[data-cw-legend] .d-lgi'), c.count('[data-cw-legend] [data-mix-legend]'), c.count('[data-cw-legend-more] [data-mix-legend]')], [norm(ok_word), 4, 4 + (1 if hatched else 0), 1 if hatched else 0, 0], 'the visible row of the legend is the FOUR short entries (à jour, à faire, en échec, non défini) plus the sign of a hatch that EXISTS on the map (31 Dec 2026, the ergonomist): only the pastille of « à jour » becomes the four greens, from the pale to the dark', what='legend row')
     count_line = W('Compté sur 8 types mesurés, toutes sources confondues ; non mesurés : VACH.', 'Counted on 8 measured types, all sources combined; not measured: VACH.',
                    'Gemessene Typen gezählt: 8, alle Quellen zusammen; nicht gemessen: VACH.', 'Contado sobre 8 tipos medidos, todas las fuentes juntas; no medidos: VACH.')
     more = W('Plus ce poste a de types parmi les 8 mesurés, plus le vert est foncé : SID, STAR, APP, Voies et points, Espaces, Zones P R D, Sol, VAC.', 'The darker the green, the more types are present on this workstation, out of the 8 measured: SID, STAR, APP, Airways and points, Airspaces, P R D areas, Ground, VAC.',
              'Je dunkler das Grün, desto mehr Typen sind auf diesem Rechner vorhanden, von den 8 gemessenen: SID, STAR, APP, Strecken und Punkte, Lufträume, P-R-D-Gebiete, Boden, VAC.', 'Cuanto más oscuro es el verde, más tipos están presentes en este equipo, de los 8 medidos: SID, STAR, APP, Aerovías y puntos, Espacios, Zonas P R D, Suelo, VAC.')
-    # EVERYTHING ELSE is behind the « ? » (« Autres signes de la carte »), in this order: the gradient and what « complete » counts, the hatch green / orange, then the other signs
+    # EVERYTHING ELSE is behind the « ? » (« Autres signes de la carte »), in this order: the gradient and what « complete » counts, then the other signs (the hatches that exist on the map are in the visible row since 31 Dec 2026)
     c.tap('[data-act=legend-more]')
     c.until("!!document.querySelector('[data-more-dn]')", timeout=5000, what='the « ? » of the legend')
-    c.eq([txt('[data-more-dn]'), txt('[data-more-mix]'), c.js("[...document.querySelectorAll('[data-cw-legend-more] > p')].map(p => p.hasAttribute('data-more-dn') ? 'dn' : p.hasAttribute('data-more-mix') ? 'mix' : p.hasAttribute('data-dn-count-more') ? 'count' : 'other')")],
-         [norm(leg_dn + ' ' + more), norm(leg_mix), ['dn', 'count', 'mix', 'other']] if c.width >= 900 else [norm(leg_dn + ' ' + more), norm(leg_mix), ['dn', 'count', 'mix', 'other']],
-         'the « ? » says, in this order: « à jour, du moins au plus complet » with what « complete » counts (the six types), the line of the count, the hatch « en partie à refaire », then the other signs', what='the ?')
+    c.eq([txt('[data-more-dn]'), c.count('[data-more-mix]'), c.js("[...document.querySelectorAll('[data-cw-legend-more] > p')].map(p => p.hasAttribute('data-more-dn') ? 'dn' : p.hasAttribute('data-more-mix') ? 'mix' : p.hasAttribute('data-dn-count-more') ? 'count' : 'other')"), txt('[data-cw-legend] [data-mix-legend]')],
+         [norm(leg_dn + ' ' + more), 0, ['dn', 'count', 'other'], norm(leg_mix)],
+         'the « ? » says, in this order: « à jour, du moins au plus complet » with what « complete » counts (the six types), the line of the count, then the other signs; the hatch « en partie à refaire » is in the VISIBLE row (it exists on the map)', what='the ?')
     if c.width >= 900:   # from 900 px the line of the count is in the « ? » (the same content), not in the flow
         c.eq([c.js("getComputedStyle(document.querySelector('[data-dn-count]')).display"), txt('[data-dn-count-more]')], ['none', norm(count_line)], 'from 900 px the line of the count is only in the « ? »', what='count in the ?')
     else:   # on a phone it stays written under the legend, and the copy of the « ? » is not drawn twice
