@@ -1479,6 +1479,14 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
           policy: 'document'
         });
         await raw({
+          path: 'device/level.json',
+          text: '{"level":1}',
+          base: '{"level":1}',
+          rev: 'def456',
+          at: Date.now(),
+          policy: 'cache'
+        });
+        await raw({
           path: 'device/identity.json',
           text: '{"mine":1}',
           base: '{"mine":1}',
@@ -1494,6 +1502,12 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
             }) === null, await d.read('device/keys.json', {
             cached: true
           }));
+        check(
+          'nor a copy a reader of policy cache pulled from the repository (it carries a revision): a revision alone says it came from the repository',
+          await d
+          .read('device/level.json', {
+            cached: true
+          }) === null);
         check('a cache document of the device (no revision) is served', (await d.read('device/identity.json', {
           cached: true
         }))?.value?.mine === 1);
