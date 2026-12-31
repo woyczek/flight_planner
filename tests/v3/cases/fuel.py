@@ -24151,13 +24151,13 @@ _K3511_SAID = {'fr': ('640 kg à bord', 'à ajouter : {n} kg (640 kg à bord au 
 _K3511_READ = """() => { const M = document.querySelector('[data-module=fuel]'), n = e => e && window.__t.shown(e) ? e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').replace(/(\\d)[ .,](?=\\d{3}\\b)/g, '$1').trim() : null;
   return [[...(M.querySelector('[data-acstate]')?.querySelectorAll('.fs-say > span') || [])].map(n), n(M.querySelector('[data-acaway]')), n(M.querySelector('[data-acadd]'))] }"""
 # the reads of cr/ by the adapter of Fuel, counted (a trap on FrameData.adapter, set before the page loads)
-_K3511_TRAP = """(() => { let real; window.__crReads = 0; window.__one = 0; window.__repo = 0; window.__seen = []; window.__asked = []; window.__holdsNo = sessionStorage.getItem('k3511no') || ''; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => real, set: v => { real = v;
+_K3511_TRAP = """(() => { let real; window.__crReads = 0; window.__one = 0; window.__repo = 0; window.__seen = []; window.__asked = []; window.__holdsNo = sessionStorage.getItem('k3511no') || ''; window.__repoRe = /^cr\\/|^airline\\/(.*\\/)?(fleet|settings)\\.json$/; Object.defineProperty(window, 'FrameData', { configurable: true, get: () => real, set: v => { real = v;
   if (!v || v.__trapped || typeof v.adapter !== 'function') return;
   const make = v.adapter;
   v.__trapped = true;
   v.adapter = decl => { const a = make(decl);
     if (decl?.id !== 'fuel') return a;
-    const n = (k, cr) => (p, ...r) => (window.__seen.push(k), cr && /^cr\\//.test(p) && window.__crReads++, /^cr\\/reports\\/./.test(p) && window.__one++, (k === 'list' || k === 'get') && /^cr\\/|\\/(fleet|settings)\\.json$/.test(p) && window.__repo++, a[k](p, ...r));
+    const n = (k, cr) => (p, ...r) => (window.__seen.push(k), cr && /^cr\\//.test(p) && window.__crReads++, /^cr\\/reports\\/./.test(p) && window.__one++, (k === 'list' || k === 'get') && window.__repoRe.test(p) && window.__repo++, a[k](p, ...r));
     return { ...a, get: n('get', true), list: n('list', true), heldPaths: a.heldPaths && n('heldPaths', true), read: n('read', true),
       holdsAll: a.holdsAll && (async p => (window.__asked.push(p), window.__holdsNo && p.startsWith(window.__holdsNo) ? false : a.holdsAll(p))),
       heldDocs: a.heldDocs && (async p => (window.__asked.push(p), window.__seen.push('heldDocs'), window.__holdsNo && p.startsWith(window.__holdsNo) ? null : a.heldDocs(p))) } } } }) })()"""
@@ -24192,6 +24192,10 @@ def k3511(c):
               " return [s.previousElementSibling === l, !!a.closest('#fu-ldfuelsay')] }"), [True, True], 'the line stands under the line of the aircraft, « à ajouter » under the slider', what='places')
     reads = c.js("window.__crReads")
     c.eq(c.js("window.__asked"), ['cr/missions.yaml', 'cr/reports/'], 'the question of the frame, for what the reports are read from: the V2 register, then the folder of the reports', what='asked')
+    # the counter aims at the tree of the airline and the reports, never at the pilot's own folder (`pilot/`, declared in the reads of Fuel: the personal
+    # fleet, ac_fleets.js personalFleet, is a wanted reading of the pilot's documents)
+    c.eq(c.js("() => ['airline/fleet.json', 'airline/x/fleet.json', 'airline/settings.json', 'cr/reports/a.json', 'pilot/ABC/airline/perso/fleet.json'].map(p => window.__repoRe.test(p))"),
+         [True, True, True, True, False], 'the fleet and the settings of the airline and the reports stay counted; the pilot\'s own folder is not', what='counted paths')
     c.eq(c.js("() => [window.__seen.filter(k => k === 'heldDocs').length, window.__one, window.__repo]"), [1, 0, 0],
          'the reports come in ONE pass (`heldDocs`), none is read one by one, and neither the reports, the fleet nor the airline settings are asked of `list` or `get` (the tree of the repository; the themes of the airline, another reading of Fuel, are not counted): choosing an aircraft brings no report down', what='one pass, held only')
     c.eq(c.js("async () => { const r = (await import('/modules/fuel/meta.js?v=0')).meta.reads; return r.filter(p => /^(cr|airline)\\//.test(p)) }"), [],
