@@ -37,6 +37,13 @@ export const REG_TX = {
   ],
   regDataLink: ['Le déposer dans Données', 'Deposit it in Data', 'In Daten hinterlegen', 'Depositarlo en Datos'],
   createReg: ['Créer {reg}', 'Create {reg}', '{reg} anlegen', 'Crear {reg}'],
+  // l'ergonome, 31 déc. 2026 : jamais une fin muette après « Recherche dans le registre français… »
+  regNotIn: ['{reg} n’est pas dans le registre français (données du {date}).', '{reg} is not in the French register (data of {date}).',
+    '{reg} steht nicht im französischen Register (Stand {date}).', '{reg} no está en el registro francés (datos del {date}).'
+  ],
+  regUnread: ['Le registre français n’a pas pu être lu.', 'The French register could not be read.',
+    'Das französische Register konnte nicht gelesen werden.', 'No se pudo leer el registro francés.'
+  ],
   // l'ergonome, 31 déc. 2026 : la question part à la sortie du champ ; la réponse attendue, la ligne sous le champ de Carburant
   regWait: ['Recherche dans le registre français…', 'Searching the French register…', 'Suche im französischen Register …',
     'Buscando en el registro francés…'
@@ -267,7 +274,8 @@ export async function personalFleet(ctx) {
 /** Le crochet host.registry(reg) du champ commun : une question par immatriculation et par montage, posée à la SORTIE du champ (le
  *  champ l'appelle). Rend { hits, says, create, absent } : `hits`, une ligne choisissable par type candidat (source 'registry') ;
  *  `says`, la ligne du registre quand aucun type n'est reconnu, avec `create` (« Créer F-BHHH — Compagnie › Flotte ») ; `absent`, la
- *  phrase et le lien « Données » d'un registre non déposé ; null : rien à dire (absente du registre, lanceur occupé). */
+ *  phrase et le lien « Données » d'un registre non déposé. Absente du registre : `says` (regNotIn) et `create` ; pas pu être lu : `says`
+ *  (regUnread) et `retry` quand une nouvelle question peut aboutir (le champ la repose). Jamais muet (l'ergonome, 31 déc. 2026). */
 export function createRegistryHook(ctx, {
   tt
 }) {
@@ -281,7 +289,14 @@ export function createRegistryHook(ctx, {
         });
         if (!v) {
           asked.delete(r); // la question pourra être reposée
-          return null;
+          // jamais muet (l'ergonome, 31 déc. 2026) : « pas pu être lu » ; `retry` (le mot du champ) seulement là où une nouvelle question peut aboutir : un
+          // lanceur sur ce poste (sans lui, le registre publié manque sur cet appareil, la reposer ne change rien)
+          return {
+            says: tt(REG_TX.regUnread),
+            ...(typeof ctx.launcher?.job === 'function' ? {
+              retry: true
+            } : {})
+          };
         }
         if (v.absent) return {
           absent: {
@@ -290,8 +305,22 @@ export function createRegistryHook(ctx, {
             href: REG_DATA_HREF
           }
         };
-        const row = v.rows.find(x => RR.normReg(x.reg) === RR.normReg(r));
-        if (!row) return null;
+        const row = v.rows.find(x => RR.normReg(x.reg) === RR.normReg(r)),
+          create = {
+            text: tt(REG_TX.createReg, {
+              reg: r
+            }),
+            where: tt(REG_TX.fleetWhere),
+            href: fleetRegHref(r)
+          };
+        // absente du registre : dit, avec la date des données, et « Créer {reg} — Compagnie › Flotte » (l'ergonome, 31 déc. 2026)
+        if (!row) return {
+          says: tt(REG_TX.regNotIn, {
+            reg: r,
+            date: regDate(ctx.lang?.() || 'fr', v.date)
+          }),
+          create
+        };
         const codes = await typeCandidates(ctx, row),
           name = regLabel(tt, row);
         if (codes.length) return {
@@ -324,13 +353,7 @@ export function createRegistryHook(ctx, {
         };
         return {
           says: regSays(tt, ctx.lang?.() || 'fr', row, v.date),
-          create: {
-            text: tt(REG_TX.createReg, {
-              reg: r
-            }),
-            where: tt(REG_TX.fleetWhere),
-            href: fleetRegHref(r)
-          }
+          create
         };
       })());
       return asked.get(r);

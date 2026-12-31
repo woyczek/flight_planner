@@ -24366,6 +24366,8 @@ def _k3551_launcher(c, absent=False, slow=0):
     st = {'posts': [], 'polls': {}}
 
     def answer(a):
+        if st.get('fail'):   # the register could not be read (K3642)
+            return {'ok': False}
         if absent:
             return {'ok': True, 'rows': [], 'count': 0, 'absent': True}
         want = str(a.get('reg') or '').replace('-', '').upper()
@@ -24805,3 +24807,42 @@ def k3637(c):
     c.wait(1500)
     c.eq(c.count('#fNotes .f-note[data-key="fuel-oldbase"]'), 0, 'a country never built: its block, no note of a past cycle', what='gap')
     c.check_errors()
+
+
+@case('K3642', 'The common aircraft field and the French register, the two ends that were SILENT: a registration not in the register says so with the date of '
+      'the data and « Créer F-XQRZ — Compagnie › Flotte »; a register that could not be read says so; the text stays in the field, nothing enters the flight', 'F',
+      tags=('fuel', 'aircraft'), designs=('standard',), screens=True,
+      rule="The ergonomist, 31 Dec 2026 (the user: « pas de fix sur le regnum depuis le champ « aéronef » ? »): after « Recherche dans le registre français… », the line "
+           "emptied without a word — « une fin muette est un défaut »; her words in REG_TX; invented registrations")
+def k3642(c):
+    st = _k3551_open(c)
+    LINE = f'{FUEL} [data-acreg]'
+    said = (f"(e => [e.querySelector('p').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim(), [...e.querySelectorAll('button')].map(b => b.textContent.trim())])"
+            f"(document.querySelector('{LINE}'))")
+    date = {'fr': '01/10/2026', 'en': '10/1/2026', 'de': '1.10.2026', 'es': '1/10/2026'}[c.lang]
+    notin = {'fr': f'F-XQRZ n’est pas dans le registre français (données du {date}).', 'en': f'F-XQRZ is not in the French register (data of {date}).',
+             'de': f'F-XQRZ steht nicht im französischen Register (Stand {date}).', 'es': f'F-XQRZ no está en el registro francés (datos del {date}).'}[c.lang]
+    create = {'fr': 'Créer F-XQRZ — Compagnie › Flotte', 'en': 'Create F-XQRZ — Company › Fleet', 'de': 'F-XQRZ anlegen — Gesellschaft › Flotte',
+              'es': 'Crear F-XQRZ — Compañía › Flota'}[c.lang]
+    unread = {'fr': 'Le registre français n’a pas pu être lu.', 'en': 'The French register could not be read.',
+              'de': 'Das französische Register konnte nicht gelesen werden.', 'es': 'No se pudo leer el registro francés.'}[c.lang]
+    # (a) not in the register
+    _k3551_typed(c, 'fxqrz')
+    c.key('Tab')
+    c.until(f"!!document.querySelector('{LINE}:not([hidden]) p') && /F-XQRZ/.test(document.querySelector('{LINE}').textContent)", timeout=10000,
+            what='the line under the field (red before: emptied, nothing said)')
+    c.eq(c.js(said), [notin, [create]], 'not in the register, with the date of its data, and the way to create it', what='not in the register')
+    c.eq(c.js(f"document.querySelector('{FUEL} input[data-k=\"ac\"]').value.toUpperCase()"), 'FXQRZ', 'the text stays in the field', what='text kept')
+    c.shot(f'K3642_absente_{c.width}.png')
+    # (b) the register could not be read
+    st['fail'] = True
+    _k3551_typed(c, 'fxqry')
+    c.key('Tab')
+    c.until(f"!!document.querySelector('{LINE}:not([hidden]) p') && !/F-XQRZ|…|\\.\\.\\./.test(document.querySelector('{LINE}').textContent)", timeout=10000,
+            what='the line of the failure (red before: emptied, nothing said)')
+    c.eq(c.js(said)[0], unread, 'the register could not be read: said', what='unread')
+    c.eq(c.js(f"document.querySelector('{FUEL} input[data-k=\"ac\"]').value.toUpperCase()"), 'FXQRY', 'the text stays in the field', what='text kept')
+    c.ok(not ((c.doc('pilot/ABC/current_flight.json') or {}).get('aircraft') or {}).get('registration'), 'flight', 'nothing enters the flight')
+    c.shot(f'K3642_illisible_{c.width}.png')
+    c.check_errors()
+
