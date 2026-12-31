@@ -302,8 +302,8 @@ export function xplaneRowHtml(busy, tickOffered = false) {
     state = stateText(d);
   return `<div class="d-xplane" data-xplane><p class="d-xp-title"><b>${esc(tt(TX.xp.title))}</b></p>
     <label>${esc(tt(TX.xp.field))}<input type="text" data-xplane-path maxlength="${MAX}" autocomplete="off" autocapitalize="off" spellcheck="false"${off}></label>
-    <p class="d-verbs">${d.choose ? `<button type="button" data-act="xplane-choose"${off}>${esc(tt(TX.xp.choose))}</button>` : ''}<button type="button" class="primary" data-act="xplane-save"${off}>${esc(tt(TX.xp.save))}</button>${d.configured ? `<button type="button" data-act="xplane-clear"${off}>${esc(tt(TX.xp.clear))}</button>` : ''}</p>
-    ${x.choosing ? `<p class="f-muted" data-xplane-choosing role="status">${esc(tt(TX.xp.choosing))}</p>` : ''}${state ? `<p class="f-muted" data-xplane-state role="status">${esc(state)}</p>` : ''}${folderLines(d, tickOffered)}${monitorChapter(busy)}${xpdiffChapter(busy)}</div>`;
+    <p class="d-verbs">${d.choose ? `<button type="button" data-act="xplane-choose"${off}>${esc(tt(TX.xp.choose))}</button>` : d.chooseWhy ? `<button type="button" data-act="xplane-choose" disabled aria-describedby="xplane-choose-why">${esc(tt(TX.xp.choose))}</button>` : ''}<button type="button" class="primary" data-act="xplane-save"${off}>${esc(tt(TX.xp.save))}</button>${d.configured ? `<button type="button" data-act="xplane-clear"${off}>${esc(tt(TX.xp.clear))}</button>` : ''}</p>
+    ${!d.choose && d.chooseWhy ? `<p class="f-muted" id="xplane-choose-why" data-xplane-choose-why="${esc(d.chooseWhy)}">${esc(tt(TX.xp.chooseWhy[d.chooseWhy]))}</p>` : ''}${x.choosing ? `<p class="f-muted" data-xplane-choosing role="status">${esc(tt(TX.xp.choosing))}</p>` : ''}${state ? `<p class="f-muted" data-xplane-state role="status">${esc(state)}</p>` : ''}${folderLines(d, tickOffered)}${monitorChapter(busy)}${xpdiffChapter(busy)}</div>`;
 }
 /** « Utiliser celui du dossier d'X-Plane » : le réglage propre d'Output s'efface (le lanceur le refuse si le dossier d'X-Plane n'a pas d'Output) ; le dossier est relu. Un échec : une notification à phrase fixe. */
 export async function xplaneUseRoot() {

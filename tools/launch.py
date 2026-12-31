@@ -1971,7 +1971,7 @@ class Setup(http.server.SimpleHTTPRequestHandler):
             return self._json({'error': 'refusé'}, 403)
         out = xplane_net.status(DATA, personal_use.certified(DATA))
         # SOG-0521 (1), 10 déc. : le champ de Données montre le chemin ENREGISTRÉ (sans quoi « Enregistré » ne se vérifie pas) ; il n'est dit qu'à CE poste : la route est du poste, donc `_lan_gate` (réseau local) et `_relay_gate` (relais) refusent tout appareil appairé avant ce gestionnaire (le `_lan()` ci-dessus double la première) ; il contient le nom du compte du poste
-        return self._json({'ok': True, **out, 'path': xplane_net.config_read(DATA) if out['configured'] else '', 'choose': xplane_choose.available()})      # `choose` : le lanceur sait ouvrir la boîte de choix du dossier (la page ne dessine le bouton que si oui)
+        return self._json({'ok': True, **out, 'path': xplane_net.config_read(DATA) if out['configured'] else '', 'choose': xplane_choose.why() is None, 'chooseWhy': xplane_choose.why() or ''})      # `choose` : le lanceur sait ouvrir la boîte de choix du dossier (la page ne dessine le bouton que si oui)
 
     @route('GET', '/__setup/xplane/net', public='poste')
     def _get_xplane_net(self, path):

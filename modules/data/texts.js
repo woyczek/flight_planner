@@ -4858,6 +4858,19 @@ export const TX = {
     field: ['Dossier d’X-Plane', 'X-Plane folder', 'X-Plane-Ordner', 'Carpeta de X-Plane'],
     save: ['Enregistrer', 'Save', 'Speichern', 'Guardar'],
     choose: ['Choisir le dossier…', 'Choose the folder…', 'Ordner wählen…', 'Elegir la carpeta…'],
+    // le bouton éteint dit POURQUOI (le code fermé `chooseWhy` du lanceur) ; le champ reste le moyen
+    chooseWhy: {
+      'no-tkinter': ['Ce Python n’a pas de fenêtre de choix (tkinter) : écrivez le chemin dans le champ.',
+        'This Python has no choose window (tkinter): type the path in the field.',
+        'Dieses Python hat kein Auswahlfenster (tkinter): Pfad ins Feld schreiben.',
+        'Este Python no tiene ventana de elección (tkinter): escriba la ruta en el campo.'
+      ],
+      'no-display': ['Pas d’écran sur ce poste pour la fenêtre de choix : écrivez le chemin dans le champ.',
+        'No screen on this computer for the choose window: type the path in the field.',
+        'Kein Bildschirm für das Auswahlfenster auf diesem Rechner: Pfad ins Feld schreiben.',
+        'Sin pantalla en este equipo para la ventana de elección: escriba la ruta en el campo.'
+      ]
+    },
     choosing: ['La fenêtre de choix est ouverte sur ce poste ; elle peut être derrière le navigateur.',
       'The choice window is open on this workstation; it may be behind the browser.',
       'Das Auswahlfenster ist auf diesem Rechner geöffnet; es kann hinter dem Browser liegen.',

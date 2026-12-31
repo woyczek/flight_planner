@@ -33,11 +33,16 @@ SCRIPT = (      # le script de l'enfant est une CONSTANTE : rien de la page ni d
 )
 
 
+def why():
+    """Pourquoi la boîte ne peut PAS s'ouvrir, en code fermé : `no-tkinter` (le module compilé de Tk manque : Python sans tkinter), `no-display` (Linux sans DISPLAY ni WAYLAND_DISPLAY) ; None : elle peut. La page dit la cause, le champ reste utilisable."""
+    if importlib.util.find_spec('_tkinter') is None or importlib.util.find_spec('tkinter') is None:
+        return 'no-tkinter'
+    return None if sys.platform in ('win32', 'darwin') or os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY') else 'no-display'
+
+
 def available():
     """Le lanceur sait-il ouvrir la boîte ? Le module COMPILÉ de Tk (`_tkinter`, le paquet `tkinter` peut être là sans lui) et un affichage (Linux : DISPLAY ou WAYLAND_DISPLAY ; Windows et macOS : oui). Dit par GET /__setup/xplane : `choose`."""
-    if importlib.util.find_spec('_tkinter') is None or importlib.util.find_spec('tkinter') is None:
-        return False
-    return sys.platform in ('win32', 'darwin') or bool(os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY'))
+    return why() is None
 
 
 def _decode(raw):

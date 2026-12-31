@@ -9643,10 +9643,12 @@ def k3277(c):
         X.importlib.util.find_spec = lambda n: object() if n in have else None
         X.sys.platform = 'win32'
         w = X.available()
+        why_ok = X.why()
         X.sys.platform = 'linux'
         saved = {k: os.environ.pop(k, None) for k in ('DISPLAY', 'WAYLAND_DISPLAY')}
         try:
             bare = X.available()
+            why_bare = X.why()
             os.environ['DISPLAY'] = ':0'
             disp = X.available()
             os.environ.pop('DISPLAY')
@@ -9660,10 +9662,13 @@ def k3277(c):
         have.discard('_tkinter')      # the package is there, its compiled module is not
         X.sys.platform = 'win32'
         nocomp = X.available()
+        why_nocomp = X.why()
         have.discard('tkinter')
         have.add('_tkinter')
         nopkg = X.available()
+        why_nopkg = X.why()
         c.eq([w, bare, disp, way, nocomp, nopkg], [True, False, True, True, False, False], 'choose: the compiled _tkinter AND the package AND a display (Linux: DISPLAY or WAYLAND_DISPLAY; Windows, macOS: yes)', what='available')
+        c.eq([why_bare, why_nocomp, why_nopkg, why_ok], ['no-display', 'no-tkinter', 'no-tkinter', None], 'why: the CLOSED cause when the box cannot open (no-tkinter before no-display), None when it can', what='why')
         X.importlib.util.find_spec, X.sys.platform = real_spec, real_platform
         # 2. the child and the answers (a fake subprocess.run: what the box gave)
         X.available = lambda: True
@@ -9720,7 +9725,7 @@ def k3277(c):
     c.ok(m is not None, 'route', 'the route exists, of this workstation only (public=poste)')
     body = m.group(1) if m else ''
     c.eq([body.count('self._lan()'), "403" in body, 'xplane_choose.run()' in body, 'body' in re.sub(r'#.*', '', body.split('\n', 1)[1] if '\n' in body else '')], [1, True, True, False], 'the handler refuses the local network and never reads the body', what='route')
-    c.ok("'choose': xplane_choose.available()" in src, 'get', 'GET /__setup/xplane says `choose`')
+    c.ok("'choose': xplane_choose.why() is None, 'chooseWhy': xplane_choose.why() or ''" in src, 'get', 'GET /__setup/xplane says `choose` and the closed cause `chooseWhy` (empty when the box can open)')
     c.ok('xplane_choose.py' in (c.root / 'tools' / 'publish_dist.py').read_text(encoding='utf-8'), 'dist', 'the module is delivered with the suite')
 
 
@@ -9742,22 +9747,27 @@ const { xplaneOf } = await import('./modules/data/model_setstate.js');
 const L = ['fr', 'en', 'de', 'es'];
 const out = { langs: {}, runs: {} };
 let calls, notes, boxAnswer, input;
-const mkS = (choose, lang = 'fr', choosing = false) => ({
+const mkS = (choose, lang = 'fr', choosing = false, why = null) => ({
   ctx: { launcher: { call: async (route, body) => { calls.push([route, body]); return route === 'xplane/choose' ? boxAnswer : { ok: true, configured: true, state: 'ok' }; }, job: async () => null },
     level: 3, lang: () => lang, t: (row, v) => (Array.isArray(row) ? (row.length === 1 ? row[0] : row[L.indexOf(lang)]) : String(row)).replace(/\{(\w+)\}/g, (m, k) => v ? (v[k] ?? '') : m), notify: (t, k) => notes.push([t, k]) },
   known: [], certified: false, certSources: [], pub: {},
   body: { querySelector: sel => sel === '[data-xplane-path]' ? input : null, querySelectorAll: () => [] },
-  xp: { state: 'ready', data: { configured: false, state: null, cycle: '', zones: null, path: '', output: null, outputRoot: false, custom: null, resources: null, choose }, dirty: false, reading: false, sending: false, choosing, typed: null, build: { state: 'idle', cycle: '', segs: 0, reason: '' } }
+  xp: { state: 'ready', data: { configured: false, state: null, cycle: '', zones: null, path: '', output: null, outputRoot: false, custom: null, resources: null, choose, chooseWhy: why }, dirty: false, reading: false, sending: false, choosing, typed: null, build: { state: 'idle', cycle: '', segs: 0, reason: '' } }
 });
 const buttons = html => [...html.matchAll(/<button[^>]*data-act="(xplane-[a-z]+)"([^>]*)>([^<]*)</g)].map(m => [m[1], / disabled/.test(m[2]), m[3]]);
+const whyOf = html => [...html.matchAll(/data-xplane-choose-why="([^"]*)"[^>]*>([^<]*)</g)].map(m => [m[1], m[2]]);
 // 1. the parse of the launcher answer: only `true` counts
 out.parse = [xplaneOf({ ok: true, choose: true }).choose, xplaneOf({ ok: true, choose: 'yes' }).choose, xplaneOf({ ok: true }).choose];
+out.parseWhy = ['no-tkinter', 'no-display', 'x', 7, null, undefined, '__proto__'].map(w => xplaneOf({ ok: true, choose: false, chooseWhy: w }).chooseWhy);
 // 2. the drawing, the four languages
 for (const lang of L) {
   ST.setState(mkS(true, lang)); const on = XP.xplaneRowHtml(false);
   ST.setState(mkS(false, lang)); const off = XP.xplaneRowHtml(false);
   ST.setState(mkS(true, lang, true)); const open = XP.xplaneRowHtml(false);
-  out.langs[lang] = { on: buttons(on), off: buttons(off), open: buttons(open), line: /data-xplane-choosing/.test(on), lineOpen: (/data-xplane-choosing[^>]*>([^<]*)</.exec(open) || [])[1] || '' };
+  const grey = {};
+  for (const w of ['no-tkinter', 'no-display']) { ST.setState(mkS(false, lang, false, w)); const h = XP.xplaneRowHtml(false); grey[w] = { buttons: buttons(h), why: whyOf(h), described: /aria-describedby="xplane-choose-why"/.test(h) && /id="xplane-choose-why"/.test(h) }; }
+  ST.setState(mkS(true, lang, false, 'no-tkinter')); const both = whyOf(XP.xplaneRowHtml(false));
+  out.langs[lang] = { grey, both, on: buttons(on), off: buttons(off), open: buttons(open), line: /data-xplane-choosing/.test(on), lineOpen: (/data-xplane-choosing[^>]*>([^<]*)</.exec(open) || [])[1] || '' };
 }
 // 3. the gesture
 const run = async (name, answer, choose = true) => {
@@ -9782,12 +9792,23 @@ console.log(JSON.stringify(out));
     c.ok(r.returncode == 0 and r.stdout.strip() != '', r.stderr[-700:], 'the page code runs in node')
     out = json.loads(r.stdout.strip().splitlines()[-1])
     c.eq(out['parse'], [True, False, False], 'the capability is read as a boolean only: `true`, nothing else', what='parse')
+    c.eq(out['parseWhy'], ['no-tkinter', 'no-display', None, None, None, None, None], 'the cause is one of the two closed codes, nothing else', what='parse why')
     label = {'fr': 'Choisir le dossier…', 'en': 'Choose the folder…', 'de': 'Ordner wählen…', 'es': 'Elegir la carpeta…'}
     line = {'fr': 'La fenêtre de choix est ouverte sur ce poste ; elle peut être derrière le navigateur.', 'en': 'The choice window is open on this workstation; it may be behind the browser.',
             'de': 'Das Auswahlfenster ist auf diesem Rechner geöffnet; es kann hinter dem Browser liegen.', 'es': 'La ventana de elección está abierta en este equipo; puede estar detrás del navegador.'}
     for lg, v in out['langs'].items():
         c.eq([v['on'][0], [b[0] for b in v['off']], v['open'][0], v['line'], v['lineOpen']], [['xplane-choose', False, label[lg]], ['xplane-save'], ['xplane-choose', True, label[lg]], False, line[lg]],
              f'{lg}: the button before « Enregistrer » when the launcher can open the box, none when it cannot, greyed with its ONE line while the box is open', what=f'draw {lg}')
+    cause = {'no-tkinter': {'fr': 'Ce Python n’a pas de fenêtre de choix (tkinter) : écrivez le chemin dans le champ.', 'en': 'This Python has no choose window (tkinter): type the path in the field.',
+                            'de': 'Dieses Python hat kein Auswahlfenster (tkinter): Pfad ins Feld schreiben.', 'es': 'Este Python no tiene ventana de elección (tkinter): escriba la ruta en el campo.'},
+             'no-display': {'fr': 'Pas d’écran sur ce poste pour la fenêtre de choix : écrivez le chemin dans le champ.', 'en': 'No screen on this computer for the choose window: type the path in the field.',
+                            'de': 'Kein Bildschirm für das Auswahlfenster auf diesem Rechner: Pfad ins Feld schreiben.', 'es': 'Sin pantalla en este equipo para la ventana de elección: escriba la ruta en el campo.'}}
+    for lg, v in out['langs'].items():
+        for w, g in v['grey'].items():
+            c.eq([g['buttons'][0], g['why'], g['described']], [['xplane-choose', True, label[lg]], [[w, cause[w][lg]]], True],
+                 f'{lg} {w}: the button is drawn GREYED (never a click without effect) with its written cause, the field and « Enregistrer » stay', what=f'grey {lg} {w}')
+            c.eq([b[0] for b in g['buttons']], ['xplane-choose', 'xplane-save'], f'{lg} {w}: « Enregistrer » is still there', what=f'save {lg} {w}')
+        c.eq(v['both'], [], f'{lg}: a launcher that CAN open the box says no cause', what=f'no cause {lg}')
     R = out['runs']
     c.eq(R['chosen']['calls'][0:2], [['xplane/choose', {}], ['xplane', {'path': 'C:/X-Plane 12'}]], 'a folder chosen goes through the gesture of « Enregistrer » (POST xplane { path }): choosing is saving', what='chosen')
     c.eq([R['chosen']['choosing'], R['chosen']['notes']], [False, 0], 'the box is closed again, nothing is said', what='chosen end')

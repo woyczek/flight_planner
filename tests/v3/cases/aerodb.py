@@ -18741,7 +18741,7 @@ def k356(c):
             for n, lines in (('earth_fix.dat', fix), ('earth_nav.dat', ['I', '1200 Version - data cycle 2610', '']), ('earth_awy.dat', awy)):
                 (cd / n).write_text('\n'.join(lines) + '\n', encoding='utf-8')
             post = lambda body, lan=False: (lambda f: (L.Setup._post_xplane(f, '/__setup/xplane', json.dumps(body).encode() if not isinstance(body, bytes) else body), f.out[-1])[1])(Fake(lan))
-            get = lambda lan=False: (lambda f: (L.Setup._get_xplane(f, '/__setup/xplane'), (lambda r: (r[0], {k: v for k, v in r[1].items() if k != 'choose'}) if isinstance(r[1], dict) and isinstance(r[1].get('choose'), bool) else r)(f.out[-1]))[1])(Fake(lan))
+            get = lambda lan=False: (lambda f: (L.Setup._get_xplane(f, '/__setup/xplane'), (lambda r: (r[0], {k: v for k, v in r[1].items() if k not in ('choose', 'chooseWhy')}) if isinstance(r[1], dict) and isinstance(r[1].get('choose'), bool) else r)(f.out[-1]))[1])(Fake(lan))
             c.eq(get(), (200, {'ok': True, 'configured': False, 'state': None, 'cycle': None, 'zones': None, 'built': None, 'path': ''}), 'without a configuration: not configured, no state, no network built, no path', what='get none')
             c.eq((post({'path': str(xp)}, lan=True)[0], get(lan=True)[0]), (403, 403), 'a device of the local network (or the relay): 403 for the read and the write', what='lan')
             c.eq(post({'path': str(xp)}), (200, {'ok': True, 'configured': True, 'state': 'ok'}), 'SOG-0521 (1): without the personal tick of the LAUNCHER the path is saved too (a local setting), and no cycle is read in the answer', what='saved without the tick')
