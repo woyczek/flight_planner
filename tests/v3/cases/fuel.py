@@ -25478,6 +25478,24 @@ def k3702(c):
     c.check_errors()
 
 
+@case('K3703', 'Route helper, the Z skeleton filled BY THE LIST, one line per blank: the field left says « LFXC N0120VFR VALPE/N0140F080 IFR BELUN '
+      'LFXD » and the rules line says Z', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule='The ergonomist and the relay, 31 Dec 2026: the skeleton filled by the list, the text of the field compared at the end')
+def k3703(c):
+    _rh_open(c)
+    c.until(f"window.__t.shown(document.querySelector('{FUEL} [data-do=rtpl][data-tpl=Z]'))", timeout=8000, what='the skeleton is offered')
+    c.tap(f'{FUEL} [data-do="rtpl"][data-tpl="Z"]')
+    for typed, line in (('N0120', 'N0120VFR'), ('VAL', 'VALPE'), ('N0140', 'N0140F080'), ('BEL', 'BELUN')):
+        c.page.keyboard.type(typed)
+        sel = f'{FUEL} [data-rtsug] [data-token="{line}"]'
+        c.until(f"!!document.querySelector('{FUEL} [data-rtsug] [data-token={line}]')", timeout=6000, what=f'the line {line}')
+        c.tap(sel)
+    c.page.locator(_RH_FIELD).blur()
+    c.until(f"/ Z /.test(' ' + (document.querySelector('{FUEL} [data-rl=rules]')?.textContent || '') + ' ')", timeout=8000, what='the rules line says Z')
+    c.eq(c.js(_RH_VALUE).strip(), 'LFXC N0120VFR VALPE/N0140F080 IFR BELUN LFXD', 'filled blank after blank by the list', what='field')
+    c.check_errors()
+
+
 @case('K3692', 'SOG-1006, the field keeps what the pilot writes: a Z flight typed in the route field, the field left — the text of the field still has its '
       'speed and level groups and its « VFR » / « IFR » (« N0110VFR » alone after a point, « XBA/N0150F080 »), the letter read is Z, and the three outputs '
       '(Eurocontrol copy, IVAO, VATSIM) write Z and every group', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
