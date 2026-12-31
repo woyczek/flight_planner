@@ -18167,8 +18167,10 @@ def k2366(c):
     c.until(f"document.querySelector('{FUEL} input[data-k=\"ac\"]').value === ''", timeout=6000, what='left with QQQX: the field takes back its aircraft (none)')
     c.ok(not ((c.doc('pilot/ABC/current_flight.json') or {}).get('aircraft') or {}).get('type'), 'QQQX in the flight', 'nothing enters the flight')
     # a registration shape: the sentence only, never « Créer la fiche »
+    # (a French registration: the register is asked in completion, and the bench gives none — the read fails, and the foot says so, once, under the sentence; QQQX above, no French shape, asks nothing and says nothing)
     o = _k2366_type(c, 'F-ZZZZ', 'registration')
-    c.eq([x['text'] for x in o], ['Aucun aéronef ne correspond.'], 'a registration is not a type: no « Créer la fiche »', what='registration')
+    c.eq([x['text'] for x in o], ['Aucun aéronef ne correspond.', 'Le registre français n’a pas pu être lu.'],
+         'a registration is not a type: no « Créer la fiche »; the register could not be read here, and the foot says it', what='registration')
     # the gesture leads to the creation of the sheet of the type, in Maintenance › Fiches
     _k2366_type(c, 'QQQX', 'again')
     c.tap(f'{FUEL} [data-acsug] [data-ac="create:QQQX"]')
