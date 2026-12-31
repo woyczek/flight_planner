@@ -410,8 +410,8 @@ export function message(o = {}) {
       id,
       neutralId: id === NEUTRAL_ID,
       // SOG-1006 : la règle de vol de la case 8, la lettre de flightRules (I, V, Y, Z ; route_model.js), celle que la lecture du texte écrit dans le vol ;
-      // sans elle, IFR comme avant
-      rules: RULES.includes(up(o.rules)) ? up(o.rules) : 'I',
+      // sans elle, IFR comme avant ; l'ergonome (31 déc. 2026) : tant qu'un trou reste, aucune lettre n'est déduite d'un texte troué — la case 8 se tait
+      rules: holes ? '' : RULES.includes(up(o.rules)) ? up(o.rules) : 'I',
       kind: 'G',
       type: t9 || 'ZZZZ',
       wake: wake || 'M',

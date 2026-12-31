@@ -25380,11 +25380,15 @@ def k3695(c):
         of = text => FPL.ofFlight({ flight: { planned_at: '2031-03-04T09:35:00Z', aircraft: { type: 'DR40', registration: 'F-XQAB' },
           route: { dep: 'XQAA', arr: 'XQZZ', text } }, C, id: 'XQT12', A: null }).m;
       const one = of('XQAA N0120VFR LUGEX IFR N0140F080 TOUXQ XQZZ'), two = of('XQAA LUGEX UN460 N0140F080 TOUXQ XQZZ');
+      const hole = of('XQAA ‹vitesse VFR› LUGEX/‹vitesse› IFR ‹point› XQZZ'), hp = IV.planOf(hole.fields, new Set(['route', 'flightRules']));
       const route = m => (m.text.match(/-(N\\d{4}\\S*[^\\n]*)/) || [])[1] || null;
-      return { one: [route(one), one.errors, IV.planOf(one.fields).route], two: [two.errors, two.notes.bad, IV.linkOf(two).gone] } }""")
+      return { one: [route(one), one.errors, IV.planOf(one.fields).route], two: [two.errors, two.notes.bad, IV.linkOf(two).gone],
+        hole: [hole.text.split('\\n')[0], hole.errors, 'flightRules' in hp, IV.linkOf(hole).gone] } }""")
     c.eq(got['one'][0].split(' -')[0].strip() if got['one'][0] else None, 'N0120VFR LUGEX/N0140F080 IFR TOUXQ',
          'the group goes to the point before the change of rules (red before: « N0120VFR LUGEX IFR TOUXQ », the group lost)', what='item 15')
     c.eq([got['one'][1], got['one'][2]], [[], 'LUGEX/N0140F080 IFR TOUXQ'], 'no error, the same route in the IVAO plan (its head group in the speed and level fields)', what='IVAO')
     c.eq([got['two'][0], got['two'][1]], [['routeword'], ['N0140F080']], 'after an airway: refused, said (red before: no error, the group lost)', what='loose group')
     c.eq(got['two'][2], [['routeword']], 'the route left out of the IVAO link, said with its cause', what='IVAO gone')
+    # a template with a blank still to fill (the ergonomist, 31 Dec 2026): no letter deduced from a text with holes — item 8 silent, IVAO without the rule
+    c.eq(got['hole'], ['(FPL-XQT12-G', ['blank'], False, [['blank']]], 'item 8 says no rule while a blank remains (red before: « -IG », the I read from the text with holes)', what='blank')
 

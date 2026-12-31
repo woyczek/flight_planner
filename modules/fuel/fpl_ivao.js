@@ -171,7 +171,9 @@ const OMIT = {
   speed: ['cruisingSpeedType', 'cruisingSpeed'],
   level: ['altitudeType', 'altitude'],
   routeword: ['route'],
-  blank: ['route'], // SOG-1006 : un trou du gabarit resté dans la route : la route n'est pas écrite chez IVAO
+  blank: ['route',
+    'flightRules'
+  ], // SOG-1006 : un trou du gabarit resté dans la route : ni la route ni la règle de vol (jamais déduite d'un texte troué)
   reg: ['reg'],
   eet: ['eet']
 };

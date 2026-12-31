@@ -617,6 +617,8 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   to the POINT before it, over a change of rules — « VALPE IFR N0140F080 » is written « VALPE/N0140F080 IFR » in the three outputs; with no point before it
   (after an airway, a procedure, the arrival) it is never dropped in silence: it goes into `bad` (routeword), no Eurocontrol copy, no VATSIM, the route left
   out of the IVAO link with its cause.
+- **No rule deduced from a text with holes** (the ergonomist, 31 Dec 2026; case K3695): while a blank of the route helper remains, item 8 of the draft
+  carries no letter (« (FPL-XQT12-G »), the IVAO link writes neither the route nor `flightRules`; the letter comes back, right, when the last blank is filled.
 - **What the pilot writes stays written** (SOG-1006, the ergonomist, 31 Dec 2026; case K3692): leaving the route field, the text rewritten from its reading is taken only if it keeps every speed and level group and every « VFR » / « IFR » typed, in their order (`route_text.js` `writtenOf`, `keepsWritten`); otherwise the field keeps the text as typed. Item 15 writes a group the pilot wrote even when only its speed changes at the same level (« BELUN N0110VFR »); only the engine's text (`route.from` 'engine') leaves such a group out (F293).
 - **A point by bearing and distance is placed** (SOG-1004, case K3668; the user, 31 Dec 2026: « REN012023 » missing from the estimate): « TOU180040 »
   (with its group, « TOU180040/N0120F090 ») is the point 40 NM from the beacon TOU on the magnetic bearing 180, the variation read at the beacon
