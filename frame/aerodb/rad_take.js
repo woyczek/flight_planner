@@ -9,6 +9,10 @@
   const STATES = ['held', 'read', 'unchanged', 'queued', 'running', 'refused', 'failed', 'not-needed', 'out-of-range'];
   // les points FRA (31 déc. 2026, BUGS : le MÊME verbe, la clé `fra` de sa réponse quand la prise des points FRA est allumée côté lanceur) : held = le classeur du cycle était là ; read = il vient d'être lu ; refused, failed comme ci-dessus
   const FRA_STATES = ['held', 'read', 'refused', 'failed'];
+  // ce que la prise prend (1er janv. 2027, Carburant : ne pas écrire « RAD » quand seuls les points FRA sont pris) : `taking` (la lecture de l'état, PENDANT le travail), `took` (la réponse de la prise, à la fin : ce que l'appel a demandé au réseau), `counted` (un échec
+  // dont l'essai est compté : plus d'essai d'office avant le cycle suivant ; faux = rien de retenu, hors ligne) ; listes fermées, une autre valeur est omise
+  const PARTS = ['rad', 'fra'];
+  const TOOK = ['rad', 'fra', 'both'];
   const REASONS = ['http', 'network', 'too-large', 'too-slow', 'format', 'archive', 'no-book', 'cycle', 'shape', 'write', 'child'];
   const ICAO = /^[A-Z0-9]{4}$/;
   const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -46,6 +50,8 @@
     if (state === 'refused') reason = 'http';
     if (['refused', 'failed'].includes(state) && reason) out.reason = reason;
     if (reason === 'http' && Number.isInteger(s.status) && s.status >= 100 && s.status <= 599) out.status = s.status;
+    if (['refused', 'failed'].includes(s.state) && typeof s.counted === 'boolean') out.counted = s
+      .counted; // un état inconnu devenu échec ne dit pas « compté »
     return out;
   };
   /** Ce que dit le lanceur (le `result` d'un travail, ou la réponse d'un `rad-state`), ramené à la forme fermée ; `fra` (un objet, quand le lanceur prend aussi les points FRA) y est ramené de même, sa forme sans autre clé ;
@@ -56,6 +62,8 @@
       state: 'not-needed'
     }; // `off` : l'interrupteur de la prise automatique du lanceur est éteint (avant tout réseau) : « rien à faire », jamais un échec ; rien d'autre ne sort avec `off`: ni cause, ni code
     const out = closed(s, STATES);
+    if (PARTS.includes(s.taking)) out.taking = s.taking;
+    if (TOOK.includes(s.took)) out.took = s.took;
     if (s.fra && typeof s.fra === 'object' && !Array.isArray(s.fra)) out.fra = closed(s.fra, FRA_STATES);
     return out;
   };
@@ -90,6 +98,8 @@
   window.AeroDBRadTake = {
     STATES,
     FRA_STATES,
+    PARTS,
+    TOOK,
     REASONS,
     W,
     /** Demande la prise du RAD pour ces faits : `{ dep, arr, fl, rules, date }` → `{ state, reason?, status? }` ; jamais d'exception. Sans lanceur de ce poste (version en ligne, appareil appairé) : `not-needed`.

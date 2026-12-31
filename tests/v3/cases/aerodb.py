@@ -40129,6 +40129,48 @@ def k3688(c):
     c.eq((o['list'], o['text'], o['none'], o['offWithFra'], o['state']), ({'state': 'held'}, {'state': 'held'}, {'state': 'held'}, {'state': 'not-needed'}, {'state': 'held'}), 'no `fra` key, a list of cycles (what `rad-state` carries), a text, or `off`: nothing about the FRA comes out', what='absent')
     c.eq(o['listed'], ['held', 'read', 'refused', 'failed'], 'the states the FRA can say', what='listed')
 
+@case('K3690', "The take says WHAT it takes and whether a failure is counted: `taking` ('rad' | 'fra', while the job runs; `route/rad-state`), `took` ('rad' | 'fra' | 'both', at the end; `route/rad-take`) and `counted` (a boolean, only with a failed or refused state, at the top and in `fra`) are handed on in closed lists; any other value, or `counted` with another state, is left out (Carburant must not write « RAD » when only the FRA points are taken)",
+      'K', tags=('aerodb',), static=True,
+      rule="Carburant through the Relais, 1 Jan 2027 eve (31 Dec 2026): « l'état nomme la chose prise, pendant la prise comme à la fin, dans une liste fermée, et dit si l'échec est compté » ; BUGS 3c3dc326b7 (taking, took, counted)")
+def k3690(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    src = (ROOT / 'frame' / 'aerodb' / 'rad_take.js').read_text(encoding='utf-8')
+    script = ("globalThis.window = {};\n" + src + """
+(async () => {
+  const R = window.AeroDBRadTake, out = {};
+  const mk = answer => ({ info: () => ({}), job: async () => answer });
+  const facts = { dep: 'LFXC', arr: 'LFXD', fl: 350, rules: 'I', date: '2026-12-24' };
+  const ask = async result => R.ensure(mk({ state: 'done', result }), facts);
+  out.running = await R.state(mk({ ok: true, result: { ok: true, state: 'running', taking: 'fra' } }));
+  out.runningRad = await R.state(mk({ ok: true, result: { state: 'running', taking: 'rad' } }));
+  out.idle = await R.state(mk({ ok: true, result: { state: 'held', taking: null } }));
+  out.badTaking = await R.state(mk({ ok: true, result: { state: 'running', taking: 'both' } }));
+  out.took = []; for (const t of ['rad', 'fra', 'both', 'all', 3, null]) out.took.push(await ask({ state: 'read', took: t }));      // one after the other: two calls for the same facts at once are one
+  out.counted = await ask({ state: 'failed', reason: 'http', status: 503, counted: true, fra: { state: 'failed', reason: 'http', status: 503, counted: true }, took: 'fra' });
+  out.notCounted = await ask({ state: 'failed', reason: 'network', counted: false, fra: { state: 'failed', reason: 'network', counted: false }, took: 'fra' });
+  out.refused = await ask({ state: 'refused', status: 403, counted: true, fra: { state: 'refused', reason: 'http', status: 403, counted: true } });
+  out.onRead = await ask({ state: 'read', counted: true, fra: { state: 'held', counted: false } });
+  out.badCounted = await ask({ state: 'failed', counted: 'yes', fra: { state: 'failed', counted: 1 } });
+  out.unknownState = await ask({ state: 'weird', counted: true });
+  process.stdout.write(JSON.stringify(out));
+})();""")
+    run = subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    if run.returncode != 0:
+        return
+    o = json.loads(run.stdout)
+    c.eq((o['running'], o['runningRad'], o['idle'], o['badTaking']), ({'state': 'running', 'taking': 'fra'}, {'state': 'running', 'taking': 'rad'}, {'state': 'held'}, {'state': 'running'}), 'the part taken is said while the job runs (rad or fra); null, `both` or anything else is no word', what='taking')
+    c.eq(o['took'], [{'state': 'read', 'took': 'rad'}, {'state': 'read', 'took': 'fra'}, {'state': 'read', 'took': 'both'}, {'state': 'read'}, {'state': 'read'}, {'state': 'read'}], 'what the call took, at the end: rad, fra or both; another value is left out', what='took')
+    c.eq(o['counted'], {'state': 'failed', 'reason': 'http', 'status': 503, 'counted': True, 'took': 'fra', 'fra': {'state': 'failed', 'reason': 'http', 'status': 503, 'counted': True}}, 'a counted failure: said at the top and in `fra`', what='counted')
+    c.eq(o['notCounted'], {'state': 'failed', 'reason': 'network', 'counted': False, 'took': 'fra', 'fra': {'state': 'failed', 'reason': 'network', 'counted': False}}, 'an offline failure is not counted (false is said, never dropped)', what='not counted')
+    c.eq(o['refused'], {'state': 'refused', 'reason': 'http', 'status': 403, 'counted': True, 'fra': {'state': 'refused', 'reason': 'http', 'status': 403, 'counted': True}}, 'a refusal is counted the same way', what='refused')
+    c.eq((o['onRead'], o['badCounted'], o['unknownState']), ({'state': 'read', 'fra': {'state': 'held'}}, {'state': 'failed', 'fra': {'state': 'failed'}}, {'state': 'failed'}), '`counted` is said only with a failed or refused state, only as a boolean, and never for an unknown state turned into a failure', what='guards')
+
 @case('K2977', "The words of a FAILED read of procedures and the notices of a read live in `proc_source.js` (`failure(r, res, no)`, `noticesOf(res)`, moved out of `aerodb.js` on 23 Dec 2026 for the ceiling I65, run under node): an answer that succeeded gives null; a cancelled job `cancelled`, a released one `released`, a 409 `busy` (or `auto-refused` / `auto-limit` as the launcher says them), a 429 or `too-soon` carries `wait`, a 403 `paired`; a reason outside the closed list is `failed`; `site-refused` carries its status and host and NO message; `none-read` and `all-refused` carry bounded codes and integers; at most four notices, the code in the closed list",
       'K', tags=('aerodb',), static=True,
       rule="the ceiling I65 (the relay, 23 Dec 2026: « OUI au commit de DÉPLACEMENT SEUL de aerodb.js … vise une vraie marge, au moins 50 lignes ») ; the words are those of procJobEnd before the move, K382 K1366 K2162 (browser) replay them through aerodb.js")
