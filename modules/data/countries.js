@@ -2062,9 +2062,9 @@ export const CW_STYLE = `
 [data-module="data"] .d-wveil[data-wveil=empty]{fill:color-mix(in srgb,var(--sog-accent) 30%,var(--sog-on-status));fill-opacity:.55}
 [data-module="data"] .d-wz:focus-visible{stroke:var(--sog-text,currentColor);stroke-width:3px}
 [data-module="data"] .d-sw[data-grp]{background:transparent;border:2px solid var(--sog-accent)}
-[data-module="data"] .d-lgd{display:flex;align-items:center;gap:8px;margin:4px 0 0}
+[data-module="data"] .d-lgd{display:flex;align-items:flex-start;gap:8px;margin:4px 0 0}
 [data-module="data"] .d-lgl{flex:1;min-width:0}
-[data-module="data"] .d-lgl{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:.85em}
+[data-module="data"] .d-lgl{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:.85em;min-height:var(--sog-touch);align-content:center}
 [data-module="data"] .d-lgi{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 [data-module="data"] .d-lgd .d-sw,[data-module="data"] [data-cw-legend-more] .d-sw{margin:0 4px 0 0;border-radius:50%;width:12px;height:12px}
 [data-module="data"] .d-lg{flex:none;min-width:var(--sog-touch);min-height:var(--sog-touch);padding:0;border-radius:50%}
@@ -2215,6 +2215,7 @@ export const CW_STYLE = `
 @media (pointer:fine){
 [data-module="data"] .d-cap button,[data-module="data"] .d-mapbar{min-height:32px}
 [data-module="data"] .d-lg,[data-module="data"] .d-zoom button{min-width:32px;min-height:32px}
+[data-module="data"] .d-lgl{min-height:32px}
 }
 @media (min-width:900px) and (pointer:fine){
 [data-module="data"] .d-mapbar .d-link{min-height:32px}

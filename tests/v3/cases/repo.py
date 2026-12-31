@@ -12430,6 +12430,9 @@ def k3282(c):
     body = fn.group(0) if fn else ''
     c.ok(fn is not None and 'list.some(p => redoOf(p.id) && !scopeMixed(p.id))' in body and 'data-lg-redo' in body and 'lg.mix' in body and 'stateRedo' in body and 'stateUpd' in body, body, 'a sign is drawn only when a zone of the map has it (a zero is silent), with the existing phrases (stateRedo, stateUpd, the line of `mix`)')
     c.ok(src.index('<div class="d-mapframe">') < src.index('<p class="d-lgd" data-cw-legend>'), '', 'the legend is drawn UNDER the map: it grows downwards, the map and its zones do not move')
+    # the three buttons « + », « − », « ? » are touch targets: aligned at the TOP of the row (they were centred on the height of the legend, which grows when a hatch joins it: they went down by about fifteen pixels, the ergonomist, 31 Dec 2026); the words keep the height of ONE button and are centred in it
+    c.ok(re.search(r'\.d-lgd\{display:flex;align-items:flex-start;', src) is not None, '', 'the row of the legend aligns its items at the TOP (the touch targets do not move when the row grows)')
+    c.ok(re.search(r'\.d-lgl\{[^}]*min-height:var\(--sog-touch\)[^}]*align-content:center', src) is not None and re.search(r'pointer:fine\)\{[^@]*\.d-lgl\{min-height:32px\}', src) is not None, '', 'the words keep the height of one button (44 px, 32 px with a fine pointer) and are centred in it: one row looks as before')
 
 
 @case('K3284', 'stats/output set: the X-Plane folder is DEDUCED from the Output folder the pilot gave (the ergonomist, 31 Dec 2026; AeroDB agreed in writing for the `set` path only): at the gesture, never at a read; closed key `xplaneFrom: \'output\'`; two disagreements change nothing',
