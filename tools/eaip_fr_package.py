@@ -475,10 +475,10 @@ def state(data, dirs, calendar):
     """What the line « SIA eAIP package » of Data says, READ ONLY (it opens a zip only to list its names, copies nothing, writes nothing, no path and no name in the answer): { found: bool, cycle: str | None,
     past: bool, taken: str | None }. `found`: a package of the launcher's folders (the same pick as `take_charts`: the most recent one that is not later than `calendar`, the cycle in force); `cycle` its cycle;
     `past`: that cycle is older than `calendar`; `taken`: the cycle of the last complete copy of a package's charts (None without one: the package may since have left Downloads, the charts stay);
-    `older`: the package is OLDER than the most recent cycle of which the station holds charts (`held`): the line SAYS it before the gesture; taking is never refused (the user, 16 Dec and 31 Dec 2026: an old edition stays valid)."""
+    `heldCycle`: that most recent cycle (None without a chart); `older`: the package is OLDER than it (`held`): the line SAYS it before the gesture; taking is never refused (the user, 16 Dec and 31 Dec 2026: an old edition stays valid)."""
     pick = _pick(dirs, calendar)
     mine = held(data, calendar)
-    return {'found': pick is not None, 'cycle': pick['cycle'] if pick else None, 'past': bool(pick and pick['cycle'] < calendar), 'taken': taken(data), 'older': bool(pick and mine and pick['cycle'] < mine)}
+    return {'found': pick is not None, 'cycle': pick['cycle'] if pick else None, 'past': bool(pick and pick['cycle'] < calendar), 'taken': taken(data), 'older': bool(pick and mine and pick['cycle'] < mine), 'heldCycle': mine}
 
 
 def take_charts(data, dirs, calendar, cancelled=None, progress=None):

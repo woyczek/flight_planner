@@ -14244,7 +14244,7 @@ def k3582(c):
         folder = Path(d.root) / 'local' / 'eaip'
         folder.mkdir(parents=True, exist_ok=True)
         (folder / 'package-charts.json').write_text(text, encoding='utf-8')
-    none = {'ok': True, 'found': False, 'cycle': None, 'past': False, 'taken': None, 'older': False}
+    none = {'ok': True, 'found': False, 'cycle': None, 'past': False, 'taken': None, 'older': False, 'heldCycle': None}
     c.eq(ask(), none, 'no package, no copy: nothing found, nothing taken', what='nothing')
     zip_of('autre.zip', cyc, menu=False)
     E._SEEN.clear()
@@ -14263,7 +14263,7 @@ def k3582(c):
     ask()
     c.eq(tree(), snapshot, 'asking writes and copies nothing (the same files, sizes and dates)', what='read only')
     answer = ask()
-    c.eq(sorted(answer), ['cycle', 'found', 'ok', 'older', 'past', 'taken'], 'the answer has exactly these keys: no path, no name', what='keys')
+    c.eq(sorted(answer), ['cycle', 'found', 'heldCycle', 'ok', 'older', 'past', 'taken'], 'the answer has exactly these keys: no path, no name', what='keys')
     sig = {'kind': 'zip', 'name': 'eaip_b.zip', 'cycle': cyc, 'mtime': 1, 'size': 1, 'forms': []}
     done(json.dumps({'package': sig, 'eaip': [], 'vac': []}))
     E._SEEN.clear()
@@ -14314,7 +14314,7 @@ def k3685(c):
     c.eq(E.held(data), cyc, 'a PDF of the cycle in force (eaip/): that cycle, the most recent of the two roots', what='newer')
     E._SEEN.clear()
     st = E.state(data, [str(dl)], cyc)
-    c.eq((st['found'], st['cycle'], st['older']), (True, before, True), 'the package is older than the charts the station holds: said `older`', what='state older')
+    c.eq((st['found'], st['cycle'], st['older'], st['heldCycle']), (True, before, True, cyc), 'the package is older than the charts the station holds: said `older`, with the cycle it is older than', what='state older')
     before_tree = sorted(str(p.relative_to(data)) for p in data.rglob('*'))
     E._SEEN.clear()
     r = E.take_charts(data, [str(dl)], cyc)
