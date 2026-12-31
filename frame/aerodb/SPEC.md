@@ -6159,3 +6159,28 @@ identity. Hidden/deleted ancestors continue to taint descendants, including
 cells with a valueless class. Unsupported input still uses the reader's closed
 refusal, never an AttributeError escaping from class tokenization. The Annex
 reading epoch covers its presentation and notice helpers.
+
+
+### Independently framed lower VAC/VACH drawings
+
+A lower VAC or VACH plan may be narrower than the calibrated main map. Its own
+drawn rectangle must lie within the main frame's horizontal bounds, below its
+drawn bottom and above the footer. The existing drawn-box minimum (80 PDF points
+per side), ten contained native marks and a local north marker or graphic scale
+remain mandatory. Surface dimensions do not qualify a plan. At most four
+candidate regions are examined; excess or overlapping/nested qualified regions
+return no selected plan, never a successful prefix. No frame or scale is taken
+from another chart.
+
+The detected rectangle is retained in blankBoundsPdf/mapPanelEvidence as an
+independent drawing awaiting its own calibration. Detection is not calibration:
+its traces must not inherit the main map's scale. The automatic reader epoch is
+55; the launcher accepts that epoch for review only, not as validated hand facts.
+
+Aircraft type from a stroke style requires the source's own same-page legend
+sample matching ink, normalized dash cycle and width, or a positioned caption or
+pictogram on the trace. There is no universal dashed=ULM/glider/towing mapping.
+Unlabelled styles retain their pattern, default-all scope and aircraftBasis none;
+that is no proof of unrestricted use. Source-green strokes establish helicopter
+and source-purple strokes establish departure. User-added highlighting is not
+source ink. Curved entry indications remain metadata, never circuit paths.

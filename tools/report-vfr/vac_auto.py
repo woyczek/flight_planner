@@ -307,10 +307,27 @@ def second_drawing(page,bounds,chars=None):
         around=[b for b in boxes if b[0]<=frame[0]+1 and b[1]<=frame[1]+FRAME_TOL and b[2]>=frame[2]-1 and frame[3]+BAND_PT<b[3]<=foot and not ruled(frame[3],b[3])]
         if under:b=min(under,key=lambda b:b[1]);limit=b[3];found=[frame[0],max(b[1],frame[3])+EDGE_PT,frame[2],b[3]-EDGE_PT]
         elif around:limit=min(b[3]for b in around);found=[frame[0],frame[3]+EDGE_PT,frame[2],limit-EDGE_PT]
-        else:return frame,[]
-    if not clear_of(found,frame,limit):return frame,[]
+        else:
+            # A VACH plan may occupy only part of the strip below the main map.
+            # Its own drawn rectangle and local north/scale qualify it; no VAC
+            # twin, neighbouring frame or main-map scale is used to infer it.
+            candidates=sorted({tuple(b) for b in boxes if frame[0]<=b[0]<b[2]<=frame[2] and b[1]>=frame[3]-FRAME_TOL and b[3]<=foot and not ruled(b[1],b[3])})
+            regions=[([b[0]+EDGE_PT,max(b[1],frame[3])+EDGE_PT,b[2]-EDGE_PT,b[3]-EDGE_PT],b[3]) for b in candidates]
+            return frame,independent_drawings(page,frame,regions,chars)
+    return frame,independent_drawings(page,frame,[(found,limit)],chars)
+
+
+def independent_drawings(page,frame,regions,chars):
+    if len(regions)>4:return []
     drawn=lambda r:sum(1 for o in [*page.curves,*page.lines]if o['x0']>=r[0]-1 and o['x1']<=r[2]+1 and o['top']>=r[1]+1 and o['bottom']<=r[3]-1)
-    return frame,[r for r in cells_of(page,found)if drawn(r)>=10 and is_map(getattr(page,'chars',[])if chars is None else chars,r)][:4]
+    found=[]
+    for region,limit in regions:
+        if not clear_of(region,frame,limit):continue
+        for rect in cells_of(page,region):
+            if drawn(rect)>=10 and is_map(getattr(page,'chars',[])if chars is None else chars,rect):found.append(rect)
+    # Ambiguous/nested rectangles do not select a convenient smaller plan.
+    if len(found)>4 or any(a[0]<b[2] and b[0]<a[2] and a[1]<b[3] and b[1]<a[3] for i,a in enumerate(found) for b in found[i+1:]):return []
+    return found
 
 def projected(axis,value):
     p0,v0,p1,v1=axis
@@ -493,7 +510,7 @@ MAX_CIRCUIT_COMMANDS=32768
 MAX_CIRCUIT_SAMPLES=4096
 MAX_CIRCUIT_CHECKS=20000
 MAX_CIRCUIT_ROWS=32
-CIRCUIT_READING=54
+CIRCUIT_READING=55
 MAX_CONVENTION_SOURCE_CHARS=3000000
 MAX_ROUTE_LEGEND_SOURCE_CHARS=3000000
 MAX_ENDPOINT_SOURCE_CHARS=3000000

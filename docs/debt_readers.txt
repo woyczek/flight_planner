@@ -119,3 +119,4 @@ documentation | docs/technique/EAIP_ALBANIA_SHARED_REUSE.md | new | Voies Albani
 documentation | docs/technique/EAIP_BERMUDA_SHARED_REUSE.md | new | Faits géométriques Bermudes de référence uniquement ; PDF officiel, inconnues, intégration et procédures à qualifier | eAIP
 
 HTML capture: valueless class attributes are empty tokens; ancestor taint remains.
+VAC/VACH: explain independent narrow lower plans and review-only epoch 55; local stroke legends, no universal dash/type inference.
