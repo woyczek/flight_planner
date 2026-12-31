@@ -50,9 +50,13 @@
 # valeur se choisit par un commit AVANT le tag, sur le mot de l'utilisateur (une main l'a ouvert sur un vrai Mac).
 # Tout ou rien : un seul job rouge, et aucune page. Les artefacts sont gardés UN jour. SITES des installeurs : GitHub
 # seul (dit par la ferme : pas d'outil téléchargé) ; ceux du module sont nommés plus bas.
-# NON PROUVÉ sur GitHub à l'écriture (1er janv. 2027) : la forme entière ; ce que `gh run download` rend après une
-# relance de TOUS les jobs dans la journée (artefacts de la tentative d'avant) ; les noms que GitHub garde aux
-# fichiers joints (contrôlés après création, avant de rendre la page publique).
+# ESSAI : ce fichier ne part que sur un tag. La ferme en tire un essai sans tag ni page ni droit d'écriture
+# (.github/workflows/release_trial.yml, écrit par .github/farm/release_trial/form.py depuis une copie de CE fichier, par
+# une liste fermée de changements exacts) : tout changement ici oblige la ferme à reprendre sa copie.
+# NON PROUVÉ avant le premier tag, accepté par l'ergonome (1er janv. 2027) : le déclenchement par un tag et les
+# contrôles « tag = référence » des workflows appelés ; l'extraction avec ses images Git LFS ; le job « release » à
+# partir de la création de la page (droit d'écriture, refus « la page existe », noms gardés par GitHub, publication) ;
+# ce que `gh run download` rend après une relance de TOUS les jobs dans la journée ; le job macOS, éteint.
 # MOTEUR RAPIDE (complément compilé du moteur de route, avis de Sécurisation du 25 déc. 2026, A1 et A2) : le job
 # « module » (farm_route_core.yml) construit route_core_native pour chaque système de la liste fermée (windows-x86_64, linux-x86_64 ; macOS
 # n'y est pas : pas de job, pas de clé, pas de fichier), en lecture seule, sans secret, depuis les octets du tag, par
@@ -80,13 +84,18 @@
 # compléments + .sha256, puis les installeurs : trois, ou quatre avec macOS ; leurs empreintes sont dans le texte), les
 # noms des fichiers joints sont relus sur le brouillon (un nom réécrit par GitHub est un refus), puis elle est rendue
 # publique par la DERNIÈRE étape : personne ne voit une page à moitié faite, et un échec laisse un brouillon
-# invisible. Un tag -alpha.N, -beta.N ou -rc.N donne une pré-version ; jamais « latest ». Une page qui existe
-# déjà pour ce tag ARRÊTE l'exécution (ni `--clobber`, ni remplacement de fichier).
-# Texte de la page : docs/site/release_page.md, LU AU TAG (le texte du pilote : quel fichier prendre, où est le site),
+# invisible. Un tag -alpha.N, -beta.N ou -rc.N donne une pré-version ; jamais « latest ». Une page (ou un brouillon)
+# qui existe déjà pour ce tag ARRÊTE l'exécution avant la création (refus release-exists ; ni `--clobber`, ni
+# remplacement de fichier) : après un échec à l'étape de la page, le brouillon resté se supprime à la main.
+# Texte de la page : docs/site/release_page.md, LU AU TAG (le texte du pilote : quel fichier prendre, où est le site).
+# Variante macOS (Parcours) : une ligne qui COMMENCE par « @macos@ » n'existe que si MACOS_PKG est 'true' (la marque
+# est alors retirée, le reste reste ; une telle ligne sans mots, ou aucune telle ligne, est un refus : l'interrupteur
+# ne s'allume pas sur une page sans mots) ; à 'false' la ligne entière est retirée, et la page ne nomme nulle part un
+# fichier « -macos.pkg ». Ce traitement passe avant les autres marques,
 # ses trois marques remplacées, @version@ (la version), @site@ (le site publié du dépôt, comme pages.yml) et @repo@
 # (la page du dépôt) ; aucun nom de compte n'est écrit ici, les deux adresses viennent du nom du dépôt de l'exécution.
 # Le fichier absent, vide, trop long, illisible, ou une marque @mot@ restée : refus, et aucune page n'est créée. Sous
-# ce texte, le titre « Integrity » et les empreintes. Liens du texte, marques remplacées : chaque cible de lien ou
+# ce texte, le titre « Integrity » et les empreintes (au-dessus de ce titre, aucune suite de 64 chiffres hexadécimaux). Liens du texte, marques remplacées : chaque cible de lien ou
 # d'image, chaque « <…> », chaque adresse nue doit commencer par l'adresse du site ou par celle du dépôt ; toute autre
 # (un lien relatif, une balise HTML, une cible à « .. », un « @ » resté) est un refus : ce contrôle tient seul, sans le
 # build.py du tag. Le texte n'est jamais passé à un interpréteur : --notes-file.
@@ -163,6 +172,7 @@ jobs:
       actions: read
     env:
       TAG: ${{ github.ref_name }}
+      MACOS: ${{ needs.gate.outputs.macos }}
     steps:
       - name: Nom du tag (forme fermée, avant toute extraction)
         run: |
@@ -285,7 +295,7 @@ jobs:
       - name: Contrôle des paquets écrits, entrée par entrée contre le tag, et liste jointe à la page
         run: |
           set -euo pipefail
-          python -X utf8 - "$RUNNER_TEMP/dist" "${TAG#v}" "refs/tags/$TAG" "$RUNNER_TEMP/core" <<'PY'
+          python -X utf8 - "$RUNNER_TEMP/dist" "${TAG#v}" "refs/tags/$TAG" "$RUNNER_TEMP/core" "$MACOS" <<'PY'
           import hashlib, io, json, os, re, sys, zipfile
           sys.path.insert(0, 'tools')
           import publish_dist as pd
@@ -427,6 +437,25 @@ jobs:
                   page = pd.git('cat-file', 'blob', blobs[PAGE], binary=True).decode('utf-8')
               except UnicodeDecodeError:
                   refuse('release-page-not-text', [PAGE])
+              # variante macOS (Parcours) : une ligne qui COMMENCE par « @macos@ » ; éteint, la ligne part ; allumé, la marque
+              # part et les mots restent ; allumé sans mots, ou sans aucune telle ligne : refus
+              macos, kept, variant = sys.argv[5], [], 0
+              if macos not in ('true', 'false'):
+                  refuse('bad-macos-switch')
+              for line in page.replace('\r\n', '\n').split('\n'):
+                  if not line.startswith('@macos@'):
+                      kept.append(line)
+                      continue
+                  variant += 1
+                  if macos == 'true':
+                      if not line[len('@macos@'):].strip():
+                          refuse('release-page-macos-words-missing')
+                      kept.append(line[len('@macos@'):])
+              if macos == 'true' and not variant:
+                  refuse('release-page-macos-absent')
+              page = '\n'.join(kept)
+              if macos != 'true' and '-macos.pkg' in page:
+                  refuse('release-page-macos-named')
               owner, name = repo.split('/')
               for mark, value in (('@version@', version), ('@site@', f'https://{owner}.github.io/{name}/'), ('@repo@', f'https://github.com/{repo}')):
                   page = page.replace(mark, value)
@@ -640,7 +669,8 @@ jobs:
           if (not isinstance(doc, dict) or set(doc) != {'version', 'date', 'route_core'} or not isinstance(doc['version'], str)
                   or not re.fullmatch(re.escape(version) + r'-g[0-9a-f]{10}', doc['version']) or doc['route_core'] != keys):
               refuse('bad-version-file', ['version.json'])
-          # le texte écrit par le job « archive » : il porte déjà, mot pour mot, les empreintes recalculées ici, et aucun installeur
+          # le texte écrit par le job « archive » : il porte déjà, mot pour mot, les empreintes recalculées ici ; SOUS son titre
+          # « Integrity » (une fois), aucun installeur avant l'ajout fait ici (au-dessus, le texte du pilote les nomme)
           try:
               notes = open(at('release-files', 'notes.md'), 'rb').read().decode('utf-8')
           except UnicodeDecodeError:
@@ -650,8 +680,11 @@ jobs:
           missing = [n for n, d in sums.items() if lines.count(f'- `{n}` — SHA-256 `{d}`') != 1]
           if missing or '\r' in notes or '\0' in notes or not notes.endswith('\n'):
               refuse('notes-digest', missing)
-          if any(n in notes for n in installers.values()) or 'sog-suite' in notes.split('\n## Integrity\n')[-1]:
+          if notes.count('\n## Integrity\n') != 1 or 'sog-suite' in notes.split('\n## Integrity\n')[-1]:
               refuse('notes-installer')
+          # Sécurisation : au-dessus du titre, un nom d'installeur est permis, une empreinte écrite d'avance ne l'est pas
+          if re.search(r'[0-9A-Fa-f]{64}', notes.split('\n## Integrity\n')[0]):
+              refuse('notes-digest-above')
           packs = {n: digest(at(a, n)) for a, n in installers.items()}
           if len(set(packs.values())) != len(packs):
               refuse('same-installer')
@@ -684,6 +717,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          # une page (ou un brouillon) existe déjà pour ce tag : arrêt. Si cette lecture échoue pour une autre raison
+          # qu'une page absente, la création part, et c'est elle qui refuse ou non
+          if gh release view "$TAG" --json tagName > /dev/null 2>&1; then
+            echo "refus : release-exists"
+            exit 1
+          fi
           pre=()
           case "$TAG" in *-*) pre=(--prerelease) ;; esac
           mapfile -t files < "$RUNNER_TEMP/out/files.txt"
