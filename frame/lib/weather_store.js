@@ -907,21 +907,35 @@ ${JSON.stringify(init?.headers || {})}`,
     sigFlight = new Map(), // famille → lecture en cours
     sigRest = new Map(), // famille → { until (ms), status } : avant `until`, aucune demande ne part pour ce flux
     SIG_DEFAULT = ['isigmet'];
-  let sigLib = null,
-    sigRestLoaded = null;
+  let sigLib = null;
   const sigFile = fam => `${PREFIX}sigmet/${fam}.json`,
     sigRestFile = `${PREFIX}sigmet/rest.json`,
-    /** Le repos gardé, lu UNE fois par instance (au premier besoin) : un repos fini, absurde (plus loin que la borne) ou d'une famille inconnue est ignoré. */
-    sigRestLoad = () => sigRestLoaded ||= data.get(sigRestFile).then(f => {
+    /** Le repos gardé, RELU à chaque lecture d'une famille (SOG-1003, K3669 : le refus d'une autre page du poste vaut pour celle-ci, jamais un repos lu une fois par page) et fusionné sans jamais raccourcir
+     *  un repos déjà connu ; un repos fini, absurde (plus loin que la borne) ou d'une famille inconnue est ignoré. */
+    sigRestLoad = () => data.get(sigRestFile).then(f => {
       for (const fam of SIG_FAMILIES) {
         const r = f && typeof f === 'object' ? f[fam] : null,
           left = r && Number.isFinite(r.until) ? r.until - now() : 0;
-        if (left > 0 && left <= SIG_REST_MAX_MS && !sigRest.has(fam)) sigRest.set(fam, {
+        if (left > 0 && left <= SIG_REST_MAX_MS && !(sigRest.get(fam)?.until >= r.until)) sigRest.set(fam, {
           until: r.until,
           status: Number.isInteger(r.status) && r.status >= 0 && r.status < 600 ? r.status : 0
         });
       }
     }).catch(() => {}),
+    /** La copie gardée d'une famille si elle est utilisable (forme, heure, moins de SIG_KEEP_MAX_MS), sinon null. */
+    sigKept = f => f && Array.isArray(f.data) && Number.isFinite(f.at) && now() - f.at >= 0 && now() - f.at <= SIG_KEEP_MAX_MS ? f : null,
+    /** Un verrou ENTRE les pages du même poste (Web Locks), tenu le temps d'une lecture : la lecture en cours d'une page est celle des autres, qui relisent ensuite la copie gardée (fraîche : aucune demande) ;
+     *  les familles d'une même lecture partent ensemble sous ce verrou, comme avant ; sans l'API, chaque page lit pour elle (comme avant). */
+    sigLock = fn => {
+      const L = typeof navigator !== 'undefined' ? navigator.locks : null;
+      if (!L?.request) return fn();
+      let ran = false;
+      // un verrou refusé avant d'avoir couru (une origine opaque : SecurityError) : la lecture part sans verrou, comme sans l'API
+      return L.request('sog-sigmet', () => (ran = true, fn())).catch(e => {
+        if (ran) throw e;
+        return fn();
+      });
+    },
     sigRestSave = () => data.put(sigRestFile, Object.fromEntries([...sigRest].filter(([, r]) => r.until > now()))).catch(() => {}),
     sigReader = () => sigLib ||= import(new URL('./sigmet.js?v=0', import.meta.url).href).catch(e => {
       sigLib = null;
@@ -956,16 +970,21 @@ ${JSON.stringify(init?.headers || {})}`,
           until,
           status: 429
         });
-      } else if (e?.status || e?.badFeed) sigRest.set(fam, {
+      } else if (e?.status || e?.badFeed || e?.noCode) sigRest.set(fam, {
         until: now() + SIG_REST_MS,
         status: e.status || 0
       });
-      if (e?.status === 429 || e?.status || e?.badFeed) await sigRestSave();
+      if (e?.status === 429 || e?.status || e?.badFeed || e?.noCode) await sigRestSave();
       throw e;
     }
   }
   async function sigmetGet(fam) {
-    const r = await call(`https://aviationweather.gov/api/data/${fam}?format=json`);
+    // une panne SANS code HTTP ni marque du relais (délai dépassé, connexion coupée : l'exception nue du réseau) a pu atteindre l'hôte : elle pose le repos comme un code ; hors ligne et injoignable, jamais
+    const r = await call(`https://aviationweather.gov/api/data/${fam}?format=json`).catch(e => {
+      throw e && typeof e === 'object' && !e.offline && !e.unreachable && !e.status && !e.badFeed ? Object.assign(e, {
+        noCode: true
+      }) : e;
+    });
     let json;
     try {
       json = r.status === 204 ? [] : await r.json();
@@ -992,7 +1011,7 @@ ${JSON.stringify(init?.headers || {})}`,
   /** Une famille : { fam, items | null, at, err? } ; items null = rien d'utilisable (ni lu ni gardé). */
   async function sigmetFamily(fam, cacheOnly) {
     const f = await data.get(sigFile(fam)).catch(() => null),
-      kept = f && Array.isArray(f.data) && Number.isFinite(f.at) && now() - f.at >= 0 && now() - f.at <= SIG_KEEP_MAX_MS ? f : null,
+      kept = sigKept(f),
       keep = err => ({
         fam,
         items: kept ? kept.data : null,
@@ -1024,7 +1043,9 @@ ${JSON.stringify(init?.headers || {})}`,
   } = {}) {
     const want = (Array.isArray(families) ? SIG_FAMILIES.filter(x => families.includes(x)) : []),
       list = want.length ? want : SIG_DEFAULT,
-      res = await Promise.all(list.map(fam => sigmetFamily(fam, !!cacheOnly))),
+      read = () => Promise.all(list.map(fam => sigmetFamily(fam, !!cacheOnly))),
+      // sous le verrou des pages : une autre page qui lisait a posé sa copie ; chaque famille la relit en entrant (sigmetFamily) et ne demande rien si elle est fraîche
+      res = await (cacheOnly ? read() : sigLock(read)),
       got = res.filter(x => x.items),
       missing = res.filter(x => !x.items).map(x => x.fam);
     if (!got.length) {
