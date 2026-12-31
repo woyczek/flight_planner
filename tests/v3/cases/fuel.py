@@ -24551,10 +24551,11 @@ def k3552(c):
 
 
 @case('K3553', 'The common aircraft field and the French register NOT deposited on this workstation: « Registre français non déposé sur ce poste. » and « Le déposer dans '
-      'Données », once per mount; on the phone (no launcher) the register PUBLISHED in the data repository answers, read as an untrusted input (markup never drawn); '
+      'Données », said again at EACH exit of the field on an unknown French registration; on the phone (no launcher) the register PUBLISHED in the data repository answers, read as an untrusted input (markup never drawn); '
       'a « Personnel » fleet file of another form is never rewritten', 'F',
       tags=('fuel', 'aircraft'), designs=('standard',), screens=True,
-      rule="The ergonomist, 31 Dec 2026: states (4) (the Fleet's words, once per mount) and (5) (the published register); Sécurisation (the two files of registry/, "
+      rule="The ergonomist, 31 Dec 2026: states (4) (the Fleet's words; said at each exit of the field, no longer once per mount: her rule « une sortie de champ qui jette ce que "
+           "le pilote a tapé le dit », Frame's K3651) and (5) (the published register); Sécurisation (the two files of registry/, "
            "rebuildRegistry; a file that could not be read is never rewritten); invented data; red before: « Aucun aéronef ne correspond. » only")
 def k3553(c):
     st = _k3551_open(c, absent=True)
@@ -24569,7 +24570,7 @@ def k3553(c):
     _k3551_typed(c, 'fxqrb')
     c.key('Enter')
     c.wait(1500)
-    c.eq([x['note'] for x in c.js(_ACF_OPTS)], ['none'], 'said once per mount: the next registration, the sentence only', what='once')
+    c.eq([x['note'] for x in c.js(_ACF_OPTS)], ['none', 'absent'], 'said again for the next registration: the answer to the gesture, not a reminder', what='each exit')
     c.eq(len(_k3551_asked(st)), 2, 'each registration asked once', what='questions')
     # the phone: no launcher, the published register (a maker on ten aircraft kept), a trapped row shown as text
     rows = [[f'F-XQ{a}{b}', 'XQAERO', 'XQ 41', f'41{i:02d}', ''] for i, (a, b) in enumerate([('R', 'A'), ('S', 'A'), ('S', 'B'), ('S', 'C'), ('S', 'D'), ('S', 'E'),
