@@ -423,7 +423,9 @@
     view.querySelectorAll('[data-autobase]').forEach(i => i.addEventListener('change', async () => {
       const on = i.checked;
       await c.own.put('device/settings.json', {
-        ...((await c.own.get('device/settings.json')) || {}),
+        ...((await c.own.get('device/settings.json', {
+          cached: true
+        })) || {}),
         autoBase: on,
         updated_at: now()
       });

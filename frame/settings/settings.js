@@ -979,7 +979,9 @@
       L = c.launcher(),
       exchange = !!(us.devices || us.users),
       gh = FD.github.config(),
-      prefs = (await c.own.get('device/settings.json')) || {},
+      prefs = (await c.own.get('device/settings.json', {
+        cached: true
+      })) || {}, // ce que l'appareil TIENT : jamais tiré du dépôt (un fichier device/ commité par un autre ne décoche pas la case)
       autoBase = ((await autoBaseReady)?.autoBaseOf(prefs)) ?? true,
       v2 = !prefs.v2 ? v2Settings() : null,
       st = await FD.status(),

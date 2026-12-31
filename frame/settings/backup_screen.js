@@ -317,7 +317,9 @@
         drafts: mirror.drafts
       },
       bigOnly = Object.fromEntries(Object.entries(big).filter(([, v]) => v)),
-      prefs = (await c.own.get('device/settings.json')) || {};
+      prefs = (await c.own.get('device/settings.json', {
+        cached: true
+      })) || {};
 
     await c.own.put('device/settings.json', {
       ...prefs,
