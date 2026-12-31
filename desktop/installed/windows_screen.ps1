@@ -9,7 +9,9 @@
 #   3. opens the copy as a double-click does (the shell opens it), from a program of its own, so that a window of
 #      Windows that waits for an answer holds that program and not this script
 #   4. at three moments: every visible window (title, class, program), the words and the buttons of the ones that
-#      appeared (read by UI Automation, as a screen reader does), and a picture of the screen
+#      appeared (read by UI Automation, as a screen reader does), a picture of the screen, and a picture of each
+#      window that appeared, asked from the window itself (the screen of the machine may be covered by something
+#      else: in the first run the four pictures of the screen had the same size, with a window of Windows open)
 #   5. NEVER clicks, never sends a key. Stops the programs IT started, and no other; then the suite must not be
 #      installed
 # The account is the account of the machine, an administrator, on an image of GitHub in English: what is read is
@@ -46,6 +48,16 @@ public static class SogWindows {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int most);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder text, int most);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint program);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Box box);
+  [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr window, IntPtr surface, uint how);
+  [StructLayout(LayoutKind.Sequential)] public struct Box { public int Left, Top, Right, Bottom; }
+  // the size of a window, and its own drawing asked from it (2: the whole content): nothing is sent to the window
+  public static int[] Size(IntPtr window) {
+    Box box;
+    if (!GetWindowRect(window, out box)) return new int[] { 0, 0 };
+    return new int[] { box.Right - box.Left, box.Bottom - box.Top };
+  }
+  public static bool Draw(IntPtr window, IntPtr surface) { return PrintWindow(window, surface, 2); }
   public static List<string[]> Visible() {
     var found = new List<string[]>();
     EnumWindows(delegate(IntPtr window, IntPtr more) {
@@ -103,10 +115,32 @@ function Save-Screen([string]$name) {
     $path = Join-Path $Out $name
     $picture.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
     $pen.Dispose(); $picture.Dispose()
-    Write-Host ("   picture: {0}, {1} x {2}, {3} bytes" -f $name, $bounds.Width, $bounds.Height, (Get-Item -LiteralPath $path).Length)
+    # the first signs of its SHA-256: two pictures with the same signs are the same picture
+    Write-Host ("   picture of the screen: {0}, {1} x {2}, {3} bytes, SHA-256 {4}" -f $name, $bounds.Width, $bounds.Height, (Get-Item -LiteralPath $path).Length, (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.Substring(0, 16).ToLower())
     return $true
   } catch {
     Write-Host ("   no picture ({0}): {1}" -f $name, (Clean $_.Exception.Message))
+    return $false
+  }
+}
+
+# the picture of ONE window, drawn by the window itself: it does not depend on what covers the screen
+function Save-Window($window, [string]$name) {
+  try {
+    $size = [SogWindows]::Size([IntPtr]$window.Handle)
+    if ($size[0] -lt 8 -or $size[1] -lt 8 -or $size[0] -gt 4096 -or $size[1] -gt 4096) { Write-Host ("      no picture of this window: its size is {0} x {1}" -f $size[0], $size[1]); return $false }
+    $picture = New-Object System.Drawing.Bitmap $size[0], $size[1]
+    $pen = [System.Drawing.Graphics]::FromImage($picture)
+    $surface = $pen.GetHdc()
+    $drawn = [SogWindows]::Draw([IntPtr]$window.Handle, $surface)
+    $pen.ReleaseHdc($surface)
+    $path = Join-Path $Out $name
+    $picture.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $pen.Dispose(); $picture.Dispose()
+    Write-Host ("      picture of this window: {0}, {1} x {2}, {3} bytes, SHA-256 {4}; the window drew itself: {5}" -f $name, $size[0], $size[1], (Get-Item -LiteralPath $path).Length, (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.Substring(0, 16).ToLower(), $drawn)
+    return $true
+  } catch {
+    Write-Host ("      no picture of this window: {0}" -f (Clean $_.Exception.Message))
     return $false
   }
 }
@@ -186,9 +220,15 @@ foreach ($moment in @(@(8, 'screen-1-after-8s.png'), @(12, 'screen-2-after-20s.p
   $now = Get-Windows
   $new = @($now | Where-Object { -not $known.ContainsKey([string]$_.Handle) })
   if ($new.Count -eq 0) { Write-Host '   no window appeared since the installer was opened' }
+  $n = 0
   foreach ($w in $new) {
     Write-Host ("   NEW window: [{0}] class {1}, program {2}" -f (Clean $w.Title 120), (Clean $w.Kind 60), (Clean $w.Name 40))
     Read-Words $w
+    # the console of the program that opens the file is not a window of Windows about the file: no picture of it
+    if ($w.Kind -ne 'ConsoleWindowClass' -and $n -lt 4) {
+      $n++
+      if (Save-Window $w (($moment[1] -replace '^screen-', 'window-') -replace '\.png$', ("-{0}.png" -f $n))) { $pictures++ }
+    }
   }
   if (Save-Screen $moment[1]) { $pictures++ }
 }
@@ -221,5 +261,6 @@ Remove-Item -LiteralPath $copy -Force -ErrorAction SilentlyContinue
 Say 'What this reading is'
 Write-Host ("   {0} picture(s) kept in the artifact of the job; the words above are what the windows gave." -f $pictures)
 Write-Host '   It is the screen of a machine of GitHub (an administrator account, an image in English), read once.'
+Write-Host '   No window was answered: what Windows shows AFTER an answer was not read.'
 Write-Host '   It does not prove what a pilot sees on his own Windows, and it is not an advice to him.'
 exit $script:code
