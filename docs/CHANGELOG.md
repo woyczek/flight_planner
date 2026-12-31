@@ -8,6 +8,7 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
+- Suggestion list (`frame/lib/suggest_list.js`): the option `fitBelow: true` (off by default: the other lists do not change). The list then always opens BELOW its field, never above it where it covered the small map of the route editor; its height is bounded to the visible bottom of the screen (the bottom bar `.f-tabbar` of a phone included, measured on screen) and it scrolls inside, the line reached with the arrows staying visible; while open it follows its field when the page scrolls or the window is resized (one listener set on opening and removed on closing, no timer).
 - Map, heliport without a code: when the code of the SIA list is already another record's, the code is a button that opens that record's sheet.
 - Fuel, automatic take: the line says « points FRA » when the FRA points are taken, the RAD and the FRA points together when both are, and « no other request before the next AIRAC cycle » only when the launcher counts the failure.
 - AeroDB, take of the RAD / FRA (`rad_take.js`): the state names what is taken and whether a failure is counted: `taking` (rad | fra, while the job runs), `took` (rad | fra | both, at the end) and `counted` (boolean, with a failed or refused state) are handed on in closed lists, so Carburant never writes « RAD » when only the FRA points are taken. K3690.

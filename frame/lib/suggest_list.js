@@ -14,6 +14,11 @@
 //     owns(el),         el est-il un de ces champs
 //     write(input, v)   écrit la valeur choisie dans le champ ; faux si rien n'est écrit
 //     t(row)            facultatif : le traducteur de l'écran (ctx.t) — sans lui, la ligne d'état ci-dessous n'est jamais dessinée
+//     fitBelow          facultatif, faux par défaut (les autres listes ne changent pas) : la liste s'ouvre TOUJOURS sous le champ (jamais au-dessus, où elle
+//                       recouvrirait ce qui le précède : la carte de l'éditeur de route), sa hauteur est bornée au bas visible de l'écran (la barre du bas
+//                       `.f-tabbar` du téléphone comprise, mesurée à l'écran) et elle défile dedans ; la ligne atteinte aux flèches reste visible ; tant
+//                       qu'elle est ouverte, elle suit son champ quand la page défile ou que la fenêtre change de taille (un écouteur posé à l'ouverture,
+//                       retiré à la fermeture : aucun minuteur)
 //   }
 //   api = { ticket, live, show, append, resync, reposition, close, onKey, onFocusOut, onPointerDown, onClick, input, hits, picking }
 //   show(input, hits) : hits = [{ value, label, text? }] — value, la valeur rendue au champ (data-<attr>) ; text, facultatif, ce que la ligne
@@ -55,7 +60,30 @@ export function createSuggestList(o) {
     box = () => o.body()?.querySelector(o.box) || null,
     expanded = (input, on) => {
       for (const f of o.fields() || []) f?.setAttribute('aria-expanded', on && f === input ? 'true' : 'false');
-    };
+      if (o.fitBelow === true) track(on); // la liste ouverte suit son champ
+    },
+    fits = o.fitBelow === true;
+  let tracking = false;
+
+  /** fitBelow : la liste ouverte est remise sous son champ quand la page défile (n'importe quel bloc : le défilement ne remonte pas, il se capte) ou
+   *  que la fenêtre change de taille ; le défilement de la liste elle-même n'est pas le sien. Posé à l'ouverture, retiré à la fermeture. */
+  function moved(e) {
+    if (e?.target && e.target === box()) return;
+    reposition();
+  }
+
+  function track(on) {
+    if (on === tracking) return;
+    tracking = on;
+    const f = on ? window.addEventListener : window.removeEventListener;
+    f.call(window, 'scroll', moved, {
+      capture: true,
+      passive: true
+    });
+    f.call(window, 'resize', moved, {
+      passive: true
+    });
+  }
 
   /** Ferme la liste et vide son contenu (le champ garde son focus). */
   function close() {
@@ -78,6 +106,16 @@ export function createSuggestList(o) {
       'false'));
     const input = st.input;
     if (input) i >= 0 ? input.setAttribute('aria-activedescendant', `${o.idPrefix}-${i}`) : input.removeAttribute('aria-activedescendant');
+    if (fits && i >= 0) reveal(box(), i);
+  }
+
+  /** fitBelow : la proposition `i` entièrement visible dans la liste qui défile (la liste seule défile, jamais la page). */
+  function reveal(el, i) {
+    const x = el?.querySelectorAll('[role="option"]:not([data-note])')[i];
+    if (!x || el.scrollHeight <= el.clientHeight) return;
+    const end = x.offsetTop + x.offsetHeight;
+    if (x.offsetTop < el.scrollTop) el.scrollTop = x.offsetTop;
+    else if (end > el.scrollTop + el.clientHeight) el.scrollTop = end - el.clientHeight;
   }
 
   /** SOG-0519 (l'utilisateur : la liste de « lan » collée en haut de la fenêtre, sur l'en-tête, loin du champ) : la liste se pose SOUS
@@ -96,10 +134,36 @@ export function createSuggestList(o) {
       head = Math.max(0, document.querySelector('.f-head')?.getBoundingClientRect().bottom || 0),
       below = window.innerHeight - lr.bottom,
       above = lr.top - head,
-      up = below < h && above > below,
+      up = !fits && below < h && above > below,
       top = (up ? lr.top - h : lr.bottom) - rr.top - (ref.clientTop || 0) + (ref.scrollTop || 0);
-    el.style.top = `${Math.round(top)}px`;
-    el.dataset.side = up ? 'above' : 'below';
+    if (fits) cap(el, lr.bottom);
+    put(el.style, 'top', `${Math.round(top)}px`);
+    if (el.dataset.side !== (up ? 'above' : 'below')) el.dataset.side = up ? 'above' : 'below';
+  }
+
+  /** Une écriture de style seulement si la valeur change. */
+  function put(style, k, v) {
+    if (style[k] !== v) style[k] = v;
+  }
+
+  /** fitBelow : le bas visible de l'écran à cet instant — le bas de la fenêtre (la partie que le clavier tactile laisse), ou le haut de la barre du
+   *  bas du téléphone quand elle est affichée. */
+  function visibleBottom() {
+    const vv = window.visualViewport,
+      end = vv ? Math.min(window.innerHeight, vv.offsetTop + vv.height) : window.innerHeight,
+      bar = document.querySelector('.f-tabbar'),
+      r = bar && getComputedStyle(bar).display !== 'none' ? bar.getBoundingClientRect() : null;
+    return r?.height && r.top > 0 ? Math.min(end, r.top) : end;
+  }
+
+  /** fitBelow : la hauteur de la liste bornée à la place qui reste sous le champ (8 px de marge, deux lignes au moins), la liste défile dedans. */
+  function cap(el, fieldBottom) {
+    const room = Math.floor(visibleBottom() - fieldBottom - 8),
+      natural = el.scrollHeight + el.offsetHeight - el.clientHeight, // le contenu entier, bordures comprises
+      max = natural > room ? Math.max(room, 88) : 0;
+    put(el.style, 'maxHeight', max ? `${max}px` : '');
+    put(el.style, 'overflowY', max ? 'auto' : '');
+    put(el.style, 'overscrollBehavior', max ? 'contain' : '');
   }
 
   /** Une proposition : un bouton, son numéro `i` dans l'identifiant (aria-activedescendant). */
@@ -137,7 +201,8 @@ export function createSuggestList(o) {
     if (shut) {
       el.hidden = false;
       place(el, label);
-    } else if (el.dataset.side === 'above') el.style.top = `${parseFloat(el.style.top) - (el.offsetHeight - h0)}px`; // posée au-dessus : elle remonte
+    } else if (fits) place(el, label); // bornée au bas visible : une ligne de plus peut la faire défiler
+    else if (el.dataset.side === 'above') el.style.top = `${parseFloat(el.style.top) - (el.offsetHeight - h0)}px`; // posée au-dessus : elle remonte
     expanded(input, true);
     return hits.length;
   }
@@ -163,6 +228,7 @@ export function createSuggestList(o) {
   function reposition() {
     const el = box(),
       label = st.input?.closest('label');
+    if (!el) track(false); // l'écran n'est plus là : l'écouteur part avec lui
     if (!el || el.hidden || !label) return false;
     place(el, label);
     return true;
