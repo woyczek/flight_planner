@@ -1351,10 +1351,10 @@ the airline's settings are read as the device holds them, without that question.
   (`areas` []). Everything else is ignored. A crossing is judged at its entry, middle and exit (the flight climbs or descends while
   crossing): the best counts. An undrawn SIGMET is matched to the FIRs the route crosses when the base can
   name them: `aerodb.firsAlong(points)` (`frame/aerodb/perimeter.js`; detected, asked once per route) → kept only if its `firId`
-  is one of the crossed FIRs' codes, folded in « n SIGMET sans zone tracée dans les FIR de la route ». Without that function, while it
+  is one of the crossed FIRs' codes, shown unfolded at the head of the list in the warning ink (« m SIGMET sans zone, non comparé(s) à la route : FIR… », « Zone non tracée : toute la FIR est à considérer. »). Without that function, while it
   answers, when part of the route is in no known FIR (`uncovered` > 0: the list may be incomplete) or when the answer rests on VATSIM
   boundaries (their licence would have to be cited on the page: not done), no sorting by FIR: those valid during the flight (margin
-  included) and overlapping the flight's altitudes are folded in « n SIGMET sans zone tracée, valables pendant le vol » with their FIR name.
+  included) and overlapping the flight's altitudes are folded under the same title « m SIGMET sans zone, non comparé(s) à la route : FIR… ».
 - **A partial read** (the frame's contract, 23 Dec 2026): when one family answers and not the other, `ctx.weather.sigmet` returns the
   items read with `missing: ['airsigmet']` or `['isigmet']` and does not throw; it throws only when no family gave anything; with
   `cacheOnly` and nothing kept it returns `items: []`, `at: 0`. A partial read never passes for « no SIGMET »: the card says the missing
@@ -1376,8 +1376,10 @@ the airline's settings are read as the device holds them, without that question.
   (the message's own text, else base–top in ft), « de 112 à 187 NM après le départ, vers 11:24Z » — then a muted line (FIR name,
   validity, movement « se déplace vers 090° à 25 kt », « s'intensifie / faiblit / sans changement »), the raw text folded. `on` in the
   warning style with the sentence « Sur votre route, à votre niveau et à votre heure. », `near` muted with its reason. None
-  concerning the flight: « Aucun SIGMET sur la route à l'heure de passage (n lus, à hh:mmZ). » with the « OK » badge when the read is
-  under 30 min old; older, a muted « … dans ceux lus à hh:mmZ ».
+  concerning the flight, the head line counts (SOG-1003 lot 1, the ergonomist, 31 Dec 2026: the card accounts for everything read): « n SIGMET avec une zone : aucun ne
+  touche la route à l'heure de passage. » (n = those with a drawn area, `classify` `drawn`), else « n SIGMET avec une zone : k sur la route. »; the « OK » badge only when the
+  read is under 30 min old, k = 0 AND no SIGMET without an area is listed (m = 0), else muted. The FIRs of the title: their names (else codes), three at most, then « et k
+  autres » (`firsOf`). The source line says the total read only when n + m + the discarded (`zoneless`) make it, else « lus à hh:mmZ » alone. K3667.
 - **Two truths of the line** (ergonomist, 28 Dec 2026, from the captures): the validity says the DAY before each hour as soon as its start, its end and the passage are not all on the same UTC day (`validOf(tt, s, whenS)`, the frame's `fmtDayZ`: « valable 28/12 20:10Z – 29/12 02:10Z »; on one day, « valable 20:10Z–21:10Z » as before) — the card, the brief and the Map's section say it by this function; and the verdict sentence loses « à votre niveau » when the SIGMET gives no levels or the flight has no altitude there (`onSayOf(tt, it)`: « Sur votre route et à votre heure. »), the class `on` unchanged. For one flight the card and the brief say the same line and the same validity (one classification). F495 to F497.
 - **Recomputed, not re-read**, when the route, the level or the hour changes (`renderAloft` → `sigRender`; the classification is kept
   while the read and the points are the same). `sigmetOf()` returns `{ state, res: { items, undrawn, noLevel }, n, at }` for the flight brief.

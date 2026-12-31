@@ -100,16 +100,6 @@ export const TX = {
   usUnread: [`SIGMET des États-Unis${NN}: pas encore lus pour cette route.`, 'US SIGMETs: not read yet for this route.',
     'SIGMET der USA: für diese Route noch nicht gelesen.', 'SIGMET de Estados Unidos: aún no leídos para esta ruta.'
   ],
-  none: ['Aucun SIGMET sur la route à l’heure de passage ({n} lus, à {t}).',
-    'No SIGMET on the route at the hour of passage ({n} read, at {t}).',
-    'Kein SIGMET auf der Route zur Durchflugzeit ({n} gelesen, um {t}).',
-    'Ningún SIGMET en la ruta a la hora de paso ({n} leídos, a las {t}).'
-  ],
-  noneOld: ['Aucun SIGMET sur la route à l’heure de passage dans ceux lus à {t} ({n}).',
-    'No SIGMET on the route at the hour of passage among those read at {t} ({n}).',
-    'Kein SIGMET auf der Route zur Durchflugzeit unter den um {t} gelesenen ({n}).',
-    'Ningún SIGMET en la ruta a la hora de paso entre los leídos a las {t} ({n}).'
-  ],
   ok: ['OK', 'OK', 'OK', 'OK'],
   noLevel: ['Niveau du vol non donné : les niveaux des SIGMET ne sont pas comparés.',
     'Flight level not given: the SIGMET levels are not compared.',
@@ -143,17 +133,27 @@ export const TX = {
   levels: ['niveaux {a}', 'levels {a}', 'Höhen {a}', 'niveles {a}'],
   noLevels: ['niveaux non donnés', 'levels not given', 'Höhen nicht angegeben', 'niveles no indicados'],
   raw: ['Message brut', 'Raw message', 'Originalmeldung', 'Mensaje original'],
-  undrawn: ['{n} SIGMET sans zone tracée, valables pendant le vol', '{n} SIGMET without a drawn area, valid during the flight',
-    '{n} SIGMET ohne gezeichnete Zone, gültig während des Fluges', '{n} SIGMET sin zona trazada, válidos durante el vuelo'
+  // SOG-1003 lot 1 (l'ergonome, 31 déc. 2026 : le bloc rend compte de TOUT ce qui est lu) : la ligne de tête, n = les SIGMET avec une zone (comptés
+  // par classify), k = ceux sur la route ou proches ; puis ceux sans zone, m, non comparés à la route, avec leurs FIR (trois au plus)
+  headNone: ['{n} SIGMET avec une zone\u202f: aucun ne touche la route à l’heure de passage.',
+    '{n} SIGMET with an area: none touches the route at the time of passage.',
+    '{n} SIGMET mit Gebiet: keines berührt die Route zur Durchflugzeit.', '{n} SIGMET con zona: ninguno toca la ruta a la hora de paso.'
   ],
-  undrawnFir: ['{n} SIGMET sans zone tracée dans les FIR de la route', '{n} SIGMET without a drawn area in the route’s FIRs',
-    '{n} SIGMET ohne gezeichnete Zone in den FIR der Route', '{n} SIGMET sin zona trazada en las FIR de la ruta'
+  headOn: ['{n} SIGMET avec une zone\u202f: {k} sur la route.', '{n} SIGMET with an area: {k} on the route.',
+    '{n} SIGMET mit Gebiet: {k} auf der Route.',
+    '{n} SIGMET con zona: {k} en la ruta.'
+  ],
+  zoneless: ['{m} SIGMET sans zone, non comparé(s) à la route\u202f: {firs}',
+    '{m} SIGMET without an area, not compared with the route: {firs}',
+    '{m} SIGMET ohne Gebiet, nicht mit der Route verglichen: {firs}', '{m} SIGMET sin zona, no comparado(s) con la ruta: {firs}'
+  ],
+  firsMore: ['{l} et {k} autres', '{l} and {k} others', '{l} und {k} weitere', '{l} y {k} más'],
+  // la source sans le total, quand les comptes de la carte ne le refont pas (n + m + écartés ≠ lus)
+  sourceBare: ['aviationweather.gov · lus à {t}', 'aviationweather.gov · read at {t}', 'aviationweather.gov · gelesen um {t}',
+    'aviationweather.gov · leídos a las {t}'
   ],
   undrawnFirHint: ['Zone non tracée : toute la FIR est à considérer.', 'No area drawn: consider the whole FIR.',
     'Keine Zone gezeichnet: die gesamte FIR ist zu beachten.', 'Sin zona trazada: considere toda la FIR.'
-  ],
-  undrawnHint: ['Zone non tracée : la FIR n’est pas comparée à la route.', 'No area drawn: the FIR is not compared with the route.',
-    'Keine Zone gezeichnet: die FIR wird nicht mit der Route verglichen.', 'Sin zona trazada: la FIR no se compara con la ruta.'
   ],
   hz: {
     ts: ['Orages', 'Thunderstorms', 'Gewitter', 'Tormentas'],
@@ -303,8 +303,12 @@ export function classify(sigmets, points, {
       items: [],
       undrawn: [],
       noLevel: false,
-      byFir: !!firs // les SIGMET sans zone sont ceux des FIR traversées (sinon : tous ceux valables pendant le vol)
+      byFir: !!firs, // les SIGMET sans zone sont ceux des FIR traversées (sinon : tous ceux valables pendant le vol)
+      drawn: 0, // SOG-1003 : les SIGMET lus AVEC une zone (tous, comparés ou non)
+      zoneless: 0 // et ceux SANS zone (listés dans undrawn, ou écartés : hors du vol, de ses niveaux ou de ses FIR)
     };
+  for (const s of sigmets || [])
+    if (s) s.areas?.length ? out.drawn++ : out.zoneless++;
   if (R.pts.length < 2) return out;
   const alts = R.pts.map(p => p.altFt).filter(x => x != null),
     lo = alts.length ? Math.min(...alts) : null,
@@ -530,6 +534,18 @@ function itemHtml(h, it, mode) {
     ${h.fold({ title: tt(TX.raw), body: `<pre>${esc(s.raw || '')}</pre>` })}</div>`;
 }
 
+/** SOG-1003 lot 1 : les FIR des SIGMET sans zone, par leur nom (sinon leur code), chacune une fois, trois au plus puis « et {k} autres ». Le texte
+ *  est échappé par l'appelant, comme toute la ligne. */
+export function firsOf(tt, list) {
+  const names = [...new Set((list || []).map(s => String(s?.firName || String(s?.firId || s?.icaoId || '').toUpperCase()).trim()).filter(
+      Boolean))].sort((x, y) => x.localeCompare(y)),
+    l = names.slice(0, 3).join(', ');
+  return names.length > 3 ? tt(TX.firsMore, {
+    l,
+    k: names.length - 3
+  }) : l;
+}
+
 /** La carte « SIGMET » (voir l'en-tête). */
 export function cardHtml(h, st) {
   const {
@@ -556,30 +572,45 @@ export function cardHtml(h, st) {
       'missing'), // une lecture partielle n'est jamais dite « rien sur la route » en vert
     on = res.items.filter(x => x.cls === 'on'),
     near = res.items.filter(x => x.cls === 'near'),
-    top = `<p class="f-muted" data-sigsource>${esc(tt(TX.source, { t, n: st.n }))}${h.ageHtml(st.at / 1000)}</p>`;
+    // SOG-1003 lot 1 : n (avec une zone) + m (sans zone, listés) + les écartés (sans zone, hors du vol) refont le total lu ; sinon la source le tait
+    m = res.undrawn.length,
+    k = on.length + near.length,
+    whole = (+res.drawn || 0) + (+res.zoneless || 0) === st.n,
+    top = `<p class="f-muted" data-sigsource>${esc(whole ? tt(TX.source, { t, n: st.n }) : tt(TX.sourceBare, { t }))}${h.ageHtml(st.at / 1000)}</p>`;
   let html = (st.fail ? p('f-muted', st.fail === true ? tt(TX.failedPlain) : tt(TX.failed, {
     why: st.fail
   }), ' data-sigstate="failed"') : '') + top;
   html += lines.map(l => l.kind === 'missing' ? p('f-warn', l.text, ' data-sigmissing') : `<p data-sigus>${esc(l.text)}</p>`).join('');
   if (res.noLevel) html += p('f-muted', tt(TX.noLevel), ' data-signolevel');
-  // la phrase d'absence (verte ou atténuée) ne s'affiche JAMAIS tant que les SIGMET des États-Unis d'un vol qui les touche ne sont pas lus
-  if (!res.items.length && !usUnread) html += fresh ? `<p data-signone data-fresh="ok"><span class="f-badge" data-kind="ok">${esc(tt(TX.ok))}</span> ${esc(tt(TX.none, {
-    n: st.n,
-    t
-  }))}</p>` : p('f-muted', tt(TX.noneOld, {
-    n: st.n,
-    t
-  }), ' data-signone data-fresh="old"');
+  // la ligne de tête : les SIGMET avec une zone et ceux sur la route. « Aucun » ne se dit JAMAIS tant que les SIGMET des États-Unis d'un vol qui
+  // les touche ne sont pas lus ; le OK vert seulement quand rien n'est sur la route ET qu'aucun SIGMET sans zone ne reste à considérer (m = 0)
+  if (k || !usUnread) {
+    const say = esc(tt(k ? TX.headOn : TX.headNone, {
+      n: +res.drawn || 0,
+      k
+    }));
+    html += !k && !m && fresh ? `<p data-signone data-sighead data-fresh="ok"><span class="f-badge" data-kind="ok">${esc(tt(TX.ok))}</span> ${say}</p>` :
+      `<p${k ? '' : ' class="f-muted"'} data-sighead${k ? '' : ` data-signone data-fresh="${fresh ? 'zoneless' : 'old'}"`}>${say}</p>`;
+  }
+  // sans zone : ceux des FIR que la route traverse viennent EN TÊTE de la liste, en avertissement et dépliés (toute la FIR est à considérer) ;
+  // sans FIR connues, repliés, en encre discrète — jamais une coche verte
+  const zl = m ? tt(TX.zoneless, {
+    m,
+    firs: firsOf(tt, res.undrawn)
+  }) : '';
+  if (m && res.byFir) html += `<div data-sigundrawn data-open><p class="f-warn" data-sigzoneless>${esc(zl)}</p><p class="f-muted">${esc(tt(TX.undrawnFirHint))}</p>` +
+    res.undrawn.map(s => itemHtml(h, {
+      s,
+      fromNm: null
+    }, 'undrawn')).join('') + '</div>';
   html += on.map(x => itemHtml(h, x, 'on')).join('') + near.map(x => itemHtml(h, x, 'near')).join('');
-  if (res.undrawn.length) html += h.fold({
+  if (m && !res.byFir) html += h.fold({
     attrs: {
       'data-sigundrawn': true
     },
     key: 'sigundrawn',
-    title: tt(res.byFir ? TX.undrawnFir : TX.undrawn, {
-      n: res.undrawn.length
-    }),
-    body: `<p class="f-muted">${esc(tt(res.byFir ? TX.undrawnFirHint : TX.undrawnHint))}</p>` + res.undrawn.map(s => itemHtml(h, {
+    title: zl,
+    body: res.undrawn.map(s => itemHtml(h, {
       s,
       fromNm: null
     }, 'undrawn')).join('')

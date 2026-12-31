@@ -21203,6 +21203,51 @@ def f467(c):
          'the line in the four languages (the Map says the same)', what='languages')
 
 
+@case('K3667', 'SOG-1003 lot 1, the SIGMET card accounts for everything read: the head line counts the SIGMET with an area and those on the route (« {n} SIGMET avec une zone : '
+      'aucun ne touche la route… » / « … : {k} sur la route. »); those without an area, m, « non comparé(s) à la route » with their FIRs (three at most, then « et {k} autres »); '
+      'in the route\'s FIRs they come first, in the warning ink, unfolded; the green OK only when k = 0 and m = 0; the total of the source line only when n + m + the discarded '
+      'make it', 'K', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='The user, 31 Dec 2026: « informations contradictoires »; the ergonomist the same day (SOG-1003, her words in four languages; « (128 lus, à 15:36Z) » replaced by n '
+           'and m; agreement by the frame, plural.js agree). Invented SIGMET and FIRs')
+def k3667(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const R = await import('/modules/fuel/sigmet_route.js?v=0'), PL = await import('/frame/lib/plural.js');
+      const t = 1800000000, pts = [{ lat: 45, lon: 0, altFt: 5000, when: t }, { lat: 45, lon: 2, altFt: 5000, when: t + 1800 }, { lat: 45, lon: 4, altFt: 5000, when: t + 3600 }],
+        box = (la, lo) => [[{ lat: la - 0.3, lon: lo - 0.3 }, { lat: la - 0.3, lon: lo + 0.3 }, { lat: la + 0.3, lon: lo + 0.3 }, { lat: la + 0.3, lon: lo - 0.3 }]],
+        sg = (id, o = {}) => ({ id, firId: 'ZXXA', firName: 'ZXXA FIR', fromS: t - 600, toS: t + 7200, baseFt: null, topFt: null, hazard: 'TURB', qualifier: 'SEV', raw: id, areas: [], ...o }),
+        far = [sg('f1', { areas: box(50, 10) }), sg('f2', { areas: box(52, 12) }), sg('f3', { areas: box(54, 14) })],
+        tt = (row, v = {}) => PL.agree(String(row[0]), v, 'fr').replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m),
+        h = { tt, esc: x => String(x), distTxt: n => Math.round(n) + ' NM', ageHtml: () => '', fold: o => `<details data-fold${o.attrs?.['data-sigundrawn'] ? ' data-sigundrawn' : ''}><summary>${o.title}</summary>${o.body}</details>` },
+        card = (list, o = {}) => { const res = R.classify(list, pts, { firs: o.firs }), d = document.createElement('div');
+          d.innerHTML = R.cardHtml(h, { state: 'ok', res, n: o.n ?? list.length, at: t * 1000, nowMs: t * 1000 + 60000, missing: [] });
+          const T = e => e ? e.textContent.replace(/[\\n\\t ]+/g, ' ').trim() : null, z = d.querySelector('[data-sigzoneless]'), sig = d.querySelector('[data-sigitem]');
+          return { head: T(d.querySelector('[data-sighead]')), ok: !!d.querySelector('[data-sighead] .f-badge'), src: T(d.querySelector('[data-sigsource]')),
+            zl: T(z), zlWarn: !!z?.classList.contains('f-warn'), zlFirst: !!z && (!sig || !!(z.compareDocumentPosition(sig) & Node.DOCUMENT_POSITION_FOLLOWING)),
+            fold: T(d.querySelector('details[data-sigundrawn] > summary')) }; };
+      return {
+        none: card(far),
+        on: card([...far, sg('on1', { areas: box(45, 2) })]),
+        zlFir: card([...far, sg('z1')], { firs: ['ZXXA'] }),
+        zlTwo: card([...far, sg('z1'), sg('z2', { firId: 'ZXXB', firName: '' })]),
+        many: card(['A', 'B', 'C', 'D', 'E'].map(k => sg('z' + k, { firId: 'ZXX' + k, firName: '' }))),
+        short: card(far, { n: 10 })
+      };
+    }""")
+    n = '\u202f'
+    c.eq([got['none']['head'], got['none']['ok'], got['none']['src']], ['OK 3 SIGMET avec une zone' + n + ': aucun ne touche la route à l’heure de passage.', True,
+         'aviationweather.gov · lus à 08:00Z (3 SIGMET)'], 'none on the route, none without an area: the green OK, n counts those with an area (red before: « Aucun SIGMET sur la route… (3 lus, à …) »)',
+         what='none')
+    c.eq([got['on']['head'], got['on']['ok']], ['4 SIGMET avec une zone' + n + ': 1 sur la route.', False], 'one on the route: k said, never the OK', what='on')
+    c.eq([got['zlFir']['head'], got['zlFir']['ok'], got['zlFir']['zl'], got['zlFir']['zlWarn'], got['zlFir']['fold']],
+         ['3 SIGMET avec une zone' + n + ': aucun ne touche la route à l’heure de passage.', False, '1 SIGMET sans zone, non comparé à la route' + n + ': ZXXA FIR', True, None],
+         'one without an area in a FIR of the route: at the head, in the warning ink, unfolded, agreed in the singular; never the green OK (red before: the OK and a fold)', what='zoneless FIR')
+    c.eq([got['zlTwo']['fold'], got['zlTwo']['ok']], ['2 SIGMET sans zone, non comparés à la route' + n + ': ZXXA FIR, ZXXB', False],
+         'FIRs unknown: folded, agreed in the plural, the FIR by its name else its code; no OK', what='zoneless folded')
+    c.eq(got['many']['fold'], '5 SIGMET sans zone, non comparés à la route' + n + ': ZXXA, ZXXB, ZXXC et 2 autres', 'three FIRs at most, then « et {k} autres »', what='firs')
+    c.eq(got['short']['src'], 'aviationweather.gov · lus à 08:00Z', 'n + m + the discarded do not make the total read: the source line drops it', what='total')
+
+
 @case('F468', 'SIGMET without a drawn area are sorted by the FIRs the route crosses when the caller gives them; an unknown or EMPTY list sorts nothing, so no '
       'SIGMET disappears silently', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
       rule='modules/fuel SPEC 11 bis: classify(..., { firs }) keeps of the SIGMET without a drawn area those whose FIR is one of the route\'s (aerodb.firsAlong), whatever the '
@@ -21217,17 +21262,18 @@ def f468(c):
       // a, c : la FIR de la route (c en minuscules) ; b : une autre FIR ; d : sans code ; e : hors des heures du vol ; f : au-dessus des niveaux du vol
       const list = [u('a', 'ZZZF'), u('b', 'ZZZG'), u('c', 'zzzf'), u('d', null), u('e', 'ZZZF', { fromS: t + 90000, toS: t + 99000 }), u('f', 'ZZZF', { baseFt: 20000 })];
       const h = { tt: (row, v = {}) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m), esc: x => String(x), distTxt: n => Math.round(n) + ' NM', ageHtml: () => '',
-        fold: o => o.attrs?.['data-sigundrawn'] ? '[' + o.title + '|' + o.body.match(/<p class="f-muted">(.*?)<\\/p>/)[1] + ']' : '' };
-      const of = opt => { const res = R.classify(list, pts, opt);
-        return { ids: res.undrawn.map(s => s.id).join(''), byFir: res.byFir,
-          fold: R.cardHtml(h, { state: 'ok', res, n: 6, at: t * 1000, nowMs: t * 1000 + 60000, missing: [] }).match(/\\[.*?\\]/)?.[0] ?? null }; };
+        fold: o => o.attrs?.['data-sigundrawn'] ? '[' + o.title + ']' : '' };
+      const of = opt => { const res = R.classify(list, pts, opt), html = R.cardHtml(h, { state: 'ok', res, n: 6, at: t * 1000, nowMs: t * 1000 + 60000, missing: [] });
+        return { ids: res.undrawn.map(s => s.id).join(''), byFir: res.byFir, fold: html.match(/\\[.*?\\]/)?.[0] ?? null,
+          head: html.match(/data-sigzoneless>(.*?)<\\/p>/)?.[1] ?? null }; };
       return { none: of(undefined), one: of({ firs: ['ZZZF'] }), other: of({ firs: ['ZZZH'] }), empty: of({ firs: [] }) };
     }""")
-    c.eq(got['none'], {'ids': 'abcd', 'byFir': False, 'fold': '[4 SIGMET sans zone tracée, valables pendant le vol|Zone non tracée : la FIR n’est pas comparée à la route.]'},
-         'no list: every SIGMET valid during the flight at its levels stays, and the fold says the FIR is not compared', what='no list')
-    c.eq(got['one'], {'ids': 'ac', 'byFir': True, 'fold': '[2 SIGMET sans zone tracée dans les FIR de la route|Zone non tracée : toute la FIR est à considérer.]'},
-         'the route\'s FIR given: its SIGMET only (whatever the case of the code), never the one outside the hours or above the levels', what='one FIR')
-    c.eq(got['other'], {'ids': '', 'byFir': True, 'fold': None}, 'another FIR: none kept, no fold', what='other FIR')
+    # SOG-1003 lot 1, CHANGED EXPECTATION (the ergonomist, 31 Dec 2026): the title says « non comparé(s) à la route » and the FIRs; in the route's FIRs, unfolded at the head
+    c.eq(got['none'], {'ids': 'abcd', 'byFir': False, 'fold': '[4 SIGMET sans zone, non comparé(s) à la route\u202f: ZZZF, ZZZG]', 'head': None},
+         'no list: every SIGMET valid during the flight at its levels stays, folded, the fold says they are not compared and names their FIRs', what='no list')
+    c.eq(got['one'], {'ids': 'ac', 'byFir': True, 'fold': None, 'head': '2 SIGMET sans zone, non comparé(s) à la route\u202f: ZZZF'},
+         'the route\'s FIR given: its SIGMET only (whatever the case of the code), never the one outside the hours or above the levels; at the head, unfolded', what='one FIR')
+    c.eq(got['other'], {'ids': '', 'byFir': True, 'fold': None, 'head': None}, 'another FIR: none kept, no fold', what='other FIR')
     c.eq(got['empty'], got['none'], 'an EMPTY list is not « no FIR »: nothing is sorted, the four stay', what='empty list')
 
 
