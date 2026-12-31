@@ -7,6 +7,7 @@
 //   envOf(context, base, { dep }) -> { first, head, here, prev, rule, airway, model }
 //   rowsFor(context, env, pool, mode) -> { title, rows, first } (first: the row Enter or Tab takes, -1 for none)
 //   applyRow(text, context, row) -> { text, caret, end, mode }
+//   glueSlash(taken, value) -> the field once a « / » typed after a line taken is put against its point
 //   halfRead(text, { dep, arr }) -> [{ word, why: 'vfr' | 'ignored' | 'speed' }]
 //   sayGroup(group) -> what a speed and level group means, in French
 //   pointNames(base, text, picked) -> Map(coordinates written -> the name of the reporting point there)
@@ -613,7 +614,10 @@ function write(text, ctx, word, {
     glue = space && from === to && tail && !/^\s/.test(tail) ? ' ' : '',
     out = text.slice(0, from) + lead + word + glue + tail,
     at = from + lead.length + word.length;
-  if (space) return settle(out, at, jump);
+  if (space) return {
+    ...settle(out, at, jump),
+    after: at // the end of the word written
+  };
   return {
     text: out,
     caret: at,
@@ -701,6 +705,23 @@ export function applyRow(text, ctx, row) {
     default:
       return null;
   }
+}
+
+/** The line just taken was a point and what comes next starts with « / » (typed, pasted, or given whole by a phone
+ *  keyboard): the space the line added is taken back and the group stands against the point. `taken`: { text, caret, end,
+ *  after } as the line left the field; `value`: the field once the sign is in. A hole that followed stays.
+ *  -> { text, caret } | null when it is another gesture. */
+export function glueSlash(taken, value) {
+  if (!taken) return null;
+  const head = taken.text.slice(0, taken.caret),
+    rest = taken.text.slice(taken.end),
+    typed = value.slice(head.length, value.length - rest.length);
+  if (!typed.startsWith('/') || value !== head + typed + rest) return null;
+  const tail = taken.text.slice(taken.after);
+  return {
+    text: taken.text.slice(0, taken.after) + typed + (tail === ' ' ? '' : tail),
+    caret: taken.after + typed.length
+  };
 }
 
 // ---------------------------------------------------------------- the name of a point written as coordinates

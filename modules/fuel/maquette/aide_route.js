@@ -7,6 +7,9 @@ import {
   icaoCoord
 } from '../../../frame/lib/route_text.js';
 import {
+  placeWord
+} from '../fpl.js';
+import {
   routeModel,
   flightRules
 } from '../../../frame/lib/route_model.js';
@@ -33,7 +36,8 @@ import {
   sayNamed,
   plain,
   unquote,
-  closedNames
+  closedNames,
+  glueSlash
 } from './aide_route_complete.js';
 import {
   drawMap
@@ -72,13 +76,15 @@ let db, real, ctx, env, pool, view = {
   readText = null,
   named = new Map(), // coordinates of the field -> the name of the reporting point there
   before = null, // the text a template replaced
+  taken = null, // the field as the last point taken left it: a « / » typed next goes against it
   spots = [], // where the places stand on the map
   frame = {
     z: 1,
     dx: 0,
     dy: 0,
-    text: ''
-  }; // the zoom and shift of the map, kept while the route does not change
+    box: null,
+    seen: new Set()
+  }; // the frame of the map and the zoom and shift the pilot gave it (aide_route_map.js keeps it)
 let names = new Set(); // the closed quoted names of the field already asked for
 const pools = new Map(),
   aerodromes = new Map(), // identifier -> is it an aerodrome of the base
@@ -281,13 +287,6 @@ async function paintMap(turn) {
   const way = mark?.route || (open && env?.airway) || '',
     ray = open ? (mark?.ray ? mark : rows.find(r => r.ray)) : null,
     beacon = ray && pool.places.find(p => p.kind === 'navaid' && ray.main.startsWith(p.id));
-  const written = finished();
-  if (written !== frame.text) Object.assign(frame, {
-    z: 1,
-    dx: 0,
-    dy: 0,
-    text: written
-  });
   $('tip').hidden = true;
   spots = drawMap(svg, {
     dots: (pool?.places || []).filter(p => p.sub !== 'ADHP'), // procedure points are listed when asked by name only
@@ -410,7 +409,11 @@ async function radialLines(m) {
 function noCode(text) {
   const words = text.toUpperCase().split(/[\s,]+/).filter(Boolean),
     isCoord = w => tokenize(w)?.[0]?.kind === 'coord',
-    say = w => [w, (picked.get(w) || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()].filter(Boolean).join(' '),
+    // the suite's own rule for item 18 (fpl.js): the position, then the name without accents nor hyphens
+    say = w => placeWord({
+      ...tokenize(w)[0],
+      name: picked.get(w) || ''
+    }),
     out = [];
   if (words.length > 1 && isCoord(words[0])) out.push(`Départ sans code : au plan de vol, case 13 « ZZZZ » et case 18 « DEP/${say(words[0])} ».`);
   if (words.length > 1 && arrivals.has(words.at(-1))) out.push(`Arrivée sans code : case 16 « ZZZZ » et case 18 « DEST/${say(words.at(-1))} ».`);
@@ -474,6 +477,7 @@ function take(i, at = ctx) {
   open = true;
   if (out.caret !== null) put(out.text, out.caret, out.end);
   else ta.focus();
+  taken = ['place', 'dist'].includes(row.type) && out.caret !== null ? out : null;
   // the arrival written ends the route: the list closes
   if ((row.place?.kind === 'ad' && at.before.trim() || destination && row.place) && !holesOf(ta.value).length) open = false;
   refresh();
@@ -554,6 +558,9 @@ const toMap = () => {
 
 ta.addEventListener('input', ev => {
   if (writing) return;
+  const glued = glueSlash(taken, ta.value);
+  taken = null;
+  if (glued) put(glued.text, glued.caret, glued.caret);
   open = true;
   const c = contextAt(ta.value, ta.selectionStart, ta.selectionEnd);
   typing = c.prefix ? c.start : null;
@@ -684,6 +691,7 @@ $('zoomOut').addEventListener('click', () => zoom(.625));
 // ---------------------------------------------------------------- the templates, the help, the base
 /** A skeleton with holes; the departure and the arrival already written are kept. */
 async function template(kind) {
+  frame.box = null;
   const old = ta.value,
     {
       dep,
@@ -705,6 +713,7 @@ async function template(kind) {
 $('tplY').addEventListener('click', () => template('Y'));
 $('tplZ').addEventListener('click', () => template('Z'));
 $('clear').addEventListener('click', () => {
+  frame.box = null;
   if (ta.value.trim()) before = ta.value;
   $('undo').hidden = before === null;
   mode = null;

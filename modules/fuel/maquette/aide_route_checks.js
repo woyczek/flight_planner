@@ -23,7 +23,8 @@ import {
   pointNames,
   sayNamed,
   unquote,
-  closedNames
+  closedNames,
+  glueSlash
 } from './aide_route_complete.js';
 
 const DEP = 'LFXC',
@@ -313,6 +314,23 @@ export async function runChecks() {
     ck('an apostrophe inside a single-quoted name does not close it', contextAt("'L'Aig", 6).prefix === "'L'AIG");
     ck('closed quoted names are found, an open one is not', closedNames(`LFXC 'Pont Br' N0120 "Lac" 'Po`).map(n => n.word).join('|') ===
       `'Pont Br'|"Lac"`);
+    p.set('LFXC ');
+    await p.type('ROCH');
+    const out = applyRow(p.s.text, p.s.ctx, p.s.view.rows[p.s.view.first]),
+      typed = `${out.text.slice(0, out.caret)}/${out.text.slice(out.end)}`;
+    ck('a « / » typed after a line taken stands against the point', glueSlash(out, typed)?.text === 'LFXC ROCHE/', glueSlash(out,
+      typed)?.text);
+    ck('…so does a whole group put in at once', glueSlash(out, `${out.text.slice(0, out.caret)}/N0140F080${out.text.slice(out.end)}`)
+      ?.text === 'LFXC ROCHE/N0140F080');
+    ck('another sign typed there is left alone', !glueSlash(out, `${out.text}A`));
+    const hole = {
+      text: 'LFXC ROCHE ‹point› LFXD',
+      caret: 11,
+      end: 18,
+      after: 10
+    };
+    ck('…and a hole that followed stays', glueSlash(hole, 'LFXC ROCHE / LFXD')?.text === 'LFXC ROCHE/ ‹point› LFXD', glueSlash(hole,
+      'LFXC ROCHE / LFXD')?.text);
     const before = contextAt('LFXC ‹arrivée›', 5);
     ck('the cursor before a hole writes a new word there', !before.hole && !before.word, JSON.stringify(before.hole));
   });
