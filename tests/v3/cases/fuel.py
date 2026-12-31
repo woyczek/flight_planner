@@ -25293,6 +25293,7 @@ def k3679(c):
       rule='The relay and the ergonomist, 31 Dec 2026: the map of 310 px pushed « Auto » under the bottom bar of a phone on an empty base '
       '(K3308, K3309); red before: the empty map stands open')
 def k3695(c):
+    c.page.set_viewport_size({'width': 390, 'height': 740})   # a short phone screen: the bar starts at 683 px
     docs = flight_docs()
     for d in docs:
         if d[0].endswith('current_flight.json'):
@@ -25305,6 +25306,15 @@ def k3695(c):
     c.settle()
     c.eq(c.js(state), 'false', 'nothing to draw: folded', what='bare')
     c.eq((c.doc('cache/fuel/ui.json') or {}).get('routeMapFolded'), None, 'a fold of the screen is not a choice of the pilot', what='unkept')
+
+    # on a phone, the page at the top: the button on the line of the title « Route », the field and « Auto » whole above the bar
+    c.js("() => window.scrollTo(0, 0)")
+    box = c.js(f"""(() => {{ const r = s => document.querySelector(s).getBoundingClientRect(), t = r('{FUEL} [data-block=route] h2'),
+      b = r('{FUEL} [data-do=rstrip]'), bar = document.querySelector('.f-tabbar').getBoundingClientRect().top;
+      return {{ title: b.top < t.bottom && b.bottom > t.top && b.left >= t.right - 1,
+        field: Math.round(r('{FUEL} [data-k=rtext]').bottom - bar), auto: Math.round(r('{FUEL} [data-do=rauto]').bottom - bar) }} }})()""")
+    c.ok(box['title'] and box['field'] <= 0 and box['auto'] <= 0, box,
+         'the fold button on the line of the title; field and « Auto » above the bottom bar, nothing scrolled', what='above the bar')
 
     def outside(text):
         # the route changed by something else than the field having the cursor
