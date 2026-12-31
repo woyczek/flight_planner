@@ -8,6 +8,7 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
+- AeroDB: a HELIPORT chart opened in the Map (the VACH folder of the SIA atlas, `AD-3.<LFnnn or ICAO>.pdf`) is now kept like a VAC, in `data/local/vac/<cycle>/` under its AD-3 name (the VAC folder keeps its AD-2 names, never crossed): `chart_keep.place()` had no place for it, so it stayed in the cache and the page « Planches » said « original absent de ce poste : rouvrez la carte » for ever (Bordeaux Pellegrin). K3660.
 - Map, VFR: a track found on the VAC now shows the direction arrows read on the chart, like a reviewed track; without them it keeps the head at its end when the sense is known (case K3646).
 - AeroDB, the charts of the eAIP: a track found on a VAC now carries the direction signs the reader already read (`arrows`: tip and unit direction in page points, 16 at most, ambiguous ones dropped), revalidated by the launcher and served to the Map PLACED by the same calage as the segments (`arrows: [{ at: [lon, lat], azimuth }]`). HELD: it touches `TOOL_FILES`, so it makes every station read its charts again once; it goes in ONE train with the other reader changes (case K3581).
 - AeroDB: the blanks inside the frame of a chart (the inset of a hospital heliport chart, read by the author's `vac_embedded_panels`) cover half of that frame at the most, together; beyond, the record is refused and the map stays whole (Sécurisation's remark on the inset commit; cases K3656, K3657).

@@ -14103,3 +14103,46 @@ def k3657(c):
     c.eq(ok(cal(*two)), False, 'the corner blanks count TOGETHER (two that each pass and that together cover more than half are refused)', what='together')
     under = [50.0, 475.0, 400.0, 560.0]
     c.eq(ok({**cal(under), 'mapFrameBoundsPdf': [50.0, 120.0, 400.0, 470.0]}), True, 'a blank under the map is not bound by it', what='under')
+
+
+@case('K3660', "A HELIPORT chart opened in the Map is kept like a VAC (SOG-0999, tools/chart_keep.py): the address of the VACH folder of the atlas (`…/Atlas-VAC/PDF_AIPparSSection/VACH/AD/AD-3.<LFnnn or ICAO>.pdf`) has a place in data/local/vac/<cycle>/ under its own AD-3 name, the VAC folder keeps its AD-2 names, and the two are NEVER crossed (an AD-3 name in the VAC folder, an AD-2 name in the VACH folder: no place); the copy goes there ONCE, is found again (`locate`), is listed as a VACH chart, and its original is served from there (before: no place, the chart stayed in the cache, and the page « Planches » said « original absent de ce poste : rouvrez la carte » for ever)",
+      'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the user, 31 Dec 2026 (Bordeaux Pellegrin, the two pages of its VACH: « original absent de ce poste : rouvrez la carte » and nothing was taken again) ; the Relais: « une VACH ouverte est gardée, relue et servie comme une VAC (nom AD-3 et dossier VACH, chacun avec le sien, jamais croisés) » ; invented heliport and aerodrome, a temporary workstation, never his Downloads or data/")
+def k3660(c):
+    import sys
+    import tempfile
+    from pathlib import Path
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import aero_chart_local as L
+    import aero_charts as A
+    import chart_keep as K
+    web = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection'
+    heli, hosp, vac = f'{web}/VACH/AD/AD-3.LF999.pdf', f'{web}/VACH/AD/AD-3.LFZZ.pdf', f'{web}/VAC/AD/AD-2.LFZZ.pdf'
+    crossed = [f'{web}/VAC/AD/AD-3.LF999.pdf', f'{web}/VACH/AD/AD-2.LFZZ.pdf', f'{web}/VACH/AD/AD-3.LF9.pdf', f'{web}/VACH/AD/AD-3.LF99999.pdf', f'{web}/VACH/AD/../VAC/AD/AD-3.LF999.pdf',
+               f'{web}/VACHX/AD/AD-3.LF999.pdf', heli.replace('26_NOV', '27_NOV')]
+    c.eq([[K.place(u) for u in (heli, hosp, vac)], [K.place(u) for u in crossed]],
+         [[('vac', '2026-11-26', 'AD-3.LF999.pdf', 'LF999'), ('vac', '2026-11-26', 'AD-3.LFZZ.pdf', 'LFZZ'), ('vac', '2026-11-26', 'AD-2.LFZZ.pdf', 'LFZZ')], [None] * len(crossed)],
+         'the VACH folder has a place for its AD-3 names, the VAC folder for its AD-2 names; crossed names, a short or long code, « .. », another folder, a date that is not the cycle of the address: no place (red before: the VACH address had none)', what='place')
+    with tempfile.TemporaryDirectory(prefix='sog-k3660-') as tmp:
+        data = Path(tmp) / 'data'
+        (data / 'local' / 'vac' / '2026-11-26').mkdir(parents=True)
+        cached = Path(tmp) / 'cached.pdf'
+        cached.write_bytes(b'%PDF-1.4 invented heliport chart')
+        got = [K.keep(str(data), heli, str(cached)), K.keep(str(data), heli, str(cached))]
+        file = data / 'local' / 'vac' / '2026-11-26' / 'AD-3.LF999.pdf'
+        c.eq([got, file.is_file(), K.locate(str(data), heli) == str(data.resolve() / 'local' / 'vac' / '2026-11-26' / 'AD-3.LF999.pdf'), K.locate(str(data), hosp)],
+             [['vac/2026-11-26/AD-3.LF999.pdf'] * 2, True, True, None], 'the heliport chart goes into data/local/vac/<cycle>/ under its AD-3 name once; the second click finds it; another heliport is not there', what='keep')
+        listed = [x for x in L.listing(str(data), '2026-12-31', A.Counts()) if x[0].endswith('LF999.pdf')]
+        c.eq(listed, [('vac/2026-11-26/AD-3.LF999.pdf', 'LF999', 'VACH', 'AD-3.LF999')], 'the listing takes it as a VACH chart of the heliport', what='listing')
+        asked = []
+
+        def reader(originals, cancelled):
+            asked.append(sorted(Path(p).name for p in originals.values()))
+            return {'pages': {s: 1 for s in originals}, 'native': {}, 'geometry': {}, 'counts': []}
+        done = K.add(str(data), reader, lambda vacs, cancelled: ({}, []))
+        pages = A.parse((data / 'local/charts/pages.json').read_bytes())['pages']
+        got = A._original_bytes(str(data), pages[0]['sha256'], file.stat().st_size) if pages else None
+        c.eq([asked, done.get('added') if isinstance(done, dict) else done, [(e['title'], e['cycle']) for e in pages], got], [[['AD-3.LF999.pdf']], 1, [('AD-3.LF999', '2026-11-26')], (None, file.read_bytes())],
+             'the read takes the heliport chart, its page is in the file of pages, and its original is served from the place (before: « original absent de ce poste »)', what='original')

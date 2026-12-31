@@ -32,7 +32,7 @@ import safe_json
 HOST = 'www.sia.aviation-civile.gouv.fr'
 DISC = r'/(?:media/)?dvd/eAIP_(\d{2})_([A-Z]{3})_(\d{4})/'
 FORM_EAIP = re.compile(DISC + r'[A-Z0-9_-]{2,20}/AIRAC-(\d{4}-\d{2}-\d{2})/html/eAIP/Cartes/([A-Z0-9]{4})/([^/]+)', re.ASCII)
-FORM_VAC = re.compile(DISC + r'Atlas-VAC/PDF_AIPparSSection/VAC/AD/([^/]+)', re.ASCII)
+FORM_VAC = re.compile(DISC + r'Atlas-VAC/PDF_AIPparSSection/(VACH?)/AD/([^/]+)', re.ASCII)      # the VAC folder holds the AD-2 charts, the VACH folder the AD-3 charts (the heliports): each with its own name, never crossed
 MONTHS = ('JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC')
 CEILING = 2048 * 1024 * 1024       # all the copies made by clicks, together (2 GiB since 17 Dec 2026)
 BUILDS = 3          # builds tried for one burst of charts: a PDF that no reader takes is not read again and again
@@ -79,9 +79,9 @@ def place(url):
         m = FORM_VAC.fullmatch(path)
         if not m:
             return None
-        day, month, year, last = m.groups()
+        day, month, year, atlas, last = m.groups()
         airac = folder = None
-        root, pattern = 'vac', L.VAC_NAME
+        root, pattern = 'vac', L.VACH_NAME if atlas == 'VACH' else L.VAC_NAME      # a heliport chart is kept like a VAC, in the same place (the package copies it there too)
     if month not in MONTHS:
         return None
     cycle = f'{year}-{MONTHS.index(month) + 1:02d}-{day}'
@@ -286,7 +286,7 @@ def _room(data, rel, size):
         for r in sorted((r for r in have if r in copies), key=lambda r: (copies[r][1], r)):
             root, cycle, name = r.split('/')
             path = os.path.join(base, 'local', root, cycle, name)
-            chart = (L.EAIP_NAME if root == 'eaip' else L.VAC_NAME).fullmatch(name)
+            chart = L.EAIP_NAME.fullmatch(name) if root == 'eaip' else L.VAC_NAME.fullmatch(name) or L.VACH_NAME.fullmatch(name)
             if not chart or (root, name) in listed or not A._chain_ok(data, ('local', root, cycle)) or A._lstat_file(path, A.MAX_ORIGINAL) is None or _sha(path) != copies[r][0]:
                 continue
             if protected(path, spared):
