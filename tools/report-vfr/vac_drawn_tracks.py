@@ -188,6 +188,10 @@ def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),read
             raise
         symbols=classify(fragments,arrows,cs,native,sha256=sha256,page=page,kind=kind,budget=budget)
     else:symbols={'references':[],'excluded':[],'stats':{'work':0}}
+    replacements={x['fragment']:x for x in symbols.get('straightened',[])}
+    for f in fragments:
+        if f['id'] in replacements:
+            proof=replacements[f['id']];f['points']=[proof['startPdf'],proof['endPdf']];f['symbolProof']=copy.deepcopy(proof)
     by_fragment={f['id']:f for f in fragments}
     for r in symbols['references']:
         f=by_fragment[r['source']['fragment']];r['source']['ink']=f['ink']
@@ -283,6 +287,7 @@ def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),read
     out={'schema':SCHEMA,'sha256':sha256,'page':page,'chartKind':kind,'cycle':cycle,'reader':{'name':'vac_auto','version':reader_version,'schema':SCHEMA},'traces':[],'entryIndications':pre_entries,'legends':legends,'unresolved':unresolved+unqualified_marks,'unread':[],'requiresReview':True,'stats':{'inputNodes':nodes,'inputCharacters':chars,'sourceFragments':source_fragment_count,'sourcePoints':source_sample_count,'sourceWords':len(words['words']),'unreadWords':len(rejected),'masks':len(ms),'traces':0,'entryIndications':0,'reconstructions':0,'work':0}}
     if native is not None:
         out['pointReferences']=symbols['references'];out['cartographicSymbols']=symbols['excluded'];out['stats']['cartographicChecks']=symbols['stats']['work']
+    if symbols.get('straightened'):out['pointReferenceExtensions']=symbols['straightened']
     if symbols['excluded']:out['unread'].append('cartographic-box-unqualified')
     out['unresolved'].extend(rejected)
     native_refusals=set()
@@ -308,7 +313,7 @@ def read(tracks,words,glyphs,*,sha256,page,kind,text,additional=(),turns=(),read
             budget.charge();source=row.get('source') or {};r=[source.get('turnRef'),*source.get('turnRefs',[])]
             if any(ref in r or ref.split(':')[0] in r for ref in refs):hands.append(row['hand']);runways.add(row['runway'])
         metadata.update(hands=sorted(set(hands)),runways=sorted(runways))
-        source={'sha256':sha256,'page':page,'cycle':cycle,'fragments':refs,'ink':ink,'strokePatterns':[{'fragment':f['id'],'pattern':f['strokePattern'],'widthPdfPt':f['strokeWidthPt'],'captureFamily':f['captureFamily']} for f in parts]}
+        source={'sha256':sha256,'page':page,'cycle':cycle,'fragments':refs,'ink':ink,**({'symbolReferences':[f['symbolProof'] for f in parts if 'symbolProof'in f]} if any('symbolProof'in f for f in parts) else {}),'strokePatterns':[{'fragment':f['id'],'pattern':f['strokePattern'],'widthPdfPt':f['strokeWidthPt'],'captureFamily':f['captureFamily']} for f in parts]}
         entry=_entry(chain,fragments,arrows,metadata,budget) if re.search(r'VISUAL\s+LANDING|ATTERRISSAGE\s+[AÀ]\s+VUE',text,re.I) or kind=='VACH' else None
         if entry is not None:
             _entry_runway_binding(entry,metadata,set(refs),turns,sha256,page,kind,objects,budget)

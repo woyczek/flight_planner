@@ -5,14 +5,14 @@ No AeroDB, prior output, network, clock or implicit position/datum.
 """
 import json,math,re,sys
 from pathlib import Path
-VERSION=1
+VERSION=2
 MAX_ROWS=64
 MAX_OUTPUT=64000
 REASONS=('page-image','source-bound','source-unread')
 REF=re.compile(r'[CL][0-9]{1,6}:[0-9]{1,4}')
 
 def check(v,*,sha256=None,page=None):
-    if not isinstance(v,dict) or set(v)!={'schema','reader','sha256','page','cycle','verdict','reason','rows'} or type(v['schema'])is not int or v['schema']!=1 or not isinstance(v['reader'],dict) or type(v['reader'].get('version'))is not int or v['reader']!={'name':'chart_reference_facts','version':VERSION}:raise ValueError('chart reference shape')
+    if not isinstance(v,dict) or set(v)!={'schema','reader','sha256','page','cycle','verdict','reason','rows'} or type(v['schema'])is not int or v['schema']!=1 or not isinstance(v['reader'],dict) or type(v['reader'].get('version'))is not int or set(v['reader'])!={'name','version'} or v['reader'].get('name')!='chart_reference_facts' or v['reader']['version'] not in (1,VERSION):raise ValueError('chart reference shape')
     if not isinstance(v['sha256'],str) or not re.fullmatch('[a-f0-9]{64}',v['sha256']) or type(v['page'])is not int or not 1<=v['page']<=2000 or sha256 is not None and v['sha256']!=sha256 or page is not None and v['page']!=page:raise ValueError('chart reference identity')
     if v['verdict'] not in ('read','unread') or (v['reason'] is not None if v['verdict']=='read' else v['reason'] not in REASONS) or not isinstance(v['rows'],list) or len(v['rows'])>MAX_ROWS or v['verdict']=='unread' and v['rows']:raise ValueError('chart reference verdict')
     if v['cycle'] is not None:
@@ -60,6 +60,8 @@ def read(page,resources,*,sha256,number):
         for r in facts['references']:
             target=r.get('target');stem=r['stem']
             rows.append({'fragment':r['source']['fragment'],'target':target['id'] if target else None,'labelBoxPdf':target['label']['box'] if target else None,'startPdf':stem['startPdf'],'endPdf':stem['endPdf'],'axisPdf':stem['axisPdf'],'symbolPointsPdf':r['source']['symbolPointsPdf'],'drawable':False,'requiresReview':True})
+        for r in facts.get('straightened',[]):
+            rows.append({'fragment':r['fragment'],'target':None,'labelBoxPdf':None,'startPdf':r['startPdf'],'endPdf':r['endPdf'],'axisPdf':r['axisPdf'],'symbolPointsPdf':r['symbolPointsPdf'],'drawable':False,'requiresReview':True})
         out.update(verdict='read',reason=None,rows=rows)
         return check(out)
     except ValueError as error:

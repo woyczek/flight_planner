@@ -1,5 +1,17 @@
 # eAIP reader roadmap and session handoff
 
+## Current corrections: native reference stems
+
+Bordeaux Pellegrin, retained original AD 3 APP 01, 14 July 2022: three long
+reference signs terminate at their same-page triangular markers, not at the
+zigzag. All endpoints remain source candidates requiring georeferencing review.
+Shared detection reaches VAC/VACH ordinary track transport and IAC/SID/STAR plan
+metadata; it creates no flight-coding waypoint or permission. No base lookup.
+The previous 12-AD panel plus LFRS VACH preserves its facts with the epoch held
+equal. Originals remain under data/local/reader-session/bordeaux-reference-inset.
+E:/DEFA-new is read-only. No install, noreg, browser or push. LFSB stays debt.
+
+
 ## Current extension: Netherlands SID/STAR from shared HTML kernels
 
 | Scope | AWY / points | SID | STAR | APP | Watch / next |
@@ -16,11 +28,11 @@ remaining RF/formal source shapes. Keep uncertain results in doubt.
 
 ## Author branch rebase handoff
 
-The branch follows origin/v3 692376a0713c309b6310a95aa5b6a2acf74ec0ab. The
+The branch follows origin/v3 dd63c0c59577996b6f95dd59d6af503985bbfc40. The
 Saudi/Taipei, Vietnam and Albania author lots have already been incorporated
-upstream; their older rebased copies must not be integrated again. This lot
-builds on the preceding Bermuda author commit 73b3e6983, still separate from
-origin at the final check. No push or common-worktree write is performed.
+upstream; their older rebased copies must not be integrated again. The Bermuda, valueless-class, lower-VACH-inset and Estonia lots are already
+upstream; their rebased copies were omitted after exact functional comparisons.
+Netherlands is now fbde3f966, replacing its pre-rebase SHA 7fe9b9436. No push or common-worktree write is performed.
 
 ## Current lot: shared reading, VACH inset and class-attribute fix
 

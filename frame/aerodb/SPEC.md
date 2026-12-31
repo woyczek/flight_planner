@@ -6326,3 +6326,39 @@ Invented tests prove both directions/positions, exact and over-bound inputs and
 outputs, country-neutral declarations, isolated refusals and identical output
 with/without prior products and AeroDB on disk. A matching country adds only its
 declaration and its own cases; all declared users replay on shared changes.
+
+
+#### Long native reference stem ending at a triangular point
+
+The shared vac_cartographic_symbols family recognizes a second closed source
+form: a 10-vertex straight-command reference with a long initial stem (at least
+65 PDF pt), six alternating break vertices and a 15..65 pt terminal break span.
+Overall source length is at most 5,000 pt; existing transverse, monotonic and
+stroke-width checks still apply. The continuation must have ONE same-ink native
+equilateral triangular marker ahead on its axis, at most 15 pt from its end and
+at most twice its width sideways. The marker has sides 4..9 pt, maximum/minimum
+ratio at most 1.15, stroke .3.. .8 pt, and no fill or explicitly white fill.
+Unknown ink/fill, absent or ambiguous target leaves the sign unread and undrawn.
+No nearest point, base coordinate or inferred waypoint name supplies a target.
+
+The result adds bounded straightened source facts, containing fragment, startPdf,
+endPdf, axisPdf, symbolPointsPdf, target native commands/centre, sha256, page and
+requiresReview. The marker's geometric centre is a source-page location, not a
+surveyed geographic coordinate. There are at most 256 target triangles; existing
+object, command, work and output bounds remain, and at most 64 total circled plus
+triangular references. For VAC/VACH the ordinary trace keeps only the stem anchor
+and marker centre, with its native reference proof in source.symbolReferences.
+The alternating vertices never become flown geometry. An unqualified reference
+remains in cartographicSymbols, not a silently drawn zigzag. The existing compact
+track, store, launcher and Map transport carries that two-point candidate with
+its normal georeferencing review; no new geographic datum or validity is granted.
+
+Procedure-plan reading shares the same detector through chart_reference_facts;
+IAC/SID/STAR packets retain two native endpoints with target/labelBoxPdf null
+when no printed identifier is read, and drawable false. No flight-coding waypoint
+or permission is invented. Its sole VERSION is 2; validation still accepts stored
+schema-1 packets from version 1. The source-reader epoch is advanced and accepted
+as readable, never validated, with the circuit-hand algorithms unchanged.
+Invented positive/reverse/negative cases cover ink families, ambiguity, both
+transport paths and the exact/excess triangle bound. Original replays remain
+local and byte-hashed; no publisher extract enters a test.
