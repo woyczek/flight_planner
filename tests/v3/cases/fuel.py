@@ -25029,3 +25029,147 @@ def k3694(c):
     c.until(f"/RAD/.test(document.querySelector('{FUEL} [data-autowait]').textContent)", timeout=5000, what='the wait now names the RAD (the same state, another part)')
     c.eq(c.js(f"() => document.querySelector('{FUEL} [data-autowait]').hidden"), False, 'still waiting', what='wait rad')
 
+
+# SOG-1005 lot A: the route helper in the route field of Fuel. Invented places only: LFXC -> LFXD, points, beacon and reporting point.
+_RH_ENDS = [{'id': 'LFXC', 'lat': 45.0, 'lon': 1.0}, {'id': 'LFXD', 'lat': 45.0, 'lon': 3.5}]
+_RH_EXTRA = {
+    'aerodromes': [{'icao': p['id'], 'name': p['id'] + ' TEST', 'lat': p['lat'], 'lon': p['lon'], 'elev': 300} for p in _RH_ENDS],
+    'points': [{'id': i, 'lat': a, 'lon': b, 'type': 'RNAV'}
+               for i, a, b in [('VALPE', 45.05, 1.30), ('BELUN', 45.30, 1.90), ('ROCHE', 45.50, 2.60), ('PELUN', 44.20, 3.00)]],
+    'navaids': [{'kind': 'VOR', 'id': 'XBA', 'name': 'XBA TEST', 'freq': '113.70', 'lat': 45.10, 'lon': 1.20}],
+    'vrp': [{'id': 'XC-E', 'code': 'E', 'name': 'Pont Brume', 'icao': 'LFXC', 'lat': 45.30, 'lon': 1.80}],
+}
+_RH_FIELD = f'{FUEL} [data-k="rtext"]'
+_RH_TOKENS = f"[...document.querySelectorAll('{FUEL} [data-rtsug] [role=option][data-token]')].map(o => o.dataset.token)"
+_RH_VALUE = f"document.querySelector('{FUEL} [data-k=rtext]').value"
+
+
+def _rh_open(c):
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['route'] = {'text': '', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [dict(p) for p in _RH_ENDS], 'distanceNm': 106,
+                             'trackDeg': 90}
+            d[1]['level'] = {'ft': 6500}
+    c.open('fuel', docs=docs, aero_extra=_RH_EXTRA)
+    wait_quote(c)
+    to_step(c, 1)
+
+
+def _rh_fill(c, text):
+    c.page.locator(_RH_FIELD).click()
+    c.page.fill(_RH_FIELD, text)
+
+
+@case('K3673', 'Route helper: after a point and a space, the list proposes the nearest places first, with bearing and distance, '
+      'seven lines at most; nothing of the route is read or kept while typing', 'F', tags=('fuel', 'aerodb'), designs=('standard',),
+      screens=False, langs4=False,
+      rule='SOG-1005 lot A (user, 31 Dec 2026: « un truc qui trouve les points (proches d’abord) au fur et à mesure de la saisie »); '
+      'invented places; red before: nothing is proposed under two characters')
+def k3673(c):
+    _rh_open(c)
+    kept = c.doc('pilot/ABC/current_flight.json')['route']['text']
+    c.page.locator(_RH_FIELD).click()
+    c.page.keyboard.type('LFXC VALPE ')
+    c.until(f"({_RH_TOKENS}).includes('BELUN')", timeout=6000, what='the list opens on the empty word after VALPE')
+    got = c.js(_RH_TOKENS)
+    c.eq([t for t in got if t in ('XBA', 'BELUN', 'ROCHE', 'PELUN')], ['XBA', 'BELUN', 'ROCHE', 'PELUN'], 'nearest to VALPE first',
+         what='order')
+    c.ok(len(got) <= 7, got, 'seven lines at most')
+    line = c.js(f"document.querySelector('{FUEL} [data-rtsug] [data-token=XBA]').textContent")
+    c.ok('°' in line and 'NM' in line, line, 'the line says bearing and distance from VALPE')
+    c.eq(c.doc('pilot/ABC/current_flight.json')['route']['text'], kept, 'the route is read on leaving the field only', what='kept route')
+
+
+@case('K3674', 'Route helper: a « / » typed right after a line taken stands against the point', 'F', tags=('fuel', 'aerodb'),
+      designs=('standard',), screens=False, langs4=False,
+      rule='SOG-1005 lot A, the ergonomist, 31 Dec 2026 (« XBA /N0140F080 » was « not understood »); red before: the space stays')
+def k3674(c):
+    _rh_open(c)
+    _rh_fill(c, 'LFXC BE')
+    c.until(f"({_RH_TOKENS}).includes('BELUN')", timeout=6000, what='« BE » proposes BELUN')
+    c.tap(f'{FUEL} [data-rtsug] [data-token="BELUN"]')
+    c.until(f"{_RH_VALUE} === 'LFXC BELUN '", what='the line taken writes the point')
+    c.page.keyboard.type('/N0140F080')
+    c.eq(c.js(_RH_VALUE), 'LFXC BELUN/N0140F080', 'the group stands against the point', what='glued')
+
+
+@case('K3675', 'Route helper: a name between quotes, closed, is written as what the reader takes, and Ctrl+Z gives the name back', 'F',
+      tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-1005 lot A (user, 31 Dec 2026: « single ou double quote pour un nom vernaculaire, que tu convertis à la volée »); '
+      'invented reporting point; red before: the quoted name stays and is not understood')
+def k3675(c):
+    _rh_open(c)
+    c.page.locator(_RH_FIELD).click()
+    c.page.keyboard.type("LFXC 'Pont Brume'")
+    c.until(f"/^LFXC 4518N00148E ?$/.test({_RH_VALUE})", timeout=6000, what='the reporting point of that name, written as coordinates')
+    c.page.keyboard.press('Control+z')
+    c.until(f"{_RH_VALUE}.includes('Pont Brume')", what='undo gives the name back')
+
+
+@case('K3676', 'Route helper: the words of the rules: IFR with its group before IFR alone; no DCT after a point given as coordinates',
+      'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-1005 lot A; the ergonomist, 31 Dec 2026, from AIP France ENR 1.10 (« POINT/groupe IFR » proposed first; no DCT between two '
+      'points given by coordinates or bearing and distance); red before: no such line')
+def k3676(c):
+    _rh_open(c)
+    _rh_fill(c, 'LFXC N0120VFR VALPE IF')
+    c.until(f"({_RH_TOKENS}).includes('@ifr')", timeout=6000, what='« IF » after a point flown visual proposes the change to IFR')
+    got = c.js(_RH_TOKENS)
+    c.ok('IFR' not in got or got.index('@ifr') < got.index('IFR'), got, 'with speed and level first')
+    _rh_fill(c, 'LFXC VALPE DC')
+    c.until(f"({_RH_TOKENS}).includes('DCT')", timeout=6000, what='DCT proposed after a named point')
+    _rh_fill(c, 'LFXC 4518N00148E DC')
+    c.quiet(f"({_RH_TOKENS}).length")
+    c.ok('DCT' not in c.js(_RH_TOKENS), c.js(_RH_TOKENS), 'no DCT after coordinates')
+
+
+@case('K3677', 'Route helper: the little map above the field writes the point touched, folds, and stays folded on the device', 'F',
+      tags=('fuel', 'aerodb', 'layout'), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-1005 lot A, the ergonomist, 31 Dec 2026 (a band above the field at every width, a button folds it, the state kept); '
+      'red before: no band')
+def k3677(c):
+    _rh_open(c)
+    band = f'{FUEL} [data-rstrip]'
+    c.until(f"!!document.querySelector('{band} svg')", timeout=6000, what='the band is drawn')
+    c.ok(c.js(f"document.querySelector('{band}').getBoundingClientRect().bottom <= "
+              f"document.querySelector('{FUEL} [data-k=rtext]').getBoundingClientRect().top + 1"), 'above', 'the band is above the field')
+    c.tap(f'{band} [data-pt="BELUN"]')
+    c.until(f"/(^| )BELUN ?$/.test({_RH_VALUE})", what='the point touched is written')
+    c.tap(f'{FUEL} [data-do="rstrip"]')
+    c.until(f"document.querySelector('{FUEL} [data-do=rstrip]').getAttribute('aria-expanded') === 'false'", what='folded')
+    c.page.reload()
+    c.ready('fuel')
+    wait_quote(c)
+    to_step(c, 1)
+    c.eq(c.js(f"document.querySelector('{FUEL} [data-do=rstrip]').getAttribute('aria-expanded')"), 'false',
+         'the fold is kept on the device', what='kept')
+
+
+@case('K3678', 'Route helper at 390 px with the keyboard up: the line typed and three lines of the list stay on screen', 'F',
+      tags=('fuel', 'aerodb', 'layout'), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-1005 lot A, the ergonomist, 31 Dec 2026 (the band folds by itself while typing when they would not fit); the keyboard is '
+      'stood for by a short window; red before: nothing is proposed on the empty word')
+def k3678(c):
+    c.page.set_viewport_size({'width': 390, 'height': 420})
+    _rh_open(c)
+    c.page.locator(_RH_FIELD).click()
+    c.page.keyboard.type('LFXC VALPE ')
+    c.until(f"({_RH_TOKENS}).length >= 3", timeout=6000, what='the list is open')
+    seen = c.js(f"""(() => {{ const inside = e => {{ const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1 }};
+      return [inside(document.querySelector('{FUEL} [data-k=rtext]')),
+        [...document.querySelectorAll('{FUEL} [data-rtsug] [role=option]')].filter(inside).length] }})()""")
+    c.ok(seen[0] and seen[1] >= 3, seen, 'the typed line and three lines of the list on screen')
+
+
+@case('K3679', 'Route helper: the Y and Z skeletons are offered while the route field is empty, and only then', 'F', tags=('fuel', 'aerodb'),
+      designs=('standard',), screens=False, langs4=False,
+      rule='SOG-1005 lot A: a text typed is never replaced; red before: no such button')
+def k3679(c):
+    _rh_open(c)
+    z = f'{FUEL} [data-do="rtpl"][data-tpl="Z"]'
+    c.until(f"!!document.querySelector('{FUEL} [data-do=rtpl][data-tpl=Z]')", timeout=6000, what='the skeleton is offered')
+    c.tap(z)
+    c.until(f"{_RH_VALUE}.includes(' IFR ') && {_RH_VALUE}.includes('‹')", what='the Z skeleton, its blanks to fill')
+    c.until(f"(e => !e || e.closest('[hidden]') !== null)(document.querySelector('{FUEL} [data-do=rtpl][data-tpl=Z]'))",
+            what='no longer offered once the field holds a text')
