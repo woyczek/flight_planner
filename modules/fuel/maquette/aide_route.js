@@ -1,0 +1,539 @@
+// Prototype (route helper): the page. The text of the route is the only truth; this file shows the list at the cursor, the map
+// beside it and the reading under it. Nothing runs on a timer. While a word is being typed only the list and the map follow;
+// the reading changes when the word is finished (a space, a chosen line, leaving the field).
+
+import {
+  tokenize
+} from '../../../frame/lib/route_text.js';
+import {
+  routeModel,
+  flightRules
+} from '../../../frame/lib/route_model.js';
+import {
+  readingLines
+} from '../route_lines.js';
+import {
+  loadBase,
+  poolAround,
+  placeOfFound
+} from './aide_route_base.js';
+import {
+  contextAt,
+  envOf,
+  rowsFor,
+  applyRow,
+  holesOf,
+  withoutHoles,
+  halfRead,
+  radialPoint
+} from './aide_route_complete.js';
+import {
+  drawMap
+} from './aide_route_map.js';
+
+const $ = id => document.getElementById(id),
+  ta = $('route'),
+  list = $('list'),
+  svg = $('map');
+/** French typography: a narrow no-break space before : ; ! ? » and after «. */
+const fr = s => String(s).replace(/ ([:;!?»])/g, '\u202f$1').replace(/« /g, '«\u202f');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;'
+} [c]));
+
+let db, real, ctx, env, pool, view = {
+    title: '',
+    rows: [],
+    typed: false
+  },
+  hi = -1,
+  open = false,
+  mode = null,
+  typing = null, // start of the word being typed: the reading leaves it out until it is finished
+  writing = false,
+  known = {
+    dep: '',
+    arr: ''
+  }, // the departure and the arrival of the finished words
+  seq = 0,
+  readSeq = 0,
+  readText = null,
+  before = null; // the text a template replaced
+const pools = new Map(),
+  aerodromes = new Map(), // identifier -> is it an aerodrome of the base
+  names = new Map(); // coordinates written for a reporting point -> its name, for the map
+
+/** The departure and the arrival: the first and the last word when the base knows them as aerodromes. */
+async function ends(text) {
+  const words = withoutHoles(text).toUpperCase().split(/[\s,]+/).filter(Boolean).filter(w => tokenize(w)[0]?.kind === 'name'),
+    isAd = async w => {
+        const id = w?.split('/')[0] || '';
+        if (!/^[A-Z]{4}$/.test(id)) return '';
+        if (!aerodromes.has(id)) aerodromes.set(id, db.coordsAll(id).then(all => all.some(x => x.kind === 'aerodrome')));
+        return await aerodromes.get(id) ? id : '';
+      },
+      dep = await isAd(words[0]),
+      arr = words.length > 1 ? await isAd(words.at(-1)) : '';
+  return {
+    dep,
+    arr
+  };
+}
+
+async function poolFor(center) {
+  const key = center ? `${Math.round(center.lat * 2)},${Math.round(center.lon * 2)}` : 'home';
+  if (!pools.has(key)) pools.set(key, poolAround(db, center));
+  return pools.get(key);
+}
+
+/** The text without the word still being typed: the reading and the drawn route follow finished words only. */
+function finished() {
+  let text = ta.value;
+  if (typing !== null && document.activeElement === ta) {
+    const c = contextAt(text, ta.selectionStart, ta.selectionEnd);
+    if (c.start === typing && c.prefix) text = text.slice(0, c.start) + text.slice(c.end);
+  }
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+// ---------------------------------------------------------------- the list and the map
+async function refresh() {
+  const turn = ++seq,
+    text = ta.value,
+    c = contextAt(text, ta.selectionStart, ta.selectionEnd),
+    found = await ends(finished()),
+    e = await envOf(c, db, {
+      dep: found.dep
+    });
+  let p = await poolFor(e.here);
+  // letters that match little nearby: the whole base is asked. By identifier only, except where an aerodrome is wanted (a far
+  // destination may be typed by its name)
+  if (c.prefix.length >= 3 && !/\d/.test(c.prefix) && p.places.filter(x => x.id.startsWith(c.prefix)).length < 4) {
+    const anyName = !e.here || c.hole?.label === 'arrivée' || mode?.kind === 'arrival',
+      more = (await db.find(c.prefix, 12)).map(placeOfFound).filter(x => x && (anyName || x.id.startsWith(c.prefix)) && !p.places
+        .some(y => y.id === x.id));
+    p = {
+      ...p,
+      places: [...p.places, ...more]
+    };
+  }
+  const variation = e.here ? await db.magVar(e.here.lat, e.here.lon) || 0 : 0;
+  if (turn !== seq) return;
+  known = found;
+  ctx = c;
+  env = e;
+  pool = p;
+  if (mode && mode.start !== c.start) mode = null;
+  view = rowsFor(c, e, p, mode, variation);
+  hi = view.first;
+  for (const r of view.rows)
+    if (r.place?.kind === 'vrp') names.set(r.insert, r.place.name || r.place.id);
+  paintList();
+  await paintMap(turn);
+  read();
+}
+
+function rowHtml(r, i) {
+  const sel = i === hi ? ' aria-selected="true"' : '';
+  if (r.type === 'say') return `<div class="say">${esc(fr(r.main))}</div>`;
+  if (r.chip) return `<button type="button" role="option" class="chip" data-i="${i}"${sel} title="${esc(fr(r.what || ''))}">` +
+    `<b>${esc(r.main)}</b>${r.note ? `<small class="warn">${esc(fr(r.note))}</small>` : ''}</button>`;
+  return `<button type="button" role="option" class="row" data-i="${i}"${sel}>` +
+    `<b>${esc(r.main)}</b><span class="what">${esc(fr(r.what || ''))}${r.name ? ` · ${esc(r.name)}` : ''}</span>` +
+    `<span class="where">${esc(r.where || '')}</span>${r.note ? `<small>${esc(fr(r.note))}</small>` : ''}</button>`;
+}
+
+function paintList() {
+  list.hidden = !open || !view.rows.length;
+  ta.setAttribute('aria-expanded', String(!list.hidden));
+  if (list.hidden) return;
+  const chips = [],
+    rows = [];
+  view.rows.forEach((r, i) => (r.chip ? chips : rows).push(rowHtml(r, i)));
+  list.innerHTML = `<div class="title">${esc(fr(view.title))}</div>` +
+    (chips.length ? `<div class="chips">${chips.join('')}</div>` : '') + rows.join('');
+  placeList();
+  list.querySelector('[aria-selected]')?.scrollIntoView({
+    block: 'nearest'
+  });
+}
+
+/** The list opens under the line of the cursor (measured on a hidden copy of the field). */
+function placeList() {
+  const m = $('mirror'),
+    cs = getComputedStyle(ta);
+  for (const k of ['font', 'letterSpacing', 'padding', 'borderWidth', 'boxSizing', 'textTransform']) m.style[k] = cs[k];
+  m.style.width = `${ta.offsetWidth}px`;
+  m.textContent = ta.value.slice(0, ta.selectionStart);
+  const at = document.createElement('span');
+  at.textContent = '\u200b';
+  m.appendChild(at);
+  const narrow = window.matchMedia('(max-width: 699px)').matches,
+    line = parseFloat(cs.lineHeight) || 24,
+    left = narrow ? 0 : Math.max(0, Math.min(at.offsetLeft - 20, ta.offsetWidth - list.offsetWidth));
+  list.style.left = `${left}px`;
+  list.style.top = `${ta.offsetTop + Math.min(at.offsetTop - ta.scrollTop + line + 4, ta.offsetHeight + 4)}px`;
+}
+
+/** The route as written, for the map: the reader's own order, plus the bearings and distances the page places itself. */
+async function routeOnMap() {
+  const text = withoutHoles(finished()),
+    {
+      dep,
+      arr
+    } = known;
+  if (!text) return [];
+  const m = await routeModel(text, {
+      dep,
+      arr,
+      base: db
+    }),
+    rules = flightRules(m.reading.rules, {
+      dep,
+      arr
+    }),
+    out = [];
+  let rule = rules?.start || null,
+    next = 0;
+  for (const t of m.tokens) {
+    let p = null;
+    if (t.pt) p = {
+      ...t.pt,
+      kind: t.pt.id === dep || t.pt.id === arr ? 'ad' : 'point',
+      label: names.get(t.pt.id) || t.pt.id
+    };
+    else {
+      const k = tokenize(t.keep)[0],
+        at = k?.form === 'brgdist' && await radialPoint(db, k.point, k.brg, k.nm, out.at(-1));
+      if (at) p = {
+        ...at,
+        id: k.id,
+        label: k.id,
+        kind: 'radial'
+      };
+    }
+    if (!p) continue;
+    p.rule = rule;
+    const change = rules?.changes[next];
+    if (change && change.at === p.id) {
+      rule = change.rule;
+      next++;
+    }
+    out.push(p);
+  }
+  return out;
+}
+
+async function paintMap(turn) {
+  if (!db) return;
+  const route = await routeOnMap();
+  if (turn !== undefined && turn !== seq) return;
+  const rows = view.rows,
+    mark = rows[hi],
+    withPlace = rows.map((r, i) => ({
+      r,
+      i
+    })).filter(x => open && x.r.place && !x.r.chip),
+    shown = withPlace.slice(0, 8);
+  if (mark?.place && !shown.some(x => x.i === hi)) shown.push({
+    r: mark,
+    i: hi
+  });
+  const way = mark?.route || (open && env?.airway) || '',
+    ray = open ? (mark?.ray ? mark : rows.find(r => r.ray)) : null,
+    beacon = ray && pool.places.find(p => p.kind === 'navaid' && ray.main.startsWith(p.id));
+  drawMap(svg, {
+    dots: pool?.places || [],
+    route,
+    airway: way ? pool.segs.filter(s => s.route === way).map(s => [s.a, s.b]) : [],
+    cands: ray ? (mark?.place ? [{
+      ...mark.place,
+      label: mark.main,
+      i: hi,
+      hi: true
+    }] : []) : shown.map(x => ({
+      lat: x.r.place.lat,
+      lon: x.r.place.lon,
+      label: x.r.place.name && x.r.place.kind === 'vrp' ? x.r.place.name : x.r.main,
+      i: x.i,
+      hi: x.i === hi
+    })),
+    from: open && !ray ? env?.here || null : null,
+    ray: beacon ? [beacon, ray.ray] : null
+  });
+}
+
+// ---------------------------------------------------------------- the reading under the editor
+const badLines = (m, half, dep) => {
+  const out = [];
+  if (m.unresolved.length) out.push(`Points inconnus : ${m.unresolved.join(', ')}`);
+  for (const w of new Set(m.badAirways.map(x => x.w))) out.push(`Voie ${w} : non reliée dans la base, tronçon tracé en direct`);
+  for (const x of m.far) out.push(`${x.id} : le seul lieu connu est à ${x.nm} NM de la route : non placé`);
+  for (const j of m.jumps) out.push(`${j.a} → ${j.b} : ${j.nm} NM d’un point au suivant, à vérifier`);
+  for (const h of half) out.push(h.why === 'vfr' ?
+    `« ${h.word} » : la lecture ne voit pas le passage à vue écrit dans ce groupe. Écrivez « VFR » après le point, avec une espace.` :
+    h.why === 'speed' ? `« ${h.word} » : seule la vitesse est lue, pas le reste.` :
+    `« ${h.word} » : ce qui suit « / » n’est pas lu.`);
+  // the reader attaches a change written after a bearing and distance to the named point before it: said
+  const words = m.tokens.map(t => t.pt ? t.pt.id : t.keep);
+  words.forEach((w, i) => {
+    if ((w === 'VFR' || w === 'IFR') && tokenize(words[i - 1] || '')[0]?.form === 'brgdist') {
+      const r = m.reading.rules.find(x => x.rule === w);
+      out.push(`« ${words[i - 1]} ${w} » : la lecture place ce changement à ${r?.after || dep}, pas à la radiale.`);
+    }
+  });
+  return out;
+};
+
+/** The reading, of the text without the word still being typed. */
+async function read() {
+  const text = finished();
+  if (!db || text === readText) return;
+  readText = text;
+  const turn = ++readSeq,
+    holes = holesOf(text),
+    clean = withoutHoles(text),
+    {
+      dep,
+      arr
+    } = await ends(clean),
+    m = clean ? await routeModel(clean, {
+      dep,
+      arr,
+      base: db
+    }) : null;
+  if (turn !== readSeq) return;
+  const rules = m && flightRules(m.reading.rules, {
+    dep,
+    arr
+  });
+  $('letter').textContent = holes.length || !rules ? '–' : rules.letter;
+  $('letterSay').textContent = fr(holes.length ? 'Lettre du vol : quand les trous seront remplis.' : rules ? {
+    I: 'Tout le vol aux instruments.',
+    V: 'Tout le vol à vue.',
+    Y: 'D’abord aux instruments, puis à vue.',
+    Z: 'D’abord à vue, puis aux instruments.'
+  } [rules.letter] : 'Lettre du vol : écrivez « VFR » ou « IFR » dans la route pour la déduire.');
+  const lines = [];
+  if (holes.length) lines.push(['todo', `À remplir : ${holes.map(h => h.label.replace(/-/g, ' ')).join(', ')}.`]);
+  if (m) {
+    // the words of the reading are those the quote screen already writes under its route field
+    const tt = (row, v = {}) => row[0].replace(/\{(\w+)\}/g, (_, k) => v[k] ?? ''),
+      said = readingLines({
+        ...m.reading,
+        dep,
+        arr
+      }, 0, {
+        tt,
+        esc,
+        lang: () => 'fr'
+      });
+    // a template not yet filled says nothing of the flight rules
+    for (const k of [...holes.length ? [] : ['rrules'], 'rsteps', 'rspeeds', 'rstays', 'rnotund'])
+      if (said[k]) lines.push([said[k].kind, said[k].text]);
+    for (const w of m.reading.unplaced) lines.push(['reserve',
+      `Point non situé : ${w} (relèvement et distance) : il n’est pas dans le tracé ni dans le devis.`
+    ]);
+    for (const l of badLines(m, halfRead(clean, {
+        dep,
+        arr
+      }), dep)) lines.push(['reserve', l]);
+    if (!lines.some(l => l[0] === 'reserve') && !holes.length) lines.push(['ok', 'Tous les mots sont compris.']);
+  }
+  $('reading').innerHTML = lines.map(([kind, t]) => `<p class="${esc(kind)}">${esc(fr(t))}</p>`).join('');
+}
+
+// ---------------------------------------------------------------- writing
+/** One change of the field, as typing would do it (the undo of the browser keeps working). */
+function put(text, caret, end) {
+  const old = ta.value;
+  let a = 0,
+    b = 0;
+  while (a < old.length && a < text.length && old[a] === text[a]) a++;
+  while (b < old.length - a && b < text.length - a && old[old.length - 1 - b] === text[text.length - 1 - b]) b++;
+  writing = true;
+  ta.focus();
+  if (text !== old) {
+    ta.setSelectionRange(a, old.length - b);
+    const bit = text.slice(a, text.length - b);
+    if (!document.execCommand(bit ? 'insertText' : 'delete', false, bit)) ta.setRangeText(bit, a, old.length - b, 'end');
+    if (ta.value !== text) ta.value = text;
+  }
+  ta.setSelectionRange(caret, end);
+  writing = false;
+}
+
+function take(i) {
+  const row = view.rows[i];
+  if (!row || !ctx) return;
+  const out = applyRow(ta.value, ctx, row);
+  if (!out) return;
+  mode = out.mode;
+  typing = null;
+  open = true;
+  if (out.caret !== null) put(out.text, out.caret, out.end);
+  else ta.focus();
+  // the arrival written ends the route: the list closes
+  if (row.place?.kind === 'ad' && ctx.before.trim() && !holesOf(ta.value).length) open = false;
+  refresh();
+}
+
+function nextHole(back) {
+  const holes = holesOf(ta.value),
+    at = ta.selectionStart,
+    h = back ? [...holes].reverse().find(x => x.start < at) || holes.at(-1) : holes.find(x => x.start > at) || holes[0];
+  if (!h) return false;
+  ta.setSelectionRange(h.start, h.end);
+  open = true;
+  refresh();
+  return true;
+}
+
+/** On a phone the map comes to the top of the screen, so that the text and the list stand under it. */
+const toMap = () => {
+  if (window.matchMedia('(max-width: 699px)').matches) $('mapbox').scrollIntoView({
+    block: 'start'
+  });
+};
+
+ta.addEventListener('input', () => {
+  if (writing) return;
+  open = true;
+  const c = contextAt(ta.value, ta.selectionStart, ta.selectionEnd);
+  typing = c.prefix ? c.start : null;
+  refresh();
+});
+ta.addEventListener('keydown', e => {
+  const shown = !list.hidden,
+    takable = view.rows.map((r, i) => r.type === 'say' ? -1 : i).filter(i => i >= 0);
+  if (shown && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && takable.length) {
+    e.preventDefault();
+    const at = takable.indexOf(hi),
+      step = e.key === 'ArrowDown' ? 1 : -1;
+    hi = takable[at < 0 ? step > 0 ? 0 : takable.length - 1 : (at + step + takable.length) % takable.length];
+    paintList();
+    paintMap();
+  } else if (shown && hi >= 0 && (e.key === 'Enter' || e.key === 'Tab' && !e.shiftKey)) {
+    e.preventDefault();
+    take(hi);
+  } else if (e.key === 'Tab' && holesOf(ta.value).length) {
+    if (nextHole(e.shiftKey)) e.preventDefault();
+  } else if (e.key === 'Escape' && shown) {
+    e.preventDefault();
+    open = false;
+    paintList();
+    paintMap();
+    read();
+  } else if (e.key === ' ' && e.ctrlKey) {
+    e.preventDefault();
+    open = true;
+    refresh();
+  }
+});
+ta.addEventListener('keyup', e => {
+  if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) || !open && ['ArrowUp', 'ArrowDown'].includes(e.key)) {
+    typing = null;
+    refresh();
+  }
+});
+ta.addEventListener('click', () => {
+  // a tap on a hole takes the whole hole, so typing replaces it
+  const h = holesOf(ta.value).find(x => ta.selectionStart > x.start && ta.selectionStart < x.end && ta.selectionEnd === ta
+    .selectionStart);
+  if (h) ta.setSelectionRange(h.start, h.end);
+  open = true;
+  typing = null;
+  refresh();
+});
+ta.addEventListener('focus', () => {
+  if (writing) return;
+  toMap();
+  open = true;
+  refresh();
+});
+ta.addEventListener('blur', () => {
+  open = false;
+  typing = null;
+  paintList();
+  paintMap();
+  read();
+});
+// a line of the list or a point of the map is taken without the field losing the cursor
+for (const el of [list, svg]) {
+  el.addEventListener('mousedown', e => e.preventDefault());
+  el.addEventListener('click', e => {
+    const hit = e.target.closest('[data-i]');
+    if (hit) take(+hit.getAttribute('data-i'));
+  });
+}
+
+// ---------------------------------------------------------------- the templates, the help, the base
+/** A skeleton with holes; the departure and the arrival already written are kept. */
+async function template(kind) {
+  const old = ta.value,
+    {
+      dep,
+      arr
+    } = await ends(old),
+    d = dep || '‹départ›',
+    a = arr && arr !== dep ? arr : '‹arrivée›',
+    text = kind === 'Y' ? `${d} ‹vitesse› ‹point› ‹point› VFR ${a}` : `${d} ‹vitesse-à-vue› ‹point›/‹vitesse› IFR ‹point› ${a}`;
+  before = old.trim() ? old : null;
+  $('undo').hidden = before === null;
+  open = true;
+  typing = null;
+  mode = null;
+  const h = holesOf(text)[0];
+  put(text, h.start, h.end);
+  toMap();
+  refresh();
+}
+$('tplY').addEventListener('click', () => template('Y'));
+$('tplZ').addEventListener('click', () => template('Z'));
+$('clear').addEventListener('click', () => {
+  if (ta.value.trim()) before = ta.value;
+  $('undo').hidden = before === null;
+  mode = null;
+  typing = null;
+  open = true;
+  put('', 0, 0);
+  refresh();
+});
+$('undo').addEventListener('click', () => {
+  if (before === null) return;
+  const text = before;
+  before = null;
+  $('undo').hidden = true;
+  typing = null;
+  put(text, text.length, text.length);
+  refresh();
+});
+$('info').addEventListener('click', () => {
+  const box = $('help');
+  box.hidden = !box.hidden;
+  $('info').setAttribute('aria-expanded', String(!box.hidden));
+});
+window.addEventListener('resize', () => paintMap());
+
+// `#essai` forces the invented base
+loadBase({
+  invented: location.hash === '#essai'
+}).then(b => {
+  db = b.db;
+  real = b.real;
+  $('which').textContent = fr(real ? 'Base aéronautique de cet appareil.' :
+    'Base d’essai inventée : terrains LFXC et LFXD.');
+  $('other').textContent = real ? 'Base d’essai' : 'Base aéronautique';
+  $('other').hidden = !real && location.hash !== '#essai';
+  $('other').addEventListener('click', () => {
+    location.hash = real ? '#essai' : '';
+    location.reload();
+  });
+  ta.disabled = false;
+  for (const id of ['tplY', 'tplZ', 'clear']) $(id).disabled = false;
+  paintMap();
+  read();
+});

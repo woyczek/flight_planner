@@ -93,3 +93,32 @@ puis « (y compris meteo) » : les deux coupes de la Carte, celle du vol et cell
 sur la distance où la route est dans sa zone (hachurée : traversé au niveau et à l'heure ; pointillée : proche), la trajectoire épaissie
 en rouge dedans, le curseur lit le SIGMET. La coupe est à la Carte (un autre écrivain) : Carburant publie les données (`bandsOf` de
 `sigmet_route.js`), le dessin est un lot de la Carte.
+
+---
+
+# Prototype: writing the route (item 15) of a flight that changes rules (SOG-0534, SOG-0679 step 2)
+
+**Address** (served by the launcher, like the application): `/modules/fuel/maquette/aide_route.html`. `#essai` forces the invented base.
+Checks, on the invented base only: `/modules/fuel/maquette/aide_route_bench.html`. Nothing is saved; nothing is wired into Fuel.
+
+## What it does
+- A text field with completion at the cursor: nearest places first (bearing and distance from the previous point), airways through
+  that point then their exits in order, VFR / IFR changes, speed and level groups said in words, a point by radial and distance
+  from a beacon (every line can be tapped, digits are optional), departure and arrival.
+- A local SVG map beside it (above it on a phone): the route written, the candidates, the line highlighted.
+- Under it, the flight-rules letter and the reading, from the one reader of the suite (`frame/lib/route_model.js`) and the words of
+  `route_lines.js`. Two templates (Y, Z) put a skeleton whose holes are filled by the same completion.
+
+## Data
+The page reads the aeronautical base of the device through `frame/aerodb` when the launcher has one (the user's permission of
+31 December 2026), else the invented base (LFXC, LFXD). Nothing from the real base is written in the repository.
+
+## What the reader does not read (the page says it, or avoids proposing it)
+- `POINT/N0120VFR`: the speed is read, the change to VFR is silently lost. The page warns and never proposes `VFR` on a point.
+- A speed and level group on a radial point (`XBA045020/N0140F080`) is "not understood". A rule after a radial point is attached to
+  the named point before it. A radial point is read but not placed (the page draws it itself).
+- Metric levels (`S1130`, `M0840`) and any unknown rest after `/` on a point are dropped silently: the page warns.
+- Reporting points named with a hyphen are not words the reader takes: the completion writes their coordinates.
+
+Files: `aide_route.html`, `aide_route.js` (page), `aide_route_complete.js` (completion, no DOM), `aide_route_map.js`,
+`aide_route_base.js` (the two bases), `aide_route_checks.js` and `aide_route_bench.html`.

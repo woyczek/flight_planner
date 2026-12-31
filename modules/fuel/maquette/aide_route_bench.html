@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- Checks of the route helper prototype, on the invented base only (aide_route_checks.js); window.__bench = { done, pass, fail,
+     rows }. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>route helper (prototype): checks</title>
+<style>
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    margin: 12px
+  }
+  .FAIL {
+    color: #b00020;
+    font-weight: 700
+  }
+  .PASS {
+    color: #1b6e2a
+  }
+</style>
+</head>
+<body>
+<h1 style="font-size:16px">route helper (prototype): checks</h1>
+<pre id="out">running…</pre>
+<script type="module">
+  import {
+    runChecks
+  } from './aide_route_checks.js?v=0';
+  const rows = await runChecks(),
+    pass = rows.filter(r => r.ok).length;
+  window.__bench = {
+    done: true,
+    pass,
+    fail: rows.length - pass,
+    rows
+  };
+  const out = document.getElementById('out');
+  out.textContent = `${pass} PASS · ${rows.length - pass} FAIL\n`;
+  for (const r of rows) {
+    const line = document.createElement('div');
+    line.className = r.ok ? 'PASS' : 'FAIL';
+    line.textContent = `${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.ok ? '' : `  → ${r.got}`}`;
+    out.append(line);
+  }
+</script>
+</body>
+</html>

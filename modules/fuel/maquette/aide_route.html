@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carburant&#8239;: l’aide à écrire la route (maquette)</title>
+<style>
+/* Prototype of the route helper (item 15) for flights that change rules. Frame colours. Phone first: map, then the editor,
+   the list opening under the line of the cursor; from 1000 px the map stands beside the editor. */
+:root {
+  --ink: #1b1f24;
+  --muted: #59636e;
+  --line: #d0d7de;
+  --soft: #f6f8fa;
+  --card: #fff;
+  --bg: #f3f4f6;
+  --warn: #9a5b00;
+  --ok: #1e7d32;
+  --accent: #1d6fd8;
+  --accent-bg: #eaf2fb;
+}
+* {
+  box-sizing: border-box
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif
+}
+[hidden] {
+  display: none !important
+}
+.note {
+  background: #fffbe6;
+  border-bottom: 1px solid #f0d78c;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: #5c4a00;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center
+}
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "tools" "map" "editor" "reading";
+  gap: 8px;
+  padding: 8px 10px 55vh
+}
+.tools {
+  grid-area: tools;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center
+}
+button {
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 4px 10px
+}
+button:disabled {
+  opacity: .5
+}
+.tools button {
+  font-size: 14px
+}
+#info {
+  width: 44px;
+  border-radius: 22px;
+  font-style: italic;
+  font-weight: 700;
+  font-family: Georgia, serif;
+  margin-left: auto
+}
+.note button {
+  min-height: 32px;
+  font-size: 13px
+}
+#help {
+  flex-basis: 100%;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 14px
+}
+#help ul {
+  margin: 0 0 8px;
+  padding-left: 18px
+}
+#help code,
+#route,
+#mirror {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace
+}
+#mapbox {
+  grid-area: map;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  scroll-margin-top: 4px
+}
+#map {
+  display: block;
+  width: 100%;
+  height: 190px;
+  touch-action: manipulation
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 2px 8px 4px;
+  font-size: 12px;
+  color: var(--muted)
+}
+.legend i {
+  display: inline-block;
+  width: 18px;
+  border-top: 3px solid var(--accent);
+  vertical-align: middle;
+  margin-right: 4px
+}
+.legend i.v {
+  border-top: 3px dashed #b35c00
+}
+.legend i.r {
+  width: 9px;
+  height: 9px;
+  border: 2px dashed var(--ink);
+  border-radius: 5px
+}
+.editor {
+  grid-area: editor;
+  position: relative
+}
+#route {
+  width: 100%;
+  font-size: 16px;
+  line-height: 24px;
+  padding: 10px;
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+  resize: vertical;
+  text-transform: uppercase;
+  background: var(--card);
+  color: var(--ink)
+}
+#route::placeholder {
+  text-transform: none
+}
+#mirror {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  border-style: solid;
+  line-height: 24px;
+  pointer-events: none
+}
+#list {
+  position: absolute;
+  z-index: 5;
+  width: 100%;
+  max-width: 460px;
+  max-height: 252px;
+  overflow: auto;
+  background: var(--card);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .18)
+}
+#list .title {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+  padding: 3px 10px
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px
+}
+.chip {
+  font-size: 14px;
+  background: var(--accent-bg);
+  border-color: #b7d2f3
+}
+.chip small {
+  display: block
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(76px, auto) minmax(0, 1fr) auto;
+  gap: 0 8px;
+  align-items: baseline;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 6px 10px
+}
+.row b {
+  font-family: ui-monospace, Consolas, monospace
+}
+.row .what {
+  font-size: 13px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap
+}
+.row .where {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis
+}
+.row small {
+  grid-column: 2 / -1;
+  font-size: 12px;
+  color: var(--warn)
+}
+[role=option][aria-selected=true] {
+  background: var(--accent);
+  color: #fff
+}
+[aria-selected=true] * {
+  color: #fff !important
+}
+.warn {
+  color: var(--warn);
+  font-size: 12px
+}
+.say {
+  padding: 10px;
+  font-size: 14px;
+  color: var(--muted)
+}
+.below {
+  grid-area: reading;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  overflow-wrap: anywhere
+}
+.head {
+  display: flex;
+  gap: 10px;
+  align-items: center
+}
+#letter {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center
+}
+#reading p {
+  margin: 6px 0 0;
+  font-size: 14px
+}
+#reading p.reserve {
+  color: var(--warn);
+  font-weight: 600
+}
+#reading p.todo {
+  color: var(--warn)
+}
+#reading p.fact {
+  color: var(--muted)
+}
+#reading p.ok {
+  color: var(--ok)
+}
+/* the drawing */
+.m-dot {
+  fill: #c3cad2
+}
+.m-leg {
+  stroke: #59636e;
+  stroke-width: 3;
+  stroke-linecap: round
+}
+.m-ifr {
+  stroke: var(--accent)
+}
+.m-vfr {
+  stroke: #b35c00;
+  stroke-dasharray: 7 6
+}
+.m-awy {
+  stroke: #8c959f;
+  stroke-width: 8;
+  opacity: .35;
+  stroke-linecap: round
+}
+.m-ray {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4
+}
+.m-next {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4
+}
+.m-pt {
+  fill: #fff;
+  stroke: var(--ink);
+  stroke-width: 2
+}
+.m-ad {
+  fill: var(--ink)
+}
+.m-radial {
+  fill: #fff;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 2
+}
+.m-cand {
+  fill: var(--accent)
+}
+.m-hi {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3
+}
+.m-hit {
+  fill: transparent;
+  cursor: pointer
+}
+.m-label {
+  font: 11px system-ui, sans-serif;
+  fill: var(--muted);
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 3px
+}
+.m-label-route {
+  fill: var(--ink);
+  font-weight: 600
+}
+.m-label-hi {
+  fill: var(--accent);
+  font-weight: 700;
+  font-size: 13px
+}
+.m-empty {
+  font: 14px system-ui, sans-serif;
+  fill: var(--muted)
+}
+/* a phone with its keyboard open: map, two lines of text and the list must stand together */
+@media (max-width:699px) {
+  #map {
+    height: 165px
+  }
+  #list {
+    max-height: 220px
+  }
+}
+@media (min-width:1000px) {
+  .page {
+    grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+    grid-template-areas: "tools map" "editor map" "reading map";
+    grid-template-rows: auto auto 1fr;
+    gap: 10px 14px;
+    padding: 12px 16px
+  }
+  #mapbox {
+    position: sticky;
+    top: 10px;
+    height: calc(100vh - 70px);
+    min-height: 420px;
+    display: flex;
+    flex-direction: column
+  }
+  #map {
+    flex: 1;
+    height: auto;
+    min-height: 0
+  }
+  .below {
+    align-self: start
+  }
+}
+</style>
+</head>
+<body>
+<div class="note"><b>Maquette&#8239;: écrire la route</b><span>Rien n’est enregistré.</span><span id="which"></span>
+  <button type="button" id="other" hidden></button></div>
+<div class="page">
+  <div class="tools">
+    <button type="button" id="tplY" disabled>Vol Y&#8239;: IFR puis VFR</button>
+    <button type="button" id="tplZ" disabled>Vol Z&#8239;: VFR puis IFR</button>
+    <button type="button" id="clear" disabled>Effacer</button>
+    <button type="button" id="undo" hidden>Reprendre mon texte</button>
+    <button type="button" id="info" aria-expanded="false" aria-controls="help" aria-label="Comment s’écrit la route">i</button>
+    <div id="help" hidden>
+      <ul>
+        <li>Vitesse puis niveau, collés&#8239;: <code>N0120</code> (kt), <code>K0220</code> (km/h), <code>M078</code> (Mach), puis <code>F090</code>, <code>A045</code> (4&#8239;500 ft) ou <code>VFR</code>.</li>
+        <li>Les points se suivent, séparés par une espace&#8239;; <code>DCT</code> marque un direct.</li>
+        <li>Une voie&#8239;: point d’entrée, voie, point de sortie.</li>
+        <li>Changer de vitesse ou de niveau&#8239;: <code>POINT/N0140F080</code>.</li>
+        <li>Passer à vue&#8239;: <code>POINT VFR</code>. Passer aux instruments&#8239;: <code>POINT/N0140F080 IFR</code>.</li>
+        <li>Sans nom&#8239;: balise, radiale, distance (<code>XBA045020</code>) ou coordonnées (<code>4512N00234E</code>).</li>
+      </ul>
+      Exemple inventé&#8239;: <code>LFXC N0120VFR VALPE/N0140F080 IFR X10 BELUN LFXD</code><br>
+      Départ de LFXC à 120 kt à vue&#8239;; à VALPE, 140 kt au niveau 80 et passage aux instruments&#8239;; voie X10 jusqu’à
+      BELUN&#8239;; arrivée à LFXD. C’est un vol Z.
+    </div>
+  </div>
+  <div id="mapbox">
+    <svg id="map" role="img" aria-label="La route dessinée"></svg>
+    <div class="legend"><span><i></i>aux instruments</span><span><i class="v"></i>à vue</span><span><i class="r"></i>radiale et
+        distance</span></div>
+  </div>
+  <div class="editor">
+    <textarea id="route" rows="2" disabled spellcheck="false" autocapitalize="characters" autocomplete="off" autocorrect="off"
+      aria-label="Route" aria-controls="list" aria-expanded="false" placeholder="La route&#8239;: commencez par le départ"></textarea>
+    <div id="mirror" aria-hidden="true"></div>
+    <div id="list" role="listbox" hidden></div>
+  </div>
+  <div class="below">
+    <div class="head"><span id="letter">–</span><span id="letterSay"></span></div>
+    <div id="reading"></div>
+  </div>
+</div>
+<script src="../../../frame/lib/esc.js?v=0"></script>
+<script src="../../../frame/aerodb/zones.js?v=0"></script>
+<script src="../../../frame/aerodb/aircraft.js?v=0"></script>
+<script src="../../../frame/aerodb/aerodb.js?v=0"></script>
+<script type="module" src="aide_route.js?v=0"></script>
+</body>
+</html>
