@@ -128,6 +128,7 @@ jobs:
     with:
       version: ${{ needs.archive.outputs.version }}
       trial: true
+      trial_files: true
   trial:
     name: msi, installed and started without network
     needs: msi
