@@ -3,18 +3,20 @@ READS: supplied original HTML text and parser attributes.
 WRITES: none; returns source capture for data/sia/<zone>/<filename>.geojson assembly.
 Only td/th align/valign are presentation; IDs, spans, classes and metadata are not.
 """
+import re
 from aip.common import Refusal
 
 def cell_attributes(tag,attrs):
  if len(attrs)>24:raise Refusal('bad-values','source attribute count bound')
  return [(k,v)for k,v in attrs if tag not in ('td','th')or k not in ('align','valign')]
 
-def capture(source):
+def capture(source,*,visible_only=False):
  from proc_html_cells import Capture,preflight
  class PresentationCapture(Capture):
   def __init__(self):self.bad_depths=[];self.unqualified=set();super().__init__()
   def handle_starttag(self,tag,attrs):
    value=dict(attrs);marked=tag in ('del','s','strike')or 'hidden'in value or any('deleted'in v.lower()for v in value.get('class','').split())
+   if visible_only:marked=marked or bool({'sdParams'}.intersection(value.get('class','').split()))or bool(re.search(r'(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b',value.get('style')or'',re.I))
    super().handle_starttag(tag,cell_attributes(tag,attrs))
    if marked and self.elements and self.elements[-1]==tag:self.bad_depths.append(len(self.elements))
    if self.bad_depths:

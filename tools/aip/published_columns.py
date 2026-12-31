@@ -48,8 +48,8 @@ def flat(s):return ''.join(s.upper().split())
 
 def layout(profile):
  box=profile.get('layout',{});bounds=box.get('bounds');columns=box.get('publishedColumns')
- if (box.get('routeLayout')!='published-columns' or box.get('datumOwner') not in ('dc-coverage','authority','publisher') or type(box.get('headingRow'))is not int or box.get('headingRow') not in (1,4) or box.get('coordinateFormat','compact') not in ('compact','symbol-dms') or box.get('coverStyle','full-year') not in ('full-year','section-amendment','visible-short-year','amendment-register','publication-effective','airac-full-year','airac-short','effective-issue-table')
-     or not isinstance(columns,list) or not columns or len(columns)>3 or len(set(columns))!=len(columns) or any(type(v)is not int or v not in ((8,9)if box.get('tableStyle')=='direct-rows'else(7,9,10)) for v in columns)
+ if (box.get('routeLayout')!='published-columns' or box.get('datumOwner') not in ('dc-coverage','authority','publisher') or type(box.get('headingRow'))is not int or box.get('headingRow') not in (1,4) or box.get('coordinateFormat','compact') not in ('compact','symbol-dms') or box.get('coverStyle','full-year') not in ('full-year','section-amendment','visible-short-year','amendment-register','publication-effective','airac-full-year','airac-short','bare-airac','effective-issue-table')
+     or not isinstance(columns,list) or not columns or len(columns)>3 or len(set(columns))!=len(columns) or any(type(v)is not int or v not in ((8,9)if box.get('tableStyle')=='direct-rows'else(7,8,9,10)if box.get('pointReference')=='untyped-reference'else(7,9,10)) for v in columns)
      or (box.get('tableStyle')!='direct-rows' and (not isinstance(box.get('pointSpans'),list) or len(box['pointSpans'])!=5 or any(type(n)is not int or not 1<=n<=32 for n in box['pointSpans']))) or (box.get('tableStyle')=='direct-rows' and ('pointSpans'in box ))
      or not isinstance(bounds,list) or len(bounds)!=4 or any(type(v) not in (int,float) or not math.isfinite(v) for v in bounds)
      or not -90<=bounds[0]<bounds[1]<=90 or not -180<=bounds[2]<bounds[3]<=180):raise Refusal('bad-values','closed published HTML column layout required')
@@ -57,7 +57,9 @@ def layout(profile):
  if box['datumOwner']=='authority' and (not isinstance(box.get('sourceAuthority'),str) or not re.fullmatch(r'[A-Z]{2}',box['sourceAuthority'])):raise Refusal('bad-values','declared source authority required')
  if 'sourceCoverage'in box and (box['datumOwner']!='dc-coverage' or not isinstance(box['sourceCoverage'],str)or not 1<=len(box['sourceCoverage'])<=120 or not isinstance(profile.get('country'),str)or not 1<=len(profile['country'])<=120 or profile['country'].casefold()not in box['sourceCoverage'].casefold()):raise Refusal('bad-values','bounded source coverage label required')
  if 'datumArea'in box and (not isinstance(box['datumArea'],str) or not re.fullmatch(r'[A-Za-z][A-Za-z -]{0,79}',box['datumArea'])):raise Refusal('bad-values','bounded datum scope required')
- if box.get('pointReference')not in (None,'inline-vor-dme'):raise Refusal('bad-values','closed point reference grammar required')
+ if 8 in columns and box.get('tableStyle')!='direct-rows'and box.get('tableStyle','row-types')!='row-types':raise Refusal('bad-values','eight-column row-type grammar required')
+ if box.get('sourceUse')not in (None,'reference-only'):raise Refusal('bad-values','closed restrictive source use required')
+ if box.get('pointReference')not in (None,'inline-vor-dme','untyped-reference'):raise Refusal('bad-values','closed point reference grammar required')
  if box.get('headerStyle','standard')not in ('standard','icao-nm') or box.get('pointLayout','declared')not in ('declared','by-header'):raise Refusal('bad-values','closed physical header grammar required')
  if box.get('verticalStyle','plain')not in ('plain','fl-std','grouped-feet'):raise Refusal('bad-values','closed vertical syntax required')
  if box.get('tableStyle','row-types')not in ('row-types','choice-rows','direct-rows'):raise Refusal('bad-values','closed row grammar required')
@@ -71,6 +73,7 @@ def identify(members,profile):
  box=layout(profile);routes=members.get('routes');routes=[routes] if isinstance(routes,str) else routes
  if not isinstance(routes,list) or not 1<=len(routes)<=MAX_MEMBERS:raise Refusal('too-many-pages','HTML route member bound')
  texts=[members.get(k) for k in ('cover','gen','datum','points')]+routes
+ if box.get('sourceUse')=='reference-only':texts.append(members.get('notice'))
  if any(not isinstance(s,str) or len(s)>MAX_MEMBER for s in texts):raise Refusal('bad-values','HTML member bound')
  try:sizes=[len(s.encode('utf-8')) for s in texts]
  except UnicodeError:raise Refusal('bad-values','invalid HTML text') from None
@@ -80,7 +83,7 @@ def identify(members,profile):
  if box.get('coverStyle')=='publication-effective':
   from aip.publication_identity import publication_issue
   info={'latest':publication_issue(members,profile)}
- elif box.get('coverStyle')in ('visible-short-year','amendment-register','airac-full-year','airac-short','effective-issue-table'):
+ elif box.get('coverStyle')in ('visible-short-year','amendment-register','airac-full-year','airac-short','bare-airac','effective-issue-table'):
   from aip.publication_identity import issue
   info={'latest':issue(members,profile)}
  elif box.get('coverStyle')=='section-amendment':
@@ -133,14 +136,22 @@ def identify(members,profile):
    seen.add(part)
  if seen!=set(box['parts']):raise Refusal('not-enr','declared route section missing')
  datum(members,profile,info['latest']['date'])
- return {'latest':info['latest'],'pages':len(routes)+1}
+ result={'latest':info['latest'],'pages':len(routes)+1}
+ if box.get('sourceUse')=='reference-only':
+  from aip.notice_text import visible_notice
+  notice=' '.join(lines_of(visible_notice(members['notice'])))
+  clause='The HTML portion of the eAIP is provided solely as a convenience to users and does not relieve users of their responsibility to consult the official PDF of the Aeronautical Information Publication as published by the regulatory authority.'
+  if clause not in notice or profile['country'].casefold()not in notice.casefold():raise Refusal('bad-values','published reference-only notice required')
+  result['sourceUse']='reference-only'
+ return result
 
 def shape(row,count):
  if len(row['cells'])!=count:return False
  return all(c['attrs'].get('rowspan','1')=='1' and c['attrs'].get('colspan','1')==('2' if i==0 else '1') for i,c in enumerate(row['cells']))
 
-def header(v,extended=False,inline_reference=False):
+def header(v,extended=False,inline_reference=False,rcp_navigation=False):
  a=[flat(s) for s in v]
+ if extended and rcp_navigation and a==['ROUTESEGMENTRCP/RSPSPECIFICATION','TRACKMAG↓↑','GEODESICDIST(COP)','UPPERANDLOWERLIMITSMEA','DIRECTIONOFCRUISINGLEVELS','NAVIGATIONACCURACYREQUIREMENT','REMARKSCONTROLLINGUNIT,OPERATINGCHANNEL,ANDLOGONADDRESSNAVIGATION,RCP/RSPSPECIFICATION(S)LIMITATIONS{AIRSPACECLASSIFICATION}']:return (8,'own-cell-navigation')
  if extended and a==['{RNPTYPE}','MAGBEARING','DISTNM','UPPERLIMITLOWERLIMIT','FLSERIES','CONTROLLINGUNIT{AIRSPACECLASS}REMARKS']:return (7,'split-header-nm')
  if extended and a==['','TRACKMAG','DIST(NM)','(COP)','UPPERLIMITLOWERLIMIT','MINIMUMFLIGHTALTITUDE','LATERALLIMITS(NM)','FLSERIES','CONTROLLINGUNIT{AIRSPACECLASS}REMARKS']:return (10,'split-header-nm')
  if extended and a==['{RNPTYPE}','TRACKMAG','DIST','(COP)','UPPERLIMITSLOWERLIMITS','MINIMUMFLTALT','LATERALLIMITS(NM)','DIRECTIONOFCRUISINGLEVELS','REMARKSCONTROLLINGUNITFREQUENCY{AIRSPACECLASS}']:return (10,'split-track-nm')
@@ -168,7 +179,7 @@ def coordinate_cell(value,style):
  return ''.join(g[:4])+' '+''.join(g[4:])
 
 def header_shape(row,count,mode):
- expected=[2,1,1,1,2,1] if count==7 else [2,1,1,1,1,1,2,1]if count==9 else [2,1,1,1,1,1,1,2,1]
+ expected=[2,1,1,1,2,1] if count==7 else [2,1,1,1,2,1,1]if count==8 else [2,1,1,1,1,1,2,1]if count==9 else [2,1,1,1,1,1,1,2,1]
  if len(row['cells'])!=len(expected):return False
  for i,(cell,span) in enumerate(zip(row['cells'],expected)):
   if cell['attrs'].get('colspan','1')!=str(span):return False
@@ -182,7 +193,7 @@ def header_shape(row,count,mode):
 
 def point_row(v,row,bounds,spelling,style,qualifiers=False,reference=None):
  if len(v)!=5 or any(c['attrs'].get('rowspan','1')!='1' for c in row['cells']):return None
- try:spans=[int(c['attrs'].get('colspan','1')) for c in row['cells']]
+ try:spans=[int(c['attrs'].get('colspan','1')or'1')if reference=='untyped-reference'else int(c['attrs'].get('colspan','1'))for c in row['cells']]
  except ValueError:return None
  if spans!=spelling:return None
  m=COORD.fullmatch(coordinate_cell(v[2],style))
@@ -190,14 +201,16 @@ def point_row(v,row,bounds,spelling,style,qualifiers=False,reference=None):
  suffix=m[3].strip()
  inline_reference=reference=='inline-vor-dme'and not v[3].strip()and re.fullmatch(r'[A-Z0-9]{2,3} ([0-9]{3}(?:[.][0-9]{1,2})?)° ([0-9]{1,4}(?:[.][0-9]{1,2})?) NM \(([0-9]{1,5}) FT\)',suffix)
  if inline_reference and not (float(inline_reference[1])<=360 and 0<float(inline_reference[2])<=MAX_NM):inline_reference=False
- if suffix and not inline_reference and (suffix!=v[3].strip() or COORD.search(suffix)):return None
+ untyped_reference=reference=='untyped-reference'and not v[3].strip()and re.fullmatch(r'[A-Z0-9]{2,3} ([0-9]{3}(?:[.][0-9]{1,2})?)° ([0-9]{1,4}(?:[.][0-9]{1,2})?) \(([0-9]{1,5})\)',suffix)
+ if untyped_reference and float(untyped_reference[1])>360:untyped_reference=False
+ if suffix and not inline_reference and not untyped_reference and (suffix!=v[3].strip() or COORD.search(suffix)):return None
  name=v[1]
  boundary=re.fullmatch(r'([A-Z]{5}) \(([A-Za-z][A-Za-z ]{0,39})/([A-Za-z][A-Za-z ]{0,39}) FIR BDRY\)',name)if qualifiers else None
  if boundary:name=boundary[1]
  qualifier=re.fullmatch(r"([A-Z]{5}) +(?:[0-9]{3}(?:/[0-9]{3})? +[A-Z]{2,3}(?: +NDB *[0-9]{3})?|SIV +[A-Z /]{1,60} +BDRY|Point d[’']entrée/sortie RVSM EUR)",name)
  if qualifier:name=qualifier[1]
  result=source_point(name+' '+m[1]+' '+m[2],bounds)
- if result and (qualifier or boundary or inline_reference):result['remarks']='; '.join(x for x in (v[1]if qualifier or boundary else'',suffix if inline_reference else'')if x)
+ if result and (qualifier or boundary or inline_reference or untyped_reference):result['remarks']='; '.join(x for x in (v[1]if qualifier or boundary else'',suffix if inline_reference or untyped_reference else'')if x)
  return result
 
 def bands(text,style='plain'):
@@ -215,7 +228,7 @@ def bands(text,style='plain'):
  return (lower,upper) if lower is not None and upper is not None and 0<=lower<=upper else (None,None)
 
 def flow_facts(v,count,mode,labels):
- indices=(4,5) if count==7 else (6,7)if count==9 else (7,8);raw=[v[i] for i in indices];series=[];ranges={}
+ indices=(4,5) if count in (7,8) else (6,7)if count==9 else (7,8);raw=[v[i] for i in indices];series=[];ranges={}
  for label,s in zip(labels,raw):
   s=re.sub(r'\([0-9]{1,3}\)','',s).strip()
   if s in ('','-','- -'):series.append('');continue
@@ -266,9 +279,9 @@ def read(members,profile):
     if box.get('tableStyle')=='choice-rows':
      if 'ChoiceRouteRow'in classes:kind=1
      elif 'ChoiceSegmentPointRow'in classes:kind=2
-     elif header(v,box.get('headerStyle')=='icao-nm',box.get('pointReference')=='inline-vor-dme') or v in (['↓','↑'],['↑','↓']) or mode and shape(row,mode[0]) and v and (not v[0] or re.fullmatch(r'\((?:[0-9]{1,3})\)',v[0]) or re.fullmatch(r'\(?((?:RNAV|RNP) [1-9][0-9]?)\)?',v[0])):kind=3
+     elif header(v,box.get('headerStyle')=='icao-nm',box.get('pointReference')=='inline-vor-dme',box.get('pointReference')=='untyped-reference') or v in (['↓','↑'],['↑','↓']) or mode and shape(row,mode[0]) and v and (not v[0] or re.fullmatch(r'\((?:[0-9]{1,3})\)',v[0]) or re.fullmatch(r'\(?((?:RNAV|RNP) [1-9][0-9]?)\)?',v[0])):kind=3
      else:kind=None
-    if kind==3 and (h:=header(v,box.get('headerStyle')=='icao-nm',box.get('pointReference')=='inline-vor-dme')):
+    if kind==3 and (h:=header(v,box.get('headerStyle')=='icao-nm',box.get('pointReference')=='inline-vor-dme',box.get('pointReference')=='untyped-reference')):
      if pending is not None:stats['unread']+=1
      route=prev=pending=None;point_location=None
      mode=h if h[0] in box['publishedColumns'] and header_shape(row,h[0],h[1]) else None;labels=None;arrow_evidence=None
@@ -303,11 +316,11 @@ def read(members,profile):
      if not shape(row,mode[0]):stats['unread']+=1;prev=None;continue
      m=re.fullmatch(r'((?:[0-9]{1,4}(?:[.][0-9]{1,2})?|[.][0-9]{1,2}))'+((r'(?: *NM)?'if box.get('headerStyle')=='icao-nm'else'') if mode[1]in ('header-nm','split-header-nm') else r' *NM' if mode[1]in ('attached-nm','split-track-nm') else ' NM'),v[2])
      if not m or not 0<float(m[1])<=MAX_NM:stats['published_gaps']+=1;prev=None;continue
-     lower,upper=bands(v[3 if mode[0]==7 else 4],box.get('verticalStyle','plain'));facts=flow_facts(v,mode[0],mode[1],labels)
-     nav=re.fullmatch(r'(?:((?:RNAV|RNP) [1-9][0-9]?)|\(((?:RNAV|RNP) [1-9][0-9]?)\))',v[0])
+     lower,upper=bands(v[3 if mode[0]in (7,8)else 4],box.get('verticalStyle','plain'));facts=flow_facts(v,mode[0],mode[1],labels)
+     nav=re.fullmatch(r'(?:((?:RNAV|RNP) [1-9][0-9]?)|\(((?:RNAV|RNP) [1-9][0-9]?)\))',v[6]if mode[0]==8 else v[0])
      number=re.fullmatch(r'\(([1-9][0-9]?)\)',v[0])if mode[1]=='split-track-nm'else None
      spec=(nav[1]or nav[2])if nav else 'RNP '+number[1]if number else None
-     pending={'navSpec':spec,'nm':float(m[1]),'lower':lower,'upper':upper,'trueTracks':[],'remarks':v[-1],'incomplete':['track','availability','aircraft-eligibility','other-published-constraints']+(['horizontal-accuracy-unverified']if box.get('datumStatement')=='airspace-wgs84'else[])+(['navigation-specification']if box.get('headerStyle')=='icao-nm'and spec is None else[])+(['vertical-limits'] if lower is None else [])+([] if facts.get('dir') else ['direction']),**facts,'htmlSource':{'memberIndex':member,'tableIndex':ti,'rowIndex':ri,'rawCells':list(v),'verticalReference':'published-text-only','header':header_evidence,'directionHeader':arrow_evidence,'distanceUnit':{'unit':'NM','basis':'same-table-header' if mode[1]in ('header-nm','split-header-nm') else 'own-cell','column':2,'raw':v[2]}}}
+     pending={'navSpec':spec,'nm':float(m[1]),'lower':lower,'upper':upper,'trueTracks':[],'remarks':v[-1],'incomplete':['track','availability','aircraft-eligibility','other-published-constraints']+(['reference-only-source']if box.get('sourceUse')=='reference-only'else[])+(['point-reference-units']if box.get('pointReference')=='untyped-reference'else[])+(['horizontal-accuracy-unverified']if box.get('datumStatement')in ('airspace-wgs84','survey-wgs84')else[])+(['navigation-specification']if box.get('headerStyle')=='icao-nm'and spec is None else[])+(['vertical-limits'] if lower is None else [])+([] if facts.get('dir') else ['direction']),**facts,'htmlSource':{'memberIndex':member,'tableIndex':ti,'rowIndex':ri,'rawCells':list(v),'verticalReference':'published-text-only','header':header_evidence,'directionHeader':arrow_evidence,'distanceUnit':{'unit':'NM','basis':'same-table-header' if mode[1]in ('header-nm','split-header-nm') else 'own-cell','column':2,'raw':v[2]}}}
      continue
     if len(v)==1 and v[0] in notes:continue
     if route and any(v):stats['unread']+=1;prev=pending=None

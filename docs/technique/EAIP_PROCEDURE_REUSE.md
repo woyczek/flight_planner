@@ -4,7 +4,7 @@
 
 | Reader | Recognized form | Declaration settings | Not read or not established |
 | --- | --- | --- | --- |
-| annex_package | Published-column and direct point/outbound-leg HTML, including explicit combined/separate KM columns. | Closed source/cover/datum/table variants, role members and bounds. Users derive from declarations. | Arbitrary/reordered headers, unsupported units, operational permissions or procedure coding from AWY. |
+| annex_package | Published-column and direct point/outbound-leg HTML, including eight-column RCP/navigation and explicit combined/separate KM forms. | Closed source/cover/datum/table variants, role members and bounds. Users derive from declarations. | Arbitrary/reordered headers, unsupported units, operational permissions or procedure coding from AWY. |
 | indsub_package | Classic inline-point, banded-inline, eight-column subsection and indexed seven/eight-column IndSub tables. | Closed routeLayout, source-role member lists, ownership/datum inputs and geographic bounds; users remain derived from declarations. | Arbitrary reordered structures, operational availability, uninterpreted chapter restrictions, or procedures from an AWY declaration. |
 
 The retained EPWA SID/STAR/RNP examples contain genuine sequence coding, but a
@@ -348,3 +348,10 @@ VOR/DME reference suffix beside a point's own coordinates, by closed declaration
 The suffix never determines position, track or permission. Source/header/spans
 remain positive and bounded; users derive from declarations. [Original replay
 and source limits](EAIP_ALBANIA_SHARED_REUSE.md).
+
+
+Eight-column checkpoint: source/profile settings select the positive physical
+RCP/navigation form, untyped reference context, bare AIRAC dates and restrictive
+reference-only notice. Course/reference quantities never supply permission or
+position; unknown units stay unknown. Users derive from declarations. [Proof
+and limits](EAIP_BERMUDA_SHARED_REUSE.md).

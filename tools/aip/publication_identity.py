@@ -26,6 +26,12 @@ def issue(members,profile):
   n=re.fullmatch(r'(?:AIRAC )?AIP AMDT ([0-9]{1,3})/([0-9]{2})',scope[5])
   if not n or int(n[1])==0 or ds[1]>ds[0] or n[2]!=ds[0][2:4]:raise Refusal('no-amendment','inconsistent current-issue publication')
   return {'date':ds[0],'amdt':str(int(n[1]))+'/'+ds[0][:4]}
+ if box['coverStyle']=='bare-airac':
+  shown=' '.join(lines_of(text_of(cover)));dates=re.findall(r'Effective date: ([0-9]{1,2}) ([A-Z]{3}) (20[0-9]{2})(?=$| )',shown);published=re.findall(r'Publication date: ([0-9]{1,2}) ([A-Z]{3}) (20[0-9]{2})(?=$| )',shown);numbers=re.findall(r'(?<![A-Za-z])AIRAC ([0-9]{1,3})/(20[0-9]{2}) - EFF ([0-9]{1,2}) ([A-Z]{3}) (20[0-9]{2})(?=$| )',shown);bare=re.findall(r'(?<![A-Za-z])AIRAC ([0-9]{1,3})/(20[0-9]{2})(?=$| )',shown)
+  if len(dates)!=1 or len(published)!=1 or len(numbers)!=1 or len(bare)!=1 or int(numbers[0][0])==0 or profile['country'].casefold()not in shown.casefold():raise Refusal('no-amendment','unambiguous bare AIRAC cover required')
+  day=core.date_of(*dates[0]);publication=core.date_of(*published[0]);description=core.date_of(*numbers[0][2:])
+  if not day or not publication or publication>day or description!=day or day[:4]!=numbers[0][1]:raise Refusal('no-amendment','bare AIRAC dates/year mismatch')
+  return {'date':day,'amdt':str(int(numbers[0][0]))+'/'+day[:4]}
  if box['coverStyle']=='airac-short':
   shown=' '.join(lines_of(text_of(cover)));ds=re.findall(r'Effective date: ([0-9]{1,2}) ([A-Z]{3}) (20[0-9]{2})(?=$| )',shown);ns=re.findall(r'\bAIRAC AIP AMDT ([0-9]{1,3})/([0-9]{2})(?![0-9])',shown)
   if len(ds)!=1 or not 1<=len(ns)<=4 or len(set(ns))!=1 or int(ns[0][0])==0 or profile['country'].casefold()not in shown.casefold():raise Refusal('no-amendment','unambiguous short AIRAC cover required')

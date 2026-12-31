@@ -21,7 +21,7 @@ MAX_AHEAD_DAYS = 56      # a set whose latest amendment date is more than two cy
 KEEP_SETS = 2      # sets kept at most in a zone: the one in force and the one published in advance
 MAX_NM = 2000      # a published distance beyond (or zero, or infinite) is not a leg
 POINT_FIELDS = ('fraRelevance', 'page')      # the fields of a point that a reader may print on it
-SET_FIELDS = ('routeSections',)      # the fields of the set that the identification of a document may give
+SET_FIELDS = ('routeSections','sourceUse')      # the fields of the set that the identification of a document may give
 MAX_LINE = 400      # a printed line is short: a longer one is discarded (a bounded scan: no regular expression runs on it)
 
 

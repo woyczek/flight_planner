@@ -7,6 +7,26 @@ lots were rebased, not duplicated: indexed IndSub 5f6d84a22 becomes 6d80da21e;
 metric-column cefc5463a becomes da364d7e6. Their reader code is unchanged by
 the rebase. Do not integrate both old and rebased copies of either lot.
 
+## Current extension: Bermuda eight-column reference-source reading
+
+| Retained source | AWY | Points | SID | STAR | APP | Measured reading / watch |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Bermuda, 29 October 2026, AIRAC 001/2026 | 1-I reference-only | 1-I reference-only | 0 assessed | 0 assessed | 0 assessed | 36 geometric legs, 14 joined routes/16 headings, 30 points; zero known directions, numeric bands or navSpec. 22 unread; no distance/conflict/gap event. Publisher HTML is reference-only, preserved on whole set and every leg. |
+| ASECNA / Portugal source assessment | 1-U | 1-U | 0 | 0 | 0 | ASECNA original index/cover/menu retained; two tested ENR links 404. Portugal tested index 503. No national absence or coverage gain inferred. |
+
+[Declaration, source proof, limits and next work](EAIP_BERMUDA_SHARED_REUSE.md).
+The Annex family reuses identity, capture, point, direction and geometry kernels;
+no national reader copy or active installation. 669 focused cases pass and 25
+old full conversions remain identical with the owner stamp held equal. TXKF
+SID/STAR/IAC replay gives no coding tables. Next: official-PDF/source qualification,
+two unjoined headings and unread rows, then compatible procedure sources and new
+declarations. Unknown units/permissions remain unknown; no operational gain.
+
+Read origin/v3 SPEC before each writing iteration. This remains the single
+journal; originals local-first in data/local, invented cases, pure bounded
+readers, no noreg/browser/active install/push, final rebase and final-only commits.
+E:/DEFA-new stays read-only. VAC panel not replayed; LFSB remains technical debt.
+
 ## Current extension: Albania shared inline-reference AWY
 
 | Country / retained issue | AWY | Points | SID | STAR | APP | Measured reading / watch |
@@ -2428,3 +2448,12 @@ Poland AWY/points: 1-I (author reading, intake pending), shared IndSub family.
 137 route tables, 605 directional/vertical segments, 774 points; three source
 anomalies counted, ENR 3.3 FRA connecting routes not covered by this candidate.
 SID/STAR/APP and all other country-family stages remain unchanged.
+
+
+### Final Bermuda handoff on current v3
+
+Rebased onto origin/v3 692376a0713c309b6310a95aa5b6a2acf74ec0ab. The prior
+Saudi/Taipei, Vietnam and Albania author commits are already incorporated
+upstream; their identical reader code was compared before dropping the local
+replays. No duplicate integration is required. This lot remains candidate-only;
+Bermuda reference geometry is not operational coverage.

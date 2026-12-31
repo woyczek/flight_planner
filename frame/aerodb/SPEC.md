@@ -6108,3 +6108,44 @@ only supplied original texts/parameters, never a base, previous output, file,
 network or clock. Existing byte, cell/row, object, JSON and work bounds continue
 to apply, with exact/over-bound invented counterproof. A candidate declaration
 is not an active intake or an operational/national completeness assertion.
+
+
+#### Eight-column RCP/navigation source facts and restrictive source use
+
+The shared Annex published-column row-types grammar may declare eight physical
+leg cells only with pointReference untyped-reference and the exact RCP/RSP /
+Track MAG / Geodesic Dist(COP) / upper-lower-MEA / direction / navigation /
+remarks header. Header spans and arrow subrows qualify independently of values.
+Each leg still prints its own NM and joins two own valid coordinates under the
+common geometry rule. F/B series are columns 4/5, navigation is column 6;
+RCP/RSP never supplies a navigation specification. Unknown direction, unitless
+MAA/MEA and unparsed requirements remain unknown and flagged. Existing layouts
+retain their previous meaning. The declared point layout alone permits empty
+HTML colspan as one. A bounded beacon/bearing/quantity/parenthesized-number
+suffix is raw untyped context, never a coordinate calculation or assumed unit.
+
+CoverStyle bare-airac requires one valid Effective date, one Publication date
+not later, and one complete AIRAC number/year - EFF date descriptor agreeing
+with the effective date/year. Published authority/member identity checks remain.
+DatumStatement survey-wgs84 requires a complete published global WGS84 reference
+paragraph naming the declared area; hidden/amended blocks cannot qualify it.
+Survey or mathematical conversion is not accuracy certification and remains
+flagged. No expression is built from source/profile data.
+
+SourceUse may be absent or reference-only, never an operational grant. The latter
+requires a supplied original notice with visible publisher reference-copy policy
+and matching country. The reader returns sourceUse reference-only in its
+identification metadata; common conversion preserves it on the whole set, points
+included, and each leg remains marked reference-only-source. Removing unknown
+constraints or treating this as operational availability is not permitted by this
+contract. The raw original notice sha256 is retained with the other originals.
+
+The pure notice parser pre-scans linearly before attribute construction. At most
+524288 UTF-8 bytes, 5000 angle/entity markers, depth 64 and 24 attributes are
+accepted. Only opaque PNG/JPEG data-logo tags with at most 262144 base64 characters
+and bounded visual attributes can be masked in an in-memory parsing projection;
+other oversized tags refuse. No image is decoded, no original byte is edited,
+and no projection replaces source identity. Hidden/deleted/script content is not
+visible policy. Existing input/object/output bounds and common closed Refusal
+reasons still apply. The shared helper is distributed with the reader; no active
+registration, base/product read, clock, network or preceding-output use is added.

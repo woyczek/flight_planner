@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "authorCandidate": true,
+  "sourceUse": "reference-only",
+  "identity": {
+    "latest": {
+      "date": "2026-10-29",
+      "amdt": "1/2026"
+    },
+    "pages": 2,
+    "sourceUse": "reference-only"
+  },
+  "points": 30,
+  "segments": 36,
+  "joinedRoutes": 14,
+  "directions": 0,
+  "numericBands": 0,
+  "navSpecs": 0,
+  "stats": {
+    "headers": 64,
+    "unread": 22,
+    "distance_rejected": 0,
+    "rows": 222,
+    "published_gaps": 0,
+    "routes": 16,
+    "conflicting_points": 0,
+    "precision_reconciled": 0,
+    "unjoined": 22
+  },
+  "repeatIdentical": true,
+  "convertedSha256": "1b2a861d13f8135a99df293dea6f7fbd90ed140133ac64afa111355394e0d0c7",
+  "archiveSha256": "35c0c0220f96dc01202b78c53f29f73b60ce20bacec2257e64d2511d1484b31d",
+  "sources": [
+    {
+      "url": "https://airportauthority.bm/eaip/29-Oct-2026-A/history-en-GB.html",
+      "sha256": "0510d4c7f028577fdc68923cc75ba2dca20d866dcb76c5232db297bae556425f",
+      "bytes": 140701
+    },
+    {
+      "url": "https://airportauthority.bm/eaip/29-Oct-2026-A/2026-10-29-AIRAC/html/TX-cover-en-GB.html",
+      "sha256": "8f6887e5438e92beab72fb8494de0b72bfc4e238e15dd02cf383b4da40927324",
+      "bytes": 1485
+    },
+    {
+      "url": "https://airportauthority.bm/eaip/29-Oct-2026-A/2026-10-29-AIRAC/html/eAIP/TX-GEN-0.1-en-GB.html",
+      "sha256": "63b7512b89e2fdc060539dc1184e2ec07fe2cf64eeaf31d7547292ce25c0b934",
+      "bytes": 12414
+    },
+    {
+      "url": "https://airportauthority.bm/eaip/29-Oct-2026-A/2026-10-29-AIRAC/html/eAIP/TX-GEN-2.1-en-GB.html",
+      "sha256": "ff4cea66d45419086181cd51cf7edd39d741e5e08cf35756b58511e5c121e2b8",
+      "bytes": 32630
+    },
+    {
+      "url": "https://airportauthority.bm/eaip/29-Oct-2026-A/2026-10-29-AIRAC/html/eAIP/TX-ENR-4.4-en-GB.html",
+      "sha256": "493f054a9212dd74326437bf3f0a535bf7c6111e369ed4b61a382a186e41b7ea",
+      "bytes": 15080
+    },
+    {
+      "url": "https://airportauthority.bm/eaip/29-Oct-2026-A/2026-10-29-AIRAC/html/eAIP/TX-ENR-3.2-en-GB.html",
+      "sha256": "2a6dc4f90acb02ab6744d44f1450e153688b6fce47121bdd3152cbf697f83320",
+      "bytes": 122499
+    },
+    {
+      "url": "https://airportauthority.bm/eaip/29-Oct-2026-A/2026-10-29-AIRAC/html/eAIP/TX-ENR-3.1-en-GB.html",
+      "sha256": "46d094d9cccad1b4f6be41e3a4ac043c8f3f222288221dbe58ab88b9cc61b005",
+      "bytes": 2145
+    },
+    {
+      "url": "https://airportauthority.bm/eaip/29-Oct-2026-A/2026-10-29-AIRAC/html/eAIP/TX-AD-2.TXKF-en-GB.html",
+      "sha256": "2089383f6346d27b2ae3ec56085b74ac46b5211791ae49f2627a151d9dfed497",
+      "bytes": 128260
+    }
+  ],
+  "procedures": {
+    "sha256": "2089383f6346d27b2ae3ec56085b74ac46b5211791ae49f2627a151d9dfed497",
+    "readings": {
+      "SID": {
+        "tables": 0,
+        "warnings": [
+          "coding-tables-unread"
+        ]
+      },
+      "STAR": {
+        "tables": 0,
+        "warnings": [
+          "coding-tables-unread"
+        ]
+      },
+      "IAC": {
+        "tables": 0,
+        "warnings": [
+          "coding-tables-unread"
+        ]
+      }
+    }
+  },
+  "neighborAssessment": {
+    "sha256": "46d094d9cccad1b4f6be41e3a4ac043c8f3f222288221dbe58ab88b9cc61b005",
+    "printedNil": false,
+    "installed": false
+  },
+  "installed": false
+}

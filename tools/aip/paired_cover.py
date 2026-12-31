@@ -122,9 +122,9 @@ def datum(members, profile, issue):
     mode=box.get('datumCapture')
     if mode not in (None,'cell-alignment'):raise Refusal('bad-values','closed datum capture required')
     try:
-        if mode=='cell-alignment':
+        if mode=='cell-alignment' or box.get('datumStatement')=='survey-wgs84':
             from aip.presentation_attrs import capture as capture_presentation
-            raw=capture_presentation(source)
+            raw=capture_presentation(source,visible_only=box.get('datumStatement')=='survey-wgs84')
         else:raw = capture(source.encode('utf-8'))
     except ValueError:
         raise Refusal('bad-values', 'GEN datum markup unread') from None
@@ -144,6 +144,8 @@ def datum(members, profile, issue):
         if box.get('datumStatement')=='airspace-wgs84' and re.fullmatch(r"(?:[0-9]{1,2}(?:[.][0-9]{1,2}){1,4} )?Geographic co-ordinates for all airspaces and international airports' locations are based upon the World Geodetic System - 1984 \(WGS 84\) geodetic reference datum[.] Published co-ordinates meet the accuracy requirements specified in ICAO DOC 10066[.] Other geographic co-ordinates including those for domestic airports are based upon unverified survey data[.] Accuracy requirements are not necessarily satisfied[.]",text):found=True
         if box.get('datumStatement')=='compact-wgs84' and re.fullmatch(r'(?:[0-9]{1,2}(?:[.][0-9]{1,2}){1,4} )?All published geographical coordinates indicating latitude and longitude are expressed in terms of the World Geodetic System-1984\(WGS-84\) geodetic reference datum[.]',text):found=True
         if box.get('datumStatement')=='conditional-wgs84' and re.fullmatch(r'All (?:public|published) geographical co-?ordinates indicating latitude and longitude are expressed in terms of the World Geodetic system *[-–—] *1984 \(WGS *- *84\) geodetic reference datum except where indicated that the International 1909 spheroid is still extant[.]',text):found=True
+        survey=re.fullmatch(r'(?:[0-9]{1,2}(?:[.][0-9]{1,2}){1,4} )?The World Geodetic (?:Survey|System) of 1984 \(WGS-84\) is the authori[sz]ed geodetic reference datum in ([A-Za-z][A-Za-z -]{0,79})[.] Geographical coordinates indicating latitude and longitude are expressed in terms of WGS-84[.] The application of WGS-84 is by survey or mathematical conversion of coordinates[.]',text)
+        if box.get('datumStatement')=='survey-wgs84' and survey and survey[1].casefold()==str(scope).casefold():found=True
         canonical = lambda value: re.sub(r'System\s*[-–—]\s*1984', 'System–1984', value)
         if canonical(text) in tuple(canonical(value) for value in supported):
             found = True
@@ -155,7 +157,7 @@ def datum(members, profile, issue):
             named=re.fullmatch(r'All published geographical coordinates in the ([A-Za-z][A-Za-z -]{0,79}) indicating latitude and longitude are expressed in terms of the World Geodetic System *[-–—] *1984 WGS-84 geodetic reference datum[.]',text)
             if named and named[1]==area:found=True
     statement=box.get('datumStatement','paragraph')
-    if statement not in ('paragraph','horizontal-table','coordinate-datum','area-unparenthesized','conditional-wgs84','compact-wgs84','airspace-wgs84'):
+    if statement not in ('paragraph','horizontal-table','coordinate-datum','area-unparenthesized','conditional-wgs84','compact-wgs84','airspace-wgs84','survey-wgs84'):
         raise Refusal('bad-values','closed datum statement layout required')
     if statement=='horizontal-table':
         found=False
