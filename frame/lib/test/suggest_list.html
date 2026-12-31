@@ -34,6 +34,8 @@
     <div data-sug2 hidden style="position:absolute;left:0;right:0;background:#fff;border:1px solid #888"></div></div>
   <div style="height:600px"></div>
 </div>
+<div id="rp" style="position:relative;padding:8px;border:1px solid #ccc;margin-top:12px"><label>Route <input data-k="d" autocomplete="off"></label>
+  <div data-sug3 hidden style="position:absolute;left:0;right:0;background:#fff;border:1px solid #888"></div></div>
 <pre id="out"></pre>
 <script type="module">
   import {
@@ -207,6 +209,59 @@
   panel.scrollTop = 360;
   ck('SOG-0519 : le panneau défile, la liste suit son champ', Math.abs(gap()) <= 2, gap());
   list2.close();
+  // l'éditeur de route (SOG-1005) : la carte au-dessus du champ change de taille PENDANT que le pilote navigue (↓ ↓) : la liste est remise sous
+  // son champ SANS être reconstruite, la ligne surlignée reste la même et Entrée l'écrit (reposition ; show() reconstruit et perd la surbrillance)
+  const rp = document.getElementById('rp'),
+    D = rp.querySelector('[data-k=d]'),
+    box3 = () => rp.querySelector('[data-sug3]'),
+    writes3 = [],
+    list3 = createSuggestList({
+      body: () => rp,
+      box: '[data-sug3]',
+      attr: 'v',
+      idPrefix: 'bq',
+      fields: () => [D],
+      owns: el => el === D,
+      write: (input, v) => (writes3.push(v), input.value = v, true)
+    }),
+    key3 = k => {
+      const e = new KeyboardEvent('keydown', {
+        key: k,
+        cancelable: true,
+        bubbles: true
+      });
+      Object.defineProperty(e, 'target', {
+        value: D
+      });
+      return list3.onKey(e);
+    },
+    gap3 = () => Math.round(box3().getBoundingClientRect().top - D.closest('label').getBoundingClientRect().bottom);
+  list3.show(D, hits);
+  key3('ArrowDown');
+  key3('ArrowDown');
+  const lit3 = box3().querySelector('[aria-selected="true"]'),
+    html3 = box3().innerHTML;
+  const spacer = document.createElement('div'); // la carte au-dessus du champ grandit : le champ descend, la liste reste où elle était
+  spacer.style.height = '48px';
+  rp.insertBefore(spacer, rp.firstChild);
+  const stale = gap3();
+  const moved = list3.reposition?.();
+  ck('reposition : la carte grandit, la liste est remise sous son champ (écart à l\'écran ≤ 2 px ; avant : ' + stale + ' px)', moved ===
+    true && Math.abs(stale) > 20 && Math.abs(gap3()) <= 2, JSON.stringify([moved, stale, gap3()]));
+  ck('reposition : sans reconstruire — les mêmes boutons, la ligne surlignée la même, signalée au lecteur d\'écran', box3().innerHTML ===
+    html3 && box3().querySelector('[aria-selected="true"]') === lit3 && D.getAttribute('aria-activedescendant') === 'bq-1', D
+    .getAttribute('aria-activedescendant'));
+  ck('reposition : Entrée écrit la ligne surlignée avant le changement de taille (↓ ↓ puis la carte, puis Entrée)', key3('Enter') && writes3
+    .join() === 'XBBB' && D.value === 'XBBB' && box3().hidden, JSON.stringify([writes3, D.value, box3().hidden]));
+  ck('reposition : une liste fermée n\'est pas touchée (faux, rien ne se rouvre)', list3.reposition?.() === false && box3().hidden, box3()
+    .hidden);
+  list3.show(D, hits);
+  key3('ArrowDown');
+  list3.show(D, hits);
+  ck('show : reconstruit la liste et perd la surbrillance (c\'est pourquoi un changement de taille appelle reposition, jamais show)', D
+    .getAttribute('aria-activedescendant') === null && box3().querySelector('[aria-selected="true"]') === null, D.getAttribute(
+      'aria-activedescendant'));
+  list3.close();
   window.__bench = {
     done: true,
     pass: rows.filter(r => r.ok).length,

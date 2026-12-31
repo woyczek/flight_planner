@@ -26054,6 +26054,23 @@ def k2960(c):
     c.ok("sigmet: weatherCall('sigmet')" in app, 'not found', 'ctx.weather carries `sigmet`, through the same lazy store as `taf`')
 
 
+@case('K3686', 'The suggestion list of the route editor keeps the highlighted line when the map above the field changes size (SOG-1005): the pilot presses ↓ ↓, the map grows, the list is put back under its field WITHOUT being rebuilt (`reposition()` of frame/lib/suggest_list.js), the same line is still highlighted and Enter writes it; a closed list is not touched',
+      'K', designs=('standard',), screens=False, tags=('frame', 'fuel'),
+      rule='the relay and the ergonomist (31 Dec 2026, the reading of the two new modules of the route editor): `again()` of routecomplete.js called show(), which rebuilds the list and drops the highlight; the bench of the list (frame/lib/test/suggest_list.html, F267 plays all of it) holds the assertions, this case names the gesture')
+def k3686(c):
+    c.page.goto(f'{c.base}/frame/lib/test/suggest_list.html', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__bench && window.__bench.done', timeout=30000)
+    except Exception:
+        raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'frame/lib/test/suggest_list.html') from None
+    rows = c.js('window.__bench.rows') or []
+    mine = [x for x in rows if str(x.get('name', '')).startswith('reposition')]
+    bad = [x for x in mine if not x.get('ok')][:3]
+    c.ok(len(mine) == 4 and not bad, f'{len(mine)} rows of « reposition », failures: {bad}', 'the gesture holds: ↓ ↓, the map grows, the list is back under its field, the same line highlighted, Enter writes it; a closed list is not touched')
+    other = [x for x in rows if not str(x.get('name', '')).startswith('reposition') and not x.get('ok')][:3]
+    c.ok(not other, f'failures elsewhere in the bench: {other}', 'the other lists (aerodromes, § 10.27) do not change: every other check of the bench still passes')
+
+
 # ------------------------------------------------------------------------------------------------------ K3077
 @case('K3077', 'The Status block says the SHARE of the 24-hour weather quota used, never a number of calls (the ergonomist, 24 Dec 2026): « Météo : {p} % du quota de 24 h utilisé » (rounded to the unit), « moins de 1 % » under one percent, « 0 % » at zero (a ledger whose entries are all older than 24 h), sub-line « Prévisions Open-Meteo » without any limit; 100 % is the limit of the day with its margin (`dayShare` of frame/lib/weather_store.js, read over 24 sliding hours); no line while the ledger is empty',
       'K', designs=('standard',), screens=False, night=False, langs4=True, tags=('frame', 'weather'),
