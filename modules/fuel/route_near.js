@@ -6,6 +6,8 @@
 //     around(center)          -> { places: [{ kind: 'ad'|'navaid'|'point'|'vrp', id, name, sub, lat, lon }], segs }
 //     withNamed(pool, query, live) -> the pool with the places of that name, from the whole base; one reading at a time,
 //                                and none for a word already typed over (`live()` false: the pool as it is)
+//     withTowns(pool, query, here, live) -> the pool with `towns`: the communes whose name begins so (the town point of the
+//                                base, GeoNames), those around `here` first, then the most populous; in turn with the above
 //     magVar(point)           -> degrees, 0 when the base does not say
 //   }
 import {
@@ -15,6 +17,8 @@ import {
 /** How far around the previous point the places are read. */
 export const RADIUS_NM = 250;
 const NAV_KINDS = ['VOR', 'TACAN', 'DME', 'NDB']; // an ILS or a localiser is never a route point
+/** A commune this close to the point before comes before a larger one farther away. */
+const TOWNS_NM = 600;
 /** Lists kept: the last points a route went through. */
 const KEPT = 8;
 
@@ -105,6 +109,24 @@ export function createNear(aerodb) {
       return {
         ...pool,
         places: [...pool.places, ...new Map(more.map(x => [`${x.kind}|${x.id}`, x])).values()]
+      };
+    },
+    async withTowns(pool, query, here, live = () => true) {
+      const forms = [...new Set([query, query.replace(/ /g, '-')])],
+        lists = await inTurn(live, () => Promise.all(forms.map(prefix => ask('cities', {
+          prefix,
+          n: 200
+        })))),
+        away = c => here && gcNm(here, {
+          lat: +c.lat,
+          lon: +c.lon
+        }) < TOWNS_NM ? 0 : 1,
+        towns = [...new Set(lists.flat())].filter(c => c.name && coded(c))
+        .sort((a, b) => away(a) - away(b) || (b.population || 0) - (a.population || 0))
+        .slice(0, 60).map(c => place('city', c.name, '', '', c));
+      return {
+        ...pool,
+        towns
       };
     },
     async magVar(point) {

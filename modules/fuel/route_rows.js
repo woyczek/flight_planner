@@ -50,8 +50,8 @@ const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 /** A name as it is searched: hyphens and apostrophes typed or not. */
 export const plain = s => fold(s).replace(/[-’' ]+/g, ' ').trim();
 export const unquote = s => String(s || '').replace(/^["“«'‘’]/, '').replace(/["”»'‘’]$/, '').trim();
-/** A reporting point has no word the reader takes: coordinates write it. */
-const byCoords = p => p.kind === 'vrp';
+/** A reporting point or a commune has no word the reader takes: coordinates write it. */
+const byCoords = p => p.kind === 'vrp' || p.kind === 'city';
 const pad3 = n => String(n).padStart(3, '0');
 /** The row texts of the caller's language; `t` is ctx.t of the screen. */
 const sayWith = t => (key, v) => t(TX[key], v);
@@ -279,7 +279,8 @@ function placeRow(p, here, variation, say) {
     insert = byCoords(p) ? icaoCoord(p.lat, p.lon) : p.id,
     kind = p.kind === 'navaid' ? say('kNavaid', {
       t: p.sub || 'VOR'
-    }) : p.kind === 'ad' ? say('kAd') : p.kind === 'vrp' ? say('kVrp') : p.sub === 'ADHP' ? say('kProc') : say('kPoint');
+    }) : p.kind === 'ad' ? say('kAd') : p.kind === 'vrp' ? say('kVrp') : p.kind === 'city' ? say('kTown') : p.sub === 'ADHP' ? say(
+      'kProc') : say('kPoint');
   return row('place', insert, p.id, {
     what: kind,
     name: p.name || '',
@@ -508,13 +509,21 @@ const view = (title, rows) => ({
   rows: unique(rows).slice(0, MAX_ROWS)
 });
 
-/** A quoted name: every place of that name, the code first, then the aerodromes whose name begins with it. */
+/** A quoted name: every place and commune of that name. The code first, then the aerodrome whose name begins with it, then
+ *  what is named exactly so and the commune the letters most likely mean, then the other names that begin so. */
 function named(ctx, env, pool, variation, say) {
   const q = plain(unquote(ctx.prefix)),
-    tier = p => plain(p.id) === q ? 0 : p.kind === 'ad' && plain(p.name).startsWith(q) ? 1 : plain(p.name).startsWith(q) ? 2 : 3,
+    towns = q.length < 2 ? [] : pool.towns || [], // the likeliest first (route_near.js): that order is kept
+    nameOf = p => plain(p.kind === 'city' ? p.id : p.name),
+    tier = p => {
+      if (p.kind !== 'city' && plain(p.id) === q) return 0;
+      if (p.kind === 'ad' && nameOf(p).startsWith(q)) return 1;
+      if (nameOf(p) === q || p === towns[0] && nameOf(p).startsWith(q)) return 2;
+      return nameOf(p).startsWith(q) ? p.kind === 'city' ? 4 : 3 : 5;
+    },
     answers = p => plain(p.id) === q || p.kind === 'ad' && plain(p.id).startsWith(q) || p.name && ` ${plain(p.name)}`.includes(` ${q}`),
-    far = p => env.here ? rhumbNm(env.here, p) : 0,
-    hits = q.length < 2 ? [] : pool.places.filter(answers).sort((a, b) => tier(a) - tier(b) || far(a) - far(b));
+    far = p => env.here && p.kind !== 'city' ? rhumbNm(env.here, p) : 0,
+    hits = q.length < 2 ? [] : [...pool.places.filter(answers), ...towns].sort((a, b) => tier(a) - tier(b) || far(a) - far(b));
   return view(say('hByName'), hits.length ? hits.map(p => placeRow(p, env.here, variation, say)) : [said(say(q.length < 2 ? 'twoLetters' :
     'noPlace'))]);
 }
@@ -844,6 +853,8 @@ export function createRouteHelp({
           places: [...around, ...wider.places.slice(around.length).filter(p => plain(p.id).startsWith(q))]
         };
       }
+      // a commune is offered to a quoted name only
+      if (ctx.quoted && q.length >= 2) pool = await near.withTowns(pool, q, env.here || centre, live);
       const found = rowsFor(ctx, env, pool, {
           t,
           mode,

@@ -57,6 +57,7 @@ export const TEXTS = {
   kNavaid: ['balise {t}', '{t} navaid', 'Funkfeuer {t}', 'radioayuda {t}'],
   kPoint: ['point', 'point', 'Punkt', 'punto'],
   kVrp: ['point à vue', 'VFR reporting point', 'VFR-Meldepunkt', 'punto de notificación visual'],
+  kTown: ['commune', 'town', 'Ort', 'localidad'],
   kProc: ['point de procédure', 'procedure point', 'Verfahrenspunkt', 'punto de procedimiento'],
   asCoords: ['s’écrit en coordonnées : {c}', 'written as coordinates: {c}', 'wird als Koordinaten geschrieben: {c}',
     'se escribe en coordenadas: {c}'
