@@ -26,7 +26,7 @@ SimBrief-Flugplan oder einen eingefügten Text zu übernehmen: einen ICAO-Flugpl
 IVAO-Tracker oder von StatSim, ein METAR. Nur leere Felder werden ausgefüllt; die Zeile „Vorausgefüllt aus: …“ unter dem Kartentitel nennt ihre Herkunft. Liefert
 eine Quelle etwas anderes für bereits ausgefüllte Felder, bietet eine Schaltfläche an, sie zu ersetzen.
 
-<a id="report-hard"></a>**Harte Landung.** Unter den Zeiten « Harte Landung » ankreuzen, nach einer harten Landung, und in einer Zeile sagen, was geschah. Die Wartung liest es: die Grundüberholung des Luftfahrzeugs wird fällig. Nicht angekreuzt, wird nichts erfasst.
+<a id="report-hard"></a>**Harte Landung.** Unter den Zeiten „Harte Landung“ ankreuzen, nach einer harten Landung, und in einer Zeile sagen, was geschah. Die Wartung liest es: die Grundüberholung des Luftfahrzeugs wird fällig. Nicht angekreuzt, wird nichts erfasst.
 
 <a id="report-step-2"></a>**Der Einsatz.** Im zweiten Schritt: die Familie, mit Kürzel und dann Namen („SAR · Personenbergung“, vorgeschlagen nach Ihrem letzten Bericht), die Serie, die Kennung des
 Einsatzes, wenn der Flug einem folgt, dann die Blöcke der Familie. Manche Blöcke erscheinen nur für eine Serie (zum
@@ -91,4 +91,4 @@ Telefon, wo Lesezeichen umständlich sind, legt „Felder kopieren“ die Zeile 
 - **Ohne Trigramm**: Der Bericht wird trotzdem geschrieben; stellen Sie Ihr Trigramm ein (⚙), damit er auf Ihren Namen
   lautet.
 
-<!-- fr: 50ded63b1de9 -->
+<!-- fr: 5af6b1c1e325 -->
