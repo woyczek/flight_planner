@@ -8,7 +8,9 @@ import {
 } from '../../../frame/lib/route_model.js';
 import {
   inventedBase,
-  poolAround
+  poolAround,
+  townsNamed,
+  withNamed
 } from './aide_route_base.js';
 import {
   contextAt,
@@ -19,7 +21,9 @@ import {
   holesOf,
   sayGroup,
   pointNames,
-  sayNamed
+  sayNamed,
+  unquote,
+  closedNames
 } from './aide_route_complete.js';
 
 const DEP = 'LFXC',
@@ -41,7 +45,13 @@ function pilot(base) {
       env = await envOf(s.ctx, base, {
         dep
       }),
-      pool = await poolAround(base, env.here);
+      around = await poolAround(base, env.here),
+      q = unquote(s.ctx.prefix),
+      found = s.ctx.quoted && q.length >= 2 ? await withNamed(base, around, q) : around,
+      pool = q.length >= (s.ctx.quoted ? 2 : 3) && !/\d/.test(q) ? {
+        ...found,
+        towns: await townsNamed(base, q, env.here)
+      } : found;
     if (s.mode && s.mode.start !== s.ctx.start) s.mode = null;
     s.view = rowsFor(s.ctx, env, pool, s.mode, 2);
     return s.view;
@@ -286,6 +296,23 @@ export async function runChecks() {
     await p.look();
     await p.take('ROLUX').catch(() => {});
     ck('a point rewritten keeps its group', /^LFXC \S+\/N0140F080 LFXD$/.test(p.s.text), p.s.text);
+    p.set("'pont");
+    const named = await p.look();
+    ck('a quoted name: reporting points and towns of that name', ['Pont-Brume', 'XC-N'].every(x => mains(named).includes(x)), mains(
+      named));
+    p.set("'xba");
+    ck('a quoted code: the beacon first', mains(await p.look())[0] === 'XBA', mains(p.s.view));
+    p.set('"Lac des So');
+    const spaced = await p.look();
+    ck('a quoted name keeps its spaces and finds the hyphens', p.s.ctx.quoted && mains(spaced)[0] === 'Lac-des-Songes', mains(
+      spaced));
+    await p.take('Lac-des-Songes');
+    ck('a town is written as coordinates, in the place of the quoted name', p.s.text.trim() === '4506N00221E', p.s.text);
+    ck('after a departure given by coordinates, a speed is offered', mains(await p.look()).includes('Vitesse et niveau'), mains(p.s
+      .view));
+    ck('an apostrophe inside a single-quoted name does not close it', contextAt("'L'Aig", 6).prefix === "'L'AIG");
+    ck('closed quoted names are found, an open one is not', closedNames(`LFXC 'Pont Br' N0120 "Lac" 'Po`).map(n => n.word).join('|') ===
+      `'Pont Br'|"Lac"`);
     const before = contextAt('LFXC ‹arrivée›', 5);
     ck('the cursor before a hole writes a new word there', !before.hole && !before.word, JSON.stringify(before.hole));
   });

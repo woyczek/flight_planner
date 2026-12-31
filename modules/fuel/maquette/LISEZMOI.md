@@ -105,6 +105,11 @@ Checks, on the invented base only: `/modules/fuel/maquette/aide_route_bench.html
 - A text field with completion at the cursor: nearest places first (bearing and distance from the previous point), airways through
   that point then their exits in order, VFR / IFR changes, speed and level groups said in words, a point by radial and distance
   from a beacon (every line can be tapped, digits are optional), departure and arrival.
+- A name between single or double quotes searches beacons, aerodromes, reporting points and towns, and writes the code, or the
+  coordinates for a place without one (its name stays said beside them). Closing the quote writes it at once when every match
+  writes the same word. A departure or destination without a code gets the `ZZZZ` and `DEP/` / `DEST/` wording (from memory, to
+  be checked against Doc 4444).
+- On the map, a tap on any point writes it; drag to move, + and − to zoom.
 - A local SVG map beside it (above it on a phone): the route written, the candidates, the line highlighted.
 - Under it, the flight-rules letter and the reading, from the one reader of the suite (`frame/lib/route_model.js`) and the words of
   `route_lines.js`. Two templates (Y, Z) put a skeleton whose holes are filled by the same completion.
@@ -116,7 +121,8 @@ The page reads the aeronautical base of the device through `frame/aerodb` when t
 ## What the reader does not read (the page says it, or avoids proposing it)
 - `POINT/N0120VFR`: the speed is read, the change to VFR is silently lost. The page warns and never proposes `VFR` on a point.
 - A speed and level group on a radial point (`XBA045020/N0140F080`) is "not understood". A rule after a radial point is attached to
-  the named point before it. A radial point is read but not placed (the page draws it itself).
+  the named point before it. A radial point is read but not placed: the page draws it and says where, and says that the quote
+  does not count it.
 - Metric levels (`S1130`, `M0840`) and any unknown rest after `/` on a point are dropped silently: the page warns.
 - Reporting points named with a hyphen are not words the reader takes: the completion writes their coordinates, and the list,
   the map and the reading say the name of the point beside them.

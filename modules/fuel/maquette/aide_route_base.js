@@ -4,10 +4,13 @@
 //   - an invented base (fictitious aerodromes LFXC and LFXD), used by the checks and when this device has no aeronautical base.
 // API:
 //   inventedBase() -> a service { aerodromes(q), navaids(q), points(q), vrp(q), airways(q), coords(id, o), coordsAll(id, o),
-//     magVar(), state(), find(text) }
+//     magVar(), state(), find(text), cities({ prefix, n }) }
 //   loadBase({ invented }) -> { db, real }
 //   poolAround(db, center, radiusNm) -> { places: [{ kind: 'ad'|'navaid'|'point'|'vrp', id, name, sub, lat, lon }], segs }
 //   placeOfFound(x) -> a place from one find() answer (null for a town)
+//   withNamed(db, pool, query) -> the pool with the places of that name, from the whole base
+//   townsNamed(db, query, here) -> the towns whose name begins with the query, as places of kind 'city': those of the area
+//     first, the most populous first in each
 
 import {
   gcNm
@@ -50,6 +53,11 @@ const AD = [
     ['XC-E', 'Lac Bleu', 44.71, 1.43],
     ['XD-W', 'Viaduc des Ormes', 46.01, 3.12],
     ['XD-S', 'Clocher de Verval', 45.83, 3.39]
+  ],
+  TOWNS = [
+    ['Pont-Brume', 44.95, 1.05],
+    ['Pontignac-le-Haut', 45.60, 3.05],
+    ['Lac-des-Songes', 45.10, 2.35]
   ],
   AWY = {
     X10: ['VALPE', 'ROCHE', 'BELUN', 'CEDRA', 'TILAC'],
@@ -138,6 +146,13 @@ export function inventedBase() {
           } : null;
         },
         magVar: async () => 2,
+        cities: async ({
+          prefix = ''
+        } = {}) => TOWNS.filter(([name]) => name.toUpperCase().startsWith(prefix.toUpperCase())).map(([name, lat, lon]) => ({
+          name,
+          lat,
+          lon
+        })),
         state: () => ({
           state: 'ready'
         }),
@@ -251,6 +266,43 @@ export async function poolAround(db, center, radiusNm = 250) {
       return !seen.has(key) && seen.add(key);
     }),
     segs
+  };
+}
+
+/** The towns of that name (hyphens typed or not), as places: those within 600 NM of the last point (else of the middle of the
+ *  home box) first, the most populous first: the letters give the large town of that name, not the nearest hamlet. */
+export async function townsNamed(db, query, here) {
+  const q = String(query || '').trim(),
+    forms = [...new Set([q, q.replace(/\s+/g, '-'), q.replace(/-/g, ' ')])],
+    lists = await Promise.all(forms.map(prefix => db.cities({
+      prefix,
+      n: 300
+    }))),
+    from = here || {
+      lat: (HOME_BOX[1] + HOME_BOX[3]) / 2,
+      lon: (HOME_BOX[0] + HOME_BOX[2]) / 2
+    };
+  const near = c => gcNm(from, {
+    lat: +c.lat,
+    lon: +c.lon
+  }) < 600 ? 0 : 1;
+  return [...new Set(lists.flat())].sort((a, b) => near(a) - near(b) || (b.population || 0) - (a.population || 0)).map(c => ({
+    kind: 'city',
+    id: String(c.name),
+    name: String(c.name),
+    sub: '',
+    lat: +c.lat,
+    lon: +c.lon
+  })).slice(0, 60);
+}
+
+/** The pool with every place of a quoted name: the whole base is asked, hyphens typed or not. */
+export async function withNamed(db, pool, q) {
+  const found = await Promise.all([...new Set([q, q.replace(/ /g, '-')])].map(x => db.find(x, 30))),
+    more = found.flat().map(placeOfFound).filter(x => x && !pool.places.some(y => y.id === x.id));
+  return {
+    ...pool,
+    places: [...pool.places, ...new Map(more.map(x => [`${x.kind}|${x.id}`, x])).values()]
   };
 }
 

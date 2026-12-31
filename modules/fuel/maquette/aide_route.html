@@ -119,7 +119,40 @@ button:disabled {
   display: block;
   width: 100%;
   height: 190px;
-  touch-action: manipulation
+  touch-action: none;
+  /* a finger slides the map; the page scrolls from around it */
+  cursor: crosshair;
+  user-select: none
+}
+.chart {
+  position: relative
+}
+.zoom {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px
+}
+.zoom button {
+  width: 36px;
+  min-width: 0;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1
+}
+#tip {
+  position: absolute;
+  pointer-events: none;
+  white-space: nowrap;
+  background: var(--ink);
+  color: var(--card);
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 4px
 }
 .legend {
   display: flex;
@@ -164,10 +197,15 @@ button:disabled {
 #route::placeholder {
   text-transform: none
 }
+html {
+  scrollbar-gutter: stable
+    /* the width does not change when the page starts to scroll */
+}
 #mirror {
   position: absolute;
   top: 0;
   left: 0;
+  width: 100%;
   visibility: hidden;
   white-space: pre-wrap;
   overflow-wrap: break-word;
@@ -443,6 +481,9 @@ if (!/^https?:$/.test(location.protocol)) document.getElementById('fromFile').hi
         <li>Changer de vitesse ou de niveau&#8239;: <code>POINT/N0140F080</code>.</li>
         <li>Passer à vue&#8239;: <code>POINT VFR</code>. Passer aux instruments&#8239;: <code>POINT/N0140F080 IFR</code>.</li>
         <li>Sans nom&#8239;: balise, radiale, distance (<code>XBA045020</code>) ou coordonnées (<code>4512N00234E</code>).</li>
+        <li>Un nom courant, entre apostrophes ou guillemets (<code>'PONT BR'</code>)&#8239;: la liste propose les balises, les
+          terrains et les communes de ce nom, et écrit le code ou les coordonnées.</li>
+        <li>Sur la carte&#8239;: touchez un point pour l’écrire&#8239;; glissez pour la déplacer, + et − pour l’échelle.</li>
       </ul>
       Exemple inventé&#8239;: <code>LFXC N0120VFR VALPE/N0140F080 IFR X10 BELUN LFXD</code><br>
       Départ de LFXC à 120 kt à vue&#8239;; à VALPE, 140 kt au niveau 80 et passage aux instruments&#8239;; voie X10 jusqu’à
@@ -450,7 +491,12 @@ if (!/^https?:$/.test(location.protocol)) document.getElementById('fromFile').hi
     </div>
   </div>
   <div id="mapbox">
-    <svg id="map" role="img" aria-label="La route dessinée"></svg>
+    <div class="chart">
+      <svg id="map" role="img" aria-label="La route dessinée&#8239;: touchez un point pour l’écrire"></svg>
+      <div id="tip" hidden></div>
+      <div class="zoom"><button type="button" id="zoomIn" aria-label="Agrandir la carte">+</button><button type="button"
+          id="zoomOut" aria-label="Réduire la carte">−</button></div>
+    </div>
     <div class="legend"><span><i></i>aux instruments</span><span><i class="v"></i>à vue</span><span><i class="r"></i>radiale et
         distance</span></div>
   </div>

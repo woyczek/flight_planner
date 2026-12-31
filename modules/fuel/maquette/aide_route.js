@@ -3,7 +3,8 @@
 // the reading changes when the word is finished (a space, a chosen line, leaving the field).
 
 import {
-  tokenize
+  tokenize,
+  icaoCoord
 } from '../../../frame/lib/route_text.js';
 import {
   routeModel,
@@ -15,7 +16,9 @@ import {
 import {
   loadBase,
   poolAround,
-  placeOfFound
+  placeOfFound,
+  townsNamed,
+  withNamed
 } from './aide_route_base.js';
 import {
   contextAt,
@@ -27,7 +30,10 @@ import {
   halfRead,
   radialPoint,
   pointNames,
-  sayNamed
+  sayNamed,
+  plain,
+  unquote,
+  closedNames
 } from './aide_route_complete.js';
 import {
   drawMap
@@ -65,14 +71,24 @@ let db, real, ctx, env, pool, view = {
   readSeq = 0,
   readText = null,
   named = new Map(), // coordinates of the field -> the name of the reporting point there
-  before = null; // the text a template replaced
+  before = null, // the text a template replaced
+  spots = [], // where the places stand on the map
+  frame = {
+    z: 1,
+    dx: 0,
+    dy: 0,
+    text: ''
+  }; // the zoom and shift of the map, kept while the route does not change
+let names = new Set(); // the closed quoted names of the field already asked for
 const pools = new Map(),
   aerodromes = new Map(), // identifier -> is it an aerodrome of the base
-  picked = new Map(); // coordinates written for a reporting point -> the name of the line taken
+  picked = new Map(), // coordinates written for a reporting point or a town -> the name of the line taken
+  arrivals = new Set(); // coordinates written as the destination: it has no code
 
 /** The departure and the arrival: the first and the last word when the base knows them as aerodromes. */
 async function ends(text) {
-  const words = withoutHoles(text).toUpperCase().split(/[\s,]+/).filter(Boolean).filter(w => tokenize(w)[0]?.kind === 'name'),
+  const all = withoutHoles(text).toUpperCase().split(/[\s,]+/).filter(Boolean),
+    words = all.filter(w => ['name', 'coord'].includes(tokenize(w)[0]?.kind)),
     isAd = async w => {
         const id = w?.split('/')[0] || '';
         if (!/^[A-Z]{4}$/.test(id)) return '';
@@ -104,18 +120,16 @@ function finished() {
 }
 
 // ---------------------------------------------------------------- the list and the map
-async function refresh() {
-  const turn = ++seq,
-    text = ta.value,
-    c = contextAt(text, ta.selectionStart, ta.selectionEnd),
-    found = await ends(finished()),
-    e = await envOf(c, db, {
-      dep: found.dep
-    });
+/** The places the word at the cursor is looked for in. */
+async function poolWith(c, e) {
   let p = await poolFor(e.here);
   // letters that match little nearby: the whole base is asked. By identifier only, except where an aerodrome is wanted (a far
   // destination may be typed by its name)
-  if (c.prefix.length >= 3 && !/\d/.test(c.prefix) && p.places.filter(x => x.id.startsWith(c.prefix)).length < 4) {
+  const q = c.quoted ? unquote(c.prefix) : c.prefix,
+    byName = c.quoted ? q.length >= 2 : q.length >= 3 && !/\d/.test(q);
+  if (c.quoted && byName) { // a name between quotes
+    p = await withNamed(db, p, q);
+  } else if (byName && p.places.filter(x => x.id.startsWith(c.prefix)).length < 4) {
     const anyName = !e.here || c.hole?.label === 'arrivée' || mode?.kind === 'arrival',
       more = (await db.find(c.prefix, 12)).map(placeOfFound).filter(x => x && (anyName || x.id.startsWith(c.prefix)) && !p.places
         .some(y => y.id === x.id));
@@ -124,6 +138,21 @@ async function refresh() {
       places: [...p.places, ...more]
     };
   }
+  return byName ? {
+    ...p,
+    towns: await townsNamed(db, q, e.here)
+  } : p;
+}
+
+async function refresh() {
+  const turn = ++seq,
+    text = ta.value,
+    c = contextAt(text, ta.selectionStart, ta.selectionEnd),
+    found = await ends(finished()),
+    e = await envOf(c, db, {
+      dep: found.dep
+    });
+  const p = await poolWith(c, e);
   const variation = e.here ? await db.magVar(e.here.lat, e.here.lon) || 0 : 0,
     said = await pointNames(db, text, picked);
   if (turn !== seq) return;
@@ -173,7 +202,6 @@ function placeList() {
   const m = $('mirror'),
     cs = getComputedStyle(ta);
   for (const k of ['font', 'letterSpacing', 'padding', 'borderWidth', 'boxSizing', 'textTransform']) m.style[k] = cs[k];
-  m.style.width = `${ta.offsetWidth}px`;
   m.textContent = ta.value.slice(0, ta.selectionStart);
   const at = document.createElement('span');
   at.textContent = '\u200b';
@@ -253,8 +281,17 @@ async function paintMap(turn) {
   const way = mark?.route || (open && env?.airway) || '',
     ray = open ? (mark?.ray ? mark : rows.find(r => r.ray)) : null,
     beacon = ray && pool.places.find(p => p.kind === 'navaid' && ray.main.startsWith(p.id));
-  drawMap(svg, {
-    dots: pool?.places || [],
+  const written = finished();
+  if (written !== frame.text) Object.assign(frame, {
+    z: 1,
+    dx: 0,
+    dy: 0,
+    text: written
+  });
+  $('tip').hidden = true;
+  spots = drawMap(svg, {
+    dots: (pool?.places || []).filter(p => p.sub !== 'ADHP'), // procedure points are listed when asked by name only
+    view: frame,
     route,
     airway: way ? pool.segs.filter(s => s.route === way).map(s => [s.a, s.b]) : [],
     cands: ray ? (mark?.place ? [{
@@ -278,6 +315,8 @@ async function paintMap(turn) {
 const badLines = (m, half, dep) => {
   const out = [];
   if (m.unresolved.length) out.push(`Points inconnus : ${m.unresolved.join(', ')}`);
+  const name = m.unresolved.find(w => /^\p{L}{3,}$/u.test(w));
+  if (name) out.push(`Pour chercher un nom, mettez-le entre apostrophes : '${name}`);
   for (const w of new Set(m.badAirways.map(x => x.w))) out.push(`Voie ${w} : non reliée dans la base, tronçon tracé en direct`);
   for (const x of m.far) out.push(`${x.id} : le seul lieu connu est à ${x.nm} NM de la route : non placé`);
   for (const j of m.jumps) out.push(`${j.a} → ${j.b} : ${j.nm} NM d’un point au suivant, à vérifier`);
@@ -342,18 +381,40 @@ async function read() {
     // a template not yet filled says nothing of the flight rules
     for (const k of [...holes.length ? [] : ['rrules'], 'rsteps', 'rspeeds', 'rstays', 'rnotund'])
       if (said[k]) lines.push([said[k].kind, said[k].text]);
-    for (const w of m.reading.unplaced) lines.push(['reserve',
-      `Point non situé : ${w} (relèvement et distance) : il n’est pas dans le tracé ni dans le devis.`
-    ]);
+    lines.push(...await radialLines(m));
     for (const l of badLines(m, halfRead(clean, {
         dep,
         arr
       }), dep)) lines.push(['reserve', l]);
     if (!lines.some(l => l[0] === 'reserve') && !holes.length) lines.push(['ok', 'Tous les mots sont compris.']);
+    for (const l of noCode(clean)) lines.push(['todo', l, true]); // the name is already in the words to file
   }
   const said = await pointNames(db, text, picked);
   if (turn !== readSeq) return;
-  $('reading').innerHTML = lines.map(([kind, t]) => `<p class="${esc(kind)}">${esc(fr(sayNamed(t, said)))}</p>`).join('');
+  $('reading').innerHTML = lines.map(([kind, t, asIs]) => `<p class="${esc(kind)}">${esc(fr(asIs ? t : sayNamed(t, said)))}</p>`).join('');
+}
+
+/** A bearing and distance: the reader of the suite reads it and places nothing; this page places it on its map, and says
+ *  where. Only a beacon it does not find is a warning. */
+async function radialLines(m) {
+  const out = [];
+  for (const w of m.reading.unplaced) {
+    const k = tokenize(w)[0],
+      at = k?.form === 'brgdist' && await radialPoint(db, k.point, k.brg, k.nm, m.points.at(-1));
+    out.push(at ? ['', `${w} : radiale ${String(k.brg).padStart(3, '0')}° et ${k.nm} NM de ${k.point}, placé sur la carte (${icaoCoord(at.lat, at.lon)}). Le devis ne le compte pas encore.`] : ['reserve', `${w} : balise inconnue, ce point n’est pas placé.`]);
+  }
+  return out;
+}
+
+/** A departure or a destination written as coordinates: what the flight plan asks then. */
+function noCode(text) {
+  const words = text.toUpperCase().split(/[\s,]+/).filter(Boolean),
+    isCoord = w => tokenize(w)?.[0]?.kind === 'coord',
+    say = w => [w, (picked.get(w) || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()].filter(Boolean).join(' '),
+    out = [];
+  if (words.length > 1 && isCoord(words[0])) out.push(`Départ sans code : au plan de vol, case 13 « ZZZZ » et case 18 « DEP/${say(words[0])} ».`);
+  if (words.length > 1 && arrivals.has(words.at(-1))) out.push(`Arrivée sans code : case 16 « ZZZZ » et case 18 « DEST/${say(words.at(-1))} ».`);
+  return out;
 }
 
 // ---------------------------------------------------------------- writing
@@ -376,20 +437,101 @@ function put(text, caret, end) {
   writing = false;
 }
 
-function take(i) {
-  const row = view.rows[i];
-  if (!row || !ctx) return;
-  const out = applyRow(ta.value, ctx, row);
+/** The name of a place written as coordinates, kept to be said beside them. */
+function remember(row, destination) {
+  if (!['vrp', 'city'].includes(row.place?.kind)) return;
+  picked.set(row.insert, row.place.name || row.place.id);
+  if (destination || row.place.kind === 'city') arrivals.add(row.insert); // said as the destination when it is the last word
+}
+
+/** A quoted name just closed that only one code or position answers is written in its place, even if the pilot has typed
+ *  on; with several, the list stays and the pilot chooses. */
+async function writeName(start, word) {
+  const c = contextAt(ta.value, start + word.length);
+  if (!c.quoted || c.start !== start) return;
+  const e = await envOf(c, db, {
+      dep: (await ends(c.before)).dep
+    }),
+    rows = rowsFor(c, e, await poolWith(c, e), null).rows;
+  // several places that write the same thing (a town and the reporting point over it) leave nothing to choose
+  if (!rows[0]?.place || new Set(rows.map(r => r.insert)).size !== 1 || ta.value.slice(start, start + word.length) !== word) return;
+  if (ta.selectionStart === start + word.length) return take(rows[0], c); // nothing typed since: as a line taken
+  remember(rows[0], false);
+  const move = at => at >= start + word.length ? at + rows[0].insert.length - word.length : at;
+  put(ta.value.slice(0, start) + rows[0].insert + ta.value.slice(start + word.length), move(ta.selectionStart), move(ta.selectionEnd));
+  refresh();
+}
+
+function take(i, at = ctx) {
+  const row = typeof i === 'number' ? view.rows[i] : i;
+  if (!row || !at) return;
+  const out = applyRow(ta.value, at, row),
+    destination = at.hole?.label === 'arrivée' || mode?.kind === 'arrival';
   if (!out) return;
-  if (row.place?.kind === 'vrp') picked.set(row.insert, row.place.name || row.place.id);
+  remember(row, destination);
   mode = out.mode;
   typing = null;
   open = true;
   if (out.caret !== null) put(out.text, out.caret, out.end);
   else ta.focus();
   // the arrival written ends the route: the list closes
-  if (row.place?.kind === 'ad' && ctx.before.trim() && !holesOf(ta.value).length) open = false;
+  if ((row.place?.kind === 'ad' && at.before.trim() || destination && row.place) && !holesOf(ta.value).length) open = false;
   refresh();
+}
+
+/** A point touched on the map is written at the cursor. It takes the place of the word there only when that word is the
+ *  start of its code or of its name: anything else the pilot wrote stays, and the point goes after it. */
+function takePlace(place) {
+  const text = ta.value;
+  let at = contextAt(text, ta.selectionStart, ta.selectionEnd);
+  const after = pos => ({
+    start: pos,
+    end: pos,
+    before: text.slice(0, pos),
+    prefix: '',
+    word: '',
+    hole: null,
+    group: null
+  });
+  if (at.group || at.hole?.label.startsWith('vitesse')) { // a speed is expected here: the point goes to its own place
+    const hole = holesOf(text).find(h => h.label === 'point' && h.start > at.start);
+    at = hole ? contextAt(text, hole.start, hole.end) : after(at.end);
+  } else if (!at.hole && at.word) {
+    const typed = plain(unquote(at.word));
+    if (!(plain(place.id).startsWith(typed) || ` ${plain(place.name)}`.includes(` ${typed}`))) at = after(at.end);
+  }
+  mode = null;
+  take({
+    type: 'place',
+    place,
+    insert: ['vrp', 'city'].includes(place.kind) ? icaoCoord(place.lat, place.lon) : place.id
+  }, at);
+}
+
+/** The drawn place nearest to the finger or the mouse, within reach. */
+function spotAt(e) {
+  const box = svg.getBoundingClientRect(),
+    x = e.clientX - box.left,
+    y = e.clientY - box.top;
+  let best = null,
+    near = e.pointerType === 'mouse' ? 10 : 18;
+  for (const s of spots) {
+    const d = Math.hypot(s.x - x, s.y - y);
+    if (d < near)[best, near] = [s, d];
+  }
+  return best;
+}
+
+function zoom(factor, x = svg.clientWidth / 2, y = svg.clientHeight / 2) {
+  const z = Math.min(40, Math.max(.3, frame.z * factor)),
+    k = z / frame.z,
+    // the point under the cursor stays under it
+    ox = x - svg.clientWidth / 2 + 15,
+    oy = y - svg.clientHeight / 2;
+  frame.dx = ox - (ox - frame.dx) * k;
+  frame.dy = oy - (oy - frame.dy) * k;
+  frame.z = z;
+  paintMap();
 }
 
 function nextHole(back) {
@@ -410,12 +552,18 @@ const toMap = () => {
   });
 };
 
-ta.addEventListener('input', () => {
+ta.addEventListener('input', ev => {
   if (writing) return;
   open = true;
   const c = contextAt(ta.value, ta.selectionStart, ta.selectionEnd);
   typing = c.prefix ? c.start : null;
   spaced = !c.prefix && ta.selectionStart === ta.value.length && /\s$/.test(ta.value);
+  // a name closed by this input (typed, pasted, or written whole by a phone keyboard); undoing gives the name back for good
+  const closed = closedNames(ta.value);
+  if (!ev.inputType?.startsWith('history'))
+    for (const n of closed)
+      if (!names.has(n.word)) writeName(n.start, n.word);
+  names = new Set(closed.map(n => n.word));
   refresh();
 });
 ta.addEventListener('keydown', e => {
@@ -474,13 +622,64 @@ ta.addEventListener('blur', () => {
   read();
 });
 // a line of the list or a point of the map is taken without the field losing the cursor
-for (const el of [list, svg]) {
-  el.addEventListener('mousedown', e => e.preventDefault());
-  el.addEventListener('click', e => {
-    const hit = e.target.closest('[data-i]');
-    if (hit) take(+hit.getAttribute('data-i'));
-  });
-}
+for (const el of [list, svg, $('zoomIn'), $('zoomOut')]) el.addEventListener('mousedown', e => e.preventDefault());
+list.addEventListener('click', e => {
+  const hit = e.target.closest('[data-i]');
+  if (hit) take(+hit.getAttribute('data-i'));
+});
+
+// on the map: a touch takes, a slide moves, the wheel and the two buttons zoom
+let press = null;
+svg.addEventListener('pointerdown', e => {
+  press = {
+    x: e.clientX,
+    y: e.clientY,
+    dx: frame.dx,
+    dy: frame.dy,
+    moved: false,
+    row: e.target.closest('[data-i]')?.getAttribute('data-i') ?? null
+  };
+});
+svg.addEventListener('pointermove', e => {
+  if (press) {
+    const x = e.clientX - press.x,
+      y = e.clientY - press.y;
+    if (!press.moved && Math.hypot(x, y) < 6) return;
+    if (!press.moved) svg.setPointerCapture(e.pointerId);
+    press.moved = true;
+    frame.dx = press.dx + x;
+    frame.dy = press.dy + y;
+    paintMap();
+    return;
+  }
+  // the mouse over a place names it, so that one knows what a click will write
+  const s = spotAt(e),
+    tip = $('tip');
+  tip.hidden = !s;
+  if (!s) return;
+  tip.textContent = [s.place.id, s.place.name].filter((v, i, a) => v && a.indexOf(v) === i).join(' · ');
+  tip.style.left = `${Math.min(s.x + 10, svg.clientWidth - tip.offsetWidth - 4)}px`;
+  tip.style.top = `${Math.max(2, s.y - 28)}px`;
+});
+svg.addEventListener('pointerup', e => {
+  const p = press;
+  press = null;
+  if (!p || p.moved || e.button > 0 || ta.disabled) return;
+  if (p.row !== null) return take(+p.row);
+  const s = spotAt(e);
+  if (s) takePlace(s.place);
+});
+svg.addEventListener('pointercancel', () => press = null);
+svg.addEventListener('pointerleave', () => $('tip').hidden = true);
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  const box = svg.getBoundingClientRect();
+  zoom(e.deltaY < 0 ? 1.25 : .8, e.clientX - box.left, e.clientY - box.top);
+}, {
+  passive: false
+});
+$('zoomIn').addEventListener('click', () => zoom(1.6));
+$('zoomOut').addEventListener('click', () => zoom(.625));
 
 // ---------------------------------------------------------------- the templates, the help, the base
 /** A skeleton with holes; the departure and the arrival already written are kept. */

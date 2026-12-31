@@ -1,17 +1,29 @@
 // Prototype (route helper): the small map beside the editor. A local SVG drawing, no background map, no network.
 // API: drawMap(svg, scene) with scene = {
-//   dots: [{ lat, lon }]                      places around, unlabelled
+//   dots: [place]                             places around, unlabelled, each one tappable; with nothing else, they are framed
+//   view: { z, dx, dy, fit }                  the zoom and the shift the pilot gave the frame; fit: what is framed, kept once
+//                                             he has zoomed or moved
 //   route: [{ lat, lon, id, label, kind: 'ad'|'point'|'radial', rule: 'VFR'|'IFR'|null }]   rule: of the leg that ARRIVES there
 //   airway: [[a, b]]                          the airway highlighted in the list
 //   cands: [{ lat, lon, label, i, hi }]       the places of the list; i: the row a tap takes
 //   from: { lat, lon } | null, ray: [a, b] | null }
+// -> [{ x, y, place }]: where each drawn place stands, in the pixels of the map (to name it and take it)
 
 const NS = 'http://www.w3.org/2000/svg';
 
 export function drawMap(svg, scene) {
   const W = Math.max(200, svg.clientWidth || 360),
     H = Math.max(150, svg.clientHeight || 240),
-    fit = [...scene.route, ...scene.cands, ...(scene.ray || []), ...(scene.from ? [scene.from] : [])];
+    drawn = [...scene.route, ...scene.cands, ...(scene.ray || []), ...(scene.from ? [scene.from] : [])],
+    {
+      z,
+      dx,
+      dy
+    } = scene.view,
+    // nothing written yet: the aerodromes around, to take the departure from
+    fit = (z !== 1 || dx || dy) && scene.view.fit || (drawn.length ? drawn : scene.dots),
+    close = fit.length === 1 ? 1.5 : .14, // a lone place is shown with its surroundings
+    spots = [];
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.textContent = '';
   const add = (tag, at, text) => {
@@ -28,8 +40,9 @@ export function drawMap(svg, scene) {
       class: 'm-empty',
       'text-anchor': 'middle'
     }, 'La route se dessine ici.');
-    return;
+    return spots;
   }
+  scene.view.fit = fit;
   // frame the route and the candidates; never closer than about 8 NM
   const lats = fit.map(p => p.lat),
     lons = fit.map(p => p.lon),
@@ -37,10 +50,10 @@ export function drawMap(svg, scene) {
     k = Math.cos(mid * Math.PI / 180),
     cx = (Math.min(...lons) + Math.max(...lons)) / 2 * k,
     pad = 26,
-    scale = Math.min((W - 2 * pad - 30) / Math.max(.14 * k, (Math.max(...lons) - Math.min(...lons)) * k),
-      (H - 2 * pad) / Math.max(.14, Math.max(...lats) - Math.min(...lats))),
-    X = p => W / 2 - 15 + (p.lon * k - cx) * scale,
-    Y = p => H / 2 - (p.lat - mid) * scale,
+    scale = Math.min((W - 2 * pad - 30) / Math.max(close * k, (Math.max(...lons) - Math.min(...lons)) * k),
+      (H - 2 * pad) / Math.max(close, Math.max(...lats) - Math.min(...lats))),
+    X = p => W / 2 - 15 + (p.lon * k - cx) * scale * z + dx,
+    Y = p => H / 2 - (p.lat - mid) * scale * z + dy,
     inside = p => X(p) > 0 && X(p) < W && Y(p) > 0 && Y(p) < H,
     line = (a, b, cls) => add('line', {
       x1: X(a),
@@ -51,12 +64,23 @@ export function drawMap(svg, scene) {
     });
   let n = 0;
   for (const p of scene.dots)
-    if (n < 250 && inside(p)) {
-      add('circle', {
+    if (n < 700 && inside(p)) {
+      add(p.kind === 'ad' ? 'rect' : 'circle', p.kind === 'ad' ? {
+        x: X(p) - 2,
+        y: Y(p) - 2,
+        width: 4,
+        height: 4,
+        class: 'm-dot'
+      } : {
         cx: X(p),
         cy: Y(p),
-        r: 1.6,
+        r: 1.8,
         class: 'm-dot'
+      });
+      spots.push({
+        x: X(p),
+        y: Y(p),
+        place: p
       });
       n++;
     }
@@ -123,4 +147,5 @@ export function drawMap(svg, scene) {
     class: 'm-hit',
     'data-i': c.i
   });
+  return spots;
 }

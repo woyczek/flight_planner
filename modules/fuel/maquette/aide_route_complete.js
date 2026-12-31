@@ -2,7 +2,7 @@
 // changes the text. It reads NOTHING of the route itself: words are classified by tokenize and the points, rules and airways
 // come from routeModel (frame/lib), the one reader of item 15.
 // API:
-//   holesOf(text) -> [{ label, start, end }]; withoutHoles(text)
+//   holesOf(text) -> [{ label, start, end }]; withoutHoles(text); closedNames(text) -> [{ start, word }]
 //   contextAt(text, caret, selectionEnd) -> { start, end, prefix, word, before, hole, group: { point, suffix, at } | null }
 //   envOf(context, base, { dep }) -> { first, head, here, prev, rule, airway, model }
 //   rowsFor(context, env, pool, mode) -> { title, rows, first } (first: the row Enter or Tab takes, -1 for none)
@@ -28,7 +28,9 @@ import {
 } from '../../../frame/lib/geo.js';
 
 const HOLE = /‹([^‹›]*)›/g,
-  WORD = /[^\s,]+/g,
+  // a name between quotes, single or double, is one word, spaces included: it is searched, then replaced by what writes it.
+  // A single quote closes before a space only: « 'L'AIGLE' » is one name
+  WORD = /["“«][^"”»]*["”»]?|['‘’](?:[^'‘’]|['‘’](?![\s,]|$))*['‘’]?|[^\s,"“«]+/g,
   SPEEDS = ['N0090', 'N0100', 'N0120', 'N0140', 'N0160', 'N0180', 'N0220', 'N0250', 'N0300', 'N0350', 'N0420', 'N0450', 'K0180',
     'K0220', 'M074', 'M078', 'M082'
   ],
@@ -52,6 +54,12 @@ const wordsAt = text => [...String(text || '').matchAll(WORD)].map(m => ({
   end: m.index + m[0].length
 }));
 
+/** The quoted names of the text that are closed. */
+export const closedNames = text => wordsAt(text).filter(x => /^["“«'‘’].{2,}["”»'‘’]$/.test(x.w)).map(x => ({
+  start: x.start,
+  word: x.w
+}));
+
 /** What is at the cursor. A word is "at the cursor" from its second sign to just after its last one: the cursor put before a
  *  word (or before a hole) writes a NEW word there. */
 export function contextAt(text, caret, selEnd = caret) {
@@ -71,7 +79,8 @@ export function contextAt(text, caret, selEnd = caret) {
       word: raw.toUpperCase(),
       prefix: hole ? '' : text.slice(start, caret).toUpperCase(),
       hole: hole || null,
-      group: null
+      group: null,
+      quoted: !hole && /^["“«'‘’]/.test(raw)
     };
   if (slash >= 0 && caret > start + slash) ctx.group = {
     point: raw.slice(0, slash).toUpperCase(),
@@ -133,7 +142,9 @@ export async function envOf(ctx, base, {
     dep
   });
   env.rule = rules ? rules.changes.length ? rules.changes.at(-1).rule : rules.start : null;
-  env.head = words.length === 1 && words[0].toUpperCase().split('/')[0] === dep;
+  // the departure is the only word so far: its code, or coordinates for a place without one
+  const alone = words.length === 1 && (words[0].toUpperCase().split('/')[0] === dep || tokenize(words[0])[0]?.kind === 'coord');
+  env.head = alone;
   // the last thing placed: a point of the reader, or a bearing and distance it keeps as a word
   for (let i = model.tokens.length - 1; i >= 0 && !env.here; i--) {
     const t = model.tokens[i];
@@ -160,7 +171,7 @@ export async function envOf(ctx, base, {
     id: lastToken.id,
     radial: lastToken.form === 'brgdist',
     group: last.includes('/'),
-    dep: lastToken.id === dep
+    dep: alone || lastToken.id === dep
   };
   return env;
 }
@@ -180,23 +191,29 @@ const KIND_SAY = {
   ad: 'terrain',
   navaid: 'balise',
   point: 'point',
-  vrp: 'point à vue'
+  vrp: 'point à vue',
+  city: 'commune'
 };
 const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+/** A name as it is searched: « Pont-Brume » answers « pont brume ». */
+export const plain = s => fold(s).replace(/[-’' ]+/g, ' ').trim();
+export const unquote = s => String(s || '').replace(/^["“«'‘’]/, '').replace(/["”»'‘’]$/, '').trim();
+/** Reporting points and towns have no word the reader takes: coordinates write them. */
+const byCoords = p => p.kind === 'vrp' || p.kind === 'city';
 
 /** A place of the list: its distance and magnetic bearing from the previous point, and the word that writes it. A reporting
  *  point's name is not a word the reader takes: it is written as coordinates. */
 function placeRow(p, here, variation) {
   const far = here ? rhumbNm(here, p) : null,
     mag = here ? ((Math.round(rhumbCourse(here, p) - variation) % 360) + 360) % 360 || 360 : null,
-    insert = p.kind === 'vrp' ? icaoCoord(p.lat, p.lon) : p.id;
+    insert = byCoords(p) ? icaoCoord(p.lat, p.lon) : p.id;
   return {
     type: 'place',
-    main: p.id,
+    main: p.kind === 'city' ? p.name : p.id,
     what: p.kind === 'navaid' ? `balise ${p.sub || 'VOR'}` : p.sub === 'ADHP' ? 'point de procédure' : KIND_SAY[p.kind],
-    name: p.name,
+    name: p.kind === 'city' ? '' : p.name,
     where: far === null ? '' : `${String(mag).padStart(3, '0')}° · ${far < 10 ? far.toFixed(1).replace('.', ',') : Math.round(far)} NM`,
-    note: p.kind === 'vrp' ? `s’écrit en coordonnées : ${insert}` : '',
+    note: byCoords(p) ? `s’écrit en coordonnées : ${insert}` : '',
     insert,
     far,
     place: p
@@ -215,8 +232,8 @@ export function matchPlaces(places, prefix, here, {
     if (only && p.kind !== only) continue;
     if (p.sub === 'ADHP' && q.length < 2) continue; // procedure points only when asked by name
     const id = fold(p.id),
-      rank = !q ? 1 : id === q ? 0 : id.startsWith(q) ? 1 : q.length >= 2 && p.name && (fold(p.name).startsWith(q) || fold(p.name)
-        .includes(' ' + q)) ? 2 : -1;
+      rank = !q ? 1 : id === q ? 0 : id.startsWith(q) ? 1 : q.length >= 2 && p.name && ` ${plain(p.name)}`.includes(` ${plain(q)}`) ?
+      2 : -1;
     if (rank < 0) continue;
     out.push({
       p,
@@ -399,15 +416,45 @@ function chipsFor(env) {
 
 /** The list at the cursor. `mode`: { kind: 'group' | 'arrival' | 'radial', start } chosen by a line, valid for that word. */
 export function rowsFor(ctx, env, pool, mode, variation = 0) {
-  const view = listFor(ctx, env, pool, mode, variation),
+  const view = ctx.quoted ? named(ctx, env, pool, variation) : listFor(ctx, env, pool, mode, variation),
     q = ctx.prefix || ctx.group?.suffix || '',
     takable = r => r.type !== 'say',
     exact = view.rows.findIndex(r => r.chip && q && fold(r.key || r.main) === q),
-    plain = view.rows.findIndex(r => takable(r) && !r.chip);
+    first = view.rows.findIndex(r => takable(r) && !r.chip);
   // Enter takes the word typed in full; else the nearest place; else the first other line. No sign typed that designates a
   // line: none is highlighted, and Enter takes nothing.
-  view.first = !view.typed ? -1 : exact >= 0 ? exact : plain >= 0 ? plain : view.rows.findIndex(takable);
+  view.first = !view.typed ? -1 : exact >= 0 ? exact : first >= 0 ? first : view.rows.findIndex(takable);
   return view;
+}
+
+/** « 'xba » : every place of that name, the code first — the beacon of that code, the town's aerodrome, the town. `pool.towns` comes
+ *  with the most populous of the area first, an order kept here. */
+function named(ctx, env, pool, variation) {
+  const q = plain(unquote(ctx.prefix)),
+    starts = p => plain(p.name).startsWith(q),
+    towns = q.length < 2 ? [] : (pool.towns || []).filter(p => ` ${plain(p.name)}`.includes(` ${q}`)),
+    main = towns[0] && starts(towns[0]) ? towns[0] : null, // the town the letters most likely mean, with its aerodrome
+    tier = p => {
+      if (p.kind === 'city') return p === main || plain(p.name) === q ? 2 : starts(p) ? 4 : 7;
+      if (plain(p.id) === q) return 0;
+      if (p.kind !== 'ad') return 6;
+      return main && plain(p.name).startsWith(plain(main.name)) ? 1 : starts(p) ? 3 : 5;
+    },
+    answers = p => plain(p.id) === q || p.kind === 'ad' && plain(p.id).startsWith(q) || p.name && ` ${plain(p.name)}`.includes(` ${q}`),
+    far = p => env.here && p.kind !== 'city' ? rhumbNm(env.here, p) : 0,
+    hits = q.length < 2 ? [] : [...pool.places.filter(answers), ...towns];
+  hits.sort((a, b) => tier(a) - tier(b) || far(a) - far(b));
+  // a few towns only, so that the aerodromes of that name stay in sight
+  let room = 4;
+  const shown = hits.filter(p => p.kind !== 'city' || tier(p) === 2 || room-- > 0).slice(0, 30);
+  return {
+    title: 'Recherche par nom',
+    typed: q.length >= 2,
+    rows: shown.length ? shown.map(p => placeRow(p, env.here, variation)) : [{
+      type: 'say',
+      main: q.length < 2 ? 'Tapez au moins deux lettres du nom.' : 'Aucun lieu de ce nom dans la base.'
+    }]
+  };
 }
 
 function listFor(ctx, env, pool, mode, variation) {
@@ -415,7 +462,10 @@ function listFor(ctx, env, pool, mode, variation) {
     prefix = ctx.prefix,
     here = env.here,
     on = mode && mode.start === ctx.start ? mode.kind : '',
-    places = (list, o) => matchPlaces(list, prefix, here, o).map(p => placeRow(p, here, variation));
+    places = (list, o) => matchPlaces(list, prefix, here, o).map(p => placeRow(p, here, variation)),
+    // towns of that name, under the aerodromes: for a departure or a destination that has no code
+    towns = () => (pool.towns || []).filter(p => plain(p.name).startsWith(plain(prefix))).slice(0, 5)
+    .map(p => placeRow(p, here, variation));
   // « LFXC/07 » after the departure is its runway, not a speed
   if (ctx.group && env.prev?.dep && /^\d/.test(ctx.group.suffix)) return {
     title: '',
@@ -445,9 +495,9 @@ function listFor(ctx, env, pool, mode, variation) {
   if (label === 'départ' || env.first && !label) return {
     title: 'Terrain de départ',
     typed: !!prefix,
-    rows: prefix ? places(pool.places, {
+    rows: prefix ? [...places(pool.places, {
       only: 'ad'
-    }) : pool.places.length <= 12 ? places(pool.places, {
+    }), ...towns()] : pool.places.length <= 12 ? places(pool.places, {
       only: 'ad'
     }) : [{
       type: 'say',
@@ -457,16 +507,16 @@ function listFor(ctx, env, pool, mode, variation) {
   if (label === 'arrivée' || on === 'arrival') return {
     title: 'Terrain d’arrivée',
     typed: !!prefix,
-    rows: places(pool.places, {
+    rows: [...places(pool.places, {
       only: 'ad'
-    })
+    }), ...(prefix ? towns() : [])]
   };
   // a beacon and its digits
   const m = /^([A-Z]{2,3})(\d{0,6})$/.exec(prefix),
     beacon = m && (m[2] || on === 'radial') ? matchPlaces(pool.places.filter(p => p.id === m[1] && p.kind === 'navaid'), m[1], here)[0] :
     null;
   if (beacon) return {
-    title: m[2].length < 3 ? `Depuis ${beacon.id} : la radiale, puis la distance` : `Depuis ${beacon.id} : la distance. La lecture ne place pas encore ce point.`,
+    title: m[2].length < 3 ? `Depuis ${beacon.id} : la radiale, puis la distance` : `Depuis ${beacon.id} : la distance`,
     typed: !!m[2] && m[2].length !== 3, // a radial written in full says nothing of the distance
     rows: [...(m[2] ? places(pool.places.filter(p => p.id.startsWith(prefix))) : []), ...radialRows(beacon, m[2], variation)]
   };
@@ -671,7 +721,8 @@ export async function pointNames(base, text, picked = new Map()) {
         radiusNm: 2
       }),
       names = [...new Set(near.filter(v => icaoCoord(+v.lat, +v.lon) === word).map(v => v.name || v.id))];
-    if (names.length) out.set(word, picked.get(word) || names.join(' ou '));
+    // a town is named from the line taken; written by hand or pasted, coordinates keep no town name
+    if (names.length || picked.has(word)) out.set(word, picked.get(word) || names.join(' ou '));
   }
   return out;
 }
