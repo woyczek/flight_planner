@@ -64,6 +64,10 @@
 #    pip: the container of Fedora has none; on Ubuntu python3-pip is taken away first and the .deb of the job
 #    « deb » is installed by root with « apt install » and the network of the machine, from the sources the
 #    image is set up with (every site apt names is printed). The job fails unless the installation brought pip;
+#  - each package also RECOMMENDS the window module of Python, by the name of its family (python3-tk in the .deb,
+#    python3-tkinter in the .rpm: desktop/installed/layout.json): the launcher opens its window « choose a
+#    folder » with it and does without it otherwise. Proved the same way: absent first (taken away on Ubuntu),
+#    and the job fails unless « import tkinter » answers after the installation. Imported only, no window opened;
 #  - what that recommendation WEIGHS is measured, nothing installed: the job « weight » makes the smallest Ubuntu
 #    24.04 in a folder (debootstrap, signatures checked, from an archive of Ubuntu: no image of a container, no
 #    other registry) and asks « apt install » of the .deb there, answered no, with the recommended packages and
@@ -383,7 +387,7 @@ jobs:
         with:
           name: sog-suite-linux-packages
           path: out
-      - name: apt install, as root on this machine, pip taken away first
+      - name: apt install, as root on this machine, pip and the window module of Python taken away first
         run: |
           (cd out && sha256sum -c SHA256SUMS.txt)
           test "$(ls out/*.deb | wc -l)" = 1
@@ -392,6 +396,20 @@ jobs:
           # the installation has to bring it: the package recommends python3-pip
           dpkg-query -W -f='python3-pip before: ${Status}\n' python3-pip 2> /dev/null || echo "python3-pip before: not a package of this image"
           sudo DEBIAN_FRONTEND=noninteractive apt-get remove -y python3-pip > remove.log 2>&1 || { tail -20 remove.log | said remove; exit 1; }
+          # the same for the window module of Python (tkinter), which the package recommends as python3-tk: taken
+          # away when the image carries it (asked only then: apt refuses to remove a name its lists do not hold)
+          dpkg-query -W -f='python3-tk before: ${Status}\n' python3-tk 2> /dev/null || echo "python3-tk before: not a package of this image"
+          if [ "$(dpkg-query -W -f='${Status}' python3-tk 2> /dev/null || true)" = 'install ok installed' ]; then
+            sudo DEBIAN_FRONTEND=noninteractive apt-get remove -y python3-tk > remove-tk.log 2>&1 || { tail -20 remove-tk.log | said remove; exit 1; }
+            grep -E '^(The following|  |[0-9]+ upgraded)' remove-tk.log | sed -n '1,20p' | said "remove python3-tk" || true
+          fi
+          if /usr/bin/python3 -I -c 'import tkinter' > /dev/null 2>&1; then
+            tk_before=present
+            echo "tkinter is still there without its package (another origin on this image): that the installation brings it is NOT proved by this run"
+          else
+            tk_before=absent
+            echo "no tkinter for /usr/bin/python3 once python3-tk is taken away: the installation has to bring it"
+          fi
           if /usr/bin/python3 -I -m pip --version > /dev/null 2>&1; then
             pip_before=present
             echo "pip is still there without its package (another origin on this image): that the installation brings it is NOT proved by this run"
@@ -403,6 +421,8 @@ jobs:
           # asks and recommends from the sources this image is set up with. Root does this; the suite is not started
           apt-config dump | grep -iE 'Install-(Recommends|Suggests)|Assume' | said apt-config || true
           sudo DEBIAN_FRONTEND=noninteractive apt-get update > update.log 2>&1 || { tail -20 update.log | said update; exit 1; }
+          # what the sources of this image hold under the name the package recommends for the window module: READ
+          apt-cache policy python3-tk | sed -n '1,3p' | said "apt-cache policy" || true
           # what « apt autoremove » would ALREADY take away on this image, before the suite. SIMULATED (« -s »), by the
           # ordinary account of the job and not by root: in run 52745496467 the same question « asked and answered
           # no » (« --assume-no ») REMOVED three packages here, apt having asked nothing on this image. The
@@ -417,7 +437,7 @@ jobs:
           proposed autoremove-before.log > "$RUNNER_TEMP/proposed-before.txt"
           echo "« apt autoremove » would already take $(wc -l < "$RUNNER_TEMP/proposed-before.txt") package(s) away on this image, before the suite"
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ./out/*.deb > apt.log 2>&1 || { tail -40 apt.log | said apt; exit 1; }
-          grep -E '^(The following|  |Get:|[0-9]+ upgraded|Need to get|After this operation|Setting up (sog-suite|python3-pip))' apt.log | sed -n '1,80p' | said apt
+          grep -E '^(The following|  |Get:|[0-9]+ upgraded|Need to get|After this operation|Setting up (sog-suite|python3-pip|python3-tk))' apt.log | sed -n '1,80p' | said apt
           # every site the tool of the system named while it did so: told, each with the number of lines
           grep -hoE 'https?://[A-Za-z0-9.-]+' update.log apt.log | sort | uniq -c | said site || true
           if ! /usr/bin/python3 -I -m pip --version > /dev/null 2>&1; then
@@ -427,6 +447,20 @@ jobs:
           /usr/bin/python3 -I -m pip --version | said pip
           dpkg-query -W -f='python3-pip after: ${Status}\n' python3-pip
           echo "- pip before « apt install »: $pip_before (python3-pip taken away first); after: present, brought with the package (it recommends python3-pip)" >> "$GITHUB_STEP_SUMMARY"
+          # the window module: imported only, no window is opened (this step has no screen). The package that owns
+          # the file of the module is READ; that the package named python3-tk is installed is judged
+          if ! /usr/bin/python3 -I -c 'import tkinter' > /dev/null 2>&1; then
+            echo "::error::« apt install » of the package left /usr/bin/python3 without tkinter: the launcher cannot open its window to choose a folder"
+            exit 1
+          fi
+          /usr/bin/python3 -I -c 'import sys, tkinter; print("import tkinter answers: Python %d.%d.%d, Tk %s" % (sys.version_info[:3] + (tkinter.TkVersion,)))' | said tkinter
+          tk_file=$(/usr/bin/python3 -I -c 'import _tkinter; print(_tkinter.__file__)')
+          tk_owner=$(dpkg -S "$tk_file" 2> /dev/null | cut -d: -f1 | tr -cd 'a-z0-9+.-' | cut -c1-80) || tk_owner=''
+          if [ -z "$tk_owner" ]; then tk_owner='no package dpkg names'; fi
+          printf '%s belongs to the package: %s\n' "$tk_file" "$tk_owner" | said tkinter
+          test "$(dpkg-query -W -f='${Status}' python3-tk)" = 'install ok installed'
+          dpkg-query -W -f='python3-tk after: ${Status}, ${Version}\n' python3-tk
+          echo "- tkinter before « apt install »: $tk_before (python3-tk taken away first); after: « import tkinter » answers, brought with the package (it recommends python3-tk; the file of the module belongs to $tk_owner)" >> "$GITHUB_STEP_SUMMARY"
           dpkg -s sog-suite | grep -E '^(Status|Version):'
           # the version of the base, read where tools/publish_dist.py reads it (config/repository_tree, block
           # « release ») and written as a package writes it: the installed package must carry that very version
@@ -635,7 +669,7 @@ jobs:
             exit 1
           fi
           # what came with the suite, or was asked by it, after its removal: read, each by its name
-          for name in python3 git git-lfs xdg-utils python3-pip build-essential; do
+          for name in python3 git git-lfs xdg-utils python3-pip python3-tk build-essential; do
             printf '  after « apt remove »: %s: %s\n' "$name" "$(dpkg-query -W -f='${Status}' "$name" 2> /dev/null || echo 'not a package of this machine')"
           done
           # what « apt autoremove » WOULD take away now: simulated (« -s »), by the ordinary account of the job, never
@@ -736,7 +770,7 @@ jobs:
           }
           # FIRST the image of GitHub as it is (ergonomist, 30 Dec 2026): nearer to a computer with a desktop than
           # the bare system below, but it already carries pip and compilers, which a pilot's Ubuntu does not
-          for name in python3 git python3-pip gcc build-essential; do
+          for name in python3 git python3-pip python3-tk gcc build-essential; do
             printf '  on this image: %s: %s\n' "$name" "$(dpkg-query -W -f='${Status}' "$name" 2> /dev/null || echo 'not a package of this machine')"
           done
           echo "this image: $(dpkg-query -W -f='x\n' | wc -l) packages before anything is asked"
