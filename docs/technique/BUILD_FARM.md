@@ -715,10 +715,27 @@ is read first, and after the installation by the command of the tutorial the job
 answers for the system's `python3` and the package of that name is installed; the package that owns the file of
 the module is read and printed. Imported only: no window is opened on a machine of the farm, so **that the
 window opens on a screen is not proved by any job**. The same limit as pip: it is the tkinter of the system's
-`python3`, and a suite that takes another Python gets none from it. **The two names are written from memory and
-not run yet**: the first run on this change reads them on each machine, and the weights of the table below, older,
-do not count what the module brings. On Windows and macOS no installer brings Python, so nothing is added there:
-`image_python.sh` now says, for each Python it finds on an image, whether it has the module (read, not judged).
+`python3`, and a suite that takes another Python gets none from it. On Windows and macOS no installer brings
+Python, so nothing is added there: `image_python.sh` now says, for each Python it finds on an image, whether it
+has the module (read, not judged).
+
+Played on 31 Dec 2026, head `824964de85`: `packages_linux.yml` run 52962573516, `packages_windows.yml` run
+52962573443, `packages_macos.yml` run 52962573436, green. **The two names are the right ones.** Ubuntu 24.04: the
+image has no `python3-tk` and no tkinter for `/usr/bin/python3`; after `apt install ./<file>.deb`, `import
+tkinter` answers (Python 3.12.3, Tk 8.6) and the file of the module belongs to `python3-tk` (3.12.3-0ubuntu1).
+Fedora 44: no `python3` in the image; after `dnf install`, `import tkinter` answers (Python 3.14.11, Tk 9.0) and
+the file belongs to `python3-tkinter`. **What the recommendation weighs**, against run 52959803826 of the same
+day, before it: on the image of GitHub apt adds 6 packages where it added 3 (`python3-tk`, `blt`,
+`tk8.6-blt2.5`; 95.3 MB on the disk against 92.8); on a bare Ubuntu, with the recommended packages, 283 packages
+against 277 (216 MB to take against 214, 912 MB on the disk against 903); in the bare Fedora, dnf would install
+118 packages against 97, 272 MiB against 251 (Tcl, Tk, the X11 and font libraries a system with a desktop
+already has). Without the recommended packages nothing changes on either. After `apt remove` of the suite
+`python3-tk` stays installed, and the simulated `apt autoremove` does not propose it on that image (it proposes
+`python3-pip` and `python3-wheel`, as before). **What the Pythons of the other images have, read**: on Windows
+all of them have tkinter (`py -3` 3.15.3, and the `python` of each machine: 3.12.10 on x86_64, 3.13.17 on Arm);
+on macOS `python3.12` (the one taken, 3.12.10), `python3.11` and `python3.13` have it, and `python3.14` and
+`python3` (both 3.14.7) do not: **a pilot's Mac may have a Python without the module**, and the button is then
+off with its cause.
 
 Played on 30 Dec 2026, run 52741490530, green. Fedora 44: no `python3` and no pip in the image; after `dnf
 install` of the package, pip 26.0.1 (`python3-pip`, listed by dnf under « Installing weak dependencies »), and
