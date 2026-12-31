@@ -9014,7 +9014,8 @@ def k3201(c):
             platform = 'linux' if system == 'linux2' else system
             got = [sr.keep(root, env[system], platform), sr.data(root, env[system], platform), sr.secrets(root, env[system], platform),
                    sr.launcher(root, env[system], platform), sr.cache(root, env[system], platform), sr.small_file(root, '.sim.json', env[system], platform), sr.route_core(root, env[system], platform)]
-            c.eq(got, [kept, j(kept, 'data'), j(kept, 'secrets'), j(kept, 'launcher'), cached, j(kept, 'launcher', '.sim.json'), j(kept, 'route_core')], f'{system}: the folders of the table', what=system)
+            c.eq(got, [kept, j(kept, 'data'), j(kept, 'secrets'), j(kept, 'launcher'), cached, j(kept, 'launcher', '.sim.json'), j(root, 'tools', 'route_core', 'shipped')],
+                 f'{system}: the folders of the table, the delivered module of the engine in the tree of the suite (never a folder of the user)', what=system)
         for what, system, bad in (('Windows without LOCALAPPDATA', 'win32', {}), ('Windows, LOCALAPPDATA empty', 'win32', {'LOCALAPPDATA': ''}),
                                   ('Windows, LOCALAPPDATA relative', 'win32', {'LOCALAPPDATA': 'x'}), ('macOS without HOME', 'darwin', {}),
                                   ('Linux without HOME nor XDG_DATA_HOME', 'linux', {}), ('Linux, HOME relative', 'linux', {'HOME': 'h'})):
@@ -9024,6 +9025,12 @@ def k3201(c):
             except sr.StateRefused as x:
                 got = x.code
             c.eq(got, 'env', f'{what}: refused with the closed code, never a temporary folder', what=what)
+            try:
+                sr.route_core(root, bad, system)
+                got = 'no refusal'
+            except sr.StateRefused as x:
+                got = x.code
+            c.eq(got, 'env', f'{what}: the folder of the delivered module is refused too, the check of the installed form is kept', what=f'{what}, module')
         c.eq(sr.keep(root, {'HOME': j(tmp, 'H'), 'XDG_DATA_HOME': 'relative'}, 'linux'), j(tmp, 'H', '.local', 'share', 'sog-suite'),
              'a relative XDG_DATA_HOME is ignored (as the XDG rule says), HOME gives the default', what='xdg relative')
         for what, blob in (('a word off the list', b'portable'), ('two words', b'deb rpm'), ('empty', b''), ('too long', b'deb' + b' ' * 70),
@@ -9035,6 +9042,12 @@ def k3201(c):
             except sr.StateRefused as x:
                 got = x.code
             c.eq(got, 'mark', f'marker {what}: the launcher does not start, it never falls back to the ZIP form', what=what)
+            try:
+                sr.route_core(root, env['linux'], 'linux')
+                got = 'no refusal'
+            except sr.StateRefused as x:
+                got = x.code
+            c.eq(got, 'mark', f'marker {what}: no delivered module is looked for in the tree either (damaged marker = refusal)', what=f'{what}, module')
         os.remove(mark)
         os.mkdir(mark)
         try:

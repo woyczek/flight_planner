@@ -78,10 +78,13 @@ def identity(root, env=None, platform=None):
 
 
 def route_core(root, env=None, platform=None):
-    """Where a delivered module of the route engine lives: `<suite>/tools/route_core/shipped` (ZIP form), `<keep>/route_core` when installed (the
-    installation folder is read-only: a gesture of the user cannot write there)."""
-    kept = keep(root, env, platform)
-    return os.path.join(root, 'tools', 'route_core', 'shipped') if kept is None else os.path.join(kept, 'route_core')
+    """Where a delivered module of the route engine lives: `<suite>/tools/route_core/shipped`, in BOTH forms (the ergonomist, 31 Dec 2026, amending the
+    contract of 25 Dec with the yes of Sécurisation). ZIP form: put there by the gesture of Data. Installed form: put there by the build of the installer
+    (module, manifest and licences of ONE run, checked against version.json), and the launcher refuses the gesture there; the folder of the user holds no
+    module any more (no second place, no priority, no fallback). A marker that is damaged is still a refusal (`keep` raises `StateRefused`), as before:
+    the loader keeps every check, « installed » is not « trusted »."""
+    keep(root, env, platform)
+    return os.path.join(root, 'tools', 'route_core', 'shipped')
 
 
 def small_file(root, name, env=None, platform=None):
