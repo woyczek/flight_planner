@@ -710,6 +710,21 @@
    ],
    "writes": []
   },
+  "tools/regen/engine.py": {
+   "when": "build",
+   "reads": [
+    "local_upload"
+   ],
+   "writes": [
+    "local_upload"
+   ],
+   "selfReads": [
+    {
+     "family": "local_upload",
+     "stamp": "the file is named by the verb (route-core.zip), judged by rust_core.shipped_verdict on a staging copy, then erased"
+    }
+   ]
+  },
   "tools/regen/xplane.py": {
    "when": "build",
    "reads": [

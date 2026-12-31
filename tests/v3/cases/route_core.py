@@ -4382,3 +4382,188 @@ def k3610(c):
                'off the table': (True, False), 'damaged marker': W['unread'], 'off the table, a module laid': (False, None, W['absent-none'])},
          'where(): the marker gives the form, version.json[route_core] for THIS system what is offered; a damaged marker: « état non lu »; a system off '
          'the table under an installer that laid a module (Windows ARM, Sécurisation): no module counted, « absent », no remedy', what='where')
+
+
+@case('K3269', 'Route engine, the verbs of the compiled module of an ARCHIVE suite (tools/regen/engine.py): `engine/plan` reads without writing or loading (not drawn: installed form, '
+      'system off the table, a module compiled on this workstation, a version without a module for the system; else the expected name built from version.json and the system, and the state '
+      'absent / unrecognised / placed / loaded); `engine/take` opens the zip bounded (exact directory, no path, no link, sizes), unpacks it BESIDE the folder, judges it with '
+      'rust_core.shipped_verdict BEFORE placing it, places module then manifest, never writes in the installed form, never answers a path, erases the CHOSEN file after judging it and never '
+      'the one of Downloads; the refusals are the closed list',
+      'K', static=True, tags=('route-core', 'launcher'),
+      rule='the ergonomist and Sécurisation, 31 Dec 2026 (amended contract): one place for the judgement of the zip and for the refusal of the installed form, « installed » is not « trusted » '
+           '(the verdict of the loader is the verdict of the gesture); the file of the user is never deleted')
+def k3269(c):
+    import hashlib
+    import importlib
+    import json
+    import tempfile
+    import zipfile
+    from pathlib import Path
+    engine, rust_core = _engine()
+    eng = importlib.import_module('regen.engine')
+    body = b'the bytes of a compiled module'
+    row = ('windows-x86_64', 'x86_64-pc-windows-msvc')
+    out, journal, asked = {}, [], []
+    with tempfile.TemporaryDirectory() as td:
+        td = str(Path(td).resolve())
+        saved = _integrity(rust_core, td, SHIPPED=None, VERSION=None, SUITE=rust_core.SUITE, system=rust_core.system)
+        was = (eng.ROOT, rust_core._journal)
+        try:
+            rust_core._journal = journal.append
+            rust_core.system = lambda *a: row
+            suite = os.path.join(td, 'suite')
+            os.makedirs(suite)
+            eng.ROOT = suite
+            man = _shipped(rust_core, td, body)
+            target = Path(td) / 'shipped'
+            made = {n: (target / n).read_bytes() for n in (rust_core.FILE, rust_core.MANIFEST)}
+            full = {**made, 'THIRD_PARTY_LICENSES.txt': b'the licences of the linked libraries'}      # the zip of the build farm: THREE files, all required
+            for n in made:
+                (target / n).unlink()
+            target.rmdir()
+            name = 'route-core-6.0.0-alpha.9-ge3d7f626cd-windows-x86_64.zip'
+            downloads, upload = os.path.join(td, 'dl'), os.path.join(td, 'data', 'local', 'upload')
+            os.makedirs(downloads)
+            os.makedirs(upload)
+            ctx = {'data': os.path.join(td, 'data'), 'downloads': lambda: [upload, downloads]}
+
+            def zipped(path, members, mode=zipfile.ZIP_DEFLATED, links=()):
+                with zipfile.ZipFile(path, 'w', mode) as z:
+                    for n, b in members.items():
+                        zi = zipfile.ZipInfo(n)
+                        if n in links:
+                            zi.external_attr = 0o120777 << 16
+                        z.writestr(zi, b, compress_type=mode)
+
+            def folder():
+                return sorted(os.listdir(target)) if target.is_dir() else None
+
+            def beside():
+                return sorted(n for n in os.listdir(td) if n.startswith('.stage-'))
+
+            plan = lambda: eng.plan(None, {}, ctx)
+            take = lambda src: eng.take(None, {'from': src}, ctx)
+            # not drawn
+            eng.ROOT = os.path.join(td, 'installed')
+            os.makedirs(eng.ROOT)
+            open(os.path.join(eng.ROOT, 'installed.txt'), 'w').write('deb')
+            out['installed plan'] = plan()
+            zipped(os.path.join(downloads, name), full)
+            out['installed take'] = [take('downloads'), folder()]
+            os.remove(os.path.join(eng.ROOT, 'installed.txt'))
+            open(os.path.join(eng.ROOT, 'installed.txt'), 'w').write('portable')
+            out['damaged marker'] = [plan(), take('downloads')['reason']]
+            eng.ROOT = suite
+            rust_core.system = lambda *a: None
+            out['off the table'] = [plan(), take('downloads')['reason']]
+            rust_core.system = lambda *a: row
+            rust_core.CHEMIN.write_bytes(b'x')
+            out['local module'] = [plan(), take('downloads')['reason']]
+            rust_core.CHEMIN.unlink()
+            _shipped(rust_core, td, body, _table={'linux-x86_64': 'a' * 64})
+            for n in made:
+                (target / n).unlink()
+            out['no module for the system'] = [plan(), take('downloads')['reason']]
+            _shipped(rust_core, td, body, _version='6.0.0')
+            for n in made:
+                (target / n).unlink()
+            out['no commit in the version'] = plan()
+            man = _shipped(rust_core, td, body)
+            for n in made:
+                (target / n).unlink()
+            target.rmdir()
+            # drawn
+            out['absent'] = plan()
+            os.remove(os.path.join(downloads, name))
+            out['no file'] = [take('downloads'), take('upload'), folder()]
+            zipped(os.path.join(downloads, 'route-core-6.0.0-linux-x86_64.zip'), full)
+            zipped(os.path.join(downloads, 'other.zip'), full)
+            out['a name of another system is not taken'] = take('downloads')['reason']
+            for n in os.listdir(downloads):
+                os.remove(os.path.join(downloads, n))
+            open(os.path.join(downloads, name), 'wb').write(b'0' * (eng.ZIP_MAX + 1))      # more than the ceiling of the build farm: never opened
+            out['a zip over 4 MiB'] = [eng.ZIP_MAX, take('downloads')['reason'], folder(), beside()]
+            os.remove(os.path.join(downloads, name))
+            # refusals, each one leaves the folder as it was
+            bad = {}
+            bad['other-system'] = (dict(full, **{rust_core.MANIFEST: json.dumps({**man, 'target': 'x86_64-unknown-linux-gnu'}).encode()}), 'other-system')
+            bad['other-version'] = (dict(full, **{rust_core.MANIFEST: json.dumps({**man, 'commit': 'f' * 40}).encode()}), 'other-version')
+            bad['other bytes'] = (dict(full, **{rust_core.FILE: body + b'!'}), 'invalid')
+            bad['an extra member'] = (dict(full, **{'extra.txt': b'x'}), 'invalid')
+            bad['a path'] = ({rust_core.MANIFEST: made[rust_core.MANIFEST], 'a/' + rust_core.FILE: body}, 'invalid')
+            bad['no module'] = ({rust_core.MANIFEST: made[rust_core.MANIFEST], 'THIRD_PARTY_LICENSES.txt': b'x'}, 'invalid')
+            bad['no licences'] = (dict(made), 'invalid')
+            bad['no manifest'] = ({rust_core.FILE: body, 'THIRD_PARTY_LICENSES.txt': b'x'}, 'invalid')
+            bad['a manifest over 4 KiB'] = (dict(full, **{rust_core.MANIFEST: b' ' * 4097}), 'invalid')
+            bad['a module too large'] = (dict(full, **{rust_core.FILE: b'0' * (rust_core.MODULE_MAX + 1)}), 'invalid')
+            bad['an unreadable manifest'] = (dict(full, **{rust_core.MANIFEST: b'{'}), 'invalid')
+            bad['licences too large'] = (dict(full, **{'THIRD_PARTY_LICENSES.txt': b'0' * (1024 * 1024 + 1)}), 'invalid')
+            got = {}
+            for k, (members, reason) in bad.items():
+                zipped(os.path.join(downloads, name), members)
+                got[k] = [take('downloads').get('reason'), folder(), beside()]
+            zipped(os.path.join(downloads, name), full, links=(rust_core.FILE,))
+            got['a link'] = [take('downloads').get('reason'), folder(), beside()]
+            open(os.path.join(downloads, name), 'wb').write(b'not a zip at all')
+            got['not a zip'] = [take('downloads').get('reason'), folder(), beside()]
+            out['refusals'] = got
+            out['expected refusals'] = {k: [v[1], None, []] for k, v in bad.items()} | {'a link': ['invalid', None, []], 'not a zip': ['invalid', None, []]}
+            # the chosen file: erased after the judgement, whatever it was; the one of Downloads is never erased
+            chosen = os.path.join(upload, 'route-core.zip')
+            zipped(chosen, {**full, 'extra.txt': b'x'})
+            out['chosen refused'] = [take('upload').get('reason'), os.path.exists(chosen), os.path.exists(os.path.join(downloads, name))]
+            # a good take from Downloads (the newest copy), then from the chosen file
+            os.remove(os.path.join(downloads, name))
+            three = full
+            zipped(os.path.join(downloads, name), three)
+            out['take'] = [take('downloads'), folder(), {n: (target / n).read_bytes() == b for n, b in three.items()}, beside(), os.path.exists(os.path.join(downloads, name))]
+            out['placed'] = plan()
+            rust_core._state['module'] = object()
+            out['loaded'] = plan()
+            rust_core._state['module'] = None
+            (target / rust_core.FILE).write_bytes(b'another build')
+            out['unrecognised'] = plan()
+            zipped(chosen, full)
+            out['chosen take'] = [take('upload'), os.path.exists(chosen), {n: (target / n).read_bytes() == b for n, b in full.items()}]
+            # a place that cannot be written
+            import shutil
+            shutil.rmtree(target)
+            target.write_bytes(b'a file where the folder goes')
+            zipped(os.path.join(downloads, name), full)
+            out['not written'] = [take('downloads'), beside()]
+            target.unlink()
+            # the check of the arguments, the answers carry no path
+            out['checks'] = [eng.check_plan({}), eng.check_plan({'a': 1}), eng.check_take({'from': 'downloads'}), eng.check_take({'from': 'upload'}), eng.check_take({'from': '/x'}),
+                             eng.check_take({'from': 'upload', 'x': 1}), eng.check_take({}), eng.check_take(None)]
+            out['reasons'] = sorted(set(eng.REASONS))
+            asked = [td]
+        finally:
+            eng.ROOT, rust_core._journal = was
+            _restore(rust_core, saved)
+    flat = json.dumps(out, default=str)
+    exact = 'route-core-6.0.0-alpha.9-ge3d7f626cd-windows-x86_64.zip'
+    c.eq(out['installed plan'], {'ok': True, 'draw': False}, 'installed form: no fold drawn', what='installed plan')
+    c.eq(out['installed take'], [{'ok': False, 'reason': 'installed'}, None], 'installed form: the verb refuses and writes nothing, even with a valid file', what='installed take')
+    c.eq(out['damaged marker'], [{'ok': True, 'draw': False}, 'installed'], 'a damaged marker counts as installed: refusal, never a fallback', what='damaged marker')
+    c.eq(out['off the table'], [{'ok': True, 'draw': False}, 'unavailable'], 'a system off the table: not drawn, refused', what='off the table')
+    c.eq(out['local module'], [{'ok': True, 'draw': False}, 'unavailable'], 'a module compiled on this workstation: not drawn, refused', what='local module')
+    c.eq(out['no module for the system'], [{'ok': True, 'draw': False}, 'unavailable'], 'a version without a module for this system: not drawn, refused', what='no module for the system')
+    c.eq(out['no commit in the version'], {'ok': True, 'draw': False}, 'a version without a readable commit: not drawn', what='no commit')
+    c.eq(out['absent'], {'ok': True, 'draw': True, 'file': exact, 'state': 'absent'}, 'drawn: the expected name built from version.json and the system, state absent', what='absent')
+    c.eq(out['no file'], [{'ok': False, 'reason': 'no-file', 'file': exact}] * 2 + [None], 'no file: the refusal carries the expected name, nothing written', what='no file')
+    c.eq(out['a zip over 4 MiB'], [4 * 1024 * 1024, 'no-file', None, []], 'a zip of more than 4 MiB (the ceiling of the build farm) is not even opened: no file, nothing changed', what='zip ceiling')
+    c.eq(out['a name of another system is not taken'], 'no-file', 'a zip named for another system, or not named like a complement, is not taken', what='other name')
+    c.eq(out['refusals'], out['expected refusals'], 'each refusal: the closed reason, the folder untouched, no test folder left beside it', what='refusals')
+    c.eq(out['chosen refused'], ['invalid', False, True], 'the chosen file is erased after its judgement, refused or not; the file of Downloads that sat there is kept', what='chosen refused')
+    take = out['take']
+    c.eq([take[0], take[1], take[2], take[3], take[4]], [{'ok': True, 'state': 'placed'}, sorted([rust_core.FILE, rust_core.MANIFEST, 'THIRD_PARTY_LICENSES.txt']),
+                                                       {rust_core.FILE: True, rust_core.MANIFEST: True, 'THIRD_PARTY_LICENSES.txt': True}, [], True],
+         'a good take of the three files of the build farm: module, manifest and licences placed with the bytes of the zip, no test folder left, the file of Downloads kept', what='take')
+    c.eq([out['placed'], out['loaded'], out['unrecognised']], [{'ok': True, 'draw': True, 'file': exact, 'state': 'placed'}, {'ok': True, 'draw': True, 'file': exact, 'state': 'loaded'},
+                                                               {'ok': True, 'draw': True, 'file': exact, 'state': 'unrecognised'}], 'the states: placed, loaded, unrecognised', what='states')
+    c.eq(out['chosen take'], [{'ok': True, 'state': 'placed'}, False, {rust_core.FILE: True, rust_core.MANIFEST: True, 'THIRD_PARTY_LICENSES.txt': True}], 'the chosen file: taken (the three files placed), then erased', what='chosen take')
+    c.eq(out['not written'], [{'ok': False, 'reason': 'write-failed'}, []], 'a place that cannot be written: write-failed, no test folder left', what='not written')
+    c.eq(out['checks'], [{}, None, {'from': 'downloads'}, {'from': 'upload'}, None, None, None, None], 'the arguments: `{}` for the plan, `{from}` of two words for the take', what='checks')
+    c.eq(out['reasons'], sorted(['installed', 'unavailable', 'refused', 'no-file', 'other-system', 'other-version', 'invalid', 'write-failed']), 'the closed list of refusals', what='reasons')
+    c.ok(asked and asked[0] not in flat and 'suite' + os.sep not in flat.replace('\\\\', '\\'), flat[:200], 'no answer carries a path of the workstation', what='no path')
+    c.ok(any('complément refusé' in l for l in journal) and not any('recompil' in l for l in journal), '\n'.join(journal)[:300], 'the detail of a refusal goes to the journal, never « recompiler »', what='journal')
