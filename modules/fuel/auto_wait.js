@@ -48,7 +48,7 @@ export function paint(S, tt) {
   const w = S.autoWait,
     p = b.querySelector('[data-autowait]'),
     names = w?.zone ? S.ctx.aerodb?.zoneNames?.(w.zone) : null,
-    text = w?.why === 'rad' ? tt(TEXTS.radWait) : w ? tt(TEXTS.autoWait, {
+    text = w?.why === 'rad' ? tt(S.radNeed?.rad?.taking === 'fra' ? TEXTS.fraWait : TEXTS.radWait) : w ? tt(TEXTS.autoWait, {
       c: Array.isArray(names) ? tt(names) : String(S.flight?.route?.dep || '').toUpperCase()
     }) : '';
   if (p) {

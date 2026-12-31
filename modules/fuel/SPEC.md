@@ -604,6 +604,14 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   gesture. « Contrôler » marks red, in the list of points, the point that ends a faulty segment with the segment and its reasons
   (RAD, FRA, direction, floor / ceiling, altitude), and says their count on the context line of the result bar, for the text checked
   only (F109).
+- **What the automatic take takes: the RAD, the FRA points, or both** (the relay and the ergonomist, 31 Dec 2026; AeroDB c64ebf4c5c; K3694): the line of the take
+  (`rad_need.js` view, `route_refused.js` radSpan) names what it takes from `taking` while it runs and `took` at its end, never from the state alone —
+  « Route calculée sans les points FRA : téléchargement en cours. », « Les points FRA sont maintenant sur ce poste. » with « Recalculer avec les points FRA »,
+  the RAD and the FRA points landed together in one sentence and one button; the RAD landed with the FRA points failed says both, the Data link under the
+  failure; refused, unreadable and failed say « Points FRA : » first; a failure the launcher COUNTS (`counted: true`) adds « Aucune autre demande ne sera
+  faite avant le prochain cycle AIRAC. », offline (`counted: false`) never; no key (an older launcher): the RAD words, as before. The waiting gesture says
+  « La route se calculera dès que les points FRA seront sur ce poste. » while the FRA points are taken. The line is redrawn when anything it says changes,
+  not only the state. No button during the take.
 - **The flight rule written in the flight** (alpha 7, case K2001): each reading of the route text writes `route.rules`, the letter of `flightRules` (I, V, Y, Z:
   the « VFR » / « IFR » of the text, SOG-0679), removed when the text writes neither; the Map's auto view reads it (maps SPEC § 6.1).
 - **The route text is the first input**, always visible: free text read as item 15 or as an OFP list (`frame/lib/route_model.js`

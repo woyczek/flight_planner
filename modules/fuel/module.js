@@ -9126,6 +9126,7 @@ export async function mount(el, ctx) {
   // qui l'attendait (un vol IFR haut) part à sa fin ; la page gardée le relit au retour (keep.js)
   self.onRad = () => RD.read(self);
   self.onRadEnd = () => WAIT.arrived(self, runNow, tt, 'rad');
+  self.onRadTaking = () => WAIT.paint(self, tt); // la prise passe aux points FRA : la phrase de l'attente le dit
   S.stops.push(ctx.aerodb?.on?.('rad', () => S === self ? !gone(self) && RD.read(self) : self.radMissed = true));
   S.stops.push(ctx.aerodb?.on?.('change', self.onAeroAc = async e => {
     if (!e?.aircraft || gone(self) || !S.body) return;

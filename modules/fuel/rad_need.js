@@ -33,12 +33,29 @@ export const onChange = fn => {
   painter = fn;
 };
 
-/** Ce que le lanceur a dit, réduit aux listes fermées ; null si ce n'est pas un état connu. */
-const readState = r => STATES.includes(r?.state) ? {
+/** Ce que la prise PREND (AeroDB c64ebf4c5c, les clés du lanceur de BUGS 3c3dc326b7 ; le relais, 31 déc. 2026 : ne pas écrire « RAD » quand seuls les points FRA sont
+ *  pris) : `taking` pendant le travail ('rad' | 'fra'), `took` à sa fin ('rad' | 'fra' | 'both'). Un autre mot, ou rien (un lanceur plus ancien) : '' — la ligne dit le RAD,
+ *  comme avant. */
+const PARTS = ['rad', 'fra'],
+  TOOK = ['rad', 'fra', 'both'],
+  FRA_STATES = ['held', 'read', 'refused', 'failed'];
+
+/** Un état fermé du lanceur (le haut de la réponse, ou son `fra`) : la cause, le code d'une faute fermée, le code HTTP, et `counted` (true : aucune autre demande
+ *  automatique avant le prochain cycle ; false : rien de gardé, hors ligne par exemple ; null : pas dit). */
+const closed = r => ({
   state: r.state,
   reason: typeof r.reason === 'string' ? r.reason : '',
   code: FAULT_CODES.includes(r.code) ? r.code : '', // le code d'une faute fermée du lanceur (frame/lib/fault_text.js), s'il en porte un
-  status: Number.isInteger(+r.status) && +r.status > 0 ? +r.status : 0
+  status: Number.isInteger(+r.status) && +r.status > 0 ? +r.status : 0,
+  counted: typeof r.counted === 'boolean' ? r.counted : null
+});
+
+/** Ce que le lanceur a dit, réduit aux listes fermées ; null si ce n'est pas un état connu. */
+const readState = r => STATES.includes(r?.state) ? {
+  ...closed(r),
+  taking: PARTS.includes(r.taking) ? r.taking : '',
+  took: TOOK.includes(r.took) ? r.took : '',
+  fra: r.fra && typeof r.fra === 'object' && FRA_STATES.includes(r.fra.state) ? closed(r.fra) : null
 } : null;
 
 const running = st => st === 'running' || st === 'queued';
@@ -48,12 +65,20 @@ function apply(s, r) {
   const n = s.radNeed,
     got = readState(r);
   if (!n || !got) return;
-  const before = n.rad?.state;
+  const before = n.rad?.state,
+    was = n.rad?.taking,
+    same = JSON.stringify(n.rad || null) === JSON.stringify(
+      got); // tout ce que la ligne dit (cause, compté, ce qui est pris), pas l'état seul
   if (running(before) || running(got.state)) n.wasRunning = true;
   if (got.state === 'running' && before !== 'running') n.since = Date
     .now(); // la prise vue tourner : le suivi d'AeroDB court depuis ce moment, à peu près
   n.rad = got;
-  if (before === got.state) return;
+  if (same) return;
+  if (before === got.state) { // le même état dit autrement (du RAD aux points FRA, une autre cause) : la ligne, et la phrase de l'attente
+    painter?.(s, view());
+    if (was !== got.taking) s.onRadTaking?.();
+    return;
+  }
   painter?.(s, view());
   if (running(before) && !running(got.state)) s.onRadEnd?.();
 }
@@ -105,7 +130,35 @@ export function mustWait(s) {
 export const FOLLOW_MS = 60000;
 export const left = s => Math.max(0, (s?.radNeed?.since || 0) + FOLLOW_MS - Date.now());
 
-/** Ce que la ligne dit : { kind: 'running' | 'landed' | 'refused' | 'unread' | 'fault' | 'general', code } ; null : la ligne ordinaire de noRad.
+/** L'échec d'une partie (le haut de la réponse, ou son `fra`) : { kind: 'refused' | 'unread' | 'fault' | 'general', what, code, counted } ; null : rien à dire. */
+function failOf(r, what) {
+  if (r.state === 'refused') return r.reason === 'http' && r.status ? {
+    kind: 'refused',
+    what
+  } : null; // le code HTTP ne s'affiche pas, mais il faut qu'il y soit
+  if (r.state !== 'failed') return null;
+  if (UNREAD.includes(r.reason)) return {
+    kind: 'unread',
+    what
+  };
+  if (!LATER.includes(r.reason)) return null; // un code qu'AeroDB n'a pas nommé : pas de texte autour
+  const code = r.code || (r.reason === 'network' ? 'network' : ''), // une faute fermée du lanceur : sa phrase commune
+    counted = r.counted === true; // « aucune autre demande avant le prochain cycle » : seulement quand le lanceur le dit
+  return code ? {
+    kind: 'fault',
+    what,
+    code,
+    counted
+  } : {
+    kind: 'general',
+    what,
+    counted
+  };
+}
+
+/** Ce que la ligne dit : { kind: 'running' | 'landed' | 'refused' | 'unread' | 'fault' | 'general', what: 'rad' | 'fra' | 'both', code, counted, then } ;
+ *  null : la ligne ordinaire de noRad. `what` nomme ce qui est pris (taking pendant, took à la fin ; jamais l'état seul) ; `then` : l'échec des points FRA quand
+ *  le RAD, pris avec eux, est arrivé.
  *  - refused : le site d'Eurocontrol a refusé (le code HTTP ne s'affiche pas).
  *  - unread : le fichier est là, il ne se lit pas.
  *  - fault : une cause fermée du lanceur, dite par la fonction commune des fautes (code : denied, missing, network, invalid, failed).
@@ -115,26 +168,20 @@ export function view() {
     r = n?.rad;
   if (!r) return null;
   if (running(r.state)) return {
-    kind: 'running'
+    kind: 'running',
+    what: r.taking || 'rad'
   };
-  if (['read', 'unchanged', 'held'].includes(r.state)) return n.wasRunning && !n.redone ? {
-    kind: 'landed'
-  } : null;
-  if (r.state === 'refused') return r.reason === 'http' && r.status ? {
-    kind: 'refused'
-  } : null; // le code HTTP ne s'affiche pas, mais il faut qu'il y soit
-  if (r.state !== 'failed') return null;
-  if (UNREAD.includes(r.reason)) return {
-    kind: 'unread'
-  };
-  if (!LATER.includes(r.reason)) return null; // un code qu'AeroDB n'a pas nommé : pas de texte autour
-  const code = r.code || (r.reason === 'network' ? 'network' : ''); // une faute fermée du lanceur : sa phrase commune
-  return code ? {
-    kind: 'fault',
-    code
-  } : {
-    kind: 'general'
-  };
+  const top = r.took === 'fra' ? 'fra' : 'rad', // le haut de la réponse : le RAD quand il était pris, sinon les points FRA
+    fraFail = r.took === 'both' && r.fra ? failOf(r.fra, 'fra') : null;
+  if (['read', 'unchanged', 'held'].includes(r.state)) {
+    if (!n.wasRunning || n.redone) return null;
+    return {
+      kind: 'landed',
+      what: fraFail ? 'rad' : r.took || 'rad',
+      then: fraFail
+    };
+  }
+  return failOf(r, top);
 }
 
 export const screen = () => cur;

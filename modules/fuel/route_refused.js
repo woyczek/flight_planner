@@ -80,6 +80,56 @@ export const TX = {
   radAction: ['Le téléchargement automatique du RAD', 'The automatic RAD download', 'Der automatische RAD-Download',
     'La descarga automática del RAD'
   ],
+  // les mêmes états quand la prise prend les POINTS FRA (rad_need.js `what` : taking, took ; le relais et l'ergonome, 31 déc. 2026 : jamais « RAD » quand seuls les
+  // points FRA sont pris ; le français mot pour mot de l'ergonome ; EN, DE, ES : nos traductions, à relire) ; « both » : le RAD et les points FRA arrivés ensemble
+  fraRun: ['Route calculée sans les points FRA : téléchargement en cours.',
+    'Route calculated without the FRA points: download in progress.',
+    'Route ohne die FRA-Punkte berechnet: Download läuft.',
+    'Ruta calculada sin los puntos FRA: descarga en curso.'
+  ],
+  fraLanded: ['Les points FRA sont maintenant sur ce poste.',
+    'The FRA points are now on this workstation.',
+    'Die FRA-Punkte liegen jetzt auf diesem Rechner.',
+    'Los puntos FRA están ahora en este puesto.'
+  ],
+  bothLanded: ['Les restrictions du RAD et les points FRA sont maintenant sur ce poste.',
+    'The RAD restrictions and the FRA points are now on this workstation.',
+    'Die RAD-Beschränkungen und die FRA-Punkte liegen jetzt auf diesem Rechner.',
+    'Las restricciones del RAD y los puntos FRA están ahora en este puesto.'
+  ],
+  fraRedo: ['Recalculer avec les points FRA', 'Recompute with the FRA points', 'Mit den FRA-Punkten neu berechnen',
+    'Recalcular con los puntos FRA'
+  ],
+  bothRedo: ['Recalculer avec le RAD et les points FRA', 'Recompute with the RAD and the FRA points',
+    'Mit dem RAD und den FRA-Punkten neu berechnen',
+    'Recalcular con el RAD y los puntos FRA'
+  ],
+  fraRefused: ['Points FRA : le site d’EUROCONTROL a refusé la demande. Aucune autre ne sera faite avant le prochain cycle AIRAC.',
+    'FRA points: the EUROCONTROL site refused the request. No other will be made before the next AIRAC cycle.',
+    'FRA-Punkte: Die Website von EUROCONTROL hat die Anfrage abgelehnt. Vor dem nächsten AIRAC-Zyklus wird keine weitere gestellt.',
+    'Puntos FRA: el sitio de EUROCONTROL rechazó la solicitud. No se hará otra antes del próximo ciclo AIRAC.'
+  ],
+  fraUnread: [
+    'Points FRA : le fichier reçu n’a pas pu être lu. Il est gardé sur ce poste ; aucune autre demande ne sera faite avant le prochain cycle AIRAC.',
+    'FRA points: the received file could not be read. It is kept on this workstation; no other request will be made before the next AIRAC cycle.',
+    'FRA-Punkte: Die empfangene Datei konnte nicht gelesen werden. Sie wird auf diesem Rechner aufbewahrt; vor dem nächsten AIRAC-Zyklus wird keine weitere Anfrage gestellt.',
+    'Puntos FRA: no se pudo leer el archivo recibido. Se conserva en este puesto; no se hará otra solicitud antes del próximo ciclo AIRAC.'
+  ],
+  fraGeneral: ['Points FRA : le téléchargement automatique n’a pas abouti.',
+    'FRA points: the automatic download did not complete.',
+    'FRA-Punkte: Der automatische Download ist nicht abgeschlossen worden.',
+    'Puntos FRA: la descarga automática no se completó.'
+  ],
+  fraAction: ['Le téléchargement automatique des points FRA', 'The automatic FRA points download',
+    'Der automatische Download der FRA-Punkte',
+    'La descarga automática de los puntos FRA'
+  ],
+  fraImport: ['Les points FRA dans Données', 'The FRA points in Data', 'Die FRA-Punkte unter Daten', 'Los puntos FRA en Datos'],
+  // un échec COMPTÉ (counted: true, le lanceur ne redemandera pas avant le prochain cycle) ; jamais hors ligne (counted: false : rien de gardé)
+  counted: ['Aucune autre demande ne sera faite avant le prochain cycle AIRAC.',
+    'No other request will be made before the next AIRAC cycle.',
+    'Vor dem nächsten AIRAC-Zyklus wird keine weitere Anfrage gestellt.', 'No se hará otra solicitud antes del próximo ciclo AIRAC.'
+  ],
   radImport: ['Importer le RAD dans Données', 'Import the RAD in Data', 'RAD unter Daten importieren', 'Importar el RAD en Datos'],
   // SOG-0206 : la cause quand le travail n'a rien rendu (jamais « n'a pas répondu » sans raison), avec « Réessayer »
   // alpha 7 : ce que l'écran faisait, nommé dans la phrase d'une faute du lanceur (faultWords)
@@ -139,14 +189,21 @@ const DATA_LEVEL = 3;
 /** Les mots de la prise du RAD (rad_need.js view), en ENCRE ORDINAIRE (ce sont des états, pas des alertes) : en cours ; arrivé (la phrase, puis dessous le bouton
  *  « Recalculer avec le RAD » : le geste « Calculer », rien d'affiché ne change avant) ; refusé, illisible, cause fermée du lanceur (la phrase commune des fautes) ou
  *  dernier recours (le lien « Importer le RAD dans Données », TOUJOURS ouvert : c'est la seule sortie, D6). */
-const radWords = (v, tt) => v.kind === 'running' ? tt(TX.radRun) : v.kind === 'landed' ? tt(TX.radLanded) : v.kind === 'refused' ? tt(TX
-    .radRefused) : v.kind === 'unread' ? tt(TX.radUnread) :
-  v.kind === 'fault' ? tt(faultWords(v.code, TX.radAction)) : tt(TX.radGeneral);
+const radWords = (v, tt) => {
+  const W = name => TX[`${v.what || 'rad'}${name}`] || TX[`rad${name}`], // les mots de ce qui est pris (le RAD, les points FRA, les deux), ceux du RAD à défaut
+    one = v.kind === 'running' ? tt(W('Run')) : v.kind === 'landed' ? tt(W('Landed')) : v.kind === 'refused' ? tt(W('Refused')) : v
+    .kind === 'unread' ? tt(W(
+      'Unread')) : v.kind === 'fault' ? tt(faultWords(v.code, W('Action'))) : tt(W('General'));
+  const said = v.counted && ['fault', 'general'].includes(v.kind) ? `${one} ${tt(TX.counted)}` : one;
+  return v.then ? `${said} ${radWords(v.then, tt)}` : said; // le RAD arrivé, les points FRA en échec : les deux phrases
+};
 
 function radSpan(v, tt, level) {
-  const extra = v.kind === 'landed' ? `<br><button type="button" data-do="rcompute" data-radredo>${escHtml(tt(TX.radRedo))}</button>` : v.kind === 'running' ? '' :
-    ` ${dataLink(tt(TX.radImport), level, tt)}`; // sous le niveau Complet Données est fermé : le lien reste, ÉTEINT, avec sa raison (la même fonction que la ligne noRad ordinaire)
-  return `<span data-noradtext data-radstate="${v.kind}">${escHtml(radWords(v, tt))}${extra}</span>`;
+  const fail = v.kind === 'landed' ? v.then : v.kind === 'running' ? null : v, // l'échec qui porte le lien vers Données
+    link = fail ? ` ${dataLink(tt(TX[`${fail.what}Import`] || TX.radImport), level, tt)}` : '';
+  const extra = v.kind === 'landed' ? `${link}<br><button type="button" data-do="rcompute" data-radredo>${escHtml(tt(TX[`${v.what}Redo`] || TX.radRedo))}</button>` :
+    link; // sous le niveau Complet Données est fermé : le lien reste, ÉTEINT, avec sa raison (la même fonction que la ligne noRad ordinaire)
+  return `<span data-noradtext data-radstate="${v.kind}" data-radwhat="${v.what || 'rad'}">${escHtml(radWords(v, tt))}${extra}</span>`;
 }
 // la ligne change sur place quand l'état de la prise change (la liste, la route prise, le niveau Auto ne bougent pas) ; le résultat arrive SANS geste, parfois à une
 // autre étape : UNE note flottante du cadre, une seule fois, à l'arrivée (« maintenant sur ce poste ») et UNE à l'échec (la phrase de la cause) ; la ligne de l'étape

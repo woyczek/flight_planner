@@ -41,6 +41,12 @@ export const TEXTS = {
     'Die Route wird berechnet, sobald die RAD-Beschränkungen auf diesem Rechner sind.',
     'La ruta se calculará en cuanto las restricciones del RAD estén en este equipo.'
   ],
+  // la même attente quand la prise prend les points FRA (rad_need.js taking : 'fra' ; l'ergonome, 31 déc. 2026, mot pour mot)
+  fraWait: ['La route se calculera dès que les points FRA seront sur ce poste.',
+    'The route will be computed as soon as the FRA points are on this computer.',
+    'Die Route wird berechnet, sobald die FRA-Punkte auf diesem Rechner sind.',
+    'La ruta se calculará en cuanto los puntos FRA estén en este equipo.'
+  ],
   // le moteur de route du lanceur (SOG-0080) : calculer la route d'un terrain à l'autre (les points saisis imposés), contrôler la saisie
   rCompute: ['Calculer A → B', 'Compute A → B', 'A → B berechnen', 'Calcular A → B'],
   rCheck: ['Contrôler', 'Check', 'Prüfen', 'Comprobar'],

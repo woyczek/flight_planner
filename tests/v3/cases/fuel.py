@@ -24973,3 +24973,49 @@ def k3647(c):
     c.eq(o['lfull'], [[{'reg': 'F-XQRB', 'limit': 5}], ['regfr:F-XQRB:XQ41'], True],
          'a full registration: the question of the exit, asked once for the completion and the exit, with its line (never by prefix)', what='full once')
 
+
+@case('K3694', 'RAD automatique, what the take TAKES: the line of the take names the RAD or the FRA points from `taking` (while it runs) and `took` (at its end), '
+      'never from the state alone; the RAD and the FRA points landed together are said together; the RAD landed with the FRA points failed says both; a counted '
+      'failure adds « Aucune autre demande… », offline never; the waiting gesture says the FRA points when they are taken', 'K', tags=('fuel', 'aerodb'),
+      designs=('standard',), screens=True, langs4=False,
+      rule='the relay and the ergonomist (31 Dec 2026), the French words of the ergonomist word for word; the keys taking / took / counted of AeroDB c64ebf4c5c '
+      '(launcher of BUGS 3c3dc326b7); invented flight LFXC → LFXD')
+def k3694(c):
+    _k2602_arrive(c, False)                        # the take runs (no `taking`: an older launcher, the RAD line), the pilot looks at the Route step
+    line = f'{FUEL} [data-routealts] [data-radstate]'
+    lock = ' — Au niveau Complet (Réglages)'       # level 2 (the default of the case): the Data link is drawn OFF with its cause
+    counted = 'Aucune autre demande ne sera faite avant le prochain cycle AIRAC.'
+    steps = [
+        ('running-fra', {'state': 'running', 'taking': 'fra'}, ['running', 'fra', 'Route calculée sans les points FRA : téléchargement en cours.']),
+        ('landed-fra', {'state': 'read', 'took': 'fra'}, ['landed', 'fra', 'Les points FRA sont maintenant sur ce poste.Recalculer avec les points FRA']),
+        ('running-rad', {'state': 'running', 'taking': 'rad'}, ['running', 'rad', 'Route calculée sans les restrictions du RAD : téléchargement en cours.']),
+        ('landed-both', {'state': 'read', 'took': 'both'}, ['landed', 'both', 'Les restrictions du RAD et les points FRA sont maintenant sur ce poste.Recalculer avec le RAD et les points FRA']),
+        ('running-fra2', {'state': 'running', 'taking': 'fra'}, ['running', 'fra', 'Route calculée sans les points FRA : téléchargement en cours.']),
+        ('rad-ok-fra-failed', {'state': 'read', 'took': 'both', 'fra': {'state': 'failed', 'reason': 'too-slow', 'counted': True}},
+         ['landed', 'rad', f'Les restrictions du RAD sont maintenant sur ce poste. Points FRA : le téléchargement automatique n’a pas abouti. {counted} Les points FRA dans Données{lock}Recalculer avec le RAD']),
+        ('refused-fra', {'state': 'refused', 'reason': 'http', 'status': 403, 'took': 'fra', 'counted': True},
+         ['refused', 'fra', f'Points FRA : le site d’EUROCONTROL a refusé la demande. Aucune autre ne sera faite avant le prochain cycle AIRAC. Les points FRA dans Données{lock}']),
+        ('unread-fra', {'state': 'failed', 'reason': 'format', 'took': 'fra'},
+         ['unread', 'fra', f'Points FRA : le fichier reçu n’a pas pu être lu. Il est gardé sur ce poste ; aucune autre demande ne sera faite avant le prochain cycle AIRAC. Les points FRA dans Données{lock}']),
+        ('offline-fra', {'state': 'failed', 'reason': 'network', 'took': 'fra', 'counted': False},
+         ['fault', 'fra', f'Le téléchargement automatique des points FRA : pas de réseau. Les points FRA dans Données{lock}']),
+        ('counted-fra', {'state': 'failed', 'reason': 'too-slow', 'took': 'fra', 'counted': True},
+         ['general', 'fra', f'Points FRA : le téléchargement automatique n’a pas abouti. {counted} Les points FRA dans Données{lock}']),
+        ('counted-rad', {'state': 'failed', 'reason': 'too-slow', 'counted': True},
+         ['general', 'rad', f'RAD : le téléchargement automatique n’a pas abouti. {counted} Importer le RAD dans Données{lock}']),
+    ]
+    for name, ans, want in steps:
+        c.js(f"() => {{ window.__rad.emit({json.dumps(ans)}); return true }}")
+        c.until(f"(e => !!e && e.dataset.radstate === '{want[0]}' && e.dataset.radwhat === '{want[1]}')(document.querySelector('{line}'))", timeout=5000, what=f'{name}: the line')
+        got = c.js(f"(s => {{ const e = document.querySelector(s); return [e.dataset.radstate, e.dataset.radwhat, e.textContent.replace(/[\\n\\t \\u202f\\u00a0]+/g, ' ').trim()] }})('{line}')")
+        c.eq(got, want, f'{name}: what is taken is named (red before: « RAD » for the FRA points, no data-radwhat)', what=name)
+        if name in ('running-fra', 'landed-fra', 'rad-ok-fra-failed', 'counted-fra'):
+            _k2600_shot(c, line, f'K3694_{name}_{c.width}_fr.png')
+    # the gesture that waits for the take (auto_wait.js paint): the FRA points when they are taken, the RAD otherwise
+    got = c.js("""async () => { const AW = await import('/modules/fuel/auto_wait.js'); const out = [];
+      for (const taking of ['fra', 'rad', '']) { const body = document.createElement('div'); body.innerHTML = '<p data-autowait hidden></p>';
+        AW.paint({ body, autoWait: { why: 'rad', kind: 'rcompute' }, radNeed: { rad: { state: 'running', taking } }, flight: { route: {} }, ctx: {} }, r => Array.isArray(r) ? r[0] : r);
+        out.push(body.querySelector('[data-autowait]').textContent) } return out }""")
+    c.eq(got, ['La route se calculera dès que les points FRA seront sur ce poste.', 'La route se calculera dès que les restrictions du RAD seront sur ce poste.',
+               'La route se calculera dès que les restrictions du RAD seront sur ce poste.'], 'the waiting line names what is taken', what='wait')
+
