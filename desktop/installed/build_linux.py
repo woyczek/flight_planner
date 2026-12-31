@@ -300,6 +300,20 @@ def trial_only(st):
     return 'trial-only-' if st.get('trial_of') else ''
 
 
+def file_name(lay, st, kind):
+    """The name of a package FILE: the version of the suite as the suite writes it (« 6.0.0-alpha.8 »), not the version
+    the package declares inside (« 6.0.0~alpha.8 », which orders a pre-release before its version for apt and dnf). A
+    « ~ » in the name of a file is not kept everywhere a file is published or downloaded: the name is written once,
+    here, with characters every place keeps, and nobody renames the file afterwards. A package manager reads the
+    version in the package, never in the name of its file. The version has the shape VERSION checked at staging:
+    digits, dots, « -alpha. », « -beta. » or « -rc. », so no « % » reaches the macro of rpmbuild."""
+    if not re.fullmatch(r'[0-9A-Za-z.\-]{1,40}', st['version']):
+        fail('the version of the suite cannot name a file')
+    if kind == 'deb':
+        return f'{trial_only(st)}{lay["package"]}_{st["version"]}_{DEB_ARCH}.deb'
+    return f'{trial_only(st)}{lay["package"]}-{st["version"]}-1.{RPM_ARCH}.rpm'
+
+
 def describe(lay, st):
     """The long description, the same in both packages: what it is, what it needs, what it is not."""
     trial = [f'{TRIAL_ONLY}: the files of version {st["trial_of"]} under the number that follows,',
@@ -364,7 +378,7 @@ def deb(work, out):
                 f.write(text)
             os.chmod(os.path.join(control, name), 0o644)
         os.makedirs(out, exist_ok=True)
-        target = os.path.join(out, f'{trial_only(st)}{lay["package"]}_{st["package_version"]}_{DEB_ARCH}.deb')
+        target = os.path.join(out, file_name(lay, st, 'deb'))
         run(['dpkg-deb', '--root-owner-group', '-Zxz', '--build', tree, target], build_env(st))
     finally:
         shutil.rmtree(control)
@@ -400,7 +414,7 @@ def rpm(work, out):
             f.write(spec(lay, st, tree))
         os.makedirs(out, exist_ok=True)
         defines = {'_topdir': os.path.abspath(top), '_sog_tree': os.path.abspath(tree), '_rpmdir': os.path.abspath(out),
-                   '_rpmfilename': trial_only(st) + '%%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm', '_buildhost': BUILD_HOST, '_binary_payload': 'w9.gzdio',
+                   '_rpmfilename': file_name(lay, st, 'rpm'), '_buildhost': BUILD_HOST, '_binary_payload': 'w9.gzdio',
                    '_binary_filedigest_algorithm': '8', 'use_source_date_epoch_as_buildtime': '1', 'clamp_mtime_to_source_date_epoch': '1',
                    '_build_id_links': 'none'}
         args = ['rpmbuild', '-bb', '--target', RPM_ARCH]
@@ -410,7 +424,7 @@ def rpm(work, out):
     finally:
         shutil.rmtree(top, ignore_errors=True)
         os.remove(marker)
-    target = os.path.join(out, f'{trial_only(st)}{lay["package"]}-{st["package_version"]}-1.{RPM_ARCH}.rpm')
+    target = os.path.join(out, file_name(lay, st, 'rpm'))
     if not os.path.isfile(target):
         fail(f'rpmbuild wrote no {os.path.basename(target)}')
     print(f'build_linux: {os.path.basename(target)}: {os.path.getsize(target)} bytes')

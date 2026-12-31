@@ -1,6 +1,10 @@
 # Build farm, the macOS installer of the installed suite (docs/technique/BUILD_FARM.md, section 14): one .pkg that
 # puts the delivery archive in a folder of Applications, with three small applications that open a window of
 # Terminal on the launcher. Built from the commit, left as a workflow artifact for 7 days.
+#  - since 31 Dec 2026 THE BUILD IS NOT HERE: farm_installer_macos.yml, the workflow the run of a version would call
+#    (section 16), builds the installer from the archive of this run (farm_trial_archive.yml, made once, on Linux,
+#    naming the two compiled modules of this run, none of which the .pkg lays) and reads it again. What follows it
+#    here is the TRIAL, and it stays out of that called path;
 #  - a TRIAL: no tag, nothing published or released, nothing given to anyone;
 #  - the installer is NOT SIGNED and not notarised: no certificate, no key, no account of Apple is read or asked.
 #    NOTHING here removes, reads or works around the quarantine of macOS: a pilot who takes this file with a browser
@@ -55,7 +59,13 @@ on:
       - 'desktop/stage_web.py'
       - '.github/workflows/packages_macos.yml'
       - '.github/workflows/farm_lfs.yml'
-permissions:
+      # the build itself, the archive of the trial it starts from with the two modules it names, the judge of that archive
+      - '.github/workflows/farm_installer_macos.yml'
+      - '.github/workflows/farm_trial_archive.yml'
+      - '.github/workflows/farm_route_core.yml'
+      - '.github/farm/route_core_artifact.py'
+      - 'desktop/installed/delivered.py'
+      - 'desktop/installed/build_macos.py'
   contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -68,65 +78,30 @@ jobs:
     uses: ./.github/workflows/farm_lfs.yml
     with:
       download: ${{ inputs.lfs_download == true }}
+  # the two compiled modules of the route engine, built in THIS run from THIS commit (section 11), as the run of a
+  # version builds them: the archive names both, an installer lays the one of its system
+  module_linux:
+    uses: ./.github/workflows/farm_route_core.yml
+    with:
+      system: linux-x86_64
+      trial: true
+  module_windows:
+    uses: ./.github/workflows/farm_route_core.yml
+    with:
+      system: windows-x86_64
+      trial: true
+  # the delivery archive, made ONCE for this run (section 16): the build below starts from it and makes none
+  archive:
+    needs: [lfs, module_linux, module_windows]
+    uses: ./.github/workflows/farm_trial_archive.yml
+  # the installer, BUILT by the workflow the run of a version would call, from the archive of this run. It lays no
+  # compiled module: the two modules above are built only so the archive is the one a version would have
   pkg:
-    name: pkg
-    needs: lfs
-    # macos-15-intel: an Intel machine (x86_64). On 29 Dec 2026 GitHub gave no Apple silicon machine to three jobs out
-    # of six (macos-15 twice, then macos-26: « The job was not acquired by Runner of type hosted even after multiple
-    # attempts », with its notice « Due to capacity constraints, jobs targeting macOS arm64 runners may experience
-    # longer queue times »). The package holds no compiled code; the trial prints the architecture (uname -m)
-    runs-on: macos-15-intel
-    timeout-minutes: 30
-    steps:
-      # the whole commit: the archive script reads every file it packs from git itself, not from the folder
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: The Python of this image (none is installed; without one at 3.11 or newer, nothing is built)
-        run: sh desktop/installed/image_python.sh python3.12 python3.11 python3.14 python3.13 python3
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: carried-lfs-objects
-          path: ${{ runner.temp }}/carried-lfs
-      - name: Git LFS objects of this run, each checked against its pointer
-        run: |
-          "$PYTHON" desktop/stage_web.py lfs-adopt "$RUNNER_TEMP/carried-lfs" .git/lfs/objects > /dev/null
-      - name: The delivery archive of this commit, as a trial (no tag, nothing written in the repository)
-        env:
-          # Git LFS gets an address that answers nothing: the script's own « git lfs fetch » cannot download
-          GIT_CONFIG_COUNT: '1'
-          GIT_CONFIG_KEY_0: lfs.url
-          GIT_CONFIG_VALUE_0: http://127.0.0.1:9/no-lfs-download
-        run: |
-          "$PYTHON" tools/publish_dist.py --ref HEAD --sans-modules --dist "$RUNNER_TEMP/dist"
-          (cd "$RUNNER_TEMP/dist" && shasum -a 256 -c ./*.zip.sha256)
-          test -z "$(git status --porcelain --untracked-files=no)"
-      - name: What writes the installer, macOS itself (nothing is installed)
-        run: |
-          sw_vers
-          ls -l /usr/bin/pkgbuild /usr/bin/productbuild /usr/sbin/pkgutil /usr/bin/lsbom
-      - name: Stage, build, and read the installer again
-        run: |
-          "$PYTHON" desktop/installed/build_macos.py stage "$RUNNER_TEMP"/dist/*.zip "$RUNNER_TEMP/work"
-          "$PYTHON" desktop/installed/build_macos.py pkg "$RUNNER_TEMP/work" out
-          "$PYTHON" desktop/installed/build_macos.py check "$RUNNER_TEMP/work" out/*.pkg
-          # the list of what the installer puts (path, size, sha256 of each file): the trial compares the machine with it
-          cp "$RUNNER_TEMP/work/stage.json" out/sog-suite-macos-files.json
-          (cd out && shasum -a 256 -- * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt . && ls -l)
-          {
-            echo "### macOS installer, trial of commit ${GITHUB_SHA:0:10} (nothing published, not signed, not notarised)"
-            echo '```'
-            cat out/SHA256SUMS.txt
-            echo '```'
-            echo "Built with pkgbuild and productbuild of the machine; read again, unpacked and compared with the staged files. The job « trial » says what it did with it."
-          } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: sog-suite-macos-installer
-          path: out/
-          retention-days: 7
-          compression-level: 0
-          if-no-files-found: error
+    needs: archive
+    uses: ./.github/workflows/farm_installer_macos.yml
+    with:
+      version: ${{ needs.archive.outputs.version }}
+      trial: true
   trial:
     name: pkg, installed and started without network
     needs: pkg
