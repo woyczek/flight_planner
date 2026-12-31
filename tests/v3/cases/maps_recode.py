@@ -16252,12 +16252,12 @@ def d379(c):
     c.eq(px, '#ffffff', 'the centre of the target is the white of its round', what='the round of the target')
     c.check_errors()
 
-@case('D373', 'Layers « Selon le vol » on a flight: without a pelican file there is no box for it; a hostile file (a __proto__ key, 501 sites, texts with tags) breaks nothing and writes its texts as text; in the CAM mode the refuelling tracks stay ticked in their new place', 'D',
+@case('D373', 'Layers « Selon le vol » on a flight: without a file of the workstation the box is the one of the sites shipped with the application, unticked; a hostile file (a __proto__ key, 501 sites, texts with tags) breaks nothing and writes its texts as text; in the CAM mode the refuelling tracks stay ticked in their new place', 'D',
       tags=('maps',), designs=('standard',),
       rule='the ergonomist, 7 Dec 2026 (lot A of the relay): a box is drawn only when its data is on the device, like « Couverture »; the file of data/ is an untrusted input (aerodb.pelicandromes cleans it, SOG-0521), the card writes by textContent, the category and the status never choose a style; a flight without a mission ticks nothing of the group, but the CAM mode keeps its refuelling tracks (SOG-0184 d). Red before: no group. The file is INVENTED.')
 def d373(c):
     cam = [['cache/maps/ui.json', {'preset': 'cam', 'layers': {}}, 'cache']]
-    # 1. no pelican file: the group has the refuelling tracks only, ticked in CAM
+    # 1. no pelican file on the workstation: the sites shipped with the application (24 Dec 2026, K3571) give the box, unticked; the refuelling tracks ticked in CAM
     c.open('maps', docs=fdocs(flight()) + cam, airfields=True)
     c.js(_STATE_JS)
     c.tap('[data-mp="layers"]')
@@ -16265,8 +16265,8 @@ def d373(c):
             what='the group « Selon le vol » (red before: no group)')
     c.wait(800)
     g = c.js(_PEL_JS)
-    c.eq([g['keys'], g['checked'], g['pelicanLabel'], g['aar'], g['lastIsGroup'], g['beforeReset']], [['aar'], [True], False, 1, True, True],
-         'no file, no box for the pelican sites; the refuelling tracks moved, still ticked in CAM; the group ends the list', what='no file')
+    c.eq([g['keys'], g['checked'], g['pelicanLabel'], g['aar'], g['lastIsGroup'], g['beforeReset']], [['aar', 'pelican'], [True, False], True, 1, True, True],
+         'no file: the box of the shipped sites, unticked; the refuelling tracks moved, still ticked in CAM; the group ends the list', what='no file')
     c.ok(c.js("() => window.__mp.S.profile.elements.aarTracks === true"), 'aarTracks off', 'the refuelling tracks are drawn in CAM')
     c.tap('.f-sheet-close')
     # 2. a hostile file: a __proto__ key (of the file and of a site), 501 sites, texts with tags
@@ -19834,8 +19834,8 @@ _K184X_TAP = """(k) => { const S = window.__mp.S, h = (S.adHits || []).find(h =>
   window.__tp.tapAt(h.x, h.y, +h.a.lat, +h.a.lon); return { pin: S.vfrPin || null } }"""
 
 
-def _k184x_open(c, preset, f=None, index=False):
-    ui = {'preset': preset, 'layers': {}}
+def _k184x_open(c, preset, f=None, index=False, layers=None):
+    ui = {'preset': preset, 'layers': layers or {}}
     extra = {'aerodromes': _K184X_HELI, 'cells': _COV_CELLS}
     # index: the light index of the zone too, which AeroDB's suggestion reads (the search of the Map takes its aerodromes from it, K2895)
     c.open('maps?view=-1.8,46.95,-1.1,47.35', docs=fdocs(f or flight()) + [['cache/maps/ui.json', ui, 'cache']] + (_aeroindex(True, extra) if index else []),
@@ -19850,7 +19850,7 @@ def _k184x_open(c, preset, f=None, index=False):
       rule='The user, 16 Dec 2026, on LF354 at Rennes: « ces zones devraient être cliquables, à ce niveau de zoom. »; the relay: « tout ce qui est dessiné comme '
            'terrain est prenable »')
 def k1841(c):
-    _k184x_open(c, 'vfr')
+    _k184x_open(c, 'vfr', layers={'vfr': {'adfHeli': True}})      # the box « Hélistation » ticked by the pilot: an aeroplane draws no heliport by itself (K3558)
     c.until("() => (window.__mp.S.adHits || []).some(h => h.a.id === 'LF901')", timeout=15000, what='the heliport is drawn (its H at this zoom)')
     got = c.js(_K184X_TAP, 'LF901')
     c.eq(got, {'pin': 'LF901'}, 'the tap on the drawn heliport pins it (its sheet), not the airspaces (red before: the hit had no `icao`, '

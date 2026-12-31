@@ -7529,6 +7529,7 @@ def l91(c):
       return out }""")
     allowed = ('up.tick', 'certifyHint', 'certifyOff', 'personalAdded', 'tickOnStation', 'tickRefused', 'bal.personal', 'toCertify', 'zr.', 'upd.planTick', 'packs.', 'personalKept', 'greyReason.no-set', 'greyReason.no-state', 'zoneMap.', 'mapLegendNote',
                'pickupUnread', 'pk.fixUnread', 'cwb.waitsTick', 'lc.addPersonal', 'sn.personal', 'now.tick',
+               'xp.chooseWhy.', 'xp.choosing',   # the window that chooses the X-Plane folder (« Auswahlfenster »), not a selection of zones
                'xp.reason.notPersonal', 'xp.netFail.not-personal',   # the X-Plane line: « Cochez d'abord l'usage personnel » speaks of the « personnel » box, which exists
                'cwb.unreadNoTick', 'sn.r_inputs-first-read')   # SOG-0773 : la case « personnel », qui existe (exact keys; zr.inputs-first-read and zr.inputs-changed-first-read are under 'zr.')
     c.eq([h for h in hits if not h.startswith(allowed)], [], 'only the texts about the « Je certifie… » box, the coverage fold, the States of the Procédures and the proc map still say ticked / selection', what='selection texts')

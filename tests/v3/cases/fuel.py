@@ -11511,7 +11511,7 @@ def f305(c):
 @case('F306', 'Route step, Belgian airways of a past cycle: when the engine gives the day the Belgian set was deposited, the reason reads '
       '« Routes belges d’un cycle passé (déposées le 03/10/2026). », the date in the format of the screen; without that day, or with a day '
       'that cannot be read, since SOG-0735 (2) the line at the head of « Ce que le contrôle ne couvre pas » (« Voies et points périmés : '
-      'Belgique (cycle du 01/10/2026) ; aucune source plus récente. »), not in the route\'s group',
+      'Belgique (cycle du 01/10/2026). »), not in the route\'s group',
       'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=True,
       rule='SOG-0541 (the relay, 22 Nov: the words decided by the ergonomist; AeroDB e4a583cae, frame/aerodb/INTEGRATION.md: '
       '`stale_cycle` { zone, cycle, current, routes, deposited? }, deposited AAAA-MM-JJ, year 2000-2100); a fake launcher, invented routes')
@@ -11532,13 +11532,13 @@ def f306(c):
     # SOG-0735 (2) — changed on purpose: without a readable deposit day, the zone is said at the head of the fold (Données' sentence, four
     # languages: modules/data/zone_stale.js), no longer in the route's group
     want = {'fr': ('Routes belges d’un cycle passé (déposées le 03/10/2026).',
-                   'Voies et points périmés : Belgique (cycle du 01/10/2026) ; aucune source plus récente.'),
+                   'Voies et points périmés : Belgique (cycle du 01/10/2026).'),
             'en': ('Belgian routes of a past cycle (deposited 10/03/2026).',
-                   'Airways and points out of date: Belgium (cycle of 01/10/2026); no more recent source.'),  # Données' writing (en-GB)
+                   'Airways and points out of date: Belgium (cycle of 01/10/2026).'),  # Données' writing (en-GB)
             'de': ('Belgische Routen eines vergangenen Zyklus (hinterlegt am 03.10.2026).',
-                   'Luftstraßen und Punkte veraltet: Belgien (Zyklus vom 01.10.2026); keine neuere Quelle.'),
+                   'Luftstraßen und Punkte veraltet: Belgien (Zyklus vom 01.10.2026).'),
             'es': ('Rutas belgas de un ciclo pasado (depositadas el 03/10/2026).',
-                   'Aerovías y puntos desactualizados: Bélgica (ciclo del 01/10/2026); ninguna fuente más reciente.')}[c.lang]
+                   'Aerovías y puntos desactualizados: Bélgica (ciclo del 01/10/2026).')}[c.lang]      # no end said: « no more recent source » only when the base proves it (zone_stale.js, 31 Dec 2026)
     docs = proc_flight()
     for d in docs:
         if d[0].endswith('current_flight.json'):
