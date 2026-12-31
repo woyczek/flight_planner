@@ -28218,3 +28218,15 @@ def k3558(c):
     _k3558_box(c, 'adfHeli')
     _k3558_at(c, (plane, [k for k in every if k != 'XXHP']), 'helicopter unticked', 'the pilot\'s choice wins over the default')
     c.check_errors()
+
+
+@case('K3639', 'A departure\'s far end is read at 1.5:1 (it leaves the aerodrome by definition): an end 1.7 times farther gives its head and its sign\'s nose; '
+      'circuits and arrivals keep 2:1; ends at the same distance: nothing', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule="The ergonomist, 31 Dec 2026 (the departure of the dense bench K2605 at 1.97:1 had no head); invented points")
+def k3639(c):
+    c.open('maps')
+    r = c.page.evaluate("""async () => { const L = await import('/modules/maps/lib/label_place.js'), ad = { x: 0, y: 0 };
+      return [L.DEPART_RATIO, L.farEnd({ x: 100, y: 0 }, { x: 170, y: 0 }, ad, L.DEPART_RATIO), L.farEnd({ x: 100, y: 0 }, { x: 170, y: 0 }, ad),
+        L.farEnd({ x: 100, y: 0 }, { x: -100, y: 0 }, ad, L.DEPART_RATIO)] }""")
+    c.eq(r, [1.5, 1, 0, 0], 'departure 1.7:1 → its far end (red before: no ratio for a departure); 2:1 elsewhere → none; equal ends → none', what='ratio')
+    c.check_errors()

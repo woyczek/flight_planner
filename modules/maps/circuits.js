@@ -51,6 +51,7 @@ import {
   segsOf,
   ringsOf,
   farEnd,
+  DEPART_RATIO,
   SIGN_PAD,
   SIGN_GAP
 } from './lib/label_place.js'; // where the label of a circuit sits on its own track: the sign astride, turned along it, the text beside
@@ -1294,7 +1295,7 @@ function byRunway(icao, list) {
 /** A circuit as the Map draws it: thick, the circuit of a runway — never a track with a phase (departure, arrival), whatever its nature. */
 const isCircuit = tr => tr.kind === 'circuit' && !tr.phase;
 
-/** A departure without a hand from the reader (the ergonomist, 31 Dec 2026): its sense is read from its ends (farEnd, the 2:1 test of the sign) against the
+/** A departure without a hand from the reader (the ergonomist, 31 Dec 2026): its sense is read from its ends (farEnd at DEPART_RATIO, 1.5:1) against the
  *  reference point of the aerodrome; the segments ordered in the sense of flight, the far end last, or null when the sense is not known (no head, never a guess). */
 function outbound(icao, t) {
   const ad = adRecOf(icao);
@@ -1304,7 +1305,7 @@ function outbound(icao, t) {
       x: +p.lon * k * 111320,
       y: +p.lat * 111320
     }), // metres: the degenerate test of farEnd reads one unit
-    far = farEnd(m(t.segments[0][0]), m(t.segments.at(-1).at(-1)), m(ad));
+    far = farEnd(m(t.segments[0][0]), m(t.segments.at(-1).at(-1)), m(ad), DEPART_RATIO);
   return far === 1 ? t.segments : far === -1 ? [...t.segments].reverse().map(s => [...s].reverse()) : null;
 }
 

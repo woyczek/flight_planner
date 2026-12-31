@@ -61,21 +61,26 @@ const SLIDE = [.5, .25, .75, .1, .9, 0, 1],
  *  points of its segments are in the order of the travel — a circuit whose hand the reader gave (arrows 'end': handOrder put its points in the sense of the hand) —, -1 when they are
  *  in the reverse, 0 when the sense is not known: the sign then stays upright, it never lies. An OPEN track of a departure goes from the aerodrome (nose to its far end), an open track
  *  of an arrival to it (nose to the aerodrome) — only when one end is at least TWICE nearer to the reference point of the aerodrome `ad` (px) than the other. */
-const SENSE_RATIO = 2;
+const SENSE_RATIO = 2,
+  // a DEPARTURE leaves the aerodrome by definition: its far end is read at 1.5:1 (the ergonomist, 31 Dec 2026, a departure of the dense bench at 1.97:1 had no head)
+  DEPART_RATIO = 1.5;
+export {
+  DEPART_RATIO
+};
 
 /** Which end of an open track is the far one from the aerodrome `ad` (points { x, y } of one plane): 1 the last point `b`, -1 the first point `a`, 0 when not known —
  *  a closed or degenerate track, or neither end at least SENSE_RATIO times nearer than the other. */
-export function farEnd(a, b, ad) {
+export function farEnd(a, b, ad, ratio = SENSE_RATIO) {
   const da = Math.hypot(a.x - ad.x, a.y - ad.y),
     db = Math.hypot(b.x - ad.x, b.y - ad.y);
-  if (Math.hypot(a.x - b.x, a.y - b.y) < 1 || Math.max(da, db) < SENSE_RATIO * Math.min(da, db)) return 0;
+  if (Math.hypot(a.x - b.x, a.y - b.y) < 1 || Math.max(da, db) < ratio * Math.min(da, db)) return 0;
   return da < db ? 1 : -1;
 }
 
 function senseOf(own, tr, ad) {
   if (tr.arrows === 'end') return 1;
   if (!ad || !own.length || !['departure', 'arrival'].includes(tr.phase)) return 0;
-  const far = farEnd(own[0].a, own[own.length - 1].b, ad);
+  const far = farEnd(own[0].a, own[own.length - 1].b, ad, tr.phase === 'departure' ? DEPART_RATIO : SENSE_RATIO);
   return tr.phase === 'departure' ? far : -far || 0;
 }
 
