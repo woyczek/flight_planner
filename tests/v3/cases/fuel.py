@@ -25230,3 +25230,31 @@ def k3679(c):
     c.page.locator(_RH_FIELD).blur()
     c.until(f"document.querySelector('{FUEL} [data-block=route]').textContent.includes('À remplir')", timeout=8000,
             what='the blanks left are said')
+
+
+@case('K3692', 'SOG-1006, the field keeps what the pilot writes: a Z flight typed in the route field, the field left — the text of the field still has its '
+      'speed and level groups and its « VFR » / « IFR » (« N0110VFR » alone after a point, « XBA/N0150F080 »), the letter read is Z, and the three outputs '
+      '(Eurocontrol copy, IVAO, VATSIM) write Z and every group', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule="The ergonomist, 31 Dec 2026 (« ce que le pilote écrit reste écrit » : the route editor is there to write them); invented places; red before: the field "
+           "left rewrote the text without « N0110VFR », and item 15 dropped it (a speed change at the same « level » VFR)")
+def k3692(c):
+    _rh_open(c)
+    typed = 'LFXC N0100VFR VALPE BELUN N0110VFR ROCHE IFR XBA/N0150F080 PELUN LFXD'
+    _rh_fill(c, typed)
+    c.page.locator(_RH_FIELD).blur()
+    d = cf_doc(c, lambda d: (d.get('route') or {}).get('text', '').startswith('LFXC N0100VFR') and (d.get('route') or {}).get('rules'), 'the route read, written')
+    groups = lambda t: [w.split('/')[-1] for w in t.split() if re.fullmatch(r'(?:.*/)?(?:[NK]\d{4}|M\d{3})(?:[FA]\d{3}|[SM]\d{4}|VFR)|VFR|IFR', w)]
+    c.until(f"!{_RH_VALUE}.includes('LFXC LFXD')", what='the field read')
+    field = c.js(f"() => {_RH_VALUE}")
+    c.eq([groups(field), groups(d['route']['text'])], [['N0100VFR', 'N0110VFR', 'IFR', 'N0150F080']] * 2,
+         'the field left: every group and rule word typed is still in the field and in the flight (red before: « N0110VFR » gone)', what='field')
+    c.eq(d['route']['rules'], 'Z', 'the letter read from the text: Z (VFR first)', what='letter')
+    got = c.js("""async r => {
+      const FPL = await import('/modules/fuel/fpl.js'), IV = await import('/modules/fuel/fpl_ivao.js'), VS = await import('/modules/fuel/fpl_vatsim.js'),
+        m = FPL.ofFlight({ flight: { planned_at: '2031-03-04T09:35:00Z', aircraft: { type: 'DR40', registration: 'F-XQAB' }, route: r },
+          C: { q: { cruise: { tas: 110 }, minutes: 60 }, levelFt: 6500 }, id: 'XQT12', A: null }).m;
+      return [m.text.split('\\n')[0], IV.planOf(m.fields).flightRules, new URL(VS.urlOf(m.text).url).searchParams.get('raw').split('\\n')[0], m.fields.route, m.errors];
+    }""", d['route'])
+    c.eq(got[:3], ['(FPL-XQT12-ZG', 'Z', '(FPL-XQT12-ZG'], 'the three outputs: Z', what='outputs')
+    c.eq([groups(got[3]), got[4]], [['N0100VFR', 'N0110VFR', 'IFR', 'N0150F080'], []],
+         'item 15 writes every group typed, the copy not blocked', what='item 15')

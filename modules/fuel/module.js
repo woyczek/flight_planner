@@ -7513,8 +7513,11 @@ function resolveRoute(normalize = true, wait = 500) {
     const ta = S.body.querySelector('[data-k="rtext"]');
     // SOG-0517 : le texte d'un itinéraire pris reste celui du moteur, mot pour mot ; la première frappe le rend au pilote
     // a text with a blank still to fill is left as typed (the normalized form would drop « /‹vitesse› »)
-    if (normalize && tokens.length && document.activeElement !== ta && r.from !== 'engine' && S.RC.readable(r.text) === r.text) {
-      r.text = withRwys(routeText(tokens));
+    // SOG-1006 (l'ergonome, 31 déc. 2026) : le texte refait qui perdrait un groupe vitesse-niveau ou un « VFR » / « IFR » écrit par le pilote n'est pas pris
+    const fresh = normalize && tokens.length && document.activeElement !== ta && r.from !== 'engine' && S.RC.readable(r.text) === r
+      .text ? withRwys(routeText(tokens)) : null;
+    if (fresh !== null && RT.keepsWritten(r.text, fresh)) {
+      r.text = fresh;
       if (ta) ta.value = r.text;
     }
     // la place de chaque nom sans position dans la liste des points (après le point qui le précède dans le texte ; un départ inconnu en

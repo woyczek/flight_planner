@@ -7,7 +7,7 @@
 //   NEUTRAL_ID, EQUIPMENT, PBN : les valeurs supposées (constantes nommées).
 //   coordWord(lat, lon) : « 54N050W » en degrés entiers, sinon « 5430N05000W ».
 //   speedLevel(kt, ft) : « N0450F350 ».
-//   item15(text, { dep, arr, speedKt, levelFt }) → { route, oceanic, sid, star, bad, joined } : la case 15 depuis le texte de la
+//   item15(text, { dep, arr, speedKt, levelFt, engine }) → { route, oceanic, sid, star, bad, joined } : la case 15 depuis le texte de la
 //     route du vol (départ et arrivée retirés, « DCT » entre deux points hors voie, coordonnées OACI, groupe vitesse-niveau en tête et
 //     à chaque changement de niveau — jamais deux fois le même —, jamais de tiret : SOG-0422) ; oceanic : la route passe par une route
 //     NAT, une voie nord-américaine ou des coordonnées de l'Atlantique Nord (non contrôlées par Eurocontrol) ; sid / star : un nom de
@@ -210,7 +210,8 @@ export function item15(text, {
   dep = '',
   arr = '',
   speedKt = 0,
-  levelFt = 0
+  levelFt = 0,
+  engine = false // le texte est celui du moteur de route, mot pour mot (route.from 'engine')
 } = {}) {
   let oceanic = false;
   const D = String(dep || '').toUpperCase(),
@@ -286,8 +287,9 @@ export function item15(text, {
       return;
     }
     const word = t.kind === 'coord' ? coordWord(t.lat, t.lon) : t.id,
-      // un groupe écrit qui ne change que la vitesse, au niveau en vigueur, n'est pas récrit (F293 : le niveau du moteur jamais écrit deux fois)
-      own = [written(t), after.get(t)].find(w => w && levelOf(w) !== levelOf(group)),
+      // un groupe du MOTEUR qui ne change que la vitesse, au niveau en vigueur, n'est pas récrit (F293 : le niveau du moteur jamais écrit deux fois) ;
+      // celui du pilote reste écrit (l'ergonome, 31 déc. 2026 : « BELUN N0110VFR », la vitesse change en restant à vue)
+      own = [written(t), after.get(t)].find(w => w && (!engine || levelOf(w) !== levelOf(group))),
       g = own || (t.alt_ft > 0 ? speedLevel(speedKt, lvl(t.alt_ft)) : group);
     out.push(g !== group ? `${word}/${g}` : word); // le groupe de ce point (écrit sur lui, ou seul juste après lui)
     group = g;
@@ -353,7 +355,8 @@ export function message(o = {}) {
       dep,
       arr,
       speedKt: speed,
-      levelFt: level * 100
+      levelFt: level * 100,
+      engine: o.engine === true
     }),
     errors = [];
   if (!/^[A-Z][A-Z0-9]{0,6}$/.test(id)) errors.push('id');
@@ -494,6 +497,7 @@ export function ofFlight({
       speedKt: planTasKt(C),
       levelFt: +C?.levelFt || 0,
       routeText: r.text,
+      engine: r.from === 'engine', // SOG-1006 : le texte du moteur, ses groupes à niveau égal non récrits (F293)
       rules: r.rules || rulesOf(r), // SOG-1006 : la lettre écrite par la lecture du texte, sinon déduite du texte
       eetMin: +q?.minutes || 0
     })

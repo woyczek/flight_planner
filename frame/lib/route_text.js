@@ -5,6 +5,7 @@
 // ni page, ni stockage, ni réseau.
 //
 // API :
+//   writtenOf(text) → les groupes vitesse-niveau et les « VFR » / « IFR » écrits, dans l'ordre ; keepsWritten(typed, text) → le texte refait les garde tous.
 //   tokenize(text) → [{ kind: 'coord', id, lat, lon, alt_ft } | { kind: 'name', id, alt_ft, airway } |
 //     { kind: 'group', alt_ft, speed } | { kind: 'word', id, form? }] — 'name' : identifiant à chercher (airway : sa forme est celle
 //     d'une voie ou d'une procédure, à garder tel quel s'il n'est pas un point connu) ; DCT écarté. SOG-0679 : un mot de l'item 15 que la
@@ -280,6 +281,25 @@ const pointWord = p => {
   // SOG-0679 (addendum) : une altitude écrite « A045 » reste une altitude
   return `${name}${p?.alt_ft > 0 ? `/${sp}${p.alt_a === true ? 'A' : 'F'}${String(Math.round(p.alt_ft / 100)).padStart(3, '0')}` : ''}`;
 };
+
+/** SOG-1006 (l'ergonome, 31 déc. 2026 : « ce que le pilote écrit reste écrit ») : les groupes vitesse-niveau et les mots « VFR » / « IFR » d'un
+ *  texte de route, dans leur ordre — un groupe seul (« N0120VFR », « M082F350 ») ou après un « / » (« TOU/N0150F080 », « LMG/F280 ») ;
+ *  une montée en croisière (« C/XPB/N0450F350F390 ») n'en est pas un. keepsWritten(typed, text) : le texte refait les garde tous, ni plus ni moins. */
+const WRITTEN = /^(?:[NK]\d{4}|M\d{3})?(?:[FA]\d{3}|[SM]\d{4}|VFR)$/;
+export function writtenOf(text) {
+  const out = [];
+  for (const w of String(text || '').toUpperCase().split(/\s+/).filter(Boolean)) {
+    if (w === 'VFR' || w === 'IFR') {
+      out.push(w);
+      continue;
+    }
+    const i = w.lastIndexOf('/'),
+      g = i >= 0 ? w.slice(i + 1) : w;
+    if (WRITTEN.test(g) && (i >= 0 || /^(?:[NK]\d{4}|M\d{3})/.test(g))) out.push(g);
+  }
+  return out;
+}
+export const keepsWritten = (typed, text) => writtenOf(typed).join(' ') === writtenOf(text).join(' ');
 
 /** Texte normalisé de jetons { pt } | { keep } : une ligne, en forme OACI (V3 § 10.31) : « DCT » entre deux points qui se suivent
  *  sans rien entre eux (ni voie, ni procédure), sauf contre le premier et le dernier point (le départ et l'arrivée : « LFBO LACOU7B
