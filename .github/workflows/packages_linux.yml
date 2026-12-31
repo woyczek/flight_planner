@@ -278,6 +278,19 @@ jobs:
           if [ "$FEDORA_INSTALL" != true ]; then
             echo "The image was read in a container without network. NOTHING WAS INSTALLED: the installation is off (FEDORA_INSTALL)." >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: The launcher on a system without Python, never from a terminal (a container of its own, no network)
+        if: ${{ env.image != '' }}
+        run: |
+          # the image of Fedora has no Python: the files of the package are laid without its dependencies, and the
+          # command of the menu entries is played by an ordinary account with nothing to read, then with a « o » and
+          # with an empty line coming from a pipe. The suite must not start and nothing may be installed. The
+          # container is thrown away: the trial of the installation below starts from the image again
+          docker run --rm --network none --security-opt no-new-privileges --pids-limit 512 \
+            --volume "$PWD/out:/pkg:ro" --volume "$PWD/desktop/installed:/trial:ro" "$image" sh /trial/rpm_trial.sh nopython | tee nopython.log
+          {
+            echo "### The launcher on a Fedora without Python, with no terminal"
+            grep '^verdict: ' nopython.log | cut -c1-600 | sed 's/^verdict: /- /'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: dnf install, as root in the container
         id: install
         if: ${{ env.image != '' && env.FEDORA_INSTALL == 'true' }}
