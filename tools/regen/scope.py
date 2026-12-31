@@ -46,10 +46,10 @@ def scope(job, args, ctx):
     try:
         import scope_rows
         import scope_table
-        table = scope_table.build(ctx['data'], zones=set((args or {}).get('zones') or ()) or None)
+        table = scope_table.build(ctx['data'], zones=set((args or {}).get('zones') or ()) or None, today=ctx.get('today'))
     except Exception:  # noqa: BLE001
         return {'ok': False, 'reason': 'unreadable'}
-    return {'ok': True, 'scope': {'layers': list(scope_rows.LAYERS), 'states': list(scope_rows.LAYER_STATES), 'causes': list(scope_rows.CAUSES), 'gestures': list(scope_rows.GESTURES), 'sorts': list(scope_rows.SORTS), 'kindStates': list(scope_rows.STATES)},
+    return {'ok': True, 'scope': {'layers': list(scope_rows.LAYERS), 'states': list(scope_rows.LAYER_STATES), 'causes': list(scope_rows.CAUSES), 'newer': list(scope_rows.NEWER), 'gestures': list(scope_rows.GESTURES), 'sorts': list(scope_rows.SORTS), 'kindStates': list(scope_rows.STATES)},
             'zones': {st['zone']: {'layers': st['layers'], 'kinds': kinds_of(st['rows'], st['layers']), 'other': st['other'], 'unreadable': st['unreadable']} for st in table['states']}}
 
 

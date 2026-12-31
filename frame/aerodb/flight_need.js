@@ -17,8 +17,16 @@
       'fallback'
     ]), // les états de base/scope qui demandent une prise (current : rien ; none : aucun lecteur, rien à prendre)
     SKIPPED = Object.freeze(['manual',
-      'not-personal'
-    ]); // pourquoi une couche à prendre ne part pas d'office : un paquet posé à la main (geste `deposit-file`), la coche d'usage personnel (geste `tick-personal`)
+      'not-personal', 'ead'
+    ]), // pourquoi une couche à prendre ne part pas d'office : un paquet posé à la main (geste `deposit-file`), la coche d'usage personnel (geste `tick-personal`), l'accès EAD du pilote (`ead` : l'office ne prend JAMAIS l'EAD)
+    // `newer` (31 déc. 2026, l'ergonome) : ce que les voies d'une zone disent d'un cycle plus récent que celles qu'elle tient ; `reading` est celui de la PAGE (un travail de la base lit la zone), les autres sont ceux de base/scope (tools/scope_rows.py NEWER, la couche `airways`) ; null : rien à dire
+    NEWER = Object.freeze(['reading', 'unknown', 'none-found', 'ead', 'by-hand', 'not-personal']),
+    // `newer` → le motif de `skipped` : une source à déposer à la main, l'accès EAD du pilote, la coche d'usage personnel
+    NEWER_SKIP = Object.freeze({
+      'by-hand': 'manual',
+      ead: 'ead',
+      'not-personal': 'not-personal'
+    });
   const CODE = /^[A-Z][A-Z0-9]{3}$/,
     ZONE = /^[a-z0-9][a-z0-9_-]{1,11}$/, // un identifiant de zone ne commence jamais par un tiret bas (« __proto__ »)
     DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -440,6 +448,9 @@
         layer,
         ...stateOf(z.zone, layer, z.state)
       }));
+      // les voies plus anciennes que le cycle en vigueur : le code de base/scope (un code qu'il ne connaît pas n'est pas repris), ou `reading` quand un travail de la base lit la zone
+      const code = Object.hasOwn(scope, z.zone) ? scope[z.zone]?.layers?.airways?.newer : null;
+      z.newer = !want.includes('airways') ? null : z.state === 'building' ? NEWER[0] : NEWER.slice(1).includes(code) ? code : null;
       if (z.state === 'unbuildable' || z.state === 'building')
         continue; // rien ne part : pas de lanceur, hors couverture, ou la zone se travaille déjà
       // le terrain habituel : le pays n'est pas encore sur le poste (à construire ou à mettre à jour) → UNE ligne pour le pays entier (rôle `home`), les couches du vol en font partie
@@ -462,6 +473,19 @@
         continue;
       }
       for (const l of z.layers) {
+        // les voies d'une zone dont le lanceur dit `newer` : c'est ce code qui décide (une ligne `needs` pour `unknown`, même quand la couche dit `current` : la zone n'a pas le cycle en vigueur ; rien pour `none-found` : PROUVÉ ; `skipped` pour les trois gestes de l'utilisateur)
+        if (l.layer === 'airways' && z.newer && z.newer !== NEWER[0]) {
+          if (z.newer === NEWER[1]) needs.push({
+            zone: z.zone,
+            layer: l.layer
+          });
+          else if (NEWER_SKIP[z.newer]) skipped.push({
+            zone: z.zone,
+            layer: l.layer,
+            why: NEWER_SKIP[z.newer]
+          });
+          continue;
+        }
         if (!TAKE.includes(l.state)) continue;
         if (l.gesture === 'tick-personal' || l.gesture === 'deposit-file') skipped.push({
           zone: z.zone,
@@ -667,6 +691,7 @@
       offer: OFFER_WHY,
       layers: LAYERS,
       skipped: SKIPPED,
+      newer: NEWER,
       why: WHY,
       state: STATE,
       unbuildable: UNBUILDABLE,

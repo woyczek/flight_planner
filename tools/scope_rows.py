@@ -141,6 +141,10 @@ LAYER_STATES = ('current', 'redo', 'not-done', 'fallback', 'none')      # à jou
 # une CAUSE par état (liste close) : redo : old-cycle (lue d'un cycle plus ancien que celui en vigueur), old-reader (construite par un lecteur plus ancien que celui du moment), partial (lue en partie) ; not-done : never-read ; none : no-reader ;
 # fallback : l'identifiant de la source de repli (openaip, xplane, legacy…) ; current : aucune
 CAUSES = ('old-cycle', 'old-reader', 'partial', 'never-read', 'no-reader')
+# `newer` (31 Dec 2026, the ergonomist): what the screen may say about the airways of a zone that are OLDER than the cycle in force, in a CLOSED code, by zone: `reading` is the page's (a job reads the zone now: the page sets it, never this module); `unknown` = a source is taken without a gesture and the cycle in force was not tried yet;
+# `none-found` = PROVEN that nothing newer can be read: the zone declares no source of airways, or the folder of the cycle in force exists with its airways EMPTY and every source is taken without a gesture; `ead` = a source that is read with the pilot's EAD access (the office never takes the EAD);
+# `by-hand` = a source to deposit by hand; `not-personal` = a source under licence, the tick of the personal use is missing; None = the airways are of the cycle in force (nothing newer is asked)
+NEWER = ('reading', 'unknown', 'none-found', 'ead', 'by-hand', 'not-personal')
 SOURCE_STATE = {'read': 'current', 'partial': 'redo', 'reader-idle': 'not-done', 'none': 'none'}
 ORDER = {'current': 0, 'redo': 1, 'fallback': 2, 'not-done': 3, 'none': 4}      # du plus favorable au plus défavorable : quand plusieurs sources se mêlent, le plus défavorable l'emporte
 
@@ -178,6 +182,20 @@ def layer_spaces(f):
     return {'state': state, 'cause': cause, 'sources': [s['id'] for s in sources], 'reader': [s['id'] for s in primary], 'cycle': f.get('cycle'), 'read': held, 'known': None, 'gesture': _gesture(state, cause, primary or sources)}
 
 
+def newer_of(f):
+    """Le code `newer` des voies d'une zone (voir NEWER). `f` : les faits des voies + { inforce (le cycle AIRAC du jour), auto (une source se prend sans geste et rien de la tranche ne reste à la main), ead (une source de voies se lit avec l'accès EAD), left (le motif fermé de la tranche qui reste : manual, not-personal, ou None),
+    force ({ present, empty } : le dossier du cycle en vigueur existe ; son fichier des voies est LU et vide) }. Fonction pure : jamais une mesure faite ici."""
+    cycle, inforce = f.get('cycle'), f.get('inforce')
+    if not inforce or (cycle and cycle >= inforce):
+        return None
+    if not f.get('sources'):
+        return 'none-found'
+    if f.get('auto'):
+        force = f.get('force') or {}
+        return 'none-found' if force.get('present') and force.get('empty') else 'unknown'
+    return 'ead' if f.get('ead') else 'not-personal' if f.get('left') == 'not-personal' else 'by-hand'
+
+
 def layer_airways(f, row):
     """Couche « Voies et points » : les voies (la ligne `airways`), puis les points ; sans lecteur officiel, le repli (X-Plane du poste, ou un jeu entier ancien que le moteur lit encore) est l'état `fallback`. `f` : les faits des voies + { points, legacy: { held, cycle }, old_reader }."""
     older = row['state'] == 'read' and row['gesture'] == 'rebuild'
@@ -190,7 +208,7 @@ def layer_airways(f, row):
         fallback = sources[0]
     cause = 'partial' if row['state'] == 'partial' else _cause(state, 'old-cycle' if older else 'old-reader', fallback)
     return {'state': state, 'cause': cause, 'sources': sources, 'reader': list(row['sources']), 'cycle': row['cycle'] or f.get('legacy', {}).get('cycle'), 'read': row['held'] or f.get('legacy', {}).get('held', 0),
-            'known': None, 'sense': row['sense'], 'points': f.get('points', 0), 'gesture': 'give-xplane-folder' if cause == 'xplane-frozen' and f.get('region') else _gesture(state, cause, f.get('declared') or [])}
+            'known': None, 'sense': row['sense'], 'points': f.get('points', 0), 'newer': newer_of({**f, 'cycle': row['cycle']}), 'gesture': 'give-xplane-folder' if cause == 'xplane-frozen' and f.get('region') else _gesture(state, cause, f.get('declared') or [])}
 
 
 def layer_procedures(rows, f):

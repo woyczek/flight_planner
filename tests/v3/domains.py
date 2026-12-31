@@ -769,7 +769,10 @@ RULES = [
     ('tools/aero_eaip_html.py', ['K3404'], 'WRITE_FAILED: the one sentence of a write that failed, which the launcher gives the code `disk`'),
     ('tools/regen/base_sources.py', ['K3404', 'K2445'], 'base/fetch says `routes.fr = { failed: code }` from the code carried by the failure, nothing of the text of the exception'),
 
-    ('frame/aerodb/flight_need.js', ['K2516', 'K2517', 'K3064', 'K3105', 'K3106', 'K3107', 'K3108', 'K3109'], 'A7: the countries a flight has the use of (dep, arr, altn, route), closed states, one request at a time; zonesOfAerodromes, never a prefix'),
+    ('frame/aerodb/flight_need.js', ['K2516', 'K2517', 'K3064', 'K3105', 'K3106', 'K3107', 'K3108', 'K3109', 'K3566'], 'A7: the countries a flight has the use of (dep, arr, altn, route), closed states, one request at a time; zonesOfAerodromes, never a prefix'),
+    ('tools/scope_rows.py', ['K3565', 'K732'], 'The airways older than the cycle in force say `newer`, a closed code (31 Dec 2026)'),
+    ('tools/scope_table.py', ['K3565', 'K732'], 'The facts of `newer`: the AIRAC of the day, the folder of the cycle in force, what the launcher takes without a gesture'),
+    ('tools/regen/scope.py', ['K3565'], 'base/scope gives the AIRAC of the day to the table and lists `newer`'),
     ('modules/fuel/no_base.js', ['K2292', 'K1736'], 'the Fuel card asks baseAbsent({ home }) and draws the block'),
     ('frame/aerodb/aerodb.js', ['K2820', 'K2825'], 'AeroDB.zoneName (every zone of the closed tables has its names, K2825): the short name of a zone for a pilot screen, null when unknown, never the code.'),
     ('frame/aerodb/registry.js', ['K2823', 'K2296'], 'sheets.get(id, { example: true }): the shipped example sheet for a demo flight, even hidden by the sheet of the pilot of the same type.'),

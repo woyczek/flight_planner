@@ -40628,7 +40628,7 @@ const flight = { dep: 'lfxc', arr: 'EGXX', altn: ['LFXD', 'LFXE'], route: { poin
          '`zonesOfAerodromes`: upper-cased, trimmed, duplicates ignored, what is no code dropped, the zones sorted; a code with no zone (or the NAT zone, or a key such as `__proto__`) is unknown; a failing `ready` stops nothing', what='zonesOfAerodromes')
     c.eq(out['zoBig'], {'zones': 60, 'asked': 100, 'sorted': True, 'unknown': 0}, '100 codes at most are read, 60 zones at most are given, sorted', what='caps')
     c.eq(out['zoNone'], [{'zones': [], 'unknown': ['LFXC']}, {'zones': [], 'unknown': []}, {'zones': [], 'unknown': ['LFXC']}], 'no api or a failing preview: every code is unknown; codes that are not a list: nothing; no exception', what='no api')
-    c.eq(out['codes'], {'offer': ['few', 'crossing', 'zones', 'unknown', 'built', 'building', 'unbuildable', 'bad-flights'], 'layers': ['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'heliports'], 'skipped': ['manual', 'not-personal'], 'why': ['home', 'dep', 'arr', 'altn', 'route'], 'state': ['built', 'stale', 'missing', 'building', 'unbuildable'], 'unbuildable': ['no-launcher', 'not-covered'], 'unknown': ['no-zone'], 'route': ['no-route', 'no-contours']},
+    c.eq(out['codes'], {'offer': ['few', 'crossing', 'zones', 'unknown', 'built', 'building', 'unbuildable', 'bad-flights'], 'layers': ['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'heliports'], 'skipped': ['manual', 'not-personal', 'ead'], 'newer': ['reading', 'unknown', 'none-found', 'ead', 'by-hand', 'not-personal'], 'why': ['home', 'dep', 'arr', 'altn', 'route'], 'state': ['built', 'stale', 'missing', 'building', 'unbuildable'], 'unbuildable': ['no-launcher', 'not-covered'], 'unknown': ['no-zone'], 'route': ['no-route', 'no-contours']},
          'the closed lists of codes (no text of the screen in aerodb)', what='codes')
 
 
@@ -40813,7 +40813,7 @@ const skip = n => n.skipped.map(x => [x.zone || '', x.layer, x.why].filter(Boole
     c.eq(out['pelican'], [[], [], [], False], 'the pelican sites are DELIVERED with the application (the user, 24 Dec 2026): `need` never answers them, whatever `flight.pelican` says (no line, no skipped, not in the closed list)', what='pelican')
     c.eq(out['noLauncher'], [[], ['unbuildable']], 'no launcher: nothing to take', what='no launcher')
     c.eq(out['table'], [{'country': ['spaces', 'airways'], 'airport': ['procedures'], 'heliports': [], 'flight': ['fra-rad'], 'soft': []}, {'country': ['spaces', 'ground_vfr'], 'airport': ['procedures'], 'heliports': [], 'flight': [], 'soft': []}, {'country': ['spaces', 'airways'], 'airport': ['procedures'], 'heliports': [], 'flight': [], 'soft': ['fra-rad']}, {'country': ['spaces', 'airways'], 'airport': ['procedures'], 'heliports': [], 'flight': [], 'soft': []}], 'the table alone, with no ctx and no launcher: `flight` is awaited (IFR, high), `soft` is taken without being awaited (IFR, low)', what='table')
-    c.eq(out['codes'], [['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'heliports'], ['manual', 'not-personal']], 'the closed lists', what='codes')
+    c.eq(out['codes'], [['spaces', 'airways', 'procedures', 'ground_vfr', 'fra-rad', 'heliports'], ['manual', 'not-personal', 'ead']], 'the closed lists (31 Dec 2026: `ead` is the word that K3566 adds, the office never takes the EAD)', what='codes')
     sa, sg, sgv = ['spaces', 'airways'], ['spaces', 'ground_vfr'], ['spaces', 'airways', 'ground_vfr']
     c.eq(out['letters'], [['I', 'high', sa, ['fra-rad']], ['V', 'high', sg, []], ['Y', 'high', sgv, ['fra-rad']], ['Z', 'high', sgv, ['fra-rad']], [None, 'high', sa, []], [None, 'low', sgv, []], [None, None, sa, []]], 'the LETTER of box 8 as Carburant writes it (`route.rules`), one line each: I the IFR part, V the VFR part, Y and Z the UNION of the two (no `mixed` value), absent (not said) spaces and airways plus ground_vfr when the band is low (level or ceiling of the sheet under the cut), never IFR by default; fra-rad only with an IFR part said and the high band', what='rules letters')
     c.eq(out['words'], ['I', 'V', None, None, None, None, None, 'I'], 'the words IFR and VFR are read as their letter; anything else (mixed, x, empty, null, a number) is not said', what='rules words')
@@ -43597,3 +43597,104 @@ const mkLauncher = (log, fail) => ({
     c.eq(o['two'], [1, 1], 'two launchers do not share', what='two')
     c.eq(o['update'], ['started', 2, True, False], 'a `base/cycle` still in flight when an UPDATE ran is NOT joined by the call after it: two requests, the second caller gets the second answer (the first still gets its own)', what='update')
     c.eq(o['failed'], 2, 'a request that failed frees its place: the next call asks again', what='failed')
+
+
+@case('K3565', "Newer airways, `base/scope` (31 Dec 2026, the ergonomist, after the screen « Voies et points périmés : … ; aucune source plus récente » said it for a zone whose newer cycle had never been tried): the layer `airways` of a zone says `newer`, a CLOSED code, when the airways it holds are older than the cycle in force (the AIRAC of the day, not the cycle of the manifest): `unknown` (a source is taken without a gesture and the cycle in force was not tried: a zone with no folder of that cycle), `none-found` (PROVEN: the folder of the cycle in force exists, its airways are empty, every source is taken without a gesture; or the zone declares no source of airways at all), `ead` (a source that is read with the pilot's EAD access), `by-hand` (a source to deposit by hand), `not-personal` (a source under licence, the tick is missing); null when the airways are of the cycle in force; a folder of that cycle with NO airways file proves nothing (`unknown`); nothing of the station is written, nothing leaves but codes",
+      'K', static=True,
+      rule='The ergonomist, 31 Dec 2026: « aucune source plus récente » ne se dit que PROUVÉ ; `reading` is the page\'s (a job runs), the other four are the launcher\'s, by country and by layer, in base/scope; `current` of base/scope stays on the manifest (no endless re-reading of the zones with no newer source)')
+def k3565(c):
+    import importlib
+    import json
+    import os
+    import sys
+    import tempfile
+    sys.path.insert(0, str(ROOT / 'tools'))
+    T = importlib.import_module('scope_table')
+    SCOPE = importlib.import_module('regen.scope')
+
+    def put(path, obj):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(obj, f)
+
+    def airways(data, zone, cycle, count):
+        seg = lambda i: {'route': 'A1', 'a': {'id': f'P{i}', 'lat': 40.0, 'lon': 1.0}, 'b': {'id': f'P{i + 1}', 'lat': 40.1, 'lon': 1.1}, 'lower': 9500, 'upper': 46000}
+        put(os.path.join(data, 'sia', 'base', zone, cycle, 'airways.json'), {'schema': 2, 'zone': zone, 'cycle': cycle, 'kind': 'airways', 'data': [seg(i) for i in range(count)]})
+
+    def table(build):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            data = os.path.join(td, 'data')
+            manifest = {}
+            for zone, held, force in build:
+                airways(data, zone, '2026-11-26', held)
+                manifest[zone] = {'cycle': '2026-11-26', 'prefixes': []}
+                if force is not None:      # the folder of the cycle in force: its airways (a count), or no airways file at all (None inside a tuple of one)
+                    manifest[zone]['cycle'] = '2026-12-24'
+                    if force == 'nofile':
+                        put(os.path.join(data, 'sia', 'base', zone, '2026-12-24', 'navaids.json'), {'schema': 2, 'zone': zone, 'cycle': '2026-12-24', 'kind': 'navaids', 'data': []})
+                    else:
+                        airways(data, zone, '2026-12-24', force)
+            put(os.path.join(data, 'sia', 'base', 'index.json'), {'schema': 2, 'kind': 'index', 'zones': manifest})
+            before = sorted(os.path.join(p, n) for p, _, ns in os.walk(td) for n in ns)
+            got = T.build(data, today='2026-12-31')
+            after = sorted(os.path.join(p, n) for p, _, ns in os.walk(td) for n in ns)
+            via = SCOPE.scope(None, {'zones': [b[0] for b in build]}, {'data': data, 'today': '2026-12-31'})
+            return ({s['zone']: s['layers']['airways'].get('newer', 'ABSENT') for s in got['states'] if s['zone'] in manifest}, before == after,
+                    {z: v['layers']['airways'].get('newer', 'ABSENT') for z, v in via['zones'].items()}, {s['zone']: s['layers']['airways']['state'] for s in got['states'] if s['zone'] in manifest})
+    seven, same, via, states = table([('fr', 25, None), ('de', 25, 0), ('nl', 25, 0), ('be', 25, None), ('no', 25, None), ('ma', 25, None), ('at', 25, 'nofile')])
+    c.eq(seven, {'fr': 'unknown', 'de': 'none-found', 'nl': 'by-hand', 'be': 'ead', 'no': 'not-personal', 'ma': 'none-found', 'at': 'ead'},
+         'the seven zones of a station 26/11 with the cycle in force 24/12: France (taken without a gesture, no folder of the cycle in force) unknown; Germany (taken, folder of the cycle in force, airways empty) none-found, PROVEN; the Netherlands (a zip to deposit) by-hand; Belgium and Austria (read with the EAD access of the pilot) ead; Norway (a licence, the tick is missing) not-personal; Morocco (no source of airways declared) none-found', what='codes')
+    c.eq(same, True, 'nothing is written: the files of the station are the same before and after the table', what='read only')
+    c.eq(via, seven, 'the verb `base/scope` gives the same code to each zone, in the layer `airways`', what='verb')
+    c.eq(states['fr'], 'current', 'the state of the layer does not move: `current` of base/scope stays the cycle of the manifest (a zone with no newer source is not read again for ever); `newer` is the new fact', what='state')
+    fresh, _same, _via, _states = table([('de', 25, 25), ('fr', 25, None)])
+    c.eq((fresh['de'], fresh['fr']), (None, 'unknown'), 'a zone whose airways are of the cycle in force says null (nothing newer is asked)', what='current')
+
+
+@case('K3566', "What a flight needs, the airways OLDER than the cycle in force (31 Dec 2026, the ergonomist: « pas de bouton si relecture auto possible, un « relecture en cours », sinon un lien direct »): `need` gives each zone of the flight `newer` (null | reading | unknown | none-found | ead | by-hand | not-personal: the `newer` of the layer `airways` of base/scope, `reading` when a job of the base works the zone); `unknown` is a line of `needs` ({ zone, layer: 'airways' }) EVEN for a zone that is not the usual aerodrome and whose layer says `current` (France with no folder of the cycle in force: the old rule asked nothing and the screen said « aucune source plus récente »); `none-found` asks nothing (proven), `by-hand`, `ead` and `not-personal` are `skipped` (why manual, ead, not-personal: ONE new word, `ead`, the office never takes the EAD); no `newer` in the scope (a launcher that does not say it) changes nothing",
+      'K', static=True, tags=('aerodb',),
+      rule="the ergonomist, 31 Dec 2026: three states for a stale country (a) a reading of office is possible: it leaves with the need of the flight, once per country and per session (`tried`), the page says it runs; (b) impossible of office: a direct link; (c) PROVEN that nothing newer exists: the sentence; `unknown` with a launcher is (a), without a launcher (b) (`unbuildable` no-launcher stays the reason)")
+def k3566(c):
+    out = _node_json(c, r"""
+const N = window.AeroDBFlightNeed;
+const sq = (w, s, e, n) => [[w, s], [e, s], [e, n], [w, n], [w, s]];
+const outlines = { xa: { rings: [sq(0, 0, 10, 10)] }, xb: { rings: [sq(10, 0, 20, 10)] }, xc: { rings: [sq(20, 0, 30, 10)] }, xd: { rings: [sq(10, 10, 20, 20)] }, nat: { rings: [sq(0, 20, 30, 30)] } };
+const country = { LFXC: 'xa', EGXX: 'xc', LFXD: 'xb', LFXE: 'xe' }, at = { LFXC: { lat: 5, lon: 5 }, EGXX: { lat: 5, lon: 25 }, LFXD: { lat: 5, lon: 15 } };
+const zonesOfAerodromes = async codes => ({ zones: [...new Set(codes.map(c => country[c]).filter(Boolean))].sort(), unknown: codes.filter(c => !country[c]) });
+const NOW = '2026-12-24', cyc = d => ({ cycles: { [d]: {} } });
+const base = { xa: cyc('2026-11-26'), xb: cyc(NOW), xc: cyc(NOW), xd: cyc(NOW), xe: cyc(NOW) };      // xa: the station holds the cycle before: no folder of the cycle in force
+const ctx = (o = {}) => ({ zonesOfAerodromes, place: c => at[c] || null, outlines, inForce: NOW, can: true, base, ...o });
+const L = (state, gesture = 'none', newer) => ({ state, gesture, ...(newer !== undefined ? { newer } : {}) });
+const current = z => ({ layers: { spaces: L('current'), airways: L('current'), procedures: L('current'), ground_vfr: L('current') } });
+const scopeOf = airways => Object.fromEntries(['xa', 'xb', 'xc', 'xd', 'xe'].map(z => [z, { layers: { ...current(z).layers, ...(airways[z] ? { airways: airways[z] } : {}) } }]));
+const flight = { dep: 'LFXC', arr: 'EGXX', altn: ['LFXD', 'LFXE'], rules: 'IFR', band: 'high', route: { points: [{ id: 'LFXC', lat: 5, lon: 5 }, { id: 'EGXX', lat: 5, lon: 25 }] } };
+const air = n => n.needs.map(x => [x.zone || '', x.layer].filter(Boolean).join(':')).filter(k => k.endsWith(':airways'));
+const skip = n => n.skipped.filter(x => x.layer === 'airways').map(x => [x.zone, x.layer, x.why].join(':'));
+const newer = n => Object.fromEntries(n.zones.map(z => [z.zone, z.newer === undefined ? 'ABSENT' : z.newer]));
+(async () => {
+  const R = {};
+  const four = scopeOf({ xa: L('current', 'none', 'unknown'), xb: L('redo', 'rebuild', 'none-found'), xc: L('redo', 'deposit-file', 'by-hand'), xe: L('redo', 'deposit-file', 'ead') });
+  const n1 = await N.need(flight, ctx({ scope: four }));
+  R.newer = newer(n1); R.needs = air(n1); R.skipped = skip(n1); R.stateA = n1.zones.find(z => z.zone === 'xa').state;
+  const n2 = await N.need(flight, ctx({ scope: scopeOf({ xa: L('current', 'none', 'not-personal') }) }));
+  R.notPersonal = [newer(n2).xa, air(n2), skip(n2)];
+  const n3 = await N.need(flight, ctx({ scope: four, job: { state: 'running', set: 'base', verb: 'update', args: { zones: ['xa'] } } }));
+  R.reading = [newer(n3).xa, n3.zones.find(z => z.zone === 'xa').state, air(n3)];
+  const n4 = await N.need(flight, ctx({ scope: four, can: false }));
+  R.noLauncher = [newer(n4).xa, n4.zones.find(z => z.zone === 'xa').state, n4.zones.find(z => z.zone === 'xa').reason, air(n4)];
+  const old = await N.need(flight, ctx({ scope: scopeOf({ xa: L('current'), xc: L('redo', 'deposit-file') }) }));
+  R.old = [newer(old), air(old), skip(old)];
+  R.codes = [N.CODES.newer, N.CODES.skipped];
+  console.log(JSON.stringify(R));
+})();
+""")
+    if out is None:
+        return
+    c.eq(out['newer'], {'xa': 'unknown', 'xb': 'none-found', 'xc': 'by-hand', 'xe': 'ead'}, 'each zone of the flight carries the `newer` of the layer `airways` of the scope: France-like (xa, no folder of the cycle in force, the layer says `current`) unknown; xb none-found; xc by-hand; xe ead', what='zones')
+    c.eq((out['stateA'], out['needs']), ('stale', ['xa:airways']), 'unknown is a line of `needs` even for a zone that is not the usual aerodrome and whose layer says `current`: the reading leaves with the need of the flight; none-found (xb) asks NOTHING, though its layer says `redo` (it would be taken for ever)', what='needs')
+    c.eq(out['skipped'], ['xc:airways:manual', 'xe:airways:ead'], 'by-hand is skipped manual; ead is skipped ead (the new word: the office never takes the EAD); no duplicate line from the old rule', what='skipped')
+    c.eq(out['notPersonal'], ['not-personal', [], ['xa:airways:not-personal']], 'not-personal is skipped not-personal', what='licence')
+    c.eq(out['reading'], ['reading', 'building', []], 'a job of the base that works the zone: reading, nothing asked again', what='reading')
+    c.eq(out['noLauncher'], ['unknown', 'unbuildable', 'no-launcher', []], 'no launcher: the reason stays unbuildable / no-launcher and nothing is asked; the code is still said (the page decides the link)', what='no launcher')
+    c.eq(out['old'], [{'xa': None, 'xb': None, 'xc': None, 'xe': None}, [], ['xc:airways:manual']], 'a scope with no `newer` (a launcher that does not say it) changes nothing: the old rule, the zones say `newer: null`', what='old')
+    c.eq(out['codes'], [['reading', 'unknown', 'none-found', 'ead', 'by-hand', 'not-personal'], ['manual', 'not-personal', 'ead']], 'the closed lists are said: `newer` (six codes) and `skipped` (one word more, ead)', what='codes')
