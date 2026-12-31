@@ -26086,6 +26086,22 @@ def k3697(c):
     c.ok(len(fit) == 9 and not bad, f'{len(fit)} rows of « fitBelow », failures: {bad}', 'below its field, bounded to the visible bottom and scrolling inside, the arrows keep the line visible, the page scrolls and the list follows, the listener is removed at closing; without the option it still opens above')
 
 
+
+@case('K3669', 'ctx.weather.sigmet before the reading becomes automatic (SOG-1003): two pages of the same workstation share the reading IN PROGRESS (one request per family, not only the kept answer), the rest after a refusal (429) holds for every page and is read again at each demand, and a failure with no HTTP code puts the flow at rest too',
+      'K', designs=('standard',), screens=False, night=False, tags=('weather',),
+      rule='Security (31 Dec 2026, the three corrections asked before the reading of the SIGMET lights up on a route; the relay, the ergonomist): the bench of the weather layer holds the assertions (two stores on the same data and the same network are two pages), this case names them')
+def k3669(c):
+    c.page.goto(f'{c.base}/frame/lib/test/weather_store.html', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__weatherBench && window.__weatherBench.done', timeout=60000)
+    except Exception:
+        raise Fail('the bench never reported done (window.__weatherBench.done)', 'a finished bench', 'frame/lib/test/weather_store.html') from None
+    rows = [str(x) for x in (c.js('window.__weatherBench.rows') or [])]
+    pages = [x for x in rows if x.split(' ', 1)[-1].startswith('sigmet pages')]
+    bad = [x for x in pages if x.startswith('FAIL')][:3]
+    c.ok(len(pages) == 3 and not bad, f'{len(pages)} rows of « sigmet pages », failures: {bad}', 'the three assertions of the corrections hold (one reading for two pages, the rest shared, the failure with no code at rest)')
+
+
 # ------------------------------------------------------------------------------------------------------ K3077
 @case('K3077', 'The Status block says the SHARE of the 24-hour weather quota used, never a number of calls (the ergonomist, 24 Dec 2026): « Météo : {p} % du quota de 24 h utilisé » (rounded to the unit), « moins de 1 % » under one percent, « 0 % » at zero (a ledger whose entries are all older than 24 h), sub-line « Prévisions Open-Meteo » without any limit; 100 % is the limit of the day with its margin (`dayShare` of frame/lib/weather_store.js, read over 24 sliding hours); no line while the ledger is empty',
       'K', designs=('standard',), screens=False, night=False, langs4=True, tags=('frame', 'weather'),

@@ -153,6 +153,8 @@
           const fam = u.pathname.split('/').pop(),
             v = (opts.sig || {})[fam];
           if (opts.delay) await new Promise(r => setTimeout(r, opts.delay));
+          if (v === 'throw') throw new Error(
+            'socket hang up'); // une panne sans code HTTP ni marque du relais (délai dépassé, connexion coupée)
           if (v === 'busy') return new Response(
             null, { // le relais du lanceur sans place : 503, X-SOG-Reason: busy, Retry-After 2 (launch.py)
               status: 503,
@@ -1108,6 +1110,61 @@
       ck('sigmet : relais occupé avec une copie gardée (de moins de 3 h) → servie avec son heure, sans `missing`, aucun repos', y4.items
         .length === 2 && y4.at === t0 && !('missing' in y4) &&
         !S.data.m.has('cache/weather/sigmet/rest.json'), JSON.stringify([y4.items.length, y4.at, y4.missing]));
+      // S4 : DEUX pages du même poste (deux magasins sur les mêmes données et le même réseau) — SOG-1003, K3669
+      S = mk({
+        launcher: true,
+        sig: both,
+        delay: 150
+      });
+      clock.t = t0;
+      const P2 = reload(S),
+        [q1, q2] = await Promise.all([S.w.sigmet(BOTH), P2.w.sigmet(BOTH)]);
+      ck('sigmet pages : deux pages du même poste lisent ENSEMBLE : UNE demande par famille (la lecture en cours est partagée entre les pages, pas seulement la réponse gardée), les deux servies',
+        sigCalls(S).length === 2 && q1.items.length === 2 && q2.items.length === 2, JSON.stringify([sigCalls(S).length, q1.items.length,
+          q2.items.length
+        ]));
+      S = mk({
+        launcher: true,
+        sig: both
+      });
+      clock.t = t0;
+      const P3 = reload(S);
+      await Promise.all([S.w.sigmet(BOTH), P3.w.sigmet(BOTH)]); // les deux pages ont lu : aucun repos connu de l'une ni de l'autre
+      clock.t = t0 + 31 * 60e3;
+      S.net.opts.sig = {
+        isigmet: 429,
+        airsigmet: 429
+      };
+      await S.w.sigmet(BOTH); // la page A reçoit le refus : le repos de 30 min des DEUX flux
+      const n429 = sigCalls(S).length;
+      clock.t = t0 + 32 * 60e3;
+      S.net.opts.sig = both;
+      const q3 = await P3.w.sigmet(BOTH).then(r => r, e => e);
+      ck('sigmet pages : le repos après un 429 de la page A vaut pour la page B (relu à CHAQUE lecture, pas une fois par page) : aucune demande de plus, la copie gardée sert',
+        sigCalls(S).length === n429 && q3?.items?.length === 2 && q3.at === t0, JSON.stringify([n429, sigCalls(S).length, q3?.items
+          ?.length, q3?.at
+        ]));
+      // une panne sans code HTTP (exception nue du réseau) pose elle aussi le repos de 30 min de CE flux
+      S = mk({
+        launcher: true,
+        sig: both
+      });
+      clock.t = t0;
+      await S.w.sigmet(BOTH);
+      clock.t = t0 + 31 * 60e3;
+      S.net.opts.sig = {
+        isigmet: 'throw',
+        airsigmet: 'throw'
+      };
+      const w1 = await S.w.sigmet(BOTH);
+      const nThrow = sigCalls(S).length;
+      await new Promise(r => setTimeout(r, 3100)); // l'échec récent est partagé 3 s en temps réel (SOG-0874)
+      clock.t = t0 + 33 * 60e3;
+      const w2 = await S.w.sigmet(BOTH);
+      ck('sigmet pages : une panne SANS code HTTP (exception nue : délai dépassé, connexion coupée) met CE flux au repos 30 min : la copie gardée sert, aucune demande de plus à +2 min',
+        w1.items.length === 2 && w2.items.length === 2 && nThrow === 4 && sigCalls(S).length === nThrow && (await S.data.get(
+          'cache/weather/sigmet/rest.json'))?.isigmet?.until > clock.t,
+        JSON.stringify([w1.items.length, w2.items.length, nThrow, sigCalls(S).length]));
       // S3 : `families`, défaut isigmet SEUL
       S = mk({
         launcher: true,
