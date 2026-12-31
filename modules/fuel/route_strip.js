@@ -22,6 +22,7 @@ const MAX_DOTS = 700;
 const STYLE = `[data-rstrip] .fu-rsbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
 [data-rstrip] .fu-rsbar button{min-height:var(--sog-touch,44px)}
 [data-rstrip] [data-do="rstrip"]{margin-left:auto}
+[data-rstrip] [data-tpl][data-off]{visibility:hidden}
 [data-rstrip] .fu-rsbody{border:1px solid var(--sog-border);border-radius:var(--sog-radius);background:var(--sog-surface);margin-bottom:8px;overflow:hidden}
 [data-rstrip] .fu-rsbody[hidden]{display:none}
 [data-rstrip] .fu-rschart{position:relative}
@@ -425,9 +426,9 @@ export function createRouteStrip(element, host) {
       if (body.hidden === shown()) apply();
       else redraw();
     },
-    /** The skeletons shown or not (the page says when no route is written). */
+    /** The skeletons shown or not (the page says when no route is written); their row keeps its place: the field does not move. */
     templates(on) {
-      for (const b of element.querySelectorAll('[data-tpl]')) b.hidden = !on;
+      for (const b of element.querySelectorAll('[data-tpl]')) b.toggleAttribute('data-off', !on);
     },
     fit,
     /** The field is left: a band folded by itself comes back. */
