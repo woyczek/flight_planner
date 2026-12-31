@@ -47,6 +47,9 @@ import {
   tokenize
 } from '../../frame/lib/route_text.js';
 import {
+  flightRules
+} from '../../frame/lib/route_model.js'; // SOG-1006 : la lettre de la case 8, une seule règle (I, V, Y, Z)
+import {
   stsOf
 } from './fpl_sts.js'; // le motif de traitement spécial du vol (STS/), un seul lecteur
 
@@ -116,6 +119,29 @@ export const EQUIPMENT = 'SDGRWY/S';
 export const PBN = 'B2D2';
 
 const pad = (n, w) => String(Math.max(0, Math.round(n))).padStart(w, '0');
+/** SOG-1006 : les règles de vol de la case 8 (Doc 4444) : I, V, Y (débute en IFR, puis change), Z (débute en VFR, puis change). */
+export const RULES = ['I', 'V', 'Y', 'Z'];
+/** SOG-1006 : la lettre de la case 8 d'une route dont la lecture ne l'a pas écrite (un vol d'avant) : les « VFR » / « IFR » du texte et le
+ *  « VFR » d'un groupe, chacun après le point qui le précède, lus par flightRules (la PREMIÈRE règle donne Y ou Z) ; '' sans aucun. */
+export function rulesOf(r) {
+  const list = [];
+  let at = null;
+  for (const t of tokenize(String(r?.text || ''))) {
+    if (t.kind === 'coord' || t.kind === 'name' && !t.airway) at = t.id;
+    if (t.form === 'rule') list.push({
+      rule: t.id,
+      after: at
+    });
+    else if (t.vfr) list.push({
+      rule: 'VFR',
+      after: at
+    });
+  }
+  return flightRules(list, {
+    dep: r?.dep,
+    arr: r?.arr
+  })?.letter || '';
+}
 /** Une voie nord-américaine composée (« N10A-N20B ») ou une route NAT (« NATV ») : hors du contrôle d'Eurocontrol. */
 const OCEANIC = /^(?:NAT[A-Z]{1,2}|[A-Z]{1,2}\d{1,4}[A-Z]?(?:-[A-Z]{1,2}\d{1,4}[A-Z]?)+)$/;
 /** SOG-0422 : un tronçon que la source nomme de plusieurs voies jointes par un tiret (le fichier AIXM publie un seul nom, « L457-M325 »,
@@ -190,7 +216,11 @@ export function item15(text, {
     joined = [],
     // SOG-0422 : un tronçon nommé de voies jointes : son premier indicatif (le même tracé), le nom entier dit ; il reste une voie
     // nord-américaine, dite non contrôlée
-    toks = tokenize(text).filter(t => t.kind !== 'group').map(t => {
+    // SOG-1006 : un groupe vitesse-niveau écrit seul n'est plus jeté — en tête, il devient le groupe de tête ; après un point, il s'y attache (groups)
+    raw = tokenize(text),
+    groups = new Map(),
+    toks = raw.filter((t, i) => t.kind !== 'group' || (groups.set(t, raw.slice(0, i).filter(x => x.kind !== 'group').at(-1) || null),
+      false)).map(t => {
       if (!JOINED.test(t.id || '')) return t;
       oceanic = true;
       joined.push(t.id);
@@ -224,9 +254,25 @@ export function item15(text, {
       }
       return t;
     },
-    head = speedLevel(speedKt, lvl(levelFt));
-  // SOG-0422 : le groupe vitesse-niveau en vigueur ; un point qui porte le même n'en écrit pas un second
-  let group = head;
+    // SOG-1006 (l'utilisateur : « ivao, et vatsim, on n'oublie pas » ; l'ergonome, 31 déc. 2026) : le groupe ÉCRIT par le pilote garde SA vitesse et son niveau
+    // (« TOU/N0150F080 », « N0110VFR », une altitude « A045 ») ; sans vitesse écrite, celle du devis
+    written = t => {
+      const sp = /^(?:[NK]\d{4}|M\d{3})$/.test(t.speed || '') ? t.speed : '';
+      if (!sp || !(t.alt_ft > 0 || t.vfr)) return null;
+      return sp + (t.vfr ? 'VFR' : t.alt_a ? `A${pad(Math.round(t.alt_ft / 100), 3)}` : `F${pad(lvl(t.alt_ft) / 100, 3)}`);
+    };
+  const levelOf = w => String(w).replace(/^(?:[NK]\d{4}|M\d{3})/, ''); // le niveau d'un groupe, sans sa vitesse
+  let head = speedLevel(speedKt, lvl(levelFt)),
+    // SOG-0422 : le groupe vitesse-niveau en vigueur ; un point qui porte le même n'en écrit pas un second
+    group = head;
+  // les groupes écrits seuls : avant tout point (ou contre le départ), le groupe de tête ; après un point, le sien (une voie ou une procédure n'en porte pas)
+  const after = new Map();
+  for (const [g, at] of groups) {
+    const w = written(g);
+    if (!w) continue;
+    if (!at || at.kind === 'name' && at.id === D && !toks.includes(at)) head = group = w;
+    else after.set(at, w);
+  }
   toks.forEach((t, i) => {
     const prev = toks[i - 1];
     if (prev && !isWay(prev, i - 1) && !isWay(t, i)) out.push('DCT');
@@ -238,8 +284,10 @@ export function item15(text, {
       return;
     }
     const word = t.kind === 'coord' ? coordWord(t.lat, t.lon) : t.id,
-      g = t.alt_ft > 0 ? speedLevel(speedKt, lvl(t.alt_ft)) : group;
-    out.push(g !== group ? `${word}/${g}` : word);
+      // un groupe écrit qui ne change que la vitesse, au niveau en vigueur, n'est pas récrit (F293 : le niveau du moteur jamais écrit deux fois)
+      own = [written(t), after.get(t)].find(w => w && levelOf(w) !== levelOf(group)),
+      g = own || (t.alt_ft > 0 ? speedLevel(speedKt, lvl(t.alt_ft)) : group);
+    out.push(g !== group ? `${word}/${g}` : word); // le groupe de ce point (écrit sur lui, ou seul juste après lui)
     group = g;
   });
   // SOG-0529 (2) (l'IFPS : « EFPM214: MISSING ROUTE DATA ») : une route qui n'est que le départ et l'arrivée est un direct — la case 15
@@ -335,7 +383,9 @@ export function message(o = {}) {
     fields = {
       id,
       neutralId: id === NEUTRAL_ID,
-      rules: 'I',
+      // SOG-1006 : la règle de vol de la case 8, la lettre de flightRules (I, V, Y, Z ; route_model.js), celle que la lecture du texte écrit dans le vol ;
+      // sans elle, IFR comme avant
+      rules: RULES.includes(up(o.rules)) ? up(o.rules) : 'I',
       kind: 'G',
       type: t9 || 'ZZZZ',
       wake: wake || 'M',
@@ -442,6 +492,7 @@ export function ofFlight({
       speedKt: planTasKt(C),
       levelFt: +C?.levelFt || 0,
       routeText: r.text,
+      rules: r.rules || rulesOf(r), // SOG-1006 : la lettre écrite par la lecture du texte, sinon déduite du texte
       eetMin: +q?.minutes || 0
     })
   };

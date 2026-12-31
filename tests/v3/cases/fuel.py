@@ -8275,6 +8275,38 @@ _FPL_NAT = ('(FPL-ABC123-IG\n-B744/H-SDGRWY/S\n-EIDW2355\n-N0480F350 DOGAL NATE 
             '-KJFK0712\n-PBN/B2D2 DOF/261231 REG/EIZZC)')
 
 
+@case('K3680', 'SOG-1006, the flight rules of item 8 in the three outputs (Eurocontrol copy, IVAO, VATSIM): the letter of `flightRules` (I, V, Y, Z) — the one the reading '
+      'writes in the flight, else read from the text —, Y when the flight STARTS under IFR and Z under VFR, whatever the number of changes; « VFR », « IFR » and the '
+      'speed-level groups written by the pilot kept in item 15 (their speed, « N0110VFR » at the head)', 'K', tags=('fuel',), designs=('standard',), screens=False,
+      rule='The user, 31 Dec 2026: « ivao, et vatsim, on n’oublie pas »; the relay (fpl.js wrote « I » for every flight, dropped the groups; fpl_ivao.js knew V and I '
+           'only); the ergonomist, AIP France ENR 1.10 read: Y = starts IFR, Z = starts VFR, the FIRST rule decides. Invented identifiers')
+def k3680(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure modules
+    got = c.js("""async () => {
+      const FPL = await import('/modules/fuel/fpl.js'), IV = await import('/modules/fuel/fpl_ivao.js'), VS = await import('/modules/fuel/fpl_vatsim.js'),
+        C = { q: { cruise: { tas: 110 }, minutes: 95 }, levelFt: 4500 },
+        of = (text, rules) => FPL.ofFlight({ flight: { planned_at: '2031-03-04T09:35:00Z', aircraft: { type: 'DR40', registration: 'F-XQAB' },
+          route: { dep: 'XQAA', arr: 'XQZZ', text, ...(rules ? { rules } : {}) } }, C, id: 'XQT12', A: null }).m,
+        three = m => [m.text.split('\\n')[0], IV.planOf(m.fields).flightRules, new URL(VS.urlOf(m.text).url).searchParams.get('raw').split('\\n')[0]];
+      const z = of('XQAA N0110VFR LUGEN IFR TOU/N0150F080 AGN XQZZ', 'Z'),
+        y = of('XQAA LUGEN VFR TOU XQZZ'),
+        y2 = of('XQAA LUGEN/N0120F065 VFR TOU IFR AGN XQZZ'),
+        z2 = of('XQAA N0110VFR LUGEN IFR TOU VFR AGN XQZZ'),
+        i = of('XQAA LUGEN TOU XQZZ'), v = of('XQAA VFR LUGEN TOU XQZZ'), odd = of('XQAA LUGEN TOU XQZZ', 'Q');
+      return { z: three(z), zRoute: z.fields.route, y: three(y), y2: three(y2), y2Route: y2.fields.route, z2: three(z2), i: three(i), v: three(v), odd: three(odd) };
+    }""")
+    c.eq(got['z'], ['(FPL-XQT12-ZG', 'Z', '(FPL-XQT12-ZG'], 'a flight written VFR then IFR: Z in the copy, on IVAO and on VATSIM (red before: « IG », « I »)', what='Z')
+    c.eq(got['zRoute'], 'N0110VFR LUGEN IFR TOU/N0150F080 DCT AGN', 'item 15 keeps « VFR », « IFR » and the groups as written, « N0110VFR » at the head '
+         '(red before: the groups dropped, the cruise speed in their place)', what='route Z')
+    c.eq(got['y'], ['(FPL-XQT12-YG', 'Y', '(FPL-XQT12-YG'], 'an IFR flight that goes VFR, no letter in the flight: read from the text, Y', what='Y')
+    c.eq(got['y2'], ['(FPL-XQT12-YG', 'Y', '(FPL-XQT12-YG'], 'two changes, IFR first: Y (the first rule decides)', what='Y two changes')
+    c.eq(got['y2Route'], 'N0110F040 LUGEN/N0120F060 VFR TOU IFR AGN', 'the group written at LUGEN keeps its speed', what='route Y')
+    c.eq(got['z2'], ['(FPL-XQT12-ZG', 'Z', '(FPL-XQT12-ZG'], 'two changes, VFR first: Z', what='Z two changes')
+    c.eq(got['i'], ['(FPL-XQT12-IG', 'I', '(FPL-XQT12-IG'], 'no rule written: I, as before', what='I')
+    c.eq(got['v'], ['(FPL-XQT12-VG', 'V', '(FPL-XQT12-VG'], 'VFR all along: V', what='V')
+    c.eq(got['odd'], ['(FPL-XQT12-IG', 'I', '(FPL-XQT12-IG'], 'a letter outside the list in the flight: never written, I', what='odd')
+
+
 @case('F247', 'Route step, « Copier pour Eurocontrol »: the ICAO flight plan of the flight (Doc 4444, appendix 2) — a neutral identification '
       'that can be changed, item 15 converted (no aerodromes, DCT between two points off an airway, « 54/50 » as « 54N050W », a speed-level '
       'group at the head and at each level change), the assumed equipment and what is not checked said in a fold; the form rules checked '

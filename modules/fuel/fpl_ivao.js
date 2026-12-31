@@ -191,7 +191,8 @@ export function planOf(f, drop = new Set()) {
       ...(f.neutralId ? {} : {
         callsign: word(f.id, 7)
       }),
-      flightRules: f.rules === 'V' ? 'V' : 'I',
+      flightRules: ['I', 'V', 'Y', 'Z'].includes(f.rules) ? f.rules :
+      'I', // SOG-1006 : la lettre de la case 8 du message (fpl.js), Y et Z compris
       flightType: ['S', 'N', 'G', 'M', 'X'].includes(f.kind) ? f.kind : 'G',
       aircraftId: word(f.type, 4),
       aircraftWakeTurbulence: ['L', 'M', 'H', 'J'].includes(f.wake) ? f.wake : 'M',
