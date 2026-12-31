@@ -25341,6 +25341,35 @@ def k3696(c):
     c.check_errors()
 
 
+@case('K3697', 'Route with a blank of a skeleton still to fill: no « Règles de vol » line, no letter written in the flight, the little map draws grey; '
+      'the plan counts a blank as a point (Z for the Z skeleton, Y for the Y one); the blank filled, the line and the colours come back', 'F',
+      tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule='The relay and the ergonomist, 31 Dec 2026: read without its blanks, a Z skeleton said « I — IFR » and the draft plan « IG »; red before: '
+           'the line says I, the legs are drawn IFR, the letter of the plan is I or V')
+def k3697(c):
+    _rh_open(c)
+    line = f'{FUEL} [data-rl="rules"]'
+    coloured = f"document.querySelectorAll('{FUEL} [data-rstrip] .leg.ifr, {FUEL} [data-rstrip] .leg.vfr').length"
+    legs = f"document.querySelectorAll('{FUEL} [data-rstrip] .leg').length"
+    blank = 'LFXC ‹vitesse-à-vue› ‹point›/‹vitesse› IFR BELUN LFXD'
+    _rh_fill(c, blank)
+    c.page.locator(_RH_FIELD).blur()
+    c.until(f"document.querySelector('{FUEL} [data-block=route]').textContent.includes('À remplir') && {legs} > 0", timeout=8000,
+            what='read, the blanks said, the route drawn')
+    c.wait(2000)      # the flight written once the route is read
+    c.settle()
+    c.eq([c.js(f"document.querySelector('{line}')?.textContent || ''"), c.js(coloured)], ['', 0], 'no rules said, grey legs', what='with a blank')
+    c.eq((c.doc('pilot/ABC/current_flight.json').get('route') or {}).get('rules'), None, 'no letter in the flight', what='letter')
+    c.eq(c.js("""async () => { const F = await import('/modules/fuel/fpl.js');
+      return ['LFXC ‹vitesse-à-vue› ‹point›/‹vitesse› IFR ‹point› LFXD', 'LFXC ‹vitesse› ‹point› ‹point› VFR LFXD']
+        .map(text => F.rulesOf({ text, dep: 'LFXC', arr: 'LFXD' })) }"""), ['Z', 'Y'], 'the letter of the plan', what='skeletons')
+    _rh_fill(c, 'LFXC N0120VFR VALPE/N0140F080 IFR BELUN LFXD')
+    c.page.locator(_RH_FIELD).blur()
+    c.until(f"/ Z /.test(' ' + (document.querySelector('{line}')?.textContent || '') + ' ') && {coloured} > 0", timeout=8000,
+            what='filled: the line says Z and the legs are coloured')
+    c.check_errors()
+
+
 @case('K3692', 'SOG-1006, the field keeps what the pilot writes: a Z flight typed in the route field, the field left — the text of the field still has its '
       'speed and level groups and its « VFR » / « IFR » (« N0110VFR » alone after a point, « XBA/N0150F080 »), the letter read is Z, and the three outputs '
       '(Eurocontrol copy, IVAO, VATSIM) write Z and every group', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
