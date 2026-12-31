@@ -36660,7 +36660,7 @@ def k2397(c):
          (['Aucune ligne de la liste du SIA ne porte ce nom\u202f: pas de carte pour cette hélistation.'], [], None, None), 'the list taken and no line bears this name: the sentence of the ergonomist, no gesture, no code given', what='not there')
     c.eq(r['calls'], [['helistations', 'import', True, None], ['helistations', 'import', True, None], ['helistations', 'import', True, None], ['helistations', 'import', False, 'code_helistations_m_tropole_12_juin_2025.pdf']],
          'the job `helistations/import` of the launcher: the plan (dry) first, the take only with the file that the plan showed', what='calls')
-    c.eq((r['again'], r['linked']['empty'], r['linked']['got'], r['linked']['calls']), ('no-list', True, {'state': 'linked', 'code': 'LF901', 'edition': '2025-06-12'},
+    c.eq((r['again'], r['linked']['empty'], r['linked']['got'], r['linked']['calls']), ('no-list', True, {'state': 'linked', 'code': 'LF901', 'how': 'equal', 'name': 'VILLEA CENTRE HOSPITALIER', 'edition': '2025-06-12'},
          [['helistations', 'import', True, None], ['helistations', 'import', False, 'code_helistations_m_tropole_12_juin_2025.pdf']]),
          'the list taken and the code found: the block draws NOTHING and calls onCode with the code (the sheet redraws itself)', what='linked')
     c.eq(r['coded'], {'state': 'coded', 'empty': True}, 'a heliport that has a code: nothing drawn', what='coded')
