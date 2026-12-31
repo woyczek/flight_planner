@@ -2,10 +2,12 @@
 // two skeletons of a Y or Z flight, and the button that folds it. The completion does not depend on it.
 // Interface:
 //   createRouteStrip(element, host) -> { draw(scene, o), templates(on), fit(field, list), release(), destroy() }
-//     host = { t, folded() -> bool, setFolded(bool), onPick(place), onTemplate('Y' | 'Z') }
+//     host = { t, folded() -> bool, setFolded(bool), onPick(place), onTemplate('Y' | 'Z'), moved() }
+//     fit(measure): measure() -> { edge, field, third } | null, the rectangles of the frame's header, of the route field and of the
+//       third line of its list, taken by the page; -> true when the band folded or the page scrolled (the list is then placed again)
 //     scene = { dots: [place], route: [{ lat, lon, id, label, kind: 'ad'|'point'|'radial', rule: 'VFR'|'IFR'|null, named }],
 //               cands: [{ lat, lon, label, hi }], airway: [[a, b]], from: point | null, ray: [a, b] | null }
-//     o.reset: a new route, the frame starts afresh
+//     o.still: the frame stays where it is (while the pilot types); o.reset: a new route, the frame starts afresh
 import '../../frame/lib/esc.js';
 import {
   TEXTS as TX
@@ -54,7 +56,9 @@ function frameOf(points, W, H) {
     lons = points.map(p => p.lon),
     mid = (Math.min(...lats) + Math.max(...lats)) / 2,
     k = Math.cos(mid * Math.PI / 180),
-    close = points.length === 1 ? 1.5 : .14,
+    // places within a few miles of one another (a local flight) are one place
+    lone = Math.max(...lats) - Math.min(...lats) < .05 && Math.max(...lons) - Math.min(...lons) < .05,
+    close = lone ? 1.5 : .14,
     pad = 26;
   return {
     W,
@@ -72,7 +76,7 @@ const xy = (box, view, p) => [box.W / 2 - 15 + (p.lon * box.k - box.cx) * box.sc
 ];
 
 /** The frame to draw in: the one that stands, unless a point to show has just come to be out of it. */
-function frameFor(scene, view, W, H) {
+function frameFor(scene, view, W, H, still) {
   const written = scene.route.length > 0,
     must = [...scene.route, ...scene.cands.filter(c => c.hi), ...(scene.ray ? [scene.ray[1]] : [])],
     all = [...scene.route, ...scene.cands, ...(scene.ray || [])],
@@ -90,6 +94,7 @@ function frameFor(scene, view, W, H) {
       };
     };
   let box = view.box;
+  if (still && box && box.W === W && box.H === H) return box;
   // nothing written: the places around; the first point written: the frame goes to it
   if (!box || box.W !== W || box.H !== H || box.written !== written)
     box = written ? afresh(all, true) : afresh(scene.dots.length ? scene.dots : all, false);
@@ -105,11 +110,11 @@ function frameFor(scene, view, W, H) {
 }
 
 /** Draws the scene; -> [{ x, y, place }]: where each tappable place stands, in the pixels of the drawing. */
-function paint(svg, scene, view, emptyText) {
+function paint(svg, scene, view, emptyText, still) {
   const W = Math.max(200, svg.clientWidth || 360),
     H = Math.max(120, svg.clientHeight || 180),
     spots = [],
-    box = frameFor(scene, view, W, H);
+    box = frameFor(scene, view, W, H, still);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.textContent = '';
   const add = (tag, at, text) => {
@@ -169,7 +174,9 @@ function paint(svg, scene, view, emptyText) {
   if (scene.ray) line(scene.ray[0], scene.ray[1], 'ray');
   const hi = scene.cands.find(c => c.hi);
   if (hi && scene.from) line(scene.from, hi, 'next');
-  const boxes = [],
+  const boxes = [
+      [W - 56, 0, W, 104] // under the zoom buttons: no name there
+    ],
     // beside the point, on whichever side is free; a name that would cover another everywhere is not written
     label = (p, text, cls, force) => {
       const el = add('text', {
@@ -249,7 +256,8 @@ export function createRouteStrip(element, host) {
     spots = [],
     press = null, // { id, x, y, dx, dy, moved }
     autoFolded = false, // folded by itself while typing: never kept
-    around = null; // { field, list } of the last fit
+    calm = false, // drawn while the pilot types: the frame stays
+    measure = null; // of the last fit
   const view = {
     z: 1,
     dx: 0,
@@ -270,7 +278,7 @@ export function createRouteStrip(element, host) {
   const shown = () => !host.folded() && !autoFolded;
 
   function redraw() {
-    if (!body.hidden && svg.clientWidth) spots = paint(svg, scene, view, say('mEmpty'));
+    if (!body.hidden && svg.clientWidth) spots = paint(svg, scene, view, say('mEmpty'), calm);
   }
 
   function apply() {
@@ -281,6 +289,7 @@ export function createRouteStrip(element, host) {
   }
 
   function zoom(factor, x, y) {
+    calm = false;
     const z = Math.min(40, Math.max(.3, view.z * factor)),
       k = z / view.z,
       W = view.box?.W || svg.clientWidth,
@@ -366,40 +375,52 @@ export function createRouteStrip(element, host) {
     }
   });
 
-  /** With the keyboard up, the line typed and three lines of the list stay on screen: the band folds by itself when they would
-   *  not (measured on what the screen shows, no timer). */
-  function fit(field = around?.field, list = around?.list) {
-    if (!field?.isConnected || !list || list.hidden) return;
-    around = {
-      field,
-      list
-    };
+  /** On a phone, or with the keyboard up: the line typed and three lines of the list stay on screen; the band folds by itself
+   *  when they would not (measured on what the screen shows, no timer), and the page is scrolled to the field if that is not enough. */
+  function fit(take = measure) {
+    measure = take;
     const vv = window.visualViewport,
-      top = Math.max(vv?.offsetTop || 0, document.querySelector('.f-head')?.getBoundingClientRect().bottom || 0),
-      bottom = (vv?.offsetTop || 0) + (vv?.height || window.innerHeight),
-      options = list.querySelectorAll('[role="option"]'),
-      third = options[Math.min(2, options.length - 1)],
-      out = () => !!third && (third.getBoundingClientRect().bottom > bottom + 1 || field.getBoundingClientRect().top < top - 1);
-    if (!out()) return;
+      height = vv?.height || window.innerHeight;
+    if (window.innerWidth > 700 && height > window.innerHeight * .75) return false;
+    const out = () => {
+      const m = measure?.();
+      if (!m) return null;
+      const top = Math.max(vv?.offsetTop || 0, m.edge),
+        bottom = (vv?.offsetTop || 0) + height;
+      return m.third.bottom > bottom + 1 || m.third.top < top - 1 || m.field.top < top - 1 ? {
+        by: m.field.top - top - 4
+      } : null;
+    };
+    let miss = out();
+    if (!miss) return false;
     if (shown()) {
       autoFolded = true;
       apply();
+      miss = out();
     }
-    if (out()) window.scrollBy(0, field.getBoundingClientRect().top - top - 4);
+    if (miss) window.scrollBy(0, miss.by);
+    return true;
   }
 
   const onResize = () => {
     redraw();
-    fit();
+    if (fit()) host.moved?.();
   };
+  // the column widens or narrows without the window moving (the map pane beside, a step shown): the drawing follows its size
+  const sized = window.ResizeObserver ? new ResizeObserver(() => {
+    if (svg.clientWidth && svg.clientWidth !== view.box?.W) redraw();
+  }) : null;
+  sized?.observe(svg);
   window.addEventListener('resize', onResize);
   window.visualViewport?.addEventListener('resize', onResize);
   apply();
 
   return {
     draw(next, {
+      still = false,
       reset = false
     } = {}) {
+      calm = still;
       scene = {
         ...EMPTY,
         ...next
@@ -408,19 +429,20 @@ export function createRouteStrip(element, host) {
       tip.hidden = true;
       redraw();
     },
-    /** The skeletons are offered while the field is empty: a text typed is never replaced. */
+    /** The skeletons shown or not (the page says when no route is written). */
     templates(on) {
       for (const b of element.querySelectorAll('[data-tpl]')) b.hidden = !on;
     },
     fit,
     /** The field is left: a band folded by itself comes back. */
     release() {
-      around = null;
+      measure = null;
       if (!autoFolded) return;
       autoFolded = false;
       apply();
     },
     destroy() {
+      sized?.disconnect();
       window.removeEventListener('resize', onResize);
       window.visualViewport?.removeEventListener('resize', onResize);
     }

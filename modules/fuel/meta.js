@@ -60,6 +60,7 @@ export const meta = {
     '../data/meta.js', // SOG-0948 : la phrase de Données d'un avis de lecture (proc_read.js, import à la demande)
     'procedures_texts.js', 'atis.js', 'direct.js', '../data/model_sets.js', '../data/model_kit.js', 'adnames.js',
     '../../frame/lib/home_field.js', 'routecomplete.js',
+    'route_rows.js', 'route_near.js', 'route_strip.js', 'route_help_texts.js', // SOG-1005
     'suggest.js', 'keep.js',
     '../../frame/lib/weather_store.js', '../../frame/lib/fuel_units.js', '../aircraft/fleet_state_read.js',
     '../aircraft/fleet_history.js', '../aircraft/fleet_costs.js',

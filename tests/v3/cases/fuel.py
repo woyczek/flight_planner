@@ -2217,8 +2217,9 @@ def f74(c):
 
 @case('F75', 'The route field completes at the cursor: procedure names, nearby airways, points; the word is written at the cursor', 'F',
       tags=('fuel', 'aerodb', 'layout'), designs=('standard',), screens=False, langs4=True,
-      rule='V3 spec 10.31 part 4: from two characters at the cursor, seven proposals at most — SID / STAR names of the two aerodromes, airways '
-      'around the previous point, points and navaids — the § 10.27 component (↑ ↓ Enter Esc, tap, closed on blur); picking writes the word')
+      rule='V3 spec 10.31 part 4 and SOG-1005: from one character at the cursor, seven proposals at most — SID / STAR names of the two '
+      'aerodromes, airways around the previous point, places — the § 10.27 component (↑ ↓ Enter Esc, tap, closed on blur); picking writes the '
+      'word and the list goes on with what may follow')
 def f75(c):
     open_proc(c)
     wait_rows(c, 'dep')
@@ -2236,17 +2237,18 @@ def f75(c):
         c.key('ArrowDown')
     c.key('Enter')
     c.until(f"document.querySelector('{FUEL} [data-k=rtext]').value === 'LFRS NTS1A '", what='Enter writes the name at the cursor, followed by a space')
-    c.ok(c.js(f"document.querySelector('{FUEL} [data-rtsug]').hidden"), 'list', 'picking closes the list')
+    c.until(f"!{items}.includes('NTS1A')", what='the list of the next word, without the name just written')
     # a point of the base, by a tap
     c.page.keyboard.type('LU')
     c.until(f"{items}.includes('LUGEN')", timeout=6000, what='« LU » proposes the point LUGEN')
     c.tap(f'{FUEL} [data-rtsug] [data-token="LUGEN"]')
     c.until(f"document.querySelector('{FUEL} [data-k=rtext]').value === 'LFRS NTS1A LUGEN '", what='a tap writes the point at the cursor')
     c.ok(c.js(f"document.activeElement === document.querySelector('{FUEL} [data-k=rtext]')"), 'focus', 'the field keeps the focus after a tap')
-    # Escape closes; one character proposes nothing
+    # one character is enough; Escape closes
     c.page.keyboard.type('N')
-    c.quiet(f"{items}.length")
-    c.ok(c.js(f"document.querySelector('{FUEL} [data-rtsug]').hidden"), 'list', 'one character proposes nothing')
+    c.until(f"{items}.includes('NTS1A')", timeout=6000, what='one character proposes')
+    c.key('Escape')
+    c.ok(c.js(f"document.querySelector('{FUEL} [data-rtsug]').hidden"), 'list', 'Escape closes the list')
 
 
 @case('F79', 'The Sheets view of Fuel is read-only: the list, the sheet of the flight marked, links to the editor of Maintenance', 'F', tags=('fuel', 'aerodb'),
@@ -25061,6 +25063,12 @@ def _rh_fill(c, text):
     c.page.fill(_RH_FIELD, text)
 
 
+def _rh_type(c, text):
+    # the reading of an empty route writes the two aerodromes in the field: cleared, then typed key by key
+    _rh_fill(c, '')
+    c.page.keyboard.type(text)
+
+
 @case('K3673', 'Route helper: after a point and a space, the list proposes the nearest places first, with bearing and distance, '
       'seven lines at most; nothing of the route is read or kept while typing', 'F', tags=('fuel', 'aerodb'), designs=('standard',),
       screens=False, langs4=False,
@@ -25069,8 +25077,7 @@ def _rh_fill(c, text):
 def k3673(c):
     _rh_open(c)
     kept = c.doc('pilot/ABC/current_flight.json')['route']['text']
-    c.page.locator(_RH_FIELD).click()
-    c.page.keyboard.type('LFXC VALPE ')
+    _rh_type(c, 'LFXC VALPE ')
     c.until(f"({_RH_TOKENS}).includes('BELUN')", timeout=6000, what='the list opens on the empty word after VALPE')
     got = c.js(_RH_TOKENS)
     c.eq([t for t in got if t in ('XBA', 'BELUN', 'ROCHE', 'PELUN')], ['XBA', 'BELUN', 'ROCHE', 'PELUN'], 'nearest to VALPE first',
@@ -25100,8 +25107,7 @@ def k3674(c):
       'invented reporting point; red before: the quoted name stays and is not understood')
 def k3675(c):
     _rh_open(c)
-    c.page.locator(_RH_FIELD).click()
-    c.page.keyboard.type("LFXC 'Pont Brume'")
+    _rh_type(c, "LFXC 'Pont Brume'")
     c.until(f"/^LFXC 4518N00148E ?$/.test({_RH_VALUE})", timeout=6000, what='the reporting point of that name, written as coordinates')
     c.page.keyboard.press('Control+z')
     c.until(f"{_RH_VALUE}.includes('Pont Brume')", what='undo gives the name back')
@@ -25135,7 +25141,7 @@ def k3677(c):
     c.ok(c.js(f"document.querySelector('{band}').getBoundingClientRect().bottom <= "
               f"document.querySelector('{FUEL} [data-k=rtext]').getBoundingClientRect().top + 1"), 'above', 'the band is above the field')
     c.tap(f'{band} [data-pt="BELUN"]')
-    c.until(f"/(^| )BELUN ?$/.test({_RH_VALUE})", what='the point touched is written')
+    c.until(f"/(^| )BELUN LFXD$/.test({_RH_VALUE})", timeout=6000, what='the point touched is written, before the arrival')
     c.tap(f'{FUEL} [data-do="rstrip"]')
     c.until(f"document.querySelector('{FUEL} [data-do=rstrip]').getAttribute('aria-expanded') === 'false'", what='folded')
     c.page.reload()
@@ -25153,8 +25159,7 @@ def k3677(c):
 def k3678(c):
     c.page.set_viewport_size({'width': 390, 'height': 420})
     _rh_open(c)
-    c.page.locator(_RH_FIELD).click()
-    c.page.keyboard.type('LFXC VALPE ')
+    _rh_type(c, 'LFXC VALPE ')
     c.until(f"({_RH_TOKENS}).length >= 3", timeout=6000, what='the list is open')
     seen = c.js(f"""(() => {{ const inside = e => {{ const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1 }};
       return [inside(document.querySelector('{FUEL} [data-k=rtext]')),
@@ -25162,7 +25167,7 @@ def k3678(c):
     c.ok(seen[0] and seen[1] >= 3, seen, 'the typed line and three lines of the list on screen')
 
 
-@case('K3679', 'Route helper: the Y and Z skeletons are offered while the route field is empty, and only then; a blank left in the field '
+@case('K3679', 'Route helper: the Y and Z skeletons are offered while no route is written, and only then; a blank left in the field '
       'is said when it is left', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
       rule='SOG-1005 lot A: a text typed is never replaced; the ergonomist, 31 Dec 2026: a blank never enters a quote nor a filed plan, the '
       'reading on leaving says « À remplir » (the plan already refuses such a word, fpl.js); red before: no such button')
@@ -25173,7 +25178,7 @@ def k3679(c):
     c.tap(z)
     c.until(f"{_RH_VALUE}.includes(' IFR ') && {_RH_VALUE}.includes('‹')", what='the Z skeleton, its blanks to fill')
     c.until(f"(e => !e || e.closest('[hidden]') !== null)(document.querySelector('{FUEL} [data-do=rtpl][data-tpl=Z]'))",
-            what='no longer offered once the field holds a text')
+            what='no longer offered once a route is written')
     c.page.locator(_RH_FIELD).blur()
     c.until(f"document.querySelector('{FUEL} [data-block=route]').textContent.includes('À remplir')", timeout=8000,
             what='the blanks left are said')

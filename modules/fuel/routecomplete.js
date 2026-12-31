@@ -1,37 +1,68 @@
-// V3 fuel — la complétion au curseur du champ de route (V3_SPECIFICATION § 10.31, partie 4) : dès deux caractères du mot sous le
-// curseur, sept propositions au plus — les noms des SID du départ et des STAR de l'arrivée, les voies proches du point qui précède,
-// les points et balises de la base — ; choisir écrit le mot au curseur. Le même composant que les champs de terrain (§ 10.27,
-// modules/fuel/adnames.js) : liste posée par-dessus la page, ↑ ↓ Entrée Échap, toucher, fermée quand le champ perd le focus.
+// V3 fuel — the route helper of the route field (V3_SPECIFICATION § 10.31 part 4, SOG-1005): under the word at the cursor, seven
+// lines at most — SID and STAR names, airways around the previous point, places (nearest first), the words of the rules, speeds and
+// levels, bearing and distance from a beacon —; a line taken writes at the cursor. The same list as the aerodrome fields
+// (suggest.js): laid over the page, ↑ ↓ Enter Esc, tap, closed on blur. Above the field, a small map that folds (route_strip.js).
+// What the lines ARE comes from route_rows.js (pure); this file only ties them to the field, the list and the map.
+// Nothing is read or written of the flight while typing: the field is read when it is left (module.js).
 //
-// Interface étroite (createRouteComplete(host) → api) :
+// Narrow interface (createRouteComplete(host) → api):
 //   host = {
-//     ctx,          contexte du montage (t, aerodb)
-//     body(),       le corps de l'écran (null une fois démonté)
-//     names(),      { sid: [noms], star: [noms] } des deux terrains (la carte des procédures), ou rien
-//     around(words) le point { lat, lon } le plus proche avant le curseur (les mots qui le précèdent), ou null
-//     gone()        le montage a-t-il été démonté ou remplacé
+//     ctx,             the mount's context (t, aerodb)
+//     body(),          the body of the screen (null once unmounted)
+//     names(),         { sid: [names], star: [names] } of the two aerodromes (the procedures card), or nothing
+//     route(),         the flight's route { text, dep, arr, points }
+//     plan(),          { tasKt, levelFt } of the flight planned
+//     folded(), setFolded(bool)   the map's fold, kept on the device
+//     gone()           has the mount been unmounted or replaced
 //   }
-//   api = { onInput, onKey, onFocusOut, onPointerDown, onClick, texts } ; la liste est celle de suggest.js (refonte § 10.33 R-F5)
+//   api = { onInput, onKey, onFocusOut, onPointerDown, onClick, draw, readable(text), stop, texts }
 import {
   createSuggestList
 } from './suggest.js';
-const TX = {
-  listLabel: ['Éléments de route proposés', 'Suggested route items', 'Vorgeschlagene Routenelemente', 'Elementos de ruta propuestos'],
-  airway: ['Voie {w}', 'Airway {w}', 'Luftstraße {w}', 'Aerovía {w}']
-};
-/** Nombre de propositions au plus (la règle des champs de terrain, § 10.27). */
-const MAX = 7;
-/** Longueur minimale du mot sous le curseur pour proposer. */
-const MIN_CHARS = 2;
+import {
+  blankRoute,
+  createRouteHelp,
+  endOfRoute,
+  glueSlash,
+  holesOf,
+  rowLabel,
+  skeleton,
+  withoutHoles
+} from './route_rows.js';
+import {
+  createNear
+} from './route_near.js';
+import {
+  createRouteStrip
+} from './route_strip.js';
+import {
+  TEXTS
+} from './route_help_texts.js';
 
-/** Crée la complétion du champ de route d'un montage de l'écran Carburant. */
+const TX = {
+  listLabel: ['Éléments de route proposés', 'Suggested route items', 'Vorgeschlagene Routenelemente', 'Elementos de ruta propuestos']
+};
+
+/** The route helper of one mount of the Fuel screen. */
 export function createRouteComplete(host) {
   const ctx = host.ctx,
-    tt = (row, v) => ctx.t(row, v);
-  let word = null; // le mot remplacé : { start, end }
+    t = (row, v) => ctx.t(row, v),
+    help = createRouteHelp({
+      base: ctx.aerodb,
+      near: createNear(ctx.aerodb)
+    });
+  let open = null, // what the open list was made of: { value, v, ctx, env, view }
+    mode = null, // the list a line asked for (speeds, radials, SIDs), for the word it starts at
+    taken = null, // the field as a line taken left it, for a « / » typed right after
+    wrote = false, // the field was written here since it was last read: leaving it reads it
+    inserting = false, // the field is being written by this file
+    strip = null,
+    stripAt = null, // the element the map was built in: the body is drawn again, the map with it
+    scene = null, // the route drawn last
+    drawn = 0;
   const body = () => host.gone() ? null : host.body(),
     field = () => body()?.querySelector('[data-k="rtext"]') || null,
-    // la liste sous le champ (suggest.js) : le choix remplace le mot sous le curseur
+    box = () => body()?.querySelector('[data-rtsug]') || null,
     list = createSuggestList({
       body,
       box: '[data-rtsug]',
@@ -42,96 +73,292 @@ export function createRouteComplete(host) {
       write
     });
 
-  /** Le mot sous le curseur : { start, end, q } (lettres et chiffres, en majuscules) ; q vide hors d'un mot. */
-  function wordAt(ta) {
-    const v = ta.value,
-      at = ta.selectionStart ?? v.length;
-    let a = at,
-      b = at;
-    while (a > 0 && /[A-Za-z0-9]/.test(v[a - 1])) a--;
-    while (b < v.length && /[A-Za-z0-9]/.test(v[b])) b++;
-    return {
-      start: a,
-      end: b,
-      q: v.slice(a, b).toUpperCase(),
-      before: v.slice(0, a).toUpperCase().split(/\s+/).filter(Boolean)
+  // ------------------------------------------------------------- the map
+  function band() {
+    const el = body()?.querySelector('[data-rstrip]') || null;
+    if (el !== stripAt) {
+      strip?.destroy();
+      stripAt = el;
+      scene = null;
+      strip = el ? createRouteStrip(el, {
+        t,
+        folded: host.folded,
+        setFolded: host.setFolded,
+        onPick: pickPlace,
+        onTemplate: template,
+        moved: again
+      }) : null;
+    }
+    return strip;
+  }
+
+  /** The skeletons are offered while no route is written: the pilot's text is never replaced. */
+  const offer = ta => strip?.templates(blankRoute(ta.value, host.route().dep, host.route().arr));
+
+  /** « À remplir : … » under the field while it holds a blank of a skeleton. */
+  function sayBlanks(ta) {
+    const line = body()?.querySelector('[data-rholes]'),
+      left = [...new Set(holesOf(ta.value).map(h => h.label.toLowerCase()))],
+      text = left.length ? t(TEXTS.toFill, {
+        l: left.join(', ')
+      }) : '';
+    if (!line || line.textContent === text) return;
+    line.textContent = text;
+    line.hidden = !text;
+  }
+
+  /** The route of the field and the places around its end, drawn: on a gesture, never on a keystroke. */
+  async function draw() {
+    const map = band(),
+      ta = field();
+    if (!map || !ta) return;
+    offer(ta);
+    sayBlanks(ta);
+    const n = ++drawn,
+      r = host.route(),
+      next = await help.scene({
+        text: ta.value,
+        dep: r.dep,
+        arr: r.arr,
+        known: r.points
+      }).catch(() => null);
+    if (next && n === drawn && map === strip) map.draw(scene = next);
+  }
+
+  /** The lines of the list shown on the map, without moving it. */
+  function preview(rows, env) {
+    if (!strip || !scene) return;
+    const ray = rows.find(r => r.ray);
+    strip.draw({
+      ...scene,
+      cands: rows.filter(r => r.place).map(r => ({
+        ...r.place,
+        label: r.main
+      })),
+      from: env.here,
+      airway: env.airway ? open.pool.segs.filter(s => s.route === env.airway).map(s => [s.a, s.b]) : [],
+      ray: ray ? [ray.from, ray.ray] : null
+    }, {
+      still: true
+    });
+  }
+
+  /** What the screen shows of the field and of the list: the map folds by itself when three lines would not fit (route_strip.js). */
+  function measure() {
+    const ta = field(),
+      el = box();
+    if (!ta || !el || el.hidden) return null;
+    const lines = el.querySelectorAll('[role="option"]'),
+      third = lines[Math.min(2, lines.length - 1)];
+    return third ? {
+      edge: document.querySelector('.f-head')?.getBoundingClientRect().bottom || 0,
+      field: ta.getBoundingClientRect(),
+      third: third.getBoundingClientRect()
+    } : null;
+  }
+
+  // ------------------------------------------------------------- the list
+  const hitsOf = rows => rows.map(r => ({
+    value: r.value,
+    text: r.main,
+    label: rowLabel(r)
+  }));
+
+  /** The list at the cursor. `inputType`: what the keystroke did (a quoted name closed by it is written at once). */
+  async function suggest(ta, inputType = '') {
+    const seq = list.ticket(),
+      value = ta.value,
+      r = host.route(),
+      found = await help.suggest({
+        text: value,
+        caret: ta.selectionStart ?? value.length,
+        selEnd: ta.selectionEnd ?? value.length,
+        dep: r.dep,
+        known: r.points,
+        names: host.names?.(),
+        plan: host.plan?.(),
+        mode
+      }, t);
+    if (field() !== ta) return;
+    // an undo (historyUndo) gives the name back and must not write it again
+    if (found.convert && inputType.startsWith('insert') && convert(ta, found)) return suggest(ta);
+    if (!list.live(seq) || ta.value !== value) return;
+    open = {
+      ...found,
+      value
     };
-  }
-
-  /** Les propositions pour le mot sous le curseur : noms de procédure, voies proches, points et balises ; sept au plus, sans doublon. */
-  async function suggest(ta) {
-    const w = wordAt(ta),
-      seq = list.ticket();
-    word = w;
-    if (w.q.length < MIN_CHARS) return list.close();
-    const out = [],
-      seen = new Set(),
-      add = (token, label) => {
-        if (out.length >= MAX || seen.has(token) || token === w.q && out.length) return;
-        seen.add(token);
-        out.push({
-          value: token,
-          label
-        });
-      },
-      names = host.names?.() || {};
-    for (const n of names.sid || [])
-      if (n.startsWith(w.q)) add(n, 'SID');
-    for (const n of names.star || [])
-      if (n.startsWith(w.q)) add(n, 'STAR');
-    // les voies autour du point qui précède le curseur (une voie s'écrit entre deux points)
-    const p = host.around?.(w.before);
-    if (p && ctx.aerodb?.airways) {
-      const segs = await Promise.resolve().then(() => ctx.aerodb.airways({
-        bbox: [+p.lon - 3, +p.lat - 2, +p.lon + 3, +p.lat + 2]
-      })).catch(() => []);
-      if (!list.live(seq)) return;
-      for (const r of [...new Set((segs || []).map(s => String(s.route || '').toUpperCase()))].sort())
-        if (r.startsWith(w.q)) add(r, tt(TX.airway, {
-          w: ''
-        }).trim());
+    const rows = found.view.rows;
+    if (!rows.length) {
+      list.close();
+      return preview([], found.env);
     }
-    if (ctx.aerodb?.find) {
-      const found = await Promise.resolve().then(() => ctx.aerodb.find(w.q, 40)).catch(() => []);
-      if (!list.live(seq)) return;
-      for (const x of found || []) {
-        const code = String(x.code || '').trim().toUpperCase();
-        if (!code || !['navaid', 'point', 'aerodrome'].includes(x.kind) || !code.startsWith(w.q)) continue;
-        add(code, String(x.name || '').trim() === code ? '' : String(x.name || '').trim());
-      }
+    box()?.setAttribute('aria-label', found.view.title || t(TX.listLabel));
+    list.show(ta, hitsOf(rows));
+    preview(rows, found.env);
+    if (strip?.fit(measure)) again();
+  }
+
+  /** The open list placed again, after the map folded or the page scrolled. */
+  function again() {
+    const ta = list.input();
+    if (ta && open) list.show(ta, hitsOf(open.view.rows));
+  }
+
+  /** A quoted name, closed, written as the word the reader takes. The browser's own insertion, so that Ctrl+Z gives the name
+   *  back. */
+  function convert(ta, found) {
+    const {
+      at,
+      raw,
+      insert
+    } = found.convert;
+    if (ta.value.slice(at, at + raw.length) !== raw) return false;
+    const after = ta.selectionStart > at + raw.length,
+      caret = ta.selectionStart + insert.length - raw.length,
+      word = /^\s/.test(ta.value.slice(at + raw.length)) ? insert : `${insert} `,
+      end = at + insert.length + 1;
+    ta.setSelectionRange(at, at + raw.length);
+    inserting = true;
+    try {
+      if (document.activeElement !== ta || !document.execCommand('insertText', false, word)) ta.setRangeText(word);
+    } finally {
+      inserting = false;
     }
-    if (!list.live(seq)) return;
-    // le mot déjà complet et seul de sa liste : rien à proposer
-    if (out.length === 1 && out[0].value === w.q) return list.close();
-    list.show(ta, out);
-  }
-
-  /** Frappe dans le champ de route : la liste suit le mot sous le curseur. */
-  function onInput(e) {
-    if (e.target?.dataset?.k !== 'rtext' || list.picking()) return;
-    suggest(e.target);
-  }
-
-  /** Écrit le mot choisi à la place de celui sous le curseur, suivi d'une espace, le curseur après (la liste rend ensuite au champ
-   *  l'évènement `input` d'une frappe : route relue, devis). */
-  function write(ta, token) {
-    const w = word;
-    if (!w) return false;
-    const v = ta.value,
-      tail = v.slice(w.end),
-      sep = /^\s/.test(tail) ? '' : ' ';
-    ta.value = v.slice(0, w.start) + token + sep + tail;
-    const at = w.start + token.length + sep.length;
-    ta.setSelectionRange(at, at);
+    const to = after ? caret + word.length - insert.length : end;
+    ta.setSelectionRange(to, to);
+    wrote = true;
+    taken = {
+      text: ta.value,
+      caret: end,
+      end,
+      after: at + insert.length
+    };
     return true;
+  }
+
+  /** The line taken, written at the cursor (the list then gives the field the `input` of a keystroke). */
+  function write(ta, value) {
+    const row = open?.view.rows.find(r => String(r.value) === String(value));
+    if (!row || row.type === 'say' || ta.value !== open.value) return false;
+    const out = help.take(open, row);
+    if (!out) return false;
+    mode = out.mode;
+    if (out.caret === null) return false; // a line that only opens another list
+    ta.value = out.text;
+    ta.setSelectionRange(out.caret, out.end);
+    wrote = true;
+    taken = out;
+    return true;
+  }
+
+  /** After a line taken, the list of what may follow. */
+  function next() {
+    const ta = field();
+    if (!ta) return;
+    draw();
+    suggest(ta);
+  }
+
+  /** A place touched on the map. With the cursor in the field it is written there; else added to the route, and read at once. */
+  function pickPlace(place) {
+    const ta = field();
+    if (!ta) return;
+    const typing = document.activeElement === ta,
+      blank = typing ? null : holesOf(ta.value)[0],
+      start = typing ? ta.selectionStart : blank ? blank.start : endOfRoute(ta.value, host.route().arr),
+      out = help.place({
+        text: ta.value,
+        caret: start,
+        selEnd: typing ? ta.selectionEnd : blank ? blank.end : start,
+        dep: host.route().dep
+      }, place);
+    if (!out) return;
+    ta.value = out.text;
+    wrote = true;
+    mode = null;
+    if (typing) {
+      ta.setSelectionRange(out.caret, out.end);
+      taken = out;
+      next();
+    } else {
+      read(ta);
+      draw();
+    }
+  }
+
+  /** The skeleton of a Y or Z flight where no route is written yet, its first blank selected. */
+  function template(kind) {
+    const ta = field();
+    if (!ta || !blankRoute(ta.value, host.route().dep, host.route().arr)) return;
+    ta.value = skeleton(kind, t);
+    const first = holesOf(ta.value)[0];
+    ta.focus();
+    ta.setSelectionRange(first.start, first.end);
+    wrote = true;
+    mode = null;
+    taken = null;
+    offer(ta);
+    suggest(ta);
+  }
+
+  /** The field written here is read as a field left: the browser says no `change` for what a script wrote. */
+  function read(ta) {
+    // never for a screen being taken down: the field leaves the page with the focus still on it
+    if (wrote && !host.gone() && ta.isConnected && ta.value !== (host.route().text || '')) ta.dispatchEvent(new Event('change', {
+      bubbles: true
+    }));
+    wrote = false;
+  }
+
+  // ------------------------------------------------------------- the events of the field
+  /** A keystroke in the route field: the list follows the word at the cursor. */
+  function onInput(e) {
+    const ta = e.target;
+    if (ta?.dataset?.k !== 'rtext' || list.picking() || inserting) return;
+    if (e.isTrusted === false) return list.close(); // a text set by the screen (an itinerary taken) proposes nothing
+    const glued = taken && glueSlash(taken, ta.value);
+    taken = null;
+    if (glued) {
+      ta.value = glued.text;
+      ta.setSelectionRange(glued.caret, glued.caret);
+      wrote = true;
+    }
+    offer(ta);
+    suggest(ta, e.inputType || '');
+  }
+
+  function onKey(e) {
+    const used = list.onKey(e);
+    if (used && e.key === 'Enter') next();
+    return used;
+  }
+
+  function onClick(e) {
+    const hit = list.onClick(e);
+    if (hit) next();
+    return hit;
+  }
+
+  function onFocusOut(e) {
+    list.onFocusOut(e);
+    if (e.target?.dataset?.k !== 'rtext' || box()?.contains(e.relatedTarget)) return;
+    taken = null;
+    mode = null;
+    strip?.release();
+    read(e.target);
+    if (scene && strip) strip.draw(scene);
   }
 
   return {
     onInput,
-    onKey: list.onKey,
-    onFocusOut: list.onFocusOut,
+    onKey,
+    onFocusOut,
     onPointerDown: list.onPointerDown,
-    onClick: list.onClick,
+    onClick,
+    draw,
+    /** The text as the reader takes it: the blanks of a skeleton are not words of the route. */
+    readable: text => holesOf(text).length ? withoutHoles(text) : text,
+    stop: () => strip?.destroy(),
     texts: TX
   };
 }

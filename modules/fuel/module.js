@@ -2009,8 +2009,8 @@ function renderPlanBody() {
       <div class="f-grid fu-themes" data-themes></div>
     </div>`)}
   ${sec(1, `<div class="f-card" data-block="route"><h2>${esc(tt(TX.route))}</h2>
-      <div class="fu-rrow"><label class="f-field">${esc(tt(TX.routeText))}<textarea data-k="rtext" rows="3" autocapitalize="characters" spellcheck="false" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-rtsug">${esc(r.text || '')}</textarea><div class="fu-sug" id="fu-rtsug" data-rtsug role="listbox" aria-label="${esc(tt(S.RC.texts.listLabel))}" hidden></div></label><button type="button" data-do="rauto" title="${esc(tt(TX.rautoHint))}" aria-label="${esc(tt(TX.rautoHint))}">${esc(tt(TX.rauto))}</button></div>
-      <p class="f-muted" data-nobaseline hidden></p><p class="f-muted" data-autowait id="fu-autowait" hidden></p>
+      <div data-rstrip></div><div class="fu-rrow"><label class="f-field">${esc(tt(TX.routeText))}<textarea data-k="rtext" rows="3" autocapitalize="characters" spellcheck="false" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-rtsug">${esc(r.text || '')}</textarea><div class="fu-sug" id="fu-rtsug" data-rtsug role="listbox" aria-label="${esc(tt(S.RC.texts.listLabel))}" hidden></div></label><button type="button" data-do="rauto" title="${esc(tt(TX.rautoHint))}" aria-label="${esc(tt(TX.rautoHint))}">${esc(tt(TX.rauto))}</button></div>
+      <p class="f-msg" data-kind="warn" data-rholes hidden></p><p class="f-muted" data-nobaseline hidden></p><p class="f-muted" data-autowait id="fu-autowait" hidden></p>
       <div class="f-row fu-reng" data-reng${S.routeEngine ? '' : ' hidden'}><button type="button" data-do="rcompute">${esc(tt(TX.rCompute))}</button><button type="button" data-do="rcheck">${esc(tt(TX.rCheck))}</button></div><p class="f-muted" data-rengnone${S.routeEngine === false ? '' : ' hidden'}>${esc(tt(TX.rNeedLauncher))}</p><div class="fu-rbound" data-rbound hidden></div><div class="fu-rnoproc" data-rnoproc hidden></div>
       <div data-routealts></div>
       <div data-lines-box="route"></div>
@@ -2109,6 +2109,7 @@ function renderPlanBody() {
   // les itinéraires proposés redessinés avec le corps (SOG-0134, refus du 10 nov. : « ça fait disparaître leur version texte à
   // gauche » — le corps redessiné, après un choix ou un vol relu, laissait leur boîte vide)
   if (S.ralts) routeAltsDraw();
+  S.RC.draw(); // SOG-1005: the map above the route field, built again with the body
 }
 /** L'utilisateur, 24 déc. 2026 : « Jamais rien « pendant la frappe » !!! En sortant du champ. » Ces champs n'agissent qu'en les quittant
  *  (`change`, ou Entrée qui les quitte) : le vol ou les réglages écrits, la route lue, le devis refait, une fois. Lus par le cas K3000. */
@@ -6904,6 +6905,7 @@ function goStep(i) {
   S.ui.step = S.step;
   if (S.step === 1) atisRead(); // SOG-0090 : l'ATIS est lue à l'ouverture de l'étape des procédures
   S.ctx.data.put(UI_PATH, S.ui);
+  if (S.step === 1) S.RC.draw(); // SOG-1005: a map drawn while its step was hidden has no size
   for (const sec of S.body.querySelectorAll('.fu-step')) sec.hidden = +sec.dataset.s !== S.step;
   S.NB?.home(S.body, S.step); // le bloc de la base suit l'étape montrée (une seule cause à l'écran)
   S.body.querySelectorAll('.fu-steps button').forEach((b, k) => k === S.step ? b.setAttribute('aria-current', 'step') : b.removeAttribute(
@@ -7476,7 +7478,7 @@ function resolveRoute(normalize = true, wait = 500) {
         far = [],
         natTracks = [],
         natDirect = []
-      } = await RM.routeModel(asked.text, {
+      } = await RM.routeModel(S.RC.readable(asked.text), { // SOG-1005: a blank still to fill is not a word of the route
         dep: asked.dep,
         arr: asked.arr,
         known,
@@ -7506,10 +7508,12 @@ function resolveRoute(normalize = true, wait = 500) {
     // alpha 7 : la lettre de la règle de vol écrite dans le vol (route.rules, withRules) pour la vue auto de la Carte
     for (const [k, l] of Object.entries(RLN.readingLines(RLN.withRules(r, reading), (routeFl() || 0) * 100, RLH))) setLine(k,
       l); // SOG-0679 : jamais un silence
+    S.RC.draw();
     if (S.aloft) aloftApply();
     const ta = S.body.querySelector('[data-k="rtext"]');
     // SOG-0517 : le texte d'un itinéraire pris reste celui du moteur, mot pour mot ; la première frappe le rend au pilote
-    if (normalize && tokens.length && document.activeElement !== ta && r.from !== 'engine') {
+    // a text with a blank still to fill is left as typed (the normalized form would drop « /‹vitesse› »)
+    if (normalize && tokens.length && document.activeElement !== ta && r.from !== 'engine' && S.RC.readable(r.text) === r.text) {
       r.text = withRwys(routeText(tokens));
       if (ta) ta.value = r.text;
     }
@@ -8942,16 +8946,19 @@ export async function mount(el, ctx) {
         star: [...m.star.keys()]
       } : null;
     },
-    // le dernier point connu du vol parmi les mots avant le curseur, sinon le départ
-    around: words => {
-      const pts = (self.flight.route?.points || []).filter(p => Number.isFinite(+p.lat));
-      for (const w of [...(words || [])].reverse()) {
-        const p = pts.find(x => String(x.id).toUpperCase() === w.split('/')[0]);
-        if (p) return p;
-      }
-      return pts[0] || null;
+    // SOG-1005: the route and the planned speed and level for the list; the map's fold, kept on the device
+    route: () => self.flight.route || {},
+    plan: () => ({
+      tasKt: +self.C?.source?.tas || 0,
+      levelFt: +self.flight.level?.ft || 0
+    }),
+    folded: () => !!self.ui?.routeMapFolded,
+    setFolded: v => {
+      self.ui.routeMapFolded = v;
+      ctx.data.put(UI_PATH, self.ui);
     }
   });
+  S.stops.push(S.RC.stop);
   // premier dessin sans attendre le réseau (audit de poids, mesure 4) : les bibliothèques et ce que l'appareil a déjà
   // (read sans wait : la copie gardée, ou null pour un fichier jamais lu) ; le registre d'aerodb, les fiches, et le
   // vol courant ou les réglages jamais lus arrivent ensuite (completeMount) — en attendant « chargement… », et rien

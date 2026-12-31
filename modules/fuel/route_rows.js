@@ -1,14 +1,16 @@
 // V3 fuel — SOG-1005, the route helper of the route field: what can be written at the cursor, and how a line taken changes the
 // text. No DOM, no storage, no network of its own. It reads NOTHING of the route itself: words are classified by tokenize, and the
 // points, rules and airways come from routeModel (frame/lib), the one reader of item 15.
-// Interface:
-//   holesOf(text), withoutHoles(text), skeleton(kind, t), closedNames(text), converted(rows)
-//   contextAt(text, caret, selEnd) -> the word at the cursor
-//   withDeparture(text, caret, selEnd, dep) -> the text as the completion reads it (the departure has its own field)
-//   envOf(context, base, { dep }) -> what the route already says before the cursor
-//   rowsFor(context, env, pool, { t, mode, variation, names, plan }) -> { title, typed, rows }   seven rows at most
-//   applyRow(text, context, row) -> { text, caret, end, mode, after } | null
-//   glueSlash(taken, value) -> the field once a « / » typed after a line taken is put against its point
+// Interface (what the page calls; the aeronautical base and the places around a point are handed to it):
+//   createRouteHelp({ base, near }) -> {
+//     suggest(input, t) -> { v, ctx, env, view: { title, rows }, convert }   input = { text, caret, selEnd, dep, names, plan, mode, known }
+//     take(found, row)  -> { text, caret, end, mode, after } | null           the field once a line of `found` is taken
+//     place(input, p)   -> the same, for a place touched on the map
+//     scene(input)      -> what the map draws                                 input = { text, dep, arr, known }
+//   }
+//   glueSlash(taken, value), skeleton(kind, t), holesOf(text), withoutHoles(text), insertOf(place), blankRoute(text, dep, arr),
+//   endOfRoute(text, arr)
+//   and the steps of the above, one function each: withDeparture, contextAt, envOf, rowsFor, applyRow
 // A row: { type, value (what tells the lines apart), main, what, name, where, note, insert, place }.
 import {
   tokenize,
@@ -86,12 +88,6 @@ const wordsAt = text => [...String(text || '').matchAll(WORD)].map(m => ({
   w: m[0],
   start: m.index,
   end: m.index + m[0].length
-}));
-
-/** The quoted names of the text that are closed. */
-export const closedNames = text => wordsAt(text).filter(x => /^["“«'‘’].{2,}["”»'‘’]$/.test(x.w)).map(x => ({
-  start: x.start,
-  word: x.w
 }));
 
 /** What a closed name is written as, when every answer writes the same word. */
@@ -185,6 +181,26 @@ async function radialPoint(base, ident, brg, nm, near) {
   return hit ? fromBeacon(hit.item, brg, nm, await base.magVar(+hit.item.lat, +hit.item.lon) || 0) : null;
 }
 
+/** The points of a route read, in order: those of the reader, and the bearings and distances it keeps as words. */
+async function placedOf(model, base) {
+  const out = [];
+  for (const token of model.tokens) {
+    if (token.pt) out.push(token.pt);
+    else {
+      const k = tokenize(token.keep)[0];
+      if (k?.form === 'brgdist') {
+        const at = await radialPoint(base, k.point, k.brg, k.nm, out.at(-1));
+        if (at) out.push({
+          id: k.id,
+          ...at,
+          radial: true
+        });
+      }
+    }
+  }
+  return out;
+}
+
 export async function envOf(ctx, base, {
   dep = ''
 } = {}) {
@@ -212,22 +228,7 @@ export async function envOf(ctx, base, {
   env.rule = rules ? rules.changes.length ? rules.changes.at(-1).rule : rules.start : null;
   const alone = words.length === 1 && (words[0].toUpperCase().split('/')[0] === dep || tokenize(words[0])[0]?.kind === 'coord');
   env.head = alone;
-  // the last thing placed: a point of the reader, or a bearing and distance it keeps as a word
-  for (let i = model.tokens.length - 1; i >= 0 && !env.here; i--) {
-    const token = model.tokens[i];
-    if (token.pt) env.here = token.pt;
-    else {
-      const k = tokenize(token.keep)[0];
-      if (k?.form === 'brgdist') {
-        const at = await radialPoint(base, k.point, k.brg, k.nm, model.points.at(-1));
-        if (at) env.here = {
-          id: k.id,
-          ...at,
-          radial: true
-        };
-      }
-    }
-  }
+  env.here = (await placedOf(model, base)).at(-1) || null; // the last thing placed
   const last = words.at(-1).toUpperCase(),
     token = tokenize(last)[0];
   if (token?.kind === 'name' && AIRWAY_WORD.test(token.id) && env.here && !env.here.radial) env.airway = token.id;
@@ -291,8 +292,10 @@ function placeRow(p, here, variation, say) {
   });
 }
 
-/** The line of a row, after its word. */
-export const rowLabel = r => [r.what, r.name, r.where, r.note].filter(Boolean).join(' · ');
+/** The line of a row, after its word. A place says where it is first: a phone cuts the end of the line. */
+export const rowLabel = r => (r.type === 'place' || r.type === 'dist' ? [r.where, r.what, r.name, r.note] : [r.what, r.name, r.where,
+  r.note
+]).filter(Boolean).join(' · ');
 
 /** The places that answer the letters typed: the exact identifier first, then identifiers that begin with them, then (from two
  *  letters) names; the nearest first in each. */
@@ -315,19 +318,21 @@ export function matchPlaces(places, prefix, here) {
   return out.map(x => x.p);
 }
 
-/** The airways that pass by the previous point, and where each goes from there. */
-function airwaysAt(segs, here) {
+/** The airways around `centre`: those that pass by the point `here` first, with where each goes from there, then the others. */
+function airwaysNear(segs, centre, here) {
   const out = new Map();
   for (const s of segs) {
-    const node = [s.a, s.b].find(n => n.id === here.id && rhumbNm(n, here) < 3);
-    if (!node) continue;
-    const other = node === s.a ? s.b : s.a;
-    (out.get(s.route) || out.set(s.route, new Set()).get(s.route)).add(other.id);
+    const close = n => Math.abs(n.lon - centre.lon) <= 3 && Math.abs(n.lat - centre.lat) <= 2;
+    if (!close(s.a) && !close(s.b)) continue;
+    const route = String(s.route || '').toUpperCase(),
+      next = out.get(route) || out.set(route, new Set()).get(route),
+      node = here && [s.a, s.b].find(n => n.id === here.id && rhumbNm(n, here) < 3);
+    if (node) next.add((node === s.a ? s.b : s.a).id);
   }
-  return [...out].sort((a, b) => a[0].localeCompare(b[0])).map(([route, next]) => ({
+  return [...out].map(([route, next]) => ({
     route,
     next: [...next]
-  }));
+  })).sort((a, b) => !a.next.length - !b.next.length || a.route.localeCompare(b.route));
 }
 
 /** The exit points of an airway from the entry point, in the order of the airway, each branch after the other. */
@@ -409,6 +414,7 @@ function radialRows(beacon, digits, variation, say) {
         b
       }),
       insert: `${beacon.id}${b}`,
+      from: beacon,
       ray: at(+b, 30)
     }));
   }
@@ -429,6 +435,7 @@ function radialRows(beacon, digits, variation, say) {
         p: beacon.id
       }),
       insert: word,
+      from: beacon,
       ray: at(brg, +d),
       place: {
         id: word,
@@ -488,9 +495,8 @@ const unique = rows => {
   const seen = new Set();
   return rows.filter(r => r.type === 'say' || !seen.has(r.value) && seen.add(r.value));
 };
-const view = (title, rows, typed = false) => ({
+const view = (title, rows) => ({
   title,
-  typed,
   rows: unique(rows).slice(0, MAX_ROWS)
 });
 
@@ -502,7 +508,7 @@ function named(ctx, env, pool, variation, say) {
     far = p => env.here ? rhumbNm(env.here, p) : 0,
     hits = q.length < 2 ? [] : pool.places.filter(answers).sort((a, b) => tier(a) - tier(b) || far(a) - far(b));
   return view(say('hByName'), hits.length ? hits.map(p => placeRow(p, env.here, variation, say)) : [said(say(q.length < 2 ? 'twoLetters' :
-    'noPlace'))], q.length >= 2);
+    'noPlace'))]);
 }
 
 /** The list at the cursor. `names`: { sid, star } of the two aerodromes; `plan`: { tasKt, levelFt }; `mode`: { kind, start }
@@ -512,7 +518,8 @@ export function rowsFor(ctx, env, pool, {
   mode = null,
   variation = 0,
   names = {},
-  plan = {}
+  plan = {},
+  around = null
 }) {
   const say = sayWith(t),
     label = ctx.hole ? holeKind(ctx.hole.label) : '',
@@ -525,7 +532,7 @@ export function rowsFor(ctx, env, pool, {
       insert: n
     }));
   if (ctx.quoted) return named(ctx, env, pool, variation, say);
-  if (on === 'sid') return view(say('hSid'), procRows(names.sid, 'SID'), !!prefix);
+  if (on === 'sid') return view(say('hSid'), procRows(names.sid, 'SID'));
   // « LFXC/07 » after the departure is its runway, not a speed
   if (ctx.group && env.prev?.dep && /^\d/.test(ctx.group.suffix)) return view('', []);
   // a speed and level group
@@ -535,16 +542,14 @@ export function rowsFor(ctx, env, pool, {
     const levels = label === 'speedVfr' ? 'vfr' : ctx.group ? 'ifr' : 'all',
       typed = typedGroup ?? (on === 'group' ? prefix : ''),
       speed = /^([NK]\d{4}|M\d{3})/.exec(typed)?.[1] || '';
-    return view(say(SPEED_DONE.test(speed) ? 'hLevel' : 'hSpeed'), groupRows(typed, levels, say, t, plan), !!typed && typed !== speed);
+    return view(say(SPEED_DONE.test(speed) ? 'hLevel' : 'hSpeed'), groupRows(typed, levels, say, t, plan));
   }
   // a beacon and its digits
   const m = /^([A-Z]{2,3})(\d{0,6})$/.exec(prefix),
     beacon = m && (m[2] || on === 'radial') ? pool.places.find(p => p.id === m[1] && p.kind === 'navaid') : null;
   if (beacon) return view(say(m[2].length < 3 ? 'hRadial' : 'hDist', {
-      b: beacon.id
-    }), [...(m[2] ? places(pool.places.filter(p => p.id.startsWith(prefix))) : []), ...radialRows(beacon, m[2], variation, say)], !!m[
-      2] &&
-    m[2].length !== 3);
+    b: beacon.id
+  }), [...(m[2] ? places(pool.places.filter(p => p.id.startsWith(prefix))) : []), ...radialRows(beacon, m[2], variation, say)]);
   // the exits of the airway just written
   if (env.airway) {
     const exits = exitsOf(pool.segs, env.airway, here).filter(x => x.node.id.startsWith(prefix));
@@ -567,7 +572,7 @@ export function rowsFor(ctx, env, pool, {
       where: say('exitAlong', {
         n: Math.round(x.along)
       })
-    })), !!prefix);
+    })));
   }
   const title = here ? say('hAfter', {
       p: here.id
@@ -587,15 +592,16 @@ export function rowsFor(ctx, env, pool, {
     return view(title, [...sids, ...found.slice(0, NEAR_ROWS), ...[change, other].filter(Boolean)]);
   }
   const exact = found.filter(r => fold(r.main) === prefix),
-    ways = here && !here.radial && (env.prev || env.afterRule) ? airwaysAt(pool.segs, here).filter(a => a.route.startsWith(prefix))
-    .map(a => row('airway', a.route, a.route, {
-      what: say('airway'),
-      where: say('airwayTo', {
-        l: a.next.join(say('or'))
-      }),
-      insert: a.route,
-      route: a.route
-    })) : [],
+    centre = here || around,
+    ways = centre && !centre.radial ? airwaysNear(pool.segs, centre, here).filter(a => a.route.startsWith(prefix)).map(a => row('airway',
+      a.route, a.route, {
+        what: say('airway'),
+        where: a.next.length ? say('airwayTo', {
+          l: a.next.join(say('or'))
+        }) : '',
+        insert: a.route,
+        route: a.route
+      })) : [],
     radial = found.filter(r => r.place.kind === 'navaid' && exact.includes(r)).slice(0, 1).map(r => row('beacon', `@radial:${r.main}`,
       say('aRadial', {
         b: r.main
@@ -610,7 +616,7 @@ export function rowsFor(ctx, env, pool, {
   return view(title, [
     ...procRows(names.sid, 'SID'), ...procRows(names.star, 'STAR'), ...exact, ...radial,
     ...actions.filter(a => a.typed && a.typed.startsWith(prefix)), ...ways, ...found.filter(r => !exact.includes(r))
-  ], true);
+  ]);
 }
 
 // ---------------------------------------------------------------- writing the line taken
@@ -753,5 +759,174 @@ export function glueSlash(taken, value) {
   return {
     text: taken.text.slice(0, taken.after) + typed + (tail === ' ' ? '' : tail),
     caret: taken.after + typed.length
+  };
+}
+
+// ---------------------------------------------------------------- what the page calls
+/** A route still to write: nothing, or the two aerodromes alone, as the reading of an empty field writes them. */
+export const blankRoute = (text, dep = '', arr = '') => wordsAt(text).every((x, i) => x.w.toUpperCase() === (i ? arr : dep));
+
+/** Where a place added from outside the field goes: before the arrival the text ends with, else at the end. */
+export function endOfRoute(text, arr = '') {
+  const words = wordsAt(text),
+    last = words.at(-1);
+  return words.length > 1 && last.w.toUpperCase().split('/')[0] === arr ? last.start : text.length;
+}
+
+/** The word that writes a place. */
+export const insertOf = p => byCoords(p) ? icaoCoord(p.lat, p.lon) : p.id;
+
+const CLOSED_NAME = /^["“«'‘’].{2,}["”»'‘’]$/;
+const pointOf = (list, id) => (list || []).find(p => String(p.id).toUpperCase() === id && Number.isFinite(+p.lat) && Number.isFinite(+
+  p.lon)) || null;
+
+export function createRouteHelp({
+  base,
+  near
+}) {
+  const envs = new Map(); // what the route says before a word does not change while the word is typed
+
+  async function envFor(ctx, dep, known) {
+    const key = JSON.stringify([dep, ctx.before, ctx.group?.point || '']);
+    let env = envs.get(key);
+    if (!env) {
+      env = await envOf(ctx, base, {
+        dep
+      });
+      if (!env.here) { // a point only the flight knows (read from a procedure): its position stands for the base's
+        const words = withoutHoles(ctx.before).toUpperCase().split(/\s+/).reverse();
+        for (const w of words)
+          if ((env.here = pointOf(known, w.split('/')[0]))) break;
+      }
+      if (env.here) envs.set(key, env);
+      if (envs.size > 24) envs.delete(envs.keys().next().value);
+    }
+    return env;
+  }
+
+  const taken = (v, out) => withoutDeparture(out, v.added);
+
+  return {
+    async suggest({
+      text,
+      caret,
+      selEnd,
+      dep = '',
+      names,
+      plan,
+      mode,
+      known
+    }, t) {
+      const v = withDeparture(text, caret, selEnd, dep),
+        ctx = contextAt(v.text, v.caret, v.selEnd),
+        env = await envFor(ctx, dep, known),
+        centre = env.here || pointOf(known, dep),
+        variation = await near.magVar(env.here),
+        q = plain(unquote(ctx.prefix));
+      let pool = await near.around(centre);
+      // a point further than what is read around is asked of the whole base, by its identifier; a quoted name, by name too
+      if (q.length >= 2 && !ctx.group && (ctx.quoted || /^[A-Z]/.test(q) && !/^[NKM]\d/.test(q) && matchPlaces(pool.places, ctx.prefix,
+          env.here).length < MAX_ROWS)) {
+        const around = pool.places,
+          wider = await near.withNamed(pool, q);
+        pool = ctx.quoted ? wider : {
+          ...wider,
+          places: [...around, ...wider.places.slice(around.length).filter(p => plain(p.id).startsWith(q))]
+        };
+      }
+      const found = rowsFor(ctx, env, pool, {
+          t,
+          mode,
+          variation,
+          names: names || {},
+          plan: plan || {},
+          around: centre
+        }),
+        insert = ctx.quoted && CLOSED_NAME.test(ctx.word) ? converted(found.rows) : null;
+      // the word complete and alone in its list: nothing to propose
+      if (found.rows.length === 1 && found.rows[0].value === (ctx.group ? ctx.group.suffix : ctx.prefix)) found.rows = [];
+      return {
+        v,
+        ctx,
+        env,
+        pool,
+        view: found,
+        convert: insert && {
+          at: ctx.start - v.added,
+          raw: v.text.slice(ctx.start, ctx.end),
+          insert
+        }
+      };
+    },
+
+    take: ({
+      v,
+      ctx
+    }, r) => taken(v, applyRow(v.text, ctx, r)),
+
+    /** A place touched on the map: it fills the blank selected, completes the word being typed, or is added after it. */
+    place({
+      text,
+      caret,
+      selEnd,
+      dep = ''
+    }, p) {
+      const v = withDeparture(text, caret, selEnd, dep),
+        insert = insertOf(p);
+      let ctx = contextAt(v.text, v.caret, v.selEnd);
+      if (!ctx.hole && !ctx.quoted && ctx.word && !insert.startsWith(ctx.prefix || ctx.word)) ctx = {
+        ...ctx,
+        start: ctx.end,
+        before: v.text.slice(0, ctx.end),
+        word: '',
+        prefix: '',
+        group: null
+      };
+      return taken(v, applyRow(v.text, ctx, {
+        type: 'place',
+        insert
+      }));
+    },
+
+    /** The route of the text as the reader places it, each leg with its rule, and the places around its last point. */
+    async scene({
+      text,
+      dep = '',
+      arr = '',
+      known
+    }) {
+      const model = await routeModel(withoutHoles(text), {
+          dep,
+          arr,
+          base
+        }),
+        placed = await placedOf(model, base),
+        rules = flightRules(model.reading.rules, {
+          dep,
+          arr
+        });
+      let rule = rules?.start || null;
+      const route = placed.map(p => {
+          const leg = rule,
+            change = rules?.changes.find(c => c.at === p.id);
+          if (change) rule = change.rule;
+          return {
+            ...p,
+            label: p.id,
+            rule: leg,
+            kind: p.radial ? 'radial' : p.id === dep || p.id === arr ? 'ad' : 'point'
+          };
+        }),
+        last = [...route].reverse().find(p => p.id !== arr) || pointOf(known, dep),
+        pool = await near.around(last);
+      return {
+        dots: pool.places,
+        route,
+        cands: [],
+        airway: [],
+        from: null,
+        ray: null
+      };
+    }
   };
 }
