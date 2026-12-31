@@ -25225,6 +25225,11 @@ def k3676(c):
     _rh_fill(c, 'LFXC 4518N00148E DC')
     c.quiet(f"({_RH_TOKENS}).length")
     c.ok('DCT' not in c.js(_RH_TOKENS), c.js(_RH_TOKENS), 'no DCT after coordinates')
+    # SOG-1004: a group and a rule written after a point by radial and distance are read, so the list proposes them
+    _rh_fill(c, 'LFXC XBA045020 VF')
+    c.until(f"({_RH_TOKENS}).includes('VFR')", timeout=6000, what='« VF » after a radial point proposes the change to VFR')
+    _rh_fill(c, 'LFXC XBA045020/N01')
+    c.until(f"({_RH_TOKENS}).includes('N0120')", timeout=6000, what='a speed and level group on a radial point')
 
 
 @case('K3677', 'Route helper: the little map above the field writes the point touched, folds, and stays folded on the device', 'F',
