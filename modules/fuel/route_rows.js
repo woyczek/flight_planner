@@ -365,15 +365,14 @@ const nearestFirst = (list, value, target) => target > 0 ? [...list].sort((a, b)
     target)) :
   list;
 
-/** The rules of the part a group belongs to, 'IFR' | 'VFR' | null: the « IFR » / « VFR » that follows its point at once, else
- *  the rule in force at the cursor, else what a later change implies. */
+/** The rules of the part a group belongs to, 'IFR' | 'VFR' | null: the « IFR » / « VFR » written at once after its point; else
+ *  the rule in force at the cursor; else what a later change implies. A blank point still to name is a point. */
 function partAt(after, rule) {
-  const words = withoutHoles(after).toUpperCase().split(/[\s,]+/).filter(Boolean),
-    said = w => w === 'IFR' || w === 'VFR';
-  if (said(words[0])) return words[0];
+  const words = after.toUpperCase().replace(/\/‹[^‹›]*›/g, '').split(/[\s,]+/).filter(Boolean),
+    next = words.findIndex(w => w === 'IFR' || w === 'VFR');
+  if (next === 0) return words[0];
   if (rule) return rule;
-  const next = words.find(said);
-  return next ? next === 'VFR' ? 'IFR' : 'VFR' : null;
+  return next < 0 ? null : words[next] === 'VFR' ? 'IFR' : 'VFR';
 }
 
 /** Speed first, then level, both glued. `levels`: what may follow ('vfr': VFR only; 'ifr': a level; 'all'). */
