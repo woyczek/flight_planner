@@ -50,6 +50,7 @@ import {
   labelAstride,
   segsOf,
   ringsOf,
+  farEnd,
   SIGN_PAD,
   SIGN_GAP
 } from './lib/label_place.js'; // where the label of a circuit sits on its own track: the sign astride, turned along it, the text beside
@@ -953,7 +954,7 @@ export function tipHands(icao, V = circuitVerdict(icao, true)) {
       if (t.kind === 'circuit' && t.hand && t.arrows?.length) add(t);
   if (V.draw === 'found')
     for (const t of V.found)
-      if (t.end && t.hand && t.nature === 'circuit' && t.phase !== 'departure') add(t);
+      if (foundShown(t) && t.end && t.hand && t.nature === 'circuit' && t.phase !== 'departure') add(t);
   return out;
 }
 
@@ -967,8 +968,8 @@ export function handArrows(icao, toC, runways = null, given = null) {
     // maps.16 « une main, un lieu » (l'ergonome, 19 déc. 2026) : une main que la VAC porte SUR un tracé (onTrace) que la Carte dessine avec sa flèche au bout n'a pas de
     // seconde flèche au bout de la piste ; un tracé non dessiné (une page jugée fausse, un tracé relu qui l'emporte) la laisse au bout de la piste
     // only the head of a circuit counts, as in tipHands: an itinerary is not the sign of a threshold
-    onTrace = new Set(!given && V.draw === 'found' && circDrawn() ? V.found.filter(t => t.end && t.nature === 'circuit' && t.phase !==
-      'departure').map(t => `${t.page}|${t.id}|${t.hand}`) : []),
+    onTrace = new Set(!given && V.draw === 'found' && circDrawn() ? V.found.filter(t => foundShown(t) && t.end && t.nature ===
+      'circuit' && t.phase !== 'departure').map(t => `${t.page}|${t.id}|${t.hand}`) : []),
     tips = given ? new Set() : tipHands(icao, V);
   for (const t of V.read)
     for (const r of t.runways || [])
@@ -1250,9 +1251,9 @@ export function circuitEvents() {
 }
 /** Les tours d'un terrain, dessinés (vue VFR : le terrain est de ceux que la couche VFR montre), selon circuitVerdict : le tracé relu, sinon les tracés trouvés ; jamais la
  *  VAC lue (elle ne donne pas de tracé, ses mains sont des flèches) ni la main réglementaire (aucun rectangle inventé), ni un tour schématique (plus d'extracteur, 19 déc. 2026). */
-/** La case d'un tracé trouvé, la même règle que celle des relus : un itinéraire (ou une nature inconnue) obéit aux « Points de report VFR », un tour de piste aux
- *  « Tours de piste VFR » ; le départ reste sous les tours, quelle que soit sa nature. */
-const foundShown = t => t.nature === 'circuit' || t.phase === 'departure' ? circDrawn() : vrpOn();
+/** La case d'un tracé trouvé (l'ergonome, 31 déc. 2026) : un tracé qui a une phase (départ, arrivée), un itinéraire ou une nature inconnue obéit aux « Points de
+ *  report VFR » ; seul un tour de piste sans phase obéit aux « Tours de piste VFR ». */
+const foundShown = t => t.phase || t.nature !== 'circuit' ? vrpOn() : circDrawn();
 
 /** Les tracés que la Carte dessine pour un terrain montré, chacun { tr, state, clear } (tr : le tracé du peintre, son étiquette « rôle · type · cote » comprise) —
  *  UNE liste pour les traits (drawCircuits) et pour leurs étiquettes (askTraceLabels). L'ergonome, 20 déc. 2026 (« c'est comme les points de report », son mot du 18/12) :
@@ -1290,8 +1291,22 @@ function byRunway(icao, list) {
   return [...marked.filter(x => x.tr.other), ...marked.filter(x => !x.tr.other)];
 }
 
-/** A circuit as the Map draws it: thick, the circuit of a runway — never a departure, whatever its nature. */
-const isCircuit = tr => tr.kind === 'circuit' && tr.phase !== 'departure';
+/** A circuit as the Map draws it: thick, the circuit of a runway — never a track with a phase (departure, arrival), whatever its nature. */
+const isCircuit = tr => tr.kind === 'circuit' && !tr.phase;
+
+/** A departure without a hand from the reader (the ergonomist, 31 Dec 2026): its sense is read from its ends (farEnd, the 2:1 test of the sign) against the
+ *  reference point of the aerodrome; the segments ordered in the sense of flight, the far end last, or null when the sense is not known (no head, never a guess). */
+function outbound(icao, t) {
+  const ad = adRecOf(icao);
+  if (t.phase !== 'departure' || t.hand || !Number.isFinite(+ad?.lat) || !Number.isFinite(+ad?.lon)) return null;
+  const k = Math.cos(+ad.lat * Math.PI / 180),
+    m = p => ({
+      x: +p.lon * k * 111320,
+      y: +p.lat * 111320
+    }), // metres: the degenerate test of farEnd reads one unit
+    far = farEnd(m(t.segments[0][0]), m(t.segments.at(-1).at(-1)), m(ad));
+  return far === 1 ? t.segments : far === -1 ? [...t.segments].reverse().map(s => [...s].reverse()) : null;
+}
 
 /** C (the ergonomist, 20 Dec 2026, « par zoom »): below the threshold of the runway numbers (vfrNear), no circuit, and the
  *  itineraries and the departure that stay are thin strokes only — no head, no label (her rule of 14 Dec: no arrow where the runway
@@ -1336,7 +1351,7 @@ function boxTraces(icao, V) {
   // SOG-0957, SOG-0960 (l'ergonome, 18 déc. 2026) : les tracés trouvés par le lecteur, sans tracé relu ; le verdict PAR PAGE (une page jugée bonne « relu », une page
   // non jugée « à vérifier », une page jugée fausse : rien, AeroDB ne la sert pas) ; le trait PLEIN quel que soit l'état (A1, A5 : l'étiquette du terrain le dit) ;
   // maps.16 : la main du lecteur, une flèche au bout du tracé
-  if (V.draw === 'found') return V.found.filter(foundShown).map(t => ({
+  if (V.draw === 'found') return V.found.filter(foundShown).map(t => [t, outbound(icao, t)]).map(([t, out]) => ({
     tr: {
       id: t.id,
       aircraft: t.family,
@@ -1344,8 +1359,8 @@ function boxTraces(icao, V) {
       phase: t.phase,
       sign: t.nature === 'circuit' ? t.sign : null, // the aircraft-type sign: a traffic pattern only, never an itinerary
       runways: t.runways,
-      segments: t.segments,
-      arrows: t.end ? 'end' : [],
+      segments: out || t.segments,
+      arrows: t.end || out ? 'end' : [],
       label: traceLabel(t, foundCote(t) || '')
     },
     state: t.good ? 'reviewed' : 'unreviewed',
@@ -1364,10 +1379,10 @@ export function drawCircuits(ctx, toC, icao, under = false, part = 'all') {
       const L = S.lgVfrNow;
       if (!L) return;
 
-      // each line of the legend goes under the box that draws its mark: circuits and departures under « Tours de piste VFR »,
-      // itineraries under « Points de report VFR » (vfr.js circLegendSync)
-      const g = t.kind === 'circuit' || t.phase === 'departure' ? 'circ' : 'vrp';
-      L.add(`${g}:${t.kind === 'circuit' && t.phase !== 'departure' ? 'circuit' : t.phase === 'departure' ? '' : 'itinerary'}`);
+      // each line of the legend goes under the box that draws its mark: circuits under « Tours de piste VFR », itineraries and
+      // the tracks with a phase (departure, arrival) under « Points de report VFR » (vfr.js circLegendSync)
+      const g = isCircuit(t) ? 'circ' : 'vrp';
+      L.add(`${g}:${isCircuit(t) ? 'circuit' : t.phase === 'departure' ? '' : 'itinerary'}`);
       L.add(`${g}:ink:${t.phase === 'departure' ? 'departure' : t.aircraft === 'rotary' ? 'rotary' : 'fixed'}`);
       if (t.sign) L.add(`${g}:sign:${t.sign}`);
       L.add(`${g}:state:${state}`);

@@ -63,16 +63,20 @@ const SLIDE = [.5, .25, .75, .1, .9, 0, 1],
  *  of an arrival to it (nose to the aerodrome) — only when one end is at least TWICE nearer to the reference point of the aerodrome `ad` (px) than the other. */
 const SENSE_RATIO = 2;
 
+/** Which end of an open track is the far one from the aerodrome `ad` (points { x, y } of one plane): 1 the last point `b`, -1 the first point `a`, 0 when not known —
+ *  a closed or degenerate track, or neither end at least SENSE_RATIO times nearer than the other. */
+export function farEnd(a, b, ad) {
+  const da = Math.hypot(a.x - ad.x, a.y - ad.y),
+    db = Math.hypot(b.x - ad.x, b.y - ad.y);
+  if (Math.hypot(a.x - b.x, a.y - b.y) < 1 || Math.max(da, db) < SENSE_RATIO * Math.min(da, db)) return 0;
+  return da < db ? 1 : -1;
+}
+
 function senseOf(own, tr, ad) {
   if (tr.arrows === 'end') return 1;
   if (!ad || !own.length || !['departure', 'arrival'].includes(tr.phase)) return 0;
-  const a = own[0].a,
-    b = own[own.length - 1].b,
-    da = Math.hypot(a.x - ad.x, a.y - ad.y),
-    db = Math.hypot(b.x - ad.x, b.y - ad.y);
-  if (Math.hypot(a.x - b.x, a.y - b.y) < 1 || Math.max(da, db) < SENSE_RATIO * Math.min(da, db)) return 0;
-  const startsNear = da < db;
-  return tr.phase === 'departure' ? (startsNear ? 1 : -1) : (startsNear ? -1 : 1);
+  const far = farEnd(own[0].a, own[own.length - 1].b, ad);
+  return tr.phase === 'departure' ? far : -far || 0;
 }
 
 export function labelAstride(ctx, toC, tr, at, sg, others, ad = null) {

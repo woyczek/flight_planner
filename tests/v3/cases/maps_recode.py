@@ -21799,7 +21799,8 @@ def k2009(c):
          'no track, the cause « launcher »)', what=str(got))
     c.ok('page' in st['asked'] and 'candidates' in st['asked'], str(st['asked']), 'asked of the test launcher: the pages, then the tracks found', what='asked')
     strokes = c.js(_K1968_DRAW, 'LFXA')
-    c.ok(strokes['thick'] > 0 and strokes['states'] == ['unreviewed'], str(strokes), 'drawn, « à vérifier » (its page is not judged)', what='drawn')
+    # the ergonomist, 31 Dec 2026: a track with a phase (here « arrival ») is drawn thin, never as a circuit
+    c.ok(strokes['thick'] == 0 and strokes['thin'] > 0 and strokes['states'] == ['unreviewed'], str(strokes), 'drawn, « à vérifier » (its page is not judged)', what='drawn')
     c.eq([x for x in c.js(_D418_LINES) if x[0] == 'found-cause'], [], 'the card says no cause of the found tracks', what='card')
     c.check_errors()
 
@@ -21855,7 +21856,8 @@ def k2111(c):
          'fix of AeroDB: pages [1], sheets [1])', what=str(got))
     c.ok(st['asked'].count('candidates') >= 2, str(st['asked']), 'the tracks of each page asked', what='asked')
     strokes = c.js(_K1968_DRAW, 'LFXA')
-    c.ok(strokes['thick'] > 0, str(strokes), 'drawn', what='drawn')
+    # the ergonomist, 31 Dec 2026: the track of page 2 has a phase (« arrival »), drawn thin; both tracks drawn
+    c.ok(strokes['thick'] == 0 and strokes['thin'] >= 2, str(strokes), 'drawn', what='drawn')
     c.check_errors()
 
 
@@ -22423,8 +22425,9 @@ def k2007(c):
     # the arrow head WHOLE and clear of the cartouche of the number (the ergonomist, 18 Dec 2026: « le trait va jusqu'au seuil, sous le cartouche ; la pointe recule
     # le long du tracé, juste assez pour être entière et dégagée — une distance d'écran ») : the triangles of the frame, the black cartouches, the stroke of the track
     g = c.js(_K2007_HEAD)
-    trk = [s for s in g['st'] if s['c'] == '#111111' and abs(s['w'] - 2.4) < .01 and len(s['p']) >= 4]
-    c.ok(trk, str(g['st'][:6]), 'the thick solid stroke of the circuit drawn', what='track')
+    # the ergonomist, 31 Dec 2026: a track with a phase (« arrival ») is drawn thin (2 px)
+    trk = [s for s in g['st'] if s['c'] == '#111111' and abs(s['w'] - 2) < .01 and len(s['p']) >= 4]
+    c.ok(trk, str(g['st'][:6]), 'the thin solid stroke of the arrival drawn', what='track')
     q = trk[-1]['p']
     box = [b for b in g['boxes'] if abs(b[0] + b[2] / 2 - q[-1][0]) < 40 and abs(b[1] + 8 - q[-1][1]) < 40]
     c.ok(box, str(g['boxes']), 'the cartouche « 23 » at the end of the track (the place the number keeps)', what='cartouche')
@@ -23403,13 +23406,14 @@ def k2190(c):
     _k1924(c, {'compiled': _D428_SEQ, 'found': {'state': 'ok', 'traces': [_K2190_C1]}, 'runways': ['05', '23'], 'chosen': None})
     c.tap('[data-mp="layers"]')
     c.wait(800)
-    c.eq(c.js(_K2190_LEGEND), {'vrp': ['itinerary', 'route', 'inks', 'toCheck'], 'circ': ['circuit', 'inks', 'toCheck']},
+    # the ergonomist, 31 Dec 2026: this circuit has a phase (« arrival »), its lines are under « Points de report VFR », none under the circuits
+    c.eq(c.js(_K2190_LEGEND), {'vrp': ['itinerary', 'route', 'inks', 'toCheck'], 'circ': None},
          'a circuit found: the straight line NA-NB stays, and the legend splits by box (red before: the line given way to the circuit, every line under the '
          'circuits)', what='circuit only')
     _k1924(c, {'compiled': _D428_SEQ, 'found': {'state': 'ok', 'traces': [_K2190_C1, _K2190_I1]}, 'runways': ['05', '23'], 'chosen': None})
     c.tap('[data-mp="layers"]')
     c.wait(800)
-    c.eq(c.js(_K2190_LEGEND), {'vrp': ['itinerary', 'inks', 'toCheck'], 'circ': ['circuit', 'inks', 'toCheck']},
+    c.eq(c.js(_K2190_LEGEND), {'vrp': ['itinerary', 'inks', 'toCheck'], 'circ': None},
          'an itinerary found: the straight line gives way to it, one drawing of the link', what='itinerary found')
     c.check_errors()
 
@@ -24085,7 +24089,8 @@ def k2115(c):
          'cycle': '2026-11-26', 'bytes': 1000, 'georef': _K2115_GEO}]}
     _d418(c, {'compiled': _D428_SEQ, 'runways': ['05', '23'], 'found': _K2115_FOUND, 'pages': pages})
     p = c.js(_K2115_PAINT, 'LFXA')
-    c.eq(p['st'], ['#111111 2.4', '#2e7d32 2.4', '#7b1fa2 2'], 'the aeroplane and glider circuits thick black, the helicopter circuit thick green, the helicopter departure '
+    # the ergonomist, 31 Dec 2026: a track with a phase (the two arrivals, the departure) is drawn thin and follows « Points de report VFR »
+    c.eq(p['st'], ['#111111 2', '#111111 2.4', '#2e7d32 2', '#7b1fa2 2'], 'the glider circuit thick black, the two arrivals thin (black, green), the helicopter departure '
          'thin VIOLET (red before: hollow strokes 2.4 / 4.4, the departure green)', what='inks and widths')
     c.eq(p['dashes'], ['', '7,4'], 'every stroke solid but the glider\'s (C1, 23 Dec 2026: the dashes say the type, 7/4 for the glider; the aeroplane and the helicopter solid)', what='solid')
     c.eq(p['words'], [], 'the stroke painter writes no label any more: the labels go through the collision pass (red before: written with the strokes)', what='no word')
@@ -24118,16 +24123,17 @@ def k2115(c):
     # R2 (K2190): the lines of the circuits under « Tours de piste VFR », the read itinerary and the straight line NA → NB (a found CIRCUIT does not replace a link)
     # under « Points de report VFR »
     c.eq([[k, t] for k, t, _ in q['lines']], [
-        ['circuit', 'Tour de piste'], ['inks', 'voilure fixehélicoptèresdépart'],
-        ['types', 'hélicoptèreavionplaneur'], ['toCheck', 'À vérifier : lu sur la carte VAC, pas encore relu']],
+        ['circuit', 'Tour de piste'], ['inks', 'voilure fixe'],   # 31 Dec 2026: only the glider circuit (no phase) stays under the circuits
+        ['types', 'planeur'], ['toCheck', 'À vérifier : lu sur la carte VAC, pas encore relu']],
          'four lines under the circuits, each for a mark on screen, in the order of the ergonomist (red before: « Tracé VFR relu », « … à vérifier »)', what=str(q['lines']))
-    c.eq(c.js(_K2190_LEGEND)['vrp'], ['itinerary', 'route', 'inks', 'toCheck'], 'the itinerary read and the straight line under the box of the points (R2)', what='legend of the points')
+    # 31 Dec 2026: the arrivals and the departure are there too, with their signs
+    c.eq(c.js(_K2190_LEGEND)['vrp'], ['itinerary', 'route', 'inks', 'types', 'toCheck'], 'the itinerary read and the straight line under the box of the points (R2)', what='legend of the points')
     dots = c.js("""() => [...window.__mp.S.layersEl.querySelectorAll('[data-circ-lg] [data-lg=inks] canvas')].map(cv => { const g = cv.getContext('2d'), w = cv.width, h = cv.height,
       d = g.getImageData(0, 0, w, h).data, at = (x, y) => d[(y * w + x) * 4 + 3] > 200; return [cv.style.width, at(w >> 1, h >> 1), at(w >> 1, 1), at(1, h >> 1)] })""")
-    c.eq(dots, [['12px', True, False, False]] * 3, 'the inks: three filled DOTS (inked in the middle, not at the edge of their square), not three bits of line read '
+    c.eq(dots, [['12px', True, False, False]], 'the inks: filled DOTS (one under the circuits since 31 Dec 2026) (inked in the middle, not at the edge of their square), not three bits of line read '
          'as a dash (the ergonomist, 20 Dec 2026)', what='dots')
-    c.eq([sw for _, _, sw in q['lines']], [[True], [True, True, True], [True, True, True], []], 'a swatch painted by the common painter for each mark drawn (the itinerary under its own box, R2), three for the '
-         'inks, one for each sign (its piece of track, 23 Dec 2026); none for the state', what='swatches')
+    c.eq([sw for _, _, sw in q['lines']], [[True], [True], [True], []], 'a swatch painted by the common painter for each mark drawn (the itinerary under its own box, R2), one for the '
+         'ink (31 Dec 2026), one for each sign (its piece of track, 23 Dec 2026); none for the state', what='swatches')
     c.js("() => { const u = window.__mp.S.layersEl.querySelector('[data-circ-lg]'); u.scrollIntoView({ block: 'center' }); return true }")
     c.wait(400)
     c.shot(f'K2115_legende_{c.width}.png')
@@ -24366,8 +24372,9 @@ def k2181(c):
     for raw, what in ((_k2181_raw(), 'no nature'), (_k2181_raw(nature=None), 'nature null'), (_k2181_raw(nature='tour'), 'nature outside the list')):
         c.eq([draw(raw, True, True), draw(raw, True, False), draw(raw, False, True)], [[False, True], [False, False], [False, True]],
              what + ': never thick, never under the circuits box (red before: thick)', what=what)
-    c.eq([draw(dep, True, True), draw(dep, True, False), draw(dep, False, True)], [[False, True], [False, True], [False, False]],
-         'a departure (thin violet): under the circuits box, whatever its nature', what='departure')
+    # the ergonomist, 31 Dec 2026: a departure follows « Points de report VFR », no longer the circuits box
+    c.eq([draw(dep, True, True), draw(dep, True, False), draw(dep, False, True)], [[False, True], [False, False], [False, True]],
+         'a departure (thin violet): under the box of the points, whatever its nature', what='departure')
     c.check_errors()
 
 
@@ -25513,7 +25520,8 @@ def k2605(c):
     c.ok('écrit sur le trait' not in q['words'], q['words'], 'the type is no longer « written on the track »: no such line', what='words')
     c.eq(q['names'], [['hélicoptère', True], ['avion', True], ['planeur', True], ['remorqueur', True], ['ULM', True]],
          'one word under each sign (the ergonomist, 23 Dec 2026: « un mot par signe »), in the words of the user', what='names')
-    c.eq(q['inks'], 'fixed:voilure fixe | rotary:hélicoptères | departure:départ', 'the inks: each dot then its word, « voilure fixe » in the words of the user, no '
+    # the ergonomist, 31 Dec 2026: the violet « départ » is under « Points de report VFR », no longer among the inks of the circuits
+    c.eq(q['inks'], 'fixed:voilure fixe | rotary:hélicoptères', 'the inks: each dot then its word, « voilure fixe » in the words of the user, no '
          'colour named (the ergonomist, 24 Dec 2026, K2996)', what='inks')
     # each sign sits on a piece of ITS OWN track: the stroke the Map gives its type (plain, 7/4, 14/10, dash-dot), one sample for each sign, no other line
     p = c.js("""async () => { const P = CanvasRenderingContext2D.prototype, sd = P.setLineDash, st = P.stroke, out = {}; let dash = '';
@@ -27959,4 +27967,79 @@ def k3548(c):
     c.open('maps')
     r = c.page.evaluate(_K3548_JS)
     c.eq([r['m200'], r['m100']], [1, 0], '200 m: its band (red before: none, the bound was 300 m); 100 m: none', what='bounds')
+    c.check_errors()
+
+
+# VFR tracks with a phase (the ergonomist, 31 Dec 2026): invented tracks round LFXA (46.40, -0.70)
+def _k3630_track(n, **k):
+    return dict({'id': f'LFXA:p1:{n}', 'page': 1, 'sha256': _K1924_SHA, 'segments': [_K2181_SEG]}, **k)
+
+
+@case('K3630', 'A found track with a phase follows « Points de report VFR »: a departure and a circuit arrival are drawn with that box ticked and the circuits box unticked, '
+      'hidden with it unticked; the arrival is thin; the circuit without a phase still follows « Tours de piste VFR »; the violet « départ » of the legend and the tag '
+      'of the aerodrome follow the same box', 'K', tags=('maps',), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The ergonomist, 31 Dec 2026 (the user\'s screens of LFMN and LFRN): a track that has a phase, or is not a circuit, follows the box of the reporting points. '
+           'Invented aerodrome and tracks')
+def k3630(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    circuit, dep = _k3630_track('C', nature='circuit'), _k3630_track('D', nature='circuit', phase='departure', hand='MD', runways=['23'])
+    arr = _k3630_track('A', nature='circuit', phase='arrival', segments=[[[x - .06, y] for x, y in _K2181_SEG]])
+    _d418(c, {'runways': ['05', '23'], 'found': {'state': 'ok', 'traces': [dep]}, 'chosen': None})
+    draw = lambda t: [c.js(_K2181_DRAW, [{'state': 'ok', 'traces': [t]}, circ, vrp]) for circ, vrp in ((True, True), (False, True), (True, False))]
+    for t, what in ((dep, 'departure'), (arr, 'arrival')):
+        c.eq(draw(t), [[False, True], [False, True], [False, False]],
+             f'a circuit {what}: thin, shown with « Points de report VFR » and the circuits box unticked, hidden with it unticked (red before: the circuits box)', what=what)
+    c.eq(draw(circuit), [[True, False], [False, False], [True, False]], 'the circuit without a phase: thick, under « Tours de piste VFR » as before', what='circuit')
+    _k1924(c, {'runways': ['05', '23'], 'found': {'state': 'ok', 'traces': [circuit, dep, arr]}, 'chosen': None})
+    c.tap('[data-mp="layers"]')
+    c.wait(800)
+    inks = c.js("() => ['vrp', 'circ'].map(g => [...window.__mp.S.layersEl.querySelectorAll(`[data-${g}-lg] [data-ink]`)].map(e => e.dataset.ink))")
+    c.eq(inks, [['fixed', 'departure'], ['fixed']], 'the violet « départ » under « Points de report VFR » (red before: under the circuits box)', what='inks')
+    c.shot('K3630_legend.png')
+    tags = []
+    for circ, vrp in ((False, True), (True, False)):
+        _d418(c, {'runways': ['05', '23'], 'found': {'state': 'ok', 'traces': [dep]}, 'chosen': None})
+        c.js("async ([circ, vrp]) => { const L = await import('/modules/maps/layers.js'); L.setLayer('circ', circ); L.setLayer('vrp', vrp); return true }", [circ, vrp])
+        c.wait(600)
+        c.js(_DCT_HOOK)
+        c.js("async () => { window.__tx = []; (await import('/modules/maps/draw.js')).schedule(); return true }")
+        c.wait(1500)
+        tags.append(c.js("() => [...new Set(window.__tx.filter(t => /^(VAC|VFR), /.test(t)))]"))
+    c.eq(tags, [['VFR, à vérifier'], []], 'the tag speaks of the departure when its box draws it, and only then (red before: the reverse)', what='tag')
+    c.check_errors()
+
+
+# what drawCircuits paints for one found track: the first point of its stroke, and each arrow head (a closed path of three points filled), by the end it is nearest
+_K3631_DRAW = """async (raw) => { const C = await import('/modules/maps/circuits.js'), S = window.__mp.S;
+  S.found.set('LFXA', { ...S.found.get('LFXA'), ...C.foundSanitize({ state: 'ok', traces: [raw] }) });
+  const toC = (la, lo) => ({ x: (lo + 2) * 10000, y: (48 - la) * 10000 }), ends = raw.segments.flat(), a = toC(ends[0][1], ends[0][0]),
+    b = toC(ends.at(-1)[1], ends.at(-1)[0]), near = (p, q) => Math.hypot(p.x - q.x, p.y - q.y), side = p => near(p, a) < near(p, b) ? 'first' : 'last';
+  let path = [], closed = false, start = null; const heads = [];
+  const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...v) => {
+    if (k === 'beginPath') { path = []; closed = false } if (k === 'moveTo' || k === 'lineTo') path.push({ x: v[0], y: v[1] }); if (k === 'closePath') closed = true;
+    if (k === 'stroke' && Math.abs(o.lineWidth - 2) < .01 && !start && path.length > 1) start = side(path[0]);
+    if (k === 'fill' && closed && path.length === 3) heads.push(side({ x: (path[0].x + path[1].x + path[2].x) / 3, y: (path[0].y + path[1].y + path[2].y) / 3 })) },
+    set: (o, k, v) => (o[k] = v, true) });
+  C.drawCircuits(ctx, toC, 'LFXA', true);
+  return [start, [...new Set(heads)]] }"""
+
+
+@case('K3631', 'A found departure without a hand gets an arrow head at its end, in the sense of flight: given toward the aerodrome, its points are turned over so that the far '
+      'end comes last and carries the head; given outward, kept; neither end twice nearer the aerodrome than the other: no head; an arrival without a hand: no head', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='The ergonomist, 31 Dec 2026: the sense of a departure read from its ends, the 2:1 test of the sign; ambiguous: no head. Invented aerodrome and tracks')
+def k3631(c):
+    if c.lang != 'fr' or c.width > 1000:
+        return
+    out = [[[-0.70, 46.405], [-0.70, 46.43]], [[-0.70, 46.43], [-0.66, 46.45]]]   # near the aerodrome, then far
+    back = [list(reversed(s)) for s in reversed(out)]   # the same track given toward the aerodrome
+    _d418(c, {'runways': ['05', '23'], 'found': {'state': 'ok', 'traces': [_k3630_track('D', phase='departure')]}, 'chosen': None})
+    draw = lambda seg, **k: c.js(_K3631_DRAW, _k3630_track('D', nature='report_route', segments=seg, **k))
+    c.eq(draw(back, phase='departure'), ['last', ['first']], 'given toward the aerodrome: drawn from the near end, the head at the far one, which is the first point given (red before: no head)', what='inward')
+    far_given_first = c.js("() => window.__mp.S.found.get('LFXA').items[0].segments[0][0].lat")
+    c.eq(far_given_first, 46.45, 'the answer kept is not turned over: the drawing alone orders the points', what='kept')
+    c.eq(draw(out, phase='departure'), ['first', ['last']], 'given outward: kept, the head at the far end', what='outward')
+    c.eq(draw([[[-0.70, 46.43], [-0.66, 46.40]]], phase='departure')[1], [], 'neither end twice nearer: no head, never a guess', what='ambiguous')
+    c.eq(draw(back, phase='arrival')[1], [], 'an arrival without a hand: no head', what='arrival')
     c.check_errors()

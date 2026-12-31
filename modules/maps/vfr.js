@@ -328,7 +328,8 @@ function vacTone(icao, v, map = false) {
     hands = circ && V.vac.some(w => w.verdict !== 'unread');
   // les tracés trouvés passent avant le fichier d'extraction (circuitVerdict : un seul dessin par terrain) : le XML n'est à vérifier que s'il est dessiné
   // SOG-0960 (l'ergonome, 18 déc. 2026) : un tracé trouvé d'une page jugée bonne compte comme relu ; un seul non jugé montré, et c'est « à vérifier »
-  const fo = circ && !read ? foundOf(icao) : [],
+  const fo = read ? [] : foundOf(icao).filter(t => t.phase || t.nature !== 'circuit' ? pts :
+      circ), // la case du tracé (circuits.js foundShown)
     found = fo.some(t => !t.good),
     foundGood = fo.length > 0 && !found;
   // la fiche (l'ergonome, 18 déc. 2026) : sa phrase entière (vfrLabel) dit « ce n'est pas l'itinéraire publié » — seulement quand elle LISTE quelque chose d'extrait dans
@@ -974,8 +975,8 @@ export function vfrTags(ctx, toC, pl) {
  *  [fin] « Itinéraire VFR » ; [droite] l'itinéraire non lu ; [les encres présentes] « Noir : avions ; vert : hélicoptères ; violet : départ » ; les signes des types ; « Planeur : écrit sur le
  *  trait » ; « À vérifier : lu sur la carte VAC, pas encore relu » ; « Relu sur la carte VAC ». Les deux dernières n'ont pas d'échantillon : l'état n'est plus dessiné,
  *  l'étiquette du terrain le dit. Rien de dessiné : la liste est cachée. Écrite seulement quand elle change.
- *  Each line sits under the box that draws its mark: the itineraries under « Points de report VFR », the circuits and the
- *  departure under « Tours de piste VFR » — the pilot learns a stroke where they switch it on. */
+ *  Each line sits under the box that draws its mark: the itineraries, the departures and the arrivals under « Points de
+ *  report VFR », the circuits under « Tours de piste VFR » — the pilot learns a stroke where they switch it on. */
 const LG_PIECE =
   88, // px: the piece of its own trace under each sign of the legend (long enough to show the dashes on both sides of the sign)
   LG_INKS = ['fixed', 'rotary', 'departure'],

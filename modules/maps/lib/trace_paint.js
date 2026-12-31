@@ -83,8 +83,8 @@ const OTHER_INK = ['#8a9099', '#7d838c'];
 /** L'encre d'un tracé : gris pour un tour d'une autre piste que celle du vol (`other`, E), violet pour un départ (`phase: 'departure'`), sinon celle de sa famille. */
 export const traceInk = (trace, dark) => trace?.other ? trace.otherInk || OTHER_INK[dark ? 1 : 0] :
   trace?.phase === 'departure' ? DEPARTURE_INK[dark ? 1 : 0] : traceColor(trace?.aircraft, dark);
-/** L'épaisseur d'un tracé de la Carte : épais le tour de piste, fin l'itinéraire et le départ. */
-const traceWidth = trace => trace.kind === 'circuit' && trace.phase !== 'departure' ? THICK : THIN;
+/** L'épaisseur d'un tracé de la Carte : épais le tour de piste, fin l'itinéraire, le départ et l'arrivée. */
+const traceWidth = trace => trace.kind === 'circuit' && !trace.phase ? THICK : THIN;
 
 /** L'ergonome, 18 déc. 2026 (K2007) : la pointe 'end' recule le long du dernier sous-chemin q (px de la vue), d'une distance d'ÉCRAN, juste assez pour que
  *  sa pointe entière (un disque de HEAD_R autour de son point) ne touche aucun des rectangles `clear` (les cartouches des numéros de piste, élargis de
