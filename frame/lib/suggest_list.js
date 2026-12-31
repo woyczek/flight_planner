@@ -15,7 +15,7 @@
 //     write(input, v)   écrit la valeur choisie dans le champ ; faux si rien n'est écrit
 //     t(row)            facultatif : le traducteur de l'écran (ctx.t) — sans lui, la ligne d'état ci-dessous n'est jamais dessinée
 //   }
-//   api = { ticket, live, show, append, resync, close, onKey, onFocusOut, onPointerDown, onClick, input, hits, picking }
+//   api = { ticket, live, show, append, resync, reposition, close, onKey, onFocusOut, onPointerDown, onClick, input, hits, picking }
 //   show(input, hits) : hits = [{ value, label, text? }] — value, la valeur rendue au champ (data-<attr>) ; text, facultatif, ce que la ligne
 //   montre en gras à sa place (une valeur qui est une clé interne : « XRN@45.2,1.2 » montre « XRN ») ; label, la suite de la ligne
 //   show(input, hits, state) : `state`, facultatif, l'état de la réponse d'aerodb.suggest (SOG-0853) — 'loading' (des zones se lisent encore) ou
@@ -23,6 +23,8 @@
 //   Une liste partielle se lisait sinon comme « ce terrain n'existe pas ». L'appelant redemande ('loading' : aerodb n'émet aucun évènement).
 //   append(input, hits) : des propositions de plus SOUS celles de la liste ouverte (une réponse tardive) : la proposition surlignée ne bouge pas, les
 //   numéros se suivent ; sur une liste cachée, elle s'ouvre sous `input` ; rend le nombre de propositions ajoutées.
+//   reposition() : remet la liste OUVERTE sous son champ (ou au-dessus) après que l'écran a changé de taille (la carte de l'éditeur de route se replie ou grandit, la
+//   page défile), SANS la reconstruire : propositions, numéros et ligne surlignée restent ; rend vrai si une liste ouverte a été replacée. show() reconstruit et perd la surbrillance.
 //   resync() : remet les numéros et les propositions d'accord avec les boutons de la liste après qu'un appelant en a déplacé un.
 
 import './esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
@@ -157,6 +159,15 @@ export function createSuggestList(o) {
     activate(lit ? btns.indexOf(lit) : -1);
   }
 
+  /** Remet la liste ouverte à sa place après un changement de taille de l'écran, sans toucher à ses propositions ni à la surbrillance. */
+  function reposition() {
+    const el = box(),
+      label = st.input?.closest('label');
+    if (!el || el.hidden || !label) return false;
+    place(el, label);
+    return true;
+  }
+
   /** Choisit une valeur : le champ la reçoit (o.write), la liste se ferme, puis le champ reçoit l'évènement `input` comme une frappe
    *  (même chemin que la saisie) ; le focus reste où il était. */
   function pick(value) {
@@ -224,6 +235,7 @@ export function createSuggestList(o) {
     show,
     append,
     resync,
+    reposition,
     close,
     onKey,
     onFocusOut,
