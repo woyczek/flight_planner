@@ -25,6 +25,8 @@ MAX_FIELD = 80
 MIN_MAKER = 10                        # k-anonymat (Sécurisation, 12 nov. 2026) : la colonne CONSTRUCTEUR de constructeurs AMATEURS porte des NOMS DE PERSONNES PHYSIQUES (« NOM PRÉNOM ») : un constructeur n'est gardé que s'il est partagé par au moins 10 aéronefs du fichier, sinon il est laissé VIDE (l'écran dit « constructeur non précisé »)
 REG = re.compile(r'[A-Z0-9]{1,2}-[A-Z0-9]{2,6}|[A-Z0-9]{4,8}')      # « F-BHHH », « HB-ABC », « N12345 »
 OUT_NAME = 'fr_immat.json'
+PREFIX_MIN = 3                        # la complétion : au moins « F » et deux lettres (signes normalisés)
+PREFIX_MAX_ROWS = 5
 REPO_FOLDER = 'registry'               # sous data/ (le dépôt des données du groupe) : registry/fr_immat.json (SOG-0341)
 CREDIT = 'Registre français des immatriculations, DGAC'
 
@@ -198,31 +200,51 @@ def publish(local_dir, data_dir):
 
 
 _pub_cache = {}
+LFS_POINTER = b'version https://git-lfs.github.com/spec/'      # un POINTEUR git-lfs à la place du fichier (un clone sans « git lfs pull ») : quelques lignes de texte, jamais le registre
 
 
-def load_published(data_dir):
-    """Le registre PUBLIÉ dans le dépôt des données (`data_dir`/registry/fr_immat.json, SOG-0341), lu comme une entrée NON FIABLE (tout pilote peut écrire dans ce dépôt) : ni le dossier registry ni le fichier ne sont des liens (ni des jonctions) et le dossier réel reste sous le data/ réel ; taille bornée ; JSON, puis `rebuild`
-    (cinq colonnes, cellules bornées, k-anonymat recompté) ; la source est celle du code (CREDIT), jamais celle du fichier. { source, date, columns, rows } ou None (absent, lien, trop gros, illisible, imbriqué sur trop de niveaux — RecursionError —, refusé : jamais une exception, Sécurisation). Gardé en mémoire
-    tant que le fichier ne change pas."""
+def published_state(data_dir):
+    """(doc, raison) du registre PUBLIÉ : `doc` comme `load_published`, ou None avec une raison FERMÉE : 'absent' (aucun fichier), 'link' (le dossier ou le fichier est un lien : jamais suivi), 'too-big' (plus de MAX_BYTES), 'pointer' (un pointeur git-lfs à la place du fichier), 'damaged' (autre chose qu'un fichier, illisible, JSON qui ne se reconstruit pas). Jamais un chemin ni un nom de dossier : l'appelant ne peut pas en dire."""
     folder = os.path.join(data_dir, REPO_FOLDER)
     path = os.path.join(folder, OUT_NAME)
     try:
-        if _is_link(folder) or _is_link(path) or not os.path.isdir(folder) or os.path.normcase(os.path.realpath(folder)) != os.path.join(os.path.normcase(os.path.realpath(data_dir)), REPO_FOLDER):
-            return None
+        if not os.path.lexists(folder):
+            return None, 'absent'
+        if _is_link(folder) or os.path.normcase(os.path.realpath(folder)) != os.path.join(os.path.normcase(os.path.realpath(data_dir)), REPO_FOLDER):
+            return None, 'link'
+        if not os.path.isdir(folder):
+            return None, 'damaged'
+        if not os.path.lexists(path):
+            return None, 'absent'
+        if _is_link(path):
+            return None, 'link'
         st = os.stat(path)
-        if not os.path.isfile(path) or st.st_size > MAX_BYTES:
-            return None
+        if not os.path.isfile(path):
+            return None, 'damaged'
+        if st.st_size > MAX_BYTES:
+            return None, 'too-big'
+        if st.st_size <= 1024:
+            with open(path, 'rb') as f:
+                if f.read(len(LFS_POINTER)) == LFS_POINTER:
+                    return None, 'pointer'
     except OSError:
-        return None
+        return None, 'damaged'
     key = (path, st.st_mtime_ns, st.st_size)
     if _pub_cache.get('key') != key:
         try:
             with open(path, encoding='utf-8') as f:
                 rows, _blanked, date = rebuild(json.load(f))
         except (OSError, ValueError, RecursionError, MemoryError, RegistryError):
-            return None
+            return None, 'damaged'
         _pub_cache['key'], _pub_cache['doc'] = key, {'source': CREDIT, 'date': date, 'columns': list(WHITELIST), 'rows': rows}
-    return _pub_cache['doc']
+    return _pub_cache['doc'], None
+
+
+def load_published(data_dir):
+    """Le registre PUBLIÉ dans le dépôt des données (`data_dir`/registry/fr_immat.json, SOG-0341), lu comme une entrée NON FIABLE (tout pilote peut écrire dans ce dépôt) : ni le dossier registry ni le fichier ne sont des liens (ni des jonctions) et le dossier réel reste sous le data/ réel ; taille bornée ; JSON, puis `rebuild`
+    (cinq colonnes, cellules bornées, k-anonymat recompté) ; la source est celle du code (CREDIT), jamais celle du fichier. { source, date, columns, rows } ou None (absent, lien, trop gros, illisible, imbriqué sur trop de niveaux — RecursionError —, refusé : jamais une exception, Sécurisation). Gardé en mémoire
+    tant que le fichier ne change pas."""
+    return published_state(data_dir)[0]
 
 
 _cache = {}
@@ -248,9 +270,10 @@ def _norm_reg(s):
     return re.sub(r'[^A-Z0-9]', '', str(s).upper())
 
 
-def lookup(doc, reg=None, type_=None, limit=50):
+def lookup(doc, reg=None, type_=None, limit=50, prefix=False):
     """Les lignes du dérivé : `reg` (immatriculation, avec ou sans tiret : « F-BHHH », « FBHHH ») → ses lignes ; `type_` (mots du constructeur et du modèle, tous requis : « cessna 172 ») → les lignes dont constructeur + modèle les portent,
-    `limit` au plus. [{ reg, maker, model, serial, base }] ; jamais une colonne d'un tiers (le dérivé n'en a pas)."""
+    `limit` au plus. [{ reg, maker, model, serial, base }] ; jamais une colonne d'un tiers (le dérivé n'en a pas).
+    `prefix` (la complétion de la saisie, 31 déc. 2026) : les immatriculations qui COMMENCENT par `reg` normalisé (casse, tiret et espaces ignorés), au moins PREFIX_MIN signes, jamais avec un type : rien sinon."""
     out = []
     if doc is None:
         return out
@@ -258,8 +281,13 @@ def lookup(doc, reg=None, type_=None, limit=50):
     words = [w for w in re.split(r'\s+', str(type_ or '').lower().strip()) if w]
     if not want and not words:
         return out
+    if prefix and (len(want) < PREFIX_MIN or words):
+        return out
     for r in doc['rows']:
-        if want and _norm_reg(r[0]) != want:
+        if prefix:      # la forme des immatriculations est fixée (REG) : majuscules, chiffres et au plus un tiret
+            if not r[0].replace('-', '').startswith(want):
+                continue
+        elif want and _norm_reg(r[0]) != want:
             continue
         if words:
             hay = f'{r[1]} {r[2]}'.lower()

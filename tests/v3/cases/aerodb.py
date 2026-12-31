@@ -13417,14 +13417,14 @@ def k285(c):
         (d3 / 'local' / 'registry' / 'fr_immat.json').write_text(json.dumps({'schema': 1, 'source': RF.CREDIT, 'date': '2026-11-01', 'columns': list(RF.WHITELIST), 'rows': [['F-BHHH', 'CESSNA', '172 N', '1', 'PARIS']]}), encoding='utf-8')
         own = run3(reg='F-BHHH')
         c.eq((own['origin'], own['date'], [x['reg'] for x in own['rows']]), ('local', '2026-11-01', ['F-BHHH']), 'its own export is read first (origin: local)', what='local first')
-        # a published file that is a link, too big, not JSON or with other columns: absent, said as such
+        # a published file that is not JSON or with other columns is THERE but unreadable (31 Dec 2026, K3287: `unreadable: 'damaged'`, never `absent`); a file that is not there is absent
         for label, writer in (('not JSON', lambda p: p.write_text('{nope', encoding='utf-8')), ('other columns', lambda p: p.write_text(json.dumps({'columns': ['A'], 'rows': [['x']]}), encoding='utf-8')), ('absent', lambda p: p.unlink())):
             shutil_path = d3 / 'registry' / 'fr_immat.json'
             (d3 / 'local' / 'registry' / 'fr_immat.json').unlink(missing_ok=True)
             writer(shutil_path)
             RF._pub_cache.clear()
             r4 = run3(reg='F-BHHJ')
-            c.eq((r4.get('absent'), r4['rows']), (True, []), f'a published file that is {label}: nothing served, said absent', what=f'published {label}')
+            c.eq((r4.get('absent'), r4.get('unreadable'), r4['rows']), (True, None, []) if label == 'absent' else (None, 'damaged', []), f'a published file that is {label}: nothing served, said {"absent" if label == "absent" else "unreadable (damaged)"}', what=f'published {label}')
         # (7) Sécurisation: a published file nested on tens of thousands of levels raises RecursionError in json.load: None, never an exception (the verb must not fail for everyone); the same for the local derived file at publication
         deep = '[' * 60000 + ']' * 60000
         (d3 / 'local' / 'registry' / 'fr_immat.json').unlink(missing_ok=True)
@@ -13432,10 +13432,10 @@ def k285(c):
         RF._pub_cache.clear()
         try:
             r5 = run3(reg='F-BHHJ')
-            got = (r5.get('absent'), r5['rows'])
+            got = (r5.get('unreadable'), r5.get('absent'), r5['rows'])
         except Exception as e:      # noqa: BLE001 - what the case is about
             got = type(e).__name__
-        c.eq(got, (True, []), 'a published file nested on 60 000 levels: said absent, no exception (RecursionError is caught)', what='nested published')
+        c.eq(got, ('damaged', None, []), 'a published file nested on 60 000 levels: said unreadable (damaged), no exception (RecursionError is caught)', what='nested published')
         (d3 / 'local' / 'registry').mkdir(parents=True, exist_ok=True)
         (d3 / 'local' / 'registry' / 'fr_immat.json').write_text(deep, encoding='utf-8')
         try:
@@ -13463,7 +13463,7 @@ def k285(c):
         RF._pub_cache.clear()
         if made:
             r6 = run3(reg='F-BHHH')
-            c.eq((r6.get('absent'), r6['rows']), (True, []), f'data/registry is a {made} to another folder holding a good file: NOT read (absent), as publish refuses to write through it', what='folder link read')
+            c.eq((r6.get('absent'), r6.get('unreadable'), r6['rows']), (None, 'link', []), f'data/registry is a {made} to another folder holding a good file: NOT read (unreadable: link), as publish refuses to write through it', what='folder link read')
             os.rmdir(d3 / 'registry') if made == 'junction' else os.unlink(d3 / 'registry')
         else:
             c.ok(True, 'skipped', 'SKIPPED: no link can be created on this workstation: the folder-link reading counter-proof did not run')

@@ -12640,3 +12640,133 @@ def k3285(c):
     IL.main(['--lang', 'fr'], run=lambda cmd, **kw: (runs.append(cmd), subprocess.CompletedProcess(cmd, 0))[1], ask=ask_group, out=lambda *_: None, have_of=lambda names: {n: None for n in names}, admin=False,
             version=(3, 12, 8), managed=False, pip_of=lambda: True, platform='linux')
     c.eq((len(asked), len(runs), all('[o/N]' in q for q in asked)), (2, 0, True), 'the groups of installer_bibliotheques: Enter still refuses, « [o/N] » stays (the pilot launched this tool on purpose)', what='groups')
+
+
+@case('K3286', 'aircraft/registry, argument `prefix: true` (31 Dec 2026, the user: the aircraft search is a COMPLETION, not an Enter): the registrations that START with the normalised text (at least 3 signs once the dash and spaces are dropped), at most 5 rows, the five columns of the contract and nothing else (no `codes`), read-only, no network; without `prefix` nothing changes; the argument is closed (prefix is exactly true, with a reg, no type, limit 1 to 5)',
+      'K', static=True, tags=('launcher', 'data'),
+      rule='the user via the ergonomist, 31 Dec 2026: « ok pour la recherche dans le registre FR, mais il faut le faire en complétion, pas en appuyant sur entrée » : one question per keystroke from the completion list; a bounded, read-only verb',
+      designs=('standard',), screens=False)
+def k3286(c):
+    import importlib
+    import json
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    import registry_fr
+    RJ = importlib.import_module('regen_jobs')
+    if ('aircraft', 'registry') not in RJ.REGISTRY:
+        RJ.load_verbs()
+    fn, check = RJ.REGISTRY[('aircraft', 'registry')]
+    regs = ['F-AAAA', 'F-AAAB', 'F-AAAC', 'F-AAAD', 'F-AAAE', 'F-AAAF', 'F-AAAG', 'F-BHHH', 'F-BHHI', 'HB-ABC', 'N12345']
+    doc = {'schema': 1, 'source': registry_fr.CREDIT, 'date': '2026-12-01', 'columns': list(registry_fr.WHITELIST), 'rows': [[r, '', f'TYPE {i}', f'S{i}', 'LFXX'] for i, r in enumerate(regs)]}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = Path(td) / 'data'
+        (data / 'registry').mkdir(parents=True)
+        (data / 'registry' / 'fr_immat.json').write_text(json.dumps(doc), encoding='utf-8')
+        before = sorted(str(p.relative_to(td)) for p in Path(td).rglob('*'))
+        run = lambda **a: fn(RJ.Job('aircraft', 'registry', {}), check(a), {'data': str(data)})
+        got = {}
+        for k, a in (('f-aa', {'reg': 'f-aa', 'prefix': True}), ('FAAA', {'reg': 'FAAA', 'prefix': True}), ('F-BH', {'reg': 'F-BH', 'prefix': True}), ('full', {'reg': 'F-BHHH', 'prefix': True}),
+                     ('long', {'reg': 'F-BHHHX', 'prefix': True}), ('hb', {'reg': 'hb a', 'prefix': True}), ('n', {'reg': 'N123', 'prefix': True}), ('limit2', {'reg': 'F-AAA', 'prefix': True, 'limit': 2})):
+            r = run(**a)
+            got[k] = ([x['reg'] for x in r['rows']], r['count'], r['truncated'], sorted({tuple(sorted(x)) for x in r['rows']}))
+        five = [tuple(sorted(('reg', 'maker', 'model', 'serial', 'base')))]
+        c.eq(got, {'f-aa': (['F-AAAA', 'F-AAAB', 'F-AAAC', 'F-AAAD', 'F-AAAE'], 5, True, five), 'FAAA': (['F-AAAA', 'F-AAAB', 'F-AAAC', 'F-AAAD', 'F-AAAE'], 5, True, five),
+                   'F-BH': (['F-BHHH', 'F-BHHI'], 2, False, five), 'full': (['F-BHHH'], 1, False, five), 'long': ([], 0, False, []), 'hb': (['HB-ABC'], 1, False, five),
+                   'n': (['N12345'], 1, False, five), 'limit2': (['F-AAAA', 'F-AAAB'], 2, True, five)},
+             'the prefix is normalised (case, dash, spaces), the rows START with it, five rows at most (truncated says there are more), the five columns and nothing else', what='prefix rows')
+        c.eq([run(reg='BHH', prefix=True)['rows'], run(reg='AAB', prefix=True)['rows'], run(reg='HBABC', prefix=True)['count']], [[], [], 1], 'the prefix is a START, not a part of the registration: « BHH » is inside F-BHHH and finds nothing', what='start only')
+        import registry_models
+        real = registry_models.load_published
+        registry_models.load_published = lambda d: {('', 'TYPE 7'): ['C172']}
+        try:
+            with_codes, completion = run(reg='F-BHHH'), run(reg='F-BHHH', prefix=True)
+        finally:
+            registry_models.load_published = real
+        c.eq(('codes' in with_codes['rows'][0], 'codes' in completion['rows'][0]), (True, False), 'the equality keeps its `codes`; the completion rows are the five columns and nothing else', what='codes')
+        none = run(reg='F-AA')
+        c.eq((none['rows'], none['count']), ([], 0), 'without `prefix` the lookup is still an EQUALITY: « F-AA » is not a registration', what='no prefix')
+        eq = run(reg='fbhhh')
+        c.eq([x['reg'] for x in eq['rows']], ['F-BHHH'], 'without `prefix` nothing changes', what='equality')
+        lk = registry_fr.lookup(doc, 'FA', None, 5, prefix=True)
+        c.eq((lk, registry_fr.lookup(doc, 'F-AAA', 'type', 5, prefix=True)), ([], []), 'the lookup itself refuses two signs and a type with a prefix', what='lookup guard')
+        c.eq(sorted(str(p.relative_to(td)) for p in Path(td).rglob('*')), before, 'read-only: nothing is written', what='read-only')
+    c.eq([check({'reg': 'F-AA', 'prefix': True}), check({'reg': 'F-AA', 'prefix': True, 'limit': 3}), check({'reg': 'F-BHHH'}), check({'reg': 'F-BHHH', 'limit': 50}), check({'type': 'cessna 172'})],
+         [{'reg': 'F-AA', 'prefix': True, 'limit': 5}, {'reg': 'F-AA', 'prefix': True, 'limit': 3}, {'reg': 'F-BHHH', 'limit': 50}, {'reg': 'F-BHHH', 'limit': 50}, {'type': 'cessna 172', 'limit': 50}],
+         'the arguments: a prefix defaults to 5 rows; every call without `prefix` keeps its old answer', what='check ok')
+    c.eq([check(a) for a in ({'reg': 'FA', 'prefix': True}, {'reg': 'F-', 'prefix': True}, {'reg': 'F-A', 'prefix': False}, {'reg': 'F-AA', 'prefix': 'yes'}, {'reg': 'F-AA', 'prefix': 1}, {'prefix': True},
+                              {'reg': 'F-AA', 'type': 'cessna', 'prefix': True}, {'reg': 'F-AA', 'prefix': True, 'limit': 6}, {'reg': 'F-AA', 'prefix': True, 'limit': 0}, {'reg': 'F-AA', 'prefix': True, 'limit': True},
+                              {'reg': 'F-AA', 'prefix': True, 'x': 1}, {'reg': 'F-A A', 'prefix': True}, {'reg': 'F-AA', 'limit': 6, 'prefix': True})],
+         [None, None, None, None, None, None, None, None, None, None, None, {'reg': 'F-A A', 'prefix': True, 'limit': 5}, None],
+         'closed: prefix is exactly true, with a reg of at least 3 signs once normalised, no type, a limit of 1 to 5, no other key', what='check refused')
+    src = (c.root / 'tools' / 'regen' / 'registry.py').read_text(encoding='utf-8') + (c.root / 'tools' / 'registry_fr.py').read_text(encoding='utf-8')
+    c.ok(not re.search(r'urllib|socket|http\.client|requests', src), '', 'the verb and its reader have no network at all')
+
+
+@case('K3287', 'aircraft/registry: « could not be read » is not « absent » (31 Dec 2026): no file at all = `absent: true`; a file that is there but cannot be used = `unreadable` with a CLOSED reason (`pointer` for a git-lfs pointer in place of the file, `link`, `too-big`, `damaged`), never a path nor a folder name; a good file answers as before',
+      'K', static=True, tags=('launcher', 'data'),
+      rule='the ergonomist, 31 Dec 2026 (the registry « misses often » at the user\'s): the screen says « Le registre français n\'a pas pu être lu. » instead of « non déposé » when the file exists but cannot be read',
+      designs=('standard',), screens=False)
+def k3287(c):
+    import importlib
+    import json
+    import tempfile
+    sys.path.insert(0, str(c.root / 'tools'))
+    import registry_fr
+    RJ = importlib.import_module('regen_jobs')
+    if ('aircraft', 'registry') not in RJ.REGISTRY:
+        RJ.load_verbs()
+    fn, check = RJ.REGISTRY[('aircraft', 'registry')]
+    good = {'schema': 1, 'source': registry_fr.CREDIT, 'date': '2026-12-01', 'columns': list(registry_fr.WHITELIST), 'rows': [['F-BHHH', '', '172 N', '1', 'LFPN']]}
+    pointer = 'version https://git-lfs.github.com/spec/v1\noid sha256:' + '0' * 64 + '\nsize 3800000\n'
+    cases = {'absent': None, 'pointer': pointer, 'damaged json': '{not json', 'damaged columns': json.dumps({'columns': ['a'], 'rows': []}), 'damaged empty': json.dumps({**good, 'rows': []}),
+             'damaged nested': '[' * 100000, 'good': json.dumps(good)}
+    got, leaks = {}, []
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        for name, text in cases.items():
+            data = Path(td) / name.replace(' ', '_') / 'data'
+            data.mkdir(parents=True)
+            if text is not None:
+                (data / 'registry').mkdir()
+                (data / 'registry' / 'fr_immat.json').write_text(text, encoding='utf-8')
+            r = fn(RJ.Job('aircraft', 'registry', {}), check({'reg': 'F-BHHH'}), {'data': str(data)})
+            got[name] = (r.get('absent'), r.get('unreadable'), [x['reg'] for x in r['rows']])
+            leaks.append(any(w in json.dumps(r) for w in (td, 'fr_immat', 'registry/', 'registry\\')))
+        c.eq(got, {'absent': (True, None, []), 'pointer': (None, 'pointer', []), 'damaged json': (None, 'damaged', []), 'damaged columns': (None, 'damaged', []), 'damaged empty': (None, 'damaged', []),
+                   'damaged nested': (None, 'damaged', []), 'good': (None, None, ['F-BHHH'])},
+             'no file: absent; a git-lfs pointer: unreadable/pointer; an unusable file: unreadable/damaged; a good file answers as before', what='states')
+        c.ok(not any(leaks), leaks, 'never a path, nor a folder or file name, in the answer')
+        # too big (the bound lowered for the test), a folder in place of the file, a link (stubbed: no symlink here), the local derived file
+        data = Path(td) / 'big' / 'data'
+        (data / 'registry').mkdir(parents=True)
+        (data / 'registry' / 'fr_immat.json').write_text(json.dumps(good) + ' ' * 400, encoding='utf-8')
+        keep = registry_fr.MAX_BYTES
+        registry_fr.MAX_BYTES = 200
+        try:
+            big = fn(RJ.Job('aircraft', 'registry', {}), check({'reg': 'F-BHHH'}), {'data': str(data)})
+        finally:
+            registry_fr.MAX_BYTES = keep
+        c.eq((big.get('unreadable'), big.get('absent'), big['rows']), ('too-big', None, []), 'a file over the bound: unreadable/too-big', what='too big')
+        d2 = Path(td) / 'dir' / 'data'
+        (d2 / 'registry' / 'fr_immat.json').mkdir(parents=True)
+        r = fn(RJ.Job('aircraft', 'registry', {}), check({'reg': 'F-BHHH'}), {'data': str(d2)})
+        c.eq((r.get('unreadable'), r.get('absent')), ('damaged', None), 'a folder in place of the file: unreadable/damaged', what='dir')
+        d3 = Path(td) / 'lnk' / 'data'
+        (d3 / 'registry').mkdir(parents=True)
+        (d3 / 'registry' / 'fr_immat.json').write_text(json.dumps(good), encoding='utf-8')
+        real = registry_fr._is_link
+        registry_fr._is_link = lambda p: str(p).endswith('fr_immat.json')
+        try:
+            r = fn(RJ.Job('aircraft', 'registry', {}), check({'reg': 'F-BHHH'}), {'data': str(d3)})
+        finally:
+            registry_fr._is_link = real
+        c.eq((r.get('unreadable'), r['rows']), ('link', []), 'the file is a link: unreadable/link (never followed)', what='link')
+        d4 = Path(td) / 'loc' / 'data'
+        (d4 / 'local' / 'registry').mkdir(parents=True)
+        (d4 / 'local' / 'registry' / 'fr_immat.json').write_text('{not json', encoding='utf-8')
+        r = fn(RJ.Job('aircraft', 'registry', {}), check({'reg': 'F-BHHH'}), {'data': str(d4)})
+        c.eq((r.get('unreadable'), r.get('absent')), ('damaged', None), 'a damaged LOCAL derived file with nothing published: unreadable/damaged, not absent', what='local')
+        (d4 / 'registry').mkdir()
+        (d4 / 'registry' / 'fr_immat.json').write_text(json.dumps(good), encoding='utf-8')
+        r = fn(RJ.Job('aircraft', 'registry', {}), check({'reg': 'F-BHHH'}), {'data': str(d4)})
+        c.eq((r.get('origin'), [x['reg'] for x in r['rows']], r.get('unreadable')), ('published', ['F-BHHH'], None), 'a damaged local file with a good published one: the published one answers, as before', what='fallback')
+    c.eq(sorted(registry_fr.published_state(str(Path('.').resolve()))[1:]) in (['absent'],), True, 'published_state says (doc, reason)', what='state api')
