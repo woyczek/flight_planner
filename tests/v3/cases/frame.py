@@ -30884,3 +30884,49 @@ def k3651(c):
          'the pilot gone, three times: the line says it each time, with its link, the text kept (red before: only the first time)', what='left')
     c.eq(o['inside'], [said] * 2, 'Enter in the field, twice: the list says it each time (red before: never, said once already)', what='inside')
     c.check_errors()
+
+
+_K3652_JS = r"""async () => {
+  const { createAircraftField } = await import('/frame/lib/aircraft_field.js');
+  const out = {};
+  for (const [lang, i] of [['fr', 0], ['en', 1], ['de', 2], ['es', 3]]) {
+    const root = document.createElement('div');
+    root.innerHTML = '<label><input data-k="zz"></label><div data-acsug hidden></div><div data-acreg hidden></div><button data-away>x</button>';
+    document.body.append(root);
+    const f = createAircraftField({ ctx: { t: r => r[i], lang, level: 2, aerodb: { aircraft: () => null } }, body: () => root, gone: () => false,
+      key: 'zz', value: () => 'F-OLDX', pick: () => {}, clear: () => {}, registry: async () => null,
+      fleet: () => [{ registration: 'F-ABCD', type: 'XQ43', callsign: '' }] });
+    const input = root.querySelector('input'), line = root.querySelector('[data-acreg]'), wait = ms => new Promise(r => setTimeout(r, ms));
+    const leave = async (text) => { input.value = text; input.focus(); root.querySelector('[data-away]').focus();
+      await f.onFocusOut({ target: input, relatedTarget: null }); await wait(200); };
+    const o = out[lang] = {};
+    await leave('qqqq'); o.say = [line.textContent.trim(), input.value, line.hidden];
+    await leave('<b>x</b>' + 'y'.repeat(40)); o.long = [line.textContent.trim(), line.querySelectorAll('b').length];
+    input.value = 'q'; f.onInput({ target: input }); o.typing = [line.textContent.trim(), line.hidden];
+    await leave('f-abcd'); o.exact = [line.textContent.trim(), input.value];
+    await leave(''); o.empty = line.textContent.trim();
+    f.stop(); root.remove();
+  }
+  return out;
+}"""
+
+_K3652_SAY = {
+    'fr': 'Aucun aéronef ne correspond à « {q} ».', 'en': 'No aircraft matches “{q}”.',
+    'de': 'Kein Luftfahrzeug passt zu „{q}“.', 'es': 'Ninguna aeronave coincide con «{q}».'}
+
+
+@case('K3652', 'A field exit that THROWS AWAY what the pilot typed says so: a text that gives no exact proposition and is not a French registration '
+      '(« qqqq ») leaves the aircraft of the flight in the field and the line under the field says « No aircraft matches “qqqq”. » in the word of the list, the '
+      'text put by textContent and bounded; an exact text, an empty field or a keystroke: no such line', 'F',
+      tags=('frame', 'aircraft'), designs=('standard',),
+      rule="Features, 31 Dec 2026, decided by the ergonomist (« a field exit that throws away what the pilot typed says so », same word as the list: TX.noHit); invented data")
+def k3652(c):
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    o = c.js(_K3652_JS)
+    for lang, say in _K3652_SAY.items():
+        r = o[lang]
+        c.eq(r['say'], [say.replace('{q}', 'QQQQ'), 'F-OLDX', False], f'{lang}: the text thrown away is said under the field, the aircraft of the flight again (red before: no line)',
+             what=f'{lang} say')
+        c.eq(r['long'], [say.replace('{q}', ('<B>X</B>' + 'Y' * 40)[:24]), 0], f'{lang}: the text is bounded to 24 signs and put as text, never as markup', what=f'{lang} long')
+        c.eq([r['typing'], r['exact'], r['empty']], [['', True], ['', 'F-ABCD'], ''], f'{lang}: a keystroke, an exact text and an empty field: no such line', what=f'{lang} none')
+    c.check_errors()
