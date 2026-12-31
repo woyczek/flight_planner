@@ -1158,6 +1158,19 @@ removal left the 119 paths of the state. What this does not prove: the windows o
 silent: the sentence is read in the log of `msiexec`, not on a screen), an upgrade between two real versions whose
 files differ by more than one, and a Windows on an Intel or AMD machine.
 
+**What Windows shows when the installer is opened: job « screen »** (`windows_screen.ps1`, 31 December 2026, asked
+by the ergonomist: the release page names a button of Windows only if a machine showed it). On the Windows 11
+image, the installer of the run is copied into the downloads folder of the account, given the mark a browser
+writes on a file it took (the stream `Zone.Identifier`, zone 3; the mark is added, never removed) and opened as a
+double-click opens it, by a program of its own. At three moments the job lists every window that appeared, with
+the words and the buttons a screen reader gets from it, and keeps a picture of the screen (artifact
+`sog-suite-windows-screen`, seven days). **It never answers a window and sends no key**; it stops the programs
+it started and fails if the suite is installed at the end. It also prints the settings of Windows that decide
+what is shown, and changes none. Limits, all of them: the account is the account of the machine, an
+administrator; the image is GitHub's, in English; the reading is made once. It does not prove what a pilot's
+Windows shows, it is never an advice to him, and no tutorial may use it to teach a way round a protection. **Not
+run yet**: whether a job of GitHub has a desktop to show at all is the first thing its run will say.
+
 Three things follow the remarks on that commit: the artifact of the following package is kept one day, not seven
 (it only goes from a job to another); that package says « TRIAL ONLY, not a version of the suite » in its own
 summary, which the check of the build reads back; and the walk of the state never enters a link (a junction is
