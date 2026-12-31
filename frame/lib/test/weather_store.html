@@ -155,6 +155,16 @@
           if (opts.delay) await new Promise(r => setTimeout(r, opts.delay));
           if (v === 'throw') throw new Error(
             'socket hang up'); // une panne sans code HTTP ni marque du relais (délai dépassé, connexion coupée)
+          if (typeof v === 'string' && v.startsWith('off-')) return new Response(
+            null, { // le relais marque aussi les pannes APRÈS l'envoi (tools/launch.py : timeout, reset, refused) : hors ligne + sa raison
+              status: 503,
+              headers: {
+                'x-sog-offline': '1',
+                ...(v.slice(4) ? {
+                  'x-sog-reason': v.slice(4)
+                } : {})
+              }
+            });
           if (v === 'busy') return new Response(
             null, { // le relais du lanceur sans place : 503, X-SOG-Reason: busy, Retry-After 2 (launch.py)
               status: 503,
@@ -863,7 +873,8 @@
       });
       const n0 = await S.w.sigmet(BOTH).then(() => null, e => e);
       ck('sigmet sans lanceur : lève « injoignable » (comme TAF et METAR), rien gardé', n0?.unreachable === true && ![...S.data.m.keys()]
-        .some(k => /sigmet/.test(k)), String(n0));
+        .some(k => /sigmet\/(isigmet|airsigmet|rest)\.json/.test(k)), String(n0)
+      ); // ni copie ni repos (l'heure de l'essai, elle, est reprise : tried.json)
       S = mk({
         launcher: true,
         sig: both
@@ -1165,6 +1176,104 @@
         w1.items.length === 2 && w2.items.length === 2 && nThrow === 4 && sigCalls(S).length === nThrow && (await S.data.get(
           'cache/weather/sigmet/rest.json'))?.isigmet?.until > clock.t,
         JSON.stringify([w1.items.length, w2.items.length, nThrow, sigCalls(S).length]));
+      // une panne APRÈS l'envoi, marquée hors ligne par le relais avec sa raison (timeout, reset, refused), est une panne de l'hôte : repos de 30 min ; hors ligne sans ces raisons, jamais
+      const restAfter = async reason => {
+        const X = mk({
+          launcher: true,
+          sig: both
+        });
+        clock.t = t0;
+        await X.w.sigmet(BOTH);
+        clock.t = t0 + 31 * 60e3;
+        X.net.opts.sig = {
+          isigmet: 'off-' + reason,
+          airsigmet: 'off-' + reason
+        };
+        await X.w.sigmet(BOTH).then(() => null, e => e);
+        const n = sigCalls(X).length;
+        await new Promise(r => setTimeout(r, 3100)); // l'échec récent est partagé 3 s en temps réel (SOG-0874)
+        clock.t = t0 + 33 * 60e3;
+        await X.w.sigmet(BOTH).then(() => null, e => e);
+        return [n, sigCalls(X).length, !!(await X.data.get('cache/weather/sigmet/rest.json'))?.isigmet?.until];
+      };
+      const ra = []; // l'une après l'autre : l'horloge du banc est partagée
+      for (const reason of ['timeout', 'reset', 'refused', '']) ra.push(await restAfter(reason));
+      ck('sigmet pages : une panne après l\'envoi marquée hors ligne par le relais (timeout, reset, refused) pose le repos de 30 min ; hors ligne sans ces raisons : aucun repos, la demande suivante repart',
+        JSON.stringify(ra.slice(0, 3)) === JSON.stringify([
+          [4, 4, true],
+          [4, 4, true],
+          [4, 4, true]
+        ]) && ra[3][0] === 4 && ra[3][1] === 6 && ra[3][2] === false, JSON.stringify(ra));
+      // le repos est FUSIONNÉ à l'écriture : une autre page l'a écrit pendant la lecture, rien n'est perdu
+      S = mk({
+        launcher: true,
+        sig: {
+          isigmet: ISO,
+          airsigmet: 500
+        },
+        delay: 200
+      });
+      clock.t = t0;
+      const mer = S.w.sigmet(BOTH);
+      await new Promise(r => setTimeout(r, 60));
+      await S.data.put('cache/weather/sigmet/rest.json', {
+        isigmet: {
+          until: t0 + 20 * 60e3,
+          status: 500
+        }
+      });
+      await mer;
+      const mf = await S.data.get('cache/weather/sigmet/rest.json');
+      ck('sigmet pages : le repos est fusionné à l\'écriture : celui qu\'une autre page a posé pendant la lecture n\'est pas perdu', !!mf
+        ?.airsigmet?.until && mf?.isigmet?.until === t0 + 20 * 60e3, JSON.stringify(mf));
+      // l'essai est horodaté AVANT la demande (une page fermée en route perd l'écriture de la réponse), et seule la lecture d'office attend 30 min après un essai : un geste part
+      S = mk({
+        launcher: true,
+        sig: both,
+        delay: 300
+      });
+      clock.t = t0;
+      const fly = S.w.sigmet(BOTH);
+      await new Promise(r => setTimeout(r, 80));
+      const tried = await S.data.get('cache/weather/sigmet/tried.json');
+      ck('sigmet pages : l\'essai est horodaté AVANT la demande (la réponse est encore en route : aucune copie, mais l\'heure de l\'essai est écrite)',
+        tried?.isigmet === t0 && tried?.airsigmet === t0 && !S.data.m.has('cache/weather/sigmet/isigmet.json'), JSON.stringify([tried, S
+          .data.m.has('cache/weather/sigmet/isigmet.json')
+        ]));
+      await fly;
+      S = mk({
+        launcher: true,
+        sig: both
+      });
+      clock.t = t0;
+      await S.data.put('cache/weather/sigmet/tried.json', {
+        isigmet: t0 - 60e3,
+        airsigmet: t0 - 60e3
+      });
+      const au = await S.w.sigmet({
+        ...BOTH,
+        auto: true
+      }).then(() => null, e => e);
+      const nAuto = sigCalls(S).length;
+      const ge = await S.w.sigmet(BOTH).then(r => r, e => e),
+        nGe = sigCalls(S).length;
+      clock.t = t0 + 31 * 60e3;
+      const au2 = await S.w.sigmet({
+        ...BOTH,
+        auto: true
+      }).then(r => r, e => e);
+      S = mk({
+        launcher: true,
+        offline: true
+      });
+      clock.t = t0;
+      await S.w.sigmet(BOTH).then(() => null, e => e);
+      const gone = await S.data.get('cache/weather/sigmet/tried.json');
+      ck('sigmet pages : un essai qui n\'a pas atteint l\'hôte (hors ligne sans raison, injoignable, relais occupé) rend son heure : la lecture d\'office n\'attend pas 30 min pour rien',
+        !gone?.isigmet && !gone?.airsigmet, JSON.stringify(gone));
+      ck('sigmet pages : la lecture d\'office attend 30 min après un essai (aucune demande, `paused`) ; un geste du pilote part ; l\'essai a 30 min : la lecture d\'office part',
+        au?.paused === true && nAuto === 0 && ge?.items?.length === 2 && nGe === 2 && au2?.items?.length === 2, JSON
+        .stringify([au?.paused, nAuto, ge?.items?.length, nGe, au2?.items?.length || String(au2)]));
       // S3 : `families`, défaut isigmet SEUL
       S = mk({
         launcher: true,

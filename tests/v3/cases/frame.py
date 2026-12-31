@@ -26099,7 +26099,7 @@ def k3669(c):
     rows = [str(x) for x in (c.js('window.__weatherBench.rows') or [])]
     pages = [x for x in rows if x.split(' ', 1)[-1].startswith('sigmet pages')]
     bad = [x for x in pages if x.startswith('FAIL')][:3]
-    c.ok(len(pages) == 3 and not bad, f'{len(pages)} rows of « sigmet pages », failures: {bad}', 'the three assertions of the corrections hold (one reading for two pages, the rest shared, the failure with no code at rest)')
+    c.ok(len(pages) == 8 and not bad, f'{len(pages)} rows of « sigmet pages », failures: {bad}', 'the assertions of the corrections hold (one reading for two pages, the rest shared and merged, the failure with no code or a relay mark timeout/reset/refused at rest, the attempt stamped before the request, the automatic reading waiting 30 min)')
 
 
 # ------------------------------------------------------------------------------------------------------ K3077
