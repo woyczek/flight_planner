@@ -31285,3 +31285,34 @@ def k3655(c):
          'already proposed: the line under the field with its gesture, the register NOT asked again (red before: asked at the exit)', what='proposed')
     c.eq([o['other'][1:], o['otherCalls']], [[1, 'FQDAB'], {'rows': ['F-QDAA', 'F-QDAB'], 'reg': ['F-QDAB']}], 'an answer without its sentence: asked as before', what='other')
     c.check_errors()
+
+
+_SIGMET_WORDS = [
+    'SIGMET\u202f: d’office dès que le vol a une route, au plus toutes les {m}\u00a0min',
+    'SIGMET: automatically as soon as the flight has a route, at most every {m}\u00a0min',
+    'SIGMET: automatisch, sobald der Flug eine Route hat, höchstens alle {m}\u00a0min',
+    'SIGMET: automáticamente en cuanto el vuelo tiene una ruta, como máximo cada {m}\u00a0min']
+
+
+@case('K3695', 'Settings › Administration › « Sites que la suite peut contacter »: the line of aviationweather.gov carries a mention « SIGMET: automatically as soon as the flight has a route, at most every 30 min » (the four words of the ergonomist), on THAT host only, under the mark of the launcher; the « 30 » and the host are READ from the frame (`SIGMET_TTL_MS`, `SIGMET_HOST` of frame/lib/weather_store.js), never written in Settings (the frame\'s own constants say 30 min and aviationweather.gov)', 'K',
+      langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('settings', 'data'),
+      rule='the ergonomist, 31 Dec 2026: a SIGMET read is a PAGE read relayed by the launcher (not a verb of the launcher: no « Lu par le lanceur » line); the mention is drawn only with the commit that reads the SIGMETs by itself (same train, never before)')
+def k3695(c):
+    import shutil
+    import subprocess
+    for i, lang in enumerate(['fr', 'en', 'de', 'es']):
+        c.eq(tx('frame/settings/launcher.js', 'hostsSigmet', lang), _SIGMET_WORDS[i], 'the words of the mention, as given', what=f'hostsSigmet {lang}')
+        c.ok('{m}' in _SIGMET_WORDS[i] and not re.search(r'\b30\b', tx('frame/settings/launcher.js', 'hostsSigmet', lang)), lang, 'the number is a parameter, never written in the words (' + lang + ')')
+    src = (ROOT / 'frame/settings/launcher.js').read_text(encoding='utf-8')
+    block = src[src.index('const sigmetFacts'):src.index('/** Volet « Sites que la suite')]
+    c.ok('SIGMET_TTL_MS' in block and 'SIGMET_HOST' in block and 'frame/lib/weather_store.js' in block and not re.search(r'\b30\b|aviationweather', block), block[:300], 'the minutes and the host are read from the frame\'s module, none written in Settings')
+    c.ok('sig && h === sig.host' in src and 'data-sigmet' in src, '', 'the mention is drawn on the host of the frame\'s SIGMET only')
+    c.ok('hostsSigmet' not in ''.join(re.findall(r"id: 'launcher'[^}]*", src)), '', 'no « Lu par le lanceur » row says it (a page read, not a verb of the launcher)')
+    node = shutil.which('node')
+    c.ok(bool(node), 'no node', 'node is here (this case needs it)')
+    script = "import(process.argv[2]).then(m=>console.log(JSON.stringify([m.SIGMET_TTL_MS,m.SIGMET_HOST])))"
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / 'k3695.mjs').write_text(script, encoding='utf-8')
+        r = subprocess.run([node, str(Path(tmp) / 'k3695.mjs'), (ROOT / 'frame/lib/weather_store.js').as_uri()], capture_output=True, text=True, timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-300:], 'the frame\'s module is readable by Settings')
+    c.eq(json.loads(r.stdout.strip().splitlines()[-1]), [1800000, 'aviationweather.gov'], 'the frame says 30 min and aviationweather.gov (the mention reads them)', what='frame constants')
