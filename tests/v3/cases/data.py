@@ -753,6 +753,8 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
             return 'jxp'
         if s == 'stats':   # SOG-0521 (1): the job stats/output, here « use-root »
             return 'jso'
+        if s == 'engine' and v == 'plan' and st.get('engine') is not None:   # 31 Dec 2026: the read of the compiled module of the route engine (st['engine']: its RESULT, a dict or a function of the args; the case changes it between two reads)
+            return 'jen'
         if s == 'base' and v in ('space', 'chartcache') and st.get('space') is not None:   # SOG-0903: `space` is the RESULT of the read-only base/space (a dict, or a function), LIVE; `chartcache` answers purge / limit through `st['chartcache'](args)`
             return 'jsp' if v == 'space' else 'jcc'
         if s == 'base' and v == 'charts' and st.get('charts_local') is not None:   # SOG-0843: the state of the charts of the workstation (base/charts local) is a read of its own
@@ -967,6 +969,12 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
                     if want is not None and isinstance(res, dict) and isinstance(res.get('zones'), dict):
                         res = {**res, 'zones': {k: v for k, v in res['zones'].items() if k in want}}
                     body = {'id': 'jsc', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': 'zones', 'log': [], 'result': res, 'zones': {}}
+            elif post and post.get('set') == 'engine' and post.get('verb') == 'plan' and st.get('engine') is not None:
+                res = st['engine']
+                if callable(res):
+                    res = res(post.get('args') or {})
+                st.setdefault('engine_reads', []).append(post.get('args'))
+                body = {'id': 'jen', 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': res, 'zones': {}}
             elif post and post.get('verb') == 'status' and post.get('set') in ('proc', 'vfr', 'aircraft', 'pdf') and st.get('setstate') is not None:
                 res = st['setstate'].get(post['set'])   # the state verbs of the other sets (SOG-0119: proc/status, vfr/status, aircraft/status): a dict, or a function of the args
                 if callable(res):

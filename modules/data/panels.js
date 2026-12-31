@@ -113,6 +113,9 @@ import {
   xplaneFill
 } from './xplane.js';
 import {
+  engineHtml
+} from './engine.js'; // le pli « Moteur de route », redessiné par redrawPanel
+import {
   packageUpdateHtml
 } from './package.js';
 
@@ -1266,7 +1269,9 @@ function redrawPanel(box) {
       const inner = xplaneCardInner();
       box.hidden = !inner;
       box.innerHTML = inner;
-    } else box.innerHTML = box.matches('[data-mycov-box]') ? myCovInner() : setInner(
+    } else if (box.matches('[data-engine-box]')) box.innerHTML =
+      engineHtml(); // le pli « Moteur de route » (engine.js) : sa réponse arrive après le premier dessin de l'écran, sa prise change son état
+    else box.innerHTML = box.matches('[data-mycov-box]') ? myCovInner() : setInner(
       panelId(box));
     box.querySelectorAll('[data-sheet]').forEach((e, i) => {
       if (inner[i]) e.scrollTop = inner[i][0];
@@ -1287,7 +1292,8 @@ function redrawPanel(box) {
 export function renderBuild() {
   renderPublish(); // le bouton « Publier » suit la construction (et l'inverse) : un seul point de redessin pour tous les panneaux
   if (!S?.body || !S.d) return;
-  for (const box of S.body.querySelectorAll('[data-build], [data-set-panel], [data-mycov-box], [data-personal-card], [data-xplane-card]'))
+  for (const box of S.body.querySelectorAll(
+      '[data-build], [data-set-panel], [data-mycov-box], [data-personal-card], [data-xplane-card], [data-engine-box]'))
     redrawPanel(box);
   refreshFoldStates
     (); // la ligne repliée de chaque jeu suit son travail (« en cours » pendant qu'il tourne, SOG-0929 e), sans attendre un dessin complet de l'écran

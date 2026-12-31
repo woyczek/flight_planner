@@ -4569,6 +4569,26 @@ def k3269(c):
     c.ok(any('complément refusé' in l for l in journal) and not any('recompil' in l for l in journal), '\n'.join(journal)[:300], 'the detail of a refusal goes to the journal, never « recompiler »', what='journal')
 
 
+@case('K3276', 'Données › the fold « Moteur de route » (modules/data/engine.js) is DRAWN when the answer of engine/plan arrives after the first drawing of the screen, and it follows the state after a take (a read again): renderBuild redraws its box (panels.js redrawPanel, [data-engine-box]); '
+      'absent: the fold under the line Route with the two gestures; placed: the state line alone, no gesture',
+      'K', tags=('data', 'launcher'), langs4=True, designs=('standard',), screens=False, phone=False, night=False,
+      rule='the tests session (31 Dec 2026): « le pli n\'est pas dessiné quand la réponse d\'engine/plan arrive après le premier dessin (renderBuild ne redessine pas [data-engine]) et ne se met pas à jour après une prise ; K3270 ne le voit pas »')
+def k3276(c):
+    import importlib
+    D = importlib.import_module('cases.data')
+    absent = {'ok': True, 'draw': True, 'state': 'absent', 'file': 'route-core-1.0.0-windows-x86_64.zip'}
+    st = D._l102_open(c, extra_verbs=['engine/plan', 'engine/take'], st_set={'engine': dict(absent)})
+    c.until("!!document.querySelector('[data-engine]')", timeout=20000, what='the fold appears once the answer of engine/plan has arrived (after the first drawing)')
+    c.eq(c.js("(e => [e.dataset.engineState, e.querySelectorAll('[data-act=engine-take], [data-act=engine-choose]').length, !!e.querySelector('[data-engine-file]')])(document.querySelector('[data-engine]'))"),
+         ['absent', 2, True], 'absent: the file expected, the two gestures (take the downloaded file, choose the file)', what='absent')
+    st['engine'] = {'ok': True, 'draw': True, 'state': 'placed', 'file': absent['file']}      # a take succeeded: the launcher now says « placed »
+    c.js("import('/modules/data/engine.js').then(m => m.engineRead())")
+    c.until("document.querySelector('[data-engine]')?.dataset.engineState === 'placed'", timeout=15000, what='the fold follows the new state after the read that follows a take')
+    c.eq(c.js("document.querySelectorAll('[data-engine] [data-act=engine-take], [data-engine] [data-act=engine-choose]').length"), 0, 'placed: the state line alone, no gesture', what='placed')
+    c.ok(len(st.get('engine_reads', [])) >= 2, st.get('engine_reads'), 'the launcher was asked twice (the opening, then after the take)')
+    c.eq(c.count('[data-engine-box]'), 1, 'one box, redrawn in place (never a second fold)', what='one box')
+
+
 @case('K3270', 'Données › groupe des procédures, le pli « Moteur de route » (modules/data/engine.js): not drawn without a launcher that knows the verbs or when the launcher has nothing to give; drawn on the line of the ways '
       '(existing labels, the link of the publisher’s page): absent and not recognised with the description, the expected file and the two ways (orange edge only for « not recognised »), placed and loaded as one line of '
       'state without chevron nor body; closed to begin with; gestures only on a real click, one job for two touches, `{ from }` and nothing else; every refusal the closed sentence of its code; the chosen file '
@@ -4680,8 +4700,9 @@ console.log(JSON.stringify(out));
          {k: (True, True, [True, True, True], False, False) for k in ('absent', 'unrecognised')},
          'the description, « Fichier attendu : « name ». », the three existing labels (nothing renamed), never « page de la version », no path', what='body')
     c.eq([out['fold'], out['foldOpen'], out['working']], [[True, False], True, [True, True]], 'closed to begin with, an opening by hand is kept, the two buttons are greyed while an operation runs', what='fold')
-    c.eq([out['noPlan'], out['noVerbs'], out['noTake'], out['level1'], out['level2'], out['level1calls']], ['', '', '', [False, ''], True, 0],
-         'not drawn: nothing to give (the installed form, a system off the table, a module compiled here), no verbs, no verb `engine/take`, level 1; the chapter is at level 2', what='not drawn')
+    box = '<div data-chapter="route-engine" data-engine-box></div>'      # the box stays (renderBuild redraws it when engine/plan answers), the fold is not in it
+    c.eq([out['noPlan'], out['noVerbs'], out['noTake'], out['level1'], out['level2'], out['level1calls']], [box, box, box, [False, ''], True, 0],
+         'not drawn (an empty box, no fold): nothing to give (the installed form, a system off the table, a module compiled here), no verbs, no verb `engine/take`, level 1; the chapter is at level 2', what='not drawn')
     c.eq([out['readSent'][0], out['readSent'][1]], [[['regen/job', 'engine', 'plan', {}]], {'state': 'absent', 'file': name}], 'the page asks the state with `{}` only and keeps { state, file }', what='read')
     c.eq(out['readHostile'], [None] * 6, 'nothing to give, an unknown state, a file name that has not the closed form, a path, a refusal, no answer: nothing is drawn', what='hostile read')
     c.eq([out['untrusted'], out['take'][0], out['take'][1], out['take'][2]],

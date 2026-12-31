@@ -114,7 +114,9 @@ export function engineHtml() {
   })}</section>`;
 }
 /** Le pli du chapitre `route-engine` (niveau de la table de meta.js) : rien au-dessous de ce niveau. */
-export const engineChapter = () => chap('route-engine', engineHtml());
+export const engineChapter = () => chap('route-engine',
+  `<div data-engine-box>${engineHtml()}</div>`
+); // dans sa boîte : renderBuild la redessine (panels.js redrawPanel) quand la réponse d'engine/plan arrive après le premier dessin, et après une prise
 /** La prise : engine/take `{ from }`, un seul à la fois ; la réussite est une notification et l'état est relu, un refus est une notification à phrase fermée par code (le code précis est au journal du lanceur). */
 async function take(me, from) {
   const m = eng();
