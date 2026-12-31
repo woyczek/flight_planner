@@ -60,7 +60,14 @@ RELEASE_PAGE = os.path.join(HERE, 'release_page.md')
 RELEASE_MARKS = ('@version@', '@site@', '@repo@')
 RELEASE_NOTES = '/blob/v@version@/docs/VERSION.md'   # sous @repo@ : les notes de version du tag
 RELEASE_TUTORIALS = '/blob/v@version@/docs/tutorial/'   # sous @repo@ : les tutoriels du tag, en Markdown, dans les quatre langues
+# Variante macOS de la page (interrupteur MACOS_PKG de release.yml) : une ligne qui COMMENCE par cette marque n'existe que si
+# l'installeur macOS est joint. Éteint : la ligne entière part. Allumé : la marque part, le reste de la ligne reste. Une ligne
+# NUE (rien après la marque) dit « mots attendus » : elle tient la place de la variante tant que personne n'a lu l'installeur
+# sur un vrai Mac, et l'interrupteur ne peut pas s'allumer dessus (refus au tag).
+RELEASE_MACOS = '@macos@'
 RELEASE_ROWS = {                          # le tableau de tête : un tutoriel par ligne, le mot de son lien dans l'ordre de LANGS
+    'installation.windows': ('Installer, mettre à jour', 'Install, update', 'Installieren, aktualisieren', 'Instalar, actualizar'),
+    'installation.linux': ('Installer, mettre à jour', 'Install, update', 'Installieren, aktualisieren', 'Instalar, actualizar'),
     'installation': ('Installer', 'Install', 'Installieren', 'Instalar'),
     'installation.mac-linux': ('Installer', 'Install', 'Installieren', 'Instalar'),
     'update': ('Mettre à jour', 'Update', 'Aktualisieren', 'Actualizar'),
@@ -293,14 +300,26 @@ def download_faults(pages):
     return faults
 
 
+def release_variant(text, macos):
+    """La page d'une version dans une position de l'interrupteur macOS : (texte, lignes marquées, lignes nues). Voir RELEASE_MACOS."""
+    out, marked, bare = [], 0, 0
+    for line in text.split('\n'):
+        if not line.startswith(RELEASE_MACOS):
+            out.append(line)
+            continue
+        marked += 1
+        rest = line[len(RELEASE_MACOS):]
+        if not rest.strip():
+            bare += 1
+        elif macos:
+            out.append(rest)
+    return '\n'.join(out), marked, bare
+
+
 def release_faults(pages, text=None):
-    """Le texte de la page d'une version (release_page.md). Deux étages. Le nôtre : les trois marques y sont ; chaque lien « @site@… »
-    mène à une page du site construit (« @site@ » seul : la racine) ; « @repo@ » mène au dépôt lui-même, aux notes de version du
-    tag ou à un tutoriel du tag (docs/tutorial/*.md) ; le tableau de tête donne chaque tutoriel de RELEASE_ROWS sur une ligne, dans
-    les quatre langues, sous ses mots, et aucun de ces tutoriels ne cite de numéro de version (lu au tag, il vaut pour ce tag et
-    les suivants) ; aucune version en dur. Celui de release.yml, REPRIS À L'IDENTIQUE (mêmes motifs, même ordre : bloc « PAGE, page, repo = » du
-    workflow) pour qu'un défaut sorte ici avant de sortir au tag ; rien ne tient les deux contrôles ensemble sinon cette recopie : un
-    motif changé là-bas se change ici."""
+    """release_page.md dans les deux positions de l'interrupteur macOS (release_variant). Éteint : toujours jugée. Allumé :
+    jugée dès que toutes ses lignes marquées ont leurs mots ; tant qu'une ligne nue attend les siens, rien n'est jugé de ce côté
+    (release.yml refuse alors d'allumer). Une page sans aucune ligne marquée est un défaut : la variante a perdu sa place."""
     name = os.path.basename(RELEASE_PAGE)
     if text is None:
         if not os.path.exists(RELEASE_PAGE):
@@ -309,6 +328,24 @@ def release_faults(pages, text=None):
             text = open(RELEASE_PAGE, encoding='utf-8', newline='').read().replace('\r\n', '\n')   # comme l'objet du dépôt, lu au tag
         except UnicodeDecodeError:
             return [f'{name} : pas du texte UTF-8 (release-page-not-text)']
+    off, marked, bare = release_variant(text, False)
+    faults = release_text_faults(pages, off)
+    if not marked:
+        faults.append(f'{name} : aucune ligne « {RELEASE_MACOS} » (la variante macOS n’a plus sa place)')
+    elif not bare:
+        faults += [f'{fault} [macOS allumé]' for fault in release_text_faults(pages, release_variant(text, True)[0])]
+    return faults
+
+
+def release_text_faults(pages, text):
+    """Le texte de la page d'une version (release_page.md). Deux étages. Le nôtre : les trois marques y sont ; chaque lien « @site@… »
+    mène à une page du site construit (« @site@ » seul : la racine) ; « @repo@ » mène au dépôt lui-même, aux notes de version du
+    tag ou à un tutoriel du tag (docs/tutorial/*.md) ; le tableau de tête donne chaque tutoriel de RELEASE_ROWS sur une ligne, dans
+    les quatre langues, sous ses mots, et aucun de ces tutoriels ne cite de numéro de version (lu au tag, il vaut pour ce tag et
+    les suivants) ; aucune version en dur. Celui de release.yml, REPRIS À L'IDENTIQUE (mêmes motifs, même ordre : bloc « PAGE, page, repo = » du
+    workflow) pour qu'un défaut sorte ici avant de sortir au tag ; rien ne tient les deux contrôles ensemble sinon cette recopie : un
+    motif changé là-bas se change ici."""
+    name = os.path.basename(RELEASE_PAGE)
     faults = [f'{name} : la marque « {mark} » manque' for mark in RELEASE_MARKS if mark not in text]
     for url in sorted(set(re.findall(r'@site@([^\s)>"]*)', text))):
         target = url.split('#')[0]
@@ -320,7 +357,8 @@ def release_faults(pages, text=None):
                 faults.append(f'{name} : « @repo@{url} » ne mène à aucun fichier de docs/tutorial/')
         elif url not in ('', RELEASE_NOTES):
             faults.append(f'{name} : « @repo@{url} » n’est ni le dépôt, ni ses notes de version du tag, ni un de ses tutoriels')
-    lines = [line for line in text.split('\n') if '@repo@' + RELEASE_TUTORIALS in line]
+    # le tableau de tête : les lignes qui mènent à un tutoriel dans les QUATRE langues (plus bas, chaque langue cite les siens)
+    lines = [line for line in text.split('\n') if all(re.search(r'@repo@' + re.escape(RELEASE_TUTORIALS) + r'[^)\s]*\.' + lang + r'\.md\)', line) for lang in LANGS)]
     for stem, words in RELEASE_ROWS.items():
         want = ' | '.join(f'[{word}](@repo@{RELEASE_TUTORIALS}{stem}.{lang}.md)' for word, lang in zip(words, LANGS))
         if sum(want in line for line in lines) != 1:
