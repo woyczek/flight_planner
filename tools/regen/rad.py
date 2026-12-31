@@ -161,7 +161,10 @@ def take(job, a, ctx):
         fra = _take_fra(job, data, want)
         if job.cancelled():
             return {'ok': False, 'reason': 'cancelled'}
-    return {**(res if res is not None else answer(fra['state'], fra['reason'], fra['status'], cycle=want)), 'fra': fra}
+    asked_fra = fra['state'] != 'held'
+    took = 'both' if res is not None and asked_fra else 'rad' if res is not None else 'fra'      # what THIS call asked of the network (a book already held asks nothing): the page names the thing taken
+    top = res if res is not None else answer(fra['state'], fra['reason'], fra['status'], cycle=want, **({'counted': fra['counted']} if 'counted' in fra else {}))
+    return {**top, 'fra': fra, 'took': took}
 
 
 def _take_fra(job, data, cycle):
@@ -172,7 +175,7 @@ def _take_fra(job, data, cycle):
     with regen_jobs.shielded(job):
         got = fra_archive.take(data, cycle, base_cycle.airac_id(cycle), getattr(job, 'auto', False) is True)
     job.log(f"fra : {got['state']} {got['reason'] or ''} {got['status'] or ''} ({got['requests']} requête{'s' if got['requests'] > 1 else ''})")      # des codes et des nombres seulement
-    return {'state': got['state'], 'reason': got['reason'], 'status': got['status']}
+    return {'state': got['state'], 'reason': got['reason'], 'status': got['status'], **({'counted': got['counted']} if 'counted' in got else {})}
 
 
 def _take_rad(job, a, ctx):
@@ -219,8 +222,9 @@ def state(job, a, ctx):
     busy = running() if callable(running) else None
     here = {s: os.path.isfile(os.path.join(data, *rel.split('/'))) for s, rel in zip(aero_fetch.RAD_SLOTS, aero_fetch.RAD_RELS)}
     now = slots.get('current')
-    return {'ok': True, 'auto': AUTO_TAKE is True, 'cycle': held[-1] if held else None, 'current': current, 'held': held, 'fra': fra_cycles(data), 'archive': here, 'slots': slots,
-            'state': 'running' if isinstance(busy, dict) and (busy.get('set'), busy.get('verb')) == ('route', 'rad-take') else (now or {}).get('state')}
+    on = isinstance(busy, dict) and (busy.get('set'), busy.get('verb')) == ('route', 'rad-take')
+    return {'ok': True, 'auto': AUTO_TAKE is True, 'taking': busy.get('step') if on and busy.get('step') in ('rad', 'fra') else None, 'cycle': held[-1] if held else None, 'current': current, 'held': held, 'fra': fra_cycles(data), 'archive': here, 'slots': slots,
+            'state': 'running' if on else (now or {}).get('state')}
 
 
 VERBS = {('route', 'rad-take'): (take, check_take), ('route', 'rad-state'): (state, check_state)}

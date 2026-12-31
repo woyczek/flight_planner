@@ -715,15 +715,17 @@ def k2626(c):
             t0 = time.time()
             while not net.asked and time.time() - t0 < 10:
                 time.sleep(0.01)
-            seen['running'] = _play(jobs, {}, verb='rad-state')['state']
+            run = _play(jobs, {}, verb='rad-state')
+            seen['running'] = run['state']
+            seen['taking'] = run['taking']      # 31 Dec 2026: the state NAMES what is being taken (the page of Carburant says it)
             gate.set()
             jobs.cur.thread.join(15)
             seen['after'] = _play(jobs, {}, verb='rad-state')['state']
-    base = {'ok': True, 'auto': True, 'cycle': None, 'current': cy['cur'], 'held': [], 'fra': [], 'archive': {'current': False, 'next': False}, 'slots': {}, 'state': None}
+    base = {'ok': True, 'auto': True, 'taking': None, 'cycle': None, 'current': cy['cur'], 'held': [], 'fra': [], 'archive': {'current': False, 'next': False}, 'slots': {}, 'state': None}
     want = {
         'empty': (base, 0),
         'after a 403': ({**base, 'cycle': cy['next'], 'held': [cy['cur'], cy['next']], 'slots': {'current': {'state': 'refused', 'reason': 'http', 'status': 403}}, 'state': 'refused'}, 0, True),
-        'bad args': 400, 'running': 'running', 'after': 'unchanged',
+        'bad args': 400, 'running': 'running', 'taking': 'rad', 'after': 'unchanged',
     }
     c.eq(seen, want, 'rad-state: nothing known at first, then the 403 of the memory and the verified book, no request, the tree untouched; `running` during the take, then the archive is held (the memory says it answered)', what='state')
 

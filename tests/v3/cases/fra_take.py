@@ -214,9 +214,9 @@ def k3293(c):
             n = len(op.seen)
             script(op)      # the site would now answer: nothing is asked
             second = F.take(data, CYCLE, IDENT, True, op=op, read=reading(), now=2000)
-            rows.append((what, first['state'], first['reason'], second['state'], second['reason'], len(op.seen) - n))
-    want = [('403 on the page', 'refused', 'http', 'refused', 'http', 0), ('403 on the workbook', 'refused', 'http', 'refused', 'http', 0),
-            ('failure on the page', 'failed', 'network', 'failed', 'network', 0), ('failure on the workbook', 'failed', 'network', 'failed', 'network', 0)]
+            rows.append((what, first['state'], first['reason'], second['state'], second['reason'], len(op.seen) - n, first['counted'], second['counted']))
+    want = [('403 on the page', 'refused', 'http', 'refused', 'http', 0, True, True), ('403 on the workbook', 'refused', 'http', 'refused', 'http', 0, True, True),
+            ('failure on the page', 'failed', 'network', 'failed', 'network', 0, True, True), ('failure on the workbook', 'failed', 'network', 'failed', 'network', 0, True, True)]
     c.eq(rows, want, 'the first call asks once and says why; the second call (a long time after) asks NOTHING and says the same', what='spent')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data:
         op = Opener()
@@ -224,6 +224,7 @@ def k3293(c):
         op.script[BOOK] = [('ok', XLSX, SHEET)]
         first = F.take(data, CYCLE, IDENT, True, op=op, read=reading(), now=1)
         c.eq((first['state'], first['reason'], first['requests'], memory(data)['cycles'][CYCLE]['page']), ('failed', 'network', 0, 0), 'a name not resolved: nothing left the machine, the attempt is not counted', what='gai')
+        c.eq(first['counted'], False, '`counted` says so: false, an automatic try is allowed', what='gai counted')
         second = F.take(data, CYCLE, IDENT, True, op=op, read=reading(), now=2)
         c.eq((second['state'], second['requests']), ('read', 2), 'and the next call still has its whole budget', what='gai again')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data:
@@ -489,6 +490,7 @@ def k3299(c):
         with _Play(data, _rad_module(fra=True, rad=False), op, cur) as play:
             res = play()
             c.eq((res.get('state'), res.get('reason'), res.get('cycle'), res.get('fra')), ('read', None, cur, {'state': 'read', 'reason': None, 'status': None}), 'the answer is the one of the FRA points, with the key `fra`', what='read')
+            c.eq((res.get('took'), 'counted' in res, 'counted' in res['fra']), ('fra', False, False), 'the answer names what THIS call asked of the network (`took`: fra) and says nothing of the budget when the take succeeded', what='took')
             c.eq((op.urls(), play.rad_asked, sorted(p.name for p in folder(data).iterdir())), ([PAGE, ORIGIN + path], [], ['.take-fra.json', f'fra_{cur}.json.gz']), 'two requests to the host of the FRA points, none to the RAD, the book is there', what='traffic')
             again = play()
             c.eq((again.get('state'), len(op.seen)), ('held', 2), 'the next request has nothing to take: held, and no job, no request', what='held')
@@ -501,6 +503,17 @@ def k3299(c):
             again = play()
             c.eq(((res.get('state'), res.get('reason'), res.get('status'), res.get('fra', {}).get('state')), n, (again.get('state'), again.get('reason'), again.get('status')), len(op.seen)),
                  (('refused', 'http', 403, 'refused'), 1, ('refused', 'http', 403), 1), 'a refusal of the site is said (state, reason, status) and the next request asks nothing', what='refused')
+            c.eq((res.get('counted'), res['fra'].get('counted'), res.get('took'), again.get('counted')), (True, True, 'fra', True), 'THE BUDGET IS SAID: `counted` true = no automatic try before the next cycle (on the top object and in `fra`), the answer repeated from the memory says it too', what='counted')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data:
+        op = Opener()
+        op.script[PAGE] = [('gai',)]
+        with _Play(data, _rad_module(fra=True, rad=False), op, cur) as play:
+            res = play()
+            c.eq((res.get('state'), res.get('reason'), res.get('counted'), res['fra'].get('counted')), ('failed', 'network', False, False), 'a name not resolved (nothing left the machine): `counted` false, an automatic try is allowed', what='not counted')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data:
+        mod = _rad_module(fra=True, rad=False)
+        said = [mod.state(None, {}, {'data': data, 'running': (lambda step=step, verb=verb: {'set': 'route', 'verb': verb, 'step': step})}).get('taking') for step, verb in (('fra', 'rad-take'), ('rad', 'rad-take'), ('other', 'rad-take'), ('fra', 'rad-state'))]
+        c.eq((said, mod.state(None, {}, {'data': data, 'running': lambda: None}).get('taking', 'absent')), (['fra', 'rad', None, None], None), '`rad-state` NAMES what the running take is on (`taking`: rad | fra, only for route/rad-take and only these two words), None otherwise', what='taking')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data:
         (Path(data) / 'local' / 'rad').mkdir(parents=True)
         (Path(data) / 'local' / 'rad' / f'rad_{cur}.json.gz').write_bytes(b'stand-in book')
@@ -508,7 +521,7 @@ def k3299(c):
         _scene(op, cur, ident)
         with _Play(data, _rad_module(fra=True, rad=True), op, cur) as play:
             res = play(auto=False)
-            c.eq((res.get('state'), res.get('fra', {}).get('state'), len(op.seen), play.rad_asked), ('read', 'read', 2, []), 'the gesture with the RAD held: the RAD is not asked, the FRA points are taken', what='gesture')
+            c.eq((res.get('state'), res.get('fra', {}).get('state'), len(op.seen), play.rad_asked, res.get('took')), ('read', 'read', 2, [], 'fra'), 'the gesture with the RAD held: the RAD is not asked, the FRA points are taken', what='gesture')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data:
         op = Opener()
         path = _scene(op, cur, ident)

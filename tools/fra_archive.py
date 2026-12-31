@@ -185,12 +185,13 @@ def _unstage(path):
     return not os.path.lexists(path)
 
 
-def _answer(out, status=None, requests=0):
+def _answer(out, status=None, requests=0, counted=False):
+    """The closed answer. `counted` (said for `failed` / `refused` only): True = the automatic budget of the cycle is spent, no automatic try before the next cycle; False = nothing is retained (nothing left the machine, or the memory could not be written), an automatic try is allowed."""
     if out == 'ok':
         return {'state': 'read', 'reason': None, 'status': None, 'requests': requests}
     if out == 'http':
-        return {'state': 'refused', 'reason': 'http', 'status': status, 'requests': requests}
-    return {'state': 'failed', 'reason': out if out in OUTS else 'format', 'status': None, 'requests': requests}
+        return {'state': 'refused', 'reason': 'http', 'status': status, 'requests': requests, 'counted': counted is True}
+    return {'state': 'failed', 'reason': out if out in OUTS else 'format', 'status': None, 'requests': requests, 'counted': counted is True}
 
 
 def _code(e):
@@ -227,7 +228,7 @@ def _take(data, cycle, ident, auto, op, read, now):
             cycles = {}
         rec = cycles.setdefault(cycle, _fresh())
         if auto and rec['page'] >= 1 and (not rec['path'] or rec['file'] >= 1):
-            return _answer(rec['out'] or 'network', rec['status'])      # the budget of the cycle is spent: what happened is said again, nothing is asked
+            return _answer(rec['out'] or 'network', rec['status'], counted=True)      # the budget of the cycle is spent: what happened is said again, nothing is asked
         stage = os.path.join(data, *FOLDER, STAGE)
         if not _unstage(stage):
             return _answer('write')
@@ -276,7 +277,7 @@ def _take(data, cycle, ident, auto, op, read, now):
                 asked -= 1
             rec.update(out='' if uncounted else out, status=status if out == 'http' else None, at=now)
             _save(data, cycles)
-        return _answer(out, status, asked)
+        return _answer(out, status, asked, counted=rec['page'] >= 1 and (not rec['path'] or rec['file'] >= 1))      # the budget is spent when the page was asked and the workbook too (or no workbook is named): read from the memory, after the correction of an uncounted name
 
 
 def _book(data, cycle, body, stage, read):
