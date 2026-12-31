@@ -37,6 +37,8 @@ Avec l’archive, sous Windows ou sous Linux, ce module se prend à part. Dans l
 
 **Points FRA.** Quand un vol aux instruments en a besoin, la suite télécharge elle-même, une fois par cycle AIRAC, le fichier des points FRA (l’espace de route libre) sur le site d’EUROCONTROL. Ce téléchargement n’a jamais été joué contre le vrai site. S’il échoue, la suite n’essaie plus d’elle-même avant le cycle suivant ; vous pouvez toujours importer le fichier à la main : dans Données, ligne « Route (RAD, points FRA) », « Importer de Téléchargements ».
 
+**SIGMET.** Dans Carburant, les SIGMET d’un vol se lisent d’office dès que le vol a une route, au plus toutes les 30 minutes. Cette lecture automatique n’a jamais été jouée contre le vrai site. Si elle échoue, « Lire la météo des terrains » les lit toujours.
+
 **Manuel.** Le manuel de la suite existe en français, en anglais, en allemand et en espagnol. Un chapitre, la Carte, n’est pas encore à jour en anglais, en allemand et en espagnol : pour ce chapitre, lisez le français.
 
 **Vous utilisiez déjà la suite depuis un fichier `.zip` ?** La suite installée par un installeur démarre vide, comme à une première installation : elle ne reprend rien de votre dossier dézippé, et elle n’y touche pas. Votre dossier reste utilisable tel qu’il est. Pour garder ce que vous y avez, restez sur l’archive et suivez le tutoriel de mise à jour de votre système (tableau du haut).
@@ -85,6 +87,8 @@ The Windows and Linux installers hold a compiled module that makes route calcula
 With the archive, on Windows or Linux, this module is taken separately. In the suite, open Data, “Route engine”: the file to take is named there, and that is where you give it.
 
 **FRA points.** When an instrument flight needs it, the suite downloads by itself, once per AIRAC cycle, the file of the FRA points (free route airspace) from the EUROCONTROL website. This download has never been run against the real site. If it fails, the suite does not try again by itself before the next cycle; you can always import the file by hand: in Data, row “Route (RAD, FRA points)”, “Import from Downloads”.
+
+**SIGMET.** In Fuel, the SIGMETs of a flight are read automatically as soon as the flight has a route, at most every 30 minutes. This automatic reading has never been run against the real site. If it fails, “Read the aerodromes’ weather” still reads them.
 
 **Manual.** The manual of the suite exists in French, English, German and Spanish. One chapter, the Map, is not up to date yet in English, German and Spanish: for that chapter, read the French.
 
