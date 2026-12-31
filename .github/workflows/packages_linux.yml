@@ -112,6 +112,9 @@ on:
       - 'desktop/installed/delivered.py'
       - 'desktop/installed/image_python.sh'
       - '.github/farm/route_core_artifact.py'
+      # the request of a trial (BUILD_FARM, section 16): a commit that changes this one line starts the workflow on
+      # a head github.com already holds, where a new branch name alone changes no file and starts nothing
+      - '.github/farm/trial_head.txt'
       - 'tools/route_core/src/**'
       - 'tools/route_core/py/**'
 permissions:
