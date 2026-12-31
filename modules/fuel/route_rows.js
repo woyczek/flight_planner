@@ -643,6 +643,24 @@ function settle(text, at, jump) {
   };
 }
 
+/** A space, or the « / » of a group, typed after a word that a blank follows at once goes INTO that blank: a skeleton filled by
+ *  hand is gone through blank after blank, no line taken. `value` and `caret` once the sign is in -> { text, start, end }, the
+ *  sign taken back and the blank to select | null. */
+export function toNextBlank(value, caret) {
+  const sign = value[caret - 1],
+    head = value.slice(0, caret - 1),
+    tail = value.slice(caret);
+  if (sign !== ' ' && sign !== '/' || !/[^\s›/]$/.test(head)) return null;
+  if (!(sign === '/' ? /^\/‹/ : /^\s*(?:(?:IFR|VFR)\s+)?\/?‹/).test(tail)) return null;
+  const text = head + tail,
+    next = holesOf(text).find(h => h.start >= head.length);
+  return next ? {
+    text,
+    start: next.start,
+    end: next.end
+  } : null;
+}
+
 /** The word (or blank) under the cursor replaced by `word`; { space: false } keeps the cursor glued to it. */
 function write(text, ctx, word, {
   space = true,

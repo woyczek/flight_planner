@@ -27,7 +27,8 @@ import {
   holesOf,
   rowLabel,
   skeleton,
-  withoutHoles
+  withoutHoles,
+  toNextBlank
 } from './route_rows.js';
 import {
   createNear
@@ -341,8 +342,13 @@ export function createRouteComplete(host) {
   /** The skeleton of a Y or Z flight where no route is written yet, its first blank selected. */
   function template(kind) {
     const ta = field();
-    if (!ta || !blankRoute(ta.value, host.route().dep, host.route().arr)) return;
-    ta.value = skeleton(kind, t);
+    const {
+      dep,
+      arr
+    } = host.route();
+    if (!ta || !blankRoute(ta.value, dep, arr)) return;
+    // the two aerodromes the field holds stay around the skeleton
+    ta.value = `${dep ? `${dep} ` : ''}${skeleton(kind, t)}${arr || ''}`;
     const first = holesOf(ta.value)[0];
     ta.focus();
     ta.setSelectionRange(first.start, first.end);
@@ -368,7 +374,15 @@ export function createRouteComplete(host) {
     const ta = e.target;
     if (ta?.dataset?.k !== 'rtext' || list.picking() || inserting) return;
     if (e.isTrusted === false) return list.close(); // a text set by the screen (an itinerary taken) proposes nothing
-    const glued = taken && glueSlash(taken, ta.value);
+    // decided at the keystroke, before anything is read: what is typed next, however fast, lands in the blank
+    const hop = e.inputType === 'insertText' && (e.data === ' ' || e.data === '/') && ta.selectionStart === ta.selectionEnd &&
+      toNextBlank(ta.value, ta.selectionStart);
+    if (hop) {
+      ta.value = hop.text;
+      ta.setSelectionRange(hop.start, hop.end);
+      wrote = true;
+    }
+    const glued = !hop && taken && glueSlash(taken, ta.value);
     taken = null;
     if (glued) {
       ta.value = glued.text;
@@ -388,7 +402,17 @@ export function createRouteComplete(host) {
   function onClick(e) {
     const hit = list.onClick(e);
     if (hit) next();
+    else if (e.target?.dataset?.k === 'rtext') takeBlank(e.target);
     return hit;
+  }
+
+  /** A blank touched is selected whole: typed over, never typed into. */
+  function takeBlank(ta) {
+    const at = ta.selectionStart,
+      hole = at === ta.selectionEnd && holesOf(ta.value).find(h => at > h.start && at < h.end);
+    if (!hole) return;
+    ta.setSelectionRange(hole.start, hole.end);
+    suggest(ta);
   }
 
   function onFocusOut(e) {
