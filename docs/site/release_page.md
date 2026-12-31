@@ -25,7 +25,7 @@
 
 @macos@
 
-**Les installeurs ne sont pas signés.** Une signature prouverait qui a fait le fichier ; ici, rien ne le prouve à votre place. Ils ont été installés, démarrés et retirés par une machine d’essai, sans personne devant l’écran. Aucun testeur n’a encore suivi leurs tutoriels sur son propre ordinateur : personne n’a encore cliqué dans les fenêtres de l’installeur Windows, ni sur une ligne du menu sous Linux.
+**Les installeurs ne sont pas signés.** Une signature prouverait qui a fait le fichier ; ici, rien ne le prouve à votre place. Ils ont été installés, démarrés et retirés par des machines d’essai, sans personne devant l’écran. Aucun testeur n’a encore suivi leurs tutoriels sur son propre ordinateur : personne n’a encore cliqué dans les fenêtres de l’installeur Windows, ni sur une ligne du menu sous Linux.
 
 Les installeurs Windows et Linux contiennent un module compilé qui rend le calcul des routes plus rapide, pour les ordinateurs à processeur Intel ou AMD 64 bits. C’est un fichier compilé non signé : un antivirus peut le retenir. Sans lui, la suite calcule les mêmes routes, plus lentement. Sous macOS, les routes se calculent sans ce module.
 
@@ -64,7 +64,7 @@ Il n’y a pas encore d’application pour téléphone : sur un téléphone ou u
 
 @macos@
 
-**The installers are not signed.** A signature would prove who made the file; here, nothing proves it for you. They have been installed, started and removed by a test machine, with nobody in front of the screen. No tester has followed their tutorials on their own computer yet: nobody has clicked in the windows of the Windows installer yet, nor a line of the menu on Linux.
+**The installers are not signed.** A signature would prove who made the file; here, nothing proves it for you. They have been installed, started and removed by test machines, with nobody in front of the screen. No tester has followed their tutorials on their own computer yet: nobody has clicked in the windows of the Windows installer yet, nor on a line of the menu on Linux.
 
 The Windows and Linux installers hold a compiled module that makes route calculation faster, for computers with a 64-bit Intel or AMD processor. It is a compiled file that is not signed: an antivirus may hold it back. Without it, the suite calculates the same routes, more slowly. On macOS, routes are calculated without this module.
 
