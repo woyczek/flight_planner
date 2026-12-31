@@ -69,6 +69,7 @@ import * as PT from './proc_text.js'; // SOG-0655 : le texte de route qui suit l
 import {
   sameRoute
 } from './proc_text.js';
+import * as AF from './ac_fleets.js'; // extrait (I65) : les flottes et le registre du champ d'aéronef
 import * as RA from '../../frame/lib/route_alts.js'; // la règle de péremption des propositions, partagée avec la Carte (SOG-0224)
 import * as FMS from '../../frame/lib/fms.js'; // plan de vol écrit pour X-Plane (.fms) et MSFS (.pln), V3 § 10.28
 // la piste en service d'après l'ATIS des réseaux du vol (SOG-0090, second lot) ; un direct vers un point sur instruction du contrôle
@@ -1029,7 +1030,7 @@ async function readSheets() {
     // types de la compagnie (flotte, référence) : ceux sans fiche sont proposés « à compléter » (comme la V2) ; les deux
     // lectures ensemble
     [list, co, fleet] = await Promise.all([S.A?.sheets ? S.A.sheets.list().catch(() => []) : [], S.A?.fleetTypes ? S.A.fleetTypes()
-      .catch(() => []) : [], readCoFleet()
+      .catch(() => []) : [], AF.readCoFleet(S.ctx)
     ]);
   if (gone(s)) return;
   S.sheets = list;
@@ -3542,6 +3543,9 @@ function pickAircraft(hit) {
   if (field) field.value = '';
   saveFlight();
   refresh();
+  // une proposition du registre touchée : l'aéronef gardé dans la flotte « Personnel », retrouvé ensuite par le champ
+  const s = S;
+  AF.keepPicked(s.ctx, hit).then(ok => ok && AF.readCoFleet(s.ctx)).then(f => f && !gone(s) && (s.coFleet = f));
 }
 /** L'appareil du devis dit en clair en tête de la barre de résultat (SOG-0060 : « j'ai planifié un vol en F50 ? Où est-ce
  *  écrit !? ») : type et immatriculation (« FA50 · F-GXXX »), « estimation du type » quand aucune fiche ne sert ; un bouton qui mène
@@ -8631,40 +8635,6 @@ function renderSheets() {
   S.body.oninput = e => e.target.dataset?.k === 'acsearch' ? acResults(e.target.value) : null;
   S.body.onkeydown = S.body.onchange = null;
 }
-/** La flotte de la compagnie courante (§ 10.38 étape 1, FrameData.airline()) : { name, aircraft: [{ registration, type, callsign }] }
- *  bornée et nettoyée (un fichier de data/ est une entrée non fiable, § 10.36 : immatriculation 2 à 10 signes, type 2 à 4, indicatif
- *  12, 200 appareils au plus) ; aircraft vide sans compagnie, sans flotte ou sans FrameData.airline. */
-async function readCoFleet() {
-  let a = null;
-  try {
-    a = typeof window.FrameData?.airline === 'function' ? await window.FrameData.airline() : null;
-  } catch {
-    a = null;
-  }
-  const list = Array.isArray(a?.fleet?.aircraft) ? a.fleet.aircraft : [],
-    up = (v, re) => {
-      const x = String(v ?? '').trim().toUpperCase();
-      return re.test(x) ? x : '';
-    },
-    seen = new Set(),
-    aircraft = [];
-  for (const e of list.slice(0, 200)) {
-    const registration = up(e?.registration, /^[A-Z0-9-]{2,10}$/),
-      type = up(e?.type, /^[A-Z0-9]{2,4}$/);
-    if (!registration || seen.has(registration)) continue;
-    seen.add(registration);
-    aircraft.push({
-      registration,
-      type,
-      callsign: up(e?.callsign, /^[A-Z0-9 -]{1,12}$/)
-    });
-  }
-  return {
-    code: typeof a?.code === 'string' ? a.code : '',
-    name: typeof a?.name === 'string' ? a.name.slice(0, 80) : '',
-    aircraft
-  };
-}
 /** Liste de l'écran Fiches rangée comme la V2 : par catégorie (hélicoptères, turbopropulseurs, réacteurs, pistons,
  *  autres ; aerodb classify), les fiches, puis les types de la compagnie qui n'en ont pas (« à compléter ») ; par nom. */
 function sheetGroups() {
@@ -8938,6 +8908,8 @@ export async function mount(el, ctx) {
     clear: () => S === self && acClear(),
     last: () => self.lastAc,
     fleet: () => self.coFleet?.aircraft || [],
+    personal: () => self.coFleet?.personal || [], // la flotte « Personnel » (une autre compagnie courante)
+    registry: AF.registryHook(ctx, tt), // le registre français, à la sortie du champ (modules/aircraft/registry_ask.js)
     // « Créer la fiche ZZZC » (un type que rien ne connaît) : la création préremplie de Maintenance › Fiches (SOG-0872, new=<type>)
     createHref: code => `?app=maintenance#aircraft?new=${encodeURIComponent(code)}`
   });
@@ -9249,7 +9221,7 @@ export async function mount(el, ctx) {
   // § 10.38 : la compagnie courante change (Réglages › Compagnie) : sa flotte relue, la vue redessinée
   const onAirline = async () => {
     if (gone(self)) return;
-    const fleet = await readCoFleet();
+    const fleet = await AF.readCoFleet(S.ctx);
     if (gone(self) || !S.body) return;
     S.coFleet = fleet;
     if (S.view === 'sheets') keepScroll(S.body, renderSheets);

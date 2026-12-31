@@ -28,7 +28,15 @@ export const meta = {
   // dernier état par zone gardé par Données, lu par zone_gap.js (SOG-0739 : « à reconstruire » seulement si Données le dit)
   // SOG-0992 : l'état de l'aéronef du vol lit la flotte (airline/) et les comptes rendus (cr/) SEULEMENT dans ce que l'appareil tient déjà
   // (aircraft_state_ctl.js heldCtx) ; ces deux préfixes ne sont PAS déclarés ici exprès : déclarés, la passe de synchronisation les ferait descendre en entier
-  reads: ['pilot/', 'cache/fuel/', 'missions/', 'cache/data/personal.json', 'cache/data/status-last.json'],
+  // registry/ : les DEUX fichiers du registre français publié (Sécurisation, 31 déc. 2026), lus à la demande (politique « reference »)
+  // et seulement sans lanceur, à la sortie du champ d'aéronef sur une immatriculation française (modules/aircraft/registry_ask.js)
+  reads: ['pilot/', 'cache/fuel/', 'missions/', 'cache/data/personal.json', 'cache/data/status-last.json', {
+    prefix: 'registry/fr_immat.json',
+    policy: 'reference'
+  }, {
+    prefix: 'registry/fr_models.json',
+    policy: 'reference'
+  }],
   // « Calculer A → B » et « Contrôler » (SOG-0080) : le travail route/compute du lanceur (AeroDB, RouteSim), détecté par regen/verbs
   launcher: {
     routes: ['regen/job', 'regen/job/cancel', 'regen/verbs', 'folders'],
@@ -55,7 +63,7 @@ export const meta = {
     'suggest.js', 'keep.js',
     '../../frame/lib/weather_store.js', '../../frame/lib/fuel_units.js', '../aircraft/fleet_state_read.js',
     '../aircraft/fleet_history.js', '../aircraft/fleet_costs.js',
-    '../aircraft/fleet_state.js', '../aircraft/registry_read.js',
+    '../aircraft/fleet_state.js', '../aircraft/registry_read.js', 'ac_fleets.js', '../aircraft/registry_ask.js', '../aircraft/fleet.js',
     '../flightlog/model.js', '../flightlog/reports.js', 'route_engine.js', 'route_none.js', 'route_wait.js',
     'route_reasons.js',
     'zone_gap.js', 'in_place.js', 'fpl.js', 'fpl_sts.js',

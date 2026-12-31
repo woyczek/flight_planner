@@ -24340,3 +24340,205 @@ def k3492(c):
     c.wait(2500)
     c.eq([manual, len(warms(st))], [0, 0], 'a level typed by the pilot: no warm at the opening; a launcher that does not announce route/warm: never', what='not sent')
     c.check_errors()
+
+
+# ---------------------------------------------------------------- the French register in the common aircraft field (K3551-K3553)
+# The user, 31 Dec 2026 (« toujours pas de recherche des aéronefs français depuis l'imat ? »); the ergonomist's states (1) one type, (2a) several,
+# (2b) none, (4) the register not deposited, (5) the phone; Frame's written agreement on frame/lib/aircraft_field.js (host.registry, host.personal:
+# asked only when the pilot LEAVES the field, never while typing); Sécurisation's OUI (the French form only, the two registry files, a write on
+# the tap only, under the pilot's trigram). Invented registrations F-XQR…, an invented maker XQAERO and invented types XQ41, XQ5A, XQ5B.
+_K3551_TYPES = ['AircraftDB/aircraft_db.json', {'XQ41': {'description': 'L1P', 'model': 'Xqaero XQ 41'}, 'XQ5A': {'description': 'L1P', 'model': 'Xqaero XQ 50 A'},
+                                               'XQ5B': {'description': 'L1P', 'model': 'Xqaero XQ 50 B'}}, 'document']
+_K3551_ROWS = [{'reg': 'F-XQRA', 'maker': 'XQAERO', 'model': 'XQ 41', 'serial': '4101', 'base': ''},
+               {'reg': 'F-XQRB', 'maker': 'XQAERO', 'model': 'XQ 50', 'serial': '5001', 'base': ''},
+               {'reg': 'F-XQRC', 'maker': 'XQAERO', 'model': 'ZEPHYR 9', 'serial': '901', 'base': ''}]
+_K3551_FLEET = 'pilot/ABC/airline/perso/fleet.json'
+
+
+def _k3551_launcher(c, absent=False):
+    """A FAKE launcher (c.context.route on /__setup/, never a real one) answering the job aircraft/registry by its contract (five columns, no
+    name); every posted job is recorded in st['posts']."""
+    import urllib.parse
+    st = {'posts': []}
+
+    def answer(a):
+        if absent:
+            return {'ok': True, 'rows': [], 'count': 0, 'absent': True}
+        want = str(a.get('reg') or '').replace('-', '').upper()
+        rows = [r for r in _K3551_ROWS if r['reg'].replace('-', '') == want]
+        return {'ok': True, 'source': 'Registre français des immatriculations, DGAC', 'date': '2026-10-01', 'rows': rows, 'count': len(rows), 'truncated': False}
+
+    def handler(route):
+        req = route.request
+        u = urllib.parse.urlparse(req.url)
+        body = {}
+        if u.path.endswith('/__setup/status'):
+            body = _LAUNCHER_STATUS
+        elif u.path.endswith('/__setup/regen/job') and req.method == 'POST':
+            st['posts'].append(json.loads(req.post_data or '{}'))
+            body = {'job': f"j{len(st['posts'])}"}
+        elif u.path.endswith('/__setup/regen/job'):
+            post = st['posts'][-1] if st['posts'] else {}
+            res = answer(post.get('args') or {}) if (post.get('set'), post.get('verb')) == ('aircraft', 'registry') else {'ok': False}
+            body = {'id': f"j{len(st['posts'])}", 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': res}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    c.context.route(re.compile(r'/__setup/'), handler)
+    return st
+
+
+def _k3551_asked(st):
+    """The questions put to the register (the jobs aircraft/registry posted), their arguments."""
+    return [p.get('args') for p in st['posts'] if (p.get('set'), p.get('verb')) == ('aircraft', 'registry')]
+
+
+def _k3551_open(c, level=2, docs=(), launcher=True, absent=False):
+    c.context.route('**/AircraftDB/aircraft_types.txt', lambda r: r.fulfill(status=200, content_type='text/plain', body='# invented\nXQ41\nXQ5A\nXQ5B\n'))
+    st = _k3551_launcher(c, absent) if launcher else {'posts': []}
+    c.open('fuel', docs=[['device/level.json', {'level': level}, 'cache'], _K3551_TYPES, *docs])
+    c.settle()
+    c.until(f"!!document.querySelector('{FUEL} input[data-k=\"ac\"]')", timeout=10000, what='the aircraft field on step Flight')
+    c.js(_F281_NOTES_OFF)  # the notes of the opening closed (the fake launcher answers no other job): the captures show the list
+    return st
+
+
+def _k3551_typed(c, text):
+    """Types `text` in the empty aircraft field, as a pilot does (one key after another), and waits for the list to settle."""
+    field = f'{FUEL} input[data-k="ac"]'
+    c.page.fill(field, '')
+    c.page.locator(field).click()
+    c.page.keyboard.type(text, delay=60)
+    c.quiet(f"JSON.stringify(({_ACF_OPTS})())", quiet=600)
+
+
+def _k3551_list(c, what, test="o => o.length > 0"):
+    """The options of the list once `test` holds (the answer of the register is drawn after the exit)."""
+    c.until(f"(({test}))(({_ACF_OPTS})())", timeout=10000, what=what)
+    return c.js(_ACF_OPTS)
+
+
+@case('K3551', 'The common aircraft field and the French register, ONE type: a French registration nobody in the suite knows is asked to the register only when the '
+      'pilot LEAVES the field (Enter), never while typing; its line « F-XQRA — XQ41 · XQAERO XQ 41 · registre français » is chosen like any other: the aircraft '
+      'enters the flight AND is kept in the pilot\'s « Personnel » fleet (registration and type, never a company fleet), found again with « personnel »', 'F',
+      tags=('fuel', 'aircraft'), designs=('standard',), screens=True,
+      rule="The user, 31 Dec 2026 (« toujours pas de recherche des aéronefs français depuis l'imat ? »); the ergonomist's state (1) and his words (« registre français », "
+           "« personnel »); Frame's condition (the register at the exit of the field only); Sécurisation (a write on the tap only, under the trigram); invented data; "
+           "red before: « Aucun aéronef ne correspond. » and nothing else")
+def k3551(c):
+    st = _k3551_open(c)
+    _k3551_typed(c, 'fxqra')
+    o = c.js(_ACF_OPTS)
+    c.eq([x['text'] for x in o], ['Aucun aéronef ne correspond.'], 'while typing: the local list only, nothing from the register', what='typing')
+    c.eq(_k3551_asked(st), [], 'no question to the register while typing (the rule of the user, 24 Dec 2026)', what='no question')
+    # Enter: the exit of the field — the register is asked ONCE, its line is a proposal of the list
+    c.key('Enter')
+    o = _k3551_list(c, 'the line of the register (red before: none)', "o => o.some(x => x.key.startsWith('regfr:'))")
+    c.eq([[x['key'], x['text']] for x in o], [['regfr:F-XQRA:XQ41', 'F-XQRA — XQ41 · XQAERO XQ 41 · registre français']],
+         'one proposal: in bold the registration, its type, the label of the register, its origin', what='proposal')
+    c.eq(_k3551_asked(st), [{'reg': 'F-XQRA', 'limit': 5}], 'one question, the registration in its French form', what='question')
+    c.shot(f'K3551_registre_{c.width}.png')
+    # the tap: the aircraft enters the flight and is kept in the « Personnel » fleet, never in a company's
+    c.tap(f'{FUEL} [data-acsug] [data-ac="regfr:F-XQRA:XQ41"]')
+    f = c.until_doc('pilot/ABC/current_flight.json', lambda d: ((d or {}).get('aircraft') or {}).get('registration') == 'F-XQRA', 'the aircraft enters the flight')
+    c.eq([f['aircraft'].get(k) for k in ('registration', 'type', 'source')], ['F-XQRA', 'XQ41', 'registry'], 'the registration, the type of our base, its origin', what='flight')
+    d = c.until_doc(_K3551_FLEET, lambda d: bool((d or {}).get('aircraft')), 'kept in the « Personnel » fleet')
+    c.eq([{k: a.get(k) for k in ('registration', 'type', 'variant', 'operator', 'base')} for a in d['aircraft']],
+         [{'registration': 'F-XQRA', 'type': 'XQ41', 'variant': '', 'operator': '', 'base': ''}], 'the registration and the type, nothing else of the register', what='personal fleet')
+    c.eq([c.doc('airline/fleet.json'), d.get('by')], [None, 'ABC'], 'no company fleet written; written by the pilot', what='no company')
+    # found again: typing its registration proposes it from the « Personnel » fleet, without the register
+    n = len(_k3551_asked(st))
+    _k3551_typed(c, 'fxqr')
+    o = _k3551_list(c, 'the aircraft of the « Personnel » fleet', "o => o.some(x => x.key === 'pe:F-XQRA')")
+    c.ok(any(x['key'] == 'pe:F-XQRA' and x['text'] == 'F-XQRA — XQ41 · personnel' for x in o), o, 'found again, said « personnel »')
+    c.eq(len(_k3551_asked(st)), n, 'no question to the register while typing', what='typing again')
+    c.check_errors()
+
+
+@case('K3552', 'The common aircraft field and the French register, SEVERAL types: one line per candidate type of our base (its name, for an informed choice), the answer '
+      'that came after the field was left (Tab) said when the pilot comes back; NO type recognised: the line of the register (the Fleet\'s words), then « Créer F-XQRC — '
+      'Compagnie › Flotte » that opens the Fleet on that registration, greyed with its reason at Découverte; nothing enters the flight', 'F',
+      tags=('fuel', 'aircraft'), designs=('standard',), screens=True,
+      rule="The ergonomist, 31 Dec 2026: states (2a) and (2b) (« une ligne qui se choisit PAR candidat », « Créer F-BHHH — Compagnie › Flotte », #aircraft?reg=… : oui); "
+           "the Fleet's words of the register (modules/aircraft/registry_ask.js REG_TX); invented data; red before: « Aucun aéronef ne correspond. » only")
+def k3552(c):
+    st = _k3551_open(c)
+    # (2a) several types: the field left with Tab, the answer kept; back in the field, the two lines
+    _k3551_typed(c, 'fxqrb')
+    c.key('Tab')
+    c.until(f"document.activeElement !== document.querySelector('{FUEL} input[data-k=\"ac\"]')", what='the field left')
+    c.wait(1500)
+    c.eq(_k3551_asked(st), [{'reg': 'F-XQRB', 'limit': 5}], 'the field left: one question', what='question')
+    c.eq(c.js(f"document.querySelector('{FUEL} input[data-k=\"ac\"]').value.toUpperCase()"), 'FXQRB', 'the text stays in the field, nothing taken', what='text kept')
+    c.page.locator(f'{FUEL} input[data-k="ac"]').click()
+    o = _k3551_list(c, 'the lines of the candidates, said on the way back (red before: none)', "o => o.some(x => x.key.startsWith('regfr:'))")
+    c.eq([[x['key'], x['text']] for x in o], [['regfr:F-XQRB:XQ5A', 'F-XQRB — XQ5A · Xqaero XQ 50 A · registre français'],
+                                              ['regfr:F-XQRB:XQ5B', 'F-XQRB — XQ5B · Xqaero XQ 50 B · registre français']],
+         'one line per candidate, the name of the type from our base', what='candidates')
+    c.shot(f'K3552_candidats_{c.width}.png')
+    c.ok(not ((c.doc('pilot/ABC/current_flight.json') or {}).get('aircraft') or {}).get('registration'), 'flight', 'nothing enters the flight before a choice')
+    c.eq(c.doc(_K3551_FLEET), None, 'nothing kept before a choice', what='no write')
+    # (2b) no type recognised: the line of the register, then the gesture to the Fleet
+    _k3551_typed(c, 'fxqrc')
+    c.key('Enter')
+    o = _k3551_list(c, 'the line of the register and the gesture', "o => o.some(x => x.note === 'registry')")
+    c.eq([[x['key'] or x['note'], x['text']] for x in o], [['none', 'Aucun aéronef ne correspond.'],
+                                                           ['registry', 'F-XQRC : XQAERO ZEPHYR 9 (registre français, données du 01/10/2026)'],
+                                                           ['regcreate', 'Créer F-XQRC — Compagnie › Flotte']],
+         'the existing sentence, the register line (the Fleet\'s words), the gesture', what='none recognised')
+    c.shot(f'K3552_non_reconnu_{c.width}.png')
+    c.tap(f'{FUEL} [data-acsug] [data-ac="regcreate"]')
+    c.until("location.search.includes('app=company') && location.hash.startsWith('#aircraft')", timeout=10000, what='the gesture opens Compagnie › Flotte')
+    c.until("(document.querySelector('[data-module=\"aircraft\"] [data-regline] [data-regsays]')?.textContent || '').includes('ZEPHYR 9')", timeout=15000,
+            what='the Fleet searches F-XQRC: its register line and « Créer à l\'identique »')
+    c.eq(c.js("document.querySelector('[data-module=\"aircraft\"] input[data-k=q]').value"), 'F-XQRC', 'the search of the Fleet filled', what='fleet search')
+    c.ok(c.count('[data-module="aircraft"] [data-do="addreg"]') == 1, 'addreg', '« Créer à l\'identique » under it')
+    # Découverte: the gesture greyed, its reason written
+    _k3551_open(c, level=1)
+    _k3551_typed(c, 'fxqrc')
+    c.key('Enter')
+    _k3551_list(c, 'the line at Découverte', "o => o.some(x => x.note === 'registry')")
+    g = c.js(f"(() => {{ const b = [...document.querySelectorAll('{FUEL} [data-acsug] button[role=option]')].find(x => x.textContent.includes('F-XQRC')); return b ? [b.disabled, b.hasAttribute('data-ac'), b.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()] : null }})()")
+    c.eq(g, [True, False, 'Créer F-XQRC — Au niveau Courant (Réglages)'], 'at Découverte the gesture is greyed with its reason', what='level 1')
+    c.check_errors()
+
+
+@case('K3553', 'The common aircraft field and the French register NOT deposited on this workstation: « Registre français non déposé sur ce poste. » and « Le déposer dans '
+      'Données », once per mount; on the phone (no launcher) the register PUBLISHED in the data repository answers, read as an untrusted input (markup never drawn); '
+      'a « Personnel » fleet file of another form is never rewritten', 'F',
+      tags=('fuel', 'aircraft'), designs=('standard',), screens=True,
+      rule="The ergonomist, 31 Dec 2026: states (4) (the Fleet's words, once per mount) and (5) (the published register); Sécurisation (the two files of registry/, "
+           "rebuildRegistry; a file that could not be read is never rewritten); invented data; red before: « Aucun aéronef ne correspond. » only")
+def k3553(c):
+    st = _k3551_open(c, absent=True)
+    _k3551_typed(c, 'fxqra')
+    c.key('Enter')
+    o = _k3551_list(c, 'the register not deposited (red before: nothing)', "o => o.some(x => x.note === 'absent')")
+    c.eq([[x['note'], x['text']] for x in o], [['none', 'Aucun aéronef ne correspond.'],
+                                               ['absent', 'Registre français non déposé sur ce poste. Le déposer dans Données']], 'the Fleet\'s words and the link', what='absent')
+    href = c.js(f"document.querySelector('{FUEL} [data-acsug] [data-note=absent] a')?.getAttribute('href')")
+    c.eq(href, '?app=maintenance#data?registry=1', 'the link to Données, its fold « Registre français »', what='link')
+    c.shot(f'K3553_absent_{c.width}.png')
+    _k3551_typed(c, 'fxqrb')
+    c.key('Enter')
+    c.wait(1500)
+    c.eq([x['note'] for x in c.js(_ACF_OPTS)], ['none'], 'said once per mount: the next registration, the sentence only', what='once')
+    c.eq(len(_k3551_asked(st)), 2, 'each registration asked once', what='questions')
+    # the phone: no launcher, the published register (a maker on ten aircraft kept), a trapped row shown as text
+    rows = [[f'F-XQ{a}{b}', 'XQAERO', 'XQ 41', f'41{i:02d}', ''] for i, (a, b) in enumerate([('R', 'A'), ('S', 'A'), ('S', 'B'), ('S', 'C'), ('S', 'D'), ('S', 'E'),
+                                                                                             ('S', 'F'), ('S', 'G'), ('S', 'H'), ('S', 'I')])]
+    rows.append(['F-XQRT', 'XQAERO', '<img src=x onerror="window.__pwn=1"> 9', '1', ''])
+    pub = ['registry/fr_immat.json', {'schema': 1, 'date': '2026-10-01', 'columns': ['IMMATRICULATION', 'CONSTRUCTEUR', 'MODELE', 'NUMERO_SERIE', 'AERODROME_ATTACHE'],
+                                      'rows': rows}, 'reference']
+    c.context.unroute(re.compile(r'/__setup/'))
+    _k3551_open(c, launcher=False, docs=[pub, [_K3551_FLEET, {'aircraft': 'not a list'}, 'document']])
+    _k3551_typed(c, 'fxqrt')
+    c.key('Enter')
+    _k3551_list(c, 'the published register answers', "o => o.some(x => x.note === 'registry')")
+    c.eq(c.js(f"document.querySelectorAll('{FUEL} [data-acsug] img').length + (window.__pwn ? 100 : 0)"), 0, 'markup shown as text, never run', what='escaped')
+    _k3551_typed(c, 'fxqra')
+    c.key('Enter')
+    _k3551_list(c, 'the line of F-XQRA from the published register', "o => o.some(x => x.key === 'regfr:F-XQRA:XQ41')")
+    c.tap(f'{FUEL} [data-acsug] [data-ac="regfr:F-XQRA:XQ41"]')
+    c.until_doc('pilot/ABC/current_flight.json', lambda d: ((d or {}).get('aircraft') or {}).get('registration') == 'F-XQRA', 'the aircraft enters the flight')
+    c.wait(1500)
+    c.eq(c.doc(_K3551_FLEET), {'aircraft': 'not a list'}, 'a « Personnel » fleet of another form is never rewritten', what='not rewritten')
+    c.check_errors()

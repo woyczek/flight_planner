@@ -513,7 +513,12 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   field (`frame/lib/aircraft_field.js`, also in « Nouvelle fiche »): no « code libre » line (the user, 21 Dec 2026: an unknown code is
   set aside unless a deliberate gesture creates it); when nothing matches, « Aucun aéronef ne correspond. » and, for a text shaped like a
   type code, « Créer la fiche ZZZC — Maintenance › Fiches » (`?app=maintenance#aircraft?new=ZZZC`), greyed with « Au niveau Courant
-  (Réglages) » at Découverte; a registration shape gets no « Créer la fiche »; nothing enters the flight (K2366). Choosing writes `aircraft().aircraftOf(hit)`
+  (Réglages) » at Découverte; a registration shape gets no « Créer la fiche »; nothing enters the flight (K2366). A French registration (`F-XXXX`) no proposal carries is asked to the French register when the field is
+  LEFT (Enter, focus lost; never while typing; the answer that comes after the field was left is said when the pilot comes back): one
+  proposal « registre français » per candidate type of the base (`host.registry`, wired to `modules/aircraft/registry_ask.js` by `ac_fleets.js`);
+  its tap enters the flight and keeps the aircraft in the pilot's « Personnel » fleet, proposed afterwards with « personnel » (`host.personal`);
+  no type recognised: the register line and « Créer F-XXXX — Compagnie › Flotte »; the register not deposited: its sentence and the link
+  to Données, once per mount (K3551–K3553). Choosing writes `aircraft().aircraftOf(hit)`
   into the current flight. No default sheet: a flight without aircraft takes the last one chosen on the device
   (`cache/fuel/last_aircraft.json`), first in the empty search. The quote says the origin of its cruise flow (this flight's entry, the
   sheet's RPM table or cruise flow, Poll-Schumann, SimBrief, the type estimate) and whether it is approximate (no case).

@@ -16,6 +16,7 @@ import {
   createSheetLine
 } from '../../frame/lib/aircraft_field.js'; // « Créer la fiche C30J — Maintenance › Fiches » : la règle commune avec Carburant (l'ergonome, 29 déc. 2026)
 import * as RR from './registry_read.js'; // SOG-0341 : le registre publié, lu sans lanceur (le téléphone)
+import * as RA from './registry_ask.js'; // la question au registre et ses mots, communes avec le champ d'aéronef de Carburant
 import {
   createSuggestList
 } from '../fuel/suggest.js'; // la liste de propositions sous un champ (celle des terrains de Carburant)
@@ -70,6 +71,7 @@ const FLEET = 'airline/fleet.json', // la flotte d'avant § 10.38 (sans index de
 const ROWS = 7;
 
 const TX = {
+  ...RA.REG_TX, // les mots du registre (regLine, regNoMaker, regAbsent, regDataLink, createReg) : ceux de registry_ask.js
   fleet: ['Flotte', 'Fleet', 'Flotte', 'Flota'],
   fleetOf: ['Flotte de {a}', 'Fleet of {a}', 'Flotte von {a}', 'Flota de {a}'], // SOG-0190 : « Flotte de SO Group · Escadrille SO »
   sheets: ['Fiches', 'Sheets', 'Datenblätter', 'Fichas'],
@@ -88,7 +90,6 @@ const TX = {
   ],
   noHit: ['Aucun aéronef ne correspond.', 'No aircraft matches.', 'Kein Luftfahrzeug passt.', 'Ninguna aeronave coincide.'],
   // SOG-0269 : « Créer F-BHHH » sous « Aucun aéronef ne correspond » ; SOG-0271 : la recherche chez un tiers, un lien qui ouvre un onglet
-  createReg: ['Créer {reg}', 'Create {reg}', '{reg} anlegen', 'Crear {reg}'],
   // SOG-0270 (refus du 13/11) : un type qui répond à la recherche, sous les aéronefs de la flotte
   addType: ['{label} — {code} : ajouter un aéronef de ce type', '{label} — {code}: add an aircraft of this type',
     '{label} — {code}: ein Luftfahrzeug dieses Typs hinzufügen', '{label} — {code}: añadir una aeronave de este tipo'
@@ -173,12 +174,6 @@ const TX = {
   ],
   retired: ['{r} retiré de la flotte.', '{r} retired from the fleet.', '{r} aus der Flotte genommen.', '{r} retirado de la flota.'],
   // SOG-0270 : le registre français des immatriculations (verbe aircraft/registry d'AeroDB, lu sur ce poste ; aucun nom de personne)
-  regLine: ['{reg} : {type} (registre français, données du {date})', '{reg}: {type} (French register, data of {date})',
-    '{reg}: {type} (französisches Register, Stand {date})', '{reg}: {type} (registro francés, datos del {date})'
-  ],
-  regNoMaker: ['{model} · constructeur non précisé', '{model} · maker not given', '{model} · Hersteller nicht angegeben',
-    '{model} · fabricante no indicado'
-  ],
   regBase: ['attaché à {b}', 'based at {b}', 'Heimatflugplatz {b}', 'con base en {b}'],
   regSug: ['Type proposé : {t} — suggestion d’après le libellé du registre, à vérifier.',
     'Proposed type: {t} — a suggestion from the register\'s label, to check.',
@@ -194,10 +189,6 @@ const TX = {
     'Registro francés: {label}.'
   ],
   regSame: ['Créer à l’identique', 'Create as registered', 'Wie im Register anlegen', 'Crear igual que en el registro'],
-  regAbsent: ['Registre français non déposé sur ce poste.', 'French register not deposited on this workstation.',
-    'Französisches Register auf diesem Rechner nicht hinterlegt.', 'Registro francés no depositado en este equipo.'
-  ],
-  regDataLink: ['Le déposer dans Données', 'Deposit it in Data', 'In Daten hinterlegen', 'Depositarlo en Datos'],
   regSearch: ['Chercher dans le registre français (constructeur et modèle)', 'Search the French register (maker and model)',
     'Im französischen Register suchen (Hersteller und Modell)', 'Buscar en el registro francés (fabricante y modelo)'
   ],
@@ -212,7 +203,10 @@ const TX = {
 /** Le style du module (aucune feuille globale : les jetons et les classes du cadre, ces quelques règles en plus). */
 /** « Le déposer dans Données » (SOG-0315) : l'écran Données de l'application MAINTENANCE, son pli « Registre français » ouvert ; une
  *  adresse relative à la page du cadre, même onglet (#data seul retombait sur le premier écran de l'application Compagnie, sans Données). */
-const REG_DATA_HREF = '?app=maintenance#data?registry=1';
+const REG_DATA_HREF = RA.REG_DATA_HREF;
+/** Les formes d'une immatriculation et la clé d'une question : celles de registry_ask.js. */
+const regOfQuery = RA.regOfQuery,
+  regKey = RA.regKey;
 const STYLE = `[data-module="aircraft"] .ac-head{align-items:center;gap:8px}
 [data-module="aircraft"] .ac-head{flex-wrap:wrap} /* « Ajouter » suit l'en-tête dans son flux, jamais seul à droite (SOG-0190) */
 [data-module="aircraft"] .ac-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;width:100%;min-height:var(--sog-touch);text-align:left}
@@ -278,11 +272,14 @@ export async function mount(el, ctx) {
   // et la vue demandée par l'entrée du cadre (SOG-0231 : ?view=fleet depuis Compagnie, ?view=sheets depuis Maintenance) : le module
   // n'en montre alors qu'une, sans la barre des deux vues ; sans elle (une ancienne adresse), comme avant
   // SOG-0872 : `new=<type>` ouvre la création de la fiche du type (préremplie), `field=<chemin>` met ce champ de l'éditeur en vue
-  const q = ctx.consume?.('sheet', 'view', 'new', 'field') || {};
+  // `reg=<immatriculation>` (« Créer F-BHHH — Compagnie › Flotte », le champ d'aéronef de Carburant) : la recherche de la Flotte remplie,
+  // sa ligne du registre et « Créer à l'identique » dessous ; seule la forme française complète est prise
+  const q = ctx.consume?.('sheet', 'view', 'new', 'field', 'reg') || {};
   s.openSheet = String(q.sheet || '').trim();
   s.openNew = String(q.new || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
   s.openField = /^[A-Za-z][A-Za-z0-9.]{0,40}$/.test(String(q.field || '')) ? String(q.field) : '';
   s.only = !s.openSheet && !s.openNew && ['fleet', 'sheets'].includes(q.view) ? q.view : '';
+  if (RA.frenchReg(q.reg) && s.only === 'fleet') s.q = RA.frenchReg(q.reg);
   s.view = s.openSheet || s.openNew ? 'sheets' : s.only || (ui?.view === 'sheets' ? 'sheets' : 'fleet');
   s.ui = ui && typeof ui === 'object' ? {
     ...ui
@@ -584,13 +581,6 @@ function draw(s) {
   else keepScroll(s.el, render);
 }
 
-/** Ce qui a été tapé dans la recherche, mis en forme d'immatriculation quand il en a la forme (« fbhhh » → « F-BHHH ») ; '' sinon. */
-function regOfQuery(q) {
-  const t = String(q || '').trim().toUpperCase();
-  if (!/^[A-Z0-9-]{3,10}$/.test(t)) return '';
-  if (t.includes('-') || /^N\d/.test(t)) return t; // déjà écrite ainsi, ou un N américain (sans tiret)
-  return /^[A-Z]{5}$/.test(t) ? `${t[0]}-${t.slice(1)}` : t;
-}
 /** Sous « Aucun aéronef ne correspond » (SOG-0269, SOG-0271) : « Créer F-BHHH » (la fiche neuve, l'immatriculation remplie) et
  *  « Rechercher sur rzjets.net », un lien qui ouvre le site d'un tiers dans un nouvel onglet à l'adresse de l'immatriculation (geste du
  *  pilote ; la suite ne lit jamais ce site : ni lanceur, ni aspiration). '' sans saisie qui ait la forme d'une immatriculation. */
@@ -611,91 +601,19 @@ function noHitActions(s) {
  * LIBELLÉ : rapproché de nos types par la base locale, dit « suggestion », jamais deviné (un type non reconnu se montre tel quel). Rien
  * n'est écrit hormis la fiche que le pilote enregistre lui-même. */
 
-/** Une clé de question au registre ; null si la question n'a pas la forme que le verbe accepte (rien n'est alors demandé). */
-function regKey(args) {
-  if (args.reg) return /^[A-Z0-9 -]{2,12}$/.test(args.reg) ? `r:${args.reg.replace(/-/g, '')}` : null;
-  const t = String(args.type || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  return t.length >= 3 && t.length <= 60 && /^[\p{L}\p{N}_ .+/-]+$/u.test(t) ? `t:${t}` : null;
-}
-/** Un texte du registre, borné (le fichier est déposé par le pilote : une entrée non fiable). */
-const regText = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
-/** Une ligne du registre, gardée seulement si son immatriculation en a la forme ; les seuls champs du contrat. */
-function regRow(r) {
-  const reg = regText(r?.reg, 12).toUpperCase();
-  if (!/^[A-Z0-9-]{2,12}$/.test(reg) || !regText(r.model, 60)) return null; // une ligne sans modèle ne dit rien d'utile
-  return {
-    reg,
-    maker: regText(r.maker, 60),
-    model: regText(r.model, 60),
-    base: regText(r.base, 40)
-  };
-}
-/** SOG-0341 : le registre publié dans le dépôt des données (registry/fr_immat.json), reconstruit une fois par séance comme une entrée
- *  non sûre (registry_read.js) ; null s'il est absent ou d'une autre forme. */
-function regPublished(s) {
-  return s.regPub ||= Promise.resolve().then(() => s.ctx.data?.get?.(RR.REG_PATH)).then(doc => RR.rebuildRegistry(doc)).catch(() => null);
-}
-/** La réponse du registre publié à une question, dans la forme de celle du verbe ; null sans registre publié lisible (rien n'est dit). */
-async function regFromPublished(s, args, key) {
-  const reb = await regPublished(s);
-  if (!reb) return null;
-  const models = await Promise.resolve().then(() => s.ctx.data?.get?.(RR.MODELS_PATH)).then(doc => RR.rebuildModels(doc, reb)).catch(() =>
-      null),
-    res = RR.lookupRegistry(reb, args.reg ? {
-      reg: args.reg
-    } : {
-      type: key.slice(2)
-    }, args.reg ? 5 : 50, models);
-  return {
-    rows: res.rows.map(regRow).filter(Boolean),
-    source: RR.REG_CREDIT,
-    date: reb.date,
-    truncated: res.truncated,
-    origin: 'published'
-  };
-}
-/** Demande au registre (une fois par question et par séance, 350 ms après la dernière frappe) ; le dessin suit la réponse. Avec le
- *  lanceur du poste : son verbe aircraft/registry (qui lit lui-même le fichier publié quand le poste n'a pas d'export). Sans lanceur (le
- *  téléphone, le site publié) : le registre publié dans le dépôt des données (SOG-0341). Lanceur occupé, réponse illisible ou aucun
- *  registre : rien n'est dit (la question pourra être reposée). */
+/** Demande au registre (une fois par question et par séance, 350 ms après la dernière frappe) ; le dessin suit la réponse. La question
+ *  elle-même est celle de registry_ask.js (lanceur du poste, sinon le registre publié), la même que le champ d'aéronef de Carburant.
+ *  Lanceur occupé, réponse illisible ou aucun registre : rien n'est dit (la question pourra être reposée). */
 function regAsk(s, args) {
-  const key = regKey(args);
+  const key = RA.regKey(args);
   if (!key || s.regs.has(key)) return;
-  const viaLauncher = typeof s.ctx.launcher?.job === 'function';
   clearTimeout(s.regTimer);
   s.regTimer = setTimeout(async () => {
     if (S !== s || s.regs.has(key)) return;
     s.regs.set(key, {
       wait: true
     });
-    let v = null;
-    if (!viaLauncher) v = await regFromPublished(s, args, key).catch(() => null);
-    else try {
-      const r = await s.ctx.launcher.job('regen/job', {
-        set: 'aircraft',
-        verb: 'registry',
-        args: {
-          ...(args.reg ? {
-            reg: args.reg
-          } : {
-            type: key.slice(2)
-          }),
-          limit: args.reg ? 5 : 50
-        }
-      });
-      const x = r?.result;
-      if (x && typeof x === 'object' && x.ok === true) v = x.absent === true ? {
-        absent: true,
-        rows: []
-      } : {
-        rows: (Array.isArray(x.rows) ? x.rows : []).slice(0, 200).map(regRow).filter(Boolean),
-        source: regText(x.source, 80),
-        date: /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || '')) ? x.date : '',
-        truncated: x.truncated === true
-      };
-    } catch {
-      v = null;
-    }
+    const v = await RA.askRegistry(s.ctx, args);
     if (S !== s) return;
     if (!v) return s.regs.delete(key);
     if (args.reg) {
@@ -723,48 +641,12 @@ function regRedraw(s) {
   if (res) res.innerHTML = regResHtml(s);
 }
 /** La date du registre dite à la façon de la langue (« 01/10/2026 »), ou telle quelle. */
-function regDate(s, d) {
-  if (!d) return '?';
-  try {
-    return new Date(`${d}T00:00:00Z`).toLocaleDateString(s.ctx.lang?.() || 'fr', {
-      timeZone: 'UTC'
-    });
-  } catch {
-    return d;
-  }
-}
-/** « CESSNA 172 S », le libellé du registre tel quel ; sans constructeur (le lecteur le vide quand moins de dix aéronefs le portent :
- *  un constructeur amateur est une personne), « RV-7 · constructeur non précisé » : jamais un libellé du constructeur seul. */
-const regLabel = (s, row) => row.maker ? `${row.maker} ${row.model}`.trim() : s.tt(TX.regNoMaker, {
-  model: row.model || '?'
-});
-/** Le type proposé pour une ligne du registre : le code de la base locale des types dont un mot du modèle (« 172 », « PA-28 »)
- *  est EXACTEMENT un mot du libellé du registre, et dont le nom porte le constructeur du registre ; un seul candidat, sinon '' (non
- *  reconnu : jamais deviné ; « SR22 » ne devient pas « SR22T »). */
-async function typeOfRegistry(s, row) {
-  const A = await Promise.resolve().then(() => s.ctx.aerodb?.aircraft?.()).catch(() => null);
-  if (typeof A?.searchTypes !== 'function') return '';
-  const fold = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''),
-    // les mots d'un libellé : chacun, et ses morceaux joints par leurs tirets (« PA-28-181 » → PA, PA28, PA28181)
-    words = text => new Set(String(text || '').split(/[\s/]+/).flatMap(w => {
-      const parts = w.split('-').filter(Boolean);
-      return parts.map((_, i) => fold(parts.slice(0, i + 1).join('')));
-    }).filter(w => /\d/.test(w) && w.length >= 2)),
-    mine = words(row.model),
-    maker = fold(String(row.maker || '').split(/\s+/)[0]), // un filtre seulement : le type se lit toujours dans le MODÈLE
-    asks = [...new Set(String(row.model || '').split(/[\s/-]+/).map(fold).filter(w => /\d/.test(w) && w.length >= 2))],
-    found = new Set();
-  for (const q of asks) {
-    const hits = await Promise.resolve().then(() => A.searchTypes(q, 20)).catch(() => []) || [];
-    for (const h of Array.isArray(hits) ? hits : []) {
-      const code = String(h?.code || '').toUpperCase(),
-        label = String(h?.label || '').replace(/\s*\([A-Z0-9]{2,4}\)\s*$/, '');
-      if (code && [...words(label)].some(w => mine.has(w)) && (!maker || maker.length < 3 || fold(label).includes(maker))) found.add(
-        code);
-    }
-  }
-  return found.size === 1 ? [...found][0] : '';
-}
+const regDate = (s, d) => RA.regDate(s.ctx.lang?.() || 'fr', d);
+/** « CESSNA 172 S », ou « RV-7 · constructeur non précisé » (registry_ask.js). */
+const regLabel = (s, row) => RA.regLabel(s.tt, row);
+/** Le type proposé pour une ligne du registre : le candidat de la base locale s'il est SEUL (registry_ask.typeCandidates), sinon ''
+ *  (non reconnu : jamais deviné ; « SR22 » ne devient pas « SR22T »). */
+const typeOfRegistry = async (s, row) => (c => c.length === 1 ? c[0].code : '')(await RA.typeCandidates(s.ctx, row));
 /** La ligne du registre sous « Aucun aéronef ne correspond » : « F-BHHH : CESSNA 172 S (registre français, données du …) », l'aérodrome
  *  d'attache seulement s'il est au registre, le type proposé (suggestion) ou « non reconnu », et « Créer à l'identique » ; « registre
  *  non déposé sur ce poste » et le lien vers Données quand le registre manque ; rien sinon. */
@@ -939,7 +821,7 @@ function regSearchable(s) {
   if (typeof s.ctx.launcher?.job === 'function') return true;
   if (s.regPubOk === undefined) {
     s.regPubOk = null; // lecture en cours
-    regPublished(s).then(r => {
+    RA.publishedRegistry(s.ctx).then(r => {
       s.regPubOk = !!r;
       const pane = r && S === s && s.edit && !s.edit.was ? s.el.querySelector('[data-pane="edit"]') : null;
       if (pane && !pane.querySelector('[data-regsearch]')) pane.insertAdjacentHTML('afterbegin', regSearchHtml(s));

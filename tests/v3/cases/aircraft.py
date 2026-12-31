@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from lib import ROOT, case, norm, tx, tx_row
+RA = 'modules/aircraft/registry_ask.js'  # the words of the French register, shared by the Fleet and the common aircraft field
 
 M = '[data-module="aircraft"]'
 AC = 'modules/aircraft/module.js'
@@ -1247,7 +1248,7 @@ def m43(c):
         c.until(f"!!document.querySelector('{M} input[data-k=q]')", timeout=15000, what='the fleet and its search')
         c.page.fill(f'{M} input[data-k="q"]', 'fbhhh')
         c.until(f"!!document.querySelector('{M} [data-do=addq]')", timeout=5000, what=f'{w} px: « Créer » under « Aucun aéronef ne correspond »')
-        c.eq(norm(c.text(f'{M} [data-do="addq"]') or ''), norm(tx(A, 'createReg', c.lang).replace('{reg}', 'F-BHHH')), 'what was typed, as a registration',
+        c.eq(norm(c.text(f'{M} [data-do="addq"]') or ''), norm(tx(RA, 'createReg', c.lang).replace('{reg}', 'F-BHHH')), 'what was typed, as a registration',
              what='create')
         link = c.js(f"(() => {{ const a = document.querySelector('{M} a[data-rzjets]'); return a && [a.getAttribute('href'), a.target, a.rel] }})()")
         c.eq(link, ['https://rzjets.net/aircraft/?registry=FBHHH', '_blank', 'noopener noreferrer'], 'a link to a new tab at the registration, never read by the suite',
@@ -1336,7 +1337,7 @@ def m45(c):
         c.page.fill(f'{M} input[data-k="q"]', 'fbhhh')
         c.until(f"!!document.querySelector('{M} [data-regline] [data-regsays]')", timeout=10000, what=f'{w} px: the register line under « Aucun aéronef »')
         says = norm(c.text(f'{M} [data-regsays]') or '')
-        c.ok(says.startswith('F-BHHH') and 'CESSNA 172 S' in says and norm(tx(A, 'regLine', c.lang).split('{type}')[1].split('{date}')[0]) in says
+        c.ok(says.startswith('F-BHHH') and 'CESSNA 172 S' in says and norm(tx(RA, 'regLine', c.lang).split('{type}')[1].split('{date}')[0]) in says
              and '2026' in says and norm(tx(A, 'regBase', c.lang).replace('{b}', 'LFPN')) in says, says,
              'the registration, the register label as it is, the source and its date, the home aerodrome (it is in the register)')
         c.eq(norm(c.text(f'{M} [data-regsug]') or ''), norm(tx(A, 'regSug', c.lang).replace('{t}', 'C172')), 'C172 proposed, said a suggestion', what='suggestion')
@@ -1359,7 +1360,7 @@ def m45(c):
         # a maker the reader emptied (fewer than ten aircraft: a homebuilder is a person): « constructeur non précisé », the line said by its model
         c.page.fill(f'{M} input[data-k="q"]', 'fpxyz')
         c.until(f"(document.querySelector('{M} [data-regline] [data-regsays]')?.textContent || '').includes('RV-7')", timeout=10000, what='the register line of F-PXYZ')
-        c.ok(norm(tx(A, 'regNoMaker', c.lang).replace('{model}', 'RV-7')) in norm(c.text(f'{M} [data-regsays]') or ''), c.text(f'{M} [data-regsays]'),
+        c.ok(norm(tx(RA, 'regNoMaker', c.lang).replace('{model}', 'RV-7')) in norm(c.text(f'{M} [data-regsays]') or ''), c.text(f'{M} [data-regsays]'),
              'the model and « constructeur non précisé »')
         # (2): in a new aircraft, the registrations of a type, seven then « n autres »; one chosen fills the sheet
         c.page.fill(f'{M} input[data-k="q"]', '')
@@ -1386,7 +1387,7 @@ def m45(c):
     # SOG-0315 (Réglages, 13 Nov): « Le déposer dans Données » leads to the Data screen of the MAINTENANCE application, its register fold
     # open (#data alone fell back on the first screen of the application the link was in: Company has no Data module)
     href = c.js(f"document.querySelector('{M} [data-regline] a').getAttribute('href')") or ''
-    c.ok(norm(tx(A, 'regAbsent', c.lang)) in norm(c.text(f'{M} [data-regline]') or '') and 'app=maintenance' in href and href.endswith('#data?registry=1'),
+    c.ok(norm(tx(RA, 'regAbsent', c.lang)) in norm(c.text(f'{M} [data-regline]') or '') and 'app=maintenance' in href and href.endswith('#data?registry=1'),
          [c.text(f'{M} [data-regline]'), href], 'the line and its link to Data › French register, in Maintenance')
 
 
@@ -1487,7 +1488,7 @@ def m49(c):
     c.page.fill(f'{M} input[data-k="q"]', 'fbhhh')
     c.until(f"!!document.querySelector('{M} [data-regline] [data-regsays]')", timeout=10000, what='the register line, from the published file')
     says = norm(c.text(f'{M} [data-regsays]') or '')
-    c.ok(says.startswith('F-BHHH') and 'CESSNA 172 S' in says and norm(tx(A, 'regLine', c.lang).split('{type}')[1].split('{date}')[0]) in says and '2026' in says
+    c.ok(says.startswith('F-BHHH') and 'CESSNA 172 S' in says and norm(tx(RA, 'regLine', c.lang).split('{type}')[1].split('{date}')[0]) in says and '2026' in says
          and norm(tx(A, 'regBase', c.lang).replace('{b}', 'LFPN')) in says, says, 'the registration, the label, the source and its date, the home aerodrome')
     c.eq(norm(c.text(f'{M} [data-regsug]') or ''), norm(tx(A, 'regSug', c.lang).replace('{t}', 'C172')), 'C172 proposed, said a suggestion', what='suggestion')
     c.shot(f'M49_{c.design}_390_{c.lang}_line.png')
@@ -1495,7 +1496,7 @@ def m49(c):
     c.page.fill(f'{M} input[data-k="q"]', 'fpxyz')
     c.until(f"(document.querySelector('{M} [data-regline] [data-regsays]')?.textContent || '').includes('RV-7')", timeout=10000, what='the register line of F-PXYZ')
     said = c.text(f'{M} [data-regsays]') or ''
-    c.ok('DUPONT' not in said and norm(tx(A, 'regNoMaker', c.lang).replace('{model}', 'RV-7')) in norm(said), said, 'never the name: « constructeur non précisé »')
+    c.ok('DUPONT' not in said and norm(tx(RA, 'regNoMaker', c.lang).replace('{model}', 'RV-7')) in norm(said), said, 'never the name: « constructeur non précisé »')
     # markup in a cell: text, never drawn
     c.page.fill(f'{M} input[data-k="q"]', 'fgtrp')
     c.until(f"!!document.querySelector('{M} [data-regline] [data-regsays]')", timeout=10000, what='the line of the trapped row')

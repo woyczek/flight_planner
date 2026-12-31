@@ -191,6 +191,13 @@ trajet gardé sur la période choisie. »; nothing kept at all: nothing is added
 - **L2**: step 1, choose the sheet in the list (a search; « Nouvelle fiche » when the type is missing, then back to step 1); step 2, the
   aircraft's own fields; « Enregistrer ». From a sheet's editor, two gestures: « Créer un appareil » (step 2 with this sheet chosen) and
   « Utiliser pour un vol » (Fuel with the sheet alone, § 7).
+- **From the French register** (31 Dec 2026, the user: « toujours pas de recherche des aéronefs français depuis l'imat ? »; the ergonomist's
+  states; Frame's agreement on `frame/lib/aircraft_field.js`): ONE question to the register for the Fleet and the common aircraft field,
+  `registry_ask.js` (the launcher's verb aircraft/registry, else the published `registry/fr_immat.json` through `registry_read.js`; the words
+  `REG_TX`; `typeCandidates`, of which the Fleet takes one only when it is alone). A French registration (`F-XXXX`) chosen in Fuel's field
+  from a register line is kept in the pilot's « Personnel » fleet `pilot/<TRI>/airline/perso/fleet.json` (registration and type of our
+  base, nothing else; never a company fleet; a file that could not be read is never rewritten; no write without a trigram);
+  `#aircraft?view=fleet&reg=F-XXXX` opens the Fleet searching that registration (its register line, « Créer à l'identique ») (K3551–K3553).
 
 ## 5. The fleets
 

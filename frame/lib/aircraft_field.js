@@ -27,6 +27,16 @@
 //     typed(text)   facultatif : le texte laissé sans proposition exacte ; vrai s'il est gardé tel quel (« Nouvelle fiche » : un code
 //                   absent de la liste, ou un texte que l'écran refuse lui-même avec sa ligne) — sinon le champ reprend l'appareil retenu
 //     quietNone     facultatif : rien ne correspond, la liste ne s'ouvre pas (la ligne sous le champ de l'écran le dit déjà)
+//     personal()    facultatif : la flotte « Personnel » du pilote [{ registration, type, callsign }] quand la compagnie courante en est
+//                   une autre — après la flotte, origine « personnel » (un aéronef gardé depuis le registre se retrouve)
+//     registry(reg) facultatif : le registre français (l'utilisateur, 31 déc. 2026 : « toujours pas de recherche des aéronefs français
+//                   depuis l'imat ? ») — Promise<{ hits?, says?, create?, absent? } | null>, branché par l'écran sur
+//                   modules/aircraft/registry_ask.js (le champ n'a ni réseau ni stockage à lui). Appelé seulement à la SORTIE du champ
+//                   (Entrée, focus perdu ; jamais à la frappe : la règle de l'utilisateur du 24 déc. 2026), pour un texte de la forme
+//                   française complète (« F-BHHH ») qu'aucune proposition ne porte. `hits` : une proposition par type candidat
+//                   (origine « registre français ») ; `says` et `create` { text, where, href } : la ligne du registre et « Créer F-BHHH —
+//                   Compagnie › Flotte » (éteint sous le niveau Courant) ; `absent` { text, link, href } : le registre non déposé, dit
+//                   une fois par montage. Un échec vaut « rien » : la ligne « Aucun aéronef ne correspond. » reste.
 //   }
 //   api = { onInput, onFocusIn, onKey, onFocusOut, onPointerDown, onClick, rows, texts, isPicking, stop }
 //   rows(text, n) : les propositions d'un texte, dans l'ordre, chacune { key, text, label, origin, hit } — la vue Fiches de Carburant
@@ -48,8 +58,15 @@ export const ORIGINS = Object.freeze({
   reference: ['aéronef connu (journal)', 'known aircraft (log)', 'bekanntes Luftfahrzeug (Flugbuch)', 'aeronave conocida (diario)'],
   type: ['type publié', 'published type', 'veröffentlichter Typ', 'tipo publicado'],
   // une fiche d'exemple livrée avec la suite (frame/aerodb/demo_sheets.json, lecture seule) : jamais « ma fiche »
-  example: ['exemple', 'example', 'Beispiel', 'ejemplo']
+  example: ['exemple', 'example', 'Beispiel', 'ejemplo'],
+  // une immatriculation lue au registre français (les mots de la Flotte, modules/aircraft/registry_ask.js : regLine)
+  registry: ['registre français', 'French register', 'französisches Register', 'registro francés'],
+  // la flotte « Personnel » du pilote (le nom de la compagnie personnelle, frame/lib/airline.js : KIND_NAMES.perso)
+  personal: ['personnel', 'personal', 'persönlich', 'personal']
 });
+/** La forme française complète d'une immatriculation (« F-BHHH », « fbhhh ») : la seule que l'on demande au registre (Sécurisation,
+ *  31 déc. 2026). */
+const FRENCH_REG = /^F-?([A-Z]{4})$/;
 /** Un texte en forme de code de type OACI (Doc 8643 : deux à quatre signes, une lettre d'abord) : « ZZZC », « C30J », jamais « F-ZZZZ ». */
 export const TYPE_CODE = /^[A-Z][A-Z0-9]{1,3}$/;
 const TX = {
@@ -131,12 +148,18 @@ export function createAircraftField(host) {
           location.assign(host.createHref(r.create));
           return false;
         }
+        if (r.go) { // « Créer F-BHHH — Compagnie › Flotte » : la Flotte sur cette immatriculation, rien n'entre dans le vol
+          location.assign(r.go);
+          return false;
+        }
         input.value = r.text;
         host.pick(r.hit);
         return true;
       }
     });
-  let stopped = false;
+  let stopped = false,
+    absentSaid = false, // « registre non déposé sur ce poste » : une fois par montage
+    held = null; // la réponse du registre arrivée après la sortie du champ : { text, r }, montrée au retour dans le champ
 
   /** Les mots d'origine d'une ligne du registre : toutes ses origines (une ligne fusionnée par immatriculation). */
   const originOf = h => h?.example ? ['example'] : [...new Set((h.sources?.length > 1 ? h.sources : [h.source]).map(x => /^fleet/.test(x) ?
@@ -148,7 +171,9 @@ export function createAircraftField(host) {
       reg = upper(h.registration),
       cs = upper(h.callsign),
       text = h.kind === 'aircraft' ? reg || clean(h.name, 24) : h.kind === 'sheet' ? type || clean(h.name, 24) : type,
-      tail = h.kind === 'aircraft' ? [type, cs] : h.kind === 'sheet' ? [clean(h.name)] : h.kind === 'type' ? [typeName(h.label, type)] : [],
+      // une ligne du registre dit son libellé (« ROBIN DR 400-140 B ») à la place de l'indicatif qu'elle n'a pas
+      tail = h.kind === 'aircraft' ? [type, h.source === 'registry' ? clean(h.label) : cs] : h.kind === 'sheet' ? [clean(h.name)] : h
+      .kind === 'type' ? [typeName(h.label, type)] : [],
       words = origin.map(o => tr(ORIGINS[o])).join(' + ');
     return {
       key: h.key,
@@ -198,6 +223,21 @@ export function createAircraftField(host) {
       };
       put(h, ['fleet']);
     }
+    // la flotte « Personnel » du pilote, quand la compagnie courante en est une autre : comme la flotte, son mot à elle
+    // (l'immatriculation comparée sans tiret : « fxqra » trouve F-XQRA, comme on la tape au registre)
+    const bare = v => upper(v).replace(/[^A-Z0-9]/g, '');
+    for (const a of host.personal?.() || []) {
+      if (q && ![a.registration, a.type, a.callsign].some(v => bare(v).includes(bare(q)))) continue;
+      put((Array.isArray(found) ? found : []).find(x => upper(x.registration) === upper(a.registration)) || {
+        kind: 'aircraft',
+        source: 'personal',
+        key: `pe:${upper(a.registration)}`,
+        type: a.type,
+        registration: a.registration,
+        callsign: a.callsign,
+        name: a.type || a.registration
+      }, ['personal']);
+    }
     for (const h of Array.isArray(found) ? found : []) {
       if (h?.kind === 'free') continue; // un code que rien ne connaît n'est jamais proposé (la règle de l'utilisateur, en-tête)
       // texte vide : ses fiches et sa flotte, jamais la référence du journal ni un type publié
@@ -216,6 +256,11 @@ export function createAircraftField(host) {
     // rien ne correspond : la liste le dit (et porte « Créer la fiche ») ; un écran dont la ligne sous le champ le dit déjà (host.quietNone,
     // « Nouvelle fiche ») ne l'ouvre pas (l'ergonome, 21 déc. 2026)
     if (!all.length && upper(text)) return host.quietNone ? list.close() : none(input, text);
+    showRows(input, all);
+  }
+
+  /** Pose les propositions `all` sous le champ : sept au plus, puis « {n} autres » qui ne se choisit pas. */
+  function showRows(input, all) {
     const top = all.slice(0, MAX_SUGGESTIONS);
     for (const r of top) shown.set(r.key, r);
     list.show(input, top.map(r => ({
@@ -286,15 +331,140 @@ export function createAircraftField(host) {
     if (box.dataset.side === 'above') box.style.top = `${parseFloat(box.style.top) - (box.offsetHeight - h0)}px`; // posée au-dessus : elle remonte
   }
 
+  /** Une ligne qui ne se choisit pas, en tête de la liste ouverte (ou à sa fin : `end`) ; `link` { text, href }, facultatif, à sa suite. */
+  function noteLine(name, text, link = null, end = false) {
+    const box = body()?.querySelector('[data-acsug]');
+    if (!box || box.hidden) return;
+    const note = document.createElement('div');
+    note.setAttribute('role', 'option');
+    note.setAttribute('aria-disabled', 'true');
+    note.className = 'f-muted fu-sugnote';
+    note.dataset.note = name;
+    note.style.padding = '8px 12px';
+    note.style.whiteSpace = 'normal'; // la ligne se lit en entier à 390
+    note.textContent = text;
+    if (link?.href) {
+      const a = document.createElement('a');
+      a.href = link.href;
+      a.textContent = link.text;
+      note.append(' ', a);
+    }
+    const h0 = box.offsetHeight;
+    if (end) box.append(note);
+    else box.prepend(note);
+    if (box.dataset.side === 'above') box.style.top = `${parseFloat(box.style.top) - (box.offsetHeight - h0)}px`; // posée au-dessus : elle remonte
+  }
+
+  /** La forme française complète d'un texte (« F-BHHH »), '' sinon. */
+  const frenchReg = text => (m => m ? `F-${m[1]}` : '')(FRENCH_REG.exec(upper(text)));
+
+  /** La réponse du registre dite dans la liste du champ : une proposition par type candidat ; sinon « Aucun aéronef ne correspond. »,
+   *  la ligne du registre et « Créer F-BHHH — Compagnie › Flotte » ; ou, une fois par montage, le registre non déposé. Faux : rien à dire
+   *  (la liste n'est pas ouverte). */
+  function showRegistry(input, r) {
+    shown.clear();
+    const hits = (Array.isArray(r?.hits) ? r.hits : []).map(h => rowOf(h, ['registry'])).filter(x => x.text && SAFE.test(upper(x.text)));
+    if (hits.length) {
+      showRows(input, hits);
+      // la ligne du registre se lit en entier à 390 (« registre français » ne se coupe pas) : elle passe à la ligne
+      for (const s of body()?.querySelectorAll('[data-acsug] [role="option"] span') || []) s.style.whiteSpace = 'normal';
+      return true;
+    }
+    const absent = r?.absent && !absentSaid ? r.absent : null;
+    if (!r?.says && !absent) return false;
+    const c = r?.says && r.create?.href ? r.create : null,
+      on = (Number(ctx.level) || 1) >= CREATE_LEVEL;
+    if (c && on) shown.set('regcreate', {
+      go: c.href
+    });
+    list.show(input, [c ? {
+      value: 'regcreate',
+      text: c.text,
+      label: `— ${on ? c.where : levelReason(CREATE_LEVEL, tr)}`
+    } : {
+      value: '',
+      text: '',
+      label: ''
+    }]);
+    const box = body()?.querySelector('[data-acsug]');
+    if (!box || box.hidden) return false;
+    const first = box.querySelector('[role="option"]');
+    if (!c) first?.remove();
+    else if (!on && first) { // éteint : ni clic ni clavier, sa raison écrite à la suite (comme « Créer la fiche »)
+      first.disabled = true;
+      first.removeAttribute('data-ac');
+      first.setAttribute('aria-disabled', 'true');
+      first.dataset.locked = 'level';
+      const span = first.querySelector('span');
+      if (span) span.style.whiteSpace = 'normal';
+    }
+    if (r?.says) noteLine('registry', String(r.says));
+    noteLine('none', tr(TX.noHit));
+    if (absent) {
+      absentSaid = true;
+      noteLine('absent', String(absent.text || ''), {
+        text: String(absent.link || ''),
+        href: String(absent.href || '')
+      }, true);
+    }
+    return true;
+  }
+
+  /** La sortie du champ sur une immatriculation française qu'aucune proposition ne porte : le registre est demandé (host.registry),
+   *  sa réponse dite dans la liste si le pilote est encore dans le champ, sinon gardée pour son retour (onFocusIn). Vrai si la question
+   *  part. */
+  function askRegistry(input, text) {
+    const reg = frenchReg(text);
+    if (!reg || typeof host.registry !== 'function') return false;
+    const seq = list.ticket();
+    Promise.resolve().then(() => host.registry(reg)).catch(() => null).then(r => {
+      if (stopped || gone() || upper(input.value) !== upper(text)) return;
+      if (document.activeElement === input) {
+        if (list.live(seq)) showRegistry(input, r);
+      } else if (r) held = {
+        text: upper(text),
+        r
+      };
+    });
+    return true;
+  }
+
+  /** Entrée dans le champ, sans proposition surlignée : la sortie du champ pour le registre (voir askRegistry). */
+  async function enterRegistry(e) {
+    const input = e.target,
+      text = upper(input.value);
+    if (!frenchReg(text) || typeof host.registry !== 'function') return false;
+    const all = await rows(text);
+    if (stopped || gone() || all.some(r => upper(r.text) === text)) return false;
+    return askRegistry(input, text);
+  }
+
+  /** Clavier : celui de la liste ouverte ; sinon Entrée sur une immatriculation française demande le registre. Vrai si la touche est prise. */
+  function onKey(e) {
+    if (list.onKey(e)) return true;
+    if (e.key !== 'Enter' || !owns(e.target) || stopped || typeof host.registry !== 'function' || !frenchReg(e.target.value)) return false;
+    e.preventDefault();
+    enterRegistry(e);
+    return true;
+  }
+
   /** Frappe dans le champ : la liste suit (un choix de la liste ne la rouvre pas). */
   function onInput(e) {
     if (!owns(e?.target) || stopped || list.picking()) return;
+    held = null;
     suggest(e.target, e.target.value);
   }
 
   /** Le champ prend le focus vide : les entrées du pilote. */
   function onFocusIn(e) {
-    if (!owns(e?.target) || stopped || e.target.value.trim()) return;
+    if (!owns(e?.target) || stopped) return;
+    // la réponse du registre arrivée après la sortie du champ, sur le texte resté dans le champ : dite au retour
+    if (held && held.text === upper(e.target.value)) {
+      const h = held;
+      held = null;
+      if (showRegistry(e.target, h.r)) return;
+    }
+    if (e.target.value.trim()) return;
     suggest(e.target, '');
   }
 
@@ -316,13 +486,15 @@ export function createAircraftField(host) {
       return host.pick(exact[0].hit);
     }
     if (host.typed?.(input.value)) return; // l'écran garde le texte (« Nouvelle fiche ») et dit lui-même ce qu'il en fait
+    // une immatriculation française : le texte reste dans le champ, le registre est demandé (rien n'entre dans le vol sans un choix)
+    if (document.activeElement !== input && askRegistry(input, text)) return;
     if (document.activeElement !== input) input.value = host.value(); // le pilote n'est pas revenu taper entre-temps
   }
 
   return {
     onInput,
     onFocusIn,
-    onKey: list.onKey,
+    onKey,
     onFocusOut,
     onPointerDown: list.onPointerDown,
     onClick: list.onClick,
