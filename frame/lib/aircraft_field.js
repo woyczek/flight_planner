@@ -41,7 +41,9 @@
 //                   ses gestes (`hits[].line` : `says`, `take`), le texte gardé ; en attendant, registry.waitText() là où la réponse
 //                   viendra ; une frappe rend la réponse attendue périmée (jamais dessinée) ; le champ quitté et rien à dire (échec,
 //                   réponse vide, « absent » déjà dit) : le champ reprend l'appareil retenu. Une adresse du crochet (`create.href`,
-//                   `absent.href`) n'est posée ou suivie que si elle reste sur ce site (http(s), même origine).
+//                   `absent.href`) n'est posée ou suivie que si elle reste sur ce site (http(s), même origine). `retry: true` avec `says`
+//                   (le registre n'a pas pu être lu, un lanceur est là) : « Réessayer » à la suite de la phrase — sous le champ, ou en ligne
+//                   de la liste quand le pilote y est encore — et un toucher repose la question avec le texte gardé ; tout autre `retry` : la phrase seule.
 //   }
 //   api = { onInput, onFocusIn, onKey, onFocusOut, onPointerDown, onClick, rows, texts, isPicking, stop }
 //   rows(text, n) : les propositions d'un texte, dans l'ordre, chacune { key, text, label, origin, hit } — la vue Fiches de Carburant
@@ -83,7 +85,9 @@ const TX = {
   where: ['Maintenance › Fiches', 'Maintenance › Sheets', 'Wartung › Datenblätter', 'Mantenimiento › Fichas'],
   // la raison d'un geste éteint sous son niveau : les mots du cadre (frame/app.js, appNeeds et levelNames)
   needs: ['Au niveau {l} (Réglages)', 'At the {l} level (Settings)', 'Auf der Stufe {l} (Einstellungen)', 'En el nivel {l} (Ajustes)'],
-  levelCourant: ['Courant', 'Everyday', 'Alltag', 'Habitual']
+  levelCourant: ['Courant', 'Everyday', 'Alltag', 'Habitual'],
+  // « Réessayer » aux fins muettes du registre : le crochet dit `retry: true` quand reposer la question peut changer quelque chose (un lanceur est là)
+  retry: ['Réessayer', 'Retry', 'Wiederholen', 'Reintentar']
 };
 /** Les noms des niveaux 2 et 3, ceux du bloc « Niveau » du cadre (frame/lib/level_block.js) quand il est chargé, sinon les mêmes mots. */
 const LEVEL_NAMES = {
@@ -155,6 +159,10 @@ export function createAircraftField(host) {
         }
         if (r.go) { // « Créer F-BHHH — Compagnie › Flotte » : la Flotte sur cette immatriculation, rien n'entre dans le vol
           if (sameSite(r.go)) location.assign(sameSite(r.go));
+          return false;
+        }
+        if (r.retry) { // « Réessayer » : la question repart avec le texte gardé, une fois la liste fermée (rien n'entre dans le vol)
+          queueMicrotask(() => !stopped && !gone() && askRegistry(input, upper(input.value)));
           return false;
         }
         input.value = r.text;
@@ -382,15 +390,28 @@ export function createAircraftField(host) {
     const absent = r?.absent && !absentSaid ? r.absent : null;
     if (!r?.says && !absent) return false;
     const c = r?.says && sameSite(r.create?.href) ? r.create : null,
-      on = (Number(ctx.level) || 1) >= CREATE_LEVEL;
+      on = (Number(ctx.level) || 1) >= CREATE_LEVEL,
+      retry = r?.says && r.retry === true, // le registre n'a pas pu être lu et un lanceur est là : « Réessayer » repose la question
+      out = [];
     if (c && on) shown.set('regcreate', {
       go: c.href
     });
-    list.show(input, [c ? {
+    if (c) out.push({
       value: 'regcreate',
       text: c.text,
       label: `— ${on ? c.where : levelReason(CREATE_LEVEL, tr)}`
-    } : {
+    });
+    if (retry) {
+      shown.set('regretry', {
+        retry: true
+      });
+      out.push({
+        value: 'regretry',
+        text: tr(TX.retry),
+        label: ''
+      });
+    }
+    list.show(input, out.length ? out : [{
       value: '',
       text: '',
       label: ''
@@ -398,8 +419,8 @@ export function createAircraftField(host) {
     const box = body()?.querySelector('[data-acsug]');
     if (!box || box.hidden) return false;
     const first = box.querySelector('[role="option"]');
-    if (!c) first?.remove();
-    else if (!on && first) { // éteint : ni clic ni clavier, sa raison écrite à la suite (comme « Créer la fiche »)
+    if (!out.length) first?.remove();
+    else if (c && !on && first) { // éteint : ni clic ni clavier, sa raison écrite à la suite (comme « Créer la fiche »)
       first.disabled = true;
       first.removeAttribute('data-ac');
       first.setAttribute('aria-disabled', 'true');
@@ -445,6 +466,7 @@ export function createAircraftField(host) {
   function lineButton(text, {
     key = '',
     go = '',
+    retry = false,
     off = false
   } = {}) {
     const b = document.createElement('button');
@@ -454,6 +476,7 @@ export function createAircraftField(host) {
     if (off) b.disabled = true;
     else if (key) b.dataset.acregpick = key;
     else if (go) b.dataset.acreggo = go;
+    else if (retry) b.dataset.acregretry = '1';
     return b;
   }
   /** La réponse du registre dite sous le champ, quand le pilote l'a quitté : (1) « F-BHHH : DR40 · … (registre français). » et « Prendre
@@ -481,6 +504,9 @@ export function createAircraftField(host) {
       p.textContent = String(r.says);
       const on = (Number(ctx.level) || 1) >= CREATE_LEVEL;
       add(p);
+      if (r.retry === true) add(lineButton(tr(TX.retry), {
+        retry: true
+      }));
       if (sameSite(r.create?.href)) add(lineButton(`${r.create.text} — ${on ? r.create.where : levelReason(CREATE_LEVEL, tr)}`, on ? {
         go: sameSite(r.create.href)
       } : {
@@ -566,6 +592,9 @@ export function createAircraftField(host) {
       const h = lineHits.get(b.dataset.acregpick || ''),
         input = body()?.querySelector(`input[data-k="${key}"]`);
       if (b.dataset.acreggo) return sameSite(b.dataset.acreggo) && location.assign(sameSite(b.dataset.acreggo)), true;
+      if (b.dataset.acregretry) { // « Réessayer » : la même question, le texte gardé
+        return !!input && askRegistry(input, upper(input.value));
+      }
       if (!h || !input) return false;
       input.value = upper(h.registration);
       lineClear();
