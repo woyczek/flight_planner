@@ -15,6 +15,7 @@
     META_RUNWAY = /^(?:0[1-9]|[12][0-9]|3[0-6])[LRC]?$/,
     META_FEET = 60000,
     MAX_ARROWS = 16,
+    MAX_AIRCRAFT = 16,
     sorted = (v, allowed, most) => Array.isArray(v) && v.length <= most && v.every(x => allowed.includes(x)) && v.every((x, i) => i ===
       0 || v[i - 1] < x),
     widthOk = w => typeof w === 'number' && Number.isFinite(w) && w > 0 && w <=
@@ -41,6 +42,12 @@
     routeOk = r => keys(r, ['role', 'point']) && ['arrival', 'departure'].includes(r.role) && typeof r.point === 'string' &&
     /^[A-Z][A-Z0-9]{0,4}$/.test(r.point),
     // les signes de sens que le lecteur a lus (tools/aero_chart_local.py check_arrows : mêmes bornes) : `{ at: [x, y], axis: [dx, dy] }` en points de la page, l'axe unitaire ; absents quand le lecteur n'en a lu aucun
+    // les symboles d'avion de la page (tools/aero_chart_local.py check_aircraft : mêmes bornes) : `{ at: [x, y], axis: [dx, dy] | null, state: 'read' | 'doubt' }` en points de la page ; `read` a un axe unitaire, `doubt` n'en a pas
+    aircraftOk = rows => Array.isArray(rows) && rows.length > 0 && rows.length <= MAX_AIRCRAFT && rows.every(r => keys(r, ['at', 'axis',
+      'state'
+    ]) && Array.isArray(r.at) && r.at.length === 2 && r.at.every(v => Number.isFinite(v) && Math
+      .abs(v) <= 10000) && (r.state === 'read' ? Array.isArray(r.axis) && r.axis.length === 2 && r.axis.every(Number.isFinite) && Math
+      .abs(Math.hypot(...r.axis) - 1) <= 1e-3 : r.state === 'doubt' && r.axis === null)),
     arrowsOk = rows => Array.isArray(rows) && rows.length > 0 && rows.length <= MAX_ARROWS && rows.every(r => keys(r, ['at', 'axis']) &&
       point(r.at) && point(r.axis) &&
       Math.abs(r.at[0]) <= 10000 && Math.abs(r.at[1]) <= 10000 && Math.abs(Math.hypot(r.axis[0], r.axis[1]) - 1) <= 1e-3) && rows.every((
@@ -94,6 +101,13 @@
     if (res.ok === false) return {
       state: res.reason === 'busy' || res.busy === true ? 'busy' : 'unavailable'
     };
+    const {
+      aircraft,
+      ...bare
+    } = res;
+    if (Object.hasOwn(res, 'aircraft') && !(res.state === 'ok' && aircraftOk(aircraft)))
+      return bad; // des symboles d'avion : seulement à côté de tracés servis, dans la forme fermée
+    res = bare;
     if (!(keys(res, ['ok', 'state', 'traces']) || keys(res, ['ok', 'state', 'traces', 'trackWidthPt']) && res.state === 'ok' && widthOk(
         res.trackWidthPt)) || res.ok !== true || !['ok', 'none', 'not-computed'].includes(res.state) || !Array.isArray(
         res.traces) || res.traces.length > MAX_TRACES || (res
@@ -113,6 +127,9 @@
       state: 'ok',
       ...(res.trackWidthPt ? {
         trackWidthPt: res.trackWidthPt
+      } : {}),
+      ...(withMeta && aircraft ? {
+        aircraft
       } : {}),
       traces: res.traces.map(t => ({
         id: t.id,
@@ -600,6 +617,7 @@
       all = pool.filter(p => !p.drawing && vac(p)),
       pages = all.filter(p => p.tracks !== 'bad' && (placed(p.georef) || planOf(p))).slice(0, MAX_PAGES),
       traces = [],
+      planes = [], // les symboles d'avion posés (`{ at: [lon, lat], azimuth | null, state }`), à côté des tracés servis
       origin = [], // de chaque tracé servi : la carte (VACH ou non), la feuille (plan ?) et le calage qui l'a placé, pour le rappel
       uncalibrated = [],
       seen = {
@@ -638,6 +656,24 @@
         plan = planOf(p);
       if (res.state === 'refused') return res;
       if (res.state !== 'ok') continue;
+      for (const s of res.aircraft ||
+      []) { // les symboles d'avion de la page, POSÉS par le calage qui pose le dessin où ils sont (le même `geo`, la même portée) ; jamais plus que ce que le calage dit
+        const owner = drawingOf([
+            [s.at]
+          ], plan?.drawingBox),
+          g = owner === 'plan' ? plan.georef : p.georef;
+        if (owner === null || !placed(g) || planes.length >= MAX_AIRCRAFT) continue;
+        const reach = owner === 'plan' ? planReach(g) : undefined,
+          at = geo(g, s.at, reach),
+          tail = s.state === 'read' ? geo(g, [s.at[0] - s.axis[0] * ARROW_BACK, s.at[1] - s.axis[1] * ARROW_BACK], reach) : null,
+          azimuth = at && tail ? Math.round((Math.atan2((at[0] - tail[0]) * Math.cos(at[1] * Math.PI / 180), at[1] - tail[1]) * 180 /
+            Math.PI + 360) % 360 * 10) / 10 : null;
+        if (at) planes.push({
+          at,
+          azimuth,
+          state: azimuth === null ? 'doubt' : 'read' // un axe que le calage ne pose pas : un doute, jamais une direction devinée
+        });
+      }
       const joined = group(res.traces, res
         .trackWidthPt); // les morceaux d'un même trait interrompu sont UN tracé, avant le dessin et la nature
       seen.joined = (seen.joined || 0) + joined.joined;
@@ -707,6 +743,9 @@
     return kept.length ? {
       state: 'ok',
       traces: kept,
+      ...(planes.length ? {
+        aircraft: planes
+      } : {}),
       seen,
       uncalibrated
     } : {

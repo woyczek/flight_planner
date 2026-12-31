@@ -1029,6 +1029,28 @@ def check_arrows(rows):
     return seen == sorted(seen) and len({tuple(a) for a in seen}) == len(seen)
 
 
+META_AIRCRAFT = 16      # pdf_vac_child.MAX_AIRCRAFT
+
+
+def check_aircraft(rows):
+    """The optional `aircraft` of a page of tracks: at most META_AIRCRAFT of exactly `{ at: [x, y], axis, state }`, `at` within the page bounds, `state` `read` with an `axis` that is a unit direction (to 1e-3) or `doubt` with `axis` None; each
+    centre once, sorted as the child writes them. True, or False for anything else."""
+    if not isinstance(rows, list) or not 0 < len(rows) <= META_AIRCRAFT:
+        return False
+    num = lambda v: type(v) in (int, float) and -1e9 <= v <= 1e9  # noqa: E731      # a comparison, never `isfinite`: a huge integer would raise OverflowError there; NaN and infinity fail it
+    seen = []
+    for r in rows:
+        if not isinstance(r, dict) or set(r) != {'at', 'axis', 'state'}:
+            return False
+        at, ax, st = r['at'], r['axis'], r['state']
+        if not (isinstance(at, list) and len(at) == 2 and all(num(v) for v in at)) or any(abs(v) > META_ARROW_PAGE for v in at):
+            return False
+        if not (st == 'read' and isinstance(ax, list) and len(ax) == 2 and all(num(v) for v in ax) and abs(math.hypot(*ax) - 1) <= 1e-3 or st == 'doubt' and ax is None):
+            return False
+        seen.append(at)
+    return seen == sorted(seen) and len({tuple(a) for a in seen}) == len(seen)
+
+
 META_ROUTE_ROLES = ('arrival', 'departure')
 META_ROUTE_POINT = re.compile(r'[A-Z][A-Z0-9]{0,4}')      # pdf_vac_child.ROUTE_POINT: the named point of a route legend
 
@@ -1077,13 +1099,20 @@ def tracks_in(text):
     return tracks if check_tracks(tracks) else None
 
 
-def write_tracks(data, sha, pages, tracks):
-    """Replace the kept tracks of one PDF: { schema, sha256, pages: { '<n>': { size, tracks } } }, only the pages whose tracks are kept. Atomic; best effort (no file: « not kept »)."""
+def aircraft_in(text):
+    """The aircraft symbols of one page of the child's answer, revalidated: [{ at, azimuth, state }] | None (none, or not kept). A bad shape loses the symbols of the page, never its tracks."""
+    doc, why = safe_json.loads(text) if isinstance(text, str) and len(text) <= MAX_TEXT + MAX_TRACK_TEXT else (None, 'size')
+    rows = None if why or not isinstance(doc, dict) else doc.get('aircraft')
+    return rows if check_aircraft(rows) else None
+
+
+def write_tracks(data, sha, pages, tracks, aircraft=None):
+    """Replace the kept tracks of one PDF: { schema, sha256, pages: { '<n>': { size, tracks[, aircraft] } } }, only the pages whose tracks are kept (`aircraft`: the symbols of that page, when the reader read some; a page of symbols without tracks is not kept). Atomic; best effort (no file: « not kept »)."""
     folder = os.path.join(os.path.realpath(data), *A.FOLDER, *TRACKS)
     if not A.SHA.fullmatch(sha) or not A._chain_ok(data, A.FOLDER + TRACKS):
         return False
     sizes = {p['page']: p['size'] for p in pages}
-    doc = {'schema': TRACKS_SCHEMA, 'sha256': sha, 'pages': {str(n): {'size': sizes[n], 'tracks': t} for n, t in sorted(tracks.items()) if sizes.get(n) is not None}}
+    doc = {'schema': TRACKS_SCHEMA, 'sha256': sha, 'pages': {str(n): {'size': sizes[n], 'tracks': t, **({'aircraft': aircraft[n]} if aircraft and aircraft.get(n) else {})} for n, t in sorted(tracks.items()) if sizes.get(n) is not None}}
     if not doc['pages']:      # nothing kept: no file (an older one says something else)
         try:
             os.remove(os.path.join(folder, sha + '.json'))
@@ -1141,8 +1170,8 @@ def read_tracks(data, sha):
             return {}
         out = {}
         for n, p in doc['pages'].items():
-            A._exact(p, ('size', 'tracks'))
-            if not (n.isdigit() and 1 <= int(n) <= AUTO_PAGES) or not A._finite(p['size'], 2) or not check_tracks(p['tracks'],sha):
+            A._exact(p, ('size', 'tracks'), ('aircraft',))
+            if not (n.isdigit() and 1 <= int(n) <= AUTO_PAGES) or not A._finite(p['size'], 2) or not check_tracks(p['tracks'],sha) or 'aircraft' in p and not check_aircraft(p['aircraft']):
                 return {}
             out[int(n)] = p
         return out
@@ -1203,7 +1232,7 @@ def auto_read(data, originals, cancelled=None, versions_of=None, child=None, dea
             return ('count', 'auto-timeout')
         if not isinstance(res, dict) or 'error' in res or type(res.get('pages')) is not int or not 1 <= res['pages'] <= AUTO_PAGES or not isinstance(res.get('texts'), list):
             return ('count', 'auto-unreadable')
-        pages, bad, tracks = [], 0, {}
+        pages, bad, tracks, aircraft = [], 0, {}, {}
         for number, text in enumerate(res['texts'][:AUTO_PAGES], 1):
             try:
                 pages.append(auto_of(text, number, sha))
@@ -1213,7 +1242,10 @@ def auto_read(data, originals, cancelled=None, versions_of=None, child=None, dea
             found = tracks_in(text)
             if found is not None:
                 tracks[number] = found
-        return ('read', pages, bad, tracks)
+                symbols = aircraft_in(text)
+                if symbols is not None:
+                    aircraft[number] = symbols
+        return ('read', pages, bad, tracks, aircraft)
 
     seen, late = [0], []
 
@@ -1235,7 +1267,7 @@ def auto_read(data, originals, cancelled=None, versions_of=None, child=None, dea
             if got[2]:
                 count('auto-invalid', got[2])
             out[sha] = got[1]
-            write_tracks(data, sha, got[1], got[3])
+            write_tracks(data, sha, got[1], got[3], got[4])
         return True
 
     if not pdf_pool.collect(shas, one, merge, cancelled=cancelled, progress=progress, workers=workers, allow=allow, checkpoint=(lambda: checkpoint((out, [('local', code, n) for code, n in sorted(counts.items())]))) if checkpoint else None):

@@ -271,6 +271,41 @@ def arrows_of(f):
     return sorted(out, key=lambda a: a['at'])[:MAX_META_ARROWS]
 
 
+MAX_AIRCRAFT = 16      # the aircraft symbols kept for ONE page (tools/aero_chart_local.py META_AIRCRAFT)
+AIRCRAFT_STATES = ('read', 'doubt')
+
+
+def aircraft_of(p):
+    """The aircraft symbols of a page that the reader already read (`aircraftGlyphEvidence.symbols`, the pictogram evidence `pictogramDirectionEvidence`, tools/report-vfr: the reader is not changed): [{ at: [x, y], axis, state }], `at` the
+    centre of the footprint in points of the page, `state` `read` (the symbol has its nose, its tail AND an independent direction observation: the pictogram evidence names it, status `check`) with `axis` its UNIT direction (tail to nose,
+    in the frame of the page: the Map turns it into an azimuth with the calage, as for the direction signs), or `doubt` (the direction comes from the form alone) with `axis: None`. A symbol without a finite nose, tail, footprint and direction is not served; a rejected
+    pictogram (`rejected`) is not a symbol; each centre once; at most MAX_AIRCRAFT; hostile or damaged values are dropped, never repaired. `requiresReview` (a mark of every page, the reader's own) is not a doubt and says nothing here."""
+    ev = p.get('aircraftGlyphEvidence') if isinstance(p.get('aircraftGlyphEvidence'), dict) else {}
+    symbols = ev.get('symbols')
+    if not isinstance(symbols, list) or len(symbols) > 32:
+        return []
+    pe = p.get('pictogramDirectionEvidence') if isinstance(p.get('pictogramDirectionEvidence'), dict) else {}
+    seen_obs = pe.get('observations') if isinstance(pe.get('observations'), list) and len(pe['observations']) <= 64 else []
+    observed = {o.get('symbolId') for o in seen_obs if isinstance(o, dict) and o.get('status') == 'check' and o.get('handMethod') == 'published_aircraft_pictogram' and isinstance(o.get('symbolId'), str)}
+    num = lambda v: type(v) in (int, float) and -1e9 <= v <= 1e9  # noqa: E731      # a comparison, never `isfinite`: a huge integer would raise OverflowError there; NaN and infinity fail it
+    pair = lambda v: isinstance(v, list) and len(v) == 2 and all(num(c) for c in v)  # noqa: E731
+    out, seen = [], set()
+    for s in symbols:
+        if not isinstance(s, dict) or not isinstance(s.get('id'), str):
+            continue
+        foot, nose, tail, direction = s.get('footprintPdf'), s.get('nosePdf'), s.get('tailPdf'), s.get('directionPdf')
+        if not (isinstance(foot, list) and len(foot) == 4 and all(num(c) for c in foot) and pair(nose) and pair(tail) and pair(direction)) or any(abs(c) > ARROW_PAGE_LIMIT for c in foot):
+            continue
+        length = math.hypot(direction[0], direction[1])
+        at = [round((foot[0] + foot[2]) / 2, 2), round((foot[1] + foot[3]) / 2, 2)]
+        if length < 1e-9 or tuple(at) in seen:
+            continue
+        seen.add(tuple(at))
+        read = s['id'] in observed
+        out.append({'at': at, 'axis': [round(direction[0] / length, 4), round(direction[1] / length, 4)] if read else None, 'state': 'read' if read else 'doubt'})
+    return sorted(out, key=lambda a: a['at'])[:MAX_AIRCRAFT]
+
+
 ROUTE_ROLES = ('arrival', 'departure')
 ROUTE_POINT = re.compile(r'[A-Z][A-Z0-9]{0,4}')      # a named point of the legend (« ARR POINT N RWY 27 »): one to five capitals or digits, the first a capital
 ROUTE_FRAGMENT = re.compile(r'[CL][0-9]{1,6}:[0-9]{1,4}')
@@ -347,7 +382,11 @@ def with_tracks(text, p, left, max_chars):
     tracks = tracks_of(p)
     if tracks is None or len(tracks) > min(left, TRACK_CHARS) or not text.endswith('}') or len(text) + len(tracks) + 12 > max_chars:
         return text, left
-    return text[:-1] + ',"tracks":' + tracks + '}', left - len(tracks)
+    aircraft = aircraft_of(p)
+    extra = ',"aircraft":' + json.dumps(aircraft, allow_nan=False, separators=(',', ':')) if aircraft else ''      # only on a page that has tracks; an empty list is no key
+    if len(text) + len(tracks) + len(extra) + 12 > max_chars:
+        extra = ''
+    return text[:-1] + ',"tracks":' + tracks + extra + '}', left - len(tracks)
 
 
 PLAN_SECONDS = 30.0          # the time that the plans may take, at most: the child has 120 s in all (pdf_guard.TIMEOUT) for every page of the PDF, and loses EVERYTHING when it overruns

@@ -14585,3 +14585,94 @@ def k3691(c):
     c.eq(got['undated'], ['a:t', 'c:t'], 'a page the source does not date stays as before', what='undated')
     c.eq(got['three'], ['c:t', 'd:t'], 'two pages of the newest cycle: both stay, only the older cycle goes', what='newest kept')
     c.eq(got['plan'], ['c:t'], 'the plan of the older cycle goes with its page', what='plan')
+
+
+@case('K3683', "The aircraft symbols of a VAC page are served beside its tracks (the ergonomist, 31 Dec 2026, SOG-1000 « symboles d'avion »; the reader of the author is NOT touched): the child derives `aircraft` = [{ at, axis, state }] from `aircraftGlyphEvidence.symbols` and `pictogramDirectionEvidence.observations` (`read`: nose, tail AND an independent direction observation that names the symbol, `axis` its unit direction; `doubt`: the form alone, `axis: None`; a rejected pictogram is not a symbol; `requiresReview` is the reader's mark of every page and says nothing), at most 16, each centre once, hostile values dropped; the launcher keeps them in the page record of the tracks file (optional key, schema unchanged) and refuses any other form; the answer of `candidates` carries them in the frame of the segments (before this, the direction signs of the tracks were served in the READER'S frame, mirrored on every page); `found()` places them with the calage that places the drawing and turns the axis into an azimuth, a `read` whose axis the calage does not place is a `doubt`, never a guessed direction",
+      'K', tags=('chart-pages',), static=True,
+      rule="the ergonomist, 31 Dec 2026: « `read` = nez + queue + une observation indépendante ; `doubt` = la direction ne vient que de la forme, `azimuth: null` … liste fermée par page, ≤ 16, un symbole rejeté n'est pas servi, cas sur page inventée » ; invented pages only")
+def k3683(c):
+    import math
+    import shutil
+    import subprocess
+    import sys
+    A = _mod()
+    L = _local()
+    import pdf_vac_child as C
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import aero_traces as T
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    sym = lambda i, cx, cy, d=(1.0, 0.0), **kw: {'id': i, 'aircraftKind': 'fixed-wing', 'directionPdf': list(d), 'footprintPdf': [cx - 10, cy - 10, cx + 10, cy + 10], 'nosePdf': [cx + 8, cy], 'tailPdf': [cx - 8, cy],  # noqa: E731
+                                                 'requiresReview': True, 'sourceShapes': 4, **kw}
+    obs = lambda i: {'symbolId': i, 'hand': 'MD', 'handMethod': 'published_aircraft_pictogram', 'status': 'check', 'requiresReview': True}  # noqa: E731
+
+    def page(symbols, observations=(), **kw):
+        return {'aircraftGlyphEvidence': {'symbols': symbols, 'rejected': [{'reason': 'pictogram-path-bound'}], 'unread': ['pictogram-family-coverage-unqualified'], 'requiresReview': True, **kw},
+                'pictogramDirectionEvidence': {'observations': list(observations), 'unresolved': []}}
+    got = C.aircraft_of(page([sym('A', 100, 200, (3.0, 4.0)), sym('B', 50, 60), sym('C', 300, 400)], [obs('A')]))
+    c.eq(got, [{'at': [50.0, 60.0], 'axis': None, 'state': 'doubt'}, {'at': [100.0, 200.0], 'axis': [0.6, 0.8], 'state': 'read'}, {'at': [300.0, 400.0], 'axis': None, 'state': 'doubt'}],
+         'a symbol the pictogram evidence names is `read` with its unit axis, the others are `doubt` with no axis (the form alone), sorted by centre; `requiresReview` on every symbol changes nothing', what='derived')
+    bad = [sym('X', 1, 1, (0.0, 0.0)), sym('X', 1, 1, (float('nan'), 1.0)), sym('X', 1, 1, nosePdf=[1]), sym('X', 1, 1, tailPdf='x'), sym('X', 1, 1, footprintPdf=[0, 0, 1]), sym('X', 20000, 1), sym('X', 1, 1, directionPdf=[10 ** 400, 1]),
+           sym('X', 1, 1, directionPdf=[True, 1]), {'aircraftKind': 'fixed-wing'}, 'x', None, sym(5, 1, 1)]
+    c.eq([C.aircraft_of(page([b], [obs('X')])) for b in bad], [[]] * len(bad), 'a symbol without a finite nose, tail, footprint and direction, out of the page, a boolean for a number, no id: dropped, never repaired', what='hostile')
+    c.eq([C.aircraft_of(page([sym('A', 5, 5), sym('B', 5, 5)], [obs('A')])), C.aircraft_of(page([])), C.aircraft_of({}), C.aircraft_of(page('x')), C.aircraft_of(page([sym(str(i), 20 + 30 * i, 20) for i in range(33)]))],
+         [[{'at': [5.0, 5.0], 'axis': [1.0, 0.0], 'state': 'read'}], [], [], [], []], 'each centre once (the first); no symbol, no evidence, a list that is not a list, or more than 32 symbols: nothing', what='shape')
+    c.eq(len(C.aircraft_of(page([sym(str(i), 20 + 30 * i, 20) for i in range(20)]))), 16, 'at most sixteen', what='bound')
+    wrong = [obs('A') | {'status': 'doubt'}, obs('A') | {'handMethod': 'other'}, obs('A') | {'symbolId': 3}]
+    c.eq([[s['state'] for s in C.aircraft_of(page([sym('A', 5, 5)], [w]))] for w in wrong], [['doubt']] * 3, 'an observation that is not a `check` of the published pictogram does not make a symbol `read`', what='observation')
+    vertex = lambda u, v: {'id': 'i', 'coordinates': [1.0, 45.0], 'pdfXY': [u, v]}  # noqa: E731
+    cal = {'longitude': [100.0, -1.5, 300.0, -1.0], 'latitude': [100.0, 48.5, 500.0, 48.0], 'residualPdfPt': 0.8}
+    track = {'widthPt': 400, 'heightPt': 600, 'calibration': cal, 'vectors': [['C1', 'black']], 'features': [
+        {'id': 'LFXC:VAC:auto-p1-C1', 'kind': 'automatic_track_candidate', 'geometryPartial': False, 'source': {'fragments': ['C1:1']},
+         'metadata': {'runways': ['27'], 'hands': ['MG'], 'phase': 'arrival', 'aircraftTypes': ['all'], 'aircraftScope': 'default-all'}, 'segments': [{'id': 's0', 'vertices': [vertex(10, 20), vertex(30, 40)]}]}]}
+    text = C.with_tracks('{"calage":1}', {**track, **page([sym('A', 5, 5)], [obs('A')])}, 100000, 100000)[0]
+    empty = C.with_tracks('{"calage":1}', {**track, **page([])}, 100000, 100000)[0]
+    c.eq([L.aircraft_in(text), '"aircraft"' in empty, L.aircraft_in('{"aircraft":[{"at":[1,2],"axis":null,"state":"read"}]}'), L.aircraft_in('x'), L.aircraft_in(None)], [[{'at': [5.0, 5.0], 'axis': [1.0, 0.0], 'state': 'read'}], False, None, None, None],
+         'the page text carries the symbols only when the page has tracks (an empty list is no key); the launcher revalidates them and keeps nothing of a bad shape', what='text')
+    ok = [{'at': [10.0, 20.0], 'axis': [-1.0, 0.0], 'state': 'read'}, {'at': [50.0, 60.0], 'axis': None, 'state': 'doubt'}]
+    refused = [ok[::-1], [], [ok[0], ok[0]], [{'at': [1, 2], 'axis': [1, 1], 'state': 'read'}], [{'at': [1, 2], 'axis': None, 'state': 'read'}], [{'at': [1, 2], 'axis': [1, 0], 'state': 'doubt'}], [{'at': [1, 2], 'axis': None, 'state': 'x'}],
+               [{'at': [1, 2], 'axis': None}], [{'at': [20000, 2], 'axis': None, 'state': 'doubt'}], [{'at': [True, 2], 'axis': None, 'state': 'doubt'}], [{'at': [1, 2], 'axis': None, 'state': 'doubt', 'x': 1}],
+               [{'at': [i, 0], 'axis': None, 'state': 'doubt'} for i in range(17)], None, 'x', {}, [None]]
+    c.eq([L.check_aircraft(ok), [L.check_aircraft(r) for r in refused]], [True, [False] * len(refused)], 'the launcher keeps symbols of their closed form and refuses every other', what='check')
+    tracks = {1: [['LFXC:VAC:auto-p1-C1', [[[10.0, 20.0], [30.0, 40.0]]], dict(_MAPS16_META)]], 2: [['LFXC:VAC:auto-p2-C1', [[[10.0, 20.0], [30.0, 40.0]]], dict(_MAPS16_META)]]}
+    s = sha('k3673')
+    d = Data()
+    try:
+        c.ok(L.write_tracks(d.root, s, [{'page': 1, 'size': [400.0, 600.0]}, {'page': 2, 'size': [400.0, 600.0]}], tracks, {1: ok}), 'written', 'write')
+        back = L.read_tracks(d.root, s)
+        c.eq([back[1].get('aircraft'), 'aircraft' in back[2], back[1]['tracks'] == tracks[1]], [ok, False, True], 'the symbols come back with their page; a page without has no key; the tracks are as before', what='roundtrip')
+        path = d.path(*A.FOLDER, *L.TRACKS, s + '.json')
+        doc = json.load(open(path, encoding='utf-8'))
+        doc['pages']['1']['aircraft'] = [{'at': [1, 2], 'axis': [1, 1], 'state': 'read'}]
+        d.write_json(A.FOLDER + L.TRACKS + (s + '.json',), doc)
+        c.eq(L.read_tracks(d.root, s), {}, 'a symbol out of its closed form refuses the whole file', what='refused')
+    finally:
+        d.close()
+    geo0 = {'media': [0, 0, 400, 600], 'crop': [0, 0, 400, 600], 'rotate': 0}
+    geo90 = {'media': [0, 0, 600, 400], 'crop': [0, 0, 600, 400], 'rotate': 90}
+    rows = [{'at': [100.0, 50.0], 'axis': [0.0, 1.0], 'state': 'read'}, {'at': [10.0, 20.0], 'axis': None, 'state': 'doubt'}]
+    c.eq([T._frame_rows(rows, geo0), T._frame_rows(rows, geo90)],
+         [[{'at': [100.0, 550.0], 'axis': [0.0, -1.0], 'state': 'read'}, {'at': [10.0, 580.0], 'axis': None, 'state': 'doubt'}],
+          [{'at': [50.0, 100.0], 'axis': [1.0, 0.0], 'state': 'read'}, {'at': [20.0, 10.0], 'axis': None, 'state': 'doubt'}]],
+         'the frame of the reader (down from the top left) goes to PDF user space like the segments, turned by /Rotate; a direction down on the page is up in user space (red before: served raw, mirrored)', what='frame')
+    served = T._served([('LFXC:VAC:auto-p1-C1', [[[10.0, 20.0], [30.0, 40.0]]], {**_MAPS16_META, 'arrows': [{'at': [100.0, 50.0], 'axis': [0.0, 1.0]}]})], (400.0, 600.0), geo0)
+    c.eq([served['traces'][0]['segments'], served['traces'][0]['meta']['arrows']], [[[[10.0, 580.0], [30.0, 560.0]]], [{'at': [100.0, 550.0], 'axis': [0.0, -1.0]}]], 'the direction signs of a track are served in the frame of its segments', what='arrows frame')
+    geo = "{origin:'automatic',method:'automatic_graticule_fit',datum:'WGS84',frame:'bl',box:[0,0,200,200],corners:[[1,48],[1.2,48],[1.2,48.2],[1,48.2]]}"
+    script = ("global.window={};require(process.argv[1]);const C=window.AeroDBChartCandidates;const PAGE=" + geo + ";"
+              "const meta={runways:[],hands:[],phase:'unknown',aircraftTypes:['all'],aircraftScope:'default-all',aircraftBasis:'none',verticalObservations:[],closed:false,altitudeFt:null,heightFt:null};"
+              "const run=async(air,state='ok')=>{const job=async()=>({ok:true,state,trackWidthPt:1.5,traces:state==='ok'?[{id:'a',segments:[[[10,100],[40,100]]],meta}]:[],...(air?{aircraft:air}:{})});"
+              "const r=await C.found(job,{chartPages:async()=>({state:'ok',pages:[{sha256:'a'.repeat(64),page:1,state:'current',genres:['VAC'],georef:PAGE}]})},'LFXC');return r.state==='ok'?r.aircraft||null:r};"
+              "const S=(x,y,dx,dy)=>({at:[x,y],axis:dx===null?null:[dx,dy],state:dx===null?'doubt':'read'});"
+              "(async()=>{const o={};o.dirs=await run([S(100,100,0,1),S(100,120,1,0),S(100,140,0,-1),S(100,160,-1,0),S(100,180,null)]);o.none=await run(null);o.outside=await run([S(100,100,1,0),S(900,900,1,0),S(900,900,null)]);"
+              "o.bad=await run([{at:[1,2],axis:[1,1],state:'read'}]);o.badDoubt=await run([{at:[1,2],axis:[1,0],state:'doubt'}]);o.noTraces=await run([S(100,100,1,0)],'none');"
+              "o.many=await run(Array.from({length:17},(_,i)=>S(10+i,10,1,0)));process.stdout.write(JSON.stringify(o))})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    o = json.loads(run.stdout)
+    c.eq([[a['azimuth'] for a in o['dirs']], [a['state'] for a in o['dirs']], [a['at'] for a in o['dirs']][:2]], [[0.0, 90.0, 180.0, 270.0, None], ['read'] * 4 + ['doubt'], [[1.1, 48.1], [1.1, 48.12]]],
+         'north, east, south, west for a `read`, `azimuth: null` for a `doubt`; the place is the one of the calage that places the drawing', what='found')
+    c.eq([o['none'], [(a['state'], a['azimuth']) for a in o['outside']], o['bad'], o['badDoubt'], o['noTraces'], o['many']], [None, [('read', 90.0)], {'state': 'refused', 'reason': 'bad-shape'}, {'state': 'refused', 'reason': 'bad-shape'}, {'state': 'refused', 'reason': 'bad-shape'}, {'state': 'refused', 'reason': 'bad-shape'}],
+         'no symbol: no key; one the calage does not place is left; an axis with no unit length or a `doubt` with an axis refuses the answer; symbols beside no served track (a launcher that sends them) refuse it; more than sixteen refuse', what='refusals')

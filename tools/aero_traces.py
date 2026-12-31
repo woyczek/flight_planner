@@ -594,7 +594,9 @@ def candidates(data, sha256, page, cancelled=None):
         return answer('none')
     kept = aero_chart_local.read_tracks(data, sha256).get(page)      # the reader of this workstation first
     if kept is not None:
-        return _served(kept['tracks'], kept['size'], geometry)
+        served = _served(kept['tracks'], kept['size'], geometry)
+        planes = _frame_rows(kept['aircraft'], geometry) if kept.get('aircraft') else []
+        return {**served, 'aircraft': planes} if served.get('state') == 'ok' and planes else served      # the symbols of the page: only beside tracks that are served, and only when the reader read some
     if ch is None:
         return answer('not-computed')
     rows = [p for p in (ch.get('pages') if isinstance(ch.get('pages'), list) else []) if isinstance(p, dict) and p.get('pdfPage') == page and isinstance(p.get('features'), list)]
