@@ -250,6 +250,7 @@ class Job:
         self.thread = None        # le fil qui exécute le verbe (Jobs.start)
         self.weight = None        # le poids de son résultat, compté une fois, fini (Jobs._keep_read)
         self.procs = []           # les processus que le verbe a lancés et déclarés (track) : un travail libéré les arrête
+        self.joined = 0           # les demandes IDENTIQUES arrivées pendant que cette lecture tournait et qui l'ont rejointe (Jobs._start_read) : un arrêt d'une page ne la coupe qu'à la dernière
         self.lane = False         # la lecture d'UNE carte de la voie rapide (tools/regen_fast.py) : ses places à elle, jamais comptée dans MAX_READS
         self.released = False     # libéré par le lanceur (Jobs.release_job) : ce que le fil abandonné écrira ensuite est perdu
         self.cancel_at = None     # l'heure de la demande d'arrêt, si elle a été faite
@@ -624,8 +625,15 @@ class Jobs:
 
     def _start_read(self, key, fn, a, author, why='', screen=''):
         """SOG-0384 : une lecture pure part à côté du travail en cours (et des autres lectures), sans tenir la place : un fil à elle, son identifiant, ni le fichier du dernier travail, ni le journal persistant, ni le délai minimal."""
+        if key in READ_ONLY and why in ('', 'screen-open'):      # une QUESTION n'écrit rien, donc ne signe rien : l'auteur ne sert qu'aux commits ; sans cela la liste des travaux dit « Vous » d'une lecture que l'écran a lancée seul
+            author = ''
         job = Job(*key, a, clean=lambda t: clean_error(t, self.ctx), author=author, why=why, screen=screen)
         with self.lock:
+            if key in READ_ONLY:      # la MÊME question (même verbe, mêmes arguments) déjà en cours se REJOINT : un seul travail rendu à tous, sans place de plus (cinq blocs « base absente » demandaient cinq fois le même relevé)
+                same = next((r for r in self.reads.values() if not r.lane and not r.released and r.cancel_at is None and r.data['state'] == 'running' and (r.data['set'], r.data['verb']) == key and r.data['args'] == a), None)
+                if same is not None:
+                    same.joined += 1
+                    return {'ok': True, 'job': same.id, 'joined': True}
             running = sum(1 for r in self.reads.values() if r.data['state'] == 'running' and not r.lane)      # les lectures de carte de la voie rapide ont leurs places (regen_fast) : elles ne comptent pas contre celles des questions
             if running >= self.MAX_READS:
                 oldest = min((r for r in self.reads.values() if r.data['state'] == 'running' and not r.lane), key=lambda r: r.data['started'])      # SOG-0432 : la plus ancienne des lectures qui tiennent les places : son âge, ses signes de vie (la page dit « la plus ancienne tourne depuis n s »)
@@ -1156,6 +1164,10 @@ class Jobs:
                 j = self.reads[id_]
         if not j or j.id != id_:
             return {'ok': False, 'status': 410, 'message': 'no such job'}
+        with self.lock:
+            if j.id in self.reads and j.joined > 0 and j.data['state'] == 'running':      # d'autres pages suivent la même lecture (_start_read) : l'arrêt de l'une ne la coupe pas, il retire seulement cette page ; la dernière la coupe
+                j.joined -= 1
+                return {'ok': True, 'job': j.id, 'joined': j.joined, 'kept': True}
         if j.data['state'] == 'running' and not j.data.get('cut_by'):
             j.data.update(cut_by=by, cut_author=author)      # SOG-0916 : qui a coupé (la page qui suit son travail le lit)
         j._cancel.set()

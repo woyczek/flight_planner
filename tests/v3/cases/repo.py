@@ -5482,12 +5482,12 @@ def i49(c):
     import regen_jobs as RJ
     gate = threading.Event()
     hold = lambda job, args, ctx: (gate.wait(30), {'ok': True})[1]
-    reg = {('base', 'build'): (hold, lambda a: {}), ('base', 'status'): (hold, lambda a: {})}
+    reg = {('base', 'build'): (hold, lambda a: {}), ('base', 'status'): (hold, lambda a: a)}      # the arguments are kept: two IDENTICAL questions would join (K3271), these are different ones
     jobs = RJ.Jobs(reg, {}, read_orphan_s=0.6, read_grace_s=0.6, quiet_s=100, stale_s=100)
     try:
         c.ok(jobs.start('base', 'build', {}).get('ok'), '', 'a job that writes holds the place; the reads run beside it')
-        ids = [jobs.start('base', 'status', {})['job'] for _ in range(RJ.Jobs.MAX_READS)]
-        r = jobs.start('base', 'status', {})
+        ids = [jobs.start('base', 'status', {'n': k})['job'] for k in range(RJ.Jobs.MAX_READS)]
+        r = jobs.start('base', 'status', {'n': 100})
         old = r.get('oldest_read') or {}
         c.eq((r.get('status'), r.get('reason'), sorted(k for k in ('id', 'set', 'verb', 'age', 'alive', 'silent') if k in old)), (409, 'busy', ['age', 'alive', 'id', 'set', 'silent', 'verb']), 'the seventh read is refused « busy » and the refusal says which read is the oldest, its age and its signs of life', what='refusal')
         c.ok(isinstance(old.get('age'), int) and old.get('alive') == 'alive' and old.get('id') in ids, str(old), 'the oldest read is one of the six, alive')
@@ -5495,11 +5495,11 @@ def i49(c):
         while time.time() - t0 < 1.0:                   # the page follows ONE read only (the other five: the page is gone)
             jobs.view(ids[0])
             time.sleep(0.1)
-        r = jobs.start('base', 'status', {})
+        r = jobs.start('base', 'status', {'n': 101})
         c.eq((r.get('status'), [bool(jobs.view(i).get('cancelling')) for i in ids]), (409, [False] + [True] * 5), 'the five reads nobody asks about are asked to stop; the one that is followed is left alone; the place is not freed yet (the read may still obey)', what='orphans cancelled')
         time.sleep(0.8)
         jobs.view(ids[0])
-        r = jobs.start('base', 'status', {})
+        r = jobs.start('base', 'status', {'n': 102})
         states = [jobs.view(i).get('state') for i in ids]
         c.eq((bool(r.get('ok')), states), (True, ['running'] + ['cancelled'] * 5), 'a read that ignores the stop is released after the grace: five places come back, a new read starts, the followed read still runs', what='released')
         res = jobs.view(ids[1]).get('result') or {}
@@ -5508,12 +5508,12 @@ def i49(c):
         # a silent read (no sign of life for stale_s) is released at once, followed or not
         jobs2 = RJ.Jobs(reg, {}, read_orphan_s=100, read_grace_s=100, quiet_s=0.2, stale_s=0.4)
         jobs2.start('base', 'build', {})
-        first = jobs2.start('base', 'status', {})['job']
+        first = jobs2.start('base', 'status', {'n': 1})['job']
         time.sleep(0.6)
-        jobs2.start('base', 'status', {})
+        jobs2.start('base', 'status', {'n': 2})
         c.eq((jobs2.view(first).get('state'), (jobs2.view(first).get('result') or {}).get('why')), ('cancelled', 'silent'), 'a read that gives no sign of life is released by the launcher at the next start', what='silent')
         # release_job frees a stuck read by its id (it only knew the job that holds the place)
-        third = jobs2.start('base', 'status', {})['job']
+        third = jobs2.start('base', 'status', {'n': 3})['job']
         time.sleep(0.6)
         c.eq(jobs2.release_job(third).get('released'), True, 'release_job frees a stuck read by its identifier', what='release_job')
     finally:
@@ -9085,6 +9085,83 @@ def k3201(c):
         c.ok(pd.forbidden(sr.MARKER) and sr.MARKER == 'installed.txt', sr.MARKER, 'the delivery archive never carries the marker (the zip form is the one without it)', what='archive')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@case('K3271', 'The launcher: the SAME question (same set, verb and arguments) asked while it still runs JOINS it (tools/regen_jobs.py Jobs._start_read): one job for all, no place more '
+      '(five « Base · Relever le cycle » at once), a stop by one page does not cut the others and the last one cuts it; a different question still starts its own; a question signs nothing '
+      '(no author) when it comes without a cause or from the opening of a screen, a gesture with its own cause keeps its author; a verb that is not a question is never joined',
+      'K', static=True, tags=('launcher',),
+      rule='the relay (31 Dec 2026, the screen seen by the user): « une lecture identique déjà en cours se REJOINT […] une lecture lancée par un écran ne doit pas dire « Vous » »')
+def k3271(c):
+    import threading
+    import tempfile
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import regen_jobs as J
+    from cases.regen_reads import _locks_empty
+    gate, runs = threading.Event(), []
+
+    def slow(job, a, ctx):
+        runs.append(dict(a))
+        gate.wait(10)
+        return {'ok': True}
+    ok = lambda a: a if isinstance(a, dict) else None
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, _locks_empty():
+        data = os.path.join(td, 'data')
+        os.makedirs(data)
+        jobs = J.Jobs({('base', 'cycle'): (slow, ok), ('base', 'status'): (slow, ok), ('gesture', 'run'): (slow, ok)}, ctx={'data': data, 'secrets': data}, min_gap={}, auto_resume=False)
+        try:
+            five = [jobs.start('base', 'cycle', {'personal': ['x']}, author='RBR') for _ in range(5)]
+            ids = {r.get('job') for r in five}
+            c.eq([[r.get('ok') for r in five], len(ids), [r.get('joined') for r in five]], [[True] * 5, 1, [None, True, True, True, True]],
+                 'five identical questions: ONE job, the four others join it', what='join')
+            other = jobs.start('base', 'cycle', {'personal': ['y']})
+            status = jobs.start('base', 'status', {'personal': ['x']})
+            c.eq([other.get('job') in ids, status.get('job') in ids, other.get('joined'), status.get('joined')], [False, False, None, None],
+                 'other arguments or another verb start their own job', what='distinct')
+            running = sum(1 for r in jobs.reads.values() if r.data['state'] == 'running')
+            c.eq(running, 3, 'three jobs run (the joined ones take no place)', what='running')
+            (first,) = ids
+            c.eq(jobs.reads[first].data['author'], '', 'a question signs nothing: no author', what='author')
+            nine = [jobs.start('base', 'status', {'n': n}, author='RBR') for n in range(J.Jobs.MAX_READS + 2)]
+            c.eq([r.get('ok') for r in nine], [True] * (J.Jobs.MAX_READS - 3) + [False] * 5, 'the bound MAX_READS still holds for different questions (the joined ones took no place)', what='bound')
+            jobs.cancel(first, by='pilot', author='RBR')      # one page leaves: the four others still follow it
+            still = jobs.reads[first]
+            c.eq([still.data['state'], still.joined, still._cancel.is_set()], ['running', 3, False], 'the stop of one page does not cut the job the others follow', what='cancel one')
+            for _ in range(3):
+                jobs.cancel(first, by='pilot', author='RBR')
+            c.eq([still.joined, still._cancel.is_set()], [0, False], 'down to the starter alone', what='cancel others')
+            r = jobs.cancel(first, by='pilot', author='RBR')
+            c.eq([r.get('ok'), still._cancel.is_set()], [True, True], 'the last page cuts it', what='cancel last')
+            during = jobs.start('base', 'cycle', {'personal': ['x']})
+            c.eq([during.get('joined'), during.get('job') == first], [None, False], 'a question that is being stopped is never joined', what='stopping')
+            gate.set()
+            for j in list(jobs.reads.values()):
+                if j.thread is not None:
+                    j.thread.join(5)
+            again = jobs.start('base', 'cycle', {'personal': ['x']})
+            c.eq([again.get('ok'), again.get('job') in ids, again.get('joined')], [True, False, None], 'a question that ended is not joined: a new job', what='ended')
+            # a gesture with its own cause keeps its author; a screen that opens does not sign; a verb that is not a question is never joined
+            gate.clear()
+            a1 = jobs.start('base', 'status', {'g': 1}, author='RBR', why='check-state')
+            a2 = jobs.start('base', 'status', {'g': 2}, author='RBR', why='screen-open')
+            c.eq([jobs.reads[a1['job']].data['author'], jobs.reads[a2['job']].data['author']], ['RBR', ''], 'a read with its own cause keeps its author; one from the opening of a screen has none', what='why')
+            g1 = jobs.start('gesture', 'run', {}, author='RBR')
+            g2 = jobs.start('gesture', 'run', {}, author='RBR')
+            c.eq([g1.get('ok'), g2.get('joined')], [True, None], 'a verb that holds the place is never joined', what='gesture')
+            # a parallel verb that is not a pure question (none today) is not joined either
+            J.PARALLEL.add(('base', 'probe'))
+            jobs.registry[('base', 'probe')] = (slow, ok)
+            p1, p2 = jobs.start('base', 'probe', {'a': 1}), jobs.start('base', 'probe', {'a': 1})
+            c.eq([p1.get('ok'), p2.get('joined'), p2.get('job') == p1.get('job')], [True, None, False], 'a parallel verb that is not in READ_ONLY is never joined', what='not a question')
+        finally:
+            J.PARALLEL.discard(('base', 'probe'))
+            gate.set()
+            time.sleep(0.3)
+            for j in [jobs.cur, *jobs.reads.values()]:
+                if j is not None and j.thread is not None:
+                    j.thread.join(5)
 
 
 @case('K3202', 'The folder of the data follows the form of the suite (tools/data_root.py asks tools/state_roots.py): the ZIP form is `<suite>/data` byte for byte, the installed form (marker installed.txt) is `data` of the folder of '
