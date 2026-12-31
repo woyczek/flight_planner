@@ -30734,7 +30734,7 @@ console.log(JSON.stringify(out));
         reads = re.findall(r"own\.get\('device/settings\.json'([^)]*)\)", src)
         c.ok(reads and all('cached: true' in r for r in reads), (f, reads), 'every read of device/settings.json by Settings is « cached: true » (' + f + ')')
     # la garde ne porte que sur l'état « périmée » : une base ABSENTE garde son bloc et son bouton, case décochée (le relais, 31 déc.)
-    c.ok("x.state === 'stale' && x.why === 'cycle' ? autoBase : x.state === 'stale' || x.canUpdate" in sett and 'autoBaseOf(prefs)' in sett and 'frame/lib/auto_base.js' in sett and 'prefs.autoBase' not in sett and 'prefs?.autoBase' not in (ROOT / 'frame/settings/cards.js').read_text(encoding='utf-8'), '', 'the screen hides its stale-base block only for the freshness (`why: cycle`) when the box is unticked; a MISSING base (a country never built, no base at all) keeps its block and its button')
+    c.ok(re.search(r"x\.state === 'stale' && x\.why === 'cycle' && !autoBase\) none\.innerHTML =\s*''", sett) is not None and 'autoBaseOf(prefs)' in sett and 'frame/lib/auto_base.js' in sett and 'prefs.autoBase' not in sett and 'prefs?.autoBase' not in (ROOT / 'frame/settings/cards.js').read_text(encoding='utf-8'), '', 'the screen hides its stale-base block only for the freshness (`why: cycle`) when the box is unticked; a MISSING base (a country never built, no base at all) keeps its block and its button')
 
 
 @case('K3512', 'Settings › Offline data on the real screen: the box « Keep my base up to date automatically » is ticked at first, its sentence sits under it and nothing goes out of the card at the width of the run; unticking writes `autoBase: false` in `device/settings.json` and keeps the rest of the file, ticking it again writes true',
