@@ -12905,3 +12905,48 @@ const mod = new Function(...names, strip(rd('sia_package.js')) + '\nreturn { sia
     got = json.loads(r.stdout.strip().splitlines()[-1])
     c.eq((got['nothingPending'], got['whileBusy'], got['stillBusy']), (0, [0, True], 0), 'asked while a job runs: nothing is read, the request is remembered; while the job still runs nothing is read either', what='busy')
     c.eq((got['free'], got['twice']), ([1, 'package', False, True, True], 1), 'as soon as the station is free the state is read, once, and the request is cleared', what='free')
+
+
+@case('K3708', 'Release workflow, second control: the list of files it expects in the delivery archive is the one tools/publish_dist.py delivers — the white list AND the images the sheets of the designs cite (design_images). The block of release.yml that writes that list is run here on HEAD and compared with the plan of build().',
+      'K', static=True,
+      rule='the relay, 1 Jan 2027 (trial of the whole release workflow red at « not-in-tag-list (34) »): since publish_dist delivers the images of the designs by selection(every, images), a control that calls selection() without them refuses an archive that is right; the control computes its plan as build() does, a refusal of design_images is a refusal of the control, and nothing else is relaxed (every image stays compared with the tag).')
+def k3708(c):
+    import importlib
+    import inspect
+    import textwrap
+    sys.path.insert(0, str(c.root / 'tools'))
+    pd = importlib.import_module('publish_dist')
+    wf = (c.root / '.github' / 'workflows' / 'release.yml').read_bytes().replace(b'\r\n', b'\n').decode('utf-8')
+    c.eq((wf.count('# PLAN-BEGIN'), wf.count('# PLAN-END')), (1, 1), 'release.yml marks ONE block that writes the expected plan (PLAN-BEGIN … PLAN-END)', what='marks')
+    block = textwrap.dedent(wf[wf.rindex('\n', 0, wf.index('# PLAN-BEGIN')) + 1:wf.index('# PLAN-END')])
+    after = wf[wf.index('# PLAN-END'):].split('\n')[1].strip()
+    c.eq(after, 'got = read(suite, {p: blobs[p] for p in plan})', 'the archive is read against that plan, and nothing else, right after the block', what='use of the plan')
+    c.eq(wf.count('pd.selection('), 1, 'release.yml calls selection() once, inside the block', what='one call')
+    refused = []
+    space = {'pd': pd, 'ref': 'HEAD', 'store': pd.lfs_store(), 'refuse': lambda code, names=(): refused.append((code, list(names)))}
+    exec(compile(block, 'release.yml PLAN block', 'exec'), space)
+    # what build() does (its lines are read below): the same entries, the same reading, design_images, then selection(every, images)
+    every = pd.entries('HEAD')
+    shas = {p: h for p, _, h in every}
+
+    def read(path):
+        data = pd.git('cat-file', 'blob', shas[path], binary=True)
+        return (pd.is_lfs_pointer(data) and pd.lfs_object(data, space['store'])) or data
+    images, no = pd.design_images({p: m for p, m, _ in every}, read)
+    built = sorted(p for p, _, _ in pd.selection(every, images))
+    src = inspect.getsource(pd.build)
+    c.ok('design_images(' in src and 'selection(every, images)' in src, '', 'build() of the tool delivers selection(every, images), images given by design_images')
+    c.ok(len(images) >= 1 and set(images) <= set(built), len(images), 'the designs do deliver images at HEAD (the case has something to see)')
+    c.eq(sorted(space['plan']), built, 'the plan expected by release.yml is the plan build() delivers', what='plan')
+    c.eq((refused, no), ([], []), 'no refusal of the rule of the designs at HEAD, in the control as in the tool', what='refusals')
+    short = sorted(p for p, _, _ in pd.selection(every))
+    c.ok(len(built) - len(short) == len(set(images) - set(short)) >= 1, (len(short), len(built)), 'probe: a plan written without the images is shorter (what the control did before)')
+    # a refusal of the rule becomes a refusal of the control
+    probe = dict(space, refuse=lambda code, names=(): hits.append(code))
+    hits, real = [], pd.design_images
+    pd.design_images = lambda entries, read: (set(), ['frame/design/x.css : probe'])
+    try:
+        exec(compile(block, 'release.yml PLAN block', 'exec'), probe)
+    finally:
+        pd.design_images = real
+    c.eq(hits, ['design-images-refused'], 'a refusal of design_images is a refusal of the control (code design-images-refused)', what='probe refusal')
