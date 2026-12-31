@@ -27,9 +27,17 @@
 
 **Les installeurs ne sont pas signés.** Une signature prouverait qui a fait le fichier ; ici, rien ne le prouve à votre place. Ils ont été installés, démarrés et retirés par des machines d’essai, sans personne devant l’écran. Aucun testeur n’a encore suivi leurs tutoriels sur son propre ordinateur : personne n’a encore cliqué dans les fenêtres de l’installeur Windows, ni sur une ligne du menu sous Linux.
 
+Windows peut donc vous demander une confirmation quand vous ouvrez le fichier `.msi`. N’ouvrez un installeur que si vous l’avez pris sur cette page.
+
+Sous macOS, il n’y a pas encore de paquet d’installation : la suite s’y prend par l’archive.
+
 Les installeurs Windows et Linux contiennent un module compilé qui rend le calcul des routes plus rapide, pour les ordinateurs à processeur Intel ou AMD 64 bits. C’est un fichier compilé non signé : un antivirus peut le retenir. Sans lui, la suite calcule les mêmes routes, plus lentement. Sous macOS, les routes se calculent sans ce module.
 
 Avec l’archive, sous Windows ou sous Linux, ce module se prend à part. Dans la suite, ouvrez Données, « Moteur de route » : le fichier à prendre y est nommé, et c’est là qu’il se donne.
+
+**Points FRA.** Quand un vol aux instruments en a besoin, la suite télécharge elle-même, une fois par cycle AIRAC, le fichier des points FRA (l’espace de route libre) sur le site d’EUROCONTROL. Ce téléchargement n’a jamais été joué contre le vrai site. S’il échoue, la suite n’essaie plus d’elle-même avant le cycle suivant ; vous pouvez toujours importer le fichier à la main : dans Données, ligne « Route (RAD, points FRA) », « Importer de Téléchargements ».
+
+**Manuel.** Le manuel de la suite existe en français, en anglais, en allemand et en espagnol. Un chapitre, la Carte, n’est pas encore à jour en anglais, en allemand et en espagnol : pour ce chapitre, lisez le français.
 
 **Vous utilisiez déjà la suite depuis un fichier `.zip` ?** La suite installée par un installeur démarre vide, comme à une première installation : elle ne reprend rien de votre dossier dézippé, et elle n’y touche pas. Votre dossier reste utilisable tel qu’il est. Pour garder ce que vous y avez, restez sur l’archive et suivez le tutoriel de mise à jour de votre système (tableau du haut).
 
@@ -68,9 +76,17 @@ Il n’y a pas encore d’application pour téléphone : sur un téléphone ou u
 
 **The installers are not signed.** A signature would prove who made the file; here, nothing proves it for you. They have been installed, started and removed by test machines, with nobody in front of the screen. No tester has followed their tutorials on their own computer yet: nobody has clicked in the windows of the Windows installer yet, nor on a line of the menu on Linux.
 
+Windows may therefore ask you for a confirmation when you open the `.msi` file. Open an installer only if you took it from this page.
+
+On macOS, there is no installation package yet: there, the suite is taken as the archive.
+
 The Windows and Linux installers hold a compiled module that makes route calculation faster, for computers with a 64-bit Intel or AMD processor. It is a compiled file that is not signed: an antivirus may hold it back. Without it, the suite calculates the same routes, more slowly. On macOS, routes are calculated without this module.
 
 With the archive, on Windows or Linux, this module is taken separately. In the suite, open Data, “Route engine”: the file to take is named there, and that is where you give it.
+
+**FRA points.** When an instrument flight needs it, the suite downloads by itself, once per AIRAC cycle, the file of the FRA points (free route airspace) from the EUROCONTROL website. This download has never been run against the real site. If it fails, the suite does not try again by itself before the next cycle; you can always import the file by hand: in Data, row “Route (RAD, FRA points)”, “Import from Downloads”.
+
+**Manual.** The manual of the suite exists in French, English, German and Spanish. One chapter, the Map, is not up to date yet in English, German and Spanish: for that chapter, read the French.
 
 **Were you already using the suite from a `.zip` file?** The suite installed by an installer starts empty, as at a first installation: it takes nothing from your unzipped folder, and it does not touch it. Your folder stays usable as it is. To keep what you have in it, stay with the archive and follow the update tutorial for your system (table at the top).
 
