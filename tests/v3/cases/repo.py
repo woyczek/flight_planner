@@ -9345,13 +9345,13 @@ def k3274(c):
                     j.thread.join(5)
             gate.clear()
             second = jobs.start('base', 'status', {'personal': ['y']})
-            mark = jobs.writes
+            mark = jobs.chart_writes
             lane = jobs.start('base', 'charts-build', {'kept': True, 'again': 'a' * 64})
             for _ in range(100):
                 if not jobs.fast.running and not jobs.fast.waiting:
                     break
                 time.sleep(0.05)
-            c.eq([lane.get('ok'), jobs.writes - mark], [True, 2], 'a chart read of the fast channel counts as a write: one at its start, one at its end', what='lane')
+            c.eq([lane.get('ok'), jobs.chart_writes - mark], [True, 2], 'a chart read of the fast channel counts as a write of ITS counter (chart_writes: one at its start, one at its end), which outdates a question that depends on charts (K3283 says which)', what='lane')
             late = jobs.start('base', 'status', {'personal': ['y']})
             c.eq([late.get('joined'), late.get('job') == second.get('job')], [None, False], 'a status read begun before the chart read is not joined after it', what='lane join')
         finally:
@@ -11792,3 +11792,114 @@ def k3238(c):
     c.eq(seen, {'zip': (j(str(tmp), 'suite', '.launcher', 'pylibs'), True), 'win32': (True, False, True), 'darwin': (True, False, True), 'linux': (True, False, True), 'refused': ('',),
                 'target': (True, False), 'no folder': '', 'imports': (True, False, True), 'print': (True, False), 'moves': (True, False)},
          'the folder of the libraries is the launcher folder of state_home: <suite>/.launcher/pylibs in the ZIP form, the account\'s folder when installed (never under the installation folder), pip\'s --target follows it, a state that cannot be placed gives no folder; the readers import state_home (in the print), not state_roots (out of it)', what='pylibs folder')
+
+
+@case('K3283', 'Launcher › a question that is asked again and again is never read more than twice at the same time (Jobs._start_read, tools/read_join.py): the reading of a CHART (the fast lane) does not outdate a question that does not depend on charts (base/cycle, base/last, base/hosts, base/ead-plan, aircraft), a real write does, and then ONE following reading is shared by every later request; the answer given after a write is never the one of before; no 409 for a repeated question',
+      'K', static=True, tags=('launcher',),
+      rule='the user (31 Dec 2026): « le bug « relever le cycle » 7x est toujours présent sur « essai » »; the relay: since f391ce46c6 each chart read adds 2 to `Jobs.writes`, so after an update of the readers (the charts read in a chain) nothing is joined any more: eight base/cycle requests gave 6 new readings and 2 refusals 409; for one question at most ONE reading running and ONE following, a chart read outdates only the questions that depend on it')
+def k3283(c):
+    import sys
+    import threading
+    import time
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import regen_jobs as RJ
+    world = {'v': 1}
+    gate, gate2 = threading.Event(), threading.Event()
+    started = []
+
+    def ask(job, a, ctx):
+        v = world['v']      # what the reading SEES when it starts
+        started.append(v)
+        (gate if len(started) == 1 else gate2).wait(15)      # the first reading holds on `gate`, the later ones on `gate2`
+        return {'ok': True, 'v': v}
+    chart = lambda job, a, ctx: {'ok': True}
+    reg = {('base', 'cycle'): (ask, lambda a: {}), ('base', 'status'): (ask, lambda a: {}), ('base', 'charts-build'): (chart, lambda a: dict(a))}
+
+    def drain():      # the readings of the scenario before are over (their threads would write into `started`)
+        gate.set()
+        gate2.set()
+        end = time.time() + 15
+        while time.time() < end and any(x.data['state'] == 'running' for j in made for x in j.reads.values()):
+            time.sleep(0.02)
+
+    made = []
+
+    def mk():
+        drain()
+        gate.clear()
+        gate2.clear()
+        started.clear()
+        world['v'] = 1
+        made.append(RJ.Jobs(reg, {}, read_orphan_s=100, read_grace_s=100, quiet_s=100, stale_s=100))
+        return made[-1]
+
+    def chart_read(jobs, n):      # a REAL chart read of the fast lane (regen_fast), to its end
+        r = jobs.start('base', 'charts-build', {'kept': True, 'again': f'c{n}'})
+        end = time.time() + 10
+        while time.time() < end and any(x.data['state'] == 'running' for x in jobs.reads.values() if x.lane):
+            time.sleep(0.01)
+        return r
+
+    def eight(jobs, verb, between):
+        out = []
+        for i in range(8):
+            r = jobs.start('base', verb, {})
+            out.append('joined' if r.get('joined') else 'new' if r.get('ok') else f"refused {r.get('status')}")
+            ids.add(r.get('job'))
+            between(i)
+        return out
+    try:
+        for verb in ('cycle',):
+            jobs, ids = mk(), set()
+            out = eight(jobs, verb, lambda i: chart_read(jobs, i))
+            c.eq([out, len(ids)], [['new'] + ['joined'] * 7, 1], 'base/cycle: eight requests with a chart read between each: ONE reading (a chart read does not outdate what does not depend on it)', what='cycle charts')
+            gate.set()
+        # a question that DEPENDS on charts (base/status): outdated by a chart read (a second reading starts), but never more than two readings, never a refusal
+        jobs, ids = mk(), set()
+        out = eight(jobs, 'status', lambda i: chart_read(jobs, i))
+        c.ok(len(ids) == 2 and not any(o.startswith('refused') for o in out), (out, len(ids)), 'base/status: eight requests with a chart read between each: TWO readings (a chart read outdates it; one running, one following shared by the others), no refusal')
+        gate.set()
+        # a REAL write between the requests: the same bound
+        jobs, ids = mk(), set()
+        out = eight(jobs, 'cycle', lambda i: jobs.touch())
+        c.ok(len(ids) <= 2 and not any(o.startswith('refused') for o in out), (out, len(ids)), 'base/cycle: eight requests with a write between each: at most TWO readings, no refusal')
+        gate.set()
+        # the answer given after a write is never the one of before
+        jobs = mk()
+        r1 = jobs.start('base', 'cycle', {})
+        end = time.time() + 5
+        while not started and time.time() < end:
+            time.sleep(0.01)
+        world['v'] = 2
+        jobs.touch()
+        r2 = jobs.start('base', 'cycle', {})
+        r3 = jobs.start('base', 'cycle', {})
+        c.ok(r2.get('job') != r1.get('job') and r3.get('job') == r2.get('job') and r3.get('joined') is True, (r1, r2, r3), 'after a write: a NEW reading (the first one is outdated), and the following request shares it (joined)')
+        world['v'] = 3
+        jobs.touch()      # a SECOND write while the following reading still waits: it reads after both
+        r3b = jobs.start('base', 'cycle', {})
+        gate.set()
+        end = time.time() + 10
+        while time.time() < end and (r1['job'] not in jobs.reads or jobs.reads[r1['job']].data['state'] == 'running' or len(started) < 2):
+            time.sleep(0.01)
+        r4 = jobs.start('base', 'cycle', {})      # the following reading is RUNNING now (it took its counter when it started): no write since, so this request joins it
+        c.ok(r3b.get('job') == r2['job'] and r3b.get('joined') is True and r4.get('job') == r2['job'] and r4.get('joined') is True, (r2, r3b, r4), 'the following reading takes its counter at ITS start: a request after it started, with no write since, joins it', what='retaken')
+        gate2.set()
+        end = time.time() + 10
+        while time.time() < end and not all(jobs.reads[j].data['state'] != 'running' for j in (r1['job'], r2['job'])):
+            time.sleep(0.01)
+        res = [jobs.reads[j].data.get('result', {}).get('v') for j in (r1['job'], r2['job'])]
+        c.eq([res, started], [[1, 3], [1, 3]], 'the first reading answers what it saw (1), the following one starts AFTER the writes and answers 3: never the answer of before', what='after write')
+        # a chart read is the fast lane writing nothing a question without charts reads: base/cycle after one is still joined
+        jobs = mk()
+        r1 = jobs.start('base', 'cycle', {})
+        chart_read(jobs, 'x')
+        r2 = jobs.start('base', 'cycle', {})
+        c.ok(r2.get('joined') is True and r2.get('job') == r1.get('job'), (r1, r2), 'one chart read between two base/cycle requests: joined')
+        gate.set()
+    finally:
+        gate.set()
+    src = (c.root / 'tools' / 'regen_fast.py').read_text(encoding='utf-8')
+    c.ok('jobs.chart_writes += 1' in src.replace('self.jobs', 'jobs') and 'jobs.writes += 1' not in src.replace('self.jobs', 'jobs'), '', 'the fast lane counts its writes apart (chart_writes), never in Jobs.writes')

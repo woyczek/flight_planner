@@ -31,6 +31,7 @@ import urllib.request
 import uuid
 
 import regen_auto  # 20 déc. : la lecture d'office des procédures du SIA (ses limites, son refus)
+import read_join  # 31 déc. : quelle lecture une demande identique rejoint, et la suivante d'une lecture périmée (une en cours, une suivante)
 import regen_pair  # 23 déc. : la paire du clic sur un terrain (le sol à côté des procédures)
 from regen_policy import (  # la politique de la reprise d'office, déplacée telle quelle (tools/regen_policy.py ; I65)
     ARRIVALS_MAX, AUTO_NAT, AUTO_OK, DOWNLOADS, FOLLOW_UP, PERSIST_QUEUE, RESUME_BOUNDS, RESUME_MAX, RESUME_QUIET_S, RESUME_TRIES, RESUME_TTL_S, auto_allowed)
@@ -250,7 +251,8 @@ class Job:
         self.thread = None        # le fil qui exécute le verbe (Jobs.start)
         self.weight = None        # le poids de son résultat, compté une fois, fini (Jobs._keep_read)
         self.procs = []           # les processus que le verbe a lancés et déclarés (track) : un travail libéré les arrête
-        self.epoch = 0            # le compteur des écritures du lanceur au départ de la lecture (Jobs.writes)
+        self.epoch = 0            # le compteur des écritures du lanceur au départ de la lecture (tools/read_join.py epoch)
+        self.waiting, self.after = False, None      # une lecture SUIVANTE : elle attend la fin de la périmée `after` (tools/read_join.py) ; les demandes qui arrivent la rejoignent
         self.joined = 0           # les demandes IDENTIQUES arrivées pendant que cette lecture tournait et qui l'ont rejointe (Jobs._start_read) : un arrêt d'une page ne la coupe qu'à la dernière
         self.lane = False         # la lecture d'UNE carte de la voie rapide (tools/regen_fast.py) : ses places à elle, jamais comptée dans MAX_READS
         self.released = False     # libéré par le lanceur (Jobs.release_job) : ce que le fil abandonné écrira ensuite est perdu
@@ -518,6 +520,7 @@ class Jobs:
         self.kept = None  # dernier travail d'un lancement précédent (« interrupted » s'il courait encore)
         self.work = None  # la vue du dernier travail qui n'est pas une simple lecture (une construction, une reprise…) : un base/status juste après ne l'écrase pas
         self.held = ''  # raison d'une suspension des départs (la mise à jour de la suite) ; vide : les travaux partent
+        self.chart_writes = 0      # le compteur des lectures de CARTE (la voie rapide, tools/regen_fast.py) : à part, une carte lue ne périme que les questions qui en dépendent (tools/read_join.py)
         self.writes = 0      # le compteur des ÉCRITURES : +1 au départ et à la fin de chaque travail qui n'est pas une lecture, et à `touch()` (une écriture hors travaux) ; une lecture ne rejoint que celle partie au même compteur (_start_read)
         self.reads = collections.OrderedDict()  # SOG-0384 : les lectures parallèles (PARALLEL) et les travaux remplacés à leur place, par identifiant : view et cancel les trouvent ; au plus READS_KEPT
         self.clock = clock or time.monotonic      # SOG-0841 (lot 2) : horloge MONOTONE des bornes de la file de reprise (les essais en passent une simulée)
@@ -638,18 +641,20 @@ class Jobs:
             author = ''
         job = Job(*key, a, clean=lambda t: clean_error(t, self.ctx), author=author, why=why, screen=screen)
         with self.lock:
-            job.epoch = self.writes
+            job.epoch = read_join.epoch(self, key)
             if key in READ_ONLY:      # la MÊME question (même verbe, mêmes arguments) déjà en cours se REJOINT : un seul travail rendu à tous, sans place de plus (cinq blocs « base absente » demandaient cinq fois le même relevé)
-                same = next((r for r in self.reads.values() if not r.lane and not r.released and r.cancel_at is None and r.data['state'] == 'running' and r.epoch == self.writes and (r.data['set'], r.data['verb']) == key and r.data['args'] == a), None)      # `epoch` : aucune écriture n'a commencé ni fini depuis le départ de cette lecture, sinon elle rendrait l'état d'AVANT
+                same = read_join.same(self, key, a)      # aucune écriture qui la concerne n'a commencé ni fini depuis son départ (ou elle attend son tour : elle partira après), sinon elle rendrait l'état d'AVANT
                 if same is not None:
                     same.joined += 1
                     return {'ok': True, 'job': same.id, 'joined': True}
+                job.after = read_join.stale(self, key, a)      # une lecture périmée de cette question tourne : UNE suivante attend sa fin (au plus une en cours, une suivante)
+                job.waiting = job.after is not None
             running = sum(1 for r in self.reads.values() if r.data['state'] == 'running' and not r.lane)      # les lectures de carte de la voie rapide ont leurs places (regen_fast) : elles ne comptent pas contre celles des questions
             if running >= self.MAX_READS:
                 oldest = min((r for r in self.reads.values() if r.data['state'] == 'running' and not r.lane), key=lambda r: r.data['started'])      # SOG-0432 : la plus ancienne des lectures qui tiennent les places : son âge, ses signes de vie (la page dit « la plus ancienne tourne depuis n s »)
                 return {'ok': False, 'status': 409, 'reason': 'busy', 'message': 'a job is already running', **({'job': self.cur.id, 'running': self._summary(self.cur)} if self.cur and self.cur.data['state'] == 'running' else {}), 'reads': running, 'max_reads': self.MAX_READS, 'oldest_read': self._summary(oldest)}      # le refus habituel « occupé », avec le travail qui tient la place
             self._keep_read(job)
-        job.thread = threading.Thread(target=self._run_read, args=(job, fn, a), daemon=True)
+        job.thread = threading.Thread(target=read_join.run, args=(self, job, fn, a), daemon=True)
         job.thread.start()
         return {'ok': True, 'job': job.id}
 
