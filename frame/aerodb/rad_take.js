@@ -7,6 +7,8 @@
   // les états que la page lit (la ligne de Carburant, le panneau de Données) : held = le livre du cycle est là ; read = il vient d'être lu ; unchanged = déjà tenu, rien demandé ;
   // queued = mis en file derrière un autre travail ; running = la prise tourne ; refused = l'hôte a refusé (status) ; failed = n'a pas abouti (reason) ; not-needed, out-of-range = rien à faire
   const STATES = ['held', 'read', 'unchanged', 'queued', 'running', 'refused', 'failed', 'not-needed', 'out-of-range'];
+  // les points FRA (31 déc. 2026, BUGS : le MÊME verbe, la clé `fra` de sa réponse quand la prise des points FRA est allumée côté lanceur) : held = le classeur du cycle était là ; read = il vient d'être lu ; refused, failed comme ci-dessus
+  const FRA_STATES = ['held', 'read', 'refused', 'failed'];
   const REASONS = ['http', 'network', 'too-large', 'too-slow', 'format', 'archive', 'no-book', 'cycle', 'shape', 'write', 'child'];
   const ICAO = /^[A-Z0-9]{4}$/;
   const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -34,20 +36,27 @@
       } : {})
     };
   };
-  /** Ce que dit le lanceur (le `result` d'un travail, ou la réponse d'un `rad-state`), ramené à la forme fermée : un état inconnu est un échec, une cause inconnue est omise, un code HTTP n'est gardé que
-   *  sous 100 à 599 ; un `refused` porte toujours `http`. */
-  const cleaned = res => {
-    const s = res && typeof res === 'object' ? res : {};
-    const state = s.state === 'off' ? 'not-needed' : STATES.includes(s.state) ? s.state :
-      'failed'; // `off` : l'interrupteur de la prise automatique du lanceur est éteint (avant tout réseau) : « rien à faire », jamais un échec
-    const out = {
-      state
-    };
-    if (s.state === 'off') return out; // rien d'autre ne sort avec `off`: ni cause, ni code
+  /** Un état fermé { state, reason?, status? } : un état hors liste est un échec, une cause hors liste est omise, un code HTTP n'est gardé que sous 100 à 599 ; un `refused` porte toujours `http`. */
+  const closed = (s, states) => {
+    const state = states.includes(s.state) ? s.state : 'failed',
+      out = {
+        state
+      };
     let reason = REASONS.includes(s.reason) ? s.reason : undefined;
     if (state === 'refused') reason = 'http';
     if (['refused', 'failed'].includes(state) && reason) out.reason = reason;
     if (reason === 'http' && Number.isInteger(s.status) && s.status >= 100 && s.status <= 599) out.status = s.status;
+    return out;
+  };
+  /** Ce que dit le lanceur (le `result` d'un travail, ou la réponse d'un `rad-state`), ramené à la forme fermée ; `fra` (un objet, quand le lanceur prend aussi les points FRA) y est ramené de même, sa forme sans autre clé ;
+   *  absent (ou d'une autre forme, la liste des cycles tenus de `rad-state`) : rien. */
+  const cleaned = res => {
+    const s = res && typeof res === 'object' ? res : {};
+    if (s.state === 'off') return {
+      state: 'not-needed'
+    }; // `off` : l'interrupteur de la prise automatique du lanceur est éteint (avant tout réseau) : « rien à faire », jamais un échec ; rien d'autre ne sort avec `off`: ni cause, ni code
+    const out = closed(s, STATES);
+    if (s.fra && typeof s.fra === 'object' && !Array.isArray(s.fra)) out.fra = closed(s.fra, FRA_STATES);
     return out;
   };
   /** Un lanceur PLUS ANCIEN que ce verbe : il répond 400 `unknown operation <jeu>/<verbe>` (tools/regen_jobs.py, `start`, la même phrase depuis octobre ; le client la rend telle quelle, `{ ok: false, status: 400, message }`). Ce n'est pas un échec du pilote : « rien à faire », comme `off`. */
@@ -80,6 +89,7 @@
   };
   window.AeroDBRadTake = {
     STATES,
+    FRA_STATES,
     REASONS,
     W,
     /** Demande la prise du RAD pour ces faits : `{ dep, arr, fl, rules, date }` → `{ state, reason?, status? }` ; jamais d'exception. Sans lanceur de ce poste (version en ligne, appareil appairé) : `not-needed`.

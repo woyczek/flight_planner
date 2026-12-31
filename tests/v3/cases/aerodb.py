@@ -40083,6 +40083,51 @@ def k2828(c):
     c.eq((o['otherVerb'], o['badArgs']), ({'state': 'failed'},) * 2, 'another verb\'s unknown operation and bad arguments stay a failure', what='others')
     c.eq((o['notFound'], o['server'], o['stateOther']), ({'state': 'failed'},) * 3, 'a 404, a 500 and the unknown operation of the OTHER verb stay what they were', what='kept')
 
+@case('K3688', "The take of the RAD says the FRA points too: the answer of `route/rad-take` carries `fra: { state, reason, status }` when the launcher takes them (BUGS, 31 Dec 2026, a11d7528f3, off by default there), and `radEnsure` hands it on in the same closed form (held, read, refused with its http status, failed with its cause; an unknown state is a failure, an unknown cause is left out, a status out of 100-599 is left out, a list of cycles (what `rad-state` carries) or a string is no answer); an answer without it is unchanged",
+      'K', tags=('aerodb',), static=True,
+      rule="BUGS, 31 Dec 2026: « un lanceur qui n'a pas la clé fra = points FRA éteints : lis-le comme not-needed » ; the FRA take is the application's own gesture (the user, 31 Dec 2026 ≈ 11:43: the application fetches the FRA workbook itself, once per cycle, when a flight needs it)")
+def k3688(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return c.skip('node is not installed')
+    src = (ROOT / 'frame' / 'aerodb' / 'rad_take.js').read_text(encoding='utf-8')
+    script = ("globalThis.window = {};\n" + src + """
+(async () => {
+  const R = window.AeroDBRadTake, out = {};
+  const done = result => ({ state: 'done', result });
+  const mk = answer => ({ info: () => ({}), job: async () => answer });
+  const facts = { dep: 'LFXC', arr: 'LFXD', fl: 350, rules: 'I', date: '2026-12-24' };
+  const ask = async result => R.ensure(mk(done(result)), facts);
+  out.read = await ask({ state: 'read', reason: null, status: null, cycle: '2026-12-24', fra: { state: 'read', reason: null, status: null } });
+  out.held = await ask({ state: 'held', fra: { state: 'held', reason: null, status: null } });
+  out.radTakenFraRefused = await ask({ state: 'read', fra: { state: 'refused', reason: 'format', status: 403 } });
+  out.failed = await ask({ state: 'failed', reason: 'no-book', fra: { state: 'failed', reason: 'too-slow', status: 7 } });
+  out.unknown = await ask({ state: 'read', fra: { state: 'sent', reason: 'because', status: 500, extra: 1 } });
+  out.badStatus = await ask({ state: 'failed', reason: 'http', status: 404, fra: { state: 'refused', status: 999 } });
+  out.list = await ask({ state: 'held', fra: ['2026-12-24'] });
+  out.text = await ask({ state: 'held', fra: 'read' });
+  out.none = await ask({ state: 'held' });
+  out.offWithFra = await ask({ state: 'off', fra: { state: 'read' } });
+  out.state = await R.state(mk({ ok: true, result: { state: 'held', fra: ['2026-12-24'] } }));
+  out.listed = R.FRA_STATES;
+  process.stdout.write(JSON.stringify(out));
+})();""")
+    run = subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    if run.returncode != 0:
+        return
+    o = json.loads(run.stdout)
+    c.eq((o['read'], o['held']), ({'state': 'read', 'fra': {'state': 'read'}}, {'state': 'held', 'fra': {'state': 'held'}}), 'the points FRA read or held are said next to the state of the take, nothing else of the launcher goes out (no cycle, no null)', what='read')
+    c.eq(o['radTakenFraRefused'], {'state': 'read', 'fra': {'state': 'refused', 'reason': 'http', 'status': 403}}, 'a refusal of the FRA host: always `http`, with its status', what='refused')
+    c.eq(o['failed'], {'state': 'failed', 'reason': 'no-book', 'fra': {'state': 'failed', 'reason': 'too-slow'}}, 'a failure keeps its cause; a status is kept only with `http`', what='failed')
+    c.eq(o['unknown'], {'state': 'read', 'fra': {'state': 'failed'}}, 'an unknown state of the FRA is a failure, its unknown cause and extra keys never get out', what='unknown')
+    c.eq(o['badStatus'], {'state': 'failed', 'reason': 'http', 'status': 404, 'fra': {'state': 'refused', 'reason': 'http'}}, 'a status out of 100-599 is left out', what='status')
+    c.eq((o['list'], o['text'], o['none'], o['offWithFra'], o['state']), ({'state': 'held'}, {'state': 'held'}, {'state': 'held'}, {'state': 'not-needed'}, {'state': 'held'}), 'no `fra` key, a list of cycles (what `rad-state` carries), a text, or `off`: nothing about the FRA comes out', what='absent')
+    c.eq(o['listed'], ['held', 'read', 'refused', 'failed'], 'the states the FRA can say', what='listed')
+
 @case('K2977', "The words of a FAILED read of procedures and the notices of a read live in `proc_source.js` (`failure(r, res, no)`, `noticesOf(res)`, moved out of `aerodb.js` on 23 Dec 2026 for the ceiling I65, run under node): an answer that succeeded gives null; a cancelled job `cancelled`, a released one `released`, a 409 `busy` (or `auto-refused` / `auto-limit` as the launcher says them), a 429 or `too-soon` carries `wait`, a 403 `paired`; a reason outside the closed list is `failed`; `site-refused` carries its status and host and NO message; `none-read` and `all-refused` carry bounded codes and integers; at most four notices, the code in the closed list",
       'K', tags=('aerodb',), static=True,
       rule="the ceiling I65 (the relay, 23 Dec 2026: « OUI au commit de DÉPLACEMENT SEUL de aerodb.js … vise une vraie marge, au moins 50 lignes ») ; the words are those of procJobEnd before the move, K382 K1366 K2162 (browser) replay them through aerodb.js")
