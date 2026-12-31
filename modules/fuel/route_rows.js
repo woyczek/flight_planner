@@ -915,7 +915,8 @@ export function createRouteHelp({
           base
         }),
         placed = placedOf(model),
-        rules = flightRules(model.reading.rules, {
+        // with a blank still to fill the rules are not known: the legs stay grey
+        rules = holesOf(text).length ? null : flightRules(model.reading.rules, {
           dep,
           arr
         });

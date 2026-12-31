@@ -133,7 +133,8 @@ const BLANK = /‹[^‹›]*›/,
 export function rulesOf(r) {
   const list = [];
   let at = null;
-  for (const t of tokenize(String(r?.text || ''))) {
+  // SOG-1005: a blank of a skeleton is a point still to name, so that « IFR » after it is a change (Z), not the start (I)
+  for (const t of tokenize(String(r?.text || '').replace(new RegExp(BLANK, 'g'), 'BLANK'))) {
     if (t.kind === 'coord' || t.kind === 'name' && !t.airway) at = t.id;
     if (t.form === 'rule') list.push({
       rule: t.id,

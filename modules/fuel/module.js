@@ -7506,7 +7506,12 @@ function resolveRoute(normalize = true, wait = 500) {
     // par une ligne fixe en sourdine sous la route, comme celle des routes NAT ; elle suit chaque lecture du texte
     RLN.awyPaint(S.body, badAirways, RLH);
     // alpha 7 : la lettre de la règle de vol écrite dans le vol (route.rules, withRules) pour la vue auto de la Carte
-    for (const [k, l] of Object.entries(RLN.readingLines(RLN.withRules(r, reading), (routeFl() || 0) * 100, RLH))) setLine(k,
+    // SOG-1005: a blank still to fill and the rules are not known: none said, none written
+    const told = S.RC.readable(r.text) === r.text ? reading : {
+      ...reading,
+      rules: []
+    };
+    for (const [k, l] of Object.entries(RLN.readingLines(RLN.withRules(r, told), (routeFl() || 0) * 100, RLH))) setLine(k,
       l); // SOG-0679 : jamais un silence
     S.RC.draw();
     if (S.aloft) aloftApply();
