@@ -27889,3 +27889,35 @@ def k3493(c):
             c.js("() => { location.hash = '#maps' }")
         c.wait(2500)
         c.check_errors()
+
+
+_K3556_JS = r"""async () => { const G = await import('/modules/maps/ground_paint.js'), toC = (lat, lon) => ({ x: lon * 1000, y: -lat * 1000 });
+  // invented aerodromes: a runway 18/36 of 3 km on 0.00° E; the opposite thresholds moved
+  const north = { lat: 52.00, lon: 0 }, south3 = { lat: 52.00 - 3000 / 111200, lon: 0 }, south16 = { lat: 52.00 - 16000 / 111200, lon: 0 };
+  const run = list => G.stripsOf(new Set(['LFXA']), toC, () => list).length;
+  const east = (d, km) => { const R = Math.PI / 180, a = d * R, la = 52 * R, dn = km * 1000 * Math.cos(a) / 111200, de = km * 1000 * Math.sin(a) / (111320 * Math.cos(la));
+    return { lat: 52 + dn, lon: de } };
+  return {
+    good: run([{ id: '18', ...north }, { id: '36', ...south3 }]),
+    far: run([{ id: '18', ...north }, { id: '36', ...south16 }]),
+    reversed: run([{ id: '36', ...north }, { id: '18', ...south3 }]),
+    close: run([{ id: '18', ...north }, { id: '36', lat: 52 - 100 / 111200, lon: 0 }]),
+    decl30: run([{ id: '09', lat: 52, lon: 0 }, { id: '27', ...east(60, 2.5) }]),
+    decl60: run([{ id: '09', lat: 52, lon: 0 }, { id: '27', ...east(30, 2.5) }]) } }"""
+
+
+@case('K3556', 'Runway bands: a band joins a threshold and its opposite only when the pair is plausible — 300 m to 6 km apart, the axis within 45° of the number '
+      '(magnetic number, true axis: a right runway under a strong declination stays); otherwise the number alone, never a false runway', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule="The user, 31 Dec 2026 on EHAM: « des pistes sans seuil de fin, ou à l’envers »; the ergonomist: « mieux vaut une étiquette seule qu'une piste fausse », "
+           "a case with a 30° declination, a case with the threshold at 16 km; invented thresholds")
+def k3556(c):
+    c.open('maps')
+    r = c.page.evaluate(_K3556_JS)
+    c.eq(r['good'], 1, 'a 3 km runway 18/36, its axis south from 18: its band', what='good')
+    c.eq(r['far'], 0, 'the opposite threshold 16 km away: no band (red before: a band 16 km long)', what='far')
+    c.eq(r['reversed'], 0, 'the thresholds the wrong way round (36 at the north end): no band (red before: drawn)', what='reversed')
+    c.eq(r['close'], 0, 'thresholds 100 m apart: no band', what='close')
+    c.eq(r['decl30'], 1, 'a runway 09/27 whose true axis is 060° (30° of declination): its band stays', what='declination 30°')
+    c.eq(r['decl60'], 0, 'an axis 60° off its number: no band', what='60° off')
+    c.check_errors()

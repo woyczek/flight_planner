@@ -699,7 +699,8 @@ export function createProcedures(host) {
       byId = adOf(m?.icao).recs || new Map(),
       lnm = r => r?.status === 'lnm' || r?.lnm === true;
     return ['sid', 'star', 'trans', 'app', 'appTrans'].map(k => typeof o[k] === 'string' ? byId.get(o[k]) : null).filter(lnm).map(r =>
-      String(r.name || r.id || '').slice(0, 40));
+      // une transition se dit par son nom de transition (« RIVER »), jamais par celui de sa procédure (« I06, I06 », l'utilisateur, EHAM, 31 déc. 2026)
+      String(r.transition || r.name || r.id || '').slice(0, 40));
   }
 
   /** SOG-0308 : une approche en mots — un nom CIFP (« I13R », « R06-Y ») lu par son type (« ILS 13R », « RNP 06 Y ») ; tout autre

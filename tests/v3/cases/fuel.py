@@ -24673,3 +24673,23 @@ def k3555(c):
     c.js(f"document.querySelector('{FUEL} [data-fplportal]').scrollIntoView({{block: 'center'}})")
     c.shot(f'K3555_portail_{c.width}_{c.lang}.png')
     c.check_errors()
+
+
+@case('K3557', 'Little Navmap: the line « Lue de Little Navmap… » names a chosen transition by its own name (« MEN1A, NEPIX »), never by its procedure\'s '
+      'twice (« MEN1A, MEN1A »)', 'F', tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule="The user, 31 Dec 2026 on EHAM: the line said « DENU3A, I06, I06 » (an approach and its transition); the ergonomist: « DENU3A, I06, RIV » yes")
+def k3557(c):
+    c.page.add_init_script(_LNM_RECORDS_STUB)
+    open_proc(c)
+    wait_rows(c, 'arr')
+    pick_proc(c, 'p-arr-star', 'LFML.STAR.MEN1A.RW13R.NONE')
+    c.until("!!document.querySelector('[data-module=fuel] select[data-k=\"p-arr-trans\"]')", what='the transition select of MEN1A')
+    nepix = [v for v, l in sel_opts(c, 'p-arr-trans') or [] if 'NEPIX' in l]
+    c.ok(bool(nepix), sel_opts(c, 'p-arr-trans'), 'the transition NEPIX offered')
+    pick_proc(c, 'p-arr-trans', nepix[0])
+    line = f'{FUEL} [data-proc="arr"] [data-lnmline]'
+    c.until(f"(() => {{ const e = document.querySelector('{line}'); return !!e && !e.hidden && e.textContent.includes('NEPIX') }})()", timeout=8000,
+            what='the line names the transition (red before: « MEN1A, MEN1A »)')
+    t = norm(c.text(line) or '')
+    c.ok(t.endswith('MEN1A, NEPIX'), t, 'the STAR, then its transition by its own name')
+    c.check_errors()
