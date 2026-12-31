@@ -13098,8 +13098,8 @@ def k284(c):
         c.eq((kw['was_dir'], kw['was_empty'], cwd.exists(), [k for k in kw['env'] if k.upper().startswith('PYTHON')], kw.get('stdin') == subprocess.DEVNULL, 'shell' in kw), (True, True, False, [], True, False),
              'the working folder is a neutral EMPTY one during the call and is ERASED after the pass, no PYTHON* variable reaches pip, the command is a list (never a shell), no keyboard is given to pip', what='sandbox')
         text = '\n'.join(map(str, said))
-        c.ok(sys.executable in text and 'https://pypi.org/simple' in text and 'Pillow' in text and 'jamais de descente' in text and 'prêt' in text and 'lancer.cmd' in text and '[o/N]' in ''.join(q for q in said if '[o/N]' in q),
-             text[:300], 'the script says the interpreter, where the packages come from, what it will do for each (Pillow: left as it is), asks o/N, reads the versions again and says to restart the launcher')
+        c.ok(sys.executable in text and 'https://pypi.org/simple' in text and 'Pillow' in text and 'jamais de descente' in text and 'prêt' in text and 'lancer.cmd' in text and '[O/n]' in ''.join(q for q in said if '[O/n]' in q),
+             text[:300], 'the script says the interpreter, where the packages come from, what it will do for each (Pillow: left as it is), asks O/n (Enter means yes, SOG-0997), reads the versions again and says to restart the launcher')
         # the other answers, the options
         for answer in ('', 'n', 'N', 'non', 'x', None):
             calls.clear()

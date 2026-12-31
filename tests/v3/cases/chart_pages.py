@@ -14315,7 +14315,8 @@ const stubs = {
   busyNow: () => busy, esc: x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), frozen: () => false, ROUTE: 'regen/job',
   get S() { return S; }, serial: f => f(), tt, TX: { pickup: ['Prendre le fichier téléchargé', 'Take', 'Übernehmen', 'Tomar'] }, TXS,
   chap: (id, h) => h, greyReasonHtml: r => 'grey:' + r, waysFor: W.waysFor, waysParts: W.waysParts, waysWords: () => ({ autoOn: '', autoOff: 'off', delivered: '', page: 'Ouvrir la page de l’éditeur' }),
-  startCharts: async () => {}
+  startCharts: async () => {},
+  plain: new Function(strip(fs.readFileSync('frame/lib/untrusted.js', 'utf8')) + '\nreturn plain;')()
 };
 const names = Object.keys(stubs);
 const mod = new Function(...names, strip(rd('sia_package.js')) + '\nreturn { packageOf, stateOf, siaPackageHtml, P };')(...names.map(n => stubs[n]));
