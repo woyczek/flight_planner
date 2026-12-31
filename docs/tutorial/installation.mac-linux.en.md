@@ -3,8 +3,8 @@
 *[Version française](installation.mac-linux.fr.md) · [Deutsch](installation.mac-linux.de.md) · [Español](installation.mac-linux.es.md) · [Windows](installation.en.md) · [Linux, with a package](installation.linux.en.md) · [Update](update.mac-linux.en.md)*
 
 > **Not confirmed.** The launcher for Mac and Linux is provided, but no tester has played this page on a Mac or on
-> Linux yet. If something differs from what is written here, tell us what you see: the Windows page is the one that
-> has been written to be followed word for word.
+> Linux yet. If something differs from what is written here, tell us what you see. To tell us: in the suite, open **Settings**, group **About**, “Report a problem”; if the suite does not start, go to the page of the project on GitHub (the one of the download page), open the **Issues** tab, then click **New issue**: this needs a GitHub account. What you write there is public: put no password, no key and no path of your personal folder in it.
+> The Windows page is the one that has been written to be followed word for word.
 
 On a Mac, you start the launcher with a double-click, as on Windows. On Linux, you start it from a **terminal** and
 type one single line, written below. From the moment the browser opens, the rest is the same as on Windows.
@@ -59,7 +59,7 @@ window from macOS first: go to step 4.
 **Mac: the first double-click may be refused.** macOS holds back any file that came from the Internet, and says that
 the file "cannot be opened, because Apple cannot check it for malicious software". Open **System Settings › Privacy &
 Security**, scroll down to the message about `lancer.command`, click **Open Anyway**, and confirm. On an older macOS:
-right-click the file, choose **Open**, then **Open** again. Do this only if you took the archive from the official link,
+right-click the file, choose **Open**, then **Open** again. Do this only if you took the zip file from the official link,
 and only for this file. It is asked once. If the file still does not open, tell us what you see.
 
 **Python.** The launcher looks for **Python**, the program the suite is written in (version 3.11 to 3.14). If it is
@@ -93,7 +93,8 @@ l’utilisation". The suite is running, and your browser opens by itself.
 ## The rest
 
 Go on with **step 7** of the [Windows page](installation.en.md): from the first page of the suite to your first map,
-it is the same. One difference, for the PDF charts: instead of double-clicking `installer_bibliotheques.cmd`, type
-`sh installer_bibliotheques.sh` in the terminal.
+it is the same. One difference, for the PDF charts: instead of double-clicking `installer_bibliotheques.cmd`, on a Mac,
+double-click `installer_bibliotheques.command` (macOS may ask the same question as in step 4: answer it the same way);
+on Linux, type `sh installer_bibliotheques.sh` in the terminal.
 
 When a newer version comes out, follow the page [Update the suite on Mac or Linux](update.mac-linux.en.md).

@@ -3,8 +3,8 @@
 *[Version française](installation.mac-linux.fr.md) · [English version](installation.mac-linux.en.md) · [Deutsch](installation.mac-linux.de.md) · [Windows](installation.es.md) · [Linux, con un paquete](installation.linux.es.md) · [Actualizar](update.mac-linux.es.md)*
 
 > **No confirmado.** El lanzador para Mac y Linux se entrega, pero ningún probador ha seguido todavía esta página en un
-> Mac o en Linux. Si algo difiere de lo escrito aquí, díganos qué ve: la página de Windows es la que está escrita para
-> seguirse palabra por palabra.
+> Mac o en Linux. Si algo difiere de lo escrito aquí, díganos qué ve. Para decírnoslo: en la suite, abra **Ajustes**, grupo **Acerca de**, «Informar de un problema»; si la suite no arranca, vaya a la página del proyecto en GitHub (la de la página de descarga), abra la pestaña **Issues** y haga clic en **New issue**: para ello hace falta una cuenta de GitHub. Lo que escriba allí es público: no ponga ni contraseña, ni clave, ni ruta de su carpeta personal.
+> La página de Windows es la que está escrita para seguirse palabra por palabra.
 
 En un Mac, usted arranca el lanzador con un doble clic, como en Windows. En Linux lo arranca desde un **terminal** y
 escribe una sola línea, escrita más abajo. En cuanto se abre el navegador, el resto es igual que en Windows.
@@ -96,6 +96,8 @@ en el botón **Detener la suite** y confirme.
 
 Continúe con el **paso 7** de la [página de Windows](installation.es.md): de la primera página de la suite a su primer
 mapa, es igual. Una sola diferencia, para las cartas en PDF: en vez de hacer doble clic en
-`installer_bibliotheques.cmd`, escriba `sh installer_bibliotheques.sh` en el terminal.
+`installer_bibliotheques.cmd`, en un Mac, haga doble clic en `installer_bibliotheques.command` (macOS puede hacer la
+misma pregunta que en el paso 4: respóndala de la misma manera); en Linux, escriba `sh installer_bibliotheques.sh` en
+el terminal.
 
 Cuando salga una versión más reciente, siga la página [Actualizar la suite en Mac o Linux](update.mac-linux.es.md).

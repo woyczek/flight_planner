@@ -3,8 +3,8 @@
 *[English version](installation.mac-linux.en.md) · [Deutsch](installation.mac-linux.de.md) · [Español](installation.mac-linux.es.md) · [Windows](installation.fr.md) · [Linux, avec un paquet](installation.linux.fr.md) · [Mettre à jour](update.mac-linux.fr.md)*
 
 > **Non confirmé.** Le lanceur pour Mac et Linux est fourni, mais aucun testeur n’a encore joué cette page sur un Mac
-> ou sous Linux. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez : la page Windows est
-> celle qui est écrite pour être suivie mot à mot.
+> ou sous Linux. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez. Pour nous le dire : dans la suite, ouvrez **Réglages**, groupe **À propos**, « Signaler un problème » ; si la suite ne démarre pas, allez sur la page du projet sur GitHub (celle de la page de téléchargement), ouvrez l’onglet **Issues**, puis cliquez sur **New issue** : il faut un compte GitHub pour cela. Ce que vous écrivez là est public : n’y mettez ni mot de passe, ni clé, ni chemin de votre dossier personnel.
+> La page Windows est celle qui est écrite pour être suivie mot à mot.
 
 Sur un Mac, vous démarrez le lanceur par un double-clic, comme sous Windows. Sous Linux, vous le démarrez depuis un
 **terminal** et vous tapez une seule ligne, écrite plus bas. Dès que le navigateur s’ouvre, le reste est identique à
@@ -63,7 +63,7 @@ Mac, vous pouvez d’abord voir une fenêtre de macOS : passez à l’étape 4.
 peut pas être ouvert, car Apple ne peut pas vérifier qu’il ne contient pas de logiciel malveillant ». Ouvrez
 **Réglages Système › Confidentialité et sécurité**, descendez jusqu’au message sur `lancer.command`, cliquez sur
 **Ouvrir quand même**, puis confirmez. Sous un macOS plus ancien : clic droit sur le fichier, **Ouvrir**, puis de
-nouveau **Ouvrir**. Ne le faites que si vous avez pris l’archive au lien officiel, et seulement pour ce fichier. C’est
+nouveau **Ouvrir**. Ne le faites que si vous avez pris le fichier zip au lien officiel, et seulement pour ce fichier. C’est
 demandé une seule fois. Si le fichier ne s’ouvre toujours pas, dites-nous ce que vous voyez.
 
 **Python.** Le lanceur cherche **Python**, le programme dans lequel la suite est écrite (version 3.11 à 3.14). S’il
@@ -100,6 +100,8 @@ l’utilisation ». La suite tourne, et votre navigateur s’ouvre tout seul.
 
 Continuez avec l’**étape 7** de la [page Windows](installation.fr.md) : de la première page de la suite à votre
 première carte, c’est identique. Une seule différence, pour les cartes en PDF : au lieu de double-cliquer sur
-`installer_bibliotheques.cmd`, tapez `sh installer_bibliotheques.sh` dans le terminal.
+`installer_bibliotheques.cmd`, sur un Mac, double-cliquez sur `installer_bibliotheques.command` (macOS peut poser la
+même question qu’à l’étape 4 : répondez-y de la même façon) ; sous Linux, tapez `sh installer_bibliotheques.sh` dans le
+terminal.
 
 Quand une version plus récente sortira, suivez la page [Mettre à jour la suite sous Mac ou Linux](update.mac-linux.fr.md).

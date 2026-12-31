@@ -3,8 +3,8 @@
 *[Version française](installation.mac-linux.fr.md) · [English version](installation.mac-linux.en.md) · [Español](installation.mac-linux.es.md) · [Windows](installation.de.md) · [Linux, mit einem Paket](installation.linux.de.md) · [Aktualisieren](update.mac-linux.de.md)*
 
 > **Nicht bestätigt.** Der Starter für Mac und Linux wird mitgeliefert, aber noch kein Tester hat diese Seite auf einem
-> Mac oder unter Linux durchgespielt. Wenn etwas von dem abweicht, was hier steht, sagen Sie uns, was Sie sehen: Die
-> Windows-Seite ist die, die geschrieben wurde, um Wort für Wort befolgt zu werden.
+> Mac oder unter Linux durchgespielt. Wenn etwas von dem abweicht, was hier steht, sagen Sie uns, was Sie sehen. So sagen Sie es uns: Öffnen Sie in der Suite **Einstellungen**, Gruppe **Über**, „Ein Problem melden“; startet die Suite nicht, gehen Sie auf die Seite des Projekts bei GitHub (die der Download-Seite), öffnen Sie den Reiter **Issues** und klicken Sie auf **New issue**: Dafür brauchen Sie ein GitHub-Konto. Was Sie dort schreiben, ist öffentlich: Schreiben Sie weder ein Passwort noch einen Schlüssel noch einen Pfad Ihres persönlichen Ordners hinein.
+> Die Windows-Seite ist die, die geschrieben wurde, um Wort für Wort befolgt zu werden.
 
 Auf einem Mac starten Sie den Starter per Doppelklick, wie unter Windows. Unter Linux starten Sie ihn in einem
 **Terminal** und tippen eine einzige Zeile, die weiter unten steht. Sobald sich der Browser öffnet, ist der Rest wie unter
@@ -63,7 +63,7 @@ Sie vielleicht zuerst ein Fenster von macOS: weiter mit Schritt 4.
 die Datei „kann nicht geöffnet werden, da Apple nicht prüfen kann, ob sie Schadsoftware enthält“. Öffnen Sie
 **Systemeinstellungen › Datenschutz & Sicherheit**, scrollen Sie bis zur Meldung über `lancer.command`, klicken Sie auf
 **Trotzdem öffnen** und bestätigen Sie. Bei einem älteren macOS: Klicken Sie mit der rechten Maustaste auf die Datei,
-wählen Sie **Öffnen**, dann noch einmal **Öffnen**. Tun Sie das nur, wenn Sie das Archiv vom offiziellen Link genommen
+wählen Sie **Öffnen**, dann noch einmal **Öffnen**. Tun Sie das nur, wenn Sie die Zip-Datei vom offiziellen Link genommen
 haben, und nur für diese Datei. Es wird einmal gefragt. Öffnet sich die Datei immer noch nicht, sagen Sie uns, was Sie sehen.
 
 **Python.** Der Starter sucht **Python**, das Programm, in dem die Suite geschrieben ist (Version 3.11 bis 3.14). Fehlt es:
@@ -100,6 +100,8 @@ sich von selbst.
 
 Machen Sie mit **Schritt 7** der [Windows-Seite](installation.de.md) weiter: Von der ersten Seite der Suite bis zu Ihrer
 ersten Karte ist alles gleich. Ein einziger Unterschied, bei den PDF-Karten: Statt auf `installer_bibliotheques.cmd` zu
-doppelklicken, tippen Sie `sh installer_bibliotheques.sh` im Terminal.
+doppelklicken, doppelklicken Sie auf einem Mac auf `installer_bibliotheques.command` (macOS kann dieselbe Frage stellen
+wie in Schritt 4: Beantworten Sie sie auf dieselbe Weise); unter Linux tippen Sie `sh installer_bibliotheques.sh` im
+Terminal.
 
 Wenn eine neuere Version erscheint, folgen Sie der Seite [Die Suite unter Mac oder Linux aktualisieren](update.mac-linux.de.md).
