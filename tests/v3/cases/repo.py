@@ -12800,3 +12800,49 @@ def k3287(c):
         r = fn(RJ.Job('aircraft', 'registry', {}), check({'reg': 'F-BHHH'}), {'data': str(d4)})
         c.eq((r.get('origin'), [x['reg'] for x in r['rows']], r.get('unreadable')), ('published', ['F-BHHH'], None), 'a damaged local file with a good published one: the published one answers, as before', what='fallback')
     c.eq(sorted(registry_fr.published_state(str(Path('.').resolve()))[1:]) in (['absent'],), True, 'published_state says (doc, reason)', what='state api')
+
+
+@case('K3288', 'Data, the line « SIA eAIP package »: the state asked while a job runs is not lost — the read is asked again by `siaPackageIdle()` (called by renderBuild at the end of every job) as soon as the station is free; nothing is asked without a pending request, nothing twice',
+      'K', tags=('data', 'eaip-local'), static=True,
+      rule='the relay, 31 Dec 2026 (the bench of Essais: the line stayed hidden until another redraw): `readPackage()` left without a word when the station was busy and nothing asked again')
+def k3288(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: the module was not run')
+        return
+    script = r"""
+const fs = require('fs');
+const strip = s => s.replace(/^import\s*(?:\*\s*as\s*\w+|\{[^}]*\})\s*from\s*'[^']+';[^\n]*$/gm, '').replace(/^export /gm, '');
+const rd = f => fs.readFileSync('modules/data/' + f, 'utf8');
+globalThis.document = { createElement: () => ({ set innerHTML(v) {}, content: { firstElementChild: null } }), addEventListener() {} };
+const calls = [];
+let busy = false;
+const S = { ctx: { launcher: { job: async (route, body) => { calls.push(body.args.action); return { state: 'done', result: { ok: true, found: true, cycle: '2026-11-26', past: false, taken: null } } } } }, known: ['base/charts', 'base/charts-build'], airac: {}, body: null };
+const stubs = {
+  M: { CHARTS: { set: 'base', verb: 'charts-build' }, cycleName: () => '' }, plain: v => v && typeof v === 'object' && !Array.isArray(v) ? v : null,
+  busyNow: () => busy, esc: x => String(x), frozen: () => false, ROUTE: 'regen/job', get S() { return S; }, serial: f => f(), tt: a => a[0], TX: { pickup: ['x'] }, TXS: { none: ['n'], found: ['f'], past: ['p'], taken: ['t'], nothing: ['z'] },
+  chap: (id, h) => h, greyReasonHtml: () => '', waysFor: () => ({}), waysParts: () => ({ body: '' }), waysWords: () => ({}), startCharts: async () => {}
+};
+const names = Object.keys(stubs);
+const mod = new Function(...names, strip(rd('sia_package.js')) + '\nreturn { siaPackageHtml, siaPackageIdle, P };')(...names.map(n => stubs[n]));
+(async () => {
+  const tick = () => new Promise(r => setTimeout(r, 5));
+  const out = {};
+  mod.siaPackageIdle(); await tick(); out.nothingPending = calls.length;
+  busy = true; mod.siaPackageHtml(true); await tick(); out.whileBusy = [calls.length, mod.P().late];
+  mod.siaPackageIdle(); await tick(); out.stillBusy = calls.length;
+  busy = false; mod.siaPackageIdle(); await tick(); out.free = [calls.length, calls[0], mod.P().late, mod.P().asked, !!mod.P().state];
+  mod.siaPackageIdle(); await tick(); out.twice = calls.length;
+  console.log(JSON.stringify(out));
+})();
+"""
+    r = subprocess.run([node, '-e', script], cwd=str(c.root), capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, (r.stderr or r.stdout)[:500], 'the module runs under node with its imports stubbed', what='node')
+    if r.returncode != 0:
+        return
+    got = json.loads(r.stdout.strip().splitlines()[-1])
+    c.eq((got['nothingPending'], got['whileBusy'], got['stillBusy']), (0, [0, True], 0), 'asked while a job runs: nothing is read, the request is remembered; while the job still runs nothing is read either', what='busy')
+    c.eq((got['free'], got['twice']), ([1, 'package', False, True, True], 1), 'as soon as the station is free the state is read, once, and the request is cleared', what='free')

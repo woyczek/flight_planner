@@ -15,7 +15,8 @@ import {
   crowdedHtml
 } from './charts.js';
 import {
-  siaPackageHtml
+  siaPackageHtml,
+  siaPackageIdle
 } from './sia_package.js'; // la ligne « Paquet eAIP du SIA » (31 déc. 2026)
 import {
   vatsimLineHtml
@@ -1305,6 +1306,7 @@ export function renderBuild() {
     0; // l'adresse #data?xplane=1 : le champ du dossier d'X-Plane, amené dans la vue une fois dessiné (SOG-0521 (1))
   renderLater(); // cycle suivant, quand ça change, vu pas encore lu : lus dans la liste du cycle, qui vient peut-être d'arriver
   readsIdle(); // l'écran est libre : ce qui était « à relire » (la liste du cycle, la fiche ouverte) se relit
+  siaPackageIdle(); // la ligne du paquet eAIP du SIA, demandée pendant un travail, se lit maintenant
 }
 /** Ouvre un pli de l'écran par son identifiant (le nombre « n sources au cycle dépassé » de la tête sans lanceur ouvre « Sources de données »). */
 export function openFold(id) {

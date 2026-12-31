@@ -109,6 +109,11 @@ export const siaPackageHtml = (ask = true) => {
   return chap('charts-line', lineBlock(ask));
 };
 
+/** Le poste vient de se libérer (renderBuild, à la fin de chaque travail) : relit l'état que le premier dessin n'a pas pu demander parce qu'un travail tournait. Sans demande en attente, rien. */
+export function siaPackageIdle() {
+  if (S?.sia?.late && !busyNow()) readPackage();
+}
+
 /** Redessine la ligne en place, seulement si elle change. */
 function render() {
   const el = S.body?.querySelector('[data-sia-package]'),
@@ -123,7 +128,13 @@ function render() {
 /** Lit l'état du paquet (une fois par montage ; `force` : après un geste). Un poste occupé, un lanceur qui ne répond pas : rien n'est dit (jamais « pas encore sur ce poste » sans l'avoir lu). Ne lève jamais. */
 async function readPackage(force = false) {
   const me = S;
-  if (!S.ctx.launcher || (P().asked && !force) || (busyNow() && !P().taking)) return;
+  if (!S.ctx.launcher || (P().asked && !force)) return;
+  if (busyNow() && !P().taking) {
+    P().late =
+      true; // un poste occupé : la lecture est redemandée dès qu'il se libère (siaPackageIdle, appelée par renderBuild), jamais perdue
+    return;
+  }
+  P().late = false;
   P().asked = true;
   let final = null;
   try {
