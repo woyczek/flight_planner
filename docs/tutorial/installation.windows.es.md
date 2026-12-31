@@ -56,20 +56,14 @@ instalador no está firmado, y otra persona podría reemplazar allí el archivo 
 
 Haga **doble clic** en el archivo (dos clics rápidos con el botón izquierdo).
 
-**El instalador no está firmado.** Una firma probaría quién hizo el archivo; aquí no hay nada que se lo demuestre. Por eso
-Windows puede mostrar una advertencia que dice que el **editor es desconocido**, y preguntarle si quiere continuar. Esa
-advertencia es correcta: es Windows quien vela por usted, y es usted quien decide. Continúe solo si obtuvo el archivo en
-la página de descarga del proyecto; a la menor duda, rechace y vuelva a obtener el archivo en esa página.
+**El instalador no está firmado.** Una firma probaría quién hizo el archivo; aquí no hay nada que se lo demuestre. Por eso Windows puede pedirle una confirmación al abrirlo: es Windows quien vela por usted, y es usted quien decide. Abra el archivo solo si lo obtuvo en la página de descarga del proyecto; a la menor duda, rechace y vuelva a obtener el archivo en esa página.
 
 El nombre de editor que lleva el instalador, «ASR – Aeronautics Software Resources», tampoco es una prueba: cualquier
 archivo puede llevar ese nombre.
 
-No hemos anotado las palabras exactas de esa advertencia: nadie ha abierto todavía el instalador a mano. Si Windows
-dice otra cosa, díganos qué dice (cómo decírnoslo: al principio de esta página).
+No hemos anotado lo que Windows escribe entonces: nadie ha abierto todavía el instalador a mano. Díganos qué dice (cómo decírnoslo: al principio de esta página).
 
-**Debe ver**, después de la advertencia de Windows si la hay, la ventana del instalador (paso 3).
-
-*Imagen pendiente: la advertencia de Windows sobre el editor desconocido.*
+**Debe ver**, después de la pregunta de Windows si la hay, la ventana del instalador (paso 3).
 
 ## Paso 3. Leer la ventana del instalador y hacer clic en «Instalar»
 

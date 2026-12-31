@@ -56,20 +56,14 @@ someone else could replace the file there before you open it.
 
 **Double-click** the file (two quick clicks with the left button).
 
-**The installer is not signed.** A signature would prove who made the file; here, nothing proves it for you. So
-Windows may show a warning that says the **publisher is unknown**, and ask whether you want to go on. That warning is
-right: Windows is watching over you, and you are the one who decides. Go on only if you got the file from the download
-page of the project; at the slightest doubt, refuse and get the file again from that page.
+**The installer is not signed.** A signature would prove who made the file; here, nothing proves it for you. So Windows may ask you for a confirmation when you open it: Windows is watching over you, and you are the one who decides. Open the file only if you got it from the download page of the project; at the slightest doubt, refuse and get the file again from that page.
 
 The publisher name the installer carries, “ASR – Aeronautics Software Resources”, is no proof either: any file can
 carry that name.
 
-We have not noted the exact words of that warning: nobody has opened the installer by hand yet. If Windows says
-something else, tell us what it says (how to tell us: at the top of this page).
+We have not noted what Windows writes then: nobody has opened the installer by hand yet. Tell us what it says (how to tell us: at the top of this page).
 
-**You should see**, after the warning of Windows if there is one, the window of the installer (step 3).
-
-*Picture to come: the warning of Windows about the unknown publisher.*
+**You should see**, after the question of Windows if there is one, the window of the installer (step 3).
 
 ## Step 3. Read the window of the installer, then click “Install”
 

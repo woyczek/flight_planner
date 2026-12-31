@@ -59,22 +59,15 @@ anderes könnte die Datei dort ersetzen, bevor Sie sie öffnen.
 
 **Doppelklicken** Sie auf die Datei (zwei schnelle Klicks mit der linken Taste).
 
-**Das Installationsprogramm ist nicht signiert.** Eine Signatur würde beweisen, wer die Datei gemacht hat; hier
-gibt es für Sie keinen solchen Beweis. Windows kann deshalb eine Warnung zeigen, die sagt, dass der **Herausgeber
-unbekannt** ist, und fragen, ob Sie fortfahren wollen. Diese Warnung ist richtig: Windows wacht über Sie, und Sie
-entscheiden. Fahren Sie nur fort, wenn Sie die Datei von der Download-Seite des Projekts haben; beim
-geringsten Zweifel lehnen Sie ab und holen die Datei erneut von dieser Seite.
+**Das Installationsprogramm ist nicht signiert.** Eine Signatur würde beweisen, wer die Datei gemacht hat; hier gibt es für Sie keinen solchen Beweis. Windows kann Sie deshalb beim Öffnen um eine Bestätigung bitten: Windows wacht über Sie, und Sie entscheiden. Öffnen Sie die Datei nur, wenn Sie sie von der Download-Seite des Projekts haben; beim geringsten Zweifel lehnen Sie ab und holen die Datei erneut von dieser Seite.
 
 Der Herausgebername, den das Installationsprogramm trägt, „ASR – Aeronautics Software Resources“, ist ebenfalls kein
 Beweis: Jede Datei kann diesen Namen tragen.
 
-Wir haben den genauen Wortlaut dieser Warnung nicht festgehalten: Noch niemand hat das Installationsprogramm von Hand
-geöffnet. Sagt Windows etwas anderes, sagen Sie uns, was es sagt (wie Sie es uns sagen: oben auf dieser Seite).
+Wir haben nicht festgehalten, was Windows dann schreibt: Noch niemand hat das Installationsprogramm von Hand geöffnet. Sagen Sie uns, was es sagt (wie Sie es uns sagen: oben auf dieser Seite).
 
-**Sie sollten** nach der Warnung von Windows, falls es eine gibt, das Fenster des Installationsprogramms sehen
+**Sie sollten** nach der Frage von Windows, falls es eine gibt, das Fenster des Installationsprogramms sehen
 (Schritt 3).
-
-*Bild folgt: die Warnung von Windows zum unbekannten Herausgeber.*
 
 ## Schritt 3. Das Fenster des Installationsprogramms lesen, dann auf „Installieren“ klicken
 

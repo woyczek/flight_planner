@@ -56,21 +56,14 @@ l’installeur n’est pas signé, et quelqu’un d’autre pourrait y remplacer
 
 **Double-cliquez** sur le fichier (deux clics rapides avec le bouton gauche).
 
-**L’installeur n’est pas signé.** Une signature prouverait qui a fait le fichier ; ici, rien ne le prouve à votre
-place. Windows peut donc afficher un avertissement qui dit que l’**éditeur est inconnu**, et vous demander si vous
-voulez continuer. Cet avertissement est juste : c’est Windows qui veille sur vous, et c’est vous qui décidez. Ne
-continuez que si vous avez pris le fichier à la page de téléchargement du projet ; au moindre doute, refusez et
-reprenez le fichier à cette page.
+**L’installeur n’est pas signé.** Une signature prouverait qui a fait le fichier ; ici, rien ne le prouve à votre place. Windows peut donc vous demander une confirmation à l’ouverture : c’est Windows qui veille sur vous, et c’est vous qui décidez. N’ouvrez le fichier que si vous l’avez pris à la page de téléchargement du projet ; au moindre doute, refusez et reprenez le fichier à cette page.
 
 Le nom d’éditeur que l’installeur porte, « ASR – Aeronautics Software Resources », n’est pas une preuve non plus :
 n’importe quel fichier peut porter ce nom.
 
-Nous n’avons pas relevé les mots exacts de cet avertissement : personne n’a encore ouvert l’installeur à la main. Si
-Windows dit autre chose, dites-nous ce qu’il dit (comment nous le dire : en haut de cette page).
+Nous n’avons pas relevé ce que Windows écrit alors : personne n’a encore ouvert l’installeur à la main. Dites-nous ce qu’il dit (comment nous le dire : en haut de cette page).
 
-**Vous devez voir**, après l’avertissement de Windows s’il y en a un, la fenêtre de l’installeur (étape 3).
-
-*Capture à venir : l’avertissement de Windows sur l’éditeur inconnu.*
+**Vous devez voir**, après la question de Windows s’il y en a une, la fenêtre de l’installeur (étape 3).
 
 ## Étape 3. Lire la fenêtre de l’installeur, puis cliquer sur « Installer »
 
