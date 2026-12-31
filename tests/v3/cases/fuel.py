@@ -25018,4 +25018,14 @@ def k3694(c):
         out.push(body.querySelector('[data-autowait]').textContent) } return out }""")
     c.eq(got, ['La route se calculera dès que les points FRA seront sur ce poste.', 'La route se calculera dès que les restrictions du RAD seront sur ce poste.',
                'La route se calculera dès que les restrictions du RAD seront sur ce poste.'], 'the waiting line names what is taken', what='wait')
+    # the REAL wait (the ergonomist, 31 Dec 2026: the state where the screen holds the compute, never mute): an IFR flight at FL200 touched while the FRA points are taken
+    _k2600_open(c, answer={'state': 'running', 'taking': 'fra'})
+    c.until("window.__rad.reads >= 1", timeout=5000, what='the state read at the opening')
+    c.tap(f'{FUEL} [data-do="rcompute"]')
+    c.until(f"!document.querySelector('{FUEL} [data-autowait]').hidden", timeout=5000, what='the wait line')
+    c.eq(c.js(_K2600_PLAIN + f"('{FUEL} [data-autowait]')"), 'La route se calculera dès que les points FRA seront sur ce poste.', 'the wait names the FRA points', what='wait fra')
+    _k2600_shot(c, f'{FUEL} [data-autowait]', f'K3694_wait_fra_{c.width}_fr.png')
+    c.js("() => { window.__rad.emit({ state: 'running', taking: 'rad' }); return true }")   # the same take moves to the RAD: the wait follows, still waiting
+    c.until(f"/RAD/.test(document.querySelector('{FUEL} [data-autowait]').textContent)", timeout=5000, what='the wait now names the RAD (the same state, another part)')
+    c.eq(c.js(f"() => document.querySelector('{FUEL} [data-autowait]').hidden"), False, 'still waiting', what='wait rad')
 
