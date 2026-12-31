@@ -65,4 +65,4 @@ the report, which offers this flight first; once the report is saved, the line d
 - **No launcher**: IVAO and VATSIM can only be read again through the launcher of a computer.
 - **No trigram**: set it (⚙); it is what picks your reports and your rows of the log.
 
-<!-- fr: 88b22af93b95 -->
+<!-- fr: 57b886c6be2d -->

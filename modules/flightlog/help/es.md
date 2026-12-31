@@ -67,4 +67,4 @@ VATSIM.
 - **Sin lanzador**: IVAO y VATSIM solo se releen a través del lanzador de un equipo.
 - **Sin trigrama**: configúrelo (⚙); es él quien elige sus informes y sus líneas del diario.
 
-<!-- fr: 88b22af93b95 -->
+<!-- fr: 57b886c6be2d -->
