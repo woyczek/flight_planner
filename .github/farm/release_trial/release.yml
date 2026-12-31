@@ -385,8 +385,20 @@ jobs:
               print('\n'.join(rows))
               lines.extend([f'{digest}  {base}.zip', f'generated, not compared: {", ".join(sorted(GENERATED[base]))}', ''] + rows + [''])
               return set(files), digest
-          blobs = {p: h for p, _, h in pd.entries(ref)}
-          got = read(suite, {p: blobs[p] for p, _, _ in pd.selection(pd.entries(ref))})
+          # PLAN-BEGIN (cas K3708) : le plan attendu est celui que build() de l'outil livre — la liste blanche ET les images que
+          # citent les feuilles des designs (design_images, avec la même lecture : l'objet Git LFS réel, sinon le pointeur).
+          # Un refus de cette règle est un refus d'ici ; chaque image reste comparée au tag, octet par octet, comme le reste.
+          every = pd.entries(ref)
+          blobs = {p: h for p, _, h in every}
+          def design_read(path):
+              data = pd.git('cat-file', 'blob', blobs[path], binary=True)
+              return (pd.is_lfs_pointer(data) and pd.lfs_object(data, store)) or data
+          images, design_refused = pd.design_images({p: m for p, m, _ in every}, design_read)
+          if design_refused:
+              refuse('design-images-refused', design_refused)
+          plan = [p for p, _, _ in pd.selection(every, images)]
+          # PLAN-END
+          got = read(suite, {p: blobs[p] for p in plan})
           mod = pd.MODULES['dispos']['files']
           absent = [src for src in mod.values() if src not in blobs]
           if absent:

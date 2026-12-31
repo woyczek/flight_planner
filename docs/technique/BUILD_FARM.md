@@ -1643,4 +1643,18 @@ version is the first « beta », so the trial of the release form is written aga
 unchanged, the word is its argument): the archive, the three installers and the names the last job counts are
 then the ones a tag `v6.0.0-beta.1` would ask for. The three `packages_*.yml` keep the version the archive script
 gives when none is asked. It stays a word: no tag of that name exists, and the links of the page text name it
-before it does. Not run yet.
+before it does.
+
+**First run under that word, and the first request of one line: run 53038431546** (31 December 2026, head
+`60cd52dbc9`: the head `faaf551bb6` of the branch `essai`, the word, the line), **red, and rightly**. The first job
+said « this run tries the tree of a3ebe34072…, plus the one line that asks for it »: the request file works on
+GitHub. The archive job made `xplane-web-suite-6.0.0-beta.1.zip` (2 087 entries), then its second control
+refused it, « not-in-tag-list (34) »: the archive script of that head delivers the images a design's style
+sheet names, by a rule (`design_images`), and the control of `release.yml` still computed the expected list
+without that rule. A tag on that head would have failed the same way. The four jobs after it were skipped, so
+**no installer was built under « beta » in that run**: only the archive and the two module files carried the
+word. Beside it, on the same head, `packages_linux.yml` run 53038431478, `packages_windows.yml` run 53038431541
+and `packages_macos.yml` run 53038431532, green (their archive is made by the script alone, with those images).
+The owner of `release.yml` corrected the control (`787599a90d`, blob `94324faafa`: the expected list is the one
+the script delivers, the images of the designs included, each still compared with the tag); the copy follows it,
+`form.py` unchanged, its closed list found as before. Not run yet at that blob.
