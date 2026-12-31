@@ -2019,6 +2019,22 @@
     } = env;
     return `<p class="f-muted">${esc(t(TA.migHint))}</p>${fld('mig-code', TA.migCode, '')}<div class="f-row"><button type="button" data-act="companyPlan">${esc(t(TA.migPlan))}</button></div><div data-mig-plan></div><p class="f-msg" data-msg></p>`;
   }
+  /** Après une migration RÉELLE dont l'hôte confirmé n'a pas suivi : si la compagnie migrée a un site, une note d'information dit qu'il reste à confirmer. Une LECTURE du site, à part de `airlineRun`
+   *  (qui écrit d'autres fichiers) : la garde de l'écriture du site (K2804) ne doit pas y voir un écrivain. La phrase est celle du cadre (UNE source, frame/lib/need_words.js, avec le geste qui confirme) ;
+   *  aucune copie ici ; Réglages n'a pas le ctx des modules (`needSiteConfirm`), il lit la fonction comme la synthèse (sync_summary.js). */
+  async function siteToConfirmSay(env, res) {
+    const {
+      t,
+      FD,
+      c
+    } = env;
+    if (res.site !== 'none') return;
+    const set = await airlineData(FD).get(`airline/${res.code}/settings.json`, {
+      wait: true
+    }).catch(() => null);
+    const need = typeof set?.site === 'string' && set.site ? window.FrameNeedWords?.siteConfirmFor(t, !!c.launcher?.()?.lan) : null;
+    if (need?.text) c.notify(need.text, 'info');
+  }
   /** Les gestes de la carte : « Choisir » (FrameData.setAirline(code), le code revérifié) et « Ajouter » (nom, code, réseaux : les dossiers et l'index écrits, jamais un fichier existant écrasé). */
   async function airlineRun(env, act, b) {
     const {
@@ -2182,15 +2198,7 @@
           c: res.code
         }), 'ok');
         // l'hôte confirmé n'a pas suivi et la compagnie a un site : il reste à confirmer (rien à dire sans site, ni pour un simple plan)
-        if (res.site === 'none') {
-          const set = await airlineData(FD).get(`airline/${res.code}/settings.json`, {
-            wait: true
-          }).catch(() => null);
-          // la phrase est celle du cadre (UNE source, frame/lib/need_words.js, avec le geste qui confirme) ; aucune copie ici ; Réglages n'a pas le ctx des modules (`needSiteConfirm`), il lit la fonction comme la synthèse (sync_summary.js)
-          const need = typeof set?.site === 'string' && set.site ? window.FrameNeedWords?.siteConfirmFor(t, !!c.launcher?.()?.lan) :
-            null;
-          if (need?.text) c.notify(need.text, 'info');
-        }
+        await siteToConfirmSay(env, res);
         return again();
       }
       if (out) out.innerHTML = '';
