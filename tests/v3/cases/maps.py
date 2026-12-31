@@ -2544,7 +2544,7 @@ _K3632_RECORD = """async () => { const { S } = await import('/modules/maps/state
   schedule(); return true }"""
 
 
-@case('K3632', 'Mission map: the names of the mission (zones, points, target) are painted after all its strokes, and the target carries one name only', 'D',
+@case('K3632', 'Mission map: the names of the mission (zones, points, target) are painted after all its strokes, and every point of the mission on the route carries one name only', 'D',
       tags=('maps',), designs=('standard',),
       rule='the user, 31 Dec 2026 (« bug mission (z-index) : texte sous un tracé »), the ergonomist: the texts of a mission are painted in a pass after all its strokes, no stroke over a text; a point that is the target carries the name of the target only')
 def k3632(c):
@@ -2568,6 +2568,10 @@ def k3632(c):
     # the target: the route writes its point by its code (« T1 »), the mission by its name: one of them only, the mission’s
     target = [e['text'] for e in log if 'text' in e and (e['text'].startswith('T1') or 'Pylone' in e['text'])]
     c.eq([len(target), ' · ' in (target or [''])[0]], [1, True], 'the target point carries one name, « … · cible »', what=f'names of the target {target}')
+    # the departure and the arrival likewise (the ergonomist, 31 Dec 2026): « XXAA · départ » alone, never the route's « XXAA » under it
+    ends = {k: [e['text'] for e in log if 'text' in e and e['text'].startswith(k)] for k in ('XXAA', 'XXZZ')}
+    c.eq({k: [len(v), all(' · ' in x for x in v)] for k, v in ends.items()}, {'XXAA': [1, True], 'XXZZ': [1, True]},
+         'every point of the mission on the route carries ONE name, the mission\'s (red before: the route\'s « XXAA », « XXZZ » under it)', what=f'names of the ends {ends}')
     names = [(i, e['text']) for i, e in enumerate(log) if 'text' in e and re.search('Brumaire|Pylone|XXAA|XXZZ', e['text'])]
     under = [t for i, t in names if i < strokes[-1]]
     c.eq(under, [], 'every name of the mission is painted after its last stroke', what='names a stroke passes over')

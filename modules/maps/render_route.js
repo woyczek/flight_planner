@@ -155,8 +155,8 @@
         // le nom du point dans la mission (« PT1 ») : seul quand l'identifiant est un mot de coordonnées (illisible), sinon à la suite de l'identifiant ;
         // SOG-0621 : un point dont l'identifiant est une coordonnée est montré sous son NOM (holdName, sinon `place`, le nom du lieu écrit par Carburant) quand il en a un, jamais sous la coordonnée seule
         coord = COORD_ID.test(p.id || ''),
-        // the target of the mission shown: the mission writes its name, only the level and the time on station stay here
-        named = !!env?.isTarget?.(p),
+        // a point of the mission shown (departure, turning point, target, arrival): the mission writes its name, only the level and the time on station stay here
+        named = !!env?.missionNamed?.(p),
         title = named ? '' : coord ? p.holdName || p.place || p.id || '' : p.holdName ? `${p.id || ''} (${p.holdName})` : p.id || p.name || '',
         text = [title, alt, hold].filter(Boolean).join(' · '),
         // un terrain fermé au milieu de la route (l'ergonome, 24 déc. 2026) : « XXFE fermé », le mot d'env.closedWord (nature.js) ; sans place

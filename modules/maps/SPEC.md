@@ -144,8 +144,9 @@ Everything is a parameter; nothing is read from a page or a data global. The pro
   procedures), `airwayOver` (the boxes over the path), `screenTop` (the screen's `top`: the procedures' labels), `missionTexts` (last).
   **The texts of a mission** (31 Dec 2026, « texte sous un tracé »): the names of its zones and points are asked from the pass like every
   label and painted by `missionTexts`, after every stroke, its route included. A point name takes one of six places round its disc
-  (NE, SE, NW, SW, centred above, centred below); without room it is silent, the target's is always written. A route point that is the target of the mission shown does
-  not write its own name (its level and time on station stay): the point carries one name, « … · cible ».
+  (NE, SE, NW, SW, centred above, centred below); without room it is silent, the target's and a route point's are always written. A route point that is a point of
+  the mission shown (departure, turning point, target, arrival; `missionNamed`) does not write its own name (its level and time on station stay): the point carries
+  one name, the mission's, « XXAA · départ », « … · cible » (the ergonomist, 31 Dec 2026; case K3632).
   It returns the frames it drew for the tooltips and the gestures: `airways [{ x, y, r, g }]`, `labels`, `barbs`,
   `navaids [{ n, x, y, merged }]`, `aerodromes [{ a, x, y }]`, `vrps`, `tocTod`, and `zoom { shifted, effective, tier,
   kept }` (`kept.byKey` per family).

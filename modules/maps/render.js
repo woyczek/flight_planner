@@ -1157,6 +1157,9 @@
     }
     ctx.restore();
   }
+  /** The same place for a mission point and a route point (1e-4°, about 10 m). */
+  const samePos = (a, b) => Number.isFinite(+a?.lat) && Number.isFinite(+b?.lat) && Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(wrapLon(a
+    .lon - b.lon)) < 1e-4;
   /** Le texte d'un point de mission : son nom, puis son rôle (sub, dit par la Carte dans la langue) quand il en dit plus. */
   const pointText = p => {
     const name = String(p.name || p.id || ''),
@@ -1182,8 +1185,8 @@
     }
   }
   /** Noms des points de la mission, demandés au placeur : au nord-est du point, sinon sud-est, nord-ouest, sud-ouest, dessus, dessous ; la cible
-   *  toujours écrite, un autre nom sans place se tait. Peints par la couche 'missionTexts', après tous les traits. */
-  function askPointNames(ctx, pl, points, toC, scale, profile) {
+   *  toujours écrite, et un point de la route (la route lui laisse son nom : missionNamed), un autre nom sans place se tait. Peints par la couche 'missionTexts', après tous les traits. */
+  function askPointNames(ctx, pl, points, toC, scale, profile, onRoute = () => false) {
     if (!pl || !points?.length || !on(profile, 'turningPoints')) return;
     const radius = (+el(profile, 'pointMarker') || 8) * scale / 2,
       font = (+el(profile, 'pointFont') || 11) * PT * scale,
@@ -1206,7 +1209,8 @@
         rank: 'missionPoint',
         key: `mp:${p.id || p.name}`,
         anchor: q,
-        force: p.role === 'TARGET' ? 'reserve' : false,
+        force: p.role === 'TARGET' || onRoute(p) ? 'reserve' :
+        false, // the target, and a point whose route name gave way to this one, are always written
         // [left edge, middle line, alignment]: the four corners, then centred above and below
         boxes: [
           [dx, -dx, 'left'],
@@ -1791,10 +1795,9 @@
           W,
           H
         }), // la vue (px) : un texte de rang (1) de la route y reste entièrement (SOG-0725)
-        // a route point that is the target of the mission shown: its name is the mission's, written once (« … · cible »)
-        isTarget: p => on(profile, 'turningPoints') && !!(mission || aside)?.points?.some(t => t.role === 'TARGET' && Math.abs(t.lat -
-            p.lat) <
-          1e-4 && Math.abs(wrapLon(t.lon - p.lon)) < 1e-4),
+        // a route point that is a point of the mission shown (departure, turning point, target, arrival): its name is the mission's, written
+        // once (« XXAA · départ », « … · cible »); the route keeps only its level and its time on station (the ergonomist, 31 Dec 2026)
+        missionNamed: p => on(profile, 'turningPoints') && !!(mission || aside)?.points?.some(t => samePos(t, p)),
         crossesRoute: crossed, // vrai si le trait de la route coupe ce rectangle (les cartouches des voies non suivies ne restent pas dessous, SOG-0515)
         natFlight, // le vol vu des routes NAT (flight_time.js natFlightOf) : { dir, at } ou null
         routeMark,
@@ -1935,7 +1938,8 @@
         paint: c => drawMissionZones(c, (mission || aside)?.zones, toC, scale, pl, profile, !!(mission || aside)?.flat)
       }, {
         id: 'missionPoints',
-        reserve: () => askPointNames(ctx, pl, (mission || aside)?.points, toC, scale, profile),
+        reserve: () => askPointNames(ctx, pl, (mission || aside)?.points, toC, scale, profile, p => (route || []).some(r => samePos(r,
+          p))),
         bare: true, // le dessin seul : leurs noms sont demandés par reserve
         paint: c => drawMissionPoints(c, (mission || aside)?.points, toC, W, H, scale, profile)
       }, {
