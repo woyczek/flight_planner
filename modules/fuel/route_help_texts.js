@@ -10,14 +10,14 @@ export const TEXTS = {
   hSpeed: ['Vitesse', 'Speed', 'Geschwindigkeit', 'Velocidad'],
   hLevel: ['Niveau', 'Level', 'Flugfläche', 'Nivel'],
   hGroup: ['Vitesse et niveau', 'Speed and level', 'Geschwindigkeit und Flugfläche', 'Velocidad y nivel'],
-  hRadial: ['Depuis {b} : la radiale, puis la distance', 'From {b}: radial, then distance', 'Ab {b}: erst Radial, dann Entfernung',
+  hRadial: ['Depuis {b} : la radiale, puis la distance', 'From {b}: radial, then distance', 'Ab {b}: erst Radial, dann Entfernung',
     'Desde {b}: radial y luego distancia'
   ],
-  hDist: ['Depuis {b} : la distance', 'From {b}: distance', 'Ab {b}: Entfernung', 'Desde {b}: distancia'],
+  hDist: ['Depuis {b} : la distance', 'From {b}: distance', 'Ab {b}: Entfernung', 'Desde {b}: distancia'],
   hExits: ['Sorties de {w} depuis {p}', 'Exits of {w} from {p}', 'Ausstiege der {w} ab {p}', 'Salidas de {w} desde {p}'],
   hByName: ['Recherche par nom', 'Search by name', 'Suche nach Namen', 'Búsqueda por nombre'],
   // lines that say, and are not taken
-  speedFirst: ['La vitesse d’abord : N0120, K0220 ou M078', 'Speed first: N0120, K0220 or M078',
+  speedFirst: ['La vitesse d’abord : N0120, K0220 ou M078', 'Speed first: N0120, K0220 or M078',
     'Zuerst die Geschwindigkeit: N0120, K0220 oder M078',
     'Primero la velocidad: N0120, K0220 o M078'
   ],
@@ -32,7 +32,7 @@ export const TEXTS = {
     'No hay ningún lugar con ese nombre en la base.'
   ],
   // to remove when SOG-1004 reads a group after a radial point
-  radialSlash: ['Sur un point par radiale, la lecture ne comprend pas encore « / » : écrivez-le sur un point nommé.',
+  radialSlash: ['Sur un point par radiale, la lecture ne comprend pas encore « / » : écrivez-le sur un point nommé.',
     'On a radial point, “/” is not read yet: write it on a named point.',
     'An einem Radialpunkt wird „/“ noch nicht gelesen: an einem benannten Punkt schreiben.',
     'En un punto por radial, «/» aún no se lee: escríbalo en un punto con nombre.'
@@ -59,7 +59,7 @@ export const TEXTS = {
   kVrp: ['point à vue', 'VFR reporting point', 'VFR-Meldepunkt', 'punto de notificación visual'],
   kTown: ['commune', 'town', 'Ort', 'localidad'],
   kProc: ['point de procédure', 'procedure point', 'Verfahrenspunkt', 'punto de procedimiento'],
-  asCoords: ['s’écrit en coordonnées : {c}', 'written as coordinates: {c}', 'wird als Koordinaten geschrieben: {c}',
+  asCoords: ['s’écrit en coordonnées : {c}', 'written as coordinates: {c}', 'wird als Koordinaten geschrieben: {c}',
     'se escribe en coordenadas: {c}'
   ],
   // airways and radials
@@ -76,14 +76,13 @@ export const TEXTS = {
   sFl: ['niveau de vol {n}', 'flight level {n}', 'Flugfläche {n}', 'nivel de vuelo {n}'],
   sAlt: ['altitude {n} ft', 'altitude {n} ft', 'Höhe {n} ft', 'altitud {n} ft'],
   // skeletons; the word of a blank follows the language
-  tplY: ['Vol Y : IFR puis VFR', 'Y flight: IFR then VFR', 'Y-Flug: IFR, dann VFR', 'Vuelo Y: IFR y luego VFR'],
-  tplZ: ['Vol Z : VFR puis IFR', 'Z flight: VFR then IFR', 'Z-Flug: VFR, dann IFR', 'Vuelo Z: VFR y luego IFR'],
-  tplUndo: ['Rétablir mon texte', 'Restore my text', 'Meinen Text wiederherstellen', 'Restaurar mi texto'],
+  tplY: ['Vol Y : IFR puis VFR', 'Y flight: IFR then VFR', 'Y-Flug: IFR, dann VFR', 'Vuelo Y: IFR y luego VFR'],
+  tplZ: ['Vol Z : VFR puis IFR', 'Z flight: VFR then IFR', 'Z-Flug: VFR, dann IFR', 'Vuelo Z: VFR y luego IFR'],
   holeSpeed: ['vitesse', 'speed', 'Geschwindigkeit', 'velocidad'],
   holeSpeedVfr: ['vitesse-à-vue', 'visual-speed', 'Sichtflug-Geschwindigkeit', 'velocidad-visual'],
   holePoint: ['point', 'point', 'Punkt', 'punto'],
   // the band (the little map)
-  mLabel: ['La route dessinée : touchez un point pour l’écrire', 'The route drawn: touch a point to write it',
+  mLabel: ['La route dessinée : touchez un point pour l’écrire', 'The route drawn: touch a point to write it',
     'Die gezeichnete Route: Punkt antippen, um ihn einzutragen',
     'La ruta dibujada: toque un punto para escribirlo'
   ],
@@ -100,5 +99,5 @@ export const TEXTS = {
   sidOpen: ['voir la liste', 'show the list', 'Liste anzeigen', 'ver la lista'],
   hSid: ['SID du départ', 'Departure SIDs', 'SIDs des Abflugs', 'SID de salida'],
   // blanks of a skeleton still to fill when the field is left
-  toFill: ['À remplir : {l}.', 'Still to fill in: {l}.', 'Noch auszufüllen: {l}.', 'Por rellenar: {l}.']
+  toFill: ['À remplir : {l}.', 'Still to fill in: {l}.', 'Noch auszufüllen: {l}.', 'Por rellenar: {l}.']
 };
