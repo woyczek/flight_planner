@@ -28256,3 +28256,37 @@ def k3640(c):
          'its name AND its position (red before: the name alone, lat and lon undefined)', what='heliport given')
     c.check_errors()
 
+
+
+# the ground of the flight's aerodrome KEPT from a past cycle (its file there, the state forgotten: « none »), or ABSENT; the reads without a gesture recorded
+_K3641_JS = """async (held) => { const S = window.__mp.S, fx = await (await fetch('/tests/v3/fixtures/ground_LFPO.json')).json();
+  window.__fg = [];
+  S.ctx.aerodb.ground = async icao => held && icao === 'LFPO' ? { ...fx, cycle: '2024-01-25' } : null;
+  S.ctx.aerodb.groundStatus = async () => ({ state: 'none' });
+  S.ctx.aerodb.readGroundAuto = async (icao, o) => { window.__fg.push([icao, o && o.why]); return { ok: false, reason: 'busy' } };
+  return true }"""
+
+
+@case('K3641', 'The Map reads a ground on its own only when it is ABSENT from the device (its gesture: the Map opens on the aerodrome), whatever the box « Tenir ma base à '
+      'jour d\'office »; a ground KEPT from a past cycle is drawn and never read again by the Map (its re-reading « to keep up to date » is AeroDB\'s, readGroundAfter)', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule="The ergonomist, 31 Dec 2026, through Réglages: « ce qui compte n'est pas la source, c'est si l'élément est DÉJÀ gardé » — absent: the gesture reads, the box has "
+           "nothing to say; kept of an older cycle and re-read automatically: the box decides. The ground bench of D155; the box unticked on this device")
+def k3641(c):
+    for held in (True, False):
+        c.open('maps', docs=fdocs(_ground_flight()) + [['cache/maps/state.json', {}, 'cache'], ['device/settings.json', {'autoBase': False}, 'cache']], flight=False,
+               airfields=True, wait=False, aero_extra={'aerodromes': [{'icao': 'LFPO', 'name': 'LFPO TEST', 'lat': 48.7233, 'lon': 2.3794, 'elev': 300}], 'cells': {'48': [[2, 3]]}})
+        c.ready('maps', sheet=True)
+        c.js(_STATE_JS)
+        hook_map(c)
+        c.js(_K3641_JS, held)
+        _ground_at(c, 13, 1500)
+        _ground_at(c, 14, 1500)
+        if held:
+            c.until("() => (window.__mp.S.ground.hits || []).length > 50", timeout=8000, what='the kept ground is drawn')
+            c.eq(c.js("() => window.__fg"), [], 'kept from a past cycle, the box unticked: the Map reads nothing (its file is drawn)', what='kept')
+        else:
+            c.until("() => window.__fg.length >= 1", timeout=8000, what='the Map asks the absent ground')
+            c.eq(c.js("() => window.__fg"), [['LFPO', 'screen-open']], 'absent, the box unticked: read once, the Map opens (the box has nothing to say)', what='absent')
+    c.check_errors()
+
