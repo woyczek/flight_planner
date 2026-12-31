@@ -32,7 +32,12 @@ compiled module was READ on 31 Dec** (section 11): `packages_linux.yml` run 5293
 the Fedora container; `packages_windows.yml` run 52930416206, on the x86_64 Windows, **in a job that then ended
 RED: that start left 33 files of Python bytecode in the installation folder** (section 11; the Windows installer
 with the module was built there for the first time). `packages_macos.yml` run 52930416244 and `release_trial.yml`
-run 52930416141, green.
+run 52930416141, green. **On the frozen head of noon, 31 Dec (`d1521e4f2f`, which holds the remedy of that fault),
+the stack of the release (head `5bba7699d2`: the farm, the release workflow of its owner, the text of the page)
+ran whole and green**: `packages_linux.yml` run 52956248730, `packages_windows.yml` run 52956248778 (its x86_64 job
+green for the first time), `packages_macos.yml` run 52956248807, and the trial of the whole release form,
+`release_trial.yml` run 52956248724 (section 16); and again on that head moved once (`b2c1b35820`, head
+`6137fe94dd`): runs 52959803826, 52959804017, 52959803822 and 52959803784, green.
 The three workflows of the shells have NOT run on any of these bases; their last runs are older still:
 
 - `android.yml`: last run 51825451987, 25 Dec 2026, green, on the base of that day; not run since.
@@ -520,8 +525,10 @@ Open, decided with the delivery and not here:
   review on 31 December 2026 and passed to the owner of the loader). **Read in run 52930416206**, on the
   `windows-11-arm` machine, whose installer carried the x86_64 module: the suite starts, computes in Python, and
   its console says « Moteur de route : Python. Le module compilé livré n’est pas reconnu : il n’est pas chargé.
-  Réinstallez la suite pour le retrouver. ». The remedy is a commit of the loader that this base does not hold
-  yet (`40eb7180f3`, read by the security review); this paragraph is rewritten when it lands.
+  Réinstallez la suite pour le retrouver. ». **Settled in the loader since** (the frozen head of noon, 31 Dec):
+  run 52956248778, same machine, same installer carrying the x86_64 module: the console says « Moteur de route :
+  Python (pas de module compilé sur ce poste). Les calculs de route sont plus lents. », and no longer advises to
+  install again.
 - **Loaded where it was laid, on the machine of the trial**: `shipped_module.py laid <folder of the suite>
   <system>`, run by the Python of that machine as the account that starts the suite and with the network cut, judges
   the three installed files as the builder did (against the installed `version.json`), loads the module and
@@ -543,7 +550,10 @@ Open, decided with the delivery and not here:
   administrator account). What that proves: the module the installer laid is found, judged and loaded by the
   launcher, in its bounded child first. What it does not: **no route was computed in a trial** (the diagnostic says
   `engine "python"`, the engine of the last calculation, and none was asked).
-- **A fault the Windows trial found, not settled: the first load writes in the installation folder.** Run
+- **A fault the Windows trial found, settled since in `tools/` (its owner's commit `6582a7c339`, in the frozen
+  head of noon, 31 Dec): the first load wrote in the installation folder.** Run 52956248778, same job, same
+  trial, not relaxed: the line of the compiled module read, then « 2052 files expected; missing 0, changed 0, not
+  of the package 0 », and the job green. What had been found: run
   52930416206, job « msi on x86_64 »: after the start, the installed folder held 33 files that are not the
   installer's, all Python bytecode (`tools/__pycache__/safe_json…`, `zip_guard…`, and 31 under
   `tools/route_engine/__pycache__/`), and the job ended red, as written. They are the modules the bounded child of
@@ -551,7 +561,7 @@ Open, decided with the delivery and not here:
   started with `-I`, which reads no variable of the environment, and without the option that carries the rule
   (`state_roots.child_flags` exists for that). On Windows the installation folder belongs to the account, so the
   files are written; under Linux `/opt` belongs to root and nothing is, which is why the Linux trials are green.
-  The remedy is in `tools/`, which is not the farm's; the trial is not relaxed, and stays red until then.
+  The remedy was in `tools/`, which is not the farm's; the trial was never relaxed, and stayed red until it came.
 - **Windows on x86_64: job « engine »** (`windows_engine_trial.ps1`, on `windows-2025`). The trial of the installer
   as a pilot stays on the only Windows 11 image, an Arm machine, which may not load an x86_64 module (what its
   launcher says is printed, not judged). The x86_64 image is a Windows Server, which refuses Windows Installer to
@@ -1483,10 +1493,18 @@ by `release_trial.yml` (section 11), written from the release workflow of its ow
 a page: **run 52935915651, 31 December 2026, head `9e7fe0f0c2`, green**, on the release workflow of git blob
 `23bfeaa883`. The copy has since followed its owner's file (blob `29d2c924ea`: the macOS lines of the page text,
 two more refusals of the last control); the closed list of `form.py` held without a change, and that copy ran in
-turn: **run 52937965459, head `9481df4437`, green**, the same eleven jobs. The page text of that head is still the
-older one (no macOS line, no installer named): the trial on a head that carries the new page text is still owed.
-The copy then followed one more change of its owner (blob `480f37770b`: one sentence less in the text under
-« Integrity »), `form.py` again unchanged; not run yet.
+turn: **run 52937965459, head `9481df4437`, green**, the same ten jobs (one skipped). The page text of that head is still the
+older one (no macOS line, no installer named). The copy then followed one more change of its owner (blob
+`480f37770b`: one sentence less in the text under « Integrity »), `form.py` again unchanged. **The whole stack then
+ran together: run 52956248724, 31 December 2026, head `5bba7699d2` on the frozen head of noon, green**, the same
+ten jobs (the macOS call skipped), with the release workflow itself at that blob in the same tree (the copy and the file are one blob)
+and the new text of the page: the control kept the three names of installers above « Integrity », removed the four
+macOS lines (switch off), found no `-macos.pkg`, and listed twelve files. One thing of that text is the trial's
+own: its links name the trial word `v6.0.0-alpha.8`, an older tag, where a version names its own. The frozen head
+moved once more that day (`b2c1b35820`: two corrections and the help bundle, nothing of the farm), and the same
+seventeen commits ran again on it, head `6137fe94dd`: run 52959803784, green, the same ten jobs and the same
+twelve files; beside it `packages_linux.yml` run 52959803826, `packages_windows.yml` run 52959804017 and
+`packages_macos.yml` run 52959803822, green.
 What the first run showed, and the second again:
 the generated file is what `form.py` writes (job « same »); the called module workflow runs as a matrix of two;
 the archive job passed its two controls on an archive made once (52 726 610 bytes); the Windows and Linux builds,
