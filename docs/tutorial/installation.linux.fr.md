@@ -2,10 +2,6 @@
 
 *[English version](installation.linux.en.md) · [Deutsch](installation.linux.de.md) · [Español](installation.linux.es.md) · [Windows](installation.fr.md) · [Mac, ou Linux sans paquet](installation.mac-linux.fr.md)*
 
-> **Pas encore proposé au téléchargement.** Les paquets `.deb` et `.rpm` de la suite existent, mais ils ne sont encore
-> remis à personne : la page de téléchargement du projet ne les propose pas. Cette page est écrite pour le jour où elle
-> les proposera. D’ici là, sous Linux, suivez la page [Installer la suite sous Mac ou Linux](installation.mac-linux.fr.md).
-
 > **Non confirmé.** Les paquets ont été installés, démarrés et retirés par une machine d’essai, sur deux systèmes
 > seulement : Ubuntu 24.04 pour le `.deb`, Fedora pour le `.rpm`. Aucun testeur n’a encore suivi cette page, et personne
 > n’a encore cliqué sur une ligne du menu. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez. Pour nous le dire : dans la suite, ouvrez **Réglages**, groupe **À propos**, « Signaler un problème » ; si la suite ne démarre pas, allez sur la page du projet sur GitHub (celle de la page de téléchargement), ouvrez l’onglet **Issues**, puis cliquez sur **New issue** : il faut un compte GitHub pour cela. Ce que vous écrivez là est public : n’y mettez ni mot de passe, ni clé, ni chemin de votre dossier personnel.
@@ -26,6 +22,10 @@ ne dézippez rien : vous tapez **une ligne** dans un terminal, puis la suite app
 première installation : elle ne reprend rien de votre dossier dézippé, et elle n’y touche pas. Votre dossier reste
 utilisable tel qu’il est.
 
+Les installeurs Windows et Linux contiennent un module compilé qui rend le calcul des routes plus rapide, pour les ordinateurs à processeur Intel ou AMD 64 bits. C’est un fichier compilé non signé : un antivirus peut le retenir. Sans lui, la suite calcule les mêmes routes, plus lentement. Sous macOS, les routes se calculent sans ce module.
+
+Les paquets sont faits pour un processeur Intel ou AMD 64 bits ; sur un autre processeur, prenez l’archive : [Installer la suite sous Mac ou Linux](installation.mac-linux.fr.md).
+
 ## Ce qu’il vous faut
 
 - Un ordinateur sous **Linux**, et le paquet fait pour lui :
@@ -41,8 +41,7 @@ utilisable tel qu’il est.
 
 ## Étape 1. Prendre le fichier
 
-Le jour où la page de téléchargement du projet proposera les paquets, prenez-y celui de votre système : son nom commence
-par `sog-suite` et finit par `.deb` ou par `.rpm`. Ne le prenez nulle part ailleurs.
+Prenez le paquet de votre système à [la page de téléchargement du projet](https://github.com/woyczek/flight_planner/releases) : son nom commence par `sog-suite` et finit par `.deb` ou par `.rpm`. Ne le prenez nulle part ailleurs.
 
 **Vous devez voir** le fichier dans la liste des téléchargements de votre navigateur, le plus souvent dans le dossier
 **Téléchargements**.

@@ -2,14 +2,7 @@
 
 *[English version](installation.windows.en.md) · [Deutsch](installation.windows.de.md) · [Español](installation.windows.es.md) · [Windows, depuis le fichier .zip](installation.fr.md) · [Mac et Linux](installation.mac-linux.fr.md)*
 
-> **Pas encore proposé au téléchargement.** L’installeur `.msi` de la suite existe, mais il n’est encore remis à
-> personne : la page de téléchargement du projet ne le propose pas. Cette page est écrite pour le jour où elle le
-> proposera. D’ici là, sous Windows, suivez la page [Installer la suite sous Windows, pas à pas](installation.fr.md).
-
-> **Non confirmé.** L’installeur a été installé, démarré et retiré par une machine d’essai, sans personne devant
-> l’écran : un Windows 11 sur un processeur Arm, chez GitHub. Aucun testeur n’a encore suivi cette page sur son propre
-> ordinateur, personne n’a encore cliqué dans les fenêtres de l’installeur, et un Windows 11 sur un processeur Intel ou
-> AMD n’a pas été essayé. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez. Pour nous le dire : dans la suite, ouvrez **Réglages**, groupe **À propos**, « Signaler un problème » ; si la suite ne démarre pas, allez sur la page du projet sur GitHub (celle de la page de téléchargement), ouvrez l’onglet **Issues**, puis cliquez sur **New issue** : il faut un compte GitHub pour cela. Ce que vous écrivez là est public : n’y mettez ni mot de passe, ni clé, ni chemin de votre dossier personnel.
+> **Non confirmé.** L’installeur a été installé, démarré et retiré par des machines d’essai, sans personne devant l’écran, chez GitHub : un Windows 11 sur un processeur Arm, et un Windows Server 2025 sur un processeur Intel ou AMD, avec un compte administrateur. Aucun testeur n’a encore suivi cette page sur son propre ordinateur, personne n’a encore cliqué dans les fenêtres de l’installeur, et aucun Windows 11 sur un processeur Intel ou AMD n’a été essayé, ni aucun compte ordinaire sur ce processeur. Si quelque chose diffère de ce qui est écrit ici, dites-nous ce que vous voyez. Pour nous le dire : dans la suite, ouvrez **Réglages**, groupe **À propos**, « Signaler un problème » ; si la suite ne démarre pas, allez sur la page du projet sur GitHub (celle de la page de téléchargement), ouvrez l’onglet **Issues**, puis cliquez sur **New issue** : il faut un compte GitHub pour cela. Ce que vous écrivez là est public : n’y mettez ni mot de passe, ni clé, ni chemin de votre dossier personnel.
 
 Un **installeur** est un fichier que Windows sait installer lui-même, comme il installe ses autres programmes. Vous ne
 dézippez rien et vous ne tapez aucune commande : vous ouvrez le fichier, vous lisez une fenêtre, vous cliquez sur un
@@ -34,9 +27,11 @@ bouton, puis la suite apparaît dans le menu Démarrer.
 une première installation : elle ne reprend rien de votre dossier dézippé, et elle n’y touche pas. Votre dossier reste
 utilisable tel qu’il est.
 
+Les installeurs Windows et Linux contiennent un module compilé qui rend le calcul des routes plus rapide, pour les ordinateurs à processeur Intel ou AMD 64 bits. C’est un fichier compilé non signé : un antivirus peut le retenir. Sans lui, la suite calcule les mêmes routes, plus lentement. Sous macOS, les routes se calculent sans ce module.
+
 ## Ce qu’il vous faut
 
-- Un ordinateur sous **Windows 11**. Seul Windows 11 a été essayé ; sous Windows 10, rien n’est prouvé.
+- Un ordinateur sous **Windows 11**. Seuls Windows 11 et Windows Server 2025 ont été essayés ; sous Windows 10, rien n’est prouvé.
 - **Aucun mot de passe d’administrateur** : l’installeur n’en demande pas.
 - Un **navigateur** : le programme qui sert à visiter des sites web. La suite s’y ouvre. Testé avec Chrome et Edge.
 - Une **connexion à Internet** pour prendre le fichier, pour installer Python s’il manque, et ensuite pour les données
@@ -45,8 +40,7 @@ utilisable tel qu’il est.
 
 ## Étape 1. Prendre le fichier, et le garder dans un dossier à vous
 
-Le jour où la page de téléchargement du projet proposera l’installeur, prenez-le là : son nom commence par `sog-suite`
-et finit par `-windows.msi`. Ne le prenez nulle part ailleurs.
+Prenez l’installeur à [la page de téléchargement du projet](https://github.com/woyczek/flight_planner/releases) : son nom commence par `sog-suite` et finit par `-windows.msi`. Ne le prenez nulle part ailleurs.
 
 Windows note le chemin du dossier d’où l’installeur est ouvert, et les autres comptes de cet ordinateur peuvent lire
 cette note (voir plus haut). Ce chemin contient souvent le nom de votre compte Windows : c’est le cas du dossier

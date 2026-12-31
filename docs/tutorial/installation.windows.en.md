@@ -2,14 +2,7 @@
 
 *[Version française](installation.windows.fr.md) · [Deutsch](installation.windows.de.md) · [Español](installation.windows.es.md) · [Windows, from the .zip file](installation.en.md) · [Mac and Linux](installation.mac-linux.en.md)*
 
-> **Not yet offered for download.** The `.msi` installer of the suite exists, but it is not handed to anyone yet: the
-> download page of the project does not offer it. This page is written for the day when it does. Until then, on
-> Windows, follow the page [Install the suite on Windows, step by step](installation.en.md).
-
-> **Not confirmed.** The installer has been installed, started and removed by a test machine, with nobody in front of
-> the screen: a Windows 11 machine with an Arm processor, hosted by GitHub. No tester has followed this page on their own computer yet,
-> nobody has clicked in the windows of the installer yet, and a Windows 11 on an Intel or AMD processor has not been
-> tried. If something differs from what is written here, tell us what you see. To tell us: in the suite, open **Settings**, group **About**, “Report a problem”; if the suite does not start, go to the page of the project on GitHub (the one of the download page), open the **Issues** tab, then click **New issue**: this needs a GitHub account. What you write there is public: put no password, no key and no path of your personal folder in it.
+> **Not confirmed.** The installer has been installed, started and removed by test machines hosted by GitHub, with nobody in front of the screen: a Windows 11 machine with an Arm processor, and a Windows Server 2025 machine with an Intel or AMD processor, under an administrator account. No tester has followed this page on their own computer yet, nobody has clicked in the windows of the installer yet, and no Windows 11 on an Intel or AMD processor has been tried, nor any ordinary account on that processor. If something differs from what is written here, tell us what you see. To tell us: in the suite, open **Settings**, group **About**, “Report a problem”; if the suite does not start, go to the page of the project on GitHub (the one of the download page), open the **Issues** tab, then click **New issue**: this needs a GitHub account. What you write there is public: put no password, no key and no path of your personal folder in it.
 
 An **installer** is a file that Windows knows how to install by itself, as it installs its other programs. You unzip
 nothing and you type no command: you open the file, you read what one window says, you click one button, then the suite appears
@@ -34,9 +27,11 @@ in the Start menu.
 first installation: it takes nothing from your unzipped folder, and it does not touch it. Your folder stays usable as
 it is.
 
+The Windows and Linux installers hold a compiled module that makes route calculation faster, for computers with a 64-bit Intel or AMD processor. It is a compiled file that is not signed: an antivirus may hold it back. Without it, the suite calculates the same routes, more slowly. On macOS, routes are calculated without this module.
+
 ## What you need
 
-- A computer running **Windows 11**. Only Windows 11 has been tried; on Windows 10, nothing is proven.
+- A computer running **Windows 11**. Only Windows 11 and Windows Server 2025 have been tried; on Windows 10, nothing is proven.
 - **No administrator password**: the installer does not ask for one.
 - A **browser**: the program you use to visit websites. The suite opens in it. Tested with Chrome and Edge.
 - An **Internet connection** to get the file, to install Python if it is missing, and afterwards for the data the
@@ -45,8 +40,7 @@ it is.
 
 ## Step 1. Get the file, and keep it in a folder of your own
 
-The day the download page of the project offers the installer, get it there: its name starts with `sog-suite` and
-ends with `-windows.msi`. Do not get it anywhere else.
+Get the installer from [the download page of the project](https://github.com/woyczek/flight_planner/releases): its name starts with `sog-suite` and ends with `-windows.msi`. Do not get it anywhere else.
 
 Windows records the path of the folder the installer is opened from, and the other accounts of this computer can read
 that record (see above). This path often contains the name of your Windows account: the **Downloads** folder is such a

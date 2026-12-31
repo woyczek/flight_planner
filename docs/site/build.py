@@ -73,7 +73,7 @@ RELEASE_ROWS = {                          # le tableau de tête : un tutoriel pa
     'update': ('Mettre à jour', 'Update', 'Aktualisieren', 'Actualizar'),
     'update.mac-linux': ('Mettre à jour', 'Update', 'Aktualisieren', 'Actualizar'),
 }
-DOWNLOAD_STEMS = ('installation', 'installation.mac-linux', 'update', 'update.mac-linux')   # les tutoriels qui envoient prendre le paquet (installation.linux et installation.windows n'y sont pas : les paquets Linux et l'installeur Windows ne sont pas encore proposés, ces pages ne citent aucune adresse)
+DOWNLOAD_STEMS = ('installation', 'installation.mac-linux', 'installation.windows', 'installation.linux', 'update', 'update.mac-linux')   # les tutoriels qui envoient prendre un fichier à la page de téléchargement
 BACK = {'fr': 'Pilote, présentation', 'en': 'Pilot, overview', 'de': 'Pilote, Überblick', 'es': 'Pilote, presentación'}
 # Captures de téléphone (hautes) : bornées en hauteur, centrées ; les captures d'ordinateur gardent la largeur de la colonne.
 PHONE_CSS = 'figure img{max-height:640px;width:auto;margin:0 auto}figure a{display:block}figcaption{text-align:center}.site-back{margin:0 0 8px}'

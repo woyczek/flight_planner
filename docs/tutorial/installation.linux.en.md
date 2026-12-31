@@ -2,10 +2,6 @@
 
 *[Version française](installation.linux.fr.md) · [Deutsch](installation.linux.de.md) · [Español](installation.linux.es.md) · [Windows](installation.en.md) · [Mac, or Linux without a package](installation.mac-linux.en.md)*
 
-> **Not yet offered for download.** The `.deb` and `.rpm` packages of the suite exist, but they are not handed to anyone
-> yet: the download page of the project does not offer them. This page is written for the day when it does. Until then,
-> on Linux, follow the page [Install the suite on Mac or Linux](installation.mac-linux.en.md).
-
 > **Not confirmed.** The packages have been installed, started and removed by a test machine, on two systems only:
 > Ubuntu 24.04 for the `.deb`, Fedora for the `.rpm`. No tester has followed this page yet, and nobody has clicked a
 > line of the menu yet. If something differs from what is written here, tell us what you see. To tell us: in the suite, open **Settings**, group **About**, “Report a problem”; if the suite does not start, go to the page of the project on GitHub (the one of the download page), open the **Issues** tab, then click **New issue**: this needs a GitHub account. What you write there is public: put no password, no key and no path of your personal folder in it.
@@ -25,6 +21,10 @@ nothing: you type **one line** in a terminal, then the suite appears in the menu
 **Were you already using the suite from a `.zip` file?** The suite installed by the package starts empty, as at a first
 installation: it takes nothing from your unzipped folder, and it does not touch it. Your folder stays usable as it is.
 
+The Windows and Linux installers hold a compiled module that makes route calculation faster, for computers with a 64-bit Intel or AMD processor. It is a compiled file that is not signed: an antivirus may hold it back. Without it, the suite calculates the same routes, more slowly. On macOS, routes are calculated without this module.
+
+The packages are made for a 64-bit Intel or AMD processor; on another processor, take the archive: [Install the suite on Mac or Linux](installation.mac-linux.en.md).
+
 ## What you need
 
 - A computer running **Linux**, and the package made for it:
@@ -40,8 +40,7 @@ installation: it takes nothing from your unzipped folder, and it does not touch 
 
 ## Step 1. Take the file
 
-The day the download page of the project offers the packages, take the one for your system from it: its name starts
-with `sog-suite` and ends with `.deb` or `.rpm`. Do not take it anywhere else.
+Take the package for your system from [the download page of the project](https://github.com/woyczek/flight_planner/releases): its name starts with `sog-suite` and ends with `.deb` or `.rpm`. Do not take it anywhere else.
 
 **You should see** the file in your browser’s list of downloads, most often in the **Downloads** folder.
 

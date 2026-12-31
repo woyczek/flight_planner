@@ -2,14 +2,7 @@
 
 *[Version française](installation.windows.fr.md) · [English version](installation.windows.en.md) · [Español](installation.windows.es.md) · [Windows, aus der .zip-Datei](installation.de.md) · [Mac und Linux](installation.mac-linux.de.md)*
 
-> **Noch nicht zum Download angeboten.** Das Installationsprogramm `.msi` der Suite gibt es, aber es wird noch an
-> niemanden ausgegeben: Die Download-Seite des Projekts bietet es nicht an. Diese Seite ist für den Tag geschrieben, an
-> dem sie es anbietet. Bis dahin folgen Sie unter Windows der Seite [Die Suite unter Windows installieren, Schritt für Schritt](installation.de.md).
-
-> **Nicht bestätigt.** Das Installationsprogramm wurde von einer Testmaschine installiert, gestartet und wieder
-> entfernt, ohne dass jemand vor dem Bildschirm saß: ein Windows 11 auf einem Arm-Prozessor, bei GitHub. Noch kein
-> Tester ist dieser Seite auf seinem eigenen Computer gefolgt, noch niemand hat in den Fenstern des
-> Installationsprogramms geklickt, und ein Windows 11 auf einem Intel- oder AMD-Prozessor wurde nicht ausprobiert. Wenn
+> **Nicht bestätigt.** Das Installationsprogramm wurde von Testmaschinen bei GitHub installiert, gestartet und wieder entfernt, ohne dass jemand vor dem Bildschirm saß: ein Windows 11 auf einem Arm-Prozessor und ein Windows Server 2025 auf einem Intel- oder AMD-Prozessor, mit einem Administratorkonto. Noch kein Tester ist dieser Seite auf seinem eigenen Computer gefolgt, noch niemand hat in den Fenstern des Installationsprogramms geklickt, und weder ein Windows 11 auf einem Intel- oder AMD-Prozessor noch ein gewöhnliches Konto auf diesem Prozessor wurde ausprobiert. Wenn
 > etwas von dem abweicht, was hier steht, sagen Sie uns, was Sie sehen. So sagen Sie es uns: Öffnen Sie in der Suite **Einstellungen**, Gruppe **Über**, „Ein Problem melden“; startet die Suite nicht, gehen Sie auf die Seite des Projekts bei GitHub (die der Download-Seite), öffnen Sie den Reiter **Issues** und klicken Sie auf **New issue**: Dafür brauchen Sie ein GitHub-Konto. Was Sie dort schreiben, ist öffentlich: Schreiben Sie weder ein Passwort noch einen Schlüssel noch einen Pfad Ihres persönlichen Ordners hinein.
 
 Ein **Installationsprogramm** ist eine Datei, die Windows selbst installieren kann, so wie es seine anderen Programme
@@ -35,9 +28,11 @@ Schaltfläche, dann erscheint die Suite im Startmenü.
 leer, wie bei einer ersten Installation: Sie übernimmt nichts aus Ihrem entpackten Ordner und rührt ihn nicht an. Ihr
 Ordner bleibt so benutzbar, wie er ist.
 
+Die Installationsprogramme für Windows und Linux enthalten ein kompiliertes Modul, das die Routenberechnung schneller macht, für Computer mit einem 64-Bit-Prozessor von Intel oder AMD. Es ist eine kompilierte, nicht signierte Datei: Ein Virenschutz kann sie zurückhalten. Ohne dieses Modul berechnet die Suite dieselben Routen, nur langsamer. Unter macOS werden die Routen ohne dieses Modul berechnet.
+
 ## Was Sie brauchen
 
-- Einen Computer unter **Windows 11**. Nur Windows 11 wurde ausprobiert; unter Windows 10 ist nichts belegt.
+- Einen Computer unter **Windows 11**. Nur Windows 11 und Windows Server 2025 wurden ausprobiert; unter Windows 10 ist nichts belegt.
 - **Kein Administratorkennwort**: Das Installationsprogramm verlangt keines.
 - Einen **Browser**: das Programm, mit dem man Websites besucht. Die Suite öffnet sich darin. Getestet mit Chrome und
   Edge.
@@ -47,8 +42,7 @@ Ordner bleibt so benutzbar, wie er ist.
 
 ## Schritt 1. Die Datei holen und in einem eigenen Ordner behalten
 
-An dem Tag, an dem die Download-Seite des Projekts das Installationsprogramm anbietet, holen Sie es dort: Sein Name
-beginnt mit `sog-suite` und endet auf `-windows.msi`. Holen Sie es nirgendwo anders her.
+Holen Sie das Installationsprogramm auf [der Download-Seite des Projekts](https://github.com/woyczek/flight_planner/releases): Sein Name beginnt mit `sog-suite` und endet auf `-windows.msi`. Holen Sie es nirgendwo anders her.
 
 Windows notiert den Pfad des Ordners, aus dem das Installationsprogramm geöffnet wird, und die anderen Konten dieses
 Computers können diese Notiz lesen (siehe oben). Dieser Pfad enthält oft den Namen Ihres Windows-Kontos: Der Ordner

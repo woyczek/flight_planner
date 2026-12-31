@@ -2,14 +2,7 @@
 
 *[Version française](installation.windows.fr.md) · [English version](installation.windows.en.md) · [Deutsch](installation.windows.de.md) · [Windows, desde el archivo .zip](installation.es.md) · [Mac y Linux](installation.mac-linux.es.md)*
 
-> **Aún no se ofrece para descargar.** El instalador `.msi` de la suite existe, pero todavía no se entrega a nadie: la
-> página de descarga del proyecto no lo ofrece. Esta página está escrita para el día en que lo ofrezca. Hasta entonces,
-> en Windows, siga la página [Instalar la suite en Windows, paso a paso](installation.es.md).
-
-> **No confirmado.** El instalador ha sido instalado, iniciado y retirado por una máquina de pruebas, sin nadie delante
-> de la pantalla: un Windows 11 en un procesador Arm, en GitHub. Ningún probador ha seguido todavía esta página en su
-> propio ordenador, nadie ha hecho clic todavía en las ventanas del instalador, y no se ha probado un Windows 11 en un
-> procesador Intel o AMD. Si algo difiere de lo escrito aquí, díganos qué ve. Para decírnoslo: en la suite, abra **Ajustes**, grupo **Acerca de**, «Informar de un problema»; si la suite no arranca, vaya a la página del proyecto en GitHub (la de la página de descarga), abra la pestaña **Issues** y haga clic en **New issue**: para ello hace falta una cuenta de GitHub. Lo que escriba allí es público: no ponga ni contraseña, ni clave, ni ruta de su carpeta personal.
+> **No confirmado.** El instalador ha sido instalado, iniciado y retirado por máquinas de pruebas, en GitHub, sin nadie delante de la pantalla: un Windows 11 en un procesador Arm, y un Windows Server 2025 en un procesador Intel o AMD, con una cuenta de administrador. Ningún probador ha seguido todavía esta página en su propio ordenador, nadie ha hecho clic todavía en las ventanas del instalador, y no se ha probado ningún Windows 11 en un procesador Intel o AMD, ni ninguna cuenta ordinaria en ese procesador. Si algo difiere de lo escrito aquí, díganos qué ve. Para decírnoslo: en la suite, abra **Ajustes**, grupo **Acerca de**, «Informar de un problema»; si la suite no arranca, vaya a la página del proyecto en GitHub (la de la página de descarga), abra la pestaña **Issues** y haga clic en **New issue**: para ello hace falta una cuenta de GitHub. Lo que escriba allí es público: no ponga ni contraseña, ni clave, ni ruta de su carpeta personal.
 
 Un **instalador** es un archivo que Windows sabe instalar por sí mismo, como instala sus otros programas. Usted no
 descomprime nada ni escribe ningún comando: abre el archivo, lee una ventana, hace clic en un botón, y la suite aparece
@@ -34,9 +27,11 @@ en el menú Inicio.
 instalación: no recupera nada de su carpeta descomprimida, y no la toca. Su carpeta sigue siendo utilizable tal como
 está.
 
+Los instaladores de Windows y de Linux contienen un módulo compilado que hace más rápido el cálculo de las rutas, para los ordenadores con procesador Intel o AMD de 64 bits. Es un archivo compilado sin firmar: un antivirus puede retenerlo. Sin él, la suite calcula las mismas rutas, más despacio. En macOS, las rutas se calculan sin este módulo.
+
 ## Lo que necesita
 
-- Un ordenador con **Windows 11**. Solo se ha probado Windows 11; en Windows 10, no hay nada probado.
+- Un ordenador con **Windows 11**. Solo se han probado Windows 11 y Windows Server 2025; en Windows 10, no hay nada probado.
 - **Ninguna contraseña de administrador**: el instalador no la pide.
 - Un **navegador**: el programa que sirve para visitar sitios web. La suite se abre en él. Probado con Chrome y Edge.
 - Una **conexión a Internet** para obtener el archivo, para instalar Python si falta, y después para los datos que la
@@ -45,8 +40,7 @@ está.
 
 ## Paso 1. Obtener el archivo y dejarlo en una carpeta suya
 
-El día en que la página de descarga del proyecto ofrezca el instalador, obténgalo allí: su nombre empieza por `sog-suite`
-y termina en `-windows.msi`. No lo obtenga en ningún otro sitio.
+Obtenga el instalador en [la página de descarga del proyecto](https://github.com/woyczek/flight_planner/releases): su nombre empieza por `sog-suite` y termina en `-windows.msi`. No lo obtenga en ningún otro sitio.
 
 Windows anota la ruta de la carpeta desde la que se abre el instalador, y las otras cuentas de este ordenador pueden
 leer esa anotación (véase más arriba). Esa ruta contiene a menudo el nombre de su cuenta de Windows: es el caso de la

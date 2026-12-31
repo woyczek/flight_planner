@@ -2,10 +2,6 @@
 
 *[Version française](installation.linux.fr.md) · [English version](installation.linux.en.md) · [Español](installation.linux.es.md) · [Windows](installation.de.md) · [Mac, oder Linux ohne Paket](installation.mac-linux.de.md)*
 
-> **Noch nicht zum Download angeboten.** Die Pakete `.deb` und `.rpm` der Suite gibt es, aber sie werden noch an
-> niemanden ausgegeben: Die Download-Seite des Projekts bietet sie nicht an. Diese Seite ist für den Tag geschrieben, an
-> dem sie sie anbietet. Bis dahin folgen Sie unter Linux der Seite [Die Suite unter Mac oder Linux installieren](installation.mac-linux.de.md).
-
 > **Nicht bestätigt.** Die Pakete wurden von einer Testmaschine installiert, gestartet und wieder entfernt, auf nur zwei
 > Systemen: Ubuntu 24.04 für das `.deb`, Fedora für das `.rpm`. Noch kein Tester hat dieser Seite gefolgt, und noch
 > niemand hat auf eine Zeile des Menüs geklickt. Wenn etwas von dem abweicht, was hier steht, sagen Sie uns, was Sie
@@ -27,6 +23,10 @@ entpacken nichts: Sie tippen **eine Zeile** in einem Terminal, dann erscheint di
 ersten Installation: Sie übernimmt nichts aus Ihrem entpackten Ordner und rührt ihn nicht an. Ihr Ordner bleibt so
 benutzbar, wie er ist.
 
+Die Installationsprogramme für Windows und Linux enthalten ein kompiliertes Modul, das die Routenberechnung schneller macht, für Computer mit einem 64-Bit-Prozessor von Intel oder AMD. Es ist eine kompilierte, nicht signierte Datei: Ein Virenschutz kann sie zurückhalten. Ohne dieses Modul berechnet die Suite dieselben Routen, nur langsamer. Unter macOS werden die Routen ohne dieses Modul berechnet.
+
+Die Pakete sind für einen 64-Bit-Prozessor von Intel oder AMD gemacht; auf einem anderen Prozessor nehmen Sie das Archiv: [Die Suite unter Mac oder Linux installieren](installation.mac-linux.de.md).
+
 ## Was Sie brauchen
 
 - Einen Computer unter **Linux** und das Paket, das für ihn gemacht ist:
@@ -42,8 +42,7 @@ benutzbar, wie er ist.
 
 ## Schritt 1. Die Datei nehmen
 
-An dem Tag, an dem die Download-Seite des Projekts die Pakete anbietet, nehmen Sie dort das Paket Ihres Systems: Sein Name
-beginnt mit `sog-suite` und endet auf `.deb` oder auf `.rpm`. Nehmen Sie es nirgendwo anders.
+Nehmen Sie das Paket Ihres Systems auf [der Download-Seite des Projekts](https://github.com/woyczek/flight_planner/releases): Sein Name beginnt mit `sog-suite` und endet auf `.deb` oder auf `.rpm`. Nehmen Sie es nirgendwo anders.
 
 **Sie sollten** die Datei in der Liste der Downloads Ihres Browsers sehen, meistens im Ordner **Downloads**.
 

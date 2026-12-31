@@ -2,10 +2,6 @@
 
 *[Version française](installation.linux.fr.md) · [English version](installation.linux.en.md) · [Deutsch](installation.linux.de.md) · [Windows](installation.es.md) · [Mac, o Linux sin paquete](installation.mac-linux.es.md)*
 
-> **Aún no se ofrece para descargar.** Los paquetes `.deb` y `.rpm` de la suite existen, pero todavía no se entregan a
-> nadie: la página de descarga del proyecto no los ofrece. Esta página está escrita para el día en que los ofrezca.
-> Hasta entonces, en Linux, siga la página [Instalar la suite en Mac o Linux](installation.mac-linux.es.md).
-
 > **No confirmado.** Los paquetes han sido instalados, iniciados y retirados por una máquina de pruebas, en solo dos
 > sistemas: Ubuntu 24.04 para el `.deb`, Fedora para el `.rpm`. Ningún probador ha seguido todavía esta página, y nadie
 > ha hecho clic todavía en una línea del menú. Si algo difiere de lo escrito aquí, díganos qué ve. Para decírnoslo: en la suite, abra **Ajustes**, grupo **Acerca de**, «Informar de un problema»; si la suite no arranca, vaya a la página del proyecto en GitHub (la de la página de descarga), abra la pestaña **Issues** y haga clic en **New issue**: para ello hace falta una cuenta de GitHub. Lo que escriba allí es público: no ponga ni contraseña, ni clave, ni ruta de su carpeta personal.
@@ -27,6 +23,10 @@ descomprime nada: escribe **una línea** en un terminal, y la suite aparece en e
 instalación: no recupera nada de su carpeta descomprimida, y no la toca. Su carpeta sigue siendo utilizable tal como
 está.
 
+Los instaladores de Windows y de Linux contienen un módulo compilado que hace más rápido el cálculo de las rutas, para los ordenadores con procesador Intel o AMD de 64 bits. Es un archivo compilado sin firmar: un antivirus puede retenerlo. Sin él, la suite calcula las mismas rutas, más despacio. En macOS, las rutas se calculan sin este módulo.
+
+Los paquetes están hechos para un procesador Intel o AMD de 64 bits; en otro procesador, tome el archivo zip: [Instalar la suite en Mac o Linux](installation.mac-linux.es.md).
+
 ## Lo que necesita
 
 - Un ordenador con **Linux**, y el paquete hecho para él:
@@ -42,8 +42,7 @@ está.
 
 ## Paso 1. Tomar el archivo
 
-El día en que la página de descarga del proyecto ofrezca los paquetes, tome de ella el de su sistema: su nombre empieza
-por `sog-suite` y termina en `.deb` o en `.rpm`. No lo tome en ningún otro sitio.
+Tome el paquete de su sistema en [la página de descarga del proyecto](https://github.com/woyczek/flight_planner/releases): su nombre empieza por `sog-suite` y termina en `.deb` o en `.rpm`. No lo tome en ningún otro sitio.
 
 **Debe ver** el archivo en la lista de descargas de su navegador, casi siempre en la carpeta **Descargas**.
 
