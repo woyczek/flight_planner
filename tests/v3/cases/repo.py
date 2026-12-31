@@ -12632,18 +12632,20 @@ def k3285(c):
     r = offer(['d', 'n'])
     c.eq((r['runs'], r['declined'], len(r['asked'])), (0, True, 2), '« d » then « n »: refused after having seen the details', what='d then n')
     # installer_bibliotheques (run on purpose): the PDF group has the SAME short form (Enter = yes on a terminal only), the optical group keeps « [o/N] » and « Enter passes it »
-    def groups(answers, tty=True, flush=True):
+    def groups(answers, tty=True, flush=True, have=None):
         asked, runs, out, ev = [], [], [], []
+        groups.at = []
         it = iter(answers)
 
         def ask_group(q):
             asked.append(q)
+            groups.at.append(len(out))      # how many lines were said when the question came
             ev.append('ask')
             a = next(it, EOFError())
             if isinstance(a, BaseException):
                 raise a
             return a
-        IL.main(['--lang', 'fr'], run=lambda cmd, **kw: (runs.append(cmd), subprocess.CompletedProcess(cmd, 0))[1], ask=ask_group, out=out.append, have_of=lambda names: {n: None for n in names}, admin=False,
+        IL.main(['--lang', 'fr'], run=lambda cmd, **kw: (runs.append(cmd), subprocess.CompletedProcess(cmd, 0))[1], ask=ask_group, out=out.append, have_of=lambda names: have if have is not None else {n: None for n in names}, admin=False,
                 version=(3, 12, 8), managed=False, pip_of=lambda: True, platform='linux', tty=tty, flush=(lambda: ev.append('flush')) if flush else None)
         return asked, len(runs), out, ev
     q_pdf = 'Les installer maintenant ? [O/n]   (d : détails) '
@@ -12661,6 +12663,11 @@ def k3285(c):
     for label, ans, tty in (('no terminal', [''], False), ('word', ['x'], True), ('eof', [EOFError()], True), ('interrupt', [KeyboardInterrupt()], True)):
         asked, nruns, out, ev = groups(ans + ['', ''] if label != 'no terminal' else ans + [''], tty=tty)
         c.eq(nruns, 0 if label != 'no terminal' else 0, f'PDF group, {label}: nothing is installed', what=f'groups {label}')
+    # a library under the security floor is said BEFORE the question even in the short form: its row (« trop ancienne ») and the banner (K1710)
+    old = {'pypdf': '6.21.3', 'pdfplumber': '0.11.10', 'pdfminer.six': '20260107', 'Pillow': '13.0.0', 'pypdfium2': '5.14.0'}
+    asked, nruns, out, ev = groups(['n', ''], have=old)
+    before = out[:groups.at[0]]
+    c.ok(any('pypdfium2' in x and 'TROP ANCIENNE' in x and not x.startswith('!!') for x in before) and any(x.startswith('!!') for x in before), '\n'.join(before)[-600:], 'a library under the floor: its row and the banner come before the short question', what='groups old')
     asked, nruns, out, ev = groups(['n', 'o'])
     c.eq((nruns, '[o/N]' in asked[1]), (1, True), 'the optical group still installs on « o » and keeps its question', what='groups ocr')
 

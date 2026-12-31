@@ -474,27 +474,28 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
             say('group', title=title)
             for pkg, ver, state, todo in rows:
                 out(M['row'][L].format(name=pkg[0], have=ver or M['none'][L], want=optional_libs.spec(pkg)[len(pkg[0]):], todo=M['do_' + todo][L]))
-        if not short:
-            details()
         olds = [(pkg, ver) for pkg, ver, state, _todo in rows if state == 'old']
+        shown = not short or bool(olds)      # la forme courte garde ses détails derrière « d », SAUF une bibliothèque sous le plancher : ses lignes (« trop ancienne ») se disent toujours (K1710)
+        if shown:
+            details()
         if olds:      # SOG-0754 : sous le plancher de sécurité, dit AVANT la question et en bandeau, pas seulement dans la colonne « à mettre à jour »
             banner([M['alert_old'][L].format(name=pkg[0], have=ver, want='>=' + pkg[1]) for pkg, ver in olds])
         lo, hi = python_floor.OCR_PYTHON
         if g['id'] == 'ocr' and not lo <= version[:2] <= hi:      # I79 : le groupe OCR (rapidocr-onnxruntime, requires_python <3.13) ne s'installerait pas : il n'est pas proposé
             not_offered.add(g['id'])
-            if short:
+            if not shown:
                 details()
             say('python_range', title=title, lo='.'.join(map(str, lo)), hi='.'.join(map(str, hi)), v='.'.join(map(str, version[:3])))
             continue
         specs = [optional_libs.spec(pkg) for pkg, _v, _s, todo in rows if todo in ('install', 'upgrade')]
         if not specs:
-            if short:
+            if not shown:
                 details()
             say('nothing', title=title)
             continue
         if not pip_here:
             pip_here.append((pip_of or (lambda: pip_present(version=version)))())
-        if not pip_here[0] and short:
+        if not pip_here[0] and not shown:
             details()
         if not pip_here[0]:      # pip absent : ni question ni commande (même avec --dry-run) ; le bandeau le dit, le code est NO_PIP (ni échec de pip ni refus)
             out('')
