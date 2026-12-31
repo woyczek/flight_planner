@@ -236,7 +236,7 @@ details.d-wf[open]>.d-ways {
 <p class="toast">Ce fichier n’est pas le module attendu, ou il est abîmé : rien n’a été changé.</p>
 <p class="toast">Aucun fichier « route-core-5.5.0-windows-x86_64.zip » dans Téléchargements.</p>
 <p class="toast">Le module n’a pas pu être écrit : rien n’a été changé.</p>
-<p class="note">Les deux dernières lignes sont à ajouter à ta liste : « Aucun fichier » avait la sienne ; « n’a pas pu être écrit » est la cause du disque (dossier de la suite en lecture seule, plein) ; sans elle, le refus tomberait sur « abîmé », faux.</p>
+<p class="note">Décidé par l’ergonome (31 déc. 2026) : le cinquième refus « n’a pas pu être écrit » (dossier de la suite en lecture seule, disque plein) ; pas de pli quand la version n’a pas de module pour ce système.</p>
 
 <h2>G. Succès : notification</h2>
 <p class="toast ok">Module compilé en place. Il servira au prochain démarrage du lanceur.</p>
@@ -244,7 +244,7 @@ details.d-wf[open]>.d-ways {
 <h2>H. Pas dessiné du tout</h2>
 <p class="f-muted">Forme installée (le module est là, l’état est dit dans Réglages › À propos, Diagnostic) ; système hors de la table (ARM, macOS tant qu’il est hors livraison) ; module compilé sur ce poste (poste de développeur) ; version de la suite sans module pour ce système (rien à donner) ; page sans lanceur de ce poste.</p>
 
-<h2>Décisions proposées</h2>
-<p class="f-muted">1. L’état sous le nom est la phrase du Diagnostic de la même cause, SANS le préfixe « Moteur de route : » (le nom du pli le dit déjà) et sans le remède « script ». 2. Un module posé mais pas encore chargé dit sa phrase de réussite à la place de l’état du Diagnostic (celui-ci, lu une fois par démarrage, dirait encore « pas de module compilé » : faux). 3. Le remède d’un module livré non reconnu est « Reprenez-le sur la page de la version » (celui de la console, « Réinstallez la suite », est de la forme installée). 4. Pas de bouton grisé « aucun fichier » : le bouton reste actif et le refus est la notification de ta liste. 5. Le redémarrage : la phrase de la mise à jour de la suite existe (« Suite passée à {v} : fermez la fenêtre du lanceur, puis relancez lancer.cmd. ») mais elle dit une version et un script ; je garde la tienne, indépendante du système. 6. « Choisir le fichier… » : le module est reconnu à son CONTENU (zip de deux membres, manifeste) par le lanceur, jamais à son nom.</p>
+<h2>Décisions de l’ergonome (31 déc. 2026)</h2>
+<p class="f-muted">1. L’état sous le nom est la phrase du Diagnostic de la même cause, sans le préfixe « Moteur de route : » et sans le remède « script ». 2. Module posé mais pas encore chargé : sa phrase de réussite tient lieu d’état ; module chargé : « Module compilé (Rust). » sous le nom, « Module compilé en place. » dans le corps, sans bouton. 3. Module non reconnu : « Python. Le module compilé livré n’est pas reconnu : il n’est pas chargé. » + « Reprenez-le sur la page de la version. » 4. Cinq refus ; pas de pli sans module pour ce système. 5. Le bouton reste actif sans fichier, le refus est une notification. 6. Redémarrage : sa phrase, indépendante du système. 7. Un seul lieu pour le jugement du zip et le refus de la forme installée (le verbe) ; le transport borné du fichier choisi est celui qui existe (le dépôt d’AeroDB), jamais un second chemin. Place et niveau : sous « Route (RAD, points FRA) », niveau 2, sous réserve de la capture.</p>
 </body>
 </html>
