@@ -8913,6 +8913,7 @@ export async function mount(el, ctx) {
     fleet: () => self.coFleet?.aircraft || [],
     personal: () => self.coFleet?.personal || [], // la flotte « Personnel » (une autre compagnie courante)
     registry: AF.registryHook(ctx, tt), // le registre français, à la sortie du champ (modules/aircraft/registry_ask.js)
+    registryRows: AF.registryRowsHook(ctx, tt), // et en complétion, dès « F » et deux lettres
     // « Créer la fiche ZZZC » (un type que rien ne connaît) : la création préremplie de Maintenance › Fiches (SOG-0872, new=<type>)
     createHref: code => `?app=maintenance#aircraft?new=${encodeURIComponent(code)}`
   });

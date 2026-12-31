@@ -53,6 +53,10 @@ export async function readCoFleet(ctx) {
 export const registryHook = (ctx, tt) => REGA.createRegistryHook(ctx, {
   tt
 });
+/** Le crochet host.registryRows du champ commun : le registre en complétion (registry_ask.createRegistryRowsHook). */
+export const registryRowsHook = (ctx, tt) => REGA.createRegistryRowsHook(ctx, {
+  tt
+});
 /** L'aéronef d'une proposition du registre touchée, gardé dans la flotte « Personnel » (immatriculation et type de la base) ; faux sinon. */
 export const keepPicked = (ctx, hit, tt) => hit?.source === 'registry' ? REGA.keepPersonal(ctx, {
   registration: hit.registration,

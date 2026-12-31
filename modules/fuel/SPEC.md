@@ -529,7 +529,12 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   its tap enters the flight and keeps the aircraft in the pilot's « Personnel » fleet, proposed afterwards with « personnel » (`host.personal`) —
   a fleet file not read on the device (offline, queued, broken) is never rewritten and a notification says so (K3554);
   no type recognised: the register line and « Créer F-XXXX — Compagnie › Flotte »; the register not deposited: its sentence and the link
-  to Données, once per mount (K3551–K3553). Choosing writes `aircraft().aircraftOf(hit)`
+  to Données, at each exit of the field (K3551–K3553, K3651). In completion (the user, 31 Dec 2026: « il faut le faire en complétion, pas en
+  appuyant sur entrée »): « F » and two to four letters ask the register for the registrations that START so, 5 at most (`host.registryRows`,
+  `registry_ask.createRegistryRowsHook`), given as the exit gives them, the full registration with its line under the field; the register not
+  deposited: « non déposé » and its link; a file that cannot be read: « pas pu être lu » (« Réessayer » with a launcher) — never the same
+  sentence (the ergonomist); another text, or a launcher that refuses the question (a verb without `prefix`), says nothing (K3647; the list:
+  Frame, K3653–K3655). Choosing writes `aircraft().aircraftOf(hit)`
   into the current flight. No default sheet: a flight without aircraft takes the last one chosen on the device
   (`cache/fuel/last_aircraft.json`), first in the empty search. The quote says the origin of its cruise flow (this flight's entry, the
   sheet's RPM table or cruise flow, Poll-Schumann, SimBrief, the type estimate) and whether it is approximate (no case).

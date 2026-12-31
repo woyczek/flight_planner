@@ -24857,3 +24857,61 @@ def k3642(c):
     c.shot(f'K3642_illisible_{c.width}.png')
     c.check_errors()
 
+
+# the completion hook of the French register, alone (modules/aircraft/registry_ask.js createRegistryRowsHook): invented registrations, an invented type base
+_K3647_JS = """async () => {
+  const R = await import('/modules/aircraft/registry_ask.js');
+  const cols = ['IMMATRICULATION', 'CONSTRUCTEUR', 'MODELE', 'NUMERO_SERIE', 'AERODROME_ATTACHE'];
+  const doc = { schema: 1, date: '2026-10-01', columns: cols, rows: [['F-XQRA', 'XQAERO', 'XQ 41', '1', ''], ['F-XQRB', 'XQAERO', 'XQ 41', '2', ''],
+    ['F-XQSA', 'XQAERO', 'XQ 41', '3', ''], ['F-XWAA', 'XQAERO', 'XQ 41', '4', '']] };
+  const aerodb = { aircraft: () => ({ searchTypes: q => q === 'XQ41' || q === '41' ? [{ code: 'XQ41', label: 'XQAERO XQ 41' }] : [] }) };
+  const tt = (m, v = {}) => m[0].replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
+  const phone = docs => { const reads = []; return { reads, ctx: { lang: () => 'fr', aerodb, data: { get: p => (reads.push(p), p in docs ? docs[p] : null) } } } };
+  const out = {};
+  // the phone, the published register: the prefix, the full registration, another text
+  let P = phone({ 'registry/fr_immat.json': doc }), h = R.createRegistryRowsHook(P.ctx, { tt });
+  const two = await h('fxq');
+  out.prefix = (two.hits || []).map(x => x.key);
+  out.prefixLine = 'line' in two;
+  const full = await h('F-XQRA');
+  const sp = s => String(s || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ');
+  out.full = [(full.hits || []).map(x => x.key), sp(full.line?.says), sp(full.line?.take)];
+  out.other = [await h('qqqq'), await h('F-X'), await h('FXQRAB'), P.reads.filter(p => p === 'registry/fr_immat.json').length];
+  // no file on the device: « non déposé »; a file of another form: « pas pu être lu », no « Réessayer » without a launcher
+  P = phone({}); out.absent = await R.createRegistryRowsHook(P.ctx, { tt })('FXQ');
+  P = phone({ 'registry/fr_immat.json': { columns: ['X'], rows: 'no' } }); out.unread = await R.createRegistryRowsHook(P.ctx, { tt })('FXQ');
+  // the launcher: the question it gets, its absent, its unreadable (with « Réessayer », asked again), a refusal (said nothing)
+  const jobs = []; let answer = { ok: true, rows: [{ reg: 'F-XQRB', maker: 'XQAERO', model: 'XQ 41', base: '' }], date: '2026-10-01', source: 'x' };
+  const L = { lang: () => 'fr', aerodb, launcher: { job: async (route, body) => (jobs.push(body.args), { result: answer }) } };
+  h = R.createRegistryRowsHook(L, { tt });
+  out.lrows = (await h('F-XQR')).hits.map(x => x.key);
+  out.largs = jobs[0];
+  answer = { ok: true, unreadable: true }; const u1 = await h('F-XQS'); const u2 = await h('F-XQS');
+  out.lunread = [u1.says, u1.retry, jobs.length];
+  answer = { ok: true, absent: true }; out.labsent = (await h('F-XW')).absent?.text;
+  answer = { ok: false, error: 'bad args' }; out.lrefused = await h('F-XZ');
+  return out;
+}"""
+
+
+@case('K3647', 'The French register in completion, the hook of the screens: « F » and two to four letters ask for the registrations that START so (5 at most) and '
+      'give them as the exit of the field does (one line per type of the base; the full registration also gives the line under the field); no file on the device '
+      'gives « non déposé » and its link, a file that cannot be read « pas pu être lu » (« Réessayer » with a launcher only, asked again); another text, or a '
+      'launcher that refuses the question, gives nothing; the question to the launcher says `prefix`', 'F', tags=('fuel', 'aircraft'), designs=('standard',),
+      rule="The user, 31 Dec 2026 (« il faut le faire en complétion, pas en appuyant sur entrée ») by the ergonomist (« pas pu lire n'est pas absent »); Frame "
+           "poses the list (K3653-K3655); BUGS the verb's `prefix` and `unreadable`; invented data; red before: no such hook")
+def k3647(c):
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    o = c.js(_K3647_JS)
+    c.eq([o['prefix'], o['prefixLine']], [['regfr:F-XQRA:XQ41', 'regfr:F-XQRB:XQ41', 'regfr:F-XQSA:XQ41'], False],
+         'F-XQ: the three registrations that start so, F-XWAA not; no line under the field for a prefix', what='prefix')
+    c.eq(o['full'], [['regfr:F-XQRA:XQ41'], 'F-XQRA : XQ41 · XQ 41 · constructeur non précisé (registre français).', 'Prendre F-XQRA'],
+         'the full registration: its line and the sentence under the field (a maker on fewer than ten aircraft is not kept by the published register)', what='full')
+    c.eq(o['other'], [{}, {}, {}, 1], 'another text asks nothing; the published register read once', what='other')
+    c.eq(o['absent'], {'absent': {'text': 'Registre français non déposé sur ce poste.', 'link': 'Le déposer dans Données', 'href': '?app=maintenance#data?registry=1'}},
+         'no file on the device: « non déposé » and its link', what='absent')
+    c.eq(o['unread'], {'says': 'Le registre français n’a pas pu être lu.'}, 'a file of another form: « pas pu être lu », no « Réessayer » on the phone', what='unreadable')
+    c.eq([o['lrows'], o['largs']], [['regfr:F-XQRB:XQ41'], {'reg': 'F-XQR', 'prefix': True, 'limit': 5}], 'the launcher: asked with prefix, 5 rows', what='launcher')
+    c.eq(o['lunread'], ['Le registre français n’a pas pu être lu.', True, 3], 'the launcher could not read: the sentence and « Réessayer », asked again', what='launcher unreadable')
+    c.eq([o['labsent'], o['lrefused']], ['Registre français non déposé sur ce poste.', {}], 'the launcher: absent; a refusal says nothing', what='launcher absent')
+

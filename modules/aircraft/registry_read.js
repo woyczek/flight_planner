@@ -7,7 +7,7 @@
 //   REG_PATH, REG_COLUMNS, REG_CREDIT, MODELS_PATH
 //   rebuildRegistry(doc) → { rows: [[reg, maker, model, serial, base]], date } | null (un fichier d'une autre forme)
 //   rebuildModels(doc, reb) → Map « constructeur\0modèle » → [codes OACI] | null : la table « modèle du registre → codes candidats » (lot 5a)
-//   lookupRegistry(reb, { reg, type }, limit, models?) → { rows: [{ reg, maker, model, serial, base, codes? }], truncated }
+//   lookupRegistry(reb, { reg, type, prefix }, limit, models?) → { rows: [{ reg, maker, model, serial, base, codes? }], truncated }
 //   normReg(s) : l'immatriculation sans tiret ni espace, en majuscules
 
 /** Le fichier publié, sous le dépôt des données. */
@@ -120,10 +120,12 @@ export function rebuildModels(doc, reb) {
 }
 
 /** Les lignes d'une immatriculation (avec ou sans tiret), ou d'un type (tous les mots dans constructeur + modèle : « cessna 172 »),
- *  `limit` au plus ; truncated : il y en avait davantage. La même recherche que le verbe aircraft/registry du lanceur. */
+ *  `limit` au plus ; truncated : il y en avait davantage. La même recherche que le verbe aircraft/registry du lanceur. `prefix` (la
+ *  complétion du champ commun, l'utilisateur, 31 déc. 2026) : les immatriculations qui COMMENCENT par `reg`, tiret retiré. */
 export function lookupRegistry(reb, {
   reg = '',
-  type = ''
+  type = '',
+  prefix = false
 } = {}, limit = 50, models = null) {
   const out = [],
     want = reg ? normReg(reg) : '',
@@ -134,7 +136,7 @@ export function lookupRegistry(reb, {
     truncated: false
   };
   for (const r of reb.rows) {
-    if (want && normReg(r[0]) !== want) continue;
+    if (want && (prefix ? !normReg(r[0]).startsWith(want) : normReg(r[0]) !== want)) continue;
     if (words.length) {
       const hay = `${r[1]} ${r[2]}`.toLowerCase();
       if (!words.every(w => hay.includes(w))) continue;

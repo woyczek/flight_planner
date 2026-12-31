@@ -11,8 +11,9 @@
 //   REG_TX : les mots du registre (ceux de la Flotte, une seule définition) ; REG_DATA_HREF : « Le déposer dans Données »
 //   regOfQuery(q) → « F-BHHH » d'un texte en forme d'immatriculation, '' sinon ; frenchReg(q) → la forme française complète, '' sinon
 //   regKey(args), regText(v, n), regRow(r) : la clé d'une question, un texte borné, une ligne du contrat
-//   publishedRegistry(ctx) → Promise<registre reconstruit | null> (lu une fois par contexte)
-//   askRegistry(ctx, { reg } | { type }) → Promise<{ rows, source, date, truncated } | { absent: true, rows: [] } | null>
+//   publishedRegistry(ctx) → Promise<registre reconstruit | null> (lu une fois par contexte ; publishedWhy(ctx) : 'absent' | 'unreadable')
+//   askRegistry(ctx, { reg [, prefix] } | { type }) → Promise<{ rows, source, date, truncated } | { absent: true, rows: [] }
+//     | { unreadable: true, rows: [] } (la complétion seule) | null>
 //   typeCandidates(ctx, row) → Promise<[{ code, label }]> : les types de la base dont le libellé porte EXACTEMENT un mot du modèle
 //   regLabel(tt, row), regDate(lang, d), regSays(tt, lang, row, date) : les mots d'une ligne
 //   personalFleetPath(ctx) → le fichier de la flotte « Personnel » du pilote, '' sans trigramme ; personalFleet(ctx) → ses aéronefs lus
@@ -21,6 +22,7 @@
 //     copie faite d'après un fichier pas lu gagnerait le fichier entier à la synchronisation) (un fichier illisible n'est jamais
 //     réécrit ; déjà là : rien n'est écrit)
 //   createRegistryHook(ctx, { tt, lang, level }) → host.registry(reg) du champ commun
+//   createRegistryRowsHook(ctx, { tt }) → host.registryRows(text) : le registre en complétion (« F » et deux à quatre lettres)
 import * as RR from './registry_read.js';
 import * as FL from './fleet.js';
 
@@ -86,6 +88,7 @@ export const frenchReg = q => {
 };
 /** Une clé de question au registre ; null si la question n'a pas la forme que le verbe accepte (rien n'est alors demandé). */
 export function regKey(args) {
+  if (args.prefix) return /^F-?[A-Z]{2,4}$/.test(args.reg || '') ? `p:${args.reg.replace(/-/g, '')}` : null;
   if (args.reg) return /^[A-Z0-9 -]{2,12}$/.test(args.reg) ? `r:${args.reg.replace(/-/g, '')}` : null;
   const t = String(args.type || '').trim().toLowerCase().replace(/\s+/g, ' ');
   return t.length >= 3 && t.length <= 60 && /^[\p{L}\p{N}_ .+/-]+$/u.test(t) ? `t:${t}` : null;
@@ -104,21 +107,33 @@ export function regRow(r) {
   };
 }
 
-/** Le registre publié reconstruit, une fois par contexte de montage ; null s'il est absent ou d'une autre forme. */
-const PUB = new WeakMap();
+/** Le registre publié reconstruit, une fois par contexte de montage ; null s'il est absent ou d'une autre forme. Pourquoi il manque
+ *  (l'ergonome, 31 déc. 2026 : « pas pu lire » n'est pas « absent ») : 'absent', aucun fichier sur l'appareil ; 'unreadable', un fichier
+ *  d'une autre forme ou une lecture qui a échoué. */
+const PUB = new WeakMap(),
+  WHY = new WeakMap();
 export function publishedRegistry(ctx) {
-  if (!PUB.has(ctx)) PUB.set(ctx, Promise.resolve().then(() => ctx.data?.get?.(RR.REG_PATH)).then(doc => RR.rebuildRegistry(doc)).catch(
-    () => null));
+  if (!PUB.has(ctx)) PUB.set(ctx, Promise.resolve().then(() => ctx.data?.get?.(RR.REG_PATH)).then(doc => {
+    const reb = RR.rebuildRegistry(doc);
+    if (!reb) WHY.set(ctx, doc == null ? 'absent' : 'unreadable');
+    return reb;
+  }).catch(() => (WHY.set(ctx, 'unreadable'), null)));
   return PUB.get(ctx);
 }
+export const publishedWhy = ctx => WHY.get(ctx) || '';
 /** La réponse du registre publié, dans la forme de celle du verbe ; null sans registre publié lisible. */
 async function fromPublished(ctx, args, key) {
   const reb = await publishedRegistry(ctx);
-  if (!reb) return null;
+  // la complétion dit pourquoi (pied de liste « non déposé » / « pas pu être lu ») ; la sortie du champ garde « pas pu être lu »
+  if (!reb) return args.prefix ? {
+    [publishedWhy(ctx) || 'unreadable']: true,
+    rows: []
+  } : null;
   const models = await Promise.resolve().then(() => ctx.data?.get?.(RR.MODELS_PATH)).then(doc => RR.rebuildModels(doc, reb)).catch(() =>
       null),
     res = RR.lookupRegistry(reb, args.reg ? {
-      reg: args.reg
+      reg: args.reg,
+      prefix: !!args.prefix
     } : {
       type: key.slice(2)
     }, args.reg ? 5 : 50, models);
@@ -141,7 +156,10 @@ export async function askRegistry(ctx, args) {
         verb: 'registry',
         args: {
           ...(args.reg ? {
-            reg: args.reg
+            reg: args.reg,
+            ...(args.prefix ? {
+              prefix: true
+            } : {})
           } : {
             type: key.slice(2)
           }),
@@ -149,11 +167,13 @@ export async function askRegistry(ctx, args) {
         }
       }),
       x = r?.result;
-    if (!x || typeof x !== 'object' || x.ok !== true) return null;
-    return x.absent === true ? {
-      absent: true,
+    if (!x || typeof x !== 'object' || x.ok !== true)
+      return null; // un refus (un verbe qui ne connaît pas encore `prefix`) : rien n'est dit
+    if (x.absent === true || args.prefix && x.unreadable === true) return {
+      [x.absent === true ? 'absent' : 'unreadable']: true,
       rows: []
-    } : {
+    };
+    return {
       rows: (Array.isArray(x.rows) ? x.rows : []).slice(0, 200).map(regRow).filter(Boolean),
       source: regText(x.source, 80),
       date: /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || '')) ? x.date : '',
@@ -271,6 +291,42 @@ export async function personalFleet(ctx) {
   })).filter(a => /^[A-Z0-9-]{2,12}$/.test(a.registration));
 }
 
+/** Une ligne du registre que la base sait rattacher à un ou plusieurs types : `hits` (une proposition par type candidat) et `line` (la
+ *  phrase sous le champ, avec « Prendre » pour un seul) ; null quand aucun type n'est reconnu. La sortie du champ et la complétion
+ *  (createRegistryRowsHook) en font les mêmes propositions. */
+async function rowAnswer(ctx, tt, row) {
+  const codes = await typeCandidates(ctx, row),
+    name = regLabel(tt, row);
+  if (codes.length) return {
+    // la ligne sous le champ quand le pilote l'a quitté (l'ergonome, 31 déc. 2026)
+    line: codes.length === 1 ? {
+      says: tt(REG_TX.regOne, {
+        reg: row.reg,
+        type: codes[0].code,
+        label: name
+      }),
+      take: tt(REG_TX.regTake, {
+        reg: row.reg
+      })
+    } : {
+      says: tt(REG_TX.regWhich, {
+        reg: row.reg,
+        label: name
+      })
+    },
+    hits: codes.map(c => ({
+      kind: 'aircraft',
+      source: 'registry',
+      key: `regfr:${row.reg}:${c.code}`,
+      registration: row.reg,
+      type: c.code,
+      // un seul candidat : le libellé du registre ; plusieurs : celui de la base, pour que le choix soit éclairé (l'ergonome)
+      label: codes.length === 1 ? name : c.label || name,
+      name: c.label || name
+    }))
+  };
+  return null;
+}
 /** Le crochet host.registry(reg) du champ commun : une question par immatriculation et par montage, posée à la SORTIE du champ (le
  *  champ l'appelle). Rend { hits, says, create, absent } : `hits`, une ligne choisissable par type candidat (source 'registry') ;
  *  `says`, la ligne du registre quand aucun type n'est reconnu, avec `create` (« Créer F-BHHH — Compagnie › Flotte ») ; `absent`, la
@@ -321,37 +377,7 @@ export function createRegistryHook(ctx, {
           }),
           create
         };
-        const codes = await typeCandidates(ctx, row),
-          name = regLabel(tt, row);
-        if (codes.length) return {
-          // la ligne sous le champ quand le pilote l'a quitté (l'ergonome, 31 déc. 2026)
-          line: codes.length === 1 ? {
-            says: tt(REG_TX.regOne, {
-              reg: r,
-              type: codes[0].code,
-              label: name
-            }),
-            take: tt(REG_TX.regTake, {
-              reg: r
-            })
-          } : {
-            says: tt(REG_TX.regWhich, {
-              reg: r,
-              label: name
-            })
-          },
-          hits: codes.map(c => ({
-            kind: 'aircraft',
-            source: 'registry',
-            key: `regfr:${r}:${c.code}`,
-            registration: r,
-            type: c.code,
-            // un seul candidat : le libellé du registre ; plusieurs : celui de la base, pour que le choix soit éclairé (l'ergonome)
-            label: codes.length === 1 ? name : c.label || name,
-            name: c.label || name
-          }))
-        };
-        return {
+        return (await rowAnswer(ctx, tt, row)) || {
           says: regSays(tt, ctx.lang?.() || 'fr', row, v.date),
           create
         };
@@ -361,4 +387,54 @@ export function createRegistryHook(ctx, {
   /** « Recherche dans le registre français… », dit là où la réponse viendra. */
   hook.waitText = () => tt(REG_TX.regWait);
   return hook;
+}
+
+/** host.registryRows(text) du champ commun : le registre français EN COMPLÉTION (l'utilisateur, 31 déc. 2026 : « il faut le faire en
+ *  complétion, pas en appuyant sur entrée. Si le registre manque […], on affiche rapidement le lien pour aller le chercher »). « F » et
+ *  deux à quatre lettres (tiret ou non) : les immatriculations qui commencent ainsi, 5 au plus, rendues comme celles de la sortie du
+ *  champ (`hits`, et `line` pour l'immatriculation complète) ; `absent` (« non déposé » et le lien « Données ») ; « pas pu être lu »
+ *  (`says`, et `retry` avec un lanceur) ; {} pour tout autre texte ou un refus du lanceur (rien n'est dit en frappe). Une réponse
+ *  gardée par préfixe ; une réponse qui n'a pas abouti sera redemandée. Le champ pose une question à la fois, la dernière gagne. */
+export function createRegistryRowsHook(ctx, {
+  tt
+}) {
+  const kept = new Map();
+  return text => {
+    const m = /^F-?([A-Z]{2,4})$/.exec(String(text || '').trim().toUpperCase());
+    if (!m) return Promise.resolve({});
+    const p = `F-${m[1]}`;
+    if (!kept.has(p)) kept.set(p, (async () => {
+      const v = await askRegistry(ctx, {
+        reg: p,
+        prefix: true
+      }).catch(() => null);
+      if (!v || v.unreadable) kept.delete(p); // redemandée à la frappe suivante (ou par « Réessayer »)
+      if (!v) return {};
+      if (v.absent) return {
+        absent: {
+          text: tt(REG_TX.regAbsent),
+          link: tt(REG_TX.regDataLink),
+          href: REG_DATA_HREF
+        }
+      };
+      if (v.unreadable) return {
+        says: tt(REG_TX.regUnread),
+        ...(typeof ctx.launcher?.job === 'function' ? {
+          retry: true
+        } : {})
+      };
+      const out = {
+        hits: []
+      };
+      for (const row of v.rows.slice(0, 5)) {
+        const a = await rowAnswer(ctx, tt, row);
+        if (!a) continue;
+        out.hits.push(...a.hits);
+        if (m[1].length === 4 && RR.normReg(row.reg) === RR.normReg(p)) out.line = a
+          .line; // le texte complet : la sortie ne redemande rien
+      }
+      return out;
+    })());
+    return kept.get(p);
+  };
 }
