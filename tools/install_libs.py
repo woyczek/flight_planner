@@ -409,7 +409,7 @@ def _propose(lang, ask, out, have_of, run, admin, version, managed, tty, state, 
     return 0
 
 
-def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, admin=None, version=None, managed=None, pip_of=None, platform=None):
+def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, admin=None, version=None, managed=None, pip_of=None, platform=None, tty=None, flush=None):
     ap = argparse.ArgumentParser(description='Installe les bibliothèques Python en option de la suite (tools/requirements-optional.txt).')
     ap.add_argument('--dry-run', action='store_true', help='affiche ce qui serait lancé, ne lance rien')
     ap.add_argument('--allow-pip-config', action='store_true', help='lève --isolated : pip lit alors sa configuration et ses variables PIP_*')
@@ -420,6 +420,8 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
     if args.propose:
         return propose(lang=lang, ask=ask, out=out, have_of=have_of, run=run, admin=admin, version=version, managed=managed, pip_of=pip_of, platform=platform)
     L = LANGS.index(lang)
+    tty = (sys.stdin.isatty() and sys.stdout.isatty()) if tty is None else tty      # Entrée = oui ne vaut que pour une ligne lue sur un terminal
+    flush = flush_pending if (flush is None and ask is input) else flush
 
     def say(key, **kw):
         out(M[key][L].format(**kw))
@@ -465,44 +467,72 @@ def main(argv=None, *, run=subprocess.run, ask=input, out=print, have_of=None, a
     for g in groups:
         title = TITLES.get(g['id'], (g['id'],) * 4)[L]
         rows = plan(g, have)
-        out('')
-        say('group', title=title)
-        for pkg, ver, state, todo in rows:
-            out(M['row'][L].format(name=pkg[0], have=ver or M['none'][L], want=optional_libs.spec(pkg)[len(pkg[0]):], todo=M['do_' + todo][L]))
+        short = g['id'] == 'pdf' and not args.dry_run      # 31 déc. 2026 : le groupe PDF a la forme courte du démarrage (une phrase, la question seule, « O » pour défaut) ; le détail est derrière « d »
+
+        def details():
+            out('')
+            say('group', title=title)
+            for pkg, ver, state, todo in rows:
+                out(M['row'][L].format(name=pkg[0], have=ver or M['none'][L], want=optional_libs.spec(pkg)[len(pkg[0]):], todo=M['do_' + todo][L]))
+        if not short:
+            details()
         olds = [(pkg, ver) for pkg, ver, state, _todo in rows if state == 'old']
         if olds:      # SOG-0754 : sous le plancher de sécurité, dit AVANT la question et en bandeau, pas seulement dans la colonne « à mettre à jour »
             banner([M['alert_old'][L].format(name=pkg[0], have=ver, want='>=' + pkg[1]) for pkg, ver in olds])
         lo, hi = python_floor.OCR_PYTHON
         if g['id'] == 'ocr' and not lo <= version[:2] <= hi:      # I79 : le groupe OCR (rapidocr-onnxruntime, requires_python <3.13) ne s'installerait pas : il n'est pas proposé
             not_offered.add(g['id'])
+            if short:
+                details()
             say('python_range', title=title, lo='.'.join(map(str, lo)), hi='.'.join(map(str, hi)), v='.'.join(map(str, version[:3])))
             continue
         specs = [optional_libs.spec(pkg) for pkg, _v, _s, todo in rows if todo in ('install', 'upgrade')]
         if not specs:
+            if short:
+                details()
             say('nothing', title=title)
             continue
         if not pip_here:
             pip_here.append((pip_of or (lambda: pip_present(version=version)))())
+        if not pip_here[0] and short:
+            details()
         if not pip_here[0]:      # pip absent : ni question ni commande (même avec --dry-run) ; le bandeau le dit, le code est NO_PIP (ni échec de pip ni refus)
             out('')
             banner([M[no_pip_key(platform)][L]])
             return NO_PIP
-        say('source', index=INDEX)
+        if not short:
+            say('source', index=INDEX)
         cmd = pip_command(specs, isolated=isolated, version=version, target=target)
         if args.dry_run:
             say('dry')
             out('  ' + ' '.join(f'"{x}"' if any(ch in x for ch in ' <>') else x for x in cmd))      # pour l'AFFICHAGE seulement (copiable) : la commande lancée est la liste, jamais passée à un shell
             continue
-        if g['id'] in OPTIONAL:
-            say('ocr_note')      # la seconde question : elle dit que les cartes n'en dépendent pas, et qu'Entrée suffit
-        answer = ''
-        try:
-            answer = ask(M['ask'][L].format(title=title)).strip().lower()
-        except (EOFError, KeyboardInterrupt):
+        if short:
+            out('')
+            say('prop_say')
+            while True:
+                answer = ask_within(M['prop_ask'][L], None, ask, flush)      # None : fin de saisie ou interruption ; « » : une VRAIE touche Entrée (sur un terminal seulement)
+                if answer is not None and answer.strip().lower() == 'd':
+                    details()
+                    say('source', index=INDEX)
+                    continue
+                break
+            if not (accepts(answer, YES[lang]) and (answer != '' or tty)):
+                say('prop_silence' if answer is None else 'skipped', title=title)
+                continue
+            details()      # le consentement éclairé : à la demande AVANT, et toujours PENDANT
+            say('source', index=INDEX)
+        else:
+            if g['id'] in OPTIONAL:
+                say('ocr_note')      # la seconde question : elle dit que les cartes n'en dépendent pas, et qu'Entrée suffit
             answer = ''
-        if answer not in YES[lang]:
-            say('skipped', title=title)
-            continue
+            try:
+                answer = ask(M['ask'][L].format(title=title)).strip().lower()
+            except (EOFError, KeyboardInterrupt):
+                answer = ''
+            if answer not in YES[lang]:
+                say('skipped', title=title)
+                continue
         work = tempfile.mkdtemp(prefix='suite-libs-')      # un dossier courant VIDE pour pip, effacé après le passage
         try:
             r = run(cmd, cwd=work, env=clean_env(), stdin=subprocess.DEVNULL)

@@ -12631,15 +12631,38 @@ def k3285(c):
     c.ok(any(IL.sys.executable in x for x in r['out'][:first]) and any('PyPI' in x for x in r['out'][:first]) and any('--user' in x or 'utilisateur' in x or 'compte' in x for x in r['out'][:first]), r['out'][:first], 'the details name the interpreter, the origin (PyPI) and the destination, BEFORE the answer')
     r = offer(['d', 'n'])
     c.eq((r['runs'], r['declined'], len(r['asked'])), (0, True, 2), '« d » then « n »: refused after having seen the details', what='d then n')
-    # the groups of installer_bibliotheques are UNCHANGED: « [o/N] », Enter refuses (the optical group says « Entrée suffit pour le passer »)
-    asked, runs = [], []
+    # installer_bibliotheques (run on purpose): the PDF group has the SAME short form (Enter = yes on a terminal only), the optical group keeps « [o/N] » and « Enter passes it »
+    def groups(answers, tty=True, flush=True):
+        asked, runs, out, ev = [], [], [], []
+        it = iter(answers)
 
-    def ask_group(q):
-        asked.append(q)
-        return ''
-    IL.main(['--lang', 'fr'], run=lambda cmd, **kw: (runs.append(cmd), subprocess.CompletedProcess(cmd, 0))[1], ask=ask_group, out=lambda *_: None, have_of=lambda names: {n: None for n in names}, admin=False,
-            version=(3, 12, 8), managed=False, pip_of=lambda: True, platform='linux')
-    c.eq((len(asked), len(runs), all('[o/N]' in q for q in asked)), (2, 0, True), 'the groups of installer_bibliotheques: Enter still refuses, « [o/N] » stays (the pilot launched this tool on purpose)', what='groups')
+        def ask_group(q):
+            asked.append(q)
+            ev.append('ask')
+            a = next(it, EOFError())
+            if isinstance(a, BaseException):
+                raise a
+            return a
+        IL.main(['--lang', 'fr'], run=lambda cmd, **kw: (runs.append(cmd), subprocess.CompletedProcess(cmd, 0))[1], ask=ask_group, out=out.append, have_of=lambda names: {n: None for n in names}, admin=False,
+                version=(3, 12, 8), managed=False, pip_of=lambda: True, platform='linux', tty=tty, flush=(lambda: ev.append('flush')) if flush else None)
+        return asked, len(runs), out, ev
+    q_pdf = 'Les installer maintenant ? [O/n]   (d : détails) '
+    asked, nruns, out, ev = groups(['', ''])
+    c.eq((asked[0], len(asked), nruns, '[o/N]' in asked[1]), (q_pdf, 2, 1, True), 'the PDF group: the question alone, Enter installs it; the optical group asks « [o/N] » and Enter passes it', what='groups enter')
+    c.eq((say['fr'] in out, ev[:2]), (True, ['flush', 'ask']), 'the sentence comes first, the pending input is flushed before the question', what='groups sentence')
+    rowsof = lambda out: sum(bool(re.search(r'\bpypdf\b', x)) for x in out)      # the lines that list the package (the details; the final check says it too)
+    base_no = rowsof(groups(['n', ''])[2])
+    base_yes = rowsof(groups(['', ''])[2])
+    asked, nruns, out, ev = groups(['d', 'n', ''])
+    c.eq((asked[:2], nruns, rowsof(out) - base_no), ([q_pdf, q_pdf], 0, 1), '« d » lists the group once, then the question again; « n » refuses', what='groups d')
+    asked, nruns, out, ev = groups(['d', 'o', 'o'])
+    c.eq((nruns, rowsof(out) - base_yes), (2, 1), '« d » then yes: the group is listed at « d » (one more time than an Enter straight away); the install says it again as it starts (base_yes already holds that one)', what='groups during')
+    c.ok(base_yes == base_no + 1, (base_yes, base_no), 'accepting lists the group again when the install starts; refusing does not')
+    for label, ans, tty in (('no terminal', [''], False), ('word', ['x'], True), ('eof', [EOFError()], True), ('interrupt', [KeyboardInterrupt()], True)):
+        asked, nruns, out, ev = groups(ans + ['', ''] if label != 'no terminal' else ans + [''], tty=tty)
+        c.eq(nruns, 0 if label != 'no terminal' else 0, f'PDF group, {label}: nothing is installed', what=f'groups {label}')
+    asked, nruns, out, ev = groups(['n', 'o'])
+    c.eq((nruns, '[o/N]' in asked[1]), (1, True), 'the optical group still installs on « o » and keeps its question', what='groups ocr')
 
 
 @case('K3286', 'aircraft/registry, argument `prefix: true` (31 Dec 2026, the user: the aircraft search is a COMPLETION, not an Enter): the registrations that START with the normalised text (at least 3 signs once the dash and spaces are dropped), at most 5 rows, the five columns of the contract and nothing else (no `codes`), read-only, no network; without `prefix` nothing changes; the argument is closed (prefix is exactly true, with a reg, no type, limit 1 to 5)',
