@@ -79,8 +79,8 @@ on the same data. The CPCO (authoring) stays V2 until rebuilt as the third appli
   mission among those matching the current filters, **in three ranks, the first non-empty one wins** (the user, 31 Dec 2026: « en
   priorité les missions non volées », not exclusive): never flown nor dropped by this pilot, then the ones I dropped, then the flown
   ones; uniform within the rank, no weighting. It shows it the same way and offers "Tirer encore" — never a silent auto-start. A drawn
-  card of rank 2 or 3 says it on a grey line under its buttons (« Vous l’aviez abandonnée ; il n’en reste pas d’autre à voler dans ce
-  filtre. Voir » / « Déjà volée, comme toutes les missions de ce filtre. »), no notification. A filter with no mission: the list's
+  card of rank 2 or 3 says it on a grey line under its buttons (« Vous l’aviez abandonnée ; les autres missions de ce filtre sont déjà
+  volées ou abandonnées. Voir » / « Déjà volée, comme toutes les missions de ce filtre. »), no notification. A filter with no mission: the list's
   « Aucune mission ne correspond. » in a notification, nothing drawn. Cases N3, K3547 (lot 2: the mission is shown as a flat summary — title,
   operation, route, aircraft, estimated block, summary, notes — until the reader of § 5).
 - **The mission sheet in two levels** (V3 spec § 10.45, SOG-0051; replaces the flat summary of lot 2). **First page**, seven

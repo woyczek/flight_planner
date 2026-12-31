@@ -284,10 +284,10 @@ const TX = {
   svResume: ['Reprendre', 'Take it back', 'Wieder aufnehmen', 'Retomar'],
   svAbandonedRow: ['abandonnée', 'dropped', 'aufgegeben', 'abandonada'],
   // la ligne grise de la carte tirée, selon son rang (l'utilisateur, 31 déc. 2026) : rang 2 une abandonnée, rang 3 une volée
-  drawRank2: ['Vous l’aviez abandonnée ; il n’en reste pas d’autre à voler dans ce filtre.',
-    'You had abandoned it; no other unflown mission is left in this filter.',
-    'Von Ihnen aufgegeben; in diesem Filter ist keine andere ungeflogene Mission übrig.',
-    'La había abandonado; no queda otra misión sin volar en este filtro.'
+  drawRank2: ['Vous l’aviez abandonnée ; les autres missions de ce filtre sont déjà volées ou abandonnées.',
+    'You had abandoned it; the other missions of this filter are already flown or abandoned.',
+    'Von Ihnen aufgegeben; die anderen Missionen dieses Filters sind bereits geflogen oder aufgegeben.',
+    'La había abandonado; las demás misiones de este filtro ya están voladas o abandonadas.'
   ],
   drawRank3: ['Déjà volée, comme toutes les missions de ce filtre.', 'Already flown, like every mission of this filter.',
     'Bereits geflogen, wie alle Missionen dieses Filters.', 'Ya volada, como todas las misiones de este filtro.'
