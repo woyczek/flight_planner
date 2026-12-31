@@ -229,7 +229,10 @@ export function item15(text, {
     // SOG-1006 : un groupe vitesse-niveau écrit seul n'est plus jeté — en tête, il devient le groupe de tête ; après un point, il s'y attache (groups)
     raw = tokenize(text),
     groups = new Map(),
-    toks = raw.filter((t, i) => t.kind !== 'group' || (groups.set(t, raw.slice(0, i).filter(x => x.kind !== 'group').at(-1) || null),
+    // l'ergonome, 31 déc. 2026 : « VALPE IFR N0140F080 » — le groupe va au POINT qui précède, par-dessus le changement de règle (ENR 1.10 : « VALPE/N0140F080 IFR »)
+    ruleWord = x => x.kind === 'word' && x.form === 'rule',
+    toks = raw.filter((t, i) => t.kind !== 'group' || (groups.set(t, raw.slice(0, i).filter(x => x.kind !== 'group' && !ruleWord(x)).at(-
+        1) || null),
       false)).map(t => {
       if (!JOINED.test(t.id || '')) return t;
       oceanic = true;
@@ -280,12 +283,14 @@ export function item15(text, {
     // SOG-0422 : le groupe vitesse-niveau en vigueur ; un point qui porte le même n'en écrit pas un second
     group = head;
   // les groupes écrits seuls : avant tout point (ou contre le départ), le groupe de tête ; après un point, le sien (une voie ou une procédure n'en porte pas)
-  const after = new Map();
+  const after = new Map(),
+    loose = []; // un groupe seul sans point devant lui (après une voie, une procédure, l'arrivée) : écrit, et refusé (bad) — jamais jeté en silence
   for (const [g, at] of groups) {
     const w = written(g);
     if (!w) continue;
     if (!at || at.kind === 'name' && at.id === D && !toks.includes(at)) head = group = w;
-    else after.set(at, w);
+    else if (toks.includes(at) && !isWay(at, toks.indexOf(at))) after.set(at, w);
+    else loose.push(w);
   }
   toks.forEach((t, i) => {
     const prev = toks[i - 1];
@@ -318,7 +323,7 @@ export function item15(text, {
     sid,
     star,
     // SOG-0422 : la garde générale : un élément hors de la forme OACI (un tiret, une ponctuation, un mot trop long) n'est jamais copié
-    bad: out.filter(w => !ITEM15_WORD.test(w)),
+    bad: [...out.filter(w => !ITEM15_WORD.test(w)), ...loose],
     joined,
     rounded: rounded.slice(0, 6)
   };

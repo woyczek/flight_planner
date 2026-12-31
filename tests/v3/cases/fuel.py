@@ -25367,3 +25367,24 @@ def k3692(c):
     c.eq(got[:3], ['(FPL-XQT12-ZG', 'Z', '(FPL-XQT12-ZG'], 'the three outputs: Z', what='outputs')
     c.eq([groups(got[3]), got[4]], [['N0100VFR', 'N0110VFR', 'IFR', 'N0150F080'], []],
          'item 15 writes every group typed, the copy not blocked', what='item 15')
+
+@case('K3695', 'A speed-level group written ALONE in the middle of the route: after a change of rules (« VALPE IFR N0140F080 ») it goes to the point before, the ICAO form '
+      '« VALPE/N0140F080 IFR » in the three outputs (ENR 1.10: a group alone only at the head of item 15); with no point before it (after an airway) it is never dropped '
+      'in silence: refused (routeword), no Eurocontrol copy, no VATSIM, the route left out of the IVAO link', 'K', tags=('fuel',), designs=('standard',), screens=False,
+      rule='the ergonomist through the relay, 31 Dec 2026 (« LFXC N0120VFR VALPE IFR N0140F080 BELUN LFXD »: the group was lost from the copy); invented identifiers')
+def k3695(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')  # an origin for the import of the pure modules
+    got = c.js("""async () => {
+      const FPL = await import('/modules/fuel/fpl.js'), IV = await import('/modules/fuel/fpl_ivao.js'),
+        C = { q: { cruise: { tas: 110 }, minutes: 95 }, levelFt: 4500 },
+        of = text => FPL.ofFlight({ flight: { planned_at: '2031-03-04T09:35:00Z', aircraft: { type: 'DR40', registration: 'F-XQAB' },
+          route: { dep: 'XQAA', arr: 'XQZZ', text } }, C, id: 'XQT12', A: null }).m;
+      const one = of('XQAA N0120VFR LUGEX IFR N0140F080 TOUXQ XQZZ'), two = of('XQAA LUGEX UN460 N0140F080 TOUXQ XQZZ');
+      const route = m => (m.text.match(/-(N\\d{4}\\S*[^\\n]*)/) || [])[1] || null;
+      return { one: [route(one), one.errors, IV.planOf(one.fields).route], two: [two.errors, two.notes.bad, IV.linkOf(two).gone] } }""")
+    c.eq(got['one'][0].split(' -')[0].strip() if got['one'][0] else None, 'N0120VFR LUGEX/N0140F080 IFR TOUXQ',
+         'the group goes to the point before the change of rules (red before: « N0120VFR LUGEX IFR TOUXQ », the group lost)', what='item 15')
+    c.eq([got['one'][1], got['one'][2]], [[], 'LUGEX/N0140F080 IFR TOUXQ'], 'no error, the same route in the IVAO plan (its head group in the speed and level fields)', what='IVAO')
+    c.eq([got['two'][0], got['two'][1]], [['routeword'], ['N0140F080']], 'after an airway: refused, said (red before: no error, the group lost)', what='loose group')
+    c.eq(got['two'][2], [['routeword']], 'the route left out of the IVAO link, said with its cause', what='IVAO gone')
+
