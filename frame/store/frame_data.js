@@ -554,6 +554,9 @@
   // SOG-0898 : le repère interne du lanceur (.defa_instance, à la racine de data/ et de ses sous-dossiers) n'est un document de personne : jamais écrit, jamais en file, jamais un conflit du pilote
   const launcherMark = path => /(^|\/)\.defa_instance$/.test(String(path));
   const localOnly = path => LOCAL_ONLY.some(p => under(path, p));
+  // device/ est À L'APPAREIL (réglages, clés, identité, usages, niveau : policy cache, jamais envoyé) : un fichier que quelqu'un a commité sous device/ dans le dépôt
+  // partagé n'est JAMAIS lu ici (Sécurisation, 31 déc. 2026 : il déciderait pour qui ne l'a pas écrit) ; ni tiré par un passage, ni par une lecture
+  const deviceOnly = path => under(path, 'device/');
   /** Vrai si un chemin s'écrit en politique « cache » (préfixe déclaré ainsi, ou documents sans trigramme). */
   const isCache = path => localOnly(path) || caches.some(c => under(path, c));
 
@@ -956,7 +959,8 @@
       pending: true,
       at: p.at
     };
-    return d ? {
+    // une copie de device/ tirée du dépôt par une version d'avant (une révision, jamais un document de cache) n'est pas celle de l'appareil
+    return d && !(deviceOnly(path) && d.rev && d.policy !== 'cache') ? {
       text: d.text,
       rev: d.rev,
       cached: true,
@@ -1686,6 +1690,7 @@
   }
   const DETAIL_MS = 1500; // une lecture « avec détail » qui attend plus que cela dit pourquoi (limite, file) sans cesser d'être lue
   function fetchOne(path, policy) {
+    if (deviceOnly(path)) return Promise.resolve(null);
     if (fetching.has(path)) return fetching.get(path);
     const startedAt = Date.now(),
       ctl = new AbortController(),
@@ -2268,6 +2273,7 @@
       old = remote?.tree || {};
     for (const [path, rev] of Object.entries(tree)) {
       if (old[path] === rev && remote?.head) continue;
+      if (deviceOnly(path)) continue;
       const pol = policyOf(path),
         doc = await idb('docs', 'get', path);
       if (!pol || doc?.rev === rev) continue;
