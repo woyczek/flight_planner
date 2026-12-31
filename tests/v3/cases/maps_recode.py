@@ -28230,3 +28230,29 @@ def k3639(c):
         L.farEnd({ x: 100, y: 0 }, { x: -100, y: 0 }, ad, L.DEPART_RATIO)] }""")
     c.eq(r, [1.5, 1, 0, 0], 'departure 1.7:1 → its far end (red before: no ratio for a departure); 2:1 elsewhere → none; equal ends → none', what='ratio')
     c.check_errors()
+
+
+@case('K3640', 'The sheet of a heliport WITHOUT code gives AeroDB\'s block its POSITION with its name, so that the code is linked by the name and the place '
+      '(AeroDBHeli.samePlace, 500 m) and not by the name alone', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule="The ergonomist, 31 Dec 2026 (Bordeaux Pellegrin, the user: « un pilote ne peut pas avoir la vac »): ad_bare.js passes lat and lon to heliportBlock; "
+           "the invented heliport of K2378")
+def k3640(c):
+    ui = {'preset': 'vfr', 'layers': {'vfr': {'adfHeli': True}}}
+    c.open('maps?view=-1.31,47.045,-1.29,47.055', docs=fdocs(flight()) + [['cache/maps/ui.json', ui, 'cache']], flight=False, airfields=True,
+           aero_extra={'aerodromes': _K2378_HELI, 'cells': _COV_CELLS}, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_K184X_IMPORT)
+    c.until("() => (window.__mp.S.adHits || []).some(h => h.a.id === 'HOPITAL INVENTE DE TESTVILLE')", timeout=15000, what='the heliport is drawn (its H)')
+    # what the sheet gives AeroDB's block, recorded on the way (the block itself is AeroDB's, K2397)
+    c.js("""() => { const S = window.__mp.S, A = S.ctx.aerodb;
+      S.ctx = { ...S.ctx, aerodb: new Proxy(A, { get: (o, k) => k === 'heliportBlock' ? (box, x) => (window.__hb = x?.heliport, o.heliportBlock(box, x))
+        : typeof o[k] === 'function' ? o[k].bind(o) : o[k] }) }; return true }""")
+    c.wait(300)
+    h = c.js(_K184X_HIT, 'HOPITAL INVENTE DE TESTVILLE')
+    box = c.js("() => { const b = window.__mp.S.box.getBoundingClientRect(); return [b.left, b.top] }")
+    c.page.mouse.click(box[0] + h['x'], box[1] + h['y'])
+    c.until("() => !!window.__hb", timeout=5000, what='the sheet mounts AeroDB\'s block')
+    c.eq(c.js("() => { const x = window.__hb; return [x.name, x.lat, x.lon] }"), ['HOPITAL INVENTE DE TESTVILLE', 47.05, -1.3],
+         'its name AND its position (red before: the name alone, lat and lon undefined)', what='heliport given')
+    c.check_errors()
+

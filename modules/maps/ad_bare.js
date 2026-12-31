@@ -76,10 +76,12 @@ function heliBlock(b, key) {
   if (!box || typeof A?.heliportBlock !== 'function') return;
   const mine = () => S === me && S.dpanel === 'ad' && S.dkey === key;
   Promise.resolve(A.heliportBlock(box, {
-    heliport: {
+    heliport: { // its position too: AeroDB links a code by the name AND the place (AeroDBHeli.samePlace, 500 m; the ergonomist, 31 Dec 2026, Bordeaux Pellegrin)
       id: b.id,
       icao: b.icao,
-      name: b.name
+      name: b.name,
+      lat: b.lat,
+      lon: b.lon
     },
     tt,
     esc,
