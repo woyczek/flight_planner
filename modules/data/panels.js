@@ -15,6 +15,9 @@ import {
   crowdedHtml
 } from './charts.js';
 import {
+  siaPackageHtml
+} from './sia_package.js'; // la ligne « Paquet eAIP du SIA » (31 déc. 2026)
+import {
   vatsimLineHtml
 } from './vatsim.js';
 import {
@@ -1137,7 +1140,7 @@ function setInner(panel) {
   return `<h2${panel === 'base' ? ' class="f-sr"' : ''}>${esc(tt(ui.title))}</h2>
     ${panel === 'base' ? stateHeadHtml() : upd ? `<h3>${esc(tt(ui.items))}</h3>` : ''}
     ${panel === 'base' ? missingHtml() + countriesHtml() : !upd ? '' : spec.map ? `<div class="d-mapgrid">${zoneMapHtml(panel)}${choiceHtml(panel, frozen())}</div>` : choiceHtml(panel, frozen())}
-    ${panel === 'proc' ? chartsLineHtml() + cacheLineHtml() : ''}
+    ${panel === 'proc' ? chartsLineHtml() + siaPackageHtml() + cacheLineHtml() : ''}
     ${panel === 'base' ? vatsimLineHtml() : ''}
     ${panel === 'vfr' && upd ? fetchPassHtml() : ''}
     ${upd ? verbsHtml(gate, panel, pk) : ''}

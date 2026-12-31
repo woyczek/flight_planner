@@ -14278,3 +14278,82 @@ def k3582(c):
     c.eq(ask(), {**none, 'taken': cyc}, 'the package may have left Downloads: nothing found, the copy of its charts is still said', what='left')
     c.eq((check({'action': 'package'}), check({'action': 'package', 'icao': 'LFRN'}), check({'action': 'package', 'x': 1})), ({'action': 'package'}, None, None), 'the verb takes no argument', what='check')
     d.close()
+
+
+@case('K3658', "The line « SIA eAIP package » of Data (modules/data/sia_package.js, the words of the ergonomist, 31 Dec 2026): it says ONE of four states, never two (not on this workstation yet, found in Downloads, found from a past cycle, charts taken), read from `base/charts { action: 'package' }` and revalidated field by field (a field of another form refuses the whole answer, nothing is said from a half-read answer); the order button is the link to the page of the publisher (fixed https address, a new tab, `noopener noreferrer`), « Prendre le fichier téléchargé » is off while nothing is found or the station is busy (with its cause written) and is the reading of the charts alone (`base/charts-build`, no `proc/fetch`, no network); every text is written in four languages with the same {cycle} in each; the chapter is the one of the line beside it; no observer, no timer, one listener",
+      'K', tags=('data', 'eaip-local'), static=True,
+      rule="the ergonomist, 31 Dec 2026 (the four states and their words; « les trois gestes existants toujours visibles » : the chooser has no reader of a sent file, not-built, not drawn) ; BUGS, written accord for the new files, the entry of the catalogue and the hook line; four languages (CLAUDE.md)")
+def k3658(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    root = c.root
+    rd = lambda f: (root / 'modules' / 'data' / f).read_text(encoding='utf-8')
+    src, panels, ways = rd('sia_package.js'), rd('panels.js'), rd('ways.js')
+    c.ok('chartsLineHtml() + siaPackageHtml() + cacheLineHtml()' in re.sub(r'\s+', ' ', panels), '', 'the panel of the procedures draws the line right under « Cartes du poste » and above the cache line', what='hook')
+    c.ok(not re.search(r'MutationObserver|setInterval|setTimeout|requestAnimationFrame', re.sub(r'/\*[\s\S]*?\*/|//[^\n]*', '', src)), '', 'no observer, no timer: the line is written with its state at the time it is drawn, redrawn only when the state is read', what='no observer')
+    c.eq(len(re.findall(r'addEventListener\(', src)), 1, 'one listener (the click of the button, delegated)', what='listener')
+    c.ok("chap('charts-line'" in src and "SIA_URL = 'https://www.sia.aviation-civile.gouv.fr/" in src, '', 'the chapter of the neighbour line, the address of the publisher fixed in the code (https)', what='fixed')
+    code = re.sub(r'/\*[\s\S]*?\*/|//[^\n]*', '', src)      # the code without its comments
+    c.ok(not re.search(r"proc/fetch|'fetch'|fetch\(", code), '', 'the gesture never asks the network nor proc/fetch', what='no network')
+    c.ok(re.search(r"eaip_fr_package:\s*\{\s*auto: 'page',\s*manual: 'page',\s*folder: 1,\s*choose: 'not-built'\s*\}", ways) is not None, '', 'the four ways of the package: the page of the publisher, the Downloads folder; the chooser has no reader', what='ways')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: the states were not run')
+        return
+    script = r"""
+const fs = require('fs');
+const strip = s => s.replace(/^import\s*(?:\*\s*as\s*\w+|\{[^}]*\})\s*from\s*'[^']+';[^\n]*$/gm, '').replace(/^export /gm, '');
+const rd = f => fs.readFileSync('modules/data/' + f, 'utf8');
+const TXS = new Function(strip(rd('sia_package_texts.js')) + '\nreturn TXS;')();
+const wsrc = strip(rd('ways.js'));
+const W = new Function('sourcesIndex', wsrc + '\nreturn { waysFor, waysParts };')(() => []);
+const tt = (a, v) => a[0].replace(/\{(\w+)\}/g, (m, k) => (v && v[k]) ?? m);
+const S = { ctx: { launcher: {} }, known: ['base/charts', 'base/charts-build'], airac: {}, body: null };
+let busy = false;
+const stubs = {
+  M: { CHARTS: { set: 'base', verb: 'charts-build' }, cycleName: (a, i) => i.slice(2, 4) + i.slice(5, 7) },
+  busyNow: () => busy, esc: x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), frozen: () => false, ROUTE: 'regen/job',
+  get S() { return S; }, serial: f => f(), tt, TX: { pickup: ['Prendre le fichier téléchargé', 'Take', 'Übernehmen', 'Tomar'] }, TXS,
+  chap: (id, h) => h, greyReasonHtml: r => 'grey:' + r, waysFor: W.waysFor, waysParts: W.waysParts, waysWords: () => ({ autoOn: '', autoOff: 'off', delivered: '', page: 'Ouvrir la page de l’éditeur' }),
+  startCharts: async () => {}
+};
+const names = Object.keys(stubs);
+const mod = new Function(...names, strip(rd('sia_package.js')) + '\nreturn { packageOf, stateOf, siaPackageHtml, P };')(...names.map(n => stubs[n]));
+const good = { ok: true, found: true, cycle: '2026-11-26', past: false, taken: null };
+const forms = { good: mod.packageOf(good), none: mod.packageOf({ ok: true, found: false, cycle: null, past: false, taken: null }), taken: mod.packageOf({ ...good, taken: '2026-10-29' }),
+  bad: [null, [], 'x', 3, { ...good, ok: false }, { ...good, found: 1 }, { ...good, cycle: '../x' }, { ...good, cycle: null }, { ...good, found: false }, { ...good, past: 'no' }, { ...good, taken: 5 }, { ...good, taken: '2026-10-2' }, { ok: true }, { ...good, cycle: 'ab'.repeat(500) }].map(x => mod.packageOf(x))};
+const T = (f, p, c, t) => ({ found: f, cycle: c, past: p, taken: t });
+const states = [T(false, false, null, null), T(true, false, '2026-11-26', null), T(true, true, '2026-10-29', null), T(false, false, null, '2026-11-26'), T(true, false, '2026-11-26', '2026-11-26'),
+  T(true, false, '2026-12-24', '2026-11-26'), T(true, true, '2026-10-29', '2026-11-26'), null].map(x => mod.stateOf(x));
+const html = {};
+for (const [k, st] of Object.entries({ none: states[0] && T(false, false, null, null), found: T(true, false, '2026-11-26', null), past: T(true, true, '2026-10-29', null), taken: T(true, false, '2026-11-26', '2026-11-26') })) {
+  Object.assign(mod.P(), { state: st }); busy = false; html[k] = mod.siaPackageHtml(false);
+}
+Object.assign(mod.P(), { state: T(true, false, '2026-11-26', null) }); busy = true; html.busy = mod.siaPackageHtml(false); busy = false;
+S.known = ['base/charts']; html.unknownVerb = mod.siaPackageHtml(false); S.known = []; html.noCharts = mod.siaPackageHtml(false); S.known = ['base/charts', 'base/charts-build'];
+Object.assign(mod.P(), { state: null }); html.unread = mod.siaPackageHtml(false);
+console.log(JSON.stringify({ forms, states, html, langs: Object.fromEntries(Object.entries(TXS).map(([k, v]) => [k, v.map(s => [typeof s, s.length > 5, (s.match(/\{cycle\}/g) || []).length])])) }));
+"""
+    r = subprocess.run([node, '-e', script], cwd=str(root), capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, (r.stderr or r.stdout)[:400], 'the line runs under Node with its imports stubbed', what='node')
+    if r.returncode != 0:
+        return
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    f = out['forms']
+    c.eq(f['good'], {'found': True, 'cycle': '2026-11-26', 'past': False, 'taken': None}, 'a well-formed answer is kept as it is', what='good')
+    c.eq(f['bad'], [None] * len(f['bad']), 'a field of another form (null, a list, ok false, found not a boolean, a cycle that is not a day, found without a cycle, a cycle without found, an oversized text) refuses the whole answer', what='bad')
+    c.eq(out['states'], [['none', None], ['found', '2026-11-26'], ['past', '2026-10-29'], ['taken', '2026-11-26'], ['taken', '2026-11-26'], ['found', '2026-12-24'], ['taken', '2026-11-26'], None],
+         'one state of four, never two: the copy of the package in force is « taken » (the package may have left Downloads: the charts stay), a newer package that waits is « found » again, an older one than the copy is not offered', what='states')
+    h = out['html']
+    for k in ('none', 'found', 'past', 'taken'):
+        c.ok(f'data-sia-state="{k}"' in h[k] and h[k].count('data-sia-text') == 1, '', f'the state « {k} » is drawn once, with its state on the element', what=f'state {k}')
+    c.ok('Le SIA le livre par un panier' in h['none'] and 'href="https://www.sia.aviation-civile.gouv.fr/' in h['none'] and 'target="_blank" rel="noopener noreferrer"' in h['none'], '', 'not on this workstation: the sentence of the basket and the licence, and the link to the page of the publisher in a new tab', what='none link')
+    c.ok('<button' in h['none'] and 'disabled' in h['none'].split('<button')[1].split('>')[0], '', 'nothing found: « Prendre le fichier téléchargé » is off (the sentence above says why)', what='none off')
+    c.ok('cycle 2611' in h['found'] and 'disabled' not in h['found'].split('<button')[1].split('>')[0] and 'data-sia-act="take"' in h['found'], '', 'found in Downloads: the cycle is said by its AIRAC number and the button is on', what='found')
+    c.ok("d’un cycle passé (2610)" in h['past'], '', 'found from a past cycle: said, with its cycle', what='past')
+    c.ok('Cartes du paquet prises (cycle 2611)' in h['taken'], '', 'charts taken: said with the cycle', what='taken')
+    c.ok('disabled' in h['busy'].split('<button')[1].split('>')[0] and 'data-sia-why="busy"' in h['busy'] and 'grey:busy' in h['busy'], '', 'a busy station: the button is off with its cause written', what='busy')
+    c.ok('data-sia-why="unknown-verb"' in h['unknownVerb'], '', 'a launcher that does not know the reading of the charts: off with its cause', what='unknown verb')
+    c.eq((h['noCharts'], h['unread']), ('', '<div data-sia-package hidden></div>'), 'no launcher verb for the charts: no line; a state not read yet: the place only (never « not on this workstation » unread)', what='unread')
+    c.eq({k: [x[0] == 'string' and x[1] and x[2] == (0 if k in ('none', 'nothing') else 1) for x in v] for k, v in out['langs'].items()},
+         {k: [True] * 4 for k in ('none', 'found', 'past', 'taken', 'nothing')}, 'every text is written in four languages, with {cycle} in each where the cycle is said', what='languages')

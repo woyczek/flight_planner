@@ -710,6 +710,8 @@ RULES = [
     ('tools/aero_chart_local.py', ['K3581'], 'The `arrows` of a track found are revalidated in their closed form (check_arrows)'),
     ('frame/aerodb/chart_candidates.js', ['K3581'], 'A track found carries its direction signs placed by the same calage as its segments (arrows: at, azimuth); pieces of one stroke join them'),
     ('tools/aero_chart_local.py', ['K3656', 'K3657'], 'A blank inside the frame of the map (the inset of a hospital heliport chart) is accepted and gets its own plan sheet with no calage; the blanks inside the frame cover half of it at the most, together'),
+    ('modules/data/sia_package.js', ['K3658', 'K3219', 'I'], 'The line « SIA eAIP package » of Data: four states, the link to the publisher, the reading of the charts alone'),
+    ('modules/data/sia_package_texts.js', ['K3658'], 'The words of the SIA eAIP package line, four languages'),
     ('tools/eaip_fr_package.py', ['K3582'], 'The state of the SIA eAIP package for the line of Data, read only: found, cycle, past, taken (no path, no name)'),
     ('tools/regen/base_charts.py', ['K3582'], "`base/charts { action: 'package' }`: the state of the SIA eAIP package, read only, no argument"),
     ('tools/pdf_vac_child.py', ['K2979', 'K1971'], 'The route a legend binds to a drawn track (role, named point) is derived by the child from what the reader returns, never by touching his reader'),

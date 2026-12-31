@@ -110,6 +110,13 @@ export const OWN = Object.freeze({
     folder: 'no-file',
     choose: 'no-file'
   },
+  // le paquet eAIP du SIA (cartes AD 2 et atlas des VAC) : le SIA ne le livre que par un panier avec une licence à accepter (le lien de sa page) ; « Prendre le fichier téléchargé » = base/charts-build ; aucun lecteur d'un envoi choisi
+  eaip_fr_package: {
+    auto: 'page',
+    manual: 'page',
+    folder: 1,
+    choose: 'not-built'
+  },
   // les cartes VAC du SIA : les PDF « AD-2.*.pdf » de Téléchargements ; aucun envoi choisi ne les reconnaît encore
   vac: {
     auto: 'page',
