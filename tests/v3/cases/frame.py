@@ -30785,3 +30785,65 @@ def k3512(c):
     c.until(has, timeout=15000, what='a LACK (why: missing, a country never built), unticked: the block stays')
     tick()
     c.check_errors()
+
+
+_K3650_JS = r"""async () => {
+  const { createAircraftField } = await import('/frame/lib/aircraft_field.js');
+  const root = document.createElement('div');
+  root.innerHTML = '<label><input data-k="zz"></label><div data-acsug hidden></div><div data-acreg hidden></div><button data-away>x</button>';
+  document.body.append(root);
+  const calls = [], says = 'Le registre français n’a pas pu être lu.';
+  let answer = async () => null;
+  const f = createAircraftField({ ctx: { t: r => r[0], lang: 'fr', level: 2, aerodb: { aircraft: () => null } }, body: () => root, gone: () => false,
+    key: 'zz', value: () => 'F-OLDX', pick: () => {}, clear: () => {}, registry: reg => { calls.push(reg); return answer(reg); } });
+  root.addEventListener('click', e => f.onClick(e));
+  const input = root.querySelector('input'), line = root.querySelector('[data-acreg]'), wait = ms => new Promise(r => setTimeout(r, ms));
+  const leave = async (text) => { input.value = text; input.focus(); root.querySelector('[data-away]').focus();
+    await f.onFocusOut({ target: input, relatedTarget: null }); await wait(300); };
+  const out = {};
+  // the pilot has left the field: the sentence, then « Réessayer » when the hook says there is something to retry
+  answer = async () => ({ says, retry: true });
+  await leave('FXQRA');
+  const btn = line.querySelector('button[data-acregretry]');
+  out.left = { text: line.querySelector('p')?.textContent, button: btn?.textContent, kept: input.value };
+  answer = async () => ({ says: 'F-XQRA : ZEPHYR 9' });
+  btn?.click(); await wait(300);
+  out.leftAgain = { calls: calls.slice(), buttons: line.querySelectorAll('button').length, text: line.textContent.trim(), kept: input.value };
+  // no retry flag, or a flag that is not exactly true: the sentence alone
+  for (const [name, r] of [['none', { says }], ['false', { says, retry: false }], ['text', { says, retry: 'true' }]]) {
+    answer = async () => r; await leave('FXQRB'); out[name] = { buttons: line.querySelectorAll('button').length, text: line.querySelector('p')?.textContent };
+  }
+  // the pilot is still in the field (Enter): « Réessayer » in the list, a choice that asks again
+  calls.length = 0;
+  answer = async () => ({ says, retry: true });
+  input.value = 'FXQRC'; input.focus(); f.onKey({ key: 'Enter', target: input, preventDefault() {} }); await wait(300);
+  const row = root.querySelector('[data-acsug] [role="option"][data-ac="regretry"]');
+  out.inside = { row: row?.textContent.trim(), note: root.querySelector('[data-acsug] [data-note="registry"]')?.textContent, calls: calls.slice() };
+  answer = async () => ({ says: 'F-XQRC : ZEPHYR 9' });
+  row?.click(); await wait(300);
+  out.insideAgain = { calls: calls.slice(), rows: root.querySelectorAll('[data-acsug] [data-ac="regretry"]').length,
+    note: root.querySelector('[data-acsug] [data-note="registry"]')?.textContent, kept: input.value };
+  f.stop(); root.remove();
+  return out;
+}"""
+
+
+@case('K3650', 'The French register, the silent endings: when the hook says it could not read the register and that a retry can change something '
+      '(`retry: true`), the sentence gets « Réessayer » (under the field once the pilot has left it, in the list while he is still in it) and a touch asks '
+      'again with the kept text; without the flag, or with anything but `true`, the sentence stays alone', 'F',
+      tags=('frame', 'aircraft'), designs=('standard',),
+      rule="Features, 31 Dec 2026, asked by the ergonomist (the hook of registry_ask.js says `retry` only when a launcher is on the workstation); invented data")
+def k3650(c):
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    o = c.js(_K3650_JS)
+    c.eq([o['left']['text'], o['left']['button'], o['left']['kept']], ['Le registre français n’a pas pu être lu.', 'Réessayer', 'FXQRA'],
+         'the pilot gone: the sentence, « Réessayer », the kept text (red before: no button)', what='left')
+    c.eq([o['leftAgain']['calls'], o['leftAgain']['buttons'], o['leftAgain']['text'], o['leftAgain']['kept']], [['F-XQRA', 'F-XQRA'], 0, 'F-XQRA : ZEPHYR 9', 'FXQRA'],
+         'a touch asks again with the kept text; the new answer replaces the line', what='left again')
+    c.eq([[o[k]['buttons'], o[k]['text']] for k in ('none', 'false', 'text')], [[0, 'Le registre français n’a pas pu être lu.']] * 3,
+         'no flag, false, or anything but true: the sentence alone', what='no flag')
+    c.eq([o['inside']['row'], o['inside']['note'], o['inside']['calls']], ['Réessayer', 'Le registre français n’a pas pu être lu.', ['F-XQRC']],
+         'the pilot still in the field (Enter): the sentence and « Réessayer » in the list (red before: no row)', what='inside')
+    c.eq([o['insideAgain']['calls'], o['insideAgain']['rows'], o['insideAgain']['note'], o['insideAgain']['kept']],
+         [['F-XQRC', 'F-XQRC'], 0, 'F-XQRC : ZEPHYR 9', 'FXQRC'], 'choosing it asks again with the kept text', what='inside again')
+    c.check_errors()
