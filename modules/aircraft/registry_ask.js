@@ -13,7 +13,7 @@
 //   regKey(args), regText(v, n), regRow(r) : la clé d'une question, un texte borné, une ligne du contrat
 //   publishedRegistry(ctx) → Promise<registre reconstruit | null> (lu une fois par contexte ; publishedWhy(ctx) : 'absent' | 'unreadable')
 //   askRegistry(ctx, { reg [, prefix] } | { type }) → Promise<{ rows, source, date, truncated } | { absent: true, rows: [] }
-//     | { unreadable: true, rows: [] } (la complétion seule) | null>
+//     | { unreadable: true, rows: [] } (la complétion seule ; le lanceur dit sa raison, une chaîne) | null>
 //   typeCandidates(ctx, row) → Promise<[{ code, label }]> : les types de la base dont le libellé porte EXACTEMENT un mot du modèle
 //   regLabel(tt, row), regDate(lang, d), regSays(tt, lang, row, date) : les mots d'une ligne
 //   personalFleetPath(ctx) → le fichier de la flotte « Personnel » du pilote, '' sans trigramme ; personalFleet(ctx) → ses aéronefs lus
@@ -170,7 +170,8 @@ export async function askRegistry(ctx, args) {
       x = r?.result;
     if (!x || typeof x !== 'object' || x.ok !== true)
       return null; // un refus (un verbe qui ne connaît pas encore `prefix`) : rien n'est dit
-    if (x.absent === true || args.prefix && x.unreadable === true) return {
+    // BUGS (31 déc. 2026) : `unreadable` porte la RAISON fermée ('pointer', 'link', 'too-big', 'damaged'), jamais `true` ; jamais avec `absent`
+    if (x.absent === true || args.prefix && typeof x.unreadable === 'string' && x.unreadable) return {
       [x.absent === true ? 'absent' : 'unreadable']: true,
       rows: []
     };

@@ -24889,7 +24889,7 @@ _K3647_JS = """async () => {
   h = R.createRegistryRowsHook(L, { tt });
   out.lrows = (await h('F-XQR')).hits.map(x => x.key);
   out.largs = jobs[0];
-  answer = { ok: true, unreadable: true }; const u1 = await h('F-XQS'); const u2 = await h('F-XQS');
+  answer = { ok: true, rows: [], count: 0, unreadable: 'pointer' }; const u1 = await h('F-XQS'); const u2 = await h('F-XQS');
   out.lunread = [u1.says, u1.retry, jobs.length];
   answer = { ok: true, absent: true }; out.labsent = (await h('F-XW')).absent?.text;
   answer = { ok: false, error: 'bad args' }; out.lrefused = await h('F-XZ');
@@ -24920,7 +24920,7 @@ def k3647(c):
          'no file on the device: « non déposé » and its link', what='absent')
     c.eq(o['unread'], {'says': 'Le registre français n’a pas pu être lu.'}, 'a file of another form: « pas pu être lu », no « Réessayer » on the phone', what='unreadable')
     c.eq([o['lrows'], o['largs']], [['regfr:F-XQRB:XQ41'], {'reg': 'F-XQR', 'prefix': True, 'limit': 5}], 'the launcher: asked with prefix, 5 rows', what='launcher')
-    c.eq(o['lunread'], ['Le registre français n’a pas pu être lu.', True, 3], 'the launcher could not read: the sentence and « Réessayer », asked again', what='launcher unreadable')
+    c.eq(o['lunread'], ['Le registre français n’a pas pu être lu.', True, 3], 'the launcher could not read (its closed reason, « pointer »): the sentence and « Réessayer », asked again', what='launcher unreadable')
     c.eq([o['labsent'], o['lrefused']], ['Registre français non déposé sur ce poste.', {}], 'the launcher: absent; a refusal says nothing', what='launcher absent')
     c.eq(o['lfull'], [[{'reg': 'F-XQRB', 'limit': 5}], ['regfr:F-XQRB:XQ41'], True],
          'a full registration: the question of the exit, asked once for the completion and the exit, with its line (never by prefix)', what='full once')
