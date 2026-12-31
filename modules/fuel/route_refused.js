@@ -189,8 +189,37 @@ const DATA_LEVEL = 3;
 /** Les mots de la prise du RAD (rad_need.js view), en ENCRE ORDINAIRE (ce sont des états, pas des alertes) : en cours ; arrivé (la phrase, puis dessous le bouton
  *  « Recalculer avec le RAD » : le geste « Calculer », rien d'affiché ne change avant) ; refusé, illisible, cause fermée du lanceur (la phrase commune des fautes) ou
  *  dernier recours (le lien « Importer le RAD dans Données », TOUJOURS ouvert : c'est la seule sortie, D6). */
+/** Les mots de chaque prise, en clés ENTIÈRES (la garde de Sécurisation, K2827 : aucun nom composé à partir de « rad ») : le RAD, les points FRA, les deux ;
+ *  une phrase absente d'une prise est celle du RAD. */
+const WORDS = {
+  rad: {
+    Run: TX.radRun,
+    Landed: TX.radLanded,
+    Redo: TX.radRedo,
+    Refused: TX.radRefused,
+    Unread: TX.radUnread,
+    General: TX.radGeneral,
+    Action: TX.radAction,
+    Import: TX.radImport
+  },
+  fra: {
+    Run: TX.fraRun,
+    Landed: TX.fraLanded,
+    Redo: TX.fraRedo,
+    Refused: TX.fraRefused,
+    Unread: TX.fraUnread,
+    General: TX.fraGeneral,
+    Action: TX.fraAction,
+    Import: TX.fraImport
+  },
+  both: {
+    Landed: TX.bothLanded,
+    Redo: TX.bothRedo
+  }
+};
+const wordsOf = (what, name) => WORDS[what]?.[name] || WORDS.rad[name];
 const radWords = (v, tt) => {
-  const W = name => TX[`${v.what || 'rad'}${name}`] || TX[`rad${name}`], // les mots de ce qui est pris (le RAD, les points FRA, les deux), ceux du RAD à défaut
+  const W = name => wordsOf(v.what, name), // les mots de ce qui est pris (le RAD, les points FRA, les deux), ceux du RAD à défaut
     one = v.kind === 'running' ? tt(W('Run')) : v.kind === 'landed' ? tt(W('Landed')) : v.kind === 'refused' ? tt(W('Refused')) : v
     .kind === 'unread' ? tt(W(
       'Unread')) : v.kind === 'fault' ? tt(faultWords(v.code, W('Action'))) : tt(W('General'));
@@ -200,8 +229,8 @@ const radWords = (v, tt) => {
 
 function radSpan(v, tt, level) {
   const fail = v.kind === 'landed' ? v.then : v.kind === 'running' ? null : v, // l'échec qui porte le lien vers Données
-    link = fail ? ` ${dataLink(tt(TX[`${fail.what}Import`] || TX.radImport), level, tt)}` : '';
-  const extra = v.kind === 'landed' ? `${link}<br><button type="button" data-do="rcompute" data-radredo>${escHtml(tt(TX[`${v.what}Redo`] || TX.radRedo))}</button>` :
+    link = fail ? ` ${dataLink(tt(wordsOf(fail.what, 'Import')), level, tt)}` : '';
+  const extra = v.kind === 'landed' ? `${link}<br><button type="button" data-do="rcompute" data-radredo>${escHtml(tt(wordsOf(v.what, 'Redo')))}</button>` :
     link; // sous le niveau Complet Données est fermé : le lien reste, ÉTEINT, avec sa raison (la même fonction que la ligne noRad ordinaire)
   return `<span data-noradtext data-radstate="${v.kind}" data-radwhat="${v.what || 'rad'}">${escHtml(radWords(v, tt))}${extra}</span>`;
 }
