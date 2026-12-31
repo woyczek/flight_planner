@@ -242,6 +242,20 @@ export async function runChecks() {
     p.set('LFXC ');
     const none = await p.look();
     ck('nothing typed: Enter takes nothing', none.first === -1, none.first);
+    for (const [text, why] of [
+        ['LFXC N0140', 'a speed written in full'],
+        ['LFXC ROCHE/N0140', 'a speed written in full after a point'],
+        ['LFXC XBA045', 'a radial without distance']
+      ]) {
+      p.set(text);
+      const v = await p.look();
+      ck(`${why}: lines offered, none highlighted`, v.rows.length > 0 && v.first === -1, v.first);
+    }
+    for (const text of ['LFXC N01', 'LFXC N0140F', 'LFXC XBA04502']) {
+      p.set(text);
+      const v = await p.look();
+      ck(`« ${text} »: a sign of the next part typed, a line is highlighted`, v.first >= 0, v.first);
+    }
     p.set('LFXC ROCHE ');
     const after = await p.look();
     ck('after a point: the airway that passes there, both rule changes', ['X10', 'VFR', 'IFR seul'].every(x => mains(after)

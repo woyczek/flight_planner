@@ -404,7 +404,8 @@ export function rowsFor(ctx, env, pool, mode, variation = 0) {
     takable = r => r.type !== 'say',
     exact = view.rows.findIndex(r => r.chip && q && fold(r.key || r.main) === q),
     plain = view.rows.findIndex(r => takable(r) && !r.chip);
-  // Enter takes the word typed in full; else the nearest place; else the first other line. Nothing typed: Enter takes nothing.
+  // Enter takes the word typed in full; else the nearest place; else the first other line. No sign typed that designates a
+  // line: none is highlighted, and Enter takes nothing.
   view.first = !view.typed ? -1 : exact >= 0 ? exact : plain >= 0 ? plain : view.rows.findIndex(takable);
   return view;
 }
@@ -434,9 +435,10 @@ function listFor(ctx, env, pool, mode, variation) {
     };
     const levels = label === 'vitesse-à-vue' ? 'vfr' : ctx.group ? 'ifr' : 'all',
       typed = groupTyped ?? (on === 'group' ? prefix : '');
+    const speed = /^([NK]\d{4}|M\d{3})/.exec(typed)?.[1] || '';
     return {
-      title: SPEED_DONE.test(/^([NK]\d{4}|M\d{3})/.exec(typed)?.[1] || '') ? 'Niveau' : 'Vitesse',
-      typed: !!typed,
+      title: SPEED_DONE.test(speed) ? 'Niveau' : 'Vitesse',
+      typed: !!typed && typed !== speed, // a speed written in full says nothing of the level: none is highlighted
       rows: groupRows(typed, levels)
     };
   }
@@ -465,7 +467,7 @@ function listFor(ctx, env, pool, mode, variation) {
     null;
   if (beacon) return {
     title: m[2].length < 3 ? `Depuis ${beacon.id} : la radiale, puis la distance` : `Depuis ${beacon.id} : la distance. La lecture ne place pas encore ce point.`,
-    typed: !!m[2],
+    typed: !!m[2] && m[2].length !== 3, // a radial written in full says nothing of the distance
     rows: [...(m[2] ? places(pool.places.filter(p => p.id.startsWith(prefix))) : []), ...radialRows(beacon, m[2], variation)]
   };
   // the exits of the airway just written
