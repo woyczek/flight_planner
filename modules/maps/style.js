@@ -412,7 +412,9 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-lg-band{background:color-mix(in srgb,var(--c) 16%,transparent);border:1.2px solid var(--c);box-sizing:border-box}
 [data-module="maps"] .mp-lg-cons::after{content:'';position:absolute;left:5px;right:5px;top:6px;border-top:2px solid var(--c)}
 [data-module="maps"] .mp-lg-cons::before{content:'';position:absolute;left:10px;top:1px;border:3px solid transparent;border-bottom:4px solid var(--c);border-top:0}
-[data-module="maps"] .mp-ad-cov{margin:0 0 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px}
+/* SOG-1002 : la ligne coule comme un texte (plus de bloc qui passe entier à la ligne, « · » en tête) ; chaque « · » tient au mot d'avant (coverage.js) */
+[data-module="maps"] .mp-ad-cov{margin:0 0 6px}
+[data-module="maps"] .mp-ad-cov .mp-cov-dot{margin-right:6px}
 /* le niveau en gras sans être un titre : les titres de la carte du terrain (b) restent ceux de ses blocs */
 [data-module="maps"] .mp-ad-cov .mp-cov-lv{font-weight:700}
 [data-module="maps"] .mp-cov-dot{display:inline-block;width:.7em;height:.7em;border-radius:50%;flex:none;background:var(--sog-muted)}

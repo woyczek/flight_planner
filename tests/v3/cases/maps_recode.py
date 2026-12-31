@@ -21504,44 +21504,46 @@ def k3665(c):
          " e?.scrollIntoView({ block: 'center' }); document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
     c.wait(500)
     c.shot(f'K3665_points_{c.width}.png')
-    # A. the coverage line of an aerodrome partly read
-    _cov_open(c, levels={**_COV_LEVELS, 'LFAC': 'partial'})
-    c.js(_COV_PIN, ['LFAC', 46.98, -1.70])
-    c.until("() => !!document.querySelector('.mp-ad-cov[data-reason=partial]')", timeout=8000, what='the line of LFAC partly read')
+    # A. the coverage line of an aerodrome partly read (invented codes only: LFXC, LFXD; the bench of the coverage draws its own three, off this view's interest)
+    _cov_open(c, levels={**_COV_LEVELS, 'LFXC': 'partial', 'LFXD': 'orange'})
+    c.js(_COV_PIN, ['LFXC', 46.98, -1.70])
+    c.until("() => !!document.querySelector('.mp-ad-cov[data-reason=partial]')", timeout=8000, what='the line of LFXC partly read')
     line = lambda: c.js("() => document.querySelector('.mp-ad-cov').textContent.replace(/[\\u00a0\\u202f]/g, ' ').replace(/\\s+/g, ' ').trim()")
 
-    def cov(counts, part, want, what):
+    def cov(counts, part, want, what, shot):
         c.js("([k, p]) => { window.__cov.rows.partial = { ...window.__cov.rows.partial, counts: k, partial: p }; window.__cov.fns.forEach(f => f({ coverage: true })); return true }",
              [counts, part])
         c.wait(900)
         c.eq(line(), want, what, what=what)
+        c.js("() => { document.querySelector('.mp-ad-cov')?.scrollIntoView({ block: 'center' }); document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
+        c.shot(f'K3665_cov_{shot}_{c.width}.png')  # the line of the procedures in this state, looked at (the ergonomist, 31 Dec 2026)
     cov({'SID': 0, 'STAR': 0, 'APP': 11}, {'pages': 0, 'doubt': 1}, 'Procédures : détenues · 1 fiche à vérifier · APP 11',
-        'no page missing: « détenues », no fixed reason, the kinds at zero silent (red before: « détenues en partie · lues à moitié · … · SID 0 · STAR 0 · APP 11 »)')
+        'no page missing: « détenues », no fixed reason, the kinds at zero silent (red before: « détenues en partie · lues à moitié · … · SID 0 · STAR 0 · APP 11 »)', 'held')
     cov({'SID': 4, 'STAR': 0, 'APP': 3}, {'pages': 2, 'doubt': 1}, 'Procédures : détenues en partie · 2 pages non lues · 1 fiche à vérifier · SID 4 · APP 3',
-        'pages missing: « détenues en partie », the counts, no fixed reason')
-    # B, C, D. the end of a reading of LFAB, its VAC on this workstation: the records to check said, the VAC index silent, announced
-    c.js(_K3665_SET, [['LFAB']])
+        'pages missing: « détenues en partie », the counts, no fixed reason', 'part')
+    # B, C, D. the end of a reading of LFXD, its VAC on this workstation: the records to check said, the VAC index silent, announced
+    c.js(_K3665_SET, [['LFXD']])
     c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
-    c.js(_COV_PIN, ['LFAB', 47.30, -1.75])
+    c.js(_COV_PIN, ['LFXD', 47.30, -1.60])
     btn = '.mp-dbody [data-ad-read] [data-do="procfetch"]'
-    c.until(f"() => !!document.querySelector('{btn}')", timeout=6000, what='the read button of LFAB')
+    c.until(f"() => !!document.querySelector('{btn}')", timeout=6000, what='the read button of LFXD')
     c.tap(btn)
     c.until("() => window.__k3665.said.some(t => /11 proc/.test(t))", timeout=6000, what='the end of the reading said')
     c.wait(600)
     said = [norm(t) for t in c.js("() => window.__k3665.said")]
-    c.ok(norm('LFAB : 11 procédures lues sur 5 pages, 1 autre à vérifier.') in said, said, 'the end says the record to check (red before: « … sur 5 pages. », the doubt silent)')
-    c.ok(not [t for t in said if 'index' in t], said, 'the VAC of LFAB on this workstation: the unread index is not said (red before: the sentence of Données)')
-    c.eq(c.js("() => window.__k3665.asked"), [['LFAB', True]], 'the reading is announced (`announced: true`: the follow of the jobs does not say its end again)', what='announced')
+    c.ok(norm('LFXD : 11 procédures lues sur 5 pages, 1 autre à vérifier.') in said, said, 'the end says the record to check (red before: « … sur 5 pages. », the doubt silent)')
+    c.ok(not [t for t in said if 'index' in t], said, 'the VAC of LFXD on this workstation: the unread index is not said (red before: the sentence of Données)')
+    c.eq(c.js("() => window.__k3665.asked"), [['LFXD', True]], 'the reading is announced (`announced: true`: the follow of the jobs does not say its end again)', what='announced')
     # C. its VAC missing: ONE sentence for this aerodrome
     c.js(_K3665_SET, [[]])
-    c.js("async () => { window.__cov.levels.LFAB = 'orange'; (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
-    c.js(_COV_PIN, ['LFAB', 47.30, -1.75])
-    c.until(f"() => !!document.querySelector('{btn}')", timeout=6000, what='the read button of LFAB again')
+    c.js("async () => { window.__cov.levels.LFXD = 'orange'; (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+    c.js(_COV_PIN, ['LFXD', 47.30, -1.60])
+    c.until(f"() => !!document.querySelector('{btn}')", timeout=6000, what='the read button of LFXD again')
     c.tap(btn)
     c.until("() => window.__k3665.said.some(t => /index/.test(t))", timeout=6000, what='the sentence of the VAC index')
     c.wait(400)
     said = [norm(t) for t in c.js("() => window.__k3665.said")]
-    want = norm('LFAB : l’index des cartes VAC du SIA n’a pas pu être lu, la VAC de ce terrain manque encore. Il sera relu d’office à une prochaine lecture.')
+    want = norm('LFXD : l’index des cartes VAC du SIA n’a pas pu être lu, la VAC de ce terrain manque encore. Il sera relu d’office à une prochaine lecture.')
     c.eq(sum(want == t for t in said), 1, 'its VAC missing: one sentence naming the aerodrome, never « Refaites l’opération plus tard »', what=str(said))
     c.check_errors()
 

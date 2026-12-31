@@ -30,6 +30,10 @@ import {
 } from './vfr.js';
 import * as PRD from '../fuel/proc_read.js'; // SOG-0948 : la lecture à la demande, le bloc de Carburant
 
+const NBSP = '\u00a0'; // l'espace insécable qui tient « · » au mot d'avant (SOG-1002)
+/** SOG-1002 : un nombre ne se sépare jamais de son mot (« 1 fiche à vérifier », « SID 4 ») au passage à la ligne. */
+const glue = t => String(t).replace(/(\d) /g,
+  `$1${NBSP}`); // « 1 fiche », « 2 pages » ne se coupent pas après le nombre ; « SID 1 » garde son espace
 /** Niveaux, du meilleur au pire, et le jeton du design qui porte leur couleur (vert, orange, rouge de la charte). */
 const LEVELS = ['green', 'orange', 'red'],
   TOKEN = {
@@ -247,7 +251,8 @@ export function covCard(icao) {
   if (counts) parts.push(counts);
   // no page missing (only records to check): the procedures are held, « détenues » — « en partie » would say a page that is not missing (SOG-1002)
   const lv = tt(part ? +part.pages > 0 ? TX.covLevel.partial : TX.covLevel.green : ask || TX.covLevel[e.level]);
-  const html = `<p class="mp-ad-cov" data-level="${e.level}"${part ? ' data-reason="partial"' : ''}${e.outdated ? ` title="${esc(tt(TX.procOutdated))}"` : ''}><i class="mp-cov-dot" style="background:${covColor(e.level)}"></i><span class="mp-cov-lv">${esc(lv)}</span>${parts.map(p => ` · ${esc(p)}`).join('')}</p>`;
+  // SOG-1002 (the ergonomist, 31 Dec 2026: a second line that began with an orphan « · »): the line flows as text, each « · » held to the word before it
+  const html = `<p class="mp-ad-cov" data-level="${e.level}"${part ? ' data-reason="partial"' : ''}${e.outdated ? ` title="${esc(tt(TX.procOutdated))}"` : ''}><i class="mp-cov-dot" style="background:${covColor(e.level)}"></i><span class="mp-cov-lv">${esc(lv)}</span>${parts.map(p => `${NBSP}· ${esc(glue(p))}`).join('')}</p>`;
   // SOG-0948 (l'ergonome, 18 déc., SIG-54ea3c527d : « si on n'a aucun chemin pour les lire, on ne risque pas de le faire ») : un terrain lisible à la demande
   // offre la lecture sous sa ligne — le geste, les mots et les refus de Carburant (un seul bloc, modules/fuel/proc_read.js) ; à la fin, AeroDB annonce le
   // changement (on('change')) et la fiche se redessine : procédures, cartes, ligne VAC. L'offre tient à la RAISON (sia, ead), jamais au catalogue du cadre
