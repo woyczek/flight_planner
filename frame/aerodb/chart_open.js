@@ -8,6 +8,10 @@
   'use strict';
   if (window.AeroDBChartOpen) return;
   const HERE = document.currentScript?.src || location.href,
+    // What the launcher says of a chart it did not keep: ONE word of a closed list (tools/chart_keep.py KEPT_WORDS), never a text; 'reading' = kept and being read; a word out of the list is nothing
+    KEPT = ['reading', 'no-room', 'no-place', 'no-copy', 'no-folder', 'exists', 'no-disk', 'not-pdf', 'too-large', 'list-unreadable',
+      'io'
+    ],
     WAIT_MS = 12000,
     LOCAL =
     /^\/__cache\/[a-z0-9.-]{1,80}\/[A-Za-z0-9._~%/-]{1,260}\.pdf$/, // la forme du lien local (tools/chart_cache.py link) : rien d'autre n'est suivi
@@ -40,7 +44,7 @@
     } catch {}
   }
 
-  /** Demander au lanceur de garder la carte : { link: le lien local, kept: 'reading' (son calage est en cours) | 'no-room' (pas de place pour la garder) | null }, ou null (refus, erreur,
+  /** Demander au lanceur de garder la carte : { link: le lien local, kept: 'reading' (son calage est en cours) | le mot fermé de ce qui l'a empêchée d'être gardée (KEPT) | null }, ou null (refus, erreur,
    *  réponse hors forme, ou plus de WAIT_MS). */
   async function prepare(url, env, ms) {
     const ctl = new AbortController(),
@@ -76,7 +80,7 @@
       if (!LOCAL.test(link) || /\.\.|\/\/|%2e|%2f|%5c|%25/i.test(link)) return null;
       return {
         link,
-        kept: ['reading', 'no-room'].includes(a.kept) ? a.kept : null
+        kept: KEPT.includes(a.kept) ? a.kept : null
       };
     } catch {
       return null;
@@ -131,7 +135,7 @@
   }
 
   /** Garder la carte SANS l'ouvrir (SOG-0999, la reprise d'office d'un original absent : « Superposer ») : le même `prepare` que `open` (mêmes gardes, la réponse relue), aucun onglet, aucune navigation ;
-   *  { ok: true, kept? } ('reading' | 'no-room' : ce que le lanceur dit) ou null (rien fait, un refus, une erreur, une réponse hors forme, ou plus de WAIT_MS ; `o.ms` : l'attente). Jamais d'exception. */
+   *  { ok: true, kept? } (KEPT : le mot fermé que le lanceur dit) ou null (rien fait, un refus, une erreur, une réponse hors forme, ou plus de WAIT_MS ; `o.ms` : l'attente). Jamais d'exception. */
   async function keep(url, o, launcher) {
     if (!usable(url, launcher)) return null;
     const got = await prepare(url, environment(), Number.isFinite(o?.ms) && o.ms > 0 ? o.ms : WAIT_MS);

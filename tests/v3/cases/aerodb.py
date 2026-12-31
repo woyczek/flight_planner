@@ -4862,8 +4862,8 @@ def k1709(c):
         idle()
         copies = lambda: sorted(str(p.relative_to(data / 'local')).replace('\\', '/') for p in (data / 'local').rglob('*.pdf'))
         c.eq([h.answered, copies(), [cached(u).exists() for u in (vac, adc, off)]],
-             [[(200, True, False, 'reading'), (200, True, False, 'reading'), (200, True, False, None)], ['eaip/2026-11-26/AD_2_LFZZ_ADC_01.pdf', 'vac/2026-11-26/AD-2.LFZZ.pdf'], [False, False, True]],
-             'the two charts of the catalogue go where « Données » would put them and leave the cache; an address without a place stays in the cache, without a word (red before: all in the cache)',
+             [[(200, True, False, 'reading'), (200, True, False, 'reading'), (200, True, False, 'no-place')], ['eaip/2026-11-26/AD_2_LFZZ_ADC_01.pdf', 'vac/2026-11-26/AD-2.LFZZ.pdf'], [False, False, True]],
+             'the two charts of the catalogue go where « Données » would put them and leave the cache; an address without a place stays in the cache and says `no-place` (red before: all in the cache)',
              what='kept')
         c.eq([jobs.asked[0][:3], jobs.asked[0][3]], [('base', 'charts-build', {'kept': True}), {'auto': True}], 'the job is the launcher\'s own, which gives way to a gesture', what='queued')
         post(vac)

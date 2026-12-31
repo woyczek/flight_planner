@@ -14391,3 +14391,81 @@ def k3682(c):
          'at 0, 90, 180 and 270 the signs are strictly increasing by `at` (the rule of the page) and the two signs of one place are ONE (five in, four out)', what='arrows order')
     c.eq([x['at'] for x in got[0]], [[30.0, 100.0], [30.0, 500.0], [200.0, 300.0], [350.0, 510.0]],
          'two signs of the same u (30) at 0: ordered by the second coordinate', what='same u')
+
+
+@case('K3665', "The launcher says WHY it did not keep a chart that was opened (SOG-0999, the ergonomist's condition of 31 Dec 2026: a refusal after a place exists was a mute None, so a retake had nothing to say): `chart_keep.keep(…, said)` adds ONE word of the closed list `KEPT_WORDS` for every refusal (`no-place` the address has none, `no-copy` no readable file, `too-large`, `not-pdf`, `no-disk`, `no-folder`, `list-unreadable` the list of clicks cannot be read, `no-room` the ceiling), a chart kept says nothing, `after()` gives `reading` or the word or nothing (never a text, never an exception), and the page lets only that list through (`chart_open.js`)",
+      'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="the ergonomist, 31 Dec 2026: « une raison fermée de refus, quand la carte a une place mais n'a pas été gardée » ; invented data")
+def k3665(c):
+    import re
+    import shutil
+    import sys
+    import tempfile
+    import types
+    from pathlib import Path
+    tools = str(c.root / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import chart_cache as C
+    import chart_keep as K
+    web = 'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection'
+    url = f'{web}/VAC/AD/AD-2.LFZZ.pdf'
+    other = f'{web}/VAC/AD/AD-2.LFYY.pdf'
+    with tempfile.TemporaryDirectory(prefix='sog-k3665-') as tmp:
+        data = Path(tmp) / 'data'
+        (data / 'local' / 'vac' / '2026-11-26').mkdir(parents=True)
+        good, bad, big = Path(tmp) / 'good.pdf', Path(tmp) / 'bad.pdf', Path(tmp) / 'big.pdf'
+        good.write_bytes(b'%PDF-1.4 invented')
+        bad.write_bytes(b'not a pdf at all')
+        big.write_bytes(b'%PDF-1.4 ' + b'x' * 64)
+
+        def said(u, copy):
+            out = []
+            return [K.keep(str(data), u, None if copy is None else str(copy), out), out]
+        c.eq([said('https://example.org/x.pdf', good)[1], said(url, None)[1], said(url, Path(tmp) / 'missing.pdf')[1], said(url, bad)[1]], [['no-place'], ['no-copy'], ['no-copy'], ['not-pdf']],
+             'an address without a place, no copy, a copy that is not a file, a copy that is not a PDF: the word of each, nothing kept', what='words')
+        limit = C.FILE_MAX
+        C.FILE_MAX = 16
+        try:
+            got_big = said(url, big)[1]
+        finally:
+            C.FILE_MAX = limit
+        c.eq(got_big, ['too-large'], 'a copy above the size bound: `too-large` (before: the same silence as the other refusals)', what='too-large')
+        real = K.shutil.disk_usage
+        K.shutil.disk_usage = lambda p: types.SimpleNamespace(total=0, used=0, free=0)
+        try:
+            got_disk = said(url, good)[1]
+        finally:
+            K.shutil.disk_usage = real
+        c.eq(got_disk, ['no-disk'], 'no free space: `no-disk`', what='no-disk')
+        listfile = data / 'local' / 'charts' / 'opened.json'
+        listfile.parent.mkdir(parents=True, exist_ok=True)
+        listfile.write_bytes(b'{"schema":1,')
+        got_list = said(url, good)
+        listfile.unlink()
+        c.eq([got_list, (data / 'local/vac/2026-11-26/AD-2.LFZZ.pdf').exists()], [[None, ['list-unreadable']], False], 'a list of the clicks that cannot be read: `list-unreadable`, nothing written', what='list')
+        ceiling = K.CEILING
+        K.CEILING = 0
+        try:
+            got_room = said(url, good)[1]
+        finally:
+            K.CEILING = ceiling
+        c.eq(got_room, ['no-room'], 'at the ceiling: `no-room` (as before)', what='no-room')
+        shutil.rmtree(data / 'local' / 'vac')
+        (data / 'local' / 'vac').write_bytes(b'a file where the folder should be')
+        got_folder = said(url, good)[1]
+        (data / 'local' / 'vac').unlink()
+        c.eq(got_folder, ['no-folder'], 'a file where the folder of the cycle should be: `no-folder`', what='no-folder')
+        (data / 'local' / 'vac' / '2026-11-26').mkdir(parents=True)
+        done = said(url, good)
+        c.eq([done, said(url, good)], [[K.place(url) and 'vac/2026-11-26/AD-2.LFZZ.pdf', []]] * 2, 'a chart kept (now or already) says nothing', what='kept')
+        # after(): ONE closed word, or nothing
+        jobs = types.SimpleNamespace(start=lambda *a, **kw: {'ok': True, 'job': 'j'}, view=lambda i: {'id': i, 'state': 'done'})
+        then = K.after(str(data), lambda: jobs)
+        words = [then('https://example.org/x.pdf', str(good)), then(other, None), then(other, str(bad))]
+        c.eq(words, ['no-place', 'no-copy', 'not-pdf'], 'after(): the word of the refusal reaches the answer of the route (before: None)', what='after')
+        c.ok(all(w in K.KEPT_WORDS for w in words) and all(re.fullmatch(r'[a-z-]{2,20}', w) for w in K.KEPT_WORDS), 'every word is a short closed word of the list', 'the list is closed')
+    js = (c.root / 'frame' / 'aerodb' / 'chart_open.js').read_text(encoding='utf-8')
+    m = re.search(r"KEPT = \[([^\]]*)\]", js)
+    page = re.findall(r"'([a-z-]+)'", m.group(1)) if m else []
+    c.eq(sorted(page), sorted(K.KEPT_WORDS), 'the page lets through exactly the words of the launcher (one list, written twice: a word added on one side only is a failure here)', what='page list')

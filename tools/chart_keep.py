@@ -45,6 +45,7 @@ MAX_TITLES = 200
 COPIES = ('local', 'charts', 'copies.json')      # { schema, copies: { rel: [sha256, last opened] } }: the click copies that may ever leave
 MAX_COPIES_BYTES = 4 * 1024 * 1024
 NO_ROOM = 'no-room'
+KEPT_WORDS = ('reading', NO_ROOM, 'no-place', 'no-copy', 'no-folder', 'exists', 'no-disk', 'not-pdf', 'too-large', 'list-unreadable', 'io')      # what a click says about its chart, ONE closed word (SOG-0999): `reading` (kept, a read is queued; a chart kept with nothing to read says NOTHING), or why it was not kept; the answer of the route and the page read this list, never a text
 RETRY = 5
 BUSY_MAX_S = 3600      # the longest cumulative wait of the thread behind a `busy` of the lock of the charts (another process holding it for good: two launchers on the same data): beyond, ONE failure, as for the other firm causes; a click asks again (Sécurisation, 20 Dec 2026)
 SLOW = 30           # seconds between two asks once the place has been held for a minute (Sécurisation, 19 Dec 2026: a wait of several minutes does not read the manifest every 5 s)
@@ -353,10 +354,14 @@ def _drop(path):
 
 def keep(data, url, copy, said=None):
     """Put the cached copy `copy` of the chart of `url` at its place in data/local/. → its path under data/local/ when the chart is there (now or already), or None (it stays in the cache;
-    NO_ROOM is added to `said` when that is why). A click on a chart already there renews the date of its record."""
+    the closed word of why not is added to `said` (KEPT_WORDS: never a mute None when `said` is given)). A click on a chart already there renews the date of its record."""
+    def no(why):
+        if said is not None:
+            said.append(why)
+        return None
     at = place(url)
     if at is None:
-        return None
+        return no('no-place')
     root, cycle, name, _icao = at
     rel = f'{root}/{cycle}/{name}'
     base = os.path.realpath(data)
@@ -366,36 +371,47 @@ def keep(data, url, copy, said=None):
             if copies and rel in copies:
                 _record(data, {**copies, rel: [copies[rel][0], int(time.time())]})
             return rel
-        if copy is None or not _folders(base, ('local', root, cycle)):
-            return None
+        if copy is None:
+            return no('no-copy')
+        if not _folders(base, ('local', root, cycle)):
+            return no('no-folder')
         folder = os.path.join(base, 'local', root, cycle)
         target = os.path.join(folder, name)
         temp = None
         try:
-            if os.path.lexists(target) or A._lstat_file(copy, chart_cache.FILE_MAX) is None or shutil.disk_usage(folder).free < chart_cache.FREE_MIN + chart_cache.FILE_MAX:
-                return None
+            if os.path.lexists(target):
+                return no('exists')
+            seen = A._lstat_file(copy, 1 << 62)      # a real file, whatever its size: its size is said apart (`too-large`)
+            if seen is None:
+                return no('no-copy')
+            if seen.st_size > chart_cache.FILE_MAX:
+                return no('too-large')
+            if shutil.disk_usage(folder).free < chart_cache.FREE_MIN + chart_cache.FILE_MAX:
+                return no('no-disk')
             with open(copy, 'rb') as f:
                 body = f.read(chart_cache.FILE_MAX + 1)
-            if len(body) > chart_cache.FILE_MAX or not body.startswith(b'%PDF-'):
-                return None
+            if len(body) > chart_cache.FILE_MAX:
+                return no('too-large')
+            if not body.startswith(b'%PDF-'):
+                return no('not-pdf')
             fd, temp = tempfile.mkstemp(prefix='.opened-', suffix='.tmp', dir=folder)
             with os.fdopen(fd, 'wb') as f:
                 f.write(body)
             if _doc(data)[0] is None:
-                return None
+                return no('list-unreadable')
             leaving = _room(data, rel, len(body))
             if leaving is None:
-                if said is not None:
-                    said.append(NO_ROOM)
-                return None
-            if not _mark(data, rel, hashlib.sha256(body).hexdigest()) or os.path.lexists(target):
-                return None
+                return no(NO_ROOM)
+            if not _mark(data, rel, hashlib.sha256(body).hexdigest()):
+                return no('list-unreadable')
+            if os.path.lexists(target):
+                return no('exists')
             os.rename(temp, target)
             temp = None
             _evict(data, leaving)      # after the new copy passed every check and is in place
             return rel
         except OSError:
-            return None
+            return no('io')
         finally:
             _drop(temp)
 
@@ -919,21 +935,20 @@ def _run(data, jobs, sleep):
 
 
 def after(data, jobs):
-    """What chart_cache.post does with a chart it answers: give it its place in data/local/ (the entry of the cache is then removed) and have it read. → 'reading' (a read is queued), 'no-room', or None
-    None (nothing to say: already read, or no place in data/local/). Never `later`: a chart opened is read at once by the readers of today, whatever the age of the others (the user, 19 Dec 2026).
+    """What chart_cache.post does with a chart it answers: give it its place in data/local/ (the entry of the cache is then removed) and have it read. → ONE closed word of KEPT_WORDS: 'reading' (a read is
+    queued), None (in place, nothing to read: already read), or why it was not kept ('no-place': the address has none in data/local/, 'no-room', 'no-copy', …); never a text. Never `later`: a chart opened is read at once by the readers of today, whatever the age of the others (the user, 19 Dec 2026).
     Never an exception towards the answer."""
     def then(url, copy):
         try:
             said = []
             rel = keep(data, url, copy, said)
             if not rel:
-                return said[0] if said else None
+                return said[0] if said else 'io'
             _drop(copy)
             _WANT.add(rel)      # opened (again): a read of older readers is read again, as if it were new
             if rel in unread(data):
                 queue(data, jobs)
                 return 'reading'
         except (OSError, ValueError):
-            pass
-        return None
+            return 'io'
     return then
