@@ -7,13 +7,15 @@
 #    network (cargo build --release --locked --offline), with the paths of the runner remapped and the symbols stripped;
 #  - the module is refused if its bytes hold a folder or the name of the runner, or if Python does not load it;
 #  - no repository secret is read; the only permission is reading the repository; every action is pinned by commit.
-# Runs on demand and on a push to this lot's own branch that touches the module. Which other pushes start it (the
-# branch or the tags a published package is cut from) is decided with the delivery, not here.
+# Runs on demand and on a push to a branch of the farm (claude/ferme-builds-v3-<base>) that touches the module or
+# this recipe. The module of a version is not built here: it is built by the same recipe in the run of the release.
 name: Moteur de route (module compilé)
 on:
   workflow_dispatch:
   push:
-    branches: ['claude/ferme-route-core']
+    # the family of the installed suite, whose installers carry the module: a new base of v3 takes a new name (a
+    # branch is never pushed by force). « * » does not pass a « / ». Never v3, essai, develop, master or a tag
+    branches: ['claude/ferme-builds-v3-*']
     paths:
       - '.github/workflows/route_core.yml'
       - '.github/farm/route_core_artifact.py'

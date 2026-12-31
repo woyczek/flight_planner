@@ -21,7 +21,9 @@ name: Essai de la page de version (module compilé)
 on:
   workflow_dispatch:
   push:
-    branches: ['claude/ferme-route-core']
+    # the family of the installed suite, whose installers carry the module: a new base of v3 takes a new name (a
+    # branch is never pushed by force). « * » does not pass a « / ». Never v3, essai, develop, master or a tag
+    branches: ['claude/ferme-builds-v3-*']
     paths:
       - '.github/workflows/release_trial.yml'
       - '.github/farm/release_trial/**'
