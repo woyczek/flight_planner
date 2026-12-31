@@ -30748,6 +30748,11 @@ def k3512(c):
     d = c.until_doc('device/settings.json', lambda d: d and d.get('autoBase') is False, what='unticking writes false')
     c.eq(d.get('v2'), 'declined', 'the rest of the file is kept', what='rest of the file')
     c.ok(not c.js("document.querySelector('[data-autobase]').checked"), '', 'the box stays unticked')
+    # unticked, the FACT stays readable where the card says the zones kept (the line « Zones », with its cycle when there is one) and the card carries no call to act of the base block
+    c.until("(document.querySelector('[data-offline] dd')?.textContent || '').trim().length > 1", what='the line of the zones is there')
+    c.ok(c.js("document.querySelector('[data-offline] dd').textContent.trim().length") > 1, '', 'the zones line says what is kept, unticked')
+    c.eq(c.count('[data-card="offline"] [data-nobase] button, [data-card="offline"] [data-nobase] a'), 0, 'unticked: no gesture of update in the card (the base block is not drawn)', what='no update gesture')
+    c.shot('autobase_unticked')
     c.tap('[data-autobase]')
     c.until_doc('device/settings.json', lambda d: d and d.get('autoBase') is True, what='ticking again writes true')
     c.check_errors()
