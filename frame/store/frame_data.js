@@ -959,8 +959,9 @@
       pending: true,
       at: p.at
     };
-    // une copie de device/ tirée du dépôt par une version d'avant (une révision, jamais un document de cache) n'est pas celle de l'appareil
-    return d && !(deviceOnly(path) && d.rev && d.policy !== 'cache') ? {
+    // une copie de device/ tirée du dépôt par une version d'avant n'est pas celle de l'appareil : un document écrit par l'appareil a toujours une révision vide, quelle que soit
+    // la politique de la lecture qui l'a tirée (Sécurisation, 31 déc. 2026)
+    return d && !(deviceOnly(path) && d.rev) ? {
       text: d.text,
       rev: d.rev,
       cached: true,
