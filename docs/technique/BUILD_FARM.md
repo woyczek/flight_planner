@@ -731,7 +731,14 @@ Python appears; the list of the packages is the same after each play. What it sa
 the sentences are its owner's. **Not played, and not provable by a job: the question itself**, which needs a
 terminal and a hand, and what a « yes » typed there installs. The container has no network, so an installation
 could not have succeeded there anyway: what the trial shows is that none is attempted (the list of the packages
-and the lines said), not that one would fail. Not run yet.
+and the lines said), not that one would fail.
+
+First run 53006545517 (31 Dec 2026, head `eecf6d4065`): **red by a fault of the trial itself**, not of the
+launcher. The first play (nothing to read) ended with code 1 after two lines, « Python 3 est introuvable. » and
+« Rien n’est installé. Installez Python 3.11 à 3.14 vous-même … », then the trial compared the two lists of
+packages with `cmp`, which the image of Fedora does not have: the missing tool was read as a change. The two
+other plays did not run. The comparison is now made with `comm`, of coreutils, as elsewhere in the script; not
+run yet in that form.
 
 Played on 31 Dec 2026, head `824964de85`: `packages_linux.yml` run 52962573516, `packages_windows.yml` run
 52962573443, `packages_macos.yml` run 52962573436, green. **The two names are the right ones.** Ubuntu 24.04: the
@@ -1200,7 +1207,10 @@ not read. The words are the English ones. The four pictures of the screen had th
 that window open at the last: the screen of the machine shows something else (a window « Microsoft account » of
 the first start of Windows was there before the opening), so **the pictures of that run prove nothing; the
 words do**. Since then the job also asks each new window for its own picture and prints the first signs of the
-SHA-256 of every picture, so that two identical pictures are seen in the log; not run yet in that form.
+SHA-256 of every picture, so that two identical pictures are seen in the log. Played in run 53006545550 (head
+`eecf6d4065`), green: the same window at 45 s, with the same words, gave its own picture (480 x 351, drawn by the
+window); the four pictures of the screen have the same SHA-256, before the opening and after: the screen of that
+machine does not show the window.
 
 Three things follow the remarks on that commit: the artifact of the following package is kept one day, not seven
 (it only goes from a job to another); that package says « TRIAL ONLY, not a version of the suite » in its own
