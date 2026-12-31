@@ -6954,6 +6954,26 @@ def k110(c):
     c.eq((r['nodata']['ok'], r['nodata']['source'], r['nodata']['commit'], r['nodata']['calls']), (True, 'eaip', 'p2', ['proc/eaip-fetch', 'ground/state', 'ground/fetch']), 'a ground read that finds nothing changes nothing to the procedures answer', what='nodata')
 
 
+@case('K3689', 'fetchProcedures relays `announced` to the launcher job (Features, SOG-1002, K3666): `announced: true` reaches the third argument of `launcher.job` as `announced: true`; an office reading (`auto: true`) never has it; absent or any other value: false',
+      'K', tags=('procedures', 'aerodb'),
+      rule='Features, 31 Dec 2026 (SOG-1002): the block of the page that says the end of the reading itself asks for `announced`; a reading of office has no screen that speaks')
+def k3689(c):
+    c.page.goto(f'{c.base}/frame/aerodb/test/procedures.html', wait_until='load')
+    r = c.js("""async () => {
+      const mk = (files, launcher) => AeroDB.create({ reader: { read: async p => p in files ? { value: files[p], rev: 'r' } : null, list: async prefix => Object.keys(files).filter(p => p.startsWith(prefix)), watch: () => () => {} }, lnmperf: false, launcher, now: () => day });
+      const seen = [];
+      const fake = () => ({ info: () => ({ data: true, lan: false }), request: async () => null, job: async (route, body, opts) => {
+        if (body.verb === 'eaip-fetch') seen.push(opts && Object.prototype.hasOwnProperty.call(opts, 'announced') ? opts.announced : 'absent');
+        return { status: 200, result: { ok: true, warnings: [], commit: 'p1', stats: {} } };
+      } });
+      const settle = () => new Promise(r => setTimeout(r, 30));
+      const ask = async o => { const db = mk({}, fake()); await db.fetchProcedures('LFPO', Object.assign({ ground: false }, o)); await settle(); };
+      await ask({ announced: true }); await ask({}); await ask({ announced: 'yes' }); await ask({ announced: true, auto: true });
+      return seen;
+    }""")
+    c.eq(r, [True, False, False, False], 'announced:true reaches the job as true; nothing, a word, or an office reading: false (never `true` for an office reading, whatever the option)', what='announced')
+
+
 @case('K111', 'Job weather/world (SOG-0138): the world forecast tool is run by the launcher, its output checked, put in place at once in data/weather/world/ (git-ignored, served by the launcher), the old one kept when it fails; status without network', 'K', static=True,
       rule='SOG-0138 (10 Nov 2026): the Atmosphere world map reads pages published by tools/build_world_weather.py but no launcher job ran it, nothing was published on the workstation; the job runs it, checks what it wrote (schema 1 index, known file names, bounded size and count), replaces the publication in one move, never commits it (data/local/), reuses the previous publication (--keep) and says its run, its steps and its size')
 def k111(c):

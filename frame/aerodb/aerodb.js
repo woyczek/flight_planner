@@ -2406,6 +2406,7 @@
         signal,
         ground,
         auto,
+        announced,
         source: want
       } = {}) {
         const k = String(icao || '').trim().toUpperCase();
@@ -2446,7 +2447,9 @@
                 /* écouteur du module en échec : la lecture continue */
               }
             },
-            signal
+            signal,
+            announced: announced === true && auto !==
+              true // the block that says the end of the reading itself (Features, K3666): an office reading has no screen that speaks
           });
           return office?.taken ? no('taken') : procJobEnd(k, r,
             source); // le résultat est celui du geste : lui seul revalide les fichiers
