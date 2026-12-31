@@ -1390,8 +1390,12 @@ review and him; the launcher itself still never contacts a site from there). The
 
 ## 16. The builds of the installers, as workflows another workflow calls
 
-**Status: written on 31 December 2026, not run yet. Nothing here is proved until a run named in this section says
-so.** Decided by the ergonomist the same day, with the author of the release workflow: the run of a version has four
+**Status: written and first run on 31 December 2026, as TRIALS (`trial` set, on a branch, head `7fa874144b`):
+`packages_linux.yml` run 52932595892, green, ten jobs; `packages_macos.yml` run 52932595877, green;
+`packages_windows.yml` run 52932595953, the installer built and its trials played, red by the one job of the fault
+of section 11 (bytecode left in the installation folder), which is a trial and not the build. Not proved: the path
+without `trial` (a tag, the reference of the run), which no run can take before the release workflow is written
+on these files.** Decided by the ergonomist the same day, with the author of the release workflow: the run of a version has four
 floors, **modules → archive (once) → installers → page**. The farm gives the first and the third as workflows that
 are *called* (`workflow_call`), each with a written interface; the release workflow (`release.yml`, whose only
 writer is not the farm) makes the archive and the page. The farm's own trials call the same workflows, so what a
@@ -1455,7 +1459,18 @@ the Linux build **fails**; it is not fetched.
 **Pinned actions.** The called workflows use the commits the release workflow already runs: `actions/checkout`
 v4.4.0 (`11d5960a…`), `actions/setup-python` v5.6.0 (`a26af69b…`, the module only), `actions/upload-artifact`
 v7.0.2, `actions/download-artifact` v8.0.2. The recipe of the module ran with them on Windows and Linux (run
-52924192202, jobs « release form »). **Not proved**: `actions/checkout` v4.4.0 on a macOS machine.
+52924192202, jobs « release form »), and the three builds on Linux, Windows and macOS (the runs of the status
+above).
+
+**What the first runs showed** (version 6.0.0-alpha.8). One archive per run, made on Linux, 52.7 MB, its
+`version.json` naming the two modules of that run; each build judged it (`delivered.py`: its sum, its version, the
+commit of the run) and left one file under the name asked: `sog-suite_6.0.0-alpha.8_amd64.deb`, 46 784 496 bytes;
+`sog-suite-6.0.0-alpha.8-1.x86_64.rpm`, 52 197 782; `sog-suite-6.0.0-alpha.8-windows.msi`, 48 324 608, built on
+Windows from the archive made on Linux; `sog-suite-6.0.0-alpha.8-macos.pkg`, 51 903 920. The archive script also
+leaves a list of its files beside the archive (`.zip.files.txt`): told, not read. The trials then ran on these
+files as before, the launcher's line of the compiled module read again on Ubuntu, Fedora and the x86_64 Windows.
+The three runs each built their own modules and archive: the Linux module had the same bytes in the three, the
+Windows module three different ones, so three different archives.
 
 **Limits.** The whole form (the four floors in one run, with the page job reading every artifact again) is tried
 only once the release workflow is written on these files, on a copy, without a tag or a page (as
