@@ -12,12 +12,14 @@ TestFlight, no change to the Pages site. No user binary is shipped during the al
 | Linux | `desktop.yml` | `ubuntu-22.04` | Tauri 2, WebKitGTK 4.1 | `sog-pilote-desktop-linux`: `.deb`, `.rpm`, `.AppImage` |
 | macOS | `desktop.yml` | `macos-15` | Tauri 2, WKWebView | `sog-pilote-desktop-macos`: `.dmg` and the zipped `.app`, universal (Intel and Apple Silicon) |
 
-**What is proved, on which base of v3, and what is not** (30 December 2026). The three workflows of the
-installed suite last ran, green, on 30 Dec, the stack lying on v3 `ce99b14ac6`: `packages_linux.yml`
-run 52748121451, `packages_windows.yml` run 52741490422, `packages_macos.yml` run 52741490466; sections 12 to 15
-give what they played. The same commits are then laid again on each newer v3, which has touched none of their
-files so far; a run on that newer base exists only once its branch is pushed, and is not claimed here before.
-The three workflows of the shells have NOT run on either base; their last runs are older still:
+**What is proved, on which base of v3, and what is not** (31 December 2026). The three workflows of the
+installed suite last ran, green, on 30 Dec, the stack lying on v3 `2b2b8e128a` (head `d0c9326d85`, whose files
+entered v3 unchanged): `packages_linux.yml` run 52812913519, `packages_windows.yml` run 52812913647,
+`packages_macos.yml` run 52812913503; sections 12 to 15 give what they played. A run on a newer base exists only
+once a branch of the farm is pushed on it, and is not claimed here before. The two workflows of the compiled
+module (`route_core.yml`, `release_trial.yml`, section 11) have not run since 25 Dec, on a base older than the
+module's present sources. The three workflows of the shells have NOT run on any of these bases; their last runs
+are older still:
 
 - `android.yml`: last run 51825451987, 25 Dec 2026, green, on the base of that day; not run since.
 - `ios.yml`: last run 51825451967, 25 Dec 2026, green, on the base of that day; not run since.
@@ -349,7 +351,9 @@ unsigned (section 7). Attaching a package of the farm to the release page is a l
 
 ## 11. The compiled module of the route engine: `route_core.yml`
 
-Status: **second step, started on 23 December 2026 on its own branch, for after the tag.** The route engine has a
+Status: **laid again on `v3` on 31 December 2026** (the fourteen commits of 23 and 25 December, written on a branch
+of their own; beta 1 counts the compiled module, the owner's words of 31 December). No module has been built from
+the sources as they are today until a run below says so. The route engine has a
 compiled module (`tools/route_core/py`, PyO3: `route_core_native`), loaded by `tools/route_engine/rust_core.py` when
 it is there and matches the sources, Python doing the work otherwise. This workflow is the **trial** of that build,
 on its own branch: it builds, checks and describes a module from a commit, and **delivers nothing**. The module of a
@@ -399,8 +403,9 @@ one the loader compares on a station: `x86_64-pc-windows-msvc`, `x86_64-unknown-
 the provenance keeps the two real triples of the macOS module), `rustc` (first line of its version), `cargo`,
 `date` (UTC). Each value is checked against its shape before the file is written. A shipped module is judged on this
 manifest alone, no source file being read (the delivery archive carries none), and is tied to the suite by the
-commit: the one of the manifest must be the one of the suite's `version.json`. The loader's side of this is not on
-`v3` yet.
+commit: the one of the manifest must be the one of the suite's `version.json`. The loader's side is on `v3`
+(`PACKAGE_KEYS`, `SYSTEMS` and `package_expected` of `rust_core.py`, read on 31 December 2026: the same ten keys,
+the same three words, both sides hashing the text with every CRLF as LF).
 
 The **notice** lists the fifteen crates of the lock file with the licence their authors declare and the licence files
 their packages ship (MIT or Apache-2.0 for all but two: `target-lexicon`, Apache-2.0 with the LLVM exception, and
@@ -426,16 +431,25 @@ Open, decided with the delivery and not here:
   hashes the files it finds, refuses there a module built from the commit. The owner of the module corrects it in his
   lot: both sides will hash the text with every CRLF as LF. The farm's fingerprints are already computed that way
   (the same values, the commit having no CRLF); **a module built before that correction carries the old fingerprint:
-  build again after it**;
+  build again after it**. The correction is on `v3` (`b1568775c3`, `py/build.rs`); the runs of 25 December named in
+  this section were on a base without it;
 - **the fields of `manifest.json`** are kept stable: its ten keys, and in the provenance `module.sha256`,
   `sources.sha256`, `target`, `commit`;
-- **where a shipped module comes from and goes**: one package per system beside the delivery archive
+- **where a shipped module comes from and goes**: always `tools/route_core/shipped/` of the suite, and nowhere
+  else. For a suite started from the archive: one package per system beside the delivery archive
   (`route-core-<version>-<system>.zip`: the module, `manifest.json`, the notice), taken by the launcher at a gesture
-  of the pilot. It is put under `tools/route_core/shipped/` of a suite started from the archive, and in the folder
-  of the user (`route_core` under the state folder, section 12 on the farm's branch) of a suite installed by a
-  package, whose own folder is read-only. The module cannot be inside the archive, whose every entry is compared
-  with the file of the tag. Nothing of this is built or delivered yet, and delivering a compiled module to a pilot
-  needs the owner's word;
+  of the pilot; the module cannot be inside the archive, whose every entry is compared with the file of the tag.
+  For a suite installed by a package (sections 12 to 14): **the installer lays it** (the ergonomist's decision of
+  31 December 2026, which amends the contract of 25 December; the security review agreed under five conditions).
+  The pilot who installs with the installer of his system has nothing to do; the folder of the user is no longer
+  read nor written for it, and the launcher refuses the gesture in that form. Each build of an installer makes the
+  archive with `--route-core` in its own run, takes the module, `manifest.json` and `THIRD_PARTY_LICENSES.txt` of
+  that same run and commit (never an earlier run, never a file put by hand), computes the SHA-256 of the module it
+  lays again and fails unless it is the one of `version.json[route_core]` for that system and of the manifest; the
+  three files, under fixed names, are in the list the check of the package compares (size, SHA-256), owned by
+  root with mode 0644 on Linux and macOS. The loader keeps every check: installed does not mean trusted.
+  **Decided, not built: no installer carries a module yet.** Delivering a compiled module to a pilot needs the
+  owner's word;
 - **what anchors the module's SHA-256** (the manifest in the same package detects a damaged file, no more): the key
   `route_core` of the suite's `version.json`, written by the release run from the bytes built in that run (decided,
   25 December 2026). Its keys are system names — `windows-x86_64`, `linux-x86_64`, `macos-universal2` — the same as
