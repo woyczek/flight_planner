@@ -1693,32 +1693,6 @@ export const TX = {
     'Platzrunde eingezeichnet (auf der VAC geprüft): Richtung nicht gelesen, sehen Sie in der VAC nach',
     'Circuito de tránsito trazado (revisado en la VAC): mano no leída, consulte la VAC'
   ],
-  // les tracés TROUVÉS par le lecteur (l'ergonome, 19 déc. 2026) : le modèle de la ligne d'un tracé relu, « lu » au lieu de « relu » ; sans main lue, pas de « main non lue »
-  circuitFoundHand: ['Tour de piste\u202f: main {h} (tracé lu sur la VAC)', 'Traffic circuit: {h}-hand (track read on the VAC)',
-    'Platzrunde: {h} (auf der VAC gelesener Verlauf)', 'Circuito de tránsito: mano {h} (trazado leído en la VAC)'
-  ],
-  circuitFoundNoHand: ['Tour de piste tracé (lu sur la VAC)', 'Traffic circuit drawn (read on the VAC)',
-    'Platzrunde eingezeichnet (auf der VAC gelesen)',
-    'Circuito de tránsito trazado (leído en la VAC)'
-  ],
-  // the ergonomist, 20 Dec 2026 (F): an itinerary the reader found is said as one, with the « lu » of a found circuit (the words of a reviewed one otherwise);
-  // the lines with nothing of their own are written once per sort, the number before them when there are several (plural.js)
-  circuitFoundNoHandN: ['{n} tours de piste tracés (lus sur la VAC)', '{n} traffic circuits drawn (read on the VAC)',
-    '{n} Platzrunden eingezeichnet (auf der VAC gelesen)', '{n} circuitos de tránsito trazados (leídos en la VAC)'
-  ],
-  circuitFoundRoute: ['Itinéraire VFR tracé (lu sur la VAC)', 'VFR route drawn (read on the VAC)',
-    'VFR-Strecke eingezeichnet (auf der VAC gelesen)',
-    'Ruta VFR trazada (leída en la VAC)'
-  ],
-  circuitFoundRouteN: ['{n} itinéraires VFR tracés (lus sur la VAC)', '{n} VFR routes drawn (read on the VAC)',
-    '{n} VFR-Strecken eingezeichnet (auf der VAC gelesen)', '{n} rutas VFR trazadas (leídas en la VAC)'
-  ],
-  circuitFoundHeli: ['Itinéraire hélicoptère tracé (lu sur la VAC)', 'Helicopter route drawn (read on the VAC)',
-    'Hubschrauberstrecke eingezeichnet (auf der VAC gelesen)', 'Ruta de helicópteros trazada (leída en la VAC)'
-  ],
-  circuitFoundHeliN: ['{n} itinéraires hélicoptère tracés (lus sur la VAC)', '{n} helicopter routes drawn (read on the VAC)',
-    '{n} Hubschrauberstrecken eingezeichnet (auf der VAC gelesen)', '{n} rutas de helicópteros trazadas (leídas en la VAC)'
-  ],
   // une fois par terrain, quand un tour est montré sans aucune cote connue ; « Consultez la VAC » en lien (circuitVacCheck, la fin exacte)
   circuitAltUnread: ['Altitude du tour de piste non lue. Consultez la VAC.', 'Traffic circuit altitude not read. Check the VAC.',
     'Höhe der Platzrunde nicht gelesen. Sehen Sie in der VAC nach.', 'Altitud del circuito de tránsito no leída. Consulte la VAC.'
@@ -1753,6 +1727,42 @@ export const TX = {
   ],
   // the head at a VALIDATED epoch of the reader, without reserve
   circuitVacHeadOk: ['Tour de piste', 'Traffic circuit', 'Platzrunde', 'Circuito de tránsito'],
+  // the block of the circuits of the aerodrome sheet (circuits.js circuitBlock; the ergonomist, 31 Dec 2026, LFRN): the title at the weakest state of the block (a found
+  // track is always to be checked), the words of « tour de piste », « main », « lu sur la VAC » aligned on the existing ones (circuitVacHead, circuitRwMg, circuitReadNoHand)
+  circuitBlockHead: ['Tours de piste (lus sur la VAC, à vérifier)', 'Traffic circuits (read on the VAC, to be checked)',
+    'Platzrunden (auf der VAC gelesen, zu prüfen)', 'Circuitos de tránsito (leídos en la VAC, por comprobar)'
+  ],
+  circuitBlockHeadOk: ['Tours de piste (lus sur la VAC)', 'Traffic circuits (read on the VAC)', 'Platzrunden (auf der VAC gelesen)',
+    'Circuitos de tránsito (leídos en la VAC)'
+  ],
+  // two readers, two hands for one runway: never a choice
+  circuitBlockTwo: ['{r} main\u202f: deux lectures différentes', '{r} hand: two different readings',
+    '{r} Richtung: zwei verschiedene Lesungen',
+    '{r} mano: dos lecturas distintas'
+  ],
+  circuitBlockNoRwy: ['Sans piste lue\u202f: {c}', 'No runway read: {c}', 'Ohne gelesene Piste: {c}', 'Sin pista leída: {c}'],
+  circuitBlockUnread: ['Non lu\u202f: {r}.', 'Not read: {r}.', 'Nicht gelesen: {r}.', 'Sin leer: {r}.'],
+  // the counts of the block, [singular, plural] (frame/lib/plural.js)
+  circuitBlockRoutes: [
+    ['{n} itinéraire VFR tracé', '{n} VFR route drawn', '{n} VFR-Strecke gezeichnet', '{n} ruta VFR trazada'],
+    ['{n} itinéraires VFR tracés', '{n} VFR routes drawn', '{n} VFR-Strecken gezeichnet', '{n} rutas VFR trazadas']
+  ],
+  circuitBlockHelis: [
+    ['{n} itinéraire hélicoptère tracé', '{n} helicopter route drawn', '{n} Hubschrauberstrecke gezeichnet',
+      '{n} ruta de helicópteros trazada'
+    ],
+    ['{n} itinéraires hélicoptère tracés', '{n} helicopter routes drawn', '{n} Hubschrauberstrecken gezeichnet',
+      '{n} rutas de helicópteros trazadas'
+    ]
+  ],
+  circuitBlockDeps: [
+    ['{n} départ tracé', '{n} departure drawn', '{n} Abflug gezeichnet', '{n} salida trazada'],
+    ['{n} départs tracés', '{n} departures drawn', '{n} Abflüge gezeichnet', '{n} salidas trazadas']
+  ],
+  circuitBlockArrs: [
+    ['{n} arrivée tracée', '{n} arrival drawn', '{n} Anflug gezeichnet', '{n} llegada trazada'],
+    ['{n} arrivées tracées', '{n} arrivals drawn', '{n} Anflüge gezeichnet', '{n} llegadas trazadas']
+  ],
   // a runway and the entries read on its circuit (Codex lot): « 23 main droite : avion à moteur 1100 ft (1000) · ULM 800 ft (700) »
   circuitRwEntries: ['{r}\u202f: {e}', '{r}: {e}', '{r}: {e}', '{r}: {e}'],
   circuitVacCheck: ['Consultez la VAC.', 'Check the VAC.', 'Sehen Sie in der VAC nach.', 'Consulte la VAC.'],

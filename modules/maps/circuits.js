@@ -22,6 +22,11 @@ import {
   TX
 } from './texts.js';
 import {
+  foundCote,
+  vacLine,
+  circuitBlock as blockHtml
+} from './lib/circuit_lines.js'; // the lines of the VAC read and the block of the circuits (I65: out of this file)
+import {
   schedule
 } from './draw.js';
 import {
@@ -30,9 +35,6 @@ import {
 import {
   fold
 } from '../../frame/lib/fold.js'; // le pli de la suite (SOG-0719) : jamais un pli écrit à la main
-import {
-  plural
-} from '../../frame/lib/plural.js';
 import {
   proceduresOf
 } from '../../frame/lib/flight_path.js'; // SOG-0855 : la piste choisie du vol passe en tête
@@ -271,9 +273,10 @@ export const tracesOf = icao => {
  *  20 000 points par tracé) ; un sous-chemin abîmé est laissé de côté, jamais « réparé ». */
 const RWY_RE = /^(0[1-9]|[12][0-9]|3[0-6])[LRC]?$/,
   ftOf = v => Number.isInteger(v) && v >= 1 && v <= 99999 ? v : null;
-/** La cote d'un tracé trouvé sur la carte, en un mot (l'ergonome, 19 déc. 2026) : « 1100 ft (1000) », l'altitude seule « 1100 ft », la hauteur seule « (1000 ft) » ; rien de lu : null. */
-export const foundCote = t => t.altitudeFt && t.heightFt ? `${t.altitudeFt} ft (${t.heightFt})` : t.altitudeFt ? `${t.altitudeFt} ft` : t.heightFt ?
-  `(${t.heightFt} ft)` : null;
+/** La cote d'un tracé trouvé (lib/circuit_lines.js foundCote, la même pour la fiche et pour l'étiquette du tracé). */
+export {
+  foundCote
+};
 /** L'étiquette d'un tracé sur la Carte (l'ergonome, 19 déc. 2026, A4) : UNE, dans l'ordre rôle · cote, un élément absent se tait — le rôle toujours écrit quand le
  *  lecteur le donne (« départ », « arrivée ») ; puis la cote. Le TYPE n'est plus un mot : c'est un signe (typeSign, peint avant le texte ; l'ergonome et l'utilisateur,
  *  23 déc. 2026). null sans rien. t : { phase } ; cote : un texte ou ''. */
@@ -1116,76 +1119,6 @@ export function drawHandArrows(ctx, toC, icao, runways = null, given = null) {
   }
   ctx.restore();
 }
-/** La ligne de la VAC lue (SOG-0855) : chaque piste et sa main, « non lu » pour une piste que la lecture n'a pas trouvée ; « lecture en cours, à vérifier sur la VAC » tant que
- *  l'époque du lecteur n'est pas validée (`ok` faux), la ligne sans réserve quand elle l'est ; « Consultez la VAC. » quand une piste n'est pas lue. */
-function vacLine(rows, ok) {
-  // une piste dont une main au moins est lue sur une ligne d'hélicoptères (w.rotary) : chaque main dite seule, la famille sur la sienne — « 03 main gauche · main droite
-  // (voilure tournante) » (l'ergonome, 19 déc. 2026 : les mots de la fiche suivent les deux flèches, la noire pour l'avion, la verte pour l'hélicoptère) ; la main préférée d'abord
-  const hand = (w, h, i) => `${tt(h === 'MG' ? TX.circuitRwMg : TX.circuitRwMd, {
-      r: i ? '' : w.runway
-    }).trim()}${w.rotary.includes(h) ? ` (${tt(TX.circuitRotary)})` : ''}`,
-    // les mains de la piste, de son verdict (vacCircuitsSanitize ne garde pas `hands` : le verdict les tient)
-    hands = w => ({
-      mg: ['MG'],
-      md: ['MD'],
-      'two-hands': ['MG', 'MD']
-    } [w.verdict] || []),
-    fam = w => (w.preferred ? [w.preferred, ...hands(w).filter(h => h !== w.preferred)] : hands(w)).map((h, i) => hand(w, h, i)).join(
-      ' · ');
-  // the entries read on the VAC (Codex lot, entryDetails): the types, then the cote, entries apart by « · » (« avion à moteur 1100 ft (1000) · ULM 800 ft (700) »)
-  const entriesOf = ds => ds.map(d => [d.aircraftBasis === 'none' ? tt(TX.entryAircraftUnread) : d.aircraftTypes.map(t => tt(({
-      glider: TX.traceGlider,
-      helicopter: TX.circuitRotary,
-      'powered-aircraft': TX.entryPowered,
-      ultralight: TX.entryUltralight,
-      towing: TX.entryTowing,
-      jet: TX.entryJet,
-      turboprop: TX.entryTurboprop,
-      all: TX.entryAll
-    })[t])).join(', '), foundCote(d)].filter(Boolean).join(' ')).filter((v, i, a) => a.indexOf(v) === i).join(' \u00b7 '),
-    order = w => w.preferred ? [w.preferred, ...hands(w).filter(h => h !== w.preferred)] : hands(w);
-  const baseLine = w => Array.isArray(w.rotary) && w.rotary.length && hands(w).length ? fam(w) : tt(w.verdict === 'mg' ? TX.circuitRwMg : w
-    .verdict === 'md' ? TX.circuitRwMd : w.verdict === 'unread' ? TX
-    .circuitRwUnread : w.preferred === 'MG' ?
-    TX.circuitRwPrefMg : w.preferred === 'MD' ? TX.circuitRwPrefMd : TX.circuitRwBoth, {
-      r: w.runway
-    });
-  // the form follows the content (the ergonomist, 29 Dec 2026): no entry read on any runway, the single line of SOG-0855, unchanged to the sign; as soon as ONE runway carries
-  // entries, the head « Tour de piste (lecture en cours, à vérifier sur la VAC) » then ONE line per runway, ALL of them, a runway without entries saying only its hand
-  // (« 14 non lu ») — never both forms on one card; « Consultez la VAC. » once, at the end, when a runway is not read
-  const check = rows.some(w => w.verdict === 'unread') ? ` ${tt(TX.circuitVacCheck)}` : '';
-  if (!rows.some(w => (w.entryDetails || []).length)) {
-    const line = tt(ok ? TX.circuitVacLineOk : TX.circuitVacLine, {
-      l: rows.map(baseLine).join(' \u00b7 ')
-    });
-    return `<p class="mp-vfr-circ" data-circuit="vac">${esc(check ? `${line}.${check}` : line)}</p>`;
-  }
-  // the lines of a runway (the ergonomist, 29 Dec 2026): the hand said ONCE — one hand, « 23 main droite : avion à moteur 1100 ft (1000) · ULM 800 ft (700) »; two hands,
-  // ONE line per hand, the same grammar (« 23 main gauche : planeur 1500 ft (1400) », then « 23 main droite : avion à moteur 1100 ft (1000) », the preferred hand first
-  // and the preference said on each line when it is read; a hand without entries says its hand only, « 05 main droite, possible »); an entry whose hand is not one of the runway's on « 23 : … » (vacCircuitsSanitize keeps none today: the guard of the form)
-  const entryLine = (r, ds) => tt(TX.circuitRwEntries, {
-      r,
-      e: entriesOf(ds)
-    }),
-    rwLines = w => {
-      const ds = w.entryDetails || [],
-        hs = order(w),
-        stray = ds.filter(d => !hs.includes(d.hand));
-      if (!ds.length) return [baseLine(w)];
-      // the preference read stays on the line of each hand (« 23 main gauche, de préférence », « 23 main droite, possible »): an order alone is not read
-      const head = h => w.preferred ? tt(h === w.preferred ? TX.circuitHandPref : TX.circuitHandPoss, {
-          h: hand(w, h, 0)
-        }) : hand(w, h, 0),
-        own = hs.length === 1 ? [ds.some(d => d.hand === hs[0]) ? entryLine(baseLine(w), ds.filter(d => d.hand === hs[0])) : baseLine(w)] :
-        hs
-        .map(h => ds.some(d => d.hand === h) ? entryLine(head(h), ds.filter(d => d.hand === h)) : head(h));
-      return stray.length ? [...own, entryLine(w.runway, stray)] : own;
-    },
-    lines = rows.flatMap(rwLines);
-  if (check) lines.push(`${lines.pop()}.${check}`);
-  return `<p class="mp-vfr-circ" data-circuit="vac"><span class="mp-vfr-cl">${esc(tt(ok ? TX.circuitVacHeadOk : TX.circuitVacHead))}</span>\n${lines.map(l =>
-    `<span class="mp-vfr-cl">${esc(l)}</span>`).join('\n')}</p>`;
-}
 /** Le geste « Signaler » du désaccord (délégué : la fiche est redessinée) : l'écran Signaler du cadre, prérempli avec le terrain (le pilote le lit, rien ne part sans lui). */
 /** Le geste de keptState sur la ligne du tour de piste (« Réessayer », « Lire cette carte ») : la relecture des cartes ouvertes par AeroDB (chartsRetry), le bouton éteint
  *  pendant la demande ; la ligne se relit tout de suite (« calage en cours » pendant la lecture), puis à la fin, avec les mains (circuitsForget). */
@@ -1647,74 +1580,13 @@ function readLines(items) {
   }
   return [...lines].join('');
 }
-/** Les lignes de la fiche pour les tracés TROUVÉS (l'ergonome, 19 déc. 2026) : le modèle exact de la ligne d'un tracé relu (mêmes champs, même ordre), « lu » au lieu de
- *  « relu » ; la main et la piste seulement si le lecteur les donne ; l'altitude et la hauteur lues, en pieds, sans référence ; le type : un signe de 28 px (signHtml), jamais un mot ;
- *  « à vérifier » n'est pas répété (l'étiquette du terrain le dit). Une ligne par tracé, les lignes identiques une seule fois.
- *  A track whose cote was impossible says none; the first such line ends with « Consultez la VAC. », once per aerodrome,
- *  a link to the VAC when it has an address (as vacOpenLine), so the pilot reads the cote on the chart itself. */
-function foundLines(icao, items) {
-  const check = tt(TX.circuitVacCheck);
-  const url = items.some(t => t.coteBad) ? loadVacDoc(icao)?.url : null;
-  const link = `<a class="mp-fl-open" href="${esc(url)}" data-icao="${esc(icao)}" data-circuit-open target="_blank" rel="noopener noreferrer">`;
-  const vac = url ? `${link}${esc(check.replace(/\.$/, ''))}</a>.` : esc(check);
-
-  // the lines grouped by their sort and what they say: the same line said once, the number before it when it stands
-  // for several tracks with nothing of their own (the ergonomist, 20 Dec 2026, F: « une ligne qui n'a rien à dire de plus qu'une autre
-  // n'est pas écrite deux fois »)
-  const groups = new Map();
-  let toSay = items.some(t => t.coteBad);
-  for (const t of items.slice(0, 16)) {
-    const route = t.nature === 'report_route' || t.nature === 'helicopter_route',
-      kind = route ? (t.nature === 'helicopter_route' ? 'heli' : 'route') : t.hand ? `hand:${t.hand}` : 'circuit',
-      parts = [
-        t.runways.length ? tt(TX.circuitRunways, {
-          r: t.runways.join(', ')
-        }) : '',
-        t.altitudeFt ? tt(TX.circuitAlt, {
-          a: `${t.altitudeFt} ft`
-        }) : '',
-        t.heightFt ? tt(TX.circuitHeight, {
-          a: `${t.heightFt} ft`
-        }) : '',
-        // the role only as the reader READ it, never a default one (the ergonomist, 20 Dec 2026, F)
-        t.phase === 'departure' ? tt(TX.ptDep) : t.phase === 'arrival' ? tt(TX.ptArr) : '',
-      ].filter(Boolean).map(esc),
-      sign = !route && t.nature === 'circuit' ? t.sign :
-      null, // the type of the track is a sign, 28 px, after the words of the line (no word of a type)
-      bad = t.coteBad && toSay;
-    if (t.coteBad) toSay = false;
-    const key = `${kind}|${parts.join('|')}${sign ? `|${sign}` : ''}${bad ? '|vac' : ''}`,
-      g = groups.get(key) || groups.set(key, {
-        kind,
-        hand: t.hand,
-        parts: bad ? [...parts, vac] : parts,
-        sign,
-        n: 0
-      }).get(key);
-    g.n++;
-  }
-  const lang = S.ctx.lang?.() || 'fr',
-    HEAD = {
-      circuit: [TX.circuitFoundNoHand, TX.circuitFoundNoHandN],
-      route: [TX.circuitFoundRoute, TX.circuitFoundRouteN],
-      heli: [TX.circuitFoundHeli, TX.circuitFoundHeliN]
-    };
-  // the bare pieces of a circuit's line (nothing read: no hand, runway, cote, role or type) are no circuits (the ergonomist, 20 Dec 2026, F amended: « ce ne sont
-  // pas des tours »): ONE line in the singular whatever their number, and none when another line of a circuit of the aerodrome says something read; the number
-  // stays for tracks that say the same thing READ
-  const bare = g => g.kind === 'circuit' && !g.parts.length && !g.sign,
-    said = [...groups.values()].some(g => g.kind.startsWith('hand:') || g.kind === 'circuit' && g.parts.length);
-  return [...groups.values()].filter(g => !bare(g) || !said).map(g => {
-    const n = bare(g) ? 1 : g.n,
-      head = g.kind.startsWith('hand:') ? tt(TX.circuitFoundHand, {
-        h: g.hand === 'right' ? tt(TX.circuitRight) : tt(TX.circuitLeft)
-      }) : tt(n > 1 ? plural(lang, n, HEAD[g.kind]) : HEAD[g.kind][0], {
-        n
-      });
-    return `<p class="mp-vfr-circ" data-circuit="found">${esc(head)}${g.parts.map(p => ` · ${p}`).join('')}${g.sign ? ` ${signHtml(g.sign)}` : ''}</p>`;
-  }).join('');
-}
-
+/** The block of the circuits (lib/circuit_lines.js circuitBlock, moved out for the ceiling I65): the VAC's address for « Consultez la VAC », the sign and the cote of a track. */
+const circuitBlock = (icao, V) => blockHtml(V, {
+  lang: S.ctx.lang?.() || 'fr',
+  url: () => loadVacDoc(icao)?.url,
+  icao,
+  signHtml
+});
 /** « Altitude du tour de piste non lue. Consultez la VAC. » (l'ergonome, 19 déc. 2026) : UNE fois par terrain, quand un tour de piste y est montré (des mains lues ou un tracé)
  *  et qu'aucune cote ne lui est connue (ni d'un tracé relu, ni d'un tracé trouvé) ; jamais une fois par piste, jamais sous la main réglementaire (aucune carte à consulter). */
 function altUnreadLine(icao, V, said) {
@@ -1767,8 +1639,7 @@ function circuitLines(icao, vac) {
   if (written) return textLine(icao, written); // SOG-0917 : le tour ÉCRIT (terrain bosnien), même sans carte VAC lue
   // SOG-0957 (l'ergonome, 18 déc. 2026) : des tracés trouvés par le lecteur (sans tracé relu) : la main lue de la VAC s'il y en a une, jamais « non lu » ; d'où viennent les
   // tracés, la phrase de la VAC le dit déjà (vfrLabel, « à vérifier ») : pas de seconde phrase
-  if (V.found.length) return (V.vac.length ? vacLine(V.vac, V.validated) : '') + foundLines(icao, V
-    .found); // la ligne des mains par piste reste au-dessus
+  if (V.found.length) return circuitBlock(icao, V); // les deux lectures dans UN bloc (l'ergonome, 31 déc. 2026, LFRN)
   // une hélistation dont rien n'est lu (ni main, ni VAC lue par un lecteur plus récent) : aucune ligne, ni « non lu », ni la main réglementaire (l'ergonome, 22 déc. 2026)
   if (isHeli(icao) && !V.vac.length && !V.newer) return '';
   if (V.regulatory.length) return `<p class="mp-vfr-circ" data-circuit="regulatory">${esc(tt(TX.circuitRegulatory, { l: V.regulatory.map(r => tt(TX.circuitRwMg, { r })).join(' · ') }))}</p>`;
@@ -1777,7 +1648,8 @@ function circuitLines(icao, vac) {
   const doc = loadVacDoc(icao),
     lv = S.vacCirc?.get(icao);
   if (!vac && !V.vac.length && !V.newer && !doc?.local) return '';
-  if (V.vac.length) return vacLine(V.vac, V.validated);
+  // des entrées lues sur une piste : le bloc (une ligne par piste) ; sinon la ligne seule de SOG-0855
+  if (V.vac.length) return V.vac.some(w => (w.entryDetails || []).length) ? circuitBlock(icao, V) : vacLine(V.vac, V.validated);
   if (!V.newer && doc?.local) {
     // des tracés trouvés non dessinés ont leur ligne (foundCauseLine) : une seule ligne par état
     if (['judged', 'nocal', 'outside'].includes(foundCause(icao))) return '';
