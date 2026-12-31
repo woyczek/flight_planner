@@ -252,6 +252,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Fuel, the flight brief: « Heures » now says the sun at the departure and at the arrival (dawn, sunrise, sunset, night, in UTC) and whether the flight is flown by day or by night — with the hour the night falls on the way and the time flown by night. Computed from the date and the positions: nothing is downloaded.
 - Fuel, the SIGMET card and the brief: the validity of a SIGMET says the day before each hour when it crosses midnight UTC or when the flight passes on another day (« valable 28/12 20:10Z – 29/12 02:10Z »), and a SIGMET that does not give its levels is said « Sur votre route et à votre heure. », no longer « à votre niveau ». Cases F495 to F497.
 ### V3
+- Data, Route row: the call of the launcher that reads the state of the RAD writes its verb in full (`route/rad-state`), as K2827 asks.
 - Data, SIA package line: when the state is asked while a job runs, the read is asked again as soon as the station is free (`siaPackageIdle`, called by `renderBuild`), instead of waiting for another redraw (K3288).
 - `installer_bibliotheques`, short PDF form: a library under the security floor still has its row (« TROP ANCIENNE ») and its banner said BEFORE the short question; the other details stay behind « d » (K1710 was red; K3285 extended).
 - Data, SIA package line: `packageOf` reads « a plain object » through `plain` of `frame/lib/untrusted.js` instead of a copy of the guard (K479).

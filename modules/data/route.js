@@ -69,8 +69,8 @@ export async function readRouteState() {
   if (S.ctx.launcher && S.known.includes(M.STATE_JOB.key)) {
     try {
       final = await S.ctx.launcher.job(ROUTE, {
-        set: M.STATE_JOB.set,
-        verb: M.STATE_JOB.verb,
+        set: 'route',
+        verb: 'rad-state', // en toutes lettres (K2827 : tout appel du lanceur écrit son verbe) ; M.STATE_JOB.key en est la clé
         why: 'check-state', // SOG-0916 b (c) : un relevé que la page lance elle-même
         args: {}
       }, {
