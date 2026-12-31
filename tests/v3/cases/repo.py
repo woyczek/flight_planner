@@ -12347,7 +12347,7 @@ const out = {
     asked: [S.newerOf({ zones: { fr: { layers: { airways: { newer: 'asked', askedOn: '2026-12-30' } } } } }, 'fr'), S.newerOf({ zones: { fr: { layers: { airways: { newer: 'asked' } } } } }, 'fr'),
       S.newerOf({ zones: { fr: { layers: { airways: { newer: 'asked', askedOn: '30/12/2026' } } } } }, 'fr')],
     none: [S.newerOf(null, 'fr'), S.newerOf({ ok: false, zones: { fr: { layers: { airways: { newer: 'by-hand' } } } } }, 'fr'), S.newerOf({ zones: {} }, 'fr'), S.newerOf({ zones: { fr: { layers: { airways: { newer: 'reading' } } } } }, 'fr'),
-      S.newerOf({ zones: { fr: { layers: { airways: { newer: '__proto__' } } } } }, 'fr'), S.newerOf({ zones: { fr: { layers: [] } } }, 'fr'), S.newerOf({ zones: { fr: 'x' } }, 'fr'), S.newerOf({ zones: { es: { layers: { airways: { newer: 'by-hand' } } } } }, 'fr'),
+      S.newerOf({ zones: { fr: { layers: { airways: { newer: '__proto__' } } } } }, 'fr'), S.newerOf({ zones: { fr: { layers: { airways: { newer: 'kept' } } } } }, 'fr'), S.newerOf({ zones: { fr: { layers: [] } } }, 'fr'), S.newerOf({ zones: { fr: 'x' } }, 'fr'), S.newerOf({ zones: { es: { layers: { airways: { newer: 'by-hand' } } } } }, 'fr'),
       S.newerOf({ zones: { fr: { layers: { airways: { newer: 'by-hand' } } } } }, '__proto__')],
   },
 };
@@ -12392,7 +12392,7 @@ console.log(JSON.stringify(out));
     c.eq(got['rows'], [9, 9, True, 4, 4], 'nine ends, each in four languages and ending by a full stop; four languages for the head and for the reread sentence', what='rows')
     c.eq(got['newer']['ok'], [{'code': k, 'day': None} for k in ('unknown', 'none-found', 'ead', 'by-hand', 'not-personal')], 'newerOf: the closed codes of base/scope', what='newer ok')
     c.eq(got['newer']['asked'], [{'code': 'asked', 'day': '2026-12-30'}, None, None], 'asked needs its day (AAAA-MM-JJ): without it, nothing', what='newer asked')
-    c.eq(got['newer']['none'], [None] * 9, 'newerOf: no answer, a refused answer, another zone, `reading` (the page\'s), a key of Object, a list, a text: nothing', what='newer none')
+    c.eq(got['newer']['none'], [None] * 10, 'newerOf: no answer, a refused answer, another zone, `reading` (the page\'s), `kept` (AeroDB, \"keep my base up to date\" unticked: the fact alone, no end), a key of Object, a list, a text: nothing', what='newer none')
     # the words of by-hand and ead are the words of the rows of the zone reasons (one formula, never a second)
     texts = open(str(c.root) + '/modules/data/texts.js', encoding='utf-8').read()
     m = re.search(r"'source-old-ead-end': \[('[^']*'(?:, '[^']*'){3})\]", texts)
