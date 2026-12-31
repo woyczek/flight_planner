@@ -8,6 +8,7 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
+- Map, VFR: a track found on the VAC now shows the direction arrows read on the chart, like a reviewed track; without them it keeps the head at its end when the sense is known (case K3646).
 - AeroDB, the charts of the eAIP: a track found on a VAC now carries the direction signs the reader already read (`arrows`: tip and unit direction in page points, 16 at most, ambiguous ones dropped), revalidated by the launcher and served to the Map PLACED by the same calage as the segments (`arrows: [{ at: [lon, lat], azimuth }]`). HELD: it touches `TOOL_FILES`, so it makes every station read its charts again once; it goes in ONE train with the other reader changes (case K3581).
 - AeroDB: ONE decision for the automatic reads that would replace what the station keeps (`AeroDBFlightNeed.holds`, used by the procedures and the ground layer), and a PUBLISHED procedures index older than the cycle in force now counts as « kept of a past cycle » too (`coverage().past`, from the cycle of the index itself): with « Tenir ma base à jour d'office » unticked it is not read again of its own accord (cases K3579, K3580).
 - AeroDB: the automatic read of the ground layer (OpenStreetMap) that would REPLACE a kept one now obeys « Tenir ma base à jour d'office » (box unticked: nothing read, nothing announced); an absent layer is still read (case K3580).

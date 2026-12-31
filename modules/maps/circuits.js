@@ -119,14 +119,7 @@ export function tracesSanitize(r) {
           ref: 'AAL'
         } : null,
         segments,
-        arrows: (Array.isArray(t.arrows) ? t.arrows : []).slice(0, 64).filter(a => Array.isArray(a?.at) && numT(a.at[1], -90, 90) &&
-          numT(
-            a.at[0], -180,
-            180) && numT(a.azimuth, 0, 360)).map(a => ({
-          lat: +a.at[1],
-          lon: +a.at[0],
-          az: +a.azimuth
-        }))
+        arrows: arrowsOf(t.arrows)
       });
     }
   }
@@ -137,6 +130,15 @@ export function tracesSanitize(r) {
 }
 /** Lit les tracés relus d'UN terrain une fois par montage (AeroDB : le lanceur de CE poste ; sans lui, ou sans tracé, rien n'est dit). La Carte redessine, et rafraîchit la fiche du
  *  terrain épinglé, seulement quand un tracé arrive. */
+/** The arrows of a track as AeroDB serves them, reviewed or found (AeroDB c4e0b001f1: the found ones carry the form of the reviewed), an untrusted input:
+ *  [{ at: [lon, lat], azimuth 0–360 from the foot to the tip }] → [{ lat, lon, az }], at most 64, a bad one left aside; none (absent key): []. */
+export const arrowsOf = a => (Array.isArray(a) ? a : []).slice(0, 64).filter(x => Array.isArray(x?.at) && numT(x.at[1], -90, 90) && numT(x
+  .at[0], -180,
+  180) && numT(x.azimuth, 0, 360)).map(x => ({
+  lat: +x.at[1],
+  lon: +x.at[0],
+  az: +x.azimuth
+}));
 export function loadTraces(icao) {
   if (!isCode(icao) || viewOnlyAd(icao)) return; // un terrain de la vue seulement : ses tracés attendent (state.js VIEW_TRACKS)
   S.traces ||= new Map();
@@ -418,6 +420,7 @@ export function foundSanitize(r, elevFt = null) {
         segments: ordered || segments,
         hand,
         end: !!ordered, // la flèche au bout du tracé : la main donnée ET un sens qui se lit sur le tracé
+        arrows: arrowsOf(t.arrows), // les signes de sens LUS sur la carte (AeroDB c4e0b001f1), la forme des relus
         phase: ['departure', 'arrival'].includes(t.phase) ? t.phase : null, // « mixed », « unknown » : aucun mot de rôle
         family: Array.isArray(t.aircraftTypes) && t.aircraftTypes.length === 1 && t.aircraftTypes[0] === 'helicopter' ? 'rotary' :
           'fixed',
@@ -1362,7 +1365,9 @@ function boxTraces(icao, V) {
       sign: t.nature === 'circuit' ? t.sign : null, // the aircraft-type sign: a traffic pattern only, never an itinerary
       runways: t.runways,
       segments: out || t.segments,
-      arrows: t.end || out ? 'end' : [],
+      // the arrows READ on the chart, drawn as those of a reviewed track; none read: the head at the end (the hand, or the departure's sense). Never both: the
+      // head 'end' is inferred, it gives way to what the chart prints (the ergonomist, 31 Dec 2026)
+      arrows: t.arrows?.length ? t.arrows : t.end || out ? 'end' : [],
       label: traceLabel(t, foundCote(t) || '')
     },
     state: t.good ? 'reviewed' : 'unreviewed',

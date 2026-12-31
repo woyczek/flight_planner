@@ -28495,3 +28495,41 @@ def k3645(c):
     c.until(f"() => ({_K3645_SHOWN})().join() === '304,BD'", timeout=6000, what='close up: both aerodromes\' points')
     c.check_errors()
 
+
+
+# three invented found tracks of LFXC (AeroDB c4e0b001f1 serves the arrows READ on the chart in the form of the reviewed ones): eastbound with its arrow,
+# westbound with its arrow, and one without any (its sense not read)
+_K3646_FOUND = {'state': 'ok', 'traces': [
+    {'id': 'LFXC:p1:1', 'page': 1, 'nature': 'report_route', 'segments': [[[-0.75, 46.41], [-0.71, 46.41]]], 'arrows': [{'at': [-0.73, 46.41], 'azimuth': 90}]},
+    {'id': 'LFXC:p1:2', 'page': 1, 'nature': 'report_route', 'segments': [[[-0.71, 46.39], [-0.75, 46.39]]], 'arrows': [{'at': [-0.73, 46.39], 'azimuth': 270}]},
+    {'id': 'LFXC:p1:3', 'page': 1, 'nature': 'report_route', 'segments': [[[-0.69, 46.42], [-0.65, 46.42]]]}]}
+# the heads the painter draws for LFXC's tracks: the points where a closed small path starts (moveTo then fill), in the canvas of a drawing outside the pass
+_K3646_HEADS = """async () => { const S = window.__mp.S, C = await import('/modules/maps/circuits.js'), cv = document.createElement('canvas');
+  cv.width = 1600; cv.height = 1200; const ctx = cv.getContext('2d'), toC = (la, lo) => ({ x: (lo + 0.8) * 8000, y: (46.45 - la) * 8000 });
+  let last = null; const heads = [], mt = ctx.moveTo.bind(ctx), fl = ctx.fill.bind(ctx);
+  ctx.moveTo = (x, y) => (last = [x, y], mt(x, y)); ctx.fill = (...a) => (last && heads.push(last), fl(...a));
+  C.drawCircuits(ctx, toC, 'LFXC', true, 'all');
+  const near = (la, lo) => { const p = toC(la, lo); return heads.some(h => Math.hypot(h[0] - p.x, h[1] - p.y) < 14) };
+  return [near(46.41, -0.73), near(46.39, -0.73), near(46.42, -0.67)] }"""
+
+
+@case('K3646', 'A track FOUND on the VAC with arrows read on the chart draws them as a reviewed track does (two tracks of opposite senses, each its head at its arrow); '
+      'a found track without arrows keeps what it had (no head when its sense is not read); never both an arrow and the head at the end', 'K', tags=('maps', 'vfr'),
+      designs=('standard',), night=False, screens=True,
+      rule="The ergonomist, 31 Dec 2026 (LFRN): AeroDB serves `arrows: [{ at: [lon, lat], azimuth }]` on the found tracks (c4e0b001f1); circuits.js drew only 'end' for "
+           "them. The head 'end' (inferred) gives way to the arrows read. Invented aerodrome and tracks; red before: no head at the arrows")
+def k3646(c):
+    _d418(c, {'code': 'LFXC', 'compiled': _D418_COMPILED, 'found': _K3646_FOUND, 'runways': ['05', '23'], 'chosen': None})
+    c.until("() => (window.__mp.S.found?.get?.('LFXC')?.items || []).length === 3", timeout=8000, what='the three found tracks read')
+    c.eq(c.js(_K3646_HEADS), [True, True, False], 'the head at each arrow read (east, then west); none on the track without arrows (red before: none at all)',
+         what='heads')
+    if c.width > 390:   # the bench is laid at 390 (_d418): the capture of the wide screen at its width
+        c.page.set_viewport_size({'width': c.width, 'height': 900})
+        c.wait(800)
+    c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mp.S.sh?.set?.('default', true); "
+         "window.__mpMap.jumpTo({ center: [-0.70, 46.403], zoom: 11.8 }); return true }")
+    c.wait(1500)
+    c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
+    c.shot(f'K3646_fleches_{c.width}.png')
+    c.check_errors()
+
