@@ -63,9 +63,8 @@ Sie vielleicht zuerst ein Fenster von macOS: weiter mit Schritt 4.
 die Datei „kann nicht geöffnet werden, da Apple nicht prüfen kann, ob sie Schadsoftware enthält“. Öffnen Sie
 **Systemeinstellungen › Datenschutz & Sicherheit**, scrollen Sie bis zur Meldung über `lancer.command`, klicken Sie auf
 **Trotzdem öffnen** und bestätigen Sie. Bei einem älteren macOS: Klicken Sie mit der rechten Maustaste auf die Datei,
-wählen Sie **Öffnen**, dann noch einmal **Öffnen**. Tun Sie das nur, wenn Sie die Datei vom offiziellen Link genommen
-haben, und nur für diese Datei. Es wird einmal gefragt. Öffnet sich die Datei gar nicht, öffnen Sie ein Terminal im
-Ordner, wie oben unter Linux, und tippen Sie `sh lancer.command`.
+wählen Sie **Öffnen**, dann noch einmal **Öffnen**. Tun Sie das nur, wenn Sie das Archiv vom offiziellen Link genommen
+haben, und nur für diese Datei. Es wird einmal gefragt. Öffnet sich die Datei immer noch nicht, sagen Sie uns, was Sie sehen.
 
 **Python.** Der Starter sucht **Python**, das Programm, in dem die Suite geschrieben ist (Version 3.11 bis 3.14). Fehlt es:
 

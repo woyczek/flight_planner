@@ -59,9 +59,8 @@ window from macOS first: go to step 4.
 **Mac: the first double-click may be refused.** macOS holds back any file that came from the Internet, and says that
 the file "cannot be opened, because Apple cannot check it for malicious software". Open **System Settings › Privacy &
 Security**, scroll down to the message about `lancer.command`, click **Open Anyway**, and confirm. On an older macOS:
-right-click the file, choose **Open**, then **Open** again. Do this only if you took the file from the official link,
-and only for this file. It is asked once. If the file does not open at all, open a terminal in the folder, as on Linux
-above, and type `sh lancer.command`.
+right-click the file, choose **Open**, then **Open** again. Do this only if you took the archive from the official link,
+and only for this file. It is asked once. If the file still does not open, tell us what you see.
 
 **Python.** The launcher looks for **Python**, the program the suite is written in (version 3.11 to 3.14). If it is
 missing:

@@ -61,9 +61,8 @@ una ventana de macOS: pase al paso 4.
 **Mac: el primer doble clic puede ser rechazado.** macOS retiene todo archivo venido de Internet y dice que el archivo
 «no se puede abrir porque Apple no puede comprobar si contiene software malicioso». Abra **Ajustes del Sistema ›
 Privacidad y seguridad**, baje hasta el mensaje sobre `lancer.command`, haga clic en **Abrir igualmente** y confirme. En
-un macOS más antiguo: clic derecho en el archivo, **Abrir**, y de nuevo **Abrir**. Hágalo solo si tomó el archivo del
-enlace oficial, y solo para este archivo. Se pide una sola vez. Si el archivo no se abre en absoluto, abra un terminal en
-la carpeta, como en Linux más arriba, y escriba `sh lancer.command`.
+un macOS más antiguo: clic derecho en el archivo, **Abrir**, y de nuevo **Abrir**. Hágalo solo si tomó el archivo zip del
+enlace oficial, y solo para este archivo. Se pide una sola vez. Si el archivo sigue sin abrirse, díganos qué ve.
 
 **Python.** El lanzador busca **Python**, el programa en el que está escrita la suite (versión 3.11 a 3.14). Si falta:
 

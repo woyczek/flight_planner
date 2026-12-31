@@ -23,9 +23,9 @@ des échanges et des identifiants, prérequis ; [version HTML](tutorial/installa
      because Apple cannot check it for malicious software"): a file that came from the Internet is held back. Open
      **System Settings › Privacy & Security**, scroll down to the message about `lancer.command`, click **Open Anyway** and
      confirm (an older macOS: right-click the file, **Open**, then **Open** again). Do it only if you took the archive from
-     the official link, and only for this file; it is asked once. If the file does not open at all, type
-     `sh lancer.command` in a terminal;
-   - **Linux**: `sh lancer.sh` in a terminal (or `./lancer.sh`; also possible on macOS).
+     the official link, and only for this file; it is asked once. If the file still does not open, tell us
+     what you see;
+   - **Linux**: `sh lancer.sh` in a terminal (or `./lancer.sh`).
 3. The browser opens on the suite (`frame/`, Pilot › Fuel). A welcome card asks for a language, a trigram and a home
    airfield, all optional. Nothing has to be built first: the airfields of the world, a list of aircraft and example
    sheets ship with the suite, and Fuel plans the first flight at once, on the straight line. The aeronautical base of a

@@ -63,9 +63,8 @@ Mac, vous pouvez d’abord voir une fenêtre de macOS : passez à l’étape 4.
 peut pas être ouvert, car Apple ne peut pas vérifier qu’il ne contient pas de logiciel malveillant ». Ouvrez
 **Réglages Système › Confidentialité et sécurité**, descendez jusqu’au message sur `lancer.command`, cliquez sur
 **Ouvrir quand même**, puis confirmez. Sous un macOS plus ancien : clic droit sur le fichier, **Ouvrir**, puis de
-nouveau **Ouvrir**. Ne le faites que si vous avez pris le fichier au lien officiel, et seulement pour ce fichier. C’est
-demandé une seule fois. Si le fichier ne s’ouvre pas du tout, ouvrez un terminal dans le dossier, comme sous Linux
-ci-dessus, et tapez `sh lancer.command`.
+nouveau **Ouvrir**. Ne le faites que si vous avez pris l’archive au lien officiel, et seulement pour ce fichier. C’est
+demandé une seule fois. Si le fichier ne s’ouvre toujours pas, dites-nous ce que vous voyez.
 
 **Python.** Le lanceur cherche **Python**, le programme dans lequel la suite est écrite (version 3.11 à 3.14). S’il
 manque :
