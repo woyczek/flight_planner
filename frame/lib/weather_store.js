@@ -53,6 +53,10 @@ const MINUTE_CAP = QUOTA.minute * (1 - QUOTA.margin),
   WORLD_RETRY = 10 * 60e3,
   MAX_SAMPLES = 24, // lieux d'une route (fuel en lit 24 au plus)
   MAX_PLACES = 400; // lieux d'une grille (Atmosphère) : au-delà, la demande est refusée, jamais coupée en silence
+/** SIGMET : la durée pendant laquelle une lecture sert sans redemander (celle des observations) et l'hôte qui répond. Exportés pour les écrans
+ *  qui les DISENT (Réglages › Sites que la suite peut contacter : jamais un « 30 » écrit en dur chez eux). */
+export const SIGMET_TTL_MS = OBS_TTL;
+export const SIGMET_HOST = 'aviationweather.gov';
 
 /** Modèles : nom, nom court, taille de case (degrés), modèle dont on lit l'heure du run. Un modèle « seamless » n'a pas de
  *  métadonnées : on lit celles du modèle qui porte ses niveaux de pression, celui que le nom court annonce (ARPEGE Europe,
@@ -894,12 +898,12 @@ ${JSON.stringify(init?.headers || {})}`,
   // « aucun SIGMET » : `missing` nomme la famille sans réponse ni copie (absent quand toutes sont là). Ne lève que si aucune famille n'a rien donné, et sans jamais
   // rendre le texte du flux. Le lecteur (sigmet.js) n'est chargé qu'à la première lecture : les modules qui n'ont pas besoin des SIGMET ne le portent pas.
   const SIG_FAMILIES = ['isigmet', 'airsigmet'],
-    SIG_TTL_MS = OBS_TTL,
+    SIG_TTL_MS = SIGMET_TTL_MS,
     // 3 h : valeur de DÉPART (l'ergonome, 24 déc. 2026), à réviser. Au-delà, des SIGMET émis depuis cette lecture sont inconnus : servir la copie comme courante serait pire que dire « non lus ».
     SIG_KEEP_MAX_MS = 3 * 3600e3,
     SIG_REST_MS = SIG_TTL_MS, // le repos d'un flux après une erreur de l'hôte : sa borne de lecture
     SIG_REST_MAX_MS = 3600e3, // un Retry-After plus long n'est pas suivi au-delà (callRun le borne déjà à 3600 s)
-    SIG_SOURCE = 'aviationweather.gov',
+    SIG_SOURCE = SIGMET_HOST,
     sigFlight = new Map(), // famille → lecture en cours
     sigRest = new Map(), // famille → { until (ms), status } : avant `until`, aucune demande ne part pour ce flux
     SIG_DEFAULT = ['isigmet'];
