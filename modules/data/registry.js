@@ -125,8 +125,8 @@ export async function takeRegistry() {
   reg.taking = true;
   renderBuild();
   const final = await S.ctx.launcher.job(ROUTE, {
-    set: TAKE.set,
-    verb: TAKE.verb,
+    set: 'registry',
+    verb: 'import', // le verbe en toutes lettres : K2827 lit chaque appel du lanceur ; TAKE.key reste la clé de la table fermée
     args: {}
   }, {
     signal: new AbortController().signal
