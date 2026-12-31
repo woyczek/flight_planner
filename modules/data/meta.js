@@ -43,6 +43,7 @@ const LEVELS = Object.freeze({
     purge: 3,
     'xplane-folder': 2, // la carte X-Plane : le réglage du dossier d'X-Plane et son `Output` (local, réversible) ; la lecture des données de navigation reste gardée par la coche (certify : 3)
     'xplane-diff': 3, // le bloc « Différentiel avec X-Plane » de la même carte : écrit UN fichier texte sur le poste (lecture de la base et du réseau déjà construits)
+    'route-engine': 2, // le pli « Moteur de route » du groupe des procédures : pose le module compilé de la version dans le dossier de la suite (forme archive ; jugé avant d'être posé)
     'xplane-monitor': 2, // le bloc « Enregistreur de consommation » (FuelPhaseMonitor) de la même carte : copie UN fichier de la suite dans le dossier FlyWithLua du poste
     'planches-view': 2,
     'planches-ship': 3,
@@ -134,7 +135,8 @@ export const meta = {
     '../maps/lib/map_base.js?v=0', '../maps/render.js?v=0', '../../frame/lib/dom.js', '../../frame/lib/time.js',
     '../../frame/lib/busy.js', // SOG-0658 : les mots du cadre (SETS, VERBS) pour le nom de l'opération en cours (busy.js)
     // Maintenance › Cartes, volet « Planches » (#data?view=planches) ; la planche est dessinée par le bloc de la Carte (chart_overlay.js)
-    'monitor.js', 'monitor_texts.js', 'xpdiff.js', 'xpdiff_texts.js', 'planches.js', 'planches_map.js', 'planches_model.js',
+    'monitor.js', 'monitor_texts.js', 'xpdiff.js', 'xpdiff_texts.js', 'engine.js', 'engine_texts.js', 'planches.js', 'planches_map.js',
+    'planches_model.js',
     'planches_ship.js', 'planches_texts.js',
     'planches_traces.js',
     'planches_kept.js', 'planches_reread.js', '../../frame/lib/kept_charts.js',

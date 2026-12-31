@@ -96,6 +96,13 @@ export const OWN = Object.freeze({
     folder: 'no-file',
     choose: 'no-file'
   },
+  // le module compilé du moteur de route (forme archive ; le pli « Moteur de route », engine.js) : le complément se prend sur la page de la version, puis dans Téléchargements ou par le sélecteur
+  route_core: {
+    auto: 'page',
+    manual: 'page',
+    folder: 1,
+    choose: 1
+  },
   // le dossier d'X-Plane : un réglage de ce poste, pas un fichier à prendre
   xplane: {
     auto: 'no-file',

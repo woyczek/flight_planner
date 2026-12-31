@@ -4567,3 +4567,143 @@ def k3269(c):
     c.eq(out['reasons'], sorted(['installed', 'unavailable', 'refused', 'no-file', 'other-system', 'other-version', 'invalid', 'write-failed']), 'the closed list of refusals', what='reasons')
     c.ok(asked and asked[0] not in flat and 'suite' + os.sep not in flat.replace('\\\\', '\\'), flat[:200], 'no answer carries a path of the workstation', what='no path')
     c.ok(any('complément refusé' in l for l in journal) and not any('recompil' in l for l in journal), '\n'.join(journal)[:300], 'the detail of a refusal goes to the journal, never « recompiler »', what='journal')
+
+
+@case('K3270', 'Données › groupe des procédures, le pli « Moteur de route » (modules/data/engine.js): not drawn without a launcher that knows the verbs or when the launcher has nothing to give; drawn on the line of the ways '
+      '(existing labels, the link of the publisher’s page): absent and not recognised with the description, the expected file and the two ways (orange edge only for « not recognised »), placed and loaded as one line of '
+      'state without chevron nor body; closed to begin with; gestures only on a real click, one job for two touches, `{ from }` and nothing else; every refusal the closed sentence of its code; the chosen file '
+      'sent to the existing deposit with the source header, then taken; four languages; level 2',
+      'K', static=True, tags=('launcher', 'security'),
+      rule='the ergonomist, 31 Dec 2026 (amended contract, mock-up « Moteur de route » 4344fab056): the line of the ways that exists, no renamed button, no second mechanism of deposit, the refusals by notification, '
+           'nothing drawn in the installed form')
+def k3270(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    c.ok(node is not None, 'node is needed', 'node found')
+    script = r"""
+const ST = await import('./modules/data/state.js');
+const W = await import('./modules/data/ways_line.js');
+const M = await import('./modules/data/engine.js');
+const { TXE } = await import('./modules/data/engine_texts.js');
+const LV = await import('./modules/data/levels.js');
+W.setAerodbWords({ handPage: ['Ouvrir la page de l’éditeur', 'Open the publisher’s page', 'Seite des Herausgebers öffnen', 'Abrir la página del editor'], noFile: f => [f, f, f, f] });
+const calls = [], uploads = [], notes = [];
+let answers = [], uploadAnswer = null, clicks = 0;
+const NAME = 'route-core-6.0.0-alpha.9-ge3d7f626cd-windows-x86_64.zip';
+const mkS = (level, plan, known = ['engine/plan', 'engine/take']) => ({
+  ctx: { launcher: { job: async (route, body) => { calls.push([route, body.set, body.verb, body.args]); return answers.length ? answers.shift() : null; },
+      upload: async (route, file, opts) => { uploads.push([route, file.size, opts]); return uploadAnswer; } },
+    level, lang: () => 'fr', t: (row, v) => (Array.isArray(row) ? row[0] : String(row)).replace(/\{(\w+)\}/g, (m, k) => v ? (v[k] ?? '') : m), notify: (t, k) => notes.push([t, k]) },
+  known, d: {}, pub: {}, lane: null, eng: plan === undefined ? undefined : { plan, open: false, working: false },
+  body: null
+});
+const withPicker = () => { ST.S.body = { querySelector: () => ({ click: () => { clicks++; } }) }; };
+const out = {};
+const plans = { absent: { state: 'absent', file: NAME }, unrecognised: { state: 'unrecognised', file: NAME }, placed: { state: 'placed', file: NAME }, loaded: { state: 'loaded', file: NAME } };
+// 1. the four states
+out.states = {};
+for (const [k, p] of Object.entries(plans)) {
+  ST.setState(mkS(2, p));
+  const h = M.engineChapter();
+  out.states[k] = { tone: /data-src-tone="(\w+)"/.exec(h)?.[1], fold: /<details/.test(h), chev: /d-chev/.test(h), buttons: [...h.matchAll(/data-act="(engine-[a-z]+)"/g)].map(m => m[1]), link: /<a [^>]*href="https:\/\/[^"]+"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/.test(h),
+    title: h.includes('<h4>Moteur de route</h4>'), line: (/data-engine-line[^>]*>(.*?)<\/p>/.exec(h)?.[1] ?? '').replace(/<[^>]*>/g, ''), what: h.includes(TXE.what[0]), file: h.includes('Fichier attendu : « ' + NAME + ' ».'),
+    labels: [h.includes('>Prendre le fichier téléchargé<'), h.includes('>Choisir le fichier…<'), h.includes('>Ouvrir la page de l’éditeur<')], noOld: /page de la version/.test(h), leak: /[{}]|[A-Za-z]:[\\/]/.test(h.replace(/href="[^"]*"/g, '')) };
+}
+// 2. closed to begin with, an opening by hand is kept; disabled while working; greyed buttons keep their labels
+ST.setState(mkS(2, plans.absent));
+out.fold = [/<details[^>]*data-fold="ways:route_core"/.test(M.engineChapter()), /\sopen(\s|$)/.test(M.engineChapter().split('<details')[1].split('>')[0])];
+M.engineOpen(true); out.foldOpen = /\sopen(\s|$)/.test(M.engineChapter().split('<details')[1].split('>')[0]); M.engineOpen(false);
+const s = mkS(2, plans.absent); s.eng.working = true; ST.setState(s);
+out.working = [...M.engineChapter().matchAll(/<button[^>]*data-act="engine-[a-z]+"([^>]*)>/g)].map(m => / disabled/.test(m[1]));
+// 3. not drawn
+ST.setState(mkS(2, null)); out.noPlan = M.engineChapter();
+ST.setState(mkS(2, plans.absent, [])); out.noVerbs = M.engineChapter();
+ST.setState(mkS(2, plans.absent, ['engine/plan'])); out.noTake = M.engineChapter();
+ST.setState(mkS(1, plans.absent)); out.level1 = [LV.chapterShown(1, 'route-engine'), M.engineChapter()];
+out.level2 = LV.chapterShown(2, 'route-engine');
+ST.setState(mkS(1, plans.absent)); calls.length = 0; answers = []; await M.engineGesture('engine-take', true); out.level1calls = calls.length;
+// 4. the state read: the page sends `{}` and trusts nothing of the answer
+const read = async a => { ST.setState(mkS(2, undefined)); calls.length = 0; answers = [a]; await M.engineRead(); return [calls.slice(), S_plan()]; };
+const S_plan = () => ST.S?.eng?.plan ?? null;
+out.readSent = (await read({ state: 'done', result: { ok: true, draw: true, file: NAME, state: 'absent' } }));
+out.readHostile = [];
+for (const r of [{ ok: true, draw: false }, { ok: true, draw: true, file: NAME, state: 'weird' }, { ok: true, draw: true, file: 'C:\\x\\y.zip', state: 'absent' }, { ok: true, draw: true, file: '../route-core-x-linux-x86_64.zip', state: 'absent' }, { ok: false }, null])
+  out.readHostile.push((await read(r && { state: 'done', result: r }))[1]);
+// 5. the gestures
+const gesture = async (act, trusted, plan = plans.absent, give = []) => { ST.setState(mkS(2, plan)); calls.length = 0; notes.length = 0; answers = give; await M.engineGesture(act, trusted); return [calls.slice(), notes.slice()]; };
+out.untrusted = (await gesture('engine-take', false))[0].length;
+ST.setState(mkS(2, plans.absent)); calls.length = 0; answers = [{ state: 'done', result: { ok: true, state: 'placed' } }, { state: 'done', result: { ok: true, draw: true, file: NAME, state: 'placed' } }];
+await Promise.all([M.engineGesture('engine-take', true), M.engineGesture('engine-take', true)]);
+out.take = [calls.slice(), notes.slice(), S_plan()];
+const refuse = async r => (await gesture('engine-take', true, plans.absent, [{ state: 'done', result: r }]))[1];
+const hostile = 'C:\\Users\\x\\secret <b>';
+out.refusals = {};
+for (const [k, r] of Object.entries({ other_system: { ok: false, reason: 'other-system' }, other_version: { ok: false, reason: 'other-version' }, invalid: { ok: false, reason: 'invalid' }, write: { ok: false, reason: 'write-failed' },
+    nofile: { ok: false, reason: 'no-file', file: NAME }, nofile_hostile: { ok: false, reason: 'no-file', file: hostile }, installed: { ok: false, reason: 'installed' }, unavailable: { ok: false, reason: 'unavailable' }, hostile: { ok: false, reason: hostile }, giant: { ok: false, reason: 'x'.repeat(5000) } }))
+  out.refusals[k] = await refuse(r);
+out.refusals.nothing = (await gesture('engine-take', true, plans.absent, [null]))[1];
+out.refusals.noResult = (await gesture('engine-take', true, plans.absent, [{ state: 'error' }]))[1];
+// 6. the chosen file: the picker on a real click; the file sent to the existing deposit, then taken
+clicks = 0; ST.setState(mkS(2, plans.absent)); withPicker(); await M.engineGesture('engine-choose', false); out.pickUntrusted = [clicks, ST.S.uploadSource ?? null];
+await M.engineGesture('engine-choose', true); out.pick = [clicks, ST.S.uploadSource, ST.S.uploadZone];
+const send = async (file, up, give = []) => { ST.setState(mkS(2, plans.absent)); uploads.length = 0; calls.length = 0; notes.length = 0; uploadAnswer = up; answers = give; await M.startEngineUpload(file); return [uploads.slice(), calls.slice(), notes.slice()]; };
+out.upGood = await send({ size: 5000 }, { ok: true, body: { ok: true, source: 'route_core', name: 'route-core.zip' } }, [{ state: 'done', result: { ok: true, state: 'placed' } }, { state: 'done', result: { ok: true, draw: true, file: NAME, state: 'placed' } }]);
+out.upBig = await send({ size: 4 * 1048576 + 1 }, null); out.upEmpty = await send({ size: 0 }, null); out.upNone = await send(null, null);
+out.upRefused = {};
+for (const [k, up] of Object.entries({ unrecognised: { ok: false, body: { ok: false, reason: 'unrecognised' } }, disk: { ok: false, body: { ok: false, reason: 'disk' } }, too_large: { ok: false, body: { ok: false, reason: 'too-large' } }, none: null, wrong: { ok: true, body: { ok: true, source: 'sia' } } }))
+  out.upRefused[k] = (await send({ size: 5000 }, up)).slice(1);
+// 7. four languages and the reasons
+const leaves = (o, path = '') => Array.isArray(o) && typeof o[0] === 'string' ? [[path, o]] : Object.entries(o).flatMap(([k, v]) => leaves(v, path + '/' + k));
+out.langs = leaves(TXE).filter(([, a]) => a.length !== 4 || a.some(x => typeof x !== 'string' || x.length < 2)).map(([p]) => p);
+out.reasons = Object.keys(TXE.reason).sort();
+out.states4 = Object.keys(TXE.state).sort();
+out.txe = { states: Object.fromEntries(Object.entries(TXE.state).map(([k, v]) => [k, v[0]])), reasons: Object.fromEntries(Object.entries(TXE.reason).map(([k, v]) => [k, v[0]])) };
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script], cwd=str(ROOT), capture_output=True, text=True, encoding='utf-8', timeout=90)
+    c.ok(r.returncode == 0 and r.stdout.strip() != '', r.stderr[-600:], 'the fold runs in node')
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    name = 'route-core-6.0.0-alpha.9-ge3d7f626cd-windows-x86_64.zip'
+    st = out['states']
+    c.eq({k: (v['tone'], v['fold'], v['chev'], v['buttons'], v['link']) for k, v in st.items()},
+         {'absent': ('none', True, True, ['engine-take', 'engine-choose'], True), 'unrecognised': ('warn', True, True, ['engine-take', 'engine-choose'], True),
+          'placed': ('none', False, False, [], False), 'loaded': ('none', False, False, [], False)},
+         'absent: no coloured edge, a fold with its chevron, the two ways and the link of the publisher’s page; not recognised: the orange edge only; placed and loaded: ONE line of state, no chevron, no body, no button, no edge', what='states')
+    c.eq({k: (v['title'], v['line']) for k, v in st.items()},
+         {'absent': (True, 'Python (pas de module compilé sur ce poste). Les calculs de route sont plus lents.'),
+          'unrecognised': (True, 'Python. Le module compilé livré n’est pas reconnu : il n’est pas chargé. Reprenez-le sur la page de l’éditeur.'),
+          'placed': (True, 'Module compilé en place. Il servira au prochain démarrage du lanceur.'), 'loaded': (True, 'Module compilé (Rust).')},
+         'the name « Moteur de route » and, under it, the sentence of the state (the words of the ergonomist, no prefix, no remedy of the console)', what='sentences')
+    c.eq({k: (v['what'], v['file'], v['labels'], v['noOld'], v['leak']) for k, v in st.items() if k in ('absent', 'unrecognised')},
+         {k: (True, True, [True, True, True], False, False) for k in ('absent', 'unrecognised')},
+         'the description, « Fichier attendu : « name ». », the three existing labels (nothing renamed), never « page de la version », no path', what='body')
+    c.eq([out['fold'], out['foldOpen'], out['working']], [[True, False], True, [True, True]], 'closed to begin with, an opening by hand is kept, the two buttons are greyed while an operation runs', what='fold')
+    c.eq([out['noPlan'], out['noVerbs'], out['noTake'], out['level1'], out['level2'], out['level1calls']], ['', '', '', [False, ''], True, 0],
+         'not drawn: nothing to give (the installed form, a system off the table, a module compiled here), no verbs, no verb `engine/take`, level 1; the chapter is at level 2', what='not drawn')
+    c.eq([out['readSent'][0], out['readSent'][1]], [[['regen/job', 'engine', 'plan', {}]], {'state': 'absent', 'file': name}], 'the page asks the state with `{}` only and keeps { state, file }', what='read')
+    c.eq(out['readHostile'], [None] * 6, 'nothing to give, an unknown state, a file name that has not the closed form, a path, a refusal, no answer: nothing is drawn', what='hostile read')
+    c.eq([out['untrusted'], out['take'][0], out['take'][1], out['take'][2]],
+         [0, [['regen/job', 'engine', 'take', {'from': 'downloads'}], ['regen/job', 'engine', 'plan', {}]], [['Module compilé en place. Il servira au prochain démarrage du lanceur.', 'ok']], {'state': 'placed', 'file': name}],
+         'a click that is not a real one sends nothing; two touches are ONE job `{ from: downloads }` and nothing else; the success is a notification and the state is read again', what='take')
+    ref = out['txe']['reasons']
+    ex = lambda k, f='': [[ref[k].replace('{f}', f), 'err']]
+    c.eq(out['refusals'], {'other_system': ex('other-system'), 'other_version': ex('other-version'), 'invalid': ex('invalid'), 'write': ex('write-failed'), 'nofile': ex('no-file', name),
+                           'nofile_hostile': ex('no-file', name), 'installed': ex('invalid'), 'unavailable': ex('invalid'), 'hostile': ex('invalid'), 'giant': ex('invalid'),
+                           'nothing': ex('invalid'), 'noResult': ex('invalid')},
+         'a refusal is the closed sentence of its code (no file: the expected name, the one the launcher built); anything else, no answer, a hostile text: « not the expected module »; never the launcher’s text', what='refusals')
+    c.eq([out['pickUntrusted'], out['pick']], [[0, None], [1, 'route_core', '']], 'the picker opens on a real click only, for the source route_core', what='pick')
+    up = out['upGood']
+    c.eq([up[0], up[1], up[2]], [[['base/upload', 5000, {'name': 'route-core.zip', 'source': 'route_core'}]], [['regen/job', 'engine', 'take', {'from': 'upload'}], ['regen/job', 'engine', 'plan', {}]],
+                                 [[ref and out['txe']['states']['placed'], 'ok']]],
+         'the chosen file goes to the existing deposit with the source route_core, then is taken `{ from: upload }`, then the state is read again', what='upload')
+    c.eq([[x[0] for x in (out['upBig'], out['upEmpty'], out['upNone'])], [x[2][0][0] if x[2] else None for x in (out['upBig'], out['upEmpty'])], out['upNone'][2]],
+         [[[], [], []], [ref['invalid'], ref['invalid']], []], 'a file of more than 4 MiB (the ceiling of the build farm), an empty one: refused on the page, nothing sent; no file: nothing', what='bounds')
+    c.eq(out['upRefused'], {'unrecognised': [[], [[ref['invalid'], 'err']]], 'disk': [[], [[ref['write-failed'], 'err']]], 'too_large': [[], [[ref['invalid'], 'err']]], 'none': [[], [[ref['invalid'], 'err']]],
+                            'wrong': [[], [[ref['invalid'], 'err']]]},
+         'a refused deposit: disk is « could not be written », everything else « not the expected module »; the file is never taken', what='refused upload')
+    c.eq([out['langs'], out['reasons'], out['states4']], [[], sorted(['other-system', 'other-version', 'invalid', 'no-file', 'write-failed']), sorted(['absent', 'unrecognised', 'placed', 'loaded'])],
+         'every text is [fr, en, de, es]; the reasons are the closed codes of the verb that have a sentence; the states are those of the plan', what='four languages')
+    src = (ROOT / 'modules' / 'data' / 'engine.js').read_text(encoding='utf-8')
+    c.eq([re.findall(r'\binnerHTML\b', src), 'isTrusted' in src or 'trusted' in src], [[], True], 'engine.js writes no innerHTML', what='no innerHTML')

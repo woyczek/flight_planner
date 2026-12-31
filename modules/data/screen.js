@@ -74,6 +74,9 @@ import {
   wantRoute
 } from './route.js';
 import {
+  engineChapter
+} from './engine.js'; // le pli « Moteur de route », sous la ligne Route
+import {
   chartsFoldNeed,
   showCharts,
   wantCharts
@@ -819,7 +822,7 @@ function groupsHtml() {
     wx = gid('weather'),
     src = gid('base'),
     srcRows = rows(src).filter(r => r.kind !== 'vfr');
-  const procBody = `${panelsHtml('proc')}${body(proc)}${routeRowHtml()}${hydroRowHtml()}`,
+  const procBody = `${panelsHtml('proc')}${body(proc)}${routeRowHtml()}${engineChapter()}${hydroRowHtml()}`,
     airBody = `${panelsHtml('aircraft')}${body(air)}`,
     wxBody = `${body(wx)}${worldRowHtml()}`,
     srcBody = body(src) || `<p class="f-muted">${esc(tt(TX.groupEmpty))}</p>`;

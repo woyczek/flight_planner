@@ -525,6 +525,19 @@ At the foot of the card, a FOLD (closed to begin with: a rare gesture, the card 
 - **The result** says the number of lines, the NAME of the file and the folder « local/xplane » of the workstation data (never a path), the four counts (direction missing / conflict, levels missing / conflict: the TOTALS found, beyond the bound of the file), each on its own line: a warning « Le fichier s'arrête à n lignes sur m écarts » when the file stops early; the countries where a gap exists (`countries`, two-letter codes, twelve at most then « et n autres »); and, when `ignored` > 0, a warning: official legs were set aside for lack of a readable form, so the file is incomplete and « no gap » proves nothing for them. Without any gap and without legs set aside, the sentence is « Aucun écart entre la base et X-Plane » (the file then holds only its totals per country). « Ouvrir le dossier des données » sends the folder id alone (`folders/open { id: 'data' }`, the gesture of Settings).
 - The file itself (header, columns, bounds) is the launcher's: `tools/regen/xplane.py`, `frame/aerodb/SPEC.md`.
 
+### 5.13 The « Moteur de route » fold: the compiled module of the archive form (31 Dec 2026)
+
+Amended contract of the compiled route-engine module (the ergonomist, 31 Dec 2026): the installed form carries its module (`<suite>/tools/route_core/shipped`, put by the installer; nothing to give); the archive form does not, so a complement per system is taken by a Données gesture.
+`engine.js` draws ONE fold in the procedures group under the route row (chapter `route-engine`, level 2), on the line of the ways (`waysHeader`, source id `route_core`, existing labels, nothing renamed). Mock-up: `maquette/moteur_route.html`.
+
+- **States** (`engine/plan`, a read: `{ ok, draw, file, state }`): `absent` and `unrecognised` draw the description, « Fichier attendu : « name ». », the link « Ouvrir la page de l'éditeur » and the two ways (« Prendre le fichier téléchargé », « Choisir le fichier… »); `placed` and `loaded` are ONE line of state, no chevron, no body. The left edge is orange for `unrecognised` only (`data-src-tone`; `none` otherwise).
+  Nothing is drawn without the verbs, when the launcher answers `draw: false` (installed form, system off the table, module compiled on this workstation, version without module for the system) or below level 2. The fold is closed to begin with; an opening by hand is kept.
+- **Gestures** go on a REAL click only (`isTrusted`), never during an operation, one job for two touches. `engine/take` takes `{ from: 'downloads' }` (the zip named `route-core-<version>-<system>….zip` of Downloads) or `{ from: 'upload' }` (the file chosen, deposited by `base/upload` with `X-SOG-Source: route_core`, fixed name `route-core.zip`, then judged and erased
+  by the verb). Nothing else is sent: no path, no name from the page.
+- **The launcher judges** (`tools/regen/engine.py`, `rust_core.shipped_verdict` on a staging folder BEFORE anything is placed): system, version, commit, table, bytes of the module; the zip is an exact directory (manifest, module, licences file; no folder, link or path; declared and read sizes bounded). In the installed form `take` is REFUSED by the launcher itself (`installed`): the refusal holds, not the OS.
+- **Everything it answers is read as untrusted**: `state` from a closed list, `file` of a closed form, `reason` from a closed list else « not the expected module »; a refusal is a notification (`AppFramework.notify`) whose sentence is the code's (`other-system`, `other-version`, `invalid`, `no-file` with the expected name, `write-failed`); the precise code goes to the launcher's journal. A deposit refused for the disk is `write-failed`, any other refusal `invalid`.
+- Cases K3269 (verbs), K3270 (page).
+
 ## 6. Cycles and states
 
 ### 6.1 Cycles

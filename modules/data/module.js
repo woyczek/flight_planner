@@ -60,6 +60,12 @@ import {
   xpdiffOpen
 } from './xpdiff.js'; // le différentiel avec X-Plane (bloc de la carte X-Plane)
 import {
+  engineGesture,
+  engineOpen,
+  engineRead,
+  startEngineUpload
+} from './engine.js'; // le pli « Moteur de route » du groupe des procédures (le module compilé, forme archive)
+import {
   addZone,
   journalWrite,
   load,
@@ -282,6 +288,10 @@ function onClick(e) {
   const xg = e.target.closest?.(
     '[data-act^="xpdiff-"]'); // « Écrire le différentiel » et « Ouvrir le dossier des données » (xpdiff.js) : un clic réel seulement
   if (xg) return xg.disabled ? undefined : xpdiffGesture(xg.dataset.act, e.isTrusted);
+  const eg2 = e.target.closest?.(
+    '[data-act^="engine-"]'
+  ); // « Prendre le fichier téléchargé » et « Choisir le fichier… » du pli « Moteur de route » (engine.js) : un clic réel seulement
+  if (eg2) return eg2.disabled ? undefined : engineGesture(eg2.dataset.act, e.isTrusted);
   const xl = e.target.closest?.(
     '[data-act="xplane-use-root"], [data-act="xplane-certify"]'); // les liens des lignes du dossier d'X-Plane (SOG-0521 (1))
   if (xl) return xl.dataset.act === 'xplane-certify' ? xplaneCertify() : xplaneUseRoot();
@@ -596,6 +606,8 @@ function onChange(e) {
       undefined; // le fichier du registre français (registry.js)
     if (S.uploadSource === 'basulm' && !S.uploadZone) return f ? startHydroUpload(f) :
       undefined; // l'export BASULM de la ligne des plans d'eau (hydro.js)
+    if (S.uploadSource === 'route_core' && !S.uploadZone) return f ? startEngineUpload(f) :
+      undefined; // le zip du module compilé du pli « Moteur de route » (engine.js)
     // une collection : un ou plusieurs PDF, un par un (collect.js)
     return f ? isCollection(S.uploadSource) ? pickCollect(S.uploadZone, files, S.uploadSource) : startUpload(S.uploadZone, f, S
       .uploadSource) : undefined;
@@ -651,6 +663,8 @@ const FOLD_EFFECT = {
   }, // « Ma couverture » (paquets, case « Je certifie… »), repliée d'origine
   ways: (id, open) => {
     if (S.cw) S.cw.waysShut[open ? 'delete' : 'add'](id);
+    if (id === 'route_core') engineOpen(
+      open); // le pli « Moteur de route » (engine.js) garde aussi son ouverture à la main : replié d'origine
   }, // le pli des voies d'une source : refermé à la main, il le reste d'un dessin à l'autre
   todo: (id, open) => {
     if (S.cw) S.cw.todoOpen = open;
@@ -875,6 +889,7 @@ export async function mount(el, ctx) {
   if (S !== me) return; // démonté pendant la lecture
   S.journal = M.journalList(journal);
   S.known = known;
+  engineRead(); // l'état du pli « Moteur de route » : lu en fond, le pli n'est dessiné qu'à sa réponse
   const open = M.openChain(S.journal); // un repère de chaîne sans fin : la page a été rechargée en route, la chaîne ne survit pas
   if (open) {
     journalWrite({

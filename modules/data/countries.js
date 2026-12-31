@@ -2119,6 +2119,7 @@ export const CW_STYLE = `
 [data-module="data"] .d-src[data-src-tone=ok]{--d-c:var(--sog-ok)}
 [data-module="data"] .d-src[data-src-tone=warn]{--d-c:var(--sog-warn)}
 [data-module="data"] .d-src[data-src-tone=err]{--d-c:var(--sog-err)}
+[data-module="data"] .d-src[data-src-tone=none]{border-left-width:1px}
 [data-module="data"] .d-srch{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:6px}
 [data-module="data"] .d-srch h4{flex:1 1 140px;margin:0}
 [data-module="data"] details.d-wf{margin:0}

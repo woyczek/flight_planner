@@ -513,6 +513,8 @@ RULES = [
     ('modules/maps/**', ['D', 'B', 'C', 'I'], 'the map module and the primitives it uses'),
     ('modules/atmosphere/**', ['E', 'B', 'C', 'I'], 'the atmosphere module and the primitives it uses'),
     ('modules/fuel/**', ['F', 'I', 'A7'] + TITLED, 'fuel (in the Preparer group: the popover)'),
+    ('modules/data/engine.js', ['K3270', 'K3219', 'I'], 'the « Moteur de route » fold of the procedures group (31 Dec 2026): the compiled module of the archive form, drawn on the line of the ways; gestures on a real click, `{}` to engine/plan and `{ from }` to engine/take, the chosen file by base/upload (source route_core); refusals by closed codes'),
+    ('modules/data/engine_texts.js', ['K3270'], 'the four-language texts of the « Moteur de route » fold: the states and one sentence per refusal code'),
     ('modules/data/xpdiff.js', ['K3268', 'L', 'I'], 'the block « Différentiel avec X-Plane » of the X-Plane card (30 Dec 2026): one button on a real click, `{}` to xplane/diff, counts and the file NAME, never a path'),
     ('modules/data/hatch.js', ['L251', 'L', 'I'], 'the fixed pitch of the hatches of the map of the countries (SOG-0842)'),
     ('tests/v3/cases/data_hatch.py', ['L251'], 'SOG-0842: the case of the hatches'),
