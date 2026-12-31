@@ -330,8 +330,17 @@ def release_faults(pages, text=None):
             return [f'{name} : pas du texte UTF-8 (release-page-not-text)']
     off, marked, bare = release_variant(text, False)
     faults = release_text_faults(pages, off)
+    # les refus de release.yml, mêmes codes : éteint, aucun fichier « -macos.pkg » nommé hors des lignes de variante ; le titre
+    # « ## Integrity » est celui que le workflow ajoute sous la page (il l'exige une seule fois dans le texte final) ; une ligne nue
+    # ferait « release-page-macos-words-missing » interrupteur allumé : ce n'est pas un défaut ici, c'est l'état « mots attendus »
+    if '-macos.pkg' in off:
+        faults.append(f'{name} : « -macos.pkg » nommé hors des lignes « {RELEASE_MACOS} » (release-page-macos-named)')
+    if '\n## Integrity\n' in '\n' + text + '\n':
+        faults.append(f'{name} : le titre « ## Integrity » (release.yml l’ajoute lui-même, une seule fois)')
+    if re.search(r'[0-9A-Fa-f]{64}', text):
+        faults.append(f'{name} : une suite de 64 chiffres hexadécimaux, une empreinte écrite d’avance (notes-digest-above)')
     if not marked:
-        faults.append(f'{name} : aucune ligne « {RELEASE_MACOS} » (la variante macOS n’a plus sa place)')
+        faults.append(f'{name} : aucune ligne « {RELEASE_MACOS} », la variante macOS n’a plus sa place (release-page-macos-absent)')
     elif not bare:
         faults += [f'{fault} [macOS allumé]' for fault in release_text_faults(pages, release_variant(text, True)[0])]
     return faults
