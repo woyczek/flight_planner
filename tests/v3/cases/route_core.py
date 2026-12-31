@@ -4234,3 +4234,76 @@ console.log(JSON.stringify(out));
     c.eq([out['level2'], out['level2calls']], [[False, ''], 0], 'below its level (the chapter is at 3) nothing is drawn and the gesture sends nothing', what='level')
     src = (ROOT / 'modules' / 'data' / 'xpdiff.js').read_text(encoding='utf-8')
     c.eq([re.findall(r'\binnerHTML\b|\bpath\b\s*[:=]', src.split('\n', 4)[4])], [[]], 'xpdiff.js writes no innerHTML and handles no path', what='no path')
+
+
+@case('K3368', 'Route engine, the shipped module of an INSTALLED suite and the shared verdict (rust_core.shipped_folder, shipped_verdict): installed '
+      '(installed.txt, every word of FORMS) or not, the module is read in <suite>/tools/route_core/shipped and nowhere else; a damaged marker: no '
+      'shipped module; an installed suite without a module: Python, « absent »; shipped_verdict, the one judgment of the loader and of the gesture of '
+      'Données: a closed code of VERDICTS per refusal, the module\'s bytes read only when asked, never loaded, no source file read',
+      'K', static=True, tags=('route-core',),
+      rule='The ergonomist and Sécurisation (31 Dec 2026), the contract of 25 Dec amended for the installed form: the installer lays the module in the '
+           'suite, the folder per user is no longer read, no second place, no fallback; installed does not mean trusted; one shared check for the gesture')
+def k3368(c):
+    import tempfile
+    from pathlib import Path
+    engine, rust_core = _engine()
+    import state_home
+    body = b'the bytes of a shipped module'
+    out, lines = {}, []
+    with tempfile.TemporaryDirectory() as td:
+        saved = _integrity(rust_core, td, SHIPPED=None, VERSION=None, SUITE=rust_core.SUITE, system=rust_core.system, _texts=rust_core._texts)
+        try:
+            rust_core._journal = lines.append
+            rust_core._texts = lambda: (_ for _ in ()).throw(AssertionError('a source file was read'))
+            suite = Path(td) / 'suite'
+            suite.mkdir()
+            rust_core.SUITE = suite
+            inside = suite / 'tools' / 'route_core' / 'shipped'
+            places = {}
+            for word in (None,) + tuple(state_home.FORMS):
+                marker = suite / state_home.MARKER
+                if word is None:
+                    marker.unlink(missing_ok=True)
+                else:
+                    marker.write_text(word + '\n', encoding='utf-8')
+                places[word or 'zip'] = rust_core.shipped_folder() == inside
+            out['the suite folder in every form'] = places
+            (suite / state_home.MARKER).write_text('altered\n', encoding='utf-8')
+            out['damaged marker'] = rust_core.shipped_folder()
+            (suite / state_home.MARKER).write_text('deb\n', encoding='utf-8')
+            rust_core.system = lambda *a: ('linux-x86_64', 'x86_64-unknown-linux-gnu')
+            out['installed without a module'] = (rust_core.package_expected(), rust_core.present())
+            row = ('linux-x86_64', 'x86_64-unknown-linux-gnu')
+            folder = Path(td) / 'shipped'
+            man = _shipped(rust_core, td, body, row=row)
+            verdict = {'agrees': rust_core.shipped_verdict(folder) == (man, None, None),
+                       'agrees, module asked': rust_core.shipped_verdict(folder, module=True) == (man, None, None)}
+            (folder / rust_core.FILE).write_bytes(b'other bytes')
+            verdict['other bytes, not asked'] = rust_core.shipped_verdict(folder)[1]
+            verdict['other bytes, asked'] = rust_core.shipped_verdict(folder, module=True)[1]
+            (folder / rust_core.FILE).unlink()
+            verdict['no module, asked'] = rust_core.shipped_verdict(folder, module=True)[1]
+            variants = {'target': dict(target='x86_64-pc-windows-msvc'), 'commit': dict(commit='f' * 40), 'table': dict(_table={'windows-x86_64': 'a' * 64}),
+                        'version': dict(_version='6.0.0'), 'bytes': dict(_table={'linux-x86_64': 'a' * 64}), 'manifest': dict(provenance='release')}
+            for code, over in variants.items():
+                _shipped(rust_core, td, body, row=row, **over)
+                verdict[code] = rust_core.shipped_verdict(folder, module=True)[1]
+            _shipped(rust_core, td, body, row=row)
+            rust_core.system = lambda *a: None
+            verdict['system'] = rust_core.shipped_verdict(folder, module=True)[1]
+            out['verdict'] = verdict
+            rust_core.system = lambda *a: row
+            _shipped(rust_core, td, body, row=row, commit='f' * 40)
+            out['package_expected says the verdict'] = (rust_core.package_expected(), lines[-1:] == ['module livré écarté, calcul en Python (' +
+                                                         rust_core.shipped_verdict(folder)[2] + ')'])
+        finally:
+            _restore(rust_core, saved)
+    c.eq(out['the suite folder in every form'], {w: True for w in ('zip',) + tuple(state_home.FORMS)},
+         'installed or not, the shipped module is read in <suite>/tools/route_core/shipped, never the folder per user', what='place')
+    c.eq([out['damaged marker'], out['installed without a module']], [None, (None, False)],
+         'a damaged marker: no shipped module (never the ZIP place); an installed suite without a module: nothing shipped, Python', what='installed')
+    c.eq(out['verdict'], {'agrees': True, 'agrees, module asked': True, 'other bytes, not asked': None, 'other bytes, asked': 'module',
+                          'no module, asked': 'module', 'target': 'target', 'commit': 'commit', 'table': 'table', 'version': 'version', 'bytes': 'bytes',
+                          'manifest': 'manifest', 'system': 'system'}, 'one closed code per refusal; the module read only when asked', what='verdict')
+    c.eq([set(v for v in out['verdict'].values() if isinstance(v, str)) <= set(rust_core.VERDICTS), out['package_expected says the verdict']],
+         [True, ({}, True)], 'the codes are those of VERDICTS; the loader refuses with the same judgment and says its detail in the journal', what='shared')
