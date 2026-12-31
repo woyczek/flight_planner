@@ -30630,3 +30630,25 @@ def k3611(c):
          what='dash')
     c.eq([o['type'], o['callsign'], o['exact'], o['none']], [['F-ABCD'], ['F-XQRA'], ['F-XQRA'], []], 'a type, a callsign, the exact registration and a text nobody has: as before', what='as before')
     c.check_errors()
+
+
+_K3612_JS = r"""async () => { const FP = await import('/frame/lib/flight_path.js'), pt = (id, lat, lon) => ({ id, lat, lon });
+  const f = { route: { dep: 'LFXC', arr: 'LFXD', points: [pt('LFXC', 45.0, 1.0), pt('XPA', 45.5, 1.2), pt('XPB', 46.0, 1.4), pt('LFXD', 46.5, 1.6)] } };
+  const sid = first => ({ id: 'LFXC.SID.X1', icao: 'LFXC', kind: 'SID', name: 'X1', points: [{ id: first, lat: 45.0, lon: 1.0, leg: 'CF', phase: 'main' },
+    { id: 'XD1', lat: 45.2, lon: 1.1, leg: 'TF', phase: 'main' }, { id: 'XPA', lat: 45.5, lon: 1.2, leg: 'TF', phase: 'main' }] });
+  const rw06 = { id: '06', lat: 45.0, lon: 1.0 }, rw24 = { id: '24', lat: 45.04, lon: 1.06 };
+  const ids = (s, rwy) => FP.expandedPath(f, { sid: s, depRwy: rwy }).filter(p => p.origin !== 'missed').map(p => p.id);
+  return { on24: ids(sid('RW06'), rw24), on06: ids(sid('RW06'), rw06), fix24: ids(sid('XD0'), rw24) } }"""
+
+
+@case('K3612', 'The flight path, the departure side of K3549: a SID that already STARTS on a runway threshold (« RW06 ») never receives a second threshold before it — the '
+      'departure runway of the flight (24) is not traced from RW24 to RW06; the runway chosen is still added before a SID that starts on a fix', 'F',
+      tags=('frame', 'maps'), designs=('standard',), night=False, screens=False,
+      rule="The user, EHAM, 31 Dec 2026 (the arrival side, K3549); the same rule mirrored by Frame, owner of frame/lib/flight_path.js; invented aerodromes")
+def k3612(c):
+    c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])
+    r = c.js(_K3612_JS)
+    c.eq(r['on24'], ['LFXC', 'RW06', 'XD1', 'XPA', 'XPB', 'LFXD'], 'SID starting on RW06, departure runway 24: no RW24 (red before: LFXC, RW24, RW06, …)', what='RW06 + 24')
+    c.eq(r['on06'], ['LFXC', 'RW06', 'XD1', 'XPA', 'XPB', 'LFXD'], 'departure runway 06: unchanged', what='RW06 + 06')
+    c.eq(r['fix24'], ['LFXC', 'RW24', 'XD0', 'XD1', 'XPA', 'XPB', 'LFXD'], 'a SID starting on a fix: the threshold 24 is still added before it', what='fix + 24')
+    c.check_errors()
