@@ -347,7 +347,7 @@ def _cycles():
 KEEP = object()      # `_module(reader=KEEP)`: the reader that the file itself wires
 
 
-def _module(reader=None, on=True):
+def _module(reader=None, on=True, fra=False):
     """tools/regen/rad.py loaded by its file, as `regen_jobs.load_verbs` does, with the reader the case injects (None: no reader is wired; KEEP: the one the file wires). `on` switches the constant `AUTO_TAKE` of THIS copy of the file (the cases of the automatic take play it on; None leaves it as shipped)."""
     _tools()
     spec = importlib.util.spec_from_file_location('regen_rad_case', ROOT / 'tools' / 'regen' / 'rad.py')
@@ -357,7 +357,28 @@ def _module(reader=None, on=True):
         mod.reader = reader
     if on is not None:
         mod.AUTO_TAKE = on
+    mod.FRA_TAKE = fra      # the cases of the RAD say what the RAD does: the FRA part (31 Dec 2026, K3298 / K3299) is switched off in their copy
     return mod
+
+
+
+def _fra_off(fn):
+    """A case of the RAD that goes through the file the launcher really loads: the FRA part of the verb (`FRA_TAKE`, K3298 / K3299 say what it does) is switched off for the case and put back after it."""
+    import functools
+
+    @functools.wraps(fn)
+    def run(c):
+        import regen_jobs as J
+        if ('route', 'rad-take') not in J.REGISTRY:
+            J.load_verbs()
+        shipped = J.REGISTRY[('route', 'rad-take')][0].__globals__
+        keep = shipped.get('FRA_TAKE')
+        shipped['FRA_TAKE'] = False
+        try:
+            return fn(c)
+        finally:
+            shipped['FRA_TAKE'] = keep
+    return run
 
 
 def _jobs(data, mod, extra=None, **kw):
@@ -1152,6 +1173,7 @@ def _tree_of(root):
       'a fake Downloads folder stays byte for byte, and every answer holds closed codes only (no text of the launcher, no path)',
       'K', static=True, tags=('launcher',),
       rule='host decision A-bis (23 Dec 2026): « jugé par le lanceur avant tout réseau » ; « une archive par besoin » ; « les octets reçus sont gardés » ; règle alpha 7 : la page ne reçoit que des codes fermés, jamais un texte d\'exception ni un chemin du poste ; le cas ne fait AUCUNE requête réelle (la première requête réelle du RAD est le mot de l\'utilisateur)')
+@_fra_off
 def k2831(c):
     import gzip
     import os
@@ -1315,6 +1337,7 @@ class _NoImport:
       'and with the constant on the case plays the behaviour of K2831 again (one request, one archive, a job)',
       'K', static=True, tags=('launcher',),
       rule='Sécurisation, 23 Dec 2026 (the switch: a constant of the code, `off` first, before any import or request, the gesture untouched and for the workstation only, a stone case that the switching commit must edit); the user (« the first real request of the RAD is MY word »); alpha 7: closed codes only; the case makes NO real request')
+@_fra_off
 def k2837(c):
     import re
     sys.path.insert(0, str(c.root / 'tools'))

@@ -32,9 +32,10 @@ REASONS = ('http', 'network', 'too-large', 'too-slow', 'format', 'archive', 'no-
 # L'INTERRUPTEUR de la prise AUTOMATIQUE (`auto: true`, sans geste) : une CONSTANTE DU CODE, jamais un réglage du poste (un fichier lu au poste n'est pas fiable). ÉTEINT : « la première requête réelle du RAD est le mot de l'utilisateur ».
 # L'allumer = changer CETTE ligne, au mot de l'utilisateur, et le cas K2837 (qui affirme `False`) dans le même commit. Le geste manuel (le bouton du pilote) ne dépend pas de cette ligne.
 AUTO_TAKE = False
-# 31 déc. 2026 : la prise des POINTS FRA par le MÊME verbe (tools/fra_archive.py : une page, un classeur, deux requêtes par cycle au plus). Une CONSTANTE DU CODE aussi, pour les deux voies (`auto` ou geste) : ÉTEINTE, le verbe est celui d'avant, sans la clé `fra`
-# dans sa réponse. L'allumer = changer CETTE ligne, au mot de l'utilisateur (cité), et les cas K3298 dans le même commit ; elle ne dit rien du RAD (AUTO_TAKE reste le sien).
-FRA_TAKE = False
+# 31 déc. 2026 : la prise des POINTS FRA par le MÊME verbe (tools/fra_archive.py : une page, un classeur, deux requêtes par cycle au plus). Une CONSTANTE DU CODE aussi, pour les deux voies (`auto` ou geste), jamais un réglage du poste.
+# ALLUMÉE le 31 déc. 2026 : l'ergonome l'ordonne pour la bêta 1 (decisions_hotes.md) sur le « oui » de l'utilisateur, vers 11 h 43, à « Es-tu d'accord pour que l'application télécharge elle-même le fichier FRA sur www.eurocontrol.int, une fois par cycle, quand un vol en a besoin ? » ;
+# ces mots ne couvrent PAS le RAD : `AUTO_TAKE` reste le sien, éteint. Éteinte, le verbe est celui d'avant et sa réponse n'a pas la clé `fra` ; la changer = un commit, et les cas K3298 / K3299 qui disent ce qu'elle fait.
+FRA_TAKE = True
 FRA_BOOKS = ('local', 'rad')      # le dossier des classeurs FRA du poste (data/local/rad/) : `fra_<AAAA-MM-JJ du cycle>.json.gz`, lu au NOM ; les classeurs du RAD, eux, sont jugés par `rad_archive.held_cycles` (une seule règle)
 FRA_FILE = re.compile(r'fra_([0-9]{4}-[0-9]{2}-[0-9]{2})\.json\.gz')
 MAX_BOOK_FILES = 256      # le dossier est celui d'un poste : jamais parcouru au-delà de ce nombre d'entrées

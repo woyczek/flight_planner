@@ -445,17 +445,19 @@ class _Play:
         return j.data['result']
 
 
-@case('K3298', 'FRA take, the switch and the judgement: `FRA_TAKE` is False in the code as shipped (the verb is the one of before: `off` for a request without gesture, no `fra` key anywhere) and, switched on in a copy, the facts of a flight are '
+@case('K3298', 'FRA take, the switch and the judgement: `FRA_TAKE` is True in the code as shipped (31 Dec 2026, its own commit; `AUTO_TAKE` of the RAD stays False), the FRA points are taken ALONE, the site of the RAD never contacted, and, switched off in a copy (the verb of before: `off`, no `fra` key), the facts of a flight are '
       'judged BEFORE any network, for the two books: a held book of the cycle for each (the RAD only when it is on) is zero request, a book missing is a take',
       'K', tags=('launcher', 'fra-take'), static=True,
       rule='the relay (31 Dec 2026): « l\'allumage est un commit à part, avec ses mots exacts » ; « Ces mots ne couvrent pas le RAD : AUTO_TAKE reste False »')
 def k3298(c):
     cur, ident = _cycle_now()
     shipped = _rad_module(fra=None, rad=None)
-    c.eq((shipped.FRA_TAKE, shipped.AUTO_TAKE), (False, False), 'THE STONE: both switches are False in the code as shipped (the user\'s word is the commit that turns one on, with the words quoted)', what='stone')
+    c.eq((shipped.FRA_TAKE, shipped.AUTO_TAKE), (True, False), 'THE STONE: `FRA_TAKE` is True (turned on by its own commit, the words of the user quoted in rad.py) and `AUTO_TAKE` of the RAD stays False: the user\'s words do not cover the RAD', what='stone')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data:
         flight = {'dep': 'LFPG', 'arr': 'EDDM', 'fl': 200, 'rules': 'I', 'date': cur}
-        c.eq((shipped.judge(flight, data, auto=True)['state'], shipped.judge(flight, data, auto=False)), ('off', None), 'shipped: a request without a gesture is `off`, the gesture takes the RAD as before', what='shipped')
+        c.eq((shipped.judge(flight, data, auto=True), shipped.judge(flight, data, auto=False)), (None, None), 'shipped: a flight that needs the FRA points and has none is a take, without or with a gesture (the RAD part of it follows its own switch)', what='shipped')
+        c.eq([shipped.judge({**flight, **kw}, data, auto=True)['state'] for kw in ({'rules': 'V'}, {'dep': 'KJFK', 'arr': 'CYYZ'}, {'date': '2031-01-01'})], ['not-needed', 'not-needed', 'out-of-range'],
+             'shipped: a VFR flight, a flight out of the area and a date out of the cycles are judged BEFORE any network: no call (the launcher judges no level: `levelBand` of the page is the only cut, decision of 29 Dec 2026)', what='shipped no call')
         rows = {}
         for what, fra, rad, books, auto in (('on, fra held', True, False, ('fra',), True), ('on, nothing held', True, False, (), True), ('on, rad off, rad held only', True, False, ('rad',), True),
                                             ('on, both held (gesture)', True, True, ('rad', 'fra'), False), ('on, gesture, fra held rad not', True, True, ('fra',), False),
@@ -509,7 +511,18 @@ def k3299(c):
             c.eq((res.get('state'), res.get('fra', {}).get('state'), len(op.seen), play.rad_asked), ('read', 'read', 2, []), 'the gesture with the RAD held: the RAD is not asked, the FRA points are taken', what='gesture')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data:
         op = Opener()
+        path = _scene(op, cur, ident)
+        with _Play(data, _rad_module(fra=None, rad=None), op, cur) as play:
+            res = play()
+            c.eq((res.get('state'), res.get('fra'), op.urls(), play.rad_asked), ('read', {'state': 'read', 'reason': None, 'status': None}, [PAGE, ORIGIN + path], []),
+                 'AS SHIPPED (FRA on, RAD off), a request without a gesture takes the FRA points ALONE and the site of the RAD is never contacted', what='fra alone')
+    import launcher_sites
+    rows = {r['host']: r for r in launcher_sites.rows()}
+    c.eq(((rows['www.eurocontrol.int']['what'], rows['www.eurocontrol.int']['when'], rows['www.eurocontrol.int']['bound']), (rows['www.nm.eurocontrol.int']['what'], rows['www.nm.eurocontrol.int']['when'])),
+         (('fra', 'need', 'per-cycle'), ('rad', 'gesture')), 'the list of the sites says it: the FRA points at the need of a flight, at most once per cycle; the RAD still at the pilot\'s request', what='sites')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data:
+        op = Opener()
         _scene(op, cur, ident)
         with _Play(data, _rad_module(fra=False, rad=False), op, cur) as play:
             res = play()
-            c.eq((res.get('state'), len(op.seen), 'fra' in res), ('off', 0, False), 'the switch off: `off`, no request, no key', what='off')
+            c.eq((res.get('state'), len(op.seen), 'fra' in res), ('off', 0, False), 'the switch off in a copy: `off`, no request, no key (what the verb did before)', what='off')

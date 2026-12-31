@@ -304,7 +304,7 @@ Read by the launcher, not through a page (list computed from its closed tables o
 - `www.aurora.nats.co.uk`: charts that the map opens; at your request.
 - `www.aviationfanatic.com`: aircraft types; at your request.
 - `www.ead.eurocontrol.int`: EAD aeronautical base, with your account; at your request.
-- `www.eurocontrol.int`: EUROCONTROL FRA points (free route airspace); at your request.
+- `www.eurocontrol.int`: EUROCONTROL FRA points (free route airspace); when a flight needs it, at most once per AIRAC cycle for each field or archive read.
 - `www.faa.gov`: aeronautical base of a country; at your request.
 - `www.lvnl.nl`: site of an eAIP publisher; at your request.
 - `www.navcanada.ca`: aeronautical base of a country; at your request.
