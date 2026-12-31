@@ -25368,7 +25368,7 @@ def k3692(c):
     c.eq([groups(got[3]), got[4]], [['N0100VFR', 'N0110VFR', 'IFR', 'N0150F080'], []],
          'item 15 writes every group typed, the copy not blocked', what='item 15')
 
-@case('K3695', 'A speed-level group written ALONE in the middle of the route: after a change of rules (« VALPE IFR N0140F080 ») it goes to the point before, the ICAO form '
+@case('K3698', 'A speed-level group written ALONE in the middle of the route: after a change of rules (« VALPE IFR N0140F080 ») it goes to the point before, the ICAO form '
       '« VALPE/N0140F080 IFR » in the three outputs (ENR 1.10: a group alone only at the head of item 15); with no point before it (after an airway) it is never dropped '
       'in silence: refused (routeword), no Eurocontrol copy, no VATSIM, the route left out of the IVAO link', 'K', tags=('fuel',), designs=('standard',), screens=False,
       rule='the ergonomist through the relay, 31 Dec 2026 (« LFXC N0120VFR VALPE IFR N0140F080 BELUN LFXD »: the group was lost from the copy); invented identifiers')
