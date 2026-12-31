@@ -3778,22 +3778,36 @@ def k1939(c):
     def play(lang, answers, version, versions, rc_pip=0):
         """answers: what is typed at each question, in order; versions: what is read before, then after. Returns (code, lines, the lines already said at each question)."""
         out, seq, asked, typed = [], iter(versions), [], iter(answers)
+        play.ran = []      # the number of lines already said when pip is started
 
         def ask(q):
             asked.append((q, list(out)))
             return next(typed, '')
-        code = IL.main(['--lang', lang], run=lambda cmd, **kw: subprocess.CompletedProcess(cmd, rc_pip), ask=ask, out=out.append, have_of=lambda names: next(seq), admin=False, version=version, managed=False)
+
+        def run(cmd, **kw):
+            play.ran.append(len(out))
+            return subprocess.CompletedProcess(cmd, rc_pip)
+        code = IL.main(['--lang', lang], run=run, ask=ask, out=out.append, have_of=lambda names: next(seq), admin=False, version=version, managed=False)
         return code, out, asked
     word = {'fr': 'non installé, à votre demande', 'en': 'not installed, at your request', 'de': 'auf Ihren Wunsch nicht installiert', 'es': 'no instalado, a petición suya'}
+    say = {'fr': 'Il manque des bibliothèques Python pour lire les cartes PDF (VAC, procédures).', 'en': 'Python libraries needed to read the PDF charts (VAC, procedures) are missing.', 'de': 'Zum Lesen der PDF-Karten (VAC, Verfahren) fehlen Python-Bibliotheken.',
+           'es': 'Faltan bibliotecas de Python para leer las cartas PDF (VAC, procedimientos).'}
+    ask_line = {'fr': 'Les installer maintenant ? [O/n]   (d : détails) ', 'en': 'Install them now? [Y/n]   (d: details) ', 'de': 'Jetzt installieren? [J/n]   (d: Details) ', 'es': '¿Instalarlas ahora? [S/n]   (d: detalles) '}
     skip = {'fr': 'appuyez simplement sur Entrée', 'en': 'just press Enter', 'de': 'drücken Sie einfach die Eingabetaste', 'es': 'pulse simplemente Intro'}
     for lang in IL.LANGS:
         yes = IL.YES[lang][0]
         # PDF ready, OCR refused with Enter: one neutral line, nothing in a banner, code 0
         code, out, asked = play(lang, [yes, ''], (3, 12, 8), [pdf_missing, ok])
         c.eq([code, IL.BAR in out, any('!! ' in l for l in out), sum(word[lang] in l and 'OCR' in l for l in out)], [0, False, False, 1], f'{lang}: the PDF installed, the OCR left: code 0, no banner, one neutral line', what=f'declined {lang}')
-        # the first question is asked after the packages and the source are said; the OCR question after its note
+        # the PDF group takes the SHORT form (31 Dec 2026, SOG-0997; Sécurisation accepted 2ba92f0cd2 and 44e827ec7c): one sentence, then the question alone, « O » the default, the detail behind « d »; the OCR question after its note
         first, second = asked[0][1], asked[1][1]
-        c.ok(any('pypi.org/simple' in l for l in first) and any('pypdf' in l for l in first), first[-6:], f'{lang}: before the first question the packages and where they come from are said', what=f'source {lang}')
+        c.eq([asked[0][0], sum(say[lang] in l for l in first), any('pypi.org/simple' in l or 'pypdf' in l for l in first)], [ask_line[lang], 1, False],
+             f'{lang}: before the first question ONE sentence says what is missing and what for, the question is alone on its line with « d » for the details, and neither the packages nor the source are in the way', what=f'short form {lang}')
+        c.ok(any('pypi.org/simple' in l for l in second) and any('pypdf' in l for l in second) and play.ran and any('pypi.org/simple' in l for l in out[:play.ran[0]]) and any('pypdf' in l for l in out[:play.ran[0]]), out[-6:],
+             f'{lang}: the consent is informed all the same: after the answer, BEFORE pip is started, the packages and where they come from are said', what=f'source {lang}')
+        code2, out2, asked2 = play(lang, ['d', yes, ''], (3, 12, 8), [pdf_missing, ok])
+        c.eq([code2, [q for q, _ in asked2[:2]] == [ask_line[lang]] * 2, any('pypi.org/simple' in l for l in asked2[1][1]), any('pypdf' in l for l in asked2[1][1]), any('pypdf' in l for l in asked2[0][1])], [0, True, True, True, False],
+             f'{lang}: « d » shows the packages and where they come from, then the SAME question is asked again (before « d » they were not said)', what=f'details {lang}')
         c.ok(any(skip[lang] in l for l in second) and not any(skip[lang] in l for l in first), second[-4:], f'{lang}: the OCR question is preceded by « not needed to see the charts: Enter »', what=f'note {lang}')
     # an OCR that is ALREADY installed and up to date is « prêt », never « not installed, at your request » (Sécurisation, 18 Dec 2026: the text must not contradict the state)
     both = dict(ok, **{'rapidocr-onnxruntime': '1.2.3'})

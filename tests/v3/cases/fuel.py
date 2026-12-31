@@ -14277,7 +14277,7 @@ def f366(c):
 
 
 @case('F365', '« Ce que le contrôle ne couvre pas »: a zone read at an old cycle is said at its HEAD — « Voies et points périmés : '
-      '{État} (cycle du {date}), … ; aucune source plus récente. », one line for the route, « Sens des voies » whole below it; the engine\'s '
+      '{État} (cycle du {date}), … . », one line for the route (no end: Carburant passes none, « aucune source plus récente » only for `none-found`, K3281), « Sens des voies » whole below it; the engine\'s '
       'reason « Cycle de navigation périmé pour … » is then not said in the « Non vérifiable » group (never both)', 'F',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=True, langs4=False,
       rule='SOG-0735 (2), the ergonomist\'s words (train 24) and his answer (A): « au même endroit que » the line « Sens des voies », at the '
@@ -14299,13 +14299,13 @@ def f365(c):
         SL.dropSaid(plans[0].reasons.unverifiable).map(r => r.code), SL.staleLine([], h), SL.staleLine(null, h),
         SL.staleLine(plans, { ...h, lang: () => 'en', tt: (row, v = {}) => row[1].replace(/\\{(\\w+)\\}/g, (_, k) => v[k] ?? '') })];
     }""")
-    c.eq(got[0], 'Voies et points périmés : Xaland (cycle du 03/09/2031), Bêland (cycle du 03/09/2031) ; aucune source plus récente.',
+    c.eq(got[0], 'Voies et points périmés : Xaland (cycle du 03/09/2031), Bêland (cycle du 03/09/2031).',      # no end said by Carburant: staleLine passes no `end` to staleText, and « aucune source plus récente » is written only for `none-found`, what the base proves (zone_stale.js, 31 Dec 2026; the end `none-found` is proved in K3281)
          'one line: each zone once at its oldest cycle, named by the table of SOG-0556 (its prefix), else by the published zone',
          what='line')
     c.eq(got[1:5], [['be', 'xc'], ['network_gap'], '', ''], 'the Belgian deposit line and an unreadable cycle stay in their group; the '
          'other reasons stay; no stale zone: no line', what='kept')
     # a published zone carries its four names [fr, en, de, es] (aerodb zones()): the English sentence says the English one
-    c.eq(got[5], 'Airways and points out of date: Xaland (cycle of 03/09/2031), Beland (cycle of 03/09/2031); no more recent source.',
+    c.eq(got[5], 'Airways and points out of date: Xaland (cycle of 03/09/2031), Beland (cycle of 03/09/2031).',
          'in English the day before the month, as Données writes it (zone_stale.js dayText; red before: « 09/03/2031 », the US order); '
          'the published zone named in the language of the sentence', what='English date')
     # B. the screen: « Contrôler » answers an invented route with two zones read at an old cycle and another point not verifiable
@@ -14342,7 +14342,7 @@ def f365(c):
         p.findIndex(x => x.hasAttribute('data-gapstale'))] }})()""")
     c.eq([first[0], first[1] > first[2]], [True, True], 'at the HEAD of the fold, « Sens des voies » below it, whole', what='place')
     line = norm(c.text(f'{FUEL} [data-rlimits] [data-gapstale]') or '')
-    c.eq(line, 'Voies et points périmés : Maroc (cycle du 01/10/2026), Italie (cycle du 01/10/2026) ; aucune source plus récente.',
+    c.eq(line, 'Voies et points périmés : Maroc (cycle du 01/10/2026), Italie (cycle du 01/10/2026).',
          'the ergonomist\'s words, the States named, the dates of their cycles', what='words')
     group = norm(c.text(f'{FUEL} [data-routealts] [data-reasons=unverifiable]') or '')
     c.ok('périmé' not in group and c.count(f'{FUEL} [data-routealts] [data-reason=stale_cycle]') == 0, group,
@@ -14630,9 +14630,9 @@ def f371(c):
     }""")
     c.eq(got[:5], ['XB', 'Bêland', 'Beland', 'XB', 'XB'], 'a zone with one name: in English its code, never Intl\'s « Pseudo-Bidi » '
          '(red before); its four names: the one of the language; a zone the base does not know: its code', what='zoneName')
-    c.eq(got[5:8], ['Airways and points out of date: XB (cycle of 03/09/2031); no more recent source.',
-                    'Airways and points out of date: Beland (cycle of 03/09/2031); no more recent source.',
-                    'Voies et points périmés : XB (cycle du 03/09/2031) ; aucune source plus récente.'],
+    c.eq(got[5:8], ['Airways and points out of date: XB (cycle of 03/09/2031).',
+                    'Airways and points out of date: Beland (cycle of 03/09/2031).',
+                    'Voies et points périmés : XB (cycle du 03/09/2031).'],      # no end said by Carburant (see F365): the names are what this case proves
          'the line of « Ce que le contrôle ne couvre pas »: the same rule (red before: « Pseudo-Bidi »); the zones not read yet: the code',
          what='line')
     c.eq(got[8:11], ['République démocratique du Congo', 'Birmanie', True], 'the real table of the base: its names, those of Données '

@@ -10984,7 +10984,7 @@ def l159(c):
       'L', tags=('data',), langs4=False, designs=('standard',), screens=False, night=False,
       rule='Q-0108: everything the launcher says is untrusted — state from a closed list, cycle /^\\d{4}$/, zones an integer 0..100000, reason from a closed list; written as text, never in an attribute')
 def l160(c):
-    hostile = {'configured': True, 'state': '<img src=x onerror=window.__pwn=1>', 'cycle': '<b>9</b>', 'zones': 'x'}
+    hostile = {'configured': True, 'state': '<img src=x onerror=window.__pwn=1>', 'cycle': '<b>9</b>', 'zones': 'x', 'chooseWhy': '<img src=x onerror=window.__pwn=1>', 'xplaneFrom': '<b>C:/Users/x</b>', 'choose': '<i>yes</i>'}      # the three fields of the choice of the folder are hostile too
     st = _xp_open(c, xplane=hostile)
     c.until("!!document.querySelector('[data-xplane]')", timeout=10000, what='the line (the folder is configured)')
     c.wait(400)
@@ -10994,9 +10994,16 @@ def l160(c):
       return [m.xplaneOf({ ok: true, configured: true, state: '<b>', cycle: '<b>9</b>', zones: 'x' }), m.xplaneOf({ ok: false, configured: true }), m.xplaneOf(null), m.xplaneOf([]), m.xplaneOf({ ok: 'true' }),
         m.xplaneOf({ ok: true, configured: 'true', state: 'ok', cycle: '26100', zones: 1e9 }), m.xplaneOf({ ok: true, configured: true, state: 'ok', cycle: '2610', zones: 12 }), m.xplaneOf({ ok: true, state: 'constructor', cycle: '2610\\n', zones: -1 }),
         m.xplaneReason('x'), m.xplaneReason(null), m.xplaneReason('constructor'), m.xplaneReason('not-xplane'), m.xplaneReason('too-long')] }""")
-    nul = {'configured': False, 'state': None, 'cycle': '', 'zones': None, 'path': '', 'output': None, 'outputRoot': False, 'custom': None, 'resources': None}
+    nul = {'configured': False, 'state': None, 'cycle': '', 'zones': None, 'path': '', 'output': None, 'outputRoot': False, 'chooseWhy': None, 'xplaneFrom': None, 'choose': False, 'custom': None, 'resources': None}
     c.eq(m, [{**nul, 'configured': True}, None, None, None, None, {**nul, 'state': 'ok'}, {**nul, 'configured': True, 'state': 'ok', 'cycle': '2610', 'zones': 12}, {**nul},
              'refused', 'refused', 'refused', 'not-xplane', 'too-long'], 'the model bounds every field and a code outside the contract is `refused`', what='model')
+    # the fields of the choice of the folder (`chooseWhy`, `xplaneFrom`, `choose`): a closed word or a boolean, anything else bounded to nothing (never a text, a path, a number of the launcher)
+    n = c.js("""async () => { const m = await import('/modules/data/model_setstate.js'), o = x => m.xplaneOf({ ok: true, configured: true, ...x }), pick = d => [d.chooseWhy, d.xplaneFrom, d.choose];
+      return [pick(o({ chooseWhy: 'no-tkinter', xplaneFrom: 'output', choose: true })), pick(o({ chooseWhy: 'no-display' })), pick(o({ chooseWhy: '<img src=x onerror=1>', xplaneFrom: '<b>', choose: '<i>' })),
+        pick(o({ chooseWhy: 'constructor', xplaneFrom: 'C:/Users/x/X-Plane 12/Output', choose: 1 })), pick(o({ chooseWhy: ['no-tkinter'], xplaneFrom: ['output'], choose: 'true' })), pick(o({ chooseWhy: 'no-tkinter\\n', xplaneFrom: 'output ', choose: {} })),
+        pick(o({ chooseWhy: 5, xplaneFrom: null, choose: null })), pick(o({}))] }""")
+    c.eq(n, [['no-tkinter', 'output', True], ['no-display', None, False], [None, None, False], [None, None, False], [None, None, False], [None, None, False], [None, None, False], [None, None, False]],
+         'the three fields of the choice of the folder keep a closed word (`no-tkinter`, `no-display`; `output`) or the boolean `true`; every other value (markup, a path, a number, an object, a word with a trailing character) is bounded to nothing', what='choice of the folder')
     c.check_errors()
 
 
