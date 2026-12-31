@@ -3,11 +3,13 @@
 # Build farm, TRIAL of the whole release workflow (docs/technique/BUILD_FARM.md, section 16): its four floors in one
 # run, on a branch of the farm, with NO tag and NO page. It creates nothing: no release, no tag; its artifacts live
 # one day; it reads no secret and no job of it may write. What differs from the run of a version, all of it written in
-# form.py: the trigger (a branch of the farm), the tag (a word, v6.0.0-alpha.8, and the reference of the run is refused if it
-# IS a tag), the called workflows asked for a trial (no tag to compare), the reference the controls read (the commit
-# of the run), the archive made with --ref HEAD under the same version word, the Git LFS images (carried by the
-# farm, never downloaded), and the end: the last job stops after its control, without the two steps that create the
-# page. Everything below the line of dashes is release.yml with those changes and nothing else.
+# form.py: the trigger (a branch of the farm, on a change of this file, of its folder or of the request file
+# .github/farm/trial_head.txt, by which a trial of a head github.com already holds is asked), the tag (a word,
+# v6.0.0-alpha.8, and the reference of the run is refused if it IS a tag), the called workflows asked for a trial (no
+# tag to compare), the reference the controls read (the commit of the run), the archive made with --ref HEAD under
+# the same version word, the Git LFS images (carried by the farm, never downloaded), and the end: the last job
+# stops after its control, without the two steps that create the page. Everything below the line of dashes is
+# release.yml with those changes and nothing else.
 # ---------------------------------------------------------------------------------------------------------------------
 # Page de version GitHub avec les paquets de livraison (SOG-0974). L'utilisateur, 24 déc. 2026 : « Github ne publie pas
 # via actions ? », puis « y compris les packages, sur github, qui devient temporairement site principal ».
@@ -131,6 +133,7 @@ on:
     paths:
       - '.github/workflows/release_trial.yml'
       - '.github/farm/release_trial/**'
+      - '.github/farm/trial_head.txt'
 permissions:
   contents: read
 env:
@@ -149,8 +152,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+          # two commits: the request of a trial is compared with the commit it lies on
+          fetch-depth: 2
           sparse-checkout: |
             /.github/farm/release_trial/
+            /.github/farm/trial_head.txt
             /.github/workflows/release_trial.yml
           sparse-checkout-cone-mode: false
       - name: The copy is the blob named, and this file is what form.py writes from it
@@ -163,6 +169,29 @@ jobs:
           python3 -I .github/farm/release_trial/form.py "$RUNNER_TEMP/release.yml" v6.0.0-alpha.8 "$RUNNER_TEMP/again.yml"
           git cat-file blob HEAD:.github/workflows/release_trial.yml > "$RUNNER_TEMP/this.yml"
           cmp "$RUNNER_TEMP/again.yml" "$RUNNER_TEMP/this.yml"
+      - name: What this run tries (the request file of the farm, read)
+        run: |
+          set -euo pipefail
+          # the one line of the file that is not a comment: a full SHA, judged whole
+          asked=$(grep -v '^#' .github/farm/trial_head.txt || true)
+          if ! [[ "$asked" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::.github/farm/trial_head.txt does not hold one full SHA under its comments"
+            exit 1
+          fi
+          under=$(git rev-parse HEAD^)
+          changed=$(git diff --name-only HEAD^ HEAD)
+          if [ "$changed" = .github/farm/trial_head.txt ]; then
+            # a commit that only asks for a trial: it must lie on the head it names
+            if [ "$asked" != "$under" ]; then
+              echo "::error::this commit only asks for a trial of $asked and lies on $under"
+              exit 1
+            fi
+            said="this run tries the tree of $asked, plus the one line that asks for it (commit $GITHUB_SHA)"
+          else
+            said="this run tries its own commit, $GITHUB_SHA: it changes more than the request file"
+          fi
+          echo "$said"
+          echo "$said" >> "$GITHUB_STEP_SUMMARY"
   # trial only: the Git LFS images of this commit, carried by the farm (its cache reader): nothing is downloaded
   lfs:
     permissions:

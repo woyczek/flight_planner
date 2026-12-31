@@ -1551,3 +1551,23 @@ only a tag gives: the comparison of the tag with the reference of the run in the
 a workstation only), the checkout with its Git LFS images, the creation of the page and the names GitHub keeps for
 its files, and what a run started again in the day downloads. A called workflow reads the files of the commit of the run: the tag decides which
 builders build it.
+
+**On the published v3** (`dd63c0c595`, 31 December 2026), the whole stack with the window module of section 12, head
+`55355fe678`: `release_trial.yml` run 52971448209, green, the same ten jobs and the same twelve files, the `.deb` and
+the `.rpm` of the release form carrying the new recommendation; beside it `packages_linux.yml` run 52971448299,
+`packages_windows.yml` run 52971448239 and `packages_macos.yml` run 52971448192, green.
+
+**Asking for a trial of a head github.com already holds: `.github/farm/trial_head.txt`** (31 December 2026). The
+workflows of the farm start on a branch of its family when a file of their lists changes. A branch name laid on
+a commit the repository already holds brings no new commit, so no file changes and **nothing starts**: seen that
+day, the frozen head `711d55e67c`, already public under another branch, pushed as it was under
+`claude/ferme-builds-v3-711d`, started no run (the three pushes before it all carried new commits). No run is
+started by hand. So the farm keeps one file whose only line is the full SHA of the head a trial is asked for,
+listed in the paths of `packages_linux.yml`, `packages_windows.yml`, `packages_macos.yml` and of the trial of the
+release form (by `form.py`): a commit that changes that line and nothing else, pushed on a branch of the family,
+starts the four on that tree. The first job of the trial of the release form reads it: a commit that changes only
+that file must lie on the head it names, or the job fails; it then says which tree the run tries. **The limit, to
+be said with any result**: the tree tried is the head PLUS that one line, under a commit of its own. The file is
+outside the delivery archive (`.github/` is not on its list), so the archive and the installers hold the same
+files; but the commit they name (the file `version.json`, the number of a trial package) is the commit of the
+request, not the head. `site.yml`, which is not the farm's, is not started by it.
