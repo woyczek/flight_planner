@@ -8,6 +8,15 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
+
+### V3
+
+## [6.0.0-beta.1] — 2027-01-01
+
+First beta of the **Pilot** and **Company** applications (V3), after the alpha.8 of 25 December: installers for Windows and
+Linux with the fast route engine inside, the writing help of the route field in Fuel, the flight brief, the aircraft and
+their costs, the FRA points and the SIGMET read by themselves. The known gaps are in [VERSION.md](VERSION.md).
+
 - Release page (French, English): the automatic reading of the SIGMETs, never run against the real site, with the weather button that still reads them.
 - Release page (French, English): the FRA points taken by the suite itself once per cycle, never run against the real site, with the import by hand that always remains; Windows may ask for a confirmation on opening the unsigned installer, to open only if taken from the page; no installation package on macOS yet; the Map chapter of the manual not yet up to date in English, German and Spanish.
 - Fuel manual, four languages: the flight brief paragraph no longer says it reads nothing — opening the brief reads the SIGMETs of the flight (at most once per half hour), which stay in « Not read for this flight » only until that reading has answered.
@@ -284,7 +293,6 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 - Fuel, the flight brief: a « Copier » button puts the brief on the screen on the clipboard as plain text, to paste into a message or a note; if the device refuses the copy, the text is shown to be copied by hand.
 - Fuel, the flight brief: « Heures » now says the sun at the departure and at the arrival (dawn, sunrise, sunset, night, in UTC) and whether the flight is flown by day or by night — with the hour the night falls on the way and the time flown by night. Computed from the date and the positions: nothing is downloaded.
 - Fuel, the SIGMET card and the brief: the validity of a SIGMET says the day before each hour when it crosses midnight UTC or when the flight passes on another day (« valable 28/12 20:10Z – 29/12 02:10Z »), and a SIGMET that does not give its levels is said « Sur votre route et à votre heure. », no longer « à votre niveau ». Cases F495 to F497.
-### V3
 - Release page workflow (`.github/workflows/release.yml`), second control: the list of files it expects in the delivery archive is now the one `tools/publish_dist.py` delivers — the white list and the images the sheets of the designs cite (`design_images`); it refused an archive that was right (`not-in-tag-list`, 34 images). A refusal of that rule is a refusal of the control (`design-images-refused`); every image stays compared with the tag (case K3708).
 - Data, Route row: the call of the launcher that reads the state of the RAD writes its verb in full (`route/rad-state`), as K2827 asks.
 - Data, SIA package line: when the state is asked while a job runs, the read is asked again as soon as the station is free (`siaPackageIdle`, called by `renderBuild`), instead of waiting for another redraw (K3288).

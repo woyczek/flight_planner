@@ -5,6 +5,68 @@ Une section par version publiée, la plus récente en tête, écrite à chaque r
 effectuer** (ce que chacun doit faire après la mise à jour), **notes** (limites connues, points d'attention, à venir).
 Entre deux versions, le pied de page affiche le commit en cours (`v4.6.0+abc1234`).
 
+## 6.0.0-beta.1 — 1 January 2027
+
+First beta of the **Pilot** and **Company** applications (V3), after the alpha.8 of 25 December. The suite now also
+comes as installers for Windows and Linux, with the fast route engine inside. The route field of Fuel helps while you
+write, a flight has its brief, and the company follows its aircraft and its costs. Some gaps are known (see Notes ›
+Known gaps).
+
+### Summary
+
+- **Installers**: a `.msi` for Windows, a `.deb` and an `.rpm` for Linux, next to the archive. They are not signed.
+  On a Mac, take the archive (`.zip`).
+- **Fast route engine**: a compiled module does the heavy part of the route computation; without it the same
+  computation runs in Python.
+- **Fuel, the route field**: a list helps from the first letter, and on an empty word: SID and STAR, airways, the nearest
+  places first, speed and level, bearing and distance from a beacon, a name between quotes. « Vol Y » and « Vol Z » lay a
+  skeleton to fill, and a small map draws the route as you write it. The flight rules (I, V, Y, Z) are written in the
+  three outputs of the flight plan, for Eurocontrol, IVAO and VATSIM.
+- **Fuel, the flight brief**: one page to read before leaving, printable or copied as text: weather, sun, endurance,
+  minimum altitudes, SIGMET of the flight, points of attention.
+- **Fuel, SIGMET**: they are read by themselves once the flight has a route, at most every 30 minutes, never while you are
+  writing in a field.
+- **Fuel, load**: passengers and fuel are set on the first screen.
+- **Map**: the traffic circuits are one block, one line per runway; the direction arrows printed on the VAC are drawn;
+  the aerodromes you touch stay drawn; the SIGMET of the flight are on the plan and in the vertical profile.
+- **Aeronautical data**: opening the sheet of an aerodrome reads its VAC and its
+  procedures; data of a past cycle stay usable, and the screen says their cycle; the airways and points out of date are
+  read again by themselves, unless you untick « Keep my base up to date automatically ».
+- **Aircraft**: a French registration is looked up in the French register while you type; each aircraft shows where it
+  is, its fuel on board, its hours and its next check; its history and its costs are kept.
+- **Company**: Coordination (availabilities, assignments) is in the navigation; missions without a pilot come first;
+  « Tirer au sort » prefers the missions never flown.
+- **My flights**: a measured flight has its debriefing (phases, fuel, altitude) and a 3D view, and a company
+  flight its cost.
+- **Safety of your data**: a file that cannot be read is said unreadable, and never written over. A base built with sources
+  reserved for personal use is no longer sent by the synchronisation (a known gap of the alpha.8).
+- **Free route points (FRA)**: read from EUROCONTROL by the launcher when an instrument flight needs them, at
+  most once per cycle.
+
+### Actions to take
+
+1. **A workstation on an alpha, from the archive or git**: take the new archive (or pull `v3`) and restart the launcher.
+2. **A new workstation**: take the installer of your system, or the archive, and follow its tutorial.
+
+### Notes
+
+- **Known gaps**:
+  - The installers are not signed: Windows warns that the publisher is not verified. Open the file only if it comes from
+    the version page.
+  - No installer for Mac yet; the archive works.
+  - RAD: the file is still imported by hand, in Data.
+  - FRA: this reading was tried on an invented server only, never on the real site. If it fails, the launcher does not try
+    again by itself before the next cycle, and the file can still be deposited by hand.
+  - A departure or arrival chart without a graduated frame is calibrated by hand.
+  - All the traffic circuits of an aerodrome are drawn together, for every aircraft type (told apart by ink and sign);
+    the Map greys those of another runway than the flight's, but does not yet keep only the one that fits the aircraft.
+  - SIGMET: the reading by itself was tried on invented answers only, never on the real site. If it fails, “Read the
+    aerodromes’ weather” still reads them. A SIGMET off your route is counted, not listed.
+  - A departure from a place without a code is not handled yet.
+  - The places the route editor proposes are on its small map, not yet on the Map.
+  - A route written without “VFR” or “IFR” is drawn in grey on the small map and no flight-rules line is shown; the
+    flight plan says I.
+
 ## 6.0.0-alpha.8 — 25 December 2026
 
 Corrective alpha, the day after the alpha.7. It holds what the alpha.7 left out: the presentation site, three
