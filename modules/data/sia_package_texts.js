@@ -22,10 +22,10 @@ export const TXS = {
   ],
   // le paquet trouvé est plus ANCIEN que les cartes du poste (le registre ne sert qu'UN cycle par lieu : la phrase dit la conséquence vraie ; le geste reste libre) — {cycle} : celui du paquet, {held} : celui des cartes du poste
   older: [
-    'Paquet eAIP du SIA : trouvé dans Téléchargements (cycle {cycle}), plus ancien que les cartes de ce poste (cycle {held}). Il ne servira qu’aux terrains sans carte plus récente.',
-    'SIA eAIP package: found in Downloads (cycle {cycle}), older than the charts of this device (cycle {held}). It will only serve airfields with no more recent chart.',
-    'eAIP-Paket des SIA: in Downloads gefunden (Zyklus {cycle}), älter als die Karten dieses Geräts (Zyklus {held}). Es dient nur Flugplätzen ohne neuere Karte.',
-    'Paquete eAIP del SIA: encontrado en Descargas (ciclo {cycle}), más antiguo que las cartas de este dispositivo (ciclo {held}). Solo servirá a los aeródromos sin carta más reciente.'
+    'Paquet eAIP du SIA : trouvé dans Téléchargements (cycle {cycle}), plus ancien que les cartes les plus récentes de ce poste (cycle {held}). Il ne servira qu’aux terrains sans carte plus récente.',
+    'SIA eAIP package: found in Downloads (cycle {cycle}), older than the most recent charts of this device (cycle {held}). It will only serve airfields with no more recent chart.',
+    'eAIP-Paket des SIA: in Downloads gefunden (Zyklus {cycle}), älter als die neuesten Karten dieses Geräts (Zyklus {held}). Es dient nur Flugplätzen ohne neuere Karte.',
+    'Paquete eAIP del SIA: encontrado en Descargas (ciclo {cycle}), más antiguo que las cartas más recientes de este dispositivo (ciclo {held}). Solo servirá a los aeródromos sin carta más reciente.'
   ],
   taken: [
     'Paquet eAIP du SIA : cartes prises (cycle {cycle}).',
