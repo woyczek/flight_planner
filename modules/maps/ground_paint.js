@@ -186,9 +186,9 @@ export const TWY_PX = 1.4,
 export const twyColor = dark => dark ? `rgba(225,225,225,${TWY_ALPHA})` : `rgba(60,60,60,${TWY_ALPHA})`;
 export const rwyInk = dark => dark ? '#ffffff' : '#111111';
 const rwId = r => String(r?.id ?? '').trim().toUpperCase().replace(/^RW/, '');
-// une paire de seuils plausible (l'ergonome, 31 déc. 2026, EHAM : « jamais une piste fausse ») : 300 m à 6 km, et l'axe du seuil vers son opposé
+// une paire de seuils plausible (l'ergonome, 31 déc. 2026, EHAM : « jamais une piste fausse ») : 150 m à 6 km (une piste courte d'un terrain léger garde sa bande), et l'axe du seuil vers son opposé
 // à 45° au plus du numéro (le numéro est magnétique, l'axe calculé vrai : une tolérance large, une piste juste sous forte déclinaison reste)
-const STRIP_M = [300, 6000],
+const STRIP_M = [150, 6000],
   STRIP_DEG = 45;
 /** Vrai si l'axe de r vers o (route vraie, degrés) s'accorde avec le numéro de r (« 18R » → 180°), à STRIP_DEG près. */
 function axisAgrees(r, o) {
@@ -201,7 +201,7 @@ function axisAgrees(r, o) {
     d = Math.abs(((brg - n * 10) % 360 + 540) % 360 - 180);
   return d <= STRIP_DEG;
 }
-/** Les bandes de piste des terrains `icaos` : une par paire de seuils connus (la piste et sa piste opposée : runwaysOf(icao), les fiches de pistes du terrain), { a, b, wpx } en coordonnées de la vue (toC : (lat, lon) → { x, y }) ; une piste sans sa piste opposée n'a pas de bande, ni une paire dont l'écart (300 m à 6 km) ou l'axe (45° du numéro) contredit les numéros
+/** Les bandes de piste des terrains `icaos` : une par paire de seuils connus (la piste et sa piste opposée : runwaysOf(icao), les fiches de pistes du terrain), { a, b, wpx } en coordonnées de la vue (toC : (lat, lon) → { x, y }) ; une piste sans sa piste opposée n'a pas de bande, ni une paire dont l'écart (150 m à 6 km) ou l'axe (45° du numéro) contredit les numéros
  *  (son vecteur de seuil se pose au-delà, hors de la bande : procs.js vecFrom). La largeur est 30 m réels, bornée à 7..16 px : plus étroite elle disparaît de loin, plus large elle écrase la voie qui la longe. */
 export function stripsOf(icaos, toC, runwaysOf) {
   const out = [];

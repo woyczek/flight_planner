@@ -27921,3 +27921,41 @@ def k3556(c):
     c.eq(r['decl30'], 1, 'a runway 09/27 whose true axis is 060° (30° of declination): its band stays', what='declination 30°')
     c.eq(r['decl60'], 0, 'an axis 60° off its number: no band', what='60° off')
     c.check_errors()
+
+
+_K3549_JS = r"""async () => { const FP = await import('/frame/lib/flight_path.js'), pt = (id, lat, lon) => ({ id, lat, lon });
+  const f = { route: { dep: 'LFXC', arr: 'LFXD', points: [pt('LFXC', 45.0, 1.0), pt('XPA', 45.5, 1.2), pt('XPB', 46.0, 1.4), pt('LFXD', 46.5, 1.6)] } };
+  const app = last => ({ id: 'LFXD.APP.I06.RW06', icao: 'LFXD', kind: 'APP', name: 'I06', points: [{ id: 'XF1', lat: 46.3, lon: 1.4, leg: 'IF', phase: 'main' },
+    { id: last, lat: 46.48, lon: 1.57, leg: 'CF', phase: 'main' }, { id: last, lat: 46.48, lon: 1.57, leg: 'FM', phase: 'missed', crs: 55 }] });
+  const rw06 = { id: '06', lat: 46.48, lon: 1.57 }, rw22 = { id: '22', lat: 46.52, lon: 1.63 };
+  const ids = (a, rwy) => FP.expandedPath(f, { app: a, arrRwy: rwy }).filter(p => p.origin !== 'missed').map(p => p.id);
+  return { on22: ids(app('RW06'), rw22), on06: ids(app('RW06'), rw06), mapt22: ids(app('MAPT1'), rw22) } }"""
+
+
+@case('K3549', 'The flight path: an approach that already ends on a runway threshold (« RW06 ») never receives a second threshold behind it — the arrival runway of '
+      'the flight (22) is not traced from RW06 to RW22; the runway chosen is still added after an approach that ends on a MAPt', 'D',
+      tags=('maps', 'fuel'), designs=('standard',), night=False, screens=False,
+      rule="The user, EHAM, 31 Dec 2026 (the approach 06 drawn on to « RW22 »); the ergonomist: nothing traced beyond the last real point; Frame's agreement on "
+           "frame/lib/flight_path.js (its three cases); invented aerodromes")
+def k3549(c):
+    c.open('maps')
+    r = c.page.evaluate(_K3549_JS)
+    c.eq(r['on22'], ['LFXC', 'XPA', 'XPB', 'XF1', 'RW06', 'LFXD'], 'ILS 06 ending on RW06, arrival runway 22: no RW22 (red before: … RW06, RW22, LFXD)', what='RW06 + 22')
+    c.eq(r['on06'], ['LFXC', 'XPA', 'XPB', 'XF1', 'RW06', 'LFXD'], 'arrival runway 06: unchanged', what='RW06 + 06')
+    c.eq(r['mapt22'], ['LFXC', 'XPA', 'XPB', 'XF1', 'MAPT1', 'RW22', 'LFXD'], 'an approach ending on a MAPt: the threshold 22 is still added', what='MAPt + 22')
+    c.check_errors()
+
+
+_K3548_JS = r"""async () => { const G = await import('/modules/maps/ground_paint.js'), toC = (lat, lon) => ({ x: lon * 1000, y: -lat * 1000 });
+  const run = m => G.stripsOf(new Set(['LFXA']), toC, () => [{ id: '18', lat: 52, lon: 0 }, { id: '36', lat: 52 - m / 111200, lon: 0 }]).length;
+  return { m200: run(200), m100: run(100) } }"""
+
+
+@case('K3548', 'Runway bands of a light aerodrome: a 200 m runway keeps its band, thresholds 100 m apart give none (the lower bound is 150 m)', 'K',
+      tags=('maps',), designs=('standard',), night=False, screens=False,
+      rule="The ergonomist, 31 Dec 2026: « une piste courte d'un terrain léger ne doit jamais perdre sa bande »; invented thresholds")
+def k3548(c):
+    c.open('maps')
+    r = c.page.evaluate(_K3548_JS)
+    c.eq([r['m200'], r['m100']], [1, 0], '200 m: its band (red before: none, the bound was 300 m); 100 m: none', what='bounds')
+    c.check_errors()

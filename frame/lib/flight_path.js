@@ -410,7 +410,9 @@ function expand(f, procs, whole) {
   }
   if (arr1?.p_nopath && atRunway(arr1, th1)) arr1.p_gap = true; // le tronçon qui arrive au seuil, quand la fiche le porte
   if (th0 && !samePoint(th0, depChain[0])) depChain.unshift(th0);
-  if (th1 && !samePoint(th1, arrChain.at(-1))) arrChain.push(shortOfRunway ? {
+  // une approche qui finit déjà sur un seuil (« RW06 ») ne reçoit jamais un second seuil derrière elle : la piste d'arrivée du vol (22) n'est
+  // pas tracée de RW06 à RW22 (l'utilisateur, EHAM, 31 déc. 2026 ; accord de Frame) ; une fiche qui finit sur un MAPt garde son seuil
+  if (th1 && !samePoint(th1, arrChain.at(-1)) && !(arr1 && isRunwayId(arr1) && !samePoint(arr1, th1))) arrChain.push(shortOfRunway ? {
     ...th1,
     p_gap: true,
     rk_: arr1?.rk_
