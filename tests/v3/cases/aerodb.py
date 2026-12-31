@@ -43182,3 +43182,38 @@ def k3410(c):
     c.eq(out['hostile'], ([], [], []), 'an identifier of the file that is not of the form of the production (letters and digits, 1 to 7) is never a node: it would go into the text of the review', what='hostile')
     c.eq(out['stats'] and out['stats'].get('points'), 4, 'the stats of the overlay count the nodes added (4: YYFIX, YYVOR, YYNDB and PTBBB; PTEEE, whose official twin is in the zone, is not)', what='stats')
     c.ok(out['route'][0] is not None and any('point(s) (YYBBB, YYFIX)' in t and 'Réseau X-Plane (Navigraph), personnel' in t for t in out['route'][2]) and out['route'][3] == [('YYFIX', 'xplane')], str(out['route']), 'a route that carries the X-Plane point YYFIX says it in the SAME review as the legs (« Réseau X-Plane (Navigraph), personnel … point(s) (YYBBB, YYFIX) »: the points that the route carries outside the legs of the network), and the point carries the mark')
+
+
+@case('K3564', "VAC reader, the rectangles under the map (31 Dec 2026, the relay asked for a net around the Codex lot of the independent lower insets): a page whose lower strip holds MORE THAN FOUR panels, or two that overlap, gives NO rectangle to blank (the list is empty, never the first four), and the calibrated map is still returned (the frame is the same one, the calage is computed before and apart): the map stays calibrated and the strip stays visible; four disjoint panels are still all given",
+      'K', static=True,
+      rule='The relay, 31 Dec 2026: « le cas VAC à cinq panneaux : calage gardé, liste vide » (the pilot must keep the main map calibrated); Codex e8ac520422: nothing is guessed, a page that is not understood stays whole')
+def k3564(c):
+    import types
+    folder = str(ROOT / 'tools' / 'report-vfr')
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import vac_auto as V
+
+    def box(x0, top, x1, bottom):
+        return {'x0': x0, 'top': top, 'x1': x1, 'bottom': bottom, 'width': x1 - x0, 'height': bottom - top}
+
+    def word(text, x, y):
+        return {'text': text, 'x0': x, 'x1': x + 4.0, 'top': y, 'bottom': y + 8.0}
+
+    extent = [50.0, 112.0, 403.0, 404.0]
+
+    def page(count, step):
+        # `count` narrow panels in the strip under the map, each with its own north mark and ten drawn marks; `step` < width makes them overlap
+        rects, chars, curves = [], [], []
+        for i in range(count):
+            x = 52.0 + step * i
+            rects.append(box(x, 410.0, x + 80.0, 495.0))
+            chars.append(word('N', x + 5.0, 420.0))
+            curves += [box(x + 10.0 + j * 3.0, 440.0, x + 12.0 + j * 3.0, 442.0) for j in range(10)]
+        return types.SimpleNamespace(width=420.0, height=595.0, rects=rects, lines=[box(50.0, 404.0, 403.0, 404.0)], curves=curves, chars=chars)
+
+    # a panel is a box drawn at least 80 x 80 points wide; the strip is 353 points wide, so five panels can only be five boxes that cross one another (the bound of four regions answers first)
+    for label, count, step, want in (('four panels side by side', 4, 85.0, 4), ('five boxes (more than four)', 5, 60.0, 0), ('two panels that overlap', 2, 30.0, 0)):
+        frame, blank = V.second_drawing(page(count, step), extent)
+        c.eq(frame, extent, label + ': the frame of the calibrated map is returned', what='frame')
+        c.eq(len(blank), want, label + (': all of them are given' if want else ': nothing is blanked (never the first four)'), what='blank')
