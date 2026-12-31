@@ -237,10 +237,15 @@ trial_nopython() {
     done
     rpm -qa | sort > /tmp/nopython-after.txt
     # « comm », of coreutils: the image of Fedora has neither « cmp » nor « diff » (first run 53006545517, red by that)
-    moved=$(comm -3 /tmp/nopython-before.txt /tmp/nopython-after.txt | wc -l)
-    if [ "$moved" != 0 ]; then
-      comm -3 /tmp/nopython-before.txt /tmp/nopython-after.txt | tr -cd '[:print:]\n' | cut -c1-120 | sed -n '1,20p' | sed 's/^/  | /'
-      echo "::error::the list of the packages changed with no terminal ($input): $moved line(s)"
+    # the comparison ALONE in its line, never the head of a pipe: this shell has no « pipefail », and a « comm » absent
+    # or failing would otherwise give no line, read as « nothing changed » (Sécurisation, 31 Dec 2026)
+    if ! comm -3 /tmp/nopython-before.txt /tmp/nopython-after.txt > /tmp/nopython-moved.txt; then
+      echo "::error::the two lists of packages could not be compared ($input)"
+      exit 1
+    fi
+    if [ -s /tmp/nopython-moved.txt ]; then
+      tr -cd '[:print:]\n' < /tmp/nopython-moved.txt | cut -c1-120 | sed -n '1,20p' | sed 's/^/  | /'
+      echo "::error::the list of the packages changed with no terminal ($input): $(wc -l < /tmp/nopython-moved.txt) line(s)"
       exit 1
     fi
     echo "no Python appeared; the list of the packages is the same ($(wc -l < /tmp/nopython-after.txt) packages)"
@@ -787,12 +792,16 @@ upgraded() {
     wrong=1
   fi
   kept "$3" > "$WORK/now.txt"
-  moved=$(comm -3 "$4" "$WORK/now.txt" | wc -l)
+  # the comparison ALONE in its line (no « pipefail » here: a « comm » that fails must not read as « nothing moved »)
+  if ! comm -3 "$4" "$WORK/now.txt" > "$WORK/moved.txt"; then
+    echo "::error::$5: what the account kept could not be compared"
+    exit 1
+  fi
+  moved=$(wc -l < "$WORK/moved.txt")
   whole=no
   if [ "$(cat "$3/.local/share/sog-suite/upgrade-witness.txt" 2> /dev/null || true)" = "$WITNESS" ]; then whole=yes; fi
   echo "$5: every file of the package as the package holds it: $([ -z "$changed" ] && echo yes || echo no); version.json says that version: $([ "$said" = 1 ] && echo yes || echo no); the file of the pilot says what he wrote: $whole; $(wc -l < "$WORK/now.txt") lines of the state ($(wc -l < "$4") before the upgrade), not the same as before: $moved"
   if [ "$whole" != yes ] || [ "$moved" != 0 ]; then
-    comm -3 "$4" "$WORK/now.txt" > "$WORK/moved.txt"
     told "$WORK/moved.txt" "not the same"
     echo "::error::$5: the file of the pilot or what the suite kept in his home changed"
     wrong=1
