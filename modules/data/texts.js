@@ -1437,6 +1437,13 @@ export const TX = {
       '{count} Quelldatei(en) geändert und persönliche Nutzung angekreuzt seit der Erstellung, {source} noch zu lesen',
       '{count} archivo(s) fuente modificado(s) y uso personal marcado desde la construcción, queda por leer {source}'
     ],
+    // une source lue avec l'EAD dont le cycle est dépassé : elle se RELIT avec l'EAD, rien n'est à déposer ; {end} : « à relire avec l’EAD », ou, sans accès EAD configuré, la phrase du régime (TX.ead.regimeNone)
+    'source-old-ead': ['Source {source} du {cycle}, cycle en vigueur {current} : {end}',
+      '{source} source of {cycle}, cycle in force {current}: {end}',
+      'Quelle {source} vom {cycle}, gültiger Zyklus {current}: {end}',
+      'Fuente {source} del {cycle}, ciclo vigente {current}: {end}'
+    ],
+    'source-old-ead-end': ['à relire avec l’EAD', 'read again with the EAD', 'erneut mit dem EAD lesen', 'releer con el EAD'],
     'source-unbuilt-ead': ['Construite sans points ni voies, les documents de {source} sont là : reconstruire',
       'Built without points or airways, the {source} documents are there: rebuild',
       'Ohne Punkte und Strecken erstellt, die Dokumente von {source} sind da: neu erstellen',

@@ -9361,6 +9361,59 @@ def k3274(c):
                     j.thread.join(5)
 
 
+@case('K3275', 'Data, the sheet of a country read with the EAD (Belgium): the reason « source-old » of an EAD source says it is TO BE READ AGAIN with the EAD (never « un fichier plus récent est à déposer »), in the four languages, and with no EAD access configured it ends on the sentence of the regime already written (TX.ead.regimeNone); a source named by the reasons of the state of the zone is one of the sources of the country (sourcesOfZone), whether or not the catalogue knows it; '
+      'the grey « Mettre à jour ce pays » of the sheet always carries its cause: the busy reason is written in the sheet too (the head may say it as well), with the NAME of the operation (greyBusyHtml), and an access not yet known says the reading',
+      'K', static=True, tags=('data',),
+      rule='the ergonomist (31 Dec 2026, the Belgium sheet seen by the user): a source read with the EAD does not say « à déposer »; the source of the country is always among « Sources de ce pays »; a grey button carries its cause, by the same function as « Tout mettre à jour »')
+def k3275(c):
+    import json
+    import re
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    c.ok(node is not None, 'node is needed', 'node found')
+    script = r"""
+const ST = await import('./modules/data/state.js');
+const SS = await import('./modules/data/status.js');
+const M = await import('./modules/data/model.js');
+M.setEadSources(['aimbe']);
+const out = { text: {}, none: {}, hand: {}, src: {} };
+const L = ['fr', 'en', 'de', 'es'];
+const ctx = lang => ({ lang: () => lang, t: (row, v) => (Array.isArray(row) ? row.length === 1 ? row[0] : row[L.indexOf(lang)] : String(row)).replace(/\{(\w+)\}/g, (m, k) => v && k in v ? v[k] : m) });
+const r = { code: 'source-old', source: 'aimbe', cycle: '2026-11-26', current: '2026-12-24', names: [] };
+for (const lang of ['fr', 'en', 'de', 'es']) {
+  ST.setState({ ctx: ctx(lang), ead: { upd: { configured: true } }, d: { cat: null } });
+  out.text[lang] = SS.reasonText(r);
+  ST.setState({ ctx: ctx(lang), ead: { upd: { configured: false } }, d: { cat: null } });
+  out.none[lang] = SS.reasonText(r);
+  ST.setState({ ctx: ctx(lang), ead: { upd: { configured: true } }, d: { cat: null } });
+  out.hand[lang] = SS.reasonText({ ...r, source: 'sia' });
+}
+const status = { zones: { eb: { reasons: [r] }, lf: { reasons: [{ code: 'inputs-changed', source: 'openaip' }] } } };
+const cat = { SOURCES: [{ id: 'openaip', group: 'base', zones: ['eb'] }] };
+out.src.catalogue = M.sourcesOfZone('eb', cat, status, null);
+out.src.nocat = M.sourcesOfZone('eb', null, status, null);
+out.src.zoneView = M.sourcesOfZone('eb', cat, status, { zoneView: { zone: 'eb', order: ['openaip'] } });
+out.src.none = M.sourcesOfZone('xx', cat, status, null);
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script], cwd=str(c.root), capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0 and r.stdout.strip() != '', r.stderr[-600:], 'the page code runs in node')
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    tails = {'fr': 'à relire avec l’EAD', 'en': 'read again with the EAD', 'de': 'erneut mit dem EAD lesen', 'es': 'releer con el EAD'}
+    for lg, tail in tails.items():
+        c.ok(out['text'][lg].endswith(tail) and '{' not in out['text'][lg], out['text'][lg], f'{lg}: an EAD source of a past cycle ends on « {tail} »')
+        c.ok(not re.search(r'dépos|dropped|ablegen|depositar|drop', out['text'][lg], re.I), out['text'][lg], f'{lg}: no word of a file to drop')
+    for lg, begin in {'fr': 'Se lit avec un accès EAD Basic', 'en': 'Read with an EAD Basic access', 'de': 'Wird mit einem EAD-Basic-Zugang gelesen', 'es': 'Se lee con un acceso EAD Basic'}.items():
+        c.ok(begin in out['none'][lg] and tails[lg] not in out['none'][lg], out['none'][lg], f'{lg}: with no EAD access the end is the sentence of the regime, no new phrase')
+    c.ok(all('plus récent' in out['hand']['fr'] or 'déposer' in out['hand']['fr'] for _ in [0]), out['hand']['fr'], 'a source that is not read with the EAD keeps « à déposer »')
+    c.eq([out['src']['catalogue'], out['src']['nocat'], out['src']['zoneView'], out['src']['none']], [['openaip', 'aimbe'], ['aimbe'], ['openaip', 'aimbe'], []],
+         'a source named by the reasons of the state is among the sources of the country: after the catalogue ones, alone when the catalogue is missing, after the launcher list; a country with no state gets none', what='sources')
+    src = (c.root / 'modules' / 'data' / 'countries.js').read_text(encoding='utf-8')
+    c.eq([len(re.findall(r"greyOnce\(gate\.reason, 'base', 'sheet', true\)", src)), len(re.findall(r"gate\.reason === 'busy' &&\s*!S\.pkg\?\.job \? greyBusyHtml\('sheet'\)", src)), len(re.findall(r"tt\(TX\.stateReading\)\]\]", src))], [1, 1, 1],
+         'the sheet writes the busy reason itself (the head may say it as well), names the operation, and says the reading when the EAD access is not known yet', what='grey cause')
+
+
 @case('K3202', 'The folder of the data follows the form of the suite (tools/data_root.py asks tools/state_roots.py): the ZIP form is `<suite>/data` byte for byte, the installed form (marker installed.txt) is `data` of the folder of '
       'the user, `--data` goes before the marker (the marker is not even read), and `is_default` is true for the folder the function gives and false for any other',
       'K', tags=('launcher',), static=True,

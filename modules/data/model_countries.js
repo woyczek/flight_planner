@@ -474,14 +474,21 @@ export function sourcesOfZone(zone, cat, status, cycle) {
     add = id => {
       if (typeof id === 'string' && SRC.test(id) && !ids.includes(id)) ids.push(id);
     };
-  if (cycle?.zoneView?.zone === zone && cycle.zoneView.order.length) return cycle.zoneView.order.slice(0,
-    12); // le lanceur dit lui-même lesquelles nourrissent ce pays
+  const named = (Object.hasOwn(status?.zones || {}, zone) ? status.zones[zone].reasons || [] : []).map(r => r
+    .source
+  ); // une source que l'état du pays NOMME dans ses raisons (la Belgique : l'ENR 3.2, inconnue du catalogue d'aerodb) est une de ses sources, même sans fichier à déposer ni zone au catalogue
+  if (cycle?.zoneView?.zone === zone && cycle.zoneView.order.length) {
+    for (const id of [...cycle.zoneView.order, ...named]) add(
+      id); // le lanceur dit lui-même lesquelles nourrissent ce pays, l'état en nomme d'autres
+    return ids.slice(0, 12);
+  }
   for (const s of cat?.SOURCES || [])
     if (s?.group === 'base' && s.status !== 'abandoned' && Array.isArray(s.zones) && s.zones.includes(zone)) add(s.id);
   const dl = Object.hasOwn(status?.zones || {}, zone) ? status.zones[zone].download?.list : null;
   for (const id of Object.keys(dl || {})) add(id);
   for (const it of Object.values(cycle?.items || {}))
     if (Array.isArray(it.zones) && it.zones.includes(zone)) add(it.id);
+  for (const id of named) add(id);
   return ids.slice(0, 12);
 }
 /** Un nom de fichier du catalogue (« export_xml_bd_SIA_<AAAA-MM-JJ>-v<nn>.zip », « EK_ENR_3_2*.pdf ») en expression : « <…> » et « * » valent n'importe quoi, le reste tel quel, sans tenir compte de la casse. */

@@ -224,7 +224,8 @@ export function reasonText(r) {
     count: r.modified ?? '',
     source: r.firstRead.map(sourceName).join(', ')
   }).replace(/\s+/g, ' ').trim();
-  const row = (r.code === 'source-unbuilt' && M.isEadSource(r.source) ? TX.zr['source-unbuilt-ead'] : r.code === 'source-missing' && M
+  const row = (r.code === 'source-unbuilt' && M.isEadSource(r.source) ? TX.zr['source-unbuilt-ead'] : r.code === 'source-old' && M
+      .isEadSource(r.source) ? TX.zr['source-old-ead'] : r.code === 'source-missing' && M
       .isEadSource(r.source) ? TX.zr['source-missing-ead'] : r.code === 'source-missing' && M
       .isPackageSource(r.source) ? TX.zr['source-missing-pkg'] : M.own(TX.zr, r.code)) || TX.zr
     .unknown; // SOG-0745 : une source EAD « reste à lire », elle ne « manque » pas
@@ -238,7 +239,9 @@ export function reasonText(r) {
     count: r.count ?? '',
     names: r.names.join(', '),
     error: r.error,
-    zip: r.zip
+    zip: r.zip,
+    end: tt(S.ead?.upd?.configured === false ? TX.ead.regimeNone : TX.zr[
+      'source-old-ead-end']) // la fin d'une source EAD au cycle dépassé : à relire, ou le régime sans accès
   }).replace(/\s+/g, ' ').trim();
 }
 /** L'état dessiné d'une zone de la base : celui du lanceur, ou « en cours » quand la page la traite ; null sans état connu. */

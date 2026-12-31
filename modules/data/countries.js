@@ -1140,10 +1140,11 @@ function updateBlockHtml(id, seenAny = false, step = null) {
   if (progressOn(id)) return `<div class="d-upd" data-sheet-update data-running>${progressHtml(id)}</div>`; // le bouton DEVIENT son avancement, sur place : l'étape, « n sur m », la barre, « Arrêter »
   let retake = false,
     off = gate.disabled,
-    why = gate.disabled && greyOnce(gate.reason, 'base', 'sheet') ? [gate.reason, gate.reason === 'busy' && S.pkg?.job ? tt(TX.pkg
+    why = gate.disabled && greyOnce(gate.reason, 'base', 'sheet', true) ? [gate.reason, gate.reason === 'busy' && S.pkg?.job ? tt(TX.pkg
         .takingNote) : tt(TX.greyReason[gate.reason]), gate.reason === 'busy' &&
-      progressHere() && !S.pkg?.job ? greyBusyHtml('sheet') : null
-    ] : null,
+      !S.pkg?.job ? greyBusyHtml('sheet') : null
+    ] :
+    null, // `own` : la tête de la base peut dire la même raison, la fiche l'écrit AUSSI, à côté de SON bouton (jamais gris sans sa cause) ; l'opération y est nommée, par la fonction de « Tout mettre à jour » (greyBusyHtml)
     line = '',
     tick = false;
   if (!off && plan) {
@@ -1184,7 +1185,7 @@ function updateBlockHtml(id, seenAny = false, step = null) {
       });
       else [off, why] = [true, ['waits-ead', acc === false ? tt(TX.ead.noAccess, {
         s: ez.rows.map(r => eadName(r.source))[0] || ''
-      }) : '']];
+      }) : tt(TX.stateReading)]]; // l'accès n'est pas encore connu : la lecture du plan, dite (jamais un bouton gris sans phrase)
     } else if (plan.pkg.includes(id)) line = tt(T
       .doLine, { // SOG-0746 amendé : le paquet complet de CE pays, pris par le même geste que « Mettre à jour » (package.js), sans question ; la ligne du paquet dit le poids et porte « Annuler ce paquet »
         l: [tt(T.doPkg), tt(T.doBuild)].join(', ')
