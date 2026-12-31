@@ -3435,3 +3435,7 @@ The ergonomist, step 1: the state `stale` raises no block in Fuel; one floating 
 - Data is closed below the Full level (the rule of 21 Dec 2026: no gesture leads to a closed screen): there the action draws the block in Fuel.
 - `stale` also covers a country asked and never built: a gap, its block stays (even beside a past cycle). The answer does not tell the two apart yet:
   `pastCycleOnly` reads the publication and the coverage (no sentence parsed), until AeroDB's field.
+
+## The end of a reading of procedures says its records to check (31 Dec 2026, SOG-1002)
+
+- The notification says the reading that just ended (« 11 procédures lues sur 5 pages, 1 autre à vérifier »); the sheet says the aerodrome, merged with what was held before: the two numbers may differ, accepted by the ergonomist.

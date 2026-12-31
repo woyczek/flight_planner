@@ -1015,9 +1015,8 @@ export const TX = {
     one: ['{n} fiche à vérifier', '{n} record to check', '{n} Verfahren zu prüfen', '{n} ficha por revisar'],
     many: ['{n} fiches à vérifier', '{n} records to check', '{n} Verfahren zu prüfen', '{n} fichas por revisar']
   },
-  covCounts: ['SID {s} · STAR {t} · APP {a}', 'SID {s} · STAR {t} · APP {a}', 'SID {s} · STAR {t} · APP {a}',
-    'SID {s} · STAR {t} · APP {a}'
-  ],
+  // one kind of procedures held and its number (« SID 3 »), joined by « · » ; a kind at zero is silent (coverage.js covCard, SOG-1002)
+  covCount: ['{k} {n}', '{k} {n}', '{k} {n}', '{k} {n}'],
   // la carte de mission (SOG-0137) : le bandeau, les rôles des points, les sortes de zones
   mbRemove: ['Retirer le bandeau de mission : revenir au vol et à ses couches',
     'Remove the mission banner: back to the flight and its layers',

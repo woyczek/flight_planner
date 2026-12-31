@@ -335,7 +335,9 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-vfr-circslot{min-height:calc(2lh + 1em)} /* la place réservée de la ligne du tour de piste sur un poste lent (vfr.js circSlot) : deux lignes et leur marge */
 [data-module="maps"] .mp-vfr-seq{margin:2px 0 4px;padding-left:1.2em}
 [data-module="maps"] .mp-vfr-pts{margin:2px 0 6px;padding:0;list-style:none;column-width:19em;column-gap:16px}
-[data-module="maps"] .mp-vfr-pts li{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;break-inside:avoid}
+[data-module="maps"] .mp-vfr-pts li{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:6px;align-items:baseline;break-inside:avoid}
+/* SOG-1002 (the ergonomist, 31 Dec 2026, LFTH): a long name wraps INDENTED under its code, never back under the dot */
+[data-module="maps"] .mp-vfr-pn{min-width:0;overflow-wrap:anywhere}
 [data-module="maps"] .mp-vfr-dot{display:inline-block;width:.6em;height:.6em;border-radius:50%;flex:none}
 [data-module="maps"] .mp-vfr-note summary{cursor:pointer}
 [data-module="maps"] .mp-vfr-note>div{white-space:pre-wrap;font-size:.85em;max-height:14em;overflow:auto;border-left:2px solid var(--sog-border);padding-left:6px}

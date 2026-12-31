@@ -334,9 +334,21 @@ export const TX = {
   // lecture réussie avec les comptes du travail (aerodb stats : pages, rejected, dropped, reasons) ; jamais « 0 procédures » seul.
   // SOG-0817 : chaque compte s'accorde avec son nombre par le mécanisme du cadre (frame/lib/plural.js agree : les marques « (s) (n) » du
   // gabarit, résolues d'après le nombre qui les précède ; jamais à l'écran) — « 1 procédure lue sur 2 pages. 1 page non lue »
-  procFetchedPages: ['{icao} : {n} procédure(s) lue(s) sur {p} page(s).{rej}{drop}',
-    '{icao}: {n} procedure(s) read from {p} page(s).{rej}{drop}',
-    '{icao}: {n} Verfahren aus {p} Seite(n) gelesen.{rej}{drop}', '{icao}: {n} procedimiento(s) leído(s) en {p} página(s).{rej}{drop}'
+  procFetchedPages: ['{icao} : {n} procédure(s) lue(s) sur {p} page(s){dbt}.{rej}{drop}',
+    '{icao}: {n} procedure(s) read from {p} page(s){dbt}.{rej}{drop}',
+    '{icao}: {n} Verfahren aus {p} Seite(n) gelesen{dbt}.{rej}{drop}',
+    '{icao}: {n} procedimiento(s) leído(s) en {p} página(s){dbt}.{rej}{drop}'
+  ],
+  // SOG-1002 (the ergonomist, 31 Dec 2026, LFTH) : les procédures lues « à vérifier » (stats.doubt), que {n} ne compte pas — « autre(s) », jamais « dont » ; l'accord par le
+  // mécanisme du cadre (« 1 autre », « 2 autres »)
+  procDoubtTail: [', {d} autre(s) à vérifier', ', {d} more to be checked', ', {d} weitere zu prüfen', ', {d} más por comprobar'],
+  // SOG-1002 (the ergonomist, 31 Dec 2026) : l'index des VAC du SIA non lu pendant la lecture d'UN terrain dont la VAC manque sur ce poste ; « index des cartes VAC du
+  // SIA » aligné sur la phrase de Données (modules/data/texts.js procVacIndex) ; jamais « refaites l'opération » : il sera relu d'office
+  procVacIndexAd: [
+    '{icao} : l’index des cartes VAC du SIA n’a pas pu être lu, la VAC de ce terrain manque encore. Il sera relu d’office à une prochaine lecture.',
+    '{icao}: the index of the SIA VAC charts could not be read, the VAC of this aerodrome is still missing. It will be read again automatically at a later reading.',
+    '{icao}: Der Index der SIA-VAC-Karten konnte nicht gelesen werden, die VAC dieses Platzes fehlt noch. Er wird bei einem späteren Lesen automatisch erneut gelesen.',
+    '{icao}: no se pudo leer el índice de las cartas VAC del SIA, la VAC de este aeródromo aún falta. Se volverá a leer automáticamente en una próxima lectura.'
   ],
   procRejected: [' {r} page(s) non lue(s) (motif le plus fréquent : {why}).', ' {r} page(s) not read (most frequent reason: {why}).',
     ' {r} Seite(n) nicht gelesen (häufigster Grund: {why}).', ' {r} página(s) no leída(s) (motivo más frecuente: {why}).'

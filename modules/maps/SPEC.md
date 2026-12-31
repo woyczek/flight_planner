@@ -1163,8 +1163,14 @@ Layers content like the others, **off by default**, kept per mode on the device 
   (`TX.covOnDemand`; the ergonomist, 16 Dec: the level then « · Lisible à la demande (eAIP du SIA) » said the same twice; D48),
   **and, under that line, the gesture to read them** (SOG-0948, the ergonomist, 18 Dec 2026, on SIG-54ea3c527d — the user: « si on n'a aucun chemin pour les lire, on ne risque pas de le faire »; case K1921): « Lire les procédures de {icao} », the gesture of Fuel, ONE shared block (`modules/fuel/proc_read.js`: the button, its words, its refusals, one reading at a time on the device, busy wherever it is drawn), 44 px; its start and its notices said as in Fuel and Données (the unread VAC index); at the end AeroDB announces the change and the card redraws itself (procedures, « Cartes », the VAC line). No launcher, or a paired device: no button, the sentence of Fuel. The offer comes WITH the line, from its first paint: it hangs on the reason (`sia`, `ead`), never on the frame's catalogue of words (a separate answer, asked once the coverage has answered) — drawn with the catalogue, it came later and pushed the VFR content down (K1902, case K2018).
   " · outdated" and, for green, " · SID n · STAR n · APP n". Partly read (orange, reason `partial`, V3 § 10.26: procedures held,
-  part not read): the level "Procedures: partly held", the reason, " · n pages not read" and " · n records to check" (from
-  `partial { pages, doubt }`, a zero left out, singular or plural), then the counts as for green. The card is made again when the
+  part not read): the level "Procedures: partly held" — « Procédures : détenues » when no page is missing —, " · n pages not read" and " · n records to check" (from
+  `partial { pages, doubt }`, a zero left out, singular or plural), then the counts as for green; never the fixed reason of the catalogue (SOG-1002, LFTH, the user:
+  « informations contradictoires », the ergonomist, 31 Dec 2026; case K3665: « pages non lues ou procédures à vérifier » said a page that was not missing). A kind
+  with none held is silent in the counts (« SID 4 · APP 3 », `TX.covCount`), green or partial. The end of a reading of procedures (modules/fuel/proc_read.js) says
+  its records to check after the pages, « LFTH : 11 procédures lues sur 5 pages, 1 autre à vérifier. » (`procDoubtTail`, `stats.doubt`, which `n` does not count);
+  the unread VAC index of the SIA is said only when the VAC of THIS aerodrome is missing on this workstation (`chartsLocal` `vacAt`), in one sentence naming it
+  (`procVacIndexAd`, never « Refaites l'opération plus tard »); the reading is launched `announced: true` (Frame, K3666: the follow of the jobs does not say
+  its end again). A long reporting point name wraps indented under its code, never back under the dot (`.mp-vfr-pn`). The card is made again when the
   answer, or the texts, arrive.
 
 ### 6.12 The pelican sites (the ergonomist, 7 Dec 2026)

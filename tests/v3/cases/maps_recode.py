@@ -1225,12 +1225,13 @@ def d59(c):
     c.tap('[data-legend]')
     c.until("() => document.querySelector('.mp-legend').hidden", what='the legend is closed')
     c.js(_COV_PIN, ['LFAC', 46.98, -1.70])
-    c.until("(w) => ((document.querySelector('.mp-ad-cov') || {}).textContent || '').includes(w)", _COV_TEXTS['partial'][lang], timeout=8000,
-            what='the coverage line, with the reason from the frame catalogue')
+    c.until("() => !!document.querySelector('.mp-ad-cov[data-reason=partial]')", timeout=8000, what='the coverage line of LFAC partly read')
+    c.wait(600)   # the catalogue of the frame arrives after the line: its fixed sentence must still not come (SOG-1002)
     t = norm(c.text('.mp-ad-cov'))
+    c.ok(_COV_TEXTS['partial'][lang] not in t, t, 'no fixed reason of the catalogue: the counts say what is missing (SOG-1002, K3665)')
     pages = tx(M, 'many', c.lang, after='covPages: {').replace('{n}', '2')
     doubt = tx(M, 'one', c.lang, after='covDoubt: {').replace('{n}', '1')
-    for part in (norm(tx(M, 'partial', c.lang, after='covLevel: {')), _COV_TEXTS['partial'][lang], norm(pages), norm(doubt), 'SID 4 · STAR 6 · APP 3'):
+    for part in (norm(tx(M, 'partial', c.lang, after='covLevel: {')), norm(pages), norm(doubt), 'SID 4 · STAR 6 · APP 3'):
         c.ok(part in t, t, f'the card says "{part}"')
     c.ok(norm(tx(M, 'orange', c.lang, after='covLevel: {')) not in t, t, 'not "readable on demand": the procedures are held')
     c.eq([c.attr('.mp-ad-cov', 'data-level'), c.attr('.mp-ad-cov', 'data-reason')], ['orange', 'partial'], 'orange, reason partial',
@@ -1240,11 +1241,13 @@ def d59(c):
     # three records to check only: no page line, the plural
     c.js("() => { window.__cov.rows.partial = { ...window.__cov.rows.partial, counts: { SID: 1, STAR: 0, APP: 0 }, partial: { pages: 0, doubt: 3 } }; "
          "window.__cov.fns.forEach(f => f({ coverage: true })) }")
-    c.until("() => ((document.querySelector('.mp-ad-cov') || {}).textContent || '').includes('SID 1 ')", timeout=8000, what='the new answer on the card')
+    c.until("() => /SID 1\\s*$/.test((document.querySelector('.mp-ad-cov') || {}).textContent || '')", timeout=8000, what='the new answer on the card')
     t = norm(c.text('.mp-ad-cov'))
     c.ok(norm(tx(M, 'many', c.lang, after='covDoubt: {').replace('{n}', '3')) in t, t, 'three records to check, in the plural')
-    c.ok(norm(tx(M, 'one', c.lang, after='covPages: {').replace('{n}', '0')) not in t and 'SID 1 · STAR 0 · APP 0' in t, t,
-         'no page line for zero pages; the counts are kept')
+    c.ok(norm(tx(M, 'one', c.lang, after='covPages: {').replace('{n}', '0')) not in t and t.endswith('SID 1') and 'STAR' not in t, t,
+         'no page line for zero pages; the counts kept, a kind at zero silent (SOG-1002)')
+    c.ok(norm(tx(M, 'green', c.lang, after='covLevel: {')) in t and norm(tx(M, 'partial', c.lang, after='covLevel: {')) not in t, t,
+         'no page missing: « détenues », never « en partie » (SOG-1002)')
 
 
 @case('D50', 'Procedures layer: not offered without aerodb.coverage', 'D', tags=('maps',), screens=False, designs=('standard',),
@@ -21443,14 +21446,14 @@ def k1921(c):
             what='the card redrawn by itself: LFAB held, no more button')
     c.ok(c.js("() => window.__k1921.charts") > before, [], 'the « Cartes » section asked again (the VAC line comes from the index the reading built)', what='chartPages calls')
     started = norm(tx(_FU_TX, 'procStarted', c.lang).replace('{icao}', 'LFAB'))
-    vac = norm(tx('modules/data/texts.js', 'procVacIndex', c.lang))
-    for _ in range(30):   # the sentence of Données comes with its table, loaded only then (heavy): after the end of the reading
+    vac = norm(tx(_FU_TX, 'procVacIndexAd', c.lang).replace('{icao}', 'LFAB'))   # SOG-1002: the sentence for THIS aerodrome, its VAC missing here
+    for _ in range(30):   # the sentence comes after the end of the reading (chartsLocal asked first)
         notes = [norm(n) for n in c.js("() => window.__k1921.said")]
         if any(vac in n for n in notes):
             break
         c.wait(200)
     c.ok(any(started in n for n in notes), notes, 'the start said (the sentence of Fuel)')
-    c.eq(sum(vac in n for n in notes), 1, 'the unread VAC index said once, in the sentence of Données (red before: nothing)', what=str(notes))
+    c.eq(sum(vac in n for n in notes), 1, 'the unread VAC index said once, for this aerodrome (red before: nothing)', what=str(notes))
     # no launcher: no button, the sentence of Fuel for this case; a paired device: its own sentence
     for mode, key in (('none', "no-launcher'"), ('paired', 'paired')):  # the quoted key of the table
         c.js("() => { window.__cov.levels.LFAC = 'orange'; return true }")
@@ -21462,6 +21465,84 @@ def k1921(c):
         want = norm(tx(_FU_TX, key, c.lang, after='procReasons: {').replace('{icao}', 'LFAC'))
         c.eq(norm(c.text(f'.mp-dbody [data-proc-read="{mode}"]')), want, f'{mode}: the sentence of Fuel', what=mode)
         c.js("async () => { window.__cov.levels.LFAC = 'red'; (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+    c.check_errors()
+
+
+# SOG-1002 (LFTH, « informations contradictoires »): a reading of procedures that answers with 11 records, 5 pages and 1 record to check (stats.doubt), the VAC index of the
+# SIA unread (`notices`); `kept`: the aerodromes whose VAC is on this workstation (chartsLocal vacAt)
+_K3665_SET = r"""([kept]) => { const S = window.__mp.S, A = S.ctx.aerodb, say = window.__k3665say ||= S.ctx.notify;   // the notify of the frame, wrapped once
+  window.__k3665 = { said: [], asked: [] };
+  S.ctx = { ...S.ctx, launcher: { job: async () => ({ ok: false }), info: () => ({}) }, notify: (...a) => { window.__k3665.said.push(String(a[0])); return say?.(...a) } };
+  A.chartsLocal = async () => ({ state: 'ok', onDisk: 1, read: 1, calibrated: 0, stale: 0, vac: 1, vacAt: kept, cycle: null, outdated: false, stopped: false, complete: true, aerodromes: {} });
+  A.fetchProcedures = async (icao, o) => { window.__k3665.asked.push([icao, o?.announced === true]); await new Promise(r => setTimeout(r, 300));
+    return { ok: true, icao, procedures: Array.from({ length: 11 }, () => ({})), warnings: [], commit: null, source: 'eaip',
+      stats: { pages: 5, read: 5, rejected: 0, dropped: 0, doubt: 1, reasons: [] }, notices: [{ code: 'vac-index-unread' }] } };
+  return true }"""
+_K3665_LONG = 'POINT AU NORD DU CHATEAU D EAU DE LA ZONE INDUSTRIELLE DES TROIS MOULINS'
+
+
+@case('K3665', 'SOG-1002, the sheet of an aerodrome says nothing contradictory: the coverage line of an aerodrome partly read has no fixed reason, « détenues » when no page is '
+      'missing, a kind at zero silent; the end of a reading says its records to check (« 11 procédures lues sur 5 pages, 1 autre à vérifier »); the unread VAC index is not said '
+      'when the VAC of this aerodrome is on this workstation, else ONE sentence for this aerodrome; the reading is announced to the follow of the jobs (`announced`); a long '
+      'reporting point name wraps indented under its code', 'K', tags=('maps',), designs=('standard',), night=False,
+      rule='The user, 31 Dec 2026, LFTH: « informations contradictoires. »; the ergonomist the same day, A to E (her words). Invented aerodromes')
+def k3665(c):
+    # E. a long name of a reporting point: indented under its code, never back under the dot (red before: no box of its own, the name wrapped to the left edge)
+    compiled = {'schema': 2, 'ad': 'LFXC', 'status': 'candidate', 'label': 'Extrait des VAC, à vérifier', 'analysis': {}, 'routes': [], 'notes': [], 'points': [
+        _K3330_PT('N', 46.45, -0.70, ['VAC'], 1), _K3330_PT('W', 46.40, -0.78, ['VAC'], 1)]}
+    _d418(c, {'code': 'LFXC', 'runways': ['05', '23'], 'chosen': None, 'compiled': compiled})
+    # the names come from the base (aerodb.vrp): a short one and a long one, the card pinned again to read them
+    c.js("""async (long) => { const S = window.__mp.S, V = await import('/modules/maps/vfr.js');
+      S.ctx.aerodb.vrp = async () => [{ id: 'XC-N', name: 'NORD XC', lat: 46.45, lon: -0.70 }, { id: 'XC-W', name: long, lat: 46.40, lon: -0.78 }];
+      S.vrpBase = null; V.unpinAd(); V.pinAd({ icao: 'LFXC', name: 'GRAND TERRAIN INVENTÉ', lat: 46.40, lon: -0.70 }); return true }""", [_K3665_LONG])
+    c.until("() => document.querySelectorAll('.mp-vfr-pts li').length >= 2", timeout=10000, what='the list of the reporting points')
+    geo = c.js("""() => { const li = [...document.querySelectorAll('.mp-vfr-pts li')].find(l => l.textContent.includes('MOULINS')), d = li?.querySelector('.mp-vfr-dot'),
+      b = li?.querySelector('b'), n = li?.querySelector('.mp-vfr-pn'); if (!n) return null; const r = n.getBoundingClientRect(), lh = parseFloat(getComputedStyle(n).lineHeight) || 20;
+      return { under: Math.round(r.left - b.getBoundingClientRect().left), afterDot: r.left >= d.getBoundingClientRect().right, lines: Math.round(r.height / lh) } }""")
+    c.ok(geo and geo['under'] == 0 and geo['afterDot'] and geo['lines'] >= 2, str(geo), 'the long name wraps on two lines or more, its box starts at its code, after the dot')
+    c.js("() => { const S = window.__mp.S; S.sh?.set?.('expanded', true); const e = [...document.querySelectorAll('.mp-vfr-pts li')].find(l => l.textContent.includes('MOULINS'));"
+         " e?.scrollIntoView({ block: 'center' }); document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
+    c.wait(500)
+    c.shot(f'K3665_points_{c.width}.png')
+    # A. the coverage line of an aerodrome partly read
+    _cov_open(c, levels={**_COV_LEVELS, 'LFAC': 'partial'})
+    c.js(_COV_PIN, ['LFAC', 46.98, -1.70])
+    c.until("() => !!document.querySelector('.mp-ad-cov[data-reason=partial]')", timeout=8000, what='the line of LFAC partly read')
+    line = lambda: c.js("() => document.querySelector('.mp-ad-cov').textContent.replace(/[\\u00a0\\u202f]/g, ' ').replace(/\\s+/g, ' ').trim()")
+
+    def cov(counts, part, want, what):
+        c.js("([k, p]) => { window.__cov.rows.partial = { ...window.__cov.rows.partial, counts: k, partial: p }; window.__cov.fns.forEach(f => f({ coverage: true })); return true }",
+             [counts, part])
+        c.wait(900)
+        c.eq(line(), want, what, what=what)
+    cov({'SID': 0, 'STAR': 0, 'APP': 11}, {'pages': 0, 'doubt': 1}, 'Procédures : détenues · 1 fiche à vérifier · APP 11',
+        'no page missing: « détenues », no fixed reason, the kinds at zero silent (red before: « détenues en partie · lues à moitié · … · SID 0 · STAR 0 · APP 11 »)')
+    cov({'SID': 4, 'STAR': 0, 'APP': 3}, {'pages': 2, 'doubt': 1}, 'Procédures : détenues en partie · 2 pages non lues · 1 fiche à vérifier · SID 4 · APP 3',
+        'pages missing: « détenues en partie », the counts, no fixed reason')
+    # B, C, D. the end of a reading of LFAB, its VAC on this workstation: the records to check said, the VAC index silent, announced
+    c.js(_K3665_SET, [['LFAB']])
+    c.js("async () => { (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+    c.js(_COV_PIN, ['LFAB', 47.30, -1.75])
+    btn = '.mp-dbody [data-ad-read] [data-do="procfetch"]'
+    c.until(f"() => !!document.querySelector('{btn}')", timeout=6000, what='the read button of LFAB')
+    c.tap(btn)
+    c.until("() => window.__k3665.said.some(t => /11 proc/.test(t))", timeout=6000, what='the end of the reading said')
+    c.wait(600)
+    said = [norm(t) for t in c.js("() => window.__k3665.said")]
+    c.ok(norm('LFAB : 11 procédures lues sur 5 pages, 1 autre à vérifier.') in said, said, 'the end says the record to check (red before: « … sur 5 pages. », the doubt silent)')
+    c.ok(not [t for t in said if 'index' in t], said, 'the VAC of LFAB on this workstation: the unread index is not said (red before: the sentence of Données)')
+    c.eq(c.js("() => window.__k3665.asked"), [['LFAB', True]], 'the reading is announced (`announced: true`: the follow of the jobs does not say its end again)', what='announced')
+    # C. its VAC missing: ONE sentence for this aerodrome
+    c.js(_K3665_SET, [[]])
+    c.js("async () => { window.__cov.levels.LFAB = 'orange'; (await import('/modules/maps/vfr.js')).unpinAd(); return true }")
+    c.js(_COV_PIN, ['LFAB', 47.30, -1.75])
+    c.until(f"() => !!document.querySelector('{btn}')", timeout=6000, what='the read button of LFAB again')
+    c.tap(btn)
+    c.until("() => window.__k3665.said.some(t => /index/.test(t))", timeout=6000, what='the sentence of the VAC index')
+    c.wait(400)
+    said = [norm(t) for t in c.js("() => window.__k3665.said")]
+    want = norm('LFAB : l’index des cartes VAC du SIA n’a pas pu être lu, la VAC de ce terrain manque encore. Il sera relu d’office à une prochaine lecture.')
+    c.eq(sum(want == t for t in said), 1, 'its VAC missing: one sentence naming the aerodrome, never « Refaites l’opération plus tard »', what=str(said))
     c.check_errors()
 
 

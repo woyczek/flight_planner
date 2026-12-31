@@ -60,6 +60,12 @@ export function readOfferHtml(ctx, icao, cls = 'f-btn') {
   }), false, cls);
 }
 
+/** La VAC de ce terrain est-elle sur ce poste ? (AeroDB.chartsLocal : `vacAt`, les terrains dont la VAC de l'atlas est sur le disque) ; false quand on ne sait pas. */
+async function vacKept(ctx, icao) {
+  const l = await Promise.resolve().then(() => ctx.aerodb?.chartsLocal?.()).catch(() => null);
+  return l?.state === 'ok' && Array.isArray(l.vacAt) && l.vacAt.includes(icao);
+}
+
 /** Les codes de `notices` d'une lecture que ce bloc dit (une information, jamais un échec) : la liste fermée. */
 const NOTICES = ['vac-index-unread'];
 /** Les avis d'une lecture lus : les codes connus, une fois chacun (une entrée non fiable du lanceur, par AeroDB : bornée). */
@@ -70,8 +76,8 @@ export const noticesOf = res => [...new Set((Array.isArray(res?.notices) ? res.n
 /** « Lire les procédures de LFXX » et « Relire » : un seul geste, aerodb.fetchProcedures (un terrain par geste, rien en silence) ;
  *  un refus montre sa raison (reason, wait, message : la forme unique d'un refus du lanceur) dans une notification flottante (sans
  *  lanceur : la lecture se fait sur le poste, l'OFP SimBrief reste la source du vol). Un échec qui a vu des pages dit ses comptes
- *  (stats) après la raison. SOG-0948 : un avis de la lecture (`notices`, « l'index des VAC du SIA n'a pas pu être lu ») est dit après sa fin, dans la
- *  phrase de Données (modules/data/texts.js procVacIndex, chargé seulement alors : la table de Données est lourde).
+ *  (stats) après la raison. SOG-0948 : un avis de la lecture (`notices`, « l'index des VAC du SIA n'a pas pu être lu ») est dit après sa fin, pour CE terrain
+ *  et seulement quand sa VAC manque sur ce poste (procVacIndexAd, SOG-1002).
  *  o : { adopted (SOG-0438 : la lecture retrouvée, { a, sink }), adState (ce que la page sait du code : 'unknown' | 'pending' | 'known'), started (l'écran
  *  redessine son bouton, occupé) }. Rend la réponse d'aerodb, ou null quand une autre lecture court (le refus est dit). */
 export async function readProcedures(ctx, icao, o = {}) {
@@ -117,6 +123,7 @@ export async function readProcedures(ctx, icao, o = {}) {
   let res;
   try {
     res = adopted ? await adopted.a.result : ctx.aerodb?.fetchProcedures ? await ctx.aerodb.fetchProcedures(icao, {
+      announced: true, // SOG-1002 (Frame, K3666) : ce bloc dit la fin ; le suivi des travaux ne la redit pas (un échec reste dit par lui)
       onProgress: p => {
         if (p?.source) src = p.source;
         label(p && p.total ? ` ${p.done || 0}/${p.total}` : '');
@@ -151,6 +158,9 @@ export async function readProcedures(ctx, icao, o = {}) {
       icao,
       n,
       p: +st?.pages || 0,
+      dbt: Number.isInteger(+st?.doubt) && +st.doubt > 0 ? ctx.t(TX.procDoubtTail, {
+        d: Math.min(9999, +st.doubt)
+      }) : '',
       rej: +st?.rejected > 0 ? ctx.t(TX.procRejected, {
         r: +st.rejected,
         why: why(st.reasons?.[0]?.[0])
@@ -201,11 +211,11 @@ export async function readProcedures(ctx, icao, o = {}) {
       l: res?.reason === 'no-tables' && res.lnm ? ctx.t(TX.procLnm) : '' // indice : les bases de Little Navmap du poste (§ 10.21)
     }, 'warn');
   }
-  // SOG-0948 : les avis de la lecture (réussie ou non), après sa phrase ; la phrase est celle de Données, jamais recopiée
-  if (noticesOf(res).includes('vac-index-unread')) {
-    const D = await import('../data/texts.js').catch(() => null);
-    if (D?.TX?.procVacIndex) say(D.TX.procVacIndex, {}, 'warn');
-  }
+  // SOG-0948 : les avis de la lecture (réussie ou non), après sa phrase. SOG-1002 (l'ergonome, 31 déc. 2026, LFTH) : l'index des VAC non lu ne se dit pas quand la VAC
+  // de CE terrain est déjà sur ce poste (chartsLocal vacAt : rien ne lui manque) ; sinon une phrase pour CE terrain, une fois par geste, sans « refaites l'opération »
+  if (noticesOf(res).includes('vac-index-unread') && !(await vacKept(ctx, icao))) say(TX.procVacIndexAd, {
+    icao
+  }, 'warn');
   return res;
 }
 

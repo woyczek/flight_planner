@@ -209,7 +209,7 @@ function covTexts() {
 }
 /** Ligne de la carte du terrain épinglé : une pastille de la couleur du niveau, le niveau, la raison (catalogue du cadre), « périmé »
  *  et, pour un terrain dont on détient les procédures, SID · STAR · APP ; lu en partie (raison `partial`, orange), le niveau
- *  « détenues en partie », les pages non lues et les fiches à vérifier, puis SID · STAR · APP. '' sans aerodb.coverage ou tant que la réponse n'est pas
+ *  « détenues en partie » (« détenues » quand aucune page ne manque), les pages non lues et les fiches à vérifier, puis SID · STAR · APP (une sorte à zéro se tait). '' sans aerodb.coverage ou tant que la réponse n'est pas
  *  là (la carte est refaite à son arrivée). */
 export function covCard(icao) {
   if (!covAvail()) return '';
@@ -222,7 +222,9 @@ export function covCard(icao) {
   const ask = e.level === 'orange' && T?.[e.reason] && TX.covOnDemand[e.reason];
   // the reason `held` says what the green level already says (« Procédures : détenues · Procédures détenues », LFRN, the ergonomist, 20 Dec 2026: a twin
   // refused): the level alone says it
-  if (T?.[e.reason] && !ask && e.reason !== 'held') parts.push(tt(T[e.reason]));
+  // SOG-1002 (LFTH, the ergonomist, 31 Dec 2026: « informations contradictoires »): the fixed sentence of `partial` (« pages non lues ou procédures à vérifier »)
+  // said what the counts after it say, and a missing page that was not missing: never on the card
+  if (T?.[e.reason] && !ask && e.reason !== 'held' && e.reason !== 'partial') parts.push(tt(T[e.reason]));
   if (e.outdated) parts.push(tt(TX.procStale)); // le mot, jamais « ⌛ » (SOG-0602)
   // lu en partie (V3 § 10.26) : ce qui manque, puis les procédures détenues comme pour un terrain vert
   const part = e.reason === 'partial' ? e.partial || {} : null;
@@ -235,12 +237,16 @@ export function covCard(icao) {
         n
       }));
   }
-  if ((e.level === 'green' || part) && e.counts) parts.push(tt(TX.covCounts, {
-    s: +e.counts.SID || 0,
-    t: +e.counts.STAR || 0,
-    a: +e.counts.APP || 0
-  }));
-  const lv = tt(part ? TX.covLevel.partial : ask || TX.covLevel[e.level]);
+  // a kind with none held is silent (SOG-1002: « STAR 0 » is no information); none at all, no counts
+  const counts = (e.level === 'green' || part) && e.counts ? ['SID', 'STAR', 'APP'].map(k => [k, Math.max(0, Math.round(+e.counts[k] ||
+      0))])
+    .filter(([, n]) => n > 0).map(([k, n]) => tt(TX.covCount, {
+      k,
+      n
+    })).join(' · ') : '';
+  if (counts) parts.push(counts);
+  // no page missing (only records to check): the procedures are held, « détenues » — « en partie » would say a page that is not missing (SOG-1002)
+  const lv = tt(part ? +part.pages > 0 ? TX.covLevel.partial : TX.covLevel.green : ask || TX.covLevel[e.level]);
   const html = `<p class="mp-ad-cov" data-level="${e.level}"${part ? ' data-reason="partial"' : ''}${e.outdated ? ` title="${esc(tt(TX.procOutdated))}"` : ''}><i class="mp-cov-dot" style="background:${covColor(e.level)}"></i><span class="mp-cov-lv">${esc(lv)}</span>${parts.map(p => ` · ${esc(p)}`).join('')}</p>`;
   // SOG-0948 (l'ergonome, 18 déc., SIG-54ea3c527d : « si on n'a aucun chemin pour les lire, on ne risque pas de le faire ») : un terrain lisible à la demande
   // offre la lecture sous sa ligne — le geste, les mots et les refus de Carburant (un seul bloc, modules/fuel/proc_read.js) ; à la fin, AeroDB annonce le
