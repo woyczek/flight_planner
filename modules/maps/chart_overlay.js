@@ -156,25 +156,15 @@ export function overlaysOf(read, kind, rec) {
   const first = new Map(),
     seen = new Set(),
     plan = p => p.drawing === 'plan' ? 1 : 0,
-    keyOf = p => `${p.sha256}:${p.page}${plan(p) ? ':plan' : ''}`,
-    // les pages entières de son fichier qui sont des cartes (courantes, pas jugées « pas un plan »), calées ou non : le nom d'une feuille dit son numéro de page dès
-    // qu'il y en a plusieurs, quel que soit le nombre de feuilles calées (l'ergonome, 23 déc. 2026 : jamais un rang, qui changeait quand une autre page se calait)
-    sheetsOf = sha => new Set(read.pages.filter(p => p?.sha256 === sha && p.drawing !== 'plan' && p.state === 'current' && p.cause !==
-      'not-a-map' && Number.isInteger(p.page)).map(p => p.page)).size;
+    keyOf = p => `${p.sha256}:${p.page}${plan(p) ? ':plan' : ''}`;
   pages.forEach(p => first.has(p.sha256) || first.set(p.sha256, first.size));
   pages.sort((x, y) => first.get(x.sha256) - first.get(y.sha256) || x.page - y.page || plan(x) - plan(y));
   return pages.filter(p => !seen.has(keyOf(p)) && seen.add(keyOf(p))).map(page => {
     const g = page.georef,
-      cal = calOf(g),
-      t = typeof page.title === 'string' ? page.title.replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+      cal = calOf(g);
     return {
       id: keyOf(page), // le geste, la carte posée et son échec : la feuille, jamais sa voisine de la même page
-      sha256: page.sha256,
-      page: page.page,
-      sight: page.sight === 'landing' ? 'landing' : '', // « atterrissage à vue » : son nom (sheetParts)
-      drawing: page.drawing === 'plan' ? 'plan' : '', // la feuille plan de la page : le lien de la marque l'ouvre (SOG-0961)
-      sheets: sheetsOf(page.sha256), // les pages-cartes de son fichier (sheetTitle)
-      name: page.titleFrom === 'page' && t && t !== `AD-2.${page.aerodrome}` && t !== `AD-3.${page.aerodrome}` ? t : '', // jamais un nom de fichier (VAC, VACH)
+      ...namedSheet(read, page),
       origin: ORIGINS.includes(g.origin) ? g.origin : '',
       cycle: typeof page.cycle === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(page.cycle) ? page.cycle : null,
       outdated: page.outdated === true,
@@ -185,6 +175,32 @@ export function overlaysOf(read, kind, rec) {
         '' // l'état d'AeroDB (calageState) : la réserve de la bannière
     };
   });
+}
+
+/** De quoi nommer la feuille d'une page de l'index (sheetParts), calée ou non : sa clé, son titre lu sur la page et le nombre de pages-cartes de son fichier. */
+function namedSheet(read, page) {
+  const t = typeof page.title === 'string' ? page.title.replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+  return {
+    sha256: page.sha256,
+    page: page.page,
+    sight: page.sight === 'landing' ? 'landing' : '', // « atterrissage à vue » : son nom (sheetParts)
+    drawing: page.drawing === 'plan' ? 'plan' : '', // la feuille plan de la page : le lien de la marque l'ouvre (SOG-0961)
+    // les pages entières de son fichier qui sont des cartes (courantes, pas jugées « pas un plan »), calées ou non : le nom d'une feuille dit son numéro de page dès
+    // qu'il y en a plusieurs, quel que soit le nombre de feuilles calées (l'ergonome, 23 déc. 2026 : jamais un rang, qui changeait quand une autre page se calait)
+    sheets: new Set(read.pages.filter(p => p?.sha256 === page.sha256 && p.drawing !== 'plan' && p.state === 'current' && p.cause !==
+      'not-a-map' && Number.isInteger(p.page)).map(p => p.page)).size,
+    name: page.titleFrom === 'page' && t && t !== `AD-2.${page.aerodrome}` && t !== `AD-3.${page.aerodrome}` ? t : '' // jamais un nom de fichier (VAC, VACH)
+  };
+}
+
+/** Les feuilles plan NON calées d'une sorte (la page `drawing: 'plan'` sans calage qu'AeroDB donne pour l'encart d'une VAC ou VACH, SOG-1000) : rien à superposer,
+ *  mais chacune a sa ligne (flight_charts.js insetRows), nommée comme la feuille plan calée. */
+export function insetsOf(read, kind) {
+  if (read?.state !== 'ok' || !Array.isArray(read.pages)) return [];
+  return read.pages.filter(p => p?.state === 'current' && p.drawing === 'plan' && !p.georef && p.cause !== 'not-a-map' && Array.isArray(p
+        .genres) && p.genres.includes(kind) && typeof p.sha256 === 'string' && SHA.test(p.sha256) && Number.isInteger(p.page) && p.page >=
+      1)
+    .sort((x, y) => x.page - y.page).map(p => namedSheet(read, p));
 }
 
 /** Le nom d'une feuille à l'écran, le même sur sa ligne, sur la pastille de la carte posée et à son retour au montage (layAgain) : `title`, les mots de la carte ;

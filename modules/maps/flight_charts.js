@@ -57,6 +57,7 @@ import {
   servesRwy
 } from '../../frame/lib/procedures.js'; // SOG-0850 : les fiches listées, la règle partagée
 import {
+  insetsOf,
   overlaysOf,
   sheetTitle,
   sheetParts,
@@ -137,6 +138,7 @@ function procLays(read, kind, rec, url, cycle) {
 function sheetRows(row, lays) {
   if (lays.length < 2) return [{
     ...row,
+    words: row.title, // les mots de la carte, avant le nom de la feuille (insetRows)
     lay: lays[0] || null,
     ...(lays[0] ? {
       title: sheetTitle(row.title, lays[0], true, row.kind),
@@ -146,6 +148,7 @@ function sheetRows(row, lays) {
   }];
   return lays.map(l => ({
     ...row,
+    words: row.title,
     lay: l,
     title: sheetTitle(row.title, l, false, row.kind),
     parts: sheetParts(row.title, l, false, row.kind, desigOf(row))
@@ -182,6 +185,48 @@ function vacMore(rows, read, icao) {
       page: left[0].page
     }
   };
+}
+/** Le plan du terrain NON calé d'une page VAC ou VACH (SOG-1000, l'ergonome) : SA ligne, juste sous celle de sa page (à défaut de ligne pour sa page, sous la
+ *  dernière de sa sorte), nommée comme la feuille plan calée, avec « non calée » et « Caler à la main » (&drawing=plan), sans « Superposer ». Posées en dernier :
+ *  ni cause ni état de la carte entière ne les touchent. La ligne groupée des autres pages (vacMore) reste sous la dernière feuille. */
+function insetRows(rows, read, icao) {
+  for (const kind of ['VAC', 'VACH']) {
+    for (const l of insetsOf(read, kind)) {
+      const of = rows.filter(r => r.kind === kind);
+      if (!of.length) break;
+      const at = rows.indexOf(of.findLast(r => r.lay?.sha256 === l.sha256 && r.lay.page === l.page) || of [of.length - 1]),
+        {
+          url,
+          rwy,
+          words,
+          cycle,
+          outdated,
+          more
+        } = rows[at];
+      delete rows[at].more;
+      rows.splice(at + 1, 0, {
+        kind,
+        icao,
+        url,
+        rwy,
+        words,
+        cycle,
+        outdated,
+        more,
+        ids: [],
+        here: true, // l'index de ce poste la porte
+        lay: null,
+        title: sheetTitle(words, l, false, kind),
+        parts: sheetParts(words, l, false, kind),
+        inset: {
+          icao,
+          sha: l.sha256,
+          page: l.page,
+          drawing: 'plan'
+        }
+      });
+    }
+  }
 }
 /** Au-delà de ce nombre de cartes, une liste est rangée par piste (la maquette ebdc7a472 : sept éléments au plus par groupe). */
 const MAX_PLAIN = 7;
@@ -596,6 +641,7 @@ export async function foldData(A, side, icao, p, localP) {
         pages, local,
         icao));
   }
+  insetRows(rows, pages, icao);
   return {
     icao,
     rows,
@@ -947,7 +993,7 @@ export function rowHtml(r, said = false, rep = null) {
     gone = r.lay && S.layFail?.has(r.lay.id) ? tt(TX.flLayAbsent).split(/\{a\}|\{\/a\}/) : null,
     // SOG-0999 : l'original repris d'office (chart_overlay.js refetch) — la phrase seule, sans lien ni bouton
     again = r.lay && S.layRefetch === r.lay.id ? tt(TX.flLayRefetch) : '',
-    keptLine = whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : again ? `<span class="mp-fl-kept" data-lay-refetch>${esc(again)}</span>` : gone ?
+    keptLine = r.inset ? `<span class="mp-fl-kept" data-chart-inset>${esc(tt(TX.flChartKept))}${calibrateHtml(r.inset)}</span>` : whyHtml ? `<span class="mp-fl-kept${rep?.has(why) ? ' mp-fl-short' : ''}" data-chart-why="${why}">${whyHtml}</span>` : again ? `<span class="mp-fl-kept" data-lay-refetch>${esc(again)}</span>` : gone ?
     `<span class="mp-fl-kept" data-lay-absent>${esc(gone[0])}<a class="mp-fl-open" href="${esc(r.url)}"${isCode(r.icao || '') ? ` data-icao="${esc(r.icao)}"` : ''} target="_blank" rel="noopener noreferrer">${esc(gone[1] || '')}</a>${esc(gone[2] || '')}</span>` : st ?
     `<span class="mp-fl-kept" data-chart-kept-state="${esc(r.keptSt.state)}"${r.aside ? ' data-chart-aside' : ''}${r.keptSt.cause ? ` title="${esc(tt(r.keptSt.cause))}"` : ''}>${esc(st)}</span>${['retry', 'read'].includes(r.keptSt.gesture?.code) && isCode(r.icao || '') ? ` <button type="button" class="f-btn f-link" data-chart-retry="${esc(r.icao)}"${r.aside ? ` data-sha256="${esc(r.aside)}"` : ''}>${esc(tt(r.aside ? r.keptSt.gesture.label : TX.flReadAll))}</button>` : ''}` : kept ?
     `<span class="mp-fl-kept" data-chart-kept="${kept}">${esc(tt(kept === 'reading' ? acr === 'IAC' ? TX.flChartReading : TX.flChartReadingRead : r.notMap ? TX.flChartKeptOnly : TX.flChartKept))}</span>` : '',
@@ -1132,7 +1178,7 @@ export function termBody(scope, d) {
     vacRow = d.rows.some(r => r.kind === 'VAC') && !d.rows.some(r => r.kind === 'VAC' && r.lay),
     // SOG-0903 lot 2 : la VAC de CE terrain absente du poste se dit ici, par terrain (au pluriel s'il en a plusieurs ; « ou téléchargez-les toutes » quand
     // aucune VAC n'est sur le poste) ; dès qu'une de ses cartes est ouverte ou gardée, la ligne s'efface et c'est la ligne de la carte qui parle
-    vacs = d.rows.filter(r => r.kind === 'VAC'),
+    vacs = d.rows.filter(r => r.kind === 'VAC' && !r.inset),
     absent = d.vacHere === false && !!vacs.length && !vacs.some(keptOf),
     away = absent ? `<p class="mp-fl-vac0" data-charts-vac-absent>${esc(tt(vacs.length > 1 ? (d.vacNone ? TX.flVacAbsentAll : TX.flVacAbsent) : (d.vacNone ? TX.flVacAbsentOneAll : TX.flVacAbsentOne), {
       s: 'VAC'
