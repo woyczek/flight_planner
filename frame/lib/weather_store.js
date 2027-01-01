@@ -22,7 +22,7 @@
 // qui ne lève jamais : 503 marqué x-sog-offline / x-sog-unreachable) sont donnés.
 // API : weatherStore({ data, net, root, now, onSpend }) → { aloft, grid, cost, metar, taf, sigmet, world, run, spent, spentToday,
 //   prune, modelFor, cellOf, QUOTA } ; fonctions pures exportées : modelFor, cellOf, cellSize, callWeight, aloftVars,
-//   profilesAt, LEVELS, paFt.
+//   profilesAt, LEVELS, paFt, hPaOf.
 
 import {
   wrapLon
@@ -35,8 +35,18 @@ import {
 export const PREFIX = 'cache/weather/';
 /** Niveaux de pression des vents et températures en altitude (hPa), du sol vers le haut. */
 export const LEVELS = [1000, 975, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250, 200];
-/** Altitude pression (ft) d'une pression (hPa), atmosphère type. */
-export const paFt = hPa => (1 - (hPa / 1013.25) ** 0.190263) / 6.87559e-6;
+// La pression et l'altitude pression : UNE seule paire de fonctions pour tout le dépôt (modules/fuel/winds.js la reprend d'ici), en deux couches de
+// l'atmosphère type : la troposphère jusqu'à 36 089,24 ft, puis la couche isotherme (216,65 K, échelle 20 805,7 ft : celles de isaAt, frame/lib/vertical_path.js,
+// que le cas K3779 compare). La couche du haut est ancrée sur la pression de la tropopause telle que la troposphère la donne : aucune marche, et l'aller-retour est exact.
+const ISA_TROPO_FT = 36089.24,
+  ISA_SCALE_FT = 20805.7,
+  tropoHPa = ft => 1013.25 * (1 - 6.87559e-6 * ft) ** 5.25588,
+  HPA_TROPO = tropoHPa(ISA_TROPO_FT);
+/** Pression (hPa) d'une altitude pression (ft), atmosphère type, sans borne : sous le niveau de la mer elle dépasse 1013,25 (l'appelant borne s'il le veut) ; NaN pour ce qui n'est pas un nombre. */
+export const hPaOf = ft => ft <= ISA_TROPO_FT ? tropoHPa(ft) : HPA_TROPO * Math.exp(-(ft - ISA_TROPO_FT) / ISA_SCALE_FT);
+/** Altitude pression (ft) d'une pression (hPa), atmosphère type : l'inverse de hPaOf, des deux côtés de la tropopause (226,32 hPa). */
+export const paFt = hPa => hPa >= HPA_TROPO ? (1 - (hPa / 1013.25) ** 0.190263) / 6.87559e-6 : ISA_TROPO_FT - ISA_SCALE_FT * Math.log(hPa /
+  HPA_TROPO);
 /** Limites d'Open-Meteo (appels pondérés) et marge gardée : attente au-delà de 540 / min, arrêt au-delà de 9 000 / jour. */
 export const QUOTA = {
   minute: 600,
