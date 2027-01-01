@@ -37,6 +37,9 @@ import {
   navMora
 } from './auto_limits.js';
 import * as MV from './mass_view.js';
+import {
+  planPoints
+} from '../../frame/lib/vertical_path.js'; // SOG-1033 : le TOC et le TOD du trait, ceux de la Carte, de la navlog et d'Atmosphère
 import * as LV from './load_view.js';
 import * as PVT from './policy_view.js';
 import * as PT from './procedures_texts.js';
@@ -647,11 +650,15 @@ export function routeOf(d, h) {
     k: h.tt(TX.ils),
     html: d.ils
   });
-  if (isNum(q?.climb?.nm) && isNum(q?.descent?.nm)) rows.push({
+  // SOG-1033 (l'ergonome, 01/01/2027) : le point du trait (profile.marks, planPoints), le même que la Carte ; sans lui, le devis
+  const vp = planPoints(f.profile),
+    tocNm = vp.tocNm ?? q?.climb?.nm,
+    todNm = vp.todBeforeNm ?? q?.descent?.nm;
+  if (isNum(tocNm) && isNum(todNm)) rows.push({
     k: h.tt(TX.tocTod),
     v: h.tt(TX.tocTodVal, {
-      a: h.distTxt(q.climb.nm),
-      b: h.distTxt(q.descent.nm)
+      a: h.distTxt(tocNm),
+      b: h.distTxt(todNm)
     })
   });
   // le relief de la route (d.terrain, lu une fois par route de la base locale) : la plus haute MORA des cases traversées ; lue sur une

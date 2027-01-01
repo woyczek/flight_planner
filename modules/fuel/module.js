@@ -90,6 +90,7 @@ import {
   markLocks
 } from './mission_names.js'; // les noms et les verrous des points imposés par la mission (extrait, I65)
 import * as MV from './mass_view.js'; // les masses à l'écran : le bloc du détail, les limites dépassées (mass.js calcule)
+import * as PPV from './plan_points_view.js'; // SOG-1033 : la tuile « TOD avant l'arrivée » et ce que le devis compte sans les contraintes
 import * as LV from './load_view.js';
 import {
   createBriefCtl,
@@ -1942,6 +1943,8 @@ ${AWX.CSS}
 [data-module="fuel"] .fu-result{display:block;padding:8px 12px}[data-module="fuel"] .fu-result[hidden]{display:none}
 [data-module="fuel"] .fu-result:is(:has(>[data-res]:empty),[data-loading]){min-height:6.9em} /* SOG-0750 : la place du devis réservée avant son premier calcul (rien ne saute) */
 [data-module="fuel"] .fu-result .fu-ctx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--sog-size-s)}
+/* SOG-1033 : ce que le devis compte sans les contraintes des procédures, sous la ligne de source (elle, coupée en bout : la phrase y serait cachée) */
+[data-module="fuel"] .fu-result .fu-nocons{font-size:var(--sog-size-s)}
 [data-module="fuel"] .fu-result .fu-acline{display:inline;padding:0;min-height:0;font:inherit;font-weight:600;vertical-align:baseline}
 ${LV.CSS}
 ${BRIEF_CSS}
@@ -8320,6 +8323,16 @@ function verticalProfile(q) {
     todNm: r(q.descent?.nm, .1)
   };
 }
+/** Le chemin vertical du devis C (verticalPlan), calculé une fois par devis : le profil écrit dans le vol, la tuile « TOD avant
+ *  l'arrivée » et la ligne de source du résultat le lisent (SOG-1033). */
+const VPLANS = new WeakMap();
+
+function vPlanOf(C) {
+  if (!VPLANS.has(C)) VPLANS.set(C, verticalPlan(fpNow() || S.flight.route?.points, C.q, {
+    distanceNm: C.nm
+  }));
+  return VPLANS.get(C);
+}
 /** Profil du devis (verticalProfile), avec TOUJOURS son chemin vertical (SOG-0927, frame/DECISIONS.md du 12 décembre 2026) :
  *  profile.path [{ nm, ft }] (montée, croisière et paliers, descente, puis les contraintes d'altitude des procédures quand elles sont
  *  lues) le long du chemin volé, sinon des points de la route, ramené à la distance du devis ; profile.marks : TOC, chaque palier et
@@ -8328,9 +8341,7 @@ function profileOf(C) {
   const p = verticalProfile(C.q);
   if (!p) return CEIL.reducedProfile(C, ceilType(C)); // au-dessus du plafond déclaré : le profil réduit (sans devis), sinon rien
   Object.assign(p, CEIL.profileCeilings(C)); // SOG-0674 : le plafond déclaré et la limite calculée, chacun sous son nom (jamais ceilingFt)
-  const vp = verticalPlan(fpNow() || S.flight.route?.points, C.q, {
-    distanceNm: C.nm
-  });
+  const vp = vPlanOf(C);
   if (vp.path.length) Object.assign(p, {
     path: vp.path,
     marks: vp.marks
@@ -8555,9 +8566,10 @@ function refresh(now = false) {
   else {
     const range = !q.windKnown && Number.isFinite(q.blockLow) && Number.isFinite(q.blockHigh) && Math.round(q.blockLow) !== Math.round(q
       .blockHigh);
-    res.innerHTML = `${flightState() ? `<div class="fu-flightstate">${esc(flightState())}</div>` : ''}<div class="f-muted fu-ctx" title="${esc(resultContext(q, range, false))}">${acLineHtml()}<span data-ctxunit>${esc(`${fuelUnitOf(unit)} · ${fuelUnitOf(unit)}/h`)}</span><span aria-hidden="true"> · </span>${esc(resultContext(q, range, true))}${S.rcheck?.faults && S.rcheck.text === String(S.flight.route?.text || '') ? ` · <span class="f-warn" data-ctxfaults>${esc(tt(TX.rCheckN, { n: S.rcheck.faults }))}</span>` : ''}</div>
+    const todNm = PPV.todBeforeNm(vPlanOf(C), q); // SOG-1033 : le TOD du trait, celui de la Carte
+    res.innerHTML = `${flightState() ? `<div class="fu-flightstate">${esc(flightState())}</div>` : ''}<div class="f-muted fu-ctx" title="${esc(resultContext(q, range, false))}">${acLineHtml()}<span data-ctxunit>${esc(`${fuelUnitOf(unit)} · ${fuelUnitOf(unit)}/h`)}</span><span aria-hidden="true"> · </span>${esc(resultContext(q, range, true))}${S.rcheck?.faults && S.rcheck.text === String(S.flight.route?.text || '') ? ` · <span class="f-warn" data-ctxfaults>${esc(tt(TX.rCheckN, { n: S.rcheck.faults }))}</span>` : ''}</div>${PPV.noConsHtml(vPlanOf(C), tt, esc)}
       <div class="fu-big">${range ? `${esc(fuelTxt(q.blockLow, unit))} – ${esc(fuelTxt(q.blockHigh, unit))}` : esc(fuelTxt(q.block, unit))}</div>${LOAD.line(LD) ? `<div class="f-err fu-capline" data-capline>${esc(LOAD.line(LD))}</div>` : ''}
-      <div class="f-tiles"><span class="f-muted">${esc(tt(TX.trip))}<b${tripTile(q, unit).includes('–') ? ' class="fu-span"' : ''}>${esc(tripTile(q, unit))}</b></span><span class="f-muted" title="${esc(tt(TX.time))}">${esc(tt(TX.time))}<b>${hmm(q.minutes)}</b></span><span class="f-muted" title="${esc(`${tt(TX.tod)} : ${tt(TX.todVal, { d: distTxt(q.descent?.nm) })}`)}">${esc(tt(TX.todS))}<b data-short="${esc(tt(TX.todXs))}">${esc(distTxt(q.descent?.nm))}</b></span></div>
+      <div class="f-tiles"><span class="f-muted">${esc(tt(TX.trip))}<b${tripTile(q, unit).includes('–') ? ' class="fu-span"' : ''}>${esc(tripTile(q, unit))}</b></span><span class="f-muted" title="${esc(tt(TX.time))}">${esc(tt(TX.time))}<b>${hmm(q.minutes)}</b></span><span class="f-muted" title="${esc(`${tt(TX.tod)} : ${tt(TX.todVal, { d: distTxt(todNm) })}`)}">${esc(tt(TX.todS))}<b data-short="${esc(tt(TX.todXs))}">${esc(distTxt(todNm))}</b></span></div>
       ${MV.warnHtml(mvH(sheet), q)}${past ? `<div class="f-warn fu-pastdate">${esc(past)}</div>` : ''}`;
   }
   $('[data-settingssum]')?.replaceChildren(settingsTitle()); // le titre des réglages suit l'unité de la barre

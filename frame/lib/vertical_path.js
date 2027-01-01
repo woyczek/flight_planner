@@ -113,7 +113,9 @@ function limitsOf(p) {
  *  procédure, la remise de gaz d'une approche) ne le relève pas. Le départ et l'arrivée sont à l'altitude du seuil de piste choisie
  *  quand elle est connue, sinon à 0 ft. nm arrondi au dixième, ft à la dizaine, SAUF le départ et l'arrivée qui sortent au pied (le sol d'un terrain à 84 ft reste 84 ft, jamais 80) ; nm strictement croissant ; path [] sans devis chiffré ni
  *  chemin de deux points. `marks` [{ kind: 'toc' | 'step' | 'tod', nm, ft, to?, endNm? }] : le sommet de montée, chaque changement de niveau (nm : où il
- *  commence, ft : le niveau quitté, to : le niveau atteint, endNm : où il l'est) et le sommet de descente, tels que le devis les compte.
+ *  commence, ft : le niveau quitté, to : le niveau atteint, endNm : où il l'est) et le sommet de descente ; TOC et TOD lus sur le chemin contraint
+ *  (SOG-1033 : là où il atteint et quitte la croisière ; le repère du devis quand il ne l'atteint jamais ; moved: true quand une contrainte
+ *  l'a déplacé), les paliers tels que le devis les compte.
  *  opts : distanceNm (la distance du devis, à laquelle les points sont ramenés), depFt et arrFt (l'altitude des terrains, 0 ft sans eux). */
 export function verticalPlan(points, q, opts = {}) {
   let pts = withNm(points);
@@ -258,26 +260,39 @@ export function verticalPlan(points, q, opts = {}) {
     if (!moved) break;
   }
   v[n - 1] = Math.max(v[n - 1], arrFt);
-  return {
-    path: nodes.map((x, i) => ({
+  const path = nodes.map((x, i) => ({
       nm: x.key,
       ft: i === 0 || i === n - 1 ? Math.round(v[i]) : Math.round(v[i] / 10) *
         10 // le sol des deux bouts exact (SOG-0927) : l'intérieur à la dizaine
     })),
-    // les repères sont ceux de la BASE du devis (pas relus sur la polyligne que les contraintes ont pu tordre) : TOC et TOD sont ceux
-    // du devis de Carburant (q.climb.nm depuis le départ, q.descent.nm avant l'arrivée : la descente que le carburant compte)
+    // SOG-1033 (le relais et V3 Frame, 01/01/2027 ; frame/DECISIONS.md) : TOC et TOD lus SUR le chemin contraint — le premier nœud qui
+    // atteint le premier niveau, le dernier nœud encore au dernier niveau ; une SID qui plafonne la montée, une STAR qui plafonne la descente
+    // les déplacent (les losanges de la coupe flottaient à côté du trait). Sans contrainte : les nœuds de la base, les mêmes qu'avant. Un
+    // chemin qui n'atteint jamais le niveau : le repère du devis, rien d'inventé. Les paliers (step) et les chiffres du devis ne changent pas.
+    reach = path.findIndex(p => p.ft >= first - 1),
+    leave = path.findLastIndex(p => p.ft >= last - 1),
+    tocNm = reach > 0 && reach < n - 1 ? path[reach].nm : r1(toc),
+    todNm = leave > 0 && leave < n - 1 && path[leave].nm >= tocNm ? path[leave].nm : r1(tod),
+    // moved : une contrainte a déplacé le repère (le devis compte, lui, la montée et la descente de la base : Carburant le dit, SOG-1033)
+    moved = (nm, base) => Math.abs(nm - r1(base)) > .05 ? {
+      moved: true
+    } : {};
+  return {
+    path,
     marks: [{
       kind: 'toc',
-      nm: r1(toc),
-      ft: Math.round(first)
+      nm: tocNm,
+      ft: Math.round(first),
+      ...moved(tocNm, toc)
     }, ...steps.map(x => ({
       ...x,
       nm: r1(x.nm),
       endNm: r1(x.endNm)
     })), {
       kind: 'tod',
-      nm: r1(tod),
-      ft: Math.round(last)
+      nm: todNm,
+      ft: Math.round(last),
+      ...moved(todNm, tod)
     }]
   };
 }
@@ -354,4 +369,19 @@ export function iasFromTas(tasKt, altFt, dT = 0) {
   if (tasKt == null || tasKt === '' || !Number.isFinite(v) || v < 0 || !a) return null;
   const qc = a.pHpa * ((1 + 0.2 * (v / a.aKt) ** 2) ** 3.5 - 1);
   return ISA_A0 * Math.sqrt(5 * ((qc / ISA_P0 + 1) ** (2 / 7) - 1));
+}
+
+/** Le TOC depuis le départ et le TOD avant l'arrivée d'un chemin de verticalPlan, ceux que tout écran affiche (SOG-1033 : la Carte, la
+ *  navlog, Atmosphère, la tuile et le résumé de Carburant) : { tocNm, todBeforeNm, climbMoved, descentMoved } ; null sans repère. */
+export function planPoints(plan) {
+  const m = kind => (plan?.marks || []).find(x => x?.kind === kind && Number.isFinite(+x.nm)),
+    toc = m('toc'),
+    tod = m('tod'),
+    D = +plan?.path?.at(-1)?.nm;
+  return {
+    tocNm: toc ? +toc.nm : null,
+    todBeforeNm: tod && Number.isFinite(D) ? Math.round((D - +tod.nm) * 10) / 10 : null,
+    climbMoved: !!toc?.moved,
+    descentMoved: !!tod?.moved
+  };
 }

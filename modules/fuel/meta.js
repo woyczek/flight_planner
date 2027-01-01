@@ -103,6 +103,7 @@ export const meta = {
     '../../frame/lib/route_text.js', '../../frame/lib/current_flight.js', '../../frame/lib/flight_time.js',
     '../../frame/lib/flight_path.js', '../../frame/lib/vertical_path.js', '../../frame/lib/procedures.js',
     'nav_plan.js', '../../frame/lib/mag_course.js', // SOG-0928 : le plan de navigation (quote.nav) et la déclinaison du cadre
+    'plan_points_view.js', // SOG-1033 : la tuile « TOD avant l'arrivée » et ce que le devis compte sans les contraintes
     '../../frame/lib/chart_notes.js', '../../frame/lib/routing.js',
     '../../frame/lib/ead_reasons.js', // SOG-0825 : importé par procedures.js
     '../../frame/lib/fault_text.js', // alpha 7 : la phrase d'une faute du lanceur (route_refused, procedures, proc_read)

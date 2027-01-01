@@ -119,6 +119,11 @@ All checked by the quote and levels benches (F80) unless said.
   last level ÷ descent rate (the sheet's, else 1 500 ft/min; the TAS as under « Descent »). ONE descent (SOG-0927, Q-0383 decided by the user, 12 Dec 2026,
   « Calcul carbu. »): the tile « TOD avant l'arrivée », `profile.todNm`, the TOD mark of the cut and the winds of the route read it; the
   sheet's `tod` gradient and buffer (V2's « pente + marge ») no longer drive any descent.
+  Since SOG-1033 (the ergonomist, 1 Jan 2027) what the screens SHOW is the point of the line: `verticalPlan` reads the TOC and the TOD on the path
+  the procedures' constraints bend, and `planPoints` gives them to the tile « TOD avant l'arrivée », the line TOC / TOD of the brief, the Map, the
+  navlog and Atmosphère (K3728, K3729, K3737). The quote still counts the sheet's climb and descent; when a constraint moves them, a line under
+  the source of the result says so: « montée comptée sans les contraintes du départ », « descente comptée sans les contraintes de l'arrivée »
+  (none without a constraint). The fuel that follows the constrained path is SOG-1036.
 - **No fuel flow known**: the quote says so (`hasFuel` false) instead of a misleading zero.
 
 ### 3.1 Masses (`modules/fuel/mass.js`, `mass_view.js`; cases F450 to F455; the load block: `load.js`, `load_view.js`, `load_ctl.js`, cases F456 to F459)
